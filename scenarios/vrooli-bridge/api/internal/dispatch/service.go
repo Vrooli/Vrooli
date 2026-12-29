@@ -8,6 +8,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/vrooli/api-core/nodereach/jobcase"
 )
 
 // isDeviceScoped reports whether a verb reaches an attached device and so must
@@ -70,6 +72,7 @@ type service struct {
 	defaultTimeout int64
 	leases         DeviceLeaseStore
 	grants         CredentialGrantReader
+	checkWorker    func(TargetNode, Job, []ArtifactOutput) error
 	// nodeScoped lists the device-control verbs that read the node's device
 	// inventory without targeting one device; they are exempt from the lease
 	// gate. Every other device-control verb is device-scoped.
@@ -126,6 +129,12 @@ func WithCredentialGrantReader(reader CredentialGrantReader) Option {
 	return func(s *service) { s.grants = reader }
 }
 
+// WithWorkerAdmission checks the current connection's own restrictions
+// before preview or submission. Delivery must still recheck after waiting.
+func WithWorkerAdmission(check func(TargetNode, Job, []ArtifactOutput) error) Option {
+	return func(s *service) { s.checkWorker = check }
+}
+
 // WithNodeScopedVerbs declares the device-control verbs that are exempt from the
 // device-lease gate because they read the node's inventory rather than a
 // targeted device. Passing nil keeps the manifest-declared default.
@@ -159,8 +168,12 @@ func NewService(nodes NodeReader, presence Presence, runsCtl RunController, sink
 var _ Service = (*service)(nil)
 
 func (s *service) Dispatch(ctx context.Context, in DispatchInput) (Decision, error) {
-	job := in.Job.trimmed()
-	in.Job = job
+	// Compare a reviewed request exactly as received. The ordinary owner's
+	// input cleanup would drop empty arguments and change a signed attempt.
+	if in.CaseScope == "" {
+		in.Job = in.Job.trimmed()
+	}
+	job := in.Job
 	if len(job.RequestID) > 128 {
 		s.auditReject(ctx, in, "request_id exceeds 128 characters")
 		return Decision{}, ErrInvalidJob{Field: "request_id", Reason: "must be at most 128 characters"}
@@ -170,6 +183,10 @@ func (s *service) Dispatch(ctx context.Context, in DispatchInput) (Decision, err
 		return Decision{}, s.catalogErr
 	}
 
+	if in.CaseScope != "" && (job.DeviceID != "" || job.LeaseToken != "" || len(job.CredentialInjections) != 0 || job.DeploymentTier != "" || isDeviceScoped(job.Verb, s.nodeScoped)) {
+		s.auditReject(ctx, in, ErrCaseDenied.Error())
+		return Decision{}, ErrCaseDenied
+	}
 	if isDeviceScoped(job.Verb, s.nodeScoped) {
 		if job.DeviceID == "" || job.LeaseToken == "" {
 			s.auditReject(ctx, in, "device-scoped dispatch requires a device_id and held lease_token")
@@ -184,11 +201,42 @@ func (s *service) Dispatch(ctx context.Context, in DispatchInput) (Decision, err
 	// 1. Resolve the target node.
 	node, err := s.nodes.GetTarget(ctx, job.NodeID)
 	if err != nil {
+		if in.CaseScope != "" {
+			return Decision{}, ErrCaseDenied
+		}
 		var notFound ErrNodeNotFound
 		if errors.As(err, &notFound) {
 			return Decision{}, notFound
 		}
 		return Decision{}, err
+	}
+
+	var caseDeadline time.Time
+	outputs := append([]ArtifactOutput(nil), s.outputs[job.Verb]...)
+	if in.CaseScope != "" {
+		// The node's actual platform, never caller-supplied metadata, must
+		// match the approved case. Do this before reporting any node facts.
+		reviewed := job.Case(node)
+		caseDeadline, err = reviewed.Check(in.Actor, in.CaseScope)
+		if err != nil || node.ID != job.NodeID || node.Kind != "agent" ||
+			!jobcase.AllowsStart(time.Now(), caseDeadline, job.TimeoutSeconds) {
+			s.auditReject(ctx, in, ErrCaseDenied.Error())
+			return Decision{}, ErrCaseDenied
+		}
+		if !s.presence.IsOnline(node.ID) {
+			s.auditReject(ctx, in, "case requires an online node")
+			return Decision{}, ErrNodeOffline{ID: node.ID}
+		}
+		if job.Verb == jobcase.Validate {
+			output, ok := CaseOutput(outputs)
+			if !ok {
+				s.auditReject(ctx, in, ErrCaseDenied.Error())
+				return Decision{}, ErrCaseDenied
+			}
+			outputs = []ArtifactOutput{output}
+		} else {
+			outputs = nil // Inventory returns bounded JSON through the event path.
+		}
 	}
 
 	// 2. The shared admission gate — used by both durable dispatch and the
@@ -197,14 +245,14 @@ func (s *service) Dispatch(ctx context.Context, in DispatchInput) (Decision, err
 		s.auditReject(ctx, in, err.Error())
 		return Decision{}, err
 	}
-	if err := s.validateCredentialInjections(ctx, job); err != nil {
-		s.auditReject(ctx, in, err.Error())
-		return Decision{}, err
+	if s.checkWorker != nil {
+		if err := s.checkWorker(node, job, outputs); err != nil {
+			s.auditReject(ctx, in, err.Error())
+			return Decision{}, err
+		}
 	}
-
-	// 3. The allowlist gate has completed. A rejection here is
-	//    audited and surfaced before any run is created or anything is pushed.
-	if err := Allow(job, node.Scopes, s.manifest); err != nil {
+	// 3. Check any ephemeral credential grants for this job.
+	if err := s.validateCredentialInjections(ctx, job); err != nil {
 		s.auditReject(ctx, in, err.Error())
 		return Decision{}, err
 	}
@@ -229,10 +277,16 @@ func (s *service) Dispatch(ctx context.Context, in DispatchInput) (Decision, err
 	if timeout <= 0 {
 		timeout = s.defaultTimeout
 	}
+	fingerprint := job.DeliveryFingerprint(node, outputs, timeout)
+	if in.CaseScope != "" {
+		// The versioned case fingerprint also binds caller, platform,
+		// request ID and expiry. Legacy fingerprints can never match it.
+		fingerprint = in.CaseScope
+	}
 	created, err := s.runs.CreateRun(ctx, CreateRunInput{
 		OwnerID:            in.Actor,
 		RequestID:          job.RequestID,
-		RequestFingerprint: fingerprintJob(job, timeout),
+		RequestFingerprint: fingerprint,
 		NodeID:             job.NodeID,
 		Scenario:           job.Scenario,
 		Verb:               job.Verb,
@@ -266,9 +320,14 @@ func (s *service) Dispatch(ctx context.Context, in DispatchInput) (Decision, err
 	//    between the online check and the push), abort the run and fail; Phase 5
 	//    adds a durable per-node queue that redelivers instead.
 	pushed := PushedJob{
+		RequestFingerprint: fingerprint, DeviceID: job.DeviceID,
 		RunID: runID, Scenario: job.Scenario, Verb: job.Verb, Args: job.Args, TimeoutSeconds: timeout,
-		Outputs:              append([]ArtifactOutput(nil), s.outputs[job.Verb]...),
+		CaseDeadline:         caseDeadline,
+		Outputs:              outputs,
 		CredentialInjections: append([]CredentialInjection(nil), job.CredentialInjections...),
+	}
+	if in.CaseScope != "" {
+		pushed.Approval = &jobcase.Approval{Subject: in.Actor, RequestID: job.RequestID, Scope: in.CaseScope, EnrollmentGeneration: node.EnrollmentGeneration}
 	}
 	queued := false
 	var delivered int
@@ -288,14 +347,44 @@ func (s *service) Dispatch(ctx context.Context, in DispatchInput) (Decision, err
 	return Decision{RunID: runID, Job: job, Queued: queued}, nil
 }
 
-func fingerprintJob(job Job, timeout int64) string {
+// Case projects a typed job against the registry's actual platform.
+func (job Job) Case(node TargetNode) jobcase.Job {
+	return jobcase.Job{NodeID: job.NodeID, OS: node.OS, Arch: node.Arch, RequestID: job.RequestID,
+		EnrollmentKeyDigest: node.EnrollmentKeyDigest, EnrollmentGeneration: node.EnrollmentGeneration,
+		Scenario: job.Scenario, Verb: job.Verb, Args: job.Args, TimeoutSeconds: job.TimeoutSeconds}
+}
+
+// CaseOutput narrows the current manifest for the reviewed validator. Any
+// additional output or change of output flag needs a new approval contract.
+func CaseOutput(outputs []ArtifactOutput) (ArtifactOutput, bool) {
+	if len(outputs) != 1 {
+		return ArtifactOutput{}, false
+	}
+	out := outputs[0]
+	var ok bool
+	out.MaxBytes, ok = jobcase.BundleLimit(out.Name, out.MediaType, out.OutputFlag, out.MaxBytes)
+	return out, ok
+}
+
+// DeliveryFingerprint binds the durable decision to the actual software,
+// enrollment and output contract. Recompute it at delivery, including on
+// wake. Neither a lease token nor a credential value is persisted. Device
+// and credential mappings deliberately cannot be recreated from a bare run.
+func (job Job) DeliveryFingerprint(node TargetNode, outputs []ArtifactOutput, timeout int64) string {
+	job = job.trimmed()
 	payload, _ := json.Marshal(struct {
-		NodeID   string   `json:"node_id"`
-		Scenario string   `json:"scenario"`
-		Verb     string   `json:"verb"`
-		Args     []string `json:"args"`
-		Timeout  int64    `json:"timeout_seconds"`
-	}{job.NodeID, job.Scenario, job.Verb, job.Args, timeout})
+		Node, Key, OS, Arch, Revision, Tier string
+		Generation                          int64
+		Scenario, Verb                      string
+		Args                                []string
+		Timeout                             int64
+		Device                              string
+		Injections                          []CredentialInjection
+		Outputs                             []ArtifactOutput
+	}{
+		job.NodeID, node.EnrollmentKeyDigest, node.OS, node.Arch, node.Revision, node.DeploymentTier, node.EnrollmentGeneration,
+		job.Scenario, job.Verb, job.Args, timeout, job.DeviceID, job.CredentialInjections, outputs,
+	})
 	sum := sha256.Sum256(payload)
 	return hex.EncodeToString(sum[:])
 }

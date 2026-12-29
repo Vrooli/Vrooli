@@ -174,27 +174,33 @@ func runWithContext(ctx context.Context, args []string) (returnErr error) {
 		discoverControlPlane(ctx, &cfg, logger)
 		return runPairRequest(ctx, cfg, cred, logger, os.Stdout)
 	}
-	// Encryption identity is deliberately generated and persisted independently
-	// of the Ed25519 signing identity. Pairing adds its public half to the
-	// control plane; the private half never leaves this state directory.
-	encryption, err := nodecred.LoadOrCreateEncryption(nodestate.EncryptionKeyPath(cfg.StateDir))
-	if err != nil {
-		return fmt.Errorf("load node encryption credential: %w", err)
-	}
-	grants, err := credentialgrant.LoadFile(nodestate.CredentialGrantsPath(cfg.StateDir))
-	if err != nil {
-		return fmt.Errorf("load credential grants: %w", err)
-	}
+	// A managed inventory connection has only the pairing identity.
+	// Do not create a separate encryption identity or open grant storage.
+	var encryption *nodecred.EncryptionCredential
+	var grants *credentialgrant.FileStore
+	if !cfg.ManagedConnection {
+		// Encryption identity is deliberately generated and persisted independently
+		// of the Ed25519 signing identity. Pairing adds its public half to the
+		// control plane; the private half never leaves this state directory.
+		encryption, err = nodecred.LoadOrCreateEncryption(nodestate.EncryptionKeyPath(cfg.StateDir))
+		if err != nil {
+			return fmt.Errorf("load node encryption credential: %w", err)
+		}
+		grants, err = credentialgrant.LoadFile(nodestate.CredentialGrantsPath(cfg.StateDir))
+		if err != nil {
+			return fmt.Errorf("load credential grants: %w", err)
+		}
 
+	}
 	// Bootstrap checks the complete identity before replacing a live service.
 	if cfg.PrintPublicKey {
 		fmt.Println(cred.PublicKeyBase64())
 		return nil
 	}
 	statusWriter := nodestate.NewWriter(cfg.StateDir, cfg.NodeID, cfg.ControlPlaneURL)
-	if runtime.GOOS == "darwin" && cfg.DesktopCompanion {
+	if runtime.GOOS == "windows" || (runtime.GOOS == "darwin" && cfg.DesktopCompanion) {
 		if err := statusWriter.CaptureExecutable(); err != nil {
-			logger.Print("unable to confirm the running desktop agent build")
+			logger.Printf("unable to confirm the running agent build: %v", err)
 		}
 	}
 	if cfg.ControlPlaneURL != "" {
@@ -257,7 +263,7 @@ func runWithContext(ctx context.Context, args []string) (returnErr error) {
 			controlHTTP.Transport = link
 		}
 	}
-	if cfg.Paired() {
+	if !cfg.ManagedConnection && cfg.Paired() {
 		if err := prepareChannel(ctx, statusWriter, logger, "encryption", func(attempt context.Context) error {
 			return registerEncryptionKey(attempt, cfg, cred, encryption, controlHTTP)
 		}); err != nil {
@@ -265,20 +271,28 @@ func runWithContext(ctx context.Context, args []string) (returnErr error) {
 		}
 	}
 
-	storeUnlock := &storeunlock.Holder{}
-	services := newServiceHost(cfg)
-	client := channel.NewClient(cfg, channel.WithControlHTTPClient(controlHTTP), channel.WithServices(services), channel.WithLogger(logger), channel.WithCredential(cred), channel.WithEncryptionCredential(encryption), channel.WithCredentialGrants(grants), channel.WithCredentialSink(cliCredentialSink{binary: cfg.VrooliBin, workDir: cfg.WorkDir}), channel.WithCPVerifier(cpVerifier), channel.WithShutdown(stop), channel.WithStoreUnlock(storeUnlock),
+	opts := []channel.Option{channel.WithControlHTTPClient(controlHTTP), channel.WithLogger(logger), channel.WithCredential(cred), channel.WithCPVerifier(cpVerifier), channel.WithShutdown(stop),
 		channel.WithConnectionStatus(func(connected bool, detail string) {
 			if connected {
 				_ = statusWriter.Connected()
 			} else {
 				_ = statusWriter.Disconnected(detail)
 			}
-		}))
-	services.Read = client.ReadServiceBinary
-	startStoreUnlockServer(ctx, logger, storeUnlock)
-	if err := prepareChannel(ctx, statusWriter, logger, "grants", client.SyncCredentialGrants); err != nil {
-		return err
+		})}
+	var storeUnlock *storeunlock.Holder
+	var services *managed.Host
+	if !cfg.ManagedConnection {
+		storeUnlock = &storeunlock.Holder{}
+		services = newServiceHost(cfg)
+		opts = append(opts, channel.WithServices(services), channel.WithEncryptionCredential(encryption), channel.WithCredentialGrants(grants), channel.WithCredentialSink(cliCredentialSink{binary: cfg.VrooliBin, workDir: cfg.WorkDir}), channel.WithStoreUnlock(storeUnlock))
+	}
+	client := channel.NewClient(cfg, opts...)
+	if services != nil {
+		services.Read = client.ReadServiceBinary
+		startStoreUnlockServer(ctx, logger, storeUnlock)
+		if err := prepareChannel(ctx, statusWriter, logger, "grants", client.SyncCredentialGrants); err != nil {
+			return err
+		}
 	}
 	hs := client.Handshake()
 	logger.Printf("channel handshake: node_id=%q protocol_version=%d os=%s machine_arch=%s binary_arch=%s capabilities=%v",
@@ -367,14 +381,24 @@ func agentServiceLogEnabled(goos string, cfg config.Config) bool {
 }
 
 func joinPairing(ctx context.Context, cfg config.Config, cred *nodecred.Credential, logger *log.Logger, onRequest func(pairingclient.Result)) (pairingclient.Result, error) {
+	pin, err := os.ReadFile(nodestate.ControlPlaneKeyPath(cfg.StateDir))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return pairingclient.Result{}, fmt.Errorf("read pinned controller identity: %w", err)
+	}
+	controllerKey := strings.TrimSpace(string(pin))
+	if controllerKey == "" && (err == nil || cfg.NodeID != "") {
+		return pairingclient.Result{}, errors.New("existing pairing has no controller key. Check the local pairing before trying again")
+	}
 	hostname, _ := os.Hostname()
 	name := strings.TrimSpace(cfg.NodeName)
 	if name == "" {
 		name = hostname
 	}
 	return (pairingclient.Client{
-		BaseURL:   cfg.ControlPlaneURL,
-		OnRequest: onRequest,
+		BaseURL:                 cfg.ControlPlaneURL,
+		OnRequest:               onRequest,
+		ExpectedControlPlaneKey: controllerKey,
+		ExpectedNodeID:          cfg.NodeID,
 		Display: func(words []string) {
 			if logger != nil {
 				logger.Printf("pairing confirmation words: %s", strings.Join(words, " "))
@@ -431,27 +455,24 @@ func writePairRequestPrompt(stdout io.Writer, result pairingclient.Result) {
 		_, _ = fmt.Fprintf(stdout, "Key fingerprint: %s\n", result.KeyFingerprint)
 	}
 	_, _ = fmt.Fprintf(stdout, "Confirmation words: %s\n", strings.Join(result.ConfirmationWords, " "))
-	_, _ = fmt.Fprintln(stdout, "Waiting for owner approval. On the control plane, run:")
-	_, _ = fmt.Fprintf(stdout, "  %s\n", pairApprovalCommand(result))
-}
-
-func pairApprovalCommand(result pairingclient.Result) string {
-	parts := []string{"vrooli-bridge", "pair", "approve", result.RequestID}
-	for _, word := range result.ConfirmationWords {
-		parts = append(parts, "--confirm", word)
+	if !result.ExpiresAt.IsZero() {
+		_, _ = fmt.Fprintf(stdout, "Approve before: %s\n", result.ExpiresAt.UTC().Format(time.RFC3339))
 	}
-	return strings.Join(parts, " ")
+	_, _ = fmt.Fprintln(stdout, "Waiting for the owner. On the first computer, open Computers or run vrooli-bridge pair list.")
+	_, _ = fmt.Fprintln(stdout, "Compare the request ID and all three words before choosing access. Start with look-only inventory.")
 }
 
 func persistNodeIdentity(stateDir, nodeID, controlPlaneKey string) error {
 	if strings.TrimSpace(nodeID) == "" || strings.TrimSpace(controlPlaneKey) == "" {
 		return errors.New("pairing returned incomplete node identity")
 	}
-	if err := writePrivateStateFile(stateDir, nodestate.NodeIDFileName, nodeID); err != nil {
-		return fmt.Errorf("persist paired node id: %w", err)
-	}
+	// The node id activates this agent at startup. Publish it last so an
+	// interrupted first join can resume only against the same controller.
 	if err := writePrivateStateFile(stateDir, nodestate.ControlPlaneKeyFileName, controlPlaneKey); err != nil {
 		return fmt.Errorf("persist control-plane public key: %w", err)
+	}
+	if err := writePrivateStateFile(stateDir, nodestate.NodeIDFileName, nodeID); err != nil {
+		return fmt.Errorf("persist paired node id: %w", err)
 	}
 	return nil
 }
@@ -477,7 +498,20 @@ func writePrivateStateFile(stateDir, name, value string) error {
 	if err := temp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tempPath, filepath.Join(stateDir, name))
+	// Publish once, including when two pair requests finish concurrently.
+	// A matching pin is an idempotent retry. Changing it needs explicit reset.
+	path := filepath.Join(stateDir, name)
+	if err := os.Link(tempPath, path); !errors.Is(err, os.ErrExist) {
+		return err
+	}
+	existing, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(string(existing)) != strings.TrimSpace(value) {
+		return errors.New("the saved pairing has a different identity")
+	}
+	return nil
 }
 
 const (
@@ -565,7 +599,7 @@ func transientControlPlaneError(err error) bool {
 // newServiceHost keeps other apps' listed programs under this agent's user.
 func newServiceHost(cfg config.Config) *managed.Host {
 	home, _ := os.UserHomeDir()
-	guard := &limit.Guard{StateDir: cfg.StateDir}
+	guard := &limit.Guard{StateDir: cfg.StateDir, ManagedConnection: cfg.ManagedConnection}
 	return &managed.Host{Home: home, ReadingsOnly: func() bool { return guard.Level() == nodestate.LevelLook }, Services: service.NewManager(),
 		StoreStatus: func(ctx context.Context) ([]byte, error) {
 			cmd := exec.CommandContext(ctx, cfg.VrooliBin, "credentials", "store", "status", "--format", "json") // #nosec G204 -- fixed arguments; the binary comes from this agent's own configuration.
@@ -790,6 +824,9 @@ func serviceDefinition(cfg config.Config) (service.Definition, error) {
 	}
 	if !cfg.ProvisionHelper && cfg.DesktopCompanion {
 		args = append(args, "--desktop-companion")
+	}
+	if cfg.ManagedConnection {
+		args = append([]string{nodestate.ManagedConnectionPrefix + cfg.ApprovedAgentSHA256}, args...)
 	}
 	stdout, stderr := nodestate.StdoutLogPath(cfg.StateDir), nodestate.StderrLogPath(cfg.StateDir)
 	if cfg.ProvisionHelper {

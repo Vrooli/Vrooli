@@ -11,7 +11,7 @@
       "status": "in_progress",
       "prd_ref": "OT-P0-005",
       "category": "host",
-      "description": "Compositional claim for the host domain. Derivation and risk disclosure hold today; schema-driven configuration is CLI-only, so the UI cannot express choices the operator can already make.",
+      "description": "The host declares what each safeguard changes. House rules show that risk beside the setting. An optional tool or safeguard needs an explicit choice before it joins the plan.",
       "children": [
         "ONB-HOST-DERIVED",
         "ONB-HOST-RISK-DISCLOSURE",
@@ -23,7 +23,14 @@
           "ref": "api/internal/server/host_requirements_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Derivation and disclosure proven; configuration forms covered by companion evidence."
+          "notes": "TestV2HostRequirementsDerivesMetadataAndSavedOptIn returns the declared risk and privilege, schema and saved values for the selected host requirements."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/engine/plan_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestBuildApplyPlanUsesConsentAndClosureAsOnePlan includes a required tool and a chosen safeguard and omits both unchosen items."
         }
       ],
       "depends_on": []
@@ -41,10 +48,62 @@
           "ref": "api/internal/server/host_requirements_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Asserts merge precedence and that an unknown fixture tool resolves from its manifest."
+          "notes": "TestV2HostRequirementsDerivesMetadataAndSavedOptIn reads a fixture app’s required tool and optional safeguard from their own manifests and returns the saved choice."
         }
       ],
       "depends_on": []
+    },
+    {
+      "id": "ONB-HOST-RISK-DISCLOSURE",
+      "title": "House rules shall show the declared risk of a host safeguard and require confirmation before saving a high-risk change.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "host",
+      "description": "A person can read the effect on the computer before confirming. The initial edit alone cannot authorize a high-risk change.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/host_requirements_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestV2HostRequirementsDerivesMetadataAndSavedOptIn returns the high-risk flag for a safeguard created by the fixture."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/flows/rules.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The “changes to this computer” tests check the Big change label and that the switch writes nothing until the second yes."
+        }
+      ]
+    },
+    {
+      "id": "ONB-HOST-CONFIG-FORMS",
+      "title": "House rules shall draw supported settings from each safeguard’s own schema, enforce the declared bounds and let the person undo a saved setting.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-005",
+      "category": "host",
+      "description": "The screen names any settings that require a separate editor. Edits use the safeguard permission and the server validates the field before writing.",
+      "depends_on": [
+        "ONB-HOST-CONFIG-VALIDATED"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "ui/src/flows/rules.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The setting test rejects 400 outside the declared 1–100 range, saves 70, names an unsupported list and restores 60 on Undo."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/safeguardpermissions/provider_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestListReadWriteAndDurableReplayContract verifies redaction and rejects a repeated request with a different value. TestMutationDigestBindsManifestSchemaRevision covers schema changes."
+        }
+      ]
     },
     {
       "id": "ONB-HOST-SCOPE-PARITY",
@@ -70,14 +129,21 @@
       "status": "in_progress",
       "prd_ref": "OT-P0-002",
       "category": "host",
-      "description": "Host requirements already meet this bar. Two code-owned inventories still violate it: the resource-category map and the glossary, both hard-coded in the Go API. Both move to manifest declarations.",
+      "description": "Adding an app or host requirement should take a manifest. Use fixture names the installed binary has never seen.",
       "validation": [
         {
           "type": "test",
           "ref": "api/internal/server/host_requirements_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Host half proven. covered by companion evidence companion asserts an unknown fixture resource renders with its manifest-declared category."
+          "notes": "TestV2HostRequirementsDerivesMetadataAndSavedOptIn reads a fixture tool and safeguard from the catalog."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/installation/apps_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestV2ScenariosDerivesResourcesAndEffectiveStateFromManifests reads a fixture app’s resource declarations and locked mode. Category rendering needs separate coverage."
         }
       ],
       "depends_on": []

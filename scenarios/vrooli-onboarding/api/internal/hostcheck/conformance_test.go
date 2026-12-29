@@ -62,11 +62,15 @@ func TestOnboardingHostDerivationMatchesHostreq(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	models, err := installation.ChosenApps()
+	models, err := installation.AppsFor(root, state)
 	if err != nil {
 		t.Fatal(err)
 	}
-	derived, err := For(root, state, models)
+	closure, err := installation.ClosureOf(root, models, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	derived, err := For(root, state, closure)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -114,6 +114,9 @@ func do(ctx cliapp.RunContext, wishes []*libraryv1.Wish) (*libraryv1.GetChangeRe
 		if len(plan.GetChanges()) == 0 {
 			return &libraryv1.GetChangeResponse{Finished: true}, nil
 		}
+		if err := library.Approval(plan); err != nil {
+			return nil, err
+		}
 		started, err := library.SayYes(ctx, plan.GetPlanId(), plan.GetPlanDigest())
 		if library.Moved(err) && try < planTries {
 			continue

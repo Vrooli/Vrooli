@@ -1,3 +1,7 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { completeBundledRuntimeStartup } from "../bundled-startup";
+import type { IRuntimeControlClient } from "../types";
 import fs from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
@@ -5,10 +9,26 @@ import { describe, expect, it, vi } from "vitest";
 import { bundledRuntimeSpawnOptions, signalBundledRuntimeGroup } from "../process-lifetime";
 
 describe("bundled runtime process lifetime", () => {
+    it("accepts a link delivered by the OS without taking over its registered handler", () => {
+        const source = fs.readFileSync(new URL("../../main.ts", import.meta.url), "utf8");
+        // Registration belongs to the owning package. Even a smoke launch
+        // used to replace both the shared and scenario handlers on Windows.
+        expect(source.match(/\b(?:setAsDefaultProtocolClient|removeAsDefaultProtocolClient)\s*\(/g)).toBeNull();
+        const activateProtocol = vi.fn();
+        const receive = vm.runInNewContext(mainCallback("app.on", "open-url"), { activateProtocol });
+        const event = { preventDefault: vi.fn() };
+        receive(event, "example-app://report/1");
+        expect(event.preventDefault).toHaveBeenCalledOnce();
+        expect(activateProtocol).toHaveBeenCalledWith("example-app://report/1");
+    });
+
     it("gives POSIX bundled runtime a dedicated process group", () => {
         expect(bundledRuntimeSpawnOptions("linux")).toEqual({ detached: true });
         expect(bundledRuntimeSpawnOptions("darwin")).toEqual({ detached: true });
-        expect(bundledRuntimeSpawnOptions("win32")).toEqual({ detached: false });
+    });
+
+    it("keeps the Windows supervisor attached without opening a console over the app", () => {
+        expect(bundledRuntimeSpawnOptions("win32")).toEqual({ detached: false, windowsHide: true });
     });
 
     it("signals the owned process group rather than a host launch scope", () => {
@@ -40,11 +60,11 @@ it("keeps normal application quit pending until runtime cleanup finishes", async
     const cleanup = new Promise<void>(resolve => { finish = resolve; });
     const quit = vi.fn();
     const context: Record<string, unknown> & { runtimeProcess: object | null } = {
-        isSmokeTestDemo: false, demoRecordingEnded: false, presentationController: null,
+        isSmokeTest: false, isSmokeTestDemo: false, demoRecordingEnded: false, presentationController: null,
         runtimeProcess: {}, runtimeQuitPending: false, serverProcess: null,
         app: { quit }, packagedLaunch: { complete: vi.fn() },
         shutdownRuntime: vi.fn(() => { context.runtimeProcess = null; return cleanup; }),
-        shutdownLocalVrooli: vi.fn(), recordAppSessionOutcome: vi.fn(), recordTelemetry: vi.fn(),
+        shutdownLocalVrooli: vi.fn(), telemetryRecorder: { recordSessionOutcome: vi.fn() }, recordTelemetry: vi.fn(),
         ipcRegistration: null, authManager: null, desktopUpdater: { beforeQuit: () => false },
         runLoopbackAuthorization: { cancel: vi.fn() },
     };
@@ -116,7 +136,7 @@ it.each([true, false])("loads a complete replacement window with bundled=%s and 
     };
     const load = vm.runInNewContext(script, {
         APP_CONFIG: { SERVER_TYPE: "static", SERVER_PATH: "index.html" },
-        appSessionReadyAt: "ready", isBundledMode: bundled, ownedRendererURL: "http://127.0.0.1:43210/",
+        telemetryRecorder: { session: { readyAt: "ready" } }, isBundledMode: bundled, ownedRendererURL: "http://127.0.0.1:43210/",
         app: { getAppPath: () => "/app" }, path: { resolve: (a: string, b: string) => a + "/" + b },
         process: { platform: "linux" }, windowStateManager: { wasMaximized: () => true }, delay: async () => {},
     }) as (target: typeof window) => Promise<void>;
@@ -143,25 +163,34 @@ it("finishes runtime shutdown before exiting on SIGTERM", async () => {
     expect(exit).toHaveBeenCalledWith(1);
 });
 
-function readinessBlock(): string {
-    const source = ts.createSourceFile("main.ts", fs.readFileSync(new URL("../../main.ts", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true);
-    const launch = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === "startBundledRuntime") as ts.FunctionDeclaration;
-    const statements = launch.body!.statements;
-    const start = statements.findIndex(node => ts.isVariableStatement(node) && node.declarationList.declarations.some(value => value.name.getText(source) === "runtimeReady"));
-    const end = statements.findIndex(node => ts.isIfStatement(node) && node.expression.getText(source) === "!runtimeReady");
-    if (start < 0 || end <= start) throw new Error("Missing runtime readiness boundary");
-    return ts.transpileModule(`(async () => { ${statements.slice(start, end).map(node => node.getText(source)).join("\n")} return runtimeReady; })()`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
-}
-
-it.each([false, true])("delegates the entire startup deadline to the runtime owner, critical_only=%s", async criticalOnly => {
-    const waitForRuntimeStartup = vi.fn(async () => true);
-    const runtimeControlClient = {};
-    const result = await vm.runInNewContext(readinessBlock(), {
-        APP_CONFIG: { OPTIMIZATION_PROFILE: { sharedRuntimeReadiness: criticalOnly } },
-        serverCheckTimeoutMs: 180000, runtimeControlClient, waitForRuntimeStartup,
-    });
-    expect(result).toBe(true);
-    expect(waitForRuntimeStartup).toHaveBeenCalledWith(runtimeControlClient, 180000, criticalOnly);
+it.each([false, true])("reports a terminal exit through the same runtime startup boundary, critical_only=%s", async criticalOnly => {
+    const appData = fs.mkdtempSync(join(tmpdir(), "desktop-start-"));
+    try {
+        const tokenPath = join(appData, "token");
+        const portPath = join(appData, "port");
+        fs.writeFileSync(tokenPath, "fixture");
+        fs.writeFileSync(portPath, "47710");
+        const client = {
+            waitForHealth: vi.fn(async () => undefined),
+            waitForReady: vi.fn(async () => ({ ready: false, startup_failure: 85 })),
+            request: vi.fn(),
+        };
+        const emit = vi.fn(async () => {});
+        await expect(completeBundledRuntimeStartup({
+            tokenPath, portPath, timeout: 180000, criticalOnly,
+            endpoints: { appData, uiPortName: "http", uiService: "ui", targetPath: "" },
+            launch: { emit }, progress: vi.fn(), ensureRunning: vi.fn(),
+            connect: async () => client as unknown as IRuntimeControlClient,
+            prepare: async () => {},
+        })).rejects.toMatchObject({ reason: "space" });
+        expect(client.waitForReady).toHaveBeenCalledOnce();
+        expect(client.waitForReady).toHaveBeenCalledWith(120000, criticalOnly);
+        expect(client.request).not.toHaveBeenCalled();
+        expect(emit).toHaveBeenLastCalledWith("runtime_ready", "bundled-runtime", "bundled_runtime",
+            { available: "false", reason: "space" }, "error");
+    } finally {
+        fs.rmSync(appData, { recursive: true, force: true });
+    }
 });
 
 it.each(["2026-10-22T18:00:10.000Z", null])("records only the current application session's runtime waterfall (%s)", async startedAt => {
@@ -174,7 +203,7 @@ it.each(["2026-10-22T18:00:10.000Z", null])("records only the current applicatio
  const currentProbe = { ...current, event: "service_health_probe", details: { success: true, attempt: 1 } };
  const contents = [oldProbe, current, currentProbe, { ...currentProbe, ts: "invalid" }].map(value => JSON.stringify(value)).concat("malformed JSON").join("\n");
  const record = vm.runInNewContext(script, {
-  isSmokeTestDemo: true, appSessionStartedAt: startedAt,
+  isSmokeTestDemo: true, telemetryRecorder: { session: { startedAt } },
   runtimeControlClient: { request: vi.fn(async () => ({ path: "owned-runtime.jsonl" })) },
   fs: { promises: { readFile: vi.fn(async () => contents) } },
   packagedLaunch: { emit }, recordTelemetry: vi.fn(async () => {}),

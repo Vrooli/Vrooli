@@ -17,6 +17,7 @@ import (
 	"time"
 
 	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/installation"
 )
 
 // Files reads what apps and engines say about themselves. It only reads files
@@ -24,6 +25,11 @@ import (
 type Files struct {
 	// Root holds the apps, engines and tools that came with Vrooli.
 	Root string
+	// Bundled copies supply their own catalogs for the requirements they declare.
+	Bundled bool
+	// Verified build projection. A legacy bundle without it can still
+	// explain its own manifests, but cannot discover or run added apps.
+	Contract *repocontract.Contract
 	// Home holds the apps folder for added apps and for a person's own.
 	Home string
 
@@ -49,6 +55,7 @@ type appRecord struct {
 	id, name, line, description, version string
 	kinds                                []string
 	locked, hasScreen                    bool
+	requiresSafeguards                   bool
 	origin                               repocontract.AppOrigin
 	// shadows is true for an added app that also came with Vrooli. That one is
 	// used again when this one is removed.
@@ -171,13 +178,16 @@ func (f *Files) read() (shelfOfFiles, error) {
 
 // appIDs lists every app folder once, and says how to find the copy that runs.
 func (f *Files) appIDs() ([]string, func(string) (repocontract.AppLocation, error), error) {
+	if f.Root == "" {
+		return nil, nil, installation.MissingCatalog("catalog")
+	}
 	folder := filepath.Join(f.Root, "scenarios")
 	bundled := func(id string) (repocontract.AppLocation, error) {
 		return repocontract.AppLocation{ID: id, Path: filepath.Join(folder, id), Origin: repocontract.AppBundled}, nil
 	}
 	entries, err := os.ReadDir(folder)
 	if err != nil {
-		return nil, nil, fmt.Errorf("the folder with Vrooli's apps cannot be read: %w", err)
+		return nil, nil, installation.MissingCatalog("catalog/scenarios")
 	}
 	ids := make([]string, 0, len(entries))
 	for _, entry := range entries {
@@ -185,9 +195,11 @@ func (f *Files) appIDs() ([]string, func(string) (repocontract.AppLocation, erro
 			ids = append(ids, entry.Name())
 		}
 	}
-	contract, err := repocontract.LoadDefault(f.Root)
-	if err != nil {
-		// A packaged copy carries the apps without the rest of the source.
+	contract := f.Contract
+	if !f.Bundled {
+		contract, err = repocontract.LoadDefault(f.Root)
+	}
+	if contract == nil || err != nil {
 		return ids, bundled, nil
 	}
 	own, err := contract.AppFolderNames(f.Home)
@@ -205,8 +217,16 @@ func (f *Files) appIDs() ([]string, func(string) (repocontract.AppLocation, erro
 func (f *Files) readEngines(all *shelfOfFiles) error {
 	folder := filepath.Join(f.Root, "resources")
 	entries, err := os.ReadDir(folder)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("the folder with shared parts cannot be read: %w", err)
+	var parts, tools, safeguards bool
+	if f.Bundled {
+		for _, app := range all.apps {
+			parts = parts || slices.ContainsFunc(app.engines, required)
+			tools = tools || slices.ContainsFunc(app.tools, required)
+			safeguards = safeguards || app.requiresSafeguards
+		}
+	}
+	if err != nil && (parts || !errors.Is(err, fs.ErrNotExist)) {
+		return installation.MissingCatalog("catalog/resources")
 	}
 	for _, entry := range entries {
 		if !entry.IsDir() {
@@ -214,6 +234,10 @@ func (f *Files) readEngines(all *shelfOfFiles) error {
 		}
 		path := filepath.Join(folder, entry.Name(), engineFile)
 		file, err := remember(f, path, parseEngine)
+		if err == nil && f.Bundled {
+			tools = tools || slices.ContainsFunc(file.tools, required)
+			safeguards = safeguards || file.requiresSafeguards
+		}
 		if err == nil && len(file.asks) > 0 {
 			all.asks[entry.Name()] = file.asks
 		}
@@ -233,8 +257,22 @@ func (f *Files) readEngines(all *shelfOfFiles) error {
 			all.addTool(tool)
 		}
 	}
+	// Losing a whole required directory invalidates the setup. Individual
+	// missing or damaged files still affect only their own rows.
+	for _, section := range []struct {
+		name   string
+		needed bool
+	}{{"tools", tools}, {"safeguards", safeguards}} {
+		if section.needed {
+			if info, err := os.Stat(filepath.Join(f.Root, "internal", section.name)); err != nil || !info.IsDir() {
+				return installation.MissingCatalog("catalog/internal/" + section.name)
+			}
+		}
+	}
 	return f.readTools(all)
 }
+
+func required(n need) bool { return n.required }
 
 // readTools adds the tools of this computer. A tool that is also packed for apps
 // is one program, and its packed file has the better name.
@@ -333,8 +371,9 @@ func parseApp(data []byte) (appRecord, error) {
 			Resources map[string]dependency `json:"resources"`
 			Scenarios map[string]dependency `json:"scenarios"`
 		} `json:"dependencies"`
-		HostTools   []hostTool     `json:"hostTools"`
-		Credentials keyDeclaration `json:"credentials"`
+		HostSafeguards []hostTool     `json:"hostSafeguards"`
+		HostTools      []hostTool     `json:"hostTools"`
+		Credentials    keyDeclaration `json:"credentials"`
 	}
 	if err := json.Unmarshal(data, &file); err != nil {
 		return appRecord{}, err
@@ -345,7 +384,18 @@ func parseApp(data []byte) (appRecord, error) {
 		name: strings.TrimSpace(service.DisplayName), description: strings.TrimSpace(service.Description), version: service.Version,
 		line: firstLine(service.Description), locked: service.SystemRequired, hasScreen: hasScreen,
 		engines: needs(file.Dependencies.Resources), apps: needs(file.Dependencies.Scenarios), tools: toolNeeds(file.HostTools), platforms: platforms(service.Platforms),
-		asks: file.Credentials.asks(),
+		asks: file.Credentials.asks(), requiresSafeguards: slices.ContainsFunc(file.HostSafeguards, func(item hostTool) bool { return item.Required }),
+	}
+	// A common description starts with the product name and a dash. Use
+	// the next phrase as the subtitle instead of repeating the heading.
+	if record.name != "" && strings.EqualFold(record.name, record.line) {
+		record.line = ""
+		for _, separator := range []string{" — ", " - ", ": "} {
+			if rest, ok := strings.CutPrefix(record.description, record.name+separator); ok {
+				record.line = firstLine(rest)
+				break
+			}
+		}
 	}
 	if page := service.Pages.AppLogs; strings.HasPrefix(page, "/") && strings.Contains(page, appInPage) {
 		record.logsPage = page
@@ -410,26 +460,28 @@ func platforms(declared map[string]map[string]json.RawMessage) []string {
 }
 
 type engineManifest struct {
-	driver, product string
-	agent           bool
-	memoryLimit     uint64
-	tools           []need
-	asks            []KeyAsk
+	requiresSafeguards bool
+	driver, product    string
+	agent              bool
+	memoryLimit        uint64
+	tools              []need
+	asks               []KeyAsk
 	// tool is how it looks when it is a program and not an engine.
 	tool toolRecord
 }
 
 func parseEngine(data []byte) (engineManifest, error) {
 	var file struct {
-		Driver       string          `json:"driver"`
-		DisplayName  string          `json:"display_name"`
-		Description  string          `json:"description"`
-		Binary       string          `json:"binary"`
-		Platforms    json.RawMessage `json:"platforms"`
-		Harness      json.RawMessage `json:"harness"`
-		HostTools    []hostTool      `json:"hostTools"`
-		Credentials  keyDeclaration  `json:"credentials"`
-		Requirements struct {
+		Driver         string          `json:"driver"`
+		DisplayName    string          `json:"display_name"`
+		Description    string          `json:"description"`
+		Binary         string          `json:"binary"`
+		Platforms      json.RawMessage `json:"platforms"`
+		Harness        json.RawMessage `json:"harness"`
+		HostSafeguards []hostTool      `json:"hostSafeguards"`
+		HostTools      []hostTool      `json:"hostTools"`
+		Credentials    keyDeclaration  `json:"credentials"`
+		Requirements   struct {
 			RAMMB float64 `json:"ram_mb"`
 		} `json:"requirements"`
 	}
@@ -438,6 +490,7 @@ func parseEngine(data []byte) (engineManifest, error) {
 	}
 	product := strings.TrimSpace(file.DisplayName)
 	engine := engineManifest{driver: file.Driver, product: product, agent: len(file.Harness) > 0, memoryLimit: uint64(max(0, file.Requirements.RAMMB)) << 20, tools: toolNeeds(file.HostTools), asks: file.Credentials.asks()}
+	engine.requiresSafeguards = slices.ContainsFunc(file.HostSafeguards, func(item hostTool) bool { return item.Required })
 	engine.tool = toolRecord{name: product, line: firstLine(file.Description)}
 	if file.Binary != "" {
 		engine.tool.commands = []string{file.Binary}
@@ -496,7 +549,7 @@ func firstLine(text string) string {
 		if at := strings.LastIndex(line, " "); at > 0 {
 			line = line[:at]
 		}
-		line += "…"
+		line = strings.TrimRight(line, ",.;:") + "…"
 	}
 	if line == "" {
 		return ""

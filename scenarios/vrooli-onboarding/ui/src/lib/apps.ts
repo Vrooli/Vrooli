@@ -1,4 +1,4 @@
-import { type App, AppState, Mode, Origin, Shelf, UpdateState } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
+import { type App, AppState, Availability, Mode, Origin, Shelf, UpdateState } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 import { t } from "../i18n";
 import { ageInDays, and, dayOf, size } from "./words";
 
@@ -27,11 +27,13 @@ export function lightOf(state: AppState): Light {
 export function statusOf(app: App): string {
   switch (app.state) {
     case AppState.ON:
+      if (app.eligibility) return t("state.desktopRunning");
       return app.memoryBytes === undefined ? t("state.on") : t("state.onWith", { size: size(app.memoryBytes) });
     case AppState.STARTING: return t("state.starting");
-    case AppState.STOPPED: return t("state.stopped");
+    case AppState.STOPPED: return t(app.eligibility ? "state.desktopStopped" : "state.stopped");
     case AppState.TROUBLE: return t("state.trouble");
     case AppState.ASLEEP:
+      if (app.eligibility) return t("state.desktopStopped");
       return app.lastOpenedAt ? t("state.asleepSince", { day: dayOf(app.lastOpenedAt) }) : t("state.asleep");
     default: return t("state.unknown");
   }
@@ -56,17 +58,21 @@ export const MODES = [
   { mode: Mode.PUT_AWAY, hint: "mode.putAwayHint" },
 ] as const;
 
+export const modesFor = (app: App) => MODES.filter(({ mode }) => !app.eligibility || app.eligibility.supportedModes.includes(mode));
+
+export const canOpen = (app: App): boolean => app.hasScreen && (!app.eligibility || app.eligibility.state === Availability.READY);
+
 export const isHere = (app: App): boolean => HERE_SHELVES.includes(app.shelf);
 
 export const isForgotten = (app: App): boolean =>
   app.shelf === Shelf.YOURS && app.mode !== Mode.ALWAYS_ON && app.state !== AppState.ON && (ageInDays(app.lastOpenedAt) ?? 0) >= STALE_DAYS;
 
-/** Where an app came from. Only a package of the site was ever checked. */
+/** An included archive did not need a network visit. */
 export function cameFrom(app: App): string {
   switch (app.origin) {
     case Origin.OWN: return t("origin.own");
     case Origin.SITE:
-    case Origin.PACKAGE: return t("origin.site");
+    case Origin.PACKAGE: return t(app.eligibility?.included ? "origin.included" : app.eligibility ? "origin.list" : "origin.site");
     case Origin.BUNDLED: return app.shelf === Shelf.UNFINISHED ? t("origin.unfinished") : t("origin.bundled");
     default: return "";
   }
@@ -75,6 +81,6 @@ export function cameFrom(app: App): string {
 export const hasNews = (app: App): boolean =>
   [UpdateState.AVAILABLE, UpdateState.CHANGED_HERE, UpdateState.WITHDRAWN, UpdateState.OTHER_PUBLISHER].includes(app.update);
 
-export const words = (app: App, kindLabel = ""): string => `${app.name} ${app.line} ${kindLabel}`.toLowerCase();
+export const words = (app: App, kindLabel = ""): string => `${app.name} ${app.id} ${app.line} ${kindLabel}`.toLowerCase();
 
 export const pathOf = (appId: string): string => `/app/${encodeURIComponent(appId)}`;

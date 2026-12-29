@@ -5,7 +5,6 @@ package hostcheck
 import (
 	"encoding/json"
 	"fmt"
-	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -13,14 +12,18 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/vrooli/vrooli/internal/config"
+	"github.com/vrooli/vrooli/internal/projectstate"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/installation"
 )
 
 type Requirement struct {
-	Name     string `json:"name"`
-	Required bool   `json:"required"`
-	Reason   string `json:"reason"`
-	Notes    string `json:"notes,omitempty"`
+	Name         string   `json:"name"`
+	Required     bool     `json:"required"`
+	Reason       string   `json:"reason"`
+	Notes        string   `json:"notes,omitempty"`
+	When         []string `json:"when,omitempty"`
+	Environments []string `json:"environments,omitempty"`
 }
 
 // plainWords is a safeguard file's `plain` object.
@@ -75,15 +78,39 @@ func Load(path string) ([]Requirement, []Requirement, error) {
 	return manifest.HostTools, manifest.HostSafeguards, nil
 }
 
-func mergeHostRequirements(target map[string]Requirement, source []Requirement) {
+func setupEnvironment(root string) string {
+	home, _ := config.HomeDir()
+	return projectstate.SetupEnvironment(home, root, installation.Environment.Getenv(projectstate.SetupEnvironmentVariable))
+}
+
+type scope struct {
+	environment string
+	readiness   bool
+}
+
+// Setup and its completion check share the same obligations. A check also
+// includes safeguards explicitly declared for readiness alone.
+func (s scope) applies(item Requirement) bool {
+	if len(item.Environments) > 0 && !slices.ContainsFunc(item.Environments, func(env string) bool {
+		return strings.EqualFold(strings.TrimSpace(env), s.environment)
+	}) {
+		return false
+	}
+	return len(item.When) == 0 || slices.ContainsFunc(item.When, func(when string) bool {
+		when = strings.TrimSpace(when)
+		return strings.EqualFold(when, "setup") || (s.readiness && strings.EqualFold(when, "readiness"))
+	})
+}
+
+func (s scope) merge(target map[string]Requirement, source []Requirement) {
 	for _, item := range source {
-		if item.Name == "" {
+		if item.Name == "" || !s.applies(item) {
 			continue
 		}
 		old, exists := target[item.Name]
 		if !exists || item.Required {
 			target[item.Name] = item
-		} else if old.Reason == "" {
+		} else if !old.Required && old.Reason == "" {
 			target[item.Name] = item
 		}
 	}
@@ -93,10 +120,7 @@ func readHostManifestDirectory(root, kind string, readDir func(string) ([]os.Dir
 	directory := filepath.Join(root, "internal", kind)
 	entries, err := readDir(directory)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return "", nil, &installation.CatalogMissing{Missing: filepath.ToSlash(filepath.Join("catalog", "internal", kind)), Remediation: "rebuild the bundle with the tool and safeguard catalogs, then restart onboarding"}
-		}
-		return "", nil, err
+		return "", nil, installation.MissingCatalog("catalog/internal/" + kind)
 	}
 	return directory, entries, nil
 }
@@ -229,48 +253,52 @@ func hostItemsWithIO(root, kind string, requirements map[string]Requirement, cho
 	return items, nil
 }
 
-func For(root string, state installation.Settings, models []installation.App) (Requirements, error) {
-	files := make([]string, 0, len(models))
-	resources := map[string]struct{}{}
-	// The repository root is itself a service manifest and is the authoritative
-	// owner of host changes that belong to no scenario. Merge it first: the
-	// merge keeps an existing entry unless the new one is required, so merging
-	// project last would let an optional project declaration mask a scenario's
-	// required one. A desktop bundle stages no root manifest by design and must
-	// not inherit a development machine's setup requirements, which is the same
-	// intent internal/hostreq states through ResolveOptions.ExcludeRoot.
+// For resolves only the apps and resources in the apply plan. Reading every
+// resource named in a manifest would include disabled and ignored dependencies
+// and miss shared parts required by another resource.
+func For(root string, state installation.Settings, closure installation.Closure) (Requirements, error) {
+	return scope{environment: setupEnvironment(root)}.forClosure(root, state, closure)
+}
+
+func ForReadiness(root string, state installation.Settings, closure installation.Closure) (Requirements, error) {
+	return scope{environment: setupEnvironment(root), readiness: true}.forClosure(root, state, closure)
+}
+
+func (s scope) forClosure(root string, state installation.Settings, closure installation.Closure) (Requirements, error) {
+	files := make([]string, 0, 1+len(closure.Scenarios)+len(closure.Resources))
+	// A desktop bundle has no project manifest, matching hostreq.ExcludeRoot.
 	if installation.IsRepository() {
-		// A repository without a root manifest declares no project scope.
 		project := filepath.Join(root, ".vrooli", "service.json")
 		if _, err := os.Stat(project); !os.IsNotExist(err) {
 			files = append(files, project)
 		}
 	}
-	for _, model := range models {
-		files = append(files, filepath.Join(root, "scenarios", model.Name, ".vrooli", "service.json"))
-		for _, resource := range model.Resources {
-			resources[resource] = struct{}{}
+	for _, member := range closure.Scenarios {
+		files = append(files, filepath.Join(root, "scenarios", member.Name, ".vrooli", "service.json"))
+	}
+	for _, member := range closure.Resources {
+		// An absent required resource has its own blocking readiness row.
+		if !member.MissingManifest {
+			files = append(files, filepath.Join(root, "resources", member.Name, "resource.json"))
 		}
 	}
-	for _, resource := range slices.Sorted(maps.Keys(resources)) {
-		file := filepath.Join(root, "resources", resource, "resource.json")
-		if _, err := os.Stat(file); !os.IsNotExist(err) {
-			files = append(files, file)
-		}
-	}
-	return In(root, state, files)
+	return s.in(root, state, files)
 }
 
-// In merges what these files ask of this computer.
+// In merges what these files ask of this computer during setup.
 func In(root string, state installation.Settings, files []string) (Requirements, error) {
+	return scope{environment: setupEnvironment(root)}.in(root, state, files)
+}
+
+func (s scope) in(root string, state installation.Settings, files []string) (Requirements, error) {
 	tools, safeguards := map[string]Requirement{}, map[string]Requirement{}
 	for _, file := range files {
 		a, b, err := Load(file)
 		if err != nil {
 			return Requirements{}, fmt.Errorf("read host requirements: %w", err)
 		}
-		mergeHostRequirements(tools, a)
-		mergeHostRequirements(safeguards, b)
+		s.merge(tools, a)
+		s.merge(safeguards, b)
 	}
 	toolItems, err := hostItems(root, "tools", tools, state.HostTools)
 	if err != nil {

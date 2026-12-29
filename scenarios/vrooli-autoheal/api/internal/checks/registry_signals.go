@@ -25,6 +25,9 @@ const (
 	GateClassMaintenance = "owner-maintenance"
 	GateClassUnreadable  = "gate-unreadable"
 	GateClassSchema      = "registry-schema"
+	// GateClassBootStart: the computer came up and the runtime supervisor is
+	// starting engines and apps in order. Repair waits for its turn.
+	GateClassBootStart = "boot-start"
 	// GateClassUpdateFence: the root-update initialization fence refused the
 	// restart. GateClassTickCap: the per-tick action cap cut it. Both are
 	// retried every tick and turn critical when held too long.

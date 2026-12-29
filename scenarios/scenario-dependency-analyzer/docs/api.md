@@ -322,6 +322,18 @@ edge's peer UI. Resources from included peers remain in the flattened dependency
 closure, and active required peer resources are admitted by scenario-to-desktop's
 immutable resource plan.
 
+An embedded peer keeps its features and version even when a different
+branch first discovers the owner. The strongest declared policy wins
+across bundled owners, in the order `embed`, `either`, `discover`.
+The root cannot appear as its own peer. A discovered owner’s descendants
+stay outside the bundle unless another branch embeds that owner.
+
+The standalone Node driver uses its distribution path without a lifecycle
+variant. Components that reference additional declared listeners, such as
+the driver metrics port, receive separate runtime allocations. The analyzer
+excludes marked compiler snapshots from dependency discovery so copies of
+a service cannot add duplicate edges.
+
 ### `GET /api/v1/scenarios/:scenario/dag/export`
 Export the recursive dependency DAG for a scenario.
 

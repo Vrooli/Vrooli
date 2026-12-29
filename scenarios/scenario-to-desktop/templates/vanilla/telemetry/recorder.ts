@@ -62,7 +62,7 @@ export function createTelemetryRecorder(
                 // Create or touch the telemetry file
                 await fs.appendFile(config.filePath, "");
                 initialized = true;
-                console.log(`[Telemetry] Initialized at ${config.filePath}`);
+                console.log("[Telemetry] Initialized");
             } catch (error) {
                 console.warn("[Telemetry] Failed to initialize:", error);
                 throw error;

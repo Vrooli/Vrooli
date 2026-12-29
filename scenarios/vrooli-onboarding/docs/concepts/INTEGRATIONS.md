@@ -30,13 +30,38 @@ request. Onboarding has none of its own for it, so it cannot end one by itself.
 **What Vrooli Bridge cannot do yet** is refused with a sentence, never promised:
 finding computers nearby and joining one from here; restarting one.
 
-**Changes on another computer** follow the same rules as changes at home. The first
-computer has full control of every computer that joined it, and joining is the one yes.
-Bridge signs which person at which computer asks, so nobody else can. Below full
-control, which somebody has to set on purpose, everything is shown and nothing changes.
-A limit set from here is lifted here. One that a person set at the other computer is
-lifted there: "Ask for more" sends them the question through Bridge. It goes one way: a
-joined computer has no rights here.
+### Connecting another computer
+
+In **Computers → Add a computer**, choose Windows or Mac or Linux and review
+the setup before copying anything. The invitation uses the fixed tag in this
+installation's release receipt. An unverified release, a development checkout
+without a matching receipt, or an older Bridge that cannot confirm the command
+or the inventory permissions prevents this invitation. A Linux owner who
+independently verified a specific release can use the
+[Bridge procedure](../../../vrooli-bridge/docs/guides/add-a-machine.md#join-from-the-machine).
+
+Check the release, download source and Bridge address. On Windows the command
+runs in PowerShell. Administrator approval installs the Vrooli tools and
+source files and sets Bridge to start with Windows. The `minimal` profile
+adds no apps. Declining the subsequent pairing request leaves the local
+installation in place.
+
+1. The new computer sets its own `look-only` limit. It asks to join without a
+   pairing code. This gives it no rights on the first computer.
+2. The owner compares the request ID and three words on both screens. Choose
+   **No** if they differ. A new **Look only** approval grants the `inventory`
+   preset. It covers Vrooli and Bridge reads such as hardware and status.
+   Viewing other apps, changing settings and sending jobs require more access.
+3. An explicit **Run jobs** or **Do anything** approval expands what the
+   controller may request. A limit set on the other computer still applies.
+   Lifting it there can enable previously approved operations immediately.
+   A returning identity keeps previous grants. Review both the Bridge grant
+   and the computer's own limit before assuming access has narrowed.
+
+An existing computer's **Look only** setting uses the ordinary Bridge
+`read-only` preset, which allows reads across apps. The controller changes
+its own grant. Only a person on the joined computer can lift a local limit
+there. **Ask for more** sends that person a request through Bridge.
 
 **An app that moves takes its keys along.** The plan names each key that the app cannot
 work without, that is stored here and that is missing there, so the yes to the move is

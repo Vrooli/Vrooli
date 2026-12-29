@@ -129,24 +129,19 @@ func desktopConfigToProto(value *DesktopConfig) *domainv1.DesktopConfig {
 			ExternalServerUrl: optionalString(value.ExternalServerURL),
 			ExternalApiUrl:    optionalString(value.ExternalAPIURL),
 		},
-		Framework:    sharedv1.Framework_FRAMEWORK_ELECTRON,
-		TemplateType: templateTypeProto(value.TemplateType),
+		Framework:           sharedv1.Framework_FRAMEWORK_ELECTRON,
+		TemplateType:        templateTypeProto(value.TemplateType),
 		DistributionChannel: value.DistributionChannel,
-		OutputPath:   optionalString(value.OutputPath),
-		Features:     boolFeatures(value.Features),
-		Styling:      stringStyling(value.Styling),
+		NativeExtension:     value.NativeExtension.ToProto(),
+		OutputPath:          optionalString(value.OutputPath),
+		Features:            boolFeatures(value.Features),
+		Styling:             stringStyling(value.Styling),
 		SigningEnabled: func() *bool {
 			if value.CodeSigning == nil {
 				return nil
 			}
 			return optionalBool(value.CodeSigning.Enabled)
 		}(),
-	}
-	if ext := value.NativeExtension; ext != nil {
-		result.NativeExtension = &domainv1.NativeExtension{Version: ext.Version, Module: ext.Module, Permissions: ext.Permissions, Platforms: ext.Platforms, ActivationShortcut: ext.ActivationShortcut}
-		for _, provider := range ext.HelperProviders {
-			result.NativeExtension.HelperProviders = append(result.NativeExtension.HelperProviders, &domainv1.HelperProvider{Owner: provider.Owner, Capability: provider.Capability})
-		}
 	}
 	for _, platform := range value.Platforms {
 		result.Platforms = append(result.Platforms, platformProto(platform))

@@ -12,6 +12,15 @@ default `minimal` profile). Native Windows development/control-plane support,
 dispatch/provisioning, desktop capture, ConPTY, and managed-service resources
 have separate qualification gates.
 
+## Choose one installation path
+
+For a signed, source-independent Windows runtime, use the
+[managed inventory procedure](MANAGED-WINDOWS.md). It selects the CLI by
+its installed path and verifies a look-only worker. Keep the baseline,
+pairing, Scheduler, reboot and cleanup evidence below. The source archive,
+PATH, setup and source-tree checks apply only to the source-backed
+`bridge-node.ps1` installation described here.
+
 ## Target
 
 - Windows 10 or 11, **amd64** for the first acceptance pass.
@@ -19,11 +28,11 @@ have separate qualification gates.
   one UAC prompt.
 - Outbound TCP access from the node to the control plane's Bridge port
   (`18767` by default). No inbound node ports are required.
-- A published rolling `edge` release (or explicit `VROOLI_VERSION` tag)
-  published from the exact merge commit containing `vrooli_windows_amd64.exe`,
-  the Bridge CLI, node agent, support binaries, `vrooli-source.tar.gz`, signed
-  `release-info.json`, and signed `SHA256SUMS`/signature. If the release
-  workflow is still running, wait for the `edge` release to advance and rerun.
+- A verified fixed release from the intended commit containing
+  `vrooli_windows_amd64.exe`, the Bridge CLI, node agent, support binaries,
+  `vrooli-source.tar.gz`, `release-info.json`, signed `SHA256SUMS` and its
+  signature. Verify both entry scripts independently before execution.
+  Keep rolling channel checks separate from the fixed release trial.
 
 ## Record the clean baseline
 
@@ -41,21 +50,22 @@ exists on the clean target.
 
 ## 1. Install and join from the machine
 
-From a normal PowerShell window, run the copyable command from the
-[Add a Machine guide](../guides/add-a-machine.md), for example:
+Use the existing authenticated computer view for remote-only use. Confirm
+the selected computer and where data stays. Disconnect once to check the
+offline limitation. Opening that view must leave no worker, request, new
+permission or local pairing. Continue below only for an approved worker.
 
-```powershell
-$env:VROOLI_INSTALL_SCRIPT_URL = 'https://raw.githubusercontent.com/Vrooli/Vrooli/main/install/install.ps1'
-irm https://raw.githubusercontent.com/Vrooli/Vrooli/main/install/bridge-node.ps1 -OutFile "$env:TEMP\vrooli-bridge-node.ps1"
-& "$env:TEMP\vrooli-bridge-node.ps1" -ControlPlaneUrl 'http://swarminator:18767' -Profile 'minimal' -NodeName 'win-qual-01'
-```
+Generate the command using the verified tag and the
+[limited connection procedure](../guides/add-a-machine.md#join-from-the-machine).
+Check the intended controller, tagged script origin, `-Version`, `-Profile minimal`
+and `-Limit look-only` before running it in a normal PowerShell window.
 
 Record:
 
 - UAC prompts observed (expected: one self-elevation prompt; note any extra
   prompt from setup, winget, or the agent);
 - the printed pairing request id, key fingerprint, three confirmation words,
-  and exact approval command (the words/request id are non-secret);
+  and owner approval instructions (the words and request ID are non-secret);
 - any SmartScreen/Defender/execution-policy prompt (release-manifest signing
   is not Authenticode signing);
 - whether `%USERPROFILE%\.vrooli\bin\vrooli.exe`,
@@ -68,17 +78,30 @@ Pass criteria:
 - `vrooli setup --profile minimal` completes with no generated-package,
   scenario-CLI, resource, or onboarding UI work;
 - user PATH includes `%USERPROFILE%\.vrooli\bin` after install;
-- `release-receipt.json` records the expected edge version, channel, revision,
+- `release-receipt.json` records the expected fixed version, channel, revision,
   and source digest, and `vrooli.exe node status` shows the matching
   `Installed release` identity.
 
 ## 2. Approve pairing and verify ONLINE
 
+Use a matched controller and worker. Compare the request ID, fingerprint,
+three words and displayed UTC deadline. A pending word request lasts 15
+minutes. Asking again with the same key and device details cannot extend
+it. A new request after expiry has a different ID even when its words
+match the previous pair of keys. A separately issued one-use code has its
+own deadline.
+
+On a disposable, explicitly authorized target, first let a request expire.
+Verify the owner can no longer approve it. Decline the next request.
+Neither attempt should create a node ID or pin. Compare the next request
+on both screens before authorizing inventory. Stop on unexpected devices,
+identities, elevation prompts or a changed controller.
+
 On the control plane:
 
 ```bash
 vrooli-bridge pair list
-vrooli-bridge pair approve <request-id> \
+vrooli-bridge pair approve <request-id> --preset inventory \
   --confirm <word1> --confirm <word2> --confirm <word3>
 vrooli-bridge nodes list
 vrooli-bridge nodes get <node-id>
@@ -95,14 +118,32 @@ On the Windows node (new PowerShell):
 Record the node id, control-plane URL, setup profile, status checks, and the
 fresh connected timestamp. Pass criteria:
 
-- the words shown on the node match the control plane before approval;
+- the request ID, key fingerprint and all three words match on both machines
+  before approval
+- the fresh node has exactly `vrooli:read` and `vrooli-bridge:read` and
+  `vrooli node limit` reports `look-only`
 - the node becomes ONLINE in Bridge and `node status --check` exits `0` with a
   fresh connected `node-status.json`;
 - `node status --json` reports `release.version`, `release.revision`, and
-  `release.channel` matching the published `edge` provenance;
+  `release.channel` matching the published release provenance;
 - `node_id` and `control_plane.pub` exist in the node state directory;
 - no inbound listener is opened by the agent (only outbound to the control
   plane).
+
+The worker checks the controller's signed response to a fresh challenge
+before saving the approved node ID. The response binds the original device
+details, key, request and deadline. Repeating the same join must retain
+one node and the same grants. A returning node can retain earlier, broader
+permissions. Inspect both effective scopes and the local limit.
+
+Compare the working process ID and `agent_sha256` in the Windows agent's
+`node-status.json` against the release's verified agent file. A missing
+digest or a digest belonging only to the staged replacement leaves the
+running version unverified. Confirm the public catalog includes the root
+and Bridge command manifests, their service documents, the repository
+contract and the CLI manifest schema. Test inventory outside a checkout.
+Exercise [the reviewed-job lifecycle](REVIEWED-CASES.md) separately. A
+minimal node cannot establish interactive desktop behavior.
 
 ## 3. Task Scheduler S4U service and auto-start
 
@@ -188,6 +229,8 @@ build-verified/CI-qualified only.
 
 ## Cross-references
 
+- [Follow one reviewed Windows job](REVIEWED-CASES.md) covers service access,
+  cancellation confirmation and the limits of launch evidence.
 - [Add a Machine guide](../guides/add-a-machine.md) — operator commands and
   approval flow.
 - [Operator Runbook](RUNBOOK.md) — fleet operations and recovery.

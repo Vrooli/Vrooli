@@ -19,5 +19,15 @@ func Module(service handoff.Service, targetInterceptors ...connect.Interceptor) 
 var Endpoints = []module.EndpointDescriptor{
 	{ID: "handoff", Path: selectionconnect.SelectionServiceCreateHandoffProcedure, Method: "POST", Summary: "Create onboarding handoff", Category: "handoff"},
 	{ID: "handoff_get", Path: selectionconnect.SelectionServiceGetHandoffProcedure, Method: "POST", Summary: "Resolve onboarding handoff", Category: "handoff"},
-	{ID: "handoff_rest", Path: "/api/v2/handoff", Method: "POST", Summary: "Create bridge onboarding handoff", Category: "handoff", RESTException: &module.RESTException{Reason: module.RESTReasonThirdPartyShape, Note: "Bridge posts a plain JSON handoff from a computer that has no generated client yet."}},
+	{ID: "handoff_rest", Path: "/api/v2/handoff", Method: "POST", Summary: "Create bridge onboarding handoff", Category: "handoff",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonThirdPartyShape,
+			Note:   "Bridge sends and receives its own JSON envelope. The service checks the same authorization and selection as the Connect procedure.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "json", Conformance: "external_shape"},
+				Response: module.RESTPayload{Transport: "json", Conformance: "external_shape"},
+				Error:    module.RESTPayload{Transport: "json", Conformance: "external_shape"},
+			},
+		},
+	},
 }

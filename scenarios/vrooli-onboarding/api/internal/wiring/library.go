@@ -14,9 +14,10 @@ import (
 
 	"github.com/vrooli/platform-go/nodestate"
 	"github.com/vrooli/vrooli/internal/appinstall"
+
+	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/internal/operatorcapability"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/doors"
-	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/hostcheck"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/house"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/installation"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/keys"
@@ -29,17 +30,49 @@ import (
 
 func Library(rooms *house.Store) *library.Library {
 	door, roots, home := doors.Open()
-	return library.New(library.Config{
-		Files:     &library.Files{Root: roots.CatalogRoot, Home: home},
-		Control:   door,
-		Offers:    offers{root: roots.CatalogRoot, home: home},
-		AskSite:   askSite,
-		House:     rooms,
-		Meter:     &library.SharedMeter{Measure: MeasureMemory, Now: installation.Now},
-		Computer:  thisComputer,
-		Questions: openQuestions,
-		Now:       installation.Now,
-	})
+	meter := &library.SharedMeter{Measure: MeasureMemory, Now: installation.Now}
+	config := library.Config{
+		Files:        &library.Files{Root: roots.CatalogRoot, Home: home, Bundled: roots.RepoRoot == ""},
+		Offers:       offers{root: roots.CatalogRoot, home: home, bundled: roots.RepoRoot == ""},
+		House:        rooms,
+		Meter:        meter,
+		Computer:     thisComputer,
+		Now:          installation.Now,
+		Installation: library.InstallationRoots{StateRoot: roots.StateRoot, Source: roots.Source},
+	}
+	if config.Files.Bundled {
+		config.Settings = installation.LoadSettings
+		if contract, canRefresh, err := appinstall.DesktopFiles(roots.CatalogRoot); err == nil {
+			config.Files.Contract = contract
+			config.Control = door
+			config.Desktop = doors.DesktopRuntime()
+			if canRefresh {
+				config.Describe = func(ctx context.Context, id, digest string, seq uint64) ([]byte, error) {
+					apps, err := appinstall.Open(appinstall.Options{Root: roots.CatalogRoot, Home: home, Bundled: true})
+					if err != nil {
+						return nil, err
+					}
+					return apps.DesktopDescription(ctx, id, digest, seq)
+				}
+				config.AskSite = func(ctx context.Context) error {
+					// Refresh is a read of the public list. A runtime here
+					// would also try to recover interrupted installations.
+					apps, err := appinstall.Open(appinstall.Options{Root: roots.CatalogRoot, Home: home, Bundled: true})
+					if err != nil {
+						return err
+					}
+					_, err = apps.Refresh(ctx)
+					return err
+				}
+			}
+		}
+	} else {
+		meter.Units = measureUnits
+		config.Control = door
+		config.AskSite = askSite
+		config.Questions = openQuestions
+	}
+	return library.New(config)
 }
 
 // openQuestions are the ones that vrooli setup left for a person.
@@ -57,14 +90,17 @@ func openQuestions() ([]library.Question, error) {
 	return open, nil
 }
 
-// offers reads the site's kept list and the added apps. A copy of Vrooli without
-// its own contract file has neither.
-type offers struct{ root, home string }
+// offers reads the verified list and the added apps. Missing public inputs are
+// a repair condition. They say nothing about the network or available apps.
+type offers struct {
+	root, home string
+	bundled    bool
+}
 
 func (o offers) Library(ctx context.Context) (appinstall.Library, error) {
-	apps, err := appinstall.Open(appinstall.Options{Root: o.root, Home: o.home})
-	if errors.Is(err, os.ErrNotExist) {
-		return appinstall.Library{}, nil
+	apps, err := appinstall.Open(appinstall.Options{Root: o.root, Home: o.home, Bundled: o.bundled})
+	if err != nil && o.bundled {
+		return appinstall.Library{Site: appinstall.SiteStatus{RefusedReason: "This installation cannot verify its app catalog. Repair or update the desktop app to add apps."}}, nil
 	}
 	if err != nil {
 		return appinstall.Library{}, err
@@ -97,16 +133,21 @@ func thisComputer() library.Computer {
 // MeasureMemory is a variable so that a test does not measure the real computer.
 var MeasureMemory = measureMemory
 
-// measureMemory asks the control plane what each process group holds right now.
-// A group that could not be read says -1 and is left out.
-func measureMemory(ctx context.Context) (library.Reading, error) {
-	host, err := hostcheck.Probe(ctx)
-	if host.MemoryTotalBytes == nil || host.MemoryAvailableBytes == nil {
+// The same counters guide lifecycle budgets. Reading them directly avoids a
+// full inventory scan, including graphics and desktop discovery, on a cold plan.
+func measureMemory(context.Context) (library.Reading, error) {
+	host, err := hostinventory.HostMemoryFacts()
+	if err != nil || !host.Trustworthy {
 		return library.Reading{}, errors.Join(errors.New("this computer did not say how much memory it has"), err)
 	}
+	return library.Reading{At: installation.Now(), TotalBytes: host.TotalBytes, FreeBytes: host.AvailableBytes}, nil
+}
+
+// A group that could not be read says -1 and is left out.
+func measureUnits(ctx context.Context) ([]library.Unit, error) {
 	data, err := doors.Command(ctx, "vrooli", "capacity", "consumers", "--json", "--limit", "0", "--window", (20 * time.Millisecond).String()).Output()
 	if err != nil {
-		return library.Reading{}, fmt.Errorf("measure memory: %w", err)
+		return nil, fmt.Errorf("measure process memory: %w", err)
 	}
 	var said struct {
 		Consumers []struct {
@@ -116,17 +157,17 @@ func measureMemory(ctx context.Context) (library.Reading, error) {
 		} `json:"consumers"`
 	}
 	if err := json.Unmarshal(data, &said); err != nil {
-		return library.Reading{}, fmt.Errorf("measure memory: %w", err)
+		return nil, fmt.Errorf("measure process memory: %w", err)
 	}
-	reading := library.Reading{At: installation.Now(), TotalBytes: *host.MemoryTotalBytes, FreeBytes: *host.MemoryAvailableBytes}
+	units := make([]library.Unit, 0, len(said.Consumers))
 	for _, unit := range said.Consumers {
 		engine := strings.EqualFold(unit.Kind, "resource")
 		if unit.Bytes < 0 || (!engine && !strings.EqualFold(unit.Kind, "scenario")) {
 			continue
 		}
-		reading.Units = append(reading.Units, library.Unit{Engine: engine, Name: unit.Name, Bytes: uint64(unit.Bytes)})
+		units = append(units, library.Unit{Engine: engine, Name: unit.Name, Bytes: uint64(unit.Bytes)})
 	}
-	return reading, nil
+	return units, nil
 }
 
 // Keys joins the keys that apps ask for to the credential authority.

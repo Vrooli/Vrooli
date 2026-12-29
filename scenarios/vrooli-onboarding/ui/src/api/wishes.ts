@@ -1,5 +1,6 @@
 import { create, fromJson, type JsonValue, toJson } from "@bufbuild/protobuf";
 import { type Change, ChangeKind, type Lift, LiftKind, type Mode, type Wish, WishSchema } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
+import { isJson } from "../lib/values";
 
 /** The things a person can ask for. */
 export const wish = {
@@ -85,7 +86,8 @@ export const packWishes = (wishes: Wish[]): JsonValue[] => wishes.map((one) => t
 export function unpackWishes(packed: unknown): Wish[] {
   if (!Array.isArray(packed)) return [];
   try {
-    const wishes = packed.map((one) => fromJson(WishSchema, one as JsonValue));
+    if (!packed.every(isJson)) return [];
+    const wishes = packed.map((one) => fromJson(WishSchema, one));
     // Half of what was asked is something else than what was asked.
     return wishes.every(({ wish: { case: kind } }) => kind) ? wishes : [];
   } catch {

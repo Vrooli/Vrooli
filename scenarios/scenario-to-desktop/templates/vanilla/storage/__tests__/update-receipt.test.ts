@@ -22,7 +22,17 @@ it("streams each executable digest afresh through the installed byte check", asy
     await expect(installedExecutableArtifactRef()).resolves.toBeUndefined();
 });
 
-it("keeps the local receipt and retries reporting when the release owner recovers", async () => {
+it.each([
+    ["owner offline", new Response(null, { status: 503 })],
+    ["empty", new Response(null, { status: 204 })],
+    ["web page", new Response("<html>Sign in</html>")],
+    ["invalid JSON", new Response("invalid", { headers: { "Content-Type": "application/json" } })],
+    ["incomplete", Response.json({ releaseId: "release" })],
+    ["unbound", Response.json({ accepted: true })],
+    ["declined", Response.json({ releaseId: "release", accepted: false })],
+    ["mistyped", Response.json({ releaseId: "release", accepted: "true" })],
+    ["another release", Response.json({ releaseId: "other", accepted: true })],
+] as const)("keeps the applied receipt and retries after a failed acknowledgement (%s)", async (_, failure) => {
     const receipt: InstalledUpdateReceipt = {
         schemaVersion: 1, outcome: "applied", health: "passed",
         fromVersion: "1.0.0", toVersion: "1.1.0",
@@ -31,9 +41,10 @@ it("keeps the local receipt and retries reporting when the release owner recover
         installedExecutable: "/fixture/app", observedAt: "2026-01-01T00:00:00Z",
     };
     const writeFile = vi.fn(async () => {});
+    const recordTelemetry = vi.fn(async () => {});
     const report = vi.fn<typeof fetch>()
-        .mockResolvedValueOnce(new Response(null, { status: 503 }))
-        .mockResolvedValueOnce(new Response(null, { status: 204 }));
+        .mockResolvedValueOnce(failure)
+        .mockResolvedValueOnce(Response.json({ releaseId: "release", accepted: true }));
     const { persistUpdateReceipt } = createUpdateReceiptHandlers({
         appID: "fixture-app",
         installedExecutable: receipt.installedExecutable,
@@ -47,13 +58,22 @@ it("keeps the local receipt and retries reporting when the release owner recover
             DEPLOYMENT_MANAGER_TARGET_ID: "target",
             DEPLOYMENT_MANAGER_RECEIPT_TOKEN: "fixture-token",
         },
-        fetch: report,
-        recordTelemetry: async () => {},
+        fetch: report, recordTelemetry,
     });
     await expect(persistUpdateReceipt(receipt)).resolves.toBe(false);
     expect(writeFile).toHaveBeenCalledWith("/fixture/update-receipt.json", JSON.stringify(receipt), "utf-8");
+    expect(recordTelemetry).toHaveBeenCalledWith("update_receipt", receipt, "info");
+    expect(recordTelemetry).toHaveBeenLastCalledWith("update_receipt_report_failed", expect.any(Object), "error");
+    expect(recordTelemetry).not.toHaveBeenCalledWith("update_receipt_reported", expect.anything());
     await expect(persistUpdateReceipt(receipt)).resolves.toBe(true);
-    expect(report.mock.calls[0]).toEqual(report.mock.calls[1]);
+    expect(recordTelemetry).toHaveBeenLastCalledWith("update_receipt_reported", expect.objectContaining({ release_id: "release" }));
+    const submissions = report.mock.calls.map(([url, options]) => {
+        expect(options?.signal).toBeInstanceOf(AbortSignal);
+        expect(options?.redirect).toBe("error");
+        expect(options?.credentials).toBe("omit");
+        return { url, method: options?.method, headers: options?.headers, body: options?.body };
+    });
+    expect(submissions[0]).toEqual(submissions[1]);
     const retry = report.mock.calls[1];
     if (!retry) throw new Error("Expected a second receipt submission");
     const [endpoint, request] = retry;
@@ -72,7 +92,7 @@ it("does not persist or report an applied receipt whose installed bytes differ f
         installedExecutable: "/fixture/app", observedAt: "2026-01-01T00:00:00Z",
     };
     const writeFile = vi.fn(async () => {});
-    const report = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
+    const report = vi.fn<typeof fetch>();
     const { persistUpdateReceipt } = createUpdateReceiptHandlers({
         appID: "fixture-app", installedExecutable: receipt.installedExecutable,
         async *openExecutable() { yield Buffer.from("fixture binary"); },

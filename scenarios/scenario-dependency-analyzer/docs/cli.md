@@ -627,11 +627,11 @@ Scenario: swarm-manager
 
 ### list
 
-List dependencies for a specific scenario.
+Query dependencies for a specific scenario through the supported CLI.
 
 **Usage:**
 ```bash
-scenario-dependency-analyzer list <scenario> [OPTIONS]
+scenario-dependency-analyzer dependencies <scenario> [OPTIONS]
 ```
 
 **Arguments:**
@@ -644,14 +644,20 @@ scenario-dependency-analyzer list <scenario> [OPTIONS]
 **Examples:**
 ```bash
 # List all dependencies
-scenario-dependency-analyzer list swarm-manager
+scenario-dependency-analyzer dependencies swarm-manager
+
+# Query another scenario through the supported CLI (no manual API port lookup)
+scenario-dependency-analyzer dependencies deployment-manager --json
 
 # List only resources
-scenario-dependency-analyzer list api-manager --type resources
+scenario-dependency-analyzer dependencies api-manager --type resources
 
 # Get JSON output
-scenario-dependency-analyzer list chart-gen --json
+scenario-dependency-analyzer dependencies chart-gen --json
 ```
+
+The `--type` filter is applied by the API and accepts only `resources`, `scenarios`,
+or `workflows`. The unfiltered command returns all three groups.
 
 **Output:**
 ```

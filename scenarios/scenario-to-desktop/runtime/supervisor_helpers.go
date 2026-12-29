@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/binaryfetch"
+	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/api"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/infra"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
@@ -29,6 +30,23 @@ import (
 func (s *Supervisor) setStatus(id string, status ServiceStatus) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.setStatusLocked(id, status)
+}
+
+// setProcessStatus binds asynchronous observations to one launch. A readiness
+// probe completing after process exit must never revive that process, and an
+// exit from a replaced process must not mask its successor's readiness.
+func (s *Supervisor) setProcessStatus(id string, proc *serviceProcess, status ServiceStatus) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.procs[id] != proc || s.serviceStatus[id].StartupFailure != 0 {
+		return false
+	}
+	s.setStatusLocked(id, status)
+	return true
+}
+
+func (s *Supervisor) setStatusLocked(id string, status ServiceStatus) {
 	now := s.clock.Now()
 	if prev, ok := s.serviceStatus[id]; ok {
 		if status.StartedAt.IsZero() {
@@ -88,11 +106,36 @@ func (s *Supervisor) getProc(id string) *serviceProcess {
 
 // loadOrCreateToken loads an existing auth token or creates a new one.
 func (s *Supervisor) loadOrCreateToken(path string) (string, error) {
-	if data, err := s.fs.ReadFile(path); err == nil && len(strings.TrimSpace(string(data))) > 0 {
-		return strings.TrimSpace(string(data)), nil
+	// A catalog-enabled supervisor can start personal applications. Its
+	// bearer must be protected by native account permissions on Windows
+	// as well as Unix. Existing, shared credentials must never be reused.
+	write := s.fs.WriteFile
+	if s.appCatalog != nil {
+		access := config.PrivatePathPolicy{}
+		if err := config.EnsurePrivateDirectory(filepath.Dir(path), access); err != nil {
+			return "", err
+		}
+		info, err := os.Lstat(path)
+		if err == nil {
+			if !info.Mode().IsRegular() {
+				return "", errors.New("invalid control token file")
+			}
+			if err := config.VerifyPrivatePath(path, info, access); err != nil {
+				return "", err
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+		write = func(name string, data []byte, mode os.FileMode) error {
+			return config.WritePrivateFileDurable(name, data, mode, access)
+		}
+	} else if err := s.fs.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return "", err
 	}
 
-	if err := s.fs.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if data, err := s.fs.ReadFile(path); err == nil && len(strings.TrimSpace(string(data))) > 0 {
+		return strings.TrimSpace(string(data)), nil
+	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
 
@@ -101,7 +144,7 @@ func (s *Supervisor) loadOrCreateToken(path string) (string, error) {
 		return "", err
 	}
 	token := hex.EncodeToString(buf)
-	if err := s.fs.WriteFile(path, []byte(token), 0o600); err != nil {
+	if err := write(path, []byte(token), 0o600); err != nil {
 		return "", err
 	}
 	return token, nil
@@ -497,3 +540,15 @@ func hashManifest(m *manifest.Manifest) string {
 
 // PeerHomeDir returns the registry selected by this runtime, including isolated preflight homes.
 func (s *Supervisor) PeerHomeDir() (string, error) { return s.resolvePeerHome() }
+
+// ConnectorPort delegates to the private resource supervisor. The runtime
+// owns the child lifetime, independently of the short-lived IPC request.
+func (s *Supervisor) ConnectorPort(start bool) (int, error) {
+	s.mu.RLock()
+	owner := s.resourceServer
+	s.mu.RUnlock()
+	if owner == nil {
+		return 0, errors.New("no bundled resource supervisor")
+	}
+	return owner.ConnectorPort(start)
+}

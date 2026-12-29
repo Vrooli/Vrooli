@@ -14,6 +14,7 @@ import (
 	"github.com/vrooli/cli-core/cliapptest"
 	setupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup"
 	"google.golang.org/protobuf/encoding/protojson"
+	"vrooli-onboarding/cli/internal/testlibrary"
 )
 
 var schema = cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "target"}, {Name: "file"}, {Name: "want", Repeated: true}}}
@@ -26,13 +27,13 @@ func run(t *testing.T, command string, args []string, answer func(method, body s
 		body, _ := io.ReadAll(r.Body)
 		method := path.Base(r.URL.Path)
 		asked = append(asked, method+" "+string(body))
-		_, _ = io.WriteString(w, answer(method, string(body)))
+		_, _ = io.WriteString(w, testlibrary.Answer(body, answer(method, string(body))))
 	}))
 	return cliapptest.RunPrimitiveHandlerModes(t, ManifestHandlers(core)[command], schema, args, core), asked
 }
 
 func TestAnExportCanBePlannedAgain(t *testing.T) {
-	const exported = `{"computer":{"name":"Desk"},"setup":{"apps":[{"appId":"notes","mode":"MODE_ALWAYS_ON"}],"rules":{"updates":"nightly"}}}`
+	const exported = `{"computer":{"name":"Desk","target":"local"},"setup":{"apps":[{"appId":"notes","mode":"MODE_ALWAYS_ON"}],"rules":{"updates":"nightly"}}}`
 	for name, content := range map[string]string{
 		"the whole answer": exported,
 		"the setup alone":  `{"apps":[{"app_id":"notes","mode":"MODE_ALWAYS_ON"}],"rules":{"updates":"nightly"}}`,
@@ -93,7 +94,7 @@ func TestAppsAreUpdatedOneByOne(t *testing.T) {
 		}
 		switch method {
 		case "ListApps":
-			return `{"apps":[{"id":"bad","name":"Bad","update":"UPDATE_STATE_AVAILABLE"},{"id":"mine","update":"UPDATE_STATE_CHANGED_HERE"},{"id":"good","name":"Good","update":"UPDATE_STATE_AVAILABLE"}]}`
+			return `{"revision":"r","total":3,"apps":[{"id":"bad","name":"Bad","update":"UPDATE_STATE_AVAILABLE"},{"id":"mine","update":"UPDATE_STATE_CHANGED_HERE"},{"id":"good","name":"Good","update":"UPDATE_STATE_AVAILABLE"}]}`
 		case "PlanChange":
 			if asked.Wishes[0].UpdateApp.AppID == "bad" {
 				return `{"blockers":["It is damaged."]}`
@@ -117,14 +118,14 @@ func TestAppsAreUpdatedOneByOne(t *testing.T) {
 	// The clock runs this every night. What waits for a person is no failure.
 	modes, asked = run(t, "LibraryService.ApplyChange", nil, func(method, _ string) string {
 		if method == "ListApps" {
-			return `{"apps":[{"id":"full","name":"Full","update":"UPDATE_STATE_AVAILABLE"}]}`
+			return `{"revision":"r","total":1,"apps":[{"id":"full","name":"Full","update":"UPDATE_STATE_AVAILABLE"}]}`
 		}
 		return `{"blockers":["Full: there is no room for a copy."],"lifts":[{"appId":"full","kind":"LIFT_KIND_WITHOUT_COPY","sentence":"No copy."}]}`
 	})
 	if modes.HumanErr != nil || !strings.Contains(modes.Human, "Full was left out. Full: there is no room for a copy.") || strings.Contains(strings.Join(asked, " "), "ApplyChange") || strings.Contains(strings.Join(asked, " "), "withoutCopy") {
 		t.Errorf("it says %q, %v, after asking %v", modes.Human, modes.HumanErr, asked)
 	}
-	modes, _ = run(t, "LibraryService.ApplyChange", nil, func(string, string) string { return `{}` })
+	modes, _ = run(t, "LibraryService.ApplyChange", nil, func(string, string) string { return `{"revision":"r"}` })
 	if modes.HumanErr != nil || !strings.Contains(modes.Human, "Every app is up to date.") {
 		t.Errorf("it says %q, %v", modes.Human, modes.HumanErr)
 	}

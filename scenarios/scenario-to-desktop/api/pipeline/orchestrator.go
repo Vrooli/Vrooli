@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -151,6 +152,9 @@ func (o *DefaultOrchestrator) RunPipeline(ctx context.Context, config *PipelineC
 	if err := validatePipelineConfig(config); err != nil {
 		return nil, err
 	}
+	if err := authorizeReleaseStage(ctx, config); err != nil {
+		return nil, err
+	}
 	if existing := o.idempotentPipeline(config.IdempotencyKey); existing != nil {
 		return existing, nil
 	}
@@ -180,6 +184,25 @@ func cloneConfigForExecution(config *PipelineConfig) *PipelineConfig {
 	clone := *config
 	clone.OptimizationProfile = cloneOptimizationProfile(config.OptimizationProfile)
 	clone.Platforms = append([]string(nil), config.Platforms...)
+	clone.Stages = slices.Clone(config.Stages)
+	if config.Sign != nil {
+		sign := *config.Sign
+		clone.Sign = &sign
+	}
+	if config.DeployConfig != nil {
+		deploy := *config.DeployConfig
+		deploy.AppImageSignatures = maps.Clone(deploy.AppImageSignatures)
+		if deploy.CandidateQualification != nil {
+			q := *deploy.CandidateQualification
+			q.Targets = slices.Clone(q.Targets)
+			deploy.CandidateQualification = &q
+		}
+		if deploy.RetainedArtifact != nil {
+			a := *deploy.RetainedArtifact
+			deploy.RetainedArtifact = &a
+		}
+		clone.DeployConfig = &deploy
+	}
 	clone.ExpectedArtifactDigests = copyStringMap(config.ExpectedArtifactDigests)
 	if config.PreflightSecrets != nil {
 		clone.PreflightSecrets = make(map[string]string, len(config.PreflightSecrets))
@@ -232,6 +255,11 @@ func (o *DefaultOrchestrator) idempotentPipeline(key string) *Status {
 }
 
 func normalizePipelinePlatforms(config *PipelineConfig) error {
+	// A release identity preserves the approved target spelling. This path
+	// never resolves a build toolchain or selects the controller's platform.
+	if isReleaseStage(config) {
+		return validateRetainedStage(config)
+	}
 	if len(config.Platforms) == 0 {
 		config.Platforms = []string{currentPlatform()}
 	}

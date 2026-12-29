@@ -4,19 +4,19 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
 	"scenario-to-desktop-api/build"
-	"scenario-to-desktop-api/candidateartifact"
 	"scenario-to-desktop-api/bundle"
+	"scenario-to-desktop-api/candidateartifact"
 	"scenario-to-desktop-api/deploy"
 	"scenario-to-desktop-api/generation"
 	"scenario-to-desktop-api/preflight"
 	"scenario-to-desktop-api/smoketest"
 
 	"connectrpc.com/connect"
-	domainv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain"
 	pipelinev1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline/pipelineconnect"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/shared"
@@ -30,7 +30,7 @@ import (
 // orchestrator instead of routing Connect requests through HTTP handlers.
 type ConnectService struct {
 	pipelineconnect.UnimplementedPipelineServiceHandler
-	handler *Handler
+	handler            *Handler
 	candidateArtifacts *candidateartifact.Service
 }
 
@@ -38,7 +38,9 @@ var _ pipelineconnect.PipelineServiceHandler = (*ConnectService)(nil)
 
 func NewConnectService(handler *Handler, candidateServices ...*candidateartifact.Service) *ConnectService {
 	service := &ConnectService{handler: handler}
-	if len(candidateServices) > 0 { service.candidateArtifacts = candidateServices[0] }
+	if len(candidateServices) > 0 {
+		service.candidateArtifacts = candidateServices[0]
+	}
 	return service
 }
 
@@ -93,7 +95,16 @@ func (s *ConnectService) Get(_ context.Context, req *connect.Request[pipelinev1.
 	if !ok {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("pipeline %q was not found", req.Msg.GetPipelineId()))
 	}
-	return connect.NewResponse(statusToProto(status)), nil
+	response := connect.NewResponse(statusToProto(status))
+	// The receipt identifies the bytes captured at build time. File reads still
+	// require a local session and a fresh digest check in ServePrivateInstaller.
+	if status.InstallerSHA256 != "" && status.Status == StatusCompleted && privateStage(status.Config) {
+		response.Header().Set("X-Vrooli-Artifact-SHA256", status.InstallerSHA256)
+		if status.InstallerBytes > 0 {
+			response.Header().Set("X-Vrooli-Artifact-Bytes", strconv.FormatInt(status.InstallerBytes, 10))
+		}
+	}
+	return response, nil
 }
 
 func (s *ConnectService) Wait(ctx context.Context, req *connect.Request[pipelinev1.PipelineWaitRequest]) (*connect.Response[pipelinev1.PipelineStatus], error) {
@@ -361,6 +372,9 @@ func scenarioConfigFromProto(value *pipelinev1.PipelineConfig, scenarioName stri
 }
 
 func pipelineConnectError(err error) error {
+	if connect.CodeOf(err) == connect.CodePermissionDenied {
+		return err
+	}
 	message := err.Error()
 	switch {
 	case strings.Contains(message, "required"), strings.Contains(message, "invalid"), strings.Contains(message, "unsupported"):
@@ -424,6 +438,7 @@ func configFromProto(value *pipelinev1.PipelineConfig) (*PipelineConfig, error) 
 	}
 	if deploy := value.GetDeploy(); deploy != nil {
 		config.DeployConfig = &DeployConfig{
+			RetainedArtifact:       candidateArtifactFromProto(deploy.GetRetainedArtifact()),
 			CandidateQualification: candidateQualificationFromProto(deploy.GetCandidateQualification()),
 			AppImageSignatures:     appImageSignaturesFromProto(deploy.GetAppimageSignatures()),
 			TargetName:             deploy.GetTargetName(), ScenarioName: deploy.GetScenarioName(), RemoteProfile: deploy.GetRemoteProfile(),
@@ -435,17 +450,9 @@ func configFromProto(value *pipelinev1.PipelineConfig) (*PipelineConfig, error) 
 	if targets := value.GetPlatformTargets(); len(targets) > 0 {
 		config.Platforms = append([]string(nil), targets...)
 	}
-	if ext := value.GetNativeExtension(); ext != nil {
-		config.NativeExtension = &generation.NativeExtension{Version: ext.Version, Module: ext.Module, Permissions: ext.Permissions, Platforms: ext.Platforms, ActivationShortcut: ext.ActivationShortcut}
-		for _, provider := range ext.HelperProviders {
-			if provider != nil {
-				config.NativeExtension.HelperProviders = append(config.NativeExtension.HelperProviders, generation.HelperProvider{Owner: provider.Owner, Capability: provider.Capability})
-			}
-		}
-		validation := generation.DesktopConfig{Framework: "electron", Platforms: config.Platforms, NativeExtension: config.NativeExtension}
-		if err := validation.ValidateNativeExtension(); err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, err)
-		}
+	config.NativeExtension, err = generation.NativeExtensionFromProto(value.GetNativeExtension(), config.Platforms)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	applyOptionalConfigFromProto(config, value)
 	if config.ScenarioName == "" {
@@ -795,9 +802,12 @@ func deployStageDetailsToProto(value *DeployResult) *pipelinev1.DeployStageDetai
 	if value == nil {
 		return nil
 	}
-	result := &pipelinev1.DeployStageDetails{UpdateUrl: optionalString(value.UpdateURL)}
+	result := &pipelinev1.DeployStageDetails{
+		UpdateUrl: optionalString(value.UpdateURL), SourceCommit: value.SourceCommit, ReleaseVersion: value.ReleaseVersion,
+		ReleaseId: value.ReleaseID, ReadinessReviewKey: value.ReadinessReviewKey,
+	}
 	for _, artifact := range value.Artifacts {
-		result.Artifacts = append(result.Artifacts, &pipelinev1.DeployArtifactResult{ArtifactId: artifact.ArtifactID, Platform: platformToProto(artifact.Platform), Sha512: artifact.SHA512, DestinationObject: artifact.DestinationObject, TargetId: artifact.Platform, CustodyObjectId: artifact.CustodyObjectID})
+		result.Artifacts = append(result.Artifacts, &pipelinev1.DeployArtifactResult{ArtifactId: artifact.ArtifactID, Platform: platformToProto(artifact.Platform), Sha512: artifact.SHA512, DestinationObject: artifact.DestinationObject, TargetId: artifact.Platform, CustodyObjectId: artifact.CustodyObjectID, Sha256: artifact.SHA256})
 	}
 	return result
 }
@@ -833,12 +843,7 @@ func configToProto(config *PipelineConfig) *pipelinev1.PipelineConfig {
 		return nil
 	}
 	result := &pipelinev1.PipelineConfig{ScenarioName: config.ScenarioName, StrategyId: config.StrategyID, Platforms: platformsToProto(config.Platforms), DeploymentMode: deploymentModeToProto(config.DeploymentMode), Framework: frameworkToProto(config.Framework), TemplateType: templateTypeToProto(config.TemplateType), PreflightSecrets: config.PreflightSecrets, Stages: stagesToProto(config.Stages)}
-	if ext := config.NativeExtension; ext != nil {
-		result.NativeExtension = &domainv1.NativeExtension{Version: ext.Version, Module: ext.Module, Permissions: ext.Permissions, Platforms: ext.Platforms, ActivationShortcut: ext.ActivationShortcut}
-		for _, provider := range ext.HelperProviders {
-			result.NativeExtension.HelperProviders = append(result.NativeExtension.HelperProviders, &domainv1.HelperProvider{Owner: provider.Owner, Capability: provider.Capability})
-		}
-	}
+	result.NativeExtension = config.NativeExtension.ToProto()
 	applyOptionalProtoConfig(result, config)
 	return result
 }
@@ -888,6 +893,7 @@ func applyOptionalProtoExecutionConfig(result *pipelinev1.PipelineConfig, config
 			AppKey: deploy.AppKey, UpdateUrl: deploy.UpdateURL, ReleaseId: deploy.ReleaseID, Channel: deploy.Channel,
 			CandidateId: deploy.CandidateID, DestinationRevisionId: deploy.DestinationRevisionID, AuthorizationEpoch: deploy.AuthorizationEpoch, ReadinessReviewKey: deploy.ReadinessReviewKey,
 			DeploymentManagerProfileId: deploy.DeploymentManagerProfileID, GateTimeout: deploy.GateTimeout, GatePollInterval: deploy.GatePollInterval,
+			RetainedArtifact:       candidateArtifactToProto(deploy.RetainedArtifact),
 			CandidateQualification: candidateQualificationToProto(deploy.CandidateQualification),
 		}
 	}

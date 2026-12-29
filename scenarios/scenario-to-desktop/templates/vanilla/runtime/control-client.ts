@@ -1,3 +1,4 @@
+import { StartupFailure } from "./startup-failure";
 /**
  * Runtime Control Client
  *
@@ -92,15 +93,19 @@ export function createRuntimeControlClient(
             return response.json();
         },
 
-        async waitForHealth(timeoutMs: number): Promise<void> {
+        async waitForHealth(timeoutMs: number, ensureRunning?: () => void): Promise<void> {
             if (!config.enabled) return;
 
             const url = buildUrl("/healthz");
             const deadline = timer.now() + timeoutMs;
 
             while (timer.now() < deadline) {
+                ensureRunning?.();
                 try {
-                    const response = await http.request(url);
+                    const remaining = Math.max(1, Math.ceil(deadline - timer.now()));
+                    const response = await http.request(url, {
+                        signal: AbortSignal.timeout(Math.min(remaining, 1000)),
+                    });
                     if (response.ok) {
                         return;
                     }
@@ -248,16 +253,21 @@ export async function waitForRuntimeStartup(
     timeoutMs: number,
     criticalOnly = false,
     timer: ITimer = createRealTimer(),
+    ensureRunning?: () => void,
 ): Promise<boolean> {
     const deadline = timer.now() + Math.max(0, timeoutMs);
     while (timer.now() < deadline) {
+        ensureRunning?.();
         const remaining = deadline - timer.now();
+        let result: RuntimeReadyResponse | undefined;
         try {
-            const result = await client.waitForReady(Math.min(120000, Math.max(1, Math.ceil(remaining))), criticalOnly);
-            if (result.ready) return true;
+            result = await client.waitForReady(Math.min(120000, Math.max(1, Math.ceil(remaining))), criticalOnly);
         } catch {
             // Transient control API failures do not reset the startup deadline.
         }
+        ensureRunning?.();
+        if (result?.startup_failure) throw StartupFailure.fromExit(result.startup_failure);
+        if (result?.ready) return true;
         const afterRequest = deadline - timer.now();
         if (afterRequest <= 0) return false;
         await timer.sleep(Math.min(200, afterRequest));

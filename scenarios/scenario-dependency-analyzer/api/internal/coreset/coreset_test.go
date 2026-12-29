@@ -3,6 +3,7 @@ package coreset
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	apicoreset "github.com/vrooli/api-core/coreset"
@@ -30,7 +31,7 @@ func TestMain(m *testing.M) {
 	if err := os.MkdirAll(paths.StateDir, 0o755); err != nil {
 		panic(err)
 	}
-	state := `{"core":{"seed":["agent-manager","data-backup-manager","git-control-tower","notification-hub","prompt-manager","scenario-dependency-analyzer","storage-manager","swarm-manager","system-monitor","test-genie","vrooli-autoheal","vrooli-events","web-console","workspace-sandbox"],"trusted_base":["data-backup-manager","git-control-tower","test-genie","workspace-sandbox"]}}`
+	state := `{"apps":{"agent-manager":{"mode":"always_on"},"data-backup-manager":{"mode":"always_on"},"git-control-tower":{"mode":"always_on"},"notification-hub":{"mode":"always_on"},"prompt-manager":{"mode":"always_on"},"scenario-dependency-analyzer":{"mode":"always_on"},"storage-manager":{"mode":"always_on"},"swarm-manager":{"mode":"always_on"},"system-monitor":{"mode":"always_on"},"test-genie":{"mode":"always_on"},"vrooli-events":{"mode":"always_on"},"web-console":{"mode":"always_on"},"workspace-sandbox":{"mode":"always_on"}}}`
 	if err := os.WriteFile(filepath.Join(paths.StateDir, "operator-state.json"), []byte(state), 0o600); err != nil {
 		panic(err)
 	}
@@ -199,7 +200,7 @@ func TestResourceIntentControlsClosureMembership(t *testing.T) {
 	}
 }
 
-func TestEveryMemberHasAttributionChainEndingAtCoreSeed(t *testing.T) {
+func TestEveryMemberSaysWhichKeptUpAppItIsFor(t *testing.T) {
 	root := t.TempDir()
 	writeServiceDependencies(t, root, "seed", `{"scenarios":{"child":{"enabled":true,"required":false,"startup_policy":"try_start"}}}`)
 	writeServiceDependencies(t, root, "child", `{"resources":{"redis":{"enabled":true,"required":true,"startup_policy":"must_start"}}}`)
@@ -210,8 +211,8 @@ func TestEveryMemberHasAttributionChainEndingAtCoreSeed(t *testing.T) {
 			t.Fatalf("member %s:%s has no attribution chain", member.Kind, member.Name)
 		}
 		last := member.AttributionChain[len(member.AttributionChain)-1]
-		if last.Source != "core.seed" || !has(res.Seed, last.Name) {
-			t.Fatalf("member %s:%s chain does not end at core.seed: %+v", member.Kind, member.Name, member.AttributionChain)
+		if last.Source != apicoreset.SourceLocked || !has(res.Seed, last.Name) {
+			t.Fatalf("member %s:%s chain does not end at a kept-up app: %+v", member.Kind, member.Name, member.AttributionChain)
 		}
 	}
 	redis, ok := findMember(res.Members, "resource", "redis")
@@ -271,10 +272,19 @@ func TestTrustedBaseSubset(t *testing.T) {
 	}
 }
 
-func TestValidateTrustedBaseClosureRejectsInconsistentGrant(t *testing.T) {
+func TestALockedAppMayOnlyRequireLockedApps(t *testing.T) {
 	root := t.TempDir()
 	scenariosRoot := filepath.Join(root, "scenarios")
-	writeService(t, scenariosRoot, "trusted", map[string]bool{"outside": true})
+	writeServiceDependencies(t, scenariosRoot, "trusted", `{"scenarios":{"outside":{"enabled":true,"required":true}}}`)
+	manifest := filepath.Join(scenariosRoot, "trusted", ".vrooli", "service.json")
+	raw, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	locked := strings.Replace(string(raw), `"service":{`, `"service":{"system_required":true,`, 1)
+	if err := os.WriteFile(manifest, []byte(locked), 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	t.Setenv("VROOLI_STORAGE_ROOT", root)
 	resolver, err := storage.NewResolver(storage.ResolverConfig{AppID: "vrooli", Profile: storage.ProfileAuto})
@@ -288,13 +298,13 @@ func TestValidateTrustedBaseClosureRejectsInconsistentGrant(t *testing.T) {
 	if err := os.MkdirAll(paths.StateDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	state := `{"version":"1.0.0","core":{"seed":["trusted"],"trusted_base":["trusted"]}}`
+	state := `{"version":"1.4.0"}`
 	if err := os.WriteFile(filepath.Join(paths.StateDir, "operator-state.json"), []byte(state), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	if err := ValidateTrustedBaseClosure(root); err == nil {
-		t.Fatal("inconsistent trusted-base grant was accepted")
+		t.Fatal("a locked app that requires an app a person can put away was accepted")
 	}
 }
 
@@ -305,26 +315,5 @@ func TestRepositoryTrustedBaseClosure(t *testing.T) {
 	}
 	if err := ValidateTrustedBaseClosure(repoRoot); err != nil {
 		t.Fatalf("repository trusted-base closure is invalid: %v", err)
-	}
-}
-
-// The legacy fixture also trusts workspace-sandbox. The operator may choose
-// only the mandatory recovery plane; its APIs must still boot so dependencies
-// can be inspected and repaired, while sandbox-dependent dispatch keeps its
-// own admission checks.
-func TestRepositoryMinimumRecoveryPlaneHasNoRequiredPeerOutsideTrustedBase(t *testing.T) {
-	repoRoot, err := repocontract.ResolveRepoRoot()
-	if err != nil {
-		t.Fatal(err)
-	}
-	minimum := append([]string(nil), apicoreset.RequiredOperationalScenarios...)
-	result := compute(filepath.Join(repoRoot, "scenarios"), apicoreset.Authority{Seed: minimum, TrustedBase: minimum})
-	if len(result.TrustedBaseViolations) != 0 {
-		t.Fatalf("minimum recovery plane cannot boot independently: %v", result.TrustedBaseViolations)
-	}
-	for _, name := range minimum {
-		if message := result.LoadErrors[name]; message != "" {
-			t.Fatalf("minimum recovery service %s is unreadable: %s", name, message)
-		}
 	}
 }

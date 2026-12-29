@@ -2,6 +2,7 @@ package dependencies
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -34,6 +35,20 @@ func RegisterHTTPRoutes(api gin.IRoutes, dependencies Service) {
 // GetDependencies returns stored dependencies grouped by dependency type.
 func (h *HTTPHandler) GetDependencies(c *gin.Context) {
 	scenarioName := c.Param("scenario")
+	filter := strings.TrimSpace(c.Query("type"))
+	filterKey := ""
+	switch filter {
+	case "":
+	case "resources":
+		filterKey = "resources"
+	case "scenarios":
+		filterKey = "scenarios"
+	case "workflows":
+		filterKey = "shared_workflows"
+	default:
+		c.JSON(http.StatusBadRequest, gin.H{"error": "type must be resources, scenarios, or workflows"})
+		return
+	}
 
 	stored := map[string][]types.ScenarioDependency{
 		"resources":        {},
@@ -48,6 +63,13 @@ func (h *HTTPHandler) GetDependencies(c *gin.Context) {
 			return
 		}
 		stored = loaded
+	}
+	if filterKey != "" {
+		for _, key := range []string{"resources", "scenarios", "shared_workflows"} {
+			if key != filterKey {
+				stored[key] = []types.ScenarioDependency{}
+			}
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{

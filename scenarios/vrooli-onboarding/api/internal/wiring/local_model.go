@@ -36,7 +36,7 @@ func localRoom(ctx context.Context, model setup.LocalModel) setup.LocalRoom {
 		slog.WarnContext(ctx, "the shared parts are not known", "error", err)
 	}
 	room.PartHere = slices.ContainsFunc(parts, func(part controlplane.Engine) bool {
-		return part.ID == model.Part && part.State != controlplane.StateNotInstalled && part.State != controlplane.StateOff
+		return part.ID == model.Part && (part.State == controlplane.StateRunning || part.State == controlplane.StateAsleep)
 	})
 	if folder, err := engineData(model.Part); err == nil && model.Entry != "" {
 		entry, err := os.Stat(filepath.Join(folder, filepath.FromSlash(model.Entry)))

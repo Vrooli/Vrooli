@@ -114,6 +114,16 @@ func jobByID(id string) (jobData, bool) {
 // Apps names the apps that the first jobs work with.
 func Apps() (agents, copies string) { return jobs.Jobs[0].AgentApp, jobs.Jobs[0].CopyApp }
 
+// RequiredApps names the services needed for the first job. They can be
+// optional for opening the app itself and still essential for that job.
+func RequiredApps(app string) []string {
+	job, ok := jobFor(func(job jobData) bool { return job.App == app })
+	if !ok {
+		return nil
+	}
+	return []string{job.AgentApp, job.CopyApp}
+}
+
 func fill(text string, values map[string]string) string {
 	for name, value := range values {
 		text = strings.ReplaceAll(text, "{"+name+"}", value)

@@ -323,6 +323,12 @@ var KnownCheckDefaults = map[string]CheckDefaults{
 		AutoHealOn:      "critical",
 		IntervalSeconds: 120,
 	},
+	"vrooli-relayed-caller": {
+		Enabled:         true,
+		AutoHeal:        false, // A restart ends what people have open; the check names the app
+		AutoHealOn:      "critical",
+		IntervalSeconds: 900,
+	},
 }
 
 // scenarioAutoHealOptOut is deliberately explicit and empty by default. A

@@ -9,6 +9,17 @@ import (
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/shared"
 )
 
+// caseRun excludes arguments, logs, status text and arbitrary artifact refs.
+// Those can contain machine-local paths, output or operator-provided text.
+func caseRun(r runs.Run) *runsv1.Run {
+	return domainRunToProto(runs.Run{
+		ID: r.ID, NodeID: r.NodeID, Scenario: r.Scenario, Verb: r.Verb,
+		Status: r.Status, ExitCode: r.ExitCode, TimeoutSeconds: r.TimeoutSeconds,
+		CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
+		CancelRequestedAt: r.CancelRequestedAt, CancellationConfirmed: r.CancellationConfirmed,
+	})
+}
+
 // domainRunToProto translates a domain Run into its wire shape. The domain
 // layer never imports proto; this is the single translation point (api-steer §7).
 func domainRunToProto(r runs.Run) *runsv1.Run {

@@ -47,7 +47,7 @@ var (
 )
 
 // CredentialStore is the seam nodeauth reads node public keys through. The
-// pairing sqlite repository satisfies it; tests substitute a fake. It MUST
+// enrollment registry supplies active paired keys. It MUST
 // return ok=false for an unknown OR revoked node so revocation severs auth.
 type CredentialStore interface {
 	ActivePublicKey(ctx context.Context, nodeID string) (ed25519.PublicKey, bool, error)
@@ -85,6 +85,22 @@ func NewVerifier(store CredentialStore, opts ...Option) *Verifier {
 		opt(v)
 	}
 	return v
+}
+
+// CheckEnrollment requires the exact, still-active key before the controller
+// attests a previously approved identity to a joining worker.
+func (v *Verifier) CheckEnrollment(ctx context.Context, nodeID, publicKey string, until time.Time) error {
+	if !v.now().Before(until) {
+		return ErrStaleProof
+	}
+	pub, ok, err := v.store.ActivePublicKey(ctx, nodeID)
+	if err != nil {
+		return fmt.Errorf("nodeauth: lookup credential: %w", err)
+	}
+	if !ok || len(pub) != ed25519.PublicKeySize || base64.StdEncoding.EncodeToString(pub) != publicKey {
+		return ErrUnknownNode
+	}
+	return nil
 }
 
 // Verify checks that sig is a valid Ed25519 signature by nodeID over

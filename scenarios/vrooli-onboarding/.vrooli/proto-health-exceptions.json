@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "exceptions": [
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "house",
+      "message_full_names": [
+        "vrooli.vrooli_onboarding.v1.house.World"
+      ],
+      "reason": "House owns the appearance of a computer's home. Computers includes the same World in a computer description so both screens render the same home."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "library",
+      "message_full_names": [
+        "vrooli.vrooli_onboarding.v1.library.Computer",
+        "vrooli.vrooli_onboarding.v1.library.Link"
+      ],
+      "reason": "Library owns the selected computer and links to its apps. Setup and other screens project that computer, and Keys links each requirement to the same apps. These are shared references to the Library catalog."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "library",
+      "message_full_names": [
+        "vrooli.vrooli_onboarding.v1.library.Eligibility",
+        "vrooli.vrooli_onboarding.v1.library.Room",
+        "vrooli.vrooli_onboarding.v1.library.SiteStatus"
+      ],
+      "reason": "Setup presents the same catalog availability, rooms and app eligibility as Library. Library owns the decision and the V1 representations used on both screens."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "library",
+      "message_full_names": [
+        "vrooli.vrooli_onboarding.v1.library.PlanChangeResponse",
+        "vrooli.vrooli_onboarding.v1.library.Step",
+        "vrooli.vrooli_onboarding.v1.library.Wish"
+      ],
+      "reason": "Library owns the change contract. Setup returns its exact plan for review and Computers uses the same wishes and steps across machines. Moving these types would split the V1 identities used by the planners and their clients."
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "setup",
+      "message_full_names": [
+        "vrooli.vrooli_onboarding.v1.setup.Helper",
+        "vrooli.vrooli_onboarding.v1.setup.Piece",
+        "vrooli.vrooli_onboarding.v1.setup.Rule"
+      ],
+      "reason": "Setup owns the editable paragraph, its rules and discovered helpers. First Job embeds that same setup explanation so a choice has the same V1 meaning on both screens."
+    }
+  ]
+}

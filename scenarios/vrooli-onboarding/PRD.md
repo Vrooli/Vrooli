@@ -24,11 +24,11 @@ People see this product as **Cepheus**. Its id stays `vrooli-onboarding`.
 - [ ] OT-P0-010 | Safe updates | An added app shall survive a Vrooli update. An update that breaks an app shall go back by itself. An app a person changed shall never be overwritten.
 - [ ] OT-P0-011 | The paragraph | One description of a setup shall serve the first day, the house rules, the terminal and agents, and shall give the same setup from all of them.
 - [ ] OT-P0-012 | The first job | A first job shall run on a copy, show its work, and offer keep and undo.
-- [ ] OT-P0-013 | Keys are never shown | A key shall go from the person to the credential authority and appear in no answer, log, address or file of this product.
+- [ ] OT-P0-013 | Keep keys private | A key shall go from the person to the credential authority and stay out of logs, addresses, settings, browser storage and ordinary responses. Showing one stored value requires a verified person with permission to make changes and explicit confirmation for that key.
 - [ ] OT-P0-014 | The right computer | Every answer shall carry the computer it came from, and an answer from another computer shall be refused.
 
 ### 🟠 P1 – Should have post-launch
-- [ ] OT-P1-001 | Other computers | Every screen should work on another computer as far as that computer allows. Changes should wait while it sleeps, for up to seven days.
+- [ ] OT-P1-001 | Other computers | After verified enrollment, each screen should work within the permissions both computers allow. Reconnecting should preserve the approved limits. Changes should wait while the computer sleeps, for up to seven days.
 - [ ] OT-P1-002 | Recovery | The product should say a computer is safe only after a practice restore has worked.
 - [ ] OT-P1-003 | A clean way out | Leaving should list what goes, what is put back and what stays, and should offer to undo only what can be undone.
 - [ ] OT-P1-004 | Worlds | A person should be able to choose a house and a place, try any of them at once, and open all of them by supporting Vrooli once.

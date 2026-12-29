@@ -71,6 +71,9 @@ type wantData struct {
 	Sentence string `json:"sentence"`
 	App      string `json:"app"`
 	StaysOn  bool   `json:"stays_on"`
+	// DesktopRequirement names work beyond installing a local, on-demand
+	// package. Keep the task deferred until its owner can verify it.
+	DesktopRequirement string `json:"desktop_requirement"`
 }
 
 var (

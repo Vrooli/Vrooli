@@ -29,7 +29,8 @@ Lifecycle health check for the Vrooli scenario system.
 ```json
 {
   "status": "healthy",
-  "service": "vrooli-autoheal-api",
+  "service": "Vrooli Autoheal API",
+  "caller": "this_computer",
   "version": "1.0.0",
   "readiness": true,
   "dependencies": {
@@ -37,6 +38,9 @@ Lifecycle health check for the Vrooli scenario system.
   }
 }
 ```
+
+`caller` is `this_computer` or `elsewhere`: how this API saw whoever asked. The
+[vrooli-relayed-caller](checks/vrooli-relayed-caller.md) check reads it.
 
 **Status Codes:**
 | Code | Meaning |

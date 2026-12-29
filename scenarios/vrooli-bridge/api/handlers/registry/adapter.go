@@ -69,6 +69,7 @@ func domainToProto(n registry.Node, online, dispatchable bool, staleAfter time.D
 		Kind:                  kindProto(n.Kind),
 		DeploymentTier:        n.DeploymentTier,
 		EnrollmentGeneration:  n.EnrollmentGeneration,
+		EnrollmentKeyDigest:   n.EnrollmentKeyDigest,
 		OwnerRevision:         n.OwnerRevision,
 		Os:                    n.OS,
 		Arch:                  n.Arch,

@@ -32,6 +32,8 @@ type Node struct {
 	// EnrollmentGeneration is assigned by Machine lineage binding, never by a
 	// RegisterNode or UpdateNode caller. Zero is legacy/unbound and fail-closed.
 	EnrollmentGeneration int64
+	// EnrollmentKeyDigest is joined on a single-node read, never owner-editable.
+	EnrollmentKeyDigest string
 	// OwnerRevision advances for owner-editable registry state and fences
 	// UpdateNode compare-and-set writes.
 	OwnerRevision int64

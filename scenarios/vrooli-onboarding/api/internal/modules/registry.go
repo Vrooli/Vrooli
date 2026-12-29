@@ -12,6 +12,7 @@ import (
 	glossaryH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/glossary"
 	handoffH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/handoff"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/health"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/heldcopy"
 	hostH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/host"
 	houseH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/house"
 	keysH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/keys"
@@ -25,6 +26,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/module"
 
 	apidb "github.com/vrooli/api-core/database"
+	heldcopyv1 "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/heldcopy"
 	applyv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/apply"
 	computersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/computers"
 	credentialsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/credentials"
@@ -67,11 +69,13 @@ func AllEndpoints() []module.EndpointDescriptor {
 	result = append(result, firstjobH.Endpoints...)
 	result = append(result, computersH.Endpoints...)
 	result = append(result, computersH.MovingEndpoints...)
+	result = append(result, heldcopy.Endpoints...)
 	return append(result, glossaryH.Endpoints...)
 }
 
 func AllProtoFiles() []ProtoFileEntry {
 	return []ProtoFileEntry{
+		{Module: "heldcopy", File: heldcopyv1.File_data_backup_manager_v1_heldcopy_heldcopy_proto},
 		{Module: "library", File: libraryv1.File_vrooli_onboarding_v1_library_library_proto},
 		{Module: "keys", File: keysv1.File_vrooli_onboarding_v1_keys_keys_proto},
 		{Module: "house", File: housev1.File_vrooli_onboarding_v1_house_house_proto},

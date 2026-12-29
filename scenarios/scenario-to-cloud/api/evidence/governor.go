@@ -3,8 +3,10 @@ package evidence
 import (
 	"context"
 	"fmt"
+	"google.golang.org/protobuf/proto"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -103,9 +105,37 @@ func (b bearerInterceptor) WrapStreamingHandler(next connect.StreamingHandlerFun
 	return next
 }
 
+// Bind the coverage observation to the release reviewed by DM. Only a
+// summary of the named source release and target may supply these references.
+func bindCoverage(identity ReviewIdentity, verdict *commonv1.TargetVerdict) (*commonv1.TargetVerdict, error) {
+	if verdict.GetTarget().GetRamp() != ProducerRef || !slices.Contains(identity.TargetSet, verdict.GetTarget().GetPlatform()) ||
+		verdict.GetEvidenceClass() != "cloud-capability-profile" || verdict.GetRunId() == "" || !verdict.GetCompletedAt().IsValid() {
+		return nil, fmt.Errorf("coverage verdict does not identify a reviewed cloud target")
+	}
+	if verdict.GetCandidateId() != "" && verdict.GetCandidateId() != identity.CandidateID ||
+		verdict.GetArtifactManifestDigest() != "" && verdict.GetArtifactManifestDigest() != identity.ArtifactDigest {
+		return nil, fmt.Errorf("coverage verdict is bound to a different release")
+	}
+	for _, ref := range verdict.GetRefs() {
+		if ref.GetProducer() != ProducerRef || ref.GetChecksum() != "sha256:"+strings.TrimPrefix(identity.ReleaseDigest, "sha256:") {
+			return nil, fmt.Errorf("coverage evidence is bound to a different source release")
+		}
+	}
+	bound := proto.Clone(verdict).(*commonv1.TargetVerdict)
+	if identity.CandidateID != "" {
+		bound.CandidateId = identity.CandidateID
+		bound.ArtifactManifestDigest = identity.ArtifactDigest
+	}
+	return bound, nil
+}
+
 // ReportCoverage implements Governor.
 func (g *DMGovernor) ReportCoverage(ctx context.Context, identity ReviewIdentity, verdict *commonv1.TargetVerdict) error {
 	canonical, err := identity.Canonical()
+	if err != nil {
+		return err
+	}
+	verdict, err = bindCoverage(canonical, verdict)
 	if err != nil {
 		return err
 	}
@@ -114,9 +144,12 @@ func (g *DMGovernor) ReportCoverage(ctx context.Context, identity ReviewIdentity
 		return err
 	}
 	client := dmevidenceconnect.NewEvidenceServiceClient(g.client(), base, g.options()...)
-	_, err = client.ReportTargetVerdict(ctx, connect.NewRequest(&dmevidencev1.ReportTargetVerdictRequest{ProfileId: canonical.ProfileID, GitCommitHash: canonical.CandidateCommit, Verdict: verdict}))
+	ack, err := client.ReportTargetVerdict(ctx, connect.NewRequest(&dmevidencev1.ReportTargetVerdictRequest{ProfileId: canonical.ProfileID, GitCommitHash: canonical.CandidateCommit, Verdict: verdict}))
 	if err != nil {
 		return fmt.Errorf("report coverage verdict: %w", err)
+	}
+	if ack == nil || !proto.Equal(ack.Msg.GetVerdict(), verdict) {
+		return fmt.Errorf("deployment-manager did not acknowledge the exact coverage verdict")
 	}
 	return nil
 }

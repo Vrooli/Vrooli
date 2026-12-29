@@ -26,17 +26,24 @@ function Verdict({ data }: { data: GetRecoveryResponse }) {
   const recovery = store?.recovery;
   // A sheet made here has its own record. A recovery file made by hand counts too.
   const made = recovery?.sheet ?? (recovery?.receiptExists ? recovery : undefined);
-  const [title, sub] = !available ? ["recovery.unknown", "recovery.unknownHint"] as const
-    : practiceRunning ? ["recovery.practising", "recovery.practisingHint"] as const
-      : practicedAt ? ["recovery.proven", undefined] as const
-        : lastCopyAt ? ["recovery.unproven", "recovery.unprovenHint"] as const : ["recovery.noCopy", undefined] as const;
+  // A practice recovers a single item. An old success cannot clear a newer
+  // warning, and the latest successful backup might be for a different item.
+  const verdict = () => {
+    if (!available) return <Title sub={t("recovery.unknownHint")}>{t("recovery.unknown")}</Title>;
+    if (practiceRunning) return <Title sub={t("recovery.practisingHint")}>{t("recovery.practising")}</Title>;
+    if (!lastCopyAt) return <Title>{t("recovery.noCopy")}</Title>;
+    if (trouble) return <Title>{t("recovery.attention")}</Title>;
+    if (practicedAt) return <Title sub={t("recovery.provenHint", { moment: atMoment(practicedAt) })}>{t("recovery.proven")}</Title>;
+    return <Title sub={t("recovery.unprovenHint")}>{t("recovery.unproven")}</Title>;
+  };
   return (
     <>
-      <Title sub={sub ? t(sub) : practicedAt ? t("recovery.provenHint", { moment: atMoment(practicedAt) }) : undefined}>{t(title)}</Title>
+      {verdict()}
       {trouble ? <Note tone="bad" icon="mind">{sentence(trouble)}</Note> : null}
       <Facts
         facts={[
           lastCopyAt && [t("recovery.lastCopy"), momentOf(lastCopyAt)],
+          practicedAt && (trouble || practiceRunning || !lastCopyAt) && [t("recovery.lastGoodTest"), momentOf(practicedAt)],
           destination && [t("recovery.where"), destination],
           recovery && [t("store.sheet"), made && !Number.isNaN(Date.parse(made.exportedAt)) ? t("store.sheetMade", { moment: atMoment(timestampFromDate(new Date(made.exportedAt))) }) : t("store.noSheet")],
         ]}

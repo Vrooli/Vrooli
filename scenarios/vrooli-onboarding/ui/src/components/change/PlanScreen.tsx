@@ -1,21 +1,29 @@
-import { LiftKind, type PlanChangeResponse, type Wish } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
+import { SetupReport } from "../pieces/SetupReport";
+import { ChangeKind, LiftKind, type PlanChangeResponse, type Wish } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 import { useMemo } from "react";
 import { LOCAL } from "../../api/answer";
 import { useApi } from "../../api/context";
 import { packWishes, subjectOf, unpackWishes, wishesIn } from "../../api/wishes";
 import { type AskedFor, useChange } from "../../hooks/useChange";
-import { useOverview, usePlan } from "../../hooks/useLibrary";
+import { useApp, useOverview, usePlan } from "../../hooks/useLibrary";
+import { useScene } from "../../hooks/usePicture";
+import { roomSpec } from "../../lib/house";
 import { useReading } from "../../hooks/useReading";
 import { t } from "../../i18n";
-import { downloadOf, silentNoCopy } from "../../lib/plan";
+import { downloadOf, ordinaryAddition, silentNoCopy } from "../../lib/plan";
 import { go, goBack, useHere } from "../../lib/router";
 import { sentence, size } from "../../lib/words";
 import { Go, Press } from "../pieces/controls";
 import { Dozen } from "../pieces/lists";
 import { Facts, Loaded, Note, Title, Words } from "../pieces/words";
 import { Allow } from "./Allow";
+import { PackageCosts } from "./PackageCosts";
 import { Made } from "./Made";
 import { ChangedMeanwhile, Yes } from "./Yes";
+import { isRecord } from "../../lib/values";
+
+const isPlanRequest = (data: unknown): data is AskedFor =>
+  isRecord(data) && "wishes" in data && typeof data.done === "string" && (data.moved === undefined || typeof data.moved === "boolean");
 
 /**
  * What will happen, what it costs, and one yes. Shown when something is lost or in the way, and when an app or
@@ -23,7 +31,7 @@ import { ChangedMeanwhile, Yes } from "./Yes";
  */
 export function PlanScreen() {
   const { data, wishes: address } = useHere();
-  const asked = data as AskedFor | undefined;
+  const asked = isPlanRequest(data) ? data : undefined;
   const wishes = useMemo(() => (asked ? unpackWishes(asked.wishes) : wishesIn(address ?? "")), [asked, address]);
   const query = usePlan(wishes);
   const reading = useReading(query.data);
@@ -48,20 +56,27 @@ export function PlanScreen() {
     <Loaded query={query}>
       {(plan) => {
         const blocked = plan.blockers.length > 0;
+        const adding = there ? undefined : ordinaryAddition(plan, wishes);
+        const wish = wishes.length === 1 ? wishes[0]?.wish : undefined;
+        const keeping = plan.desktop && !there && wish?.case === "removeApp" && !wish.value.release && !wish.value.deleteData && !wish.value.deleteCopy && !wish.value.dataCopy
+          ? plan.changes.find((change) => change.kind === ChangeKind.REMOVE_APP && change.subjectId === wish.value.appId)
+          : undefined;
         const needsRoom = plan.lifts.some((lift) => lift.kind === LiftKind.WITHOUT_COPY);
         return (
           <>
-            <Title sub={asked?.moved ? t("plan.changedMeanwhile") : asked ? undefined : t("plan.sentHere")}>{title(blocked)}</Title>
+            <Title sub={asked?.moved ? t("plan.changedMeanwhile") : asked ? undefined : t("plan.sentHere")}>{adding ? t("cost.add", { names: adding.subjectName }) : keeping && !blocked ? t("plan.remove", { name: keeping.subjectName }) : title(blocked)}</Title>
             <ChangedMeanwhile reading={reading} />
             {plan.blockers.map((line) => <Note key={line} tone="bad" icon="mind">{sentence(line)}</Note>)}
             {plan.lifts.map((lift) => <Allow key={`${lift.appId} ${lift.kind}`} lift={lift} wishes={wishes} onAllow={askInstead} />)}
             {plan.warnings.map((line) => <Note key={line} icon="mind">{sentence(line)}</Note>)}
-            {blocked ? null : <Happens plan={plan} wishes={wishes} onWishes={askInstead} />}
-            <div className="acts stick">
-              {blocked ? null : <Yes reading={reading} look="main" disabled={busy || !mayChange} onPress={() => { void approve(plan, wishes, done, { watch: true }); }}>{t(plan.warnings.length ? "plan.yesAnyway" : "plan.yes")}</Yes>}
+            {blocked ? null : adding ? <><NewRoom id={adding.subjectId} /><PackageCosts plan={plan} /></> : <Happens plan={plan} wishes={wishes} onWishes={askInstead} />}
+            <div className="acts">
+              {blocked ? null : <Yes reading={reading} look="main" big={Boolean(adding)} disabled={busy || !mayChange || query.isFetching} onPress={() => { void approve(plan, wishes, done, { watch: true }); }}>{adding ? t("cost.confirm", { names: adding.subjectName }) : keeping ? t("plan.keep") : t(plan.warnings.length ? "plan.yesAnyway" : "plan.yes")}</Yes>}
+              {blocked && plan.desktop ? <Press look="main" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>{t(query.isFetching ? "wait.looking" : "fit.retry")}</Press> : null}
               {blocked && needsRoom ? <Go to="/apps" className="mainlink">{t("plan.makeRoom")}</Go> : null}
-              <Press look={blocked && !needsRoom ? "main" : "quiet"} onClick={leave}>{t(!blocked ? "plan.no" : asked ? "act.back" : "act.home")}</Press>
+              <Press look={blocked && !needsRoom && !plan.desktop ? "main" : "quiet"} onClick={leave}>{t(!blocked ? "plan.no" : asked ? "act.back" : "act.home")}</Press>
             </div>
+            {blocked && plan.desktop ? <SetupReport issue={{ stage: "review", plan }} /> : null}
           </>
         );
       }}
@@ -77,7 +92,15 @@ function Happens({ plan, wishes, onWishes }: { plan: PlanChangeResponse; wishes:
       <Dozen name="changes" className="changes" items={plan.changes} render={(one) => <li key={one.id}><Words name={one.subjectName} note={[sentence(one.sentence), one.lasting ? t("plan.lasting") : ""].filter(Boolean).join(" ")} /></li>} />
       {silentNoCopy(plan).map((one) => <Note key={one.id} tone="bad" icon="mind">{t("made.noCopy", { name: one.subjectName })}</Note>)}
       {plan.changes.map((one) => <Made key={one.id} change={one} asked={wishes.find((wish) => subjectOf(wish) === one.subjectId)} onWish={(wish) => { onWishes(wishes.map((old) => (subjectOf(old) === one.subjectId ? wish : old))); }} />)}
-      {download ? <Facts facts={[[t("add.download"), size(download)]]} /> : null}
+      {plan.desktop ? <PackageCosts plan={plan} /> : !download.complete || download.bytes ? <Facts facts={[[t("add.download"), download.complete ? size(download.bytes) : t("cost.unknown")]]} /> : null}
     </>
   );
+}
+
+/** Use the same pending room as the catalog preview until approval. */
+function NewRoom({ id }: { id: string }) {
+  const { data } = useApp(id);
+  const app = data?.detail?.app;
+  useScene(app ? { preview: roomSpec(app) } : {});
+  return null;
 }

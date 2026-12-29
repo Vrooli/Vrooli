@@ -517,6 +517,12 @@ func TestWindowsManagerStatus_RejectsTamperedTaskDefinition(t *testing.T) {
 	require.True(t, status.Installed)
 	require.False(t, status.Configured)
 	require.Contains(t, status.Detail, "CONFIGURATION_MISMATCH")
+	_, err = m.Uninstall(context.Background(), d)
+	require.ErrorIs(t, err, platformgo.ErrOperationIdentity)
+	require.Equal(t, 0, ops.uninstalled)
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.Equal(t, "tampered", string(raw))
 }
 
 func TestWindowsManager_MissingTaskIsReadOnlyNoop(t *testing.T) {

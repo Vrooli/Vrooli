@@ -57,6 +57,25 @@ afterEach(() => {
 });
 
 describe("the generated shell updater", () => {
+    it("defers Windows downloads until a signed inventory and native recovery are available", async () => {
+        const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+        try {
+            Object.defineProperty(process, "platform", { value: "win32" });
+            const { desktop, getUpdater, updater } = fixture({ enabled: true, auto: true, visible: true });
+            desktop.setupAutoUpdater();
+            await desktop.checkForUpdatesManually();
+            expect(desktop.enabled).toBe(false);
+            expect(getUpdater).not.toHaveBeenCalled();
+            expect(show).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+                title: "Windows updates", detail: expect.stringContaining("The app will stay open"),
+            }));
+            expect(desktop.beforeQuit({ preventDefault: vi.fn() })).toBe(false);
+            expect(updater.quitAndInstall).not.toHaveBeenCalled();
+        } finally {
+            Object.defineProperty(process, "platform", platform);
+        }
+    });
+
     it("never installs a trial on ordinary quit or without consent", async () => {
         const { desktop, updater } = fixture({ visible: true });
         desktop.setupAutoUpdater();

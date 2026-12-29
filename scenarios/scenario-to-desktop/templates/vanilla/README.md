@@ -85,7 +85,7 @@ vanilla/
 │   └── README.md           # Examples documentation
 │
 └── scripts/                # Build helper scripts
-    ├── post-build-windows.js
+    ├── after-pack.js
     └── setup-dmg-license.js
 ```
 
@@ -256,41 +256,21 @@ if (tracker.hasExitedUnexpectedly()) {
 
 ### splash/ - Splash Screen Management
 
-Professional splash screen with status updates and error display.
+Use [the optional artwork contract](../DESKTOP_WRAPPER_GUIDE.md#optional-artwork) to customize launch and Windows setup in the scenario. The splash uses the packaged icon when no artwork is supplied. The shared page handles phase announcements, reduced motion, cancellation, bounded diagnostic output, copy feedback and recovery.
 
-**Key Features:**
-- Splash window creation and lifecycle
-- IPC-based status communication
-- Server readiness polling with retry logic
-- Error display with diagnostic logs
-- Copy logs and retry functionality
-
-**Public API:**
 ```typescript
-import { createSplashManager, checkServerReadiness } from './splash';
+import { app, BrowserWindow, clipboard, ipcMain } from 'electron'
+import * as path from 'node:path'
+import { createSplashManager, PHASE_MESSAGES } from './splash'
 
-const splash = createSplashManager({
-  windowFactory: browserWindowFactory,
-  pathResolver: pathResolver,
-  ipcMain: electron.ipcMain,
-  clipboard: electron.clipboard,
-});
-
-await splash.create();
-splash.updateStatus({ phase: 'loading', message: 'Starting services...' });
-
-// Check server readiness
-const result = await checkServerReadiness(httpClient, {
-  url: 'http://localhost:3000/readyz',
-  timeoutMs: 30000,
-  intervalMs: 500,
-  acceptableStatusCodes: [200, 204],
-});
-
-if (result.ready) {
-  await splash.close();
-}
+const splash = createSplashManager(BrowserWindow, app, ipcMain, path, clipboard)
+await splash.create()
+splash.updateStatus({ phase: 'loading-ui', message: PHASE_MESSAGES['loading-ui'] })
+// Close on the main window's actual readiness event.
+await splash.close()
 ```
+
+Pass progress only when the operation can measure it. The default indicator shows activity. Startup phase messages come from `splash/types.ts`. The readiness checker and the main window own the actual transition to the app.
 
 **Testing Seams:** `IWindowFactory`, `IPathResolver`, `IHttpClient`, `ITimer`, `IClipboard`
 

@@ -29,14 +29,14 @@
       "status": "in_progress",
       "prd_ref": "OT-P0-005",
       "category": "contract",
-      "description": "The onboarding API has only the health probe exceptions. The transport drift gate checks both UI HTTP calls and direct main.go route registrations against the tagged exception set.",
+      "description": "Check UI requests and direct HTTP registrations in server.go against the declared exceptions. Use Connect for the other operations.",
       "validation": [
         {
           "type": "test",
           "ref": "api/internal/server/transport_drift_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "TestTransportDriftGate and TestTransportDriftGateHasTeeth pass."
+          "notes": "TestTransportDriftGate checks the real server and UI. TestTransportDriftGateHasTeeth rejects an unlisted UI request and an untagged server route."
         }
       ],
       "depends_on": []
@@ -47,14 +47,14 @@
       "status": "in_progress",
       "prd_ref": "OT-P0-005",
       "category": "contract",
-      "description": "Three documents describe this API and all three are currently wrong, including the machine-readable one that a test phase already reads. Generating the declaration from the router turns a review habit into a gate.",
+      "description": "The endpoint declaration and the public reference must describe the procedures the server actually offers, under the correct services.",
       "validation": [
         {
           "type": "test",
           "ref": "api/internal/server/endpoints_contract_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Evidence: compares the declared endpoint set against the router's registered set in both directions."
+          "notes": "TestEndpointContract compares the declared endpoint set against the registered routes in both directions."
         }
       ],
       "depends_on": []
@@ -68,22 +68,43 @@
       "description": "The onboarding service registers a production configuration provider with search-hub so an operator can ask for a setting by intent instead of knowing which file or setup step to open.",
       "validation": [
         {
+          "type": "test",
+          "ref": "api/internal/glossary/service_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestEveryPlaceIsAScreen matches the entries to real routes. TestAQuestionFindsItsScreen checks the leading result for seven queries. TestSearchConfigurationUnknownQueryDoesNotInventResult checks an unknown query."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/server/configuration_discovery_test.go",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "Capture the provider and its reviewed questions through the registration client. Send its declared requests to the actual handler and check the answers, including the negative case."
+        },
+        {
+          "type": "test",
+          "ref": "test/api_integration.bats",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "After deployment check the active provider, registered question set and federated results against the checked-in screens. A previous version can still answer queries with retired routes."
+        },
+        {
           "type": "manual",
           "ref": "docs/reference/configuration.md",
           "phase": "docs",
           "status": "implemented",
-          "notes": "The configuration reference documents the declared operator surface; live provider registration and the reviewed Search Hub corpus are attested in coverage/manual-validations/log.jsonl."
+          "notes": "A live Search Hub check must verify the production registration and the reviewed positive and negative queries in .vrooli/search.json. A local route test cannot renew an expired manual attestation."
         }
       ],
       "depends_on": []
     },
     {
       "id": "ONB-WHO-ASKS",
-      "title": "Only the person at this computer, its owner at their own address and the first computer shall change something or see a key. Everybody else shall look at this computer only, and be told where to go on.",
+      "title": "Only the person at this computer, its owner at their own address and the first computer shall change something or see a key. Home devices and verified guests may look at this computer. Unknown websites shall see no lists.",
       "status": "in_progress",
       "prd_ref": "OT-P0-005",
       "category": "contract",
-      "description": "The page server and a tunnel run on this computer, so every request seems to come from here. What the request says about who asked decides. The person here is never asked to sign in.",
+      "description": "The person here needs no sign-in. The API checks the original address through every page server. Even a read through a name outside the home needs a verified caller.",
       "depends_on": [],
       "validation": [
         {
@@ -91,7 +112,14 @@
           "ref": "api/internal/server/who_asks_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Evidence: everybody who can ask, through the real page server, for looking, changing, seeing a key and another computer, on each way through it."
+          "notes": "The real page server carries requests for lists, changes, keys and joined computers. The tests include missing origins, foreign names and verified tunnel users."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/signin/address_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Check home addresses, forwarded names, browser origins, current proof and the routes needed before sign-in."
         },
         {
           "type": "test",

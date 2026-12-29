@@ -6,13 +6,16 @@ import (
 	"log"
 	"net/http"
 
+	"vrooli-bridge/handlers/runaccess"
 	internalartifacts "vrooli-bridge/internal/artifacts"
+	"vrooli-bridge/internal/dispatch"
 	internalmachines "vrooli-bridge/internal/machines"
 	"vrooli-bridge/internal/module"
 	"vrooli-bridge/internal/nodeauth"
 	"vrooli-bridge/internal/registry"
 	internalruns "vrooli-bridge/internal/runs"
 
+	"github.com/vrooli/api-core/nodereach/jobcase"
 	"github.com/vrooli/api-core/schedule"
 
 	"github.com/gorilla/mux"
@@ -33,14 +36,14 @@ type ArtifactReceiptRecorder interface {
 	RecordDeliveryReceipt(context.Context, internalartifacts.DeliveryReceipt) error
 }
 
-func Module(db internalartifacts.SQLExecutor, clk schedule.Clock, registrySvc registry.Service, runsSvc internalruns.Service, verifier *nodeauth.Verifier, logger *log.Logger, placementPusher ArtifactPlacementPusher, folderService *internalartifacts.FolderService) (module.Module, ArtifactReceiptRecorder, internalartifacts.Service, *internalartifacts.ClosureShipmentService) {
+func Module(db internalartifacts.SQLExecutor, clk schedule.Clock, registrySvc registry.Service, runsSvc internalruns.Service, verifier *nodeauth.Verifier, logger *log.Logger, placementPusher ArtifactPlacementPusher, folderService *internalartifacts.FolderService, cases *runaccess.Access) (module.Module, ArtifactReceiptRecorder, internalartifacts.Service, *internalartifacts.ClosureShipmentService) {
 	svc := internalartifacts.NewService(
 		internalartifacts.NewSQLiteRepository(db, clk),
 		nodeReaderAdapter{svc: registrySvc},
 		newDeviceSyncDelivery(placementPusher),
 		clk,
 		internalartifacts.WithProducedRepository(internalartifacts.NewSQLiteProducedRepository(db, clk)),
-		internalartifacts.WithRunReader(runReaderAdapter{svc: runsSvc}),
+		internalartifacts.WithRunReader(runReaderAdapter{svc: runsSvc, cases: cases}),
 	)
 	closureShipments := internalartifacts.NewClosureShipmentService(internalartifacts.NewSQLiteClosureShipmentRepository(db), nil, clk.Now)
 	machineSvc := internalmachines.NewService(internalmachines.NewSQLiteRepository(db, clk))
@@ -59,7 +62,7 @@ func Module(db internalartifacts.SQLExecutor, clk schedule.Clock, registrySvc re
 		return internalartifacts.OpenClosureSource(ctx, source, http.DefaultClient)
 	})
 	path, handler := artifactsconnect.NewArtifactsServiceHandler(NewConnectHandler(Deps{
-		Service: svc, ClosureShipments: closureCoordinator,
+		Service: svc, ClosureShipments: closureCoordinator, Cases: cases,
 		Verifier: verifier, Logger: logger, Folders: folderService,
 	}))
 	return module.Module{
@@ -72,16 +75,32 @@ func Module(db internalartifacts.SQLExecutor, clk schedule.Clock, registrySvc re
 	}, svc, svc, closureShipments
 }
 
-type runReaderAdapter struct{ svc internalruns.Service }
+type runReaderAdapter struct {
+	svc   internalruns.Service
+	cases *runaccess.Access
+}
 
 var _ internalartifacts.RunReader = runReaderAdapter{}
 
 func (a runReaderAdapter) GetRunTarget(ctx context.Context, id string) (internalartifacts.RunTarget, error) {
-	run, _, err := a.svc.Get(ctx, id)
+	run, err := a.svc.Lookup(ctx, id)
 	if err != nil {
 		return internalartifacts.RunTarget{}, err
 	}
-	return internalartifacts.RunTarget{ID: run.ID, NodeID: run.NodeID}, nil
+	target := internalartifacts.RunTarget{ID: run.ID, NodeID: run.NodeID}
+	if run.HasCaseFingerprint() {
+		// Deny undeclared, late and post-cancellation uploads. Even the
+		// authenticated node cannot replace a completed case's evidence.
+		target.Limit = &internalartifacts.RunOutputLimit{}
+		review, reviewErr := a.cases.Review(ctx, run, false)
+		_, outputs, manifestErr := dispatch.BuildManifest()
+		output, ok := dispatch.CaseOutput(outputs[run.Verb])
+		if reviewErr == nil && manifestErr == nil && ok && run.Verb == jobcase.Validate &&
+			run.Status == internalruns.StatusRunning && !run.PushedAt.IsZero() && run.CancelRequestedAt.IsZero() {
+			target.Limit = &internalartifacts.RunOutputLimit{Name: output.Name, MediaType: output.MediaType, MaxBytes: output.MaxBytes, Until: review.Until}
+		}
+	}
+	return target, nil
 }
 
 // Schema re-exports the artifacts domain's SQL contribution so the modules

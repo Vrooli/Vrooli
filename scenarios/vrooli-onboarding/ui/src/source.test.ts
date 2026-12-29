@@ -19,7 +19,7 @@ describe("the source", () => {
     expect(ids.length).toBeGreaterThan(50);
     const found = files(SRC).flatMap((file) => {
       // Not apps on a screen: the packages we import, and our own name for whoever embeds us.
-      const text = readFileSync(file, "utf8").replaceAll(/@vrooli\/(proto-types\/vrooli-onboarding|react-component-library)|react-component-library:|appId: "vrooli-onboarding"/g, "");
+      const text = readFileSync(file, "utf8").replaceAll(/from "@vrooli\/proto-types\/[^"]+"|@vrooli\/react-component-library|react-component-library:|appId: "vrooli-onboarding"/g, "");
       return ids.filter((id) => new RegExp(`(?<![\\w-])${id}(?![\\w-])`).test(text)).map((id) => `${path.relative(SRC, file)}: ${id}`);
     });
     expect(found).toEqual([]);

@@ -16,11 +16,10 @@ export function buildPairApprovalCommand(
   confirmationWords: string[],
   preset: string,
 ): string {
-  const parts = ["vrooli-bridge", "pair", "approve", shellToken(requestId)];
-  const selectedPreset = preset.trim();
-  if (selectedPreset) parts.push("--preset", shellToken(selectedPreset));
+  if (!requestId.trim() || !preset.trim() || confirmationWords.length !== 3 || confirmationWords.some((word) => !word.trim())) return "";
+  const parts = ["vrooli-bridge", "pair", "approve", shellToken(requestId), "--preset", shellToken(preset)];
   for (const word of confirmationWords) {
-    if (word.trim()) parts.push("--confirm", shellToken(word));
+    parts.push("--confirm", shellToken(word));
   }
   return parts.join(" ");
 }

@@ -68,3 +68,31 @@ func TestDispatch_JobRoundTrip(t *testing.T) {
 	require.Empty(t, svc.lastReq.GetDeploymentTier(), "legacy CLI requests omit the additive owner-managed tier field")
 	require.Contains(t, out.String(), "run-1")
 }
+
+// [REQ:BRG-P0-004] The same CLI and session transport must preview the
+// exact typed arguments before the owner decides to create a run.
+func TestDispatchOwnerPreview(t *testing.T) {
+	svc := &fakeDispatch{}
+	core := cliapptest.NewTestApp(t, connectAPI(svc))
+	group, err := Register(core, readManifest(t))
+	require.NoError(t, err)
+	for _, command := range group.Subcommands {
+		if command.Name != "job" {
+			continue
+		}
+		require.Equal(t, cliapp.DryRunHeader, command.DryRun)
+		core.HTTPClient.SetDryRun(true)
+		ctx, out := cliapptest.NewCapturedRunContext(core, command.Args, cliapptest.TestRunContextOptions{
+			Positionals: map[string]string{"node-id": "n1"},
+			Flags:       map[string]string{"verb": "host inventory", "scenario": "vrooli", "args": "--json", "timeout": "30"},
+		})
+		require.NoError(t, command.RunCtx(ctx))
+		require.True(t, svc.dryRun)
+		require.Equal(t, []string{"--json"}, svc.lastReq.Args)
+		require.Equal(t, int64(30), svc.lastReq.TimeoutSeconds)
+		require.Contains(t, out.String(), "[dry-run]")
+		require.NotContains(t, out.String(), "run-1")
+		return
+	}
+	t.Fatal("missing dispatch job command")
+}

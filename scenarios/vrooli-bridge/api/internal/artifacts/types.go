@@ -85,6 +85,15 @@ type ProducedArtifact struct {
 type RunTarget struct {
 	ID     string
 	NodeID string
+	// A nil limit preserves the existing owner path. A non-nil limit
+	// permits only the exact live case output it describes.
+	Limit *RunOutputLimit
+}
+
+type RunOutputLimit struct {
+	Name, MediaType string
+	MaxBytes        int64
+	Until           time.Time
 }
 
 // TargetNode is the minimal node shape distribution needs: its id and whether it

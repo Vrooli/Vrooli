@@ -53,3 +53,20 @@ func TestOnlySomethingRequiredStopsReady(t *testing.T) {
 		})
 	}
 }
+
+func TestReadinessAsksForOneSettledReport(t *testing.T) {
+	core := cliapptest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		var options struct {
+			Wait   bool   `json:"waitForChecks"`
+			Target string `json:"target"`
+		}
+		if err := json.NewDecoder(req.Body).Decode(&options); err != nil || !options.Wait || options.Target != "local" {
+			t.Errorf("readiness request = %+v, error = %v", options, err)
+		}
+		_, _ = w.Write([]byte(`{"status":"READINESS_STATE_READY","target":"local"}`))
+	}))
+	modes := cliapptest.RunPrimitiveHandlerModes(t, ManifestHandlers(core)["ReadinessService.GetReadiness"], cliapp.ArgSchema{}, nil, core)
+	if modes.HumanErr != nil || modes.JSONErr != nil {
+		t.Fatalf("human = %v, json = %v", modes.HumanErr, modes.JSONErr)
+	}
+}

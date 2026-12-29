@@ -24,6 +24,7 @@ const testTime = 20 * time.Minute
 type refusal struct {
 	Error   string `json:"error"`
 	Details struct {
+		Code         string   `json:"code"`
 		ChangedFiles []string `json:"changedFiles"`
 	} `json:"details"`
 }
@@ -58,6 +59,9 @@ func (b Boxes) call(ctx context.Context, method, path string, body, answer any) 
 	if response.StatusCode >= 300 {
 		var said refusal
 		_ = json.Unmarshal(data, &said)
+		if said.Details.Code == "EXECUTION_MODE_UNAVAILABLE" {
+			return firstjob.ErrNoDriver
+		}
 		if len(said.Details.ChangedFiles) > 0 {
 			return &firstjob.ChangedSince{Files: said.Details.ChangedFiles}
 		}
@@ -73,13 +77,54 @@ func box(id, more string) string { return "/sandboxes/" + url.PathEscape(id) + m
 
 // Ready says whether a copy can be made. It wakes nothing.
 func (b Boxes) Ready(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
 	if b.resting(ctx) {
 		return nil
 	}
 	b.Wake = nil
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	return b.call(ctx, http.MethodGet, "/driver/info", nil, nil)
+	var info struct {
+		Available          bool            `json:"available"`
+		ProtectedExecution json.RawMessage `json:"protectedExecution"`
+	}
+	if err := b.call(ctx, http.MethodGet, "/driver/info", nil, &info); err != nil {
+		return err
+	}
+	if !info.Available {
+		return firstjob.ErrNoDriver
+	}
+	// Only older servers omit this field. An explicit refusal, null or
+	// malformed answer must never fall back to the settings screen.
+	if info.ProtectedExecution != nil {
+		var protected bool
+		if err := json.Unmarshal(info.ProtectedExecution, &protected); err != nil || !protected {
+			return firstjob.ErrNoDriver
+		}
+		return nil
+	}
+	// Older servers describe containment on the selected driver in the
+	// settings response. Tracking by itself is insufficient.
+	var options struct {
+		Current string `json:"currentDriver"`
+		Options []struct {
+			ID           string `json:"id"`
+			Capabilities struct {
+				Filesystem bool `json:"filesystemIsolation"`
+				Process    bool `json:"processIsolation"`
+				Network    bool `json:"networkIsolation"`
+			} `json:"capabilities"`
+		} `json:"options"`
+	}
+	if err := b.call(ctx, http.MethodGet, "/driver/options", nil, &options); err != nil {
+		return err
+	}
+	for _, option := range options.Options {
+		c := option.Capabilities
+		if option.ID != "" && option.ID == options.Current && c.Filesystem && c.Process && c.Network {
+			return nil
+		}
+	}
+	return firstjob.ErrNoDriver
 }
 
 func (b Boxes) Try(ctx context.Context, folder string, command []string, env map[string]string) (firstjob.Said, error) {
@@ -93,6 +138,9 @@ func (b Boxes) Try(ctx context.Context, folder string, command []string, env map
 	if err != nil {
 		return firstjob.Said{}, err
 	}
+	if made.ID == "" {
+		return firstjob.Said{}, errors.New("there is no copy to run tests on")
+	}
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 		defer cancel()
@@ -105,22 +153,26 @@ func (b Boxes) Try(ctx context.Context, folder string, command []string, env map
 
 func (b Boxes) exec(ctx context.Context, id string, command []string, env map[string]string) (firstjob.Said, error) {
 	var ran struct {
-		ExitCode int    `json:"exitCode"`
+		ExitCode *int   `json:"exitCode"`
 		Stdout   string `json:"stdout"`
 		Stderr   string `json:"stderr"`
 		TimedOut bool   `json:"timedOut"`
 	}
 	err := b.call(ctx, http.MethodPost, box(id, "/exec"), map[string]any{
-		"command": command[0], "args": command[1:], "env": env, "isolationLevel": "vrooli-aware", "timeoutSec": int(testTime.Seconds()),
+		"command": command[0], "args": command[1:], "env": env, "timeoutSec": int(testTime.Seconds()),
+		"executionMode": "protected", "isolationLevel": "full", "allowNetwork": false, "disableHostHome": true,
 	}, &ran)
 	if err != nil {
 		return firstjob.Said{}, err
 	}
-	// The shell's own word for a program that is not there.
-	if ran.ExitCode == 127 {
-		return firstjob.Said{}, fmt.Errorf("%s is not on this computer: %s", command[0], ran.Stderr)
+	if ran.ExitCode == nil {
+		return firstjob.Said{}, errors.New("the test command did not report an exit code")
 	}
-	return firstjob.Said{ExitCode: ran.ExitCode, Output: ran.Stdout + "\n" + ran.Stderr, TimedOut: ran.TimedOut}, nil
+	// The output belongs to the project. Do not put it in service logs.
+	if *ran.ExitCode == 127 {
+		return firstjob.Said{}, fmt.Errorf("%w: %s", firstjob.ErrTestTool, command[0])
+	}
+	return firstjob.Said{ExitCode: *ran.ExitCode, Output: ran.Stdout + "\n" + ran.Stderr, TimedOut: ran.TimedOut}, nil
 }
 
 type changedFiles map[string]string
@@ -186,7 +238,17 @@ func (b Boxes) CanUndo(ctx context.Context, id string) (bool, error) {
 }
 
 func (b Boxes) Undo(ctx context.Context, id string) error {
-	return b.call(ctx, http.MethodPost, box(id, "/undo"), map[string]string{"actor": actor}, nil)
+	var result struct {
+		SandboxID string    `json:"sandboxId"`
+		UndoneAt  time.Time `json:"undoneAt"`
+	}
+	if err := b.call(ctx, http.MethodPost, box(id, "/undo"), map[string]string{"actor": actor}, &result); err != nil {
+		return err
+	}
+	if result.SandboxID != id || result.UndoneAt.IsZero() {
+		return errors.New("the copy service did not confirm undo. Check your project before trying again")
+	}
+	return nil
 }
 
 var _ firstjob.Copies = Boxes{}

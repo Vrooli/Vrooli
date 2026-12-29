@@ -13,7 +13,7 @@ func (s *Store) BindQualification(intentID, objectID string, q QualificationIden
 	defer s.mu.Unlock()
 	ref, ok := s.idx.Artifacts[objectID]
 	p := ref.Prebuild
-	if !ok || p == nil || p.CandidateIntentID != intentID || s.idx.ByIntentTarget[targetKey(intentID, q.Target)] != objectID ||
+	if !ok || q.Package != nil || p == nil || !ref.SignatureMatches() || p.CandidateIntentID != intentID || s.idx.ByIntentTarget[targetKey(intentID, q.Target)] != objectID ||
 		q.Target != ref.Target || q.Scenario != p.Scenario || q.ProfileID != p.ProfileID || q.CandidateCommit != p.CandidateCommit ||
 		q.Channel != p.Channel || q.PolicyVersion != p.PolicyVersion || q.DestinationRevisionID != p.DestinationRevisionID || q.AuthorizationEpoch != p.AuthorizationEpoch ||
 		!strings.HasPrefix(q.CandidateID, "candidate-") || !validReleaseDigest(strings.TrimPrefix(q.CandidateID, "candidate-")) ||
@@ -23,7 +23,7 @@ func (s *Store) BindQualification(intentID, objectID string, q QualificationIden
 	key := targetKey(q.CandidateID, q.Target)
 	if ref.Qualification != (QualificationIdentity{}) || s.idx.ByCandidateTarget[key] != "" {
 		if ref.Qualification == q && s.idx.ByCandidateTarget[key] == objectID {
-			return ref, nil
+			return ref.clone(), nil
 		}
 		return ArtifactRef{}, errors.New("the candidate or object already has a different qualification")
 	}
@@ -36,5 +36,5 @@ func (s *Store) BindQualification(intentID, objectID string, q QualificationIden
 		delete(s.idx.ByCandidateTarget, key)
 		return ArtifactRef{}, err
 	}
-	return ref, nil
+	return ref.clone(), nil
 }

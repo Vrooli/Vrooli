@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/vrooli/packages/proto/contracts/applibrary"
 	housev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/house"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -70,6 +71,15 @@ func Ask[Resp proto.Message](ctx cliapp.OperationContext, procedure string, requ
 	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(answer, response); err != nil {
 		return none, fmt.Errorf("read the answer: %w", err)
 	}
+	// The same route serves local and Bridge calls. Never show an answer,
+	// offer an approval or follow a change on the wrong computer.
+	if named, ok := request.(interface{ GetTarget() string }); ok {
+		if result, ok := any(response).(interface{ GetComputer() *libraryv1.Computer }); ok {
+			if err := applibrary.CheckComputer(named.GetTarget(), result.GetComputer()); err != nil {
+				return none, err
+			}
+		}
+	}
 	return response, nil
 }
 
@@ -112,7 +122,7 @@ func overviewReport(_ cliapp.OperationContext, answer *libraryv1.GetOverviewResp
 }
 
 func list(ctx cliapp.OperationContext) (*libraryv1.ListAppsResponse, error) {
-	request := &libraryv1.ListAppsRequest{Target: Target(ctx), Kind: ctx.Flag("kind"), Query: ctx.Flag("query"), PageSize: 500}
+	request := &libraryv1.ListAppsRequest{Target: Target(ctx), Kind: ctx.Flag("kind"), Query: ctx.Flag("query"), Refresh: Refresh(ctx)}
 	for _, word := range ctx.FlagValues("shelf") {
 		shelf, err := enum(libraryv1.Shelf_value, "SHELF_", word)
 		if err != nil {
@@ -120,25 +130,26 @@ func list(ctx cliapp.OperationContext) (*libraryv1.ListAppsResponse, error) {
 		}
 		request.Shelves = append(request.Shelves, libraryv1.Shelf(shelf))
 	}
-	all, err := Ask(ctx, listProcedure, request, &libraryv1.ListAppsResponse{})
-	if err != nil {
-		return nil, err
-	}
-	for all.GetNextPageToken() != "" {
-		request.PageToken = all.GetNextPageToken()
-		page, err := Ask(ctx, listProcedure, request, &libraryv1.ListAppsResponse{})
-		if err != nil {
-			return nil, err
-		}
-		all.Apps, all.NextPageToken = append(all.Apps, page.GetApps()...), page.GetNextPageToken()
-	}
-	return all, nil
+	return AllApps(ctx, request)
 }
 
-func listReport(_ cliapp.OperationContext, answer *libraryv1.ListAppsResponse) cliapp.ListReport {
+// Refresh records a deliberate list check. Shared readers also serve commands
+// that have no such flag.
+func Refresh(ctx cliapp.OperationContext) bool {
+	return ctx.FlagDeclared("refresh") && ctx.BoolFlag("refresh")
+}
+
+// AllApps is used for both browsing and selecting eligible updates.
+func AllApps(ctx cliapp.OperationContext, request *libraryv1.ListAppsRequest) (*libraryv1.ListAppsResponse, error) {
+	return applibrary.Collect(request, func(page *libraryv1.ListAppsRequest) (*libraryv1.ListAppsResponse, error) {
+		return Ask(ctx, listProcedure, page, &libraryv1.ListAppsResponse{})
+	})
+}
+
+func listReport(ctx cliapp.OperationContext, answer *libraryv1.ListAppsResponse) cliapp.ListReport {
 	report := cliapp.ListReport{
 		Summary: []string{fmt.Sprintf("%d apps on %s", answer.GetTotal(), answer.GetComputer().GetName())}, ResultsHeading: "Apps",
-		RetrievalHints: []string{name + " show <app>"}, ListShaped: true, ResultCount: len(answer.GetApps()),
+		RetrievalHints: []string{name + " show <app>" + TargetFlag(ctx)}, ListShaped: true, ResultCount: len(answer.GetApps()),
 	}
 	for _, app := range answer.GetApps() {
 		report.Results = append(report.Results, appLine(app))
@@ -151,13 +162,38 @@ func listReport(_ cliapp.OperationContext, answer *libraryv1.ListAppsResponse) c
 	}
 	switch site := answer.GetSite(); {
 	case site.GetRefusedReason() != "":
-		report.Summary = append(report.Summary, "The list from vrooli.com was not used: "+site.GetRefusedReason())
+		report.Summary = append(report.Summary, site.GetRefusedReason())
+	case site.GetViewOnly():
+		report.Summary = append(report.Summary, "The included apps have no verified build for this computer. You can browse them here.")
+	case site.GetIncluded():
+		report.Summary = append(report.Summary, "This list is included with Vrooli.")
+	case site.GetDesktop() && !site.GetCanRefresh():
+		report.Summary = append(report.Summary, "This installation cannot check for a new app list. You can still open installed apps.")
 	case site.GetListedAt() == nil:
 		report.Summary = append(report.Summary, "There is no list from vrooli.com yet.")
 	case !site.GetReachable():
 		report.Summary = append(report.Summary, "vrooli.com does not answer. This list is from "+site.GetListedAt().AsTime().Local().Format("2 January 15:04")+".")
 	}
+	if answer.GetSite().GetCanRefresh() {
+		report.RetrievalHints = append(report.RetrievalHints, name+" list --refresh"+TargetFlag(ctx))
+	}
 	return report
+}
+
+// EligibilityLine repeats the library's reason and keeps the app bytes
+// separate from any support claim.
+func EligibilityLine(check *libraryv1.Eligibility) string {
+	if check == nil {
+		return ""
+	}
+	status := word(check.State.String(), "AVAILABILITY_")
+	if check.Included {
+		status += ", included"
+	}
+	if check.Reason != "" {
+		status += ". " + check.Reason
+	}
+	return status
 }
 
 func appLine(app *libraryv1.App) string {
@@ -174,6 +210,9 @@ func appLine(app *libraryv1.App) string {
 	if app.GetUpdate() > libraryv1.UpdateState_UPDATE_STATE_CURRENT {
 		facts = append(facts, "update "+word(app.GetUpdate().String(), "UPDATE_STATE_"))
 	}
+	if check := EligibilityLine(app.GetEligibility()); check != "" {
+		facts = append(facts, check)
+	}
 	return fmt.Sprintf("%s (%s): %s", app.GetName(), app.GetId(), strings.Join(facts, ", "))
 }
 
@@ -181,7 +220,7 @@ func show(ctx cliapp.OperationContext) (*libraryv1.GetAppResponse, error) {
 	return Ask(ctx, showProcedure, &libraryv1.GetAppRequest{Target: Target(ctx), AppId: ctx.Positional("app")}, &libraryv1.GetAppResponse{})
 }
 
-func showReport(_ cliapp.OperationContext, answer *libraryv1.GetAppResponse) cliapp.ListReport {
+func showReport(ctx cliapp.OperationContext, answer *libraryv1.GetAppResponse) cliapp.ListReport {
 	detail := answer.GetDetail()
 	app := detail.GetApp()
 	report := cliapp.ListReport{Summary: []string{appLine(app), app.GetLine()}, ResultsHeading: "About"}
@@ -191,6 +230,12 @@ func showReport(_ cliapp.OperationContext, answer *libraryv1.GetAppResponse) cli
 		}
 	}
 	add("Trouble", app.GetTrouble())
+	if detail.RetainedBytes != nil {
+		add("Saved app data on this computer", measured(detail.GetRetainedBytes()))
+	}
+	if app.DownloadBytes != nil {
+		add("Extra download", measured(app.GetDownloadBytes()))
+	}
 	add("Stays on", app.GetLock().GetReason())
 	add("From", strings.TrimSpace(detail.GetPublisher()+" "+detail.GetVersion()))
 	for _, kept := range detail.GetKeptData() {
@@ -206,9 +251,17 @@ func showReport(_ cliapp.OperationContext, answer *libraryv1.GetAppResponse) cli
 	if detail.GetSuggestedMode() != libraryv1.Mode_MODE_UNSPECIFIED {
 		add("Suggested", word(detail.GetSuggestedMode().String(), "MODE_")+". "+detail.GetSuggestionReason())
 	}
-	report.RetrievalHints = []string{name + " open " + app.GetId(), name + " plan --mode " + app.GetId() + "=when_needed"}
-	if app.GetShelf() == libraryv1.Shelf_SHELF_AVAILABLE || app.GetShelf() == libraryv1.Shelf_SHELF_PUT_AWAY {
-		report.RetrievalHints = []string{name + " plan --add " + app.GetId()}
+	check := app.GetEligibility()
+	target := TargetFlag(ctx)
+	switch {
+	case check != nil && check.State != libraryv1.Availability_AVAILABILITY_READY && check.State != libraryv1.Availability_AVAILABILITY_NEEDS_APPROVAL:
+		report.RetrievalHints = []string{name + " list" + target}
+	case app.GetShelf() == libraryv1.Shelf_SHELF_AVAILABLE || app.GetShelf() == libraryv1.Shelf_SHELF_PUT_AWAY:
+		report.RetrievalHints = []string{name + " plan --add " + Quote(app.GetId()) + target}
+	case check.GetRequiresDesktopWindow():
+		add("Open", "Use the Vrooli desktop window on this computer.")
+	default:
+		report.RetrievalHints = []string{name + " open " + Quote(app.GetId()) + target, name + " plan --mode " + Quote(app.GetId()) + "=when_needed" + target}
 	}
 	return report
 }
@@ -267,7 +320,11 @@ func open(ctx cliapp.OperationContext) (*libraryv1.OpenAppResponse, error) {
 }
 
 func openReport(ctx cliapp.OperationContext, answer *libraryv1.OpenAppResponse) cliapp.MutationReport {
-	return cliapp.MutationReport{Result: []string{fmt.Sprintf("%s is %s", ctx.Positional("app"), word(answer.GetState().String(), "APP_STATE_")), answer.GetUrl()}}
+	where := answer.GetUrl()
+	if answer.GetDesktopWindow() {
+		where = "Open the app in the Vrooli desktop window on this computer."
+	}
+	return cliapp.MutationReport{Result: []string{fmt.Sprintf("%s is %s", ctx.Positional("app"), word(answer.GetState().String(), "APP_STATE_")), where}}
 }
 
 func world(ctx cliapp.OperationContext) (*housev1.GetHouseResponse, error) {

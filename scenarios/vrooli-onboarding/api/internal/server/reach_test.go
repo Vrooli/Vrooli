@@ -164,6 +164,12 @@ func TestNobodyMakesThisComputerAskAnother(t *testing.T) {
 				}
 			}
 			code, said := who.ask(t, list, "application/json", `{}`)
+			if who.denied {
+				if code != http.StatusUnauthorized || strings.Contains(said, `"computers"`) {
+					t.Errorf("unexpected list: %d %.200s", code, said)
+				}
+				return
+			}
 			var alone computersv1.ListComputersResponse
 			if err := protojson.Unmarshal([]byte(said), &alone); err != nil || code != http.StatusOK || len(alone.GetComputers()) != 1 || alone.GetComputers()[0].GetTarget() != "local" || !strings.Contains(alone.GetUnavailable(), "not shown here") {
 				t.Errorf("the list: %d %s, %v", code, said, err)

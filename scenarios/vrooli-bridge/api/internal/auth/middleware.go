@@ -6,8 +6,10 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/nodereach/jobcase"
 )
 
 // ctxKey is the unexported context key for the request-scoped owner Identity.
@@ -45,10 +47,29 @@ func WithIdentity(ctx context.Context, id Identity) context.Context {
 	return context.WithValue(ctx, ctxKey{}, id)
 }
 
-// OwnerFromContext returns the owner Identity injected by the middleware, and
-// whether one was present.
-func OwnerFromContext(ctx context.Context) (Identity, bool) {
+func identityFromContext(ctx context.Context) (Identity, bool) {
 	id, ok := ctx.Value(ctxKey{}).(Identity)
+	return id, ok
+}
+
+func (id Identity) caseProfile() bool {
+	if id.Kind == identity.ActorService {
+		for _, scope := range id.Scopes {
+			if strings.HasPrefix(scope, jobcase.Prefix) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// OwnerFromContext excludes dedicated case callers. Even operations open
+// to all known identities (such as asking for more access) are out of scope.
+func OwnerFromContext(ctx context.Context) (Identity, bool) {
+	id, ok := identityFromContext(ctx)
+	if id.caseProfile() {
+		return Identity{}, false
+	}
 	return id, ok
 }
 
@@ -64,16 +85,43 @@ func RequireOwner(ctx context.Context) (Identity, error) {
 }
 
 var ErrDispatchServiceScope = errors.New("service principal lacks vrooli-bridge:dispatch")
+var ErrCaseDenied = errors.New("service is not authorized for this case")
+
+// CaseCaller recognizes only the dedicated, single-case service profile.
+// A valid shape is not enough to authorize anything. Dispatch and every
+// readback must recompute the exact scope against the actual target and job.
+func CaseCaller(ctx context.Context) (Identity, time.Time, error) {
+	id, ok := identityFromContext(ctx)
+	if !ok || id.Kind != identity.ActorService || id.OwnerID == "" {
+		return Identity{}, time.Time{}, ErrUnauthenticated
+	}
+	if len(id.Scopes) != 1 {
+		return Identity{}, time.Time{}, ErrCaseDenied
+	}
+	end, err := jobcase.Deadline(id.Scopes[0])
+	if err != nil {
+		return Identity{}, time.Time{}, ErrCaseDenied
+	}
+	if id.ExpiresAt.Before(end) {
+		end = id.ExpiresAt
+	}
+	if time.Until(end) <= 0 {
+		return Identity{}, time.Time{}, ErrUnauthenticated
+	}
+	return id, end, nil
+}
 
 // RequireDispatchCaller admits a verified human owner or a specifically
-// scoped service principal. It is intentionally narrower than RequireOwner
-// and must only be used by durable scenario dispatch.
+// scoped service principal. Reviewed cases never qualify for this general gate.
 func RequireDispatchCaller(ctx context.Context) (Identity, error) {
-	id, ok := OwnerFromContext(ctx)
+	id, ok := identityFromContext(ctx)
 	if !ok || id.OwnerID == "" || id.Kind == identity.ActorAgent || id.Kind == identity.ActorConflict {
 		return Identity{}, ErrUnauthenticated
 	}
 	if id.Kind == identity.ActorService {
+		if id.caseProfile() {
+			return Identity{}, ErrDispatchServiceScope
+		}
 		for _, scope := range id.Scopes {
 			if scope == DispatchServiceScope {
 				return id, nil

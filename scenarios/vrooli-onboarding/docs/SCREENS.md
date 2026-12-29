@@ -6,45 +6,47 @@ What every screen must do, and what it may say. The list in code is `ui/src/scre
 | Rule | How |
 |---|---|
 | Every screen has an address | Back, a reload and a shared link lead to the same place. `?target=<computer>` names another computer and stays while you move |
-| The title gets the focus | After every move, for the keyboard and for screen readers |
+| The title gets the focus | After moving to a new screen, including a different field. Opening a shared part keeps the list in place. Choice menus support arrow keys, Home, End and Escape |
 | Nothing is guessed | Memory nobody measured, an unknown time and a site that does not answer are left out, or said |
 | State is also in words | Never only a colour or a light |
 | Harmless changes go straight through | With undo for 12 seconds |
-| Other changes show the plan first | When something is lost, in the way, over 500 MB, cannot be taken back, or has no room for a copy of what was made, or when a computer changes, an app is removed or goes back, or a part is turned off |
-| Without the picture | Everything the house can do is also a row, a button or a link |
+| Other changes show the plan first | Review warnings, blockers, missing copies, irreversible changes and downloads of 500 MiB or more. Always review changes to the computer, removing an app or going back a version, and installing, turning off or removing a shared part. |
+| Without the picture | A flat illustration works without WebGL. If the package fails to load, the list and text choices still lead through setup and the first result |
 | Where you may only look | Every control is off, also those for other computers, and the top of the screen says why, once. At this computer it also says how to go on: "To change something, open (the product's name) on the computer itself or through your own address." A refusal is shown in the words of who refused |
 
 ## Home
 | Address | Must do | May say |
 |---|---|---|
-| `/` | One yellow row for each cause. Up to six apps, used last first. The way to all and to another app | "All quiet." "One thing for you." |
+| `/` | Group alerts by cause. On the local desktop, show the whole library when it fits. For larger libraries show recent apps first and link to all apps. [Home](../ui/src/components/home/Home.tsx) defines both limits. | "All quiet." "One thing for you." |
 | `/needs/:id` | What stopped, who waits, what mends it with the best first, and later. When the only thing to do is on another page, Home leads straight there | "Records stopped." "All good again." |
 
 ## First day
 | Address | Must do | May say |
 |---|---|---|
 | `/welcome` | One button, and what it looks at. `/` leads here while nothing was ever set up | "Put this computer to work." |
-| `/welcome/look` | What is on this computer. What could not be seen is said | "Plenty of room." only with 16 GB free |
-| `/welcome/want` | Six wishes. The building sizes itself. A wish without its app says why | "A cabin. Close it and nothing runs." |
-| `/welcome/plan` | The whole setup as one paragraph. Only what the day needs is asked: what moves in, that it stays on, and every rule the answer marks with `first_day` (when updates come, who can get in). A rule nobody can change here is told in plain words. "Nothing to pay." is left out when a coding agent that can work here adds to a bill (`costs_extra`). Who does a job is asked on the page of the job. Marked parts change here, nothing else happens before the yes | "Aquila and Pan move in." |
-| `/` later | An unfinished first day goes on from where it was, and the title counts it with whatever else needs a person. One app that sleeps gets a cabin, and a way to grow | "Something was not finished" "Pan, on its own." |
+| `/welcome/look` | Report what was measured and identify checks that could not finish. Show the machine beside the house only when a graphics card was found | "Plenty of room." only with at least 16 GB free |
+| `/welcome/want` | Offer the tasks returned by [ListWants](../ui/src/components/first/Wants.tsx). On desktop, separate unavailable tasks from selectable ones and let the person inspect or defer them. Distinguish a known empty list from an unconfirmed list. Keep the choices, explanations and next step together on narrow screens. | "A cabin. Apps sleep when you’re done with them." |
+| `/welcome/plan` | Name the apps, which stay on and the `first_day` rules. Marked choices are editable. Show known download sizes and flag tools or shared parts whose size is unknown. Omit “Nothing to pay” when an available helper can add to a bill (`costs_extra`). Choose the helper on the job page. A retry checks what actually started. Nothing runs until the person approves this plan. | "Aquila and Pan move in." |
+| `/` later | Count unfinished setup with the other items that need attention. Offer to resume it. A lone app that sleeps gets a cabin and a way to grow. | "Something was not finished" "Pan, on its own." |
+
+When required installation files are missing, name the affected list and tell the person how to restore the files. Offer **Check again**. Leave out Skip and the next step until that read succeeds. At the front door this retries both the app list and the setup check.
 
 The steps before the yes have no places to go to, because there is no house yet.
 
 ## Jobs
 | Address | Must do | May say |
 |---|---|---|
-| `/app/:id/job` | The ready-made job as one paragraph. What is in the way stands above a button that is off. A coding agent that cannot work yet says why, with the way to mend it: its maker's page, or our own page for its key, which leads back here | "It works in a copy of the project." |
+| `/app/:id/job` | Show the project and job as a sentence. Reports need no agent. For a fix show the helper’s cost before Start and require an explicit choice of a metered helper. A blocker explains what to do next. Links to a key or sign-in are available when the service offers them | "It works in a copy of the project." |
 | `/jobs/:id` | The work, line by line, and stop. Then what came of it: each file with its changes, keep, throw away, undo | "3 broke. 3 fixed." counted by the project's own tests |
-| `/jobs/:id/again` | The same on a clock. Asked only after a job was kept or found nothing | "It only runs while this computer is on and awake." |
+| `/jobs/:id/again` | After keeping the work or finding nothing, show the same choices, time and cost per run. Recheck availability before saving the schedule | "It only runs while this computer is on and awake." |
 
 An app without a ready-made job never mentions one.
 
 ## Apps
 | Address | Must do | May say |
 |---|---|---|
-| `/apps` | Yours, the attic, came along with others, keeps the house standing. A removed app that left copies of what was made with it stands in the attic. One control for each app. Above a dozen: folded by kind, search, filters, clear out in one go | "Always on", "When needed", "Put away" |
-| `/apps/more` | Search by what an app does, kinds, a switch for unfinished ones, the date of an old list | "You have this." "vrooli.com does not answer." |
+| `/apps` | Show search when the total number of entries exceeds `DOZEN`. Include helper apps, the attic, remaining copies, unreadable entries and protected apps. When the personal apps exceed `MANY`, group by kind and offer state filters and tidying. See [list thresholds](../ui/src/lib/apps.ts) and [filtering](../ui/src/components/apps/YourApps.tsx). | "Always on", "When needed", "Put away" |
+| `/apps/more` | Search by what an app does, kinds, a switch for unfinished ones and the date of an old list. Show existing matches three at a time and keep earlier pages visible if the next one fails | "You have this." "vrooli.com does not answer." |
 | `/app/:id`, here | Open, how it runs, what it uses, who needs it, restart. Under More: origin, version, logs (only where there are some), another room, go back, remove. Older copies of what was made with it, each with its date, its size, why it was kept, and one button that deletes that copy after a question that names its day and size. Where it lies, with a button that copies the folder, only for a person who may change that computer | "Asleep, opened yesterday" |
 | `/app/:id`, not here | Where it came from, what comes along, size, what it asks for, then add. One that was removed and left copies says "Bring back", with those copies below. If it is too big: the part that is, and the free ways first. If this version failed here before: "Try it again", a quiet button beside what that means | "Checked by Vrooli: No" |
 | `/app/:id/update` | Keep yours, or take the new one. Your copy is kept either way | "You changed Day Plan." |
@@ -78,7 +80,7 @@ A pasted or shown key lives in one field of one screen. It is never in the query
 | `/rules` | The one paragraph. A marked part changes here, or leads to the app that keeps it. One search over every setting and page | "Vrooli stays on, also when I close it." |
 | `/rules/computer`, `/rules/computer/:id` | What Vrooli changed on the computer itself. What is not right first. Settings come from each change's own description. A big one asks once more | "Vrooli cannot take this back by itself." |
 | `/changes` | What was changed lately, newest first, with undo where there is a way back | "One thing did not work." |
-| `/rules/recovery` | The copy, where it is, and since when there is a recovery sheet, and whether keys are newer than it. "It works" only after a practice worked | "Not proven yet." |
+| `/rules/recovery` | Show the backup location, the last successful test recovery and whether the keys have changed since the recovery sheet was made. Current backup trouble takes precedence over a past success | "Check your backups." or "A test recovery worked." |
 | `/rules/recovery/sheet` | Makes the sheet at a press: words made in this window, and a file with every saved key that only they open. A sheet has its own record, so it changes nothing about the last export. Both are shown once, to save and print. On paper there is only the sheet | "Keep both away from this computer." |
 | `/rules/terminal` | The same product without a window. The lines come from the command list itself | "No windows needed." |
 | `/rules/copy` | This setup as a file, for another computer. Never a key | "The plan of this house." |
@@ -98,34 +100,35 @@ A pasted or shown key lives in one field of one screen. It is never in the query
 ## Computers
 Every other screen works on another computer with `?target=`. The top of the screen then always says which one, and an answer from any other is refused.
 
-The computer that was set up first does everything on the ones that join it. The yes when one joins is the only one, and nobody is asked over there. A limit is something a person sets on purpose.
+The first connection starts with a minimal installation and a look-only limit on the new computer. The owner checks the request on both screens and chooses the access to grant. Existing grants remain in place on a rejoin. See [how access works](concepts/INTEGRATIONS.md#connecting-another-computer).
 
 | Address | Must do | May say |
 |---|---|---|
 | `/computers` | This computer and the others: awake, asleep, only to look at, or rented and what that costs. Many of one kind are folded. Somebody who knocks comes first. Phones stand below, with nothing to press, because nothing runs there | "Garage PC wants to join" "Gets your alerts" |
 | `/`, on one that sleeps | What it said last, and from when. A change is kept until it wakes, and can be taken away | "Changes wait until it wakes." |
 | `/`, on one with a limit | What the limit forbids is off. A limit set from here is lifted at the top of the screen, at once. For one that a person set at that computer itself there is a way to ask them | "You may only look." "Lift the limit" "Ask for more" |
-| `/computers/new` | One line to run on the other computer, for its system, and until when it works. Never in an address or a log | "Run this on the other computer." |
-| `/computers/knock/:id` | Three words to compare, yes or no. The yes gives this computer everything there. "Run jobs" and "Look only" are limits to choose on purpose | "Does its screen show these words?" |
-| `/computers/join`, `/computers/join/:id` | From the new computer: what it is for, one sentence that the other one will be able to do everything here, the same three words, then yes, no or too late | "Say yes on Studio PC." |
+| `/computers/new` | Choose the system and explain installation and startup. Show the exact release and both addresses before copying the reviewed command. Withhold an unconfirmed setup. Keep commands out of addresses and logs | "Review setup" |
+| `/computers/knock/:id` | Compare the request ID and all three words. Show the fingerprint and the effects of the chosen level. Start with Look only, and allow refusal even if words are missing | "Yes, same words" |
+| `/computers/join`, `/computers/join/:id` | Explain any unavailable discovery before asking for nearby computers. A joining computer shows what permission it will give, the matching three words and the outcome | "Say yes on Studio PC." |
 | `/computer` | The page below, for the computer whose house we are in. For links from the server, which knows a joined computer only as itself | |
 | `/computers/:id` | First what setup on it could not decide by itself: the sentence says what is lost, then one yes or one field for a passphrase, which is empty as soon as it is sent. Then what it is, what you may do there and a quiet way to limit or lift that (nothing about it on a rented one), what waits for it, restart, take it off the list, or give a rented one back. Each asks a second time with its name | "That didn't open it." "Switching it off does not end the cost." |
 | `/computers/bring` | A new computer takes over an old one that is joined and answers. While a house comes: each app waiting, on its way or here, and one button to stop or go on | "Attic PC is coming." |
+| `/computers/bring`, from a backup | The owner inspects a mounted backup, chooses the latest complete copy of each item and confirms attachment when needed. Verified files go to fresh folders. Show incomplete items and failures after reload. Existing keys, settings and running apps stay in place. See [mounted recovery](../../data-backup-manager/docs/mounted-recovery.md) | "Recover files into a new folder." |
 | `/computers/bring/:id` | What comes, what stays there and why, which keys come along, which are here already and stay as they are, and which are to be given. Nothing happens before the yes. No size and no time is shown, because nothing measures them yet | "Each app pauses for a moment on the old computer." |
 | `/computers/:id/gone` | Whether a rented one is gone. The bill has ended only when the provider says so | "It is being deleted." "It is gone." |
 | `/app/:id/move`, `/moves/:id` | What goes along, the keys that go along encrypted, what is missing there, and each step. The yes here is the only one. The old one stays until the new one answers | "Pan lives on Mac mini now." "Pan stayed here." |
 
-## Not there yet
+## Recovery boundaries
 | What | Waits for |
 |---|---|
-| Bring a house from a backup | Data Backup Manager: say what a copy holds, and put one app back into an empty place |
-| Making a sheet, and keys coming along with a house | The control plane: `credentials recovery export --record` and `restore --only-missing`, prepared and not in yet. Until then no sheet is made, and a house names its keys as missing |
-| How big the old house is | The control plane: how much an app keeps, without copying it |
+| Use files from a mounted backup | Import database exports and other app-specific files through their owning apps. Recover a missing backup key before retrying |
+| Making a sheet, and keys coming along with a house | A control plane that supports `credentials recovery export --record` and `restore --only-missing`. An older installation reports the unavailable feature |
+| Size of a house on a joined computer | A measurement from the control plane before copying starts |
 
 ## Proof
 | What | Where |
 |---|---|
-| Each screen with 0, 6, 100 and 500 apps, and no barrier | `ui/src/screens.test.tsx` |
+| Each screen passes accessibility checks at library sizes of 0, 6, 100 and 500 | [Screen tests](../ui/src/screens.test.tsx) |
 | Each path a person takes | `ui/src/flows/`, and in a real browser `bas/flow.py` |
 | Pictures at both sizes beside the design | `bas/pictures.py` |
 | No app is named in the code, and every word is in the copy | `ui/src/source.test.ts` |

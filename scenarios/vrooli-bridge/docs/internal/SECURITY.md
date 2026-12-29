@@ -205,7 +205,9 @@ may hold a secret, by the rules in `api/internal/onboard/never_sent.json`:
 key stores, private keys and `.env` files always; broader names such as
 `*.pem` or `*credential*.json` when they are not committed; an `.npmrc` with a
 token and a `.pem` with a private key by content. The onboarding operation names
-what was kept here. The rules are by name and a few contents, not a scanner: a
+what was kept here. The copy in the cache folder that the ship is sent from is
+made without those files, is checked again before it goes, and only its owner
+can read the folder. The rules are by name and a few contents, not a scanner: a
 secret inside an ordinary source file is still sent.
 
 ### The way back from a rented server

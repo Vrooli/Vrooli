@@ -186,7 +186,8 @@ func TestWhatAnAgentLacksIsSaidWithWhereToMendIt(t *testing.T) {
 		{"no key and not here: the key first", "coin", "It needs a key from Meter.", "/keys/" + key, sees{}},
 		{"a key and not here", "coin", "It is not on this computer yet.", "", sees{keys: []string{key}}},
 		{"a key and here", "coin", "", "", sees{keys: []string{key}, here: map[string]*bool{"coin": nil}}},
-		{"nobody can see the keys", "coin", "", "", sees{shut: true, here: map[string]*bool{"coin": nil}}},
+		{"nobody can see the keys", "coin", "We could not check the key from Meter. Check it in Keys and try again.", "/keys/" + key, sees{shut: true, here: map[string]*bool{"coin": nil}}},
+		{"inconclusive sign-in", "plan", "We could not verify your sign-in. Check your account or choose another coding agent.", "", sees{here: map[string]*bool{"plan": nil}}},
 		{"signed out", "plan", "You are signed out of it.", "", sees{here: map[string]*bool{"plan": out}}},
 		{"signed out, and there is a page for it", "plan", "You are signed out of it.", data.Agents.App + data.Agents.Path + "plan", sees{open: true, here: map[string]*bool{"plan": out}}},
 		{"not here, and there is a page for it", "free", "It is not on this computer yet.", data.Agents.App + data.Agents.Path + "free", sees{open: true}},
@@ -201,8 +202,11 @@ func TestWhatAnAgentLacksIsSaidWithWhereToMendIt(t *testing.T) {
 	if got := one(sees{}, "coin").Cost; got != "You pay Meter for what it uses." {
 		t.Errorf("it costs %q", got)
 	}
+	if got := one(sees{}, "home").Cost; strings.Contains(got, "{") {
+		t.Errorf("a provider without a key shows a placeholder: %q", got)
+	}
 	got := ids(sees{keys: []string{key}, here: map[string]*bool{"plan": out, "home": nil, "coin": in}}.helpers(t, agents))
-	if !slices.Equal(got, []string{"coin", "home", "plan", "free"}) {
+	if !slices.Equal(got, []string{"coin", "plan", "home", "free"}) {
 		t.Errorf("what works does not come first: %v", got)
 	}
 }
@@ -260,6 +264,12 @@ func TestAModelOnThisComputerIsOfferedWhereItFits(t *testing.T) {
 	}
 	if slices.Contains(ids(sees{here: here}.helpers(t, agents)), LocalID) {
 		t.Error("it is offered although nobody looks whether it fits")
+	}
+	unavailable := sees{here: here, room: but(func(r *LocalRoom) { r.Downloaded = true; r.PartHere = false })}
+	for _, finding := range findings(Seen{}, unavailable.helpers(t, agents)) {
+		if finding.GetId() == "helper-"+LocalID && !strings.Contains(finding.GetDetail(), "needs Engine") {
+			t.Errorf("a downloaded model with no engine is shown as ready: %v", finding)
+		}
 	}
 }
 

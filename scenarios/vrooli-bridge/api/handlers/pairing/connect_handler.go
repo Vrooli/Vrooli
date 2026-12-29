@@ -6,10 +6,10 @@ import (
 	"log"
 	"time"
 
+	"github.com/vrooli/api-core/nodereach/pairingwords"
 	"vrooli-bridge/internal/auth"
 	"vrooli-bridge/internal/nodeauth"
 	"vrooli-bridge/internal/pairing"
-	"vrooli-bridge/pairingwords"
 
 	"connectrpc.com/connect"
 
@@ -22,6 +22,7 @@ type Deps struct {
 	// ControlPlanePublicKey is the standard-base64 CP Ed25519 public key handed
 	// to nodes to pin (from internal/cpkeys).
 	ControlPlanePublicKey string
+	SignApproval          func([]byte) []byte
 	// ControlPlaneURL is the address a joining computer connects to.
 	ControlPlaneURL   string
 	PermissionPresets []pairing.PermissionPreset
@@ -121,10 +122,12 @@ func (h *connectHandler) RequestPairing(ctx context.Context, req *connect.Reques
 		return nil, h.toConnectError("RequestPairing", err)
 	}
 	return connect.NewResponse(&pairingv1.RequestPairingResponse{
-		RequestId:         pr.ID,
-		Status:            statusToProto(pr.Status),
-		ConfirmationWords: h.confirmationWords(pr),
-		KeyFingerprint:    pairingwords.Fingerprint(pr.PublicKey),
+		RequestId:             pr.ID,
+		Status:                statusToProto(pr.Status),
+		ConfirmationWords:     h.confirmationWords(pr),
+		KeyFingerprint:        pairingwords.Fingerprint(pr.PublicKey),
+		ExpiresAt:             timeToProto(pr.ExpiresAt()),
+		ControlPlanePublicKey: h.deps.ControlPlanePublicKey,
 	}), nil
 }
 
@@ -133,14 +136,37 @@ func (h *connectHandler) RequestPairing(ctx context.Context, req *connect.Reques
 // credential is not needed because possession of the request id is the
 // bootstrap handle and no secret is exposed before approval.
 func (h *connectHandler) GetPairingRequest(ctx context.Context, req *connect.Request[pairingv1.GetPairingRequestRequest]) (*connect.Response[pairingv1.GetPairingRequestResponse], error) {
+	challenge := req.Msg.GetApprovalChallenge()
+	if len(challenge) != 0 && len(challenge) != pairingwords.ChallengeSize {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid pairing challenge"))
+	}
 	request, err := h.deps.Service.GetRequest(ctx, req.Msg.GetRequestId())
 	if err != nil {
 		return nil, h.toConnectError("GetPairingRequest", err)
 	}
-	return connect.NewResponse(&pairingv1.GetPairingRequestResponse{
+	response := &pairingv1.GetPairingRequestResponse{
 		Request:               requestToProto(request, h.confirmationWords(request)),
 		ControlPlanePublicKey: h.deps.ControlPlanePublicKey,
-	}), nil
+	}
+	if request.Status == pairing.RequestApproved && len(challenge) != 0 {
+		if h.deps.NodeVerifier == nil || h.deps.SignApproval == nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("approval verification unavailable"))
+		}
+		if err := h.deps.NodeVerifier.CheckEnrollment(ctx, request.NodeID, request.PublicKey, request.ExpiresAt()); err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("pairing approval expired or enrollment changed"))
+		}
+		ask := &pairingv1.RequestPairingRequest{
+			NodePublicKey: request.PublicKey, Name: request.Name, Os: request.OS, Arch: request.Arch,
+			MachineArch: request.MachineArch, BinaryArch: request.BinaryArch, Endpoint: request.Endpoint,
+			Capabilities: request.Capabilities, MachineId: request.MachineID,
+		}
+		proof, err := pairingwords.ApprovalProof(request.ID, request.NodeID, ask, request.ExpiresAt(), challenge)
+		if err != nil {
+			return nil, h.toConnectError("GetPairingRequest", err)
+		}
+		response.ApprovalSignature = h.deps.SignApproval(proof)
+	}
+	return connect.NewResponse(response), nil
 }
 
 // ApprovePairing is owner-gated: only the owner decides pending requests.
@@ -225,7 +251,7 @@ func (h *connectHandler) toConnectError(op string, err error) error {
 		return connect.NewError(connect.CodeResourceExhausted, err)
 	case errors.Is(err, pairing.ErrRequestNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, pairing.ErrRequestDecided):
+	case errors.Is(err, pairing.ErrRequestDecided), errors.Is(err, pairing.ErrRequestExpired):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	var invalid pairing.ErrInvalid

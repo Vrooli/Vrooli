@@ -55,9 +55,9 @@ var (
 // Endpoints describes every route of ComputersService.
 var Endpoints = []module.EndpointDescriptor{
 	endpoint("computers_list", computersconnect.ComputersServiceListComputersProcedure, "List your computers", "This one first. Each with when it was last heard, what may be done there, and what it costs."),
-	endpoint("computers_invite", computersconnect.ComputersServiceCreateInviteProcedure, "Add a computer", "The line to run on the other computer, for Linux and macOS and for Windows. It holds no secret: a person here still says yes.", notNow, needsPerson, silent),
+	endpoint("computers_invite", computersconnect.ComputersServiceCreateInviteProcedure, "Add a computer", "Make a minimal setup command for this installed release with a local look-only limit. The owner still compares words and chooses access.", notNow, needsPerson, silent),
 	endpoint("computers_knocks", computersconnect.ComputersServiceListKnocksProcedure, "List who asks to join", "Each with three words that the other computer shows too.", silent),
-	endpoint("computers_answer_knock", computersconnect.ComputersServiceAnswerKnockProcedure, "Let a computer in, or not", "A yes lets this computer do anything there. A level sets a limit from the start.", notNow, notThere, silent),
+	endpoint("computers_answer_knock", computersconnect.ComputersServiceAnswerKnockProcedure, "Let a computer in, or not", "A yes requires an explicit level. Look only grants Vrooli and Bridge reads. A refusal grants nothing.", notNow, notThere, silent),
 	endpoint("computers_waiting", computersconnect.ComputersServiceListWaitingProcedure, "List changes that wait", "Changes for a computer that sleeps, in order. After 7 days they are dropped, with a message."),
 	endpoint("computers_queue", computersconnect.ComputersServiceQueueChangeProcedure, "Keep a change until a computer wakes", "The other computer plans it again when it is awake, and a warning there stops it.", notNow, notThere, notPossible, silent, changed),
 	endpoint("computers_cancel_waiting", computersconnect.ComputersServiceCancelWaitingProcedure, "Take a waiting change away", "Also clears the message about one that was dropped.", notNow, notThere),

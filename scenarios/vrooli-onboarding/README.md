@@ -1,6 +1,6 @@
 # Vrooli Onboarding
 
-People see this as **Cepheus**: one download puts Vrooli on any computer, gets a first result, and then looks after the apps there.
+**Cepheus** helps you choose the apps you want, check what they need and run a first job on a copy of your project. Return to see which apps are awake, update them or connect another computer.
 
 It holds the one list of every app and engine on a computer, and the one way to change it. The screens, Portal, the terminal and agents all use the same calls.
 
@@ -18,6 +18,9 @@ flowchart LR
 ```
 
 ## Use it
+
+For an existing installation, follow the [upgrade checks](docs/operations/DEPLOYMENT.md) before restarting against a new control plane. The [browser checks](bas/README.md) exercise a new build in isolation.
+
 | | |
 |---|---|
 | Screens | `make start`, then open the address from `vrooli scenario port vrooli-onboarding` |
@@ -42,4 +45,4 @@ flowchart LR
 | `ui/` | The screens. The picture itself is [`packages/house-world`](../../packages/house-world) |
 | `experience/`, `requirements/` | What the screens and the product promise, with the tests that prove it |
 
-There is no database. Keys never pass through any file or answer here.
+The control plane keeps durable job and runtime records. Onboarding keeps display preferences and change history in its own storage. Credentials belong to the computer’s key store. See [who can reveal a key or make a recovery sheet](docs/internal/SECURITY.md).

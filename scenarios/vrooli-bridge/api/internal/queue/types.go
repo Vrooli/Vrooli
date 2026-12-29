@@ -19,7 +19,12 @@
 // scheduler imports no sibling domain and no proto.
 package queue
 
-import "time"
+import (
+	"errors"
+	"time"
+
+	"github.com/vrooli/api-core/nodereach/jobcase"
+)
 
 // DefaultConcurrencyLimit is a node's default maximum concurrent running jobs.
 // One mirrors test-genie's one-run-per-scenario discipline; a node can be given
@@ -54,13 +59,18 @@ func (s State) String() string {
 // Job is the scheduler's proto-free job DTO (a dispatched, allowlist-validated
 // job bound to a durable run).
 type Job struct {
-	RunID                string
+	RunID string
+	// A reviewed case is delivered immediately, once, or refused. Its
+	// authorization cannot be carried forward in the offline queue.
+	CaseDeadline         time.Time
+	Approval             *jobcase.Approval
 	NodeID               string
 	Scenario             string
 	Verb                 string
 	Args                 []string
 	TimeoutSeconds       int64
-	Outputs              []Output
+	RequestFingerprint   string
+	DeviceID             string
 	CredentialInjections []CredentialInjection
 }
 
@@ -70,12 +80,30 @@ type CredentialInjection struct {
 	EnvName   string
 }
 
-// Output is a typed artifact declaration carried to the node.
-type Output struct {
-	Name       string
-	MediaType  string
-	OutputFlag string
-	MaxBytes   int64
+// ErrDeliveryRefused is a definitive pre-send refusal. A transport error
+// without this marker can leave an uncertain delivery and must not release
+// a reviewed reservation.
+var ErrDeliveryRefused = errors.New("job no longer matches its delivery approval")
+
+// A live lease or ephemeral grant is checked only for immediate dispatch.
+// Never store its secret in a queue or attempt to infer it after a restart.
+func (j Job) immediateOnly() bool {
+	return !j.CaseDeadline.IsZero() || j.DeviceID != "" || len(j.CredentialInjections) != 0
+}
+
+// Queueing has a hard seven-day ceiling even when the requested command
+// timeout is missing or much longer. A shorter budget still wins.
+const MaxQueueAge = jobcase.MaxRequestAge
+
+func (j Job) expired(enqueuedAt, now time.Time, grace time.Duration) bool {
+	if enqueuedAt.IsZero() {
+		return false
+	}
+	budget := MaxQueueAge
+	if j.TimeoutSeconds > 0 && j.TimeoutSeconds < int64(MaxQueueAge/time.Second) {
+		budget = min(budget, time.Duration(j.TimeoutSeconds)*time.Second+grace)
+	}
+	return !now.Before(enqueuedAt.Add(budget))
 }
 
 // Entry is one job's line in a node's live queue view.

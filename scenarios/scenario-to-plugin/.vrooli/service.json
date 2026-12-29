@@ -107,8 +107,10 @@
       "deployment-manager": {
         "type": "scenario",
         "enabled": true,
-        "required": true,
-        "startup_policy": "must_start",
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "runtime_only_rationale": "Packaging works independently. Distribution checks the release decision and reports evidence to Deployment Manager at runtime.",
         "description": "Governance plane: release-gate decisions and TargetVerdict ingest.",
         "degraded_behavior": "Publication waits for a verified release decision. Composition, conformance, attestation and rehearsal remain available. Registry withdrawal requires manual removal."
       },

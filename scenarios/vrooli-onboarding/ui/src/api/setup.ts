@@ -12,7 +12,7 @@ export function setupApi(transport: Transport, target: string) {
   const own = ownAnswer(target);
   return {
     get: async (options?: CallOptions) => own(await setup.getSetup({ target }, options)),
-    wants: async (options?: CallOptions) => own(await setup.listWants({ target }, options)).wants,
+    wants: async (options?: CallOptions, refresh = false) => own(await setup.listWants({ target, refresh }, options)),
     /** One plan for what a person wants and the rules they changed. The same kind of yes as any other plan. */
     plan: async (wants: string[], rules: Record<string, string>, options?: CallOptions) => own(await setup.planSetup({ target, setup: { wants, rules } }, options)),
     take: async (options?: CallOptions) => own(await setup.exportSetup({ target }, options)),

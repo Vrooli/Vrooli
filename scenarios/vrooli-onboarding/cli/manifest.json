@@ -217,7 +217,7 @@
       "commands": [
         {
           "name": "overview",
-          "description": "What needs you, what is on, and memory",
+          "description": "What needs you, what is on, memory, and the resolved installation state root",
           "flags": [
             {
               "name": "target",
@@ -244,6 +244,11 @@
           "name": "list",
           "description": "Every app, and what can be added",
           "flags": [
+            {
+              "name": "refresh",
+              "description": "Check for a new signed app list if this computer has a source",
+              "bool": true
+            },
             {
               "name": "target",
               "description": "Which computer. This one when left out"
@@ -860,6 +865,11 @@
           "description": "What can you want on the first day?",
           "flags": [
             {
+              "name": "refresh",
+              "description": "Check for a new signed app list if this computer has a source",
+              "bool": true
+            },
+            {
               "name": "target",
               "description": "Which computer. This one when left out"
             }
@@ -1380,7 +1390,7 @@
         },
         {
           "name": "invite",
-          "description": "The line to run on a computer that you want to add",
+          "description": "Review a minimal, look-only setup for another computer and its fixed release",
           "binding": {
             "kind": "connect-rpc",
             "service": "ComputersService",
@@ -1400,7 +1410,7 @@
         },
         {
           "name": "knocks",
-          "description": "Computers that ask to join",
+          "description": "Compare pending requests, key fingerprints and all three words",
           "binding": {
             "kind": "connect-rpc",
             "service": "ComputersService",
@@ -1419,7 +1429,7 @@
         },
         {
           "name": "answer",
-          "description": "Let a computer in, or not",
+          "description": "Choose the access for a verified request or decline it",
           "positionals": [
             {
               "name": "id",

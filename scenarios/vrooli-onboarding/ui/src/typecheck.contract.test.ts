@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -14,12 +14,12 @@ import { describe, expect, it } from "vitest";
 describe("TypeScript project contract", () => {
   it("type-checks the whole project with the committed tsconfig", () => {
     const uiRoot = path.resolve(__dirname, "..");
-    expect(() =>
-      execFileSync("./node_modules/.bin/tsc", ["--noEmit"], {
-        cwd: uiRoot,
-        encoding: "utf8",
-        stdio: "pipe",
-      }),
-    ).not.toThrow();
+    const result = spawnSync("./node_modules/.bin/tsc", ["--noEmit"], {
+      cwd: uiRoot,
+      encoding: "utf8",
+    });
+    if (result.error) throw result.error;
+    const diagnostics = [result.stdout, result.stderr, result.signal].filter(Boolean).join("\n");
+    expect(result.status, diagnostics).toBe(0);
   }, 180_000);
 });

@@ -4,11 +4,11 @@
 Describe how onboarding is composed: what reads, what writes, who owns which
 decision, and how the same flow serves every deployment tier.
 
-## The two halves
+## Reading the catalog and changing settings
 
-Onboarding is a **read model** over manifests and a **client** of one write
-authority. The only file of its own is the look of the house, and losing that
-costs the look and nothing else.
+Onboarding builds the app list from manifests and sends settings changes
+through the operator-state service. It also keeps [local records](DATA.md)
+for display preferences, pending work and recovery.
 
 ```mermaid
 flowchart TB
@@ -80,9 +80,9 @@ read this list through `LibraryService`.
 - **Every source may fail alone.** A damaged file costs one row, which is listed
   with its reason. Without the site the list still works and says how old the
   offers are. What was not measured is absent, never estimated.
-- **One cause gives one message.** An engine that is down with 28 apps waiting is
-  one thing to fix.
-- **One look answers everybody.** A look is shared for one second and has a
+- **Group alerts by cause.** A stopped engine needs attention once, however
+  many apps are waiting for it.
+- **Share each snapshot.** A snapshot lasts for one second and has a
   revision. `AwaitChange` returns when the revision differs. It is an ordinary
   call of at most 10 seconds, so it also works through the relay to another
   computer.
@@ -101,26 +101,37 @@ flowchart LR
   R --> E["one table: action → control plane"]
 ```
 
-A yes names one digest. If the computer changed in between, the plan has another
-digest and the yes is refused. The same yes twice is one change. The work runs in
-its own process, so it goes on when this program restarts. Each step says what it
-needs first: when one fails, only the steps that need it are held back. The way
-back is a list of wishes, planned like any other, and is left out when a step
-deleted something for good.
+An approval names a plan digest. If the computer changes and the new digest
+differs, the person reviews the plan again. Repeating an approval resumes the
+same change. A failed step blocks only the steps that depend on it. Reversing a
+change also requires a plan and is unavailable after a permanent deletion.
+
+The [detached runner](../../api/internal/engine/runner.go) takes a lock for
+the run before it reads the journal. This prevents a retry from executing the
+same change twice. The [runner image](../../api/internal/engine/runner_image.go)
+lives under the account's state directory. The API verifies it against the
+running executable and reuses matching bytes. A new version gets its own
+file so a running change can finish across an update. If there is too little
+space to prepare the file, installed apps remain available. A new change
+requires successful verification before it can start.
 
 `api/internal/engine/executor.go` holds the only table of actions. A new kind of change is
 one row there and one planner rule.
 
-## One setup, four senders
+## How setup requests reach the planner
 
 The first day, the house rules, a file and an agent all describe a computer in the
 same shape: apps, rules and wishes. `SetupService` turns it into the library's own
 wishes in one fixed order, so the same setup has the same digest whoever sent it.
 
-- **A rule is a small provider:** a read, the answers, and a way to set one.
-  `internal/setup/rules.json` holds its words and `api/internal/wiring/setup.go` joins it to
-  its owner. A rule whose owner does not answer in four seconds is left out, with
-  its sentence, and never shown with a guess.
+- `api/internal/setup/rules.json` holds each rule's words. Its provider reads the
+  current answer and the possible choices. `api/internal/wiring/setup.go` connects
+  the provider to the owner of the setting. After four seconds without an answer
+  the paragraph uses the rule's unknown wording, if any, or omits its sentence.
+- The payment rule reads the money guard from `vrooli-policy-runner guard-mode list`.
+  A confirmed change goes through `vrooli guard-mode` and is read back. A temporary
+  pause cannot be exported or restored as a permanent switch. An unreadable
+  guard is visible, read-only and excluded from exports.
 - **A rule that another app keeps is a link** to that app's page. Quiet hours, copies
   and who does the work are like that.
 - **What always happens is text, not a choice.** An update that breaks an app goes
@@ -137,10 +148,23 @@ flowchart LR
   Y --> U["undo, while nobody worked on"]
 ```
 
-The jobs (`jobs.json`) and the kinds of project (`toolkits.json`) are data. Agent
-Manager runs the agent and Workspace Sandbox keeps the copy. The agent's own word
-about the tests is not evidence, so the tests run again. A run is saved before each
-step and goes on after a restart without paying a second agent.
+`api/internal/firstjob/jobs.json` names each job and its required apps. Setup
+checks them against the same library it uses to plan the wish. For a coding
+job it includes Agent Manager and Workspace Sandbox in the plan. The project's
+test command comes from `toolkits.json`.
+
+The form and the start operation check the prerequisites separately. The
+`what=tell` choice reports the availability of a project and safe copy. A fix
+also requires the agent service and an available `who` choice. The run records
+the selected helper, role and cost category. Dispatch rechecks them, records
+the task ID before launch and reuses the same task and retry key after a
+restart. If the agent service accepted a run but the response was lost, the
+client checks the task, retry key and execution mode before following it.
+
+Agent Manager runs the agent in a protected copy with automatic application
+disabled. Workspace Sandbox runs the tests again. The changed files must be
+verifiable and match before and after testing and again at Keep. Agent Manager
+can require the person to approve the changes there.
 
 ## Other computers
 
@@ -268,22 +292,26 @@ versioned library source.
 
 Business operations use the generated Connect contract. The machine-readable
 endpoint catalog at [`.vrooli/endpoints.json`](../../.vrooli/endpoints.json) is
-the authoritative list of procedures, CLI mappings, and the two health probe
-exceptions.
+the authoritative list of operator procedures, CLI mappings and [REST
+exceptions](../internal/REST_EXCEPTIONS.md). Browser login has a
+[separate route](../reference/api-endpoints.md#auxiliary-browser-authentication).
 
 | Domain | Connect service | API maturity | Terminal, or who else |
 |---|---|---|---|
 | operator inputs | `OperatorInputsService` | boundary and typed errors | `operator inputs` |
 | readiness | `ReadinessService` | boundary, auth, typed errors | `readiness` |
 | apply | `ApplyService` | durable start and read pair | Web Console, for a prepared selection |
-| library | `LibraryService` | one list, plans, one engine | `library` commands |
+| library | `LibraryService` | catalog, plans and changes | `library` commands |
+| support | `SupportService`, `AccountService` | [supporter benefits](SUPPORT.md) and website sign-in | `support` and `account` commands |
+| permissions | `PermissionRegistryService` | registered permissions and decisions | `permissions` commands |
+| held copy | Data Backup Manager's `HeldCopyService` | authorized recovery relay | recovery screens |
 | keys | `KeysService` | list and one free check, never a value | `keys` commands |
 | house | `HouseService` | own small file | `library world`, `library set-world` |
 | setup | `SetupService` | reads, one plan for the library | `setup` commands |
 | computers | `ComputersService`, `MovingService` | last answers, waiting changes, moves | `computers` commands |
 | first jobs | `FirstJobService` | durable runs, one file each | `job` commands |
 | handoff | `SelectionService` | choices for another computer | `handoff` commands |
-| credentials | `CredentialsService` | write-only value boundary | `credentials` commands |
+| credentials | `CredentialsService` | Provision without echoing. Audit a confirmed human reveal without recording the value. | `credentials` commands |
 | host | `HostService` | control-plane delegation | `host` commands |
 | operator state | `OperatorStateService` | field-mask single writer | `operator` commands |
 | glossary | `GlossaryService` | typed static reference data | `glossary`, `configuration-search` |

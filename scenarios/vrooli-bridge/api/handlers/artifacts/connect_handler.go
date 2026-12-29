@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 
+	"vrooli-bridge/handlers/runaccess"
 	"vrooli-bridge/internal/artifacts"
 	"vrooli-bridge/internal/auth"
 	"vrooli-bridge/internal/nodeauth"
@@ -19,10 +20,10 @@ import (
 // recording or delivering anything.
 const dryRunHeader = "X-Dry-Run"
 
-// Deps wires the seams the Connect artifacts handler needs. All verbs are
-// owner-gated via auth.RequireOwner.
+// Deps wires the seams the Connect artifacts handler needs.
 type Deps struct {
 	Service          artifacts.Service
+	Cases            *runaccess.Access
 	ClosureShipments *artifacts.ClosureShipmentCoordinator
 	Folders          *artifacts.FolderService
 	Verifier         *nodeauth.Verifier
@@ -138,11 +139,11 @@ func (h *connectHandler) UploadRunArtifact(ctx context.Context, req *connect.Req
 	return connect.NewResponse(&artifactsv1.UploadRunArtifactResponse{ArtifactRef: artifact.ArtifactRef, SizeBytes: artifact.SizeBytes}), nil
 }
 
-// GetRunArtifact is owner-facing and returns the bounded bytes for plan
-// evidence retrieval.
+// Only an owner receives raw artifacts. A case service can request the
+// redacted receipt computed from its own run's validated evidence.
 func (h *connectHandler) GetRunArtifact(ctx context.Context, req *connect.Request[artifactsv1.GetRunArtifactRequest]) (*connect.Response[artifactsv1.GetRunArtifactResponse], error) {
 	if _, err := auth.RequireOwner(ctx); err != nil {
-		return nil, auth.ToConnectError(err)
+		return h.caseReceipt(ctx, req.Msg.GetRunId(), req.Msg.GetName())
 	}
 	artifact, err := h.deps.Service.GetRunArtifact(ctx, req.Msg.GetRunId(), req.Msg.GetName())
 	if err != nil {

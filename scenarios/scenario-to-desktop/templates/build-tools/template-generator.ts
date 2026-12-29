@@ -13,6 +13,8 @@ import * as path from 'path';
 import { execSync } from 'child_process';
 import { NativeExtension, validateNativeExtension } from './native-extension';
 
+import { isSplashColor } from './config-validator';
+
 interface DesktopConfig {
     // Application identity (matching Go JSON tags)
     app_name: string;
@@ -93,6 +95,8 @@ interface DesktopConfig {
     
     // Styling (for splash, etc.)
     styling?: {
+        // Derived from the assets staged by the generation service.
+        splashArtwork?: boolean;
         splashBackgroundStart?: string;
         splashBackgroundEnd?: string;
         splashTextColor?: string;
@@ -127,6 +131,7 @@ interface DesktopConfig {
     // generated detached-signature step.
     code_signing?: {
         enabled?: boolean;
+        windows?: Record<string, unknown>;
         linux?: {
             gpg_key_id?: string;
         };
@@ -425,15 +430,9 @@ class DesktopTemplateGenerator {
     private async processTemplateContent(content: string, templateConfig: any): Promise<string> {
         const variables = this.buildTemplateVariables(templateConfig);
         
-        let processedContent = content;
-        
-        // Replace template variables
-        for (const [key, value] of Object.entries(variables)) {
-            const regex = new RegExp(`{{${key}}}`, 'g');
-            processedContent = processedContent.replace(regex, String(value));
-        }
-        
-        return processedContent;
+        // Substitute once. A product name is data, even if it includes $& or a token.
+        return content.replace(/\{\{([A-Z0-9_]+)\}\}/g, (token, key) =>
+            Object.prototype.hasOwnProperty.call(variables, key) ? String(variables[key]) : token);
     }
     
     private buildTemplateVariables(templateConfig: any): Record<string, any> {
@@ -450,6 +449,9 @@ class DesktopTemplateGenerator {
             throw new Error('Unsupported desktop distribution channel');
         }
         
+        const color = (explicit: unknown, fromTemplate: unknown, fallback: string) =>
+            isSplashColor(explicit) ? explicit : isSplashColor(fromTemplate) ? fromTemplate : fallback;
+        const artwork = this.config.styling?.splashArtwork === true;
         const variables: Record<string, any> = {
             // Keep template-only capabilities, while derived identity/security
             // values below remain authoritative. Configurable presentation
@@ -546,10 +548,15 @@ class DesktopTemplateGenerator {
             ENABLE_DEV_TOOLS: this.config.features?.devTools ?? templateVariables.ENABLE_DEV_TOOLS ?? true,
             
             // Styling
-            SPLASH_BACKGROUND_START: this.config.styling?.splashBackgroundStart || templateVariables.SPLASH_BACKGROUND_START || '#4a90e2',
-            SPLASH_BACKGROUND_END: this.config.styling?.splashBackgroundEnd || templateVariables.SPLASH_BACKGROUND_END || '#357abd',
-            SPLASH_TEXT_COLOR: this.config.styling?.splashTextColor || templateVariables.SPLASH_TEXT_COLOR || '#ffffff',
-            SPLASH_ACCENT_COLOR: this.config.styling?.splashAccentColor || templateVariables.SPLASH_ACCENT_COLOR || '#64b5f6',
+            SPLASH_TITLE: (this.config.app_display_name || this.config.app_name || 'App').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+            SPLASH_ART: artwork ? 'illustrated' : 'standard',
+            SPLASH_IMAGE: artwork ? '../assets/splash.png' : '../assets/icon.png',
+            // Resource editing belongs to electron-builder even on unsigned test builds.
+            WIN_SIGN_EXECUTABLE: Boolean(this.config.code_signing?.enabled && this.config.code_signing.windows),
+            SPLASH_BACKGROUND_START: color(this.config.styling?.splashBackgroundStart, templateVariables.SPLASH_BACKGROUND_START, '#17162f'),
+            SPLASH_BACKGROUND_END: color(this.config.styling?.splashBackgroundEnd, templateVariables.SPLASH_BACKGROUND_END, '#242043'),
+            SPLASH_TEXT_COLOR: color(this.config.styling?.splashTextColor, templateVariables.SPLASH_TEXT_COLOR, '#f8f6ff'),
+            SPLASH_ACCENT_COLOR: color(this.config.styling?.splashAccentColor, templateVariables.SPLASH_ACCENT_COLOR, '#ffcf70'),
             APP_ICON_PATH: 'assets/icon.png',
             
             // Distribution
@@ -818,7 +825,7 @@ ${this.config.app_name}-desktop/
 
 - **Main Process**: Edit \`src/main.ts\` for window management and native features
 - **Preload Script**: Edit \`src/preload.ts\` for secure renderer APIs
-- **Splash Screen**: Edit \`src/splash.html\` for startup branding
+- **Startup and installer artwork**: Keep optional splash.png, installerHeader.bmp and installerSidebar.bmp in the scenario's ui/desktop folder. Regenerate through Scenario to Desktop.
 - **Build Config**: Edit \`package.json\` build section for distribution settings
 
 ## 📝 License

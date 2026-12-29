@@ -26,7 +26,9 @@ func Register(core *cliapp.ScenarioApp, _ []byte) (cliapp.SubcommandGroup, error
 		{Name: "join-command", Description: "Print the exact copyable machine-side join command for a new node", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, Args: cliapp.ArgSchema{Flags: []cliapp.Flag{
 			{Name: "os", Default: "unix", Description: "Target machine OS: unix (Linux/macOS) or windows"},
 			{Name: "name", Description: "Optional node name embedded in the command"},
-			{Name: "profile", Default: "production", Description: "Setup profile embedded in the command"},
+			{Name: "profile", Default: "minimal", Description: "Setup profile embedded in the command"},
+			{Name: "limit", Description: "Local access limit on the joining computer, e.g. look-only. Requires --release-version"},
+			{Name: "release-version", Description: "Fixed tag of a release you verified, e.g. v1.2.3"},
 			{Name: "install-base", Description: "Override the install script base URL"},
 		}}, RunCtx: joinCommand},
 		{Name: "configure", Description: "Persist the default advertised endpoint for future onboarding", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, Args: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "endpoint", Required: true, Description: "Absolute http(s) Bridge base URL"}, {Name: "reachability-mode", Required: true, Description: "lan, tunnel, or manual"}}}, RunCtx: configure},
@@ -109,9 +111,16 @@ func status(ctx cliapp.RunContext) error {
 		"Use `vrooli-bridge readiness configure --endpoint <url> --reachability-mode <lan|tunnel|manual>` to set the default.",
 	}
 	if result.PendingJoin != nil && result.PendingJoin.SourceIP != "" {
-		next = append(next, fmt.Sprintf("If the firewall blocks the join, run `vrooli-bridge readiness firewall-allow --candidate-ip %s --confirm true`.", result.PendingJoin.SourceIP))
+		next = append(next, "Confirm the joining computer's current source address, then inspect it with `vrooli-bridge readiness firewall-inspect --candidate-ip <address>`.")
 	}
-	return ctx.RenderOperational(cliapp.OperationalReport{Status: []string{"Bridge readiness: " + result.Status, strings.Join(lines, "\n")}, Triage: triage, NextSteps: next})
+	report := cliapp.OperationalReport{Status: []string{"Bridge readiness: " + result.Status, strings.Join(lines, "\n")}, Triage: triage, NextSteps: next}
+	if ctx.JSON() {
+		return cliapp.PrintReportJSON(ctx.Stdout(), struct {
+			cliapp.OperationalReport
+			Host readinessResponse `json:"host"`
+		}{report, result})
+	}
+	return ctx.RenderOperational(report)
 }
 
 func joinCommand(ctx cliapp.RunContext) error {
@@ -123,47 +132,86 @@ func joinCommand(ctx cliapp.RunContext) error {
 	if err := json.Unmarshal(data, &result); err != nil {
 		return fmt.Errorf("decode Bridge readiness: %w", err)
 	}
-	payload := map[string]string{
-		"os":           ctx.Flag("os"),
-		"name":         ctx.Flag("name"),
-		"profile":      ctx.Flag("profile"),
-		"install_base": ctx.Flag("install-base"),
+	target, err := nodejoin.ParseTarget(ctx.Flag("os"))
+	if err != nil {
+		return err
+	}
+	payload := struct {
+		nodejoin.Request
+		OS nodejoin.Target `json:"os"`
+	}{
+		OS: target,
+		Request: nodejoin.Request{
+			NodeName: ctx.Flag("name"), Profile: ctx.Flag("profile"), InstallBaseURL: ctx.Flag("install-base"),
+			Limit: ctx.Flag("limit"), ReleaseVersion: ctx.Flag("release-version"),
+		},
+	}
+	if payload.Limit != "" || payload.ReleaseVersion != "" {
+		if !nodejoin.FixedReleaseTag(payload.ReleaseVersion) {
+			return fmt.Errorf("use --release-version with a verified fixed release tag before setting a local limit")
+		}
 	}
 	commandData, err := session.RESTRequest(ctx.Core(), http.MethodPost, "/readiness/join-command", nil, payload)
 	if err != nil {
 		return fmt.Errorf("render Bridge join command: %w", err)
 	}
 	var rendered struct {
-		OS       string `json:"os"`
-		Profile  string `json:"profile"`
-		Commands struct {
-			Unix    string `json:"unix"`
-			Windows string `json:"windows"`
-		} `json:"commands"`
+		nodejoin.Resolved
+		OS nodejoin.Target `json:"os"`
 	}
 	if err := json.Unmarshal(commandData, &rendered); err != nil {
 		return fmt.Errorf("decode Bridge join command: %w", err)
 	}
-	command := rendered.Commands.Unix
-	if strings.EqualFold(strings.TrimSpace(rendered.OS), string(nodejoin.TargetWindows)) {
-		command = rendered.Commands.Windows
+	if rendered.OS != target {
+		return fmt.Errorf("Bridge returned a command for another operating system")
 	}
+	lines := []string{
+		"Bridge readiness: " + result.Status,
+		fmt.Sprintf("%s (source: %s; mode: %s)", result.Endpoint, result.EndpointSource, result.Mode),
+		fmt.Sprintf("Setup profile: %s", rendered.Profile),
+	}
+	if payload.ReleaseVersion != "" {
+		request := payload.Request
+		request.ControlPlaneURL = result.Endpoint
+		if request.InstallBaseURL == "" {
+			request.InstallBaseURL = result.InstallBaseURL
+		}
+		if result.Endpoint == "" || !rendered.Matches(request) {
+			return fmt.Errorf("Bridge could not confirm the requested release, address and setup. Check readiness before trying again")
+		}
+		lines = append(lines, "Release: "+rendered.ReleaseVersion, "Installer: "+rendered.InstallBaseURL)
+	} else {
+		lines = append(lines, "No release pinned. Verify the release before using this command for a trial.")
+	}
+	if rendered.Limit != "" {
+		lines = append(lines, "Local limit: "+rendered.Limit)
+	}
+	command := rendered.Command(target)
 	if strings.TrimSpace(command) == "" {
-		return fmt.Errorf("Bridge returned no %s join command", strings.TrimSpace(rendered.OS))
+		return fmt.Errorf("Bridge returned no %s join command", target)
 	}
 	return ctx.RenderOperational(cliapp.OperationalReport{
-		Status: []string{
-			"Bridge readiness: " + result.Status,
-			fmt.Sprintf("%s (source: %s; mode: %s)", result.Endpoint, result.EndpointSource, result.Mode),
-			fmt.Sprintf("Setup profile: %s", rendered.Profile),
-			"",
-			"Run this on the new machine:",
-			command,
-		},
+		Status: append(lines, "", "Run this on the new machine:", command),
 		NextSteps: []string{
-			"When the machine prints its request id and confirmation words, approve it: `vrooli-bridge pair list`.",
+			"Use `vrooli-bridge pair list` to compare the request ID and all three words on both computers before choosing access.",
 		},
 	})
+}
+
+type firewallResult struct {
+	Status  string `json:"status"`
+	Changed bool   `json:"changed"`
+	Code    string `json:"code,omitempty"`
+	Subject *struct {
+		CandidateIP string `json:"candidate_ip"`
+		Port        int    `json:"port"`
+	} `json:"subject,omitempty"`
+	Evidence *struct {
+		Available bool `json:"available"`
+		Active    bool `json:"active"`
+		RuleFound bool `json:"rule_found"`
+		Managed   bool `json:"managed"`
+	} `json:"evidence,omitempty"`
 }
 
 func firewallAction(action string, mutation bool) func(cliapp.RunContext) error {
@@ -179,15 +227,46 @@ func firewallAction(action string, mutation bool) func(cliapp.RunContext) error 
 		if err != nil {
 			return fmt.Errorf("%s Bridge firewall admission: %w", action, err)
 		}
-		var result struct {
-			Status  string `json:"status"`
-			Changed bool   `json:"changed"`
-			Code    string `json:"code"`
-		}
+		var result firewallResult
 		if err := json.Unmarshal(data, &result); err != nil {
 			return fmt.Errorf("decode firewall result: %w", err)
 		}
-		return ctx.RenderMutation(cliapp.MutationReport{Result: []string{fmt.Sprintf("Firewall %s: %s", action, result.Status)}, Changes: []string{fmt.Sprintf("candidate IP: %s", ctx.Flag("candidate-ip")), fmt.Sprintf("changed: %t", result.Changed)}, NextCommand: []string{"`readiness status` — refresh candidate admission evidence; retry onboarding after verified admission."}})
+		// "verified" answers whether the broker completed its inspection. A
+		// successful inspection can still report a missing allow rule.
+		lines := []string{fmt.Sprintf("Firewall %s: %s", action, result.Status)}
+		if result.Code != "" {
+			lines = append(lines, result.Code)
+		}
+		e := result.Evidence
+		switch {
+		case action == "preview" && result.Subject != nil:
+			lines = append(lines, fmt.Sprintf("Would allow %s to TCP port %d on this computer.", result.Subject.CandidateIP, result.Subject.Port))
+		case e == nil || !e.Available:
+			lines = append(lines, "Firewall rule state is unknown.")
+		case !e.Active:
+			lines = append(lines, "UFW is inactive.")
+		case !e.RuleFound:
+			lines = append(lines, "No matching allow rule was found.")
+		case e.Managed:
+			lines = append(lines, "Matching allow rule found, managed by Bridge.")
+		default:
+			lines = append(lines, "Matching allow rule found outside Bridge.")
+		}
+		report := cliapp.MutationReport{
+			Result:      lines,
+			Changes:     []string{fmt.Sprintf("candidate IP: %s", ctx.Flag("candidate-ip")), fmt.Sprintf("changed: %t", result.Changed)},
+			NextCommand: []string{"Check reachability from the other computer separately."},
+		}
+		if ctx.JSON() {
+			// Keep the existing report fields and preserve the typed observation.
+			return cliapp.PrintReportJSON(ctx.Stdout(), struct {
+				cliapp.MutationReport
+				Action    string         `json:"action"`
+				Candidate string         `json:"candidate_ip"`
+				Admission firewallResult `json:"admission"`
+			}{report, action, ctx.Flag("candidate-ip"), result})
+		}
+		return ctx.RenderMutation(report)
 	}
 }
 

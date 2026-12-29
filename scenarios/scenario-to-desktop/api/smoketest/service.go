@@ -275,7 +275,6 @@ type EvidenceManifestInput struct {
 	StartedAt               time.Time
 	CompletedAt             time.Time
 	Journey                 *deliveryramp.JourneyResult
-	WorkflowReference       *deliveryramp.WorkflowExecutionReference
 	Captures                []captures.Capture
 	Report                  func(digest string, items []captures.Capture) bool
 	ProtocolTracePath       string
@@ -312,22 +311,15 @@ type PerformanceArtifact struct {
 }
 
 type EvidenceReportInput struct {
-	ProfileID             string
-	GitCommit             string
-	ArtifactDigest        string
-	CandidateID           string
-	DestinationRevisionID string
-	AuthorizationEpoch    uint64
-	PolicyVersion         int
-	Channel               string
-	ScenarioName          string
-	Platform              string
-	RunID                 string
-	Disposition           string
-	Target                *domainv1.EvidenceTarget
-	Captures              []captures.Capture
-	Journey               *deliveryramp.JourneyResult
-	ProducerBaseURL       string
+	ProfileID      string
+	GitCommit      string
+	ArtifactDigest string
+	ScenarioName   string
+	Platform       string
+	RunID          string
+	Disposition    string
+	Target         *domainv1.EvidenceTarget
+	Captures       []captures.Capture
 }
 
 func (s *DefaultService) WithEvidenceReporter(reporter EvidenceReporter) {

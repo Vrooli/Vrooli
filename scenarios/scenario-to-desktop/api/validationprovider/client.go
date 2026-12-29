@@ -6,11 +6,8 @@ package validationprovider
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -152,29 +149,41 @@ func (c *Client) Execute(ctx context.Context, request Request) Result {
 	if wait == nil || wait.Msg == nil || wait.Msg.GetRun() == nil {
 		return Result{ProviderRunID: providerRunID, Reason: "validation provider returned no terminal run"}
 	}
-	run := wait.Msg.GetRun()
-	// WaitValidationRun may return the terminal state before the durable
-	// artifact/assessment projection has finished committing. Read the
-	// persisted record once after the wait so the desktop manifest uses the
-	// provider's authoritative terminal result, not a transient response.
-	if latest, getErr := client.GetValidationRun(ctx, connect.NewRequest(&scenariovalidationv1.GetValidationRunRequest{RunId: providerRunID})); getErr == nil && latest != nil && latest.Msg != nil && latest.Msg.GetRun() != nil {
-		run = latest.Msg.GetRun()
+	if wait.Msg.GetRun().GetRunId() != providerRunID || wait.Msg.GetRun().GetCancellationRequested() {
+		return Result{ProviderRunID: providerRunID, Reason: "validation provider returned a different or cancelled run"}
 	}
-	evidence, evidenceErr := artifactEvidence(run, request.ScenarioPath, request)
-	result := Result{ProviderRunID: providerRunID, Passed: run.GetState() == scenariovalidationv1.ValidationRunState_VALIDATION_RUN_STATE_SUCCEEDED && run.GetTerminalResult().GetStatus() == scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED, Evidence: evidence}
-	if run.GetError() != nil && strings.TrimSpace(run.GetError().GetMessage()) != "" {
-		result.Reason = run.GetError().GetMessage()
-	} else if !result.Passed {
+	// An interrupted readback is not durable evidence. Never substitute the
+	// transient wait response or discover a different run after a failed read.
+	latest, getErr := client.GetValidationRun(ctx, connect.NewRequest(&scenariovalidationv1.GetValidationRunRequest{RunId: providerRunID}))
+	if getErr != nil || latest == nil || latest.Msg.GetRun().GetRunId() != providerRunID {
+		return Result{ProviderRunID: providerRunID, Reason: "could not read back the same durable provider run"}
+	}
+	run := latest.Msg.GetRun()
+	result := Result{ProviderRunID: providerRunID}
+	if run.GetCancellationRequested() || run.GetError() != nil || run.GetState() != scenariovalidationv1.ValidationRunState_VALIDATION_RUN_STATE_SUCCEEDED ||
+		run.GetTerminalResult().GetStatus() != scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED {
 		result.Reason = providerVerdictReason(run)
+		if run.GetCancellationRequested() {
+			result.Reason = "provider workflow was cancelled"
+		}
+		return result
 	}
-	if evidenceErr != nil {
-		result.Passed = false
-		result.Reason = evidenceErr.Error()
+	if run.GetScenario() != request.ScenarioName || run.GetTerminalResult().GetScenario() != request.ScenarioName ||
+		run.GetParentRunId() != request.MatrixRunID || run.GetIdempotencyKey() != key || filepath.Clean(run.GetPath()) != filepath.Clean(request.ScenarioPath) {
+		result.Reason = "provider workflow does not match its scenario and matrix cell"
+		return result
 	}
-	if isolationErr := validateIsolationEvidence(run.GetTerminalResult().GetNativeDetail()); isolationErr != nil {
-		result.Passed = false
-		result.Reason = isolationErr.Error()
+	if err := validateIsolationEvidence(run.GetTerminalResult().GetNativeDetail()); err != nil {
+		result.Reason = err.Error()
+		return result
 	}
+	evidence, err := artifactEvidence(run, request)
+	if err != nil {
+		result.Reason = err.Error()
+		return result
+	}
+	result.Evidence = evidence
+	result.Passed = true
 	return result
 }
 
@@ -213,6 +222,11 @@ func validateIsolationEvidence(native *anypb.Any) error {
 	for _, field := range []string{"install_error", "heartbeat_error", "clear_error"} {
 		if strings.TrimSpace(stringValue(isolation, field)) != "" {
 			return fmt.Errorf("provider validation reported routed isolation %s", field)
+		}
+	}
+	for _, field := range []string{"primary_during_test_mode_requests", "primary_root_writes_during_test_mode"} {
+		if _, ok := isolation.GetFields()[field].GetKind().(*structpb.Value_NumberValue); !ok {
+			return fmt.Errorf("provider validation omitted isolation counter %s", field)
 		}
 	}
 	if numberValue(isolation, "primary_during_test_mode_requests") != 0 || numberValue(isolation, "primary_root_writes_during_test_mode") != 0 {
@@ -261,53 +275,4 @@ func providerVerdictReason(run *scenariovalidationv1.ValidationRun) string {
 		return "validation provider verdict: " + terminal.GetStatus().String()
 	}
 	return "validation provider did not pass the selected workflow"
-}
-
-func artifactEvidence(run *scenariovalidationv1.ValidationRun, scenarioPath string, request Request) ([]*domainv1.LayeredEvidence, error) {
-	if run == nil {
-		return nil, fmt.Errorf("provider returned no run for workflow evidence")
-	}
-	var evidence []*domainv1.LayeredEvidence
-	for _, reference := range run.GetArtifactReferences() {
-		path, ok := unpackReference(reference)
-		if !ok {
-			continue
-		}
-		if !filepath.IsAbs(path) {
-			path = filepath.Join(scenarioPath, filepath.FromSlash(path))
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			continue
-		}
-		digest := sha256.Sum256(data)
-		checksum := "sha256:" + hex.EncodeToString(digest[:])
-		id := filepath.Base(path)
-		if id == "." || id == string(filepath.Separator) || id == "" {
-			id = "workflow-artifact"
-		}
-		uri := fmt.Sprintf("workflow-health://%s/%s", run.GetRunId(), strings.TrimLeft(filepath.ToSlash(path), "/"))
-		mediaType := "application/json"
-		evidence = append(evidence, &domainv1.LayeredEvidence{Kind: domainv1.LayeredEvidence_KIND_BAS_WORKFLOW, EvidenceId: "provider-" + id, Uri: uri, Sha256: checksum, MediaType: &mediaType, Redacted: true})
-	}
-	if len(evidence) == 0 {
-		return nil, fmt.Errorf("provider validation completed without readable checksummed workflow evidence")
-	}
-	return evidence, nil
-}
-
-func unpackReference(value *anypb.Any) (string, bool) {
-	if value == nil {
-		return "", false
-	}
-	var object structpb.Struct
-	if err := value.UnmarshalTo(&object); err != nil {
-		return "", false
-	}
-	field := object.GetFields()["reference"]
-	if field == nil {
-		return "", false
-	}
-	path := strings.TrimSpace(field.GetStringValue())
-	return path, path != ""
 }

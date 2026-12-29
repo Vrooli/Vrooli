@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"time"
 
+	"vrooli-bridge/handlers/runaccess"
 	"vrooli-bridge/internal/channelsign"
 	internalCompanion "vrooli-bridge/internal/companion"
+	"vrooli-bridge/internal/dispatch"
 	internalInteractive "vrooli-bridge/internal/interactive"
 	"vrooli-bridge/internal/presence"
 	"vrooli-bridge/internal/queue"
@@ -16,6 +18,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/nodecaller"
+	"github.com/vrooli/api-core/nodereach/jobcase"
+	"github.com/vrooli/platform-go/nodestate"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	channelv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/channel"
@@ -35,37 +39,101 @@ import (
 // with the control-plane identity key so the node verifies it against the pinned
 // key before acting (SECURITY.md boundary 2).
 type channelPusher struct {
+	nodes  dispatch.NodeReader
 	hub    *presence.Hub
 	signer channelsign.Signer
 }
 
 // NewChannelPusher constructs the queue.Pusher that pushes signed JobPush frames.
-func NewChannelPusher(hub *presence.Hub, signer channelsign.Signer) queue.Pusher {
-	return channelPusher{hub: hub, signer: signer}
+func NewChannelPusher(hub *presence.Hub, signer channelsign.Signer, nodes dispatch.NodeReader) queue.Pusher {
+	return channelPusher{hub: hub, signer: signer, nodes: nodes}
 }
 
 var _ queue.Pusher = channelPusher{}
 
-func (p channelPusher) Push(_ context.Context, job queue.Job) (int, error) {
-	frame := &channelv1.ServerFrame{
-		FrameId: uuid.NewString(),
-		Payload: &channelv1.ServerFrame_Job{
-			Job: &channelv1.JobPush{
-				RunId:                job.RunID,
-				Scenario:             job.Scenario,
-				Verb:                 job.Verb,
-				Args:                 append([]string(nil), job.Args...),
-				TimeoutSeconds:       job.TimeoutSeconds,
-				Outputs:              outputsToProto(job.Outputs),
-				CredentialInjections: injectionsToProto(job.CredentialInjections),
-			},
-		},
+// Read current authority at the last handoff. A queued job only retains
+// typed input and the original decision digest. The current manifest owns
+// output declarations, including after a controller restart.
+func (p channelPusher) review(ctx context.Context, job queue.Job) ([]dispatch.ArtifactOutput, error) {
+	if p.nodes == nil || job.RequestFingerprint == "" {
+		return nil, queue.ErrDeliveryRefused
 	}
-	payload, err := channelsign.Marshal(p.signer, frame)
+	node, err := p.nodes.GetTarget(ctx, job.NodeID)
+	if err != nil || node.ID != job.NodeID || node.Kind != "agent" || node.EnrollmentKeyDigest == "" {
+		return nil, queue.ErrDeliveryRefused
+	}
+	current := dispatch.Job{NodeID: job.NodeID, Scenario: job.Scenario, Verb: job.Verb, Args: job.Args, TimeoutSeconds: job.TimeoutSeconds, DeviceID: job.DeviceID}
+	for _, injection := range job.CredentialInjections {
+		current.CredentialInjections = append(current.CredentialInjections, dispatch.CredentialInjection{LogicalID: injection.LogicalID, Field: injection.Field, EnvName: injection.EnvName})
+	}
+	manifest, all, err := dispatch.BuildManifest()
+	if err != nil || dispatch.Admit(current, node, manifest) != nil {
+		return nil, queue.ErrDeliveryRefused
+	}
+	outputs := all[current.Verb]
+	health, ok := p.hub.Health(job.NodeID)
+	if runaccess.CheckWorker(health, node, current, outputs) != nil {
+		return nil, queue.ErrDeliveryRefused
+	}
+	if claim := job.Approval; claim != nil {
+		current.RequestID = claim.RequestID
+		until, err := current.Case(node).Check(claim.Subject, claim.Scope)
+		if err != nil || claim.Scope != job.RequestFingerprint || claim.EnrollmentGeneration != node.EnrollmentGeneration ||
+			!until.Equal(job.CaseDeadline) || !ok || health.Details[jobcase.Capability] != jobcase.CapabilityVersion ||
+			!allowsCase(health, job.Verb) || job.DeviceID != "" || len(job.CredentialInjections) != 0 {
+			return nil, queue.ErrDeliveryRefused
+		}
+		if current.Verb == jobcase.Inventory {
+			return nil, nil
+		}
+		out, ok := dispatch.CaseOutput(outputs)
+		if !ok {
+			return nil, queue.ErrDeliveryRefused
+		}
+		return []dispatch.ArtifactOutput{out}, nil
+	}
+	if !job.CaseDeadline.IsZero() || current.DeliveryFingerprint(node, outputs, job.TimeoutSeconds) != job.RequestFingerprint {
+		return nil, queue.ErrDeliveryRefused
+	}
+	return outputs, nil
+}
+
+func (p channelPusher) Push(ctx context.Context, job queue.Job) (int, error) {
+	outputs, err := p.review(ctx, job)
 	if err != nil {
 		return 0, err
 	}
-	return p.hub.PushFrame(job.NodeID, frame.GetFrameId(), payload), nil
+	push := &channelv1.JobPush{
+		RunId: job.RunID, Scenario: job.Scenario, Verb: job.Verb,
+		Args: append([]string(nil), job.Args...), TimeoutSeconds: job.TimeoutSeconds,
+		Outputs:              outputsToProto(outputs),
+		CredentialInjections: injectionsToProto(job.CredentialInjections),
+	}
+	frame := &channelv1.ServerFrame{FrameId: uuid.NewString(), Payload: &channelv1.ServerFrame_Job{Job: push}}
+	if claim := job.Approval; claim != nil {
+		frame.Payload = &channelv1.ServerFrame_ReviewedJob{ReviewedJob: &channelv1.ReviewedJob{
+			Job: push, Subject: claim.Subject, RequestId: claim.RequestID, Scope: claim.Scope, EnrollmentGeneration: claim.EnrollmentGeneration,
+		}}
+	}
+	payload, err := channelsign.Marshal(p.signer, frame)
+	if err != nil {
+		return 0, fmt.Errorf("%w: sign job: %w", queue.ErrDeliveryRefused, err)
+	}
+	if ctx.Err() != nil || (!job.CaseDeadline.IsZero() && time.Until(job.CaseDeadline) < time.Duration(job.TimeoutSeconds)*time.Second) {
+		return 0, nil
+	}
+	return p.hub.PushSingleFrame(job.NodeID, frame.GetFrameId(), payload), nil
+}
+
+func allowsCase(health presence.HealthSnapshot, verb string) bool {
+	switch health.OwnLimit {
+	case nodestate.LevelLook:
+		return verb == jobcase.Inventory
+	case "", nodestate.LevelOperate:
+		return !health.ReadingsOnly && (verb == jobcase.Inventory || verb == jobcase.Validate)
+	default:
+		return false
+	}
 }
 
 func injectionsToProto(in []queue.CredentialInjection) []*channelv1.CredentialInjection {
@@ -79,9 +147,9 @@ func injectionsToProto(in []queue.CredentialInjection) []*channelv1.CredentialIn
 	return out
 }
 
-func (p channelPusher) IsAvailable(nodeID string) bool { return p.hub.IsOnline(nodeID) }
+func (p channelPusher) IsAvailable(nodeID string) bool { return p.hub.WorkReady(nodeID) }
 
-func outputsToProto(outputs []queue.Output) []*channelv1.ArtifactOutput {
+func outputsToProto(outputs []dispatch.ArtifactOutput) []*channelv1.ArtifactOutput {
 	if len(outputs) == 0 {
 		return nil
 	}
@@ -340,12 +408,19 @@ func (s durableRunStore) Load(ctx context.Context) ([]queue.DurableEntry, error)
 	}
 	out := make([]queue.DurableEntry, 0, len(all))
 	for _, run := range all {
+		var deadline time.Time
+		if run.HasCaseFingerprint() {
+			deadline, err = jobcase.Deadline(run.RequestFingerprint)
+			if err != nil {
+				return nil, fmt.Errorf("invalid case deadline on run %q: %w", run.ID, err)
+			}
+		}
 		state := queue.StateRunning
 		if run.Status == runs.StatusQueued {
 			state = queue.StateQueued
 		}
 		out = append(out, queue.DurableEntry{
-			Job:   queue.Job{RunID: run.ID, NodeID: run.NodeID, Scenario: run.Scenario, Verb: run.Verb, Args: append([]string(nil), run.Args...), TimeoutSeconds: run.TimeoutSeconds},
+			Job:   queue.Job{RunID: run.ID, RequestFingerprint: run.RequestFingerprint, CaseDeadline: deadline, NodeID: run.NodeID, Scenario: run.Scenario, Verb: run.Verb, Args: append([]string(nil), run.Args...), TimeoutSeconds: run.TimeoutSeconds},
 			State: state, EnqueuedAt: run.QueuedSince, StartedAt: run.StartedAt,
 			PushedAt: run.PushedAt, AckedAt: run.AckedAt, LeaseExpiresAt: run.DeliveryLeaseExpiresAt,
 			DeliveryAttempts: run.DeliveryAttempts, Acked: !run.AckedAt.IsZero(),

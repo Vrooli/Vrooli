@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { fork, spawn, type ChildProcess } from "node:child_process";
 import { promises as fs } from "node:fs";
 import * as nodeNet from "node:net";
@@ -164,7 +165,7 @@ export async function resolveBundleRoot(resources: string, appPath: string, root
 export async function stageRuntimeManifest(
     manifestPath: string,
     appData: string,
-    progress: { reading(): void; allocating(): void; missing?(message: string): void },
+    progress: { reading(): void; allocating(): void; missing?(message: string): void; replacing?(): Promise<void> },
 ): Promise<{ stagedManifestPath: string; portPath: string }> {
     if (!await pathExists(manifestPath)) {
         const message = `Bundled manifest missing at ${manifestPath}`;
@@ -190,7 +191,23 @@ export async function stageRuntimeManifest(
     const stagedManifestPath = join(appData, "bundle.json");
     const portPath = join(appData, "runtime", "ipc_port");
     await fs.mkdir(dirname(portPath), { recursive: true });
-    await fs.writeFile(stagedManifestPath, JSON.stringify(manifest, null, 2), "utf-8");
+    const next = JSON.stringify(manifest, null, 2);
+    const previous = await fs.readFile(stagedManifestPath, "utf8").catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return undefined;
+        throw error;
+    });
+    // Skip identical writes in a constrained profile. On replacement, preserve
+    // the last complete manifest until the new one has been fully written.
+    if (next !== previous) {
+        const staged = stagedManifestPath + "." + randomUUID();
+        try {
+            await fs.writeFile(staged, next, { flag: "wx", mode: 0o600, flush: true });
+            if (previous !== undefined) await progress.replacing?.();
+            await fs.rename(staged, stagedManifestPath);
+        } finally {
+            await fs.rm(staged, { force: true });
+        }
+    }
     // This launch must wait for a new publication even when the manifest pins a port.
     await fs.rm(portPath, { force: true });
     return { stagedManifestPath, portPath };

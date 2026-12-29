@@ -1,8 +1,10 @@
 package captures
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -49,6 +51,23 @@ func (s *Service) capturesDir() (string, error) {
 
 // SaveCapture moves a file from srcPath into the persistent captures directory and records metadata.
 func (s *Service) SaveCapture(scenarioName string, captureType CaptureType, sourceSession, srcPath string, width, height int, durationMs int64) (*Capture, error) {
+	src, err := os.Open(srcPath)
+	if err != nil {
+		return nil, fmt.Errorf("opening source file: %w", err)
+	}
+	captured, err := s.saveReader(scenarioName, captureType, sourceSession, filepath.Ext(srcPath), src, width, height, durationMs)
+	closeErr := src.Close()
+	if err != nil {
+		return nil, err
+	}
+	if closeErr != nil {
+		return captured, fmt.Errorf("closing capture source: %w", closeErr)
+	}
+	_ = os.Remove(srcPath)
+	return captured, nil
+}
+
+func (s *Service) saveReader(scenarioName string, captureType CaptureType, sourceSession, ext string, src io.Reader, width, height int, durationMs int64) (*Capture, error) {
 	dir, err := s.capturesDir()
 	if err != nil {
 		return nil, fmt.Errorf("resolving captures directory: %w", err)
@@ -60,26 +79,16 @@ func (s *Service) SaveCapture(scenarioName string, captureType CaptureType, sour
 		return nil, fmt.Errorf("unknown capture type")
 	}
 	id := uuid.New().String()
-	filename := fmt.Sprintf("%s-%d-%s%s", captureType, time.Now().UnixMilli(), id, filepath.Ext(srcPath))
+	filename := fmt.Sprintf("%s-%d-%s%s", captureType, time.Now().UnixMilli(), id, ext)
 	destPath := filepath.Join(dir, filename)
 
 	// Hash while copying so a long recording does not occupy its full size
 	// in memory. Keep the original until the new metadata is durable.
-	src, err := os.Open(srcPath)
-	if err != nil {
-		return nil, fmt.Errorf("opening source file: %w", err)
-	}
 	hash := sha256.New()
 	size, err := storage.WriteReaderAtomic(destPath, io.TeeReader(src, hash), 0o600)
-	closeErr := src.Close()
 	if err != nil {
 		return nil, fmt.Errorf("writing capture file: %w", err)
 	}
-	if closeErr != nil {
-		_ = os.Remove(destPath)
-		return nil, fmt.Errorf("closing capture source: %w", closeErr)
-	}
-
 	capturedAt := time.Now().UTC()
 	capture := Capture{
 		ID:            id,
@@ -101,8 +110,60 @@ func (s *Service) SaveCapture(scenarioName string, captureType CaptureType, sour
 		return nil, fmt.Errorf("persisting capture metadata: %w", err)
 	}
 
-	_ = os.Remove(srcPath)
 	return &capture, nil
+}
+
+// SaveEvidenceSummary verifies the retained source and saves a small
+// allowlisted projection. Raw recordings, screenshots and journey payloads
+// remain private and must never be labeled redacted by a matrix.
+func (s *Service) SaveEvidenceSummary(scenario, session, id string, kind CaptureType) (*Capture, error) {
+	if scenario == "" || session == "" || id == "" {
+		return nil, fmt.Errorf("incomplete capture identity")
+	}
+	rows, err := s.store.List(scenario)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		if row.ID != id {
+			continue
+		}
+		if row.Type != kind || row.ScenarioName != scenario || row.SourceSession != session ||
+			row.VoidedAt != nil || row.SupersededBy != "" || row.FileSizeBytes <= 0 {
+			return nil, fmt.Errorf("capture does not match the active session")
+		}
+		dir, err := s.capturesDir()
+		if err != nil {
+			return nil, err
+		}
+		path, err := capturePath(dir, row.Filename)
+		if err != nil {
+			return nil, err
+		}
+		file, err := os.Open(path)
+		if err != nil {
+			return nil, err
+		}
+		hash := sha256.New()
+		size, err := io.Copy(hash, file)
+		closeErr := file.Close()
+		if err != nil || closeErr != nil || size != row.FileSizeBytes || row.Checksum != "sha256:"+hex.EncodeToString(hash.Sum(nil)) {
+			return nil, fmt.Errorf("retained capture failed checksum verification")
+		}
+		summary := struct {
+			ID         string      `json:"capture_id"`
+			Kind       CaptureType `json:"type"`
+			Size       int64       `json:"size_bytes"`
+			Checksum   string      `json:"checksum"`
+			CapturedAt time.Time   `json:"captured_at"`
+		}{id, kind, size, row.Checksum, row.CapturedAt}
+		data, err := json.Marshal(summary)
+		if err != nil {
+			return nil, err
+		}
+		return s.saveReader(scenario, CaptureJourney, session, ".json", bytes.NewReader(data), 0, 0, 0)
+	}
+	return nil, fmt.Errorf("capture not found")
 }
 
 // DeleteCapture removes a single capture file and its metadata.

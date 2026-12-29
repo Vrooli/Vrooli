@@ -61,7 +61,8 @@ func newWorld(t *testing.T) *world {
 	w.rooms = &house.Store{Dir: func(context.Context) (string, error) { return state, nil }, Now: now}
 	w.library = New(Config{
 		Files: &Files{Root: w.root, Home: t.TempDir()}, Control: w, House: w.rooms, Meter: w, Offers: w, Now: now,
-		Computer: func() Computer { return Computer{Name: "desk", System: "linux"} },
+		Installation: InstallationRoots{StateRoot: state, Source: "test"},
+		Computer:     func() Computer { return Computer{Name: "desk", System: "linux"} },
 	})
 	if err := os.MkdirAll(filepath.Join(w.root, "scenarios"), 0o755); err != nil {
 		t.Fatal(err)
@@ -180,6 +181,38 @@ func (w *world) offer(id, publisher string, origin repocontract.AppOrigin, updat
 		app.Offered = &appinstall.Release{ID: "2-abc", Version: "2.0.0", Publisher: publisher, DownloadBytes: bytes}
 	}
 	w.offers.Apps = append(w.offers.Apps, app)
+}
+
+func TestBundleKeepsSettingsAndOffersWithoutClaimingRunningProcesses(t *testing.T) {
+	w := newWorld(t)
+	w.library.Files.Bundled = true
+	w.library.Control = nil
+	w.library.Settings = func(context.Context) (operatorstate.Document, error) {
+		return operatorstate.Document{Scenarios: map[string]operatorstate.ScenarioChoice{
+			"writer": {Mode: operatorstate.ModeWhenNeeded},
+		}}, nil
+	}
+	w.app("writer", false, map[string]bool{"records": true}, nil)
+	w.app("base", true, nil, nil)
+	w.engine("records", "Records", controlplane.StateRunning)
+	w.offer("speller", "Vrooli", repocontract.AppBundled, appinstall.UpdateAvailable, 40)
+
+	now := w.look()
+	if app := now.byID["writer"]; app.GetMode() != libraryv1.Mode_MODE_WHEN_NEEDED || app.GetState() != libraryv1.AppState_APP_STATE_UNSPECIFIED {
+		t.Errorf("saved app = %v", app)
+	}
+	if app := now.byID["base"]; app.GetShelf() != libraryv1.Shelf_SHELF_CORE || app.GetMode() != libraryv1.Mode_MODE_ALWAYS_ON {
+		t.Errorf("required app = %v", app)
+	}
+	if app := now.byID["speller"]; app.GetShelf() != libraryv1.Shelf_SHELF_AVAILABLE {
+		t.Errorf("kept offer = %v", app)
+	}
+	if part := now.part("records"); part == nil || part.GetState() != libraryv1.PartState_PART_STATE_UNSPECIFIED {
+		t.Errorf("unobserved part = %v", part)
+	}
+	if _, err := w.library.Open(t.Context(), "writer"); !errors.Is(err, ErrNoControl) {
+		t.Errorf("open without a supervisor = %v", err)
+	}
 }
 
 // Every row of the merge table in HOW-IT-WORKS.md section 3.
@@ -340,6 +373,35 @@ func TestOneCauseGivesOneMessage(t *testing.T) {
 	}
 }
 
+func TestPartAttentionDescribesTheCheckAndCountsDependencies(t *testing.T) {
+	for _, tc := range []struct {
+		state controlplane.State
+		title string
+	}{
+		{controlplane.StateTrouble, "Search by meaning failed its health check"},
+		{controlplane.StateStopped, "Search by meaning stopped"},
+	} {
+		t.Run(tc.title, func(t *testing.T) {
+			w := newWorld(t)
+			w.engine("qdrant", "Search by meaning", tc.state)
+			w.engines[len(w.engines)-1].Trouble = "http check failed for http://localhost:6333/collections"
+			w.app("notes", false, map[string]bool{"qdrant": must}, nil)
+			w.runs("notes", operatorstate.ModeAlwaysOn, controlplane.StateRunning)
+			now := w.look()
+			if len(now.attention) != 1 {
+				t.Fatalf("messages = %v, want one", now.attention)
+			}
+			item := now.attention[0]
+			if item.Title != tc.title || item.Detail != "1 app depends on it." {
+				t.Fatalf("alert = %q %q", item.Title, item.Detail)
+			}
+			if got := now.part("qdrant").Trouble; !strings.Contains(got, "/collections") {
+				t.Fatalf("missing diagnostic on the part: %q", got)
+			}
+		})
+	}
+}
+
 func TestAnAppThatIsNotSetUpNeedsNobody(t *testing.T) {
 	w := newWorld(t)
 	w.app("idle", false, nil, nil)
@@ -371,6 +433,66 @@ func TestTroubleSaysSinceWhenOnlyIfWeSawItBegin(t *testing.T) {
 }
 
 // Memory is measured or absent. The file's own figure is only ever a limit.
+func TestFirstPlanChecksHostMemoryWithoutProcessAccounting(t *testing.T) {
+	w := office(t)
+	meter := &SharedMeter{
+		Now: w.library.Now,
+		Measure: func(context.Context) (Reading, error) {
+			return Reading{At: w.clock, TotalBytes: 1 << 30, FreeBytes: 1 << 29}, nil
+		},
+		Units: func(context.Context) ([]Unit, error) {
+			return nil, errors.New("process accounting is unavailable")
+		},
+	}
+	w.library.Meter = meter
+	plan := w.plan(planner(w), addApp("writer"))
+	if !strings.Contains(strings.Join(plan.Blockers, ""), "This computer has 1 GB.") {
+		t.Fatalf("first plan missed the 2 GB engine on a 1 GB computer: %v", plan.Blockers)
+	}
+	now := w.look()
+	if now.memory.GetTotalBytes() != 1<<30 || now.memory.GetFreeBytes() != 1<<29 || now.memory.GetYoursBytes() != 0 {
+		t.Fatalf("only total and free memory were measured: %v", now.memory)
+	}
+	if now.byID["writer"].MemoryBytes != nil || now.part("postgres").MemoryBytes != nil {
+		t.Fatal("memory was assigned to a process without measurements")
+	}
+}
+
+func TestSharedMeterKeepsHostCountersWhenProcessAccountingFails(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		free := uint64(100)
+		meter := &SharedMeter{
+			Now: time.Now,
+			Measure: func(context.Context) (Reading, error) {
+				return Reading{At: time.Now(), TotalBytes: 500, FreeBytes: free}, nil
+			},
+			Units: func(ctx context.Context) ([]Unit, error) {
+				if free == 100 {
+					return []Unit{{Name: "demo", Bytes: 20}}, nil
+				}
+				<-ctx.Done()
+				return nil, ctx.Err()
+			},
+		}
+		if first, ok := meter.Latest(); !ok || first.FreeBytes != 100 || first.Units != nil {
+			t.Fatalf("cold sample = %+v, ok = %v", first, ok)
+		}
+		synctest.Wait()
+		if full, ok := meter.Latest(); !ok || len(full.Units) != 1 {
+			t.Fatalf("complete sample = %+v, ok = %v", full, ok)
+		}
+		free = 150
+		time.Sleep(measureEvery + time.Second)
+		meter.Latest()
+		synctest.Wait()
+		time.Sleep(measureTimeout)
+		synctest.Wait()
+		if partial, ok := meter.Latest(); !ok || partial.FreeBytes != free || partial.Units != nil {
+			t.Fatalf("sample after process timeout = %+v, ok = %v", partial, ok)
+		}
+	})
+}
+
 func TestMemoryIsMeasuredOrAbsent(t *testing.T) {
 	w := newWorld(t)
 	w.engine("postgres", "Records", controlplane.StateRunning)

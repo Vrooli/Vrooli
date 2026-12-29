@@ -1,3 +1,5 @@
+//go:build linux
+
 package engine
 
 import (
@@ -6,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -27,12 +28,27 @@ func TestApplyRunnerProcessParentHelper(t *testing.T) {
 	}
 	t.Setenv("VROOLI_ROOT", os.Getenv("SE2_TEST_REPO_ROOT"))
 	t.Setenv("VROOLI_STATE_ROOT", os.Getenv("SE2_TEST_STATE_ROOT"))
-	t.Setenv("VROOLI_STORAGE_ROOT", "")
+	t.Setenv("VROOLI_STORAGE_ROOT", os.Getenv("SE2_TEST_STATE_ROOT"))
 	t.Setenv("BUNDLE_ROOT", "")
 	if err := installation.UseStateRoots(); err != nil {
 		t.Fatalf("configure test roots: %v", err)
 	}
-	applyRunnerExecutablePath = os.Getenv("VROOLI_ONBOARDING_APPLY_RUNNER_IMAGE")
+	component := os.Getenv("VROOLI_ONBOARDING_APPLY_RUNNER_IMAGE")
+	source, err := os.Open(component)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := prepareRunnerFrom(source); err != nil {
+		t.Fatal(err)
+	}
+	defer closePreparedRunner()
+	// Setup replaces the component while this API is still serving.
+	if err := os.Remove(component); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(component, []byte("new, incompatible component"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	run, err := loadPersistedApplyRun(os.Getenv("VROOLI_ONBOARDING_APPLY_RUN_ID"))
 	if err != nil {
 		t.Fatalf("load persisted run: %v", err)
@@ -49,11 +65,8 @@ func TestApplyRunnerProcessParentHelper(t *testing.T) {
 // removed to model replacement, and the detached runner must publish its
 // terminal result through the durable run record.
 func TestDetachedApplySurvivesParentExitAndComponentReplacement(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("setsid survival proof currently targets Linux")
-	}
 	root := t.TempDir()
-	repo, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	repo, err := filepath.Abs(filepath.Join("..", "..", "..", "..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +81,16 @@ func TestDetachedApplySurvivesParentExitAndComponentReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	marker, release := filepath.Join(root, "host-command-started"), filepath.Join(root, "release-host-command")
-	fakeVrooli := "#!/bin/sh\nprintf started > \"$SE2_APPLY_MARKER\"\nwhile [ ! -f \"$SE2_APPLY_RELEASE\" ]; do sleep 0.1; done\nexit 1\n"
+	fakeVrooli := `#!/bin/sh
+[ "$*" = "scenario restart fixture --json" ] || exit 2
+printf started > "$SE2_APPLY_MARKER"
+count=0
+while [ ! -f "$SE2_APPLY_RELEASE" ] && [ "$count" -lt 200 ]; do
+    /bin/sleep 0.1
+    count=$((count+1))
+done
+exit 1
+`
 	if err := os.WriteFile(filepath.Join(binDir, "vrooli"), []byte(fakeVrooli), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -81,13 +103,14 @@ func TestDetachedApplySurvivesParentExitAndComponentReplacement(t *testing.T) {
 	if err := copyExecutable(serverImage, componentImage); err != nil {
 		t.Fatalf("stage component image: %v", err)
 	}
-	t.Setenv("VROOLI_ROOT", repo)
+	t.Setenv("VROOLI_ROOT", root)
 	t.Setenv("VROOLI_LIFECYCLE_MANAGED", "true")
 	t.Setenv("VROOLI_STATE_ROOT", stateRoot)
-	t.Setenv("VROOLI_STORAGE_ROOT", "")
+	t.Setenv("VROOLI_STORAGE_ROOT", stateRoot)
 	t.Setenv("BUNDLE_ROOT", "")
 	t.Setenv("HOME", home)
-	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("VROOLI_HOME", filepath.Join(home, ".vrooli"))
+	t.Setenv("PATH", binDir)
 	t.Setenv("SE2_APPLY_MARKER", marker)
 	t.Setenv("SE2_APPLY_RELEASE", release)
 	previousRoots := installation.StateRoots
@@ -103,24 +126,20 @@ func TestDetachedApplySurvivesParentExitAndComponentReplacement(t *testing.T) {
 	if err := os.MkdirAll(runnerDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	runnerImage := filepath.Join(runnerDir, "vrooli-onboarding-api-runner")
 	t.Setenv("SE2_APPLY_RUN_LOG", filepath.Join(runnerDir, "api-replacement-survival.log"))
-	if err := copyExecutable(serverImage, runnerImage); err != nil {
-		t.Fatalf("stage stable runner image: %v", err)
-	}
 
 	run := applyRun{
 		ID:     "api-replacement-survival",
 		Target: "local",
 		Status: applyRunPending,
-		Items:  []applyItemResult{{applyItem: applyItem{ID: "resource:fixture", Kind: "resource", Name: "fixture", Action: applydomain.SetEngine, Value: applydomain.On}, Outcome: applyItemPending}},
+		Items:  []applyItemResult{{applyItem: applyItem{ID: "scenario:fixture", Kind: "scenario", Name: "fixture", Action: applydomain.RestartApp}, Outcome: applyItemPending}},
 	}
 	if err := persistApplyRun(run); err != nil {
 		t.Fatalf("persist pending run: %v", err)
 	}
 
 	parent := exec.Command(os.Args[0], "-test.run=^TestApplyRunnerProcessParentHelper$")
-	parent.Env = append(os.Environ(), applyRunnerProcessHelper+"=1", "VROOLI_ONBOARDING_APPLY_RUN_ID="+run.ID, "VROOLI_ONBOARDING_APPLY_RUNNER_IMAGE="+runnerImage, "SE2_TEST_STATE_ROOT="+stateRoot, "SE2_TEST_REPO_ROOT="+repo)
+	parent.Env = append(os.Environ(), applyRunnerProcessHelper+"=1", "VROOLI_ONBOARDING_APPLY_RUN_ID="+run.ID, "VROOLI_ONBOARDING_APPLY_RUNNER_IMAGE="+componentImage, "SE2_TEST_STATE_ROOT="+stateRoot, "SE2_TEST_REPO_ROOT="+root)
 	if output, err := parent.CombinedOutput(); err != nil {
 		t.Fatalf("short-lived parent handoff failed: %v\n%s", err, output)
 	}

@@ -7,11 +7,14 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/vrooli/cli-core/cliapp"
 	firstjobv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/firstjob"
+	setupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup"
 	"vrooli-onboarding/cli/domains/library"
 )
 
@@ -53,25 +56,69 @@ func formReport(ctx cliapp.OperationContext, answer *firstjobv1.GetJobFormRespon
 		return cliapp.ListReport{Summary: []string{ctx.Positional("app") + " has no ready-made first job."}}
 	}
 	report := cliapp.ListReport{ResultsHeading: "Choices"}
+
 	for _, rule := range answer.GetRules() {
+
 		for _, choice := range rule.GetChoices() {
 			line := rule.GetId() + "=" + choice.GetValue() + ": " + choice.GetLabel() + ". " + choice.GetDetail()
+			if !choice.GetAvailable() {
+				line = "Unavailable: " + line
+			}
 			report.Results = append(report.Results, strings.TrimSpace(line))
 		}
+	}
+	if text := library.Paragraph(answer.GetParagraph(), answer.GetRules()); text != "" {
+		report.Summary = append(report.Summary, text)
+	}
+	if helper := selectedHelper(answer); helper != nil && helper.GetCostsExtra() && helper.GetMissing() == "" {
+		report.Summary = append(report.Summary, helper.GetCost()+" To use it, choose who="+helper.GetId()+" explicitly. The test report is free.")
 	}
 	for _, blocker := range answer.GetBlockers() {
 		report.Summary = append(report.Summary, "In the way: "+blocker)
 	}
-	report.RetrievalHints = []string{StartLine(answer)}
+	if line := StartLine(answer); line != "" {
+		report.RetrievalHints = []string{line + library.TargetFlag(ctx)}
+	}
 	return report
 }
 
-// StartLine is what to type to start this job the way its form proposes.
-func StartLine(form *firstjobv1.GetJobFormResponse) string {
-	typed := name + " start --job " + form.GetJobId()
+func selectedHelper(form *firstjobv1.GetJobFormResponse) *setupv1.Helper {
 	for _, rule := range form.GetRules() {
-		if rule.GetValue() != "" {
-			typed += " --choice " + rule.GetId() + "=" + rule.GetValue()
+		if rule.GetId() != "who" {
+			continue
+		}
+		for _, helper := range form.GetHelpers() {
+			if rule.GetValue() == helper.GetId() {
+				return helper
+			}
+		}
+	}
+	return nil
+}
+
+// StartLine never preselects an agent who might add to a bill. If the fix is
+// unavailable, offer the free report when it can run on this project.
+func StartLine(form *firstjobv1.GetJobFormResponse) string {
+	helper := selectedHelper(form)
+	report := len(form.GetBlockers()) > 0 || helper.GetCostsExtra() || helper.GetMissing() != ""
+	if report && !slices.ContainsFunc(form.GetRules(), func(rule *setupv1.Rule) bool {
+		return rule.GetId() == "what" && slices.ContainsFunc(rule.GetChoices(), func(choice *setupv1.Choice) bool { return choice.GetValue() == "tell" && choice.GetAvailable() })
+	}) {
+		return ""
+	}
+	typed := name + " start --job " + library.Quote(form.GetJobId())
+	for _, rule := range form.GetRules() {
+		id, value := rule.GetId(), rule.GetValue()
+		if report {
+			switch id {
+			case "who", "ask":
+				continue
+			case "what":
+				value = "tell"
+			}
+		}
+		if value != "" {
+			typed += " --choice " + library.Quote(id+"="+value)
 		}
 	}
 	return typed
@@ -81,8 +128,11 @@ func choices(ctx cliapp.OperationContext) (map[string]string, error) {
 	chosen := map[string]string{}
 	for _, given := range ctx.FlagValues("choice") {
 		id, value, paired := strings.Cut(given, "=")
-		if id == "" || !paired {
+		if id == "" || !paired || value == "" {
 			return nil, fmt.Errorf("--choice takes <name>=<answer>, not %q", given)
+		}
+		if _, ok := chosen[id]; ok {
+			return nil, fmt.Errorf("choose one answer for %q", id)
 		}
 		chosen[id] = value
 	}
@@ -122,7 +172,7 @@ func state(run *firstjobv1.GetJobRunResponse) string {
 }
 
 // lines says in short how a run is, and next is what can be done with it.
-func lines(run *firstjobv1.GetJobRunResponse) (said, next []string) {
+func lines(ctx cliapp.OperationContext, run *firstjobv1.GetJobRunResponse) (said, next []string) {
 	said = []string{run.GetRunId() + ": " + state(run)}
 	for _, text := range []string{run.GetSummary(), run.GetError(), run.GetNextAction()} {
 		if text != "" {
@@ -134,17 +184,20 @@ func lines(run *firstjobv1.GetJobRunResponse) (said, next []string) {
 	}
 	switch {
 	case run.GetState() == firstjobv1.JobState_JOB_STATE_WORKING:
-		next = []string{name + " show " + run.GetRunId() + " --wait"}
+		next = []string{name + " show " + library.Quote(run.GetRunId()) + " --wait"}
 	case run.GetCanKeep():
-		next = []string{name + " decide " + run.GetRunId() + " keep", name + " decide " + run.GetRunId() + " discard"}
+		next = []string{name + " decide " + library.Quote(run.GetRunId()) + " keep", name + " decide " + library.Quote(run.GetRunId()) + " discard"}
 	case run.GetCanUndo():
-		next = []string{name + " decide " + run.GetRunId() + " undo"}
+		next = []string{name + " decide " + library.Quote(run.GetRunId()) + " undo"}
+	}
+	for i := range next {
+		next[i] += library.TargetFlag(ctx)
 	}
 	return said, next
 }
 
-func startReport(_ cliapp.OperationContext, run *firstjobv1.GetJobRunResponse) cliapp.MutationReport {
-	said, next := lines(run)
+func startReport(ctx cliapp.OperationContext, run *firstjobv1.GetJobRunResponse) cliapp.MutationReport {
+	said, next := lines(ctx, run)
 	return cliapp.MutationReport{Result: said, NextCommand: next}
 }
 
@@ -160,8 +213,8 @@ func show(ctx cliapp.OperationContext) (*firstjobv1.GetJobRunResponse, error) {
 	return follow(ctx, ctx.Positional("run"), ctx.BoolFlag("wait"))
 }
 
-func showReport(_ cliapp.OperationContext, run *firstjobv1.GetJobRunResponse) cliapp.ListReport {
-	said, next := lines(run)
+func showReport(ctx cliapp.OperationContext, run *firstjobv1.GetJobRunResponse) cliapp.ListReport {
+	said, next := lines(ctx, run)
 	report := cliapp.ListReport{Summary: said, ResultsHeading: "Work", RetrievalHints: next}
 	for _, line := range run.GetWork() {
 		report.Results = append(report.Results, line.GetAt().AsTime().Local().Format("15:04:05")+" "+line.GetText())
@@ -229,8 +282,8 @@ func repeat(ctx cliapp.OperationContext) (*firstjobv1.SaveRepeatResponse, error)
 	}, &firstjobv1.SaveRepeatResponse{})
 }
 
-func repeatReport(_ cliapp.OperationContext, answer *firstjobv1.SaveRepeatResponse) cliapp.MutationReport {
-	return cliapp.MutationReport{Result: []string{repeatLine(answer.GetRepeat())}, NextCommand: []string{name + " remove-repeat " + answer.GetRepeat().GetId()}}
+func repeatReport(ctx cliapp.OperationContext, answer *firstjobv1.SaveRepeatResponse) cliapp.MutationReport {
+	return cliapp.MutationReport{Result: []string{repeatLine(answer.GetRepeat())}, NextCommand: []string{name + " remove-repeat " + library.Quote(answer.GetRepeat().GetId()) + library.TargetFlag(ctx)}}
 }
 
 func removeRepeat(ctx cliapp.OperationContext) (*firstjobv1.RemoveRepeatResponse, error) {

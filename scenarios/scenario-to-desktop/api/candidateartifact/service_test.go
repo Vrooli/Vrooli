@@ -128,15 +128,20 @@ func TestMaterializeUsesPinnedSourceAndReturnsDurableReplay(t *testing.T) {
 	}
 }
 
+const testLicenseNotice = "Example publisher\nExample terms for the synthetic desktop test.\n"
+
 func lpbsProject() map[string]string {
 	return map[string]string{
-		"scenarios/landing-page-business-suite/cloud-manifest.json":                  `{"environment":"production","scenario":{"id":"landing-page-business-suite"},"edge":{"domain":"vrooli.com"}}`,
-		"scenarios/landing-page-business-suite/ui/package.json":                      `{"name":"landing-page-business-suite-ui","packageManager":"pnpm@10.34.9+sha512.test"}`,
-		"scenarios/landing-page-business-suite/ui/pnpm-lock.yaml":                    "lockfileVersion: '9.0'",
-		"scenarios/landing-page-business-suite/ui/src/main.ts":                       "export {}",
-		"scenarios/landing-page-business-suite/platforms/electron/package.json":      `{"name":"landing-page-business-suite-desktop","desktop":{"mode":"external-server"},"homepage":"https://vrooli.com","main":"dist/website.js","build":{"appId":"com.vrooli.landing-page-business-suite","afterAllArtifactBuild":"scripts/sign-linux-artifacts.js"},"devDependencies":{"electron":"44.7.2","electron-builder":"^26.0.12"},"engines":{"node":">=18.0.0"}}`,
-		"scenarios/landing-page-business-suite/platforms/electron/package-lock.json": "{}",
-		"scenarios/landing-page-business-suite/platforms/electron/src/website.ts":    "export {}",
+		"scenarios/landing-page-business-suite/.vrooli/service.json":                  `{"service":{"name":"landing-page-business-suite","license":"TEST"}}`,
+		"scenarios/landing-page-business-suite/LICENSE":                               testLicenseNotice,
+		"scenarios/landing-page-business-suite/platforms/electron/assets/license.txt": testLicenseNotice,
+		"scenarios/landing-page-business-suite/cloud-manifest.json":                   `{"environment":"production","scenario":{"id":"landing-page-business-suite"},"edge":{"domain":"vrooli.com"}}`,
+		"scenarios/landing-page-business-suite/ui/package.json":                       `{"name":"landing-page-business-suite-ui","packageManager":"pnpm@10.34.9+sha512.test"}`,
+		"scenarios/landing-page-business-suite/ui/pnpm-lock.yaml":                     "lockfileVersion: '9.0'",
+		"scenarios/landing-page-business-suite/ui/src/main.ts":                        "export {}",
+		"scenarios/landing-page-business-suite/platforms/electron/package.json":       `{"name":"landing-page-business-suite-desktop","license":"TEST","version":"1.2.3","desktop":{"mode":"external-server"},"homepage":"https://vrooli.com","main":"dist/website.js","build":{"appId":"com.vrooli.landing-page-business-suite","afterAllArtifactBuild":"scripts/sign-linux-artifacts.js"},"devDependencies":{"electron":"44.7.2","electron-builder":"^26.0.12"},"engines":{"node":">=18.0.0"}}`,
+		"scenarios/landing-page-business-suite/platforms/electron/package-lock.json":  "{}",
+		"scenarios/landing-page-business-suite/platforms/electron/src/website.ts":     "export {}",
 	}
 }
 

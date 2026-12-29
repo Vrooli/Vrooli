@@ -432,7 +432,12 @@ func (s *DefaultService) Generate(buildID string, config *DesktopConfig) {
 		}
 	}()
 
-	if err := config.ValidateNativeExtension(); err != nil {
+	var artwork desktopArtwork
+	err := config.ValidateNativeExtension()
+	if err == nil && config.StrategyID != WailsStrategyID {
+		artwork, err = s.prepareDesktopArtwork(config)
+	}
+	if err != nil {
 		s.updateBuildStatus(buildID, func(status *BuildStatus) {
 			status.Status = "failed"
 			status.ErrorLog = append(status.ErrorLog, err.Error())
@@ -451,12 +456,12 @@ func (s *DefaultService) Generate(buildID string, config *DesktopConfig) {
 	}
 	defer os.Remove(configPath)
 
-	s.runTemplateGenerator(buildID, config, configPath)
+	s.runTemplateGenerator(buildID, config, configPath, artwork)
 }
 
 // prepareSigningConfig loads and applies signing configuration if needed.
 func (s *DefaultService) prepareSigningConfig(buildID string, config *DesktopConfig) error {
-	scenarioName := s.signingScenarioName(config)
+	scenarioName := config.sourceScenarioName()
 	if config.CodeSigning == nil && scenarioName != "" {
 		signingConfig, err := s.loadSigningConfig(scenarioName)
 		switch {
@@ -532,7 +537,7 @@ func (s *DefaultService) writeConfigFile(buildID string, config *DesktopConfig) 
 }
 
 // runTemplateGenerator executes the Node template generator and processes the result.
-func (s *DefaultService) runTemplateGenerator(buildID string, config *DesktopConfig, configPath string) {
+func (s *DefaultService) runTemplateGenerator(buildID string, config *DesktopConfig, configPath string, artwork desktopArtwork) {
 	if config.StrategyID == WailsStrategyID {
 		s.runWailsProjectGenerator(buildID, config)
 		return
@@ -625,6 +630,9 @@ func (s *DefaultService) runTemplateGenerator(buildID string, config *DesktopCon
 	}
 
 	err = errors.Join(err, cleanupSnapshot())
+	if err == nil {
+		err = artwork.sync(config.OutputPath)
+	}
 
 	s.updateBuildStatus(buildID, func(status *BuildStatus) {
 		status.BuildLog = append(status.BuildLog, outputStr)
@@ -636,6 +644,12 @@ func (s *DefaultService) runTemplateGenerator(buildID string, config *DesktopCon
 		} else {
 			status.Status = "ready"
 			status.Artifacts["output_path"] = config.OutputPath
+			// The generated layout flag alone cannot distinguish two scenes.
+			// Record the exact inputs staged for this attempt, without rereading
+			// the scenario after the template process returns.
+			for name, data := range artwork {
+				status.Artifacts["artwork_sha256:"+name] = fmt.Sprintf("%x", sha256.Sum256(data))
+			}
 			s.postGenerateSteps(config, status)
 		}
 
@@ -746,7 +760,7 @@ func templateTreeHash(root string) (string, error) {
 // postGenerateSteps runs icon sync and bundle packaging after successful generation.
 func (s *DefaultService) postGenerateSteps(config *DesktopConfig, status *BuildStatus) {
 	if s.iconSyncer != nil {
-		if err := s.iconSyncer.SyncIcons(s.signingScenarioName(config), config.OutputPath, config.Icon, func(msg string, fields map[string]interface{}) {
+		if err := s.iconSyncer.SyncIcons(config.sourceScenarioName(), config.OutputPath, config.Icon, func(msg string, fields map[string]interface{}) {
 			s.logger.Info(msg, "fields", fields)
 		}); err != nil {
 			status.Status = "failed"
@@ -881,10 +895,8 @@ func (s *DefaultService) scenarioDirExists(scenarioName string) bool {
 	return err == nil && info.IsDir()
 }
 
-// signingScenarioName resolves the scenario whose signing config applies. The
-// canonical field is ScenarioName; AppName is the scenario slug in every
-// generation path that omits it.
-func (s *DefaultService) signingScenarioName(config *DesktopConfig) string {
+// sourceScenarioName selects the scenario that owns artwork, icons and signing.
+func (config *DesktopConfig) sourceScenarioName() string {
 	if strings.TrimSpace(config.ScenarioName) != "" {
 		return strings.TrimSpace(config.ScenarioName)
 	}

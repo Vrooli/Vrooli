@@ -443,7 +443,7 @@ func (a *DefaultAnalyzer) CreateDesktopConfigFromMetadata(metadata *ScenarioMeta
 		Window: map[string]interface{}{
 			"width":      1200,
 			"height":     800,
-			"background": "#1e1e2e",
+			"background": "#17162f",
 		},
 
 		Platforms: []string{"win", "mac", "linux"},
@@ -451,10 +451,10 @@ func (a *DefaultAnalyzer) CreateDesktopConfigFromMetadata(metadata *ScenarioMeta
 		OutputPath: "",
 
 		Styling: map[string]interface{}{
-			"splashBackgroundStart": "#1e1e2e",
-			"splashBackgroundEnd":   "#89b4fa",
-			"splashTextColor":       "#cdd6f4",
-			"splashAccentColor":     "#89b4fa",
+			"splashBackgroundStart": "#17162f",
+			"splashBackgroundEnd":   "#242043",
+			"splashTextColor":       "#f8f6ff",
+			"splashAccentColor":     "#ffcf70",
 		},
 
 		// Copy ports configuration for template generation

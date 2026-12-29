@@ -15,7 +15,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vrooli/api-core/discovery"
 	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	"scenario-to-desktop-api/artifactcustody"
 	"scenario-to-desktop-api/captures"
@@ -701,15 +700,6 @@ func (s *DefaultService) executeDemoLaunch(ctx context.Context, smokeTestID, sce
 	_ = os.WriteFile(releaseFile, []byte("release\n"), 0o600)
 	attachWorkflowReference(&journey)
 	s.attachProviderJourney(ctx, &journey, smokeTestID, scenarioName, artifactPath, platform, journeyID)
-	journeyCaptureID := s.persistJourney(journey)
-	s.store.Update(smokeTestID, func(status *Status) {
-		status.JourneyCaptureID = journeyCaptureID
-		status.JourneyDisposition = string(journey.Disposition)
-		status.JourneyDegradedReason = journey.DegradedReason
-		status.EvidenceReview = reviewFromJourney(journey)
-		status.Logs = append(status.Logs, fmt.Sprintf("Desktop journey %s", journey.Disposition))
-	})
-
 	completed := <-resultCh
 	s.clearMonitorHook()
 	s.harvestDemoMonitor(monitor, smokeTestID)
@@ -744,6 +734,17 @@ func (s *DefaultService) executeDemoLaunch(ctx context.Context, smokeTestID, sce
 			status.Logs = append(status.Logs, fmt.Sprintf("Demo launch completed (exit code: %d)", exitCode))
 		})
 	}
+	// Retain the final outcome including shutdown, so a failed cleanup can
+	// never leave a successful journey capture or a stale status.
+	journeyCaptureID := s.persistJourney(journey)
+	s.store.Update(smokeTestID, func(status *Status) {
+		status.JourneyCaptureID = journeyCaptureID
+		status.JourneyDisposition = string(journey.Disposition)
+		status.JourneyDegradedReason = journey.DegradedReason
+		status.EvidenceReview = reviewFromJourney(journey)
+		status.Logs = append(status.Logs, fmt.Sprintf("Desktop journey %s", journey.Disposition))
+	})
+
 	return &journey
 }
 
@@ -844,10 +845,7 @@ func firstNonEmpty(values ...string) string {
 	return ""
 }
 
-// attachWorkflowReference consumes the provider-neutral handoff produced by
-// the semantic workflow owner. The desktop runner does not discover or run a
-// provider; it only binds an optional reference to the target/cell identity
-// supplied by the validation orchestrator.
+// Preserve the requested validation identity and reject stale file handoffs.
 func attachWorkflowReference(journey *deliveryramp.JourneyResult) {
 	if journey == nil {
 		return
@@ -859,38 +857,12 @@ func attachWorkflowReference(journey *deliveryramp.JourneyResult) {
 		return
 	}
 	journey.WorkflowRequired = true
-	data, err := os.ReadFile(path)
-	if err != nil {
-		journey.Disposition = deliveryramp.DispositionFailed
-		journey.DegradedReason = fmt.Sprintf("workflow evidence reference unavailable: %v", err)
-		appendWorkflowChapter(journey, nil, journey.DegradedReason)
-		return
-	}
-	var reference deliveryramp.WorkflowExecutionReference
-	if err := json.Unmarshal(data, &reference); err != nil {
-		journey.Disposition = deliveryramp.DispositionFailed
-		journey.DegradedReason = fmt.Sprintf("workflow evidence reference is invalid: %v", err)
-		appendWorkflowChapter(journey, nil, journey.DegradedReason)
-		return
-	}
-	// The provider may finish before the desktop smoke run receives its
-	// server-generated ID. In that case the orchestrator leaves the shared run
-	// identity empty and this target-owned ingestion seam binds it exactly once
-	// to the desktop journey. Provider execution identity remains separate.
-	if strings.TrimSpace(reference.RunID) == "" {
-		reference.RunID = journey.SmokeTestID
-	}
-	if strings.TrimSpace(reference.TargetID) == "" {
-		reference.TargetID = journey.TargetID
-	}
-	if strings.TrimSpace(reference.CellID) == "" {
-		reference.CellID = journey.CellID
-	}
-	journey.WorkflowReference = &reference
-	if !strings.EqualFold(reference.Disposition, string(deliveryramp.DispositionPass)) && !strings.EqualFold(reference.Disposition, "passed") {
-		journey.Disposition = deliveryramp.DispositionFailed
-	}
-	appendWorkflowChapter(journey, &reference, "")
+	// A local file cannot establish a provider execution, context lease or
+	// assertion. In particular, never fill in a missing server-issued run or
+	// cell after a provider run. Use the authenticated provider journey.
+	journey.Disposition = deliveryramp.DispositionFailed
+	journey.DegradedReason = "external workflow reference cannot prove this run, select a provider journey"
+	appendWorkflowChapter(journey, nil, journey.DegradedReason)
 }
 
 func appendWorkflowChapter(journey *deliveryramp.JourneyResult, reference *deliveryramp.WorkflowExecutionReference, reason string) {
@@ -948,16 +920,11 @@ func (s *DefaultService) reportJourneyEvidence(ctx context.Context, smokeTestID,
 		s.recordEvidenceReportFailure(smokeTestID, fmt.Errorf("built artifact does not match the expected digest"))
 		return false
 	}
-	producerBaseURL, _ := discovery.ResolveScenarioURLDefault(ctx, "scenario-to-desktop")
 	reportErr := s.evidenceReporter.ReportJourney(ctx, EvidenceReportInput{
 		ProfileID: profileID, GitCommit: gitCommit, ArtifactDigest: artifactDigest,
-		CandidateID:           strings.TrimSpace(os.Getenv("DEPLOYMENT_MANAGER_CANDIDATE_ID")),
-		DestinationRevisionID: strings.TrimSpace(os.Getenv("DEPLOYMENT_MANAGER_DESTINATION_REVISION_ID")),
-		Channel:               strings.TrimSpace(os.Getenv("DEPLOYMENT_MANAGER_CHANNEL")), PolicyVersion: 2,
 		ScenarioName: scenarioName,
 		Platform:     platform, RunID: smokeTestID, Disposition: string(journey.Disposition),
 		Target: &domainv1.EvidenceTarget{Kind: domainv1.EvidenceTarget_KIND_LOCAL}, Captures: items,
-		Journey: journey, ProducerBaseURL: producerBaseURL,
 	})
 	if reportErr != nil {
 		s.recordEvidenceReportFailure(smokeTestID, reportErr)

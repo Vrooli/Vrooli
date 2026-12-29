@@ -10,6 +10,7 @@ import (
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/provenance"
+	heldcopyconnect "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/heldcopy/heldcopy_v1connect"
 	applyconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/apply/applyv1connect"
 	computersconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/computers/computersv1connect"
 	credentialconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/credentials/credentialsv1connect"
@@ -61,6 +62,13 @@ const (
 )
 
 var operationEffects = map[string]OperationEffect{
+	// Browsing a private backup is as sensitive as starting a recovery. The
+	// relay and the backup service also check the owner's proof independently.
+	heldcopyconnect.HeldCopyServiceDescribeCopyProcedure:  OperationEffectMutation,
+	heldcopyconnect.HeldCopyServiceListCopyProcedure:      OperationEffectMutation,
+	heldcopyconnect.HeldCopyServiceStartRecoveryProcedure: OperationEffectMutation,
+	heldcopyconnect.HeldCopyServiceGetRecoveryProcedure:   OperationEffectMutation,
+
 	libraryconnect.LibraryServiceGetOverviewProcedure: OperationEffectRead,
 	libraryconnect.LibraryServiceListAppsProcedure:    OperationEffectRead,
 	libraryconnect.LibraryServiceGetAppProcedure:      OperationEffectRead,
@@ -217,6 +225,11 @@ func sayWhoMayChange(ctx context.Context, answer any) {
 		return
 	}
 	computer := about.Mutable(field).Message()
+	// The browser's route belongs to this request. Replace any value carried
+	// back from another computer, just as we intersect its local permissions.
+	who, signed := identity.PrincipalFromContext(ctx)
+	remote := signed && who.IsVerified() && who.Source == identity.SourceCloudflareAccess
+	computer.Set(field.Message().Fields().ByName("via_tunnel"), protoreflect.ValueOfBool(remote))
 	target, mayChange := field.Message().Fields().ByName("target"), field.Message().Fields().ByName("can_change")
 	if computer.Get(target).String() == thisComputer || computer.Get(mayChange).Bool() {
 		computer.Set(mayChange, protoreflect.ValueOfBool(RequireMutation(ctx) == nil))

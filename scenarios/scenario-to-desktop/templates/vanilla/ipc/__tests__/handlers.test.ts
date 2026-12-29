@@ -462,6 +462,29 @@ describe("registerAuthHandlers", () => {
 });
 
 describe("registerAllHandlers", () => {
+    it("accepts an app id only from the owner main frame", async () => {
+        const ipcMain = createMockIpcMain();
+        const open = vi.fn(async (_id: string) => undefined);
+        const registration = registerAllHandlers({
+            ipcMain,
+            isTrustedRenderer: (event) => event.senderFrame?.url === "file:///app/index.html",
+            dialog: createMockDialog(), fs: createMockFileFs(), storage: createMockStorage(),
+            authManager: createMockAuthManager(), getMainWindow: () => createMockWindow(),
+            systemInfo: { platform: "linux" as const, arch: "x64", version: "1.0.0" },
+            openInstalledApp: open,
+        });
+        const attempt = ipcMain._handlers.get("apps:open")!;
+        await expect(attempt({}, "test-app")).rejects.toThrow(/trusted/);
+        for (const invalid of ["..", "", "Test", "x".repeat(65), "/bin/app", { url: "http://127.0.0.1" }]) {
+            await expect(ipcMain._invoke("apps:open", invalid)).rejects.toThrow(/Invalid/);
+        }
+        await expect(ipcMain._invoke("apps:open", "test-app")).resolves.toBeUndefined();
+        expect(open).toHaveBeenCalledOnce();
+        expect(open).toHaveBeenCalledWith("test-app");
+        registration.unregister();
+        expect(ipcMain._handlers.has("apps:open")).toBe(false);
+    });
+
     it("registers all handler groups", async () => {
         const ipcMain = createMockIpcMain();
         const deps = {

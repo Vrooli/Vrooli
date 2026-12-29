@@ -9,9 +9,10 @@ import (
 
 func TestEachLevelCoversWhatItSaysAlsoForAppsThatComeLater(t *testing.T) {
 	allowed := map[Preset][]string{
-		PresetReadOnly: {"later:read"},
-		PresetOperate:  {"later:read", "later:write"},
-		PresetFull:     {"later:read", "later:write", "later:destructive"},
+		PresetInventory: nil,
+		PresetReadOnly:  {"later:read"},
+		PresetOperate:   {"later:read", "later:write"},
+		PresetFull:      {"later:read", "later:write", "later:destructive"},
 	}
 	presets := PermissionPresets()
 	require.Len(t, presets, len(allowed))
@@ -24,6 +25,16 @@ func TestEachLevelCoversWhatItSaysAlsoForAppsThatComeLater(t *testing.T) {
 		}
 		require.Equal(t, allowed[preset.Name], got, preset.Name)
 	}
+}
+
+func TestInventoryIsLimitedToHostAndBridgeReads(t *testing.T) {
+	preset := PermissionPresets()[0]
+	require.Equal(t, PresetInventory, preset.Name)
+	require.ElementsMatch(t, []string{"vrooli:read", "vrooli-bridge:read"}, preset.Scopes)
+	require.True(t, Holds(preset.Scopes, PresetInventory))
+	require.True(t, Holds([]string{"*:read"}, PresetInventory))
+	require.False(t, Holds([]string{"vrooli:read"}, PresetInventory))
+	require.False(t, Holds(preset.Scopes, PresetReadOnly))
 }
 
 func TestHolds(t *testing.T) {

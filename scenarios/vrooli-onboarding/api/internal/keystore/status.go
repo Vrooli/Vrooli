@@ -247,29 +247,33 @@ func CheckAll(ctx context.Context, closure installation.Closure) ([]readinessdom
 	return credentials, nil
 }
 
-func references(root string, closure installation.Closure) ([]credentialclient.CredentialRef, error) {
-	scenarioNames := make([]string, 0, len(closure.Scenarios))
+// The credential client treats nil as every manifest. Keep empty selections
+// explicit. A missing required manifest stays a named readiness blocker but
+// has no key declarations and must not hide the other rows.
+func credentialScope(closure installation.Closure) credentialclient.Scope {
+	scope := credentialclient.Scope{
+		IncludeProject: installation.IsRepository(),
+		Scenarios:      make([]string, 0, len(closure.Scenarios)),
+		Resources:      make([]string, 0, len(closure.Resources)),
+	}
 	for _, member := range closure.Scenarios {
-		scenarioNames = append(scenarioNames, member.Name)
+		scope.Scenarios = append(scope.Scenarios, member.Name)
 	}
-	resourceNames := make([]string, 0, len(closure.Resources))
 	for _, member := range closure.Resources {
-		resourceNames = append(resourceNames, member.Name)
+		if !member.MissingManifest {
+			scope.Resources = append(scope.Resources, member.Name)
+		}
 	}
+	return scope
+}
+
+func references(root string, closure installation.Closure) ([]credentialclient.CredentialRef, error) {
 	// This is the contextual onboarding projection. Managed identities such as
 	// the release-authority key remain visible through the global doctor and
 	// recovery projection, but must not become setup tasks merely because they
 	// exist on the host. Only selected scenarios/resources and project-owned
 	// declarations belong in this closure-scoped list.
-	refs, err := credentialclient.DescriptorsForScope(root, credentialclient.Scope{
-		IncludeProject: installation.IsRepository(),
-		Scenarios:      scenarioNames,
-		Resources:      resourceNames,
-	})
-	if err != nil {
-		return nil, err
-	}
-	return refs, nil
+	return credentialclient.DescriptorsForScope(root, credentialScope(closure))
 }
 
 func Addresses(credentials []readinessdomain.Credential) map[string]struct{} {

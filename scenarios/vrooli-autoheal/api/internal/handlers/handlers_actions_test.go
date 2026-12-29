@@ -595,6 +595,23 @@ func TestHealth_SlowDatabaseIsBusyNotUnhealthy(t *testing.T) {
 
 // The escalation must not blunt real failure detection: a database that is
 // genuinely gone still has to report unhealthy, promptly.
+// The check for page servers that hide their caller relies on this answer.
+func TestHealth_SaysHowItSawTheCaller(t *testing.T) {
+	h := setupTestHandlers(&mockStore{})
+	for forwarded, want := range map[string]string{"": "this_computer", "127.0.0.1": "this_computer", "192.168.1.20": "elsewhere"} {
+		req := httptest.NewRequest("GET", "/api/v1/health", nil)
+		req.RemoteAddr, req.Host = "127.0.0.1:40000", "localhost:5000"
+		if forwarded != "" {
+			req.Header.Set("X-Forwarded-For", forwarded)
+		}
+		w := httptest.NewRecorder()
+		h.Health(w, req)
+		if got := apihttptest.MustDecodeJSON[map[string]interface{}](t, w.Body.Bytes())["caller"]; got != want {
+			t.Errorf("forwarded for %q: %v, want %s", forwarded, got, want)
+		}
+	}
+}
+
 func TestHealth_UnreachableDatabaseStillReportsUnhealthy(t *testing.T) {
 	store := &mockStore{pingErr: errors.New("database is closed")}
 	h := setupTestHandlers(store)

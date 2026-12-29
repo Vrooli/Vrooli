@@ -3,6 +3,7 @@ package runs
 import (
 	"log"
 
+	"vrooli-bridge/handlers/runaccess"
 	"vrooli-bridge/internal/module"
 	"vrooli-bridge/internal/nodeauth"
 	internalruns "vrooli-bridge/internal/runs"
@@ -18,9 +19,10 @@ import (
 // (shared with the dispatch handler, which creates runs) and passed in, so the
 // in-memory block-once waiter / live-event-subscriber coordination is one
 // coherent instance across every call site.
-func Module(svc internalruns.Service, verifier *nodeauth.Verifier, logger *log.Logger) module.Module {
+func Module(svc internalruns.Service, verifier *nodeauth.Verifier, logger *log.Logger, cases *runaccess.Access) module.Module {
 	path, handler := runsconnect.NewRunsServiceHandler(NewConnectHandler(Deps{
 		Service:  svc,
+		Cases:    cases,
 		Verifier: verifier,
 		Logger:   logger,
 	}))

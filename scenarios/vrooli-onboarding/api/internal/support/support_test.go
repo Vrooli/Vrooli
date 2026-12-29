@@ -11,13 +11,15 @@ import (
 )
 
 type fakeAccount struct {
-	support entitlementclient.Support
-	amounts []monetization.SupportAmount
-	offline bool
+	support  entitlementclient.Support
+	amounts  []monetization.SupportAmount
+	offline  bool
+	signedIn bool
+	readErr  error
 }
 
 func (f *fakeAccount) Current(context.Context) (entitlementclient.Support, error) {
-	return f.support, nil
+	return f.support, f.readErr
 }
 
 func (f *fakeAccount) Refresh(context.Context) (entitlementclient.Support, error) {
@@ -27,7 +29,7 @@ func (f *fakeAccount) Refresh(context.Context) (entitlementclient.Support, error
 	return f.support, nil
 }
 
-func (f *fakeAccount) SignedIn(context.Context) bool { return true }
+func (f *fakeAccount) SignedIn(context.Context) bool { return f.signedIn }
 
 func (f *fakeAccount) Amounts(context.Context) ([]monetization.SupportAmount, error) {
 	if f.offline {
@@ -120,5 +122,45 @@ func TestNothingToPayForAndNoAccountNeverAsk(t *testing.T) {
 	offline := &Service{Account: &fakeAccount{offline: true}, NeedsPerson: quiet, Dir: folder, Now: time.Now}
 	if _, err := offline.Refresh(ctx); !errors.Is(err, ErrUnreachable) {
 		t.Fatalf("refresh offline = %v", err)
+	}
+}
+
+func TestDoNotAskPeopleToPayWhenTheRecordIsUncertain(t *testing.T) {
+	dir := t.TempDir()
+	account := &fakeAccount{amounts: []monetization.SupportAmount{{ID: "price"}}}
+	s := &Service{Account: account, Now: time.Now, NeedsPerson: func(context.Context) (bool, error) { return false, nil }, Dir: func(context.Context) (string, error) { return dir, nil }}
+	assert := func(wantSupport, wantOffers bool) {
+		t.Helper()
+		got, err := s.Get(t.Context())
+		if err != nil || got.Support.Supporter != wantSupport || got.MayInvite != wantOffers || (len(got.Amounts) > 0) != wantOffers {
+			t.Fatalf("support %t, offers %t: %+v, %v", wantSupport, wantOffers, got, err)
+		}
+	}
+	assert(false, true) // Cache the real offers before the problem appears.
+	account.signedIn = true
+	assert(false, false)
+	account.support = entitlementclient.Support{CheckedAt: time.Now()}
+	assert(false, true)
+	account.support.Supporter = true
+	account.support.Through = "support"
+	assert(true, false)
+	account.readErr = entitlementclient.ErrLeaseMalformed
+	assert(false, false)
+	account.readErr = entitlementclient.ErrSupportStale
+	assert(false, false)
+	account.readErr = nil
+	account.support = entitlementclient.Support{CheckedAt: time.Now()}
+	assert(false, true)
+}
+
+func TestMissingInvitationPreferencesSuppressTheBalloonOnly(t *testing.T) {
+	account := &fakeAccount{amounts: []monetization.SupportAmount{{ID: "price"}}}
+	s := &Service{Account: account, Now: time.Now, NeedsPerson: func(context.Context) (bool, error) { return false, nil }, Dir: func(context.Context) (string, error) { return "", errors.New("unavailable") }}
+	got, err := s.Get(t.Context())
+	if err != nil || got.MayInvite || len(got.Amounts) != 1 {
+		t.Fatalf("preference unavailable: %+v, %v", got, err)
+	}
+	if _, err := s.SetInvitation(t.Context(), false, true); err == nil {
+		t.Fatal("opt-out incorrectly reported as saved")
 	}
 }

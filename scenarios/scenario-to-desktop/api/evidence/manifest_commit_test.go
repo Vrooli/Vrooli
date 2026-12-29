@@ -5,7 +5,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
+	"time"
 
 	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	"scenario-to-desktop-api/captures"
@@ -111,5 +113,59 @@ func TestManifestRequiresExactCapturePair(t *testing.T) {
 	}
 	if validateCapturePair(items, "j", "other") == nil || validateCapturePair(append(items, items[0]), "j", "r") == nil {
 		t.Fatal("ambiguous or stale evidence")
+	}
+}
+
+func TestManifestAcceptsOnlyMeasuredLocalJourney(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "artifact")
+	if err := os.WriteFile(path, []byte("local artifact"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for name, mutate := range map[string]func(*smoketest.EvidenceManifestInput){
+		"measured":           func(i *smoketest.EvidenceManifestInput) {},
+		"no completion":      func(i *smoketest.EvidenceManifestInput) { i.CompletedAt = time.Time{} },
+		"before run":         func(i *smoketest.EvidenceManifestInput) { i.Journey.CreatedAt = i.StartedAt.Add(-time.Second) },
+		"different scenario": func(i *smoketest.EvidenceManifestInput) { i.Captures[0].ScenarioName = "different" },
+		"foreign run":        func(i *smoketest.EvidenceManifestInput) { i.Journey.SmokeTestID = "foreign" },
+		"wrong runner": func(i *smoketest.EvidenceManifestInput) {
+			i.Platform = "windows-amd64"
+			i.Journey.Platform = i.Platform
+		},
+		"retired recording": func(i *smoketest.EvidenceManifestInput) { i.Captures[1].VoidedAt = &i.CompletedAt },
+	} {
+		t.Run(name, func(t *testing.T) {
+			in := privateJourney()
+			start := in.Captures[0].CreatedAt.Add(-time.Minute)
+			platform := runtime.GOOS + "-" + runtime.GOARCH
+			input := smoketest.EvidenceManifestInput{ScenarioName: in.ScenarioName, RunID: in.RunID, ArtifactPath: path, Platform: platform, StartedAt: start, CompletedAt: in.Captures[1].CreatedAt,
+				Captures: in.Captures, RecordingCaptureID: in.Captures[1].ID, JourneyCaptureID: in.Captures[0].ID,
+				Journey: &deliveryramp.JourneyResult{SmokeTestID: in.RunID, ScenarioName: in.ScenarioName, Platform: platform, CreatedAt: start, CompletedAt: in.Captures[0].CreatedAt}}
+			mutate(&input)
+			_, _, _, _, _, err := prepareManifestInput(NewManifestWriter(&captures.Service{}), input)
+			if (err == nil) != (name == "measured" && runtime.GOOS == "linux") {
+				t.Fatalf("unexpected manifest input result: %v", err)
+			}
+		})
+	}
+}
+func TestFailedWorkflowStillRetainsFailureManifest(t *testing.T) {
+	m := validManifest(deliveryramp.ProfileVisual, deliveryramp.StateFailed)
+	m.Timeline.WorkflowRequired = true
+	m.Timeline.Workflow = nil
+	path := filepath.Join(t.TempDir(), "private.mp4")
+	m.Artifacts[0].LocalPath = path
+	for i := range m.Gates {
+		if m.Gates[i].Name == deliveryramp.GateJourney {
+			m.Gates[i].Disposition = deliveryramp.GateFailed
+		}
+	}
+	var failure *smoketest.EvidenceGateError
+	if err := commitManifest(m); !errors.As(err, &failure) || failure.Name != deliveryramp.GateJourney {
+		t.Fatalf("lost workflow error: %v", err)
+	}
+	data, err := os.ReadFile(path + ".manifest.json")
+	var got deliveryramp.Manifest
+	if err != nil || json.Unmarshal(data, &got) != nil || got.State != deliveryramp.StateFailed || !got.Timeline.WorkflowRequired {
+		t.Fatalf("lost failed proof: %v", err)
 	}
 }

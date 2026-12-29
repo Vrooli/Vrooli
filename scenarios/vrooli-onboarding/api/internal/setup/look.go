@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
-	"strings"
 
+	"github.com/vrooli/vrooli/internal/appinstall"
 	setupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/installation"
 	"google.golang.org/protobuf/proto"
@@ -74,23 +74,32 @@ type Seen struct {
 }
 
 // findings says what was seen. What could not be seen is said too.
-func findings(seen Seen, helpers []Helper) []*setupv1.Finding {
-	list := []*setupv1.Finding{{Id: "system", Label: seen.System, Known: seen.System != ""}}
+func hardwareFindings(seen Seen) []*setupv1.Finding {
+	system := &setupv1.Finding{Id: "system", Label: seen.System, Known: seen.System != ""}
+	if !system.Known {
+		system.Label, system.Detail = "Operating system", "We could not identify this system."
+	}
+	list := []*setupv1.Finding{system}
 	memory := &setupv1.Finding{Id: "memory", Label: "Memory", Detail: "We could not see how much there is."}
 	if seen.MemoryBytes > 0 {
-		memory.Known, memory.Label, memory.Detail = true, size(seen.MemoryBytes)+" of memory", ""
+		memory.Known, memory.Label, memory.Detail = true, appinstall.Size(seen.MemoryBytes)+" of memory", ""
 		if seen.FreeMemoryBytes > 0 {
-			memory.Detail = size(seen.FreeMemoryBytes) + " free now"
+			memory.Detail = appinstall.Size(seen.FreeMemoryBytes) + " free now"
 		}
 	}
 	disk := &setupv1.Finding{Id: "disk", Label: "Disk", Detail: "We could not see how much is free."}
 	if seen.FreeDisk > 0 {
-		disk.Known, disk.Label, disk.Detail = true, size(seen.FreeDisk)+" free on the disk", ""
+		disk.Known, disk.Label, disk.Detail = true, appinstall.Size(seen.FreeDisk)+" free on the disk", ""
 	}
 	list = append(list, memory, disk)
 	for index, name := range seen.Graphics {
 		list = append(list, &setupv1.Finding{Id: fmt.Sprintf("graphics-%d", index+1), Label: "A graphics card", Detail: name, Known: true})
 	}
+	return list
+}
+
+func findings(seen Seen, helpers []Helper) []*setupv1.Finding {
+	list := hardwareFindings(seen)
 	watch := &setupv1.Finding{Id: "watching", Label: "Keeping apps on", Detail: "We could not see whether Vrooli keeps apps on."}
 	if seen.WatchingKnown {
 		watch.Known, watch.Detail = true, "Vrooli keeps your apps on."
@@ -99,6 +108,9 @@ func findings(seen Seen, helpers []Helper) []*setupv1.Finding {
 		}
 	}
 	list = append(list, watch)
+	if helpers == nil {
+		return append(list, &setupv1.Finding{Id: "helpers", Label: "Coding agents", Detail: "We could not check which coding agents are here. Try again or run a free test report."})
+	}
 	helpers = here(helpers)
 	if len(helpers) == 0 {
 		list = append(list, &setupv1.Finding{Id: "helpers", Label: "No coding agent", Detail: "You need one only for jobs that write code.", Known: true})
@@ -106,6 +118,8 @@ func findings(seen Seen, helpers []Helper) []*setupv1.Finding {
 	for _, helper := range helpers {
 		finding := &setupv1.Finding{Id: "helper-" + helper.ID, Label: helper.Name, Known: helper.SignedIn != nil}
 		switch {
+		case helper.Missing != "":
+			finding.Detail = helper.Missing
 		case helper.ID == LocalID:
 			finding.Known, finding.Detail = true, "Downloaded and ready"
 		case helper.SignedIn == nil:
@@ -118,14 +132,6 @@ func findings(seen Seen, helpers []Helper) []*setupv1.Finding {
 		list = append(list, finding)
 	}
 	return list
-}
-
-func size(bytes uint64) string {
-	const gigabyte = 1 << 30
-	if bytes < 10*gigabyte {
-		return strings.Replace(fmt.Sprintf("%.1f GB", float64(bytes)/gigabyte), ".0 ", " ", 1)
-	}
-	return fmt.Sprintf("%d GB", (bytes+gigabyte/2)/gigabyte)
 }
 
 // Look finds what the first day shows.

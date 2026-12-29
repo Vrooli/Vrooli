@@ -1,4 +1,5 @@
 import { type CallOptions, createClient, type Transport } from "@connectrpc/connect";
+import { HeldCopyService } from "@vrooli/proto-types/data-backup-manager/v1/heldcopy/heldcopy_pb";
 import { HouseService, type World } from "@vrooli/proto-types/vrooli-onboarding/v1/house/house_pb";
 import {
   LibraryService,
@@ -11,6 +12,7 @@ import {
   type Wish,
 } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 import { LOCAL, ownAnswer } from "./answer";
+import { AppListChanged, AppPages } from "./appPages";
 import { computersApi } from "./computers";
 import { jobsApi } from "./jobs";
 import { keysApi } from "./keys";
@@ -43,15 +45,17 @@ export function createApi(transport: Transport, target: string) {
 
   const own = ownAnswer(target);
 
-  const page = async (filter: AppFilter, size: number, token = "", options?: CallOptions) =>
+  const page = async (filter: AppFilter, size: number, token = "", options?: CallOptions, refresh = false) =>
     own(await library.listApps(
-      { target, shelves: filter.shelves, kind: filter.kind ?? "", query: filter.query ?? "", pageSize: size, pageToken: token },
+      { target, shelves: filter.shelves, kind: filter.kind ?? "", query: filter.query ?? "", pageSize: size, pageToken: token, refresh: !token && refresh },
       options,
     ));
 
   return {
     target,
     computers: computersApi(transport),
+    // The local backup app verifies the same owner's proof at its own boundary.
+    backups: createClient(HeldCopyService, transport),
     jobs: jobsApi(transport, target),
     keys: keysApi(transport, target),
     questions: questionsApi(transport),
@@ -63,18 +67,19 @@ export function createApi(transport: Transport, target: string) {
     page,
     /** The whole list of what is set up here. Only for shelves a person filled. */
     async all(filter: AppFilter, options?: CallOptions): Promise<AppList> {
-      const list: AppList = { apps: [], kinds: [], unreadable: [], kept: [] };
+      const pages = new AppPages(FULL_PAGE);
       let token = "";
-      do {
+      // Same 64-page bound as the CLI and Portal. Never follow unbounded new cursors.
+      for (let count = 0; count < 64; count++) {
         const answer = await page(filter, FULL_PAGE, token, options);
-        list.apps.push(...answer.apps);
-        list.kinds = answer.kinds;
-        list.site = answer.site;
-        list.kept = answer.keptApps;
-        list.unreadable.push(...answer.unreadable);
+        pages.add(answer);
         token = answer.nextPageToken;
-      } while (token);
-      return list;
+        if (!token && pages.first) {
+          const { kinds, site, keptApps, unreadable } = pages.first;
+          return { apps: pages.apps, kinds, site, kept: keptApps, unreadable };
+        }
+      }
+      throw new AppListChanged();
     },
     app: async (appId: string, options?: CallOptions) => own(await library.getApp({ target, appId }, options)),
     parts: async (options?: CallOptions) => own(await library.listParts({ target }, options)),

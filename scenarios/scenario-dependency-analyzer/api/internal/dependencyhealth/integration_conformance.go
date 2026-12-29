@@ -15,7 +15,6 @@ import (
 	"strings"
 	"time"
 
-	vroolicli "github.com/vrooli/vrooli-cli-go"
 	healthv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-dependency-analyzer/v1/dependency_health"
 )
 
@@ -28,7 +27,9 @@ type registryDescription struct {
 }
 
 type registryDefinition struct {
-	ID              string `json:"id"`
+	ID string `json:"id"`
+	// Origin is "manifest" for an entry the registry projected from service.json.
+	Origin          string `json:"origin"`
 	Description     string `json:"description"`
 	DependencyKind  string `json:"dependencyKind"`
 	DependencySlug  string `json:"dependencySlug"`
@@ -36,6 +37,10 @@ type registryDefinition struct {
 	ActionLabel     string `json:"actionLabel"`
 	OperatorCommand string `json:"operatorCommand"`
 }
+
+// originManifest is what capability-registry-go's ProjectManifest writes. Only a
+// running target can vouch for it: in source, an entry is always authored.
+const originManifest = "manifest"
 
 type registryState struct {
 	ID              string `json:"id"`
@@ -63,7 +68,7 @@ func (h *connectHandler) evaluateIntegrationConformance(ctx context.Context, sce
 	var evidence registryDescription
 	runtimeVerified := false
 	if scenarioPathFrom(ctx) == "" {
-		if data, fetchErr := fetchRuntimeRegistryDescription(ctx, scenario); fetchErr == nil {
+		if data, fetchErr := fetchRuntimeRegistryDescription(ctx, h.runtimeStatus(), scenario); fetchErr == nil {
 			if jsonErr := json.Unmarshal(data, &evidence); jsonErr == nil {
 				runtimeVerified = true
 			}
@@ -88,6 +93,10 @@ func (h *connectHandler) evaluateIntegrationConformance(ctx context.Context, sce
 		definitions = evidence.Definitions
 	}
 	for _, definition := range definitions {
+		// Projected from service.json, so it is that dependency and no second one.
+		if definition.Origin == originManifest {
+			continue
+		}
 		key := strings.TrimSpace(definition.DependencyKind) + ":" + strings.TrimSpace(definition.DependencySlug)
 		if _, duplicate := manifestDependencies[key]; duplicate {
 			findings = append(findings, integrationFinding(
@@ -126,10 +135,10 @@ func evidenceSource(runtimeVerified bool) string {
 	return "source fallback"
 }
 
-func fetchRuntimeRegistryDescription(ctx context.Context, scenario string) ([]byte, error) {
+func fetchRuntimeRegistryDescription(ctx context.Context, fetcher runtimeStatusFetcher, scenario string) ([]byte, error) {
 	statusCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	status, err := vroolicli.New().ScenarioStatus(statusCtx, scenario)
+	status, err := fetcher.ScenarioStatus(statusCtx, scenario)
 	if err != nil {
 		return nil, err
 	}

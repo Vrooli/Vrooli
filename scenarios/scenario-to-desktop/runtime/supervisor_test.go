@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/peerrecord"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/api"
@@ -446,7 +447,7 @@ func TestStart_RollsBackPartialBundledStartup(t *testing.T) {
 	defer func() {
 		if pidBytes, readErr := os.ReadFile(filepath.Join(appData, "resources", "first", "data", "pid")); readErr == nil {
 			if pid, parseErr := strconv.Atoi(strings.TrimSpace(string(pidBytes))); parseErr == nil {
-				_ = syscall.Kill(pid, syscall.SIGKILL)
+				_ = platform.SignalPID(pid, true)
 			}
 		}
 	}()
@@ -477,7 +478,7 @@ func TestStart_RollsBackPartialBundledStartup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := syscall.Kill(pid, 0); !errors.Is(err, syscall.ESRCH) {
+	if err := platform.SignalPIDWithSignal(pid, syscall.Signal(0)); !errors.Is(err, syscall.ESRCH) {
 		t.Fatalf("partial resource pid %d survived rollback (kill probe: %v)", pid, err)
 	}
 	if err := s.Shutdown(context.Background()); err != nil {
@@ -881,5 +882,28 @@ func TestSM11EmbeddedFeatureUsesProgramBindingRange(t *testing.T) {
 				t.Fatalf("ineligible binding bypassed: %+v %v", selected, err)
 			}
 		})
+	}
+}
+
+func TestReadinessCannotReviveExitedService(t *testing.T) {
+	first, second := &serviceProcess{}, &serviceProcess{}
+	s := Supervisor{serviceStatus: map[string]ServiceStatus{}, procs: map[string]*serviceProcess{"api": first}, clock: RealClock{}}
+	s.setStatus("api", ServiceStatus{Message: "starting"})
+	if !s.setProcessStatus("api", first, ServiceStatus{StartupFailure: 85}) {
+		t.Fatal("exit not observed")
+	}
+	if s.setProcessStatus("api", first, ServiceStatus{Ready: true}) {
+		t.Fatal("late readiness revived failed launch")
+	}
+	if st, _ := s.getStatus("api"); st.StartupFailure != 85 || st.Ready {
+		t.Fatal("failure lost")
+	}
+	s.setProc("api", second)
+	s.setStatus("api", ServiceStatus{Message: "starting"})
+	if s.setProcessStatus("api", first, ServiceStatus{StartupFailure: 1}) {
+		t.Fatal("stale exit applied to replacement")
+	}
+	if !s.setProcessStatus("api", second, ServiceStatus{Ready: true}) {
+		t.Fatal("replacement could not become ready")
 	}
 }

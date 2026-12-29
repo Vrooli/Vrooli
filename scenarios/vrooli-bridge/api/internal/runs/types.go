@@ -22,7 +22,10 @@ package runs
 
 import (
 	"fmt"
+	"strings"
 	"time"
+
+	"github.com/vrooli/api-core/nodereach/jobcase"
 )
 
 // RunStatus is a run's lifecycle state. QUEUED/RUNNING/CANCEL_REQUESTED/
@@ -143,6 +146,13 @@ type Run struct {
 	StatusReason           string
 }
 
+// HasCaseFingerprint identifies records requiring the stricter delivery
+// and upload rules. Even a malformed marker must not regain legacy behavior.
+// It does not grant access to the run.
+func (r Run) HasCaseFingerprint() bool {
+	return strings.HasPrefix(r.RequestFingerprint, jobcase.Prefix)
+}
+
 // RunEvent is one entry in a run's append-only event history.
 type RunEvent struct {
 	RunID       string
@@ -212,4 +222,13 @@ type ErrIdempotencyConflict struct{ OwnerID, RequestID string }
 
 func (e ErrIdempotencyConflict) Error() string {
 	return "request id was already used for different dispatch content"
+}
+
+// CheckDuplicate compares payloads for the same run and sequence. The
+// controller may have supplied the timestamp on the first delivery.
+func (ev RunEvent) CheckDuplicate(old RunEvent) error {
+	if old.Kind != ev.Kind || old.LogChunk != ev.LogChunk || old.Status != ev.Status || old.ExitCode != ev.ExitCode || old.ArtifactRef != ev.ArtifactRef {
+		return ErrInvalidRun{Field: "sequence", Reason: "event number already belongs to different data"}
+	}
+	return nil
 }

@@ -4,9 +4,9 @@ import (
 	"context"
 	"runtime"
 	"sync"
-	"syscall"
 	"time"
 
+	"github.com/vrooli/api-core/retention"
 	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/installation"
 )
@@ -49,13 +49,24 @@ func collectHostFacts(ctx context.Context) (ComputerFacts, error) {
 			response.GPUs = append(response.GPUs, gpu.Name)
 		}
 	}
-	var stat syscall.Statfs_t
-	if statErr := syscall.Statfs("/", &stat); statErr == nil {
-		free := stat.Bavail * uint64(stat.Bsize)
-		response.DiskFreeBytes = &free
-	}
+	response.DiskFreeBytes = availableStorage(ctx)
 	response.Available = response.CPUCount != nil || response.MemoryTotalBytes != nil || response.DiskFreeBytes != nil || len(response.GPUs) > 0
 	return response, err
+}
+
+// The install may use another volume. A new install may also have chosen
+// its storage before creating the first files there.
+func availableStorage(ctx context.Context) *uint64 {
+	dir, err := installation.StateDir(ctx)
+	if err != nil || dir == "" {
+		return nil
+	}
+	free, err := retention.FreeSpace(dir)
+	if err != nil || free < 0 {
+		return nil
+	}
+	available := uint64(free)
+	return &available
 }
 
 // Facts says what this computer has. It asks at most once a minute, and
@@ -67,6 +78,7 @@ func Facts(ctx context.Context) ComputerFacts {
 		hostFactsMu.Unlock()
 		return response
 	}
+	probe := Probe
 	hostFactsMu.Unlock()
 	probeCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
@@ -75,7 +87,7 @@ func Facts(ctx context.Context) ComputerFacts {
 		err      error
 	}, 1)
 	go func() {
-		response, err := Probe(probeCtx)
+		response, err := probe(probeCtx)
 		result <- struct {
 			response ComputerFacts
 			err      error

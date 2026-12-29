@@ -71,6 +71,12 @@ func copiesHere() setup.Copies {
 }
 
 func rules() setup.Rules {
+	if roots, err := installation.ResolveRoots(); err == nil && roots.RepoRoot == "" {
+		// A desktop installation only supplies the on-demand supervisor.
+		// Never query a host CLI, clock, user credentials or agent service to
+		// describe settings the package cannot honor.
+		return setup.Rules{"stays-on": setup.StaysOn{OnDemand: true}}
+	}
 	agents := neighbours.Agents{App: neighbour(setup.WordsFor("work").Owner)}
 	return setup.Rules{
 		"stays-on": setup.StaysOn{Watching: supervisorRuns},
@@ -83,13 +89,14 @@ func rules() setup.Rules {
 			state, err := trustposture.Load("")
 			return string(state.Posture), err
 		}},
-		"heavy-jobs": setup.Setting{Rule: "heavy-jobs", Value: heavyJobs, Store: setHeavyJobs},
+		"heavy-jobs":        setup.Setting{Rule: "heavy-jobs", Value: heavyJobs, Store: setHeavyJobs},
+		"ask-before-paying": setup.Setting{Rule: "ask-before-paying", Value: asksBeforePaying, Store: setAskBeforePaying},
 	}
 }
 
 func Setup(apps *library.Library, changes setup.Planner, unfinished func(context.Context) (bool, error)) *setup.Service {
 	return setup.New(setup.Config{
-		Library: apps, Planner: changes, Rules: rules(), Look: lookAround, Helpers: Helpers,
+		Library: apps, Planner: changes, Rules: rules(), Look: lookAround, Helpers: Helpers, JobApps: firstjob.RequiredApps,
 		Unfinished: unfinished, Copies: copiesHere(), Keys: keyFile{}, Leaving: leaving{}, Page: pageOf, Now: installation.Now,
 	})
 }
@@ -106,11 +113,10 @@ func FirstJobs() *firstjob.Service {
 		Projects: firstjob.Projects{Home: home, Skip: []string{roots.RepoRoot}},
 		Agents:   giver, Copies: neighbours.Boxes{App: waking(copies)}, Clock: OpenClock(), Helpers: Helpers,
 		Preferred: func(ctx context.Context) string {
-			state, err := setup.Work{Role: neighbours.Agents{App: neighbour(agents)}.Role, Helpers: Helpers, Page: pageOf}.Read(ctx)
-			if err != nil {
-				return ""
-			}
-			return state.Value
+			ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+			defer cancel()
+			role, _ := neighbours.Agents{App: neighbour(agents)}.Role(ctx, words.Profile)
+			return role
 		},
 		Page:  func(ctx context.Context, run string) string { return pageOf(ctx, agents, "/runs/"+run) },
 		Store: &firstjob.Store{Dir: installation.StateDir}, Now: installation.Now,
@@ -157,6 +163,85 @@ func setHeavyJobs(ctx context.Context, value string) error {
 	if output, err := doors.Command(ctx, "vrooli", "capacity", "policy", "set", agentTasks, value, "--json").CombinedOutput(); err != nil {
 		slog.WarnContext(ctx, "who may send heavy jobs was not stored", "error", err, "output", string(output))
 		return errors.New("Vrooli did not store who may send heavy jobs")
+	}
+	return nil
+}
+
+// moneyGuard is the stop for commands of coding agents that look like a payment.
+// Only Vrooli itself keeps whether it is on: a person may change it in a terminal.
+const moneyGuard = "agent-guard:money"
+
+type guardState struct {
+	Check string `json:"check"`
+	On    *bool  `json:"on"`
+	// LogOnlyUntil is set while the guard only writes down what it sees.
+	LogOnlyUntil *time.Time `json:"log_only_until"`
+}
+
+// readMoneyGuard asks the program that applies the guards, because only that one
+// knows how each is delivered. An older one lists no guards: then it is not known.
+func readMoneyGuard(ctx context.Context) (guardState, error) {
+	output, err := doors.Command(ctx, "vrooli-policy-runner", "guard-mode", "list").Output()
+	if err != nil {
+		return guardState{}, fmt.Errorf("whether coding agents ask before they pay is not known: %w", err)
+	}
+	var list struct {
+		Guards []guardState `json:"guards"`
+	}
+	if err := json.Unmarshal(output, &list); err != nil {
+		return guardState{}, fmt.Errorf("whether coding agents ask before they pay is not known: %w", err)
+	}
+	var found *guardState
+	for _, guard := range list.Guards {
+		if guard.Check != moneyGuard {
+			continue
+		}
+		if found != nil || guard.On == nil {
+			return guardState{}, errors.New("Vrooli did not give a single answer for the payment guard")
+		}
+		found = &guard
+	}
+	if found == nil {
+		return guardState{}, errors.New("Vrooli does not say whether coding agents ask before they pay")
+	}
+	return *found, nil
+}
+
+func asksBeforePaying(ctx context.Context) (string, error) {
+	guard, err := readMoneyGuard(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !*guard.On {
+		return "off", nil
+	}
+	if guard.LogOnlyUntil != nil {
+		return "paused", nil
+	}
+	return "on", nil
+}
+
+// setAskBeforePaying changes the guard and looks whether it is so. That a person
+// asks for it was checked before: vrooli sees this program, not who asked it.
+func setAskBeforePaying(ctx context.Context, value string) error {
+	if value != "on" && value != "off" {
+		return errors.New("choose on or off for the payment guard")
+	}
+	const reason = "Chosen in the house rules"
+	steps := [][]string{{"set", "--check", moneyGuard, "--state", value, "--reason", reason}}
+	if guard, err := readMoneyGuard(ctx); err != nil {
+		return err
+	} else if value == "on" && guard.LogOnlyUntil != nil {
+		steps = append(steps, []string{"disable", "--check", moneyGuard, "--reason", reason})
+	}
+	for _, step := range steps {
+		if err := doors.Command(ctx, "vrooli", append([]string{"guard-mode"}, step...)...).Run(); err != nil {
+			slog.WarnContext(ctx, "whether coding agents ask before they pay was not stored", "error", err)
+			return fmt.Errorf("Vrooli could not finish changing the payment guard. Check it with vrooli guard-mode list, then retry vrooli guard-mode %s \"My choice\"", strings.Join(step[:len(step)-1], " "))
+		}
+	}
+	if now, err := asksBeforePaying(ctx); err != nil || now != value {
+		return errors.Join(errors.New("Vrooli did not keep whether coding agents ask before they pay"), err)
 	}
 	return nil
 }
@@ -220,7 +305,7 @@ func hasKey(ctx context.Context, key setup.AgentKey) (has, seen bool) {
 
 var systemNames = map[string]string{"linux": "Linux", "darwin": "macOS", "windows": "Windows"}
 
-func lookAround(ctx context.Context) setup.Seen {
+func computerFacts(ctx context.Context) setup.Seen {
 	seen := setup.Seen{System: systemNames[runtime.GOOS]}
 	if facts := hostcheck.Facts(ctx); facts.Available {
 		read := func(value *uint64) uint64 {
@@ -231,6 +316,14 @@ func lookAround(ctx context.Context) setup.Seen {
 		}
 		seen.MemoryBytes, seen.FreeMemoryBytes, seen.FreeDisk = read(facts.MemoryTotalBytes), read(facts.MemoryAvailableBytes), read(facts.DiskFreeBytes)
 		seen.Graphics, seen.GraphicsKnown = facts.GPUs, true
+	}
+	return seen
+}
+
+func lookAround(ctx context.Context) setup.Seen {
+	seen := computerFacts(ctx)
+	if roots, err := installation.ResolveRoots(); err == nil && roots.RepoRoot == "" {
+		return seen
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
@@ -308,14 +401,15 @@ func (leaving) HostChanges(ctx context.Context) ([]setup.HostChange, error) {
 	if err != nil {
 		return nil, err
 	}
-	models, err := installation.Apps()
+	models, err := installation.AppsFor(root, state)
 	if err != nil {
 		return nil, err
 	}
-	if models, err = installation.AppsThatStart(root, models, state); err != nil {
+	closure, err := installation.ClosureOf(root, models, state)
+	if err != nil {
 		return nil, err
 	}
-	asked, err := hostcheck.For(root, state, models)
+	asked, err := hostcheck.For(root, state, closure)
 	if err != nil {
 		return nil, err
 	}

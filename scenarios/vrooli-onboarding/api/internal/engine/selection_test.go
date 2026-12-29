@@ -8,6 +8,7 @@ import (
 	"bytes"
 
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/testutil"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/testutil/observations"
 
 	"context"
 	"encoding/json"
@@ -148,7 +149,7 @@ func TestV2ApplyOrdersDependenciesAndIsIdempotent(t *testing.T) {
 	// verdict depends on whichever kopia repositories and paired devices happen
 	// to exist on the developer's machine -- which is both non-deterministic
 	// and order-dependent, because a neighbouring test stubs the same globals.
-	t.Setenv("HOME", t.TempDir())
+	observations.New(t)("postgres", true)
 	t.Setenv("VROOLI_STORAGE_ROOT", "")
 	answerProbes(t)
 	testutil.Write(t, testutil.SettingsFile(t, root), `{"version":"1.0.0","updated_at":"2026-08-11T00:00:00Z","apps":{"alpha":{"mode":"always_on"}}}`)
@@ -246,7 +247,7 @@ func TestV2ApplyInterruptedRecoveryAcrossServerReconstruction(t *testing.T) {
 	t.Setenv("VROOLI_ROOT", root)
 	t.Setenv("VROOLI_STORAGE_ROOT", "")
 	t.Setenv("BUNDLE_ROOT", "")
-	t.Setenv("HOME", t.TempDir())
+	record := observations.New(t)
 	answerProbes(t)
 	testutil.Write(t, testutil.SettingsFile(t, root), `{"version":"1.0.0","updated_at":"2026-08-11T00:00:00Z","apps":{"alpha":{"mode":"always_on"}}}`)
 	testutil.Write(t, filepath.Join(root, "scenarios", "alpha", ".vrooli", "service.json"), `{"service":{"name":"alpha","system_required":true},"dependencies":{"resources":{"postgres":{"required":true}}}}`)
@@ -313,6 +314,7 @@ func TestV2ApplyInterruptedRecoveryAcrossServerReconstruction(t *testing.T) {
 	}
 	// The denied attempt must leave the consent usable and the old uncertain
 	// journal unchanged. A fresh plan after positive readback can then retry.
+	record("postgres", true)
 	reader.scenarios = &cliv1.ScenarioStatusListResponse{Success: true, Scenarios: []*cliv1.ScenarioStatusItem{{Name: "alpha", Status: "running"}}}
 	acceptedBody := makeConsent("positive-readback")
 	fake := &fakecomputer.Recorder{}

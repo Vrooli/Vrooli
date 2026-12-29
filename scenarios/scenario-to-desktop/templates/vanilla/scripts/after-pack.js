@@ -1,12 +1,11 @@
 const { existsSync, readFileSync, rmSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
-const windows = require('./post-build-windows.js')
 
 // AppImage's generated AppRun can silently add --no-sandbox on machines
 // with restricted user namespaces. Own the entry point for bundles that
 // manage a browser. Electron must either start sandboxed or refuse launch.
 exports.default = async function afterPack(context) {
-  if (context.electronPlatformName !== 'linux') return windows.default(context)
+  if (context.electronPlatformName !== 'linux') return
   const root = context.appOutDir
   const descriptor = join(root, 'resources/bundle/bundle.json')
   if (!existsSync(descriptor)) return

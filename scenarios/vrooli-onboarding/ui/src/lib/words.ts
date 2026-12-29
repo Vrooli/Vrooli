@@ -13,6 +13,7 @@ const LOCALE = "en-GB";
  */
 export function size(bytes: bigint | number): string {
   const n = Number(bytes);
+  if (n === 0) return t("size.mb", { n: 0 });
   if (n >= 10 * GB) return t("size.gb", { n: Math.round(n / GB) });
   if (n >= GB) return t("size.gb", { n: (n / GB).toFixed(1).replace(/\.0$/, "") });
   if (n < MB) return t("size.small");

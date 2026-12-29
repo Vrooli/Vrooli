@@ -6,6 +6,7 @@ Start the server first: node ui/scripts/fixture-server.mjs 4600 <folder of the b
 """
 import base64
 import json
+import os
 import re
 import sys
 import time
@@ -270,11 +271,11 @@ def asleep(page: Page) -> None:
 
 
 def joining(page: Page) -> None:
-    """Somebody knocks. Three words and one yes, and this computer does everything there."""
+    """Check the three words and start with look-only access."""
     place(page, "Computers")
     link(page, "^Garage PC wants to join").click()
     expect(page.get_by_text("river", exact=True)).to_be_visible()
-    expect(page.get_by_role("radio", name="Do anything")).to_be_checked()
+    expect(page.get_by_role("radio", name="Look only")).to_be_checked()
     button(page, "Yes, same words").click()
     title(page, "Your computers")
     expect(link(page, "^Garage PC")).to_be_visible()
@@ -595,10 +596,15 @@ def main() -> int:
     wanted = sys.argv[2:]
     jobs = [(flow, width, height) for flow in FLOWS for width, height in ((1440, 900), (390, 844))]
     jobs = [job for job in jobs if not wanted or job[0].__name__ in wanted or str(job[1]) in wanted]
-    with ThreadPoolExecutor(4) as pool:
-        lines = list(pool.map(run, jobs))
-    print("\n".join(lines))
-    return 1 if any(not line.endswith(": ok") for line in lines) else 0
+    if not jobs:
+        raise SystemExit("No matching browser flows.")
+    workers = max(1, int(os.environ.get("ONBOARDING_BROWSER_WORKERS", 4)))
+    passed = True
+    with ThreadPoolExecutor(workers) as pool:
+        for line in pool.map(run, jobs):
+            print(line, flush=True)
+            passed = passed and line.endswith(": ok")
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":

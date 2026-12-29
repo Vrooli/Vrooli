@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	harnesscatalog "github.com/vrooli/cli-core/agentcatalog/harness"
+	"github.com/vrooli/vrooli/internal/appinstall"
 )
 
 // Agent is a coding agent that can do a person's jobs, before anybody looked at
@@ -306,6 +307,10 @@ func (e Eyes) look(ctx context.Context, agent Agent) Helper {
 		helper.bill = slices.IndexFunc(data.Agents.Bills, func(bill billData) bool { return bill.ID == unknownBill })
 	}
 	helper.Cost, helper.Extra = data.Agents.Bills[helper.bill].Said, data.Agents.Bills[helper.bill].Extra
+	if agent.Key == nil {
+		// Some providers charge the signed-in account directly.
+		helper.Cost = fill(helper.Cost, "from", agent.DisplayName)
+	}
 	helper.SignedIn, helper.Here = e.SignedIn(ctx, agent)
 	if agent.Local != nil {
 		return e.lookLocal(ctx, agent, helper)
@@ -315,14 +320,21 @@ func (e Eyes) look(ctx context.Context, agent Agent) Helper {
 		helper.Cost = fill(helper.Cost, "from", agent.Key.From)
 		// The key comes first: whatever starts the agent hands it the key that is here.
 		has, seen := e.HasKey(ctx, *agent.Key)
-		if works = has && seen; seen && !has {
-			helper.Missing, helper.MendURL = "It needs a key from "+agent.Key.From+".", "/keys/"+agent.Key.LogicalID+"/"+agent.Key.Field
+		if !seen || !has {
+			helper.MendURL = "/keys/" + agent.Key.LogicalID + "/" + agent.Key.Field
+			helper.Missing = "It needs a key from " + agent.Key.From + "."
+			if !seen {
+				helper.Missing = "We could not check the key from " + agent.Key.From + ". Check it in Keys and try again."
+			}
 			return helper
 		}
+		works = true
 	}
 	switch {
 	case !helper.Here:
 		helper.Missing = "It is not on this computer yet."
+	case !works && helper.SignedIn == nil:
+		helper.Missing = "We could not verify your sign-in. Check your account or choose another coding agent."
 	case !works && helper.SignedIn != nil && !*helper.SignedIn:
 		helper.Missing = "You are signed out of it."
 	default:
@@ -345,13 +357,13 @@ func (e Eyes) lookLocal(ctx context.Context, agent Agent, helper Helper) Helper 
 	words, model, room := data.Agents.Local, *agent.Local, e.Room(ctx, *agent.Local)
 	helper.Name, helper.SignedIn = words.Name, nil // Nobody signs in to a model of one's own.
 	if !room.Downloaded {
-		helper.Cost += " " + fill(words.Download, "size", size(model.Download))
+		helper.Cost += " " + fill(words.Download, "size", appinstall.Size(model.Download))
 	}
 	switch disk := model.Download + model.Spare; {
 	case !room.Known:
 		helper.Missing = words.Unseen
 	case room.Graphics == 0:
-		helper.Missing = fill(words.NoGraphics, "need", size(model.Graphics))
+		helper.Missing = fill(words.NoGraphics, "need", appinstall.Size(model.Graphics))
 	case room.Graphics < model.Graphics:
 		helper.Missing = lacks(words.Graphics, model.Graphics, room.Graphics)
 	case !room.Downloaded && room.Disk < disk:
@@ -369,9 +381,9 @@ func (e Eyes) lookLocal(ctx context.Context, agent Agent, helper Helper) Helper 
 // lacks says how much is needed and how much there is, also when both round to
 // the same number.
 func lacks(text string, need, has uint64) string {
-	there := size(has)
-	if there == size(need) {
+	there := appinstall.Size(has)
+	if there == appinstall.Size(need) {
 		there = data.Agents.Local.Less
 	}
-	return fill(fill(text, "need", size(need)), "has", there)
+	return fill(fill(text, "need", appinstall.Size(need)), "has", there)
 }

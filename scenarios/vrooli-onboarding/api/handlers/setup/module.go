@@ -52,9 +52,8 @@ func (h *connectHandler) GetSetup(ctx context.Context, _ *connect.Request[setupv
 	return answer(h.service.Get(ctx))
 }
 
-func (h *connectHandler) ListWants(ctx context.Context, _ *connect.Request[setupv1.ListWantsRequest]) (*connect.Response[setupv1.ListWantsResponse], error) {
-	wants, err := h.service.Wants(ctx)
-	return answer(&setupv1.ListWantsResponse{Wants: wants}, err)
+func (h *connectHandler) ListWants(ctx context.Context, request *connect.Request[setupv1.ListWantsRequest]) (*connect.Response[setupv1.ListWantsResponse], error) {
+	return answer(h.service.ListWants(ctx, request.Msg.GetRefresh()))
 }
 
 func (h *connectHandler) PlanSetup(ctx context.Context, request *connect.Request[setupv1.PlanSetupRequest]) (*connect.Response[libraryv1.PlanChangeResponse], error) {
@@ -93,6 +92,9 @@ func (h *connectHandler) GetLeaving(ctx context.Context, _ *connect.Request[setu
 
 // wireError gives an error its code. The words stay: they are for a person.
 func wireError(err error) error {
+	if problem := module.CatalogError(err); problem != nil {
+		return problem
+	}
 	var already *connect.Error
 	if errors.As(err, &already) {
 		return err

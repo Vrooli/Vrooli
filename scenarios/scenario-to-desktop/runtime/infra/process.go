@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"sync"
 
+	"github.com/vrooli/api-core/parentlifetime"
 	platform "github.com/vrooli/platform-go"
 )
 
@@ -49,6 +50,10 @@ func (RealProcessRunner) Start(ctx context.Context, cmd string, args []string, e
 	c.Dir = dir
 	c.Stdout = stdout
 	c.Stderr = stderr
+	parent, err := parentlifetime.Attach(c)
+	if err != nil {
+		return nil, err
+	}
 	if err := c.Start(); err != nil {
 		return nil, err
 	}
@@ -58,13 +63,14 @@ func (RealProcessRunner) Start(ctx context.Context, cmd string, args []string, e
 		_ = c.Wait()
 		return nil, err
 	}
-	return &realProcess{cmd: c, cleanup: cleanup}, nil
+	return &realProcess{cmd: c, cleanup: cleanup, parent: parent}, nil
 }
 
 // realProcess wraps exec.Cmd to implement Process interface.
 type realProcess struct {
 	cmd      *exec.Cmd
 	cleanup  func()
+	parent   io.WriteCloser
 	waitOnce sync.Once
 	waitErr  error
 }
@@ -90,6 +96,11 @@ func (p *realProcess) Signal(sig os.Signal) error {
 func (p *realProcess) GracefulStop() error {
 	if p.cmd.Process == nil {
 		return os.ErrProcessDone
+	}
+	if p.parent != nil {
+		// A private child can drain requests even without an attached
+		// console. Process exit and failure still use the existing job.
+		return p.parent.Close()
 	}
 	return GracefulStopProcess(p.cmd.Process)
 }

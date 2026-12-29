@@ -1,12 +1,12 @@
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Popover, PopoverContent, PopoverTrigger, usePopover } from "@vrooli/react-component-library/Popover/1";
 import { SearchInput } from "@vrooli/react-component-library/SearchInput/1";
-import { type ComponentProps, type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef } from "react";
-import type { Mode } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
+import { type ComponentProps, type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type App, Mode } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 import { useChange } from "../../hooks/useChange";
 import { t } from "../../i18n";
-import { MODES, modeWord } from "../../lib/apps";
-import { addressOf, go } from "../../lib/router";
+import { modesFor, modeWord } from "../../lib/apps";
+import { addressOf, go, leaving } from "../../lib/router";
 import { Words } from "./words";
 
 /** A link to another place here. It is a real address, so it can be opened in a new tab. */
@@ -62,11 +62,12 @@ export interface Choice {
 /** Arrow keys walk through the options, and stay inside. */
 function walk(event: KeyboardEvent<HTMLElement>): void {
   const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
-  if (!step) return;
+  if (!step && event.key !== "Home" && event.key !== "End") return;
   event.preventDefault();
   const options = [...event.currentTarget.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)")];
-  const at = options.indexOf(document.activeElement as HTMLElement);
-  options[(at + step + options.length) % options.length]?.focus();
+  const at = options.findIndex((option) => option === document.activeElement);
+  if (step) options[(at + step + options.length) % options.length]?.focus();
+  else options[event.key === "Home" ? 0 : options.length - 1]?.focus();
 }
 
 interface ChooserProps {
@@ -81,15 +82,20 @@ interface ChooserProps {
 /** A question on a card: next to what was pressed on a computer, from below on a phone. */
 export function Chooser({ question, label, className = "slot", disabled, children }: ChooserProps) {
   const id = useId();
+  const [open, setOpen] = useState(false);
   return (
-    <Popover inline placement="bottom-start">
+    <Popover inline placement="bottom-start" open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button type="button" className={className} disabled={disabled} aria-haspopup="menu" aria-describedby={`${id}-q`}>{label}</button>
       </PopoverTrigger>
       <span id={`${id}-q`} hidden>{question}</span>
-      <PopoverContent className="choice" initialFocus="none" aria-label={question}>
-        <ChooserBody question={question}>{children}</ChooserBody>
-      </PopoverContent>
+      {/* Choices can start a change. Dismissal removes them in the same render and
+          reopening gives the current choice focus, even on a rapid second press. */}
+      {open && (
+        <PopoverContent className="choice" initialFocus="none" aria-label={question}>
+          <ChooserBody question={question}>{children}</ChooserBody>
+        </PopoverContent>
+      )}
     </Popover>
   );
 }
@@ -100,11 +106,10 @@ function ChooserBody({ question, children }: { question: string; children: React
   const menu = useRef<HTMLDivElement>(null);
   // Once, after the whole card is there: a focus that lands before that counts as leaving it.
   useEffect(() => {
-    const options = [...(menu.current?.querySelectorAll<HTMLElement>("[role=menuitemradio]") ?? [])];
-    (options.find((option) => option.getAttribute("aria-checked") === "true") ?? options[0])?.focus({ preventScroll: true });
-    // Popover 1.4.4 never finds its place when the page still scrolls in the frame it opens. A scroll makes it look again.
-    const settled = window.setTimeout(() => window.dispatchEvent(new Event("scroll")), 60);
-    return () => { window.clearTimeout(settled); };
+    const options = [...(menu.current?.querySelectorAll<HTMLElement>("[role^=menuitem]:not(:disabled)") ?? [])];
+    const first = options.find((option) => option.getAttribute("aria-checked") === "true") ?? options[0] ?? menu.current;
+    first?.focus({ preventScroll: true });
+    first?.scrollIntoView({ block: "nearest" });
   }, []);
   return (
     <>
@@ -135,9 +140,6 @@ export function Option({ chosen, onChoose, off, className = "option", children }
   );
 }
 
-/** An ordinary link. What is not ours opens beside this page. */
-export const leaving = ({ href, elsewhere }: NonNullable<Choice["way"]>): ComponentProps<"a"> => (elsewhere ? { href, target: "_blank", rel: "noreferrer" } : { href });
-
 /** A marked part of a sentence. Press it to change it. */
 export function Slot({ question, value, shown, options, onChoose, row, disabled }: { question: string; value: string; /** The answer as it stands in the sentence, when that differs from its name. */ shown?: string; options: Choice[]; onChoose: (id: string) => void; row?: boolean; disabled?: boolean }) {
   const now = options.find((option) => option.id === value);
@@ -156,15 +158,17 @@ export function Slot({ question, value, shown, options, onChoose, row, disabled 
 }
 
 /** The one control for how an app runs, small enough for a row. */
-export function ModeSlot({ name, mode, onMode, disabled }: { name: string; mode: Mode; onMode: (mode: Mode) => void; disabled?: boolean }) {
+export function ModeSlot({ app, mode, onMode, disabled }: { app: App; mode: Mode; onMode: (mode: Mode) => void; disabled?: boolean }) {
   const { mayChange } = useChange();
+  const modes = modesFor(app);
+  if (modes.length === 0) return null;
   return (
     <Slot
       row
-      question={t("mode.question", { name })}
+      question={t("mode.question", { name: app.name })}
       value={String(mode)}
       disabled={disabled || !mayChange}
-      options={MODES.map((one) => ({ id: String(one.mode), name: modeWord(one.mode), hint: t(one.hint) }))}
+      options={modes.map((one) => ({ id: String(one.mode), name: modeWord(one.mode), hint: t(app.eligibility && one.mode === Mode.WHEN_NEEDED ? "mode.onDemandHint" : one.hint) }))}
       onChoose={(id) => { if (id !== String(mode)) onMode(Number(id)); }}
     />
   );

@@ -1,4 +1,6 @@
+import { ApiError } from "../lib/apiErrors";
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
+import { websiteSetup, checkWebsiteManifest } from "./websiteSetup";
 import { getInjectedConfig } from "@vrooli/api-base";
 import {
   validateManifest,
@@ -13,7 +15,6 @@ import {
   type BundleArtifact,
   type PreflightCheck,
   type SSHConnectionStatus,
-  type DeploymentStatus,
   type SecretsManifest,
   type ProvidedSecrets,
 } from "../lib/api";
@@ -24,14 +25,17 @@ import {
 } from "../types/secrets";
 import {
   type DeploymentManifest,
-  type WizardStep,
   DEFAULT_MANIFEST_JSON,
   WIZARD_STEPS,
 } from "../types/deployment";
 
 const MAX_HISTORY_SIZE = 50;
 
-const STORAGE_KEY = "scenario-to-cloud:deployment";
+function draftKey(setup: ReturnType<typeof websiteSetup>) {
+  return setup
+    ? "scenario-to-cloud:deployment:" + setup.environment + ":" + setup.domain
+    : "scenario-to-cloud:deployment";
+}
 const REQUIRE_SSH_SUCCESS_FOR_MANIFEST =
   getInjectedConfig()?.REQUIRE_SSH_SUCCESS_FOR_MANIFEST === "true";
 
@@ -50,11 +54,12 @@ type SavedDeployment = {
  */
 export type WizardDeploymentStatus = "idle" | "review" | "deploying" | "success" | "failed";
 
-function loadSavedDeployment(): SavedDeployment | null {
+function loadSavedDeployment(key: string): SavedDeployment | null {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = localStorage.getItem(key);
     if (saved) {
-      return JSON.parse(saved);
+      const draft = JSON.parse(saved) as SavedDeployment | null;
+      if (typeof draft?.manifestJson === "string" && Number.isInteger(draft.currentStep) && WIZARD_STEPS[draft.currentStep]) return draft;
     }
   } catch {
     // Ignore parse errors
@@ -62,24 +67,30 @@ function loadSavedDeployment(): SavedDeployment | null {
   return null;
 }
 
-function saveDeployment(data: SavedDeployment): void {
+function writeDeployment(key: string, data: SavedDeployment): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    localStorage.setItem(key, JSON.stringify(data));
   } catch {
     // Ignore storage errors
   }
 }
 
-function clearSavedDeployment(): void {
+function removeDeployment(key: string): void {
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(key);
   } catch {
     // Ignore storage errors
   }
 }
 
 export function useDeployment() {
-  const saved = useMemo(() => loadSavedDeployment(), []);
+  const setup = useMemo(() => websiteSetup(window.location.hash), []);
+  const key = draftKey(setup);
+  const saved = useMemo(() => loadSavedDeployment(key), [key]);
+  const saveDeployment = useCallback((data: SavedDeployment) => writeDeployment(key, data), [key]);
+  const clearSavedDeployment = useCallback(() => removeDeployment(key), [key]);
+  const [setupError, setSetupError] = useState("");
+  const [starting, setStarting] = useState(!!setup && !saved?.manifestJson);
 
   // Wizard navigation
   const [currentStepIndex, setCurrentStepIndex] = useState(saved?.currentStep ?? 0);
@@ -89,6 +100,7 @@ export function useDeployment() {
   const [defaultManifestJson, setDefaultManifestJson] = useState(DEFAULT_MANIFEST_JSON);
 
   // Validation state
+  const [validatedWebsite, setValidatedWebsite] = useState<DeploymentManifest>();
   const [validationIssues, setValidationIssues] = useState<ValidationIssue[] | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isValidating, setIsValidating] = useState(false);
@@ -148,18 +160,32 @@ export function useDeployment() {
 
   // Initialize default manifest from API contract.
   useEffect(() => {
-    if (saved?.manifestJson) return;
+    if (saved?.manifestJson && !setup) return;
 
     let cancelled = false;
     async function bootstrapManifest(): Promise<void> {
       try {
-        const res = await initManifest();
-        if (!res.manifest || cancelled) return;
-        const json = JSON.stringify(res.manifest, null, 2);
+        const res = setup
+          ? await initManifest({ scenario_id: setup.scenario_id, domain: setup.domain })
+          : await initManifest();
+        if (cancelled) return;
+        if (!res.manifest || typeof res.manifest !== "object") throw new Error("Missing manifest");
+        const initial = setup ? { ...res.manifest, environment: setup.environment } : res.manifest;
+        checkWebsiteManifest(setup, initial as DeploymentManifest);
+        const json = JSON.stringify(initial, null, 2);
         setDefaultManifestJson(json);
         setManifestJson((prev) => (prev === DEFAULT_MANIFEST_JSON ? json : prev));
-      } catch {
-        // Keep local fallback defaults if API bootstrap fails.
+      } catch (error) {
+        if (cancelled || !setup) return;
+        if (error instanceof ApiError && error.status === 401) {
+          setSetupError("Sign in to Scenario to Cloud in your Vrooli workspace, then try again.");
+        } else if (error instanceof ApiError && error.status === 403) {
+          setSetupError("Your account needs permission to prepare websites in Scenario to Cloud.");
+        } else if (!saved?.manifestJson) {
+          setSetupError("Couldn’t prepare this website. Check the cloud service and selected domain.");
+        }
+      } finally {
+        if (!cancelled) setStarting(false);
       }
     }
 
@@ -167,7 +193,7 @@ export function useDeployment() {
     return () => {
       cancelled = true;
     };
-  }, [saved?.manifestJson]);
+  }, [saved?.manifestJson, setup]);
 
   // Wrapper to reset deployment state when bundle changes
   const setBundleArtifact = useCallback((artifact: BundleArtifact | null) => {
@@ -221,7 +247,7 @@ export function useDeployment() {
       }
 
       // Case 2: Cross-device - check if there's an in-progress deployment for this scenario
-      if (saved?.manifestJson && !saved?.deploymentId) {
+      if (!setup && saved?.manifestJson && !saved?.deploymentId) {
         try {
           const manifest = JSON.parse(saved.manifestJson) as DeploymentManifest;
           const scenarioId = manifest.scenario?.id;
@@ -283,7 +309,7 @@ export function useDeployment() {
 
       return newJson;
     });
-  }, [currentStepIndex, sshKeyPath, deploymentId, deploymentStatus]);
+  }, [currentStepIndex, sshKeyPath, deploymentId, deploymentStatus, saveDeployment]);
 
   // Undo last manifest change
   const undo = useCallback(() => {
@@ -304,7 +330,7 @@ export function useDeployment() {
       deploymentId,
       deploymentStatus,
     });
-  }, [manifestJson, currentStepIndex, sshKeyPath, deploymentId, deploymentStatus]);
+  }, [manifestJson, currentStepIndex, sshKeyPath, deploymentId, deploymentStatus, saveDeployment]);
 
   // Redo last undone change
   const redo = useCallback(() => {
@@ -325,7 +351,7 @@ export function useDeployment() {
       deploymentId,
       deploymentStatus,
     });
-  }, [manifestJson, currentStepIndex, sshKeyPath, deploymentId, deploymentStatus]);
+  }, [manifestJson, currentStepIndex, sshKeyPath, deploymentId, deploymentStatus, saveDeployment]);
 
   // Check if undo/redo is available (for UI state)
   const canUndo = historyRef.current.length > 0;
@@ -344,7 +370,7 @@ export function useDeployment() {
         deploymentStatus,
       });
     }
-  }, [manifestJson, sshKeyPath, deploymentId, deploymentStatus]);
+  }, [manifestJson, sshKeyPath, deploymentId, deploymentStatus, saveDeployment]);
 
   // Update SSH key path with persistence
   const updateSSHKeyPath = useCallback((keyPath: string | null) => {
@@ -358,7 +384,7 @@ export function useDeployment() {
       deploymentId,
       deploymentStatus,
     });
-  }, [manifestJson, currentStepIndex, deploymentId, deploymentStatus]);
+  }, [manifestJson, currentStepIndex, deploymentId, deploymentStatus, saveDeployment]);
 
   const goNext = useCallback(() => {
     goToStep(currentStepIndex + 1);
@@ -379,7 +405,9 @@ export function useDeployment() {
       if (!parsedManifest.ok) {
         throw new Error(`Invalid JSON: ${parsedManifest.error}`);
       }
+      checkWebsiteManifest(setup, parsedManifest.value);
       const res = await validateManifest(parsedManifest.value);
+      if (setup) setValidatedWebsite(res.valid ? parsedManifest.value : undefined);
       setValidationIssues(res.issues ?? []);
       // Store the normalized manifest for auto-fix functionality
       if (res.manifest) {
@@ -390,7 +418,7 @@ export function useDeployment() {
     } finally {
       setIsValidating(false);
     }
-  }, [parsedManifest]);
+  }, [parsedManifest, setup]);
 
   // Apply all auto-fixes by replacing manifest with normalized version
   const applyAllFixes = useCallback(() => {
@@ -409,7 +437,7 @@ export function useDeployment() {
       setValidationIssues(null);
       setNormalizedManifest(null);
     }
-  }, [normalizedManifest, currentStepIndex, sshKeyPath, deploymentId, deploymentStatus]);
+  }, [normalizedManifest, currentStepIndex, sshKeyPath, deploymentId, deploymentStatus, saveDeployment]);
 
   const build = useCallback(async () => {
     setBundleArtifact(null);
@@ -420,6 +448,7 @@ export function useDeployment() {
       if (!parsedManifest.ok) {
         throw new Error(`Invalid JSON: ${parsedManifest.error}`);
       }
+      checkWebsiteManifest(setup, parsedManifest.value);
       const res = await buildBundle(parsedManifest.value);
       setBundleArtifact(res.artifact);
     } catch (e) {
@@ -427,7 +456,7 @@ export function useDeployment() {
     } finally {
       setIsBuildingBundle(false);
     }
-  }, [parsedManifest, setBundleArtifact]);
+  }, [parsedManifest, setup, setBundleArtifact]);
 
   const runPreflight = useCallback(async () => {
     setPreflightPassed(null);
@@ -440,6 +469,7 @@ export function useDeployment() {
       if (!parsedManifest.ok) {
         throw new Error(`Invalid JSON: ${parsedManifest.error}`);
       }
+      checkWebsiteManifest(setup, parsedManifest.value);
       const res = await runPreflightApi(parsedManifest.value);
       setPreflightChecks(res.checks);
       setPreflightPassed(res.ok);
@@ -449,7 +479,7 @@ export function useDeployment() {
     } finally {
       setIsRunningPreflight(false);
     }
-  }, [parsedManifest]);
+  }, [parsedManifest, setup]);
 
   // Fetch secrets requirements for the current scenario
   const fetchSecrets = useCallback(async () => {
@@ -465,6 +495,7 @@ export function useDeployment() {
     setSecretsError(null);
 
     try {
+      checkWebsiteManifest(setup, parsedManifest.value);
       const res = await fetchSecretsManifest(
         scenarioId,
         "tier-4-saas", // Cloud deployments use tier-4
@@ -477,7 +508,7 @@ export function useDeployment() {
       setIsFetchingSecrets(false);
       setSecretsFetched(true);
     }
-  }, [parsedManifest]);
+  }, [parsedManifest, setup]);
 
   // Update a single provided secret
   const updateProvidedSecret = useCallback((key: string, value: string) => {
@@ -554,6 +585,7 @@ export function useDeployment() {
       if (!parsedManifest.ok) {
         throw new Error(`Invalid manifest: ${parsedManifest.error}`);
       }
+      checkWebsiteManifest(setup, parsedManifest.value);
       const createRes = await createDeployment(parsedManifest.value, {
         bundlePath: bundleArtifact?.path,
         bundleSha256: bundleArtifact?.sha256,
@@ -575,7 +607,7 @@ export function useDeployment() {
       setDeploymentError(e instanceof Error ? e.message : String(e));
       setDeploymentStatus("failed");
     }
-  }, [parsedManifest, manifestJson, currentStepIndex, sshKeyPath, bundleArtifact, mergedProvidedSecrets]);
+  }, [parsedManifest, manifestJson, currentStepIndex, sshKeyPath, bundleArtifact, mergedProvidedSecrets, setup, saveDeployment]);
 
   // Step 2: a durable operation was admitted for the reviewed plan.
   const onOperationAdmitted = useCallback(() => {
@@ -589,7 +621,7 @@ export function useDeployment() {
       deploymentId,
       deploymentStatus: "deploying",
     });
-  }, [manifestJson, currentStepIndex, sshKeyPath, deploymentId]);
+  }, [manifestJson, currentStepIndex, sshKeyPath, deploymentId, saveDeployment]);
 
   // Called when the attached operation reaches a terminal state.
   const onDeploymentComplete = useCallback((success: boolean, error?: string) => {
@@ -610,7 +642,7 @@ export function useDeployment() {
       deploymentId,
       deploymentStatus: newStatus,
     });
-  }, [manifestJson, currentStepIndex, sshKeyPath, deploymentId]);
+  }, [manifestJson, currentStepIndex, sshKeyPath, deploymentId, saveDeployment]);
 
   // Reset manifest to defaults (keeps current step)
   const resetManifestToDefaults = useCallback(() => {
@@ -630,7 +662,7 @@ export function useDeployment() {
       deploymentId,
       deploymentStatus,
     });
-  }, [manifestJson, defaultManifestJson, currentStepIndex, sshKeyPath, deploymentId, deploymentStatus]);
+  }, [manifestJson, defaultManifestJson, currentStepIndex, sshKeyPath, deploymentId, deploymentStatus, saveDeployment]);
 
   // Reset manifest but preserve scenario selection and auto-populate its ports
   const resetManifestWithScenario = useCallback((scenarioId: string, scenarioPorts: Record<string, number>) => {
@@ -663,7 +695,7 @@ export function useDeployment() {
       deploymentId,
       deploymentStatus,
     });
-  }, [manifestJson, defaultManifestJson, currentStepIndex, sshKeyPath, deploymentId, deploymentStatus]);
+  }, [manifestJson, defaultManifestJson, currentStepIndex, sshKeyPath, deploymentId, deploymentStatus, saveDeployment]);
 
   // Full reset (returns to step 0, clears everything)
   const reset = useCallback(() => {
@@ -691,7 +723,7 @@ export function useDeployment() {
     setDeploymentId(null);
     setSSHKeyPath(null);
     setSSHConnectionStatus("untested");
-  }, [defaultManifestJson]);
+  }, [defaultManifestJson, clearSavedDeployment, setBundleArtifact]);
 
   // Computed state
   const canProceed = useMemo(() => {
@@ -707,6 +739,8 @@ export function useDeployment() {
           return false;
         }
 
+        const server = parsedManifest.value.target?.vps?.host?.trim();
+        if (setup && (validatedWebsite !== parsedManifest.value || !server || server === "203.0.113.10")) return false;
         if (
           REQUIRE_SSH_SUCCESS_FOR_MANIFEST &&
           parsedManifest.value.target?.vps?.host
@@ -717,7 +751,7 @@ export function useDeployment() {
         return true;
       case "secrets":
         // Must have completed fetch attempt
-        if (!secretsFetched) return false;
+        if (!secretsFetched || (setup && secretsError)) return false;
         // Validate custom secrets if any are defined
         if (customSecrets.length > 0 && !customSecretsValidation.isValid) return false;
         // If no secrets manifest (null response), no secrets required - can proceed
@@ -740,11 +774,12 @@ export function useDeployment() {
       default:
         return false;
     }
-  }, [currentStep.id, parsedManifest, validationIssues, secretsFetched, secretsManifest, providedSecrets, bundleArtifact, preflightPassed, preflightOverride, preflightChecks, deploymentStatus, sshConnectionStatus]);
+  }, [currentStep.id, setup, validatedWebsite, secretsError, parsedManifest, validationIssues, secretsFetched, secretsManifest, providedSecrets, bundleArtifact, preflightPassed, preflightOverride, preflightChecks, deploymentStatus, sshConnectionStatus, customSecrets.length, customSecretsValidation.isValid]);
 
   const hasSavedProgress = saved !== null && saved.manifestJson !== defaultManifestJson;
 
   return {
+    setup, starting, setupError,
     // Navigation
     currentStepIndex,
     currentStep,

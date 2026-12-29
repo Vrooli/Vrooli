@@ -47,7 +47,11 @@ export function createSecureDesktopSchemeHandler(rawRuntimeURL: string, fetcher:
             return new Response("Unknown desktop resource", { status: 404 });
         }
 
-        const destination = new URL(`${source.pathname}${source.search}`, runtime.origin);
+        // A path beginning with two slashes must remain a path. Resolving
+        // it as a relative URL could replace the trusted sidecar authority.
+        const destination = new URL(runtime.origin);
+        destination.pathname = source.pathname;
+        destination.search = source.search;
         const initial = new Request(destination, request);
         const headers = new Headers(initial.headers);
         // The main-process fetch is outside Chromium's renderer origin checks.

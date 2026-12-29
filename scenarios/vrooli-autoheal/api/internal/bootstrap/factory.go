@@ -247,6 +247,8 @@ func (f *DefaultCheckFactory) CreateVrooliChecks(caps *platform.Capabilities) []
 		// import change that strands consumer go.sum files is invisible until
 		// something fails to start -- and by then every restart is destructive.
 		vrooli.NewRepoModulesCheck(),
+		// Page servers that pass devices in the network off as this computer.
+		vrooli.NewRelayedCallerCheck(),
 	}
 
 	// Resource checks. Names that are not resources in this repository are

@@ -67,13 +67,16 @@ func (j Job) trimmed() Job {
 // granted execution scopes that authorize what it may run, and whether it is
 // revoked. The handler adapter projects a registry node down to this.
 type TargetNode struct {
-	ID             string
-	Kind           string
-	OS             string
-	Arch           string
-	Scopes         []string
-	Revoked        bool
-	DeploymentTier string
+	ID                   string
+	EnrollmentKeyDigest  string
+	EnrollmentGeneration int64
+	Revision             string
+	Kind                 string
+	OS                   string
+	Arch                 string
+	Scopes               []string
+	Revoked              bool
+	DeploymentTier       string
 }
 
 // Decision is the result of a dispatch: the created run id (empty on a dry-run),
@@ -145,10 +148,14 @@ func catalogUnavailable(err error) error {
 // DispatchInput is what Service.Dispatch accepts: the owner actor (for audit),
 // the typed job, and whether this is a dry-run (X-Dry-Run).
 type DispatchInput struct {
-	Actor  string
-	Job    Job
-	DryRun bool
+	Actor string
+	// CaseScope is set only by the handler from a verified service identity.
+	CaseScope string
+	Job       Job
+	DryRun    bool
 }
+
+var ErrCaseDenied = errors.New("service is not authorized for this case")
 
 // DeviceLeaseStore is the bridge-side authorization record for a device
 // scoped dispatch. Device-control remains authoritative for lease lifecycle

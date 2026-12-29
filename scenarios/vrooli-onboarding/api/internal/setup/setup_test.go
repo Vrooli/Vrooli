@@ -83,12 +83,13 @@ type house struct {
 	person    string
 	quiet     []QuietTime
 	heavy     string
+	asks      string
 }
 
 func newHouse() *house {
 	return &house{
 		clock: &clock{jobs: map[string]controlplane.Job{}}, copies: &copies{plans: []CopyPlan{{ID: "nightly", On: true, Places: []string{"the USB disk"}}}},
-		role: "code.default.claude", person: "osuser:1000", heavy: "off",
+		role: "code.default.claude", person: "osuser:1000", heavy: "off", asks: "off",
 	}
 }
 
@@ -109,6 +110,10 @@ func (h *house) rules() Rules {
 			Rule: "heavy-jobs", Value: func(context.Context) (string, error) { return h.heavy, nil },
 			Store: func(_ context.Context, value string) error { h.heavy = value; return nil },
 		},
+		"ask-before-paying": Setting{
+			Rule: "ask-before-paying", Value: func(context.Context) (string, error) { return h.asks, nil },
+			Store: func(_ context.Context, value string) error { h.asks = value; return nil },
+		},
 		"quiet": Quiet{Times: func(context.Context) ([]QuietTime, error) { return h.quiet, nil }, Page: page},
 		"trust": Trust{Posture: func(context.Context) (string, error) { return "personal", nil }},
 	}
@@ -127,7 +132,7 @@ func said(rules Rules) string {
 
 func TestTheParagraphSaysHowThisComputerIs(t *testing.T) {
 	h := newHouse()
-	want := "Vrooli stays on, also when I close it. My apps are updated when I say so. If an update breaks an app, the old one comes back by itself. A copy goes to the USB disk. Jobs are done by Claude Code. Heavy jobs wait until nothing else needs this computer. They may come from me. Alerts go to the owner of this computer. They may ring at any time. Only I can get in."
+	want := "Vrooli stays on, also when I close it. My apps are updated when I say so. If an update breaks an app, the old one comes back by itself. A copy goes to the USB disk. Jobs are done by Claude Code. My coding agents don't have to ask me before they pay for something. Heavy jobs wait until nothing else needs this computer. They may come from me. Alerts go to the owner of this computer. They may ring at any time. Vrooli is set up for personal use."
 	if got := said(h.rules()); got != want {
 		t.Errorf("it reads\n%s\nand should read\n%s", got, want)
 	}
@@ -135,7 +140,7 @@ func TestTheParagraphSaysHowThisComputerIs(t *testing.T) {
 
 // Whatever this computer can follow, what is left reads as whole sentences.
 func TestTheParagraphReadsWellWithAnyRulesMissing(t *testing.T) {
-	ids := []string{"stays-on", "updates", "copy", "work", "alerts", "quiet", "trust", "heavy-jobs"}
+	ids := []string{"stays-on", "updates", "copy", "work", "alerts", "quiet", "trust", "heavy-jobs", "ask-before-paying"}
 	h := newHouse()
 	for mask := range 1 << len(ids) {
 		rules := h.rules()
@@ -198,6 +203,36 @@ func TestARuleWithoutItsOwnerIsLeftOut(t *testing.T) {
 	}
 }
 
+// Whether agents ask before they pay is never passed over in silence, and never
+// guessed.
+func TestWhatIsNotKnownAboutPayingIsSaid(t *testing.T) {
+	h := newHouse()
+	rules := h.rules()
+	for name, provider := range map[string]Provider{
+		"silent": Setting{Rule: "ask-before-paying", Value: func(context.Context) (string, error) { return "", errAway }},
+		"odd":    Setting{Rule: "ask-before-paying", Value: func(context.Context) (string, error) { return "maybe", nil }},
+		"broken": broken{},
+	} {
+		rules["ask-before-paying"] = provider
+		if got := said(rules); !strings.Contains(got, "It is not known whether my coding agents ask me before they pay for something.") {
+			t.Errorf("%s: it reads %q", name, got)
+		}
+		if change, err := rules.Plan(context.Background(), "ask-before-paying", "on"); err != nil || change.Blocked == "" {
+			t.Errorf("%s: a change is planned: %+v, %v", name, change, err)
+		}
+		if service, _ := newService(h); service != nil {
+			service.Rules = rules
+			if exported, err := service.Export(context.Background()); err != nil || exported.GetRules()["ask-before-paying"] != "" || len(exported.GetRules()) == 0 {
+				t.Errorf("%s: it is handed on: %v, %v", name, exported, err)
+			}
+		}
+	}
+	rules["ask-before-paying"] = Setting{Rule: "ask-before-paying"}
+	if got := said(rules); strings.Contains(got, "before they pay") {
+		t.Errorf("nothing follows it, and it is said: %q", got)
+	}
+}
+
 type stuck struct{}
 
 func (stuck) Read(context.Context) (State, error) { select {} }
@@ -225,6 +260,7 @@ func TestEveryRuleThatCanBeChangedIsChanged(t *testing.T) {
 		{"updates", "nightly", "Your apps are updated every night at 04:00.", "every night at 04:00"},
 		{"alerts", "osuser:1000", "Alerts go to osuser:1000.", "me"},
 		{"heavy-jobs", "on", "Heavy jobs may come from me and my coding agents.", "me and my coding agents"},
+		{"ask-before-paying", "on", "Your coding agents ask you before they pay for something.", "My coding agents ask me before they pay for something"},
 	} {
 		h := newHouse()
 		rules := h.rules()
@@ -271,6 +307,26 @@ func TestUpdatesAreAJobOnTheClock(t *testing.T) {
 	}
 }
 
+func TestTemporaryPaymentPauseIsNotAPermanentSwitch(t *testing.T) {
+	h := newHouse()
+	h.asks = "paused"
+	s, _ := newService(h)
+	rule, err := s.Rules.readOne(t.Context(), "ask-before-paying")
+	if err != nil || rule.Value != "" || !strings.Contains(rule.Label, "paused") || len(rule.Answers) != 2 {
+		t.Fatalf("payment pause: %+v, %v", rule, err)
+	}
+	exported, err := s.Export(t.Context())
+	if _, ok := exported.GetRules()["ask-before-paying"]; ok || err != nil {
+		t.Fatalf("pause exported: %v, %v", exported, err)
+	}
+	for _, value := range []string{"on", "off"} {
+		change, err := s.Rules.Plan(t.Context(), "ask-before-paying", value)
+		if err != nil || change.Sentence == "" || change.Before != "" {
+			t.Errorf("pause cannot be restored as a permanent switch: %+v, %v", change, err)
+		}
+	}
+}
+
 func TestATimeThatWasSetElsewhereIsKept(t *testing.T) {
 	h := newHouse()
 	id := WordsFor("updates").Job.ID
@@ -309,6 +365,10 @@ func TestWhoDoesTheWorkIsChangedInItsApp(t *testing.T) {
 	}
 	if err := rules.Set(context.Background(), "work", "codex"); err == nil {
 		t.Error("it is changed from here")
+	}
+	h.role = "code.default"
+	if state, err := h.rules().readOne(t.Context(), "work"); err != nil || state.Label != "Codex once it is ready" {
+		t.Errorf("signed-out agent was offered as ready: %+v, %v", state, err)
 	}
 }
 
@@ -393,7 +453,7 @@ func (c *computer) PlanChange(_ context.Context, wishes []*libraryv1.Wish) (*lib
 }
 
 func app(id string, shelf libraryv1.Shelf, mode libraryv1.Mode) *libraryv1.App {
-	return &libraryv1.App{Id: id, Name: strings.ToUpper(id), Shelf: shelf, Mode: mode}
+	return &libraryv1.App{Id: id, Name: strings.ToUpper(id), Shelf: shelf, Mode: mode, HasScreen: true}
 }
 
 func newService(h *house, apps ...*libraryv1.App) (*Service, *computer) {
@@ -463,6 +523,12 @@ func TestEveryRuleIsShownOnce(t *testing.T) {
 }
 
 func TestWhatCouldNotBeSeenIsSaid(t *testing.T) {
+	for _, helpers := range [][]Helper{nil, {}} {
+		list := findings(Seen{}, helpers)
+		if last := list[len(list)-1]; last.GetId() != "helpers" || last.GetKnown() != (helpers != nil) {
+			t.Errorf("missing or empty list: %v", last)
+		}
+	}
 	helper := []Helper{{ID: "grok", Name: "Grok", Here: true}, {ID: "away", Name: "Away", Missing: "It is not on this computer yet."}}
 	list := findings(Seen{}, helper)
 	known := map[string]bool{}
@@ -529,12 +595,24 @@ func TestASetupBecomesWishesInOneOrder(t *testing.T) {
 		if _, err := service.Plan(context.Background(), setup); err != nil {
 			t.Fatal(err)
 		}
-		if got, want := words(list.wishes), "alpha=ALWAYS_ON, web-console=ALWAYS_ON, zeta=WHEN_NEEDED, rule alerts=owner, rule updates=sundays"; got != want {
+		if got, want := words(list.wishes), "alpha=ALWAYS_ON, audio-tools=WHEN_NEEDED, web-console=ALWAYS_ON, zeta=WHEN_NEEDED, rule alerts=owner, rule updates=sundays"; got != want {
 			t.Fatalf("it asks for %s, want %s", got, want)
 		}
 	}
 	if _, err := service.Plan(context.Background(), &setupv1.Setup{Wants: []string{"fly"}}); !errors.Is(err, ErrUnknownWant) {
 		t.Errorf("an unknown wish gives %v", err)
+	}
+}
+
+func TestRepeatingAWishLetsTheLibraryFinishAStoppedApp(t *testing.T) {
+	selected := app("web-console", yoursShelf, alwaysOn)
+	selected.State = libraryv1.AppState_APP_STATE_STOPPED
+	service, list := newService(newHouse(), selected)
+	if _, err := service.Plan(t.Context(), &setupv1.Setup{Wants: []string{"fix-code"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := words(list.wishes); got != "web-console=ALWAYS_ON" {
+		t.Fatalf("saved mode hid an incomplete start: %q", got)
 	}
 }
 
@@ -560,7 +638,7 @@ func TestAnExportHoldsNothingAboutAPerson(t *testing.T) {
 		t.Errorf("the apps are %v", setup.GetApps())
 	}
 	// Who does the work is kept by another app, so it is not ours to hand on.
-	if want := map[string]string{"updates": "ask", "heavy-jobs": "off"}; !maps.Equal(setup.GetRules(), want) {
+	if want := map[string]string{"updates": "ask", "heavy-jobs": "off", "ask-before-paying": "off"}; !maps.Equal(setup.GetRules(), want) {
 		t.Errorf("the rules are %v, want %v", setup.GetRules(), want)
 	}
 	if strings.Contains(setup.String(), "1000") {
@@ -596,12 +674,13 @@ func TestRecoveryIsSaidOnlyAfterAPracticeThatWorked(t *testing.T) {
 	}{
 		"no app":            {nil, false, "The app that keeps your copies does not answer, so we cannot say whether there is one.", false, false},
 		"silent":            {&copies{err: errAway}, false, "The app that keeps your copies does not answer, so we cannot say whether there is one.", false, false},
-		"no copy":           {&copies{}, true, "No copy is made. If this computer breaks, everything on it is lost.", false, false},
-		"plan is off":       {&copies{plans: []CopyPlan{{Places: []string{"disk"}}}}, true, "No copy is made. If this computer breaks, everything on it is lost.", false, false},
+		"no copy":           {&copies{}, true, "No automatic backup is scheduled to a known destination.", false, false},
+		"plan is off":       {&copies{plans: []CopyPlan{{Places: []string{"disk"}}}}, true, "No automatic backup is scheduled to a known destination.", false, false},
 		"never finished":    {&copies{plans: []CopyPlan{{On: true, Places: []string{"disk"}}}}, true, "No copy was finished yet.", false, false},
 		"never practised":   {&copies{plans: []CopyPlan{{On: true, Places: []string{"disk"}}}, health: CopyHealth{LastAt: now}}, true, "", false, false},
 		"practised":         {&copies{plans: []CopyPlan{{On: true, Places: []string{"disk"}}}, health: CopyHealth{LastAt: now}, practices: []Practice{good, {Running: true}}}, true, "", true, true},
 		"failed after that": {&copies{plans: []CopyPlan{{On: true, Places: []string{"disk"}}}, health: CopyHealth{LastAt: now}, practices: []Practice{good, bad}}, true, "The last practice did not work.", true, false},
+		"partial backup":    {&copies{plans: []CopyPlan{{On: true, Places: []string{"disk"}}}, health: CopyHealth{LastAt: now, Failed: true}, practices: []Practice{good}}, true, "A recent backup run failed for some or all of its items. Check the copies before relying on them.", true, false},
 		"late":              {&copies{plans: []CopyPlan{{On: true, Places: []string{"disk"}}}, health: CopyHealth{LastAt: now, Late: 2}}, true, "Not everything was copied in time.", false, false},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -683,5 +762,55 @@ func TestLeavingSaysWhatGoesWhatStaysAndWhatCannotBeUndone(t *testing.T) {
 	service.Leaving = goodbye{err: errAway}
 	if answer, err := service.GetLeaving(context.Background()); err != nil || len(answer.GetCannotUndo()) != 1 {
 		t.Errorf("without the checks it says %v, %v", answer, err)
+	}
+}
+
+func TestWishesRequireAScreenAndJobServices(t *testing.T) {
+	target := wants[0]
+	here := app(target.App, offeredHere, 0)
+	service, list := newService(newHouse(), here)
+	service.JobApps = func(id string) []string {
+		if id == target.App {
+			return []string{"copy-service"}
+		}
+		return nil
+	}
+	read := func() *setupv1.Want {
+		all, err := service.Wants(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return all[0]
+	}
+	if want := read(); want.Available || !strings.Contains(want.WhyNot, "copy-service") {
+		t.Errorf("no copy service: %v", want)
+	}
+	list.apps = append(list.apps, app("copy-service", yoursShelf, alwaysOn))
+	here.HasScreen = false
+	if want := read(); want.Available || !strings.Contains(want.WhyNot, "screen") {
+		t.Errorf("no screen: %v", want)
+	}
+	here.HasScreen = true
+	if !read().Available {
+		t.Fatal("now both are available")
+	}
+	if _, err := service.Plan(t.Context(), &setupv1.Setup{Wants: []string{target.ID}}); err != nil || len(list.wishes) != 1 {
+		t.Fatalf("the existing service must stay on: %v, %v", list.wishes, err)
+	}
+}
+
+func TestChoosingAnExistingHelperActuallyGivesItARoom(t *testing.T) {
+	at := slices.IndexFunc(wants, func(w wantData) bool { return !w.StaysOn })
+	service, list := newService(newHouse(), app(wants[at].App, libraryv1.Shelf_SHELF_HELPER, whenNeeded))
+	_, err := service.Plan(t.Context(), &setupv1.Setup{Wants: []string{wants[at].ID}})
+	if err != nil || len(list.wishes) != 1 || list.wishes[0].GetAddApp().GetAppId() != wants[at].App {
+		t.Fatalf("a chosen helper needs a room: %v, %v", list.wishes, err)
+	}
+}
+
+func TestRefusedSiteListNeverPromisesDownloads(t *testing.T) {
+	got := siteFinding(&libraryv1.SiteStatus{Reachable: true, RefusedReason: "Signature check failed."})
+	if !strings.Contains(got.Detail, "Signature check failed") || strings.Contains(got.Detail, "can be added") {
+		t.Fatal(got)
 	}
 }

@@ -94,6 +94,8 @@ type Bridge interface {
 	SetLevel(ctx context.Context, id string, level computersv1.Level) error
 	Forget(ctx context.Context, id string) error
 	Restart(ctx context.Context, id string) error
+	// CanDiscover means this bridge can find computers and ask to join them.
+	CanDiscover() bool
 	Nearby(ctx context.Context) ([]*computersv1.Nearby, error)
 	Ask(ctx context.Context, nearby string, use computersv1.JoinUse) (*computersv1.AskToJoinResponse, error)
 	Asked(ctx context.Context, id string) (*computersv1.GetAskResponse, error)
@@ -223,6 +225,7 @@ func (s *Service) List(ctx context.Context) (*computersv1.ListComputersResponse,
 
 	var questions sync.WaitGroup
 	if answer.Unavailable == "" {
+		answer.CanDiscover = s.Bridge.CanDiscover()
 		questions.Go(func() { s.hearQuestions(ctx, joined) })
 	}
 	mine, theirs := s.hear(ctx, joined)
@@ -447,14 +450,13 @@ func sameName(typed, name string) bool {
 	return strings.TrimSpace(typed) != "" && strings.EqualFold(strings.TrimSpace(typed), strings.TrimSpace(name))
 }
 
-// Answer lets a computer in, or turns it away. Joining is the one yes: without a
-// limit, everything can be done there from here.
+// Answer requires the person's choice. Bridge treats an empty grant as full access.
 func (s *Service) Answer(ctx context.Context, id string, yes bool, level computersv1.Level) (string, error) {
 	if !yes {
 		return s.Bridge.Answer(ctx, id, computersv1.Level_LEVEL_UNSPECIFIED)
 	}
-	if level == computersv1.Level_LEVEL_UNSPECIFIED {
-		level = computersv1.Level_LEVEL_ANYTHING
+	if level < computersv1.Level_LEVEL_LOOK_ONLY || level > computersv1.Level_LEVEL_ANYTHING {
+		return "", no(NotNow, "Choose what this computer may do before you let the other one join.")
 	}
 	return s.Bridge.Answer(ctx, id, level)
 }

@@ -352,7 +352,7 @@ func TestEmbeddedPeerProjectionRecursesAndHonorsIncludeUI(t *testing.T) {
 	if got := ids["nested--api"].Env["UI_PORT"]; got != "${nested--ui.ui}" {
 		t.Fatalf("shared owner API UI_PORT = %q, want its included UI port", got)
 	}
-	peers := derivePeers(cfg, nodes)
+	peers := derivePeers(cfg, nodes, nodeChildren)
 	if len(peers) != 3 {
 		t.Fatalf("recursive peer metadata = %#v", peers)
 	}
@@ -387,7 +387,9 @@ func TestFreshDesktopBundlesAllocateDefaultProfilePorts(t *testing.T) {
 			for _, service := range contract.Services {
 				serviceIDs = append(serviceIDs, service.ID)
 			}
-			want := []string{"api", "ui", "ai-gateway--api", "audio-tools--api"}
+			want := []string{"api", "ui", "agent-manager--api", "ai-gateway--api", "audio-tools--api",
+				"device-control--api", "device-control--desktop-helper", "device-control--playwright-driver", "device-control--ui",
+				"workflow-health--api", "tunnel-manager--api", "tunnel-manager--ui"}
 			if scenario == "audio-tools" {
 				want = []string{"api", "ui"}
 			}
@@ -396,6 +398,14 @@ func TestFreshDesktopBundlesAllocateDefaultProfilePorts(t *testing.T) {
 			}
 			if err := runtimeManifest.ValidateFeatureExports(contract.Features, contract.Services); err != nil {
 				t.Fatal(err)
+			}
+			for _, peer := range contract.Peers {
+				if peer.Scenario == scenario {
+					t.Fatal("bundle lists its own root as a peer")
+				}
+				if peer.Scenario == "audio-tools" && peer.BundlePolicy != "embed" {
+					t.Fatal("discovery from another owner downgraded a root embed")
+				}
 			}
 			if err := runtimeManifest.ValidatePeerFeatureExports(contract.Peers, contract.Services); err != nil {
 				t.Fatal(err)
@@ -421,12 +431,24 @@ func TestFreshDesktopBundlesAllocateDefaultProfilePorts(t *testing.T) {
 						t.Errorf("%s API_PORT = %q, want its allocated port %d (%v)", service.ID, builtEnv["API_PORT"], allocated, err)
 					}
 				}
-				if service.ID == "audio-tools--api" || service.ID == "ai-gateway--api" {
+				if service.ID == "device-control--api" && builtEnv["PLAYWRIGHT_DRIVER_SCRIPT"] != "dist/server.js" {
+					t.Errorf("wrong standalone driver path %q", builtEnv["PLAYWRIGHT_DRIVER_SCRIPT"])
+				}
+				if service.ID == "device-control--playwright-driver" {
+					metrics, err := allocator.Resolve(service.ID, "playwright_driver_metrics")
+					if err != nil || builtEnv["METRICS_PORT"] != strconv.Itoa(metrics) || builtEnv["PLAYWRIGHT_DRIVER_PORT"] == builtEnv["METRICS_PORT"] {
+						t.Errorf("metrics port %q, want its distinct allocation %d (%v)", builtEnv["METRICS_PORT"], metrics, err)
+					}
+				}
+				switch service.ID {
+				case "audio-tools--api", "ai-gateway--api", "agent-manager--api", "workflow-health--api":
 					if _, ok := builtEnv["UI_PORT"]; ok {
 						t.Errorf("%s received a UI port although its peer declaration excludes the UI", service.ID)
 					}
-				} else if builtEnv["UI_PORT"] == "" {
-					t.Errorf("%s lost its owner UI port", service.ID)
+				case "api", "ui", "device-control--api", "device-control--ui", "tunnel-manager--api", "tunnel-manager--ui":
+					if builtEnv["UI_PORT"] == "" {
+						t.Errorf("%s lost its owner UI port", service.ID)
+					}
 				}
 			}
 		})
@@ -461,7 +483,7 @@ func TestPeerCarriesDeclaredVersionRange(t *testing.T) {
 	cfg := &types.Manifest{Dependencies: scenariomodel.Dependencies{Scenarios: map[string]scenariomodel.Dependency{
 		"landing-page-business-suite": {BundlePolicy: "discover", VersionRange: ">=1.0.0"},
 	}}}
-	peers := derivePeers(cfg)
+	peers := derivePeers(cfg, nil, nodeChildren)
 	if len(peers) != 1 || peers[0].VersionRange != ">=1.0.0" {
 		t.Fatalf("peer projection = %#v", peers)
 	}
@@ -486,7 +508,7 @@ func TestDerivePeersDoesNotFlattenDiscoveredOwnerDependencies(t *testing.T) {
 	peers := derivePeers(cfg, []types.DeploymentDependencyNode{{
 		Name: "runtime", Type: "scenario", Path: runtimePath,
 		Children: []types.DeploymentDependencyNode{{Name: "embedded-feature-owner", Type: "scenario", Path: ownerPath}},
-	}})
+	}}, nodeChildren)
 	if len(peers) != 1 || peers[0].Scenario != "runtime" || len(peers[0].Features) != 0 {
 		t.Fatalf("discovered owner leaked a descendant peer into the root bundle: %#v", peers)
 	}
@@ -683,7 +705,14 @@ func TestOwnerDesktopFeaturesExportFromSource(t *testing.T) {
 			}
 			skeleton := buildDesktopBundleSkeleton(owner, root, cfg, nil)
 			declaration, ok := skeleton.Features[feature]
-			if !ok || len(skeleton.Features) != 1 || declaration.OwnerVersion != "0.0.1" || declaration.Service != "api" || declaration.Port != "api" {
+			want := 1
+			if owner == "agent-manager" {
+				want = 2
+				if skeleton.Features["agent-runs"] != declaration {
+					t.Errorf("agent-runs export mismatch: %+v", skeleton.Features)
+				}
+			}
+			if !ok || len(skeleton.Features) != want || declaration.OwnerVersion != "0.0.1" || declaration.Service != "api" || declaration.Port != "api" {
 				t.Fatalf("source declaration lost: %#v", skeleton.Features)
 			}
 			encoded, err := json.Marshal(skeleton)

@@ -14,11 +14,11 @@ const (
 	tooOld = 5 * time.Minute
 )
 
-// SharedMeter keeps the last measurement and takes the next one in the
-// background, so that no answer waits for it. Nothing is measured while nobody
-// looks.
+// SharedMeter reads the native host counters before the first plan. Process
+// accounting can be slow or unavailable, so it runs separately in the background.
 type SharedMeter struct {
 	Measure func(context.Context) (Reading, error)
+	Units   func(context.Context) ([]Unit, error)
 	Now     func() time.Time
 
 	mu        sync.Mutex
@@ -26,28 +26,42 @@ type SharedMeter struct {
 	measuring bool
 }
 
-// Latest returns the last measurement, unless it is too old to be true.
+// Latest never waits for the process list. A fresh host reading is enough to
+// check whether a required part fits on this computer.
 func (m *SharedMeter) Latest() (Reading, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	age := m.Now().Sub(m.last.At)
-	if age > measureEvery && !m.measuring {
-		m.measuring = true
-		go m.measure()
+	current := !m.last.At.IsZero() && age < tooOld
+	if m.measuring || current && age <= measureEvery {
+		return m.last, current
 	}
-	return m.last, age < tooOld
+	reading, err := m.Measure(context.Background())
+	if err != nil {
+		slog.Warn("memory was not measured", "error", err)
+		return m.last, current
+	}
+	if !current || m.Units == nil || m.last.TotalBytes != reading.TotalBytes {
+		m.last = reading
+	}
+	if m.Units != nil {
+		m.measuring = true
+		go m.measureUnits(reading)
+	}
+	return m.last, true
 }
 
-func (m *SharedMeter) measure() {
+func (m *SharedMeter) measureUnits(reading Reading) {
 	ctx, cancel := context.WithTimeout(context.Background(), measureTimeout)
 	defer cancel()
-	reading, err := m.Measure(ctx)
+	units, err := m.Units(ctx)
+	if err != nil {
+		slog.Debug("process memory was not measured", "error", err)
+	} else {
+		reading.Units = units
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.measuring = false
-	if err != nil {
-		slog.Default().Warn("memory was not measured", "error", err)
-		return
-	}
 	m.last = reading
 }

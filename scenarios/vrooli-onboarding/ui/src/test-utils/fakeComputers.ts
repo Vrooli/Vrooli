@@ -3,7 +3,7 @@ import { type Timestamp, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import {
   AskState, type ComputerCard, ComputerCardSchema, ComputersService, MovingService, type JoinUse, type Knock, KnockSchema, Level, Presence, type RentalSchema, type Waiting, WaitingSchema,
-  BringState,
+  BringState, type CreateInviteResponseSchema,
 } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
 import { Light, type WorldSchema } from "@vrooli/proto-types/vrooli-onboarding/v1/house/house_pb";
 import { ChangeKind, StepState, type Wish } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
@@ -34,6 +34,7 @@ export interface FakeComputersOptions {
   others?: OtherComputer[];
   /** Garage PC stands at the door. */
   knocks?: boolean;
+  words?: string[];
   /** Computers this one could join. */
   nearby?: string[];
   /** What somebody there answers. Nobody does, unless told otherwise. */
@@ -41,8 +42,8 @@ export interface FakeComputersOptions {
   /** Phones that get alerts, and how many hours ago each was last used, when somebody can say. */
   phones?: { name: string; used?: number }[];
   unavailable?: string;
-  /** The line to run there, for the one system it can be made for. It does not run out. */
-  oneLine?: { command?: string; windowsCommand?: string };
+  /** Explicit responses include old servers that omit the setup details. */
+  oneLine?: MessageInitShape<typeof CreateInviteResponseSchema>;
   costsUnknown?: string;
   /** The app does not work there. */
   moveFails?: boolean;
@@ -89,7 +90,7 @@ export class FakeComputers {
       canRestart: asleep === undefined && level === Level.ANYTHING,
     }));
     this.cards = [create(ComputerCardSchema, { target: "local", name: here.name, os: "Windows 11", vrooli: "Up to date", presence: Presence.HERE, level: Level.ANYTHING, hasHouse: true }), ...others];
-    this.knocks = options.knocks ? [create(KnockSchema, { id: "knock-1", name: "Garage PC", os: "Linux", words: WORDS, expiresAt: at(0.2) })] : [];
+    this.knocks = options.knocks ? [create(KnockSchema, { id: "knock-1", name: "Garage PC", os: "Windows", words: options.words ?? WORDS, keyFingerprint: "2b4c10a7", expiresAt: at(0.2) })] : [];
   }
 
   private readonly say: (wishes: Wish[]) => string;
@@ -133,10 +134,14 @@ export class FakeComputers {
     });
     router.service(ComputersService, {
       listComputers: () => ({
+        canDiscover: options.nearby !== undefined && !options.unavailable,
         computers: this.cards.map((card) => create(ComputerCardSchema, { ...card, appCount: card.target === "local" ? this.count() : card.appCount, waitingCount: this.waiting.filter((one) => one.target === card.target).length })),
         phones: options.phones?.map(({ name, used }) => ({ name, lastUsedAt: used === undefined ? undefined : at(-used) })), unavailable: options.unavailable, costsUnknown: options.costsUnknown,
       }),
-      createInvite: () => options.oneLine ?? ({ command: "vrooli bridge join --invite made-up-invite", windowsCommand: "vrooli.exe bridge join --invite made-up-invite", expiresAt: at(0.25) }),
+      createInvite: () => options.oneLine ?? ({
+        releaseVersion: "v1.2.3", controlPlaneUrl: "https://studio.example.test", installBaseUrl: "https://releases.example.test/v1.2.3/install", profile: "minimal", limit: "look-only",
+        command: "bridge-node.sh --profile 'minimal' --limit 'look-only'", windowsCommand: "bridge-node.ps1 -Profile 'minimal' -Version 'v1.2.3' -Limit 'look-only'",
+      }),
       listKnocks: () => ({ knocks: this.knocks }),
       answerKnock: ({ id, yes, level }) => {
         const knock = this.knocks.find((one) => one.id === id);

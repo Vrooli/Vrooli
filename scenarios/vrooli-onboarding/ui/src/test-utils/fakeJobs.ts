@@ -5,13 +5,15 @@ import { ChecksSchema, Decision, FirstJobService, type GetJobRunResponse, GetJob
 
 export interface FakeJobsOptions {
   /** How the ready-made job goes: something to fix, nothing to fix, or the helper gives up. */
-  job?: "fixes" | "nothing" | "fails";
+  job?: "fixes" | "nothing" | "fails" | "legacy" | "changed";
   /** Nothing on this computer to work on. */
   noProject?: boolean;
   /** Lines of work it shows before it is done. All at once unless told otherwise. */
   linesPerLook?: number;
   /** Every coding agent is signed out. */
   signedOut?: boolean;
+  /** The first available helper bills by usage. */
+  metered?: boolean;
   /** The app that did the work wants the yes on its own page. */
   yesElsewhere?: boolean;
   /** The job runs every night already. */
@@ -25,6 +27,7 @@ const FILES = [
   { path: "stock/check.ts", linesAdded: 3, linesRemoved: 0, diff: "diff --git a/stock/check.ts b/stock/check.ts\n--- a/stock/check.ts\n+++ b/stock/check.ts\n@@ -8,2 +8,5 @@ export function check(sku: string, quantity: number) {\n+  if (stock[sku] < quantity) {\n+    throw new SoldOut(sku);\n+  }\n   return true;\n }\n" },
 ];
 const OUT = "You are signed out of it.";
+const METERED = "You pay for each token used.";
 const RULES = [
   { id: "project", question: "Which project?", value: "/home/me/acme-shop", label: "acme-shop", choices: [
     { value: "/home/me/acme-shop", label: "acme-shop", detail: "Changed today.", available: true },
@@ -91,6 +94,10 @@ export class FakeJobs {
     }
     const { files } = create(GetJobRunResponseSchema, { files: FILES });
     Object.assign(run, { files, canKeep: true, before: create(ChecksSchema, { passed: 211, failed: 3 }), after: create(ChecksSchema, { passed: 214 }), summary: "Before: 3 of 214 tests fail. Now: All 214 tests pass." });
+    if (job === "legacy") {
+      run.canKeep = false;
+      run.nextAction = "This older review cannot confirm the exact changes.";
+    }
   }
 
   private lines = (from: number, to: number) => create(GetJobRunResponseSchema, { work: WORK.slice(from, to).map((text) => ({ text, at: this.ago(0) })) }).work;
@@ -99,10 +106,15 @@ export class FakeJobs {
     router.service(FirstJobService, {
       getJobForm: ({ appId }) => (appId !== this.appId ? {} : {
         jobId: "fix-tests",
-        rules: RULES.map((rule) => (this.options.noProject && rule.id === "project" ? { ...rule, value: "", label: "a project", choices: [] }
-          : this.options.signedOut && rule.id === "who" ? { ...rule, choices: rule.choices.map((choice) => ({ ...choice, detail: OUT, available: false })) } : rule)),
+        rules: RULES.map((rule) => {
+          if (this.options.noProject && rule.id === "project") return { ...rule, value: "", label: "a project", choices: [] };
+          if (this.options.noProject && rule.id === "what") return { ...rule, choices: rule.choices.map((choice) => ({ ...choice, available: false, detail: "We found no project with tests in your home folder." })) };
+          if (this.options.signedOut && rule.id === "who") return { ...rule, choices: rule.choices.map((choice) => ({ ...choice, detail: OUT, available: false })) };
+          if (this.options.metered && rule.id === "who") return { ...rule, choices: rule.choices.map((choice) => (choice.available ? { ...choice, detail: METERED } : choice)) };
+          return rule;
+        }),
         helpers: [
-          { id: "one", name: "Claude Code", cost: "Uses the plan you already pay for.", ...(this.options.signedOut ? { missing: OUT, mendUrl: "https://maker.example/sign-in" } : {}) },
+          { id: "one", name: "Claude Code", cost: this.options.metered ? METERED : "Uses the plan you already pay for.", costsExtra: this.options.metered, ...(this.options.signedOut ? { missing: OUT, mendUrl: "https://maker.example/sign-in" } : {}) },
           { id: "two", name: "Codex", missing: "It needs a key from OpenAI.", mendUrl: "/keys/openai/api_key" },
           { id: "local", name: "A model on this computer", cost: "The first time it downloads 7 GB.", missing: "It needs 8 GB more memory." },
         ],
@@ -124,11 +136,11 @@ export class FakeJobs {
       },
       decideJob: ({ runId, decision }) => {
         const run = this.find(runId);
-        if (this.options.yesElsewhere && decision === Decision.KEEP) {
-          this.answeredThere = () => { run.state = JobState.KEPT; };
-          throw new ConnectError("The app that did the work wants your yes on its own page. Open http://localhost:9/runs/7", Code.FailedPrecondition);
+        if (this.options.job === "changed") throw new ConnectError("The copy changed since the tests ran.", Code.Aborted);
+        if (this.options.yesElsewhere && (decision === Decision.KEEP || decision === Decision.DISCARD)) {
+          this.answeredThere = () => { run.state = decision === Decision.KEEP ? JobState.KEPT : JobState.DISCARDED; };
+          throw new ConnectError("The app that did the work wants your answer on its own page. Open http://localhost:9/runs/7", Code.FailedPrecondition);
         }
-        if (decision === Decision.DISCARD) run.nextAction = "A copy of the work is still there. Open http://localhost:9/runs/7 to throw that away too.";
         run.state = { [Decision.UNSPECIFIED]: run.state, [Decision.KEEP]: JobState.KEPT, [Decision.DISCARD]: JobState.DISCARDED, [Decision.UNDO]: JobState.UNDONE }[decision];
         run.canKeep = false;
         run.canUndo = decision === Decision.KEEP;

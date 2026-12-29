@@ -63,11 +63,18 @@ type RuntimeRecoveryGate struct {
 }
 
 func (g RuntimeRecoveryGate) AllowsAutoHealRestart(ctx context.Context, checkID, actionID string) GateVerdict {
+	_, gatedAction := gatedActionIDs[strings.TrimSpace(actionID)]
 	store, err := scenarioruntime.NewSQLiteStore(ctx, scenarioruntime.Config{HomeDir: g.HomeDir})
 	if err != nil {
+		if !gatedAction {
+			return GateAllowed // nothing is known about a boot start, so nothing waits for it
+		}
 		return registryErrorVerdict(err)
 	}
 	defer store.Close()
+	if verdict := bootStartVerdict(ctx, store, checkID); !verdict.Allowed || !gatedAction {
+		return verdict
+	}
 	epochs, err := store.ListPressureEpochs(ctx, 1)
 	if err != nil {
 		return registryErrorVerdict(err)
@@ -78,12 +85,25 @@ func (g RuntimeRecoveryGate) AllowsAutoHealRestart(ctx context.Context, checkID,
 			return epochVerdict(fmt.Sprintf("runtime pressure epoch %s owns recovery (%s since %s)", epoch.EpochID, epoch.Status, epoch.UpdatedAt.UTC().Format(time.RFC3339)))
 		}
 	}
-	if _, gatedAction := gatedActionIDs[strings.TrimSpace(actionID)]; gatedAction {
-		if verdict := g.allowsCoordinatedOwnerRestart(ctx, store, checkID); !verdict.Allowed {
-			return verdict
-		}
+	return g.allowsCoordinatedOwnerRestart(ctx, store, checkID)
+}
+
+// bootStartVerdict holds the repair of apps and engines while the runtime
+// supervisor starts them after a boot, a few at a time. Everything else, such
+// as Docker, may be repaired: that start may be waiting for it. The record
+// itself stops counting after BootStartLimit.
+func bootStartVerdict(ctx context.Context, store *scenarioruntime.SQLiteStore, checkID string) GateVerdict {
+	if !strings.HasPrefix(checkID, "scenario-") && !strings.HasPrefix(checkID, "resource-") {
+		return GateAllowed
 	}
-	return GateAllowed
+	start, err := store.LatestBootStart(ctx)
+	if err != nil || !start.UnderWay(time.Now()) {
+		return GateAllowed
+	}
+	return GateVerdict{
+		Class: GateClassBootStart, CriticalAfter: scenarioruntime.BootStartLimit, OverrideAfter: scenarioruntime.BootStartLimit,
+		Reason: fmt.Sprintf("the computer came up and things are being started in order since %s", start.StartedAt.UTC().Format(time.RFC3339)),
+	}
 }
 
 // allowsCoordinatedOwnerRestart observes the owner lifecycle record immediately

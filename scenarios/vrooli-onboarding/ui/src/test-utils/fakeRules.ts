@@ -1,8 +1,8 @@
-import { create, type JsonObject, type MessageInitShape } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { type Timestamp, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import { type HostRequirementSchema, HostService, SafeguardDisposition as Is } from "@vrooli/proto-types/vrooli-onboarding/v1/host/host_pb";
-import { type App, type Computer, Mode, type PlanChangeResponse, type Wish } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
+import { type App, type Computer, Mode, type SiteStatusSchema, type PlanChangeResponse, type Wish } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 import { type HelperSchema, type Rule, RuleSchema, SetupService, SetupStanding } from "@vrooli/proto-types/vrooli-onboarding/v1/setup/setup_pb";
 import { wish } from "../api/wishes";
 
@@ -11,7 +11,7 @@ const hours = (count: number): Timestamp => timestampFromDate(new Date(Date.now(
 export interface FakeRulesOptions {
   apps?: number;
   /** Copies that keep the house safe: none, one nobody tried, or one that worked. The app for it may be missing. */
-  copies?: "none" | "untried" | "proven" | "unknown";
+  copies?: "none" | "untried" | "proven" | "failedAfterSuccess" | "unknown";
   /** The coding agents that were found. */
   agents?: MessageInitShape<typeof HelperSchema>[];
 }
@@ -24,6 +24,7 @@ const changeable = ({ choices, href }: Rule): boolean => choices.length > 0 || h
 /** What the rules need to know of the house they belong to. */
 export interface House {
   computer: () => Computer;
+  site: () => MessageInitShape<typeof SiteStatusSchema>;
   /** The apps somebody has. */
   appIds: () => string[];
   /** An app by its id, here or on offer. */
@@ -82,7 +83,7 @@ export class FakeRules {
       ] },
       { id: "copy", question: "Where does the copy go?", value: "some", label: "A copy goes to the office shelf", href: "http://localhost:9/copies" },
       { id: "work", question: "Who does the work?", value: "one", label: "Claude Code", href: "http://localhost:9/profiles" },
-      { id: "trust", question: "Who can get in?", value: "personal", label: "Only I can get in", firstDay: true },
+      { id: "trust", question: "Who is Vrooli set up for?", value: "personal", label: "Vrooli is set up for personal use", firstDay: true },
     ].map((rule) => create(RuleSchema, rule));
   }
 
@@ -108,24 +109,25 @@ export class FakeRules {
       patchHostSafeguardConfig: ({ safeguardName, configKey, value }) => {
         const guard = this.guards.find((one) => one.name === safeguardName);
         if (!guard) throw new ConnectError("There is no such change", Code.NotFound);
-        const plain = value?.kind.value as string | number | boolean;
+        const plain = value?.kind.value;
+        if (typeof plain !== "string" && typeof plain !== "number" && typeof plain !== "boolean") throw new ConnectError("Expected a scalar setting", Code.InvalidArgument);
         this.saved.push({ name: safeguardName, key: configKey, value: plain });
-        guard.config = { ...(guard.config as JsonObject), [configKey]: plain };
+        guard.config = { ...guard.config, [configKey]: plain };
         return { status: "saved" };
       },
     });
     router.service(SetupService, {
       getSetup: () => ({
         computer: computer(), revision: "1", standing: interrupted() ? SetupStanding.INTERRUPTED : appIds().length ? SetupStanding.SET_UP : SetupStanding.NEW,
-        findings: FINDINGS,
+        site: this.house.site(), findings: FINDINGS,
         helpers: this.options.agents ?? [{ id: "one", name: "Claude Code", signedIn: true, cost: "Uses the plan you already pay for." }],
         paragraph: this.paragraph(),
         rules: this.rules.filter(changeable), moreRules: this.rules.filter((rule) => !changeable(rule)),
       }),
       exportSetup: () => ({ computer: computer(), setup: { apps: appIds().map((appId) => ({ appId })), rules: { updates: this.value("updates") } } }),
-      listWants: () => ({ computer: computer(), wants: WANTS.map((want) => {
+      listWants: () => ({ computer: computer(), site: this.house.site(), wants: WANTS.map((want) => {
         const found = app(want.appId);
-        return { ...want, available: found !== undefined, appName: found?.name ?? "", room: found?.room, whyNot: found ? "" : "The app for this is not on this computer." };
+        return { ...want, available: found !== undefined, eligibility: found?.eligibility, downloadBytes: found?.downloadBytes, appName: found?.name ?? "", room: found?.room, whyNot: found ? "" : "The app for this is not on this computer." };
       }) }),
       planSetup: ({ setup }) => plan([
         ...WANTS.filter((want) => setup?.wants.includes(want.id) && !appIds().includes(want.appId)).map(({ appId, needsToStayOn }) => wish.mode(appId, needsToStayOn ? Mode.ALWAYS_ON : Mode.WHEN_NEEDED)),
@@ -137,10 +139,11 @@ export class FakeRules {
       },
       getRecovery: () => {
         const available = copies !== "unknown";
-        const there = copies === "untried" || copies === "proven";
+        const tested = copies === "proven" || copies === "failedAfterSuccess";
+        const there = copies === "untried" || tested;
         return {
-          computer: computer(), available, destination: there ? "The office shelf, locked" : "", lastCopyAt: there ? hours(5) : undefined, practicedAt: copies === "proven" ? hours(30) : undefined,
-          practiceRunning: this.practising, trouble: copies === "none" ? "No copy is made. If this computer breaks, everything on it is lost." : "", manageHref: available ? "http://localhost:9/copies" : "",
+          computer: computer(), available, destination: there ? "The office shelf, locked" : "", lastCopyAt: there ? hours(5) : undefined, practicedAt: tested ? hours(30) : undefined,
+          practiceRunning: this.practising, trouble: copies === "none" ? "No automatic backup is scheduled to a known destination." : copies === "failedAfterSuccess" ? "The last practice did not work." : "", manageHref: available ? "http://localhost:9/copies" : "",
         };
       },
       startPracticeRestore: () => {

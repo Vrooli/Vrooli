@@ -45,7 +45,8 @@ describe("the recovery sheet", () => {
     await user.click(await button("Save the file"));
     const [name, content] = save.mock.calls[0] ?? [];
     expect(name).toBe("vrooli-keys-2026-01-02.recovery");
-    expect(new TextDecoder().decode(content as Uint8Array)).toBe("locked");
+    if (!ArrayBuffer.isView(content)) throw new Error("Expected recovery file bytes");
+    expect(new TextDecoder().decode(content)).toBe("locked");
     await user.click(await button("Print the sheet"));
     expect(print).toHaveBeenCalled();
     // The words are in this window only: not in the address, the history, the browser or what is kept of answers.

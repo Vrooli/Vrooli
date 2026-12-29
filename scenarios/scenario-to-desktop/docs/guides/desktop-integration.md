@@ -334,6 +334,20 @@ The auto-updater will automatically check for updates on app startup and notify 
 
 ## Deploy and Signing
 
+### Windows disk space
+
+The generated Windows wizard uses electron-builder's NSIS toolset 1.2.1. The
+legacy compiler ignored [SectionSetSize](https://nsis.sourceforge.io/Reference/SectionSetSize)
+in our Linux builds and showed the compressed archive size in the folder chooser.
+For an offline build, seed the matching toolset in the builder cache. Check that
+the project's locked builder supports this setting before regenerating an older wrapper.
+
+During qualification, compare **Space required** with the sum of the extracted
+application files in `win-unpacked`. The wizard labels binary megabytes as MB
+and rounds the display. Record the installer download, temporary space on each
+volume and app data after first use separately. A download size alone cannot
+establish how much space the computer needs.
+
 ### Code Signing
 
 If you do not have certificates yet, you can build unsigned installers for local testing (expect OS warnings). When you
@@ -450,7 +464,12 @@ useEffect(() => {
 
 ### Deep Links
 
-Register custom URL schemes in `package.json`:
+Declare an app-specific scheme in the owning package only when the app handles
+deep links. The generated shell accepts links delivered by the operating
+system. It leaves existing defaults alone, including the shared `vrooli://`
+handler. Desktop sign-in uses a loopback callback.
+
+Example for an app that owns `yourapp://` in `package.json`
 
 ```json
 {

@@ -1,8 +1,8 @@
 {
   "version": "1.0.0",
   "_metadata": {
-    "description": "Baseline Lighthouse config for the React + Vite template",
-    "last_updated": "2025-11-08T00:00:00Z"
+    "description": "Home and first visit on desktop and phone",
+    "last_updated": "2026-12-26T00:00:00Z"
   },
   "enabled": true,
   "pages": [
@@ -11,8 +11,22 @@
       "path": "/",
       "label": "Home",
       "viewport": "desktop",
-      "waitForSelector": "body",
+      "waitForSelector": "main h1",
       "thresholds": {
+        "accessibility": { "error": 0.95, "warn": 1 },
+        "performance": { "error": 0.75, "warn": 0.85 },
+        "best-practices": { "error": 0.85, "warn": 0.90 },
+        "seo": { "error": 0.80, "warn": 0.90 }
+      }
+    },
+    {
+      "id": "welcome",
+      "path": "/welcome",
+      "label": "First visit",
+      "viewport": "mobile",
+      "waitForSelector": "main h1",
+      "thresholds": {
+        "accessibility": { "error": 0.95, "warn": 1 },
         "performance": { "error": 0.75, "warn": 0.85 },
         "best-practices": { "error": 0.85, "warn": 0.90 },
         "seo": { "error": 0.80, "warn": 0.90 }
@@ -24,8 +38,7 @@
       "extends": "lighthouse:default",
       "settings": {
         "onlyCategories": ["performance", "accessibility", "best-practices", "seo"],
-        "throttlingMethod": "simulate",
-        "formFactor": "desktop"
+        "throttlingMethod": "simulate"
       }
     },
     "chrome_flags": ["--headless", "--no-sandbox"],

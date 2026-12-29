@@ -47,6 +47,16 @@ func TestArtifactsHandler_RequiresOwner(t *testing.T) {
 	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
 	_, err = h.ListDistributions(ctx, connect.NewRequest(&artifactsv1.ListDistributionsRequest{}))
 	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+
+	_, err = h.StartClosureShipment(ctx, connect.NewRequest(&artifactsv1.StartClosureShipmentRequest{}))
+	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	shipment := connect.NewRequest(&artifactsv1.GetClosureShipmentRequest{Id: "shipment-1"})
+	_, err = h.GetClosureShipment(ctx, shipment)
+	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	_, err = h.ReconcileClosureShipment(ctx, shipment)
+	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
+	_, err = h.RollbackClosureShipment(ctx, shipment)
+	require.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(err))
 }
 
 // [REQ:BRG-P1-003] DistributeArtifact records a distribution and it is

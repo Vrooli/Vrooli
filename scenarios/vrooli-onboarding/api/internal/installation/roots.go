@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/vrooli/api-core/storage"
+	"github.com/vrooli/vrooli/internal/appinstall"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/envx"
 )
 
@@ -33,6 +34,15 @@ func ResolveRoots() (Roots, error) {
 	repo := strings.TrimSpace(Environment.Getenv("VROOLI_ROOT"))
 	storageRoot := strings.TrimSpace(Environment.Getenv("VROOLI_STORAGE_ROOT"))
 	bundle := strings.TrimSpace(Environment.Getenv("BUNDLE_ROOT"))
+	// A packaged executable must never discover a developer checkout or
+	// write beside machine-wide program files via inherited variables.
+	pinned := appinstall.DesktopPin() != ""
+	if pinned {
+		if !filepath.IsAbs(bundle) || !filepath.IsAbs(storageRoot) {
+			return Roots{}, fmt.Errorf("desktop setup requires its installed bundle and per-user storage")
+		}
+		repo = ""
+	}
 	roots := Roots{RepoRoot: repo}
 	switch {
 	case repo != "":
@@ -60,7 +70,9 @@ func ResolveRoots() (Roots, error) {
 		return Roots{}, fmt.Errorf("create storage resolver: %w", err)
 	}
 	options := storage.Options{ScenarioID: ScenarioName}
-	if storageRoot == "" && bundle != "" {
+	if pinned {
+		options.RootOverride = storageRoot
+	} else if storageRoot == "" && bundle != "" {
 		options.RootOverride = filepath.Join(bundle, "app-data")
 	}
 	paths, err := resolver.Resolve(options)

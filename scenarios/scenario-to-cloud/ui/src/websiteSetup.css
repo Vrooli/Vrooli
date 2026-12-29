@@ -1,0 +1,45 @@
+/* The owner wizard uses a dark surface. Keep controls legible even when the
+   embedding browser has a light system theme. */
+.website-setup {
+  overflow-wrap: anywhere;
+}
+.website-setup .rcl-card[data-rcl-card] {
+  background: var(--color-neutral-slate-900);
+  color: var(--color-neutral-slate-50);
+  border-color: var(--color-neutral-slate-700);
+}
+.website-setup input[data-rcl-input],
+.website-setup textarea {
+  color: var(--color-neutral-slate-100);
+  background: var(--color-neutral-slate-800);
+  border-color: var(--color-neutral-slate-600);
+}
+.website-setup [data-rcl-form-field-label],
+.website-setup [data-rcl-form-field-description],
+.website-setup [data-control-variant="ghost"] {
+  color: var(--color-neutral-slate-300);
+}
+.website-setup nav[aria-label="Progress"] li {
+  min-width: 0;
+  padding-right: 0;
+}
+.website-setup nav[aria-label="Progress"] button[data-rcl-button] {
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin-inline: auto;
+}
+@media (max-width: 640px) {
+  .website-setup .rcl-card__content {
+    padding: 14px 10px;
+  }
+  .website-setup .flex.justify-between,
+  .website-setup .flex.gap-1 {
+    flex-wrap: wrap;
+  }
+  .website-setup [data-control-variant="ghost"] {
+    padding-inline: 6px;
+  }
+}

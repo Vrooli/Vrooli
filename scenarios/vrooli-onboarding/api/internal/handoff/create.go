@@ -173,7 +173,7 @@ func effectiveHandoffSelection(ctx context.Context, request *selectionv1.CreateH
 	if err != nil {
 		return nil, err
 	}
-	requirements, err := hostcheck.For(root, state, models)
+	requirements, err := hostcheck.For(root, state, closure)
 	if err != nil {
 		return nil, err
 	}

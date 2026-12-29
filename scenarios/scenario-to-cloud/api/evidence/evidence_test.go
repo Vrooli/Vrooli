@@ -369,3 +369,30 @@ func TestCoverageVerdictReferencesEveryCellAndNeverPassesEarly(t *testing.T) {
 		t.Fatal("verdict without run id must be refused")
 	}
 }
+
+func TestBoundCoverageRequiresTheExactCloudSourceAndTarget(t *testing.T) {
+	p := mustProfile(t)
+	summary := Evaluate(p, passAll(p, releaseA, targetA, testNow), releaseA, targetA, testNow)
+	verdict, err := summary.CoverageVerdict("run", testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := testIdentity()
+	id.CandidateID = "candidate-" + strings.Repeat("e", 64)
+	id.ArtifactDigest = "artifact-manifest-" + strings.Repeat("f", 64)
+	id.DestinationRevisionID = "revision"
+	id.AuthorizationEpoch = 1
+	bound, err := bindCoverage(id, verdict)
+	if err != nil || bound.GetCandidateId() != id.CandidateID || bound.GetArtifactManifestDigest() != id.ArtifactDigest || !bound.GetCompletedAt().AsTime().Equal(testNow) || verdict.GetCandidateId() != "" {
+		t.Fatalf("lost or mutated identity: %v", err)
+	}
+	id.TargetSet = []string{targetOther}
+	if _, err := bindCoverage(id, verdict); err == nil {
+		t.Fatal("accepted an unrelated target")
+	}
+	id.TargetSet = []string{targetA}
+	id.ReleaseDigest = releaseB
+	if _, err := bindCoverage(id, verdict); err == nil {
+		t.Fatal("accepted a different release at the same commit")
+	}
+}

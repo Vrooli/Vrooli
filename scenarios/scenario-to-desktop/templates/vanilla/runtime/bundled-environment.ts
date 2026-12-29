@@ -1,7 +1,7 @@
 import { join } from "node:path";
 
 const BUNDLED_ENVIRONMENT_ALLOWLIST = [
-    "HOME", "USER", "LANG", "LC_ALL", "TZ", "TMPDIR", "DISPLAY",
+    "HOME", "USER", "USERPROFILE", "TEMP", "TMP", "LANG", "LC_ALL", "TZ", "TMPDIR", "DISPLAY",
     "XAUTHORITY", "PATH", "SSL_CERT_FILE", "SSL_CERT_DIR",
     "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",
     "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR",

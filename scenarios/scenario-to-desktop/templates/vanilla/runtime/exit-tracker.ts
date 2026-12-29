@@ -40,7 +40,9 @@ export function createExitTracker(): {
         },
 
         appendStderr(chunk: string) {
-            info.stderr += chunk;
+            // The tracker lives as long as the app. Retain a bounded tail for
+            // the existing private smoke probe only.
+            info.stderr = (info.stderr + chunk).slice(-8192);
         },
 
         /**

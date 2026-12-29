@@ -1,10 +1,12 @@
+import { assert } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { AppSchema, AppState, ChangeKind, PlanChangeResponseSchema, StepSchema, StepState } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
-import { unpackWishes, wishAgain } from "../api/wishes";
-import { statusOf } from "./apps";
-import { hasDarkSky, worldChoice } from "./house";
-import { bySubject, goesStraight } from "./plan";
+import { AppSchema, AppState, Availability, ChangeKind, ChangeSchema, Mode, PlanChangeResponseSchema, StepSchema, StepState } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
+import { unpackWishes, wish, wishAgain } from "../api/wishes";
+import { canOpen, modesFor, statusOf } from "./apps";
+import { chosenWorld, droppedApp, hasDarkSky, roomKind, worldChoice } from "./house";
+import { bySubject, contentOf, costsOf, goesStraight, ordinaryAddition } from "./plan";
+import { jobFromHistory } from "./jobs";
 import { addressOf, go, match } from "./router";
 import { and, atMoment, capital, counted, dateOf, dayOf, few, momentOf, plainMomentOf, sentence, size } from "./words";
 
@@ -17,6 +19,7 @@ describe("words", () => {
     const said = [40_000, mb, 3_000_000, 9.7 * mb, 12 * mb, 306 * mb, 1023 * mb, 1024 * mb, 1.2 * 1024 * mb, 9.96 * 1024 * mb, 46.4 * 1024 * mb].map(size);
     expect(said).toEqual(["less than 1 MB", "1 MB", "3 MB", "10 MB", "10 MB", "305 MB", "1 GB", "1 GB", "1.2 GB", "10 GB", "46 GB"]);
     expect(size(305n * 1024n ** 2n)).toBe("305 MB");
+    expect(size(0n)).toBe("0 MB");
   });
 
   it("says days by the calendar, not by hours", () => {
@@ -82,9 +85,11 @@ describe("a plan", () => {
     expect(goesStraight(plan({ warnings: ["You lose something"] }))).toBe(false);
     expect(goesStraight(plan({ blockers: ["No room"] }))).toBe(false);
     expect(goesStraight(plan({ changes: [{ kind: ChangeKind.SET_RULE, lasting: true }] }))).toBe(false);
-    for (const kind of [ChangeKind.UPDATE_APP, ChangeKind.ADD_APP]) for (const [copyFirst, straight] of [[true, true], [false, false]] as const) expect(goesStraight(plan({ changes: [{ kind, data: { bytes: 1n, copyFirst } }] }))).toBe(straight);
+    for (const kind of [ChangeKind.UPDATE_APP, ChangeKind.ADD_APP]) for (const [copyFirst, straight] of [[true, true], [false, false]] as const) expect(goesStraight(plan({ changes: [{ kind, downloadBytes: 0n, data: { bytes: 1n, copyFirst } }] }))).toBe(straight);
+    expect(goesStraight(plan({ changes: [{ kind: ChangeKind.ADD_APP }] }))).toBe(false);
+    expect(goesStraight(plan({ desktop: true, changes: [{ kind: ChangeKind.ADD_APP, downloadBytes: 0n }] }))).toBe(false);
     expect(goesStraight(plan({ changes: [{ kind: ChangeKind.ADD_APP, downloadBytes: 2n * 1024n ** 3n }] }))).toBe(false);
-    for (const kind of [ChangeKind.CHANGE_COMPUTER, ChangeKind.REMOVE_APP, ChangeKind.STOP_PART, ChangeKind.GO_BACK]) expect(goesStraight(plan({ changes: [{ kind }] }))).toBe(false);
+    for (const kind of [ChangeKind.CHANGE_COMPUTER, ChangeKind.REMOVE_APP, ChangeKind.INSTALL_PART, ChangeKind.STOP_PART, ChangeKind.GO_BACK]) expect(goesStraight(plan({ changes: [{ kind }] }))).toBe(false);
   });
 
   it("shows one row for each app, however many steps it takes", () => {
@@ -99,14 +104,27 @@ describe("a plan", () => {
   });
 
   it("knows how to try each change again, and when it cannot", () => {
-    const again = (kind: ChangeKind) => wishAgain(create(StepSchema, { change: { kind, subjectId: "x" } }).change!)?.wish.case;
+    const again = (kind: ChangeKind) => wishAgain(create(ChangeSchema, { kind, subjectId: "x" }))?.wish.case;
     expect([ChangeKind.ADD_APP, ChangeKind.START_APP, ChangeKind.UPDATE_APP, ChangeKind.GO_BACK, ChangeKind.REMOVE_APP, ChangeKind.START_PART, ChangeKind.STOP_PART, ChangeKind.CHANGE_COMPUTER].map(again))
       .toEqual(["addApp", "restartApp", "updateApp", "goBack", "removeApp", "setPart", "setPart", undefined]);
   });
 
   it("does not trust what a history entry holds", () => {
     expect(unpackWishes("nonsense")).toEqual([]);
+    expect(unpackWishes([{ addApp: { id: "one" } }, { setMode: { mode: 1n } }])).toEqual([]);
+    expect(jobFromHistory({ appId: "one", jobId: "first", choices: { language: 2 } })).toBeUndefined();
+    const job = { appId: "one", jobId: "first", choices: { language: "English" } };
+    expect(jobFromHistory(job)).toEqual(job);
     expect(unpackWishes([{ setMode: { mode: "NOT_A_MODE" } }])).toEqual([]);
+  });
+});
+
+describe("room drops", () => {
+  it("accepts app references and ignores unrelated or malformed content", () => {
+    expect(droppedApp('{"id":"paint","name":"Paint"}')).toEqual({ id: "paint", name: "Paint" });
+    for (const raw of ["", "null", "{", "[]", '{"id":" ","name":"Paint"}', '{"id":"id","name":{}}']) {
+      expect(droppedApp(raw)).toBeUndefined();
+    }
   });
 });
 
@@ -134,8 +152,64 @@ describe("addresses", () => {
 
 describe("the look of the house", () => {
   it("starts with something when nothing was chosen, and knows a dark sky", () => {
+    expect(chosenWorld({ house: "town", place: "hills", light: "night" })).toEqual({ house: "town", place: "hills", light: "night" });
+    expect(chosenWorld({ house: "newer", place: "hills", light: "night" })).toBeUndefined();
+    expect(chosenWorld({ house: "town", place: "hills", light: "constructor" })).toBeUndefined();
+    expect(roomKind("unknown")).toEqual("study");
+    expect(roomKind("paint")).toEqual("paint");
     expect(worldChoice(undefined)).toEqual({ house: "town", place: "hills", light: "night" });
     expect(hasDarkSky({ house: "town", place: "hills", light: "day" })).toBe(false);
     expect(hasDarkSky({ house: "town", place: "moon", light: "day" })).toBe(true);
+  });
+});
+
+describe("desktop offers and consent", () => {
+  it("only exposes the actions this installed app can use", () => {
+    const app = create(AppSchema, { hasScreen: true, eligibility: { state: Availability.READY, supportedModes: [Mode.WHEN_NEEDED, Mode.PUT_AWAY] } });
+    expect(modesFor(app).map(({ mode }) => mode)).toEqual([Mode.WHEN_NEEDED, Mode.PUT_AWAY]);
+    expect(canOpen(app)).toBe(true);
+    assert(app.eligibility);
+    app.eligibility.state = Availability.UNVERIFIED;
+    expect(canOpen(app)).toBe(false);
+    app.eligibility.supportedModes = [];
+    expect(modesFor(app)).toEqual([]);
+  });
+
+  it("only combines the steps of a single on-demand addition", () => {
+    const subjectId = "menu";
+    const asked = [wish.add(subjectId)];
+    const plan = create(PlanChangeResponseSchema, { desktop: true, changes: [
+      { kind: ChangeKind.ADD_APP, subjectId, subjectName: "Menu", data: { copyFirst: true }, downloadBytes: 0n, space: [{ id: "d", peakBytes: 900n }] },
+      { kind: ChangeKind.SET_MODE, subjectId }, { kind: ChangeKind.SET_ROOM, subjectId },
+    ] });
+    expect(ordinaryAddition(plan, asked)?.subjectName).toBe("Menu");
+    expect(ordinaryAddition(plan, [wish.add("other")])).toBeUndefined();
+    expect(ordinaryAddition(plan, [...asked, wish.add("other")])).toBeUndefined();
+    expect(ordinaryAddition({ ...plan, warnings: ["Check your files"] }, asked)).toBeUndefined();
+    const [added, mode] = plan.changes;
+    assert(mode && added?.data);
+    mode.kind = ChangeKind.START_APP;
+    expect(ordinaryAddition(plan, asked)).toBeUndefined();
+    mode.kind = ChangeKind.SET_MODE;
+    added.data.bytes = 1n;
+    expect(ordinaryAddition(plan, asked)).toBeUndefined();
+    added.data.bytes = 0n;
+    added.downloadBytes = undefined;
+    expect(ordinaryAddition(plan, asked)).toBeUndefined();
+  });
+
+  it("groups volumes and asks again for risk or cost changes, excluding fresh readings", () => {
+    const plan = create(PlanChangeResponseSchema, { desktop: true, changes: [
+      { space: [{ id: "d", freeBytes: 800n, retainedBytes: 20n, peakBytes: 130n, reserveBytes: 50n }] },
+      { space: [{ id: "d", freeBytes: 600n, retainedBytes: 60n, peakBytes: 150n, reserveBytes: 100n }, { id: "f", peakBytes: 7n }] },
+    ] });
+    expect(costsOf(plan)).toMatchObject([{ free: 600n, retained: 80n, peak: 280n, reserve: 100n }, { peak: 7n }]);
+    const seen = contentOf(plan);
+    const space = plan.changes[1]?.space[0];
+    assert(space);
+    space.freeBytes = 590n;
+    expect(contentOf(plan)).toEqual(seen);
+    space.retainedBytes++;
+    expect(contentOf(plan)).not.toEqual(seen);
   });
 });

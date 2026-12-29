@@ -553,8 +553,30 @@ func launchApplyRun(ctx context.Context, run applyRun) (applyRun, error) {
 	if err == nil {
 		return run, nil
 	}
+	// A retry can fail to start its own process while an earlier handoff
+	// already owns this run. Only the unclaimed, still-pending journal is
+	// ours to fail. Hold the same lock as Run through that decision.
+	release, acquired, claimErr := tryClaimApplyRunner(run.ID)
+	if claimErr != nil {
+		return run, errors.Join(err, claimErr)
+	}
+	if acquired {
+		defer release()
+	}
+	latest, readErr := loadPersistedApplyRun(run.ID)
+	if readErr != nil {
+		return run, errors.Join(err, readErr)
+	}
+	if !acquired || latest.Status != applyRunPending || latest.RunnerPID != 0 {
+		return latest, nil
+	}
+	run = latest
 	if transitionErr := run.TransitionStatus(applyRunFailed); transitionErr != nil {
 		return applyRun{}, errors.Join(err, transitionErr)
+	}
+	remediation := "Start vrooli-onboarding again, then try again."
+	if isRunnerDiskFull(err) {
+		remediation = "Free up space in this account and try the change again."
 	}
 	run.Error = err.Error()
 	run.CompletedAt = installation.Now().UTC().Format(time.RFC3339)
@@ -562,7 +584,7 @@ func launchApplyRun(ctx context.Context, run applyRun) (applyRun, error) {
 		Kind:        "apply",
 		Name:        "apply-runner",
 		Reason:      "the apply run could not be started: " + err.Error(),
-		Remediation: "Start vrooli-onboarding again, then try again.",
+		Remediation: remediation,
 	}}
 	return run, errors.Join(err, updateApplyRun(run))
 }

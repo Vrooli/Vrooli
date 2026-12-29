@@ -52,6 +52,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/applist"
 	"github.com/vrooli/vrooli/internal/peerrecord"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/api"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/assets"
@@ -160,6 +161,8 @@ type Supervisor struct {
 	workspaceLinks     map[string]string
 
 	// Runtime state.
+	appCatalog      *applist.DesktopCatalog
+	installedApps   map[string]*installedApp
 	serviceStatus   map[string]ServiceStatus
 	statusChanges   chan struct{}
 	procs           map[string]*serviceProcess
@@ -190,6 +193,19 @@ type Manifest = manifest.Manifest
 func NewSupervisor(opts Options) (*Supervisor, error) {
 	if opts.Manifest == nil {
 		return nil, errors.New("manifest is required")
+	}
+	// Pin account paths before resolving storage, peers or service state.
+	// Ordinary bundles have no desktop application catalog.
+	var catalog *applist.DesktopCatalog
+	if opts.Manifest.DesktopLayoutSHA256 != applist.DesktopLayoutSHA256 {
+		return nil, errors.New("application catalog does not match this desktop build")
+	}
+	if applist.DesktopLayoutSHA256 != "" {
+		checked, err := applist.OpenDesktop(filepath.Join(opts.BundlePath, "catalog"))
+		if err != nil {
+			return nil, fmt.Errorf("verify desktop application catalog: %w", err)
+		}
+		catalog = checked
 	}
 	resourcePlan, err := loadResourcePlan(opts.BundlePath)
 	if err != nil {
@@ -230,6 +246,7 @@ func NewSupervisor(opts Options) (*Supervisor, error) {
 		components:       componentManager,
 		activeComponents: activeComponents,
 		opts:             opts,
+		appCatalog:       catalog,
 		clock:            deps.clock,
 		fs:               deps.fileSystem,
 		dialer:           deps.dialer,
@@ -733,6 +750,7 @@ func (s *Supervisor) Shutdown(ctx context.Context) error {
 
 	// Stop services before cancelling their process contexts, so native cleanup
 	// hooks can finish instead of exec.CommandContext killing them immediately.
+	appErr := s.stopInstalledApps(ctx)
 	s.stopServices(ctx)
 	if s.resourceServer != nil {
 		_ = s.resourceServer.Stop(ctx)
@@ -762,5 +780,5 @@ func (s *Supervisor) Shutdown(ctx context.Context) error {
 			return err
 		}
 	}
-	return peerErr
+	return errors.Join(peerErr, appErr)
 }

@@ -51,9 +51,27 @@ func Reconcile(ctx context.Context, store DurableStore, presence ReconcilePresen
 			outcomes = append(outcomes, Reconciliation{RunID: entry.Job.RunID, NodeID: entry.Job.NodeID, Reason: "cancellation_redriven"})
 			continue
 		}
+		if !entry.Job.CaseDeadline.IsZero() {
+			// A reviewed job was either never sent or already spent its one
+			// delivery attempt. Restore the latter for watchdog/cancellation.
+			if entry.State == StateQueued {
+				if err := store.MarkFailedDelivery(ctx, entry.Job.RunID, "case_interrupted_before_push", now); err != nil {
+					return nil, err
+				}
+			}
+			outcomes = append(outcomes, Reconciliation{RunID: entry.Job.RunID, NodeID: entry.Job.NodeID, Reason: "case_not_replayed", Terminal: entry.State == StateQueued})
+			continue
+		}
 		if entry.State == StateQueued {
-			if !presence.Dispatchable(entry.Job.NodeID) {
-				const reason = "node_channel_lost"
+			// Only a timestamped, bound decision may wait through a
+			// controller restart. Wake still requires fresh admission.
+			bound := !entry.EnqueuedAt.IsZero() && entry.Job.RequestFingerprint != "" && !entry.Job.immediateOnly()
+			expired := entry.Job.expired(entry.EnqueuedAt, now, 0)
+			if expired || !bound && !presence.Dispatchable(entry.Job.NodeID) {
+				reason := "node_channel_lost"
+				if expired {
+					reason = "deadline_exceeded"
+				}
 				if err := store.MarkFailedDelivery(ctx, entry.Job.RunID, reason, now); err != nil {
 					return nil, err
 				}

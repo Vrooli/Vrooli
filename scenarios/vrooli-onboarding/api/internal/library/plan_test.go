@@ -903,6 +903,11 @@ func TestAHouseRuleKnowsItsWayBack(t *testing.T) {
 	if plan := w.plan(with, rule("day")); len(plan.Blockers) != 1 || len(plan.Steps) != 0 {
 		t.Errorf("an unknown rule = %v", plan)
 	}
+	with.Rules = houseRules{"night": ""}
+	plan = w.plan(with, rule("night"))
+	if step := plan.Steps[0]; step.Undo != nil || !step.Final || !step.Change.GetLasting() {
+		t.Errorf("invented an undo for a temporary state: %+v", step)
+	}
 }
 
 // A release that failed here is not tried again by itself. A person may want it, and
@@ -937,9 +942,75 @@ func TestAPersonMayTryAReleaseAgain(t *testing.T) {
 }
 
 func TestRoomOfCopies(t *testing.T) {
-	for want, copies := range map[string][]appinstall.DataCopy{"": nil, "less than 1 MB": {{Bytes: 5}}, "12 MB": {{Bytes: 5 << 20}, {Bytes: 7 << 20}}, "2.5 GB": {{Bytes: 5 << 29}}} {
+	for want, copies := range map[string][]appinstall.DataCopy{
+		"":               nil,
+		"less than 1 MB": {{Bytes: 5}},
+		"10 MB":          {{Bytes: 5 << 20}, {Bytes: 7 << 20}},
+		"1 GB":           {{Bytes: 1023 << 20}},
+		"1.3 GB":         {{Bytes: 5 << 28}},
+		"2.5 GB":         {{Bytes: 5 << 29}},
+	} {
 		if got := roomOf(copies); got != want {
 			t.Errorf("room = %q, want %q", got, want)
+		}
+	}
+}
+
+func TestRetryStartsAnAlwaysOnAppWhoseModeSurvivedAFailedStart(t *testing.T) {
+	w := office(t)
+	for _, wish := range []*libraryv1.Wish{addApp("painter"), setMode("painter", libraryv1.Mode_MODE_ALWAYS_ON)} {
+		w.runs("painter", operatorstate.ModeAlwaysOn, controlplane.StateStopped)
+		plan := w.plan(planner(w), wish)
+		if got := steps(plan); got != "set_mode:painter=always_on" || len(plan.Blockers) != 0 {
+			t.Fatalf("retry %v gave %q with blockers %v", wish, got, plan.Blockers)
+		}
+		if step := plan.Steps[0]; step.Change.Kind != libraryv1.ChangeKind_CHANGE_KIND_START_APP || step.Undo != nil {
+			t.Errorf("retry should only start the app, got %+v", step)
+		}
+		for _, state := range []controlplane.State{controlplane.StateRunning, controlplane.StateStarting, controlplane.StateTrouble} {
+			w.runs("painter", operatorstate.ModeAlwaysOn, state)
+			if got := steps(w.plan(planner(w), wish)); got != "" {
+				t.Errorf("retry should leave an active app alone (%s), got %q", state, got)
+			}
+		}
+	}
+	w.runs("painter", operatorstate.ModeWhenNeeded, controlplane.StateAsleep)
+	if got := steps(w.plan(planner(w), addApp("painter"))); got != "" {
+		t.Errorf("retry should preserve a sleeping app's schedule, got %q", got)
+	}
+}
+
+// The first app selection arrives after a connection-only setup. The locked
+// apps count as selected even when their engines have never been installed.
+func TestAppSelectionIncludesMissingRequiredCoreParts(t *testing.T) {
+	w := office(t)
+	w.engine("whisper", "Speech", controlplane.StateNotInstalled)
+	w.app("base", true, map[string]bool{"postgres": must, "whisper": extra}, nil)
+	w.runs("base", operatorstate.ModeAlwaysOn, controlplane.StateStopped)
+	w.runs("painter", operatorstate.ModeAlwaysOn, controlplane.StateRunning)
+	for _, wish := range []*libraryv1.Wish{addApp("painter"), setMode("painter", libraryv1.Mode_MODE_ALWAYS_ON)} {
+		plan := w.plan(planner(w), wish)
+		if got := steps(plan); got != "set_engine:postgres=on+" || len(plan.Blockers) > 0 || !strings.Contains(plan.Steps[0].Change.Sentence, "Base") {
+			t.Errorf("repeat selection has steps %q, blockers %v", got, plan.Blockers)
+		}
+	}
+	for _, wishes := range [][]*libraryv1.Wish{nil, {setMode("painter", libraryv1.Mode_MODE_PUT_AWAY)}, {setPart("whisper", true)}} {
+		if got := steps(w.plan(planner(w), wishes...)); strings.Contains(got, "postgres") {
+			t.Errorf("unrelated action installed a part: %s", got)
+		}
+	}
+	conflict := w.plan(planner(w), addApp("painter"), setPart("postgres", false))
+	if len(conflict.Blockers) == 0 || strings.Contains(steps(conflict), "postgres=on") {
+		t.Fatalf("explicit opt-out was ignored: steps %q, blockers %v", steps(conflict), conflict.Blockers)
+	}
+	plan := w.plan(planner(w), addApp("writer"))
+	if got := steps(plan); strings.Count(got, "set_engine:postgres") != 1 || !slices.Contains(plan.Steps[len(plan.Steps)-1].Needs, "set_engine:postgres") {
+		t.Fatalf("shared requirement was not used once: %q", got)
+	}
+	for _, state := range []controlplane.State{controlplane.StateRunning, controlplane.StateOff, controlplane.StateAsleep} {
+		w.engine("postgres", "Records", state)
+		if got := steps(w.plan(planner(w), addApp("painter"))); got != "" {
+			t.Errorf("selection changed an existing part (%s): %q", state, got)
 		}
 	}
 }

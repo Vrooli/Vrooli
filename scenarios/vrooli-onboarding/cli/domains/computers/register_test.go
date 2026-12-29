@@ -158,3 +158,27 @@ func TestGivingBackIsFollowedUntilTheProviderConfirms(t *testing.T) {
 		t.Errorf("it says %s", modes.Human)
 	}
 }
+
+func TestInviteShowsTheMinimalSetupOnlyWhenConfirmed(t *testing.T) {
+	const setup = `{"profile":"minimal","limit":"look-only","releaseVersion":"v1.2.3","controlPlaneUrl":"http://studio.example.test","installBaseUrl":"https://downloads.example.test/v1.2.3/install","windowsCommand":"REVIEWED-SETUP"}`
+	modes, _ := run(t, "CreateInvite", "", setup)
+	for _, want := range []string{"v1.2.3", "http://studio.example.test", "unencrypted", "https://downloads.example.test/v1.2.3/install", "administrator approval", "no apps", "look-only", "REVIEWED-SETUP", "computers knocks"} {
+		if !strings.Contains(modes.Human, want) {
+			t.Errorf("%q missing from %q (%v)", want, modes.Human, modes.HumanErr)
+		}
+	}
+	for _, older := range []string{`{"windowsCommand":"REVIEWED-SETUP"}`, strings.Replace(setup, "look-only", "full-control", 1), strings.Replace(setup, "minimal", "production", 1)} {
+		if modes, _ := run(t, "CreateInvite", "", older); modes.HumanErr == nil || strings.Contains(modes.Human, "REVIEWED-SETUP") {
+			t.Errorf("showed an unverified command for %q", older)
+		}
+	}
+}
+
+func TestCompareRequestAndKeyBeforeChoosingAccess(t *testing.T) {
+	modes, _ := run(t, "ListKnocks", "", `{"knocks":[{"id":"k1","name":"Den","os":"Windows","words":["lamp","river","seven"],"keyFingerprint":"fp-2b4c10a7"}]}`)
+	for _, want := range []string{"k1", "lamp river seven", "fp-2b4c10a7", "--level look_only", "--no", "existing permissions"} {
+		if !strings.Contains(modes.Human, want) {
+			t.Errorf("%q missing from %q (%v)", want, modes.Human, modes.HumanErr)
+		}
+	}
+}

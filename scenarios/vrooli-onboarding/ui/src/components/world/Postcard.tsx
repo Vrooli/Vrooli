@@ -1,17 +1,12 @@
 import type { WorldChoice } from "@vrooli/house-world";
 import { type ReactNode, useEffect, useState } from "react";
 import { useNotice } from "../../hooks/useNotice";
-import { type HousePackage, usePicture } from "../../hooks/usePicture";
+import { worldName } from "../../lib/house";
+import { usePicture } from "../../hooks/usePicture";
 import { t } from "../../i18n";
 import { Press } from "../pieces/controls";
 
 const POSTCARD = { width: 1200, height: 800 };
-
-/** "Castle, rolling hills" */
-export const worldName = ({ houses, places }: HousePackage, world: WorldChoice): string => t("world.named", {
-  house: houses.find((one) => one.id === world.house)?.name ?? "",
-  place: (places.find((one) => one.id === world.place)?.name ?? "").toLowerCase(),
-});
 
 /** A still of the house as it stands, without anybody's names on it. */
 export function Postcard({ world: look, main, children }: { world: WorldChoice; /** The one yellow button of its page. */ main?: boolean; /** What stands beside it. */ children?: ReactNode }) {

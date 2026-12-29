@@ -29,8 +29,9 @@ func endpoint(id, procedure, summary, description string, errs ...module.ErrorDe
 }
 
 var (
-	noRun  = module.ErrorDesc{Status: 404, Code: "not_found", Description: "No job, run or repeat has this id"}
-	notNow = module.ErrorDesc{Status: 400, Code: "failed_precondition", Description: "Something is missing, or the run is in another state. The message says what"}
+	noRun     = module.ErrorDesc{Status: 404, Code: "not_found", Description: "No job, run or repeat has this id"}
+	notNow    = module.ErrorDesc{Status: 400, Code: "failed_precondition", Description: "Something is missing, or the run is in another state. The message says what"}
+	newReview = module.ErrorDesc{Status: 409, Code: "aborted", Description: "The decision cannot be applied to this review. Review the current changes or run the job again."}
 )
 
 // Endpoints describes every route of this module.
@@ -38,7 +39,7 @@ var Endpoints = []module.EndpointDescriptor{
 	endpoint("firstjob_form", firstjobconnect.FirstJobServiceGetJobFormProcedure, "Read an app's first job", "The paragraph to agree to, filled in for this computer, and what stands in the way. Empty for an app without a job."),
 	endpoint("firstjob_start", firstjobconnect.FirstJobServiceStartJobProcedure, "Start a first job", "Works on a copy. The project is not touched until it is kept.", noRun, notNow),
 	endpoint("firstjob_get", firstjobconnect.FirstJobServiceGetJobRunProcedure, "Follow a first job", "The work in plain words, the changed files, and the project's own tests before and after.", noRun),
-	endpoint("firstjob_decide", firstjobconnect.FirstJobServiceDecideJobProcedure, "Keep, throw away or undo", "Undo is refused, with the names of the files, when they were changed after keeping.", noRun, notNow),
+	endpoint("firstjob_decide", firstjobconnect.FirstJobServiceDecideJobProcedure, "Keep, throw away or undo", "Keep and discard require the exact reviewed changes. Undo is refused when the saved files changed.", noRun, notNow, newReview),
 	endpoint("firstjob_stop", firstjobconnect.FirstJobServiceStopJobProcedure, "Stop a first job", "Ends the work and throws the copy away.", noRun, notNow),
 	endpoint("firstjob_list_repeats", firstjobconnect.FirstJobServiceListRepeatsProcedure, "List repeats", "First jobs on the shared clock, with their next time and last result."),
 	endpoint("firstjob_save_repeat", firstjobconnect.FirstJobServiceSaveRepeatProcedure, "Do it again by itself", "Puts a first job on the shared clock, or changes one that is there.", noRun, notNow),
@@ -112,7 +113,13 @@ var states = map[firstjob.State]firstjobv1.JobState{
 func (h *connectHandler) wire(ctx context.Context, run firstjob.Run) *firstjobv1.GetJobRunResponse {
 	wired := &firstjobv1.GetJobRunResponse{
 		RunId: run.ID, State: states[run.State], Summary: run.Summary, Before: wireChecks(run.Before), After: wireChecks(run.After),
-		CanKeep: run.State == firstjob.Ready && len(run.Files) > 0, CanUndo: h.service.CanUndo(ctx, run), Error: run.Error, NextAction: run.Next,
+		CanUndo: h.service.CanUndo(ctx, run), Error: run.Error, NextAction: run.Next,
+	}
+	if run.State == firstjob.Ready && len(run.Files) > 0 {
+		wired.CanKeep = run.PatchSHA256 != ""
+		if !wired.CanKeep {
+			wired.NextAction = "This older review cannot confirm the exact changes. Review the job in the app that runs your coding agent or start again."
+		}
 	}
 	if !run.StartedAt.IsZero() {
 		wired.StartedAt = timestamppb.New(run.StartedAt)
@@ -130,7 +137,7 @@ func (h *connectHandler) wire(ctx context.Context, run firstjob.Run) *firstjobv1
 }
 
 func wireChecks(checks *firstjob.Checks) *firstjobv1.Checks {
-	if checks == nil {
+	if checks == nil || !checks.Counted {
 		return nil
 	}
 	return &firstjobv1.Checks{Passed: int32(checks.Passed), Failed: int32(checks.Failed)}
@@ -161,6 +168,8 @@ func wireError(err error) error {
 		code = connect.CodeNotFound
 	case errors.Is(err, firstjob.ErrChoice), errors.Is(err, firstjob.ErrProject):
 		code = connect.CodeInvalidArgument
+	case errors.Is(err, firstjob.ErrReviewChanged), errors.Is(err, firstjob.ErrReviewUnavailable):
+		code = connect.CodeAborted
 	case errors.Is(err, firstjob.ErrState), errors.As(err, &blocked), errors.As(err, &changed):
 		code = connect.CodeFailedPrecondition
 	}

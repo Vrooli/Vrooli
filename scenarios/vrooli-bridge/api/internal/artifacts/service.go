@@ -204,6 +204,10 @@ func (s *service) UploadRunArtifact(ctx context.Context, nodeID string, in Produ
 	if target.NodeID != nodeID {
 		return ProducedArtifact{}, ErrArtifactNodeMismatch{RunID: in.RunID}
 	}
+	if limit := target.Limit; limit != nil && (in.Name != limit.Name || in.MediaType != limit.MediaType ||
+		int64(len(in.Data)) > limit.MaxBytes || !s.clock.Now().Before(limit.Until)) {
+		return ProducedArtifact{}, ErrInvalidProducedArtifact{Field: "output", Reason: "not permitted by this case"}
+	}
 	in.MediaType = strings.TrimSpace(in.MediaType)
 	if in.MediaType == "" {
 		in.MediaType = "application/octet-stream"

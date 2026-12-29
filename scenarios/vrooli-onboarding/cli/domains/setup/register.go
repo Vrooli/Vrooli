@@ -23,7 +23,6 @@ const (
 	getRecoveryProcedure          = "/vrooli.vrooli_onboarding.v1.setup.SetupService/GetRecovery"
 	startPracticeRestoreProcedure = "/vrooli.vrooli_onboarding.v1.setup.SetupService/StartPracticeRestore"
 	getLeavingProcedure           = "/vrooli.vrooli_onboarding.v1.setup.SetupService/GetLeaving"
-	listAppsProcedure             = "/vrooli.vrooli_onboarding.v1.library.LibraryService/ListApps"
 	planProcedure                 = "/vrooli.vrooli_onboarding.v1.library.LibraryService/PlanChange"
 
 	name = "vrooli-onboarding setup"
@@ -48,26 +47,9 @@ func show(ctx cliapp.OperationContext) (*setupv1.GetSetupResponse, error) {
 	return library.Ask(ctx, getSetupProcedure, &setupv1.GetSetupRequest{Target: library.Target(ctx)}, &setupv1.GetSetupResponse{})
 }
 
-// paragraph writes the pieces as one text.
-func paragraph(pieces []*setupv1.Piece, rules []*setupv1.Rule) string {
-	labels := map[string]string{}
-	for _, rule := range rules {
-		labels[rule.GetId()] = rule.GetLabel()
-	}
-	var text strings.Builder
-	for _, piece := range pieces {
-		if id := piece.GetRuleId(); id != "" {
-			text.WriteString(labels[id])
-		} else {
-			text.WriteString(piece.GetText())
-		}
-	}
-	return text.String()
-}
-
 func showReport(_ cliapp.OperationContext, answer *setupv1.GetSetupResponse) cliapp.ListReport {
 	report := cliapp.ListReport{ResultsHeading: "Rules", RetrievalHints: []string{name + " export --json", "vrooli-onboarding library plan --rule <rule>=<answer>"}}
-	if text := paragraph(answer.GetParagraph(), answer.GetRules()); text != "" {
+	if text := library.Paragraph(answer.GetParagraph(), answer.GetRules()); text != "" {
 		report.Summary = append(report.Summary, text)
 	}
 	if answer.GetStanding() == setupv1.SetupStanding_SETUP_STANDING_INTERRUPTED {
@@ -96,13 +78,16 @@ func showReport(_ cliapp.OperationContext, answer *setupv1.GetSetupResponse) cli
 }
 
 func wants(ctx cliapp.OperationContext) (*setupv1.ListWantsResponse, error) {
-	return library.Ask(ctx, listWantsProcedure, &setupv1.ListWantsRequest{Target: library.Target(ctx)}, &setupv1.ListWantsResponse{})
+	return library.Ask(ctx, listWantsProcedure, &setupv1.ListWantsRequest{Target: library.Target(ctx), Refresh: library.Refresh(ctx)}, &setupv1.ListWantsResponse{})
 }
 
-func wantsReport(_ cliapp.OperationContext, answer *setupv1.ListWantsResponse) cliapp.ListReport {
-	report := cliapp.ListReport{Summary: []string{"What do you want?"}, ResultsHeading: "Wishes", ListShaped: true, ResultCount: len(answer.GetWants()), RetrievalHints: []string{name + " plan --want <wish>"}}
+func wantsReport(ctx cliapp.OperationContext, answer *setupv1.ListWantsResponse) cliapp.ListReport {
+	report := cliapp.ListReport{Summary: []string{"What do you want?"}, ResultsHeading: "Wishes", ListShaped: true, ResultCount: len(answer.GetWants()), RetrievalHints: []string{name + " plan --want <wish>" + library.TargetFlag(ctx)}}
 	for _, want := range answer.GetWants() {
 		line := fmt.Sprintf("%s: %s (%s)", want.GetId(), want.GetSentence(), want.GetAppName())
+		if check := library.EligibilityLine(want.GetEligibility()); check != "" {
+			line += ". " + check
+		}
 		if !want.GetAvailable() {
 			line = fmt.Sprintf("%s: %s. %s", want.GetId(), want.GetSentence(), want.GetWhyNot())
 		}
@@ -220,7 +205,7 @@ func leavingReport(_ cliapp.OperationContext, answer *setupv1.GetLeavingResponse
 // that waits for something only a person can allow. That is said, and is no
 // failure. The clock runs this; an app that does not answer after its update goes back by itself.
 func updateApps(ctx cliapp.OperationContext) (*libraryv1.GetChangeResponse, error) {
-	apps, err := library.Ask(ctx, listAppsProcedure, &libraryv1.ListAppsRequest{Target: library.Target(ctx), PageSize: 500}, &libraryv1.ListAppsResponse{})
+	apps, err := library.AllApps(ctx, &libraryv1.ListAppsRequest{Target: library.Target(ctx)})
 	if err != nil {
 		return nil, err
 	}
@@ -249,6 +234,9 @@ func update(ctx cliapp.OperationContext, app *libraryv1.App) ([]*libraryv1.Step,
 		return []*libraryv1.Step{{Change: &libraryv1.Change{Sentence: app.GetName() + " was left out."}, State: libraryv1.StepState_STEP_STATE_BLOCKED, Error: strings.Join(planned.GetBlockers(), " ")}}, nil
 	}
 	if err := library.PlanOutcome(planned); err != nil {
+		return nil, err
+	}
+	if err := library.Approval(planned); err != nil {
 		return nil, err
 	}
 	started, err := library.SayYes(ctx, planned.GetPlanId(), planned.GetPlanDigest())

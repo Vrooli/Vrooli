@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -22,23 +21,14 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/storage"
+	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
+	"github.com/vrooli/vrooli/packages/delivery-ramp-go/windowsinstaller"
 )
 
 // QualificationIdentity is available before release approval. Its fields bind
 // the exact candidate, target, and qualification policy without requiring a
 // release ID or readiness review that only exists after qualification.
-type QualificationIdentity struct {
-	Scenario               string `json:"scenario"`
-	ProfileID              string `json:"profile_id"`
-	CandidateCommit        string `json:"candidate_commit"`
-	ArtifactManifestDigest string `json:"artifact_manifest_digest"`
-	Target                 string `json:"target"`
-	Channel                string `json:"channel"`
-	PolicyVersion          int32  `json:"policy_version"`
-	CandidateID            string `json:"candidate_id"`
-	DestinationRevisionID  string `json:"destination_revision_id"`
-	AuthorizationEpoch     uint64 `json:"authorization_epoch"`
-}
+type QualificationIdentity = deliveryramp.ArtifactQualification
 
 // PromotionAssociation is append-only evidence linking a preapproval
 // qualification artifact to the later canonical promotion operation.
@@ -84,7 +74,10 @@ type PrebuildIdentity struct {
 	AuthorizationEpoch     uint64                 `json:"authorization_epoch"`
 	SourceReleaseDigest    string                 `json:"source_release_digest"`
 	ProfileRevision        string                 `json:"profile_revision"`
-	ExpectedLinuxSignerRef string                 `json:"expected_linux_signer_ref"`
+	ExpectedLinuxSignerRef string                 `json:"expected_linux_signer_ref,omitempty"`
+	ExpectedSignerRef      string                 `json:"expected_signer_ref,omitempty"`
+	InstallationScopes     []string               `json:"installation_scopes,omitempty"`
+	Windows                *WindowsInventory      `json:"windows_inventory,omitempty"`
 	SourceBuildIdentity    BuildIdentity          `json:"source_build_identity"`
 	PolicyDigest           string                 `json:"policy_digest"`
 	CapabilityDeclaration  *CapabilityDeclaration `json:"capability_declaration,omitempty"`
@@ -188,6 +181,9 @@ func (s *Store) defaults() {
 }
 
 func validIdentity(c QualificationIdentity) bool {
+	if c.Package != nil {
+		return false
+	}
 	if strings.TrimSpace(c.Scenario) == "" || strings.TrimSpace(c.ProfileID) == "" || strings.TrimSpace(c.CandidateCommit) == "" || strings.TrimSpace(c.Target) == "" || strings.TrimSpace(c.Channel) == "" || c.PolicyVersion <= 0 || strings.TrimSpace(c.CandidateID) == "" || strings.TrimSpace(c.DestinationRevisionID) == "" || c.AuthorizationEpoch == 0 || len(c.ArtifactManifestDigest) != 71 || !strings.HasPrefix(c.ArtifactManifestDigest, "sha256:") {
 		return false
 	}
@@ -218,12 +214,9 @@ func (s *Store) ImportPrebuild(ctx context.Context, p PrebuildIdentity, source S
 	p.SourceReleaseDigest = strings.TrimSpace(p.SourceReleaseDigest)
 	p.ProfileRevision = strings.TrimSpace(p.ProfileRevision)
 	p.ExpectedLinuxSignerRef = strings.TrimSpace(p.ExpectedLinuxSignerRef)
+	p.ExpectedSignerRef = strings.TrimSpace(p.ExpectedSignerRef)
 	p.SourceBuildIdentity.DependencyLockDigest = strings.TrimSpace(p.SourceBuildIdentity.DependencyLockDigest)
 	p.PolicyDigest = strings.TrimSpace(p.PolicyDigest)
-	if detachedSignature == "" || len(detachedSignature) > 64<<10 {
-		return ArtifactRef{}, errors.New("a detached candidate signature is required")
-	}
-	signatureDigest := fmt.Sprintf("sha512:%x", sha512.Sum512([]byte(detachedSignature)))
 	signerRef = strings.TrimSpace(signerRef)
 	inputs := make(map[string]string, len(p.SourceBuildIdentity.BuildInputs))
 	for key, value := range p.SourceBuildIdentity.BuildInputs {
@@ -231,15 +224,15 @@ func (s *Store) ImportPrebuild(ctx context.Context, p PrebuildIdentity, source S
 	}
 	p.SourceBuildIdentity.BuildInputs = inputs
 	target = strings.TrimSpace(target)
-	if p.CandidateIntentID == "" || p.Scenario == "" || p.ProfileID == "" || p.CandidateCommit == "" || p.Channel == "" || p.PolicyVersion <= 0 || p.DestinationRevisionID == "" || p.AuthorizationEpoch == 0 || !validReleaseDigest(p.SourceReleaseDigest) || p.ProfileRevision == "" || p.ExpectedLinuxSignerRef == "" || p.SourceBuildIdentity.DependencyLockDigest == "" || p.PolicyDigest == "" || target == "" {
+	if p.CandidateIntentID == "" || p.Scenario == "" || p.ProfileID == "" || p.CandidateCommit == "" || p.Channel == "" || p.PolicyVersion <= 0 || p.DestinationRevisionID == "" || p.AuthorizationEpoch == 0 || !validReleaseDigest(p.SourceReleaseDigest) || p.ProfileRevision == "" || p.SignerRef() == "" || p.SourceBuildIdentity.DependencyLockDigest == "" || p.PolicyDigest == "" || target == "" {
 		return ArtifactRef{}, errors.New("complete DM prebuild intent and target are required")
 	}
-	if p.CapabilityDeclaration != nil {
-		clone := *p.CapabilityDeclaration
-		p.CapabilityDeclaration = &clone
+	p = *(ArtifactRef{Prebuild: &p}).clone().Prebuild
+	signatureDigest, err := p.signatureDigest(expectedDigest, target, signerRef, detachedSignature)
+	if err != nil {
+		return ArtifactRef{}, err
 	}
-	p.Targets = append([]TargetIdentity(nil), p.Targets...)
-	if source.ReleaseDigest != p.SourceReleaseDigest || source.SourceCommit != p.CandidateCommit || source.SourceSnapshot != "pinned-git-commit" || !validReleaseDigest(source.BundleSHA256) || !validReleaseDigest(source.SourceContentManifestSHA256) || !validDigest(expectedDigest) || signerRef == "" || signerRef != p.ExpectedLinuxSignerRef || p.SourceBuildIdentity.BuildInputs["linux_signer_ref"] != signerRef {
+	if source.ReleaseDigest != p.SourceReleaseDigest || source.SourceCommit != p.CandidateCommit || source.SourceSnapshot != "pinned-git-commit" || !validReleaseDigest(source.BundleSHA256) || !validReleaseDigest(source.SourceContentManifestSHA256) || !validDigest(expectedDigest) {
 		return ArtifactRef{}, errors.New("verified source provenance does not match the DM prebuild intent")
 	}
 	return s.importArtifact(ctx, QualificationIdentity{}, &p, source, src, expectedDigest, target, signatureDigest, signerRef, detachedSignature)
@@ -276,11 +269,25 @@ func (s *Store) importArtifact(ctx context.Context, c QualificationIdentity, pre
 	if expectedDigest != "" && !strings.EqualFold(expectedDigest, digest) {
 		return ArtifactRef{}, fmt.Errorf("artifact digest mismatch: got %s want %s", digest, expectedDigest)
 	}
+	if prebuild != nil && prebuild.Windows != nil {
+		file, err := os.Open(tmpName)
+		if err != nil {
+			return ArtifactRef{}, err
+		}
+		signature, checkErr := windowsinstaller.CertificateTableDigest(file)
+		file.Close()
+		if checkErr != nil || signature != signatureDigest || prebuild.Windows.Installer.Bytes != n {
+			return ArtifactRef{}, errors.New("installer does not contain the verified publisher signature")
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var k string
 	if prebuild != nil {
 		k = targetKey(prebuild.CandidateIntentID, target)
+		if err := s.checkIntentTargetLocked(prebuild.CandidateIntentID, target); err != nil {
+			return ArtifactRef{}, err
+		}
 	} else {
 		k = targetKey(c.CandidateID, target)
 	}
@@ -293,7 +300,7 @@ func (s *Store) importArtifact(ctx context.Context, c QualificationIdentity, pre
 		if old.Qualification != c || !samePrebuild(old.Prebuild, prebuild) || old.SourceReleaseDigest != source.ReleaseDigest || old.SourceCommit != source.SourceCommit || old.SourceSnapshot != source.SourceSnapshot || old.SourceContentManifestSHA256 != source.SourceContentManifestSHA256 || old.SourceBundleSHA256 != source.BundleSHA256 || old.SignatureDigest != signatureDigest || old.SignerRef != signerRef || old.SHA256 != digest || old.Size != n {
 			return ArtifactRef{}, errors.New("candidate target already bound to different identity or bytes")
 		}
-		return old, nil
+		return old.clone(), nil
 	}
 	dest := s.objectPath(digest[7:])
 	if err = storage.EnsureDirectory(filepath.Dir(dest), 0700); err != nil {
@@ -338,7 +345,7 @@ func (s *Store) importArtifact(ctx context.Context, c QualificationIdentity, pre
 		delete(binding, k)
 		return ArtifactRef{}, err
 	}
-	return ref, nil
+	return ref.clone(), nil
 }
 
 func samePrebuild(a, b *PrebuildIdentity) bool {
@@ -403,19 +410,35 @@ func (s *Store) Lookup(candidate, target string) (ArtifactRef, error) {
 	if !ok {
 		return ArtifactRef{}, os.ErrNotExist
 	}
-	return ref, nil
+	return ref.clone(), nil
+}
+
+// The current contract allows one exact target per intent. A different
+// platform alias or architecture must use a distinct Deployment Manager intent.
+func (s *Store) checkIntentTargetLocked(id, target string) error {
+	prefix := targetKey(id, "")
+	for key := range s.idx.ByIntentTarget {
+		if other, ok := strings.CutPrefix(key, prefix); ok && other != target {
+			return errors.New("the retained intent already identifies another target")
+		}
+	}
+	return nil
 }
 
 // LookupIntent returns the durable prebuild artifact bound to an intent target.
 func (s *Store) LookupIntent(intentID, target string) (ArtifactRef, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	oid := s.idx.ByIntentTarget[targetKey(strings.TrimSpace(intentID), strings.TrimSpace(target))]
+	intentID, target = strings.TrimSpace(intentID), strings.TrimSpace(target)
+	if err := s.checkIntentTargetLocked(intentID, target); err != nil {
+		return ArtifactRef{}, err
+	}
+	oid := s.idx.ByIntentTarget[targetKey(intentID, target)]
 	ref, ok := s.idx.Artifacts[oid]
 	if !ok || ref.Prebuild == nil {
 		return ArtifactRef{}, os.ErrNotExist
 	}
-	return ref, nil
+	return ref.clone(), nil
 }
 
 // Open verifies the complete on-disk object before returning a reader, then
@@ -426,6 +449,9 @@ func (s *Store) Open(objectID string) (io.ReadCloser, ArtifactRef, error) {
 	s.mu.Unlock()
 	if !ok {
 		return nil, ArtifactRef{}, os.ErrNotExist
+	}
+	if !validDigest(ref.SHA256) || ref.Size <= 0 || (ref.Prebuild != nil && !ref.SignatureMatches()) {
+		return nil, ArtifactRef{}, errors.New("invalid retained candidate metadata")
 	}
 	f, err := os.Open(s.objectPath(strings.TrimPrefix(ref.SHA256, "sha256:")))
 	if err != nil {
@@ -441,7 +467,7 @@ func (s *Store) Open(objectID string) (io.ReadCloser, ArtifactRef, error) {
 		f.Close()
 		return nil, ArtifactRef{}, err
 	}
-	if !info.Mode().IsRegular() || !pathInfo.Mode().IsRegular() {
+	if !info.Mode().IsRegular() || !pathInfo.Mode().IsRegular() || !os.SameFile(info, pathInfo) {
 		f.Close()
 		return nil, ArtifactRef{}, errors.New("stored artifact is not a regular file")
 	}
@@ -460,7 +486,14 @@ func (s *Store) Open(objectID string) (io.ReadCloser, ArtifactRef, error) {
 		f.Close()
 		return nil, ArtifactRef{}, err
 	}
-	return f, ref, nil
+	if ref.Prebuild != nil && ref.Prebuild.Windows != nil {
+		signature, err := windowsinstaller.CertificateTableDigest(f)
+		if err != nil || signature != ref.SignatureDigest {
+			f.Close()
+			return nil, ArtifactRef{}, errors.New("stored embedded signature mismatch")
+		}
+	}
+	return f, ref.clone(), nil
 }
 
 func (s *Store) Pin(candidate, target string, ttl time.Duration) (Lease, error) {

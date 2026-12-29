@@ -260,6 +260,16 @@
           "completion": "required"
         },
         {
+          "id": "check-reference-vrooli-relayed-caller",
+          "path": "reference/checks/vrooli-relayed-caller.md",
+          "docType": "check-reference-vrooli-relayed-caller",
+          "title": "Apps Shown Inside Other Apps Check",
+          "description": "Finds page servers that pass devices in the network off as this computer",
+          "maturity": "active",
+          "requiredBy": ["generated"],
+          "completion": "required"
+        },
+        {
           "id": "check-reference-system-emergency-watchdog-report",
           "path": "reference/checks/system-emergency-watchdog-report.md",
           "docType": "check-reference-system-emergency-watchdog-report",

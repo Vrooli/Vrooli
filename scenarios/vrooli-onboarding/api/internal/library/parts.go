@@ -135,7 +135,7 @@ func (now *look) measure(reading Reading) {
 			apps[id] += unit.Bytes
 		}
 	}
-	if used := memory.FreeBytes + memory.PartsBytes + memory.AppsBytes; used < memory.TotalBytes {
+	if used := memory.FreeBytes + memory.PartsBytes + memory.AppsBytes; reading.Units != nil && used < memory.TotalBytes {
 		memory.YoursBytes = memory.TotalBytes - used
 	}
 	now.memory = memory

@@ -103,9 +103,12 @@ func PlanApp(req AppRequest) (*AppPlan, error) {
 	if err := matchesArchive(filepath.Join(req.StageDir, "component.tar.gz"), *entry); err != nil {
 		return nil, err
 	}
-	if err := component.RequireStarted(req.StageDir, *entry); err != nil {
+	if checked, err := entry.WithStartProof(req.StageDir); err != nil {
 		plan.Blocked = err.Error()
 	} else {
+		// Bind the checked target and archive to the reviewed entry. A
+		// changed or missing check invalidates the release before signing.
+		*entry = checked
 		plan.Sentences = []string{
 			fmt.Sprintf("%s %s from %s is signed with the release key and uploaded to %s, for %s/%s (%.1f MB).", entry.ID, entry.Version, entry.Publisher, req.Site, entry.OS, entry.Arch, float64(entry.Size)/1e6),
 			"Nobody sees it before the list of apps is published.",

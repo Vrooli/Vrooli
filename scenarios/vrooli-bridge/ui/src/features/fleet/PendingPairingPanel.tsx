@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import type { TFunction } from "i18next";
 import { Copy } from "lucide-react";
 
@@ -15,6 +15,8 @@ import { Checkbox as RclCheckbox } from "@vrooli/react-component-library/Checkbo
 
 function presetLabel(name: string, t: TFunction): string {
   switch (name) {
+    case "inventory":
+      return t(strings.fleet.pairing.permissionInventory);
     case "read-only":
       return t(strings.fleet.pairing.permissionReadOnly);
     case "operate":
@@ -30,7 +32,7 @@ function presetLabel(name: string, t: TFunction): string {
  * Owner-side approval for request/approve pairing. The request id is not a
  * credential: approval still requires the key-derived words shown by the
  * joining machine. Permission choices come from the server's catalog-derived
- * levels. A computer that joins gets full control; less is a choice.
+ * levels. A broader grant always requires an explicit selection.
  */
 export function PendingPairingPanel() {
   const { t } = useTranslation();
@@ -42,21 +44,7 @@ export function PendingPairingPanel() {
   const [copiedCommand, setCopiedCommand] = useState<string | null>(null);
 
   const presets = query.data?.presets ?? [];
-  const defaultPreset = useMemo(
-    () => presets.find((preset) => preset.name === "full-control") ?? presets[0],
-    [presets],
-  );
-
-  useEffect(() => {
-    if (!defaultPreset) return;
-    setSelectedPreset((current) => {
-      const next = { ...current };
-      for (const request of query.data?.requests ?? []) {
-        if (!next[request.id]) next[request.id] = defaultPreset.name;
-      }
-      return next;
-    });
-  }, [defaultPreset, query.data?.requests]);
+  const options = presets.map(({ name }) => ({ value: name, label: presetLabel(name, t) }));
 
   if (query.isLoading || (query.data?.requests.length ?? 0) === 0) return null;
 
@@ -73,18 +61,24 @@ export function PendingPairingPanel() {
 
       <ul className="mt-3 flex flex-col gap-3">
         {(query.data?.requests ?? []).map((request) => {
-          const presetName = selectedPreset[request.id] ?? defaultPreset?.name ?? "full-control";
-          const preset = presets.find((candidate) => candidate.name === presetName) ?? defaultPreset;
+          const chosen = selectedPreset[request.id] ?? "inventory";
+          const preset = presets.find((candidate) => candidate.name === chosen);
+          const presetName = preset?.name ?? "";
+          const hasGrant = preset?.scopes.length && preset.scopes.every((scope) =>
+            presetName === "inventory"
+              ? scope.endsWith(":read") && !scope.includes("*")
+              : scope.trim().length > 0,
+          );
           const isConfirmed = confirmed[request.id] === true;
-          const isPending = approve.isPending && approve.variables?.requestId === request.id;
+          const isPending = approve.isPending && approve.variables.requestId === request.id;
           const approvalCommand = buildPairApprovalCommand(
             request.id,
             request.confirmationWords,
-            presetName,
+            hasGrant ? presetName : "",
           );
           const copyApprovalCommand = () => {
             const clipboard = navigator.clipboard as Clipboard | undefined;
-            if (!clipboard) return;
+            if (!clipboard || !approvalCommand) return;
             void clipboard.writeText(approvalCommand).then(() => {
               setCopiedCommand(request.id);
               window.setTimeout(() => setCopiedCommand((current) => (current === request.id ? null : current)), 1500);
@@ -135,6 +129,7 @@ export function PendingPairingPanel() {
                     size="sm"
                     variant="secondary"
                     data-testid={selectors.fleet.pairingRequests.approvalCommandCopy({ id: request.id })}
+                    disabled={!approvalCommand}
                     onClick={copyApprovalCommand}
                   >
                     <Copy aria-hidden="true" className="mr-1 h-3.5 w-3.5" />
@@ -157,13 +152,13 @@ export function PendingPairingPanel() {
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
                   {t(strings.fleet.pairing.permissionLabel)}
-                  <RclSelect options={[...presets.map((candidate) => ({ value: String(candidate.name), label: String(presetLabel(candidate.name, t)) }))]}
+                  <RclSelect options={presetName || !options.length ? options : [{ value: "", label: t(strings.fleet.pairing.choosePermission) }, ...options]}
                     data-testid={selectors.fleet.pairingRequests.preset({ id: request.id })}
                     className="h-9 rounded-control border border-app-border bg-app-surface px-2 text-sm text-app-foreground"
                     value={presetName}
                     onValueChange={(selectedValue) => setSelectedPreset((current) => ({ ...current, [request.id]: selectedValue }))}
-                    disabled={isPending}
-                  ></RclSelect>
+                    disabled={isPending || !options.length}
+                  />
                 </label>
                 <div className="text-xs text-app-muted-foreground">
                   <p>{preset?.description}</p>
@@ -181,7 +176,7 @@ export function PendingPairingPanel() {
                   type="button"
                   size="sm"
                   data-testid={selectors.fleet.pairingRequests.approve({ id: request.id })}
-                  disabled={!isConfirmed || !preset || isPending}
+                  disabled={!isConfirmed || !approvalCommand || isPending}
                   onClick={() => approve.mutate({ requestId: request.id, approve: true, scopes: preset?.scopes, confirmationWords: request.confirmationWords, sameComputerAsNodeId: sameComputer[request.id] ? request.looksLikeNodeId : "" })}
                 >
                   {isPending ? t(strings.fleet.pairing.approving) : t(strings.fleet.pairing.approve)}
@@ -197,7 +192,7 @@ export function PendingPairingPanel() {
                   {isPending ? t(strings.fleet.pairing.rejecting) : t(strings.fleet.pairing.reject)}
                 </Button>
               </div>
-              {approve.error && approve.variables?.requestId === request.id ? (
+              {approve.error && approve.variables.requestId === request.id ? (
                 <p data-testid={selectors.fleet.pairingRequests.error({ id: request.id })} role="alert" className="mt-2 text-xs text-app-danger">
                   {errorMessage(approve.error, t)}
                 </p>

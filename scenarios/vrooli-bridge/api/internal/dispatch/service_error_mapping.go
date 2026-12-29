@@ -39,6 +39,8 @@ func ToConnectError(err error) error {
 		tierMismatch ErrDeploymentTierMismatch
 	)
 	switch {
+	case errors.Is(err, ErrCaseDenied):
+		return connect.NewError(connect.CodePermissionDenied, ErrCaseDenied)
 	case errors.As(err, &invalid):
 		return connect.NewError(connect.CodeInvalidArgument, invalid)
 	case errors.As(err, &notInMan):
@@ -93,7 +95,7 @@ func IsRejection(err error) bool {
 		requestID    ErrIdempotencyConflict
 		tierMismatch ErrDeploymentTierMismatch
 	)
-	return errors.As(err, &invalid) || errors.As(err, &notInMan) || errors.As(err, &outOfScope) ||
+	return errors.Is(err, ErrCaseDenied) || errors.As(err, &invalid) || errors.As(err, &notInMan) || errors.As(err, &outOfScope) ||
 		errors.As(err, &unsafe) || errors.As(err, &notFound) || errors.As(err, &revoked) ||
 		errors.As(err, &offline) || errors.As(err, &needsUpdate) || errors.As(err, &kind) ||
 		errors.As(err, &leaseReq) || errors.As(err, &leaseHeld) || errors.As(err, &catalog) || errors.As(err, &requestID) || errors.As(err, &tierMismatch)

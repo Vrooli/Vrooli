@@ -946,7 +946,7 @@
             },
             {
               "name": "preset",
-              "description": "Limit the computer to a level (read-only | operate). Without it a computer that joins gets full-control, and one that joins again keeps what it has."
+              "description": "Choose inventory, read-only, operate or full-control. Use --preset inventory for a new look-only connection. Rejoining keeps existing grants."
             },
             {
               "name": "scopes",
@@ -3013,6 +3013,8 @@
             { "name": "os", "default": "unix", "description": "Target machine OS: unix (Linux/macOS) or windows" },
             { "name": "name", "description": "Optional node name embedded in the command" },
             { "name": "profile", "default": "minimal", "description": "Setup profile embedded in the command" },
+            { "name": "limit", "description": "Local access limit on the joining computer, e.g. look-only. Requires --release-version" },
+            { "name": "release-version", "description": "Fixed tag of a release you verified, e.g. v1.2.3" },
             { "name": "install-base", "description": "Override the install script base URL" }
           ],
           "binding": { "kind": "local" },

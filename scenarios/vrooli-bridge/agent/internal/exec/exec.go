@@ -10,11 +10,15 @@ package exec
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
+
+	"vrooli-bridge/agent/internal/platform"
 
 	"github.com/vrooli/cliresolve"
 	channelv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/channel"
@@ -27,6 +31,8 @@ import (
 // rejectExitCode is reported when a job is rejected before execution (bad verb,
 // unsafe token). startFailureExitCode is reported when the command cannot start.
 const (
+	timeoutExitCode      = 124
+	cancelExitCode       = 130
 	rejectExitCode       = 126
 	startFailureExitCode = 127
 	deviceControlCLI     = "device-control"
@@ -153,11 +159,15 @@ func BuildArgv(bin string, job *channelv1.JobPush) ([]string, error) {
 	}
 	argv = append(argv, job.GetArgs()...)
 
-	// Validate every token, including argv[0], before crossing the direct-exec
-	// boundary. argv[0] is operator-selected, never job-supplied.
-	for _, tok := range argv {
+	// A local absolute executable can contain Windows directory separators.
+	// Normalize only that token for validation, preserving the native argv
+	// and checking every job-supplied field verbatim.
+	for i, tok := range argv {
+		if i == 0 && localAbsolutePath(tok) {
+			tok = filepath.ToSlash(tok)
+		}
 		if err := cliresolve.ValidateArgvToken(tok); err != nil {
-			return nil, fmt.Errorf("unsafe token %q: %w", tok, err)
+			return nil, fmt.Errorf("unsafe token %q: %w", argv[i], err)
 		}
 	}
 	return argv, nil
@@ -194,7 +204,10 @@ func (r *Runner) Execute(ctx context.Context, job *channelv1.JobPush) error {
 	}
 
 	if err := emit(statusEvent("running")); err != nil {
-		return err
+		return errors.Join(err, emit(exitEvent(rejectExitCode)))
+	}
+	if ctx.Err() != nil {
+		return emit(exitEvent(rejectExitCode))
 	}
 
 	runCtx := ctx
@@ -211,21 +224,39 @@ func (r *Runner) Execute(ctx context.Context, job *channelv1.JobPush) error {
 	}
 	defer clearEnv()
 
+	// stdout and stderr are drained concurrently. Preserve event order and
+	// never report a pass with a truncated evidence stream.
+	var logMu sync.Mutex
+	var logErr error
+	onLog := func(chunk string) {
+		logMu.Lock()
+		defer logMu.Unlock()
+		if logErr == nil {
+			logErr = emit(logEvent(chunk))
+		}
+	}
 	var exitCode int
 	var runErr error
 	if len(env) > 0 {
 		if runner, ok := r.command.(EnvironmentCommandRunner); ok {
-			exitCode, runErr = runner.RunWithEnvironment(runCtx, argv, r.workDir, env, func(chunk string) {
-				_ = emit(logEvent(chunk))
-			})
+			exitCode, runErr = runner.RunWithEnvironment(runCtx, argv, r.workDir, env, onLog)
 		} else {
 			_ = emit(statusEvent("rejected: command runner does not support credential environments"))
 			return emit(exitEvent(rejectExitCode))
 		}
 	} else {
-		exitCode, runErr = r.command.Run(runCtx, argv, r.workDir, func(chunk string) {
-			_ = emit(logEvent(chunk))
-		})
+		exitCode, runErr = r.command.Run(runCtx, argv, r.workDir, onLog)
+	}
+	if logErr != nil {
+		return errors.Join(logErr, emit(exitEvent(startFailureExitCode)))
+	}
+	// A stopped command may leave a partial file. Its absence or contents
+	// must not replace the actual timeout or cancellation outcome.
+	if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
+		return emit(exitEvent(timeoutExitCode))
+	}
+	if runCtx.Err() != nil {
+		return emit(exitEvent(cancelExitCode))
 	}
 	if runErr != nil && exitCode == 0 {
 		// The process could not start (or was killed without yielding a code).
@@ -236,14 +267,14 @@ func (r *Runner) Execute(ctx context.Context, job *channelv1.JobPush) error {
 	// evidence is intentionally diagnostic: a failed launch must still publish
 	// its digest, target facts, and failure trace for the release gate.
 	for _, output := range outputs {
-		data, readErr := os.ReadFile(output.path)
+		data, readErr := platform.ReadRegular(output.path, output.maxBytes)
+		if errors.Is(readErr, platform.ErrSizeLimit) {
+			_ = emit(statusEvent(fmt.Sprintf("artifact %q exceeds its byte limit", output.name)))
+			return emit(exitEvent(rejectExitCode))
+		}
 		if readErr != nil {
 			_ = emit(statusEvent("artifact upload failed: " + readErr.Error()))
 			return emit(exitEvent(startFailureExitCode))
-		}
-		if output.maxBytes > 0 && int64(len(data)) > output.maxBytes {
-			_ = emit(statusEvent(fmt.Sprintf("artifact %q exceeds its byte limit", output.name)))
-			return emit(exitEvent(rejectExitCode))
 		}
 		if r.uploader == nil {
 			_ = emit(statusEvent("artifact upload failed: no uploader configured"))
@@ -255,7 +286,7 @@ func (r *Runner) Execute(ctx context.Context, job *channelv1.JobPush) error {
 			return emit(exitEvent(startFailureExitCode))
 		}
 		if err := emit(&sharedv1.RunEvent{Kind: sharedv1.RunEventKind_RUN_EVENT_KIND_ARTIFACT_REF, ArtifactRef: ref}); err != nil {
-			return err
+			return errors.Join(err, emit(exitEvent(startFailureExitCode)))
 		}
 	}
 	return emit(exitEvent(exitCode))
@@ -312,8 +343,8 @@ func (r *Runner) buildArgvWithOutputs(job *channelv1.JobPush) ([]string, []prepa
 	}
 	outputs := make([]preparedOutput, 0, len(job.GetOutputs()))
 	if len(job.GetOutputs()) > 0 {
-		if strings.TrimSpace(job.GetRunId()) == "" {
-			return nil, nil, fmt.Errorf("artifact output requires a run id")
+		if strings.TrimSpace(job.GetRunId()) == "" || strings.ContainsAny(job.GetRunId(), `/\:`) {
+			return nil, nil, fmt.Errorf("artifact output requires a local run id")
 		}
 		if err := os.MkdirAll(r.artifactDir, 0o700); err != nil {
 			return nil, nil, fmt.Errorf("create artifact directory: %w", err)
@@ -325,6 +356,9 @@ func (r *Runner) buildArgvWithOutputs(job *channelv1.JobPush) ([]string, []prepa
 				return nil, nil, fmt.Errorf("invalid typed artifact output")
 			}
 			path := filepath.Join(r.artifactDir, job.GetRunId()+"-"+name)
+			if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+				return nil, nil, errors.New("artifact output must be a new file")
+			}
 			argv = append(argv, flag, path)
 			outputs = append(outputs, preparedOutput{name: name, mediaType: strings.TrimSpace(spec.GetMediaType()), maxBytes: spec.GetMaxBytes(), path: path})
 		}

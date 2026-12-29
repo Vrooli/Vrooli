@@ -110,6 +110,7 @@ export interface IpcHandlerDependencies {
     storage: IAppStorage;
     authManager: IAuthManager;
     getLocalSessionToken?: () => Promise<string | null>;
+    openInstalledApp?: (id: string) => Promise<void>;
     components?: { list: () => Promise<unknown>; install: (id: string) => Promise<unknown>; remove: (id: string, keepData: boolean) => Promise<unknown> };
     getMainWindow: () => BrowserWindow | null;
     systemInfo: SystemInfo;

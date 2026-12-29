@@ -44,27 +44,31 @@ type Line struct {
 
 // Run is one job that was started.
 type Run struct {
-	ID      string            `json:"id"`
-	Key     string            `json:"key"`
-	Job     string            `json:"job"`
-	Choices map[string]string `json:"choices"`
-	State   State             `json:"state"`
-	Stage   Stage             `json:"stage"`
-	Lines   []Line            `json:"lines,omitempty"`
-	Before  *Checks           `json:"before,omitempty"`
-	After   *Checks           `json:"after,omitempty"`
+	ID         string            `json:"id"`
+	Key        string            `json:"key"`
+	Job        string            `json:"job"`
+	Choices    map[string]string `json:"choices"`
+	Role       string            `json:"role,omitempty"`
+	CostsExtra bool              `json:"costs_extra,omitempty"`
+	State      State             `json:"state"`
+	Stage      Stage             `json:"stage"`
+	Lines      []Line            `json:"lines,omitempty"`
+	Before     *Checks           `json:"before,omitempty"`
+	After      *Checks           `json:"after,omitempty"`
 	// Told is the end of what the tests printed before, for the agent.
-	Told     string `json:"told,omitempty"`
-	AgentRun string `json:"agent_run,omitempty"`
+	Told      string `json:"told,omitempty"`
+	AgentTask string `json:"agent_task,omitempty"`
+	AgentRun  string `json:"agent_run,omitempty"`
 	// ReadTo is how far the agent's acts were read.
-	ReadTo     int64     `json:"read_to,omitempty"`
-	Copy       string    `json:"copy,omitempty"`
-	Files      []File    `json:"files,omitempty"`
-	Summary    string    `json:"summary,omitempty"`
-	Error      string    `json:"error,omitempty"`
-	Next       string    `json:"next,omitempty"`
-	StartedAt  time.Time `json:"started_at"`
-	FinishedAt time.Time `json:"finished_at,omitzero"`
+	ReadTo      int64     `json:"read_to,omitempty"`
+	Copy        string    `json:"copy,omitempty"`
+	Files       []File    `json:"files,omitempty"`
+	PatchSHA256 string    `json:"patch_sha256,omitempty"`
+	Summary     string    `json:"summary,omitempty"`
+	Error       string    `json:"error,omitempty"`
+	Next        string    `json:"next,omitempty"`
+	StartedAt   time.Time `json:"started_at"`
+	FinishedAt  time.Time `json:"finished_at,omitzero"`
 }
 
 const maxLines = 200
@@ -80,7 +84,9 @@ func (r *Run) say(at time.Time, text string) {
 	}
 }
 
-func (r *Run) end(state State, at time.Time) { r.State, r.Stage, r.FinishedAt = state, "", at }
+func (r *Run) end(state State, at time.Time) {
+	r.State, r.Stage, r.FinishedAt, r.Told = state, "", at, ""
+}
 
 // Store keeps runs as one file each.
 type Store struct {
@@ -119,11 +125,17 @@ func (s *Store) Load(id string) (Run, error) {
 	if err := json.Unmarshal(data, &run); err != nil {
 		return Run{}, fmt.Errorf("read run %s: %w", id, err)
 	}
+	if run.ID != id {
+		return Run{}, fmt.Errorf("the saved job does not match %s", id)
+	}
 	return run, nil
 }
 
 // Save writes one run in one step, so a reader never sees half of it.
 func (s *Store) Save(run Run) error {
+	if !runID.MatchString(run.ID) {
+		return ErrNoRun
+	}
 	dir, err := s.folder()
 	if err != nil {
 		return err

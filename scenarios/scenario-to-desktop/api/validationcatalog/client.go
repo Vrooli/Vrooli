@@ -64,7 +64,7 @@ var packagedWebConsoleMonetizationJourney = validationmatrix.JourneySelection{
 	JourneyID:            "web-console:sp1/packaged-metered-ai",
 	DisplayName:          "Packaged Web Console metered AI refusal",
 	SourcePath:           "scenarios/web-console/api:TestWebConsolePackagedMeteringRefusal",
-	ExecutionMode:        "s2d-packaged-fixture",
+	ExecutionMode:        validationmatrix.ExecutionFixture,
 	Required:             true,
 	Category:             "packaged-monetization",
 	Requirements:         []string{"root-api-artifact-binding", "metered-ai-no-session-refusal", "offline-api"},

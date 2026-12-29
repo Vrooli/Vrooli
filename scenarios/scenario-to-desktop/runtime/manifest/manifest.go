@@ -43,6 +43,13 @@ type Manifest struct {
 	// needs in order to boot every declared capability. Packaging validation
 	// fails before launch when one is absent.
 	CatalogRequirements []string `json:"catalog_requirements,omitempty"`
+	// DesktopLayoutSHA256 binds a single-target application catalog to the
+	// Go supervisor and owning API at compile time.
+	DesktopLayoutSHA256 string `json:"desktop_layout_sha256,omitempty"`
+	// ElectronLanguages limits Chromium's own resources to the languages
+	// supported by this edition. An absent list keeps the builder default.
+	// This does not change application translations or installer languages.
+	ElectronLanguages []string `json:"electron_languages,omitempty"`
 }
 
 // FeatureExport declares a full application's owner capability independently of its app version.

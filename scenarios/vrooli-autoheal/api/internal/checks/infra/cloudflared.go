@@ -4,7 +4,6 @@ package infra
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"os/exec"
@@ -12,6 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
+	"google.golang.org/protobuf/encoding/protojson"
 
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/checks"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/journal"
@@ -60,8 +62,7 @@ const (
 	CanVerifyViaSystemd
 )
 
-// DetectCloudflaredInstall checks if cloudflared binary is available.
-// This is a prerequisite check - if not installed, we can't do anything else.
+// DetectCloudflaredInstall checks for a separately installed host binary.
 // The lookPather parameter allows injecting a mock for testing.
 // [REQ:TEST-SEAM-001]
 func DetectCloudflaredInstall(lookPather LookPather) CloudflaredInstallState {
@@ -192,7 +193,12 @@ func (c *CloudflaredCheck) Run(ctx context.Context) checks.Result {
 		Details: make(map[string]interface{}),
 	}
 
-	// First decision: Is cloudflared installed?
+	// The managed connector lives in a verified resource tree. Only a
+	// separately managed host service needs a binary on PATH.
+	if c.managedResource {
+		return c.checkManagedResource(ctx, result)
+	}
+
 	installState := DetectCloudflaredInstall(c.lookPather)
 	if installState == CloudflaredNotInstalled {
 		result.Status = checks.StatusWarning
@@ -201,11 +207,7 @@ func (c *CloudflaredCheck) Run(ctx context.Context) checks.Result {
 		return result
 	}
 	result.Details["installed"] = true
-	if c.managedResource {
-		return c.checkManagedResource(ctx, result)
-	}
 
-	// Second decision: Can we verify it's running?
 	verifyMethod := SelectCloudflaredVerifyMethod(c.caps)
 	result.Details["verifyMethod"] = verifyMethod
 
@@ -225,14 +227,6 @@ func (c *CloudflaredCheck) Run(ctx context.Context) checks.Result {
 	}
 }
 
-type managedCloudflaredStatus struct {
-	Success bool   `json:"success"`
-	Running bool   `json:"running"`
-	Healthy bool   `json:"healthy"`
-	Status  string `json:"status"`
-	Serving bool   `json:"serving"`
-}
-
 // checkManagedResource delegates observation to the control plane, which owns
 // the resource lifecycle and credential injection.
 func (c *CloudflaredCheck) checkManagedResource(ctx context.Context, result checks.Result) checks.Result {
@@ -243,24 +237,43 @@ func (c *CloudflaredCheck) checkManagedResource(ctx context.Context, result chec
 		result.Details["error"] = err.Error()
 		return result
 	}
-	var status managedCloudflaredStatus
-	if err := json.Unmarshal(output, &status); err != nil {
+	var status cliv1.ResourceStatusResponse
+	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(output, &status); err != nil {
 		result.Status = checks.StatusCritical
 		result.Message = "Cloudflared managed resource status unreadable"
 		result.Details["error"] = err.Error()
 		return result
 	}
-	result.Details["resourceStatus"] = status.Status
-	result.Details["resourceRunning"] = status.Running
-	result.Details["resourceHealthy"] = status.Healthy
-	result.Details["resourceServing"] = status.Serving
-	if !status.Success || !status.Running || !status.Healthy || !status.Serving {
+	installed := status.GetInstalled() || status.GetRunning()
+	resource := status.GetResource().GetResource()
+	disabled := resource != nil && !resource.GetEnabled()
+	healthy, serving := status.GetHealthy().GetBoolValue(), status.GetServing().GetBoolValue()
+	result.Details["installed"] = installed
+	result.Details["disabled"] = disabled
+	result.Details["resourceStatus"] = status.GetStatus()
+	result.Details["resourceRunning"] = status.GetRunning()
+	result.Details["resourceHealthy"] = healthy
+	result.Details["resourceServing"] = serving
+	switch {
+	case !status.GetSuccess():
+		result.Status = checks.StatusCritical
+		result.Message = "Cloudflared managed resource status unavailable"
+	case !installed:
+		result.Status = checks.StatusWarning
+		result.Message = "Cloudflared not installed"
+	case disabled:
+		result.Status = checks.StatusWarning
+		result.Message = "Cloudflared is disabled"
+	case !status.GetRunning() || !serving:
 		result.Status = checks.StatusCritical
 		result.Message = "Cloudflared managed resource is not healthy"
-		return result
+	case !healthy:
+		result.Status = checks.StatusWarning
+		result.Message = "Cloudflared managed resource is serving with degraded health"
+	default:
+		result.Status = checks.StatusOK
+		result.Message = "Cloudflared managed resource is healthy"
 	}
-	result.Status = checks.StatusOK
-	result.Message = "Cloudflared managed resource is healthy"
 	return result
 }
 
@@ -476,10 +489,12 @@ func isTunnelHealthErrorLogLine(line string) bool {
 
 // RecoveryActions returns available recovery actions for cloudflared
 func (c *CloudflaredCheck) RecoveryActions(lastResult *checks.Result) []checks.RecoveryAction {
-	isInstalled := true
+	isInstalled := !c.managedResource
 	isRunning := false
+	disabled := false
 
 	if lastResult != nil {
+		disabled, _ = lastResult.Details["disabled"].(bool)
 		if installed, ok := lastResult.Details["installed"].(bool); ok {
 			isInstalled = installed
 		}
@@ -497,14 +512,14 @@ func (c *CloudflaredCheck) RecoveryActions(lastResult *checks.Result) []checks.R
 			Name:        "Start Service",
 			Description: "Start the cloudflared service",
 			Dangerous:   false,
-			Available:   isInstalled && !isRunning,
+			Available:   isInstalled && !disabled && !isRunning,
 		},
 		{
 			ID:          "restart",
 			Name:        "Restart Service",
 			Description: "Restart the cloudflared service to recover from errors",
 			Dangerous:   false,
-			Available:   isInstalled,
+			Available:   isInstalled && !disabled,
 		},
 		{
 			ID:          "test-tunnel",

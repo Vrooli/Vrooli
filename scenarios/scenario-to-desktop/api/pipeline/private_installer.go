@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -54,8 +53,10 @@ func privateStage(c *PipelineConfig) bool {
 // A path supplied by the HTTP caller or a scan for the newest file would
 // silently substitute bytes when another build finishes.
 func stagedInstaller(id string, config *PipelineConfig, target, path string) (*os.File, error) {
-	if !privateStage(config) || !validation.IsSafeScenarioName(config.ScenarioName) || !strings.HasPrefix(target, "linux-") ||
-		len(config.Platforms) != 1 || target != config.Platforms[0] || filepath.Ext(path) != ".AppImage" {
+	platform, err := resourcedeployment.ParsePlatform(target)
+	ext := map[string]string{"linux": ".AppImage", "windows": ".exe", "macos": ".dmg"}[platform.OS]
+	if err != nil || ext == "" || !privateStage(config) || !validation.IsSafeScenarioName(config.ScenarioName) ||
+		len(config.Platforms) != 1 || target != config.Platforms[0] || filepath.Ext(path) != ext {
 		return nil, os.ErrInvalid
 	}
 	if _, err := uuid.Parse(id); err != nil {
@@ -93,22 +94,23 @@ func stagedInstaller(id string, config *PipelineConfig, target, path string) (*o
 	return root.Open(relative)
 }
 
-func installerDigest(f *os.File) string {
+func installerDigest(f *os.File) (string, int64) {
 	hash := sha256.New()
-	if n, err := io.Copy(hash, f); err != nil || n <= 0 {
-		return ""
+	n, err := io.Copy(hash, f)
+	if err != nil || n <= 0 {
+		return "", 0
 	}
-	return hex.EncodeToString(hash.Sum(nil))
+	return hex.EncodeToString(hash.Sum(nil)), n
 }
 
-func privateInstallerDigest(id string, config *PipelineConfig, files map[string]string) string {
+func privateInstallerDigest(id string, config *PipelineConfig, files map[string]string) (string, int64) {
 	if !privateStage(config) || len(config.Platforms) != 1 {
-		return ""
+		return "", 0
 	}
 	target := config.Platforms[0]
 	f, err := stagedInstaller(id, config, target, files[target])
 	if err != nil {
-		return ""
+		return "", 0
 	}
 	defer f.Close()
 	return installerDigest(f)
@@ -136,7 +138,8 @@ func (h *Handler) ServePrivateInstaller(w http.ResponseWriter, r *http.Request) 
 	}
 	defer f.Close()
 	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() || installerDigest(f) != s.InstallerSHA256 {
+	digest, size := installerDigest(f)
+	if err != nil || !info.Mode().IsRegular() || digest != s.InstallerSHA256 || size != info.Size() || (s.InstallerBytes > 0 && size != s.InstallerBytes) {
 		http.Error(w, "installer changed", http.StatusConflict)
 		return
 	}

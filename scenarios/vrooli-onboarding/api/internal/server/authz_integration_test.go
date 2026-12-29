@@ -91,8 +91,11 @@ func TestEveryDeclaredMutationRouteRejectsProviderAuthorityFailures(t *testing.T
 			for _, procedure := range procedures {
 				t.Run(procedure, func(t *testing.T) {
 					request := newJSONRequest(http.MethodPost, procedure, `{}`)
-					request.RemoteAddr = "198.51.100.20:44000"
-					request.Header.Set("Origin", "https://attacker.example")
+					// Use a home address so this reaches the mutation check even
+					// when the API refuses unknown websites before routing.
+					request.Host = "192.168.77.5"
+					request.RemoteAddr = "192.168.77.8:44000"
+					request.Header.Set("Origin", "https://192.168.77.5")
 					request.Header.Set("Authorization", "Bearer structurally-valid-but-rejected")
 					response := recordRequest(server.Handler(), request)
 					if response.Code != http.StatusUnauthorized {

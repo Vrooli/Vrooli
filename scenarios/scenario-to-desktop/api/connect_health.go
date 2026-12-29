@@ -66,7 +66,11 @@ func (s *Server) registerConnectHandlers() {
 	// still authenticates with its declared service-token audience.
 	authConfig = authConfig.WithScenarioAuthenticator("scenario-to-desktop")
 	pipelineHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != pipelineconnect.PipelineServiceMaterializeCandidateArtifactProcedure {
+		// A release staging call on Run carries its own, narrower service
+		// credential. The orchestrator checks the verified context on every
+		// entry point, including replay. Ordinary private builds stay local.
+		stageRequest := r.URL.Path == pipelineconnect.PipelineServiceRunProcedure && r.Header.Get("Authorization") != ""
+		if !stageRequest && r.URL.Path != pipelineconnect.PipelineServiceMaterializeCandidateArtifactProcedure {
 			pipelineConnectHandler.ServeHTTP(w, r)
 			return
 		}

@@ -76,8 +76,36 @@ func (s *sqliteRepository) GetCodeByHash(ctx context.Context, codeHash string) (
 	return c, nil
 }
 
+// Check the immutable deadline before reserving a code. A previously
+// committed claim can still be recovered after its invitation expires.
+func (s *sqliteRepository) codeClaimTime(ctx context.Context, id string) (string, error) {
+	var expires, claimed, redeemed string
+	if err := s.db.QueryRowContext(ctx, `SELECT expires_at, claimed_at, redeemed_at FROM pairing_codes WHERE id=?`, id).
+		Scan(&expires, &claimed, &redeemed); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", ErrCodeNotFound
+		}
+		return "", err
+	}
+	if claimed != "" || redeemed != "" {
+		return "", ErrCodeUsed
+	}
+	deadline, err := time.Parse(timeFormat, expires)
+	if err != nil {
+		return "", fmt.Errorf("parse pairing deadline: %w", err)
+	}
+	now := s.clock.Now().UTC()
+	if !now.Before(deadline) {
+		return "", ErrCodeExpired
+	}
+	return now.Format(timeFormat), nil
+}
+
 func (s *sqliteRepository) ClaimCode(ctx context.Context, id string) error {
-	now := s.clock.Now().UTC().Format(timeFormat)
+	now, err := s.codeClaimTime(ctx, id)
+	if err != nil {
+		return err
+	}
 	result, err := s.db.ExecContext(ctx, `UPDATE pairing_codes SET claimed_at=? WHERE id=? AND claimed_at='' AND redeemed_at=''`, now, id)
 	if err != nil {
 		return fmt.Errorf("claim pairing code: %w", err)
@@ -112,8 +140,23 @@ func (s *sqliteRepository) ClaimRequest(ctx context.Context, id string) error {
 	if err := s.ensureColumns(ctx); err != nil {
 		return err
 	}
-	now := s.clock.Now().UTC().Format(timeFormat)
-	result, err := s.db.ExecContext(ctx, `UPDATE pairing_requests SET claimed_at=? WHERE id=? AND status='pending' AND claimed_at=''`, now, id)
+	var created string
+	err := s.db.QueryRowContext(ctx, `SELECT created_at FROM pairing_requests WHERE id=? AND status='pending' AND claimed_at=''`, id).Scan(&created)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrRequestDecided
+	}
+	if err != nil {
+		return err
+	}
+	request := PairingRequest{Status: RequestPending}
+	if request.CreatedAt, err = time.Parse(timeFormat, created); err != nil {
+		return fmt.Errorf("parse pairing request creation time: %w", err)
+	}
+	now := s.clock.Now().UTC()
+	if request.at(now).Status == RequestExpired {
+		return ErrRequestExpired
+	}
+	result, err := s.db.ExecContext(ctx, `UPDATE pairing_requests SET claimed_at=? WHERE id=? AND status='pending' AND claimed_at=''`, now.Format(timeFormat), id)
 	if err != nil {
 		return fmt.Errorf("claim pairing request: %w", err)
 	}
@@ -223,11 +266,14 @@ func (s *sqliteRepository) ListIncompleteEnrollmentSagas(ctx context.Context) ([
 }
 
 func (s *sqliteRepository) BurnCode(ctx context.Context, id, nodeID string) error {
-	now := s.clock.Now().UTC().Format(timeFormat)
+	now, err := s.codeClaimTime(ctx, id)
+	if err != nil {
+		return err
+	}
 	// The redeemed_at = '' guard makes this the single-use gate: a second
 	// concurrent redeem affects zero rows and is rejected.
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE pairing_codes SET redeemed_at = ?, redeemed_node_id = ? WHERE id = ? AND redeemed_at = ''`,
+		`UPDATE pairing_codes SET redeemed_at = ?, redeemed_node_id = ? WHERE id = ? AND claimed_at = '' AND redeemed_at = ''`,
 		now, nodeID, id)
 	if err != nil {
 		return fmt.Errorf("burn pairing code: %w", err)

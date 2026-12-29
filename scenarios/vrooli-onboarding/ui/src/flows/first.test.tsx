@@ -1,6 +1,10 @@
-import { Mode } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
+import { assert } from "vitest";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { act } from "@testing-library/react";
+import { create } from "@bufbuild/protobuf";
+import { Availability, ChangeKind, ChangeSchema, EligibilitySchema, Mode } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 import { forgetKept } from "../hooks/useKept";
-import { button, cleanup, expectNoA11yViolations, link, renderAt, screen, title, waitFor } from "../test-utils";
+import { button, cleanup, expectNoA11yViolations, FakeLibrary, link, renderAt, screen, title, waitFor } from "../test-utils";
 
 afterEach(() => {
   cleanup();
@@ -15,6 +19,91 @@ async function pick({ user }: Rendered, ...names: RegExp[]): Promise<void> {
 }
 
 describe("the first ten minutes", () => {
+  it("names a verified offline task first and puts the hardware behind a disclosure", async () => {
+    const library = new FakeLibrary({ apps: 0 });
+    const nooch = library.apps.get("nooch");
+    assert(nooch, "Missing nooch fixture");
+    library.apps.clear();
+    nooch.eligibility = create(EligibilitySchema, { nativeVerified: true, included: true, state: Availability.NEEDS_APPROVAL });
+    nooch.downloadBytes = 0n;
+    library.apps.set(nooch.id, nooch);
+    vi.spyOn(library, "site").mockReturnValue({ desktop: true, included: true, fresh: true });
+    const { user, container } = renderAt("/welcome/look", library);
+    await title("Start with an offline app.");
+    expect(screen.getByText("Plan dinners and the shopping with Nooch. The app is included.")).toBeVisible();
+    expect(screen.getByText("Computer details").closest("details")).not.toHaveAttribute("open");
+    expect(screen.queryByText(/Plenty of room/)).toBeNull();
+    await expectNoA11yViolations(container);
+    await user.click(await link("Choose a task"));
+    const choice = await want(/^Plan dinners/);
+    expect(choice).toHaveTextContent("No download");
+    await user.click(choice);
+    await user.click(screen.getByText("What do the other tasks need?"));
+    await user.click(screen.getByText("Make pictures offline"));
+    await user.click(await button("Leave this out · Make pictures offline"));
+    expect(screen.getByText("Left out of setup. Nothing will download for this task.")).toBeVisible();
+    expect(screen.getByText("Make pictures offline")).toHaveFocus();
+    expect(choice).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("explains a fresh download with no matching apps and lets the person recheck", async () => {
+    const library = new FakeLibrary({ apps: 0, offline: true });
+    const pan = library.apps.get("pan");
+    assert(pan, "Missing pan fixture");
+    library.apps.clear();
+    const { user, container } = renderAt("/welcome/want", library);
+    await title("No suggestions are available yet.");
+    expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
+    expect(screen.queryByText(/Pick at least one/)).toBeNull();
+    await user.click(screen.getByText("Why can’t I choose these apps?"));
+    expect(screen.getByText("Type by talking").parentElement).toHaveTextContent("The app for this is not on this computer.");
+    await expectNoA11yViolations(container);
+    library.apps.set("pan", pan);
+    await user.click(await button("Check again"));
+    await title("What do you want from it?");
+    expect(library.refreshes).toBe(1);
+    await user.click(await want(/^Type by talking/));
+    expect(await button("Next")).toBeEnabled();
+    expect(library.granted).toEqual([]);
+  });
+
+  it("does not claim that all apps are installed when the list is empty", async () => {
+    const library = new FakeLibrary({ apps: 0, offline: true });
+    library.apps.clear();
+    const { user } = renderAt("/welcome/want", library);
+    await user.click(await link("See all apps"));
+    expect(await screen.findByText("There are no apps to add right now.")).toBeVisible();
+    expect(library.granted).toEqual([]);
+  });
+
+  it("keeps a failed packaged list distinct from a verified empty list", async () => {
+    const library = new FakeLibrary({ apps: 0, offline: true });
+    library.apps.clear();
+    vi.spyOn(library, "site").mockReturnValue({ desktop: true, refusedReason: "Repair the missing app list." });
+    const { container } = renderAt("/apps/more", library);
+    expect(await screen.findByText("Repair the missing app list.")).toBeVisible();
+    expect(screen.queryByText("There are no apps to add right now.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+    await expectNoA11yViolations(container);
+    expect(library.granted).toEqual([]);
+  });
+
+  it("checks the signed list once on retry while keeping the search", async () => {
+    const library = new FakeLibrary({ apps: 0, offline: true });
+    library.apps.clear();
+    const unavailable = vi.spyOn(library, "site").mockReturnValue({ desktop: true, canRefresh: true });
+    const { user } = renderAt("/apps/more", library);
+    expect(await screen.findByText(/couldn’t check the app list/)).toBeVisible();
+    const search = screen.getByRole("searchbox");
+    await user.type(search, "paper");
+    expect(library.refreshes).toBe(0);
+    unavailable.mockRestore();
+    await user.click(await button("Check again"));
+    expect(await screen.findByText(/Nothing by that name/)).toBeVisible();
+    expect(search).toHaveValue("paper");
+    expect(library.refreshes).toBe(1);
+  });
+
   it("go from the front door to a house in four presses", async () => {
     const view = renderAt("/", { apps: 0 });
     const { user, library, container } = view;
@@ -22,14 +111,14 @@ describe("the first ten minutes", () => {
     // Nothing to walk to yet.
     expect(screen.queryByRole("navigation")).toBeNull();
     await user.click(await link("Look around"));
-    await title("Plenty of room.");
+    await title("Your computer at a glance.");
     expect(screen.getByText("64 GB of memory, 48 GB free now")).toBeInTheDocument();
-    expect(screen.getByText("Keeping apps on. We could not see whether Vrooli keeps apps on.")).toBeInTheDocument();
+    expect(screen.getByText("We could not see whether Vrooli keeps apps on.")).toBeInTheDocument();
     await user.click(await link("Choose what moves in"));
     await title("What do you want from it?");
     expect(await button("Next")).toBeDisabled();
     await pick(view, /^Type by talking/);
-    expect(screen.getByText("A cabin. Close it and nothing runs.")).toBeInTheDocument();
+    expect(screen.getByText("A cabin. Apps sleep when you’re done with them.")).toBeInTheDocument();
     await pick(view, /^Fix my code/);
     expect(screen.getByText("A house. It stays on, so Aquila can work without you.")).toBeInTheDocument();
     await expectNoA11yViolations(container);
@@ -74,6 +163,37 @@ describe("the first ten minutes", () => {
     await title("Moved in.");
   });
 
+  it("requires a fresh review when checking the plan again fails", async () => {
+    const view = renderAt("/welcome/want", { apps: 0 });
+    const { user, client, library } = view;
+    await pick(view, /^Type by talking/);
+    await user.click(await button("Next"));
+    await waitFor(async () => { expect(await button("Move in")).toBeEnabled(); });
+    const failed = vi.spyOn(library, "plan").mockImplementation(() => { throw new ConnectError("Review offline", Code.Unavailable); });
+    await act(() => client.refetchQueries({ queryKey: ["library", "local", "setup plan"] }));
+    expect(await screen.findByText(/Review offline/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Move in" })).toBeNull();
+    expect(library.granted).toEqual([]);
+    failed.mockRestore();
+    await user.click(await button("Try again"));
+    await waitFor(async () => { expect(await button("Move in")).toBeEnabled(); });
+    expect(library.granted).toEqual([]);
+  });
+
+  it("does not continue with a partial selection after an offer disappears", async () => {
+    const view = renderAt("/welcome/want", { apps: 0 });
+    const { user, client, library } = view;
+    await pick(view, /^Type by talking/, /^Plan my day/);
+    await user.click(await button("Next"));
+    await waitFor(async () => { expect(await button("Move in")).toBeEnabled(); });
+    library.apps.delete("pan");
+    await act(() => client.refetchQueries({ queryKey: ["library", "local", "wants"] }));
+    expect(await title("Your selection is no longer available.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Move in" })).toBeNull();
+    expect(await link("Choose a task")).toBeVisible();
+    expect(library.granted).toEqual([]);
+  });
+
   it("says when the plan is another one now, and takes the yes only after that", async () => {
     const view = renderAt("/welcome/want", { apps: 0 });
     const { user, library } = view;
@@ -94,10 +214,15 @@ describe("the first ten minutes", () => {
   it("says why something cannot be picked, when it is touched", async () => {
     const { user } = renderAt("/welcome/want", { apps: 0 });
     const offline = await button(/^Make pictures offline/);
-    expect(offline).toHaveAttribute("aria-disabled", "true");
-    await user.click(offline);
+    expect(offline).toHaveAccessibleName(/Why not/);
+    expect(offline).toHaveAttribute("aria-expanded", "false");
+    offline.focus();
+    await user.keyboard("{Enter}");
+    expect(offline).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("Make pictures offline", { selector: ".need b" }).parentElement).toHaveTextContent("The app for this is not on this computer.");
     expect(await button("Next")).toBeDisabled();
+    await user.click(offline);
+    expect(offline).toHaveAttribute("aria-expanded", "false");
   });
 
   it("explains why it stays on, and leads back to the choice", async () => {
@@ -117,6 +242,23 @@ describe("the first ten minutes", () => {
     await view.user.click(await button("Next"));
     expect((await title(/^Aquila moves in\./)).textContent.match(/stays on/g)).toHaveLength(1);
     expect(screen.getByText(/What stays as it is:/).textContent).not.toContain("stays on");
+  });
+
+  it("does not promise zero downloads when a required part has no size yet", async () => {
+    const view = renderAt("/welcome/want", { apps: 0 });
+    const plan = view.library.plan.bind(view.library);
+    vi.spyOn(view.library, "plan").mockImplementation((wishes) => {
+      const result = plan(wishes);
+      result.changes.unshift(create(ChangeSchema, {
+        id: "part", kind: ChangeKind.INSTALL_PART, subjectName: "Records", sentence: "Records is added.",
+      }));
+      return result;
+    });
+    await pick(view, /^Fix my code/);
+    await view.user.click(await button("Next"));
+    await title(/^Aquila moves in/);
+    expect(await screen.findByText(/Vrooli may need to download/)).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing to download/)).toBeNull();
   });
 
   const PAID = { id: "one", name: "Claude Code", cost: "Uses the plan you already pay for." };
@@ -140,9 +282,9 @@ describe("the first ten minutes", () => {
     await pick(view, /^Type by talking/);
     await user.click(await button("Next"));
     const asked = (await title(/^Pan moves in\./)).textContent;
-    expect(asked).toMatch(/Nothing runs when you close it\. My apps are updated/);
+    expect(asked).toMatch(/Apps sleep when they’re no longer needed\. My apps are updated/);
     // Nobody can change who gets in here, so it is told in plain words. It is still asked about on the first day.
-    expect(asked).toMatch(/Only I can get in\.$/);
+    expect(asked).toMatch(/Vrooli is set up for personal use\.$/);
     expect(asked).not.toContain("office shelf");
     // Who does a job is asked on the page of the job.
     expect(asked).not.toContain("Jobs are done by");
@@ -265,7 +407,30 @@ describe("a ready-made job", () => {
     await user.click(await button("Start"));
     await user.click(await button("Throw away"));
     await title("Thrown away.");
+  });
+
+  it("waits for confirmation before saying a copy was discarded", async () => {
+    const { user, library } = renderAt("/app/aquila/job", { yesElsewhere: true });
+    await user.click(await button("Start"));
+    await user.click(await button("Throw away"));
     expect(await link("http://localhost:9/runs/7")).toBeInTheDocument();
+    expect(screen.queryByText("Thrown away.")).toBeNull();
+    library.jobs.answeredThere();
+    expect(await screen.findByRole("heading", { name: "Thrown away." }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByText(/localhost:9/)).toBeNull();
+  });
+
+  it.each(["legacy", "changed"] as const)("offers a new review for a %s patch", async (job) => {
+    const { user } = renderAt("/app/aquila/job", { job });
+    await user.click(await button("Start"));
+    await title("3 broke. 3 fixed.");
+    if (job === "changed") await user.click(await button("Keep the fixes"));
+    expect(await screen.findByText(/older review|copy changed/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Keep the fixes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Throw away" })).toBeNull();
+    expect(screen.queryByText(/goes on by itself/)).toBeNull();
+    await user.click(await link("Try again"));
+    await title(/^Run the tests/);
   });
 
   it("can be stopped", async () => {
@@ -294,13 +459,32 @@ describe("a ready-made job", () => {
   });
 
   it("cannot start while something is missing, and says what", async () => {
-    renderAt("/app/aquila/job", { noProject: true });
+    const { user } = renderAt("/app/aquila/job", { noProject: true });
     expect(await screen.findByText("We found no project with tests in your home folder.")).toBeInTheDocument();
     expect(await button("Start")).toBeDisabled();
+    await user.click(await button("Show me before saving"));
+    await user.click(await screen.findByRole("menuitemradio", { name: /^Save it/ }));
+    expect(await button("Start")).toBeDisabled();
+    expect(screen.getByText("We found no project with tests in your home folder.")).toBeInTheDocument();
+  });
+
+  it("requires a deliberate choice of a metered helper, and shows the cost before starting and repeating", async () => {
+    const { user, library } = renderAt("/app/aquila/job", { metered: true });
+    expect(await button("Start")).toBeDisabled();
+    await user.click(await button("A coding agent"));
+    await user.click(await screen.findByRole("menuitemradio", { name: /^Claude Code.*pay for each token/ }));
+    expect(await screen.findByText(/You pay for each token used/)).toBeVisible();
+    await user.click(await button("Start"));
+    await title("3 broke. 3 fixed.");
+    expect(library.jobs.asked[0]?.who).toBe("one");
+    await user.click(await button("Keep the fixes"));
+    await title("Same again every night?");
+    expect(screen.getByText("Cost per run").parentElement).toHaveTextContent("You pay for each token used.");
+    expect(library.jobs.repeats).toHaveLength(0);
   });
 
   it("leads to signing in when no coding agent can work", async () => {
-    const { user } = renderAt("/app/aquila/job", { signedOut: true });
+    const { user, library } = renderAt("/app/aquila/job", { signedOut: true, job: "nothing" });
     expect(await link(/^Claude Code\s*You are signed out of it\./)).toHaveAttribute("href", "https://maker.example/sign-in");
     expect(await link(/^Codex\s*It needs a key from OpenAI\./)).toHaveAttribute("href", "/keys/openai/api_key?back=%2Fapp%2Faquila%2Fjob");
     // Nothing mends this one, so there is nothing to press.
@@ -311,6 +495,16 @@ describe("a ready-made job", () => {
     await user.click(await button("fix what fails"));
     await user.click(await screen.findByRole("menuitemradio", { name: /^Tell me what fails/ }));
     expect(await button("Start")).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Show me before saving" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Claude Code" })).toBeNull();
+    expect(screen.getByText(/No coding agent or extra charge/)).toBeVisible();
+    await user.click(await button("Start"));
+    await title("All 214 tests pass.");
+    expect(library.jobs.asked[0]).toEqual({ project: "/home/me/acme-shop", what: "tell" });
+    await user.click(await link("Same again every night"));
+    await title("Same again every night?");
+    expect(screen.getByText(/No coding agent or extra charge/)).toBeVisible();
+    expect(screen.queryByText(/does the work/)).toBeNull();
   });
 
   it("makes a signed-out agent a way to its sign-in", async () => {

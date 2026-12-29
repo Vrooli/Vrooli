@@ -4,9 +4,9 @@
 
 ```bash
 # the packages you change, in a private home
-cd api && ../../../.vrooli/work/onboarding-redesign/tools/private-run.sh go test ./internal/library/
+(cd api && ../../../.vrooli/work/onboarding-redesign/tools/private-run.sh go test ./internal/library/)
 # everything, on the server
-vrooli scenario test vrooli-onboarding
+test-genie execute vrooli-onboarding --wait
 ```
 
 `private-run.sh` gives a test its own home, its own key store and no live API.
@@ -25,13 +25,14 @@ prints. How that works is in [`/docs/TESTING.md`](../../../../docs/TESTING.md).
 | `api` | the engine, the marks and the wiring, with a stand-in for the control plane |
 | `cli` | each command against a server in memory, and its exit code |
 | `ui/src/flows` | what a person does on the screens, in words that they see |
+| [Browser tests](../../bas/README.md) | first visit with the Go API, offline navigation, and complete journeys with a library in memory |
 | `experience/` | the journeys, in a browser |
 
 ## Never weaken these
 
 - **Nothing is lost.** A settings file with fields that we do not know keeps them.
 - **One writer.** Only `internal/operatorstate` writes settings.
-- **No key gets out.** Not in an answer, a log, an address or a file.
+- **Protect credentials.** Lists, plans, logs, browser caches and URLs must contain no secret values. Test individual reveal and encrypted recovery separately with an authorized person and invented credentials.
 - **A yes needs a person.** Every call that changes something refuses an agent, and
   a stranger.
 - **A yes is for one plan.** Something moved: nothing happens.

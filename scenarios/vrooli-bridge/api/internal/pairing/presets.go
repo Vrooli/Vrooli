@@ -1,13 +1,19 @@
 package pairing
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/vrooli/api-core/scopecatalog"
+	nodejoin "github.com/vrooli/vrooli/packages/node-join"
+)
 
 type Preset string
 
 const (
-	PresetReadOnly Preset = "read-only"
-	PresetOperate  Preset = "operate"
-	PresetFull     Preset = "full-control"
+	PresetInventory Preset = nodejoin.InventoryPreset
+	PresetReadOnly  Preset = "read-only"
+	PresetOperate   Preset = "operate"
+	PresetFull      Preset = "full-control"
 )
 
 type PermissionPreset struct {
@@ -17,14 +23,15 @@ type PermissionPreset struct {
 	Withholds   []string
 }
 
-// JoinScopes is what a computer gets when it joins and nobody chose less. Joining
-// is the one yes: the first computer runs the others.
+// JoinScopes is full control, retained for explicit full grants and the
+// pre-authorized code and SSH paths. Word-based requests start at inventory.
 func JoinScopes() []string { return []string{"*"} }
 
-// PermissionPresets are the levels a person chooses from. They name effects and
-// not single commands, so an app that comes later is covered as well.
+// PermissionPresets starts with inspection of the host and its transport.
+// The broader presets also cover apps that are added later.
 func PermissionPresets() []PermissionPreset {
 	return []PermissionPreset{
+		{Name: PresetInventory, Description: "Read Vrooli and Bridge information, including status and hardware", Scopes: nodejoin.InventoryScopes(), Withholds: []string{"app reads", "write", "destructive"}},
 		{Name: PresetReadOnly, Description: "Read status and telemetry", Scopes: []string{"*:read"}, Withholds: []string{"write", "destructive"}},
 		{Name: PresetOperate, Description: "Read and operate governed commands", Scopes: []string{"*:read", "*:write"}, Withholds: []string{"destructive"}},
 		{Name: PresetFull, Description: "Full control, the same as on this computer", Scopes: JoinScopes()},
@@ -33,12 +40,14 @@ func PermissionPresets() []PermissionPreset {
 
 // Holds says whether these scopes include everything in a level.
 func Holds(scopes []string, level Preset) bool {
-	if slices.Contains(scopes, "*") {
-		return true
-	}
 	for _, preset := range PermissionPresets() {
 		if preset.Name == level {
-			return !slices.ContainsFunc(preset.Scopes, func(scope string) bool { return !slices.Contains(scopes, scope) })
+			return len(preset.Scopes) != 0 && !slices.ContainsFunc(preset.Scopes, func(scope string) bool {
+				if scopecatalog.IsWildcard(scope) {
+					return !slices.Contains(scopes, "*") && !slices.Contains(scopes, scope)
+				}
+				return !scopecatalog.Resolve(scopes, scope)
+			})
 		}
 	}
 	return false

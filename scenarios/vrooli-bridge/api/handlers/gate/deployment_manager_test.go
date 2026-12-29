@@ -47,10 +47,10 @@ func newDMHarness(t *testing.T) *dmHarness {
 
 	// One trusted node per target OS, each scoped to run the validation verb.
 	repo := rmocks.NewFakeRepository()
-	repo.Seed(registry.Node{ID: "ubuntu-1", Name: "ci-linux", OS: "linux", Arch: "amd64", Scopes: []string{"vrooli-bridge:write", "vrooli:write"}})
-	repo.Seed(registry.Node{ID: "mac-1", Name: "ci-darwin", OS: "darwin", Arch: "arm64", Scopes: []string{"vrooli-bridge:write", "vrooli:write"}})
-	repo.Seed(registry.Node{ID: "win-1", Name: "ci-windows", OS: "windows", Arch: "amd64", Scopes: []string{"vrooli-bridge:write", "vrooli:write"}})
-	registrySvc := registry.NewService(repo)
+	repo.Seed(registry.Node{Kind: registry.KindAgent, ID: "ubuntu-1", Name: "ci-linux", OS: "linux", Arch: "amd64", Scopes: []string{"vrooli-bridge:write", "vrooli:write"}})
+	repo.Seed(registry.Node{Kind: registry.KindAgent, ID: "mac-1", Name: "ci-darwin", OS: "darwin", Arch: "arm64", Scopes: []string{"vrooli-bridge:write", "vrooli:write"}})
+	repo.Seed(registry.Node{Kind: registry.KindAgent, ID: "win-1", Name: "ci-windows", OS: "windows", Arch: "amd64", Scopes: []string{"vrooli-bridge:write", "vrooli:write"}})
+	registrySvc := registry.NewService(repo, registry.WithEnrollmentKeys(rmocks.TestEnrollmentKeys{}))
 
 	runsSvc := runs.NewService(runsmocks.NewFakeRepository(), scheduletest.New(time.Now()))
 	auditSink := &auditmocks.FakeSink{}
@@ -62,6 +62,7 @@ func newDMHarness(t *testing.T) *dmHarness {
 	for _, id := range []string{"ubuntu-1", "mac-1", "win-1"} {
 		conn := hub.Connect(id)
 		hub.SetCompatibility(id, compat.StatusOK)
+		hub.Heartbeat(id, presence.HealthSnapshot{})
 		t.Cleanup(conn.Close)
 		go func() {
 			for range conn.Out() {
@@ -71,7 +72,7 @@ func newDMHarness(t *testing.T) *dmHarness {
 
 	cpKey, err := cpkeys.LoadOrCreate(t.TempDir())
 	require.NoError(t, err)
-	scheduler := internalqueue.NewScheduler(queueH.NewChannelPusher(hub, cpKey), queueH.NewAborter(runsSvc), clk, 0)
+	scheduler := internalqueue.NewScheduler(queueH.NewChannelPusher(hub, cpKey, dispatchH.NodeReader(registrySvc)), queueH.NewAborter(runsSvc), clk, 0)
 	dispatchSvc := dispatchH.NewService(registrySvc, runsSvc, auditSink, hub, scheduler)
 
 	svc := internalgate.NewService(

@@ -1,5 +1,5 @@
-import { create } from "@bufbuild/protobuf";
-import { type Piece, PieceSchema, type Rule } from "@vrooli/proto-types/vrooli-onboarding/v1/setup/setup_pb";
+import type { Piece, Rule } from "@vrooli/proto-types/vrooli-onboarding/v1/setup/setup_pb";
+import { isAddress } from "../../lib/router";
 import type { ReactNode } from "react";
 import { t } from "../../i18n";
 import { capital } from "../../lib/words";
@@ -21,10 +21,6 @@ export function Pieces({ pieces, rules, children }: { pieces: Piece[]; rules: Ru
   );
 }
 
-export const isAddress = (href: string): boolean => /^(https?:\/\/|\/)/.test(href);
-/** It is changed here, or in the app that keeps it. Anything else is only told. */
-export const canChange = (rule: Rule): boolean => rule.choices.length > 0 || isAddress(rule.href);
-
 /** An answer in plain words. Unlike a marked part, it may go on in the next line. */
 export const Told = ({ children }: { children: ReactNode }) => <span className="told">{children}</span>;
 
@@ -34,22 +30,6 @@ export function Marked(props: Parameters<typeof Answer>[0]) {
   if (choices.length) return <Answer {...props} />;
   if (isAddress(href)) return <a className={row ? "slot row-slot" : "slot"} href={href} target="_blank" rel="noreferrer" title={question}><span>{label}</span><span className="unseen"> {t("rules.elsewhere")}</span></a>;
   return <Told>{label}</Told>;
-}
-
-/** Whole sentences, each with the marked parts in it. */
-export function sentencesOf(pieces: Piece[]): Piece[][] {
-  const all: Piece[][] = [[]];
-  for (const one of pieces) {
-    if (one.piece.case !== "text") {
-      all.at(-1)?.push(one);
-      continue;
-    }
-    for (const [at, value] of one.piece.value.split(/(?<=[.!?]) +/).entries()) {
-      if (at) all.push([]);
-      if (value) all.at(-1)?.push(create(PieceSchema, { piece: { case: "text", value } }));
-    }
-  }
-  return all.filter((some) => some.length);
 }
 
 /** One marked part with its answers. Where the answer goes is for the screen to say. */

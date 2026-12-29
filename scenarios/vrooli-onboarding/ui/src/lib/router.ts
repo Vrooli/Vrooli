@@ -1,6 +1,7 @@
 import { readWayBack, type WayBack, wayBackHere, wayBackQuery } from "@vrooli/api-base/client/way-back";
 import { useSyncExternalStore } from "react";
 import { LOCAL } from "../api/answer";
+import { isRecord } from "./values";
 
 /** Real addresses without a routing library: one path, one search, one state per step in the history. */
 export interface Here {
@@ -36,7 +37,10 @@ function read(): Here {
   const root = mount();
   const full = window.location.pathname;
   const path = (root && full.startsWith(root) ? full.slice(root.length) : full).replace(/\/+$/, "") || "/";
-  const { from, data } = (window.history.state ?? {}) as Entry;
+  const state: unknown = window.history.state;
+  const entry = isRecord(state) ? state : {};
+  const from = typeof entry.from === "string" && isPlace(entry.from) ? entry.from : undefined;
+  const data = entry.data;
   const asked = new URLSearchParams(window.location.search);
   return { path, target: asked.get("target") || LOCAL, way: readWayBack(window.location.search), wishes: asked.get("wishes") ?? undefined, from, data };
 }
@@ -158,3 +162,8 @@ export function takeFocus(): boolean {
 /** Going back returns to where the list stood. Going forward starts at the top. */
 export const keepScroll = (path: string, top: number): void => { scrolls.set(path, top); };
 export const scrollFor = (path: string): number => (arrival === "back" ? scrolls.get(path) ?? 0 : 0);
+
+export const isAddress = (href: string): boolean => /^(https?:\/\/|\/)/.test(href);
+
+/** An ordinary link. What is not ours opens beside this page. */
+export const leaving = ({ href, elsewhere }: { href: string; elsewhere: boolean }): React.ComponentProps<"a"> => (elsewhere ? { href, target: "_blank", rel: "noreferrer" } : { href });

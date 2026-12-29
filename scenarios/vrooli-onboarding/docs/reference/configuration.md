@@ -39,7 +39,7 @@ lifecycle markers, caches, and generated runtime state are not.
 | Resource optional for a scenario | `optional_dependencies` | Scenario author |
 | **Resource enabled on this install** | `operator-state.resources.<n>.enabled` | Operator |
 | Credential declared | `credentials.descriptors[]` on a manifest | Author |
-| Credential **value** | Credential authority | Operator, write-only |
+| Credential **value** | Credential authority | Write through provisioning. Only an authorized human can confirm a single reveal. |
 | Host tool required | `hostTools[]` on a manifest | Author |
 | Host tool opted in | `operator-state.host_tools.<n>.opted_in` | Operator |
 | Safeguard declared, with its risk | `internal/safeguards/<n>/safeguard.json` | Author |
@@ -156,6 +156,34 @@ The lifecycle exports these. Set them yourself only when running a piece by hand
 `VROOLI_ROOT` selects the repository catalog when set; unset it to select a
 bundle catalog through `BUNDLE_ROOT`. `VROOLI_STORAGE_ROOT` can keep operator
 state at the same location across that catalog transition.
+
+If Portal advertises a custom name on the home network, give the Onboarding
+API the same `PORTAL_HOME_HOST` value. Supply only the host name, without a
+scheme or port. It permits a home device to [read this computer's lists](../internal/SECURITY.md#who-can-see-the-lists).
+Changing anything still requires the usual authority.
+
+## Find a setting through Search Hub
+
+At startup Onboarding registers its [provider and questions](../../.vrooli/search.json).
+The response tells people which screen to open. The title, address and
+description come from the [public screen list](../../api/internal/glossary/places.json).
+No chosen values or keys belong there.
+
+After upgrading Onboarding, run the following from the repository root with
+Search Hub and Onboarding already running.
+
+```sh
+bats scenarios/vrooli-onboarding/test/api_integration.bats
+```
+
+The suite checks the running API, the production registration, the reviewed
+question set and the screens returned by federated queries. It makes no
+configuration changes. A healthy provider can still have the previous
+release's questions. Check that the credential question opens **Keys** and
+that undo opens **Earlier changes**. The nonsense query must produce no strong hit.
+Resolve any stale app version or registration before recording a live
+validation for `ONB-CONFIG-DISCOVERY`. The isolated server test covers
+the proposed registration before deployment.
 
 ## Cross-References
 

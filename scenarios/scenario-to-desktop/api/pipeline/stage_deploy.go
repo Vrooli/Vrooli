@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"scenario-to-desktop-api/artifactcustody"
 	"scenario-to-desktop-api/build"
 	"scenario-to-desktop-api/deploy"
 	"scenario-to-desktop-api/shared/errors"
@@ -34,19 +33,13 @@ type DeployStage struct {
 	dmClientFactory DMClientFactory
 	targetRepo      *deploy.TargetRepository
 	buildStore      build.Store
-	custody         interface {
-		Import(context.Context, artifactcustody.QualificationIdentity, io.Reader, string) (artifactcustody.ArtifactRef, error)
-	}
-	timeProvider TimeProvider
+	custody         releaseCustody
+	timeProvider    TimeProvider
 }
 
-// WithDeployArtifactCustody retains exact reviewed release bytes before
-// publication so downstream post-approval verification can read them. The
-// deploy-only path requires an approved readiness review; it is not the
-// pre-review candidate artifact producer.
-func WithDeployArtifactCustody(store interface {
-	Import(context.Context, artifactcustody.QualificationIdentity, io.Reader, string) (artifactcustody.ArtifactRef, error)
-}) DeployStageOption {
+// WithDeployArtifactCustody provides read access to an already-qualified
+// package and the association between a release operation and that object.
+func WithDeployArtifactCustody(store releaseCustody) DeployStageOption {
 	return func(s *DeployStage) { s.custody = store }
 }
 
@@ -136,34 +129,26 @@ func (s *DeployStage) Execute(ctx context.Context, input *StageInput) *StageResu
 			InDomain("deploy"))
 		return result
 	}
-	releaseBound := strings.TrimSpace(cfg.ReleaseID) != ""
+	// Reopen the approved package before resolving a service token or
+	// contacting LPBS. A queued operation can outlive its custody record.
+	releaseBound := isReleaseStage(input.Config)
+	var artifacts []*deploy.UploadRequest
 	if releaseBound {
-		if strings.TrimSpace(cfg.AppKey) == "" {
-			failStage(result, s.timeProvider, errors.New(errors.CodeValidation, "release-bound deploy requires an exact app key").InDomain("deploy"))
+		if input.BuildResult != nil {
+			failStage(result, s.timeProvider, errors.New(errors.CodeValidation, "release staging requires the exact approved artifact target set from custody without build outputs").InDomain("deploy"))
 			return result
 		}
-		if strings.TrimSpace(cfg.Channel) == "" {
-			failStage(result, s.timeProvider, errors.New(errors.CodeValidation, "release-bound deploy requires an exact channel").InDomain("deploy"))
+		upload, file, err := s.retainedUpload(ctx, input.Config)
+		if err != nil {
+			failStage(result, s.timeProvider, errors.New(errors.CodeValidation, err.Error()).InDomain("deploy"))
 			return result
 		}
-		if strings.TrimSpace(cfg.CandidateID) == "" || strings.TrimSpace(cfg.DestinationRevisionID) == "" || cfg.AuthorizationEpoch == 0 || strings.TrimSpace(cfg.ReadinessReviewKey) == "" {
-			failStage(result, s.timeProvider, errors.New(errors.CodeValidation, "release-bound deploy requires candidate, destination, authorization epoch, and readiness review identity").InDomain("deploy"))
-			return result
-		}
-		if strings.TrimSpace(input.Config.ArtifactManifestDigest) == "" {
-			failStage(result, s.timeProvider, errors.New(errors.CodeValidation, "release-bound deploy requires artifact_manifest_digest").InDomain("deploy"))
-			return result
-		}
-		if len(input.Config.ExpectedArtifactDigests) == 0 {
-			failStage(result, s.timeProvider, errors.New(errors.CodeValidation, "release-bound deploy requires expected artifact digests").InDomain("deploy"))
-			return result
-		}
-		for platform, digest := range input.Config.ExpectedArtifactDigests {
-			if strings.TrimSpace(platform) == "" || strings.TrimSpace(digest) == "" {
-				failStage(result, s.timeProvider, errors.New(errors.CodeValidation, "release-bound deploy requires a non-empty digest for every target").InDomain("deploy"))
-				return result
-			}
-		}
+		defer file.Close()
+		artifacts = append(artifacts, upload)
+		appendInfo(result, "Reopened the retained candidate for the approved release")
+	} else if err := authorizeReleaseStage(ctx, input.Config); err != nil {
+		failStage(result, s.timeProvider, errors.New(errors.CodeValidation, err.Error()).InDomain("deploy"))
+		return result
 	}
 
 	// Resolve deploy target (saved vs inline)
@@ -176,11 +161,13 @@ func (s *DeployStage) Execute(ctx context.Context, input *StageInput) *StageResu
 	}
 	appendInfo(result, "Deploy target: scenario=%s, profile=%s, app=%s", scenarioName, remoteProfile, cfg.AppKey)
 
-	// The legacy bridge remains lazy and is read only if the scoped service
-	// identity is confirmed unissued.
-	client := s.clientFactory(scenarioName, func() string {
-		return sharedenv.ResolveSecret("LPBS_SERVICE_SECRET")
-	})
+	// Governed staging always uses the scoped LPBS service role.
+	// The legacy bridge is restricted to standalone operations.
+	var legacy func() string
+	if !releaseBound {
+		legacy = func() string { return sharedenv.ResolveSecret("LPBS_SERVICE_SECRET") }
+	}
+	client := s.clientFactory(scenarioName, legacy)
 
 	// Validate remote profile session
 	appendInfo(result, "Testing remote profile %q session...", remoteProfile)
@@ -253,47 +240,25 @@ func (s *DeployStage) Execute(ctx context.Context, input *StageInput) *StageResu
 		}
 	}
 
-	// Collect artifacts from build result
-	artifacts := s.collectArtifacts(input)
-	if len(artifacts) == 0 {
-		failStage(result, s.timeProvider, errors.New(errors.CodeArtifactNotFound, "no built artifacts available for deployment").
-			WithRecovery(errors.RecoveryRetry, "Ensure build stage produces artifacts").
-			WithManualSteps([]string{
-				"Check if the build stage completed successfully",
-				"Verify build produced artifacts for at least one platform",
-			}).
-			InDomain("deploy"))
-		return result
-	}
 	if releaseBound {
-		for target := range cfg.AppImageSignatures {
-			if _, ok := artifacts[target]; !ok {
-				failStage(result, s.timeProvider, errors.New(errors.CodeValidation,
-					fmt.Sprintf("signature proof names an unapproved AppImage target %q", target)).InDomain("deploy"))
-				return result
-			}
-		}
-		expected := input.Config.ExpectedArtifactDigests
-		if len(artifacts) != len(expected) {
-			failStage(result, s.timeProvider, errors.New(errors.CodeValidation,
-				fmt.Sprintf("release-bound deploy requires the exact approved artifact target set: expected %d, found %d", len(expected), len(artifacts))).InDomain("deploy"))
+		// No release association is recorded until the destination and feed
+		// have been checked against the current owner.
+		if _, err := s.custody.AssociatePromotion(cfg.ReleaseID, cfg.CandidateID, cfg.DestinationRevisionID, cfg.AuthorizationEpoch, cfg.RetainedArtifact.ObjectID); err != nil {
+			failStage(result, s.timeProvider, errors.New(errors.CodeValidation, "record approved release object: "+err.Error()).InDomain("deploy"))
 			return result
 		}
-		for platform := range artifacts {
-			if _, ok := expected[platform]; !ok {
-				failStage(result, s.timeProvider, errors.New(errors.CodeValidation,
-					fmt.Sprintf("release-bound deploy produced unapproved artifact target %q", platform)).InDomain("deploy"))
-				return result
-			}
+	} else {
+		// Standalone staging needs a decision for every local artifact.
+		paths := s.collectArtifacts(input)
+		if len(paths) == 0 {
+			failStage(result, s.timeProvider, errors.New(errors.CodeArtifactNotFound, "no built artifacts available for deployment").
+				WithRecovery(errors.RecoveryRetry, "Ensure build stage produces artifacts").InDomain("deploy"))
+			return result
 		}
-	}
-	// Standalone staging needs a decision for every artifact. A release
-	// already binds its approvals to a candidate and destination. Neither
-	// path changes public visibility.
-	if !releaseBound {
-		platforms := make([]string, 0, len(artifacts))
-		for platform := range artifacts {
+		platforms := make([]string, 0, len(paths))
+		for platform, path := range paths {
 			platforms = append(platforms, platform)
+			artifacts = append(artifacts, &deploy.UploadRequest{Platform: platform, FilePath: path})
 		}
 		if err := s.handleApprovalGate(ctx, input, result, cfg, platforms); err != nil {
 			failStage(result, s.timeProvider, errors.New(errors.CodeServiceHealthError, err.Error()).
@@ -304,63 +269,8 @@ func (s *DeployStage) Execute(ctx context.Context, input *StageInput) *StageResu
 		if checkCancellation(ctx, result, s.timeProvider) {
 			return result
 		}
-	} else if cfg.DeploymentManagerProfileID != "" {
-		appendInfo(result, "Release-bound staging uses the approved candidate and destination")
 	}
-
-	appendInfo(result, "Found %d artifact(s) to deploy", len(artifacts))
-	var custodyRefs map[string]string
-	if releaseBound {
-		if s.custody == nil {
-			failStage(result, s.timeProvider, errors.New(errors.CodeServiceHealthError, "release artifact custody is unavailable").InDomain("deploy"))
-			return result
-		}
-		q := cfg.CandidateQualification
-		if q == nil || q.Scenario != input.Config.ScenarioName || q.ArtifactManifestDigest != input.Config.ArtifactManifestDigest || q.CandidateID != cfg.CandidateID || q.DestinationRevisionID != cfg.DestinationRevisionID || q.AuthorizationEpoch != cfg.AuthorizationEpoch || q.Channel != cfg.Channel || q.PolicyVersion <= 0 || strings.TrimSpace(q.ProfileID) == "" || strings.TrimSpace(q.CandidateCommit) == "" || len(q.Targets) != len(artifacts) {
-			failStage(result, s.timeProvider, errors.New(errors.CodeValidation, "release-bound deploy requires a complete candidate qualification binding matching the artifact set").InDomain("deploy"))
-			return result
-		}
-		custodyRefs = make(map[string]string, len(artifacts))
-		qualifiedTargets := make(map[string]bool, len(q.Targets))
-		for _, target := range q.Targets {
-			qualifiedTargets[target] = true
-		}
-		for target, path := range artifacts {
-			if !qualifiedTargets[target] {
-				failStage(result, s.timeProvider, errors.New(errors.CodeValidation, fmt.Sprintf("candidate qualification does not authorize target %q", target)).InDomain("deploy"))
-				return result
-			}
-			expected := strings.TrimSpace(input.Config.ExpectedArtifactDigests[target])
-			if !strings.HasPrefix(expected, "sha256:") {
-				failStage(result, s.timeProvider, errors.New(errors.CodeValidation, fmt.Sprintf("custody requires a SHA256 candidate digest for %s", target)).InDomain("deploy"))
-				return result
-			}
-			if err := verifyExpectedArtifactDigest(path, expected); err != nil {
-				failStage(result, s.timeProvider, errors.New(errors.CodeValidation, fmt.Sprintf("candidate artifact binding failed for %s: %v", target, err)).InDomain("deploy"))
-				return result
-			}
-			file, err := os.Open(path)
-			if err != nil {
-				failStage(result, s.timeProvider, errors.New(errors.CodeValidation, fmt.Sprintf("open candidate artifact for custody: %v", err)).InDomain("deploy"))
-				return result
-			}
-			identity := artifactcustody.QualificationIdentity{Scenario: q.Scenario, ProfileID: q.ProfileID, CandidateCommit: q.CandidateCommit, ArtifactManifestDigest: q.ArtifactManifestDigest, Target: target, Channel: q.Channel, PolicyVersion: q.PolicyVersion, CandidateID: q.CandidateID, DestinationRevisionID: q.DestinationRevisionID, AuthorizationEpoch: q.AuthorizationEpoch}
-			ref, importErr := s.custody.Import(ctx, identity, file, expected)
-			closeErr := file.Close()
-			if importErr != nil {
-				failStage(result, s.timeProvider, errors.New(errors.CodeValidation, fmt.Sprintf("retain candidate artifact %s: %v", target, importErr)).InDomain("deploy"))
-				return result
-			}
-			if closeErr != nil {
-				failStage(result, s.timeProvider, errors.New(errors.CodeValidation, fmt.Sprintf("close candidate artifact %s: %v", target, closeErr)).InDomain("deploy"))
-				return result
-			}
-			custodyRefs[target] = ref.ObjectID
-		}
-	}
-
-	// Upload each artifact
-	uploadResults, err := s.uploadArtifacts(ctx, client, input, result, cfg, remoteProfile, artifacts, custodyRefs)
+	uploadResults, err := s.uploadArtifacts(ctx, client, input, result, cfg, remoteProfile, artifacts)
 	if err != nil {
 		return result
 	}
@@ -368,6 +278,13 @@ func (s *DeployStage) Execute(ctx context.Context, input *StageInput) *StageResu
 	deployResult := &DeployResult{
 		Artifacts: uploadResults,
 		UpdateURL: updateURL,
+	}
+	if releaseBound {
+		ref := artifacts[0].Retained.Ref
+		deployResult.SourceCommit = ref.SourceCommit
+		deployResult.ReleaseVersion = ref.Prebuild.SourceBuildIdentity.BuildInputs["desktop.version"]
+		deployResult.ReleaseID = cfg.ReleaseID
+		deployResult.ReadinessReviewKey = cfg.ReadinessReviewKey
 	}
 	input.DeployResult = deployResult
 
@@ -406,7 +323,7 @@ func (s *DeployStage) collectArtifacts(input *StageInput) map[string]string {
 	return selected
 }
 
-func (s *DeployStage) uploadArtifacts(ctx context.Context, client *deploy.LPBSClient, input *StageInput, result *StageResult, cfg *DeployConfig, remoteProfile string, artifacts map[string]string, custodyRefs map[string]string) ([]DeployArtifactResult, error) {
+func (s *DeployStage) uploadArtifacts(ctx context.Context, client *deploy.LPBSClient, input *StageInput, result *StageResult, cfg *DeployConfig, remoteProfile string, artifacts []*deploy.UploadRequest) ([]DeployArtifactResult, error) {
 	var uploadResults []DeployArtifactResult
 	releaseVersion := ""
 	if input.Config != nil {
@@ -417,14 +334,20 @@ func (s *DeployStage) uploadArtifacts(ctx context.Context, client *deploy.LPBSCl
 		gitCommitHash = input.Provenance.GitCommitHash
 	}
 
-	for platform, artifactPath := range artifacts {
+	for _, artifact := range artifacts {
+		platform := artifact.Platform
+		objectID := ""
+		if artifact.Retained != nil {
+			objectID = artifact.Retained.Ref.ObjectID
+			gitCommitHash = artifact.Retained.Ref.SourceCommit
+		}
 		if checkCancellation(ctx, result, s.timeProvider) {
 			return nil, fmt.Errorf("cancelled")
 		}
 
-		appendInfo(result, "Uploading %s artifact: %s", platform, artifactPath)
-		if expected := strings.TrimSpace(input.Config.ExpectedArtifactDigests[platform]); expected != "" {
-			if err := verifyExpectedArtifactDigest(artifactPath, expected); err != nil {
+		appendInfo(result, "Uploading %s artifact", platform)
+		if expected := strings.TrimSpace(input.Config.ExpectedArtifactDigests[platform]); artifact.Retained == nil && expected != "" {
+			if err := verifyExpectedArtifactDigest(artifact.FilePath, expected); err != nil {
 				failStage(result, s.timeProvider, errors.New(errors.CodeValidation, fmt.Sprintf("candidate artifact binding failed for %s: %v", platform, err)).InDomain("deploy"))
 				return nil, err
 			}
@@ -441,7 +364,8 @@ func (s *DeployStage) uploadArtifacts(ctx context.Context, client *deploy.LPBSCl
 			ScenarioName:           input.Config.ScenarioName,
 			AppKey:                 cfg.AppKey,
 			Platform:               platform,
-			FilePath:               artifactPath,
+			FilePath:               artifact.FilePath,
+			Retained:               artifact.Retained,
 			ReleaseVersion:         releaseVersion,
 			GitCommitHash:          gitCommitHash,
 			ReleaseID:              cfg.ReleaseID,
@@ -462,27 +386,35 @@ func (s *DeployStage) uploadArtifacts(ctx context.Context, client *deploy.LPBSCl
 			ArtifactID:        uploadResult.ArtifactID,
 			Platform:          uploadResult.Platform,
 			SHA512:            uploadResult.SHA512,
+			SHA256:            uploadResult.SHA256,
 			DestinationObject: uploadResult.DestinationObject,
-			CustodyObjectID:   custodyRefs[platform],
+			CustodyObjectID:   objectID,
 		})
 	}
 	return uploadResults, nil
 }
 
 func verifyExpectedArtifactDigest(path, expected string) error {
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return fmt.Errorf("read artifact: %w", err)
 	}
+	defer f.Close()
 	switch {
 	case strings.HasPrefix(expected, "sha256:"):
-		sum := sha256.Sum256(data)
-		if hex.EncodeToString(sum[:]) != strings.TrimPrefix(expected, "sha256:") {
+		h := sha256.New()
+		if _, err := io.Copy(h, f); err != nil {
+			return err
+		}
+		if hex.EncodeToString(h.Sum(nil)) != strings.TrimPrefix(expected, "sha256:") {
 			return fmt.Errorf("sha256 mismatch")
 		}
 	case strings.HasPrefix(expected, "sha512:"):
-		sum := sha512.Sum512(data)
-		if hex.EncodeToString(sum[:]) != strings.TrimPrefix(expected, "sha512:") {
+		h := sha512.New()
+		if _, err := io.Copy(h, f); err != nil {
+			return err
+		}
+		if hex.EncodeToString(h.Sum(nil)) != strings.TrimPrefix(expected, "sha512:") {
 			return fmt.Errorf("sha512 mismatch")
 		}
 	default:

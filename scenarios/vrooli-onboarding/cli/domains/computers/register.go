@@ -135,16 +135,33 @@ func listReport(_ cliapp.OperationContext, answer *computersv1.ListComputersResp
 }
 
 func invite(ctx cliapp.OperationContext) (*computersv1.CreateInviteResponse, error) {
-	return library.Ask(ctx, inviteProcedure, &computersv1.CreateInviteRequest{}, &computersv1.CreateInviteResponse{})
+	answer, err := library.Ask(ctx, inviteProcedure, &computersv1.CreateInviteRequest{}, &computersv1.CreateInviteResponse{})
+	if err != nil {
+		return nil, err
+	}
+	// Older services return a command without the setup it will perform.
+	if answer.GetProfile() != "minimal" || answer.GetLimit() != "look-only" ||
+		answer.GetReleaseVersion() == "" || answer.GetInstallBaseUrl() == "" || answer.GetControlPlaneUrl() == "" ||
+		(answer.GetCommand() == "" && answer.GetWindowsCommand() == "") {
+		return nil, fmt.Errorf("the minimal, look-only setup details are incomplete. Update Vrooli on this computer and try again")
+	}
+	return answer, nil
 }
 
 func inviteReport(_ cliapp.OperationContext, answer *computersv1.CreateInviteResponse) cliapp.MutationReport {
-	report := cliapp.MutationReport{Result: []string{"Run this on the other computer. It then asks to join, and you say yes here."}, NextCommand: []string{name + " knocks"}}
+	report := cliapp.MutationReport{Result: []string{
+		"Minimal setup for Vrooli " + answer.GetReleaseVersion() + ". It installs the tools and source files and starts Bridge automatically. It adds no apps.",
+		"Check the download location " + answer.GetInstallBaseUrl() + " and the Bridge address " + answer.GetControlPlaneUrl() + " before running it.",
+		"The other computer sets a look-only limit. Compare the request ID and all three words on both computers before approving here.",
+	}, NextCommand: []string{name + " knocks"}}
+	if strings.HasPrefix(answer.GetControlPlaneUrl(), "http:") {
+		report.Result = append(report.Result, "This address uses an unencrypted connection. Continue only on a network you trust.")
+	}
 	if answer.GetCommand() != "" {
 		report.Result = append(report.Result, "Linux and macOS: "+answer.GetCommand())
 	}
 	if answer.GetWindowsCommand() != "" {
-		report.Result = append(report.Result, "Windows: "+answer.GetWindowsCommand())
+		report.Result = append(report.Result, "Windows PowerShell asks for administrator approval.", answer.GetWindowsCommand())
 	}
 	return report
 }
@@ -159,9 +176,13 @@ func knocksReport(_ cliapp.OperationContext, answer *computersv1.ListKnocksRespo
 		report.Summary = []string{"Nobody asks to join."}
 		return report
 	}
-	report.Summary = []string{"Say yes only when the other computer shows the same words."}
+	report.Summary = []string{"Compare the request ID and all three words on both screens. Look only lets you read Vrooli and Bridge information. Rejoining keeps existing permissions."}
 	for _, one := range answer.GetKnocks() {
-		report.Results = append(report.Results, fmt.Sprintf("%s: %s (%s). Words: %s", one.GetId(), one.GetName(), one.GetOs(), strings.Join(one.GetWords(), " ")))
+		line := fmt.Sprintf("%s: %s (%s). Words: %s", one.GetId(), one.GetName(), one.GetOs(), strings.Join(one.GetWords(), " "))
+		if key := one.GetKeyFingerprint(); key != "" {
+			line += ". Key fingerprint: " + key
+		}
+		report.Results = append(report.Results, line)
 	}
 	report.RetrievalHints = []string{name + " answer <id> --level look_only", name + " answer <id> --no"}
 	return report

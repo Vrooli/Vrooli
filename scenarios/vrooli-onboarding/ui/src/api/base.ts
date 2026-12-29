@@ -4,6 +4,10 @@ import { createScenarioConnectTransport, resolveApiBase } from "@vrooli/api-base
 declare global {
   interface Window {
     desktop?: {
+      openInstalledApp?: (id: string) => Promise<void>;
+      close?: () => Promise<void>;
+      getInfo?: () => Promise<{ platform: string; arch: string; version: string }>;
+      save?: (content: string, defaultName: string) => Promise<unknown>;
       auth?: {
         getLocalSessionToken?: () => Promise<string | null>;
       };

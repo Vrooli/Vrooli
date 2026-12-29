@@ -6,8 +6,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/vrooli/api-core/targetmodel"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -61,8 +63,15 @@ func prepareManifestInput(w *ManifestWriter, input smoketest.EvidenceManifestInp
 	if input.Journey == nil {
 		return "", time.Time{}, time.Time{}, "", nil, fmt.Errorf("journey is required")
 	}
-	if strings.TrimSpace(input.RunID) == "" || strings.TrimSpace(input.ScenarioName) == "" {
-		return "", time.Time{}, time.Time{}, "", nil, fmt.Errorf("run ID and scenario name are required")
+	if strings.TrimSpace(input.RunID) == "" || strings.TrimSpace(input.ScenarioName) == "" ||
+		input.Journey.SmokeTestID != input.RunID || input.Journey.ScenarioName != input.ScenarioName || input.Journey.Platform != input.Platform {
+		return "", time.Time{}, time.Time{}, "", nil, fmt.Errorf("the captured journey must identify this run, scenario and platform")
+	}
+	// This writer describes the local Xvfb runner. Native observations for
+	// other platforms belong to the target owned validation adapter.
+	osName, arch, err := targetmodel.ProjectDesktopPlatform(input.Platform)
+	if err != nil || runtime.GOOS != targetmodel.DesktopOSLinux || osName != targetmodel.DesktopOSLinux || (arch != "" && arch != runtime.GOARCH) {
+		return "", time.Time{}, time.Time{}, "", nil, fmt.Errorf("the local visual runner cannot attest this platform")
 	}
 	profile := deliveryramp.Profile(strings.TrimSpace(input.Profile))
 	if profile == "" {
@@ -72,12 +81,11 @@ func prepareManifestInput(w *ManifestWriter, input smoketest.EvidenceManifestInp
 	if startedAt.IsZero() {
 		startedAt = input.Journey.CreatedAt
 	}
-	if startedAt.IsZero() {
-		startedAt = time.Now().UTC()
-	}
 	completedAt := input.CompletedAt
-	if completedAt.IsZero() || completedAt.Before(startedAt) {
-		completedAt = time.Now().UTC()
+	if startedAt.IsZero() || completedAt.IsZero() || completedAt.Before(startedAt) ||
+		input.Journey.CreatedAt.Before(startedAt) || input.Journey.CompletedAt.Before(input.Journey.CreatedAt) ||
+		input.Journey.CompletedAt.After(completedAt) {
+		return "", time.Time{}, time.Time{}, "", nil, fmt.Errorf("measured journey times must be inside this run")
 	}
 	artifactDigest, err := artifactcustody.FileDigest(input.ArtifactPath)
 	if err != nil {
@@ -91,6 +99,9 @@ func prepareManifestInput(w *ManifestWriter, input smoketest.EvidenceManifestInp
 		return "", time.Time{}, time.Time{}, "", nil, err
 	}
 	for _, item := range items {
+		if item.ScenarioName != input.ScenarioName || item.VoidedAt != nil || item.SupersededBy != "" || item.FileSizeBytes <= 0 || !sha256ID.MatchString(item.Checksum) {
+			return "", time.Time{}, time.Time{}, "", nil, fmt.Errorf("capture %q is unavailable or belongs to another scenario", item.ID)
+		}
 		capturedAt := item.CapturedAt
 		if capturedAt.IsZero() {
 			capturedAt = item.CreatedAt
@@ -166,15 +177,13 @@ func populateTimeline(manifest *deliveryramp.Manifest, input smoketest.EvidenceM
 	}
 	journey := input.Journey
 	redactionStatus := "unverified"
+	// ValidateJourneyTimeline checks the serialized journey for forbidden
+	// material. This status covers only that timeline, never the video.
 	if journey.Disposition == deliveryramp.DispositionPass && strings.TrimSpace(input.ScreenContentSource) != "" && input.ScreenContentSource != "unknown" {
 		redactionStatus = "verified"
 	}
 	manifest.Timeline = deliveryramp.TimelineSummary{Version: journey.EvidenceVersion, Capability: journey.Capability, EventCount: len(journey.Events), Ordered: true, RedactionStatus: redactionStatus, ScreenContentSource: strings.TrimSpace(input.ScreenContentSource), WorkflowRequired: journey.WorkflowRequired, IsolationObservations: input.IsolationObservations}
-	workflowReference := input.WorkflowReference
-	if workflowReference == nil {
-		workflowReference = journey.WorkflowReference
-	}
-	if workflowReference != nil {
+	if workflowReference := journey.WorkflowReference; workflowReference != nil {
 		manifest.Timeline.Workflow = &deliveryramp.WorkflowManifestReference{Provider: workflowReference.Provider, AssetID: workflowReference.AssetID, ExecutionID: workflowReference.ExecutionID, RunID: workflowReference.RunID, ArtifactDigest: workflowReference.ArtifactDigest, TargetID: workflowReference.TargetID, CellID: workflowReference.CellID, Disposition: workflowReference.Disposition}
 		for _, artifact := range workflowReference.Artifacts {
 			manifest.Timeline.Workflow.Artifacts = append(manifest.Timeline.Workflow.Artifacts, deliveryramp.WorkflowManifestArtifact(artifact))
@@ -207,7 +216,8 @@ func (w *ManifestWriter) appendCaptureArtifacts(ctx context.Context, manifest *d
 			return false, false, fmt.Errorf("resolve %s capture %q: %w", item.Type, item.ID, err)
 		}
 		digest, readErr := artifactcustody.FileDigest(path)
-		if readErr != nil || digest != item.Checksum {
+		info, statErr := os.Stat(path)
+		if readErr != nil || digest != item.Checksum || statErr != nil || !info.Mode().IsRegular() || info.Size() != item.FileSizeBytes {
 			persistenceOK = false
 		}
 		switch item.Type {
@@ -216,6 +226,11 @@ func (w *ManifestWriter) appendCaptureArtifacts(ctx context.Context, manifest *d
 			recordingOK = recordingOK || (inspectErr == nil && inspection.UsefulFrame)
 			manifest.Artifacts = append(manifest.Artifacts, artifactFromCapture(item, path, inspection))
 		case captures.CaptureJourney:
+			data, err := smoketest.MarshalJourneyCapture(*input.Journey)
+			if err != nil || checksumBytes(data) != item.Checksum {
+				persistenceOK = false
+				manifest.Timeline.RedactionStatus = "unverified"
+			}
 			manifest.Timeline.JourneyRef = "capture:" + item.ID
 			manifest.Artifacts = append(manifest.Artifacts, artifactFromCapture(item, path, screenrecording.MediaInspection{}))
 		}
@@ -317,7 +332,7 @@ func setPerformanceSummary(manifest *deliveryramp.Manifest, input smoketest.Evid
 
 func manifestGates(ctx context.Context, input smoketest.EvidenceManifestInput, artifactDigest string, profile deliveryramp.Profile, demo demoLaunchProof, recordingOK, persistenceOK bool, startedAt, completedAt time.Time) []deliveryramp.GateResult {
 	journeyReason := "platform-smoke journey"
-	if input.WorkflowReference != nil || (input.Journey != nil && input.Journey.WorkflowReference != nil) {
+	if input.Journey != nil && input.Journey.WorkflowReference != nil {
 		journeyReason = "provider-workflow:" + input.ScenarioName
 	}
 	gates := []deliveryramp.GateResult{

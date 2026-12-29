@@ -2,22 +2,22 @@ package evidence
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
-	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
+	"github.com/vrooli/api-core/desktopupdate"
+	"github.com/vrooli/api-core/targetmodel"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	evidencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/evidence"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/evidence/evidencev1connect"
-	readinessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/readiness"
-	readinessv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/readiness/readinessv1connect"
 	releasesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/releases"
 	releasesv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/releases/releasesv1connect"
 	domainv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"scenario-to-desktop-api/captures"
 	"scenario-to-desktop-api/smoketest"
@@ -25,10 +25,6 @@ import (
 
 type EvidenceClient interface {
 	ReportTargetVerdict(context.Context, *connect.Request[evidencev1.ReportTargetVerdictRequest]) (*connect.Response[evidencev1.ReportTargetVerdictResponse], error)
-}
-
-type ReadinessClient interface {
-	ReportEvidence(context.Context, *connect.Request[readinessv1.ReportEvidenceRequest]) (*connect.Response[readinessv1.ReportEvidenceResponse], error)
 }
 
 type ClientUpdateReceiptClient interface {
@@ -39,6 +35,7 @@ type ClientUpdateReceiptClient interface {
 // The caller must supply the exact successor digest and installed version;
 // this package never infers them from a downloaded or verified candidate.
 type ClientUpdateReceiptInput struct {
+	Windows         *releasesv1.WindowsClientReadback
 	ReleaseID       string
 	CandidateID     string
 	PredecessorRef  string
@@ -51,21 +48,12 @@ type ClientUpdateReceiptInput struct {
 
 // ConnectReporter reports reference-only evidence to deployment-manager.
 type ConnectReporter struct {
-	client    EvidenceClient
-	readiness ReadinessClient
-	releases  ClientUpdateReceiptClient
+	client   EvidenceClient
+	releases ClientUpdateReceiptClient
 }
 
 func NewConnectReporter(client EvidenceClient) *ConnectReporter {
 	return &ConnectReporter{client: client}
-}
-
-func NewConnectReporterWithClients(evidence EvidenceClient, readiness ReadinessClient) *ConnectReporter {
-	return &ConnectReporter{client: evidence, readiness: readiness}
-}
-
-func NewConnectReporterWithAllClients(evidence EvidenceClient, readiness ReadinessClient, releases ClientUpdateReceiptClient) *ConnectReporter {
-	return &ConnectReporter{client: evidence, readiness: readiness, releases: releases}
 }
 
 func NewConnectReporterFromURL(baseURL string, httpClient *http.Client) *ConnectReporter {
@@ -73,11 +61,10 @@ func NewConnectReporterFromURL(baseURL string, httpClient *http.Client) *Connect
 		httpClient = &http.Client{Timeout: 30 * time.Second}
 	}
 	baseURL = strings.TrimRight(baseURL, "/")
-	return NewConnectReporterWithAllClients(
-		evidencev1connect.NewEvidenceServiceClient(httpClient, baseURL),
-		readinessv1connect.NewReadinessServiceClient(httpClient, baseURL),
-		releasesv1connect.NewReleasesServiceClient(httpClient, baseURL),
-	)
+	return &ConnectReporter{
+		client:   evidencev1connect.NewEvidenceServiceClient(httpClient, baseURL),
+		releases: releasesv1connect.NewReleasesServiceClient(httpClient, baseURL),
+	}
 }
 
 // ReportClientUpdateReceipt routes a finalized owner receipt to the durable
@@ -96,9 +83,28 @@ func (r *ConnectReporter) ReportClientUpdateReceipt(ctx context.Context, input C
 	if input.ReleaseID == "" || input.CandidateID == "" || input.PredecessorRef == "" || input.SuccessorDigest == "" || input.TargetID == "" || input.VerifiedVersion == "" || input.ExternalReceipt == "" || input.ObservedAt.IsZero() {
 		return fmt.Errorf("complete client update receipt identity is required")
 	}
-	_, err := r.releases.RecordClientUpdateReceipt(ctx, connect.NewRequest(&releasesv1.RecordClientUpdateReceiptRequest{
+	platform, _, _ := targetmodel.ProjectDesktopPlatform(input.TargetID)
+	if platform == "windows" || input.Windows != nil {
+		w := input.Windows
+		if platform != "windows" || w == nil || w.FromVersion == "" || w.FromVersion == input.VerifiedVersion ||
+			!sha256ID.MatchString(input.PredecessorRef) || w.Installer != input.SuccessorDigest || w.Bytes <= 0 || w.Files <= 0 || w.InstallerBytes <= 0 ||
+			w.ReopenedTask != w.SavedTask {
+			return fmt.Errorf("Windows client receipt requires an installed update with the original task reopened")
+		}
+		download, err := desktopupdate.ElectronSHA512(w.Download)
+		if err != nil || w.Download != "sha512:"+download {
+			return fmt.Errorf("Windows update requires an exact Electron download digest")
+		}
+		for _, hash := range []string{w.Installer, w.Executable, w.Uninstaller, w.Payload, w.SavedTask} {
+			if !sha256ID.MatchString(hash) {
+				return fmt.Errorf("expected opaque SHA-256 witnesses in the Windows client receipt")
+			}
+		}
+	}
+	response, err := r.releases.RecordClientUpdateReceipt(ctx, connect.NewRequest(&releasesv1.RecordClientUpdateReceiptRequest{
 		ReleaseId: input.ReleaseID,
 		Receipt: &releasesv1.ClientUpdateReceipt{
+			Windows:     input.Windows,
 			CandidateId: input.CandidateID, PredecessorRef: input.PredecessorRef, SuccessorDigest: input.SuccessorDigest,
 			TargetId: input.TargetID, VerifiedVersion: input.VerifiedVersion,
 			Outcome: releasesv1.ReceiptOutcome_RECEIPT_OUTCOME_VERIFIED, Producer: "scenario-to-desktop",
@@ -107,6 +113,9 @@ func (r *ConnectReporter) ReportClientUpdateReceipt(ctx context.Context, input C
 	}))
 	if err != nil {
 		return fmt.Errorf("record client update receipt: %w", err)
+	}
+	if response == nil || !response.Msg.GetAccepted() || response.Msg.GetReleaseId() != input.ReleaseID {
+		return fmt.Errorf("client update receipt was not acknowledged for this release")
 	}
 	return nil
 }
@@ -129,7 +138,11 @@ func CaptureToEvidenceRef(value captures.Capture) *commonv1.EvidenceRef {
 
 // TargetToEvidenceTarget maps the scenario target to the shared contract.
 func TargetToEvidenceTarget(target *domainv1.EvidenceTarget, platform string) *commonv1.EvidenceTarget {
-	result := &commonv1.EvidenceTarget{Ramp: "scenario-to-desktop", Platform: strings.ToLower(platform), Os: strings.ToLower(platform), DeviceKind: commonv1.DeviceKind_DEVICE_KIND_HOST}
+	osName, arch, err := targetmodel.ProjectDesktopPlatform(platform)
+	if err != nil {
+		return nil
+	}
+	result := &commonv1.EvidenceTarget{Ramp: "scenario-to-desktop", Platform: "desktop", Os: osName, Architecture: arch, DeviceKind: commonv1.DeviceKind_DEVICE_KIND_HOST}
 	if target == nil {
 		return result
 	}
@@ -156,9 +169,12 @@ func disposition(value string) commonv1.Disposition {
 	}
 }
 
-// ReportJourney sends a terminal verdict and only references to the captures.
-// A transport failure is returned to the caller and is never converted into a
-// successful result.
+var sha256ID = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
+var captureID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]*$`)
+
+// ReportJourney records a private observation. Only a candidate-bound matrix
+// and the qualification producer can establish delivery readiness. The ledger
+// receives no recording URLs, local paths or free-form journey payloads.
 func (r *ConnectReporter) ReportJourney(ctx context.Context, input smoketest.EvidenceReportInput) error {
 	if r == nil || r.client == nil {
 		return fmt.Errorf("deployment-manager evidence client is unavailable")
@@ -170,96 +186,33 @@ func (r *ConnectReporter) ReportJourney(ctx context.Context, input smoketest.Evi
 		input.Captures[0].Type == input.Captures[1].Type || input.Captures[0].ID == input.Captures[1].ID {
 		return fmt.Errorf("exactly one journey and recording from this run are required")
 	}
-	refs := []*commonv1.EvidenceRef{CaptureToEvidenceRef(input.Captures[0]), CaptureToEvidenceRef(input.Captures[1])}
 
-	verdict := &commonv1.TargetVerdict{
-		Target:        TargetToEvidenceTarget(input.Target, input.Platform),
-		Disposition:   disposition(input.Disposition),
-		EvidenceClass: "desktop-journey",
-		Refs:          refs,
-		RunId:         input.RunID,
-		Detail:        journeyDetail(input),
+	target := TargetToEvidenceTarget(input.Target, input.Platform)
+	if target == nil || input.ScenarioName == "" || !captureID.MatchString(input.RunID) || !sha256ID.MatchString(input.ArtifactDigest) {
+		return fmt.Errorf("a known desktop platform, scenario, run and artifact digest are required")
 	}
-	_, err := r.client.ReportTargetVerdict(ctx, connect.NewRequest(&evidencev1.ReportTargetVerdictRequest{ProfileId: input.ProfileID, GitCommitHash: input.GitCommit, Verdict: verdict}))
+	refs := make([]*commonv1.EvidenceRef, 0, len(input.Captures))
+	var completed time.Time
+	for _, item := range input.Captures {
+		if item.ScenarioName != input.ScenarioName || item.VoidedAt != nil || item.SupersededBy != "" || !captureID.MatchString(item.ID) || !sha256ID.MatchString(item.Checksum) || item.FileSizeBytes <= 0 || item.CreatedAt.IsZero() || !timestamppb.New(item.CreatedAt).IsValid() {
+			return fmt.Errorf("journey and recording require current, measured capture references for this scenario")
+		}
+		refs = append(refs, CaptureToEvidenceRef(item))
+		if item.CreatedAt.After(completed) {
+			completed = item.CreatedAt
+		}
+	}
+	verdict := &commonv1.TargetVerdict{
+		Target: target, Disposition: disposition(input.Disposition), EvidenceClass: "desktop-journey", Refs: refs,
+		RunId: input.RunID, CompletedAt: timestamppb.New(completed),
+		Detail: "Packaged journey for " + input.ArtifactDigest,
+	}
+	response, err := r.client.ReportTargetVerdict(ctx, connect.NewRequest(&evidencev1.ReportTargetVerdictRequest{ProfileId: input.ProfileID, GitCommitHash: input.GitCommit, Verdict: verdict}))
 	if err != nil {
 		return fmt.Errorf("report evidence verdict: %w", err)
 	}
-	if r.readiness != nil {
-		if err := r.reportReadiness(ctx, input); err != nil {
-			return err
-		}
+	if response == nil || !proto.Equal(response.Msg.GetVerdict(), verdict) {
+		return fmt.Errorf("journey evidence was not acknowledged for this run")
 	}
 	return nil
-}
-
-func (r *ConnectReporter) reportReadiness(ctx context.Context, input smoketest.EvidenceReportInput) error {
-	if r == nil || r.readiness == nil {
-		return nil
-	}
-	if strings.TrimSpace(input.ArtifactDigest) == "" {
-		return fmt.Errorf("report readiness evidence: artifact digest is required")
-	}
-	channel := strings.TrimSpace(input.Channel)
-	if channel == "" {
-		channel = "stable"
-	}
-	status := "failed"
-	if strings.EqualFold(strings.TrimSpace(input.Disposition), "pass") {
-		status = "passed"
-	} else if strings.EqualFold(strings.TrimSpace(input.Disposition), "unavailable") {
-		status = "unavailable"
-	}
-	policyVersion := input.PolicyVersion
-	if policyVersion == 0 {
-		policyVersion = 2
-	}
-	reference := "run:" + strings.TrimSpace(input.RunID)
-	if strings.TrimSpace(input.RunID) == "" {
-		return fmt.Errorf("report readiness evidence: run ID is required")
-	}
-	target := strings.TrimSpace(input.Platform)
-	if target == "" {
-		return fmt.Errorf("report readiness evidence: platform is required")
-	}
-	_, err := r.readiness.ReportEvidence(ctx, connect.NewRequest(&readinessv1.ReportEvidenceRequest{
-		Scenario: input.ScenarioName, ProfileId: input.ProfileID, CandidateCommit: input.GitCommit,
-		ArtifactDigest: input.ArtifactDigest, Targets: []string{target}, Channel: channel,
-		PolicyVersion: int32(policyVersion), CriterionId: "platform-delivery-proven",
-		ProducerBinding: "scenario-to-desktop.evidence.readiness", ProducerVersion: "scenario-to-desktop",
-		Status: status, ObservedAt: timestamppb.New(time.Now().UTC()), EvidenceReference: reference,
-		Detail:      "scenario-to-desktop owner journey completed: " + strings.TrimSpace(input.Disposition),
-		CandidateId: input.CandidateID, DestinationRevisionId: input.DestinationRevisionID,
-		AuthorizationEpoch: input.AuthorizationEpoch,
-	}))
-	if err != nil {
-		return fmt.Errorf("report readiness evidence: %w", err)
-	}
-	return nil
-}
-
-func journeyDetail(input smoketest.EvidenceReportInput) string {
-	type detail struct {
-		Producer         string                      `json:"producer"`
-		RecordingURL     string                      `json:"recording_url,omitempty"`
-		JourneyCaptureID string                      `json:"journey_capture_id,omitempty"`
-		RecordingID      string                      `json:"recording_id,omitempty"`
-		Journey          *deliveryramp.JourneyResult `json:"journey,omitempty"`
-	}
-	value := detail{Producer: "scenario-to-desktop", Journey: input.Journey}
-	for _, item := range input.Captures {
-		switch item.Type {
-		case captures.CaptureJourney:
-			value.JourneyCaptureID = item.ID
-		case captures.CaptureRecording:
-			value.RecordingID = item.ID
-			if input.ProducerBaseURL != "" {
-				value.RecordingURL = strings.TrimRight(input.ProducerBaseURL, "/") + "/api/v1/captures/" + input.ScenarioName + "/" + item.ID + "/file"
-			}
-		}
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return "scenario-to-desktop scripted desktop journey"
-	}
-	return string(data)
 }

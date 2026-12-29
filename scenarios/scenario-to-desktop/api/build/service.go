@@ -34,6 +34,9 @@ type DefaultService struct {
 // DefaultBuildTimeout bounds owner-launched standalone and pipeline builds.
 const DefaultBuildTimeout = 30 * time.Minute
 
+// CandidateSource identifies a pinned, unpublished release preparation.
+const CandidateSource = "candidate-source"
+
 type commandRunner interface {
 	Run(ctx context.Context, dir, command string) ([]byte, error)
 	RunWithEnv(ctx context.Context, dir, command string, env map[string]string) ([]byte, error)
@@ -388,6 +391,14 @@ func (s *DefaultService) executeCommonBuildSteps(ctx context.Context, buildID, s
 		command string
 	}
 
+	if status, ok := s.store.Get(buildID); ok && status.TemplateType == CandidateSource {
+		lock, err := os.Lstat(filepath.Join(desktopPath, "package-lock.json"))
+		if err != nil || !lock.Mode().IsRegular() || lock.Size() <= 0 {
+			s.failBuild(buildID, "pinned candidate requires a regular Electron lockfile")
+			return true
+		}
+	}
+
 	commonSteps := []buildStep{
 		{"install", installCommandForDesktop(desktopPath)},
 		{"compile", "npm run build"},
@@ -451,7 +462,7 @@ func (s *DefaultService) runBuildStep(ctx context.Context, buildID, scenarioName
 		// A candidate's dependency digest was already fixed by its pinned
 		// source. Repair would produce a different, unreviewed dependency set.
 		if s.store != nil {
-			if status, ok := s.store.Get(buildID); ok && status.TemplateType == "candidate-source" {
+			if status, ok := s.store.Get(buildID); ok && status.TemplateType == CandidateSource {
 				return outputStr, fmt.Errorf("pinned Electron lockfile is out of sync: %w", err)
 			}
 		}
@@ -568,7 +579,8 @@ func (s *DefaultService) buildPlatform(ctx context.Context, buildID, scenarioNam
 	if ctx.Err() != nil {
 		return
 	}
-	if _, ok := s.store.Get(buildID); !ok {
+	status, ok := s.store.Get(buildID)
+	if !ok {
 		return
 	}
 
@@ -632,8 +644,13 @@ func (s *DefaultService) buildPlatform(ctx context.Context, buildID, scenarioNam
 	var signingEnv map[string]string
 	var cleanupSigning func()
 	var signingErr error
-	if unsigned {
-		distCommand += " -- --publish never"
+	// Package creation never carries publication authority. Only a separate
+	// deployment step may publish after the exact bytes pass review.
+	distCommand += " -- --publish never"
+	windowsCandidate := status.TemplateType == CandidateSource && builderPlatform == "win"
+	if unsigned || windowsCandidate {
+		// An explicitly selected Windows store certificate lives in the pinned
+		// package configuration. Ignore ambient PFX and discovery settings.
 		signingEnv = map[string]string{
 			"CSC_IDENTITY_AUTO_DISCOVERY": "false",
 			"CSC_LINK":                    "",
@@ -663,6 +680,14 @@ func (s *DefaultService) buildPlatform(ctx context.Context, buildID, scenarioNam
 
 	output, err := s.runner.RunWithEnv(ctx, desktopPath, distCommand, signingEnv)
 	outputStr := string(output)
+	if windowsCandidate && !unsigned {
+		// electron-builder reports the entire certificate store on a missing
+		// thumbprint. Do not retain or return that private diagnostic.
+		outputStr = "Windows store signing and packaging"
+		if err != nil {
+			outputStr = "Windows store signing or packaging failed"
+		}
+	}
 
 	s.store.Update(buildID, func(status *Status) {
 		result, ok := status.PlatformResults[platform]

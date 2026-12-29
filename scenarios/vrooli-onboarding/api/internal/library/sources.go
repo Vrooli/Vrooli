@@ -29,8 +29,7 @@ type House interface {
 	Settle(ctx context.Context, ids []string) (house.View, error)
 }
 
-// Meter measures memory. Latest answers at once with the last measurement and
-// takes a new one in the background when that one is old.
+// Meter returns host memory without waiting for process accounting.
 type Meter interface {
 	Latest() (Reading, bool)
 }
@@ -39,7 +38,8 @@ type Meter interface {
 type Reading struct {
 	At                    time.Time
 	TotalBytes, FreeBytes uint64
-	Units                 []Unit
+	// Nil means process usage is unknown. An empty slice means no units were found.
+	Units []Unit
 }
 
 // Unit is one running process group that Vrooli started, for an app or an engine.

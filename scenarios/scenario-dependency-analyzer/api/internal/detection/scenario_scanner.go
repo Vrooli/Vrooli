@@ -57,7 +57,7 @@ func (s *scenarioScanner) walkCodeFiles(
 		}
 
 		if entry.IsDir() {
-			if path != scenarioPath && shouldSkipDirectoryEntry(entry) {
+			if path != scenarioPath && skipSourceDirectory(path, entry) {
 				return filepath.SkipDir
 			}
 			return nil

@@ -51,7 +51,8 @@ SHOTS = {
     "words": ("/computers/join", {"apps": 0, "nearby": ["Studio PC"], "name": "Garage PC"}, [0]),
     "approve": ("/computers/knock/knock-1", {**STREET, "knocks": True}, []),
     "invite": ("/computers/new", STREET, []),
-    "invite-line": ("/computers/new", STREET, ["Make the line"]),
+    "invite-line": ("/computers/new", STREET, ["Review setup"]),
+    "invite-windows": ("/computers/new", {}, ["Windows", "Review setup"]),
     "there": ("/?target=mini", STREET, []),
     "asleep": ("/?target=book", STREET, []),
     "lookonly": ("/apps?target=office", {"others": [{**OTHERS[1], "apps": 6}]}, []),
@@ -149,10 +150,6 @@ SHOTS = {
     "question-home": ("/", {"question": "passphrase"}, []),
     "unfinished": ("/", {"interrupted": True, "stepsPerLook": 0}, []),
 }
-# Chrome (158) loses the strip beside the panel's round corners in a page capture, not in a window, when the panel is
-# fully opaque and holds something with a layer of its own, as a room picture has: the strip comes out black. One part
-# in 250 less than opaque, for the capture only, keeps it.
-FOR_THE_CAPTURE = ".shell:not([data-sky]) .panel { background-color: color-mix(in srgb, var(--color-surface) 99.6%, transparent) !important; }"
 NAMESAKE = {"only-home": "home", "only-rules": "rules", "only-there": "there", "only-pc": "pc", "only-invite": "invite", "street-phones": "street", "question": "pc", "question-yes": "pc", "question-home": "broken", "pc-limited": "pc", "copies": "room", "copies-left": "detail", "try-again": "detail", "try-again-update": "plan", "plan-no-room": "plan", "plan-back": "plan", "street-alone": "street", "street-knock": "street", "invite-line": "invite", "lookonly-100": "lookonly", "pc-rented": "pc", "moved": "moving", "world-support": "world", "supporter": "world", "support-paid": "support", "support-none": "support", "want-cabin": "want", "plan-first": "plan", "build-first": "build", "moved-in": "build", "who-works": "who", "job-signed-out": "job", "room-nightly": "room", "rules-find": "rules", "rules-slot": "rules", "guard": "guards", "guard-number": "guards", "safe-proven": "safe", "term-agent": "term", "keys-100": "keys", "key-known": "key", "key-unknown": "key", "key-one": "key", "key-refused": "key", "home-empty": "home", "home-100": "home", "home-500": "home", "broken-100": "broken", "apps-100": "apps", "parts-100": "parts", "part-off": "parts", "key-back": "key", "world-try": "world", "world-day": "world"}
 
 
@@ -187,6 +184,23 @@ def black_corners(page: Page, picture: Image.Image) -> int:
         corner = picture.crop((x, y, x + size, y + size))
         black += sum(count for count, colour in corner.getcolors(size * size + 1) or [] if colour == (0, 0, 0))
     return black
+
+
+def street_visible(picture: Image.Image) -> bool:
+    """Detect a lost scene even when the canvas, name tag and controls still exist.
+
+    In the phone connection fixtures the street sits below the name and above
+    the sheet. An empty sky has almost no horizontal variation in that band.
+    The flat and WebGL drawings both break it across many rows.
+    """
+    width, height = picture.size
+    band = range(height * 18 // 100, height * 30 // 100)
+    rows = 0
+    for y in band:
+        line = picture.crop((width // 8, y, width * 7 // 8, y + 1))
+        if any(high - low > 18 for low, high in line.getextrema()):
+            rows += 1
+    return rows >= len(band) // 3
 
 
 def main() -> int:
@@ -235,10 +249,10 @@ def main() -> int:
                     """() => [...document.querySelectorAll('a, button, input, summary')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.height < 43.5 || r.width < 43.5) && !e.closest('.slot, label, .segments, .skip') }).map((e) => (e.textContent || e.ariaLabel || e.className).trim().slice(0, 30) + ' ' + Math.round(e.getBoundingClientRect().width) + 'x' + Math.round(e.getBoundingClientRect().height))"""
                 )
                 wrong += [f"{name}{size}: small target {one}" for one in small]
-                page.add_style_tag(content=FOR_THE_CAPTURE)
-                page.wait_for_timeout(200)
                 page.screenshot(path=out / f"{name}{size}.png")
                 picture = Image.open(out / f"{name}{size}.png").convert("RGB")
+                if size and name in {"invite-windows", "approve", "invite-line"} and not street_visible(picture):
+                    wrong.append(f"{name}{size}: the street above the panel is blank")
                 if black := black_corners(page, picture):
                     wrong.append(f"{name}{size}: {black} black points beside the panel's corners")
                 beside(design(drawn, name, size), picture).save(out / f"{name}{size}-beside.jpg", quality=88)

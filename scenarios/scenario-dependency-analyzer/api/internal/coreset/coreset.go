@@ -27,7 +27,12 @@ func Compute(scenariosDir string) Result {
 }
 
 func compute(scenariosDir string, authority apicoreset.Authority) Result {
-	return supervision.Compute(scenariosDir, authority)
+	report := supervision.Compute(supervision.Input{Authority: authority, Load: supervision.FromFolder(scenariosDir)})
+	if strings.TrimSpace(scenariosDir) == "" {
+		// Without a folder of apps nobody could look at what they need.
+		report.Source = "fallback"
+	}
+	return report
 }
 
 // ValidateTrustedBaseClosure rejects an operator grant whose must-start
@@ -39,7 +44,7 @@ func ValidateTrustedBaseClosure(repoRoot string) error {
 	}
 	authority, err := apicoreset.Load(repoRoot)
 	if err != nil {
-		return fmt.Errorf("load operator core authority: %w", err)
+		return fmt.Errorf("load what is kept up: %w", err)
 	}
 	result := compute(filepath.Join(repoRoot, "scenarios"), authority)
 	if len(result.TrustedBaseViolations) > 0 {
@@ -69,7 +74,7 @@ func ValidateConfiguredTrustedBaseClosure(repoRoot string) error {
 		if os.IsNotExist(err) {
 			return nil
 		}
-		return fmt.Errorf("inspect operator core authority: %w", err)
+		return fmt.Errorf("inspect what is kept up: %w", err)
 	}
 	return ValidateTrustedBaseClosure(repoRoot)
 }

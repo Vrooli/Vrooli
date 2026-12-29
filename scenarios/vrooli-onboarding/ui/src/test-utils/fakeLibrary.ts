@@ -5,7 +5,7 @@ import { kinds as KINDS } from "@vrooli/house-world";
 import { HouseService, Light, type World, WorldSchema } from "@vrooli/proto-types/vrooli-onboarding/v1/house/house_pb";
 import {
   type App, AppSchema, AppState, type Attention, AttentionSchema, type Change, ChangeKind, ChangeSchema, ComputerSchema, KeptDataSchema, LibraryService, type Link, LiftKind, type LiftSchema, LinkSchema,
-  type Memory, MemorySchema, Mode, Origin, type Part, PartSchema, PartState, type PlanChangeResponse, PlanChangeResponseSchema, Shelf, type Step, StepSchema, StepState, UpdateState, type Wish, WishSchema,
+  type Memory, MemorySchema, Mode, Origin, type Part, PartSchema, PartState, type PlanChangeResponse, PlanChangeResponseSchema, Shelf, type SiteStatusSchema, type Step, StepSchema, StepState, UpdateState, type Wish, WishSchema,
 } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 import { Level } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
 import { subjectOf } from "../api/wishes";
@@ -89,6 +89,7 @@ export interface FakeOptions extends FakeRulesOptions, FakeJobsOptions, FakeComp
   name?: string;
   /** The caller may look here, and nothing else. */
   lookOnly?: boolean;
+  viaTunnel?: boolean;
   /** Somebody closed the window while apps were moving in. */
   interrupted?: boolean;
   /** What was made with each app, and the copies of it that are kept. */
@@ -96,7 +97,7 @@ export interface FakeOptions extends FakeRulesOptions, FakeJobsOptions, FakeComp
   /** Apps whose new version was used here and then failed. */
   failedBefore?: string[];
   /** Apps that were removed, with the copies that are still here. */
-  left?: { id: string; name: string; copies: MessageInitShape<typeof KeptDataSchema>[] }[];
+  left?: { id: string; name: string; retainedBytes?: bigint; copies: MessageInitShape<typeof KeptDataSchema>[] }[];
   /** Hours since this computer fell asleep. It only says what it said then. */
   asleep?: number;
   world?: MessageInitShape<typeof WorldSchema>;
@@ -166,6 +167,7 @@ export class FakeLibrary {
   options: FakeOptions;
   /** Says no to the next yes, with this. */
   refuse?: ConnectError;
+  beforeOverviewReply?: () => Promise<void>;
   private revision = 1;
   private readonly plans = new Map<string, Wish[]>();
 
@@ -180,7 +182,7 @@ export class FakeLibrary {
       name: options.name ?? "Studio PC", apps: () => this.here().filter(this.hasRoom).length, say: (wishes) => this.plan(wishes).changes.map((change) => change.sentence).join(". "),
     });
     this.rules = new FakeRules(options, {
-      computer: this.computer, appIds: () => this.here().filter(this.hasRoom).map((app) => app.id), app: (id) => this.apps.get(id),
+      computer: this.computer, site: () => this.site(), appIds: () => this.here().filter(this.hasRoom).map((app) => app.id), app: (id) => this.apps.get(id),
       interrupted: () => [...this.runs.values()].some((run) => !isFinished(run)), plan: this.answerPlan,
     });
     this.wentHome = options.night && create(WorldSchema, options.night);
@@ -229,7 +231,7 @@ export class FakeLibrary {
 
   private hasRoom = (app: App): boolean => app.shelf === Shelf.YOURS;
   private columns = (): number => ((this.options.apps ?? 6) > 24 ? 24 : 8);
-  computer = () => create(ComputerSchema, { target: this.target, name: this.options.name ?? "Studio PC", os: "Windows 11", canChange: !this.options.lookOnly });
+  computer = () => create(ComputerSchema, { target: this.target, id: this.target === "local" ? "" : this.target, name: this.options.name ?? "Studio PC", os: "Windows 11", canChange: !this.options.lookOnly, viaTunnel: this.options.viaTunnel ?? false });
   here = (): App[] => [...this.apps.values()].filter((app) => HERE.includes(app.shelf));
 
   /** As when something moved between the plan and the yes. */
@@ -277,7 +279,8 @@ export class FakeLibrary {
     return create(MemorySchema, { totalBytes: 64n * GB, yoursBytes: 16n * GB, partsBytes, appsBytes, freeBytes: 48n * GB - partsBytes - appsBytes });
   }
 
-  private site = () => ({ reachable: !this.options.offline, listedAt: ago(0, 6) });
+  site = (): MessageInitShape<typeof SiteStatusSchema> => ({ reachable: !this.options.offline, listedAt: ago(0, 6), fresh: true, canRefresh: true, desktop: false, refusedReason: "" });
+  refreshes = 0;
 
   /** What each wish would do, what it would cost, and what is in its way. */
   plan(wishes: Wish[]): { changes: Change[]; warnings: string[]; blockers: string[]; lifts: MessageInitShape<typeof LiftSchema>[] } {
@@ -319,12 +322,12 @@ export class FakeLibrary {
       switch (wish.case) {
         case "setMode":
           if (this.apps.get(id)?.shelf !== Shelf.AVAILABLE) add(ChangeKind.SET_MODE, id, name, `${name} changes when it runs`);
-          else add(ChangeKind.ADD_APP, id, name, `${name} moves in`, { downloadBytes: this.apps.get(id)?.downloadBytes });
+          else add(ChangeKind.ADD_APP, id, name, `${name} moves in`, { downloadBytes: this.apps.get(id)?.origin === Origin.SITE ? this.apps.get(id)?.downloadBytes : 0n });
           break;
         case "addApp":
-          if (id === "chimesail") add(ChangeKind.ADD_APP, "sign-in", "Sign-in", "Sign-in moves in", { broughtAlong: true });
+          if (id === "chimesail") add(ChangeKind.ADD_APP, "sign-in", "Sign-in", "Sign-in moves in", { broughtAlong: true, downloadBytes: 0n });
           if (id === "song-room") blockers.push("Song models needs 128 GB of memory. This computer has 64 GB.");
-          add(ChangeKind.ADD_APP, id, name, `${name} moves in`, { downloadBytes: this.apps.get(id)?.downloadBytes });
+          add(ChangeKind.ADD_APP, id, name, `${name} moves in`, { downloadBytes: this.apps.get(id)?.origin === Origin.SITE ? this.apps.get(id)?.downloadBytes : 0n });
           add(ChangeKind.START_APP, id, name, `${name} is tried out`);
           failedBefore(id, name, wish.value.tryAgain);
           break;
@@ -337,7 +340,7 @@ export class FakeLibrary {
           if (!wish.value.on) losers((this.parts.get(id)?.neededBy ?? []).filter((link) => !away.has(link.id)), name);
           break;
         case "updateApp":
-          add(ChangeKind.UPDATE_APP, id, name, `${name} gets the new version${wish.value.setMineAside ? ". Your copy is kept, and you can go back to it" : ""}`, this.options.made?.[id]);
+          add(ChangeKind.UPDATE_APP, id, name, `${name} gets the new version${wish.value.setMineAside ? ". Your copy is kept, and you can go back to it" : ""}`, { downloadBytes: 2n * MB, ...this.options.made?.[id] });
           if (this.apps.get(id)?.update === UpdateState.CHANGED_HERE && !wish.value.setMineAside) lift(id, LiftKind.SET_MINE_ASIDE, `You changed ${name}, so it is not replaced.`, "Your changed files are kept beside the new ones");
           needsCopy(id, name, wish.value.withoutCopy);
           failedBefore(id, name, wish.value.tryAgain);
@@ -432,11 +435,11 @@ export class FakeLibrary {
 
   private readonly deleted = new Set<string>();
   private copiesOf = (id: string) => (this.options.left?.find((one) => one.id === id)?.copies ?? this.options.made?.[id]?.data?.copies ?? []).filter((one) => !this.deleted.has(one.id ?? "")).map((one) => create(KeptDataSchema, one));
-  private keptApps = () => (this.options.left ?? []).map(({ id, name }) => ({ id, name, copies: this.copiesOf(id).length, bytes: this.copiesOf(id).reduce((sum, one) => sum + one.bytes, 0n) })).filter((one) => one.copies);
+  private keptApps = () => (this.options.left ?? []).map(({ id, name, retainedBytes }) => ({ id, name, retainedBytes, copies: this.copiesOf(id).length, bytes: this.copiesOf(id).reduce((sum, one) => sum + one.bytes, 0n) })).filter((one) => one.copies || one.retainedBytes !== undefined);
 
   private find(appId: string): App {
     const left = this.options.left?.find((one) => one.id === appId);
-    const app = left && this.copiesOf(appId).length ? create(AppSchema, { id: left.id, name: left.name }) : this.apps.get(appId);
+    const app = left && (left.retainedBytes !== undefined || this.copiesOf(appId).length) ? create(AppSchema, { id: left.id, name: left.name }) : this.apps.get(appId);
     if (!app) throw new ConnectError("There is no app by that name", Code.NotFound);
     return app;
   }
@@ -479,16 +482,19 @@ export class FakeLibrary {
     this.support.routes(router);
     const { head } = this;
     router.service(LibraryService, {
-      getOverview: () => {
+      getOverview: async () => {
         const rooms = this.here().filter(this.hasRoom);
         const recent = [...rooms].sort((a, b) => Number((b.lastOpenedAt?.seconds ?? 0n) - (a.lastOpenedAt?.seconds ?? 0n))).slice(0, 12);
         const onCount = rooms.filter((app) => app.state === AppState.ON).length;
-        return {
+        const reply = {
           ...head(), seenAt: this.options.asleep === undefined ? undefined : ago(0, this.options.asleep), rooms, recent, attention: this.attention(), memory: this.memory(), onCount, asleepCount: rooms.filter((app) => app.state === AppState.ASLEEP).length,
           parts: [...this.parts.values()].filter((part) => part.state !== PartState.NOT_INSTALLED),
         };
+        await this.beforeOverviewReply?.();
+        return reply;
       },
-      listApps: ({ shelves, kind, query, pageSize, pageToken }) => {
+      listApps: ({ shelves, kind, query, pageSize, pageToken, refresh }) => {
+        if (refresh) this.refreshes++;
         this.awake();
         const needle = query.toLowerCase();
         const found = [...this.apps.values()].filter((app) => (!shelves.length || shelves.includes(app.shelf)) && `${app.name} ${app.line}`.toLowerCase().includes(needle));
@@ -503,7 +509,7 @@ export class FakeLibrary {
         const app = this.find(appId);
         const uses = [...this.parts.values()].flatMap((part) => part.neededBy.filter((link) => link.id === appId).map(({ required }) => ({ id: part.id, name: part.name, required })));
         const giant = appId === "song-room" ? [{ id: "song-maker", name: "Song models", required: true }] : [];
-        return { ...head(), detail: { app, usesParts: [...uses, ...giant], changedFiles: app.update === UpdateState.CHANGED_HERE ? ["ui/week.tsx", "ui/colours.css"] : [], changedFileCount: app.update === UpdateState.CHANGED_HERE ? 2 : 0, newVersion: app.update === UpdateState.CURRENT ? "" : "1.5.0", publisher: app.origin === Origin.OWN ? "" : "Vrooli", version: "1.4.0", platforms: ["Windows", "macOS", "Linux"], description: app.line, keys: [], keptData: this.copiesOf(appId).map((one) => (this.options.lookOnly ? { ...one, folder: "" } : one)), logsUrl: app.shelf === Shelf.YOURS ? "https://logs.example/" : "" } };
+        return { ...head(), detail: { app, retainedBytes: this.options.left?.find(({ id }) => id === appId)?.retainedBytes, usesParts: [...uses, ...giant], changedFiles: app.update === UpdateState.CHANGED_HERE ? ["ui/week.tsx", "ui/colours.css"] : [], changedFileCount: app.update === UpdateState.CHANGED_HERE ? 2 : 0, newVersion: app.update === UpdateState.CURRENT ? "" : "1.5.0", publisher: app.origin === Origin.OWN ? "" : "Vrooli", version: "1.4.0", platforms: ["Windows", "macOS", "Linux"], description: app.line, keys: [], keptData: this.copiesOf(appId).map((one) => (this.options.lookOnly ? { ...one, folder: "" } : one)), logsUrl: app.shelf === Shelf.YOURS ? "https://logs.example/" : "" } };
       },
       listParts: () => ({
         ...head(), parts: [...this.parts.values()], toolboxCount: TOOLS.length, toolbox: TOOLS, memory: this.memory(),

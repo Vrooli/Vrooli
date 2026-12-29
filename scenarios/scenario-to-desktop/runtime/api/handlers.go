@@ -180,6 +180,8 @@ func (s *Server) RegisterHandlers(mux *http.ServeMux) {
 	mux.HandleFunc("/readyz/wait", s.handleReadyWait)
 	mux.HandleFunc("/ports", s.handlePorts)
 	mux.HandleFunc("/scenario-port", s.handleScenarioPort)
+	mux.HandleFunc("/managed-connector", s.handleConnector)
+	mux.HandleFunc("/apps/{action}", s.handleInstalledApp)
 	mux.HandleFunc("/features", s.handleFeature)
 	mux.HandleFunc("/logs/tail", s.handleLogs)
 	mux.HandleFunc("/shutdown", s.handleShutdown)
@@ -500,7 +502,7 @@ func (s *Server) handleReadyWait(w http.ResponseWriter, r *http.Request) {
 	criticalOnly := strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("critical_only")), "true")
 	for {
 		snapshot := s.readinessSnapshot(criticalOnly)
-		if snapshot["ready"] == true {
+		if snapshot["ready"] == true || snapshot["startup_failure"] != nil {
 			writeJSON(w, http.StatusOK, snapshot)
 			return
 		}
@@ -518,6 +520,7 @@ func (s *Server) handleReadyWait(w http.ResponseWriter, r *http.Request) {
 func (s *Server) readinessSnapshot(criticalOnly bool) map[string]interface{} {
 	statuses := s.runtime.ServiceStatuses()
 	allReady, hasReadyCandidate := true, false
+	startupFailure := 0
 	criticalServices := map[string]bool{}
 	if manifestValue := s.runtime.Manifest(); manifestValue != nil {
 		for _, svc := range manifestValue.Services {
@@ -538,7 +541,7 @@ func (s *Server) readinessSnapshot(criticalOnly bool) map[string]interface{} {
 		hasReadyCandidate = true
 		if !st.Ready {
 			allReady = false
-			break
+			startupFailure = max(startupFailure, st.StartupFailure)
 		}
 	}
 	if !hasReadyCandidate {
@@ -551,9 +554,13 @@ func (s *Server) readinessSnapshot(criticalOnly bool) map[string]interface{} {
 			requirements[svc.ID] = req
 		}
 	}
-	return map[string]interface{}{"ready": allReady, "details": statuses, "gpu": map[string]interface{}{
+	snapshot := map[string]interface{}{"ready": allReady, "details": statuses, "gpu": map[string]interface{}{
 		"available": gpuStatus.Available, "method": gpuStatus.Method, "reason": gpuStatus.Reason, "requirements": requirements,
 	}}
+	if startupFailure != 0 {
+		snapshot["startup_failure"] = startupFailure
+	}
+	return snapshot
 }
 
 // handlePorts returns the current port allocation map.

@@ -452,12 +452,23 @@ describe("regression: alwaysOnTop should be false by default", () => {
     });
 });
 
-describe("regression: error dialogs should appear after splash closes", () => {
-    /**
-     * This test documents the fix for error dialog z-order issues:
-     * close() uses destroy() instead of close() to ensure immediate,
-     * guaranteed closure before error dialogs are shown.
-     */
+describe("native recovery", () => {
+    it("owns dialogs only while the splash is visible, without destroying the owner", async () => {
+        const { deps, mocks } = createMockDeps();
+        const manager: ISplashWindowManager = new SplashWindowManager(deps);
+        const window = mocks.windowFactory.window;
+        expect(manager.getDialogOwner()).toBeNull();
+        await manager.create();
+        expect(manager.getDialogOwner()).toBe(window);
+        expect(window.destroy).not.toHaveBeenCalled();
+        window.isVisible.mockReturnValueOnce(false);
+        expect(manager.getDialogOwner()).toBeNull();
+        window.isDestroyed.mockReturnValueOnce(true);
+        expect(manager.getDialogOwner()).toBeNull();
+        await manager.close();
+        expect(manager.getDialogOwner()).toBeNull();
+    });
+
     it("uses destroy() for immediate closure", async () => {
         const { deps, mocks } = createMockDeps();
         const manager = new SplashWindowManager(deps);

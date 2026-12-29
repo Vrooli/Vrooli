@@ -752,6 +752,7 @@ contextBridge.exposeInMainWorld("desktop", {
     getStoredFileUrl: desktopUtils.getStoredFileUrl,
 
     // Signed optional code is admitted by the native runtime, never the renderer.
+    openInstalledApp: (id: string) => ipcRenderer.invoke("apps:open", id) as Promise<void>,
     components: {
         list: () => ipcRenderer.invoke("components:list") as Promise<unknown>,
         install: (id: string) => ipcRenderer.invoke("components:install", id) as Promise<unknown>,
@@ -800,6 +801,7 @@ declare global {
             storeBlob: typeof desktopUtils.storeBlob;
             loadStoredBlob: typeof desktopUtils.loadStoredBlob;
             getStoredFileUrl: typeof desktopUtils.getStoredFileUrl;
+            openInstalledApp: (id: string) => Promise<void>;
             components: { list: () => Promise<unknown>; install: (id: string) => Promise<unknown>; remove: (id: string, keepData: boolean) => Promise<unknown> };
             // Authentication
             auth: typeof desktopAPI.auth;

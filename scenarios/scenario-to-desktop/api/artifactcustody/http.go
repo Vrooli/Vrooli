@@ -11,6 +11,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/authn"
+	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 )
 
 const ReadCapability = "scenario-to-desktop:read"
@@ -46,7 +47,15 @@ func RegisterReadRoute(router *mux.Router, store *Store, middleware func(http.Ha
 			http.Error(w, "candidate has not been finalized", http.StatusConflict)
 			return
 		}
-		identity, err := json.Marshal(ref.Qualification)
+		qualified := ref.Qualification
+		if ref.Prebuild != nil {
+			qualified.Package = ref.readPackage()
+			if qualified.Package.Validate(qualified.Target) != nil {
+				http.Error(w, "candidate metadata is incomplete", http.StatusConflict)
+				return
+			}
+		}
+		identity, err := json.Marshal(qualified)
 		if err != nil {
 			http.Error(w, "artifact metadata unavailable", http.StatusInternalServerError)
 			return
@@ -63,4 +72,21 @@ func RegisterReadRoute(router *mux.Router, store *Store, middleware func(http.Ha
 
 func stringInt64(v int64) string {
 	return strconv.FormatInt(v, 10)
+}
+
+// The response projects verified custody metadata. It never accepts package
+// fields from the reader, the build host or the selected download filename.
+func (r ArtifactRef) readPackage() *deliveryramp.CustodyPackage {
+	p := r.Prebuild
+	if p == nil || len(p.Targets) != 1 {
+		return nil
+	}
+	t := p.Targets[0]
+	inputs := p.SourceBuildIdentity.BuildInputs
+	return &deliveryramp.CustodyPackage{
+		ObjectID: r.ObjectID, SourceReleaseDigest: r.SourceReleaseDigest, ArtifactDigest: r.SHA256,
+		Platform: t.Platform, Architecture: t.Architecture, Format: t.Format, InstallationScopes: p.InstallationScopes,
+		SizeBytes: r.Size, SignerRef: r.SignerRef, SignatureDigest: r.SignatureDigest,
+		PayloadDigest: inputs["windows.payload_sha256"], InventoryDigest: inputs["windows.inventory_sha256"],
+	}
 }

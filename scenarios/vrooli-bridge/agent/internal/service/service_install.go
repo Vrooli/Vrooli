@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	platformgo "github.com/vrooli/platform-go"
+	"github.com/vrooli/platform-go/nodestate"
 
 	"vrooli-bridge/agent/internal/platform"
 )
@@ -712,7 +713,7 @@ func defaultWindowsTaskDefinitionPath(d Definition) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolve Windows task definition dir: %w", err)
 	}
-	return filepath.Join(base, "Vrooli", "Bridge", "tasks", d.Name+".xml"), nil
+	return nodestate.WindowsTaskDefinitionPath(base, d.Name), nil
 }
 
 func (windowsManager) Kind() platform.ServiceManagerKind { return platform.ServiceManagerWindows }
@@ -853,19 +854,26 @@ func (m windowsManager) Uninstall(ctx context.Context, d Definition) (UninstallR
 		return UninstallResult{}, err
 	}
 	res := UninstallResult{Kind: platform.ServiceManagerWindows, UnitName: d.Name, UnitPath: taskPath}
-	_, readErr := os.Stat(taskPath)
+	record, readErr := platformgo.MatchWindowsTaskDefinition(taskPath, artifact.Primary().Content)
+	if readErr != nil && !os.IsNotExist(readErr) {
+		return UninstallResult{}, fmt.Errorf("verify Windows task definition %q: %w", taskPath, readErr)
+	}
 	_, err = m.ops.Uninstall(m.options(d, artifact, taskPath))
 	if err != nil {
 		return UninstallResult{}, fmt.Errorf("uninstall Windows task %q: %w", d.Name, err)
 	}
-	if removeErr := os.Remove(taskPath); removeErr == nil {
-		res.Removed = true
-	} else if !os.IsNotExist(removeErr) {
-		return UninstallResult{}, fmt.Errorf("remove Windows task definition %q: %w", taskPath, removeErr)
+	current, err := platformgo.MatchWindowsTaskDefinition(taskPath, artifact.Primary().Content)
+	if os.IsNotExist(err) {
+		res.Removed = record != nil
+		return res, nil
 	}
-	if readErr == nil && !res.Removed {
-		res.Removed = true
+	if err != nil || record == nil || !os.SameFile(record, current) {
+		return UninstallResult{}, fmt.Errorf("Windows task definition changed during removal: %w", platformgo.ErrOperationIdentity)
 	}
+	if err := os.Remove(taskPath); err != nil && !os.IsNotExist(err) {
+		return UninstallResult{}, fmt.Errorf("remove Windows task definition %q: %w", taskPath, err)
+	}
+	res.Removed = true
 	return res, nil
 }
 

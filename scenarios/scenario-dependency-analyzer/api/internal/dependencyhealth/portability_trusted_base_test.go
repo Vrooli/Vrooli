@@ -1,7 +1,6 @@
 package dependencyhealth
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -22,7 +21,7 @@ func writeTrustedBaseGrant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeFile(t, filepath.Join(paths.StateDir, "operator-state.json"), `{"version":"1.0.0","core":{"seed":["trusted"],"trusted_base":["trusted"]}}`)
+	writeFile(t, filepath.Join(paths.StateDir, "operator-state.json"), `{"version":"1.4.0","apps":{}}`)
 }
 
 // isolatedTarget stages a target scenario alone in a workspace, the shape
@@ -38,7 +37,7 @@ func isolatedTarget(t *testing.T) string {
 func TestValidatePortabilityHostVerifiesTrustedBaseInHostRepository(t *testing.T) {
 	writeTrustedBaseGrant(t)
 	host := t.TempDir()
-	writeFile(t, filepath.Join(host, "scenarios", "trusted", ".vrooli", "service.json"), `{"dependencies":{}}`)
+	writeFile(t, filepath.Join(host, "scenarios", "trusted", ".vrooli", "service.json"), `{"service":{"system_required":true},"dependencies":{}}`)
 
 	h := &connectHandler{scenariosDir: func() string { return filepath.Join(host, "scenarios") }}
 	if err := h.validatePortabilityHost(isolatedTarget(t), "fixture"); err != nil {
@@ -49,9 +48,8 @@ func TestValidatePortabilityHostVerifiesTrustedBaseInHostRepository(t *testing.T
 func TestValidatePortabilityHostRejectsBrokenHostTrustedBase(t *testing.T) {
 	writeTrustedBaseGrant(t)
 	host := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(host, "scenarios"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeFile(t, filepath.Join(host, "scenarios", "trusted", ".vrooli", "service.json"),
+		`{"service":{"system_required":true},"dependencies":{"scenarios":{"outside":{"enabled":true,"required":true}}}}`)
 
 	h := &connectHandler{scenariosDir: func() string { return filepath.Join(host, "scenarios") }}
 	err := h.validatePortabilityHost(isolatedTarget(t), "fixture")

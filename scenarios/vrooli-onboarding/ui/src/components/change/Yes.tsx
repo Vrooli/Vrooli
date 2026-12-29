@@ -4,7 +4,11 @@ import { t } from "../../i18n";
 import { Act } from "../pieces/controls";
 import { Note } from "../pieces/words";
 
-export const ChangedMeanwhile = ({ reading }: { reading: Reading }) => <div aria-live="polite">{reading.changed ? <Note icon="mind">{t("plan.changedMeanwhile")}</Note> : null}</div>;
+export const ChangedMeanwhile = ({ reading }: { reading: Reading }) => (
+  <div aria-live="polite">{reading.changed && (reading.roomNow
+    ? <Note>{t("plan.roomNow")}</Note>
+    : <Note icon="mind">{t("plan.changedMeanwhile")}</Note>)}</div>
+);
 
 /** The yes to the plan above it. A press that began on another plan does nothing. */
 export function Yes({ reading, onPress, disabled, ...rest }: { reading: Reading } & ComponentProps<typeof Act>) {

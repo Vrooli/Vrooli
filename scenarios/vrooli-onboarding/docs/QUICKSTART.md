@@ -1,55 +1,46 @@
-# Quickstart
+# Your first visit
 
-## With the screens
+For an existing installation, check the [upgrade instructions](operations/DEPLOYMENT.md) before restarting. On a matching source installation, open Onboarding from Portal or run these commands from the repository root.
+
 ```bash
 cd scenarios/vrooli-onboarding
 make start
-vrooli scenario port vrooli-onboarding
+vrooli scenario wait vrooli-onboarding
 ```
-Open that address.
 
-- **New computer:** say in your own words what you want. You see one paragraph with the parts you can change, a plan, and one button.
-- **Computer in use:** you see the house. What needs you is on top.
+Use the UI address shown by the lifecycle. On a new computer, choose **Look around** to see what Vrooli found. Choose the things you want to do and select **Next**. The underlined words in the plan are choices. Check the changes and the amount to download before selecting **Move in**.
 
-Nothing changes on the computer before you say yes to a plan.
+A computer with apps opens on Home. Select an app to see what it uses and when it runs. If the page says you may only look, open it on the computer itself or use your verified owner address to make changes.
 
-## In the terminal
-The same calls, the same words.
+## Check the same computer in the terminal
 
 ```bash
-vrooli-onboarding library overview            # what needs you, what is on, memory
-vrooli-onboarding library list                # every app, and what can be added
-vrooli-onboarding library show <app>          # what it uses, who needs it, how it runs
-vrooli-onboarding library parts               # the programs several apps share
+vrooli-onboarding library overview
+vrooli-onboarding library list
+vrooli-onboarding library parts
 ```
 
-**Change something:** plan first, then say yes to that plan.
+Use an app ID from the list in place of `<app>`. This example asks what would change if that app slept until you needed it.
 
 ```bash
-vrooli-onboarding library plan --mode <app>=when_needed   # prints the plan and its digest
-vrooli-onboarding library apply --help                    # say yes to that digest
-vrooli-onboarding library changes                         # what was changed, and how to go back
+vrooli-onboarding library show "<app>"
+vrooli-onboarding library plan --mode "<app>"=when_needed
 ```
 
-A plan names who starts, who stops and what is lost. If the computer changed after you looked, the yes is refused and you get a new plan.
+Review the plan before using the exact approval command it prints. If anything important has changed, ask for a fresh plan. To see what happened and how to reverse it, run `vrooli-onboarding library changes`.
 
-**A first result:**
+## Try a first job
 
 ```bash
-vrooli-onboarding job form --help             # an app's first job, and what you can choose
-vrooli-onboarding job start --help
-vrooli-onboarding job decide --help           # keep it, discard it, or undo what was kept
+vrooli-onboarding job form "<app>"
 ```
 
-The job works on a copy. Your project is not touched until you keep the result.
+Choose a project and read the proposed job. A test report can run without a coding agent. For a fix, review the helper, its cost and what it will be allowed to do. The work runs on a copy. You decide whether to keep the changes. See the [job commands](reference/cli-commands.md#first-jobs) for review and undo.
 
 ## On a computer without a desktop
-There is no key store that opens at sign-in, so make one once, before any key:
 
-```bash
-vrooli credentials store init
-vrooli credentials doctor
-```
+Check the credential store with `vrooli credentials doctor`. When it calls for an encrypted file store, initialize it once on that computer with `vrooli credentials store init`. Keep its passphrase out of command arguments and logs.
 
-## If something is wrong
-`vrooli-onboarding library overview` names the cause and the next step for each thing that needs you. For keys, run `vrooli credentials doctor`. More in [troubleshooting](guides/troubleshooting.md) and the [runbook](operations/RUNBOOK.md).
+## If something goes wrong
+
+`vrooli-onboarding library overview` shows what needs attention. See [troubleshooting](guides/troubleshooting.md) and the [runbook](operations/RUNBOOK.md).

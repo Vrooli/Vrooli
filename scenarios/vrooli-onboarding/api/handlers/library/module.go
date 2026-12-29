@@ -96,5 +96,15 @@ var Endpoints = []module.EndpointDescriptor{
 	endpoint("library_apply_change", libraryconnect.LibraryServiceApplyChangeProcedure, "Make a planned change", "Accepts one exact plan. A plan that no longer matches is refused.", module.ErrorDesc{Status: 409, Code: "aborted", Description: "Something changed since the plan was made"}),
 	endpoint("library_get_change", libraryconnect.LibraryServiceGetChangeProcedure, "Follow a change", "Progress of each step, and the wishes that would undo it.", notFound),
 	endpoint("library_list_changes", libraryconnect.LibraryServiceListChangesProcedure, "List earlier changes", "What was changed here, newest first, and whether it can be undone."),
-	{ID: "library_icon", Path: library.IconRoute + "{app}", Method: http.MethodGet, Summary: "Read an app's picture", Description: "The app's own icon as a PNG. `target` names another computer.", Category: "library", RESTException: &module.RESTException{Reason: module.RESTReasonThirdPartyShape, Note: "Image elements load a picture by address and cannot call a Connect procedure."}},
+	{ID: "library_icon", Path: library.IconRoute + "{app}", Method: http.MethodGet, Summary: "Read an app's picture", Description: "The app's own icon as a PNG. `target` names another computer.", Category: "library",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonThirdPartyShape,
+			Note:   "Browser image elements request PNG bytes by URL. A conditional request may receive a bodyless 304. Errors are plain text.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "none", Conformance: "none"},
+				Response: module.RESTPayload{Transport: "binary", Conformance: "external_shape"},
+				Error:    module.RESTPayload{Transport: "text", Conformance: "external_shape"},
+			},
+		},
+	},
 }

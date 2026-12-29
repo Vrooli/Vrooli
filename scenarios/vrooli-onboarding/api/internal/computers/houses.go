@@ -158,7 +158,11 @@ const storeJob = "store"
 // ReadApp picks what a move needs from what a library says.
 func ReadApp(detail *libraryv1.AppDetail, parts []*libraryv1.Part) (App, error) {
 	app := detail.GetApp()
-	if shelf := app.GetShelf(); app == nil || shelf == libraryv1.Shelf_SHELF_AVAILABLE && app.GetOrigin() == libraryv1.Origin_ORIGIN_SITE {
+	// The library also names apps offered for download and removed apps
+	// with data left behind. A move needs the app's files on both disks.
+	switch app.GetOrigin() {
+	case libraryv1.Origin_ORIGIN_BUNDLED, libraryv1.Origin_ORIGIN_PACKAGE, libraryv1.Origin_ORIGIN_OWN:
+	default:
 		return App{}, no(NotFound, "This app is not on that computer.")
 	}
 	found := App{Name: app.GetName(), Version: detail.GetVersion(), Mode: app.GetMode(), State: app.GetState(), Locked: app.GetLock() != nil, Trouble: app.GetTrouble()}

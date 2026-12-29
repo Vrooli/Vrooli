@@ -23,7 +23,7 @@ export function Morning({ night, onShown, onEnd }: { night: WorldChoice; onShown
     <>
       <Title sub={name ? t("morning.hint", { name }) : t("morning.hintPlain")}>{t(new Date().getHours() < NOON ? "morning.title" : "morning.later")}</Title>
       <div className="night"><WorldPicture world={night} width={600} height={420} /></div>
-      <div className="acts stick">
+      <div className="acts">
         {support?.supporter ? <Press look="main" onClick={() => { keep(night); onEnd(); }}>{t("morning.keep")}</Press>
           : support?.amounts.length ? <Go to="/support" data={{ world: night } satisfies Wanted} className="mainlink">{t("morning.keep")}</Go> : null}
         <Press look={support?.supporter || support?.amounts.length ? "quiet" : "main"} onClick={onEnd}>{t("morning.nice")}</Press>

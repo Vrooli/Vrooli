@@ -21,6 +21,11 @@ type nodeReaderAdapter struct {
 	svc registry.Service
 }
 
+// NodeReader shares the same projection at submission and case readback.
+func NodeReader(svc registry.Service) dispatch.NodeReader {
+	return nodeReaderAdapter{svc: svc}
+}
+
 func (a nodeReaderAdapter) GetTarget(ctx context.Context, id string) (dispatch.TargetNode, error) {
 	n, err := a.svc.Get(ctx, id)
 	if err != nil {
@@ -31,13 +36,16 @@ func (a nodeReaderAdapter) GetTarget(ctx context.Context, id string) (dispatch.T
 		return dispatch.TargetNode{}, err
 	}
 	return dispatch.TargetNode{
-		ID:             n.ID,
-		Kind:           n.Kind,
-		OS:             n.OS,
-		Arch:           n.Arch,
-		Scopes:         append([]string(nil), n.Scopes...),
-		Revoked:        n.Revoked(),
-		DeploymentTier: n.DeploymentTier,
+		ID:                   n.ID,
+		EnrollmentKeyDigest:  n.EnrollmentKeyDigest,
+		EnrollmentGeneration: n.EnrollmentGeneration,
+		Kind:                 n.Kind,
+		Revision:             n.Revision,
+		OS:                   n.OS,
+		Arch:                 n.Arch,
+		Scopes:               append([]string(nil), n.Scopes...),
+		Revoked:              n.Revoked(),
+		DeploymentTier:       n.DeploymentTier,
 	}, nil
 }
 
@@ -116,15 +124,23 @@ func (a jobPusherAdapter) PushJob(ctx context.Context, nodeID string, job dispat
 
 func (a jobPusherAdapter) PushJobOutcome(ctx context.Context, nodeID string, job dispatch.PushedJob) (int, bool, error) {
 	outcome, delivered, err := a.scheduler.Submit(ctx, queue.Job{
-		RunID:                job.RunID,
-		NodeID:               nodeID,
-		Scenario:             job.Scenario,
-		Verb:                 job.Verb,
-		Args:                 append([]string(nil), job.Args...),
-		TimeoutSeconds:       job.TimeoutSeconds,
-		Outputs:              outputsToQueue(job.Outputs),
+		RunID:              job.RunID,
+		CaseDeadline:       job.CaseDeadline,
+		Approval:           job.Approval,
+		NodeID:             nodeID,
+		Scenario:           job.Scenario,
+		Verb:               job.Verb,
+		Args:               append([]string(nil), job.Args...),
+		TimeoutSeconds:     job.TimeoutSeconds,
+		RequestFingerprint: job.RequestFingerprint, DeviceID: job.DeviceID,
 		CredentialInjections: injectionsToQueue(job.CredentialInjections),
 	})
+	if errors.Is(err, queue.ErrDeliveryRefused) {
+		if job.Approval != nil {
+			return 0, false, dispatch.ErrCaseDenied
+		}
+		return 0, false, dispatch.ErrDeliveryFailed{NodeID: nodeID}
+	}
 	return delivered, outcome == queue.OutcomeQueued, err
 }
 
@@ -135,17 +151,6 @@ func injectionsToQueue(in []dispatch.CredentialInjection) []queue.CredentialInje
 	out := make([]queue.CredentialInjection, 0, len(in))
 	for _, injection := range in {
 		out = append(out, queue.CredentialInjection{LogicalID: injection.LogicalID, Field: injection.Field, EnvName: injection.EnvName})
-	}
-	return out
-}
-
-func outputsToQueue(outputs []dispatch.ArtifactOutput) []queue.Output {
-	if len(outputs) == 0 {
-		return nil
-	}
-	out := make([]queue.Output, 0, len(outputs))
-	for _, output := range outputs {
-		out = append(out, queue.Output{Name: output.Name, MediaType: output.MediaType, OutputFlag: output.OutputFlag, MaxBytes: output.MaxBytes})
 	}
 	return out
 }

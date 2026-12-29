@@ -1,11 +1,11 @@
-import { Code } from "@connectrpc/connect";
+import { Code, type ConnectError } from "@connectrpc/connect";
 import { Decision, type FileChange, type GetJobRunResponse, JobState } from "@vrooli/proto-types/vrooli-onboarding/v1/firstjob/firstjob_pb";
 import { useState } from "react";
 import { useApi } from "../../api/context";
 import { useJobRun, useJobWork } from "../../hooks/useJobs";
 import { useScene } from "../../hooks/usePicture";
 import { t } from "../../i18n";
-import { linesOf, outcome, tookTime } from "../../lib/jobs";
+import { type AskedJob, jobFromHistory, linesOf, outcome, tookTime } from "../../lib/jobs";
 import { go, useHere } from "../../lib/router";
 import { sentence } from "../../lib/words";
 import { Act, Go } from "../pieces/controls";
@@ -14,13 +14,12 @@ import { Dozen } from "../pieces/lists";
 import { Linked } from "../pieces/Linked";
 import { Loaded, Note, Title, Words } from "../pieces/words";
 import { Diff } from "./Diff";
-import type { AskedJob } from "./JobForm";
 
 /** A job from start to end on one address: the work, what came of it, and keep, throw away or undo. */
 export function JobRun({ id }: { id: string }) {
-  const asked = useHere().data as AskedJob | undefined;
+  const asked = jobFromHistory(useHere().data);
   useScene(asked ? { view: { at: "room", id: asked.appId } } : {});
-  return <Loaded query={useJobRun(id)}>{(run) => (run.state === JobState.WORKING ? <AtWork run={run} /> : <Result run={run} asked={asked} />)}</Loaded>;
+  return <Loaded query={useJobRun(id)}>{(run) => (run.state === JobState.WORKING ? <AtWork run={run} /> : <Result key={`${run.runId}/${run.state}`} run={run} asked={asked} />)}</Loaded>;
 }
 
 function AtWork({ run }: { run: GetJobRunResponse }) {
@@ -55,11 +54,13 @@ function Result({ run, asked }: { run: GetJobRunResponse; asked?: AskedJob }) {
   const title = TITLE[run.state];
   const again = `/jobs/${encodeURIComponent(run.runId)}/again`;
   // The app that did the work may want the yes on its own page. Then the answer is awaited from there.
-  const [there, setThere] = useState("");
-  useJobRun(run.runId, there !== "");
+  const [notice, setNotice] = useState<ConnectError>();
+  const waiting = ready && notice?.code === Code.FailedPrecondition;
+  const decideHere = ready && run.canKeep && notice?.code !== Code.Aborted;
+  useJobRun(run.runId, waiting);
   const decide = (decision: Decision) => during(() => jobs.decide(run.runId, decision), (error) => {
-    if (error.code !== Code.FailedPrecondition) return false;
-    setThere(error.rawMessage);
+    if (error.code !== Code.FailedPrecondition && error.code !== Code.Aborted) return false;
+    setNotice(error);
     return true;
   });
   const keep = (): void => { void decide(Decision.KEEP).then((kept) => { if (kept?.state === JobState.KEPT && asked) go(again, { data: asked }); }); };
@@ -67,16 +68,16 @@ function Result({ run, asked }: { run: GetJobRunResponse; asked?: AskedJob }) {
     <>
       <Title sub={ready ? [tookTime(run), run.files.length ? t("job.notSaved") : ""].filter(Boolean).join(" ") : undefined}>{title ? t(title) : outcome(run)}</Title>
       {run.error || run.nextAction ? <Note tone={run.error ? "bad" : undefined} icon="mind"><Linked>{[run.error, run.nextAction].filter(Boolean).map(sentence).join(" ")}</Linked></Note> : null}
-      {there ? <Note icon="mind"><Linked>{there}</Linked>{ready ? ` ${t("job.awaited")}` : ""}</Note> : null}
+      {notice ? <Note icon="mind"><Linked>{notice.rawMessage}</Linked>{waiting ? ` ${t("job.awaited")}` : ""}</Note> : null}
       {run.summary && (title || !run.after) ? <p className="sub summary">{run.summary}</p> : null}
       {run.files.length ? <Dozen name="files" className="rows" items={run.files} render={(file) => <FileRow key={file.path} file={file} />} /> : null}
-      <div className="acts stick">
-        {ready && run.canKeep ? <Act look="main" big disabled={busy} onPress={keep}>{t("job.keep")}</Act> : null}
-        {ready && run.files.length ? <Act look="quiet" disabled={busy} onPress={() => { void decide(Decision.DISCARD); }}>{t("job.discard")}</Act> : null}
+      <div className="acts">
+        {decideHere ? <Act look="main" big disabled={busy} onPress={keep}>{t("job.keep")}</Act> : null}
+        {decideHere ? <Act look="quiet" disabled={busy} onPress={() => { void decide(Decision.DISCARD); }}>{t("job.discard")}</Act> : null}
         {run.state === JobState.KEPT && run.canUndo ? <Act disabled={busy} onPress={() => { void decide(Decision.UNDO); }}>{t("job.undo")}</Act> : null}
         {asked && (run.state === JobState.KEPT || (ready && !run.files.length)) ? <a className="textbutton" href={again} onClick={(event) => { event.preventDefault(); go(again, { data: asked }); }}>{t("job.sameAgain")}</a> : null}
-        {asked && (run.state === JobState.FAILED || run.state === JobState.STOPPED) ? <Go to={`/app/${encodeURIComponent(asked.appId)}/job`} className="mainlink">{t("act.tryAgain")}</Go> : null}
-        {ready && run.files.length ? null : <Go to="/" className="textbutton">{t("needs.home")}</Go>}
+        {asked && (run.state === JobState.FAILED || run.state === JobState.STOPPED || (ready && run.files.length > 0 && !decideHere)) ? <Go to={`/app/${encodeURIComponent(asked.appId)}/job`} className="mainlink">{t("act.tryAgain")}</Go> : null}
+        {decideHere ? null : <Go to="/" className="textbutton">{t("needs.home")}</Go>}
       </div>
     </>
   );

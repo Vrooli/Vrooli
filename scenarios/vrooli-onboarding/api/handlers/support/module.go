@@ -48,7 +48,8 @@ func answer(view support.View, err error) (*connect.Response[supportv1.GetSuppor
 		return nil, connect.NewError(connect.CodeUnavailable, support.ErrUnreachable)
 	}
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		// Only saving an invitation can fail here. Keep local paths private.
+		return nil, connect.NewError(connect.CodeInternal, errors.New("This computer could not save your answer. Try again later."))
 	}
 	response := &supportv1.GetSupportResponse{Supporter: view.Support.Supporter, Through: view.Support.Through, MayInvite: view.MayInvite, SignedIn: view.SignedIn}
 	if !view.Support.CheckedAt.IsZero() {
@@ -57,5 +58,7 @@ func answer(view support.View, err error) (*connect.Response[supportv1.GetSuppor
 	for _, amount := range view.Amounts {
 		response.Amounts = append(response.Amounts, &supportv1.Amount{Id: amount.ID, Label: amount.Label, PayUrl: amount.PayURL})
 	}
-	return connect.NewResponse(response), nil
+	answer := connect.NewResponse(response)
+	answer.Header().Set("Cache-Control", "no-store")
+	return answer, nil
 }

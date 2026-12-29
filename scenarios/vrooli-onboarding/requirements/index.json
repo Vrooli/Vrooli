@@ -24,12 +24,13 @@
       "prd_ref": "OT-P0-001",
       "priority": "P0",
       "title": "True answers",
-      "requirement_count": 8,
+      "requirement_count": 9,
       "requirement_ids": [
         "ONB-READY-UNKNOWN-IS-ONE-ROW",
         "ONB-READY-COMPOSED",
         "ONB-READY-RESOURCE-PROBE",
         "ONB-READY-REMEDIATION",
+        "ONB-READY-RECHECK",
         "ONB-COMPLETE-REQUIRES-READY",
         "ONB-HOST-PROBE-TRUTH",
         "ONB-HOST-UNSUPPORTED-PLATFORM",
@@ -47,7 +48,7 @@
       "prd_ref": "OT-P0-002",
       "priority": "P0",
       "title": "The library",
-      "requirement_count": 14,
+      "requirement_count": 15,
       "requirement_ids": [
         "ONB-LIB-ONE-LIST",
         "ONB-LIB-SOURCES-FAIL-ALONE",
@@ -98,7 +99,7 @@
       "prd_ref": "OT-P0-005",
       "priority": "P0",
       "title": "Plans and changes",
-      "requirement_count": 12,
+      "requirement_count": 13,
       "requirement_ids": [
         "ONB-LIB-PLAN",
         "ONB-LIB-YES",
@@ -175,11 +176,12 @@
       "prd_ref": "OT-P0-013",
       "priority": "P0",
       "title": "Keys",
-      "requirement_count": 13,
+      "requirement_count": 14,
       "requirement_ids": [
         "ONB-CRED-BOUNDARY",
         "ONB-CRED-RELAY",
         "ONB-CRED-NO-DISCLOSURE",
+        "ONB-CRED-DESCRIPTOR-COMPLETE",
         "ONB-CRED-DIAGNOSIS",
         "ONB-CRED-RECOVERY-COVERAGE",
         "ONB-CRED-HEADLESS-STORE",
@@ -203,10 +205,12 @@
       "prd_ref": "OT-P0-005",
       "priority": "P0",
       "title": "This computer",
-      "requirement_count": 4,
+      "requirement_count": 6,
       "requirement_ids": [
         "ONB-HOST-CONSENT",
         "ONB-HOST-DERIVED",
+        "ONB-HOST-RISK-DISCLOSURE",
+        "ONB-HOST-CONFIG-FORMS",
         "ONB-HOST-SCOPE-PARITY",
         "ONB-SELECT-NO-HARDCODED-INVENTORY"
       ],
@@ -225,13 +229,14 @@
       "prd_ref": "OT-P1-001",
       "priority": "P1",
       "title": "Other computers and bundles",
-      "requirement_count": 20,
+      "requirement_count": 21,
       "requirement_ids": [
         "ONB-TIER-PARITY",
         "ONB-TIER-BUNDLE-CATALOG",
         "ONB-TIER-NO-STEP-ERROR",
         "ONB-TIER-BUNDLE-COMPLETENESS",
         "ONB-TIER-STATE-LOCATION",
+        "ONB-TIER-GROW-WITH-DATA",
         "ONB-TIER-REMOTE-ONBOARDING",
         "ONB-TIER-SUBSET-SHIPPING",
         "ONB-REMOTE-GOVERNED-SURFACE",
@@ -257,6 +262,9 @@
         },
         {
           "id": "OT-P1-006"
+        },
+        {
+          "id": "OT-P2-002"
         }
       ]
     },

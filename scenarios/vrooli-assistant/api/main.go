@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/vrooli/api-core/health"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/server"
+	"github.com/vrooli/api-core/storage"
 	assistantSchema "vrooli-assistant/internal/assistant"
 
 	"github.com/google/uuid"
@@ -436,7 +438,7 @@ _Pending agent assignment_
 		issue.Description, issue.ID, issue.ScreenshotPath, issue.Status)
 
 	// Store task in data directory for now
-	taskDir := "../data/tasks"
+	taskDir := filepath.Join(storage.AppDataDir("vrooli-assistant", "../data"), "tasks")
 	os.MkdirAll(taskDir, 0o755)
 
 	taskFile := fmt.Sprintf("%s/issue-%s.md", taskDir, issue.ID)
@@ -455,8 +457,9 @@ Screenshot: %s
 Scenario: %s`, req.IssueID, req.Description, req.Screenshot, req.Context["scenario"])
 
 	// Store context in a file for the agent
-	contextFile := fmt.Sprintf("../data/contexts/%s.txt", session.ID)
-	os.MkdirAll("../data/contexts", 0o755)
+	contextDir := filepath.Join(storage.AppDataDir("vrooli-assistant", "../data"), "contexts")
+	contextFile := filepath.Join(contextDir, session.ID+".txt")
+	os.MkdirAll(contextDir, 0o755)
 	os.WriteFile(contextFile, []byte(context), 0o644)
 
 	// Log agent spawn attempt

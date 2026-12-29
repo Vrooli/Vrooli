@@ -15,10 +15,15 @@ import (
 	"github.com/vrooli/platform-go/chromesandbox"
 
 	bundleruntime "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/internal/desktopcli"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 )
 
 func main() {
+	if len(os.Args) >= 2 && os.Args[1] == "cli" {
+		desktopcli.Run(os.Args[2:])
+		return
+	}
 	// The AppImage has to select a trusted host sandbox before Electron
 	// starts. No supervisor, manifest, data directory or API is opened.
 	if len(os.Args) == 2 && os.Args[1] == "--browser-sandbox-helper" {
@@ -42,16 +47,16 @@ func main() {
 
 	absManifest, err := filepath.Abs(manifestPath)
 	if err != nil {
-		log.Fatalf("resolve manifest: %v", err)
+		failStartup("resolve manifest", err)
 	}
 
 	m, err := manifest.LoadManifest(absManifest)
 	if err != nil {
-		log.Fatalf("load manifest: %v", err)
+		failStartup("load manifest", err)
 	}
 
 	if err := m.Validate(runtime.GOOS, runtime.GOARCH); err != nil {
-		log.Fatalf("validate manifest: %v", err)
+		failStartup("validate manifest", err)
 	}
 
 	if bundleRoot == "" {
@@ -65,14 +70,14 @@ func main() {
 	}
 	supervisor, err := bundleruntime.NewSupervisor(options)
 	if err != nil {
-		log.Fatalf("init supervisor: %v", err)
+		failStartup("init supervisor", err)
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	if err := supervisor.Start(ctx); err != nil {
-		log.Fatalf("start runtime: %v", err)
+		failStartup("start runtime", err)
 	}
 
 	fmt.Printf("runtime ready — IPC listening on %s:%d (dry-run=%v)\n", m.IPC.Host, m.IPC.Port, dryRun)
@@ -86,4 +91,9 @@ func main() {
 	case <-supervisor.Done():
 		fmt.Println("shutdown requested by control API")
 	}
+}
+
+func failStartup(stage string, err error) {
+	log.Printf("%s: %v", stage, err)
+	os.Exit(preflight.StartupExitCode(err))
 }

@@ -4,18 +4,23 @@ Only what is still true. A solved problem is deleted here; its test stays.
 
 ## Not proven yet
 
-- **The new version has not run on a real computer.** It was tried with temporary
-  homes and read-only copies of the real records. The first real run comes with
-  the next shared install.
-- **macOS and Windows.** Nothing of this app was tried there. The
-  [presentation matrix](../reference/presentation-capability-matrix.md) says
-  which kinds of session were measured.
+- **Native desktop setup.** Cepheus ran on an existing Linux installation.
+  The Windows x64 runtime and API reached the first screens under Wine.
+  The installer reported a running copy in a clean Wine session. Check the
+  installer and desktop shell on Windows itself. macOS needs its own run.
+  See the [presentation matrix](../reference/presentation-capability-matrix.md).
 - **A real server far away.** Moving and joining were tried between two private
   homes on one computer, with a stand-in for Bridge.
 - **A restart in the middle of a change.** A test ends the API while the engine
   works and the engine finishes. A restart by the real lifecycle was not tried.
 
 ## Limits
+
+- **The standalone desktop download can inspect a computer.** The current
+  [bundle](../operations/DEPLOYMENT.md#first-visit-without-a-checkout) includes
+  only Onboarding in its app catalog. A new computer still needs a verified
+  platform installation for local work or an approved Bridge enrollment to
+  receive jobs. Zero available suggestions is a valid partial result.
 
 - **An agent that Vrooli did not start counts as the person.** An agent is known
   by the identity that Vrooli gave it. A program that runs as the same user of

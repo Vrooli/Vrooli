@@ -39,13 +39,13 @@ func TestGoMetadataFailedPublicationKeepsExactInputsAndCleansCandidate(t *testin
 	}
 	r.LockOnly = true
 	ctx := context.Background()
-	plan, err := PlanDiskAdmission(ctx, r)
-	if err != nil || plan.GoMetadataStage == nil {
-		t.Fatalf("preview %v %v", plan, err)
+	stage, err := stageGoMetadata(ctx, r)
+	if err != nil {
+		t.Fatalf("preview %v", err)
 	}
 	fail := errors.New("simulated rename failure")
 	called := false
-	_, err = plan.GoMetadataStage.publish(ctx, r, func(from, to string) error {
+	_, err = stage.publish(ctx, r, func(from, to string) error {
 		called = true
 		if filepath.Dir(from) != r.SurfaceRoot || to != r.ManifestPath {
 			t.Fatalf("bad publication endpoints: %q %q", from, to)
@@ -83,7 +83,7 @@ func TestGoMetadataFailedPublicationKeepsExactInputsAndCleansCandidate(t *testin
 					t.Fatal(err)
 				}
 			})
-			_, err = plan.GoMetadataStage.publish(ctx, r, func(string, string) error {
+			_, err = stage.publish(ctx, r, func(string, string) error {
 				t.Fatal("stale candidate attempted publication")
 				return nil
 			})
@@ -101,8 +101,7 @@ func TestGoMetadataFailedPublicationKeepsExactInputsAndCleansCandidate(t *testin
 	if err := os.WriteFile(filepath.Join(owner, "one_windows_test.go"), []byte("package zero\nimport _ \"github.com/example/unknown\"\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
-	refused, err := PlanDiskAdmission(ctx, r)
-	if err != nil || refused.Unsupported == "" || refused.GoMetadataStage != nil {
+	if refused, err := stageGoMetadata(ctx, r); err == nil || refused != nil {
 		t.Fatalf("unknown graph accepted: %v %v", refused, err)
 	}
 }

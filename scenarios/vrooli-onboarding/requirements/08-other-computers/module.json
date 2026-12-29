@@ -7,11 +7,11 @@
   "requirements": [
     {
       "id": "ONB-TIER-PARITY",
-      "title": "While the system runs on any supported deployment tier, every step shall resolve its data and no step shall return an error.",
+      "title": "On every supported deployment tier, each setup step shall resolve the files it needs or explain how to restore them before continuing.",
       "status": "in_progress",
       "prd_ref": "OT-P1-001",
       "category": "computers",
-      "description": "Compositional claim for the tier domain. The desktop bundle now carries the complete manifest-derived catalog and the browser-validated setup resolves every declared step without an error.",
+      "description": "A desktop bundle supplies its own catalog. The app must be discoverable and the host and readiness checks must resolve without a repository checkout.",
       "children": [
         "ONB-TIER-BUNDLE-CATALOG",
         "ONB-TIER-NO-STEP-ERROR",
@@ -23,7 +23,7 @@
           "ref": "api/internal/server/bundle_mode_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Evidence: boots the API with only the bundle root set and exercises every V2 endpoint."
+          "notes": "TestV2BundleModeServesAllCatalogReadModels exercises host requirements, readiness and the app list. TestV2BundleModeUsesBundleLocalAppDataWithOnlyBundleRoot exercises the first two with no separate storage root."
         }
       ],
       "depends_on": []
@@ -52,14 +52,28 @@
       "status": "in_progress",
       "prd_ref": "OT-P1-001",
       "category": "computers",
-      "description": "A directory-read failure currently becomes a server error and the step renders a generic failure line. The target distinguishes 'this tier does not carry that catalog' from 'this host is broken', because the two have different operator responses.",
+      "description": "An unreadable required catalog stops the affected step. The person sees which list is unavailable and how to repair the installation. Check again retries the reads without exposing host diagnostics.",
       "validation": [
         {
           "type": "test",
           "ref": "api/internal/server/bundle_mode_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Evidence: an absent catalog yields a typed degraded response, not a 500."
+          "notes": "TestBundleMissingToolsBlocksSetupUntilRepaired checks the failed precondition across six procedures and a successful retry on the same server. TestBundleAppFolderLostAfterPackaging covers a missing app list. TestBundleRequiresOnlyCatalogsItsAppsNeed distinguishes required parts and safeguards from optional tools."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/server/no_catalog_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestV2ReadModelsDegradeWhenCatalogRootIsAbsent identifies a missing installation root without exposing its path."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/flows/catalog.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "One press retries both startup requests. A direct visit to the affected setup step hides Skip. The safeguards list recovers in place. Host paths stay off screen."
         }
       ],
       "depends_on": []
@@ -72,7 +86,7 @@
       "category": "computers",
       "description": "The bundle contract declares the catalog paths onboarding depends on, and the packaging step verifies them. This turns a silent runtime failure on an operator's machine into a build failure on ours.",
       "depends_on": [
-        "ONB-SELECT-UNION-EXPORT"
+        "ONB-TIER-BUNDLE-CATALOG"
       ],
       "validation": [
         {
@@ -80,7 +94,14 @@
           "ref": "api/internal/server/bundle_mode_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "The onboarding bundle fixture exercises the catalog read models and the desktop runtime catalog contract separately fails closed when a declared catalog path is missing."
+          "notes": "TestV2BundleModeServesAllCatalogReadModels checks the onboarding reads against a complete bundled catalog."
+        },
+        {
+          "type": "test",
+          "ref": "../scenario-to-desktop/runtime/catalog_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestValidateCatalogRequirementsNamesMissingCatalog requires a catalog_missing error identifying the omitted catalog/internal/tools directory."
         }
       ]
     },
@@ -90,17 +111,45 @@
       "status": "in_progress",
       "prd_ref": "OT-P1-001",
       "category": "computers",
-      "description": "A bundle resolves its state under the app data root supplied by the desktop runtime; a repository install resolves the repository document. A desktop app and a local install on one machine are separate installs by design.",
+      "description": "Each installation keeps settings in its own state directory, outside the catalog. Moving a desktop bundle to a new version keeps the settings when its storage root stays the same.",
       "validation": [
         {
           "type": "test",
           "ref": "api/internal/installation/store_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Asserts the storage-root fallback resolves outside the repository when no repository root is set."
+          "notes": "TestOperatorStateUsesDesktopStorageRatherThanBundleCatalog locates settings under desktop storage."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/installation/roots_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestBundleCatalogRelocationKeepsSettingsInPinnedStorage changes bundle versions without losing settings."
         }
       ],
       "depends_on": []
+    },
+    {
+      "id": "ONB-TIER-GROW-WITH-DATA",
+      "title": "A person starting with a single bundled app shall be able to move to a full Vrooli installation with that app’s data intact.",
+      "status": "in_progress",
+      "prd_ref": "OT-P2-002",
+      "category": "computers",
+      "description": "Keep the original data available until the app opens successfully in the new installation. Check three real apps in both directions before offering the transition.",
+      "depends_on": [
+        "ONB-TIER-STATE-LOCATION",
+        "ONB-MOVE-NOTHING-LOST"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "../../internal/appdata/parcel_test.go",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "TestAnAppGoesThereAndBack proves the data copy and return with a fixture, including edits and a retained copy. The end-to-end trial with three packaged apps and a full installation remains open."
+        }
+      ]
     },
     {
       "id": "ONB-TIER-REMOTE-ONBOARDING",
@@ -267,39 +316,74 @@
     },
     {
       "id": "ONB-COMPUTERS-FULL-CONTROL",
-      "title": "A computer that joined shall do what the first computer asks without a question there, unless somebody limited that on purpose, and shall itself have no rights at the first.",
+      "title": "After verified enrollment, the first computer shall be able to manage the joined computer within the agreed permissions. Joining shall grant no reciprocal control.",
       "status": "in_progress",
       "prd_ref": "OT-P1-001",
       "category": "computers",
-      "description": "Joining is the one yes. A limit still allows looking. One set from the first computer is lifted from there at once; one that a person set at the joined computer is lifted there, and Ask for more brings them the question.",
+      "description": "The invitation requests a minimal installation with a fixed release and a local look-only limit. The first approval starts with Vrooli and Bridge reads. The owner can explicitly choose more. Each computer can impose a lower limit. Reconnecting keeps the current approved grants. A machine name or id alone cannot take over an enrollment, and a conflicting or unavailable identity cannot authorize a reconnect.",
       "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/installation/join_release_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestJoinReleaseOnlyOffersThisInstalledSource refuses an unrelated receipt, a floating version and an environment override."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/flows/computers.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The owner sees installation effects and release provenance, starts with Look only, chooses broader grants explicitly and can decline incomplete requests."
+        },
         {
           "type": "test",
           "ref": "api/internal/signin/callers_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Evidence: reading, changing, a level that is too low, and a caller that cannot be checked."
+          "notes": "TestThePersonAtTheFirstComputerCountsHere checks signed calls, incomplete proof, a restricted or damaged local limit and a lifted limit."
         },
         {
           "type": "test",
           "ref": "api/internal/server/computers_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Evidence: a change is made without a question there, refused under a limit, and made again once it is lifted."
+          "notes": "TestOnlyAPersonChangesTheSetOfComputers rejects an unauthenticated invite, approval, level change, move or queued change."
         },
         {
           "type": "test",
           "ref": "api/internal/neighbours/bridge_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Evidence: the level shown is the lower one of both limits, and says where it was set."
+          "notes": "TestTheRightComputerIsLetInAtTheRightLevel binds the approval to the request, three words and the chosen scopes. TestInviteWithholdsUnverifiedCommands and TestLookOnlyNeedsAnExactInventoryGrantBeforeInstallAndAgainAtApproval reject incomplete setup and broader grants."
         },
         {
           "type": "test",
           "ref": "api/internal/targetproxy/interceptor_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Evidence: the person at the first computer reaches the other one without a sign-in, and somebody unknown does not."
+          "notes": "TestWhoGoesOnToAnotherComputer forwards a request for a local person or verified owner and refuses anonymous callers and guests without rights."
+        },
+        {
+          "type": "test",
+          "ref": "../vrooli-bridge/api/internal/pairing/correlation_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestAComputerThatJoinsHasFullControlUnlessAPersonChoseLess covers the full default and explicit read-only choice for code, SSH and app pairing."
+        },
+        {
+          "type": "test",
+          "ref": "../vrooli-bridge/api/internal/pairing/joining_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestAMachineIDAloneNeverTakesOverANode protects a previously enrolled computer."
+        },
+        {
+          "type": "test",
+          "ref": "../vrooli-bridge/api/handlers/onboard/reconnect_scopes_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestExistingPairingScopesPreservesCurrentApprovedGrants keeps the selected limits. The related cases reject ambiguous or mismatched identities and unavailable registry data. A removed computer must join anew."
         }
       ],
       "depends_on": []

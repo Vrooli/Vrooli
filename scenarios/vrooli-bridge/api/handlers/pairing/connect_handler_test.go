@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/api-core/nodereach/pairingwords"
 	"vrooli-bridge/internal/auth"
 	internalpairing "vrooli-bridge/internal/pairing"
-	"vrooli-bridge/pairingwords"
 
 	db "github.com/vrooli/api-core/databasetest"
 

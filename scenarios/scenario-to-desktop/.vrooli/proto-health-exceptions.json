@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "exceptions": [
+    {
+      "code": "proto.shared_type_misplaced",
+      "owner_domain": "domain",
+      "message_full_names": [
+        "vrooli.scenario_to_desktop.v1.domain.NativeExtension"
+      ],
+      "reason": "ConfigService.CreateDesktopConfig returns the desktop domain's native extension selection. PipelineService.Run accepts that same selection and uses the generator's reviewed module and permission checks before creating the desktop app."
+    }
+  ]
+}

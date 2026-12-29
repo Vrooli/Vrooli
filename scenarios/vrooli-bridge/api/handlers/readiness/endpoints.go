@@ -10,8 +10,8 @@ var Endpoints = []module.EndpointDescriptor{{
 }, {
 	ID: "bridge-readiness-join-command", Path: "/api/v1/readiness/join-command", Method: "POST", Category: "system",
 	Summary: "Render exact machine-side node join commands", Description: "Owner-only canonical rendering of the POSIX and Windows Bridge node join commands for the selected setup profile, node name, and endpoint. Pairing codes ride environment assignments, never join argv.",
-	Request:       &module.Schema{Type: "BridgeJoinCommandRequest", Properties: map[string]string{"os": "string", "name": "string", "profile": "string", "endpoint": "string", "install_base": "string", "pairing_code": "string"}},
-	Response:      &module.Schema{Type: "BridgeJoinCommandResult", Properties: map[string]string{"version": "string", "os": "string", "profile": "string", "control_plane_url": "string", "install_base_url": "string", "commands": "object"}},
+	Request:       &module.Schema{Type: "BridgeJoinCommandRequest", Properties: map[string]string{"os": "string", "name": "string", "profile": "string", "limit": "string", "release_version": "string", "endpoint": "string", "install_base": "string", "pairing_code": "string"}},
+	Response:      &module.Schema{Type: "BridgeJoinCommandResult", Properties: map[string]string{"version": "string", "os": "string", "profile": "string", "limit": "string", "release_version": "string", "control_plane_url": "string", "install_base_url": "string", "commands": "object"}},
 	RESTException: &module.RESTException{Reason: module.RESTReasonOpsProbe, Note: "Owner-only instruction rendering; no mutation or host contact.", ProtoPayloads: &module.RESTProtoPayloads{Request: module.RESTPayload{Transport: "json", Conformance: "external_shape"}, Response: module.RESTPayload{Transport: "json", Conformance: "external_shape"}, Error: module.RESTPayload{Transport: "json", Conformance: "external_shape"}}},
 }, {
 	ID: "bridge-readiness-endpoint", Path: "/api/v1/readiness/endpoint", Method: "PUT", Category: "system",

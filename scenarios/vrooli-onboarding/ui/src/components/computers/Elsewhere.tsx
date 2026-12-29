@@ -1,6 +1,7 @@
+import { Code, ConnectError } from "@connectrpc/connect";
 import { type ComputerCard, Level } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
 import { useApi } from "../../api/context";
-import { LOCAL } from "../../api/answer";
+import { LOCAL, WrongComputerError } from "../../api/answer";
 import { useCards, useLimit } from "../../hooks/useComputers";
 import { useMayChange, useOverview, usePast } from "../../hooks/useLibrary";
 import { useLookOnly } from "../../hooks/useLookOnly";
@@ -15,13 +16,21 @@ export function Elsewhere() {
   const { target } = useApi();
   const { path } = useHere();
   const mayChange = useMayChange();
-  const { data: overview, isError, dataUpdatedAt } = useOverview();
+  const { data: overview, isError, error, isFetching, dataUpdatedAt } = useOverview();
   const lookOnly = useLookOnly();
   const past = usePast();
   const cards = useCards();
   const silent = isError && overview !== undefined;
   const about = `/computers/${encodeURIComponent(target)}`;
   const isAbout = path === about;
+  if (target === LOCAL && overview?.computer?.viaTunnel) {
+    const name = overview.computer.name || t("fit.thisComputer");
+    const notice = overview.tunnelState === "offline" ? t("elsewhere.offline", { name })
+      : overview.tunnelState === "checking" && (isFetching || !error) ? t("elsewhere.checking", { name })
+        : error ? connectionError(name, error)
+          : t(mayChange ? "elsewhere.remoteOwner" : "elsewhere.remoteView", { name });
+    return <div className="elsewhere only" role="status"><span>{notice}</span></div>;
+  }
   if (target === LOCAL && !silent && overview?.computer && !mayChange) return <div className="elsewhere only" role="note"><span>{lookOnly}</span></div>;
   // The street is about all of them.
   if ((target === LOCAL && !silent) || (path.startsWith("/computers") && !isAbout)) return null;
@@ -40,6 +49,14 @@ export function Elsewhere() {
         : card && isLimited(card) && !past ? (card.limitedThere ? <Go to={about} className="textbutton">{t("moreLevel.name")}</Go> : <Lift card={card} />) : null}
     </div>
   );
+}
+
+function connectionError(name: string, error: Error) {
+  if (error instanceof WrongComputerError) return t("elsewhere.wrongHost", { name });
+  const { code } = ConnectError.from(error);
+  if (code === Code.Unauthenticated) return t("elsewhere.signInAgain", { name });
+  if (code === Code.PermissionDenied) return t("elsewhere.denied", { name });
+  return t("elsewhere.unreachable", { name });
 }
 
 /** The limit was set from here, so it goes from here, without a question anywhere. */

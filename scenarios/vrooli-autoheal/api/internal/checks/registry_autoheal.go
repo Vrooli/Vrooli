@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -244,7 +243,7 @@ func (r *Registry) planAutoHeal(ctx context.Context, results []Result) ([]AutoHe
 			})
 			continue
 		}
-		if _, gatedAction := gatedActionIDs[selectedAction.ID]; gatedAction {
+		if asksRecoveryGate(selectedAction.ID) {
 			if allowed, class, reason := r.allowsGatedHeal(ctx, result.CheckID, selectedAction.ID); !allowed {
 				autoHealResults = append(autoHealResults, AutoHealResult{
 					CheckID: result.CheckID, Attempted: false, SkipClass: class, Reason: reason,
@@ -374,7 +373,7 @@ func (r *Registry) executeHealJob(ctx context.Context, c healCandidate, emit fun
 	// The owner can enter coordinated maintenance while this tick is
 	// rechecking health. Refresh the same gate immediately before invoking
 	// the action so a stale phase-one observation cannot race the lifecycle.
-	if _, gatedAction := gatedActionIDs[c.selectedAction.ID]; gatedAction {
+	if asksRecoveryGate(c.selectedAction.ID) {
 		if allowed, class, reason := r.allowsGatedHeal(ctx, c.result.CheckID, c.selectedAction.ID); !allowed {
 			emit(AutoHealResult{
 				CheckID: c.result.CheckID, Attempted: false, SkipClass: class, Reason: reason,
@@ -1096,9 +1095,7 @@ func (r *Registry) ReconcileHealTrackerDispositions(ctx context.Context) error {
 
 // persistentRecoveryCheck identifies the recovery plane that must keep
 // retrying after repeated failures. Optional checks retain bounded suspension
-// so a broken optional scenario cannot consume the whole recovery budget. The
-// operator's configured core seed is authoritative for scenario membership;
-// the directly coupled access/model resources remain protected with it.
+// so a broken optional scenario cannot consume the whole recovery budget.
 func (r *Registry) persistentRecoveryCheck(checkID string) bool {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -1114,20 +1111,20 @@ func (r *Registry) persistentRecoveryCheckLocked(checkID string) bool {
 	return supervised && strings.HasPrefix(checkID, "scenario-")
 }
 
-// coreRecoveryCheck is the operator's core: the declared core seed (which
-// always includes the required recovery plane) and the access/model resources
-// coupled to it. It is the set healed first and checked first.
+// coreRecoveryCheck reports whether a check watches something that says of itself
+// that it is restored first. It is the set healed first and checked first.
 func coreRecoveryCheck(checkID string) bool {
-	checkID = strings.TrimSpace(checkID)
-	switch checkID {
-	case "infra-cloudflared", "resource-cloudflared", "resource-openrouter", "resource-opencode":
-		return true
-	}
-	scenario, ok := strings.CutPrefix(checkID, "scenario-")
+	kind, name, ok := strings.Cut(strings.TrimSpace(checkID), "-")
 	if !ok {
 		return false
 	}
-	return slices.Contains(coreset.RequiredOperationalScenarios, scenario) || coreset.IsCoreSeed(scenario)
+	switch kind {
+	case "scenario":
+		return coreset.RestoresFirst(coreset.ComponentID{Kind: coreset.MemberKindScenario, Name: name})
+	case "resource", "infra": // an infra check can watch an engine from the host's side
+		return coreset.RestoresFirst(coreset.ComponentID{Kind: coreset.MemberKindResource, Name: name})
+	}
+	return false
 }
 
 // ResetHealTracker resets the heal tracker for a check (for manual intervention)

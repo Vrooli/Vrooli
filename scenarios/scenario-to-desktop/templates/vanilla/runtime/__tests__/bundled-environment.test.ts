@@ -15,6 +15,11 @@ describe("bundledEnvironmentBase", () => {
         expect(env.NO_PROXY).toBe("localhost,127.0.0.1");
     });
 
+    it("supports Windows account and temporary directories without inheriting launch tokens", () => {
+        const account = { USERPROFILE: "C:\\Users\\example", TEMP: "C:\\Temp", TMP: "C:\\Temp" };
+        expect(bundledEnvironmentBase({ ...account, VROOLI_DESKTOP_RENDERER_KEY: "forged" })).toEqual(account);
+    });
+
     it("preserves launch attribution and excludes host agent routing", () => {
         const env = bundledEnvironmentBase({
             HOME: "/host/home",
@@ -45,4 +50,15 @@ it("supplies the bundled Node interpreter without inheriting host browser author
     expect(env.PLAYWRIGHT_NODE_PATH).toBeUndefined();
     expect(env.PLAYWRIGHT_DRIVER_URL).toBeUndefined();
     expect(env.ELECTRON_RUN_AS_NODE).toBeUndefined();
+});
+
+it("reserves port assignment for the packaged allocator on normal and parallel launches", () => {
+    for (const parallelStart of [false, true]) {
+        const host = {
+            API_PORT: "55001", UI_PORT: "55002", VROOLI_API_PORT: "55003", PORT: "55004",
+            WC_SESSION_STATE_ROOT: "/private/web-console-sessions",
+        };
+        const env = bundledRuntimeEnvironment(host, { appData: "/trial", parallelStart });
+        for (const name of Object.keys(host)) expect(env).not.toHaveProperty(name);
+    }
 });

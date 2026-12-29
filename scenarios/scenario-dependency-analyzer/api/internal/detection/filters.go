@@ -1,6 +1,7 @@
 package detection
 
 import (
+	"github.com/vrooli/api-core/retention"
 	"io/fs"
 	"path/filepath"
 	"strings"
@@ -224,4 +225,10 @@ var resourceCLIDirectoryAllowList = map[string]struct{}{
 	"tests":       {},
 	"integration": {},
 	"config":      {},
+}
+
+// A compiler snapshot can contain copies of multiple scenarios. It is not
+// another source of dependencies for the scenario being scanned.
+func skipSourceDirectory(path string, entry fs.DirEntry) bool {
+	return shouldSkipDirectoryEntry(entry) || retention.IsBuildSnapshotDirectory(path)
 }

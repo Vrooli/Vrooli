@@ -1,6 +1,13 @@
 package runs
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+// ErrEventStateChanged asks ingestion to reevaluate a raced cancellation
+// or terminal transition against the state which actually committed.
+var ErrEventStateChanged = errors.New("run changed while accepting an event")
 
 // Repository is the persistence seam the runs service depends on. Production
 // wires the sqlite-backed implementation from sqlite.go; service unit tests
@@ -26,6 +33,14 @@ type Repository interface {
 	// no update/delete. The event's Sequence is assigned by the caller (the
 	// node's monotonic per-run counter).
 	AppendEvent(ctx context.Context, ev RunEvent) error
+
+	// ApplyEvent accepts one worker sequence exactly once. A lifecycle
+	// change, if present, commits with the event or neither is observable.
+	ApplyEvent(ctx context.Context, ev RunEvent, expected RunStatus, next *Run) (bool, error)
+
+	// Recorded confirms the exact persisted fact after a lost acknowledgement.
+	// This check must not write to the run or read its log history.
+	Recorded(ctx context.Context, ev RunEvent) (bool, error)
 
 	// ListEvents returns a run's full event history in Sequence order.
 	ListEvents(ctx context.Context, runID string) ([]RunEvent, error)

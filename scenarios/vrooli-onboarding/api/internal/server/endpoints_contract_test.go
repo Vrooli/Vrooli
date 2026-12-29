@@ -1,8 +1,6 @@
 package server
 
 import (
-	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/testutil/fakecomputer"
-
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -12,7 +10,45 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/modules"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/testutil/fakecomputer"
 )
+
+// Check the procedure names in the public reference against the served modules.
+// A method described under the wrong service is just as hard to call as one
+// that is missing from the reference.
+func TestConnectReference(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "reference", "api-endpoints.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	served := map[string]bool{}
+	for _, e := range modules.AllEndpoints() {
+		service, method, ok := strings.Cut(strings.TrimPrefix(e.Path, "/"), "/")
+		if ok && strings.HasSuffix(service, "Service") {
+			served[service[strings.LastIndexByte(service, '.')+1:]+"/"+method] = true
+		}
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		columns := strings.Split(line, "|")
+		if len(columns) != 5 {
+			continue
+		}
+		service := strings.Trim(columns[1], " `")
+		if service == "Service" || !strings.HasSuffix(service, "Service") {
+			continue
+		}
+		for _, procedure := range strings.Split(columns[2], ",") {
+			name := service + "/" + strings.Trim(procedure, " `")
+			if !served[name] {
+				t.Errorf("unknown or duplicate procedure %s in api-endpoints.md", name)
+			}
+			delete(served, name)
+		}
+	}
+	for name := range served {
+		t.Errorf("missing %s in api-endpoints.md", name)
+	}
+}
 
 // TestEndpointContract keeps the checked-in public declaration honest in both
 // directions. It is intentionally router-derived rather than a second list of

@@ -35,7 +35,22 @@ func LoadMonetizationManifest(root, scenarioName string) (*MonetizationManifest,
 	if strings.TrimSpace(scenarioName) == "" {
 		return nil, nil
 	}
-	path := filepath.Join(root, "scenarios", scenarioName, ".vrooli", "monetization.json")
+	return loadScenarioMonetization(filepath.Join(root, "scenarios", scenarioName))
+}
+
+// PinnedMonetization freezes only the release-facing declaration at the
+// reviewed source commit. A missing declaration is recorded explicitly.
+func PinnedMonetization(scenarioDir string) (string, error) {
+	m, err := loadScenarioMonetization(scenarioDir)
+	if err != nil {
+		return "", err
+	}
+	b, err := json.Marshal(m)
+	return string(b), err
+}
+
+func loadScenarioMonetization(dir string) (*MonetizationManifest, error) {
+	path := filepath.Join(dir, ".vrooli", "monetization.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -43,12 +58,16 @@ func LoadMonetizationManifest(root, scenarioName string) (*MonetizationManifest,
 		}
 		return nil, fmt.Errorf("read monetization manifest %s: %w", path, err)
 	}
+	return parseMonetization(data)
+}
+
+func parseMonetization(data []byte) (*MonetizationManifest, error) {
 	var manifest MonetizationManifest
 	if err := json.Unmarshal(data, &manifest); err != nil {
-		return nil, fmt.Errorf("decode monetization manifest %s: %w", path, err)
+		return nil, fmt.Errorf("decode monetization manifest: %w", err)
 	}
 	if manifest.Version != 2 || strings.TrimSpace(manifest.BundleKey) == "" || strings.TrimSpace(manifest.AppKey) == "" {
-		return nil, fmt.Errorf("invalid monetization manifest %s: version 2, bundle_key, and app_key are required", path)
+		return nil, errors.New("invalid monetization manifest: version 2, bundle_key, and app_key are required")
 	}
 	if manifest.RequiresEntitlement == nil {
 		value := true

@@ -314,6 +314,21 @@ func TestJoinCommandRendersFromSharedContractAndResolvesEndpoint(t *testing.T) {
 	if response := post(`{"os":"unix","endpoint":"http://user:secret@bridge.test"}`, true); response.Code != http.StatusBadRequest {
 		t.Fatalf("credential endpoint status=%d body=%s", response.Code, response.Body.String())
 	}
+	t.Setenv("VROOLI_GITHUB_REPOSITORY", "Fork/Vrooli")
+	response = post(`{"profile":"minimal","limit":"look-only","release_version":"v1.2.3"}`, true)
+	var limited joinCommandResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &limited); err != nil || response.Code != http.StatusOK ||
+		limited.Profile != "minimal" || limited.Limit != "look-only" || limited.ReleaseVersion != "v1.2.3" ||
+		limited.InstallBaseURL != "https://raw.githubusercontent.com/Fork/Vrooli/v1.2.3/install" ||
+		!strings.Contains(limited.Commands.Windows, "-Version 'v1.2.3' -Limit 'look-only'") ||
+		!strings.Contains(limited.Commands.Unix, "--limit 'look-only'") {
+		t.Fatalf("limited command: %s, %v", response.Body.String(), err)
+	}
+	for _, bad := range []string{`{"limit":"inspect"}`, `{"release_version":"edge"}`} {
+		if response := post(bad, true); response.Code != http.StatusBadRequest {
+			t.Errorf("accepted invalid %s: %s", bad, response.Body.String())
+		}
+	}
 }
 
 func TestJoinCommandUsesExplicitEndpointAndInstallBaseAndKeepsCodeInEnv(t *testing.T) {

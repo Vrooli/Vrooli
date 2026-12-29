@@ -15,7 +15,8 @@ const FOLLOW_MS = 2_000;
 
 export function useSupport() {
   const { support } = useApi();
-  return useQuery({ queryKey: SUPPORT, queryFn: ({ signal }) => support.support({ signal }) });
+  // Another app can refresh this computer's shared record while we are away.
+  return useQuery({ queryKey: SUPPORT, queryFn: ({ signal }) => support.support({ signal }), refetchOnWindowFocus: "always" });
 }
 
 export function useAccount() {
@@ -54,7 +55,10 @@ export function useAccountWork() {
   /** Asks the website whether a payment has arrived. */
   const checkAgain = useCallback(async (): Promise<GetSupportResponse> => {
     const answer = await support.refresh();
+    // A slower read from when the window regained focus may still be in flight.
+    await client.cancelQueries({ queryKey: SUPPORT });
     client.setQueryData(SUPPORT, answer);
+    if (answer.supporter) client.setQueryData<Flight>(BALLOON, "gone");
     return answer;
   }, [client, support]);
 
@@ -87,6 +91,7 @@ type Flight = "passing" | "gone";
  */
 export function useBalloon(): { passing: boolean; ride: () => void; never: () => void } {
   const { support } = useApi();
+  const say = useNotice();
   const client = useQueryClient();
   const { house } = usePicture();
   const { shown, keep } = useWorld();
@@ -96,7 +101,7 @@ export function useBalloon(): { passing: boolean; ride: () => void; never: () =>
   const away = (house?.houses ?? []).filter((one) => !one.free);
   const far = (house?.places ?? []).filter((one) => !one.free);
   return {
-    passing: mayChange && flight !== "gone" && away.length > 0 && far.length > 0 && (flight === "passing" || data?.mayInvite === true),
+    passing: mayChange && !!data && !data.supporter && data.amounts.length > 0 && flight !== "gone" && away.length > 0 && far.length > 0 && (flight === "passing" || data.mayInvite),
     ride: () => {
       const [to, place] = [away[Math.floor(Math.random() * away.length)], far[Math.floor(Math.random() * far.length)]];
       client.setQueryData<Flight>(BALLOON, "gone");
@@ -104,7 +109,7 @@ export function useBalloon(): { passing: boolean; ride: () => void; never: () =>
     },
     never: () => {
       client.setQueryData<Flight>(BALLOON, "gone");
-      void support.invitation({ neverAgain: true }).catch(() => undefined);
+      void support.invitation({ neverAgain: true }).catch((error: unknown) => { say(refusal(error)); });
     },
   };
 }

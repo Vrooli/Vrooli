@@ -50,15 +50,13 @@ vrooli-bridge readiness firewall-verify --candidate-ip <candidate-ip>
 vrooli-bridge readiness firewall-revoke --candidate-ip <candidate-ip> --confirm true
 ```
 
-Every mutation requires owner authentication and `--confirm true`; the broker is
-installed by an elevated `sudo vrooli setup`, runs only as root on a local Unix
-socket, and accepts only fixed UFW argv for one unicast host IP on TCP port
-18767. It never stores a sudo password, exposes a TCP service, or accepts a
-shell command. If readiness says the broker is unavailable, re-run `sudo vrooli
-setup` from the account that runs Bridge, then use the same UI/CLI flow—do not
-paste a manual sudo rule into a scenario terminal. If a machine join is blocked
-before its request reaches Bridge, allow the machine's IP first and re-run the
-join command. A hostname or `hostname.local` is only valid when the node can resolve it;
+Read `readiness status --json` under `.host` for the advertised endpoint and local API health. Firewall reports preserve `.admission.status` and `.admission.evidence`. A verified inspection only confirms the broker completed its check. Check `available`, `active`, `rule_found` and `managed` separately. A missing observation is unknown. A missing exact rule does not exclude another rule, route failure, access point isolation or a different source address. Test the path from the joining computer.
+
+Every change requires owner authentication and `--confirm true`. The setup-managed broker accepts fixed UFW arguments on its local Unix socket for one unicast address and TCP port 18767. If unavailable, use the supported elevated `vrooli setup` flow from the account that runs Bridge. Keep passwords out of scenario terminals.
+
+Confirm the joining machine's current address on that machine, inspect and preview before allowing, then verify the exact rule and retry from the peer. A temporary trial needs a cleanup owner. Record whether this attempt added the rule and whether it is managed. Revoke only that new managed rule after the trial or a failed join, then inspect again. Existing and ambiguous rules need independent review. Rules persist across restarts and addresses can be reassigned. Network access supplies no device or job authority.
+
+A hostname or `hostname.local` is only valid when the node can resolve it;
 `.local` depends on mDNS, not on macOS. Prefer a DHCP reservation or managed
 DNS for stable LAN addressing. The derived endpoint uses the control plane's
 concrete outbound IPv4 address rather than auto-selecting `hostname.local`,
@@ -193,8 +191,11 @@ Onboarding turns a raw, SSH-reachable host into a paired, ONLINE,
 auto-starting fleet node in **one durable operation**. A machine can also join
 itself with the signed `bridge-node.sh` / `bridge-node.ps1` one-command
 entrypoint, which submits a no-code pairing request and prints the confirmation
-words for approval with `vrooli-bridge pair approve <id> --confirm ...`. Generate an exact machine-side command with
-`vrooli-bridge readiness join-command --os unix|windows --name <node>`.
+words for approval with `vrooli-bridge pair approve <id> --preset inventory --confirm ...`.
+Compare the request ID and all three words on both machines first. Follow the
+[release and setup checks](../guides/add-a-machine.md#join-from-the-machine)
+before generating the machine command with
+`vrooli-bridge readiness join-command --os windows --profile minimal --limit look-only --release-version "$APPROVED_TAG"`.
 On Windows, `vrooli node join` needs an elevated Administrator token: use the
 interactive self-elevating `bridge-node.ps1` path, or ensure the non-interactive
 SSH logon itself carries an elevated token. The `onboard` domain drives SSH
@@ -583,7 +584,12 @@ vrooli-bridge onboard start --host mini-01.local --user admin --source working-t
 
 In both source modes, after the node target is known, the control plane
 cross-builds exactly one target for `vrooli`, `vrooli-bridge`, and
-`vrooli-bridge-agent`. Working-tree mode builds from the shipped local tree;
+`vrooli-bridge-agent`. Working-tree mode first copies the files it will send
+into Bridge's cache folder (`checkout/1`, about 1.3 GB, kept for the next time)
+and builds from that copy, so changes made here meanwhile reach neither the
+files nor the programs. A copy that doesn't build is taken again, up to three
+times, if the files are different by then. The cache folder can be deleted while
+nothing is being sent;
 pinned mode materializes the resolved commit into a clean temporary worktree and
 builds from that. The node receives the binaries plus `.fp` sidecars, runs the
 transferred `vrooli setup`, and performs no `go build`; a node that starts

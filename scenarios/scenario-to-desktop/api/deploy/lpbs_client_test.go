@@ -479,6 +479,18 @@ func TestPublishComponentUsesVerifiedUploadAndRegistrationSequence(t *testing.T)
 	}
 }
 
+func TestWindowsReleaseCannotStageFromALocalPath(t *testing.T) {
+	client := &LPBSClient{}
+	for _, platform := range []string{"win-x64", "windows-amd64", "windows"} {
+		_, err := client.UploadArtifact(t.Context(), &UploadRequest{
+			ReleaseID: "release", Platform: platform, FilePath: "replacement.exe",
+		})
+		if err == nil || !strings.Contains(err.Error(), "retained installer") {
+			t.Fatalf("local replacement reached upload for %s: %v", platform, err)
+		}
+	}
+}
+
 func TestPresignedUploadDoesNotFollowRedirect(t *testing.T) {
 	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "https://redirect-target.invalid/collect", http.StatusTemporaryRedirect)

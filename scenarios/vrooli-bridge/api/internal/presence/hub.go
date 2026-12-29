@@ -23,9 +23,10 @@ import (
 // set still tolerates a brief reconnect overlap — a node that reconnects before
 // its old connection's Close lands never flickers offline.
 type Hub struct {
-	clock      schedule.Clock
-	staleAfter time.Duration
-	onlineHook func(string)
+	clock         schedule.Clock
+	staleAfter    time.Duration
+	onlineHook    func(string)
+	workReadyHook func(string)
 
 	mu            sync.Mutex
 	conns         map[string]map[*Conn]struct{}  // nodeID -> live connections
@@ -131,6 +132,11 @@ func (h *Hub) Connect(nodeID string) *Conn {
 	c := &Conn{hub: h, nodeID: nodeID, done: make(chan struct{}), out: make(chan []byte, pushBuffer)}
 	h.mu.Lock()
 	wasOffline := len(h.conns[nodeID]) == 0
+	if wasOffline {
+		// A new channel cannot inherit the previous worker's limit,
+		// capabilities or evidence of a fresh heartbeat.
+		delete(h.health, nodeID)
+	}
 	onlineHook := h.onlineHook
 	waiters := h.onlineWaiters[nodeID]
 	delete(h.onlineWaiters, nodeID)
@@ -246,7 +252,7 @@ func (h *Hub) SetCompatibility(nodeID string, status compat.Status) {
 
 // Compatibility returns a node's recorded protocol-compatibility verdict. A node
 // with no recorded verdict (never reported a version) reads as
-// compat.StatusUnspecified, which is dispatchable (back-compat).
+// compat.StatusUnspecified, which cannot receive work.
 func (h *Hub) Compatibility(nodeID string) compat.Status {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -279,6 +285,10 @@ func (h *Hub) IsOnline(nodeID string) bool {
 func (h *Hub) Readiness(nodeID string) ReadinessFacts {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.readinessLocked(nodeID)
+}
+
+func (h *Hub) readinessLocked(nodeID string) ReadinessFacts {
 	now := h.clock.Now().UTC()
 	channelHeld := len(h.conns[nodeID]) > 0
 	heartbeatFresh := false
@@ -305,6 +315,28 @@ func (h *Hub) onlineLocked(nodeID string) bool {
 	return h.clock.Now().UTC().Sub(snap.ReportedAt) <= h.staleAfter
 }
 
+// WorkReady requires one compatible, measured connection. Recheck the
+// same facts under the push lock so an overlapping reconnect cannot
+// execute a job twice.
+func (h *Hub) WorkReady(nodeID string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.workReadyLocked(nodeID)
+}
+
+func (h *Hub) workReadyLocked(nodeID string) bool {
+	ready := h.readinessLocked(nodeID)
+	return len(h.conns[nodeID]) == 1 && ready.HeartbeatFresh && ready.Dispatchable
+}
+
+// SetWorkReadyHook wakes queued work on a compatible heartbeat. Other
+// online consumers can still act when a connection first opens.
+func (h *Hub) SetWorkReadyHook(hook func(string)) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.workReadyHook = hook
+}
+
 // Push enqueues an already-serialised ServerFrame payload to every live channel
 // the node holds, returning the number of connections it reached. It is
 // non-blocking: a connection whose outbound buffer is full is skipped (and not
@@ -321,28 +353,35 @@ func (h *Hub) Push(nodeID string, payload []byte) int {
 // expects a DeliveryAck; the legacy Push seam remains for raw keepalive/test
 // payloads that have no acknowledgement contract.
 func (h *Hub) PushFrame(nodeID, frameID string, payload []byte) int {
+	return h.pushFrame(nodeID, frameID, payload, false)
+}
+
+// PushSingleFrame requires one compatible, recently reporting connection.
+// Check under the send lock so a reconnect cannot turn a case into a broadcast.
+func (h *Hub) PushSingleFrame(nodeID, frameID string, payload []byte) int {
+	return h.pushFrame(nodeID, frameID, payload, true)
+}
+
+func (h *Hub) pushFrame(nodeID, frameID string, payload []byte, single bool) int {
 	h.mu.Lock()
+	defer h.mu.Unlock()
 	set := h.conns[nodeID]
-	conns := make([]*Conn, 0, len(set))
-	for c := range set {
-		conns = append(conns, c)
+	if single && !h.workReadyLocked(nodeID) {
+		return 0
 	}
-	h.mu.Unlock()
 
 	delivered := 0
-	for _, c := range conns {
+	for c := range set {
 		select {
 		case c.out <- payload:
 			delivered++
 			if frameID != "" {
-				h.mu.Lock()
 				frames := h.pending[nodeID]
 				if frames == nil {
 					frames = make(map[string]struct{})
 					h.pending[nodeID] = frames
 				}
 				frames[frameID] = struct{}{}
-				h.mu.Unlock()
 			}
 		default:
 			// Buffer full: the node is not draining; skip it.
@@ -397,8 +436,13 @@ func (h *Hub) Heartbeat(nodeID string, snap HealthSnapshot) {
 		snap.ReportedAt = h.clock.Now().UTC()
 	}
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	h.health[nodeID] = snap
+	hook := h.workReadyHook
+	ready := hook != nil && h.workReadyLocked(nodeID)
+	h.mu.Unlock()
+	if ready {
+		hook(nodeID)
+	}
 }
 
 // Health returns the node's last-reported health and whether any has been

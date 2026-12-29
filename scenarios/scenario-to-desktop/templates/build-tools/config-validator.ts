@@ -15,6 +15,10 @@ interface ValidationResult {
     sanitizedConfig?: any;
 }
 
+export function isSplashColor(value: unknown): value is string {
+    return typeof value === 'string' && /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(value);
+}
+
 export class DesktopConfigValidator {
     
     validate(config: any): ValidationResult {
@@ -359,7 +363,7 @@ export class DesktopConfigValidator {
         const colorFields = ['splashBackgroundStart', 'splashBackgroundEnd', 'splashTextColor', 'splashAccentColor'];
         
         for (const field of colorFields) {
-            if (styling[field] && !/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(styling[field])) {
+            if (styling[field] && !isSplashColor(styling[field])) {
                 errors.push({
                     field: `styling.${field}`,
                     message: `${field} must be a valid hex color (e.g., #ffffff)`,
@@ -410,10 +414,10 @@ export class DesktopConfigValidator {
             outputPath: "./desktop-app",
             
             styling: {
-                splashBackgroundStart: "#4a90e2",
-                splashBackgroundEnd: "#357abd",
-                splashTextColor: "#ffffff",
-                splashAccentColor: "#64b5f6"
+                splashBackgroundStart: "#17162f",
+                splashBackgroundEnd: "#242043",
+                splashTextColor: "#f8f6ff",
+                splashAccentColor: "#ffcf70"
             }
         };
     }

@@ -35,6 +35,26 @@ func TestV2ScenariosDerivesResourcesAndEffectiveStateFromManifests(t *testing.T)
 	}
 }
 
+func TestAppsForUsesTheSettingsAlreadyReadForThisRequest(t *testing.T) {
+	root := testutil.Root(t)
+	testutil.AppFile(t, root, "writer", "")
+	path := testutil.SettingsFile(t, root)
+	testutil.Write(t, path, `{"version":"1.0.0","apps":{"writer":{"mode":"always_on"}}}`)
+	state, err := LoadSettings(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	testutil.Write(t, path, `{"version":"1.0.0","apps":{"writer":{"mode":"put_away"}}}`)
+	apps, err := AppsFor(root, state)
+	if err != nil || len(SelectedApps(apps)) != 1 || apps[0].Mode != operatorstate.ModeAlwaysOn {
+		t.Fatalf("original request mixed settings revisions: %+v, %v", apps, err)
+	}
+	next, err := Apps()
+	if err != nil || len(SelectedApps(next)) != 0 {
+		t.Fatalf("subsequent request kept the old settings: %+v, %v", next, err)
+	}
+}
+
 func TestManifestRootUsesBundledCatalogWhenRepositoryIsUnavailable(t *testing.T) {
 	bundle := t.TempDir()
 	catalog := filepath.Join(bundle, "catalog")

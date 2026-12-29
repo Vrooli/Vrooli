@@ -1,8 +1,10 @@
 import { ConnectError } from "@connectrpc/connect";
 import { type ReactNode, useEffect, useRef } from "react";
 import { WrongComputerError } from "../../api/answer";
+import { AppListChanged } from "../../api/appPages";
 import { t } from "../../i18n";
 import { addressOf, goUp, takeFocus } from "../../lib/router";
+import { missingCatalog } from "../../lib/refusal";
 import { sentence } from "../../lib/words";
 import { Mind, Padlock, Tick } from "./icons";
 
@@ -60,21 +62,41 @@ interface Answer<T> {
 
 /** What to show for a question: the answer, that it is on its way, or that nobody answered. */
 export function Loaded<T>({ query, inside, children }: { query: Answer<T>; /** The screen has its title already. */ inside?: boolean; children: (data: T) => ReactNode }) {
-  if (query.data !== undefined) return <>{children(query.data)}</>;
+  if (query.data !== undefined && !missingCatalog(query.error) && !(query.error instanceof WrongComputerError || query.error instanceof AppListChanged)) return <>{children(query.data)}</>;
+  return <Awaiting query={query} inside={inside} />;
+}
+
+/** Keep retry on the same query when routing depends on the answer. */
+export function Awaiting({ query, inside }: { query: Pick<Answer<unknown>, "error" | "refetch">; inside?: boolean }) {
   if (!query.error) return <Waiting />;
+  const section = missingCatalog(query.error);
+  if (section) {
+    const title = t(`catalog.${section}`);
+    const action = t("catalog.repair");
+    return (
+      <>
+        {inside ? <Note tone="bad" icon="mind">{title} {action}</Note> : <Title sub={action}>{title}</Title>}
+        <div className="acts"><button type="button" className="mainlink" onClick={() => { void query.refetch(); }}>{t("catalog.check")}</button></div>
+      </>
+    );
+  }
   const wrong = query.error instanceof WrongComputerError;
+  const changed = query.error instanceof AppListChanged;
+  const title = t(changed ? "wait.listChanged" : wrong ? "wait.wrong" : "wait.failed");
+  const hint = t(changed ? "wait.listAgain" : wrong ? "wait.wrongHint" : "wait.failedHint");
+  const message = wrong || changed ? undefined : sentence(ConnectError.from(query.error).rawMessage);
   if (inside) {
     return (
       <>
-        <Note tone="bad" icon="mind">{t(wrong ? "wait.wrong" : "wait.failed")} {sentence(ConnectError.from(query.error).rawMessage)}</Note>
+        <Note tone="bad" icon="mind">{title} {message ?? hint}</Note>
         <div className="acts"><button type="button" className="textbutton" onClick={() => { void query.refetch(); }}>{t("act.tryAgain")}</button></div>
       </>
     );
   }
   return (
     <>
-      <Title sub={t(wrong ? "wait.wrongHint" : "wait.failedHint")}>{t(wrong ? "wait.wrong" : "wait.failed")}</Title>
-      <p className="fine">{sentence(ConnectError.from(query.error).rawMessage)}</p>
+      <Title sub={hint}>{title}</Title>
+      {message && <p className="fine">{message}</p>}
       <div className="acts"><button type="button" className="textbutton" onClick={() => { void query.refetch(); }}>{t("act.tryAgain")}</button></div>
     </>
   );

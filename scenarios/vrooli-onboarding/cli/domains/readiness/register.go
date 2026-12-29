@@ -48,7 +48,9 @@ func readinessTarget(ctx cliapp.OperationContext) string {
 }
 
 func readinessResponse(ctx cliapp.OperationContext) (*readinessv1.GetReadinessResponse, error) {
-	request, err := protojson.Marshal(&readinessv1.GetReadinessRequest{Target: readinessTarget(ctx)})
+	// This command emits one report. Wait for the same required checks as an
+	// apply, so opening the store for the first time is not itself a failure.
+	request, err := protojson.Marshal(&readinessv1.GetReadinessRequest{Target: readinessTarget(ctx), WaitForChecks: true})
 	if err != nil {
 		return nil, fmt.Errorf("encode readiness request: %w", err)
 	}

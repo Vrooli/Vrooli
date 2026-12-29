@@ -3,11 +3,9 @@ package onboard
 import (
 	"context"
 	"errors"
-	"fmt"
-	"net"
 	"os/exec"
-	"strconv"
-	"strings"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 // UFWStatus is the conservative observation exposed to callers. Unsupported
@@ -52,29 +50,6 @@ func (UFWObserver) InspectUFW(ctx context.Context, candidateIP string, port int)
 // rule means an open firewall. It accepts the normal English output emitted by
 // UFW; callers retain Unknown when the command itself is unavailable.
 func ParseUFWStatus(output, candidateIP string, port int) UFWStatus {
-	text := strings.ToLower(output)
-	status := UFWStatus{Available: true, Inspectable: true, Active: strings.Contains(text, "status: active")}
-	if !status.Active {
-		return status
-	}
-	needleIP, err := canonicalIP(candidateIP)
-	if err != nil {
-		return status
-	}
-	needlePort := strconv.Itoa(port)
-	for _, line := range strings.Split(text, "\n") {
-		if strings.Contains(line, needleIP) && strings.Contains(line, needlePort) && strings.Contains(line, "allow") {
-			status.RuleFound = true
-			break
-		}
-	}
-	return status
-}
-
-func canonicalIP(raw string) (string, error) {
-	ip := net.ParseIP(strings.TrimSpace(raw))
-	if ip == nil {
-		return "", fmt.Errorf("invalid IP")
-	}
-	return strings.ToLower(ip.String()), nil
+	o := platform.ObserveUFWAdmission(output, candidateIP, port)
+	return UFWStatus{Available: true, Inspectable: o.Known, Active: o.Active, RuleFound: o.Found}
 }

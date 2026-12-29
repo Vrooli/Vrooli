@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/testutil"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/testutil/observations"
 )
 
 // [REQ:ONB-COMPLETE-REQUIRES-READY]
@@ -31,6 +32,27 @@ func TestApplyWithheldMarkerWhenARequiredCredentialIsUnresolved(t *testing.T) {
 	}
 	if testutil.IsSetUp(t, root) {
 		t.Fatal("the configuration-complete marker was written while a required credential was unresolved")
+	}
+}
+
+// [REQ:ONB-READY-RESOURCE-PROBE]
+// A successful request to enable a service cannot prove it answers.
+func TestApplyWithholdsMarkerWhenRequiredResourceDoesNotAnswer(t *testing.T) {
+	root := testutil.Root(t)
+	t.Setenv("BUNDLE_ROOT", "")
+	record := observations.New(t)
+	record("records", false)
+	answerProbes(t)
+	testutil.Write(t, testutil.SettingsFile(t, root), `{"version":"1.0.0","apps":{"writer":{"mode":"always_on"}}}`)
+	testutil.AppFile(t, root, "writer", `"resources":{"records":{"required":true}}`)
+	testutil.Write(t, filepath.Join(root, "resources", "records", "resource.json"), `{"name":"records"}`)
+	testutil.Installed(t, root)
+	run := runApplyToTerminal(t)
+	if run.Status != "configuration_incomplete" || testutil.IsSetUp(t, root) {
+		t.Fatalf("unreachable resource allowed setup to finish: %+v", run)
+	}
+	if len(run.Blockers) != 1 || run.Blockers[0].Kind != "resource" || run.Blockers[0].Name != "records" || run.Blockers[0].Remediation == "" {
+		t.Fatalf("expected one named resource and a remedy, got %+v", run.Blockers)
 	}
 }
 

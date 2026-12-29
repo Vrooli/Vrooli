@@ -51,13 +51,17 @@ var updates = map[appinstall.UpdateState]libraryv1.UpdateState{
 }
 
 // merge makes one row for every id that is on this disk or on the site's list.
-func (now *look) merge() {
+func (now *look) merge(desktop bool) {
 	for _, record := range now.files.apps {
 		now.add(now.onThisDisk(record))
 	}
 	for id, offer := range now.offers {
-		if _, here := now.files.apps[id]; !here && offer.Offered != nil {
-			now.add(fromSite(offer))
+		if _, here := now.files.apps[id]; !here && (offer.Offered != nil || desktop && offer.Name != "") {
+			app := fromSite(offer)
+			// A list entry does not prove there is a screen. The desktop
+			// checks the signed package and its target separately.
+			app.HasScreen = !desktop
+			now.add(app)
 		}
 	}
 	slices.SortFunc(now.apps, byName)
@@ -121,6 +125,9 @@ func (now *look) keeps(offer appinstall.App) bool {
 }
 
 func downloadSize(offer appinstall.App) *uint64 {
+	if offer.Offered != nil && (offer.Offered.Included || offer.Offered.Reused) {
+		return proto.Uint64(0)
+	}
 	if offer.Offered == nil || offer.Offered.DownloadBytes == 0 {
 		return nil
 	}

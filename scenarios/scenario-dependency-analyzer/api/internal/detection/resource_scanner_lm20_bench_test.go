@@ -93,7 +93,7 @@ func regexReferenceScan(ctx context.Context, scanner *resourceScanner, scenarioP
 			return nil
 		}
 		if entry.IsDir() {
-			if path != scenarioPath && shouldSkipDirectoryEntry(entry) {
+			if path != scenarioPath && skipSourceDirectory(path, entry) {
 				return filepath.SkipDir
 			}
 			return nil

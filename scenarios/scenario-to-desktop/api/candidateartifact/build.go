@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/vrooli/api-core/targetmodel"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	signedconfig "scenario-to-desktop-api/signing/generation"
 	"strings"
 	"time"
 
@@ -45,12 +48,16 @@ type PinnedUIBuilder struct{ Runner CommandRunner }
 
 func (b PinnedUIBuilder) Build(ctx context.Context, scenarioRoot string) error {
 	if b.Runner == nil {
-		return errors.New("LPBS UI command runner unavailable")
+		return errors.New("desktop UI command runner unavailable")
 	}
 	// The desktop owner validates this before packaging, but doing it here
 	// also prevents a long dependency build for a known-invalid project.
-	if _, err := desktopicon.Read(filepath.Join(scenarioRoot, "platforms", "electron", "assets", "icon.png"), 512); err != nil {
-		return fmt.Errorf("select a commit containing LPBS desktop artwork: %w", err)
+	icon := filepath.Join(scenarioRoot, "platforms", "electron", "assets", "icon.png")
+	if filepath.Base(scenarioRoot) == WebConsoleScenario {
+		icon = filepath.Join(scenarioRoot, "ui", "public", "public", "icon-512.png")
+	}
+	if _, err := desktopicon.Read(icon, 512); err != nil {
+		return fmt.Errorf("select a commit containing desktop artwork: %w", err)
 	}
 	sourceRoot := filepath.Dir(filepath.Dir(scenarioRoot))
 	uiRoot := filepath.Join(scenarioRoot, "ui")
@@ -67,7 +74,7 @@ func (b PinnedUIBuilder) Build(ctx context.Context, scenarioRoot string) error {
 		return err
 	}
 	if !strings.HasPrefix(pkg.PackageManager, "pnpm@10.34.9+") || !strings.Contains(pkg.PackageManager, "sha512.") {
-		return fmt.Errorf("pinned LPBS UI package manager is not the expected integrity-pinned pnpm 10.34.9: %q", pkg.PackageManager)
+		return fmt.Errorf("pinned desktop UI package manager is not the expected integrity-pinned pnpm 10.34.9: %q", pkg.PackageManager)
 	}
 	version, err := b.Runner.Run(ctx, sourceRoot, uiRoot, "pnpm", "--version")
 	if err != nil {
@@ -94,11 +101,11 @@ func (b PinnedUIBuilder) Build(ctx context.Context, scenarioRoot string) error {
 		return fmt.Errorf("install pinned UI dependencies: %w: %s", err, strings.TrimSpace(string(output)))
 	}
 	if output, err := b.Runner.Run(ctx, sourceRoot, uiRoot, "pnpm", "run", "build"); err != nil {
-		return fmt.Errorf("build pinned LPBS UI: %w: %s", err, strings.TrimSpace(string(output)))
+		return fmt.Errorf("build pinned desktop UI: %w: %s", err, strings.TrimSpace(string(output)))
 	}
 	info, err := os.Stat(filepath.Join(uiRoot, "dist"))
 	if err != nil || !info.IsDir() {
-		return errors.New("pinned LPBS UI build did not produce ui/dist")
+		return errors.New("pinned desktop UI build did not produce ui/dist")
 	}
 	return nil
 }
@@ -112,9 +119,22 @@ type ExistingBuildOwner struct {
 }
 
 func candidateSigner(ctx context.Context, scenario, expected string) (*signing.SigningConfig, error) {
+	windows := strings.HasPrefix(expected, "authenticode:")
+	if windows && runtime.GOOS != "windows" {
+		return nil, errors.New("a native Windows publisher with the reviewed certificate store is required")
+	}
 	config, err := signing.NewFileRepository().Get(ctx, scenario)
 	if err != nil {
-		return nil, fmt.Errorf("read %s Linux signing configuration: %w", scenario, err)
+		return nil, fmt.Errorf("read %s signing configuration: %w", scenario, err)
+	}
+	if windows {
+		if config == nil || !config.Enabled {
+			return nil, errors.New("enable the reviewed Windows store signer before preparing a candidate")
+		}
+		if _, err := signedconfig.WindowsCandidateSettings(config.Windows, expected); err != nil {
+			return nil, err
+		}
+		return &signing.SigningConfig{Enabled: true, Windows: config.Windows}, nil
 	}
 	if config == nil || !config.Enabled || config.Linux == nil || config.Linux.ManagedKey == nil || strings.TrimSpace(config.Linux.ManagedKey.LogicalID) == "" {
 		return nil, fmt.Errorf("configure managed Linux signing for %s before preparing a candidate", scenario)
@@ -134,11 +154,20 @@ func (b ExistingBuildOwner) CheckSigner(ctx context.Context, scenario, expected 
 	if err != nil {
 		return err
 	}
-	result := validation.NewValidator().ValidateForPlatform(cfg, "linux")
+	platform := "linux"
+	if strings.HasPrefix(expected, "authenticode:") {
+		platform = "windows"
+		for _, name := range []string{"signtool.exe", "powershell.exe", "7z.exe"} {
+			if _, err := exec.LookPath(name); err != nil {
+				return fmt.Errorf("Windows release verification requires %s", name)
+			}
+		}
+	}
+	result := validation.NewValidator().ValidateForPlatform(cfg, platform)
 	if result.Valid {
 		// This checks the signing tool and key custody status without
 		// materializing the private key or passphrase.
-		result = validation.NewPrerequisiteChecker().CheckPlatformPrerequisites(ctx, cfg, "linux")
+		result = validation.NewPrerequisiteChecker().CheckPlatformPrerequisites(ctx, cfg, platform)
 	}
 	if !result.Valid {
 		if len(result.Errors) > 0 {
@@ -162,12 +191,13 @@ func (b ExistingBuildOwner) Build(ctx context.Context, scenarioName, desktopPath
 	if b.Service == nil || b.Store == nil {
 		return "", errors.New("S2D build owner unavailable")
 	}
-	if target != TargetLinuxX64 {
+	osName, arch, err := targetmodel.ProjectDesktopPlatform(target)
+	if err != nil || arch != targetmodel.DesktopArchAMD64 || installerExtension(osName) == "" {
 		return "", fmt.Errorf("unsupported candidate target %q", target)
 	}
 	id := uuid.NewString()
 	status := build.NewBuildStatus(id, scenarioName, desktopPath, []string{target}, time.Now().UTC())
-	status.Framework, status.TemplateType = "electron", "candidate-source"
+	status.Framework, status.TemplateType = "electron", build.CandidateSource
 	b.Store.Save(status)
 	timeout := b.Timeout
 	if timeout <= 0 {
@@ -175,7 +205,7 @@ func (b ExistingBuildOwner) Build(ctx context.Context, scenarioName, desktopPath
 	}
 	buildCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	status, err := build.ExecuteScenarioBuild(buildCtx, b.Service, b.Store, id, build.ScenarioBuildRequest{ScenarioName: scenarioName, DesktopPath: desktopPath, Platforms: []string{target}, Clean: true, Unsigned: true})
+	status, err = build.ExecuteScenarioBuild(buildCtx, b.Service, b.Store, id, build.ScenarioBuildRequest{ScenarioName: scenarioName, DesktopPath: desktopPath, Platforms: []string{target}, Clean: true, Unsigned: osName != "windows"})
 	if err != nil {
 		if errors.Is(buildCtx.Err(), context.DeadlineExceeded) {
 			return "", fmt.Errorf("S2D candidate build timed out: %w", context.DeadlineExceeded)
@@ -193,13 +223,24 @@ func (b ExistingBuildOwner) Build(ctx context.Context, scenarioName, desktopPath
 	}
 	platform := status.PlatformResults[target]
 	if platform == nil || platform.Status != build.PlatformBuildReady || strings.TrimSpace(platform.Artifact) == "" {
-		return "", errors.New("S2D build owner completed without the requested AppImage")
+		return "", errors.New("S2D build owner completed without the requested installer")
 	}
-	if filepath.Dir(platform.Artifact) != filepath.Join(desktopPath, "dist-electron") || filepath.Ext(platform.Artifact) != ".AppImage" {
-		return "", errors.New("the AppImage is outside the isolated candidate build")
+	if filepath.Dir(platform.Artifact) != filepath.Join(desktopPath, "dist-electron") || filepath.Ext(platform.Artifact) != installerExtension(osName) {
+		return "", errors.New("the installer is outside the isolated candidate build")
 	}
 	return platform.Artifact, nil
 }
 
 var _ UIBuilder = PinnedUIBuilder{}
 var _ Builder = ExistingBuildOwner{}
+
+func installerExtension(osName string) string {
+	switch osName {
+	case "windows":
+		return ".exe"
+	case "linux":
+		return ".AppImage"
+	default:
+		return ""
+	}
+}

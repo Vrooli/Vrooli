@@ -11,6 +11,7 @@ How a wish becomes something that runs, and what happens when it does not.
 | Changing what runs | A wish in the library | Every step is done, failed or held back, and the way back is known |
 | Setting up a computer | A paragraph, wishes, or a file | The library's change is done |
 | A first job | A person agrees to its paragraph, or the clock runs it | It is kept, thrown away, stopped or failed |
+| [Supporting Vrooli](SUPPORT.md) | A person signs in or checks a payment | The apps read the signed answer, or the person can try again without paying twice |
 | A computer joins | Its line was run there, and it knocks | A person compares three words and says yes with a level, or no |
 | Moving an app | A person agrees to one plan | The new copy has answered and the old one stopped, or it went back |
 | Recovery sheet | A person presses for it | The words and the locked file are in their window, or no sheet was made |
@@ -57,9 +58,18 @@ sequenceDiagram
 
 - An app that Vrooli cannot run without stays on. An app or part that others
   cannot work without is refused, and those others are named.
-- Several apps may go in one plan. The one that needs the other goes first.
-- What an app cannot work without comes along and is listed as such. Helpers
-  start `when_needed`; an app a person asks for starts `always_on`.
+- A plan can add several apps. It sets up required helpers before their
+  callers. When removing both, it takes the caller away first.
+- A new helper starts in `when_needed` mode. An app a person selects starts
+  in `always_on` mode by default.
+- A computer can join before anyone chooses an app. When the person adds
+  or enables one, the plan also names missing parts required by the core
+  apps. Each part appears once, with the name of an app that needs it.
+  Pairing alone and putting apps away leave those parts alone.
+- The control plane saves that choice before starting the app. If the start
+  fails, planning the same addition again checks the running state. A stopped
+  app set to stay on gets a start step. An active app keeps running and a
+  sleeping helper stays asleep.
 - One change runs at a time on one computer.
 - A shared part can be removed when no app needs it. What is stored in it stays:
   a wish to delete that too is refused, because nothing can do it yet.
@@ -78,7 +88,7 @@ sequenceDiagram
 ```mermaid
 stateDiagram-v2
   [*] --> Working: agreed, nothing is missing
-  Working --> Ready: the tests were run again
+  Working --> Ready: test report or verified changes
   Working --> Failed: no fix, or no answer
   Working --> Stopped: the person stops it
   Ready --> Kept: yes
@@ -87,21 +97,36 @@ stateDiagram-v2
   Kept --> Kept: undo refused, files changed since
 ```
 
-- The project is not touched while it works. Everything happens on copies.
-- When every test passes already, no agent is used. "Tell me what fails" never
-  uses one.
+- Tests run offline on a copy, in a protected process without the host home
+  folder. Workspace Sandbox checks the selected driver and its process
+  isolation backend at `GET /api/v1/driver/info` and again at launch.
+  Older installations report the selected driver's capabilities in
+  `/driver/options`. A driver that only tracks files cannot run this job.
+  Use a toolchain available inside the sandbox and prepare dependencies
+  that would normally be downloaded before starting.
+- When every test passes already, no agent is used. "Tell me what fails" runs
+  the tests without a helper or sign-in and names the failures when the test
+  runner supplies names. If it only supplies counts, the report gives the
+  command to see the details.
+- A missing command, timeout or unrecognized result gives the next step to try.
+  A fix needs a confirmed failing test. If fewer tests run after the change,
+  the job stops before saving.
 - When Agent Manager wants the yes itself, keep says where. An answer given there
   moves the run on here.
 - "Save it, I will look later" saves only when every test passes, and can be
   undone. Otherwise it waits for a yes.
-- A missing or signed-out agent is said before the start, with the free way first.
+- A missing or signed-out agent gets a recovery action before the start.
+  Helpers that may cost extra require an explicit choice. The payment guard
+  covers commands that look like payments. The provider can still bill for
+  model use.
 - One job works on one project at a time. The same yes twice is one run.
 - Projects are looked for in the home folder only: changed lately, with a
   repository and a test command we know, four folders deep at most. Links are not
   followed. On macOS, folders that make the system ask a question are skipped.
-- A repeat is a job on the shared clock. It runs `vrooli-onboarding job start …
-  --wait`, so it needs no screen, and its exit says how it went. This works on a
-  computer for one person; on a shared one a start needs a signed-in person.
+- A repeat runs `vrooli-onboarding job start … --wait` on the shared clock.
+  The saved command for a fix checks the same helper, role and cost category.
+  A change to any of these requires a fresh choice. The exit status tells the
+  clock how the job went. A shared computer needs a signed-in person to start it.
 
 ## Moving an app
 

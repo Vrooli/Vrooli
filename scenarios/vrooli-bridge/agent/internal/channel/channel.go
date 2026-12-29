@@ -40,6 +40,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/vrooli/api-core/nodereach/jobcase"
 	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/cliresolve"
 	"github.com/vrooli/platform-go/desktopowner"
@@ -147,7 +148,9 @@ type Client struct {
 	// verify against the pinned control-plane key (unsigned, mis-signed, or
 	// wrong-key). It is surfaced on every heartbeat's HealthSnapshot details so an
 	// operator sees a node being fed impostor frames.
-	rejectedFrames atomic.Uint64
+	rejectedFrames   atomic.Uint64
+	receiptsPending  atomic.Bool
+	flushingReceipts atomic.Bool
 
 	// rejectedCredentialPushes counts signed pushes that the node refused after
 	// signature verification because local grant consent or decryption/storage
@@ -365,6 +368,13 @@ func NewClient(cfg config.Config, opts ...Option) *Client {
 	for _, opt := range opts {
 		opt(c)
 	}
+	if cfg.ManagedConnection {
+		// The approved inventory program runs on request. Do not start
+		// background capability probes or import general agent grants.
+		c.cfg.Capabilities = nil
+		c.services, c.grantStore, c.credentialSink = nil, nil, nil
+		c.sampler = &health.SystemSampler{WorkDir: cfg.StateDir, Now: c.now}
+	}
 	if c.sampler == nil {
 		facts := []health.Option{health.WithProvisioning(cfg.ProvisionSocket, cfg.WorkDir)}
 		if c.services != nil {
@@ -401,6 +411,7 @@ func NewClient(cfg config.Config, opts ...Option) *Client {
 		c.desktopAdapter = NewUnixDesktopAdapter(cfg.DesktopOwnerSocket)
 	}
 	c.limit.StateDir, c.limit.Root, c.limit.Logger = cfg.StateDir, cfg.WorkDir, c.logger
+	c.limit.ManagedConnection = cfg.ManagedConnection
 	c.limitChanged = make(chan struct{}, 1)
 	c.limit.Changed = func() {
 		select {
@@ -517,13 +528,15 @@ func (c *Client) Dial(ctx context.Context) error {
 		return ErrNotConfigured
 	}
 	c.baseCtx = ctx
-	// Before the first connection: a folder may have to leave this computer
-	// while the control plane is off.
-	c.folders.Start(ctx)
-	defer c.folders.Wait()
-	go c.readings.Run(ctx)
-	go c.access.Run(ctx)
-	go c.limit.Run(ctx)
+	if !c.cfg.ManagedConnection {
+		// A folder may have to leave this computer while the control
+		// plane is off. These services belong to a general agent.
+		c.folders.Start(ctx)
+		defer c.folders.Wait()
+		go c.readings.Run(ctx)
+		go c.access.Run(ctx)
+		go c.limit.Run(ctx)
+	}
 
 	backoff := c.minBackoff
 	for {
@@ -733,6 +746,10 @@ func (c *Client) handleServerFrame(payload string) {
 		c.logger.Printf("channel: rejected unverified server frame (%v); total rejected=%d", err, n)
 		return
 	}
+	if c.cfg.ManagedConnection && !managedFrame(frame) {
+		c.logger.Printf("channel: managed inventory connection declined %T", frame.Payload)
+		return
+	}
 	if frame.GetJob() != nil || frame.GetProvision() != nil || frame.GetCleanup() != nil || frame.GetAbort() != nil || frame.GetArtifactDelivery() != nil || frame.GetClosureShipment() != nil {
 		c.sendDeliveryAck(frame)
 	}
@@ -782,7 +799,10 @@ func (c *Client) handleServerFrame(payload string) {
 		// Errors are streamed back as RunEvents, not returned; a reporter
 		// transport failure is logged.
 		c.logger.Printf("channel: received job run_id=%q verb=%q scenario=%q", job.GetRunId(), job.GetVerb(), job.GetScenario())
-		go c.runJob(job)
+		c.startJob(job, nil, time.Time{})
+	}
+	if review := frame.GetReviewedJob(); review != nil {
+		c.acceptReview(frame)
 	}
 	if request := frame.GetScenarioRequest(); request != nil {
 		c.logger.Printf("channel: received scenario request correlation_id=%q scenario=%q service=%q method=%q", request.GetCorrelationId(), request.GetScenario(), request.GetService(), request.GetMethod())
@@ -856,17 +876,11 @@ func (c *Client) handleServerFrame(payload string) {
 		go c.runCleanup(cleanup)
 	}
 	if abort := frame.GetAbort(); abort != nil {
-		// A control-plane cancel (OT-P1-004): stop the in-flight run's process so
-		// it does not run to completion. After an agent restart, the in-memory
-		// running-job map is empty even though the control plane may still hold a
-		// cancellation-requested run. In that case report a terminal exit
-		// acknowledgement: the restarted agent has authoritative evidence that
-		// the run is not executing in this process, and the report releases the
-		// durable per-node queue slot.
-		c.logger.Printf("channel: received abort run_id=%q reason=%q", abort.GetRunId(), abort.GetReason())
+		// The transport acknowledgement proves delivery only. A second
+		// process or a restarted agent cannot attest to another process's
+		// exit. Only a real terminal receipt may close that cancellation.
 		if !c.cancelJob(abort.GetRunId()) {
-			c.logger.Printf("channel: abort for unknown or already-finished run %q; acknowledging termination", abort.GetRunId())
-			c.reportUnknownAbort(abort.GetRunId(), abort.GetReason())
+			c.logger.Printf("channel: no active handle for run %q, termination unconfirmed", abort.GetRunId())
 		}
 	}
 	if push := frame.GetCredentialPush(); push != nil {
@@ -1061,9 +1075,9 @@ func (c *Client) handleCredentialPurge(purge *channelv1.CredentialPurge) {
 // before dispatching any work. It uses the same node credential and RPC as
 // heartbeats, so acknowledgements cannot introduce a weaker authentication
 // path. A nil RPC is allowed only in isolated frame-handler unit tests.
-func (c *Client) sendDeliveryAck(frame *channelv1.ServerFrame) {
+func (c *Client) sendDeliveryAck(frame *channelv1.ServerFrame) bool {
 	if c.rpc == nil {
-		return
+		return false
 	}
 	ack := &sharedv1.DeliveryAck{
 		FrameId:    frame.GetFrameId(),
@@ -1071,6 +1085,9 @@ func (c *Client) sendDeliveryAck(frame *channelv1.ServerFrame) {
 	}
 	if job := frame.GetJob(); job != nil {
 		ack.RunId = job.GetRunId()
+	}
+	if review := frame.GetReviewedJob(); review != nil {
+		ack.RunId = review.GetJob().GetRunId()
 	}
 	if prov := frame.GetProvision(); prov != nil {
 		ack.OpId = prov.GetOpId()
@@ -1083,7 +1100,7 @@ func (c *Client) sendDeliveryAck(frame *channelv1.ServerFrame) {
 	}
 	if ack.GetFrameId() == "" {
 		c.logger.Printf("channel: refusing to ack server frame without frame_id")
-		return
+		return false
 	}
 	req := connect.NewRequest(&presencev1.ReportDeliveryAckRequest{Ack: ack})
 	req.Header().Set("X-Bridge-Node", c.cfg.NodeID)
@@ -1092,9 +1109,14 @@ func (c *Client) sendDeliveryAck(frame *channelv1.ServerFrame) {
 			req.Header().Set(k, v)
 		}
 	}
-	if _, err := c.rpc.ReportDeliveryAck(c.baseCtxOrBackground(), req); err != nil {
+	ctx, cancel := context.WithTimeout(c.baseCtxOrBackground(), 10*time.Second)
+	defer cancel()
+	resp, err := c.rpc.ReportDeliveryAck(ctx, req)
+	if err != nil {
 		c.logger.Printf("channel: delivery ack frame_id=%q failed: %v", ack.GetFrameId(), err)
+		return false
 	}
+	return resp.Msg.GetAccepted()
 }
 
 func (c *Client) baseCtxOrBackground() context.Context {
@@ -1106,13 +1128,17 @@ func (c *Client) baseCtxOrBackground() context.Context {
 
 // registerJob records the cancel func for a running job so an AbortJob can stop
 // it. unregisterJob clears it when the job finishes.
-func (c *Client) registerJob(runID string, cancel context.CancelFunc) {
+func (c *Client) registerJob(runID string, cancel context.CancelFunc) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.runningJobs == nil {
 		c.runningJobs = make(map[string]context.CancelFunc)
 	}
+	if c.runningJobs[runID] != nil {
+		return false
+	}
 	c.runningJobs[runID] = cancel
+	return true
 }
 
 func (c *Client) unregisterJob(runID string) {
@@ -1132,31 +1158,6 @@ func (c *Client) cancelJob(runID string) bool {
 	}
 	cancel()
 	return true
-}
-
-// reportUnknownAbort closes the cancellation loop after an agent restart.
-// runningJobs is intentionally process-local, so a reconnect cannot prove
-// that an old run is still alive by looking up its id. A signed terminal event
-// from the freshly started agent is the strongest available evidence that this
-// agent has no process for that run; the control plane then marks the run
-// aborted and promotes queued work.
-func (c *Client) reportUnknownAbort(runID, reason string) {
-	if strings.TrimSpace(runID) == "" || c.runsRPC == nil {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(c.baseCtxOrBackground()), 10*time.Second)
-	defer cancel()
-	reporter := &runEventReporter{rpc: c.runsRPC, cred: c.cred, nodeID: c.cfg.NodeID, now: c.now}
-	if err := reporter.Report(ctx, &sharedv1.RunEvent{
-		RunId:     runID,
-		Kind:      sharedv1.RunEventKind_RUN_EVENT_KIND_EXIT,
-		Sequence:  1,
-		ExitCode:  130,
-		Status:    "aborted: no active job after agent restart",
-		EmittedAt: timestamppb.New(c.now().UTC()),
-	}); err != nil {
-		c.logger.Printf("channel: abort acknowledgement run_id=%q failed: %v", runID, err)
-	}
 }
 
 type relayState struct {
@@ -1202,38 +1203,60 @@ func (c *Client) relayCancelReason(correlationID string) string {
 	return ""
 }
 
-// runJob executes a pushed job via the non-privileged runner, streaming
-// status/log/exit RunEvents back to the control plane's RunsService (each call
-// signed with the node credential). It is launched in its own goroutine so a
-// long job does not block the SSE read loop.
-func (c *Client) runJob(job *channelv1.JobPush) {
-	base := c.baseCtx
-	if base == nil {
-		base = context.Background()
+// Register before the next SSE event. An immediate abort must see the
+// correct cancel handle even if the runner has not been scheduled yet.
+func (c *Client) startJob(job *channelv1.JobPush, review *reviewedReporter, deadline time.Time) {
+	base := c.baseCtxOrBackground()
+	var ctx context.Context
+	var cancel context.CancelFunc
+	if review != nil {
+		ctx, cancel = context.WithDeadline(base, deadline)
+	} else {
+		ctx, cancel = context.WithCancel(base)
 	}
-	// Per-job cancelable context so an AbortJob frame can stop THIS run without
-	// affecting others or the channel. Registered under the run id for the
-	// lifetime of the execution.
-	ctx, cancel := context.WithCancel(base)
-	defer cancel()
-	reporter := &runEventReporter{rpc: c.runsRPC, cred: c.cred, nodeID: c.cfg.NodeID, now: c.now}
-	release, err := c.limit.Hold(c.limit.Command(job.GetScenario(), job.GetVerb(), job.GetArgs()), func(why error) {
+	if !c.registerJob(job.GetRunId(), cancel) {
+		cancel()
+		return
+	}
+	go func() {
+		defer c.unregisterJob(job.GetRunId())
+		defer cancel()
+		var reporter exec.EventReporter = c.jobReporter("")
+		if review != nil {
+			review.cancel = cancel
+			reporter = review
+		}
+		c.runJob(ctx, cancel, job, reporter, review != nil)
+	}()
+}
+
+func (c *Client) runJob(ctx context.Context, cancel context.CancelFunc, job *channelv1.JobPush, reporter exec.EventReporter, reviewed bool) {
+	base := c.baseCtxOrBackground()
+	if c.cfg.ManagedConnection && !managedInventory(job) {
+		c.refuseJob(base, reporter, job, errors.New("managed connection allows host inventory only"))
+		return
+	}
+	need := c.limit.Command(job.GetScenario(), job.GetVerb(), job.GetArgs())
+	if reviewed {
+		// A reviewed job has to be declared locally even on a machine
+		// that otherwise allows full control. Read its current catalog.
+		local := limit.Guard{Root: c.cfg.WorkDir}
+		required := local.Command(job.Scenario, job.Verb, job.Args)()
+		if !reviewedLevel(job.Verb, required) {
+			c.refuseJob(base, reporter, job, errors.New("reviewed command unavailable in the local catalog"))
+			return
+		}
+		need = limit.Always(required)
+	}
+	release, err := c.limit.Hold(need, func(why error) {
 		c.logger.Printf("channel: stopping run %q: %v", job.GetRunId(), why)
 		cancel()
 	})
 	if err != nil {
-		c.logger.Printf("channel: refusing job run_id=%q: %v", job.GetRunId(), err)
-		if err := reporter.Report(base, &sharedv1.RunEvent{
-			RunId: job.GetRunId(), Kind: sharedv1.RunEventKind_RUN_EVENT_KIND_EXIT, Sequence: 1,
-			ExitCode: refusedExitCode, Status: "failed: " + err.Error(), EmittedAt: timestamppb.New(c.now().UTC()),
-		}); err != nil && base.Err() == nil {
-			c.logger.Printf("channel: run %q: reporting the refusal failed: %v", job.GetRunId(), err)
-		}
+		c.refuseJob(base, reporter, job, err)
 		return
 	}
 	defer release()
-	c.registerJob(job.GetRunId(), cancel)
-	defer c.unregisterJob(job.GetRunId())
 
 	uploader := &artifactUploader{rpc: c.artifactsRPC, cred: c.cred, nodeID: c.cfg.NodeID, now: c.now}
 	runnerOpts := []exec.Option{
@@ -1251,6 +1274,16 @@ func (c *Client) runJob(job *channelv1.JobPush) {
 		runnerOpts...)
 	if err := runner.Execute(ctx, job); err != nil && base.Err() == nil {
 		c.logger.Printf("channel: run %q: reporting events failed: %v", job.GetRunId(), err)
+	}
+}
+
+func (c *Client) refuseJob(base context.Context, reporter exec.EventReporter, job *channelv1.JobPush, err error) {
+	c.logger.Printf("channel: refusing job run_id=%q: %v", job.GetRunId(), err)
+	if err := reporter.Report(base, &sharedv1.RunEvent{
+		RunId: job.GetRunId(), Kind: sharedv1.RunEventKind_RUN_EVENT_KIND_EXIT, Sequence: 1,
+		ExitCode: refusedExitCode, Status: "failed: " + err.Error(), EmittedAt: timestamppb.New(c.now().UTC()),
+	}); err != nil && base.Err() == nil {
+		c.logger.Printf("channel: run %q: reporting the refusal failed: %v", job.GetRunId(), err)
 	}
 }
 
@@ -1848,6 +1881,7 @@ func (c *Client) runCleanup(cmd *channelv1.CleanupCommand) {
 // Ed25519 credential so the control plane verifies the node (and that it only
 // reports against its own runs).
 type runEventReporter struct {
+	scope  string
 	rpc    runs_v1connect.RunsServiceClient
 	cred   *nodecred.Credential
 	nodeID string
@@ -1878,13 +1912,16 @@ func (r *relayResponseReporter) ReportRelayResponse(ctx context.Context, respons
 }
 
 func (r *runEventReporter) Report(ctx context.Context, ev *sharedv1.RunEvent) error {
-	req := connect.NewRequest(&runsv1.ReportRunEventRequest{Event: ev})
+	req := connect.NewRequest(&runsv1.ReportRunEventRequest{Event: ev, CaseScope: r.scope})
 	if r.cred != nil {
 		for k, v := range r.cred.Headers(r.nodeID, r.now().UTC()) {
 			req.Header().Set(k, v)
 		}
 	}
-	_, err := r.rpc.ReportRunEvent(ctx, req)
+	resp, err := r.rpc.ReportRunEvent(ctx, req)
+	if err == nil && r.scope != "" && !resp.Msg.GetAccepted() {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("controller declined this reviewed run event"))
+	}
 	return err
 }
 
@@ -1952,6 +1989,9 @@ func (c *Client) runHeartbeats(ctx context.Context) {
 }
 
 func (c *Client) heartbeatWait() time.Duration {
+	if c.cfg.ManagedConnection {
+		return c.cfg.HeartbeatInterval
+	}
 	return min(c.cfg.HeartbeatInterval, c.readings.Pace())
 }
 
@@ -1963,6 +2003,15 @@ func (c *Client) sendHeartbeat(ctx context.Context, seq *uint64) {
 	*seq++
 	now := c.now().UTC()
 	health := snapshotToProto(c.sampler.Sample())
+	if c.cfg.ManagedConnection {
+		health.Details[jobcase.ManagedProfile] = jobcase.InventoryProfile
+	}
+	if runtime.GOOS == "windows" && c.reviewDir() != "" {
+		if health.Details == nil {
+			health.Details = map[string]string{}
+		}
+		health.Details[jobcase.Capability] = jobcase.CapabilityVersion
+	}
 	if level := c.limit.Level(); level != nodestate.LevelFull {
 		health.OwnLimit, health.ReadingsOnly = level, level == nodestate.LevelLook
 	}
@@ -2007,6 +2056,7 @@ func (c *Client) sendHeartbeat(ctx context.Context, seq *uint64) {
 		c.connectionStatus(true, "")
 	}
 	c.readings.SetPace(time.Duration(resp.Msg.GetNextReadingSeconds()) * time.Second)
+	c.retryReceipts(ctx, *seq == 1)
 	if resp.Msg.GetCompatibility() == sharedv1.CompatibilityStatus_COMPATIBILITY_STATUS_NEEDS_UPDATE {
 		c.logger.Printf("channel: heartbeat verdict NEEDS_UPDATE — update the agent to receive jobs")
 	}

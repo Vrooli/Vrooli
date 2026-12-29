@@ -2,6 +2,7 @@ package readiness
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"net/http"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/cli-core/cliapp"
 	clitest "github.com/vrooli/cli-core/cliapptest"
+	nodejoin "github.com/vrooli/vrooli/packages/node-join"
 )
 
 func TestStatusRendersCanonicalEndpointAndCandidateEvidence(t *testing.T) {
@@ -22,7 +24,22 @@ func TestStatusRendersCanonicalEndpointAndCandidateEvidence(t *testing.T) {
 	require.Contains(t, out.String(), "http://192.168.1.173:18767")
 	require.Contains(t, out.String(), "candidate source: 192.168.1.176")
 	require.Contains(t, out.String(), "Pending machine join")
-	require.Contains(t, out.String(), "readiness firewall-allow --candidate-ip 192.168.1.177 --confirm true")
+	require.Contains(t, out.String(), "readiness firewall-inspect --candidate-ip")
+	require.NotContains(t, out.String(), "--confirm true")
+
+	out.Reset()
+	require.NoError(t, status(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Core: core, Stdout: &out, JSON: true})))
+	var got struct {
+		Status []string
+		Host   readinessResponse
+	}
+	require.NoError(t, json.Unmarshal(out.Bytes(), &got))
+	require.NotEmpty(t, got.Status)
+	require.Equal(t, "ready", got.Host.Status)
+	require.True(t, got.Host.LocalAPI)
+	require.Equal(t, 18767, got.Host.Port)
+	require.NotNil(t, got.Host.PendingJoin)
+	require.Equal(t, "192.168.1.177", got.Host.PendingJoin.SourceIP)
 }
 
 func TestConfigureSendsOnlyEndpointAndMode(t *testing.T) {
@@ -59,7 +76,7 @@ func TestJoinCommandUsesServerRenderedContract(t *testing.T) {
 		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/readiness/join-command":
 			body, err := io.ReadAll(r.Body)
 			require.NoError(t, err)
-			require.JSONEq(t, `{"os":"windows","name":"win-box","profile":"minimal","install_base":""}`, string(body))
+			require.JSONEq(t, `{"os":"windows","name":"win-box","profile":"minimal"}`, string(body))
 			_, _ = io.WriteString(w, `{"version":"v1","os":"windows","profile":"minimal","control_plane_url":"http://192.168.1.173:18767","install_base_url":"https://raw.githubusercontent.com/Fork/Vrooli/main/install","commands":{"unix":"UNIX-RENDERED-COMMAND","windows":"WINDOWS-RENDERED-COMMAND"}}`)
 		default:
 			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
@@ -70,7 +87,7 @@ func TestJoinCommandUsesServerRenderedContract(t *testing.T) {
 		{Name: "os", Default: "unix"},
 		{Name: "name"},
 		{Name: "profile", Default: "minimal"},
-		{Name: "install-base"},
+		{Name: "install-base"}, {Name: "limit"}, {Name: "release-version"},
 	}}
 	err := joinCommand(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Core: core, Stdout: &out, Schema: schema, Flags: map[string]string{"os": "windows", "name": "win-box", "profile": "minimal"}}))
 	require.NoError(t, err)
@@ -94,8 +111,94 @@ func TestJoinCommandSurfacesServerValidationErrors(t *testing.T) {
 		{Name: "os", Default: "unix"},
 		{Name: "name"},
 		{Name: "profile", Default: "minimal"},
-		{Name: "install-base"},
+		{Name: "install-base"}, {Name: "limit"}, {Name: "release-version"},
 	}}
 	err := joinCommand(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Core: core, Stdout: &out, Schema: schema, Flags: map[string]string{"os": "unix", "profile": "staging"}}))
 	require.Error(t, err)
+}
+
+func TestFirewallReportsDistinguishBrokerCheckFromLaptopConnectivity(t *testing.T) {
+	for _, tc := range []struct{ action, wire, want string }{
+		{"verify", `{"status":"verified","evidence":{"available":true,"active":true,"rule_found":false,"managed":false}}`, "No matching allow rule"},
+		{"inspect", `{"status":"verified","evidence":{"available":true,"active":false}}`, "inactive"},
+		{"inspect", `{"status":"verified","evidence":{"available":true,"active":true,"rule_found":true,"managed":true}}`, "managed by Bridge"},
+		{"inspect", `{"status":"verified"}`, "unknown"},
+		{"preview", `{"status":"preview","subject":{"candidate_ip":"192.0.2.1","port":18767}}`, "192.0.2.1 to TCP port 18767"},
+		{"verify", `{"status":"failed","code":"ufw_execution_failed"}`, "ufw_execution_failed"},
+	} {
+		t.Run(tc.want, func(t *testing.T) {
+			core := clitest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				require.Equal(t, "/api/v1/readiness/firewall", r.URL.Path)
+				_, _ = io.WriteString(w, tc.wire)
+			}))
+			for _, asJSON := range []bool{false, true} {
+				var out bytes.Buffer
+				err := firewallAction(tc.action, false)(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Core: core, Stdout: &out, JSON: asJSON, Schema: firewallArgs(false), Flags: map[string]string{"candidate-ip": "192.0.2.1"}}))
+				require.NoError(t, err)
+				require.Contains(t, out.String(), tc.want)
+				if asJSON {
+					var got struct {
+						Result    []string
+						Action    string
+						Admission firewallResult
+					}
+					require.NoError(t, json.Unmarshal(out.Bytes(), &got))
+					require.NotEmpty(t, got.Result)
+					require.Equal(t, tc.action, got.Action)
+					var want firewallResult
+					require.NoError(t, json.Unmarshal([]byte(tc.wire), &want))
+					require.Equal(t, want, got.Admission)
+				}
+				require.NotContains(t, out.String(), "retry onboarding after verified admission")
+			}
+		})
+	}
+}
+
+func TestJoinCommandShowsOnlyTheVerifiedBoundedRequest(t *testing.T) {
+	const endpoint = "https://studio.example.test"
+	const base = "https://raw.githubusercontent.com/Fork/Vrooli/main/install"
+	for _, tc := range []struct {
+		name, version string
+		stale         bool
+	}{
+		{"matching", "v1.2.3", false}, {"older server", "v1.2.3", true}, {"no release", "", false}, {"edge", "edge", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			core := clitest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/v1/readiness" {
+					_ = json.NewEncoder(w).Encode(readinessResponse{Status: "ready", Endpoint: endpoint, InstallBaseURL: base})
+					return
+				}
+				require.Equal(t, "/api/v1/readiness/join-command", r.URL.Path)
+				require.Equal(t, "v1.2.3", tc.version)
+				var request nodejoin.Request
+				require.NoError(t, json.NewDecoder(r.Body).Decode(&request))
+				require.Equal(t, nodejoin.Request{NodeName: "win-trial", Profile: "minimal", Limit: "look-only", ReleaseVersion: tc.version}, request)
+				request.ControlPlaneURL, request.InstallBaseURL = endpoint, base
+				resolved, err := nodejoin.Resolve(request)
+				require.NoError(t, err)
+				if tc.stale {
+					resolved.Commands.Windows = "UNREVIEWED"
+				}
+				_ = json.NewEncoder(w).Encode(struct {
+					nodejoin.Resolved
+					OS string `json:"os"`
+				}{resolved, "windows"})
+			}))
+			group, err := Register(core, nil)
+			require.NoError(t, err)
+			var out bytes.Buffer
+			err = joinCommand(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Core: core, Stdout: &out, Schema: group.Subcommands[1].Args, Flags: map[string]string{"os": "windows", "profile": "minimal", "name": "win-trial", "limit": "look-only", "release-version": tc.version}}))
+			if tc.stale || tc.version != "v1.2.3" {
+				require.Error(t, err)
+				require.Empty(t, out.String())
+				return
+			}
+			require.NoError(t, err)
+			for _, want := range []string{"Local limit: look-only", "Release: v1.2.3", "/Fork/Vrooli/v1.2.3/install/bridge-node.ps1", "-Limit 'look-only' -NodeName 'win-trial'", "-Profile 'minimal' -Version 'v1.2.3'"} {
+				require.Contains(t, out.String(), want)
+			}
+		})
+	}
 }

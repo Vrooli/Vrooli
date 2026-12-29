@@ -15,7 +15,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -24,8 +23,8 @@ import (
 	"scenario-to-desktop-api/agentmanager"
 	"scenario-to-desktop-api/artifactcustody"
 	"scenario-to-desktop-api/build"
-	"scenario-to-desktop-api/candidateartifact"
 	"scenario-to-desktop-api/bundle"
+	"scenario-to-desktop-api/candidateartifact"
 	"scenario-to-desktop-api/captures"
 	"scenario-to-desktop-api/deploy"
 	"scenario-to-desktop-api/evidence"
@@ -121,10 +120,10 @@ type Server struct {
 	capturesService *captures.Service
 
 	// Smoke test store for video serving
-	smokeTestStore   smoketest.Store
-	smokeTestService smoketest.Service
-	smokeTestCancels smoketest.CancelManager
-	artifactCustody  *artifactcustody.Store
+	smokeTestStore     smoketest.Store
+	smokeTestService   smoketest.Service
+	smokeTestCancels   smoketest.CancelManager
+	artifactCustody    *artifactcustody.Store
 	candidateArtifacts *candidateartifact.Service
 }
 
@@ -213,7 +212,9 @@ func NewServer(port int) *Server {
 	var candidateArtifacts *candidateartifact.Service
 	if artifactCustodyStore != nil {
 		candidateArtifacts, err = candidateartifact.New(candidateartifact.NewS2CClient(), candidateartifact.PinnedUIBuilder{Runner: candidateartifact.ExecCommandRunner{}}, candidateartifact.ExistingBuildOwner{Service: buildService, Store: buildStore}, artifactCustodyStore, filepath.Join(os.TempDir(), "scenario-to-desktop-candidate-workspaces"))
-		if err != nil { logger.Error("pre-review candidate artifact materializer unavailable", "error", err) }
+		if err != nil {
+			logger.Error("pre-review candidate artifact materializer unavailable", "error", err)
+		}
 	}
 
 	// Bundle domain (packager used by pipeline's BundleStage)
@@ -235,6 +236,12 @@ func NewServer(port int) *Server {
 
 	// Generation domain (service used by pipeline stage)
 	generationBuildStore := &generationBuildStoreAdapter{store: buildStore}
+	if candidateArtifacts != nil {
+		candidateArtifacts.WithBundledProject(pipeline.CandidateProject{
+			RepoRoot: vrooliRoot, Builds: generationBuildStore, Preflight: preflightService,
+			ResourceRoot: os.Getenv("VROOLI_RESOURCE_ARTIFACT_ROOT"), ToolRoot: os.Getenv("VROOLI_TOOL_ARTIFACT_ROOT"),
+		})
+	}
 	generationRecordStore := &generationRecordStoreAdapter{store: recordsStore}
 	generationService := generation.NewService(
 		generation.WithVrooliRoot(vrooliRoot),
@@ -455,9 +462,9 @@ func NewServer(port int) *Server {
 		taskSvc: taskSvc,
 
 		// Smoke test store for video serving
-		smokeTestStore:   smokeTestStore,
-		smokeTestService: smokeTestService,
-		smokeTestCancels: cancelManager,
+		smokeTestStore:     smokeTestStore,
+		smokeTestService:   smokeTestService,
+		smokeTestCancels:   cancelManager,
 		candidateArtifacts: candidateArtifacts,
 	}
 	srv.registerDomainHandlers()
@@ -613,11 +620,11 @@ func initValidationMatrixDomain(storePaths *storagepaths.Locator, logger *slog.L
 	profileID := strings.TrimSpace(os.Getenv("DEPLOYMENT_MANAGER_PROFILE_ID"))
 	gitCommit := strings.TrimSpace(os.Getenv("DEPLOYMENT_MANAGER_GIT_COMMIT"))
 	configured := deploymentURL != "" || profileID != "" || gitCommit != ""
-	complete := deploymentURL != "" && profileID != "" && gitCommit != ""
+	complete := deploymentURL != "" && ((profileID == "") == (gitCommit == ""))
 	if configured && !complete {
-		logger.Error("release reporter refused: DEPLOYMENT_MANAGER_URL, DEPLOYMENT_MANAGER_PROFILE_ID, and DEPLOYMENT_MANAGER_GIT_COMMIT must be configured together")
+		logger.Error("release reporter requires DEPLOYMENT_MANAGER_URL and either both or neither of DEPLOYMENT_MANAGER_PROFILE_ID and DEPLOYMENT_MANAGER_GIT_COMMIT")
 	} else if complete {
-		options = append(options, validationmatrix.WithReleaseReporter(validationmatrix.NewDeploymentReporterFromURL(deploymentURL, profileID, gitCommit, nil, validationmatrix.WithDeploymentIdentity("scenario-to-desktop", "scenario-to-desktop", "desktop", runtime.GOOS))))
+		options = append(options, validationmatrix.WithReleaseReporter(validationmatrix.NewDeploymentReporterFromURL(deploymentURL, profileID, gitCommit, nil, validationmatrix.WithDeploymentIdentity("scenario-to-desktop", "scenario-to-desktop", "desktop", ""))))
 	}
 	service := validationmatrix.NewService(store, validationmatrix.Executors{Local: validationMatrixLocalExecutor{smokeService: smokeService, smokeStore: smokeStore, findArtifact: artifactFinder, captures: captureService, desktop: desktopOwner, workflow: workflowExecutor, builder: desktopRampBuilder{finder: artifactFinder}, scenarioRoot: scenarioRoot}, Bridge: bridgeExecutor}, options...)
 	if recovered := service.RecoverStale(); recovered > 0 {

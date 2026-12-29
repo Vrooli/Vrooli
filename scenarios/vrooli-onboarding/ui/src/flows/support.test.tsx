@@ -1,3 +1,4 @@
+import { openedPage } from "../test-utils/openedPage";
 import { forgetKept } from "../hooks/useKept";
 import { isBrowserHere, isWebAddress } from "../lib/support";
 import { SIGN_IN_PAGE } from "../test-utils/fakeSupport";
@@ -7,17 +8,12 @@ afterEach(() => {
   cleanup();
   forgetKept();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
-
-const page = () => {
-  const opened = { opener: window as unknown, location: { replace: vi.fn() }, close: vi.fn() };
-  vi.spyOn(window, "open").mockReturnValue(opened as unknown as Window);
-  return opened;
-};
 
 describe("signing in to the website", () => {
   it("opens the page itself when the browser is on this computer", async () => {
-    const opened = page();
+    const opened = openedPage();
     const { user, library, container } = renderAt("/account");
     expect(await title("Sign in to vrooli.com.")).toBeInTheDocument();
     expect(screen.getByText("Only for what you paid for. Vrooli works without it.")).toBeInTheDocument();
@@ -33,7 +29,7 @@ describe("signing in to the website", () => {
   });
 
   it("shows a code to type on any device", async () => {
-    const opened = page();
+    const opened = openedPage();
     const { user } = renderAt("/account", { code: true });
     await user.click(await button("Sign in"));
     await title("Type this code.");
@@ -45,7 +41,7 @@ describe("signing in to the website", () => {
   });
 
   it("goes on by itself once a person has signed in, and lets them out again", async () => {
-    page();
+    openedPage();
     const { user, library } = renderAt("/account", { signIn: "yes" });
     await user.click(await button("Sign in"));
     await title("You are signed in.");
@@ -56,7 +52,7 @@ describe("signing in to the website", () => {
   });
 
   it.each([["no", "The answer was no."], ["late", "That took too long."]] as const)("says when it did not work: %s", async (signIn, said) => {
-    page();
+    openedPage();
     const { user } = renderAt("/account", { signIn });
     await user.click(await button("Sign in"));
     await title(said);
@@ -87,6 +83,31 @@ describe("signing in to the website", () => {
 });
 
 describe("supporting Vrooli", () => {
+  it.each([true, false])("can recover an existing payment without opening checkout, prices available %s", async (amounts) => {
+    const { user } = renderAt("/support", { signedIn: true, paid: true, amounts });
+    await user.click(await button("Look again"));
+    await title("You support Vrooli.");
+    expect(document.body.textContent).not.toContain("$");
+  });
+
+  it("can confirm a refund without waiting for the daily check", async () => {
+    const { library, user } = renderAt("/support", { supporter: "support" });
+    await title("You support Vrooli.");
+    library.support.supporter = "";
+    await user.click(await button("Look again"));
+    await title("Vrooli is free.");
+  });
+
+  it("checks the signed-in email for a missing payment before opening checkout", async () => {
+    const { user } = renderAt("/support", { signedIn: true, amounts: true });
+    await user.click(await button("Look again"));
+    expect(await screen.findByText("dana@example.com")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Support with/ })).toBeNull();
+    await user.click(await button("Choose again"));
+    expect(await link("Support with $12")).toBeInTheDocument();
+    expect(screen.queryByText("dana@example.com")).toBeNull();
+  });
+
   it("never asks while there is nothing to pay for", async () => {
     const { user } = renderAt("/world");
     await user.click(await button(/Castle/));
@@ -95,6 +116,7 @@ describe("supporting Vrooli", () => {
     cleanup();
     renderAt("/support");
     await title("Vrooli is free.");
+    expect(await link("Sign in")).toHaveAttribute("href", "/account");
     expect(document.body.textContent).not.toContain("$");
   });
 
@@ -128,7 +150,7 @@ describe("supporting Vrooli", () => {
   });
 
   it("asks somebody who paid to sign in, because only then it is known", async () => {
-    page();
+    openedPage();
     const { user } = renderAt("/support", { amounts: true, paid: true, signIn: "yes" });
     fireEvent.click(await link("Support with $12"));
     expect(await screen.findByText(/Sign in with the email you paid with/)).toBeInTheDocument();
@@ -204,6 +226,15 @@ describe("the morning after", () => {
 });
 
 describe("the balloon", () => {
+  it("stops inviting as soon as another app confirms support", async () => {
+    const { client, library } = renderAt("/", { balloon: true });
+    await button(/^A balloon is passing/);
+    await waitFor(() => { expect(library.support.invitations).toHaveLength(1); });
+    library.support.supporter = "support";
+    await client.invalidateQueries({ queryKey: ["support"] });
+    await waitFor(() => { expect(screen.queryByRole("button", { name: /^A balloon/ })).toBeNull(); });
+  });
+
   it("takes the house somewhere for one night, and then is gone", async () => {
     const { user, library } = renderAt("/", { balloon: true });
     const row = await button(/^A balloon is passing/);

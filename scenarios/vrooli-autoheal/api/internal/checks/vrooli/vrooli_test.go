@@ -252,7 +252,7 @@ func TestScenarioCheckCriticality(t *testing.T) {
 }
 
 func TestSupervisionIntentAndAttributionAppearOnEveryTargetResult(t *testing.T) {
-	chain := []coreset.AttributionStep{{Name: "search-hub", Kind: coreset.MemberKindScenario, SupervisionIntent: coreset.IntentTryStart, Source: "core.seed"}}
+	chain := []coreset.AttributionStep{{Name: "search-hub", Kind: coreset.MemberKindScenario, SupervisionIntent: coreset.IntentTryStart, Source: coreset.SourceAlwaysOn}}
 	scenarioExecutor := testutil.NewMockExecutor()
 	scenarioExecutor.Responses["vrooli scenario status search-hub --json"] = testutil.MockResponse{
 		Output: []byte(`{"success":true,"scenario":{"name":"search-hub","status":"stopped","health_status":null}}`),
@@ -269,11 +269,11 @@ func TestSupervisionIntentAndAttributionAppearOnEveryTargetResult(t *testing.T) 
 	if scenarioResult.Details["supervisionIntent"] != coreset.IntentTryStart {
 		t.Fatalf("scenario intent missing from details: %+v", scenarioResult.Details)
 	}
-	if got, ok := scenarioResult.Details["attributionChain"].([]coreset.AttributionStep); !ok || len(got) != 1 || got[0].Source != "core.seed" {
+	if got, ok := scenarioResult.Details["attributionChain"].([]coreset.AttributionStep); !ok || len(got) != 1 || got[0].Source != coreset.SourceAlwaysOn {
 		t.Fatalf("scenario attribution missing from details: %#v", scenarioResult.Details["attributionChain"])
 	}
 
-	resourceChain := []coreset.AttributionStep{{Name: "redis", Kind: coreset.MemberKindResource, SupervisionIntent: coreset.IntentTryStart, Source: "core.seed"}}
+	resourceChain := []coreset.AttributionStep{{Name: "redis", Kind: coreset.MemberKindResource, SupervisionIntent: coreset.IntentTryStart, Source: coreset.SourceAlwaysOn}}
 	resourceExecutor := testutil.NewMockExecutor()
 	resourceExecutor.Responses["vrooli resource status redis --health-only --json"] = testutil.MockResponse{
 		Output: []byte(`{"success":true,"name":"redis","installed":false,"running":false,"status":"not installed"}`),

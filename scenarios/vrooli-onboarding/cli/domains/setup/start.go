@@ -74,7 +74,7 @@ func start(ctx cliapp.RunContext) error {
 
 func startWithReport(ctx cliapp.OperationContext, answer *setupv1.ListWantsResponse) cliapp.ListReport {
 	report := wantsReport(ctx, answer)
-	report.RetrievalHints = []string{name + " start --want <wish>"}
+	report.RetrievalHints = []string{name + " start --want <wish>" + library.TargetFlag(ctx)}
 	return report
 }
 
@@ -105,7 +105,7 @@ func (d *firstDay) found(now *setupv1.GetSetupResponse) {
 		}
 		d.say("%s", strings.TrimSuffix(finding.GetLabel()+": "+detail, ": "))
 	}
-	if text := paragraph(now.GetParagraph(), now.GetRules()); text != "" {
+	if text := library.Paragraph(now.GetParagraph(), now.GetRules()); text != "" {
 		d.say("\n%s", text)
 	}
 }
@@ -158,6 +158,15 @@ func (d *firstDay) choose() error {
 	}
 	byFlag := d.ctx.FlagValues("want")
 	picked := slices.DeleteFunc(slices.Clone(offered.GetWants()), func(want *setupv1.Want) bool { return !slices.Contains(byFlag, want.GetId()) })
+	for _, id := range byFlag {
+		i := slices.IndexFunc(picked, func(want *setupv1.Want) bool { return want.GetId() == id })
+		if i < 0 {
+			return fmt.Errorf("%q is not among the available wishes", id)
+		}
+		if !picked[i].GetAvailable() {
+			return fmt.Errorf("%s. %s", picked[i].GetSentence(), picked[i].GetWhyNot())
+		}
+	}
 	wanted := byFlag
 	for {
 		if len(byFlag) == 0 {
@@ -238,6 +247,10 @@ func (d *firstDay) agree(wanted []string) (*libraryv1.GetChangeResponse, bool, e
 		if len(plan.GetChanges()) == 0 {
 			return nil, true, nil
 		}
+		if err := library.Approval(plan); err != nil {
+			d.say("\n%s", library.NeedApproval)
+			return nil, false, nil
+		}
 		if !strings.EqualFold(d.ask("\nIs this right? (yes/no)"), "yes") {
 			return nil, false, nil
 		}
@@ -259,14 +272,10 @@ func (d *firstDay) agree(wanted []string) (*libraryv1.GetChangeResponse, bool, e
 
 func (d *firstDay) show(plan *libraryv1.PlanChangeResponse) {
 	sentences := make([]string, 0, len(plan.GetChanges()))
-	var download uint64
 	for _, change := range plan.GetChanges() {
 		sentences = append(sentences, change.GetSentence())
-		download += change.GetDownloadBytes()
 	}
-	if download > 0 {
-		sentences = append(sentences, "Download: "+library.Size(download)+".")
-	}
+	sentences = append(sentences, library.Costs(plan)...)
 	if len(sentences) == 0 && len(plan.GetBlockers()) == 0 {
 		sentences = []string{"It is already so. Nothing changes."}
 	}
@@ -315,7 +324,7 @@ func (d *firstDay) finish(apps []app) error {
 		return nil
 	}
 	first := apps[0]
-	address, err := d.open(first.id)
+	opened, err := d.open(first.id)
 	var refused *cliutil.APIError
 	switch {
 	case errors.As(err, &refused):
@@ -324,27 +333,34 @@ func (d *firstDay) finish(apps []app) error {
 		d.say("\n%s does not open yet: %s", first.name, refused.Message)
 	case err != nil:
 		return err
-	case address == "":
-		d.say("\n%s is still starting. To open it: vrooli-onboarding library open %s", first.name, first.id)
+	case opened.GetDesktopWindow():
+		d.say("\nOpen %s in the Vrooli desktop window on this computer.", first.name)
+	case opened.GetUrl() == "":
+		d.say("\n%s is still starting. To open it: vrooli-onboarding library open %s", first.name, library.Quote(first.id)+library.TargetFlag(d.ctx))
 	default:
-		d.say("\n%s is at %s", first.name, address)
+		d.say("\n%s is at %s", first.name, opened.GetUrl())
 	}
 	form, err := library.Ask(d.ctx, getJobFormProcedure, &firstjobv1.GetJobFormRequest{Target: library.Target(d.ctx), AppId: first.id}, &firstjobv1.GetJobFormResponse{})
 	if err != nil {
 		return err
 	}
 	if form.GetJobId() != "" {
-		d.say("Its first job: %s", job.StartLine(form))
+		for _, blocker := range form.GetBlockers() {
+			d.say("First job: %s", blocker)
+		}
+		if line := job.StartLine(form); line != "" {
+			d.say("Its first job: %s", line+library.TargetFlag(d.ctx))
+		}
 	}
 	return d.missingKeys(apps)
 }
 
 // open asks for the address of an app, and waits a little for one that starts.
-func (d *firstDay) open(id string) (string, error) {
+func (d *firstDay) open(id string) (*libraryv1.OpenAppResponse, error) {
 	for try := 1; ; try++ {
 		answer, err := library.Ask(d.ctx, openAppProcedure, &libraryv1.OpenAppRequest{Target: library.Target(d.ctx), AppId: id}, &libraryv1.OpenAppResponse{})
-		if err != nil || answer.GetUrl() != "" || answer.GetState() != libraryv1.AppState_APP_STATE_STARTING || try == openTries {
-			return answer.GetUrl(), err
+		if err != nil || answer.GetDesktopWindow() || answer.GetUrl() != "" || answer.GetState() != libraryv1.AppState_APP_STATE_STARTING || try == openTries {
+			return answer, err
 		}
 		time.Sleep(lookAgain)
 	}
@@ -367,9 +383,15 @@ func (d *firstDay) missingKeys(apps []app) error {
 			continue
 		}
 		if here == "" {
-			if here, err = d.open(thisApp); err != nil {
+			opened, err := d.open(thisApp)
+			if err != nil {
 				return err
 			}
+			if opened.GetDesktopWindow() || opened.GetUrl() == "" {
+				d.say("%s needs a key: %s. Open Keys in Vrooli on this computer.", apps[at].name, key.GetName())
+				continue
+			}
+			here = opened.GetUrl()
 		}
 		d.say("%s needs a key: %s. Give it at %s", apps[at].name, key.GetName(), strings.TrimRight(here, "/")+keys.Page(key))
 	}

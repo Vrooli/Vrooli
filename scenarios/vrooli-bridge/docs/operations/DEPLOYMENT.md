@@ -214,7 +214,7 @@ Two sanctioned entry surfaces exist:
   [`../../bootstrap/README.md`](../../bootstrap/README.md).
 
 The one-shot path never pulls a GitHub release: working-tree mode cross-builds
-from the shipped local tree, and pinned mode cross-builds from a clean temporary
+from the copy of the local tree that it sends, and pinned mode cross-builds from a clean temporary
 worktree at the resolved commit when that commit is available in the
 control-plane checkout. Linux and Windows can therefore reach ONLINE from the
 transferred bootstrap bundle without building on the node; Darwin is the

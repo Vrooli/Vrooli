@@ -18,6 +18,7 @@ import (
 
 	"github.com/vrooli/vrooli/internal/appinstall"
 	"github.com/vrooli/vrooli/internal/controlplane"
+	"github.com/vrooli/vrooli/internal/operatorstate"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/house"
 	"google.golang.org/protobuf/proto"
@@ -38,11 +39,17 @@ const (
 
 // Config is everything the library reads from.
 type Config struct {
-	Files   *Files
-	Control ControlPlane
-	House   House
-	Meter   Meter
-	Offers  Offers
+	Files *Files
+	// Desktop is the per-user supervisor for verified, on-demand packages.
+	Desktop appinstall.Runtime
+	// Describe reads a selected release's signed requirements, never its archive.
+	Describe func(context.Context, string, string, uint64) ([]byte, error)
+	// A standalone catalog has local settings in place of a source registry.
+	Control  ControlPlane
+	Settings func(context.Context) (operatorstate.Document, error)
+	House    House
+	Meter    Meter
+	Offers   Offers
 	// AskSite fetches a new list from the site. It may be nil.
 	AskSite func(context.Context) error
 	// Questions are the open questions of this computer, and Elsewhere those of the
@@ -50,9 +57,16 @@ type Config struct {
 	Questions func() ([]Question, error)
 	Elsewhere func() []Asking
 	// Here reports whether a command can be run on this computer. Nil looks for it.
-	Here     func(command string) bool
-	Computer func() Computer
-	Now      func() time.Time
+	Here         func(command string) bool
+	Computer     func() Computer
+	Now          func() time.Time
+	Installation InstallationRoots
+}
+
+// InstallationRoots are the resolved locations onboarding itself uses.
+type InstallationRoots struct {
+	StateRoot string
+	Source    string
 }
 
 // Computer is what a computer calls itself. ID is the one Vrooli Bridge gave it
@@ -67,7 +81,11 @@ type Library struct {
 	last *look
 	next *looking
 	// asked is when the site was last asked for its list.
-	asked time.Time
+	asked        time.Time
+	checking     chan struct{}
+	retried      time.Time
+	checkFailed  bool
+	descriptions map[descriptionKey]*description
 	// troubled remembers since when a trouble is there, if we saw it begin.
 	troubled map[string]time.Time
 }
@@ -80,15 +98,17 @@ type looking struct {
 
 // look is the whole library at one moment. Nothing changes in it once it is made.
 type look struct {
-	at       time.Time
-	revision string
-	files    shelfOfFiles
-	site     appinstall.SiteStatus
-	offers   map[string]appinstall.App
+	at        time.Time
+	revision  string
+	files     shelfOfFiles
+	site      appinstall.SiteStatus
+	offers    map[string]appinstall.App
+	withdrawn []string
 	// kept are the copies of what was made with an app, also with one that is gone.
-	kept    map[string][]appinstall.DataCopy
-	control map[string]controlplane.App
-	house   house.View
+	kept     map[string][]appinstall.DataCopy
+	retained map[string]uint64
+	control  map[string]controlplane.App
+	house    house.View
 
 	// apps holds every app, sorted by name. byID holds the same ones.
 	apps      []*libraryv1.App
@@ -155,6 +175,10 @@ func (l *Library) take(ctx context.Context, next *looking) {
 func (l *Library) Forget() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.forget()
+}
+
+func (l *Library) forget() {
 	l.next = nil
 	if l.last != nil {
 		stale := *l.last
@@ -163,24 +187,58 @@ func (l *Library) Forget() {
 	}
 }
 
-// askSite gets a new list in the background. The answer that is being given does
-// not wait for it; whoever is watching hears about it.
-func (l *Library) askSite() {
+// askSite starts one bounded check. An explicit retry joins an in-flight
+// request and waits for its result instead of just rereading the same file.
+func (l *Library) askSite(ctx context.Context, retry bool) error {
+	l.mu.Lock()
+	if l.AskSite == nil {
+		l.mu.Unlock()
+		return nil
+	}
+	now := l.Now()
+	due := now.Sub(l.asked) >= askEvery
+	if retry {
+		due = now.Sub(l.retried) >= time.Second
+	}
+	if l.checking == nil && due {
+		l.asked = now
+		l.checking = make(chan struct{})
+		go l.refresh(l.checking)
+	}
+	wait := l.checking
+	if retry && wait != nil {
+		l.retried = now
+	}
+	l.mu.Unlock()
+	if !retry || wait == nil {
+		return nil
+	}
+	select {
+	case <-wait:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (l *Library) refresh(done chan struct{}) {
+	ctx, cancel := context.WithTimeout(context.Background(), askTimeout)
+	defer cancel()
+	err := l.AskSite(ctx)
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.AskSite == nil || l.Now().Sub(l.asked) < askEvery {
-		return
-	}
-	l.asked = l.Now()
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), askTimeout)
-		defer cancel()
-		if err := l.AskSite(ctx); err != nil {
-			slog.Default().Warn("the site was not asked for its list", "error", err)
-			return
-		}
-		l.Forget()
-	}()
+	l.checkFailed = err != nil
+	l.checking = nil
+	l.forget()
+	close(done)
+}
+
+func (l *Library) stampSite(status *libraryv1.SiteStatus) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	status.Refreshing = l.checking != nil
+	status.Desktop = l.Files.Bundled
+	status.CanRefresh = l.AskSite != nil
 }
 
 func (l *Library) compose(ctx context.Context) (*look, error) {
@@ -189,13 +247,23 @@ func (l *Library) compose(ctx context.Context) (*look, error) {
 	var running []controlplane.App
 	var engines []controlplane.Engine
 	var offered appinstall.Library
-	errs := make([]error, 4)
-	for index, read := range []func() error{
+	var settings operatorstate.Document
+	reads := []func() error{
 		func() (err error) { now.files, err = l.Files.read(); return },
-		func() (err error) { running, err = l.Control.Apps(ctx); return },
-		func() (err error) { engines, err = l.Control.Engines(ctx); return },
 		func() error { offered = l.offered(ctx); return nil },
-	} {
+	}
+	if l.Control != nil {
+		reads = append(reads,
+			func() (err error) { running, err = l.Control.Apps(ctx); return },
+			func() (err error) { engines, err = l.Control.Engines(ctx); return },
+		)
+	} else if l.Settings != nil {
+		reads = append(reads, func() (err error) { settings, err = l.Settings(ctx); return })
+	} else {
+		return nil, ErrNoControl
+	}
+	errs := make([]error, len(reads))
+	for index, read := range reads {
 		wait.Go(func() { errs[index] = read() })
 	}
 	wait.Wait()
@@ -204,10 +272,25 @@ func (l *Library) compose(ctx context.Context) (*look, error) {
 			return nil, err
 		}
 	}
-	for _, app := range running {
-		now.control[app.ID] = app
+	if l.Control == nil {
+		// A manifest and saved mode establish intent, never live health.
+		for id, record := range now.files.apps {
+			now.control[id] = controlplane.App{
+				ID: id, Locked: record.locked, Mode: settings.EffectiveMode(id, record.locked),
+				State: controlplane.StateUnknown,
+			}
+		}
+		for id := range now.files.engines {
+			engines = append(engines, controlplane.Engine{ID: id, State: controlplane.StateUnknown})
+		}
+	} else {
+		for _, app := range running {
+			now.control[app.ID] = app
+		}
 	}
 	now.site, now.kept = offered.Site, offered.KeptData
+	now.withdrawn = offered.Withdrawn
+	now.retained = offered.RetainedBytes
 	for _, app := range offered.Apps {
 		now.offers[app.ID] = app
 	}
@@ -216,7 +299,12 @@ func (l *Library) compose(ctx context.Context) (*look, error) {
 	if now.house, err = l.House.Get(ctx); err != nil {
 		return nil, err
 	}
-	now.merge()
+	now.merge(l.Files.Bundled)
+	if l.Files.Bundled {
+		for _, app := range now.apps {
+			app.Eligibility = l.desktopEligibility(ctx, now, app, now.offers[app.Id])
+		}
+	}
 	if err := l.settle(ctx, now); err != nil {
 		return nil, err
 	}
@@ -225,7 +313,7 @@ func (l *Library) compose(ctx context.Context) (*look, error) {
 	now.addParts(engines)
 	now.addToolbox(l.Here)
 	now.blame()
-	now.attention = now.whatNeedsAPerson()
+	now.attention = now.whatNeedsAPerson(engines)
 	l.askPerson(now)
 	l.stampTrouble(now)
 	now.revision = now.fingerprint()
@@ -245,6 +333,17 @@ func (l *Library) offered(ctx context.Context) appinstall.Library {
 	if err != nil {
 		slog.Default().Warn("the kept list of the site was not read", "error", err)
 		return appinstall.Library{Site: appinstall.SiteStatus{RefusedReason: "The list we kept from vrooli.com cannot be read."}}
+	}
+	// A failed refresh can leave yesterday's reachable status on disk.
+	// Eligibility, revisions and the visible notice must use the same facts.
+	l.mu.Lock()
+	failed := l.checkFailed
+	l.mu.Unlock()
+	if failed {
+		offered.Site.Reachable = false
+		if offered.Site.RefusedReason == "" {
+			offered.Site.RefusedReason = "The app list could not be refreshed on this computer. Try again or check storage."
+		}
 	}
 	return offered
 }
@@ -325,7 +424,10 @@ func (now *look) fingerprint() string {
 			_, _ = fmt.Fprintln(hash, id, copied.ID)
 		}
 	}
-	_, _ = fmt.Fprintln(hash, now.site.Reachable, now.site.ListedAt.Unix(), now.site.RefusedReason, now.house.Size)
+	for _, id := range sortedKeys(now.retained) {
+		_, _ = fmt.Fprintln(hash, "retained", id, now.retained[id])
+	}
+	_, _ = fmt.Fprintln(hash, now.site.Reachable, now.site.ListedAt.Unix(), now.site.RefusedReason, now.site.Sequence, now.site.Fresh, now.house.Size)
 	return hex.EncodeToString(hash.Sum(nil))[:16]
 }
 

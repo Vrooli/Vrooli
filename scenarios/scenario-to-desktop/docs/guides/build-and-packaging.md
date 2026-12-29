@@ -430,3 +430,30 @@ configured source-build fallback, shared UI, or unsupported service state; they
 do not claim that an unselected target was built. The matrix covers service
 binaries and the desktop runtime. Resource payload compatibility remains
 reported by the separate resource deployment plan.
+
+## Web Console release candidates
+
+The stable Linux x64 route builds a bundled AppImage. The historical
+`web-console/staging` profile remains a staging archive and cannot select
+this route. The website’s external-server desktop entry is specific to
+Landing Page Business Suite.
+
+1. Select a source commit that includes Web Console’s UI lock and
+   `ui/desktop/electron-lock.json`. This second file is the npm lock for
+   the generated Electron wrapper. Refresh it when the template dependency
+   set changes, then review and commit the new lock with the app source.
+2. Prepare the immutable Scenario to Cloud source release at that commit.
+   The desktop builder checks the source archive digest and obtains the
+   runtime and embedded peer sources from a separate checkout at the exact
+   revision. The UI package, locks and service declaration must agree.
+3. Supply required production release directories through
+   `VROOLI_RESOURCE_ARTIFACT_ROOT` and `VROOLI_TOOL_ARTIFACT_ROOT` on the
+   builder. These paths select inputs only. Production verification still
+   checks the resource plan and signatures. Keep the Deployment Manager
+   manifest exporter aligned with the candidate revision and renderer.
+4. The builder resolves resources, packages services, runs preflight and
+   generates a fresh wrapper. A missing peer, stale renderer or incompatible
+   lock stops preparation. The candidate owner signs the resulting AppImage
+   with the reviewed managed Linux key and retains the exact bytes and
+   detached signature in custody. A retry of the same intent reuses that
+   object. Publication remains a separate release decision.

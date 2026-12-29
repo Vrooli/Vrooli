@@ -9,9 +9,9 @@ metadata:
   tags: ["onboarding","setup","install","apps","library","put-away","always-on","new-machine","first-run","first-job","undo","recovery"]
   icon: "rocket"
   status: "active"
-  revision: 2
+  revision: 3
   createdAt: "2026-09-04T00:00:00Z"
-  updatedAt: "2026-12-25T00:00:00Z"
+  updatedAt: "2026-12-28T00:00:00Z"
   requires:
     scenarios: ["vrooli-onboarding"]
     commands: ["vrooli-onboarding library", "vrooli-onboarding setup", "vrooli-onboarding job"]
@@ -25,6 +25,7 @@ People see it as Cepheus. It holds the one list of apps and shared parts on a co
 | Question | Command |
 |---|---|
 | What needs the person? What is on? | `vrooli-onboarding library overview` |
+| Where does onboarding keep its state? | `vrooli-onboarding library overview --json` (`installation.state_root`, `installation.source`) |
 | Is there an app for this? What is here? | `vrooli-onboarding library list` |
 | What does this app use, and who needs it? | `vrooli-onboarding library show <app>` |
 | Which shared parts are there, and who uses them? | `vrooli-onboarding library parts` |

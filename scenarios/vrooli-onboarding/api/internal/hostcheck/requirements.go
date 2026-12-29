@@ -65,15 +65,15 @@ func List(ctx context.Context, _ string) ([]hostdomain.Requirement, []hostdomain
 	if err != nil {
 		return nil, nil, err
 	}
-	models, err := installation.Apps()
+	models, err := installation.AppsFor(root, state)
 	if err != nil {
 		return nil, nil, err
 	}
-	hostModels, err := installation.AppsThatStart(root, models, state)
+	closure, err := installation.ClosureOf(root, models, state)
 	if err != nil {
 		return nil, nil, err
 	}
-	response, err := For(root, state, hostModels)
+	response, err := For(root, state, closure)
 	if err != nil {
 		return nil, nil, err
 	}

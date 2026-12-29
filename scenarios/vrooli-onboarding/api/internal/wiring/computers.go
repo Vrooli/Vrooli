@@ -42,7 +42,7 @@ type Carrier interface {
 var (
 	OpenCarrier = func() Carrier { return doors.Whole() }
 	OpenBridge  = func(reach *nodereach.Client) computers.Bridge {
-		return neighbours.Bridge{Reach: reach, Asks: asksElsewhere(), Arrives: func() (string, error) { return OpenCarrier().ArrivedDir() }}
+		return neighbours.Bridge{Reach: reach, Asks: asksElsewhere(), JoinRelease: installation.JoinRelease, Arrives: func() (string, error) { return OpenCarrier().ArrivedDir() }}
 	}
 )
 

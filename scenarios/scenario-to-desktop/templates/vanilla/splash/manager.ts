@@ -277,8 +277,7 @@ export class SplashWindowManager implements ISplashWindowManager {
     /**
      * Close the splash window gracefully.
      *
-     * Uses destroy() instead of close() to ensure immediate closure
-     * and prevent race conditions with error dialogs.
+     * Only call after any native recovery dialog has resolved.
      *
      * @returns Result of the close operation
      */
@@ -295,8 +294,7 @@ export class SplashWindowManager implements ISplashWindowManager {
         try {
             this.log("Closing splash window...");
 
-            // Use destroy() for immediate, guaranteed closure
-            // This prevents race conditions where close() might be deferred
+            // Startup UI never needs to prompt for unsaved input.
             this.window.destroy();
 
             // Small delay to ensure the window is fully destroyed
@@ -324,6 +322,10 @@ export class SplashWindowManager implements ISplashWindowManager {
         return this.window !== null &&
             !this.window.isDestroyed() &&
             this.window.isVisible();
+    }
+
+    getDialogOwner(): BrowserWindow | null {
+        return this.isVisible() ? this.window : null;
     }
 
     /**

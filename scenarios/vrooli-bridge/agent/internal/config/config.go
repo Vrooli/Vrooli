@@ -25,6 +25,11 @@ const defaultHeartbeatInterval = 15 * time.Second
 
 // Config is the fully-resolved agent configuration.
 type Config struct {
+	// ManagedConnection carries the signed installation's look-only limit
+	// through service rendering, restart and channel admission.
+	ManagedConnection   bool
+	ApprovedAgentSHA256 string
+
 	// ControlPlaneURL is the base URL the agent dials out to. Required before
 	// the agent can hold a channel; empty is valid for the Phase 0 skeleton
 	// (the agent reports "no control plane configured" and exits).
@@ -167,37 +172,48 @@ func (c Config) Paired() bool {
 // the process environment. It is pure with respect to its inputs except for
 // resolving the OS state directory, which it creates if missing.
 func Load(args []string) (Config, error) {
+	// Decide the source of defaults before looking up any variable. A
+	// registered managed task uses only the reviewed arguments.
+	lookup := environment(os.LookupEnv)
+	digest, managed := "", false
+	if len(args) > 0 {
+		if value, ok := strings.CutPrefix(args[0], nodestate.ManagedConnectionPrefix); ok {
+			managed, digest = true, value
+			args = args[1:]
+			lookup = func(string) (string, bool) { return "", false }
+		}
+	}
 	fs := flag.NewFlagSet(nodestate.AgentServiceName, flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 
 	var (
-		controlPlaneURL  = fs.String("control-plane-url", envOr("BRIDGE_CONTROL_PLANE_URL", ""), "Base URL of the control plane to dial out to")
-		nodeID           = fs.String("node-id", envOr("BRIDGE_NODE_ID", ""), "Durable node identity assigned at registration")
-		stateDirFlag     = fs.String("state-dir", envOr("BRIDGE_AGENT_STATE_DIR", ""), "Directory for agent credential/state material")
-		heartbeat        = fs.Duration("heartbeat-interval", envDurationOr("BRIDGE_HEARTBEAT_INTERVAL", defaultHeartbeatInterval), "Interval between heartbeats once connected")
-		capabilities     = fs.String("capabilities", envOr("BRIDGE_CAPABILITIES", ""), "Comma-separated verb-namespace allowlist the node advertises")
-		workDir          = fs.String("work-dir", envOr("BRIDGE_WORK_DIR", ""), "Directory the runner executes jobs in (default: current working directory)")
-		vrooliBin        = fs.String("vrooli-bin", envOr("BRIDGE_VROOLI_BIN", "vrooli"), "Path/name of the local vrooli CLI the runner shells to as an argv")
+		controlPlaneURL  = fs.String("control-plane-url", lookup.envOr("BRIDGE_CONTROL_PLANE_URL", ""), "Base URL of the control plane to dial out to")
+		nodeID           = fs.String("node-id", lookup.envOr("BRIDGE_NODE_ID", ""), "Durable node identity assigned at registration")
+		stateDirFlag     = fs.String("state-dir", lookup.envOr("BRIDGE_AGENT_STATE_DIR", ""), "Directory for agent credential/state material")
+		heartbeat        = fs.Duration("heartbeat-interval", lookup.envDurationOr("BRIDGE_HEARTBEAT_INTERVAL", defaultHeartbeatInterval), "Interval between heartbeats once connected")
+		capabilities     = fs.String("capabilities", lookup.envOr("BRIDGE_CAPABILITIES", ""), "Comma-separated verb-namespace allowlist the node advertises")
+		workDir          = fs.String("work-dir", lookup.envOr("BRIDGE_WORK_DIR", ""), "Directory the runner executes jobs in (default: current working directory)")
+		vrooliBin        = fs.String("vrooli-bin", lookup.envOr("BRIDGE_VROOLI_BIN", "vrooli"), "Path/name of the local vrooli CLI the runner shells to as an argv")
 		findControlPlane = fs.Bool("find-control-plane", false, "Print the address of a Bridge found on the local network and exit")
 		printPublicKey   = fs.Bool("print-public-key", false, "Load-or-generate the node keypair, print its base64 public key, and exit (bootstrap helper)")
-		pairRequest      = fs.Bool("pair-request", envBoolOr("BRIDGE_PAIR_REQUEST", false), "Submit a no-code pairing request, print its approval details, persist identity on approval, and exit")
-		nodeName         = fs.String("node-name", envOr("BRIDGE_NODE_NAME", ""), "Fleet label for pairing requests (default: OS hostname)")
-		nodeEndpoint     = fs.String("node-endpoint", envOr("BRIDGE_NODE_ENDPOINT", ""), "Reachable address hint reported in pairing requests (default: inferred local IP toward the control plane)")
+		pairRequest      = fs.Bool("pair-request", lookup.envBoolOr("BRIDGE_PAIR_REQUEST", false), "Submit a no-code pairing request, print its approval details, persist identity on approval, and exit")
+		nodeName         = fs.String("node-name", lookup.envOr("BRIDGE_NODE_NAME", ""), "Fleet label for pairing requests (default: OS hostname)")
+		nodeEndpoint     = fs.String("node-endpoint", lookup.envOr("BRIDGE_NODE_ENDPOINT", ""), "Reachable address hint reported in pairing requests (default: inferred local IP toward the control plane)")
 		printServiceUnit = fs.Bool("print-service-unit", false, "Render this binary's platform-native background-service unit and exit (bootstrap helper)")
-		serviceUser      = fs.String("service-user", envOr("BRIDGE_SERVICE_USER", ""), "OS principal the rendered service runs as (with --print-service-unit)")
-		discover         = fs.Bool("discover", envBoolOr("BRIDGE_DISCOVER", true), "Try mDNS LAN auto-discovery of the control plane when no --control-plane-url is set (manual URL stays the cross-network default)")
-		provisionHelper  = fs.Bool("provision-helper", envBoolOr("BRIDGE_PROVISION_HELPER", false), "Run the privileged provisioning IPC helper instead of the node agent")
-		provisionSocket  = fs.String("provision-socket", envOr("BRIDGE_PROVISION_SOCKET", ""), "Local IPC socket shared by the runner and provisioning helper")
-		clientUID        = fs.Int("provision-client-uid", envIntOr("BRIDGE_PROVISION_CLIENT_UID", -1), "Unix uid permitted to call the provisioning helper")
-		clientPrincipal  = fs.String("provision-client-user", envOr("BRIDGE_PROVISION_CLIENT_USER", ""), "Windows account permitted to call the provisioning helper named pipe")
-		helperUID        = fs.Int("provision-helper-uid", envIntOr("BRIDGE_PROVISION_HELPER_UID", -1), "Unix uid expected for the provisioning helper")
-		clientHome       = fs.String("provision-client-home", envOr("BRIDGE_PROVISION_CLIENT_HOME", ""), "Home directory of the runner principal for privileged child commands")
-		systemService    = fs.Bool("system-service", envBoolOr("BRIDGE_SYSTEM_SERVICE", false), "Install a machine-wide native service (privileged helper only)")
+		serviceUser      = fs.String("service-user", lookup.envOr("BRIDGE_SERVICE_USER", ""), "OS principal the rendered service runs as (with --print-service-unit)")
+		discover         = fs.Bool("discover", lookup.envBoolOr("BRIDGE_DISCOVER", !managed), "Try mDNS LAN auto-discovery of the control plane when no --control-plane-url is set (manual URL stays the cross-network default)")
+		provisionHelper  = fs.Bool("provision-helper", lookup.envBoolOr("BRIDGE_PROVISION_HELPER", false), "Run the privileged provisioning IPC helper instead of the node agent")
+		provisionSocket  = fs.String("provision-socket", lookup.envOr("BRIDGE_PROVISION_SOCKET", ""), "Local IPC socket shared by the runner and provisioning helper")
+		clientUID        = fs.Int("provision-client-uid", lookup.envIntOr("BRIDGE_PROVISION_CLIENT_UID", -1), "Unix uid permitted to call the provisioning helper")
+		clientPrincipal  = fs.String("provision-client-user", lookup.envOr("BRIDGE_PROVISION_CLIENT_USER", ""), "Windows account permitted to call the provisioning helper named pipe")
+		helperUID        = fs.Int("provision-helper-uid", lookup.envIntOr("BRIDGE_PROVISION_HELPER_UID", -1), "Unix uid expected for the provisioning helper")
+		clientHome       = fs.String("provision-client-home", lookup.envOr("BRIDGE_PROVISION_CLIENT_HOME", ""), "Home directory of the runner principal for privileged child commands")
+		systemService    = fs.Bool("system-service", lookup.envBoolOr("BRIDGE_SYSTEM_SERVICE", false), "Install a machine-wide native service (privileged helper only)")
 		cleanupStdin     = fs.Bool("cleanup-stdin", false, "Run one typed cleanup command from protobuf JSON on stdin")
 		desktopCompanion = fs.Bool("desktop-companion", false, "allow signed desktop requests on the private local companion only")
-		desktopSocket    = fs.String("desktop-owner-socket", envOr("BRIDGE_DESKTOP_OWNER_SOCKET", ""), "Explicit local device-control desktop owner Unix socket")
-		deviceSyncURL    = fs.String("device-sync-url", envOr("BRIDGE_DEVICE_SYNC_URL", ""), "Device Sync Hub API base used for target artifact placement")
-		deviceSyncToken  = fs.String("device-sync-token", envOr("BRIDGE_DEVICE_SYNC_DEVICE_TOKEN", ""), "Target node's Device Sync Hub device token")
+		desktopSocket    = fs.String("desktop-owner-socket", lookup.envOr("BRIDGE_DESKTOP_OWNER_SOCKET", ""), "Explicit local device-control desktop owner Unix socket")
+		deviceSyncURL    = fs.String("device-sync-url", lookup.envOr("BRIDGE_DEVICE_SYNC_URL", ""), "Device Sync Hub API base used for target artifact placement")
+		deviceSyncToken  = fs.String("device-sync-token", lookup.envOr("BRIDGE_DEVICE_SYNC_DEVICE_TOKEN", ""), "Target node's Device Sync Hub device token")
 	)
 
 	// Older service files carry this flag. It means nothing any more: a
@@ -209,7 +225,11 @@ func Load(args []string) (Config, error) {
 	}
 
 	stateDir := strings.TrimSpace(*stateDirFlag)
-	if stateDir == "" {
+	if managed {
+		if err := checkManagedArguments(fs, digest, stateDir); err != nil {
+			return Config{}, err
+		}
+	} else if stateDir == "" {
 		resolved, err := platform.StateDir()
 		if err != nil {
 			return Config{}, fmt.Errorf("resolve agent state dir: %w", err)
@@ -243,7 +263,8 @@ func Load(args []string) (Config, error) {
 		return Config{}, errors.New("--system-service is reserved for --provision-helper")
 	}
 
-	return Config{
+	resolved := Config{
+		ManagedConnection: managed, ApprovedAgentSHA256: digest,
 		ControlPlaneURL:          strings.TrimSpace(*controlPlaneURL),
 		NodeID:                   resolvedNodeID,
 		StateDir:                 stateDir,
@@ -273,7 +294,13 @@ func Load(args []string) (Config, error) {
 		DesktopCompanion:         *desktopCompanion,
 		DeviceSyncURL:            strings.TrimRight(strings.TrimSpace(*deviceSyncURL), "/"),
 		DeviceSyncToken:          strings.TrimSpace(*deviceSyncToken),
-	}, nil
+	}
+	if managed {
+		if err := resolved.checkManagedInstallation(); err != nil {
+			return Config{}, err
+		}
+	}
+	return resolved, nil
 }
 
 func splitCapabilities(raw string) []string {
@@ -293,8 +320,10 @@ func splitCapabilities(raw string) []string {
 	return out
 }
 
-func envOr(key, fallback string) string {
-	if v, ok := os.LookupEnv(key); ok {
+type environment func(string) (string, bool)
+
+func (lookup environment) envOr(key, fallback string) string {
+	if v, ok := lookup(key); ok {
 		return v
 	}
 	return fallback
@@ -303,8 +332,8 @@ func envOr(key, fallback string) string {
 // envBoolOr reads a boolean env var (1/t/T/TRUE/true/0/f/false/…) falling back
 // to fallback when unset, empty, or unparseable. It mirrors flag's own bool
 // parsing so --discover and BRIDGE_DISCOVER accept the same spellings.
-func envBoolOr(key string, fallback bool) bool {
-	v, ok := os.LookupEnv(key)
+func (lookup environment) envBoolOr(key string, fallback bool) bool {
+	v, ok := lookup(key)
 	if !ok || strings.TrimSpace(v) == "" {
 		return fallback
 	}
@@ -315,8 +344,8 @@ func envBoolOr(key string, fallback bool) bool {
 	return b
 }
 
-func envDurationOr(key string, fallback time.Duration) time.Duration {
-	v, ok := os.LookupEnv(key)
+func (lookup environment) envDurationOr(key string, fallback time.Duration) time.Duration {
+	v, ok := lookup(key)
 	if !ok || strings.TrimSpace(v) == "" {
 		return fallback
 	}
@@ -327,8 +356,8 @@ func envDurationOr(key string, fallback time.Duration) time.Duration {
 	return d
 }
 
-func envIntOr(key string, fallback int) int {
-	v, ok := os.LookupEnv(key)
+func (lookup environment) envIntOr(key string, fallback int) int {
+	v, ok := lookup(key)
 	if !ok || strings.TrimSpace(v) == "" {
 		return fallback
 	}

@@ -8,8 +8,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/identity"
+	pipelinev1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline"
 	"scenario-to-desktop-api/bundle"
 	"scenario-to-desktop-api/generation"
 )
@@ -52,7 +54,7 @@ func TestPrivateInstallerUsesSameDirectoryAsBundle(t *testing.T) {
 		if err := os.WriteFile(path, []byte("test installer"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if privateInstallerDigest(id, cfg, map[string]string{target: path}) == "" {
+		if got, _ := privateInstallerDigest(id, cfg, map[string]string{target: path}); got == "" {
 			t.Fatalf("no digest for %s under the actual bundle root", strategy)
 		}
 	}
@@ -75,7 +77,7 @@ func TestPrivateInstallerBindsExactStagedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := map[string]string{target: path}
-	digest := privateInstallerDigest(id, cfg, files)
+	digest, _ := privateInstallerDigest(id, cfg, files)
 	if digest != fmt.Sprintf("%x", sha256.Sum256(body)) {
 		t.Fatalf("invalid build digest: %s", digest)
 	}
@@ -139,5 +141,39 @@ func TestOnlyPrivateBuildsUseStagedLocalResources(t *testing.T) {
 	defaultPrivateResources(config)
 	if config.ResourceArtifactRoot != "custom" {
 		t.Fatal("replaced explicit resources")
+	}
+}
+
+func TestPrivateInstallerPerPlatformFileTypesAndDigest(t *testing.T) {
+	t.Setenv("VROOLI_STORAGE_ROOT", t.TempDir())
+	t.Setenv("VROOLI_STORAGE_NAMESPACE", "")
+	t.Setenv("VROOLI_SCENARIO", "")
+	const id = "02c9f343-4fb2-4a30-95d1-499414df4547"
+	for target, ext := range map[string]string{"windows-amd64": ".exe", "macos-arm64": ".dmg", "linux-amd64": ".AppImage"} {
+		cfg := &PipelineConfig{ScenarioName: "demo", LocationMode: "staging", ArtifactTrustMode: "development-local", Platforms: []string{target}}
+		_, dir := resolvePipelineOutputPaths(cfg, "/scenarios/demo", id, "")
+		path := filepath.Join(dir, "dist-electron", "demo"+ext)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("installer"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		digest, size := privateInstallerDigest(id, cfg, map[string]string{target: path})
+		if digest == "" {
+			t.Fatalf("%s installer unavailable", target)
+		}
+		if err := os.Rename(path, path+".txt"); err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := privateInstallerDigest(id, cfg, map[string]string{target: path + ".txt"}); got != "" {
+			t.Fatal("non-installer exposed")
+		}
+		status := &Status{PipelineID: id, Config: cfg, ScenarioName: "demo", Status: StatusCompleted, InstallerSHA256: digest, InstallerBytes: size}
+		owner := NewConnectService(NewHandler(WithOrchestrator(&mockOrchestrator{getResult: status, getFound: true})))
+		reply, err := owner.Get(t.Context(), connect.NewRequest(&pipelinev1.PipelineGetRequest{PipelineId: id}))
+		if err != nil || reply.Header().Get("X-Vrooli-Artifact-SHA256") != digest || reply.Header().Get("X-Vrooli-Artifact-Bytes") != "9" {
+			t.Fatalf("missing recorded digest for %s: %v", target, err)
+		}
 	}
 }

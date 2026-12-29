@@ -29,6 +29,8 @@ var (
 	ErrNotFound = errors.New("there is no app with that name in the library")
 	// ErrPage is returned for a page token this library did not give out.
 	ErrPage = errors.New("ask for the first page again")
+	// ErrNoControl means this copy can inspect its catalog but cannot start apps.
+	ErrNoControl = errors.New("this copy of Vrooli cannot start other apps")
 )
 
 // ThisComputer says which computer an answer came from.
@@ -43,7 +45,8 @@ func (l *Library) Overview(ctx context.Context) (*libraryv1.GetOverviewResponse,
 	if err != nil {
 		return nil, err
 	}
-	answer := &libraryv1.GetOverviewResponse{Computer: l.ThisComputer(), Revision: now.revision, Attention: now.attention, Recent: now.recent(), Memory: now.memory}
+	answer := &libraryv1.GetOverviewResponse{Computer: l.ThisComputer(), Revision: now.revision, Attention: now.attention, Recent: now.recent(), Memory: now.memory,
+		Installation: &libraryv1.InstallationRoots{StateRoot: l.Installation.StateRoot, Source: l.Installation.Source}}
 	for _, room := range now.house.Rooms {
 		app := now.byID[room.ID]
 		if app == nil {
@@ -51,7 +54,7 @@ func (l *Library) Overview(ctx context.Context) (*libraryv1.GetOverviewResponse,
 		}
 		answer.Rooms = append(answer.Rooms, app)
 		switch app.State {
-		case libraryv1.AppState_APP_STATE_ON, libraryv1.AppState_APP_STATE_STARTING:
+		case libraryv1.AppState_APP_STATE_ON:
 			answer.OnCount++
 		case libraryv1.AppState_APP_STATE_ASLEEP:
 			answer.AsleepCount++
@@ -69,7 +72,9 @@ func (l *Library) Overview(ctx context.Context) (*libraryv1.GetOverviewResponse,
 // unfinished ones, which are for people who build Vrooli and ask for them.
 func (l *Library) Apps(ctx context.Context, request *libraryv1.ListAppsRequest) (*libraryv1.ListAppsResponse, error) {
 	if onShelf(&libraryv1.App{Shelf: libraryv1.Shelf_SHELF_AVAILABLE}, request.GetShelves()) {
-		l.askSite()
+		if err := l.askSite(ctx, request.GetRefresh() && request.GetPageToken() == ""); err != nil {
+			return nil, err
+		}
 	}
 	now, err := l.look(ctx)
 	if err != nil {
@@ -80,6 +85,21 @@ func (l *Library) Apps(ctx context.Context, request *libraryv1.ListAppsRequest) 
 		return nil, err
 	}
 	answer := &libraryv1.ListAppsResponse{Computer: l.ThisComputer(), Revision: now.revision, Site: siteStatus(now.site), KeptApps: now.keptApps()}
+	l.stampSite(answer.Site)
+	if site := answer.Site; site.Desktop && site.Included && site.Fresh && !site.CanRefresh {
+		// Use the whole list, not this page or search. A user may still
+		// open an earlier installed package independently.
+		for _, offer := range now.offers {
+			if offer.Offered == nil {
+				continue
+			}
+			if offer.Offered.Qualified {
+				site.ViewOnly = false
+				break
+			}
+			site.ViewOnly = true
+		}
+	}
 	for _, lost := range now.files.unreadable {
 		answer.Unreadable = append(answer.Unreadable, &libraryv1.Unreadable{Id: lost.id, Reason: lost.reason})
 	}
@@ -131,7 +151,11 @@ func matches(app *libraryv1.App, terms []string) bool {
 }
 
 func siteStatus(site appinstall.SiteStatus) *libraryv1.SiteStatus {
-	status := &libraryv1.SiteStatus{Reachable: site.Reachable, RefusedReason: site.RefusedReason}
+	status := &libraryv1.SiteStatus{Reachable: site.Reachable, RefusedReason: site.RefusedReason,
+		Fresh: site.Fresh, Included: site.Included, CanRefresh: site.CanRefresh, Sequence: site.Sequence}
+	if !site.TriedAt.IsZero() {
+		status.TriedAt = timestamppb.New(site.TriedAt)
+	}
 	if !site.ListedAt.IsZero() {
 		status.ListedAt = timestamppb.New(site.ListedAt)
 	}
@@ -162,14 +186,36 @@ func (l *Library) App(ctx context.Context, id string) (*libraryv1.GetAppResponse
 	if err != nil {
 		return nil, err
 	}
-	app := now.byID[id]
+	app := l.inspected(ctx, now, now.byID[id])
 	if app == nil {
 		app = now.goneApp(id)
+		if l.Files.Bundled && slices.Contains(now.withdrawn, id) {
+			// Keep details readable for an open review or an old link.
+			// This record never appears in the list or an executable plan.
+			reason := withdrawnOffer
+			if app == nil {
+				app = now.absentApp(id)
+			} else {
+				reason += " Your saved data stays on this computer."
+			}
+			app.Update = libraryv1.UpdateState_UPDATE_STATE_WITHDRAWN
+			app.Eligibility = &libraryv1.Eligibility{RequiresDesktopWindow: true,
+				State: libraryv1.Availability_AVAILABILITY_UNAVAILABLE, Reason: reason,
+			}
+		} else if app != nil && l.Files.Bundled {
+			app.Eligibility = &libraryv1.Eligibility{RequiresDesktopWindow: true,
+				State:  libraryv1.Availability_AVAILABILITY_UNAVAILABLE,
+				Reason: "The app list does not offer this app. Your saved data stays on this computer.",
+			}
+		}
 	}
 	if app == nil {
 		return nil, ErrNotFound
 	}
 	detail := &libraryv1.AppDetail{App: app, NeededBy: now.neededBy[id], KeptData: keptData(now.kept[id])}
+	if bytes, ok := now.retained[id]; ok {
+		detail.RetainedBytes = &bytes
+	}
 	for index, kept := range now.kept[id] {
 		detail.KeptData[index].Folder = kept.Folder
 	}
@@ -211,7 +257,9 @@ func (l *Library) App(ctx context.Context, id string) (*libraryv1.GetAppResponse
 		detail.Warnings = append(detail.Warnings, sentence(gone))
 	}
 	use := now.control[id].Use
-	detail.SuggestedMode, detail.SuggestionReason = modes[use.Suggested], use.SuggestedReason
+	if suggested := modes[use.Suggested]; supportsMode(app, suggested) {
+		detail.SuggestedMode, detail.SuggestionReason = suggested, use.SuggestedReason
+	}
 	return &libraryv1.GetAppResponse{Computer: l.ThisComputer(), Revision: now.revision, Detail: detail}, nil
 }
 
@@ -244,11 +292,23 @@ func (l *Library) LogsOf(ctx context.Context, id string) (shower, address, page 
 // keptApps are the apps that are not on this computer any more and left something.
 func (now *look) keptApps() []*libraryv1.KeptApp {
 	var kept []*libraryv1.KeptApp
-	for _, id := range sortedKeys(now.kept) {
-		if _, here := now.files.apps[id]; here || len(now.kept[id]) == 0 {
+	ids := make(map[string]bool, len(now.kept)+len(now.retained))
+	for id, copies := range now.kept {
+		if len(copies) > 0 {
+			ids[id] = true
+		}
+	}
+	for id := range now.retained {
+		ids[id] = true
+	}
+	for _, id := range sortedKeys(ids) {
+		if _, here := now.files.apps[id]; here {
 			continue
 		}
 		left := &libraryv1.KeptApp{Id: id, Name: now.goneApp(id).Name, Copies: uint32(len(now.kept[id]))}
+		if bytes, ok := now.retained[id]; ok {
+			left.RetainedBytes = &bytes
+		}
 		for _, copied := range now.kept[id] {
 			left.Bytes += copied.Bytes
 		}
@@ -260,9 +320,15 @@ func (now *look) keptApps() []*libraryv1.KeptApp {
 // goneApp stands for an app that was removed and left something here. Only the site
 // can still know its name.
 func (now *look) goneApp(id string) *libraryv1.App {
-	if len(now.kept[id]) == 0 {
+	if _, retained := now.retained[id]; !retained && len(now.kept[id]) == 0 {
 		return nil
 	}
+	return now.absentApp(id)
+}
+
+const withdrawnOffer = "This app was withdrawn from the list."
+
+func (now *look) absentApp(id string) *libraryv1.App {
 	name := now.nameOf(id)
 	if name == id {
 		name = capital(strings.ReplaceAll(id, "-", " "))
@@ -357,6 +423,23 @@ func (l *Library) Await(ctx context.Context, revision string, wait time.Duration
 
 // Open wakes an app when it sleeps and answers with its address.
 func (l *Library) Open(ctx context.Context, id string) (*libraryv1.OpenAppResponse, error) {
+	if l.Control == nil {
+		return nil, ErrNoControl
+	}
+	if l.Files.Bundled {
+		l.Forget()
+		now, err := l.look(ctx)
+		if err != nil {
+			return nil, err
+		}
+		app := now.byID[id]
+		if app == nil || app.Origin != libraryv1.Origin_ORIGIN_PACKAGE {
+			return nil, ErrNotFound
+		}
+		if app.GetEligibility().GetState() != libraryv1.Availability_AVAILABILITY_READY {
+			return nil, errors.New("finish setting up or repair the app before opening it")
+		}
+	}
 	woken, err := l.Control.Wake(ctx, id)
 	if err != nil {
 		if errors.Is(err, controlplane.ErrNotFound) {
@@ -365,5 +448,5 @@ func (l *Library) Open(ctx context.Context, id string) (*libraryv1.OpenAppRespon
 		return nil, err
 	}
 	l.Forget()
-	return &libraryv1.OpenAppResponse{Computer: l.ThisComputer(), State: appStates[woken.State], Url: woken.URL}, nil
+	return &libraryv1.OpenAppResponse{Computer: l.ThisComputer(), State: appStates[woken.State], Url: woken.URL, DesktopWindow: l.Files.Bundled}, nil
 }

@@ -47,7 +47,13 @@ func (h *connectHandler) GetAccount(ctx context.Context, _ *connect.Request[supp
 	if h.accounts == nil {
 		return nil, errNoStore
 	}
-	return answer(h.accounts.Standing(ctx)), nil
+	standing := h.accounts.Standing(ctx)
+	// Only the person who can manage this computer's sign-in needs the
+	// address. A look-only view can still say whether it is signed in.
+	if authz.RequireMutation(ctx) != nil {
+		standing.Email = ""
+	}
+	return answer(standing), nil
 }
 
 func (h *connectHandler) StartSignIn(ctx context.Context, request *connect.Request[supportv1.StartSignInRequest]) (*connect.Response[supportv1.StartSignInResponse], error) {
@@ -63,7 +69,7 @@ func (h *connectHandler) StartSignIn(ctx context.Context, request *connect.Reque
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("sign-in could not start. Try again later"))
 	}
 	// The code is empty when the browser returns to this computer by itself.
-	return connect.NewResponse(&supportv1.StartSignInResponse{AttemptId: attempt.ID, SignInUrl: attempt.URL, Code: attempt.Code, ExpiresAt: timestamppb.New(attempt.ExpiresAt)}), nil
+	return private(&supportv1.StartSignInResponse{AttemptId: attempt.ID, SignInUrl: attempt.URL, Code: attempt.Code, ExpiresAt: timestamppb.New(attempt.ExpiresAt)}), nil
 }
 
 func (h *connectHandler) GetSignIn(_ context.Context, request *connect.Request[supportv1.GetSignInRequest]) (*connect.Response[supportv1.GetSignInResponse], error) {
@@ -76,7 +82,7 @@ func (h *connectHandler) GetSignIn(_ context.Context, request *connect.Request[s
 		monetization.SignInRefused: supportv1.SignInState_SIGN_IN_STATE_REFUSED,
 		monetization.SignInExpired: supportv1.SignInState_SIGN_IN_STATE_EXPIRED,
 	}[h.accounts.State(request.Msg.GetAttemptId())]
-	return connect.NewResponse(&supportv1.GetSignInResponse{State: state}), nil
+	return private(&supportv1.GetSignInResponse{State: state}), nil
 }
 
 func (h *connectHandler) SignOut(ctx context.Context, _ *connect.Request[supportv1.SignOutRequest]) (*connect.Response[supportv1.GetAccountResponse], error) {
@@ -91,5 +97,11 @@ func (h *connectHandler) SignOut(ctx context.Context, _ *connect.Request[support
 }
 
 func answer(standing monetization.Standing) *connect.Response[supportv1.GetAccountResponse] {
-	return connect.NewResponse(&supportv1.GetAccountResponse{SignedIn: standing.SignedIn, Email: standing.Email, Trouble: standing.Trouble})
+	return private(&supportv1.GetAccountResponse{SignedIn: standing.SignedIn, Email: standing.Email, Trouble: standing.Trouble})
+}
+
+func private[T any](message *T) *connect.Response[T] {
+	response := connect.NewResponse(message)
+	response.Header().Set("Cache-Control", "no-store")
+	return response
 }

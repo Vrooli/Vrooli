@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/vrooli/vrooli/internal/controlplane"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 )
 
@@ -49,7 +50,13 @@ func (now *look) rootOf(app *libraryv1.App) *libraryv1.App {
 	}
 }
 
-func (now *look) whatNeedsAPerson() []*libraryv1.Attention {
+func (now *look) whatNeedsAPerson(engines []controlplane.Engine) []*libraryv1.Attention {
+	// Parts share a trouble badge, but Home can distinguish a failed check
+	// from a stopped process using the same observation that built the list.
+	states := make(map[string]controlplane.State, len(engines))
+	for _, engine := range engines {
+		states[engine.ID] = engine.State
+	}
 	byPart, byApp := map[string][]*libraryv1.App{}, map[string][]*libraryv1.App{}
 	for _, app := range now.apps {
 		if !isSetUp(app) || !broken(app) {
@@ -68,7 +75,7 @@ func (now *look) whatNeedsAPerson() []*libraryv1.Attention {
 		// also before that app has noticed.
 		waiting := linkNames(part.NeededBy, true)
 		if down(part) && len(waiting) > 0 && (part.State == libraryv1.PartState_PART_STATE_TROUBLE || len(byPart[part.Id]) > 0) {
-			items = append(items, partAttention(part, byPart[part.Id]))
+			items = append(items, partAttention(part, states[part.Id], byPart[part.Id]))
 		}
 	}
 	for _, app := range now.apps {
@@ -81,7 +88,7 @@ func (now *look) whatNeedsAPerson() []*libraryv1.Attention {
 	return items
 }
 
-func partAttention(part *libraryv1.Part, touched []*libraryv1.App) *libraryv1.Attention {
+func partAttention(part *libraryv1.Part, state controlplane.State, touched []*libraryv1.App) *libraryv1.Attention {
 	ids := map[string]bool{}
 	for _, link := range part.NeededBy {
 		ids[link.Id] = ids[link.Id] || link.Required
@@ -96,23 +103,24 @@ func partAttention(part *libraryv1.Part, touched []*libraryv1.App) *libraryv1.At
 		}
 	}
 	slices.Sort(item.AppIds)
-	verb := " waits"
+	verb := " depends"
 	if len(item.AppIds) != 1 {
-		verb = " wait"
+		verb = " depend"
 	}
 	action := "Start it again"
-	switch part.State {
-	case libraryv1.PartState_PART_STATE_OFF:
+	switch state {
+	case controlplane.StateOff:
 		item.Title, action = part.Name+" is turned off", "Turn it on"
-	case libraryv1.PartState_PART_STATE_NOT_INSTALLED:
+	case controlplane.StateNotInstalled:
 		item.Title, action = part.Name+" is missing", "Add it"
-	default:
+	case controlplane.StateStopped:
 		item.Title = part.Name + " stopped"
+	case controlplane.StateTrouble:
+		item.Title = part.Name + " failed its health check"
 	}
-	item.Detail = count(len(item.AppIds), "app") + verb + " for it."
-	if part.Trouble != "" {
-		item.Detail += " " + sentence(part.Trouble)
-	}
+	// Dependencies describe potential impact. Detailed probe output belongs
+	// on the part itself and can include local addresses.
+	item.Detail = count(len(item.AppIds), "app") + verb + " on it."
 	item.Actions = []*libraryv1.AttentionAction{{
 		Label: action, Recommended: true,
 		Act: &libraryv1.AttentionAction_Wish{Wish: &libraryv1.Wish{Wish: &libraryv1.Wish_SetPart{SetPart: &libraryv1.SetPart{PartId: part.Id, On: true}}}},
@@ -141,6 +149,10 @@ func appAttention(app *libraryv1.App, touched []*libraryv1.App) *libraryv1.Atten
 		details = append(details, capital(list(others))+" cannot work without it.")
 	}
 	item.Detail = strings.Join(details, " ")
+	if !canRestart(app) {
+		item.Detail = strings.TrimSpace(item.Detail + " Close the app window and open it again.")
+		return item
+	}
 	item.Actions = []*libraryv1.AttentionAction{{
 		Label: "Start it again", Recommended: true,
 		Act: &libraryv1.AttentionAction_Wish{Wish: &libraryv1.Wish{Wish: &libraryv1.Wish_RestartApp{RestartApp: &libraryv1.RestartApp{AppId: app.Id}}}},

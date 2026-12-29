@@ -1,3 +1,5 @@
+import { WebsiteManifest } from "./WebsiteManifest";
+import { useEffect } from "react";
 import { ChevronLeft, ChevronRight, RotateCcw, Home } from "lucide-react";
 import { Stepper } from "../ui/stepper";
 import { Button } from "../ui/button-adapter";
@@ -20,6 +22,22 @@ export function WizardContainer({ onBackToDashboard, onViewDeployments }: Wizard
   const { currentStepIndex, currentStep: selectedStep, steps, goToStep, goNext, goBack, canProceed, reset } = deployment;
   const currentStep = selectedStep ?? steps[0];
 
+  // A label only. Credentials, approval and deployment state stay with the owner.
+  useEffect(() => {
+    if (!deployment.setup || !currentStep || window.location.pathname !== "/website-setup" ||
+        window.parent === window || !document.referrer) return;
+    window.parent.postMessage({ type: "website-setup-step", step: currentStep.id }, new URL(document.referrer).origin);
+  }, [deployment.setup, currentStep]);
+
+  if (deployment.starting) return <p role="status">Preparing the landing page manifest…</p>;
+  if (deployment.setupError) {
+    return (
+      <div role="alert" className="space-y-4 p-4">
+        <p>{deployment.setupError}</p>
+        <Button onClick={() => window.location.reload()}>Try again</Button>
+      </div>
+    );
+  }
   if (!currentStep) {
     return null;
   }
@@ -27,7 +45,7 @@ export function WizardContainer({ onBackToDashboard, onViewDeployments }: Wizard
   const renderStep = () => {
     switch (currentStep.id) {
       case "manifest":
-        return <StepManifest deployment={deployment} />;
+        return deployment.setup ? <WebsiteManifest deployment={deployment} /> : <StepManifest deployment={deployment} />;
       case "secrets":
         return <StepSecrets deployment={deployment} />;
       case "build":
@@ -46,6 +64,7 @@ export function WizardContainer({ onBackToDashboard, onViewDeployments }: Wizard
 
   return (
     <div className="space-y-6" data-testid="wizard-container">
+      {deployment.setup&&<p>Landing Page Business Suite · {deployment.setup.domain} · {deployment.setup.environment}</p>}
       {/* Stepper */}
       <Card className="overflow-hidden">
         <CardContent className="py-6">

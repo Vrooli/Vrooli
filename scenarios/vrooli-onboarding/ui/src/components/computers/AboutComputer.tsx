@@ -70,7 +70,7 @@ function About({ card }: { card: ComputerCard }) {
         {rental ? <GiveBack card={card} /> : here || !joined ? null : <Forget card={card} />}
       </div>
       {hasHouse ? (
-        <div className={asks ? "acts" : "acts stick"}>
+        <div className="acts">
           <Go to="/" target={target} className={asks ? "chiplink" : "mainlink"}>{t(here ? "needs.home" : "computers.open")}</Go>
           {here || level === Level.ANYTHING ? <Go to="/world" target={target} className="chiplink">{t("computers.look")}</Go> : null}
         </div>

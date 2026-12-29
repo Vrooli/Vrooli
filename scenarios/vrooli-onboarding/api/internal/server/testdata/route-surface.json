@@ -691,6 +691,26 @@
       "path": "/vrooli.vrooli_onboarding.v1.computers.MovingService/KeptSizes",
       "surfaces": [],
       "internal_reason": "One computer asks another how much its apps keep, while a house is planned."
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.data_backup_manager.v1.heldcopy.HeldCopyService/DescribeCopy",
+      "surfaces": ["ui"]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.data_backup_manager.v1.heldcopy.HeldCopyService/ListCopy",
+      "surfaces": ["ui"]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.data_backup_manager.v1.heldcopy.HeldCopyService/StartRecovery",
+      "surfaces": ["ui"]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.data_backup_manager.v1.heldcopy.HeldCopyService/GetRecovery",
+      "surfaces": ["ui"]
     }
   ]
 }

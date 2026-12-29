@@ -14,5 +14,7 @@ export class WrongComputerError extends Error {
 /** Lets an answer through only when it comes from the computer that was asked. */
 export const ownAnswer = (target: string) => <T extends { computer?: Computer }>(answer: T): T => {
   if (answer.computer?.target !== target) throw new WrongComputerError(target, answer.computer?.target ?? "");
+  // The proxy retargets the reply. A remote computer must also identify itself.
+  if (target !== LOCAL && answer.computer.id !== target) throw new WrongComputerError(target, answer.computer.id);
   return answer;
 };

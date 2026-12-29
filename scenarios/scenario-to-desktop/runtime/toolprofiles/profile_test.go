@@ -11,13 +11,17 @@ import (
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 
-func TestResolveBlenderWithoutDeclarationReportsMissingWithoutPATHLookup(t *testing.T) {
+func TestResolveBlenderWithoutDeclarationReportsAvailabilityWithoutPATHLookup(t *testing.T) {
 	message, err := Resolve(context.Background(), filepath.Join(t.TempDir(), "bundle"), resourcedeployment.BlenderToolID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	profile, ok := message.(*cliv1.BlenderToolProfile)
-	if !ok || profile.GetState() != cliv1.RendererToolProfileState_RENDERER_TOOL_PROFILE_STATE_MISSING || profile.GetProfileId() != blenderrenderer.ProfileID {
+	state := cliv1.RendererToolProfileState_RENDERER_TOOL_PROFILE_STATE_MISSING
+	if system, arch := blenderrenderer.RuntimePlatform(); system != "linux" || arch != "amd64" {
+		state = cliv1.RendererToolProfileState_RENDERER_TOOL_PROFILE_STATE_UNSUPPORTED_PLATFORM
+	}
+	if !ok || profile.GetState() != state || profile.GetProfileId() != blenderrenderer.ProfileID {
 		t.Fatalf("unexpected absent profile result: %#v", message)
 	}
 }

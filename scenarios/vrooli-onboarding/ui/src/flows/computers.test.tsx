@@ -1,12 +1,15 @@
+import { Code, ConnectError } from "@connectrpc/connect";
+import { onlineManager } from "@tanstack/react-query";
 import { JoinUse, Level } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
 import { Mode } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 import { forgetKept } from "../hooks/useKept";
 import { t } from "../i18n";
-import { button, cleanup, expectNoA11yViolations, fireEvent, link, renderAt, row, screen, title, waitFor } from "../test-utils";
+import { act, button, cleanup, expectNoA11yViolations, fireEvent, link, renderAt, row, screen, title, waitFor } from "../test-utils";
 import { PASSPHRASE } from "../test-utils/fakeQuestions";
 
 afterEach(() => {
   cleanup();
+  onlineManager.setOnline(true);
   forgetKept();
   vi.restoreAllMocks();
 });
@@ -106,6 +109,98 @@ describe("a question that setup left open", () => {
 });
 
 describe("your computers", () => {
+  it("names the signed-in host and keeps enrollment out of a viewer's browser", async () => {
+    const { library, container } = renderAt("/computers", { lookOnly: true, viaTunnel: true, knocks: true });
+    expect(await screen.findByText("View only. Your apps and data stay on Studio PC. Both devices need to be online.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add a computer" })).toBeNull();
+    expect(container.querySelector('a[href*="/computers/knock/"], a[href="/computers/bring"], a[href="/rules/copy"]')).toBeNull();
+    expect(library.computers.done).toEqual([]);
+    await expectNoA11yViolations(container);
+  });
+
+  it("keeps the existing owner's access separate from the signed-in address", async () => {
+    renderAt("/computers", { viaTunnel: true });
+    expect(await screen.findByText(/Changes take effect on Studio PC, where your apps and data stay/)).toBeInTheDocument();
+    expect(await link("Add a computer")).toBeInTheDocument();
+  });
+
+  it("keeps remote changes unavailable until this connection confirms the account", async () => {
+    const { library } = renderAt("/computers", { viaTunnel: true });
+    expect(await link("Add a computer")).toBeInTheDocument();
+    act(() => onlineManager.setOnline(false));
+    expect(await screen.findByText("You’re offline. This is the last view from Studio PC.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add a computer" })).toBeNull();
+    let release!: () => void;
+    const wait = new Promise<void>((resolve) => { release = resolve; });
+    library.beforeOverviewReply = () => wait;
+    library.options.lookOnly = true;
+    act(() => onlineManager.setOnline(true));
+    expect(await screen.findByText("Checking your access to Studio PC.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add a computer" })).toBeNull();
+    release();
+    expect(await screen.findByText(/^View only. Your apps and data stay on Studio PC/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add a computer" })).toBeNull();
+    expect(library.computers.done).toEqual([]);
+  });
+
+  it.each(["success", "failure"])("rechecks an in-flight response after a lost connection, even on late %s", async (outcome) => {
+    const { library, client } = renderAt("/computers", { viaTunnel: true });
+    expect(await link("Add a computer")).toBeInTheDocument();
+    let previous!: () => void;
+    let fresh!: () => void;
+    const oldReply = new Promise<void>((resolve) => { previous = resolve; });
+    const newReply = new Promise<void>((resolve) => { fresh = resolve; });
+    let replies = 0;
+    library.beforeOverviewReply = () => ++replies === 1 ? oldReply.then(() => {
+      if (outcome === "failure") throw new ConnectError("lost connection", Code.Unavailable);
+    }) : newReply;
+    void client.invalidateQueries({ queryKey: ["library", "local", "overview"] });
+    await waitFor(() => { expect(replies).toBe(1); });
+    act(() => onlineManager.setOnline(false));
+    library.options.lookOnly = true;
+    act(() => onlineManager.setOnline(true));
+    previous();
+    await waitFor(() => { expect(replies).toBe(2); });
+    expect(screen.queryByRole("link", { name: "Add a computer" })).toBeNull();
+    expect(screen.getByText("Checking your access to Studio PC.")).toBeInTheDocument();
+    fresh();
+    expect(await screen.findByText(/^View only. Your apps and data stay on Studio PC/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add a computer" })).toBeNull();
+  });
+
+  it("never grants access on another computer’s reply", async () => {
+    const { library } = renderAt("/computers", { viaTunnel: true });
+    expect(await link("Add a computer")).toBeInTheDocument();
+    act(() => onlineManager.setOnline(false));
+    const computer = library.computer;
+    library.computer = () => ({ ...computer(), target: "unexpected" });
+    act(() => onlineManager.setOnline(true));
+    expect(await screen.findByText("Another computer answered. Showing the last view from Studio PC.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add a computer" })).toBeNull();
+  });
+
+  it.each([
+    [Code.PermissionDenied, "This account no longer has access to Studio PC."],
+    [Code.Unauthenticated, "Sign in again to check your access to Studio PC."],
+    [Code.Unavailable, "Can’t reach Studio PC. Showing the last view."],
+  ] as const)("explains a failed remote refresh (%s) without reusing an owner response", async (code, message) => {
+    const { library } = renderAt("/computers", { viaTunnel: true });
+    expect(await link("Add a computer")).toBeInTheDocument();
+    act(() => onlineManager.setOnline(false));
+    library.beforeOverviewReply = () => Promise.reject(new ConnectError("failed remote refresh", code));
+    act(() => onlineManager.setOnline(true));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add a computer" })).toBeNull();
+  });
+
+  it("keeps access to an offline local installation independent of browser connectivity", async () => {
+    renderAt("/computers");
+    expect(await link("Add a computer")).toBeInTheDocument();
+    act(() => onlineManager.setOnline(false));
+    expect(screen.getByRole("link", { name: "Add a computer" })).toBeInTheDocument();
+    expect(screen.queryByText(/You’re offline/)).toBeNull();
+  });
+
   it("says for each what it is, and what it costs", async () => {
     const { container } = renderAt("/computers", { others: ALL });
     expect(await link(/^Studio PC\s*You are here/)).toBeInTheDocument();
@@ -152,7 +247,7 @@ describe("your computers", () => {
 describe("somebody who may only look at this computer", () => {
   const others = [LIMITED, { ...OFFICE, id: "studio", limitedThere: true }, { ...MINI, id: "old", name: "Old PC" }, BOOK, RENTED];
   it.each([
-    ["/computers/new", "Make the line"], ["/computers/knock/knock-1", "Yes, same words"], ["/computers/join", /./],
+    ["/computers/new", "Review setup"], ["/computers/knock/knock-1", "Yes, same words"], ["/computers/join", /./],
     ["/computers/mini", /Lift the limit/], ["/computers/mini?target=mini", /Lift the limit/], ["/?target=mini", "Lift the limit"], ["/computers/studio", "Choose"],
     ["/computers/old", /^Restart/], ["/computers/old", /^Forget|^Remove/], ["/computers/rented", /^Give it back/], ["/computers/bring/old", /^Bring/],
   ])("finds no live button at %s: %s", async (address, name) => {
@@ -291,25 +386,57 @@ describe("a computer that sleeps", () => {
 });
 
 describe("joining", () => {
-  it("compares three words, and gives this computer everything there with the one yes", async () => {
+  it("offers an invitation when automatic discovery is absent", async () => {
+    renderAt("/computers/join");
+    await title("Start on the other computer.");
+    expect(screen.getByText(/check that the three words match/)).toBeInTheDocument();
+  });
+
+  it("distinguishes an empty search from unavailable discovery", async () => {
+    renderAt("/computers/join", { nearby: [] });
+    await title("No other computer is nearby.");
+  });
+
+  it("shows why joining is unavailable instead of promising to keep looking", async () => {
+    renderAt("/computers/join", { nearby: ["Studio PC"], unavailable: "The bridge is offline." });
+    expect(await screen.findByText("The bridge is offline.")).toBeInTheDocument();
+    expect(screen.queryByText(/Studio PC is nearby/)).toBeNull();
+  });
+
+  it("compares the request and three words before granting look-only access", async () => {
     const { user, library, container } = renderAt("/computers", { others: [MINI], knocks: true });
     await user.click(await link(/^Garage PC wants to join/));
     await title("Garage PC wants to join.");
-    expect(screen.getAllByRole("listitem").map((word) => word.textContent)).toEqual(["lamp", "river", "seven"]);
-    expect(screen.getByRole("radio", { name: "Do anything" })).toBeChecked();
-    expect(screen.getByText("Studio PC can do everything on Garage PC from now on. Nobody has to say yes over there.")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem").slice(0, 3).map((word) => word.textContent)).toEqual(["lamp", "river", "seven"]);
+    expect(screen.getByText("knock-1")).toBeInTheDocument();
+    expect(screen.getByText("2b4c10a7")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Look only" })).toBeChecked();
+    expect(screen.getByText(/Studio PC can read Vrooli and Bridge information on Garage PC/)).toBeInTheDocument();
+    expect(library.computers.done).toEqual([]);
     await expectNoA11yViolations(container);
     await user.click(await button("Yes, same words"));
     expect(await link(/^Garage PC/)).toBeInTheDocument();
-    expect(library.computers.done).toEqual([{ what: "answer", target: "knock-1", level: Level.ANYTHING }]);
+    expect(library.computers.done).toEqual([{ what: "answer", target: "knock-1", level: Level.LOOK_ONLY }]);
   });
 
-  it("can be let in with a limit, on purpose", async () => {
+  it.each([
+    ["Run jobs", Level.RUN_JOBS, /including restarting it/],
+    ["Do anything", Level.ANYTHING, /move or delete apps and data/],
+  ] as const)("explains the local limit before an explicit %s approval", async (label, level, warning) => {
     const { user, library } = renderAt("/computers/knock/knock-1", { knocks: true });
-    await user.click(await screen.findByRole("radio", { name: "Look only" }));
-    expect(screen.getByText(/^A limit: you see how Garage PC is doing/)).toBeInTheDocument();
+    await user.click(await screen.findByRole("radio", { name: label }));
+    expect(screen.getByText(warning)).toBeInTheDocument();
+    expect(screen.getByText(/A limit set on Garage PC still applies/)).toBeInTheDocument();
     await user.click(await button("Yes, same words"));
-    await waitFor(() => { expect(library.computers.done).toEqual([{ what: "answer", target: "knock-1", level: Level.LOOK_ONLY }]); });
+    await waitFor(() => { expect(library.computers.done).toEqual([{ what: "answer", target: "knock-1", level }]); });
+  });
+
+  it("can reject but never approve a request without three words", async () => {
+    const { user, library } = renderAt("/computers/knock/knock-1", { knocks: true, words: ["only", "two"] });
+    expect(await button("Yes, same words")).toBeDisabled();
+    await user.click(await button("No"));
+    await title("Your computers.");
+    expect(library.computers.done).toEqual([{ what: "answer", target: "knock-1", level: undefined }]);
   });
 
   it("turns somebody away", async () => {
@@ -319,27 +446,43 @@ describe("joining", () => {
     expect(library.computers.done).toEqual([{ what: "answer", target: "knock-1", level: undefined }]);
   });
 
-  it("gives the one line there is, and says for which system", async () => {
-    const { user } = renderAt("/computers/new", { oneLine: { windowsCommand: "vrooli.exe bridge join --invite made-up" } });
-    await user.click(await button("Make the line"));
-    expect(await screen.findByText("vrooli.exe bridge join --invite made-up")).toBeInTheDocument();
-    expect(screen.getByText("Windows")).toBeInTheDocument();
-    expect(screen.queryByRole("radio")).toBeNull();
-    expect(document.body.textContent).not.toMatch(/works until|undefined/);
+  it("withholds a command from an older server without setup details", async () => {
+    const { user } = renderAt("/computers/new", { oneLine: { windowsCommand: "unexpected setup" } });
+    await user.click(await screen.findByRole("radio", { name: "Windows" }));
+    await user.click(await button("Review setup"));
+    expect(await screen.findByText(/setup details are incomplete/)).toBeInTheDocument();
+    expect(screen.queryByText("unexpected setup")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy setup command" })).toBeNull();
   });
 
-  it("gives one line for the other computer", async () => {
-    const { user } = renderAt("/computers/new");
-    await user.click(await button("Make the line"));
-    expect(await screen.findByText("vrooli bridge join --invite made-up-invite")).toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: "Windows" }));
-    expect(screen.getByText("vrooli.exe bridge join --invite made-up-invite")).toBeInTheDocument();
+  it("explains Windows setup before copying only its reviewed command", async () => {
+    const { user, library, container } = renderAt("/computers/new");
+    const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    await user.click(await screen.findByRole("radio", { name: "Windows" }));
+    expect(screen.getByText(/asks for administrator approval/)).toBeInTheDocument();
+    expect(screen.getByText(/Start with look-only access/)).toBeInTheDocument();
+    await user.click(await button("Review setup"));
+    expect(await screen.findByText("v1.2.3")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Review setup" })).toHaveFocus();
+    expect(screen.getByText("https://studio.example.test")).toBeInTheDocument();
+    expect(screen.getByText("https://releases.example.test/v1.2.3/install")).toBeInTheDocument();
+    await expectNoA11yViolations(container);
+    const line = "bridge-node.ps1 -Profile 'minimal' -Version 'v1.2.3' -Limit 'look-only'";
+    await user.click(screen.getByText("Read the full command"));
+    expect(screen.getByText(line)).toBeVisible();
+    await user.click(await button("Copy setup command"));
+    expect(copy).toHaveBeenCalledWith(line);
+    await user.click(screen.getByRole("radio", { name: "Mac or Linux" }));
+    expect(screen.getByRole("radio", { name: "Mac or Linux" })).toHaveFocus();
+    expect(screen.queryByText(line)).toBeNull();
+    expect(screen.getByText("bridge-node.sh --profile 'minimal' --limit 'look-only'")).toBeInTheDocument();
+    expect(library.computers.done).toEqual([]);
   });
 
   it.each([["yes", "You are in."], ["no", "Studio PC said no."], ["late", "Nobody answered on Studio PC in time."]] as const)("joins another one, and hears %s", async (answers, said) => {
     const { user, library } = renderAt("/computers/join", { name: "Garage PC", nearby: ["Studio PC"], answers });
     await title("Studio PC is nearby.");
-    expect(screen.getByText("Studio PC will be able to do everything on this computer.")).toBeInTheDocument();
+    expect(screen.getByText("The owner of Studio PC will choose what it can do here. This computer can set a lower limit.")).toBeInTheDocument();
     await user.click(await button(/^Lend Studio PC its power/));
     await title(said);
     expect(library.computers.done).toEqual([{ what: "ask", target: "near-0", use: JoinUse.LEND_POWER }]);

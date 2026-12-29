@@ -61,7 +61,8 @@ type reading struct {
 func (r reading) changeable() bool { return len(r.state.Answers) > 0 }
 
 // read asks every rule at once and keeps the ones that answered, in the order of
-// the data.
+// the data. A rule that did not answer is kept when the data has words for that:
+// it then has no value, and nothing to choose.
 func (r Rules) read(ctx context.Context) []reading {
 	found := make([]*reading, len(data.Rules))
 	var wait sync.WaitGroup
@@ -70,9 +71,16 @@ func (r Rules) read(ctx context.Context) []reading {
 			continue
 		}
 		wait.Go(func() {
-			if state, err := r.readOne(ctx, words.ID); err == nil {
-				found[index] = &reading{words: words, state: state}
+			state, err := r.readOne(ctx, words.ID)
+			if err != nil {
+				// Some rules matter too much to vanish without a word.
+				unknown := words.Labels["unknown"]
+				if unknown == "" || errors.Is(err, ErrAbsent) {
+					return
+				}
+				state = State{Label: unknown}
 			}
+			found[index] = &reading{words: words, state: state}
 		})
 	}
 	wait.Wait()

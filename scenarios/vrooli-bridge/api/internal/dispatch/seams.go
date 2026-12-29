@@ -1,6 +1,11 @@
 package dispatch
 
-import "context"
+import (
+	"context"
+	"time"
+
+	"github.com/vrooli/api-core/nodereach/jobcase"
+)
 
 // NodeReader is the registry read seam: dispatch projects a node down to the
 // TargetNode it needs (scopes + revocation). The handler adapter wraps the
@@ -91,7 +96,11 @@ type QueueAwarePusher interface {
 
 // PushedJob is the dispatch-local DTO for the pushed job (proto-free).
 type PushedJob struct {
+	RequestFingerprint   string
+	DeviceID             string
 	RunID                string
+	CaseDeadline         time.Time
+	Approval             *jobcase.Approval
 	Scenario             string
 	Verb                 string
 	Args                 []string

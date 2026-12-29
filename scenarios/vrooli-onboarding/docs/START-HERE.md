@@ -10,7 +10,7 @@ People see this app as **Cepheus**. It is the first thing on a new computer, and
 3. [Screens](SCREENS.md): what each screen must do and may say.
 4. [Architecture](concepts/ARCHITECTURE.md): parts, data, calls.
 
-## Ten words you need
+## Terms used in setup
 | Word | Means |
 |---|---|
 | **App** | Something a person opens. In the code: a scenario |
@@ -30,6 +30,7 @@ People see this app as **Cepheus**. It is the first thing on a new computer, and
 | The list, plans, "needs you" | `api/internal/library` |
 | Which room an app gets | `kinds.json`, never code |
 | House rules, a whole setup, recovery, leaving | `api/internal/setup` |
+| Website sign-in, supporter benefits or a missing payment | [Supporting Vrooli](concepts/SUPPORT.md) |
 | First jobs, and jobs that repeat | `api/internal/firstjob` |
 | Other computers, moves, changes that wait | `api/internal/computers`. The way there is `api/internal/targetproxy` |
 | Keys | `api/internal/keys`. The values stay with Secrets Manager |

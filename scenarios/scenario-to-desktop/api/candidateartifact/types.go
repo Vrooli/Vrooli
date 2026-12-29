@@ -24,8 +24,17 @@ type CandidateIntent struct {
 	SourceReleaseDigest    string                                 `json:"source_release_digest"`
 	ProfileRevision        string                                 `json:"profile_revision"`
 	PolicyDigest           string                                 `json:"policy_digest"`
-	ExpectedLinuxSignerRef string                                 `json:"expected_linux_signer_ref"`
+	ExpectedLinuxSignerRef string                                 `json:"expected_linux_signer_ref,omitempty"`
+	ExpectedSignerRef      string                                 `json:"expected_signer_ref,omitempty"`
+	InstallationScopes     []string                               `json:"installation_scopes,omitempty"`
 	CapabilityDeclaration  *artifactcustody.CapabilityDeclaration `json:"capability_declaration,omitempty"`
+}
+
+func (i CandidateIntent) SignerRef() string {
+	if i.ExpectedSignerRef != "" {
+		return i.ExpectedSignerRef
+	}
+	return i.ExpectedLinuxSignerRef
 }
 
 type TargetIdentity = artifactcustody.TargetIdentity
@@ -56,11 +65,19 @@ type Builder interface {
 	Sign(ctx context.Context, scenario, expected, path string) ([]byte, error)
 }
 
+// Authenticode signs before packaging and attests final bytes after packaging.
+// A detached Linux signer cannot fill either role.
+type WindowsInstallerBuilder interface {
+	PrepareWindows(context.Context, string, string, string) error
+	VerifyWindows(context.Context, string, string, string) (*artifactcustody.WindowsInventory, error)
+}
+
 type UIBuilder interface {
 	Build(context.Context, string) error // extracted scenario root
 }
 
 type Custody interface {
+	Open(string) (io.ReadCloser, artifactcustody.ArtifactRef, error)
 	ImportPrebuild(context.Context, artifactcustody.PrebuildIdentity, artifactcustody.SourceProvenance, string, io.Reader, string, string, string) (artifactcustody.ArtifactRef, error)
 	BindQualification(string, string, artifactcustody.QualificationIdentity) (artifactcustody.ArtifactRef, error)
 	LookupIntent(string, string) (artifactcustody.ArtifactRef, error)

@@ -1,29 +1,35 @@
 import type { WorldChoice } from "@vrooli/house-world";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useKept } from "../../hooks/useKept";
 import { useMayChange } from "../../hooks/useLibrary";
 import { usePicture } from "../../hooks/usePicture";
 import { useSupport } from "../../hooks/useSupport";
 import { useWorld } from "../../hooks/useWorld";
 import { t } from "../../i18n";
-import type { LightName } from "../../lib/house";
+import { type LightName, worldName } from "../../lib/house";
 import type { Wanted } from "../../lib/support";
 import { WorldPicture } from "../house/Pictures";
 import { Chip, Chips, Go, Press } from "../pieces/controls";
 import { Star } from "../pieces/icons";
 import { Title } from "../pieces/words";
-import { Postcard, worldName } from "./Postcard";
+import { Postcard } from "./Postcard";
 
 const LIGHTS: LightName[] = ["night", "dusk", "day"];
 
 /** A house and a place, in any mix. No world changes how an app works. */
 export function WorldScreen() {
-  const [tab, setTab] = useKept<"house" | "place">("tab", "house");
+  const [tab, setTab] = useKept<"house" | "place">("tab", "house", ["house", "place"]);
   const { house, missing } = usePicture();
   const { own, shown, overnight, hold, keep } = useWorld();
   const mayChange = useMayChange();
   const { data: support } = useSupport();
   const asks = support?.amounts.length ? !support.supporter : false;
+  const tray = useRef<HTMLDivElement>(null);
+  const showTray = useRef(false);
+  useEffect(() => {
+    if (showTray.current) tray.current?.scrollIntoView({ block: "nearest" });
+    showTray.current = false;
+  }, [shown]);
   // A look that was only held up goes down again when you leave.
   useEffect(() => () => { hold(undefined); }, [hold]);
 
@@ -35,8 +41,11 @@ export function WorldScreen() {
   const choose = (part: Partial<WorldChoice>): void => {
     const next = { ...shown, ...part };
     if (free(next) && mayChange) keep(next);
-    else if (overnight && "light" in part) keep(next, true);
-    else hold(next);
+    else if (overnight && "light" in part && mayChange) keep(next, true);
+    else {
+      showTray.current = true;
+      hold(next);
+    }
   };
   const choices: { id: string; name: string; say: string; free: boolean; world: WorldChoice }[] = tab === "house"
     ? house.houses.map((one) => ({ ...one, world: { ...shown, house: one.id } }))
@@ -62,7 +71,7 @@ export function WorldScreen() {
         ))}
       </div>
       {trying ? (
-        <div className="tray">
+        <div className="tray" ref={tray} aria-live="polite">
           <p><b>{t("world.sentence", { name: worldName(house, shown) })}</b> {t(overnight ? "world.untilMorning" : "world.withSupport")}</p>
           <div className="acts">
             {asks ? <Go to="/support" data={{ world: shown } satisfies Wanted} className="mainlink">{t("support.name")}</Go> : null}

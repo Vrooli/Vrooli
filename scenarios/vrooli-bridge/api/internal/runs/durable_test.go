@@ -8,6 +8,7 @@ import (
 	"vrooli-bridge/internal/runs"
 	"vrooli-bridge/internal/runs/mocks"
 
+	"github.com/vrooli/api-core/nodereach/jobcase"
 	"github.com/vrooli/api-core/scheduletest"
 
 	"github.com/stretchr/testify/require"
@@ -26,6 +27,47 @@ func mustCreate(t *testing.T, svc runs.Service) runs.Run {
 	require.NoError(t, err)
 	require.Equal(t, runs.StatusQueued, run.Status)
 	return run
+}
+
+func TestCaseReservesOnlyOneDelivery(t *testing.T) {
+	svc, _ := newService(t)
+	ctx := t.Context()
+	j := jobcase.Job{EnrollmentKeyDigest: jobcase.KeyDigest(make([]byte, 32)), NodeID: "win", OS: "windows", Arch: "amd64", RequestID: "trial", Scenario: "vrooli", Verb: jobcase.Inventory, Args: []string{"--json"}, TimeoutSeconds: 30}
+	scope, err := j.Scope("trial", time.Now().Add(time.Hour))
+	require.NoError(t, err)
+	run, err := svc.Create(ctx, runs.CreateInput{NodeID: j.NodeID, OwnerID: "trial", RequestID: j.RequestID, RequestFingerprint: scope, Scenario: j.Scenario, Verb: j.Verb, Args: j.Args, TimeoutSeconds: j.TimeoutSeconds})
+	require.NoError(t, err)
+	push := func(id string) error {
+		return svc.MarkDeliveryState(ctx, id, runs.StatusPushed, "", time.Time{})
+	}
+	require.NoError(t, push(run.ID))
+	require.Error(t, push(run.ID))
+	start := runs.RunEvent{RunID: run.ID, Kind: runs.EventStatus, Sequence: 1, Status: "running"}
+	accepted, err := svc.AppendEvent(ctx, start)
+	require.NoError(t, err)
+	require.False(t, accepted, "a reviewed job cannot start without acknowledgement")
+	accepted, err = svc.AppendEvent(ctx, runs.RunEvent{RunID: run.ID, Kind: runs.EventExit, Sequence: 2})
+	require.NoError(t, err)
+	require.False(t, accepted, "a reviewed job cannot pass without starting")
+	require.NoError(t, svc.RecordDeliveryAck(ctx, runs.DeliveryAck{NodeID: j.NodeID, RunID: run.ID, FrameID: "test-frame"}))
+	accepted, err = svc.AppendEvent(ctx, start)
+	require.NoError(t, err)
+	require.True(t, accepted)
+	accepted, err = svc.AppendEvent(ctx, start)
+	require.NoError(t, err)
+	require.False(t, accepted, "a repeated request cannot relaunch a case")
+	for _, r := range []runs.Run{run, mustCreate(t, svc)} {
+		_, err = svc.AppendEvent(ctx, runs.RunEvent{RunID: r.ID, Kind: runs.EventExit, Sequence: 2})
+		require.NoError(t, err)
+		if r.ID == run.ID {
+			require.Error(t, push(r.ID))
+		} else {
+			require.NoError(t, push(r.ID), "ordinary jobs can exit before the push report")
+		}
+		got, err := svc.Lookup(ctx, r.ID)
+		require.NoError(t, err)
+		require.Equal(t, runs.StatusPassed, got.Status)
+	}
 }
 
 // [REQ:BRG-P0-005] Wait blocks once and returns exactly when the run reaches a
@@ -213,4 +255,58 @@ func TestAbort_WakesWaiterAndIsIdempotent(t *testing.T) {
 	again, err := svc.Abort(context.Background(), run.ID, "again")
 	require.NoError(t, err)
 	require.Equal(t, runs.StatusAborted, again.Status)
+}
+
+func TestReviewedExitAndStatusAreOneDurableDecision(t *testing.T) {
+	for _, fault := range []string{"conflicting sequence", "interrupted transition"} {
+		t.Run(fault, func(t *testing.T) {
+			db, clk := newSchemaDB(t)
+			ctx := t.Context()
+			repo := runs.NewSQLiteRepository(db, clk)
+			svc := runs.NewService(repo, clk)
+			job := jobcase.Job{EnrollmentKeyDigest: jobcase.KeyDigest(make([]byte, 32)), NodeID: "target", OS: "windows", Arch: "amd64", RequestID: "audit", Scenario: "vrooli", Verb: jobcase.Inventory, Args: []string{"--json"}, TimeoutSeconds: 30}
+			scope, err := job.Scope("trial", time.Now().Add(time.Hour))
+			require.NoError(t, err)
+			run, err := svc.Create(ctx, runs.CreateInput{NodeID: job.NodeID, OwnerID: "trial", RequestID: job.RequestID, RequestFingerprint: scope, Scenario: job.Scenario, Verb: job.Verb, Args: job.Args, TimeoutSeconds: job.TimeoutSeconds})
+			require.NoError(t, err)
+			require.NoError(t, svc.MarkDeliveryState(ctx, run.ID, runs.StatusPushed, "", time.Time{}))
+			require.NoError(t, svc.RecordDeliveryAck(ctx, runs.DeliveryAck{NodeID: job.NodeID, RunID: run.ID, FrameID: "signed"}))
+			start := runs.RunEvent{RunID: run.ID, Kind: runs.EventStatus, Sequence: 1, Status: "running"}
+			accepted, err := svc.AppendEvent(ctx, start)
+			require.NoError(t, err)
+			require.True(t, accepted)
+			exit := runs.RunEvent{RunID: run.ID, Kind: runs.EventExit, Sequence: 2}
+			if fault == "conflicting sequence" {
+				exit.Sequence = 1
+			} else {
+				_, err = db.ExecContext(ctx, `CREATE TRIGGER stop_transition BEFORE UPDATE OF status ON runs BEGIN SELECT RAISE(ABORT,'simulated interrupted transition'); END`)
+				require.NoError(t, err)
+			}
+			accepted, err = svc.AppendEvent(ctx, exit)
+			require.Error(t, err)
+			require.False(t, accepted)
+			if fault == "interrupted transition" {
+				_, err = db.ExecContext(ctx, "DROP TRIGGER stop_transition")
+				require.NoError(t, err)
+			}
+			restarted := runs.NewService(runs.NewSQLiteRepository(db, clk), clk)
+			state, events, err := restarted.Get(ctx, run.ID)
+			require.NoError(t, err)
+			require.Equal(t, runs.StatusRunning, state.Status)
+			require.Len(t, events, 1)
+			require.Equal(t, runs.EventStatus, events[0].Kind)
+			exit.Sequence = 2
+			accepted, err = restarted.AppendEvent(ctx, exit)
+			require.NoError(t, err)
+			require.True(t, accepted)
+			accepted, err = restarted.AppendEvent(ctx, exit)
+			require.NoError(t, err)
+			require.False(t, accepted)
+			state, events, err = restarted.Get(ctx, run.ID)
+			require.NoError(t, err)
+			require.Equal(t, runs.StatusPassed, state.Status)
+			require.Len(t, events, 2)
+			require.Equal(t, runs.EventExit, events[1].Kind)
+		})
+	}
 }

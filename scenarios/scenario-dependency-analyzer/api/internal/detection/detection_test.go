@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/vrooli/api-core/retention"
 	appconfig "github.com/vrooli/vrooli/scenarios/scenario-dependency-analyzer/api/internal/config"
 	types "github.com/vrooli/vrooli/scenarios/scenario-dependency-analyzer/api/internal/types"
 )
@@ -488,4 +489,33 @@ func TestNormalizeName(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestCompilerCopyDoesNotAddDependencies(t *testing.T) {
+	root := t.TempDir()
+	catalog := &catalogManager{loaded: true, knownResources: map[string]struct{}{"postgres": {}}}
+	snapshot := filepath.Join(root, retention.BuildSnapshotTemporaryPrefix+"1234")
+	if err := os.Mkdir(snapshot, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(snapshot, "app.go"), []byte(`package main
+ var dsn="postgres://localhost/app"`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want int) {
+		t.Helper()
+		visited := 0
+		if err := newScenarioScanner(catalog).walkCodeFiles(t.Context(), root, func(path string, content []byte) error { visited++; return nil }); err != nil || visited != want {
+			t.Fatalf("scenario files %d want %d: %v", visited, want, err)
+		}
+		deps, err := newResourceScanner(catalog).scanContext(t.Context(), root, "fixture", nil)
+		if err != nil || len(deps) != want {
+			t.Fatalf("resource dependencies %+v want %d: %v", deps, want, err)
+		}
+	}
+	check(1)
+	if err := os.WriteFile(filepath.Join(snapshot, retention.BuildSnapshotTemporaryMarker), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	check(0)
 }

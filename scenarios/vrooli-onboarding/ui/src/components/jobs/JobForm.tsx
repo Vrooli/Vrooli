@@ -9,18 +9,13 @@ import { useApp } from "../../hooks/useLibrary";
 import { useScene } from "../../hooks/usePicture";
 import { t } from "../../i18n";
 import { pathOf } from "../../lib/apps";
-import { go, mending } from "../../lib/router";
+import { go, leaving, mending } from "../../lib/router";
 import { sentence } from "../../lib/words";
-import { Act, type Choice, Go, leaving } from "../pieces/controls";
+import { Act, type Choice, Go } from "../pieces/controls";
 import { Marked, Pieces } from "../pieces/Paragraph";
-import { Back, Loaded, Note, Title, Words } from "../pieces/words";
-
-/** What the page of a running job needs to offer the same again. */
-export interface AskedJob {
-  appId: string;
-  jobId: string;
-  choices: Choices;
-}
+import { Back, Loaded, Title, Words } from "../pieces/words";
+import { type AskedJob, jobTerms } from "../../lib/jobs";
+import { JobTerms } from "./JobTerms";
 
 /** One paragraph, one Start. Only a few apps have such a job. The rest simply open. */
 export function JobForm({ appId }: { appId: string }) {
@@ -42,32 +37,34 @@ const NoJob = ({ app }: { app?: App }) => (
   </>
 );
 
-function Ask({ form: { jobId, paragraph, rules, helpers, blockers }, appId }: { form: GetJobFormResponse; appId: string }) {
+function Ask({ form, appId }: { form: GetJobFormResponse; appId: string }) {
+  const { jobId, helpers } = form;
   const { jobs } = useApi();
   const { busy, during } = useJobWork();
   const [chosen, setChosen] = useState<Choices>({});
   // The same press twice is one job, also when the first answer got lost.
-  const key = useRef(crypto.randomUUID());
-  const choices = { ...Object.fromEntries(rules.map((rule) => [rule.id, rule.value])), ...chosen };
-  // What is in the way was worked out for the first answers. After another answer, starting says it anew.
-  const inTheWay = Object.keys(chosen).length ? [] : blockers;
+  const key = useRef<string>();
+  const terms = jobTerms(form, chosen);
+  const { choices, question, rules, report, blocked } = terms;
   const ways = Object.fromEntries(helpers.map((one) => [one.id, one.missing ? mending(one.mendUrl) : undefined]));
   const start = (): void => {
-    void during(() => jobs.start(jobId, choices, key.current)).then((runId) => {
-      key.current = crypto.randomUUID();
+    void during(() => jobs.start(jobId, choices, key.current ??= crypto.randomUUID())).then((runId) => {
       if (runId) go(`/jobs/${encodeURIComponent(runId)}`, { data: { appId, jobId, choices } satisfies AskedJob });
     });
   };
   return (
     <>
       <Title long>
-        <Pieces pieces={paragraph} rules={rules}>
-          {(rule) => <Marked rule={rule} ways={ways} value={chosen[rule.id]} onChoose={(value) => { setChosen({ ...chosen, [rule.id]: value }); }} />}
+        <Pieces pieces={question} rules={rules}>
+          {(rule) => <Marked rule={rule} disabled={busy} ways={ways} value={chosen[rule.id]} onChoose={(value) => {
+            key.current = undefined;
+            setChosen({ ...chosen, [rule.id]: value });
+          }} />}
         </Pieces>
       </Title>
-      {inTheWay.length ? inTheWay.map((line) => <Note key={line} tone="bad" icon="mind">{sentence(line)}</Note>) : <Note>{t("job.onACopy")}</Note>}
-      {inTheWay.length && helpers.every((one) => one.missing) ? <MakeReady helpers={helpers} ways={ways} /> : null}
-      <div className="acts"><Act look="main" big disabled={busy || inTheWay.length > 0} onPress={start}>{t("job.start")}</Act></div>
+      <JobTerms terms={terms} />
+      {!report && helpers.length && helpers.every((one) => one.missing) ? <MakeReady helpers={helpers} ways={ways} /> : null}
+      <div className="acts"><Act look="main" big disabled={busy || blocked} onPress={start}>{t("job.start")}</Act></div>
     </>
   );
 }

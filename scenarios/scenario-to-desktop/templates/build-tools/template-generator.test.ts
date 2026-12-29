@@ -76,6 +76,132 @@ describe('DesktopTemplateGenerator update configuration', () => {
         expect(await fs.pathExists(path.join(tempDir, 'assets', 'icon-16x16.png'))).toBe(false);
     });
 
+    describe('launch artwork', () => {
+        it('regenerates from the staged art flag, with a packaged icon when the art is removed', async () => {
+            const previous = process.env.SKIP_DESKTOP_DEPENDENCY_INSTALL;
+            process.env.SKIP_DESKTOP_DEPENDENCY_INSTALL = '1';
+            try {
+                for (const art of [true, false]) {
+                    await new DesktopTemplateGenerator(createMinimalConfig({
+                        app_display_name: 'Tools & Music <studio>',
+                        app_description: 'Long catalog description',
+                        scenario_dist_path: '', platforms: ['win'], styling: { splashArtwork: art },
+                    })).generate();
+                    const html = await fs.readFile(path.join(tempDir, 'src', 'splash.html'), 'utf8');
+                    expect(html).toContain('Tools &amp; Music &lt;studio&gt;');
+                    expect(html).toContain(art ? 'src="../assets/splash.png"' : 'src="../assets/icon.png"');
+                    expect(html).not.toContain(art ? 'src="../assets/icon.png"' : 'src="../assets/splash.png"');
+                    expect(html).not.toContain('Long catalog description');
+                    expect(html).not.toMatch(/\{\{[A-Z_]+\}\}/);
+                    const {build} = await fs.readJSON(path.join(tempDir, 'package.json'));
+                    expect(build.files).toContain('!assets/installer*.bmp');
+                    expect(build.files).toContain('!assets/installerInventory.sha256');
+                    expect(build.afterSign).toBe('scripts/after-sign.cjs');
+                    const afterSign = await fs.readFile(path.join(tempDir, build.afterSign), 'utf8');
+                    expect(afterSign).toContain('createRemovalInventory');
+                    expect(afterSign).toContain('getNsisElevatePath');
+                    expect(afterSign).toContain('packager.signIf(destination)');
+                    expect(afterSign).toContain('packager.addBuildFinalizeTask');
+                    expect(build.win.signAndEditExecutable).toBeUndefined();
+                    expect(build.win.signExecutable).toBe(false);
+                    expect(build.nsis).toMatchObject({
+                        oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true,
+                        license: 'assets/license.txt', include: 'scripts/installer.nsh',
+                        deleteAppDataOnUninstall: false, packElevateHelper: false,
+                    });
+                    const page = await fs.readFile(path.join(tempDir, build.nsis.include), 'utf8');
+                    expect(page).toContain('MUI_PAGE_CUSTOMFUNCTION_SHOW');
+                    expect(page).toContain('Call InstModeChange');
+                    expect(page).toContain('!insertmacro setInstallModePerUser');
+                    expect(page).toContain('!insertmacro setInstallModePerAllUsers');
+                    expect(page).toContain('!insertmacro MUI_PAGE_DIRECTORY');
+                    expect(page).toContain('MUI_FINISHPAGE_RUN_NOTCHECKED');
+                    expect(page).not.toMatch(/isForce|UAC_RunElevated|RequestExecutionLevel/);
+                    const space = await fs.readFile(path.join(tempDir, 'scripts', 'setup-space.nsh'), 'utf8');
+                    expect(space).toContain('GetDiskFreeSpaceExW');
+                    expect(space).toContain('GetVolumeNameForVolumeMountPointW');
+                    expect(space).toContain('${APP_INSTALLER_STORE_FILE}');
+                    expect(space).toContain('GetFileSizeEx');
+                    expect(page).toContain('EnableWindow $ScopeNext 0');
+                    expect(page).toContain('${NSD_OnClick} $ScopeRetry ScopeRecheck');
+                    expect(page).toContain('Two installations found');
+                    const policy = await fs.readFile(path.join(tempDir, 'scripts', 'setup-scope.nsh'), 'utf8');
+                    expect(page).toContain('!insertmacro ScopePolicy');
+                    expect(policy).toContain('!insertmacro ReadPrevious HKCU $perUserInstallationFolder currentuser');
+                    expect(policy).toContain('!insertmacro ReadPrevious HKLM $perMachineInstallationFolder allusers');
+                    expect(policy).toContain('${UNINSTALL_REGISTRY_KEY_2}');
+                    expect(policy).toContain('${OrIf} $0 != ""');
+                    const noFolder = policy.indexOf('${ElseIf} $ScopeProblem == ""');
+                    expect(noFolder).toBeGreaterThan(policy.indexOf('!insertmacro ReadPrevious HKLM'));
+                    expect(policy.indexOf('No registered installation found')).toBeGreaterThan(noFolder);
+                    expect(policy.indexOf('Setup could not find the previous installation')).toBeGreaterThan(noFolder);
+                    expect(policy).toContain('SetErrorLevel 1638');
+                    expect(policy).toContain('${isDeleteAppData}');
+                    expect(policy).toContain('${GetOptions} $0 "--delete-app-data" $1');
+                    expect(space).toContain('PathIsDirectoryEmptyW');
+                    expect(space).toContain('!insertmacro MatchMount Temp Destination');
+                    expect(space).toContain('!insertmacro ChargeVolume $CacheVolume $InstallerMiB');
+                    expect(space).toContain('${OrIf} ${volume} == ""');
+                    expect(policy).toContain('${APP_EXECUTABLE_FILENAME}');
+                    expect(policy).toContain('PathIsRootW');
+                    const inventory = await fs.readFile(path.join(tempDir, 'scripts', 'setup-inventory.nsh'), 'utf8');
+                    expect(policy).toContain('Call ${ScopePrefix}ScopeCheckFiles');
+                    expect(inventory).toContain('!define /file InstalledFileList');
+                    expect(inventory).toContain('!macro customInstall');
+                    expect(inventory).toContain('${StdUtils.HashFile}');
+                    expect(inventory).not.toMatch(/RMDir|DeleteReg|ExecWait|ExecShell/);
+                    const removal = await fs.readFile(path.join(tempDir, 'scripts', 'setup-removal.nsh'), 'utf8');
+                    for (const hook of ['customUnInit', 'customUnInstall']) {
+                        const body = removal.split('!macro ' + hook + '\n')[1].split('!macroend')[0];
+                        expect(body).toContain('Call un.ScopeCheck');
+                    }
+                    expect(removal).toContain('!insertmacro MUI_UNPAGE_WELCOME');
+                    expect(removal).toContain('DELETE_APP_DATA_ON_UNINSTALL');
+                    expect(removal).not.toMatch(/RMDir|DeleteReg|WriteReg|UAC_RunElevated|RequestExecutionLevel/);
+                    const initialize = policy.split('!macro customInit')[1].split('!macroend')[0];
+                    const install = page.split('Function ScopeInstallPre')[1].split('FunctionEnd')[0];
+                    for (const step of [initialize, install]) {
+                        expect(step).toContain('Call ScopeCheck');
+                        expect(step).toContain('Call ScopeRequireSpace');
+                    }
+                    expect(policy).not.toMatch(/UAC_RunElevated|RequestExecutionLevel|WriteReg|DeleteReg/);
+                    const recheck = page.split('Function ScopeRecheck')[1].split('FunctionEnd')[0];
+                    expect(recheck).toContain('Call ScopeRefreshSpace');
+                    expect(recheck).not.toMatch(/BM_CLICK|UAC_RunElevated|ScopeLeave/);
+                    const terms = await fs.readFile(path.join(tempDir, 'scripts', 'setup-license.nsh'), 'utf8');
+                    expect(terms).toContain('MUI_PAGE_CUSTOMFUNCTION_SHOW ScopeLicenseShow');
+                    expect(terms).toContain('$mui.LicensePage.LicenseText');
+                    expect(terms).not.toMatch(/BM_CLICK|Abort|UAC_RunElevated|LicenseForceSelection/);
+                }
+            } finally {
+                if (previous === undefined) delete process.env.SKIP_DESKTOP_DEPENDENCY_INSTALL;
+                else process.env.SKIP_DESKTOP_DEPENDENCY_INSTALL = previous;
+            }
+        });
+
+        it('leaves Windows signing available to the configured Windows signer', () => {
+            for (const enabled of [true, false]) {
+                const generator = new DesktopTemplateGenerator(createMinimalConfig({
+                    code_signing: { enabled, windows: { certificate_source: 'store' } },
+                }));
+                expect((generator as any).buildTemplateVariables({}).WIN_SIGN_EXECUTABLE).toBe(enabled);
+            }
+        });
+
+        it('treats names as text and allows only local assets and validated colours', async () => {
+            const generator = new DesktopTemplateGenerator(createMinimalConfig({
+                app_display_name: '$& {{VERSION}} </title><script>broken()</script>',
+                styling: JSON.parse('{"splashArtwork":"https://invalid.example/x","splashTextColor":"#fff; background:url(https://invalid.example/y)"}'),
+            }));
+            const splash = await fs.readFile(path.resolve(__dirname, '../vanilla/splash.html'), 'utf8');
+            const output = await (generator as any).processTemplateContent(splash, {});
+            expect(output).toContain('$&amp; {{VERSION}} &lt;/title&gt;');
+            expect(output).not.toContain('<script>broken()');
+            expect(output).not.toContain('invalid.example');
+            expect(output).toContain('src="../assets/icon.png"');
+        });
+    });
+
     describe('explicit configuration precedence', () => {
         const templateDefaults = {
             WINDOW_WIDTH: 1200, WINDOW_HEIGHT: 800, WINDOW_BACKGROUND: '#ffffff',
@@ -397,8 +523,10 @@ describe('DesktopTemplateGenerator update configuration', () => {
 
     it('does not inject fixed Tier 1 ports into bundled runtime launches', async () => {
         const template = await fs.readFile(path.resolve(__dirname, '../vanilla/main.ts'), 'utf8');
-        expect(template).toContain('if (!isBundledMode)');
-        expect(template).toContain('defeat the bundle allocator\'s role bands');
+        const launch = await fs.readFile(path.resolve(__dirname, '../vanilla/runtime/bundled-startup.ts'), 'utf8');
+        expect(template).toContain('return startDesktopBundledRuntime(');
+        expect(launch).toContain('bundledRuntimeEnvironment(process.env');
+        expect(template + launch).not.toMatch(/env\.(?:API_PORT|UI_PORT|VROOLI_API_PORT)\s*=/);
         expect(template).not.toContain('WC_SESSION_STATE_ROOT');
         expect(template).not.toContain('web-console-sessions');
     });
@@ -458,6 +586,13 @@ describe('DesktopTemplateGenerator update configuration', () => {
             const rendered = await fs.readFile(path.join(tempDir, 'src', 'main.ts'), 'utf8');
             const source = await fs.readFile(canonicalMain, 'utf8');
             expect(rendered).toBe(await (generator as any).processTemplateContent(source, { strategy_id }));
+
+            // The legacy compiler ignores SectionSetSize in Linux-built installers.
+            // Both strategies need the unpacked size on the Windows directory page.
+            const { build } = await fs.readJson(path.join(tempDir, 'package.json'));
+            expect(build.win.target).toContainEqual(expect.objectContaining({ target: 'nsis' }));
+            expect(build.nsis).toMatchObject({ oneClick: false, allowToChangeInstallationDirectory: true });
+            expect(build.toolsets?.nsis).toBe('1.2.1');
         },
     );
 

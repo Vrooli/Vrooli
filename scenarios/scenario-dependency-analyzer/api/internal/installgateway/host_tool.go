@@ -20,7 +20,6 @@ import (
 	"github.com/vrooli/vrooli/internal/cliinstall"
 	"github.com/vrooli/vrooli/internal/config"
 	manifestpkg "github.com/vrooli/vrooli/internal/resources/manifest"
-	"github.com/vrooli/vrooli/internal/tools/akt"
 	"github.com/vrooli/vrooli/internal/tools/hyperframes"
 	"github.com/vrooli/vrooli/internal/tools/kubo"
 	mt7927source "github.com/vrooli/vrooli/internal/tools/mt7927-source"
@@ -45,13 +44,6 @@ func resolveHostTool(root, name, ecosystem, pkg, version string) (Resolution, er
 	if name == kubo.ToolName && ecosystem == "source" && pkg == kubo.ToolName && version == kubo.Version {
 		source := filepath.Join(root, "internal", "tools", kubo.ToolName)
 		if err := kubo.ValidateSource(source); err != nil {
-			return Resolution{}, err
-		}
-		return Resolution{RepositoryRoot: root, SurfaceRoot: source, ManifestPath: filepath.Join(source, "tool.json"), PackageManager: "native-binaryfetch", PackageName: pkg, ExactVersion: true, Argv: []string{"native-acquire", pkg, version}, Profile: InstallProfile{Governance: "scenario-dependency-analyzer", LifecycleMode: "pinned-release", FrozenLockfile: true, ScriptsDisabled: true}}, nil
-	}
-	if name == akt.ToolName && ecosystem == "source" && pkg == akt.ToolName && version == akt.Version {
-		source := filepath.Join(root, "internal", "tools", akt.ToolName)
-		if err := akt.ValidateSource(source); err != nil {
 			return Resolution{}, err
 		}
 		return Resolution{RepositoryRoot: root, SurfaceRoot: source, ManifestPath: filepath.Join(source, "tool.json"), PackageManager: "native-binaryfetch", PackageName: pkg, ExactVersion: true, Argv: []string{"native-acquire", pkg, version}, Profile: InstallProfile{Governance: "scenario-dependency-analyzer", LifecycleMode: "pinned-release", FrozenLockfile: true, ScriptsDisabled: true}}, nil
@@ -81,8 +73,6 @@ func provisionHostRelease(ctx context.Context, r Resolution) (string, error) {
 	var name, version string
 	var provision func(context.Context) (string, error)
 	switch r.PackageName {
-	case akt.ToolName:
-		name, version, provision = akt.ToolName, akt.Version, akt.Provision
 	case kubo.ToolName:
 		name, version, provision = kubo.ToolName, kubo.Version, kubo.Provision
 	default:

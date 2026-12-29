@@ -366,3 +366,56 @@ func findEntry(t *testing.T, s *queue.Scheduler, nodeID, runID string) queue.Ent
 	t.Fatalf("entry %q not found on node %q", runID, nodeID)
 	return queue.Entry{}
 }
+
+func TestBoundQueueWaitsThroughRestartAndExpiresBeforePromotion(t *testing.T) {
+	now := time.Date(2026, 12, 29, 0, 0, 0, 0, time.UTC)
+	clock := scheduletest.New(now)
+	pusher := &fakePusher{available: map[string]bool{"n1": false}}
+	waiting := job("bound", "n1")
+	waiting.RequestFingerprint = "bound-at-admission"
+	waiting.TimeoutSeconds = 9 * 24 * 60 * 60
+	store := &fakeDurableStore{entries: []queue.DurableEntry{{Job: waiting, State: queue.StateQueued, EnqueuedAt: now}}}
+	outcomes, err := queue.Reconcile(t.Context(), store, fakeReconcilePresence{}, pusher, clock)
+	require.NoError(t, err)
+	require.Equal(t, "queued_restored", outcomes[0].Reason)
+	s, err := queue.NewSchedulerWithStore(pusher, &fakeAborter{}, clock, 1, store)
+	require.NoError(t, err)
+	s.Promote(t.Context(), "n1")
+	require.Empty(t, store.failed)
+	clock.Advance(queue.MaxQueueAge)
+	pusher.available["n1"] = true
+	s.Promote(t.Context(), "n1")
+	require.Empty(t, pusher.pushed)
+	require.Equal(t, []string{"bound"}, store.failed)
+	require.Empty(t, s.Snapshot("n1"))
+}
+
+func TestTransientAuthorityCannotWaitForLaterDelivery(t *testing.T) {
+	s, pusher, _ := newScheduler(t, 1)
+	pusher.available = map[string]bool{"n1": false}
+	leased, injected := job("lease", "n1"), job("grant", "n1")
+	leased.DeviceID = "device"
+	injected.CredentialInjections = []queue.CredentialInjection{{LogicalID: "private", EnvName: "TEST"}}
+	for _, candidate := range []queue.Job{leased, injected} {
+		_, n, err := s.Submit(t.Context(), candidate)
+		require.NoError(t, err)
+		require.Zero(t, n)
+		require.Error(t, s.Requeue(t.Context(), candidate))
+	}
+	require.Empty(t, s.Snapshot("n1"))
+}
+
+func TestRevokeNodeCancelsPendingAndRetainsUnconfirmedSlot(t *testing.T) {
+	s, pusher, aborter := newScheduler(t, 1)
+	for _, j := range []queue.Job{job("run", "n1"), job("queued", "n1"), job("elsewhere", "n2")} {
+		_, _, err := s.Submit(t.Context(), j)
+		require.NoError(t, err)
+	}
+	require.NoError(t, s.RevokeNode(t.Context(), "n1"))
+	require.ElementsMatch(t, []string{"run", "queued"}, aborter.abortedRuns())
+	require.Equal(t, 1, s.Snapshot("n1")[0].Running)
+	require.Zero(t, s.Snapshot("n1")[0].Queued)
+	s.Complete(t.Context(), "n1", "run")
+	require.Empty(t, s.Snapshot("n1"))
+	require.Equal(t, []string{"run", "elsewhere"}, pusher.pushedRunIDs())
+}

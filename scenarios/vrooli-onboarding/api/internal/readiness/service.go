@@ -174,8 +174,13 @@ type Response struct {
 // handler and the end of a change both ask it.
 type Service struct {
 	Evaluate func(context.Context, string) (Response, error)
+	Settled  func(context.Context, string) (Response, error)
 }
 
-func (s Service) Get(ctx context.Context, target string) (Response, error) {
-	return servicecall.Invoke(s.Evaluate != nil, func() (Response, error) { return s.Evaluate(ctx, target) }, Response{})
+func (s Service) Get(ctx context.Context, target string, waitForChecks bool) (Response, error) {
+	evaluate := s.Evaluate
+	if waitForChecks {
+		evaluate = s.Settled
+	}
+	return servicecall.Invoke(evaluate != nil, func() (Response, error) { return evaluate(ctx, target) }, Response{})
 }

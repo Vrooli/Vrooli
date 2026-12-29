@@ -11,6 +11,7 @@ import (
 
 	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/cli-core/cliutil"
+	"github.com/vrooli/vrooli/packages/proto/contracts/applibrary"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -291,11 +292,14 @@ func PlanReport(ctx cliapp.OperationContext, answer *libraryv1.PlanChangeRespons
 	report := cliapp.ListReport{ResultsHeading: "What will be different"}
 	for _, change := range answer.GetChanges() {
 		line := change.GetSentence()
-		if change.DownloadBytes != nil {
+		if change.DownloadBytes != nil && len(change.Space) == 0 {
 			line += " Download: " + Size(change.GetDownloadBytes()) + "."
 		}
 		report.Results = append(report.Results, line)
 		report.Results = append(report.Results, copies(change)...)
+	}
+	if answer.GetDesktop() || len(answer.BlockedSpace) > 0 {
+		report.Results = append(report.Results, Costs(answer)...)
 	}
 	for _, blocker := range answer.GetBlockers() {
 		report.Summary = append(report.Summary, "In the way: "+blocker)
@@ -312,12 +316,12 @@ func PlanReport(ctx cliapp.OperationContext, answer *libraryv1.PlanChangeRespons
 	case len(answer.GetBlockers()) > 0:
 	case len(answer.GetChanges()) == 0:
 		report.Summary = append(report.Summary, "It is already so. Nothing changes.")
+	case !answer.GetComputer().GetCanChange():
+		report.Summary = append(report.Summary, NeedApproval)
 	default:
 		report.Summary = append(report.Summary, fmt.Sprintf("%d changes. Nothing is done yet.", len(answer.GetChanges())))
-		yes := fmt.Sprintf("%s apply --plan-id %s --plan-digest %s", name, answer.GetPlanId(), answer.GetPlanDigest())
-		if named := Target(ctx); named != "local" {
-			yes += " --target " + named
-		}
+		yes := fmt.Sprintf("%s apply --plan-id %s --plan-digest %s", name, Quote(answer.GetPlanId()), Quote(answer.GetPlanDigest()))
+		yes += TargetFlag(ctx)
 		report.RetrievalHints = []string{"To say yes before " + answer.GetExpiresAt().AsTime().Local().Format("15:04") + ": " + yes}
 	}
 	return report
@@ -336,6 +340,18 @@ func copies(change *libraryv1.Change) []string {
 }
 
 func day(at *timestamppb.Timestamp) string { return at.AsTime().Local().Format("2 January 2006 15:04") }
+
+// NeedApproval is the next action for a caller with permission to plan only.
+const NeedApproval = "Review only. Ask someone who can change this computer to approve the plan in Vrooli."
+
+// Approval checks whether it makes sense to ask for a decision in this session.
+// The service still checks fresh authority independently on every change.
+func Approval(plan *libraryv1.PlanChangeResponse) error {
+	if len(plan.GetChanges()) > 0 && !plan.GetComputer().GetCanChange() {
+		return &ExitError{Text: NeedApproval}
+	}
+	return nil
+}
 
 // PlanOutcome is an error when something is in the way of a plan.
 func PlanOutcome(answer *libraryv1.PlanChangeResponse) error {
@@ -363,8 +379,8 @@ func Moved(err error) bool {
 	return errors.As(err, &refused) && refused.Code == "aborted"
 }
 
-func applyReport(_ cliapp.OperationContext, answer *libraryv1.ApplyChangeResponse) cliapp.MutationReport {
-	return cliapp.MutationReport{Result: []string{"Started."}, NextCommand: []string{name + " change " + answer.GetChangeId() + " --wait"}}
+func applyReport(ctx cliapp.OperationContext, answer *libraryv1.ApplyChangeResponse) cliapp.MutationReport {
+	return cliapp.MutationReport{Result: []string{"Started."}, NextCommand: []string{name + " change " + Quote(answer.GetChangeId()) + " --wait" + TargetFlag(ctx)}}
 }
 
 func change(ctx cliapp.OperationContext) (*libraryv1.GetChangeResponse, error) {
@@ -395,7 +411,7 @@ func Follow(ctx cliapp.OperationContext, id string, every time.Duration, tell fu
 				return answer, nil
 			}
 		case !unreachable(err) || time.Since(answered) > patience:
-			return nil, fmt.Errorf("the change goes on, and cannot be seen now. To see it again: %s change %s --wait: %w", name, id, err)
+			return nil, fmt.Errorf("the change goes on, and cannot be seen now. To see it again: %s change %s --wait: %w", name, Quote(id)+TargetFlag(ctx), err)
 		default:
 			ctx.Core().RebindToDetectedAPI()
 		}
@@ -405,11 +421,14 @@ func Follow(ctx cliapp.OperationContext, id string, every time.Duration, tell fu
 
 // unreachable says that nobody answered, which passes. A refusal does not.
 func unreachable(err error) bool {
+	if errors.Is(err, applibrary.ErrComputer) || errors.Is(err, applibrary.ErrList) {
+		return false
+	}
 	var answered *cliutil.APIError
 	return !errors.As(err, &answered) || answered.StatusCode == http.StatusBadGateway || answered.StatusCode == http.StatusServiceUnavailable
 }
 
-func changeReport(_ cliapp.OperationContext, answer *libraryv1.GetChangeResponse) cliapp.ListReport {
+func changeReport(ctx cliapp.OperationContext, answer *libraryv1.GetChangeResponse) cliapp.ListReport {
 	report := cliapp.ListReport{Summary: []string{"Still working."}, ResultsHeading: "Steps", ListShaped: true, ResultCount: len(answer.GetSteps())}
 	done := 0
 	for _, step := range answer.GetSteps() {
@@ -425,7 +444,7 @@ func changeReport(_ cliapp.OperationContext, answer *libraryv1.GetChangeResponse
 		report.Results = append(report.Results, line)
 	}
 	if !answer.GetFinished() {
-		report.RetrievalHints = []string{name + " change " + answer.GetChangeId() + " --wait"}
+		report.RetrievalHints = []string{name + " change " + Quote(answer.GetChangeId()) + " --wait" + TargetFlag(ctx)}
 		return report
 	}
 	report.Summary = []string{fmt.Sprintf("%d of %d done.", done, len(answer.GetSteps()))}

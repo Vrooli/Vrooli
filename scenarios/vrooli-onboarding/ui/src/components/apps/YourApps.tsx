@@ -11,7 +11,7 @@ import { useAppsHere, useOverview } from "../../hooks/useLibrary";
 import { useScene } from "../../hooks/usePicture";
 import { t } from "../../i18n";
 import { noteOf } from "../../lib/computers";
-import { broughtBy, isForgotten, MANY, modeWord, pathOf, words } from "../../lib/apps";
+import { broughtBy, DOZEN, isForgotten, MANY, modesFor, modeWord, pathOf, words } from "../../lib/apps";
 import { go } from "../../lib/router";
 import { size } from "../../lib/words";
 import { AppLine, AppTabs, Gauge } from "../pieces/apps";
@@ -20,8 +20,6 @@ import { Padlock } from "../pieces/icons";
 import { Dozen, Fold } from "../pieces/lists";
 import { Loaded, Title, Words } from "../pieces/words";
 
-/** Few enough to see at once: no search needed. */
-const NO_SEARCH = 9;
 /** Fewer than this are not worth a row of their own. */
 const WORTH_TIDYING = 5;
 /** The most wishes one plan takes. */
@@ -29,6 +27,9 @@ const MOST_WISHES = 200;
 const KINDS_SHOWN = 8;
 
 type Show = "all" | "on" | "asleep";
+
+const isOn = (app: App) => app.state === AppState.ON;
+const isAsleep = (app: App) => app.state === AppState.ASLEEP;
 
 export function YourApps() {
   const query = useAppsHere();
@@ -66,28 +67,31 @@ function ComputerTitle() {
   );
 }
 
-function Shelves({ list: { apps, kinds, unreadable, kept } }: { list: AppList }) {
+function Shelves({ list: { apps, kinds, unreadable: files, kept: copies } }: { list: AppList }) {
   const [find, setFind] = useKept("find", "");
-  const [show, setShow] = useKept<Show>("show", "all");
-  const [openKinds, setOpenKinds] = useKept<string[]>("kinds", []);
+  const [filter, setShow] = useKept<Show>("show", "all", ["all", "on", "asleep"]);
+  const [openKinds, setOpenKinds] = useKept("kinds", []);
   const { ask, wished, working } = useChange();
   const [looking, setLooking] = useState("");
 
   const labels = useMemo(() => new Map(kinds.map((kind) => [kind.id, kind.label])), [kinds]);
-  const shelf = useMemo(() => {
-    const on = (which: Shelf) => apps.filter((app) => app.shelf === which);
-    return { yours: on(Shelf.YOURS), helpers: on(Shelf.HELPER), away: on(Shelf.PUT_AWAY), core: on(Shelf.CORE) };
-  }, [apps]);
-  const { yours } = shelf;
-  const kindOf = (app: App) => labels.get(app.room?.kind ?? "") ?? t("apps.otherKind");
-  const many = yours.length > MANY;
   const needle = find.trim().toLowerCase();
-  const isOn = (app: App) => app.state === AppState.ON;
-  const shown = yours.filter((app) => words(app, kindOf(app)).includes(needle) && (show === "all" || (show === "on") === isOn(app)));
-  const onCount = yours.filter(isOn).length;
+  const total = apps.length + files.length + copies.length;
+  const shelf = useMemo(() => {
+    const matches = (app: App) => !needle || words(app, labels.get(app.room?.kind ?? "") ?? t("apps.otherKind")).includes(needle);
+    const yours = apps.filter((app) => app.shelf === Shelf.YOURS);
+    const on = (which: Shelf) => apps.filter((app) => app.shelf === which && matches(app));
+    return { yours, matches: yours.filter(matches), helpers: on(Shelf.HELPER), away: on(Shelf.PUT_AWAY), core: on(Shelf.CORE) };
+  }, [apps, labels, needle]);
+  const { yours } = shelf;
+  const many = yours.length > MANY;
+  const show = many ? filter : "all";
+  const shown = show === "all" ? shelf.matches : shelf.matches.filter(show === "on" ? isOn : isAsleep);
+  const unreadable = files.filter((one) => one.id.toLowerCase().includes(needle));
+  const kept = copies.filter((one) => `${one.name} ${one.id}`.toLowerCase().includes(needle));
   const forgotten = many && !needle && show === "all" ? yours.filter(isForgotten).slice(0, MOST_WISHES) : [];
 
-  const groups = useMemo(() => {
+  const groups = () => {
     const made = new Map<string, App[]>();
     for (const app of shown) {
       const kind = app.room?.kind ?? "";
@@ -96,8 +100,7 @@ function Shelves({ list: { apps, kinds, unreadable, kept } }: { list: AppList })
       else made.set(kind, [app]);
     }
     return [...made].sort((a, b) => b[1].length - a[1].length);
-    // `shown` is made anew on every render, from exactly these.
-  }, [yours, needle, show, labels]);
+  };
 
   // In a big house the picture shows what the list shows.
   const lit = needle || show !== "all" ? shown : openKinds.length ? shown.filter((app) => openKinds.includes(app.room?.kind ?? "")) : [];
@@ -106,22 +109,22 @@ function Shelves({ list: { apps, kinds, unreadable, kept } }: { list: AppList })
   const setMode = (app: App, mode: Mode): void => { void ask([wish.mode(app.id, mode)], t(DONE[mode] ?? "done.changed", { name: app.name })); };
   const line = (app: App) => (
     <AppLine key={app.id} app={app} onLook={(looks) => { setLooking(looks && !many ? app.id : ""); }}>
-      <ModeSlot name={app.name} mode={wished(app.id) ?? app.mode} disabled={working(app.id)} onMode={(mode) => { setMode(app, mode); }} />
+      <ModeSlot app={app} mode={wished(app.id) ?? app.mode} disabled={working(app.id)} onMode={(mode) => { setMode(app, mode); }} />
     </AppLine>
   );
   const away = (app: App) => (
     <AppLine key={app.id} app={app} note={t("apps.asYouLeftIt")}>
-      <Act small disabled={working(app.id)} onPress={() => { setMode(app, Mode.WHEN_NEEDED); }}>{t("act.bringBack")}</Act>
+      {modesFor(app).some(({ mode }) => mode === Mode.WHEN_NEEDED) ? <Act small disabled={working(app.id)} onPress={() => { setMode(app, Mode.WHEN_NEEDED); }}>{t("act.bringBack")}</Act> : null}
     </AppLine>
   );
   const left = (one: KeptApp) => (
-    <li key={one.id}><Go to={pathOf(one.id)} className="row"><Words name={one.name} note={t("apps.left", { count: one.copies, size: size(one.bytes) })} /><span className="side">{t("act.see")}</span></Go></li>
+    <li key={one.id}><Go to={pathOf(one.id)} className="row"><Words name={one.name} note={[one.retainedBytes !== undefined && t("apps.retained", { size: size(one.retainedBytes) }), one.copies > 0 && t("apps.left", { count: one.copies, size: size(one.bytes) })].filter(Boolean).join(" ")} /><span className="side">{t("act.see")}</span></Go></li>
   );
   const helper = (app: App) => <AppLine key={app.id} app={app} note={broughtBy(app)}><span className="side">{modeWord(app.mode)}</span></AppLine>;
   const core = (app: App) => (
     <li key={app.id}>
       <details className="why">
-        <summary><Padlock /><Words name={app.name} note={modeWord(app.mode)} /></summary>
+        <summary><Padlock /><Words name={app.name} note={app.eligibility ? t("apps.required") : modeWord(app.mode)} /></summary>
         <p>{app.lock?.reason}</p>
       </details>
     </li>
@@ -129,19 +132,20 @@ function Shelves({ list: { apps, kinds, unreadable, kept } }: { list: AppList })
   const unread = (one: (typeof unreadable)[number]) => <li key={one.id} className="arow"><Words name={one.id} note={one.reason} /></li>;
 
   const side = [
-    { name: "away", title: t("apps.attic"), note: [shelf.away.length && t("apps.atticNote", { count: shelf.away.length }), kept.length && t("apps.leftNote", { count: kept.length })].filter(Boolean).join(". "), items: shelf.away, render: away, rest: kept.map(left) },
+    { name: "away", title: t("apps.attic"), note: [shelf.away.length && t("apps.atticNote", { count: shelf.away.length }), kept.length && t("apps.leftNote", { count: kept.length })].filter(Boolean).join(". "), items: shelf.away, render: away, rest: kept },
     { name: "helpers", title: t("apps.helpers"), note: t("apps.count", { count: shelf.helpers.length }), items: shelf.helpers, render: helper },
     { name: "core", title: t("apps.core"), note: t("apps.count", { count: shelf.core.length }), items: shelf.core, render: core },
   ].filter((one) => one.items.length || one.rest?.length);
 
+  const moreMatches = needle ? side.length > 0 || unreadable.length > 0 : shelf.away.length > 0 || kept.length > 0 || unreadable.length > 0;
   return (
     <>
-      {yours.length > NO_SEARCH ? <Find testId={selectors.apps.find} label={t("apps.find", { count: yours.length })} value={find} onChange={setFind} /> : null}
+      {total > DOZEN || find ? <Find testId={selectors.apps.find} label={t("apps.search")} value={find} onChange={setFind} /> : null}
       {many ? (
         <Chips label={t("apps.show")}>
           <Chip on={show === "all"} onPress={() => { setShow("all"); }}>{t("apps.all", { n: yours.length })}</Chip>
-          <Chip on={show === "on"} onPress={() => { setShow("on"); }}>{t("apps.onOnly", { n: onCount })}</Chip>
-          <Chip on={show === "asleep"} onPress={() => { setShow("asleep"); }}>{t("apps.asleepOnly", { n: yours.length - onCount })}</Chip>
+          <Chip on={show === "on"} onPress={() => { setShow("on"); }}>{t("apps.onOnly", { n: yours.filter(isOn).length })}</Chip>
+          <Chip on={show === "asleep"} onPress={() => { setShow("asleep"); }}>{t("apps.asleepOnly", { n: yours.filter(isAsleep).length })}</Chip>
         </Chips>
       ) : null}
       {forgotten.length > WORTH_TIDYING ? (
@@ -149,13 +153,13 @@ function Shelves({ list: { apps, kinds, unreadable, kept } }: { list: AppList })
           <TidyRow name={t("apps.tidy", { count: forgotten.length })} note={t("apps.tidyNote")} onTidy={() => { void ask(forgotten.map((app) => wish.mode(app.id, Mode.PUT_AWAY)), t("done.tidied", { count: forgotten.length })); }} />
         </div>
       ) : null}
-      {!yours.length ? <p className="sub">{t("apps.none")}</p> : !shown.length ? <p className="sub">{t("apps.noMatch")}</p>
+      {!shown.length ? (moreMatches ? null : <p className="sub" role="status">{t(needle || yours.length ? "apps.noMatch" : "apps.none")}</p>)
         : many && !needle ? (
           <Dozen
             name="kinds"
             step={KINDS_SHOWN}
             className="folds"
-            items={groups}
+            items={groups()}
             render={([kind, members]) => (
               <li key={kind}>
                 <Fold
@@ -170,15 +174,18 @@ function Shelves({ list: { apps, kinds, unreadable, kept } }: { list: AppList })
             )}
           />
         ) : <Dozen name="yours" items={shown} render={line} />}
-      {side.map(({ name, title, note, items, render, rest }) => (many
-        ? <Fold key={name} name={name} title={title} note={note}>{() => <><Dozen name={name} items={items} render={render} />{rest?.length ? <ul className="list tight">{rest}</ul> : null}</>}</Fold>
-        : <section key={name}><h2>{title}</h2><Dozen name={name} items={items} render={render} />{rest?.length ? <ul className="list tight">{rest}</ul> : null}</section>))}
-      {many ? (
+      {side.map(({ name, title, note, items, render, rest }) => {
+        const rows = () => <><Dozen name={name} items={items} render={render} />{rest?.length ? <Dozen name="copies" className="list tight" items={rest} render={left} /> : null}</>;
+        return many && !needle
+          ? <Fold key={name} name={name} title={title} note={note}>{rows}</Fold>
+          : <section key={name}><h2>{title}</h2>{rows()}</section>;
+      })}
+      {many && !needle ? (
         <div className="list">
           <TidyRow name={t("apps.tidyHouse")} note={t("apps.tidyHouseNote")} onTidy={() => { void ask([wish.tidy()], t("done.tidyHouse")); }} />
         </div>
       ) : null}
-      {unreadable.length ? (
+      {unreadable.length && needle ? <section><h2>{t("apps.unreadable")}</h2><Dozen name="unreadable" items={unreadable} render={unread} /></section> : unreadable.length ? (
         <Fold name="unreadable" title={t("apps.unreadable")} note={t("apps.unreadableNote", { count: unreadable.length })}>
           {() => <Dozen name="unreadable" items={unreadable} render={unread} />}
         </Fold>

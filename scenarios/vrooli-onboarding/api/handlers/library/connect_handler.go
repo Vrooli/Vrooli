@@ -12,6 +12,7 @@ import (
 	"github.com/vrooli/vrooli/internal/controlplane"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/library"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/module"
 )
 
 // Changes plans a change, makes it, follows it, and remembers it.
@@ -78,6 +79,9 @@ func (h *connectHandler) OpenApp(ctx context.Context, request *connect.Request[l
 	if err != nil {
 		return nil, wireError(err)
 	}
+	if opened.DesktopWindow {
+		return connect.NewResponse(opened), nil
+	}
 	if opened.Url, err = addressFor(ctx, request.Msg.GetAppId(), opened.GetUrl()); err != nil {
 		return nil, err
 	}
@@ -102,6 +106,9 @@ func (h *connectHandler) ListChanges(ctx context.Context, request *connect.Reque
 
 // wireError gives an error its code. The words stay: they are written for a person.
 func wireError(err error) error {
+	if problem := module.CatalogError(err); problem != nil {
+		return problem
+	}
 	var already *connect.Error
 	if errors.As(err, &already) {
 		return err
@@ -116,7 +123,7 @@ func wireError(err error) error {
 		code = connect.CodeNotFound
 	case errors.Is(err, library.ErrPage):
 		code = connect.CodeInvalidArgument
-	case errors.Is(err, controlplane.ErrPutAway), errors.Is(err, controlplane.ErrLocked), errors.Is(err, controlplane.ErrTurnedOff):
+	case errors.Is(err, library.ErrNoControl), errors.Is(err, controlplane.ErrPutAway), errors.Is(err, controlplane.ErrLocked), errors.Is(err, controlplane.ErrTurnedOff):
 		code = connect.CodeFailedPrecondition
 	}
 	return connect.NewError(code, err)

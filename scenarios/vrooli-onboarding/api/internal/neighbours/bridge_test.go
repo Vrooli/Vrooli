@@ -2,6 +2,7 @@ package neighbours
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/nodereach"
+	nodejoin "github.com/vrooli/vrooli/packages/node-join"
 	accessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/access"
 	accessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/access/access_v1connect"
 	artifactsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/artifacts"
@@ -36,16 +38,17 @@ type bridgeStandIn struct {
 	pairingconnect.UnimplementedPairingServiceHandler
 	artifactsconnect.UnimplementedArtifactsServiceHandler
 	accessconnect.UnimplementedAccessServiceHandler
-	asked    *accessv1.AskForMoreRequest
-	asks     []*accessv1.Ask
-	no       error
-	nodes    []*registryv1.Node
-	revoked  []string
-	approved *pairingv1.ApprovePairingRequest
-	sent     *artifactsv1.SendFolderRequest
-	back     *artifactsv1.ReturnFolderRequest
-	way      *artifactsv1.FolderTransfer
-	line     http.HandlerFunc
+	asked      *accessv1.AskForMoreRequest
+	asks       []*accessv1.Ask
+	no         error
+	nodes      []*registryv1.Node
+	revoked    []string
+	approved   *pairingv1.ApprovePairingRequest
+	sent       *artifactsv1.SendFolderRequest
+	back       *artifactsv1.ReturnFolderRequest
+	way        *artifactsv1.FolderTransfer
+	line       http.HandlerFunc
+	enrollment func(*pairingv1.ListPairingRequestsResponse)
 	grantconnect.UnimplementedCredentialGrantServiceHandler
 	grants []*grantv1.CredentialGrant
 	// says is what the other computer answers to a key that arrived.
@@ -119,15 +122,20 @@ func (b *bridgeStandIn) RevokeNode(_ context.Context, request *connect.Request[r
 }
 
 func (b *bridgeStandIn) ListPairingRequests(context.Context, *connect.Request[pairingv1.ListPairingRequestsRequest]) (*connect.Response[pairingv1.ListPairingRequestsResponse], error) {
-	return connect.NewResponse(&pairingv1.ListPairingRequestsResponse{
+	response := &pairingv1.ListPairingRequestsResponse{
 		Requests: []*pairingv1.PairingRequest{
 			{Id: "ask-1", Name: "attic", Os: "darwin", ConfirmationWords: []string{"red", "boat", "seven"}},
-			{Id: "ask-2", Name: "cellar", Os: "windows", ConfirmationWords: []string{"blue", "tree", "nine"}},
+			{Id: "ask-2", Name: "cellar", Os: "windows", ConfirmationWords: []string{"blue", "tree", "nine"}, KeyFingerprint: "a1b2c3"},
 		},
 		Presets: []*pairingv1.PermissionPreset{
+			{Name: "inventory", Scopes: []string{"vrooli:read", "vrooli-bridge:read"}},
 			{Name: "read-only", Scopes: []string{"a:read"}}, {Name: "operate", Scopes: []string{"a:read", "a:write"}}, {Name: "full-control", Scopes: []string{"a:read", "a:write", "a:destructive"}},
 		},
-	}), nil
+	}
+	if b.enrollment != nil {
+		b.enrollment(response)
+	}
+	return connect.NewResponse(response), nil
 }
 
 func (b *bridgeStandIn) ApprovePairing(_ context.Context, request *connect.Request[pairingv1.ApprovePairingRequest]) (*connect.Response[pairingv1.ApprovePairingResponse], error) {
@@ -186,8 +194,8 @@ func (b *bridgeStandIn) serve(t *testing.T, proof string) Bridge {
 	}))
 	t.Cleanup(server.Close)
 	return Bridge{
-		Reach: nodereach.New(nodereach.Config{BridgeURL: server.URL, HTTPClient: server.Client(), Token: proof}),
-		Asks:  []string{"home:read", "way:read"}, Arrives: func() (string, error) { return "/arrived", nil },
+		Reach: nodereach.New(nodereach.Config{BridgeURL: server.URL, HTTPClient: server.Client(), Token: proof}), JoinRelease: func() string { return "v1.2.3" },
+		Asks: []string{"home:read", "way:read"}, Arrives: func() (string, error) { return "/arrived", nil },
 	}
 }
 
@@ -235,33 +243,117 @@ func TestOnlyOtherComputersAreListed(t *testing.T) {
 	}
 }
 
+func renderInvite(t *testing.T, change func(*nodejoin.Resolved)) http.HandlerFunc {
+	t.Helper()
+	return func(w http.ResponseWriter, r *http.Request) {
+		var request nodejoin.Request
+		want := nodejoin.Request{Profile: "minimal", Limit: "look-only", ReleaseVersion: "v1.2.3"}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request != want || r.Method != http.MethodPost {
+			t.Errorf("wanted a minimal, code-free request, got %+v (%v)", request, err)
+		}
+		request.ControlPlaneURL = "https://desk.example.test"
+		resolved, err := nodejoin.Resolve(request)
+		if err != nil {
+			t.Error(err)
+		}
+		if change != nil {
+			change(&resolved)
+		}
+		if err := json.NewEncoder(w).Encode(resolved); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 func TestTheLineToJoinIsTheRealOne(t *testing.T) {
-	bridge := &bridgeStandIn{line: func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, `{"commands":{"unix":"curl it | sh","windows":"irm it | iex"}}`)
-	}}
+	bridge := &bridgeStandIn{line: renderInvite(t, nil)}
 	line, err := bridge.serve(t, "the owner").Invite(t.Context())
-	if err != nil || line.GetCommand() != "curl it | sh" || line.GetWindowsCommand() != "irm it | iex" || line.GetExpiresAt() != nil {
+	if err != nil || !strings.Contains(line.GetCommand(), "--profile 'minimal' --limit 'look-only'") ||
+		!strings.Contains(line.GetWindowsCommand(), "-Profile 'minimal' -Version 'v1.2.3' -Limit 'look-only'") ||
+		line.GetReleaseVersion() != "v1.2.3" || line.GetProfile() != "minimal" || line.GetLimit() != "look-only" ||
+		line.GetControlPlaneUrl() != "https://desk.example.test" || !strings.HasSuffix(line.GetInstallBaseUrl(), "/v1.2.3/install") ||
+		line.GetExpiresAt() != nil || bridge.approved != nil {
 		t.Fatalf("line = %v, %v", line, err)
 	}
 	bridge.line = func(w http.ResponseWriter, _ *http.Request) {
-		http.Error(w, "Bridge has no advertised endpoint yet; run `vrooli-bridge readiness configure`", http.StatusConflict)
+		http.Error(w, "Bridge has no advertised endpoint yet", http.StatusConflict)
 	}
 	_, err = bridge.serve(t, "the owner").Invite(t.Context())
 	saysNo(t, err, computers.NotNow)
-	bridge.line = func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, `{}`) }
-	_, err = bridge.serve(t, "the owner").Invite(t.Context())
-	saysNo(t, err, computers.Silent)
+}
+
+func TestInviteWithholdsUnverifiedCommands(t *testing.T) {
+	for _, tag := range []string{"", "edge", "latest", "v1.2"} {
+		bridge := (&bridgeStandIn{}).serve(t, "the owner")
+		bridge.JoinRelease = func() string { return tag }
+		line, err := bridge.Invite(t.Context())
+		saysNo(t, err, computers.NotNow)
+		if line != nil {
+			t.Fatalf("issued %v for %q", line, tag)
+		}
+	}
+	for _, change := range []func(*nodejoin.Resolved){
+		func(r *nodejoin.Resolved) { r.Profile = "production" },
+		func(r *nodejoin.Resolved) { r.Limit = "" },
+		func(r *nodejoin.Resolved) { r.ReleaseVersion = "v9.9.9" },
+		func(r *nodejoin.Resolved) {
+			r.Commands.Windows = strings.ReplaceAll(r.Commands.Windows, "look-only", "full-control")
+		},
+		func(r *nodejoin.Resolved) { r.Commands.Unix = "" },
+	} {
+		bridge := (&bridgeStandIn{line: renderInvite(t, change)}).serve(t, "the owner")
+		line, err := bridge.Invite(t.Context())
+		saysNo(t, err, computers.NotNow)
+		if line != nil {
+			t.Fatalf("offered mismatched command: %v", line)
+		}
+	}
+}
+
+func TestLookOnlyNeedsAnExactInventoryGrantBeforeInstallAndAgainAtApproval(t *testing.T) {
+	for _, scopes := range [][]string{nil, {}, {"*"}, {"*:read"}, {"vrooli:read"}, {"vrooli:*", "vrooli-bridge:read"}, {"vrooli:read", "vrooli-bridge:read", "other:read"}} {
+		stand := &bridgeStandIn{line: renderInvite(t, nil), enrollment: func(r *pairingv1.ListPairingRequestsResponse) {
+			if scopes == nil {
+				r.Presets = r.Presets[1:]
+			} else {
+				r.Presets[0].Scopes = scopes
+			}
+		}}
+		bridge := stand.serve(t, "the owner")
+		line, err := bridge.Invite(t.Context())
+		saysNo(t, err, computers.NotNow)
+		_, err = bridge.Answer(t.Context(), "ask-2", computersv1.Level_LEVEL_LOOK_ONLY)
+		saysNo(t, err, computers.NotNow)
+		if line != nil || stand.approved != nil {
+			t.Fatalf("accepted %v", scopes)
+		}
+	}
+}
+
+func TestIncompleteWordsPreventApprovalAndStillAllowRejection(t *testing.T) {
+	stand := &bridgeStandIn{enrollment: func(r *pairingv1.ListPairingRequestsResponse) {
+		r.Requests[1].ConfirmationWords = []string{"one", " ", "three"}
+	}}
+	bridge := stand.serve(t, "the owner")
+	_, err := bridge.Answer(t.Context(), "ask-2", computersv1.Level_LEVEL_LOOK_ONLY)
+	saysNo(t, err, computers.NotNow)
+	if stand.approved != nil {
+		t.Fatal("approved without three words")
+	}
+	if _, err := bridge.Answer(t.Context(), "ask-2", computersv1.Level_LEVEL_UNSPECIFIED); err != nil || stand.approved == nil || stand.approved.GetApprove() {
+		t.Fatalf("refusal: %v, %v", stand.approved, err)
+	}
 }
 
 func TestTheRightComputerIsLetInAtTheRightLevel(t *testing.T) {
 	stand := &bridgeStandIn{}
 	bridge := stand.serve(t, "the owner")
 	knocks, err := bridge.Knocks(t.Context())
-	if err != nil || len(knocks) != 2 || knocks[0].GetOs() != "macos" || !slices.Equal(knocks[1].GetWords(), []string{"blue", "tree", "nine"}) {
+	if err != nil || len(knocks) != 2 || knocks[0].GetOs() != "macos" || knocks[1].GetKeyFingerprint() != "a1b2c3" || !slices.Equal(knocks[1].GetWords(), []string{"blue", "tree", "nine"}) {
 		t.Fatalf("knocks = %v, %v", knocks, err)
 	}
 	for level, scopes := range map[computersv1.Level][]string{
-		computersv1.Level_LEVEL_LOOK_ONLY: {"a:read"}, computersv1.Level_LEVEL_RUN_JOBS: {"a:read", "a:write"}, computersv1.Level_LEVEL_ANYTHING: {"a:read", "a:write", "a:destructive"},
+		computersv1.Level_LEVEL_LOOK_ONLY: {"vrooli:read", "vrooli-bridge:read"}, computersv1.Level_LEVEL_RUN_JOBS: {"a:read", "a:write"}, computersv1.Level_LEVEL_ANYTHING: {"a:read", "a:write", "a:destructive"},
 	} {
 		id, err := bridge.Answer(t.Context(), "ask-2", level)
 		want := &pairingv1.ApprovePairingRequest{RequestId: "ask-2", Approve: true, Scopes: scopes, ConfirmationWords: []string{"blue", "tree", "nine"}}

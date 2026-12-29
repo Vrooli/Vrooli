@@ -1,12 +1,17 @@
 package neighbours
 
 import (
+	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	apiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
@@ -71,6 +76,8 @@ func ReadProfile(path string) (*domainv1.AgentProfile, error) {
 
 // Ready says whether work can be given. It wakes nothing.
 func (a Agents) Ready(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
 	if a.resting(ctx) {
 		return nil
 	}
@@ -79,16 +86,19 @@ func (a Agents) Ready(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	_, err = client.Health(ctx, connect.NewRequest(&apiv1.HealthRequest{}))
+	answer, err := client.Health(ctx, connect.NewRequest(&apiv1.HealthRequest{}))
+	if err == nil && !answer.Msg.GetReadiness() {
+		return errors.New("the coding agent service is not ready")
+	}
 	return err
 }
 
-func (a Agents) Start(ctx context.Context, task firstjob.Task) (string, error) {
-	client, err := a.open(ctx)
-	if err != nil {
-		return "", err
+// Register creates the task without dispatching a coding agent.
+func (a Agents) Register(ctx context.Context, task firstjob.Task) (string, error) {
+	if task.Key == "" || task.Role == "" {
+		return "", errors.New("choose a coding agent before creating a task")
 	}
-	way, err := a.Defaults()
+	client, err := a.open(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -98,18 +108,55 @@ func (a Agents) Start(ctx context.Context, task firstjob.Task) (string, error) {
 	if err != nil {
 		return "", refused(err)
 	}
-	request := &apiv1.CreateRunRequest{
-		TaskId: made.Msg.GetTask().GetId(), ProfileRef: &apiv1.ProfileRef{ProfileKey: a.Profile, Defaults: way}, Tag: proto.String("first-job-" + task.Key),
-		RunMode: domainv1.RunMode_RUN_MODE_SANDBOXED.Enum(), IdempotencyKey: proto.String("first-job-" + task.Key), Prompt: proto.String(task.Prompt),
+	return made.Msg.GetTask().GetId(), nil
+}
+
+func (a Agents) Start(ctx context.Context, task firstjob.Task) (string, error) {
+	if task.Role == "" || task.ID == "" || task.Key == "" {
+		return "", errors.New("choose a coding agent before starting work")
 	}
-	if task.Role != "" {
-		request.InlineConfig = &domainv1.RunConfigOverrides{RoleRef: proto.String(task.Role)}
+	client, err := a.open(ctx)
+	if err != nil {
+		return "", err
+	}
+	way, err := a.Defaults()
+	if err != nil {
+		return "", err
+	}
+	// A profile can already exist in the other app and differ from our
+	// defaults. Require a protected, reviewed copy on this run as well.
+	box := way.GetSandboxConfig()
+	if box.GetMode() != domainv1.SandboxMode_SANDBOX_MODE_PROTECTED || !box.GetManualReview() ||
+		box.AutoApply == nil || box.GetAutoApply() || box.ApplyOnFailure == nil || box.GetApplyOnFailure() {
+		return "", errors.New("the first job needs a protected copy with manual review")
+	}
+	request := &apiv1.CreateRunRequest{
+		TaskId: task.ID, ProfileRef: &apiv1.ProfileRef{ProfileKey: a.Profile, Defaults: way}, Tag: proto.String("first-job-" + task.Key),
+		RunMode: domainv1.RunMode_RUN_MODE_SANDBOXED.Enum(), IdempotencyKey: proto.String("first-job-" + task.Key), Prompt: proto.String(task.Prompt),
+		InlineConfig: &domainv1.RunConfigOverrides{RoleRef: proto.String(task.Role), SandboxConfig: box},
 	}
 	answer, err := client.CreateRun(ctx, connect.NewRequest(request))
-	if err != nil {
-		return "", refused(err)
+	var run *domainv1.Run
+	if err == nil {
+		run = answer.Msg.GetRun()
+	} else {
+		// Losing the reply need not mean losing a paid run. Check only
+		// after a transport failure and never retry an authority refusal.
+		switch connect.CodeOf(err) {
+		case connect.CodeUnavailable, connect.CodeDeadlineExceeded, connect.CodeUnknown:
+			found, lookupErr := client.GetRunByTag(ctx, connect.NewRequest(&apiv1.GetRunByTagRequest{Tag: request.GetTag()}))
+			if lookupErr != nil {
+				return "", err
+			}
+			run = found.Msg.GetRun()
+		default:
+			return "", refused(err)
+		}
 	}
-	return answer.Msg.GetRun().GetId(), nil
+	if run.GetId() == "" || run.GetTaskId() != task.ID || run.GetIdempotencyKey() != request.GetIdempotencyKey() || run.GetRunMode() != request.GetRunMode() {
+		return "", errors.New("the coding agent service did not confirm this run on a copy")
+	}
+	return run.GetId(), nil
 }
 
 // kinds are the names agents give to what they do.
@@ -129,6 +176,9 @@ func (a Agents) Progress(ctx context.Context, id string, after int64) (firstjob.
 		return firstjob.Progress{}, err
 	}
 	run := answer.Msg.GetRun()
+	if run.GetId() != id {
+		return firstjob.Progress{}, errors.New("the coding agent service answered for a different run")
+	}
 	now := firstjob.Progress{Copy: run.GetSandboxId(), Next: after, Why: run.GetErrorMsg()}
 	switch run.GetStatus() {
 	case domainv1.RunStatus_RUN_STATUS_NEEDS_REVIEW, domainv1.RunStatus_RUN_STATUS_COMPLETE:
@@ -141,11 +191,15 @@ func (a Agents) Progress(ctx context.Context, id string, after int64) (firstjob.
 		if err != nil {
 			return now, err
 		}
+		prior := now.Next
 		for _, event := range page.Msg.GetEvents() {
 			now.Next = max(now.Next, event.GetSequence())
 			now.Acts = append(now.Acts, acts(event)...)
 		}
-		more = page.Msg.GetHasMore() && len(page.Msg.GetEvents()) > 0
+		more = page.Msg.GetHasMore()
+		if more && now.Next == prior {
+			return now, errors.New("the coding agent service repeated the same work page")
+		}
 	}
 	return now, nil
 }
@@ -180,44 +234,113 @@ func acts(event *domainv1.RunEvent) []firstjob.Act {
 	return list
 }
 
-func (a Agents) Files(ctx context.Context, id string) ([]firstjob.File, error) {
+func (a Agents) Review(ctx context.Context, id string) (firstjob.Review, error) {
 	client, err := a.open(ctx)
 	if err != nil {
-		return nil, err
+		return firstjob.Review{}, err
 	}
 	answer, err := client.GetRunDiff(ctx, connect.NewRequest(&apiv1.GetRunDiffRequest{RunId: id}))
 	if err != nil {
-		return nil, err
+		return firstjob.Review{}, err
 	}
+	diff := answer.Msg.GetDiff()
+	if diff.GetRunId() != id || !diff.GetFileCountVerified() {
+		return firstjob.Review{}, errors.New("the coding agent service could not verify the full list of changes")
+	}
+	content := diff.GetContent()
+	seen := make(map[string]bool)
 	var files []firstjob.File
-	for _, file := range answer.Msg.GetDiff().GetFiles() {
+	for _, file := range diff.GetFiles() {
+		if file.GetPath() == "" || seen[file.GetPath()] || file.GetPatch() == "" || file.GetIsBinary() {
+			return firstjob.Review{}, errors.New("a changed file cannot be reviewed here")
+		}
+		seen[file.GetPath()] = true
 		files = append(files, firstjob.File{Path: file.GetPath(), Added: int(file.GetAdditions()), Removed: int(file.GetDeletions()), Diff: file.GetPatch()})
 	}
-	return files, nil
+	if !coversPatch(content, files) {
+		return firstjob.Review{}, errors.New("the file previews do not show the complete patch")
+	}
+	slices.SortFunc(files, func(a, b firstjob.File) int { return cmp.Compare(a.Path, b.Path) })
+	// Hash the original bytes, never the sorted or rendered file summaries.
+	return firstjob.Review{Files: files, PatchSHA256: fmt.Sprintf("%x", sha256.Sum256([]byte(content)))}, nil
 }
 
-func (a Agents) Keep(ctx context.Context, id string) error {
+// coversPatch checks that the previews account for the complete unified
+// diff, in any order. Agent Manager separates file sections at the newline
+// before each next header. Do not trim or normalize any other bytes.
+func coversPatch(content string, files []firstjob.File) bool {
+	sections := make(map[string]string, len(files))
+	for _, file := range files {
+		header, _, _ := strings.Cut(file.Diff, "\n")
+		if header == "" || sections[header] != "" {
+			return false
+		}
+		sections[header] = file.Diff
+	}
+	for len(sections) > 0 {
+		header, _, _ := strings.Cut(content, "\n")
+		patch, ok := sections[header]
+		if !ok {
+			return false
+		}
+		delete(sections, header)
+		content, ok = strings.CutPrefix(content, patch)
+		if !ok {
+			return false
+		}
+		if len(sections) > 0 {
+			content, ok = strings.CutPrefix(content, "\n")
+			if !ok {
+				return false
+			}
+		}
+	}
+	return content == ""
+}
+
+func validReview(expected string) bool {
+	digest, err := hex.DecodeString(expected)
+	return err == nil && len(digest) == sha256.Size && strings.ToLower(expected) == expected
+}
+
+func reviewError(err error) error {
+	if connect.CodeOf(err) == connect.CodeUnimplemented {
+		return firstjob.ErrReviewUnavailable
+	}
+	return refused(err)
+}
+
+func (a Agents) Keep(ctx context.Context, id, expectedPatchSHA256 string) error {
+	if !validReview(expectedPatchSHA256) {
+		return firstjob.ErrReviewUnavailable
+	}
 	client, err := a.open(ctx)
 	if err != nil {
 		return err
 	}
-	answer, err := client.ApproveRun(ctx, connect.NewRequest(&apiv1.ApproveRunRequest{RunId: id, Actor: proto.String(actor)}))
+	answer, err := client.ApproveReviewedRun(ctx, connect.NewRequest(&apiv1.ApproveReviewedRunRequest{RunId: id, Actor: proto.String(actor), ExpectedPatchSha256: expectedPatchSHA256}))
 	if err != nil {
-		return refused(err)
+		return reviewError(err)
 	}
-	if result := answer.Msg.GetResult(); !result.GetSuccess() {
+	if result := answer.Msg.GetResult(); !result.GetSuccess() || result.GetIsPartial() || result.GetRemaining() != 0 {
 		return errors.New("the changes were not saved: " + result.GetMessage())
 	}
 	return nil
 }
 
-func (a Agents) Discard(ctx context.Context, id string) error {
+func (a Agents) Discard(ctx context.Context, id, expectedPatchSHA256 string) error {
+	if !validReview(expectedPatchSHA256) {
+		return firstjob.ErrReviewUnavailable
+	}
 	client, err := a.open(ctx)
 	if err != nil {
 		return err
 	}
-	_, err = client.RejectRun(ctx, connect.NewRequest(&apiv1.RejectRunRequest{RunId: id, Actor: proto.String(actor), Reason: "The person did not keep it."}))
-	return refused(err)
+	answer, err := client.RejectReviewedRun(ctx, connect.NewRequest(&apiv1.RejectReviewedRunRequest{RunId: id, Actor: proto.String(actor), ExpectedPatchSha256: expectedPatchSHA256, Reason: "The person did not keep it."}))
+	if err == nil && answer.Msg.GetStatus() != "rejected" {
+		return errors.New("the coding agent service did not confirm rejection")
+	}
+	return reviewError(err)
 }
 
 // refused tells apart that the app wants the answer from the person itself.
@@ -239,6 +362,9 @@ func (a Agents) Decided(ctx context.Context, id string) (firstjob.Decision, erro
 	if err != nil {
 		return firstjob.Undecided, err
 	}
+	if answer.Msg.GetRun().GetId() != id {
+		return firstjob.Undecided, errors.New("the approval belongs to a different run")
+	}
 	switch answer.Msg.GetRun().GetApprovalState() {
 	case domainv1.ApprovalState_APPROVAL_STATE_APPROVED:
 		return firstjob.SaidYes, nil
@@ -253,7 +379,10 @@ func (a Agents) Stop(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	_, err = client.StopRun(ctx, connect.NewRequest(&apiv1.StopRunRequest{RunId: id}))
+	answer, err := client.StopRun(ctx, connect.NewRequest(&apiv1.StopRunRequest{RunId: id}))
+	if err == nil && (answer.Msg.GetStatus() != "stopped" || answer.Msg.GetRun().GetId() != id) {
+		return errors.New("the coding agent service did not confirm the stop")
+	}
 	return err
 }
 

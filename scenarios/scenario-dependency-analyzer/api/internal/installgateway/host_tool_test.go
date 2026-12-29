@@ -11,100 +11,10 @@ import (
 	"testing"
 
 	"github.com/vrooli/vrooli/packages/harness-lifecycle"
-	"github.com/vrooli/vrooli/internal/tools/akt"
 	"github.com/vrooli/vrooli/internal/tools/hyperframes"
 	"github.com/vrooli/vrooli/internal/tools/kubo"
 	triposrsource "github.com/vrooli/vrooli/internal/tools/triposr-source"
 )
-
-func aktHostToolFixture(t *testing.T) string {
-	t.Helper()
-	root := t.TempDir()
-	source := filepath.Join(root, "internal", "tools", "akt")
-	if err := os.MkdirAll(source, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	b, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "internal", "tools", "akt", "tool.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(source, "tool.json"), b, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return root
-}
-
-func TestHostReleaseRequiresExactAktOwnerClosure(t *testing.T) {
-	root := aktHostToolFixture(t)
-	r, err := Resolve(root, akt.ToolName, "host-tool", "source", akt.ToolName, akt.Version)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r.HostTool || r.HostSource || !r.ExactVersion || !r.Profile.ScriptsDisabled || !r.Profile.FrozenLockfile || r.Profile.LifecycleMode != "pinned-release" {
-		t.Fatalf("unsafe release resolution: %+v", r)
-	}
-	if r.Command() != "native-acquire akt 1.0.4" {
-		t.Fatalf("unexpected command: %s", r.Command())
-	}
-	if err := ApplyExactVersion(&r, akt.Version); err != nil {
-		t.Fatal(err)
-	}
-	if err := ApplyExactVersion(&r, "1.0.3"); err == nil {
-		t.Fatal("changed version accepted")
-	}
-	for _, change := range []struct{ owner, ecosystem, pkg, version string }{
-		{"../akt", "source", "akt", akt.Version}, {"akt", "go", "akt", akt.Version}, {"akt", "source", "other", akt.Version}, {"akt", "source", "akt", "latest"}, {"akt", "source", "akt", "1.0.3"},
-	} {
-		if _, err := Resolve(root, change.owner, "host-tool", change.ecosystem, change.pkg, change.version); err == nil {
-			t.Fatalf("unreviewed release accepted: %+v", change)
-		}
-	}
-	if err := os.WriteFile(r.ManifestPath, []byte(`{"name":"akt","version":"1.0.4"}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Resolve(root, "akt", "host-tool", "source", "akt", akt.Version); err == nil {
-		t.Fatal("changed source closure accepted")
-	}
-}
-
-func TestHostReleaseRevalidatesBeforeAnyAcquisition(t *testing.T) {
-	root := aktHostToolFixture(t)
-	base, err := Resolve(root, "akt", "host-tool", "source", "akt", akt.Version)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, mutate := range map[string]func(*Resolution){
-		"command":  func(r *Resolution) { r.Argv = []string{"sh", "unreviewed"} },
-		"path":     func(r *Resolution) { r.SurfaceRoot = root },
-		"manifest": func(r *Resolution) { r.ManifestPath += ".other" },
-		"package":  func(r *Resolution) { r.PackageName = "other" },
-		"exact":    func(r *Resolution) { r.ExactVersion = false },
-		"policy":   func(r *Resolution) { r.Profile.ScriptsDisabled = false },
-		"source":   func(r *Resolution) { r.HostSource = true },
-		"npm":      func(r *Resolution) { r.HostTool = true },
-		"refresh":  func(r *Resolution) { r.HostToolRefresh = true },
-		"manager":  func(r *Resolution) { r.PackageManager = "npm" },
-	} {
-		t.Run(name, func(t *testing.T) {
-			r := base
-			mutate(&r)
-			if _, err := (ExecInstaller{}).Install(context.Background(), r); err == nil || !strings.Contains(err.Error(), "resolution changed") {
-				t.Fatalf("changed resolution admitted: %v", err)
-			}
-		})
-	}
-	if err := os.WriteFile(base.ManifestPath, []byte(`{}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	changedMode := base
-	changedMode.Profile.LifecycleMode = "unknown"
-	if _, err := (ExecInstaller{}).Install(context.Background(), changedMode); err == nil || !strings.Contains(err.Error(), "unsupported native") {
-		t.Fatalf("unknown native profile executed: %v", err)
-	}
-	if _, err := (ExecInstaller{}).Install(context.Background(), base); err == nil {
-		t.Fatal("source changed after resolution was acquired")
-	}
-}
 
 func hostToolFixture(t *testing.T) string {
 	t.Helper()
@@ -222,7 +132,7 @@ func TestKuboHostReleaseRevalidatesBeforeAcquisition(t *testing.T) {
 		"surface":     func(r *Resolution) { r.SurfaceRoot = root },
 		"manifest":    func(r *Resolution) { r.ManifestPath += ".other" },
 		"owner":       func(r *Resolution) { r.PackageName = "unreviewed" },
-		"cross-owner": func(r *Resolution) { r.PackageName = akt.ToolName },
+		"cross-owner": func(r *Resolution) { r.PackageName = triposrsource.ToolName },
 		"exact":       func(r *Resolution) { r.ExactVersion = false },
 		"policy":      func(r *Resolution) { r.Profile.ScriptsDisabled = false },
 		"host-source": func(r *Resolution) { r.HostSource = true },
@@ -237,6 +147,11 @@ func TestKuboHostReleaseRevalidatesBeforeAcquisition(t *testing.T) {
 				t.Fatal("changed Kubo resolution executed")
 			}
 		})
+	}
+	unknown := base
+	unknown.Profile.LifecycleMode = "unknown"
+	if _, err := (ExecInstaller{}).Install(context.Background(), unknown); err == nil || !strings.Contains(err.Error(), "unsupported native") {
+		t.Fatalf("unknown native profile executed: %v", err)
 	}
 	if err := os.WriteFile(base.ManifestPath, []byte(`{}`), 0o600); err != nil {
 		t.Fatal(err)

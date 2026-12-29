@@ -859,3 +859,25 @@ func TestCredentialRoutesRequireAuthAndNeverReturnValues(t *testing.T) {
 		t.Fatalf("undeclared credential status/body unsafe: status=%d body=%s", undeclared.Code, undeclared.Body.String())
 	}
 }
+
+// A live control listener does not imply that a service which has already
+// exited can become ready. Return its bounded failure code immediately.
+func TestHandleReadyWaitReturnsTerminalFailure(t *testing.T) {
+	rt := &readinessEventRuntime{mockRuntime: testRuntime(t, nil), changes: make(chan struct{}), statuses: map[string]health.Status{
+		"pending": {Message: "starting"},
+		"api":     {StartupFailure: 85},
+	}}
+	mux := testMux(rt, "test-token")
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+	req := httptest.NewRequest(http.MethodGet, "/readyz/wait?timeout_ms=30000", nil).WithContext(ctx)
+	response := httptest.NewRecorder()
+	mux.ServeHTTP(response, req)
+	var value struct {
+		Ready   bool
+		Failure int `json:"startup_failure"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &value); err != nil || value.Ready || value.Failure != 85 {
+		t.Fatalf("terminal response %q, decode %v", response.Body.String(), err)
+	}
+}

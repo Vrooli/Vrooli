@@ -18,13 +18,16 @@ import (
 
 // Status represents the current state of a service.
 type Status struct {
-	Ready     bool      `json:"ready"`
-	Skipped   bool      `json:"skipped,omitempty"`
-	Message   string    `json:"message,omitempty"`
-	ExitCode  *int      `json:"exit_code,omitempty"`
-	StartedAt time.Time `json:"started_at,omitempty"`
-	ReadyAt   time.Time `json:"ready_at,omitempty"`
-	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	Ready    bool   `json:"ready"`
+	Skipped  bool   `json:"skipped,omitempty"`
+	Message  string `json:"message,omitempty"`
+	ExitCode *int   `json:"exit_code,omitempty"`
+	// StartupFailure is nonzero only when this service cannot become ready
+	// without a new launch. A pending or interrupted probe remains retryable.
+	StartupFailure int       `json:"startup_failure,omitempty"`
+	StartedAt      time.Time `json:"started_at,omitempty"`
+	ReadyAt        time.Time `json:"ready_at,omitempty"`
+	UpdatedAt      time.Time `json:"updated_at,omitempty"`
 }
 
 // Checker abstracts health checking for testing.

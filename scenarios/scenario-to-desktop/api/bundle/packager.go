@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -154,7 +155,13 @@ func (p *DefaultPackager) stageAllServices(m *bundlemanifest.Manifest, platforms
 	stagedServices := make(map[string]string)
 	for _, svc := range m.Services {
 		if isUIService(svc.Type) {
-			uiCopied, err := p.stageUIService(svc, appAbs, bundleDir, manifestRoot, peerSourceRoot)
+			uiRoot := appAbs
+			if m.DesktopLayoutSHA256 != "" {
+				// A target-specific release supplies its own complete renderer
+				// beside the manifest, independently of any live checkout build.
+				uiRoot = manifestRoot
+			}
+			uiCopied, err := p.stageUIService(svc, uiRoot, bundleDir, manifestRoot, peerSourceRoot)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -456,7 +463,7 @@ func embeddedPeerForService(peers map[string]struct{}, serviceID string) (string
 // Package packages a bundle from the given app path and manifest.
 // framework specifies the target framework (e.g., "electron") which determines the bundle output path.
 // outputRoot optionally overrides where the bundle is written (defaults to appPath).
-func (p *DefaultPackager) Package(appPath, manifestPath, framework string, requestedPlatforms []string, outputRoot ...string) (*PackageResult, error) {
+func (p DefaultPackager) Package(appPath, manifestPath, framework string, requestedPlatforms []string, outputRoot ...string) (*PackageResult, error) {
 	if framework == "" {
 		framework = "electron"
 	}
@@ -489,6 +496,16 @@ func (p *DefaultPackager) Package(appPath, manifestPath, framework string, reque
 		return nil, fmt.Errorf("create peer source staging root: %w", err)
 	}
 	defer os.RemoveAll(peerSourceRoot)
+	if compiler, ok := p.serviceCompiler.(*defaultServiceCompiler); ok {
+		privateCompiler := *compiler
+		privateCompiler.buildRoot = peerSourceRoot
+		p.serviceCompiler = &privateCompiler
+	}
+	manifestRoot := filepath.Dir(paths.manifestAbs)
+	included, err := p.prepareApplicationCatalog(m, platforms, manifestRoot, bundleDir)
+	if err != nil {
+		return nil, err
+	}
 	if err := p.stageEmbeddedPeerSourceInputs(m, paths.appAbs, peerSourceRoot); err != nil {
 		return nil, fmt.Errorf("stage embedded peer source inputs: %w", err)
 	}
@@ -498,8 +515,7 @@ func (p *DefaultPackager) Package(appPath, manifestPath, framework string, reque
 		return nil, fmt.Errorf("copy manifest: %w", err)
 	}
 
-	manifestRoot := filepath.Dir(paths.manifestAbs)
-	copied := []string{destManifest}
+	copied := append([]string{destManifest}, included...)
 
 	carried, err := p.stageCarriedPrograms(m, paths.appAbs, bundleDir, peerSourceRoot)
 	if err != nil {
@@ -529,12 +545,15 @@ func (p *DefaultPackager) Package(appPath, manifestPath, framework string, reque
 		return nil, err
 	}
 	copied = append(copied, catalogCopied...)
+	if err := p.verifyStagedApplications(m, platforms, bundleDir); err != nil {
+		return nil, err
+	}
 
 	if err := p.stageCLIHelpers(platforms, bundleDir); err != nil {
 		return nil, err
 	}
 
-	runtimeBinaries, runtimeCopied, err := p.buildRuntimes(platforms, bundleDir)
+	runtimeBinaries, runtimeCopied, err := p.buildRuntimes(platforms, bundleDir, m.DesktopLayoutSHA256 == "")
 	if err != nil {
 		return nil, err
 	}
@@ -863,9 +882,10 @@ func (p *DefaultPackager) stageCLIHelpers(platforms []string, bundleDir string) 
 	return nil
 }
 
-// buildRuntimes compiles the runtime and runtimectl binaries for each platform.
+// buildRuntimes preserves standalone runtimectl for legacy bundles. Catalog
+// bundles include its commands in the runtime behind the native bin/vrooli.
 // Returns the runtime binary paths map and the list of all copied paths.
-func (p *DefaultPackager) buildRuntimes(platforms []string, bundleDir string) (map[string]string, []string, error) {
+func (p *DefaultPackager) buildRuntimes(platforms []string, bundleDir string, standaloneControl bool) (map[string]string, []string, error) {
 	runtimeDir, err := p.runtimeResolver.Resolve()
 	if err != nil {
 		return nil, nil, err
@@ -890,9 +910,12 @@ func (p *DefaultPackager) buildRuntimes(platforms []string, bundleDir string) (m
 		}
 		runtimeBinaries[platform] = runtimePath
 
-		runtimectlPath := filepath.Join(outDir, p.platform.RuntimeCtlBinaryName(goos))
-		if err := p.runtimeBuilder.Build(runtimeDir, runtimectlPath, goos, goarch, "runtimectl"); err == nil {
-			copied = append(copied, runtimectlPath)
+		if standaloneControl {
+			runtimectlPath := filepath.Join(outDir, p.platform.RuntimeCtlBinaryName(goos))
+			if err := p.runtimeBuilder.Build(runtimeDir, runtimectlPath, goos, goarch, "runtimectl"); err == nil {
+				copied = append(copied, runtimectlPath)
+			}
+
 		}
 		copied = append(copied, runtimePath)
 	}
@@ -1042,6 +1065,8 @@ func resolveBundlePath(fileOps FileOperations, root, rel string) (string, error)
 	return clean, nil
 }
 
+var browserLanguage = regexp.MustCompile(`^[A-Za-z]{2,3}(-[a-zA-Z0-9]{2,8})*$`)
+
 // ConfigureBundlePackage reconciles the generated builder settings with the
 // staged payload. Generation can run before packaging or after it in a pipeline.
 func ConfigureBundlePackage(desktopPath string) error {
@@ -1082,6 +1107,14 @@ func ConfigureBundlePackage(desktopPath string) error {
 		return fmt.Errorf("inspect staged desktop payload: %w", err)
 	}
 	if manifest != nil {
+		if len(manifest.ElectronLanguages) > 0 {
+			for _, language := range manifest.ElectronLanguages {
+				if !browserLanguage.MatchString(language) {
+					return fmt.Errorf("invalid Electron locale %q", language)
+				}
+			}
+			build["electronLanguages"] = manifest.ElectronLanguages
+		}
 		for _, service := range manifest.Services {
 			if service.Env["PLAYWRIGHT_BROWSERS_PATH"] != "" {
 				configureBrowserAppImage(pkg, build)

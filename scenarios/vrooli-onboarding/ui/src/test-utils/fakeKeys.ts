@@ -1,3 +1,4 @@
+import { isRecord } from "../lib/values";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
@@ -86,7 +87,8 @@ export class FakeKeys {
         return { permissionId, valueJson: new TextEncoder().encode(JSON.stringify(value)) };
       },
       writePermission: ({ permissionId, expectedRevision, valueJson }) => {
-        const value = JSON.parse(new TextDecoder().decode(valueJson)) as { operation: string };
+        const value: unknown = JSON.parse(new TextDecoder().decode(valueJson));
+        if (!isRecord(value) || typeof value.operation !== "string") throw new ConnectError("Missing operation", Code.InvalidArgument);
         this.written.push({ id: permissionId, revision: expectedRevision, value });
         this.sent = value.operation === "revoke" ? [] : ["mini"];
         return {};

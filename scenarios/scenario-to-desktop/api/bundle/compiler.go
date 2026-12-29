@@ -16,7 +16,7 @@ import (
 )
 
 // defaultRuntimeBuilder is the default implementation of RuntimeBuilder.
-type defaultRuntimeBuilder struct{}
+type defaultRuntimeBuilder struct{ desktopLayout string }
 
 // Build compiles a runtime binary for the specified platform.
 func (b *defaultRuntimeBuilder) Build(srcDir, outPath, goos, goarch, target string) error {
@@ -24,7 +24,11 @@ func (b *defaultRuntimeBuilder) Build(srcDir, outPath, goos, goarch, target stri
 		return fmt.Errorf("unknown runtime target %q", target)
 	}
 
-	args, err := nativebuild.GoArgs(srcDir, outPath, "./cmd/"+target, nil)
+	var flags []string
+	if b.desktopLayout != "" && target == "runtime" {
+		flags = desktopBuildFlags(b.desktopLayout)
+	}
+	args, err := nativebuild.GoArgs(srcDir, outPath, "./cmd/"+target, flags)
 	if err != nil {
 		return err
 	}
@@ -44,8 +48,9 @@ func (b *defaultRuntimeBuilder) Build(srcDir, outPath, goos, goarch, target stri
 
 // defaultServiceCompiler is the default implementation of ServiceCompiler.
 type defaultServiceCompiler struct {
-	platform PlatformResolver
-	fileOps  FileOperations
+	buildRoot string
+	platform  PlatformResolver
+	fileOps   FileOperations
 }
 
 // Compile compiles a service binary for the specified platform.
@@ -84,6 +89,15 @@ func (c *defaultServiceCompiler) Compile(svc bundlemanifest.Service, platform, s
 	}
 
 	absOutput := filepath.Join(srcDir, outputPath)
+	if c.buildRoot != "" && strings.EqualFold(build.Type, "go") {
+		// Publish the result from an isolated build directory. A build
+		// must never replace the executable in the developer's checkout.
+		root, err := os.MkdirTemp(c.buildRoot, "go-")
+		if err != nil {
+			return "", err
+		}
+		absOutput = filepath.Join(root, filepath.Base(outputPath))
+	}
 	if err := os.MkdirAll(filepath.Dir(absOutput), 0o755); err != nil {
 		return "", fmt.Errorf("create output directory: %w", err)
 	}

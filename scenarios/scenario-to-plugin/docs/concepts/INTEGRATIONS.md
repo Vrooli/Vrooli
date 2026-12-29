@@ -23,7 +23,7 @@ Use this document to answer:
 | SQLite | embedded storage | yes | API, all pipeline domains | resolved by `api-core/storage` from the scenario id | API reports unhealthy if unreachable. |
 | Capture store | local filesystem | yes | `composition`, `attestation`, `rehearsal` | Scenario-owned artifact directory | Artifact writes fail closed; no package advances. |
 | Vrooli lifecycle | local platform | yes | API, UI, CLI | `.vrooli/service.json`, Makefile targets | Scenario should be started through lifecycle commands. |
-| `deployment-manager` | scenario | yes | `distribution` | Release-gate request; `EvidenceService.ReportTargetVerdict` | Publication and revocation refused; upstream stages unaffected. |
+| `deployment-manager` | scenario | at publication | `distribution` | Release-gate request; `EvidenceService.ReportTargetVerdict` | Publication and revocation refused; upstream stages unaffected. |
 | `workspace-sandbox` | scenario | yes | `rehearsal` | Sandbox lifecycle and command execution | Rehearsal refused rather than run unisolated. |
 | `cli-health` | scenario | yes | `conformance`, `declaration` | Pinned `cli-manifest` command surface | Drift gate fails closed. |
 | `secrets-manager` | scenario | yes | `attestation`, `distribution` | Credential references, never literals | Channel calls needing a credential are refused with the reference named. |
@@ -55,7 +55,7 @@ history.
 
 | Scenario | Status | Required | Startup | Reason | Contract |
 |---|---|---|---|---|---|
-| `deployment-manager` | active | yes | `must_start` | ADR-005 assigns the release decision to the governance plane. This ramp asks; it never decides. | Release-gate request bound to a source commit; `TargetVerdict` carrying evidence references only. |
+| `deployment-manager` | active | at publication | `ignore` | Deployment Manager can start this packager. ADR-005 requires its decision when publishing. | Release-gate request bound to a source commit; `TargetVerdict` carrying evidence references only. |
 | `workspace-sandbox` | active | yes | `must_start` | A rehearsal that can reach the developer's running scenarios proves nothing about an external machine. | Sandbox creation, command execution, teardown, and an accountability record per run. |
 | `cli-health` | active | yes | `must_start` | The drift check must compare against a *pinned* command surface, not a live one, so a failure is attributable. | `cli-manifest` retrieval by scenario and revision. |
 | `secrets-manager` | active | yes | `try_start` | Registry tokens and signing credentials must never be held by this scenario. | Reference resolution at publish time; no literal ever enters an artifact, SBOM, or verdict. |

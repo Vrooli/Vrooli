@@ -22,7 +22,6 @@ import (
 
 	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/vrooli/internal/gomodreconcile"
-	"github.com/vrooli/vrooli/internal/tools/akt"
 	"github.com/vrooli/vrooli/internal/tools/hyperframes"
 	"github.com/vrooli/vrooli/internal/tools/kubo"
 	triposrsource "github.com/vrooli/vrooli/internal/tools/triposr-source"
@@ -205,16 +204,21 @@ func (ExecInstaller) Install(ctx context.Context, r Resolution) (string, error) 
 			}
 		}
 	}
+	// The snapshot comes before anything writes: preparing a repository-local
+	// Go install already edits go.mod.
+	restore, err := snapshotManifestFiles(r)
+	if err != nil {
+		return "", err
+	}
 	if r.PackageManager == "go" && r.RepositoryRoot != "" && r.PackageName != "" {
 		topo, err := gomodreconcile.LoadTopology(r.RepositoryRoot)
 		if err != nil {
 			return "", fmt.Errorf("load repository-local Go modules: %w", err)
 		}
 		if _, err := gomodreconcile.PrepareLocalInstall(ctx, r.ManifestPath, r.PackageName, topo); err != nil {
-			return "", err
+			return "", restored(err, restore)
 		}
 	}
-	restore := snapshotManifestFiles(r)
 	cmd := exec.CommandContext(ctx, r.Argv[0], r.Argv[1:]...)
 	cmd.Dir = r.SurfaceRoot
 	switch r.PackageManager {
@@ -227,12 +231,18 @@ func (ExecInstaller) Install(ctx context.Context, r Resolution) (string, error) 
 	}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		if restoreErr := restore(); restoreErr != nil {
-			return string(out), fmt.Errorf("%w (restoring the previous manifest and lockfile also failed: %v)", err, restoreErr)
-		}
-		return string(out), fmt.Errorf("%w (the previous manifest and lockfile were restored)", err)
+		return string(out), restored(err, restore)
 	}
 	return string(out), nil
+}
+
+// restored puts the manifest and lockfile back after a failed install and says
+// in the error whether that worked.
+func restored(cause error, restore func() error) error {
+	if err := restore(); err != nil {
+		return fmt.Errorf("%w (restoring the previous manifest and lockfile also failed: %v)", cause, err)
+	}
+	return fmt.Errorf("%w (the previous manifest and lockfile were restored)", cause)
 }
 
 func containsArg(argv []string, want string) bool {
@@ -269,8 +279,9 @@ func installStaged(ctx context.Context, r Resolution) (string, error) {
 
 // snapshotManifestFiles captures the files a single-command package manager
 // rewrites in place and returns a function that restores them. It makes a
-// failed apply leave the manifest and lockfile as they were found.
-func snapshotManifestFiles(r Resolution) func() error {
+// failed apply leave the manifest and lockfile as they were found. A file that
+// cannot be captured cannot be restored either, so the install does not start.
+func snapshotManifestFiles(r Resolution) (func() error, error) {
 	var names []string
 	switch r.PackageManager {
 	case "go":
@@ -284,7 +295,7 @@ func snapshotManifestFiles(r Resolution) func() error {
 	case "uv":
 		names = []string{"pyproject.toml", "uv.lock"}
 	default:
-		return func() error { return nil }
+		return func() error { return nil }, nil
 	}
 	type saved struct {
 		path string
@@ -295,7 +306,7 @@ func snapshotManifestFiles(r Resolution) func() error {
 		path := filepath.Join(r.SurfaceRoot, name)
 		data, err := readOptionalBounded(path, 64<<20)
 		if err != nil {
-			continue // An unreadable or oversized file is not rewritten safely anyway.
+			return nil, fmt.Errorf("take a snapshot of %s before the install: %w", name, err)
 		}
 		files = append(files, saved{path, data})
 	}
@@ -311,7 +322,7 @@ func snapshotManifestFiles(r Resolution) func() error {
 			errs = append(errs, writeFileAtomic(file.path, file.data))
 		}
 		return errors.Join(errs...)
-	}
+	}, nil
 }
 
 // allowedSurfaces is the closed set of installable top-level scenario surfaces.
@@ -443,8 +454,6 @@ func ApplyExactVersion(r *Resolution, version string) error {
 	if r.Profile.LifecycleMode == "pinned-release" {
 		var expected string
 		switch r.PackageName {
-		case akt.ToolName:
-			expected = akt.Version
 		case kubo.ToolName:
 			expected = kubo.Version
 		default:

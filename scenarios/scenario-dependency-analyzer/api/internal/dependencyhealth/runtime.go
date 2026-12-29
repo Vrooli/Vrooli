@@ -60,10 +60,7 @@ func (h *connectHandler) evaluateRuntime(ctx context.Context, scenario string) (
 		return section("runtime", "Runtime dependencies", "pass", "No required runtime resources or scenarios declared."), nil, nil
 	}
 
-	fetcher := h.statusFetcher
-	if fetcher == nil {
-		fetcher = vroolicli.New()
-	}
+	fetcher := h.runtimeStatus()
 
 	var findings []*healthv1.DependencyHealthFinding
 	var degraded []*healthv1.DegradedDependency
@@ -235,4 +232,11 @@ func resourceObserved(status *cliv1.ResourceStatus) string {
 		parts = append(parts, "message="+msg)
 	}
 	return strings.Join(parts, " ")
+}
+
+func (h *connectHandler) runtimeStatus() runtimeStatusFetcher {
+	if h.statusFetcher != nil {
+		return h.statusFetcher
+	}
+	return vroolicli.New()
 }

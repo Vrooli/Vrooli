@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"scenario-to-desktop-api/candidateartifact"
 	"scenario-to-desktop-api/deploy"
 	"scenario-to-desktop-api/generation"
 
@@ -281,6 +282,7 @@ func (c *PipelineConfig) ValidateFramework() error {
 
 // DeployConfig configures the deploy stage for LPBS deployment.
 type DeployConfig struct {
+	RetainedArtifact       *candidateartifact.Artifact                 `json:"retained_artifact,omitempty"`
 	CandidateQualification *CandidateQualificationBinding              `json:"candidate_qualification,omitempty"`
 	AppImageSignatures     map[string]deploy.AppImageSignatureIdentity `json:"appimage_signatures,omitempty"`
 	// TargetName is the saved deploy target key from deploy-targets.json.
@@ -354,6 +356,10 @@ type CandidateQualificationBinding struct {
 
 // DeployResult contains the outcome of the deploy stage.
 type DeployResult struct {
+	SourceCommit       string `json:"source_commit,omitempty"`
+	ReleaseVersion     string `json:"release_version,omitempty"`
+	ReleaseID          string `json:"release_id,omitempty"`
+	ReadinessReviewKey string `json:"readiness_review_key,omitempty"`
 	// Artifacts lists the uploaded artifacts.
 	Artifacts []DeployArtifactResult `json:"artifacts,omitempty"`
 
@@ -363,6 +369,7 @@ type DeployResult struct {
 
 // DeployArtifactResult tracks a single artifact upload.
 type DeployArtifactResult struct {
+	SHA256            string `json:"sha256,omitempty"`
 	ArtifactID        int64  `json:"artifact_id"`
 	Platform          string `json:"platform"`
 	SHA512            string `json:"sha512,omitempty"`
@@ -442,8 +449,9 @@ type Status struct {
 	Error string `json:"error,omitempty"`
 
 	// FinalArtifacts contains paths to final build artifacts.
-	FinalArtifacts map[string]string `json:"final_artifacts,omitempty"`
-	InstallerSHA256 string `json:"installer_sha256,omitempty"`
+	FinalArtifacts  map[string]string `json:"final_artifacts,omitempty"`
+	InstallerSHA256 string            `json:"installer_sha256,omitempty"`
+	InstallerBytes  int64             `json:"installer_bytes,omitempty"`
 
 	// StoppedAfterStage indicates the pipeline was intentionally stopped after this stage.
 	// Empty if the pipeline completed all stages or failed.

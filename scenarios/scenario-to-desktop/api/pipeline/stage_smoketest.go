@@ -3,17 +3,18 @@ package pipeline
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
-	"os"
+	"maps"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/targetmodel"
 	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	validationmatrix "github.com/vrooli/vrooli/packages/delivery-ramp-go/validationmatrix"
 	domainv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain"
+	"scenario-to-desktop-api/artifactcustody"
 	"scenario-to-desktop-api/shared/errors"
 	"scenario-to-desktop-api/smoketest"
 )
@@ -216,33 +217,56 @@ func (s *SmokeTestStage) executeValidationMatrix(ctx context.Context, input *Sta
 		failStage(result, s.timeProvider, errors.New(errors.CodeDependencyError, "build validation matrix selection: "+err.Error()).InDomain("validationmatrix"))
 		return result
 	}
-	run, err := s.matrix.CreateForPipeline(input.PipelineID, selection)
-	if err != nil {
-		failStage(result, s.timeProvider, errors.New(errors.CodeDependencyError, "create validation matrix: "+err.Error()).InDomain("validationmatrix"))
+	// Fleet capability discovery may select any suitable machine. A build
+	// promises every selected artifact, so it needs one independent verdict
+	// for each, even if another target already passed the journey.
+	var runs []*validationmatrix.MatrixRun
+	var failures []string
+	for _, target := range selection.Targets {
+		id := target.Descriptor.GetTargetId()
+		exact := selection
+		exact.Targets = []validationmatrix.TargetSelection{target}
+		exact.ArtifactPath, exact.ArtifactDigest = selection.ArtifactPaths[id], selection.ArtifactDigests[id]
+		exact.ArtifactPaths, exact.ArtifactDigests = nil, nil
+		if checkCancellation(ctx, result, s.timeProvider) {
+			return result
+		}
+		run, err := s.matrix.CreateForPipeline(input.PipelineID, exact)
+		if err != nil {
+			failStage(result, s.timeProvider, errors.New(errors.CodeDependencyError, "create validation matrix: "+err.Error()).InDomain("validationmatrix"))
+			return result
+		}
+		if _, err = s.matrix.Start(run.RunID); err != nil {
+			failStage(result, s.timeProvider, errors.New(errors.CodeServiceStartError, "start validation matrix: "+err.Error()).InDomain("validationmatrix"))
+			return result
+		}
+		completed, err := s.matrix.Wait(ctx, run.RunID)
+		if err != nil {
+			_ = s.matrix.Abort(run.RunID)
+			failStage(result, s.timeProvider, errors.New(errors.CodeTimeout, "wait for validation matrix: "+err.Error()).InDomain("validationmatrix"))
+			return result
+		}
+		runs = append(runs, completed)
+		result.Details = runs
+		if len(selection.Targets) == 1 {
+			input.ValidationMatrixResult = completed
+			result.Details = completed
+		}
+		result.Logs = append(result.Logs, fmt.Sprintf("Validation matrix %s for %s completed with state %s", completed.RunID, id, completed.State))
+		if completed.State != validationmatrix.RunCompleted || !completed.Gate.GetPassed() || completed.ReleaseReport.Error != "" {
+			failures = append(failures, fmt.Sprintf("%s (%s)", id, completed.RunID))
+		}
+	}
+	if len(failures) > 0 {
+		failStage(result, s.timeProvider, errors.New(errors.CodeValidation, "validation matrix release gate did not pass for "+strings.Join(failures, ", ")).InDomain("validationmatrix"))
 		return result
 	}
-	if _, err := s.matrix.Start(run.RunID); err != nil {
-		failStage(result, s.timeProvider, errors.New(errors.CodeServiceStartError, "start validation matrix: "+err.Error()).InDomain("validationmatrix"))
-		return result
-	}
-	completed, err := s.matrix.Wait(ctx, run.RunID)
-	if err != nil {
-		failStage(result, s.timeProvider, errors.New(errors.CodeTimeout, "wait for validation matrix: "+err.Error()).InDomain("validationmatrix"))
-		return result
-	}
-	input.ValidationMatrixResult = completed
-	result.Details = completed
-	result.Logs = append(result.Logs, fmt.Sprintf("Validation matrix %s completed with state %s", completed.RunID, completed.State))
-	if completed.State != validationmatrix.RunCompleted || completed.Gate == nil || !completed.Gate.GetPassed() {
-		failStage(result, s.timeProvider, errors.New(errors.CodeValidation, "validation matrix release gate did not pass").InDomain("validationmatrix"))
-		return result
-	}
-	completeStage(result, s.timeProvider, completed)
+	completeStage(result, s.timeProvider, result.Details)
 	return result
 }
 
 func (s *SmokeTestStage) buildValidationSelection(ctx context.Context, input *StageInput) (validationmatrix.MatrixSelection, error) {
-	if input == nil || input.BuildResult == nil {
+	if input == nil || input.Config == nil || input.BuildResult == nil {
 		return validationmatrix.MatrixSelection{}, fmt.Errorf("build result is required")
 	}
 	selection := validationmatrix.MatrixSelection{ScenarioName: input.Config.ScenarioName, DeploymentMode: input.Config.GetDeploymentMode(), Journeys: []validationmatrix.JourneySelection{{JourneyID: input.Config.JourneyID, DisplayName: "Desktop validation", ExecutionMode: "platform", Required: true}}, EnvironmentProfiles: []domainv1.ValidationEnvironmentProfile{domainv1.ValidationEnvironmentProfile_VALIDATION_ENVIRONMENT_PROFILE_NORMAL}, MaxConcurrency: 1, Command: "scenario-to-desktop validate-artifact", ArtifactPaths: map[string]string{}, ArtifactDigests: map[string]string{}}
@@ -254,25 +278,33 @@ func (s *SmokeTestStage) buildValidationSelection(ctx context.Context, input *St
 	}
 	targets, discoveryErr := s.discoverer.Discover(ctx)
 	localOS := runtime.GOOS
-	for platform, artifact := range input.BuildResult.PlatformResults {
-		if artifact == nil || artifact.Status != BuildStatusReady || strings.TrimSpace(artifact.Artifact) == "" {
-			continue
+	for _, platform := range input.Config.Platforms {
+		if input.BuildResult.PlatformResults[platform] == nil {
+			return validationmatrix.MatrixSelection{}, fmt.Errorf("missing required platform result for %s", platform)
 		}
-		data, readErr := os.ReadFile(artifact.Artifact)
+	}
+	for _, platform := range slices.Sorted(maps.Keys(input.BuildResult.PlatformResults)) {
+		artifact := input.BuildResult.PlatformResults[platform]
+		if artifact == nil || artifact.Status != BuildStatusReady || strings.TrimSpace(artifact.Artifact) == "" {
+			return validationmatrix.MatrixSelection{}, fmt.Errorf("missing ready artifact for %s", platform)
+		}
+		digest, readErr := artifactcustody.FileDigest(artifact.Artifact)
 		if readErr != nil {
 			return validationmatrix.MatrixSelection{}, fmt.Errorf("read %s artifact: %w", platform, readErr)
 		}
-		sum := sha256.Sum256(data)
-		digest := "sha256:" + hex.EncodeToString(sum[:])
+		requestedOS, requestedArch, err := buildTarget(platform)
+		if err != nil {
+			return validationmatrix.MatrixSelection{}, err
+		}
 		kind := validationmatrix.TargetBridge
-		descriptor := &domainv1.ValidationTargetDescriptor{TargetId: "bridge-unavailable-" + platform, DisplayName: platform + " target", Available: false}
-		if normalizeBuildPlatform(platform) == localOS {
+		descriptor := &domainv1.ValidationTargetDescriptor{TargetId: "bridge-unavailable-" + platform, DisplayName: platform + " target", Available: false, Os: requestedOS, Architecture: requestedArch}
+		if requestedOS == localOS && (requestedArch == "" || requestedArch == runtime.GOARCH) {
 			kind = validationmatrix.TargetLocal
-			descriptor = &domainv1.ValidationTargetDescriptor{TargetId: "local-" + platform, DisplayName: "Local host", Available: true}
+			descriptor = &domainv1.ValidationTargetDescriptor{TargetId: "local-" + platform, DisplayName: "Local host", Available: true, Os: runtime.GOOS, Architecture: runtime.GOARCH}
 		} else {
 			for _, target := range targets {
-				if target.OS == normalizeBuildPlatform(platform) && target.Available {
-					descriptor = &domainv1.ValidationTargetDescriptor{TargetId: target.ID, DisplayName: target.Label, Available: true, Reason: stringPtr(target.Reason)}
+				if target.OS == requestedOS && target.Available && target.Architecture != "" && (requestedArch == "" || target.Architecture == requestedArch) {
+					descriptor = &domainv1.ValidationTargetDescriptor{TargetId: target.ID, DisplayName: target.Label, Available: true, Reason: stringPtr(target.Reason), Os: target.OS, Architecture: target.Architecture}
 					break
 				}
 			}
@@ -284,6 +316,9 @@ func (s *SmokeTestStage) buildValidationSelection(ctx context.Context, input *St
 				descriptor.Reason = stringPtr("no capable target for " + platform + "; " + reason)
 			}
 		}
+		if _, duplicate := selection.ArtifactDigests[descriptor.GetTargetId()]; duplicate {
+			return validationmatrix.MatrixSelection{}, fmt.Errorf("ambiguous artifact binding for target %s", descriptor.GetTargetId())
+		}
 		selection.Targets = append(selection.Targets, validationmatrix.TargetSelection{Kind: kind, Descriptor: descriptor})
 		selection.ArtifactPaths[descriptor.GetTargetId()] = artifact.Artifact
 		selection.ArtifactDigests[descriptor.GetTargetId()] = digest
@@ -294,22 +329,24 @@ func (s *SmokeTestStage) buildValidationSelection(ctx context.Context, input *St
 	if len(selection.Targets) == 0 {
 		return validationmatrix.MatrixSelection{}, fmt.Errorf("no ready build artifacts")
 	}
-	selection.CommandArgs = []string{"--scenario", selection.ScenarioName, "--journey", selection.Journeys[0].JourneyID, "--profile", "normal", "--evidence-output", "/tmp/evidence-bundle.tar.gz"}
 	return selection, nil
 }
 
-func normalizeBuildPlatform(platform string) string {
-	normalized := strings.ToLower(strings.TrimSpace(platform))
-	switch {
-	case normalized == "mac" || normalized == "macos" || normalized == "darwin" || strings.HasPrefix(normalized, "macos-") || strings.HasPrefix(normalized, "darwin-"):
-		return "darwin"
-	case normalized == "win" || normalized == "windows" || normalized == "win32" || strings.HasPrefix(normalized, "windows-") || strings.HasPrefix(normalized, "win32-"):
-		return "windows"
-	case normalized == "linux" || strings.HasPrefix(normalized, "linux-"):
-		return "linux"
-	default:
-		return normalized
+func buildTarget(platform string) (string, string, error) {
+	raw := strings.ToLower(strings.TrimSpace(platform))
+	if raw == "win32" || strings.HasPrefix(raw, "win32-") {
+		raw = "win" + strings.TrimPrefix(raw, "win32")
 	}
+	osName, arch, err := targetmodel.ProjectDesktopPlatform(raw)
+	if osName == targetmodel.DesktopOSMac {
+		osName = "darwin"
+	}
+	return osName, arch, err
+}
+
+func normalizeBuildPlatform(platform string) string {
+	osName, _, _ := buildTarget(platform)
+	return osName
 }
 
 func firstNonEmptyTargetReason(targets []deliveryramp.Target, platform string) string {

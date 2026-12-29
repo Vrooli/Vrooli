@@ -14,6 +14,7 @@ import (
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
+	"vrooli-onboarding/cli/internal/testlibrary"
 )
 
 // api answers each method with the next of its answers, and keeps what was asked.
@@ -37,7 +38,7 @@ func run(t *testing.T, command string, schema cliapp.ArgSchema, args []string, a
 		if len(left) > 1 {
 			server.answers[method] = left[1:]
 		}
-		_, _ = io.WriteString(w, left[0])
+		_, _ = io.WriteString(w, testlibrary.Answer(body, left[0]))
 	}))
 	return cliapptest.RunPrimitiveHandlerModes(t, ManifestHandlers(core)[command], schema, args, core), server
 }
@@ -151,8 +152,8 @@ func TestFollowingAChangeEndsWithItsResult(t *testing.T) {
 func TestTheListSaysWhatIsUnknown(t *testing.T) {
 	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "target"}, {Name: "kind"}, {Name: "query"}, {Name: "shelf", Repeated: true}}}
 	modes, server := run(t, "LibraryService.ListApps", schema, []string{"--shelf", "put_away"}, map[string][]string{"ListApps": {
-		`{"computer":{"name":"desk"},"total":2,"nextPageToken":"n","apps":[{"id":"a","name":"A","shelf":"SHELF_PUT_AWAY","mode":"MODE_PUT_AWAY"}],"unreadable":[{"id":"bad","reason":"it is damaged"}],"keptApps":[{"id":"maps","name":"Old maps","copies":1,"bytes":"1048576"}]}`,
-		`{"total":2,"apps":[{"id":"b","name":"B","shelf":"SHELF_YOURS","memoryBytes":"1048576"}]}`,
+		`{"computer":{"name":"desk","target":"local"},"revision":"r","total":2,"nextPageToken":"n","apps":[{"id":"a","name":"A","shelf":"SHELF_PUT_AWAY","mode":"MODE_PUT_AWAY"}],"unreadable":[{"id":"bad","reason":"it is damaged"}],"keptApps":[{"id":"maps","name":"Old maps","copies":1,"bytes":"1048576"}]}`,
+		`{"computer":{"name":"desk","target":"local"},"revision":"r","total":2,"apps":[{"id":"b","name":"B","shelf":"SHELF_YOURS","memoryBytes":"1048576"}]}`,
 	}})
 	for _, want := range []string{"2 apps on desk", "A (a): put away", "B (b): yours, 1 MB", "bad cannot be read: it is damaged.", "no list from vrooli.com yet", "Old maps was removed", "library show maps"} {
 		if !strings.Contains(modes.Human, want) {
@@ -250,5 +251,59 @@ func TestEveryKeptCopySaysWhy(t *testing.T) {
 		if !strings.Contains(modes.Human, want) {
 			t.Errorf("%q is missing in\n%s", want, modes.Human)
 		}
+	}
+}
+
+func TestCannotFollowAChangeFromAnotherComputer(t *testing.T) {
+	schema := cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "change", Required: true}}, Flags: []cliapp.Flag{{Name: "target"}, {Name: "wait", Bool: true}}}
+	for _, computer := range []string{`null`, `{}`, `{"target":"local"}`, `{"target":"attic","id":"garage"}`} {
+		answer := `{"computer":` + computer + `,"changeId":"c1","finished":true,"steps":[{"change":{"sentence":"Do not disclose"}}]}`
+		modes, server := run(t, "LibraryService.GetChange", schema, []string{"c1", "--target", "attic", "--wait"}, map[string][]string{"GetChange": {answer}})
+		if modes.HumanErr == nil || modes.JSONErr == nil || strings.Contains(modes.Human+modes.JSON, "Do not disclose") || len(server.asked["GetChange"]) != 2 {
+			t.Errorf("unexpected response or retry for %s", computer)
+		}
+	}
+}
+
+func TestRefreshOnceAndNoDeadEndOffer(t *testing.T) {
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "target"}, {Name: "kind"}, {Name: "query"}, {Name: "shelf", Repeated: true}, {Name: "refresh", Bool: true}}}
+	modes, server := run(t, "LibraryService.ListApps", schema, []string{"--refresh"}, map[string][]string{"ListApps": {
+		`{"revision":"r","total":2,"nextPageToken":"n","site":{"desktop":true,"included":true,"viewOnly":true},"apps":[{"id":"one","name":"One","eligibility":{"state":"AVAILABILITY_UNVERIFIED","included":true,"reason":"No verified build here."}}]}`,
+		`{"revision":"r","total":2,"apps":[{"id":"two","name":"Two","eligibility":{"state":"AVAILABILITY_UNSUPPORTED","reason":"Unsupported processor."}}]}`,
+	}})
+	if modes.HumanErr != nil || !strings.Contains(modes.Human, "No verified build here.") || !strings.Contains(modes.Human, "Unsupported processor.") || strings.Contains(modes.Human, "vrooli.com") || strings.Contains(modes.Human, "--refresh") {
+		t.Fatal(modes.Human, modes.HumanErr)
+	}
+	for _, body := range server.asked["ListApps"] {
+		page := &libraryv1.ListAppsRequest{}
+		if err := protojson.Unmarshal([]byte(body), page); err != nil || page.Refresh != (page.PageToken == "") {
+			t.Fatal(body, err)
+		}
+	}
+}
+
+func TestPlanCountsCombinedPeakAndReserveOnce(t *testing.T) {
+	plan := &libraryv1.PlanChangeResponse{Desktop: true}
+	for i := 0; i < 2; i++ {
+		plan.Changes = append(plan.Changes, &libraryv1.Change{Kind: libraryv1.ChangeKind_CHANGE_KIND_ADD_APP, DownloadBytes: proto.Uint64(0), Space: []*libraryv1.VolumeCost{{Id: "volume", Drive: "C:", FreeBytes: 217 << 20, ReserveBytes: 50 << 20, PeakBytes: 72 << 20, RetainedBytes: 31 << 20}}})
+	}
+	got := strings.Join(Costs(plan), " ")
+	for _, word := range []string{"Extra download: none", "C:", "62 MiB added", "144 MiB peak", "Keep 50 MiB", "217 MiB is available"} {
+		if !strings.Contains(got, word) {
+			t.Error(got)
+		}
+	}
+	plan.Changes[0].DownloadBytes = nil
+	if !strings.Contains(strings.Join(Costs(plan), " "), "could not be confirmed") {
+		t.Fatal("unknown package treated as included")
+	}
+}
+
+func TestReadOnlyPlanRetainsConsequencesWithoutApprovalHint(t *testing.T) {
+	modes, server := run(t, "LibraryService.PlanChange", planSchema(), []string{"--add", "writer"}, map[string][]string{"PlanChange": {
+		`{"computer":{"target":"local","canChange":false},"planId":"id","planDigest":"digest","desktop":true,"changes":[{"sentence":"Writer is added.","kind":"CHANGE_KIND_ADD_APP","downloadBytes":"0","space":[{"id":"v","freeBytes":"268435456","retainedBytes":"31457280","recoveryBytes":"1048576","peakBytes":"75497472","reserveBytes":"52428800","drive":"C:"}]}]}`,
+	}})
+	if modes.HumanErr != nil || !strings.Contains(modes.Human, NeedApproval) || !strings.Contains(modes.Human, "31 MiB added") || strings.Contains(modes.Human, "apply --plan-id") || len(server.asked["ApplyChange"]) != 0 {
+		t.Fatal(modes.Human, modes.HumanErr)
 	}
 }

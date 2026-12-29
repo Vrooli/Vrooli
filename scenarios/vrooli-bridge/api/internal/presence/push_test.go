@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"vrooli-bridge/internal/compat"
 	"vrooli-bridge/internal/presence"
 
 	"github.com/vrooli/api-core/scheduletest"
@@ -92,4 +93,64 @@ func TestHub_OfflineHookRunsOnlyAfterLastConnectionCloses(t *testing.T) {
 	require.Equal(t, []string{"n1"}, offline)
 	second.Close()
 	require.Equal(t, []string{"n1"}, offline)
+}
+
+func TestCasePushRefusesOverlappingConnections(t *testing.T) {
+	hub := presence.NewHub(scheduletest.New(fixedNow()))
+	first, second := hub.Connect("win"), hub.Connect("win")
+	defer first.Close()
+	defer second.Close()
+	hub.Heartbeat("win", presence.HealthSnapshot{})
+	hub.SetCompatibility("win", compat.StatusOK)
+	require.Zero(t, hub.PushSingleFrame("win", "case", []byte("job")))
+	require.Empty(t, first.Out())
+	require.Empty(t, second.Out())
+	require.ErrorIs(t, hub.RecordDeliveryAck(presence.DeliveryAck{NodeID: "win", FrameID: "case"}), presence.ErrUnknownDeliveryFrame)
+	first.Close()
+	require.Equal(t, 1, hub.PushSingleFrame("win", "case", []byte("job")))
+	require.Equal(t, []byte("job"), <-second.Out())
+	require.NoError(t, hub.RecordDeliveryAck(presence.DeliveryAck{NodeID: "win", FrameID: "case"}))
+}
+
+func TestCasePushRequiresMeasuredReadiness(t *testing.T) {
+	hub := presence.NewHub(scheduletest.New(fixedNow()))
+	c := hub.Connect("win")
+	defer c.Close()
+	send := func() int { return hub.PushSingleFrame("win", "case", []byte("job")) }
+	hub.SetCompatibility("win", compat.StatusOK)
+	require.Zero(t, send(), "a connection alone gives no heartbeat")
+	for _, delta := range []time.Duration{-time.Hour, time.Minute} {
+		hub.Heartbeat("win", presence.HealthSnapshot{ReportedAt: fixedNow().Add(delta)})
+		require.Zero(t, send())
+	}
+	hub.Heartbeat("win", presence.HealthSnapshot{})
+	hub.SetCompatibility("win", compat.StatusNeedsUpdate)
+	require.Zero(t, send())
+	require.Empty(t, c.Out())
+}
+
+func TestFirstHeartbeatAfterReconnectOwnsQueueWake(t *testing.T) {
+	h := presence.NewHub(scheduletest.New(fixedNow()))
+	count := 0
+	h.SetWorkReadyHook(func(id string) {
+		require.Equal(t, "node", id)
+		require.True(t, h.WorkReady(id), "the hook runs outside the hub lock")
+		count++
+	})
+	h.SetCompatibility("node", compat.StatusOK)
+	first := h.Connect("node")
+	require.False(t, h.WorkReady("node"))
+	h.Heartbeat("node", presence.HealthSnapshot{})
+	require.Equal(t, 1, count)
+	first.Close()
+	second := h.Connect("node")
+	defer second.Close()
+	require.False(t, h.WorkReady("node"), "previous heartbeat must not cross a reconnect")
+	h.Heartbeat("node", presence.HealthSnapshot{})
+	require.Equal(t, 2, count)
+	overlap := h.Connect("node")
+	defer overlap.Close()
+	h.Heartbeat("node", presence.HealthSnapshot{})
+	require.False(t, h.WorkReady("node"))
+	require.Equal(t, 2, count)
 }

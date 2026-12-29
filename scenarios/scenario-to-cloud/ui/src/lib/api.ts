@@ -1,3 +1,4 @@
+import { parseApiError } from "./apiErrors";
 import { resolveApiBase, buildApiUrl } from "@vrooli/api-base";
 
 // Simple! Just specify if you want the /api/v1 suffix
@@ -172,8 +173,7 @@ export async function initManifest(request: ManifestInitRequest = {}) {
     body: JSON.stringify(request),
   });
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Manifest init failed: ${res.status} ${text}`);
+    throw parseApiError(res.status, await res.text());
   }
   return res.json() as Promise<ManifestInitResponse>;
 }

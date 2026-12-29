@@ -60,6 +60,7 @@ type runningService struct {
 // A caller may provide a consented broker resolver for scoped shared reuse;
 // without one, standalone bundles are always app-private.
 type ServiceSupervisor struct {
+	connector      connectorLaunch
 	bundleRoot     string
 	appDataDir     string
 	sharedResolver SharedServiceResolver
@@ -95,6 +96,12 @@ func (s *ServiceSupervisor) Start(ctx context.Context, plan *Plan) error {
 		if item.OS != runtimeOS() || item.Architecture != runtime.GOARCH || item.Mode != "bundled-service" {
 			continue
 		}
+		if item.Resource == "cloudflared" {
+			if err := s.stageConnector(ctx, item, plan); err != nil {
+				return err
+			}
+			continue
+		}
 		if item.Service != nil && item.Service.StartupDeferred {
 			if err := verifyService(s.bundleRoot, item); err != nil {
 				return err
@@ -107,7 +114,7 @@ func (s *ServiceSupervisor) Start(ctx context.Context, plan *Plan) error {
 		if s.tryShared(ctx, item) {
 			continue
 		}
-		if err := s.startOne(ctx, item); err != nil {
+		if err := s.startOne(ctx, ctx, item); err != nil {
 			return err
 		}
 	}
@@ -149,7 +156,7 @@ func (s *ServiceSupervisor) tryShared(ctx context.Context, item Item) bool {
 	return true
 }
 
-func (s *ServiceSupervisor) startOne(ctx context.Context, item Item) error {
+func (s *ServiceSupervisor) startOne(ctx, startup context.Context, item Item) error {
 	if item.Service == nil {
 		return fmt.Errorf("bundled service %s has no server declaration", item.Resource)
 	}
@@ -217,7 +224,7 @@ func (s *ServiceSupervisor) startOne(ctx context.Context, item Item) error {
 		_ = cmd.Process.Kill()
 		return fmt.Errorf("bootstrap bundled service %s: %w", item.Resource, err)
 	}
-	if err := waitForServiceHealth(ctx, service.HealthChecks, environmentMap, service.Ports); err != nil {
+	if err := waitForServiceHealth(startup, service.HealthChecks, environmentMap, service.Ports); err != nil {
 		_ = cmd.Process.Kill()
 		return fmt.Errorf("bundled service %s did not become healthy: %w", item.Resource, err)
 	}
@@ -282,6 +289,7 @@ func (s *ServiceSupervisor) wait(resource string, running *runningService) {
 }
 
 func (s *ServiceSupervisor) Stop(ctx context.Context) error {
+	s.connector.shutdown()
 	s.mu.RLock()
 	services := make([]*runningService, 0, len(s.running))
 	for _, service := range s.running {

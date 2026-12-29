@@ -26,6 +26,9 @@ type Member struct {
 	Required bool
 	// NeededBy are the apps that need it, by name.
 	NeededBy []string
+	// MissingManifest prevents an old observation from certifying a resource
+	// that is no longer in this catalog.
+	MissingManifest bool
 }
 
 type Dependency struct {
@@ -129,6 +132,7 @@ func (w *closureWalk) resource(name, app string, required bool) error {
 		// named, and fails by itself.
 		if required {
 			reach(w.resources, name, app, true)
+			w.resources[name].MissingManifest = true
 		}
 		return nil
 	}

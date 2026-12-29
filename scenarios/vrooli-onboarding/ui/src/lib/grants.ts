@@ -1,5 +1,6 @@
 import { timestampFromDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import type { PermissionDescriptor } from "@vrooli/proto-types/vrooli-onboarding/v1/permissions/permissions_pb";
+import { isRecord } from "./values";
 
 /** The kinds of the permission registry that this screen explains. Everything else has a screen of its own. */
 export const WAITS = "pending-operator-decision";
@@ -13,7 +14,7 @@ export const OUTSIDE = "approved-dependency-registry";
 /** Each kind has its own owner and its own shape, so a value is read with care and a missing piece stays missing. */
 export type Value = Record<string, unknown>;
 
-const asValue = (raw: unknown): Value => (typeof raw === "object" && raw !== null && !Array.isArray(raw) ? (raw as Value) : {});
+const asValue = (raw: unknown): Value => (isRecord(raw) ? raw : {});
 export const readValue = (bytes: Uint8Array): Value => {
   try {
     return asValue(JSON.parse(new TextDecoder().decode(bytes)));

@@ -152,13 +152,8 @@ func doctorJSON(ctx context.Context) ([]byte, error) {
 		if closureErr != nil {
 			return nil, closureErr
 		}
-		scope := credentialclient.Scope{IncludeProject: installation.IsRepository(), IncludeManaged: true, Scenarios: []string{}, Resources: []string{}}
-		for _, member := range closure.Scenarios {
-			scope.Scenarios = append(scope.Scenarios, member.Name)
-		}
-		for _, member := range closure.Resources {
-			scope.Resources = append(scope.Resources, member.Name)
-		}
+		scope := credentialScope(closure)
+		scope.IncludeManaged = true
 		options, err = clientOptionsFor(&scope)
 		if err != nil {
 			return nil, err

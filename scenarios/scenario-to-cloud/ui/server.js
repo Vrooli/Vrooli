@@ -24,6 +24,9 @@ startScenarioServer({
   apiPort,
   distDir: './dist',
   serviceName: 'scenario-to-cloud',
+  // Resolve the manager's exact origin through the lifecycle frame policy.
+  // The owner handles credential entry and approval on this origin.
+  framedBy: ['deployment-manager'],
   // Long timeout for bundle builds and VPS operations (setup/deploy can take 30+ minutes)
   proxyTimeoutMs: 35 * 60 * 1000, // 35 minutes - matches API server WriteTimeout
   // Enable WebSocket proxying for terminal connections (/api/v1/deployments/{id}/terminal)

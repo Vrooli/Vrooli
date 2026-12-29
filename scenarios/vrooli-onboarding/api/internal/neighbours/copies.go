@@ -71,6 +71,10 @@ func (c Copies) Health(ctx context.Context) (setup.CopyHealth, error) {
 	}
 	var health setup.CopyHealth
 	for _, status := range answer.Msg.GetStatuses() {
+		switch status.GetLastRunStatus() {
+		case runsv1.RunStatus_RUN_STATUS_FAILED, runsv1.RunStatus_RUN_STATUS_PARTIAL_FAILED:
+			health.Failed = true
+		}
 		if status.GetOverdue() {
 			health.Late++
 		}

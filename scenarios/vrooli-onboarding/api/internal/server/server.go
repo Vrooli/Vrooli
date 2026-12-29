@@ -66,7 +66,6 @@ func New(auth authn.Config) *Server {
 }
 
 func (s *Server) setupRoutes() {
-	s.router.Use(securityHeadersMiddleware)
 	// RESTException: ops_probe. Lifecycle probes and curl require these two
 	// health endpoints without a generated client.
 	s.router.HandleFunc("/health", healthH.Handler()).Methods("GET")
@@ -81,7 +80,7 @@ func (s *Server) setupRoutes() {
 		}
 		return operatorstate.Revision(state), nil
 	}, elsewhere).Mount(s.router)
-	readinessH.Module(readinessdomain.Service{Evaluate: checkup.Readiness}, elsewhere).Mount(s.router)
+	readinessH.Module(readinessdomain.Service{Evaluate: checkup.Readiness, Settled: checkup.Settled}, elsewhere).Mount(s.router)
 	applyH.Module(engine.Selection(), elsewhere).Mount(s.router)
 	credentialsH.Module(credentialsdomain.Service{ProvisionFn: checkup.ProvisionKey, DiagnoseFn: keystore.Diagnose, RevealFn: keystore.Reveal}, elsewhere).Mount(s.router)
 	hosts := permissionowners.Host()
@@ -104,6 +103,7 @@ func (s *Server) setupRoutes() {
 	apps.Elsewhere = s.computers.Asking
 	computersH.Module(s.computers).Mount(s.router)
 	computersH.MovingModule(s.computers.House(computersdomain.Here), elsewhere).Mount(s.router)
+	wiring.Recovery(s.router)
 	supporting, accounts := wiring.Support(apps)
 	supportH.Module(supporting, elsewhere).Mount(s.router)
 	accountH.Module(accounts, elsewhere).Mount(s.router)
@@ -122,9 +122,10 @@ func securityHeadersMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// Handler returns the HTTP handler with recovery middleware
+// Handler verifies the caller before deciding whether the address may see anything.
 func (s *Server) Handler() http.Handler {
-	return handlers.RecoveryHandler()(authn.Middleware(s.auth)(s.router))
+	api := authn.Middleware(s.auth)(signin.RequireAddress(s.router))
+	return handlers.RecoveryHandler()(securityHeadersMiddleware(api))
 }
 
 // Handle serves everything below a path. Connect handlers and the test routing

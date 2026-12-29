@@ -21,9 +21,13 @@ import (
 	"strings"
 	"time"
 
+	"scenario-to-desktop-api/artifactcustody"
+
+	"github.com/vrooli/api-core/desktopupdate"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/lpbsidentity"
 	"github.com/vrooli/api-core/servicetoken"
+	"github.com/vrooli/api-core/targetmodel"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	component "github.com/vrooli/vrooli/packages/desktop-component"
@@ -193,7 +197,13 @@ type ServiceAuthStatus struct {
 }
 
 // UploadRequest describes one artifact to upload.
+type RetainedArtifact struct {
+	Bytes io.ReaderAt
+	Ref   artifactcustody.ArtifactRef
+}
+
 type UploadRequest struct {
+	Retained               *RetainedArtifact
 	RemoteProfile          string
 	ScenarioName           string
 	AppKey                 string
@@ -212,10 +222,12 @@ type UploadRequest struct {
 	AppImageSignature      *AppImageSignatureIdentity
 	ExpectedArtifactDigest string
 	linuxAppImageProof     *linuxAppImageProof
+	windowsPackage         *desktopupdate.WindowsPackage
 }
 
 // UploadResult is the outcome of a single artifact upload.
 type UploadResult struct {
+	SHA256            string `json:"sha256"`
 	ArtifactID        int64  `json:"artifact_id"`
 	Platform          string `json:"platform"`
 	SHA512            string `json:"sha512"`
@@ -393,7 +405,29 @@ func (c *LPBSClient) UploadArtifact(ctx context.Context, req *UploadRequest) (*U
 	if req == nil {
 		return nil, fmt.Errorf("upload request is required")
 	}
-	manifest, err := LoadMonetizationManifest("", req.ScenarioName)
+	var manifest *MonetizationManifest
+	var err error
+	if req.Retained != nil {
+		ref := req.Retained.Ref
+		q := ref.Qualification
+		if req.Retained.Bytes == nil || req.FilePath != "" || ref.Prebuild == nil ||
+			strings.TrimSpace(req.ReleaseID) == "" || strings.TrimSpace(req.ReadinessReviewKey) == "" || req.AuthorizationEpoch == 0 ||
+			req.CandidateID != q.CandidateID || req.DestinationRevisionID != q.DestinationRevisionID || req.AuthorizationEpoch != q.AuthorizationEpoch ||
+			req.ArtifactManifestDigest != q.ArtifactManifestDigest || req.Platform != q.Target || req.GitCommitHash != q.CandidateCommit ||
+			req.Channel != q.Channel || req.ScenarioName != q.Scenario || req.Platform != ref.Target || req.ExpectedArtifactDigest != ref.SHA256 ||
+			req.GitCommitHash != ref.SourceCommit || ref.Size <= 0 || !ref.SignatureMatches() || ref.Prebuild.SourceBuildIdentity.BuildInputs["desktop.version"] != req.ReleaseVersion {
+			return nil, errors.New("release upload does not match the signed custody record")
+		}
+		declaration := ref.Prebuild.SourceBuildIdentity.BuildInputs["desktop.monetization"]
+		if declaration != "null" {
+			manifest, err = parseMonetization([]byte(declaration))
+		}
+	} else {
+		if platform, _, _ := targetmodel.ProjectDesktopPlatform(req.Platform); platform == "windows" && req.ReleaseID != "" {
+			return nil, errors.New("Windows release staging requires the retained installer")
+		}
+		manifest, err = LoadMonetizationManifest("", req.ScenarioName)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -405,13 +439,29 @@ func (c *LPBSClient) UploadArtifact(ctx context.Context, req *UploadRequest) (*U
 		requiresEntitlement = manifest.RequiresEntitlement != nil && *manifest.RequiresEntitlement
 	}
 
-	// Open and hash the file
-	f, err := os.Open(req.FilePath)
-	if err != nil {
-		return nil, fmt.Errorf("open artifact: %w", err)
+	// Private staging reads the selected path. Release staging never resolves
+	// a path, signing sidecar or entitlement policy from the current checkout.
+	var f io.ReadSeeker
+	filename := filepath.Base(req.FilePath)
+	if a := req.Retained; a != nil {
+		f = io.NewSectionReader(a.Bytes, 0, a.Ref.Size)
+		filename = req.ScenarioName + "-" + req.ReleaseVersion
+		switch a.Ref.Prebuild.Targets[0].Format {
+		case "nsis":
+			filename += ".exe"
+		case "appimage":
+			filename += ".AppImage"
+		default:
+			return nil, errors.New("unsupported retained desktop format")
+		}
+	} else {
+		path, err := os.Open(req.FilePath)
+		if err != nil {
+			return nil, fmt.Errorf("open artifact: %w", err)
+		}
+		defer path.Close()
+		f = path
 	}
-	defer f.Close()
-
 	sha256Hasher := sha256.New()
 	sha512Hasher := sha512.New()
 	hasher := io.MultiWriter(sha256Hasher, sha512Hasher)
@@ -429,7 +479,6 @@ func (c *LPBSClient) UploadArtifact(ctx context.Context, req *UploadRequest) (*U
 		return nil, fmt.Errorf("rewind artifact: %w", err)
 	}
 
-	filename := filepath.Base(req.FilePath)
 	contentType := inferContentType(filename)
 	proof, err := checkedAppImageProof(req, filename, sha512Hex)
 	if err != nil {
@@ -437,6 +486,17 @@ func (c *LPBSClient) UploadArtifact(ctx context.Context, req *UploadRequest) (*U
 	}
 	upload := *req
 	upload.linuxAppImageProof = proof
+	if req.Retained != nil && req.Retained.Ref.Prebuild.Windows != nil {
+		ref := req.Retained.Ref
+		receipt, err := desktopupdate.BindWindows(desktopupdate.WindowsPackage{
+			TargetID: ref.Target, Version: req.ReleaseVersion, SourceCommit: ref.SourceCommit, ObjectID: ref.ObjectID,
+			Installer: ref.SHA256, InstallerBytes: ref.Size, SignatureDigest: ref.SignatureDigest, SignerRef: ref.SignerRef,
+		}, ref.Prebuild.SourceBuildIdentity.BuildInputs)
+		if err != nil {
+			return nil, err
+		}
+		upload.windowsPackage = &receipt
+	}
 	req = &upload
 
 	// Step 1: Presign upload
@@ -452,7 +512,12 @@ func (c *LPBSClient) UploadArtifact(ctx context.Context, req *UploadRequest) (*U
 	// The build output is the source of truth. Re-read it after upload so a
 	// file changed during the transfer cannot be committed under a stale
 	// checksum or advertised as a different artifact than the bytes shipped.
-	verifiedSHA256, verifiedSHA512, err := hashArtifact(req.FilePath)
+	var verifiedSHA256, verifiedSHA512 string
+	if a := req.Retained; a != nil {
+		verifiedSHA256, verifiedSHA512, err = hashArtifactReader(io.NewSectionReader(a.Bytes, 0, a.Ref.Size))
+	} else {
+		verifiedSHA256, verifiedSHA512, err = hashArtifact(req.FilePath)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("verify artifact after upload: %w", err)
 	}
@@ -470,6 +535,7 @@ func (c *LPBSClient) UploadArtifact(ctx context.Context, req *UploadRequest) (*U
 		ArtifactID:        artifactID,
 		Platform:          req.Platform,
 		SHA512:            sha512Hex,
+		SHA256:            sha256Hex,
 		DestinationObject: fmt.Sprintf("s3://%s/%s", presignResp.Bucket, presignResp.ObjectKey),
 	}, nil
 }
@@ -480,6 +546,10 @@ func hashArtifact(path string) (string, string, error) {
 		return "", "", err
 	}
 	defer f.Close()
+	return hashArtifactReader(f)
+}
+
+func hashArtifactReader(f io.Reader) (string, string, error) {
 	sha256Hasher := sha256.New()
 	sha512Hasher := sha512.New()
 	if _, err := io.Copy(io.MultiWriter(sha256Hasher, sha512Hasher), f); err != nil {
@@ -543,7 +613,9 @@ func (c *LPBSClient) uploadToS3(ctx context.Context, presign *presignResponse, b
 	//
 	// NOTE: This must be best-effort. If we can't determine length, we keep the
 	// default net/http behavior.
-	if f, ok := body.(*os.File); ok {
+	if section, ok := body.(*io.SectionReader); ok {
+		httpReq.ContentLength = section.Size()
+	} else if f, ok := body.(*os.File); ok {
 		if st, statErr := f.Stat(); statErr == nil {
 			if off, offErr := f.Seek(0, io.SeekCurrent); offErr == nil {
 				remaining := st.Size() - off
@@ -633,6 +705,11 @@ func artifactMetadata(req *UploadRequest, manifest *MonetizationManifest, sha256
 		metadata["destination_revision_id"] = strings.TrimSpace(req.DestinationRevisionID)
 		metadata["authorization_epoch"] = req.AuthorizationEpoch
 		metadata["readiness_review_key"] = strings.TrimSpace(req.ReadinessReviewKey)
+	}
+	if req.windowsPackage != nil {
+		metadata[desktopupdate.WindowsMetadata] = req.windowsPackage
+		metadata[desktopupdate.WindowsDigest], _ = req.windowsPackage.Digest()
+		metadata["channel"] = req.Channel
 	}
 	if req.linuxAppImageProof != nil {
 		metadata["linux_appimage_proof"] = req.linuxAppImageProof

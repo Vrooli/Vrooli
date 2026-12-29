@@ -148,6 +148,18 @@ func validateTransport(endpoints []module.EndpointDescriptor) error {
 		if endpoint.RESTException == nil || !validRESTReason(endpoint.RESTException.Reason) {
 			return fmt.Errorf("endpoint %q has path %q without a canonical RESTException", endpoint.ID, endpoint.Path)
 		}
+		payloads := endpoint.RESTException.ProtoPayloads
+		if payloads == nil {
+			return fmt.Errorf("REST endpoint %q must describe its payloads", endpoint.ID)
+		}
+		for _, role := range []struct {
+			name    string
+			payload module.RESTPayload
+		}{{"request", payloads.Request}, {"response", payloads.Response}, {"error", payloads.Error}} {
+			if role.payload.Transport == "" || role.payload.Conformance == "" {
+				return fmt.Errorf("REST endpoint %q must describe its %s payload", endpoint.ID, role.name)
+			}
+		}
 	}
 	return nil
 }

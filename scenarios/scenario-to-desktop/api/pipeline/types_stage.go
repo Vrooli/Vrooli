@@ -121,7 +121,24 @@ func (r *StageResult) UnmarshalJSON(data []byte) error {
 	case StageBuild:
 		r.Details = &build.Status{}
 	case StageSmokeTest:
-		r.Details = &smoketest.Status{}
+		// A smoke run, one exact validation matrix, and a cross-platform
+		// build have distinct receipt types. Decoding a matrix as a smoke
+		// status silently discarded every gate and its artifact identity.
+		var identity struct {
+			RunID string `json:"run_id"`
+		}
+		switch {
+		case saved.Details[0] == '[':
+			var matrices []*validationmatrix.MatrixRun
+			if err := json.Unmarshal(saved.Details, &matrices); err == nil {
+				r.Details = matrices
+				return nil
+			}
+		case json.Unmarshal(saved.Details, &identity) == nil && identity.RunID != "":
+			r.Details = &validationmatrix.MatrixRun{}
+		default:
+			r.Details = &smoketest.Status{}
+		}
 	case StageDeploy:
 		r.Details = &DeployResult{}
 	}

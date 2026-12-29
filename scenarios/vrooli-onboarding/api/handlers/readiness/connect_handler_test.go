@@ -62,3 +62,30 @@ func TestGetReadinessPreservesCredentialProvenance(t *testing.T) {
 		t.Fatalf("consumer provenance = %+v", credential.GetProvenance()[0].GetConsumers()[0])
 	}
 }
+
+func TestSingleReportWaitsWhileInteractiveRequestsReturnPending(t *testing.T) {
+	var calls []string
+	handler := NewConnectHandler(internalreadiness.Service{
+		Evaluate: func(ctx context.Context, target string) (internalreadiness.Response, error) {
+			calls = append(calls, "read "+target)
+			return internalreadiness.Response{Status: "not_known"}, nil
+		},
+		Settled: func(ctx context.Context, target string) (internalreadiness.Response, error) {
+			calls = append(calls, "wait "+target)
+			return internalreadiness.Response{Status: "ready"}, nil
+		},
+	})
+	for _, wait := range []bool{false, true} {
+		req := connect.NewRequest(&readinessv1.GetReadinessRequest{Target: "other", WaitForChecks: wait})
+		resp, err := handler.GetReadiness(t.Context(), req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := resp.Msg.Status == readinessv1.ReadinessState_READINESS_STATE_READY; got != wait {
+			t.Fatalf("wait=%v: got %v", wait, resp.Msg.Status)
+		}
+	}
+	if !reflect.DeepEqual(calls, []string{"read other", "wait other"}) {
+		t.Fatalf("calls %v", calls)
+	}
+}

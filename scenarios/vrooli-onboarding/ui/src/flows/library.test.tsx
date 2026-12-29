@@ -1,10 +1,12 @@
-import { create } from "@bufbuild/protobuf";
+import { assert } from "vitest";
+import { openedPage } from "../test-utils/openedPage";
+import { create, fromJson } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
 import { Light } from "@vrooli/proto-types/vrooli-onboarding/v1/house/house_pb";
-import { ComputerSchema, LibraryService, KeptWhy, Mode, PartState, Shelf, UpdateState } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
+import { AppState, Availability, ComputerSchema, EligibilitySchema, LibraryService, KeptDataSchema, KeptWhy, Mode, PartState, Shelf, UpdateState } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 import { App } from "../App";
 import { forgetKept } from "../hooks/useKept";
 import { button, cleanup, expectNoA11yViolations, FakeLibrary, fireEvent, link, renderAt, row, screen, title, waitFor, within } from "../test-utils";
@@ -16,6 +18,7 @@ afterEach(() => {
   cleanup();
   forgetKept();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("changing how an app runs", () => {
@@ -48,9 +51,32 @@ describe("changing how an app runs", () => {
     expect(screen.getByRole("menuitemradio", { name: /Put away/ })).toHaveFocus();
     await user.keyboard("{ArrowDown}");
     expect(screen.getByRole("menuitemradio", { name: /Always on/ })).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(screen.getByRole("menuitemradio", { name: /Put away/ })).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(screen.getByRole("menuitemradio", { name: /Always on/ })).toHaveFocus();
     await expectNoA11yViolations(document.body);
     await user.keyboard("{Escape}");
     await waitFor(() => { expect(screen.queryByRole("menu")).toBeNull(); });
+  });
+
+  it("releases dismissed choices immediately, even if the menu is reopened during exit", async () => {
+    const { user, library } = renderAt("/apps");
+    const slot = await (await row("Pan")).findByRole("button", { name: /When needed/ });
+    await user.click(slot);
+    const old = await screen.findByRole("menuitemradio", { name: /Always on/ });
+    await user.keyboard("{Escape}");
+    expect(slot).toHaveFocus();
+    // A second press can land before an exit animation finishes.
+    old.focus();
+    expect(slot).toHaveFocus();
+    fireEvent.click(old);
+    expect(library.apps.get("pan")?.mode).toBe(Mode.WHEN_NEEDED);
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("menuitemradio", { name: /When needed/ })).toHaveFocus();
+    await user.click(await button("Close"));
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(slot).toHaveFocus();
   });
 
   it("locks what keeps the house standing, and says why", async () => {
@@ -274,7 +300,7 @@ describe("a change that costs something", () => {
     expect(await screen.findByText(`10 MB. ${words}`)).toBeInTheDocument();
   });
 
-  it.each([undefined, 99 as KeptWhy])("says only the size when it does not know why: %s", async (why) => {
+  it.each([undefined, fromJson(KeptDataSchema, { why: 99 }).why])("says only the size when it does not know why: %s", async (why) => {
     renderAt("/app/pan", { made: kept(why) });
     expect(await screen.findByText("10 MB")).toBeInTheDocument();
   });
@@ -311,6 +337,16 @@ describe("a change that costs something", () => {
     renderAt("/app/pan");
     await title("Pan");
     expect(screen.queryByText(/older cop/)).toBeNull();
+  });
+
+  it("shows a removed app’s current data without inventing a backup", async () => {
+    const { user, container } = renderAt("/apps", { left: [{ id: "loom", name: "Loom", copies: [], retainedBytes: 30n * 1024n ** 2n }] });
+    await user.click(await link(/^Loom\s*Removed\. App data kept here \(30 MB\)/));
+    expect(await screen.findByText("Loom is removed. Its current app data (30 MB) is still on this computer.")).toBeVisible();
+    expect(screen.queryByText(/older copies/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Delete this copy/ })).toBeNull();
+    expect(await button("Bring back")).toBeVisible();
+    await expectNoA11yViolations(container);
   });
 
   it("keeps what a removed app left in the attic, and can bring the app back", async () => {
@@ -362,6 +398,19 @@ describe("adding an app", () => {
     expect(screen.queryByText(/vrooli\.com, checked/)).toBeNull();
   });
 
+  it("withdraws an old app price after a failed recheck and recovers without accepting it", async () => {
+    const { user, client, library } = renderAt("/app/paint-box");
+    await waitFor(async () => { expect(await button("Add Paint Box")).toBeEnabled(); });
+    const failed = vi.spyOn(library, "plan").mockImplementation(() => { throw new ConnectError("Price unavailable", Code.Unavailable); });
+    await act(() => client.refetchQueries({ queryKey: ["library", "local", "plan"] }));
+    expect(await screen.findByText(/Price unavailable/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Add Paint Box" })).toBeNull();
+    failed.mockRestore();
+    await user.click(await button("Try again"));
+    await waitFor(async () => { expect(await button("Add Paint Box")).toBeEnabled(); });
+    expect(library.granted).toEqual([]);
+  });
+
   it("names the one part that is larger than the computer, and the free way out", async () => {
     renderAt("/app/song-room", { others: [MINI] });
     expect(await title("Song Room is too big for Studio PC.")).toBeInTheDocument();
@@ -369,12 +418,30 @@ describe("adding an app", () => {
     expect((await link(/Look at it on Mac mini/)).getAttribute("href")).toBe("/app/song-room?target=mini");
   });
 
+  it("shows a withdrawn offer with a real catalog retry and no route to approve it", async () => {
+    const library = new FakeLibrary();
+    const app = library.apps.get("paint-box");
+    assert(app);
+    app.update = UpdateState.WITHDRAWN;
+    app.eligibility = create(EligibilitySchema, { state: Availability.UNAVAILABLE, reason: "This app was withdrawn from the list." });
+    vi.spyOn(library, "site").mockReturnValue({ desktop: true, fresh: true, reachable: true, canRefresh: true });
+    const { user } = renderAt("/app/paint-box", library);
+    await title("Can’t add this app.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("withdrawn");
+    expect(await link("See all apps")).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Add / })).toBeNull();
+    await user.click(await button("Check again"));
+    await waitFor(() => expect(library.refreshes).toBe(1));
+    expect(library.granted).toEqual([]);
+  });
+
   it("works without the internet for what is already here", async () => {
     renderAt("/apps/more", { offline: true });
     expect(await screen.findByText(/vrooli\.com does not answer\. This is the list from/)).toBeInTheDocument();
     expect(await button("Add Worlds")).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Add Paint Box" })).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Later" })[0]).toBeDisabled();
+    expect(screen.getAllByRole("link", { name: "Details" })[0]).toHaveAttribute("href");
+    expect(screen.getAllByText("Needs the internet").length).toBeGreaterThan(0);
   });
 
   it("finds by what an app does, shows what you have, and hides the unfinished", async () => {
@@ -392,10 +459,12 @@ describe("adding an app", () => {
     const { container, library } = renderAt("/apps/more");
     const carried = new Map<string, string>();
     const dataTransfer = { setData: (type: string, value: string) => carried.set(type, value), getData: (type: string) => carried.get(type) ?? "", get types() { return [...carried.keys()]; } };
-    const card = (await screen.findByText("Paint Box")).closest("li")!;
+    const card = (await screen.findByText("Paint Box")).closest("li");
+    assert(card, "The app card must be in a list");
     fireEvent.dragStart(card, { dataTransfer });
     await waitFor(() => { expect(container.querySelector(".stage canvas")).not.toBeNull(); });
-    const stage = container.querySelector(".stage")!;
+    const stage = container.querySelector(".stage");
+    assert(stage, "The house must be present");
     fireEvent.dragOver(stage, { dataTransfer });
     fireEvent.drop(stage, { dataTransfer });
     await waitFor(() => { expect(library.apps.get("paint-box")?.shelf).toBe(Shelf.YOURS); });
@@ -467,6 +536,48 @@ describe("shared parts", () => {
 });
 
 describe("many apps", () => {
+  it("keeps the On and Asleep counts and filters in step with Home", async () => {
+    const library = new FakeLibrary({ apps: 25 });
+    for (const [id, state] of Object.entries({ aquila: AppState.STARTING, "day-plan": AppState.STOPPED, letterbox: AppState.TROUBLE, pan: AppState.ASLEEP, vega: AppState.ON })) {
+      const app = library.apps.get(id);
+      if (!app) throw new Error(id);
+      app.state = state;
+      app.line = "Studio set";
+    }
+    const { user } = renderAt("/", library);
+    const all = await link(/^All 25 apps/);
+    expect(all).toHaveTextContent("4 on, 18 asleep");
+    await user.click(all);
+    const on = await button("On 4");
+    const asleep = await button("Asleep 18");
+    await user.type(await screen.findByRole("searchbox"), "studio set");
+    await user.click(on);
+    expect((await row("Vega")).getByText(/^On,/)).toBeVisible();
+    expect(screen.queryByText("Pan")).toBeNull();
+    await user.click(asleep);
+    expect((await row("Pan")).getByText(/^Asleep,/)).toBeVisible();
+    expect(screen.queryByText("Vega")).toBeNull();
+    for (const name of ["Aquila", "Day Plan", "Letterbox"]) expect(screen.queryByText(name)).toBeNull();
+    await user.click(await button("All 25"));
+    expect((await row("Aquila")).getByText("Starting")).toBeVisible();
+    expect((await row("Day Plan")).getByText("Stopped")).toBeVisible();
+    expect((await row("Letterbox")).getByText("Does not answer")).toBeVisible();
+  });
+
+  it("shows matches from the attic, helpers and protected apps without asking people to unfold them", async () => {
+    const { user } = renderAt("/apps", { apps: 100 });
+    const search = await screen.findByRole("searchbox");
+    for (const [query, name] of [["book-room", "Book Room"], ["outside", "Tunnel"], ["keys", "Key Cabinet"]] as const) {
+      await user.clear(search);
+      await user.type(search, query);
+      expect(await screen.findByText(name)).toBeVisible();
+      expect(screen.queryByText("Nothing by that name here.")).toBeNull();
+    }
+    await user.clear(search);
+    await user.type(search, "nowhere-123");
+    expect(await screen.findByText("Nothing by that name here.")).toBeInTheDocument();
+  });
+
   it("folds by kind, finds one of five hundred, and never draws them all", async () => {
     const { user, container } = renderAt("/apps", { apps: 500 });
     const kind = await button(/^Code and tools/);
@@ -503,6 +614,7 @@ describe("many apps", () => {
     expect(await button("Show 12 more of 17")).toBeInTheDocument();
     await user.click(await button("Show 12 more of 17"));
     expect(await button("Show 5 more of 5")).toBeInTheDocument();
+    expect(document.activeElement).toBe(document.querySelector("li:nth-child(13)[tabindex='-1']"));
   });
 });
 
@@ -547,9 +659,11 @@ describe("the answers", () => {
   it("say that nobody answered, and ask again", async () => {
     const library = new FakeLibrary();
     let silent = true;
+    let attempts = 0;
     const transport = createRouterTransport((router) => {
       router.service(LibraryService, {
         getOverview: () => {
+          attempts += 1;
           if (silent) throw new ConnectError("the line is dead", Code.Unavailable);
           return { computer: create(ComputerSchema, { target: "local", name: "Studio PC" }), rooms: [...library.apps.values()].slice(0, 1) };
         },
@@ -559,6 +673,7 @@ describe("the answers", () => {
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><App transport={transport} picture={() => Promise.reject(new Error("no"))} /></QueryClientProvider>);
     expect(await title("No answer.")).toBeInTheDocument();
     expect(screen.getByText("The line is dead.", { exact: false, normalizer: (text) => text.replace(/^t/, "T") })).toBeInTheDocument();
+    expect(attempts).toBe(1);
     silent = false;
     fireEvent.click(await button("Try again"));
     expect(await title("All quiet.")).toBeInTheDocument();
@@ -567,7 +682,9 @@ describe("the answers", () => {
   it("follow what somebody else changed", async () => {
     const { library } = renderAt("/");
     expect(await link(/^Pan/)).toHaveTextContent("Asleep");
-    library.apps.get("pan")!.name = "Pan the Second";
+    const pan = library.apps.get("pan");
+    assert(pan, "Missing Pan fixture");
+    pan.name = "Pan the Second";
     library.touch();
     expect(await screen.findByText("Pan the Second")).toBeInTheDocument();
   });
@@ -576,7 +693,8 @@ describe("the answers", () => {
 describe("memory", () => {
   it("appears by itself once it is measured, though nothing else changed", async () => {
     const { library } = renderAt("/app/aquila");
-    const aquila = library.apps.get("aquila")!;
+    const aquila = library.apps.get("aquila");
+    assert(aquila, "Missing Aquila fixture");
     const measured = aquila.memoryBytes;
     aquila.memoryBytes = undefined;
     library.touch();
@@ -588,8 +706,7 @@ describe("memory", () => {
 
 describe("inside an app", () => {
   it("opens it in its own window", async () => {
-    const page = { opener: {}, location: { replace: vi.fn() }, close: vi.fn() };
-    vi.spyOn(window, "open").mockReturnValue(page as unknown as Window);
+    const page = openedPage();
     const { user } = renderAt("/app/pan");
     await user.click(await button("Open"));
     await waitFor(() => { expect(page.location.replace).toHaveBeenCalledWith("http://localhost:9/pan"); });

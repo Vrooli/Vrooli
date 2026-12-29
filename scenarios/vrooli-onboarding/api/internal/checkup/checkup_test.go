@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/keystore"
@@ -163,8 +164,6 @@ func containsCompletionBlocker(items []readinessdomain.CompletionBlocker, kind, 
 }
 
 func TestReleaseAuthorityReadinessNamesRemediation(t *testing.T) {
-	prior := ReleaseStatusCommand
-	t.Cleanup(func() { ReleaseStatusCommand = prior })
 	cases := []struct {
 		name   string
 		output string
@@ -177,8 +176,7 @@ func TestReleaseAuthorityReadinessNamesRemediation(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ReleaseStatusCommand = func(context.Context, string) ([]byte, error) { return []byte(tc.output), nil }
-			item, _, _ := releaseAuthorityReadinessWithStatus(t.TempDir())
+			item, _, _ := releaseAuthorityResult([]byte(tc.output), nil)
 			if item.Status != tc.status || !strings.Contains(item.Detail+item.Remediation, tc.want) {
 				t.Fatalf("item = %+v, want status %q and %q", item, tc.status, tc.want)
 			}
@@ -187,23 +185,63 @@ func TestReleaseAuthorityReadinessNamesRemediation(t *testing.T) {
 }
 
 func TestReleaseAuthorityReadinessCachesAvailableStatus(t *testing.T) {
-	prior := ReleaseStatusCommand
-	t.Cleanup(func() { ReleaseStatusCommand = prior })
-	var calls atomic.Int32
-	ReleaseStatusCommand = func(context.Context, string) ([]byte, error) {
-		calls.Add(1)
-		return []byte(`{"configured":true,"trust_anchor_match":true}`), nil
-	}
-	root := t.TempDir()
-	if item, _, _ := releaseAuthorityReadinessWithStatus(root); item.Status != "ready" {
-		t.Fatalf("first readiness item = %+v, want ready", item)
-	}
-	if item, _, _ := releaseAuthorityReadinessWithStatus(root); item.Status != "ready" {
-		t.Fatalf("cached readiness item = %+v, want ready", item)
-	}
-	if got := calls.Load(); got != 1 {
-		t.Fatalf("release authority status calls = %d, want one cached read", got)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		var calls atomic.Int32
+		testutil.Swap(t, &ReleaseStatusCommand, func(context.Context, string) ([]byte, error) {
+			calls.Add(1)
+			return []byte(`{"configured":true,"trust_anchor_match":true}`), nil
+		})
+		root := t.TempDir()
+		if item, _, known := releaseAuthorityReadinessWithStatusContext(t.Context(), root); known || item.Status != "deferred" {
+			t.Fatalf("first readiness item = %+v", item)
+		}
+		synctest.Wait()
+		for range 2 {
+			if item, _, known := releaseAuthorityReadinessWithStatusContext(t.Context(), root); !known || item.Status != "ready" {
+				t.Fatalf("cached readiness item = %+v", item)
+			}
+		}
+		if got := calls.Load(); got != 1 {
+			t.Fatalf("status calls = %d, want one", got)
+		}
+	})
+}
+
+func TestReleaseAuthorityDoesNotReuseOtherRootsOrLateResults(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		first, second := t.TempDir(), t.TempDir()
+		release := make(chan struct{})
+		var calls atomic.Int32
+		testutil.Swap(t, &ReleaseStatusCommand, func(_ context.Context, root string) ([]byte, error) {
+			if root == second {
+				<-release
+				return []byte(`{"configured":false}`), nil
+			}
+			if calls.Add(1) == 1 {
+				return []byte(`{"configured":true,"trust_anchor_match":true}`), nil
+			}
+			return nil, fmt.Errorf("unavailable")
+		})
+		check := func(root, want string, known bool) {
+			t.Helper()
+			item, status, ok := releaseAuthorityReadinessWithStatusContext(t.Context(), root)
+			if item.Status != want || ok != known || (!ok && status.Configured) {
+				t.Fatalf("root %s: got %+v, %+v, %v, want %s, %v", root, item, status, ok, want, known)
+			}
+		}
+		check(first, "deferred", false)
+		synctest.Wait()
+		check(first, "ready", true)
+		check(second, "deferred", false)
+		synctest.Wait()
+		check(second, "deferred", false)
+		check(first, "deferred", false)
+		synctest.Wait()
+		check(first, "unsupported", false)
+		close(release)
+		synctest.Wait()
+		check(first, "unsupported", false)
+	})
 }
 
 func TestV2ReadinessReportsMissingRequiredHostTool(t *testing.T) {

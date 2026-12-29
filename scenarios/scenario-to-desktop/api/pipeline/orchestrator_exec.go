@@ -45,7 +45,12 @@ func (o *DefaultOrchestrator) runPipelineAsync(ctx context.Context, pipelineID s
 
 	// Capture git provenance for build traceability
 	scenarioPath := filepath.Join(o.scenarioRoot, config.ScenarioName)
-	provenance := CaptureProvenance(scenarioPath, config.Version)
+	var provenance *BuildProvenance
+	if isReleaseStage(config) {
+		provenance = &BuildProvenance{GitCommitHash: config.DeployConfig.CandidateQualification.CandidateCommit, Version: config.Version}
+	} else {
+		provenance = CaptureProvenance(scenarioPath, config.Version)
+	}
 	o.store.Update(pipelineID, func(s *Status) {
 		s.Provenance = provenance
 	})
@@ -115,7 +120,7 @@ func (o *DefaultOrchestrator) runPipelineAsync(ctx context.Context, pipelineID s
 
 	// Mark pipeline as completed
 	finalArtifacts := collectArtifacts(input)
-	installerSHA256 := privateInstallerDigest(pipelineID, input.Config, finalArtifacts)
+	installerSHA256, installerBytes := privateInstallerDigest(pipelineID, input.Config, finalArtifacts)
 	o.store.Update(pipelineID, func(s *Status) {
 		if !o.transitionStatus(s, pipelineID, StatusCompleted) {
 			return
@@ -124,6 +129,7 @@ func (o *DefaultOrchestrator) runPipelineAsync(ctx context.Context, pipelineID s
 		s.CurrentStage = ""
 		s.FinalArtifacts = finalArtifacts
 		s.InstallerSHA256 = installerSHA256
+		s.InstallerBytes = installerBytes
 		s.TransitionTo(PipelineStateCompleted, "Pipeline completed successfully")
 		s.UpdateProgress()
 	})
@@ -278,7 +284,7 @@ func (o *DefaultOrchestrator) restoreResumeInput(input *StageInput, config *Pipe
 // stopAfterStage marks the pipeline as completed after the specified stage and saves input for resumption.
 func (o *DefaultOrchestrator) stopAfterStage(pipelineID, stageName string, input *StageInput) {
 	finalArtifacts := collectArtifacts(input)
-	installerSHA256 := privateInstallerDigest(pipelineID, input.Config, finalArtifacts)
+	installerSHA256, installerBytes := privateInstallerDigest(pipelineID, input.Config, finalArtifacts)
 
 	o.store.Update(pipelineID, func(s *Status) {
 		if !o.transitionStatus(s, pipelineID, StatusCompleted) {
@@ -289,6 +295,7 @@ func (o *DefaultOrchestrator) stopAfterStage(pipelineID, stageName string, input
 		s.StoppedAfterStage = stageName
 		s.FinalArtifacts = finalArtifacts
 		s.InstallerSHA256 = installerSHA256
+		s.InstallerBytes = installerBytes
 		// Save the input so it can be restored when resuming
 		s.ResumedInput = input
 		s.TransitionTo(PipelineStateCompleted, fmt.Sprintf("Pipeline stopped after stage: %s", stageName))

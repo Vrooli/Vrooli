@@ -356,6 +356,18 @@ function restrictIPC(ipcMain: IIpcMain, authorize?: (event: Electron.IpcMainInvo
     };
 }
 
+/** Open only an app already started by the authenticated installer. */
+function registerInstalledAppHandler(deps: IpcHandlerDependencies): HandlerRegistration {
+    const open = deps.openInstalledApp;
+    if (!open) return { channels: [], unregister: () => undefined };
+    const channel = "apps:open";
+    deps.ipcMain.handle(channel, async (_event, id: unknown) => {
+        if (typeof id !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) throw new Error("Invalid application ID");
+        await open(id);
+    });
+    return { channels: [channel], unregister: () => deps.ipcMain.removeHandler(channel) };
+}
+
 /** Component code admission stays in the authenticated native runtime. */
 function registerComponentHandlers(deps: IpcHandlerDependencies): HandlerRegistration {
     if (!deps.components) return { channels: [], unregister: () => undefined };
@@ -383,6 +395,7 @@ function registerComponentHandlers(deps: IpcHandlerDependencies): HandlerRegistr
 export function registerAllHandlers(input: IpcHandlerDependencies): HandlerRegistration {
     const deps = { ...input, ipcMain: restrictIPC(input.ipcMain, input.isTrustedRenderer) };
     const registrations = [
+        registerInstalledAppHandler(deps),
         registerComponentHandlers(deps),
         registerFileHandlers(deps.ipcMain, { dialog: deps.dialog, fs: deps.fs }),
         registerSystemHandlers(deps.ipcMain, deps.systemInfo),

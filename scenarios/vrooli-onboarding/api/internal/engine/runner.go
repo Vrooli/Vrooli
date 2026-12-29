@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -65,14 +64,10 @@ func RunnerRequest(args []string) (string, bool) {
 // Run executes one persisted run and returns. It is the whole of
 // runner mode: no listener, no router, no background services.
 func Run(ctx context.Context, id string) error {
-	if strings.TrimSpace(id) == "" {
+	if !validApplyRunID(id) {
 		return fmt.Errorf("%s requires an apply run id", applyRunnerFlag)
 	}
-	lockPath, err := applyRunnerLockPath(id)
-	if err != nil {
-		return fmt.Errorf("resolve apply runner lock: %w", err)
-	}
-	release, acquired, err := tryClaimApplyRunner(lockPath)
+	release, acquired, err := tryClaimApplyRunner(id)
 	if err != nil {
 		return fmt.Errorf("claim apply runner: %w", err)
 	}
@@ -120,7 +115,11 @@ func Run(ctx context.Context, id string) error {
 	return nil
 }
 
-func tryClaimApplyRunner(path string) (func(), bool, error) {
+func tryClaimApplyRunner(id string) (func(), bool, error) {
+	path, err := applyRunnerLockPath(id)
+	if err != nil {
+		return nil, false, fmt.Errorf("resolve apply runner lock: %w", err)
+	}
 	file, err := platform.OpenLockFile(path, 0o600)
 	if err != nil {
 		return nil, false, err
@@ -143,15 +142,21 @@ func tryClaimApplyRunner(path string) (func(), bool, error) {
 }
 
 func applyRunnerLockPath(id string) (string, error) {
-	statePath, err := installation.SettingsPath()
+	return runnerJournalFile(id, ".runner.lock")
+}
+
+func runnerJournalFile(id, suffix string) (string, error) {
+	if !validApplyRunID(id) {
+		return "", errors.New("invalid apply run id")
+	}
+	dir, err := runnerDirectory("apply-runs")
 	if err != nil {
 		return "", err
 	}
-	dir := filepath.Join(filepath.Dir(statePath), "apply-runs")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", fmt.Errorf("create apply runner state directory: %w", err)
 	}
-	return filepath.Join(dir, id+".runner.lock"), nil
+	return filepath.Join(dir, id+suffix), nil
 }
 
 // startApplyHeartbeat restamps the run's liveness until the returned function
@@ -185,83 +190,40 @@ func startApplyHeartbeat(id string) func() {
 
 func isTerminalApplyStatus(status applyRunStatus) bool { return status.Terminal() }
 
-var applyRunnerExecutablePath string
-
-// PrepareRunner keeps a stable copy of the API image outside
-// the lifecycle-managed component path. Scenario setup may atomically replace
-// or remove api/vrooli-onboarding-api while the old server is still serving;
-// os.Executable then names a path that no longer exists, so a detached apply
-// runner cannot be started. The copy is state-owned and is refreshed only when
-// the API itself starts.
-func PrepareRunner() error {
-	source, err := os.Executable()
-	if err != nil {
-		return fmt.Errorf("resolve apply runner source: %w", err)
-	}
-	statePath, err := installation.SettingsPath()
-	if err != nil {
-		return err
-	}
-	dir := filepath.Join(filepath.Dir(statePath), "apply-runs")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("create apply runner state directory: %w", err)
-	}
-	destination := filepath.Join(dir, "vrooli-onboarding-api-runner")
-	temporary := destination + fmt.Sprintf(".tmp-%d", os.Getpid())
-	input, err := os.Open(source)
-	if err != nil {
-		return fmt.Errorf("open apply runner source: %w", err)
-	}
-	defer input.Close()
-	output, err := os.OpenFile(temporary, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o700)
-	if err != nil {
-		return fmt.Errorf("create apply runner image: %w", err)
-	}
-	if _, err := io.Copy(output, input); err != nil {
-		_ = output.Close()
-		_ = os.Remove(temporary)
-		return fmt.Errorf("copy apply runner image: %w", err)
-	}
-	if err := output.Close(); err != nil {
-		_ = os.Remove(temporary)
-		return fmt.Errorf("close apply runner image: %w", err)
-	}
-	if err := os.Rename(temporary, destination); err != nil {
-		_ = os.Remove(temporary)
-		return fmt.Errorf("publish apply runner image: %w", err)
-	}
-	applyRunnerExecutablePath = destination
-	return nil
-}
-
 // Spawn starts the detached executor for an accepted run.
 //
 // Setsid puts the runner in its own session so it is not in the API's process
 // group: stopping the scenario signals the group, and a runner that shared it
-// would die exactly when it must not. The binary is resolved through
-// os.Executable so a runner keeps executing the image it started with even
-// after a scenario restart swaps the file underneath it.
+// would die exactly when it must not. Hold the image admission through
+// Start, not through Wait. The detached process owns its lifetime.
 //
 // The context is not passed to the child: a detached runner establishes its own
 // storage routing from the environment, exactly as a freshly started API does.
 // It is in the signature so that an in-process substitute -- the one behaviour
 // tests use -- can carry the request's routed-storage selection, which is the
 // only thing distinguishing a test root from the default one.
-var Spawn = func(_ context.Context, id string) error {
-	executable := strings.TrimSpace(applyRunnerExecutablePath)
-	if executable == "" {
-		var err error
-		executable, err = os.Executable()
-		if err != nil {
-			return fmt.Errorf("resolve runner executable: %w", err)
-		}
+var Spawn = func(ctx context.Context, id string) error {
+	if !validApplyRunID(id) {
+		return fmt.Errorf("invalid apply run id %q", id)
 	}
+	preparedRunner.RLock()
+	defer preparedRunner.RUnlock()
+	if preparedRunner.image == nil {
+		return errors.New("apply runner was not prepared")
+	}
+	return preparedRunner.image.withExecutable(ctx, func(image *os.File) error {
+		return startDetachedRunner(image, id)
+	})
+}
+
+func startDetachedRunner(image *os.File, id string) error {
 	logFile, err := applyRunnerLog(id)
 	if err != nil {
 		return err
 	}
 
-	command := exec.Command(executable, applyRunnerFlag, id)
+	command := exec.Command(image.Name(), applyRunnerFlag, id)
+	bindRunnerCommand(command, image)
 	command.Env = os.Environ()
 	// The runner inherits no working directory from the request. It resolves
 	// everything from the roots it is configured with.
@@ -287,15 +249,29 @@ var Spawn = func(_ context.Context, id string) error {
 }
 
 func applyRunnerLog(id string) (*os.File, error) {
-	statePath, err := installation.SettingsPath()
+	path, err := runnerJournalFile(id, ".log")
 	if err != nil {
 		return nil, err
 	}
-	dir := filepath.Join(filepath.Dir(statePath), "apply-runs")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	// The runner may be retried. Never redirect its output through links
+	// or overwrite an earlier attempt's log.
+	flags := os.O_WRONLY | os.O_APPEND
+	if info, err := os.Lstat(path); os.IsNotExist(err) {
+		flags |= os.O_CREATE | os.O_EXCL
+	} else if err != nil {
+		return nil, err
+	} else if !info.Mode().IsRegular() {
+		return nil, errors.New("apply runner log must be an ordinary file")
+	}
+	f, err := os.OpenFile(path, flags, 0o600)
+	if err != nil {
 		return nil, err
 	}
-	return os.OpenFile(filepath.Join(dir, id+".log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err := platform.VerifyLockFile(f, path); err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return f, nil
 }
 
 // observedRun reports a run as a reader should see it, replacing a

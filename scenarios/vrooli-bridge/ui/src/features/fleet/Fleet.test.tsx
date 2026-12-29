@@ -71,7 +71,7 @@ function renderFleet() {
       { name: "development", description: "Full local development host" },
     ],
   });
-  fetchBridgeJoinCommands.mockImplementation(async (input: { endpoint?: string; name?: string; profile?: string; installBase?: string; pairingCode?: string }) => {
+  fetchBridgeJoinCommands.mockImplementation((input: { endpoint?: string; name?: string; profile?: string; installBase?: string; pairingCode?: string }) => {
     const code = input.pairingCode ?? "";
     const name = input.name ?? "";
     const profile = input.profile ?? "production";
@@ -79,7 +79,7 @@ function renderFleet() {
     const nameUnix = name ? ` --node-name '${name}'` : "";
     const codeWin = code ? `$env:BRIDGE_PAIRING_CODE = '${code}'; ` : "";
     const nameWin = name ? ` -NodeName '${name}'` : "";
-    return {
+    return Promise.resolve({
       version: "v1",
       profile,
       control_plane_url: input.endpoint ?? "",
@@ -88,7 +88,7 @@ function renderFleet() {
         unix: `curl -fsSL ${input.installBase ?? "https://raw.githubusercontent.com/Vrooli/Vrooli/main/install"}/bridge-node.sh | VROOLI_INSTALL_SCRIPT_URL='${input.installBase ?? "https://raw.githubusercontent.com/Vrooli/Vrooli/main/install"}/install.sh'${codeEnv} sh -s -- --control-plane-url '${input.endpoint}' --profile '${profile}'${nameUnix}`,
         windows: `$env:VROOLI_INSTALL_SCRIPT_URL = '${input.installBase ?? "https://raw.githubusercontent.com/Vrooli/Vrooli/main/install"}/install.ps1'; ${codeWin}irm ${input.installBase ?? "https://raw.githubusercontent.com/Vrooli/Vrooli/main/install"}/bridge-node.ps1 -OutFile "$env:TEMP\\vrooli-bridge-node.ps1"; & "$env:TEMP\\vrooli-bridge-node.ps1" -ControlPlaneUrl '${input.endpoint}' -Profile '${profile}'${nameWin}`,
       },
-    };
+    });
   });
   return renderWithProviders(
     <>
@@ -201,6 +201,7 @@ describe("[REQ:BRG-P1-005] Fleet dashboard", () => {
           { name: "read-only", description: "Read status and telemetry", scopes: ["vrooli:read"], withholds: ["write", "destructive"] },
           { name: "operate", description: "Read and operate", scopes: ["vrooli:read", "vrooli:write"], withholds: ["destructive"] },
           { name: "full-control", description: "Full control", scopes: ["*"], withholds: [] },
+          { name: "inventory", description: "Host information", scopes: ["vrooli:read", "vrooli-bridge:read"], withholds: [] },
         ],
       });
       approvePairing.mockResolvedValue({ status: 2, nodeId: "node-1" });
@@ -211,7 +212,7 @@ describe("[REQ:BRG-P1-005] Fleet dashboard", () => {
       expect(within(row).getByTestId(selectors.fleet.pairingRequests.id({ id: "req-1" }))).toHaveTextContent("req-1");
       expect(within(row).getByTestId(selectors.fleet.pairingRequests.words({ id: "req-1" }))).toHaveTextContent("amber orbit cedar");
       expect(within(row).getByTestId(selectors.fleet.pairingRequests.approvalCommand({ id: "req-1" }))).toHaveTextContent(
-        "vrooli-bridge pair approve req-1 --preset full-control --confirm amber --confirm orbit --confirm cedar",
+        "vrooli-bridge pair approve req-1 --preset inventory --confirm amber --confirm orbit --confirm cedar",
       );
 
       await user.click(within(row).getByTestId(selectors.fleet.pairingRequests.wordsMatch({ id: "req-1" })));
@@ -240,6 +241,9 @@ describe("[REQ:BRG-P1-005] Fleet dashboard", () => {
       renderWithProviders(<PendingPairingPanel />);
 
       const row = await screen.findByTestId(selectors.fleet.pairingRequests.row({ id: "req-2" }));
+      const preset = within(row).getByTestId(selectors.fleet.pairingRequests.preset({ id: "req-2" }));
+      expect(preset).toHaveValue("");
+      await user.selectOptions(preset, "read-only");
       await user.click(within(row).getByTestId(selectors.fleet.pairingRequests.wordsMatch({ id: "req-2" })));
       await user.click(within(row).getByTestId(selectors.fleet.pairingRequests.sameComputer({ id: "req-2" })));
       await user.click(within(row).getByTestId(selectors.fleet.pairingRequests.approve({ id: "req-2" })));
@@ -247,12 +251,12 @@ describe("[REQ:BRG-P1-005] Fleet dashboard", () => {
       await waitFor(() => expect(approvePairing).toHaveBeenCalledWith(expect.objectContaining({ requestId: "req-2", sameComputerAsNodeId: "node-7" })));
     });
 
-    it("renders sparse requests and catalog labels, then approves the selected full-control preset", async () => {
+    it("never defaults to full control or approves with missing words and empty scopes", async () => {
       const user = userEvent.setup();
       listPairingRequests.mockResolvedValue({
         requests: [{ id: "req-sparse", name: "", os: "", arch: "", endpoint: "", confirmationWords: [] }],
         presets: [
-          { name: "full-control", description: "All permitted operations", scopes: [], withholds: [] },
+          { name: "full-control", description: "All permitted operations", scopes: ["*"], withholds: [] },
           { name: "custom", description: "Catalog extension", scopes: [], withholds: [] },
         ],
       });
@@ -263,19 +267,28 @@ describe("[REQ:BRG-P1-005] Fleet dashboard", () => {
       expect(row).toHaveTextContent("req-sparse");
       expect(row).toHaveTextContent("unknown / unknown");
       expect(within(row).getByTestId(selectors.fleet.pairingRequests.words({ id: "req-sparse" }))).toHaveTextContent("—");
-      expect(within(row).getByTestId(selectors.fleet.pairingRequests.preset({ id: "req-sparse" }))).toHaveValue("full-control");
-      expect(row).toHaveTextContent("All permitted operations");
+      expect(within(row).getByTestId(selectors.fleet.pairingRequests.preset({ id: "req-sparse" }))).toHaveValue("");
 
       await user.selectOptions(within(row).getByTestId(selectors.fleet.pairingRequests.preset({ id: "req-sparse" })), "custom");
       await user.click(within(row).getByTestId(selectors.fleet.pairingRequests.wordsMatch({ id: "req-sparse" })));
       await user.click(within(row).getByTestId(selectors.fleet.pairingRequests.approve({ id: "req-sparse" })));
 
-      await waitFor(() => expect(approvePairing).toHaveBeenCalledWith({
-        requestId: "req-sparse",
-        approve: true,
-        scopes: [],
-        confirmationWords: [], sameComputerAsNodeId: ""
-      }));
+      expect(within(row).getByTestId(selectors.fleet.pairingRequests.approve({ id: "req-sparse" }))).toBeDisabled();
+      expect(within(row).getByTestId(selectors.fleet.pairingRequests.approvalCommandCopy({ id: "req-sparse" }))).toBeDisabled();
+      expect(approvePairing).not.toHaveBeenCalled();
+    });
+
+    it.each([[], ["*"], ["*:read"], ["vrooli:write"]])("withholds an unsafe inventory preset", async (...scopes) => {
+      const user = userEvent.setup();
+      listPairingRequests.mockResolvedValue({
+        requests: [{ id: "req-unsafe", name: "unsafe-node", confirmationWords: ["one", "two", "three"] }],
+        presets: [{ name: "inventory", description: "Host information", scopes, withholds: [] }],
+      });
+      renderWithProviders(<PendingPairingPanel />);
+      const row = await screen.findByTestId(selectors.fleet.pairingRequests.row({ id: "req-unsafe" }));
+      await user.click(within(row).getByTestId(selectors.fleet.pairingRequests.wordsMatch({ id: "req-unsafe" })));
+      expect(within(row).getByTestId(selectors.fleet.pairingRequests.approve({ id: "req-unsafe" }))).toBeDisabled();
+      expect(within(row).getByTestId(selectors.fleet.pairingRequests.approvalCommandCopy({ id: "req-unsafe" }))).toBeDisabled();
     });
 
     it("keeps a request visible but prevents approval when the catalog has no presets", async () => {
@@ -292,8 +305,8 @@ describe("[REQ:BRG-P1-005] Fleet dashboard", () => {
     it("surfaces approval failures and disables both actions while approval is pending", async () => {
       const user = userEvent.setup();
       listPairingRequests.mockResolvedValue({
-        requests: [{ id: "req-error", name: "error-node", confirmationWords: ["one"] }],
-        presets: [{ name: "read-only", description: "Read only", scopes: ["vrooli:read"], withholds: [] }],
+        requests: [{ id: "req-error", name: "error-node", confirmationWords: ["one","two","three"] }],
+        presets: [{ name: "inventory", description: "Host information", scopes: ["vrooli:read", "vrooli-bridge:read"], withholds: [] }],
       });
       approvePairing.mockRejectedValueOnce(new ConnectError("approval denied", Code.PermissionDenied));
       renderWithProviders(<PendingPairingPanel />);

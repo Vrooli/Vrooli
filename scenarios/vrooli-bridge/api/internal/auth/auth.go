@@ -2,7 +2,7 @@
 // scenario. Vrooli Bridge does not own user identity, password storage, JWT
 // signing, OAuth, or 2FA — all of that stays in scenario-authenticator. This
 // package verifies owner bearer tokens locally and also recognizes one
-// dedicated service-principal audience for the dispatch-only route. Every
+// dedicated service-principal audience for dispatch and reviewed cases. Every
 // other owner operation remains human-owner gated.
 //
 // Token verification is OFFLINE. The control plane resolves the authenticator's
@@ -111,13 +111,13 @@ type URLResolver interface {
 // Client is the production Validator: it verifies owner JWTs locally against
 // scenario-authenticator's published RS256 key, fetched lazily and cached.
 type Client struct {
-	resolver         URLResolver
-	doer             httpc.Doer
-	authScenario     string
-	normalVerifier   *authn.JWTVerifier
+	resolver       URLResolver
+	doer           httpc.Doer
+	authScenario   string
+	normalVerifier *authn.JWTVerifier
 	// signInVerifier reads the installation's one owner sign-in, made in
 	// another app, which is accepted only as proof of the owner.
-	signInVerifier *authn.JWTVerifier
+	signInVerifier   *authn.JWTVerifier
 	dispatchVerifier *authn.JWTVerifier
 
 	now                func() time.Time
@@ -234,10 +234,13 @@ func NewClient(cfg ClientConfig) *Client {
 		},
 	})
 	client.dispatchVerifier = authn.NewJWTVerifier(authn.JWTConfig{
-		Source:     identity.SourceScenarioAuthenticator,
-		Issuer:     AuthScenarioSlug,
-		Audience:   dispatchAudience,
-		Kind:       identity.ActorService,
+		Source:            identity.SourceScenarioAuthenticator,
+		Issuer:            AuthScenarioSlug,
+		Audience:          dispatchAudience,
+		ExclusiveAudience: true,
+		// Kind is a fallback when the token omits actor_kind. Require the
+		// issuer's explicit service claim in Validate.
+		Kind:       identity.ActorHuman,
 		Doer:       doer,
 		Now:        now,
 		CacheTTL:   grace,
@@ -306,11 +309,11 @@ func (c *Client) Validate(ctx context.Context, bearerToken string) (Identity, er
 			principal, humanErr = owner, nil
 		}
 	}
-	if humanErr == nil {
+	if humanErr == nil && principal.Kind == identity.ActorHuman {
 		return Identity{OwnerID: principal.Subject, Kind: identity.ActorHuman, Email: principal.Email, Roles: append([]string(nil), principal.Roles...), Scopes: append([]string(nil), principal.Scopes...), ExpiresAt: principal.ExpiresAt, AuthMethod: AuthMethodNormal}, nil
 	}
 	service, serviceErr := c.dispatchVerifier.Verify(ctx, token)
-	if serviceErr == nil {
+	if serviceErr == nil && service.Kind == identity.ActorService {
 		return Identity{OwnerID: service.Subject, Kind: identity.ActorService, Email: service.Email, Roles: append([]string(nil), service.Roles...), Scopes: append([]string(nil), service.Scopes...), ExpiresAt: service.ExpiresAt, AuthMethod: AuthMethodNormal}, nil
 	}
 	for _, err := range []error{humanErr, serviceErr} {

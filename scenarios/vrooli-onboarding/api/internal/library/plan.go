@@ -45,7 +45,7 @@ type Rules interface {
 // RuleChange is what a new value would do. Without a sentence nothing changes.
 type RuleChange struct {
 	Name, Sentence string
-	// Before is the value now, which is the way back.
+	// Before is the value now, or empty if it cannot be restored.
 	Before string
 	// Blocked is why it cannot be, in one sentence.
 	Blocked string
@@ -68,11 +68,13 @@ type Step struct {
 
 // Plan is what a set of wishes would do.
 type Plan struct {
-	Revision string
-	Digest   string
-	Steps    []Step
-	Blockers []string
-	Warnings []string
+	desktopBinding string
+	Revision       string
+	Digest         string
+	Steps          []Step
+	Blockers       []string
+	BlockedSpace   []*libraryv1.VolumeCost
+	Warnings       []string
 	// Lifts are the blockers that a person can lift with another wish.
 	Lifts []*libraryv1.Lift
 }
@@ -131,14 +133,30 @@ func (p *Planner) Plan(ctx context.Context, wishes []*libraryv1.Wish) (Plan, err
 		leaving: map[string]bool{}, letGo: map[string]bool{}, dropping: map[string]bool{}, asked: map[string]libraryv1.Mode{}, withoutCopy: map[string]bool{}, tryAgain: map[string]bool{},
 		left: map[string]string{}, arriving: map[string]string{}, parts: map[string]string{},
 	}
+	if p.Library.Files.Bundled {
+		made.plan.desktopBinding, err = p.Library.desktopBinding(ctx, now.revision)
+		if err != nil {
+			return Plan{}, err
+		}
+	}
 	made.refuseContradictions(wishes)
 	made.lookAhead(wishes)
+	for _, mode := range made.asked {
+		if mode == libraryv1.Mode_MODE_ALWAYS_ON || mode == libraryv1.Mode_MODE_WHEN_NEEDED {
+			if !p.Library.Files.Bundled {
+				made.bringCoreParts()
+			}
+			break
+		}
+	}
 	for _, wish := range made.inOrder(wishes) {
 		if err := made.grant(wish); err != nil {
 			return Plan{}, err
 		}
 	}
-	if err := made.changeHost(); err != nil {
+	if p.Library.Files.Bundled {
+		made.checkSpace()
+	} else if err := made.changeHost(); err != nil {
 		return Plan{}, err
 	}
 	if err := made.mayStart(); err != nil {
@@ -147,6 +165,24 @@ func (p *Planner) Plan(ctx context.Context, wishes []*libraryv1.Wish) (Plan, err
 	made.plan.Blockers, made.plan.Warnings = unique(made.plan.Blockers), unique(made.plan.Warnings)
 	made.plan.Digest = made.plan.digest()
 	return made.plan, nil
+}
+
+// A computer can join before its first app is set up. Locked apps already
+// count as selected, so their missing engines would otherwise never appear
+// in the plan. Include them once, with the app that requires each one. A
+// request to put an app away or change another setting leaves them alone.
+func (p *planning) bringCoreParts() {
+	for _, part := range p.now.parts {
+		if part.State != libraryv1.PartState_PART_STATE_NOT_INSTALLED {
+			continue
+		}
+		for _, link := range part.NeededBy {
+			if app := p.now.byID[link.Id]; link.Required && app.GetLock() != nil {
+				p.bringPart(app, part)
+				break
+			}
+		}
+	}
 }
 
 // lookAhead reads how everything ends up. Every wish is judged against that, so
@@ -167,7 +203,11 @@ func (p *planning) lookAhead(wishes []*libraryv1.Wish) {
 			p.asked[set.GetAppId()] = set.GetMode()
 		}
 		if add := wish.GetAddApp(); add != nil {
-			p.asked[add.GetAppId()], p.withoutCopy[add.GetAppId()], p.tryAgain[add.GetAppId()] = modeOf(add), add.GetWithoutCopy(), add.GetTryAgain()
+			mode := modeOf(add)
+			if p.Library.Files.Bundled && add.Mode == nil {
+				mode = libraryv1.Mode_MODE_WHEN_NEEDED
+			}
+			p.asked[add.GetAppId()], p.withoutCopy[add.GetAppId()], p.tryAgain[add.GetAppId()] = mode, add.GetWithoutCopy(), add.GetTryAgain()
 		}
 	}
 }
@@ -201,12 +241,21 @@ func (p *planning) mayStart() error {
 // digest names exactly what a person said yes to: every step, every warning.
 func (p Plan) digest() string {
 	hash := sha256.New()
+	if p.desktopBinding != "" {
+		_, _ = fmt.Fprintln(hash, p.desktopBinding)
+	}
 	for _, step := range p.Steps {
 		said := step.Change
-		if said.GetData() != nil {
-			// An app that runs changes how much there is all the time.
+		if said.GetData() != nil || len(said.GetSpace()) > 0 {
+			// Free space and live data move. Recheck fit on apply, but bind
+			// every cost, allowance and reserve the person actually saw.
 			said = proto.CloneOf(said)
-			said.Data.Bytes = 0
+			if said.Data != nil {
+				said.Data.Bytes = 0
+			}
+			for _, cost := range said.Space {
+				cost.FreeBytes = 0
+			}
 		}
 		change, _ := proto.MarshalOptions{Deterministic: true}.Marshal(said)
 		undo, _ := proto.MarshalOptions{Deterministic: true}.Marshal(step.Undo)
@@ -334,6 +383,13 @@ func (p *planning) inOrder(wishes []*libraryv1.Wish) []*libraryv1.Wish {
 }
 
 func (p *planning) grant(wish *libraryv1.Wish) error {
+	if p.Library.Files.Bundled {
+		switch wish.GetWish().(type) {
+		case *libraryv1.Wish_SetPart, *libraryv1.Wish_RemovePart:
+			p.block("This desktop cannot change shared services. Choose a computer with the required service.")
+			return nil
+		}
+	}
 	switch wish := wish.GetWish().(type) {
 	case *libraryv1.Wish_SetMode:
 		return p.setMode(wish.SetMode)
@@ -371,6 +427,10 @@ func (p *planning) grant(wish *libraryv1.Wish) error {
 func (p *planning) app(id string) *libraryv1.App {
 	app := p.now.byID[id]
 	if app == nil {
+		if p.Library.Files.Bundled && slices.Contains(p.now.withdrawn, id) {
+			p.block(withdrawnOffer)
+			return nil
+		}
 		p.block("There is no app called %q here.", id)
 	}
 	return app
@@ -388,6 +448,8 @@ func (p *planning) setMode(wish *libraryv1.SetMode) error {
 	}
 	mode := wish.GetMode()
 	switch {
+	case mode == app.Mode && needsStart(app):
+		return p.arrive(app, mode, "", nil)
 	case app.Lock != nil:
 		if mode != libraryv1.Mode_MODE_ALWAYS_ON {
 			p.block("Vrooli cannot run without %s, so it stays on.", app.Name)
@@ -480,16 +542,28 @@ func (p *planning) mayLeave(app *libraryv1.App, many, one string) bool {
 	return true
 }
 
+// SetMode saves the preference before starting the app. A retry must finish
+// that work without restarting a live process or waking a sleeping app.
+func needsStart(app *libraryv1.App) bool {
+	return app.Mode == libraryv1.Mode_MODE_ALWAYS_ON && app.State == libraryv1.AppState_APP_STATE_STOPPED
+}
+
 func (p *planning) addApp(wish *libraryv1.AddApp) error {
 	app := p.app(wish.GetAppId())
 	if app == nil {
 		return nil
+	}
+	if p.Library.Files.Bundled && wish.Mode == nil {
+		return p.setMode(&libraryv1.SetMode{AppId: app.Id, Mode: libraryv1.Mode_MODE_WHEN_NEEDED})
 	}
 	if wish.Mode != nil {
 		return p.returnApp(app, wish.GetMode())
 	}
 	switch app.Shelf {
 	case libraryv1.Shelf_SHELF_CORE, libraryv1.Shelf_SHELF_YOURS:
+		if needsStart(app) {
+			return p.arrive(app, app.Mode, "", nil)
+		}
 		return nil
 	case libraryv1.Shelf_SHELF_HELPER:
 		p.add(Step{
@@ -529,6 +603,16 @@ func (p *planning) returnApp(app *libraryv1.App, mode libraryv1.Mode) error {
 // arrive makes an app work here, with everything it cannot work without. For a
 // helper, because names the app that needs it.
 func (p *planning) arrive(app *libraryv1.App, mode libraryv1.Mode, because string, path []string) error {
+	if p.Library.Files.Bundled {
+		app = p.Library.inspected(p.ctx, p.now, app)
+		if !p.mayAdd(app) {
+			return nil
+		}
+		if !supportsMode(app, mode) {
+			p.block("This desktop runs %s on demand. Choose to open it when needed.", app.Name)
+			return nil
+		}
+	}
 	if p.arriving[app.Id] != "" || slices.Contains(path, app.Id) {
 		return nil
 	}
@@ -540,6 +624,9 @@ func (p *planning) arrive(app *libraryv1.App, mode libraryv1.Mode, because strin
 	isNew := app.Mode == libraryv1.Mode_MODE_UNSPECIFIED
 	if isNew {
 		step.Change.Kind = libraryv1.ChangeKind_CHANGE_KIND_ADD_APP
+		if p.onDisk(app) {
+			step.Change.DownloadBytes = proto.Uint64(0)
+		}
 	}
 	if !p.onDisk(app) {
 		downloaded, ok, err := p.changePackage(appinstall.Wish{Action: appinstall.ActionAdd}, app, because != "")
@@ -547,6 +634,10 @@ func (p *planning) arrive(app *libraryv1.App, mode libraryv1.Mode, because strin
 			return err
 		}
 		step.Change.Kind = libraryv1.ChangeKind_CHANGE_KIND_START_APP
+		if p.Library.Files.Bundled {
+			// Saving the preference does not launch the customer's app.
+			step.Change.Kind = libraryv1.ChangeKind_CHANGE_KIND_SET_MODE
+		}
 		step.Needs = append(step.Needs, downloaded)
 		// Taking the files away again takes this back too.
 		step.Undo = nil
@@ -558,6 +649,14 @@ func (p *planning) arrive(app *libraryv1.App, mode libraryv1.Mode, because strin
 		step.Needs = append(step.Needs, needs...)
 	}
 	step.Change.Sentence = arrival(app, mode, because)
+	if p.Library.Files.Bundled {
+		step.Change.Sentence = app.Name + " runs when you open it."
+	}
+	if mode == app.Mode && needsStart(app) {
+		step.Change.Kind = libraryv1.ChangeKind_CHANGE_KIND_START_APP
+		step.Change.Sentence = app.Name + " is started again."
+		step.Undo = nil
+	}
 	p.arriving[app.Id] = p.add(step)
 	return nil
 }
@@ -635,7 +734,7 @@ func (p *planning) bringPart(app *libraryv1.App, part *libraryv1.Part) string {
 		return ""
 	}
 	if asks := part.GetMemoryLimitBytes(); p.total > 0 && asks > p.total {
-		p.block("%s needs %s, which asks for up to %s of memory. This computer has %s.", app.Name, part.Name, gigabytes(asks), gigabytes(p.total))
+		p.block("%s needs %s, which asks for up to %s of memory. This computer has %s.", app.Name, part.Name, appinstall.Size(asks), appinstall.Size(p.total))
 		return ""
 	}
 	return p.turnOn(part, app.Name)
@@ -795,11 +894,15 @@ func (p *planning) setRule(wish *libraryv1.SetRule) error {
 	case planned.Blocked != "":
 		p.block("%s", planned.Blocked)
 	case planned.Sentence != "":
-		p.add(Step{
+		step := Step{
 			Change: &libraryv1.Change{Kind: libraryv1.ChangeKind_CHANGE_KIND_SET_RULE, SubjectName: planned.Name, Sentence: planned.Sentence},
 			Action: apply.SetRule, Subject: wish.GetRuleId(), Value: wish.GetValue(),
-			Undo: &libraryv1.Wish{Wish: &libraryv1.Wish_SetRule{SetRule: &libraryv1.SetRule{RuleId: wish.GetRuleId(), Value: planned.Before}}},
-		})
+			Final: planned.Before == "",
+		}
+		if !step.Final {
+			step.Undo = &libraryv1.Wish{Wish: &libraryv1.Wish_SetRule{SetRule: &libraryv1.SetRule{RuleId: wish.GetRuleId(), Value: planned.Before}}}
+		}
+		p.add(step)
 	}
 	return nil
 }
@@ -917,6 +1020,10 @@ func WithoutLifts(wishes []*libraryv1.Wish) []*libraryv1.Wish {
 func (p *planning) changePackage(wish appinstall.Wish, app *libraryv1.App, along bool) (string, bool, error) {
 	wish.App = app.Id
 	if wish.Action == appinstall.ActionAdd {
+		app = p.Library.inspected(p.ctx, p.now, app)
+		if !p.mayAdd(app) {
+			return "", false, nil
+		}
 		wish.WithoutCopy, wish.TryAgain = p.withoutCopy[app.Id], p.tryAgain[app.Id]
 	}
 	planned, err := p.Packages.Plan(p.ctx, wish)
@@ -925,6 +1032,9 @@ func (p *planning) changePackage(wish appinstall.Wish, app *libraryv1.App, along
 	}
 	if planned.Blocked != "" {
 		p.block("%s: %s", app.Name, planned.Blocked)
+		if p.Library.Files.Bundled {
+			p.plan.BlockedSpace = append(p.plan.BlockedSpace, wireSpace(planned.Space)...)
+		}
 		if lift, can := lifts[planned.Allow]; can {
 			sentence := lift.sentence
 			if taken := roomOf(p.now.kept[app.Id]); planned.Allow == appinstall.AllowTryAgain && taken != "" {
@@ -955,8 +1065,10 @@ func (p *planning) changePackage(wish appinstall.Wish, app *libraryv1.App, along
 		step.Change.Lasting = true
 		p.warn("There is not enough room to copy what you made with " + app.Name + " first. If this goes wrong, it may be changed and cannot be put back.")
 	}
-	if planned.To != nil && wish.Action != appinstall.ActionGoBack && planned.To.DownloadBytes > 0 {
-		step.Change.DownloadBytes = proto.Uint64(planned.To.DownloadBytes)
+	packageCost(step.Change, planned)
+	if p.Library.Files.Bundled && (wish.Action == appinstall.ActionAdd || wish.Action == appinstall.ActionUpdate) && (step.Change.DownloadBytes == nil || len(step.Change.Space) == 0) {
+		p.block("We could not measure all required files for %s. Check for a newer version before adding it.", app.Name)
+		return "", false, nil
 	}
 	return p.add(step), true, nil
 }
@@ -1002,15 +1114,10 @@ func roomOf(copies []appinstall.DataCopy) string {
 	for _, one := range copies {
 		bytes += one.Bytes
 	}
-	switch {
-	case len(copies) == 0:
+	if len(copies) == 0 {
 		return ""
-	case bytes < 1<<20:
-		return "less than 1 MB"
-	case bytes < 1<<30:
-		return fmt.Sprintf("%d MB", bytes>>20)
 	}
-	return fmt.Sprintf("%.1f GB", float64(bytes)/(1<<30))
+	return appinstall.Size(bytes)
 }
 
 func keptData(copies []appinstall.DataCopy) []*libraryv1.KeptData {
@@ -1032,6 +1139,10 @@ func keptReleases(aside []appinstall.SetAside) []*libraryv1.KeptRelease {
 func (p *planning) restart(id string) {
 	app := p.app(id)
 	if app == nil {
+		return
+	}
+	if !canRestart(app) {
+		p.block("Close the %s window and open it again.", app.Name)
 		return
 	}
 	if !p.now.inUse(app) {
@@ -1156,8 +1267,4 @@ func allOf(names []string) string {
 		return strings.Join(names, "")
 	}
 	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
-}
-
-func gigabytes(bytes uint64) string {
-	return fmt.Sprintf("%.0f GB", float64(bytes)/(1<<30))
 }

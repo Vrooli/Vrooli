@@ -52,8 +52,10 @@ Bridge brings the choices there and runs, on that computer:
 
 ```bash
 vrooli-onboarding handoff apply --selection selection.json --json
-vrooli-onboarding readiness --json     # ends with 2 when something needed is missing
+vrooli-onboarding readiness --json
 ```
+
+A readiness check exits with code 2 when a requirement is missing.
 
 Giving a key fails there most often because nobody is signed in on a screen. Set up
 its key store first: `vrooli credentials store init`.

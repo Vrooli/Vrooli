@@ -41,7 +41,7 @@ type Capture struct {
 }
 
 type CaptureReader interface {
-	FindCapture(scenario, id string) (*Capture, error)
+	EvidenceSummary(scenario, session, id string) (*Capture, error)
 }
 
 type Request struct {
@@ -157,6 +157,8 @@ func Execute(ctx context.Context, deps Dependencies, request Request) Result {
 			restartErr = fmt.Sprintf("wait for Electron application to exit before restart: %v", waitErr)
 		} else if nextTarget, restartErrValue := deps.Desktop.RestartElectronValidation(ctx, session.ID); restartErrValue != nil {
 			restartErr = fmt.Sprintf("restart Electron validation target: %v", restartErrValue)
+		} else if nextTarget.GetRendererId() == targetInfo.GetRendererId() {
+			restartErr = "desktop restart did not return a fresh renderer"
 		} else {
 			targets = append(targets, nextTarget)
 			providerResults = append(providerResults, executeWorkflow(ctx, deps.Workflow, request, nextTarget, continuationPath, request.CellID+":restart", contextID, bundledRuntime, false, true))
@@ -179,15 +181,15 @@ func Execute(ctx context.Context, deps Dependencies, request Request) Result {
 			providerRunIDs = append(providerRunIDs, providerResult.ProviderRunID)
 		}
 	}
-	for _, info := range targets {
-		evidence = append(evidence, targetEvidence(info, request))
+	for phase, info := range targets {
+		evidence = append(evidence, targetEvidence(info, request, phase))
 	}
 	providerRunID := strings.Join(providerRunIDs, ",")
 	evidence = append(evidence, machineEvidence(request, providerRunID))
 	if deps.Captures != nil {
-		capture, captureErr := deps.Captures.FindCapture(request.ScenarioName, recordingID)
+		capture, captureErr := deps.Captures.EvidenceSummary(request.ScenarioName, session.ID, recordingID)
 		if captureErr == nil && capture != nil {
-			mediaType := "video/mp4"
+			mediaType := "application/json"
 			evidence = append(evidence, &domainv1.LayeredEvidence{Kind: domainv1.LayeredEvidence_KIND_DESKTOP_RUNTIME, EvidenceId: capture.ID, Uri: "/api/v1/captures/" + request.ScenarioName + "/" + capture.ID + "/file", Sha256: capture.Checksum, MediaType: &mediaType, Redacted: true})
 		} else {
 			return Result{Disposition: "failed", Reason: "desktop evidence recording was not persisted", ProviderRunID: providerRunID, Evidence: evidence}
@@ -213,10 +215,14 @@ func providerEvidence(results []validationprovider.Result) []*domainv1.LayeredEv
 }
 
 func executeWorkflow(ctx context.Context, workflow WorkflowExecutor, request Request, targetInfo *domainv1.AppTarget, workflowPath, cellID, contextID string, bundledRuntime, prepareRestart, resumeRestart bool) validationprovider.Result {
+	if targetInfo.GetContextId() != contextID || targetInfo.GetScenarioName() != request.ScenarioName ||
+		targetInfo.GetTargetId() != request.TargetID || targetInfo.GetArtifactDigest() != request.ArtifactDigest || targetInfo.GetRendererId() == "" {
+		return validationprovider.Result{Reason: "desktop owner returned a different or unidentified target"}
+	}
 	return workflow.Execute(ctx, validationprovider.Request{
 		MatrixRunID: request.RunID, CellID: cellID, ScenarioName: request.ScenarioName,
 		ScenarioPath: scenarioPathForRequest(request.ScenarioRoot, request.ScenarioName, request.ArtifactPath),
-		WorkflowPath: workflowPath, Target: targetInfo,
+		WorkflowPath: workflowPath, WorkflowID: request.JourneyID, Target: targetInfo,
 		BrowserAutomationStudioVariant: request.BrowserAutomationStudioVariant,
 		ProfileID:                      request.ProfileID, ContextID: contextID, ArtifactDigest: request.ArtifactDigest,
 		BundledRuntime:          bundledRuntime,
@@ -339,9 +345,12 @@ func scenarioPathForRequest(scenarioRoot, scenarioName, artifactPath string) str
 	return filepath.Clean(filepath.Join(filepath.Dir(artifactPath), "..", "..", ".."))
 }
 
-func targetEvidence(info *domainv1.AppTarget, request Request) *domainv1.LayeredEvidence {
+// A restart keeps the release target and isolation lease, while each launch
+// produces a distinct observation of a new renderer in the same cell.
+func targetEvidence(info *domainv1.AppTarget, request Request, phase int) *domainv1.LayeredEvidence {
 	value := fmt.Sprintf("target=%s endpoint=%s renderer=%s digest=%s", info.GetTargetId(), info.GetCdpEndpoint(), info.GetRendererId(), request.ArtifactDigest)
-	return evidenceFromText(domainv1.LayeredEvidence_KIND_TARGET, "target-"+request.TargetID, "validation://target/"+request.TargetID, value)
+	id := fmt.Sprintf("%s-%d", request.CellID, phase)
+	return evidenceFromText(domainv1.LayeredEvidence_KIND_TARGET, "target-"+id, "validation://target/"+id, value)
 }
 
 func machineEvidence(request Request, providerRunID string) *domainv1.LayeredEvidence {

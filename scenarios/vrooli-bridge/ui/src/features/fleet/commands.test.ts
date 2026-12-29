@@ -11,9 +11,15 @@ describe("buildPairApprovalCommand", () => {
     );
   });
 
+  it("withholds a command without explicit access and three words", () => {
+    expect(buildPairApprovalCommand("req-1", ["one", "two", "three"], "")).toBe("");
+    expect(buildPairApprovalCommand("req-1", ["one", "two"], "inventory")).toBe("");
+    expect(buildPairApprovalCommand("req-1", ["one", "", "three"], "inventory")).toBe("");
+  });
+
   it("quotes values that are not shell-safe", () => {
-    expect(buildPairApprovalCommand("req one", ["two"], "operate")).toBe(
-      "vrooli-bridge pair approve 'req one' --preset operate --confirm two",
+    expect(buildPairApprovalCommand("req one", ["one", "two", "three"], "operate")).toBe(
+      "vrooli-bridge pair approve 'req one' --preset operate --confirm one --confirm two --confirm three",
     );
   });
 });

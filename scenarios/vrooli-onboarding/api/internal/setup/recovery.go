@@ -29,6 +29,9 @@ type CopyHealth struct {
 	LastAt time.Time
 	// Late counts what should have been copied by now and was not.
 	Late int
+	// Failed is true when the last run reported for any target failed in
+	// whole or in part, even if its previous good copy is still recent.
+	Failed bool
 }
 
 // Copies is the app that makes copies and practises putting them back.
@@ -60,8 +63,9 @@ func placesOf(plans []CopyPlan) []string {
 	return slices.Compact(places)
 }
 
-// Recovery says whether this computer could be put back. It says so only after a
-// practice that worked.
+// Recovery reports the latest copy activity and the most recent successful
+// practice separately. One practice checks one target. A later failed run or
+// practice is still a problem even when an earlier practice worked.
 func (s *Service) Recovery(ctx context.Context) (*setupv1.GetRecoveryResponse, error) {
 	answer := &setupv1.GetRecoveryResponse{Computer: s.Library.ThisComputer()}
 	ctx, cancel := context.WithTimeout(ctx, 2*readTimeout)
@@ -105,11 +109,13 @@ func (s *Service) Recovery(ctx context.Context) (*setupv1.GetRecoveryResponse, e
 	}
 	switch {
 	case answer.Destination == "":
-		answer.Trouble = "No copy is made. If this computer breaks, everything on it is lost."
+		answer.Trouble = "No automatic backup is scheduled to a known destination."
 	case health.LastAt.IsZero():
 		answer.Trouble = "No copy was finished yet."
 	case failedLast:
 		answer.Trouble = "The last practice did not work."
+	case health.Failed:
+		answer.Trouble = "A recent backup run failed for some or all of its items. Check the copies before relying on them."
 	case health.Late > 0:
 		answer.Trouble = "Not everything was copied in time."
 	}

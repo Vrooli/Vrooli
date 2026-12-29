@@ -45,7 +45,7 @@ func TestTheRoomForALocalModelIsWhatIsReallyHere(t *testing.T) {
 		t.Error("a model nobody can look for counts as downloaded")
 	}
 	want.PartHere = false
-	for _, state := range []controlplane.State{controlplane.StateNotInstalled, controlplane.StateOff} {
+	for _, state := range []controlplane.State{controlplane.StateNotInstalled, controlplane.StateOff, controlplane.StateStopped, controlplane.StateTrouble, controlplane.StateUnknown} {
 		parts[0].State = state
 		if got := localRoom(t.Context(), model); got != want {
 			t.Errorf("the part is %s: %+v", state, got)

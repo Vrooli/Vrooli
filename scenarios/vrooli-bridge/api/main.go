@@ -72,7 +72,6 @@ import (
 	repocontract "github.com/vrooli/repo-contract-go"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	_ "modernc.org/sqlite"
-	"vrooli-bridge/pairingwords"
 
 	accessH "vrooli-bridge/handlers/access"
 	artifactsH "vrooli-bridge/handlers/artifacts"
@@ -98,6 +97,7 @@ import (
 	readingsH "vrooli-bridge/handlers/readings"
 	registryH "vrooli-bridge/handlers/registry"
 	relayH "vrooli-bridge/handlers/relay"
+	"vrooli-bridge/handlers/runaccess"
 	runsH "vrooli-bridge/handlers/runs"
 	scenarioH "vrooli-bridge/handlers/scenario"
 	internalcompanion "vrooli-bridge/internal/companion"
@@ -687,8 +687,8 @@ func main() {
 
 	// Pairing (OT-P0-002): the pairing service mints/burns codes and stores node
 	// credentials. It registers redeeming nodes through the registry service
-	// (the NodeRegistrar seam), and its repository doubles as the nodeauth
-	// credential store and the registry atomic-revoke's CredentialRevoker.
+	// (the NodeRegistrar seam), and its repository stores the public keys
+	// and handles cleanup after a registry revoke.
 	cpKeyDir, err := cpKeyDir()
 	if err != nil {
 		log.Fatalf("resolve control-plane key dir: %v", err)
@@ -715,7 +715,7 @@ func main() {
 	} else {
 		grantValidator = internalregistry.NewCatalogGrantValidator(grantCatalog)
 	}
-	registryOpts := make([]internalregistry.Option, 0, 1)
+	registryOpts := []internalregistry.Option{internalregistry.WithEnrollmentKeys(pairingRepo)}
 	if grantValidator != nil {
 		registryOpts = append(registryOpts, internalregistry.WithGrantValidator(grantValidator))
 	}
@@ -729,27 +729,12 @@ func main() {
 	if grantValidator != nil {
 		pairingOpts = append(pairingOpts, internalpairing.WithGrantValidator(grantValidator))
 	}
-	pairingOpts = append(pairingOpts, internalpairing.WithConfirmationValidator(func(req internalpairing.PairingRequest, words []string) error {
-		expected, err := pairingwords.Derive(cpKeypair.PublicKeyBase64(), req.PublicKey)
-		if err != nil {
-			return internalpairing.ErrInvalid{Field: "confirmation_words", Reason: "cannot derive confirmation"}
-		}
-		if len(words) != len(expected) {
-			return internalpairing.ErrInvalid{Field: "confirmation_words", Reason: "must contain the three words shown by pair list"}
-		}
-		for i := range expected {
-			if !strings.EqualFold(strings.TrimSpace(words[i]), expected[i]) {
-				return internalpairing.ErrInvalid{Field: "confirmation_words", Reason: "do not match the request"}
-			}
-		}
-		return nil
-	}))
+	pairingOpts = append(pairingOpts, internalpairing.WithConfirmationKey(cpKeypair.PublicKeyBase64()))
 	pairingOpts = append(pairingOpts, internalpairing.WithConnected(presenceHub.IsOnline))
 	pairingSvc := internalpairing.NewService(pairingRepo, registrar, clk, pairingOpts...)
-	// The node mutual-auth verifier reads node public keys from the pairing
-	// repository (a revoked credential reads as absent). Construct it before
-	// the grant handler so owner and node-facing grant operations fail closed.
-	nodeVerifier := nodeauth.NewVerifier(pairingRepo)
+	// Both active registry membership and a live pairing key are required.
+	// A durable revoke still closes authentication if key cleanup fails.
+	nodeVerifier := nodeauth.NewVerifier(registrySvc)
 	grantSvc := internalcredentialgrant.NewService(
 		internalcredentialgrant.NewSQLiteRepository(db, clk.Now),
 		registryNodeKindResolver{svc: registrySvc},
@@ -841,7 +826,7 @@ func main() {
 		}),
 	)
 	durableQueue := queueH.NewDurableStore(runsSvc)
-	queuePusher := queueH.NewChannelPusher(presenceHub, cpKeypair)
+	queuePusher := queueH.NewChannelPusher(presenceHub, cpKeypair, dispatchH.NodeReader(registrySvc))
 	if reconciled, reconcileErr := internalqueue.Reconcile(
 		context.Background(), durableQueue, presenceHub, queuePusher, clk,
 		queueH.NewChannelCanceller(presenceHub, cpKeypair),
@@ -871,7 +856,7 @@ func main() {
 	}
 	// Reconciliation deliberately leaves queued work to the scheduler so boot
 	// cannot bypass the per-node concurrency bound. Promote restored work for
-	// nodes that are already online; future reconnects use the online hook below.
+	// nodes that are already online; future reconnects use the heartbeat hook below.
 	if available, ok := queuePusher.(internalqueue.Availability); ok {
 		for _, nodeQueue := range scheduler.Snapshot("") {
 			if available.IsAvailable(nodeQueue.NodeID) {
@@ -883,13 +868,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("folder transfers: %v", err)
 	}
-	folderService := artifactsH.NewFolderService(db, clk.Now, registrySvc, pairingRepo, presenceHub, cpKeypair, folderDir, logger)
+	folderService := artifactsH.NewFolderService(db, clk.Now, registrySvc, registrySvc, presenceHub, cpKeypair, folderDir, logger)
 	folderService.Start(context.Background(), 20*time.Second)
+	presenceHub.SetWorkReadyHook(func(nodeID string) {
+		scheduler.Promote(context.Background(), nodeID)
+	})
 	presenceHub.SetOnlineHook(func(nodeID string) {
 		folderService.NodeOnline(nodeID)
-		if scheduler != nil {
-			scheduler.Promote(context.Background(), nodeID)
-		}
 		if grantHandler != nil {
 			go func() {
 				if syncErr := grantHandler.SyncNode(context.Background(), nodeID); syncErr != nil {
@@ -1081,7 +1066,8 @@ func main() {
 	})
 	interactiveSignalBroker := internalinteractive.NewSignalBroker(queueH.NewInteractiveSignalPusher(presenceHub, cpKeypair))
 	interactiveRevokePusher := queueH.NewInteractiveRevokePusher(presenceHub, cpKeypair)
-	interactiveNodeRevoker := func(ctx context.Context, nodeID string) error {
+	// Registry and machine revocations share one cleanup boundary.
+	revokeNodeWork := func(ctx context.Context, nodeID string) error {
 		var firstErr error
 		desktopLinks.RevokeLogin(nodeID)
 		for _, grant := range interactiveAdmission.RevokeNodeGrants(nodeID) {
@@ -1089,10 +1075,11 @@ func main() {
 				firstErr = err
 			}
 		}
-		return firstErr
+		return errors.Join(firstErr, scheduler.RevokeNode(ctx, nodeID))
 	}
+	cases := &runaccess.Access{Runs: runsSvc, Nodes: dispatchH.NodeReader(registrySvc), Audit: auditStore}
 	artifactsModule, artifactReceiptRecorder, artifactService, closureShipmentService := artifactsH.Module(db, clk, registrySvc, runsSvc, nodeVerifier, logger,
-		artifactsH.NewArtifactPlacementPusher(presenceHub, cpKeypair), folderService)
+		artifactsH.NewArtifactPlacementPusher(presenceHub, cpKeypair), folderService, cases)
 	companionCommandPusher := queueH.NewCompanionCommandPusher(presenceHub, cpKeypair)
 	companionManager := internalcompanion.NewManager(func(nodeID string) bool {
 		node, err := registrySvc.Get(context.Background(), nodeID)
@@ -1126,13 +1113,13 @@ func main() {
 		companionH.Module(companionManager, desktopLinks.RevokeLogin),
 		// machines: operator-intent identity and lifecycle. It references Node
 		// lineage rather than copying Registry or live Presence state.
-		machinesH.Module(db, clk, sshSvc, registrySvc, pairingSvc, presenceHub, onboardSvc, logger, interactiveNodeRevoker, desktopLinks),
+		machinesH.Module(db, clk, sshSvc, registrySvc, pairingSvc, presenceHub, onboardSvc, logger, revokeNodeWork, desktopLinks),
 		// access: asking another computer for more rights, and answering here what
 		// others ask of this one.
 		accessH.Module(accessDeps(accessSvc, nodeVerifier, clk.Now, logger)),
 		// registry RevokeNode performs atomic revocation: durable revoke +
 		// credential destruction (pairingSvc) + live-channel drop (presenceHub).
-		registryH.Module(registrySvc, presenceHub, pairingSvc, presenceHub, watchdogConfig.PresenceStaleAfter, logger, interactiveNodeRevoker),
+		registryH.Module(registrySvc, presenceHub, pairingSvc, presenceHub, watchdogConfig.PresenceStaleAfter, logger, revokeNodeWork),
 		attachedH.Module(db.Primary(), logger, presenceHub),
 		readingsH.Module(nodeReadings, registrySvc, logger),
 		channelH.Module(presenceHub, nodeLastSeen, nodeVerifier, logger,
@@ -1161,7 +1148,7 @@ func main() {
 			channelH.WithScenarioResponseSink(scenarioResponseSink{broker: scenarioBroker})),
 		cleanupH.Module(cleanupSvc, nodeVerifier, logger),
 		credentialgrantH.Module(grantHandler),
-		pairingH.Module(pairingSvc, cpKeypair.PublicKeyBase64(), readinessEndpoint, internalpairing.PermissionPresets(), nodeVerifier, logger),
+		pairingH.Module(pairingSvc, cpKeypair, readinessEndpoint, internalpairing.PermissionPresets(), nodeVerifier, logger),
 		// dispatch (OT-P0-004): the allowlist gate. It reads node scopes
 		// (registrySvc), checks presence + protocol compatibility, creates durable
 		// runs (runsSvc), audits (auditStore), and submits typed jobs to the
@@ -1186,7 +1173,7 @@ func main() {
 			return scenarioH.OnboardTarget{}, false
 		})),
 		// runs (OT-P0-005): durable run lifecycle + node-facing event ingest.
-		runsH.Module(runsSvc, nodeVerifier, logger),
+		runsH.Module(runsSvc, nodeVerifier, logger, cases),
 		// queue (OT-P1-004): read-only control-plane view over the per-node
 		// scheduler (which jobs are running vs queued, per node).
 		queueH.Module(scheduler, logger),

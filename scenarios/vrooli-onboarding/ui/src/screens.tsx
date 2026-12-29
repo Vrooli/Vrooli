@@ -120,7 +120,8 @@ const LOST: Screen = { path: "", title: "title.lost", place: "home", show: () =>
 export function screenFor(path: string): { screen: Screen; params: Params; key: string } {
   for (const screen of SCREENS) {
     const params = match(screen.path, path);
-    if (params) return { screen, params, key: `${screen.title}:${params.id ?? ""}` };
+    // Keep the list in place while looking inside a part. Other addresses need fresh focus and form state.
+    if (params) return { screen, params, key: screen.path === "/apps/parts/:part" ? "/apps/parts" : path };
   }
   return { screen: LOST, params: {}, key: "lost" };
 }

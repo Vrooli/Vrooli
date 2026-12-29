@@ -120,12 +120,28 @@ func (w *Watchdog) Sweep(ctx context.Context) error {
 			continue
 		}
 		if entry.State == StateQueued {
-			if entry.Job.TimeoutSeconds > 0 && !entry.EnqueuedAt.IsZero() && !entry.EnqueuedAt.Add(time.Duration(entry.Job.TimeoutSeconds)*time.Second+w.config.DeadlineGrace).After(now) {
+			if entry.Job.expired(entry.EnqueuedAt, now, w.config.DeadlineGrace) {
 				if err := w.fail(ctx, entry, "deadline_exceeded", now); err != nil {
 					return err
 				}
 			}
 			continue
+		}
+		if !entry.Job.CaseDeadline.IsZero() {
+			// A missing ACK or start event does not prove the validator
+			// never ran. Ask it to stop and retain the slot through EXIT.
+			if !entry.CancelRequestedAt.IsZero() {
+				continue
+			}
+			noAck := !entry.Acked && entry.StartedAt.IsZero() && !entry.LeaseExpiresAt.After(now)
+			noStart := entry.Acked && entry.StartedAt.IsZero() && !entry.AckedAt.Add(w.config.StartDeadline).After(now)
+			if noAck || noStart || !entry.Job.CaseDeadline.After(now) {
+				if err := w.aborter.Abort(ctx, entry.Job.RunID, "case deadline or delivery confirmation elapsed"); err != nil {
+					return err
+				}
+				w.emit(Reconciliation{RunID: entry.Job.RunID, NodeID: entry.Job.NodeID, Reason: "case_cancellation_requested"})
+				continue
+			}
 		}
 		if !entry.Acked && entry.StartedAt.IsZero() && !entry.LeaseExpiresAt.IsZero() && !entry.LeaseExpiresAt.After(now) {
 			if entry.DeliveryAttempts < w.config.MaxAttempts {

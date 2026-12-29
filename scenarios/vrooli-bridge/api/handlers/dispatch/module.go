@@ -3,6 +3,7 @@ package dispatch
 import (
 	"log"
 
+	"vrooli-bridge/handlers/runaccess"
 	"vrooli-bridge/internal/audit"
 	"vrooli-bridge/internal/dispatch"
 	"vrooli-bridge/internal/module"
@@ -26,12 +27,17 @@ import (
 // flows through the same allowlist + scope + audit gate as any other job, and no
 // second dispatch policy can drift from it.
 func NewService(registrySvc registry.Service, runsSvc runs.Service, auditSink audit.Sink, hub *presence.Hub, scheduler *queue.Scheduler, grants ...dispatch.CredentialGrantReader) dispatch.Service {
-	options := make([]dispatch.Option, 0, 1)
+	options := []dispatch.Option{
+		dispatch.WithWorkerAdmission(func(node dispatch.TargetNode, job dispatch.Job, outputs []dispatch.ArtifactOutput) error {
+			health, _ := hub.Health(node.ID)
+			return runaccess.CheckWorker(health, node, job, outputs)
+		}),
+	}
 	if len(grants) > 0 && grants[0] != nil {
 		options = append(options, dispatch.WithCredentialGrantReader(grants[0]))
 	}
 	return dispatch.NewService(
-		nodeReaderAdapter{svc: registrySvc},
+		NodeReader(registrySvc),
 		hub, // *presence.Hub satisfies dispatch.Presence via IsOnline + Dispatchable
 		runControllerAdapter{svc: runsSvc},
 		auditSinkAdapter{sink: auditSink},

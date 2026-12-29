@@ -21,7 +21,7 @@ func ToConnectError(err error) error {
 	if errors.Is(err, ErrAuthUnavailable) {
 		return connect.NewError(connect.CodeUnavailable, err)
 	}
-	if errors.Is(err, ErrDispatchServiceScope) {
+	if errors.Is(err, ErrDispatchServiceScope) || errors.Is(err, ErrCaseDenied) {
 		return connect.NewError(connect.CodePermissionDenied, err)
 	}
 	return connect.NewError(connect.CodeInternal, err)

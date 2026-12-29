@@ -579,7 +579,7 @@
       "path": "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/GetRunArtifact",
       "method": "POST",
       "summary": "Retrieve bounded evidence from a dispatched run",
-      "description": "Owner-gated retrieval of a node-produced artifact. The response is suitable for saving plan evidence without a direct node connection.",
+      "description": "Owners can retrieve the node-produced artifact. A reviewed case service can retrieve only evidence-receipt.json for its own terminal run. The audited JSON receipt contains verified result fields and the source digest.",
       "category": "artifacts",
       "request": {
         "type": "object",
@@ -602,12 +602,27 @@
         {
           "status": 401,
           "code": "unauthenticated",
-          "description": "Owner token required"
+          "description": "Valid owner or reviewed case credential required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Run or evidence name outside the authorized case"
         },
         {
           "status": 404,
           "code": "not_found",
           "description": "Produced artifact not found"
+        },
+        {
+          "status": 409,
+          "code": "failed_precondition",
+          "description": "No matching terminal case evidence"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Case audit unavailable"
         }
       ],
       "examples": [
@@ -2407,13 +2422,14 @@
       "path": "/vrooli.vrooli_bridge.v1.dispatch.DispatchService/DispatchJob",
       "method": "POST",
       "summary": "Dispatch a typed job to a node",
-      "description": "Validates {scenario, verb, args} against the manifest allowlist + the node's granted scopes, then creates a durable run, audits the dispatch, and pushes the typed job to the node. Human owners may dispatch directly; configured service principals need the exact vrooli-bridge:dispatch scope. An undeclared/out-of-scope verb is rejected (and audited) before any run is created. Honours X-Dry-Run.",
+      "description": "Validates the manifest and node grants, records a durable run and audits the job before delivery. Admits an owner, a service with vrooli-bridge:dispatch or a service with a single reviewed case scope. A case binds the caller, node, platform, request ID, exact inputs, timeout and deadline. Repeating the same authorized request reattaches to the existing run. Supports X-Dry-Run.",
       "category": "dispatch",
       "request": {
         "type": "object",
         "properties": {
           "args": "array<string>",
           "node_id": "string (required)",
+          "request_id": "string (required for a reviewed case)",
           "scenario": "string",
           "timeout_seconds": "int64",
           "verb": "string (required)"
@@ -2423,6 +2439,7 @@
         "type": "object",
         "properties": {
           "dry_run": "bool",
+          "replayed": "bool",
           "run_id": "string"
         }
       },
@@ -2440,7 +2457,7 @@
         {
           "status": 403,
           "code": "permission_denied",
-          "description": "Verb not allowlisted or out of the node's scopes"
+          "description": "Job outside the manifest, node grants or reviewed case"
         },
         {
           "status": 404,
@@ -5059,10 +5076,12 @@
         "properties": {
           "endpoint": "string",
           "install_base": "string",
+          "limit": "string",
           "name": "string",
           "os": "string",
           "pairing_code": "string",
-          "profile": "string"
+          "profile": "string",
+          "release_version": "string"
         }
       },
       "response": {
@@ -5071,8 +5090,10 @@
           "commands": "object",
           "control_plane_url": "string",
           "install_base_url": "string",
+          "limit": "string",
           "os": "string",
           "profile": "string",
+          "release_version": "string",
           "version": "string"
         }
       },
@@ -5378,8 +5399,8 @@
       "id": "runs_get_run",
       "path": "/vrooli.vrooli_bridge.v1.runs.RunsService/GetRun",
       "method": "POST",
-      "summary": "Get a run by id with its event history",
-      "description": "Returns one durable run and its full persisted event history (logs/status/exit/artifact refs). Re-attaching after a client disconnect is just calling this again. Owner-gated.",
+      "summary": "Get a durable run by ID",
+      "description": "An owner receives the full run and event history. A reviewed case service can reattach to its own run and receives only bounded status and timing fields.",
       "category": "runs",
       "request": {
         "type": "object",
@@ -5398,7 +5419,12 @@
         {
           "status": 401,
           "code": "unauthenticated",
-          "description": "Owner token required"
+          "description": "Valid owner or reviewed case credential required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Run outside the authorized case"
         },
         {
           "status": 404,
@@ -5462,7 +5488,7 @@
       "path": "/vrooli.vrooli_bridge.v1.runs.RunsService/WaitRun",
       "method": "POST",
       "summary": "Block-once wait for a run to finish",
-      "description": "Blocks server-side and returns EXACTLY ONCE when the run reaches a terminal status (no polling). Returns timed_out=true if the wait deadline elapses first. Owner-gated.",
+      "description": "Blocks once until terminal status or timed_out=true. Rechecks a reviewed case service's authority before returning its own run's status. Owners receive the full run.",
       "category": "runs",
       "request": {
         "type": "object",
@@ -5482,7 +5508,12 @@
         {
           "status": 401,
           "code": "unauthenticated",
-          "description": "Owner token required"
+          "description": "Valid owner or reviewed case credential required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Run outside the authorized case"
         },
         {
           "status": 404,
@@ -5512,7 +5543,7 @@
       "path": "/vrooli.vrooli_bridge.v1.runs.RunsService/AbortRun",
       "method": "POST",
       "summary": "Abort a run",
-      "description": "Requests cancellation of a non-terminal run and marks it ABORTED. Idempotent on an already-terminal run. Owner-gated.",
+      "description": "An owner or the authorized service for this reviewed case may request cancellation. A running job still requires target confirmation. CANCEL_REQUESTED and UNCERTAIN remain unresolved. The service's request is audited with a fixed reason.",
       "category": "runs",
       "request": {
         "type": "object",
@@ -5531,7 +5562,17 @@
         {
           "status": 401,
           "code": "unauthenticated",
-          "description": "Owner token required"
+          "description": "Valid owner or reviewed case credential required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Run outside the authorized case"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "Case audit unavailable"
         },
         {
           "status": 404,

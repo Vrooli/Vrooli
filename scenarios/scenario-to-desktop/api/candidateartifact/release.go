@@ -7,7 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	"io"
+	"scenario-to-desktop-api/shared/validation"
+	"slices"
 	"strings"
 
 	"scenario-to-desktop-api/artifactcustody"
@@ -19,25 +22,38 @@ const (
 )
 
 func validateIntent(intent CandidateIntent) error {
-	if intent.CandidateIntentID == "" || intent.ProfileID == "" || intent.Channel == "" || intent.PolicyVersion <= 0 || intent.DestinationRevisionID == "" || intent.AuthorizationEpoch == 0 || intent.ProfileRevision == "" || strings.TrimPrefix(intent.ExpectedLinuxSignerRef, "gpg:") == "" || !strings.HasPrefix(intent.ExpectedLinuxSignerRef, "gpg:") || intent.PolicyDigest == "" {
-		return errors.New("complete DM candidate intent with a Linux GPG signer is required")
+	if intent.CandidateIntentID == "" || !validation.IsSafeScenarioName(intent.Scenario) || intent.ProfileID == "" || intent.Channel == "" || intent.PolicyVersion <= 0 || intent.DestinationRevisionID == "" || intent.AuthorizationEpoch == 0 || intent.ProfileRevision == "" || intent.PolicyDigest == "" || len(intent.Targets) != 1 ||
+		(intent.ExpectedSignerRef == "") == (intent.ExpectedLinuxSignerRef == "") {
+		return errors.New("complete DM candidate intent with one target and one signer is required")
 	}
-	want := TargetIdentity{ID: TargetLinuxX64, Platform: "linux", OS: "linux", Architecture: "x64", Format: "appimage"}
-	switch intent.Scenario {
-	case LPBSScenario:
-		// LPBS qualification launches its signed AppImage, including for cloud.
-	case WebConsoleScenario:
-		if intent.ProfileID != WebConsoleStaging || intent.Channel != "staging" {
-			return errors.New("Web Console signed cloud candidates require the web-console/staging profile and staging channel")
+	target := intent.Targets[0]
+	if intent.ExpectedSignerRef != "" {
+		if err := deliveryramp.DesktopReleaseTarget(target).ValidateSigner(intent.ExpectedSignerRef); err != nil {
+			return err
 		}
-		want.Format = "tar.gz"
-	case "system-monitor":
-		return errors.New("System Monitor has no pinned cloud profile or signed Electron project. Use the private Linux installer")
-	default:
-		return fmt.Errorf("signed candidates are unavailable for %q", intent.Scenario)
+		scopes, err := deliveryramp.CanonicalInstallationScopes(target.OS, intent.InstallationScopes)
+		if err != nil || !slices.Equal(scopes, intent.InstallationScopes) {
+			return errors.New("the profile must identify the exact installation scopes")
+		}
+	} else {
+		// Prior immutable intents are readable only by their original Linux
+		// producers. New profiles must use the explicit delivery contract.
+		if intent.Scenario != LPBSScenario && intent.Scenario != WebConsoleScenario {
+			return fmt.Errorf("signed candidates are unavailable for %q without an explicit target policy", intent.Scenario)
+		}
+		want := TargetIdentity{ID: TargetLinuxX64, Platform: "linux", OS: "linux", Architecture: "x64", Format: "appimage"}
+		if intent.Scenario == WebConsoleScenario && intent.ProfileID == WebConsoleStaging {
+			want.Format = "tar.gz"
+		}
+		if target != want || len(intent.InstallationScopes) > 0 || !strings.HasPrefix(intent.ExpectedLinuxSignerRef, "gpg:") || strings.TrimPrefix(intent.ExpectedLinuxSignerRef, "gpg:") == "" {
+			return errors.New("legacy qualification requires the exact Linux target and GPG signer")
+		}
 	}
-	if len(intent.Targets) != 1 || intent.Targets[0] != want {
-		return fmt.Errorf("%s qualification requires one Linux x64 %s target", intent.Scenario, want.Format)
+	if intent.ProfileID == WebConsoleStaging && (intent.Scenario != WebConsoleScenario || target.Format != "tar.gz" || intent.Channel != "staging") {
+		return errors.New("the Web Console staging profile requires the staging channel and cloud archive")
+	}
+	if intent.Scenario == WebConsoleScenario && intent.ProfileID != WebConsoleStaging && (intent.Channel != "stable" || target.Format != "appimage") {
+		return errors.New("Web Console desktop candidates require the stable channel and AppImage target")
 	}
 	if !validReleaseDigest(intent.SourceReleaseDigest) {
 		return errors.New("source_release_digest must be a lowercase S2C release SHA256")

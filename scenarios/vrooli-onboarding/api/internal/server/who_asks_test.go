@@ -243,7 +243,19 @@ type visitor struct {
 	to, host, origin string
 	headers          map[string]string
 	carried          func(t *testing.T, procedure, body string) http.Header
+	withoutOrigin    bool
+	denied           bool
 	change, others   bool
+}
+
+func (v visitor) identify(request *http.Request) {
+	request.Host = cmp.Or(v.host, v.to)
+	if !v.withoutOrigin {
+		request.Header.Set("Origin", cmp.Or(v.origin, "http://"+request.Host))
+	}
+	for name, value := range v.headers {
+		request.Header.Set(name, value)
+	}
 }
 
 func (v visitor) ask(t *testing.T, path, kind, body string) (int, string) {
@@ -255,12 +267,8 @@ func (v visitor) ask(t *testing.T, path, kind, body string) (int, string) {
 	if v.carried != nil {
 		request.Header = v.carried(t, path, body)
 	}
-	request.Host = cmp.Or(v.host, v.to)
+	v.identify(request)
 	request.Header.Set("Content-Type", kind)
-	request.Header.Set("Origin", cmp.Or(v.origin, "http://"+request.Host))
-	for name, value := range v.headers {
-		request.Header.Set(name, value)
-	}
 	answer, err := (&http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: time.Minute}).Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -280,11 +288,7 @@ func (v visitor) reads(t *testing.T, path string) *http.Request {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request.Host = cmp.Or(v.host, v.to)
-	request.Header.Set("Origin", cmp.Or(v.origin, "http://"+request.Host))
-	for name, value := range v.headers {
-		request.Header.Set(name, value)
-	}
+	v.identify(request)
 	return request
 }
 
@@ -303,14 +307,18 @@ func visitors(t *testing.T, port, api string, signs access) map[string]visitor {
 		"this computer by number":          {to: page, change: true, others: true},
 		"this computer by name":            {to: page, host: "localhost:" + port, change: true, others: true},
 		"this computer by its new number":  {to: page, host: "[::1]:" + port, change: true, others: true},
-		"a program here":                   {to: api, change: true, others: true},
-		"a website that points at us":      {to: page, host: evil + ":" + port},
-		"a website that posts to the API":  {to: api, origin: "https://" + evil},
-		"a page without a name":            {to: api, origin: "null"},
+		"a program here":                   {to: api, withoutOrigin: true, change: true, others: true},
+		"a website that points at us":      {to: page, host: evil + ":" + port, denied: true},
+		"a website without an origin":      {to: page, host: evil, withoutOrigin: true, denied: true},
+		"a website that claims localhost":  {to: page, host: evil, headers: map[string]string{"X-Forwarded-Host": "localhost"}, denied: true},
+		"a website that posts to the API":  {to: api, origin: "https://" + evil, denied: true},
+		"a website at the API itself":      {to: api, host: evil, withoutOrigin: true, denied: true},
+		"a website behind a second relay":  {to: api, withoutOrigin: true, headers: map[string]string{"X-Forwarded-Host": "localhost, " + evil}, denied: true},
+		"a page without a name":            {to: api, origin: "null", denied: true},
 		"the owner through the tunnel":     {to: page, host: ownName, origin: "https://" + ownName, headers: tunnel(owner), change: true, others: true},
 		"a guest through the tunnel":       {to: page, host: ownName, origin: "https://" + ownName, headers: tunnel(guest)},
-		"nobody through the tunnel":        {to: page, host: ownName, origin: "https://" + ownName, headers: tunnel("")},
-		"a made-up proof in the tunnel":    {to: page, host: ownName, origin: "https://" + ownName, headers: tunnel(owner[:len(owner)-8] + "AAAAAAAA")},
+		"nobody through the tunnel":        {to: page, host: ownName, origin: "https://" + ownName, headers: tunnel(""), denied: true},
+		"a made-up proof in the tunnel":    {to: page, host: ownName, origin: "https://" + ownName, headers: tunnel(owner[:len(owner)-8] + "AAAAAAAA"), denied: true},
 		"an agent":                         {to: page, headers: map[string]string{cliutil.HeaderAgentIdentityToken: "agent"}, others: true},
 		"an agent with the owner's proof":  {to: page, host: ownName, origin: "https://" + ownName, headers: map[string]string{cliutil.HeaderAgentIdentityToken: "agent", "Cf-Access-Jwt-Assertion": owner, "X-Forwarded-For": "203.0.113.9"}, others: true},
 		"the first computer":               {to: api, carried: joined(t), change: true, others: true},
@@ -340,7 +348,7 @@ func identified(next http.Handler) http.Handler {
 
 // Whoever comes through the page server arrives from this computer. Only the person
 // at it, the owner at their own address and the first computer may change something
-// or see a key. Everybody else looks, at this computer only.
+// or see a key. Guests and home devices can look. Other websites see nothing.
 func TestWhoMayChangeThisComputer(t *testing.T) {
 	if atHome(t) {
 		return
@@ -364,7 +372,20 @@ func TestWhoMayChangeThisComputer(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			code, said := who.ask(t, overview, "application/json", `{"target":"local"}`)
 			var home struct{ Computer struct{ CanChange bool } }
-			if err := json.Unmarshal([]byte(said), &home); err != nil || code != http.StatusOK || home.Computer.CanChange != who.change {
+			if who.denied {
+				if code != http.StatusUnauthorized || strings.Contains(said, `"computer"`) {
+					t.Errorf("unexpected overview: %d %.300s", code, said)
+				}
+				req := who.reads(t, library.IconRoute+"base")
+				answer, err := http.DefaultClient.Do(req)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_ = answer.Body.Close()
+				if answer.StatusCode != http.StatusUnauthorized || answer.Header.Get("Cache-Control") != "no-store" {
+					t.Errorf("icon: %d %s", answer.StatusCode, answer.Header.Get("Cache-Control"))
+				}
+			} else if err := json.Unmarshal([]byte(said), &home); err != nil || code != http.StatusOK || home.Computer.CanChange != who.change {
 				t.Errorf("looking: %d, may change %v, %v: %.300s", code, home.Computer.CanChange, err, said)
 			}
 			code, said = who.ask(t, houseconnect.HouseServiceSetWorldProcedure, "application/json", `{"target":"local","world":{"house":"town","place":"hills","light":"LIGHT_DAY"}}`)
@@ -382,7 +403,7 @@ func TestWhoMayChangeThisComputer(t *testing.T) {
 			}
 		})
 	}
-	for name, sentence := range map[string]error{"a website that points at us": authz.ErrOnlyLook, "nobody through the tunnel": authz.ErrOnlyLook, "an agent": authz.ErrNeedsPerson} {
+	for name, sentence := range map[string]error{"a website that points at us": signin.ErrUnknownAddress, "nobody through the tunnel": signin.ErrUnknownAddress, "a program that says it is joined": authz.ErrOnlyLook, "an agent": authz.ErrNeedsPerson} {
 		for _, procedure := range everyChange(t) {
 			if code, said := everybody[name].ask(t, procedure, "application/json", `{}`); !refused(code) || !strings.Contains(said, sentence.Error()) {
 				t.Errorf("%s asks for %s: %d %s", name, procedure, code, said)

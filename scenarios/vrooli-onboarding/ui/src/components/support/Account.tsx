@@ -86,7 +86,6 @@ function Attempt({ attempt: { attemptId, code, signInUrl, expiresAt }, onEnd }: 
       if (path) go(path, { replace: true });
     });
     // It is over once. The way back does not change while this is open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done]);
 
   if (state === SignInState.REFUSED || state === SignInState.EXPIRED) {

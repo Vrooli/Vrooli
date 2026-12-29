@@ -12,6 +12,7 @@ import (
 	readinessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/readiness"
 	readinessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/readiness/readinessv1connect"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/shared"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/module"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -32,8 +33,11 @@ func (h *connectHandler) GetReadiness(ctx context.Context, req *connect.Request[
 	if req != nil && req.Msg != nil && strings.TrimSpace(req.Msg.GetTarget()) != "" {
 		target = strings.TrimSpace(req.Msg.GetTarget())
 	}
-	result, err := h.service.Get(ctx, target)
+	result, err := h.service.Get(ctx, target, req != nil && req.Msg.GetWaitForChecks())
 	if err != nil {
+		if problem := module.CatalogError(err); problem != nil {
+			return nil, problem
+		}
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("compute readiness: %w", err))
 	}
 	return connect.NewResponse(toProto(result)), nil

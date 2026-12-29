@@ -7,8 +7,7 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -24,7 +23,10 @@ import (
 	"github.com/vrooli/cli-core/cliapp"
 	domainv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/domain/domainconnect"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/emptypb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 const appName = "scenario-to-desktop"
@@ -89,10 +91,16 @@ func CommandGroups(deps support.Dependencies) []cliapp.CommandGroup {
 			(cliapp.Command{Name: "desktop-status", NeedsAPI: true, Description: "List desktop build status and artifacts", Args: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "name", Description: "Filter by scenario name"}}}}).WithPrimitive(cmds.desktopStatusPrimitive()),
 		}},
 		{Title: "Validation", Commands: []cliapp.Command{
-			(cliapp.Command{Name: "validate-artifact", Description: "Validate a placed desktop artifact and write a bounded evidence bundle", Args: cliapp.ArgSchema{Flags: []cliapp.Flag{
+			(cliapp.Command{Name: "validate-artifact", Description: "Check a placed artifact launch and write a platform smoke receipt", Args: cliapp.ArgSchema{Flags: []cliapp.Flag{
 				{Name: "artifact", Required: true, Description: "Placed artifact path"}, {Name: "artifact-digest", Required: true, Description: "Expected sha256:<hex> digest"}, {Name: "scenario", Required: true, Description: "Scenario name"}, {Name: "journey", Required: true, Description: "Journey identifier"}, {Name: "profile", Default: "normal", Description: "Validation environment profile"}, {Name: "evidence-output", Required: true, Description: "Evidence archive output path"},
+				{Name: "run-id", Description: "Matrix run identity"}, {Name: "matrix-id", Description: "Validation matrix identity"},
+				{Name: "cell-id", Description: "Validation cell identity"}, {Name: "target-id", Description: "Selected target alias"},
 			}}}).WithPrimitive(cliapp.Action(func(ctx cliapp.OperationContext) (string, error) {
-				return "", validateArtifact(ctx.Flag("artifact"), ctx.Flag("artifact-digest"), ctx.Flag("scenario"), ctx.Flag("journey"), ctx.Flag("profile"), ctx.Flag("evidence-output"), cmds.now)
+				trace := &domainv1.DesktopLaunchTrace{
+					Scenario: ctx.Flag("scenario"), Journey: ctx.Flag("journey"), Profile: ctx.Flag("profile"),
+					RunId: ctx.Flag("run-id"), MatrixId: ctx.Flag("matrix-id"), CellId: ctx.Flag("cell-id"), TargetId: ctx.Flag("target-id"),
+				}
+				return "", validateArtifact(ctx.Flag("artifact"), ctx.Flag("artifact-digest"), trace, ctx.Flag("evidence-output"), cmds.now)
 			}, func(_ cliapp.OperationContext, _ string) cliapp.MutationReport {
 				return cliapp.MutationReport{Result: []string{"Validation evidence bundle written"}}
 			})),
@@ -108,32 +116,53 @@ func CommandGroups(deps support.Dependencies) []cliapp.CommandGroup {
 // intentionally batch-shaped: it launches the packaged application in the
 // target session, records the result, and exits; live desktop streaming is not
 // part of the Bridge contract.
-func validateArtifact(artifact, expected, scenario, journey, profile, output string, now func() time.Time) error {
-	artifact = strings.TrimSpace(artifact)
-	file, err := os.Open(artifact)
+func validateArtifact(artifact, expected string, trace *domainv1.DesktopLaunchTrace, output string, now func() time.Time) error {
+	if trace.GetProfile() != "normal" {
+		return fmt.Errorf("platform launch cannot exercise profile %q", trace.GetProfile())
+	}
+	// Reviewed stand-alone Bridge cases have no matrix. A partial binding
+	// cannot describe either kind of run.
+	if (trace.RunId != "" || trace.CellId != "" || trace.TargetId != "" || trace.MatrixId != "") &&
+		(trace.RunId == "" || trace.CellId == "" || trace.TargetId == "" || trace.MatrixId == "") {
+		return fmt.Errorf("incomplete matrix launch identity")
+	}
+	file, digest, err := openValidationArtifact(strings.TrimSpace(artifact))
 	if err != nil {
 		return fmt.Errorf("artifact_read_failed: %w", err)
 	}
-	hash := sha256.New()
-	_, err = io.Copy(hash, file)
-	_ = file.Close()
-	if err != nil {
-		return fmt.Errorf("artifact_read_failed: %w", err)
-	}
-	digest := "sha256:" + hex.EncodeToString(hash.Sum(nil))
+	defer file.Close()
 	if !strings.EqualFold(strings.TrimSpace(expected), digest) {
 		return fmt.Errorf("artifact_digest_mismatch: want %s got %s", expected, digest)
 	}
-	launch := launchArtifact(artifact, now)
+	launch := launchArtifact(file.Name(), now)
 	status := "failed"
 	if launch.Err == nil {
 		status = "passed"
 	}
-	bundle := map[string]any{
-		"journey-sidecar.json":   map[string]any{"scenario": scenario, "journey": journey, "profile": profile, "status": status, "steps": []string{"launch"}},
-		"launch-trace.json":      map[string]any{"artifact": filepath.Base(artifact), "digest": digest, "status": status, "command": launch.Command, "exit_code": launch.ExitCode, "duration_ms": launch.Duration.Milliseconds(), "output": launch.Output, "error": errorString(launch.Err)},
-		"machine-assertion.json": map[string]any{"status": status, "os": runtime.GOOS, "architecture": runtime.GOARCH, "target_owned": true, "observed_at": now().UTC().Format(time.RFC3339Nano)},
+	// No command line, artifact path, stdout, stderr, or exception text
+	// crosses the evidence boundary. The launch sidecar remains readable by
+	// the independent reviewed-case verifier.
+	trace.Digest, trace.Status = digest, status
+	trace.ExitCode, trace.DurationMs = proto.Int32(int32(launch.ExitCode)), proto.Int64(launch.Duration.Milliseconds())
+	encode := protojson.MarshalOptions{UseProtoNames: true}
+	traceData, err := encode.Marshal(trace)
+	if err != nil {
+		return fmt.Errorf("encode launch trace: %w", err)
 	}
+	machine, err := encode.Marshal(&domainv1.DesktopMachineAssertion{
+		Os: runtime.GOOS, Architecture: runtime.GOARCH, Status: status, TargetOwned: true,
+		ObservedAt: timestamppb.New(now().UTC()), TraceDigest: fmt.Sprintf("sha256:%x", sha256.Sum256(traceData)),
+	})
+	if err != nil {
+		return fmt.Errorf("encode machine assertion: %w", err)
+	}
+	sidecar, err := encode.Marshal(&domainv1.DesktopLaunchSidecar{
+		Scenario: trace.Scenario, Journey: trace.Journey, Profile: trace.Profile, Status: status, Steps: []string{"launch"},
+	})
+	if err != nil {
+		return fmt.Errorf("encode launch sidecar: %w", err)
+	}
+	bundle := map[string][]byte{"launch-trace.json": traceData, "machine-assertion.json": machine, "journey-sidecar.json": sidecar}
 	if err := writeValidationBundle(output, bundle); err != nil {
 		return err
 	}
@@ -177,11 +206,17 @@ func launchArtifact(artifact string, now func() time.Time) launchResult {
 	cmd := exec.CommandContext(ctx, command, args...)
 	cmd.WaitDelay = 2 * time.Second
 	cmd.Dir = filepath.Dir(artifact)
-	output, err := cmd.CombinedOutput()
-	if appImage && err == nil && !strings.Contains(string(output), "SMOKE_TEST_RESULT=passed") {
+	// Only the AppImage smoke protocol needs output. Discard other
+	// candidates' streams and never buffer an unbounded launch log.
+	var output smokeLog
+	if appImage {
+		cmd.Stdout, cmd.Stderr = &output, &output
+	}
+	err := cmd.Run()
+	if appImage && err == nil && !output.passed() {
 		err = fmt.Errorf("desktop smoke protocol did not confirm readiness")
 	}
-	result := launchResult{Command: strings.Join(append([]string{command}, args...), " "), Output: truncate(string(output), 8192), Duration: time.Since(started), Err: err}
+	result := launchResult{Command: strings.Join(append([]string{command}, args...), " "), Duration: time.Since(started), Err: err}
 	if cmd.ProcessState != nil {
 		result.ExitCode = cmd.ProcessState.ExitCode()
 	} else {
@@ -386,13 +421,6 @@ func artifactCommand(artifact string) (string, []string) {
 	return "", nil
 }
 
-func errorString(err error) string {
-	if err == nil {
-		return ""
-	}
-	return err.Error()
-}
-
 func truncate(value string, max int) string {
 	if len(value) <= max {
 		return value
@@ -400,29 +428,27 @@ func truncate(value string, max int) string {
 	return value[:max] + "…"
 }
 
-func writeValidationBundle(output string, members map[string]any) error {
+func writeValidationBundle(output string, members map[string][]byte) (err error) {
 	if strings.TrimSpace(output) == "" {
 		return fmt.Errorf("evidence_output_required")
 	}
-	file, err := os.Create(output)
+	file, err := os.OpenFile(output, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return fmt.Errorf("evidence_archive_create_failed: %w", err)
 	}
-	defer file.Close()
 	gz := gzip.NewWriter(file)
-	defer gz.Close()
-	tarWriter := tar.NewWriter(gz)
-	defer tarWriter.Close()
-	for name, value := range members {
-		payload, marshalErr := json.Marshal(value)
-		if marshalErr != nil {
-			return fmt.Errorf("evidence_member_encode_failed: %w", marshalErr)
+	tw := tar.NewWriter(gz)
+	defer func() {
+		err = errors.Join(err, tw.Close(), gz.Close(), file.Close())
+		if err != nil {
+			_ = os.Remove(output)
 		}
-		header := &tar.Header{Name: name, Mode: 0o600, Size: int64(len(payload))}
-		if err := tarWriter.WriteHeader(header); err != nil {
+	}()
+	for name, payload := range members {
+		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: int64(len(payload))}); err != nil {
 			return err
 		}
-		if _, err := io.Copy(tarWriter, strings.NewReader(string(payload))); err != nil {
+		if _, err := tw.Write(payload); err != nil {
 			return err
 		}
 	}

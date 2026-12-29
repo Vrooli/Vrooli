@@ -174,7 +174,7 @@ func TestValidateArtifactRejectsDigestBeforeWritingEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	output := filepath.Join(t.TempDir(), "evidence-bundle.tar.gz")
-	err := validateArtifact(artifact, "sha256:wrong", "demo", "smoke", "normal", output, time.Now)
+	err := validateArtifact(artifact, "sha256:wrong", &domainv1.DesktopLaunchTrace{Scenario: "demo", Journey: "smoke", Profile: "normal"}, output, time.Now)
 	if err == nil || !strings.Contains(err.Error(), "artifact_digest_mismatch") {
 		t.Fatalf("validateArtifact error = %v, want named digest mismatch", err)
 	}
@@ -192,7 +192,7 @@ func TestValidateArtifactUsesInjectedClock(t *testing.T) {
 	digest := sha256.Sum256(contents)
 	output := filepath.Join(t.TempDir(), "evidence-bundle.tar.gz")
 	fixed := time.Date(2026, 11, 20, 12, 34, 56, 0, time.UTC)
-	err := validateArtifact(artifact, "sha256:"+hex.EncodeToString(digest[:]), "demo", "smoke", "normal", output, func() time.Time { return fixed })
+	err := validateArtifact(artifact, "sha256:"+hex.EncodeToString(digest[:]), &domainv1.DesktopLaunchTrace{Scenario: "demo", Journey: "smoke", Profile: "normal"}, output, func() time.Time { return fixed })
 	if err == nil || !strings.Contains(err.Error(), "unsupported desktop artifact") {
 		t.Fatalf("validateArtifact error = %v, want unsupported artifact", err)
 	}

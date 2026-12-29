@@ -94,7 +94,7 @@ func supervisedMember(name, kind, intent string) coreset.Member {
 		Kind:              kind,
 		SupervisionIntent: intent,
 		AttributionChain: []coreset.AttributionStep{{
-			Name: name, Kind: kind, SupervisionIntent: intent, Source: "core.seed",
+			Name: name, Kind: kind, SupervisionIntent: intent, Source: coreset.SourceAlwaysOn,
 		}},
 	}
 }
@@ -190,7 +190,7 @@ func TestSupervisionControllerReconcilesCanonicalSetAndAdditiveOverrides(t *test
 	}
 }
 
-func TestImportantMemberIsTrackedWithoutCoreStartLease(t *testing.T) {
+func TestOptionalMemberIsWatchedWithoutAStartLease(t *testing.T) {
 	t.Setenv("VROOLI_ROOT", filepath.Clean("../../../../.."))
 	tmp := t.TempDir()
 	mgr := userconfig.NewManager(filepath.Join(tmp, "config.json"), filepath.Join(tmp, "schema.json"))
@@ -198,25 +198,24 @@ func TestImportantMemberIsTrackedWithoutCoreStartLease(t *testing.T) {
 		t.Fatal(err)
 	}
 	executor := &mutableSupervisionExecutor{}
-	important := supervisedMember("important-app", coreset.MemberKindScenario, coreset.IntentTryStart)
-	important.AttributionChain[len(important.AttributionChain)-1].Source = "core.important"
-	executor.set(supervisionReport(important), nil)
+	optional := supervisedMember("optional-app", coreset.MemberKindScenario, coreset.IntentTryStart)
+	executor.set(supervisionReport(optional), nil)
 	demandClient := &coreDemandFixture{}
 	registry := checks.NewRegistry(&platform.Capabilities{Platform: platform.Linux})
 	controller := NewSupervisionController(registry, mgr, NewSupervisionSource(executor), demandClient)
 	if _, err := controller.Refresh(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	check, ok := registry.GetCheck("scenario-important-app")
+	check, ok := registry.GetCheck("scenario-optional-app")
 	if !ok {
-		t.Fatal("important member was not registered for monitoring")
+		t.Fatal("optional member was not registered for monitoring")
 	}
 	scenario, ok := check.(*checksvrooli.ScenarioCheck)
 	if !ok || scenario.IsCritical() {
-		t.Fatalf("important check=%T critical=%v; want monitor-only", check, ok && scenario.IsCritical())
+		t.Fatalf("optional check=%T critical=%v; want monitor-only", check, ok && scenario.IsCritical())
 	}
 	if len(demandClient.acquires) != 0 {
-		t.Fatalf("important entry acquired core start leases: %+v", demandClient.acquires)
+		t.Fatalf("optional member acquired core start leases: %+v", demandClient.acquires)
 	}
 
 	executor.set(supervisionReport(), errors.New("canonical source unavailable"))
@@ -224,8 +223,8 @@ func TestImportantMemberIsTrackedWithoutCoreStartLease(t *testing.T) {
 	if err != nil || !snapshot.Degraded {
 		t.Fatalf("failed source refresh should retain last-known-good policy: snapshot=%+v err=%v", snapshot, err)
 	}
-	if _, ok := registry.GetCheck("scenario-important-app"); !ok {
-		t.Fatal("failed source refresh removed last-known-good important check")
+	if _, ok := registry.GetCheck("scenario-optional-app"); !ok {
+		t.Fatal("failed source refresh removed last-known-good optional check")
 	}
 }
 

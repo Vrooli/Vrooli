@@ -132,11 +132,11 @@ func TestReplacementWithNewKeyKeepsEmptyGrant(t *testing.T) {
 	require.Equal(t, []string{}, f.reg.updates[node])
 }
 
-// Joining is the one yes, whichever way a computer comes.
-func TestAComputerThatJoinsHasFullControlUnlessAPersonChoseLess(t *testing.T) {
-	for name, c := range map[string]struct{ chosen, want []string }{
-		"nothing chosen": {nil, []string{"*"}},
-		"less chosen":    {[]string{"*:read"}, []string{"*:read"}},
+func TestOnlyANewRequestDefaultsToInventory(t *testing.T) {
+	for name, c := range map[string]struct{ chosen, code, request []string }{
+		"nothing chosen":        {nil, []string{"*"}, []string{"vrooli:read", "vrooli-bridge:read"}},
+		"read apps":             {[]string{"*:read"}, []string{"*:read"}, []string{"*:read"}},
+		"explicit full control": {[]string{"*"}, []string{"*"}, []string{"*"}},
 	} {
 		f := newPairingFixture(t)
 		byCode, err := f.svc.Redeem(f.ctx, f.issueCode("office", c.chosen, 0), newPubKeyB64(t), pairing.NodeFacts{OS: "linux", Arch: "amd64"})
@@ -145,9 +145,10 @@ func TestAComputerThatJoinsHasFullControlUnlessAPersonChoseLess(t *testing.T) {
 		require.NoError(t, err)
 		_, byApp, err := f.svc.Approve(f.ctx, f.requestPairing("study").ID, true, c.chosen)
 		require.NoError(t, err)
-		for _, id := range []string{byCode, overSSH, byApp} {
-			require.Equal(t, c.want, f.reg.updates[id], name)
+		for _, id := range []string{byCode, overSSH} {
+			require.Equal(t, c.code, f.reg.updates[id], name)
 		}
+		require.ElementsMatch(t, c.request, f.reg.updates[byApp], name)
 	}
 }
 
@@ -244,7 +245,7 @@ func TestNewPairingAfterInterruptedApproval(t *testing.T) {
 		name         string
 		chosen, want []string
 	}{
-		{"default", nil, []string{"*"}},
+		{"default", nil, []string{"vrooli:read", "vrooli-bridge:read"}},
 		{"limited", []string{"*:read"}, []string{"*:read"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -265,4 +266,18 @@ func TestNewPairingAfterInterruptedApproval(t *testing.T) {
 			require.Equal(t, tc.want, f.reg.updates[id])
 		})
 	}
+}
+
+func TestInterruptedApprovalCannotSubstituteMoreAccess(t *testing.T) {
+	f := newPairingFixture(t)
+	req := f.requestPairing("office")
+	_, err := f.repo.PrepareEnrollmentSaga(f.ctx, pairing.EnrollmentSaga{
+		CorrelationID: "pairing-request:" + req.ID, RequestID: req.ID, PublicKey: req.PublicKey,
+		Facts: pairing.NodeFacts{Name: "office", Scopes: []string{"*"}},
+	})
+	require.NoError(t, err)
+	_, id, err := f.svc.Approve(f.ctx, req.ID, true, []string{"vrooli:read", "vrooli-bridge:read"})
+	require.ErrorContains(t, err, "previous approval")
+	require.Empty(t, id)
+	require.Empty(t, f.reg.nodes)
 }

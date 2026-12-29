@@ -5,27 +5,33 @@ import { useApi } from "../api/context";
 import { t } from "../i18n";
 import type { GuardSetting } from "../lib/guards";
 import { refusal, useChange } from "./useChange";
-import { planAgain, useKey, useRefresh } from "./useLibrary";
+import { useKey, useRefresh, useReview } from "./useLibrary";
 import { useNotice } from "./useNotice";
 
 const PAST_PAGE = 20;
 /** Practising takes minutes. */
 const PRACTICE_MS = 5_000;
 
-export function useSetup() {
+export function useSetup(enabled = true) {
   const { setup } = useApi();
-  return useQuery({ queryKey: useKey("setup"), queryFn: ({ signal }) => setup.get({ signal }) });
+  return useQuery({ enabled, queryKey: useKey("setup"), queryFn: ({ signal }) => setup.get({ signal }) });
 }
 
 export function useWants() {
   const { setup } = useApi();
-  return useQuery({ queryKey: useKey("wants"), queryFn: ({ signal }) => setup.wants({ signal }) });
+  const query = useQuery({
+    queryKey: useKey("wants"),
+    queryFn: ({ signal }) => setup.wants({ signal }),
+    refetchInterval: ({ state }) => state.data?.site?.refreshing ? 1_000 : false,
+  });
+  const current = query.error ? undefined : query.data;
+  return { ...query, data: current?.wants, site: current?.site };
 }
 
 /** The plan of a first day. It runs out, so it is asked again before that. */
 export function useSetupPlan(wants: string[], rules: Record<string, string>) {
   const { setup } = useApi();
-  return useQuery({ queryKey: useKey("setup plan", wants, rules), queryFn: ({ signal }) => setup.plan(wants, rules, { signal }), staleTime: 0, gcTime: 0, refetchInterval: ({ state: { data } }) => planAgain(data) });
+  return useReview(useKey("setup plan", wants, rules), (signal) => setup.plan(wants, rules, { signal }));
 }
 
 export function useGuards(enabled = true) {
@@ -89,11 +95,11 @@ export function useSetGuard() {
   const say = useNotice();
   const refresh = useRefresh();
   const [busy, setBusy] = useState(false);
-  const set = async (guard: string, { key, value: before }: GuardSetting, value: string | number | boolean, back = false): Promise<void> => {
+  const set = async (guard: string, { key, value: before }: Pick<GuardSetting, "key" | "value">, value: string | number | boolean, back = false): Promise<void> => {
     setBusy(true);
     try {
       await setup.setGuard(guard, key, value);
-      say({ text: t(back ? "change.undone" : "guards.didSet"), undo: back || before === undefined ? undefined : () => { void set(guard, { key, value } as GuardSetting, before, true); } });
+      say({ text: t(back ? "change.undone" : "guards.didSet"), undo: back || before === undefined ? undefined : () => { void set(guard, { key, value }, before, true); } });
       await refresh();
     } catch (error) {
       say(refusal(error));

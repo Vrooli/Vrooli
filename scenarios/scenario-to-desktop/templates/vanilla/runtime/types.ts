@@ -59,6 +59,7 @@ export interface RuntimeGPUInfo {
 
 export interface RuntimeReadyResponse {
     ready: boolean;
+    startup_failure?: number;
     details?: Record<string, { ready: boolean; message?: string; reason?: string }>;
     gpu?: RuntimeGPUInfo;
 }
@@ -209,7 +210,7 @@ export interface IRuntimeControlClient {
     /**
      * Wait for the runtime health endpoint to respond.
      */
-    waitForHealth(timeoutMs: number): Promise<void>;
+    waitForHealth(timeoutMs: number, ensureRunning?: () => void): Promise<void>;
 
     /** Wait once for service status change notifications instead of polling /readyz. */
     waitForReady(timeoutMs: number, criticalOnly?: boolean): Promise<RuntimeReadyResponse>;

@@ -224,15 +224,23 @@ func (e validationMatrixLocalExecutor) executePackagedWebConsoleMonetizationFixt
 		return fail(fmt.Sprintf("write combined Web Console monetization evidence: %v", err))
 	}
 
-	onlineCapture, err := e.captures.SaveCapture("web-console", captures.CaptureJourney, request.Cell.GetCellId()+"-signed-online", onlineEvidencePath, 0, 0, 0)
+	savePhase := func(phase, path string) (*captures.Capture, error) {
+		source := request.Cell.GetCellId() + "-" + phase
+		raw, err := e.captures.SaveCapture("web-console", captures.CaptureJourney, source, path, 0, 0, 0)
+		if err != nil {
+			return nil, err
+		}
+		return e.captures.SaveEvidenceSummary("web-console", source, raw.ID, captures.CaptureJourney)
+	}
+	onlineCapture, err := savePhase("signed-online", onlineEvidencePath)
 	if err != nil {
 		return fail(fmt.Sprintf("persist Web Console signed-online evidence: %v", err))
 	}
-	offlineCapture, err := e.captures.SaveCapture("web-console", captures.CaptureJourney, request.Cell.GetCellId()+"-offline-restart", offlineEvidencePath, 0, 0, 0)
+	offlineCapture, err := savePhase("offline-restart", offlineEvidencePath)
 	if err != nil {
 		return fail(fmt.Sprintf("persist Web Console offline-restart evidence: %v", err))
 	}
-	assertionCapture, err := e.captures.SaveCapture("web-console", captures.CaptureJourney, request.Cell.GetCellId()+"-combined", combinedEvidencePath, 0, 0, 0)
+	assertionCapture, err := savePhase("combined", combinedEvidencePath)
 	if err != nil {
 		return fail(fmt.Sprintf("persist combined Web Console evidence: %v", err))
 	}
@@ -244,20 +252,9 @@ func (e validationMatrixLocalExecutor) executePackagedWebConsoleMonetizationFixt
 	if screenshotID == "" {
 		return fail("packaged Web Console desktop screenshot has no durable capture identity")
 	}
-	catalog, err := e.captures.Store().List("web-console")
+	screenshotCapture, err := e.captures.SaveEvidenceSummary("web-console", session.ID, screenshotID, captures.CaptureScreenshot)
 	if err != nil {
-		return fail(fmt.Sprintf("read packaged Web Console screenshot capture catalog: %v", err))
-	}
-	var screenshotCapture *captures.Capture
-	for index := range catalog {
-		if catalog[index].ID == screenshotID {
-			copy := catalog[index]
-			screenshotCapture = &copy
-			break
-		}
-	}
-	if screenshotCapture == nil {
-		return fail("packaged Web Console desktop screenshot is not in the durable capture catalog")
+		return fail(fmt.Sprintf("verify packaged Web Console screenshot: %v", err))
 	}
 
 	targetText := fmt.Sprintf("scenario=web-console artifact=%s target=%s cell=%s API=%s", request.ArtifactDigest, request.Cell.GetTargetId(), request.Cell.GetCellId(), offline.RootAPIOperation)
@@ -269,11 +266,11 @@ func (e validationMatrixLocalExecutor) executePackagedWebConsoleMonetizationFixt
 		Reason:      "exact bundled Web Console accepted a signed online session, restored the lease after restart with its only LPBS relay removed, observed the unconfigured-session 401, and refused forged metered AI with 402",
 		Identity:    validationmatrix.ExecutionIdentity{RunID: request.RunID, ArtifactDigest: request.ArtifactDigest},
 		Evidence: []*domainv1.LayeredEvidence{
-			{Kind: domainv1.LayeredEvidence_KIND_BAS_WORKFLOW, EvidenceId: onlineCapture.ID, Uri: "/api/v1/captures/web-console/" + onlineCapture.ID + "/file", Sha256: onlineCapture.Checksum, MediaType: stringPointer("application/json"), Redacted: true},
-			{Kind: domainv1.LayeredEvidence_KIND_BAS_WORKFLOW, EvidenceId: offlineCapture.ID, Uri: "/api/v1/captures/web-console/" + offlineCapture.ID + "/file", Sha256: offlineCapture.Checksum, MediaType: stringPointer("application/json"), Redacted: true},
+			{Kind: domainv1.LayeredEvidence_KIND_APPLICATION_ASSERTION, EvidenceId: onlineCapture.ID, Uri: "/api/v1/captures/web-console/" + onlineCapture.ID + "/file", Sha256: onlineCapture.Checksum, MediaType: stringPointer("application/json"), Redacted: true},
+			{Kind: domainv1.LayeredEvidence_KIND_APPLICATION_ASSERTION, EvidenceId: offlineCapture.ID, Uri: "/api/v1/captures/web-console/" + offlineCapture.ID + "/file", Sha256: offlineCapture.Checksum, MediaType: stringPointer("application/json"), Redacted: true},
 			{Kind: domainv1.LayeredEvidence_KIND_MACHINE_ASSERTION, EvidenceId: "assertion-" + request.Cell.GetCellId(), Uri: journeyURI, Sha256: assertionCapture.Checksum, MediaType: stringPointer("application/json"), Redacted: true},
 			{Kind: domainv1.LayeredEvidence_KIND_TARGET, EvidenceId: "target-" + request.Cell.GetTargetId(), Uri: "validation://target/" + request.Cell.GetTargetId(), Sha256: "sha256:" + hex.EncodeToString(targetHash[:]), Redacted: true},
-			{Kind: domainv1.LayeredEvidence_KIND_DESKTOP_RUNTIME, EvidenceId: screenshotCapture.ID, Uri: screenshotURI, Sha256: screenshotCapture.Checksum, MediaType: stringPointer("image/png"), Redacted: true},
+			{Kind: domainv1.LayeredEvidence_KIND_DESKTOP_RUNTIME, EvidenceId: screenshotCapture.ID, Uri: screenshotURI, Sha256: screenshotCapture.Checksum, MediaType: stringPointer("application/json"), Redacted: true},
 		},
 	}
 }

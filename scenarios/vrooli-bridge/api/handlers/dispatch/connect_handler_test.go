@@ -113,8 +113,8 @@ func TestDispatchHandler_EndToEndPushesTypedJob(t *testing.T) {
 	clk := schedule.System()
 
 	repo := rmocks.NewFakeRepository()
-	repo.Seed(registry.Node{ID: "n1", Name: "office", OS: "linux", Arch: "amd64", Scopes: []string{"vrooli-bridge:write", "vrooli:write"}})
-	registrySvc := registry.NewService(repo)
+	repo.Seed(registry.Node{Kind: registry.KindAgent, ID: "n1", Name: "office", OS: "linux", Arch: "amd64", Scopes: []string{"vrooli-bridge:write", "vrooli:write"}})
+	registrySvc := registry.NewService(repo, registry.WithEnrollmentKeys(rmocks.TestEnrollmentKeys{}))
 
 	runsSvc := runs.NewService(runsmocks.NewFakeRepository(), scheduletest.New(time.Now()))
 	auditSink := &auditmocks.FakeSink{}
@@ -123,13 +123,14 @@ func TestDispatchHandler_EndToEndPushesTypedJob(t *testing.T) {
 	conn := hub.Connect("n1")
 	defer conn.Close()
 	hub.SetCompatibility("n1", compat.StatusOK)
+	hub.Heartbeat("n1", presence.HealthSnapshot{})
 
 	// Wire the dispatch service with the same adapters the production Module uses,
 	// including the per-node scheduler on the push path (a free slot pushes the
 	// job immediately, so the JobPush still lands on the channel below).
 	cpKey, err := cpkeys.LoadOrCreate(t.TempDir())
 	require.NoError(t, err)
-	scheduler := internalqueue.NewScheduler(queueH.NewChannelPusher(hub, cpKey), queueH.NewAborter(runsSvc), clk, 0)
+	scheduler := internalqueue.NewScheduler(queueH.NewChannelPusher(hub, cpKey, NodeReader(registrySvc)), queueH.NewAborter(runsSvc), clk, 0)
 	svc := dispatch.NewService(
 		nodeReaderAdapter{svc: registrySvc},
 		hub,

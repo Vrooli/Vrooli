@@ -161,3 +161,28 @@ func TestParseToken_RejectsMalformed(t *testing.T) {
 		t.Fatalf("got %v, want ErrMalformedAuth", err)
 	}
 }
+
+func TestCheckEnrollmentRequiresTheActiveKeyBeforeTheDeadline(t *testing.T) {
+	pub, _ := newNode(t)
+	next, _ := newNode(t)
+	now := time.Unix(1_700_000_000, 0)
+	store := &fakeStore{keys: map[string]ed25519.PublicKey{"node": pub}}
+	verify := NewVerifier(store, fixedClock(now))
+	key := base64.StdEncoding.EncodeToString(pub)
+	later := now.Add(time.Minute)
+	if err := verify.CheckEnrollment(t.Context(), "node", key, later); err != nil {
+		t.Fatal(err)
+	}
+	if err := verify.CheckEnrollment(t.Context(), "node", key, now); err != ErrStaleProof {
+		t.Fatalf("at deadline: %v", err)
+	}
+	store.keys["node"] = next
+	if err := verify.CheckEnrollment(t.Context(), "node", key, later); err != ErrUnknownNode {
+		t.Fatalf("after replacement: %v", err)
+	}
+	store.keys["node"] = pub
+	store.revoked = map[string]bool{"node": true}
+	if err := verify.CheckEnrollment(t.Context(), "node", key, later); err != ErrUnknownNode {
+		t.Fatalf("after revocation: %v", err)
+	}
+}

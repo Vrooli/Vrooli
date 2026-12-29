@@ -9,8 +9,8 @@ package pairing
 import (
 	"time"
 
+	"github.com/vrooli/api-core/nodereach/pairingwords"
 	"vrooli-bridge/internal/pairing"
-	"vrooli-bridge/pairingwords"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -32,6 +32,8 @@ func statusToProto(s pairing.RequestStatus) pairingv1.PairingRequestStatus {
 		return pairingv1.PairingRequestStatus_PAIRING_REQUEST_STATUS_APPROVED
 	case pairing.RequestRejected:
 		return pairingv1.PairingRequestStatus_PAIRING_REQUEST_STATUS_REJECTED
+	case pairing.RequestExpired:
+		return pairingv1.PairingRequestStatus_PAIRING_REQUEST_STATUS_EXPIRED
 	default:
 		return pairingv1.PairingRequestStatus_PAIRING_REQUEST_STATUS_UNSPECIFIED
 	}
@@ -49,6 +51,7 @@ func requestToProto(r pairing.PairingRequest, confirmationWords []string) *pairi
 		Capabilities:      append([]string(nil), r.Capabilities...),
 		Status:            statusToProto(r.Status),
 		CreatedAt:         timeToProto(r.CreatedAt),
+		ExpiresAt:         timeToProto(r.ExpiresAt()),
 		DecidedAt:         timeToProto(r.DecidedAt),
 		NodeId:            r.NodeID,
 		ConfirmationWords: append([]string(nil), confirmationWords...),

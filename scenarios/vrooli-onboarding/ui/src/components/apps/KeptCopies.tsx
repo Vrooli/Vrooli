@@ -6,7 +6,7 @@ import { useCopy } from "../../hooks/useCopy";
 import { plainMomentOf, size } from "../../lib/words";
 import { Act, Press } from "../pieces/controls";
 import { Dozen } from "../pieces/lists";
-import { Words } from "../pieces/words";
+import { Note, Words } from "../pieces/words";
 
 const whenKept = ({ keptAt }: KeptData): string => (keptAt ? t("kept.from", { moment: plainMomentOf(keptAt, undefined, true) }) : t("made.older"));
 
@@ -23,13 +23,15 @@ function whyKept({ why }: KeptData): string {
 }
 
 /** Older copies of what a person made with an app, also after the app itself is gone. One goes at a time, by its date. */
-export function KeptCopies({ detail: { app, keptData }, open }: { detail: AppDetail; open?: boolean }) {
+export function KeptCopies({ detail: { app, keptData, retainedBytes }, open, showCurrent = true }: { detail: AppDetail; open?: boolean; showCurrent?: boolean }) {
   const { ask, busy } = useChange();
   const copy = useCopy();
-  if (!app || !keptData.length) return null;
+  if (!app) return null;
+  const current = showCurrent && retainedBytes !== undefined ? <Note icon="mind">{t("kept.current", { name: app.name, size: size(retainedBytes) })}</Note> : null;
+  if (!keptData.length) return current;
   const bytes = keptData.reduce((sum, one) => sum + one.bytes, 0n);
   return (
-    <details className="more" open={open}>
+    <>{current}<details className="more" open={open}>
       <summary>{t("kept.title", { count: keptData.length, name: app.name, size: size(bytes) })}</summary>
       <Dozen name={`copies ${app.id}`} className="list tight" items={keptData} render={(one) => {
         const from = whenKept(one);
@@ -41,6 +43,6 @@ export function KeptCopies({ detail: { app, keptData }, open }: { detail: AppDet
           </li>
         );
       }} />
-    </details>
+    </details></>
   );
 }

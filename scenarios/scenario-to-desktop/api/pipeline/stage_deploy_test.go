@@ -14,7 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	"scenario-to-desktop-api/artifactcustody"
 	"scenario-to-desktop-api/build"
 	"scenario-to-desktop-api/deploy"
 	"scenario-to-desktop-api/generation"
@@ -23,7 +22,7 @@ import (
 // testDeployFactory creates a factory that returns clients pointed at the test server.
 func testDeployFactory(serverURL string) LPBSClientFactory {
 	return func(_ string, resolveLegacy func() string) *deploy.LPBSClient {
-		token := ""
+		token := "test-scoped-role"
 		if resolveLegacy != nil {
 			token = resolveLegacy()
 		}
@@ -104,24 +103,12 @@ func TestReleaseDeployRetainsCandidateAndDurableResultCarriesRefAcrossRetry(t *t
 	defer s3.Close()
 	lpbs := newTestDeployServer(t, s3.URL)
 	defer lpbs.Close()
-	path := filepath.Join(t.TempDir(), "candidate.bin")
-	contents := []byte("qualified final candidate")
-	if err := os.WriteFile(path, contents, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	sum := sha256.Sum256(contents)
-	want := "sha256:" + hex.EncodeToString(sum[:])
-	manifest := "sha256:" + strings.Repeat("a", 64)
-	custody, err := artifactcustody.New(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	q := &CandidateQualificationBinding{Scenario: "demo", ProfileID: "profile-1", CandidateCommit: "commit-1", ArtifactManifestDigest: manifest, Targets: []string{"linux-x64"}, Channel: "stable", PolicyVersion: 3, CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7}
-	input := &StageInput{Config: &PipelineConfig{ScenarioName: "demo", ArtifactManifestDigest: manifest, ExpectedArtifactDigests: map[string]string{"linux-x64": want}, DeployConfig: &DeployConfig{ScenarioName: "lpbs", RemoteProfile: "prod", AppKey: "demo-app", ReleaseID: "release-1", CandidateID: q.CandidateID, DestinationRevisionID: q.DestinationRevisionID, AuthorizationEpoch: q.AuthorizationEpoch, ReadinessReviewKey: "review-1", Channel: q.Channel, CandidateQualification: q}}, BuildResult: &build.Status{PlatformResults: map[string]*build.PlatformResult{"linux-x64": {Status: BuildStatusReady, Artifact: path}}}}
+	ctx, custody, config := retainedTestCandidate(t)
+	input := &StageInput{Config: config}
 	stage := newTestDeployStage(t, lpbs.URL, WithDeployArtifactCustody(custody))
 	var priorObject string
 	for attempt := 0; attempt < 2; attempt++ {
-		got := stage.Execute(context.Background(), input)
+		got := stage.Execute(ctx, input)
 		if got.Status != StatusCompleted {
 			t.Fatalf("attempt %d: status=%s err=%s", attempt, got.Status, got.Error)
 		}
@@ -148,6 +135,12 @@ func TestReleaseDeployRetainsCandidateAndDurableResultCarriesRefAcrossRetry(t *t
 			t.Fatal("retry rebound candidate to a different custody object")
 		}
 		priorObject = deployResult.Artifacts[0].CustodyObjectID
+		details := deployStageDetailsToProto(deployResult)
+		if priorObject != config.DeployConfig.RetainedArtifact.ObjectID || "sha256:"+details.GetArtifacts()[0].GetSha256() != config.DeployConfig.RetainedArtifact.SHA256 ||
+			details.GetSourceCommit() != config.DeployConfig.CandidateQualification.CandidateCommit || details.GetReleaseVersion() != config.Version ||
+			details.GetReleaseId() != config.DeployConfig.ReleaseID || details.GetReadinessReviewKey() != config.DeployConfig.ReadinessReviewKey {
+			t.Fatalf("incomplete release provenance: %v", details)
+		}
 	}
 }
 
@@ -367,15 +360,9 @@ func TestDeployStage_ReleaseBoundDeployFailsWhenUpdateURLCannotBeDerived(t *test
 	}))
 	defer server.Close()
 
-	stage := newTestDeployStage(t, server.URL)
-	result := stage.Execute(context.Background(), &StageInput{Config: &PipelineConfig{
-		Version:                "1.0.0",
-		ArtifactManifestDigest: "sha256:" + strings.Repeat("0", 64),
-		ExpectedArtifactDigests: map[string]string{
-			"win": "sha256:" + strings.Repeat("0", 64),
-		},
-		DeployConfig: &DeployConfig{ScenarioName: "lpbs", RemoteProfile: "prod", AppKey: "my-app", ReleaseID: "release-1", CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 1, ReadinessReviewKey: "review-1", Channel: "stable"},
-	}})
+	ctx, custody, config := retainedTestCandidate(t)
+	stage := newTestDeployStage(t, server.URL, WithDeployArtifactCustody(custody))
+	result := stage.Execute(ctx, &StageInput{Config: config})
 	if result.Status != StatusFailed || !strings.Contains(result.Error, "could not derive update URL") {
 		t.Fatalf("release-bound deploy result = %#v", result)
 	}
@@ -384,23 +371,10 @@ func TestDeployStage_ReleaseBoundDeployFailsWhenUpdateURLCannotBeDerived(t *test
 func TestDeployStage_ReleaseBoundDeployRejectsConfiguredURLOutsideOwnerDestination(t *testing.T) {
 	server := newTestDeployServer(t, "http://unused.example")
 	defer server.Close()
-	stage := newTestDeployStage(t, server.URL)
-	result := stage.Execute(context.Background(), &StageInput{Config: &PipelineConfig{
-		Version:                "1.0.0",
-		ArtifactManifestDigest: "sha256:" + strings.Repeat("0", 64),
-		ExpectedArtifactDigests: map[string]string{
-			"win": "sha256:" + strings.Repeat("0", 64),
-		},
-		DeployConfig: &DeployConfig{
-			ScenarioName:  "lpbs",
-			RemoteProfile: "prod",
-			AppKey:        "my-app",
-			UpdateURL:     "https://unexpected.example/updates/my-app",
-			ReleaseID:     "release-1",
-			CandidateID:   "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 1, ReadinessReviewKey: "review-1",
-			Channel: "stable",
-		},
-	}})
+	ctx, custody, config := retainedTestCandidate(t)
+	config.DeployConfig.UpdateURL = "https://unexpected.example/updates/demo-app"
+	stage := newTestDeployStage(t, server.URL, WithDeployArtifactCustody(custody))
+	result := stage.Execute(ctx, &StageInput{Config: config})
 	if result.Status != StatusFailed || !strings.Contains(result.Error, "does not match owner-derived destination") {
 		t.Fatalf("release-bound URL mismatch result = %#v", result)
 	}
@@ -421,22 +395,25 @@ func TestDeployStageRejectsPackageThatChecksAnotherFeed(t *testing.T) {
 		"destination feed, plain":   {owner, false, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			server := newTestDeployServer(t, "http://unused.example")
+			sink := newTestS3Server()
+			defer sink.Close()
+			server := newTestDeployServer(t, sink.URL)
 			defer server.Close()
-			deployConfig := &DeployConfig{ScenarioName: "lpbs", RemoteProfile: "prod", AppKey: "my-app"}
-			if tc.release {
-				deployConfig.ReleaseID, deployConfig.CandidateID, deployConfig.DestinationRevisionID = "release-1", "candidate-1", "destination-1"
-				deployConfig.AuthorizationEpoch, deployConfig.ReadinessReviewKey, deployConfig.Channel = 1, "review-1", "stable"
+			ctx, custody, config := retainedTestCandidate(t)
+			if !tc.release {
+				config = &PipelineConfig{Version: "1.0.0", DeployConfig: &DeployConfig{ScenarioName: "lpbs", RemoteProfile: "prod", AppKey: "my-app"}}
+				ctx = context.Background()
 			}
-			result := newTestDeployStage(t, server.URL).Execute(context.Background(), &StageInput{Config: &PipelineConfig{
-				Version:                 "1.0.0",
-				ArtifactManifestDigest:  "sha256:" + strings.Repeat("0", 64),
-				ExpectedArtifactDigests: map[string]string{"win": "sha256:" + strings.Repeat("0", 64)},
-				UpdateConfig:            &generation.UpdateConfig{Provider: "generic", Generic: &generation.GenericUpdateConfig{URL: tc.feed}},
-				DeployConfig:            deployConfig,
-			}})
-			// Without artifacts every accepted case still stops, but later and for that reason.
-			if result.Status != StatusFailed {
+			config.DeployConfig.AppKey = "my-app"
+			config.UpdateConfig = &generation.UpdateConfig{Provider: "generic", Generic: &generation.GenericUpdateConfig{URL: tc.feed}}
+			result := newTestDeployStage(t, server.URL, WithDeployArtifactCustody(custody)).Execute(ctx, &StageInput{Config: config})
+			// A valid retained candidate can finish against the private sink.
+			// Standalone cases stop at their missing local artifact.
+			wantStatus := StatusFailed
+			if tc.release && !tc.rejected {
+				wantStatus = StatusCompleted
+			}
+			if result.Status != wantStatus {
 				t.Fatalf("result = %#v", result)
 			}
 			if rejected := strings.Contains(result.Error, "packaged app checks"); rejected != tc.rejected {
@@ -447,13 +424,11 @@ func TestDeployStageRejectsPackageThatChecksAnotherFeed(t *testing.T) {
 }
 
 func TestDeployStage_ReleaseBoundDeployRequiresDurableIdentity(t *testing.T) {
-	stage := NewDeployStage(WithDeployTimeProvider(newMockTP()))
-	result := stage.Execute(context.Background(), &StageInput{Config: &PipelineConfig{
-		ArtifactManifestDigest:  "sha256:manifest",
-		ExpectedArtifactDigests: map[string]string{"linux-x64": "sha256:artifact"},
-		DeployConfig:            &DeployConfig{AppKey: "my-app", ReleaseID: "release-1", Channel: "stable"},
-	}})
-	if result.Status != StatusFailed || !strings.Contains(result.Error, "candidate, destination, authorization epoch, and readiness review identity") {
+	ctx, custody, config := retainedTestCandidate(t)
+	config.DeployConfig.CandidateID = ""
+	stage := NewDeployStage(WithDeployTimeProvider(newMockTP()), WithDeployArtifactCustody(custody))
+	result := stage.Execute(ctx, &StageInput{Config: config})
+	if result.Status != StatusFailed || !strings.Contains(result.Error, "candidate qualification binding") {
 		t.Fatalf("release-bound identity result = %#v", result)
 	}
 }
@@ -465,29 +440,15 @@ func TestDeployStage_ReleaseBoundDeploySkipsLegacyApprovalGate(t *testing.T) {
 
 	server := newTestDeployServer(t, "http://unused.example")
 	defer server.Close()
-	stage := newTestDeployStage(t, server.URL,
+	ctx, custody, config := retainedTestCandidate(t)
+	config.DeployConfig.UpdateURL = "https://unexpected.example/updates/demo-app"
+	stage := newTestDeployStage(t, server.URL, WithDeployArtifactCustody(custody),
 		WithDeployDMClientFactory(func(context.Context) (*deploy.DMClient, error) {
 			dmFactoryCalls++
 			return deploy.NewDMClientWithResolver(func(context.Context) (string, error) { return dmServer.URL, nil }, http.DefaultClient), nil
 		}),
 	)
-
-	result := stage.Execute(context.Background(), &StageInput{Config: &PipelineConfig{
-		Version:                 "1.0.0",
-		ArtifactManifestDigest:  "sha256:" + strings.Repeat("0", 64),
-		ExpectedArtifactDigests: map[string]string{"win": "sha256:" + strings.Repeat("0", 64)},
-		DeployConfig: &DeployConfig{
-			ScenarioName:               "lpbs",
-			RemoteProfile:              "prod",
-			AppKey:                     "my-app",
-			DeploymentManagerProfileID: "profile-1",
-			ReleaseID:                  "release-1",
-			CandidateID:                "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 1, ReadinessReviewKey: "review-1",
-			Channel:   "stable",
-			UpdateURL: "https://unexpected.example/updates/my-app",
-		},
-	}})
-
+	result := stage.Execute(ctx, &StageInput{Config: config})
 	if result.Status != StatusFailed || !strings.Contains(result.Error, "does not match owner-derived destination") {
 		t.Fatalf("release-bound deploy result = %#v", result)
 	}
@@ -497,25 +458,9 @@ func TestDeployStage_ReleaseBoundDeploySkipsLegacyApprovalGate(t *testing.T) {
 }
 
 func TestDeployStage_ReleaseBoundDeployRejectsUnapprovedArtifactTarget(t *testing.T) {
-	server := newTestDeployServer(t, "http://unused.example")
-	defer server.Close()
-	stage := newTestDeployStage(t, server.URL)
-	result := stage.Execute(context.Background(), &StageInput{
-		Config: &PipelineConfig{
-			Version:                "1.0.0",
-			ArtifactManifestDigest: "sha256:" + strings.Repeat("0", 64),
-			ExpectedArtifactDigests: map[string]string{
-				"win": "sha256:" + strings.Repeat("0", 64),
-			},
-			DeployConfig: &DeployConfig{
-				ScenarioName:  "lpbs",
-				RemoteProfile: "prod",
-				AppKey:        "my-app",
-				ReleaseID:     "release-1",
-				CandidateID:   "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 1, ReadinessReviewKey: "review-1",
-				Channel: "stable",
-			},
-		},
+	ctx, custody, config := retainedTestCandidate(t)
+	stage := NewDeployStage(WithDeployArtifactCustody(custody))
+	result := stage.Execute(ctx, &StageInput{Config: config,
 		BuildResult: &build.Status{PlatformResults: map[string]*build.PlatformResult{
 			"win":   {Status: BuildStatusReady, Artifact: "approved.exe"},
 			"linux": {Status: BuildStatusReady, Artifact: "unapproved.AppImage"},

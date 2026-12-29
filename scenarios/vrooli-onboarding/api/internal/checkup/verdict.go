@@ -37,9 +37,12 @@ func Assess(readiness readinessdomain.Response, undone ...readinessdomain.Comple
 		Blockers: slices.Concat(readiness.Blockers, undone),
 		Degraded: []readinessdomain.CompletionBlocker{},
 	}
-	contextualCredentialAddresses := keystore.Addresses(readiness.Credentials)
+	requiredPersonalKeys := make(map[string]bool)
 	credentialStatusPending := false
 	for _, credential := range readiness.Credentials {
+		if credential.Required && keystore.FromPerson(credential) {
+			requiredPersonalKeys[strings.TrimSpace(credential.LogicalID)+":"+strings.TrimSpace(credential.Field)] = true
+		}
 		// A derived or generated value is written by its declaring component.
 		// The operator cannot supply it, so its absence is never a reason to
 		// withhold completion from them.
@@ -94,6 +97,12 @@ func Assess(readiness readinessdomain.Response, undone ...readinessdomain.Comple
 		})
 	}
 	for _, host := range readiness.Hosts {
+		if host.Kind == resourceKind && host.Status == "degraded" {
+			assessment.Degraded = append(assessment.Degraded, readinessdomain.CompletionBlocker{
+				Kind: resourceKind, Name: host.Name, Reason: host.Detail, Remediation: host.Remediation,
+			})
+			continue
+		}
 		unresolved, notKnown := hostUnresolved(host.Status)
 		// An optional item nobody could check keeps its row and holds up nothing.
 		if !unresolved || (notKnown && !host.Required) {
@@ -110,22 +119,20 @@ func Assess(readiness readinessdomain.Response, undone ...readinessdomain.Comple
 			blocker.Kind = "readiness"
 			blocker.Reason = cmp.Or(host.Detail, host.Kind+" status is not known")
 		}
+		if host.Kind == resourceKind {
+			blocker.Kind = resourceKind
+		}
 		if host.Required {
 			assessment.Blockers = append(assessment.Blockers, blocker)
 			continue
 		}
 		assessment.Degraded = append(assessment.Degraded, blocker)
 	}
-	// A required credential that is declared but absent is a recovery gap as
-	// well as a credential gap. It is reported under both kinds because the two
-	// answers have different owners: the credential step can fix the first, and
-	// only a fresh recovery export closes the second.
+	// The doctor covers the whole computer. Keep its full diagnosis in
+	// Recovery. Only personal keys required by this selection are setup
+	// tasks. The owning component creates its own derived and generated keys.
 	for _, address := range readiness.Recovery.RequiredAbsent {
-		// Recovery diagnosis intentionally includes the global managed
-		// population. Only an address in this contextual closure can block the
-		// current onboarding decision; unrelated managed identities remain
-		// visible in the doctor/recovery surface without becoming setup work.
-		if _, contextual := contextualCredentialAddresses[address]; !contextual {
+		if !requiredPersonalKeys[strings.TrimSpace(address)] {
 			continue
 		}
 		assessment.Blockers = append(assessment.Blockers, readinessdomain.CompletionBlocker{

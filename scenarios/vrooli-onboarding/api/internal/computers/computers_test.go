@@ -65,6 +65,7 @@ func (s *street) Forget(_ context.Context, id string) error {
 	return nil
 }
 func (*street) Restart(context.Context, string) error                 { return nil }
+func (*street) CanDiscover() bool                                     { return true }
 func (*street) Nearby(context.Context) ([]*computersv1.Nearby, error) { return nil, nil }
 func (*street) Ask(context.Context, string, computersv1.JoinUse) (*computersv1.AskToJoinResponse, error) {
 	return nil, nil
@@ -172,7 +173,7 @@ func TestOneComputerAlone(t *testing.T) {
 	if len(cards) != 1 || here.GetName() != "desk" || here.GetPresence() != computersv1.Presence_PRESENCE_HERE || here.GetLevel() != anything || !here.GetHasHouse() || here.GetAppCount() != 6 || here.GetWorld().GetHouse() != "town" {
 		t.Fatalf("here = %v", here)
 	}
-	if answer.GetUnavailable()+answer.GetCostsUnknown() != "" {
+	if !answer.GetCanDiscover() || answer.GetUnavailable()+answer.GetCostsUnknown() != "" {
 		t.Fatalf("a person with one computer is told %v", answer)
 	}
 }
@@ -194,7 +195,7 @@ func TestWithoutTheBridgeThisComputerIsStillThere(t *testing.T) {
 	alone := newStreet()
 	alone.silent = errors.New("refused")
 	answer, cards := list(t, alone.service(t, t.TempDir()))
-	if len(cards) != 1 || !strings.Contains(answer.GetUnavailable(), "Vrooli Bridge does not answer") {
+	if answer.GetCanDiscover() || len(cards) != 1 || !strings.Contains(answer.GetUnavailable(), "Vrooli Bridge does not answer") {
 		t.Fatalf("answer = %v", answer)
 	}
 }
@@ -389,9 +390,13 @@ func TestForgetting(t *testing.T) {
 func TestAnsweringAKnock(t *testing.T) {
 	door := newStreet()
 	service := door.service(t, t.TempDir())
-	// Joining is the one yes, so a yes without a limit is a yes to everything.
-	if _, err := service.Answer(t.Context(), "a", true, 0); err != nil || door.answered["a"] != anything {
-		t.Errorf("got %v, %v", door.answered, err)
+	for _, missing := range []computersv1.Level{0, -1, 4} {
+		if _, err := service.Answer(t.Context(), "a", true, missing); !IsKind(err, NotNow) || len(door.answered) != 0 {
+			t.Errorf("a yes without a known level reached Bridge: %v, %v", door.answered, err)
+		}
+	}
+	if _, err := service.Answer(t.Context(), "a", true, look); err != nil || door.answered["a"] != look {
+		t.Errorf("look only gave %v, %v", door.answered, err)
 	}
 	if target, err := service.Answer(t.Context(), "a", true, jobs); err != nil || target != "node-a" || door.answered["a"] != jobs {
 		t.Errorf("got %q, %v, %v", target, err, door.answered)

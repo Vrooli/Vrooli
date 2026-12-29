@@ -28,6 +28,15 @@ type App struct {
 // ErrSilent says that the app is not there or does not answer.
 var ErrSilent = errors.New("the app does not answer")
 
+// Resolve gives a local relay the address of this app only. A relay uses the
+// same wake and address checks as direct calls.
+func (a App) Resolve(ctx context.Context, id string) (string, error) {
+	if id == "" || id != a.ID {
+		return "", ErrSilent
+	}
+	return a.base(ctx)
+}
+
 func (a App) base(ctx context.Context) (string, error) {
 	address, err := a.now(ctx)
 	if err == nil || a.Wake == nil {

@@ -243,11 +243,11 @@ func buildCurrentApplyPlan(ctx context.Context, target string) (applydomain.Plan
 	if err != nil {
 		return applydomain.Plan{}, err
 	}
-	models, err := installation.Apps()
+	state, err := installation.LoadSettings(ctx)
 	if err != nil {
 		return applydomain.Plan{}, err
 	}
-	state, err := installation.LoadSettings(ctx)
+	models, err := installation.AppsFor(root, state)
 	if err != nil {
 		return applydomain.Plan{}, err
 	}
@@ -255,11 +255,7 @@ func buildCurrentApplyPlan(ctx context.Context, target string) (applydomain.Plan
 	if err != nil {
 		return applydomain.Plan{}, fmt.Errorf("resolve apply closure: %w", err)
 	}
-	hostModels, err := installation.AppsThatStart(root, models, state)
-	if err != nil {
-		return applydomain.Plan{}, fmt.Errorf("resolve host requirements: %w", err)
-	}
-	requirements, err := hostcheck.For(root, state, hostModels)
+	requirements, err := hostcheck.For(root, state, closure)
 	if err != nil {
 		return applydomain.Plan{}, err
 	}

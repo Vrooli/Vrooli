@@ -14,6 +14,9 @@ var BundledEnvironmentReasons = map[string]string{
 	"PATH":                      "executables need platform tools and bundled binaries",
 	"SSL_CERT_DIR":              "TLS clients need the platform certificate directory",
 	"SSL_CERT_FILE":             "TLS clients need the platform certificate file",
+	"TEMP":                      "Windows temporary workspace used by the native app",
+	"TMP":                       "Windows applications resolve their work files beneath TMP",
+	"USERPROFILE":               "Go and native applications resolve per-account Windows storage here",
 	"TMPDIR":                    "tools need the runtime temporary workspace",
 	"TZ":                        "time formatting needs the configured timezone",
 	"USER":                      "tools use the logical account name for ownership",
@@ -29,6 +32,6 @@ var BundledEnvironmentReasons = map[string]string{
 var BundledEnvironmentAllowlist = []string{
 	"DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "HOME", "HTTPS_PROXY", "HTTP_PROXY",
 	"LANG", "LC_ALL", "LPBS_AI_DOOR_URL", "NO_PROXY", "PATH", "SSL_CERT_DIR",
-	"SSL_CERT_FILE", "TMPDIR", "TZ", "USER", "VROOLI_CREDENTIAL_BACKEND", "XAUTHORITY", "XDG_RUNTIME_DIR",
+	"SSL_CERT_FILE", "TEMP", "TMP", "TMPDIR", "TZ", "USER", "USERPROFILE", "VROOLI_CREDENTIAL_BACKEND", "XAUTHORITY", "XDG_RUNTIME_DIR",
 	"http_proxy", "https_proxy", "no_proxy",
 }

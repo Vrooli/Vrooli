@@ -42,22 +42,10 @@ repeat a scan. Legacy single-scenario analysis keeps its detailed response.
 Fleet CLI JSON becomes the bounded operation receipt; callers needing detailed
 scenario data use the per-scenario read surface. These are the replacement contracts; deployment and native evidence are recorded separately.
 
-## Pinned Akash CLI provisioning
-
-The closed `source/akt@1.0.4` request on owner `akt`, surface `host-tool`,
-delegates to `internal/tools/akt`. The owner uses native checksum-verified
-binaryfetch, a private candidate, the shared artifact lock and native install
-ledger. Resolution is revalidated against the exact source manifest, version,
-command, paths and execution policy before acquisition. It executes no install
-script, creates no wallet or context, and does not accept arbitrary tools or
-paths. The selected executable remains outside ambient PATH adoption; callers
-use the owner's integrity-checked selection. Only Linux amd64 is qualified by
-this release profile; other platforms return explicit unsupported results.
-
 ## Frozen control-plane tool provisioning
 
 The closed `source/kubo@0.43.1` request on owner `kubo`, surface `host-tool`,
-uses the same pinned-release dispatch and delegates acquisition and selection to
+is a pinned release. It delegates acquisition and selection to
 `internal/tools/kubo`. The runtime supplies its existing generic manifest
 inspection; the owner requires a verified native selection and delegates writes
 to SDA instead of adopting an ambient `ipfs` executable or using the generic
@@ -162,6 +150,12 @@ The derived graph cache is persisted in SQLite for repeat-read performance. It i
 |---|---|---|
 | `undeclared_but_used` | Actual import evidence targets a scenario not declared in `service.json` | `WARNING` |
 | `declared_without_import_evidence` | `service.json` declares a scenario but no import evidence exists | `INFO` |
+
+A running app also lists its integrations itself. There `origin` says where an entry was authored:
+`manifest` is a projection of `service.json`, so it is that same dependency. An entry without that
+origin was written by hand, and repeating a `service.json` dependency makes it a duplicate
+(`INTEGRATION_REGISTRY_DUPLICATES_MANIFEST`). When the app is not running its source is read, and
+every entry found there counts as written by hand.
 
 The second case is intentionally advisory because runtime discovery calls and CLI shell-outs are deferred to AST fact providers.
 

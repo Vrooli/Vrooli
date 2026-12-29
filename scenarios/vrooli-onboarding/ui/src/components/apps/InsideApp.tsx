@@ -7,15 +7,15 @@ import { useAppsHere, useOverview, usePast } from "../../hooks/useLibrary";
 import { useOpenApp } from "../../hooks/useOpenApp";
 import { usePicture, useScene } from "../../hooks/usePicture";
 import { t } from "../../i18n";
-import { cameFrom, MODES, modeWord, pathOf, statusOf } from "../../lib/apps";
+import { cameFrom, canOpen, modesFor, modeWord, pathOf, statusOf } from "../../lib/apps";
+import { appRefusal } from "../../lib/catalog";
 import { mayWorkOn } from "../../lib/computers";
-import { isFromHome, useHere } from "../../lib/router";
+import { isAddress, isFromHome, useHere } from "../../lib/router";
 import { few, sentence } from "../../lib/words";
 import { AppJobs } from "../jobs/AppJobs";
 import { KindPicture } from "../house/Pictures";
 import { KeptCopies } from "./KeptCopies";
 import { Act, Chooser, Go, Option, Segments } from "../pieces/controls";
-import { isAddress } from "../pieces/Paragraph";
 import { Back, Facts, Note, Title, Words } from "../pieces/words";
 
 const names = (links: AppDetail["neededBy"]): string => few(links.map((link) => link.name));
@@ -25,7 +25,7 @@ export function InsideApp({ app, detail }: { app: App; detail: AppDetail }) {
   const { data: overview } = useOverview();
   const { from } = useHere();
   const { ask, mayChange, wished, working } = useChange();
-  const { opening, open } = useOpenApp();
+  const { opening, open, desktop } = useOpenApp();
   // Nothing can be opened on a computer that sleeps.
   const asleep = usePast() !== undefined;
   const { target } = useApi();
@@ -38,7 +38,9 @@ export function InsideApp({ app, detail }: { app: App; detail: AppDetail }) {
   const mode = wished(app.id) ?? app.mode;
   const away = app.shelf === Shelf.PUT_AWAY;
   const need = overview?.attention.find((one) => one.appIds.includes(app.id));
-  const suggested = detail.suggestedMode !== Mode.UNSPECIFIED && detail.suggestedMode !== mode && !app.lock && !away ? detail.suggestedMode : undefined;
+  const modes = modesFor(app);
+  const refused = appRefusal(app);
+  const suggested = modes.some(({ mode }) => mode === detail.suggestedMode) && detail.suggestedMode !== mode && !app.lock && !away ? detail.suggestedMode : undefined;
   const setMode = (next: Mode): void => {
     void ask([wish.mode(app.id, next)], t(next === Mode.ALWAYS_ON ? "done.alwaysOn" : next === Mode.PUT_AWAY ? "done.putAway" : "done.whenNeeded", { name }));
   };
@@ -47,23 +49,24 @@ export function InsideApp({ app, detail }: { app: App; detail: AppDetail }) {
     <>
       {isFromHome(from) ? <Back to="/">{t("nav.home")}</Back> : <Back to="/apps">{t("nav.apps")}</Back>}
       <Title sub={sentence(app.line)}>{name}</Title>
-      {app.lock ? <Note icon="lock">{t("app.locked", { mode: modeWord(app.mode), reason: sentence(app.lock.reason) })}</Note> : (
-        <Segments label={t("mode.question", { name })} value={mode} disabled={busy || !mayChange} options={MODES.map((one) => ({ id: one.mode, name: modeWord(one.mode) }))} onChange={setMode} />
+      {app.lock ? <Note icon="lock">{t("app.locked", { mode: modeWord(app.mode), reason: sentence(app.lock.reason) })}</Note> : !modes.length ? null : (
+        <Segments label={t("mode.question", { name })} value={mode} disabled={busy || !mayChange} options={modes.map((one) => ({ id: one.mode, name: modeWord(one.mode) }))} onChange={setMode} />
       )}
-      {app.trouble ? <Note tone="bad" icon="mind">{sentence(app.trouble)}</Note> : null}
+      {app.trouble || refused ? <Note tone="bad" icon="mind">{sentence(app.trouble || refused)}</Note> : null}
       <Facts
         facts={[
           [t("app.now"), busy ? t("state.working") : away ? t("mode.putAway") : asleep ? t("state.withComputer") : statusOf(app)],
-          [t("app.uses"), names([...detail.usesParts, ...detail.usesApps]) || t("app.usesNothing")],
+          (!app.eligibility || detail.usesApps.length > 0 || detail.usesParts.length > 0) && [t("app.uses"), names([...detail.usesParts, ...detail.usesApps]) || t("app.usesNothing")],
           detail.neededBy.length > 0 && [t("app.neededBy"), names(detail.neededBy)],
         ]}
       />
       <Offers app={app} suggested={suggested} because={detail.suggestionReason} need={need?.id} onMode={setMode} />
-      {away || asleep ? null : <AppJobs app={app} />}
-      <div className="acts stick">
-        {away ? <Act look="main" disabled={busy} onPress={() => { setMode(Mode.WHEN_NEEDED); }}>{t("act.bringBack")}</Act>
-          : app.hasScreen && !asleep ? <Act look="main" disabled={opening} onPress={() => { void open(app); }}>{opening ? t("open.waking") : t("act.open")}</Act> : null}
-        {away || asleep || app.state === AppState.ASLEEP ? null : <Act disabled={busy} onPress={() => { void ask([wish.restart(app.id)], t("done.restarted", { name })); }}>{t("act.restart")}</Act>}
+      {app.eligibility && canOpen(app) && !desktop ? <Note icon="mind">{t("open.desktop")}</Note> : null}
+      {away || asleep || app.eligibility ? null : <AppJobs app={app} />}
+      <div className="acts">
+        {away && modes.some(({ mode }) => mode === Mode.WHEN_NEEDED) ? <Act look="main" disabled={busy || !mayChange} onPress={() => { setMode(Mode.WHEN_NEEDED); }}>{t("act.bringBack")}</Act>
+          : canOpen(app) && (!app.eligibility || desktop) && !asleep && !away ? <Act look="main" disabled={opening} onPress={() => { void open(app); }}>{opening ? t("open.waking") : t("act.open")}</Act> : null}
+        {away || asleep || app.state === AppState.ASLEEP || app.eligibility?.canRestart === false ? null : <Act disabled={busy} onPress={() => { void ask([wish.restart(app.id)], t("done.restarted", { name })); }}>{t("act.restart")}</Act>}
       </div>
       <details className="more">
         <summary>{t("app.moreAbout", { name })}</summary>
@@ -82,7 +85,7 @@ export function InsideApp({ app, detail }: { app: App; detail: AppDetail }) {
           {app.room && !away ? <AnotherRoom app={app} /> : null}
           {!app.lock && !away && elsewhere ? <Go to={`${pathOf(app.id)}/move`} className="chiplink">{t("move.act")}</Go> : null}
           {isAddress(detail.logsUrl) ? <a className="chiplink" href={detail.logsUrl} target="_blank" rel="noreferrer">{t("app.logs")}</a> : null}
-          {app.origin === Origin.PACKAGE ? <Act disabled={busy} onPress={() => { void ask([wish.goBack(app.id)], t("done.wentBack", { name })); }}>{t("act.goBack")}</Act> : null}
+          {app.origin === Origin.PACKAGE && (!app.eligibility || app.eligibility.canGoBack) ? <Act disabled={busy} onPress={() => { void ask([wish.goBack(app.id)], t("done.wentBack", { name })); }}>{t("act.goBack")}</Act> : null}
           {app.lock ? null : <Act look="quiet" disabled={busy} onPress={() => { void ask([wish.remove(app.id)], t("done.removed", { name })); }}>{t("act.remove")}</Act>}
         </div>
       </details>

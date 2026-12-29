@@ -1,7 +1,9 @@
-import { createHmac, randomBytes } from "node:crypto";
 import type { OnBeforeSendHeadersListenerDetails, WebContents } from "electron";
 
-export const rendererProofHeader = "X-Vrooli-Desktop-Renderer";
+import { randomBytes } from "node:crypto";
+import { rendererProofHeader, rendererProof } from "./desktop-renderer-proof";
+export { rendererProofHeader } from "./desktop-renderer-proof";
+
 type RequestDetails = Pick<OnBeforeSendHeadersListenerDetails,
     "url" | "method" | "webContentsId" | "frame" | "resourceType" | "requestHeaders">;
 type WindowContents = Pick<WebContents, "id" | "mainFrame" | "isDestroyed">;
@@ -48,11 +50,7 @@ export class DeviceControlRenderer {
             const origin = header(headers, "origin");
             if (header(headers, "sec-fetch-site") !== "same-origin" || (origin !== undefined && origin !== this.origin)
                 || (!["GET", "HEAD"].includes(request.method) && origin !== this.origin)) return;
-            const timestamp = Date.now().toString();
-            const nonce = randomBytes(16).toString("hex");
-            const message = [timestamp, nonce, request.method, target.host, target.pathname + target.search].join("\n");
-            const signature = createHmac("sha256", this.key).update(message).digest("hex");
-            headers[rendererProofHeader] = [timestamp, nonce, signature].join(".");
+            headers[rendererProofHeader] = rendererProof(this.key, request.method, target);
         } catch {
             // Electron may dispose a frame while an asynchronous request is pending.
         }

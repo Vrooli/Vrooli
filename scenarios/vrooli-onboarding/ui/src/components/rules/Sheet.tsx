@@ -69,7 +69,7 @@ function Made({ words, sheet: { file, fileName, keyCount, madeAt, computer } }: 
         <p className="secret command">{t("sheet.command", { file: fileName }).split(" ").map((part, at) => <Fragment key={at}>{at ? " " : null}<span>{part}</span></Fragment>)}</p>
         <p className="fine">{t("sheet.after")}</p>
       </section>
-      <div className="acts stick">
+      <div className="acts">
         <Act look="main" onPress={() => { saveFile(fileName, new Uint8Array(file), "application/octet-stream"); }}>{t("sheet.save")}</Act>
         <Act look="plain" onPress={() => { window.print(); }}>{t("sheet.print")}</Act>
       </div>

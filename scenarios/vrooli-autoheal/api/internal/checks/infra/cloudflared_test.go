@@ -17,6 +17,17 @@ import (
 // CloudflaredCheck Unit Tests with Mock Interfaces
 // =============================================================================
 
+// Host service tests provide their own installation. A managed-only
+// computer has no cloudflared executable on PATH.
+type installedCloudflared struct{}
+
+func (installedCloudflared) LookPath(name string) (string, error) {
+	if name == "cloudflared" {
+		return "/test/cloudflared", nil
+	}
+	return "", testutil.ErrCommandNotFound
+}
+
 // TestCloudflaredCheckRunWithMock_ServiceActive tests when cloudflared service is active
 // [REQ:INFRA-CLOUDFLARED-001] [REQ:TEST-SEAM-001]
 func TestCloudflaredCheckRunWithMock_ServiceActive(t *testing.T) {
@@ -42,6 +53,7 @@ func TestCloudflaredCheckRunWithMock_ServiceActive(t *testing.T) {
 	}
 
 	check := NewCloudflaredCheck(caps,
+		WithCloudflaredLookPather(installedCloudflared{}),
 		WithCloudflaredExecutor(mockExec),
 		WithLocalTestPort(0), // Disable local port test
 	)
@@ -89,7 +101,7 @@ func TestCloudflaredCheckRunWithMock_ServiceInactive(t *testing.T) {
 		Error:  testutil.ErrConnectionRefused,
 	}
 
-	check := NewCloudflaredCheck(caps, WithCloudflaredExecutor(mockExec))
+	check := NewCloudflaredCheck(caps, WithCloudflaredLookPather(installedCloudflared{}), WithCloudflaredExecutor(mockExec))
 	result := check.Run(context.Background())
 
 	if result.Status != checks.StatusCritical {
@@ -108,7 +120,7 @@ func TestCloudflaredCheckRunWithMock_NoSystemd(t *testing.T) {
 	}
 
 	mockExec := testutil.NewMockExecutor()
-	check := NewCloudflaredCheck(caps, WithCloudflaredExecutor(mockExec))
+	check := NewCloudflaredCheck(caps, WithCloudflaredLookPather(installedCloudflared{}), WithCloudflaredExecutor(mockExec))
 	result := check.Run(context.Background())
 
 	// Without systemd, we can't verify running status (returns Warning)
@@ -143,6 +155,7 @@ func TestCloudflaredCheckRunWithMock_HighErrorRate(t *testing.T) {
 	}
 
 	check := NewCloudflaredCheck(caps,
+		WithCloudflaredLookPather(installedCloudflared{}),
 		WithCloudflaredExecutor(mockExec),
 		WithLocalTestPort(0), // Disable local port test
 	)
@@ -267,6 +280,7 @@ func TestCloudflaredCheckExecuteAction_Start(t *testing.T) {
 	}
 
 	check := NewCloudflaredCheck(caps,
+		WithCloudflaredLookPather(installedCloudflared{}),
 		WithCloudflaredExecutor(mockExec),
 		WithLocalTestPort(0),
 	)
@@ -306,6 +320,7 @@ func TestCloudflaredCheckExecuteAction_Restart(t *testing.T) {
 	}
 
 	check := NewCloudflaredCheck(caps,
+		WithCloudflaredLookPather(installedCloudflared{}),
 		WithCloudflaredExecutor(mockExec),
 		WithLocalTestPort(0),
 	)
@@ -370,6 +385,7 @@ func TestCloudflaredCheckExecuteAction_Diagnose(t *testing.T) {
 	}
 
 	check := NewCloudflaredCheck(caps,
+		WithCloudflaredLookPather(installedCloudflared{}),
 		WithCloudflaredExecutor(mockExec),
 		WithLocalTestPort(0),
 	)
@@ -558,6 +574,7 @@ func TestCloudflaredCheckRunWithMock_OriginUnreachableNoiseDoesNotTriggerWarning
 	}
 
 	check := NewCloudflaredCheck(caps,
+		WithCloudflaredLookPather(installedCloudflared{}),
 		WithCloudflaredExecutor(mockExec),
 		WithLocalTestPort(0), // disable connectivity probe; isolate error-rate behavior
 	)
@@ -627,6 +644,7 @@ func TestCloudflaredCheckRun_AutoDetectsAppMonitorPort(t *testing.T) {
 	}
 
 	check := NewCloudflaredCheck(caps,
+		WithCloudflaredLookPather(installedCloudflared{}),
 		WithCloudflaredExecutor(mockExec),
 		WithCloudflaredHTTPClient(mockHTTP),
 	)
@@ -674,6 +692,7 @@ func TestCloudflaredCheckRun_SkipsLocalProbeWhenNoPort(t *testing.T) {
 	}
 
 	check := NewCloudflaredCheck(caps,
+		WithCloudflaredLookPather(installedCloudflared{}),
 		WithCloudflaredExecutor(mockExec),
 		WithCloudflaredHTTPClient(mockHTTP),
 	)
@@ -681,5 +700,44 @@ func TestCloudflaredCheckRun_SkipsLocalProbeWhenNoPort(t *testing.T) {
 	result := check.Run(context.Background())
 	if result.Status != checks.StatusOK {
 		t.Fatalf("Status = %v, want %v (Message: %s)", result.Status, checks.StatusOK, result.Message)
+	}
+}
+
+func TestManagedTunnelObservationDoesNotDependOnAHostBinary(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	for _, tc := range []struct {
+		name      string
+		status    string
+		want      checks.Status
+		installed bool
+		restart   bool
+	}{
+		{"absent", `{"success":true,"running":false,"installed":false}`, checks.StatusWarning, false, false},
+		{"disabled", `{"success":true,"installed":true,"running":false,"resource":{"resource":{"enabled":false}}}`, checks.StatusWarning, true, false},
+		{"verified", `{"success":true,"installed":true,"running":true,"healthy":true,"serving":true}`, checks.StatusOK, true, true},
+		{"down", `{"success":true,"installed":true,"running":false,"healthy":false,"serving":false}`, checks.StatusCritical, true, true},
+		{"serving", `{"success":true,"installed":true,"running":true,"healthy":false,"serving":true}`, checks.StatusWarning, true, true},
+		{"unknown", `{"success":false}`, checks.StatusCritical, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			executor := testutil.NewMockExecutor()
+			executor.Responses["vrooli resource status cloudflared --health-only --no-fast --json"] = testutil.MockResponse{Output: []byte(tc.status)}
+			check := NewCloudflaredCheck(testCaps(), WithManagedResource(true), WithCloudflaredExecutor(executor))
+			result := check.Run(context.Background())
+			if result.Status != tc.want || result.Details["installed"] != tc.installed || len(executor.Calls) != 1 {
+				t.Fatalf("status = %v, details = %v, calls = %v", result.Status, result.Details, executor.Calls)
+			}
+			for _, action := range check.RecoveryActions(&result) {
+				if action.ID == "restart" && action.Available != tc.restart {
+					t.Errorf("unexpected restart availability %t", action.Available)
+				}
+				if !tc.restart && action.ID == "start" && action.Available {
+					t.Errorf("unexpected start for %s", tc.name)
+				}
+				if !tc.installed && action.Available {
+					t.Errorf("absent connector offers %s", action.ID)
+				}
+			}
+		})
 	}
 }

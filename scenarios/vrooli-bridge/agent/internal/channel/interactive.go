@@ -101,6 +101,9 @@ func (a localDeviceControlInteractiveAdapter) endpoint(context.Context) (string,
 }
 
 func (c *Client) desktopOwnerOptedIn() bool {
+	if c.cfg.ManagedConnection {
+		return false
+	}
 	return (runtime.GOOS == "linux" || runtime.GOOS == "darwin" || runtime.GOOS == "windows") && (c.cfg.DesktopCompanion || os.Getenv(desktopowner.OptInEnvironment) == "1")
 }
 

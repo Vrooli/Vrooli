@@ -22,6 +22,8 @@ import (
 	drillsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/drills/drills_v1connect"
 	plansv1 "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/plans"
 	plansconnect "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/plans/plans_v1connect"
+	runsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/runs"
+	runsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/runs/runs_v1connect"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/firstjob"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -73,12 +75,21 @@ func TestWorkWakesWhatSleeps(t *testing.T) {
 // manager is an agent manager with one profile and one run.
 type manager struct {
 	apiconnect.UnimplementedAgentManagerServiceHandler
-	profile  *domainv1.AgentProfile
-	asked    *apiv1.CreateRunRequest
-	status   domainv1.RunStatus
-	refuse   bool
-	approval domainv1.ApprovalState
-	trouble  error
+	startErr      error
+	recorded      *domainv1.Run
+	lookups       int
+	changeStatus  string
+	ready         bool
+	diff          *domainv1.RunDiff
+	profile       *domainv1.AgentProfile
+	asked         *apiv1.CreateRunRequest
+	status        domainv1.RunStatus
+	refuse        bool
+	approval      domainv1.ApprovalState
+	trouble       error
+	approvedPatch string
+	rejectedPatch string
+	legacyCalls   int
 }
 
 func (m *manager) ListProfiles(context.Context, *connect.Request[apiv1.ListProfilesRequest]) (*connect.Response[apiv1.ListProfilesResponse], error) {
@@ -86,7 +97,11 @@ func (m *manager) ListProfiles(context.Context, *connect.Request[apiv1.ListProfi
 }
 
 func (m *manager) Health(context.Context, *connect.Request[apiv1.HealthRequest]) (*connect.Response[apiv1.HealthResponse], error) {
-	return connect.NewResponse(&apiv1.HealthResponse{}), nil
+	return connect.NewResponse(&apiv1.HealthResponse{Readiness: m.ready}), nil
+}
+
+func (m *manager) GetRunDiff(context.Context, *connect.Request[apiv1.GetRunDiffRequest]) (*connect.Response[apiv1.GetRunDiffResponse], error) {
+	return connect.NewResponse(&apiv1.GetRunDiffResponse{Diff: m.diff}), nil
 }
 
 func (m *manager) CreateTask(_ context.Context, r *connect.Request[apiv1.CreateTaskRequest]) (*connect.Response[apiv1.CreateTaskResponse], error) {
@@ -97,7 +112,31 @@ func (m *manager) CreateTask(_ context.Context, r *connect.Request[apiv1.CreateT
 
 func (m *manager) CreateRun(_ context.Context, r *connect.Request[apiv1.CreateRunRequest]) (*connect.Response[apiv1.CreateRunResponse], error) {
 	m.asked = r.Msg
-	return connect.NewResponse(&apiv1.CreateRunResponse{Run: &domainv1.Run{Id: "run"}}), nil
+	if m.startErr != nil {
+		return nil, m.startErr
+	}
+	return connect.NewResponse(&apiv1.CreateRunResponse{Run: &domainv1.Run{Id: "run", TaskId: r.Msg.GetTaskId(), IdempotencyKey: r.Msg.GetIdempotencyKey(), RunMode: r.Msg.GetRunMode()}}), nil
+}
+
+func (m *manager) GetRunByTag(context.Context, *connect.Request[apiv1.GetRunByTagRequest]) (*connect.Response[apiv1.GetRunByTagResponse], error) {
+	m.lookups++
+	return connect.NewResponse(&apiv1.GetRunByTagResponse{Run: m.recorded}), nil
+}
+
+func (m *manager) StopRun(context.Context, *connect.Request[apiv1.StopRunRequest]) (*connect.Response[apiv1.StopRunResponse], error) {
+	return connect.NewResponse(&apiv1.StopRunResponse{Status: m.changeStatus, Run: &domainv1.Run{Id: "run"}}), nil
+}
+
+func (m *manager) RejectRun(context.Context, *connect.Request[apiv1.RejectRunRequest]) (*connect.Response[apiv1.RejectRunResponse], error) {
+	m.legacyCalls++
+	return connect.NewResponse(&apiv1.RejectRunResponse{Status: m.changeStatus}), nil
+}
+func (m *manager) RejectReviewedRun(_ context.Context, req *connect.Request[apiv1.RejectReviewedRunRequest]) (*connect.Response[apiv1.RejectRunResponse], error) {
+	if m.trouble != nil {
+		return nil, m.trouble
+	}
+	m.rejectedPatch = req.Msg.GetExpectedPatchSha256()
+	return connect.NewResponse(&apiv1.RejectRunResponse{Status: m.changeStatus}), nil
 }
 
 func (m *manager) GetRun(context.Context, *connect.Request[apiv1.GetRunRequest]) (*connect.Response[apiv1.GetRunResponse], error) {
@@ -125,6 +164,11 @@ func (m *manager) GetRunEvents(_ context.Context, r *connect.Request[apiv1.GetRu
 }
 
 func (m *manager) ApproveRun(context.Context, *connect.Request[apiv1.ApproveRunRequest]) (*connect.Response[apiv1.ApproveRunResponse], error) {
+	m.legacyCalls++
+	return connect.NewResponse(&apiv1.ApproveRunResponse{Result: &domainv1.ApproveResult{Success: true}}), nil
+}
+func (m *manager) ApproveReviewedRun(_ context.Context, req *connect.Request[apiv1.ApproveReviewedRunRequest]) (*connect.Response[apiv1.ApproveRunResponse], error) {
+	m.approvedPatch = req.Msg.GetExpectedPatchSha256()
 	if m.trouble != nil {
 		return nil, m.trouble
 	}
@@ -155,7 +199,7 @@ func TestARefusedYesIsToldApart(t *testing.T) {
 	m, agents := newManager(t)
 	for code, there := range map[connect.Code]bool{connect.CodeUnauthenticated: true, connect.CodePermissionDenied: true, connect.CodeInternal: false} {
 		m.trouble = connect.NewError(code, errors.New("no"))
-		if err := agents.Keep(context.Background(), "run"); err == nil || errors.Is(err, firstjob.ErrAskThere) != there {
+		if err := agents.Keep(context.Background(), "run", strings.Repeat("1", 64)); err == nil || errors.Is(err, firstjob.ErrAskThere) != there {
 			t.Errorf("%s gives %v", code, err)
 		}
 	}
@@ -174,12 +218,21 @@ func TestAnAnswerInTheAppItselfIsRead(t *testing.T) {
 func TestAnAgentWorksOnACopyAndSavesNothingItself(t *testing.T) {
 	m, agents := newManager(t)
 	ctx := context.Background()
-	id, err := agents.Start(ctx, firstjob.Task{Key: "k", Title: "Fix", Prompt: "do it", Folder: "/home/me/p", Role: "code.default.claude"})
+	task := firstjob.Task{Key: "k", Title: "Fix", Prompt: "do it", Folder: "/home/me/p", Role: "code.default.claude"}
+	registered, err := agents.Register(ctx, task)
+	if err != nil || registered != "task" || m.asked != nil {
+		t.Fatalf("register %q, %v", registered, err)
+	}
+	task.ID = registered
+	id, err := agents.Start(ctx, task)
 	if err != nil || id != "run" {
 		t.Fatalf("%q, %v", id, err)
 	}
 	if m.asked.GetRunMode() != domainv1.RunMode_RUN_MODE_SANDBOXED || m.asked.GetInlineConfig().GetRoleRef() != "code.default.claude" || m.asked.GetProfileRef().GetProfileKey() != "me/first-job" || !strings.HasSuffix(m.asked.GetIdempotencyKey(), "k") {
 		t.Errorf("it asks for %v", m.asked)
+	}
+	if box := m.asked.GetInlineConfig().GetSandboxConfig(); box.GetMode() != domainv1.SandboxMode_SANDBOX_MODE_PROTECTED || !box.GetManualReview() || box.AutoApply == nil || box.GetAutoApply() || box.ApplyOnFailure == nil || box.GetApplyOnFailure() {
+		t.Errorf("the run can inherit an unsafe profile: %v", box)
 	}
 	// An app that does not know our way of working yet learns it with the first job.
 	way := m.asked.GetProfileRef().GetDefaults()
@@ -207,8 +260,51 @@ func TestAnAgentWorksOnACopyAndSavesNothingItself(t *testing.T) {
 			t.Errorf("%s is %+v", status, now)
 		}
 	}
-	if m.refuse = true; agents.Keep(ctx, id) == nil {
+	if m.refuse = true; agents.Keep(ctx, id, strings.Repeat("a", 64)) == nil {
 		t.Error("changes that were not saved count as saved")
+	}
+}
+
+func TestLostDispatchResponseOnlyRecoversTheConfirmedRun(t *testing.T) {
+	m, a := newManager(t)
+	task := firstjob.Task{ID: "task", Key: "key", Role: "chosen"}
+	m.startErr = connect.NewError(connect.CodeUnavailable, errors.New("lost response"))
+	m.recorded = &domainv1.Run{Id: "run", TaskId: "task", IdempotencyKey: "first-job-key", RunMode: domainv1.RunMode_RUN_MODE_SANDBOXED}
+	if id, err := a.Start(t.Context(), task); err != nil || id != "run" {
+		t.Fatalf("missing accepted run %q %v", id, err)
+	}
+	m.recorded.TaskId = "other"
+	if id, err := a.Start(t.Context(), task); err == nil || id != "" {
+		t.Fatalf("a different task was used %q %v", id, err)
+	}
+	m.startErr = connect.NewError(connect.CodePermissionDenied, errors.New("denied"))
+	if _, err := a.Start(t.Context(), task); !errors.Is(err, firstjob.ErrAskThere) || m.lookups != 2 {
+		t.Errorf("authority refusal led to a lookup: %v", err)
+	}
+}
+
+func TestOnlyConfirmedStopsAndRejectionsCount(t *testing.T) {
+	m, a := newManager(t)
+	if a.Stop(t.Context(), "run") == nil || a.Discard(t.Context(), "run", strings.Repeat("b", 64)) == nil {
+		t.Fatal("an empty response counted as a decision")
+	}
+	m.changeStatus = "stopped"
+	if err := a.Stop(t.Context(), "run"); err != nil {
+		t.Error(err)
+	}
+	if a.Stop(t.Context(), "other") == nil {
+		t.Fatal("another run was stopped")
+	}
+	m.changeStatus = "rejected"
+	if err := a.Discard(t.Context(), "run", strings.Repeat("b", 64)); err != nil {
+		t.Error(err)
+	}
+	m.approval = domainv1.ApprovalState_APPROVAL_STATE_APPROVED
+	if got, err := a.Decided(t.Context(), "other"); err == nil || got != firstjob.Undecided {
+		t.Fatalf("approval for another run: %v, %v", got, err)
+	}
+	if _, err := a.Progress(t.Context(), "other", 0); err == nil {
+		t.Fatal("followed another run")
 	}
 }
 
@@ -228,6 +324,11 @@ func (s *sandbox) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "POST /sandboxes":
 		_, _ = io.WriteString(w, `{"id":"box"}`)
 	case "POST /sandboxes/box/exec":
+		var input map[string]any
+		if json.NewDecoder(r.Body).Decode(&input) != nil || input["executionMode"] != "protected" || input["isolationLevel"] != "full" || input["allowNetwork"] != false || input["disableHostHome"] != true {
+			http.Error(w, "tests need a protected copy without network or host home", http.StatusBadRequest)
+			return
+		}
 		for path, kind := range s.leaves {
 			s.files[path] = kind
 		}
@@ -244,6 +345,8 @@ func (s *sandbox) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if s.undo != "" {
 			w.WriteHeader(http.StatusConflict)
 			_, _ = io.WriteString(w, s.undo)
+		} else {
+			_, _ = io.WriteString(w, `{"sandboxId":"box","undoneAt":"2026-12-27T04:00:00Z"}`)
 		}
 	}
 }
@@ -294,8 +397,16 @@ type backups struct {
 	destinationsconnect.UnimplementedDestinationsServiceHandler
 	plansconnect.UnimplementedPlansServiceHandler
 	drillsconnect.UnimplementedRecoveryDrillsServiceHandler
+	runsconnect.UnimplementedRunsServiceHandler
 	eligible bool
 	ran      string
+}
+
+func (*backups) ListTargetStatus(context.Context, *connect.Request[runsv1.ListTargetStatusRequest]) (*connect.Response[runsv1.ListTargetStatusResponse], error) {
+	return connect.NewResponse(&runsv1.ListTargetStatusResponse{Statuses: []*runsv1.TargetStatus{
+		{LastRunStatus: runsv1.RunStatus_RUN_STATUS_PARTIAL_FAILED, LastSuccessAt: timestamppb.New(time.Unix(100, 0))},
+		{LastRunStatus: runsv1.RunStatus_RUN_STATUS_COMPLETED, LastSuccessAt: timestamppb.New(time.Unix(200, 0))},
+	}}), nil
 }
 
 func (*backups) ListDestinations(context.Context, *connect.Request[destinationsv1.ListDestinationsRequest]) (*connect.Response[destinationsv1.ListDestinationsResponse], error) {
@@ -331,7 +442,11 @@ func TestCopiesAreReadAndPractised(t *testing.T) {
 	mux.Handle(destinationsconnect.NewDestinationsServiceHandler(b))
 	mux.Handle(plansconnect.NewPlansServiceHandler(b))
 	mux.Handle(drillsconnect.NewRecoveryDrillsServiceHandler(b))
+	mux.Handle(runsconnect.NewRunsServiceHandler(b))
 	copies, ctx := Copies{served(t, mux)}, context.Background()
+	if health, err := copies.Health(ctx); err != nil || !health.Failed || health.LastAt.Unix() != 200 {
+		t.Fatalf("one recent success cannot hide a partial backup: %+v, %v", health, err)
+	}
 	plans, err := copies.Plans(ctx)
 	if err != nil || len(plans) != 2 || !plans[0].On || !slices.Equal(plans[0].Places, []string{"USB disk"}) || plans[1].On {
 		t.Errorf("the plans are %+v, %v", plans, err)
@@ -346,5 +461,152 @@ func TestCopiesAreReadAndPractised(t *testing.T) {
 	b.eligible = true
 	if err := copies.Practise(ctx, "nightly", "k"); err != nil || b.ran != "nightly" {
 		t.Errorf("it practises %q, %v", b.ran, err)
+	}
+}
+
+func TestFirstJobUsesTheSelectedDriversExecutionCheck(t *testing.T) {
+	for _, tc := range []struct {
+		answer string
+		want   error
+	}{
+		{`{"available":true,"protectedExecution":true}`, nil},
+		{`{"available":false,"protectedExecution":true}`, firstjob.ErrNoDriver},
+		{`{"available":true,"protectedExecution":false}`, firstjob.ErrNoDriver},
+		{`{"available":true,"protectedExecution":null}`, firstjob.ErrNoDriver},
+		{`{"available":true,"protectedExecution":"true"}`, firstjob.ErrNoDriver},
+	} {
+		app := served(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodGet || r.URL.Path != "/api/v1/driver/info" {
+				t.Errorf("a direct answer must not trigger other probes: %s %s", r.Method, r.URL.Path)
+			}
+			_, _ = io.WriteString(w, tc.answer)
+		}))
+		if err := (Boxes{app}).Ready(t.Context()); !errors.Is(err, tc.want) {
+			t.Errorf("readiness %s = %v, want %v", tc.answer, err, tc.want)
+		}
+	}
+}
+
+func TestFirstJobChecksAvailabilityInsideSuccessfulResponses(t *testing.T) {
+	// Older Workspace Sandbox versions expose containment through options.
+	const options = `{"currentDriver":"safe","options":[{"id":"safe","capabilities":{"filesystemIsolation":true,"processIsolation":true,"networkIsolation":true}}]}`
+	for _, raw := range []string{`{"available":false}`, `{}`, `{"available":true}`} {
+		app := served(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/v1/driver/options" {
+				_, _ = io.WriteString(w, options)
+				return
+			}
+			if r.URL.Path != "/api/v1/driver/info" {
+				t.Errorf("unexpected request %s", r.URL.Path)
+			}
+			_, _ = io.WriteString(w, raw)
+		}))
+		if err := (Boxes{app}).Ready(t.Context()); (err == nil) != (raw == `{"available":true}`) {
+			t.Errorf("driver %q: %v", raw, err)
+		}
+	}
+	tracking := served(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/info") {
+			_, _ = io.WriteString(w, `{"available":true}`)
+			return
+		}
+		_, _ = io.WriteString(w, strings.Replace(options, `"processIsolation":true`, `"processIsolation":false`, 1))
+	}))
+	if err := (Boxes{tracking}).Ready(t.Context()); !errors.Is(err, firstjob.ErrNoDriver) {
+		t.Errorf("tracking-only driver: %v", err)
+	}
+	if err := (Boxes{tracking}).Undo(t.Context(), "box"); err == nil {
+		t.Error("undo without confirmation")
+	}
+	m, agents := newManager(t)
+	if agents.Ready(t.Context()) == nil {
+		t.Fatal("initializing service accepted jobs")
+	}
+	m.ready = true
+	if err := agents.Ready(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFirstJobNeedsTheReviewPolicyAndVerifiedDiff(t *testing.T) {
+	m, agents := newManager(t)
+	if _, err := agents.Start(t.Context(), firstjob.Task{Key: "one"}); err == nil || m.asked != nil {
+		t.Fatal("no agent selected")
+	}
+	agents.Defaults = func() (*domainv1.AgentProfile, error) { return &domainv1.AgentProfile{}, nil }
+	if _, err := agents.Start(t.Context(), firstjob.Task{Key: "one", ID: "task", Role: "chosen"}); err == nil || m.asked != nil {
+		t.Fatal("missing protected sandbox")
+	}
+	m.diff = &domainv1.RunDiff{RunId: "run", Files: []*domainv1.FileDiff{{Path: "z", Patch: "-z\n+changed"}, {Path: "a", Patch: "-a\n+fixed"}}}
+	if _, err := agents.Review(t.Context(), "run"); err == nil {
+		t.Error("unverified changes accepted")
+	}
+	m.diff.FileCountVerified = true
+	if _, err := agents.Review(t.Context(), "run"); err == nil {
+		t.Fatal("accepted file summaries without the complete patch")
+	}
+	m.diff.Content = "-z\n+changed\n-a\n+fixed"
+	if files, err := agents.Review(t.Context(), "run"); err != nil || len(files.Files) != 2 || files.Files[0].Path != "a" {
+		t.Fatalf("changes %v, %v", files, err)
+	}
+	m.diff.Files[0].Patch = ""
+	if _, err := agents.Review(t.Context(), "run"); err == nil {
+		t.Error("missing patch accepted")
+	}
+}
+
+func TestAnEmptyCommandResponseIsNotASuccess(t *testing.T) {
+	app := served(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, `{"stdout":"10 passed"}`)
+	}))
+	b := Boxes{app}
+	if _, err := b.Try(t.Context(), "/p", []string{"test"}, nil); err == nil {
+		t.Fatal("missing copy id")
+	}
+	if _, err := b.exec(t.Context(), "box", []string{"test"}, nil); err == nil {
+		t.Fatal("missing exit status")
+	}
+}
+
+func TestReviewedDecisionsCarryTheOriginalPatchAndNeverFallBack(t *testing.T) {
+	m, a := newManager(t)
+	ctx := t.Context()
+	const content = "diff --git a/beta b/beta\n-old\n+fixed\ndiff --git a/alpha b/alpha\n-first\n+last\n"
+	m.diff = &domainv1.RunDiff{RunId: "run", Content: content, FileCountVerified: true, Files: []*domainv1.FileDiff{{Path: "beta", Patch: "diff --git a/beta b/beta\n-old\n+fixed"}, {Path: "alpha", Patch: "diff --git a/alpha b/alpha\n-first\n+last\n"}}}
+	r, err := a.Review(ctx, "run")
+	if err != nil || len(r.Files) != 2 || r.Files[0].Path != "alpha" {
+		t.Fatalf("review=%+v, error=%v", r, err)
+	}
+	const expected = "d4366dd4c6a5d77587ef96e2fda70a69acbcfc9d07447c9b9d33adf95f66a9b4"
+	if r.PatchSHA256 != expected {
+		t.Fatal("hashed the sorted summaries instead of complete bytes")
+	}
+	for _, bad := range []string{"", expected[1:], strings.ToUpper(expected), strings.Repeat("z", 64)} {
+		if a.Keep(ctx, "run", bad) == nil || a.Discard(ctx, "run", bad) == nil {
+			t.Fatal("invalid patch digest reached manager")
+		}
+	}
+	if m.approvedPatch != "" || m.rejectedPatch != "" {
+		t.Fatal("invalid decisions reached manager")
+	}
+	m.changeStatus = "rejected"
+	if err := a.Keep(ctx, "run", expected); err != nil || m.approvedPatch != expected {
+		t.Fatalf("approval lost review: %v", err)
+	}
+	if err := a.Discard(ctx, "run", expected); err != nil || m.rejectedPatch != expected {
+		t.Fatalf("rejection lost review: %v", err)
+	}
+	m.trouble = connect.NewError(connect.CodeUnimplemented, errors.New("older manager"))
+	if !errors.Is(a.Keep(ctx, "run", expected), firstjob.ErrReviewUnavailable) || !errors.Is(a.Discard(ctx, "run", expected), firstjob.ErrReviewUnavailable) || m.legacyCalls != 0 {
+		t.Fatal("unavailable reviewed decision fell back to unchecked legacy request")
+	}
+	m.diff.Content += "+not shown in preview\n"
+	if _, err := a.Review(ctx, "run"); err == nil {
+		t.Fatal("approval could include invisible changes")
+	}
+	m.diff.Content = content
+	m.diff.Files[1].Path = "beta"
+	if _, err := a.Review(ctx, "run"); err == nil {
+		t.Fatal("duplicate filename in review")
 	}
 }

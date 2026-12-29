@@ -221,7 +221,8 @@ func TestStageEmbeddedPeerModuleResolvesParentScenarioPackages(t *testing.T) {
 	if err != nil || root != filepath.Join(repo, "scenarios", "helper") {
 		t.Fatalf("native policy source %s, want original helper: %v", root, err)
 	}
-	cmd := exec.Command("go", "list", "-deps", ".")
+	// The standalone overlay has no VCS metadata, just like the distribution build.
+	cmd := exec.Command("go", "list", "-buildvcs=false", "-deps", ".")
 	cmd.Dir = filepath.Join(staging, "peers", "helper", "api")
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GOPROXY=off")
 	if out, err := cmd.CombinedOutput(); err != nil {

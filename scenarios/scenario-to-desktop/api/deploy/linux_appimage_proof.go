@@ -77,9 +77,18 @@ func checkedAppImageProof(req *UploadRequest, filename, artifactSHA string) (*li
 		strings.TrimSpace(expected.SignerRef) == "" || len(expected.SignerRef) > 512 {
 		return nil, fmt.Errorf("Linux signature proof requires a governed exact AppImage release target")
 	}
-	signature, err := readProofFile(req.FilePath+".asc", 128*1024)
-	if err != nil {
-		return nil, err
+	var signature []byte
+	if a := req.Retained; a != nil {
+		if a.Ref.SignerRef != expected.SignerRef || a.Ref.SignatureDigest != expected.Digest {
+			return nil, fmt.Errorf("retained AppImage signer differs from approval")
+		}
+		signature = []byte(a.Ref.DetachedSignature)
+	} else {
+		var err error
+		signature, err = readProofFile(req.FilePath+".asc", 128*1024)
+		if err != nil {
+			return nil, err
+		}
 	}
 	armor := bytes.TrimSpace(signature)
 	if !bytes.HasPrefix(armor, []byte("-----BEGIN PGP SIGNATURE-----")) || !bytes.HasSuffix(armor, []byte("-----END PGP SIGNATURE-----")) {
@@ -90,24 +99,31 @@ func checkedAppImageProof(req *UploadRequest, filename, artifactSHA string) (*li
 	if expected.Digest != "sha256:"+hex.EncodeToString(sha256sum[:]) && expected.Digest != "sha512:"+sigSHA512 {
 		return nil, fmt.Errorf("detached Linux signature does not match the candidate artifact manifest")
 	}
-	sidecar, err := readProofFile(filepath.Join(filepath.Dir(req.FilePath), "linux-update-metadata.json"), 64*1024)
-	if err != nil {
-		return nil, err
-	}
-	var metadata linuxUpdateMetadata
-	if err := json.Unmarshal(sidecar, &metadata); err != nil || metadata.Schema != "vrooli.linux-update-metadata.v1" ||
-		metadata.Platform != "linux" || metadata.Version != req.ReleaseVersion || metadata.Channel != req.Channel {
-		return nil, fmt.Errorf("Linux metadata does not match the approved release version and channel")
-	}
-	var selected []linuxUpdateArtifact
-	for _, record := range metadata.Artifacts {
-		if record.Artifact == filename {
-			selected = append(selected, record)
-		}
-	}
 	want := linuxUpdateArtifact{Artifact: filename, Signature: filename + ".asc", Platform: "linux", Architecture: architecture, SHA512: artifactSHA, SignatureSHA: sigSHA512}
-	if len(selected) != 1 || selected[0] != want {
-		return nil, fmt.Errorf("Linux metadata does not bind the exact approved AppImage and detached signature")
+	// For an immutable retained object, project one update record from the
+	// verified artifact and its detached signature already held in custody.
+	metadata := linuxUpdateMetadata{Schema: "vrooli.linux-update-metadata.v1", Version: req.ReleaseVersion, Channel: req.Channel, Platform: "linux"}
+	if req.Retained == nil {
+		sidecar, err := readProofFile(filepath.Join(filepath.Dir(req.FilePath), "linux-update-metadata.json"), 64*1024)
+		if err != nil {
+			return nil, err
+		}
+
+		if err := json.Unmarshal(sidecar, &metadata); err != nil || metadata.Schema != "vrooli.linux-update-metadata.v1" ||
+			metadata.Platform != "linux" || metadata.Version != req.ReleaseVersion || metadata.Channel != req.Channel {
+			return nil, fmt.Errorf("Linux metadata does not match the approved release version and channel")
+		}
+		var selected []linuxUpdateArtifact
+		for _, record := range metadata.Artifacts {
+			if record.Artifact == filename {
+				selected = append(selected, record)
+			}
+		}
+
+		if len(selected) != 1 || selected[0] != want {
+			return nil, fmt.Errorf("Linux metadata does not bind the exact approved AppImage and detached signature")
+		}
+
 	}
 	// Project only the approved record. Other artifacts in a build-directory
 	// sidecar do not become part of this target or release's channel metadata.

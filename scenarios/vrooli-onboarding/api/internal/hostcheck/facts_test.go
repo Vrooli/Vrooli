@@ -2,9 +2,34 @@ package hostcheck
 
 import (
 	"context"
+	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
+
+func TestAvailableStorageBeforeFirstDesktopLaunch(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "app data")
+	t.Setenv("VROOLI_ROOT", "")
+	t.Setenv("VROOLI_STORAGE_ROOT", root)
+	t.Setenv("BUNDLE_ROOT", t.TempDir())
+	if free := availableStorage(t.Context()); free == nil {
+		t.Fatal("no disk reading for new app storage")
+	}
+	if _, err := os.Stat(root); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("reading free space must leave storage untouched, stat returned %v", err)
+	}
+}
+
+func TestAvailableStorageWithoutInstallIsUnknown(t *testing.T) {
+	for _, key := range []string{"VROOLI_ROOT", "VROOLI_STORAGE_ROOT", "BUNDLE_ROOT"} {
+		t.Setenv(key, "")
+	}
+	if free := availableStorage(t.Context()); free != nil {
+		t.Fatalf("reported free space for an unknown install: %d", *free)
+	}
+}
 
 func withHostFactsProbe(t *testing.T, probe func(context.Context) (ComputerFacts, error)) {
 	t.Helper()

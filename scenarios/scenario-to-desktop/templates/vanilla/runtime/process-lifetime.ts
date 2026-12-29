@@ -1,10 +1,13 @@
 import type { ChildProcess } from "node:child_process";
 
-export function bundledRuntimeSpawnOptions(platform: NodeJS.Platform = process.platform): { detached: boolean } {
+export function bundledRuntimeSpawnOptions(platform: NodeJS.Platform = process.platform): { detached: boolean; windowsHide?: boolean } {
+    // The supervisor is a console executable. Keep it attached for cleanup
+    // without opening a second window over the desktop application's UI.
+    if (platform === "win32") return { detached: false, windowsHide: true };
     // A dedicated session/process group gives the desktop runtime supervisor a
     // precise kill boundary, independent of the shell or host agent that opened
     // the desktop app.
-    return { detached: platform !== "win32" };
+    return { detached: true };
 }
 
 export function signalBundledRuntimeGroup(

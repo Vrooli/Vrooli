@@ -7,12 +7,14 @@ import (
 	"strings"
 	"time"
 
+	"vrooli-bridge/handlers/runaccess"
 	"vrooli-bridge/internal/auth"
 	"vrooli-bridge/internal/nodeauth"
 	"vrooli-bridge/internal/runs"
 	"vrooli-bridge/internal/targetreceipt"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/nodereach/jobcase"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	runsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/runs"
@@ -21,9 +23,10 @@ import (
 
 // Deps wires the seams the Connect runs handler needs. Verifier enforces
 // per-node mutual auth on the node-facing ReportRunEvent (nil disables it, the
-// pre-pairing stub). The operator verbs are owner-gated via auth.RequireOwner.
+// pre-pairing stub). Case access is limited to one run's state, wait and stop.
 type Deps struct {
 	Service  runs.Service
+	Cases    *runaccess.Access
 	Verifier *nodeauth.Verifier
 	Logger   *log.Logger
 }
@@ -42,7 +45,11 @@ func NewConnectHandler(d Deps) *connectHandler {
 
 func (h *connectHandler) GetRun(ctx context.Context, req *connect.Request[runsv1.GetRunRequest]) (*connect.Response[runsv1.GetRunResponse], error) {
 	if _, err := auth.RequireOwner(ctx); err != nil {
-		return nil, auth.ToConnectError(err)
+		c, err := h.deps.Cases.Check(ctx, req.Msg.Id)
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(&runsv1.GetRunResponse{Run: caseRun(c.Run)}), nil
 	}
 	run, events, err := h.deps.Service.Get(ctx, req.Msg.Id)
 	if err != nil {
@@ -99,8 +106,15 @@ func (h *connectHandler) ListRuns(ctx context.Context, req *connect.Request[runs
 }
 
 func (h *connectHandler) WaitRun(ctx context.Context, req *connect.Request[runsv1.WaitRunRequest]) (*connect.Response[runsv1.WaitRunResponse], error) {
-	if _, err := auth.RequireOwner(ctx); err != nil {
-		return nil, auth.ToConnectError(err)
+	_, ownerErr := auth.RequireOwner(ctx)
+	if ownerErr != nil {
+		c, err := h.deps.Cases.Check(ctx, req.Msg.Id)
+		if err != nil {
+			return nil, err
+		}
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, c.Until)
+		defer cancel()
 	}
 	timeout := time.Duration(req.Msg.TimeoutSeconds) * time.Second
 	run, timedOut, err := h.deps.Service.Wait(ctx, req.Msg.Id, timeout)
@@ -110,6 +124,14 @@ func (h *connectHandler) WaitRun(ctx context.Context, req *connect.Request[runsv
 		}
 		return nil, h.mapErr("WaitRun", req.Msg.Id, err)
 	}
+	if ownerErr != nil {
+		// A policy change while blocked must prevent disclosure on wake.
+		c, err := h.deps.Cases.Check(ctx, req.Msg.Id)
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(&runsv1.WaitRunResponse{Run: caseRun(c.Run), TimedOut: timedOut && !c.Run.Status.Terminal()}), nil
+	}
 	return connect.NewResponse(&runsv1.WaitRunResponse{
 		Run:      domainRunToProto(run),
 		TimedOut: timedOut,
@@ -117,12 +139,27 @@ func (h *connectHandler) WaitRun(ctx context.Context, req *connect.Request[runsv
 }
 
 func (h *connectHandler) AbortRun(ctx context.Context, req *connect.Request[runsv1.AbortRunRequest]) (*connect.Response[runsv1.AbortRunResponse], error) {
-	if _, err := auth.RequireOwner(ctx); err != nil {
-		return nil, auth.ToConnectError(err)
+	reason := req.Msg.Reason
+	_, ownerErr := auth.RequireOwner(ctx)
+	if ownerErr != nil {
+		c, err := h.deps.Cases.Check(ctx, req.Msg.Id)
+		if err != nil {
+			return nil, err
+		}
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, c.Until)
+		defer cancel()
+		reason = "stop requested by case caller"
+		if err := h.deps.Cases.Record(ctx, c, reason); err != nil {
+			return nil, err
+		}
 	}
-	run, err := h.deps.Service.Abort(ctx, req.Msg.Id, req.Msg.Reason)
+	run, err := h.deps.Service.Abort(ctx, req.Msg.Id, reason)
 	if err != nil {
 		return nil, h.mapErr("AbortRun", req.Msg.Id, err)
+	}
+	if ownerErr != nil {
+		return connect.NewResponse(&runsv1.AbortRunResponse{Run: caseRun(run)}), nil
 	}
 	return connect.NewResponse(&runsv1.AbortRunResponse{Run: domainRunToProto(run)}), nil
 }
@@ -219,20 +256,31 @@ func (h *connectHandler) ReportRunEvent(ctx context.Context, req *connect.Reques
 		}
 		nodeID = proof.NodeID
 
-		// A node may only report against its own runs. Look the run up and reject
-		// a cross-node report. An unknown run is acknowledged (accepted=false) so
-		// a confused node stops re-sending.
-		run, _, err := h.deps.Service.Get(ctx, ev.GetRunId())
-		if err != nil {
-			var notFound runs.ErrRunNotFound
-			if errors.As(err, &notFound) {
-				return connect.NewResponse(&runsv1.ReportRunEventResponse{Accepted: false}), nil
-			}
-			h.deps.Logger.Printf("runs.ReportRunEvent: lookup run %q: %v", ev.GetRunId(), err)
-			return nil, runs.ToConnectError(err)
+	}
+	// Lookup is also required for an unwired pre-pairing server. It may
+	// never accept an anonymous event against a reviewed case.
+	run, err := h.deps.Service.Lookup(ctx, ev.GetRunId())
+	if err != nil {
+		var notFound runs.ErrRunNotFound
+		if errors.As(err, &notFound) {
+			return connect.NewResponse(&runsv1.ReportRunEventResponse{Accepted: false}), nil
 		}
-		if run.NodeID != nodeID {
-			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("a node may only report events for its own runs"))
+		h.deps.Logger.Printf("runs.ReportRunEvent: lookup run %q: %v", ev.GetRunId(), err)
+		return nil, runs.ToConnectError(err)
+	}
+	if (h.deps.Verifier != nil && run.NodeID != nodeID) ||
+		(run.HasCaseFingerprint() && (nodeID == "" || req.Msg.CaseScope != run.RequestFingerprint)) ||
+		(!run.HasCaseFingerprint() && req.Msg.CaseScope != "") {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("node report does not match this assignment"))
+	}
+	if run.HasCaseFingerprint() {
+		c, err := h.deps.Cases.Review(ctx, run, ev.GetKind() == sharedv1.RunEventKind_RUN_EVENT_KIND_EXIT)
+		if err != nil {
+			return nil, err
+		}
+		if ev.GetKind() == sharedv1.RunEventKind_RUN_EVENT_KIND_STATUS && strings.EqualFold(strings.TrimSpace(ev.Status), "running") &&
+			!jobcase.AllowsStart(time.Now(), c.Until, run.TimeoutSeconds) {
+			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("insufficient approval time to start"))
 		}
 	}
 

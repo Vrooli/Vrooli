@@ -54,6 +54,33 @@ func TestOnboardingAuthProvidersWrapsOnlyScenarioAuthenticator(t *testing.T) {
 	}
 }
 
+func TestOwnerRelayUsesOnlyTheSessionThatSignedInHere(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/receipt", nil)
+	req.AddCookie(&http.Cookie{Name: accessTokenCookie, Value: "onboarding-owner"})
+	req.AddCookie(&http.Cookie{Name: "unrelated", Value: "private"})
+	if ForOwnerRelay(req) != req {
+		t.Fatal("an unverified request must not pick up an installation identity")
+	}
+	for _, source := range []identity.AuthSource{identity.SourceCloudflareAccess, identity.SourcePersonalLocal, identity.SourceScenarioAuthenticator} {
+		p := identity.Principal{Kind: identity.ActorHuman, Subject: "operator", Verified: true, Source: source}
+		in := req.WithContext(identity.WithPrincipal(req.Context(), p))
+		got := ForOwnerRelay(in)
+		if source != identity.SourceScenarioAuthenticator {
+			if got != in {
+				t.Fatal("the browser cookie would have changed the accepted proof", source)
+			}
+			continue
+		}
+		if got.Header.Get("Authorization") != "Bearer onboarding-owner" || got.Header.Get("Cookie") != "" || in.Header.Get("Authorization") != "" {
+			t.Fatal("forward just the owner's sign-in without changing the original request")
+		}
+		in.Header.Set("Authorization", "Bearer given")
+		if ForOwnerRelay(in) != in {
+			t.Fatal("a supplied bearer must take precedence over a cookie")
+		}
+	}
+}
+
 type fakeProvider struct{ source identity.AuthSource }
 
 func (p fakeProvider) Source() identity.AuthSource { return p.source }

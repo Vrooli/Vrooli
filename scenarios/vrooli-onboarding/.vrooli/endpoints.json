@@ -58,7 +58,7 @@
     },
     {
       "name": "library overview",
-      "description": "What needs you, what is on, and memory",
+      "description": "What needs you, what is on, memory, and the resolved installation state root",
       "endpoint_id": "library_overview"
     },
     {
@@ -208,17 +208,17 @@
     },
     {
       "name": "computers invite",
-      "description": "The line to run on a computer that you want to add",
+      "description": "Review a minimal, look-only setup for another computer and its fixed release",
       "endpoint_id": "computers_invite"
     },
     {
       "name": "computers knocks",
-      "description": "Computers that ask to join",
+      "description": "Compare pending requests, key fingerprints and all three words",
       "endpoint_id": "computers_knocks"
     },
     {
       "name": "computers answer",
-      "description": "Let a computer in, or not",
+      "description": "Choose the access for a verified request or decline it",
       "endpoint_id": "computers_answer_knock"
     },
     {
@@ -575,7 +575,21 @@
       "category": "handoff",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Bridge posts a plain JSON handoff from a computer that has no generated client yet."
+        "note": "Bridge sends and receives its own JSON envelope. The service checks the same authorization and selection as the Connect procedure.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -845,7 +859,21 @@
       "category": "library",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Image elements load a picture by address and cannot call a Connect procedure."
+        "note": "Browser image elements request PNG bytes by URL. A conditional request may receive a bodyless 304. Errors are plain text.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "binary",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "text",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -1184,7 +1212,7 @@
       "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/CreateInvite",
       "method": "POST",
       "summary": "Add a computer",
-      "description": "The line to run on the other computer, for Linux and macOS and for Windows. It holds no secret: a person here still says yes.",
+      "description": "Make a minimal setup command for this installed release with a local look-only limit. The owner still compares words and chooses access.",
       "category": "computers",
       "errors": [
         {
@@ -1224,7 +1252,7 @@
       "path": "/vrooli.vrooli_onboarding.v1.computers.ComputersService/AnswerKnock",
       "method": "POST",
       "summary": "Let a computer in, or not",
-      "description": "A yes lets this computer do anything there. A level sets a limit from the start.",
+      "description": "A yes requires an explicit level. Look only grants Vrooli and Bridge reads. A refusal grants nothing.",
       "category": "computers",
       "errors": [
         {
@@ -1705,6 +1733,38 @@
       "summary": "Lock keys for a move",
       "description": "Some of this computer's keys in a file that only the given words open, for the computer that brings its apps over. Nothing of it stays here.",
       "category": "computers"
+    },
+    {
+      "id": "heldcopy_describe",
+      "path": "/vrooli.data_backup_manager.v1.heldcopy.HeldCopyService/DescribeCopy",
+      "method": "POST",
+      "summary": "Inspect a mounted backup",
+      "description": "Ask Data Backup Manager which backup is in a folder on this computer.",
+      "category": "recovery"
+    },
+    {
+      "id": "heldcopy_list",
+      "path": "/vrooli.data_backup_manager.v1.heldcopy.HeldCopyService/ListCopy",
+      "method": "POST",
+      "summary": "List backup contents",
+      "description": "List items available for recovery from the mounted backup.",
+      "category": "recovery"
+    },
+    {
+      "id": "heldcopy_start",
+      "path": "/vrooli.data_backup_manager.v1.heldcopy.HeldCopyService/StartRecovery",
+      "method": "POST",
+      "summary": "Recover selected items",
+      "description": "Recover the selected items into new folders and verify the recovered copies.",
+      "category": "recovery"
+    },
+    {
+      "id": "heldcopy_get",
+      "path": "/vrooli.data_backup_manager.v1.heldcopy.HeldCopyService/GetRecovery",
+      "method": "POST",
+      "summary": "Check a recovery",
+      "description": "Read the results and the verification status of each selected item.",
+      "category": "recovery"
     },
     {
       "id": "glossary_search",

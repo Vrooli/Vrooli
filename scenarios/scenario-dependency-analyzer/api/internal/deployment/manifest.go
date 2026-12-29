@@ -374,7 +374,7 @@ func buildDesktopBundleSkeletonWithChildren(scenarioName, scenarioPath string, c
 	skeleton.ProgramBindingPeers = deriveProgramBindingPeers(cfg, nodes)
 	// Peer policy precedence follows the first discovery traversal, as before.
 	// Only embedding needs to revisit an owner found on a discovered-only path.
-	skeleton.Peers = derivePeers(cfg, nodes)
+	skeleton.Peers = derivePeers(cfg, nodes, children)
 	if len(skeleton.ProgramBindingPeers) > 0 {
 		programPeerNames := make(map[string]struct{}, len(skeleton.ProgramBindingPeers))
 		for _, peer := range skeleton.ProgramBindingPeers {
@@ -551,11 +551,20 @@ func findDirectScenarioNode(nodes []types.DeploymentDependencyNode, name string)
 	return types.DeploymentDependencyNode{}, false
 }
 
-func derivePeers(cfg *types.Manifest, nested ...[]types.DeploymentDependencyNode) []types.BundleSkeletonPeer {
-	var nodes []types.DeploymentDependencyNode
-	if len(nested) > 0 {
-		nodes = nested[0]
+func peerPolicyRank(policy string) int {
+	switch policy {
+	case "embed":
+		return 3
+	case "either":
+		return 2
+	case "":
+		return 0
+	default:
+		return 1
 	}
+}
+
+func derivePeers(cfg *types.Manifest, nodes []types.DeploymentDependencyNode, children bundleChildren) []types.BundleSkeletonPeer {
 	dependencies := make(map[string]scenariomodel.Dependency)
 	versions := make(map[string]string)
 	features := make(map[string]map[string]runtimeManifest.FeatureExport)
@@ -571,9 +580,16 @@ func derivePeers(cfg *types.Manifest, nested ...[]types.DeploymentDependencyNode
 		}
 		sort.Strings(dependencyNames)
 		for _, name := range dependencyNames {
+			if name == cfg.Service.Name {
+				continue
+			}
 			dependency := parent.Dependencies.Scenarios[name]
 			if dependency.BundlePolicy != "" {
-				dependencies[name] = dependency
+				// Services are staged if any bundled owner embeds this peer.
+				// Keep the strongest policy, preserving the root's settings on ties.
+				if peerPolicyRank(dependency.BundlePolicy) > peerPolicyRank(dependencies[name].BundlePolicy) {
+					dependencies[name] = dependency
+				}
 				if node, ok := findDirectScenarioNode(nodes, name); ok && node.Path != "" {
 					if peerConfig, err := config.LoadServiceConfig(node.Path); err == nil {
 						versions[name] = peerConfig.Service.Version
@@ -603,7 +619,7 @@ func derivePeers(cfg *types.Manifest, nested ...[]types.DeploymentDependencyNode
 			seen[node.Name] = struct{}{}
 			peerConfig, err := config.LoadServiceConfig(node.Path)
 			if err == nil {
-				collect(peerConfig, node.Children)
+				collect(peerConfig, children(node))
 			}
 		}
 	}
@@ -697,6 +713,9 @@ func buildDeclaredComponentServices(cfg *types.Manifest, includeUI bool) []types
 		}
 	}
 
+	// Auxiliary listeners (for example the browser driver's metrics port)
+	// have no run.port. Allocate the declared port once on its first consumer.
+	auxiliary := auxiliaryPorts(cfg, names, portOwners)
 	services := make([]types.BundleSkeletonService, 0, len(names))
 	for _, name := range names {
 		component := cfg.Components[name]
@@ -718,6 +737,13 @@ func buildDeclaredComponentServices(cfg *types.Manifest, includeUI bool) []types
 				Range: desktopPortRange(cfg.Ports[component.Run.Port]),
 			}}}
 		}
+		for _, key := range auxiliary[name] {
+			if service.Ports == nil {
+				service.Ports = &types.BundleSkeletonServicePorts{}
+			}
+			service.Ports.Requested = append(service.Ports.Requested, types.BundleSkeletonRequestedPort{Name: key, Range: desktopPortRange(cfg.Ports[key])})
+		}
+		projectStandaloneScripts(service.Env, cfg.Components)
 		if component.Role == "ui" {
 			index := desktopUIEntry(component)
 			service.DistRoot = filepath.ToSlash(filepath.Dir(index))
@@ -787,6 +813,59 @@ func declaredComponentBuild(name string, component scenariomodel.Component) *typ
 		SourceDir:     component.Build.Dir,
 		EntryPoint:    component.Build.Entry,
 		OutputPattern: output,
+	}
+}
+
+func auxiliaryPorts(cfg *types.Manifest, names []string, owners map[string]string) map[string][]string {
+	ports := map[string][]string{}
+	// A service omitted by this bundle profile still owns its primary port.
+	primary := map[string]bool{}
+	for _, component := range cfg.Components {
+		primary[component.Run.Port] = true
+	}
+	for key, port := range cfg.Ports {
+		if primary[key] || port.EnvVar == "" {
+			continue
+		}
+		token := "${" + port.EnvVar + "}"
+		for _, name := range names {
+			if usesPort(cfg.Components[name].Run.Env, token) {
+				owners[key] = name
+				ports[name] = append(ports[name], key)
+				break
+			}
+		}
+	}
+	for name := range ports {
+		sort.Strings(ports[name])
+	}
+	return ports
+}
+
+func usesPort(env map[string]string, token string) bool {
+	for _, v := range env {
+		if strings.Contains(v, token) {
+			return true
+		}
+	}
+	return false
+}
+
+// The standalone node build writes directly to dist. Resolve references
+// to that exact declared output without rewriting unrelated variables.
+func projectStandaloneScripts(env map[string]string, components map[string]scenariomodel.Component) {
+	for _, sidecar := range components {
+		b := sidecar.Build
+		if b.Kind != "node_bundle" || !strings.Contains(b.Output, "/{variant}/") {
+			continue
+		}
+		relative := strings.TrimPrefix(b.Output, strings.TrimSuffix(b.Dir, "/")+"/")
+		source := strings.ReplaceAll(relative, "{variant}", "${VROOLI_VARIANT}")
+		for k, v := range env {
+			if v == source {
+				env[k] = strings.ReplaceAll(relative, "/{variant}/", "/")
+			}
+		}
 	}
 }
 

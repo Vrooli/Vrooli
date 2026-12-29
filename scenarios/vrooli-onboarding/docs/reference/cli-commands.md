@@ -12,17 +12,17 @@ The same list, plans and yes as the screens. Every command takes `--json` for th
 full typed answer and `--target "<computer>"` for another computer.
 
 ```bash
-vrooli-onboarding library overview
+vrooli-onboarding library overview # includes resolved installation state root and source
 vrooli-onboarding library list --shelf yours --query "mail"
-vrooli-onboarding library show <app>
+vrooli-onboarding library show "<app>"
 vrooli-onboarding library parts
-vrooli-onboarding library open <app>
-vrooli-onboarding library plan --add <app> --mode <app>=when_needed
+vrooli-onboarding library open "<app>"
+vrooli-onboarding library plan --add "<app>" --mode "<app>"=when_needed
 vrooli-onboarding library apply --plan-id "<plan-id>" --plan-digest "<digest>"
-vrooli-onboarding library change <change-id> --wait
+vrooli-onboarding library change "<change-id>" --wait
 vrooli-onboarding library changes
 vrooli-onboarding library world
-vrooli-onboarding library set-world --house <house> --place <place> --light dusk --try
+vrooli-onboarding library set-world --house "<house>" --place "<place>" --light dusk --try
 ```
 
 `plan` changes nothing. It prints what will be different, what is lost, what is
@@ -31,7 +31,7 @@ these flags, each as often as needed:
 
 | Flag | Wish |
 |---|---|
-| `--add <app>` | Set up this app |
+| `--add <app>` | Set up this app. Repeat after a failed start to start a stopped `always_on` app without changing its settings. |
 | `--mode <app>=always_on\|when_needed\|put_away` | How it runs |
 | `--restart <app>` | Start it again |
 | `--update <app>`, `--go-back <app>` | A newer version, or the one before |
@@ -64,7 +64,7 @@ newest first, 20 at a time.
 
 ```bash
 vrooli-onboarding keys list
-vrooli-onboarding keys check <key>
+vrooli-onboarding keys check "<key>"
 ```
 
 `keys list` shows the keys a person brings, who wants them, and whether they are
@@ -74,14 +74,14 @@ costs nothing. Neither prints a value. To store one, use `credentials provision`
 ## The setup
 
 The paragraph that describes this computer. The library makes the change, so a
-setup is planned here and said yes to with `library apply`.
+setup is planned here and approved with `library apply`. Save the JSON from `setup export` as `setup.json` to use it with `setup plan --file`.
 
 ```bash
 vrooli-onboarding setup start
 vrooli-onboarding setup show
 vrooli-onboarding setup wants
-vrooli-onboarding setup plan --want <wish>
-vrooli-onboarding setup export --json > setup.json
+vrooli-onboarding setup plan --want "<wish>"
+vrooli-onboarding setup export --json
 vrooli-onboarding setup plan --file setup.json
 vrooli-onboarding setup recovery
 vrooli-onboarding setup practice
@@ -96,8 +96,11 @@ set up already it says so. Without somebody at the keyboard it changes nothing, 
 prints the commands instead. `--want <wish>` answers the first question.
 
 Planning what was just exported changes nothing. A file with a word we do not know
-is refused. One rule is changed with `library plan --rule <rule>=<answer>`; `setup
-show` lists the answers. `practice` puts a copy back in a safe place and touches
+is refused. `setup show` lists the answers. To review a rule change, run
+`vrooli-onboarding library plan --rule ask-before-paying=on`. This rule asks
+before coding agents run commands that look like payments. Provider charges
+for running models are separate. A temporary pause or unknown setting stays
+out of the exported file. `practice` puts a copy back in a safe place and touches
 nothing in use. `leaving` only describes: it prints the line that shows every file,
 and never runs it.
 
@@ -108,20 +111,33 @@ out and named with the reason. It ends with exit code 2 when an update did not w
 
 ## First jobs
 
+Choose one decision after review. Use `keep` to apply the changes, `discard` to throw away the copy, or `undo` to reverse a kept result.
+
 ```bash
-vrooli-onboarding job form <app>
-vrooli-onboarding job start --job <job> --choice project=<folder> --choice what=fix --wait
-vrooli-onboarding job show <run> --wait
-vrooli-onboarding job decide <run> keep|discard|undo
-vrooli-onboarding job stop <run>
-vrooli-onboarding job repeat --job <job> --choice project=<folder> --at 02:00 --day sun
+vrooli-onboarding job form "<app>"
+vrooli-onboarding job start --job fix-tests --choice project=sums --choice what=tell --wait
+vrooli-onboarding job start --job fix-tests --choice project=sums --choice what=fix --choice who="<helper>" --wait
+vrooli-onboarding job show "<run>" --wait
+vrooli-onboarding job decide "<run>" keep
+vrooli-onboarding job stop "<run>"
+vrooli-onboarding job repeat --job fix-tests --choice project=sums --choice what=tell --at 02:00 --day sun
 vrooli-onboarding job repeats
-vrooli-onboarding job remove-repeat <repeat>
+vrooli-onboarding job remove-repeat "<repeat>"
 ```
 
-`form` prints every choice and a line to start with. `<folder>` is seen from your
-home folder. `start --wait` ends with exit code 2 when the job failed. A job that
-waits for a yes did not fail.
+`form` prints the job paragraph, each choice and a suggested command when
+the job can run. Replace `sums` with the project path shown in the form,
+relative to your home folder. Quote the whole answer if it contains spaces,
+as in `--choice 'project=my app'`.
+
+`what=tell` runs the tests on a copy without a coding agent. For a fix, use
+an available `who` value from the form. Any helper that may cost extra requires
+an explicit choice, including for repeats. A repeat stops if its helper's
+role or cost category changes. Review it before scheduling again.
+
+`start --wait` ends with exit code 2 when the job failed. A job that waits
+for your decision did not fail. If Agent Manager needs your approval, review
+the changes there and use `job show` again to see the result.
 
 ## Your computers
 
@@ -129,29 +145,35 @@ waits for a yes did not fail.
 vrooli-onboarding computers list
 vrooli-onboarding computers invite
 vrooli-onboarding computers knocks
-vrooli-onboarding computers answer <id> --level look_only|run_jobs|anything
-vrooli-onboarding computers answer <id> --no
-vrooli-onboarding computers queue --target <computer> --mode <app>=put_away
+vrooli-onboarding computers answer "<id>" --level look_only
+vrooli-onboarding computers answer "<id>" --no
+vrooli-onboarding computers queue --target "<computer>" --mode "<app>"=put_away
 vrooli-onboarding computers waiting
-vrooli-onboarding computers cancel <id>
-vrooli-onboarding computers plan-move <app> --to <computer>
-vrooli-onboarding computers move --plan-id <id> --plan-digest <digest>
-vrooli-onboarding computers moving <move> --wait
-vrooli-onboarding computers set-level <computer> --level look_only
-vrooli-onboarding computers give-back <computer> --name <its name>
-vrooli-onboarding computers forget <computer> --name <its name>
+vrooli-onboarding computers cancel "<id>"
+vrooli-onboarding computers plan-move "<app>" --to "<computer>"
+vrooli-onboarding computers move --plan-id "<id>" --plan-digest "<digest>"
+vrooli-onboarding computers moving "<move>" --wait
+vrooli-onboarding computers set-level "<computer>" --level look_only
+vrooli-onboarding computers give-back "<computer>" --name "<its name>"
+vrooli-onboarding computers forget "<computer>" --name "<its name>"
 ```
 
-`invite` prints one line for Linux and macOS and one for Windows. It holds no
-secret: a person here compares three words and says yes. `queue` takes the same
+`invite` prints the release, installer and Bridge address and the commands
+for a minimal, look-only installation. It includes no secret. Review the
+[installation and access details](../concepts/INTEGRATIONS.md#connecting-another-computer).
+Compare the request ID, key fingerprint and three words before answering.
+Choose `--level look_only` to grant Vrooli and Bridge reads for a new computer.
+Broader grants require choosing `run_jobs` or `anything`. Use `--no` to decline.
+
+`queue` takes the same
 flags as `library plan`. `plan-move` ends with exit code 2 when something is in the
 way, and `moving` when the move went back. Repeat `give-back` without a name until it
 says that the computer is gone; only then has the bill ended.
 
-A computer that joined can be used from here for anything. `set-level` sets a limit,
-or lifts it with `--level anything`. A limit that a person set at that computer itself
-is lifted there: `ask-for-more` sends them the question, and `asked` says what they
-answered.
+For an existing connection, `set-level --level look_only` grants reads across
+apps, and `--level anything` allows full control. A separate local limit can
+only be lifted on the other computer. Use `ask-for-more` to send the request
+and `asked` to read the answer.
 
 `nearby`, `join` and `restart` exist, and say what to do instead until Vrooli Bridge
 can do them.
@@ -185,7 +207,7 @@ first, and nothing is changed.
 ```bash
 printf '%s' "$VALUE" | vrooli-onboarding credentials provision --logical-id "<logical-id>" --field "<field>"
 vrooli-onboarding credentials doctor
-vrooli credentials store status                 # metadata-only encrypted-store status
+vrooli credentials store status
 printf '%s' "$PASSPHRASE" | vrooli credentials store init
 printf '%s' "$PASSPHRASE" | vrooli credentials store unlock
 printf '%s\n%s\n' "$CURRENT" "$NEW" | vrooli credentials store change-passphrase

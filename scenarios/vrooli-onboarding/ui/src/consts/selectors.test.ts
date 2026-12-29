@@ -4,6 +4,7 @@ import { selectorsManifest } from "./selectors";
 
 describe("selectors", () => {
   it("keeps the committed manifest in step with the source", () => {
-    expect(committed).toMatchObject(JSON.parse(JSON.stringify(selectorsManifest)) as object);
+    const { schemaVersion, selectors, dynamicSelectors } = committed;
+    expect({ schemaVersion, selectors, dynamicSelectors }).toEqual(selectorsManifest);
   });
 });

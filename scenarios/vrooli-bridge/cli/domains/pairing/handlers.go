@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	pairingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/pairing"
@@ -221,10 +222,14 @@ func (h *handlers) request(ctx cliapp.RunContext) error {
 	if len(resp.Msg.ConfirmationWords) > 0 {
 		changes = append(changes, fmt.Sprintf("confirmation words: %s", strings.Join(resp.Msg.ConfirmationWords, " ")))
 	}
+	next := []string{"The request ID or words are incomplete. Start a new pairing request."}
+	if command := nodejoin.ApprovalCommand(resp.Msg.RequestId, resp.Msg.ConfirmationWords); command != "" {
+		next = []string{"Ask the owner to compare the request ID and all three words before approving.", command}
+	}
 	return cliapp.RenderProtoMutation(ctx, resp.Msg, cliapp.MutationReport{
 		Result:      []string{fmt.Sprintf("Pairing request %s submitted (%s).", resp.Msg.RequestId, statusLabel(resp.Msg.Status))},
 		Changes:     changes,
-		NextCommand: []string{"Ask the owner to approve it:", nodejoin.ApprovalCommand(resp.Msg.RequestId, resp.Msg.ConfirmationWords)},
+		NextCommand: next,
 	})
 }
 
@@ -233,6 +238,10 @@ func (h *handlers) approve(ctx cliapp.RunContext) error {
 	approve := !ctx.BoolFlag("reject")
 	explicitScopes := splitCSV(ctx.Flag("scopes"))
 	requestedPreset := strings.TrimSpace(ctx.Flag("preset"))
+	// An older controller can interpret omitted scopes as full control.
+	if approve && requestedPreset == "" && len(explicitScopes) == 0 {
+		return fmt.Errorf("choose --preset %s for Vrooli and Bridge reads, another --preset, or explicit --scopes", nodejoin.InventoryPreset)
+	}
 	scopes, resolvedPreset := explicitScopes, ""
 	if approve && requestedPreset != "" {
 		if len(explicitScopes) > 0 {
@@ -309,7 +318,7 @@ func (h *handlers) list(ctx cliapp.RunContext) error {
 		ResultsHeading: "Requests",
 		Results:        results,
 		RetrievalHints: []string{
-			"`pair approve <request-id> --confirm <word> --confirm <word> --confirm <word>` — approve a request",
+			"`pair approve <request-id> --preset inventory --confirm <word> --confirm <word> --confirm <word>` — approve a request",
 			"`pair list --all` — include already-decided requests",
 		},
 	})
@@ -336,6 +345,9 @@ func presetScopes(presets []*pairingv1.PermissionPreset, name string) ([]string,
 	names := make([]string, 0, len(presets))
 	for _, preset := range presets {
 		if strings.EqualFold(preset.GetName(), name) {
+			if len(preset.GetScopes()) == 0 || (strings.EqualFold(name, nodejoin.InventoryPreset) && !nodejoin.IsInventory(preset.GetScopes())) {
+				return nil, fmt.Errorf("Bridge returned an invalid %q preset. Check the permissions before approving", name)
+			}
 			return preset.GetScopes(), nil
 		}
 		names = append(names, preset.GetName())
@@ -370,7 +382,12 @@ func formatRequest(r *pairingv1.PairingRequest) string {
 		fmt.Fprintf(&b, "\n  capabilities: %s", strings.Join(caps, ", "))
 	}
 	if r.GetStatus() == pairingv1.PairingRequestStatus_PAIRING_REQUEST_STATUS_PENDING {
-		fmt.Fprintf(&b, "\n  approve: %s", nodejoin.ApprovalCommand(r.GetId(), r.GetConfirmationWords()))
+		if until := r.GetExpiresAt(); until.IsValid() {
+			fmt.Fprintf(&b, "\n  approve before: %s", until.AsTime().UTC().Format(time.RFC3339))
+		}
+		if command := nodejoin.ApprovalCommand(r.GetId(), r.GetConfirmationWords()); command != "" {
+			fmt.Fprintf(&b, "\n  approve: %s", command)
+		}
 	}
 	return b.String()
 }
@@ -383,6 +400,8 @@ func statusLabel(s pairingv1.PairingRequestStatus) string {
 		return "approved"
 	case pairingv1.PairingRequestStatus_PAIRING_REQUEST_STATUS_REJECTED:
 		return "rejected"
+	case pairingv1.PairingRequestStatus_PAIRING_REQUEST_STATUS_EXPIRED:
+		return "expired"
 	default:
 		return "unknown"
 	}

@@ -6,12 +6,12 @@ it must never hold.
 
 ## Storage overview
 
-Onboarding has **no database**. The record that matters is
-`~/.vrooli/state/vrooli/vrooli-onboarding/operator-state.json`. It is owned by
-`internal/operatorstate` in the control plane, and onboarding patches it through
-that service.
+The control plane owns `operator-state.json`. Onboarding patches named
+fields through its operator-state service. The [installation](../../api/internal/installation/settings.go)
+resolves the writable state directory for the current account. Check
+`LibraryService.GetOverview` for the selected location and its source.
 
-Next to it are five things of onboarding's own:
+Onboarding also maintains local state for the following purposes.
 
 - `house.json`: where each room stands, which world was chosen, and which new
   version of an app its owner said no to. Losing or damaging it costs the look
@@ -19,10 +19,10 @@ Next to it are five things of onboarding's own:
 - `first-jobs/`: one file per first job, with its lines of work, the tests before and
   after, and the changed files. Only this user can read it. Losing it loses the
   history and the undo button, never the project.
-- the journal of changes, one file per run. It is how a change is followed, how
-  a yes that was sent twice stays one change, and what "what changed lately"
-  reads. Writers of one file wait for each other, so no step is lost.
-
+- `apply-runs/` holds the journal, log and runner lock for each change.
+  The journal supports progress updates, history and recovery after a restart.
+- `apply-runner/` holds private, verified copies of the executable for
+  [detached changes](ARCHITECTURE.md#one-engine-for-every-change).
 - `keys-tried.json`: when a key was tried, what its provider said, and for which
   version of the key. Never a value. Losing it means that a key was not tried yet.
 - `computers/`: the last answer of each other computer, so a silent one can still

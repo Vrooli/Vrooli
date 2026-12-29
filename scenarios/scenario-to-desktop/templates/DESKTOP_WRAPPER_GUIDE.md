@@ -510,21 +510,16 @@ app.on('will-quit', () => {
 
 ### Deep Linking
 
-Allow opening app from custom URLs (e.g., `myapp://open/project/123`):
+For an app that owns links such as `myapp://open/project/123`, declare the
+scheme in the [package configuration](../docs/guides/desktop-integration.md#deep-links).
+Keep registration out of startup, including smoke tests. A second Vrooli app
+on the same account may already handle `vrooli://`. Sign-in uses a loopback
+callback. Check existing handlers before and after installing and opening
+the new app.
 
 ```typescript
 // main.ts
 const PROTOCOL = 'myapp';
-
-if (process.defaultApp) {
-  if (process.argv.length >= 2) {
-    app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [
-      path.resolve(process.argv[1])
-    ]);
-  }
-} else {
-  app.setAsDefaultProtocolClient(PROTOCOL);
-}
 
 // Handle the protocol on macOS
 app.on('open-url', (event, url) => {
@@ -757,34 +752,57 @@ const handleSave = async () => {
 
 ### Making Any Scenario Installable
 
-The desktop wrapper automatically makes the scenario installable:
+The [Electron package template](vanilla/package.json.template) selects assisted NSIS setup for Windows x64, a ZIP for the selected Mac architectures and an AppImage for Linux x64. Check the generated build configuration for target overrides before promising another format.
 
-1. **Windows**: Generates `.msi` installer with Start Menu integration
-2. **macOS**: Creates `.pkg` installer for drag-to-Applications flow
-3. **Linux**: Builds `.AppImage` and `.deb` packages
+#### Assisted Windows setup
 
-No additional code needed - electron-builder handles this based on `package.json`:
+Setup starts with the license for this build. On the English [account page](vanilla/scripts/installer.nsh), a new installation offers **Just for me** and **Everyone on this PC**. Review the selected account, destination, required space and administrator requirement before proceeding. **Change** opens the native directory picker. Electron Builder and NSIS retain the license decision, elevation, translated pages, installation and removal. Launch after setup is opt-in.
 
-```json
-{
-  "build": {
-    "appId": "com.vrooli.picker-wheel",
-    "productName": "Picker Wheel",
-    "win": {
-      "target": "nsis",
-      "icon": "assets/icon.ico"
-    },
-    "mac": {
-      "target": "dmg",
-      "icon": "assets/icon.icns"
-    },
-    "linux": {
-      "target": ["AppImage", "deb"],
-      "icon": "assets/icon.png"
-    }
-  }
-}
-```
+[One registered installation](vanilla/scripts/setup-scope.nsh) is supported for the app identity. Setup checks the current account and machine registrations before continuing, including command-line and silent requests, then checks again at the interactive installation boundary. A reinstall must use the registered scope and folder. A request that would change scope can cause the native installer to remove the other copy. Setup refuses that request, a move, conflicting registrations, or an incomplete installation record. Silent mode returns Windows error 1638 on a conflict. For a supported silent selection use the builder’s `/currentuser` or `/allusers` spelling. Never bypass a refusal by clearing keys or removing files. Preserve the existing app and ask an administrator to review both records.
+
+Compare the product key’s `InstallLocation` with the matching uninstall key’s `UninstallString` in the same registry hive. The uninstall key can omit `InstallLocation`. A command without a matching product folder still requires review, even when the command quotes the expected path and ends in `/allusers` or `/currentuser`. A missing folder value alone never establishes that the computer is clean.
+
+Give setup a dedicated empty folder. Setup checks the final folder before copying files. The native removal step owns the full contents of the registered folder, including any files added later. Keep documents outside it and back them up before updating. A valid registration must point to a non-root folder with the application and removal executables. Setup refuses missing or redirected entries. The build writes a [Unicode inventory](vanilla/storage/windows-inventory.ts) after executable editing. Setup records its digest and the generated uninstaller digest with the installation, then checks them before replacement. The inventory lists the packaged files, SHA-256 hashes and immediate folder counts. [NSIS verification](vanilla/scripts/setup-inventory.nsh) stops on unknown or missing files, changed content, extra directories, redirected paths and unreadable entries. It also runs inside a guarded previous uninstaller before native recursive removal. Keep the installer cache, user data and all runtime writes outside the installation folder.
+
+Installations predating this inventory are held for attended review, including a silent replacement. A matching folder and uninstall command do not identify the existing files. Do not create a record by enumerating the old folder or copying a record from another installation. A legacy transition needs an independently verified prior release and a preservation plan for any additional files. The checks prevent accidental removal. Publisher verification and authorization still belong to the release owner.
+
+[Removal](vanilla/scripts/setup-removal.nsh) checks the same registration and folder again at the removal boundary. The English review identifies the affected scope and folder, explains that the app folder will be removed and initially focuses Cancel. The assisted installer and uninstaller refuse `--delete-app-data`, including during a replacement. They leave app profiles intact. Removing the desktop app cannot serve as an account reset. The previous uninstaller still owns removal of a previous version. Windows may request administrator approval before the machine-wide removal review.
+
+Use a clean disposable guest to test the first current-user install if the source computer already has a machine-wide copy. The check can see the invoking account and machine. It does not enumerate other people’s profiles. The account’s installer cache, app data and authorization state can survive a shell replacement. Changing accounts on a machine with an existing machine-wide install does not isolate those installations.
+
+The [space check](vanilla/scripts/setup-space.nsh) groups the app, setup cache and temporary staging by volume, rounds up in MiB and adds a 16 MiB margin at each of the installation and staging destinations. When Windows cannot identify a mount, setup reuses a successful lookup of the same root if available. Otherwise it reserves for the largest possible overlap with a known volume. It stops if it cannot determine free space. A copy of setup stays in the installing account’s local app data even after a machine-wide installation. An old installer already occupies space. Setup shows its measured size when readable and reserves room for the new copy before any replacement. Allocation overhead, future app data and later downloads can require more space. Recovery can recheck the same location after freeing space. Changing the destination helps only if that moves enough work off the constrained volume.
+
+The [Windows packaging hook](vanilla/scripts/after-sign.cjs) stages the official elevation helper using the installed Electron Builder toolset. The builder would ordinarily add this file directly to the completed archive, after inventory creation. Setting `packElevateHelper` to false disables that later insertion. The hook retains the helper in the payload and applies the builder's configured signing policy once before measuring its bytes. It also verifies the completed unpacked folder. Keep native installer elevation separate from the updater helper. Neither implies that an update is authorized.
+
+The build keeps executable resource editing enabled for the icon and version. The template asks for executable signing when Windows signing is configured and enabled. Verify the resulting signatures and release policy separately before distribution.
+
+#### Verify replacement and recovery
+
+On Windows, the [inventory reader](vanilla/storage/windows-inventory.ts) distinguishes the downloaded NSIS artifact from the executable, installed payload and generated uninstaller. The approved release must supply the publisher and target binding, the [frozen file digest](../api/artifactcustody/windows_inventory.go), the exact installer identity and proof of compatible state. Electron must use `original-fs` when measuring the tree so that `app.asar` is one file. A local update marker or metadata in an unsigned download feed cannot authorize replacement.
+
+Automatic Windows updates are disabled. A production release owner and an attended native rehearsal of upgrade, interruption and recovery are still required. Before enabling updates, bind a fresh readback after readiness to the same release, predecessor, target, saved result and executable. The client reports the installer digest to the release owner only after that check. The shell has no provider for this authorization today.
+
+The [recovery session](vanilla/storage/update-session.ts) samples the release at relaunch and again after the window is ready. Both samples must refer to the same release, candidate, target, file inventory and saved work. The reopened result must match the original saved work. If the predecessor starts again, the shell checks its executable bytes before recording an interruption. This observation does not execute rollback or grant release authority. Fault tests should also cover a missing owner, an unreadable intent, a replaced intent and inventory changes between the two samples.
+
+A local applied receipt and remote confirmation are separate observations. The client keeps the local result and retries a release-bound report until Deployment Manager acknowledges that release in JSON with the matching release ID and an explicit acceptance. Empty success responses, redirects, declines and responses for other releases cannot clear a pending report. On a cold retry the shell measures again. Its opaque attempt ID derives from the original request nonce. It reuses the observation time only if the new request reproduces the stored digest for that attempt. Two accounts moving between the same releases have separate attempts. Test a lost reply by comparing both serialized messages and confirming an unrelated candidate is rejected.
+
+If a bundled app reaches service readiness but the first window fails to open by the startup deadline, a system dialog offers retry or close. A Windows graphics process failure during that same stall adds the option to open with basic graphics for one session. A graphics process restart that resolves on its own leaves the normal launch alone.
+
+When changing Electron Builder or NSIS, build a real installer. Check the license and both scopes, elevated handoff and cancellation, keyboard and scaling, long paths, low space on each affected volume, prior and conflicting registrations, signed replacement, recovery and removal. Test a scenario without custom assets too.
+
+#### Optional artwork
+
+The generation service reads these three independent files from `scenarios/<scenario>/ui/desktop/`. Keep them in scenario source. Each must be a regular file at most 2 MiB. Links and malformed files fail generation. Use the existing scenario icon pipeline for the app icon.
+
+| Name | Format | Placement |
+|---|---|---|
+| `splash.png` | 1040 × 480 RGB or RGBA PNG | Top of the launch window at 2×. Keep the focal point on the right. |
+| `installerHeader.bmp` | 150 × 57 uncompressed 24-bit Windows BMP | Header on native Windows installer pages |
+| `installerSidebar.bmp` | 164 × 314 uncompressed 24-bit Windows BMP | Sidebar on supported native Windows pages |
+
+The generator takes one snapshot, derives the splash layout and refreshes only those reserved artwork names in `assets/`. A successful generation records each staged file's digest under `artwork_sha256:<filename>` in the build artifacts. Compare these with the scenario inputs when qualifying a build.
+
+Remove a source file and regenerate to return to the shared design. Without custom artwork, launch uses the packaged icon and Windows uses the packager defaults. Keep text out of the images. Product title, startup status, error recovery and keyboard controls come from the shared template. Changes in a generated Electron directory can be overwritten. See [Onboarding](../../vrooli-onboarding/ui/desktop/) for an example.
 
 ## Troubleshooting
 

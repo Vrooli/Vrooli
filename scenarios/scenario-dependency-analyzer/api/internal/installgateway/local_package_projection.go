@@ -5,9 +5,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -135,6 +137,34 @@ func exportedPackageFiles(root string, exports json.RawMessage) (map[string][32]
 	if len(exports) == 0 || string(exports) == "null" {
 		return files, nil
 	}
+	add := func(target, file string) error {
+		real, err := filepath.EvalSymlinks(file)
+		if err != nil {
+			return fmt.Errorf("resolve export target %q: %w", target, err)
+		}
+		rel, err := filepath.Rel(root, real)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return fmt.Errorf("export target %q resolves outside its package", target)
+		}
+		key := filepath.ToSlash(rel)
+		if _, seen := files[key]; seen {
+			return nil
+		}
+		info, err := os.Stat(real)
+		if err != nil || !info.Mode().IsRegular() || info.Size() > 32<<20 {
+			return fmt.Errorf("export target %q is not a bounded regular file", target)
+		}
+		if info.Size() > maxExportVerificationBytes-total {
+			return fmt.Errorf("package export files exceed the bounded verification size")
+		}
+		data, err := os.ReadFile(real)
+		if err != nil {
+			return fmt.Errorf("read export target %q: %w", target, err)
+		}
+		files[key] = sha256.Sum256(data)
+		total += info.Size()
+		return nil
+	}
 	var visit func(json.RawMessage) error
 	visit = func(raw json.RawMessage) error {
 		var target string
@@ -147,43 +177,17 @@ func exportedPackageFiles(root string, exports json.RawMessage) (map[string][32]
 			if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") || path.IsAbs(clean) || relative == ".." || strings.HasPrefix(relative, "../") || strings.Contains(relative, "/../") || strings.HasSuffix(relative, "/..") || strings.Contains(relative, "\\") {
 				return fmt.Errorf("export target %q escapes its package", target)
 			}
-			pattern := filepath.Join(root, filepath.FromSlash(clean))
-			matches := []string{pattern}
-			if strings.ContainsAny(clean, "*?[") {
-				matches, err = filepath.Glob(pattern)
-				if err != nil {
-					return fmt.Errorf("resolve export target %q: %w", target, err)
-				}
+			matches, err := exportTargetFiles(root, clean)
+			if err != nil {
+				return fmt.Errorf("resolve export target %q: %w", target, err)
 			}
 			if len(matches) == 0 {
 				return fmt.Errorf("export target %q does not resolve", target)
 			}
 			for _, file := range matches {
-				real, err := filepath.EvalSymlinks(file)
-				if err != nil {
-					return fmt.Errorf("resolve export target %q: %w", target, err)
+				if err := add(target, file); err != nil {
+					return err
 				}
-				rel, err := filepath.Rel(root, real)
-				if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-					return fmt.Errorf("export target %q resolves outside its package", target)
-				}
-				info, err := os.Stat(real)
-				if err != nil || !info.Mode().IsRegular() || info.Size() > 32<<20 {
-					return fmt.Errorf("export target %q is not a bounded regular file", target)
-				}
-				key := filepath.ToSlash(rel)
-				if _, seen := files[key]; seen {
-					continue
-				}
-				if info.Size() > maxExportVerificationBytes-total {
-					return fmt.Errorf("package export files exceed the bounded verification size")
-				}
-				data, err := os.ReadFile(real)
-				if err != nil {
-					return fmt.Errorf("read export target %q: %w", target, err)
-				}
-				files[key] = sha256.Sum256(data)
-				total += info.Size()
 			}
 			return nil
 		}
@@ -213,7 +217,101 @@ func exportedPackageFiles(root string, exports json.RawMessage) (map[string][32]
 	if err := visit(exports); err != nil {
 		return nil, err
 	}
+	// An entry file often only passes on what other files hold. A change in one
+	// of those changes the package as much as a change in the entry.
+	queue := make([]string, 0, len(files))
+	for name := range files {
+		queue = append(queue, name)
+	}
+	for len(queue) > 0 {
+		name := queue[0]
+		queue = queue[1:]
+		imported, err := relativeImports(root, name)
+		if err != nil {
+			return nil, err
+		}
+		for _, next := range imported {
+			if _, seen := files[next]; seen {
+				continue
+			}
+			if err := add(name, filepath.Join(root, filepath.FromSlash(next))); err != nil {
+				return nil, err
+			}
+			queue = append(queue, next)
+		}
+	}
 	return files, nil
+}
+
+// exportTargetFiles lists the files one export target names. In a package's
+// exports `*` stands for any text, folder separators included, and no other
+// character is special.
+func exportTargetFiles(root, target string) ([]string, error) {
+	prefix, suffix, wildcard := strings.Cut(target, "*")
+	if !wildcard {
+		return []string{filepath.Join(root, filepath.FromSlash(target))}, nil
+	}
+	if strings.Contains(suffix, "*") {
+		return nil, fmt.Errorf("more than one * is not supported")
+	}
+	var matches []string
+	err := filepath.WalkDir(root, func(file string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			if entry.Name() == "node_modules" {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		rel, err := filepath.Rel(root, file)
+		if err != nil {
+			return err
+		}
+		name := filepath.ToSlash(rel)
+		if len(name) > len(prefix)+len(suffix) && strings.HasPrefix(name, prefix) && strings.HasSuffix(name, suffix) {
+			matches = append(matches, file)
+		}
+		return nil
+	})
+	return matches, err
+}
+
+var relativeImport = regexp.MustCompile(`(?:\bfrom|\bimport|\brequire)\s*\(?\s*["'](\.{1,2}/[^"'\n]+)["']`)
+
+// relativeImports lists the package files that one of its scripts loads by a
+// relative path. A path that names no file as written is left out: a comment
+// can look like an import, and only a bundler can say what it would become.
+func relativeImports(root, name string) ([]string, error) {
+	switch path.Ext(name) {
+	case ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".tsx", ".jsx":
+	default:
+		return nil, nil
+	}
+	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+	if err != nil {
+		return nil, fmt.Errorf("read package file %s: %w", name, err)
+	}
+	var found []string
+	for _, match := range relativeImport.FindAllSubmatch(data, -1) {
+		next := path.Join(path.Dir(name), string(match[1]))
+		if next == ".." || strings.HasPrefix(next, "../") {
+			continue
+		}
+		candidates := []string{next}
+		// A declaration names the script it describes.
+		if stem, isDeclaration := strings.CutSuffix(next, ".js"); isDeclaration && strings.HasSuffix(name, ".d.ts") {
+			candidates = append(candidates, stem+".d.ts")
+		}
+		for _, candidate := range candidates {
+			info, err := os.Stat(filepath.Join(root, filepath.FromSlash(candidate)))
+			if err == nil && info.Mode().IsRegular() {
+				found = append(found, candidate)
+			}
+		}
+	}
+	return found, nil
 }
 
 func verifyLocalPackageProjection(projection *localPackageProjection, surfaceRoot string) error {

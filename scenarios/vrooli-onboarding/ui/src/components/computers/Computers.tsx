@@ -1,6 +1,7 @@
 import type { ComputerCard, Phone } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
 import { LOCAL } from "../../api/answer";
 import { useComputers, useKnocks, useTravel } from "../../hooks/useComputers";
+import { useMayChangeHere } from "../../hooks/useLibrary";
 import { useScene } from "../../hooks/usePicture";
 import { t } from "../../i18n";
 import { isAsleep, isHereCard, noteOf, sideOf } from "../../lib/computers";
@@ -13,10 +14,11 @@ import { Loaded, Note, Title, Words } from "../pieces/words";
 /** Every computer, and the way into each. */
 export function Computers() {
   useScene({ view: { at: "street" } });
+  const mayChange = useMayChangeHere();
   return (
     <>
       <Title>{t("computers.title")}</Title>
-      <Knocks />
+      {mayChange ? <Knocks /> : null}
       <Loaded query={useComputers()} inside>
         {({ computers, unavailable, costsUnknown, phones }) => {
           const alone = computers.filter((card) => !card.group);
@@ -34,11 +36,11 @@ export function Computers() {
           );
         }}
       </Loaded>
-      <div className="acts stick">
+      {mayChange ? <div className="acts">
         <Go to="/computers/new" target={LOCAL} className="mainlink">{t("computers.add")}</Go>
         <Go to="/computers/bring" target={LOCAL} className="chiplink">{t("title.bring")}</Go>
         <Go to="/rules/copy" target={LOCAL} className="chiplink">{t("title.copy")}</Go>
-      </div>
+      </div> : null}
     </>
   );
 }

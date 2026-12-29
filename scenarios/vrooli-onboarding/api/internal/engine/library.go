@@ -14,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/vrooli/internal/operatorstate"
+	"github.com/vrooli/vrooli/packages/proto/contracts/applibrary"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	applydomain "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/apply"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/doors"
@@ -63,7 +64,8 @@ func (c Changes) PlanChange(ctx context.Context, wishes []*libraryv1.Wish) (*lib
 	}
 	answer := &libraryv1.PlanChangeResponse{
 		Computer: c.library.ThisComputer(), PlanId: id, PlanDigest: plan.Digest, Revision: plan.Revision, ExpiresAt: timestamppb.New(expires),
-		Blockers: plan.Blockers, Warnings: plan.Warnings, Lifts: plan.Lifts,
+		Blockers: plan.Blockers, Warnings: plan.Warnings, Lifts: plan.Lifts, Desktop: c.library.Files != nil && c.library.Files.Bundled,
+		BlockedSpace: plan.BlockedSpace,
 	}
 	for _, step := range plan.Steps {
 		answer.Changes = append(answer.Changes, step.Change)
@@ -118,16 +120,7 @@ func (Changes) PageOf(id string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	packed := make([]json.RawMessage, 0, len(wishes))
-	for _, wish := range wishes {
-		data, err := protojson.Marshal(wish)
-		if err != nil {
-			return "", false
-		}
-		packed = append(packed, data)
-	}
-	data, err := json.Marshal(packed)
-	return "/plan?wishes=" + base64.RawURLEncoding.EncodeToString(data), err == nil
+	return applibrary.ReviewPage(wishes)
 }
 
 // ApplyChange is the yes to one exact plan. The digest covers every sentence the
@@ -146,7 +139,7 @@ func (c Changes) ApplyChange(ctx context.Context, request *libraryv1.ApplyChange
 		if _, busy := runningApply(earlier, localTarget); busy {
 			return applyRun{}, errChangeBusy
 		}
-		if !installation.Now().Before(expires) {
+		if now := installation.Now(); !now.Before(expires) || expires.After(now.Add(libraryPlanTTL)) {
 			return applyRun{}, errPlanMoved
 		}
 		plan, err := c.planner.Plan(ctx, wishes)
@@ -209,7 +202,7 @@ func (c Changes) GetChange(ctx context.Context, id string) (*libraryv1.GetChange
 	if err != nil {
 		return nil, err
 	}
-	answer := &libraryv1.GetChangeResponse{Computer: c.library.ThisComputer(), ChangeId: run.ID, Finished: run.Status.Terminal(), StartedAt: readTime(run.StartedAt), FinishedAt: readTime(run.CompletedAt), Steps: steps}
+	answer := &libraryv1.GetChangeResponse{Computer: c.library.ThisComputer(), Desktop: c.library.Files != nil && c.library.Files.Bundled, ChangeId: run.ID, Finished: run.Status.Terminal(), StartedAt: readTime(run.StartedAt), FinishedAt: readTime(run.CompletedAt), Steps: steps}
 	if answer.Finished {
 		c.library.Forget()
 		if answer.Undo, err = undoOf(run); err != nil {

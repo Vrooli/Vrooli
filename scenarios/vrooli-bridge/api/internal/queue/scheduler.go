@@ -2,6 +2,7 @@ package queue
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"sync"
 	"time"
@@ -91,6 +92,11 @@ func (s *Scheduler) load(ctx context.Context) error {
 	defer s.mu.Unlock()
 	for _, entry := range entries {
 		if entry.State == StateQueued {
+			if entry.Job.immediateOnly() {
+				// Only the initiating request may submit a reviewed job.
+				// Boot reconciliation owns any interrupted reservation.
+				continue
+			}
 			s.queued[entry.Job.NodeID] = append(s.queued[entry.Job.NodeID], Entry{
 				Job: entry.Job, State: StateQueued, EnqueuedAt: entry.EnqueuedAt,
 			})
@@ -113,6 +119,9 @@ func (s *Scheduler) load(ctx context.Context) error {
 // genuine pusher error is returned verbatim.
 func (s *Scheduler) Submit(ctx context.Context, job Job) (Outcome, int, error) {
 	if available, ok := s.pusher.(Availability); ok && !available.IsAvailable(job.NodeID) {
+		if job.immediateOnly() {
+			return OutcomePushed, 0, nil
+		}
 		entry := s.queuedEntry(job)
 		s.mu.Lock()
 		s.queued[job.NodeID] = append(s.queued[job.NodeID], entry)
@@ -133,6 +142,30 @@ func (s *Scheduler) Submit(ctx context.Context, job Job) (Outcome, int, error) {
 		entry := s.runningEntry(job)
 		s.ensureRunning(job.NodeID)[job.RunID] = entry
 		s.mu.Unlock()
+
+		if !job.CaseDeadline.IsZero() {
+			// Reserve the one attempt durably BEFORE handing the frame to
+			// the channel. A crash after this write cannot justify a replay.
+			now := s.clock.Now().UTC()
+			if s.store == nil || ctx.Err() != nil || now.Add(time.Duration(job.TimeoutSeconds)*time.Second).After(job.CaseDeadline) {
+				s.Remove(job.NodeID, job.RunID)
+				return OutcomePushed, 0, nil
+			}
+			if err := s.store.MarkPushed(ctx, job.RunID, now, now.Add(s.deliveryLease)); err != nil {
+				s.Remove(job.NodeID, job.RunID)
+				return OutcomePushed, 0, err
+			}
+			delivered, err := s.pusher.Push(ctx, job)
+			if delivered == 0 && (err == nil || errors.Is(err, ErrDeliveryRefused)) {
+				// A definitive refusal happened before any transport effect.
+				// Do not send an abort for an assignment nobody received.
+				if persist := s.store.MarkFailedDelivery(ctx, job.RunID, "case delivery refused before send", now); persist != nil {
+					return OutcomePushed, 0, errors.Join(err, persist)
+				}
+				s.Remove(job.NodeID, job.RunID)
+			}
+			return OutcomePushed, delivered, err
+		}
 
 		delivered, err := s.pusher.Push(ctx, job)
 		if err != nil || delivered == 0 {
@@ -155,7 +188,11 @@ func (s *Scheduler) Submit(ctx context.Context, job Job) (Outcome, int, error) {
 		return OutcomePushed, delivered, nil
 	}
 
-	// The node is at its bound: queue the job in FIFO order.
+	// Live-only work cannot wait for another job to finish.
+	if job.immediateOnly() {
+		s.mu.Unlock()
+		return OutcomePushed, 0, nil
+	}
 	entry := s.queuedEntry(job)
 	s.queued[job.NodeID] = append(s.queued[job.NodeID], entry)
 	s.mu.Unlock()
@@ -175,6 +212,32 @@ func (s *Scheduler) Promote(ctx context.Context, nodeID string) {
 	s.promote(ctx, nodeID)
 }
 
+// RevokeNode detaches unissued work before requesting stops. The runs
+// service can confirm cancellation of a queued job locally. Running work
+// keeps its slot until terminal evidence arrives. The controller cannot
+// infer termination from a revoked key or a disconnected channel.
+func (s *Scheduler) RevokeNode(ctx context.Context, nodeID string) error {
+	s.mu.Lock()
+	waiting := s.queued[nodeID]
+	delete(s.queued, nodeID)
+	ids := make([]string, 0, len(waiting)+len(s.running[nodeID]))
+	for _, entry := range waiting {
+		ids = append(ids, entry.Job.RunID)
+	}
+	for id := range s.running[nodeID] {
+		ids = append(ids, id)
+	}
+	s.mu.Unlock()
+
+	var errs []error
+	for _, id := range ids {
+		if err := s.aborter.Abort(ctx, id, "node revoked"); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
 // Complete frees the slot a (now-terminal) run held on its node and promotes the
 // next queued job(s) until the bound is met or the queue is empty. It is
 // idempotent: calling it for a run the scheduler does not track simply drains
@@ -192,6 +255,9 @@ func (s *Scheduler) Complete(ctx context.Context, nodeID, runID string) {
 // Requeue returns a delivery attempt to FIFO waiting state after its lease
 // expires without aborting the durable run.
 func (s *Scheduler) Requeue(ctx context.Context, job Job) error {
+	if job.immediateOnly() {
+		return errors.New("cannot requeue a reviewed case, device lease or ephemeral grant")
+	}
 	s.mu.Lock()
 	s.removeLocked(job.NodeID, job.RunID)
 	entry := s.queuedEntry(job)
@@ -217,8 +283,11 @@ func (s *Scheduler) Remove(nodeID, runID string) {
 }
 
 func (s *Scheduler) promote(ctx context.Context, nodeID string) {
+	if available, ok := s.pusher.(Availability); ok && !available.IsAvailable(nodeID) {
+		return
+	}
 	s.mu.Lock()
-	if s.promoting[nodeID] {
+	if s.promoting[nodeID] || len(s.queued[nodeID]) == 0 {
 		s.mu.Unlock()
 		return
 	}
@@ -243,7 +312,19 @@ func (s *Scheduler) promote(ctx context.Context, nodeID string) {
 		s.ensureRunning(nodeID)[next.Job.RunID] = next
 		s.mu.Unlock()
 
-		delivered, err := s.pusher.Push(ctx, next.Job)
+		var delivered int
+		var err error
+		if next.Job.immediateOnly() || next.Job.expired(next.EnqueuedAt, next.StartedAt, 0) {
+			err = ErrDeliveryRefused
+		} else {
+			delivered, err = s.pusher.Push(ctx, next.Job)
+		}
+		if errors.Is(err, ErrDeliveryRefused) && s.store != nil {
+			s.Remove(nodeID, next.Job.RunID)
+			if e := s.store.MarkFailedDelivery(ctx, next.Job.RunID, "authorization changed or queue deadline elapsed", s.clock.Now().UTC()); e == nil {
+				continue
+			}
+		}
 		if err != nil || delivered == 0 {
 			// The node is unreachable: free the slot and abort the run after the
 			// drain completes (so the abort's terminal hook is a no-op while we

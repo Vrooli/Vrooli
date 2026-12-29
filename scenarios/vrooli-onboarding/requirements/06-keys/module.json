@@ -1,6 +1,6 @@
 {
   "_metadata": {
-    "description": "A key goes from a person to the key store and is never in an answer, a log, an address or a file.",
+    "description": "The key store holds the value. Only a verified person may choose to see a stored key, one at a time.",
     "module": "onboarding.keys",
     "schema_version": "1.0.0"
   },
@@ -11,7 +11,7 @@
       "status": "in_progress",
       "prd_ref": "OT-P0-013",
       "category": "keys",
-      "description": "Compositional claim for the credential domain. The relay boundary is correct today; the guidance half and the negative disclosure assertions are outstanding.",
+      "description": "The person sees which key is needed, where to get it and which apps will use it. The authority receives the value. Normal responses carry only metadata.",
       "children": [
         "ONB-CRED-RELAY",
         "ONB-CRED-NO-DISCLOSURE",
@@ -23,14 +23,14 @@
           "ref": "api/internal/server/credentials_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Relay half proven; disclosure and guidance halves covered by companion evidence."
+          "notes": "TestCredentialProvisionUsesMetadataOnlyResponse checks the authority’s input and an opaque version in the reply. TestCredentialDoctorRelaysMetadataOnly checks how the person obtains the key."
         }
       ],
       "depends_on": []
     },
     {
       "id": "ONB-CRED-RELAY",
-      "title": "When a credential value is submitted, the API shall relay it to the credential authority and shall return only the logical identity and field.",
+      "title": "When a person submits a key, the API shall send it to the credential authority and return only identifying metadata and the opaque version.",
       "status": "in_progress",
       "prd_ref": "OT-P0-013",
       "category": "keys",
@@ -41,7 +41,7 @@
           "ref": "api/internal/server/credentials_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Asserts the response body carries no value and a rejected authority yields a service-unavailable state."
+          "notes": "TestCredentialProvisionUsesMetadataOnlyResponse checks the relay and version. TestCredentialProvisionRejectsMissingValue rejects a missing value."
         }
       ],
       "depends_on": []
@@ -52,7 +52,7 @@
       "status": "in_progress",
       "prd_ref": "OT-P0-013",
       "category": "keys",
-      "description": "The implementation is correct by construction, but only the response-body half is asserted. The target adds explicit negative assertions across every egress the value could reach, so a later refactor that starts logging the request body fails a test. This boundary governs provision, list, and diagnose responses and every log, URL, and operator-state egress; the single value-returning action is RevealCredential, which is separately gated, explicitly confirmed, audited without the value, and covered by ONB-CRED-UI-REVEAL.",
+      "description": "Provisioning, listing and diagnosis must keep the submitted value private. ONB-CRED-UI-REVEAL separately governs a verified person’s explicit request to show one stored value.",
       "validation": [
         {
           "type": "test",
@@ -66,10 +66,56 @@
           "ref": "api/internal/server/credentials_disclosure_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Evidence: captures logs, the request line, and the written operator-state document, and asserts none contains the submitted value."
+          "notes": "TestCredentialProvisionDoesNotDiscloseValue checks the submitted value at the authority and its absence from the response body. The test does not inspect server logs or operator state."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/flows/keys.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The paste-and-save flow checks inputs, page markup, address, history and browser storage for the submitted value after saving."
         }
       ],
       "depends_on": []
+    },
+    {
+      "id": "ONB-CRED-DESCRIPTOR-COMPLETE",
+      "title": "For each key a person must supply, the system shall retain the declared instructions, source and consumers while keeping automatically derived fields out of the questions.",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-013",
+      "category": "keys",
+      "description": "Apps can share a key. A required use takes precedence, both apps remain recorded, and a stored key needs separate evidence before it can be called verified.",
+      "depends_on": [],
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/server/credentials_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestCredentialDoctorRelaysMetadataOnly checks the declared source address, placeholder and provisioning type."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/keystore/status_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestCredentialReadinessInventoryMergesSharedAddressProvenance keeps both consumers and the required flag. TestCredentialReadinessCarriesProvisioningMetadataGenerically preserves the origin of a derived field."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/keys/keys_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestOnlyKeysAPersonBringsAreListed counts managed keys separately and reports a locked store."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/checkup/verdict_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestAssessCompletionIgnoresDerivedCredentials keeps a required field that Vrooli generates out of the questions."
+        }
+      ]
     },
     {
       "id": "ONB-CRED-DIAGNOSIS",
@@ -81,10 +127,10 @@
       "validation": [
         {
           "type": "test",
-          "ref": "api/internal/checkup/checkup_test.go",
+          "ref": "api/internal/keystore/status_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Asserts an unreachable authority yields an unsupported status with diagnosis text rather than an unconfigured status."
+          "notes": "TestCredentialReadinessPreservesUnavailableProviderStateAndSafeDetail distinguishes a locked provider from an absent one and calls for a retry."
         }
       ],
       "depends_on": []
@@ -95,14 +141,21 @@
       "status": "in_progress",
       "prd_ref": "OT-P0-013",
       "category": "keys",
-      "description": "A credential nothing declares is a credential no backup captures. The report treats an uncovered configured credential as a durable risk, not as a passing state.",
+      "description": "Report keys outside the recovery copy separately from required keys that are missing. Gaps unrelated to this selection stay visible.",
       "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/keystore/status_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "TestRecoveryReadinessCarriesEscrowClassesAndRootCopyIssues preserves uncovered addresses, required gaps and problems with the saved copy."
+        },
         {
           "type": "test",
           "ref": "api/internal/checkup/checkup_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Asserts the recovery block reports uncovered entries and an absent receipt."
+          "notes": "TestV2ReadinessElevatesRequiredAbsentRecoveryToMissing reports the required address. TestV2ReadinessKeepsUnrelatedGlobalRecoveryVisibleWithoutDowngradingStatus leaves unrelated gaps visible."
         }
       ],
       "depends_on": []
@@ -113,14 +166,14 @@
       "status": "in_progress",
       "prd_ref": "OT-P0-013",
       "category": "keys",
-      "description": "Every native store needs a logged-in desktop session, so a VPS, a CI runner, or a headless bundle host has none. This is the default condition for remote onboarding, not an edge case, and the system must lead with the fix rather than report a failure.",
+      "description": "If the credential authority reports that the computer has no store, give its initialization instruction. A locked existing store needs a different remedy.",
       "validation": [
         {
           "type": "test",
-          "ref": "api/internal/keystore/status_test.go",
+          "ref": "api/internal/keystore/fallback_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Evidence: a no-session backend yields the store-init remediation rather than a generic unsupported state."
+          "notes": "TestCredentialStatusNamesAnUnusableStoreInsteadOfTheTransport preserves the authority’s instruction to run vrooli credentials store init."
         }
       ],
       "depends_on": []
@@ -138,7 +191,7 @@
           "ref": "api/internal/server/project_scope_test.go",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Asserts the project descriptors reach GET /api/v2/credentials and GET /api/v2/readiness with owner project and their declared label, description, and required flag, and that bundle mode inherits none of them."
+          "notes": "TestV2CredentialsIncludeProjectScope checks the owner, label, description, source address and optional status in GetReadiness. TestBundleModeExcludesProjectScopeCredentials verifies that a bundle inherits no project key."
         },
         {
           "type": "test",
@@ -189,6 +242,13 @@
           "phase": "unit",
           "status": "implemented",
           "notes": "Asserts RevealCredential is classified as the sensitive-reveal effect, not a plain read or mutation."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/flows/keys.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The single-key tests require confirmation, allow cancelling, hide a shown value when the window is hidden and disable the controls for a read-only visitor."
         }
       ],
       "depends_on": []

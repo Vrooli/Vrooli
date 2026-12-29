@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "vrooli-onboarding",
   "generator": "v1.0.0",
-  "manifest_hash": "a789185863b7ab0e467b7113f501e28d1c1dfcf4ba6071e6e7399fd7f44915a1",
+  "manifest_hash": "a44d8cc420b4be934019f3135a0691a4b0b997bf3b647793dc8c13c09c786058",
   "commands": [
     {
       "path": "account show",

@@ -29,8 +29,8 @@ func (c Checks) all() int { return c.Passed + c.Failed }
 
 var colours = regexp.MustCompile("\x1b\\[[0-9;]*[A-Za-z]")
 
-// count reads the result. A run that ended badly has at least one failure, also
-// when its output names none: nothing is called good that did not end well.
+// count reads the result. A successful command can still have run no tests.
+// A failed command without a reported failure is not a test count either.
 func (k toolkit) count(said Said) Checks {
 	output := colours.ReplaceAllString(said.Output, "")
 	var checks Checks
@@ -46,12 +46,8 @@ func (k toolkit) count(said Said) Checks {
 			}
 		}
 	}
-	bad := said.ExitCode != 0 || said.TimedOut
-	switch {
-	case bad && checks.Failed == 0:
-		checks.Failed, checks.Counted = 1, false
-	case !bad && checks.all() == 0:
-		checks.Passed, checks.Counted = 1, false
+	if checks.all() == 0 || said.TimedOut || said.ExitCode != 0 && checks.Failed == 0 {
+		checks.Counted = false
 	}
 	return checks
 }

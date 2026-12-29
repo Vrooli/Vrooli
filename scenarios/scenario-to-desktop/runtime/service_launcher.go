@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/assets"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/deps"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/infra"
@@ -163,12 +164,12 @@ func (s *Supervisor) launchOneService(ctx context.Context, svc manifest.Service)
 		return
 	}
 	if err := s.healthChecker.WaitForDependencies(ctx, &svc); err != nil {
-		s.setStatus(svc.ID, ServiceStatus{Message: err.Error()})
+		s.setStatus(svc.ID, ServiceStatus{Message: err.Error(), StartupFailure: preflight.StartupExitCode(err)})
 		_ = s.recordTelemetry("service_blocked", map[string]interface{}{"service_id": svc.ID, "reason": err.Error()})
 		return
 	}
 	if err := s.startService(ctx, svc); err != nil {
-		s.setStatus(svc.ID, ServiceStatus{Message: err.Error()})
+		s.setStatus(svc.ID, ServiceStatus{Message: err.Error(), StartupFailure: preflight.StartupExitCode(err)})
 		_ = s.recordTelemetry("service_start_failed", map[string]interface{}{"service_id": svc.ID, "error": err.Error()})
 	}
 }
@@ -384,10 +385,9 @@ func (s *Supervisor) monitorReadiness(ctx context.Context, svc manifest.Service,
 	go func() {
 		defer s.wg.Done()
 		if err := checker.WaitForReadiness(ctx, svcID); err != nil {
-			if s.getProc(svcID) != process {
+			if !s.setProcessStatus(svcID, process, ServiceStatus{Ready: false, Message: err.Error()}) {
 				return
 			}
-			s.setStatus(svcID, ServiceStatus{Ready: false, Message: err.Error()})
 			fields := map[string]interface{}{"service_id": svcID, "error": err.Error()}
 			for k, v := range extraFields {
 				fields[k] = v
@@ -395,10 +395,9 @@ func (s *Supervisor) monitorReadiness(ctx context.Context, svc manifest.Service,
 			_ = s.recordTelemetry("service_not_ready", fields)
 			return
 		}
-		if s.getProc(svcID) != process {
+		if !s.setProcessStatus(svcID, process, ServiceStatus{Ready: true, Message: "ready"}) {
 			return
 		}
-		s.setStatus(svcID, ServiceStatus{Ready: true, Message: "ready"})
 		fields := map[string]interface{}{"service_id": svcID}
 		for k, v := range extraFields {
 			fields[k] = v
@@ -418,9 +417,14 @@ func (s *Supervisor) monitorExit(svcProc *serviceProcess, proc Process) {
 		if err != nil {
 			msg = err.Error()
 		}
-		if s.getProc(svcProc.service.ID) == svcProc {
-			s.setStatus(svcProc.service.ID, ServiceStatus{Ready: false, Message: msg, ExitCode: code})
+		failure := 1
+		if svcProc.service.Type == "api-binary" && code != nil {
+			switch *code {
+			case preflight.StartupStorageFull, preflight.StartupAccessDenied:
+				failure = *code
+			}
 		}
+		s.setProcessStatus(svcProc.service.ID, svcProc, ServiceStatus{Message: msg, ExitCode: code, StartupFailure: failure})
 		_ = s.recordTelemetry("service_exit", map[string]interface{}{
 			"service_id": svcProc.service.ID,
 			"exit_code":  code,
@@ -548,8 +552,12 @@ func (s *Supervisor) buildUIHandler(svc manifest.Service, serveRoot string) http
 		healthPath = "/health"
 	}
 
-	apiProxy := s.buildAPIProxy(svc)
-	privateRenderer := s.privateRenderer(svc)
+	return desktopUIHandler(serveRoot, healthPath, s.buildAPIProxy(svc), s.privateRenderer(svc))
+}
+
+// Installed applications and the original bundle share one static asset,
+// SPA navigation and API dispatch policy.
+func desktopUIHandler(serveRoot, healthPath string, apiProxy *httputil.ReverseProxy, privateRenderer http.Handler) http.Handler {
 	fileServer := http.FileServer(http.Dir(serveRoot))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

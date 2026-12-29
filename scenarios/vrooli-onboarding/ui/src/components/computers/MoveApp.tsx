@@ -13,6 +13,7 @@ import { few, phrases, sentence } from "../../lib/words";
 import { Steps } from "../change/Steps";
 import { Act, Go, Slot } from "../pieces/controls";
 import { Back, Facts, Loaded, Note, Title } from "../pieces/words";
+import { isRecord } from "../../lib/values";
 
 /** What the page of the move needs to name it. */
 interface Moving {
@@ -21,6 +22,9 @@ interface Moving {
   to: string;
   computer: string;
 }
+
+const isMove = (data: unknown): data is Moving =>
+  isRecord(data) && typeof data.appId === "string" && typeof data.app === "string" && typeof data.to === "string" && typeof data.computer === "string";
 
 /** An app goes to another computer. The old one stays until the new one has answered. */
 export function MoveApp({ appId }: { appId: string }) {
@@ -33,14 +37,14 @@ export function MoveApp({ appId }: { appId: string }) {
   const query = usePlanMove(appId, target, to?.target ?? "");
   const { off, during } = useComputerWork();
   // The same press twice is one move.
-  const key = useRef(crypto.randomUUID());
+  const key = useRef<string>();
   useScene({ view: { at: "street" } });
   if (!to) return <><Back to={pathOf(appId)}>{name || t("act.back")}</Back><Title sub={t("move.nowhereHint")}>{t("move.nowhere")}</Title></>;
   const plan = query.data;
   return (
     <>
       <Back to={pathOf(appId)}>{name || t("act.back")}</Back>
-      <Title long>{t("move.title", { name })}{" "}<span className="keep"><Slot question={t("move.where")} value={to.target} options={places.map((card) => ({ id: card.target, name: card.name }))} onChoose={setChosen} />.</span></Title>
+      <Title long>{t("move.title", { name })}{" "}<span className="keep"><Slot question={t("move.where")} value={to.target} options={places.map((card) => ({ id: card.target, name: card.name }))} onChoose={(next) => { key.current = undefined; setChosen(next); }} />.</span></Title>
       <Loaded query={query} inside>
         {({ goesAlong, missingThere, keysAlong, blockers, warnings }) => (
           <>
@@ -53,8 +57,8 @@ export function MoveApp({ appId }: { appId: string }) {
       <div className="acts">
         <Act look="main" disabled={off || !plan || plan.blockers.length > 0} onPress={() => {
           if (!plan) return;
-          void during((api) => api.startMove(plan, key.current)).then((moveId) => {
-            key.current = crypto.randomUUID();
+          void during((api) => api.startMove(plan, key.current ??= crypto.randomUUID())).then((moveId) => {
+            key.current = undefined;
             if (moveId) go(`/moves/${encodeURIComponent(moveId)}`, { data: { appId, app: name, to: to.target, computer: to.name } satisfies Moving });
             else void query.refetch();
           });
@@ -70,7 +74,8 @@ const rowOf = ({ change, state }: Step): SubjectProgress => ({ id: change?.id ??
 
 /** The room flies over once, and the words say how far the app itself is. */
 export function MoveScreen({ id }: { id: string }) {
-  const moving = useHere().data as Moving | undefined;
+  const { data } = useHere();
+  const moving = isMove(data) ? data : undefined;
   const { world } = usePicture();
   const query = useMove(id);
   const flown = useRef(false);

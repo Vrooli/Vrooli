@@ -142,14 +142,14 @@ func TestHomeProcess(t *testing.T) {
 	transfers := artifactsH.NewFolderService(db, clk.Now, registry, pairingRepo, hub, keypair, filepath.Join(dir, "folder-transfers"), logger)
 	transfers.Start(context.Background(), 5*time.Second)
 	hub.SetOnlineHook(transfers.NodeOnline)
-	artifacts, _, _, _ := artifactsH.Module(db, clk, registry, nil, verifier, logger, artifactsH.NewArtifactPlacementPusher(hub, keypair), transfers)
+	artifacts, _, _, _ := artifactsH.Module(db, clk, registry, nil, verifier, logger, artifactsH.NewArtifactPlacementPusher(hub, keypair), transfers, nil)
 	credentials := credentialgrantH.NewHandler(credentialgrantH.ModuleDeps{
 		Service:  internalcredentialgrant.NewService(internalcredentialgrant.NewSQLiteRepository(db, clk.Now), registryNodeKindResolver{svc: registry}, clk.Now),
 		Presence: hub, Signer: keypair, SealingPublicKey: pairing.SealingPublicKey, NodeVerifier: verifier, Logger: logger,
 	})
 	srv := server.New(server.Deps{Clock: clk, Logger: log.New(io.Discard, "", 0)}, credentialgrantH.Module(credentials),
 		channelH.Module(hub, nodes, verifier, logger), artifacts,
-		pairingH.Module(pairing, keypair.PublicKeyBase64(), "", nil, verifier, logger))
+		pairingH.Module(pairing, keypair, "", nil, verifier, logger))
 	listener, err := net.Listen("tcp", os.Getenv(homeProcessAddr))
 	require.NoError(t, err)
 	fmt.Println(os.Getpid())

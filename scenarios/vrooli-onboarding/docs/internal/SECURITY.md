@@ -7,8 +7,9 @@
 | The person at this computer. No sign-in | yes | yes |
 | The owner through their own address, where Cloudflare Access says who they are | yes | yes |
 | The person at the first computer, on a computer that joined it | yes | yes, unless somebody set a limit on purpose |
-| An agent that Vrooli started, or anybody who says that they are one | yes | no, also with a person's session |
-| Everybody else: a phone at home, a website that points at this computer, a guest | yes, at this computer only | no. The answer says where to go on |
+| An agent that Vrooli started | yes | no, also with a person's session |
+| A phone at home or a verified guest through the tunnel | yes, at this computer only | no. The answer says where to go on |
+| A website that points its name at this computer or a visitor without proof through the tunnel | no | no |
 
 - A yes belongs to one plan. It names the plan and the digest of everything that
   was read. When something moved, nothing happens.
@@ -22,9 +23,8 @@
 
 Whoever opens the page or runs a command here is, and is never asked to sign in. The
 page server and a tunnel run here too, so every request seems to come from here. Only
-`authn.FromThisComputer` decides: each address and name that the request carries has
-to be this computer. So has the page that asks (`Origin`), because any website can
-post to an address of this computer. `api/internal/signin` has no rule of its own.
+`authn.FromThisComputer` grants local authority. The connection, the addresses
+carried by the request and the page that asks (`Origin`) must all be local.
 
 A request from elsewhere is not a failed proof, it is none. The owner's identity
 from Cloudflare Access is asked next. Tunnel Manager says which address is theirs,
@@ -35,7 +35,30 @@ A request may come through several page servers, for example through Portal. Eac
 them passes on the first name that is not this computer's
 ([Who is asking](../../../../packages/api-base/SECURITY.md#who-is-asking)).
 
+### Who can see the lists
+
+The API verifies the caller first. Without proof it checks `Host`, every
+`X-Forwarded-Host` and any `Origin` before answering. Browsers can leave out
+`Origin` on a read. A website can point its name at this computer, so the API
+never looks up a name to decide whether it belongs here.
+
+Home addresses include loopback, private and link-local IP addresses,
+`localhost`, the computer's name and its `.local` name. If Portal uses a custom
+home name, set the same `PORTAL_HOME_HOST` for Onboarding. Only that exact name
+counts. At any other address the caller needs verified proof, even to see this
+computer's list. Health probes and the sign-in request can reach the API before
+sign-in. The check is in `api/internal/signin/address.go`.
+
 ### Another computer
+
+[Setup and approval](../concepts/INTEGRATIONS.md#connecting-another-computer)
+are separate. `CreateInvite` requires a matching release receipt and a code-free
+Bridge command for that tag, a minimal installation and a local look-only
+limit. The invitation contains no enrollment secret. A person must explicitly
+choose a level on approval. Onboarding checks the actual inventory scopes
+before setup and again when approving Look only. It refuses an empty or
+broader grant. An incomplete word comparison blocks approval, while refusal
+remains possible.
 
 Bridge signs for this computer there, so nobody gets that far whom this computer
 does not know (`authz.RequireSomebody`). The person here, the owner and an agent that

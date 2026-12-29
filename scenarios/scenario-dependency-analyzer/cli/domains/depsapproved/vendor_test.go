@@ -95,3 +95,16 @@ func TestPreserveVendorTreesRestoresNonGoInputs(t *testing.T) {
 		t.Fatalf("restored input = %q", data)
 	}
 }
+
+// Bootstrap repairs the offline build inputs before the API can start.
+func TestVendorRunsWithoutAnAPI(t *testing.T) {
+	for _, command := range RegisterInstall(nil).Subcommands {
+		if command.Name == "vendor" {
+			if command.NeedsAPIOverride == nil || *command.NeedsAPIOverride {
+				t.Fatal("refreshing a vendored module must not require a running API")
+			}
+			return
+		}
+	}
+	t.Fatal("deps vendor is missing")
+}

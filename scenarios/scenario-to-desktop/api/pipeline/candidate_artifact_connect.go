@@ -44,7 +44,7 @@ func (s *ConnectService) MaterializeCandidateArtifact(ctx context.Context, req *
 		CandidateCommit: value.GetCandidateCommit(), Targets: targets, Channel: value.GetChannel(),
 		PolicyVersion: value.GetPolicyVersion(), DestinationRevisionID: value.GetDestinationRevisionId(),
 		AuthorizationEpoch: value.GetAuthorizationEpoch(), SourceReleaseDigest: value.GetSourceReleaseDigest(),
-		ProfileRevision: value.GetProfileRevision(), PolicyDigest: value.GetPolicyDigest(), ExpectedLinuxSignerRef: value.GetExpectedLinuxSignerRef(),
+		ProfileRevision: value.GetProfileRevision(), PolicyDigest: value.GetPolicyDigest(), ExpectedLinuxSignerRef: value.GetExpectedLinuxSignerRef(), ExpectedSignerRef: value.GetExpectedSignerRef(), InstallationScopes: value.GetInstallationScopes(),
 	}
 	if declaration := value.GetCapabilityDeclaration(); declaration != nil {
 		intent.CapabilityDeclaration = &artifactcustody.CapabilityDeclaration{SupportOwner: declaration.GetSupportOwner(), IncidentOwner: declaration.GetIncidentOwner(), CustomerContact: declaration.GetCustomerContact(), ReleaseAuthority: declaration.GetReleaseAuthority(), RollbackAuthority: declaration.GetRollbackAuthority(), DegradedModeAuthority: declaration.GetDegradedModeAuthority()}
@@ -79,7 +79,7 @@ func (s *ConnectService) MaterializeCandidateArtifact(ctx context.Context, req *
 	response := &pipelinev1.MaterializeCandidateArtifactResponse{
 		CandidateIntentId:   result.Intent.CandidateIntentID,
 		Qualification:       q,
-		Intent:              &pipelinev1.CandidateIntent{Scenario: result.Intent.Scenario, ProfileId: result.Intent.ProfileID, CandidateCommit: result.Intent.CandidateCommit, Channel: result.Intent.Channel, PolicyVersion: result.Intent.PolicyVersion, DestinationRevisionId: result.Intent.DestinationRevisionID, AuthorizationEpoch: result.Intent.AuthorizationEpoch, SourceReleaseDigest: result.Intent.SourceReleaseDigest, ProfileRevision: result.Intent.ProfileRevision, PolicyDigest: result.Intent.PolicyDigest, ExpectedLinuxSignerRef: result.Intent.ExpectedLinuxSignerRef},
+		Intent:              &pipelinev1.CandidateIntent{Scenario: result.Intent.Scenario, ProfileId: result.Intent.ProfileID, CandidateCommit: result.Intent.CandidateCommit, Channel: result.Intent.Channel, PolicyVersion: result.Intent.PolicyVersion, DestinationRevisionId: result.Intent.DestinationRevisionID, AuthorizationEpoch: result.Intent.AuthorizationEpoch, SourceReleaseDigest: result.Intent.SourceReleaseDigest, ProfileRevision: result.Intent.ProfileRevision, PolicyDigest: result.Intent.PolicyDigest, ExpectedLinuxSignerRef: result.Intent.ExpectedLinuxSignerRef, ExpectedSignerRef: result.Intent.ExpectedSignerRef, InstallationScopes: result.Intent.InstallationScopes},
 		Source:              &pipelinev1.CandidateSourceProvenance{ReleaseDigest: result.Source.ReleaseDigest, SourceCommit: result.Source.SourceCommit, SourceSnapshot: result.Source.SourceSnapshot, SourceContentManifestSha256: result.Source.SourceContentManifestSHA256, BundleSha256: result.Source.BundleSHA256},
 		SourceBuildIdentity: &pipelinev1.CandidateBuildIdentity{DependencyLockDigest: result.SourceBuildIdentity.DependencyLockDigest, BuildInputs: result.SourceBuildIdentity.BuildInputs},
 	}
@@ -90,7 +90,38 @@ func (s *ConnectService) MaterializeCandidateArtifact(ctx context.Context, req *
 		response.Intent.CapabilityDeclaration = &pipelinev1.CandidateCapabilityDeclaration{SupportOwner: declaration.SupportOwner, IncidentOwner: declaration.IncidentOwner, CustomerContact: declaration.CustomerContact, ReleaseAuthority: declaration.ReleaseAuthority, RollbackAuthority: declaration.RollbackAuthority, DegradedModeAuthority: declaration.DegradedModeAuthority}
 	}
 	for _, artifact := range result.Artifacts {
-		response.Artifacts = append(response.Artifacts, &pipelinev1.CandidateArtifactRef{TargetIdentity: &pipelinev1.CandidateTargetIdentity{Id: artifact.Target.ID, Platform: artifact.Target.Platform, Os: artifact.Target.OS, Architecture: artifact.Target.Architecture, Format: artifact.Target.Format}, ObjectId: artifact.ObjectID, Sha256: artifact.SHA256, Size: artifact.Size, CreatedAt: timestamppb.New(artifact.CreatedAt), SignatureDigest: artifact.SignatureDigest, SignerRef: artifact.SignerRef})
+		response.Artifacts = append(response.Artifacts, candidateArtifactToProto(&artifact))
 	}
 	return connect.NewResponse(response), nil
+}
+
+// The staging request uses the same signed object identity as materialization.
+// Its creation time is optional display metadata, never an authorization input.
+func candidateArtifactToProto(a *candidateartifact.Artifact) *pipelinev1.CandidateArtifactRef {
+	if a == nil {
+		return nil
+	}
+	out := &pipelinev1.CandidateArtifactRef{
+		TargetIdentity: &pipelinev1.CandidateTargetIdentity{Id: a.Target.ID, Platform: a.Target.Platform, Os: a.Target.OS, Architecture: a.Target.Architecture, Format: a.Target.Format},
+		ObjectId:       a.ObjectID, Sha256: a.SHA256, Size: a.Size, SignatureDigest: a.SignatureDigest, SignerRef: a.SignerRef,
+	}
+	if !a.CreatedAt.IsZero() {
+		out.CreatedAt = timestamppb.New(a.CreatedAt)
+	}
+	return out
+}
+
+func candidateArtifactFromProto(a *pipelinev1.CandidateArtifactRef) *candidateartifact.Artifact {
+	if a == nil {
+		return nil
+	}
+	target := a.GetTargetIdentity()
+	out := &candidateartifact.Artifact{
+		Target:   candidateartifact.TargetIdentity{ID: target.GetId(), Platform: target.GetPlatform(), OS: target.GetOs(), Architecture: target.GetArchitecture(), Format: target.GetFormat()},
+		ObjectID: a.GetObjectId(), SHA256: a.GetSha256(), Size: a.GetSize(), SignatureDigest: a.GetSignatureDigest(), SignerRef: a.GetSignerRef(),
+	}
+	if a.GetCreatedAt() != nil {
+		out.CreatedAt = a.GetCreatedAt().AsTime()
+	}
+	return out
 }

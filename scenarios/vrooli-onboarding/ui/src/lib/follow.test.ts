@@ -1,11 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { follow } from "./follow";
+import { follow, pause } from "./follow";
 
 const START = new Date(2026, 11, 25, 12).getTime();
 
 describe("following the library", () => {
   beforeEach(() => { vi.useFakeTimers({ now: START }); });
   afterEach(() => { vi.useRealTimers(); });
+
+  it("releases the abort listener after every pause or cancellation", async () => {
+    const controller = new AbortController();
+    const removed = vi.spyOn(controller.signal, "removeEventListener");
+    const added = vi.spyOn(controller.signal, "addEventListener");
+    const first = pause(500, controller.signal);
+    await vi.advanceTimersByTimeAsync(500);
+    await first;
+    expect(removed).toHaveBeenCalledWith("abort", added.mock.calls[0]?.[1]);
+    const second = pause(500, controller.signal);
+    controller.abort();
+    await second;
+    await pause(500, controller.signal);
+    expect(added).toHaveBeenCalledTimes(2);
+    expect(removed).toHaveBeenCalledWith("abort", added.mock.calls[1]?.[1]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 
   /** Answers one question after another, and notes the second in which each was asked. */
   const listen = (answer: (last: string, nth: number) => Promise<{ revision: string; changed: boolean }>) => {

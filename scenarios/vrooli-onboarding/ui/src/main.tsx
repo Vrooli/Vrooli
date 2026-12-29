@@ -14,13 +14,18 @@ import "./styles.css";
 
 const queryClient = new QueryClient({
   // The library tells us when something changed, so an answer stays good until then.
-  defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
+  // A computer without internet can still answer on its own address. Try
+  // local requests even when the browser says it has no network.
+  defaultOptions: {
+    queries: { staleTime: 30_000, retry: 1, networkMode: "always", refetchOnReconnect: true },
+    mutations: { networkMode: "always" },
+  },
 });
 
 // INTEROP-CRITICAL: lets a page that embeds us talk to us.
 if (window.top !== window.self) initIframeBridgeChild({ appId: "vrooli-onboarding" });
 
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
+if (import.meta.env.PROD && window.isSecureContext && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     // Relative to the page's base, so it also works behind a path of somebody else.
     navigator.serviceWorker.register(new URL("sw.js", document.baseURI)).catch(() => undefined);

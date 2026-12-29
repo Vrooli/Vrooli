@@ -13,7 +13,8 @@ import { few } from "../../lib/words";
 import { Gauge } from "../pieces/apps";
 import { Find, Go } from "../pieces/controls";
 import { Dozen, Fold } from "../pieces/lists";
-import { canChange, Marked, Pieces } from "../pieces/Paragraph";
+import { canChange } from "../../lib/paragraph";
+import { Marked, Pieces } from "../pieces/Paragraph";
 import { Loaded, Title, Words } from "../pieces/words";
 
 /** The pages behind the paragraph. Also found by the search, under the same names. */

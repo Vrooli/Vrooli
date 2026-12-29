@@ -1,349 +1,75 @@
 #!/usr/bin/env bats
-# Integration tests for vrooli-onboarding API
-# [REQ:REQ-P0-001] Resource Configuration Wizard API
-# [REQ:REQ-P1-001] Configuration State Management API
-# [REQ:REQ-P1-002] Health Monitoring Dashboard API
-# [REQ:REQ-P1-003] Setup Order API
-# [REQ:REQ-P1-004] Progress Persistence API
-# [REQ:REQ-P2-001] Glossary API
-
-setup_file() {
-  # Initialize pass counter for summary
-  echo 0 > "${BATS_FILE_TMPDIR}/pass_count"
-}
+# Read-only deployment checks. Exercise the running instance and the registered
+# provider. The isolated server suite covers writes with temporary identities.
 
 setup() {
-  API_PORT="$(vrooli scenario port vrooli-onboarding API_PORT 2>/dev/null || echo 16286)"
-  BASE_URL="http://127.0.0.1:${API_PORT}"
+  export VROOLI_LOCAL_REFRESH=0
+  scenario="${BATS_TEST_DIRNAME}/.."
+  provider="$(jq -ce '[.providers[] | select(.provider_id == "vrooli-onboarding.configuration")] |
+    select(length == 1) | .[0]' "$scenario/.vrooli/search.json")"
+  provider_id="$(jq -r .provider_id <<<"$provider")"
 }
 
-teardown() {
-  # Track passing tests: BATS_TEST_COMPLETED is 1 when the test body succeeded
-  # (avoids $status which is overwritten by tests that capture HTTP codes)
-  if [[ "${BATS_TEST_COMPLETED:-0}" -eq 1 ]]; then
-    local count
-    count=$(cat "${BATS_FILE_TMPDIR}/pass_count" 2>/dev/null || echo 0)
-    echo $(( count + 1 )) > "${BATS_FILE_TMPDIR}/pass_count"
-  fi
+request_api() {
+  local port path
+  port="${API_PORT:-$(vrooli scenario port vrooli-onboarding API_PORT)}"
+  [[ "$port" =~ ^[0-9]+$ ]] || return 1
+  path="$(jq -er --arg id "$1" '.endpoints[] | select(.id == $id) | .path' "$scenario/.vrooli/endpoints.json")" || return 1
+  shift
+  curl --noproxy '*' --max-time 10 --fail --silent --show-error "http://127.0.0.1:$port$path" "$@"
 }
 
-teardown_file() {
-  # Emit pretty-format summary so non-interactive metric parsers can detect results
-  # FD 3 is BATS's real stdout, bypassing output capture
-  local total passed failures
-  total=$(grep -c '^@test ' "${BATS_TEST_FILENAME}" 2>/dev/null || echo 0)
-  passed=$(cat "${BATS_FILE_TMPDIR}/pass_count" 2>/dev/null || echo 0)
-  failures=$(( total - passed ))
-  printf '%d tests, %d failures\n' "$total" "$failures" >&3
+@test "The running Onboarding API reports its health and protects its responses" {
+  result="$(request_api health -D "$BATS_TEST_TMPDIR/headers")"
+  jq -e '.status == "healthy"' <<<"$result"
+  grep -iq '^X-Content-Type-Options: nosniff' "$BATS_TEST_TMPDIR/headers"
 }
 
-# ──────────────────────────────────────────────
-# Health endpoints
-# ──────────────────────────────────────────────
-
-@test "GET /health returns 200 with healthy status" {
-  result="$(curl -sf "${BASE_URL}/health")"
-  echo "$result" | jq -e '.status == "healthy"'
+@test "The published Connect glossary accepts a question and rejects malformed input" {
+  result="$(request_api glossary_search -H 'Content-Type: application/json' -d '{"query":"service.json"}')"
+  jq -e '.entries[0].term == "service.json"' <<<"$result"
+  run request_api glossary_search -H 'Content-Type: application/json' -d '{' -w '%{http_code}'
+  [ "$status" -eq 22 ]
+  [[ "$output" == *400 ]]
 }
 
-@test "GET /api/v1/health returns 200 with version" {
-  result="$(curl -sf "${BASE_URL}/api/v1/health")"
-  echo "$result" | jq -e '.version == "1.0.0"'
+# [REQ:ONB-CONFIG-DISCOVERY]
+@test "Search Hub has the active production provider and its current reviewed questions" {
+  providers="$(search-hub providers list --type configuration --json)"
+  jq -e --arg id "$provider_id" 'any(.providers[];
+    .provider_id == $id and .lifecycle == "LIFECYCLE_PRODUCTION" and .state == "PROVIDER_STATE_ACTIVE")' <<<"$providers"
+  suites="$(search-hub evals list --provider "$provider_id" --json)"
+  jq -e --argjson p "$provider" '
+    def labels: map([(.id // .case_id), .query, .expect_ids, .expect_within_top_k,
+      .expect_no_strong_hit, .expect_max_score]) | sort;
+    any(.suites[]; .provider_id == $p.provider_id and .state == "active"
+      and .suite_id == ($p.tests.suite_id // ($p.provider_id + ".primary"))
+      and (.cases | labels) == ($p.tests.cases | labels))' <<<"$suites"
 }
 
-# ──────────────────────────────────────────────
-# Resource listing endpoints
-# ──────────────────────────────────────────────
-
-@test "GET /api/v1/resources returns JSON array of resources" {
-  result="$(curl -sf "${BASE_URL}/api/v1/resources")"
-  echo "$result" | jq -e '.resources | type == "array"'
-}
-
-@test "GET /api/v1/resources includes resource names" {
-  result="$(curl -sf "${BASE_URL}/api/v1/resources")"
-  echo "$result" | jq -e '.resources | length > 0'
-  echo "$result" | jq -e '.resources[0].name | length > 0'
-}
-
-@test "GET /api/v1/resources includes category field" {
-  result="$(curl -sf "${BASE_URL}/api/v1/resources")"
-  echo "$result" | jq -e '.resources[0].category | length > 0'
-}
-
-@test "GET /api/v1/resources/{name} returns single resource" {
-  # Get first resource name dynamically
-  name="$(curl -sf "${BASE_URL}/api/v1/resources" | jq -r '.resources[0].name')"
-  result="$(curl -sf "${BASE_URL}/api/v1/resources/${name}")"
-  echo "$result" | jq -e ".name == \"${name}\""
-}
-
-@test "GET /api/v1/resources/{name} returns 404 for unknown resource" {
-  status="$(curl -s -o /dev/null -w '%{http_code}' "${BASE_URL}/api/v1/resources/nonexistent_resource_xyz")"
-  [ "$status" = "404" ]
-}
-
-@test "GET /api/v1/resources/{name} is case-insensitive" {
-  name="$(curl -sf "${BASE_URL}/api/v1/resources" | jq -r '.resources[0].name')"
-  upper="$(echo "$name" | tr '[:lower:]' '[:upper:]')"
-  result="$(curl -sf "${BASE_URL}/api/v1/resources/${upper}")"
-  echo "$result" | jq -e '.name | length > 0'
-}
-
-# ──────────────────────────────────────────────
-# Resource health endpoint
-# ──────────────────────────────────────────────
-
-@test "GET /api/v1/resources/health returns health data" {
-  result="$(curl -sf "${BASE_URL}/api/v1/resources/health")"
-  echo "$result" | jq -e '.resources | type == "array"'
-  echo "$result" | jq -e 'has("total")'
-  echo "$result" | jq -e 'has("healthy_count")'
-  echo "$result" | jq -e 'has("checked_at")'
-}
-
-@test "GET /api/v1/resources/health has consistent counts" {
-  result="$(curl -sf "${BASE_URL}/api/v1/resources/health")"
-  total="$(echo "$result" | jq '.total')"
-  arr_len="$(echo "$result" | jq '.resources | length')"
-  [ "$total" = "$arr_len" ]
-}
-
-@test "GET /api/v1/resources/health resources have required fields" {
-  result="$(curl -sf "${BASE_URL}/api/v1/resources/health")"
-  count="$(echo "$result" | jq '.resources | length')"
-  if [ "$count" -gt 0 ]; then
-    echo "$result" | jq -e '.resources[0] | has("name", "status", "category", "available")'
-  fi
-}
-
-# ──────────────────────────────────────────────
-# Setup order endpoint
-# ──────────────────────────────────────────────
-
-@test "GET /api/v1/setup-order returns ordered resources" {
-  result="$(curl -sf "${BASE_URL}/api/v1/setup-order")"
-  echo "$result" | jq -e '.setup_order | type == "array"'
-}
-
-@test "GET /api/v1/setup-order resources have order field" {
-  result="$(curl -sf "${BASE_URL}/api/v1/setup-order")"
-  count="$(echo "$result" | jq '.setup_order | length')"
-  if [ "$count" -gt 0 ]; then
-    echo "$result" | jq -e '.setup_order[0] | has("name", "order", "category")'
-  fi
-}
-
-@test "GET /api/v1/setup-order orders start at 1" {
-  result="$(curl -sf "${BASE_URL}/api/v1/setup-order")"
-  count="$(echo "$result" | jq '.setup_order | length')"
-  if [ "$count" -gt 0 ]; then
-    min_order="$(echo "$result" | jq '[.setup_order[].order] | min')"
-    [ "$min_order" = "1" ]
-  fi
-}
-
-# ──────────────────────────────────────────────
-# Glossary endpoint
-# ──────────────────────────────────────────────
-
-@test "GET /api/v1/glossary returns entries" {
-  result="$(curl -sf "${BASE_URL}/api/v1/glossary")"
-  echo "$result" | jq -e '.entries | type == "array"'
-  echo "$result" | jq -e '.count > 0'
-}
-
-@test "GET /api/v1/glossary entries have term and description" {
-  result="$(curl -sf "${BASE_URL}/api/v1/glossary")"
-  echo "$result" | jq -e '.entries[0] | has("term", "description", "category")'
-}
-
-@test "GET /api/v1/glossary?q=resource filters results" {
-  result="$(curl -sf "${BASE_URL}/api/v1/glossary?q=resource")"
-  echo "$result" | jq -e '.entries | length > 0'
-  echo "$result" | jq -e '.entries | length < 15'
-}
-
-@test "GET /api/v1/glossary?q=nonexistent returns empty" {
-  result="$(curl -sf "${BASE_URL}/api/v1/glossary?q=zzzznonexistentzzzz")"
-  echo "$result" | jq -e '.entries | length == 0'
-}
-
-# ──────────────────────────────────────────────
-# Progress endpoints
-# ──────────────────────────────────────────────
-
-@test "GET /api/v1/progress returns 404 for unknown user" {
-  status="$(curl -s -o /dev/null -w '%{http_code}' "${BASE_URL}/api/v1/progress?user_id=nonexistent_user_xyz")"
-  [ "$status" = "404" ]
-}
-
-@test "PUT /api/v1/progress creates or updates progress" {
-  result="$(curl -sf -X PUT "${BASE_URL}/api/v1/progress" \
-    -H 'Content-Type: application/json' \
-    -d '{"user_id":"bats_test_user","current_step":1,"completed_steps":[0],"config_data":{"resources":["postgres"]}}')"
-  echo "$result" | jq -e '.user_id == "bats_test_user"'
-  echo "$result" | jq -e '.current_step == 1'
-}
-
-@test "GET /api/v1/progress retrieves saved progress" {
-  # Ensure progress exists
-  curl -sf -X PUT "${BASE_URL}/api/v1/progress" \
-    -H 'Content-Type: application/json' \
-    -d '{"user_id":"bats_test_user","current_step":2,"completed_steps":[0,1],"config_data":{"resources":["postgres","redis"]}}' > /dev/null
-
-  result="$(curl -sf "${BASE_URL}/api/v1/progress?user_id=bats_test_user")"
-  echo "$result" | jq -e '.user_id == "bats_test_user"'
-  echo "$result" | jq -e '.current_step == 2'
-  echo "$result" | jq -e '.completed_steps == [0, 1]'
-}
-
-@test "GET /api/v1/progress defaults to user_id=default" {
-  # This should work regardless - returns 404 or 200
-  status="$(curl -s -o /dev/null -w '%{http_code}' "${BASE_URL}/api/v1/progress")"
-  [ "$status" = "200" ] || [ "$status" = "404" ]
-}
-
-# ──────────────────────────────────────────────
-# Config generation endpoint
-# ──────────────────────────────────────────────
-
-@test "POST /api/v1/config/generate returns config snippet" {
-  result="$(curl -sf -X POST "${BASE_URL}/api/v1/config/generate" \
-    -H 'Content-Type: application/json' \
-    -d '{"resources":["postgres"]}')"
-  echo "$result" | jq -e '.config.resources | type == "object"'
-}
-
-@test "POST /api/v1/config/generate rejects empty resources" {
-  status="$(curl -s -o /dev/null -w '%{http_code}' -X POST "${BASE_URL}/api/v1/config/generate" \
-    -H 'Content-Type: application/json' \
-    -d '{"resources":[]}')"
-  [ "$status" = "400" ]
-}
-
-@test "POST /api/v1/config/generate handles unknown resources" {
-  result="$(curl -sf -X POST "${BASE_URL}/api/v1/config/generate" \
-    -H 'Content-Type: application/json' \
-    -d '{"resources":["postgres","unknown_resource_xyz"]}')"
-  echo "$result" | jq -e 'has("warnings") or has("resources")'
-}
-
-@test "POST /api/v1/config/generate rejects invalid JSON" {
-  status="$(curl -s -o /dev/null -w '%{http_code}' -X POST "${BASE_URL}/api/v1/config/generate" \
-    -H 'Content-Type: application/json' \
-    -d 'not json')"
-  [ "$status" = "400" ]
-}
-
-# ──────────────────────────────────────────────
-# Config validation endpoint
-# ──────────────────────────────────────────────
-
-@test "POST /api/v1/config/validate validates valid config" {
-  result="$(curl -sf -X POST "${BASE_URL}/api/v1/config/validate" \
-    -H 'Content-Type: application/json' \
-    -d '{"resources":{"postgres":{"enabled":true,"name":"postgres"}}}')"
-  echo "$result" | jq -e 'has("valid") or has("errors") or has("results")'
-}
-
-@test "POST /api/v1/config/validate rejects invalid JSON" {
-  status="$(curl -s -o /dev/null -w '%{http_code}' -X POST "${BASE_URL}/api/v1/config/validate" \
-    -H 'Content-Type: application/json' \
-    -d 'bad json')"
-  [ "$status" = "400" ]
-}
-
-# ──────────────────────────────────────────────
-# Cross-cutting / error handling
-# ──────────────────────────────────────────────
-
-@test "Unknown route returns 404" {
-  status="$(curl -s -o /dev/null -w '%{http_code}' "${BASE_URL}/api/v1/nonexistent")"
-  [ "$status" = "404" ] || [ "$status" = "405" ]
-}
-
-@test "API responses have JSON content type" {
-  content_type="$(curl -sf -o /dev/null -D - "${BASE_URL}/api/v1/resources" | grep -i 'content-type' | tr -d '\r')"
-  echo "$content_type" | grep -qi 'application/json'
-}
-
-@test "API responds within 5 seconds" {
-  time_total="$(curl -sf -o /dev/null -w '%{time_total}' "${BASE_URL}/api/v1/resources")"
-  # Compare as integer (time_total * 1000 < 5000ms)
-  ms="$(echo "$time_total" | awk '{printf "%d", $1 * 1000}')"
-  [ "$ms" -lt 5000 ]
-}
-
-# ──────────────────────────────────────────────
-# Multi-endpoint workflow tests
-# ──────────────────────────────────────────────
-
-@test "Workflow: generate config then validate it" {
-  # Step 1: Generate config for available resources
-  name="$(curl -sf "${BASE_URL}/api/v1/resources" | jq -r '.resources[0].name')"
-  gen_result="$(curl -sf -X POST "${BASE_URL}/api/v1/config/generate" \
-    -H 'Content-Type: application/json' \
-    -d "{\"resources\":[\"${name}\"]}")"
-  echo "$gen_result" | jq -e '.config.resources | length > 0'
-
-  # Step 2: Validate the generated config
-  # Extract resources object from generated config
-  resources_obj="$(echo "$gen_result" | jq -c '.config.resources | to_entries | map({key: .key, value: (.value + {enabled: true, name: .key})}) | from_entries')"
-  val_result="$(curl -sf -X POST "${BASE_URL}/api/v1/config/validate" \
-    -H 'Content-Type: application/json' \
-    -d "{\"resources\":${resources_obj}}")"
-  echo "$val_result" | jq -e '.valid == true'
-}
-
-@test "Workflow: progress save, update, and retrieve" {
-  user="bats_workflow_$$"
-
-  # Step 1: Create initial progress
-  curl -sf -X PUT "${BASE_URL}/api/v1/progress" \
-    -H 'Content-Type: application/json' \
-    -d "{\"user_id\":\"${user}\",\"current_step\":0,\"completed_steps\":[],\"config_data\":{}}" > /dev/null
-
-  # Step 2: Update progress
-  curl -sf -X PUT "${BASE_URL}/api/v1/progress" \
-    -H 'Content-Type: application/json' \
-    -d "{\"user_id\":\"${user}\",\"current_step\":2,\"completed_steps\":[0,1],\"config_data\":{\"resources\":[\"postgres\"]}}" > /dev/null
-
-  # Step 3: Retrieve and verify the update took effect
-  result="$(curl -sf "${BASE_URL}/api/v1/progress?user_id=${user}")"
-  echo "$result" | jq -e '.current_step == 2'
-  echo "$result" | jq -e '.completed_steps == [0, 1]'
-}
-
-@test "Workflow: resources list matches health endpoint count" {
-  list_count="$(curl -sf "${BASE_URL}/api/v1/resources" | jq '.count')"
-  health_total="$(curl -sf "${BASE_URL}/api/v1/resources/health" | jq '.total')"
-  [ "$list_count" = "$health_total" ]
-}
-
-@test "Workflow: setup order covers all resources" {
-  list_count="$(curl -sf "${BASE_URL}/api/v1/resources" | jq '.count')"
-  order_count="$(curl -sf "${BASE_URL}/api/v1/setup-order" | jq '.setup_order | length')"
-  [ "$list_count" = "$order_count" ]
-}
-
-@test "PUT /api/v1/progress rejects invalid JSON" {
-  status="$(curl -s -o /dev/null -w '%{http_code}' -X PUT "${BASE_URL}/api/v1/progress" \
-    -H 'Content-Type: application/json' \
-    -d 'not json')"
-  [ "$status" = "400" ]
-}
-
-@test "POST /api/v1/config/validate rejects empty resources" {
-  status="$(curl -s -o /dev/null -w '%{http_code}' -X POST "${BASE_URL}/api/v1/config/validate" \
-    -H 'Content-Type: application/json' \
-    -d '{"resources":{}}')"
-  [ "$status" = "400" ]
-}
-
-@test "GET /api/v1/glossary search is case-insensitive" {
-  lower="$(curl -sf "${BASE_URL}/api/v1/glossary?q=database" | jq '.count')"
-  upper="$(curl -sf "${BASE_URL}/api/v1/glossary?q=DATABASE" | jq '.count')"
-  [ "$lower" = "$upper" ]
-  [ "$lower" -gt 0 ]
+# [REQ:ONB-CONFIG-DISCOVERY]
+@test "Search Hub answers the reviewed questions with public screens from this build" {
+  places="$scenario/api/internal/glossary/places.json"
+  group="$(jq -er .provider_group <<<"$provider")"
+  cases="$(jq -ce '.tests | select(
+    ([.cases[] | select(.expect_ids | length > 0)] | length) >= .minimum.reviewed_positive
+    and ([.cases[] | select(.expect_no_strong_hit)] | length) >= .minimum.negative
+  ) | .cases[]' <<<"$provider")"
+  while read -r example; do
+    echo "Checking $(jq -r .id <<<"$example")"
+    question="$(jq -er .query <<<"$example")"
+    result="$(search-hub query "$question" --group "$group" --type configuration --json)"
+    jq -e --arg id "$provider_id" --argjson c "$example" --slurpfile screens "$places" '
+      [.groups[] | select(.provider_id == $id and (.error | not))] as $g |
+      ($g[0].hits // []) as $hits |
+      ($g | length) == 1 and (.corpora_searched | index($id) != null)
+      and all($hits[]; . as $hit | any($screens[0][]; .id == $hit.id and .route == $hit.path
+        and .title == $hit.title and .purpose == $hit.snippet))
+      and if $c.expect_no_strong_hit then
+        (any(.query_parts[]; .status == "STATUS_SEARCHED_EMPTY") or ($hits | length) > 0)
+        and all($hits[]; (.score | type) == "number" and .score <= $c.expect_max_score)
+      else
+        any($hits[:$c.expect_within_top_k][]; .id as $hit | $c.expect_ids | index($hit) != null)
+      end' <<<"$result" || return 1
+  done <<<"$cases"
 }

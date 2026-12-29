@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -19,16 +18,17 @@ import (
 	"github.com/vrooli/api-core/nodereach"
 	"github.com/vrooli/api-core/scopecatalog"
 	"github.com/vrooli/platform-go/nodestate"
+	nodejoin "github.com/vrooli/vrooli/packages/node-join"
 	accessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/access"
 	accessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/access/access_v1connect"
 	artifactsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/artifacts"
 	grantv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/credentialgrant"
 	grantconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/credentialgrant/credentialgrant_v1connect"
 	pairingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/pairing"
-	pairingconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/pairing/pairing_v1connect"
 	registryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/registry"
 	registryconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/registry/registry_v1connect"
 	computersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/computers"
+	setupcontract "github.com/vrooli/vrooli/packages/setup-contract"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/computers"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/house"
 )
@@ -46,7 +46,8 @@ const (
 
 // Bridge joins computers and carries what is said between them.
 type Bridge struct {
-	Reach *nodereach.Client
+	Reach       *nodereach.Client
+	JoinRelease func() string
 	// Asks are what this app asks of its own kind on another computer. That
 	// computer has to allow all of them before anything of it can be shown.
 	Asks []string
@@ -163,14 +164,27 @@ func allowedThere(node *registryv1.Node) (computersv1.Level, bool) {
 	return min(level, own), own <= level && own != computersv1.Level_LEVEL_ANYTHING
 }
 
-// Invite gives the line that makes another computer ask to join. It holds no
-// secret and does not run out: a person here still says yes.
+// Invite asks Bridge for a reusable, code-free command. Installation and the
+// owner's decision are separate. Nothing enrolls until a request is approved.
 func (b Bridge) Invite(ctx context.Context) (*computersv1.CreateInviteResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, bridgePatience)
+	defer cancel()
+	req := nodejoin.Request{Profile: setupcontract.ProfileMinimal, Limit: nodestate.LevelLook}
+	if b.JoinRelease != nil {
+		req.ReleaseVersion = b.JoinRelease()
+	}
+	if !nodejoin.FixedReleaseTag(req.ReleaseVersion) {
+		return nil, sayNo(computers.NotNow, "This computer has no matching Vrooli release to offer. Use an installed release or ask the owner to verify a release for Vrooli Bridge.")
+	}
 	base, err := b.Reach.ResolveURL(ctx)
 	if err != nil {
 		return nil, plain("find it", err)
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+joinLine, bytes.NewReader([]byte("{}")))
+	payload, err := json.Marshal(req)
+	if err != nil {
+		return nil, err
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(base, "/")+joinLine, bytes.NewReader(payload))
 	if err != nil {
 		return nil, err
 	}
@@ -180,88 +194,93 @@ func (b Bridge) Invite(ctx context.Context) (*computersv1.CreateInviteResponse, 
 		return nil, plain("write a line to join", err)
 	}
 	defer response.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(response.Body, mostAnswer))
-	if err != nil {
-		return nil, plain("write a line to join", err)
-	}
 	switch response.StatusCode {
 	case http.StatusOK:
 	case http.StatusConflict:
 		return nil, sayNo(computers.NotNow, "Vrooli Bridge does not know yet how another computer can reach this one. Open Vrooli Bridge and choose that first.")
 	case http.StatusUnauthorized, http.StatusForbidden:
 		return nil, plain("write a line to join", connect.NewError(connect.CodeUnauthenticated, errors.New(response.Status)))
+	case http.StatusBadRequest:
+		return nil, sayNo(computers.NotNow, "Vrooli Bridge cannot offer this setup. Check its address and release before trying again.")
 	default:
-		return nil, plain("write a line to join", fmt.Errorf("%s: %s", response.Status, data))
+		return nil, plain("write a line to join", errors.New(response.Status))
 	}
-	var said struct {
-		Commands struct {
-			Unix    string `json:"unix"`
-			Windows string `json:"windows"`
-		} `json:"commands"`
+	data, err := io.ReadAll(io.LimitReader(response.Body, mostAnswer+1))
+	if err != nil {
+		return nil, plain("write a line to join", err)
 	}
-	if err := json.Unmarshal(data, &said); err != nil || said.Commands.Unix == "" || said.Commands.Windows == "" {
-		return nil, plain("write a line to join", errors.Join(errors.New("the answer has no line"), err))
+	var said nodejoin.Resolved
+	if len(data) > mostAnswer || json.Unmarshal(data, &said) != nil || !said.Matches(req) {
+		return nil, sayNo(computers.NotNow, "Vrooli Bridge could not confirm the release and look-only setup. Update Vrooli Bridge before trying again.")
 	}
-	return &computersv1.CreateInviteResponse{Command: said.Commands.Unix, WindowsCommand: said.Commands.Windows}, nil
+	// Avoid asking a person to install software before we know that the
+	// controller offers the promised grant. Check again when they approve.
+	asked, err := b.waiting(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := scopesOf(asked, nodejoin.InventoryPreset); err != nil {
+		return nil, err
+	}
+	return &computersv1.CreateInviteResponse{
+		Command: said.Commands.Unix, WindowsCommand: said.Commands.Windows,
+		ReleaseVersion: said.ReleaseVersion, ControlPlaneUrl: said.ControlPlaneURL, InstallBaseUrl: said.InstallBaseURL,
+		Profile: said.Profile, Limit: said.Limit,
+	}, nil
 }
 
-func (b Bridge) pairing(ctx context.Context) (pairingconnect.PairingServiceClient, error) {
-	base, err := b.Reach.ResolveURL(ctx)
-	if err != nil {
-		return nil, plain("find it", err)
-	}
-	return pairingconnect.NewPairingServiceClient(b.Reach.ConnectTransport(ctx, base), base), nil
-}
-
-func (b Bridge) waiting(ctx context.Context) (pairingconnect.PairingServiceClient, *pairingv1.ListPairingRequestsResponse, error) {
-	client, err := b.pairing(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	answer, err := client.ListPairingRequests(ctx, connect.NewRequest(&pairingv1.ListPairingRequestsRequest{}))
-	if err != nil {
-		return nil, nil, plain("list who asks to join", err)
-	}
-	return client, answer.Msg, nil
+func (b Bridge) waiting(ctx context.Context) (nodereach.Enrollment, error) {
+	asked, err := b.Reach.ListEnrollment(ctx, false, bridgePatience)
+	return asked, plain("list who asks to join", err)
 }
 
 // Knocks lists the computers that ask to join.
 func (b Bridge) Knocks(ctx context.Context) ([]*computersv1.Knock, error) {
-	ctx, cancel := context.WithTimeout(ctx, bridgePatience)
-	defer cancel()
-	_, asked, err := b.waiting(ctx)
+	asked, err := b.waiting(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var knocks []*computersv1.Knock
-	for _, one := range asked.GetRequests() {
-		knocks = append(knocks, &computersv1.Knock{Id: one.GetId(), Name: one.GetName(), Os: system(one.GetOs()), Words: one.GetConfirmationWords()})
+	for _, one := range asked.Requests {
+		knocks = append(knocks, &computersv1.Knock{Id: one.GetId(), Name: one.GetName(), Os: system(one.GetOs()), Words: one.GetConfirmationWords(), KeyFingerprint: one.GetKeyFingerprint()})
 	}
 	return knocks, nil
 }
 
-// levels are the names that Vrooli Bridge has for them.
+// Existing computers keep Bridge's ordinary levels. A new look-only approval
+// uses the narrower inventory preset before any apps have been chosen.
 var levels = map[computersv1.Level]string{
 	computersv1.Level_LEVEL_LOOK_ONLY: "read-only", computersv1.Level_LEVEL_RUN_JOBS: "operate", computersv1.Level_LEVEL_ANYTHING: "full-control",
 }
 
-func scopesOf(asked *pairingv1.ListPairingRequestsResponse, level computersv1.Level) ([]string, error) {
-	at := slices.IndexFunc(asked.GetPresets(), func(one *pairingv1.PermissionPreset) bool { return one.GetName() == levels[level] })
-	if at < 0 || len(asked.GetPresets()[at].GetScopes()) == 0 {
-		return nil, sayNo(computers.NotPossible, "Vrooli Bridge does not know this level.")
+func scopesOf(asked nodereach.Enrollment, name string) ([]string, error) {
+	var scopes []string
+	for _, preset := range asked.Presets {
+		if name != "" && preset.GetName() == name {
+			if scopes != nil || len(preset.GetScopes()) == 0 {
+				return nil, sayNo(computers.NotNow, "Vrooli Bridge did not give a clear list of permissions. Check the access settings there.")
+			}
+			scopes = preset.GetScopes()
+		}
 	}
-	return asked.GetPresets()[at].GetScopes(), nil
+	if name == nodejoin.InventoryPreset && !nodejoin.IsInventory(scopes) {
+		return nil, sayNo(computers.NotNow, "Vrooli Bridge cannot limit access to this computer’s inventory. Update Vrooli Bridge before trying again.")
+	}
+	if len(scopes) == 0 {
+		return nil, sayNo(computers.NotNow, "Vrooli Bridge does not offer this level of access.")
+	}
+	return scopes, nil
 }
 
 // SetLevel limits what may be done on a computer from here, or lifts that limit.
 func (b Bridge) SetLevel(ctx context.Context, id string, level computersv1.Level) error {
 	ctx, cancel := context.WithTimeout(ctx, bridgePatience)
 	defer cancel()
-	_, asked, err := b.waiting(ctx)
+	asked, err := b.waiting(ctx)
 	if err != nil {
 		return err
 	}
-	scopes, err := scopesOf(asked, level)
+	scopes, err := scopesOf(asked, levels[level])
 	if err != nil {
 		return err
 	}
@@ -274,27 +293,34 @@ func (b Bridge) SetLevel(ctx context.Context, id string, level computersv1.Level
 func (b Bridge) Answer(ctx context.Context, id string, level computersv1.Level) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, bridgePatience)
 	defer cancel()
-	client, asked, err := b.waiting(ctx)
+	asked, err := b.waiting(ctx)
 	if err != nil {
 		return "", err
 	}
-	at := slices.IndexFunc(asked.GetRequests(), func(one *pairingv1.PairingRequest) bool { return one.GetId() == id })
+	at := slices.IndexFunc(asked.Requests, func(one *pairingv1.PairingRequest) bool { return one.GetId() == id })
 	if at < 0 {
 		return "", sayNo(computers.NotFound, "This computer no longer asks to join.")
 	}
-	request := &pairingv1.ApprovePairingRequest{RequestId: id}
-	if level != computersv1.Level_LEVEL_UNSPECIFIED {
-		if request.Scopes, err = scopesOf(asked, level); err != nil {
+	request := nodereach.DecideRequest{RequestID: id, Approve: level != computersv1.Level_LEVEL_UNSPECIFIED}
+	if request.Approve {
+		words := asked.Requests[at].GetConfirmationWords()
+		if !nodejoin.CompleteConfirmation(id, words) {
+			return "", sayNo(computers.NotNow, "All three words must be visible on both computers. Start a new request.")
+		}
+		preset := levels[level]
+		if level == computersv1.Level_LEVEL_LOOK_ONLY {
+			preset = nodejoin.InventoryPreset
+		}
+		if request.Scopes, err = scopesOf(asked, preset); err != nil {
 			return "", err
 		}
-		request.Approve = true
-		request.ConfirmationWords = asked.GetRequests()[at].GetConfirmationWords()
+		request.ConfirmationWords = words
 	}
-	answer, err := client.ApprovePairing(ctx, connect.NewRequest(request))
+	target, err := b.Reach.Decide(ctx, request, bridgePatience)
 	if err != nil {
 		return "", plain("answer who asks to join", err)
 	}
-	return answer.Msg.GetNodeId(), nil
+	return target, nil
 }
 
 // Forget ends the connection for good.
@@ -314,6 +340,9 @@ func (b Bridge) Forget(ctx context.Context, id string) error {
 func (Bridge) Restart(context.Context, string) error {
 	return sayNo(computers.NotPossible, "Vrooli cannot restart another computer yet. Restart it there.")
 }
+
+// Joining starts with an invitation command on the first computer.
+func (Bridge) CanDiscover() bool { return false }
 
 func (Bridge) Nearby(context.Context) ([]*computersv1.Nearby, error) {
 	return nil, sayNo(computers.NotPossible, "Vrooli cannot look for computers near you yet. On the other computer, choose to add one, and run the line it shows here.")

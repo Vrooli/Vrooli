@@ -347,6 +347,19 @@ func TestCreateDesktopConfigFromMetadata_StaticServer(t *testing.T) {
 	if config.TemplateType != "basic" {
 		t.Errorf("expected TemplateType 'basic', got %q", config.TemplateType)
 	}
+	for key, want := range map[string]string{
+		"splashBackgroundStart": "#17162f",
+		"splashBackgroundEnd":   "#242043",
+		"splashTextColor":       "#f8f6ff",
+		"splashAccentColor":     "#ffcf70",
+	} {
+		if got := config.Styling[key]; got != want {
+			t.Errorf("%s = %v, want %s", key, got, want)
+		}
+	}
+	if config.Window["background"] != config.Styling["splashBackgroundStart"] {
+		t.Error("window background should match the splash on first paint")
+	}
 }
 
 func TestCreateDesktopConfigFromMetadata_ExternalServer(t *testing.T) {

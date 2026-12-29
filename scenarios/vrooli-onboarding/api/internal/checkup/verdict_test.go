@@ -215,3 +215,25 @@ func TestWhatAChangeLeftUndoneIsABlocker(t *testing.T) {
 	assessment := Assess(readinessdomain.Response{}, readinessdomain.CompletionBlocker{Kind: "apply", Name: "app:alpha"})
 	requireStrings(t, "blockers", blockerNames(assessment.Blockers), []string{"apply/app:alpha"})
 }
+
+// [REQ:ONB-COMPLETE-REQUIRES-READY]
+func TestRecoveryGapsRespectWhoProvidesTheKey(t *testing.T) {
+	readiness := readinessdomain.Response{
+		Credentials: []readinessdomain.Credential{
+			{LogicalID: "v/db", Field: "password", Required: true, Status: "unconfigured", Provisioning: "generated"},
+			{LogicalID: "v/app", Field: "copy", Required: true, Status: "unconfigured", Provisioning: "derived"},
+			{LogicalID: "v/app", Field: "optional", Required: false, Status: "deferred"},
+		},
+		Recovery: readinessdomain.Recovery{RequiredAbsent: []string{"v/db:password", "v/app:copy", "v/app:optional", "v/elsewhere:key"}},
+	}
+	assessment := Assess(readiness)
+	if len(assessment.Blockers) != 0 || verdict(readiness, assessment) != "ready" || len(readiness.Recovery.RequiredAbsent) != 4 {
+		t.Fatalf("global recovery information turned into operator work: %+v", assessment)
+	}
+	// A required personal key remains actionable even when the same global
+	// diagnosis also mentions optional or component-managed keys.
+	readiness.Credentials = append(readiness.Credentials, credential("app", "v/app", "token", true, "unconfigured"))
+	readiness.Recovery.RequiredAbsent = append(readiness.Recovery.RequiredAbsent, "v/app:token")
+	got := blockerNames(Assess(readiness).Blockers)
+	requireStrings(t, "operator key", got, []string{"credential/v/app:token", "recovery/v/app:token"})
+}

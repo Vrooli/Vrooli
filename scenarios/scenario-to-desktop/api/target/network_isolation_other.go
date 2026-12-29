@@ -17,6 +17,10 @@ func startUnixCDPBridge(string, int) (*unixCDPBridge, error) {
 	return nil, fmt.Errorf("offline Electron CDP bridge is only supported on Linux")
 }
 
+func startUnixPortBridge(string, int, int) (*unixCDPBridge, error) {
+	return nil, fmt.Errorf("offline Electron renderer bridge is only supported on Linux")
+}
+
 func (*unixCDPBridge) Port() int         { return 0 }
 func (*unixCDPBridge) Endpoint() string  { return "" }
 func (*unixCDPBridge) Close() error      { return nil }

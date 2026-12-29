@@ -1,7 +1,7 @@
 import { KeyState } from "@vrooli/proto-types/vrooli-onboarding/v1/keys/keys_pb";
 import { forgetKept } from "../hooks/useKept";
 import { SCREENS } from "../screens";
-import { button, cleanup, expectNoA11yViolations, FakeLibrary, line, link, renderAt, row, screen, title, waitFor, within } from "../test-utils";
+import { button, cleanup, expectNoA11yViolations, FakeLibrary, fireEvent, line, link, renderAt, row, screen, title, waitFor, within } from "../test-utils";
 
 afterEach(() => {
   cleanup();
@@ -131,9 +131,12 @@ describe("one key", () => {
     await user.click(await button("Show it"));
     await screen.findByText("sk-ant-made-up");
     const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
-    document.dispatchEvent(new Event("visibilitychange"));
-    await waitFor(() => { expect(screen.queryByText("sk-ant-made-up")).toBeNull(); });
-    hidden.mockRestore();
+    try {
+      fireEvent(document, new Event("visibilitychange"));
+      await waitFor(() => { expect(screen.queryByText("sk-ant-made-up")).toBeNull(); });
+    } finally {
+      hidden.mockRestore();
+    }
   });
 
   it("cannot be changed or shown where a person may only look", async () => {

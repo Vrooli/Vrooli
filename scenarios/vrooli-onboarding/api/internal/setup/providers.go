@@ -15,10 +15,14 @@ import (
 // StaysOn reads whether the part that keeps apps running does run. It is only
 // read here: turning it off would end the very program that answers.
 type StaysOn struct {
+	OnDemand bool
 	Watching func(ctx context.Context) (bool, error)
 }
 
 func (r StaysOn) Read(ctx context.Context) (State, error) {
+	if r.OnDemand {
+		return State{Value: "on_demand", Label: WordsFor("stays-on").Labels["on_demand"]}, nil
+	}
 	if r.Watching == nil {
 		return State{}, ErrAbsent
 	}
@@ -176,11 +180,17 @@ func (r Setting) Read(ctx context.Context) (State, error) {
 		return State{}, err
 	}
 	state := State{Value: value}
-	for _, choice := range WordsFor(r.Rule).Choices {
+	words := WordsFor(r.Rule)
+	for _, choice := range words.Choices {
 		state.Answers = append(state.Answers, Answer{Value: choice.Value, Label: choice.Label, Detail: choice.Detail, Said: choice.Said})
 		if choice.Value == value {
 			state.Label = choice.Label
 		}
+	}
+	// A temporary state can be described without being a lasting answer.
+	// It cannot be exported or restored by writing a permanent setting.
+	if state.Label == "" && value != "unknown" && words.Labels[value] != "" {
+		state.Value, state.Label = "", words.Labels[value]
 	}
 	if state.Label == "" {
 		return State{}, fmt.Errorf("no answer of %s stands for %q", r.Rule, value)
@@ -342,10 +352,13 @@ func (r Work) Read(ctx context.Context) (State, error) {
 		if !helper.Here {
 			return shown(helper.ID, words.Labels["gone"])
 		}
+		if helper.Missing != "" {
+			return shown(helper.ID, fill(words.Labels["unavailable"], "agent", helper.Name))
+		}
 		return shown(helper.ID, helper.Name)
 	}
-	// No agent is set: the app picks one that is free.
-	if len(here(helpers)) > 0 {
+	// An agent that is installed but cannot work is not an available default.
+	if slices.ContainsFunc(helpers, func(helper Helper) bool { return helper.Here && helper.Missing == "" }) {
 		return shown("any", words.Labels["any"])
 	}
 	return State{}, ErrAbsent

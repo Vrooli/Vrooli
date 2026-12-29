@@ -30,6 +30,10 @@ type Service interface {
 	// Create persists a new QUEUED run for an already-validated job.
 	Create(ctx context.Context, in CreateInput) (Run, error)
 
+	// Lookup returns just the authoritative row. Access checks must not
+	// fetch unbounded log history for a run the caller may not own.
+	Lookup(ctx context.Context, id string) (Run, error)
+
 	// Get returns a run and its full persisted event history.
 	Get(ctx context.Context, id string) (Run, []RunEvent, error)
 
@@ -39,9 +43,8 @@ type Service interface {
 	// AppendEvent ingests one RunEvent streamed from the node-agent. It persists
 	// the event, drives the run's status transition (running on the first STATUS,
 	// terminal on EXIT), wakes block-once waiters on a terminal transition, and
-	// fans the event out to live subscribers. accepted is false (without error)
-	// for an event targeting an unknown or already-terminal run, so a re-sending
-	// node never spins.
+	// fans the event out to live subscribers. Unknown and terminal runs
+	// decline events, except an exact repeat of a recorded reviewed exit.
 	AppendEvent(ctx context.Context, ev RunEvent) (accepted bool, err error)
 
 	// Wait blocks until the run reaches a terminal status or the timeout
@@ -155,6 +158,10 @@ func (s *service) Create(ctx context.Context, in CreateInput) (Run, error) {
 	})
 }
 
+func (s *service) Lookup(ctx context.Context, id string) (Run, error) {
+	return s.repo.Get(ctx, id)
+}
+
 func (s *service) Get(ctx context.Context, id string) (Run, []RunEvent, error) {
 	run, err := s.repo.Get(ctx, id)
 	if err != nil {
@@ -215,6 +222,13 @@ func (s *service) MarkDeliveryState(ctx context.Context, runID string, status Ru
 	if at.IsZero() {
 		at = s.clock.Now().UTC()
 	}
+	// For a case this is a reservation BEFORE sending, so a no-op could
+	// authorize a second delivery. Ordinary delivery reports arrive after
+	// sending and can harmlessly race an exit.
+	if status == StatusPushed && run.HasCaseFingerprint() &&
+		(run.Status != StatusQueued || run.DeliveryAttempts != 0 || !run.CancelRequestedAt.IsZero()) {
+		return ErrInvalidRun{Field: "status", Reason: "case delivery is no longer permitted"}
+	}
 	if run.Status.Terminal() || (!run.CancelRequestedAt.IsZero() && status != StatusUncertain && status != StatusCancelRequested) {
 		return nil
 	}
@@ -248,10 +262,23 @@ func (s *service) MarkDeliveryState(ctx context.Context, runID string, status Ru
 		run.StatusReason = detail
 	}
 	_, err = s.repo.Update(ctx, run)
+	if err == nil && status.Terminal() {
+		s.coord.signalTerminal(runID)
+		s.fireTerminal(ctx, run)
+	}
 	return err
 }
 
 func (s *service) AppendEvent(ctx context.Context, ev RunEvent) (bool, error) {
+	accepted, err := s.appendEvent(ctx, ev)
+	if errors.Is(err, ErrEventStateChanged) {
+		// A concurrent stop may have changed how an exit must be recorded.
+		return s.appendEvent(ctx, ev)
+	}
+	return accepted, err
+}
+
+func (s *service) appendEvent(ctx context.Context, ev RunEvent) (bool, error) {
 	ev.RunID = strings.TrimSpace(ev.RunID)
 	if ev.RunID == "" {
 		return false, ErrInvalidRun{Field: "run_id", Reason: "required"}
@@ -266,6 +293,26 @@ func (s *service) AppendEvent(ctx context.Context, ev RunEvent) (bool, error) {
 		}
 		return false, err
 	}
+	if run.HasCaseFingerprint() {
+		// A successful running response is the reviewed worker's final
+		// permission to launch. Never confirm it twice or after a stop.
+		if run.Status.Terminal() {
+			if ev.Kind == EventExit && !ev.EmittedAt.IsZero() {
+				return s.repo.Recorded(ctx, ev)
+			}
+			return false, nil
+		}
+		if ev.Sequence == 0 || ev.Sequence >= abortSeqBase {
+			return false, ErrInvalidRun{Field: "sequence", Reason: "must be a worker event number"}
+		}
+		starting := ev.Kind == EventStatus && strings.EqualFold(strings.TrimSpace(ev.Status), "running")
+		if starting && (run.Status != StatusAcked || !run.StartedAt.IsZero() || !run.CancelRequestedAt.IsZero()) {
+			return false, nil
+		}
+		if (ev.Kind == EventLog || ev.Kind == EventArtifactRef || ev.Kind == EventExit && ev.ExitCode == 0) && run.StartedAt.IsZero() {
+			return false, nil
+		}
+	}
 	if run.Status.Terminal() {
 		// Stale completion: the run already reached a terminal status (e.g. an
 		// operator abort or a prior EXIT). Ignore the late event but persist it
@@ -277,9 +324,7 @@ func (s *service) AppendEvent(ctx context.Context, ev RunEvent) (bool, error) {
 	if ev.EmittedAt.IsZero() {
 		ev.EmittedAt = s.clock.Now().UTC()
 	}
-	if err := s.repo.AppendEvent(ctx, ev); err != nil {
-		return false, err
-	}
+	expected := run.Status
 
 	// Drive the lifecycle. The control plane stamps started/finished with its
 	// own clock rather than trusting the node's, so ordering is authoritative.
@@ -335,10 +380,17 @@ func (s *service) AppendEvent(ctx context.Context, ev RunEvent) (bool, error) {
 		// No lifecycle effect.
 	}
 
+	var next *Run
 	if changed {
-		if run, err = s.repo.Update(ctx, run); err != nil {
-			return false, err
-		}
+		next = &run
+	}
+	accepted, err := s.repo.ApplyEvent(ctx, ev, expected, next)
+	if err == nil && !accepted && run.HasCaseFingerprint() && ev.Kind == EventExit {
+		// A concurrent copy may have committed while this one was in flight.
+		return s.repo.Recorded(ctx, ev)
+	}
+	if err != nil || !accepted {
+		return false, err
 	}
 
 	// Fan out to live subscribers first so a follower sees the event, then wake
@@ -608,13 +660,14 @@ func (c *coordinator) publish(ev RunEvent) {
 	}
 }
 
+const abortSeqBase = 1 << 62
+
 // nextAbortSeq returns a per-run sequence for a control-plane-synthesised event
 // (abort), kept well above any node sequence space by offsetting high. It only
 // needs to be unique per run for the (run_id, sequence) primary key.
 func (c *coordinator) nextAbortSeq(id string) uint64 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	const abortSeqBase = 1 << 62
 	if c.abortSeq[id] == 0 {
 		c.abortSeq[id] = abortSeqBase
 	}

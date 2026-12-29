@@ -69,19 +69,30 @@ type Service struct {
 // Get answers from the shared record. It asks the website only briefly and
 // seldom: a day-old record, and the list of amounts.
 func (s *Service) Get(ctx context.Context) (View, error) {
-	var view View
-	if s.Account != nil {
-		standing, err := s.Account.Current(ctx)
-		if err != nil {
-			// A record that cannot be trusted is no support, not a broken page.
-			slog.Default().Warn("supporter record not usable", "error", err)
-		}
-		view.Support, view.SignedIn = standing, s.Account.SignedIn(ctx)
-		view.Amounts = s.currentAmounts(ctx)
+	if s.Account == nil {
+		return View{}, nil
+	}
+	standing, err := s.Account.Current(ctx)
+	view := View{SignedIn: s.Account.SignedIn(ctx)}
+	if err != nil {
+		// A broken or stale record is not proof that this person needs
+		// to pay again. Leave both the invitation and checkout links out.
+		slog.WarnContext(ctx, "supporter record not usable", "error", err)
+		return view, nil
+	}
+	view.Support = standing
+	if standing.Supporter || (view.SignedIn && standing.CheckedAt.IsZero()) {
+		return view, nil
+	}
+	view.Amounts = s.currentAmounts(ctx)
+	if len(view.Amounts) == 0 {
+		return view, nil
 	}
 	kept, err := s.invitation(ctx)
 	if err != nil {
-		return View{}, err
+		// A failure to read an opt-out must never invite the person.
+		slog.WarnContext(ctx, "support invitations unavailable", "error", err)
+		return view, nil
 	}
 	view.MayInvite = s.mayInvite(ctx, view, kept)
 	return view, nil

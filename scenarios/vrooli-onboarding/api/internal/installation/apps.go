@@ -21,7 +21,11 @@ func (e *CatalogMissing) Error() string {
 	return fmt.Sprintf("catalog %q is unavailable: %s", e.Missing, e.Remediation)
 }
 
-func (e *CatalogMissing) CatalogUnavailable() bool { return e != nil }
+// MissingCatalog keeps the failing section for diagnostics. Never include the
+// local file name in a response to the caller.
+func MissingCatalog(section string) *CatalogMissing {
+	return &CatalogMissing{Missing: section, Remediation: "restore the installation files and retry"}
+}
 
 // ScenarioReadModel is derived from scenario manifests plus operator state.
 // It is intentionally a read model: onboarding never authors service.json.
@@ -48,10 +52,7 @@ func Catalog() (string, error) {
 	}
 	catalog := roots.CatalogRoot
 	if info, err := os.Stat(catalog); err != nil || !info.IsDir() {
-		if err != nil {
-			return "", &CatalogMissing{Missing: "catalog", Remediation: "rebuild the bundle with its declared catalog requirements"}
-		}
-		return "", &CatalogMissing{Missing: "catalog", Remediation: "rebuild the bundle with its declared catalog requirements"}
+		return "", MissingCatalog("catalog")
 	}
 	return catalog, nil
 }
@@ -65,12 +66,15 @@ func Apps() ([]App, error) {
 	if err != nil {
 		return nil, err
 	}
+	return AppsFor(root, state)
+}
+
+// AppsFor projects one settings revision onto the catalog. A plan or check
+// that already has its settings must not mix in a later selection.
+func AppsFor(root string, state Settings) ([]App, error) {
 	entries, err := os.ReadDir(filepath.Join(root, "scenarios"))
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, &CatalogMissing{Missing: "catalog/scenarios", Remediation: "rebuild the bundle with the scenario catalog, then restart onboarding"}
-		}
-		return nil, err
+		return nil, MissingCatalog("catalog/scenarios")
 	}
 	models := make([]App, 0, len(entries))
 	for _, entry := range entries {
@@ -125,17 +129,13 @@ func readApp(root, folder string) (App, error) {
 	return model, nil
 }
 
-// ChosenApps are the apps that are set up here.
-func ChosenApps() ([]App, error) {
-	models, err := Apps()
-	if err != nil {
-		return nil, err
-	}
+// SelectedApps keeps the catalog order and the modes read for this request.
+func SelectedApps(models []App) []App {
 	selected := make([]App, 0, len(models))
 	for _, model := range models {
 		if model.Selected() {
 			selected = append(selected, model)
 		}
 	}
-	return selected, nil
+	return selected
 }

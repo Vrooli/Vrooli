@@ -152,20 +152,47 @@ func (f *FakeRepository) Update(_ context.Context, r runs.Run) (runs.Run, error)
 	return existing, nil
 }
 
-func (f *FakeRepository) AppendEvent(_ context.Context, ev runs.RunEvent) error {
+func (f *FakeRepository) AppendEvent(ctx context.Context, ev runs.RunEvent) error {
+	_, err := f.ApplyEvent(ctx, ev, runs.StatusUnspecified, nil)
+	return err
+}
+
+func (f *FakeRepository) Recorded(_ context.Context, ev runs.RunEvent) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, old := range f.events[ev.RunID] {
+		if old.Sequence == ev.Sequence {
+			return old.EmittedAt.Equal(ev.EmittedAt) && ev.CheckDuplicate(old) == nil, nil
+		}
+	}
+	return false, nil
+}
+
+func (f *FakeRepository) ApplyEvent(_ context.Context, ev runs.RunEvent, expected runs.RunStatus, next *runs.Run) (bool, error) {
 	if f.AppendEventErr != nil {
-		return f.AppendEventErr
+		return false, f.AppendEventErr
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	// Mirror the sqlite INSERT OR IGNORE de-dup on (run_id, sequence).
 	for _, existing := range f.events[ev.RunID] {
 		if existing.Sequence == ev.Sequence {
-			return nil
+			return false, ev.CheckDuplicate(existing)
 		}
 	}
+	if expected != runs.StatusUnspecified && f.runs[ev.RunID].Status != expected {
+		return false, runs.ErrEventStateChanged
+	}
+	if next != nil {
+		if f.UpdateErr != nil {
+			return false, f.UpdateErr
+		}
+		if err := runs.ValidateStatusTransition(expected, next.Status); err != nil {
+			return false, err
+		}
+		f.runs[ev.RunID] = *next
+	}
 	f.events[ev.RunID] = append(f.events[ev.RunID], ev)
-	return nil
+	return true, nil
 }
 
 func (f *FakeRepository) ListEvents(_ context.Context, runID string) ([]runs.RunEvent, error) {

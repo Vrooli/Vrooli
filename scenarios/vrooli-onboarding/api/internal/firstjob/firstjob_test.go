@@ -88,7 +88,7 @@ func TestProjectsAreFoundInTheHomeFolderOnly(t *testing.T) {
 	if got, want := ids(finder.Find(context.Background())), []string{"work/api", "shop", "a/b/c/deep", "tool"}; !slices.Equal(got, want) {
 		t.Errorf("found %v, want %v", got, want)
 	}
-	for _, id := range []string{"", ".", "..", "../" + filepath.Base(outside) + "/secret", "link", "/etc", filepath.Join(outside, "secret"), "words", "no-history", "work"} {
+	for _, id := range []string{"", ".", "..", "../" + filepath.Base(outside) + "/secret", "link", "/etc", filepath.Join(outside, "secret"), "words", "no-history", "work", "Vrooli", ".cache/hidden", "shop/node_modules/left", "work/../shop"} {
 		if _, err := finder.Open(id); !errors.Is(err, ErrProject) {
 			t.Errorf("%q opens: %v", id, err)
 		}
@@ -156,10 +156,11 @@ func TestTestsAreCounted(t *testing.T) {
 		"node's own":                                {"node", Said{ExitCode: 1, Output: "ℹ pass 7\nℹ fail 1\n"}, Checks{Passed: 7, Failed: 1, Counted: true}},
 		"rust adds up":                              {"rust", Said{Output: "test result: ok. 3 passed; 0 failed;\ntest result: ok. 4 passed; 0 failed;\n"}, Checks{Passed: 7, Counted: true}},
 		"python":                                    {"python", Said{ExitCode: 1, Output: "2 failed, 8 passed, 1 warning in 0.12s\n"}, Checks{Passed: 8, Failed: 2, Counted: true}},
-		"words nobody knows, good":                  {"node", Said{Output: "all fine"}, Checks{Passed: 1}},
-		"words nobody knows, bad":                   {"node", Said{ExitCode: 3, Output: "oh no"}, Checks{Failed: 1}},
-		"a bad end is never all good":               {"python", Said{ExitCode: 2, Output: "8 passed"}, Checks{Passed: 8, Failed: 1}},
-		"too slow is a failure":                     {"python", Said{TimedOut: true, Output: "8 passed"}, Checks{Passed: 8, Failed: 1}},
+		"words nobody knows, good exit":             {"node", Said{Output: "all fine"}, Checks{}},
+		"words nobody knows, bad exit":              {"node", Said{ExitCode: 3, Output: "oh no"}, Checks{}},
+		"a bad end is never all good":               {"python", Said{ExitCode: 2, Output: "8 passed"}, Checks{Passed: 8}},
+		"too slow is not a result":                  {"python", Said{TimedOut: true, Output: "8 passed"}, Checks{Passed: 8}},
+		"empty suite":                               {"python", Said{Output: "0 passed"}, Checks{}},
 	} {
 		got := kit(one.kit).count(one.said)
 		if got.Passed != one.want.Passed || got.Failed != one.want.Failed || got.Counted != one.want.Counted || !slices.Equal(got.Failing, one.want.Failing) {
@@ -180,21 +181,26 @@ func TestAnAgentReadsTheEndInPlainText(t *testing.T) {
 
 // workshop is a small computer: agents, copies and a clock in memory.
 type workshop struct {
-	t        *testing.T
-	mu       sync.Mutex
-	home     string
-	store    *Store
-	helpers  []setup.Helper
-	before   Said
-	after    Said
-	files    []File
-	progress []Progress
-	tasks    []Task
-	calls    []string
-	silent   error
-	agents   error
-	keepErr  error
-	undoErr  error
+	t              *testing.T
+	mu             sync.Mutex
+	home           string
+	store          *Store
+	helpers        []setup.Helper
+	before         Said
+	after          Said
+	files          []File
+	patch          string
+	duringTest     string
+	duringDecision string
+	approvedPatch  string
+	rejectedPatch  string
+	progress       []Progress
+	tasks          []Task
+	calls          []string
+	silent         error
+	agents         error
+	keepErr        error
+	undoErr        error
 	// said is what the person answered in the app itself.
 	said Decision
 	// hold keeps the agent working until it is closed.
@@ -218,6 +224,10 @@ func (w *workshop) did(call string) bool {
 type agents struct{ *workshop }
 
 func (a agents) Ready(context.Context) error { return a.agents }
+func (a agents) Register(context.Context, Task) (string, error) {
+	a.note("register")
+	return "task-1", nil
+}
 func (a agents) Start(_ context.Context, task Task) (string, error) {
 	a.note("start")
 	a.mu.Lock()
@@ -241,9 +251,25 @@ func (a agents) Progress(_ context.Context, _ string, after int64) (Progress, er
 	now.Next = after + 1
 	return now, nil
 }
-func (a agents) Files(context.Context, string) ([]File, error) { return a.files, nil }
-func (a agents) Keep(context.Context, string) error            { a.note("keep"); return a.keepErr }
-func (a agents) Discard(context.Context, string) error         { a.note("discard"); return a.keepErr }
+func (a agents) Review(context.Context, string) (Review, error) {
+	return Review{Files: a.files, PatchSHA256: a.patch}, nil
+}
+func (a agents) Keep(_ context.Context, _ string, digest string) error {
+	a.approvedPatch = digest
+	a.note("keep")
+	if a.duringDecision != "" {
+		a.patch = a.duringDecision
+	}
+	return a.keepErr
+}
+func (a agents) Discard(_ context.Context, _ string, digest string) error {
+	a.rejectedPatch = digest
+	a.note("discard")
+	if a.duringDecision != "" {
+		a.patch = a.duringDecision
+	}
+	return a.keepErr
+}
 func (a agents) Decided(context.Context, string) (Decision, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -260,6 +286,9 @@ func (b boxes) Try(context.Context, string, []string, map[string]string) (Said, 
 }
 func (b boxes) Again(context.Context, string, string, []string, map[string]string) (Said, error) {
 	b.note("again")
+	if b.duringTest != "" {
+		b.patch = b.duringTest
+	}
 	return b.after, nil
 }
 func (b boxes) CanUndo(context.Context, string) (bool, error) { return b.undoErr == nil, nil }
@@ -286,6 +315,7 @@ func newWorkshop(t *testing.T) *workshop {
 		store:   &Store{Dir: func(context.Context) (string, error) { return dir, nil }},
 		helpers: []setup.Helper{{ID: "claude", Name: "Claude Code", Here: true, SignedIn: &yes, Role: "code.default.claude"}},
 		before:  Said{ExitCode: 1, Output: "2 failed, 8 passed"}, after: Said{Output: "10 passed"},
+		patch: strings.Repeat("a", 64),
 		files: []File{{Path: "sum.py", Added: 1, Removed: 1, Diff: "-a\n+b"}},
 	}
 	project(t, w.home, "sums", "setup.py", "", today)
@@ -361,7 +391,7 @@ func TestAJobWorksOnACopyAndWaitsForAYes(t *testing.T) {
 	if run.State != Ready || run.Before.Failed != 2 || run.After.Failed != 0 || len(run.Files) != 1 {
 		t.Fatalf("it ends as %+v", run)
 	}
-	if want := "Copied sums. Yours is not touched. Running its tests. 2 of 10 tests fail. Claude Code looks for the cause. Reads sum.py. Changes sum.py. Runs the tests again. Checking the result ourselves. All 10 tests pass."; text(run) != want {
+	if want := "Running tests on a copy of sums. 2 of 10 tests fail. Claude Code looks for the cause. Reads sum.py. Changes sum.py. Runs the tests again. Checking the result ourselves. All 10 tests pass."; text(run) != want {
 		t.Errorf("it says\n%s\nwant\n%s", text(run), want)
 	}
 	if w.did("keep") {
@@ -413,8 +443,15 @@ func TestACopyThatIsStillThereIsSaid(t *testing.T) {
 	w := newWorkshop(t)
 	service, run := w.run(map[string]string{})
 	w.keepErr = ErrAskThere
-	if run, err := service.Discard(context.Background(), run.ID); err != nil || run.State != Discarded || !strings.Contains(run.Next, "still there") {
-		t.Errorf("it is %s, %q, %v", run.State, run.Next, err)
+	if _, err := service.Discard(context.Background(), run.ID); !errors.Is(err, ErrAskThere) || !strings.Contains(err.Error(), "discard it there") {
+		t.Errorf("unconfirmed discard: %v", err)
+	}
+	if current, err := service.Get(t.Context(), run.ID); err != nil || current.State != Ready || w.rejectedPatch != run.PatchSHA256 {
+		t.Fatalf("refusal changed the review: %s, %v", current.State, err)
+	}
+	w.said = SaidNo
+	if current, err := service.Get(t.Context(), run.ID); err != nil || current.State != Discarded {
+		t.Fatalf("external refusal was lost: %s, %v", current.State, err)
 	}
 }
 
@@ -593,6 +630,18 @@ func TestARunGoesOnAfterARestart(t *testing.T) {
 	}
 }
 
+func TestRestartWhileDispatchingReusesTheRegisteredTask(t *testing.T) {
+	w := newWorkshop(t)
+	run := Run{ID: "20261225T120000-0123456789ab", Key: "key", Job: "fix-tests", AgentTask: "accepted-task", State: Working, Stage: stageFix, Before: &Checks{Failed: 2, Passed: 8, Counted: true}, Role: w.helpers[0].Role, Choices: map[string]string{"project": "sums", "what": "fix", "who": w.helpers[0].ID, "ask": "show"}, StartedAt: today}
+	if err := w.store.Save(run); err != nil {
+		t.Fatal(err)
+	}
+	ended := w.wait(w.service(), run.ID)
+	if ended.State != Ready || w.did("register") || len(w.tasks) != 1 || w.tasks[0].Key != run.ID || w.tasks[0].ID != run.AgentTask {
+		t.Errorf("retry changed the request: %v, %+v", ended, w.tasks)
+	}
+}
+
 func TestOnlyRunsAreRead(t *testing.T) {
 	w := newWorkshop(t)
 	for _, id := range []string{"", "../settings", "20261225T120000-0123456789ab"} {
@@ -652,7 +701,7 @@ func TestARepeatIsALineTheTerminalKnows(t *testing.T) {
 		t.Fatal(err)
 	}
 	job := w.jobs[saved.ID]
-	if want := "job start --job fix-tests --choice ask=save --choice project=sums --choice what=fix --wait"; strings.Join(job.Command, " ") != want || job.App != "vrooli-onboarding" {
+	if want := "job start --job fix-tests --choice ask=save --choice helper-terms=code.default.claude@included --choice project=sums --choice what=fix --choice who=claude --wait"; strings.Join(job.Command, " ") != want || job.App != "vrooli-onboarding" {
 		t.Errorf("the clock runs %v of %s", job.Command, job.App)
 	}
 	if saved.Title != "Run the tests in sums and fix what fails" || saved.App != "web-console" {
@@ -679,6 +728,74 @@ func TestARepeatIsALineTheTerminalKnows(t *testing.T) {
 	}
 	if err := service.RemoveRepeat(ctx, saved.ID); err != nil || len(w.jobs) != 1 {
 		t.Errorf("removing leaves %v, %v", w.jobs, err)
+	}
+}
+
+func TestRepeatRefusesAChangedPriceOrRole(t *testing.T) {
+	for _, change := range []string{"price", "role"} {
+		w := newWorkshop(t)
+		s := w.service()
+		repeat, err := s.SaveRepeat(t.Context(), "", "fix-tests", map[string]string{"project": "sums"}, operatorstate.ClockTimes{At: "09:00"}, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		args := w.jobs[repeat.ID].Command
+		answers := map[string]string{}
+		for i, arg := range args {
+			if arg == "--choice" {
+				k, v, _ := strings.Cut(args[i+1], "=")
+				answers[k] = v
+			}
+		}
+		switch change {
+		case "price":
+			w.helpers[0].Extra = true
+		case "role":
+			w.helpers[0].Role = "different"
+		}
+		if _, err := s.Start(t.Context(), "fix-tests", answers, change); err == nil || !strings.Contains(err.Error(), "cost has changed") || w.did("try") || w.did("start") {
+			t.Errorf("a repeat could run after a %s change: %v", change, err)
+		}
+	}
+}
+
+type delayedStop struct {
+	agents
+	stopping, finish chan struct{}
+}
+
+func (a delayedStop) Stop(ctx context.Context, _ string) error {
+	close(a.stopping)
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-a.finish:
+		return errors.New("not confirmed")
+	}
+}
+
+func TestPollingWhileStoppingCannotResumeTheJob(t *testing.T) {
+	w := newWorkshop(t)
+	s := w.service()
+	a := delayedStop{agents{w}, make(chan struct{}), make(chan struct{})}
+	s.Agents = a
+	cut := Run{ID: "20261225T120000-0123456789ab", Job: "fix-tests", State: Working, Stage: stageFix, AgentRun: "run-1", Choices: map[string]string{"project": "sums"}}
+	if err := s.Store.Save(cut); err != nil {
+		t.Fatal(err)
+	}
+	result := make(chan Run, 1)
+	go func() { run, _ := s.Stop(t.Context(), cut.ID); result <- run }()
+	select {
+	case <-a.stopping:
+	case <-time.After(3 * time.Second):
+		t.Fatal("did not try to stop")
+	}
+	polled, err := s.Get(t.Context(), cut.ID)
+	_, second := s.Stop(t.Context(), cut.ID)
+	close(a.finish)
+	ended := <-result
+	if err != nil || polled.State != Working || !errors.Is(second, ErrState) || ended.State != Failed || ended.Next == "" || !strings.Contains(ended.Error, "could not confirm") || w.did("discard") || w.did("again") {
+		t.Errorf("stopping: %+v, %v, %v, %+v, %v", polled, err, second, ended, w.calls)
 	}
 }
 

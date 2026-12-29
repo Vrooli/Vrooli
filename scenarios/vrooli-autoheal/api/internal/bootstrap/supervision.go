@@ -130,7 +130,7 @@ func validateSupervisionReport(report coreset.Report) error {
 			return fmt.Errorf("supervision member %q has no attribution chain", key)
 		}
 		source := member.AttributionChain[len(member.AttributionChain)-1].Source
-		if source != "core.seed" && source != "core.members" && source != "core.important" {
+		if source != coreset.SourceLocked && source != coreset.SourceAlwaysOn {
 			return fmt.Errorf("supervision member %q has unsupported root attribution %q", key, source)
 		}
 	}
@@ -311,7 +311,7 @@ func (c *SupervisionController) reconcileCoreLeases(ctx context.Context, desired
 		}
 
 		metadata, _ := json.Marshal(map[string]string{
-			"source":  "core.seed",
+			"source":  "supervision-set",
 			"purpose": "autoheal supervision",
 		})
 		if _, err := c.coreDemand.Acquire(ctx, demand.AcquireRequest{

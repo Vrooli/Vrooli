@@ -492,3 +492,26 @@ W3 implementation review under the existing selector contract; no W0–W2 maturi
 - In `dependencyhealth`, `surfaces_test.go` calls `skipReadinessSurface`, which no longer exists.
 
 Until both are fixed, no test in these packages runs, including the yt-dlp route tests. Next step: wire `stageGoMetadata` into the disk-admission plan, or delete the unfinished stage together with its test. Then restore or retire `skipReadinessSurface`.
+
+## 2026-12-25 — Eight failing tests, five resolved
+
+Seen with `go test` in `api/`, twice, the second time with fresh test folders. They fail with and
+without the change to integration conformance made that day. On December 26 the app and deployment failures below passed with
+`go test -count=1 ./internal/app ./internal/deployment ./internal/detection`.
+The report test now reads the stored result through the analyzer owner.
+The peer projection follows the shared dependency graph and keeps embedded
+metadata when another owner discovers the same service. The desktop tests
+cover the expanded Web Console profile, standalone browser driver path,
+auxiliary port and both Agent Manager exports. The other three findings
+were outside this verification.
+
+| Test | What it says |
+|---|---|
+| `aisearch` `TestSearchJSONFederationDescriptors` | `.vrooli/search.json` gives the scope `SCOPE_SCENARIO`, which the contract does not know |
+| `app` `TestBuildDeploymentReportAggregates` | No `deployment-report.json` at the canonical path |
+| `dependencygovernance` `TestFirstPartyGoMetadataApplyUsesFixedManifestBoundAndHonestFloor` | The preview is not the expected one, with low headroom and without |
+| `deployment` `TestFreshBundleManifestPreservesSharedOwnerSemantics` | The bounded manifest differs from the expanded one |
+| `deployment` `TestFreshBundleManifestRevisitsCycleThroughEmbeddedBranch` | A later path through a cycle loses manifest facts |
+| `deployment` `TestFreshDesktopBundlesAllocateDefaultProfilePorts` | Web Console gets more services than its default profile has |
+| `deployment` `TestOwnerDesktopFeaturesExportFromSource` | Agent Manager's source declaration is lost |
+| `installgateway` `TestHarnessCandidateOnlyPromotesAfterQualification` | Keeps a harness folder it cannot attribute. Only run with `VROOLI_RESOURCE_STORAGE_ROOT` set, so that may be part of it |

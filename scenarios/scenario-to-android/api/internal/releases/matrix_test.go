@@ -96,7 +96,7 @@ func TestJourneyEvidenceUsesRedactedRuntimeAndVerifiedPackageState(t *testing.T)
 	result := deliveryramp.JourneyResult{
 		ReviewRecording: &deliveryramp.EvidenceReference{ID: "raw-video", Kind: "recording", Checksum: "sha256:raw", Redacted: false},
 		Steps: []deliveryramp.JourneyStep{
-			{ID: "cold-bas", Evidence: []deliveryramp.EvidenceReference{{ID: "raw-screenshot", Kind: "screenshot", Checksum: "sha256:screenshot", Redacted: false}, {ID: "bas-summary-exec-1", Kind: "bas-runtime-summary", URI: "validation://bas/executions/exec-1/summary", MediaType: "application/json", Checksum: "sha256:summary", Redacted: true}}},
+			{ID: "cold-bas", Evidence: []deliveryramp.EvidenceReference{{ID: "raw-screenshot", Kind: "screenshot", Checksum: "sha256:screenshot", Redacted: false}, {ID: "bas-summary-exec-1", Kind: "bas-runtime-summary", URI: "validation://bas/executions/exec-1/summary", MediaType: "application/json", Checksum: hashText("summary"), Redacted: true}}},
 			{ID: "temporary-cleanup/verify-absent", Action: "package-state", Disposition: deliveryramp.StepPassed, ExpectedState: "package absent, or installed identity matches the exact temporary artifact before removal", ObservedState: "scenario package is absent", AssertionStatus: "observed"},
 		},
 		ClockOffsetStart: &deliveryramp.ClockOffsetSample{Evidence: deliveryramp.EvidenceReference{ID: "raw-clock", Kind: "clock", Checksum: "sha256:clock", Redacted: false}},
@@ -187,7 +187,7 @@ func TestJourneyEvidenceAddsConformanceTargetProofFromTerminalPackageReadback(t 
 			ID: "clean_uninstall/assert-absent", Action: "package-state", Disposition: deliveryramp.StepPassed,
 			ExpectedState: "the app package is absent", AssertionStatus: "observed",
 		},
-		{ID: "bas", Evidence: []deliveryramp.EvidenceReference{{ID: "bas-summary", Kind: "bas-runtime-summary", URI: "validation://bas/executions/execution/summary", MediaType: "application/json", Checksum: "sha256:bas", Redacted: true}}},
+		{ID: "bas", Evidence: []deliveryramp.EvidenceReference{{ID: "bas-summary", Kind: "bas-runtime-summary", URI: "validation://bas/executions/execution/summary", MediaType: "application/json", Checksum: hashText("bas"), Redacted: true}}},
 	}}
 	request := validationmatrix.CellRequest{
 		Cell:     &domainv1.ValidationCell{CellId: "cell-conformance"},

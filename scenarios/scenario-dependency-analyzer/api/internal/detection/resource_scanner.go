@@ -67,7 +67,7 @@ func (s *resourceScanner) scanContext(ctx context.Context, scenarioPath, scenari
 
 		// Skip directories that should be ignored
 		if entry.IsDir() {
-			if path != scenarioPath && shouldSkipDirectoryEntry(entry) {
+			if path != scenarioPath && skipSourceDirectory(path, entry) {
 				return filepath.SkipDir
 			}
 			return nil

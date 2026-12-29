@@ -48,11 +48,11 @@ func (h *handlers) job(ctx cliapp.RunContext) error {
 	}
 	msg := resp.Msg
 
-	cmd := strings.TrimSpace(msg.Verb + " " + msg.Scenario)
+	cmd := strings.TrimSpace(msg.Scenario + " " + msg.Verb)
 	if msg.DryRun {
 		return cliapp.RenderProtoMutation(ctx, msg, cliapp.MutationReport{
-			Result:  []string{fmt.Sprintf("[dry-run] %q would be dispatched to node %s (validated, nothing run).", cmd, msg.NodeId)},
-			Changes: []string{"No run created, no audit written, nothing pushed."},
+			Result:  []string{fmt.Sprintf("[dry-run] Validated %q for node %s.", cmd, msg.NodeId)},
+			Changes: []string{"No run created or sent. Delivery depends on the worker's current connection and permissions."},
 			NextCommand: []string{
 				"Re-run without --dry-run to dispatch for real.",
 			},

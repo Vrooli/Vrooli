@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -62,9 +63,13 @@ type validationMatrixLocalExecutor struct {
 	scenarioRoot string
 }
 
-func (e validationMatrixLocalExecutor) Execute(ctx context.Context, request validationmatrix.CellRequest) validationmatrix.CellResult {
+func (e validationMatrixLocalExecutor) Execute(ctx context.Context, request validationmatrix.CellRequest) (result validationmatrix.CellResult) {
 	if e.smokeService == nil || e.smokeStore == nil || e.findArtifact == nil || request.Cell == nil {
 		return validationmatrix.CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_UNAVAILABLE, Reason: "local desktop validation adapter is unavailable"}
+	}
+	if request.Target.GetOs() != "" && request.Target.GetOs() != runtime.GOOS ||
+		request.Target.GetArchitecture() != "" && request.Target.GetArchitecture() != runtime.GOARCH {
+		return validationmatrix.CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_REFUSED, Reason: "selected desktop target does not match this execution host"}
 	}
 	artifactPath, err := e.findValidationArtifact(request)
 	if err != nil {
@@ -77,7 +82,27 @@ func (e validationMatrixLocalExecutor) Execute(ctx context.Context, request vali
 			return validationmatrix.CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_FAILED, Reason: fmt.Sprintf("desktop artifact digest mismatch: want %s got %s", digest, actual)}
 		}
 	}
-	if request.Journey.ExecutionMode == "s2d-packaged-fixture" {
+	if candidate := request.DesktopCandidate; candidate != nil {
+		info, err := os.Stat(artifactPath)
+		if err != nil || !info.Mode().IsRegular() || info.Size() != candidate.SizeBytes {
+			return validationmatrix.CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_REFUSED, Reason: "desktop candidate artifact length is unverified"}
+		}
+		if candidate.InstallationScope != "" {
+			return validationmatrix.CellResult{Disposition: domainv1.ValidationDisposition_VALIDATION_DISPOSITION_REFUSED, Reason: "local validation cannot attest an installed scope"}
+		}
+		// Bind successful evidence to bytes that stayed identical throughout
+		// the execution, including an offline restart when requested.
+		defer func() {
+			if digest, err := artifactcustody.FileDigest(artifactPath); err == nil && digest == request.ArtifactDigest {
+				result.Identity.ArtifactDigest = digest
+				result.Identity.RunID = request.RunID
+			} else {
+				result.Disposition = domainv1.ValidationDisposition_VALIDATION_DISPOSITION_FAILED
+				result.Reason = "desktop candidate bytes changed or disappeared during validation"
+			}
+		}()
+	}
+	if request.Journey.ExecutionMode == validationmatrix.ExecutionFixture {
 		switch request.Cell.GetJourneyId() {
 		case packagedWebConsoleMonetizationJourneyID:
 			return e.executePackagedWebConsoleMonetizationFixture(ctx, request, artifactPath)
@@ -257,20 +282,15 @@ func mapValidationDisposition(disposition string) domainv1.ValidationDisposition
 
 type captureReader struct{ service *captures.Service }
 
-func (r captureReader) FindCapture(scenario, id string) (*validationdesktop.Capture, error) {
-	if r.service == nil || id == "" {
+func (r captureReader) EvidenceSummary(scenario, session, id string) (*validationdesktop.Capture, error) {
+	if r.service == nil {
 		return nil, fmt.Errorf("capture service is unavailable")
 	}
-	items, err := r.service.Store().List(scenario)
+	summary, err := r.service.SaveEvidenceSummary(scenario, session, id, captures.CaptureRecording)
 	if err != nil {
 		return nil, err
 	}
-	for _, item := range items {
-		if item.ID == id {
-			return &validationdesktop.Capture{ID: item.ID, Checksum: item.Checksum}, nil
-		}
-	}
-	return nil, fmt.Errorf("capture %q not found", id)
+	return &validationdesktop.Capture{ID: summary.ID, Checksum: summary.Checksum}, nil
 }
 
 func profileID(profile domainv1.ValidationEnvironmentProfile) string {
@@ -280,28 +300,13 @@ func profileID(profile domainv1.ValidationEnvironmentProfile) string {
 
 func smokeEvidence(status *smoketest.Status, captureService *captures.Service, request validationmatrix.CellRequest) []*domainv1.LayeredEvidence {
 	var evidence []*domainv1.LayeredEvidence
-	if captureService != nil {
-		if list, err := captureService.Store().List(status.ScenarioName); err == nil {
-			wanted := map[string]struct{}{status.JourneyCaptureID: {}, "": {}}
-			if status.ScreenRecording != nil {
-				wanted[status.ScreenRecording.CaptureID] = struct{}{}
-			}
-			for _, capture := range list {
-				if _, ok := wanted[capture.ID]; !ok || capture.ID == "" {
-					continue
-				}
-				mediaType := "application/octet-stream"
-				switch capture.Type {
-				case captures.CaptureRecording:
-					mediaType = "video/mp4"
-				case captures.CaptureScreenshot:
-					mediaType = "image/png"
-				case captures.CaptureJourney:
-					mediaType = "application/json"
-				}
-				uri := "/api/v1/captures/" + status.ScenarioName + "/" + capture.ID + "/file"
-				evidence = append(evidence, &domainv1.LayeredEvidence{Kind: domainv1.LayeredEvidence_KIND_DESKTOP_RUNTIME, EvidenceId: capture.ID, Uri: uri, Sha256: capture.Checksum, MediaType: &mediaType, Redacted: true})
-			}
+	if captureService != nil && status.ScreenRecording != nil {
+		// A journey description alone cannot supply the desktop runtime layer.
+		summary, err := captureService.SaveEvidenceSummary(status.ScenarioName, "smoke-test:"+status.SmokeTestID, status.ScreenRecording.CaptureID, captures.CaptureRecording)
+		if err == nil {
+			media := "application/json"
+			uri := "/api/v1/captures/" + status.ScenarioName + "/" + summary.ID + "/file"
+			evidence = append(evidence, &domainv1.LayeredEvidence{Kind: domainv1.LayeredEvidence_KIND_DESKTOP_RUNTIME, EvidenceId: summary.ID, Uri: uri, Sha256: summary.Checksum, MediaType: &media, Redacted: true})
 		}
 	}
 	metadata := fmt.Sprintf("scenario=%s artifact=%s target=%s cell=%s", request.Cell.GetScenarioName(), request.ArtifactDigest, request.Cell.GetTargetId(), request.Cell.GetCellId())
@@ -311,11 +316,6 @@ func smokeEvidence(status *smoketest.Status, captureService *captures.Service, r
 		&domainv1.LayeredEvidence{Kind: domainv1.LayeredEvidence_KIND_TARGET, EvidenceId: "target-" + request.Cell.GetTargetId(), Uri: "validation://target/" + request.Cell.GetTargetId(), Sha256: checksum, Redacted: true},
 		&domainv1.LayeredEvidence{Kind: domainv1.LayeredEvidence_KIND_MACHINE_ASSERTION, EvidenceId: "assertion-" + request.Cell.GetCellId(), Uri: "validation://assertion/" + request.Cell.GetCellId(), Sha256: checksum, Redacted: true},
 	)
-	if status.EvidenceReview != nil && status.EvidenceReview.WorkflowReference != nil {
-		for _, artifact := range status.EvidenceReview.WorkflowReference.Artifacts {
-			evidence = append(evidence, &domainv1.LayeredEvidence{Kind: domainv1.LayeredEvidence_KIND_BAS_WORKFLOW, EvidenceId: artifact.ID, Uri: artifact.URI, Sha256: artifact.Checksum, Redacted: artifact.Redacted})
-		}
-	}
 	return evidence
 }
 

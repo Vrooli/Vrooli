@@ -298,7 +298,7 @@ npm error dest /tmp/app/node_modules/.foo-abc123`,
 				output:  "tsc complete",
 			},
 			{
-				command: "npm run dist:linux",
+				command: "npm run dist:linux -- --publish never",
 				output:  "electron-builder complete",
 			},
 		},
@@ -636,5 +636,37 @@ func TestScenarioBuildRejectsFlatIconBeforeRunningCommands(t *testing.T) {
 	status, _ := store.Get("grey")
 	if status.Status != "failed" || !strings.Contains(strings.Join(status.ErrorLog, " "), "flat desktop icon") || len(runner.calls) != 0 {
 		t.Fatalf("flat icon reached packaging: %#v", status)
+	}
+}
+
+func TestWindowsStoreCandidateOnlyPackagesWithoutPublishing(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		store := NewStore()
+		const target = "win-x64"
+		store.Save(&Status{BuildID: "signed", TemplateType: CandidateSource, Status: "building", Artifacts: map[string]string{}, PlatformResults: map[string]*PlatformResult{target: {Status: PlatformBuildPending}}})
+		desktop := t.TempDir()
+		path := filepath.Join(desktop, "Example Setup.exe")
+		if err := os.WriteFile(path, []byte("synthetic installer"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		run := scriptedRun{command: "npm run dist:win -- --publish never", output: "sensitive store inventory"}
+		if fail {
+			run.err = errors.New("signing refused")
+		}
+		runner := &recordingBuildEnvironment{mockCommandRunner: &mockCommandRunner{runs: []scriptedRun{run}}}
+		service := NewService(WithStore(store), WithWineChecker(&mockWineChecker{installed: true}), WithCommandRunner(runner), WithPackageFinder(&mockPackageFinder{path: path}))
+		service.buildPlatform(t.Context(), "signed", "demo", desktop, desktop, target, false)
+		status, _ := store.Get("signed")
+		if len(runner.calls) != 1 || runner.calls[0] != run.command || (status.PlatformResults[target].Status == PlatformBuildReady) == fail {
+			t.Fatalf("missing package-only command: %v %v", runner.calls, status.PlatformResults[target])
+		}
+		if strings.Contains(fmt.Sprintf("%+v%+v", status, status.PlatformResults[target]), "sensitive store inventory") {
+			t.Fatal("publisher details leaked into a build receipt")
+		}
+		for _, key := range []string{"CSC_LINK", "CSC_KEY_PASSWORD", "WIN_CSC_LINK", "WIN_CSC_KEY_PASSWORD"} {
+			if v, ok := runner.environment[key]; !ok || v != "" {
+				t.Fatalf("unexpected ambient credential source %s", key)
+			}
+		}
 	}
 }

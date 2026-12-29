@@ -121,3 +121,67 @@ func TestWatchdog_UnconfirmedCancellationRetainsSchedulerSlot(t *testing.T) {
 	require.Empty(t, aborter.abortedRuns())
 	require.Len(t, scheduler.Snapshot("n1"), 1, "uncertain cancellation still owns the execution slot")
 }
+
+func TestCaseUnconfirmedDeliveryNeverReplays(t *testing.T) {
+	now := time.Date(2026, 6, 18, 12, 0, 0, 0, time.UTC)
+	pending := job("unanswered", "n1")
+	pending.CaseDeadline = now.Add(time.Hour)
+	for _, entry := range []queue.DurableEntry{
+		{Job: pending, State: queue.StateRunning, LeaseExpiresAt: now.Add(-time.Second), DeliveryAttempts: 1},
+		{Job: pending, State: queue.StateRunning, Acked: true, AckedAt: now.Add(-time.Minute)},
+		{Job: queue.Job{RunID: pending.RunID, NodeID: pending.NodeID, CaseDeadline: now}, State: queue.StateRunning, StartedAt: now.Add(-time.Second)},
+	} {
+		aborter := &fakeAborter{}
+		w, store, scheduler, _ := watchdog(t, entry, aborter)
+		pusher := &fakePusher{}
+		_, err := queue.Reconcile(t.Context(), store, fakeReconcilePresence{dispatchable: true}, pusher, scheduletest.New(now))
+		require.NoError(t, err)
+		require.Empty(t, pusher.pushedRunIDs())
+		require.NoError(t, w.Sweep(t.Context()))
+		require.Empty(t, store.queued)
+		require.Empty(t, store.failed)
+		require.Equal(t, []string{pending.RunID}, aborter.abortedRuns())
+		require.Equal(t, 1, scheduler.Snapshot("n1")[0].Running)
+	}
+}
+
+func TestCaseOnlyUsesAnImmediateSlot(t *testing.T) {
+	now := time.Date(2026, 6, 18, 12, 0, 0, 0, time.UTC)
+	candidate := job("case", "n1")
+	candidate.CaseDeadline = now.Add(time.Minute)
+	candidate.TimeoutSeconds = 20
+	pusher := &fakePusher{available: map[string]bool{"n1": false}}
+	store := &fakeDurableStore{}
+	s, err := queue.NewSchedulerWithStore(pusher, &fakeAborter{}, scheduletest.New(now), 1, store)
+	require.NoError(t, err)
+	submit := func(j queue.Job) int {
+		_, n, err := s.Submit(t.Context(), j)
+		require.NoError(t, err)
+		return n
+	}
+	require.Zero(t, submit(candidate), "offline")
+	pusher.available["n1"] = true
+	late := candidate
+	late.CaseDeadline = now.Add(time.Second)
+	require.Zero(t, submit(late), "insufficient time")
+	require.Equal(t, 1, submit(job("ordinary", "n1")))
+	require.Zero(t, submit(candidate), "busy")
+	require.Empty(t, store.queued)
+	s.Complete(t.Context(), "n1", "ordinary")
+	require.Equal(t, 1, submit(candidate))
+	require.Equal(t, []string{"ordinary", "case"}, pusher.pushedRunIDs())
+	require.Equal(t, []string{"ordinary", "case"}, store.pushed)
+	require.Error(t, s.Requeue(t.Context(), candidate))
+	require.Empty(t, store.queued)
+	require.Equal(t, 1, s.Snapshot("n1")[0].Running)
+
+	store.entries = []queue.DurableEntry{{Job: candidate, State: queue.StateQueued}}
+	restored, err := queue.NewSchedulerWithStore(pusher, &fakeAborter{}, scheduletest.New(now), 1, store)
+	require.NoError(t, err)
+	restored.Promote(t.Context(), "n1")
+	require.Empty(t, restored.Snapshot("n1"))
+	_, err = queue.Reconcile(t.Context(), store, fakeReconcilePresence{dispatchable: true}, pusher, scheduletest.New(now))
+	require.NoError(t, err)
+	require.Equal(t, []string{"case"}, store.failed)
+	require.Equal(t, []string{"ordinary", "case"}, pusher.pushedRunIDs())
+}

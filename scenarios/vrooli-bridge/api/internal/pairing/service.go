@@ -16,7 +16,10 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/schedule"
+	nodejoin "github.com/vrooli/vrooli/packages/node-join"
 	"golang.org/x/sync/singleflight"
+
+	"github.com/vrooli/api-core/nodereach/pairingwords"
 )
 
 // Code/TTL policy. Codes are single-use and short-lived: a live code can enrol a
@@ -39,6 +42,7 @@ type Service struct {
 	validateScopes       func([]string) error
 	connected            func(nodeID string) bool
 	redeeming            singleflight.Group
+	requesting           singleflight.Group
 	validateConfirmation func(PairingRequest, []string) error
 }
 
@@ -61,6 +65,26 @@ func WithGrantValidator(validate func([]string) error) Option {
 // secret.
 func WithConfirmationValidator(validate func(PairingRequest, []string) error) Option {
 	return func(s *Service) { s.validateConfirmation = validate }
+}
+
+// WithConfirmationKey checks the three words derived from this controller's
+// public key and the requesting node's key at the point of approval.
+func WithConfirmationKey(publicKey string) Option {
+	return WithConfirmationValidator(func(req PairingRequest, words []string) error {
+		expected, err := pairingwords.Derive(publicKey, req.PublicKey)
+		if err != nil {
+			return ErrInvalid{Field: "confirmation_words", Reason: "cannot derive confirmation"}
+		}
+		if len(words) != len(expected) {
+			return ErrInvalid{Field: "confirmation_words", Reason: "must contain the three words shown by pair list"}
+		}
+		for i := range expected {
+			if !strings.EqualFold(strings.TrimSpace(words[i]), expected[i]) {
+				return ErrInvalid{Field: "confirmation_words", Reason: "do not match the request"}
+			}
+		}
+		return nil
+	})
 }
 
 // NewService constructs the pairing service.
@@ -184,23 +208,29 @@ func (s *Service) redeem(ctx context.Context, code, nodePublicKeyB64 string, fac
 		}
 		return "", err // ErrCodeNotFound
 	}
+	if !s.clock.Now().UTC().Before(stored.ExpiresAt) {
+		return "", ErrCodeExpired
+	}
 	if stored.Redeemed() {
 		if stored.CorrelationID != "" {
 			saga, sagaErr := s.repo.GetEnrollmentSaga(ctx, stored.CorrelationID)
-			if sagaErr == nil && saga.State == "completed" {
-				return saga.NodeID, nil
+			if sagaErr == nil && saga.State == "completed" && saga.PublicKey == nodePublicKeyB64 && saga.CodeID == stored.ID {
+				nodeID, active, err := s.existingNodeByPublicKey(ctx, nodePublicKeyB64)
+				if err != nil {
+					return "", err
+				}
+				if active && nodeID == saga.NodeID {
+					return nodeID, nil
+				}
 			}
 		}
 		return "", ErrCodeUsed
-	}
-	if s.clock.Now().UTC().After(stored.ExpiresAt) {
-		return "", ErrCodeExpired
 	}
 	// Uncorrelated codes keep the pre-saga fast path for an already-active
 	// node credential: no Registry or credential write is needed, only the
 	// atomic single-use burn. Correlated codes must run the saga so owner
 	// scopes can be reconciled onto the existing node.
-	if stored.CorrelationID == "" {
+	if stored.CorrelationID == "" && stored.ClaimedAt.IsZero() {
 		if nodeID, ok, err := s.existingNodeByPublicKey(ctx, nodePublicKeyB64); err != nil {
 			return "", err
 		} else if ok {
@@ -271,6 +301,9 @@ func (s *Service) claimEnrollment(ctx context.Context, saga EnrollmentSaga) (Enr
 	switch {
 	case saga.CodeID != "":
 		if err := s.repo.ClaimCode(ctx, saga.CodeID); err != nil {
+			if errors.Is(err, ErrCodeExpired) {
+				return s.cancelEnrollment(ctx, saga, err)
+			}
 			if errors.Is(err, ErrCodeUsed) {
 				// The same code's saga already claimed it (or a concurrent
 				// caller won the claim). Resume convergence; a different key
@@ -281,6 +314,9 @@ func (s *Service) claimEnrollment(ctx context.Context, saga EnrollmentSaga) (Enr
 		}
 	case saga.RequestID != "":
 		if err := s.repo.ClaimRequest(ctx, saga.RequestID); err != nil {
+			if errors.Is(err, ErrRequestExpired) {
+				return s.cancelEnrollment(ctx, saga, err)
+			}
 			if !errors.Is(err, ErrRequestDecided) {
 				return saga, err
 			}
@@ -295,10 +331,7 @@ func (s *Service) claimEnrollment(ctx context.Context, saga EnrollmentSaga) (Enr
 			}
 			// The request was decided before this approval could claim it
 			// (for example a concurrent rejection won). Never create a node.
-			saga.State = "cancelled"
-			saga.LastError = "request was decided before enrollment claimed it"
-			_ = s.repo.UpdateEnrollmentSaga(ctx, saga)
-			return saga, ErrRequestDecided
+			return s.cancelEnrollment(ctx, saga, ErrRequestDecided)
 		}
 	default:
 		return saga, fmt.Errorf("enrollment saga has neither a code nor a request")
@@ -308,6 +341,14 @@ func (s *Service) claimEnrollment(ctx context.Context, saga EnrollmentSaga) (Enr
 		return saga, err
 	}
 	return saga, nil
+}
+
+func (s *Service) cancelEnrollment(ctx context.Context, saga EnrollmentSaga, cause error) (EnrollmentSaga, error) {
+	saga.State, saga.LastError = "cancelled", cause.Error()
+	if err := s.repo.UpdateEnrollmentSaga(ctx, saga); err != nil {
+		return saga, err
+	}
+	return saga, cause
 }
 
 // reconcileNodeScopes adds what a rejoin brings. A join never takes a
@@ -462,7 +503,17 @@ func (s *Service) continueEnrollment(ctx context.Context, saga EnrollmentSaga, m
 			return "", errPairingRetryRequired
 		}
 		facts := saga.Facts
-		if facts.Scopes == nil {
+		if facts.Scopes == nil && saga.RequestID != "" {
+			// Older request clients may omit the choice. Apply this default
+			// only to a new identity so a rejoin cannot grant more access.
+			facts.Scopes = nodejoin.InventoryScopes()
+			if len(facts.Scopes) == 0 {
+				return "", ErrInvalid{Field: "scopes", Reason: "inventory preset is unavailable"}
+			}
+			if err := s.validateGrantScopes(facts.Scopes); err != nil {
+				return "", err
+			}
+		} else if facts.Scopes == nil {
 			facts.Scopes = JoinScopes()
 		}
 		var err error
@@ -545,7 +596,8 @@ func (s *Service) ReconcileEnrollments(ctx context.Context) (int, error) {
 	for _, saga := range sagas {
 		next, claimErr := s.claimEnrollment(ctx, saga)
 		if claimErr != nil {
-			if errors.Is(claimErr, ErrRequestDecided) || errors.Is(claimErr, ErrCodeUsed) {
+			if errors.Is(claimErr, ErrRequestDecided) || errors.Is(claimErr, ErrCodeUsed) ||
+				errors.Is(claimErr, ErrRequestExpired) || errors.Is(claimErr, ErrCodeExpired) {
 				continue
 			}
 			return resumed, claimErr
@@ -581,9 +633,25 @@ func (s *Service) RequestPairing(ctx context.Context, nodePublicKeyB64 string, f
 	if err := validatePublicKey(nodePublicKeyB64); err != nil {
 		return PairingRequest{}, err
 	}
+	request, err, _ := s.requesting.Do(nodePublicKeyB64, func() (any, error) {
+		return s.ask(ctx, nodePublicKeyB64, facts)
+	})
+	if err != nil {
+		return PairingRequest{}, err
+	}
+	r := request.(PairingRequest)
+	if r.Name != strings.TrimSpace(facts.Name) || r.OS != facts.OS || r.Arch != facts.Arch ||
+		r.MachineArch != facts.MachineArch || r.BinaryArch != facts.BinaryArch || r.Endpoint != facts.Endpoint ||
+		r.MachineID != facts.MachineID || !slices.Equal(r.Capabilities, facts.Capabilities) {
+		return PairingRequest{}, ErrInvalid{Field: "node_public_key", Reason: "a pending request has different device details. Decline that request or let it expire before trying again"}
+	}
+	return r, nil
+}
+
+func (s *Service) ask(ctx context.Context, nodePublicKeyB64 string, facts NodeFacts) (PairingRequest, error) {
 	// A machine that asks again, after a restart or a second click, is the same
 	// ask: it keeps one request, with one set of words.
-	pending, err := s.repo.ListRequests(ctx, false)
+	pending, err := s.ListRequests(ctx, false)
 	if err != nil {
 		return PairingRequest{}, err
 	}
@@ -614,7 +682,11 @@ func (s *Service) GetRequest(ctx context.Context, requestID string) (PairingRequ
 	if strings.TrimSpace(requestID) == "" {
 		return PairingRequest{}, ErrInvalid{Field: "request_id", Reason: "is required"}
 	}
-	return s.repo.GetRequest(ctx, strings.TrimSpace(requestID))
+	request, err := s.repo.GetRequest(ctx, strings.TrimSpace(requestID))
+	if err != nil {
+		return PairingRequest{}, err
+	}
+	return request.at(s.clock.Now()), nil
 }
 
 // Approve approves (or rejects) a pending request. On approval it registers the
@@ -636,9 +708,12 @@ func (s *Service) approve(ctx context.Context, requestID string, approve bool, s
 			return "", "", err
 		}
 	}
-	req, err := s.repo.GetRequest(ctx, requestID)
+	req, err := s.GetRequest(ctx, requestID)
 	if err != nil {
 		return "", "", err
+	}
+	if req.Status == RequestExpired {
+		return "", "", ErrRequestExpired
 	}
 	decision := RequestRejected
 	if approve {
@@ -667,6 +742,7 @@ func (s *Service) approve(ctx context.Context, requestID string, approve bool, s
 	}
 
 	correlation := requestEnrollmentCorrelation(req.ID)
+	grants := normalizeScopes(scopes)
 	saga, err := s.repo.PrepareEnrollmentSaga(ctx, EnrollmentSaga{
 		CorrelationID: correlation,
 		RequestID:     req.ID,
@@ -679,7 +755,7 @@ func (s *Service) approve(ctx context.Context, requestID string, approve bool, s
 			BinaryArch:   req.BinaryArch,
 			Endpoint:     req.Endpoint,
 			Capabilities: req.Capabilities,
-			Scopes:       normalizeScopes(scopes),
+			Scopes:       grants,
 			MachineID:    req.MachineID,
 			SameAsNodeID: sameAs,
 		},
@@ -689,6 +765,11 @@ func (s *Service) approve(ctx context.Context, requestID string, approve bool, s
 	}
 	if saga.RequestID != req.ID || saga.PublicKey != req.PublicKey {
 		return "", "", ErrInvalid{Field: "request_id", Reason: "does not match the original request"}
+	}
+	// An interrupted approval keeps the original facts. Never replay a
+	// different grant or replace a key after the owner chose otherwise.
+	if saga.Facts.SameAsNodeID != sameAs || !slices.Equal(saga.Facts.Scopes, grants) {
+		return "", "", ErrInvalid{Field: "request_id", Reason: "the previous approval chose different access or identity. Start a new request"}
 	}
 	if saga.State == "completed" {
 		return RequestApproved, saga.NodeID, nil
@@ -719,7 +800,19 @@ func (s *Service) validateGrantScopes(scopes []string) error {
 
 // ListRequests returns pending (or, with includeDecided, all) join requests.
 func (s *Service) ListRequests(ctx context.Context, includeDecided bool) ([]PairingRequest, error) {
-	return s.repo.ListRequests(ctx, includeDecided)
+	rows, err := s.repo.ListRequests(ctx, includeDecided)
+	if err != nil {
+		return nil, err
+	}
+	now := s.clock.Now()
+	visible := rows[:0]
+	for _, row := range rows {
+		row = row.at(now)
+		if includeDecided || row.Status == RequestPending {
+			visible = append(visible, row)
+		}
+	}
+	return visible, nil
 }
 
 // RevokeCredential severs a node's credential. Called by the registry domain's
@@ -800,6 +893,9 @@ func validatePublicKey(b64 string) error {
 	}
 	if len(raw) != ed25519.PublicKeySize {
 		return ErrInvalid{Field: "node_public_key", Reason: fmt.Sprintf("must be a %d-byte Ed25519 key", ed25519.PublicKeySize)}
+	}
+	if base64.StdEncoding.EncodeToString(raw) != b64 {
+		return ErrInvalid{Field: "node_public_key", Reason: "must be canonical standard base64"}
 	}
 	return nil
 }

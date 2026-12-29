@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
@@ -19,44 +20,45 @@ import (
 )
 
 func TestCredentialStoreReadinessDoesNotHoldTheWholeRequestOpen(t *testing.T) {
-	previous := StoreAnswers
-	started := make(chan struct{})
-	release := make(chan struct{})
-	finished := make(chan struct{})
-	StoreAnswers = func() error {
-		close(started)
-		<-release
-		close(finished)
-		return nil
-	}
-	t.Cleanup(func() {
-		StoreAnswers = previous
-		ForgetStoreCheck()
-	})
-	ForgetStoreCheck()
+	synctest.Test(t, func(t *testing.T) {
+		previous := StoreAnswers
+		started := make(chan struct{})
+		release := make(chan struct{})
 
-	startedAt := time.Now()
-	item := CheckStore(context.Background())
-	if elapsed := time.Since(startedAt); elapsed > 100*time.Millisecond {
-		t.Fatalf("credential store readiness blocked for %s, want an immediate pending result", elapsed)
-	}
-	if item.Item.Status != "pending" {
-		t.Fatalf("credential store status = %q, want pending while the probe is running", item.Item.Status)
-	}
-	select {
-	case <-started:
-	case <-time.After(time.Second):
-		t.Fatal("credential store probe did not start")
-	}
-	close(release)
-	select {
-	case <-finished:
-	case <-time.After(time.Second):
-		t.Fatal("credential store probe did not finish")
-	}
-	if item := CheckStore(context.Background()); item.Item.Status != "ready" {
-		t.Fatalf("cached credential store status = %q, want ready", item.Item.Status)
-	}
+		StoreAnswers = func() error {
+			close(started)
+			<-release
+
+			return nil
+		}
+		t.Cleanup(func() {
+			StoreAnswers = previous
+			ForgetStoreCheck()
+		})
+		ForgetStoreCheck()
+
+		startedAt := time.Now()
+		item := CheckStore(context.Background())
+		if elapsed := time.Since(startedAt); elapsed > 100*time.Millisecond {
+			t.Fatalf("credential store readiness blocked for %s, want an immediate pending result", elapsed)
+		}
+		if item.Item.Status != "pending" {
+			t.Fatalf("credential store status = %q, want pending while the probe is running", item.Item.Status)
+		}
+		select {
+		case <-started:
+		case <-time.After(time.Second):
+			t.Fatal("credential store probe did not start")
+		}
+		close(release)
+		// Returning from the provider and publishing its result happen on
+		// separate goroutines. Wait for the cache write before reading.
+		synctest.Wait()
+		if item := CheckStore(context.Background()); item.Item.Status != "ready" {
+			t.Fatalf("cached credential store status = %q, want ready", item.Item.Status)
+		}
+	})
+
 }
 
 func TestCredentialReadinessInventoryMergesSharedAddressProvenance(t *testing.T) {

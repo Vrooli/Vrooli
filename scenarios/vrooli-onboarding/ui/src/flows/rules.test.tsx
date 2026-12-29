@@ -114,7 +114,15 @@ describe("if this computer dies", () => {
     expect(library.rules.practising).toBe(true);
   });
 
-  it.each([["proven", "It works."], ["none", "There is no copy."], ["unknown", "We cannot say."]] as const)("says how it stands: %s", async (copies, said) => {
+  it("keeps the old success as history when a later practice failed", async () => {
+    renderAt("/rules/recovery", { copies: "failedAfterSuccess" });
+    expect(await title("Check your backups.")).toBeInTheDocument();
+    expect(await screen.findByText("The last practice did not work.")).toBeInTheDocument();
+    expect(await screen.findByText("Last successful test")).toBeInTheDocument();
+    expect(screen.queryByText("A test recovery worked.")).not.toBeInTheDocument();
+  });
+
+  it.each([["proven", "A test recovery worked."], ["none", "No backup recorded."], ["unknown", "We cannot say."]] as const)("says how it stands: %s", async (copies, said) => {
     renderAt("/rules/recovery", { copies });
     expect(await title(said)).toBeInTheDocument();
     if (copies !== "proven") expect(screen.queryByRole("button", { name: /Practise/ })).toBeNull();

@@ -52,13 +52,8 @@ func TestReleaseBoundDeployOnlyDoesNotExpandBuildDependencies(t *testing.T) {
 		),
 	)
 
-	status, err := orchestrator.RunPipeline(context.Background(), &PipelineConfig{
-		ScenarioName:            "qualified-app",
-		Stages:                  []string{StageDeploy},
-		ArtifactManifestDigest:  "sha256:manifest",
-		ExpectedArtifactDigests: map[string]string{"linux-x64": "sha256:artifact"},
-		DeployConfig:            &DeployConfig{AppKey: "qualified-app", ReleaseID: "release-1"},
-	})
+	ctx, _, config := retainedTestCandidate(t)
+	status, err := orchestrator.RunPipeline(ctx, config)
 	if err != nil {
 		t.Fatalf("RunPipeline() error = %v", err)
 	}

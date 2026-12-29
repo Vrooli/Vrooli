@@ -91,6 +91,9 @@ For production data migrations that need column drops, renames, or data
 backfills, add a scenario-specific migration plan here and update
 [`../internal/DECISIONS.md`](../internal/DECISIONS.md) with the tradeoff.
 
+A working-tree shipment is sent from a copy of the checkout in the cache class
+(`checkout/<n>`). It is made again at any time and needs no backup.
+
 For a working-tree shipment, Bridge stores the base commit in
 `onboarding_ops.base_revision` when it creates the operation. Once the transfer
 succeeds, it records the full content digest in `working_tree_digest`.

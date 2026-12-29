@@ -24,5 +24,10 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	if err != nil {
 		return cliapp.SubcommandGroup{}, fmt.Errorf("dispatch: load from manifest: %w", err)
 	}
+	for i := range group.Subcommands {
+		if group.Subcommands[i].Name == "job" {
+			group.Subcommands[i].DryRun = cliapp.DryRunHeader
+		}
+	}
 	return group, nil
 }

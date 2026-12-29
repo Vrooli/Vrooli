@@ -36,7 +36,11 @@ export function useWaiting(target: string, enabled = true) {
 
 export function useNearby() {
   const { computers } = useApi();
-  return useQuery({ queryKey: [COMPUTERS, "nearby"], queryFn: ({ signal }) => computers.nearby({ signal }), staleTime: 0, refetchInterval: KNOCK_MS });
+  const local = useComputers();
+  const enabled = local.data?.canDiscover === true && !local.data.unavailable;
+  const nearby = useQuery({ queryKey: [COMPUTERS, "nearby"], queryFn: ({ signal }) => computers.nearby({ signal }), enabled, staleTime: 0, refetchInterval: KNOCK_MS });
+  // A disabled query can still have a cached answer from another visit.
+  return enabled ? nearby : { data: local.data ? [] : undefined, error: local.error, refetch: local.refetch };
 }
 
 /** Something a person at another computer has to say yes to. */

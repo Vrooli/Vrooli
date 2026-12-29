@@ -30,17 +30,20 @@ type integrationRequirement struct {
 	Multi     bool     `json:"multi,omitempty"`
 }
 
-type releaseAuthorityReadinessCacheState struct {
-	sync.Mutex
+// Each request observes only a check for its own root. Replacing the one
+// cached entry also retires its worker, even across an A -> B -> A switch.
+type releaseAuthorityCheck struct {
 	root      string
 	item      readinessdomain.Item
 	status    releaseAuthorityStatus
 	available bool
-	running   bool
 	checkedAt time.Time
 }
 
-var releaseAuthorityReadinessCache releaseAuthorityReadinessCacheState
+var releaseAuthorityReadinessCache struct {
+	sync.Mutex
+	current *releaseAuthorityCheck
+}
 
 type releaseAuthorityStatus struct {
 	Configured       bool   `json:"configured"`
@@ -54,41 +57,30 @@ var ReleaseStatusCommand = func(ctx context.Context, root string) ([]byte, error
 	return command.Output()
 }
 
-func releaseAuthorityReadinessWithStatus(root string) (readinessdomain.Item, releaseAuthorityStatus, bool) {
-	if item, status, ok := cachedReleaseAuthorityReadiness(root); ok {
-		return item, status, true
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	item, status, available := readReleaseAuthorityReadiness(ctx, root)
-	if available {
-		cacheReleaseAuthorityReadiness(root, item, status)
-	}
-	return item, status, available
-}
-
 func releaseAuthorityReadinessWithStatusContext(ctx context.Context, root string) (readinessdomain.Item, releaseAuthorityStatus, bool) {
-	if item, status, ok := cachedReleaseAuthorityReadiness(root); ok {
-		return item, status, true
-	}
-	releaseAuthorityReadinessCache.Lock()
-	if releaseAuthorityReadinessCache.root == root && releaseAuthorityReadinessCache.running {
-		releaseAuthorityReadinessCache.Unlock()
-		return releaseAuthorityReadinessPending(), releaseAuthorityStatus{}, false
-	}
-	releaseAuthorityReadinessCache.root = root
-	releaseAuthorityReadinessCache.running = true
-	releaseAuthorityReadinessCache.Unlock()
-	go func() {
-		refreshContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		item, status, available := readReleaseAuthorityReadiness(refreshContext, root)
-		releaseAuthorityReadinessCache.Lock()
-		releaseAuthorityReadinessCache.running = false
-		releaseAuthorityReadinessCache.Unlock()
-		if available {
-			cacheReleaseAuthorityReadiness(root, item, status)
+	cache := &releaseAuthorityReadinessCache
+	cache.Lock()
+	defer cache.Unlock()
+	if last := cache.current; last != nil && last.root == root {
+		if last.checkedAt.IsZero() {
+			return releaseAuthorityReadinessPending(), releaseAuthorityStatus{}, false
 		}
+		if time.Since(last.checkedAt) < releaseAuthorityReadinessCacheTTL {
+			return last.item, last.status, last.available
+		}
+	}
+	check := &releaseAuthorityCheck{root: root}
+	cache.current = check
+	command := ReleaseStatusCommand
+	go func() {
+		refresh, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		item, status, available := releaseAuthorityResult(command(refresh, root))
+		cache.Lock()
+		defer cache.Unlock()
+		// Publish the terminal result even if the probe itself failed. Otherwise
+		// every subsequent read sees only another pending refresh.
+		check.item, check.status, check.available, check.checkedAt = item, status, available, time.Now()
 	}()
 	return releaseAuthorityReadinessPending(), releaseAuthorityStatus{}, false
 }
@@ -103,33 +95,7 @@ func releaseAuthorityReadinessPending() readinessdomain.Item {
 	}
 }
 
-func cachedReleaseAuthorityReadiness(root string) (readinessdomain.Item, releaseAuthorityStatus, bool) {
-	now := time.Now()
-	releaseAuthorityReadinessCache.Lock()
-	if releaseAuthorityReadinessCache.root == root &&
-		releaseAuthorityReadinessCache.available &&
-		now.Sub(releaseAuthorityReadinessCache.checkedAt) < releaseAuthorityReadinessCacheTTL {
-		item := releaseAuthorityReadinessCache.item
-		status := releaseAuthorityReadinessCache.status
-		releaseAuthorityReadinessCache.Unlock()
-		return item, status, true
-	}
-	releaseAuthorityReadinessCache.Unlock()
-	return readinessdomain.Item{}, releaseAuthorityStatus{}, false
-}
-
-func cacheReleaseAuthorityReadiness(root string, item readinessdomain.Item, status releaseAuthorityStatus) {
-	releaseAuthorityReadinessCache.Lock()
-	releaseAuthorityReadinessCache.root = root
-	releaseAuthorityReadinessCache.item = item
-	releaseAuthorityReadinessCache.status = status
-	releaseAuthorityReadinessCache.available = true
-	releaseAuthorityReadinessCache.running = false
-	releaseAuthorityReadinessCache.checkedAt = time.Now()
-	releaseAuthorityReadinessCache.Unlock()
-}
-
-func readReleaseAuthorityReadiness(ctx context.Context, root string) (readinessdomain.Item, releaseAuthorityStatus, bool) {
+func releaseAuthorityResult(output []byte, err error) (readinessdomain.Item, releaseAuthorityStatus, bool) {
 	item := readinessdomain.Item{
 		Name:        "release-authority",
 		Category:    "system",
@@ -137,7 +103,6 @@ func readReleaseAuthorityReadiness(ctx context.Context, root string) (readinessd
 		Detail:      "release authority status is unavailable",
 		Remediation: "Run `vrooli release-authority init` after the native secure store is available.",
 	}
-	output, err := ReleaseStatusCommand(ctx, root)
 	if err != nil {
 		return item, releaseAuthorityStatus{}, false
 	}
@@ -214,14 +179,19 @@ func Readiness(ctx context.Context, target string) (readinessdomain.Response, er
 	// unlocked after this process started is observed on this request rather
 	// than after a restart.
 	keystore.Recheck()
-	models, err := installation.ChosenApps()
-	if err != nil {
-		return readinessdomain.Response{}, err
-	}
 	root, err := installation.Catalog()
 	if err != nil {
 		return readinessdomain.Response{}, err
 	}
+	state, err := installation.LoadSettings(ctx)
+	if err != nil {
+		return readinessdomain.Response{}, err
+	}
+	allModels, err := installation.AppsFor(root, state)
+	if err != nil {
+		return readinessdomain.Response{}, err
+	}
+	models := installation.SelectedApps(allModels)
 	closure, err := installation.ClosureOfChosen(root, models)
 	if err != nil {
 		return readinessdomain.Response{}, err
@@ -231,21 +201,7 @@ func Readiness(ctx context.Context, target string) (readinessdomain.Response, er
 	// cannot add its timeout after the credential inventory has finished.
 	probeCtx, probeCancel := context.WithCancel(ctx)
 	defer probeCancel()
-	releaseCh := make(chan struct {
-		item               readinessdomain.Item
-		authority          releaseAuthorityStatus
-		authorityAvailable bool
-	}, 1)
-	go func() {
-		releaseCtx, cancel := context.WithTimeout(probeCtx, 2*time.Second)
-		defer cancel()
-		item, authority, available := releaseAuthorityReadinessWithStatusContext(releaseCtx, root)
-		releaseCh <- struct {
-			item               readinessdomain.Item
-			authority          releaseAuthorityStatus
-			authorityAvailable bool
-		}{item: item, authority: authority, authorityAvailable: available}
-	}()
+	release, authority, authorityAvailable := releaseAuthorityReadinessWithStatusContext(probeCtx, root)
 	type credentialResult struct {
 		items []readinessdomain.Credential
 		err   error
@@ -278,27 +234,20 @@ func Readiness(ctx context.Context, target string) (readinessdomain.Response, er
 	sort.Slice(response.Integrations, func(i, j int) bool {
 		return response.Integrations[i].Name < response.Integrations[j].Name
 	})
-	state, err := installation.LoadSettings(ctx)
-	if err != nil {
-		return readinessdomain.Response{}, err
-	}
 	response.ConfigurationRevision = strings.TrimSpace(state.UpdatedAt)
 	if response.ConfigurationRevision == "" {
 		response.ConfigurationRevision = strings.TrimSpace(state.Version)
 	}
-	allModels, err := installation.Apps()
+	hostClosure, err := installation.ClosureOf(root, allModels, state)
 	if err != nil {
 		return readinessdomain.Response{}, err
 	}
-	hostModels, err := installation.AppsThatStart(root, allModels, state)
-	if err != nil {
-		return readinessdomain.Response{}, err
-	}
-	hosts, err := hostcheck.For(root, state, hostModels)
+	hosts, err := hostcheck.ForReadiness(root, state, hostClosure)
 	if err != nil {
 		return readinessdomain.Response{}, err
 	}
 	response.Hosts = append(response.Hosts, hostcheck.Inspect(root, hosts)...)
+	response.Hosts = append(response.Hosts, resourceChecks(probeCtx, root, models, closure.Resources, state)...)
 	// Credential delivery is only finishable when the node's own authority can
 	// accept a value. Keep this as a named host fact so a locked login
 	// collection is actionable rather than being misreported as a generic
@@ -359,12 +308,11 @@ func Readiness(ctx context.Context, target string) (readinessdomain.Response, er
 			}
 		}
 	}
-	release := <-releaseCh
-	if release.authorityAvailable {
-		response.ManagedKeyConfigured = release.authority.Configured
-		response.TrustAnchorMatch = release.authority.TrustAnchorMatch
+	if authorityAvailable {
+		response.ManagedKeyConfigured = authority.Configured
+		response.TrustAnchorMatch = authority.TrustAnchorMatch
 	}
-	response.Integrations = append(response.Integrations, release.item)
+	response.Integrations = append(response.Integrations, release)
 	assessment := Assess(response)
 	response.Status = verdict(response, assessment)
 	response.Blockers = assessment.Blockers

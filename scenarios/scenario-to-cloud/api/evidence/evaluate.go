@@ -198,6 +198,7 @@ func (s Summary) CoverageVerdict(runID string, now time.Time) (*commonv1.TargetV
 		RunId:         runID,
 		Detail:        fmt.Sprintf("%s release %s: %d required cells, blocking %s", s.ProfileID, short(s.ReleaseDigest), s.RequiredCells, strings.Join(s.BlockingCells, ",")),
 		EvidenceClass: "cloud-capability-profile",
+		CompletedAt:   timestamppb.New(now.UTC()),
 	}
 	for _, c := range s.Cells {
 		if c.RecordID == "" {

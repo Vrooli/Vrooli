@@ -52,6 +52,7 @@
     "productName": "{{APP_DISPLAY_NAME}}",
     "copyright": "Copyright © {{YEAR}} {{AUTHOR}}",
     "afterPack": "scripts/after-pack.js",
+    "afterSign": "scripts/after-sign.cjs",
     "afterAllArtifactBuild": {{LINUX_ARTIFACT_SIGNER_HOOK}},
     "directories": {
       "output": "dist-electron",
@@ -61,6 +62,8 @@
       "dist/**/*",
       "native-extension.json",
       "assets/**/*",
+      "!assets/installer*.bmp",
+      "!assets/installerInventory.sha256",
       "src/splash.html",
       "!**/*.ts",
       "!**/tsconfig.json",
@@ -104,12 +107,18 @@
         }
       ],
       "icon": "assets/icon.png",
-      "signAndEditExecutable": false
+      "signExecutable": {{WIN_SIGN_EXECUTABLE}}
+    },
+    "toolsets": {
+      "nsis": "1.2.1"
     },
     "nsis": {
+      "include": "scripts/installer.nsh",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,
+      "packElevateHelper": false,
+      "deleteAppDataOnUninstall": false,
       "license": "assets/license.txt"
     },
     "linux": {

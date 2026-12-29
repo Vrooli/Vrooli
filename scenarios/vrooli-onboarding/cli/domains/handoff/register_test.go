@@ -14,6 +14,7 @@ import (
 
 	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/cli-core/cliapptest"
+	"vrooli-onboarding/cli/internal/testlibrary"
 )
 
 // computer answers a plan, and does it in two looks.
@@ -39,7 +40,7 @@ func (c *computer) handoff(t *testing.T, selection string, args ...string) (stri
 		c.asked[method] = append(c.asked[method], strings.ReplaceAll(string(body), " ", ""))
 		switch method {
 		case "PlanChange":
-			_, _ = io.WriteString(w, c.plan)
+			_, _ = io.WriteString(w, testlibrary.Answer(body, c.plan))
 		case "ApplyChange":
 			if c.moves > 0 {
 				c.moves--
@@ -47,7 +48,7 @@ func (c *computer) handoff(t *testing.T, selection string, args ...string) (stri
 				_, _ = io.WriteString(w, `{"code":"aborted","message":"something changed"}`)
 				return
 			}
-			_, _ = io.WriteString(w, `{"changeId":"c1"}`)
+			_, _ = io.WriteString(w, testlibrary.Answer(body, `{"changeId":"c1"}`))
 		case "GetChange":
 			if c.away > 0 {
 				c.away--
@@ -58,7 +59,7 @@ func (c *computer) handoff(t *testing.T, selection string, args ...string) (stri
 			if c.failed {
 				state = `"state":"STEP_STATE_FAILED","error":"It did not start.","nextAction":"Start it again."`
 			}
-			_, _ = fmt.Fprintf(w, `{"changeId":"c1","finished":%t,"steps":[{"change":{"id":"a","kind":"CHANGE_KIND_ADD_APP","subjectId":"notes","subjectName":"Notes"},%s}]}`, len(c.asked["GetChange"]) > 1, state)
+			_, _ = io.WriteString(w, testlibrary.Answer(body, fmt.Sprintf(`{"changeId":"c1","finished":%t,"steps":[{"change":{"id":"a","kind":"CHANGE_KIND_ADD_APP","subjectId":"notes","subjectName":"Notes"},%s}]}`, len(c.asked["GetChange"]) > 1, state)))
 		default:
 			t.Errorf("%s was not expected", method)
 		}

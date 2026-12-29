@@ -15,6 +15,7 @@ import (
 	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/cli-core/cliapptest"
 	"vrooli-onboarding/cli/domains/library"
+	"vrooli-onboarding/cli/internal/testlibrary"
 )
 
 // computer answers like a small one: two wishes it can do, and one it cannot.
@@ -111,7 +112,7 @@ func (c *computer) walk(typed string, person bool, args ...string) (string, erro
 		body, _ := io.ReadAll(r.Body)
 		code, answer := c.answer(path.Base(r.URL.Path), string(body))
 		w.WriteHeader(code)
-		_, _ = io.WriteString(w, answer)
+		_, _ = io.WriteString(w, testlibrary.Answer(body, answer))
 	}))
 	var printed bytes.Buffer
 	ctx, err := cliapptest.NewTestRunContextFromArgs(cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "target"}, {Name: "want", Repeated: true}}}, args, core, &printed, io.Discard)
@@ -143,7 +144,7 @@ func TestTheFirstDayInATerminal(t *testing.T) {
 	inOrder(t, text, "Memory: 16 GB", "Graphics: Not known.", "New versions come at night.",
 		"1. Type by talking (Audio)", "3. Draft my email. Not now: The app is not here.",
 		"9 is not in the list.", "Draft my email: The app is not here.",
-		"Audio is added and stays on. Records is added. Download: ", "Know: It listens when you ask.", "Is this right? (yes/no)",
+		"Audio is added and stays on. Records is added. Extra download: 1 MiB.", "Know: It listens when you ask.", "Is this right? (yes/no)",
 		"Records ...", "Records: done.", "Audio: done.",
 		"Dinner is at http://audio.test/", "vrooli-onboarding job start --job first-note --choice length=short",
 		"Audio needs a key: Voices. Give it at http://cepheus.test/keys/vrooli/voices/api-key")
@@ -155,6 +156,20 @@ func TestTheFirstDayInATerminal(t *testing.T) {
 	}
 	if plan := c.asked("PlanSetup"); len(plan) != 1 || !strings.Contains(plan[0], `"dinner"`) || !strings.Contains(plan[0], `"talk"`) {
 		t.Errorf("planned = %v", plan)
+	}
+}
+
+func TestChoosingByNameAlsoChecksAvailability(t *testing.T) {
+	for _, id := range []string{"email", "absent"} {
+		c := &computer{t: t}
+		if _, err := c.walk("yes\n", true, "--want", id); err == nil || len(c.asked("PlanSetup")) > 0 {
+			t.Errorf("unavailable wish %s could be chosen: %v", id, c.said)
+		}
+	}
+	c := &computer{t: t}
+	text, err := c.walk("yes\n", true, "--want", "dinner", "--target", "study")
+	if err != nil || !strings.Contains(text, "--choice length=short --target study") {
+		t.Errorf("suggestion for a different computer: %q, %v", text, err)
 	}
 }
 

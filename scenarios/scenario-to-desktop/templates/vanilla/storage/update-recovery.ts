@@ -3,9 +3,11 @@
  *
  * The updater cannot make an external application replacement transactional.
  * This marker records the intended transition before the external install step and is
- * consumed exactly once on the following launch. It contains versions and a
- * nonce only; it never contains credentials or user content.
+ * retained until the observed result is recorded. The marker carries target
+ * and artifact identifiers, never credentials, authority or user content.
  */
+
+import { windowsPlatform, type WindowsReadback } from "./windows-inventory";
 
 export type UpdateIntent = {
     schemaVersion: 1;
@@ -36,6 +38,8 @@ export type InstalledUpdateReceipt = {
     installedExecutable: string;
     installedExecutableDigest?: string;
     installedArtifactRef?: string;
+    /** Opaque retry identity and digest of the measured request. */
+    report?: { key: string; digest: string };
     health: "passed" | "failed";
     observedAt: string;
     reason?: string;
@@ -111,11 +115,24 @@ export type UpdateRecovery =
     | { disposition: "unknown"; intent: UpdateIntent }
     | { disposition: "corrupt" };
 
-export function classifyUpdateRecovery(intent: UpdateIntent, currentVersion: string, installedArtifactRef?: string): Exclude<UpdateRecovery["disposition"], "none" | "corrupt"> {
-    // A matching version is insufficient for a release-bound receipt. The
-    // installed executable must match the exact feed-bound artifact digest.
-    if (currentVersion === intent.toVersion && intent.toArtifactRef && installedArtifactRef === intent.toArtifactRef) return "applied";
-    if (currentVersion === intent.fromVersion) return "interrupted";
+function successorMatches(intent: UpdateIntent | InstalledUpdateReceipt, installed?: string, windows?: WindowsReadback): boolean {
+    if (windowsPlatform(intent.platform) || process.platform === "win32" || windows) {
+        return Boolean(windows?.matches(intent) && installed === windows.inventory.payload);
+    }
+    return Boolean(intent.toArtifactRef && installed === intent.toArtifactRef);
+}
+
+export function classifyUpdateRecovery(intent: UpdateIntent, currentVersion: string, installedArtifactRef?: string, windows?: WindowsReadback): Exclude<UpdateRecovery["disposition"], "none" | "corrupt"> {
+    if (currentVersion === intent.toVersion && successorMatches(intent, installedArtifactRef, windows)) return "applied";
+    if (currentVersion === intent.fromVersion) {
+        // On Windows the predecessor is an executable hash. A matching
+        // version label alone cannot establish which binary came back.
+        if (process.platform === "win32" || windowsPlatform(intent.platform) || windows) {
+            if (!intent.fromArtifactRef?.match(/^sha256:[a-f0-9]{64}$/) ||
+                installedArtifactRef !== intent.fromArtifactRef || intent.fromVersion === intent.toVersion) return "unknown";
+        }
+        return "interrupted";
+    }
     return "unknown";
 }
 
@@ -183,16 +200,23 @@ export async function writeUpdateIntent(fs: UpdateRecoveryFileSystem, markerPath
     }
 }
 
-export async function readUpdateIntent(fs: UpdateRecoveryFileSystem, markerPath: string): Promise<UpdateIntent | null> {
+/** Distinguish a missing marker, invalid content and a temporary read error.
+ * Only a successful read can establish corruption. */
+export async function readUpdateMarker(fs: UpdateRecoveryFileSystem, markerPath: string): Promise<UpdateIntent | "corrupt" | null> {
+    let encoded: string;
     try {
-        const encoded = await fs.readFile(markerPath, "utf-8");
-        if (Buffer.byteLength(encoded, "utf-8") > MAX_MARKER_BYTES) return null;
-        try { return parseIntent(JSON.parse(encoded)); } catch { return null; }
-    } catch (error: unknown) {
-        const code = error instanceof Error && "code" in error ? (error as NodeJS.ErrnoException).code : undefined;
-        if (code === "ENOENT") return null;
-        return null;
+        encoded = await fs.readFile(markerPath, "utf-8");
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException)?.code === "ENOENT") return null;
+        throw error;
     }
+    if (Buffer.byteLength(encoded, "utf-8") > MAX_MARKER_BYTES) return "corrupt";
+    try { return parseIntent(JSON.parse(encoded)) ?? "corrupt"; } catch { return "corrupt"; }
+}
+
+export async function readUpdateIntent(fs: UpdateRecoveryFileSystem, markerPath: string): Promise<UpdateIntent | null> {
+    const marker = await readUpdateMarker(fs, markerPath);
+    return marker === "corrupt" ? null : marker;
 }
 
 export async function markUpdateIntentApplying(fs: UpdateRecoveryFileSystem, markerPath: string): Promise<void> {
@@ -205,14 +229,16 @@ export async function clearUpdateIntent(fs: UpdateRecoveryFileSystem, markerPath
     try { await fs.unlink?.(markerPath); } catch { /* cleanup is best effort */ }
 }
 
-export async function writeInstalledUpdateReceipt(fs: UpdateRecoveryFileSystem, receiptPath: string, receipt: InstalledUpdateReceipt): Promise<void> {
+export async function writeInstalledUpdateReceipt(fs: UpdateRecoveryFileSystem, receiptPath: string, receipt: InstalledUpdateReceipt, windows?: WindowsReadback): Promise<void> {
     if (!receipt.fromVersion || !receipt.toVersion || !receipt.installedExecutable || !receipt.observedAt ||
         !["applied", "interrupted", "unknown", "corrupt", "failed"].includes(receipt.outcome) ||
         !["passed", "failed"].includes(receipt.health) ||
-        (receipt.outcome === "applied" && receipt.health === "passed" && (!receipt.toArtifactRef || receipt.installedArtifactRef !== receipt.toArtifactRef))) {
+        (receipt.outcome === "applied" && receipt.health === "passed" && (
+            !successorMatches(receipt, receipt.installedArtifactRef, windows) ||
+            (windows && (!windows.restored || receipt.installedExecutableDigest !== windows.inventory.executable))))) {
         throw new Error("invalid installed update receipt");
     }
-    const encoded = JSON.stringify(receipt);
+    const encoded = JSON.stringify(windows ? { ...receipt, windows: windows.inventory } : receipt);
     if (Buffer.byteLength(encoded, "utf-8") > MAX_MARKER_BYTES) throw new Error("installed update receipt exceeds size limit");
     if (typeof fs.rename !== "function") {
         await fs.writeFile(receiptPath, encoded, "utf-8");
@@ -249,15 +275,11 @@ export async function writeUpdateState(fs: UpdateRecoveryFileSystem, statePath: 
 }
 
 export async function consumeUpdateIntent(fs: UpdateRecoveryFileSystem, markerPath: string, currentVersion: string, installedArtifactRef?: string): Promise<UpdateRecovery> {
-    const intent = await readUpdateIntent(fs, markerPath);
-    if (!intent) {
-        let exists = true;
-        try { await fs.readFile(markerPath, "utf-8"); } catch (error: unknown) {
-            const code = error instanceof Error && "code" in error ? (error as NodeJS.ErrnoException).code : undefined;
-            exists = code !== "ENOENT";
-        }
+    const intent = await readUpdateMarker(fs, markerPath);
+    if (!intent) return { disposition: "none" };
+    if (intent === "corrupt") {
         await clearUpdateIntent(fs, markerPath);
-        return { disposition: exists ? "corrupt" : "none" };
+        return { disposition: "corrupt" };
     }
     const disposition = classifyUpdateRecovery(intent, currentVersion, installedArtifactRef);
     await clearUpdateIntent(fs, markerPath);

@@ -326,6 +326,23 @@ runtimectl logs --service api --lines 100
 runtimectl shutdown
 ```
 
+### Catalog-enabled desktop bundles
+
+The packager builds one supervisor binary and a native `bin/vrooli` entry point. Windows uses `bin\vrooli.exe`. Invoke the entry point from the app’s `resources/bundle` folder. The portable CLI uses the same command implementation as the standalone `runtimectl` tool.
+
+```sh
+bin/vrooli health
+bin/vrooli ready
+bin/vrooli ports
+bin/vrooli scenario port vrooli-onboarding API_PORT --json
+```
+
+For the local app, [endpoint discovery](internal/desktopcli/command.go) requires a live record for this scenario and version with its current process identity. The token must be private and its relative location must match the bundled manifest. A stopped or outdated copy cannot target the replacement. The packaged command rejects endpoint and token overrides. The standalone tool supports explicit connections. Both allow flags for a command before or after its name. Renderer profile queries work without a running supervisor.
+
+The [installed app controller](installed_apps.go) accepts authenticated start, status, window and stop requests for supported personal desktop profiles. It verifies the release against the pinned catalog and checks the active user’s installed files before starting the child. A private package with no startup evidence is available for inspection only. The child gets its own data directory and temporary proof file. Readiness requires rejection of a direct unauthenticated request as well as acceptance of a scoped one.
+
+Electron opens the selected app in a separate in-memory session. Only the intended app origin reaches its [local UI service](installed_app_ui.go). Closing the app window stops that instance. A stale window cannot stop its replacement. Closing the launcher leaves open app windows usable. Closing the last window ends the session under the normal application lifecycle.
+
 ## Supervisor Validation Loop (Dry-Run)
 
 Use the fixture bundle to validate the supervisor without packaging or installing:
@@ -585,3 +602,9 @@ go tool cover -html=coverage.out
 ## License
 
 Part of the Vrooli project. See repository root for license information.
+
+### Private connector lifecycle
+
+The runtime stages cloudflared as an on-demand resource. The authenticated local `GET /managed-connector` reports a ready metrics port or zero when staged. A policy-checked Tunnel Manager grant uses `POST /managed-connector` with no parameters. Runtime IPC accepts no caller-selected executable, credentials or port. Only a promotable production plan can start the child. The resource supervisor checks the selected artifact, reads the installation-scoped credential, waits for HTTP 200 on the allocated readiness listener and retains process ownership through shutdown.
+
+Run `go test -race ./resources ./api -run Connector` from this module. The process fixture tests private token delivery and deletion, reuse, startup rejection and shutdown without contacting a provider. Signed package qualification and live sign-in require separate release evidence.

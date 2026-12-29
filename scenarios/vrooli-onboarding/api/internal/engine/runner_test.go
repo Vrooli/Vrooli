@@ -7,6 +7,7 @@ import (
 
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -48,24 +49,40 @@ func TestApplyRunnerRequestParsesBothFlagForms(t *testing.T) {
 func TestPrepareApplyRunnerExecutableCreatesStateOwnedCopy(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("VROOLI_ROOT", root)
-	t.Setenv("VROOLI_STORAGE_ROOT", filepath.Join(root, "test-storage"))
-	t.Setenv("VROOLI_STORAGE_ROOT", "")
+	store := filepath.Join(root, "test storage")
+	t.Setenv("VROOLI_STORAGE_ROOT", store)
 	t.Setenv("BUNDLE_ROOT", "")
-	previous := applyRunnerExecutablePath
-	t.Cleanup(func() { applyRunnerExecutablePath = previous })
-
+	t.Cleanup(closePreparedRunner)
 	if err := PrepareRunner(); err != nil {
-		t.Fatalf("prepareApplyRunnerExecutable: %v", err)
+		t.Fatalf("prepare apply runner: %v", err)
 	}
-	if applyRunnerExecutablePath == "" {
-		t.Fatal("apply runner executable path is empty")
+	image := preparedRunner.image
+	path := filepath.Join(image.dir, runnerFileName(image.digest))
+	if rel, err := filepath.Rel(store, path); err != nil || !filepath.IsLocal(rel) {
+		t.Fatalf("stable runner is outside this installation: %q", path)
 	}
-	info, err := os.Stat(applyRunnerExecutablePath)
+	if candidate, err := exec.LookPath(path); err != nil || candidate != path {
+		t.Fatalf("cannot launch the exact copy: path %q, error %v", candidate, err)
+	}
+	before, err := os.Stat(path)
 	if err != nil {
-		t.Fatalf("stat stable runner: %v", err)
+		t.Fatal(err)
 	}
-	if info.Mode().Perm()&0o111 == 0 {
-		t.Fatalf("stable runner mode = %o, want executable", info.Mode().Perm())
+	if err := PrepareRunner(); err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.Stat(path)
+	if err != nil || !os.SameFile(before, after) || !before.ModTime().Equal(after.ModTime()) {
+		t.Fatalf("unchanged restart replaced or rewrote its %d-byte image: %v", before.Size(), err)
+	}
+}
+
+func closePreparedRunner() {
+	preparedRunner.Lock()
+	defer preparedRunner.Unlock()
+	if preparedRunner.image != nil {
+		_ = preparedRunner.image.source.Close()
+		preparedRunner.image = nil
 	}
 }
 

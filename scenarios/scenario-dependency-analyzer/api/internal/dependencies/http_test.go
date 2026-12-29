@@ -62,6 +62,49 @@ func TestGetDependenciesRoute(t *testing.T) {
 	}
 }
 
+func TestGetDependenciesRouteFiltersByType(t *testing.T) {
+	router := dependenciesTestRouter(fakeDependencyService{
+		stored: map[string][]types.ScenarioDependency{
+			"resources":        {{ScenarioName: "sample", DependencyName: "postgres"}},
+			"scenarios":        {{ScenarioName: "sample", DependencyName: "test-genie"}},
+			"shared_workflows": {{ScenarioName: "sample", DependencyName: "workflow-a"}},
+		},
+	})
+
+	recorder := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/scenarios/sample/dependencies?type=scenarios", nil)
+	router.ServeHTTP(recorder, req)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", recorder.Code, recorder.Body.String())
+	}
+	var response struct {
+		Resources       []types.ScenarioDependency `json:"resources"`
+		Scenarios       []types.ScenarioDependency `json:"scenarios"`
+		SharedWorkflows []types.ScenarioDependency `json:"shared_workflows"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+		t.Fatalf("unmarshal response: %v", err)
+	}
+	if len(response.Scenarios) != 1 || response.Scenarios[0].DependencyName != "test-genie" {
+		t.Fatalf("scenarios = %#v, want only test-genie", response.Scenarios)
+	}
+	if len(response.Resources) != 0 || len(response.SharedWorkflows) != 0 {
+		t.Fatalf("filtered response leaked other types: resources=%#v workflows=%#v", response.Resources, response.SharedWorkflows)
+	}
+}
+
+func TestGetDependenciesRouteRejectsUnknownType(t *testing.T) {
+	router := dependenciesTestRouter(fakeDependencyService{})
+	recorder := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/scenarios/sample/dependencies?type=unknown", nil)
+	router.ServeHTTP(recorder, req)
+
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400: %s", recorder.Code, recorder.Body.String())
+	}
+}
+
 func TestGetDependencyImpactRoute(t *testing.T) {
 	router := dependenciesTestRouter(fakeDependencyService{})
 

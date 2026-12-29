@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -90,10 +91,16 @@ func isRepository(entries []os.DirEntry) bool {
 // Open returns one project by its id. The folder must really be inside the home
 // folder, also after every link in its path is followed.
 func (p Projects) Open(id string) (Project, error) {
-	if id == "" || !filepath.IsLocal(id) {
+	if p.Home == "" || id == "" || !filepath.IsLocal(id) || id != filepath.Clean(id) {
 		return Project{}, ErrProject
 	}
-	path := filepath.Join(p.Home, id)
+	path := p.Home
+	for depth, name := range strings.Split(id, string(filepath.Separator)) {
+		path = filepath.Join(path, name)
+		if p.skips(path, name, depth) {
+			return Project{}, ErrProject
+		}
+	}
 	home, err := filepath.EvalSymlinks(p.Home)
 	if err != nil {
 		return Project{}, ErrProject
@@ -127,7 +134,10 @@ func (p Projects) read(path string) (Project, error) {
 }
 
 func (k toolkit) fits(path string) (bool, []string) {
-	has := func(name string) bool { _, err := os.Lstat(filepath.Join(path, name)); return err == nil }
+	has := func(name string) bool {
+		info, err := os.Lstat(filepath.Join(path, name))
+		return err == nil && (info.Mode().IsRegular() || info.IsDir())
+	}
 	if !has(k.File) && !slices.ContainsFunc(k.Also, has) {
 		return false, nil
 	}
@@ -137,9 +147,10 @@ func (k toolkit) fits(path string) (bool, []string) {
 	if k.Script != "" && !hasScript(filepath.Join(path, k.File), k.Script) {
 		return false, nil
 	}
-	for lock, command := range k.Locks {
+	// Pick the same tool before and after the work even with stale lockfiles.
+	for _, lock := range slices.Sorted(maps.Keys(k.Locks)) {
 		if has(lock) {
-			return true, command
+			return true, k.Locks[lock]
 		}
 	}
 	return true, k.Command

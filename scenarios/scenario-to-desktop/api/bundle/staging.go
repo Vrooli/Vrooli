@@ -49,7 +49,8 @@ func (s *defaultCLIStager) Stage(bundleRoot, platform string) error {
 	if err != nil {
 		return fmt.Errorf("resolve runtime source for vrooli shim: %w", err)
 	}
-	goos, goarch, err := (&defaultPlatformResolver{}).ParseKey(platform)
+	resolverPlatform := &defaultPlatformResolver{}
+	goos, goarch, err := resolverPlatform.ParseKey(platform)
 	if err != nil {
 		return err
 	}
@@ -70,7 +71,9 @@ func (s *defaultCLIStager) Stage(bundleRoot, platform string) error {
 		return fmt.Errorf("close temporary vrooli shim output: %w", err)
 	}
 	defer os.Remove(tmpPath)
-	args, err := nativebuild.GoArgs(runtimeDir, tmpPath, "./cmd/vrooli-shim", nil)
+	relative := filepath.Join("runtime", resolverPlatform.NormalizeRuntime(platform), resolverPlatform.RuntimeBinaryName(goos))
+	flags := []string{"-ldflags", "-s -w -X main.runtimeExecutable=" + filepath.ToSlash(relative)}
+	args, err := nativebuild.GoArgs(runtimeDir, tmpPath, "./cmd/vrooli-shim", flags)
 	if err != nil {
 		return err
 	}

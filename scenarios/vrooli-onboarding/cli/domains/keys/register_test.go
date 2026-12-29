@@ -9,6 +9,7 @@ import (
 
 	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/cli-core/cliapptest"
+	"vrooli-onboarding/cli/internal/testlibrary"
 )
 
 func run(t *testing.T, command string, args []string, answer string) (cliapptest.PrimitiveModes, string) {
@@ -17,7 +18,7 @@ func run(t *testing.T, command string, args []string, answer string) (cliapptest
 	core := cliapptest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		asked = path.Base(r.URL.Path) + " " + strings.ReplaceAll(string(body), " ", "")
-		_, _ = io.WriteString(w, answer)
+		_, _ = io.WriteString(w, testlibrary.Answer(body, answer))
 	}))
 	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "target"}, {Name: "key"}}}
 	if command == "KeysService.CheckKey" {
@@ -28,7 +29,7 @@ func run(t *testing.T, command string, args []string, answer string) (cliapptest
 }
 
 func TestTheListSaysWhatEachKeyIsFor(t *testing.T) {
-	modes, asked := run(t, "KeysService.ListKeys", []string{"--target", "attic"}, `{"computer":{"name":"Attic"},"ownCount":7,"trouble":"Unlock it.","keys":[
+	modes, asked := run(t, "KeysService.ListKeys", []string{"--target", "attic"}, `{"computer":{"name":"Attic","target":"attic","id":"attic"},"ownCount":7,"trouble":"Unlock it.","keys":[
 		{"logicalId":"vrooli/voices","field":"api-key","name":"Voices key","state":"KEY_STATE_MISSING","wantedBy":[{"name":"Reader","required":true},{"name":"Garden"}]},
 		{"logicalId":"vrooli/maps","field":"value","name":"Maps","state":"KEY_STATE_NOT_KNOWN"}]}`)
 	if modes.HumanErr != nil {

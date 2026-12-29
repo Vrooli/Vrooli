@@ -144,3 +144,27 @@ it("returns the local command exit status and output", async () => {
     expect(result).toMatchObject({ success: true, code: 0 });
     expect(result.stdout.trim()).toBe(process.version);
 });
+
+it("invalidates stale UI cache only for a replacement and preserves the last manifest on failure", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "desktop-replace-"));
+    try {
+        const source = path.join(root, "bundle.json");
+        const appData = path.join(root, "app");
+        const replacing = vi.fn(async () => {});
+        const hooks = { reading: vi.fn(), allocating: vi.fn(), replacing };
+        await writeFile(source, JSON.stringify({ ipc: { port: 0 }, app: { version: "1" } }));
+        const { stagedManifestPath } = await stageRuntimeManifest(source, appData, hooks);
+        await stageRuntimeManifest(source, appData, hooks);
+        expect(replacing).not.toHaveBeenCalled();
+        const original = await readFile(stagedManifestPath);
+        await writeFile(source, JSON.stringify({ ipc: { port: 0 }, app: { version: "2" } }));
+        replacing.mockRejectedValueOnce(new Error("cache unavailable"));
+        await expect(stageRuntimeManifest(source, appData, hooks)).rejects.toThrow("cache unavailable");
+        expect(await readFile(stagedManifestPath)).toEqual(original);
+        await stageRuntimeManifest(source, appData, hooks);
+        expect(replacing).toHaveBeenCalledTimes(2);
+        expect(JSON.parse(await readFile(stagedManifestPath, "utf8")).app.version).toBe("2");
+    } finally {
+        await rm(root, { recursive: true, force: true });
+    }
+});

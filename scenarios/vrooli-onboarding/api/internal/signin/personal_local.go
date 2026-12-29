@@ -3,11 +3,11 @@ package signin
 import (
 	"context"
 	"net/http"
-	"net/url"
 	"os/user"
 	"strings"
 
 	"github.com/vrooli/api-core/authn"
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/nodecaller"
 	"github.com/vrooli/api-core/provenance"
@@ -63,7 +63,7 @@ func madeHere(req *http.Request) bool {
 		return false
 	}
 	for _, origin := range req.Header.Values("Origin") {
-		page, err := url.Parse(origin)
+		page, err := discovery.ParseHTTPOrigin(origin)
 		if err != nil || !authn.FromThisComputer(&http.Request{RemoteAddr: req.RemoteAddr, Host: page.Host}) {
 			return false
 		}

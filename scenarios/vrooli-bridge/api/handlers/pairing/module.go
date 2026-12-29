@@ -3,6 +3,7 @@ package pairing
 import (
 	"log"
 
+	"vrooli-bridge/internal/cpkeys"
 	"vrooli-bridge/internal/module"
 	"vrooli-bridge/internal/nodeauth"
 	internalpairing "vrooli-bridge/internal/pairing"
@@ -18,10 +19,11 @@ import (
 // wired to the registry domain) and the control-plane public key are built in
 // main.go and passed in, because the same pairing repository is also shared
 // with the nodeauth verifier and the registry atomic-revoke.
-func Module(svc *internalpairing.Service, controlPlanePublicKey, controlPlaneURL string, presets []internalpairing.PermissionPreset, verifier *nodeauth.Verifier, logger *log.Logger) module.Module {
+func Module(svc *internalpairing.Service, controller *cpkeys.Keypair, controlPlaneURL string, presets []internalpairing.PermissionPreset, verifier *nodeauth.Verifier, logger *log.Logger) module.Module {
 	path, handler := pairingconnect.NewPairingServiceHandler(NewConnectHandler(Deps{
 		Service:               svc,
-		ControlPlanePublicKey: controlPlanePublicKey,
+		ControlPlanePublicKey: controller.PublicKeyBase64(),
+		SignApproval:          controller.Sign,
 		ControlPlaneURL:       controlPlaneURL,
 		PermissionPresets:     presets,
 		Logger:                logger,

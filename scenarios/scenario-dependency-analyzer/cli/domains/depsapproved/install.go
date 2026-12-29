@@ -58,7 +58,7 @@ func RegisterInstall(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 			},
 			{Name: "resync", DryRunAlternative: "omit --apply; deps commands preview by default", Description: "Restore a diverged JavaScript lockfile through the governed gateway (dry-run by default)", Run: func(args []string) error { return runResync(core, args) }},
 			{Name: "reconcile", DryRunAlternative: "omit --apply; deps commands preview by default", Description: "Converge Go go.mod/go.sum on their import closure through the dependency gate (dry-run by default)", Run: func(args []string) error { return runReconcile(core, args) }},
-			{Name: "vendor", DryRunAlternative: "omit --apply; deps commands preview by default", Description: "Synchronise a committed Go vendor tree through the dependency gateway", Run: func(args []string) error { return runVendor(core, args) }},
+			{Name: "vendor", NeedsAPIOverride: &noAPI, DryRunAlternative: "use deps reconcile --module <dir> to preview vendor drift", Description: "Synchronise a committed Go vendor tree through the dependency gateway", Run: func(args []string) error { return runVendor(core, args) }},
 		}),
 	}
 }

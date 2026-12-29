@@ -12,14 +12,28 @@ import { useScene } from "../../hooks/usePicture";
 import { t } from "../../i18n";
 import { MANY, pathOf, words } from "../../lib/apps";
 import { DRAGGED, roomSpec } from "../../lib/house";
-import { plainMomentOf, sentence, size } from "../../lib/words";
+import { size } from "../../lib/words";
 import { RoomPicture } from "../house/Pictures";
 import { AppLine, AppTabs } from "../pieces/apps";
-import { Act, Chip, Chips, Find, Go, Press } from "../pieces/controls";
+import { Act, Chip, Chips, Find, Go } from "../pieces/controls";
+import { Dozen } from "../pieces/lists";
+import { appRefusal, hasList } from "../../lib/catalog";
+import { CatalogCheck, CatalogExit } from "../pieces/Catalog";
 import { Loaded, Note, Title, Words } from "../pieces/words";
 
-/** Apps you already have that fit what you typed. More would hide the new ones. */
-const HAVE_SHOWN = 3;
+/** Keep the existing cards when fetching another page fails. Retry just that page. */
+function NextPage({ query }: { query: ReturnType<typeof useAppPages> }) {
+  if (!query.hasNextPage) return null;
+  const left = (query.first?.total ?? 0) - query.apps.length;
+  return (
+    <>
+      {query.isFetchNextPageError ? <Note tone="bad" icon="mind">{t("more.failed")}</Note> : null}
+      <button type="button" className="textbutton" disabled={query.isFetchingNextPage} onClick={() => { void query.fetchNextPage(); }}>
+        {query.isFetchNextPageError ? t("act.tryAgain") : t("list.moreLeft", { left })}
+      </button>
+    </>
+  );
+}
 
 /** One list from two places: what is on this disk already, and what the site offers. */
 export function MoreApps() {
@@ -29,59 +43,56 @@ export function MoreApps() {
   const [unfinished, setUnfinished] = useKept("unfinished", false);
   const [peek, setPeek] = useState<App>();
   const query = useLater(find.trim());
+  const typing = query !== find.trim();
   const offers = useAppPages({ shelves: [Shelf.AVAILABLE], query, kind }, phone ? 6 : 12);
   const raw = useAppPages({ shelves: [Shelf.UNFINISHED], query }, 12);
   const { data: here } = useAppsHere();
-  useScene(peek ? { preview: roomSpec(peek) } : {});
+  useScene(!typing && peek && offers.apps.includes(peek) && !appRefusal(peek, offers.first?.site) ? { preview: roomSpec(peek) } : {});
 
   const needle = query.toLowerCase();
-  const have = needle ? here?.apps.filter((app) => words(app).includes(needle)).slice(0, HAVE_SHOWN) ?? [] : [];
+  const have = !typing && needle ? here?.apps.filter((app) => words(app).includes(needle)) ?? [] : [];
   const kinds = offers.first?.kinds ?? [];
   const everything = kinds.reduce((sum, one) => sum + one.count, 0);
-  const rawTotal = raw.first?.total ?? 0;
+  const rawTotal = typing ? 0 : raw.first?.total ?? 0;
   const site = offers.first?.site;
-  const left = (offers.first?.total ?? 0) - offers.apps.length;
   const search = (next: string): void => { setFind(next); setKind(""); };
 
   return (
     <>
-      <Title>{t("more.title")}</Title>
+      <Title>{t(site?.viewOnly ? "more.viewOnly" : "more.title")}</Title>
       <AppTabs at="/apps/more" />
-      <SiteNote site={site} />
       <Find testId={selectors.apps.more} label={t("more.find")} value={find} onChange={search} />
-      {everything > MANY || kind ? (
+      <CatalogCheck site={site} />
+      {site?.viewOnly ? <CatalogExit onlyClose /> : null}
+      {site?.desktop && here?.apps.some((app) => app.eligibility?.nativeVerified) ? (
+        <Go to="/welcome/want" className="textbutton">{t("want.revisit")}</Go>
+      ) : null}
+      {!typing && (everything > MANY || kind) ? (
         <Chips label={t("more.kind")}>
           <Chip on={!kind} onPress={() => { setKind(""); }}>{t("apps.all", { n: everything })}</Chip>
           {kinds.map((one) => <Chip key={one.id} on={kind === one.id} onPress={() => { setKind(one.id); }}>{t("more.kindCount", { label: one.label, n: one.count })}</Chip>)}
         </Chips>
       ) : null}
-      {have.length ? <ul className="rows">{have.map((app) => <AppLine key={app.id} app={app} note={t("more.youHave")} />)}</ul> : null}
-      <Loaded query={{ data: offers.first, error: offers.error, refetch: offers.refetch }}>
+      {have.length ? <Dozen name="have" items={have} step={3} render={(app) => <AppLine key={app.id} app={app} note={t("more.youHave")} />} /> : null}
+      <Loaded inside query={{ data: typing ? undefined : offers.first, error: typing ? null : offers.error, refetch: offers.refetch }}>
         {() => (
           <>
             <ul className="cards">{offers.apps.map((app) => <Card key={app.id} app={app} site={site} onPeek={setPeek} />)}</ul>
-            {offers.hasNextPage ? <button type="button" className="textbutton" disabled={offers.isFetchingNextPage} onClick={() => { void offers.fetchNextPage(); }}>{t("list.moreLeft", { left })}</button> : null}
-            {!offers.apps.length && !have.length && !rawTotal ? <p className="sub">{needle ? t("more.noMatch") : t("more.nothing")}</p> : null}
+            <NextPage query={offers} />
+            {!offers.apps.length && !have.length && !rawTotal && raw.first && !offers.isFetching && hasList(site) && !site?.refusedReason ? <p className="sub" role="status">{needle ? t("more.noMatch") : t("more.nothing")}</p> : null}
           </>
         )}
       </Loaded>
+      {raw.error && !raw.first ? <><Note icon="mind">{t("more.unfinishedFailed")}</Note><button type="button" className="textbutton" onClick={() => { void raw.refetch(); }}>{t("act.tryAgain")}</button></> : null}
       {rawTotal ? <Switch className="switch" checked={unfinished} onCheckedChange={setUnfinished} labelPlacement="end" label={t("more.unfinished", { count: rawTotal })} description={t("more.unfinishedNote")} /> : null}
       {unfinished && rawTotal ? (
         <>
           <ul className="rows">{raw.apps.map((app) => <RawLine key={app.id} app={app} />)}</ul>
-          {raw.hasNextPage ? <button type="button" className="textbutton" disabled={raw.isFetchingNextPage} onClick={() => { void raw.fetchNextPage(); }}>{t("list.moreLeft", { left: rawTotal - raw.apps.length })}</button> : null}
+          <NextPage query={raw} />
         </>
       ) : null}
     </>
   );
-}
-
-/** Without the site the library still opens. It says how old its list is. */
-function SiteNote({ site }: { site?: SiteStatus }) {
-  if (!site) return null;
-  if (site.refusedReason) return <Note icon="lock">{t("more.refused", { reason: sentence(site.refusedReason) })}</Note>;
-  if (site.reachable) return null;
-  return <Note icon="lock">{site.listedAt ? t("more.offline", { moment: plainMomentOf(site.listedAt) }) : t("more.offlineNoList")}</Note>;
 }
 
 const RawLine = ({ app }: { app: App }) => <AppLine app={app} note={app.line}><AddButton app={app} /></AppLine>;
@@ -94,8 +105,10 @@ function AddButton({ app }: { app: App }) {
 function Card({ app, site, onPeek }: { app: App; site?: SiteStatus; onPeek: (app?: App) => void }) {
   const { working } = useChange();
   const far = app.origin === Origin.SITE;
-  const waits = far && site?.reachable === false;
-  const note = working(app.id) ? t("state.working") : waits ? t("more.needsInternet") : !far ? t("more.onDisk") : app.downloadBytes === undefined ? "" : size(app.downloadBytes);
+  const why = appRefusal(app, site);
+  const included = app.eligibility?.included;
+  const waits = Boolean(why) || (far && !included && site?.reachable === false);
+  const note = working(app.id) ? t("state.working") : why || (waits ? t("more.needsInternet") : included ? t("catalog.bundled") : !far ? t("more.onDisk") : app.downloadBytes === undefined ? "" : size(app.downloadBytes));
   return (
     <li
       className="card"
@@ -109,7 +122,7 @@ function Card({ app, site, onPeek }: { app: App; site?: SiteStatus; onPeek: (app
     >
       <RoomPicture app={app} width={190} height={112} />
       <Go to={pathOf(app.id)}><Words name={app.name} note={app.line} /></Go>
-      <footer>{waits ? <Press small disabled>{t("more.later")}</Press> : <AddButton app={app} />}{note ? <span>{note}</span> : null}</footer>
+      <footer>{waits ? <Go to={pathOf(app.id)} className="textlink">{t("catalog.details")}</Go> : <AddButton app={app} />}{note ? <span>{note}</span> : null}</footer>
     </li>
   );
 }

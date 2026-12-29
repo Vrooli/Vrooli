@@ -77,8 +77,14 @@ The system detects the current platform and capabilities:
 - Network connectivity and DNS resolution
 - Disk space and swap usage
 - Docker daemon health
-- Cloudflared tunnel connectivity
+- Cloudflared tunnel connectivity when an external route is configured
 - RDP/xrdp/TermService health
+
+A local boot can run Autoheal without installing Cloudflared or opening a
+tunnel. Autoheal checks the managed connector through the control plane, so
+its executable can stay in the managed resource directory. A missing or
+disabled connector is a warning with no start or restart action. Tunnel
+Manager still requires the connector for external access.
 
 ## Configuration
 
@@ -97,16 +103,20 @@ uncertainty. See [the investigation record](docs/internal/PROBLEMS.md).
 
 Health checks and supervised resources/scenarios are governed via:
 
-1. **Canonical authority**: `vrooli supervision-set --json` computes the operator-declared dependency closure, `important` monitor-only roots, typed core roots and attribution chains.
+1. **Canonical authority**: `vrooli supervision-set --json` computes the scenarios that are always on, everything they need, and why each is in the set.
 2. **Additive overrides**: `~/.vrooli-autoheal/config.json` may add monitoring targets, but cannot remove or disable canonical members.
 3. **Last-known-good behavior**: a source outage retains the most recent non-empty set and raises `vrooli-supervision-set-source` as degraded; startup fails closed if no good set has ever loaded.
 4. **SQLite** stores bounded health history and action logs, never supervision membership.
 
 Canonical members take precedence when an additive override names the same
-check. `important` entries use `try_start`: autoheal tracks and monitors them
-without acquiring a core start lease. `core.seed` and typed core members use
-`must_start`: autoheal treats them as critical and retains their core lifecycle
-demand. Manifest-required dependencies keep their declared stronger intent.
+check. Scenarios that are always on use `must_start`: autoheal treats them as
+critical and retains their core lifecycle demand. Dependencies keep the intent
+their manifest declares.
+
+After the computer starts, the runtime supervisor brings the set back in order.
+Until it has finished, autoheal observes and does not start anything; other
+repairs go on. See `docs/configuration/operating-mode.md` in the repository.
+
 Use `vrooli supervision-set --json` to inspect the effective member and its
 attribution chain before changing autoheal configuration.
 

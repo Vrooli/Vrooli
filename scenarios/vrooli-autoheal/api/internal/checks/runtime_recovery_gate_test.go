@@ -217,3 +217,52 @@ func TestReadOwnerAdmissionRequestsFenceInsteadOfDrainProof(t *testing.T) {
 		t.Fatalf("fence observation: %+v HTTP%d %v", state, code, err)
 	}
 }
+
+func TestRepairWaitsWhileThingsStartInOrderAfterABoot(t *testing.T) {
+	home := t.TempDir()
+	ctx := context.Background()
+	store, err := scenarioruntime.NewSQLiteStore(ctx, scenarioruntime.Config{HomeDir: home})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	gate := RuntimeRecoveryGate{HomeDir: home}
+	ask := func(checkID, actionID string, wantClass string) {
+		t.Helper()
+		if verdict := gate.AllowsAutoHealRestart(ctx, checkID, actionID); verdict.Class != wantClass || verdict.Allowed != (wantClass == "") {
+			t.Errorf("%s of %s = %+v, want class %q", actionID, checkID, verdict, wantClass)
+		}
+	}
+	ask("scenario-notes", "start", "")
+	if _, err := store.BeginBootStart(ctx, "boot-1"); err != nil {
+		t.Fatal(err)
+	}
+	ask("scenario-notes", "start", GateClassBootStart)
+	ask("scenario-notes", "restart", GateClassBootStart)
+	ask("resource-postgres", "start", GateClassBootStart)
+	ask("infra-docker", "start", "") // the ordered start may be waiting for it
+	if err := store.FinishBootStart(ctx, "boot-1"); err != nil {
+		t.Fatal(err)
+	}
+	ask("scenario-notes", "start", "")
+}
+
+func TestAStartDoesNotWaitForTheOwnersOfRestarts(t *testing.T) {
+	home := t.TempDir()
+	ctx := context.Background()
+	store, err := scenarioruntime.NewSQLiteStore(ctx, scenarioruntime.Config{HomeDir: home})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if _, err := store.CreatePressureEpoch(ctx, scenarioruntime.PressureEpoch{Status: scenarioruntime.PressureEpochDetected, Source: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	gate := RuntimeRecoveryGate{HomeDir: home}
+	if verdict := gate.AllowsAutoHealRestart(ctx, "scenario-notes", "start"); !verdict.Allowed {
+		t.Errorf("a start waits for a pressure epoch: %+v", verdict)
+	}
+	if verdict := gate.AllowsAutoHealRestart(ctx, "scenario-notes", "restart"); verdict.Class != GateClassEpoch {
+		t.Errorf("a restart does not wait for a pressure epoch: %+v", verdict)
+	}
+}

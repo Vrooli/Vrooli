@@ -2,12 +2,15 @@ package dispatch
 
 import (
 	"context"
+	"errors"
 	"log"
+	"time"
 
 	"vrooli-bridge/internal/auth"
 	"vrooli-bridge/internal/dispatch"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/nodereach/jobcase"
 
 	dispatchv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/dispatch"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -38,9 +41,26 @@ func NewConnectHandler(d Deps) *connectHandler {
 
 // DispatchJob validates {scenario, verb, args} against the allowlist + the
 // node's scopes, then (unless a dry-run) creates a durable run, audits the
-// dispatch, and pushes the typed job to the node. Owner-gated.
+// dispatch, and pushes the typed job to the node. A case caller is confined
+// to this RPC. It never enters the general dispatch/lease/folder gate.
 func (h *connectHandler) DispatchJob(ctx context.Context, req *connect.Request[dispatchv1.DispatchJobRequest]) (*connect.Response[dispatchv1.DispatchJobResponse], error) {
 	owner, err := auth.RequireDispatchCaller(ctx)
+	var scope string
+	if errors.Is(err, auth.ErrDispatchServiceScope) {
+		var end time.Time
+		owner, end, err = auth.CaseCaller(ctx)
+		if err == nil {
+			scope = owner.Scopes[0]
+			// A shorter viewer token can inspect an active run. It cannot
+			// authorize an execution extending past its own expiry.
+			if until, e := jobcase.Deadline(scope); e != nil || until.After(end) {
+				return nil, auth.ToConnectError(auth.ErrCaseDenied)
+			}
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithDeadline(ctx, end)
+			defer cancel()
+		}
+	}
 	if err != nil {
 		return nil, auth.ToConnectError(err)
 	}
@@ -56,8 +76,9 @@ func (h *connectHandler) DispatchJob(ctx context.Context, req *connect.Request[d
 	dryRun := req.Header().Get(dryRunHeader) == "true"
 
 	decision, err := h.deps.Service.Dispatch(ctx, dispatch.DispatchInput{
-		Actor:  actor,
-		DryRun: dryRun,
+		Actor:     actor,
+		CaseScope: scope,
+		DryRun:    dryRun,
 		Job: dispatch.Job{
 			NodeID:               req.Msg.NodeId,
 			Scenario:             req.Msg.Scenario,

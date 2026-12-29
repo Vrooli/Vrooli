@@ -295,6 +295,8 @@ export const strings = {
       namePlaceholder: "fleet.pairing.namePlaceholder",
       noRequests: "fleet.pairing.noRequests",
       permissionFull: "fleet.pairing.permissionFull",
+      choosePermission: "fleet.pairing.choosePermission",
+      permissionInventory: "fleet.pairing.permissionInventory",
       permissionLabel: "fleet.pairing.permissionLabel",
       permissionOperate: "fleet.pairing.permissionOperate",
       permissionReadOnly: "fleet.pairing.permissionReadOnly",

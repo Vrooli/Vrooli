@@ -66,7 +66,7 @@ func startSnapshotAttempt(t *testing.T, service *DefaultService, events, parent,
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		service.runTemplateGenerator(name, &DesktopConfig{OutputPath: filepath.Join(parent, "output-"+name)}, configPath)
+		service.runTemplateGenerator(name, &DesktopConfig{OutputPath: filepath.Join(parent, "output-"+name)}, configPath, nil)
 	}()
 	t.Cleanup(func() {
 		_ = os.WriteFile(filepath.Join(events, "release-"+name), nil, 0o600)

@@ -92,12 +92,12 @@ func TestPackagedJourneyEvidenceRequiresAndSatisfiesTargetLayer(t *testing.T) {
 		Disposition:        domainv1.ValidationDisposition_VALIDATION_DISPOSITION_PASS, Required: true, Applicable: true,
 	}
 	for _, kind := range []domainv1.LayeredEvidence_Kind{
-		domainv1.LayeredEvidence_KIND_BAS_WORKFLOW,
+		domainv1.LayeredEvidence_KIND_APPLICATION_ASSERTION,
 		domainv1.LayeredEvidence_KIND_DESKTOP_RUNTIME,
 		domainv1.LayeredEvidence_KIND_TARGET,
 		domainv1.LayeredEvidence_KIND_MACHINE_ASSERTION,
 	} {
-		cell.Evidence = append(cell.Evidence, &domainv1.LayeredEvidence{Kind: kind, EvidenceId: kind.String(), Uri: "capture://" + kind.String(), Sha256: "sha256:evidence", Redacted: true})
+		cell.Evidence = append(cell.Evidence, &domainv1.LayeredEvidence{Kind: kind, EvidenceId: kind.String(), Uri: "capture://" + kind.String(), Sha256: "sha256:" + strings.Repeat("b", 64), Redacted: true})
 	}
 	matrix := &domainv1.ValidationMatrix{
 		MatrixId: "matrix", ScenarioName: cell.GetScenarioName(), ArtifactDigest: cell.GetArtifactDigest(),
@@ -108,6 +108,11 @@ func TestPackagedJourneyEvidenceRequiresAndSatisfiesTargetLayer(t *testing.T) {
 	if gate := validationmatrix.EvaluateReleaseGate(matrix); !gate.GetPassed() {
 		t.Fatalf("complete packaged fixture evidence did not pass structured matrix gate: %s", gate.GetReason())
 	}
+	cell.Evidence[0].Kind = domainv1.LayeredEvidence_KIND_MACHINE_ASSERTION
+	if validationmatrix.EvaluateReleaseGate(matrix).GetPassed() {
+		t.Fatal("packaged fixture passed without application assertions")
+	}
+	cell.Evidence[0].Kind = domainv1.LayeredEvidence_KIND_APPLICATION_ASSERTION
 	cell.Evidence = append(cell.Evidence[:2], cell.Evidence[3:]...)
 	if gate := validationmatrix.EvaluateReleaseGate(matrix); gate.GetPassed() {
 		t.Fatal("structured matrix gate passed without target evidence")

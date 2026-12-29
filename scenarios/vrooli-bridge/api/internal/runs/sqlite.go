@@ -9,28 +9,22 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/schedule"
 
 	"github.com/google/uuid"
 )
 
-// SQLExecutor is the narrow database surface sqliteRepository depends on. Both
-// *sql.DB (repository unit tests) and *database.RoutedDB (production) satisfy
-// it, so production participates in per-request routing without the test
-// fixture wrapping its handle.
-type SQLExecutor interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
-	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
-}
+// Migrations only require the shared query interface.
+type SQLExecutor = database.SQLExecutor
 
 type sqliteRepository struct {
-	db    SQLExecutor
+	db    database.SQLTxExecutor
 	clock schedule.Clock
 }
 
 // NewSQLiteRepository constructs the production Repository.
-func NewSQLiteRepository(db SQLExecutor, clk schedule.Clock) Repository {
+func NewSQLiteRepository(db database.SQLTxExecutor, clk schedule.Clock) Repository {
 	return &sqliteRepository{db: db, clock: clk}
 }
 
@@ -63,8 +57,9 @@ WHERE id = ? AND status = ?
 `
 
 	insertRunEventSQL = `
-INSERT OR IGNORE INTO run_events (run_id, sequence, kind, log_chunk, status, exit_code, artifact_ref, emitted_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO run_events (run_id, sequence, kind, log_chunk, status, exit_code, artifact_ref, emitted_at)
+SELECT id, ?, ?, ?, ?, ?, ?, ? FROM runs WHERE id=? AND (?=0 OR status=?)
+ON CONFLICT(run_id, sequence) DO NOTHING
 `
 
 	listRunEventsSQL = `
@@ -213,37 +208,103 @@ func (s *sqliteRepository) Update(ctx context.Context, r Run) (Run, error) {
 	existing.CancellationConfirmed = r.CancellationConfirmed
 	existing.StatusReason = r.StatusReason
 
+	if err := updateRun(ctx, s.db, existing, expectedStatus); err != nil {
+		return Run{}, err
+	}
+	return existing, nil
+}
+
+func updateRun(ctx context.Context, db database.SQLExecutor, existing Run, expectedStatus RunStatus) error {
 	refs, err := marshalStrings(existing.ArtifactRefs)
 	if err != nil {
-		return Run{}, fmt.Errorf("encode artifact_refs: %w", err)
+		return fmt.Errorf("encode artifact_refs: %w", err)
 	}
-	result, err := s.db.ExecContext(ctx, updateRunSQL,
+	result, err := db.ExecContext(ctx, updateRunSQL,
 		int(existing.Status), existing.ExitCode,
 		formatNullableTime(existing.StartedAt), formatNullableTime(existing.FinishedAt), refs,
 		formatNullableTime(existing.QueuedSince), formatNullableTime(existing.PushedAt), formatNullableTime(existing.AckedAt), existing.DeliveryAttempts,
 		existing.LastDeliveryError, formatNullableTime(existing.DeliveryLeaseExpiresAt), formatNullableTime(existing.CancelRequestedAt), existing.CancellationConfirmed, existing.StatusReason, existing.ID, int(expectedStatus),
 	)
 	if err != nil {
-		return Run{}, fmt.Errorf("update run %q: %w", r.ID, err)
+		return fmt.Errorf("update run %q: %w", existing.ID, err)
 	}
 	updated, err := result.RowsAffected()
 	if err != nil {
-		return Run{}, fmt.Errorf("count updated run %q: %w", r.ID, err)
+		return fmt.Errorf("count updated run %q: %w", existing.ID, err)
 	}
 	if updated != 1 {
-		return Run{}, ErrInvalidRun{Field: "status", Reason: "run changed before its status update was saved"}
+		return ErrInvalidRun{Field: "status", Reason: "run changed before its status update was saved"}
 	}
-	return existing, nil
+	return nil
 }
 
 func (s *sqliteRepository) AppendEvent(ctx context.Context, ev RunEvent) error {
-	emitted := formatNullableTime(ev.EmittedAt)
-	if _, err := s.db.ExecContext(ctx, insertRunEventSQL,
-		ev.RunID, ev.Sequence, int(ev.Kind), ev.LogChunk, ev.Status, ev.ExitCode, ev.ArtifactRef, emitted,
-	); err != nil {
-		return fmt.Errorf("append event for run %q: %w", ev.RunID, err)
+	_, err := insertEvent(ctx, s.db, ev, StatusUnspecified)
+	return err
+}
+
+// ApplyEvent keeps the common log-only path to one conditional insert.
+// Lifecycle events and their state changes share a single transaction.
+func (s *sqliteRepository) ApplyEvent(ctx context.Context, ev RunEvent, expected RunStatus, next *Run) (bool, error) {
+	if next == nil {
+		return insertEvent(ctx, s.db, ev, expected)
 	}
-	return nil
+	if next.ID != ev.RunID {
+		return false, ErrInvalidRun{Field: "run_id", Reason: "event belongs to another run"}
+	}
+	if err := ValidateStatusTransition(expected, next.Status); err != nil {
+		return false, err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	inserted, err := insertEvent(ctx, tx, ev, expected)
+	if err != nil || !inserted {
+		return false, err
+	}
+	if err := updateRun(ctx, tx, *next, expected); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func insertEvent(ctx context.Context, db database.SQLExecutor, ev RunEvent, expected RunStatus) (bool, error) {
+	result, err := db.ExecContext(ctx, insertRunEventSQL, ev.Sequence, int(ev.Kind), ev.LogChunk, ev.Status, ev.ExitCode, ev.ArtifactRef,
+		formatNullableTime(ev.EmittedAt), ev.RunID, int(expected), int(expected))
+	if err != nil {
+		return false, fmt.Errorf("append event for run %q: %w", ev.RunID, err)
+	}
+	rows, err := result.RowsAffected()
+	if err != nil || rows > 0 {
+		return rows > 0, err
+	}
+	// The state changed during ingestion or this event number was used.
+	// Only an identical payload is an idempotent duplicate.
+	var old RunEvent
+	err = db.QueryRowContext(ctx, `SELECT kind, log_chunk, status, exit_code, artifact_ref FROM run_events WHERE run_id=? AND sequence=?`,
+		ev.RunID, ev.Sequence).Scan(&old.Kind, &old.LogChunk, &old.Status, &old.ExitCode, &old.ArtifactRef)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, ErrEventStateChanged
+	}
+	if err != nil {
+		return false, err
+	}
+	return false, ev.CheckDuplicate(old)
+}
+
+func (s *sqliteRepository) Recorded(ctx context.Context, ev RunEvent) (bool, error) {
+	var recorded bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM run_events
+		WHERE run_id=? AND sequence=? AND kind=? AND exit_code=? AND emitted_at=?
+		AND log_chunk=? AND status=? AND artifact_ref=?)`,
+		ev.RunID, ev.Sequence, int(ev.Kind), ev.ExitCode, formatNullableTime(ev.EmittedAt),
+		ev.LogChunk, ev.Status, ev.ArtifactRef).Scan(&recorded)
+	return recorded, err
 }
 
 func (s *sqliteRepository) ListEvents(ctx context.Context, runID string) ([]RunEvent, error) {

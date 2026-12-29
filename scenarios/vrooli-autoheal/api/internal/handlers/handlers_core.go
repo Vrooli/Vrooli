@@ -14,9 +14,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrooli/api-core/authn"
 	vroolicli "github.com/vrooli/vrooli-cli-go"
 	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/checks"
+	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/checks/vrooli"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/hostmaintenance"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/incidents"
 	"github.com/vrooli/vrooli/scenarios/vrooli-autoheal/api/internal/persistence"
@@ -367,7 +369,10 @@ func (h *Handlers) Health(w http.ResponseWriter, r *http.Request) {
 
 	response := map[string]interface{}{
 		"status":  status,
-		"service": "Vrooli Autoheal API",
+		"service": vrooli.HealthService,
+		// How this API saw whoever asked. The check for page servers that hide
+		// their caller reads it back through each of them.
+		"caller":  callerOf(r),
 		"version": "1.0.0",
 		// The lifecycle registry uses this identity to reject a stale API
 		// process after authored source changes. Autoheal is itself part of
@@ -394,6 +399,13 @@ func (h *Handlers) Health(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		apierrors.LogError("health", "encode_response", err)
 	}
+}
+
+func callerOf(r *http.Request) string {
+	if authn.FromThisComputer(r) {
+		return vrooli.CallerThisComputer
+	}
+	return vrooli.CallerElsewhere
 }
 
 // pingStoreForHealth probes the database and reports whether it is reachable and

@@ -16,15 +16,16 @@ import (
 )
 
 type fakeDesktop struct {
-	startRecording bool
-	stopRecording  bool
-	launchOptions  target.ElectronLaunchOptions
-	waitCalls      int
-	restartCalls   int
-	quitCalls      int
-	launchCalls    int
-	sessionIDs     []string
-	waitError      error
+	startRecording  bool
+	stopRecording   bool
+	launchOptions   target.ElectronLaunchOptions
+	waitCalls       int
+	restartCalls    int
+	quitCalls       int
+	launchCalls     int
+	sessionIDs      []string
+	waitError       error
+	restartMutation func(*domainv1.AppTarget)
 }
 
 func (f *fakeDesktop) StartSession(context.Context, livedesktop.SessionConfig) (*livedesktop.Session, error) {
@@ -46,7 +47,7 @@ func (f *fakeDesktop) LaunchElectronValidation(_ context.Context, sessionID, _ s
 	f.launchOptions = options
 	f.launchCalls++
 	f.sessionIDs = append(f.sessionIDs, sessionID)
-	return &domainv1.AppTarget{TargetId: "target-1", CdpEndpoint: "http://127.0.0.1:9222", RendererId: "renderer-1"}, nil
+	return &domainv1.AppTarget{TargetId: options.TargetID, ContextId: options.ContextID, ScenarioName: options.ScenarioName, ArtifactDigest: options.ArtifactDigest, CdpEndpoint: "http://127.0.0.1:9222", RendererId: "renderer-1"}, nil
 }
 func (f *fakeDesktop) WaitElectronValidationExit(_ context.Context, sessionID string) error {
 	f.waitCalls++
@@ -61,7 +62,12 @@ func (f *fakeDesktop) RequestElectronValidationExit(_ context.Context, sessionID
 func (f *fakeDesktop) RestartElectronValidation(_ context.Context, sessionID string) (*domainv1.AppTarget, error) {
 	f.restartCalls++
 	f.sessionIDs = append(f.sessionIDs, sessionID)
-	return &domainv1.AppTarget{TargetId: "target-2", CdpEndpoint: "http://127.0.0.1:9223", RendererId: "renderer-2"}, nil
+	o := f.launchOptions
+	next := &domainv1.AppTarget{TargetId: o.TargetID, ContextId: o.ContextID, ScenarioName: o.ScenarioName, ArtifactDigest: o.ArtifactDigest, CdpEndpoint: "http://127.0.0.1:9223", RendererId: "renderer-2"}
+	if f.restartMutation != nil {
+		f.restartMutation(next)
+	}
+	return next, nil
 }
 func (f *fakeDesktop) StopSession(string) error { return nil }
 
@@ -96,7 +102,9 @@ func (f *phasedWorkflow) Execute(_ context.Context, request validationprovider.R
 
 type fakeCaptures struct{ capture *Capture }
 
-func (f fakeCaptures) FindCapture(string, string) (*Capture, error) { return f.capture, nil }
+func (f fakeCaptures) EvidenceSummary(string, string, string) (*Capture, error) {
+	return f.capture, nil
+}
 
 func baseRequest() Request {
 	return Request{RunID: "run-1", CellID: "cell-1", ScenarioName: "web-console", ArtifactPath: "/tmp/app", ArtifactDigest: "sha256:app", JourneyID: "journey-1", WorkflowPath: "/tmp/workflow.json", TargetID: "target-1", ProfileID: "normal", TargetAvailable: true}
@@ -218,8 +226,15 @@ func TestExecuteRestartContinuationUsesSameSessionAndFreshTarget(t *testing.T) {
 	if result.Disposition != "pass" || len(workflow.requests) != 2 || desktop.waitCalls != 1 || desktop.restartCalls != 1 {
 		t.Fatalf("result=%+v workflow requests=%d desktop=%+v", result, len(workflow.requests), desktop)
 	}
-	if workflow.requests[0].Target.GetTargetId() != "target-1" || workflow.requests[1].Target.GetTargetId() != "target-2" || workflow.requests[1].CellID != "cell-1:restart" || workflow.requests[1].ProfileID != request.ProfileID || workflow.requests[1].ContextID != "desktop-validation-cell-1" || workflow.requests[1].ArtifactDigest != request.ArtifactDigest || desktop.launchOptions.IsolationLeaseID != "run-1:cell-1" {
+	if workflow.requests[0].Target.GetTargetId() != "target-1" || workflow.requests[1].Target.GetTargetId() != "target-1" || workflow.requests[0].Target.GetRendererId() == workflow.requests[1].Target.GetRendererId() || workflow.requests[1].CellID != "cell-1:restart" || workflow.requests[1].ProfileID != request.ProfileID || workflow.requests[1].ContextID != "desktop-validation-cell-1" || workflow.requests[1].ArtifactDigest != request.ArtifactDigest || desktop.launchOptions.IsolationLeaseID != "run-1:cell-1" {
 		t.Fatalf("phase bindings = %+v", workflow.requests)
+	}
+	seen := map[string]bool{}
+	for _, e := range result.Evidence {
+		if seen[e.GetEvidenceId()] {
+			t.Fatalf("duplicate evidence reference %q", e.GetEvidenceId())
+		}
+		seen[e.GetEvidenceId()] = true
 	}
 	if !workflow.requests[0].PrepareIsolationRestart || workflow.requests[0].ResumeIsolationRestart || workflow.requests[0].IsolationLeaseID != "run-1:cell-1" || workflow.requests[1].PrepareIsolationRestart || !workflow.requests[1].ResumeIsolationRestart || workflow.requests[1].IsolationLeaseID != "run-1:cell-1" || desktop.quitCalls != 1 {
 		t.Fatalf("restart handoff did not prepare, owner-close, and resume the same lease: requests=%+v quit=%d", workflow.requests, desktop.quitCalls)
@@ -322,5 +337,25 @@ func TestExecuteRestartContinuationFailsAfterSecondPhaseAndRetainsEvidence(t *te
 	result := Execute(context.Background(), Dependencies{Desktop: desktop, Workflow: workflow, Captures: fakeCaptures{capture: &Capture{ID: "recording-1", Checksum: "sha256:recording"}}}, request)
 	if result.Disposition != "failed" || len(workflow.requests) != 2 || !strings.Contains(result.ProviderRunID, "provider-before") || !strings.Contains(result.ProviderRunID, "provider-after") || len(result.Evidence) < 5 {
 		t.Fatalf("result=%+v requests=%d", result, len(workflow.requests))
+	}
+}
+
+func TestRestartCannotCarryProofAcrossTargetOrRenderer(t *testing.T) {
+	for name, mutate := range map[string]func(*domainv1.AppTarget){
+		"renderer": func(t *domainv1.AppTarget) { t.RendererId = "renderer-1" },
+		"target":   func(t *domainv1.AppTarget) { t.TargetId = "other" },
+		"artifact": func(t *domainv1.AppTarget) { t.ArtifactDigest = "other" },
+		"context":  func(t *domainv1.AppTarget) { t.ContextId = "other" },
+		"scenario": func(t *domainv1.AppTarget) { t.ScenarioName = "other" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			request := writeRestartPair(t, "bas/cases/desktop/resume.json")
+			desktop := &fakeDesktop{restartMutation: mutate}
+			workflow := &phasedWorkflow{results: []validationprovider.Result{{Passed: true, ProviderRunID: "before"}, {Passed: true, ProviderRunID: "after"}}}
+			result := Execute(context.Background(), Dependencies{Desktop: desktop, Workflow: workflow, Captures: fakeCaptures{capture: &Capture{ID: "recording-1", Checksum: "sha256:recording"}}}, request)
+			if result.Disposition != "failed" || len(workflow.requests) != 1 {
+				t.Fatalf("failed to isolate second workflow: %+v", result)
+			}
+		})
 	}
 }

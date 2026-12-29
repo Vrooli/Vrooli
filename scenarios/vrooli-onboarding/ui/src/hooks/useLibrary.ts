@@ -1,9 +1,10 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
-import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type App, AppState, GetAppResponseSchema, type GetOverviewResponse, ListPartsResponseSchema, PartState, type PlanChangeResponse, type Wish } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
-import { useEffect, useMemo } from "react";
-import { LOCAL } from "../api/answer";
+import { onlineManager, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AppState, Shelf, GetAppResponseSchema, type GetOverviewResponse, ListPartsResponseSchema, PartState, type PlanChangeResponse, type Wish } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { LOCAL, WrongComputerError } from "../api/answer";
+import { AppListChanged, AppPages } from "../api/appPages";
 import { useApi } from "../api/context";
 import type { AppFilter, AppList } from "../api/library";
 import { packWishes } from "../api/wishes";
@@ -24,9 +25,53 @@ const isMeasured = (some: { memoryBytes?: bigint }[]): boolean => !some.length |
 
 export const useKey = (...rest: unknown[]): unknown[] => [LIBRARY, useApi().target, ...rest];
 
-export function useOverview() {
+// A response requested before the connection dropped can still finish
+// after reconnect. Keep its display data but never revive its permissions.
+let connection = 0;
+let connected = onlineManager.isOnline();
+const currentConnection = () => onlineManager.isOnline() ? connection : undefined;
+const subscribeConnection = (notify: () => void) => onlineManager.subscribe((online) => {
+  if (!online && connected) connection++;
+  connected = online;
+  notify();
+});
+
+type CurrentOverview = GetOverviewResponse & { tunnelState?: "offline" | "checking" };
+
+// Query shares an unfinished request across a reconnect. Discard both
+// late answers and late failures. Each new attempt requires a new link.
+async function readOverview(signal: AbortSignal, ask: () => Promise<GetOverviewResponse>) {
+  for (;;) {
+    const requestedOn = currentConnection();
+    const reconnected = () => !signal.aborted && currentConnection() !== undefined && requestedOn !== currentConnection();
+    try {
+      const answer = await ask();
+      if (!answer.computer?.viaTunnel || !reconnected()) return { requestedOn, answer };
+    } catch (error) {
+      if (!reconnected()) throw error;
+    }
+  }
+}
+
+function useComputerOverview(here: boolean) {
   const api = useApi();
-  return useQuery({ queryKey: useKey("overview"), queryFn: ({ signal }) => api.overview({ signal }), refetchInterval: ({ state: { data } }) => measureAgain(data && data.memory !== undefined) });
+  const link = useSyncExternalStore(subscribeConnection, currentConnection);
+  return useQuery({
+    queryKey: [LIBRARY, here ? LOCAL : api.target, "overview"],
+    queryFn: ({ signal }) => readOverview(signal, () => here ? api.overviewHere({ signal }) : api.overview({ signal })),
+    select: ({ requestedOn, answer }): CurrentOverview => {
+      const computer = answer.computer;
+      // A local installation can answer while the browser has no internet.
+      if (!computer?.viaTunnel || (link !== undefined && requestedOn === link)) return answer;
+      return { ...answer, computer: { ...computer, canChange: false }, tunnelState: link === undefined ? "offline" : "checking" };
+    },
+    refetchOnReconnect: ({ state: { data } }) => data?.answer.computer?.viaTunnel ? "always" : true,
+    refetchInterval: here ? false : ({ state: { data } }) => measureAgain(data && data.answer.memory !== undefined),
+  });
+}
+
+export function useOverview() {
+  return useComputerOverview(false);
 }
 
 /** What a computer that sleeps said when it was last awake. Nothing else can be asked of it. */
@@ -46,7 +91,20 @@ function useAnswers(): boolean {
 export function useAppsHere() {
   const api = useApi();
   const past = usePast();
-  return useQuery({ enabled: useAnswers(), queryKey: useKey("here", past !== undefined), queryFn: ({ signal }): Promise<AppList> => (past ? Promise.resolve({ apps: past.rooms, kinds: [], unreadable: [], kept: [] }) : api.all({ shelves: HERE_SHELVES }, { signal })), refetchInterval: ({ state: { data } }) => measureAgain(data && isMeasured(data.apps.filter((app) => app.state === AppState.ON))) });
+  const query = useQuery({ enabled: useAnswers(), queryKey: useKey("here", past !== undefined), queryFn: ({ signal }): Promise<AppList> => (past ? Promise.resolve({ apps: past.rooms, kinds: [], unreadable: [], kept: [] }) : api.all({ shelves: HERE_SHELVES }, { signal })), refetchInterval: ({ state: { data } }) => measureAgain(data && isMeasured(data.apps.filter((app) => app.state === AppState.ON))) });
+  return query.error instanceof AppListChanged || query.error instanceof WrongComputerError ? { ...query, data: undefined } : query;
+}
+
+/** A deliberate retry reaches the signed list owner and waits for its
+ * answer. Normal search and invalidation only read the current snapshot. */
+export function useCheckCatalog() {
+  const api = useApi();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: () => api.page({ shelves: [Shelf.AVAILABLE] }, 1, "", undefined, true),
+    onSuccess: refresh,
+    retry: false,
+  });
 }
 
 export function useAppPages(filter: AppFilter, pageSize: number, enabled = true) {
@@ -56,18 +114,36 @@ export function useAppPages(filter: AppFilter, pageSize: number, enabled = true)
     queryFn: ({ signal, pageParam }) => api.page(filter, pageSize, pageParam, { signal }),
     initialPageParam: "",
     getNextPageParam: (last) => last.nextPageToken || undefined,
-    placeholderData: keepPreviousData,
+    refetchInterval: ({ state }) => state.data?.pages[0]?.site?.refreshing ? 1_000 : false,
     enabled,
   });
-  const apps = useMemo<App[]>(() => query.data?.pages.flatMap((page) => page.apps) ?? [], [query.data]);
-  return { ...query, apps, first: query.data?.pages[0] };
+  const list = useMemo(() => {
+    if (query.error && (!query.isFetchNextPageError || query.error instanceof WrongComputerError)) return query.error;
+    const pages = new AppPages(pageSize);
+    try {
+      for (const page of query.data?.pages ?? []) pages.add(page);
+      return pages;
+    } catch (error) {
+      if (error instanceof WrongComputerError || error instanceof AppListChanged) return error;
+      throw error;
+    }
+  }, [pageSize, query.data, query.error, query.isFetchNextPageError]);
+  // A transient failure loading the next page can keep the earlier cards.
+  // On a mixed list, retry from page one before offering any of them.
+  return {
+    ...query,
+    apps: list instanceof AppPages ? list.apps : [],
+    first: list instanceof AppPages ? list.first : undefined,
+    error: list instanceof AppPages ? query.error : list,
+  };
 }
 
 export function useApp(appId: string) {
   const api = useApi();
   const past = usePast();
   const kept = past?.rooms.find((app) => app.id === appId);
-  return useQuery({ enabled: useAnswers(), queryKey: useKey("app", appId, kept !== undefined), queryFn: ({ signal }) => (kept ? Promise.resolve(create(GetAppResponseSchema, { detail: { app: kept } })) : api.app(appId, { signal })), refetchInterval: ({ state: { data } }) => measureAgain(data && isMeasured(data.detail?.app?.state === AppState.ON ? [data.detail.app] : [])) });
+  const query = useQuery({ enabled: useAnswers(), queryKey: useKey("app", appId, kept !== undefined), queryFn: ({ signal }) => (kept ? Promise.resolve(create(GetAppResponseSchema, { detail: { app: kept } })) : api.app(appId, { signal })), refetchInterval: ({ state: { data } }) => measureAgain(data && isMeasured(data.detail?.app?.state === AppState.ON ? [data.detail.app] : [])) });
+  return query.error ? { ...query, data: undefined } : query;
 }
 
 export function useParts() {
@@ -77,19 +153,26 @@ export function useParts() {
 }
 
 /** A plan runs out. Somebody who reads slowly still gets a yes that counts. */
-export const planAgain = (plan: PlanChangeResponse | undefined): number | false => (plan?.expiresAt ? Math.max(timestampMs(plan.expiresAt) - Date.now() - PLAN_MARGIN_MS, PLAN_MARGIN_MS) : false);
+const planAgain = (plan: PlanChangeResponse | undefined): number | false => (plan?.expiresAt ? Math.max(timestampMs(plan.expiresAt) - Date.now() - PLAN_MARGIN_MS, PLAN_MARGIN_MS) : false);
 
-/** What a wish would do. Asked again whenever the library moves, so a yes is never for an old plan. */
-export function usePlan(wishes: Wish[], enabled = true) {
-  const api = useApi();
-  return useQuery({
-    queryKey: useKey("plan", packWishes(wishes)),
-    queryFn: ({ signal }) => api.plan(wishes, { signal }),
-    enabled: enabled && wishes.length > 0,
+/** A failed recheck leaves React Query's last good data in cache. That
+ * result is no longer a price or a change the person can approve. */
+export function useReview(queryKey: unknown[], read: (signal: AbortSignal) => Promise<PlanChangeResponse>, enabled = true) {
+  const query = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => read(signal),
+    enabled,
     refetchInterval: ({ state: { data } }) => planAgain(data),
     staleTime: 0,
     gcTime: 0,
   });
+  return { ...query, data: enabled && !query.error ? query.data : undefined };
+}
+
+/** What a wish would do. Asked again whenever the library moves. */
+export function usePlan(wishes: Wish[], enabled = true) {
+  const api = useApi();
+  return useReview(useKey("plan", packWishes(wishes)), (signal) => api.plan(wishes, { signal }), enabled && wishes.length > 0);
 }
 
 /** How a change is going. Asked quickly while it runs, and never again once it is finished. */
@@ -104,16 +187,18 @@ export function useRun(changeId: string) {
 }
 
 /** The computer we are on decides, and says so with every answer. */
-export const useMayChange = (): boolean => useOverview().data?.computer?.canChange ?? false;
+export function useMayChange(): boolean {
+  const { data, isError } = useOverview();
+  return !isError && Boolean(data?.computer?.canChange);
+}
 
 /**
  * This computer asks, limits and lets go of the others, so it decides about that wherever we are.
- * When it cannot be asked, the button stays, and a refusal says why.
+ * A failed read cannot establish or renew permission.
  */
 export function useMayChangeHere(): boolean {
-  const api = useApi();
-  const { data, isError } = useQuery({ queryKey: [LIBRARY, LOCAL, "overview"], queryFn: ({ signal }) => api.overviewHere({ signal }) });
-  return data?.computer?.canChange ?? isError;
+  const { data, isError } = useComputerOverview(true);
+  return !isError && !data?.seenAt && Boolean(data?.computer?.canChange);
 }
 
 export function useRefresh(): () => Promise<void> {

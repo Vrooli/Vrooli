@@ -73,11 +73,13 @@
     "parent": "vrooli",
     "name": "vrooli-onboarding",
     "displayName": "Vrooli Onboarding",
-    "description": "Manifest-derived onboarding for scenario selection, resource closure, credential readiness, host consent, supervised apply, and validation",
+    "description": "Set up Vrooli, choose apps, run a first job on a copy of a project, and look after this computer and others you connect.",
     "version": "0.0.1",
     "type": "business-application",
     "category": "ai_tools",
     "tags": [
+      "onboarding",
+      "app-management",
       "react-ui",
       "go-api"
     ],
@@ -281,6 +283,22 @@
         "runtime_only_rationale": "Vrooli Onboarding reads what rented computers cost and asks for the end of a rental through Compute Manager's typed services. It does not import its code.",
         "description": "Says which computers are rented and what they cost, and gives one back.",
         "degraded_behavior": "The list says that nobody can see the bills now, and nothing is given back."
+      },
+      "scenario-authenticator": {
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "runtime_only_rationale": "The sign-in service checks account credentials when an installation uses account sign-in.",
+        "description": "Verifies an account sign-in.",
+        "degraded_behavior": "Account sign-in is unavailable. Local and verified tunnel access follow the installation’s existing policy."
+      },
+      "tunnel-manager": {
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "runtime_only_rationale": "The library requests a published address through the exposure service only for devices outside this network.",
+        "description": "Finds the public address for an app that the owner has published.",
+        "degraded_behavior": "Opening an app remotely can report that it has no usable address. Local apps still open on this computer."
       }
     }
   },

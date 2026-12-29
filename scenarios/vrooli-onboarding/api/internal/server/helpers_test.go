@@ -38,7 +38,7 @@ func TestRecoveryMiddleware(t *testing.T) {
 	}).Methods("GET")
 
 	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/panic", nil)
+	req := httptest.NewRequest(http.MethodGet, "http://localhost/panic", nil)
 	handler.ServeHTTP(w, req)
 
 	if w.Code != http.StatusInternalServerError {

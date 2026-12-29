@@ -1024,11 +1024,17 @@ func runJourneyCommand(ctx context.Context, command string, args []string, env [
 	return result, err
 }
 
+// MarshalJourneyCapture is shared by storage and the evidence manifest so the
+// reviewed timeline is checked against the bytes retained by the owner.
+func MarshalJourneyCapture(journey deliveryramp.JourneyResult) ([]byte, error) {
+	return json.MarshalIndent(journey, "", "  ")
+}
+
 func (s *DefaultService) persistJourney(journey deliveryramp.JourneyResult) string {
 	if s.captures == nil {
 		return ""
 	}
-	data, err := json.MarshalIndent(journey, "", "  ")
+	data, err := MarshalJourneyCapture(journey)
 	if err != nil {
 		return ""
 	}

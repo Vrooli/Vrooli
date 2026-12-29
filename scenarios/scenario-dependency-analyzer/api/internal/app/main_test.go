@@ -11,7 +11,6 @@ import (
 	"github.com/vrooli/vrooli/scenarios/scenario-dependency-analyzer/api/internal/deployment"
 	graphdomain "github.com/vrooli/vrooli/scenarios/scenario-dependency-analyzer/api/internal/graph"
 
-	"github.com/vrooli/api-core/storage"
 	appoptimization "github.com/vrooli/vrooli/scenarios/scenario-dependency-analyzer/api/internal/app/optimization"
 	appconfig "github.com/vrooli/vrooli/scenarios/scenario-dependency-analyzer/api/internal/config"
 
@@ -557,32 +556,18 @@ func TestBuildDeploymentReportAggregates(t *testing.T) {
 		t.Fatalf("expected postgres to surface sqlite alternative")
 	}
 
-	reportPath, err := canonicalDeploymentReportPath("root-app")
+	// Use the same owner read as the next deployment analysis.
+	saved, err := deployment.LoadReport(rootPath)
 	if err != nil {
-		t.Fatalf("resolve canonical deployment report path: %v", err)
+		t.Fatalf("read persisted deployment report: %v", err)
 	}
-	if _, err := os.Stat(reportPath); err != nil {
-		t.Fatalf("expected deployment report file to exist: %v", err)
+	if saved.Scenario != "root-app" || saved.Stale || !containsString(saved.Aggregates["tier-2-desktop"].BlockingDependencies, "postgres") {
+		t.Fatalf("persisted report lost the current desktop blocker: %+v", saved.Aggregates["tier-2-desktop"])
 	}
 
 	if _, err := os.Stat(filepath.Join(childPath, ".vrooli", "service.json")); err != nil {
 		t.Fatalf("child scenario missing service.json: %v", err)
 	}
-}
-
-func canonicalDeploymentReportPath(scenario string) (string, error) {
-	resolver, err := storage.NewResolver(storage.ResolverConfig{
-		AppID:   "vrooli",
-		Profile: storage.ProfileAuto,
-	})
-	if err != nil {
-		return "", err
-	}
-	return resolver.Path(
-		storage.Options{ScenarioID: scenario},
-		storage.ClassData,
-		filepath.Join("deployment", "deployment-report.json"),
-	)
 }
 
 func writeTestServiceConfig(t *testing.T, scenariosDir, name string, cfg *types.Manifest) string {

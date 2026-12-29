@@ -1,6 +1,6 @@
 import { AskState, type JoinUse, Level, type Nearby } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
 import { useState } from "react";
-import { useAsked, useComputerWork, useNearby } from "../../hooks/useComputers";
+import { useAsked, useComputers, useComputerWork, useNearby } from "../../hooks/useComputers";
 import { useScene } from "../../hooks/usePicture";
 import { useWorld } from "../../hooks/useWorld";
 import { t } from "../../i18n";
@@ -10,6 +10,7 @@ import { ShapePicture } from "../house/Pictures";
 import { Go, Slot } from "../pieces/controls";
 import { Back, Loaded, Note, Title, Words } from "../pieces/words";
 import { ThreeWords } from "./Knock";
+import { isRecord, isStrings } from "../../lib/values";
 
 /** What the page with the words needs. They are said once, and survive a reload. */
 interface Asked {
@@ -18,12 +19,19 @@ interface Asked {
   use: JoinUse;
 }
 
+const isJoinRequest = (data: unknown): data is Asked =>
+  isRecord(data) && isStrings(data.words) && typeof data.name === "string" && USES.some(({ use }) => use === data.use);
+
 /** This computer joins another one. The only time that the kind of computer is a question. */
 export function Join() {
+  const { data: local } = useComputers();
+  const nearby = useNearby();
   return (
     <>
       <Back to="/computers">{t("nav.computers")}</Back>
-      <Loaded query={useNearby()}>{(nearby) => (nearby[0] ? <Uses nearby={nearby} first={nearby[0]} /> : <Title sub={t("join.noneHint")}>{t("join.none")}</Title>)}</Loaded>
+      {local && (!local.canDiscover || local.unavailable)
+        ? <Title sub={local.unavailable || t("join.invitationHint")}>{t("join.invitation")}</Title>
+        : <Loaded query={nearby}>{(found) => (found[0] ? <Uses nearby={found} first={found[0]} /> : <Title sub={t("join.noneHint")}>{t("join.none")}</Title>)}</Loaded>}
     </>
   );
 }
@@ -61,7 +69,8 @@ function Uses({ nearby, first }: { nearby: Nearby[]; first: Nearby }) {
 
 /** Three words here, the same three there, and a yes at the other computer. */
 export function JoinWords({ id }: { id: string }) {
-  const asked = useHere().data as Asked | undefined;
+  const { data } = useHere();
+  const asked = isJoinRequest(data) ? data : undefined;
   const name = asked?.name ?? t("join.theOther");
   useScene({ house: { shape: USES.find((one) => one.use === asked?.use)?.shape ?? "door", rooms: [] }, closed: true });
   return (

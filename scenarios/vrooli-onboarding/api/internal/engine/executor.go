@@ -156,6 +156,11 @@ func (ControlPlane) runNamed(ctx context.Context, name string, args ...string) e
 }
 
 func (ControlPlane) runNamedWithInput(ctx context.Context, input []byte, commandName string, args ...string) ([]byte, error) {
+	// A reviewed desktop plan uses the per-user supervisor for every change.
+	// Reject stale source-only work before looking up any host program.
+	if appinstall.DesktopPin() != "" {
+		return nil, errors.New("this desktop cannot change the host installation")
+	}
 	command := doors.Command(ctx, commandName, args...)
 	if input != nil {
 		command.Stdin = bytes.NewReader(input)

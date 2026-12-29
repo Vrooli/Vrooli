@@ -77,8 +77,9 @@ var longRunningActionIDs = map[string]struct{}{
 }
 
 // gatedActionIDs enumerates actions that require runtime recovery ownership.
-// A start action is intentionally absent: starting a scenario already known
-// to be stopped cannot race a running-process recovery controller.
+// A start is asked about too, but only to wait for the ordered start after a
+// boot: starting a scenario already known to be stopped cannot race a
+// running-process recovery controller.
 var gatedActionIDs = map[string]struct{}{
 	"restart":       {},
 	"restart-clean": {},
@@ -87,6 +88,14 @@ var gatedActionIDs = map[string]struct{}{
 	"recover-pnpm":  {},
 	"stop":          {},
 	"reclaim":       {},
+}
+
+const startActionID = "start"
+
+// asksRecoveryGate reports whether an action waits for the recovery gate.
+func asksRecoveryGate(actionID string) bool {
+	_, gated := gatedActionIDs[actionID]
+	return gated || actionID == startActionID
 }
 
 // healOutcome is the tri-state outcome of an auto-heal attempt.

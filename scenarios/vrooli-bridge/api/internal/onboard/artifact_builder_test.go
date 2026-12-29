@@ -2,6 +2,7 @@ package onboard
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -106,6 +107,27 @@ func TestArtifactBuilderBuildsExactlyOneTargetWithSharedSidecars(t *testing.T) {
 	require.Equal(t, "same-live-tree", got.Fingerprint)
 	require.True(t, got.VrooliBootstrapOnly, "Darwin artifacts built on the control plane must be bootstrap-only")
 }
+
+// A copy of the checkout has no history. The programs still say which commit
+// they come from, and Go doesn't look for a repository around the copy.
+func TestArtifactBuilderNamesTheCommitOfACopy(t *testing.T) {
+	var got []string
+	b := &controlPlaneArtifactBuilder{
+		lookPath: func(string) (string, error) { return "/usr/bin/go", nil },
+		run: func(_ context.Context, _ string, _ []string, _ string, env []string) error {
+			got = env
+			return errors.New("far enough")
+		},
+	}
+	t.Setenv("GOFLAGS", "-p=4")
+	_, err := b.Build(t.Context(), ArtifactBuildParams{
+		RepoDir: t.TempDir(), GitDir: "/checkout/.git", Target: NodePlatform{OS: "linux", Arch: "amd64"},
+	})
+	require.ErrorContains(t, err, "far enough")
+	require.Contains(t, got, "GIT_DIR=/checkout/.git")
+	require.Contains(t, got, "GOFLAGS=-p=4 -buildvcs=false")
+}
+
 func TestArtifactBuilderAcceptsWindowsTargetAndUsesExecutableSuffix(t *testing.T) {
 	root := t.TempDir()
 	var callsMu sync.Mutex

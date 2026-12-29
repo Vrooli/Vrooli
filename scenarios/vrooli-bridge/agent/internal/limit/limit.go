@@ -32,6 +32,10 @@ func Always(level string) Need { return func() string { return level } }
 // Guard decides at every step, so a limit counts at once and without a restart.
 // Without a folder there is no limit.
 type Guard struct {
+	// ManagedConnection is a fixed ceiling for the installed inventory
+	// connection, including while local access settings are being changed.
+	ManagedConnection bool
+
 	// StateDir is the agent's folder, where the limit is kept.
 	StateDir string
 	// Root is the Vrooli of this computer. Its apps say what their calls do.
@@ -64,6 +68,10 @@ func (r Refusal) Error() string {
 
 // Level is what counts now.
 func (g *Guard) Level() string {
+	if g.ManagedConnection {
+		return nodestate.LevelLook
+	}
+
 	level, err := nodestate.AllowedLevel(g.StateDir)
 	g.mu.Lock()
 	defer g.mu.Unlock()

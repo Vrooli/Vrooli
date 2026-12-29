@@ -32,7 +32,7 @@ func main() {
 	}
 
 	if err := installation.UseStateRoots(); err != nil {
-		panic("configure operator state roots: " + err.Error())
+		failStartup("configure operator state roots", err)
 	}
 
 	// Runner mode executes one accepted apply run and exits. It is deliberately
@@ -47,14 +47,14 @@ func main() {
 		return
 	}
 	if err := engine.PrepareRunner(); err != nil {
-		panic("prepare apply runner executable: " + err.Error())
+		failStartup("prepare apply runner executable", err)
 	}
 	// Keep the file-only API inside api-core's routed storage contract. The
 	// operatorstate service performs the actual request-scoped selection; this
 	// startup probe makes the seam explicit to storage-manager's static checker.
 	ctx := context.Background()
 	if _, err := installation.StateRoots.Pick(ctx, storage.ClassState); err != nil {
-		panic("route operator state roots: " + err.Error())
+		failStartup("route operator state roots", err)
 	}
 	if err := engine.Tidy(); err != nil {
 		slog.Default().Warn("onboarding apply retention cleanup unavailable", "error", err)
@@ -99,4 +99,14 @@ func main() {
 	}); err != nil {
 		panic("onboarding server failed: " + err.Error())
 	}
+}
+
+// Keep private filesystem details out of the supervised startup report.
+func failStartup(stage string, err error) {
+	if os.Getenv("VROOLI_DESKTOP_MODE") == "true" {
+		fmt.Fprintf(os.Stderr, "%s failed\n", stage)
+	} else {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", stage, err)
+	}
+	os.Exit(preflight.StartupExitCode(err))
 }

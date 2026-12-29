@@ -2,12 +2,15 @@ package registry
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/vrooli/api-core/nodereach/jobcase"
 	"github.com/vrooli/api-core/scopecatalog"
 )
 
@@ -23,7 +26,7 @@ type Service interface {
 	// List returns every node, newest-first.
 	List(ctx context.Context) ([]Node, error)
 
-	// Get is a thin pass-through to Repository.Get; ErrNodeNotFound propagates.
+	// Get returns the node with the digest of its active enrollment, when present.
 	Get(ctx context.Context, id string) (Node, error)
 
 	GetByPairingCorrelation(ctx context.Context, correlationID string) (Node, error)
@@ -105,9 +108,28 @@ func (s *service) UpdateCAS(ctx context.Context, in UpdateCASInput) (UpdateCASRe
 type service struct {
 	repo          Repository
 	validateGrant func([]string) error
+	keys          EnrollmentKeys
 }
 
 type Option func(*service)
+
+// EnrollmentKeys reads the public half of the active pairing. The registry
+// never persists another copy or accepts a key digest from an update.
+type EnrollmentKeys interface {
+	ActivePublicKey(context.Context, string) (ed25519.PublicKey, bool, error)
+}
+
+// EnrollmentRegistry is the source for authenticated node requests. Using
+// the pairing table alone would leave a revoked node able to reconnect if
+// its key cleanup were interrupted.
+type EnrollmentRegistry interface {
+	Service
+	EnrollmentKeys
+}
+
+func WithEnrollmentKeys(keys EnrollmentKeys) Option {
+	return func(s *service) { s.keys = keys }
+}
 
 // WithGrantValidator supplies the catalog-derived write-time authority gate.
 func WithGrantValidator(validate func([]string) error) Option {
@@ -116,7 +138,7 @@ func WithGrantValidator(validate func([]string) error) Option {
 
 // NewService constructs the production Service. Non-empty grants fail closed
 // unless the caller supplies the repository catalog validator.
-func NewService(repo Repository, opts ...Option) Service {
+func NewService(repo Repository, opts ...Option) EnrollmentRegistry {
 	s := &service{repo: repo}
 	for _, opt := range opts {
 		opt(s)
@@ -210,7 +232,33 @@ func (s *service) List(ctx context.Context) ([]Node, error) {
 }
 
 func (s *service) Get(ctx context.Context, id string) (Node, error) {
-	return s.repo.Get(ctx, id)
+	node, key, err := s.enrollment(ctx, id)
+	node.EnrollmentKeyDigest = jobcase.KeyDigest(key)
+	return node, err
+}
+
+func (s *service) ActivePublicKey(ctx context.Context, id string) (ed25519.PublicKey, bool, error) {
+	_, key, err := s.enrollment(ctx, id)
+	var missing ErrNodeNotFound
+	if errors.As(err, &missing) {
+		return nil, false, nil
+	}
+	return key, len(key) == ed25519.PublicKeySize, err
+}
+
+func (s *service) enrollment(ctx context.Context, id string) (Node, ed25519.PublicKey, error) {
+	node, err := s.repo.Get(ctx, id)
+	if err != nil || node.ID != id || node.Revoked() || node.Kind != KindAgent || s.keys == nil {
+		return node, nil, err
+	}
+	key, active, err := s.keys.ActivePublicKey(ctx, id)
+	if err != nil {
+		return Node{}, nil, fmt.Errorf("read active enrollment: %w", err)
+	}
+	if !active || len(key) != ed25519.PublicKeySize {
+		return node, nil, nil
+	}
+	return node, key, nil
 }
 
 func (s *service) GetByPairingCorrelation(ctx context.Context, correlationID string) (Node, error) {

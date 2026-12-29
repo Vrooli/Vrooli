@@ -32,7 +32,7 @@ func TestMissingToolFilesCostOnlyTheirOwnRows(t *testing.T) {
 		testutil.Write(t, filepath.Join(root, "internal", "tools", tool.Name, "tool.json"), `{"name":"`+tool.Name+`","commands":["sh"]}`)
 	}
 
-	got, err := hostcheck.For(root, installation.Settings{}, []installation.App{{Name: "device-control"}})
+	got, err := hostcheck.For(root, installation.Settings{}, installation.Closure{Scenarios: []installation.Member{{Name: "device-control"}}})
 	if err != nil {
 		t.Fatalf("a missing tool file failed the whole check: %v", err)
 	}

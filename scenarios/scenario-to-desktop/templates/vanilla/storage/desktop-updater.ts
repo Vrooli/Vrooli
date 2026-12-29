@@ -49,7 +49,10 @@ export function createDesktopUpdater({
     const { APP_ID: applicationId, APP_VERSION: fromVersion } = appConfig;
     const { CHANNEL: channel, PROVIDER: provider } = updateConfig;
     const target = { applicationId, channel, platform: process.platform, arch: process.arch };
-    const enabled = appConfig.ENABLE_AUTO_UPDATER && app.isPackaged && provider !== "none";
+    // Windows needs a signed payload inventory and a native recovery trial
+    // before electron-updater may even download a replacement.
+    const windowsUpdateHeld = process.platform === "win32";
+    const enabled = !windowsUpdateHeld && appConfig.ENABLE_AUTO_UPDATER && app.isPackaged && provider !== "none";
     let transition: ReturnType<typeof createUpdateApplyTransition> | undefined;
     let client: DesktopUpdateClient | undefined;
     let writer: ReturnType<typeof createUpdateStateWriter> | undefined;
@@ -209,6 +212,15 @@ export function createDesktopUpdater({
     }
 
     async function checkForUpdatesManually(): Promise<void> {
+        if (windowsUpdateHeld) {
+            await prompt({
+                type: "info", title: "Windows updates",
+                message: "This version cannot update the desktop app automatically.",
+                detail: "The app will stay open. No update was downloaded or installed.",
+                buttons: ["OK"],
+            });
+            return;
+        }
         if (!client || checking) return;
         checking = true;
         try {

@@ -24,6 +24,15 @@ import (
 // database. A restart can finish an interrupted rejoin after the owner has
 // since reduced the node's permissions.
 func TestStartupPreservesLimitedRelayAccess(t *testing.T) {
+	t.Run("approval claimed before shutdown", func(t *testing.T) {
+		checkStartupRelayAccess(t, true)
+	})
+	t.Run("unclaimed request expired during shutdown", func(t *testing.T) {
+		checkStartupRelayAccess(t, false)
+	})
+}
+
+func checkStartupRelayAccess(t *testing.T, claimed bool) {
 	ctx := t.Context()
 	d := databasetest.NewSQLite(t)
 	clock := scheduletest.New(time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC))
@@ -43,6 +52,10 @@ func TestStartupPreservesLimitedRelayAccess(t *testing.T) {
 		Facts: pairing.NodeFacts{Name: "office", Scopes: []string{"*"}},
 	})
 	require.NoError(t, err)
+	if claimed {
+		// Crash after the approval was claimed, before updating the saga.
+		require.NoError(t, repo.ClaimRequest(ctx, request.ID))
+	}
 
 	for pass := range 2 {
 		clock.Advance(time.Hour)
@@ -56,7 +69,17 @@ func TestStartupPreservesLimitedRelayAccess(t *testing.T) {
 		pairings := pairing.NewService(pairing.NewSQLiteRepository(d, clock), registrarAdapter{svc: nodes}, clock)
 		recovered, err := pairings.ReconcileEnrollments(ctx)
 		require.NoError(t, err)
-		require.Equal(t, 1-pass, recovered)
+		result, err := pairings.GetRequest(ctx, request.ID)
+		require.NoError(t, err)
+		if claimed {
+			require.Equal(t, 1-pass, recovered)
+			require.Equal(t, pairing.RequestApproved, result.Status)
+			require.Equal(t, "old", result.NodeID)
+		} else {
+			require.Zero(t, recovered)
+			require.Equal(t, pairing.RequestExpired, result.Status)
+			require.Empty(t, result.NodeID)
+		}
 
 		// Only a permitted read can reach the offline check. No channel is opened.
 		service := relayhandler.NewService(nodes, presence.NewHub(clock), nil, nil, nil)

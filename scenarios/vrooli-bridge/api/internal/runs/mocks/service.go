@@ -63,6 +63,10 @@ func (f *FakeService) Create(_ context.Context, in runs.CreateInput) (runs.Run, 
 	return f.CreateOut, nil
 }
 
+func (f *FakeService) Lookup(_ context.Context, id string) (runs.Run, error) {
+	return f.GetRun, f.GetErr
+}
+
 func (f *FakeService) Get(_ context.Context, id string) (runs.Run, []runs.RunEvent, error) {
 	if f.GetErr != nil {
 		return runs.Run{}, nil, f.GetErr

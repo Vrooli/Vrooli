@@ -4,6 +4,7 @@ import { LOCAL } from "../../api/answer";
 import { useApi } from "../../api/context";
 import { refusal } from "../../hooks/useChange";
 import { useBring, useCards, useComputers, useComputerWork, usePlanBring } from "../../hooks/useComputers";
+import { useKept } from "../../hooks/useKept";
 import { useScene } from "../../hooks/usePicture";
 import { t } from "../../i18n";
 import { isHereCard, mayWorkOn } from "../../lib/computers";
@@ -13,6 +14,7 @@ import { few, sentence, size } from "../../lib/words";
 import { Act, Go } from "../pieces/controls";
 import { Dozen, Fold } from "../pieces/lists";
 import { Back, Facts, Loaded, Note, Title, Words } from "../pieces/words";
+import { BackupRecovery } from "./BackupRecovery";
 
 const fromPath = (target: string) => `/computers/bring/${encodeURIComponent(target)}`;
 const oldOnes = (cards: ComputerCard[]) => cards.filter((card) => !isHereCard(card) && mayWorkOn(card));
@@ -31,34 +33,47 @@ export function Bring() {
 }
 
 function Choose() {
-  const query = useComputers();
+  const [backup, setBackup] = useKept("bring backup", false);
   return (
     <>
-      <Title sub={t("bring.hint")}>{t("bring.title")}</Title>
-      <Loaded query={query} inside>
-        {({ computers }) => {
-          const places = oldOnes(computers);
-          if (places.length === 0) {
-            return (
-              <>
-                <Note icon="mind">{`${t("bring.none")} ${t("bring.noneHint")}`}</Note>
-                <div className="acts"><Go to="/computers/new" target={LOCAL} className="mainlink">{t("computers.add")}</Go></div>
-              </>
-            );
-          }
-          return (
-            <Dozen name="bring from" className="list" items={places} render={(card) => (
-              <li key={card.target}>
-                <Go to={fromPath(card.target)} target={LOCAL} className="row">
-                  <Words name={card.name || card.target} note={[t("bring.onNetwork"), card.appCount === undefined ? "" : t("computers.apps", { count: card.appCount })].filter(Boolean).join(" ")} />
-                  <span className="side">{t("act.look")}</span>
-                </Go>
-              </li>
-            )} />
-          );
-        }}
-      </Loaded>
+      <Title sub={backup ? undefined : t("bring.hint")}>{t("bring.title")}</Title>
+      <div className="rows">
+        <button type="button" className="row" aria-expanded={backup} onClick={() => { setBackup(!backup); }}>
+          <Words name={t("backup.title")} note={t("backup.purpose")} />
+          <i className="chevron" aria-hidden="true" />
+        </button>
+      </div>
+      {backup ? <BackupRecovery /> : <OtherComputers />}
     </>
+  );
+}
+
+function OtherComputers() {
+  const query = useComputers();
+  return (
+    <Loaded query={query} inside>
+      {({ computers }) => {
+        const places = oldOnes(computers);
+        if (places.length === 0) {
+          return (
+            <>
+              <Note icon="mind">{`${t("bring.none")} ${t("bring.noneHint")}`}</Note>
+              <div className="acts"><Go to="/computers/new" target={LOCAL} className="mainlink">{t("computers.add")}</Go></div>
+            </>
+          );
+        }
+        return (
+          <Dozen name="bring from" className="list" items={places} render={(card) => (
+            <li key={card.target}>
+              <Go to={fromPath(card.target)} target={LOCAL} className="row">
+                <Words name={card.name || card.target} note={[t("bring.onNetwork"), card.appCount === undefined ? "" : t("computers.apps", { count: card.appCount })].filter(Boolean).join(" ")} />
+                <span className="side">{t("act.look")}</span>
+              </Go>
+            </li>
+          )} />
+        );
+      }}
+    </Loaded>
   );
 }
 
@@ -69,7 +84,7 @@ export function BringFrom({ from }: { from: string }) {
   const query = usePlanBring(from);
   const { off, during } = useComputerWork();
   // The same press twice brings one house.
-  const key = useRef(crypto.randomUUID());
+  const key = useRef<string>();
   const { computers } = useApi();
   // Why the old computer gave no keys. The person tries again, or goes without them.
   const [noKeys, setNoKeys] = useState("");
@@ -94,10 +109,10 @@ export function BringFrom({ from }: { from: string }) {
         return;
       }
     }
-    const bringId = await during((api) => api.startBring(plan, key.current, keys));
+    const bringId = await during((api) => api.startBring(plan, key.current ??= crypto.randomUUID(), keys));
     setAsking(false);
     if (bringId) {
-      key.current = crypto.randomUUID();
+      key.current = undefined;
       go("/computers/bring", { target: LOCAL });
     } else void query.refetch();
   };

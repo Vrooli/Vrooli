@@ -4,9 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -148,22 +145,14 @@ func nativeDetailForTest(t *testing.T, isolation map[string]any) *anypb.Any {
 	return native
 }
 
-func TestArtifactEvidenceUsesNormalizedWorkflowURI(t *testing.T) {
-	root := t.TempDir()
-	path := filepath.Join(root, "workflow.json")
-	if err := os.WriteFile(path, []byte(`{"ok":true}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	reference, err := anypb.New(mustStruct(t, map[string]any{"reference": path}))
+func TestArtifactEvidenceRejectsUnclassifiedProviderFiles(t *testing.T) {
+	ref, err := anypb.New(mustStruct(t, map[string]any{"reference": "workflow.json"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	evidence, err := artifactEvidence(&scenariovalidationv1.ValidationRun{RunId: "run-1", ArtifactReferences: []*anypb.Any{reference}}, root, Request{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(evidence[0].GetUri(), "run-1//") {
-		t.Fatalf("workflow URI retained an absolute-path double slash: %q", evidence[0].GetUri())
+	run := &scenariovalidationv1.ValidationRun{RunId: "run-1", ArtifactReferences: []*anypb.Any{ref}}
+	if evidence, err := artifactEvidence(run, Request{}); err == nil || len(evidence) > 0 {
+		t.Fatal("a raw workflow was treated as redacted execution proof")
 	}
 }
 

@@ -106,6 +106,8 @@
     "version": "0.0.1",
     "type": "business-application",
     "category": "infrastructure",
+    "system_required": true,
+    "checks_others": true,
     "capabilities": [
       "autoheal-health-monitoring",
       "autoheal-host-integrity",
@@ -314,8 +316,8 @@
   "hostTools": [
     {
       "name": "cloudflared",
-      "required": true,
-      "reason": "Infrastructure health checks and self-healing for the Cloudflare tunnel process",
+      "required": false,
+      "reason": "Checks and repairs an existing Cloudflare tunnel when available. The local recovery loop and dashboard run without a tunnel.",
       "when": [
         "develop"
       ],

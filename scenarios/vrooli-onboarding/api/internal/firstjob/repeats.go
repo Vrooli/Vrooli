@@ -11,6 +11,7 @@ import (
 
 	"github.com/vrooli/vrooli/internal/controlplane"
 	"github.com/vrooli/vrooli/internal/operatorstate"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/setup"
 )
 
 // Repeat is a first job on the shared clock.
@@ -27,6 +28,17 @@ type Repeat struct {
 var ErrNoRepeat = errors.New("there is no such repeat")
 
 const repeatPrefix = "first-job-"
+
+// A clock command runs later, without the person there to notice a new
+// charge or a change of role. The extra answer can only restrict a start.
+const repeatTerms = "helper-terms"
+
+func terms(helper setup.Helper) string {
+	if helper.Extra {
+		return helper.Role + "@metered"
+	}
+	return helper.Role + "@included"
+}
 
 // command is the line the clock runs. It starts the job without a screen and
 // waits for its end, so that the clock knows how it went.
@@ -90,13 +102,16 @@ func (s *Service) SaveRepeat(ctx context.Context, id, jobID string, choices map[
 	if !ok {
 		return Repeat{}, ErrNoJob
 	}
-	chosen, project, _, err := s.settle(ctx, job, choices)
+	chosen, project, helper, err := s.settle(ctx, job, choices)
 	if err != nil {
 		return Repeat{}, err
 	}
-	// Without a named agent the house rule decides each time, also after it changed.
-	if choices["who"] == "" {
-		delete(chosen, "who")
+	// A repeat uses the same helper even if the house rule changes.
+	if on && chosen["what"] == "fix" {
+		if reasons := (requirements{}).missing("fix", helper); len(reasons) > 0 {
+			return Repeat{}, &Blocked{Reasons: reasons}
+		}
+		chosen[repeatTerms] = terms(helper)
 	}
 	if err := schedule.Validate(); err != nil {
 		return Repeat{}, fmt.Errorf("%w: %w", ErrChoice, err)

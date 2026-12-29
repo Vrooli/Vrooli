@@ -67,12 +67,13 @@ const (
 	RequestPending  RequestStatus = "pending"
 	RequestApproved RequestStatus = "approved"
 	RequestRejected RequestStatus = "rejected"
+	RequestExpired  RequestStatus = "expired"
 )
 
 // Valid reports whether the value belongs to the persisted request-status set.
 func (status RequestStatus) Valid() bool {
 	switch status {
-	case RequestPending, RequestApproved, RequestRejected:
+	case RequestPending, RequestApproved, RequestRejected, RequestExpired:
 		return true
 	default:
 		return false
@@ -119,6 +120,21 @@ type PairingRequest struct {
 	NodeID       string
 	CreatedAt    time.Time
 	DecidedAt    time.Time
+}
+
+// ExpiresAt bounds the time to approve an ask. Polling and asking again
+// with the same key never extend the window.
+func (r PairingRequest) ExpiresAt() time.Time {
+	return r.CreatedAt.Add(defaultCodeTTL)
+}
+
+// at projects stale requests without turning a worker's status poll into
+// a write. Approval and rejection already recorded remain durable.
+func (r PairingRequest) at(now time.Time) PairingRequest {
+	if r.Status == RequestPending && !now.Before(r.ExpiresAt()) {
+		r.Status = RequestExpired
+	}
+	return r
 }
 
 // NodeFacts is the node-self-reported identity a redeem/approve registers. It
@@ -193,6 +209,8 @@ var ErrRequestNotFound = fmt.Errorf("pairing request not found")
 
 // ErrRequestDecided: the request was already approved/rejected.
 var ErrRequestDecided = fmt.Errorf("pairing request already decided")
+
+var ErrRequestExpired = fmt.Errorf("pairing request expired. Ask the joining computer to start a new request")
 
 // ErrInvalid is a validation failure carrying the offending field.
 type ErrInvalid struct {

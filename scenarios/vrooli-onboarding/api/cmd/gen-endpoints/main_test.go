@@ -19,6 +19,40 @@ func TestValidateTransportRejectsUnregisteredREST(t *testing.T) {
 	}
 }
 
+func TestRESTPayloadsFollowTheTransport(t *testing.T) {
+	jsonBody := module.RESTPayload{Transport: "json", Conformance: "external_shape"}
+	want := map[string]module.RESTProtoPayloads{
+		"handoff_rest": {Request: jsonBody, Response: jsonBody, Error: jsonBody},
+		"library_icon": {
+			Request:  module.RESTPayload{Transport: "none", Conformance: "none"},
+			Response: module.RESTPayload{Transport: "binary", Conformance: "external_shape"},
+			Error:    module.RESTPayload{Transport: "text", Conformance: "external_shape"},
+		},
+	}
+	for _, endpoint := range modules.AllEndpoints() {
+		shape, ok := want[endpoint.ID]
+		if !ok {
+			continue
+		}
+		if endpoint.RESTException == nil || endpoint.RESTException.ProtoPayloads == nil || *endpoint.RESTException.ProtoPayloads != shape {
+			t.Fatalf("incorrect payloads for %s", endpoint.ID)
+		}
+		delete(want, endpoint.ID)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing endpoints: %v", want)
+	}
+	incomplete := &module.RESTException{Reason: module.RESTReasonThirdPartyShape}
+	row := []module.EndpointDescriptor{{ID: "bad", Path: "/api/bad", RESTException: incomplete}}
+	if validateTransport(row) == nil {
+		t.Fatal("accepted a REST endpoint without payload declarations")
+	}
+	incomplete.ProtoPayloads = &module.RESTProtoPayloads{Request: jsonBody, Response: jsonBody}
+	if validateTransport(row) == nil {
+		t.Fatal("accepted a REST endpoint without an error declaration")
+	}
+}
+
 func TestGenerateCheckRequiresAllModuleMetadata(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "endpoints.json")

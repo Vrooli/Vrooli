@@ -6,7 +6,6 @@ import (
 	"context"
 	"os/exec"
 
-	"github.com/vrooli/vrooli/internal/appinstall"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/controlplane"
 	"github.com/vrooli/vrooli/internal/operatorstate"
@@ -40,14 +39,20 @@ var OpenRules = func() Rules { return nil }
 func Open() (ControlPlane, installation.Roots, string) {
 	roots, _ := installation.ResolveRoots()
 	home, _ := config.HomeDir()
+	if roots.RepoRoot == "" && roots.CatalogRoot != "" {
+		return desktop{root: roots.CatalogRoot, home: home, supervisor: DesktopRuntime()}, roots, home
+	}
 	return OpenControlPlane(roots.RepoRoot, home), roots, home
 }
 
 // Engine and Packages are how the engine reaches the control
 // plane. Tests put a fake here.
 var (
+	ResourceHealth = func(ctx context.Context) (map[string]controlplane.ResourceHealth, error) {
+		return Whole().ResourceHealth(ctx)
+	}
 	Engine   = func() ControlPlane { door, _, _ := Open(); return door }
-	Packages = func() appinstall.Operator { return appinstall.CLI{Binary: "vrooli"} }
+	Packages = packageOperator
 )
 
 var (

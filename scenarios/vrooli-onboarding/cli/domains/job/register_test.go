@@ -12,6 +12,7 @@ import (
 	"github.com/vrooli/cli-core/cliapptest"
 	firstjobv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/firstjob"
 	"google.golang.org/protobuf/encoding/protojson"
+	"vrooli-onboarding/cli/internal/testlibrary"
 )
 
 var schema = cliapp.ArgSchema{
@@ -33,17 +34,74 @@ func run(t *testing.T, command string, args []string, runs ...string) (cliapptes
 		method := path.Base(r.URL.Path)
 		asked = append(asked, method+" "+string(body))
 		switch method {
+		case "GetJobForm":
+			_, _ = io.WriteString(w, testlibrary.Answer(body, runs[0]))
 		case "StartJob":
 			at = 0
-			_, _ = io.WriteString(w, `{"runId":"r1"}`)
+			_, _ = io.WriteString(w, testlibrary.Answer(body, `{"runId":"r1"}`))
 		case "GetJobRun":
-			_, _ = io.WriteString(w, runs[min(at, len(runs)-1)])
+			_, _ = io.WriteString(w, testlibrary.Answer(body, runs[min(at, len(runs)-1)]))
 			at++
 		default:
-			_, _ = io.WriteString(w, `{}`)
+			_, _ = io.WriteString(w, testlibrary.Answer(body, `{}`))
 		}
 	}))
-	return cliapptest.RunPrimitiveHandlerModes(t, ManifestHandlers(core)[command], schema, args, core), asked
+	input := schema
+	if command == "FirstJobService.GetJobForm" {
+		input.Positionals = []cliapp.Positional{{Name: "app"}}
+	}
+	return cliapptest.RunPrimitiveHandlerModes(t, ManifestHandlers(core)[command], input, args, core), asked
+}
+
+func TestTheFirstSuggestionNeverAuthorizesACharge(t *testing.T) {
+	const form = `{"jobId":"fix-tests","paragraph":[{"text":"Ask "},{"ruleId":"who"},{"text":" to fix the tests."}],
+		"helpers":[{"id":"paid","name":"Example","cost":"Metered.","costsExtra":true}],
+		"rules":[{"id":"project","value":"my project"},{"id":"what","value":"fix","choices":[{"value":"tell","available":true}]},
+			{"id":"who","value":"paid","label":"Example"},{"id":"ask","value":"yes"}]}`
+	mode, _ := run(t, "FirstJobService.GetJobForm", []string{"code", "--target", "study"}, form)
+	for _, want := range []string{"Ask Example to fix the tests.", "Metered.", "choose who=paid explicitly", "job start --job fix-tests --choice 'project=my project' --choice what=tell --target study"} {
+		if mode.HumanErr != nil || !strings.Contains(mode.Human, want) {
+			t.Errorf("missing %q from %q, %v", want, mode.Human, mode.HumanErr)
+		}
+	}
+	if strings.Contains(mode.Human, "--choice who=") || strings.Contains(mode.Human, "--choice ask=") {
+		t.Errorf("unsafe report suggestion: %s", mode.Human)
+	}
+	for _, tc := range []struct {
+		blocked, costsExtra, reportAvailable bool
+		want                                 string
+	}{
+		{true, false, false, ""},
+		{true, false, true, "what=tell"},
+		{false, false, true, "what=fix --choice who=paid --choice ask=yes"},
+	} {
+		var f firstjobv1.GetJobFormResponse
+		if err := protojson.Unmarshal([]byte(form), &f); err != nil {
+			t.Fatal(err)
+		}
+		f.GetHelpers()[0].CostsExtra = tc.costsExtra
+		if tc.blocked {
+			f.Blockers = []string{"Missing prerequisite."}
+		}
+		f.GetRules()[1].GetChoices()[0].Available = tc.reportAvailable
+		f.GetRules()[0].Value = "it's $(false)"
+		want := tc.want
+		if want != "" {
+			want = `vrooli-onboarding job start --job fix-tests --choice 'project=it'\''s $(false)' --choice ` + want
+		}
+		if got := StartLine(&f); got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+}
+
+func TestAnAmbiguousChoiceNeverStartsAJob(t *testing.T) {
+	for _, line := range []string{"--choice what=", "--choice who=one --choice who=two"} {
+		result, asked := run(t, "FirstJobService.StartJob", strings.Fields(line))
+		if result.HumanErr == nil || len(asked) > 0 {
+			t.Errorf("an ambiguous choice was sent: %v", asked)
+		}
+	}
 }
 
 // This is the line the clock runs. It stays until the job ended, and its exit says

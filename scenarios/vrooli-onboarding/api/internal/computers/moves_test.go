@@ -34,14 +34,14 @@ var (
 
 // machine is one computer with one app, whose data are real files.
 type machine struct {
-	t     *testing.T
-	pair  *pair
-	id    string
-	root  string
-	app   App
-	gone  bool // The app is not there.
-	needs []Key
-	keys  []Key // What its store holds.
+	t      *testing.T
+	pair   *pair
+	id     string
+	root   string
+	app    App
+	detail *libraryv1.AppDetail // When set, use the library's answer for App.
+	needs  []Key
+	keys   []Key // What its store holds.
 	// deaf keeps no key that is given to it.
 	deaf   bool
 	silent bool
@@ -110,8 +110,8 @@ func (m *machine) App(context.Context, string) (App, error) {
 	if m.silent {
 		return App{}, no(Silent, "That computer does not answer now.")
 	}
-	if m.gone {
-		return App{}, no(NotFound, "Not there.")
+	if m.detail != nil {
+		return ReadApp(m.detail, nil)
 	}
 	return m.app, nil
 }
@@ -615,12 +615,26 @@ func TestAPlanSaysWhatIsInTheWay(t *testing.T) {
 		set  func(p *pair)
 		says string
 	}{
-		"look only":       {func(p *pair) { p.joined[0].Level = look }, "does not let you"},
-		"run jobs":        {func(p *pair) { p.joined[0].Level = jobs }, "does not let you"},
-		"asleep":          {func(p *pair) { p.joined[0].Online = false }, "sleeps"},
-		"locked":          {func(p *pair) { p.machines[Here].app.Locked = true }, "cannot leave"},
-		"a shared store":  {func(p *pair) { p.machines[Here].app.Stores = []string{"PostgreSQL"} }, "PostgreSQL"},
-		"not there":       {func(p *pair) { p.machines[attic].gone = true }, "Add it there first"},
+		"look only":      {func(p *pair) { p.joined[0].Level = look }, "does not let you"},
+		"run jobs":       {func(p *pair) { p.joined[0].Level = jobs }, "does not let you"},
+		"asleep":         {func(p *pair) { p.joined[0].Online = false }, "sleeps"},
+		"locked":         {func(p *pair) { p.machines[Here].app.Locked = true }, "cannot leave"},
+		"a shared store": {func(p *pair) { p.machines[Here].app.Stores = []string{"PostgreSQL"} }, "PostgreSQL"},
+		"not there":      {func(p *pair) { p.machines[attic].detail = &libraryv1.AppDetail{} }, "Add it there first"},
+		"only kept data": {func(p *pair) {
+			// An app with no version must not match the empty version of a removed one.
+			p.machines[Here].app.Version = ""
+			p.machines[attic].detail = &libraryv1.AppDetail{
+				App:      &libraryv1.App{Id: "notes", Name: "Notes"},
+				KeptData: []*libraryv1.KeptData{{Id: "old-notes"}},
+			}
+		}, "Add it there first"},
+		"only on offer": {func(p *pair) {
+			p.machines[attic].detail = &libraryv1.AppDetail{
+				App:     &libraryv1.App{Id: "notes", Shelf: libraryv1.Shelf_SHELF_AVAILABLE, Origin: libraryv1.Origin_ORIGIN_SITE},
+				Version: p.machines[Here].app.Version,
+			}
+		}, "Add it there first"},
 		"in use there":    {func(p *pair) { p.machines[attic].app.Mode = needed }, "in use on attic already"},
 		"another version": {func(p *pair) { p.machines[attic].app.Version = "1.1" }, "same version"},
 		"put away":        {func(p *pair) { p.machines[Here].app.Mode = away }, "not in use on desk"},
@@ -637,6 +651,26 @@ func TestAPlanSaysWhatIsInTheWay(t *testing.T) {
 				t.Fatalf("it began anyway: %v, %v", err, p.log)
 			}
 		})
+	}
+}
+
+func TestAnAppWithKeptDataMustStillBeThereWhenTheMoveStarts(t *testing.T) {
+	for _, origin := range []libraryv1.Origin{libraryv1.Origin_ORIGIN_PACKAGE, libraryv1.Origin_ORIGIN_BUNDLED, libraryv1.Origin_ORIGIN_OWN} {
+		p := newPair(t)
+		p.machines[Here].app.Version = ""
+		p.machines[attic].detail = &libraryv1.AppDetail{
+			App:      &libraryv1.App{Id: "notes", Name: "Notes", Origin: origin, Shelf: libraryv1.Shelf_SHELF_PUT_AWAY, Mode: away},
+			KeptData: []*libraryv1.KeptData{{Id: "old-notes"}},
+		}
+		service := p.mover(t.TempDir())
+		plan, err := service.PlanMove(t.Context(), "notes", Here, attic)
+		if err != nil || len(plan.GetBlockers()) != 0 {
+			t.Fatalf("origin %v, plan = %v, %v", origin, plan, err)
+		}
+		p.machines[attic].detail.App = &libraryv1.App{Id: "notes", Name: "Notes"}
+		if _, err := service.StartMove(t.Context(), plan.GetPlanId(), plan.GetPlanDigest(), "k"); !IsKind(err, NotNow) || p.did != 0 {
+			t.Fatalf("origin %v, after removal: %v, %v", origin, err, p.log)
+		}
 	}
 }
 

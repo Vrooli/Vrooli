@@ -79,12 +79,8 @@ type firewall struct {
 }
 
 type joinCommandResponse struct {
-	Version         string            `json:"version"`
-	OS              string            `json:"os,omitempty"`
-	Profile         string            `json:"profile"`
-	ControlPlaneURL string            `json:"control_plane_url"`
-	InstallBaseURL  string            `json:"install_base_url"`
-	Commands        nodejoin.Commands `json:"commands"`
+	nodejoin.Resolved
+	OS string `json:"os,omitempty"`
 }
 
 // PendingJoinCandidate is the narrow view of the latest pending machine-initiated
@@ -295,18 +291,14 @@ func Module(pinger database.Pinger, onboardSvc onboard.Service, endpoints *inter
 			return
 		}
 		var body struct {
-			OS          string `json:"os"`
-			Name        string `json:"name"`
-			Profile     string `json:"profile"`
-			Endpoint    string `json:"endpoint"`
-			InstallBase string `json:"install_base"`
-			PairingCode string `json:"pairing_code"`
+			nodejoin.Request
+			OS string `json:"os"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			http.Error(w, "decode join command request: "+err.Error(), http.StatusBadRequest)
 			return
 		}
-		endpoint := strings.TrimSpace(body.Endpoint)
+		endpoint := strings.TrimSpace(body.ControlPlaneURL)
 		if endpoint == "" {
 			selected, err := endpoints.Resolve(r.Context())
 			if err != nil {
@@ -319,34 +311,21 @@ func Module(pinger database.Pinger, onboardSvc onboard.Service, endpoints *inter
 			http.Error(w, "Bridge has no advertised endpoint yet; run `vrooli-bridge readiness configure --endpoint <url> --reachability-mode <lan|tunnel|manual>` first", http.StatusConflict)
 			return
 		}
-		normalizedEndpoint, err := nodejoin.NormalizeControlPlaneURL(endpoint)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
 		target, err := nodejoin.ParseTarget(body.OS)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		resolved, err := nodejoin.Resolve(nodejoin.Request{
-			ControlPlaneURL: normalizedEndpoint,
-			NodeName:        body.Name,
-			Profile:         body.Profile,
-			InstallBaseURL:  body.InstallBase,
-			PairingCode:     body.PairingCode,
-		})
+		body.ControlPlaneURL = endpoint
+		if strings.TrimSpace(body.InstallBaseURL) == "" {
+			body.InstallBaseURL = installScriptBaseURL()
+		}
+		resolved, err := nodejoin.Resolve(body.Request)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		response := joinCommandResponse{
-			Version:         resolved.Version,
-			Profile:         resolved.Profile,
-			ControlPlaneURL: resolved.ControlPlaneURL,
-			InstallBaseURL:  resolved.InstallBaseURL,
-			Commands:        resolved.Commands,
-		}
+		response := joinCommandResponse{Resolved: resolved}
 		if strings.TrimSpace(body.OS) != "" {
 			response.OS = string(target)
 		}

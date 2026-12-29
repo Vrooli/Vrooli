@@ -1,10 +1,11 @@
 {
-  "$comment": "Every rule a person can read or change, and the paragraph they stand in. A rule is here only when something follows it. {braces} in the paragraph name a rule; a sentence is left out when one of its rules is not known. In a rule, \"said\" is the line in a list of changes, and {choice} is the answer. \"personal\" answers never leave this computer.",
+  "$comment": "Every rule a person can read or change, and the paragraph they stand in. A rule is here only when something follows it. {braces} in the paragraph name a rule; a sentence is left out when one of its rules is not known. A rule with a label \"unknown\" is shown with that label instead. In a rule, \"said\" is the line in a list of changes, and {choice} is the answer. \"personal\" answers never leave this computer.",
   "paragraph": [
     "Vrooli {stays-on}.",
     "My apps are updated {updates}. If an update breaks an app, the old one comes back by itself.",
     "{copy}.",
     "Jobs are done by {work}.",
+    "{ask-before-paying}.",
     "Heavy jobs wait until nothing else needs this computer. They may come from {heavy-jobs}.",
     "Alerts go to {alerts}.",
     "They may ring {quiet}.",
@@ -18,6 +19,7 @@
       "firstDay": true,
       "labels": {
         "running": "stays on, also when I close it",
+        "on_demand": "opens my apps when I need them",
         "stopped": "does not watch over my apps right now"
       }
     },
@@ -59,9 +61,24 @@
       "path": "/profiles",
       "labels": {
         "any": "one of your coding agents",
+        "unavailable": "{agent} once it is ready",
         "gone": "an agent that is not on this computer"
       },
       "profile": "vrooli-onboarding/first-job"
+    },
+    {
+      "id": "ask-before-paying",
+      "name": "Ask before paying",
+      "question": "Do my coding agents ask me before they pay for something?",
+      "said": "{choice}.",
+      "labels": {
+        "unknown": "It is not known whether my coding agents ask me before they pay for something",
+        "paused": "Payment checks are paused, so my coding agents can pay without asking until checks resume"
+      },
+      "choices": [
+        {"value": "on", "label": "My coding agents ask me before they pay for something", "said": "Your coding agents ask you before they pay for something", "detail": "A command that looks like a payment is stopped until you allow it. This is not about what your apps spend."},
+        {"value": "off", "label": "My coding agents don't have to ask me before they pay for something", "said": "Your coding agents don't have to ask you before they pay for something", "detail": "They may still ask. This is not about what your apps spend."}
+      ]
     },
     {
       "id": "heavy-jobs",
@@ -97,13 +114,13 @@
     },
     {
       "id": "trust",
-      "name": "Who can get in",
-      "question": "Who can get in?",
+      "name": "Who Vrooli is for",
+      "question": "Who is Vrooli set up for?",
       "firstDay": true,
       "labels": {
-        "personal": "Only I can get in",
-        "shared": "I and the people I trust can get in",
-        "hosted": "Many people can get in"
+        "personal": "Vrooli is set up for personal use",
+        "shared": "Vrooli is set up for people I trust",
+        "hosted": "Vrooli is set up for hosting"
       }
     }
   ],

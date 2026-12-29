@@ -2,15 +2,17 @@ package modules_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
+	authconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/auth/authv1connect"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/module"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/modules"
 )
 
-// TestProtoConnectParity is the global proto-to-descriptor drift gate. It is
-// vacuously green during the REST-only foundation and becomes live as soon as
-// a Connect domain registers its generated FileDescriptor.
+// Both directions matter. For example, AccountService is in the support
+// descriptor and HeldCopyService belongs to Data Backup Manager. The browser
+// login adapter has no place in the operator catalog.
 func TestProtoConnectParity(t *testing.T) {
 	if err := validateProtoConnectParity(modules.AllEndpoints(), modules.AllProtoFiles()); err != nil {
 		t.Fatal(err)
@@ -19,9 +21,12 @@ func TestProtoConnectParity(t *testing.T) {
 
 func TestProtoConnectParityHasTeeth(t *testing.T) {
 	endpoints := modules.AllEndpoints()
-	endpoints = endpoints[:len(endpoints)-1]
-	if err := validateProtoConnectParity(endpoints, modules.AllProtoFiles()); err == nil {
+	if err := validateProtoConnectParity(endpoints[:len(endpoints)-1], modules.AllProtoFiles()); err == nil {
 		t.Fatal("expected a missing endpoint descriptor to fail proto parity")
+	}
+	withLogin := append(endpoints, module.EndpointDescriptor{Path: authconnect.AuthServiceLoginProcedure})
+	if err := validateProtoConnectParity(withLogin, modules.AllProtoFiles()); err == nil {
+		t.Fatal("expected an extra browser login procedure to fail operator parity")
 	}
 }
 
@@ -43,7 +48,13 @@ func validateProtoConnectParity(endpoints []module.EndpointDescriptor, protoFile
 				if byPath[want] != 1 {
 					return fmt.Errorf("module %q: missing or duplicate descriptor for %s", entry.Module, want)
 				}
+				delete(byPath, want)
 			}
+		}
+	}
+	for path := range byPath {
+		if strings.HasPrefix(path, "/vrooli.") {
+			return fmt.Errorf("operator endpoint %s has no registered service method", path)
 		}
 	}
 	return nil

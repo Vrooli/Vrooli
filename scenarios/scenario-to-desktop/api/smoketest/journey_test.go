@@ -292,7 +292,7 @@ func TestWorkflowExecutionReferenceRequiresSharedValidationIdentity(t *testing.T
 	}
 }
 
-func TestAttachWorkflowReferenceBindsDesktopRunIdentity(t *testing.T) {
+func TestAttachWorkflowReferenceRejectsUnboundFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "workflow-reference.json")
 	data := `{"provider":"workflow-health","asset_id":"asset-1","execution_id":"execution-1","artifact_digest":"sha256:artifact","target_id":"target-1","cell_id":"cell-1","disposition":"pass","artifacts":[{"id":"summary","kind":"workflow-summary","uri":"coverage/summary.json","checksum":"sha256:summary","redacted":true}]}`
 	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
@@ -304,8 +304,8 @@ func TestAttachWorkflowReferenceBindsDesktopRunIdentity(t *testing.T) {
 
 	journey := deliveryramp.JourneyResult{SmokeTestID: "desktop-run-1", TargetID: "target-1", CellID: "cell-1", Disposition: deliveryramp.DispositionPass}
 	attachWorkflowReference(&journey)
-	if journey.WorkflowReference == nil || journey.WorkflowReference.RunID != journey.SmokeTestID {
-		t.Fatalf("workflow reference was not bound to desktop run: %+v", journey.WorkflowReference)
+	if journey.WorkflowReference != nil || journey.Disposition != deliveryramp.DispositionFailed || !journey.WorkflowRequired {
+		t.Fatalf("unbound workflow file was trusted: %+v", journey)
 	}
 }
 

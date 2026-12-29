@@ -636,6 +636,24 @@ undetermined.
 
 ---
 
+## Apps Shown Inside Other Apps
+
+| Field | Value |
+|-------|-------|
+| ID | `vrooli-relayed-caller` |
+| Interval | 900 seconds |
+| Category | Scenario |
+| Platforms | All |
+| Importance | Where a page server hides its caller, any device in the network opens the apps behind it as if it were this computer |
+
+Asks every running page server, as a device in the network, for this app's own
+health. Critical names the apps to restart, and an app without a clear answer is
+undetermined by name. It offers no recovery actions.
+
+[Detailed documentation](checks/vrooli-relayed-caller.md)
+
+---
+
 ## Check Intervals Summary
 
 | Interval | Checks | Use Case |
@@ -644,6 +662,7 @@ undetermined.
 | 60s | DNS, Vrooli API, Resources | Core services |
 | 120s | Docker, Cloudflared | Services that recover slowly |
 | 300s | Disk, Inode, Swap, Zombies, Ports, Display, Stale service binary | Slow-changing metrics |
+| 900s | Apps shown inside other apps | Asks every running page server |
 | 3600s | Boot recovery readiness | Proof of the boot path; runs `vrooli setup status` |
 
 ## Check Categories Summary

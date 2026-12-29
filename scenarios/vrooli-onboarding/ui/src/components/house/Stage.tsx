@@ -1,4 +1,4 @@
-import type { HouseSpec, Pick } from "@vrooli/house-world";
+import type { HouseSpec, Inset, Pick } from "@vrooli/house-world";
 import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { Component, type DragEvent, type ReactNode, useMemo } from "react";
 import { useApi } from "../../api/context";
@@ -12,7 +12,7 @@ import { useWorld } from "../../hooks/useWorld";
 import { t } from "../../i18n";
 import { MANY, pathOf } from "../../lib/apps";
 import { islandsOf } from "../../lib/computers";
-import { DRAGGED, houseSpec } from "../../lib/house";
+import { DRAGGED, droppedApp, houseSpec } from "../../lib/house";
 import { go } from "../../lib/router";
 
 /** The picture may fail on a computer without a graphics chip. The screens must not. */
@@ -22,11 +22,6 @@ class Safely extends Component<{ children: ReactNode }, { broken: boolean }> {
   render() { return this.state.broken ? null : this.props.children; }
 }
 
-export interface Covered {
-  left: number;
-  bottom: number;
-}
-
 /** The house as the screen wants it seen. */
 const dressed = (spec: HouseSpec, { preview, closed, stars, annex, notes, balloon, dark, house }: Scene): HouseSpec => ({
   ...spec, ...(house && { ...house, size: undefined, parts: [] }), preview, closed, stars, annex, notes, balloon,
@@ -34,7 +29,7 @@ const dressed = (spec: HouseSpec, { preview, closed, stars, annex, notes, balloo
 });
 
 /** The house itself. Everything it can do is also a row on the card, so it is hidden from screen readers. */
-export function Stage({ covered, near, onNear }: { covered: Covered; near: string; onNear: (id: string) => void }) {
+export function Stage({ covered, near, onNear }: { covered: Inset; near: string; onNear: (id: string) => void }) {
   const { house, scene, setWorld } = usePicture();
   const { data: overview } = useOverview();
   const { data, shown } = useWorld();
@@ -62,10 +57,10 @@ export function Stage({ covered, near, onNear }: { covered: Covered; near: strin
 
   const over = (event: DragEvent): void => { if (event.dataTransfer.types.includes(DRAGGED)) event.preventDefault(); };
   const drop = (event: DragEvent): void => {
-    const dropped = event.dataTransfer.getData(DRAGGED);
+    const dropped = droppedApp(event.dataTransfer.getData(DRAGGED));
     if (!dropped) return;
     event.preventDefault();
-    const { id, name } = JSON.parse(dropped) as { id: string; name: string };
+    const { id, name } = dropped;
     void ask([wish.add(id)], t("done.added", { name }));
   };
 

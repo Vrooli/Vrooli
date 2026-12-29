@@ -8,6 +8,7 @@ import (
 	hostv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/host"
 	hostv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/host/hostv1connect"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/host"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/module"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
@@ -23,6 +24,9 @@ func NewConnectHandler(service host.Service) hostv1connect.HostServiceHandler {
 func (h *connectHandler) ListHostRequirements(ctx context.Context, req *connect.Request[hostv1.ListHostRequirementsRequest]) (*connect.Response[hostv1.ListHostRequirementsResponse], error) {
 	tools, safeguards, err := h.service.ListRequirements(ctx, req.Msg.GetTarget())
 	if err != nil {
+		if problem := module.CatalogError(err); problem != nil {
+			return nil, problem
+		}
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("list host requirements: %w", err))
 	}
 	answer := &hostv1.ListHostRequirementsResponse{Tools: requirementsToProto(tools), Safeguards: requirementsToProto(safeguards)}
