@@ -2,7 +2,7 @@
 
 How to drive the Kyutai streaming speech-to-text service. The contract accepts
 canonical **PCM s16le 16 kHz mono** audio over a WebSocket and emits JSON
-partial/segment events. See [API.md](/home/matthalloran8/Vrooli/resources/kyutai-stt/docs/API.md)
+partial/segment events. See [API.md](/home/operator/Vrooli/resources/kyutai-stt/docs/API.md)
 for the authoritative contract.
 
 ## Lifecycle

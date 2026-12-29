@@ -170,7 +170,7 @@ quota figures come only from the provider.
 - `claude-code` is an external CLI resource, not a local daemon owned by this resource.
 - Keep binary/version/install behavior declarative in `resource.json` whenever possible.
 - Keep `cli/main.go` thin; do not treat it as the implementation surface for Claude Code-specific behavior.
-- Use [docs/OPERATIONS.md](/home/matthalloran8/Vrooli/resources/claude-code/docs/OPERATIONS.md) as the architecture boundary for future migrations.
+- Use [docs/OPERATIONS.md](/home/operator/Vrooli/resources/claude-code/docs/OPERATIONS.md) as the architecture boundary for future migrations.
 ## Maturity
 
 M4 (2026-08-05): lifecycle, health, platform gates, and Go CLI test evidence are covered by the fleet contract.

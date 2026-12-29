@@ -463,48 +463,91 @@ func RunDesktopHandoff(ctx context.Context, root, digest, cli, out string) (stri
 	return saveCheckDocument(out, result)
 }
 
-// AcceptDesktopHandoff rechecks both receipts and the original release
-// stages before resuming the normal WithStartProof path. A partial write can
-// resume with the same request and result only.
-func AcceptDesktopHandoff(ctx context.Context, root, digest, resultPath, resultDigest string, stages []string) error {
+// validateDesktopAcceptance rechecks both receipts and the original release
+// stages while holding their locks. When accepted is false, a stage awaiting
+// this request or already holding the result proof is accepted, so a partial
+// write can resume. When accepted is true, only an already written result proof
+// is accepted and no stage is written.
+func validateDesktopAcceptance(ctx context.Context, root, digest, resultPath, resultDigest string, stages []string, accepted bool) (workerRequest, workerResult, func(), error) {
+	var zeroRequest workerRequest
+	var zeroResult workerResult
+	unlock := func() {}
 	r, err := openRequest(ctx, root, digest)
 	if err != nil {
-		return err
+		return zeroRequest, zeroResult, unlock, err
 	}
 	var result workerResult
 	if err := verifiedDocument(resultPath, resultDigest, &result); err != nil {
-		return err
+		return zeroRequest, zeroResult, unlock, err
 	}
 	if result.SchemaVersion != handoffVersion || result.RequestSHA256 != digest || result.Worker != r.Worker || len(result.Checks) != len(r.Apps) || len(stages) != len(r.Apps) {
-		return errors.New("the reviewed request, worker and returned proof must describe the same complete group of apps")
+		return zeroRequest, zeroResult, unlock, errors.New("the reviewed request, worker and returned proof must describe the same complete group of apps")
 	}
-	unlock, err := lockStages(ctx, stages)
+	unlock, err = lockStages(ctx, stages)
 	if err != nil {
-		return err
+		return zeroRequest, zeroResult, func() {}, err
 	}
-	defer unlock()
 	if err := r.validate(time.Now()); err != nil {
-		return err
+		unlock()
+		return zeroRequest, zeroResult, func() {}, err
 	}
 	for i, dir := range stages {
 		_, got, _, err := stagedPackage(ctx, dir, r.Worker)
 		if err != nil {
-			return err
+			unlock()
+			return zeroRequest, zeroResult, func() {}, err
 		}
 		if got != r.Apps[i] {
-			return errors.New("original stages changed or were supplied in a different order")
+			unlock()
+			return zeroRequest, zeroResult, func() {}, errors.New("original stages changed or were supplied in a different order")
 		}
 		if err := r.checkResult(i, result.Checks[i]); err != nil {
-			return err
+			unlock()
+			return zeroRequest, zeroResult, func() {}, err
 		}
 		var existing component.StartCheck
 		if err := readStageJSON(filepath.Join(dir, component.StartCheckFile), &existing); err != nil {
-			return err
+			unlock()
+			return zeroRequest, zeroResult, func() {}, err
 		}
-		if existing != pendingProof(got, digest) && existing != result.Checks[i] {
-			return errors.New("this stage is awaiting a different qualification")
+		if accepted {
+			if existing != result.Checks[i] {
+				unlock()
+				return zeroRequest, zeroResult, func() {}, errors.New("this stage does not hold the accepted startup evidence for this result")
+			}
+			if err := component.RequireStarted(dir, r.entries[i]); err != nil {
+				unlock()
+				return zeroRequest, zeroResult, func() {}, err
+			}
+		} else if existing != pendingProof(got, digest) && existing != result.Checks[i] {
+			unlock()
+			return zeroRequest, zeroResult, func() {}, errors.New("this stage is awaiting a different qualification")
 		}
 	}
+	return r, result, unlock, nil
+}
+
+// VerifyDesktopHandoffAcceptance performs the acceptance checks without
+// writing to any stage. It succeeds only when every stage already holds the
+// exact fresh startup evidence from this reviewed request and result.
+func VerifyDesktopHandoffAcceptance(ctx context.Context, root, digest, resultPath, resultDigest string, stages []string) error {
+	_, _, unlock, err := validateDesktopAcceptance(ctx, root, digest, resultPath, resultDigest, stages, true)
+	if err != nil {
+		return err
+	}
+	unlock()
+	return nil
+}
+
+// AcceptDesktopHandoff rechecks both receipts and the original release
+// stages before resuming the normal WithStartProof path. A partial write can
+// resume with the same request and result only.
+func AcceptDesktopHandoff(ctx context.Context, root, digest, resultPath, resultDigest string, stages []string) error {
+	r, result, unlock, err := validateDesktopAcceptance(ctx, root, digest, resultPath, resultDigest, stages, false)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	for i, dir := range stages {
 		if err := ctx.Err(); err != nil {
 			return err

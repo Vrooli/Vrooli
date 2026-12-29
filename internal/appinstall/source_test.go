@@ -14,7 +14,9 @@ import (
 	"testing"
 	"time"
 
+	repocontract "github.com/vrooli/repo-contract-go"
 	component "github.com/vrooli/vrooli/packages/desktop-component"
+	"github.com/vrooli/vrooli/packages/desktop-component/releasetest"
 )
 
 func (c *computer) sourceStageFrom(publisher string, day int, says string, artifactURL string) (string, component.SignedEntry) {
@@ -432,6 +434,146 @@ func TestSourceReportsCompatibilityAndProofFlags(t *testing.T) {
 	}
 	if !apps.sourceProof(component.Entry{}) {
 		t.Fatal("source-checkout package without desktop launch needs no proof")
+	}
+}
+
+func TestSourceLifecycleSavedWorkRollbackRemovalAndTrust(t *testing.T) {
+	c := newComputer(t)
+	stage1, _ := c.localSource(1, "one")
+	if _, _, err := c.applySource(ActionAdd, stage1); err != nil {
+		t.Fatal(err)
+	}
+	if c.running() != "one" {
+		t.Fatalf("running = %q", c.running())
+	}
+	writeFiles(t, dataIn(c.home), map[string]string{"notes": "saved work"})
+	// A fresh Apps over the same home and root is the next start after a restart.
+	fresh := c.apps()
+	if ok, err := fresh.runtime.(fakeRuntime).Running(t.Context(), app); err != nil || !ok {
+		t.Fatalf("running after restart = %v, %v", ok, err)
+	}
+	provenance, err := fresh.Provenance(t.Context(), app)
+	if err != nil || !provenance.Installed || provenance.Kind != SourceLocalFile {
+		t.Fatalf("provenance = %+v, %v", provenance, err)
+	}
+	if strings.Contains(provenance.Fingerprint, stage1) || strings.Contains(provenance.ReleaseID, stage1) {
+		t.Fatalf("provenance leaked locator: %+v", provenance)
+	}
+
+	newer, _ := c.localSource(2, "two")
+	inspect, err := fresh.InspectSource(t.Context(), app, newer)
+	if err != nil || !inspect.Installed || !inspect.CanUpdate {
+		t.Fatalf("inspect newer = %+v, %v", inspect, err)
+	}
+	if outcome, plan, err := c.applySource(ActionUpdate, newer); err != nil || outcome.Sentence == "" || plan.To.SourceKind != SourceLocalFile {
+		t.Fatalf("update = %+v, %+v, %v", outcome, plan, err)
+	}
+	if c.running() != "two" || c.data("notes") != "saved work" {
+		t.Fatalf("after update running %q, notes %q", c.running(), c.data("notes"))
+	}
+
+	if outcome, err := c.ask(Wish{Action: ActionGoBack, App: app}); err != nil || outcome.Sentence == "" {
+		t.Fatalf("go back = %+v, %v", outcome, err)
+	}
+	if c.running() != "one" || c.data("notes") != "saved work" {
+		t.Fatalf("after go back running %q, notes %q", c.running(), c.data("notes"))
+	}
+
+	if outcome, err := c.ask(Wish{Action: ActionRemove, App: app}); err != nil || outcome.Sentence == "" {
+		t.Fatalf("remove = %+v, %v", outcome, err)
+	}
+	if c.look().Origin != "" || c.data("notes") != "saved work" {
+		t.Fatalf("after remove origin %q, notes %q", c.look().Origin, c.data("notes"))
+	}
+	// Adding again after removal reuses the saved work.
+	if _, _, err := c.applySource(ActionAdd, newer); err != nil {
+		t.Fatal(err)
+	}
+	if c.running() != "two" || c.data("notes") != "saved work" {
+		t.Fatalf("after re-add running %q, notes %q", c.running(), c.data("notes"))
+	}
+
+	// Changed copy after approval is refused and leaves the installed release.
+	stage3, _ := c.localSource(3, "three")
+	wish := Wish{Action: ActionUpdate, App: app, Source: stage3}
+	plan, err := c.apps().Plan(t.Context(), wish)
+	if err != nil || plan.Blocked != "" {
+		t.Fatalf("plan = %+v, %v", plan, err)
+	}
+	archive := filepath.Join(stage3, "component.tar.gz")
+	raw, err := os.ReadFile(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw[len(raw)/2] ^= 0xff
+	must(t, os.WriteFile(archive, raw, 0o600))
+	if _, err := c.apps().Apply(t.Context(), wish, plan.Digest, nil); err == nil {
+		t.Fatal("changed source copy was accepted")
+	}
+	if c.running() != "two" {
+		t.Fatalf("changed copy changed running app to %q", c.running())
+	}
+
+	// A package signed with another key is refused without echoing its path.
+	otherSigned, otherArchive := tlsSourcePackage(t, releasetest.NewKey(t), 4, "other")
+	otherStage := filepath.Join(t.TempDir(), "untrusted")
+	must(t, os.MkdirAll(otherStage, 0o700))
+	rawEntry, err := json.Marshal(otherSigned)
+	if err != nil {
+		t.Fatal(err)
+	}
+	must(t, os.WriteFile(filepath.Join(otherStage, "entry.signed.json"), rawEntry, 0o600))
+	must(t, os.WriteFile(filepath.Join(otherStage, "component.tar.gz"), otherArchive, 0o600))
+	if _, err := c.apps().InspectSource(t.Context(), app, otherStage); err == nil || strings.Contains(err.Error(), otherStage) {
+		t.Fatalf("untrusted source = %v", err)
+	}
+}
+
+func TestSourceUpdateWithoutTrustedCatalog(t *testing.T) {
+	c := newComputer(t)
+	stage1, _ := c.localSource(1, "one")
+	if _, _, err := c.applySource(ActionAdd, stage1); err != nil {
+		t.Fatal(err)
+	}
+	contract, err := repocontract.LoadDefault(c.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := contract.RuntimeHomeEntry(c.home, repocontract.HomeKeyState)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := filepath.Join(state.AbsPath, "app-list", "kept.json")
+	must(t, os.MkdirAll(filepath.Dir(kept), 0o700))
+	must(t, os.WriteFile(kept, []byte(`{"schema_version":999}`), 0o600))
+
+	apps := c.apps()
+	library, err := apps.Library(t.Context())
+	if err != nil {
+		t.Fatalf("library without catalog: %v", err)
+	}
+	if library.Site.RefusedReason == "" {
+		t.Fatal("unreadable catalog was not reported as refused")
+	}
+	found := false
+	for _, item := range library.Apps {
+		if item.ID == app && item.SourceKind == SourceLocalFile {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("installed source app missing without catalog: %+v", library.Apps)
+	}
+	newer, _ := c.localSource(2, "two")
+	inspect, err := apps.InspectSource(t.Context(), app, newer)
+	if err != nil || !inspect.CanUpdate {
+		t.Fatalf("inspect without catalog = %+v, %v", inspect, err)
+	}
+	if outcome, plan, err := c.applySource(ActionUpdate, newer); err != nil || outcome.Sentence == "" || plan.Blocked != "" {
+		t.Fatalf("update without catalog = %+v, %+v, %v", outcome, plan, err)
+	}
+	if c.running() != "two" {
+		t.Fatalf("running = %q", c.running())
 	}
 }
 

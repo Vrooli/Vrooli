@@ -73,7 +73,7 @@ higher-level owner supplies that metadata.
 - Keep runtime storage rooted in `${RESOURCE_*_DIR}` paths rather than repo-local mutable directories.
 - Windows is supported at the managed-artifact and contract level; hardware-specific
   acceptance remains partial until a Windows runtime is available in CI.
-- Use [docs/OPERATIONS.md](/home/matthalloran8/Vrooli/resources/qdrant/docs/OPERATIONS.md) as the architecture boundary for future migrations.
+- Use [docs/OPERATIONS.md](/home/operator/Vrooli/resources/qdrant/docs/OPERATIONS.md) as the architecture boundary for future migrations.
 
 ## Maturity
 

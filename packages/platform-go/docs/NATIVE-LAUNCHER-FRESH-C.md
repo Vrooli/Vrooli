@@ -1,6 +1,6 @@
 # Native retained-launcher fresh review C
 
-Reviewed 2026-11-11 in `/home/matthalloran8/Vrooli-native-lighting` by
+Reviewed 2026-11-11 in `/home/operator/Vrooli-native-lighting` by
 `native_launcher_fresh_c`. This is the next independent full source/fixture pass
 after `NATIVE-LAUNCHER-MATURATION.md`.
 

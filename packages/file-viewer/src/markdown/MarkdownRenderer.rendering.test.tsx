@@ -178,7 +178,7 @@ describe("MarkdownRenderer", () => {
 
   it("auto-links a deep absolute upload path in prose (live regression)", () => {
     const path =
-      "/home/matthalloran8/.vrooli/cache/vrooli/web-console/uploads/e802040e-8e0a-4fed-a776-34d1eed75bb1/IMG_9951.png";
+      "/home/operator/.vrooli/cache/vrooli/web-console/uploads/e802040e-8e0a-4fed-a776-34d1eed75bb1/IMG_9951.png";
     render(<MarkdownRenderer content={`Looks like it’s matching the negatives ${path}`} />);
     const link = document.querySelector("a[data-prose-path='true']");
     expect(link).not.toBeNull();

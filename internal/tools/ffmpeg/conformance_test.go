@@ -1,4 +1,4 @@
-package conformance
+package ffmpeg_test
 
 import (
 	"testing"

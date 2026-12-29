@@ -1,6 +1,6 @@
 # Integrated native lifecycle review B
 
-Review date: 2026-11-11. Workspace: `/home/matthalloran8/Vrooli-native-lighting`.
+Review date: 2026-11-11. Workspace: `/home/operator/Vrooli-native-lighting`.
 
 This is an independent challenge of the combined adopted lifecycle, not another
 launcher-only review. No material production counterexample was found. Two new

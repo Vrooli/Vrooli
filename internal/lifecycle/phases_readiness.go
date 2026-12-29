@@ -407,9 +407,14 @@ func lifecycleStepEnv(phase string, overrides map[string]string) []string {
 func lifecycleStepEnvFrom(caller []string, phase string, overrides map[string]string) []string {
 	overlay := make(envkit.Env, 0, len(overrides))
 	nodeBinDir := ""
+	portableMediaBinDir := ""
 	for key, value := range overrides {
-		if key == nodeRuntimePathEnv {
+		switch key {
+		case nodeRuntimePathEnv:
 			nodeBinDir = value
+			continue
+		case portableMediaPathEnv:
+			portableMediaBinDir = value
 			continue
 		}
 		overlay = append(overlay, key+"="+value)
@@ -423,6 +428,9 @@ func lifecycleStepEnvFrom(caller []string, phase string, overrides map[string]st
 	))
 	if strings.TrimSpace(nodeBinDir) != "" {
 		stepEnv = values.SetEnv(stepEnv, "PATH", nodeBinDir+string(os.PathListSeparator)+values.EnvValue(stepEnv, "PATH"))
+	}
+	if strings.TrimSpace(portableMediaBinDir) != "" {
+		stepEnv = values.SetEnv(stepEnv, "PATH", portableMediaBinDir+string(os.PathListSeparator)+values.EnvValue(stepEnv, "PATH"))
 	}
 	stepEnv = values.SetEnv(stepEnv, "LIFECYCLE_PHASE", phase)
 	stepEnv = values.SetEnv(stepEnv, "VROOLI_LIFECYCLE_MANAGED", phasesTrue)

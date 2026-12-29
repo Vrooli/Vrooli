@@ -34,8 +34,17 @@ service SetupService {
   rpc PlanLeaving(PlanLeavingRequest) returns (PlanLeavingResponse);
   // ConfirmLeaving rechecks a reviewed plan against the live version and
   // ownership, then returns the guarded line a person runs in their terminal.
-  // It removes nothing and never mints a credential.
+  // It removes nothing and never mints a credential. Confirmation alone never
+  // authorizes deletion.
   rpc ConfirmLeaving(ConfirmLeavingRequest) returns (ConfirmLeavingResponse);
+  // ExecuteLeaving is the separate, explicitly approved irreversible action.
+  // It rechecks the exact reviewed plan, removes only its frozen ownership
+  // entries through cliinstall, then independently observes what remains. It
+  // refuses agents, remote targets, stale approval and protected data.
+  rpc ExecuteLeaving(ExecuteLeavingRequest) returns (ExecuteLeavingResponse);
+  // VerifyLeaving independently observes a frozen plan without removing
+  // anything, so a partial or interrupted removal can be checked and resumed.
+  rpc VerifyLeaving(VerifyLeavingRequest) returns (VerifyLeavingResponse);
 }
 
 enum SetupStanding {
@@ -234,14 +243,42 @@ message GetLeavingResponse {
   // The live hostname a person confirms in their own terminal.
   string hostname = 15;
   string scope = 16;
+  // A partial or interrupted frozen plan that can be checked and retried.
+  LeavingResume resume = 17;
+}
+
+// LeavingResume names a frozen removal plan that stopped before every entry
+// was observed gone. Presenting its plan id and review version resumes the
+// same plan without discovering new removal targets.
+message LeavingResume {
+  string plan_id = 1;
+  string review_version = 2;
+  string plan_hash = 3;
+  string hostname = 4;
+  string scope = 5;
+  bool keep_data = 6;
+  bool partial = 7;
+  bool retryable = 8;
+  repeated LeavingItem goes = 9;
+  repeated LeavingItem removed = 10;
+  repeated LeavingItem remaining = 11;
+  repeated LeavingItem not_checked = 12;
+  repeated LeavingItem retained = 13;
+  repeated LeavingItem recovery = 14;
+  repeated LeavingItem reinstall = 15;
+  uint64 reclaimable_bytes = 16;
+  uint64 retained_bytes = 17;
+  // What was observed and what the person should do next.
+  string note = 18;
 }
 
 message PlanLeavingRequest {
   string target = 1;
   // all (default), agent or runtime.
   string scope = 2;
-  // Preserve customer work, keys and backups under the runtime home.
-  bool keep_data = 3;
+  // Preserve customer work, keys and backups under the runtime home. Defaults
+  // to true when unset; removing work requires an explicit false.
+  optional bool keep_data = 3;
 }
 
 message PlanLeavingResponse {
@@ -276,7 +313,8 @@ message ConfirmLeavingRequest {
   string review_version = 3;
   // Must equal the live hostname shown in the plan.
   string confirm_name = 4;
-  bool keep_data = 5;
+  // Defaults to true when unset and must match the frozen plan.
+  optional bool keep_data = 5;
 }
 
 message ConfirmLeavingResponse {
@@ -294,4 +332,90 @@ message ConfirmLeavingResponse {
   repeated LeavingItem recovery = 11;
   repeated LeavingItem reinstall = 12;
   uint64 reclaimable_bytes = 13;
+}
+
+message ExecuteLeavingRequest {
+  string target = 1;
+  string plan_id = 2;
+  string review_version = 3;
+  // Must equal the live hostname shown in the plan.
+  string confirm_name = 4;
+  // Defaults to true when unset and must match the frozen plan.
+  optional bool keep_data = 5;
+  // Must match the frozen plan's scope when present.
+  string scope = 6;
+  // Separate explicit consent to irreversible removal. ConfirmLeaving never
+  // sets this and no client may treat a confirmed command as this approval.
+  bool approve_irreversible = 7;
+}
+
+enum LeavingExecutionOutcome {
+  LEAVING_EXECUTION_OUTCOME_UNSPECIFIED = 0;
+  LEAVING_EXECUTION_OUTCOME_REMOVED = 1;
+  LEAVING_EXECUTION_OUTCOME_PARTIAL = 2;
+  LEAVING_EXECUTION_OUTCOME_BLOCKED = 3;
+}
+
+message ExecuteLeavingResponse {
+  library.Computer computer = 1;
+  string plan_id = 2;
+  string plan_hash = 3;
+  string review_version = 4;
+  string hostname = 5;
+  string scope = 6;
+  bool keep_data = 7;
+  // Complete means no frozen removal entry was observed still present.
+  bool complete = 8;
+  // Retryable means the same frozen plan and review version may be tried
+  // again without a new plan.
+  bool retryable = 9;
+  LeavingExecutionOutcome outcome = 10;
+  // What happened, including a partial stop and next step.
+  string message = 11;
+  repeated LeavingItem removed = 12;
+  repeated LeavingItem remaining = 13;
+  repeated LeavingItem not_checked = 14;
+  repeated LeavingItem retained = 15;
+  repeated LeavingItem stays = 16;
+  repeated LeavingItem unsupported = 17;
+  repeated LeavingItem recovery = 18;
+  repeated LeavingItem reinstall = 19;
+  uint64 reclaimable_bytes = 20;
+  uint64 retained_bytes = 21;
+  // Terminal handoff lines remain available only as a fallback.
+  string apply_command = 22;
+  string verify_command = 23;
+  bool desktop_only = 24;
+  string blocked = 25;
+}
+
+message VerifyLeavingRequest {
+  string target = 1;
+  string plan_id = 2;
+  string review_version = 3;
+  string scope = 4;
+  // Defaults to true when unset and must match the frozen plan.
+  optional bool keep_data = 5;
+}
+
+message VerifyLeavingResponse {
+  library.Computer computer = 1;
+  string plan_id = 2;
+  string plan_hash = 3;
+  string review_version = 4;
+  string hostname = 5;
+  string scope = 6;
+  bool keep_data = 7;
+  bool complete = 8;
+  bool retryable = 9;
+  string message = 10;
+  repeated LeavingItem removed = 11;
+  repeated LeavingItem remaining = 12;
+  repeated LeavingItem not_checked = 13;
+  repeated LeavingItem retained = 14;
+  repeated LeavingItem unsupported = 15;
+  repeated LeavingItem recovery = 16;
+  repeated LeavingItem reinstall = 17;
+  uint64 reclaimable_bytes = 18;
+  uint64 retained_bytes = 19;
 }

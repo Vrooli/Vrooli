@@ -50,6 +50,16 @@ class AskState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     ASK_STATE_YES: _ClassVar[AskState]
     ASK_STATE_NO: _ClassVar[AskState]
     ASK_STATE_EXPIRED: _ClassVar[AskState]
+
+class JoinState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    JOIN_STATE_UNSPECIFIED: _ClassVar[JoinState]
+    JOIN_STATE_WAITING: _ClassVar[JoinState]
+    JOIN_STATE_APPROVED: _ClassVar[JoinState]
+    JOIN_STATE_REFUSED: _ClassVar[JoinState]
+    JOIN_STATE_EXPIRED: _ClassVar[JoinState]
+    JOIN_STATE_FAILED: _ClassVar[JoinState]
+    JOIN_STATE_CANCELLED: _ClassVar[JoinState]
 BRING_STATE_UNSPECIFIED: BringState
 BRING_STATE_WAITING: BringState
 BRING_STATE_COMING: BringState
@@ -73,6 +83,13 @@ ASK_STATE_WAITING: AskState
 ASK_STATE_YES: AskState
 ASK_STATE_NO: AskState
 ASK_STATE_EXPIRED: AskState
+JOIN_STATE_UNSPECIFIED: JoinState
+JOIN_STATE_WAITING: JoinState
+JOIN_STATE_APPROVED: JoinState
+JOIN_STATE_REFUSED: JoinState
+JOIN_STATE_EXPIRED: JoinState
+JOIN_STATE_FAILED: JoinState
+JOIN_STATE_CANCELLED: JoinState
 
 class BringApp(_message.Message):
     __slots__ = ("app_id", "name", "state", "why", "kept_bytes")
@@ -259,11 +276,37 @@ class Phone(_message.Message):
     def __init__(self, name: _Optional[str] = ..., last_used_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class CreateInviteRequest(_message.Message):
-    __slots__ = ()
-    def __init__(self) -> None: ...
+    __slots__ = ("target",)
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    target: str
+    def __init__(self, target: _Optional[str] = ...) -> None: ...
+
+class JoinInvitation(_message.Message):
+    __slots__ = ("control_plane_url", "controller_public_key", "release_version", "install_base_url", "profile", "limit", "scopes", "components", "target", "expires_at")
+    CONTROL_PLANE_URL_FIELD_NUMBER: _ClassVar[int]
+    CONTROLLER_PUBLIC_KEY_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    INSTALL_BASE_URL_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    SCOPES_FIELD_NUMBER: _ClassVar[int]
+    COMPONENTS_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
+    control_plane_url: str
+    controller_public_key: str
+    release_version: str
+    install_base_url: str
+    profile: str
+    limit: str
+    scopes: _containers.RepeatedScalarFieldContainer[str]
+    components: _containers.RepeatedScalarFieldContainer[str]
+    target: str
+    expires_at: _timestamp_pb2.Timestamp
+    def __init__(self, control_plane_url: _Optional[str] = ..., controller_public_key: _Optional[str] = ..., release_version: _Optional[str] = ..., install_base_url: _Optional[str] = ..., profile: _Optional[str] = ..., limit: _Optional[str] = ..., scopes: _Optional[_Iterable[str]] = ..., components: _Optional[_Iterable[str]] = ..., target: _Optional[str] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class CreateInviteResponse(_message.Message):
-    __slots__ = ("command", "expires_at", "windows_command", "release_version", "control_plane_url", "profile", "limit", "install_base_url")
+    __slots__ = ("command", "expires_at", "windows_command", "release_version", "control_plane_url", "profile", "limit", "install_base_url", "invitation")
     COMMAND_FIELD_NUMBER: _ClassVar[int]
     EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
     WINDOWS_COMMAND_FIELD_NUMBER: _ClassVar[int]
@@ -272,6 +315,7 @@ class CreateInviteResponse(_message.Message):
     PROFILE_FIELD_NUMBER: _ClassVar[int]
     LIMIT_FIELD_NUMBER: _ClassVar[int]
     INSTALL_BASE_URL_FIELD_NUMBER: _ClassVar[int]
+    INVITATION_FIELD_NUMBER: _ClassVar[int]
     command: str
     expires_at: _timestamp_pb2.Timestamp
     windows_command: str
@@ -280,7 +324,8 @@ class CreateInviteResponse(_message.Message):
     profile: str
     limit: str
     install_base_url: str
-    def __init__(self, command: _Optional[str] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., windows_command: _Optional[str] = ..., release_version: _Optional[str] = ..., control_plane_url: _Optional[str] = ..., profile: _Optional[str] = ..., limit: _Optional[str] = ..., install_base_url: _Optional[str] = ...) -> None: ...
+    invitation: JoinInvitation
+    def __init__(self, command: _Optional[str] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., windows_command: _Optional[str] = ..., release_version: _Optional[str] = ..., control_plane_url: _Optional[str] = ..., profile: _Optional[str] = ..., limit: _Optional[str] = ..., install_base_url: _Optional[str] = ..., invitation: _Optional[_Union[JoinInvitation, _Mapping]] = ...) -> None: ...
 
 class Knock(_message.Message):
     __slots__ = ("id", "name", "os", "words", "expires_at", "key_fingerprint")
@@ -514,6 +559,94 @@ class GetAskResponse(_message.Message):
     state: AskState
     level: Level
     def __init__(self, state: _Optional[_Union[AskState, str]] = ..., level: _Optional[_Union[Level, str]] = ...) -> None: ...
+
+class ReviewJoinRequest(_message.Message):
+    __slots__ = ("invitation",)
+    INVITATION_FIELD_NUMBER: _ClassVar[int]
+    invitation: JoinInvitation
+    def __init__(self, invitation: _Optional[_Union[JoinInvitation, _Mapping]] = ...) -> None: ...
+
+class ReviewJoinResponse(_message.Message):
+    __slots__ = ("ready", "reason", "target", "release_version", "already_connected", "controller_matches", "components", "controller_fingerprint", "expires_at")
+    READY_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_CONNECTED_FIELD_NUMBER: _ClassVar[int]
+    CONTROLLER_MATCHES_FIELD_NUMBER: _ClassVar[int]
+    COMPONENTS_FIELD_NUMBER: _ClassVar[int]
+    CONTROLLER_FINGERPRINT_FIELD_NUMBER: _ClassVar[int]
+    EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
+    ready: bool
+    reason: str
+    target: str
+    release_version: str
+    already_connected: bool
+    controller_matches: bool
+    components: _containers.RepeatedScalarFieldContainer[str]
+    controller_fingerprint: str
+    expires_at: _timestamp_pb2.Timestamp
+    def __init__(self, ready: _Optional[bool] = ..., reason: _Optional[str] = ..., target: _Optional[str] = ..., release_version: _Optional[str] = ..., already_connected: _Optional[bool] = ..., controller_matches: _Optional[bool] = ..., components: _Optional[_Iterable[str]] = ..., controller_fingerprint: _Optional[str] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class StartJoinRequest(_message.Message):
+    __slots__ = ("invitation",)
+    INVITATION_FIELD_NUMBER: _ClassVar[int]
+    invitation: JoinInvitation
+    def __init__(self, invitation: _Optional[_Union[JoinInvitation, _Mapping]] = ...) -> None: ...
+
+class StartJoinResponse(_message.Message):
+    __slots__ = ("join_id", "request_id", "words", "key_fingerprint", "expires_at", "controller_public_key", "state")
+    JOIN_ID_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_ID_FIELD_NUMBER: _ClassVar[int]
+    WORDS_FIELD_NUMBER: _ClassVar[int]
+    KEY_FINGERPRINT_FIELD_NUMBER: _ClassVar[int]
+    EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
+    CONTROLLER_PUBLIC_KEY_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    join_id: str
+    request_id: str
+    words: _containers.RepeatedScalarFieldContainer[str]
+    key_fingerprint: str
+    expires_at: _timestamp_pb2.Timestamp
+    controller_public_key: str
+    state: JoinState
+    def __init__(self, join_id: _Optional[str] = ..., request_id: _Optional[str] = ..., words: _Optional[_Iterable[str]] = ..., key_fingerprint: _Optional[str] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., controller_public_key: _Optional[str] = ..., state: _Optional[_Union[JoinState, str]] = ...) -> None: ...
+
+class GetJoinRequest(_message.Message):
+    __slots__ = ("join_id",)
+    JOIN_ID_FIELD_NUMBER: _ClassVar[int]
+    join_id: str
+    def __init__(self, join_id: _Optional[str] = ...) -> None: ...
+
+class GetJoinResponse(_message.Message):
+    __slots__ = ("join_id", "state", "node_id", "detail", "connected", "expires_at", "words", "key_fingerprint")
+    JOIN_ID_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    DETAIL_FIELD_NUMBER: _ClassVar[int]
+    CONNECTED_FIELD_NUMBER: _ClassVar[int]
+    EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
+    WORDS_FIELD_NUMBER: _ClassVar[int]
+    KEY_FINGERPRINT_FIELD_NUMBER: _ClassVar[int]
+    join_id: str
+    state: JoinState
+    node_id: str
+    detail: str
+    connected: bool
+    expires_at: _timestamp_pb2.Timestamp
+    words: _containers.RepeatedScalarFieldContainer[str]
+    key_fingerprint: str
+    def __init__(self, join_id: _Optional[str] = ..., state: _Optional[_Union[JoinState, str]] = ..., node_id: _Optional[str] = ..., detail: _Optional[str] = ..., connected: _Optional[bool] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., words: _Optional[_Iterable[str]] = ..., key_fingerprint: _Optional[str] = ...) -> None: ...
+
+class CancelJoinRequest(_message.Message):
+    __slots__ = ("join_id",)
+    JOIN_ID_FIELD_NUMBER: _ClassVar[int]
+    join_id: str
+    def __init__(self, join_id: _Optional[str] = ...) -> None: ...
+
+class CancelJoinResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
 
 class SetLevelRequest(_message.Message):
     __slots__ = ("target", "level")

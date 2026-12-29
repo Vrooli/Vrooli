@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	platformgo "github.com/vrooli/platform-go"
 	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/vrooli/internal/config"
 )
 
 func (o Options) installSource(manifest Manifest) (string, error) {
@@ -69,6 +69,13 @@ func extractSourceTo(archivePath, sourceRoot string, explicitSource bool, home, 
 		return nil
 	}
 	srcBase := repocontract.SourceCacheRoot(home)
+	// The account runtime home is the private boundary. The source cache
+	// beneath it may already exist from a partial install with group bits from
+	// a non-restrictive umask; that is safe inside the private home, while a
+	// public or foreign runtime home still fails closed here.
+	if err := config.EnsurePrivateDirectory(filepath.Dir(srcBase), config.PrivatePathPolicy{}); err != nil {
+		return fmt.Errorf("create private source cache home: %w", err)
+	}
 	if err := os.MkdirAll(srcBase, 0o755); err != nil {
 		return fmt.Errorf("create source cache: %w", err)
 	}
@@ -92,8 +99,11 @@ func extractSourceTo(archivePath, sourceRoot string, explicitSource bool, home, 
 
 func writeSourceRootPointer(home, sourceRoot string) error {
 	pointer := repocontract.SourceRootPointerPath(home)
-	if err := os.MkdirAll(filepath.Dir(pointer), 0o755); err != nil {
-		return fmt.Errorf("create source pointer directory: %w", err)
+	if err := config.EnsurePrivateDirectory(filepath.Dir(pointer), config.PrivatePathPolicy{}); err != nil {
+		return fmt.Errorf("create private source pointer directory: %w", err)
 	}
-	return platformgo.WriteFileAtomic(pointer, []byte(sourceRoot+"\n"), 0o644)
+	if err := config.WritePrivateFileDurable(pointer, []byte(sourceRoot+"\n"), 0o600, config.PrivatePathPolicy{}); err != nil {
+		return fmt.Errorf("write source pointer: %w", err)
+	}
+	return nil
 }

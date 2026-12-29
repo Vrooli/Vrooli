@@ -105,6 +105,7 @@ class ChangeKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     CHANGE_KIND_REMOVE_PART: _ClassVar[ChangeKind]
     CHANGE_KIND_KEEP_MINE: _ClassVar[ChangeKind]
     CHANGE_KIND_TIDY_HOUSE: _ClassVar[ChangeKind]
+    CHANGE_KIND_RESET_APP: _ClassVar[ChangeKind]
 
 class KeptWhy(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -114,6 +115,7 @@ class KeptWhy(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     KEPT_WHY_MADE_MEANWHILE: _ClassVar[KeptWhy]
     KEPT_WHY_REPLACED: _ClassVar[KeptWhy]
     KEPT_WHY_BEFORE_ARRIVAL: _ClassVar[KeptWhy]
+    KEPT_WHY_RESET: _ClassVar[KeptWhy]
 
 class LiftKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -198,12 +200,14 @@ CHANGE_KIND_SET_RULE: ChangeKind
 CHANGE_KIND_REMOVE_PART: ChangeKind
 CHANGE_KIND_KEEP_MINE: ChangeKind
 CHANGE_KIND_TIDY_HOUSE: ChangeKind
+CHANGE_KIND_RESET_APP: ChangeKind
 KEPT_WHY_UNSPECIFIED: KeptWhy
 KEPT_WHY_TRIED: KeptWhy
 KEPT_WHY_CUT_OFF: KeptWhy
 KEPT_WHY_MADE_MEANWHILE: KeptWhy
 KEPT_WHY_REPLACED: KeptWhy
 KEPT_WHY_BEFORE_ARRIVAL: KeptWhy
+KEPT_WHY_RESET: KeptWhy
 LIFT_KIND_UNSPECIFIED: LiftKind
 LIFT_KIND_SET_MINE_ASIDE: LiftKind
 LIFT_KIND_WITHOUT_COPY: LiftKind
@@ -744,7 +748,7 @@ class OpenAppResponse(_message.Message):
     def __init__(self, computer: _Optional[_Union[Computer, _Mapping]] = ..., state: _Optional[_Union[AppState, str]] = ..., url: _Optional[str] = ..., desktop_window: _Optional[bool] = ...) -> None: ...
 
 class Wish(_message.Message):
-    __slots__ = ("set_mode", "add_app", "remove_app", "set_part", "update_app", "go_back", "restart_app", "set_room", "set_rule", "keep_mine", "tidy_house", "remove_part", "clear_mode")
+    __slots__ = ("set_mode", "add_app", "remove_app", "set_part", "update_app", "go_back", "restart_app", "set_room", "set_rule", "keep_mine", "tidy_house", "remove_part", "clear_mode", "reset_app")
     SET_MODE_FIELD_NUMBER: _ClassVar[int]
     ADD_APP_FIELD_NUMBER: _ClassVar[int]
     REMOVE_APP_FIELD_NUMBER: _ClassVar[int]
@@ -758,6 +762,7 @@ class Wish(_message.Message):
     TIDY_HOUSE_FIELD_NUMBER: _ClassVar[int]
     REMOVE_PART_FIELD_NUMBER: _ClassVar[int]
     CLEAR_MODE_FIELD_NUMBER: _ClassVar[int]
+    RESET_APP_FIELD_NUMBER: _ClassVar[int]
     set_mode: SetMode
     add_app: AddApp
     remove_app: RemoveApp
@@ -771,7 +776,16 @@ class Wish(_message.Message):
     tidy_house: TidyHouse
     remove_part: RemovePart
     clear_mode: ClearMode
-    def __init__(self, set_mode: _Optional[_Union[SetMode, _Mapping]] = ..., add_app: _Optional[_Union[AddApp, _Mapping]] = ..., remove_app: _Optional[_Union[RemoveApp, _Mapping]] = ..., set_part: _Optional[_Union[SetPart, _Mapping]] = ..., update_app: _Optional[_Union[UpdateApp, _Mapping]] = ..., go_back: _Optional[_Union[GoBack, _Mapping]] = ..., restart_app: _Optional[_Union[RestartApp, _Mapping]] = ..., set_room: _Optional[_Union[SetRoom, _Mapping]] = ..., set_rule: _Optional[_Union[SetRule, _Mapping]] = ..., keep_mine: _Optional[_Union[KeepMine, _Mapping]] = ..., tidy_house: _Optional[_Union[TidyHouse, _Mapping]] = ..., remove_part: _Optional[_Union[RemovePart, _Mapping]] = ..., clear_mode: _Optional[_Union[ClearMode, _Mapping]] = ...) -> None: ...
+    reset_app: ResetApp
+    def __init__(self, set_mode: _Optional[_Union[SetMode, _Mapping]] = ..., add_app: _Optional[_Union[AddApp, _Mapping]] = ..., remove_app: _Optional[_Union[RemoveApp, _Mapping]] = ..., set_part: _Optional[_Union[SetPart, _Mapping]] = ..., update_app: _Optional[_Union[UpdateApp, _Mapping]] = ..., go_back: _Optional[_Union[GoBack, _Mapping]] = ..., restart_app: _Optional[_Union[RestartApp, _Mapping]] = ..., set_room: _Optional[_Union[SetRoom, _Mapping]] = ..., set_rule: _Optional[_Union[SetRule, _Mapping]] = ..., keep_mine: _Optional[_Union[KeepMine, _Mapping]] = ..., tidy_house: _Optional[_Union[TidyHouse, _Mapping]] = ..., remove_part: _Optional[_Union[RemovePart, _Mapping]] = ..., clear_mode: _Optional[_Union[ClearMode, _Mapping]] = ..., reset_app: _Optional[_Union[ResetApp, _Mapping]] = ...) -> None: ...
+
+class ResetApp(_message.Message):
+    __slots__ = ("app_id", "delete_data")
+    APP_ID_FIELD_NUMBER: _ClassVar[int]
+    DELETE_DATA_FIELD_NUMBER: _ClassVar[int]
+    app_id: str
+    delete_data: bool
+    def __init__(self, app_id: _Optional[str] = ..., delete_data: _Optional[bool] = ...) -> None: ...
 
 class SetMode(_message.Message):
     __slots__ = ("app_id", "mode")
@@ -1010,14 +1024,16 @@ class KeptRelease(_message.Message):
     def __init__(self, release: _Optional[str] = ..., version: _Optional[str] = ..., kept_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., changed_files: _Optional[int] = ...) -> None: ...
 
 class PlanChangeRequest(_message.Message):
-    __slots__ = ("target", "wishes", "review_handle")
+    __slots__ = ("target", "wishes", "review_handle", "lifts")
     TARGET_FIELD_NUMBER: _ClassVar[int]
     WISHES_FIELD_NUMBER: _ClassVar[int]
     REVIEW_HANDLE_FIELD_NUMBER: _ClassVar[int]
+    LIFTS_FIELD_NUMBER: _ClassVar[int]
     target: str
     wishes: _containers.RepeatedCompositeFieldContainer[Wish]
     review_handle: str
-    def __init__(self, target: _Optional[str] = ..., wishes: _Optional[_Iterable[_Union[Wish, _Mapping]]] = ..., review_handle: _Optional[str] = ...) -> None: ...
+    lifts: _containers.RepeatedCompositeFieldContainer[Lift]
+    def __init__(self, target: _Optional[str] = ..., wishes: _Optional[_Iterable[_Union[Wish, _Mapping]]] = ..., review_handle: _Optional[str] = ..., lifts: _Optional[_Iterable[_Union[Lift, _Mapping]]] = ...) -> None: ...
 
 class PlanChangeResponse(_message.Message):
     __slots__ = ("computer", "plan_id", "plan_digest", "revision", "expires_at", "changes", "blockers", "warnings", "page", "lifts", "desktop", "blocked_space")

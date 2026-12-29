@@ -14,7 +14,12 @@ import (
 )
 
 const (
-	RuntimeSchema       = 1
+	// RuntimeSchemaV1 is the original signed metadata selection without the
+	// Windows Desktop Companion. Existing signed v1 generations remain valid.
+	RuntimeSchemaV1 = 1
+	// RuntimeSchema is the current signed metadata selection. For Windows x64
+	// it includes the Desktop Companion executable and its freshness sidecar.
+	RuntimeSchema       = 2
 	MaxRuntimeInfoBytes = 4 << 20
 )
 
@@ -33,9 +38,29 @@ type RuntimeFile struct {
 	Executable  bool
 }
 
-// RuntimeFiles is the complete binary selection for a managed connection.
-// It has neither developer tools nor workload, database or model assets.
+// RuntimeFiles is the current complete binary selection for a managed
+// connection. It has neither developer tools nor workload, database or model
+// assets.
 func RuntimeFiles(t Target) []RuntimeFile {
+	return RuntimeFilesForSchema(RuntimeSchema, t)
+}
+
+// RuntimeFilesForSchema returns the closed binary selection for one signed
+// runtime metadata schema. Schema v1 has no companion; schema v2 adds the
+// Windows x64 Desktop Companion and its sidecar.
+func RuntimeFilesForSchema(schema int, t Target) []RuntimeFile {
+	files := runtimeBaseFiles(t)
+	if schema == RuntimeSchema && RuntimeTarget(t) {
+		asset := CompanionAssetName(t)
+		files = append(files,
+			RuntimeFile{Asset: asset, Name: WindowsCompanion, Executable: true},
+			RuntimeFile{Asset: asset + SidecarSuffix, Name: WindowsCompanion + SidecarSuffix, Executable: false},
+		)
+	}
+	return files
+}
+
+func runtimeBaseFiles(t Target) []RuntimeFile {
 	cli, bridge, agent := Paths(t, false)
 	watchdog, loop, manifest := SupportPaths(t, false)
 	files := make([]RuntimeFile, 0, 9)
@@ -78,6 +103,11 @@ type RuntimeInfo struct {
 	Documents     map[string][]byte       `json:"documents"`
 }
 
+// Files returns the closed binary selection authenticated by this metadata.
+func (i RuntimeInfo) Files() []RuntimeFile {
+	return RuntimeFilesForSchema(i.SchemaVersion, i.Target)
+}
+
 // ReadRuntimeInfo accepts only a complete, minimal, matched selection.
 func ReadRuntimeInfo(raw []byte, t Target, version string, signed map[string]string) (RuntimeInfo, error) {
 	var info RuntimeInfo
@@ -89,10 +119,10 @@ func ReadRuntimeInfo(raw []byte, t Target, version string, signed map[string]str
 	if err := decoder.Decode(&info); err != nil || decoder.Decode(new(any)) != io.EOF {
 		return RuntimeInfo{}, errors.New("invalid managed runtime metadata")
 	}
-	if info.SchemaVersion != RuntimeSchema || info.Target != t || info.Version != version || info.Profile != setupcontract.ProfileMinimal {
+	if (info.SchemaVersion != RuntimeSchemaV1 && info.SchemaVersion != RuntimeSchema) || info.Target != t || info.Version != version || info.Profile != setupcontract.ProfileMinimal {
 		return RuntimeInfo{}, errors.New("the runtime does not match the selected profile, platform and release")
 	}
-	files, docs := RuntimeFiles(t), RuntimeDocuments()
+	files, docs := RuntimeFilesForSchema(info.SchemaVersion, t), RuntimeDocuments()
 	if len(info.Assets) != len(files) || len(info.Documents) != len(docs) {
 		return RuntimeInfo{}, errors.New("incomplete or unexpected managed runtime contents")
 	}

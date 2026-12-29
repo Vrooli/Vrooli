@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "scope": "whole native lifecycle independent review B; source identity, not native qualification",
-  "root": "/home/matthalloran8/Vrooli-native-lighting",
+  "root": "/home/operator/Vrooli-native-lighting",
   "environment": {
-    "VROOLI_ROOT": "/home/matthalloran8/Vrooli-native-lighting",
-    "VROOLI_SOURCE_ROOT": "/home/matthalloran8/Vrooli-native-lighting"
+    "VROOLI_ROOT": "/home/operator/Vrooli-native-lighting",
+    "VROOLI_SOURCE_ROOT": "/home/operator/Vrooli-native-lighting"
   },
   "captured_at": "2026-11-11T15:16:29.108063+00:00",
   "files": [

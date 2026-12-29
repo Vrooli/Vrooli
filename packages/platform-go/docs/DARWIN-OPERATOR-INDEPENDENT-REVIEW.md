@@ -1,7 +1,7 @@
 # Darwin actual-operator ownership independent review
 
 2026-11-11. Reviewer: `/root/native_lighting_portability/native_owned_services/darwin_operator_maturation`.
-Workspace: `/home/matthalloran8/Vrooli-native-lighting`. This review is source and hermetic fixture evidence only.
+Workspace: `/home/operator/Vrooli-native-lighting`. This review is source and hermetic fixture evidence only.
 
 ## Scope and decision
 

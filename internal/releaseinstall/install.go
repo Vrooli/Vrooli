@@ -20,6 +20,7 @@ import (
 	repocontract "github.com/vrooli/repo-contract-go"
 	installtrust "github.com/vrooli/vrooli/install"
 	"github.com/vrooli/vrooli/internal/cliinstall"
+	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
 	setupcontract "github.com/vrooli/vrooli/packages/setup-contract"
@@ -160,6 +161,13 @@ func Install(ctx context.Context, opts Options) (Result, error) {
 		}
 		releaseInfo = &parsed
 		fmt.Fprintf(opts.Stdout, "Authenticated release %s (%s, revision %s)\n", parsed.Version, parsed.Channel, shortRevision(&parsed))
+	}
+	// The ownership ledger, source pointer and release receipt live under the
+	// account runtime home. Create it owner-private before the first write so a
+	// non-restrictive operator umask cannot publish account state, and fail
+	// closed on an existing public or foreign-owned runtime home.
+	if err := config.EnsurePrivateDirectory(filepath.Dir(ReceiptPath(opts.Home)), config.PrivatePathPolicy{}); err != nil {
+		return Result{}, fmt.Errorf("prepare private runtime account directory: %w", err)
 	}
 	if err := os.MkdirAll(opts.InstallDir, 0o755); err != nil {
 		return Result{}, fmt.Errorf("create install directory: %w", err)

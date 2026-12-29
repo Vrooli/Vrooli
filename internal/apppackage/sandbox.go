@@ -18,6 +18,104 @@ const (
 	guestReceipt = "input.json"
 )
 
+// Private guest phase statuses stay below 100 and disjoint from the fresh
+// challenge range (0x4000-0x7fff). Only the exact fresh challenge confirms a
+// successful probe; every other status is a failure.
+const (
+	guestExitIsolation        = 21
+	guestExitReceipt          = 22
+	guestExitCanary           = 23
+	guestExitInput            = 24
+	guestExitWritable         = 25
+	guestExitWriteProbe       = 26
+	guestExitTree             = 27
+	guestExitProfile          = 28
+	guestExitLifetime         = 29
+	guestExitStartup          = 30
+	guestExitContainment      = 31
+	guestExitEarlyExit        = 32
+	guestExitTimeout          = 33
+	guestExitHealthNegative   = 34
+	guestExitHealthPrivate    = 35
+	guestExitShutdownRequest  = 36
+	guestExitShutdownExit     = 37
+	guestExitShutdownDeadline = 38
+	guestExitPostShutdown     = 39
+	guestExitStage            = 40
+	guestExitUnclassified     = 41
+)
+
+func guestExitLabel(code int) (string, bool) {
+	switch code {
+	case guestExitIsolation:
+		return "isolated guest identity check failed", true
+	case guestExitReceipt:
+		return "guest receipt or challenge check failed", true
+	case guestExitCanary:
+		return "unshared guest canary check failed", true
+	case guestExitInput:
+		return "guest input inventory check failed", true
+	case guestExitWritable:
+		return "guest input is writable", true
+	case guestExitWriteProbe:
+		return "guest input write probe failed", true
+	case guestExitTree:
+		return "staged tree verification failed", true
+	case guestExitProfile:
+		return "private trial profile creation failed", true
+	case guestExitLifetime:
+		return "supervisor lifetime handle check failed", true
+	case guestExitStartup:
+		return "packaged API startup failed", true
+	case guestExitContainment:
+		return "packaged API containment failed", true
+	case guestExitEarlyExit:
+		return "packaged API exited before readiness", true
+	case guestExitTimeout:
+		return "guest probe timed out", true
+	case guestExitHealthNegative:
+		return "unauthenticated API denial check failed", true
+	case guestExitHealthPrivate:
+		return "authenticated private API health check failed", true
+	case guestExitShutdownRequest:
+		return "shutdown request failed", true
+	case guestExitShutdownExit:
+		return "orderly shutdown failed", true
+	case guestExitShutdownDeadline:
+		return "shutdown deadline exceeded", true
+	case guestExitPostShutdown:
+		return "packaged API continued after shutdown", true
+	case guestExitStage:
+		return "staged desktop entry verification failed", true
+	case guestExitUnclassified:
+		return "unclassified guest probe failure", true
+	default:
+		return "", false
+	}
+}
+
+// guestExitError carries only the fixed phase code and label across the guest
+// boundary. The cause stays available to the guest side but never enters the
+// returned error text.
+type guestExitError struct {
+	code  int
+	cause error
+}
+
+func failGuest(code int, cause error) error {
+	return &guestExitError{code: code, cause: cause}
+}
+
+func (e *guestExitError) Error() string {
+	label, ok := guestExitLabel(e.code)
+	if !ok {
+		label = "unclassified guest probe failure"
+	}
+	return fmt.Sprintf("guest status %d: %s", e.code, label)
+}
+
+func (e *guestExitError) Unwrap() error { return e.cause }
+
 // The only shared directory is a disposable read-only copy. No user profile,
 // source tree, output directory, clipboard or network is shared with the app.
 type sandboxConfiguration struct {
@@ -137,7 +235,11 @@ func runSandbox(ctx context.Context, run sandboxRun, id, configuration string, c
 	}
 	code, err = execGuest(ctx, guestInput+`\`+guestProgram)
 	if err != nil || code != challenge {
-		return fmt.Errorf("Windows Sandbox did not confirm isolated startup and shutdown (probe status %d)", code)
+		label, known := guestExitLabel(code)
+		if !known {
+			label = "unrecognized guest probe status"
+		}
+		return fmt.Errorf("Windows Sandbox did not confirm isolated startup and shutdown: %s (probe status %d)", label, code)
 	}
 	return ctx.Err()
 }

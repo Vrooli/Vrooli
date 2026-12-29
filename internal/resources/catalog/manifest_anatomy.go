@@ -21,22 +21,28 @@ var resourceSlugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 // resource manifest. Catalog slug is the canonical identity; ManifestName is
 // retained separately so a mismatch cannot silently corrupt joins.
 type ManifestAnatomy struct {
-	ResourceID         string                     `json:"resourceId"`
-	ManifestName       string                     `json:"manifestName"`
-	IdentityConsistent bool                       `json:"identityConsistent"`
-	DisplayName        string                     `json:"displayName,omitempty"`
-	Description        string                     `json:"description,omitempty"`
-	Driver             string                     `json:"driver"`
-	Ports              []manifestpkg.ResourcePort `json:"ports"`
-	HealthChecks       []HealthCheckAnatomy       `json:"healthChecks"`
-	Dependencies       []string                   `json:"dependencies"`
-	Runtime            RuntimeAnatomy             `json:"runtime"`
-	Registered         bool                       `json:"registered"`
-	Enabled            bool                       `json:"enabled"`
-	Required           bool                       `json:"required"`
-	ConfigDescription  string                     `json:"configDescription,omitempty"`
-	SourcePath         string                     `json:"sourcePath"`
-	Fingerprint        string                     `json:"fingerprint"`
+	ResourceID         string                           `json:"resourceId"`
+	ManifestName       string                           `json:"manifestName"`
+	IdentityConsistent bool                             `json:"identityConsistent"`
+	DisplayName        string                           `json:"displayName,omitempty"`
+	PlainName          string                           `json:"plainName,omitempty"`
+	Description        string                           `json:"description,omitempty"`
+	Category           string                           `json:"category,omitempty"`
+	Driver             string                           `json:"driver"`
+	Privilege          string                           `json:"privilege,omitempty"`
+	Bundling           string                           `json:"bundling,omitempty"`
+	Requirements       manifestpkg.ResourceRequirements `json:"requirements,omitempty"`
+	Platforms          manifestpkg.ResourcePlatforms    `json:"platforms,omitempty"`
+	Ports              []manifestpkg.ResourcePort       `json:"ports"`
+	HealthChecks       []HealthCheckAnatomy             `json:"healthChecks"`
+	Dependencies       []string                         `json:"dependencies"`
+	Runtime            RuntimeAnatomy                   `json:"runtime"`
+	Registered         bool                             `json:"registered"`
+	Enabled            bool                             `json:"enabled"`
+	Required           bool                             `json:"required"`
+	ConfigDescription  string                           `json:"configDescription,omitempty"`
+	SourcePath         string                           `json:"sourcePath"`
+	Fingerprint        string                           `json:"fingerprint"`
 }
 
 // HealthCheckAnatomy keeps declared check shape without exposing command
@@ -122,8 +128,11 @@ func (s *Service) DiscoverManifestAnatomy(opts DiscoverOptions) (scenario.Report
 		items = append(items, ManifestAnatomy{
 			ResourceID: slug, ManifestName: manifest.Name,
 			IdentityConsistent: manifest.Name == slug,
-			DisplayName:        manifest.DisplayName, Description: manifest.Description,
-			Driver: manifest.Driver, Ports: append([]manifestpkg.ResourcePort(nil), manifest.Ports...),
+			DisplayName:        manifest.DisplayName, PlainName: manifest.PlainName,
+			Description: manifest.Description, Category: manifest.Category,
+			Driver: manifest.Driver, Privilege: string(manifest.Privilege), Bundling: string(manifest.Bundling),
+			Requirements: manifest.Requirements, Platforms: manifest.Platforms,
+			Ports:        append([]manifestpkg.ResourcePort(nil), manifest.Ports...),
 			HealthChecks: healthChecks, Dependencies: dependencies,
 			Runtime: RuntimeAnatomy{
 				ImageDeclared:         strings.TrimSpace(manifest.Runtime.Image) != "",

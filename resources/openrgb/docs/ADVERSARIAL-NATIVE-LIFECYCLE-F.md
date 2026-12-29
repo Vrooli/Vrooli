@@ -1,6 +1,6 @@
 # Integrated native lifecycle review F
 
-2026-11-11. Source workspace: `/home/matthalloran8/Vrooli-native-lighting`.
+2026-11-11. Source workspace: `/home/operator/Vrooli-native-lighting`.
 
 **CLEAN whole integrated native Lighting source pass against the recorded post-E1/E2 source. No new material source finding established.** F supplies one fresh clean source pass after finding-bearing E. It does not supply two consecutive passes, native execution qualification, physical lighting acceptance or full delivery SPEC closure. The accepted destination and all H/W/R/L/Q obligations remain unchanged.
 
@@ -15,9 +15,9 @@ The fixed private Proto dependency point remains artifact `f9e80ce7cb5759aee0b8e
 Every source-aware test/build supplied all three absolute roots:
 
 ```sh
-VROOLI_ROOT=/home/matthalloran8/Vrooli-native-lighting
-VROOLI_SOURCE_ROOT=/home/matthalloran8/Vrooli-native-lighting
-VROOLI_PROTO_ARTIFACT_ROOT=/home/matthalloran8/Vrooli-native-lighting/.vrooli/work/proto-artifacts
+VROOLI_ROOT=/home/operator/Vrooli-native-lighting
+VROOLI_SOURCE_ROOT=/home/operator/Vrooli-native-lighting
+VROOLI_PROTO_ARTIFACT_ROOT=/home/operator/Vrooli-native-lighting/.vrooli/work/proto-artifacts
 ```
 
 Fixtures retain private HOME/resource/state/intent/fence/database roots. The SDK facet opens only its own loopback byte-fixture server. MAIN was read-only; no native OS service/Task/Job/account/root, vendor executable, actual OpenRGB SDK/device, target, grant, primary product API, dependency install or Git mutation occurred. [Command notes](review-native-f/COMMANDS.md) retain the preflight attachment ordering and read-only lookup friction. Historical three shared Proto publications and unknown historical consumer effects remain disclosed in the integration checkpoint; F does not erase or qualify that history.

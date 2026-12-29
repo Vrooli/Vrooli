@@ -241,11 +241,16 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 		{label: "autoheal loop", fn: loopJob},
 	}
 
-	// Only Bridge's installed-layout bundle includes this optional desktop
-	// binary. Public release inventories have a separate publication contract.
+	// Installed-layout Windows bundles carry the private Bridge onboarding
+	// companion. Release layout also carries it for the Windows x64 managed
+	// runtime, under the signed release asset name and sidecar contract.
 	var companion string
-	if target.OS == "windows" && !options.ReleaseLayout {
-		companion = filepath.Join(outDir, publicbundle.WindowsCompanion)
+	if target.OS == "windows" && (!options.ReleaseLayout || publicbundle.RuntimeTarget(target)) {
+		companionName := publicbundle.WindowsCompanion
+		if options.ReleaseLayout {
+			companionName = publicbundle.CompanionAssetName(target)
+		}
+		companion = filepath.Join(outDir, companionName)
 		jobs = append(jobs, job{label: "Windows desktop companion", fn: moduleJob("desktop companion", filepath.Join("scenarios", "device-control", "api", "cmd", "desktop-companion"), companion)})
 	}
 	// Report the failure that stopped the bundle. Returning errors in job

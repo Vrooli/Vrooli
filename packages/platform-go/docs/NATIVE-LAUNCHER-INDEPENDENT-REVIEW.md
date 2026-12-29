@@ -1,6 +1,6 @@
 # Independent native published launcher review
 
-2026-11-11. Workspace: `/home/matthalloran8/Vrooli-native-lighting`.
+2026-11-11. Workspace: `/home/operator/Vrooli-native-lighting`.
 Reviewer: native_launcher_adversarial. Scope: NEW same-host owned submission from the exact retained current-role launcher after the boot definition is removed; Darwin and Windows source, portable fixtures and shared proof contract. Full delivery charter/SPEC remain the destination. This report grants no native runtime or hardware qualification.
 
 ## Verdict

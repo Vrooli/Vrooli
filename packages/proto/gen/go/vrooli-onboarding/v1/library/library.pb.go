@@ -539,6 +539,7 @@ const (
 	ChangeKind_CHANGE_KIND_REMOVE_PART     ChangeKind = 15
 	ChangeKind_CHANGE_KIND_KEEP_MINE       ChangeKind = 16
 	ChangeKind_CHANGE_KIND_TIDY_HOUSE      ChangeKind = 17
+	ChangeKind_CHANGE_KIND_RESET_APP       ChangeKind = 18
 )
 
 // Enum value maps for ChangeKind.
@@ -562,6 +563,7 @@ var (
 		15: "CHANGE_KIND_REMOVE_PART",
 		16: "CHANGE_KIND_KEEP_MINE",
 		17: "CHANGE_KIND_TIDY_HOUSE",
+		18: "CHANGE_KIND_RESET_APP",
 	}
 	ChangeKind_value = map[string]int32{
 		"CHANGE_KIND_UNSPECIFIED":     0,
@@ -582,6 +584,7 @@ var (
 		"CHANGE_KIND_REMOVE_PART":     15,
 		"CHANGE_KIND_KEEP_MINE":       16,
 		"CHANGE_KIND_TIDY_HOUSE":      17,
+		"CHANGE_KIND_RESET_APP":       18,
 	}
 )
 
@@ -629,6 +632,8 @@ const (
 	// It was on this computer until what another one sent took its place. It is not
 	// what the other one sent.
 	KeptWhy_KEPT_WHY_BEFORE_ARRIVAL KeptWhy = 5
+	// The app was reset. This is the work that was there before it started fresh.
+	KeptWhy_KEPT_WHY_RESET KeptWhy = 6
 )
 
 // Enum value maps for KeptWhy.
@@ -640,6 +645,7 @@ var (
 		3: "KEPT_WHY_MADE_MEANWHILE",
 		4: "KEPT_WHY_REPLACED",
 		5: "KEPT_WHY_BEFORE_ARRIVAL",
+		6: "KEPT_WHY_RESET",
 	}
 	KeptWhy_value = map[string]int32{
 		"KEPT_WHY_UNSPECIFIED":    0,
@@ -648,6 +654,7 @@ var (
 		"KEPT_WHY_MADE_MEANWHILE": 3,
 		"KEPT_WHY_REPLACED":       4,
 		"KEPT_WHY_BEFORE_ARRIVAL": 5,
+		"KEPT_WHY_RESET":          6,
 	}
 )
 
@@ -3720,6 +3727,7 @@ type Wish struct {
 	//	*Wish_TidyHouse
 	//	*Wish_RemovePart
 	//	*Wish_ClearMode
+	//	*Wish_ResetApp
 	Wish          isWish_Wish `protobuf_oneof:"wish"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3879,6 +3887,15 @@ func (x *Wish) GetClearMode() *ClearMode {
 	return nil
 }
 
+func (x *Wish) GetResetApp() *ResetApp {
+	if x != nil {
+		if x, ok := x.Wish.(*Wish_ResetApp); ok {
+			return x.ResetApp
+		}
+	}
+	return nil
+}
+
 type isWish_Wish interface {
 	isWish_Wish()
 }
@@ -3935,6 +3952,10 @@ type Wish_ClearMode struct {
 	ClearMode *ClearMode `protobuf:"bytes,13,opt,name=clear_mode,json=clearMode,proto3,oneof"`
 }
 
+type Wish_ResetApp struct {
+	ResetApp *ResetApp `protobuf:"bytes,14,opt,name=reset_app,json=resetApp,proto3,oneof"`
+}
+
 func (*Wish_SetMode) isWish_Wish() {}
 
 func (*Wish_AddApp) isWish_Wish() {}
@@ -3961,6 +3982,62 @@ func (*Wish_RemovePart) isWish_Wish() {}
 
 func (*Wish_ClearMode) isWish_Wish() {}
 
+func (*Wish_ResetApp) isWish_Wish() {}
+
+// ResetApp clears this app's saved data and starts it fresh. The app stays
+// installed. A copy is kept first unless delete_data is set.
+type ResetApp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AppId         string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	DeleteData    bool                   `protobuf:"varint,2,opt,name=delete_data,json=deleteData,proto3" json:"delete_data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResetApp) Reset() {
+	*x = ResetApp{}
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResetApp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResetApp) ProtoMessage() {}
+
+func (x *ResetApp) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResetApp.ProtoReflect.Descriptor instead.
+func (*ResetApp) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *ResetApp) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+func (x *ResetApp) GetDeleteData() bool {
+	if x != nil {
+		return x.DeleteData
+	}
+	return false
+}
+
 type SetMode struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AppId         string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
@@ -3971,7 +4048,7 @@ type SetMode struct {
 
 func (x *SetMode) Reset() {
 	*x = SetMode{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[36]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3983,7 +4060,7 @@ func (x *SetMode) String() string {
 func (*SetMode) ProtoMessage() {}
 
 func (x *SetMode) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[36]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3996,7 +4073,7 @@ func (x *SetMode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMode.ProtoReflect.Descriptor instead.
 func (*SetMode) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{36}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *SetMode) GetAppId() string {
@@ -4033,7 +4110,7 @@ type AddApp struct {
 
 func (x *AddApp) Reset() {
 	*x = AddApp{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[37]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4045,7 +4122,7 @@ func (x *AddApp) String() string {
 func (*AddApp) ProtoMessage() {}
 
 func (x *AddApp) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[37]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4058,7 +4135,7 @@ func (x *AddApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddApp.ProtoReflect.Descriptor instead.
 func (*AddApp) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{37}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *AddApp) GetAppId() string {
@@ -4107,7 +4184,7 @@ type ClearMode struct {
 
 func (x *ClearMode) Reset() {
 	*x = ClearMode{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[38]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4119,7 +4196,7 @@ func (x *ClearMode) String() string {
 func (*ClearMode) ProtoMessage() {}
 
 func (x *ClearMode) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[38]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4132,7 +4209,7 @@ func (x *ClearMode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearMode.ProtoReflect.Descriptor instead.
 func (*ClearMode) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{38}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ClearMode) GetAppId() string {
@@ -4161,7 +4238,7 @@ type RemoveApp struct {
 
 func (x *RemoveApp) Reset() {
 	*x = RemoveApp{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[39]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4173,7 +4250,7 @@ func (x *RemoveApp) String() string {
 func (*RemoveApp) ProtoMessage() {}
 
 func (x *RemoveApp) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[39]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4186,7 +4263,7 @@ func (x *RemoveApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveApp.ProtoReflect.Descriptor instead.
 func (*RemoveApp) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{39}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *RemoveApp) GetAppId() string {
@@ -4234,7 +4311,7 @@ type SetPart struct {
 
 func (x *SetPart) Reset() {
 	*x = SetPart{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[40]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4246,7 +4323,7 @@ func (x *SetPart) String() string {
 func (*SetPart) ProtoMessage() {}
 
 func (x *SetPart) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[40]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4259,7 +4336,7 @@ func (x *SetPart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPart.ProtoReflect.Descriptor instead.
 func (*SetPart) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{40}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *SetPart) GetPartId() string {
@@ -4296,7 +4373,7 @@ type UpdateApp struct {
 
 func (x *UpdateApp) Reset() {
 	*x = UpdateApp{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[41]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4308,7 +4385,7 @@ func (x *UpdateApp) String() string {
 func (*UpdateApp) ProtoMessage() {}
 
 func (x *UpdateApp) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[41]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4321,7 +4398,7 @@ func (x *UpdateApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateApp.ProtoReflect.Descriptor instead.
 func (*UpdateApp) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{41}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *UpdateApp) GetAppId() string {
@@ -4375,7 +4452,7 @@ type GoBack struct {
 
 func (x *GoBack) Reset() {
 	*x = GoBack{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[42]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4387,7 +4464,7 @@ func (x *GoBack) String() string {
 func (*GoBack) ProtoMessage() {}
 
 func (x *GoBack) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[42]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4400,7 +4477,7 @@ func (x *GoBack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GoBack.ProtoReflect.Descriptor instead.
 func (*GoBack) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{42}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GoBack) GetAppId() string {
@@ -4440,7 +4517,7 @@ type RestartApp struct {
 
 func (x *RestartApp) Reset() {
 	*x = RestartApp{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[43]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4452,7 +4529,7 @@ func (x *RestartApp) String() string {
 func (*RestartApp) ProtoMessage() {}
 
 func (x *RestartApp) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[43]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4465,7 +4542,7 @@ func (x *RestartApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartApp.ProtoReflect.Descriptor instead.
 func (*RestartApp) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{43}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *RestartApp) GetAppId() string {
@@ -4486,7 +4563,7 @@ type SetRoom struct {
 
 func (x *SetRoom) Reset() {
 	*x = SetRoom{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[44]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4498,7 +4575,7 @@ func (x *SetRoom) String() string {
 func (*SetRoom) ProtoMessage() {}
 
 func (x *SetRoom) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[44]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4511,7 +4588,7 @@ func (x *SetRoom) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRoom.ProtoReflect.Descriptor instead.
 func (*SetRoom) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{44}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *SetRoom) GetAppId() string {
@@ -4540,7 +4617,7 @@ type KeepMine struct {
 
 func (x *KeepMine) Reset() {
 	*x = KeepMine{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[45]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4552,7 +4629,7 @@ func (x *KeepMine) String() string {
 func (*KeepMine) ProtoMessage() {}
 
 func (x *KeepMine) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[45]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4565,7 +4642,7 @@ func (x *KeepMine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeepMine.ProtoReflect.Descriptor instead.
 func (*KeepMine) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{45}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *KeepMine) GetAppId() string {
@@ -4591,7 +4668,7 @@ type TidyHouse struct {
 
 func (x *TidyHouse) Reset() {
 	*x = TidyHouse{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[46]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4603,7 +4680,7 @@ func (x *TidyHouse) String() string {
 func (*TidyHouse) ProtoMessage() {}
 
 func (x *TidyHouse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[46]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4616,7 +4693,7 @@ func (x *TidyHouse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TidyHouse.ProtoReflect.Descriptor instead.
 func (*TidyHouse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{46}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{47}
 }
 
 // RemovePart takes away an engine that no app needs, and never its data unless
@@ -4631,7 +4708,7 @@ type RemovePart struct {
 
 func (x *RemovePart) Reset() {
 	*x = RemovePart{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[47]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4643,7 +4720,7 @@ func (x *RemovePart) String() string {
 func (*RemovePart) ProtoMessage() {}
 
 func (x *RemovePart) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[47]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4656,7 +4733,7 @@ func (x *RemovePart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemovePart.ProtoReflect.Descriptor instead.
 func (*RemovePart) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{47}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *RemovePart) GetPartId() string {
@@ -4684,7 +4761,7 @@ type SetRule struct {
 
 func (x *SetRule) Reset() {
 	*x = SetRule{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[48]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4696,7 +4773,7 @@ func (x *SetRule) String() string {
 func (*SetRule) ProtoMessage() {}
 
 func (x *SetRule) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[48]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4709,7 +4786,7 @@ func (x *SetRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRule.ProtoReflect.Descriptor instead.
 func (*SetRule) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{48}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *SetRule) GetRuleId() string {
@@ -4758,7 +4835,7 @@ type Change struct {
 
 func (x *Change) Reset() {
 	*x = Change{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[49]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4770,7 +4847,7 @@ func (x *Change) String() string {
 func (*Change) ProtoMessage() {}
 
 func (x *Change) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[49]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4783,7 +4860,7 @@ func (x *Change) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Change.ProtoReflect.Descriptor instead.
 func (*Change) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{49}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *Change) GetId() string {
@@ -4929,7 +5006,7 @@ type VolumeCost struct {
 
 func (x *VolumeCost) Reset() {
 	*x = VolumeCost{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[50]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4941,7 +5018,7 @@ func (x *VolumeCost) String() string {
 func (*VolumeCost) ProtoMessage() {}
 
 func (x *VolumeCost) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[50]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4954,7 +5031,7 @@ func (x *VolumeCost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VolumeCost.ProtoReflect.Descriptor instead.
 func (*VolumeCost) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{50}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *VolumeCost) GetId() string {
@@ -5055,7 +5132,7 @@ type AppData struct {
 
 func (x *AppData) Reset() {
 	*x = AppData{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[51]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5067,7 +5144,7 @@ func (x *AppData) String() string {
 func (*AppData) ProtoMessage() {}
 
 func (x *AppData) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[51]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5080,7 +5157,7 @@ func (x *AppData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppData.ProtoReflect.Descriptor instead.
 func (*AppData) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{51}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *AppData) GetBytes() uint64 {
@@ -5121,7 +5198,7 @@ type KeptData struct {
 
 func (x *KeptData) Reset() {
 	*x = KeptData{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[52]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5133,7 +5210,7 @@ func (x *KeptData) String() string {
 func (*KeptData) ProtoMessage() {}
 
 func (x *KeptData) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[52]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5146,7 +5223,7 @@ func (x *KeptData) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeptData.ProtoReflect.Descriptor instead.
 func (*KeptData) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{52}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *KeptData) GetId() string {
@@ -5207,7 +5284,7 @@ type KeptApp struct {
 
 func (x *KeptApp) Reset() {
 	*x = KeptApp{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[53]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5219,7 +5296,7 @@ func (x *KeptApp) String() string {
 func (*KeptApp) ProtoMessage() {}
 
 func (x *KeptApp) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[53]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5232,7 +5309,7 @@ func (x *KeptApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeptApp.ProtoReflect.Descriptor instead.
 func (*KeptApp) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{53}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *KeptApp) GetId() string {
@@ -5282,7 +5359,7 @@ type KeptRelease struct {
 
 func (x *KeptRelease) Reset() {
 	*x = KeptRelease{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[54]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5294,7 +5371,7 @@ func (x *KeptRelease) String() string {
 func (*KeptRelease) ProtoMessage() {}
 
 func (x *KeptRelease) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[54]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5307,7 +5384,7 @@ func (x *KeptRelease) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeptRelease.ProtoReflect.Descriptor instead.
 func (*KeptRelease) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{54}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *KeptRelease) GetRelease() string {
@@ -5344,14 +5421,17 @@ type PlanChangeRequest struct {
 	Wishes []*Wish                `protobuf:"bytes,2,rep,name=wishes,proto3" json:"wishes,omitempty"`
 	// Opaque short-lived local review handle from a previous plan. Replans the
 	// same wishes on the same target; never contains a private path or link.
-	ReviewHandle  string `protobuf:"bytes,3,opt,name=review_handle,json=reviewHandle,proto3" json:"review_handle,omitempty"`
+	ReviewHandle string `protobuf:"bytes,3,opt,name=review_handle,json=reviewHandle,proto3" json:"review_handle,omitempty"`
+	// Lifts a person allows for the wishes behind review_handle. The server
+	// applies them to its stored wishes; no private source is sent or returned.
+	Lifts         []*Lift `protobuf:"bytes,4,rep,name=lifts,proto3" json:"lifts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PlanChangeRequest) Reset() {
 	*x = PlanChangeRequest{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[55]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5363,7 +5443,7 @@ func (x *PlanChangeRequest) String() string {
 func (*PlanChangeRequest) ProtoMessage() {}
 
 func (x *PlanChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[55]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5376,7 +5456,7 @@ func (x *PlanChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanChangeRequest.ProtoReflect.Descriptor instead.
 func (*PlanChangeRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{55}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *PlanChangeRequest) GetTarget() string {
@@ -5398,6 +5478,13 @@ func (x *PlanChangeRequest) GetReviewHandle() string {
 		return x.ReviewHandle
 	}
 	return ""
+}
+
+func (x *PlanChangeRequest) GetLifts() []*Lift {
+	if x != nil {
+		return x.Lifts
+	}
+	return nil
 }
 
 type PlanChangeResponse struct {
@@ -5429,7 +5516,7 @@ type PlanChangeResponse struct {
 
 func (x *PlanChangeResponse) Reset() {
 	*x = PlanChangeResponse{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[56]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5441,7 +5528,7 @@ func (x *PlanChangeResponse) String() string {
 func (*PlanChangeResponse) ProtoMessage() {}
 
 func (x *PlanChangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[56]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5454,7 +5541,7 @@ func (x *PlanChangeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanChangeResponse.ProtoReflect.Descriptor instead.
 func (*PlanChangeResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{56}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *PlanChangeResponse) GetComputer() *Computer {
@@ -5553,7 +5640,7 @@ type Lift struct {
 
 func (x *Lift) Reset() {
 	*x = Lift{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[57]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5565,7 +5652,7 @@ func (x *Lift) String() string {
 func (*Lift) ProtoMessage() {}
 
 func (x *Lift) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[57]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5578,7 +5665,7 @@ func (x *Lift) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Lift.ProtoReflect.Descriptor instead.
 func (*Lift) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{57}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *Lift) GetAppId() string {
@@ -5614,7 +5701,7 @@ type ApplyChangeRequest struct {
 
 func (x *ApplyChangeRequest) Reset() {
 	*x = ApplyChangeRequest{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[58]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5626,7 +5713,7 @@ func (x *ApplyChangeRequest) String() string {
 func (*ApplyChangeRequest) ProtoMessage() {}
 
 func (x *ApplyChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[58]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5639,7 +5726,7 @@ func (x *ApplyChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyChangeRequest.ProtoReflect.Descriptor instead.
 func (*ApplyChangeRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{58}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ApplyChangeRequest) GetTarget() string {
@@ -5680,7 +5767,7 @@ type ApplyChangeResponse struct {
 
 func (x *ApplyChangeResponse) Reset() {
 	*x = ApplyChangeResponse{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[59]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5692,7 +5779,7 @@ func (x *ApplyChangeResponse) String() string {
 func (*ApplyChangeResponse) ProtoMessage() {}
 
 func (x *ApplyChangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[59]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5705,7 +5792,7 @@ func (x *ApplyChangeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyChangeResponse.ProtoReflect.Descriptor instead.
 func (*ApplyChangeResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{59}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ApplyChangeResponse) GetComputer() *Computer {
@@ -5734,7 +5821,7 @@ type Step struct {
 
 func (x *Step) Reset() {
 	*x = Step{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[60]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5746,7 +5833,7 @@ func (x *Step) String() string {
 func (*Step) ProtoMessage() {}
 
 func (x *Step) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[60]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5759,7 +5846,7 @@ func (x *Step) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Step.ProtoReflect.Descriptor instead.
 func (*Step) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{60}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *Step) GetChange() *Change {
@@ -5800,7 +5887,7 @@ type GetChangeRequest struct {
 
 func (x *GetChangeRequest) Reset() {
 	*x = GetChangeRequest{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[61]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5812,7 +5899,7 @@ func (x *GetChangeRequest) String() string {
 func (*GetChangeRequest) ProtoMessage() {}
 
 func (x *GetChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[61]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5825,7 +5912,7 @@ func (x *GetChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChangeRequest.ProtoReflect.Descriptor instead.
 func (*GetChangeRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{61}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *GetChangeRequest) GetTarget() string {
@@ -5860,7 +5947,7 @@ type GetChangeResponse struct {
 
 func (x *GetChangeResponse) Reset() {
 	*x = GetChangeResponse{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[62]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5872,7 +5959,7 @@ func (x *GetChangeResponse) String() string {
 func (*GetChangeResponse) ProtoMessage() {}
 
 func (x *GetChangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[62]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5885,7 +5972,7 @@ func (x *GetChangeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChangeResponse.ProtoReflect.Descriptor instead.
 func (*GetChangeResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{62}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *GetChangeResponse) GetComputer() *Computer {
@@ -5955,7 +6042,7 @@ type ListChangesRequest struct {
 
 func (x *ListChangesRequest) Reset() {
 	*x = ListChangesRequest{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[63]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5967,7 +6054,7 @@ func (x *ListChangesRequest) String() string {
 func (*ListChangesRequest) ProtoMessage() {}
 
 func (x *ListChangesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[63]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5980,7 +6067,7 @@ func (x *ListChangesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChangesRequest.ProtoReflect.Descriptor instead.
 func (*ListChangesRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{63}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ListChangesRequest) GetTarget() string {
@@ -6020,7 +6107,7 @@ type Past struct {
 
 func (x *Past) Reset() {
 	*x = Past{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[64]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6032,7 +6119,7 @@ func (x *Past) String() string {
 func (*Past) ProtoMessage() {}
 
 func (x *Past) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[64]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6045,7 +6132,7 @@ func (x *Past) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Past.ProtoReflect.Descriptor instead.
 func (*Past) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{64}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *Past) GetChangeId() string {
@@ -6101,7 +6188,7 @@ type ListChangesResponse struct {
 
 func (x *ListChangesResponse) Reset() {
 	*x = ListChangesResponse{}
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[65]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6113,7 +6200,7 @@ func (x *ListChangesResponse) String() string {
 func (*ListChangesResponse) ProtoMessage() {}
 
 func (x *ListChangesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[65]
+	mi := &file_vrooli_onboarding_v1_library_library_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6126,7 +6213,7 @@ func (x *ListChangesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChangesResponse.ProtoReflect.Descriptor instead.
 func (*ListChangesResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{65}
+	return file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *ListChangesResponse) GetComputer() *Computer {
@@ -6431,7 +6518,7 @@ const file_vrooli_onboarding_v1_library_library_proto_rawDesc = "" +
 	"\bcomputer\x18\x01 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\x12C\n" +
 	"\x05state\x18\x02 \x01(\x0e2-.vrooli.vrooli_onboarding.v1.library.AppStateR\x05state\x12\x10\n" +
 	"\x03url\x18\x03 \x01(\tR\x03url\x12%\n" +
-	"\x0edesktop_window\x18\x04 \x01(\bR\rdesktopWindow\"\x84\b\n" +
+	"\x0edesktop_window\x18\x04 \x01(\bR\rdesktopWindow\"\xd2\b\n" +
 	"\x04Wish\x12I\n" +
 	"\bset_mode\x18\x01 \x01(\v2,.vrooli.vrooli_onboarding.v1.library.SetModeH\x00R\asetMode\x12F\n" +
 	"\aadd_app\x18\x02 \x01(\v2+.vrooli.vrooli_onboarding.v1.library.AddAppH\x00R\x06addApp\x12O\n" +
@@ -6452,8 +6539,13 @@ const file_vrooli_onboarding_v1_library_library_proto_rawDesc = "" +
 	"\vremove_part\x18\f \x01(\v2/.vrooli.vrooli_onboarding.v1.library.RemovePartH\x00R\n" +
 	"removePart\x12O\n" +
 	"\n" +
-	"clear_mode\x18\r \x01(\v2..vrooli.vrooli_onboarding.v1.library.ClearModeH\x00R\tclearModeB\x06\n" +
-	"\x04wish\"t\n" +
+	"clear_mode\x18\r \x01(\v2..vrooli.vrooli_onboarding.v1.library.ClearModeH\x00R\tclearMode\x12L\n" +
+	"\treset_app\x18\x0e \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ResetAppH\x00R\bresetAppB\x06\n" +
+	"\x04wish\"K\n" +
+	"\bResetApp\x12\x1e\n" +
+	"\x06app_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x05appId\x12\x1f\n" +
+	"\vdelete_data\x18\x02 \x01(\bR\n" +
+	"deleteData\"t\n" +
 	"\aSetMode\x12\x1e\n" +
 	"\x06app_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x05appId\x12I\n" +
 	"\x04mode\x18\x02 \x01(\x0e2).vrooli.vrooli_onboarding.v1.library.ModeB\n" +
@@ -6570,11 +6662,12 @@ const file_vrooli_onboarding_v1_library_library_proto_rawDesc = "" +
 	"\arelease\x18\x01 \x01(\tR\arelease\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x123\n" +
 	"\akept_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06keptAt\x12#\n" +
-	"\rchanged_files\x18\x04 \x01(\rR\fchangedFiles\"\xa8\x01\n" +
+	"\rchanged_files\x18\x04 \x01(\rR\fchangedFiles\"\xf3\x01\n" +
 	"\x11PlanChangeRequest\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12L\n" +
 	"\x06wishes\x18\x02 \x03(\v2).vrooli.vrooli_onboarding.v1.library.WishB\t\xbaH\x06\x92\x01\x03\x10\xc8\x01R\x06wishes\x12-\n" +
-	"\rreview_handle\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\freviewHandle\"\xb4\x04\n" +
+	"\rreview_handle\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x01R\freviewHandle\x12I\n" +
+	"\x05lifts\x18\x04 \x03(\v2).vrooli.vrooli_onboarding.v1.library.LiftB\b\xbaH\x05\x92\x01\x02\x10\x14R\x05lifts\"\xb4\x04\n" +
 	"\x12PlanChangeResponse\x12I\n" +
 	"\bcomputer\x18\x01 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\x12\x17\n" +
 	"\aplan_id\x18\x02 \x01(\tR\x06planId\x12\x1f\n" +
@@ -6700,7 +6793,7 @@ const file_vrooli_onboarding_v1_library_library_proto_rawDesc = "" +
 	"\x0ePART_STATE_OFF\x10\x03\x12\x16\n" +
 	"\x12PART_STATE_TROUBLE\x10\x04\x12\x1c\n" +
 	"\x18PART_STATE_NOT_INSTALLED\x10\x05\x12\x13\n" +
-	"\x0fPART_STATE_SLOW\x10\x06*\xfd\x03\n" +
+	"\x0fPART_STATE_SLOW\x10\x06*\x98\x04\n" +
 	"\n" +
 	"ChangeKind\x12\x1b\n" +
 	"\x17CHANGE_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
@@ -6721,14 +6814,16 @@ const file_vrooli_onboarding_v1_library_library_proto_rawDesc = "" +
 	"\x14CHANGE_KIND_SET_RULE\x10\x0e\x12\x1b\n" +
 	"\x17CHANGE_KIND_REMOVE_PART\x10\x0f\x12\x19\n" +
 	"\x15CHANGE_KIND_KEEP_MINE\x10\x10\x12\x1a\n" +
-	"\x16CHANGE_KIND_TIDY_HOUSE\x10\x11*\x9e\x01\n" +
+	"\x16CHANGE_KIND_TIDY_HOUSE\x10\x11\x12\x19\n" +
+	"\x15CHANGE_KIND_RESET_APP\x10\x12*\xb2\x01\n" +
 	"\aKeptWhy\x12\x18\n" +
 	"\x14KEPT_WHY_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eKEPT_WHY_TRIED\x10\x01\x12\x14\n" +
 	"\x10KEPT_WHY_CUT_OFF\x10\x02\x12\x1b\n" +
 	"\x17KEPT_WHY_MADE_MEANWHILE\x10\x03\x12\x15\n" +
 	"\x11KEPT_WHY_REPLACED\x10\x04\x12\x1b\n" +
-	"\x17KEPT_WHY_BEFORE_ARRIVAL\x10\x05*x\n" +
+	"\x17KEPT_WHY_BEFORE_ARRIVAL\x10\x05\x12\x12\n" +
+	"\x0eKEPT_WHY_RESET\x10\x06*x\n" +
 	"\bLiftKind\x12\x19\n" +
 	"\x15LIFT_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18LIFT_KIND_SET_MINE_ASIDE\x10\x01\x12\x1a\n" +
@@ -6769,7 +6864,7 @@ func file_vrooli_onboarding_v1_library_library_proto_rawDescGZIP() []byte {
 }
 
 var file_vrooli_onboarding_v1_library_library_proto_enumTypes = make([]protoimpl.EnumInfo, 12)
-var file_vrooli_onboarding_v1_library_library_proto_msgTypes = make([]protoimpl.MessageInfo, 66)
+var file_vrooli_onboarding_v1_library_library_proto_msgTypes = make([]protoimpl.MessageInfo, 67)
 var file_vrooli_onboarding_v1_library_library_proto_goTypes = []any{
 	(PackageSourceKind)(0),               // 0: vrooli.vrooli_onboarding.v1.library.PackageSourceKind
 	(Mode)(0),                            // 1: vrooli.vrooli_onboarding.v1.library.Mode
@@ -6819,43 +6914,44 @@ var file_vrooli_onboarding_v1_library_library_proto_goTypes = []any{
 	(*OpenAppRequest)(nil),               // 45: vrooli.vrooli_onboarding.v1.library.OpenAppRequest
 	(*OpenAppResponse)(nil),              // 46: vrooli.vrooli_onboarding.v1.library.OpenAppResponse
 	(*Wish)(nil),                         // 47: vrooli.vrooli_onboarding.v1.library.Wish
-	(*SetMode)(nil),                      // 48: vrooli.vrooli_onboarding.v1.library.SetMode
-	(*AddApp)(nil),                       // 49: vrooli.vrooli_onboarding.v1.library.AddApp
-	(*ClearMode)(nil),                    // 50: vrooli.vrooli_onboarding.v1.library.ClearMode
-	(*RemoveApp)(nil),                    // 51: vrooli.vrooli_onboarding.v1.library.RemoveApp
-	(*SetPart)(nil),                      // 52: vrooli.vrooli_onboarding.v1.library.SetPart
-	(*UpdateApp)(nil),                    // 53: vrooli.vrooli_onboarding.v1.library.UpdateApp
-	(*GoBack)(nil),                       // 54: vrooli.vrooli_onboarding.v1.library.GoBack
-	(*RestartApp)(nil),                   // 55: vrooli.vrooli_onboarding.v1.library.RestartApp
-	(*SetRoom)(nil),                      // 56: vrooli.vrooli_onboarding.v1.library.SetRoom
-	(*KeepMine)(nil),                     // 57: vrooli.vrooli_onboarding.v1.library.KeepMine
-	(*TidyHouse)(nil),                    // 58: vrooli.vrooli_onboarding.v1.library.TidyHouse
-	(*RemovePart)(nil),                   // 59: vrooli.vrooli_onboarding.v1.library.RemovePart
-	(*SetRule)(nil),                      // 60: vrooli.vrooli_onboarding.v1.library.SetRule
-	(*Change)(nil),                       // 61: vrooli.vrooli_onboarding.v1.library.Change
-	(*VolumeCost)(nil),                   // 62: vrooli.vrooli_onboarding.v1.library.VolumeCost
-	(*AppData)(nil),                      // 63: vrooli.vrooli_onboarding.v1.library.AppData
-	(*KeptData)(nil),                     // 64: vrooli.vrooli_onboarding.v1.library.KeptData
-	(*KeptApp)(nil),                      // 65: vrooli.vrooli_onboarding.v1.library.KeptApp
-	(*KeptRelease)(nil),                  // 66: vrooli.vrooli_onboarding.v1.library.KeptRelease
-	(*PlanChangeRequest)(nil),            // 67: vrooli.vrooli_onboarding.v1.library.PlanChangeRequest
-	(*PlanChangeResponse)(nil),           // 68: vrooli.vrooli_onboarding.v1.library.PlanChangeResponse
-	(*Lift)(nil),                         // 69: vrooli.vrooli_onboarding.v1.library.Lift
-	(*ApplyChangeRequest)(nil),           // 70: vrooli.vrooli_onboarding.v1.library.ApplyChangeRequest
-	(*ApplyChangeResponse)(nil),          // 71: vrooli.vrooli_onboarding.v1.library.ApplyChangeResponse
-	(*Step)(nil),                         // 72: vrooli.vrooli_onboarding.v1.library.Step
-	(*GetChangeRequest)(nil),             // 73: vrooli.vrooli_onboarding.v1.library.GetChangeRequest
-	(*GetChangeResponse)(nil),            // 74: vrooli.vrooli_onboarding.v1.library.GetChangeResponse
-	(*ListChangesRequest)(nil),           // 75: vrooli.vrooli_onboarding.v1.library.ListChangesRequest
-	(*Past)(nil),                         // 76: vrooli.vrooli_onboarding.v1.library.Past
-	(*ListChangesResponse)(nil),          // 77: vrooli.vrooli_onboarding.v1.library.ListChangesResponse
-	(*timestamppb.Timestamp)(nil),        // 78: google.protobuf.Timestamp
+	(*ResetApp)(nil),                     // 48: vrooli.vrooli_onboarding.v1.library.ResetApp
+	(*SetMode)(nil),                      // 49: vrooli.vrooli_onboarding.v1.library.SetMode
+	(*AddApp)(nil),                       // 50: vrooli.vrooli_onboarding.v1.library.AddApp
+	(*ClearMode)(nil),                    // 51: vrooli.vrooli_onboarding.v1.library.ClearMode
+	(*RemoveApp)(nil),                    // 52: vrooli.vrooli_onboarding.v1.library.RemoveApp
+	(*SetPart)(nil),                      // 53: vrooli.vrooli_onboarding.v1.library.SetPart
+	(*UpdateApp)(nil),                    // 54: vrooli.vrooli_onboarding.v1.library.UpdateApp
+	(*GoBack)(nil),                       // 55: vrooli.vrooli_onboarding.v1.library.GoBack
+	(*RestartApp)(nil),                   // 56: vrooli.vrooli_onboarding.v1.library.RestartApp
+	(*SetRoom)(nil),                      // 57: vrooli.vrooli_onboarding.v1.library.SetRoom
+	(*KeepMine)(nil),                     // 58: vrooli.vrooli_onboarding.v1.library.KeepMine
+	(*TidyHouse)(nil),                    // 59: vrooli.vrooli_onboarding.v1.library.TidyHouse
+	(*RemovePart)(nil),                   // 60: vrooli.vrooli_onboarding.v1.library.RemovePart
+	(*SetRule)(nil),                      // 61: vrooli.vrooli_onboarding.v1.library.SetRule
+	(*Change)(nil),                       // 62: vrooli.vrooli_onboarding.v1.library.Change
+	(*VolumeCost)(nil),                   // 63: vrooli.vrooli_onboarding.v1.library.VolumeCost
+	(*AppData)(nil),                      // 64: vrooli.vrooli_onboarding.v1.library.AppData
+	(*KeptData)(nil),                     // 65: vrooli.vrooli_onboarding.v1.library.KeptData
+	(*KeptApp)(nil),                      // 66: vrooli.vrooli_onboarding.v1.library.KeptApp
+	(*KeptRelease)(nil),                  // 67: vrooli.vrooli_onboarding.v1.library.KeptRelease
+	(*PlanChangeRequest)(nil),            // 68: vrooli.vrooli_onboarding.v1.library.PlanChangeRequest
+	(*PlanChangeResponse)(nil),           // 69: vrooli.vrooli_onboarding.v1.library.PlanChangeResponse
+	(*Lift)(nil),                         // 70: vrooli.vrooli_onboarding.v1.library.Lift
+	(*ApplyChangeRequest)(nil),           // 71: vrooli.vrooli_onboarding.v1.library.ApplyChangeRequest
+	(*ApplyChangeResponse)(nil),          // 72: vrooli.vrooli_onboarding.v1.library.ApplyChangeResponse
+	(*Step)(nil),                         // 73: vrooli.vrooli_onboarding.v1.library.Step
+	(*GetChangeRequest)(nil),             // 74: vrooli.vrooli_onboarding.v1.library.GetChangeRequest
+	(*GetChangeResponse)(nil),            // 75: vrooli.vrooli_onboarding.v1.library.GetChangeResponse
+	(*ListChangesRequest)(nil),           // 76: vrooli.vrooli_onboarding.v1.library.ListChangesRequest
+	(*Past)(nil),                         // 77: vrooli.vrooli_onboarding.v1.library.Past
+	(*ListChangesResponse)(nil),          // 78: vrooli.vrooli_onboarding.v1.library.ListChangesResponse
+	(*timestamppb.Timestamp)(nil),        // 79: google.protobuf.Timestamp
 }
 var file_vrooli_onboarding_v1_library_library_proto_depIdxs = []int32{
 	28,  // 0: vrooli.vrooli_onboarding.v1.library.InspectPackageSourceResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
 	14,  // 1: vrooli.vrooli_onboarding.v1.library.InspectPackageSourceResponse.offer:type_name -> vrooli.vrooli_onboarding.v1.library.PackageSourceOffer
 	0,   // 2: vrooli.vrooli_onboarding.v1.library.PackageSourceOffer.kind:type_name -> vrooli.vrooli_onboarding.v1.library.PackageSourceKind
-	78,  // 3: vrooli.vrooli_onboarding.v1.library.PackageSourceOffer.released_at:type_name -> google.protobuf.Timestamp
+	79,  // 3: vrooli.vrooli_onboarding.v1.library.PackageSourceOffer.released_at:type_name -> google.protobuf.Timestamp
 	28,  // 4: vrooli.vrooli_onboarding.v1.library.GetPackageProvenanceResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
 	17,  // 5: vrooli.vrooli_onboarding.v1.library.GetPackageProvenanceResponse.provenance:type_name -> vrooli.vrooli_onboarding.v1.library.PackageProvenance
 	0,   // 6: vrooli.vrooli_onboarding.v1.library.PackageProvenance.kind:type_name -> vrooli.vrooli_onboarding.v1.library.PackageSourceKind
@@ -6866,7 +6962,7 @@ var file_vrooli_onboarding_v1_library_library_proto_depIdxs = []int32{
 	2,   // 11: vrooli.vrooli_onboarding.v1.library.App.state:type_name -> vrooli.vrooli_onboarding.v1.library.AppState
 	4,   // 12: vrooli.vrooli_onboarding.v1.library.App.origin:type_name -> vrooli.vrooli_onboarding.v1.library.Origin
 	18,  // 13: vrooli.vrooli_onboarding.v1.library.App.room:type_name -> vrooli.vrooli_onboarding.v1.library.Room
-	78,  // 14: vrooli.vrooli_onboarding.v1.library.App.last_opened_at:type_name -> google.protobuf.Timestamp
+	79,  // 14: vrooli.vrooli_onboarding.v1.library.App.last_opened_at:type_name -> google.protobuf.Timestamp
 	19,  // 15: vrooli.vrooli_onboarding.v1.library.App.lock:type_name -> vrooli.vrooli_onboarding.v1.library.Lock
 	5,   // 16: vrooli.vrooli_onboarding.v1.library.App.update:type_name -> vrooli.vrooli_onboarding.v1.library.UpdateState
 	20,  // 17: vrooli.vrooli_onboarding.v1.library.App.eligibility:type_name -> vrooli.vrooli_onboarding.v1.library.Eligibility
@@ -6875,12 +6971,12 @@ var file_vrooli_onboarding_v1_library_library_proto_depIdxs = []int32{
 	22,  // 20: vrooli.vrooli_onboarding.v1.library.AppDetail.uses_apps:type_name -> vrooli.vrooli_onboarding.v1.library.Link
 	22,  // 21: vrooli.vrooli_onboarding.v1.library.AppDetail.needed_by:type_name -> vrooli.vrooli_onboarding.v1.library.Link
 	1,   // 22: vrooli.vrooli_onboarding.v1.library.AppDetail.suggested_mode:type_name -> vrooli.vrooli_onboarding.v1.library.Mode
-	64,  // 23: vrooli.vrooli_onboarding.v1.library.AppDetail.kept_data:type_name -> vrooli.vrooli_onboarding.v1.library.KeptData
+	65,  // 23: vrooli.vrooli_onboarding.v1.library.AppDetail.kept_data:type_name -> vrooli.vrooli_onboarding.v1.library.KeptData
 	7,   // 24: vrooli.vrooli_onboarding.v1.library.Part.state:type_name -> vrooli.vrooli_onboarding.v1.library.PartState
 	22,  // 25: vrooli.vrooli_onboarding.v1.library.Part.needed_by:type_name -> vrooli.vrooli_onboarding.v1.library.Link
-	78,  // 26: vrooli.vrooli_onboarding.v1.library.Part.observed_at:type_name -> google.protobuf.Timestamp
-	78,  // 27: vrooli.vrooli_onboarding.v1.library.Memory.measured_at:type_name -> google.protobuf.Timestamp
-	78,  // 28: vrooli.vrooli_onboarding.v1.library.Attention.since:type_name -> google.protobuf.Timestamp
+	79,  // 26: vrooli.vrooli_onboarding.v1.library.Part.observed_at:type_name -> google.protobuf.Timestamp
+	79,  // 27: vrooli.vrooli_onboarding.v1.library.Memory.measured_at:type_name -> google.protobuf.Timestamp
+	79,  // 28: vrooli.vrooli_onboarding.v1.library.Attention.since:type_name -> google.protobuf.Timestamp
 	30,  // 29: vrooli.vrooli_onboarding.v1.library.Attention.actions:type_name -> vrooli.vrooli_onboarding.v1.library.AttentionAction
 	47,  // 30: vrooli.vrooli_onboarding.v1.library.AttentionAction.wish:type_name -> vrooli.vrooli_onboarding.v1.library.Wish
 	28,  // 31: vrooli.vrooli_onboarding.v1.library.GetOverviewResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
@@ -6889,7 +6985,7 @@ var file_vrooli_onboarding_v1_library_library_proto_depIdxs = []int32{
 	27,  // 34: vrooli.vrooli_onboarding.v1.library.GetOverviewResponse.memory:type_name -> vrooli.vrooli_onboarding.v1.library.Memory
 	21,  // 35: vrooli.vrooli_onboarding.v1.library.GetOverviewResponse.rooms:type_name -> vrooli.vrooli_onboarding.v1.library.App
 	24,  // 36: vrooli.vrooli_onboarding.v1.library.GetOverviewResponse.parts:type_name -> vrooli.vrooli_onboarding.v1.library.Part
-	78,  // 37: vrooli.vrooli_onboarding.v1.library.GetOverviewResponse.seen_at:type_name -> google.protobuf.Timestamp
+	79,  // 37: vrooli.vrooli_onboarding.v1.library.GetOverviewResponse.seen_at:type_name -> google.protobuf.Timestamp
 	33,  // 38: vrooli.vrooli_onboarding.v1.library.GetOverviewResponse.installation:type_name -> vrooli.vrooli_onboarding.v1.library.InstallationRoots
 	3,   // 39: vrooli.vrooli_onboarding.v1.library.ListAppsRequest.shelves:type_name -> vrooli.vrooli_onboarding.v1.library.Shelf
 	28,  // 40: vrooli.vrooli_onboarding.v1.library.ListAppsResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
@@ -6897,9 +6993,9 @@ var file_vrooli_onboarding_v1_library_library_proto_depIdxs = []int32{
 	26,  // 42: vrooli.vrooli_onboarding.v1.library.ListAppsResponse.kinds:type_name -> vrooli.vrooli_onboarding.v1.library.KindInfo
 	37,  // 43: vrooli.vrooli_onboarding.v1.library.ListAppsResponse.site:type_name -> vrooli.vrooli_onboarding.v1.library.SiteStatus
 	36,  // 44: vrooli.vrooli_onboarding.v1.library.ListAppsResponse.unreadable:type_name -> vrooli.vrooli_onboarding.v1.library.Unreadable
-	65,  // 45: vrooli.vrooli_onboarding.v1.library.ListAppsResponse.kept_apps:type_name -> vrooli.vrooli_onboarding.v1.library.KeptApp
-	78,  // 46: vrooli.vrooli_onboarding.v1.library.SiteStatus.listed_at:type_name -> google.protobuf.Timestamp
-	78,  // 47: vrooli.vrooli_onboarding.v1.library.SiteStatus.tried_at:type_name -> google.protobuf.Timestamp
+	66,  // 45: vrooli.vrooli_onboarding.v1.library.ListAppsResponse.kept_apps:type_name -> vrooli.vrooli_onboarding.v1.library.KeptApp
+	79,  // 46: vrooli.vrooli_onboarding.v1.library.SiteStatus.listed_at:type_name -> google.protobuf.Timestamp
+	79,  // 47: vrooli.vrooli_onboarding.v1.library.SiteStatus.tried_at:type_name -> google.protobuf.Timestamp
 	28,  // 48: vrooli.vrooli_onboarding.v1.library.GetAppResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
 	23,  // 49: vrooli.vrooli_onboarding.v1.library.GetAppResponse.detail:type_name -> vrooli.vrooli_onboarding.v1.library.AppDetail
 	28,  // 50: vrooli.vrooli_onboarding.v1.library.ListPartsResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
@@ -6911,77 +7007,79 @@ var file_vrooli_onboarding_v1_library_library_proto_depIdxs = []int32{
 	28,  // 56: vrooli.vrooli_onboarding.v1.library.AwaitChangeResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
 	28,  // 57: vrooli.vrooli_onboarding.v1.library.OpenAppResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
 	2,   // 58: vrooli.vrooli_onboarding.v1.library.OpenAppResponse.state:type_name -> vrooli.vrooli_onboarding.v1.library.AppState
-	48,  // 59: vrooli.vrooli_onboarding.v1.library.Wish.set_mode:type_name -> vrooli.vrooli_onboarding.v1.library.SetMode
-	49,  // 60: vrooli.vrooli_onboarding.v1.library.Wish.add_app:type_name -> vrooli.vrooli_onboarding.v1.library.AddApp
-	51,  // 61: vrooli.vrooli_onboarding.v1.library.Wish.remove_app:type_name -> vrooli.vrooli_onboarding.v1.library.RemoveApp
-	52,  // 62: vrooli.vrooli_onboarding.v1.library.Wish.set_part:type_name -> vrooli.vrooli_onboarding.v1.library.SetPart
-	53,  // 63: vrooli.vrooli_onboarding.v1.library.Wish.update_app:type_name -> vrooli.vrooli_onboarding.v1.library.UpdateApp
-	54,  // 64: vrooli.vrooli_onboarding.v1.library.Wish.go_back:type_name -> vrooli.vrooli_onboarding.v1.library.GoBack
-	55,  // 65: vrooli.vrooli_onboarding.v1.library.Wish.restart_app:type_name -> vrooli.vrooli_onboarding.v1.library.RestartApp
-	56,  // 66: vrooli.vrooli_onboarding.v1.library.Wish.set_room:type_name -> vrooli.vrooli_onboarding.v1.library.SetRoom
-	60,  // 67: vrooli.vrooli_onboarding.v1.library.Wish.set_rule:type_name -> vrooli.vrooli_onboarding.v1.library.SetRule
-	57,  // 68: vrooli.vrooli_onboarding.v1.library.Wish.keep_mine:type_name -> vrooli.vrooli_onboarding.v1.library.KeepMine
-	58,  // 69: vrooli.vrooli_onboarding.v1.library.Wish.tidy_house:type_name -> vrooli.vrooli_onboarding.v1.library.TidyHouse
-	59,  // 70: vrooli.vrooli_onboarding.v1.library.Wish.remove_part:type_name -> vrooli.vrooli_onboarding.v1.library.RemovePart
-	50,  // 71: vrooli.vrooli_onboarding.v1.library.Wish.clear_mode:type_name -> vrooli.vrooli_onboarding.v1.library.ClearMode
-	1,   // 72: vrooli.vrooli_onboarding.v1.library.SetMode.mode:type_name -> vrooli.vrooli_onboarding.v1.library.Mode
-	1,   // 73: vrooli.vrooli_onboarding.v1.library.AddApp.mode:type_name -> vrooli.vrooli_onboarding.v1.library.Mode
-	8,   // 74: vrooli.vrooli_onboarding.v1.library.Change.kind:type_name -> vrooli.vrooli_onboarding.v1.library.ChangeKind
-	63,  // 75: vrooli.vrooli_onboarding.v1.library.Change.data:type_name -> vrooli.vrooli_onboarding.v1.library.AppData
-	66,  // 76: vrooli.vrooli_onboarding.v1.library.Change.kept_releases:type_name -> vrooli.vrooli_onboarding.v1.library.KeptRelease
-	62,  // 77: vrooli.vrooli_onboarding.v1.library.Change.space:type_name -> vrooli.vrooli_onboarding.v1.library.VolumeCost
-	0,   // 78: vrooli.vrooli_onboarding.v1.library.Change.source_kind:type_name -> vrooli.vrooli_onboarding.v1.library.PackageSourceKind
-	64,  // 79: vrooli.vrooli_onboarding.v1.library.AppData.copies:type_name -> vrooli.vrooli_onboarding.v1.library.KeptData
-	78,  // 80: vrooli.vrooli_onboarding.v1.library.KeptData.kept_at:type_name -> google.protobuf.Timestamp
-	9,   // 81: vrooli.vrooli_onboarding.v1.library.KeptData.why:type_name -> vrooli.vrooli_onboarding.v1.library.KeptWhy
-	78,  // 82: vrooli.vrooli_onboarding.v1.library.KeptRelease.kept_at:type_name -> google.protobuf.Timestamp
-	47,  // 83: vrooli.vrooli_onboarding.v1.library.PlanChangeRequest.wishes:type_name -> vrooli.vrooli_onboarding.v1.library.Wish
-	28,  // 84: vrooli.vrooli_onboarding.v1.library.PlanChangeResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	78,  // 85: vrooli.vrooli_onboarding.v1.library.PlanChangeResponse.expires_at:type_name -> google.protobuf.Timestamp
-	61,  // 86: vrooli.vrooli_onboarding.v1.library.PlanChangeResponse.changes:type_name -> vrooli.vrooli_onboarding.v1.library.Change
-	69,  // 87: vrooli.vrooli_onboarding.v1.library.PlanChangeResponse.lifts:type_name -> vrooli.vrooli_onboarding.v1.library.Lift
-	62,  // 88: vrooli.vrooli_onboarding.v1.library.PlanChangeResponse.blocked_space:type_name -> vrooli.vrooli_onboarding.v1.library.VolumeCost
-	10,  // 89: vrooli.vrooli_onboarding.v1.library.Lift.kind:type_name -> vrooli.vrooli_onboarding.v1.library.LiftKind
-	28,  // 90: vrooli.vrooli_onboarding.v1.library.ApplyChangeResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	61,  // 91: vrooli.vrooli_onboarding.v1.library.Step.change:type_name -> vrooli.vrooli_onboarding.v1.library.Change
-	11,  // 92: vrooli.vrooli_onboarding.v1.library.Step.state:type_name -> vrooli.vrooli_onboarding.v1.library.StepState
-	28,  // 93: vrooli.vrooli_onboarding.v1.library.GetChangeResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	72,  // 94: vrooli.vrooli_onboarding.v1.library.GetChangeResponse.steps:type_name -> vrooli.vrooli_onboarding.v1.library.Step
-	78,  // 95: vrooli.vrooli_onboarding.v1.library.GetChangeResponse.started_at:type_name -> google.protobuf.Timestamp
-	78,  // 96: vrooli.vrooli_onboarding.v1.library.GetChangeResponse.finished_at:type_name -> google.protobuf.Timestamp
-	47,  // 97: vrooli.vrooli_onboarding.v1.library.GetChangeResponse.undo:type_name -> vrooli.vrooli_onboarding.v1.library.Wish
-	78,  // 98: vrooli.vrooli_onboarding.v1.library.Past.at:type_name -> google.protobuf.Timestamp
-	28,  // 99: vrooli.vrooli_onboarding.v1.library.ListChangesResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	76,  // 100: vrooli.vrooli_onboarding.v1.library.ListChangesResponse.changes:type_name -> vrooli.vrooli_onboarding.v1.library.Past
-	31,  // 101: vrooli.vrooli_onboarding.v1.library.LibraryService.GetOverview:input_type -> vrooli.vrooli_onboarding.v1.library.GetOverviewRequest
-	34,  // 102: vrooli.vrooli_onboarding.v1.library.LibraryService.ListApps:input_type -> vrooli.vrooli_onboarding.v1.library.ListAppsRequest
-	38,  // 103: vrooli.vrooli_onboarding.v1.library.LibraryService.GetApp:input_type -> vrooli.vrooli_onboarding.v1.library.GetAppRequest
-	40,  // 104: vrooli.vrooli_onboarding.v1.library.LibraryService.ListParts:input_type -> vrooli.vrooli_onboarding.v1.library.ListPartsRequest
-	43,  // 105: vrooli.vrooli_onboarding.v1.library.LibraryService.AwaitChange:input_type -> vrooli.vrooli_onboarding.v1.library.AwaitChangeRequest
-	45,  // 106: vrooli.vrooli_onboarding.v1.library.LibraryService.OpenApp:input_type -> vrooli.vrooli_onboarding.v1.library.OpenAppRequest
-	67,  // 107: vrooli.vrooli_onboarding.v1.library.LibraryService.PlanChange:input_type -> vrooli.vrooli_onboarding.v1.library.PlanChangeRequest
-	70,  // 108: vrooli.vrooli_onboarding.v1.library.LibraryService.ApplyChange:input_type -> vrooli.vrooli_onboarding.v1.library.ApplyChangeRequest
-	73,  // 109: vrooli.vrooli_onboarding.v1.library.LibraryService.GetChange:input_type -> vrooli.vrooli_onboarding.v1.library.GetChangeRequest
-	75,  // 110: vrooli.vrooli_onboarding.v1.library.LibraryService.ListChanges:input_type -> vrooli.vrooli_onboarding.v1.library.ListChangesRequest
-	12,  // 111: vrooli.vrooli_onboarding.v1.library.LibraryService.InspectPackageSource:input_type -> vrooli.vrooli_onboarding.v1.library.InspectPackageSourceRequest
-	15,  // 112: vrooli.vrooli_onboarding.v1.library.LibraryService.GetPackageProvenance:input_type -> vrooli.vrooli_onboarding.v1.library.GetPackageProvenanceRequest
-	32,  // 113: vrooli.vrooli_onboarding.v1.library.LibraryService.GetOverview:output_type -> vrooli.vrooli_onboarding.v1.library.GetOverviewResponse
-	35,  // 114: vrooli.vrooli_onboarding.v1.library.LibraryService.ListApps:output_type -> vrooli.vrooli_onboarding.v1.library.ListAppsResponse
-	39,  // 115: vrooli.vrooli_onboarding.v1.library.LibraryService.GetApp:output_type -> vrooli.vrooli_onboarding.v1.library.GetAppResponse
-	41,  // 116: vrooli.vrooli_onboarding.v1.library.LibraryService.ListParts:output_type -> vrooli.vrooli_onboarding.v1.library.ListPartsResponse
-	44,  // 117: vrooli.vrooli_onboarding.v1.library.LibraryService.AwaitChange:output_type -> vrooli.vrooli_onboarding.v1.library.AwaitChangeResponse
-	46,  // 118: vrooli.vrooli_onboarding.v1.library.LibraryService.OpenApp:output_type -> vrooli.vrooli_onboarding.v1.library.OpenAppResponse
-	68,  // 119: vrooli.vrooli_onboarding.v1.library.LibraryService.PlanChange:output_type -> vrooli.vrooli_onboarding.v1.library.PlanChangeResponse
-	71,  // 120: vrooli.vrooli_onboarding.v1.library.LibraryService.ApplyChange:output_type -> vrooli.vrooli_onboarding.v1.library.ApplyChangeResponse
-	74,  // 121: vrooli.vrooli_onboarding.v1.library.LibraryService.GetChange:output_type -> vrooli.vrooli_onboarding.v1.library.GetChangeResponse
-	77,  // 122: vrooli.vrooli_onboarding.v1.library.LibraryService.ListChanges:output_type -> vrooli.vrooli_onboarding.v1.library.ListChangesResponse
-	13,  // 123: vrooli.vrooli_onboarding.v1.library.LibraryService.InspectPackageSource:output_type -> vrooli.vrooli_onboarding.v1.library.InspectPackageSourceResponse
-	16,  // 124: vrooli.vrooli_onboarding.v1.library.LibraryService.GetPackageProvenance:output_type -> vrooli.vrooli_onboarding.v1.library.GetPackageProvenanceResponse
-	113, // [113:125] is the sub-list for method output_type
-	101, // [101:113] is the sub-list for method input_type
-	101, // [101:101] is the sub-list for extension type_name
-	101, // [101:101] is the sub-list for extension extendee
-	0,   // [0:101] is the sub-list for field type_name
+	49,  // 59: vrooli.vrooli_onboarding.v1.library.Wish.set_mode:type_name -> vrooli.vrooli_onboarding.v1.library.SetMode
+	50,  // 60: vrooli.vrooli_onboarding.v1.library.Wish.add_app:type_name -> vrooli.vrooli_onboarding.v1.library.AddApp
+	52,  // 61: vrooli.vrooli_onboarding.v1.library.Wish.remove_app:type_name -> vrooli.vrooli_onboarding.v1.library.RemoveApp
+	53,  // 62: vrooli.vrooli_onboarding.v1.library.Wish.set_part:type_name -> vrooli.vrooli_onboarding.v1.library.SetPart
+	54,  // 63: vrooli.vrooli_onboarding.v1.library.Wish.update_app:type_name -> vrooli.vrooli_onboarding.v1.library.UpdateApp
+	55,  // 64: vrooli.vrooli_onboarding.v1.library.Wish.go_back:type_name -> vrooli.vrooli_onboarding.v1.library.GoBack
+	56,  // 65: vrooli.vrooli_onboarding.v1.library.Wish.restart_app:type_name -> vrooli.vrooli_onboarding.v1.library.RestartApp
+	57,  // 66: vrooli.vrooli_onboarding.v1.library.Wish.set_room:type_name -> vrooli.vrooli_onboarding.v1.library.SetRoom
+	61,  // 67: vrooli.vrooli_onboarding.v1.library.Wish.set_rule:type_name -> vrooli.vrooli_onboarding.v1.library.SetRule
+	58,  // 68: vrooli.vrooli_onboarding.v1.library.Wish.keep_mine:type_name -> vrooli.vrooli_onboarding.v1.library.KeepMine
+	59,  // 69: vrooli.vrooli_onboarding.v1.library.Wish.tidy_house:type_name -> vrooli.vrooli_onboarding.v1.library.TidyHouse
+	60,  // 70: vrooli.vrooli_onboarding.v1.library.Wish.remove_part:type_name -> vrooli.vrooli_onboarding.v1.library.RemovePart
+	51,  // 71: vrooli.vrooli_onboarding.v1.library.Wish.clear_mode:type_name -> vrooli.vrooli_onboarding.v1.library.ClearMode
+	48,  // 72: vrooli.vrooli_onboarding.v1.library.Wish.reset_app:type_name -> vrooli.vrooli_onboarding.v1.library.ResetApp
+	1,   // 73: vrooli.vrooli_onboarding.v1.library.SetMode.mode:type_name -> vrooli.vrooli_onboarding.v1.library.Mode
+	1,   // 74: vrooli.vrooli_onboarding.v1.library.AddApp.mode:type_name -> vrooli.vrooli_onboarding.v1.library.Mode
+	8,   // 75: vrooli.vrooli_onboarding.v1.library.Change.kind:type_name -> vrooli.vrooli_onboarding.v1.library.ChangeKind
+	64,  // 76: vrooli.vrooli_onboarding.v1.library.Change.data:type_name -> vrooli.vrooli_onboarding.v1.library.AppData
+	67,  // 77: vrooli.vrooli_onboarding.v1.library.Change.kept_releases:type_name -> vrooli.vrooli_onboarding.v1.library.KeptRelease
+	63,  // 78: vrooli.vrooli_onboarding.v1.library.Change.space:type_name -> vrooli.vrooli_onboarding.v1.library.VolumeCost
+	0,   // 79: vrooli.vrooli_onboarding.v1.library.Change.source_kind:type_name -> vrooli.vrooli_onboarding.v1.library.PackageSourceKind
+	65,  // 80: vrooli.vrooli_onboarding.v1.library.AppData.copies:type_name -> vrooli.vrooli_onboarding.v1.library.KeptData
+	79,  // 81: vrooli.vrooli_onboarding.v1.library.KeptData.kept_at:type_name -> google.protobuf.Timestamp
+	9,   // 82: vrooli.vrooli_onboarding.v1.library.KeptData.why:type_name -> vrooli.vrooli_onboarding.v1.library.KeptWhy
+	79,  // 83: vrooli.vrooli_onboarding.v1.library.KeptRelease.kept_at:type_name -> google.protobuf.Timestamp
+	47,  // 84: vrooli.vrooli_onboarding.v1.library.PlanChangeRequest.wishes:type_name -> vrooli.vrooli_onboarding.v1.library.Wish
+	70,  // 85: vrooli.vrooli_onboarding.v1.library.PlanChangeRequest.lifts:type_name -> vrooli.vrooli_onboarding.v1.library.Lift
+	28,  // 86: vrooli.vrooli_onboarding.v1.library.PlanChangeResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	79,  // 87: vrooli.vrooli_onboarding.v1.library.PlanChangeResponse.expires_at:type_name -> google.protobuf.Timestamp
+	62,  // 88: vrooli.vrooli_onboarding.v1.library.PlanChangeResponse.changes:type_name -> vrooli.vrooli_onboarding.v1.library.Change
+	70,  // 89: vrooli.vrooli_onboarding.v1.library.PlanChangeResponse.lifts:type_name -> vrooli.vrooli_onboarding.v1.library.Lift
+	63,  // 90: vrooli.vrooli_onboarding.v1.library.PlanChangeResponse.blocked_space:type_name -> vrooli.vrooli_onboarding.v1.library.VolumeCost
+	10,  // 91: vrooli.vrooli_onboarding.v1.library.Lift.kind:type_name -> vrooli.vrooli_onboarding.v1.library.LiftKind
+	28,  // 92: vrooli.vrooli_onboarding.v1.library.ApplyChangeResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	62,  // 93: vrooli.vrooli_onboarding.v1.library.Step.change:type_name -> vrooli.vrooli_onboarding.v1.library.Change
+	11,  // 94: vrooli.vrooli_onboarding.v1.library.Step.state:type_name -> vrooli.vrooli_onboarding.v1.library.StepState
+	28,  // 95: vrooli.vrooli_onboarding.v1.library.GetChangeResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	73,  // 96: vrooli.vrooli_onboarding.v1.library.GetChangeResponse.steps:type_name -> vrooli.vrooli_onboarding.v1.library.Step
+	79,  // 97: vrooli.vrooli_onboarding.v1.library.GetChangeResponse.started_at:type_name -> google.protobuf.Timestamp
+	79,  // 98: vrooli.vrooli_onboarding.v1.library.GetChangeResponse.finished_at:type_name -> google.protobuf.Timestamp
+	47,  // 99: vrooli.vrooli_onboarding.v1.library.GetChangeResponse.undo:type_name -> vrooli.vrooli_onboarding.v1.library.Wish
+	79,  // 100: vrooli.vrooli_onboarding.v1.library.Past.at:type_name -> google.protobuf.Timestamp
+	28,  // 101: vrooli.vrooli_onboarding.v1.library.ListChangesResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	77,  // 102: vrooli.vrooli_onboarding.v1.library.ListChangesResponse.changes:type_name -> vrooli.vrooli_onboarding.v1.library.Past
+	31,  // 103: vrooli.vrooli_onboarding.v1.library.LibraryService.GetOverview:input_type -> vrooli.vrooli_onboarding.v1.library.GetOverviewRequest
+	34,  // 104: vrooli.vrooli_onboarding.v1.library.LibraryService.ListApps:input_type -> vrooli.vrooli_onboarding.v1.library.ListAppsRequest
+	38,  // 105: vrooli.vrooli_onboarding.v1.library.LibraryService.GetApp:input_type -> vrooli.vrooli_onboarding.v1.library.GetAppRequest
+	40,  // 106: vrooli.vrooli_onboarding.v1.library.LibraryService.ListParts:input_type -> vrooli.vrooli_onboarding.v1.library.ListPartsRequest
+	43,  // 107: vrooli.vrooli_onboarding.v1.library.LibraryService.AwaitChange:input_type -> vrooli.vrooli_onboarding.v1.library.AwaitChangeRequest
+	45,  // 108: vrooli.vrooli_onboarding.v1.library.LibraryService.OpenApp:input_type -> vrooli.vrooli_onboarding.v1.library.OpenAppRequest
+	68,  // 109: vrooli.vrooli_onboarding.v1.library.LibraryService.PlanChange:input_type -> vrooli.vrooli_onboarding.v1.library.PlanChangeRequest
+	71,  // 110: vrooli.vrooli_onboarding.v1.library.LibraryService.ApplyChange:input_type -> vrooli.vrooli_onboarding.v1.library.ApplyChangeRequest
+	74,  // 111: vrooli.vrooli_onboarding.v1.library.LibraryService.GetChange:input_type -> vrooli.vrooli_onboarding.v1.library.GetChangeRequest
+	76,  // 112: vrooli.vrooli_onboarding.v1.library.LibraryService.ListChanges:input_type -> vrooli.vrooli_onboarding.v1.library.ListChangesRequest
+	12,  // 113: vrooli.vrooli_onboarding.v1.library.LibraryService.InspectPackageSource:input_type -> vrooli.vrooli_onboarding.v1.library.InspectPackageSourceRequest
+	15,  // 114: vrooli.vrooli_onboarding.v1.library.LibraryService.GetPackageProvenance:input_type -> vrooli.vrooli_onboarding.v1.library.GetPackageProvenanceRequest
+	32,  // 115: vrooli.vrooli_onboarding.v1.library.LibraryService.GetOverview:output_type -> vrooli.vrooli_onboarding.v1.library.GetOverviewResponse
+	35,  // 116: vrooli.vrooli_onboarding.v1.library.LibraryService.ListApps:output_type -> vrooli.vrooli_onboarding.v1.library.ListAppsResponse
+	39,  // 117: vrooli.vrooli_onboarding.v1.library.LibraryService.GetApp:output_type -> vrooli.vrooli_onboarding.v1.library.GetAppResponse
+	41,  // 118: vrooli.vrooli_onboarding.v1.library.LibraryService.ListParts:output_type -> vrooli.vrooli_onboarding.v1.library.ListPartsResponse
+	44,  // 119: vrooli.vrooli_onboarding.v1.library.LibraryService.AwaitChange:output_type -> vrooli.vrooli_onboarding.v1.library.AwaitChangeResponse
+	46,  // 120: vrooli.vrooli_onboarding.v1.library.LibraryService.OpenApp:output_type -> vrooli.vrooli_onboarding.v1.library.OpenAppResponse
+	69,  // 121: vrooli.vrooli_onboarding.v1.library.LibraryService.PlanChange:output_type -> vrooli.vrooli_onboarding.v1.library.PlanChangeResponse
+	72,  // 122: vrooli.vrooli_onboarding.v1.library.LibraryService.ApplyChange:output_type -> vrooli.vrooli_onboarding.v1.library.ApplyChangeResponse
+	75,  // 123: vrooli.vrooli_onboarding.v1.library.LibraryService.GetChange:output_type -> vrooli.vrooli_onboarding.v1.library.GetChangeResponse
+	78,  // 124: vrooli.vrooli_onboarding.v1.library.LibraryService.ListChanges:output_type -> vrooli.vrooli_onboarding.v1.library.ListChangesResponse
+	13,  // 125: vrooli.vrooli_onboarding.v1.library.LibraryService.InspectPackageSource:output_type -> vrooli.vrooli_onboarding.v1.library.InspectPackageSourceResponse
+	16,  // 126: vrooli.vrooli_onboarding.v1.library.LibraryService.GetPackageProvenance:output_type -> vrooli.vrooli_onboarding.v1.library.GetPackageProvenanceResponse
+	115, // [115:127] is the sub-list for method output_type
+	103, // [103:115] is the sub-list for method input_type
+	103, // [103:103] is the sub-list for extension type_name
+	103, // [103:103] is the sub-list for extension extendee
+	0,   // [0:103] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_onboarding_v1_library_library_proto_init() }
@@ -7011,17 +7109,18 @@ func file_vrooli_onboarding_v1_library_library_proto_init() {
 		(*Wish_TidyHouse)(nil),
 		(*Wish_RemovePart)(nil),
 		(*Wish_ClearMode)(nil),
+		(*Wish_ResetApp)(nil),
 	}
-	file_vrooli_onboarding_v1_library_library_proto_msgTypes[37].OneofWrappers = []any{}
-	file_vrooli_onboarding_v1_library_library_proto_msgTypes[49].OneofWrappers = []any{}
-	file_vrooli_onboarding_v1_library_library_proto_msgTypes[53].OneofWrappers = []any{}
+	file_vrooli_onboarding_v1_library_library_proto_msgTypes[38].OneofWrappers = []any{}
+	file_vrooli_onboarding_v1_library_library_proto_msgTypes[50].OneofWrappers = []any{}
+	file_vrooli_onboarding_v1_library_library_proto_msgTypes[54].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_onboarding_v1_library_library_proto_rawDesc), len(file_vrooli_onboarding_v1_library_library_proto_rawDesc)),
 			NumEnums:      12,
-			NumMessages:   66,
+			NumMessages:   67,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

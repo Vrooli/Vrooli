@@ -65,11 +65,11 @@ and computed no speaker embeddings.
   temporary smoke profile was then deleted with HTTP 200.
 - The report JSON (clip ids, digests, per-clip voiced durations, and aggregate
   counts) is retained at
-  `/home/matthalloran8/.vrooli/plan-artifacts/audio-tools-portable-voice-development/data/hey-lemon-nonspeech-diagnostic/vad-silero-threshold-sweep-20261206.json`
+  `/home/operator/.vrooli/plan-artifacts/audio-tools-portable-voice-development/data/hey-lemon-nonspeech-diagnostic/vad-silero-threshold-sweep-20261206.json`
   with SHA-256 `221a71a32e61b02d11acc3d99283cd824c33d9686901e6ce51a29b9e54288172`.
 - The exact post-install resource status, `/v1/info`, endpoint smoke responses,
   and both candidate receipts are retained at
-  `/home/matthalloran8/.vrooli/plan-artifacts/audio-tools-portable-voice-development/data/hey-lemon-nonspeech-diagnostic/vad-silero-runtime-and-enrollment-20261206.json`
+  `/home/operator/.vrooli/plan-artifacts/audio-tools-portable-voice-development/data/hey-lemon-nonspeech-diagnostic/vad-silero-runtime-and-enrollment-20261206.json`
   with SHA-256 `067fe36c5a0f008ab913bd5911b3b33b2894a426797ee2be538186c72014dd68`.
 - Prior artifact for recovery: version `2026.12.05-silero-vad-025-info`, digest
   `23f4c111bf1feb25fed158e351c84efa18123477f97abc9404830030f1ea3377`. Restore

@@ -76,6 +76,18 @@ const (
 	ComputersServiceAskToJoinProcedure = "/vrooli.vrooli_onboarding.v1.computers.ComputersService/AskToJoin"
 	// ComputersServiceGetAskProcedure is the fully-qualified name of the ComputersService's GetAsk RPC.
 	ComputersServiceGetAskProcedure = "/vrooli.vrooli_onboarding.v1.computers.ComputersService/GetAsk"
+	// ComputersServiceReviewJoinProcedure is the fully-qualified name of the ComputersService's
+	// ReviewJoin RPC.
+	ComputersServiceReviewJoinProcedure = "/vrooli.vrooli_onboarding.v1.computers.ComputersService/ReviewJoin"
+	// ComputersServiceStartJoinProcedure is the fully-qualified name of the ComputersService's
+	// StartJoin RPC.
+	ComputersServiceStartJoinProcedure = "/vrooli.vrooli_onboarding.v1.computers.ComputersService/StartJoin"
+	// ComputersServiceGetJoinProcedure is the fully-qualified name of the ComputersService's GetJoin
+	// RPC.
+	ComputersServiceGetJoinProcedure = "/vrooli.vrooli_onboarding.v1.computers.ComputersService/GetJoin"
+	// ComputersServiceCancelJoinProcedure is the fully-qualified name of the ComputersService's
+	// CancelJoin RPC.
+	ComputersServiceCancelJoinProcedure = "/vrooli.vrooli_onboarding.v1.computers.ComputersService/CancelJoin"
 	// ComputersServiceAskForMoreProcedure is the fully-qualified name of the ComputersService's
 	// AskForMore RPC.
 	ComputersServiceAskForMoreProcedure = "/vrooli.vrooli_onboarding.v1.computers.ComputersService/AskForMore"
@@ -133,6 +145,13 @@ type ComputersServiceClient interface {
 	ListNearby(context.Context, *connect.Request[computers.ListNearbyRequest]) (*connect.Response[computers.ListNearbyResponse], error)
 	AskToJoin(context.Context, *connect.Request[computers.AskToJoinRequest]) (*connect.Response[computers.AskToJoinResponse], error)
 	GetAsk(context.Context, *connect.Request[computers.GetAskRequest]) (*connect.Response[computers.GetAskResponse], error)
+	// Joining from an invitation uses explicit typed details delivered by the
+	// issuing screen, never command text. Review checks them and the local
+	// Bridge agent before any request is made.
+	ReviewJoin(context.Context, *connect.Request[computers.ReviewJoinRequest]) (*connect.Response[computers.ReviewJoinResponse], error)
+	StartJoin(context.Context, *connect.Request[computers.StartJoinRequest]) (*connect.Response[computers.StartJoinResponse], error)
+	GetJoin(context.Context, *connect.Request[computers.GetJoinRequest]) (*connect.Response[computers.GetJoinResponse], error)
+	CancelJoin(context.Context, *connect.Request[computers.CancelJoinRequest]) (*connect.Response[computers.CancelJoinResponse], error)
 	// AskForMore asks a person at the other computer for a higher level.
 	AskForMore(context.Context, *connect.Request[computers.AskForMoreRequest]) (*connect.Response[computers.AskForMoreResponse], error)
 	// SetLevel limits what may be done there from here, or lifts such a limit, at
@@ -250,6 +269,30 @@ func NewComputersServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(computersServiceMethods.ByName("GetAsk")),
 			connect.WithClientOptions(opts...),
 		),
+		reviewJoin: connect.NewClient[computers.ReviewJoinRequest, computers.ReviewJoinResponse](
+			httpClient,
+			baseURL+ComputersServiceReviewJoinProcedure,
+			connect.WithSchema(computersServiceMethods.ByName("ReviewJoin")),
+			connect.WithClientOptions(opts...),
+		),
+		startJoin: connect.NewClient[computers.StartJoinRequest, computers.StartJoinResponse](
+			httpClient,
+			baseURL+ComputersServiceStartJoinProcedure,
+			connect.WithSchema(computersServiceMethods.ByName("StartJoin")),
+			connect.WithClientOptions(opts...),
+		),
+		getJoin: connect.NewClient[computers.GetJoinRequest, computers.GetJoinResponse](
+			httpClient,
+			baseURL+ComputersServiceGetJoinProcedure,
+			connect.WithSchema(computersServiceMethods.ByName("GetJoin")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelJoin: connect.NewClient[computers.CancelJoinRequest, computers.CancelJoinResponse](
+			httpClient,
+			baseURL+ComputersServiceCancelJoinProcedure,
+			connect.WithSchema(computersServiceMethods.ByName("CancelJoin")),
+			connect.WithClientOptions(opts...),
+		),
 		askForMore: connect.NewClient[computers.AskForMoreRequest, computers.AskForMoreResponse](
 			httpClient,
 			baseURL+ComputersServiceAskForMoreProcedure,
@@ -323,6 +366,10 @@ type computersServiceClient struct {
 	listNearby      *connect.Client[computers.ListNearbyRequest, computers.ListNearbyResponse]
 	askToJoin       *connect.Client[computers.AskToJoinRequest, computers.AskToJoinResponse]
 	getAsk          *connect.Client[computers.GetAskRequest, computers.GetAskResponse]
+	reviewJoin      *connect.Client[computers.ReviewJoinRequest, computers.ReviewJoinResponse]
+	startJoin       *connect.Client[computers.StartJoinRequest, computers.StartJoinResponse]
+	getJoin         *connect.Client[computers.GetJoinRequest, computers.GetJoinResponse]
+	cancelJoin      *connect.Client[computers.CancelJoinRequest, computers.CancelJoinResponse]
 	askForMore      *connect.Client[computers.AskForMoreRequest, computers.AskForMoreResponse]
 	setLevel        *connect.Client[computers.SetLevelRequest, computers.SetLevelResponse]
 	restartComputer *connect.Client[computers.RestartComputerRequest, computers.RestartComputerResponse]
@@ -404,6 +451,26 @@ func (c *computersServiceClient) GetAsk(ctx context.Context, req *connect.Reques
 	return c.getAsk.CallUnary(ctx, req)
 }
 
+// ReviewJoin calls vrooli.vrooli_onboarding.v1.computers.ComputersService.ReviewJoin.
+func (c *computersServiceClient) ReviewJoin(ctx context.Context, req *connect.Request[computers.ReviewJoinRequest]) (*connect.Response[computers.ReviewJoinResponse], error) {
+	return c.reviewJoin.CallUnary(ctx, req)
+}
+
+// StartJoin calls vrooli.vrooli_onboarding.v1.computers.ComputersService.StartJoin.
+func (c *computersServiceClient) StartJoin(ctx context.Context, req *connect.Request[computers.StartJoinRequest]) (*connect.Response[computers.StartJoinResponse], error) {
+	return c.startJoin.CallUnary(ctx, req)
+}
+
+// GetJoin calls vrooli.vrooli_onboarding.v1.computers.ComputersService.GetJoin.
+func (c *computersServiceClient) GetJoin(ctx context.Context, req *connect.Request[computers.GetJoinRequest]) (*connect.Response[computers.GetJoinResponse], error) {
+	return c.getJoin.CallUnary(ctx, req)
+}
+
+// CancelJoin calls vrooli.vrooli_onboarding.v1.computers.ComputersService.CancelJoin.
+func (c *computersServiceClient) CancelJoin(ctx context.Context, req *connect.Request[computers.CancelJoinRequest]) (*connect.Response[computers.CancelJoinResponse], error) {
+	return c.cancelJoin.CallUnary(ctx, req)
+}
+
 // AskForMore calls vrooli.vrooli_onboarding.v1.computers.ComputersService.AskForMore.
 func (c *computersServiceClient) AskForMore(ctx context.Context, req *connect.Request[computers.AskForMoreRequest]) (*connect.Response[computers.AskForMoreResponse], error) {
 	return c.askForMore.CallUnary(ctx, req)
@@ -469,6 +536,13 @@ type ComputersServiceHandler interface {
 	ListNearby(context.Context, *connect.Request[computers.ListNearbyRequest]) (*connect.Response[computers.ListNearbyResponse], error)
 	AskToJoin(context.Context, *connect.Request[computers.AskToJoinRequest]) (*connect.Response[computers.AskToJoinResponse], error)
 	GetAsk(context.Context, *connect.Request[computers.GetAskRequest]) (*connect.Response[computers.GetAskResponse], error)
+	// Joining from an invitation uses explicit typed details delivered by the
+	// issuing screen, never command text. Review checks them and the local
+	// Bridge agent before any request is made.
+	ReviewJoin(context.Context, *connect.Request[computers.ReviewJoinRequest]) (*connect.Response[computers.ReviewJoinResponse], error)
+	StartJoin(context.Context, *connect.Request[computers.StartJoinRequest]) (*connect.Response[computers.StartJoinResponse], error)
+	GetJoin(context.Context, *connect.Request[computers.GetJoinRequest]) (*connect.Response[computers.GetJoinResponse], error)
+	CancelJoin(context.Context, *connect.Request[computers.CancelJoinRequest]) (*connect.Response[computers.CancelJoinResponse], error)
 	// AskForMore asks a person at the other computer for a higher level.
 	AskForMore(context.Context, *connect.Request[computers.AskForMoreRequest]) (*connect.Response[computers.AskForMoreResponse], error)
 	// SetLevel limits what may be done there from here, or lifts such a limit, at
@@ -581,6 +655,30 @@ func NewComputersServiceHandler(svc ComputersServiceHandler, opts ...connect.Han
 		connect.WithSchema(computersServiceMethods.ByName("GetAsk")),
 		connect.WithHandlerOptions(opts...),
 	)
+	computersServiceReviewJoinHandler := connect.NewUnaryHandler(
+		ComputersServiceReviewJoinProcedure,
+		svc.ReviewJoin,
+		connect.WithSchema(computersServiceMethods.ByName("ReviewJoin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	computersServiceStartJoinHandler := connect.NewUnaryHandler(
+		ComputersServiceStartJoinProcedure,
+		svc.StartJoin,
+		connect.WithSchema(computersServiceMethods.ByName("StartJoin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	computersServiceGetJoinHandler := connect.NewUnaryHandler(
+		ComputersServiceGetJoinProcedure,
+		svc.GetJoin,
+		connect.WithSchema(computersServiceMethods.ByName("GetJoin")),
+		connect.WithHandlerOptions(opts...),
+	)
+	computersServiceCancelJoinHandler := connect.NewUnaryHandler(
+		ComputersServiceCancelJoinProcedure,
+		svc.CancelJoin,
+		connect.WithSchema(computersServiceMethods.ByName("CancelJoin")),
+		connect.WithHandlerOptions(opts...),
+	)
 	computersServiceAskForMoreHandler := connect.NewUnaryHandler(
 		ComputersServiceAskForMoreProcedure,
 		svc.AskForMore,
@@ -665,6 +763,14 @@ func NewComputersServiceHandler(svc ComputersServiceHandler, opts ...connect.Han
 			computersServiceAskToJoinHandler.ServeHTTP(w, r)
 		case ComputersServiceGetAskProcedure:
 			computersServiceGetAskHandler.ServeHTTP(w, r)
+		case ComputersServiceReviewJoinProcedure:
+			computersServiceReviewJoinHandler.ServeHTTP(w, r)
+		case ComputersServiceStartJoinProcedure:
+			computersServiceStartJoinHandler.ServeHTTP(w, r)
+		case ComputersServiceGetJoinProcedure:
+			computersServiceGetJoinHandler.ServeHTTP(w, r)
+		case ComputersServiceCancelJoinProcedure:
+			computersServiceCancelJoinHandler.ServeHTTP(w, r)
 		case ComputersServiceAskForMoreProcedure:
 			computersServiceAskForMoreHandler.ServeHTTP(w, r)
 		case ComputersServiceSetLevelProcedure:
@@ -746,6 +852,22 @@ func (UnimplementedComputersServiceHandler) AskToJoin(context.Context, *connect.
 
 func (UnimplementedComputersServiceHandler) GetAsk(context.Context, *connect.Request[computers.GetAskRequest]) (*connect.Response[computers.GetAskResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.computers.ComputersService.GetAsk is not implemented"))
+}
+
+func (UnimplementedComputersServiceHandler) ReviewJoin(context.Context, *connect.Request[computers.ReviewJoinRequest]) (*connect.Response[computers.ReviewJoinResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.computers.ComputersService.ReviewJoin is not implemented"))
+}
+
+func (UnimplementedComputersServiceHandler) StartJoin(context.Context, *connect.Request[computers.StartJoinRequest]) (*connect.Response[computers.StartJoinResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.computers.ComputersService.StartJoin is not implemented"))
+}
+
+func (UnimplementedComputersServiceHandler) GetJoin(context.Context, *connect.Request[computers.GetJoinRequest]) (*connect.Response[computers.GetJoinResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.computers.ComputersService.GetJoin is not implemented"))
+}
+
+func (UnimplementedComputersServiceHandler) CancelJoin(context.Context, *connect.Request[computers.CancelJoinRequest]) (*connect.Response[computers.CancelJoinResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.computers.ComputersService.CancelJoin is not implemented"))
 }
 
 func (UnimplementedComputersServiceHandler) AskForMore(context.Context, *connect.Request[computers.AskForMoreRequest]) (*connect.Response[computers.AskForMoreResponse], error) {

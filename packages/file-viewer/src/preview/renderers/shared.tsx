@@ -10,20 +10,51 @@ import type { PreviewModel } from "../types.js";
 import { ViewerCopyButton } from "./ViewerControls.js";
 import { previewTextButtonClass } from "./ArtifactChrome.js";
 
+/**
+ * The single source-gated original-file download target. Directories never
+ * expose it, and a source that withholds the bytes (canDownload false or no
+ * blobHref) gets no link rather than a constructed URL.
+ */
+export function downloadTarget(model: PreviewModel): { href: string; filename: string } | null {
+  if (!model.canDownload || !model.blobHref || model.kind === "directory") return null;
+  return { href: model.blobHref, filename: model.basename };
+}
+
+/** The viewer chrome's one visible original-file download action. */
+export function DownloadOriginalAction({ model, className }: { model: PreviewModel; className?: string }) {
+  const { t } = useFileViewerText();
+  const target = downloadTarget(model);
+  if (!target) return null;
+  const label = t(strings.viewer.downloadOriginalNamed, { name: model.basename });
+  return (
+    <a
+      href={target.href}
+      download={target.filename}
+      data-testid="file-preview-download-original"
+      aria-label={label}
+      title={label}
+      className={cn(previewTextButtonClass, "shrink-0 border-transparent px-2", className)}
+    >
+      <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+    </a>
+  );
+}
+
 export function PreviewActions({ model, text, className, copyPath = true, menu = false }: { model: PreviewModel; text?: PreviewTextContent | null; className?: string; copyPath?: boolean; menu?: boolean }) {
   const { t } = useFileViewerText();
   const linkClass = menu ? "fv-menu-link" : previewTextButtonClass;
+  const download = downloadTarget(model);
   return (
     <div className={cn(menu ? "grid gap-0.5" : "flex flex-wrap items-center gap-2", className)}>
-      {model.blobHref && model.canDownload && (
+      {download && (
         <Link
-          href={model.blobHref}
-          download={model.basename}
+          href={download.href}
+          download={download.filename}
           data-testid="file-preview-download"
           className={linkClass}
         >
-          <Download className="h-3.5 w-3.5" />
-          {t(strings.viewer.download)}
+          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+          {t(strings.viewer.downloadOriginal)}
         </Link>
       )}
       {model.blobHref && (

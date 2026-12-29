@@ -15,7 +15,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file vrooli-onboarding/v1/host/host.proto.
  */
 export const file_vrooli_onboarding_v1_host_host: GenFile = /*@__PURE__*/
-  fileDesc("CiR2cm9vbGktb25ib2FyZGluZy92MS9ob3N0L2hvc3QucHJvdG8SIHZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5ob3N0Ii0KG0xpc3RIb3N0UmVxdWlyZW1lbnRzUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkiwAMKD0hvc3RSZXF1aXJlbWVudBIMCgRuYW1lGAEgASgJEhAKCHJlcXVpcmVkGAIgASgIEg4KBnJlYXNvbhgDIAEoCRINCgVub3RlcxgEIAEoCRITCgtkZXNjcmlwdGlvbhgFIAEoCRIMCgRyaXNrGAYgASgJEhEKCXByaXZpbGVnZRgHIAEoCRIQCghidW5kbGluZxgIIAEoCRIRCglwbGF0Zm9ybXMYCSADKAkSEAoIY29tbWFuZHMYCiADKAkSLgoNY29uZmlnX3NjaGVtYRgLIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSJwoGY29uZmlnGAwgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIOCgZzdGF0dXMYDSABKAkSSwoLZGlzcG9zaXRpb24YDiABKA4yNi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5TYWZlZ3VhcmREaXNwb3NpdGlvbhIOCgZkZXRhaWwYDyABKAkSEwoLcmVtZWRpYXRpb24YECABKAkSEgoKcGxhaW5fbmFtZRgRIAEoCRISCgpwbGFpbl9saW5lGBIgASgJIugBChxMaXN0SG9zdFJlcXVpcmVtZW50c1Jlc3BvbnNlEkAKBXRvb2xzGAEgAygLMjEudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuSG9zdFJlcXVpcmVtZW50EkUKCnNhZmVndWFyZHMYAiADKAsyMS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5Ib3N0UmVxdWlyZW1lbnQSPwoIY29tcHV0ZXIYAyABKAsyLS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5Db21wdXRlciKWAQofUGF0Y2hIb3N0U2FmZWd1YXJkQ29uZmlnUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSHwoOc2FmZWd1YXJkX25hbWUYAiABKAlCB7pIBHICEAESGwoKY29uZmlnX2tleRgDIAEoCUIHukgEcgIQARIlCgV2YWx1ZRgEIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZSIyCiBQYXRjaEhvc3RTYWZlZ3VhcmRDb25maWdSZXNwb25zZRIOCgZzdGF0dXMYASABKAkiSwofU2V0Tm90aWZpY2F0aW9uUmVjaXBpZW50UmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSGAoHc3ViamVjdBgCIAEoCUIHukgEcgIQASIyCiBTZXROb3RpZmljYXRpb25SZWNpcGllbnRSZXNwb25zZRIOCgZzdGF0dXMYASABKAkqzwIKFFNhZmVndWFyZERpc3Bvc2l0aW9uEiUKIVNBRkVHVUFSRF9ESVNQT1NJVElPTl9VTlNQRUNJRklFRBAAEh8KG1NBRkVHVUFSRF9ESVNQT1NJVElPTl9SRUFEWRABEiEKHVNBRkVHVUFSRF9ESVNQT1NJVElPTl9NSVNTSU5HEAISKwonU0FGRUdVQVJEX0RJU1BPU0lUSU9OX1BFUk1JU1NJT05fREVOSUVEEAMSKgomU0FGRUdVQVJEX0RJU1BPU0lUSU9OX0NPTlRFTlRfTUlTTUFUQ0gQBBIiCh5TQUZFR1VBUkRfRElTUE9TSVRJT05fREVGRVJSRUQQBRIlCiFTQUZFR1VBUkRfRElTUE9TSVRJT05fVU5TVVBQT1JURUQQBhIoCiRTQUZFR1VBUkRfRElTUE9TSVRJT05fTk9UX0FQUExJQ0FCTEUQBzLtAwoLSG9zdFNlcnZpY2USlQEKFExpc3RIb3N0UmVxdWlyZW1lbnRzEj0udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuTGlzdEhvc3RSZXF1aXJlbWVudHNSZXF1ZXN0Gj4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuTGlzdEhvc3RSZXF1aXJlbWVudHNSZXNwb25zZRKhAQoYUGF0Y2hIb3N0U2FmZWd1YXJkQ29uZmlnEkEudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuUGF0Y2hIb3N0U2FmZWd1YXJkQ29uZmlnUmVxdWVzdBpCLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5ob3N0LlBhdGNoSG9zdFNhZmVndWFyZENvbmZpZ1Jlc3BvbnNlEqEBChhTZXROb3RpZmljYXRpb25SZWNpcGllbnQSQS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5TZXROb3RpZmljYXRpb25SZWNpcGllbnRSZXF1ZXN0GkIudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuU2V0Tm90aWZpY2F0aW9uUmVjaXBpZW50UmVzcG9uc2VCUVpPZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktb25ib2FyZGluZy92MS9ob3N0O2hvc3R2MWIGcHJvdG8z", [file_buf_validate_validate, file_google_protobuf_struct, file_vrooli_onboarding_v1_library_library]);
+  fileDesc("CiR2cm9vbGktb25ib2FyZGluZy92MS9ob3N0L2hvc3QucHJvdG8SIHZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5ob3N0Ii0KG0xpc3RIb3N0UmVxdWlyZW1lbnRzUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkiwAMKD0hvc3RSZXF1aXJlbWVudBIMCgRuYW1lGAEgASgJEhAKCHJlcXVpcmVkGAIgASgIEg4KBnJlYXNvbhgDIAEoCRINCgVub3RlcxgEIAEoCRITCgtkZXNjcmlwdGlvbhgFIAEoCRIMCgRyaXNrGAYgASgJEhEKCXByaXZpbGVnZRgHIAEoCRIQCghidW5kbGluZxgIIAEoCRIRCglwbGF0Zm9ybXMYCSADKAkSEAoIY29tbWFuZHMYCiADKAkSLgoNY29uZmlnX3NjaGVtYRgLIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSJwoGY29uZmlnGAwgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIOCgZzdGF0dXMYDSABKAkSSwoLZGlzcG9zaXRpb24YDiABKA4yNi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5TYWZlZ3VhcmREaXNwb3NpdGlvbhIOCgZkZXRhaWwYDyABKAkSEwoLcmVtZWRpYXRpb24YECABKAkSEgoKcGxhaW5fbmFtZRgRIAEoCRISCgpwbGFpbl9saW5lGBIgASgJIugBChxMaXN0SG9zdFJlcXVpcmVtZW50c1Jlc3BvbnNlEkAKBXRvb2xzGAEgAygLMjEudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuSG9zdFJlcXVpcmVtZW50EkUKCnNhZmVndWFyZHMYAiADKAsyMS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5Ib3N0UmVxdWlyZW1lbnQSPwoIY29tcHV0ZXIYAyABKAsyLS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5Db21wdXRlciI3ChZMaXN0SG9zdENhdGFsb2dSZXF1ZXN0Eg4KBnRhcmdldBgBIAEoCRINCgVxdWVyeRgCIAEoCSLCBQoPSG9zdENhdGFsb2dJdGVtEgoKAmlkGAEgASgJEj8KBGtpbmQYAiABKA4yMS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5Ib3N0Q2F0YWxvZ0tpbmQSDAoEbmFtZRgDIAEoCRISCgpwbGFpbl9uYW1lGAQgASgJEhIKCnBsYWluX2xpbmUYBSABKAkSEwoLZGVzY3JpcHRpb24YBiABKAkSDgoGcmVhc29uGAcgASgJEg0KBW5vdGVzGAggASgJEhAKCHJlcXVpcmVkGAkgASgIEhAKCHNlbGVjdGVkGAogASgIEkEKBXN0YXRlGAsgASgOMjIudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuSG9zdENhdGFsb2dTdGF0ZRIUCgxzdGF0ZV9kZXRhaWwYDCABKAkSEwoLcmVtZWRpYXRpb24YDSABKAkSDAoEcmlzaxgOIAEoCRIRCglwcml2aWxlZ2UYDyABKAkSEAoIYnVuZGxpbmcYECABKAkSEQoJcGxhdGZvcm1zGBEgAygJEhIKCmNvc3Rfa25vd24YEiABKAgSFgoOZG93bmxvYWRfYnl0ZXMYEyABKAQSFQoNaW5zdGFsbF9ieXRlcxgUIAEoBBIRCgljb3N0X25vdGUYFSABKAkSSgoKb3BlcmF0aW9ucxgWIAMoDjI2LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5ob3N0Lkhvc3RDYXRhbG9nT3BlcmF0aW9uEhUKDWFjdGlvbmFiaWxpdHkYFyABKAkSDgoGc291cmNlGBggASgJEi4KDWNvbmZpZ19zY2hlbWEYGSABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EicKBmNvbmZpZxgaIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QisgEKF0xpc3RIb3N0Q2F0YWxvZ1Jlc3BvbnNlEkAKBWl0ZW1zGAEgAygLMjEudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuSG9zdENhdGFsb2dJdGVtEj8KCGNvbXB1dGVyGAIgASgLMi0udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmxpYnJhcnkuQ29tcHV0ZXISFAoMY2F0YWxvZ19ub3RlGAMgASgJIvwBChNQb3J0YWJsZU1lZGlhU3RhdHVzEg4KBnN0YXR1cxgBIAEoCRIOCgZkZXRhaWwYAiABKAkSEwoLcmVtZWRpYXRpb24YAyABKAkSFAoMZmZtcGVnX3JlYWR5GAQgASgIEhUKDWZmcHJvYmVfcmVhZHkYBSABKAgSFgoOZmZtcGVnX3ZlcnNpb24YBiABKAkSFwoPZmZwcm9iZV92ZXJzaW9uGAcgASgJEhMKC2luc3RhbGxfZGlyGAggASgJEg8KB2xpY2Vuc2UYCSABKAkSFgoOc3lzdGVtX2NoYW5nZXMYCiABKAgSFAoMcGF0aF9jaGFuZ2VzGAsgASgIIskDChFQb3J0YWJsZU1lZGlhUGxhbhIVCg1yZXZpZXdfc2hhMjU2GAEgASgJEg4KBmFjdGlvbhgCIAEoCRJFCgZzb3VyY2UYAyABKA4yNS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5Qb3J0YWJsZU1lZGlhU291cmNlEg8KB3ZlcnNpb24YBCABKAkSFgoOYXJjaGl2ZV9zaGEyNTYYBSABKAkSDwoHbGljZW5zZRgGIAEoCRIWCg5kb3dubG9hZF9ieXRlcxgHIAEoBBIVCg1pbnN0YWxsX2J5dGVzGAggASgEEhIKCmNvc3Rfa25vd24YCSABKAgSEwoLaW5zdGFsbF9kaXIYCiABKAkSDQoFZmlsZXMYCyADKAkSDwoHc3VtbWFyeRgMIAEoCRIMCgRyaXNrGA0gASgJEhEKCXByaXZpbGVnZRgOIAEoCRIWCg5zeXN0ZW1fY2hhbmdlcxgPIAEoCBIUCgxwYXRoX2NoYW5nZXMYECABKAgSGAoQbmV0d29ya19yZXF1aXJlZBgRIAEoCBIWCg5ibG9ja2VkX3JlYXNvbhgSIAEoCRITCgtzb3VyY2Vfbm90ZRgTIAEoCSLUAQoYUGxhblBvcnRhYmxlTWVkaWFSZXF1ZXN0Eg4KBnRhcmdldBgBIAEoCRJFCgZzb3VyY2UYAiABKA4yNS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5Qb3J0YWJsZU1lZGlhU291cmNlEhQKDGFyY2hpdmVfcGF0aBgDIAEoCRJLCglvcGVyYXRpb24YBCABKA4yOC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5Qb3J0YWJsZU1lZGlhT3BlcmF0aW9uIqYBChlQbGFuUG9ydGFibGVNZWRpYVJlc3BvbnNlEkEKBHBsYW4YASABKAsyMy52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5Qb3J0YWJsZU1lZGlhUGxhbhJGCgdjdXJyZW50GAIgASgLMjUudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuUG9ydGFibGVNZWRpYVN0YXR1cyKGAgoZQXBwbHlQb3J0YWJsZU1lZGlhUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSRQoGc291cmNlGAIgASgOMjUudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuUG9ydGFibGVNZWRpYVNvdXJjZRIUCgxhcmNoaXZlX3BhdGgYAyABKAkSHgoNcmV2aWV3X3NoYTI1NhgEIAEoCUIHukgEcgIQARIPCgdhcHByb3ZlGAUgASgIEksKCW9wZXJhdGlvbhgGIAEoDjI4LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5ob3N0LlBvcnRhYmxlTWVkaWFPcGVyYXRpb24idAoaQXBwbHlQb3J0YWJsZU1lZGlhUmVzcG9uc2USDgoGc3RhdHVzGAEgASgJEkYKB2N1cnJlbnQYAiABKAsyNS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5Qb3J0YWJsZU1lZGlhU3RhdHVzIi0KG1JlY2hlY2tQb3J0YWJsZU1lZGlhUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkiZgocUmVjaGVja1BvcnRhYmxlTWVkaWFSZXNwb25zZRJGCgdjdXJyZW50GAEgASgLMjUudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuUG9ydGFibGVNZWRpYVN0YXR1cyKWAQofUGF0Y2hIb3N0U2FmZWd1YXJkQ29uZmlnUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSHwoOc2FmZWd1YXJkX25hbWUYAiABKAlCB7pIBHICEAESGwoKY29uZmlnX2tleRgDIAEoCUIHukgEcgIQARIlCgV2YWx1ZRgEIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZSIyCiBQYXRjaEhvc3RTYWZlZ3VhcmRDb25maWdSZXNwb25zZRIOCgZzdGF0dXMYASABKAkiSwofU2V0Tm90aWZpY2F0aW9uUmVjaXBpZW50UmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSGAoHc3ViamVjdBgCIAEoCUIHukgEcgIQASIyCiBTZXROb3RpZmljYXRpb25SZWNpcGllbnRSZXNwb25zZRIOCgZzdGF0dXMYASABKAkqzwIKFFNhZmVndWFyZERpc3Bvc2l0aW9uEiUKIVNBRkVHVUFSRF9ESVNQT1NJVElPTl9VTlNQRUNJRklFRBAAEh8KG1NBRkVHVUFSRF9ESVNQT1NJVElPTl9SRUFEWRABEiEKHVNBRkVHVUFSRF9ESVNQT1NJVElPTl9NSVNTSU5HEAISKwonU0FGRUdVQVJEX0RJU1BPU0lUSU9OX1BFUk1JU1NJT05fREVOSUVEEAMSKgomU0FGRUdVQVJEX0RJU1BPU0lUSU9OX0NPTlRFTlRfTUlTTUFUQ0gQBBIiCh5TQUZFR1VBUkRfRElTUE9TSVRJT05fREVGRVJSRUQQBRIlCiFTQUZFR1VBUkRfRElTUE9TSVRJT05fVU5TVVBQT1JURUQQBhIoCiRTQUZFR1VBUkRfRElTUE9TSVRJT05fTk9UX0FQUExJQ0FCTEUQByqRAQoPSG9zdENhdGFsb2dLaW5kEiEKHUhPU1RfQ0FUQUxPR19LSU5EX1VOU1BFQ0lGSUVEEAASGgoWSE9TVF9DQVRBTE9HX0tJTkRfVE9PTBABEh4KGkhPU1RfQ0FUQUxPR19LSU5EX1JFU09VUkNFEAISHwobSE9TVF9DQVRBTE9HX0tJTkRfU0FGRUdVQVJEEAMq1QIKEEhvc3RDYXRhbG9nU3RhdGUSIgoeSE9TVF9DQVRBTE9HX1NUQVRFX1VOU1BFQ0lGSUVEEAASHAoYSE9TVF9DQVRBTE9HX1NUQVRFX1JFQURZEAESHgoaSE9TVF9DQVRBTE9HX1NUQVRFX01JU1NJTkcQAhIfChtIT1NUX0NBVEFMT0dfU1RBVEVfREVGRVJSRUQQAxIlCiFIT1NUX0NBVEFMT0dfU1RBVEVfTk9UX0FQUExJQ0FCTEUQBBIiCh5IT1NUX0NBVEFMT0dfU1RBVEVfVU5TVVBQT1JURUQQBRIoCiRIT1NUX0NBVEFMT0dfU1RBVEVfUEVSTUlTU0lPTl9ERU5JRUQQBhInCiNIT1NUX0NBVEFMT0dfU1RBVEVfQ09OVEVOVF9NSVNNQVRDSBAHEiAKHEhPU1RfQ0FUQUxPR19TVEFURV9OT1RfS05PV04QCCqWAQoUSG9zdENhdGFsb2dPcGVyYXRpb24SJgoiSE9TVF9DQVRBTE9HX09QRVJBVElPTl9VTlNQRUNJRklFRBAAEikKJUhPU1RfQ0FUQUxPR19PUEVSQVRJT05fUE9SVEFCTEVfTUVESUEQARIrCidIT1NUX0NBVEFMT0dfT1BFUkFUSU9OX1NBRkVHVUFSRF9DT05GSUcQAiqHAQoTUG9ydGFibGVNZWRpYVNvdXJjZRIlCiFQT1JUQUJMRV9NRURJQV9TT1VSQ0VfVU5TUEVDSUZJRUQQABIgChxQT1JUQUJMRV9NRURJQV9TT1VSQ0VfUElOTkVEEAESJwojUE9SVEFCTEVfTUVESUFfU09VUkNFX0xPQ0FMX0FSQ0hJVkUQAiqNAQoWUG9ydGFibGVNZWRpYU9wZXJhdGlvbhIoCiRQT1JUQUJMRV9NRURJQV9PUEVSQVRJT05fVU5TUEVDSUZJRUQQABIkCiBQT1JUQUJMRV9NRURJQV9PUEVSQVRJT05fSU5TVEFMTBABEiMKH1BPUlRBQkxFX01FRElBX09QRVJBVElPTl9SRU1PVkUQAjKvCAoLSG9zdFNlcnZpY2USlQEKFExpc3RIb3N0UmVxdWlyZW1lbnRzEj0udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuTGlzdEhvc3RSZXF1aXJlbWVudHNSZXF1ZXN0Gj4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuTGlzdEhvc3RSZXF1aXJlbWVudHNSZXNwb25zZRKGAQoPTGlzdEhvc3RDYXRhbG9nEjgudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuTGlzdEhvc3RDYXRhbG9nUmVxdWVzdBo5LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5ob3N0Lkxpc3RIb3N0Q2F0YWxvZ1Jlc3BvbnNlEowBChFQbGFuUG9ydGFibGVNZWRpYRI6LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5ob3N0LlBsYW5Qb3J0YWJsZU1lZGlhUmVxdWVzdBo7LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5ob3N0LlBsYW5Qb3J0YWJsZU1lZGlhUmVzcG9uc2USjwEKEkFwcGx5UG9ydGFibGVNZWRpYRI7LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5ob3N0LkFwcGx5UG9ydGFibGVNZWRpYVJlcXVlc3QaPC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5BcHBseVBvcnRhYmxlTWVkaWFSZXNwb25zZRKVAQoUUmVjaGVja1BvcnRhYmxlTWVkaWESPS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5SZWNoZWNrUG9ydGFibGVNZWRpYVJlcXVlc3QaPi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5SZWNoZWNrUG9ydGFibGVNZWRpYVJlc3BvbnNlEqEBChhQYXRjaEhvc3RTYWZlZ3VhcmRDb25maWcSQS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5QYXRjaEhvc3RTYWZlZ3VhcmRDb25maWdSZXF1ZXN0GkIudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmhvc3QuUGF0Y2hIb3N0U2FmZWd1YXJkQ29uZmlnUmVzcG9uc2USoQEKGFNldE5vdGlmaWNhdGlvblJlY2lwaWVudBJBLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5ob3N0LlNldE5vdGlmaWNhdGlvblJlY2lwaWVudFJlcXVlc3QaQi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuaG9zdC5TZXROb3RpZmljYXRpb25SZWNpcGllbnRSZXNwb25zZUJRWk9naXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3Zyb29saS1vbmJvYXJkaW5nL3YxL2hvc3Q7aG9zdHYxYgZwcm90bzM", [file_buf_validate_validate, file_google_protobuf_struct, file_vrooli_onboarding_v1_library_library]);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.host.ListHostRequirementsRequest
@@ -169,6 +169,544 @@ export const ListHostRequirementsResponseSchema: GenMessage<ListHostRequirements
   messageDesc(file_vrooli_onboarding_v1_host_host, 2);
 
 /**
+ * @generated from message vrooli.vrooli_onboarding.v1.host.ListHostCatalogRequest
+ */
+export type ListHostCatalogRequest = Message<"vrooli.vrooli_onboarding.v1.host.ListHostCatalogRequest"> & {
+  /**
+   * @generated from field: string target = 1;
+   */
+  target: string;
+
+  /**
+   * Optional case-insensitive search across id, names, descriptions and reasons.
+   *
+   * @generated from field: string query = 2;
+   */
+  query: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.host.ListHostCatalogRequest.
+ * Use `create(ListHostCatalogRequestSchema)` to create a new message.
+ */
+export const ListHostCatalogRequestSchema: GenMessage<ListHostCatalogRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_host_host, 3);
+
+/**
+ * @generated from message vrooli.vrooli_onboarding.v1.host.HostCatalogItem
+ */
+export type HostCatalogItem = Message<"vrooli.vrooli_onboarding.v1.host.HostCatalogItem"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: vrooli.vrooli_onboarding.v1.host.HostCatalogKind kind = 2;
+   */
+  kind: HostCatalogKind;
+
+  /**
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string plain_name = 4;
+   */
+  plainName: string;
+
+  /**
+   * @generated from field: string plain_line = 5;
+   */
+  plainLine: string;
+
+  /**
+   * @generated from field: string description = 6;
+   */
+  description: string;
+
+  /**
+   * @generated from field: string reason = 7;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: string notes = 8;
+   */
+  notes: string;
+
+  /**
+   * @generated from field: bool required = 9;
+   */
+  required: boolean;
+
+  /**
+   * @generated from field: bool selected = 10;
+   */
+  selected: boolean;
+
+  /**
+   * @generated from field: vrooli.vrooli_onboarding.v1.host.HostCatalogState state = 11;
+   */
+  state: HostCatalogState;
+
+  /**
+   * @generated from field: string state_detail = 12;
+   */
+  stateDetail: string;
+
+  /**
+   * @generated from field: string remediation = 13;
+   */
+  remediation: string;
+
+  /**
+   * @generated from field: string risk = 14;
+   */
+  risk: string;
+
+  /**
+   * @generated from field: string privilege = 15;
+   */
+  privilege: string;
+
+  /**
+   * @generated from field: string bundling = 16;
+   */
+  bundling: string;
+
+  /**
+   * @generated from field: repeated string platforms = 17;
+   */
+  platforms: string[];
+
+  /**
+   * @generated from field: bool cost_known = 18;
+   */
+  costKnown: boolean;
+
+  /**
+   * @generated from field: uint64 download_bytes = 19;
+   */
+  downloadBytes: bigint;
+
+  /**
+   * @generated from field: uint64 install_bytes = 20;
+   */
+  installBytes: bigint;
+
+  /**
+   * @generated from field: string cost_note = 21;
+   */
+  costNote: string;
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.host.HostCatalogOperation operations = 22;
+   */
+  operations: HostCatalogOperation[];
+
+  /**
+   * @generated from field: string actionability = 23;
+   */
+  actionability: string;
+
+  /**
+   * embedded_tool | embedded_safeguard | catalog_resource | portable_media
+   *
+   * @generated from field: string source = 24;
+   */
+  source: string;
+
+  /**
+   * @generated from field: google.protobuf.Struct config_schema = 25;
+   */
+  configSchema?: JsonObject | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Struct config = 26;
+   */
+  config?: JsonObject | undefined;
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.host.HostCatalogItem.
+ * Use `create(HostCatalogItemSchema)` to create a new message.
+ */
+export const HostCatalogItemSchema: GenMessage<HostCatalogItem> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_host_host, 4);
+
+/**
+ * @generated from message vrooli.vrooli_onboarding.v1.host.ListHostCatalogResponse
+ */
+export type ListHostCatalogResponse = Message<"vrooli.vrooli_onboarding.v1.host.ListHostCatalogResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.host.HostCatalogItem items = 1;
+   */
+  items: HostCatalogItem[];
+
+  /**
+   * @generated from field: vrooli.vrooli_onboarding.v1.library.Computer computer = 2;
+   */
+  computer?: Computer | undefined;
+
+  /**
+   * @generated from field: string catalog_note = 3;
+   */
+  catalogNote: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.host.ListHostCatalogResponse.
+ * Use `create(ListHostCatalogResponseSchema)` to create a new message.
+ */
+export const ListHostCatalogResponseSchema: GenMessage<ListHostCatalogResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_host_host, 5);
+
+/**
+ * @generated from message vrooli.vrooli_onboarding.v1.host.PortableMediaStatus
+ */
+export type PortableMediaStatus = Message<"vrooli.vrooli_onboarding.v1.host.PortableMediaStatus"> & {
+  /**
+   * ready | missing | drifted | unsupported | not_applicable | not_known
+   *
+   * @generated from field: string status = 1;
+   */
+  status: string;
+
+  /**
+   * @generated from field: string detail = 2;
+   */
+  detail: string;
+
+  /**
+   * @generated from field: string remediation = 3;
+   */
+  remediation: string;
+
+  /**
+   * @generated from field: bool ffmpeg_ready = 4;
+   */
+  ffmpegReady: boolean;
+
+  /**
+   * @generated from field: bool ffprobe_ready = 5;
+   */
+  ffprobeReady: boolean;
+
+  /**
+   * @generated from field: string ffmpeg_version = 6;
+   */
+  ffmpegVersion: string;
+
+  /**
+   * @generated from field: string ffprobe_version = 7;
+   */
+  ffprobeVersion: string;
+
+  /**
+   * @generated from field: string install_dir = 8;
+   */
+  installDir: string;
+
+  /**
+   * @generated from field: string license = 9;
+   */
+  license: string;
+
+  /**
+   * @generated from field: bool system_changes = 10;
+   */
+  systemChanges: boolean;
+
+  /**
+   * @generated from field: bool path_changes = 11;
+   */
+  pathChanges: boolean;
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.host.PortableMediaStatus.
+ * Use `create(PortableMediaStatusSchema)` to create a new message.
+ */
+export const PortableMediaStatusSchema: GenMessage<PortableMediaStatus> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_host_host, 6);
+
+/**
+ * @generated from message vrooli.vrooli_onboarding.v1.host.PortableMediaPlan
+ */
+export type PortableMediaPlan = Message<"vrooli.vrooli_onboarding.v1.host.PortableMediaPlan"> & {
+  /**
+   * @generated from field: string review_sha256 = 1;
+   */
+  reviewSha256: string;
+
+  /**
+   * install | keep | blocked | remove
+   *
+   * @generated from field: string action = 2;
+   */
+  action: string;
+
+  /**
+   * @generated from field: vrooli.vrooli_onboarding.v1.host.PortableMediaSource source = 3;
+   */
+  source: PortableMediaSource;
+
+  /**
+   * @generated from field: string version = 4;
+   */
+  version: string;
+
+  /**
+   * @generated from field: string archive_sha256 = 5;
+   */
+  archiveSha256: string;
+
+  /**
+   * @generated from field: string license = 6;
+   */
+  license: string;
+
+  /**
+   * @generated from field: uint64 download_bytes = 7;
+   */
+  downloadBytes: bigint;
+
+  /**
+   * @generated from field: uint64 install_bytes = 8;
+   */
+  installBytes: bigint;
+
+  /**
+   * @generated from field: bool cost_known = 9;
+   */
+  costKnown: boolean;
+
+  /**
+   * @generated from field: string install_dir = 10;
+   */
+  installDir: string;
+
+  /**
+   * @generated from field: repeated string files = 11;
+   */
+  files: string[];
+
+  /**
+   * @generated from field: string summary = 12;
+   */
+  summary: string;
+
+  /**
+   * @generated from field: string risk = 13;
+   */
+  risk: string;
+
+  /**
+   * @generated from field: string privilege = 14;
+   */
+  privilege: string;
+
+  /**
+   * @generated from field: bool system_changes = 15;
+   */
+  systemChanges: boolean;
+
+  /**
+   * @generated from field: bool path_changes = 16;
+   */
+  pathChanges: boolean;
+
+  /**
+   * @generated from field: bool network_required = 17;
+   */
+  networkRequired: boolean;
+
+  /**
+   * @generated from field: string blocked_reason = 18;
+   */
+  blockedReason: string;
+
+  /**
+   * @generated from field: string source_note = 19;
+   */
+  sourceNote: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.host.PortableMediaPlan.
+ * Use `create(PortableMediaPlanSchema)` to create a new message.
+ */
+export const PortableMediaPlanSchema: GenMessage<PortableMediaPlan> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_host_host, 7);
+
+/**
+ * @generated from message vrooli.vrooli_onboarding.v1.host.PlanPortableMediaRequest
+ */
+export type PlanPortableMediaRequest = Message<"vrooli.vrooli_onboarding.v1.host.PlanPortableMediaRequest"> & {
+  /**
+   * @generated from field: string target = 1;
+   */
+  target: string;
+
+  /**
+   * @generated from field: vrooli.vrooli_onboarding.v1.host.PortableMediaSource source = 2;
+   */
+  source: PortableMediaSource;
+
+  /**
+   * Private exact local archive path. Never echoed or logged.
+   *
+   * @generated from field: string archive_path = 3;
+   */
+  archivePath: string;
+
+  /**
+   * Default install when unset. REMOVE takes no source or archive path.
+   *
+   * @generated from field: vrooli.vrooli_onboarding.v1.host.PortableMediaOperation operation = 4;
+   */
+  operation: PortableMediaOperation;
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.host.PlanPortableMediaRequest.
+ * Use `create(PlanPortableMediaRequestSchema)` to create a new message.
+ */
+export const PlanPortableMediaRequestSchema: GenMessage<PlanPortableMediaRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_host_host, 8);
+
+/**
+ * @generated from message vrooli.vrooli_onboarding.v1.host.PlanPortableMediaResponse
+ */
+export type PlanPortableMediaResponse = Message<"vrooli.vrooli_onboarding.v1.host.PlanPortableMediaResponse"> & {
+  /**
+   * @generated from field: vrooli.vrooli_onboarding.v1.host.PortableMediaPlan plan = 1;
+   */
+  plan?: PortableMediaPlan | undefined;
+
+  /**
+   * @generated from field: vrooli.vrooli_onboarding.v1.host.PortableMediaStatus current = 2;
+   */
+  current?: PortableMediaStatus | undefined;
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.host.PlanPortableMediaResponse.
+ * Use `create(PlanPortableMediaResponseSchema)` to create a new message.
+ */
+export const PlanPortableMediaResponseSchema: GenMessage<PlanPortableMediaResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_host_host, 9);
+
+/**
+ * @generated from message vrooli.vrooli_onboarding.v1.host.ApplyPortableMediaRequest
+ */
+export type ApplyPortableMediaRequest = Message<"vrooli.vrooli_onboarding.v1.host.ApplyPortableMediaRequest"> & {
+  /**
+   * @generated from field: string target = 1;
+   */
+  target: string;
+
+  /**
+   * @generated from field: vrooli.vrooli_onboarding.v1.host.PortableMediaSource source = 2;
+   */
+  source: PortableMediaSource;
+
+  /**
+   * Private exact local archive path; must reproduce the reviewed plan.
+   *
+   * @generated from field: string archive_path = 3;
+   */
+  archivePath: string;
+
+  /**
+   * @generated from field: string review_sha256 = 4;
+   */
+  reviewSha256: string;
+
+  /**
+   * Must be true; a reviewed plan alone never applies itself.
+   *
+   * @generated from field: bool approve = 5;
+   */
+  approve: boolean;
+
+  /**
+   * Default install when unset. REMOVE requires its own removal review digest
+   * and takes no source or archive path; an install approval never removes.
+   *
+   * @generated from field: vrooli.vrooli_onboarding.v1.host.PortableMediaOperation operation = 6;
+   */
+  operation: PortableMediaOperation;
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.host.ApplyPortableMediaRequest.
+ * Use `create(ApplyPortableMediaRequestSchema)` to create a new message.
+ */
+export const ApplyPortableMediaRequestSchema: GenMessage<ApplyPortableMediaRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_host_host, 10);
+
+/**
+ * @generated from message vrooli.vrooli_onboarding.v1.host.ApplyPortableMediaResponse
+ */
+export type ApplyPortableMediaResponse = Message<"vrooli.vrooli_onboarding.v1.host.ApplyPortableMediaResponse"> & {
+  /**
+   * installed | already_installed | removed
+   *
+   * @generated from field: string status = 1;
+   */
+  status: string;
+
+  /**
+   * @generated from field: vrooli.vrooli_onboarding.v1.host.PortableMediaStatus current = 2;
+   */
+  current?: PortableMediaStatus | undefined;
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.host.ApplyPortableMediaResponse.
+ * Use `create(ApplyPortableMediaResponseSchema)` to create a new message.
+ */
+export const ApplyPortableMediaResponseSchema: GenMessage<ApplyPortableMediaResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_host_host, 11);
+
+/**
+ * @generated from message vrooli.vrooli_onboarding.v1.host.RecheckPortableMediaRequest
+ */
+export type RecheckPortableMediaRequest = Message<"vrooli.vrooli_onboarding.v1.host.RecheckPortableMediaRequest"> & {
+  /**
+   * @generated from field: string target = 1;
+   */
+  target: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.host.RecheckPortableMediaRequest.
+ * Use `create(RecheckPortableMediaRequestSchema)` to create a new message.
+ */
+export const RecheckPortableMediaRequestSchema: GenMessage<RecheckPortableMediaRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_host_host, 12);
+
+/**
+ * @generated from message vrooli.vrooli_onboarding.v1.host.RecheckPortableMediaResponse
+ */
+export type RecheckPortableMediaResponse = Message<"vrooli.vrooli_onboarding.v1.host.RecheckPortableMediaResponse"> & {
+  /**
+   * @generated from field: vrooli.vrooli_onboarding.v1.host.PortableMediaStatus current = 1;
+   */
+  current?: PortableMediaStatus | undefined;
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.host.RecheckPortableMediaResponse.
+ * Use `create(RecheckPortableMediaResponseSchema)` to create a new message.
+ */
+export const RecheckPortableMediaResponseSchema: GenMessage<RecheckPortableMediaResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_host_host, 13);
+
+/**
  * @generated from message vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigRequest
  */
 export type PatchHostSafeguardConfigRequest = Message<"vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigRequest"> & {
@@ -198,7 +736,7 @@ export type PatchHostSafeguardConfigRequest = Message<"vrooli.vrooli_onboarding.
  * Use `create(PatchHostSafeguardConfigRequestSchema)` to create a new message.
  */
 export const PatchHostSafeguardConfigRequestSchema: GenMessage<PatchHostSafeguardConfigRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_host_host, 3);
+  messageDesc(file_vrooli_onboarding_v1_host_host, 14);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigResponse
@@ -215,7 +753,7 @@ export type PatchHostSafeguardConfigResponse = Message<"vrooli.vrooli_onboarding
  * Use `create(PatchHostSafeguardConfigResponseSchema)` to create a new message.
  */
 export const PatchHostSafeguardConfigResponseSchema: GenMessage<PatchHostSafeguardConfigResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_host_host, 4);
+  messageDesc(file_vrooli_onboarding_v1_host_host, 15);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientRequest
@@ -237,7 +775,7 @@ export type SetNotificationRecipientRequest = Message<"vrooli.vrooli_onboarding.
  * Use `create(SetNotificationRecipientRequestSchema)` to create a new message.
  */
 export const SetNotificationRecipientRequestSchema: GenMessage<SetNotificationRecipientRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_host_host, 5);
+  messageDesc(file_vrooli_onboarding_v1_host_host, 16);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientResponse
@@ -254,7 +792,7 @@ export type SetNotificationRecipientResponse = Message<"vrooli.vrooli_onboarding
  * Use `create(SetNotificationRecipientResponseSchema)` to create a new message.
  */
 export const SetNotificationRecipientResponseSchema: GenMessage<SetNotificationRecipientResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_host_host, 6);
+  messageDesc(file_vrooli_onboarding_v1_host_host, 17);
 
 /**
  * @generated from enum vrooli.vrooli_onboarding.v1.host.SafeguardDisposition
@@ -314,6 +852,183 @@ export const SafeguardDispositionSchema: GenEnum<SafeguardDisposition> = /*@__PU
   enumDesc(file_vrooli_onboarding_v1_host_host, 0);
 
 /**
+ * @generated from enum vrooli.vrooli_onboarding.v1.host.HostCatalogKind
+ */
+export enum HostCatalogKind {
+  /**
+   * @generated from enum value: HOST_CATALOG_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: HOST_CATALOG_KIND_TOOL = 1;
+   */
+  TOOL = 1,
+
+  /**
+   * @generated from enum value: HOST_CATALOG_KIND_RESOURCE = 2;
+   */
+  RESOURCE = 2,
+
+  /**
+   * @generated from enum value: HOST_CATALOG_KIND_SAFEGUARD = 3;
+   */
+  SAFEGUARD = 3,
+}
+
+/**
+ * Describes the enum vrooli.vrooli_onboarding.v1.host.HostCatalogKind.
+ */
+export const HostCatalogKindSchema: GenEnum<HostCatalogKind> = /*@__PURE__*/
+  enumDesc(file_vrooli_onboarding_v1_host_host, 1);
+
+/**
+ * @generated from enum vrooli.vrooli_onboarding.v1.host.HostCatalogState
+ */
+export enum HostCatalogState {
+  /**
+   * @generated from enum value: HOST_CATALOG_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: HOST_CATALOG_STATE_READY = 1;
+   */
+  READY = 1,
+
+  /**
+   * @generated from enum value: HOST_CATALOG_STATE_MISSING = 2;
+   */
+  MISSING = 2,
+
+  /**
+   * @generated from enum value: HOST_CATALOG_STATE_DEFERRED = 3;
+   */
+  DEFERRED = 3,
+
+  /**
+   * @generated from enum value: HOST_CATALOG_STATE_NOT_APPLICABLE = 4;
+   */
+  NOT_APPLICABLE = 4,
+
+  /**
+   * @generated from enum value: HOST_CATALOG_STATE_UNSUPPORTED = 5;
+   */
+  UNSUPPORTED = 5,
+
+  /**
+   * @generated from enum value: HOST_CATALOG_STATE_PERMISSION_DENIED = 6;
+   */
+  PERMISSION_DENIED = 6,
+
+  /**
+   * @generated from enum value: HOST_CATALOG_STATE_CONTENT_MISMATCH = 7;
+   */
+  CONTENT_MISMATCH = 7,
+
+  /**
+   * @generated from enum value: HOST_CATALOG_STATE_NOT_KNOWN = 8;
+   */
+  NOT_KNOWN = 8,
+}
+
+/**
+ * Describes the enum vrooli.vrooli_onboarding.v1.host.HostCatalogState.
+ */
+export const HostCatalogStateSchema: GenEnum<HostCatalogState> = /*@__PURE__*/
+  enumDesc(file_vrooli_onboarding_v1_host_host, 2);
+
+/**
+ * @generated from enum vrooli.vrooli_onboarding.v1.host.HostCatalogOperation
+ */
+export enum HostCatalogOperation {
+  /**
+   * @generated from enum value: HOST_CATALOG_OPERATION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * PlanPortableMedia -> ApplyPortableMedia -> RecheckPortableMedia.
+   *
+   * @generated from enum value: HOST_CATALOG_OPERATION_PORTABLE_MEDIA = 1;
+   */
+  PORTABLE_MEDIA = 1,
+
+  /**
+   * Existing PatchHostSafeguardConfig for the item's config_schema fields.
+   *
+   * @generated from enum value: HOST_CATALOG_OPERATION_SAFEGUARD_CONFIG = 2;
+   */
+  SAFEGUARD_CONFIG = 2,
+}
+
+/**
+ * Describes the enum vrooli.vrooli_onboarding.v1.host.HostCatalogOperation.
+ */
+export const HostCatalogOperationSchema: GenEnum<HostCatalogOperation> = /*@__PURE__*/
+  enumDesc(file_vrooli_onboarding_v1_host_host, 3);
+
+/**
+ * @generated from enum vrooli.vrooli_onboarding.v1.host.PortableMediaSource
+ */
+export enum PortableMediaSource {
+  /**
+   * @generated from enum value: PORTABLE_MEDIA_SOURCE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The owner-pinned release. Unset resolves to this same source.
+   *
+   * @generated from enum value: PORTABLE_MEDIA_SOURCE_PINNED = 1;
+   */
+  PINNED = 1,
+
+  /**
+   * The exact local zip at archive_path, matching the approved identity.
+   *
+   * @generated from enum value: PORTABLE_MEDIA_SOURCE_LOCAL_ARCHIVE = 2;
+   */
+  LOCAL_ARCHIVE = 2,
+}
+
+/**
+ * Describes the enum vrooli.vrooli_onboarding.v1.host.PortableMediaSource.
+ */
+export const PortableMediaSourceSchema: GenEnum<PortableMediaSource> = /*@__PURE__*/
+  enumDesc(file_vrooli_onboarding_v1_host_host, 4);
+
+/**
+ * @generated from enum vrooli.vrooli_onboarding.v1.host.PortableMediaOperation
+ */
+export enum PortableMediaOperation {
+  /**
+   * Default retained install: plan or apply the pinned portable pair.
+   *
+   * @generated from enum value: PORTABLE_MEDIA_OPERATION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: PORTABLE_MEDIA_OPERATION_INSTALL = 1;
+   */
+  INSTALL = 1,
+
+  /**
+   * Explicit controlled removal of the exact verified portable root.
+   *
+   * @generated from enum value: PORTABLE_MEDIA_OPERATION_REMOVE = 2;
+   */
+  REMOVE = 2,
+}
+
+/**
+ * Describes the enum vrooli.vrooli_onboarding.v1.host.PortableMediaOperation.
+ */
+export const PortableMediaOperationSchema: GenEnum<PortableMediaOperation> = /*@__PURE__*/
+  enumDesc(file_vrooli_onboarding_v1_host_host, 5);
+
+/**
  * HostService exposes the operator-facing host substrate for one onboarding
  * node. Requirements and facts are target-scoped; the target list describes
  * the fleet and is therefore deliberately fleet-wide.
@@ -328,6 +1043,47 @@ export const HostService: GenService<{
     methodKind: "unary";
     input: typeof ListHostRequirementsRequestSchema;
     output: typeof ListHostRequirementsResponseSchema;
+  },
+  /**
+   * The optional Advanced setup catalog: embedded tool and safeguard owners,
+   * catalog resources, and only supported operations per row.
+   *
+   * @generated from rpc vrooli.vrooli_onboarding.v1.host.HostService.ListHostCatalog
+   */
+  listHostCatalog: {
+    methodKind: "unary";
+    input: typeof ListHostCatalogRequestSchema;
+    output: typeof ListHostCatalogResponseSchema;
+  },
+  /**
+   * Read-only review for the optional portable FFmpeg + FFprobe pair.
+   *
+   * @generated from rpc vrooli.vrooli_onboarding.v1.host.HostService.PlanPortableMedia
+   */
+  planPortableMedia: {
+    methodKind: "unary";
+    input: typeof PlanPortableMediaRequestSchema;
+    output: typeof PlanPortableMediaResponseSchema;
+  },
+  /**
+   * Explicit apply of one reviewed portable-media plan.
+   *
+   * @generated from rpc vrooli.vrooli_onboarding.v1.host.HostService.ApplyPortableMedia
+   */
+  applyPortableMedia: {
+    methodKind: "unary";
+    input: typeof ApplyPortableMediaRequestSchema;
+    output: typeof ApplyPortableMediaResponseSchema;
+  },
+  /**
+   * Independent recheck of the installed portable FFmpeg + FFprobe pair.
+   *
+   * @generated from rpc vrooli.vrooli_onboarding.v1.host.HostService.RecheckPortableMedia
+   */
+  recheckPortableMedia: {
+    methodKind: "unary";
+    input: typeof RecheckPortableMediaRequestSchema;
+    output: typeof RecheckPortableMediaResponseSchema;
   },
   /**
    * @generated from rpc vrooli.vrooli_onboarding.v1.host.HostService.PatchHostSafeguardConfig

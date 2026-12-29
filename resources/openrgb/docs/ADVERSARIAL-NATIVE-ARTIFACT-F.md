@@ -4,7 +4,7 @@
 
 No new material artifact defect established in this independent pass. This is a clean review of the artifact source boundary, including the post-E adoption inspector, current-process launcher preparation API and subsequently repaired A8 native acquisition isolation. It is not a green integrated native build matrix or runtime qualification. A concurrent platform-owner Darwin compilation gap was reproduced and routed; see the build limitation below. An external finding repaired during F does not become an F-discovered finding or disappear from the wider maturation record.
 
-Reviewer: `artifact_review_f`; source: `/home/matthalloran8/Vrooli-native-lighting`. Read the main CHARTER, SPEC, STATUS, FEEDBACK and native gap audit, isolated NATIVE-RELEASE-PROFILES, NATIVE-ARTIFACT-PROGRESS, E report and docs/TESTING.md. Applied the maintained writing-standards skill. Recall succeeded with degraded source-ledger provider; it supplied no useful artifact-specific replacement for direct source review. Shared source was not frozen; fingerprints below identify reviewed boundaries, not an atomic repository snapshot.
+Reviewer: `artifact_review_f`; source: `/home/operator/Vrooli-native-lighting`. Read the main CHARTER, SPEC, STATUS, FEEDBACK and native gap audit, isolated NATIVE-RELEASE-PROFILES, NATIVE-ARTIFACT-PROGRESS, E report and docs/TESTING.md. Applied the maintained writing-standards skill. Recall succeeded with degraded source-ledger provider; it supplied no useful artifact-specific replacement for direct source review. Shared source was not frozen; fingerprints below identify reviewed boundaries, not an atomic repository snapshot.
 
 ## Independent examination
 

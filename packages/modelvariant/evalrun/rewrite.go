@@ -66,6 +66,16 @@ func privacyStatements(text string) []string {
 	return protected
 }
 
+// GradeRewriteV2 exposes the frozen rewrite_v2 decision to a runtime that
+// wants the same deterministic correction feedback as held-out evaluation.
+func GradeRewriteV2(input, output string) (bool, string) {
+	ok, reason, err := instructionalRewriteGrade(input, output)
+	if err != nil {
+		return false, err.Error()
+	}
+	return ok, reason
+}
+
 func instructionalRewriteGrade(input, output string) (bool, string, error) {
 	if !slices.Equal(instructionLabels.FindAllString(input, -1), instructionLabels.FindAllString(output, -1)) {
 		return false, "menu path, emphasized label or link changed", nil

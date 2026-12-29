@@ -1,6 +1,6 @@
 # Independent adversarial native artifact review L
 
-Current actual-operator model; 2026-11-11. Reviewer `/root/native_lighting_portability/native_artifact_profiles/artifact_review_l`. Source root `/home/matthalloran8/Vrooli-native-lighting`.
+Current actual-operator model; 2026-11-11. Reviewer `/root/native_lighting_portability/native_artifact_profiles/artifact_review_l`. Source root `/home/operator/Vrooli-native-lighting`.
 
 ## Decision and applicability
 

@@ -207,6 +207,15 @@ function AttachmentViewer({ source, path, onClose }: { source: PreviewSource; pa
 | `recentFiles` | Files the host remembers opening. The path menu (click the path) offers them beside **Copy path**. Each entry takes `{ id, path, name, meta?, active?, onSelect }`; a host that has no history simply omits it. |
 | `onClose` | Close handler for the drawer or dock |
 
+When the host does not own file info (`fileInfo="bar"`, the default), the viewer chrome carries
+one **Download original file** link in its header actions row for every current target where
+`model.canDownload` is true and `model.blobHref` is non-empty. Because it is owned by the
+viewer shell rather than a renderer, it appears for text, code, media, documents and archive
+listings alike (including a ZIP while its contents are listed), updates as child navigation
+changes the current model, and stays bound to the saved original while the editor has unsaved
+changes. It reuses the model's existing `blobHref` and `basename`; directories and sources that
+withhold download never get a link. The actions menu keeps its own explicit entry.
+
 The drawer presentation is the component library's `FullPageDrawer`, rendered in a portal at
 `z-index: var(--layer-modal)`; a host sheet that must stack above it uses a higher layer
 token. The viewer stops no pointer or touch events, and React events bubble through
@@ -281,9 +290,9 @@ right-to-left); pass `dir` to override.
 
 `fileInfo="host"` tells the viewer that the host shows the file's size, format and download
 link itself (for instance in its own `renderFooter`): the preview draws no footer bar at all,
-so its "Open in new tab" and "Copy source" actions are not offered either. The default,
-`"bar"`, keeps the bar. Pair it with
-`showPath={false}` when the host also names the file in its own header.
+so its chrome "Download original file" link, "Open in new tab" and "Copy source" actions are
+not offered either. The default, `"bar"`, keeps the bar and the chrome download link. Pair it
+with `showPath={false}` when the host also names the file in its own header.
 
 The reader's text size is internal state (default 16px, range 12 to 32) unless the
 host supplies `readerFontSize`.

@@ -31,16 +31,16 @@ F11 is the approved WordPress resource direction. The K3 category work covers a 
 
 The run receipts and active-hours checkpoint are kept in the commission workspace:
 
-- [K3 checkpoint](</home/matthalloran8/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/CHECKPOINT.md>)
-- [Hard-ground results, 51/51](</home/matthalloran8/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/GROUND-RESULTS.json>)
-- [Unicode boundary increment, 51/51 ground and source hashes](</home/matthalloran8/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/unicode-boundary/result.json>)
-- [Managed resource live proof](</home/matthalloran8/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/LIVE-PROOF.json>)
-- [Core content recipe proof](</home/matthalloran8/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/CORE-RECIPE-RESULT.json>)
-- [Content migration, taxonomy and reset-isolation proof](</home/matthalloran8/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/CONTENT-MIGRATION-RESULT.json>)
-- [Versioned synthetic archive export](</home/matthalloran8/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/CORE-CONTENT-EXPORT-RESULT.json>)
-- [Content audit proof](</home/matthalloran8/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/CONTENT-AUDIT-RESULT.json>)
-- [Offline PHP adapter results, 6/6](</home/matthalloran8/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/FORM-ADAPTER-RESULTS.json>)
-- [n8n node fixture results](</home/matthalloran8/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/N8N-NORMALIZER-RESULTS.json>)
+- [K3 checkpoint](</home/operator/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/CHECKPOINT.md>)
+- [Hard-ground results, 51/51](</home/operator/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/GROUND-RESULTS.json>)
+- [Unicode boundary increment, 51/51 ground and source hashes](</home/operator/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/unicode-boundary/result.json>)
+- [Managed resource live proof](</home/operator/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/LIVE-PROOF.json>)
+- [Core content recipe proof](</home/operator/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/CORE-RECIPE-RESULT.json>)
+- [Content migration, taxonomy and reset-isolation proof](</home/operator/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/CONTENT-MIGRATION-RESULT.json>)
+- [Versioned synthetic archive export](</home/operator/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/CORE-CONTENT-EXPORT-RESULT.json>)
+- [Content audit proof](</home/operator/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/CONTENT-AUDIT-RESULT.json>)
+- [Offline PHP adapter results, 6/6](</home/operator/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/FORM-ADAPTER-RESULTS.json>)
+- [n8n node fixture results](</home/operator/.vrooli/research/topics/freelance-workflow-readiness/runs/steward-channel-agent-commerce-20261114/k3/N8N-NORMALIZER-RESULTS.json>)
 
 At the latest footprint check, `k3-ground`, `k3-migration`, and `k3-conflict` all reported stopped with database and WordPress containers exited. Docker had no WordPress-labelled containers.
 

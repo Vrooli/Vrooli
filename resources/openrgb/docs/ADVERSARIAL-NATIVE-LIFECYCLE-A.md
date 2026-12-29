@@ -1,6 +1,6 @@
 # Independent integrated native lifecycle review A
 
-Status: finding-bearing first integrated pass; A1 producer repair and independent lower-edge before/after recheck passed. This is not one of two clean whole-destination passes. Product source is isolated `/home/matthalloran8/Vrooli-native-lighting`. Main source, qualified Linux candidate and human adoption chain were not changed.
+Status: finding-bearing first integrated pass; A1 producer repair and independent lower-edge before/after recheck passed. This is not one of two clean whole-destination passes. Product source is isolated `/home/operator/Vrooli-native-lighting`. Main source, qualified Linux candidate and human adoption chain were not changed.
 
 ## A1 — valid claimed wrapper handoff is treated as terminal startup failure
 

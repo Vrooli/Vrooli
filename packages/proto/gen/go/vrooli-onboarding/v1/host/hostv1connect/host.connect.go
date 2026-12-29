@@ -36,6 +36,18 @@ const (
 	// HostServiceListHostRequirementsProcedure is the fully-qualified name of the HostService's
 	// ListHostRequirements RPC.
 	HostServiceListHostRequirementsProcedure = "/vrooli.vrooli_onboarding.v1.host.HostService/ListHostRequirements"
+	// HostServiceListHostCatalogProcedure is the fully-qualified name of the HostService's
+	// ListHostCatalog RPC.
+	HostServiceListHostCatalogProcedure = "/vrooli.vrooli_onboarding.v1.host.HostService/ListHostCatalog"
+	// HostServicePlanPortableMediaProcedure is the fully-qualified name of the HostService's
+	// PlanPortableMedia RPC.
+	HostServicePlanPortableMediaProcedure = "/vrooli.vrooli_onboarding.v1.host.HostService/PlanPortableMedia"
+	// HostServiceApplyPortableMediaProcedure is the fully-qualified name of the HostService's
+	// ApplyPortableMedia RPC.
+	HostServiceApplyPortableMediaProcedure = "/vrooli.vrooli_onboarding.v1.host.HostService/ApplyPortableMedia"
+	// HostServiceRecheckPortableMediaProcedure is the fully-qualified name of the HostService's
+	// RecheckPortableMedia RPC.
+	HostServiceRecheckPortableMediaProcedure = "/vrooli.vrooli_onboarding.v1.host.HostService/RecheckPortableMedia"
 	// HostServicePatchHostSafeguardConfigProcedure is the fully-qualified name of the HostService's
 	// PatchHostSafeguardConfig RPC.
 	HostServicePatchHostSafeguardConfigProcedure = "/vrooli.vrooli_onboarding.v1.host.HostService/PatchHostSafeguardConfig"
@@ -47,6 +59,15 @@ const (
 // HostServiceClient is a client for the vrooli.vrooli_onboarding.v1.host.HostService service.
 type HostServiceClient interface {
 	ListHostRequirements(context.Context, *connect.Request[host.ListHostRequirementsRequest]) (*connect.Response[host.ListHostRequirementsResponse], error)
+	// The optional Advanced setup catalog: embedded tool and safeguard owners,
+	// catalog resources, and only supported operations per row.
+	ListHostCatalog(context.Context, *connect.Request[host.ListHostCatalogRequest]) (*connect.Response[host.ListHostCatalogResponse], error)
+	// Read-only review for the optional portable FFmpeg + FFprobe pair.
+	PlanPortableMedia(context.Context, *connect.Request[host.PlanPortableMediaRequest]) (*connect.Response[host.PlanPortableMediaResponse], error)
+	// Explicit apply of one reviewed portable-media plan.
+	ApplyPortableMedia(context.Context, *connect.Request[host.ApplyPortableMediaRequest]) (*connect.Response[host.ApplyPortableMediaResponse], error)
+	// Independent recheck of the installed portable FFmpeg + FFprobe pair.
+	RecheckPortableMedia(context.Context, *connect.Request[host.RecheckPortableMediaRequest]) (*connect.Response[host.RecheckPortableMediaResponse], error)
 	PatchHostSafeguardConfig(context.Context, *connect.Request[host.PatchHostSafeguardConfigRequest]) (*connect.Response[host.PatchHostSafeguardConfigResponse], error)
 	SetNotificationRecipient(context.Context, *connect.Request[host.SetNotificationRecipientRequest]) (*connect.Response[host.SetNotificationRecipientResponse], error)
 }
@@ -68,6 +89,30 @@ func NewHostServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(hostServiceMethods.ByName("ListHostRequirements")),
 			connect.WithClientOptions(opts...),
 		),
+		listHostCatalog: connect.NewClient[host.ListHostCatalogRequest, host.ListHostCatalogResponse](
+			httpClient,
+			baseURL+HostServiceListHostCatalogProcedure,
+			connect.WithSchema(hostServiceMethods.ByName("ListHostCatalog")),
+			connect.WithClientOptions(opts...),
+		),
+		planPortableMedia: connect.NewClient[host.PlanPortableMediaRequest, host.PlanPortableMediaResponse](
+			httpClient,
+			baseURL+HostServicePlanPortableMediaProcedure,
+			connect.WithSchema(hostServiceMethods.ByName("PlanPortableMedia")),
+			connect.WithClientOptions(opts...),
+		),
+		applyPortableMedia: connect.NewClient[host.ApplyPortableMediaRequest, host.ApplyPortableMediaResponse](
+			httpClient,
+			baseURL+HostServiceApplyPortableMediaProcedure,
+			connect.WithSchema(hostServiceMethods.ByName("ApplyPortableMedia")),
+			connect.WithClientOptions(opts...),
+		),
+		recheckPortableMedia: connect.NewClient[host.RecheckPortableMediaRequest, host.RecheckPortableMediaResponse](
+			httpClient,
+			baseURL+HostServiceRecheckPortableMediaProcedure,
+			connect.WithSchema(hostServiceMethods.ByName("RecheckPortableMedia")),
+			connect.WithClientOptions(opts...),
+		),
 		patchHostSafeguardConfig: connect.NewClient[host.PatchHostSafeguardConfigRequest, host.PatchHostSafeguardConfigResponse](
 			httpClient,
 			baseURL+HostServicePatchHostSafeguardConfigProcedure,
@@ -86,6 +131,10 @@ func NewHostServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 // hostServiceClient implements HostServiceClient.
 type hostServiceClient struct {
 	listHostRequirements     *connect.Client[host.ListHostRequirementsRequest, host.ListHostRequirementsResponse]
+	listHostCatalog          *connect.Client[host.ListHostCatalogRequest, host.ListHostCatalogResponse]
+	planPortableMedia        *connect.Client[host.PlanPortableMediaRequest, host.PlanPortableMediaResponse]
+	applyPortableMedia       *connect.Client[host.ApplyPortableMediaRequest, host.ApplyPortableMediaResponse]
+	recheckPortableMedia     *connect.Client[host.RecheckPortableMediaRequest, host.RecheckPortableMediaResponse]
 	patchHostSafeguardConfig *connect.Client[host.PatchHostSafeguardConfigRequest, host.PatchHostSafeguardConfigResponse]
 	setNotificationRecipient *connect.Client[host.SetNotificationRecipientRequest, host.SetNotificationRecipientResponse]
 }
@@ -93,6 +142,26 @@ type hostServiceClient struct {
 // ListHostRequirements calls vrooli.vrooli_onboarding.v1.host.HostService.ListHostRequirements.
 func (c *hostServiceClient) ListHostRequirements(ctx context.Context, req *connect.Request[host.ListHostRequirementsRequest]) (*connect.Response[host.ListHostRequirementsResponse], error) {
 	return c.listHostRequirements.CallUnary(ctx, req)
+}
+
+// ListHostCatalog calls vrooli.vrooli_onboarding.v1.host.HostService.ListHostCatalog.
+func (c *hostServiceClient) ListHostCatalog(ctx context.Context, req *connect.Request[host.ListHostCatalogRequest]) (*connect.Response[host.ListHostCatalogResponse], error) {
+	return c.listHostCatalog.CallUnary(ctx, req)
+}
+
+// PlanPortableMedia calls vrooli.vrooli_onboarding.v1.host.HostService.PlanPortableMedia.
+func (c *hostServiceClient) PlanPortableMedia(ctx context.Context, req *connect.Request[host.PlanPortableMediaRequest]) (*connect.Response[host.PlanPortableMediaResponse], error) {
+	return c.planPortableMedia.CallUnary(ctx, req)
+}
+
+// ApplyPortableMedia calls vrooli.vrooli_onboarding.v1.host.HostService.ApplyPortableMedia.
+func (c *hostServiceClient) ApplyPortableMedia(ctx context.Context, req *connect.Request[host.ApplyPortableMediaRequest]) (*connect.Response[host.ApplyPortableMediaResponse], error) {
+	return c.applyPortableMedia.CallUnary(ctx, req)
+}
+
+// RecheckPortableMedia calls vrooli.vrooli_onboarding.v1.host.HostService.RecheckPortableMedia.
+func (c *hostServiceClient) RecheckPortableMedia(ctx context.Context, req *connect.Request[host.RecheckPortableMediaRequest]) (*connect.Response[host.RecheckPortableMediaResponse], error) {
+	return c.recheckPortableMedia.CallUnary(ctx, req)
 }
 
 // PatchHostSafeguardConfig calls
@@ -111,6 +180,15 @@ func (c *hostServiceClient) SetNotificationRecipient(ctx context.Context, req *c
 // service.
 type HostServiceHandler interface {
 	ListHostRequirements(context.Context, *connect.Request[host.ListHostRequirementsRequest]) (*connect.Response[host.ListHostRequirementsResponse], error)
+	// The optional Advanced setup catalog: embedded tool and safeguard owners,
+	// catalog resources, and only supported operations per row.
+	ListHostCatalog(context.Context, *connect.Request[host.ListHostCatalogRequest]) (*connect.Response[host.ListHostCatalogResponse], error)
+	// Read-only review for the optional portable FFmpeg + FFprobe pair.
+	PlanPortableMedia(context.Context, *connect.Request[host.PlanPortableMediaRequest]) (*connect.Response[host.PlanPortableMediaResponse], error)
+	// Explicit apply of one reviewed portable-media plan.
+	ApplyPortableMedia(context.Context, *connect.Request[host.ApplyPortableMediaRequest]) (*connect.Response[host.ApplyPortableMediaResponse], error)
+	// Independent recheck of the installed portable FFmpeg + FFprobe pair.
+	RecheckPortableMedia(context.Context, *connect.Request[host.RecheckPortableMediaRequest]) (*connect.Response[host.RecheckPortableMediaResponse], error)
 	PatchHostSafeguardConfig(context.Context, *connect.Request[host.PatchHostSafeguardConfigRequest]) (*connect.Response[host.PatchHostSafeguardConfigResponse], error)
 	SetNotificationRecipient(context.Context, *connect.Request[host.SetNotificationRecipientRequest]) (*connect.Response[host.SetNotificationRecipientResponse], error)
 }
@@ -126,6 +204,30 @@ func NewHostServiceHandler(svc HostServiceHandler, opts ...connect.HandlerOption
 		HostServiceListHostRequirementsProcedure,
 		svc.ListHostRequirements,
 		connect.WithSchema(hostServiceMethods.ByName("ListHostRequirements")),
+		connect.WithHandlerOptions(opts...),
+	)
+	hostServiceListHostCatalogHandler := connect.NewUnaryHandler(
+		HostServiceListHostCatalogProcedure,
+		svc.ListHostCatalog,
+		connect.WithSchema(hostServiceMethods.ByName("ListHostCatalog")),
+		connect.WithHandlerOptions(opts...),
+	)
+	hostServicePlanPortableMediaHandler := connect.NewUnaryHandler(
+		HostServicePlanPortableMediaProcedure,
+		svc.PlanPortableMedia,
+		connect.WithSchema(hostServiceMethods.ByName("PlanPortableMedia")),
+		connect.WithHandlerOptions(opts...),
+	)
+	hostServiceApplyPortableMediaHandler := connect.NewUnaryHandler(
+		HostServiceApplyPortableMediaProcedure,
+		svc.ApplyPortableMedia,
+		connect.WithSchema(hostServiceMethods.ByName("ApplyPortableMedia")),
+		connect.WithHandlerOptions(opts...),
+	)
+	hostServiceRecheckPortableMediaHandler := connect.NewUnaryHandler(
+		HostServiceRecheckPortableMediaProcedure,
+		svc.RecheckPortableMedia,
+		connect.WithSchema(hostServiceMethods.ByName("RecheckPortableMedia")),
 		connect.WithHandlerOptions(opts...),
 	)
 	hostServicePatchHostSafeguardConfigHandler := connect.NewUnaryHandler(
@@ -144,6 +246,14 @@ func NewHostServiceHandler(svc HostServiceHandler, opts ...connect.HandlerOption
 		switch r.URL.Path {
 		case HostServiceListHostRequirementsProcedure:
 			hostServiceListHostRequirementsHandler.ServeHTTP(w, r)
+		case HostServiceListHostCatalogProcedure:
+			hostServiceListHostCatalogHandler.ServeHTTP(w, r)
+		case HostServicePlanPortableMediaProcedure:
+			hostServicePlanPortableMediaHandler.ServeHTTP(w, r)
+		case HostServiceApplyPortableMediaProcedure:
+			hostServiceApplyPortableMediaHandler.ServeHTTP(w, r)
+		case HostServiceRecheckPortableMediaProcedure:
+			hostServiceRecheckPortableMediaHandler.ServeHTTP(w, r)
 		case HostServicePatchHostSafeguardConfigProcedure:
 			hostServicePatchHostSafeguardConfigHandler.ServeHTTP(w, r)
 		case HostServiceSetNotificationRecipientProcedure:
@@ -159,6 +269,22 @@ type UnimplementedHostServiceHandler struct{}
 
 func (UnimplementedHostServiceHandler) ListHostRequirements(context.Context, *connect.Request[host.ListHostRequirementsRequest]) (*connect.Response[host.ListHostRequirementsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.host.HostService.ListHostRequirements is not implemented"))
+}
+
+func (UnimplementedHostServiceHandler) ListHostCatalog(context.Context, *connect.Request[host.ListHostCatalogRequest]) (*connect.Response[host.ListHostCatalogResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.host.HostService.ListHostCatalog is not implemented"))
+}
+
+func (UnimplementedHostServiceHandler) PlanPortableMedia(context.Context, *connect.Request[host.PlanPortableMediaRequest]) (*connect.Response[host.PlanPortableMediaResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.host.HostService.PlanPortableMedia is not implemented"))
+}
+
+func (UnimplementedHostServiceHandler) ApplyPortableMedia(context.Context, *connect.Request[host.ApplyPortableMediaRequest]) (*connect.Response[host.ApplyPortableMediaResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.host.HostService.ApplyPortableMedia is not implemented"))
+}
+
+func (UnimplementedHostServiceHandler) RecheckPortableMedia(context.Context, *connect.Request[host.RecheckPortableMediaRequest]) (*connect.Response[host.RecheckPortableMediaResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.host.HostService.RecheckPortableMedia is not implemented"))
 }
 
 func (UnimplementedHostServiceHandler) PatchHostSafeguardConfig(context.Context, *connect.Request[host.PatchHostSafeguardConfigRequest]) (*connect.Response[host.PatchHostSafeguardConfigResponse], error) {

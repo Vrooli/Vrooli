@@ -60,7 +60,7 @@ Credentials can come from:
 - This is a cloud API resource, not a local runtime owner.
 - Keep `cli/main.go` thin. Do not move provider logic into CLI wiring.
 - Keep endpoint, credential, and health expectations declarative in `resource.json` whenever possible.
-- Use [docs/OPERATIONS.md](/home/matthalloran8/Vrooli/resources/twilio/docs/OPERATIONS.md) as the architecture boundary for future migrations.
+- Use [docs/OPERATIONS.md](/home/operator/Vrooli/resources/twilio/docs/OPERATIONS.md) as the architecture boundary for future migrations.
 ## Maturity
 
 M4 (2026-08-05): lifecycle, health, platform gates, and Go CLI test evidence are covered by the fleet contract.

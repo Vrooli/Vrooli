@@ -11,7 +11,7 @@ import { ArchiveBreadcrumbs } from "../preview/renderers/ArchiveBreadcrumbs.js";
 import { CompactPath, PathMenuButton, PathPill, type PathHistoryItem, type RecentViewerFile } from "./ViewerLocation.js";
 import { FileDetailsTarget, previewTextButtonClass } from "../preview/renderers/ArtifactChrome.js";
 import { isStructuredPath } from "../preview/structuredData.js";
-import { PreviewActions } from "../preview/renderers/shared.js";
+import { DownloadOriginalAction, PreviewActions } from "../preview/renderers/shared.js";
 import { rendererForKind } from "../preview/renderers/index.js";
 import { ViewerButton, ViewerIconButton } from "../preview/renderers/ViewerControls.js";
 import type { PreviewModel, PreviewSource, PreviewTextContent } from "../source/types.js";
@@ -295,13 +295,22 @@ export function FileViewer({
   }, [displayPath, isLoading, navigating, state.archiveView?.folder]);
 
   const [detailsTarget, setDetailsTarget] = useState<HTMLDivElement | null>(null);
-  const showDetails = useFileViewerHost().fileInfo !== "host" && model && status === "ready" && model.kind !== "directory";
+  const fileInfo = useFileViewerHost().fileInfo;
+  const showDetails = fileInfo !== "host" && model && status === "ready" && model.kind !== "directory";
   const rendererCopiesSource = model?.kind === "markdown" || model?.kind === "diff" || (model?.kind === "code" && isStructuredPath(displayPath));
   const genericSourceText = rendererCopiesSource ? null : text;
   const showActionsMenu = Boolean(model && (showDetails || menuItems || (showFocusToggle && (onFocus || onRestore))));
-  const actions = editing ? <>{extraActions}</> : <>
+  // Download original belongs to the viewer chrome, not any one renderer, so a
+  // ZIP listing, a text preview and every other kind share one gated action.
+  // It stays bound to the current model across child navigation and while an
+  // editor has unsaved changes: it downloads the saved original, never a draft.
+  const downloadOriginal = fileInfo !== "host" && model && status !== "choosing" && status !== "error"
+    ? <DownloadOriginalAction model={model} />
+    : null;
+  const actions = editing ? <>{downloadOriginal}{extraActions}</> : <>
     {siblingControls}
     {extraActions}
+    {downloadOriginal}
     {editAccess === "read-only" && (
       <span data-testid="file-preview-readonly" title={t(strings.editor.readOnly)} className="inline-flex size-9 shrink-0 items-center justify-center text-fv-text-faint">
         <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />

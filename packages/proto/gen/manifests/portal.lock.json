@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "portal",
-  "input_digest": "sha256:21787e01c57835b2a95801dc4ce3d0f5441339540402e79a21849960a8157e27",
+  "input_digest": "sha256:a5184143801bbfaf02f08006a8f2f03f9e0bd5d80060c4cdf2a8dc4f51868785",
   "input_files": [
     "schemas/common/v1/surface.proto",
     "schemas/device-control/v1/desktop/desktop.proto",

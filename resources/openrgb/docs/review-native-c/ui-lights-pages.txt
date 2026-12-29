@@ -1,5 +1,5 @@
 
- RUN  v2.1.9 /home/matthalloran8/Vrooli-native-lighting/scenarios/lighting-control/ui
+ RUN  v2.1.9 /home/operator/Vrooli-native-lighting/scenarios/lighting-control/ui
 
  ✓ src/features/lights/identity.test.ts (1 test) 2ms
  ✓ src/features/lights/setup.test.ts (2 tests) 3ms

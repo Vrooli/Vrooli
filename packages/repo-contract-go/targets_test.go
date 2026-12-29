@@ -10,8 +10,12 @@ import (
 )
 
 func TestEnumerateCanonicalTargets(t *testing.T) {
-	contract := mustLoadDefault(t, "/home/matthalloran8/Vrooli")
-	targets, err := contract.EnumerateTargets("/home/matthalloran8/Vrooli")
+	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	contract := mustLoadDefault(t, repoRoot)
+	targets, err := contract.EnumerateTargets(repoRoot)
 	if err != nil {
 		t.Fatalf("EnumerateTargets: %v", err)
 	}
@@ -32,7 +36,7 @@ func TestEnumerateCanonicalTargets(t *testing.T) {
 			t.Fatalf("canonical target kind %s has no enumerated targets", kind)
 		}
 	}
-	project, err := contract.Target("/home/matthalloran8/Vrooli", TargetKindProject, "repo")
+	project, err := contract.Target(repoRoot, TargetKindProject, "repo")
 	if err != nil {
 		t.Fatalf("project target: %v", err)
 	}
@@ -71,7 +75,11 @@ func TestTargetIndexLookupUsesLongestRootAndMissesUnknownRoots(t *testing.T) {
 }
 
 func TestCanonicalScenarioDiscoveryExcludesPrivateSnapshots(t *testing.T) {
-	canonical := mustLoadDefault(t, "/home/matthalloran8/Vrooli")
+	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	canonical := mustLoadDefault(t, repoRoot)
 	fixture := testkitgo.NewRepoFixture(t)
 	fixture.WriteRepoContract(t)
 	doc := validContractDoc(t)

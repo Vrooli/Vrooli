@@ -1,7 +1,7 @@
 # Darwin actual-operator jobs checkpoint
 
 2026-11-11. Active coherent source owner `/root/native_lighting_portability/native_owned_services/darwin_operator_jobs`.
-Workspace: `/home/matthalloran8/Vrooli-native-lighting` only. Read root charter,
+Workspace: `/home/operator/Vrooli-native-lighting` only. Read root charter,
 SPEC/status/feedback, native gap audit, TESTING, boot alternatives and integration
 adversarial review. No Git, native service/account/device/root effects,
 dependency acquisition or target dispatch occurred.

@@ -35,7 +35,7 @@ func (r StartRequest) tryWindowsDesktop(ctx context.Context, input string) error
 	}
 	version := windows.RtlGetVersion()
 	cli := r.sandboxCLI
-	locked, err := openSandboxClient(cli)
+	locked, err := openSandboxClient(ctx, cli)
 	if err != nil {
 		return err
 	}
@@ -127,56 +127,108 @@ func copyChecker(source, dest string) error {
 	return errors.Join(err, to.Close())
 }
 
-func openSandboxClient(path string) (*os.File, error) {
-	if windows.RtlGetVersion().BuildNumber < 26100 {
-		return nil, errors.New("a prepared Windows 11 24H2 or later release worker is required")
-	}
+func sandboxHostFacts() (build uint32, nativeX64, known bool) {
+	build = windows.RtlGetVersion().BuildNumber
 	var process, native uint16
-	if err := windows.IsWow64Process2(windows.CurrentProcess(), &process, &native); err != nil || process != 0 || native != pe.IMAGE_FILE_MACHINE_AMD64 {
-		return nil, errors.New("an x64 Windows worker running the native checker is required")
+	if err := windows.IsWow64Process2(windows.CurrentProcess(), &process, &native); err != nil {
+		return build, false, false
 	}
+	return build, process == 0 && native == pe.IMAGE_FILE_MACHINE_AMD64, true
+}
+
+func requireNativeSandboxHost() error {
+	build, nativeX64, known := sandboxHostFacts()
+	if build < 26100 {
+		return errors.New("a prepared Windows 11 24H2 or later release worker is required")
+	}
+	if !known || !nativeX64 {
+		return errors.New("an x64 Windows worker running the native checker is required")
+	}
+	return nil
+}
+
+func validateSandboxClientPath(path string) (string, error) {
 	const refused = "select the signed Microsoft wsb.exe in a system installation directory"
 	if !filepath.IsAbs(path) || filepath.Clean(path) != path || !strings.EqualFold(filepath.Base(path), "wsb.exe") {
-		return nil, errors.New(refused)
+		return "", errors.New(refused)
 	}
 	system, err := windows.GetSystemDirectory()
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	programs, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	physical, err := filepath.EvalSymlinks(path)
 	if err != nil || !strings.EqualFold(physical, path) {
-		return nil, errors.New(refused)
+		return "", errors.New(refused)
 	}
 	inside := func(root string) bool {
 		rel, err := filepath.Rel(root, physical)
 		return err == nil && filepath.IsLocal(rel)
 	}
 	if !inside(system) && !inside(filepath.Join(programs, "WindowsApps")) {
-		return nil, errors.New(refused)
+		return "", errors.New(refused)
 	}
+	return physical, nil
+}
+
+func openTrustedSandboxClient(ctx context.Context, path string) (*os.File, error) {
+	const refused = "select the signed Microsoft wsb.exe in a system installation directory"
 	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return nil, err
 	}
-	handle, err := windows.CreateFile(name, windows.GENERIC_READ, windows.FILE_SHARE_READ, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
+	handle, err := windows.CreateFile(name, windows.GENERIC_READ, windows.FILE_SHARE_READ, nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
 	if err != nil {
 		return nil, errors.New(refused)
 	}
-	file := os.NewFile(uintptr(handle), path)
-	if err := wintrust.VerifyMicrosoftPublisher(path, "Microsoft Corporation", "Microsoft Windows"); err != nil {
-		file.Close()
-		return nil, fmt.Errorf("Windows Sandbox executable did not pass cached publisher verification: %w", err)
+	var info windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(handle, &info); err != nil || info.FileAttributes&windows.FILE_ATTRIBUTE_REPARSE_POINT != 0 || info.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY != 0 {
+		_ = windows.CloseHandle(handle)
+		return nil, errors.New(refused)
 	}
-	return file, nil
+	file := os.NewFile(uintptr(handle), path)
+	authErr := wintrust.VerifyMicrosoftPublisher(path, "Microsoft Corporation", "Microsoft Windows")
+	if authErr == nil {
+		return file, nil
+	}
+	if isWindowsAppsPath(path) {
+		if storeErr := wintrust.VerifyStoreSandboxPackage(ctx, path); storeErr == nil {
+			return file, nil
+		} else {
+			file.Close()
+			return nil, fmt.Errorf("Windows Sandbox executable did not pass cached publisher verification: %w; Store package verification failed: %v", authErr, storeErr)
+		}
+	}
+	file.Close()
+	return nil, fmt.Errorf("Windows Sandbox executable did not pass cached publisher verification: %w", authErr)
+}
+
+func isWindowsAppsPath(path string) bool {
+	programs, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)
+	if err != nil {
+		return false
+	}
+	root := filepath.Join(programs, "WindowsApps")
+	rel, err := filepath.Rel(root, path)
+	return err == nil && rel != "." && filepath.IsLocal(rel)
+}
+
+func openSandboxClient(ctx context.Context, path string) (*os.File, error) {
+	if err := requireNativeSandboxHost(); err != nil {
+		return nil, err
+	}
+	if _, err := validateSandboxClientPath(path); err != nil {
+		return nil, err
+	}
+	return openTrustedSandboxClient(ctx, path)
 }
 
 func (w *workerIdentity) inspectNative(ctx context.Context, cli string) error {
 	w.HostBuild = windows.RtlGetVersion().BuildNumber
-	file, err := openSandboxClient(cli)
+	file, err := openSandboxClient(ctx, cli)
 	if err != nil {
 		return err
 	}

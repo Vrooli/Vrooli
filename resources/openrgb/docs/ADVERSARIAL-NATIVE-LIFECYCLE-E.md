@@ -1,6 +1,6 @@
 # Integrated native lifecycle review E
 
-2026-11-11. Source workspace: `/home/matthalloran8/Vrooli-native-lighting`.
+2026-11-11. Source workspace: `/home/operator/Vrooli-native-lighting`.
 
 **Finding-bearing whole-source pass.** E1 exposes false Darwin retirement of an uncertain rootless submission. E2 loses persisted public controller inventory while the backend is unavailable. Both findings are accepted by the integration owner for repair. E cannot count toward consecutive clean passes, including after repairs pass their checks. Actual native execution, visible lighting output and full delivery acceptance remain open.
 
@@ -13,9 +13,9 @@ The [initial manifest](review-native-e/source-manifest.json) binds1,031 source, 
 All source-aware checks used these three absolute roots:
 
 ```sh
-VROOLI_ROOT=/home/matthalloran8/Vrooli-native-lighting
-VROOLI_SOURCE_ROOT=/home/matthalloran8/Vrooli-native-lighting
-VROOLI_PROTO_ARTIFACT_ROOT=/home/matthalloran8/Vrooli-native-lighting/.vrooli/work/proto-artifacts
+VROOLI_ROOT=/home/operator/Vrooli-native-lighting
+VROOLI_SOURCE_ROOT=/home/operator/Vrooli-native-lighting
+VROOLI_PROTO_ARTIFACT_ROOT=/home/operator/Vrooli-native-lighting/.vrooli/work/proto-artifacts
 ```
 
 Fixture owners retain private HOME/state/resource/contract roots. The OS facet uses its own private HOME/state and overlay. MAIN was read only. There were no vendor executions, physical SDK/device requests, native service/Task/Job/account operations, root changes, target dispatches, grant changes, Git mutations or dependency installs. Read-only discovery contacted existing search/Prompt Manager services; some providers degraded, and the consumer facet reports incidental automatic search-hub/Prompt Manager CLI shim rebuilds. Discovery was not treated as complete history.

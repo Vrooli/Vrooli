@@ -1,6 +1,7 @@
 package releaseinstall
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -495,5 +496,259 @@ func TestWindowsManagedRuntimeLocalFiles(t *testing.T) {
 	}
 	if _, found, err := verifiedRuntime(t.Context(), o.Home, o.Runtime.Target, f.anchor); err != nil || !found {
 		t.Fatal(found, err)
+	}
+}
+
+func (f *runtimeFixture) optionsForLegacyV1(t *testing.T, home, version string) Options {
+	t.Helper()
+	o := f.optionsFor(t, home, version)
+	target := o.Runtime.Target
+	name := publicbundle.RuntimeAssetName(target)
+	raw, err := os.ReadFile(filepath.Join(f.dir, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var info publicbundle.RuntimeInfo
+	if err := json.Unmarshal(raw, &info); err != nil {
+		t.Fatal(err)
+	}
+	info.SchemaVersion = publicbundle.RuntimeSchemaV1
+	companion := publicbundle.CompanionAssetName(target)
+	delete(info.Assets, companion)
+	delete(info.Assets, companion+publicbundle.SidecarSuffix)
+	encoded, err := json.Marshal(info)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFixtureFile(t, filepath.Join(f.dir, name), append(encoded, '\n'), 0600)
+	for _, asset := range []string{companion, companion + publicbundle.SidecarSuffix} {
+		if err := os.Remove(filepath.Join(f.dir, asset)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			t.Fatal(err)
+		}
+	}
+	f.addReleaseInfo(t, ReleaseInfo{Version: version, Targets: []string{"windows/amd64"}})
+	return o
+}
+
+func runtimeFetchedAssets(t *testing.T, dir string, target publicbundle.Target) ([]string, uint64) {
+	t.Helper()
+	cli := publicbundle.CLIAssetName(target)
+	assets := []string{}
+	var total uint64
+	for _, file := range publicbundle.RuntimeFiles(target) {
+		if file.Asset == cli || file.Asset == cli+publicbundle.SidecarSuffix {
+			continue
+		}
+		info, err := os.Lstat(filepath.Join(dir, file.Asset))
+		if err != nil {
+			t.Fatal(err)
+		}
+		assets = append(assets, file.Asset)
+		total += uint64(info.Size())
+	}
+	return assets, total
+}
+
+func TestWindowsManagedRuntimeCompanionReviewInstallRepairAndTamper(t *testing.T) {
+	ctx := t.Context()
+	home := t.TempDir()
+	f := newRuntimeFixture(t)
+	o := f.optionsFor(t, home, "v1.2.3")
+	target := o.Runtime.Target
+	companionAsset := publicbundle.CompanionAssetName(target)
+	companionPath := filepath.Join(f.dir, companionAsset)
+	companionBytes, err := os.ReadFile(companionPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	review := f.prepare(t, o)
+	fetchedAssets, expected := runtimeFetchedAssets(t, f.dir, target)
+	if review.Plan.DownloadBytes != expected || review.Plan.RetainedBytes < expected {
+		t.Fatalf("review bytes do not include the exact companion assets: %+v want download=%d", review.Plan, expected)
+	}
+	if review.Plan.LocalBytes != 0 || len(f.requested) != 2 {
+		t.Fatalf("review acquired unexpected assets: %+v %v", review.Plan, f.requested)
+	}
+
+	f.requested = nil
+	installed, err := installRuntime(ctx, o, f.anchor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantRequested := append([]string{InfoAsset, publicbundle.RuntimeAssetName(target)}, fetchedAssets...)
+	if strings.Join(f.requested, ",") != strings.Join(wantRequested, ",") {
+		t.Fatalf("install acquired %v, want exact signed assets %v", f.requested, wantRequested)
+	}
+	got, found, err := verifiedRuntime(ctx, home, target, f.anchor)
+	if err != nil || !found || got.Companion == nil {
+		t.Fatalf("verified runtime companion = %+v, %v %v", got.Companion, found, err)
+	}
+	wantPath := filepath.Join(installed.InstallDir, publicbundle.WindowsCompanion)
+	if got.Companion.Path != wantPath || got.Companion.Asset != companionAsset || got.Companion.Version != "v1.2.3" ||
+		got.Companion.Revision != got.Revision || got.Companion.ManifestSHA256 != got.Runtime.ManifestSHA256 {
+		t.Fatalf("companion identity = %+v", got.Companion)
+	}
+	raw, err := os.ReadFile(wantPath)
+	if err != nil || string(raw) != string(companionBytes) {
+		t.Fatalf("installed companion = %q, %v", raw, err)
+	}
+	info, err := os.Lstat(wantPath)
+	if err != nil || info.Mode().Perm()&0o077 != 0 || info.Mode().Perm()&0o100 == 0 {
+		t.Fatalf("companion permissions = %v, %v", info.Mode(), err)
+	}
+	sidecar, err := os.ReadFile(wantPath + publicbundle.SidecarSuffix)
+	if err != nil || strings.TrimSpace(string(sidecar)) != strings.Repeat("a", 64) {
+		t.Fatalf("companion sidecar = %q, %v", sidecar, err)
+	}
+
+	// Tampering or removing the companion fails closed; only exact-release
+	// repair restores the signed bytes.
+	writeFixtureFile(t, wantPath, []byte("unsigned companion"), 0700)
+	if _, _, err := verifiedRuntime(ctx, home, target, f.anchor); err == nil {
+		t.Fatal("tampered companion verified")
+	}
+	repair := o
+	selection := *o.Runtime
+	repair.Runtime = &selection
+	selection.ReviewOnly = true
+	selection.ReviewedSHA256 = ""
+	selection.Repair = true
+	f.requested = nil
+	planned, err := installRuntime(ctx, repair, f.anchor)
+	if err != nil || !planned.Plan.Repair || planned.Plan.ManifestSHA256 != review.Plan.ManifestSHA256 {
+		t.Fatalf("repair review = %+v, %v", planned.Plan, err)
+	}
+	selection.ReviewOnly = false
+	selection.ReviewedSHA256 = planned.Plan.ReviewSHA256
+	if _, err := installRuntime(ctx, repair, f.anchor); err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := os.ReadFile(wantPath); err != nil || string(raw) != string(companionBytes) {
+		t.Fatalf("repaired companion = %q, %v", raw, err)
+	}
+	if err := os.Remove(wantPath); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := verifiedRuntime(ctx, home, target, f.anchor); err == nil {
+		t.Fatal("missing companion verified")
+	}
+	repair.Runtime.ReviewOnly = true
+	repair.Runtime.ReviewedSHA256 = ""
+	planned, err = installRuntime(ctx, repair, f.anchor)
+	if err != nil || !planned.Plan.Repair {
+		t.Fatalf("missing companion repair review = %+v, %v", planned.Plan, err)
+	}
+	repair.Runtime.ReviewOnly = false
+	repair.Runtime.ReviewedSHA256 = planned.Plan.ReviewSHA256
+	if _, err := installRuntime(ctx, repair, f.anchor); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, err := verifiedRuntime(ctx, home, target, f.anchor); err != nil || !found {
+		t.Fatalf("repaired runtime unavailable: %v %v", found, err)
+	}
+}
+
+func TestWindowsManagedRuntimeRejectsUnsignedAndFingerprintMismatchedCompanion(t *testing.T) {
+	target := publicbundle.Target{OS: "windows", Arch: "amd64"}
+	companionAsset := publicbundle.CompanionAssetName(target)
+
+	t.Run("unsigned", func(t *testing.T) {
+		f := newRuntimeFixture(t)
+		o := f.optionsFor(t, t.TempDir(), "v1.2.3")
+		if err := os.Remove(filepath.Join(f.dir, companionAsset)); err != nil {
+			t.Fatal(err)
+		}
+		f.addReleaseInfo(t, ReleaseInfo{Version: "v1.2.3", Targets: []string{"windows/amd64"}})
+		if _, err := installRuntime(t.Context(), o, f.anchor); err == nil || !strings.Contains(err.Error(), companionAsset) {
+			t.Fatalf("unsigned companion accepted: %v", err)
+		}
+	})
+	t.Run("fingerprint", func(t *testing.T) {
+		f := newRuntimeFixture(t)
+		o := f.optionsFor(t, t.TempDir(), "v1.2.3")
+		writeFixtureFile(t, filepath.Join(f.dir, companionAsset+publicbundle.SidecarSuffix), []byte(strings.Repeat("b", 64)+"\n"), 0600)
+		if err := nodebundle.WriteRuntimeInfo(f.root, f.dir, "v1.2.3", target); err != nil {
+			t.Fatal(err)
+		}
+		f.addReleaseInfo(t, ReleaseInfo{Version: "v1.2.3", Targets: []string{"windows/amd64"}})
+		if _, err := installRuntime(t.Context(), o, f.anchor); err == nil || !strings.Contains(err.Error(), "build fingerprints") {
+			t.Fatalf("mismatched companion fingerprint accepted: %v", err)
+		}
+	})
+}
+
+func TestWindowsManagedRuntimeLegacyV1UpgradesWithoutSurpriseCompanionDownload(t *testing.T) {
+	ctx := t.Context()
+	home := t.TempDir()
+	f := newRuntimeFixture(t)
+	legacy := f.optionsForLegacyV1(t, home, "v1.0.0")
+	target := legacy.Runtime.Target
+	review := f.prepare(t, legacy)
+	expected := uint64(0)
+	cli := publicbundle.CLIAssetName(target)
+	for _, file := range publicbundle.RuntimeFilesForSchema(publicbundle.RuntimeSchemaV1, target) {
+		if file.Asset == cli || file.Asset == cli+publicbundle.SidecarSuffix {
+			continue
+		}
+		info, err := os.Lstat(filepath.Join(f.dir, file.Asset))
+		if err != nil {
+			t.Fatal(err)
+		}
+		expected += uint64(info.Size())
+	}
+	if review.Plan.DownloadBytes != expected {
+		t.Fatalf("legacy review bytes = %d, want %d without companion", review.Plan.DownloadBytes, expected)
+	}
+	f.requested = nil
+	first, err := installRuntime(ctx, legacy, f.anchor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range f.requested {
+		if strings.HasPrefix(name, "device-control-companion") {
+			t.Fatalf("legacy install downloaded companion asset %s", name)
+		}
+	}
+	got, found, err := verifiedRuntime(ctx, home, target, f.anchor)
+	if err != nil || !found || got.Companion != nil {
+		t.Fatalf("legacy verified companion = %+v, %v %v", got.Companion, found, err)
+	}
+	if _, err := os.Lstat(filepath.Join(first.InstallDir, publicbundle.WindowsCompanion)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("legacy generation unexpectedly has companion: %v", err)
+	}
+
+	next := f.optionsFor(t, home, "v1.0.1")
+	nextReview := f.prepare(t, next)
+	if nextReview.Plan.PreviousSHA256 != review.Plan.ManifestSHA256 {
+		t.Fatalf("upgrade previous = %q", nextReview.Plan.PreviousSHA256)
+	}
+	second, err := installRuntime(ctx, next, f.anchor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(second.InstallDir, publicbundle.WindowsCompanion)); err != nil {
+		t.Fatalf("upgraded generation missing companion: %v", err)
+	}
+	got, found, err = verifiedRuntime(ctx, home, target, f.anchor)
+	if err != nil || !found || got.Companion == nil {
+		t.Fatalf("upgraded verified companion = %+v, %v %v", got.Companion, found, err)
+	}
+	previous, found, err := verifiedPreviousRuntime(ctx, home, target, f.anchor)
+	if err != nil || !found || previous.Version != "v1.0.0" {
+		t.Fatalf("legacy predecessor = %+v, %v %v", previous, found, err)
+	}
+	plan, err := reviewRuntimeRemoval(ctx, home, target, f.anchor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := confirmRuntimeRemoval(ctx, home, plan.ReviewSHA256, target, f.anchor, os.RemoveAll)
+	if err != nil || !result.Complete {
+		t.Fatalf("removal = %+v, %v", result, err)
+	}
+	for _, dir := range []string{first.InstallDir, second.InstallDir} {
+		if _, err := os.Lstat(dir); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("removal left generation %s: %v", dir, err)
+		}
 	}
 }

@@ -17,8 +17,8 @@ import (
 	"testing"
 
 	"github.com/vrooli/binaryfetch"
-	rendererprofile "github.com/vrooli/vrooli/packages/resource-deployment/rendererprofile"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
+	rendererprofile "github.com/vrooli/vrooli/packages/resource-deployment/rendererprofile"
 )
 
 func TestFinalizeReleaseArtifactStagingReportsStageCauseBeforeChecksumError(t *testing.T) {
@@ -245,7 +245,17 @@ func TestLocalComposeCopiesRegularFilesAndRejectsUnsafePaths(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(resourceRoot, "server"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(resourceRoot, "server", "server.py"), []byte("print('ready')\n"), 0o640); err != nil {
+	sourcePath := filepath.Join(resourceRoot, "server", "server.py")
+	if err := os.WriteFile(sourcePath, []byte("print('ready')\n"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	// Set the fixture mode explicitly: os.WriteFile applies the ambient umask,
+	// so a restrictive umask (for example 0077) would create 0600 instead.
+	if err := os.Chmod(sourcePath, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	sourceInfo, err := os.Stat(sourcePath)
+	if err != nil {
 		t.Fatal(err)
 	}
 	artifactRoot := t.TempDir()
@@ -259,8 +269,8 @@ func TestLocalComposeCopiesRegularFilesAndRejectsUnsafePaths(t *testing.T) {
 		t.Fatalf("staged local file = %q, %v", contents, err)
 	}
 	info, err := os.Stat(stagedPath)
-	if err != nil || info.Mode().Perm() != 0o640 {
-		t.Fatalf("staged local mode = %v, %v", info, err)
+	if err != nil || info.Mode().Perm() != sourceInfo.Mode().Perm() || info.Mode().Perm() != 0o640 {
+		t.Fatalf("staged local mode = %v, source mode = %v, %v", info.Mode(), sourceInfo.Mode(), err)
 	}
 	if err := runComposeStep(context.Background(), step, resourceRoot, artifactRoot, resourcedeployment.Platform{OS: "linux", Arch: "amd64"}); err == nil {
 		t.Fatal("local compose overwrote an existing destination")
@@ -291,6 +301,30 @@ func TestLocalComposeCopiesRegularFilesAndRejectsUnsafePaths(t *testing.T) {
 	unsafeSource.Dest = "source/outside.py"
 	if err := runComposeStep(context.Background(), unsafeSource, resourceRoot, artifactRoot, resourcedeployment.Platform{OS: "linux", Arch: "amd64"}); err == nil {
 		t.Fatal("local compose accepted a symlink source")
+	}
+}
+
+func TestLocalComposePreservesRestrictiveSourceMode(t *testing.T) {
+	resourceRoot := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(resourceRoot, "server"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sourcePath := filepath.Join(resourceRoot, "server", "server.py")
+	if err := os.WriteFile(sourcePath, []byte("print('private')\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(sourcePath, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	artifactRoot := t.TempDir()
+	step := binaryfetch.ComposeStep{Role: "application", Kind: "local", Source: "server/server.py", Dest: "source/server.py"}
+	if err := runComposeStep(context.Background(), step, resourceRoot, artifactRoot, resourcedeployment.Platform{OS: "linux", Arch: "amd64"}); err != nil {
+		t.Fatal(err)
+	}
+	stagedPath := filepath.Join(artifactRoot, "source", "server.py")
+	info, err := os.Stat(stagedPath)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("staged restrictive mode = %v, %v", info, err)
 	}
 }
 

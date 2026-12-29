@@ -88,7 +88,7 @@ func (o Options) planRuntime(ctx context.Context, r runtimeRelease, anchor []byt
 	for _, data := range r.proof {
 		p.AcquiredBytes += uint64(len(data))
 	}
-	for _, f := range publicbundle.RuntimeFiles(target) {
+	for _, f := range r.metadata.Files() {
 		size := uint64(r.metadata.Assets[f.Asset].Bytes)
 		if o.bootstrapPath(f.Asset) != "" {
 			p.AcquiredBytes += size
@@ -215,7 +215,7 @@ func (o Options) stageRuntime(ctx context.Context, r runtimeRelease, replace boo
 	}
 	defer os.RemoveAll(stage)
 
-	for _, f := range publicbundle.RuntimeFiles(r.metadata.Target) {
+	for _, f := range r.metadata.Files() {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -387,7 +387,7 @@ func (o Options) recordRuntime(r runtimeRelease) error {
 	}
 	entries := []cliinstall.InstallEntry{}
 	binary := map[string]bool{}
-	for _, f := range publicbundle.RuntimeFiles(r.metadata.Target) {
+	for _, f := range r.metadata.Files() {
 		binary[f.Name] = f.Executable
 	}
 	for name := range r.files() {

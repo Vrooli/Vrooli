@@ -283,10 +283,10 @@ func TestCollectDarwinAutoLoginUserFromLoginWindowPreference(t *testing.T) {
 				"system_profiler": "/usr/sbin/system_profiler",
 			},
 			Outputs: map[string][]byte{
-				"defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser": []byte("matthalloran8\n"),
-				"sysadminctl -autologin status":                                          []byte("Auto login is enabled for user matthalloran8\n"),
+				"defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser": []byte("operator\n"),
+				"sysadminctl -autologin status":                                          []byte("Auto login is enabled for user operator\n"),
 				"id -u":                                                                  []byte("501\n"),
-				"id -un":                                                                 []byte("matthalloran8\n"),
+				"id -un":                                                                 []byte("operator\n"),
 				"launchctl print gui/501":                                                []byte("gui/501 = {\n"),
 				"system_profiler SPDisplaysDataType":                                     []byte("Graphics/Displays:\n"),
 			},
@@ -300,13 +300,13 @@ func TestCollectDarwinAutoLoginUserFromLoginWindowPreference(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CollectPlatformFacts() error = %v", err)
 	}
-	if got.AutoLoginUser != "matthalloran8" {
-		t.Fatalf("AutoLoginUser = %q, want matthalloran8", got.AutoLoginUser)
+	if got.AutoLoginUser != "operator" {
+		t.Fatalf("AutoLoginUser = %q, want operator", got.AutoLoginUser)
 	}
 	if got.ProbeStatuses["macos_auto_login"] != "enabled" {
 		t.Fatalf("macOS automatic-login status = %q, want enabled", got.ProbeStatuses["macos_auto_login"])
 	}
-	if got.SessionType != "aqua" || got.ActiveSessionUser != "matthalloran8" {
+	if got.SessionType != "aqua" || got.ActiveSessionUser != "operator" {
 		t.Fatalf("session = %#v, want Aqua session", got.DesktopSession)
 	}
 	if got.FieldProvenance["auto_login_user"].Command == "" {

@@ -45,25 +45,70 @@ type MachineAssertion struct {
 	ResultDigest  string    `json:"result_digest"`
 }
 
+// LifecyclePhase is one ordered attended lifecycle phase attested by the
+// disposable lab worker's read-only qualification. It carries no path, log,
+// pixels or user data.
+type LifecyclePhase struct {
+	Phase      string `json:"phase"`
+	Status     string `json:"status"`
+	ExitCode   int32  `json:"exit_code"`
+	DurationMs int64  `json:"duration_ms"`
+}
+
+// LifecycleResult is the bounded typed result of reading and validating a
+// completed attended Windows lifecycle qualification on an explicitly approved
+// disposable lab worker. It never carries capture, paths, logs or
+// release/journey/communication proof.
+type LifecycleResult struct {
+	SchemaVersion    string           `json:"schema_version"`
+	Scenario         string           `json:"scenario"`
+	RunID            string           `json:"run_id"`
+	InstallerSHA256  string           `json:"installer_sha256"`
+	Status           string           `json:"status"`
+	ExitCode         int32            `json:"exit_code"`
+	OS               string           `json:"os"`
+	Arch             string           `json:"arch"`
+	SyntheticProfile string           `json:"synthetic_profile"`
+	Target           string           `json:"target"`
+	Authority        string           `json:"authority"`
+	ProofAuthority   bool             `json:"proof_authority"`
+	Phases           []LifecyclePhase `json:"phases"`
+}
+
+// LifecycleMachineAssertion binds a lifecycle result digest to the disposable
+// worker platform that observed it.
+type LifecycleMachineAssertion struct {
+	SchemaVersion    string    `json:"schema_version"`
+	Status           string    `json:"status"`
+	OS               string    `json:"os"`
+	Architecture     string    `json:"architecture"`
+	TargetOwned      bool      `json:"target_owned"`
+	DisposableWorker bool      `json:"disposable_worker"`
+	ObservedAt       time.Time `json:"observed_at"`
+	ResultDigest     string    `json:"result_digest"`
+}
+
 // Evidence is the allowlisted JSON view returned under Receipt. SourceDigest
 // identifies the complete inventory log or validator/qualification archive
 // held by Bridge. A launch receipt asserts only the launch the target performed;
 // a qualification result asserts only what the worker checked on an existing
-// local pack.
+// local pack; a lifecycle result asserts only that the disposable worker
+// validated the completed attended guest case and evidence.
 type Evidence struct {
-	Scope         string               `json:"scope"`
-	RunID         string               `json:"run_id"`
-	NodeID        string               `json:"node_id"`
-	RequestID     string               `json:"request_id"`
-	OS            string               `json:"os"`
-	Arch          string               `json:"arch"`
-	Verb          string               `json:"verb"`
-	Status        string               `json:"status"`
-	ExitCode      int32                `json:"exit_code"`
-	FinishedAt    time.Time            `json:"finished_at"`
-	SourceDigest  string               `json:"source_digest"`
-	Launch        *Validation          `json:"launch,omitempty"`
-	Qualification *QualificationResult `json:"qualification,omitempty"`
+	Scope                  string               `json:"scope"`
+	RunID                  string               `json:"run_id"`
+	NodeID                 string               `json:"node_id"`
+	RequestID              string               `json:"request_id"`
+	OS                     string               `json:"os"`
+	Arch                   string               `json:"arch"`
+	Verb                   string               `json:"verb"`
+	Status                 string               `json:"status"`
+	ExitCode               int32                `json:"exit_code"`
+	FinishedAt             time.Time            `json:"finished_at"`
+	SourceDigest           string               `json:"source_digest"`
+	Launch                 *Validation          `json:"launch,omitempty"`
+	Qualification          *QualificationResult `json:"qualification,omitempty"`
+	LifecycleQualification *LifecycleResult     `json:"lifecycle_qualification,omitempty"`
 }
 
 // Check binds a redacted result to the saved approval and attempt. The
@@ -79,16 +124,21 @@ func (e Evidence) Check(job Job, subject, scope, runID string) error {
 	}
 	switch job.Verb {
 	case Inventory:
-		if e.Launch != nil || e.Qualification != nil || e.Status != "passed" {
+		if e.Launch != nil || e.Qualification != nil || e.LifecycleQualification != nil || e.Status != "passed" {
 			return ErrInvalid
 		}
 	case Validate:
-		if target, err := job.Desktop(); err != nil || e.Launch == nil || *e.Launch != target || e.Qualification != nil {
+		if target, err := job.Desktop(); err != nil || e.Launch == nil || *e.Launch != target || e.Qualification != nil || e.LifecycleQualification != nil {
 			return ErrInvalid
 		}
 	case QualifyWindows:
-		if _, err := job.Qualification(); err != nil || e.Launch != nil || e.Qualification == nil ||
+		if _, err := job.Qualification(); err != nil || e.Launch != nil || e.LifecycleQualification != nil || e.Qualification == nil ||
 			!e.Qualification.Matches(job, e.Status, e.ExitCode, e.OS, e.Arch) {
+			return ErrInvalid
+		}
+	case LifecycleQualify:
+		if _, err := job.LifecycleCase(); err != nil || e.Launch != nil || e.Qualification != nil || e.LifecycleQualification == nil ||
+			!e.LifecycleQualification.Matches(job, e.Status, e.ExitCode, e.OS, e.Arch) {
 			return ErrInvalid
 		}
 	default:
@@ -132,4 +182,54 @@ func validRecordingKind(kind string) bool {
 	default:
 		return false
 	}
+}
+
+var lifecyclePhases = []string{"install", "launch", "update", "restore", "removal"}
+
+// LifecyclePhases returns the exact ordered lifecycle proof phases. The CLI
+// and controller share this owner list instead of duplicating phase names.
+func LifecyclePhases() []string { return append([]string(nil), lifecyclePhases...) }
+
+// Valid reports whether the lifecycle result carries every required field and
+// the complete passed phase sequence. It never grants proof authority.
+func (r LifecycleResult) Valid() bool {
+	if r.SchemaVersion != LifecycleSchema || !scenarioID.MatchString(r.Scenario) || !qualificationRun.MatchString(r.RunID) ||
+		!digest.MatchString(r.InstallerSHA256) || r.Status != "passed" || r.ExitCode != 0 ||
+		r.OS != "windows" || r.Arch != "amd64" || !validSyntheticProfile(r.SyntheticProfile) ||
+		r.Target != "windows-x64" || r.Authority != LifecycleAuthority || r.ProofAuthority ||
+		len(r.Phases) != len(lifecyclePhases) {
+		return false
+	}
+	for i, phase := range r.Phases {
+		if phase.Phase != lifecyclePhases[i] || phase.Status != "passed" || phase.ExitCode != 0 || phase.DurationMs < 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// ValidFor binds a complete machine assertion to the exact result digest. It
+// is the shared shape check used by the CLI decoder; Bridge still binds the
+// assertion to the reviewed terminal status and worker platform.
+func (a LifecycleMachineAssertion) ValidFor(resultDigest string) bool {
+	return a.SchemaVersion == LifecycleSchema && a.Status == "passed" &&
+		a.OS == "windows" && a.Architecture == "amd64" && a.TargetOwned && a.DisposableWorker &&
+		!a.ObservedAt.IsZero() && a.ResultDigest == resultDigest && digest.MatchString(resultDigest)
+}
+
+// Matches binds a complete passed lifecycle qualification result to the reviewed
+// attended proof case and terminal state. The final read-only Scenario-to-Desktop
+// validator only emits a complete passed bundle; failed or partial bundles and
+// any proof-authority or capture claim are refused.
+func (r LifecycleResult) Matches(job Job, status string, exitCode int32, os, arch string) bool {
+	target, err := job.LifecycleCase()
+	if err != nil {
+		return false
+	}
+	if !r.Valid() || r.Scenario != target.Scenario || r.RunID != target.RunID ||
+		r.InstallerSHA256 != target.InstallerDigest || r.SyntheticProfile != target.SyntheticProfile ||
+		status != "passed" || exitCode != 0 || os != "windows" || arch != "amd64" {
+		return false
+	}
+	return true
 }

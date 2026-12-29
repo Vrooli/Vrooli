@@ -1,6 +1,6 @@
 # Independent native storage/device review A
 
-Review scope: isolated `/home/matthalloran8/Vrooli-native-lighting`, 2026-11-11. Read the founding CHARTER, SPEC, STATUS, FEEDBACK, native gap audit, NATIVE-PORTABILITY and NATIVE-DEVICE-PROGRESS. No product repair, Git mutation, host/root/device/service operation, target dispatch, dependency acquisition or credential effect was performed by this reviewer. Discovery returned degraded semantic/skill/record providers; direct charter and source reads establish this report's scope.
+Review scope: isolated `/home/operator/Vrooli-native-lighting`, 2026-11-11. Read the founding CHARTER, SPEC, STATUS, FEEDBACK, native gap audit, NATIVE-PORTABILITY and NATIVE-DEVICE-PROGRESS. No product repair, Git mutation, host/root/device/service operation, target dispatch, dependency acquisition or credential effect was performed by this reviewer. Discovery returned degraded semantic/skill/record providers; direct charter and source reads establish this report's scope.
 
 ## Decision
 

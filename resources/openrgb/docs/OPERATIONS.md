@@ -256,7 +256,7 @@ supported I2C adapters. Privileged activation and logged-out boot qualification
 remain unverified; the upstream generated rule is not that maintained workflow.
 On the inspected host, no permission change was made. Its existing
 host, `/dev/i2c-0` through `/dev/i2c-15` show `root:root` mode `0660`, with a
-pre-existing named ACL granting `matthalloran8` read/write on all 16 devices.
+pre-existing named ACL granting `operator` read/write on all 16 devices.
 The managed process runs as UID 1000 with no effective capabilities. This
 host's pre-existing ACL grants wider I2C access than the detector map;
 detector filtering bounds OpenRGB's supported device-specific functions but

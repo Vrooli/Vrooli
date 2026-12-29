@@ -146,6 +146,92 @@ func TestWindowsSandboxOwnsAndReapsWindowConnection(t *testing.T) {
 	}
 }
 
+func TestWindowsSandboxGuestStatusContract(t *testing.T) {
+	expected := map[int]string{
+		guestExitIsolation:        "isolated guest identity check failed",
+		guestExitReceipt:          "guest receipt or challenge check failed",
+		guestExitCanary:           "unshared guest canary check failed",
+		guestExitInput:            "guest input inventory check failed",
+		guestExitWritable:         "guest input is writable",
+		guestExitWriteProbe:       "guest input write probe failed",
+		guestExitTree:             "staged tree verification failed",
+		guestExitProfile:          "private trial profile creation failed",
+		guestExitLifetime:         "supervisor lifetime handle check failed",
+		guestExitStartup:          "packaged API startup failed",
+		guestExitContainment:      "packaged API containment failed",
+		guestExitEarlyExit:        "packaged API exited before readiness",
+		guestExitTimeout:          "guest probe timed out",
+		guestExitHealthNegative:   "unauthenticated API denial check failed",
+		guestExitHealthPrivate:    "authenticated private API health check failed",
+		guestExitShutdownRequest:  "shutdown request failed",
+		guestExitShutdownExit:     "orderly shutdown failed",
+		guestExitShutdownDeadline: "shutdown deadline exceeded",
+		guestExitPostShutdown:     "packaged API continued after shutdown",
+		guestExitStage:            "staged desktop entry verification failed",
+		guestExitUnclassified:     "unclassified guest probe failure",
+	}
+	labels := map[string]int{}
+	for code, want := range expected {
+		if code < 21 || code >= 100 {
+			t.Fatalf("status %d is outside the private failure range", code)
+		}
+		got, ok := guestExitLabel(code)
+		if !ok || got != want {
+			t.Fatalf("status %d label = %q, %v; want %q", code, got, ok, want)
+		}
+		if other, duplicate := labels[want]; duplicate {
+			t.Fatalf("status %d repeats label %q from status %d", code, want, other)
+		}
+		labels[want] = code
+	}
+	for _, code := range []int{0, 20, 42, 99, 100, 0x4000, 0x7fff} {
+		if _, ok := guestExitLabel(code); ok {
+			t.Fatalf("non-failure status %d has a failure label", code)
+		}
+	}
+	err := failGuest(guestExitStartup, errors.New(`C:\private\guest output`))
+	if !strings.Contains(err.Error(), expected[guestExitStartup]) || !strings.Contains(err.Error(), "guest status 30") ||
+		strings.Contains(err.Error(), "private") || strings.Contains(err.Error(), "guest output") {
+		t.Fatalf("unexpected guest error text %q", err)
+	}
+	var failure *guestExitError
+	if !errors.As(err, &failure) || failure.code != guestExitStartup || failure.Unwrap() == nil {
+		t.Fatalf("failure not structured: %v", err)
+	}
+}
+
+func TestWindowsSandboxReportsStableGuestFailureLabel(t *testing.T) {
+	id, challenge := sessionID(), 0x5777
+	run := func(ctx context.Context, args ...string) (int, string, error) {
+		switch args[0] {
+		case "start":
+			return 0, "Session {" + id + "}\n", nil
+		case "connect", "stop":
+			return 0, "", nil
+		case "exec":
+			if slices.Contains(args, `C:\Windows\System32\whoami.exe`) {
+				return 0, "", nil
+			}
+			return guestExitContainment, "raw guest output must not leak", nil
+		}
+		t.Fatal(args)
+		return -1, "", nil
+	}
+	err := runSandbox(t.Context(), run, id, "fixture-policy", challenge)
+	if err == nil {
+		t.Fatal("failure status accepted")
+	}
+	label, _ := guestExitLabel(guestExitContainment)
+	if !strings.Contains(err.Error(), label) || !strings.Contains(err.Error(), "probe status 31") {
+		t.Fatalf("failure is not actionable: %v", err)
+	}
+	for _, secret := range []string{"raw guest output", guestInput, `C:\`} {
+		if strings.Contains(err.Error(), secret) {
+			t.Fatalf("failure leaked %q: %v", secret, err)
+		}
+	}
+}
+
 func TestMalformedDesktopRecheckInvalidatesAnOldPass(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, component.StartCheckFile)

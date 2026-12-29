@@ -69,14 +69,19 @@ func ExtractPackFile(archivePath, expectedDigest, destDir string) (string, error
 	return actual, nil
 }
 
-// ExtractPackZip is the member-safety owner for an opened zip pack.
+// ExtractPackZip is the member-safety owner for an opened zip pack. It reads
+// and validates the strict manifest first, then extracts only the manifest
+// and recordings it references; unbound or extraneous clip members are
+// refused instead of silently copying partial media into a pack.
 func ExtractPackZip(reader *zip.Reader, destDir string) error {
 	if len(reader.File) == 0 || len(reader.File) > MaxPackEntries {
 		return fmt.Errorf("evidence pack has an invalid member count")
 	}
 	seen := make(map[string]struct{}, len(reader.File))
+	cleanNames := make(map[*zip.File]string, len(reader.File))
 	var total int64
 	hasManifest := false
+	var manifestRaw []byte
 	for _, member := range reader.File {
 		name := strings.ReplaceAll(member.Name, "\\", "/")
 		if name == "" || strings.HasPrefix(name, "/") || strings.Contains(name, ":") {
@@ -106,6 +111,7 @@ func ExtractPackZip(reader *zip.Reader, destDir string) error {
 			return fmt.Errorf("evidence pack contains a duplicate member")
 		}
 		seen[clean] = struct{}{}
+		cleanNames[member] = clean
 		limit := MaxPackBytes
 		if clean == "evidence.json" {
 			limit = MaxManifestEntryBytes
@@ -118,14 +124,64 @@ func ExtractPackZip(reader *zip.Reader, destDir string) error {
 		if total > MaxPackBytes {
 			return fmt.Errorf("evidence pack expands beyond the size limit")
 		}
-		if err := extractPackMember(member, destDir, clean); err != nil {
-			return err
+		if clean == "evidence.json" {
+			raw, err := readZipMember(member, MaxManifestEntryBytes)
+			if err != nil {
+				return err
+			}
+			manifestRaw = raw
 		}
 	}
 	if !hasManifest {
 		return fmt.Errorf("evidence pack is missing evidence.json")
 	}
+	pack, err := DecodePack(manifestRaw)
+	if err != nil {
+		return fmt.Errorf("evidence pack manifest: %w", err)
+	}
+	referenced := make(map[string]struct{}, len(pack.Recordings))
+	for _, recording := range pack.Recordings {
+		referenced[recording.Path] = struct{}{}
+	}
+	for name := range seen {
+		if name == "evidence.json" {
+			continue
+		}
+		if _, ok := referenced[name]; !ok {
+			return fmt.Errorf("evidence pack contains an unbound or extraneous recording member %q", name)
+		}
+	}
+	for reference := range referenced {
+		if _, ok := seen[reference]; !ok {
+			return fmt.Errorf("evidence pack is missing manifest recording %q", reference)
+		}
+	}
+	for _, member := range reader.File {
+		clean, ok := cleanNames[member]
+		if !ok {
+			continue
+		}
+		if err := extractPackMember(member, destDir, clean); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+func readZipMember(member *zip.File, limit int64) ([]byte, error) {
+	source, err := member.Open()
+	if err != nil {
+		return nil, fmt.Errorf("evidence pack member could not be opened")
+	}
+	defer source.Close()
+	raw, err := io.ReadAll(io.LimitReader(source, limit+1))
+	if err != nil {
+		return nil, fmt.Errorf("evidence pack member could not be read")
+	}
+	if int64(len(raw)) > limit {
+		return nil, fmt.Errorf("evidence pack member exceeds its size limit")
+	}
+	return raw, nil
 }
 
 func extractPackMember(member *zip.File, destDir, clean string) error {

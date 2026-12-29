@@ -1,8 +1,8 @@
 {
   "status": "offline-retained-evidence-reconciled",
   "inputs": {
-    "phase_A7_summary": "/home/matthalloran8/.vrooli/research/topics/crypto-infrastructure/runs/research-renewal-20261027T043008Z/evidence/A7/SUMMARY.json",
-    "phase_A16_summary": "/home/matthalloran8/.vrooli/research/topics/crypto-infrastructure/runs/research-renewal-20261027T043008Z/evidence/A16/SUMMARY.json",
+    "phase_A7_summary": "/home/operator/.vrooli/research/topics/crypto-infrastructure/runs/research-renewal-20261027T043008Z/evidence/A7/SUMMARY.json",
+    "phase_A16_summary": "/home/operator/.vrooli/research/topics/crypto-infrastructure/runs/research-renewal-20261027T043008Z/evidence/A16/SUMMARY.json",
     "A7_observed_at": "2026-10-27T08:50:14.981123+00:00",
     "A16_finalized_slot": 462026495
   },

@@ -60,6 +60,12 @@ const (
 	// SetupServiceConfirmLeavingProcedure is the fully-qualified name of the SetupService's
 	// ConfirmLeaving RPC.
 	SetupServiceConfirmLeavingProcedure = "/vrooli.vrooli_onboarding.v1.setup.SetupService/ConfirmLeaving"
+	// SetupServiceExecuteLeavingProcedure is the fully-qualified name of the SetupService's
+	// ExecuteLeaving RPC.
+	SetupServiceExecuteLeavingProcedure = "/vrooli.vrooli_onboarding.v1.setup.SetupService/ExecuteLeaving"
+	// SetupServiceVerifyLeavingProcedure is the fully-qualified name of the SetupService's
+	// VerifyLeaving RPC.
+	SetupServiceVerifyLeavingProcedure = "/vrooli.vrooli_onboarding.v1.setup.SetupService/VerifyLeaving"
 )
 
 // SetupServiceClient is a client for the vrooli.vrooli_onboarding.v1.setup.SetupService service.
@@ -87,8 +93,17 @@ type SetupServiceClient interface {
 	PlanLeaving(context.Context, *connect.Request[setup.PlanLeavingRequest]) (*connect.Response[setup.PlanLeavingResponse], error)
 	// ConfirmLeaving rechecks a reviewed plan against the live version and
 	// ownership, then returns the guarded line a person runs in their terminal.
-	// It removes nothing and never mints a credential.
+	// It removes nothing and never mints a credential. Confirmation alone never
+	// authorizes deletion.
 	ConfirmLeaving(context.Context, *connect.Request[setup.ConfirmLeavingRequest]) (*connect.Response[setup.ConfirmLeavingResponse], error)
+	// ExecuteLeaving is the separate, explicitly approved irreversible action.
+	// It rechecks the exact reviewed plan, removes only its frozen ownership
+	// entries through cliinstall, then independently observes what remains. It
+	// refuses agents, remote targets, stale approval and protected data.
+	ExecuteLeaving(context.Context, *connect.Request[setup.ExecuteLeavingRequest]) (*connect.Response[setup.ExecuteLeavingResponse], error)
+	// VerifyLeaving independently observes a frozen plan without removing
+	// anything, so a partial or interrupted removal can be checked and resumed.
+	VerifyLeaving(context.Context, *connect.Request[setup.VerifyLeavingRequest]) (*connect.Response[setup.VerifyLeavingResponse], error)
 }
 
 // NewSetupServiceClient constructs a client for the vrooli.vrooli_onboarding.v1.setup.SetupService
@@ -162,6 +177,18 @@ func NewSetupServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(setupServiceMethods.ByName("ConfirmLeaving")),
 			connect.WithClientOptions(opts...),
 		),
+		executeLeaving: connect.NewClient[setup.ExecuteLeavingRequest, setup.ExecuteLeavingResponse](
+			httpClient,
+			baseURL+SetupServiceExecuteLeavingProcedure,
+			connect.WithSchema(setupServiceMethods.ByName("ExecuteLeaving")),
+			connect.WithClientOptions(opts...),
+		),
+		verifyLeaving: connect.NewClient[setup.VerifyLeavingRequest, setup.VerifyLeavingResponse](
+			httpClient,
+			baseURL+SetupServiceVerifyLeavingProcedure,
+			connect.WithSchema(setupServiceMethods.ByName("VerifyLeaving")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -177,6 +204,8 @@ type setupServiceClient struct {
 	getLeaving           *connect.Client[setup.GetLeavingRequest, setup.GetLeavingResponse]
 	planLeaving          *connect.Client[setup.PlanLeavingRequest, setup.PlanLeavingResponse]
 	confirmLeaving       *connect.Client[setup.ConfirmLeavingRequest, setup.ConfirmLeavingResponse]
+	executeLeaving       *connect.Client[setup.ExecuteLeavingRequest, setup.ExecuteLeavingResponse]
+	verifyLeaving        *connect.Client[setup.VerifyLeavingRequest, setup.VerifyLeavingResponse]
 }
 
 // GetSetup calls vrooli.vrooli_onboarding.v1.setup.SetupService.GetSetup.
@@ -229,6 +258,16 @@ func (c *setupServiceClient) ConfirmLeaving(ctx context.Context, req *connect.Re
 	return c.confirmLeaving.CallUnary(ctx, req)
 }
 
+// ExecuteLeaving calls vrooli.vrooli_onboarding.v1.setup.SetupService.ExecuteLeaving.
+func (c *setupServiceClient) ExecuteLeaving(ctx context.Context, req *connect.Request[setup.ExecuteLeavingRequest]) (*connect.Response[setup.ExecuteLeavingResponse], error) {
+	return c.executeLeaving.CallUnary(ctx, req)
+}
+
+// VerifyLeaving calls vrooli.vrooli_onboarding.v1.setup.SetupService.VerifyLeaving.
+func (c *setupServiceClient) VerifyLeaving(ctx context.Context, req *connect.Request[setup.VerifyLeavingRequest]) (*connect.Response[setup.VerifyLeavingResponse], error) {
+	return c.verifyLeaving.CallUnary(ctx, req)
+}
+
 // SetupServiceHandler is an implementation of the vrooli.vrooli_onboarding.v1.setup.SetupService
 // service.
 type SetupServiceHandler interface {
@@ -255,8 +294,17 @@ type SetupServiceHandler interface {
 	PlanLeaving(context.Context, *connect.Request[setup.PlanLeavingRequest]) (*connect.Response[setup.PlanLeavingResponse], error)
 	// ConfirmLeaving rechecks a reviewed plan against the live version and
 	// ownership, then returns the guarded line a person runs in their terminal.
-	// It removes nothing and never mints a credential.
+	// It removes nothing and never mints a credential. Confirmation alone never
+	// authorizes deletion.
 	ConfirmLeaving(context.Context, *connect.Request[setup.ConfirmLeavingRequest]) (*connect.Response[setup.ConfirmLeavingResponse], error)
+	// ExecuteLeaving is the separate, explicitly approved irreversible action.
+	// It rechecks the exact reviewed plan, removes only its frozen ownership
+	// entries through cliinstall, then independently observes what remains. It
+	// refuses agents, remote targets, stale approval and protected data.
+	ExecuteLeaving(context.Context, *connect.Request[setup.ExecuteLeavingRequest]) (*connect.Response[setup.ExecuteLeavingResponse], error)
+	// VerifyLeaving independently observes a frozen plan without removing
+	// anything, so a partial or interrupted removal can be checked and resumed.
+	VerifyLeaving(context.Context, *connect.Request[setup.VerifyLeavingRequest]) (*connect.Response[setup.VerifyLeavingResponse], error)
 }
 
 // NewSetupServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -326,6 +374,18 @@ func NewSetupServiceHandler(svc SetupServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(setupServiceMethods.ByName("ConfirmLeaving")),
 		connect.WithHandlerOptions(opts...),
 	)
+	setupServiceExecuteLeavingHandler := connect.NewUnaryHandler(
+		SetupServiceExecuteLeavingProcedure,
+		svc.ExecuteLeaving,
+		connect.WithSchema(setupServiceMethods.ByName("ExecuteLeaving")),
+		connect.WithHandlerOptions(opts...),
+	)
+	setupServiceVerifyLeavingHandler := connect.NewUnaryHandler(
+		SetupServiceVerifyLeavingProcedure,
+		svc.VerifyLeaving,
+		connect.WithSchema(setupServiceMethods.ByName("VerifyLeaving")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.vrooli_onboarding.v1.setup.SetupService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SetupServiceGetSetupProcedure:
@@ -348,6 +408,10 @@ func NewSetupServiceHandler(svc SetupServiceHandler, opts ...connect.HandlerOpti
 			setupServicePlanLeavingHandler.ServeHTTP(w, r)
 		case SetupServiceConfirmLeavingProcedure:
 			setupServiceConfirmLeavingHandler.ServeHTTP(w, r)
+		case SetupServiceExecuteLeavingProcedure:
+			setupServiceExecuteLeavingHandler.ServeHTTP(w, r)
+		case SetupServiceVerifyLeavingProcedure:
+			setupServiceVerifyLeavingHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -395,4 +459,12 @@ func (UnimplementedSetupServiceHandler) PlanLeaving(context.Context, *connect.Re
 
 func (UnimplementedSetupServiceHandler) ConfirmLeaving(context.Context, *connect.Request[setup.ConfirmLeavingRequest]) (*connect.Response[setup.ConfirmLeavingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.setup.SetupService.ConfirmLeaving is not implemented"))
+}
+
+func (UnimplementedSetupServiceHandler) ExecuteLeaving(context.Context, *connect.Request[setup.ExecuteLeavingRequest]) (*connect.Response[setup.ExecuteLeavingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.setup.SetupService.ExecuteLeaving is not implemented"))
+}
+
+func (UnimplementedSetupServiceHandler) VerifyLeaving(context.Context, *connect.Request[setup.VerifyLeavingRequest]) (*connect.Response[setup.VerifyLeavingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.setup.SetupService.VerifyLeaving is not implemented"))
 }

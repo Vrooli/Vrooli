@@ -286,7 +286,7 @@ If this command reports an unexpectedly old partial catalog, rebuild the install
 - `codex` is an external CLI resource, not a local daemon owned by this resource.
 - Keep binary/version/install behavior declarative in `resource.json` whenever possible.
 - Keep `cli/main.go` thin; do not treat it as the implementation surface for Codex-specific behavior.
-- Use [docs/OPERATIONS.md](/home/matthalloran8/Vrooli/resources/codex/docs/OPERATIONS.md) as the architecture boundary for future migrations.
+- Use [docs/OPERATIONS.md](/home/operator/Vrooli/resources/codex/docs/OPERATIONS.md) as the architecture boundary for future migrations.
 ## Maturity
 
 M4 (2026-08-05): lifecycle, health, platform gates, and Go CLI test evidence are covered by the fleet contract.

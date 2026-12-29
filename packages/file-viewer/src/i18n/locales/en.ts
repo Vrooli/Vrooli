@@ -43,6 +43,8 @@ export const en = {
     directoryUnreadable: "unreadable",
     disableWordWrap: "Disable word wrap",
     download: "Download",
+    downloadOriginal: "Download original file",
+    downloadOriginalNamed: "Download original file: {{name}}",
     emptyFile: "This file is empty.",
     largeHtmlNotice: "This page may take extra memory and time to load.",
     openLargeHtml: "Open preview",

@@ -21,6 +21,7 @@ import (
 	"github.com/vrooli/vrooli/internal/controlplane"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/lightingruntime"
+	"github.com/vrooli/vrooli/internal/managedhost"
 	"github.com/vrooli/vrooli/internal/resources"
 	"github.com/vrooli/vrooli/internal/runtimesupervisor"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
@@ -148,6 +149,19 @@ func (app *Service) RunSupervisor(operationCtx context.Context, home string, opt
 	house("shared clock", func(ctx context.Context, door *controlplane.Door) error {
 		return controlplane.NewClock(door, workerLog(cfg)).Run(ctx)
 	})
+	cfg.LongWorkers = append(cfg.LongWorkers, runtimesupervisor.LongWorker{Name: "managed host recovery", Run: func(ctx context.Context) error {
+		root, err := app.resolveRoot()
+		if err != nil {
+			workerLog(cfg)("managed host recovery skipped: %v", err)
+			<-ctx.Done()
+			return nil
+		}
+		if err := managedhost.ReconcileLocal(ctx, root, home); err != nil {
+			workerLog(cfg)("managed host recovery degraded: %v", err)
+		}
+		<-ctx.Done()
+		return nil
+	}})
 
 	return runtimesupervisor.Run(operationCtx, cfg)
 }

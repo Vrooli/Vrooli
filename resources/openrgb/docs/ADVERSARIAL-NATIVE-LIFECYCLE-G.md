@@ -1,6 +1,6 @@
 # Integrated native lifecycle review G
 
-2026-11-11. Source workspace: `/home/matthalloran8/Vrooli-native-lighting`.
+2026-11-11. Source workspace: `/home/operator/Vrooli-native-lighting`.
 
 **Finding-bearing whole integrated native Lighting source pass.** G1 finds Windows scheduler quiescence/cancellation evidence gaps across exact per-role Tasks and the ordinary boot supervisor. G2 finds scoped manual Off wrongly disables global Off controls for still-lit controllers. Both were sent to the integration owner before any product edits. G does not count as a clean pass. F remains a historical single clean pass; the consecutive-clean source requirement is not met. Native execution, physical lighting and full delivery SPEC acceptance remain open.
 
@@ -15,9 +15,9 @@ Fixed private Proto artifact: `f9e80ce7cb5759aee0b8e0973c883955dedc4c1e9d1056b0c
 Every source-aware test/build explicitly supplied:
 
 ```sh
-VROOLI_ROOT=/home/matthalloran8/Vrooli-native-lighting
-VROOLI_SOURCE_ROOT=/home/matthalloran8/Vrooli-native-lighting
-VROOLI_PROTO_ARTIFACT_ROOT=/home/matthalloran8/Vrooli-native-lighting/.vrooli/work/proto-artifacts
+VROOLI_ROOT=/home/operator/Vrooli-native-lighting
+VROOLI_SOURCE_ROOT=/home/operator/Vrooli-native-lighting
+VROOLI_PROTO_ARTIFACT_ROOT=/home/operator/Vrooli-native-lighting/.vrooli/work/proto-artifacts
 ```
 
 Private fixture home/state/resource/intent/fence/database roots only. SDK checks use private loopback byte fixtures. MAIN remained read-only. No root/account/OS service/Task/Job, vendor executable, physical device/SDK, target/grant, primary product API, Git mutation or dependency installation occurred. Parent retains actual Linux human permission retry/integration/effects and journal ownership.

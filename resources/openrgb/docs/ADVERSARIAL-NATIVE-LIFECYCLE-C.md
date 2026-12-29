@@ -1,6 +1,6 @@
 # Integrated native lifecycle review C
 
-2026-11-11. Workspace: `/home/matthalloran8/Vrooli-native-lighting`.
+2026-11-11. Workspace: `/home/operator/Vrooli-native-lighting`.
 
 **Finding-bearing pass.** One material Windows opt-out defect was found and
 repaired by the implementation owner during this review. This pass cannot count
@@ -91,7 +91,7 @@ cross-compile is not a before-fail/after-pass native execution result.
 
 Every source-aware test command set all three absolute isolated roots:
 `VROOLI_ROOT`, `VROOLI_SOURCE_ROOT` and `VROOLI_PROTO_ARTIFACT_ROOT`, the last to
-`/home/matthalloran8/Vrooli-native-lighting/.vrooli/work/proto-artifacts`.
+`/home/operator/Vrooli-native-lighting/.vrooli/work/proto-artifacts`.
 Resource TestMain and individual fixtures retain private HOME/resource/artifact
 and contract storage. No generation or publication ran.
 

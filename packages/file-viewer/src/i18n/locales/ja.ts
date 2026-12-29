@@ -44,6 +44,8 @@ export const ja: LocaleMessages = {
     directoryUnreadable: "読み取り不可",
     disableWordWrap: "ワードラップを無効にする",
     download: "ダウンロード",
+    downloadOriginal: "元のファイルをダウンロード",
+    downloadOriginalNamed: "元のファイルをダウンロード: {{name}}",
     emptyFile: "このファイルは空です。",
     largeHtmlNotice: "このページの読み込みには多くのメモリと時間が必要な場合があります。",
     openLargeHtml: "プレビューを開く",

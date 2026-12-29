@@ -86,7 +86,7 @@ build-verified.
 - Keep runtime storage rooted in `${RESOURCE_*_DIR}` paths rather than repo-local mutable directories.
 - Resource-specific behavior belongs in `cli/internal/...`; runtime shape,
   ports, volumes, and health remain declarative in `resource.json`.
-- Use [docs/OPERATIONS.md](/home/matthalloran8/Vrooli/resources/redis/docs/OPERATIONS.md) as the architecture boundary for future migrations.
+- Use [docs/OPERATIONS.md](/home/operator/Vrooli/resources/redis/docs/OPERATIONS.md) as the architecture boundary for future migrations.
 ## Maturity
 
 M4 (2026-08-05): lifecycle, health, platform gates, and Go CLI test evidence are covered by the fleet contract.

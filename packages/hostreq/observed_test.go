@@ -1,12 +1,17 @@
 package hostreq
 
 import (
+	"path/filepath"
 	"testing"
 	"time"
 )
 
 func TestObservedSafeguardsExposeTypedMetadata(t *testing.T) {
-	items, err := ListObservedSafeguards("/home/matthalloran8/Vrooli", func() time.Time { return time.Date(2026, 8, 22, 13, 0, 0, 0, time.UTC) })
+	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := ListObservedSafeguards(repoRoot, func() time.Time { return time.Date(2026, 8, 22, 13, 0, 0, 0, time.UTC) })
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -97,6 +97,8 @@ func (a *Apps) Apply(ctx context.Context, wish Wish, digest string, report func(
 			return c.removeDataCopy(ctx)
 		}
 		return c.remove(ctx)
+	case ActionReset:
+		return c.reset(ctx)
 	case ActionGoBack:
 		target, err := v.folder.release(plan.To.ID)
 		if err != nil {

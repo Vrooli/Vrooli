@@ -51,8 +51,12 @@ type fixtureRelease struct {
 
 func newFixtureRelease(t *testing.T) *fixtureRelease {
 	t.Helper()
+	return newFixtureReleaseForTarget(t, runtime.GOOS, runtime.GOARCH)
+}
+
+func newFixtureReleaseForTarget(t *testing.T, targetOS, targetArch string) *fixtureRelease {
+	t.Helper()
 	dir := t.TempDir()
-	targetOS, targetArch := runtime.GOOS, runtime.GOARCH
 	extension := ""
 	if targetOS == "windows" {
 		extension = ".exe"
@@ -633,7 +637,9 @@ func writeSourceArchive(t *testing.T, destination string, entries []tarFixtureEn
 
 func writeFixtureFile(t *testing.T, path string, contents []byte, mode os.FileMode) {
 	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	// Temporary fixtures are explicitly owner-private so operator umask
+	// values such as 0002 or 0022 cannot make state directories public.
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(path, contents, mode); err != nil {

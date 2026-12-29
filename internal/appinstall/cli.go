@@ -242,11 +242,33 @@ func (c CLI) run(ctx context.Context, report func(Progress), args ...string) (Li
 	}
 	err = errors.Join(lines.Err(), command.Wait())
 	if last.Failure != nil {
-		return Line{}, last.Failure.err()
+		failure := *last.Failure
+		failure.Sentence = redactPrivateArguments(failure.Sentence, args)
+		failure.Detail = redactPrivateArguments(failure.Detail, args)
+		return Line{}, failure.err()
 	}
 	if err != nil {
-		text := strings.TrimSpace(complaint.String())
+		text := redactPrivateArguments(strings.TrimSpace(complaint.String()), args)
 		return Line{}, fmt.Errorf("vrooli scenario %s: %w: %s", args[0], err, text[max(0, len(text)-500):])
 	}
 	return last, nil
+}
+
+// redactPrivateArguments removes a --source value from anything the child
+// command says. A source locator is private even when a wrapper or usage
+// failure prints the command it was given.
+func redactPrivateArguments(text string, args []string) string {
+	for i := 0; i < len(args); i++ {
+		var value string
+		switch {
+		case args[i] == "--source" && i+1 < len(args):
+			value = args[i+1]
+		case strings.HasPrefix(args[i], "--source="):
+			value = strings.TrimPrefix(args[i], "--source=")
+		}
+		if value != "" {
+			text = strings.ReplaceAll(text, value, "<same source>")
+		}
+	}
+	return text
 }

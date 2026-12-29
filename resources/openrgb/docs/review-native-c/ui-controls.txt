@@ -1,5 +1,5 @@
 
- RUN  v2.1.9 /home/matthalloran8/Vrooli-native-lighting/scenarios/lighting-control/ui
+ RUN  v2.1.9 /home/operator/Vrooli-native-lighting/scenarios/lighting-control/ui
 
 filter:  src/features/controllers, src/features/policies
 include: src/**/*.{test,spec}.{ts,tsx}

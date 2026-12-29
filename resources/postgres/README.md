@@ -95,7 +95,7 @@ application authentication or queries succeed. See the readiness boundary in
 - Keep `cli/main.go` thin. Do not treat it as the implementation surface for instance, migration, or backup workflows.
 - Keep runtime storage rooted in `${RESOURCE_*_DIR}` paths rather than repo-local mutable directories.
 - Historical shell-heavy workflows in `lib/` have been retired; new logic belongs in Go under `cli/internal/...`.
-- Use [docs/OPERATIONS.md](/home/matthalloran8/Vrooli/resources/postgres/docs/OPERATIONS.md) as the architecture boundary for future migrations.
+- Use [docs/OPERATIONS.md](/home/operator/Vrooli/resources/postgres/docs/OPERATIONS.md) as the architecture boundary for future migrations.
 
 ## Maturity
 

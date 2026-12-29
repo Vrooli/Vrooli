@@ -76,6 +76,58 @@ func (SetupStanding) EnumDescriptor() ([]byte, []int) {
 	return file_vrooli_onboarding_v1_setup_setup_proto_rawDescGZIP(), []int{0}
 }
 
+type LeavingExecutionOutcome int32
+
+const (
+	LeavingExecutionOutcome_LEAVING_EXECUTION_OUTCOME_UNSPECIFIED LeavingExecutionOutcome = 0
+	LeavingExecutionOutcome_LEAVING_EXECUTION_OUTCOME_REMOVED     LeavingExecutionOutcome = 1
+	LeavingExecutionOutcome_LEAVING_EXECUTION_OUTCOME_PARTIAL     LeavingExecutionOutcome = 2
+	LeavingExecutionOutcome_LEAVING_EXECUTION_OUTCOME_BLOCKED     LeavingExecutionOutcome = 3
+)
+
+// Enum value maps for LeavingExecutionOutcome.
+var (
+	LeavingExecutionOutcome_name = map[int32]string{
+		0: "LEAVING_EXECUTION_OUTCOME_UNSPECIFIED",
+		1: "LEAVING_EXECUTION_OUTCOME_REMOVED",
+		2: "LEAVING_EXECUTION_OUTCOME_PARTIAL",
+		3: "LEAVING_EXECUTION_OUTCOME_BLOCKED",
+	}
+	LeavingExecutionOutcome_value = map[string]int32{
+		"LEAVING_EXECUTION_OUTCOME_UNSPECIFIED": 0,
+		"LEAVING_EXECUTION_OUTCOME_REMOVED":     1,
+		"LEAVING_EXECUTION_OUTCOME_PARTIAL":     2,
+		"LEAVING_EXECUTION_OUTCOME_BLOCKED":     3,
+	}
+)
+
+func (x LeavingExecutionOutcome) Enum() *LeavingExecutionOutcome {
+	p := new(LeavingExecutionOutcome)
+	*p = x
+	return p
+}
+
+func (x LeavingExecutionOutcome) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LeavingExecutionOutcome) Descriptor() protoreflect.EnumDescriptor {
+	return file_vrooli_onboarding_v1_setup_setup_proto_enumTypes[1].Descriptor()
+}
+
+func (LeavingExecutionOutcome) Type() protoreflect.EnumType {
+	return &file_vrooli_onboarding_v1_setup_setup_proto_enumTypes[1]
+}
+
+func (x LeavingExecutionOutcome) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LeavingExecutionOutcome.Descriptor instead.
+func (LeavingExecutionOutcome) EnumDescriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_setup_setup_proto_rawDescGZIP(), []int{1}
+}
+
 // Finding is one thing seen on this computer. Unknown is said, not guessed.
 type Finding struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1638,8 +1690,10 @@ type GetLeavingResponse struct {
 	ReclaimableBytes uint64         `protobuf:"varint,13,opt,name=reclaimable_bytes,json=reclaimableBytes,proto3" json:"reclaimable_bytes,omitempty"`
 	RetainedBytes    uint64         `protobuf:"varint,14,opt,name=retained_bytes,json=retainedBytes,proto3" json:"retained_bytes,omitempty"`
 	// The live hostname a person confirms in their own terminal.
-	Hostname      string `protobuf:"bytes,15,opt,name=hostname,proto3" json:"hostname,omitempty"`
-	Scope         string `protobuf:"bytes,16,opt,name=scope,proto3" json:"scope,omitempty"`
+	Hostname string `protobuf:"bytes,15,opt,name=hostname,proto3" json:"hostname,omitempty"`
+	Scope    string `protobuf:"bytes,16,opt,name=scope,proto3" json:"scope,omitempty"`
+	// A partial or interrupted frozen plan that can be checked and retried.
+	Resume        *LeavingResume `protobuf:"bytes,17,opt,name=resume,proto3" json:"resume,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1786,20 +1840,212 @@ func (x *GetLeavingResponse) GetScope() string {
 	return ""
 }
 
+func (x *GetLeavingResponse) GetResume() *LeavingResume {
+	if x != nil {
+		return x.Resume
+	}
+	return nil
+}
+
+// LeavingResume names a frozen removal plan that stopped before every entry
+// was observed gone. Presenting its plan id and review version resumes the
+// same plan without discovering new removal targets.
+type LeavingResume struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	PlanId           string                 `protobuf:"bytes,1,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
+	ReviewVersion    string                 `protobuf:"bytes,2,opt,name=review_version,json=reviewVersion,proto3" json:"review_version,omitempty"`
+	PlanHash         string                 `protobuf:"bytes,3,opt,name=plan_hash,json=planHash,proto3" json:"plan_hash,omitempty"`
+	Hostname         string                 `protobuf:"bytes,4,opt,name=hostname,proto3" json:"hostname,omitempty"`
+	Scope            string                 `protobuf:"bytes,5,opt,name=scope,proto3" json:"scope,omitempty"`
+	KeepData         bool                   `protobuf:"varint,6,opt,name=keep_data,json=keepData,proto3" json:"keep_data,omitempty"`
+	Partial          bool                   `protobuf:"varint,7,opt,name=partial,proto3" json:"partial,omitempty"`
+	Retryable        bool                   `protobuf:"varint,8,opt,name=retryable,proto3" json:"retryable,omitempty"`
+	Goes             []*LeavingItem         `protobuf:"bytes,9,rep,name=goes,proto3" json:"goes,omitempty"`
+	Removed          []*LeavingItem         `protobuf:"bytes,10,rep,name=removed,proto3" json:"removed,omitempty"`
+	Remaining        []*LeavingItem         `protobuf:"bytes,11,rep,name=remaining,proto3" json:"remaining,omitempty"`
+	NotChecked       []*LeavingItem         `protobuf:"bytes,12,rep,name=not_checked,json=notChecked,proto3" json:"not_checked,omitempty"`
+	Retained         []*LeavingItem         `protobuf:"bytes,13,rep,name=retained,proto3" json:"retained,omitempty"`
+	Recovery         []*LeavingItem         `protobuf:"bytes,14,rep,name=recovery,proto3" json:"recovery,omitempty"`
+	Reinstall        []*LeavingItem         `protobuf:"bytes,15,rep,name=reinstall,proto3" json:"reinstall,omitempty"`
+	ReclaimableBytes uint64                 `protobuf:"varint,16,opt,name=reclaimable_bytes,json=reclaimableBytes,proto3" json:"reclaimable_bytes,omitempty"`
+	RetainedBytes    uint64                 `protobuf:"varint,17,opt,name=retained_bytes,json=retainedBytes,proto3" json:"retained_bytes,omitempty"`
+	// What was observed and what the person should do next.
+	Note          string `protobuf:"bytes,18,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LeavingResume) Reset() {
+	*x = LeavingResume{}
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LeavingResume) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LeavingResume) ProtoMessage() {}
+
+func (x *LeavingResume) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LeavingResume.ProtoReflect.Descriptor instead.
+func (*LeavingResume) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_setup_setup_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *LeavingResume) GetPlanId() string {
+	if x != nil {
+		return x.PlanId
+	}
+	return ""
+}
+
+func (x *LeavingResume) GetReviewVersion() string {
+	if x != nil {
+		return x.ReviewVersion
+	}
+	return ""
+}
+
+func (x *LeavingResume) GetPlanHash() string {
+	if x != nil {
+		return x.PlanHash
+	}
+	return ""
+}
+
+func (x *LeavingResume) GetHostname() string {
+	if x != nil {
+		return x.Hostname
+	}
+	return ""
+}
+
+func (x *LeavingResume) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *LeavingResume) GetKeepData() bool {
+	if x != nil {
+		return x.KeepData
+	}
+	return false
+}
+
+func (x *LeavingResume) GetPartial() bool {
+	if x != nil {
+		return x.Partial
+	}
+	return false
+}
+
+func (x *LeavingResume) GetRetryable() bool {
+	if x != nil {
+		return x.Retryable
+	}
+	return false
+}
+
+func (x *LeavingResume) GetGoes() []*LeavingItem {
+	if x != nil {
+		return x.Goes
+	}
+	return nil
+}
+
+func (x *LeavingResume) GetRemoved() []*LeavingItem {
+	if x != nil {
+		return x.Removed
+	}
+	return nil
+}
+
+func (x *LeavingResume) GetRemaining() []*LeavingItem {
+	if x != nil {
+		return x.Remaining
+	}
+	return nil
+}
+
+func (x *LeavingResume) GetNotChecked() []*LeavingItem {
+	if x != nil {
+		return x.NotChecked
+	}
+	return nil
+}
+
+func (x *LeavingResume) GetRetained() []*LeavingItem {
+	if x != nil {
+		return x.Retained
+	}
+	return nil
+}
+
+func (x *LeavingResume) GetRecovery() []*LeavingItem {
+	if x != nil {
+		return x.Recovery
+	}
+	return nil
+}
+
+func (x *LeavingResume) GetReinstall() []*LeavingItem {
+	if x != nil {
+		return x.Reinstall
+	}
+	return nil
+}
+
+func (x *LeavingResume) GetReclaimableBytes() uint64 {
+	if x != nil {
+		return x.ReclaimableBytes
+	}
+	return 0
+}
+
+func (x *LeavingResume) GetRetainedBytes() uint64 {
+	if x != nil {
+		return x.RetainedBytes
+	}
+	return 0
+}
+
+func (x *LeavingResume) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
 type PlanLeavingRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Target string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	// all (default), agent or runtime.
 	Scope string `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
-	// Preserve customer work, keys and backups under the runtime home.
-	KeepData      bool `protobuf:"varint,3,opt,name=keep_data,json=keepData,proto3" json:"keep_data,omitempty"`
+	// Preserve customer work, keys and backups under the runtime home. Defaults
+	// to true when unset; removing work requires an explicit false.
+	KeepData      *bool `protobuf:"varint,3,opt,name=keep_data,json=keepData,proto3,oneof" json:"keep_data,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PlanLeavingRequest) Reset() {
 	*x = PlanLeavingRequest{}
-	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[24]
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1811,7 +2057,7 @@ func (x *PlanLeavingRequest) String() string {
 func (*PlanLeavingRequest) ProtoMessage() {}
 
 func (x *PlanLeavingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[24]
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1824,7 +2070,7 @@ func (x *PlanLeavingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanLeavingRequest.ProtoReflect.Descriptor instead.
 func (*PlanLeavingRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_setup_setup_proto_rawDescGZIP(), []int{24}
+	return file_vrooli_onboarding_v1_setup_setup_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *PlanLeavingRequest) GetTarget() string {
@@ -1842,8 +2088,8 @@ func (x *PlanLeavingRequest) GetScope() string {
 }
 
 func (x *PlanLeavingRequest) GetKeepData() bool {
-	if x != nil {
-		return x.KeepData
+	if x != nil && x.KeepData != nil {
+		return *x.KeepData
 	}
 	return false
 }
@@ -1879,7 +2125,7 @@ type PlanLeavingResponse struct {
 
 func (x *PlanLeavingResponse) Reset() {
 	*x = PlanLeavingResponse{}
-	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[25]
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1891,7 +2137,7 @@ func (x *PlanLeavingResponse) String() string {
 func (*PlanLeavingResponse) ProtoMessage() {}
 
 func (x *PlanLeavingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[25]
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1904,7 +2150,7 @@ func (x *PlanLeavingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanLeavingResponse.ProtoReflect.Descriptor instead.
 func (*PlanLeavingResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_setup_setup_proto_rawDescGZIP(), []int{25}
+	return file_vrooli_onboarding_v1_setup_setup_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *PlanLeavingResponse) GetComputer() *library.Computer {
@@ -2053,15 +2299,16 @@ type ConfirmLeavingRequest struct {
 	PlanId        string                 `protobuf:"bytes,2,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
 	ReviewVersion string                 `protobuf:"bytes,3,opt,name=review_version,json=reviewVersion,proto3" json:"review_version,omitempty"`
 	// Must equal the live hostname shown in the plan.
-	ConfirmName   string `protobuf:"bytes,4,opt,name=confirm_name,json=confirmName,proto3" json:"confirm_name,omitempty"`
-	KeepData      bool   `protobuf:"varint,5,opt,name=keep_data,json=keepData,proto3" json:"keep_data,omitempty"`
+	ConfirmName string `protobuf:"bytes,4,opt,name=confirm_name,json=confirmName,proto3" json:"confirm_name,omitempty"`
+	// Defaults to true when unset and must match the frozen plan.
+	KeepData      *bool `protobuf:"varint,5,opt,name=keep_data,json=keepData,proto3,oneof" json:"keep_data,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConfirmLeavingRequest) Reset() {
 	*x = ConfirmLeavingRequest{}
-	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[26]
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2073,7 +2320,7 @@ func (x *ConfirmLeavingRequest) String() string {
 func (*ConfirmLeavingRequest) ProtoMessage() {}
 
 func (x *ConfirmLeavingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[26]
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2086,7 +2333,7 @@ func (x *ConfirmLeavingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmLeavingRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmLeavingRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_setup_setup_proto_rawDescGZIP(), []int{26}
+	return file_vrooli_onboarding_v1_setup_setup_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ConfirmLeavingRequest) GetTarget() string {
@@ -2118,8 +2365,8 @@ func (x *ConfirmLeavingRequest) GetConfirmName() string {
 }
 
 func (x *ConfirmLeavingRequest) GetKeepData() bool {
-	if x != nil {
-		return x.KeepData
+	if x != nil && x.KeepData != nil {
+		return *x.KeepData
 	}
 	return false
 }
@@ -2146,7 +2393,7 @@ type ConfirmLeavingResponse struct {
 
 func (x *ConfirmLeavingResponse) Reset() {
 	*x = ConfirmLeavingResponse{}
-	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[27]
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2158,7 +2405,7 @@ func (x *ConfirmLeavingResponse) String() string {
 func (*ConfirmLeavingResponse) ProtoMessage() {}
 
 func (x *ConfirmLeavingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[27]
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2171,7 +2418,7 @@ func (x *ConfirmLeavingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmLeavingResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmLeavingResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_setup_setup_proto_rawDescGZIP(), []int{27}
+	return file_vrooli_onboarding_v1_setup_setup_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ConfirmLeavingResponse) GetComputer() *library.Computer {
@@ -2261,6 +2508,609 @@ func (x *ConfirmLeavingResponse) GetReinstall() []*LeavingItem {
 func (x *ConfirmLeavingResponse) GetReclaimableBytes() uint64 {
 	if x != nil {
 		return x.ReclaimableBytes
+	}
+	return 0
+}
+
+type ExecuteLeavingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Target        string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	PlanId        string                 `protobuf:"bytes,2,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
+	ReviewVersion string                 `protobuf:"bytes,3,opt,name=review_version,json=reviewVersion,proto3" json:"review_version,omitempty"`
+	// Must equal the live hostname shown in the plan.
+	ConfirmName string `protobuf:"bytes,4,opt,name=confirm_name,json=confirmName,proto3" json:"confirm_name,omitempty"`
+	// Defaults to true when unset and must match the frozen plan.
+	KeepData *bool `protobuf:"varint,5,opt,name=keep_data,json=keepData,proto3,oneof" json:"keep_data,omitempty"`
+	// Must match the frozen plan's scope when present.
+	Scope string `protobuf:"bytes,6,opt,name=scope,proto3" json:"scope,omitempty"`
+	// Separate explicit consent to irreversible removal. ConfirmLeaving never
+	// sets this and no client may treat a confirmed command as this approval.
+	ApproveIrreversible bool `protobuf:"varint,7,opt,name=approve_irreversible,json=approveIrreversible,proto3" json:"approve_irreversible,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *ExecuteLeavingRequest) Reset() {
+	*x = ExecuteLeavingRequest{}
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExecuteLeavingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExecuteLeavingRequest) ProtoMessage() {}
+
+func (x *ExecuteLeavingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExecuteLeavingRequest.ProtoReflect.Descriptor instead.
+func (*ExecuteLeavingRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_setup_setup_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ExecuteLeavingRequest) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *ExecuteLeavingRequest) GetPlanId() string {
+	if x != nil {
+		return x.PlanId
+	}
+	return ""
+}
+
+func (x *ExecuteLeavingRequest) GetReviewVersion() string {
+	if x != nil {
+		return x.ReviewVersion
+	}
+	return ""
+}
+
+func (x *ExecuteLeavingRequest) GetConfirmName() string {
+	if x != nil {
+		return x.ConfirmName
+	}
+	return ""
+}
+
+func (x *ExecuteLeavingRequest) GetKeepData() bool {
+	if x != nil && x.KeepData != nil {
+		return *x.KeepData
+	}
+	return false
+}
+
+func (x *ExecuteLeavingRequest) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *ExecuteLeavingRequest) GetApproveIrreversible() bool {
+	if x != nil {
+		return x.ApproveIrreversible
+	}
+	return false
+}
+
+type ExecuteLeavingResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Computer      *library.Computer      `protobuf:"bytes,1,opt,name=computer,proto3" json:"computer,omitempty"`
+	PlanId        string                 `protobuf:"bytes,2,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
+	PlanHash      string                 `protobuf:"bytes,3,opt,name=plan_hash,json=planHash,proto3" json:"plan_hash,omitempty"`
+	ReviewVersion string                 `protobuf:"bytes,4,opt,name=review_version,json=reviewVersion,proto3" json:"review_version,omitempty"`
+	Hostname      string                 `protobuf:"bytes,5,opt,name=hostname,proto3" json:"hostname,omitempty"`
+	Scope         string                 `protobuf:"bytes,6,opt,name=scope,proto3" json:"scope,omitempty"`
+	KeepData      bool                   `protobuf:"varint,7,opt,name=keep_data,json=keepData,proto3" json:"keep_data,omitempty"`
+	// Complete means no frozen removal entry was observed still present.
+	Complete bool `protobuf:"varint,8,opt,name=complete,proto3" json:"complete,omitempty"`
+	// Retryable means the same frozen plan and review version may be tried
+	// again without a new plan.
+	Retryable bool                    `protobuf:"varint,9,opt,name=retryable,proto3" json:"retryable,omitempty"`
+	Outcome   LeavingExecutionOutcome `protobuf:"varint,10,opt,name=outcome,proto3,enum=vrooli.vrooli_onboarding.v1.setup.LeavingExecutionOutcome" json:"outcome,omitempty"`
+	// What happened, including a partial stop and next step.
+	Message          string         `protobuf:"bytes,11,opt,name=message,proto3" json:"message,omitempty"`
+	Removed          []*LeavingItem `protobuf:"bytes,12,rep,name=removed,proto3" json:"removed,omitempty"`
+	Remaining        []*LeavingItem `protobuf:"bytes,13,rep,name=remaining,proto3" json:"remaining,omitempty"`
+	NotChecked       []*LeavingItem `protobuf:"bytes,14,rep,name=not_checked,json=notChecked,proto3" json:"not_checked,omitempty"`
+	Retained         []*LeavingItem `protobuf:"bytes,15,rep,name=retained,proto3" json:"retained,omitempty"`
+	Stays            []*LeavingItem `protobuf:"bytes,16,rep,name=stays,proto3" json:"stays,omitempty"`
+	Unsupported      []*LeavingItem `protobuf:"bytes,17,rep,name=unsupported,proto3" json:"unsupported,omitempty"`
+	Recovery         []*LeavingItem `protobuf:"bytes,18,rep,name=recovery,proto3" json:"recovery,omitempty"`
+	Reinstall        []*LeavingItem `protobuf:"bytes,19,rep,name=reinstall,proto3" json:"reinstall,omitempty"`
+	ReclaimableBytes uint64         `protobuf:"varint,20,opt,name=reclaimable_bytes,json=reclaimableBytes,proto3" json:"reclaimable_bytes,omitempty"`
+	RetainedBytes    uint64         `protobuf:"varint,21,opt,name=retained_bytes,json=retainedBytes,proto3" json:"retained_bytes,omitempty"`
+	// Terminal handoff lines remain available only as a fallback.
+	ApplyCommand  string `protobuf:"bytes,22,opt,name=apply_command,json=applyCommand,proto3" json:"apply_command,omitempty"`
+	VerifyCommand string `protobuf:"bytes,23,opt,name=verify_command,json=verifyCommand,proto3" json:"verify_command,omitempty"`
+	DesktopOnly   bool   `protobuf:"varint,24,opt,name=desktop_only,json=desktopOnly,proto3" json:"desktop_only,omitempty"`
+	Blocked       string `protobuf:"bytes,25,opt,name=blocked,proto3" json:"blocked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExecuteLeavingResponse) Reset() {
+	*x = ExecuteLeavingResponse{}
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExecuteLeavingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExecuteLeavingResponse) ProtoMessage() {}
+
+func (x *ExecuteLeavingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExecuteLeavingResponse.ProtoReflect.Descriptor instead.
+func (*ExecuteLeavingResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_setup_setup_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *ExecuteLeavingResponse) GetComputer() *library.Computer {
+	if x != nil {
+		return x.Computer
+	}
+	return nil
+}
+
+func (x *ExecuteLeavingResponse) GetPlanId() string {
+	if x != nil {
+		return x.PlanId
+	}
+	return ""
+}
+
+func (x *ExecuteLeavingResponse) GetPlanHash() string {
+	if x != nil {
+		return x.PlanHash
+	}
+	return ""
+}
+
+func (x *ExecuteLeavingResponse) GetReviewVersion() string {
+	if x != nil {
+		return x.ReviewVersion
+	}
+	return ""
+}
+
+func (x *ExecuteLeavingResponse) GetHostname() string {
+	if x != nil {
+		return x.Hostname
+	}
+	return ""
+}
+
+func (x *ExecuteLeavingResponse) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *ExecuteLeavingResponse) GetKeepData() bool {
+	if x != nil {
+		return x.KeepData
+	}
+	return false
+}
+
+func (x *ExecuteLeavingResponse) GetComplete() bool {
+	if x != nil {
+		return x.Complete
+	}
+	return false
+}
+
+func (x *ExecuteLeavingResponse) GetRetryable() bool {
+	if x != nil {
+		return x.Retryable
+	}
+	return false
+}
+
+func (x *ExecuteLeavingResponse) GetOutcome() LeavingExecutionOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return LeavingExecutionOutcome_LEAVING_EXECUTION_OUTCOME_UNSPECIFIED
+}
+
+func (x *ExecuteLeavingResponse) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *ExecuteLeavingResponse) GetRemoved() []*LeavingItem {
+	if x != nil {
+		return x.Removed
+	}
+	return nil
+}
+
+func (x *ExecuteLeavingResponse) GetRemaining() []*LeavingItem {
+	if x != nil {
+		return x.Remaining
+	}
+	return nil
+}
+
+func (x *ExecuteLeavingResponse) GetNotChecked() []*LeavingItem {
+	if x != nil {
+		return x.NotChecked
+	}
+	return nil
+}
+
+func (x *ExecuteLeavingResponse) GetRetained() []*LeavingItem {
+	if x != nil {
+		return x.Retained
+	}
+	return nil
+}
+
+func (x *ExecuteLeavingResponse) GetStays() []*LeavingItem {
+	if x != nil {
+		return x.Stays
+	}
+	return nil
+}
+
+func (x *ExecuteLeavingResponse) GetUnsupported() []*LeavingItem {
+	if x != nil {
+		return x.Unsupported
+	}
+	return nil
+}
+
+func (x *ExecuteLeavingResponse) GetRecovery() []*LeavingItem {
+	if x != nil {
+		return x.Recovery
+	}
+	return nil
+}
+
+func (x *ExecuteLeavingResponse) GetReinstall() []*LeavingItem {
+	if x != nil {
+		return x.Reinstall
+	}
+	return nil
+}
+
+func (x *ExecuteLeavingResponse) GetReclaimableBytes() uint64 {
+	if x != nil {
+		return x.ReclaimableBytes
+	}
+	return 0
+}
+
+func (x *ExecuteLeavingResponse) GetRetainedBytes() uint64 {
+	if x != nil {
+		return x.RetainedBytes
+	}
+	return 0
+}
+
+func (x *ExecuteLeavingResponse) GetApplyCommand() string {
+	if x != nil {
+		return x.ApplyCommand
+	}
+	return ""
+}
+
+func (x *ExecuteLeavingResponse) GetVerifyCommand() string {
+	if x != nil {
+		return x.VerifyCommand
+	}
+	return ""
+}
+
+func (x *ExecuteLeavingResponse) GetDesktopOnly() bool {
+	if x != nil {
+		return x.DesktopOnly
+	}
+	return false
+}
+
+func (x *ExecuteLeavingResponse) GetBlocked() string {
+	if x != nil {
+		return x.Blocked
+	}
+	return ""
+}
+
+type VerifyLeavingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Target        string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	PlanId        string                 `protobuf:"bytes,2,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
+	ReviewVersion string                 `protobuf:"bytes,3,opt,name=review_version,json=reviewVersion,proto3" json:"review_version,omitempty"`
+	Scope         string                 `protobuf:"bytes,4,opt,name=scope,proto3" json:"scope,omitempty"`
+	// Defaults to true when unset and must match the frozen plan.
+	KeepData      *bool `protobuf:"varint,5,opt,name=keep_data,json=keepData,proto3,oneof" json:"keep_data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VerifyLeavingRequest) Reset() {
+	*x = VerifyLeavingRequest{}
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VerifyLeavingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VerifyLeavingRequest) ProtoMessage() {}
+
+func (x *VerifyLeavingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VerifyLeavingRequest.ProtoReflect.Descriptor instead.
+func (*VerifyLeavingRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_setup_setup_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *VerifyLeavingRequest) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *VerifyLeavingRequest) GetPlanId() string {
+	if x != nil {
+		return x.PlanId
+	}
+	return ""
+}
+
+func (x *VerifyLeavingRequest) GetReviewVersion() string {
+	if x != nil {
+		return x.ReviewVersion
+	}
+	return ""
+}
+
+func (x *VerifyLeavingRequest) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *VerifyLeavingRequest) GetKeepData() bool {
+	if x != nil && x.KeepData != nil {
+		return *x.KeepData
+	}
+	return false
+}
+
+type VerifyLeavingResponse struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Computer         *library.Computer      `protobuf:"bytes,1,opt,name=computer,proto3" json:"computer,omitempty"`
+	PlanId           string                 `protobuf:"bytes,2,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
+	PlanHash         string                 `protobuf:"bytes,3,opt,name=plan_hash,json=planHash,proto3" json:"plan_hash,omitempty"`
+	ReviewVersion    string                 `protobuf:"bytes,4,opt,name=review_version,json=reviewVersion,proto3" json:"review_version,omitempty"`
+	Hostname         string                 `protobuf:"bytes,5,opt,name=hostname,proto3" json:"hostname,omitempty"`
+	Scope            string                 `protobuf:"bytes,6,opt,name=scope,proto3" json:"scope,omitempty"`
+	KeepData         bool                   `protobuf:"varint,7,opt,name=keep_data,json=keepData,proto3" json:"keep_data,omitempty"`
+	Complete         bool                   `protobuf:"varint,8,opt,name=complete,proto3" json:"complete,omitempty"`
+	Retryable        bool                   `protobuf:"varint,9,opt,name=retryable,proto3" json:"retryable,omitempty"`
+	Message          string                 `protobuf:"bytes,10,opt,name=message,proto3" json:"message,omitempty"`
+	Removed          []*LeavingItem         `protobuf:"bytes,11,rep,name=removed,proto3" json:"removed,omitempty"`
+	Remaining        []*LeavingItem         `protobuf:"bytes,12,rep,name=remaining,proto3" json:"remaining,omitempty"`
+	NotChecked       []*LeavingItem         `protobuf:"bytes,13,rep,name=not_checked,json=notChecked,proto3" json:"not_checked,omitempty"`
+	Retained         []*LeavingItem         `protobuf:"bytes,14,rep,name=retained,proto3" json:"retained,omitempty"`
+	Unsupported      []*LeavingItem         `protobuf:"bytes,15,rep,name=unsupported,proto3" json:"unsupported,omitempty"`
+	Recovery         []*LeavingItem         `protobuf:"bytes,16,rep,name=recovery,proto3" json:"recovery,omitempty"`
+	Reinstall        []*LeavingItem         `protobuf:"bytes,17,rep,name=reinstall,proto3" json:"reinstall,omitempty"`
+	ReclaimableBytes uint64                 `protobuf:"varint,18,opt,name=reclaimable_bytes,json=reclaimableBytes,proto3" json:"reclaimable_bytes,omitempty"`
+	RetainedBytes    uint64                 `protobuf:"varint,19,opt,name=retained_bytes,json=retainedBytes,proto3" json:"retained_bytes,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *VerifyLeavingResponse) Reset() {
+	*x = VerifyLeavingResponse{}
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VerifyLeavingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VerifyLeavingResponse) ProtoMessage() {}
+
+func (x *VerifyLeavingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VerifyLeavingResponse.ProtoReflect.Descriptor instead.
+func (*VerifyLeavingResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_setup_setup_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *VerifyLeavingResponse) GetComputer() *library.Computer {
+	if x != nil {
+		return x.Computer
+	}
+	return nil
+}
+
+func (x *VerifyLeavingResponse) GetPlanId() string {
+	if x != nil {
+		return x.PlanId
+	}
+	return ""
+}
+
+func (x *VerifyLeavingResponse) GetPlanHash() string {
+	if x != nil {
+		return x.PlanHash
+	}
+	return ""
+}
+
+func (x *VerifyLeavingResponse) GetReviewVersion() string {
+	if x != nil {
+		return x.ReviewVersion
+	}
+	return ""
+}
+
+func (x *VerifyLeavingResponse) GetHostname() string {
+	if x != nil {
+		return x.Hostname
+	}
+	return ""
+}
+
+func (x *VerifyLeavingResponse) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *VerifyLeavingResponse) GetKeepData() bool {
+	if x != nil {
+		return x.KeepData
+	}
+	return false
+}
+
+func (x *VerifyLeavingResponse) GetComplete() bool {
+	if x != nil {
+		return x.Complete
+	}
+	return false
+}
+
+func (x *VerifyLeavingResponse) GetRetryable() bool {
+	if x != nil {
+		return x.Retryable
+	}
+	return false
+}
+
+func (x *VerifyLeavingResponse) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *VerifyLeavingResponse) GetRemoved() []*LeavingItem {
+	if x != nil {
+		return x.Removed
+	}
+	return nil
+}
+
+func (x *VerifyLeavingResponse) GetRemaining() []*LeavingItem {
+	if x != nil {
+		return x.Remaining
+	}
+	return nil
+}
+
+func (x *VerifyLeavingResponse) GetNotChecked() []*LeavingItem {
+	if x != nil {
+		return x.NotChecked
+	}
+	return nil
+}
+
+func (x *VerifyLeavingResponse) GetRetained() []*LeavingItem {
+	if x != nil {
+		return x.Retained
+	}
+	return nil
+}
+
+func (x *VerifyLeavingResponse) GetUnsupported() []*LeavingItem {
+	if x != nil {
+		return x.Unsupported
+	}
+	return nil
+}
+
+func (x *VerifyLeavingResponse) GetRecovery() []*LeavingItem {
+	if x != nil {
+		return x.Recovery
+	}
+	return nil
+}
+
+func (x *VerifyLeavingResponse) GetReinstall() []*LeavingItem {
+	if x != nil {
+		return x.Reinstall
+	}
+	return nil
+}
+
+func (x *VerifyLeavingResponse) GetReclaimableBytes() uint64 {
+	if x != nil {
+		return x.ReclaimableBytes
+	}
+	return 0
+}
+
+func (x *VerifyLeavingResponse) GetRetainedBytes() uint64 {
+	if x != nil {
+		return x.RetainedBytes
 	}
 	return 0
 }
@@ -2388,7 +3238,7 @@ const file_vrooli_onboarding_v1_setup_setup_proto_rawDesc = "" +
 	"\x05bytes\x18\x03 \x01(\x04H\x00R\x05bytes\x88\x01\x01B\b\n" +
 	"\x06_bytes\"+\n" +
 	"\x11GetLeavingRequest\x12\x16\n" +
-	"\x06target\x18\x01 \x01(\tR\x06target\"\x9a\a\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\"\xe4\a\n" +
 	"\x12GetLeavingResponse\x12I\n" +
 	"\bcomputer\x18\x01 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\x12B\n" +
 	"\x04goes\x18\x02 \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\x04goes\x12I\n" +
@@ -2407,11 +3257,35 @@ const file_vrooli_onboarding_v1_setup_setup_proto_rawDesc = "" +
 	"\x11reclaimable_bytes\x18\r \x01(\x04R\x10reclaimableBytes\x12%\n" +
 	"\x0eretained_bytes\x18\x0e \x01(\x04R\rretainedBytes\x12\x1a\n" +
 	"\bhostname\x18\x0f \x01(\tR\bhostname\x12\x14\n" +
-	"\x05scope\x18\x10 \x01(\tR\x05scope\"_\n" +
+	"\x05scope\x18\x10 \x01(\tR\x05scope\x12H\n" +
+	"\x06resume\x18\x11 \x01(\v20.vrooli.vrooli_onboarding.v1.setup.LeavingResumeR\x06resume\"\xee\x06\n" +
+	"\rLeavingResume\x12\x17\n" +
+	"\aplan_id\x18\x01 \x01(\tR\x06planId\x12%\n" +
+	"\x0ereview_version\x18\x02 \x01(\tR\rreviewVersion\x12\x1b\n" +
+	"\tplan_hash\x18\x03 \x01(\tR\bplanHash\x12\x1a\n" +
+	"\bhostname\x18\x04 \x01(\tR\bhostname\x12\x14\n" +
+	"\x05scope\x18\x05 \x01(\tR\x05scope\x12\x1b\n" +
+	"\tkeep_data\x18\x06 \x01(\bR\bkeepData\x12\x18\n" +
+	"\apartial\x18\a \x01(\bR\apartial\x12\x1c\n" +
+	"\tretryable\x18\b \x01(\bR\tretryable\x12B\n" +
+	"\x04goes\x18\t \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\x04goes\x12H\n" +
+	"\aremoved\x18\n" +
+	" \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\aremoved\x12L\n" +
+	"\tremaining\x18\v \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\tremaining\x12O\n" +
+	"\vnot_checked\x18\f \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\n" +
+	"notChecked\x12J\n" +
+	"\bretained\x18\r \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\bretained\x12J\n" +
+	"\brecovery\x18\x0e \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\brecovery\x12L\n" +
+	"\treinstall\x18\x0f \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\treinstall\x12+\n" +
+	"\x11reclaimable_bytes\x18\x10 \x01(\x04R\x10reclaimableBytes\x12%\n" +
+	"\x0eretained_bytes\x18\x11 \x01(\x04R\rretainedBytes\x12\x12\n" +
+	"\x04note\x18\x12 \x01(\tR\x04note\"r\n" +
 	"\x12PlanLeavingRequest\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\x14\n" +
-	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x1b\n" +
-	"\tkeep_data\x18\x03 \x01(\bR\bkeepData\"\xfb\a\n" +
+	"\x05scope\x18\x02 \x01(\tR\x05scope\x12 \n" +
+	"\tkeep_data\x18\x03 \x01(\bH\x00R\bkeepData\x88\x01\x01B\f\n" +
+	"\n" +
+	"_keep_data\"\xfb\a\n" +
 	"\x13PlanLeavingResponse\x12I\n" +
 	"\bcomputer\x18\x01 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\x12\x17\n" +
 	"\aplan_id\x18\x02 \x01(\tR\x06planId\x12\x1b\n" +
@@ -2434,13 +3308,15 @@ const file_vrooli_onboarding_v1_setup_setup_proto_rawDesc = "" +
 	"\rapply_command\x18\x11 \x01(\tR\fapplyCommand\x12%\n" +
 	"\x0everify_command\x18\x12 \x01(\tR\rverifyCommand\x12!\n" +
 	"\fdesktop_only\x18\x13 \x01(\bR\vdesktopOnly\x12\x18\n" +
-	"\ablocked\x18\x14 \x01(\tR\ablocked\"\xaf\x01\n" +
+	"\ablocked\x18\x14 \x01(\tR\ablocked\"\xc2\x01\n" +
 	"\x15ConfirmLeavingRequest\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\x17\n" +
 	"\aplan_id\x18\x02 \x01(\tR\x06planId\x12%\n" +
 	"\x0ereview_version\x18\x03 \x01(\tR\rreviewVersion\x12!\n" +
-	"\fconfirm_name\x18\x04 \x01(\tR\vconfirmName\x12\x1b\n" +
-	"\tkeep_data\x18\x05 \x01(\bR\bkeepData\"\xc9\x05\n" +
+	"\fconfirm_name\x18\x04 \x01(\tR\vconfirmName\x12 \n" +
+	"\tkeep_data\x18\x05 \x01(\bH\x00R\bkeepData\x88\x01\x01B\f\n" +
+	"\n" +
+	"_keep_data\"\xc9\x05\n" +
 	"\x16ConfirmLeavingResponse\x12I\n" +
 	"\bcomputer\x18\x01 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\x12\x17\n" +
 	"\aplan_id\x18\x02 \x01(\tR\x06planId\x12\x1b\n" +
@@ -2455,13 +3331,85 @@ const file_vrooli_onboarding_v1_setup_setup_proto_rawDesc = "" +
 	" \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\vunsupported\x12J\n" +
 	"\brecovery\x18\v \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\brecovery\x12L\n" +
 	"\treinstall\x18\f \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\treinstall\x12+\n" +
-	"\x11reclaimable_bytes\x18\r \x01(\x04R\x10reclaimableBytes*\x82\x01\n" +
+	"\x11reclaimable_bytes\x18\r \x01(\x04R\x10reclaimableBytes\"\x8b\x02\n" +
+	"\x15ExecuteLeavingRequest\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\x12\x17\n" +
+	"\aplan_id\x18\x02 \x01(\tR\x06planId\x12%\n" +
+	"\x0ereview_version\x18\x03 \x01(\tR\rreviewVersion\x12!\n" +
+	"\fconfirm_name\x18\x04 \x01(\tR\vconfirmName\x12 \n" +
+	"\tkeep_data\x18\x05 \x01(\bH\x00R\bkeepData\x88\x01\x01\x12\x14\n" +
+	"\x05scope\x18\x06 \x01(\tR\x05scope\x121\n" +
+	"\x14approve_irreversible\x18\a \x01(\bR\x13approveIrreversibleB\f\n" +
+	"\n" +
+	"_keep_data\"\xfd\t\n" +
+	"\x16ExecuteLeavingResponse\x12I\n" +
+	"\bcomputer\x18\x01 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\x12\x17\n" +
+	"\aplan_id\x18\x02 \x01(\tR\x06planId\x12\x1b\n" +
+	"\tplan_hash\x18\x03 \x01(\tR\bplanHash\x12%\n" +
+	"\x0ereview_version\x18\x04 \x01(\tR\rreviewVersion\x12\x1a\n" +
+	"\bhostname\x18\x05 \x01(\tR\bhostname\x12\x14\n" +
+	"\x05scope\x18\x06 \x01(\tR\x05scope\x12\x1b\n" +
+	"\tkeep_data\x18\a \x01(\bR\bkeepData\x12\x1a\n" +
+	"\bcomplete\x18\b \x01(\bR\bcomplete\x12\x1c\n" +
+	"\tretryable\x18\t \x01(\bR\tretryable\x12T\n" +
+	"\aoutcome\x18\n" +
+	" \x01(\x0e2:.vrooli.vrooli_onboarding.v1.setup.LeavingExecutionOutcomeR\aoutcome\x12\x18\n" +
+	"\amessage\x18\v \x01(\tR\amessage\x12H\n" +
+	"\aremoved\x18\f \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\aremoved\x12L\n" +
+	"\tremaining\x18\r \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\tremaining\x12O\n" +
+	"\vnot_checked\x18\x0e \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\n" +
+	"notChecked\x12J\n" +
+	"\bretained\x18\x0f \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\bretained\x12D\n" +
+	"\x05stays\x18\x10 \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\x05stays\x12P\n" +
+	"\vunsupported\x18\x11 \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\vunsupported\x12J\n" +
+	"\brecovery\x18\x12 \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\brecovery\x12L\n" +
+	"\treinstall\x18\x13 \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\treinstall\x12+\n" +
+	"\x11reclaimable_bytes\x18\x14 \x01(\x04R\x10reclaimableBytes\x12%\n" +
+	"\x0eretained_bytes\x18\x15 \x01(\x04R\rretainedBytes\x12#\n" +
+	"\rapply_command\x18\x16 \x01(\tR\fapplyCommand\x12%\n" +
+	"\x0everify_command\x18\x17 \x01(\tR\rverifyCommand\x12!\n" +
+	"\fdesktop_only\x18\x18 \x01(\bR\vdesktopOnly\x12\x18\n" +
+	"\ablocked\x18\x19 \x01(\tR\ablocked\"\xb4\x01\n" +
+	"\x14VerifyLeavingRequest\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\x12\x17\n" +
+	"\aplan_id\x18\x02 \x01(\tR\x06planId\x12%\n" +
+	"\x0ereview_version\x18\x03 \x01(\tR\rreviewVersion\x12\x14\n" +
+	"\x05scope\x18\x04 \x01(\tR\x05scope\x12 \n" +
+	"\tkeep_data\x18\x05 \x01(\bH\x00R\bkeepData\x88\x01\x01B\f\n" +
+	"\n" +
+	"_keep_data\"\xd7\a\n" +
+	"\x15VerifyLeavingResponse\x12I\n" +
+	"\bcomputer\x18\x01 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\x12\x17\n" +
+	"\aplan_id\x18\x02 \x01(\tR\x06planId\x12\x1b\n" +
+	"\tplan_hash\x18\x03 \x01(\tR\bplanHash\x12%\n" +
+	"\x0ereview_version\x18\x04 \x01(\tR\rreviewVersion\x12\x1a\n" +
+	"\bhostname\x18\x05 \x01(\tR\bhostname\x12\x14\n" +
+	"\x05scope\x18\x06 \x01(\tR\x05scope\x12\x1b\n" +
+	"\tkeep_data\x18\a \x01(\bR\bkeepData\x12\x1a\n" +
+	"\bcomplete\x18\b \x01(\bR\bcomplete\x12\x1c\n" +
+	"\tretryable\x18\t \x01(\bR\tretryable\x12\x18\n" +
+	"\amessage\x18\n" +
+	" \x01(\tR\amessage\x12H\n" +
+	"\aremoved\x18\v \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\aremoved\x12L\n" +
+	"\tremaining\x18\f \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\tremaining\x12O\n" +
+	"\vnot_checked\x18\r \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\n" +
+	"notChecked\x12J\n" +
+	"\bretained\x18\x0e \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\bretained\x12P\n" +
+	"\vunsupported\x18\x0f \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\vunsupported\x12J\n" +
+	"\brecovery\x18\x10 \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\brecovery\x12L\n" +
+	"\treinstall\x18\x11 \x03(\v2..vrooli.vrooli_onboarding.v1.setup.LeavingItemR\treinstall\x12+\n" +
+	"\x11reclaimable_bytes\x18\x12 \x01(\x04R\x10reclaimableBytes\x12%\n" +
+	"\x0eretained_bytes\x18\x13 \x01(\x04R\rretainedBytes*\x82\x01\n" +
 	"\rSetupStanding\x12\x1e\n" +
 	"\x1aSETUP_STANDING_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12SETUP_STANDING_NEW\x10\x01\x12\x19\n" +
 	"\x15SETUP_STANDING_SET_UP\x10\x02\x12\x1e\n" +
-	"\x1aSETUP_STANDING_INTERRUPTED\x10\x032\x9e\n" +
-	"\n" +
+	"\x1aSETUP_STANDING_INTERRUPTED\x10\x03*\xb9\x01\n" +
+	"\x17LeavingExecutionOutcome\x12)\n" +
+	"%LEAVING_EXECUTION_OUTCOME_UNSPECIFIED\x10\x00\x12%\n" +
+	"!LEAVING_EXECUTION_OUTCOME_REMOVED\x10\x01\x12%\n" +
+	"!LEAVING_EXECUTION_OUTCOME_PARTIAL\x10\x02\x12%\n" +
+	"!LEAVING_EXECUTION_OUTCOME_BLOCKED\x10\x032\xab\f\n" +
 	"\fSetupService\x12s\n" +
 	"\bGetSetup\x122.vrooli.vrooli_onboarding.v1.setup.GetSetupRequest\x1a3.vrooli.vrooli_onboarding.v1.setup.GetSetupResponse\x12v\n" +
 	"\tListWants\x123.vrooli.vrooli_onboarding.v1.setup.ListWantsRequest\x1a4.vrooli.vrooli_onboarding.v1.setup.ListWantsResponse\x12y\n" +
@@ -2473,7 +3421,9 @@ const file_vrooli_onboarding_v1_setup_setup_proto_rawDesc = "" +
 	"\n" +
 	"GetLeaving\x124.vrooli.vrooli_onboarding.v1.setup.GetLeavingRequest\x1a5.vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse\x12|\n" +
 	"\vPlanLeaving\x125.vrooli.vrooli_onboarding.v1.setup.PlanLeavingRequest\x1a6.vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse\x12\x85\x01\n" +
-	"\x0eConfirmLeaving\x128.vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingRequest\x1a9.vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponseBSZQgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup;setupv1b\x06proto3"
+	"\x0eConfirmLeaving\x128.vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingRequest\x1a9.vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse\x12\x85\x01\n" +
+	"\x0eExecuteLeaving\x128.vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingRequest\x1a9.vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingResponse\x12\x82\x01\n" +
+	"\rVerifyLeaving\x127.vrooli.vrooli_onboarding.v1.setup.VerifyLeavingRequest\x1a8.vrooli.vrooli_onboarding.v1.setup.VerifyLeavingResponseBSZQgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup;setupv1b\x06proto3"
 
 var (
 	file_vrooli_onboarding_v1_setup_setup_proto_rawDescOnce sync.Once
@@ -2487,122 +3437,158 @@ func file_vrooli_onboarding_v1_setup_setup_proto_rawDescGZIP() []byte {
 	return file_vrooli_onboarding_v1_setup_setup_proto_rawDescData
 }
 
-var file_vrooli_onboarding_v1_setup_setup_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_vrooli_onboarding_v1_setup_setup_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_vrooli_onboarding_v1_setup_setup_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_vrooli_onboarding_v1_setup_setup_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_vrooli_onboarding_v1_setup_setup_proto_goTypes = []any{
 	(SetupStanding)(0),                   // 0: vrooli.vrooli_onboarding.v1.setup.SetupStanding
-	(*Finding)(nil),                      // 1: vrooli.vrooli_onboarding.v1.setup.Finding
-	(*Helper)(nil),                       // 2: vrooli.vrooli_onboarding.v1.setup.Helper
-	(*Choice)(nil),                       // 3: vrooli.vrooli_onboarding.v1.setup.Choice
-	(*Rule)(nil),                         // 4: vrooli.vrooli_onboarding.v1.setup.Rule
-	(*Piece)(nil),                        // 5: vrooli.vrooli_onboarding.v1.setup.Piece
-	(*GetSetupRequest)(nil),              // 6: vrooli.vrooli_onboarding.v1.setup.GetSetupRequest
-	(*GetSetupResponse)(nil),             // 7: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse
-	(*Want)(nil),                         // 8: vrooli.vrooli_onboarding.v1.setup.Want
-	(*ListWantsRequest)(nil),             // 9: vrooli.vrooli_onboarding.v1.setup.ListWantsRequest
-	(*ListWantsResponse)(nil),            // 10: vrooli.vrooli_onboarding.v1.setup.ListWantsResponse
-	(*AppChoice)(nil),                    // 11: vrooli.vrooli_onboarding.v1.setup.AppChoice
-	(*Setup)(nil),                        // 12: vrooli.vrooli_onboarding.v1.setup.Setup
-	(*PlanSetupRequest)(nil),             // 13: vrooli.vrooli_onboarding.v1.setup.PlanSetupRequest
-	(*ExportSetupRequest)(nil),           // 14: vrooli.vrooli_onboarding.v1.setup.ExportSetupRequest
-	(*ExportSetupResponse)(nil),          // 15: vrooli.vrooli_onboarding.v1.setup.ExportSetupResponse
-	(*GetRecoveryRequest)(nil),           // 16: vrooli.vrooli_onboarding.v1.setup.GetRecoveryRequest
-	(*GetRecoveryResponse)(nil),          // 17: vrooli.vrooli_onboarding.v1.setup.GetRecoveryResponse
-	(*StartPracticeRestoreRequest)(nil),  // 18: vrooli.vrooli_onboarding.v1.setup.StartPracticeRestoreRequest
-	(*StartPracticeRestoreResponse)(nil), // 19: vrooli.vrooli_onboarding.v1.setup.StartPracticeRestoreResponse
-	(*MakeRecoverySheetRequest)(nil),     // 20: vrooli.vrooli_onboarding.v1.setup.MakeRecoverySheetRequest
-	(*MakeRecoverySheetResponse)(nil),    // 21: vrooli.vrooli_onboarding.v1.setup.MakeRecoverySheetResponse
-	(*LeavingItem)(nil),                  // 22: vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	(*GetLeavingRequest)(nil),            // 23: vrooli.vrooli_onboarding.v1.setup.GetLeavingRequest
-	(*GetLeavingResponse)(nil),           // 24: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse
-	(*PlanLeavingRequest)(nil),           // 25: vrooli.vrooli_onboarding.v1.setup.PlanLeavingRequest
-	(*PlanLeavingResponse)(nil),          // 26: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse
-	(*ConfirmLeavingRequest)(nil),        // 27: vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingRequest
-	(*ConfirmLeavingResponse)(nil),       // 28: vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse
-	nil,                                  // 29: vrooli.vrooli_onboarding.v1.setup.Setup.RulesEntry
-	(*library.Computer)(nil),             // 30: vrooli.vrooli_onboarding.v1.library.Computer
-	(*library.SiteStatus)(nil),           // 31: vrooli.vrooli_onboarding.v1.library.SiteStatus
-	(*library.Room)(nil),                 // 32: vrooli.vrooli_onboarding.v1.library.Room
-	(*library.Eligibility)(nil),          // 33: vrooli.vrooli_onboarding.v1.library.Eligibility
-	(library.Mode)(0),                    // 34: vrooli.vrooli_onboarding.v1.library.Mode
-	(*timestamppb.Timestamp)(nil),        // 35: google.protobuf.Timestamp
-	(*library.PlanChangeResponse)(nil),   // 36: vrooli.vrooli_onboarding.v1.library.PlanChangeResponse
+	(LeavingExecutionOutcome)(0),         // 1: vrooli.vrooli_onboarding.v1.setup.LeavingExecutionOutcome
+	(*Finding)(nil),                      // 2: vrooli.vrooli_onboarding.v1.setup.Finding
+	(*Helper)(nil),                       // 3: vrooli.vrooli_onboarding.v1.setup.Helper
+	(*Choice)(nil),                       // 4: vrooli.vrooli_onboarding.v1.setup.Choice
+	(*Rule)(nil),                         // 5: vrooli.vrooli_onboarding.v1.setup.Rule
+	(*Piece)(nil),                        // 6: vrooli.vrooli_onboarding.v1.setup.Piece
+	(*GetSetupRequest)(nil),              // 7: vrooli.vrooli_onboarding.v1.setup.GetSetupRequest
+	(*GetSetupResponse)(nil),             // 8: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse
+	(*Want)(nil),                         // 9: vrooli.vrooli_onboarding.v1.setup.Want
+	(*ListWantsRequest)(nil),             // 10: vrooli.vrooli_onboarding.v1.setup.ListWantsRequest
+	(*ListWantsResponse)(nil),            // 11: vrooli.vrooli_onboarding.v1.setup.ListWantsResponse
+	(*AppChoice)(nil),                    // 12: vrooli.vrooli_onboarding.v1.setup.AppChoice
+	(*Setup)(nil),                        // 13: vrooli.vrooli_onboarding.v1.setup.Setup
+	(*PlanSetupRequest)(nil),             // 14: vrooli.vrooli_onboarding.v1.setup.PlanSetupRequest
+	(*ExportSetupRequest)(nil),           // 15: vrooli.vrooli_onboarding.v1.setup.ExportSetupRequest
+	(*ExportSetupResponse)(nil),          // 16: vrooli.vrooli_onboarding.v1.setup.ExportSetupResponse
+	(*GetRecoveryRequest)(nil),           // 17: vrooli.vrooli_onboarding.v1.setup.GetRecoveryRequest
+	(*GetRecoveryResponse)(nil),          // 18: vrooli.vrooli_onboarding.v1.setup.GetRecoveryResponse
+	(*StartPracticeRestoreRequest)(nil),  // 19: vrooli.vrooli_onboarding.v1.setup.StartPracticeRestoreRequest
+	(*StartPracticeRestoreResponse)(nil), // 20: vrooli.vrooli_onboarding.v1.setup.StartPracticeRestoreResponse
+	(*MakeRecoverySheetRequest)(nil),     // 21: vrooli.vrooli_onboarding.v1.setup.MakeRecoverySheetRequest
+	(*MakeRecoverySheetResponse)(nil),    // 22: vrooli.vrooli_onboarding.v1.setup.MakeRecoverySheetResponse
+	(*LeavingItem)(nil),                  // 23: vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	(*GetLeavingRequest)(nil),            // 24: vrooli.vrooli_onboarding.v1.setup.GetLeavingRequest
+	(*GetLeavingResponse)(nil),           // 25: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse
+	(*LeavingResume)(nil),                // 26: vrooli.vrooli_onboarding.v1.setup.LeavingResume
+	(*PlanLeavingRequest)(nil),           // 27: vrooli.vrooli_onboarding.v1.setup.PlanLeavingRequest
+	(*PlanLeavingResponse)(nil),          // 28: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse
+	(*ConfirmLeavingRequest)(nil),        // 29: vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingRequest
+	(*ConfirmLeavingResponse)(nil),       // 30: vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse
+	(*ExecuteLeavingRequest)(nil),        // 31: vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingRequest
+	(*ExecuteLeavingResponse)(nil),       // 32: vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingResponse
+	(*VerifyLeavingRequest)(nil),         // 33: vrooli.vrooli_onboarding.v1.setup.VerifyLeavingRequest
+	(*VerifyLeavingResponse)(nil),        // 34: vrooli.vrooli_onboarding.v1.setup.VerifyLeavingResponse
+	nil,                                  // 35: vrooli.vrooli_onboarding.v1.setup.Setup.RulesEntry
+	(*library.Computer)(nil),             // 36: vrooli.vrooli_onboarding.v1.library.Computer
+	(*library.SiteStatus)(nil),           // 37: vrooli.vrooli_onboarding.v1.library.SiteStatus
+	(*library.Room)(nil),                 // 38: vrooli.vrooli_onboarding.v1.library.Room
+	(*library.Eligibility)(nil),          // 39: vrooli.vrooli_onboarding.v1.library.Eligibility
+	(library.Mode)(0),                    // 40: vrooli.vrooli_onboarding.v1.library.Mode
+	(*timestamppb.Timestamp)(nil),        // 41: google.protobuf.Timestamp
+	(*library.PlanChangeResponse)(nil),   // 42: vrooli.vrooli_onboarding.v1.library.PlanChangeResponse
 }
 var file_vrooli_onboarding_v1_setup_setup_proto_depIdxs = []int32{
-	3,  // 0: vrooli.vrooli_onboarding.v1.setup.Rule.choices:type_name -> vrooli.vrooli_onboarding.v1.setup.Choice
-	30, // 1: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	4,  // 0: vrooli.vrooli_onboarding.v1.setup.Rule.choices:type_name -> vrooli.vrooli_onboarding.v1.setup.Choice
+	36, // 1: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
 	0,  // 2: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse.standing:type_name -> vrooli.vrooli_onboarding.v1.setup.SetupStanding
-	5,  // 3: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse.paragraph:type_name -> vrooli.vrooli_onboarding.v1.setup.Piece
-	4,  // 4: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse.rules:type_name -> vrooli.vrooli_onboarding.v1.setup.Rule
-	1,  // 5: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse.findings:type_name -> vrooli.vrooli_onboarding.v1.setup.Finding
-	2,  // 6: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse.helpers:type_name -> vrooli.vrooli_onboarding.v1.setup.Helper
-	4,  // 7: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse.more_rules:type_name -> vrooli.vrooli_onboarding.v1.setup.Rule
-	31, // 8: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse.site:type_name -> vrooli.vrooli_onboarding.v1.library.SiteStatus
-	32, // 9: vrooli.vrooli_onboarding.v1.setup.Want.room:type_name -> vrooli.vrooli_onboarding.v1.library.Room
-	33, // 10: vrooli.vrooli_onboarding.v1.setup.Want.eligibility:type_name -> vrooli.vrooli_onboarding.v1.library.Eligibility
-	8,  // 11: vrooli.vrooli_onboarding.v1.setup.ListWantsResponse.wants:type_name -> vrooli.vrooli_onboarding.v1.setup.Want
-	30, // 12: vrooli.vrooli_onboarding.v1.setup.ListWantsResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	31, // 13: vrooli.vrooli_onboarding.v1.setup.ListWantsResponse.site:type_name -> vrooli.vrooli_onboarding.v1.library.SiteStatus
-	34, // 14: vrooli.vrooli_onboarding.v1.setup.AppChoice.mode:type_name -> vrooli.vrooli_onboarding.v1.library.Mode
-	11, // 15: vrooli.vrooli_onboarding.v1.setup.Setup.apps:type_name -> vrooli.vrooli_onboarding.v1.setup.AppChoice
-	29, // 16: vrooli.vrooli_onboarding.v1.setup.Setup.rules:type_name -> vrooli.vrooli_onboarding.v1.setup.Setup.RulesEntry
-	12, // 17: vrooli.vrooli_onboarding.v1.setup.PlanSetupRequest.setup:type_name -> vrooli.vrooli_onboarding.v1.setup.Setup
-	30, // 18: vrooli.vrooli_onboarding.v1.setup.ExportSetupResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	12, // 19: vrooli.vrooli_onboarding.v1.setup.ExportSetupResponse.setup:type_name -> vrooli.vrooli_onboarding.v1.setup.Setup
-	30, // 20: vrooli.vrooli_onboarding.v1.setup.GetRecoveryResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	35, // 21: vrooli.vrooli_onboarding.v1.setup.GetRecoveryResponse.last_copy_at:type_name -> google.protobuf.Timestamp
-	35, // 22: vrooli.vrooli_onboarding.v1.setup.GetRecoveryResponse.practiced_at:type_name -> google.protobuf.Timestamp
-	30, // 23: vrooli.vrooli_onboarding.v1.setup.StartPracticeRestoreResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	30, // 24: vrooli.vrooli_onboarding.v1.setup.MakeRecoverySheetResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	35, // 25: vrooli.vrooli_onboarding.v1.setup.MakeRecoverySheetResponse.made_at:type_name -> google.protobuf.Timestamp
-	30, // 26: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	22, // 27: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.goes:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 28: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.put_back:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 29: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.stays:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 30: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.cannot_undo:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 31: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.retained:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 32: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.unsupported:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 33: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.recovery:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 34: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.reinstall:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	30, // 35: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	22, // 36: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse.goes:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 37: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse.put_back:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 38: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse.stays:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 39: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse.cannot_undo:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 40: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse.unsupported:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 41: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse.recovery:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 42: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse.reinstall:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	30, // 43: vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	22, // 44: vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse.goes:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 45: vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse.stays:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 46: vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse.unsupported:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 47: vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse.recovery:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	22, // 48: vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse.reinstall:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
-	6,  // 49: vrooli.vrooli_onboarding.v1.setup.SetupService.GetSetup:input_type -> vrooli.vrooli_onboarding.v1.setup.GetSetupRequest
-	9,  // 50: vrooli.vrooli_onboarding.v1.setup.SetupService.ListWants:input_type -> vrooli.vrooli_onboarding.v1.setup.ListWantsRequest
-	13, // 51: vrooli.vrooli_onboarding.v1.setup.SetupService.PlanSetup:input_type -> vrooli.vrooli_onboarding.v1.setup.PlanSetupRequest
-	14, // 52: vrooli.vrooli_onboarding.v1.setup.SetupService.ExportSetup:input_type -> vrooli.vrooli_onboarding.v1.setup.ExportSetupRequest
-	16, // 53: vrooli.vrooli_onboarding.v1.setup.SetupService.GetRecovery:input_type -> vrooli.vrooli_onboarding.v1.setup.GetRecoveryRequest
-	18, // 54: vrooli.vrooli_onboarding.v1.setup.SetupService.StartPracticeRestore:input_type -> vrooli.vrooli_onboarding.v1.setup.StartPracticeRestoreRequest
-	20, // 55: vrooli.vrooli_onboarding.v1.setup.SetupService.MakeRecoverySheet:input_type -> vrooli.vrooli_onboarding.v1.setup.MakeRecoverySheetRequest
-	23, // 56: vrooli.vrooli_onboarding.v1.setup.SetupService.GetLeaving:input_type -> vrooli.vrooli_onboarding.v1.setup.GetLeavingRequest
-	25, // 57: vrooli.vrooli_onboarding.v1.setup.SetupService.PlanLeaving:input_type -> vrooli.vrooli_onboarding.v1.setup.PlanLeavingRequest
-	27, // 58: vrooli.vrooli_onboarding.v1.setup.SetupService.ConfirmLeaving:input_type -> vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingRequest
-	7,  // 59: vrooli.vrooli_onboarding.v1.setup.SetupService.GetSetup:output_type -> vrooli.vrooli_onboarding.v1.setup.GetSetupResponse
-	10, // 60: vrooli.vrooli_onboarding.v1.setup.SetupService.ListWants:output_type -> vrooli.vrooli_onboarding.v1.setup.ListWantsResponse
-	36, // 61: vrooli.vrooli_onboarding.v1.setup.SetupService.PlanSetup:output_type -> vrooli.vrooli_onboarding.v1.library.PlanChangeResponse
-	15, // 62: vrooli.vrooli_onboarding.v1.setup.SetupService.ExportSetup:output_type -> vrooli.vrooli_onboarding.v1.setup.ExportSetupResponse
-	17, // 63: vrooli.vrooli_onboarding.v1.setup.SetupService.GetRecovery:output_type -> vrooli.vrooli_onboarding.v1.setup.GetRecoveryResponse
-	19, // 64: vrooli.vrooli_onboarding.v1.setup.SetupService.StartPracticeRestore:output_type -> vrooli.vrooli_onboarding.v1.setup.StartPracticeRestoreResponse
-	21, // 65: vrooli.vrooli_onboarding.v1.setup.SetupService.MakeRecoverySheet:output_type -> vrooli.vrooli_onboarding.v1.setup.MakeRecoverySheetResponse
-	24, // 66: vrooli.vrooli_onboarding.v1.setup.SetupService.GetLeaving:output_type -> vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse
-	26, // 67: vrooli.vrooli_onboarding.v1.setup.SetupService.PlanLeaving:output_type -> vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse
-	28, // 68: vrooli.vrooli_onboarding.v1.setup.SetupService.ConfirmLeaving:output_type -> vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse
-	59, // [59:69] is the sub-list for method output_type
-	49, // [49:59] is the sub-list for method input_type
-	49, // [49:49] is the sub-list for extension type_name
-	49, // [49:49] is the sub-list for extension extendee
-	0,  // [0:49] is the sub-list for field type_name
+	6,  // 3: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse.paragraph:type_name -> vrooli.vrooli_onboarding.v1.setup.Piece
+	5,  // 4: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse.rules:type_name -> vrooli.vrooli_onboarding.v1.setup.Rule
+	2,  // 5: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse.findings:type_name -> vrooli.vrooli_onboarding.v1.setup.Finding
+	3,  // 6: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse.helpers:type_name -> vrooli.vrooli_onboarding.v1.setup.Helper
+	5,  // 7: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse.more_rules:type_name -> vrooli.vrooli_onboarding.v1.setup.Rule
+	37, // 8: vrooli.vrooli_onboarding.v1.setup.GetSetupResponse.site:type_name -> vrooli.vrooli_onboarding.v1.library.SiteStatus
+	38, // 9: vrooli.vrooli_onboarding.v1.setup.Want.room:type_name -> vrooli.vrooli_onboarding.v1.library.Room
+	39, // 10: vrooli.vrooli_onboarding.v1.setup.Want.eligibility:type_name -> vrooli.vrooli_onboarding.v1.library.Eligibility
+	9,  // 11: vrooli.vrooli_onboarding.v1.setup.ListWantsResponse.wants:type_name -> vrooli.vrooli_onboarding.v1.setup.Want
+	36, // 12: vrooli.vrooli_onboarding.v1.setup.ListWantsResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	37, // 13: vrooli.vrooli_onboarding.v1.setup.ListWantsResponse.site:type_name -> vrooli.vrooli_onboarding.v1.library.SiteStatus
+	40, // 14: vrooli.vrooli_onboarding.v1.setup.AppChoice.mode:type_name -> vrooli.vrooli_onboarding.v1.library.Mode
+	12, // 15: vrooli.vrooli_onboarding.v1.setup.Setup.apps:type_name -> vrooli.vrooli_onboarding.v1.setup.AppChoice
+	35, // 16: vrooli.vrooli_onboarding.v1.setup.Setup.rules:type_name -> vrooli.vrooli_onboarding.v1.setup.Setup.RulesEntry
+	13, // 17: vrooli.vrooli_onboarding.v1.setup.PlanSetupRequest.setup:type_name -> vrooli.vrooli_onboarding.v1.setup.Setup
+	36, // 18: vrooli.vrooli_onboarding.v1.setup.ExportSetupResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	13, // 19: vrooli.vrooli_onboarding.v1.setup.ExportSetupResponse.setup:type_name -> vrooli.vrooli_onboarding.v1.setup.Setup
+	36, // 20: vrooli.vrooli_onboarding.v1.setup.GetRecoveryResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	41, // 21: vrooli.vrooli_onboarding.v1.setup.GetRecoveryResponse.last_copy_at:type_name -> google.protobuf.Timestamp
+	41, // 22: vrooli.vrooli_onboarding.v1.setup.GetRecoveryResponse.practiced_at:type_name -> google.protobuf.Timestamp
+	36, // 23: vrooli.vrooli_onboarding.v1.setup.StartPracticeRestoreResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	36, // 24: vrooli.vrooli_onboarding.v1.setup.MakeRecoverySheetResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	41, // 25: vrooli.vrooli_onboarding.v1.setup.MakeRecoverySheetResponse.made_at:type_name -> google.protobuf.Timestamp
+	36, // 26: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	23, // 27: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.goes:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 28: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.put_back:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 29: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.stays:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 30: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.cannot_undo:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 31: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.retained:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 32: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.unsupported:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 33: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.recovery:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 34: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.reinstall:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	26, // 35: vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse.resume:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingResume
+	23, // 36: vrooli.vrooli_onboarding.v1.setup.LeavingResume.goes:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 37: vrooli.vrooli_onboarding.v1.setup.LeavingResume.removed:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 38: vrooli.vrooli_onboarding.v1.setup.LeavingResume.remaining:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 39: vrooli.vrooli_onboarding.v1.setup.LeavingResume.not_checked:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 40: vrooli.vrooli_onboarding.v1.setup.LeavingResume.retained:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 41: vrooli.vrooli_onboarding.v1.setup.LeavingResume.recovery:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 42: vrooli.vrooli_onboarding.v1.setup.LeavingResume.reinstall:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	36, // 43: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	23, // 44: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse.goes:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 45: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse.put_back:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 46: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse.stays:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 47: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse.cannot_undo:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 48: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse.unsupported:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 49: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse.recovery:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 50: vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse.reinstall:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	36, // 51: vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	23, // 52: vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse.goes:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 53: vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse.stays:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 54: vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse.unsupported:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 55: vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse.recovery:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 56: vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse.reinstall:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	36, // 57: vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	1,  // 58: vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingResponse.outcome:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingExecutionOutcome
+	23, // 59: vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingResponse.removed:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 60: vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingResponse.remaining:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 61: vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingResponse.not_checked:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 62: vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingResponse.retained:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 63: vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingResponse.stays:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 64: vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingResponse.unsupported:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 65: vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingResponse.recovery:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 66: vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingResponse.reinstall:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	36, // 67: vrooli.vrooli_onboarding.v1.setup.VerifyLeavingResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	23, // 68: vrooli.vrooli_onboarding.v1.setup.VerifyLeavingResponse.removed:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 69: vrooli.vrooli_onboarding.v1.setup.VerifyLeavingResponse.remaining:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 70: vrooli.vrooli_onboarding.v1.setup.VerifyLeavingResponse.not_checked:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 71: vrooli.vrooli_onboarding.v1.setup.VerifyLeavingResponse.retained:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 72: vrooli.vrooli_onboarding.v1.setup.VerifyLeavingResponse.unsupported:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 73: vrooli.vrooli_onboarding.v1.setup.VerifyLeavingResponse.recovery:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	23, // 74: vrooli.vrooli_onboarding.v1.setup.VerifyLeavingResponse.reinstall:type_name -> vrooli.vrooli_onboarding.v1.setup.LeavingItem
+	7,  // 75: vrooli.vrooli_onboarding.v1.setup.SetupService.GetSetup:input_type -> vrooli.vrooli_onboarding.v1.setup.GetSetupRequest
+	10, // 76: vrooli.vrooli_onboarding.v1.setup.SetupService.ListWants:input_type -> vrooli.vrooli_onboarding.v1.setup.ListWantsRequest
+	14, // 77: vrooli.vrooli_onboarding.v1.setup.SetupService.PlanSetup:input_type -> vrooli.vrooli_onboarding.v1.setup.PlanSetupRequest
+	15, // 78: vrooli.vrooli_onboarding.v1.setup.SetupService.ExportSetup:input_type -> vrooli.vrooli_onboarding.v1.setup.ExportSetupRequest
+	17, // 79: vrooli.vrooli_onboarding.v1.setup.SetupService.GetRecovery:input_type -> vrooli.vrooli_onboarding.v1.setup.GetRecoveryRequest
+	19, // 80: vrooli.vrooli_onboarding.v1.setup.SetupService.StartPracticeRestore:input_type -> vrooli.vrooli_onboarding.v1.setup.StartPracticeRestoreRequest
+	21, // 81: vrooli.vrooli_onboarding.v1.setup.SetupService.MakeRecoverySheet:input_type -> vrooli.vrooli_onboarding.v1.setup.MakeRecoverySheetRequest
+	24, // 82: vrooli.vrooli_onboarding.v1.setup.SetupService.GetLeaving:input_type -> vrooli.vrooli_onboarding.v1.setup.GetLeavingRequest
+	27, // 83: vrooli.vrooli_onboarding.v1.setup.SetupService.PlanLeaving:input_type -> vrooli.vrooli_onboarding.v1.setup.PlanLeavingRequest
+	29, // 84: vrooli.vrooli_onboarding.v1.setup.SetupService.ConfirmLeaving:input_type -> vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingRequest
+	31, // 85: vrooli.vrooli_onboarding.v1.setup.SetupService.ExecuteLeaving:input_type -> vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingRequest
+	33, // 86: vrooli.vrooli_onboarding.v1.setup.SetupService.VerifyLeaving:input_type -> vrooli.vrooli_onboarding.v1.setup.VerifyLeavingRequest
+	8,  // 87: vrooli.vrooli_onboarding.v1.setup.SetupService.GetSetup:output_type -> vrooli.vrooli_onboarding.v1.setup.GetSetupResponse
+	11, // 88: vrooli.vrooli_onboarding.v1.setup.SetupService.ListWants:output_type -> vrooli.vrooli_onboarding.v1.setup.ListWantsResponse
+	42, // 89: vrooli.vrooli_onboarding.v1.setup.SetupService.PlanSetup:output_type -> vrooli.vrooli_onboarding.v1.library.PlanChangeResponse
+	16, // 90: vrooli.vrooli_onboarding.v1.setup.SetupService.ExportSetup:output_type -> vrooli.vrooli_onboarding.v1.setup.ExportSetupResponse
+	18, // 91: vrooli.vrooli_onboarding.v1.setup.SetupService.GetRecovery:output_type -> vrooli.vrooli_onboarding.v1.setup.GetRecoveryResponse
+	20, // 92: vrooli.vrooli_onboarding.v1.setup.SetupService.StartPracticeRestore:output_type -> vrooli.vrooli_onboarding.v1.setup.StartPracticeRestoreResponse
+	22, // 93: vrooli.vrooli_onboarding.v1.setup.SetupService.MakeRecoverySheet:output_type -> vrooli.vrooli_onboarding.v1.setup.MakeRecoverySheetResponse
+	25, // 94: vrooli.vrooli_onboarding.v1.setup.SetupService.GetLeaving:output_type -> vrooli.vrooli_onboarding.v1.setup.GetLeavingResponse
+	28, // 95: vrooli.vrooli_onboarding.v1.setup.SetupService.PlanLeaving:output_type -> vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse
+	30, // 96: vrooli.vrooli_onboarding.v1.setup.SetupService.ConfirmLeaving:output_type -> vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse
+	32, // 97: vrooli.vrooli_onboarding.v1.setup.SetupService.ExecuteLeaving:output_type -> vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingResponse
+	34, // 98: vrooli.vrooli_onboarding.v1.setup.SetupService.VerifyLeaving:output_type -> vrooli.vrooli_onboarding.v1.setup.VerifyLeavingResponse
+	87, // [87:99] is the sub-list for method output_type
+	75, // [75:87] is the sub-list for method input_type
+	75, // [75:75] is the sub-list for extension type_name
+	75, // [75:75] is the sub-list for extension extendee
+	0,  // [0:75] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_onboarding_v1_setup_setup_proto_init() }
@@ -2617,13 +3603,17 @@ func file_vrooli_onboarding_v1_setup_setup_proto_init() {
 	}
 	file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[7].OneofWrappers = []any{}
 	file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[21].OneofWrappers = []any{}
+	file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[25].OneofWrappers = []any{}
+	file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[27].OneofWrappers = []any{}
+	file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[29].OneofWrappers = []any{}
+	file_vrooli_onboarding_v1_setup_setup_proto_msgTypes[31].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_onboarding_v1_setup_setup_proto_rawDesc), len(file_vrooli_onboarding_v1_setup_setup_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   29,
+			NumEnums:      2,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

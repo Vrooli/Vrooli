@@ -38,7 +38,7 @@ func envFrom(values map[string]string) func(string) string {
 	return func(name string) string { return values[name] }
 }
 
-// The reported incident: an ssh login as root followed by `su matthalloran8`
+// The reported incident: an ssh login as root followed by `su operator`
 // leaves root's session variables in a shell running as uid 1000, and a
 // perfectly healthy keyring reads as permission denied.
 func TestPlanSessionRepairCorrectsAForeignSessionInheritedByASuShell(t *testing.T) {

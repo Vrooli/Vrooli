@@ -4,7 +4,7 @@
 
 **Material finding C1 discovered and repair rechecked. This is not a clean pass for the consecutive-clean-pass requirement.** No additional material source defect was established in the reviewed artifact boundary. Native OS execution, native ACL/API behavior, service startup, hardware access and physical output remain unqualified. This report does not accept the full CHARTER/SPEC destination.
 
-Independent reviewer: `artifact_review_c`. Scope: isolated `/home/matthalloran8/Vrooli-native-lighting`, source and retained official bytes. Read main delivery CHARTER, SPEC, STATUS, FEEDBACK and `product-resumption/NATIVE-LIGHTING-GAP-AUDIT-20261111.md`, plus isolated `docs/TESTING.md`. A/B reports were not used as acceptance evidence. The shared isolated source was actively changing during this review; tests prove the inputs they observed, not an immutable whole-tree revision.
+Independent reviewer: `artifact_review_c`. Scope: isolated `/home/operator/Vrooli-native-lighting`, source and retained official bytes. Read main delivery CHARTER, SPEC, STATUS, FEEDBACK and `product-resumption/NATIVE-LIGHTING-GAP-AUDIT-20261111.md`, plus isolated `docs/TESTING.md`. A/B reports were not used as acceptance evidence. The shared isolated source was actively changing during this review; tests prove the inputs they observed, not an immutable whole-tree revision.
 
 ## Material finding and repair
 

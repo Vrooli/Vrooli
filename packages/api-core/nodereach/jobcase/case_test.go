@@ -295,3 +295,244 @@ func TestDesktopApprovesALocalizedWindowsPath(t *testing.T) {
 		t.Fatalf("localized Windows path was refused: %v", err)
 	}
 }
+
+func lifecycle() jobcase.Job {
+	return jobcase.Job{EnrollmentKeyDigest: jobcase.KeyDigest(make([]byte, 32)), NodeID: "lab", OS: "windows", Arch: "amd64", Scenario: "scenario-to-desktop", Verb: jobcase.LifecycleQualify,
+		RequestID: "lifecycle-1", TimeoutSeconds: 600, Args: []string{
+			"--installer", "C:/Vrooli Lab/hello-desktop-setup.exe",
+			"--installer-digest", "sha256:" + strings.Repeat("a", 64),
+			"--scenario", "hello-desktop", "--run-id", "lab-run-1", "--synthetic-profile", "disposable-synthetic",
+			"--guest-case", "C:/Vrooli Lab/attended/case.json",
+			"--guest-case-digest", "sha256:" + strings.Repeat("b", 64),
+			"--guest-evidence", "C:/Vrooli Lab/attended/evidence",
+			"--guest-subject", "guest-worker-1",
+		}}
+}
+
+func TestLifecycleScopeBindsOnlyTheExactAttendedCase(t *testing.T) {
+	end := time.Unix(2000000000, 0)
+	scope, err := lifecycle().Scope("worker", end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, change := range map[string]func(*jobcase.Job){
+		"node":        func(j *jobcase.Job) { j.NodeID = "other" },
+		"key":         func(j *jobcase.Job) { j.EnrollmentKeyDigest = "sha256:" + strings.Repeat("b", 64) },
+		"generation":  func(j *jobcase.Job) { j.EnrollmentGeneration++ },
+		"installer":   func(j *jobcase.Job) { j.Args[1] = "C:/Vrooli Lab/other.exe" },
+		"digest":      func(j *jobcase.Job) { j.Args[3] = "sha256:" + strings.Repeat("b", 64) },
+		"scenario":    func(j *jobcase.Job) { j.Args[5] = "other" },
+		"run":         func(j *jobcase.Job) { j.Args[7] = "lab-run-2" },
+		"profile":     func(j *jobcase.Job) { j.Args[9] = "other-synthetic" },
+		"guest case":  func(j *jobcase.Job) { j.Args[11] = "C:/Vrooli Lab/attended/other.json" },
+		"case digest": func(j *jobcase.Job) { j.Args[13] = "sha256:" + strings.Repeat("c", 64) },
+		"guest evid":  func(j *jobcase.Job) { j.Args[15] = "C:/Vrooli Lab/attended/swapped" },
+		"guest subj":  func(j *jobcase.Job) { j.Args[17] = "guest-worker-2" },
+		"retry":       func(j *jobcase.Job) { j.RequestID = "lifecycle-2" },
+		"duration":    func(j *jobcase.Job) { j.TimeoutSeconds++ },
+	} {
+		j := lifecycle()
+		change(&j)
+		got, err := j.Scope("worker", end)
+		if err != nil || got == scope {
+			t.Errorf("%s did not change scope (%v)", name, err)
+		}
+	}
+	for _, input := range []struct {
+		subject string
+		until   time.Time
+	}{{"someone", end}, {"worker", end.Add(time.Second)}} {
+		if got, err := lifecycle().Scope(input.subject, input.until); err != nil || got == scope {
+			t.Errorf("caller or deadline failed to bind (%v)", err)
+		}
+	}
+}
+
+func TestLifecycleBaseParserStaysCompatibleWithOwnerCLIButBridgeRefusesInstallerAlone(t *testing.T) {
+	base := lifecycle()
+	base.Args = base.Args[:10]
+	if _, err := base.Lifecycle(); err != nil {
+		t.Fatalf("owner CLI base Lifecycle() refused its five reviewed args: %v", err)
+	}
+	if _, err := base.LifecycleCase(); err == nil {
+		t.Fatal("Bridge LifecycleCase accepted installer path and digest alone")
+	}
+	if _, err := base.Scope("worker", time.Unix(2000000000, 0)); err == nil {
+		t.Fatal("Bridge scope accepted installer path and digest alone")
+	}
+}
+
+func TestLifecycleRefusesInstallerAloneCaptureAndUnreviewableInputs(t *testing.T) {
+	for name, change := range map[string]func(*jobcase.Job){
+		"command":             func(j *jobcase.Job) { j.Verb = "host reboot" },
+		"scenario":            func(j *jobcase.Job) { j.Scenario = "another" },
+		"capture flag":        func(j *jobcase.Job) { j.Args = append(j.Args, "--record", "install") },
+		"opt-in flag":         func(j *jobcase.Job) { j.Args = append(j.Args, "--opt-in", "1") },
+		"output flag":         func(j *jobcase.Job) { j.Args = append(j.Args, "--lifecycle-output", "out") },
+		"duplication":         func(j *jobcase.Job) { j.Args = append(j.Args, "--run-id", "lab-run-2") },
+		"installer alone":     func(j *jobcase.Job) { j.Args = j.Args[:10] },
+		"missing subject":     func(j *jobcase.Job) { j.Args = j.Args[:16] },
+		"missing evidence":    func(j *jobcase.Job) { j.Args = append(j.Args[:14], j.Args[16:]...) },
+		"missing case":        func(j *jobcase.Job) { j.Args = append(j.Args[:10], j.Args[12:]...) },
+		"empty subject":       func(j *jobcase.Job) { j.Args[17] = "" },
+		"subject case":        func(j *jobcase.Job) { j.Args[17] = "Guest-Worker" },
+		"swapped evidence":    func(j *jobcase.Job) { j.Args[11], j.Args[15] = j.Args[15], j.Args[11] },
+		"same case/evidence":  func(j *jobcase.Job) { j.Args[15] = "C:/Vrooli Lab/attended/case.json" },
+		"case not json":       func(j *jobcase.Job) { j.Args[11] = "C:/Vrooli Lab/attended/case.txt" },
+		"workspace case":      func(j *jobcase.Job) { j.Args[11] = "C:/workspace/attended/case.json" },
+		"workspace evidence":  func(j *jobcase.Job) { j.Args[15] = "C:/repos/attended/evidence" },
+		"workspace installer": func(j *jobcase.Job) { j.Args[1] = "C:/workspace/setup.exe" },
+		"git evidence":        func(j *jobcase.Job) { j.Args[15] = "C:/lab/.git/evidence" },
+		"script installer":    func(j *jobcase.Job) { j.Args[1] = "C:/Vrooli Lab/setup.ps1" },
+		"relative":            func(j *jobcase.Job) { j.Args[1] = "setup.exe" },
+		"remote path":         func(j *jobcase.Job) { j.Args[1] = "//server/share/setup.exe" },
+		"traversal":           func(j *jobcase.Job) { j.Args[1] = "C:/approved/../setup.exe" },
+		"alternate stream":    func(j *jobcase.Job) { j.Args[1] = "C:/approved/setup.exe:other.exe" },
+		"trailing dot":        func(j *jobcase.Job) { j.Args[1] = "C:/apps./setup.exe" },
+		"device name":         func(j *jobcase.Job) { j.Args[1] = "C:/apps/CON.exe" },
+		"digest":              func(j *jobcase.Job) { j.Args[3] = "latest" },
+		"case digest":         func(j *jobcase.Job) { j.Args[13] = "latest" },
+		"scenario case":       func(j *jobcase.Job) { j.Args[5] = "Hello-Desktop" },
+		"profile case":        func(j *jobcase.Job) { j.Args[9] = "Disposable" },
+		"personal profile":    func(j *jobcase.Job) { j.Args[9] = "default" },
+		"arm64":               func(j *jobcase.Job) { j.Arch = "arm64" },
+		"wrong OS":            func(j *jobcase.Job) { j.OS = "linux" },
+		"duration":            func(j *jobcase.Job) { j.TimeoutSeconds = 901 },
+	} {
+		j := lifecycle()
+		change(&j)
+		if _, err := j.Scope("worker", time.Unix(2000000000, 0)); err == nil {
+			t.Errorf("accepted %s", name)
+		}
+	}
+}
+
+func lifecycleResult() *jobcase.LifecycleResult {
+	return &jobcase.LifecycleResult{SchemaVersion: jobcase.LifecycleSchema, Scenario: "hello-desktop", RunID: "lab-run-1",
+		InstallerSHA256: "sha256:" + strings.Repeat("a", 64), Status: "passed", ExitCode: 0, OS: "windows", Arch: "amd64",
+		SyntheticProfile: "disposable-synthetic", Target: "windows-x64", Authority: jobcase.LifecycleAuthority,
+		Phases: []jobcase.LifecyclePhase{
+			{Phase: "install", Status: "passed", ExitCode: 0, DurationMs: 10},
+			{Phase: "launch", Status: "passed", ExitCode: 0, DurationMs: 0},
+			{Phase: "update", Status: "passed", ExitCode: 0, DurationMs: 12},
+			{Phase: "restore", Status: "passed", ExitCode: 0, DurationMs: 13},
+			{Phase: "removal", Status: "passed", ExitCode: 0, DurationMs: 14},
+		}}
+}
+
+func TestLifecycleEvidenceRequiresExactCompletePassedProof(t *testing.T) {
+	job := lifecycle()
+	end := time.Unix(2000000000, 0)
+	scope, err := job.Scope("worker", end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := lifecycleResult()
+	evidence := jobcase.Evidence{Scope: scope, RunID: "run", NodeID: job.NodeID, RequestID: job.RequestID, OS: job.OS, Arch: job.Arch,
+		Verb: job.Verb, Status: "passed", ExitCode: 0, FinishedAt: end.Add(-time.Second), SourceDigest: "sha256:" + strings.Repeat("f", 64), LifecycleQualification: result}
+	if err := evidence.Check(job, "worker", scope, "run"); err != nil {
+		t.Fatal(err)
+	}
+	for name, mutate := range map[string]func(*jobcase.Evidence){
+		"missing result": func(e *jobcase.Evidence) { e.LifecycleQualification = nil },
+		"launch leak":    func(e *jobcase.Evidence) { e.Launch = &jobcase.Validation{Scenario: "hello-desktop"} },
+		"evidence leak":  func(e *jobcase.Evidence) { e.Qualification = &jobcase.QualificationResult{Scenario: "hello-desktop"} },
+		"expired":        func(e *jobcase.Evidence) { e.FinishedAt = end },
+		"wrong OS":       func(e *jobcase.Evidence) { e.OS = "linux" },
+		"wrong arch":     func(e *jobcase.Evidence) { e.Arch = "arm64" },
+		"scenario": func(e *jobcase.Evidence) {
+			c := *e.LifecycleQualification
+			c.Scenario = "other"
+			e.LifecycleQualification = &c
+		},
+		"run": func(e *jobcase.Evidence) {
+			c := *e.LifecycleQualification
+			c.RunID = "lab-run-2"
+			e.LifecycleQualification = &c
+		},
+		"installer": func(e *jobcase.Evidence) {
+			c := *e.LifecycleQualification
+			c.InstallerSHA256 = "sha256:" + strings.Repeat("b", 64)
+			e.LifecycleQualification = &c
+		},
+		"profile": func(e *jobcase.Evidence) {
+			c := *e.LifecycleQualification
+			c.SyntheticProfile = "other-synthetic"
+			e.LifecycleQualification = &c
+		},
+		"failed status": func(e *jobcase.Evidence) {
+			e.Status, e.ExitCode = "failed", 7
+			c := *e.LifecycleQualification
+			c.Status, c.ExitCode = "failed", 7
+			e.LifecycleQualification = &c
+		},
+		"failed passed status": func(e *jobcase.Evidence) {
+			c := *e.LifecycleQualification
+			c.Status = "failed"
+			e.LifecycleQualification = &c
+		},
+		"authority": func(e *jobcase.Evidence) {
+			c := *e.LifecycleQualification
+			c.Authority = "release"
+			e.LifecycleQualification = &c
+		},
+		"proof": func(e *jobcase.Evidence) {
+			c := *e.LifecycleQualification
+			c.ProofAuthority = true
+			e.LifecycleQualification = &c
+		},
+		"partial phases": func(e *jobcase.Evidence) {
+			c := *e.LifecycleQualification
+			c.Phases = c.Phases[:4]
+			e.LifecycleQualification = &c
+		},
+		"out of order": func(e *jobcase.Evidence) {
+			c := *e.LifecycleQualification
+			c.Phases = append([]jobcase.LifecyclePhase(nil), c.Phases...)
+			c.Phases[1], c.Phases[2] = c.Phases[2], c.Phases[1]
+			e.LifecycleQualification = &c
+		},
+		"skipped phase": func(e *jobcase.Evidence) {
+			c := *e.LifecycleQualification
+			c.Phases = append([]jobcase.LifecyclePhase(nil), c.Phases...)
+			c.Phases[3].Status = "skipped"
+			e.LifecycleQualification = &c
+		},
+		"contradictory phase": func(e *jobcase.Evidence) {
+			c := *e.LifecycleQualification
+			c.Phases = append([]jobcase.LifecyclePhase(nil), c.Phases...)
+			c.Phases[0].ExitCode = 1
+			e.LifecycleQualification = &c
+		},
+		"negative duration": func(e *jobcase.Evidence) {
+			c := *e.LifecycleQualification
+			c.Phases = append([]jobcase.LifecyclePhase(nil), c.Phases...)
+			c.Phases[0].DurationMs = -1
+			e.LifecycleQualification = &c
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			changed := evidence
+			copyResult := *result
+			copyResult.Phases = append([]jobcase.LifecyclePhase(nil), result.Phases...)
+			changed.LifecycleQualification = &copyResult
+			changed.Status, changed.ExitCode = "passed", 0
+			mutate(&changed)
+			if changed.Check(job, "worker", scope, "run") == nil {
+				t.Fatal("accepted uncorrelated lifecycle evidence")
+			}
+		})
+	}
+}
+
+func TestLifecycleLimitMatchesOnlyTheTypedResultBundle(t *testing.T) {
+	if limit, ok := jobcase.LifecycleLimit(jobcase.LifecycleBundle, "application/gzip", "--lifecycle-output", 1<<20); !ok || limit != jobcase.MaxLifecycleBytes {
+		t.Fatalf("lifecycle limit = %d, %v", limit, ok)
+	}
+	if _, ok := jobcase.LifecycleLimit(jobcase.QualificationBundle, "application/gzip", "--lifecycle-output", 1<<20); ok {
+		t.Fatal("accepted the evidence review bundle as a lifecycle output")
+	}
+	if _, ok := jobcase.LifecycleLimit(jobcase.LifecycleBundle, "application/gzip", "--qualification-output", 0); ok {
+		t.Fatal("accepted a zero lifecycle budget")
+	}
+}

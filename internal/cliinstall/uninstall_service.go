@@ -1,12 +1,15 @@
 package cliinstall
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/shell"
 
@@ -159,6 +162,13 @@ type UninstallRequest struct {
 	// RunningHostPath is a running desktop host that must stay while it is
 	// running. It is never persisted and never authorizes removal.
 	RunningHostPath string
+	// ReviewVersion binds an explicitly approved managed execution to the
+	// exact frozen plan and observed state the person reviewed. It never
+	// authorizes a terminal CLI apply, which still requires break-glass.
+	ReviewVersion string
+	// ExplicitlyApproved is required only by the managed owner path. It is
+	// never accepted by the terminal Apply method.
+	ExplicitlyApproved bool
 }
 
 type DiskSnapshot struct {
@@ -176,10 +186,10 @@ type UninstallPlan struct {
 	RecordDigest string       `json:"record_digest"`
 	// PlanHash covers the resolved artifact lists, not the request, id, or
 	// timestamps. Bridge binds its cleanup capability to this stable value.
-	PlanHash        string                `json:"plan_hash"`
-	Remove          []InstallEntry        `json:"remove"`
-	Keep            []UninstallDecision   `json:"keep"`
-	CannotAttribute []UninstallDecision   `json:"cannot_attribute"`
+	PlanHash        string              `json:"plan_hash"`
+	Remove          []InstallEntry      `json:"remove"`
+	Keep            []UninstallDecision `json:"keep"`
+	CannotAttribute []UninstallDecision `json:"cannot_attribute"`
 	// Retained lists customer work that stays on the computer.
 	Retained []UninstallDecision `json:"retained,omitempty"`
 	Disk     []DiskSnapshot      `json:"disk"`
@@ -214,16 +224,20 @@ type RemovalReceiptEntry struct {
 }
 
 type RemovalReceipt struct {
-	PlanID          string                `json:"plan_id"`
-	PlanHash        string                `json:"plan_hash"`
-	Target          string                `json:"target"`
-	Scope           InstallScope          `json:"scope"`
-	RemovedAt       string                `json:"removed_at"`
-	AuthorizingUser string                `json:"authorizing_user,omitempty"`
-	Removed         []RemovalReceiptEntry `json:"removed"`
-	Preserved       []UninstallDecision   `json:"preserved"`
-	CannotAttribute []UninstallDecision   `json:"cannot_attribute"`
-	Attempts        []RemovalAttempt      `json:"attempts"`
+	PlanID           string                `json:"plan_id"`
+	PlanHash         string                `json:"plan_hash"`
+	Target           string                `json:"target"`
+	Scope            InstallScope          `json:"scope"`
+	RemovedAt        string                `json:"removed_at"`
+	AuthorizingUser  string                `json:"authorizing_user,omitempty"`
+	Removed          []RemovalReceiptEntry `json:"removed"`
+	Preserved        []UninstallDecision   `json:"preserved"`
+	CannotAttribute  []UninstallDecision   `json:"cannot_attribute"`
+	Retained         []UninstallDecision   `json:"retained,omitempty"`
+	ReclaimableBytes uint64                `json:"reclaimable_bytes,omitempty"`
+	RetainedBytes    uint64                `json:"retained_bytes,omitempty"`
+	KeepData         bool                  `json:"keep_data,omitempty"`
+	Attempts         []RemovalAttempt      `json:"attempts"`
 }
 
 // UninstallVerification is a read-only post-apply observation. Entries whose
@@ -242,6 +256,11 @@ type UninstallVerification struct {
 	NotChecked      []RemovalReceiptEntry `json:"not_checked"`
 	Preserved       []UninstallDecision   `json:"preserved"`
 	CannotAttribute []UninstallDecision   `json:"cannot_attribute"`
+	// Retained lists customer work that stays after the observed removal.
+	Retained         []UninstallDecision `json:"retained,omitempty"`
+	ReclaimableBytes uint64              `json:"reclaimable_bytes,omitempty"`
+	RetainedBytes    uint64              `json:"retained_bytes,omitempty"`
+	KeepData         bool                `json:"keep_data,omitempty"`
 }
 
 // RemovalAttempt is durable progress evidence for a resumable apply. A failed
@@ -322,8 +341,13 @@ func (r fileRemover) Remove(entry InstallEntry) error {
 		// fault class this ledger exists to end.
 		return fmt.Errorf("remove %s: no removal ledger is configured", entry.Path)
 	}
+	subject, err := r.removalLockSubject(entry)
+	if err != nil {
+		return fmt.Errorf("resolve removal lock for %s: %w", entry.Path, err)
+	}
 	if err := r.ledger.Guard(artifactledger.Removal{
 		Path:      entry.Path,
+		Subject:   subject,
 		Kind:      string(entry.Kind),
 		Component: "cliinstall.fileRemover",
 		Predicate: uninstallPlanPredicate,
@@ -331,6 +355,28 @@ func (r fileRemover) Remove(entry InstallEntry) error {
 		return fmt.Errorf("remove %s: %w", entry.Path, err)
 	}
 	return nil
+}
+
+// removalLockSubject keeps the artifact lock next to an installed binary so it
+// excludes the installer's <binary>.lock. Directory and sidecar entries have
+// no installer-adjacent lock; placing their lock beside the target would leave
+// an unowned *.lock entry in the directory being cleaned (for example inside
+// the source cache, which would make a removed full setup look partially
+// extracted). Those subjects live in the account state lock namespace instead.
+func (r fileRemover) removalLockSubject(entry InstallEntry) (string, error) {
+	if entry.Kind == EntryBinary {
+		return entry.Path, nil
+	}
+	recordPath, err := InstallRecordPath(r.home)
+	if err != nil {
+		return "", err
+	}
+	lockDir := filepath.Join(filepath.Dir(recordPath), "locks", "uninstall")
+	if _, err := config.EnsureOwnedDir(lockDir); err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256([]byte(filepath.Clean(entry.Path)))
+	return filepath.Join(lockDir, hex.EncodeToString(sum[:])), nil
 }
 
 // uninstallPlanPredicate is the rule the uninstall remover enforces. Unlike a

@@ -147,6 +147,9 @@ func (s *uninstallService) Apply(request UninstallRequest) (RemovalReceipt, erro
 	if request.Mode != UninstallApplyMode || !isPlanID(request.PlanID) {
 		return RemovalReceipt{}, &SafetyError{Code: "plan_required", Detail: "--apply requires a valid plan id"}
 	}
+	if request.ExplicitlyApproved || strings.TrimSpace(request.ReviewVersion) != "" {
+		return RemovalReceipt{}, &SafetyError{Code: "break_glass_required", Detail: "terminal apply requires a break-glass token, not managed approval"}
+	}
 	target, err := s.confirmTarget(request.ConfirmTarget)
 	if err != nil {
 		return RemovalReceipt{}, err
@@ -172,37 +175,140 @@ func (s *uninstallService) Apply(request UninstallRequest) (RemovalReceipt, erro
 	if err := s.verifyFrozenPlan(plan, request, target, path); err != nil {
 		return RemovalReceipt{}, err
 	}
+	return s.applyFrozenPlan(plan, request, target)
+}
+
+// ApplyApproved is the managed owner path's only mutation. It requires a
+// separate explicit irreversible approval bound to the exact frozen plan the
+// person reviewed. ReviewVersion excludes progress so a partial failure can be
+// retried with the same approval, while any change to the observed state,
+// ownership record or plan bytes makes the approval stale.
+func (s *uninstallService) ApplyApproved(request UninstallRequest) (RemovalReceipt, error) {
+	if request.Mode != UninstallApplyMode || !isPlanID(request.PlanID) {
+		return RemovalReceipt{}, &SafetyError{Code: "plan_required", Detail: "managed apply requires a valid plan id"}
+	}
+	if !request.ExplicitlyApproved || strings.TrimSpace(request.ReviewVersion) == "" {
+		return RemovalReceipt{}, &SafetyError{Code: "approval_required", Detail: "separate explicit approval bound to the reviewed plan is required"}
+	}
+	target, err := s.confirmTarget(request.ConfirmTarget)
+	if err != nil {
+		return RemovalReceipt{}, err
+	}
+	path, err := s.planPath(request.PlanID)
+	if err != nil {
+		return RemovalReceipt{}, err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return RemovalReceipt{}, &SafetyError{Code: "plan_unavailable", Path: path, Detail: err.Error()}
+	}
+	var plan UninstallPlan
+	if err := json.Unmarshal(data, &plan); err != nil {
+		return RemovalReceipt{}, &SafetyError{Code: "plan_invalid", Path: path, Detail: err.Error()}
+	}
+	if strings.TrimSpace(request.ReviewVersion) != s.ReviewVersion(plan) {
+		return RemovalReceipt{}, &SafetyError{Code: "plan_stale", Path: path, Detail: "approval does not match the reviewed plan and observed state"}
+	}
+	if request.PlanHash != "" && request.PlanHash != plan.PlanHash {
+		return RemovalReceipt{}, &SafetyError{Code: "plan_stale", Path: path, Detail: "approved plan hash no longer matches"}
+	}
+	if err := s.verifyFrozenPlan(plan, request, target, path); err != nil {
+		return RemovalReceipt{}, err
+	}
+	return s.applyFrozenPlan(plan, request, target)
+}
+
+// applyFrozenPlan executes the frozen entries with durable progress. The
+// attempt is persisted before the first removal so an interrupted process can
+// be recognized and resumed safely without discovering new targets.
+func (s *uninstallService) applyFrozenPlan(plan UninstallPlan, request UninstallRequest, target string) (RemovalReceipt, error) {
 	entries := plan.Remove
-	attempt := RemovalAttempt{StartedAt: s.now().UTC().Format(time.RFC3339), Applied: make([]RemovalReceiptEntry, 0)}
+	attempt := RemovalAttempt{
+		StartedAt: s.now().UTC().Format(time.RFC3339),
+		Applied:   make([]RemovalReceiptEntry, 0),
+	}
+	plan.Attempts = append(plan.Attempts, attempt)
+	attemptIndex := len(plan.Attempts) - 1
+	if err := s.writeUninstallPlan(plan); err != nil {
+		return removalReceipt(plan, target, request.AuthorizingUser), err
+	}
 	for _, entry := range entries {
 		if receiptEntryApplied(plan.Applied, entry) {
 			continue
 		}
 		if err := s.remover.Remove(entry); err != nil {
-			attempt.FinishedAt = s.now().UTC().Format(time.RFC3339)
-			attempt.Error = fmt.Sprintf("remove frozen entry %s: %v", entry.Path, err)
-			plan.Attempts = append(plan.Attempts, attempt)
+			plan.Attempts[attemptIndex].FinishedAt = s.now().UTC().Format(time.RFC3339)
+			plan.Attempts[attemptIndex].Error = fmt.Sprintf("remove frozen entry %s: %v", entry.Path, err)
 			_ = s.writeUninstallPlan(plan)
 			return removalReceipt(plan, target, request.AuthorizingUser), fmt.Errorf("remove frozen entry %s: %w", entry.Path, err)
 		}
 		removed := RemovalReceiptEntry{Scope: entry.Scope, Kind: entry.Kind, Path: entry.Path}
 		plan.Applied = append(plan.Applied, removed)
-		attempt.Applied = append(attempt.Applied, removed)
-
+		plan.Attempts[attemptIndex].Applied = append(plan.Attempts[attemptIndex].Applied, removed)
 		if err := s.writeUninstallPlan(plan); err != nil {
-			attempt.FinishedAt = s.now().UTC().Format(time.RFC3339)
-			attempt.Error = "persist apply progress: " + err.Error()
-			plan.Attempts = append(plan.Attempts, attempt)
+			plan.Attempts[attemptIndex].FinishedAt = s.now().UTC().Format(time.RFC3339)
+			plan.Attempts[attemptIndex].Error = "persist apply progress: " + err.Error()
 			_ = s.writeUninstallPlan(plan)
 			return removalReceipt(plan, target, request.AuthorizingUser), err
 		}
 	}
-	attempt.FinishedAt = s.now().UTC().Format(time.RFC3339)
-	plan.Attempts = append(plan.Attempts, attempt)
+	plan.Attempts[attemptIndex].FinishedAt = s.now().UTC().Format(time.RFC3339)
 	if err := s.writeUninstallPlan(plan); err != nil {
 		return removalReceipt(plan, target, request.AuthorizingUser), err
 	}
 	return removalReceipt(plan, target, request.AuthorizingUser), nil
+}
+
+// IncompletePlan finds the newest frozen plan that was started and did not
+// finish, so a person can verify and retry the same plan without planning new
+// removal targets.
+func (s *uninstallService) IncompletePlan() (UninstallPlan, bool, error) {
+	entries, err := os.ReadDir(s.planDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return UninstallPlan{}, false, nil
+	}
+	if err != nil {
+		return UninstallPlan{}, false, fmt.Errorf("read uninstall plans: %w", err)
+	}
+	var chosen UninstallPlan
+	found := false
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		id := strings.TrimSuffix(entry.Name(), ".json")
+		if !isPlanID(id) {
+			continue
+		}
+		data, readErr := os.ReadFile(filepath.Join(s.planDir, entry.Name()))
+		if readErr != nil {
+			continue
+		}
+		var plan UninstallPlan
+		if json.Unmarshal(data, &plan) != nil || plan.ID != id || plan.Version != planVersion {
+			continue
+		}
+		if !planStarted(plan) || planFinished(plan) {
+			continue
+		}
+		if chosen.ID == "" || plan.CreatedAt > chosen.CreatedAt {
+			chosen = plan
+			found = true
+		}
+	}
+	return chosen, found, nil
+}
+
+func planStarted(plan UninstallPlan) bool {
+	return len(plan.Attempts) > 0 || len(plan.Applied) > 0
+}
+
+func planFinished(plan UninstallPlan) bool {
+	return allRemovalEntriesApplied(plan) && !hasUnfinishedAttempt(plan)
+}
+
+func (s *uninstallService) ReviewVersion(plan UninstallPlan) string {
+	return ReviewVersion(plan)
 }
 
 // Recheck verifies the reviewed plan against the live hostname, ownership
@@ -342,14 +448,24 @@ func (s *uninstallService) Verify(request UninstallRequest) (UninstallVerificati
 	if plan.PlanHash == "" || plan.PlanHash != ComputePlanHash(plan) {
 		return UninstallVerification{}, &SafetyError{Code: "plan_stale", Path: path, Detail: "resolved artifact list hash changed"}
 	}
+	if strings.TrimSpace(request.ReviewVersion) != "" && strings.TrimSpace(request.ReviewVersion) != s.ReviewVersion(plan) {
+		return UninstallVerification{}, &SafetyError{Code: "plan_stale", Path: path, Detail: "review version no longer matches the frozen plan"}
+	}
 	verification := UninstallVerification{
 		PlanID: plan.ID, PlanHash: plan.PlanHash, Target: target, Scope: plan.Scope,
 		VerifiedAt: s.now().UTC().Format(time.RFC3339), Complete: true,
 		Removed:   append([]RemovalReceiptEntry(nil), plan.Applied...),
 		Preserved: append([]UninstallDecision(nil), plan.Keep...), CannotAttribute: append([]UninstallDecision(nil), plan.CannotAttribute...),
+		Retained:         append([]UninstallDecision(nil), plan.Retained...),
+		ReclaimableBytes: plan.ReclaimableBytes, RetainedBytes: plan.RetainedBytes, KeepData: plan.KeepData,
+	}
+	seenRemoved := make(map[string]bool, len(verification.Removed))
+	for _, item := range verification.Removed {
+		seenRemoved[removalReceiptKey(item)] = true
 	}
 	for _, entry := range plan.Remove {
 		observed := RemovalReceiptEntry{Scope: entry.Scope, Kind: entry.Kind, Path: entry.Path}
+		key := removalReceiptKey(observed)
 		if isContainerEntry(entry.Kind) || entry.Kind == EntryPackage {
 			verification.NotChecked = append(verification.NotChecked, observed)
 			verification.Complete = false
@@ -361,6 +477,9 @@ func (s *uninstallService) Verify(request UninstallRequest) (UninstallVerificati
 		} else if !errors.Is(err, os.ErrNotExist) {
 			verification.NotChecked = append(verification.NotChecked, observed)
 			verification.Complete = false
+		} else if !seenRemoved[key] {
+			verification.Removed = append(verification.Removed, observed)
+			seenRemoved[key] = true
 		}
 	}
 	return verification, nil
@@ -378,6 +497,10 @@ func (s *uninstallService) writeUninstallPlan(plan UninstallPlan) error {
 	return config.WriteOwnedFile(path, append(data, '\n'), tuning.PermSecret)
 }
 
+func removalReceiptKey(item RemovalReceiptEntry) string {
+	return string(item.Scope) + "\x00" + string(item.Kind) + "\x00" + item.Path
+}
+
 func receiptEntryApplied(applied []RemovalReceiptEntry, entry InstallEntry) bool {
 	for _, prior := range applied {
 		if prior.Scope == entry.Scope && prior.Kind == entry.Kind && prior.Path == entry.Path {
@@ -392,7 +515,9 @@ func removalReceipt(plan UninstallPlan, target, authorizingUser string) RemovalR
 		PlanID: plan.ID, PlanHash: plan.PlanHash, Target: target, Scope: plan.Scope,
 		RemovedAt: time.Now().UTC().Format(time.RFC3339), AuthorizingUser: strings.TrimSpace(authorizingUser),
 		Removed: append([]RemovalReceiptEntry(nil), plan.Applied...), Preserved: append([]UninstallDecision(nil), plan.Keep...),
-		CannotAttribute: append([]UninstallDecision(nil), plan.CannotAttribute...), Attempts: append([]RemovalAttempt(nil), plan.Attempts...),
+		CannotAttribute: append([]UninstallDecision(nil), plan.CannotAttribute...), Retained: append([]UninstallDecision(nil), plan.Retained...),
+		ReclaimableBytes: plan.ReclaimableBytes, RetainedBytes: plan.RetainedBytes, KeepData: plan.KeepData,
+		Attempts: append([]RemovalAttempt(nil), plan.Attempts...),
 	}
 }
 

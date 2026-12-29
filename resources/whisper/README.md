@@ -10,7 +10,7 @@ Managed Whisper speech-to-text runtime for local transcription and translation w
 - Portability tier: Linux native supported; Windows acquisition conditional; macOS unsupported until a signed native server build exists
 
 The macOS candidate build recipe is documented in
-[docs/OPERATIONS.md](/home/matthalloran8/Vrooli/resources/whisper/docs/OPERATIONS.md).
+[docs/OPERATIONS.md](/home/operator/Vrooli/resources/whisper/docs/OPERATIONS.md).
 It is a native-host build aid only; it does not promote macOS support or
 replace the signed acquisition entry in `resource.json`.
 
@@ -82,7 +82,7 @@ the status JSON reports `failed: true` with the terminal reason. A deliberate
 - Keep `cli/main.go` thin. Do not treat it as the implementation surface for transcription workflows.
 - Keep runtime state rooted in `${RESOURCE_*_DIR}` paths; the native server and
   its GGML model are acquired and verified outside the repository.
-- Use [docs/OPERATIONS.md](/home/matthalloran8/Vrooli/resources/whisper/docs/OPERATIONS.md) as the architecture boundary for future migrations.
+- Use [docs/OPERATIONS.md](/home/operator/Vrooli/resources/whisper/docs/OPERATIONS.md) as the architecture boundary for future migrations.
 ## Maturity
 
 M4 (2026-08-05): lifecycle, health, platform gates, and Go CLI test evidence are covered by the fleet contract.

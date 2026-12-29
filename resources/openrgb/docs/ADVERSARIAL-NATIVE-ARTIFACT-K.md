@@ -1,6 +1,6 @@
 # Independent native artifact review K — 2026-11-11
 
-Current actual-operator/module-free Windows source pass. Reviewed from `/home/matthalloran8/Vrooli-native-lighting` after reading the delivery CHARTER, SPEC, STATUS, FEEDBACK, native gap audit and current artifact checkpoint/release-profile design. Previous A–J conclusions were not used as evidence that the migrated source is correct.
+Current actual-operator/module-free Windows source pass. Reviewed from `/home/operator/Vrooli-native-lighting` after reading the delivery CHARTER, SPEC, STATUS, FEEDBACK, native gap audit and current artifact checkpoint/release-profile design. Previous A–J conclusions were not used as evidence that the migrated source is correct.
 
 **Decision: no material source finding in the reviewed artifact/acquisition/adoption/profile/constructor boundary.** This is source and offline-byte evidence only. It does not qualify Windows or Darwin publication, token/ACL behavior, loader behavior, headless launch, HID access, SDK operation or physical lighting.
 
@@ -43,7 +43,7 @@ Focused existing tests executed against actual retained Windows bytes: managed a
 
 Every source-aware command used both `VROOLI_ROOT` and `VROOLI_SOURCE_ROOT` set to the isolated checkout. Actual-byte tests used `VROOLI_OPENRGB_PROFILE_MEASUREMENT_ROOT=<isolated>/.vrooli/work/openrgb-official-1.1` and `VROOLI_OPENRGB_MSVC_BUNDLE=<measurement>/OpenRGB_1.1_Windows_64_8e16de2/OpenRGB Windows 64-bit`. No network acquisition, vendor execution, native service, device effect, host installation or Git mutation occurred. Discovery was available and returned relevant source/work records; this review then inspected current source directly.
 
-The broad current resources regression command is `go test ./internal/resources -run 'OpenRGB|WindowsHID|MSVC|ManagedServiceAcquisition' -count=1 -timeout=180s` with the above variables plus `VROOLI_OPENRGB_ADOPTION_ENVELOPE=/home/matthalloran8/.vrooli/artifacts/openrgb/1.1/openrgb.AppImage`; result **PASS20.844s**, retained in `.vrooli/work/artifact-review-k/broad.log`. This broad run completed independently after the new K counterexamples; the actual retained current-host adoption envelope was enabled.
+The broad current resources regression command is `go test ./internal/resources -run 'OpenRGB|WindowsHID|MSVC|ManagedServiceAcquisition' -count=1 -timeout=180s` with the above variables plus `VROOLI_OPENRGB_ADOPTION_ENVELOPE=/home/operator/.vrooli/artifacts/openrgb/1.1/openrgb.AppImage`; result **PASS20.844s**, retained in `.vrooli/work/artifact-review-k/broad.log`. This broad run completed independently after the new K counterexamples; the actual retained current-host adoption envelope was enabled.
 
 Remaining proof is actual target execution: elevated initial publication and ordinary-token existing reuse, custom-global-root readonly launch verification, native locking/crash behavior, cached signer/runtime ABI observations, actual constructor/headless execution, module-free startup behavior, non-elevated HID access, SDK/visible Off/static/effects and boot/logout/resume/device-return. Cross-compilation and Linux-host PE/Mach-O parsing cannot prove those outcomes. This report does not flag missing native observations as an implementation defect and cannot close R1–R3/L1–L4 or the full destination.
 

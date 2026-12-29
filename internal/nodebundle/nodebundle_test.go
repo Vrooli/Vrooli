@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -138,7 +139,8 @@ func TestBuildSkipExistingAdoptsCompleteBundleWithoutBuilding(t *testing.T) {
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for name, body := range map[string]string{cli: "cli", cli + ".fp": "existing-tree\n", bridge: "bridge", agent: "agent", watchdog: "watchdog", loop: "loop", loopManifest: `{"version":1}`} {
+	companion := publicbundle.CompanionAssetName(target)
+	for name, body := range map[string]string{cli: "cli", cli + ".fp": "existing-tree\n", bridge: "bridge", agent: "agent", companion: "companion", companion + ".fp": "existing-tree\n", watchdog: "watchdog", loop: "loop", loopManifest: `{"version":1}`} {
 		if err := os.WriteFile(filepath.Join(outDir, name), []byte(body), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -238,5 +240,57 @@ func TestVerifyReleaseLayoutRejectsIncompleteDirectory(t *testing.T) {
 	err := VerifyReleaseLayout(t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "missing required release artifact") {
 		t.Fatalf("VerifyReleaseLayout error = %v", err)
+	}
+}
+
+func TestBuildReleaseLayoutIncludesWindowsCompanionOnlyForManagedTarget(t *testing.T) {
+	for _, target := range []Target{{OS: "windows", Arch: "amd64"}, {OS: "windows", Arch: "arm64"}} {
+		t.Run(target.OS+"/"+target.Arch, func(t *testing.T) {
+			root, outDir := t.TempDir(), filepath.Join(t.TempDir(), "release")
+			var built []string
+			_, err := Build(context.Background(), BuildOptions{
+				Root: root, OutDir: outDir, Target: target, ReleaseLayout: true,
+				BuildDistribution: func(_ context.Context, opts buildinfo.DistributionBuildOptions) (buildinfo.DistributionArtifact, error) {
+					if err := os.WriteFile(opts.Output, []byte("cli"), 0o755); err != nil {
+						return buildinfo.DistributionArtifact{}, err
+					}
+					if err := os.WriteFile(opts.Output+".fp", []byte("tree-fingerprint\n"), 0o644); err != nil {
+						return buildinfo.DistributionArtifact{}, err
+					}
+					return buildinfo.DistributionArtifact{SidecarPath: opts.Output + ".fp"}, nil
+				},
+				WatchdogFingerprint: func(string) (string, error) { return strings.Repeat("a", 64), nil },
+				RuntimeHomeFlag:     func(string) (string, error) { return "runtime-home", nil },
+				LoopFreshnessManifest: func(_, _ string) (cliutil.FreshnessManifest, error) {
+					return cliutil.FreshnessManifest{Version: cliutil.FreshnessManifestVersion(), CheckType: "go_module", KeyInputs: map[string]string{"cgo_enabled": "0"}, Files: []cliutil.FileManifestEntry{}}, nil
+				},
+				RunCommand: func(_ context.Context, dir, name string, args, env []string) error {
+					for i, arg := range args {
+						if arg == "-o" && i+1 < len(args) {
+							built = append(built, filepath.Base(args[i+1]))
+							return os.WriteFile(args[i+1], []byte("module"), 0o755)
+						}
+					}
+					t.Fatalf("module build did not receive -o: %v", args)
+					return nil
+				},
+			})
+			if err != nil {
+				t.Fatalf("Build: %v", err)
+			}
+			companion := publicbundle.CompanionAssetName(target)
+			_, statErr := os.Stat(filepath.Join(outDir, companion))
+			if publicbundle.RuntimeTarget(target) {
+				if statErr != nil || !slices.Contains(built, companion) {
+					t.Fatalf("managed release layout missing companion %s: built=%v err=%v", companion, built, statErr)
+				}
+				raw, readErr := os.ReadFile(filepath.Join(outDir, companion+".fp"))
+				if readErr != nil || strings.TrimSpace(string(raw)) != "tree-fingerprint" {
+					t.Fatalf("companion sidecar = %q, %v", raw, readErr)
+				}
+			} else if !errors.Is(statErr, os.ErrNotExist) || slices.Contains(built, companion) {
+				t.Fatalf("non-managed release layout built companion: built=%v err=%v", built, statErr)
+			}
+		})
 	}
 }

@@ -36,6 +36,9 @@ func TestSupportedTargetsAndAssetNames(t *testing.T) {
 		if got, want := AgentAssetName(target), "vrooli-bridge-agent_"+target.OS+"_"+target.Arch+ext; got != want {
 			t.Fatalf("AgentAssetName(%v) = %q, want %q", target, got, want)
 		}
+		if got, want := CompanionAssetName(target), "device-control-companion_"+target.OS+"_"+target.Arch+ext; got != want {
+			t.Fatalf("CompanionAssetName(%v) = %q, want %q", target, got, want)
+		}
 		if got, want := WatchdogAssetName(target), "vrooli-watchdog_"+target.OS+"_"+target.Arch+ext; got != want {
 			t.Fatalf("WatchdogAssetName(%v) = %q, want %q", target, got, want)
 		}

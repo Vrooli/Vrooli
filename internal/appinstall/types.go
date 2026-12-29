@@ -167,6 +167,9 @@ const (
 	ActionUpdate Action = "update"
 	ActionGoBack Action = "go_back"
 	ActionRemove Action = "remove"
+	// ActionReset keeps the app and starts it with no saved data. A copy is
+	// kept first unless DeleteData says the person asked for no copy.
+	ActionReset Action = "reset"
 )
 
 type Wish struct {
@@ -176,7 +179,8 @@ type Wish struct {
 	// third-party package. It is never serialized, logged, or returned; the
 	// plan digest binds only its kind and opaque fingerprint.
 	Source string `json:"-"`
-	// DeleteData is for ActionRemove.
+	// DeleteData is for ActionRemove and ActionReset. For a reset it means no
+	// copy is kept, so the saved data is gone for good.
 	DeleteData bool `json:"delete_data,omitempty"`
 	// SetMineAside is for ActionUpdate of an app that was changed here: the
 	// changed copy is kept beside the new one. Without it that is refused.
@@ -297,6 +301,7 @@ const (
 	KeptMeanwhile = appdata.WhyMeanwhile
 	KeptReplaced  = appdata.WhyReplaced
 	KeptArrived   = appdata.WhyArrived
+	KeptReset     = appdata.WhyReset
 )
 
 // DataCopy is what was made with an app until one moment.

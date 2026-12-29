@@ -159,6 +159,10 @@ func (r runtime) Missing(ctx context.Context, manifest []byte) ([]appinstall.Nee
 	if err != nil || len(declared.Tools) == 0 {
 		return needs, err
 	}
+	declared, err = r.applyPortableMedia(ctx, app, declared)
+	if err != nil {
+		return nil, err
+	}
 	report, err := vrooliruntime.InspectRequirements("", declared)
 	if err != nil {
 		return nil, err

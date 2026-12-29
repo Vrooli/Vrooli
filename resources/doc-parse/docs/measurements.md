@@ -41,8 +41,8 @@ The resource shim and WASI module are built in the Rust build lane, since this
 host does not provide Rust natively:
 
 ```text
-docker run --rm -v /home/matthalloran8/Vrooli:/workspace -w /workspace/resources/doc-parse rust:latest cargo build --release
-docker run --rm -v /home/matthalloran8/Vrooli:/workspace -w /workspace/resources/doc-parse rust:latest /bin/sh -lc 'rustup target add wasm32-wasip1 && cargo build --release --target wasm32-wasip1'
+docker run --rm -v /home/operator/Vrooli:/workspace -w /workspace/resources/doc-parse rust:latest cargo build --release
+docker run --rm -v /home/operator/Vrooli:/workspace -w /workspace/resources/doc-parse rust:latest /bin/sh -lc 'rustup target add wasm32-wasip1 && cargo build --release --target wasm32-wasip1'
 ```
 
 Then build and run the Go harness from `cli/` with the native binary and WASI

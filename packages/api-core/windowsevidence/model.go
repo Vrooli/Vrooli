@@ -19,6 +19,24 @@ const SchemaVersion = "windows-lifecycle/v1"
 // from recorder process start, not frame-exact timestamps derived from video.
 const MarkerTimeBasis = "operator_marker_from_recorder_start"
 
+// OwnedWindowCaptureMode marks a recording produced only from explicitly
+// approved application windows (never the desktop). Its phase markers are
+// projected onto the final app-only clip timeline, and discontinuities record
+// every gap or target switch honestly.
+const OwnedWindowCaptureMode = "owned_window_only"
+
+// OwnedWindowMarkerTimeBasis is the phase marker basis for owned-window
+// recordings assembled from one or more app-only clips.
+const OwnedWindowMarkerTimeBasis = "operator_marker_from_app_clip_timeline"
+
+// Explicit host kinds bind a manifest to the approved host contract. They are
+// optional only for backward-compatible legacy manifests; when present,
+// owner_laptop requires every recorded phase to prove owned_window_only capture.
+const (
+	HostKindDisposableLab = "disposable_lab"
+	HostKindOwnerLaptop   = "owner_laptop"
+)
+
 // RecorderToolID is the only producer accepted for this schema version.
 const RecorderToolID = "vrooli-windows-lifecycle-recorder"
 
@@ -41,15 +59,21 @@ const (
 // release, OS and target fields through the pack-level identity so a recording
 // cannot silently claim a different machine or platform.
 type Pack struct {
-	SchemaVersion    string      `json:"schema_version"`
-	RunID            string      `json:"run_id"`
-	Scenario         string      `json:"scenario"`
-	SyntheticProfile string      `json:"synthetic_profile"`
-	Consent          Consent     `json:"consent"`
-	OS               OSInfo      `json:"os"`
-	Target           string      `json:"target"`
-	Producer         Producer    `json:"producer"`
-	Recordings       []Recording `json:"recordings"`
+	SchemaVersion    string `json:"schema_version"`
+	HostKind         string `json:"host_kind,omitempty"`
+	RunID            string `json:"run_id"`
+	Scenario         string `json:"scenario"`
+	SyntheticProfile string `json:"synthetic_profile"`
+	// Subject and CaseSHA256 bind an attended guest pack to the exact approved
+	// per-user guest subject and immutable case bytes. They are optional for
+	// standalone recordings but required by lifecycle qualification.
+	Subject    string      `json:"subject,omitempty"`
+	CaseSHA256 string      `json:"case_sha256,omitempty"`
+	Consent    Consent     `json:"consent"`
+	OS         OSInfo      `json:"os"`
+	Target     string      `json:"target"`
+	Producer   Producer    `json:"producer"`
+	Recordings []Recording `json:"recordings"`
 }
 
 // Consent is the explicit opt-in and privacy attestation shown to the
@@ -88,26 +112,42 @@ type Producer struct {
 type Release struct {
 	ID             string  `json:"id"`
 	Version        string  `json:"version"`
+	PriorVersion   string  `json:"prior_version,omitempty"`
 	ArtifactSHA256 *string `json:"artifact_sha256,omitempty"`
 }
 
 // Recording is one continuous MP4 and its checkable metadata. Path is
 // relative to the pack root and may only name recordings/<safe>.mp4.
 type Recording struct {
-	ID              string     `json:"id"`
-	Kind            string     `json:"kind"`
-	Path            string     `json:"path"`
-	SHA256          string     `json:"sha256"`
-	Bytes           int64      `json:"bytes"`
-	DurationMs      int64      `json:"duration_ms"`
-	Width           int        `json:"width"`
-	Height          int        `json:"height"`
-	FPS             int        `json:"fps"`
-	Continuous      bool       `json:"continuous"`
-	MarkerTimeBasis string     `json:"marker_time_basis"`
-	Release         Release    `json:"release"`
-	Phases          []Phase    `json:"phases"`
-	Artifacts       []Artifact `json:"artifacts"`
+	ID              string          `json:"id"`
+	Kind            string          `json:"kind"`
+	Path            string          `json:"path"`
+	SHA256          string          `json:"sha256"`
+	Bytes           int64           `json:"bytes"`
+	DurationMs      int64           `json:"duration_ms"`
+	Width           int             `json:"width"`
+	Height          int             `json:"height"`
+	FPS             int             `json:"fps"`
+	Continuous      bool            `json:"continuous"`
+	MarkerTimeBasis string          `json:"marker_time_basis"`
+	CaptureMode     string          `json:"capture_mode,omitempty"`
+	ClipCount       int             `json:"clip_count,omitempty"`
+	Discontinuities []Discontinuity `json:"discontinuities,omitempty"`
+	Release         Release         `json:"release"`
+	Phases          []Phase         `json:"phases"`
+	Artifacts       []Artifact      `json:"artifacts"`
+}
+
+// Discontinuity labels a gap or target switch in an owned-window recording.
+// Times and gap durations are measured on the final app-only clip timeline;
+// target hashes are required digests of the verified executable images, never
+// paths or unbound metadata.
+type Discontinuity struct {
+	AtMs       int64  `json:"at_ms"`
+	GapMs      int64  `json:"gap_ms"`
+	Reason     string `json:"reason"`
+	FromSHA256 string `json:"from_sha256"`
+	ToSHA256   string `json:"to_sha256"`
 }
 
 // Phase is an operator phase marker offset from recorder process start.

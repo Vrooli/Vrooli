@@ -233,13 +233,13 @@ func (r *runtimeRelease) readIndex(target publicbundle.Target) error {
 		return err
 	}
 	var fingerprint string
-	for _, f := range publicbundle.RuntimeFiles(target) {
+	for _, f := range metadata.Files() {
 		if strings.HasSuffix(f.Asset, publicbundle.SidecarSuffix) {
 			if fingerprint == "" {
 				fingerprint = r.signed[f.Asset]
 			}
 			if r.signed[f.Asset] != fingerprint {
-				return errors.New("the selected commands and agent have different build fingerprints")
+				return errors.New("the selected commands, agent and companion have different build fingerprints")
 			}
 		}
 	}
@@ -299,7 +299,7 @@ func (o Options) runtimeBootstrap(ctx context.Context, anchor []byte) (runtimeRe
 	if err := r.authenticate(target, anchor); err != nil {
 		return r, err
 	}
-	for _, f := range publicbundle.RuntimeFiles(target) {
+	for _, f := range publicbundle.RuntimeFilesForSchema(publicbundle.RuntimeSchemaV1, target) {
 		if path := o.bootstrapPath(f.Asset); path != "" {
 			if err := r.signed.VerifyFile(f.Asset, path); err != nil {
 				return r, err

@@ -4,7 +4,7 @@
 
 No new material source finding in this component scope. This is a fresh independent pass after B, against unchanged reviewed production files. It is not a whole-product clean review or hardware qualification. No production source changed.
 
-Read the main delivery CHARTER, SPEC, STATUS and FEEDBACK before substantive work. All source reads, fixtures and writes used the isolated `/home/matthalloran8/Vrooli-native-lighting` tree. The accepted model is the trusted pinned SDK under the actual standard non-elevated operator, matching Linux trust. It does not require a dedicated account, root RPC, restricted token or isolation from a hostile process sharing the operator account. Native IDv2, one-shot exact capsule claims and device generations remain required.
+Read the main delivery CHARTER, SPEC, STATUS and FEEDBACK before substantive work. All source reads, fixtures and writes used the isolated `/home/operator/Vrooli-native-lighting` tree. The accepted model is the trusted pinned SDK under the actual standard non-elevated operator, matching Linux trust. It does not require a dedicated account, root RPC, restricted token or isolation from a hostile process sharing the operator account. Native IDv2, one-shot exact capsule claims and device generations remain required.
 
 The reviewed production scope is exactly:
 

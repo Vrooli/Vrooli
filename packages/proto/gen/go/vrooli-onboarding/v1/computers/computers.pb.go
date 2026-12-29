@@ -302,6 +302,67 @@ func (AskState) EnumDescriptor() ([]byte, []int) {
 	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{4}
 }
 
+type JoinState int32
+
+const (
+	JoinState_JOIN_STATE_UNSPECIFIED JoinState = 0
+	JoinState_JOIN_STATE_WAITING     JoinState = 1
+	JoinState_JOIN_STATE_APPROVED    JoinState = 2
+	JoinState_JOIN_STATE_REFUSED     JoinState = 3
+	JoinState_JOIN_STATE_EXPIRED     JoinState = 4
+	JoinState_JOIN_STATE_FAILED      JoinState = 5
+	JoinState_JOIN_STATE_CANCELLED   JoinState = 6
+)
+
+// Enum value maps for JoinState.
+var (
+	JoinState_name = map[int32]string{
+		0: "JOIN_STATE_UNSPECIFIED",
+		1: "JOIN_STATE_WAITING",
+		2: "JOIN_STATE_APPROVED",
+		3: "JOIN_STATE_REFUSED",
+		4: "JOIN_STATE_EXPIRED",
+		5: "JOIN_STATE_FAILED",
+		6: "JOIN_STATE_CANCELLED",
+	}
+	JoinState_value = map[string]int32{
+		"JOIN_STATE_UNSPECIFIED": 0,
+		"JOIN_STATE_WAITING":     1,
+		"JOIN_STATE_APPROVED":    2,
+		"JOIN_STATE_REFUSED":     3,
+		"JOIN_STATE_EXPIRED":     4,
+		"JOIN_STATE_FAILED":      5,
+		"JOIN_STATE_CANCELLED":   6,
+	}
+)
+
+func (x JoinState) Enum() *JoinState {
+	p := new(JoinState)
+	*p = x
+	return p
+}
+
+func (x JoinState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (JoinState) Descriptor() protoreflect.EnumDescriptor {
+	return file_vrooli_onboarding_v1_computers_computers_proto_enumTypes[5].Descriptor()
+}
+
+func (JoinState) Type() protoreflect.EnumType {
+	return &file_vrooli_onboarding_v1_computers_computers_proto_enumTypes[5]
+}
+
+func (x JoinState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use JoinState.Descriptor instead.
+func (JoinState) EnumDescriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{5}
+}
+
 type BringApp struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	AppId string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
@@ -1398,7 +1459,9 @@ func (x *Phone) GetLastUsedAt() *timestamppb.Timestamp {
 }
 
 type CreateInviteRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The computer type the invitation is for: unix (Mac or Linux) or windows.
+	Target        string `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1433,6 +1496,133 @@ func (*CreateInviteRequest) Descriptor() ([]byte, []int) {
 	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{16}
 }
 
+func (x *CreateInviteRequest) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+// JoinInvitation is the non-secret invitation delivered by the issuing screen
+// to the receiving Cepheus app. It names the controller identity, the fixed
+// signed release, the limited inventory role and the target computer. Command
+// text is never accepted as input.
+type JoinInvitation struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ControlPlaneUrl     string                 `protobuf:"bytes,1,opt,name=control_plane_url,json=controlPlaneUrl,proto3" json:"control_plane_url,omitempty"`
+	ControllerPublicKey string                 `protobuf:"bytes,2,opt,name=controller_public_key,json=controllerPublicKey,proto3" json:"controller_public_key,omitempty"`
+	ReleaseVersion      string                 `protobuf:"bytes,3,opt,name=release_version,json=releaseVersion,proto3" json:"release_version,omitempty"`
+	InstallBaseUrl      string                 `protobuf:"bytes,4,opt,name=install_base_url,json=installBaseUrl,proto3" json:"install_base_url,omitempty"`
+	Profile             string                 `protobuf:"bytes,5,opt,name=profile,proto3" json:"profile,omitempty"`
+	Limit               string                 `protobuf:"bytes,6,opt,name=limit,proto3" json:"limit,omitempty"`
+	Scopes              []string               `protobuf:"bytes,7,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	Components          []string               `protobuf:"bytes,8,rep,name=components,proto3" json:"components,omitempty"`
+	Target              string                 `protobuf:"bytes,9,opt,name=target,proto3" json:"target,omitempty"`
+	ExpiresAt           *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *JoinInvitation) Reset() {
+	*x = JoinInvitation{}
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *JoinInvitation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*JoinInvitation) ProtoMessage() {}
+
+func (x *JoinInvitation) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use JoinInvitation.ProtoReflect.Descriptor instead.
+func (*JoinInvitation) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *JoinInvitation) GetControlPlaneUrl() string {
+	if x != nil {
+		return x.ControlPlaneUrl
+	}
+	return ""
+}
+
+func (x *JoinInvitation) GetControllerPublicKey() string {
+	if x != nil {
+		return x.ControllerPublicKey
+	}
+	return ""
+}
+
+func (x *JoinInvitation) GetReleaseVersion() string {
+	if x != nil {
+		return x.ReleaseVersion
+	}
+	return ""
+}
+
+func (x *JoinInvitation) GetInstallBaseUrl() string {
+	if x != nil {
+		return x.InstallBaseUrl
+	}
+	return ""
+}
+
+func (x *JoinInvitation) GetProfile() string {
+	if x != nil {
+		return x.Profile
+	}
+	return ""
+}
+
+func (x *JoinInvitation) GetLimit() string {
+	if x != nil {
+		return x.Limit
+	}
+	return ""
+}
+
+func (x *JoinInvitation) GetScopes() []string {
+	if x != nil {
+		return x.Scopes
+	}
+	return nil
+}
+
+func (x *JoinInvitation) GetComponents() []string {
+	if x != nil {
+		return x.Components
+	}
+	return nil
+}
+
+func (x *JoinInvitation) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *JoinInvitation) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
 type CreateInviteResponse struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Command   string                 `protobuf:"bytes,1,opt,name=command,proto3" json:"command,omitempty"`
@@ -1446,13 +1636,16 @@ type CreateInviteResponse struct {
 	Profile         string `protobuf:"bytes,6,opt,name=profile,proto3" json:"profile,omitempty"`
 	Limit           string `protobuf:"bytes,7,opt,name=limit,proto3" json:"limit,omitempty"`
 	InstallBaseUrl  string `protobuf:"bytes,8,opt,name=install_base_url,json=installBaseUrl,proto3" json:"install_base_url,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Typed details the receiving app validates and hands to Bridge's owner
+	// operations. Empty on an older Bridge that cannot confirm its identity.
+	Invitation    *JoinInvitation `protobuf:"bytes,9,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateInviteResponse) Reset() {
 	*x = CreateInviteResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[17]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1464,7 +1657,7 @@ func (x *CreateInviteResponse) String() string {
 func (*CreateInviteResponse) ProtoMessage() {}
 
 func (x *CreateInviteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[17]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1477,7 +1670,7 @@ func (x *CreateInviteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateInviteResponse.ProtoReflect.Descriptor instead.
 func (*CreateInviteResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{17}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CreateInviteResponse) GetCommand() string {
@@ -1536,6 +1729,13 @@ func (x *CreateInviteResponse) GetInstallBaseUrl() string {
 	return ""
 }
 
+func (x *CreateInviteResponse) GetInvitation() *JoinInvitation {
+	if x != nil {
+		return x.Invitation
+	}
+	return nil
+}
+
 type Knock struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1552,7 +1752,7 @@ type Knock struct {
 
 func (x *Knock) Reset() {
 	*x = Knock{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[18]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1564,7 +1764,7 @@ func (x *Knock) String() string {
 func (*Knock) ProtoMessage() {}
 
 func (x *Knock) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[18]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1577,7 +1777,7 @@ func (x *Knock) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Knock.ProtoReflect.Descriptor instead.
 func (*Knock) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{18}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Knock) GetId() string {
@@ -1630,7 +1830,7 @@ type ListKnocksRequest struct {
 
 func (x *ListKnocksRequest) Reset() {
 	*x = ListKnocksRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[19]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1642,7 +1842,7 @@ func (x *ListKnocksRequest) String() string {
 func (*ListKnocksRequest) ProtoMessage() {}
 
 func (x *ListKnocksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[19]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1655,7 +1855,7 @@ func (x *ListKnocksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKnocksRequest.ProtoReflect.Descriptor instead.
 func (*ListKnocksRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{19}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{20}
 }
 
 type ListKnocksResponse struct {
@@ -1667,7 +1867,7 @@ type ListKnocksResponse struct {
 
 func (x *ListKnocksResponse) Reset() {
 	*x = ListKnocksResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[20]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1679,7 +1879,7 @@ func (x *ListKnocksResponse) String() string {
 func (*ListKnocksResponse) ProtoMessage() {}
 
 func (x *ListKnocksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[20]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1692,7 +1892,7 @@ func (x *ListKnocksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListKnocksResponse.ProtoReflect.Descriptor instead.
 func (*ListKnocksResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{20}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListKnocksResponse) GetKnocks() []*Knock {
@@ -1714,7 +1914,7 @@ type AnswerKnockRequest struct {
 
 func (x *AnswerKnockRequest) Reset() {
 	*x = AnswerKnockRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[21]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1726,7 +1926,7 @@ func (x *AnswerKnockRequest) String() string {
 func (*AnswerKnockRequest) ProtoMessage() {}
 
 func (x *AnswerKnockRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[21]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1739,7 +1939,7 @@ func (x *AnswerKnockRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerKnockRequest.ProtoReflect.Descriptor instead.
 func (*AnswerKnockRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{21}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *AnswerKnockRequest) GetId() string {
@@ -1772,7 +1972,7 @@ type AnswerKnockResponse struct {
 
 func (x *AnswerKnockResponse) Reset() {
 	*x = AnswerKnockResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[22]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1784,7 +1984,7 @@ func (x *AnswerKnockResponse) String() string {
 func (*AnswerKnockResponse) ProtoMessage() {}
 
 func (x *AnswerKnockResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[22]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1797,7 +1997,7 @@ func (x *AnswerKnockResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerKnockResponse.ProtoReflect.Descriptor instead.
 func (*AnswerKnockResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{22}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *AnswerKnockResponse) GetTarget() string {
@@ -1824,7 +2024,7 @@ type Waiting struct {
 
 func (x *Waiting) Reset() {
 	*x = Waiting{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[23]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1836,7 +2036,7 @@ func (x *Waiting) String() string {
 func (*Waiting) ProtoMessage() {}
 
 func (x *Waiting) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[23]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1849,7 +2049,7 @@ func (x *Waiting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Waiting.ProtoReflect.Descriptor instead.
 func (*Waiting) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{23}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *Waiting) GetId() string {
@@ -1910,7 +2110,7 @@ type ListWaitingRequest struct {
 
 func (x *ListWaitingRequest) Reset() {
 	*x = ListWaitingRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[24]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1922,7 +2122,7 @@ func (x *ListWaitingRequest) String() string {
 func (*ListWaitingRequest) ProtoMessage() {}
 
 func (x *ListWaitingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[24]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1935,7 +2135,7 @@ func (x *ListWaitingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWaitingRequest.ProtoReflect.Descriptor instead.
 func (*ListWaitingRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{24}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListWaitingRequest) GetTarget() string {
@@ -1954,7 +2154,7 @@ type ListWaitingResponse struct {
 
 func (x *ListWaitingResponse) Reset() {
 	*x = ListWaitingResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[25]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1966,7 +2166,7 @@ func (x *ListWaitingResponse) String() string {
 func (*ListWaitingResponse) ProtoMessage() {}
 
 func (x *ListWaitingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[25]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1979,7 +2179,7 @@ func (x *ListWaitingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWaitingResponse.ProtoReflect.Descriptor instead.
 func (*ListWaitingResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{25}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListWaitingResponse) GetWaiting() []*Waiting {
@@ -2000,7 +2200,7 @@ type QueueChangeRequest struct {
 
 func (x *QueueChangeRequest) Reset() {
 	*x = QueueChangeRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[26]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2012,7 +2212,7 @@ func (x *QueueChangeRequest) String() string {
 func (*QueueChangeRequest) ProtoMessage() {}
 
 func (x *QueueChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[26]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2025,7 +2225,7 @@ func (x *QueueChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueueChangeRequest.ProtoReflect.Descriptor instead.
 func (*QueueChangeRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{26}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *QueueChangeRequest) GetTarget() string {
@@ -2058,7 +2258,7 @@ type QueueChangeResponse struct {
 
 func (x *QueueChangeResponse) Reset() {
 	*x = QueueChangeResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[27]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2070,7 +2270,7 @@ func (x *QueueChangeResponse) String() string {
 func (*QueueChangeResponse) ProtoMessage() {}
 
 func (x *QueueChangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[27]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2083,7 +2283,7 @@ func (x *QueueChangeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueueChangeResponse.ProtoReflect.Descriptor instead.
 func (*QueueChangeResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{27}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *QueueChangeResponse) GetWaiting() *Waiting {
@@ -2102,7 +2302,7 @@ type CancelWaitingRequest struct {
 
 func (x *CancelWaitingRequest) Reset() {
 	*x = CancelWaitingRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[28]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2114,7 +2314,7 @@ func (x *CancelWaitingRequest) String() string {
 func (*CancelWaitingRequest) ProtoMessage() {}
 
 func (x *CancelWaitingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[28]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2127,7 +2327,7 @@ func (x *CancelWaitingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelWaitingRequest.ProtoReflect.Descriptor instead.
 func (*CancelWaitingRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{28}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *CancelWaitingRequest) GetId() string {
@@ -2145,7 +2345,7 @@ type CancelWaitingResponse struct {
 
 func (x *CancelWaitingResponse) Reset() {
 	*x = CancelWaitingResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[29]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2157,7 +2357,7 @@ func (x *CancelWaitingResponse) String() string {
 func (*CancelWaitingResponse) ProtoMessage() {}
 
 func (x *CancelWaitingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[29]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2170,7 +2370,7 @@ func (x *CancelWaitingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelWaitingResponse.ProtoReflect.Descriptor instead.
 func (*CancelWaitingResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{29}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{30}
 }
 
 type PlanMoveRequest struct {
@@ -2184,7 +2384,7 @@ type PlanMoveRequest struct {
 
 func (x *PlanMoveRequest) Reset() {
 	*x = PlanMoveRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[30]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2196,7 +2396,7 @@ func (x *PlanMoveRequest) String() string {
 func (*PlanMoveRequest) ProtoMessage() {}
 
 func (x *PlanMoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[30]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2209,7 +2409,7 @@ func (x *PlanMoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanMoveRequest.ProtoReflect.Descriptor instead.
 func (*PlanMoveRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{30}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *PlanMoveRequest) GetAppId() string {
@@ -2251,7 +2451,7 @@ type PlanMoveResponse struct {
 
 func (x *PlanMoveResponse) Reset() {
 	*x = PlanMoveResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[31]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2263,7 +2463,7 @@ func (x *PlanMoveResponse) String() string {
 func (*PlanMoveResponse) ProtoMessage() {}
 
 func (x *PlanMoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[31]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2276,7 +2476,7 @@ func (x *PlanMoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlanMoveResponse.ProtoReflect.Descriptor instead.
 func (*PlanMoveResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{31}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *PlanMoveResponse) GetPlanId() string {
@@ -2339,7 +2539,7 @@ type StartMoveRequest struct {
 
 func (x *StartMoveRequest) Reset() {
 	*x = StartMoveRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[32]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2351,7 +2551,7 @@ func (x *StartMoveRequest) String() string {
 func (*StartMoveRequest) ProtoMessage() {}
 
 func (x *StartMoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[32]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2364,7 +2564,7 @@ func (x *StartMoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartMoveRequest.ProtoReflect.Descriptor instead.
 func (*StartMoveRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{32}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *StartMoveRequest) GetPlanId() string {
@@ -2397,7 +2597,7 @@ type StartMoveResponse struct {
 
 func (x *StartMoveResponse) Reset() {
 	*x = StartMoveResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[33]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2409,7 +2609,7 @@ func (x *StartMoveResponse) String() string {
 func (*StartMoveResponse) ProtoMessage() {}
 
 func (x *StartMoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[33]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2422,7 +2622,7 @@ func (x *StartMoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartMoveResponse.ProtoReflect.Descriptor instead.
 func (*StartMoveResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{33}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *StartMoveResponse) GetMoveId() string {
@@ -2441,7 +2641,7 @@ type GetMoveRequest struct {
 
 func (x *GetMoveRequest) Reset() {
 	*x = GetMoveRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[34]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2453,7 +2653,7 @@ func (x *GetMoveRequest) String() string {
 func (*GetMoveRequest) ProtoMessage() {}
 
 func (x *GetMoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[34]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2466,7 +2666,7 @@ func (x *GetMoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMoveRequest.ProtoReflect.Descriptor instead.
 func (*GetMoveRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{34}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *GetMoveRequest) GetMoveId() string {
@@ -2491,7 +2691,7 @@ type GetMoveResponse struct {
 
 func (x *GetMoveResponse) Reset() {
 	*x = GetMoveResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[35]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2503,7 +2703,7 @@ func (x *GetMoveResponse) String() string {
 func (*GetMoveResponse) ProtoMessage() {}
 
 func (x *GetMoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[35]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2516,7 +2716,7 @@ func (x *GetMoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMoveResponse.ProtoReflect.Descriptor instead.
 func (*GetMoveResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{35}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *GetMoveResponse) GetSteps() []*library.Step {
@@ -2565,7 +2765,7 @@ type GiveBackRequest struct {
 
 func (x *GiveBackRequest) Reset() {
 	*x = GiveBackRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[36]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2577,7 +2777,7 @@ func (x *GiveBackRequest) String() string {
 func (*GiveBackRequest) ProtoMessage() {}
 
 func (x *GiveBackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[36]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2590,7 +2790,7 @@ func (x *GiveBackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GiveBackRequest.ProtoReflect.Descriptor instead.
 func (*GiveBackRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{36}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *GiveBackRequest) GetTarget() string {
@@ -2622,7 +2822,7 @@ type GiveBackResponse struct {
 
 func (x *GiveBackResponse) Reset() {
 	*x = GiveBackResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[37]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2634,7 +2834,7 @@ func (x *GiveBackResponse) String() string {
 func (*GiveBackResponse) ProtoMessage() {}
 
 func (x *GiveBackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[37]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2647,7 +2847,7 @@ func (x *GiveBackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GiveBackResponse.ProtoReflect.Descriptor instead.
 func (*GiveBackResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{37}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *GiveBackResponse) GetProviderConfirmed() bool {
@@ -2695,7 +2895,7 @@ type Nearby struct {
 
 func (x *Nearby) Reset() {
 	*x = Nearby{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[38]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2707,7 +2907,7 @@ func (x *Nearby) String() string {
 func (*Nearby) ProtoMessage() {}
 
 func (x *Nearby) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[38]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2720,7 +2920,7 @@ func (x *Nearby) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Nearby.ProtoReflect.Descriptor instead.
 func (*Nearby) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{38}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *Nearby) GetId() string {
@@ -2745,7 +2945,7 @@ type ListNearbyRequest struct {
 
 func (x *ListNearbyRequest) Reset() {
 	*x = ListNearbyRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[39]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2757,7 +2957,7 @@ func (x *ListNearbyRequest) String() string {
 func (*ListNearbyRequest) ProtoMessage() {}
 
 func (x *ListNearbyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[39]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2770,7 +2970,7 @@ func (x *ListNearbyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNearbyRequest.ProtoReflect.Descriptor instead.
 func (*ListNearbyRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{39}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{40}
 }
 
 type ListNearbyResponse struct {
@@ -2782,7 +2982,7 @@ type ListNearbyResponse struct {
 
 func (x *ListNearbyResponse) Reset() {
 	*x = ListNearbyResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[40]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2794,7 +2994,7 @@ func (x *ListNearbyResponse) String() string {
 func (*ListNearbyResponse) ProtoMessage() {}
 
 func (x *ListNearbyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[40]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2807,7 +3007,7 @@ func (x *ListNearbyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNearbyResponse.ProtoReflect.Descriptor instead.
 func (*ListNearbyResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{40}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ListNearbyResponse) GetNearby() []*Nearby {
@@ -2827,7 +3027,7 @@ type AskToJoinRequest struct {
 
 func (x *AskToJoinRequest) Reset() {
 	*x = AskToJoinRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[41]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2839,7 +3039,7 @@ func (x *AskToJoinRequest) String() string {
 func (*AskToJoinRequest) ProtoMessage() {}
 
 func (x *AskToJoinRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[41]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2852,7 +3052,7 @@ func (x *AskToJoinRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskToJoinRequest.ProtoReflect.Descriptor instead.
 func (*AskToJoinRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{41}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *AskToJoinRequest) GetNearbyId() string {
@@ -2880,7 +3080,7 @@ type AskToJoinResponse struct {
 
 func (x *AskToJoinResponse) Reset() {
 	*x = AskToJoinResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[42]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2892,7 +3092,7 @@ func (x *AskToJoinResponse) String() string {
 func (*AskToJoinResponse) ProtoMessage() {}
 
 func (x *AskToJoinResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[42]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2905,7 +3105,7 @@ func (x *AskToJoinResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskToJoinResponse.ProtoReflect.Descriptor instead.
 func (*AskToJoinResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{42}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *AskToJoinResponse) GetAskId() string {
@@ -2938,7 +3138,7 @@ type GetAskRequest struct {
 
 func (x *GetAskRequest) Reset() {
 	*x = GetAskRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[43]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2950,7 +3150,7 @@ func (x *GetAskRequest) String() string {
 func (*GetAskRequest) ProtoMessage() {}
 
 func (x *GetAskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[43]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2963,7 +3163,7 @@ func (x *GetAskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAskRequest.ProtoReflect.Descriptor instead.
 func (*GetAskRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{43}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *GetAskRequest) GetAskId() string {
@@ -2983,7 +3183,7 @@ type GetAskResponse struct {
 
 func (x *GetAskResponse) Reset() {
 	*x = GetAskResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[44]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2995,7 +3195,7 @@ func (x *GetAskResponse) String() string {
 func (*GetAskResponse) ProtoMessage() {}
 
 func (x *GetAskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[44]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3008,7 +3208,7 @@ func (x *GetAskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAskResponse.ProtoReflect.Descriptor instead.
 func (*GetAskResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{44}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *GetAskResponse) GetState() AskState {
@@ -3025,6 +3225,518 @@ func (x *GetAskResponse) GetLevel() Level {
 	return Level_LEVEL_UNSPECIFIED
 }
 
+type ReviewJoinRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Invitation    *JoinInvitation        `protobuf:"bytes,1,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewJoinRequest) Reset() {
+	*x = ReviewJoinRequest{}
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewJoinRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewJoinRequest) ProtoMessage() {}
+
+func (x *ReviewJoinRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewJoinRequest.ProtoReflect.Descriptor instead.
+func (*ReviewJoinRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *ReviewJoinRequest) GetInvitation() *JoinInvitation {
+	if x != nil {
+		return x.Invitation
+	}
+	return nil
+}
+
+type ReviewJoinResponse struct {
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	Ready                 bool                   `protobuf:"varint,1,opt,name=ready,proto3" json:"ready,omitempty"`
+	Reason                string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	Target                string                 `protobuf:"bytes,3,opt,name=target,proto3" json:"target,omitempty"`
+	ReleaseVersion        string                 `protobuf:"bytes,4,opt,name=release_version,json=releaseVersion,proto3" json:"release_version,omitempty"`
+	AlreadyConnected      bool                   `protobuf:"varint,5,opt,name=already_connected,json=alreadyConnected,proto3" json:"already_connected,omitempty"`
+	ControllerMatches     bool                   `protobuf:"varint,6,opt,name=controller_matches,json=controllerMatches,proto3" json:"controller_matches,omitempty"`
+	Components            []string               `protobuf:"bytes,7,rep,name=components,proto3" json:"components,omitempty"`
+	ControllerFingerprint string                 `protobuf:"bytes,8,opt,name=controller_fingerprint,json=controllerFingerprint,proto3" json:"controller_fingerprint,omitempty"`
+	ExpiresAt             *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *ReviewJoinResponse) Reset() {
+	*x = ReviewJoinResponse{}
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewJoinResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewJoinResponse) ProtoMessage() {}
+
+func (x *ReviewJoinResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewJoinResponse.ProtoReflect.Descriptor instead.
+func (*ReviewJoinResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *ReviewJoinResponse) GetReady() bool {
+	if x != nil {
+		return x.Ready
+	}
+	return false
+}
+
+func (x *ReviewJoinResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ReviewJoinResponse) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *ReviewJoinResponse) GetReleaseVersion() string {
+	if x != nil {
+		return x.ReleaseVersion
+	}
+	return ""
+}
+
+func (x *ReviewJoinResponse) GetAlreadyConnected() bool {
+	if x != nil {
+		return x.AlreadyConnected
+	}
+	return false
+}
+
+func (x *ReviewJoinResponse) GetControllerMatches() bool {
+	if x != nil {
+		return x.ControllerMatches
+	}
+	return false
+}
+
+func (x *ReviewJoinResponse) GetComponents() []string {
+	if x != nil {
+		return x.Components
+	}
+	return nil
+}
+
+func (x *ReviewJoinResponse) GetControllerFingerprint() string {
+	if x != nil {
+		return x.ControllerFingerprint
+	}
+	return ""
+}
+
+func (x *ReviewJoinResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+type StartJoinRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Invitation    *JoinInvitation        `protobuf:"bytes,1,opt,name=invitation,proto3" json:"invitation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartJoinRequest) Reset() {
+	*x = StartJoinRequest{}
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartJoinRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartJoinRequest) ProtoMessage() {}
+
+func (x *StartJoinRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartJoinRequest.ProtoReflect.Descriptor instead.
+func (*StartJoinRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *StartJoinRequest) GetInvitation() *JoinInvitation {
+	if x != nil {
+		return x.Invitation
+	}
+	return nil
+}
+
+type StartJoinResponse struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	JoinId              string                 `protobuf:"bytes,1,opt,name=join_id,json=joinId,proto3" json:"join_id,omitempty"`
+	RequestId           string                 `protobuf:"bytes,2,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Words               []string               `protobuf:"bytes,3,rep,name=words,proto3" json:"words,omitempty"`
+	KeyFingerprint      string                 `protobuf:"bytes,4,opt,name=key_fingerprint,json=keyFingerprint,proto3" json:"key_fingerprint,omitempty"`
+	ExpiresAt           *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	ControllerPublicKey string                 `protobuf:"bytes,6,opt,name=controller_public_key,json=controllerPublicKey,proto3" json:"controller_public_key,omitempty"`
+	State               JoinState              `protobuf:"varint,7,opt,name=state,proto3,enum=vrooli.vrooli_onboarding.v1.computers.JoinState" json:"state,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *StartJoinResponse) Reset() {
+	*x = StartJoinResponse{}
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartJoinResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartJoinResponse) ProtoMessage() {}
+
+func (x *StartJoinResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartJoinResponse.ProtoReflect.Descriptor instead.
+func (*StartJoinResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *StartJoinResponse) GetJoinId() string {
+	if x != nil {
+		return x.JoinId
+	}
+	return ""
+}
+
+func (x *StartJoinResponse) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *StartJoinResponse) GetWords() []string {
+	if x != nil {
+		return x.Words
+	}
+	return nil
+}
+
+func (x *StartJoinResponse) GetKeyFingerprint() string {
+	if x != nil {
+		return x.KeyFingerprint
+	}
+	return ""
+}
+
+func (x *StartJoinResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *StartJoinResponse) GetControllerPublicKey() string {
+	if x != nil {
+		return x.ControllerPublicKey
+	}
+	return ""
+}
+
+func (x *StartJoinResponse) GetState() JoinState {
+	if x != nil {
+		return x.State
+	}
+	return JoinState_JOIN_STATE_UNSPECIFIED
+}
+
+type GetJoinRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	JoinId        string                 `protobuf:"bytes,1,opt,name=join_id,json=joinId,proto3" json:"join_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetJoinRequest) Reset() {
+	*x = GetJoinRequest{}
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetJoinRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetJoinRequest) ProtoMessage() {}
+
+func (x *GetJoinRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetJoinRequest.ProtoReflect.Descriptor instead.
+func (*GetJoinRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *GetJoinRequest) GetJoinId() string {
+	if x != nil {
+		return x.JoinId
+	}
+	return ""
+}
+
+type GetJoinResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	JoinId         string                 `protobuf:"bytes,1,opt,name=join_id,json=joinId,proto3" json:"join_id,omitempty"`
+	State          JoinState              `protobuf:"varint,2,opt,name=state,proto3,enum=vrooli.vrooli_onboarding.v1.computers.JoinState" json:"state,omitempty"`
+	NodeId         string                 `protobuf:"bytes,3,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Detail         string                 `protobuf:"bytes,4,opt,name=detail,proto3" json:"detail,omitempty"`
+	Connected      bool                   `protobuf:"varint,5,opt,name=connected,proto3" json:"connected,omitempty"`
+	ExpiresAt      *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	Words          []string               `protobuf:"bytes,7,rep,name=words,proto3" json:"words,omitempty"`
+	KeyFingerprint string                 `protobuf:"bytes,8,opt,name=key_fingerprint,json=keyFingerprint,proto3" json:"key_fingerprint,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *GetJoinResponse) Reset() {
+	*x = GetJoinResponse{}
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetJoinResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetJoinResponse) ProtoMessage() {}
+
+func (x *GetJoinResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetJoinResponse.ProtoReflect.Descriptor instead.
+func (*GetJoinResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *GetJoinResponse) GetJoinId() string {
+	if x != nil {
+		return x.JoinId
+	}
+	return ""
+}
+
+func (x *GetJoinResponse) GetState() JoinState {
+	if x != nil {
+		return x.State
+	}
+	return JoinState_JOIN_STATE_UNSPECIFIED
+}
+
+func (x *GetJoinResponse) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *GetJoinResponse) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *GetJoinResponse) GetConnected() bool {
+	if x != nil {
+		return x.Connected
+	}
+	return false
+}
+
+func (x *GetJoinResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *GetJoinResponse) GetWords() []string {
+	if x != nil {
+		return x.Words
+	}
+	return nil
+}
+
+func (x *GetJoinResponse) GetKeyFingerprint() string {
+	if x != nil {
+		return x.KeyFingerprint
+	}
+	return ""
+}
+
+type CancelJoinRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	JoinId        string                 `protobuf:"bytes,1,opt,name=join_id,json=joinId,proto3" json:"join_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelJoinRequest) Reset() {
+	*x = CancelJoinRequest{}
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelJoinRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelJoinRequest) ProtoMessage() {}
+
+func (x *CancelJoinRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelJoinRequest.ProtoReflect.Descriptor instead.
+func (*CancelJoinRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *CancelJoinRequest) GetJoinId() string {
+	if x != nil {
+		return x.JoinId
+	}
+	return ""
+}
+
+type CancelJoinResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelJoinResponse) Reset() {
+	*x = CancelJoinResponse{}
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelJoinResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelJoinResponse) ProtoMessage() {}
+
+func (x *CancelJoinResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelJoinResponse.ProtoReflect.Descriptor instead.
+func (*CancelJoinResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{53}
+}
+
 type SetLevelRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Target        string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
@@ -3035,7 +3747,7 @@ type SetLevelRequest struct {
 
 func (x *SetLevelRequest) Reset() {
 	*x = SetLevelRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[45]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3047,7 +3759,7 @@ func (x *SetLevelRequest) String() string {
 func (*SetLevelRequest) ProtoMessage() {}
 
 func (x *SetLevelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[45]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3060,7 +3772,7 @@ func (x *SetLevelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetLevelRequest.ProtoReflect.Descriptor instead.
 func (*SetLevelRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{45}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *SetLevelRequest) GetTarget() string {
@@ -3085,7 +3797,7 @@ type SetLevelResponse struct {
 
 func (x *SetLevelResponse) Reset() {
 	*x = SetLevelResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[46]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3097,7 +3809,7 @@ func (x *SetLevelResponse) String() string {
 func (*SetLevelResponse) ProtoMessage() {}
 
 func (x *SetLevelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[46]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3110,7 +3822,7 @@ func (x *SetLevelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetLevelResponse.ProtoReflect.Descriptor instead.
 func (*SetLevelResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{46}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{55}
 }
 
 type AskForMoreRequest struct {
@@ -3123,7 +3835,7 @@ type AskForMoreRequest struct {
 
 func (x *AskForMoreRequest) Reset() {
 	*x = AskForMoreRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[47]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3135,7 +3847,7 @@ func (x *AskForMoreRequest) String() string {
 func (*AskForMoreRequest) ProtoMessage() {}
 
 func (x *AskForMoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[47]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3148,7 +3860,7 @@ func (x *AskForMoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskForMoreRequest.ProtoReflect.Descriptor instead.
 func (*AskForMoreRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{47}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *AskForMoreRequest) GetTarget() string {
@@ -3174,7 +3886,7 @@ type AskForMoreResponse struct {
 
 func (x *AskForMoreResponse) Reset() {
 	*x = AskForMoreResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[48]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3186,7 +3898,7 @@ func (x *AskForMoreResponse) String() string {
 func (*AskForMoreResponse) ProtoMessage() {}
 
 func (x *AskForMoreResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[48]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3199,7 +3911,7 @@ func (x *AskForMoreResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskForMoreResponse.ProtoReflect.Descriptor instead.
 func (*AskForMoreResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{48}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *AskForMoreResponse) GetAskId() string {
@@ -3219,7 +3931,7 @@ type RestartComputerRequest struct {
 
 func (x *RestartComputerRequest) Reset() {
 	*x = RestartComputerRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[49]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3231,7 +3943,7 @@ func (x *RestartComputerRequest) String() string {
 func (*RestartComputerRequest) ProtoMessage() {}
 
 func (x *RestartComputerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[49]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3244,7 +3956,7 @@ func (x *RestartComputerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartComputerRequest.ProtoReflect.Descriptor instead.
 func (*RestartComputerRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{49}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *RestartComputerRequest) GetTarget() string {
@@ -3269,7 +3981,7 @@ type RestartComputerResponse struct {
 
 func (x *RestartComputerResponse) Reset() {
 	*x = RestartComputerResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[50]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3281,7 +3993,7 @@ func (x *RestartComputerResponse) String() string {
 func (*RestartComputerResponse) ProtoMessage() {}
 
 func (x *RestartComputerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[50]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3294,7 +4006,7 @@ func (x *RestartComputerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartComputerResponse.ProtoReflect.Descriptor instead.
 func (*RestartComputerResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{50}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{59}
 }
 
 // Forgetting ends the connection. It deletes nothing on the other computer.
@@ -3308,7 +4020,7 @@ type ForgetComputerRequest struct {
 
 func (x *ForgetComputerRequest) Reset() {
 	*x = ForgetComputerRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[51]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3320,7 +4032,7 @@ func (x *ForgetComputerRequest) String() string {
 func (*ForgetComputerRequest) ProtoMessage() {}
 
 func (x *ForgetComputerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[51]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3333,7 +4045,7 @@ func (x *ForgetComputerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetComputerRequest.ProtoReflect.Descriptor instead.
 func (*ForgetComputerRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{51}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ForgetComputerRequest) GetTarget() string {
@@ -3358,7 +4070,7 @@ type ForgetComputerResponse struct {
 
 func (x *ForgetComputerResponse) Reset() {
 	*x = ForgetComputerResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[52]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3370,7 +4082,7 @@ func (x *ForgetComputerResponse) String() string {
 func (*ForgetComputerResponse) ProtoMessage() {}
 
 func (x *ForgetComputerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[52]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3383,7 +4095,7 @@ func (x *ForgetComputerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetComputerResponse.ProtoReflect.Descriptor instead.
 func (*ForgetComputerResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{52}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{61}
 }
 
 type PackKeysRequest struct {
@@ -3399,7 +4111,7 @@ type PackKeysRequest struct {
 
 func (x *PackKeysRequest) Reset() {
 	*x = PackKeysRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[53]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3411,7 +4123,7 @@ func (x *PackKeysRequest) String() string {
 func (*PackKeysRequest) ProtoMessage() {}
 
 func (x *PackKeysRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[53]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3424,7 +4136,7 @@ func (x *PackKeysRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PackKeysRequest.ProtoReflect.Descriptor instead.
 func (*PackKeysRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{53}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *PackKeysRequest) GetTarget() string {
@@ -3458,7 +4170,7 @@ type PackKeysResponse struct {
 
 func (x *PackKeysResponse) Reset() {
 	*x = PackKeysResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[54]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3470,7 +4182,7 @@ func (x *PackKeysResponse) String() string {
 func (*PackKeysResponse) ProtoMessage() {}
 
 func (x *PackKeysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[54]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3483,7 +4195,7 @@ func (x *PackKeysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PackKeysResponse.ProtoReflect.Descriptor instead.
 func (*PackKeysResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{54}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *PackKeysResponse) GetComputer() *library.Computer {
@@ -3510,7 +4222,7 @@ type KeptSizesRequest struct {
 
 func (x *KeptSizesRequest) Reset() {
 	*x = KeptSizesRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[55]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3522,7 +4234,7 @@ func (x *KeptSizesRequest) String() string {
 func (*KeptSizesRequest) ProtoMessage() {}
 
 func (x *KeptSizesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[55]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3535,7 +4247,7 @@ func (x *KeptSizesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeptSizesRequest.ProtoReflect.Descriptor instead.
 func (*KeptSizesRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{55}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *KeptSizesRequest) GetTarget() string {
@@ -3562,7 +4274,7 @@ type KeptSizesResponse struct {
 
 func (x *KeptSizesResponse) Reset() {
 	*x = KeptSizesResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[56]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3574,7 +4286,7 @@ func (x *KeptSizesResponse) String() string {
 func (*KeptSizesResponse) ProtoMessage() {}
 
 func (x *KeptSizesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[56]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3587,7 +4299,7 @@ func (x *KeptSizesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeptSizesResponse.ProtoReflect.Descriptor instead.
 func (*KeptSizesResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{56}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *KeptSizesResponse) GetComputer() *library.Computer {
@@ -3618,7 +4330,7 @@ type HandOverRequest struct {
 
 func (x *HandOverRequest) Reset() {
 	*x = HandOverRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[57]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3630,7 +4342,7 @@ func (x *HandOverRequest) String() string {
 func (*HandOverRequest) ProtoMessage() {}
 
 func (x *HandOverRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[57]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3643,7 +4355,7 @@ func (x *HandOverRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandOverRequest.ProtoReflect.Descriptor instead.
 func (*HandOverRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{57}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *HandOverRequest) GetTarget() string {
@@ -3686,7 +4398,7 @@ type HandOverResponse struct {
 
 func (x *HandOverResponse) Reset() {
 	*x = HandOverResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[58]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3698,7 +4410,7 @@ func (x *HandOverResponse) String() string {
 func (*HandOverResponse) ProtoMessage() {}
 
 func (x *HandOverResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[58]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3711,7 +4423,7 @@ func (x *HandOverResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HandOverResponse.ProtoReflect.Descriptor instead.
 func (*HandOverResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{58}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *HandOverResponse) GetComputer() *library.Computer {
@@ -3755,7 +4467,7 @@ type TakeInRequest struct {
 
 func (x *TakeInRequest) Reset() {
 	*x = TakeInRequest{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[59]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3767,7 +4479,7 @@ func (x *TakeInRequest) String() string {
 func (*TakeInRequest) ProtoMessage() {}
 
 func (x *TakeInRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[59]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3780,7 +4492,7 @@ func (x *TakeInRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeInRequest.ProtoReflect.Descriptor instead.
 func (*TakeInRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{59}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *TakeInRequest) GetTarget() string {
@@ -3827,7 +4539,7 @@ type TakeInResponse struct {
 
 func (x *TakeInResponse) Reset() {
 	*x = TakeInResponse{}
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[60]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3839,7 +4551,7 @@ func (x *TakeInResponse) String() string {
 func (*TakeInResponse) ProtoMessage() {}
 
 func (x *TakeInResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[60]
+	mi := &file_vrooli_onboarding_v1_computers_computers_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3852,7 +4564,7 @@ func (x *TakeInResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeInResponse.ProtoReflect.Descriptor instead.
 func (*TakeInResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{60}
+	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *TakeInResponse) GetComputer() *library.Computer {
@@ -3956,8 +4668,24 @@ const file_vrooli_onboarding_v1_computers_computers_proto_rawDesc = "" +
 	"\x05Phone\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12<\n" +
 	"\flast_used_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"lastUsedAt\"\x15\n" +
-	"\x13CreateInviteRequest\"\xc3\x02\n" +
+	"lastUsedAt\"-\n" +
+	"\x13CreateInviteRequest\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\"\xfe\x02\n" +
+	"\x0eJoinInvitation\x12*\n" +
+	"\x11control_plane_url\x18\x01 \x01(\tR\x0fcontrolPlaneUrl\x122\n" +
+	"\x15controller_public_key\x18\x02 \x01(\tR\x13controllerPublicKey\x12'\n" +
+	"\x0frelease_version\x18\x03 \x01(\tR\x0ereleaseVersion\x12(\n" +
+	"\x10install_base_url\x18\x04 \x01(\tR\x0einstallBaseUrl\x12\x18\n" +
+	"\aprofile\x18\x05 \x01(\tR\aprofile\x12\x14\n" +
+	"\x05limit\x18\x06 \x01(\tR\x05limit\x12\x16\n" +
+	"\x06scopes\x18\a \x03(\tR\x06scopes\x12\x1e\n" +
+	"\n" +
+	"components\x18\b \x03(\tR\n" +
+	"components\x12\x16\n" +
+	"\x06target\x18\t \x01(\tR\x06target\x129\n" +
+	"\n" +
+	"expires_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x9a\x03\n" +
 	"\x14CreateInviteResponse\x12\x18\n" +
 	"\acommand\x18\x01 \x01(\tR\acommand\x129\n" +
 	"\n" +
@@ -3967,7 +4695,10 @@ const file_vrooli_onboarding_v1_computers_computers_proto_rawDesc = "" +
 	"\x11control_plane_url\x18\x05 \x01(\tR\x0fcontrolPlaneUrl\x12\x18\n" +
 	"\aprofile\x18\x06 \x01(\tR\aprofile\x12\x14\n" +
 	"\x05limit\x18\a \x01(\tR\x05limit\x12(\n" +
-	"\x10install_base_url\x18\b \x01(\tR\x0einstallBaseUrl\"\xb5\x01\n" +
+	"\x10install_base_url\x18\b \x01(\tR\x0einstallBaseUrl\x12U\n" +
+	"\n" +
+	"invitation\x18\t \x01(\v25.vrooli.vrooli_onboarding.v1.computers.JoinInvitationR\n" +
+	"invitation\"\xb5\x01\n" +
 	"\x05Knock\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x0e\n" +
@@ -4066,7 +4797,53 @@ const file_vrooli_onboarding_v1_computers_computers_proto_rawDesc = "" +
 	"\x06ask_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x05askId\"\x9b\x01\n" +
 	"\x0eGetAskResponse\x12E\n" +
 	"\x05state\x18\x01 \x01(\x0e2/.vrooli.vrooli_onboarding.v1.computers.AskStateR\x05state\x12B\n" +
-	"\x05level\x18\x02 \x01(\x0e2,.vrooli.vrooli_onboarding.v1.computers.LevelR\x05level\"\x82\x01\n" +
+	"\x05level\x18\x02 \x01(\x0e2,.vrooli.vrooli_onboarding.v1.computers.LevelR\x05level\"r\n" +
+	"\x11ReviewJoinRequest\x12]\n" +
+	"\n" +
+	"invitation\x18\x01 \x01(\v25.vrooli.vrooli_onboarding.v1.computers.JoinInvitationB\x06\xbaH\x03\xc8\x01\x01R\n" +
+	"invitation\"\xf1\x02\n" +
+	"\x12ReviewJoinResponse\x12\x14\n" +
+	"\x05ready\x18\x01 \x01(\bR\x05ready\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x16\n" +
+	"\x06target\x18\x03 \x01(\tR\x06target\x12'\n" +
+	"\x0frelease_version\x18\x04 \x01(\tR\x0ereleaseVersion\x12+\n" +
+	"\x11already_connected\x18\x05 \x01(\bR\x10alreadyConnected\x12-\n" +
+	"\x12controller_matches\x18\x06 \x01(\bR\x11controllerMatches\x12\x1e\n" +
+	"\n" +
+	"components\x18\a \x03(\tR\n" +
+	"components\x125\n" +
+	"\x16controller_fingerprint\x18\b \x01(\tR\x15controllerFingerprint\x129\n" +
+	"\n" +
+	"expires_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"q\n" +
+	"\x10StartJoinRequest\x12]\n" +
+	"\n" +
+	"invitation\x18\x01 \x01(\v25.vrooli.vrooli_onboarding.v1.computers.JoinInvitationB\x06\xbaH\x03\xc8\x01\x01R\n" +
+	"invitation\"\xc1\x02\n" +
+	"\x11StartJoinResponse\x12\x17\n" +
+	"\ajoin_id\x18\x01 \x01(\tR\x06joinId\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x02 \x01(\tR\trequestId\x12\x14\n" +
+	"\x05words\x18\x03 \x03(\tR\x05words\x12'\n" +
+	"\x0fkey_fingerprint\x18\x04 \x01(\tR\x0ekeyFingerprint\x129\n" +
+	"\n" +
+	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x122\n" +
+	"\x15controller_public_key\x18\x06 \x01(\tR\x13controllerPublicKey\x12F\n" +
+	"\x05state\x18\a \x01(\x0e20.vrooli.vrooli_onboarding.v1.computers.JoinStateR\x05state\"2\n" +
+	"\x0eGetJoinRequest\x12 \n" +
+	"\ajoin_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06joinId\"\xbb\x02\n" +
+	"\x0fGetJoinResponse\x12\x17\n" +
+	"\ajoin_id\x18\x01 \x01(\tR\x06joinId\x12F\n" +
+	"\x05state\x18\x02 \x01(\x0e20.vrooli.vrooli_onboarding.v1.computers.JoinStateR\x05state\x12\x17\n" +
+	"\anode_id\x18\x03 \x01(\tR\x06nodeId\x12\x16\n" +
+	"\x06detail\x18\x04 \x01(\tR\x06detail\x12\x1c\n" +
+	"\tconnected\x18\x05 \x01(\bR\tconnected\x129\n" +
+	"\n" +
+	"expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x14\n" +
+	"\x05words\x18\a \x03(\tR\x05words\x12'\n" +
+	"\x0fkey_fingerprint\x18\b \x01(\tR\x0ekeyFingerprint\"5\n" +
+	"\x11CancelJoinRequest\x12 \n" +
+	"\ajoin_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06joinId\"\x14\n" +
+	"\x12CancelJoinResponse\"\x82\x01\n" +
 	"\x0fSetLevelRequest\x12\x1f\n" +
 	"\x06target\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06target\x12N\n" +
 	"\x05level\x18\x02 \x01(\x0e2,.vrooli.vrooli_onboarding.v1.computers.LevelB\n" +
@@ -4149,7 +4926,15 @@ const file_vrooli_onboarding_v1_computers_computers_proto_rawDesc = "" +
 	"\x11ASK_STATE_WAITING\x10\x01\x12\x11\n" +
 	"\rASK_STATE_YES\x10\x02\x12\x10\n" +
 	"\fASK_STATE_NO\x10\x03\x12\x15\n" +
-	"\x11ASK_STATE_EXPIRED\x10\x042\xf0\x17\n" +
+	"\x11ASK_STATE_EXPIRED\x10\x04*\xb9\x01\n" +
+	"\tJoinState\x12\x1a\n" +
+	"\x16JOIN_STATE_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12JOIN_STATE_WAITING\x10\x01\x12\x17\n" +
+	"\x13JOIN_STATE_APPROVED\x10\x02\x12\x16\n" +
+	"\x12JOIN_STATE_REFUSED\x10\x03\x12\x16\n" +
+	"\x12JOIN_STATE_EXPIRED\x10\x04\x12\x15\n" +
+	"\x11JOIN_STATE_FAILED\x10\x05\x12\x18\n" +
+	"\x14JOIN_STATE_CANCELLED\x10\x062\xf2\x1b\n" +
 	"\x10ComputersService\x12\x8a\x01\n" +
 	"\rListComputers\x12;.vrooli.vrooli_onboarding.v1.computers.ListComputersRequest\x1a<.vrooli.vrooli_onboarding.v1.computers.ListComputersResponse\x12\x87\x01\n" +
 	"\fCreateInvite\x12:.vrooli.vrooli_onboarding.v1.computers.CreateInviteRequest\x1a;.vrooli.vrooli_onboarding.v1.computers.CreateInviteResponse\x12\x81\x01\n" +
@@ -4167,6 +4952,12 @@ const file_vrooli_onboarding_v1_computers_computers_proto_rawDesc = "" +
 	"ListNearby\x128.vrooli.vrooli_onboarding.v1.computers.ListNearbyRequest\x1a9.vrooli.vrooli_onboarding.v1.computers.ListNearbyResponse\x12~\n" +
 	"\tAskToJoin\x127.vrooli.vrooli_onboarding.v1.computers.AskToJoinRequest\x1a8.vrooli.vrooli_onboarding.v1.computers.AskToJoinResponse\x12u\n" +
 	"\x06GetAsk\x124.vrooli.vrooli_onboarding.v1.computers.GetAskRequest\x1a5.vrooli.vrooli_onboarding.v1.computers.GetAskResponse\x12\x81\x01\n" +
+	"\n" +
+	"ReviewJoin\x128.vrooli.vrooli_onboarding.v1.computers.ReviewJoinRequest\x1a9.vrooli.vrooli_onboarding.v1.computers.ReviewJoinResponse\x12~\n" +
+	"\tStartJoin\x127.vrooli.vrooli_onboarding.v1.computers.StartJoinRequest\x1a8.vrooli.vrooli_onboarding.v1.computers.StartJoinResponse\x12x\n" +
+	"\aGetJoin\x125.vrooli.vrooli_onboarding.v1.computers.GetJoinRequest\x1a6.vrooli.vrooli_onboarding.v1.computers.GetJoinResponse\x12\x81\x01\n" +
+	"\n" +
+	"CancelJoin\x128.vrooli.vrooli_onboarding.v1.computers.CancelJoinRequest\x1a9.vrooli.vrooli_onboarding.v1.computers.CancelJoinResponse\x12\x81\x01\n" +
 	"\n" +
 	"AskForMore\x128.vrooli.vrooli_onboarding.v1.computers.AskForMoreRequest\x1a9.vrooli.vrooli_onboarding.v1.computers.AskForMoreResponse\x12{\n" +
 	"\bSetLevel\x126.vrooli.vrooli_onboarding.v1.computers.SetLevelRequest\x1a7.vrooli.vrooli_onboarding.v1.computers.SetLevelResponse\x12\x90\x01\n" +
@@ -4196,177 +4987,204 @@ func file_vrooli_onboarding_v1_computers_computers_proto_rawDescGZIP() []byte {
 	return file_vrooli_onboarding_v1_computers_computers_proto_rawDescData
 }
 
-var file_vrooli_onboarding_v1_computers_computers_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_vrooli_onboarding_v1_computers_computers_proto_msgTypes = make([]protoimpl.MessageInfo, 62)
+var file_vrooli_onboarding_v1_computers_computers_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_vrooli_onboarding_v1_computers_computers_proto_msgTypes = make([]protoimpl.MessageInfo, 71)
 var file_vrooli_onboarding_v1_computers_computers_proto_goTypes = []any{
 	(BringState)(0),                 // 0: vrooli.vrooli_onboarding.v1.computers.BringState
 	(Presence)(0),                   // 1: vrooli.vrooli_onboarding.v1.computers.Presence
 	(Level)(0),                      // 2: vrooli.vrooli_onboarding.v1.computers.Level
 	(JoinUse)(0),                    // 3: vrooli.vrooli_onboarding.v1.computers.JoinUse
 	(AskState)(0),                   // 4: vrooli.vrooli_onboarding.v1.computers.AskState
-	(*BringApp)(nil),                // 5: vrooli.vrooli_onboarding.v1.computers.BringApp
-	(*PlanBringRequest)(nil),        // 6: vrooli.vrooli_onboarding.v1.computers.PlanBringRequest
-	(*PlanBringResponse)(nil),       // 7: vrooli.vrooli_onboarding.v1.computers.PlanBringResponse
-	(*StartBringRequest)(nil),       // 8: vrooli.vrooli_onboarding.v1.computers.StartBringRequest
-	(*StartBringResponse)(nil),      // 9: vrooli.vrooli_onboarding.v1.computers.StartBringResponse
-	(*GetBringRequest)(nil),         // 10: vrooli.vrooli_onboarding.v1.computers.GetBringRequest
-	(*GetBringResponse)(nil),        // 11: vrooli.vrooli_onboarding.v1.computers.GetBringResponse
-	(*StopBringRequest)(nil),        // 12: vrooli.vrooli_onboarding.v1.computers.StopBringRequest
-	(*StopBringResponse)(nil),       // 13: vrooli.vrooli_onboarding.v1.computers.StopBringResponse
-	(*ContinueBringRequest)(nil),    // 14: vrooli.vrooli_onboarding.v1.computers.ContinueBringRequest
-	(*ContinueBringResponse)(nil),   // 15: vrooli.vrooli_onboarding.v1.computers.ContinueBringResponse
-	(*Rental)(nil),                  // 16: vrooli.vrooli_onboarding.v1.computers.Rental
-	(*ComputerCard)(nil),            // 17: vrooli.vrooli_onboarding.v1.computers.ComputerCard
-	(*ListComputersRequest)(nil),    // 18: vrooli.vrooli_onboarding.v1.computers.ListComputersRequest
-	(*ListComputersResponse)(nil),   // 19: vrooli.vrooli_onboarding.v1.computers.ListComputersResponse
-	(*Phone)(nil),                   // 20: vrooli.vrooli_onboarding.v1.computers.Phone
-	(*CreateInviteRequest)(nil),     // 21: vrooli.vrooli_onboarding.v1.computers.CreateInviteRequest
-	(*CreateInviteResponse)(nil),    // 22: vrooli.vrooli_onboarding.v1.computers.CreateInviteResponse
-	(*Knock)(nil),                   // 23: vrooli.vrooli_onboarding.v1.computers.Knock
-	(*ListKnocksRequest)(nil),       // 24: vrooli.vrooli_onboarding.v1.computers.ListKnocksRequest
-	(*ListKnocksResponse)(nil),      // 25: vrooli.vrooli_onboarding.v1.computers.ListKnocksResponse
-	(*AnswerKnockRequest)(nil),      // 26: vrooli.vrooli_onboarding.v1.computers.AnswerKnockRequest
-	(*AnswerKnockResponse)(nil),     // 27: vrooli.vrooli_onboarding.v1.computers.AnswerKnockResponse
-	(*Waiting)(nil),                 // 28: vrooli.vrooli_onboarding.v1.computers.Waiting
-	(*ListWaitingRequest)(nil),      // 29: vrooli.vrooli_onboarding.v1.computers.ListWaitingRequest
-	(*ListWaitingResponse)(nil),     // 30: vrooli.vrooli_onboarding.v1.computers.ListWaitingResponse
-	(*QueueChangeRequest)(nil),      // 31: vrooli.vrooli_onboarding.v1.computers.QueueChangeRequest
-	(*QueueChangeResponse)(nil),     // 32: vrooli.vrooli_onboarding.v1.computers.QueueChangeResponse
-	(*CancelWaitingRequest)(nil),    // 33: vrooli.vrooli_onboarding.v1.computers.CancelWaitingRequest
-	(*CancelWaitingResponse)(nil),   // 34: vrooli.vrooli_onboarding.v1.computers.CancelWaitingResponse
-	(*PlanMoveRequest)(nil),         // 35: vrooli.vrooli_onboarding.v1.computers.PlanMoveRequest
-	(*PlanMoveResponse)(nil),        // 36: vrooli.vrooli_onboarding.v1.computers.PlanMoveResponse
-	(*StartMoveRequest)(nil),        // 37: vrooli.vrooli_onboarding.v1.computers.StartMoveRequest
-	(*StartMoveResponse)(nil),       // 38: vrooli.vrooli_onboarding.v1.computers.StartMoveResponse
-	(*GetMoveRequest)(nil),          // 39: vrooli.vrooli_onboarding.v1.computers.GetMoveRequest
-	(*GetMoveResponse)(nil),         // 40: vrooli.vrooli_onboarding.v1.computers.GetMoveResponse
-	(*GiveBackRequest)(nil),         // 41: vrooli.vrooli_onboarding.v1.computers.GiveBackRequest
-	(*GiveBackResponse)(nil),        // 42: vrooli.vrooli_onboarding.v1.computers.GiveBackResponse
-	(*Nearby)(nil),                  // 43: vrooli.vrooli_onboarding.v1.computers.Nearby
-	(*ListNearbyRequest)(nil),       // 44: vrooli.vrooli_onboarding.v1.computers.ListNearbyRequest
-	(*ListNearbyResponse)(nil),      // 45: vrooli.vrooli_onboarding.v1.computers.ListNearbyResponse
-	(*AskToJoinRequest)(nil),        // 46: vrooli.vrooli_onboarding.v1.computers.AskToJoinRequest
-	(*AskToJoinResponse)(nil),       // 47: vrooli.vrooli_onboarding.v1.computers.AskToJoinResponse
-	(*GetAskRequest)(nil),           // 48: vrooli.vrooli_onboarding.v1.computers.GetAskRequest
-	(*GetAskResponse)(nil),          // 49: vrooli.vrooli_onboarding.v1.computers.GetAskResponse
-	(*SetLevelRequest)(nil),         // 50: vrooli.vrooli_onboarding.v1.computers.SetLevelRequest
-	(*SetLevelResponse)(nil),        // 51: vrooli.vrooli_onboarding.v1.computers.SetLevelResponse
-	(*AskForMoreRequest)(nil),       // 52: vrooli.vrooli_onboarding.v1.computers.AskForMoreRequest
-	(*AskForMoreResponse)(nil),      // 53: vrooli.vrooli_onboarding.v1.computers.AskForMoreResponse
-	(*RestartComputerRequest)(nil),  // 54: vrooli.vrooli_onboarding.v1.computers.RestartComputerRequest
-	(*RestartComputerResponse)(nil), // 55: vrooli.vrooli_onboarding.v1.computers.RestartComputerResponse
-	(*ForgetComputerRequest)(nil),   // 56: vrooli.vrooli_onboarding.v1.computers.ForgetComputerRequest
-	(*ForgetComputerResponse)(nil),  // 57: vrooli.vrooli_onboarding.v1.computers.ForgetComputerResponse
-	(*PackKeysRequest)(nil),         // 58: vrooli.vrooli_onboarding.v1.computers.PackKeysRequest
-	(*PackKeysResponse)(nil),        // 59: vrooli.vrooli_onboarding.v1.computers.PackKeysResponse
-	(*KeptSizesRequest)(nil),        // 60: vrooli.vrooli_onboarding.v1.computers.KeptSizesRequest
-	(*KeptSizesResponse)(nil),       // 61: vrooli.vrooli_onboarding.v1.computers.KeptSizesResponse
-	(*HandOverRequest)(nil),         // 62: vrooli.vrooli_onboarding.v1.computers.HandOverRequest
-	(*HandOverResponse)(nil),        // 63: vrooli.vrooli_onboarding.v1.computers.HandOverResponse
-	(*TakeInRequest)(nil),           // 64: vrooli.vrooli_onboarding.v1.computers.TakeInRequest
-	(*TakeInResponse)(nil),          // 65: vrooli.vrooli_onboarding.v1.computers.TakeInResponse
-	nil,                             // 66: vrooli.vrooli_onboarding.v1.computers.KeptSizesResponse.BytesEntry
-	(*timestamppb.Timestamp)(nil),   // 67: google.protobuf.Timestamp
-	(*house.World)(nil),             // 68: vrooli.vrooli_onboarding.v1.house.World
-	(*library.Wish)(nil),            // 69: vrooli.vrooli_onboarding.v1.library.Wish
-	(*library.Step)(nil),            // 70: vrooli.vrooli_onboarding.v1.library.Step
-	(*library.Computer)(nil),        // 71: vrooli.vrooli_onboarding.v1.library.Computer
+	(JoinState)(0),                  // 5: vrooli.vrooli_onboarding.v1.computers.JoinState
+	(*BringApp)(nil),                // 6: vrooli.vrooli_onboarding.v1.computers.BringApp
+	(*PlanBringRequest)(nil),        // 7: vrooli.vrooli_onboarding.v1.computers.PlanBringRequest
+	(*PlanBringResponse)(nil),       // 8: vrooli.vrooli_onboarding.v1.computers.PlanBringResponse
+	(*StartBringRequest)(nil),       // 9: vrooli.vrooli_onboarding.v1.computers.StartBringRequest
+	(*StartBringResponse)(nil),      // 10: vrooli.vrooli_onboarding.v1.computers.StartBringResponse
+	(*GetBringRequest)(nil),         // 11: vrooli.vrooli_onboarding.v1.computers.GetBringRequest
+	(*GetBringResponse)(nil),        // 12: vrooli.vrooli_onboarding.v1.computers.GetBringResponse
+	(*StopBringRequest)(nil),        // 13: vrooli.vrooli_onboarding.v1.computers.StopBringRequest
+	(*StopBringResponse)(nil),       // 14: vrooli.vrooli_onboarding.v1.computers.StopBringResponse
+	(*ContinueBringRequest)(nil),    // 15: vrooli.vrooli_onboarding.v1.computers.ContinueBringRequest
+	(*ContinueBringResponse)(nil),   // 16: vrooli.vrooli_onboarding.v1.computers.ContinueBringResponse
+	(*Rental)(nil),                  // 17: vrooli.vrooli_onboarding.v1.computers.Rental
+	(*ComputerCard)(nil),            // 18: vrooli.vrooli_onboarding.v1.computers.ComputerCard
+	(*ListComputersRequest)(nil),    // 19: vrooli.vrooli_onboarding.v1.computers.ListComputersRequest
+	(*ListComputersResponse)(nil),   // 20: vrooli.vrooli_onboarding.v1.computers.ListComputersResponse
+	(*Phone)(nil),                   // 21: vrooli.vrooli_onboarding.v1.computers.Phone
+	(*CreateInviteRequest)(nil),     // 22: vrooli.vrooli_onboarding.v1.computers.CreateInviteRequest
+	(*JoinInvitation)(nil),          // 23: vrooli.vrooli_onboarding.v1.computers.JoinInvitation
+	(*CreateInviteResponse)(nil),    // 24: vrooli.vrooli_onboarding.v1.computers.CreateInviteResponse
+	(*Knock)(nil),                   // 25: vrooli.vrooli_onboarding.v1.computers.Knock
+	(*ListKnocksRequest)(nil),       // 26: vrooli.vrooli_onboarding.v1.computers.ListKnocksRequest
+	(*ListKnocksResponse)(nil),      // 27: vrooli.vrooli_onboarding.v1.computers.ListKnocksResponse
+	(*AnswerKnockRequest)(nil),      // 28: vrooli.vrooli_onboarding.v1.computers.AnswerKnockRequest
+	(*AnswerKnockResponse)(nil),     // 29: vrooli.vrooli_onboarding.v1.computers.AnswerKnockResponse
+	(*Waiting)(nil),                 // 30: vrooli.vrooli_onboarding.v1.computers.Waiting
+	(*ListWaitingRequest)(nil),      // 31: vrooli.vrooli_onboarding.v1.computers.ListWaitingRequest
+	(*ListWaitingResponse)(nil),     // 32: vrooli.vrooli_onboarding.v1.computers.ListWaitingResponse
+	(*QueueChangeRequest)(nil),      // 33: vrooli.vrooli_onboarding.v1.computers.QueueChangeRequest
+	(*QueueChangeResponse)(nil),     // 34: vrooli.vrooli_onboarding.v1.computers.QueueChangeResponse
+	(*CancelWaitingRequest)(nil),    // 35: vrooli.vrooli_onboarding.v1.computers.CancelWaitingRequest
+	(*CancelWaitingResponse)(nil),   // 36: vrooli.vrooli_onboarding.v1.computers.CancelWaitingResponse
+	(*PlanMoveRequest)(nil),         // 37: vrooli.vrooli_onboarding.v1.computers.PlanMoveRequest
+	(*PlanMoveResponse)(nil),        // 38: vrooli.vrooli_onboarding.v1.computers.PlanMoveResponse
+	(*StartMoveRequest)(nil),        // 39: vrooli.vrooli_onboarding.v1.computers.StartMoveRequest
+	(*StartMoveResponse)(nil),       // 40: vrooli.vrooli_onboarding.v1.computers.StartMoveResponse
+	(*GetMoveRequest)(nil),          // 41: vrooli.vrooli_onboarding.v1.computers.GetMoveRequest
+	(*GetMoveResponse)(nil),         // 42: vrooli.vrooli_onboarding.v1.computers.GetMoveResponse
+	(*GiveBackRequest)(nil),         // 43: vrooli.vrooli_onboarding.v1.computers.GiveBackRequest
+	(*GiveBackResponse)(nil),        // 44: vrooli.vrooli_onboarding.v1.computers.GiveBackResponse
+	(*Nearby)(nil),                  // 45: vrooli.vrooli_onboarding.v1.computers.Nearby
+	(*ListNearbyRequest)(nil),       // 46: vrooli.vrooli_onboarding.v1.computers.ListNearbyRequest
+	(*ListNearbyResponse)(nil),      // 47: vrooli.vrooli_onboarding.v1.computers.ListNearbyResponse
+	(*AskToJoinRequest)(nil),        // 48: vrooli.vrooli_onboarding.v1.computers.AskToJoinRequest
+	(*AskToJoinResponse)(nil),       // 49: vrooli.vrooli_onboarding.v1.computers.AskToJoinResponse
+	(*GetAskRequest)(nil),           // 50: vrooli.vrooli_onboarding.v1.computers.GetAskRequest
+	(*GetAskResponse)(nil),          // 51: vrooli.vrooli_onboarding.v1.computers.GetAskResponse
+	(*ReviewJoinRequest)(nil),       // 52: vrooli.vrooli_onboarding.v1.computers.ReviewJoinRequest
+	(*ReviewJoinResponse)(nil),      // 53: vrooli.vrooli_onboarding.v1.computers.ReviewJoinResponse
+	(*StartJoinRequest)(nil),        // 54: vrooli.vrooli_onboarding.v1.computers.StartJoinRequest
+	(*StartJoinResponse)(nil),       // 55: vrooli.vrooli_onboarding.v1.computers.StartJoinResponse
+	(*GetJoinRequest)(nil),          // 56: vrooli.vrooli_onboarding.v1.computers.GetJoinRequest
+	(*GetJoinResponse)(nil),         // 57: vrooli.vrooli_onboarding.v1.computers.GetJoinResponse
+	(*CancelJoinRequest)(nil),       // 58: vrooli.vrooli_onboarding.v1.computers.CancelJoinRequest
+	(*CancelJoinResponse)(nil),      // 59: vrooli.vrooli_onboarding.v1.computers.CancelJoinResponse
+	(*SetLevelRequest)(nil),         // 60: vrooli.vrooli_onboarding.v1.computers.SetLevelRequest
+	(*SetLevelResponse)(nil),        // 61: vrooli.vrooli_onboarding.v1.computers.SetLevelResponse
+	(*AskForMoreRequest)(nil),       // 62: vrooli.vrooli_onboarding.v1.computers.AskForMoreRequest
+	(*AskForMoreResponse)(nil),      // 63: vrooli.vrooli_onboarding.v1.computers.AskForMoreResponse
+	(*RestartComputerRequest)(nil),  // 64: vrooli.vrooli_onboarding.v1.computers.RestartComputerRequest
+	(*RestartComputerResponse)(nil), // 65: vrooli.vrooli_onboarding.v1.computers.RestartComputerResponse
+	(*ForgetComputerRequest)(nil),   // 66: vrooli.vrooli_onboarding.v1.computers.ForgetComputerRequest
+	(*ForgetComputerResponse)(nil),  // 67: vrooli.vrooli_onboarding.v1.computers.ForgetComputerResponse
+	(*PackKeysRequest)(nil),         // 68: vrooli.vrooli_onboarding.v1.computers.PackKeysRequest
+	(*PackKeysResponse)(nil),        // 69: vrooli.vrooli_onboarding.v1.computers.PackKeysResponse
+	(*KeptSizesRequest)(nil),        // 70: vrooli.vrooli_onboarding.v1.computers.KeptSizesRequest
+	(*KeptSizesResponse)(nil),       // 71: vrooli.vrooli_onboarding.v1.computers.KeptSizesResponse
+	(*HandOverRequest)(nil),         // 72: vrooli.vrooli_onboarding.v1.computers.HandOverRequest
+	(*HandOverResponse)(nil),        // 73: vrooli.vrooli_onboarding.v1.computers.HandOverResponse
+	(*TakeInRequest)(nil),           // 74: vrooli.vrooli_onboarding.v1.computers.TakeInRequest
+	(*TakeInResponse)(nil),          // 75: vrooli.vrooli_onboarding.v1.computers.TakeInResponse
+	nil,                             // 76: vrooli.vrooli_onboarding.v1.computers.KeptSizesResponse.BytesEntry
+	(*timestamppb.Timestamp)(nil),   // 77: google.protobuf.Timestamp
+	(*house.World)(nil),             // 78: vrooli.vrooli_onboarding.v1.house.World
+	(*library.Wish)(nil),            // 79: vrooli.vrooli_onboarding.v1.library.Wish
+	(*library.Step)(nil),            // 80: vrooli.vrooli_onboarding.v1.library.Step
+	(*library.Computer)(nil),        // 81: vrooli.vrooli_onboarding.v1.library.Computer
 }
 var file_vrooli_onboarding_v1_computers_computers_proto_depIdxs = []int32{
 	0,  // 0: vrooli.vrooli_onboarding.v1.computers.BringApp.state:type_name -> vrooli.vrooli_onboarding.v1.computers.BringState
-	5,  // 1: vrooli.vrooli_onboarding.v1.computers.PlanBringResponse.apps:type_name -> vrooli.vrooli_onboarding.v1.computers.BringApp
-	5,  // 2: vrooli.vrooli_onboarding.v1.computers.GetBringResponse.apps:type_name -> vrooli.vrooli_onboarding.v1.computers.BringApp
-	67, // 3: vrooli.vrooli_onboarding.v1.computers.Rental.switches_off_at:type_name -> google.protobuf.Timestamp
+	6,  // 1: vrooli.vrooli_onboarding.v1.computers.PlanBringResponse.apps:type_name -> vrooli.vrooli_onboarding.v1.computers.BringApp
+	6,  // 2: vrooli.vrooli_onboarding.v1.computers.GetBringResponse.apps:type_name -> vrooli.vrooli_onboarding.v1.computers.BringApp
+	77, // 3: vrooli.vrooli_onboarding.v1.computers.Rental.switches_off_at:type_name -> google.protobuf.Timestamp
 	1,  // 4: vrooli.vrooli_onboarding.v1.computers.ComputerCard.presence:type_name -> vrooli.vrooli_onboarding.v1.computers.Presence
-	67, // 5: vrooli.vrooli_onboarding.v1.computers.ComputerCard.last_heard_at:type_name -> google.protobuf.Timestamp
+	77, // 5: vrooli.vrooli_onboarding.v1.computers.ComputerCard.last_heard_at:type_name -> google.protobuf.Timestamp
 	2,  // 6: vrooli.vrooli_onboarding.v1.computers.ComputerCard.level:type_name -> vrooli.vrooli_onboarding.v1.computers.Level
-	68, // 7: vrooli.vrooli_onboarding.v1.computers.ComputerCard.world:type_name -> vrooli.vrooli_onboarding.v1.house.World
-	16, // 8: vrooli.vrooli_onboarding.v1.computers.ComputerCard.rental:type_name -> vrooli.vrooli_onboarding.v1.computers.Rental
-	17, // 9: vrooli.vrooli_onboarding.v1.computers.ListComputersResponse.computers:type_name -> vrooli.vrooli_onboarding.v1.computers.ComputerCard
-	20, // 10: vrooli.vrooli_onboarding.v1.computers.ListComputersResponse.phones:type_name -> vrooli.vrooli_onboarding.v1.computers.Phone
-	67, // 11: vrooli.vrooli_onboarding.v1.computers.Phone.last_used_at:type_name -> google.protobuf.Timestamp
-	67, // 12: vrooli.vrooli_onboarding.v1.computers.CreateInviteResponse.expires_at:type_name -> google.protobuf.Timestamp
-	67, // 13: vrooli.vrooli_onboarding.v1.computers.Knock.expires_at:type_name -> google.protobuf.Timestamp
-	23, // 14: vrooli.vrooli_onboarding.v1.computers.ListKnocksResponse.knocks:type_name -> vrooli.vrooli_onboarding.v1.computers.Knock
-	2,  // 15: vrooli.vrooli_onboarding.v1.computers.AnswerKnockRequest.level:type_name -> vrooli.vrooli_onboarding.v1.computers.Level
-	67, // 16: vrooli.vrooli_onboarding.v1.computers.Waiting.queued_at:type_name -> google.protobuf.Timestamp
-	67, // 17: vrooli.vrooli_onboarding.v1.computers.Waiting.dropped_at:type_name -> google.protobuf.Timestamp
-	28, // 18: vrooli.vrooli_onboarding.v1.computers.ListWaitingResponse.waiting:type_name -> vrooli.vrooli_onboarding.v1.computers.Waiting
-	69, // 19: vrooli.vrooli_onboarding.v1.computers.QueueChangeRequest.wishes:type_name -> vrooli.vrooli_onboarding.v1.library.Wish
-	28, // 20: vrooli.vrooli_onboarding.v1.computers.QueueChangeResponse.waiting:type_name -> vrooli.vrooli_onboarding.v1.computers.Waiting
-	70, // 21: vrooli.vrooli_onboarding.v1.computers.GetMoveResponse.steps:type_name -> vrooli.vrooli_onboarding.v1.library.Step
-	67, // 22: vrooli.vrooli_onboarding.v1.computers.GiveBackResponse.gone_at:type_name -> google.protobuf.Timestamp
-	43, // 23: vrooli.vrooli_onboarding.v1.computers.ListNearbyResponse.nearby:type_name -> vrooli.vrooli_onboarding.v1.computers.Nearby
-	3,  // 24: vrooli.vrooli_onboarding.v1.computers.AskToJoinRequest.use:type_name -> vrooli.vrooli_onboarding.v1.computers.JoinUse
-	67, // 25: vrooli.vrooli_onboarding.v1.computers.AskToJoinResponse.expires_at:type_name -> google.protobuf.Timestamp
-	4,  // 26: vrooli.vrooli_onboarding.v1.computers.GetAskResponse.state:type_name -> vrooli.vrooli_onboarding.v1.computers.AskState
-	2,  // 27: vrooli.vrooli_onboarding.v1.computers.GetAskResponse.level:type_name -> vrooli.vrooli_onboarding.v1.computers.Level
-	2,  // 28: vrooli.vrooli_onboarding.v1.computers.SetLevelRequest.level:type_name -> vrooli.vrooli_onboarding.v1.computers.Level
-	2,  // 29: vrooli.vrooli_onboarding.v1.computers.AskForMoreRequest.level:type_name -> vrooli.vrooli_onboarding.v1.computers.Level
-	71, // 30: vrooli.vrooli_onboarding.v1.computers.PackKeysResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	71, // 31: vrooli.vrooli_onboarding.v1.computers.KeptSizesResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	66, // 32: vrooli.vrooli_onboarding.v1.computers.KeptSizesResponse.bytes:type_name -> vrooli.vrooli_onboarding.v1.computers.KeptSizesResponse.BytesEntry
-	71, // 33: vrooli.vrooli_onboarding.v1.computers.HandOverResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	71, // 34: vrooli.vrooli_onboarding.v1.computers.TakeInResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	18, // 35: vrooli.vrooli_onboarding.v1.computers.ComputersService.ListComputers:input_type -> vrooli.vrooli_onboarding.v1.computers.ListComputersRequest
-	21, // 36: vrooli.vrooli_onboarding.v1.computers.ComputersService.CreateInvite:input_type -> vrooli.vrooli_onboarding.v1.computers.CreateInviteRequest
-	24, // 37: vrooli.vrooli_onboarding.v1.computers.ComputersService.ListKnocks:input_type -> vrooli.vrooli_onboarding.v1.computers.ListKnocksRequest
-	26, // 38: vrooli.vrooli_onboarding.v1.computers.ComputersService.AnswerKnock:input_type -> vrooli.vrooli_onboarding.v1.computers.AnswerKnockRequest
-	29, // 39: vrooli.vrooli_onboarding.v1.computers.ComputersService.ListWaiting:input_type -> vrooli.vrooli_onboarding.v1.computers.ListWaitingRequest
-	31, // 40: vrooli.vrooli_onboarding.v1.computers.ComputersService.QueueChange:input_type -> vrooli.vrooli_onboarding.v1.computers.QueueChangeRequest
-	33, // 41: vrooli.vrooli_onboarding.v1.computers.ComputersService.CancelWaiting:input_type -> vrooli.vrooli_onboarding.v1.computers.CancelWaitingRequest
-	35, // 42: vrooli.vrooli_onboarding.v1.computers.ComputersService.PlanMove:input_type -> vrooli.vrooli_onboarding.v1.computers.PlanMoveRequest
-	37, // 43: vrooli.vrooli_onboarding.v1.computers.ComputersService.StartMove:input_type -> vrooli.vrooli_onboarding.v1.computers.StartMoveRequest
-	39, // 44: vrooli.vrooli_onboarding.v1.computers.ComputersService.GetMove:input_type -> vrooli.vrooli_onboarding.v1.computers.GetMoveRequest
-	41, // 45: vrooli.vrooli_onboarding.v1.computers.ComputersService.GiveBack:input_type -> vrooli.vrooli_onboarding.v1.computers.GiveBackRequest
-	44, // 46: vrooli.vrooli_onboarding.v1.computers.ComputersService.ListNearby:input_type -> vrooli.vrooli_onboarding.v1.computers.ListNearbyRequest
-	46, // 47: vrooli.vrooli_onboarding.v1.computers.ComputersService.AskToJoin:input_type -> vrooli.vrooli_onboarding.v1.computers.AskToJoinRequest
-	48, // 48: vrooli.vrooli_onboarding.v1.computers.ComputersService.GetAsk:input_type -> vrooli.vrooli_onboarding.v1.computers.GetAskRequest
-	52, // 49: vrooli.vrooli_onboarding.v1.computers.ComputersService.AskForMore:input_type -> vrooli.vrooli_onboarding.v1.computers.AskForMoreRequest
-	50, // 50: vrooli.vrooli_onboarding.v1.computers.ComputersService.SetLevel:input_type -> vrooli.vrooli_onboarding.v1.computers.SetLevelRequest
-	54, // 51: vrooli.vrooli_onboarding.v1.computers.ComputersService.RestartComputer:input_type -> vrooli.vrooli_onboarding.v1.computers.RestartComputerRequest
-	56, // 52: vrooli.vrooli_onboarding.v1.computers.ComputersService.ForgetComputer:input_type -> vrooli.vrooli_onboarding.v1.computers.ForgetComputerRequest
-	6,  // 53: vrooli.vrooli_onboarding.v1.computers.ComputersService.PlanBring:input_type -> vrooli.vrooli_onboarding.v1.computers.PlanBringRequest
-	8,  // 54: vrooli.vrooli_onboarding.v1.computers.ComputersService.StartBring:input_type -> vrooli.vrooli_onboarding.v1.computers.StartBringRequest
-	10, // 55: vrooli.vrooli_onboarding.v1.computers.ComputersService.GetBring:input_type -> vrooli.vrooli_onboarding.v1.computers.GetBringRequest
-	12, // 56: vrooli.vrooli_onboarding.v1.computers.ComputersService.StopBring:input_type -> vrooli.vrooli_onboarding.v1.computers.StopBringRequest
-	14, // 57: vrooli.vrooli_onboarding.v1.computers.ComputersService.ContinueBring:input_type -> vrooli.vrooli_onboarding.v1.computers.ContinueBringRequest
-	62, // 58: vrooli.vrooli_onboarding.v1.computers.MovingService.HandOver:input_type -> vrooli.vrooli_onboarding.v1.computers.HandOverRequest
-	64, // 59: vrooli.vrooli_onboarding.v1.computers.MovingService.TakeIn:input_type -> vrooli.vrooli_onboarding.v1.computers.TakeInRequest
-	58, // 60: vrooli.vrooli_onboarding.v1.computers.MovingService.PackKeys:input_type -> vrooli.vrooli_onboarding.v1.computers.PackKeysRequest
-	60, // 61: vrooli.vrooli_onboarding.v1.computers.MovingService.KeptSizes:input_type -> vrooli.vrooli_onboarding.v1.computers.KeptSizesRequest
-	19, // 62: vrooli.vrooli_onboarding.v1.computers.ComputersService.ListComputers:output_type -> vrooli.vrooli_onboarding.v1.computers.ListComputersResponse
-	22, // 63: vrooli.vrooli_onboarding.v1.computers.ComputersService.CreateInvite:output_type -> vrooli.vrooli_onboarding.v1.computers.CreateInviteResponse
-	25, // 64: vrooli.vrooli_onboarding.v1.computers.ComputersService.ListKnocks:output_type -> vrooli.vrooli_onboarding.v1.computers.ListKnocksResponse
-	27, // 65: vrooli.vrooli_onboarding.v1.computers.ComputersService.AnswerKnock:output_type -> vrooli.vrooli_onboarding.v1.computers.AnswerKnockResponse
-	30, // 66: vrooli.vrooli_onboarding.v1.computers.ComputersService.ListWaiting:output_type -> vrooli.vrooli_onboarding.v1.computers.ListWaitingResponse
-	32, // 67: vrooli.vrooli_onboarding.v1.computers.ComputersService.QueueChange:output_type -> vrooli.vrooli_onboarding.v1.computers.QueueChangeResponse
-	34, // 68: vrooli.vrooli_onboarding.v1.computers.ComputersService.CancelWaiting:output_type -> vrooli.vrooli_onboarding.v1.computers.CancelWaitingResponse
-	36, // 69: vrooli.vrooli_onboarding.v1.computers.ComputersService.PlanMove:output_type -> vrooli.vrooli_onboarding.v1.computers.PlanMoveResponse
-	38, // 70: vrooli.vrooli_onboarding.v1.computers.ComputersService.StartMove:output_type -> vrooli.vrooli_onboarding.v1.computers.StartMoveResponse
-	40, // 71: vrooli.vrooli_onboarding.v1.computers.ComputersService.GetMove:output_type -> vrooli.vrooli_onboarding.v1.computers.GetMoveResponse
-	42, // 72: vrooli.vrooli_onboarding.v1.computers.ComputersService.GiveBack:output_type -> vrooli.vrooli_onboarding.v1.computers.GiveBackResponse
-	45, // 73: vrooli.vrooli_onboarding.v1.computers.ComputersService.ListNearby:output_type -> vrooli.vrooli_onboarding.v1.computers.ListNearbyResponse
-	47, // 74: vrooli.vrooli_onboarding.v1.computers.ComputersService.AskToJoin:output_type -> vrooli.vrooli_onboarding.v1.computers.AskToJoinResponse
-	49, // 75: vrooli.vrooli_onboarding.v1.computers.ComputersService.GetAsk:output_type -> vrooli.vrooli_onboarding.v1.computers.GetAskResponse
-	53, // 76: vrooli.vrooli_onboarding.v1.computers.ComputersService.AskForMore:output_type -> vrooli.vrooli_onboarding.v1.computers.AskForMoreResponse
-	51, // 77: vrooli.vrooli_onboarding.v1.computers.ComputersService.SetLevel:output_type -> vrooli.vrooli_onboarding.v1.computers.SetLevelResponse
-	55, // 78: vrooli.vrooli_onboarding.v1.computers.ComputersService.RestartComputer:output_type -> vrooli.vrooli_onboarding.v1.computers.RestartComputerResponse
-	57, // 79: vrooli.vrooli_onboarding.v1.computers.ComputersService.ForgetComputer:output_type -> vrooli.vrooli_onboarding.v1.computers.ForgetComputerResponse
-	7,  // 80: vrooli.vrooli_onboarding.v1.computers.ComputersService.PlanBring:output_type -> vrooli.vrooli_onboarding.v1.computers.PlanBringResponse
-	9,  // 81: vrooli.vrooli_onboarding.v1.computers.ComputersService.StartBring:output_type -> vrooli.vrooli_onboarding.v1.computers.StartBringResponse
-	11, // 82: vrooli.vrooli_onboarding.v1.computers.ComputersService.GetBring:output_type -> vrooli.vrooli_onboarding.v1.computers.GetBringResponse
-	13, // 83: vrooli.vrooli_onboarding.v1.computers.ComputersService.StopBring:output_type -> vrooli.vrooli_onboarding.v1.computers.StopBringResponse
-	15, // 84: vrooli.vrooli_onboarding.v1.computers.ComputersService.ContinueBring:output_type -> vrooli.vrooli_onboarding.v1.computers.ContinueBringResponse
-	63, // 85: vrooli.vrooli_onboarding.v1.computers.MovingService.HandOver:output_type -> vrooli.vrooli_onboarding.v1.computers.HandOverResponse
-	65, // 86: vrooli.vrooli_onboarding.v1.computers.MovingService.TakeIn:output_type -> vrooli.vrooli_onboarding.v1.computers.TakeInResponse
-	59, // 87: vrooli.vrooli_onboarding.v1.computers.MovingService.PackKeys:output_type -> vrooli.vrooli_onboarding.v1.computers.PackKeysResponse
-	61, // 88: vrooli.vrooli_onboarding.v1.computers.MovingService.KeptSizes:output_type -> vrooli.vrooli_onboarding.v1.computers.KeptSizesResponse
-	62, // [62:89] is the sub-list for method output_type
-	35, // [35:62] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	78, // 7: vrooli.vrooli_onboarding.v1.computers.ComputerCard.world:type_name -> vrooli.vrooli_onboarding.v1.house.World
+	17, // 8: vrooli.vrooli_onboarding.v1.computers.ComputerCard.rental:type_name -> vrooli.vrooli_onboarding.v1.computers.Rental
+	18, // 9: vrooli.vrooli_onboarding.v1.computers.ListComputersResponse.computers:type_name -> vrooli.vrooli_onboarding.v1.computers.ComputerCard
+	21, // 10: vrooli.vrooli_onboarding.v1.computers.ListComputersResponse.phones:type_name -> vrooli.vrooli_onboarding.v1.computers.Phone
+	77, // 11: vrooli.vrooli_onboarding.v1.computers.Phone.last_used_at:type_name -> google.protobuf.Timestamp
+	77, // 12: vrooli.vrooli_onboarding.v1.computers.JoinInvitation.expires_at:type_name -> google.protobuf.Timestamp
+	77, // 13: vrooli.vrooli_onboarding.v1.computers.CreateInviteResponse.expires_at:type_name -> google.protobuf.Timestamp
+	23, // 14: vrooli.vrooli_onboarding.v1.computers.CreateInviteResponse.invitation:type_name -> vrooli.vrooli_onboarding.v1.computers.JoinInvitation
+	77, // 15: vrooli.vrooli_onboarding.v1.computers.Knock.expires_at:type_name -> google.protobuf.Timestamp
+	25, // 16: vrooli.vrooli_onboarding.v1.computers.ListKnocksResponse.knocks:type_name -> vrooli.vrooli_onboarding.v1.computers.Knock
+	2,  // 17: vrooli.vrooli_onboarding.v1.computers.AnswerKnockRequest.level:type_name -> vrooli.vrooli_onboarding.v1.computers.Level
+	77, // 18: vrooli.vrooli_onboarding.v1.computers.Waiting.queued_at:type_name -> google.protobuf.Timestamp
+	77, // 19: vrooli.vrooli_onboarding.v1.computers.Waiting.dropped_at:type_name -> google.protobuf.Timestamp
+	30, // 20: vrooli.vrooli_onboarding.v1.computers.ListWaitingResponse.waiting:type_name -> vrooli.vrooli_onboarding.v1.computers.Waiting
+	79, // 21: vrooli.vrooli_onboarding.v1.computers.QueueChangeRequest.wishes:type_name -> vrooli.vrooli_onboarding.v1.library.Wish
+	30, // 22: vrooli.vrooli_onboarding.v1.computers.QueueChangeResponse.waiting:type_name -> vrooli.vrooli_onboarding.v1.computers.Waiting
+	80, // 23: vrooli.vrooli_onboarding.v1.computers.GetMoveResponse.steps:type_name -> vrooli.vrooli_onboarding.v1.library.Step
+	77, // 24: vrooli.vrooli_onboarding.v1.computers.GiveBackResponse.gone_at:type_name -> google.protobuf.Timestamp
+	45, // 25: vrooli.vrooli_onboarding.v1.computers.ListNearbyResponse.nearby:type_name -> vrooli.vrooli_onboarding.v1.computers.Nearby
+	3,  // 26: vrooli.vrooli_onboarding.v1.computers.AskToJoinRequest.use:type_name -> vrooli.vrooli_onboarding.v1.computers.JoinUse
+	77, // 27: vrooli.vrooli_onboarding.v1.computers.AskToJoinResponse.expires_at:type_name -> google.protobuf.Timestamp
+	4,  // 28: vrooli.vrooli_onboarding.v1.computers.GetAskResponse.state:type_name -> vrooli.vrooli_onboarding.v1.computers.AskState
+	2,  // 29: vrooli.vrooli_onboarding.v1.computers.GetAskResponse.level:type_name -> vrooli.vrooli_onboarding.v1.computers.Level
+	23, // 30: vrooli.vrooli_onboarding.v1.computers.ReviewJoinRequest.invitation:type_name -> vrooli.vrooli_onboarding.v1.computers.JoinInvitation
+	77, // 31: vrooli.vrooli_onboarding.v1.computers.ReviewJoinResponse.expires_at:type_name -> google.protobuf.Timestamp
+	23, // 32: vrooli.vrooli_onboarding.v1.computers.StartJoinRequest.invitation:type_name -> vrooli.vrooli_onboarding.v1.computers.JoinInvitation
+	77, // 33: vrooli.vrooli_onboarding.v1.computers.StartJoinResponse.expires_at:type_name -> google.protobuf.Timestamp
+	5,  // 34: vrooli.vrooli_onboarding.v1.computers.StartJoinResponse.state:type_name -> vrooli.vrooli_onboarding.v1.computers.JoinState
+	5,  // 35: vrooli.vrooli_onboarding.v1.computers.GetJoinResponse.state:type_name -> vrooli.vrooli_onboarding.v1.computers.JoinState
+	77, // 36: vrooli.vrooli_onboarding.v1.computers.GetJoinResponse.expires_at:type_name -> google.protobuf.Timestamp
+	2,  // 37: vrooli.vrooli_onboarding.v1.computers.SetLevelRequest.level:type_name -> vrooli.vrooli_onboarding.v1.computers.Level
+	2,  // 38: vrooli.vrooli_onboarding.v1.computers.AskForMoreRequest.level:type_name -> vrooli.vrooli_onboarding.v1.computers.Level
+	81, // 39: vrooli.vrooli_onboarding.v1.computers.PackKeysResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	81, // 40: vrooli.vrooli_onboarding.v1.computers.KeptSizesResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	76, // 41: vrooli.vrooli_onboarding.v1.computers.KeptSizesResponse.bytes:type_name -> vrooli.vrooli_onboarding.v1.computers.KeptSizesResponse.BytesEntry
+	81, // 42: vrooli.vrooli_onboarding.v1.computers.HandOverResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	81, // 43: vrooli.vrooli_onboarding.v1.computers.TakeInResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	19, // 44: vrooli.vrooli_onboarding.v1.computers.ComputersService.ListComputers:input_type -> vrooli.vrooli_onboarding.v1.computers.ListComputersRequest
+	22, // 45: vrooli.vrooli_onboarding.v1.computers.ComputersService.CreateInvite:input_type -> vrooli.vrooli_onboarding.v1.computers.CreateInviteRequest
+	26, // 46: vrooli.vrooli_onboarding.v1.computers.ComputersService.ListKnocks:input_type -> vrooli.vrooli_onboarding.v1.computers.ListKnocksRequest
+	28, // 47: vrooli.vrooli_onboarding.v1.computers.ComputersService.AnswerKnock:input_type -> vrooli.vrooli_onboarding.v1.computers.AnswerKnockRequest
+	31, // 48: vrooli.vrooli_onboarding.v1.computers.ComputersService.ListWaiting:input_type -> vrooli.vrooli_onboarding.v1.computers.ListWaitingRequest
+	33, // 49: vrooli.vrooli_onboarding.v1.computers.ComputersService.QueueChange:input_type -> vrooli.vrooli_onboarding.v1.computers.QueueChangeRequest
+	35, // 50: vrooli.vrooli_onboarding.v1.computers.ComputersService.CancelWaiting:input_type -> vrooli.vrooli_onboarding.v1.computers.CancelWaitingRequest
+	37, // 51: vrooli.vrooli_onboarding.v1.computers.ComputersService.PlanMove:input_type -> vrooli.vrooli_onboarding.v1.computers.PlanMoveRequest
+	39, // 52: vrooli.vrooli_onboarding.v1.computers.ComputersService.StartMove:input_type -> vrooli.vrooli_onboarding.v1.computers.StartMoveRequest
+	41, // 53: vrooli.vrooli_onboarding.v1.computers.ComputersService.GetMove:input_type -> vrooli.vrooli_onboarding.v1.computers.GetMoveRequest
+	43, // 54: vrooli.vrooli_onboarding.v1.computers.ComputersService.GiveBack:input_type -> vrooli.vrooli_onboarding.v1.computers.GiveBackRequest
+	46, // 55: vrooli.vrooli_onboarding.v1.computers.ComputersService.ListNearby:input_type -> vrooli.vrooli_onboarding.v1.computers.ListNearbyRequest
+	48, // 56: vrooli.vrooli_onboarding.v1.computers.ComputersService.AskToJoin:input_type -> vrooli.vrooli_onboarding.v1.computers.AskToJoinRequest
+	50, // 57: vrooli.vrooli_onboarding.v1.computers.ComputersService.GetAsk:input_type -> vrooli.vrooli_onboarding.v1.computers.GetAskRequest
+	52, // 58: vrooli.vrooli_onboarding.v1.computers.ComputersService.ReviewJoin:input_type -> vrooli.vrooli_onboarding.v1.computers.ReviewJoinRequest
+	54, // 59: vrooli.vrooli_onboarding.v1.computers.ComputersService.StartJoin:input_type -> vrooli.vrooli_onboarding.v1.computers.StartJoinRequest
+	56, // 60: vrooli.vrooli_onboarding.v1.computers.ComputersService.GetJoin:input_type -> vrooli.vrooli_onboarding.v1.computers.GetJoinRequest
+	58, // 61: vrooli.vrooli_onboarding.v1.computers.ComputersService.CancelJoin:input_type -> vrooli.vrooli_onboarding.v1.computers.CancelJoinRequest
+	62, // 62: vrooli.vrooli_onboarding.v1.computers.ComputersService.AskForMore:input_type -> vrooli.vrooli_onboarding.v1.computers.AskForMoreRequest
+	60, // 63: vrooli.vrooli_onboarding.v1.computers.ComputersService.SetLevel:input_type -> vrooli.vrooli_onboarding.v1.computers.SetLevelRequest
+	64, // 64: vrooli.vrooli_onboarding.v1.computers.ComputersService.RestartComputer:input_type -> vrooli.vrooli_onboarding.v1.computers.RestartComputerRequest
+	66, // 65: vrooli.vrooli_onboarding.v1.computers.ComputersService.ForgetComputer:input_type -> vrooli.vrooli_onboarding.v1.computers.ForgetComputerRequest
+	7,  // 66: vrooli.vrooli_onboarding.v1.computers.ComputersService.PlanBring:input_type -> vrooli.vrooli_onboarding.v1.computers.PlanBringRequest
+	9,  // 67: vrooli.vrooli_onboarding.v1.computers.ComputersService.StartBring:input_type -> vrooli.vrooli_onboarding.v1.computers.StartBringRequest
+	11, // 68: vrooli.vrooli_onboarding.v1.computers.ComputersService.GetBring:input_type -> vrooli.vrooli_onboarding.v1.computers.GetBringRequest
+	13, // 69: vrooli.vrooli_onboarding.v1.computers.ComputersService.StopBring:input_type -> vrooli.vrooli_onboarding.v1.computers.StopBringRequest
+	15, // 70: vrooli.vrooli_onboarding.v1.computers.ComputersService.ContinueBring:input_type -> vrooli.vrooli_onboarding.v1.computers.ContinueBringRequest
+	72, // 71: vrooli.vrooli_onboarding.v1.computers.MovingService.HandOver:input_type -> vrooli.vrooli_onboarding.v1.computers.HandOverRequest
+	74, // 72: vrooli.vrooli_onboarding.v1.computers.MovingService.TakeIn:input_type -> vrooli.vrooli_onboarding.v1.computers.TakeInRequest
+	68, // 73: vrooli.vrooli_onboarding.v1.computers.MovingService.PackKeys:input_type -> vrooli.vrooli_onboarding.v1.computers.PackKeysRequest
+	70, // 74: vrooli.vrooli_onboarding.v1.computers.MovingService.KeptSizes:input_type -> vrooli.vrooli_onboarding.v1.computers.KeptSizesRequest
+	20, // 75: vrooli.vrooli_onboarding.v1.computers.ComputersService.ListComputers:output_type -> vrooli.vrooli_onboarding.v1.computers.ListComputersResponse
+	24, // 76: vrooli.vrooli_onboarding.v1.computers.ComputersService.CreateInvite:output_type -> vrooli.vrooli_onboarding.v1.computers.CreateInviteResponse
+	27, // 77: vrooli.vrooli_onboarding.v1.computers.ComputersService.ListKnocks:output_type -> vrooli.vrooli_onboarding.v1.computers.ListKnocksResponse
+	29, // 78: vrooli.vrooli_onboarding.v1.computers.ComputersService.AnswerKnock:output_type -> vrooli.vrooli_onboarding.v1.computers.AnswerKnockResponse
+	32, // 79: vrooli.vrooli_onboarding.v1.computers.ComputersService.ListWaiting:output_type -> vrooli.vrooli_onboarding.v1.computers.ListWaitingResponse
+	34, // 80: vrooli.vrooli_onboarding.v1.computers.ComputersService.QueueChange:output_type -> vrooli.vrooli_onboarding.v1.computers.QueueChangeResponse
+	36, // 81: vrooli.vrooli_onboarding.v1.computers.ComputersService.CancelWaiting:output_type -> vrooli.vrooli_onboarding.v1.computers.CancelWaitingResponse
+	38, // 82: vrooli.vrooli_onboarding.v1.computers.ComputersService.PlanMove:output_type -> vrooli.vrooli_onboarding.v1.computers.PlanMoveResponse
+	40, // 83: vrooli.vrooli_onboarding.v1.computers.ComputersService.StartMove:output_type -> vrooli.vrooli_onboarding.v1.computers.StartMoveResponse
+	42, // 84: vrooli.vrooli_onboarding.v1.computers.ComputersService.GetMove:output_type -> vrooli.vrooli_onboarding.v1.computers.GetMoveResponse
+	44, // 85: vrooli.vrooli_onboarding.v1.computers.ComputersService.GiveBack:output_type -> vrooli.vrooli_onboarding.v1.computers.GiveBackResponse
+	47, // 86: vrooli.vrooli_onboarding.v1.computers.ComputersService.ListNearby:output_type -> vrooli.vrooli_onboarding.v1.computers.ListNearbyResponse
+	49, // 87: vrooli.vrooli_onboarding.v1.computers.ComputersService.AskToJoin:output_type -> vrooli.vrooli_onboarding.v1.computers.AskToJoinResponse
+	51, // 88: vrooli.vrooli_onboarding.v1.computers.ComputersService.GetAsk:output_type -> vrooli.vrooli_onboarding.v1.computers.GetAskResponse
+	53, // 89: vrooli.vrooli_onboarding.v1.computers.ComputersService.ReviewJoin:output_type -> vrooli.vrooli_onboarding.v1.computers.ReviewJoinResponse
+	55, // 90: vrooli.vrooli_onboarding.v1.computers.ComputersService.StartJoin:output_type -> vrooli.vrooli_onboarding.v1.computers.StartJoinResponse
+	57, // 91: vrooli.vrooli_onboarding.v1.computers.ComputersService.GetJoin:output_type -> vrooli.vrooli_onboarding.v1.computers.GetJoinResponse
+	59, // 92: vrooli.vrooli_onboarding.v1.computers.ComputersService.CancelJoin:output_type -> vrooli.vrooli_onboarding.v1.computers.CancelJoinResponse
+	63, // 93: vrooli.vrooli_onboarding.v1.computers.ComputersService.AskForMore:output_type -> vrooli.vrooli_onboarding.v1.computers.AskForMoreResponse
+	61, // 94: vrooli.vrooli_onboarding.v1.computers.ComputersService.SetLevel:output_type -> vrooli.vrooli_onboarding.v1.computers.SetLevelResponse
+	65, // 95: vrooli.vrooli_onboarding.v1.computers.ComputersService.RestartComputer:output_type -> vrooli.vrooli_onboarding.v1.computers.RestartComputerResponse
+	67, // 96: vrooli.vrooli_onboarding.v1.computers.ComputersService.ForgetComputer:output_type -> vrooli.vrooli_onboarding.v1.computers.ForgetComputerResponse
+	8,  // 97: vrooli.vrooli_onboarding.v1.computers.ComputersService.PlanBring:output_type -> vrooli.vrooli_onboarding.v1.computers.PlanBringResponse
+	10, // 98: vrooli.vrooli_onboarding.v1.computers.ComputersService.StartBring:output_type -> vrooli.vrooli_onboarding.v1.computers.StartBringResponse
+	12, // 99: vrooli.vrooli_onboarding.v1.computers.ComputersService.GetBring:output_type -> vrooli.vrooli_onboarding.v1.computers.GetBringResponse
+	14, // 100: vrooli.vrooli_onboarding.v1.computers.ComputersService.StopBring:output_type -> vrooli.vrooli_onboarding.v1.computers.StopBringResponse
+	16, // 101: vrooli.vrooli_onboarding.v1.computers.ComputersService.ContinueBring:output_type -> vrooli.vrooli_onboarding.v1.computers.ContinueBringResponse
+	73, // 102: vrooli.vrooli_onboarding.v1.computers.MovingService.HandOver:output_type -> vrooli.vrooli_onboarding.v1.computers.HandOverResponse
+	75, // 103: vrooli.vrooli_onboarding.v1.computers.MovingService.TakeIn:output_type -> vrooli.vrooli_onboarding.v1.computers.TakeInResponse
+	69, // 104: vrooli.vrooli_onboarding.v1.computers.MovingService.PackKeys:output_type -> vrooli.vrooli_onboarding.v1.computers.PackKeysResponse
+	71, // 105: vrooli.vrooli_onboarding.v1.computers.MovingService.KeptSizes:output_type -> vrooli.vrooli_onboarding.v1.computers.KeptSizesResponse
+	75, // [75:106] is the sub-list for method output_type
+	44, // [44:75] is the sub-list for method input_type
+	44, // [44:44] is the sub-list for extension type_name
+	44, // [44:44] is the sub-list for extension extendee
+	0,  // [0:44] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_onboarding_v1_computers_computers_proto_init() }
@@ -4381,8 +5199,8 @@ func file_vrooli_onboarding_v1_computers_computers_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_onboarding_v1_computers_computers_proto_rawDesc), len(file_vrooli_onboarding_v1_computers_computers_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   62,
+			NumEnums:      6,
+			NumMessages:   71,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

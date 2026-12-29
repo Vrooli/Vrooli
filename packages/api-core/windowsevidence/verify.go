@@ -1,11 +1,9 @@
 package windowsevidence
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -44,14 +42,9 @@ func ValidRecordingPath(name string) bool { return recordingPathPattern.MatchStr
 // DecodePack strictly decodes and validates evidence.json bytes. Callers still
 // need Verifier.VerifyDir for file hashes and measured media.
 func DecodePack(raw []byte) (Pack, error) {
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
 	var pack Pack
-	if err := decoder.Decode(&pack); err != nil {
+	if err := DecodeStrictJSONLimit(raw, int(defaultMaxManifestBytes), &pack); err != nil {
 		return Pack{}, fmt.Errorf("decode evidence.json: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		return Pack{}, fmt.Errorf("evidence.json contains trailing data")
 	}
 	if err := validatePack(&pack); err != nil {
 		return Pack{}, err
@@ -265,8 +258,83 @@ func validatePack(pack *Pack) error {
 			return fmt.Errorf("%s must be a safe non-path label", name)
 		}
 	}
+	if (pack.Subject == "") != (pack.CaseSHA256 == "") {
+		return fmt.Errorf("subject and case_sha256 must be supplied together")
+	}
+	if pack.Subject != "" && (!scenarioPattern.MatchString(pack.Subject) || !sha256Pattern.MatchString(pack.CaseSHA256)) {
+		return fmt.Errorf("subject and case_sha256 must be a lowercase subject and digest")
+	}
+	switch pack.HostKind {
+	case "":
+	case HostKindDisposableLab:
+	case HostKindOwnerLaptop:
+		if pack.Subject == "" || pack.CaseSHA256 == "" {
+			return fmt.Errorf("owner_laptop pack must bind subject and case_sha256 to the approved case")
+		}
+	default:
+		return fmt.Errorf("unsupported host_kind %q", pack.HostKind)
+	}
 	if len(pack.Recordings) == 0 || len(pack.Recordings) > 16 {
 		return fmt.Errorf("evidence pack must contain between 1 and 16 recordings")
+	}
+	seenIDs := make(map[string]struct{}, len(pack.Recordings))
+	seenKinds := make(map[string]struct{}, len(pack.Recordings))
+	seenPaths := make(map[string]struct{}, len(pack.Recordings))
+	seenHashes := make(map[string]struct{}, len(pack.Recordings))
+	releaseDigests := map[string]string{}
+	restoreDigest := ""
+	hasInstall := false
+	for _, recording := range pack.Recordings {
+		if _, exists := seenIDs[recording.ID]; exists {
+			return fmt.Errorf("recording id %q is duplicated", recording.ID)
+		}
+		seenIDs[recording.ID] = struct{}{}
+		if _, exists := seenKinds[recording.Kind]; exists {
+			return fmt.Errorf("recording kind %q is duplicated; use one recording per lifecycle phase", recording.Kind)
+		}
+		seenKinds[recording.Kind] = struct{}{}
+		if _, exists := seenPaths[recording.Path]; exists {
+			return fmt.Errorf("recording path %q is duplicated", recording.Path)
+		}
+		seenPaths[recording.Path] = struct{}{}
+		if err := validateRecording(recording); err != nil {
+			return err
+		}
+		if pack.HostKind == HostKindOwnerLaptop && recording.CaptureMode != OwnedWindowCaptureMode {
+			return fmt.Errorf("owner_laptop recording %q must carry capture_mode %q, not generic desktop capture", recording.ID, OwnedWindowCaptureMode)
+		}
+		if _, exists := seenHashes[recording.SHA256]; exists {
+			return fmt.Errorf("recording %q reuses video bytes from another recording", recording.ID)
+		}
+		seenHashes[recording.SHA256] = struct{}{}
+		if recording.Kind == KindInstall {
+			hasInstall = true
+		}
+		if recording.Kind == KindInstall || recording.Kind == KindUpdate {
+			releaseDigests[recording.Kind] = *recording.Release.ArtifactSHA256
+		}
+		if recording.Kind == KindRestore {
+			for _, artifact := range recording.Artifacts {
+				if artifact.Role == "restore_source" {
+					restoreDigest = artifact.SHA256
+				}
+			}
+		}
+	}
+	if !hasInstall {
+		return fmt.Errorf("a continuous install recording is required")
+	}
+	if installDigest, ok := releaseDigests[KindInstall]; ok {
+		if updateDigest, ok := releaseDigests[KindUpdate]; ok && updateDigest == installDigest {
+			return fmt.Errorf("update artifact must be distinct from the installer")
+		}
+	}
+	if restoreDigest != "" {
+		for kind, digest := range releaseDigests {
+			if digest == restoreDigest {
+				return fmt.Errorf("restore source rollback image must be distinct from the %s release artifact", kind)
+			}
+		}
 	}
 	return nil
 }
@@ -288,11 +356,22 @@ func validateRecording(recording Recording) error {
 		recording.FPS < 1 || recording.FPS > 60 {
 		return fmt.Errorf("recording %q has incomplete or implausible media dimensions", recording.ID)
 	}
-	if !recording.Continuous {
-		return fmt.Errorf("recording %q must be one continuous recording", recording.ID)
-	}
-	if recording.MarkerTimeBasis != MarkerTimeBasis {
-		return fmt.Errorf("recording %q must state its phase marker time basis", recording.ID)
+	if recording.CaptureMode == "" {
+		if recording.ClipCount != 0 || len(recording.Discontinuities) != 0 {
+			return fmt.Errorf("recording %q owned-window metadata requires capture_mode %q", recording.ID, OwnedWindowCaptureMode)
+		}
+		if !recording.Continuous {
+			return fmt.Errorf("recording %q must be one continuous recording", recording.ID)
+		}
+		if recording.MarkerTimeBasis != MarkerTimeBasis {
+			return fmt.Errorf("recording %q must state its phase marker time basis", recording.ID)
+		}
+	} else if recording.CaptureMode == OwnedWindowCaptureMode {
+		if err := validateOwnedWindowMetadata(recording); err != nil {
+			return err
+		}
+	} else {
+		return fmt.Errorf("recording %q has unsupported capture_mode %q", recording.ID, recording.CaptureMode)
 	}
 	if err := validateRelease(recording.Release); err != nil {
 		return fmt.Errorf("recording %q: %w", recording.ID, err)
@@ -303,9 +382,62 @@ func validateRecording(recording Recording) error {
 	return validateArtifacts(recording)
 }
 
+func validateOwnedWindowMetadata(recording Recording) error {
+	if recording.MarkerTimeBasis != OwnedWindowMarkerTimeBasis {
+		return fmt.Errorf("recording %q must state its owned-window phase marker time basis", recording.ID)
+	}
+	if recording.ClipCount < 1 || recording.ClipCount > 24 {
+		return fmt.Errorf("recording %q owned-window clip_count must be between 1 and 24", recording.ID)
+	}
+	if recording.Continuous {
+		if recording.ClipCount != 1 || len(recording.Discontinuities) != 0 {
+			return fmt.Errorf("recording %q cannot claim continuity with multiple clips or discontinuities", recording.ID)
+		}
+		return nil
+	}
+	if recording.ClipCount < 2 || len(recording.Discontinuities) != recording.ClipCount-1 {
+		return fmt.Errorf("recording %q non-continuous owned-window capture requires exactly one labelled discontinuity per extra clip", recording.ID)
+	}
+	last := int64(-1)
+	for index, item := range recording.Discontinuities {
+		if item.AtMs <= last || item.AtMs <= 0 || item.AtMs >= recording.DurationMs {
+			return fmt.Errorf("recording %q owned-window discontinuity %d marker is outside the clip timeline", recording.ID, index)
+		}
+		if item.GapMs < 0 {
+			return fmt.Errorf("recording %q owned-window discontinuity gap cannot be negative", recording.ID)
+		}
+		switch item.Reason {
+		case "target_switched", "target_lost", "identity_ambiguous", "identity_lost", "security_prompt", "session_locked", "capture_restarted":
+		default:
+			return fmt.Errorf("recording %q has an unsupported owned-window discontinuity reason", recording.ID)
+		}
+		if !sha256Pattern.MatchString(item.FromSHA256) {
+			return fmt.Errorf("recording %q discontinuity %d from_sha256 is missing or invalid", recording.ID, index)
+		}
+		if !sha256Pattern.MatchString(item.ToSHA256) {
+			return fmt.Errorf("recording %q discontinuity %d to_sha256 is missing or invalid", recording.ID, index)
+		}
+		switch item.Reason {
+		case "target_switched":
+			if item.FromSHA256 == item.ToSHA256 {
+				return fmt.Errorf("recording %q discontinuity %d target_switched must name two distinct approved executable digests", recording.ID, index)
+			}
+		case "capture_restarted":
+			if item.FromSHA256 != item.ToSHA256 {
+				return fmt.Errorf("recording %q discontinuity %d capture_restarted must keep the same executable digest", recording.ID, index)
+			}
+		}
+		last = item.AtMs
+	}
+	return nil
+}
+
 func validateRelease(release Release) error {
 	if !safeText(release.ID, 120) || !safeText(release.Version, 80) {
 		return fmt.Errorf("release.id and release.version must be safe non-path labels")
+	}
+	if release.PriorVersion != "" && !safeText(release.PriorVersion, 80) {
+		return fmt.Errorf("release.prior_version must be a safe non-path label")
 	}
 	if release.ArtifactSHA256 != nil && !sha256Pattern.MatchString(*release.ArtifactSHA256) {
 		return fmt.Errorf("release.artifact_sha256 must be a lowercase sha256 digest")
@@ -375,6 +507,13 @@ func validateArtifacts(recording Recording) error {
 	}
 	releaseRole := releaseArtifactRole(recording.Kind)
 	artifact, hasArtifact := byRole[releaseRole]
+	if recording.Kind == KindUpdate {
+		if recording.Release.PriorVersion == recording.Release.Version {
+			return fmt.Errorf("recording %q update requires a distinct release.prior_version", recording.ID)
+		}
+	} else if recording.Release.PriorVersion != "" {
+		return fmt.Errorf("recording %q must not carry release.prior_version", recording.ID)
+	}
 	switch recording.Kind {
 	case KindInstall, KindUpdate:
 		if recording.Release.ArtifactSHA256 == nil {

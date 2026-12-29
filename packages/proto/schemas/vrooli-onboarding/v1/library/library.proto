@@ -518,7 +518,15 @@ message Wish {
     TidyHouse tidy_house = 11;
     RemovePart remove_part = 12;
     ClearMode clear_mode = 13;
+    ResetApp reset_app = 14;
   }
+}
+
+// ResetApp clears this app's saved data and starts it fresh. The app stays
+// installed. A copy is kept first unless delete_data is set.
+message ResetApp {
+  string app_id = 1 [(buf.validate.field).string.min_len = 1];
+  bool delete_data = 2;
 }
 
 message SetMode {
@@ -632,6 +640,7 @@ enum ChangeKind {
   CHANGE_KIND_REMOVE_PART = 15;
   CHANGE_KIND_KEEP_MINE = 16;
   CHANGE_KIND_TIDY_HOUSE = 17;
+  CHANGE_KIND_RESET_APP = 18;
 }
 
 message Change {
@@ -716,6 +725,8 @@ enum KeptWhy {
   // It was on this computer until what another one sent took its place. It is not
   // what the other one sent.
   KEPT_WHY_BEFORE_ARRIVAL = 5;
+  // The app was reset. This is the work that was there before it started fresh.
+  KEPT_WHY_RESET = 6;
 }
 
 // KeptApp is an app that is gone, with what it left behind.
@@ -742,6 +753,9 @@ message PlanChangeRequest {
   // Opaque short-lived local review handle from a previous plan. Replans the
   // same wishes on the same target; never contains a private path or link.
   string review_handle = 3 [(buf.validate.field).string.max_len = 128];
+  // Lifts a person allows for the wishes behind review_handle. The server
+  // applies them to its stored wishes; no private source is sent or returned.
+  repeated Lift lifts = 4 [(buf.validate.field).repeated = {max_items: 20}];
 }
 
 message PlanChangeResponse {

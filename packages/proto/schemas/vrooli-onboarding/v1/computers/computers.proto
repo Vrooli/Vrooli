@@ -30,6 +30,13 @@ service ComputersService {
   rpc ListNearby(ListNearbyRequest) returns (ListNearbyResponse);
   rpc AskToJoin(AskToJoinRequest) returns (AskToJoinResponse);
   rpc GetAsk(GetAskRequest) returns (GetAskResponse);
+  // Joining from an invitation uses explicit typed details delivered by the
+  // issuing screen, never command text. Review checks them and the local
+  // Bridge agent before any request is made.
+  rpc ReviewJoin(ReviewJoinRequest) returns (ReviewJoinResponse);
+  rpc StartJoin(StartJoinRequest) returns (StartJoinResponse);
+  rpc GetJoin(GetJoinRequest) returns (GetJoinResponse);
+  rpc CancelJoin(CancelJoinRequest) returns (CancelJoinResponse);
   // AskForMore asks a person at the other computer for a higher level.
   rpc AskForMore(AskForMoreRequest) returns (AskForMoreResponse);
   // SetLevel limits what may be done there from here, or lifts such a limit, at
@@ -197,7 +204,28 @@ message Phone {
   google.protobuf.Timestamp last_used_at = 2;
 }
 
-message CreateInviteRequest {}
+message CreateInviteRequest {
+  // The computer type the invitation is for: unix (Mac or Linux) or windows.
+  string target = 1;
+}
+
+// JoinInvitation is the non-secret invitation delivered by the issuing screen
+// to the receiving Cepheus app. It names the controller identity, the fixed
+// signed release, the limited inventory role and the target computer. Command
+// text is never accepted as input.
+message JoinInvitation {
+  string control_plane_url = 1;
+  string controller_public_key = 2;
+  string release_version = 3;
+  string install_base_url = 4;
+  string profile = 5;
+  string limit = 6;
+  repeated string scopes = 7;
+  repeated string components = 8;
+  string target = 9;
+  google.protobuf.Timestamp expires_at = 10;
+}
+
 message CreateInviteResponse {
   string command = 1;
   google.protobuf.Timestamp expires_at = 2;
@@ -210,6 +238,9 @@ message CreateInviteResponse {
   string profile = 6;
   string limit = 7;
   string install_base_url = 8;
+  // Typed details the receiving app validates and hands to Bridge's owner
+  // operations. Empty on an older Bridge that cannot confirm its identity.
+  JoinInvitation invitation = 9;
 }
 
 message Knock {
@@ -343,6 +374,56 @@ message GetAskResponse {
   AskState state = 1;
   Level level = 2;
 }
+
+enum JoinState {
+  JOIN_STATE_UNSPECIFIED = 0;
+  JOIN_STATE_WAITING = 1;
+  JOIN_STATE_APPROVED = 2;
+  JOIN_STATE_REFUSED = 3;
+  JOIN_STATE_EXPIRED = 4;
+  JOIN_STATE_FAILED = 5;
+  JOIN_STATE_CANCELLED = 6;
+}
+
+message ReviewJoinRequest {
+  JoinInvitation invitation = 1 [(buf.validate.field).required = true];
+}
+message ReviewJoinResponse {
+  bool ready = 1;
+  string reason = 2;
+  string target = 3;
+  string release_version = 4;
+  bool already_connected = 5;
+  bool controller_matches = 6;
+  repeated string components = 7;
+  string controller_fingerprint = 8;
+  google.protobuf.Timestamp expires_at = 9;
+}
+message StartJoinRequest {
+  JoinInvitation invitation = 1 [(buf.validate.field).required = true];
+}
+message StartJoinResponse {
+  string join_id = 1;
+  string request_id = 2;
+  repeated string words = 3;
+  string key_fingerprint = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  string controller_public_key = 6;
+  JoinState state = 7;
+}
+message GetJoinRequest { string join_id = 1 [(buf.validate.field).string.min_len = 1]; }
+message GetJoinResponse {
+  string join_id = 1;
+  JoinState state = 2;
+  string node_id = 3;
+  string detail = 4;
+  bool connected = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  repeated string words = 7;
+  string key_fingerprint = 8;
+}
+message CancelJoinRequest { string join_id = 1 [(buf.validate.field).string.min_len = 1]; }
+message CancelJoinResponse {}
 
 message SetLevelRequest {
   string target = 1 [(buf.validate.field).string.min_len = 1];

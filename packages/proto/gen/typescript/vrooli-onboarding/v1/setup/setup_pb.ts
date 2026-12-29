@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vrooli-onboarding/v1/setup/setup.proto.
  */
 export const file_vrooli_onboarding_v1_setup_setup: GenFile = /*@__PURE__*/
-  fileDesc("CiZ2cm9vbGktb25ib2FyZGluZy92MS9zZXR1cC9zZXR1cC5wcm90bxIhdnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwIkMKB0ZpbmRpbmcSCgoCaWQYASABKAkSDQoFbGFiZWwYAiABKAkSDgoGZGV0YWlsGAMgASgJEg0KBWtub3duGAQgASgIIo4BCgZIZWxwZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIWCglzaWduZWRfaW4YAyABKAhIAIgBARIMCgRjb3N0GAQgASgJEg8KB21pc3NpbmcYBSABKAkSEAoIbWVuZF91cmwYBiABKAkSEwoLY29zdHNfZXh0cmEYByABKAhCDAoKX3NpZ25lZF9pbiJJCgZDaG9pY2USDQoFdmFsdWUYASABKAkSDQoFbGFiZWwYAiABKAkSDgoGZGV0YWlsGAMgASgJEhEKCWF2YWlsYWJsZRgEIAEoCCKfAQoEUnVsZRIKCgJpZBgBIAEoCRIQCghxdWVzdGlvbhgCIAEoCRINCgV2YWx1ZRgDIAEoCRINCgVsYWJlbBgEIAEoCRI6CgdjaG9pY2VzGAUgAygLMikudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkNob2ljZRIMCgRocmVmGAYgASgJEhEKCWZpcnN0X2RheRgHIAEoCCIzCgVQaWVjZRIOCgR0ZXh0GAEgASgJSAASEQoHcnVsZV9pZBgCIAEoCUgAQgcKBXBpZWNlIiEKD0dldFNldHVwUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkilAQKEEdldFNldHVwUmVzcG9uc2USPwoIY29tcHV0ZXIYASABKAsyLS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5Db21wdXRlchIQCghyZXZpc2lvbhgCIAEoCRJCCghzdGFuZGluZxgDIAEoDjIwLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5TZXR1cFN0YW5kaW5nEjsKCXBhcmFncmFwaBgEIAMoCzIoLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5QaWVjZRI2CgVydWxlcxgFIAMoCzInLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5SdWxlEjwKCGZpbmRpbmdzGAYgAygLMioudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkZpbmRpbmcSOgoHaGVscGVycxgHIAMoCzIpLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5IZWxwZXISOwoKbW9yZV9ydWxlcxgIIAMoCzInLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5SdWxlEj0KBHNpdGUYCSABKAsyLy52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5TaXRlU3RhdHVzIrQCCgRXYW50EgoKAmlkGAEgASgJEhAKCHNlbnRlbmNlGAIgASgJEg4KBmFwcF9pZBgDIAEoCRIQCghhcHBfbmFtZRgEIAEoCRI3CgRyb29tGAUgASgLMikudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmxpYnJhcnkuUm9vbRIYChBuZWVkc190b19zdGF5X29uGAYgASgIEhEKCWF2YWlsYWJsZRgHIAEoCBIPCgd3aHlfbm90GAggASgJEkUKC2VsaWdpYmlsaXR5GAkgASgLMjAudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmxpYnJhcnkuRWxpZ2liaWxpdHkSGwoOZG93bmxvYWRfYnl0ZXMYCiABKARIAIgBAUIRCg9fZG93bmxvYWRfYnl0ZXMiMwoQTGlzdFdhbnRzUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSDwoHcmVmcmVzaBgCIAEoCCLLAQoRTGlzdFdhbnRzUmVzcG9uc2USNgoFd2FudHMYASADKAsyJy52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuV2FudBI/Cghjb21wdXRlchgCIAEoCzItLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5saWJyYXJ5LkNvbXB1dGVyEj0KBHNpdGUYAyABKAsyLy52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5TaXRlU3RhdHVzIl0KCUFwcENob2ljZRIXCgZhcHBfaWQYASABKAlCB7pIBHICEAESNwoEbW9kZRgCIAEoDjIpLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5saWJyYXJ5Lk1vZGUizwEKBVNldHVwEkUKBGFwcHMYASADKAsyLC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuQXBwQ2hvaWNlQgm6SAaSAQMQ6AcSQgoFcnVsZXMYAiADKAsyMy52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuU2V0dXAuUnVsZXNFbnRyeRINCgV3YW50cxgDIAMoCRosCgpSdWxlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiYwoQUGxhblNldHVwUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSPwoFc2V0dXAYAiABKAsyKC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuU2V0dXBCBrpIA8gBASIkChJFeHBvcnRTZXR1cFJlcXVlc3QSDgoGdGFyZ2V0GAEgASgJIo8BChNFeHBvcnRTZXR1cFJlc3BvbnNlEj8KCGNvbXB1dGVyGAEgASgLMi0udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmxpYnJhcnkuQ29tcHV0ZXISNwoFc2V0dXAYAiABKAsyKC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuU2V0dXAiJAoSR2V0UmVjb3ZlcnlSZXF1ZXN0Eg4KBnRhcmdldBgBIAEoCSKiAgoTR2V0UmVjb3ZlcnlSZXNwb25zZRI/Cghjb21wdXRlchgBIAEoCzItLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5saWJyYXJ5LkNvbXB1dGVyEhEKCWF2YWlsYWJsZRgCIAEoCBITCgtkZXN0aW5hdGlvbhgDIAEoCRIwCgxsYXN0X2NvcHlfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDHByYWN0aWNlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQcHJhY3RpY2VfcnVubmluZxgGIAEoCBIPCgd0cm91YmxlGAcgASgJEhMKC21hbmFnZV9ocmVmGAggASgJIi0KG1N0YXJ0UHJhY3RpY2VSZXN0b3JlUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkicAocU3RhcnRQcmFjdGljZVJlc3RvcmVSZXNwb25zZRIPCgdzdGFydGVkGAEgASgIEj8KCGNvbXB1dGVyGAIgASgLMi0udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmxpYnJhcnkuQ29tcHV0ZXIiOQoYTWFrZVJlY292ZXJ5U2hlZXRSZXF1ZXN0Eg4KBnRhcmdldBgBIAEoCRINCgV3b3JkcxgCIAEoCSK9AQoZTWFrZVJlY292ZXJ5U2hlZXRSZXNwb25zZRI/Cghjb21wdXRlchgBIAEoCzItLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5saWJyYXJ5LkNvbXB1dGVyEgwKBGZpbGUYAiABKAwSEQoJZmlsZV9uYW1lGAMgASgJEhEKCWtleV9jb3VudBgEIAEoBRIrCgdtYWRlX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJKCgtMZWF2aW5nSXRlbRINCgVsYWJlbBgBIAEoCRIOCgZkZXRhaWwYAiABKAkSEgoFYnl0ZXMYAyABKARIAIgBAUIICgZfYnl0ZXMiIwoRR2V0TGVhdmluZ1JlcXVlc3QSDgoGdGFyZ2V0GAEgASgJIvEFChJHZXRMZWF2aW5nUmVzcG9uc2USPwoIY29tcHV0ZXIYASABKAsyLS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5Db21wdXRlchI8CgRnb2VzGAIgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkAKCHB1dF9iYWNrGAMgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEj0KBXN0YXlzGAQgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkMKC2Nhbm5vdF91bmRvGAUgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEg8KB2NvbW1hbmQYBiABKAkSFAoMZGVza3RvcF9vbmx5GAcgASgIEg8KB2Jsb2NrZWQYCCABKAkSQAoIcmV0YWluZWQYCSADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQwoLdW5zdXBwb3J0ZWQYCiADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQAoIcmVjb3ZlcnkYCyADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQQoJcmVpbnN0YWxsGAwgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEhkKEXJlY2xhaW1hYmxlX2J5dGVzGA0gASgEEhYKDnJldGFpbmVkX2J5dGVzGA4gASgEEhAKCGhvc3RuYW1lGA8gASgJEg0KBXNjb3BlGBAgASgJIkYKElBsYW5MZWF2aW5nUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSDQoFc2NvcGUYAiABKAkSEQoJa2VlcF9kYXRhGAMgASgIIp0GChNQbGFuTGVhdmluZ1Jlc3BvbnNlEj8KCGNvbXB1dGVyGAEgASgLMi0udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmxpYnJhcnkuQ29tcHV0ZXISDwoHcGxhbl9pZBgCIAEoCRIRCglwbGFuX2hhc2gYAyABKAkSFgoOcmV2aWV3X3ZlcnNpb24YBCABKAkSEAoIaG9zdG5hbWUYBSABKAkSDQoFc2NvcGUYBiABKAkSEQoJa2VlcF9kYXRhGAcgASgIEjwKBGdvZXMYCCADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQAoIcHV0X2JhY2sYCSADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SPQoFc3RheXMYCiADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQwoLY2Fubm90X3VuZG8YCyADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQwoLdW5zdXBwb3J0ZWQYDCADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQAoIcmVjb3ZlcnkYDSADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQQoJcmVpbnN0YWxsGA4gAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEhkKEXJlY2xhaW1hYmxlX2J5dGVzGA8gASgEEhYKDnJldGFpbmVkX2J5dGVzGBAgASgEEhUKDWFwcGx5X2NvbW1hbmQYESABKAkSFgoOdmVyaWZ5X2NvbW1hbmQYEiABKAkSFAoMZGVza3RvcF9vbmx5GBMgASgIEg8KB2Jsb2NrZWQYFCABKAkieQoVQ29uZmlybUxlYXZpbmdSZXF1ZXN0Eg4KBnRhcmdldBgBIAEoCRIPCgdwbGFuX2lkGAIgASgJEhYKDnJldmlld192ZXJzaW9uGAMgASgJEhQKDGNvbmZpcm1fbmFtZRgEIAEoCRIRCglrZWVwX2RhdGEYBSABKAgitwQKFkNvbmZpcm1MZWF2aW5nUmVzcG9uc2USPwoIY29tcHV0ZXIYASABKAsyLS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5Db21wdXRlchIPCgdwbGFuX2lkGAIgASgJEhEKCXBsYW5faGFzaBgDIAEoCRIWCg5yZXZpZXdfdmVyc2lvbhgEIAEoCRIPCgdyZWNoZWNrGAUgASgJEhUKDWFwcGx5X2NvbW1hbmQYBiABKAkSFgoOdmVyaWZ5X2NvbW1hbmQYByABKAkSPAoEZ29lcxgIIAMoCzIuLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5MZWF2aW5nSXRlbRI9CgVzdGF5cxgJIAMoCzIuLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5MZWF2aW5nSXRlbRJDCgt1bnN1cHBvcnRlZBgKIAMoCzIuLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5MZWF2aW5nSXRlbRJACghyZWNvdmVyeRgLIAMoCzIuLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5MZWF2aW5nSXRlbRJBCglyZWluc3RhbGwYDCADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SGQoRcmVjbGFpbWFibGVfYnl0ZXMYDSABKAQqggEKDVNldHVwU3RhbmRpbmcSHgoaU0VUVVBfU1RBTkRJTkdfVU5TUEVDSUZJRUQQABIWChJTRVRVUF9TVEFORElOR19ORVcQARIZChVTRVRVUF9TVEFORElOR19TRVRfVVAQAhIeChpTRVRVUF9TVEFORElOR19JTlRFUlJVUFRFRBADMp4KCgxTZXR1cFNlcnZpY2UScwoIR2V0U2V0dXASMi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuR2V0U2V0dXBSZXF1ZXN0GjMudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkdldFNldHVwUmVzcG9uc2USdgoJTGlzdFdhbnRzEjMudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxpc3RXYW50c1JlcXVlc3QaNC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGlzdFdhbnRzUmVzcG9uc2USeQoJUGxhblNldHVwEjMudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLlBsYW5TZXR1cFJlcXVlc3QaNy52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5QbGFuQ2hhbmdlUmVzcG9uc2USfAoLRXhwb3J0U2V0dXASNS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuRXhwb3J0U2V0dXBSZXF1ZXN0GjYudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkV4cG9ydFNldHVwUmVzcG9uc2USfAoLR2V0UmVjb3ZlcnkSNS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuR2V0UmVjb3ZlcnlSZXF1ZXN0GjYudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkdldFJlY292ZXJ5UmVzcG9uc2USlwEKFFN0YXJ0UHJhY3RpY2VSZXN0b3JlEj4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLlN0YXJ0UHJhY3RpY2VSZXN0b3JlUmVxdWVzdBo/LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5TdGFydFByYWN0aWNlUmVzdG9yZVJlc3BvbnNlEo4BChFNYWtlUmVjb3ZlcnlTaGVldBI7LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5NYWtlUmVjb3ZlcnlTaGVldFJlcXVlc3QaPC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTWFrZVJlY292ZXJ5U2hlZXRSZXNwb25zZRJ5CgpHZXRMZWF2aW5nEjQudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkdldExlYXZpbmdSZXF1ZXN0GjUudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkdldExlYXZpbmdSZXNwb25zZRJ8CgtQbGFuTGVhdmluZxI1LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5QbGFuTGVhdmluZ1JlcXVlc3QaNi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuUGxhbkxlYXZpbmdSZXNwb25zZRKFAQoOQ29uZmlybUxlYXZpbmcSOC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuQ29uZmlybUxlYXZpbmdSZXF1ZXN0GjkudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkNvbmZpcm1MZWF2aW5nUmVzcG9uc2VCU1pRZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktb25ib2FyZGluZy92MS9zZXR1cDtzZXR1cHYxYgZwcm90bzM", [file_buf_validate_validate, file_google_protobuf_timestamp, file_vrooli_onboarding_v1_library_library]);
+  fileDesc("CiZ2cm9vbGktb25ib2FyZGluZy92MS9zZXR1cC9zZXR1cC5wcm90bxIhdnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwIkMKB0ZpbmRpbmcSCgoCaWQYASABKAkSDQoFbGFiZWwYAiABKAkSDgoGZGV0YWlsGAMgASgJEg0KBWtub3duGAQgASgIIo4BCgZIZWxwZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIWCglzaWduZWRfaW4YAyABKAhIAIgBARIMCgRjb3N0GAQgASgJEg8KB21pc3NpbmcYBSABKAkSEAoIbWVuZF91cmwYBiABKAkSEwoLY29zdHNfZXh0cmEYByABKAhCDAoKX3NpZ25lZF9pbiJJCgZDaG9pY2USDQoFdmFsdWUYASABKAkSDQoFbGFiZWwYAiABKAkSDgoGZGV0YWlsGAMgASgJEhEKCWF2YWlsYWJsZRgEIAEoCCKfAQoEUnVsZRIKCgJpZBgBIAEoCRIQCghxdWVzdGlvbhgCIAEoCRINCgV2YWx1ZRgDIAEoCRINCgVsYWJlbBgEIAEoCRI6CgdjaG9pY2VzGAUgAygLMikudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkNob2ljZRIMCgRocmVmGAYgASgJEhEKCWZpcnN0X2RheRgHIAEoCCIzCgVQaWVjZRIOCgR0ZXh0GAEgASgJSAASEQoHcnVsZV9pZBgCIAEoCUgAQgcKBXBpZWNlIiEKD0dldFNldHVwUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkilAQKEEdldFNldHVwUmVzcG9uc2USPwoIY29tcHV0ZXIYASABKAsyLS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5Db21wdXRlchIQCghyZXZpc2lvbhgCIAEoCRJCCghzdGFuZGluZxgDIAEoDjIwLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5TZXR1cFN0YW5kaW5nEjsKCXBhcmFncmFwaBgEIAMoCzIoLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5QaWVjZRI2CgVydWxlcxgFIAMoCzInLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5SdWxlEjwKCGZpbmRpbmdzGAYgAygLMioudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkZpbmRpbmcSOgoHaGVscGVycxgHIAMoCzIpLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5IZWxwZXISOwoKbW9yZV9ydWxlcxgIIAMoCzInLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5SdWxlEj0KBHNpdGUYCSABKAsyLy52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5TaXRlU3RhdHVzIrQCCgRXYW50EgoKAmlkGAEgASgJEhAKCHNlbnRlbmNlGAIgASgJEg4KBmFwcF9pZBgDIAEoCRIQCghhcHBfbmFtZRgEIAEoCRI3CgRyb29tGAUgASgLMikudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmxpYnJhcnkuUm9vbRIYChBuZWVkc190b19zdGF5X29uGAYgASgIEhEKCWF2YWlsYWJsZRgHIAEoCBIPCgd3aHlfbm90GAggASgJEkUKC2VsaWdpYmlsaXR5GAkgASgLMjAudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmxpYnJhcnkuRWxpZ2liaWxpdHkSGwoOZG93bmxvYWRfYnl0ZXMYCiABKARIAIgBAUIRCg9fZG93bmxvYWRfYnl0ZXMiMwoQTGlzdFdhbnRzUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSDwoHcmVmcmVzaBgCIAEoCCLLAQoRTGlzdFdhbnRzUmVzcG9uc2USNgoFd2FudHMYASADKAsyJy52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuV2FudBI/Cghjb21wdXRlchgCIAEoCzItLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5saWJyYXJ5LkNvbXB1dGVyEj0KBHNpdGUYAyABKAsyLy52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5TaXRlU3RhdHVzIl0KCUFwcENob2ljZRIXCgZhcHBfaWQYASABKAlCB7pIBHICEAESNwoEbW9kZRgCIAEoDjIpLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5saWJyYXJ5Lk1vZGUizwEKBVNldHVwEkUKBGFwcHMYASADKAsyLC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuQXBwQ2hvaWNlQgm6SAaSAQMQ6AcSQgoFcnVsZXMYAiADKAsyMy52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuU2V0dXAuUnVsZXNFbnRyeRINCgV3YW50cxgDIAMoCRosCgpSdWxlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiYwoQUGxhblNldHVwUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSPwoFc2V0dXAYAiABKAsyKC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuU2V0dXBCBrpIA8gBASIkChJFeHBvcnRTZXR1cFJlcXVlc3QSDgoGdGFyZ2V0GAEgASgJIo8BChNFeHBvcnRTZXR1cFJlc3BvbnNlEj8KCGNvbXB1dGVyGAEgASgLMi0udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmxpYnJhcnkuQ29tcHV0ZXISNwoFc2V0dXAYAiABKAsyKC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuU2V0dXAiJAoSR2V0UmVjb3ZlcnlSZXF1ZXN0Eg4KBnRhcmdldBgBIAEoCSKiAgoTR2V0UmVjb3ZlcnlSZXNwb25zZRI/Cghjb21wdXRlchgBIAEoCzItLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5saWJyYXJ5LkNvbXB1dGVyEhEKCWF2YWlsYWJsZRgCIAEoCBITCgtkZXN0aW5hdGlvbhgDIAEoCRIwCgxsYXN0X2NvcHlfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDHByYWN0aWNlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQcHJhY3RpY2VfcnVubmluZxgGIAEoCBIPCgd0cm91YmxlGAcgASgJEhMKC21hbmFnZV9ocmVmGAggASgJIi0KG1N0YXJ0UHJhY3RpY2VSZXN0b3JlUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkicAocU3RhcnRQcmFjdGljZVJlc3RvcmVSZXNwb25zZRIPCgdzdGFydGVkGAEgASgIEj8KCGNvbXB1dGVyGAIgASgLMi0udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLmxpYnJhcnkuQ29tcHV0ZXIiOQoYTWFrZVJlY292ZXJ5U2hlZXRSZXF1ZXN0Eg4KBnRhcmdldBgBIAEoCRINCgV3b3JkcxgCIAEoCSK9AQoZTWFrZVJlY292ZXJ5U2hlZXRSZXNwb25zZRI/Cghjb21wdXRlchgBIAEoCzItLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5saWJyYXJ5LkNvbXB1dGVyEgwKBGZpbGUYAiABKAwSEQoJZmlsZV9uYW1lGAMgASgJEhEKCWtleV9jb3VudBgEIAEoBRIrCgdtYWRlX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJKCgtMZWF2aW5nSXRlbRINCgVsYWJlbBgBIAEoCRIOCgZkZXRhaWwYAiABKAkSEgoFYnl0ZXMYAyABKARIAIgBAUIICgZfYnl0ZXMiIwoRR2V0TGVhdmluZ1JlcXVlc3QSDgoGdGFyZ2V0GAEgASgJIrMGChJHZXRMZWF2aW5nUmVzcG9uc2USPwoIY29tcHV0ZXIYASABKAsyLS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5Db21wdXRlchI8CgRnb2VzGAIgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkAKCHB1dF9iYWNrGAMgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEj0KBXN0YXlzGAQgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkMKC2Nhbm5vdF91bmRvGAUgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEg8KB2NvbW1hbmQYBiABKAkSFAoMZGVza3RvcF9vbmx5GAcgASgIEg8KB2Jsb2NrZWQYCCABKAkSQAoIcmV0YWluZWQYCSADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQwoLdW5zdXBwb3J0ZWQYCiADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQAoIcmVjb3ZlcnkYCyADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQQoJcmVpbnN0YWxsGAwgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEhkKEXJlY2xhaW1hYmxlX2J5dGVzGA0gASgEEhYKDnJldGFpbmVkX2J5dGVzGA4gASgEEhAKCGhvc3RuYW1lGA8gASgJEg0KBXNjb3BlGBAgASgJEkAKBnJlc3VtZRgRIAEoCzIwLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5MZWF2aW5nUmVzdW1lIrIFCg1MZWF2aW5nUmVzdW1lEg8KB3BsYW5faWQYASABKAkSFgoOcmV2aWV3X3ZlcnNpb24YAiABKAkSEQoJcGxhbl9oYXNoGAMgASgJEhAKCGhvc3RuYW1lGAQgASgJEg0KBXNjb3BlGAUgASgJEhEKCWtlZXBfZGF0YRgGIAEoCBIPCgdwYXJ0aWFsGAcgASgIEhEKCXJldHJ5YWJsZRgIIAEoCBI8CgRnb2VzGAkgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEj8KB3JlbW92ZWQYCiADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQQoJcmVtYWluaW5nGAsgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkMKC25vdF9jaGVja2VkGAwgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkAKCHJldGFpbmVkGA0gAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkAKCHJlY292ZXJ5GA4gAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkEKCXJlaW5zdGFsbBgPIAMoCzIuLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5MZWF2aW5nSXRlbRIZChFyZWNsYWltYWJsZV9ieXRlcxgQIAEoBBIWCg5yZXRhaW5lZF9ieXRlcxgRIAEoBBIMCgRub3RlGBIgASgJIlkKElBsYW5MZWF2aW5nUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSDQoFc2NvcGUYAiABKAkSFgoJa2VlcF9kYXRhGAMgASgISACIAQFCDAoKX2tlZXBfZGF0YSKdBgoTUGxhbkxlYXZpbmdSZXNwb25zZRI/Cghjb21wdXRlchgBIAEoCzItLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5saWJyYXJ5LkNvbXB1dGVyEg8KB3BsYW5faWQYAiABKAkSEQoJcGxhbl9oYXNoGAMgASgJEhYKDnJldmlld192ZXJzaW9uGAQgASgJEhAKCGhvc3RuYW1lGAUgASgJEg0KBXNjb3BlGAYgASgJEhEKCWtlZXBfZGF0YRgHIAEoCBI8CgRnb2VzGAggAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkAKCHB1dF9iYWNrGAkgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEj0KBXN0YXlzGAogAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkMKC2Nhbm5vdF91bmRvGAsgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkMKC3Vuc3VwcG9ydGVkGAwgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkAKCHJlY292ZXJ5GA0gAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkEKCXJlaW5zdGFsbBgOIAMoCzIuLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5MZWF2aW5nSXRlbRIZChFyZWNsYWltYWJsZV9ieXRlcxgPIAEoBBIWCg5yZXRhaW5lZF9ieXRlcxgQIAEoBBIVCg1hcHBseV9jb21tYW5kGBEgASgJEhYKDnZlcmlmeV9jb21tYW5kGBIgASgJEhQKDGRlc2t0b3Bfb25seRgTIAEoCBIPCgdibG9ja2VkGBQgASgJIowBChVDb25maXJtTGVhdmluZ1JlcXVlc3QSDgoGdGFyZ2V0GAEgASgJEg8KB3BsYW5faWQYAiABKAkSFgoOcmV2aWV3X3ZlcnNpb24YAyABKAkSFAoMY29uZmlybV9uYW1lGAQgASgJEhYKCWtlZXBfZGF0YRgFIAEoCEgAiAEBQgwKCl9rZWVwX2RhdGEitwQKFkNvbmZpcm1MZWF2aW5nUmVzcG9uc2USPwoIY29tcHV0ZXIYASABKAsyLS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5Db21wdXRlchIPCgdwbGFuX2lkGAIgASgJEhEKCXBsYW5faGFzaBgDIAEoCRIWCg5yZXZpZXdfdmVyc2lvbhgEIAEoCRIPCgdyZWNoZWNrGAUgASgJEhUKDWFwcGx5X2NvbW1hbmQYBiABKAkSFgoOdmVyaWZ5X2NvbW1hbmQYByABKAkSPAoEZ29lcxgIIAMoCzIuLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5MZWF2aW5nSXRlbRI9CgVzdGF5cxgJIAMoCzIuLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5MZWF2aW5nSXRlbRJDCgt1bnN1cHBvcnRlZBgKIAMoCzIuLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5MZWF2aW5nSXRlbRJACghyZWNvdmVyeRgLIAMoCzIuLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5MZWF2aW5nSXRlbRJBCglyZWluc3RhbGwYDCADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SGQoRcmVjbGFpbWFibGVfYnl0ZXMYDSABKAQiuQEKFUV4ZWN1dGVMZWF2aW5nUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSDwoHcGxhbl9pZBgCIAEoCRIWCg5yZXZpZXdfdmVyc2lvbhgDIAEoCRIUCgxjb25maXJtX25hbWUYBCABKAkSFgoJa2VlcF9kYXRhGAUgASgISACIAQESDQoFc2NvcGUYBiABKAkSHAoUYXBwcm92ZV9pcnJldmVyc2libGUYByABKAhCDAoKX2tlZXBfZGF0YSLpBwoWRXhlY3V0ZUxlYXZpbmdSZXNwb25zZRI/Cghjb21wdXRlchgBIAEoCzItLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5saWJyYXJ5LkNvbXB1dGVyEg8KB3BsYW5faWQYAiABKAkSEQoJcGxhbl9oYXNoGAMgASgJEhYKDnJldmlld192ZXJzaW9uGAQgASgJEhAKCGhvc3RuYW1lGAUgASgJEg0KBXNjb3BlGAYgASgJEhEKCWtlZXBfZGF0YRgHIAEoCBIQCghjb21wbGV0ZRgIIAEoCBIRCglyZXRyeWFibGUYCSABKAgSSwoHb3V0Y29tZRgKIAEoDjI6LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5MZWF2aW5nRXhlY3V0aW9uT3V0Y29tZRIPCgdtZXNzYWdlGAsgASgJEj8KB3JlbW92ZWQYDCADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQQoJcmVtYWluaW5nGA0gAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkMKC25vdF9jaGVja2VkGA4gAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkAKCHJldGFpbmVkGA8gAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEj0KBXN0YXlzGBAgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkMKC3Vuc3VwcG9ydGVkGBEgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkAKCHJlY292ZXJ5GBIgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEkEKCXJlaW5zdGFsbBgTIAMoCzIuLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5MZWF2aW5nSXRlbRIZChFyZWNsYWltYWJsZV9ieXRlcxgUIAEoBBIWCg5yZXRhaW5lZF9ieXRlcxgVIAEoBBIVCg1hcHBseV9jb21tYW5kGBYgASgJEhYKDnZlcmlmeV9jb21tYW5kGBcgASgJEhQKDGRlc2t0b3Bfb25seRgYIAEoCBIPCgdibG9ja2VkGBkgASgJIoQBChRWZXJpZnlMZWF2aW5nUmVxdWVzdBIOCgZ0YXJnZXQYASABKAkSDwoHcGxhbl9pZBgCIAEoCRIWCg5yZXZpZXdfdmVyc2lvbhgDIAEoCRINCgVzY29wZRgEIAEoCRIWCglrZWVwX2RhdGEYBSABKAhIAIgBAUIMCgpfa2VlcF9kYXRhIoYGChVWZXJpZnlMZWF2aW5nUmVzcG9uc2USPwoIY29tcHV0ZXIYASABKAsyLS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5Db21wdXRlchIPCgdwbGFuX2lkGAIgASgJEhEKCXBsYW5faGFzaBgDIAEoCRIWCg5yZXZpZXdfdmVyc2lvbhgEIAEoCRIQCghob3N0bmFtZRgFIAEoCRINCgVzY29wZRgGIAEoCRIRCglrZWVwX2RhdGEYByABKAgSEAoIY29tcGxldGUYCCABKAgSEQoJcmV0cnlhYmxlGAkgASgIEg8KB21lc3NhZ2UYCiABKAkSPwoHcmVtb3ZlZBgLIAMoCzIuLnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5MZWF2aW5nSXRlbRJBCglyZW1haW5pbmcYDCADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQwoLbm90X2NoZWNrZWQYDSADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQAoIcmV0YWluZWQYDiADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQwoLdW5zdXBwb3J0ZWQYDyADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQAoIcmVjb3ZlcnkYECADKAsyLi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGVhdmluZ0l0ZW0SQQoJcmVpbnN0YWxsGBEgAygLMi4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxlYXZpbmdJdGVtEhkKEXJlY2xhaW1hYmxlX2J5dGVzGBIgASgEEhYKDnJldGFpbmVkX2J5dGVzGBMgASgEKoIBCg1TZXR1cFN0YW5kaW5nEh4KGlNFVFVQX1NUQU5ESU5HX1VOU1BFQ0lGSUVEEAASFgoSU0VUVVBfU1RBTkRJTkdfTkVXEAESGQoVU0VUVVBfU1RBTkRJTkdfU0VUX1VQEAISHgoaU0VUVVBfU1RBTkRJTkdfSU5URVJSVVBURUQQAyq5AQoXTGVhdmluZ0V4ZWN1dGlvbk91dGNvbWUSKQolTEVBVklOR19FWEVDVVRJT05fT1VUQ09NRV9VTlNQRUNJRklFRBAAEiUKIUxFQVZJTkdfRVhFQ1VUSU9OX09VVENPTUVfUkVNT1ZFRBABEiUKIUxFQVZJTkdfRVhFQ1VUSU9OX09VVENPTUVfUEFSVElBTBACEiUKIUxFQVZJTkdfRVhFQ1VUSU9OX09VVENPTUVfQkxPQ0tFRBADMqsMCgxTZXR1cFNlcnZpY2UScwoIR2V0U2V0dXASMi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuR2V0U2V0dXBSZXF1ZXN0GjMudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkdldFNldHVwUmVzcG9uc2USdgoJTGlzdFdhbnRzEjMudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkxpc3RXYW50c1JlcXVlc3QaNC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTGlzdFdhbnRzUmVzcG9uc2USeQoJUGxhblNldHVwEjMudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLlBsYW5TZXR1cFJlcXVlc3QaNy52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEubGlicmFyeS5QbGFuQ2hhbmdlUmVzcG9uc2USfAoLRXhwb3J0U2V0dXASNS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuRXhwb3J0U2V0dXBSZXF1ZXN0GjYudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkV4cG9ydFNldHVwUmVzcG9uc2USfAoLR2V0UmVjb3ZlcnkSNS52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuR2V0UmVjb3ZlcnlSZXF1ZXN0GjYudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkdldFJlY292ZXJ5UmVzcG9uc2USlwEKFFN0YXJ0UHJhY3RpY2VSZXN0b3JlEj4udnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLlN0YXJ0UHJhY3RpY2VSZXN0b3JlUmVxdWVzdBo/LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5TdGFydFByYWN0aWNlUmVzdG9yZVJlc3BvbnNlEo4BChFNYWtlUmVjb3ZlcnlTaGVldBI7LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5NYWtlUmVjb3ZlcnlTaGVldFJlcXVlc3QaPC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuTWFrZVJlY292ZXJ5U2hlZXRSZXNwb25zZRJ5CgpHZXRMZWF2aW5nEjQudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkdldExlYXZpbmdSZXF1ZXN0GjUudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkdldExlYXZpbmdSZXNwb25zZRJ8CgtQbGFuTGVhdmluZxI1LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5QbGFuTGVhdmluZ1JlcXVlc3QaNi52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuUGxhbkxlYXZpbmdSZXNwb25zZRKFAQoOQ29uZmlybUxlYXZpbmcSOC52cm9vbGkudnJvb2xpX29uYm9hcmRpbmcudjEuc2V0dXAuQ29uZmlybUxlYXZpbmdSZXF1ZXN0GjkudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkNvbmZpcm1MZWF2aW5nUmVzcG9uc2UShQEKDkV4ZWN1dGVMZWF2aW5nEjgudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLkV4ZWN1dGVMZWF2aW5nUmVxdWVzdBo5LnZyb29saS52cm9vbGlfb25ib2FyZGluZy52MS5zZXR1cC5FeGVjdXRlTGVhdmluZ1Jlc3BvbnNlEoIBCg1WZXJpZnlMZWF2aW5nEjcudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLlZlcmlmeUxlYXZpbmdSZXF1ZXN0GjgudnJvb2xpLnZyb29saV9vbmJvYXJkaW5nLnYxLnNldHVwLlZlcmlmeUxlYXZpbmdSZXNwb25zZUJTWlFnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3Zyb29saS1vbmJvYXJkaW5nL3YxL3NldHVwO3NldHVwdjFiBnByb3RvMw", [file_buf_validate_validate, file_google_protobuf_timestamp, file_vrooli_onboarding_v1_library_library]);
 
 /**
  * Finding is one thing seen on this computer. Unknown is said, not guessed.
@@ -854,6 +854,13 @@ export type GetLeavingResponse = Message<"vrooli.vrooli_onboarding.v1.setup.GetL
    * @generated from field: string scope = 16;
    */
   scope: string;
+
+  /**
+   * A partial or interrupted frozen plan that can be checked and retried.
+   *
+   * @generated from field: vrooli.vrooli_onboarding.v1.setup.LeavingResume resume = 17;
+   */
+  resume?: LeavingResume | undefined;
 };
 
 /**
@@ -862,6 +869,114 @@ export type GetLeavingResponse = Message<"vrooli.vrooli_onboarding.v1.setup.GetL
  */
 export const GetLeavingResponseSchema: GenMessage<GetLeavingResponse> = /*@__PURE__*/
   messageDesc(file_vrooli_onboarding_v1_setup_setup, 23);
+
+/**
+ * LeavingResume names a frozen removal plan that stopped before every entry
+ * was observed gone. Presenting its plan id and review version resumes the
+ * same plan without discovering new removal targets.
+ *
+ * @generated from message vrooli.vrooli_onboarding.v1.setup.LeavingResume
+ */
+export type LeavingResume = Message<"vrooli.vrooli_onboarding.v1.setup.LeavingResume"> & {
+  /**
+   * @generated from field: string plan_id = 1;
+   */
+  planId: string;
+
+  /**
+   * @generated from field: string review_version = 2;
+   */
+  reviewVersion: string;
+
+  /**
+   * @generated from field: string plan_hash = 3;
+   */
+  planHash: string;
+
+  /**
+   * @generated from field: string hostname = 4;
+   */
+  hostname: string;
+
+  /**
+   * @generated from field: string scope = 5;
+   */
+  scope: string;
+
+  /**
+   * @generated from field: bool keep_data = 6;
+   */
+  keepData: boolean;
+
+  /**
+   * @generated from field: bool partial = 7;
+   */
+  partial: boolean;
+
+  /**
+   * @generated from field: bool retryable = 8;
+   */
+  retryable: boolean;
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem goes = 9;
+   */
+  goes: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem removed = 10;
+   */
+  removed: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem remaining = 11;
+   */
+  remaining: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem not_checked = 12;
+   */
+  notChecked: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem retained = 13;
+   */
+  retained: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem recovery = 14;
+   */
+  recovery: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem reinstall = 15;
+   */
+  reinstall: LeavingItem[];
+
+  /**
+   * @generated from field: uint64 reclaimable_bytes = 16;
+   */
+  reclaimableBytes: bigint;
+
+  /**
+   * @generated from field: uint64 retained_bytes = 17;
+   */
+  retainedBytes: bigint;
+
+  /**
+   * What was observed and what the person should do next.
+   *
+   * @generated from field: string note = 18;
+   */
+  note: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.setup.LeavingResume.
+ * Use `create(LeavingResumeSchema)` to create a new message.
+ */
+export const LeavingResumeSchema: GenMessage<LeavingResume> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_setup_setup, 24);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.setup.PlanLeavingRequest
@@ -880,11 +995,12 @@ export type PlanLeavingRequest = Message<"vrooli.vrooli_onboarding.v1.setup.Plan
   scope: string;
 
   /**
-   * Preserve customer work, keys and backups under the runtime home.
+   * Preserve customer work, keys and backups under the runtime home. Defaults
+   * to true when unset; removing work requires an explicit false.
    *
-   * @generated from field: bool keep_data = 3;
+   * @generated from field: optional bool keep_data = 3;
    */
-  keepData: boolean;
+  keepData?: boolean | undefined;
 };
 
 /**
@@ -892,7 +1008,7 @@ export type PlanLeavingRequest = Message<"vrooli.vrooli_onboarding.v1.setup.Plan
  * Use `create(PlanLeavingRequestSchema)` to create a new message.
  */
 export const PlanLeavingRequestSchema: GenMessage<PlanLeavingRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_setup_setup, 24);
+  messageDesc(file_vrooli_onboarding_v1_setup_setup, 25);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.setup.PlanLeavingResponse
@@ -1009,7 +1125,7 @@ export type PlanLeavingResponse = Message<"vrooli.vrooli_onboarding.v1.setup.Pla
  * Use `create(PlanLeavingResponseSchema)` to create a new message.
  */
 export const PlanLeavingResponseSchema: GenMessage<PlanLeavingResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_setup_setup, 25);
+  messageDesc(file_vrooli_onboarding_v1_setup_setup, 26);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingRequest
@@ -1038,9 +1154,11 @@ export type ConfirmLeavingRequest = Message<"vrooli.vrooli_onboarding.v1.setup.C
   confirmName: string;
 
   /**
-   * @generated from field: bool keep_data = 5;
+   * Defaults to true when unset and must match the frozen plan.
+   *
+   * @generated from field: optional bool keep_data = 5;
    */
-  keepData: boolean;
+  keepData?: boolean | undefined;
 };
 
 /**
@@ -1048,7 +1166,7 @@ export type ConfirmLeavingRequest = Message<"vrooli.vrooli_onboarding.v1.setup.C
  * Use `create(ConfirmLeavingRequestSchema)` to create a new message.
  */
 export const ConfirmLeavingRequestSchema: GenMessage<ConfirmLeavingRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_setup_setup, 26);
+  messageDesc(file_vrooli_onboarding_v1_setup_setup, 27);
 
 /**
  * @generated from message vrooli.vrooli_onboarding.v1.setup.ConfirmLeavingResponse
@@ -1127,7 +1245,355 @@ export type ConfirmLeavingResponse = Message<"vrooli.vrooli_onboarding.v1.setup.
  * Use `create(ConfirmLeavingResponseSchema)` to create a new message.
  */
 export const ConfirmLeavingResponseSchema: GenMessage<ConfirmLeavingResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_onboarding_v1_setup_setup, 27);
+  messageDesc(file_vrooli_onboarding_v1_setup_setup, 28);
+
+/**
+ * @generated from message vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingRequest
+ */
+export type ExecuteLeavingRequest = Message<"vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingRequest"> & {
+  /**
+   * @generated from field: string target = 1;
+   */
+  target: string;
+
+  /**
+   * @generated from field: string plan_id = 2;
+   */
+  planId: string;
+
+  /**
+   * @generated from field: string review_version = 3;
+   */
+  reviewVersion: string;
+
+  /**
+   * Must equal the live hostname shown in the plan.
+   *
+   * @generated from field: string confirm_name = 4;
+   */
+  confirmName: string;
+
+  /**
+   * Defaults to true when unset and must match the frozen plan.
+   *
+   * @generated from field: optional bool keep_data = 5;
+   */
+  keepData?: boolean | undefined;
+
+  /**
+   * Must match the frozen plan's scope when present.
+   *
+   * @generated from field: string scope = 6;
+   */
+  scope: string;
+
+  /**
+   * Separate explicit consent to irreversible removal. ConfirmLeaving never
+   * sets this and no client may treat a confirmed command as this approval.
+   *
+   * @generated from field: bool approve_irreversible = 7;
+   */
+  approveIrreversible: boolean;
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingRequest.
+ * Use `create(ExecuteLeavingRequestSchema)` to create a new message.
+ */
+export const ExecuteLeavingRequestSchema: GenMessage<ExecuteLeavingRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_setup_setup, 29);
+
+/**
+ * @generated from message vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingResponse
+ */
+export type ExecuteLeavingResponse = Message<"vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingResponse"> & {
+  /**
+   * @generated from field: vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+   */
+  computer?: Computer | undefined;
+
+  /**
+   * @generated from field: string plan_id = 2;
+   */
+  planId: string;
+
+  /**
+   * @generated from field: string plan_hash = 3;
+   */
+  planHash: string;
+
+  /**
+   * @generated from field: string review_version = 4;
+   */
+  reviewVersion: string;
+
+  /**
+   * @generated from field: string hostname = 5;
+   */
+  hostname: string;
+
+  /**
+   * @generated from field: string scope = 6;
+   */
+  scope: string;
+
+  /**
+   * @generated from field: bool keep_data = 7;
+   */
+  keepData: boolean;
+
+  /**
+   * Complete means no frozen removal entry was observed still present.
+   *
+   * @generated from field: bool complete = 8;
+   */
+  complete: boolean;
+
+  /**
+   * Retryable means the same frozen plan and review version may be tried
+   * again without a new plan.
+   *
+   * @generated from field: bool retryable = 9;
+   */
+  retryable: boolean;
+
+  /**
+   * @generated from field: vrooli.vrooli_onboarding.v1.setup.LeavingExecutionOutcome outcome = 10;
+   */
+  outcome: LeavingExecutionOutcome;
+
+  /**
+   * What happened, including a partial stop and next step.
+   *
+   * @generated from field: string message = 11;
+   */
+  message: string;
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem removed = 12;
+   */
+  removed: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem remaining = 13;
+   */
+  remaining: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem not_checked = 14;
+   */
+  notChecked: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem retained = 15;
+   */
+  retained: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem stays = 16;
+   */
+  stays: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem unsupported = 17;
+   */
+  unsupported: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem recovery = 18;
+   */
+  recovery: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem reinstall = 19;
+   */
+  reinstall: LeavingItem[];
+
+  /**
+   * @generated from field: uint64 reclaimable_bytes = 20;
+   */
+  reclaimableBytes: bigint;
+
+  /**
+   * @generated from field: uint64 retained_bytes = 21;
+   */
+  retainedBytes: bigint;
+
+  /**
+   * Terminal handoff lines remain available only as a fallback.
+   *
+   * @generated from field: string apply_command = 22;
+   */
+  applyCommand: string;
+
+  /**
+   * @generated from field: string verify_command = 23;
+   */
+  verifyCommand: string;
+
+  /**
+   * @generated from field: bool desktop_only = 24;
+   */
+  desktopOnly: boolean;
+
+  /**
+   * @generated from field: string blocked = 25;
+   */
+  blocked: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.setup.ExecuteLeavingResponse.
+ * Use `create(ExecuteLeavingResponseSchema)` to create a new message.
+ */
+export const ExecuteLeavingResponseSchema: GenMessage<ExecuteLeavingResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_setup_setup, 30);
+
+/**
+ * @generated from message vrooli.vrooli_onboarding.v1.setup.VerifyLeavingRequest
+ */
+export type VerifyLeavingRequest = Message<"vrooli.vrooli_onboarding.v1.setup.VerifyLeavingRequest"> & {
+  /**
+   * @generated from field: string target = 1;
+   */
+  target: string;
+
+  /**
+   * @generated from field: string plan_id = 2;
+   */
+  planId: string;
+
+  /**
+   * @generated from field: string review_version = 3;
+   */
+  reviewVersion: string;
+
+  /**
+   * @generated from field: string scope = 4;
+   */
+  scope: string;
+
+  /**
+   * Defaults to true when unset and must match the frozen plan.
+   *
+   * @generated from field: optional bool keep_data = 5;
+   */
+  keepData?: boolean | undefined;
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.setup.VerifyLeavingRequest.
+ * Use `create(VerifyLeavingRequestSchema)` to create a new message.
+ */
+export const VerifyLeavingRequestSchema: GenMessage<VerifyLeavingRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_setup_setup, 31);
+
+/**
+ * @generated from message vrooli.vrooli_onboarding.v1.setup.VerifyLeavingResponse
+ */
+export type VerifyLeavingResponse = Message<"vrooli.vrooli_onboarding.v1.setup.VerifyLeavingResponse"> & {
+  /**
+   * @generated from field: vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+   */
+  computer?: Computer | undefined;
+
+  /**
+   * @generated from field: string plan_id = 2;
+   */
+  planId: string;
+
+  /**
+   * @generated from field: string plan_hash = 3;
+   */
+  planHash: string;
+
+  /**
+   * @generated from field: string review_version = 4;
+   */
+  reviewVersion: string;
+
+  /**
+   * @generated from field: string hostname = 5;
+   */
+  hostname: string;
+
+  /**
+   * @generated from field: string scope = 6;
+   */
+  scope: string;
+
+  /**
+   * @generated from field: bool keep_data = 7;
+   */
+  keepData: boolean;
+
+  /**
+   * @generated from field: bool complete = 8;
+   */
+  complete: boolean;
+
+  /**
+   * @generated from field: bool retryable = 9;
+   */
+  retryable: boolean;
+
+  /**
+   * @generated from field: string message = 10;
+   */
+  message: string;
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem removed = 11;
+   */
+  removed: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem remaining = 12;
+   */
+  remaining: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem not_checked = 13;
+   */
+  notChecked: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem retained = 14;
+   */
+  retained: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem unsupported = 15;
+   */
+  unsupported: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem recovery = 16;
+   */
+  recovery: LeavingItem[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_onboarding.v1.setup.LeavingItem reinstall = 17;
+   */
+  reinstall: LeavingItem[];
+
+  /**
+   * @generated from field: uint64 reclaimable_bytes = 18;
+   */
+  reclaimableBytes: bigint;
+
+  /**
+   * @generated from field: uint64 retained_bytes = 19;
+   */
+  retainedBytes: bigint;
+};
+
+/**
+ * Describes the message vrooli.vrooli_onboarding.v1.setup.VerifyLeavingResponse.
+ * Use `create(VerifyLeavingResponseSchema)` to create a new message.
+ */
+export const VerifyLeavingResponseSchema: GenMessage<VerifyLeavingResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_onboarding_v1_setup_setup, 32);
 
 /**
  * @generated from enum vrooli.vrooli_onboarding.v1.setup.SetupStanding
@@ -1159,6 +1625,37 @@ export enum SetupStanding {
  */
 export const SetupStandingSchema: GenEnum<SetupStanding> = /*@__PURE__*/
   enumDesc(file_vrooli_onboarding_v1_setup_setup, 0);
+
+/**
+ * @generated from enum vrooli.vrooli_onboarding.v1.setup.LeavingExecutionOutcome
+ */
+export enum LeavingExecutionOutcome {
+  /**
+   * @generated from enum value: LEAVING_EXECUTION_OUTCOME_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: LEAVING_EXECUTION_OUTCOME_REMOVED = 1;
+   */
+  REMOVED = 1,
+
+  /**
+   * @generated from enum value: LEAVING_EXECUTION_OUTCOME_PARTIAL = 2;
+   */
+  PARTIAL = 2,
+
+  /**
+   * @generated from enum value: LEAVING_EXECUTION_OUTCOME_BLOCKED = 3;
+   */
+  BLOCKED = 3,
+}
+
+/**
+ * Describes the enum vrooli.vrooli_onboarding.v1.setup.LeavingExecutionOutcome.
+ */
+export const LeavingExecutionOutcomeSchema: GenEnum<LeavingExecutionOutcome> = /*@__PURE__*/
+  enumDesc(file_vrooli_onboarding_v1_setup_setup, 1);
 
 /**
  * SetupService holds the one paragraph that describes a setup. The first day,
@@ -1260,7 +1757,8 @@ export const SetupService: GenService<{
   /**
    * ConfirmLeaving rechecks a reviewed plan against the live version and
    * ownership, then returns the guarded line a person runs in their terminal.
-   * It removes nothing and never mints a credential.
+   * It removes nothing and never mints a credential. Confirmation alone never
+   * authorizes deletion.
    *
    * @generated from rpc vrooli.vrooli_onboarding.v1.setup.SetupService.ConfirmLeaving
    */
@@ -1268,6 +1766,30 @@ export const SetupService: GenService<{
     methodKind: "unary";
     input: typeof ConfirmLeavingRequestSchema;
     output: typeof ConfirmLeavingResponseSchema;
+  },
+  /**
+   * ExecuteLeaving is the separate, explicitly approved irreversible action.
+   * It rechecks the exact reviewed plan, removes only its frozen ownership
+   * entries through cliinstall, then independently observes what remains. It
+   * refuses agents, remote targets, stale approval and protected data.
+   *
+   * @generated from rpc vrooli.vrooli_onboarding.v1.setup.SetupService.ExecuteLeaving
+   */
+  executeLeaving: {
+    methodKind: "unary";
+    input: typeof ExecuteLeavingRequestSchema;
+    output: typeof ExecuteLeavingResponseSchema;
+  },
+  /**
+   * VerifyLeaving independently observes a frozen plan without removing
+   * anything, so a partial or interrupted removal can be checked and resumed.
+   *
+   * @generated from rpc vrooli.vrooli_onboarding.v1.setup.SetupService.VerifyLeaving
+   */
+  verifyLeaving: {
+    methodKind: "unary";
+    input: typeof VerifyLeavingRequestSchema;
+    output: typeof VerifyLeavingResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_vrooli_onboarding_v1_setup_setup, 0);

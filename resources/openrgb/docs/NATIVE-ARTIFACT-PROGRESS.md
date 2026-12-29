@@ -1,6 +1,6 @@
 # Native artifact owner checkpoint
 
-Read main delivery CHARTER/SPEC/STATUS/FEEDBACK and native gap audit first, and CHARTER again after compaction. Work only /home/matthalloran8/Vrooli-native-lighting. Parent retains full destination; no main/Git/root/native service/device/target effects in this lane. Both VROOLI_ROOT and VROOLI_SOURCE_ROOT MUST be absolute isolated root on source-aware commands.
+Read main delivery CHARTER/SPEC/STATUS/FEEDBACK and native gap audit first, and CHARTER again after compaction. Work only /home/operator/Vrooli-native-lighting. Parent retains full destination; no main/Git/root/native service/device/target effects in this lane. Both VROOLI_ROOT and VROOLI_SOURCE_ROOT MUST be absolute isolated root on source-aware commands.
 
 ## Current disposition — reopened repair complete for source/offline component
 
@@ -62,7 +62,7 @@ Current maturation: K CLEAN current-derived/actualoperator source (no material f
 
 ## Evidence/recovery pointers
 
-All official new bytes .vrooli/work/openrgb-official-1.1; governedrepeat .vrooli/work/openrgb-governed-1.1/receipts.json. Set VROOLI_OPENRGB_PROFILE_MEASUREMENT_ROOT to originalroot for actualopt-in tests. VROOLI_OPENRGB_MSVC_BUNDLE=originalroot/OpenRGB_1.1_Windows_64_8e16de2/OpenRGB Windows 64-bit. Currenthost readonly adoption optin /home/matthalloran8/.vrooli/artifacts/openrgb/1.1/openrgb.AppImage. No SDK/vendor processes run.
+All official new bytes .vrooli/work/openrgb-official-1.1; governedrepeat .vrooli/work/openrgb-governed-1.1/receipts.json. Set VROOLI_OPENRGB_PROFILE_MEASUREMENT_ROOT to originalroot for actualopt-in tests. VROOLI_OPENRGB_MSVC_BUNDLE=originalroot/OpenRGB_1.1_Windows_64_8e16de2/OpenRGB Windows 64-bit. Currenthost readonly adoption optin /home/operator/.vrooli/artifacts/openrgb/1.1/openrgb.AppImage. No SDK/vendor processes run.
 
 Pre-migration61 artifactfiles(+binaryfetch) preserved .vrooli/work/native-artifact-before-operator-migration/source +manifest. Old A-J findings/rechecks retained, historical detailed progress NATIVE-ARTIFACT-HISTORY.md. Workrecords306cb930-82fd-4013-a06b-290473aabded and7224ca8c-3bd2-48f2-a37f-0131f34d1dbf describe old sourcepoints. Supplemental NATIVE-LIGHTING-GOVERNANCE-SNAPSHOT records canonical schema/toolchain+802 templateinputs byteidenticalmain; broad isolated packagebaseline ran with6 disclosed sparse/otherowner failures, never allgreen.
 

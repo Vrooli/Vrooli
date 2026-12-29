@@ -1,0 +1,550 @@
+syntax = "proto3";
+
+package vrooli.vrooli_onboarding.v1.managed;
+
+import "buf/validate/validate.proto";
+import "vrooli-onboarding/v1/library/library.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/managed;managedv1";
+
+// ManagedService is the optional, current-account Windows connection. It
+// reviews and confirms one fixed signed release, repairs the selected
+// generation, moves to a newer fixed release and returns to the retained
+// predecessor. The minimal profile is fixed and it never pairs a computer,
+// installs a service or grants access. Review mutates no installation state.
+service ManagedService {
+  rpc GetManagedRuntime(GetManagedRuntimeRequest) returns (GetManagedRuntimeResponse);
+  rpc ReviewManagedRuntime(ReviewManagedRuntimeRequest) returns (ReviewManagedRuntimeResponse);
+  rpc ConfirmManagedRuntime(ConfirmManagedRuntimeRequest) returns (ConfirmManagedRuntimeResponse);
+  rpc ReviewManagedRollback(ReviewManagedRollbackRequest) returns (ReviewManagedRollbackResponse);
+  rpc ConfirmManagedRollback(ConfirmManagedRollbackRequest) returns (ConfirmManagedRollbackResponse);
+  rpc ReviewManagedRemoval(ReviewManagedRemovalRequest) returns (ReviewManagedRemovalResponse);
+  rpc ConfirmManagedRemoval(ConfirmManagedRemovalRequest) returns (ConfirmManagedRemovalResponse);
+  // The separate, per-account desktop availability choice. It is off by
+  // default, never paired with enrollment, and never grants access. Activation
+  // only reconciles an existing user-scoped Bridge agent service when a matching
+  // verified companion and the existing permission model allow it.
+  rpc GetCompanionChoice(GetCompanionChoiceRequest) returns (GetCompanionChoiceResponse);
+  rpc ReviewCompanionChoice(ReviewCompanionChoiceRequest) returns (ReviewCompanionChoiceResponse);
+  rpc ConfirmCompanionChoice(ConfirmCompanionChoiceRequest) returns (ConfirmCompanionChoiceResponse);
+}
+
+enum ManagedRuntimeState {
+  MANAGED_RUNTIME_STATE_UNSPECIFIED = 0;
+  MANAGED_RUNTIME_STATE_NONE = 1;
+  MANAGED_RUNTIME_STATE_INSTALLED = 2;
+  MANAGED_RUNTIME_STATE_DAMAGED = 3;
+  MANAGED_RUNTIME_STATE_EXTERNAL = 4;
+  MANAGED_RUNTIME_STATE_UNSUPPORTED = 5;
+}
+
+// One choice a person can make here and why it is not available now.
+message ManagedAction {
+  // install, update, repair or rollback.
+  string id = 1;
+  bool available = 2;
+  string reason = 3;
+}
+
+// A signed release location the server already trusts. No browser supplied
+// path is ever accepted.
+message ManagedReleaseSource {
+  string id = 1;
+  string name = 2;
+  string detail = 3;
+}
+
+// The active or retained release identity from the durable account receipt.
+message ManagedVersion {
+  string version = 1;
+  string revision = 2;
+  string manifest_sha256 = 3;
+  string installed_at = 4;
+  string binary_path = 5;
+  string previous_sha256 = 6;
+  string agent_sha256 = 7;
+}
+
+message ManagedVolume {
+  string id = 1;
+  repeated string uses = 2;
+  string drive = 3;
+  uint64 free_bytes = 4;
+  uint64 peak_bytes = 5;
+  uint64 reserve_bytes = 6;
+}
+
+// The immutable reviewed selection. Confirmation carries review_sha256 and
+// fails if the release, location or existing installation changed.
+message ManagedPlan {
+  string target_os = 1;
+  string target_arch = 2;
+  string profile = 3;
+  string version = 4;
+  string revision = 5;
+  string manifest_sha256 = 6;
+  string previous_sha256 = 7;
+  uint64 acquired_bytes = 8;
+  uint64 local_bytes = 9;
+  uint64 download_bytes = 10;
+  uint64 retained_bytes = 11;
+  uint64 reuse_bytes = 12;
+  bool repair = 13;
+  repeated ManagedVolume volumes = 14;
+  string review_sha256 = 15;
+  string installed_at = 16;
+  string binary_path = 17;
+}
+
+message ManagedRollbackPlan {
+  string current_version = 1;
+  string current_manifest_sha256 = 2;
+  string previous_version = 3;
+  string previous_manifest_sha256 = 4;
+  string review_sha256 = 5;
+}
+
+message GetManagedRuntimeRequest { string target = 1; }
+
+message GetManagedRuntimeResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  ManagedRuntimeState state = 2;
+  ManagedVersion current = 3;
+  ManagedVersion previous = 4;
+  bool supported = 5;
+  string target_os = 6;
+  string target_arch = 7;
+  string detail = 8;
+  repeated ManagedAction actions = 9;
+  repeated ManagedReleaseSource sources = 10;
+  string default_source_id = 11;
+  bool rollback_available = 12;
+  // Fixed release tag recorded by the release running on this computer.
+  // Empty when the source tree does not identify a released build.
+  string suggested_version = 13;
+}
+
+message ReviewManagedRuntimeRequest {
+  string target = 1;
+  string version = 2 [(buf.validate.field).string.min_len = 1];
+  bool repair = 3;
+  string source_id = 4;
+}
+
+message ReviewManagedRuntimeResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  ManagedPlan plan = 2;
+  string source_id = 3;
+}
+
+message ConfirmManagedRuntimeRequest {
+  string target = 1;
+  string version = 2 [(buf.validate.field).string.min_len = 1];
+  bool repair = 3;
+  string source_id = 4;
+  string review_sha256 = 5 [(buf.validate.field).string.min_len = 1];
+}
+
+message ConfirmManagedRuntimeResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  ManagedPlan plan = 2;
+  ManagedVersion installed = 3;
+  ManagedRuntimeState state = 4;
+}
+
+message ReviewManagedRollbackRequest { string target = 1; }
+
+message ReviewManagedRollbackResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  ManagedRollbackPlan plan = 2;
+}
+
+message ConfirmManagedRollbackRequest {
+  string target = 1;
+  string current_manifest_sha256 = 2 [(buf.validate.field).string.min_len = 1];
+  string previous_manifest_sha256 = 3 [(buf.validate.field).string.min_len = 1];
+  string review_sha256 = 4 [(buf.validate.field).string.min_len = 1];
+}
+
+message ConfirmManagedRollbackResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  ManagedVersion installed = 2;
+  ManagedRuntimeState state = 3;
+}
+
+// ManagedRemovalItem is one path in a reviewed managed runtime removal.
+message ManagedRemovalItem {
+  string label = 1;
+  string detail = 2;
+  optional uint64 bytes = 3;
+}
+
+// ManagedRemovalPlan names only the verified managed generation directories
+// and the receipt that selected them. App data outside those paths is kept.
+message ManagedRemovalPlan {
+  string version = 1;
+  string revision = 2;
+  string manifest_sha256 = 3;
+  string previous_sha256 = 4;
+  string binary_path = 5;
+  string install_dir = 6;
+  string previous_dir = 7;
+  string receipt_path = 8;
+  uint64 removed_bytes = 9;
+  uint64 retained_bytes = 10;
+  repeated ManagedRemovalItem goes = 11;
+  repeated ManagedRemovalItem retained = 12;
+  string review_sha256 = 13;
+}
+
+message ReviewManagedRemovalRequest { string target = 1; }
+
+message ReviewManagedRemovalResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  ManagedRemovalPlan plan = 2;
+}
+
+message ConfirmManagedRemovalRequest {
+  string target = 1;
+  string review_sha256 = 2 [(buf.validate.field).string.min_len = 1];
+  // ConfirmManagedRemoval is the separate explicit irreversible approval.
+  // Review occurs a second time before anything is removed.
+  bool approve_irreversible = 3;
+}
+
+message ConfirmManagedRemovalResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  ManagedRemovalPlan plan = 2;
+  bool complete = 3;
+  bool retryable = 4;
+  string message = 5;
+  repeated ManagedRemovalItem removed = 6;
+  repeated ManagedRemovalItem remaining = 7;
+  repeated ManagedRemovalItem retained = 8;
+}
+
+enum CompanionChoiceState {
+  COMPANION_CHOICE_STATE_UNSPECIFIED = 0;
+  COMPANION_CHOICE_STATE_OFF = 1;
+  COMPANION_CHOICE_STATE_AVAILABLE = 2;
+  COMPANION_CHOICE_STATE_BLOCKED = 3;
+  COMPANION_CHOICE_STATE_UNSUPPORTED = 4;
+}
+
+// One concrete reason the current account cannot make this computer available
+// for desktop sessions now. setup_path names the supported route, never a
+// workaround.
+message CompanionBlocker {
+  string code = 1;
+  string detail = 2;
+  string setup_path = 3;
+  bool retryable = 4;
+}
+
+// The read-only state of the separate desktop availability choice. A matching
+// verified companion and permission to use an existing user-scoped agent
+// service are both required; neither status nor enrollment grants access.
+message CompanionChoiceStatus {
+  bool supported = 1;
+  CompanionChoiceState state = 2;
+  bool selected = 3;
+  string policy_revision = 4;
+  bool companion_verified = 5;
+  string companion_version = 6;
+  string companion_sha256 = 7;
+  string release_version = 8;
+  bool agent_service_installed = 9;
+  bool agent_service_running = 10;
+  bool agent_service_opted_in = 11;
+  string agent_service_name = 12;
+  bool managed_connection = 13;
+  repeated CompanionBlocker blockers = 14;
+  bool can_enable = 15;
+  bool can_disable = 16;
+  bool requires_local_owner_prompt = 17;
+  bool grants_access = 18;
+  string detail = 19;
+}
+
+message GetCompanionChoiceRequest { string target = 1; }
+message GetCompanionChoiceResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  CompanionChoiceStatus status = 2;
+}
+
+message ReviewCompanionChoiceRequest {
+  string target = 1;
+  bool available = 2;
+}
+
+message CompanionChoicePlan {
+  bool available = 1;
+  // enable, disable, no_change or blocked.
+  string action = 2;
+  string summary = 3;
+  CompanionChoiceState state = 4;
+  repeated CompanionBlocker blockers = 5;
+  string review_sha256 = 6;
+  bool restarts_agent_service = 7;
+  bool requires_local_owner_prompt = 8;
+  bool grants_access = 9;
+  bool companion_verified = 10;
+  string companion_sha256 = 11;
+  string companion_version = 12;
+  string policy_revision = 13;
+}
+
+message ReviewCompanionChoiceResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  CompanionChoicePlan plan = 2;
+}
+
+message ConfirmCompanionChoiceRequest {
+  string target = 1;
+  bool available = 2;
+  string review_sha256 = 3 [(buf.validate.field).string.min_len = 1];
+}
+
+message ConfirmCompanionChoiceResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  CompanionChoicePlan plan = 2;
+  CompanionChoiceStatus status = 3;
+  bool changed = 4;
+}
+
+// FullSetupService reviews and confirms one signed full/default/developer local
+// installation into the current account. It accepts only a server-configured
+// source id and closed selection fields. It never elevates, installs a service,
+// changes PATH or reboots, and it never falls back from the compiled release
+// anchor. Review changes no account state. Confirm requires a verified human at
+// this computer, onboarding write capability and the exact review digest.
+service FullSetupService {
+  rpc GetFullSetup(GetFullSetupRequest) returns (GetFullSetupResponse);
+  rpc ReviewFullSetup(ReviewFullSetupRequest) returns (ReviewFullSetupResponse);
+  rpc ConfirmFullSetup(ConfirmFullSetupRequest) returns (ConfirmFullSetupResponse);
+  rpc VerifyFullSetup(VerifyFullSetupRequest) returns (VerifyFullSetupResponse);
+}
+
+// A server-configured signed release location. The browser sends only the id.
+message FullSetupReleaseSource {
+  string id = 1;
+  string name = 2;
+  string detail = 3;
+}
+
+message FullSetupTarget {
+  string os = 1;
+  string arch = 2;
+}
+
+message FullSetupRelease {
+  string version = 1;
+  string revision = 2;
+  string channel = 3;
+  bool dirty = 4;
+  string built_at = 5;
+  string source_digest = 6;
+  string publisher = 7;
+  string manifest_sha256 = 8;
+  repeated string targets = 9;
+}
+
+message FullSetupLocation {
+  string source_id = 1;
+  string release_url = 2;
+  string files = 3;
+  string install_dir = 4;
+  string source_dir = 5;
+}
+
+message FullSetupSelection {
+  string profile = 1;
+  string environment = 2;
+  bool install_source = 3;
+  bool install_node_bundle = 4;
+  bool resource_artifacts = 5;
+  bool run_setup = 6;
+  repeated string bootstrap_tools = 7;
+  bool skip_generated_packages = 8;
+  bool skip_scenario_clis = 9;
+  bool skip_resource_artifacts = 10;
+}
+
+message FullSetupAcquisition {
+  uint64 acquired_bytes = 1;
+  uint64 download_bytes = 2;
+  uint64 local_bytes = 3;
+  uint64 reuse_bytes = 4;
+  uint64 total_bytes = 5;
+}
+
+message FullSetupUnknown {
+  string item = 1;
+  string why = 2;
+}
+
+message FullSetupFootprint {
+  uint64 source_archive_bytes = 1;
+  uint64 source_expanded_bytes = 2;
+  uint64 installed_bytes = 3;
+  uint64 reserve_bytes = 4;
+  repeated ManagedVolume volumes = 5;
+  repeated FullSetupUnknown unknowns = 6;
+}
+
+message FullSetupDependency {
+  string name = 1;
+  string required_by = 2;
+  bool present = 3;
+  string detail = 4;
+}
+
+message FullSetupApprovalBoundary {
+  string code = 1;
+  string scope = 2;
+  string detail = 3;
+  bool included = 4;
+  bool requires_separate_approval = 5;
+}
+
+message FullSetupRemoval {
+  string owner = 1;
+  bool compatible = 2;
+  repeated string missing_ownership = 3;
+  string detail = 4;
+  bool separate_approval = 5;
+  bool keeps_app_data = 6;
+}
+
+message FullSetupBlocker {
+  string code = 1;
+  string detail = 2;
+  string owner = 3;
+  bool recoverable = 4;
+}
+
+message FullSetupPlan {
+  int32 schema_version = 1;
+  string operation = 2;
+  bool supported = 3;
+  FullSetupRelease release = 4;
+  FullSetupTarget target = 5;
+  string account = 6;
+  string profile = 7;
+  FullSetupLocation location = 8;
+  FullSetupSelection selection = 9;
+  FullSetupAcquisition acquisition = 10;
+  FullSetupFootprint footprint = 11;
+  repeated FullSetupDependency dependencies = 12;
+  repeated FullSetupApprovalBoundary approval_boundaries = 13;
+  FullSetupRemoval removal = 14;
+  string state = 15;
+  repeated FullSetupBlocker blockers = 16;
+  string review_sha256 = 17;
+}
+
+message FullSetupCheck {
+  string id = 1;
+  string label = 2;
+  bool required = 3;
+  bool ok = 4;
+  string detail = 5;
+}
+
+message FullSetupReadiness {
+  int32 schema_version = 1;
+  string state = 2;
+  bool full_host = 3;
+  bool ready = 4;
+  string account = 5;
+  string version = 6;
+  string revision = 7;
+  string channel = 8;
+  string source_digest = 9;
+  string profile = 10;
+  string install_dir = 11;
+  string binary_path = 12;
+  string source_root = 13;
+  string receipt_path = 14;
+  repeated FullSetupCheck checks = 15;
+  repeated FullSetupDependency dependencies = 16;
+  repeated string missing_dependencies = 17;
+  repeated FullSetupApprovalBoundary approval_boundaries = 18;
+  FullSetupRemoval removal = 19;
+  repeated FullSetupBlocker blockers = 20;
+  string message = 21;
+}
+
+message FullSetupResult {
+  string install_dir = 1;
+  string binary_path = 2;
+  string source_root = 3;
+  string receipt_path = 4;
+  FullSetupRelease release = 5;
+}
+
+message FullSetupOutcome {
+  FullSetupPlan plan = 1;
+  FullSetupResult result = 2;
+  string receipt_path = 3;
+  bool setup_ran = 4;
+  int32 setup_exit_code = 5;
+  FullSetupReadiness verification = 6;
+  bool complete = 7;
+  string message = 8;
+}
+
+message GetFullSetupRequest { string target = 1; }
+
+message GetFullSetupResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  FullSetupReadiness readiness = 2;
+  bool supported = 3;
+  string target_os = 4;
+  string target_arch = 5;
+  repeated FullSetupReleaseSource sources = 6;
+  string default_source_id = 7;
+  repeated string profiles = 8;
+  string suggested_version = 9;
+  string detail = 10;
+}
+
+message ReviewFullSetupRequest {
+  string target = 1;
+  string source_id = 2;
+  string version = 3 [(buf.validate.field).string.min_len = 1];
+  string revision = 4;
+  string publisher = 5;
+  string profile = 6 [(buf.validate.field).string.min_len = 1];
+  bool no_resources = 7;
+  bool run_setup = 8;
+}
+
+message ReviewFullSetupResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  FullSetupPlan plan = 2;
+}
+
+message ConfirmFullSetupRequest {
+  string target = 1;
+  string source_id = 2;
+  string version = 3 [(buf.validate.field).string.min_len = 1];
+  string revision = 4;
+  string publisher = 5;
+  string profile = 6 [(buf.validate.field).string.min_len = 1];
+  bool no_resources = 7;
+  bool run_setup = 8;
+  string review_sha256 = 9 [(buf.validate.field).string.min_len = 64];
+}
+
+message ConfirmFullSetupResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  FullSetupOutcome outcome = 2;
+}
+
+message VerifyFullSetupRequest { string target = 1; }
+
+message VerifyFullSetupResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  FullSetupReadiness readiness = 2;
+}

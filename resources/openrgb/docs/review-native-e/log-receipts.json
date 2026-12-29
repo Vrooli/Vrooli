@@ -1,8 +1,8 @@
 {
   "environment": {
-    "VROOLI_ROOT": "/home/matthalloran8/Vrooli-native-lighting",
-    "VROOLI_SOURCE_ROOT": "/home/matthalloran8/Vrooli-native-lighting",
-    "VROOLI_PROTO_ARTIFACT_ROOT": "/home/matthalloran8/Vrooli-native-lighting/.vrooli/work/proto-artifacts"
+    "VROOLI_ROOT": "/home/operator/Vrooli-native-lighting",
+    "VROOLI_SOURCE_ROOT": "/home/operator/Vrooli-native-lighting",
+    "VROOLI_PROTO_ARTIFACT_ROOT": "/home/operator/Vrooli-native-lighting/.vrooli/work/proto-artifacts"
   },
   "logs": [
     {
@@ -1994,7 +1994,7 @@
           "action": "pass"
         },
         {
-          "test": "TestNativeLightingElevationFreezesOnlyGlobalRootForCustomAndDefault/darwin/home/matthalloran8/.vrooli/tmp/go-work/TestNativeLightingElevationFreezesOnlyGlobalRootForCustomAndDefa1105678631/001/lighting_'_root",
+          "test": "TestNativeLightingElevationFreezesOnlyGlobalRootForCustomAndDefault/darwin/home/operator/.vrooli/tmp/go-work/TestNativeLightingElevationFreezesOnlyGlobalRootForCustomAndDefa1105678631/001/lighting_'_root",
           "action": "pass"
         },
         {
@@ -2002,7 +2002,7 @@
           "action": "pass"
         },
         {
-          "test": "TestNativeLightingElevationFreezesOnlyGlobalRootForCustomAndDefault/windows/home/matthalloran8/.vrooli/tmp/go-work/TestNativeLightingElevationFreezesOnlyGlobalRootForCustomAndDefa1105678631/001/lighting_'_root",
+          "test": "TestNativeLightingElevationFreezesOnlyGlobalRootForCustomAndDefault/windows/home/operator/.vrooli/tmp/go-work/TestNativeLightingElevationFreezesOnlyGlobalRootForCustomAndDefa1105678631/001/lighting_'_root",
           "action": "pass"
         },
         {

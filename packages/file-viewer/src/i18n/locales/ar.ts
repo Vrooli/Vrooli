@@ -44,6 +44,8 @@ export const ar: LocaleMessages = {
     directoryUnreadable: "غير قابل للقراءة",
     disableWordWrap: "تعطيل التفاف النص",
     download: "تنزيل",
+    downloadOriginal: "تنزيل الملف الأصلي",
+    downloadOriginalNamed: "تنزيل الملف الأصلي: {{name}}",
     emptyFile: "هذا الملف فارغ.",
     largeHtmlNotice: "قد يستغرق تحميل هذه الصفحة وقتًا وذاكرة إضافيين.",
     openLargeHtml: "فتح المعاينة",

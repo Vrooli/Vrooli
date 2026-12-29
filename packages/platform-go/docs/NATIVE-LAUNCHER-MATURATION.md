@@ -1,7 +1,7 @@
 # Native retained-launcher combined maturation review
 
 2026-11-11. Reviewer: `native_launcher_maturation`. Workspace:
-`/home/matthalloran8/Vrooli-native-lighting`. This is a fresh independent review
+`/home/operator/Vrooli-native-lighting`. This is a fresh independent review
 of the current optional proof and its Darwin/Windows consumers after the prior
 Mach-O closure and Windows reverse-projection repairs.
 

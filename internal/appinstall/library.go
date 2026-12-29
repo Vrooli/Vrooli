@@ -153,11 +153,9 @@ func Open(o Options) (*Apps, error) {
 func (a *Apps) Library(ctx context.Context) (Library, error) {
 	kept, err := a.site.Kept()
 	if err != nil {
-		if !a.bundled {
-			return Library{}, err
-		}
-		// A downgrade or unreadable catalog cache cannot grant access to
-		// older offers. Installed packages have independent signed entries.
+		// A damaged or newer catalog cache cannot hide installed apps or block
+		// an explicit signed source. Installed packages carry their own signed
+		// entries, so keep listing them and report the list as refused.
 		kept = applist.Status{RefusedReason: "This version cannot read your saved app list. Check access or update Vrooli. You can still open installed apps."}
 	}
 	ids, err := a.ids(kept.List)

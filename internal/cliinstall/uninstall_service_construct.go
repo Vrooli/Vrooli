@@ -65,6 +65,35 @@ func NewUninstallPlanner(root, home string) (UninstallPlanner, error) {
 	return uninstallPlanner{service: service}, nil
 }
 
+// ManagedUninstaller is the owner-facing Cepheus seam. Planning stays
+// read-only; ApplyApproved is the only mutation and requires explicit
+// irreversible approval bound to one reviewed frozen plan. The terminal Apply
+// method still requires break-glass and is unavailable on this interface.
+type ManagedUninstaller interface {
+	UninstallPlanner
+	ApplyApproved(UninstallRequest) (RemovalReceipt, error)
+	Verify(UninstallRequest) (UninstallVerification, error)
+	IncompletePlan() (UninstallPlan, bool, error)
+	ReviewVersion(plan UninstallPlan) string
+}
+
+// NewManagedUninstaller builds the managed removal path with the same frozen
+// plan owner and remover as the CLI. It injects no terminal break-glass
+// verifier; Apply remains refused and only ApplyApproved can remove after an
+// explicit approval bound to ReviewVersion. Callers must enforce the
+// onboarding authorization boundary (verified independent human, never an
+// agent) before reaching this seam.
+func NewManagedUninstaller(root, home string, remover Remover) (ManagedUninstaller, error) {
+	if remover == nil {
+		return nil, errors.New("uninstall: remover is required")
+	}
+	service, err := constructUninstallService(root, home, remover, nil)
+	if err != nil {
+		return nil, err
+	}
+	return service, nil
+}
+
 func constructUninstallService(root, home string, remover Remover, verify BoundBreakGlassVerifier) (*uninstallService, error) {
 	if strings.TrimSpace(home) == "" {
 		return nil, errors.New("uninstall: home is required")
@@ -241,6 +270,37 @@ func writeInstallRecordLocked(home string, record InstallRecord) error {
 // uninstall plan instead of an unsafe guess.
 func RecordInstallEntries(home string, entries ...InstallEntry) error {
 	return recordInstallEntries(context.Background(), home, entries...)
+}
+
+// ForgetInstallEntriesUnder removes runtime-scope ownership entries whose path
+// is one of the named roots or beneath them. A specialized owner uses it after
+// verifying and removing exact artifacts it recorded, so the inventory does
+// not retain stale claims about paths that no longer exist.
+func ForgetInstallEntriesUnder(home string, roots ...string) error {
+	cleaned := make([]string, 0, len(roots))
+	for _, root := range roots {
+		root = filepath.Clean(strings.TrimSpace(root))
+		if root == "" || root == "." || !filepath.IsAbs(root) {
+			return fmt.Errorf("forget install entries: roots must be absolute: %q", root)
+		}
+		cleaned = append(cleaned, root)
+	}
+	if len(cleaned) == 0 {
+		return errors.New("forget install entries: at least one root is required")
+	}
+	return updateInstallRecord(context.Background(), home, func(record *InstallRecord) (bool, error) {
+		kept := make([]InstallEntry, 0, len(record.Entries))
+		changed := false
+		for _, entry := range record.Entries {
+			if entry.Scope == ScopeRuntime && overlapsAny(entry.Path, cleaned) {
+				changed = true
+				continue
+			}
+			kept = append(kept, entry)
+		}
+		record.Entries = kept
+		return changed, nil
+	})
 }
 
 func recordInstallEntries(ctx context.Context, home string, entries ...InstallEntry) error {

@@ -1,6 +1,6 @@
 # Integrated native E checkpoint
 
-Whole source review is finding-bearing. Read MAIN delivery CHARTER/SPEC/STATUS/FEEDBACK and current native implementation checkpoint after compaction. Root scope /home/matthalloran8/Vrooli-native-lighting only. All test commands set VROOLI_ROOT, VROOLI_SOURCE_ROOT and private VROOLI_PROTO_ARTIFACT_ROOT; no generation/publication/native effects authorized.
+Whole source review is finding-bearing. Read MAIN delivery CHARTER/SPEC/STATUS/FEEDBACK and current native implementation checkpoint after compaction. Root scope /home/operator/Vrooli-native-lighting only. All test commands set VROOLI_ROOT, VROOLI_SOURCE_ROOT and private VROOLI_PROTO_ARTIFACT_ROOT; no generation/publication/native effects authorized.
 
 E1 confirmed Darwin uncertain same-boot dispatched/rootless false extinction; private OS facet RESULT.md at .vrooli/work/reviews/native-lifecycle-e-os. Parent routed for repair; no reviewer production edits. Actual native reachability remains unqualified and no vendor escape established.
 

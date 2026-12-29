@@ -172,6 +172,57 @@ describe("source capabilities", () => {
   });
 });
 
+describe("download original action", () => {
+  it("offers one accessible original download in the chrome for text and keeps the menu entry", async () => {
+    await openFile(createManifestPreviewSource({ scope: "ask:1", files, fetch: fetchText("const a = 1;") }), "notes.ts");
+    await screen.findByTestId("file-preview-code");
+    const download = screen.getByTestId("file-preview-download-original");
+    expect(download).toHaveAccessibleName(strings.viewer.downloadOriginalNamed);
+    expect(download).toHaveAttribute("href", "/blob/notes");
+    expect(download).toHaveAttribute("download", "notes.ts");
+    expect(screen.getAllByTestId("file-preview-download-original")).toHaveLength(1);
+
+    fireEvent.click(screen.getByTestId("file-preview-actions"));
+    const menu = screen.getByRole("dialog", { name: strings.artifactPreview.actions });
+    expect(menu).toContainElement(screen.getByTestId("file-preview-download"));
+    expect(screen.getByTestId("file-preview-download")).toHaveTextContent(strings.viewer.downloadOriginal);
+  });
+
+  it("updates the original download when stepping between sibling files and omits it for directories", async () => {
+    const source = createManifestPreviewSource({ scope: "ask:1", files, fetch: fetchText("x") });
+    await openFile(source, "shots");
+    await screen.findByTestId("file-preview-directory");
+    expect(screen.queryByTestId("file-preview-download-original")).toBeNull();
+    fireEvent.click(screen.getAllByTestId("directory-entry")[0]!);
+    await screen.findByTestId("file-preview-image");
+    expect(screen.getByTestId("file-preview-download-original")).toHaveAttribute("href", "/blob/home");
+    expect(screen.getByTestId("file-preview-download-original")).toHaveAttribute("download", "home.png");
+  });
+
+  it("omits the original download when the source withholds download or blob href", async () => {
+    const withheld: ManifestFile[] = [
+      { path: "secret.txt", url: "/blob/secret", kind: "text", mimeType: "text/plain", sizeBytes: 5, canDownload: false },
+      { path: "nohref.txt", url: "", kind: "text", mimeType: "text/plain", sizeBytes: 5 },
+    ];
+    const first = await openFile(createManifestPreviewSource({ scope: "ask:2", files: withheld, fetch: fetchText("hi") }), "secret.txt");
+    await screen.findByTestId("file-preview-code");
+    expect(screen.queryByTestId("file-preview-download-original")).toBeNull();
+    first.unmount();
+
+    await openFile(createManifestPreviewSource({ scope: "ask:3", files: withheld, fetch: fetchText("hi") }), "nohref.txt");
+    await screen.findByTestId("file-preview-code");
+    expect(screen.queryByTestId("file-preview-download-original")).toBeNull();
+  });
+
+  it("leaves the original download to a host that owns file info", async () => {
+    const source = createManifestPreviewSource({ scope: "ask:1", files, fetch: fetchText("const a = 1;") });
+    render(<Harness source={source} open="notes.ts" />, { host: { fileInfo: "host" } });
+    fireEvent.click(screen.getByText("open"));
+    await screen.findByTestId("file-preview-code");
+    expect(screen.queryByTestId("file-preview-download-original")).toBeNull();
+  });
+});
+
 describe("FileViewer chrome", () => {
   it("keeps the heading to one row and lets the renderer own the only tool row", async () => {
     await openFile(createManifestPreviewSource({ scope: "ask:1", files, fetch: fetchText("x") }), "shots");

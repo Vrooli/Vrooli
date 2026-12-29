@@ -22,7 +22,7 @@ import (
 
 func (r runtimeRelease) files() map[string]publicbundle.RuntimeAsset {
 	files := map[string]publicbundle.RuntimeAsset{}
-	for _, f := range publicbundle.RuntimeFiles(r.metadata.Target) {
+	for _, f := range r.metadata.Files() {
 		files[f.Name] = r.metadata.Assets[f.Asset]
 	}
 	for path, raw := range r.metadata.Documents {
@@ -181,11 +181,24 @@ func readGeneration(ctx context.Context, root, digest string, target publicbundl
 	return r, r.verifyDirectory(ctx, root)
 }
 
+// RuntimeCompanion is the verified, exact-release Windows Desktop Companion
+// availability for one account. It grants no activation, capability or OS
+// change.
+type RuntimeCompanion struct {
+	Path           string
+	Asset          string
+	SHA256         string
+	Version        string
+	Revision       string
+	ManifestSHA256 string
+}
+
 // RuntimeIdentity binds the receipt to the agent digest from its signed
 // release. Never derive expected process identity from a later disk read.
 type RuntimeIdentity struct {
 	Receipt
 	AgentSHA256 string
+	Companion   *RuntimeCompanion
 }
 
 // VerifiedRuntime checks the installation selected by the current account,
@@ -193,6 +206,45 @@ type RuntimeIdentity struct {
 // the release or falls back to a checkout upon a verification failure.
 func VerifiedRuntime(ctx context.Context, home string) (RuntimeIdentity, bool, error) {
 	return verifiedRuntime(ctx, home, publicbundle.Target{OS: runtime.GOOS, Arch: runtime.GOARCH}, installtrust.ReleasePublicKey())
+}
+
+// RetainedRuntime is the verified predecessor named by the current account's
+// receipt. It is the only supported rollback source.
+type RetainedRuntime struct {
+	Version        string
+	Revision       string
+	ManifestSHA256 string
+	BinaryPath     string
+	AgentSHA256    string
+}
+
+// VerifiedPreviousRuntime checks the retained predecessor selected by the
+// current account without changing the receipt or the active release. It still
+// verifies the predecessor when the active generation is damaged.
+func VerifiedPreviousRuntime(ctx context.Context, home string) (RetainedRuntime, bool, error) {
+	return verifiedPreviousRuntime(ctx, home, publicbundle.Target{OS: runtime.GOOS, Arch: runtime.GOARCH}, installtrust.ReleasePublicKey())
+}
+
+func verifiedPreviousRuntime(ctx context.Context, home string, target publicbundle.Target, anchor []byte) (RetainedRuntime, bool, error) {
+	receipt, found, err := runtimeRecord(home, target, anchor)
+	if err != nil || !found {
+		return RetainedRuntime{}, false, err
+	}
+	previous := receipt.Runtime.PreviousSHA256
+	if previous == "" {
+		return RetainedRuntime{}, false, nil
+	}
+	base := filepath.Dir(filepath.Dir(receipt.InstallDir))
+	root := filepath.Join(base, runtimeDirectory, previous)
+	r, err := readGeneration(ctx, root, previous, target, anchor)
+	if err != nil {
+		return RetainedRuntime{}, true, err
+	}
+	cli, _, _ := publicbundle.Paths(target, false)
+	return RetainedRuntime{
+		Version: r.info.Version, Revision: r.info.Revision, ManifestSHA256: previous,
+		BinaryPath: filepath.Join(root, cli), AgentSHA256: r.metadata.Assets[publicbundle.AgentAssetName(target)].SHA256,
+	}, true, nil
 }
 
 // RuntimeExecutable recognizes an invocation from the managed installation
@@ -313,7 +365,17 @@ func verifiedRuntimeIdentity(ctx context.Context, receipt Receipt, target public
 	if err := repocontract.PinRuntimeHomeSnapshot(r.layout); err != nil {
 		return RuntimeIdentity{}, err
 	}
-	return RuntimeIdentity{Receipt: receipt, AgentSHA256: r.metadata.Assets[publicbundle.AgentAssetName(target)].SHA256}, nil
+	identity := RuntimeIdentity{Receipt: receipt, AgentSHA256: r.metadata.Assets[publicbundle.AgentAssetName(target)].SHA256}
+	if r.metadata.SchemaVersion == publicbundle.RuntimeSchema && publicbundle.RuntimeTarget(target) {
+		asset := publicbundle.CompanionAssetName(target)
+		if digest, ok := r.metadata.Assets[asset]; ok {
+			identity.Companion = &RuntimeCompanion{
+				Path: filepath.Join(receipt.InstallDir, publicbundle.WindowsCompanion), Asset: asset, SHA256: digest.SHA256,
+				Version: r.info.Version, Revision: r.info.Revision, ManifestSHA256: r.digest,
+			}
+		}
+	}
+	return identity, nil
 }
 
 func verifiedRuntime(ctx context.Context, home string, target publicbundle.Target, anchor []byte) (RuntimeIdentity, bool, error) {

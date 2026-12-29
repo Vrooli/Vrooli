@@ -4,7 +4,7 @@
 
 **No new material finding established in this fresh artifact-source and retained-byte pass.** The repaired queued-link containment regression and all four retained new-target profile measurements pass independently. E is a clean pass within this artifact boundary. It does not qualify native OS enforcement, installed runtime behavior, hardware operation or the full lighting destination. D remains finding-bearing; its repair does not retroactively make D clean.
 
-Reviewer: `artifact_review_e`, isolated source `/home/matthalloran8/Vrooli-native-lighting`. Read the main delivery CHARTER, SPEC, STATUS, FEEDBACK and product-resumption native gap audit; isolated NATIVE-RELEASE-PROFILES, NATIVE-ARTIFACT-PROGRESS, D report and docs/TESTING.md. Used the maintained writing-standards skill. This was an independent source examination and new execution of focused checks, rather than acceptance of D's conclusions. Source remained shared; fingerprints below identify major reviewed boundaries without claiming a frozen repository revision.
+Reviewer: `artifact_review_e`, isolated source `/home/operator/Vrooli-native-lighting`. Read the main delivery CHARTER, SPEC, STATUS, FEEDBACK and product-resumption native gap audit; isolated NATIVE-RELEASE-PROFILES, NATIVE-ARTIFACT-PROGRESS, D report and docs/TESTING.md. Used the maintained writing-standards skill. This was an independent source examination and new execution of focused checks, rather than acceptance of D's conclusions. Source remained shared; fingerprints below identify major reviewed boundaries without claiming a frozen repository revision.
 
 ## Boundaries examined
 

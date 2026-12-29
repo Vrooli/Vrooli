@@ -1,11 +1,11 @@
 # Whole native source review F commands
 
-All commands ran in `/home/matthalloran8/Vrooli-native-lighting` unless named otherwise. Every source-aware command supplied:
+All commands ran in `/home/operator/Vrooli-native-lighting` unless named otherwise. Every source-aware command supplied:
 
 ```sh
-export VROOLI_ROOT=/home/matthalloran8/Vrooli-native-lighting
-export VROOLI_SOURCE_ROOT=/home/matthalloran8/Vrooli-native-lighting
-export VROOLI_PROTO_ARTIFACT_ROOT=/home/matthalloran8/Vrooli-native-lighting/.vrooli/work/proto-artifacts
+export VROOLI_ROOT=/home/operator/Vrooli-native-lighting
+export VROOLI_SOURCE_ROOT=/home/operator/Vrooli-native-lighting
+export VROOLI_PROTO_ARTIFACT_ROOT=/home/operator/Vrooli-native-lighting/.vrooli/work/proto-artifacts
 ```
 
 Exact commands, cwd, exit codes, selected test names/counts, complete logs and SHA256 receipts are in `log-receipts.json`. `proto-preflight.log` is the canonical read-only `packages/proto` verifier, exit0; no generation occurred. The new recovery test was submitted while that preflight attachment was in flight; both completed successfully, and no generated-symbol failure or drift occurred. Subsequent broad commands began after the verifier completed.

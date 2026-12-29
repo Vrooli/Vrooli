@@ -10,7 +10,7 @@ A documentation precision issue was found and corrected by the artifact owner du
 
 ## Inputs and source identity
 
-Read the main delivery CHARTER, SPEC, STATUS, FEEDBACK and product-resumption native gap audit, then the four requested current artifact/headless/loader documents. The accepted cross-platform destination and operator stance remain the denominator. Work stayed in `/home/matthalloran8/Vrooli-native-lighting`; source-aware commands explicitly set both root variables to that directory.
+Read the main delivery CHARTER, SPEC, STATUS, FEEDBACK and product-resumption native gap audit, then the four requested current artifact/headless/loader documents. The accepted cross-platform destination and operator stance remain the denominator. Work stayed in `/home/operator/Vrooli-native-lighting`; source-aware commands explicitly set both root variables to that directory.
 
 The retained 190-file source/config/test manifest is `.vrooli/work/native-artifact-review-n/source-manifest.json`. Its SHA256 identity, calculated over sorted compact JSON, is `40135b8958ef8ed57a15cc84a15024cea5c7783e85ebf72e51f76612b2ac3707`. It covers OpenRGB Go files, selected managed acquisition/adoption files, shared Mach parser/test files and resource config. Every captured file remained byte-identical at final comparison. This is a bounded component fingerprint, not a whole-repository snapshot. The owner made the disclosed canonical documentation correction; documentation was excluded from that production-input fingerprint.
 

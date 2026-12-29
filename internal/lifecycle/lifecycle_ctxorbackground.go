@@ -338,6 +338,9 @@ func (r *Runner) prepareScenarioEnvironmentWithCleanup(ctx context.Context, item
 	if err := r.applyManifestAuthentication(ctx, item, env.EnvVars); err != nil {
 		return ports.Environment{}, err
 	}
+	if err := r.applyPortableMediaEnvironment(ctx, item, env.EnvVars); err != nil {
+		return ports.Environment{}, err
+	}
 	r.logCredentialGaps(item.Slug, env)
 	r.logRefusedCallerEnvironment(item.Slug)
 

@@ -86,7 +86,7 @@ recorded there; changing either requires fresh evidence.
   `hi_res` scan parse, 6.12 seconds wall-clock, and a 9.81 GB image pull. The
   manifest rounds that observation to a 1,536 MiB requirement and keeps two
   CPU cores as the measured operating requirement.
-- Use [docs/OPERATIONS.md](/home/matthalloran8/Vrooli/resources/unstructured-io/docs/OPERATIONS.md) as the architecture boundary for future migrations.
+- Use [docs/OPERATIONS.md](/home/operator/Vrooli/resources/unstructured-io/docs/OPERATIONS.md) as the architecture boundary for future migrations.
 ## Maturity
 
 M4 (2026-08-05): lifecycle, health, platform gates, and Go CLI test evidence are covered by the fleet contract.

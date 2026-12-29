@@ -1,6 +1,6 @@
 # Windows actual-operator Jobs fresh adversarial pass B
 
-Reviewed 2026-11-11T12:07:56.078541+00:00. Independent read-only source review by `jobs_final_review`. Source tree: `/home/matthalloran8/Vrooli-native-lighting/packages/platform-go`.
+Reviewed 2026-11-11T12:07:56.078541+00:00. Independent read-only source review by `jobs_final_review`. Source tree: `/home/operator/Vrooli-native-lighting/packages/platform-go`.
 
 ## Decision
 

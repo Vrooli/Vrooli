@@ -48,6 +48,9 @@ const (
 	WhyMeanwhile Why = "made_meanwhile"
 	// WhyArrived: what another computer sent took its place.
 	WhyArrived Why = "arrived"
+	// WhyReset: a person asked the app to start with no saved data. The copy
+	// is kept until they delete it.
+	WhyReset Why = "reset"
 )
 
 // Copy is what an app kept until one moment.
@@ -124,6 +127,16 @@ func (s Store) Replace(ctx context.Context, with string, left Left) (Copy, error
 		sources[name] = filepath.Join(with, name)
 	}
 	return s.swap(ctx, sources, "", left)
+}
+
+// Clear moves what the app keeps into a copy and leaves empty places for a
+// fresh start. The app must be stopped, and the caller holds the lock. An
+// interruption is finished by the next lock or start.
+func (s Store) Clear(ctx context.Context, left Left) (Copy, error) {
+	if left.Why == "" {
+		left.Why = WhyReset
+	}
+	return s.swap(ctx, map[string]string{}, "", left)
 }
 
 // PutBack is Replace with one of the copies.

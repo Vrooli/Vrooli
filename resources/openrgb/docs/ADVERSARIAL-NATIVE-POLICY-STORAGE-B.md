@@ -1,6 +1,6 @@
 # Independent native policy and storage review B
 
-Scope: isolated `/home/matthalloran8/Vrooli-native-lighting`; native HID selection, policy union, operator identity, storage enrollment/retained namespace, owner descriptor and capsule file materialization. Read the delivery CHARTER, SPEC, STATUS and FEEDBACK before review. This review does not cover the parent's launcher execution or lifecycle/update review and does not certify the full product.
+Scope: isolated `/home/operator/Vrooli-native-lighting`; native HID selection, policy union, operator identity, storage enrollment/retained namespace, owner descriptor and capsule file materialization. Read the delivery CHARTER, SPEC, STATUS and FEEDBACK before review. This review does not cover the parent's launcher execution or lifecycle/update review and does not certify the full product.
 
 ## Result
 

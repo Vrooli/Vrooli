@@ -39,7 +39,7 @@ staged artifact. Owner status then reported `needs_reacquire` and an artifact
 hash mismatch. The manifest now points `XDG_CACHE_HOME` and `MPLCONFIGDIR` at
 its declared relocatable `RESOURCE_CACHE_DIR`. A post-fix owner reacquisition
 and single synthetic OCR request confirmed that `fontlist-v390.json` was
-created under `/home/matthalloran8/.cache/vrooli/resources/unstructured-io/`
+created under `/home/operator/.cache/vrooli/resources/unstructured-io/`
 and the artifact hash remained pinned at
 `374c913bafc0a33fb051711205fb515b31fe0d61856a95f0dca63fc3eb515714` before,
 during and after the request. The resource was stopped through its owner after

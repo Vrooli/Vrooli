@@ -383,7 +383,7 @@
     "effort": "high"
   },
   "provenance": {
-    "source": "policy refresh by local user matthalloran8 (no agent signal) from codex-cli 0.177.3 codex debug models; earlier: Live codex debug models from codex-cli 0.177.3 observed 2026-12-14; GPT-6.3 Astra is registered as a code.default low-effort choice, not made the interactive default. OpenAI documents GPT-6.3 Astra API pricing as unchanged from GPT-6.2 Astra and reports approximately 3x included Work/Codex usage versus GPT-6.2 Astra on the same eligible plan; that subscription allowance multiplier is modeled separately from API token price. Earlier operator policy retains GPT-6.2 Sol as the interactive default and fallback. No automatic provider fallback.",
+    "source": "policy refresh by local user operator (no agent signal) from codex-cli 0.177.3 codex debug models; earlier: Live codex debug models from codex-cli 0.177.3 observed 2026-12-14; GPT-6.3 Astra is registered as a code.default low-effort choice, not made the interactive default. OpenAI documents GPT-6.3 Astra API pricing as unchanged from GPT-6.2 Astra and reports approximately 3x included Work/Codex usage versus GPT-6.2 Astra on the same eligible plan; that subscription allowance multiplier is modeled separately from API token price. Earlier operator policy retains GPT-6.2 Sol as the interactive default and fallback. No automatic provider fallback.",
     "observed_at": "2026-12-29"
   },
   "billing": {

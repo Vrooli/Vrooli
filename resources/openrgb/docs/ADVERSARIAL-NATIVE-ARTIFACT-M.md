@@ -12,7 +12,7 @@ Read the main delivery CHARTER, SPEC, STATUS, FEEDBACK and native gap audit befo
 
 Retained evidence: `.vrooli/work/artifact-review-m/`. `source-before.json` captures the initial 257-file component view. `fullscope-source.json` captures 751 files across internal/resources, platform-go, binaryfetch, the resource schema, MSVC tool and OpenRGB resource. `production-source.json` retains the 741 non-documentation files with canonical-map SHA256 `6f7c85667366d646dbfd1bbb2d20b91e134789d1972e645e55db38be532f8fba`. Rechecking each retained production file found no changed bytes. The owner updated MACOS-COMPLETE-LOADER-PROOF.md and NATIVE-ARTIFACT-PROGRESS.md during this review; the current loader-proof text was reread. These documentation updates do not change the tested production inputs. This is a mutable-workspace observation, not a claim that hashing isolates test inputs.
 
-Source-resolving commands used both absolute isolated roots. Some early literal file reads used no root override; those commands only opened explicitly named local files and did not resolve a project root or invoke a capability owner. All capability/Go executions explicitly set both roots to `/home/matthalloran8/Vrooli-native-lighting`.
+Source-resolving commands used both absolute isolated roots. Some early literal file reads used no root override; those commands only opened explicitly named local files and did not resolve a project root or invoke a capability owner. All capability/Go executions explicitly set both roots to `/home/operator/Vrooli-native-lighting`.
 
 ## Adversarial traces
 

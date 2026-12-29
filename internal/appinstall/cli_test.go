@@ -107,6 +107,43 @@ func TestWhatTheSystemSaidIsOnlyInTheDetail(t *testing.T) {
 	}
 }
 
+func TestCLISourceOperatorAndRedaction(t *testing.T) {
+	offer := SourcePackage{AppID: "alpha", Name: "Alpha", Publisher: "Vrooli", Version: "1.0.0", Kind: SourceLocalFile, Fingerprint: "fp", Compatible: true, Proof: true}
+	cli, args := vrooliThatPrints(t, "0", Line{Source: &offer})
+	got, err := cli.InspectSource(t.Context(), "alpha", "/private/source/stage")
+	if err != nil || got.AppID != "alpha" || got.Kind != SourceLocalFile {
+		t.Fatalf("inspect = %+v, %v", got, err)
+	}
+	if want := "scenario source-inspect alpha --source /private/source/stage --json\n"; args() != want {
+		t.Fatalf("asked for %q", args())
+	}
+	provenance := Provenance{App: "alpha", Installed: true, Kind: SourceHTTPSLink, Fingerprint: "fp", Publisher: "Vrooli", Version: "1.0.0", ReleaseID: "r1"}
+	cli, args = vrooliThatPrints(t, "0", Line{Provenance: &provenance})
+	gotProvenance, err := cli.Provenance(t.Context(), "alpha")
+	if err != nil || gotProvenance.Kind != SourceHTTPSLink || gotProvenance.ReleaseID != "r1" {
+		t.Fatalf("provenance = %+v, %v", gotProvenance, err)
+	}
+	if want := "scenario source-provenance alpha --json\n"; args() != want {
+		t.Fatalf("asked for %q", args())
+	}
+	// A failing command that prints its arguments must not leak the source.
+	secret := "https://private.example.test/package?token=secret"
+	if runtime.GOOS != "windows" {
+		dir := t.TempDir()
+		binary := filepath.Join(dir, "vrooli")
+		script := "#!/bin/sh\necho \"failed: $@\" >&2\nexit 1\n"
+		if err := os.WriteFile(binary, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := (CLI{Binary: binary}).InspectSource(t.Context(), "alpha", secret); err == nil || strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), "token=secret") {
+			t.Fatalf("failure leaked source: %v", err)
+		}
+	}
+	if got := redactPrivateArguments("cannot use --source "+secret, []string{"source-inspect", "--source", secret}); strings.Contains(got, secret) || !strings.Contains(got, "<same source>") {
+		t.Fatalf("redacted = %q", got)
+	}
+}
+
 func TestCLIForwardsPrivateSourceArgument(t *testing.T) {
 	cli, args := vrooliThatPrints(t, "0", Line{Plan: &Plan{Wish: Wish{Action: ActionAdd, App: "alpha"}, Digest: "abc"}})
 	wish := Wish{Action: ActionAdd, App: "alpha", Source: "/private/source/stage"}

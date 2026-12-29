@@ -208,7 +208,20 @@ func validateResolvedPath(path, prefix string) error {
 	}
 }
 
+// ReviewVersion names the exact frozen plan, ownership record, observed disk
+// state and reviewed options. Applied progress and attempt history are left
+// out so a partial failure can be retried with the same review and approval.
+func ReviewVersion(plan UninstallPlan) string {
+	review := plan
+	review.Applied = nil
+	review.Attempts = nil
+	data, _ := json.Marshal(review)
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:16])
+}
+
 func verifyFrozenDisk(plan UninstallPlan) error {
+	resuming := planStarted(plan)
 	for _, expected := range plan.Disk {
 		if receiptEntryAppliedPath(plan.Applied, expected.Path) {
 			continue
@@ -218,10 +231,38 @@ func verifyFrozenDisk(plan UninstallPlan) error {
 			return err
 		}
 		if !exists || !expected.Exists || fingerprint != expected.Fingerprint {
+			// A prior attempt removed this frozen filesystem entry but stopped
+			// before its progress write landed. It is already the intended
+			// effect; changed or recreated content is still refused below.
+			if resuming && !exists && frozenRemoveHasPath(plan, expected.Path) {
+				continue
+			}
 			return &SafetyError{Code: "plan_stale", Path: expected.Path, Detail: "disk no longer matches frozen inventory"}
 		}
 	}
 	return nil
+}
+
+func frozenRemoveHasPath(plan UninstallPlan, path string) bool {
+	for _, entry := range plan.Remove {
+		if filepath.Clean(entry.Path) == filepath.Clean(path) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasUnfinishedAttempt(plan UninstallPlan) bool {
+	return len(plan.Attempts) > 0 && plan.Attempts[len(plan.Attempts)-1].FinishedAt == ""
+}
+
+func allRemovalEntriesApplied(plan UninstallPlan) bool {
+	for _, entry := range plan.Remove {
+		if !receiptEntryApplied(plan.Applied, entry) {
+			return false
+		}
+	}
+	return true
 }
 
 func receiptEntryAppliedPath(applied []RemovalReceiptEntry, path string) bool {

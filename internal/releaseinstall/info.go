@@ -6,13 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	platformgo "github.com/vrooli/platform-go"
 	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/vrooli/internal/config"
 	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
 )
 
@@ -136,14 +135,14 @@ func writeReceipt(home string, receipt Receipt) (string, error) {
 	if receipt.InstalledAt == "" {
 		receipt.InstalledAt = time.Now().UTC().Format(time.RFC3339)
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return "", fmt.Errorf("create release receipt directory: %w", err)
+	if err := config.EnsurePrivateDirectory(filepath.Dir(path), config.PrivatePathPolicy{}); err != nil {
+		return "", fmt.Errorf("create private release receipt directory: %w", err)
 	}
 	encoded, err := json.MarshalIndent(receipt, "", "  ")
 	if err != nil {
 		return "", fmt.Errorf("encode release receipt: %w", err)
 	}
-	if err := platformgo.WriteFileAtomic(path, append(encoded, '\n'), 0o644); err != nil {
+	if err := config.WritePrivateFileDurable(path, append(encoded, '\n'), 0o600, config.PrivatePathPolicy{}); err != nil {
 		return "", fmt.Errorf("write release receipt: %w", err)
 	}
 	return path, nil

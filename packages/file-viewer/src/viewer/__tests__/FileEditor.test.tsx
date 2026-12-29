@@ -135,6 +135,21 @@ describe("file editing", () => {
     expect(await screen.findByTestId("file-preview-markdown")).toHaveTextContent("two");
   });
 
+  it("keeps the original-file download available while a draft has unsaved edits", async () => {
+    const source = editableSource();
+    await openEditable(source);
+    expect(screen.getByTestId("file-preview-download-original")).toHaveAttribute("href", "/preview/blob");
+    fireEvent.click(screen.getByTestId("file-preview-edit"));
+    const input = await screen.findByTestId("file-editor-input") as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: "unsaved draft\n" } });
+    const download = screen.getByTestId("file-preview-download-original");
+    expect(download).toHaveAttribute("href", "/preview/blob");
+    expect(download).toHaveAttribute("download", "plan.md");
+    expect(download).toHaveAccessibleName(strings.viewer.downloadOriginalNamed);
+    expect(screen.getByTestId("file-editor-status")).toHaveTextContent(strings.editor.unsaved);
+    expect(input).toHaveValue("unsaved draft\n");
+  });
+
   it("saves with Ctrl+S and keeps focus in the editor", async () => {
     const source = editableSource();
     await openEditable(source);

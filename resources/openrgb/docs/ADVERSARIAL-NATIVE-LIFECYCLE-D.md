@@ -1,6 +1,6 @@
 # Integrated native lifecycle review D
 
-2026-11-11. Workspace: `/home/matthalloran8/Vrooli-native-lighting`.
+2026-11-11. Workspace: `/home/operator/Vrooli-native-lighting`.
 
 **Finding-bearing pass.** D1 is an in-scope validation defect in the normal existing-installation setup journey. Production correctly refuses the fixture's unqualified executable; its old success oracle was not migrated with exact offline adoption. No additional material production counterexample was established. This pass cannot count toward consecutive clean integrated passes, even after D1 is repaired. Native execution, physical output and full SPEC acceptance remain open.
 
@@ -15,9 +15,9 @@ The fixed private Proto selection is `f9e80ce7cb5759aee0b8e0973c883955dedc4c1e9d
 Every test command used all three explicit variables:
 
 ```sh
-VROOLI_ROOT=/home/matthalloran8/Vrooli-native-lighting
-VROOLI_SOURCE_ROOT=/home/matthalloran8/Vrooli-native-lighting
-VROOLI_PROTO_ARTIFACT_ROOT=/home/matthalloran8/Vrooli-native-lighting/.vrooli/work/proto-artifacts
+VROOLI_ROOT=/home/operator/Vrooli-native-lighting
+VROOLI_SOURCE_ROOT=/home/operator/Vrooli-native-lighting
+VROOLI_PROTO_ARTIFACT_ROOT=/home/operator/Vrooli-native-lighting/.vrooli/work/proto-artifacts
 ```
 
 Fixture owners isolate home/state/storage; the OS facet additionally uses private HOME/state/GOCACHE. No MAIN writes, vendor execution, SDK/hardware operation, native service/Task/Job/account operation, root install, target dispatch, grant change, dependency install, Git mutation or artifact publication occurred. Supported read-only skill discovery incidentally refreshed the Prompt Manager CLI, reported by its shim. The historical three shared Proto publications and unknown historical consumer effects remain disclosed in the integration checkpoint; D performs no publication or recovery and does not erase those facts.
@@ -87,7 +87,7 @@ The integration owner repaired only `internal/app/runtime/lighting_commands_test
 
 For positive staging the fixture creates one private MkdirTemp directory below the original operator home, then sets its private HOME. It does not chmod the shared temporary root or existing ancestor. Cleanup traverses only that newly created subtree without following symlink directories, makes retained readonly directories removable and removes the subtree. The stage never executes vendor code.
 
-Independent race rerun with all three required root/proto variables and explicit approved archive `/home/matthalloran8/.vrooli/artifacts/openrgb-sealed/1.1/d556c2273b0ef863dbee7ffdb438304b382add5d685c93c60758b42de3b0268d/OpenRGB.AppImage` passed both exact test names: negative0.05s, positive2.44s, package3.538s. [Independent log](review-native-d/d1-independent-repair.log). After the run, no `.vrooli-openrgb-setup-test-*` directory remained under the operator home; its observed mode remained0750. No vendor, SDK or device effect occurred.
+Independent race rerun with all three required root/proto variables and explicit approved archive `/home/operator/.vrooli/artifacts/openrgb-sealed/1.1/d556c2273b0ef863dbee7ffdb438304b382add5d685c93c60758b42de3b0268d/OpenRGB.AppImage` passed both exact test names: negative0.05s, positive2.44s, package3.538s. [Independent log](review-native-d/d1-independent-repair.log). After the run, no `.vrooli-openrgb-setup-test-*` directory remained under the operator home; its observed mode remained0750. No vendor, SDK or device effect occurred.
 
 The owner's retained complete runtime rerun is PASS23.758s,56 top-level passes,0 failures and1 unrelated build-integration opt-in skip. Both repaired adoption tests actually passed without skip. Reviewer read the JSONL test events and independently verified log SHA256 `ae42ae369eabb239699f1c854540d6682d90104dd6b00562cf8bd27fccb5cf6b` against its receipt in `.vrooli/work/native-portability-history/verification-final/runtime-full-after-adoption-test-repair-receipt.json`. This is owner-produced complete-gate evidence, separately identified from the independent focused rerun. The original failed log remains retained.
 

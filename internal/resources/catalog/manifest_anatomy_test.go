@@ -17,6 +17,11 @@ func TestDiscoverManifestAnatomyUsesCanonicalSlugAndSafeDeclarations(t *testing.
 	fixture.WriteRepoContract(t)
 	testresource.WriteExternalCLIResourceFixture(t, fixture.Root, "qdrant", "#!/bin/sh\nexit 0\n", func(m *manifestpkg.ResourceManifest) {
 		m.Name = "vector-store"
+		m.PlainName = "Vectors"
+		m.Privilege = "user"
+		m.Bundling = "host-required"
+		m.Requirements = manifestpkg.ResourceRequirements{Class: "general", Weight: 1, RAMMB: 256, DiskMB: 512, Source: "estimated", Confidence: "low"}
+		m.Platforms = manifestpkg.ResourcePlatforms{Linux: "supported"}
 		m.Ports = []manifestpkg.ResourcePort{{Name: "http", Host: 6333, Container: 6333, Protocol: "tcp"}}
 		m.HealthChecks = []manifestpkg.ResourceHealthCheck{{Type: "http", Target: "http://localhost:6333/health", Headers: map[string]string{"Authorization": "secret"}, ExpectedStatus: []int{200}}}
 		m.Runtime = manifestpkg.ResourceRuntime{Image: "qdrant:fixture", Env: map[string]string{"TOKEN": "secret"}, Volumes: []manifestpkg.ResourceVolume{{Source: "data", Target: "/var/lib/qdrant"}}, MemoryLimit: "2g"}
@@ -38,6 +43,9 @@ func TestDiscoverManifestAnatomyUsesCanonicalSlugAndSafeDeclarations(t *testing.
 	}
 	if item.Runtime.VolumeCount != 1 || !item.Runtime.ImageDeclared || !item.Runtime.MemoryLimitDeclared {
 		t.Fatalf("runtime shape missing: %+v", item.Runtime)
+	}
+	if item.PlainName != "Vectors" || item.Privilege != "user" || item.Bundling != "host-required" || item.Requirements.DiskMB != 512 || item.Platforms.Linux != "supported" {
+		t.Fatalf("catalog projection missing public fields: %+v", item)
 	}
 	if item.SourcePath != "resources/qdrant/resource.json" || !strings.HasPrefix(item.Fingerprint, "sha256:") {
 		t.Fatalf("source provenance missing: %+v", item)

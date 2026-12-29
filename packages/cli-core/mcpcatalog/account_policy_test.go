@@ -12,7 +12,7 @@ func TestFirecrawlAccountPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, ok := c.Lookup("firecrawl-oauth")
-	if !ok || !s.ReviewedAccount() || len(s.ExpectedTools) != 44 {
+	if !ok || !s.ReviewedAccount() || len(s.ExpectedTools) != 41 {
 		t.Fatal("expected full reviewed inventory")
 	}
 	data, err := RenderCodexConfig([]Server{s})
@@ -28,7 +28,7 @@ func TestFirecrawlAccountPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	enabled := cfg.Servers["vrooli_firecrawl-oauth"].Tools
-	want := []string{"firecrawl_search", "firecrawl_scrape", "firecrawl_parse", "firecrawl_map", "firecrawl_gov_search", "firecrawl_developer_search", "firecrawl_research_search_papers", "firecrawl_research_read_paper", "firecrawl_research_inspect_paper", "firecrawl_research_related_papers"}
+	want := []string{"firecrawl_search", "firecrawl_scrape", "firecrawl_parse", "firecrawl_map", "firecrawl_gov_search", "firecrawl_developer_search", "firecrawl_research_search_papers", "firecrawl_research_read_paper", "firecrawl_research_inspect_paper", "firecrawl_research_related_papers", "jobs_search"}
 	slices.Sort(enabled)
 	slices.Sort(want)
 	if !slices.Equal(enabled, want) {

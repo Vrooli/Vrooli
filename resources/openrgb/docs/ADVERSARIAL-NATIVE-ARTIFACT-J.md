@@ -6,7 +6,7 @@
 
 J is a second clean artifact-source pass following I at the examined artifact source point. It does not establish two clean full-product passes, native runtime qualification, or delivery acceptance. Public setup/initial/update caller integration and installed-host-image binding remain parent/operator-identity work. No promised later integration or unobserved native execution is accepted as source proof.
 
-Reviewer: `artifact_review_j`; workspace `/home/matthalloran8/Vrooli-native-lighting`. Read the main delivery CHARTER, SPEC, STATUS, FEEDBACK and native gap audit, then the isolated release profiles, progress, I and testing guidance. Applied writing-standards. Recall returned40 hits across nine corpora, with `source-ledger.scopes` degraded by a timeout; recall was contextual, not evidence of a complete capability inventory. Every source-aware command exported both VROOLI_ROOT and VROOLI_SOURCE_ROOT to this isolated workspace. Shared source is mutable; this report does not claim atomic snapshot execution.
+Reviewer: `artifact_review_j`; workspace `/home/operator/Vrooli-native-lighting`. Read the main delivery CHARTER, SPEC, STATUS, FEEDBACK and native gap audit, then the isolated release profiles, progress, I and testing guidance. Applied writing-standards. Recall returned40 hits across nine corpora, with `source-ledger.scopes` degraded by a timeout; recall was contextual, not evidence of a complete capability inventory. Every source-aware command exported both VROOLI_ROOT and VROOLI_SOURCE_ROOT to this isolated workspace. Shared source is mutable; this report does not claim atomic snapshot execution.
 
 ## Independent assessment
 

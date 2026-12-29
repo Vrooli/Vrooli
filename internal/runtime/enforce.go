@@ -92,6 +92,10 @@ func enforceWithContext(ctx context.Context, deps enforceDeps, opts Options) (ho
 	if len(resolution.Tools) == 0 && len(resolution.Safeguards) == 0 {
 		return hostreqkit.Report{}, nil
 	}
+	resolution, portableStatuses, err := applyPortableMediaRequirements(ctx, opts, resolution)
+	if err != nil {
+		return hostreqkit.Report{}, fmt.Errorf("resolve portable FFmpeg (%s): %w", describeEnforcementLabel(opts.Label), err)
+	}
 
 	report, ensureErr := deps.ensure(hostreqkit.EnsureOptions{
 		Context:     ctx,
@@ -102,6 +106,10 @@ func enforceWithContext(ctx context.Context, deps enforceDeps, opts Options) (ho
 		Stdout:      opts.Stdout,
 		Stderr:      opts.Stderr,
 	}, resolution)
+	if len(portableStatuses) > 0 {
+		report.Tools = append(report.Tools, portableStatuses...)
+		report = summarizeReport(report)
+	}
 	if ensureErr != nil && !opts.DryRun {
 		return report, fmt.Errorf("ensure host requirements (%s): %w", describeEnforcementLabel(opts.Label), ensureErr)
 	}

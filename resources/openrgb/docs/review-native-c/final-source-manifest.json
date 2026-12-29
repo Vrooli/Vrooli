@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "scope": "Whole native lifecycle C final source/dependency/descriptor identity after C1 repair; source only, not native qualification",
-  "root": "/home/matthalloran8/Vrooli-native-lighting",
+  "root": "/home/operator/Vrooli-native-lighting",
   "captured_at": "2026-11-11T15:26:23.323399+00:00",
   "environment": {
-    "VROOLI_ROOT": "/home/matthalloran8/Vrooli-native-lighting",
-    "VROOLI_SOURCE_ROOT": "/home/matthalloran8/Vrooli-native-lighting",
-    "VROOLI_PROTO_ARTIFACT_ROOT": "/home/matthalloran8/Vrooli-native-lighting/.vrooli/work/proto-artifacts"
+    "VROOLI_ROOT": "/home/operator/Vrooli-native-lighting",
+    "VROOLI_SOURCE_ROOT": "/home/operator/Vrooli-native-lighting",
+    "VROOLI_PROTO_ARTIFACT_ROOT": "/home/operator/Vrooli-native-lighting/.vrooli/work/proto-artifacts"
   },
   "files": [
     {

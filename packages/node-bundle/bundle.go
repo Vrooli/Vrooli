@@ -18,8 +18,9 @@ const FreshnessManifestSuffix = ".freshness.json"
 // its paired freshness sidecar.
 const SidecarSuffix = ".fp"
 
-// WindowsCompanion is the primary-screen companion in a private Bridge
-// onboarding payload. Darwin builds its native artifact on the target.
+// WindowsCompanion is the installed name of the primary-screen companion in a
+// private Bridge onboarding payload and in a signed Windows x64 managed
+// runtime. Darwin builds its native artifact on the target.
 const WindowsCompanion = "device-control-companion.exe"
 
 // Target is one supported node bundle target, shared with the release matrix.
@@ -72,6 +73,12 @@ func BridgeCLIAssetName(target Target) string {
 // AgentAssetName returns the release asset name of the node agent for target.
 func AgentAssetName(target Target) string {
 	return fmt.Sprintf("vrooli-bridge-agent_%s_%s%s", target.OS, target.Arch, extension(target.OS))
+}
+
+// CompanionAssetName returns the release asset name of the Windows Desktop
+// Companion carried by signed managed runtime metadata.
+func CompanionAssetName(target Target) string {
+	return fmt.Sprintf("device-control-companion_%s_%s%s", target.OS, target.Arch, extension(target.OS))
 }
 
 // WatchdogAssetName returns the release asset name of the emergency watchdog

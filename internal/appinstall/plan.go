@@ -79,6 +79,8 @@ func (a *Apps) plan(ctx context.Context, wish Wish, approved string) (Plan, view
 		default:
 			err = a.planRemove(ctx, &plan, v)
 		}
+	case wish.Action == ActionReset:
+		err = a.planReset(ctx, &plan, v)
 	}
 	if err == nil && plan.Blocked == "" && a.bundled && owned &&
 		(plan.To != nil && plan.To.Publisher != owner.Publisher || plan.From != nil && plan.From.Publisher != owner.Publisher) {
@@ -251,6 +253,7 @@ func (w Wish) check() error {
 		ActionUpdate: {Source: w.Source, SetMineAside: w.SetMineAside, WithoutCopy: w.WithoutCopy, TryAgain: w.TryAgain},
 		ActionGoBack: {Release: w.Release, DataCopy: w.DataCopy, WithoutCopy: w.WithoutCopy},
 		ActionRemove: {DeleteData: w.DeleteData, Release: w.Release, DataCopy: w.DataCopy, DeleteCopy: w.DeleteCopy},
+		ActionReset:  {DeleteData: w.DeleteData},
 	}
 	most, known := allowed[w.Action]
 	if !known {

@@ -104,6 +104,31 @@ describe("archive inspection", () => {
     fireEvent.click(screen.getByTestId("file-preview-actions"));
     expect(screen.getByTestId("file-preview-download")).toBeInTheDocument();
   });
+  it("offers the original download in the viewer chrome while listing a ZIP and follows member navigation", async () => {
+    openArchiveEntry.mockResolvedValue({
+      status: "ready",
+      target: previewModel({ previewId: "member", archiveMember: true, kind: "code", resolvedPath: "/archive.zip!/docs/hello.html", basename: "hello.html", textContentAvailable: true, blobHref: "/preview/member" }),
+    });
+    await open();
+    const download = screen.getByTestId("file-preview-download-original");
+    expect(download).toHaveAttribute("href", "/preview/blob");
+    expect(download).toHaveAttribute("download", "archive.zip");
+    expect(download).toHaveAccessibleName(strings.viewer.downloadOriginalNamed);
+
+    fireEvent.click(screen.getByRole("button", { name: /docs/ }));
+    expect(screen.getByTestId("file-preview-download-original")).toHaveAttribute("href", "/preview/blob");
+    fireEvent.click(entryAt(1));
+    await screen.findByTestId("file-preview-source");
+    await waitFor(() => {
+      expect(screen.getByTestId("file-preview-download-original")).toHaveAttribute("href", "/preview/member");
+    });
+    expect(screen.getByTestId("file-preview-download-original")).toHaveAttribute("download", "hello.html");
+
+    fireEvent.click(screen.getByTestId("file-preview-back"));
+    await screen.findByTestId("file-preview-archive");
+    expect(screen.getByTestId("file-preview-download-original")).toHaveAttribute("href", "/preview/blob");
+    expect(screen.getByTestId("file-preview-download-original")).toHaveAttribute("download", "archive.zip");
+  });
   it("retains original download when the archive request fails", async () => {
     listArchive.mockRejectedValue(new Error("Connection lost"));
     render(<Harness />);
