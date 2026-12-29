@@ -169,7 +169,11 @@ func onlyAtThatComputer(procedure string) error {
 	case managedconnect.FullSetupServiceGetFullSetupProcedure,
 		managedconnect.FullSetupServiceReviewFullSetupProcedure,
 		managedconnect.FullSetupServiceConfirmFullSetupProcedure,
-		managedconnect.FullSetupServiceVerifyFullSetupProcedure:
+		managedconnect.FullSetupServiceVerifyFullSetupProcedure,
+		managedconnect.FullSetupServiceReviewFullSetupUpgradeProcedure,
+		managedconnect.FullSetupServiceConfirmFullSetupUpgradeProcedure,
+		managedconnect.FullSetupServiceReviewFullSetupRollbackProcedure,
+		managedconnect.FullSetupServiceConfirmFullSetupRollbackProcedure:
 		return errFullSetupThere
 	case gitsourceconnect.GitSourceServiceInspectGitSourceProcedure,
 		gitsourceconnect.GitSourceServiceExecuteGitSourceProcedure,

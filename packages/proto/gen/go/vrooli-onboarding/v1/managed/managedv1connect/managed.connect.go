@@ -77,6 +77,18 @@ const (
 	// FullSetupServiceVerifyFullSetupProcedure is the fully-qualified name of the FullSetupService's
 	// VerifyFullSetup RPC.
 	FullSetupServiceVerifyFullSetupProcedure = "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/VerifyFullSetup"
+	// FullSetupServiceReviewFullSetupUpgradeProcedure is the fully-qualified name of the
+	// FullSetupService's ReviewFullSetupUpgrade RPC.
+	FullSetupServiceReviewFullSetupUpgradeProcedure = "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ReviewFullSetupUpgrade"
+	// FullSetupServiceConfirmFullSetupUpgradeProcedure is the fully-qualified name of the
+	// FullSetupService's ConfirmFullSetupUpgrade RPC.
+	FullSetupServiceConfirmFullSetupUpgradeProcedure = "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ConfirmFullSetupUpgrade"
+	// FullSetupServiceReviewFullSetupRollbackProcedure is the fully-qualified name of the
+	// FullSetupService's ReviewFullSetupRollback RPC.
+	FullSetupServiceReviewFullSetupRollbackProcedure = "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ReviewFullSetupRollback"
+	// FullSetupServiceConfirmFullSetupRollbackProcedure is the fully-qualified name of the
+	// FullSetupService's ConfirmFullSetupRollback RPC.
+	FullSetupServiceConfirmFullSetupRollbackProcedure = "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ConfirmFullSetupRollback"
 )
 
 // ManagedServiceClient is a client for the vrooli.vrooli_onboarding.v1.managed.ManagedService
@@ -409,6 +421,10 @@ type FullSetupServiceClient interface {
 	ReviewFullSetup(context.Context, *connect.Request[managed.ReviewFullSetupRequest]) (*connect.Response[managed.ReviewFullSetupResponse], error)
 	ConfirmFullSetup(context.Context, *connect.Request[managed.ConfirmFullSetupRequest]) (*connect.Response[managed.ConfirmFullSetupResponse], error)
 	VerifyFullSetup(context.Context, *connect.Request[managed.VerifyFullSetupRequest]) (*connect.Response[managed.VerifyFullSetupResponse], error)
+	ReviewFullSetupUpgrade(context.Context, *connect.Request[managed.ReviewFullSetupRequest]) (*connect.Response[managed.ReviewFullSetupUpgradeResponse], error)
+	ConfirmFullSetupUpgrade(context.Context, *connect.Request[managed.ConfirmFullSetupRequest]) (*connect.Response[managed.ConfirmFullSetupUpgradeResponse], error)
+	ReviewFullSetupRollback(context.Context, *connect.Request[managed.ReviewFullSetupRollbackRequest]) (*connect.Response[managed.ReviewFullSetupRollbackResponse], error)
+	ConfirmFullSetupRollback(context.Context, *connect.Request[managed.ConfirmFullSetupRollbackRequest]) (*connect.Response[managed.ConfirmFullSetupRollbackResponse], error)
 }
 
 // NewFullSetupServiceClient constructs a client for the
@@ -447,15 +463,43 @@ func NewFullSetupServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(fullSetupServiceMethods.ByName("VerifyFullSetup")),
 			connect.WithClientOptions(opts...),
 		),
+		reviewFullSetupUpgrade: connect.NewClient[managed.ReviewFullSetupRequest, managed.ReviewFullSetupUpgradeResponse](
+			httpClient,
+			baseURL+FullSetupServiceReviewFullSetupUpgradeProcedure,
+			connect.WithSchema(fullSetupServiceMethods.ByName("ReviewFullSetupUpgrade")),
+			connect.WithClientOptions(opts...),
+		),
+		confirmFullSetupUpgrade: connect.NewClient[managed.ConfirmFullSetupRequest, managed.ConfirmFullSetupUpgradeResponse](
+			httpClient,
+			baseURL+FullSetupServiceConfirmFullSetupUpgradeProcedure,
+			connect.WithSchema(fullSetupServiceMethods.ByName("ConfirmFullSetupUpgrade")),
+			connect.WithClientOptions(opts...),
+		),
+		reviewFullSetupRollback: connect.NewClient[managed.ReviewFullSetupRollbackRequest, managed.ReviewFullSetupRollbackResponse](
+			httpClient,
+			baseURL+FullSetupServiceReviewFullSetupRollbackProcedure,
+			connect.WithSchema(fullSetupServiceMethods.ByName("ReviewFullSetupRollback")),
+			connect.WithClientOptions(opts...),
+		),
+		confirmFullSetupRollback: connect.NewClient[managed.ConfirmFullSetupRollbackRequest, managed.ConfirmFullSetupRollbackResponse](
+			httpClient,
+			baseURL+FullSetupServiceConfirmFullSetupRollbackProcedure,
+			connect.WithSchema(fullSetupServiceMethods.ByName("ConfirmFullSetupRollback")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // fullSetupServiceClient implements FullSetupServiceClient.
 type fullSetupServiceClient struct {
-	getFullSetup     *connect.Client[managed.GetFullSetupRequest, managed.GetFullSetupResponse]
-	reviewFullSetup  *connect.Client[managed.ReviewFullSetupRequest, managed.ReviewFullSetupResponse]
-	confirmFullSetup *connect.Client[managed.ConfirmFullSetupRequest, managed.ConfirmFullSetupResponse]
-	verifyFullSetup  *connect.Client[managed.VerifyFullSetupRequest, managed.VerifyFullSetupResponse]
+	getFullSetup             *connect.Client[managed.GetFullSetupRequest, managed.GetFullSetupResponse]
+	reviewFullSetup          *connect.Client[managed.ReviewFullSetupRequest, managed.ReviewFullSetupResponse]
+	confirmFullSetup         *connect.Client[managed.ConfirmFullSetupRequest, managed.ConfirmFullSetupResponse]
+	verifyFullSetup          *connect.Client[managed.VerifyFullSetupRequest, managed.VerifyFullSetupResponse]
+	reviewFullSetupUpgrade   *connect.Client[managed.ReviewFullSetupRequest, managed.ReviewFullSetupUpgradeResponse]
+	confirmFullSetupUpgrade  *connect.Client[managed.ConfirmFullSetupRequest, managed.ConfirmFullSetupUpgradeResponse]
+	reviewFullSetupRollback  *connect.Client[managed.ReviewFullSetupRollbackRequest, managed.ReviewFullSetupRollbackResponse]
+	confirmFullSetupRollback *connect.Client[managed.ConfirmFullSetupRollbackRequest, managed.ConfirmFullSetupRollbackResponse]
 }
 
 // GetFullSetup calls vrooli.vrooli_onboarding.v1.managed.FullSetupService.GetFullSetup.
@@ -478,6 +522,30 @@ func (c *fullSetupServiceClient) VerifyFullSetup(ctx context.Context, req *conne
 	return c.verifyFullSetup.CallUnary(ctx, req)
 }
 
+// ReviewFullSetupUpgrade calls
+// vrooli.vrooli_onboarding.v1.managed.FullSetupService.ReviewFullSetupUpgrade.
+func (c *fullSetupServiceClient) ReviewFullSetupUpgrade(ctx context.Context, req *connect.Request[managed.ReviewFullSetupRequest]) (*connect.Response[managed.ReviewFullSetupUpgradeResponse], error) {
+	return c.reviewFullSetupUpgrade.CallUnary(ctx, req)
+}
+
+// ConfirmFullSetupUpgrade calls
+// vrooli.vrooli_onboarding.v1.managed.FullSetupService.ConfirmFullSetupUpgrade.
+func (c *fullSetupServiceClient) ConfirmFullSetupUpgrade(ctx context.Context, req *connect.Request[managed.ConfirmFullSetupRequest]) (*connect.Response[managed.ConfirmFullSetupUpgradeResponse], error) {
+	return c.confirmFullSetupUpgrade.CallUnary(ctx, req)
+}
+
+// ReviewFullSetupRollback calls
+// vrooli.vrooli_onboarding.v1.managed.FullSetupService.ReviewFullSetupRollback.
+func (c *fullSetupServiceClient) ReviewFullSetupRollback(ctx context.Context, req *connect.Request[managed.ReviewFullSetupRollbackRequest]) (*connect.Response[managed.ReviewFullSetupRollbackResponse], error) {
+	return c.reviewFullSetupRollback.CallUnary(ctx, req)
+}
+
+// ConfirmFullSetupRollback calls
+// vrooli.vrooli_onboarding.v1.managed.FullSetupService.ConfirmFullSetupRollback.
+func (c *fullSetupServiceClient) ConfirmFullSetupRollback(ctx context.Context, req *connect.Request[managed.ConfirmFullSetupRollbackRequest]) (*connect.Response[managed.ConfirmFullSetupRollbackResponse], error) {
+	return c.confirmFullSetupRollback.CallUnary(ctx, req)
+}
+
 // FullSetupServiceHandler is an implementation of the
 // vrooli.vrooli_onboarding.v1.managed.FullSetupService service.
 type FullSetupServiceHandler interface {
@@ -485,6 +553,10 @@ type FullSetupServiceHandler interface {
 	ReviewFullSetup(context.Context, *connect.Request[managed.ReviewFullSetupRequest]) (*connect.Response[managed.ReviewFullSetupResponse], error)
 	ConfirmFullSetup(context.Context, *connect.Request[managed.ConfirmFullSetupRequest]) (*connect.Response[managed.ConfirmFullSetupResponse], error)
 	VerifyFullSetup(context.Context, *connect.Request[managed.VerifyFullSetupRequest]) (*connect.Response[managed.VerifyFullSetupResponse], error)
+	ReviewFullSetupUpgrade(context.Context, *connect.Request[managed.ReviewFullSetupRequest]) (*connect.Response[managed.ReviewFullSetupUpgradeResponse], error)
+	ConfirmFullSetupUpgrade(context.Context, *connect.Request[managed.ConfirmFullSetupRequest]) (*connect.Response[managed.ConfirmFullSetupUpgradeResponse], error)
+	ReviewFullSetupRollback(context.Context, *connect.Request[managed.ReviewFullSetupRollbackRequest]) (*connect.Response[managed.ReviewFullSetupRollbackResponse], error)
+	ConfirmFullSetupRollback(context.Context, *connect.Request[managed.ConfirmFullSetupRollbackRequest]) (*connect.Response[managed.ConfirmFullSetupRollbackResponse], error)
 }
 
 // NewFullSetupServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -518,6 +590,30 @@ func NewFullSetupServiceHandler(svc FullSetupServiceHandler, opts ...connect.Han
 		connect.WithSchema(fullSetupServiceMethods.ByName("VerifyFullSetup")),
 		connect.WithHandlerOptions(opts...),
 	)
+	fullSetupServiceReviewFullSetupUpgradeHandler := connect.NewUnaryHandler(
+		FullSetupServiceReviewFullSetupUpgradeProcedure,
+		svc.ReviewFullSetupUpgrade,
+		connect.WithSchema(fullSetupServiceMethods.ByName("ReviewFullSetupUpgrade")),
+		connect.WithHandlerOptions(opts...),
+	)
+	fullSetupServiceConfirmFullSetupUpgradeHandler := connect.NewUnaryHandler(
+		FullSetupServiceConfirmFullSetupUpgradeProcedure,
+		svc.ConfirmFullSetupUpgrade,
+		connect.WithSchema(fullSetupServiceMethods.ByName("ConfirmFullSetupUpgrade")),
+		connect.WithHandlerOptions(opts...),
+	)
+	fullSetupServiceReviewFullSetupRollbackHandler := connect.NewUnaryHandler(
+		FullSetupServiceReviewFullSetupRollbackProcedure,
+		svc.ReviewFullSetupRollback,
+		connect.WithSchema(fullSetupServiceMethods.ByName("ReviewFullSetupRollback")),
+		connect.WithHandlerOptions(opts...),
+	)
+	fullSetupServiceConfirmFullSetupRollbackHandler := connect.NewUnaryHandler(
+		FullSetupServiceConfirmFullSetupRollbackProcedure,
+		svc.ConfirmFullSetupRollback,
+		connect.WithSchema(fullSetupServiceMethods.ByName("ConfirmFullSetupRollback")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case FullSetupServiceGetFullSetupProcedure:
@@ -528,6 +624,14 @@ func NewFullSetupServiceHandler(svc FullSetupServiceHandler, opts ...connect.Han
 			fullSetupServiceConfirmFullSetupHandler.ServeHTTP(w, r)
 		case FullSetupServiceVerifyFullSetupProcedure:
 			fullSetupServiceVerifyFullSetupHandler.ServeHTTP(w, r)
+		case FullSetupServiceReviewFullSetupUpgradeProcedure:
+			fullSetupServiceReviewFullSetupUpgradeHandler.ServeHTTP(w, r)
+		case FullSetupServiceConfirmFullSetupUpgradeProcedure:
+			fullSetupServiceConfirmFullSetupUpgradeHandler.ServeHTTP(w, r)
+		case FullSetupServiceReviewFullSetupRollbackProcedure:
+			fullSetupServiceReviewFullSetupRollbackHandler.ServeHTTP(w, r)
+		case FullSetupServiceConfirmFullSetupRollbackProcedure:
+			fullSetupServiceConfirmFullSetupRollbackHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -551,4 +655,20 @@ func (UnimplementedFullSetupServiceHandler) ConfirmFullSetup(context.Context, *c
 
 func (UnimplementedFullSetupServiceHandler) VerifyFullSetup(context.Context, *connect.Request[managed.VerifyFullSetupRequest]) (*connect.Response[managed.VerifyFullSetupResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.managed.FullSetupService.VerifyFullSetup is not implemented"))
+}
+
+func (UnimplementedFullSetupServiceHandler) ReviewFullSetupUpgrade(context.Context, *connect.Request[managed.ReviewFullSetupRequest]) (*connect.Response[managed.ReviewFullSetupUpgradeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.managed.FullSetupService.ReviewFullSetupUpgrade is not implemented"))
+}
+
+func (UnimplementedFullSetupServiceHandler) ConfirmFullSetupUpgrade(context.Context, *connect.Request[managed.ConfirmFullSetupRequest]) (*connect.Response[managed.ConfirmFullSetupUpgradeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.managed.FullSetupService.ConfirmFullSetupUpgrade is not implemented"))
+}
+
+func (UnimplementedFullSetupServiceHandler) ReviewFullSetupRollback(context.Context, *connect.Request[managed.ReviewFullSetupRollbackRequest]) (*connect.Response[managed.ReviewFullSetupRollbackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.managed.FullSetupService.ReviewFullSetupRollback is not implemented"))
+}
+
+func (UnimplementedFullSetupServiceHandler) ConfirmFullSetupRollback(context.Context, *connect.Request[managed.ConfirmFullSetupRollbackRequest]) (*connect.Response[managed.ConfirmFullSetupRollbackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.managed.FullSetupService.ConfirmFullSetupRollback is not implemented"))
 }

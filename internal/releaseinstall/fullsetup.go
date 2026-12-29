@@ -1081,6 +1081,11 @@ func fullSetupAccountBlockers(p *preparedFullSetup, plan FullSetupPlan) (string,
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", nil, err
 	}
+	if marker, markerErr := readFullSetupTransitionMarker(p.home); markerErr != nil {
+		blockers = append(blockers, FullSetupBlocker{Code: "full-setup-transition-in-progress", Owner: "releaseinstall", Recoverable: true, Detail: "an interrupted full setup transition record is unreadable; review rollback to the retained signed generation"})
+	} else if marker != nil {
+		blockers = append(blockers, FullSetupBlocker{Code: "full-setup-transition-in-progress", Owner: "releaseinstall", Recoverable: true, Detail: "a full setup upgrade or rollback is in progress; finish or roll back that reviewed transition separately"})
+	}
 	allowedExisting := receiptMatch || pendingMatches
 	pointerPath := repocontract.SourceRootPointerPath(p.home)
 	if raw, err := os.ReadFile(pointerPath); err == nil {
@@ -1250,10 +1255,34 @@ func confirmFullSetup(ctx context.Context, request FullSetupRequest, reviewSHA25
 	if quarantine != "" {
 		_ = os.RemoveAll(quarantine)
 	}
+	generation, genErr := persistFullSetupGeneration(ctx, home, anchor, prepared.target, lookPath)
+	if genErr != nil {
+		outcome.Verification = readiness
+		outcome.Message = "The full setup files are installed but the retained signed generation could not be recorded. Keep the same reviewed plan and retry."
+		return outcome, genErr
+	}
+	retainedManifest := ""
+	if existing, recErr := readFullSetupTransitionRecord(home); recErr == nil && existing != nil &&
+		existing.CurrentManifestSHA256 == generation.ManifestSHA256 {
+		retainedManifest = existing.RetainedManifestSHA256
+	}
+	if recErr := writeFullSetupTransitionRecord(home, fullSetupTransitionRecord{
+		SchemaVersion: fullSetupTransitionSchemaVersion, CurrentManifestSHA256: generation.ManifestSHA256,
+		RetainedManifestSHA256: retainedManifest,
+	}); recErr != nil {
+		outcome.Verification = readiness
+		outcome.Message = "The full setup files are installed but the transition record could not be recorded. Keep the same reviewed plan and retry."
+		return outcome, recErr
+	}
 	if err := clearFullSetupPending(home); err != nil {
 		outcome.Verification = readiness
 		outcome.Message = "The full setup files are intact but the temporary operation record could not be cleared. Retry the same reviewed plan to clear it."
 		return outcome, err
+	}
+	if len(retainedManifest) > 0 {
+		pruneFullSetupGenerations(ctx, home, anchor, prepared.target, generation.ManifestSHA256, retainedManifest)
+	} else {
+		pruneFullSetupGenerations(ctx, home, anchor, prepared.target, generation.ManifestSHA256)
 	}
 	outcome.Complete = true
 	outcome.SetupExitCode = 0

@@ -136,6 +136,61 @@ func (CompanionChoiceState) EnumDescriptor() ([]byte, []int) {
 	return file_vrooli_onboarding_v1_managed_managed_proto_rawDescGZIP(), []int{1}
 }
 
+type FullSetupRecoveryState int32
+
+const (
+	FullSetupRecoveryState_FULL_SETUP_RECOVERY_STATE_UNSPECIFIED FullSetupRecoveryState = 0
+	FullSetupRecoveryState_FULL_SETUP_RECOVERY_STATE_NONE        FullSetupRecoveryState = 1
+	FullSetupRecoveryState_FULL_SETUP_RECOVERY_STATE_RETAINED    FullSetupRecoveryState = 2
+	FullSetupRecoveryState_FULL_SETUP_RECOVERY_STATE_PENDING     FullSetupRecoveryState = 3
+	FullSetupRecoveryState_FULL_SETUP_RECOVERY_STATE_PROBLEM     FullSetupRecoveryState = 4
+)
+
+// Enum value maps for FullSetupRecoveryState.
+var (
+	FullSetupRecoveryState_name = map[int32]string{
+		0: "FULL_SETUP_RECOVERY_STATE_UNSPECIFIED",
+		1: "FULL_SETUP_RECOVERY_STATE_NONE",
+		2: "FULL_SETUP_RECOVERY_STATE_RETAINED",
+		3: "FULL_SETUP_RECOVERY_STATE_PENDING",
+		4: "FULL_SETUP_RECOVERY_STATE_PROBLEM",
+	}
+	FullSetupRecoveryState_value = map[string]int32{
+		"FULL_SETUP_RECOVERY_STATE_UNSPECIFIED": 0,
+		"FULL_SETUP_RECOVERY_STATE_NONE":        1,
+		"FULL_SETUP_RECOVERY_STATE_RETAINED":    2,
+		"FULL_SETUP_RECOVERY_STATE_PENDING":     3,
+		"FULL_SETUP_RECOVERY_STATE_PROBLEM":     4,
+	}
+)
+
+func (x FullSetupRecoveryState) Enum() *FullSetupRecoveryState {
+	p := new(FullSetupRecoveryState)
+	*p = x
+	return p
+}
+
+func (x FullSetupRecoveryState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (FullSetupRecoveryState) Descriptor() protoreflect.EnumDescriptor {
+	return file_vrooli_onboarding_v1_managed_managed_proto_enumTypes[2].Descriptor()
+}
+
+func (FullSetupRecoveryState) Type() protoreflect.EnumType {
+	return &file_vrooli_onboarding_v1_managed_managed_proto_enumTypes[2]
+}
+
+func (x FullSetupRecoveryState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use FullSetupRecoveryState.Descriptor instead.
+func (FullSetupRecoveryState) EnumDescriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_managed_managed_proto_rawDescGZIP(), []int{2}
+}
+
 // One choice a person can make here and why it is not available now.
 type ManagedAction struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -4166,8 +4221,11 @@ type GetFullSetupResponse struct {
 	Profiles         []string                  `protobuf:"bytes,8,rep,name=profiles,proto3" json:"profiles,omitempty"`
 	SuggestedVersion string                    `protobuf:"bytes,9,opt,name=suggested_version,json=suggestedVersion,proto3" json:"suggested_version,omitempty"`
 	Detail           string                    `protobuf:"bytes,10,opt,name=detail,proto3" json:"detail,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Lightweight read-only recovery projection of releaseinstall transition
+	// evidence. Full rollback review remains mandatory before any confirmation.
+	Recovery      *FullSetupRecoveryStatus `protobuf:"bytes,11,opt,name=recovery,proto3" json:"recovery,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetFullSetupResponse) Reset() {
@@ -4268,6 +4326,13 @@ func (x *GetFullSetupResponse) GetDetail() string {
 		return x.Detail
 	}
 	return ""
+}
+
+func (x *GetFullSetupResponse) GetRecovery() *FullSetupRecoveryStatus {
+	if x != nil {
+		return x.Recovery
+	}
+	return nil
 }
 
 type ReviewFullSetupRequest struct {
@@ -4678,6 +4743,792 @@ func (x *VerifyFullSetupResponse) GetReadiness() *FullSetupReadiness {
 	return nil
 }
 
+// Frozen public identity of one retained signed full setup generation. It
+// carries no paths or account identity and names the exact signed bytes.
+type FullSetupGenerationRef struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	ManifestSha256   string                 `protobuf:"bytes,1,opt,name=manifest_sha256,json=manifestSha256,proto3" json:"manifest_sha256,omitempty"`
+	Version          string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	Revision         string                 `protobuf:"bytes,3,opt,name=revision,proto3" json:"revision,omitempty"`
+	Channel          string                 `protobuf:"bytes,4,opt,name=channel,proto3" json:"channel,omitempty"`
+	SourceDigest     string                 `protobuf:"bytes,5,opt,name=source_digest,json=sourceDigest,proto3" json:"source_digest,omitempty"`
+	Publisher        string                 `protobuf:"bytes,6,opt,name=publisher,proto3" json:"publisher,omitempty"`
+	Profile          string                 `protobuf:"bytes,7,opt,name=profile,proto3" json:"profile,omitempty"`
+	Target           *FullSetupTarget       `protobuf:"bytes,8,opt,name=target,proto3" json:"target,omitempty"`
+	SourceTreeDigest string                 `protobuf:"bytes,9,opt,name=source_tree_digest,json=sourceTreeDigest,proto3" json:"source_tree_digest,omitempty"`
+	Bytes            uint64                 `protobuf:"varint,10,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	SnapshotSha256   string                 `protobuf:"bytes,11,opt,name=snapshot_sha256,json=snapshotSha256,proto3" json:"snapshot_sha256,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *FullSetupGenerationRef) Reset() {
+	*x = FullSetupGenerationRef{}
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[56]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FullSetupGenerationRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FullSetupGenerationRef) ProtoMessage() {}
+
+func (x *FullSetupGenerationRef) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[56]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FullSetupGenerationRef.ProtoReflect.Descriptor instead.
+func (*FullSetupGenerationRef) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_managed_managed_proto_rawDescGZIP(), []int{56}
+}
+
+func (x *FullSetupGenerationRef) GetManifestSha256() string {
+	if x != nil {
+		return x.ManifestSha256
+	}
+	return ""
+}
+
+func (x *FullSetupGenerationRef) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *FullSetupGenerationRef) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *FullSetupGenerationRef) GetChannel() string {
+	if x != nil {
+		return x.Channel
+	}
+	return ""
+}
+
+func (x *FullSetupGenerationRef) GetSourceDigest() string {
+	if x != nil {
+		return x.SourceDigest
+	}
+	return ""
+}
+
+func (x *FullSetupGenerationRef) GetPublisher() string {
+	if x != nil {
+		return x.Publisher
+	}
+	return ""
+}
+
+func (x *FullSetupGenerationRef) GetProfile() string {
+	if x != nil {
+		return x.Profile
+	}
+	return ""
+}
+
+func (x *FullSetupGenerationRef) GetTarget() *FullSetupTarget {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+func (x *FullSetupGenerationRef) GetSourceTreeDigest() string {
+	if x != nil {
+		return x.SourceTreeDigest
+	}
+	return ""
+}
+
+func (x *FullSetupGenerationRef) GetBytes() uint64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *FullSetupGenerationRef) GetSnapshotSha256() string {
+	if x != nil {
+		return x.SnapshotSha256
+	}
+	return ""
+}
+
+// Immutable review of one explicit full setup upgrade or rollback within the
+// same verified current-account installation. Operation is full_setup_upgrade
+// or full_setup_rollback. From names the installed release, Release the target
+// (upgrade) or restored retained (rollback) release. Confirmation requires the
+// exact review_sha256; the selection and digest must still match at use.
+type FullSetupTransitionPlan struct {
+	state              protoimpl.MessageState       `protogen:"open.v1"`
+	SchemaVersion      int32                        `protobuf:"varint,1,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
+	Operation          string                       `protobuf:"bytes,2,opt,name=operation,proto3" json:"operation,omitempty"`
+	Supported          bool                         `protobuf:"varint,3,opt,name=supported,proto3" json:"supported,omitempty"`
+	State              string                       `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
+	From               *FullSetupRelease            `protobuf:"bytes,5,opt,name=from,proto3" json:"from,omitempty"`
+	Release            *FullSetupRelease            `protobuf:"bytes,6,opt,name=release,proto3" json:"release,omitempty"`
+	Target             *FullSetupTarget             `protobuf:"bytes,7,opt,name=target,proto3" json:"target,omitempty"`
+	Account            string                       `protobuf:"bytes,8,opt,name=account,proto3" json:"account,omitempty"`
+	Profile            string                       `protobuf:"bytes,9,opt,name=profile,proto3" json:"profile,omitempty"`
+	Location           *FullSetupLocation           `protobuf:"bytes,10,opt,name=location,proto3" json:"location,omitempty"`
+	Selection          *FullSetupSelection          `protobuf:"bytes,11,opt,name=selection,proto3" json:"selection,omitempty"`
+	Acquisition        *FullSetupAcquisition        `protobuf:"bytes,12,opt,name=acquisition,proto3" json:"acquisition,omitempty"`
+	Footprint          *FullSetupFootprint          `protobuf:"bytes,13,opt,name=footprint,proto3" json:"footprint,omitempty"`
+	Dependencies       []*FullSetupDependency       `protobuf:"bytes,14,rep,name=dependencies,proto3" json:"dependencies,omitempty"`
+	ApprovalBoundaries []*FullSetupApprovalBoundary `protobuf:"bytes,15,rep,name=approval_boundaries,json=approvalBoundaries,proto3" json:"approval_boundaries,omitempty"`
+	CurrentGeneration  *FullSetupGenerationRef      `protobuf:"bytes,16,opt,name=current_generation,json=currentGeneration,proto3" json:"current_generation,omitempty"`
+	RetainedGeneration *FullSetupGenerationRef      `protobuf:"bytes,17,opt,name=retained_generation,json=retainedGeneration,proto3" json:"retained_generation,omitempty"`
+	Blockers           []*FullSetupBlocker          `protobuf:"bytes,18,rep,name=blockers,proto3" json:"blockers,omitempty"`
+	ReviewSha256       string                       `protobuf:"bytes,19,opt,name=review_sha256,json=reviewSha256,proto3" json:"review_sha256,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *FullSetupTransitionPlan) Reset() {
+	*x = FullSetupTransitionPlan{}
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FullSetupTransitionPlan) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FullSetupTransitionPlan) ProtoMessage() {}
+
+func (x *FullSetupTransitionPlan) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FullSetupTransitionPlan.ProtoReflect.Descriptor instead.
+func (*FullSetupTransitionPlan) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_managed_managed_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *FullSetupTransitionPlan) GetSchemaVersion() int32 {
+	if x != nil {
+		return x.SchemaVersion
+	}
+	return 0
+}
+
+func (x *FullSetupTransitionPlan) GetOperation() string {
+	if x != nil {
+		return x.Operation
+	}
+	return ""
+}
+
+func (x *FullSetupTransitionPlan) GetSupported() bool {
+	if x != nil {
+		return x.Supported
+	}
+	return false
+}
+
+func (x *FullSetupTransitionPlan) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *FullSetupTransitionPlan) GetFrom() *FullSetupRelease {
+	if x != nil {
+		return x.From
+	}
+	return nil
+}
+
+func (x *FullSetupTransitionPlan) GetRelease() *FullSetupRelease {
+	if x != nil {
+		return x.Release
+	}
+	return nil
+}
+
+func (x *FullSetupTransitionPlan) GetTarget() *FullSetupTarget {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+func (x *FullSetupTransitionPlan) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *FullSetupTransitionPlan) GetProfile() string {
+	if x != nil {
+		return x.Profile
+	}
+	return ""
+}
+
+func (x *FullSetupTransitionPlan) GetLocation() *FullSetupLocation {
+	if x != nil {
+		return x.Location
+	}
+	return nil
+}
+
+func (x *FullSetupTransitionPlan) GetSelection() *FullSetupSelection {
+	if x != nil {
+		return x.Selection
+	}
+	return nil
+}
+
+func (x *FullSetupTransitionPlan) GetAcquisition() *FullSetupAcquisition {
+	if x != nil {
+		return x.Acquisition
+	}
+	return nil
+}
+
+func (x *FullSetupTransitionPlan) GetFootprint() *FullSetupFootprint {
+	if x != nil {
+		return x.Footprint
+	}
+	return nil
+}
+
+func (x *FullSetupTransitionPlan) GetDependencies() []*FullSetupDependency {
+	if x != nil {
+		return x.Dependencies
+	}
+	return nil
+}
+
+func (x *FullSetupTransitionPlan) GetApprovalBoundaries() []*FullSetupApprovalBoundary {
+	if x != nil {
+		return x.ApprovalBoundaries
+	}
+	return nil
+}
+
+func (x *FullSetupTransitionPlan) GetCurrentGeneration() *FullSetupGenerationRef {
+	if x != nil {
+		return x.CurrentGeneration
+	}
+	return nil
+}
+
+func (x *FullSetupTransitionPlan) GetRetainedGeneration() *FullSetupGenerationRef {
+	if x != nil {
+		return x.RetainedGeneration
+	}
+	return nil
+}
+
+func (x *FullSetupTransitionPlan) GetBlockers() []*FullSetupBlocker {
+	if x != nil {
+		return x.Blockers
+	}
+	return nil
+}
+
+func (x *FullSetupTransitionPlan) GetReviewSha256() string {
+	if x != nil {
+		return x.ReviewSha256
+	}
+	return ""
+}
+
+type FullSetupTransitionOutcome struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Plan          *FullSetupTransitionPlan `protobuf:"bytes,1,opt,name=plan,proto3" json:"plan,omitempty"`
+	Result        *FullSetupResult         `protobuf:"bytes,2,opt,name=result,proto3" json:"result,omitempty"`
+	ReceiptPath   string                   `protobuf:"bytes,3,opt,name=receipt_path,json=receiptPath,proto3" json:"receipt_path,omitempty"`
+	Verification  *FullSetupReadiness      `protobuf:"bytes,4,opt,name=verification,proto3" json:"verification,omitempty"`
+	Complete      bool                     `protobuf:"varint,5,opt,name=complete,proto3" json:"complete,omitempty"`
+	Message       string                   `protobuf:"bytes,6,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FullSetupTransitionOutcome) Reset() {
+	*x = FullSetupTransitionOutcome{}
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FullSetupTransitionOutcome) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FullSetupTransitionOutcome) ProtoMessage() {}
+
+func (x *FullSetupTransitionOutcome) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FullSetupTransitionOutcome.ProtoReflect.Descriptor instead.
+func (*FullSetupTransitionOutcome) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_managed_managed_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *FullSetupTransitionOutcome) GetPlan() *FullSetupTransitionPlan {
+	if x != nil {
+		return x.Plan
+	}
+	return nil
+}
+
+func (x *FullSetupTransitionOutcome) GetResult() *FullSetupResult {
+	if x != nil {
+		return x.Result
+	}
+	return nil
+}
+
+func (x *FullSetupTransitionOutcome) GetReceiptPath() string {
+	if x != nil {
+		return x.ReceiptPath
+	}
+	return ""
+}
+
+func (x *FullSetupTransitionOutcome) GetVerification() *FullSetupReadiness {
+	if x != nil {
+		return x.Verification
+	}
+	return nil
+}
+
+func (x *FullSetupTransitionOutcome) GetComplete() bool {
+	if x != nil {
+		return x.Complete
+	}
+	return false
+}
+
+func (x *FullSetupTransitionOutcome) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+type ReviewFullSetupUpgradeResponse struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Computer      *library.Computer        `protobuf:"bytes,1,opt,name=computer,proto3" json:"computer,omitempty"`
+	Plan          *FullSetupTransitionPlan `protobuf:"bytes,2,opt,name=plan,proto3" json:"plan,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewFullSetupUpgradeResponse) Reset() {
+	*x = ReviewFullSetupUpgradeResponse{}
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewFullSetupUpgradeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewFullSetupUpgradeResponse) ProtoMessage() {}
+
+func (x *ReviewFullSetupUpgradeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewFullSetupUpgradeResponse.ProtoReflect.Descriptor instead.
+func (*ReviewFullSetupUpgradeResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_managed_managed_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *ReviewFullSetupUpgradeResponse) GetComputer() *library.Computer {
+	if x != nil {
+		return x.Computer
+	}
+	return nil
+}
+
+func (x *ReviewFullSetupUpgradeResponse) GetPlan() *FullSetupTransitionPlan {
+	if x != nil {
+		return x.Plan
+	}
+	return nil
+}
+
+type ConfirmFullSetupUpgradeResponse struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	Computer      *library.Computer           `protobuf:"bytes,1,opt,name=computer,proto3" json:"computer,omitempty"`
+	Outcome       *FullSetupTransitionOutcome `protobuf:"bytes,2,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmFullSetupUpgradeResponse) Reset() {
+	*x = ConfirmFullSetupUpgradeResponse{}
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmFullSetupUpgradeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmFullSetupUpgradeResponse) ProtoMessage() {}
+
+func (x *ConfirmFullSetupUpgradeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmFullSetupUpgradeResponse.ProtoReflect.Descriptor instead.
+func (*ConfirmFullSetupUpgradeResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_managed_managed_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *ConfirmFullSetupUpgradeResponse) GetComputer() *library.Computer {
+	if x != nil {
+		return x.Computer
+	}
+	return nil
+}
+
+func (x *ConfirmFullSetupUpgradeResponse) GetOutcome() *FullSetupTransitionOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
+}
+
+type ReviewFullSetupRollbackRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Target        string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewFullSetupRollbackRequest) Reset() {
+	*x = ReviewFullSetupRollbackRequest{}
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewFullSetupRollbackRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewFullSetupRollbackRequest) ProtoMessage() {}
+
+func (x *ReviewFullSetupRollbackRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewFullSetupRollbackRequest.ProtoReflect.Descriptor instead.
+func (*ReviewFullSetupRollbackRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_managed_managed_proto_rawDescGZIP(), []int{61}
+}
+
+func (x *ReviewFullSetupRollbackRequest) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+type ReviewFullSetupRollbackResponse struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Computer      *library.Computer        `protobuf:"bytes,1,opt,name=computer,proto3" json:"computer,omitempty"`
+	Plan          *FullSetupTransitionPlan `protobuf:"bytes,2,opt,name=plan,proto3" json:"plan,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewFullSetupRollbackResponse) Reset() {
+	*x = ReviewFullSetupRollbackResponse{}
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[62]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewFullSetupRollbackResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewFullSetupRollbackResponse) ProtoMessage() {}
+
+func (x *ReviewFullSetupRollbackResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[62]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewFullSetupRollbackResponse.ProtoReflect.Descriptor instead.
+func (*ReviewFullSetupRollbackResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_managed_managed_proto_rawDescGZIP(), []int{62}
+}
+
+func (x *ReviewFullSetupRollbackResponse) GetComputer() *library.Computer {
+	if x != nil {
+		return x.Computer
+	}
+	return nil
+}
+
+func (x *ReviewFullSetupRollbackResponse) GetPlan() *FullSetupTransitionPlan {
+	if x != nil {
+		return x.Plan
+	}
+	return nil
+}
+
+type ConfirmFullSetupRollbackRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Target        string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	ReviewSha256  string                 `protobuf:"bytes,2,opt,name=review_sha256,json=reviewSha256,proto3" json:"review_sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmFullSetupRollbackRequest) Reset() {
+	*x = ConfirmFullSetupRollbackRequest{}
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[63]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmFullSetupRollbackRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmFullSetupRollbackRequest) ProtoMessage() {}
+
+func (x *ConfirmFullSetupRollbackRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[63]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmFullSetupRollbackRequest.ProtoReflect.Descriptor instead.
+func (*ConfirmFullSetupRollbackRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_managed_managed_proto_rawDescGZIP(), []int{63}
+}
+
+func (x *ConfirmFullSetupRollbackRequest) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *ConfirmFullSetupRollbackRequest) GetReviewSha256() string {
+	if x != nil {
+		return x.ReviewSha256
+	}
+	return ""
+}
+
+type ConfirmFullSetupRollbackResponse struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	Computer      *library.Computer           `protobuf:"bytes,1,opt,name=computer,proto3" json:"computer,omitempty"`
+	Outcome       *FullSetupTransitionOutcome `protobuf:"bytes,2,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmFullSetupRollbackResponse) Reset() {
+	*x = ConfirmFullSetupRollbackResponse{}
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[64]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmFullSetupRollbackResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmFullSetupRollbackResponse) ProtoMessage() {}
+
+func (x *ConfirmFullSetupRollbackResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[64]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmFullSetupRollbackResponse.ProtoReflect.Descriptor instead.
+func (*ConfirmFullSetupRollbackResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_managed_managed_proto_rawDescGZIP(), []int{64}
+}
+
+func (x *ConfirmFullSetupRollbackResponse) GetComputer() *library.Computer {
+	if x != nil {
+		return x.Computer
+	}
+	return nil
+}
+
+func (x *ConfirmFullSetupRollbackResponse) GetOutcome() *FullSetupTransitionOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return nil
+}
+
+// Lightweight read-only status of a pending full setup transition and a
+// retained owned signed generation available for rollback review. It never
+// implies full review success and never carries paths, secrets or raw errors.
+type FullSetupRecoveryStatus struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	State             FullSetupRecoveryState `protobuf:"varint,1,opt,name=state,proto3,enum=vrooli.vrooli_onboarding.v1.managed.FullSetupRecoveryState" json:"state,omitempty"`
+	Pending           bool                   `protobuf:"varint,2,opt,name=pending,proto3" json:"pending,omitempty"`
+	PendingOperation  string                 `protobuf:"bytes,3,opt,name=pending_operation,json=pendingOperation,proto3" json:"pending_operation,omitempty"`
+	RollbackAvailable bool                   `protobuf:"varint,4,opt,name=rollback_available,json=rollbackAvailable,proto3" json:"rollback_available,omitempty"`
+	Problem           string                 `protobuf:"bytes,5,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *FullSetupRecoveryStatus) Reset() {
+	*x = FullSetupRecoveryStatus{}
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[65]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FullSetupRecoveryStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FullSetupRecoveryStatus) ProtoMessage() {}
+
+func (x *FullSetupRecoveryStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_managed_managed_proto_msgTypes[65]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FullSetupRecoveryStatus.ProtoReflect.Descriptor instead.
+func (*FullSetupRecoveryStatus) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_managed_managed_proto_rawDescGZIP(), []int{65}
+}
+
+func (x *FullSetupRecoveryStatus) GetState() FullSetupRecoveryState {
+	if x != nil {
+		return x.State
+	}
+	return FullSetupRecoveryState_FULL_SETUP_RECOVERY_STATE_UNSPECIFIED
+}
+
+func (x *FullSetupRecoveryStatus) GetPending() bool {
+	if x != nil {
+		return x.Pending
+	}
+	return false
+}
+
+func (x *FullSetupRecoveryStatus) GetPendingOperation() string {
+	if x != nil {
+		return x.PendingOperation
+	}
+	return ""
+}
+
+func (x *FullSetupRecoveryStatus) GetRollbackAvailable() bool {
+	if x != nil {
+		return x.RollbackAvailable
+	}
+	return false
+}
+
+func (x *FullSetupRecoveryStatus) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
 var File_vrooli_onboarding_v1_managed_managed_proto protoreflect.FileDescriptor
 
 const file_vrooli_onboarding_v1_managed_managed_proto_rawDesc = "" +
@@ -5047,7 +5898,7 @@ const file_vrooli_onboarding_v1_managed_managed_proto_rawDesc = "" +
 	"\bcomplete\x18\a \x01(\bR\bcomplete\x12\x18\n" +
 	"\amessage\x18\b \x01(\tR\amessage\"-\n" +
 	"\x13GetFullSetupRequest\x12\x16\n" +
-	"\x06target\x18\x01 \x01(\tR\x06target\"\xf8\x03\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\"\xd2\x04\n" +
 	"\x14GetFullSetupResponse\x12I\n" +
 	"\bcomputer\x18\x01 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\x12U\n" +
 	"\treadiness\x18\x02 \x01(\v27.vrooli.vrooli_onboarding.v1.managed.FullSetupReadinessR\treadiness\x12\x1c\n" +
@@ -5060,7 +5911,8 @@ const file_vrooli_onboarding_v1_managed_managed_proto_rawDesc = "" +
 	"\bprofiles\x18\b \x03(\tR\bprofiles\x12+\n" +
 	"\x11suggested_version\x18\t \x01(\tR\x10suggestedVersion\x12\x16\n" +
 	"\x06detail\x18\n" +
-	" \x01(\tR\x06detail\"\x8d\x02\n" +
+	" \x01(\tR\x06detail\x12X\n" +
+	"\brecovery\x18\v \x01(\v2<.vrooli.vrooli_onboarding.v1.managed.FullSetupRecoveryStatusR\brecovery\"\x8d\x02\n" +
 	"\x16ReviewFullSetupRequest\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\x1b\n" +
 	"\tsource_id\x18\x02 \x01(\tR\bsourceId\x12!\n" +
@@ -5090,7 +5942,72 @@ const file_vrooli_onboarding_v1_managed_managed_proto_rawDesc = "" +
 	"\x06target\x18\x01 \x01(\tR\x06target\"\xbb\x01\n" +
 	"\x17VerifyFullSetupResponse\x12I\n" +
 	"\bcomputer\x18\x01 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\x12U\n" +
-	"\treadiness\x18\x02 \x01(\v27.vrooli.vrooli_onboarding.v1.managed.FullSetupReadinessR\treadiness*\xef\x01\n" +
+	"\treadiness\x18\x02 \x01(\v27.vrooli.vrooli_onboarding.v1.managed.FullSetupReadinessR\treadiness\"\xa9\x03\n" +
+	"\x16FullSetupGenerationRef\x12'\n" +
+	"\x0fmanifest_sha256\x18\x01 \x01(\tR\x0emanifestSha256\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\tR\aversion\x12\x1a\n" +
+	"\brevision\x18\x03 \x01(\tR\brevision\x12\x18\n" +
+	"\achannel\x18\x04 \x01(\tR\achannel\x12#\n" +
+	"\rsource_digest\x18\x05 \x01(\tR\fsourceDigest\x12\x1c\n" +
+	"\tpublisher\x18\x06 \x01(\tR\tpublisher\x12\x18\n" +
+	"\aprofile\x18\a \x01(\tR\aprofile\x12L\n" +
+	"\x06target\x18\b \x01(\v24.vrooli.vrooli_onboarding.v1.managed.FullSetupTargetR\x06target\x12,\n" +
+	"\x12source_tree_digest\x18\t \x01(\tR\x10sourceTreeDigest\x12\x14\n" +
+	"\x05bytes\x18\n" +
+	" \x01(\x04R\x05bytes\x12'\n" +
+	"\x0fsnapshot_sha256\x18\v \x01(\tR\x0esnapshotSha256\"\xb0\n" +
+	"\n" +
+	"\x17FullSetupTransitionPlan\x12%\n" +
+	"\x0eschema_version\x18\x01 \x01(\x05R\rschemaVersion\x12\x1c\n" +
+	"\toperation\x18\x02 \x01(\tR\toperation\x12\x1c\n" +
+	"\tsupported\x18\x03 \x01(\bR\tsupported\x12\x14\n" +
+	"\x05state\x18\x04 \x01(\tR\x05state\x12I\n" +
+	"\x04from\x18\x05 \x01(\v25.vrooli.vrooli_onboarding.v1.managed.FullSetupReleaseR\x04from\x12O\n" +
+	"\arelease\x18\x06 \x01(\v25.vrooli.vrooli_onboarding.v1.managed.FullSetupReleaseR\arelease\x12L\n" +
+	"\x06target\x18\a \x01(\v24.vrooli.vrooli_onboarding.v1.managed.FullSetupTargetR\x06target\x12\x18\n" +
+	"\aaccount\x18\b \x01(\tR\aaccount\x12\x18\n" +
+	"\aprofile\x18\t \x01(\tR\aprofile\x12R\n" +
+	"\blocation\x18\n" +
+	" \x01(\v26.vrooli.vrooli_onboarding.v1.managed.FullSetupLocationR\blocation\x12U\n" +
+	"\tselection\x18\v \x01(\v27.vrooli.vrooli_onboarding.v1.managed.FullSetupSelectionR\tselection\x12[\n" +
+	"\vacquisition\x18\f \x01(\v29.vrooli.vrooli_onboarding.v1.managed.FullSetupAcquisitionR\vacquisition\x12U\n" +
+	"\tfootprint\x18\r \x01(\v27.vrooli.vrooli_onboarding.v1.managed.FullSetupFootprintR\tfootprint\x12\\\n" +
+	"\fdependencies\x18\x0e \x03(\v28.vrooli.vrooli_onboarding.v1.managed.FullSetupDependencyR\fdependencies\x12o\n" +
+	"\x13approval_boundaries\x18\x0f \x03(\v2>.vrooli.vrooli_onboarding.v1.managed.FullSetupApprovalBoundaryR\x12approvalBoundaries\x12j\n" +
+	"\x12current_generation\x18\x10 \x01(\v2;.vrooli.vrooli_onboarding.v1.managed.FullSetupGenerationRefR\x11currentGeneration\x12l\n" +
+	"\x13retained_generation\x18\x11 \x01(\v2;.vrooli.vrooli_onboarding.v1.managed.FullSetupGenerationRefR\x12retainedGeneration\x12Q\n" +
+	"\bblockers\x18\x12 \x03(\v25.vrooli.vrooli_onboarding.v1.managed.FullSetupBlockerR\bblockers\x12#\n" +
+	"\rreview_sha256\x18\x13 \x01(\tR\freviewSha256\"\xf2\x02\n" +
+	"\x1aFullSetupTransitionOutcome\x12P\n" +
+	"\x04plan\x18\x01 \x01(\v2<.vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlanR\x04plan\x12L\n" +
+	"\x06result\x18\x02 \x01(\v24.vrooli.vrooli_onboarding.v1.managed.FullSetupResultR\x06result\x12!\n" +
+	"\freceipt_path\x18\x03 \x01(\tR\vreceiptPath\x12[\n" +
+	"\fverification\x18\x04 \x01(\v27.vrooli.vrooli_onboarding.v1.managed.FullSetupReadinessR\fverification\x12\x1a\n" +
+	"\bcomplete\x18\x05 \x01(\bR\bcomplete\x12\x18\n" +
+	"\amessage\x18\x06 \x01(\tR\amessage\"\xbd\x01\n" +
+	"\x1eReviewFullSetupUpgradeResponse\x12I\n" +
+	"\bcomputer\x18\x01 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\x12P\n" +
+	"\x04plan\x18\x02 \x01(\v2<.vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlanR\x04plan\"\xc7\x01\n" +
+	"\x1fConfirmFullSetupUpgradeResponse\x12I\n" +
+	"\bcomputer\x18\x01 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\x12Y\n" +
+	"\aoutcome\x18\x02 \x01(\v2?.vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionOutcomeR\aoutcome\"8\n" +
+	"\x1eReviewFullSetupRollbackRequest\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\"\xbe\x01\n" +
+	"\x1fReviewFullSetupRollbackResponse\x12I\n" +
+	"\bcomputer\x18\x01 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\x12P\n" +
+	"\x04plan\x18\x02 \x01(\v2<.vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlanR\x04plan\"g\n" +
+	"\x1fConfirmFullSetupRollbackRequest\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\x12,\n" +
+	"\rreview_sha256\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10@R\freviewSha256\"\xc8\x01\n" +
+	" ConfirmFullSetupRollbackResponse\x12I\n" +
+	"\bcomputer\x18\x01 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\x12Y\n" +
+	"\aoutcome\x18\x02 \x01(\v2?.vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionOutcomeR\aoutcome\"\xfc\x01\n" +
+	"\x17FullSetupRecoveryStatus\x12Q\n" +
+	"\x05state\x18\x01 \x01(\x0e2;.vrooli.vrooli_onboarding.v1.managed.FullSetupRecoveryStateR\x05state\x12\x18\n" +
+	"\apending\x18\x02 \x01(\bR\apending\x12+\n" +
+	"\x11pending_operation\x18\x03 \x01(\tR\x10pendingOperation\x12-\n" +
+	"\x12rollback_available\x18\x04 \x01(\bR\x11rollbackAvailable\x12\x18\n" +
+	"\aproblem\x18\x05 \x01(\tR\aproblem*\xef\x01\n" +
 	"\x13ManagedRuntimeState\x12%\n" +
 	"!MANAGED_RUNTIME_STATE_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aMANAGED_RUNTIME_STATE_NONE\x10\x01\x12#\n" +
@@ -5103,7 +6020,13 @@ const file_vrooli_onboarding_v1_managed_managed_proto_rawDesc = "" +
 	"\x1aCOMPANION_CHOICE_STATE_OFF\x10\x01\x12$\n" +
 	" COMPANION_CHOICE_STATE_AVAILABLE\x10\x02\x12\"\n" +
 	"\x1eCOMPANION_CHOICE_STATE_BLOCKED\x10\x03\x12&\n" +
-	"\"COMPANION_CHOICE_STATE_UNSUPPORTED\x10\x042\xc5\f\n" +
+	"\"COMPANION_CHOICE_STATE_UNSUPPORTED\x10\x04*\xdd\x01\n" +
+	"\x16FullSetupRecoveryState\x12)\n" +
+	"%FULL_SETUP_RECOVERY_STATE_UNSPECIFIED\x10\x00\x12\"\n" +
+	"\x1eFULL_SETUP_RECOVERY_STATE_NONE\x10\x01\x12&\n" +
+	"\"FULL_SETUP_RECOVERY_STATE_RETAINED\x10\x02\x12%\n" +
+	"!FULL_SETUP_RECOVERY_STATE_PENDING\x10\x03\x12%\n" +
+	"!FULL_SETUP_RECOVERY_STATE_PROBLEM\x10\x042\xc5\f\n" +
 	"\x0eManagedService\x12\x92\x01\n" +
 	"\x11GetManagedRuntime\x12=.vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeRequest\x1a>.vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse\x12\x9b\x01\n" +
 	"\x14ReviewManagedRuntime\x12@.vrooli.vrooli_onboarding.v1.managed.ReviewManagedRuntimeRequest\x1aA.vrooli.vrooli_onboarding.v1.managed.ReviewManagedRuntimeResponse\x12\x9e\x01\n" +
@@ -5114,12 +6037,16 @@ const file_vrooli_onboarding_v1_managed_managed_proto_rawDesc = "" +
 	"\x15ConfirmManagedRemoval\x12A.vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalRequest\x1aB.vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalResponse\x12\x95\x01\n" +
 	"\x12GetCompanionChoice\x12>.vrooli.vrooli_onboarding.v1.managed.GetCompanionChoiceRequest\x1a?.vrooli.vrooli_onboarding.v1.managed.GetCompanionChoiceResponse\x12\x9e\x01\n" +
 	"\x15ReviewCompanionChoice\x12A.vrooli.vrooli_onboarding.v1.managed.ReviewCompanionChoiceRequest\x1aB.vrooli.vrooli_onboarding.v1.managed.ReviewCompanionChoiceResponse\x12\xa1\x01\n" +
-	"\x16ConfirmCompanionChoice\x12B.vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceRequest\x1aC.vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceResponse2\xc8\x04\n" +
+	"\x16ConfirmCompanionChoice\x12B.vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceRequest\x1aC.vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceResponse2\xd6\t\n" +
 	"\x10FullSetupService\x12\x83\x01\n" +
 	"\fGetFullSetup\x128.vrooli.vrooli_onboarding.v1.managed.GetFullSetupRequest\x1a9.vrooli.vrooli_onboarding.v1.managed.GetFullSetupResponse\x12\x8c\x01\n" +
 	"\x0fReviewFullSetup\x12;.vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupRequest\x1a<.vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupResponse\x12\x8f\x01\n" +
 	"\x10ConfirmFullSetup\x12<.vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupRequest\x1a=.vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupResponse\x12\x8c\x01\n" +
-	"\x0fVerifyFullSetup\x12;.vrooli.vrooli_onboarding.v1.managed.VerifyFullSetupRequest\x1a<.vrooli.vrooli_onboarding.v1.managed.VerifyFullSetupResponseBWZUgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/managed;managedv1b\x06proto3"
+	"\x0fVerifyFullSetup\x12;.vrooli.vrooli_onboarding.v1.managed.VerifyFullSetupRequest\x1a<.vrooli.vrooli_onboarding.v1.managed.VerifyFullSetupResponse\x12\x9a\x01\n" +
+	"\x16ReviewFullSetupUpgrade\x12;.vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupRequest\x1aC.vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupUpgradeResponse\x12\x9d\x01\n" +
+	"\x17ConfirmFullSetupUpgrade\x12<.vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupRequest\x1aD.vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupUpgradeResponse\x12\xa4\x01\n" +
+	"\x17ReviewFullSetupRollback\x12C.vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupRollbackRequest\x1aD.vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupRollbackResponse\x12\xa7\x01\n" +
+	"\x18ConfirmFullSetupRollback\x12D.vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupRollbackRequest\x1aE.vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupRollbackResponseBWZUgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/managed;managedv1b\x06proto3"
 
 var (
 	file_vrooli_onboarding_v1_managed_managed_proto_rawDescOnce sync.Once
@@ -5133,171 +6060,216 @@ func file_vrooli_onboarding_v1_managed_managed_proto_rawDescGZIP() []byte {
 	return file_vrooli_onboarding_v1_managed_managed_proto_rawDescData
 }
 
-var file_vrooli_onboarding_v1_managed_managed_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_vrooli_onboarding_v1_managed_managed_proto_msgTypes = make([]protoimpl.MessageInfo, 56)
+var file_vrooli_onboarding_v1_managed_managed_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_vrooli_onboarding_v1_managed_managed_proto_msgTypes = make([]protoimpl.MessageInfo, 66)
 var file_vrooli_onboarding_v1_managed_managed_proto_goTypes = []any{
-	(ManagedRuntimeState)(0),               // 0: vrooli.vrooli_onboarding.v1.managed.ManagedRuntimeState
-	(CompanionChoiceState)(0),              // 1: vrooli.vrooli_onboarding.v1.managed.CompanionChoiceState
-	(*ManagedAction)(nil),                  // 2: vrooli.vrooli_onboarding.v1.managed.ManagedAction
-	(*ManagedReleaseSource)(nil),           // 3: vrooli.vrooli_onboarding.v1.managed.ManagedReleaseSource
-	(*ManagedVersion)(nil),                 // 4: vrooli.vrooli_onboarding.v1.managed.ManagedVersion
-	(*ManagedVolume)(nil),                  // 5: vrooli.vrooli_onboarding.v1.managed.ManagedVolume
-	(*ManagedPlan)(nil),                    // 6: vrooli.vrooli_onboarding.v1.managed.ManagedPlan
-	(*ManagedRollbackPlan)(nil),            // 7: vrooli.vrooli_onboarding.v1.managed.ManagedRollbackPlan
-	(*GetManagedRuntimeRequest)(nil),       // 8: vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeRequest
-	(*GetManagedRuntimeResponse)(nil),      // 9: vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse
-	(*ReviewManagedRuntimeRequest)(nil),    // 10: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRuntimeRequest
-	(*ReviewManagedRuntimeResponse)(nil),   // 11: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRuntimeResponse
-	(*ConfirmManagedRuntimeRequest)(nil),   // 12: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRuntimeRequest
-	(*ConfirmManagedRuntimeResponse)(nil),  // 13: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRuntimeResponse
-	(*ReviewManagedRollbackRequest)(nil),   // 14: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRollbackRequest
-	(*ReviewManagedRollbackResponse)(nil),  // 15: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRollbackResponse
-	(*ConfirmManagedRollbackRequest)(nil),  // 16: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRollbackRequest
-	(*ConfirmManagedRollbackResponse)(nil), // 17: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRollbackResponse
-	(*ManagedRemovalItem)(nil),             // 18: vrooli.vrooli_onboarding.v1.managed.ManagedRemovalItem
-	(*ManagedRemovalPlan)(nil),             // 19: vrooli.vrooli_onboarding.v1.managed.ManagedRemovalPlan
-	(*ReviewManagedRemovalRequest)(nil),    // 20: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRemovalRequest
-	(*ReviewManagedRemovalResponse)(nil),   // 21: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRemovalResponse
-	(*ConfirmManagedRemovalRequest)(nil),   // 22: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalRequest
-	(*ConfirmManagedRemovalResponse)(nil),  // 23: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalResponse
-	(*CompanionBlocker)(nil),               // 24: vrooli.vrooli_onboarding.v1.managed.CompanionBlocker
-	(*CompanionChoiceStatus)(nil),          // 25: vrooli.vrooli_onboarding.v1.managed.CompanionChoiceStatus
-	(*GetCompanionChoiceRequest)(nil),      // 26: vrooli.vrooli_onboarding.v1.managed.GetCompanionChoiceRequest
-	(*GetCompanionChoiceResponse)(nil),     // 27: vrooli.vrooli_onboarding.v1.managed.GetCompanionChoiceResponse
-	(*ReviewCompanionChoiceRequest)(nil),   // 28: vrooli.vrooli_onboarding.v1.managed.ReviewCompanionChoiceRequest
-	(*CompanionChoicePlan)(nil),            // 29: vrooli.vrooli_onboarding.v1.managed.CompanionChoicePlan
-	(*ReviewCompanionChoiceResponse)(nil),  // 30: vrooli.vrooli_onboarding.v1.managed.ReviewCompanionChoiceResponse
-	(*ConfirmCompanionChoiceRequest)(nil),  // 31: vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceRequest
-	(*ConfirmCompanionChoiceResponse)(nil), // 32: vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceResponse
-	(*FullSetupReleaseSource)(nil),         // 33: vrooli.vrooli_onboarding.v1.managed.FullSetupReleaseSource
-	(*FullSetupTarget)(nil),                // 34: vrooli.vrooli_onboarding.v1.managed.FullSetupTarget
-	(*FullSetupRelease)(nil),               // 35: vrooli.vrooli_onboarding.v1.managed.FullSetupRelease
-	(*FullSetupLocation)(nil),              // 36: vrooli.vrooli_onboarding.v1.managed.FullSetupLocation
-	(*FullSetupSelection)(nil),             // 37: vrooli.vrooli_onboarding.v1.managed.FullSetupSelection
-	(*FullSetupAcquisition)(nil),           // 38: vrooli.vrooli_onboarding.v1.managed.FullSetupAcquisition
-	(*FullSetupUnknown)(nil),               // 39: vrooli.vrooli_onboarding.v1.managed.FullSetupUnknown
-	(*FullSetupFootprint)(nil),             // 40: vrooli.vrooli_onboarding.v1.managed.FullSetupFootprint
-	(*FullSetupDependency)(nil),            // 41: vrooli.vrooli_onboarding.v1.managed.FullSetupDependency
-	(*FullSetupApprovalBoundary)(nil),      // 42: vrooli.vrooli_onboarding.v1.managed.FullSetupApprovalBoundary
-	(*FullSetupRemoval)(nil),               // 43: vrooli.vrooli_onboarding.v1.managed.FullSetupRemoval
-	(*FullSetupBlocker)(nil),               // 44: vrooli.vrooli_onboarding.v1.managed.FullSetupBlocker
-	(*FullSetupPlan)(nil),                  // 45: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan
-	(*FullSetupCheck)(nil),                 // 46: vrooli.vrooli_onboarding.v1.managed.FullSetupCheck
-	(*FullSetupReadiness)(nil),             // 47: vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness
-	(*FullSetupResult)(nil),                // 48: vrooli.vrooli_onboarding.v1.managed.FullSetupResult
-	(*FullSetupOutcome)(nil),               // 49: vrooli.vrooli_onboarding.v1.managed.FullSetupOutcome
-	(*GetFullSetupRequest)(nil),            // 50: vrooli.vrooli_onboarding.v1.managed.GetFullSetupRequest
-	(*GetFullSetupResponse)(nil),           // 51: vrooli.vrooli_onboarding.v1.managed.GetFullSetupResponse
-	(*ReviewFullSetupRequest)(nil),         // 52: vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupRequest
-	(*ReviewFullSetupResponse)(nil),        // 53: vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupResponse
-	(*ConfirmFullSetupRequest)(nil),        // 54: vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupRequest
-	(*ConfirmFullSetupResponse)(nil),       // 55: vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupResponse
-	(*VerifyFullSetupRequest)(nil),         // 56: vrooli.vrooli_onboarding.v1.managed.VerifyFullSetupRequest
-	(*VerifyFullSetupResponse)(nil),        // 57: vrooli.vrooli_onboarding.v1.managed.VerifyFullSetupResponse
-	(*library.Computer)(nil),               // 58: vrooli.vrooli_onboarding.v1.library.Computer
+	(ManagedRuntimeState)(0),                 // 0: vrooli.vrooli_onboarding.v1.managed.ManagedRuntimeState
+	(CompanionChoiceState)(0),                // 1: vrooli.vrooli_onboarding.v1.managed.CompanionChoiceState
+	(FullSetupRecoveryState)(0),              // 2: vrooli.vrooli_onboarding.v1.managed.FullSetupRecoveryState
+	(*ManagedAction)(nil),                    // 3: vrooli.vrooli_onboarding.v1.managed.ManagedAction
+	(*ManagedReleaseSource)(nil),             // 4: vrooli.vrooli_onboarding.v1.managed.ManagedReleaseSource
+	(*ManagedVersion)(nil),                   // 5: vrooli.vrooli_onboarding.v1.managed.ManagedVersion
+	(*ManagedVolume)(nil),                    // 6: vrooli.vrooli_onboarding.v1.managed.ManagedVolume
+	(*ManagedPlan)(nil),                      // 7: vrooli.vrooli_onboarding.v1.managed.ManagedPlan
+	(*ManagedRollbackPlan)(nil),              // 8: vrooli.vrooli_onboarding.v1.managed.ManagedRollbackPlan
+	(*GetManagedRuntimeRequest)(nil),         // 9: vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeRequest
+	(*GetManagedRuntimeResponse)(nil),        // 10: vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse
+	(*ReviewManagedRuntimeRequest)(nil),      // 11: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRuntimeRequest
+	(*ReviewManagedRuntimeResponse)(nil),     // 12: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRuntimeResponse
+	(*ConfirmManagedRuntimeRequest)(nil),     // 13: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRuntimeRequest
+	(*ConfirmManagedRuntimeResponse)(nil),    // 14: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRuntimeResponse
+	(*ReviewManagedRollbackRequest)(nil),     // 15: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRollbackRequest
+	(*ReviewManagedRollbackResponse)(nil),    // 16: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRollbackResponse
+	(*ConfirmManagedRollbackRequest)(nil),    // 17: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRollbackRequest
+	(*ConfirmManagedRollbackResponse)(nil),   // 18: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRollbackResponse
+	(*ManagedRemovalItem)(nil),               // 19: vrooli.vrooli_onboarding.v1.managed.ManagedRemovalItem
+	(*ManagedRemovalPlan)(nil),               // 20: vrooli.vrooli_onboarding.v1.managed.ManagedRemovalPlan
+	(*ReviewManagedRemovalRequest)(nil),      // 21: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRemovalRequest
+	(*ReviewManagedRemovalResponse)(nil),     // 22: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRemovalResponse
+	(*ConfirmManagedRemovalRequest)(nil),     // 23: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalRequest
+	(*ConfirmManagedRemovalResponse)(nil),    // 24: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalResponse
+	(*CompanionBlocker)(nil),                 // 25: vrooli.vrooli_onboarding.v1.managed.CompanionBlocker
+	(*CompanionChoiceStatus)(nil),            // 26: vrooli.vrooli_onboarding.v1.managed.CompanionChoiceStatus
+	(*GetCompanionChoiceRequest)(nil),        // 27: vrooli.vrooli_onboarding.v1.managed.GetCompanionChoiceRequest
+	(*GetCompanionChoiceResponse)(nil),       // 28: vrooli.vrooli_onboarding.v1.managed.GetCompanionChoiceResponse
+	(*ReviewCompanionChoiceRequest)(nil),     // 29: vrooli.vrooli_onboarding.v1.managed.ReviewCompanionChoiceRequest
+	(*CompanionChoicePlan)(nil),              // 30: vrooli.vrooli_onboarding.v1.managed.CompanionChoicePlan
+	(*ReviewCompanionChoiceResponse)(nil),    // 31: vrooli.vrooli_onboarding.v1.managed.ReviewCompanionChoiceResponse
+	(*ConfirmCompanionChoiceRequest)(nil),    // 32: vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceRequest
+	(*ConfirmCompanionChoiceResponse)(nil),   // 33: vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceResponse
+	(*FullSetupReleaseSource)(nil),           // 34: vrooli.vrooli_onboarding.v1.managed.FullSetupReleaseSource
+	(*FullSetupTarget)(nil),                  // 35: vrooli.vrooli_onboarding.v1.managed.FullSetupTarget
+	(*FullSetupRelease)(nil),                 // 36: vrooli.vrooli_onboarding.v1.managed.FullSetupRelease
+	(*FullSetupLocation)(nil),                // 37: vrooli.vrooli_onboarding.v1.managed.FullSetupLocation
+	(*FullSetupSelection)(nil),               // 38: vrooli.vrooli_onboarding.v1.managed.FullSetupSelection
+	(*FullSetupAcquisition)(nil),             // 39: vrooli.vrooli_onboarding.v1.managed.FullSetupAcquisition
+	(*FullSetupUnknown)(nil),                 // 40: vrooli.vrooli_onboarding.v1.managed.FullSetupUnknown
+	(*FullSetupFootprint)(nil),               // 41: vrooli.vrooli_onboarding.v1.managed.FullSetupFootprint
+	(*FullSetupDependency)(nil),              // 42: vrooli.vrooli_onboarding.v1.managed.FullSetupDependency
+	(*FullSetupApprovalBoundary)(nil),        // 43: vrooli.vrooli_onboarding.v1.managed.FullSetupApprovalBoundary
+	(*FullSetupRemoval)(nil),                 // 44: vrooli.vrooli_onboarding.v1.managed.FullSetupRemoval
+	(*FullSetupBlocker)(nil),                 // 45: vrooli.vrooli_onboarding.v1.managed.FullSetupBlocker
+	(*FullSetupPlan)(nil),                    // 46: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan
+	(*FullSetupCheck)(nil),                   // 47: vrooli.vrooli_onboarding.v1.managed.FullSetupCheck
+	(*FullSetupReadiness)(nil),               // 48: vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness
+	(*FullSetupResult)(nil),                  // 49: vrooli.vrooli_onboarding.v1.managed.FullSetupResult
+	(*FullSetupOutcome)(nil),                 // 50: vrooli.vrooli_onboarding.v1.managed.FullSetupOutcome
+	(*GetFullSetupRequest)(nil),              // 51: vrooli.vrooli_onboarding.v1.managed.GetFullSetupRequest
+	(*GetFullSetupResponse)(nil),             // 52: vrooli.vrooli_onboarding.v1.managed.GetFullSetupResponse
+	(*ReviewFullSetupRequest)(nil),           // 53: vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupRequest
+	(*ReviewFullSetupResponse)(nil),          // 54: vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupResponse
+	(*ConfirmFullSetupRequest)(nil),          // 55: vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupRequest
+	(*ConfirmFullSetupResponse)(nil),         // 56: vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupResponse
+	(*VerifyFullSetupRequest)(nil),           // 57: vrooli.vrooli_onboarding.v1.managed.VerifyFullSetupRequest
+	(*VerifyFullSetupResponse)(nil),          // 58: vrooli.vrooli_onboarding.v1.managed.VerifyFullSetupResponse
+	(*FullSetupGenerationRef)(nil),           // 59: vrooli.vrooli_onboarding.v1.managed.FullSetupGenerationRef
+	(*FullSetupTransitionPlan)(nil),          // 60: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlan
+	(*FullSetupTransitionOutcome)(nil),       // 61: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionOutcome
+	(*ReviewFullSetupUpgradeResponse)(nil),   // 62: vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupUpgradeResponse
+	(*ConfirmFullSetupUpgradeResponse)(nil),  // 63: vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupUpgradeResponse
+	(*ReviewFullSetupRollbackRequest)(nil),   // 64: vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupRollbackRequest
+	(*ReviewFullSetupRollbackResponse)(nil),  // 65: vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupRollbackResponse
+	(*ConfirmFullSetupRollbackRequest)(nil),  // 66: vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupRollbackRequest
+	(*ConfirmFullSetupRollbackResponse)(nil), // 67: vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupRollbackResponse
+	(*FullSetupRecoveryStatus)(nil),          // 68: vrooli.vrooli_onboarding.v1.managed.FullSetupRecoveryStatus
+	(*library.Computer)(nil),                 // 69: vrooli.vrooli_onboarding.v1.library.Computer
 }
 var file_vrooli_onboarding_v1_managed_managed_proto_depIdxs = []int32{
-	5,  // 0: vrooli.vrooli_onboarding.v1.managed.ManagedPlan.volumes:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedVolume
-	58, // 1: vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	0,  // 2: vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse.state:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRuntimeState
-	4,  // 3: vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse.current:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedVersion
-	4,  // 4: vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse.previous:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedVersion
-	2,  // 5: vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse.actions:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedAction
-	3,  // 6: vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse.sources:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedReleaseSource
-	58, // 7: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRuntimeResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	6,  // 8: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRuntimeResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedPlan
-	58, // 9: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRuntimeResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	6,  // 10: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRuntimeResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedPlan
-	4,  // 11: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRuntimeResponse.installed:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedVersion
-	0,  // 12: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRuntimeResponse.state:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRuntimeState
-	58, // 13: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRollbackResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	7,  // 14: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRollbackResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRollbackPlan
-	58, // 15: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRollbackResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	4,  // 16: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRollbackResponse.installed:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedVersion
-	0,  // 17: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRollbackResponse.state:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRuntimeState
-	18, // 18: vrooli.vrooli_onboarding.v1.managed.ManagedRemovalPlan.goes:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRemovalItem
-	18, // 19: vrooli.vrooli_onboarding.v1.managed.ManagedRemovalPlan.retained:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRemovalItem
-	58, // 20: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRemovalResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	19, // 21: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRemovalResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRemovalPlan
-	58, // 22: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	19, // 23: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRemovalPlan
-	18, // 24: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalResponse.removed:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRemovalItem
-	18, // 25: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalResponse.remaining:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRemovalItem
-	18, // 26: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalResponse.retained:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRemovalItem
-	1,  // 27: vrooli.vrooli_onboarding.v1.managed.CompanionChoiceStatus.state:type_name -> vrooli.vrooli_onboarding.v1.managed.CompanionChoiceState
-	24, // 28: vrooli.vrooli_onboarding.v1.managed.CompanionChoiceStatus.blockers:type_name -> vrooli.vrooli_onboarding.v1.managed.CompanionBlocker
-	58, // 29: vrooli.vrooli_onboarding.v1.managed.GetCompanionChoiceResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	25, // 30: vrooli.vrooli_onboarding.v1.managed.GetCompanionChoiceResponse.status:type_name -> vrooli.vrooli_onboarding.v1.managed.CompanionChoiceStatus
-	1,  // 31: vrooli.vrooli_onboarding.v1.managed.CompanionChoicePlan.state:type_name -> vrooli.vrooli_onboarding.v1.managed.CompanionChoiceState
-	24, // 32: vrooli.vrooli_onboarding.v1.managed.CompanionChoicePlan.blockers:type_name -> vrooli.vrooli_onboarding.v1.managed.CompanionBlocker
-	58, // 33: vrooli.vrooli_onboarding.v1.managed.ReviewCompanionChoiceResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	29, // 34: vrooli.vrooli_onboarding.v1.managed.ReviewCompanionChoiceResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.CompanionChoicePlan
-	58, // 35: vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	29, // 36: vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.CompanionChoicePlan
-	25, // 37: vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceResponse.status:type_name -> vrooli.vrooli_onboarding.v1.managed.CompanionChoiceStatus
-	5,  // 38: vrooli.vrooli_onboarding.v1.managed.FullSetupFootprint.volumes:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedVolume
-	39, // 39: vrooli.vrooli_onboarding.v1.managed.FullSetupFootprint.unknowns:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupUnknown
-	35, // 40: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.release:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupRelease
-	34, // 41: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.target:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupTarget
-	36, // 42: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.location:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupLocation
-	37, // 43: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.selection:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupSelection
-	38, // 44: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.acquisition:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupAcquisition
-	40, // 45: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.footprint:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupFootprint
-	41, // 46: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.dependencies:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupDependency
-	42, // 47: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.approval_boundaries:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupApprovalBoundary
-	43, // 48: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.removal:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupRemoval
-	44, // 49: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.blockers:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupBlocker
-	46, // 50: vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness.checks:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupCheck
-	41, // 51: vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness.dependencies:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupDependency
-	42, // 52: vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness.approval_boundaries:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupApprovalBoundary
-	43, // 53: vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness.removal:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupRemoval
-	44, // 54: vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness.blockers:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupBlocker
-	35, // 55: vrooli.vrooli_onboarding.v1.managed.FullSetupResult.release:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupRelease
-	45, // 56: vrooli.vrooli_onboarding.v1.managed.FullSetupOutcome.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupPlan
-	48, // 57: vrooli.vrooli_onboarding.v1.managed.FullSetupOutcome.result:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupResult
-	47, // 58: vrooli.vrooli_onboarding.v1.managed.FullSetupOutcome.verification:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness
-	58, // 59: vrooli.vrooli_onboarding.v1.managed.GetFullSetupResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	47, // 60: vrooli.vrooli_onboarding.v1.managed.GetFullSetupResponse.readiness:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness
-	33, // 61: vrooli.vrooli_onboarding.v1.managed.GetFullSetupResponse.sources:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupReleaseSource
-	58, // 62: vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	45, // 63: vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupPlan
-	58, // 64: vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	49, // 65: vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupResponse.outcome:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupOutcome
-	58, // 66: vrooli.vrooli_onboarding.v1.managed.VerifyFullSetupResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
-	47, // 67: vrooli.vrooli_onboarding.v1.managed.VerifyFullSetupResponse.readiness:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness
-	8,  // 68: vrooli.vrooli_onboarding.v1.managed.ManagedService.GetManagedRuntime:input_type -> vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeRequest
-	10, // 69: vrooli.vrooli_onboarding.v1.managed.ManagedService.ReviewManagedRuntime:input_type -> vrooli.vrooli_onboarding.v1.managed.ReviewManagedRuntimeRequest
-	12, // 70: vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmManagedRuntime:input_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRuntimeRequest
-	14, // 71: vrooli.vrooli_onboarding.v1.managed.ManagedService.ReviewManagedRollback:input_type -> vrooli.vrooli_onboarding.v1.managed.ReviewManagedRollbackRequest
-	16, // 72: vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmManagedRollback:input_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRollbackRequest
-	20, // 73: vrooli.vrooli_onboarding.v1.managed.ManagedService.ReviewManagedRemoval:input_type -> vrooli.vrooli_onboarding.v1.managed.ReviewManagedRemovalRequest
-	22, // 74: vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmManagedRemoval:input_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalRequest
-	26, // 75: vrooli.vrooli_onboarding.v1.managed.ManagedService.GetCompanionChoice:input_type -> vrooli.vrooli_onboarding.v1.managed.GetCompanionChoiceRequest
-	28, // 76: vrooli.vrooli_onboarding.v1.managed.ManagedService.ReviewCompanionChoice:input_type -> vrooli.vrooli_onboarding.v1.managed.ReviewCompanionChoiceRequest
-	31, // 77: vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmCompanionChoice:input_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceRequest
-	50, // 78: vrooli.vrooli_onboarding.v1.managed.FullSetupService.GetFullSetup:input_type -> vrooli.vrooli_onboarding.v1.managed.GetFullSetupRequest
-	52, // 79: vrooli.vrooli_onboarding.v1.managed.FullSetupService.ReviewFullSetup:input_type -> vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupRequest
-	54, // 80: vrooli.vrooli_onboarding.v1.managed.FullSetupService.ConfirmFullSetup:input_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupRequest
-	56, // 81: vrooli.vrooli_onboarding.v1.managed.FullSetupService.VerifyFullSetup:input_type -> vrooli.vrooli_onboarding.v1.managed.VerifyFullSetupRequest
-	9,  // 82: vrooli.vrooli_onboarding.v1.managed.ManagedService.GetManagedRuntime:output_type -> vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse
-	11, // 83: vrooli.vrooli_onboarding.v1.managed.ManagedService.ReviewManagedRuntime:output_type -> vrooli.vrooli_onboarding.v1.managed.ReviewManagedRuntimeResponse
-	13, // 84: vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmManagedRuntime:output_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRuntimeResponse
-	15, // 85: vrooli.vrooli_onboarding.v1.managed.ManagedService.ReviewManagedRollback:output_type -> vrooli.vrooli_onboarding.v1.managed.ReviewManagedRollbackResponse
-	17, // 86: vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmManagedRollback:output_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRollbackResponse
-	21, // 87: vrooli.vrooli_onboarding.v1.managed.ManagedService.ReviewManagedRemoval:output_type -> vrooli.vrooli_onboarding.v1.managed.ReviewManagedRemovalResponse
-	23, // 88: vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmManagedRemoval:output_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalResponse
-	27, // 89: vrooli.vrooli_onboarding.v1.managed.ManagedService.GetCompanionChoice:output_type -> vrooli.vrooli_onboarding.v1.managed.GetCompanionChoiceResponse
-	30, // 90: vrooli.vrooli_onboarding.v1.managed.ManagedService.ReviewCompanionChoice:output_type -> vrooli.vrooli_onboarding.v1.managed.ReviewCompanionChoiceResponse
-	32, // 91: vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmCompanionChoice:output_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceResponse
-	51, // 92: vrooli.vrooli_onboarding.v1.managed.FullSetupService.GetFullSetup:output_type -> vrooli.vrooli_onboarding.v1.managed.GetFullSetupResponse
-	53, // 93: vrooli.vrooli_onboarding.v1.managed.FullSetupService.ReviewFullSetup:output_type -> vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupResponse
-	55, // 94: vrooli.vrooli_onboarding.v1.managed.FullSetupService.ConfirmFullSetup:output_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupResponse
-	57, // 95: vrooli.vrooli_onboarding.v1.managed.FullSetupService.VerifyFullSetup:output_type -> vrooli.vrooli_onboarding.v1.managed.VerifyFullSetupResponse
-	82, // [82:96] is the sub-list for method output_type
-	68, // [68:82] is the sub-list for method input_type
-	68, // [68:68] is the sub-list for extension type_name
-	68, // [68:68] is the sub-list for extension extendee
-	0,  // [0:68] is the sub-list for field type_name
+	6,   // 0: vrooli.vrooli_onboarding.v1.managed.ManagedPlan.volumes:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedVolume
+	69,  // 1: vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	0,   // 2: vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse.state:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRuntimeState
+	5,   // 3: vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse.current:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedVersion
+	5,   // 4: vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse.previous:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedVersion
+	3,   // 5: vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse.actions:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedAction
+	4,   // 6: vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse.sources:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedReleaseSource
+	69,  // 7: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRuntimeResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	7,   // 8: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRuntimeResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedPlan
+	69,  // 9: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRuntimeResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	7,   // 10: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRuntimeResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedPlan
+	5,   // 11: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRuntimeResponse.installed:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedVersion
+	0,   // 12: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRuntimeResponse.state:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRuntimeState
+	69,  // 13: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRollbackResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	8,   // 14: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRollbackResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRollbackPlan
+	69,  // 15: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRollbackResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	5,   // 16: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRollbackResponse.installed:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedVersion
+	0,   // 17: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRollbackResponse.state:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRuntimeState
+	19,  // 18: vrooli.vrooli_onboarding.v1.managed.ManagedRemovalPlan.goes:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRemovalItem
+	19,  // 19: vrooli.vrooli_onboarding.v1.managed.ManagedRemovalPlan.retained:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRemovalItem
+	69,  // 20: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRemovalResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	20,  // 21: vrooli.vrooli_onboarding.v1.managed.ReviewManagedRemovalResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRemovalPlan
+	69,  // 22: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	20,  // 23: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRemovalPlan
+	19,  // 24: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalResponse.removed:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRemovalItem
+	19,  // 25: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalResponse.remaining:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRemovalItem
+	19,  // 26: vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalResponse.retained:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedRemovalItem
+	1,   // 27: vrooli.vrooli_onboarding.v1.managed.CompanionChoiceStatus.state:type_name -> vrooli.vrooli_onboarding.v1.managed.CompanionChoiceState
+	25,  // 28: vrooli.vrooli_onboarding.v1.managed.CompanionChoiceStatus.blockers:type_name -> vrooli.vrooli_onboarding.v1.managed.CompanionBlocker
+	69,  // 29: vrooli.vrooli_onboarding.v1.managed.GetCompanionChoiceResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	26,  // 30: vrooli.vrooli_onboarding.v1.managed.GetCompanionChoiceResponse.status:type_name -> vrooli.vrooli_onboarding.v1.managed.CompanionChoiceStatus
+	1,   // 31: vrooli.vrooli_onboarding.v1.managed.CompanionChoicePlan.state:type_name -> vrooli.vrooli_onboarding.v1.managed.CompanionChoiceState
+	25,  // 32: vrooli.vrooli_onboarding.v1.managed.CompanionChoicePlan.blockers:type_name -> vrooli.vrooli_onboarding.v1.managed.CompanionBlocker
+	69,  // 33: vrooli.vrooli_onboarding.v1.managed.ReviewCompanionChoiceResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	30,  // 34: vrooli.vrooli_onboarding.v1.managed.ReviewCompanionChoiceResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.CompanionChoicePlan
+	69,  // 35: vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	30,  // 36: vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.CompanionChoicePlan
+	26,  // 37: vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceResponse.status:type_name -> vrooli.vrooli_onboarding.v1.managed.CompanionChoiceStatus
+	6,   // 38: vrooli.vrooli_onboarding.v1.managed.FullSetupFootprint.volumes:type_name -> vrooli.vrooli_onboarding.v1.managed.ManagedVolume
+	40,  // 39: vrooli.vrooli_onboarding.v1.managed.FullSetupFootprint.unknowns:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupUnknown
+	36,  // 40: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.release:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupRelease
+	35,  // 41: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.target:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupTarget
+	37,  // 42: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.location:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupLocation
+	38,  // 43: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.selection:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupSelection
+	39,  // 44: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.acquisition:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupAcquisition
+	41,  // 45: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.footprint:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupFootprint
+	42,  // 46: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.dependencies:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupDependency
+	43,  // 47: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.approval_boundaries:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupApprovalBoundary
+	44,  // 48: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.removal:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupRemoval
+	45,  // 49: vrooli.vrooli_onboarding.v1.managed.FullSetupPlan.blockers:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupBlocker
+	47,  // 50: vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness.checks:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupCheck
+	42,  // 51: vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness.dependencies:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupDependency
+	43,  // 52: vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness.approval_boundaries:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupApprovalBoundary
+	44,  // 53: vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness.removal:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupRemoval
+	45,  // 54: vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness.blockers:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupBlocker
+	36,  // 55: vrooli.vrooli_onboarding.v1.managed.FullSetupResult.release:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupRelease
+	46,  // 56: vrooli.vrooli_onboarding.v1.managed.FullSetupOutcome.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupPlan
+	49,  // 57: vrooli.vrooli_onboarding.v1.managed.FullSetupOutcome.result:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupResult
+	48,  // 58: vrooli.vrooli_onboarding.v1.managed.FullSetupOutcome.verification:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness
+	69,  // 59: vrooli.vrooli_onboarding.v1.managed.GetFullSetupResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	48,  // 60: vrooli.vrooli_onboarding.v1.managed.GetFullSetupResponse.readiness:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness
+	34,  // 61: vrooli.vrooli_onboarding.v1.managed.GetFullSetupResponse.sources:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupReleaseSource
+	68,  // 62: vrooli.vrooli_onboarding.v1.managed.GetFullSetupResponse.recovery:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupRecoveryStatus
+	69,  // 63: vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	46,  // 64: vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupPlan
+	69,  // 65: vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	50,  // 66: vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupResponse.outcome:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupOutcome
+	69,  // 67: vrooli.vrooli_onboarding.v1.managed.VerifyFullSetupResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	48,  // 68: vrooli.vrooli_onboarding.v1.managed.VerifyFullSetupResponse.readiness:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness
+	35,  // 69: vrooli.vrooli_onboarding.v1.managed.FullSetupGenerationRef.target:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupTarget
+	36,  // 70: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlan.from:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupRelease
+	36,  // 71: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlan.release:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupRelease
+	35,  // 72: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlan.target:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupTarget
+	37,  // 73: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlan.location:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupLocation
+	38,  // 74: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlan.selection:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupSelection
+	39,  // 75: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlan.acquisition:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupAcquisition
+	41,  // 76: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlan.footprint:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupFootprint
+	42,  // 77: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlan.dependencies:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupDependency
+	43,  // 78: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlan.approval_boundaries:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupApprovalBoundary
+	59,  // 79: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlan.current_generation:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupGenerationRef
+	59,  // 80: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlan.retained_generation:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupGenerationRef
+	45,  // 81: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlan.blockers:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupBlocker
+	60,  // 82: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionOutcome.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlan
+	49,  // 83: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionOutcome.result:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupResult
+	48,  // 84: vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionOutcome.verification:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupReadiness
+	69,  // 85: vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupUpgradeResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	60,  // 86: vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupUpgradeResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlan
+	69,  // 87: vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupUpgradeResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	61,  // 88: vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupUpgradeResponse.outcome:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionOutcome
+	69,  // 89: vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupRollbackResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	60,  // 90: vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupRollbackResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionPlan
+	69,  // 91: vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupRollbackResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	61,  // 92: vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupRollbackResponse.outcome:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupTransitionOutcome
+	2,   // 93: vrooli.vrooli_onboarding.v1.managed.FullSetupRecoveryStatus.state:type_name -> vrooli.vrooli_onboarding.v1.managed.FullSetupRecoveryState
+	9,   // 94: vrooli.vrooli_onboarding.v1.managed.ManagedService.GetManagedRuntime:input_type -> vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeRequest
+	11,  // 95: vrooli.vrooli_onboarding.v1.managed.ManagedService.ReviewManagedRuntime:input_type -> vrooli.vrooli_onboarding.v1.managed.ReviewManagedRuntimeRequest
+	13,  // 96: vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmManagedRuntime:input_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRuntimeRequest
+	15,  // 97: vrooli.vrooli_onboarding.v1.managed.ManagedService.ReviewManagedRollback:input_type -> vrooli.vrooli_onboarding.v1.managed.ReviewManagedRollbackRequest
+	17,  // 98: vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmManagedRollback:input_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRollbackRequest
+	21,  // 99: vrooli.vrooli_onboarding.v1.managed.ManagedService.ReviewManagedRemoval:input_type -> vrooli.vrooli_onboarding.v1.managed.ReviewManagedRemovalRequest
+	23,  // 100: vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmManagedRemoval:input_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalRequest
+	27,  // 101: vrooli.vrooli_onboarding.v1.managed.ManagedService.GetCompanionChoice:input_type -> vrooli.vrooli_onboarding.v1.managed.GetCompanionChoiceRequest
+	29,  // 102: vrooli.vrooli_onboarding.v1.managed.ManagedService.ReviewCompanionChoice:input_type -> vrooli.vrooli_onboarding.v1.managed.ReviewCompanionChoiceRequest
+	32,  // 103: vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmCompanionChoice:input_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceRequest
+	51,  // 104: vrooli.vrooli_onboarding.v1.managed.FullSetupService.GetFullSetup:input_type -> vrooli.vrooli_onboarding.v1.managed.GetFullSetupRequest
+	53,  // 105: vrooli.vrooli_onboarding.v1.managed.FullSetupService.ReviewFullSetup:input_type -> vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupRequest
+	55,  // 106: vrooli.vrooli_onboarding.v1.managed.FullSetupService.ConfirmFullSetup:input_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupRequest
+	57,  // 107: vrooli.vrooli_onboarding.v1.managed.FullSetupService.VerifyFullSetup:input_type -> vrooli.vrooli_onboarding.v1.managed.VerifyFullSetupRequest
+	53,  // 108: vrooli.vrooli_onboarding.v1.managed.FullSetupService.ReviewFullSetupUpgrade:input_type -> vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupRequest
+	55,  // 109: vrooli.vrooli_onboarding.v1.managed.FullSetupService.ConfirmFullSetupUpgrade:input_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupRequest
+	64,  // 110: vrooli.vrooli_onboarding.v1.managed.FullSetupService.ReviewFullSetupRollback:input_type -> vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupRollbackRequest
+	66,  // 111: vrooli.vrooli_onboarding.v1.managed.FullSetupService.ConfirmFullSetupRollback:input_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupRollbackRequest
+	10,  // 112: vrooli.vrooli_onboarding.v1.managed.ManagedService.GetManagedRuntime:output_type -> vrooli.vrooli_onboarding.v1.managed.GetManagedRuntimeResponse
+	12,  // 113: vrooli.vrooli_onboarding.v1.managed.ManagedService.ReviewManagedRuntime:output_type -> vrooli.vrooli_onboarding.v1.managed.ReviewManagedRuntimeResponse
+	14,  // 114: vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmManagedRuntime:output_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRuntimeResponse
+	16,  // 115: vrooli.vrooli_onboarding.v1.managed.ManagedService.ReviewManagedRollback:output_type -> vrooli.vrooli_onboarding.v1.managed.ReviewManagedRollbackResponse
+	18,  // 116: vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmManagedRollback:output_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRollbackResponse
+	22,  // 117: vrooli.vrooli_onboarding.v1.managed.ManagedService.ReviewManagedRemoval:output_type -> vrooli.vrooli_onboarding.v1.managed.ReviewManagedRemovalResponse
+	24,  // 118: vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmManagedRemoval:output_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmManagedRemovalResponse
+	28,  // 119: vrooli.vrooli_onboarding.v1.managed.ManagedService.GetCompanionChoice:output_type -> vrooli.vrooli_onboarding.v1.managed.GetCompanionChoiceResponse
+	31,  // 120: vrooli.vrooli_onboarding.v1.managed.ManagedService.ReviewCompanionChoice:output_type -> vrooli.vrooli_onboarding.v1.managed.ReviewCompanionChoiceResponse
+	33,  // 121: vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmCompanionChoice:output_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmCompanionChoiceResponse
+	52,  // 122: vrooli.vrooli_onboarding.v1.managed.FullSetupService.GetFullSetup:output_type -> vrooli.vrooli_onboarding.v1.managed.GetFullSetupResponse
+	54,  // 123: vrooli.vrooli_onboarding.v1.managed.FullSetupService.ReviewFullSetup:output_type -> vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupResponse
+	56,  // 124: vrooli.vrooli_onboarding.v1.managed.FullSetupService.ConfirmFullSetup:output_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupResponse
+	58,  // 125: vrooli.vrooli_onboarding.v1.managed.FullSetupService.VerifyFullSetup:output_type -> vrooli.vrooli_onboarding.v1.managed.VerifyFullSetupResponse
+	62,  // 126: vrooli.vrooli_onboarding.v1.managed.FullSetupService.ReviewFullSetupUpgrade:output_type -> vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupUpgradeResponse
+	63,  // 127: vrooli.vrooli_onboarding.v1.managed.FullSetupService.ConfirmFullSetupUpgrade:output_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupUpgradeResponse
+	65,  // 128: vrooli.vrooli_onboarding.v1.managed.FullSetupService.ReviewFullSetupRollback:output_type -> vrooli.vrooli_onboarding.v1.managed.ReviewFullSetupRollbackResponse
+	67,  // 129: vrooli.vrooli_onboarding.v1.managed.FullSetupService.ConfirmFullSetupRollback:output_type -> vrooli.vrooli_onboarding.v1.managed.ConfirmFullSetupRollbackResponse
+	112, // [112:130] is the sub-list for method output_type
+	94,  // [94:112] is the sub-list for method input_type
+	94,  // [94:94] is the sub-list for extension type_name
+	94,  // [94:94] is the sub-list for extension extendee
+	0,   // [0:94] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_onboarding_v1_managed_managed_proto_init() }
@@ -5311,8 +6283,8 @@ func file_vrooli_onboarding_v1_managed_managed_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_onboarding_v1_managed_managed_proto_rawDesc), len(file_vrooli_onboarding_v1_managed_managed_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   56,
+			NumEnums:      3,
+			NumMessages:   66,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

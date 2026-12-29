@@ -25,6 +25,14 @@ class CompanionChoiceState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     COMPANION_CHOICE_STATE_AVAILABLE: _ClassVar[CompanionChoiceState]
     COMPANION_CHOICE_STATE_BLOCKED: _ClassVar[CompanionChoiceState]
     COMPANION_CHOICE_STATE_UNSUPPORTED: _ClassVar[CompanionChoiceState]
+
+class FullSetupRecoveryState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    FULL_SETUP_RECOVERY_STATE_UNSPECIFIED: _ClassVar[FullSetupRecoveryState]
+    FULL_SETUP_RECOVERY_STATE_NONE: _ClassVar[FullSetupRecoveryState]
+    FULL_SETUP_RECOVERY_STATE_RETAINED: _ClassVar[FullSetupRecoveryState]
+    FULL_SETUP_RECOVERY_STATE_PENDING: _ClassVar[FullSetupRecoveryState]
+    FULL_SETUP_RECOVERY_STATE_PROBLEM: _ClassVar[FullSetupRecoveryState]
 MANAGED_RUNTIME_STATE_UNSPECIFIED: ManagedRuntimeState
 MANAGED_RUNTIME_STATE_NONE: ManagedRuntimeState
 MANAGED_RUNTIME_STATE_INSTALLED: ManagedRuntimeState
@@ -36,6 +44,11 @@ COMPANION_CHOICE_STATE_OFF: CompanionChoiceState
 COMPANION_CHOICE_STATE_AVAILABLE: CompanionChoiceState
 COMPANION_CHOICE_STATE_BLOCKED: CompanionChoiceState
 COMPANION_CHOICE_STATE_UNSUPPORTED: CompanionChoiceState
+FULL_SETUP_RECOVERY_STATE_UNSPECIFIED: FullSetupRecoveryState
+FULL_SETUP_RECOVERY_STATE_NONE: FullSetupRecoveryState
+FULL_SETUP_RECOVERY_STATE_RETAINED: FullSetupRecoveryState
+FULL_SETUP_RECOVERY_STATE_PENDING: FullSetupRecoveryState
+FULL_SETUP_RECOVERY_STATE_PROBLEM: FullSetupRecoveryState
 
 class ManagedAction(_message.Message):
     __slots__ = ("id", "available", "reason")
@@ -792,7 +805,7 @@ class GetFullSetupRequest(_message.Message):
     def __init__(self, target: _Optional[str] = ...) -> None: ...
 
 class GetFullSetupResponse(_message.Message):
-    __slots__ = ("computer", "readiness", "supported", "target_os", "target_arch", "sources", "default_source_id", "profiles", "suggested_version", "detail")
+    __slots__ = ("computer", "readiness", "supported", "target_os", "target_arch", "sources", "default_source_id", "profiles", "suggested_version", "detail", "recovery")
     COMPUTER_FIELD_NUMBER: _ClassVar[int]
     READINESS_FIELD_NUMBER: _ClassVar[int]
     SUPPORTED_FIELD_NUMBER: _ClassVar[int]
@@ -803,6 +816,7 @@ class GetFullSetupResponse(_message.Message):
     PROFILES_FIELD_NUMBER: _ClassVar[int]
     SUGGESTED_VERSION_FIELD_NUMBER: _ClassVar[int]
     DETAIL_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_FIELD_NUMBER: _ClassVar[int]
     computer: _library_pb2.Computer
     readiness: FullSetupReadiness
     supported: bool
@@ -813,7 +827,8 @@ class GetFullSetupResponse(_message.Message):
     profiles: _containers.RepeatedScalarFieldContainer[str]
     suggested_version: str
     detail: str
-    def __init__(self, computer: _Optional[_Union[_library_pb2.Computer, _Mapping]] = ..., readiness: _Optional[_Union[FullSetupReadiness, _Mapping]] = ..., supported: _Optional[bool] = ..., target_os: _Optional[str] = ..., target_arch: _Optional[str] = ..., sources: _Optional[_Iterable[_Union[FullSetupReleaseSource, _Mapping]]] = ..., default_source_id: _Optional[str] = ..., profiles: _Optional[_Iterable[str]] = ..., suggested_version: _Optional[str] = ..., detail: _Optional[str] = ...) -> None: ...
+    recovery: FullSetupRecoveryStatus
+    def __init__(self, computer: _Optional[_Union[_library_pb2.Computer, _Mapping]] = ..., readiness: _Optional[_Union[FullSetupReadiness, _Mapping]] = ..., supported: _Optional[bool] = ..., target_os: _Optional[str] = ..., target_arch: _Optional[str] = ..., sources: _Optional[_Iterable[_Union[FullSetupReleaseSource, _Mapping]]] = ..., default_source_id: _Optional[str] = ..., profiles: _Optional[_Iterable[str]] = ..., suggested_version: _Optional[str] = ..., detail: _Optional[str] = ..., recovery: _Optional[_Union[FullSetupRecoveryStatus, _Mapping]] = ...) -> None: ...
 
 class ReviewFullSetupRequest(_message.Message):
     __slots__ = ("target", "source_id", "version", "revision", "publisher", "profile", "no_resources", "run_setup")
@@ -886,3 +901,146 @@ class VerifyFullSetupResponse(_message.Message):
     computer: _library_pb2.Computer
     readiness: FullSetupReadiness
     def __init__(self, computer: _Optional[_Union[_library_pb2.Computer, _Mapping]] = ..., readiness: _Optional[_Union[FullSetupReadiness, _Mapping]] = ...) -> None: ...
+
+class FullSetupGenerationRef(_message.Message):
+    __slots__ = ("manifest_sha256", "version", "revision", "channel", "source_digest", "publisher", "profile", "target", "source_tree_digest", "bytes", "snapshot_sha256")
+    MANIFEST_SHA256_FIELD_NUMBER: _ClassVar[int]
+    VERSION_FIELD_NUMBER: _ClassVar[int]
+    REVISION_FIELD_NUMBER: _ClassVar[int]
+    CHANNEL_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    PUBLISHER_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_TREE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    BYTES_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOT_SHA256_FIELD_NUMBER: _ClassVar[int]
+    manifest_sha256: str
+    version: str
+    revision: str
+    channel: str
+    source_digest: str
+    publisher: str
+    profile: str
+    target: FullSetupTarget
+    source_tree_digest: str
+    bytes: int
+    snapshot_sha256: str
+    def __init__(self, manifest_sha256: _Optional[str] = ..., version: _Optional[str] = ..., revision: _Optional[str] = ..., channel: _Optional[str] = ..., source_digest: _Optional[str] = ..., publisher: _Optional[str] = ..., profile: _Optional[str] = ..., target: _Optional[_Union[FullSetupTarget, _Mapping]] = ..., source_tree_digest: _Optional[str] = ..., bytes: _Optional[int] = ..., snapshot_sha256: _Optional[str] = ...) -> None: ...
+
+class FullSetupTransitionPlan(_message.Message):
+    __slots__ = ("schema_version", "operation", "supported", "state", "release", "target", "account", "profile", "location", "selection", "acquisition", "footprint", "dependencies", "approval_boundaries", "current_generation", "retained_generation", "blockers", "review_sha256")
+    SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
+    OPERATION_FIELD_NUMBER: _ClassVar[int]
+    SUPPORTED_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    FROM_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    ACCOUNT_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_FIELD_NUMBER: _ClassVar[int]
+    LOCATION_FIELD_NUMBER: _ClassVar[int]
+    SELECTION_FIELD_NUMBER: _ClassVar[int]
+    ACQUISITION_FIELD_NUMBER: _ClassVar[int]
+    FOOTPRINT_FIELD_NUMBER: _ClassVar[int]
+    DEPENDENCIES_FIELD_NUMBER: _ClassVar[int]
+    APPROVAL_BOUNDARIES_FIELD_NUMBER: _ClassVar[int]
+    CURRENT_GENERATION_FIELD_NUMBER: _ClassVar[int]
+    RETAINED_GENERATION_FIELD_NUMBER: _ClassVar[int]
+    BLOCKERS_FIELD_NUMBER: _ClassVar[int]
+    REVIEW_SHA256_FIELD_NUMBER: _ClassVar[int]
+    schema_version: int
+    operation: str
+    supported: bool
+    state: str
+    release: FullSetupRelease
+    target: FullSetupTarget
+    account: str
+    profile: str
+    location: FullSetupLocation
+    selection: FullSetupSelection
+    acquisition: FullSetupAcquisition
+    footprint: FullSetupFootprint
+    dependencies: _containers.RepeatedCompositeFieldContainer[FullSetupDependency]
+    approval_boundaries: _containers.RepeatedCompositeFieldContainer[FullSetupApprovalBoundary]
+    current_generation: FullSetupGenerationRef
+    retained_generation: FullSetupGenerationRef
+    blockers: _containers.RepeatedCompositeFieldContainer[FullSetupBlocker]
+    review_sha256: str
+    def __init__(self, schema_version: _Optional[int] = ..., operation: _Optional[str] = ..., supported: _Optional[bool] = ..., state: _Optional[str] = ..., release: _Optional[_Union[FullSetupRelease, _Mapping]] = ..., target: _Optional[_Union[FullSetupTarget, _Mapping]] = ..., account: _Optional[str] = ..., profile: _Optional[str] = ..., location: _Optional[_Union[FullSetupLocation, _Mapping]] = ..., selection: _Optional[_Union[FullSetupSelection, _Mapping]] = ..., acquisition: _Optional[_Union[FullSetupAcquisition, _Mapping]] = ..., footprint: _Optional[_Union[FullSetupFootprint, _Mapping]] = ..., dependencies: _Optional[_Iterable[_Union[FullSetupDependency, _Mapping]]] = ..., approval_boundaries: _Optional[_Iterable[_Union[FullSetupApprovalBoundary, _Mapping]]] = ..., current_generation: _Optional[_Union[FullSetupGenerationRef, _Mapping]] = ..., retained_generation: _Optional[_Union[FullSetupGenerationRef, _Mapping]] = ..., blockers: _Optional[_Iterable[_Union[FullSetupBlocker, _Mapping]]] = ..., review_sha256: _Optional[str] = ..., **kwargs) -> None: ...
+
+class FullSetupTransitionOutcome(_message.Message):
+    __slots__ = ("plan", "result", "receipt_path", "verification", "complete", "message")
+    PLAN_FIELD_NUMBER: _ClassVar[int]
+    RESULT_FIELD_NUMBER: _ClassVar[int]
+    RECEIPT_PATH_FIELD_NUMBER: _ClassVar[int]
+    VERIFICATION_FIELD_NUMBER: _ClassVar[int]
+    COMPLETE_FIELD_NUMBER: _ClassVar[int]
+    MESSAGE_FIELD_NUMBER: _ClassVar[int]
+    plan: FullSetupTransitionPlan
+    result: FullSetupResult
+    receipt_path: str
+    verification: FullSetupReadiness
+    complete: bool
+    message: str
+    def __init__(self, plan: _Optional[_Union[FullSetupTransitionPlan, _Mapping]] = ..., result: _Optional[_Union[FullSetupResult, _Mapping]] = ..., receipt_path: _Optional[str] = ..., verification: _Optional[_Union[FullSetupReadiness, _Mapping]] = ..., complete: _Optional[bool] = ..., message: _Optional[str] = ...) -> None: ...
+
+class ReviewFullSetupUpgradeResponse(_message.Message):
+    __slots__ = ("computer", "plan")
+    COMPUTER_FIELD_NUMBER: _ClassVar[int]
+    PLAN_FIELD_NUMBER: _ClassVar[int]
+    computer: _library_pb2.Computer
+    plan: FullSetupTransitionPlan
+    def __init__(self, computer: _Optional[_Union[_library_pb2.Computer, _Mapping]] = ..., plan: _Optional[_Union[FullSetupTransitionPlan, _Mapping]] = ...) -> None: ...
+
+class ConfirmFullSetupUpgradeResponse(_message.Message):
+    __slots__ = ("computer", "outcome")
+    COMPUTER_FIELD_NUMBER: _ClassVar[int]
+    OUTCOME_FIELD_NUMBER: _ClassVar[int]
+    computer: _library_pb2.Computer
+    outcome: FullSetupTransitionOutcome
+    def __init__(self, computer: _Optional[_Union[_library_pb2.Computer, _Mapping]] = ..., outcome: _Optional[_Union[FullSetupTransitionOutcome, _Mapping]] = ...) -> None: ...
+
+class ReviewFullSetupRollbackRequest(_message.Message):
+    __slots__ = ("target",)
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    target: str
+    def __init__(self, target: _Optional[str] = ...) -> None: ...
+
+class ReviewFullSetupRollbackResponse(_message.Message):
+    __slots__ = ("computer", "plan")
+    COMPUTER_FIELD_NUMBER: _ClassVar[int]
+    PLAN_FIELD_NUMBER: _ClassVar[int]
+    computer: _library_pb2.Computer
+    plan: FullSetupTransitionPlan
+    def __init__(self, computer: _Optional[_Union[_library_pb2.Computer, _Mapping]] = ..., plan: _Optional[_Union[FullSetupTransitionPlan, _Mapping]] = ...) -> None: ...
+
+class ConfirmFullSetupRollbackRequest(_message.Message):
+    __slots__ = ("target", "review_sha256")
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    REVIEW_SHA256_FIELD_NUMBER: _ClassVar[int]
+    target: str
+    review_sha256: str
+    def __init__(self, target: _Optional[str] = ..., review_sha256: _Optional[str] = ...) -> None: ...
+
+class ConfirmFullSetupRollbackResponse(_message.Message):
+    __slots__ = ("computer", "outcome")
+    COMPUTER_FIELD_NUMBER: _ClassVar[int]
+    OUTCOME_FIELD_NUMBER: _ClassVar[int]
+    computer: _library_pb2.Computer
+    outcome: FullSetupTransitionOutcome
+    def __init__(self, computer: _Optional[_Union[_library_pb2.Computer, _Mapping]] = ..., outcome: _Optional[_Union[FullSetupTransitionOutcome, _Mapping]] = ...) -> None: ...
+
+class FullSetupRecoveryStatus(_message.Message):
+    __slots__ = ("state", "pending", "pending_operation", "rollback_available", "problem")
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    PENDING_FIELD_NUMBER: _ClassVar[int]
+    PENDING_OPERATION_FIELD_NUMBER: _ClassVar[int]
+    ROLLBACK_AVAILABLE_FIELD_NUMBER: _ClassVar[int]
+    PROBLEM_FIELD_NUMBER: _ClassVar[int]
+    state: FullSetupRecoveryState
+    pending: bool
+    pending_operation: str
+    rollback_available: bool
+    problem: str
+    def __init__(self, state: _Optional[_Union[FullSetupRecoveryState, str]] = ..., pending: _Optional[bool] = ..., pending_operation: _Optional[str] = ..., rollback_available: _Optional[bool] = ..., problem: _Optional[str] = ...) -> None: ...

@@ -323,6 +323,10 @@ service FullSetupService {
   rpc ReviewFullSetup(ReviewFullSetupRequest) returns (ReviewFullSetupResponse);
   rpc ConfirmFullSetup(ConfirmFullSetupRequest) returns (ConfirmFullSetupResponse);
   rpc VerifyFullSetup(VerifyFullSetupRequest) returns (VerifyFullSetupResponse);
+  rpc ReviewFullSetupUpgrade(ReviewFullSetupRequest) returns (ReviewFullSetupUpgradeResponse);
+  rpc ConfirmFullSetupUpgrade(ConfirmFullSetupRequest) returns (ConfirmFullSetupUpgradeResponse);
+  rpc ReviewFullSetupRollback(ReviewFullSetupRollbackRequest) returns (ReviewFullSetupRollbackResponse);
+  rpc ConfirmFullSetupRollback(ConfirmFullSetupRollbackRequest) returns (ConfirmFullSetupRollbackResponse);
 }
 
 // A server-configured signed release location. The browser sends only the id.
@@ -507,6 +511,9 @@ message GetFullSetupResponse {
   repeated string profiles = 8;
   string suggested_version = 9;
   string detail = 10;
+  // Lightweight read-only recovery projection of releaseinstall transition
+  // evidence. Full rollback review remains mandatory before any confirmation.
+  FullSetupRecoveryStatus recovery = 11;
 }
 
 message ReviewFullSetupRequest {
@@ -547,4 +554,102 @@ message VerifyFullSetupRequest { string target = 1; }
 message VerifyFullSetupResponse {
   vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
   FullSetupReadiness readiness = 2;
+}
+
+// Frozen public identity of one retained signed full setup generation. It
+// carries no paths or account identity and names the exact signed bytes.
+message FullSetupGenerationRef {
+  string manifest_sha256 = 1;
+  string version = 2;
+  string revision = 3;
+  string channel = 4;
+  string source_digest = 5;
+  string publisher = 6;
+  string profile = 7;
+  FullSetupTarget target = 8;
+  string source_tree_digest = 9;
+  uint64 bytes = 10;
+  string snapshot_sha256 = 11;
+}
+
+// Immutable review of one explicit full setup upgrade or rollback within the
+// same verified current-account installation. Operation is full_setup_upgrade
+// or full_setup_rollback. From names the installed release, Release the target
+// (upgrade) or restored retained (rollback) release. Confirmation requires the
+// exact review_sha256; the selection and digest must still match at use.
+message FullSetupTransitionPlan {
+  int32 schema_version = 1;
+  string operation = 2;
+  bool supported = 3;
+  string state = 4;
+  FullSetupRelease from = 5;
+  FullSetupRelease release = 6;
+  FullSetupTarget target = 7;
+  string account = 8;
+  string profile = 9;
+  FullSetupLocation location = 10;
+  FullSetupSelection selection = 11;
+  FullSetupAcquisition acquisition = 12;
+  FullSetupFootprint footprint = 13;
+  repeated FullSetupDependency dependencies = 14;
+  repeated FullSetupApprovalBoundary approval_boundaries = 15;
+  FullSetupGenerationRef current_generation = 16;
+  FullSetupGenerationRef retained_generation = 17;
+  repeated FullSetupBlocker blockers = 18;
+  string review_sha256 = 19;
+}
+
+message FullSetupTransitionOutcome {
+  FullSetupTransitionPlan plan = 1;
+  FullSetupResult result = 2;
+  string receipt_path = 3;
+  FullSetupReadiness verification = 4;
+  bool complete = 5;
+  string message = 6;
+}
+
+message ReviewFullSetupUpgradeResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  FullSetupTransitionPlan plan = 2;
+}
+
+message ConfirmFullSetupUpgradeResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  FullSetupTransitionOutcome outcome = 2;
+}
+
+message ReviewFullSetupRollbackRequest { string target = 1; }
+
+message ReviewFullSetupRollbackResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  FullSetupTransitionPlan plan = 2;
+}
+
+message ConfirmFullSetupRollbackRequest {
+  string target = 1;
+  string review_sha256 = 2 [(buf.validate.field).string.min_len = 64];
+}
+
+message ConfirmFullSetupRollbackResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  FullSetupTransitionOutcome outcome = 2;
+}
+
+enum FullSetupRecoveryState {
+  FULL_SETUP_RECOVERY_STATE_UNSPECIFIED = 0;
+  FULL_SETUP_RECOVERY_STATE_NONE = 1;
+  FULL_SETUP_RECOVERY_STATE_RETAINED = 2;
+  FULL_SETUP_RECOVERY_STATE_PENDING = 3;
+  FULL_SETUP_RECOVERY_STATE_PROBLEM = 4;
+}
+
+// Lightweight read-only status of a pending full setup transition and a
+// retained owned signed generation available for rollback review. It never
+// implies full review success and never carries paths, secrets or raw errors.
+message FullSetupRecoveryStatus {
+  FullSetupRecoveryState state = 1;
+  bool pending = 2;
+  string pending_operation = 3;
+  bool rollback_available = 4;
+  string problem = 5;
 }

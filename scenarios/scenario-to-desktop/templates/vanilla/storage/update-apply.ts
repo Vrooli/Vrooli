@@ -1,7 +1,60 @@
 /** Every update installation shares this validation and durable apply boundary. */
-export type UpdateTarget = { applicationId: string; serverURL: string; channel: string; platform: string; arch: string };
+export type UpdateTarget = { applicationId: string; serverURL: string; channel: string; platform: string; arch: string; fromVersion?: string };
 export type VerifiedUpdate = { version: string; artifactRef: string; downloadedFile?: string; trialId?: number };
 export type UpdateVerification = { ok: true; update: VerifiedUpdate } | { ok: false; reason: string };
+
+const RELEASE_VERSION = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
+
+function parseReleaseVersion(version: unknown): { core: [string, string, string]; prerelease: string[] } | undefined {
+    if (typeof version !== "string" || version.length === 0 || version.length > 128) return undefined;
+    const match = RELEASE_VERSION.exec(version);
+    const major = match?.[1], minor = match?.[2], patch = match?.[3];
+    if (!major || !minor || !patch) return undefined;
+    const prerelease = match?.[4] === undefined ? [] : match[4].split(".");
+    return { core: [major, minor, patch], prerelease };
+}
+
+function compareDecimal(left: string, right: string): number {
+    return left.length === right.length ? (left < right ? -1 : left > right ? 1 : 0) : (left.length < right.length ? -1 : 1);
+}
+
+function comparePrereleaseIdentifier(left: string, right: string): number {
+    const leftNumeric = /^[0-9]+$/.test(left);
+    const rightNumeric = /^[0-9]+$/.test(right);
+    if (leftNumeric && rightNumeric) {
+        return compareDecimal(left.replace(/^0+(?=[0-9])/, ""), right.replace(/^0+(?=[0-9])/, ""));
+    }
+    if (leftNumeric) return -1;
+    if (rightNumeric) return 1;
+    return left < right ? -1 : left > right ? 1 : 0;
+}
+
+// Matches the shared desktopupdate.NewerVersion contract: full three-part
+// semantic versions, numeric prerelease comparison, build metadata ignored.
+// Rollback remains a separate release operation and is not an update.
+export function validReleaseVersion(version: unknown): version is string {
+    return parseReleaseVersion(version) !== undefined;
+}
+
+export function isNewerReleaseVersion(next: unknown, previous: unknown): boolean {
+    if (!validReleaseVersion(next) || !validReleaseVersion(previous)) return false;
+    const left = parseReleaseVersion(next);
+    const right = parseReleaseVersion(previous);
+    if (!left || !right) return false;
+    for (let index = 0; index < 3; index++) {
+        const comparison = compareDecimal(left.core[index] ?? "", right.core[index] ?? "");
+        if (comparison !== 0) return comparison > 0;
+    }
+    if (left.prerelease.length === 0 || right.prerelease.length === 0) {
+        return left.prerelease.length === 0 && right.prerelease.length > 0;
+    }
+    const shared = Math.min(left.prerelease.length, right.prerelease.length);
+    for (let index = 0; index < shared; index++) {
+        const comparison = comparePrereleaseIdentifier(left.prerelease[index] ?? "", right.prerelease[index] ?? "");
+        if (comparison !== 0) return comparison > 0;
+    }
+    return left.prerelease.length > right.prerelease.length;
+}
 type ApplyState =
     | { phase: "idle" }
     | { phase: "failed"; completion?: Promise<void> }
@@ -47,6 +100,11 @@ export function validateUpdateBinding(info: unknown, config: UpdateTarget): { ok
 export function verifyDownloadedUpdate(info: unknown, config: UpdateTarget): UpdateVerification {
     const candidate = info as { version?: unknown; sha512?: unknown; downloadedFile?: unknown } | null;
     if (!candidate || typeof candidate.version !== "string" || !candidate.version.trim()) return { ok: false, reason: "successor version is missing" };
+    const version = candidate.version.trim();
+    if (!validReleaseVersion(version)) return { ok: false, reason: "invalid successor version" };
+    if (config.fromVersion !== undefined && !isNewerReleaseVersion(version, config.fromVersion)) {
+        return { ok: false, reason: "successor version must be newer than the installed version" };
+    }
     if (typeof candidate.sha512 !== "string" || !candidate.sha512.trim()) return { ok: false, reason: "successor artifact digest is missing" };
     const binding = validateUpdateBinding(info, config);
     if (!binding.ok) return { ok: false, reason: binding.reason ?? "update binding mismatch" };
@@ -56,7 +114,7 @@ export function verifyDownloadedUpdate(info: unknown, config: UpdateTarget): Upd
     }
     return { ok: true, update: {
         ...(trial !== undefined && { trialId: Number(trial) }),
-        version: candidate.version,
+        version,
         artifactRef: `sha512:${candidate.sha512.trim()}`,
         ...(typeof candidate.downloadedFile === "string" ? { downloadedFile: candidate.downloadedFile } : {}),
     } };

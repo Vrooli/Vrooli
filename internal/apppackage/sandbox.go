@@ -7,7 +7,9 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -159,10 +161,40 @@ func sessionID() string {
 
 func opaqueDigest(s string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s))) }
 
-// Sandbox command line has no guest standard I/O. The probe must return the
-// fresh nonzero challenge for this one run. A launcher reporting only its
-// own success, or a prior session's receipt, cannot qualify the package.
+// The process status belongs to wsb.exe. Only its --raw response reports the
+// guest exit code. Neither status nor guest output is a substitute for the other.
 type sandboxRun func(context.Context, ...string) (code int, out string, err error)
+
+// Drain the process pipe even after the limit. Never accept a valid-looking
+// prefix if a subsequent write would have taken the result over the bound.
+type limitedBuffer struct {
+	builder  strings.Builder
+	limit    int
+	overflow bool
+}
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	if b.overflow || len(p) > b.limit-b.builder.Len() {
+		b.overflow = true
+		return len(p), nil
+	}
+	return b.builder.Write(p)
+}
+
+// Accept the single integer field exactly once. An ordinary struct decoder
+// would also accept repeated or case-folded fields and null as a zero value.
+var sandboxExit = regexp.MustCompile(`^[ \t\r\n]*\{[ \t\r\n]*"ExitCode"[ \t\r\n]*:[ \t\r\n]*(0|[1-9][0-9]{0,9})[ \t\r\n]*\}[ \t\r\n]*$`)
+
+func sandboxGuestStatus(raw string) (int, error) {
+	if len(raw) <= 256 {
+		if fields := sandboxExit.FindStringSubmatch(raw); fields != nil {
+			if status, err := strconv.ParseUint(fields[1], 10, 31); err == nil {
+				return int(status), nil
+			}
+		}
+	}
+	return -1, errors.New("Windows Sandbox did not report a valid guest exit code")
+}
 
 // The CLI can return a bare session ID or label it in a localized message.
 // An identifier embedded in a longer value never names this session.
@@ -211,8 +243,11 @@ func runSandbox(ctx context.Context, run sandboxRun, id, configuration string, c
 		result = errors.Join(result, <-connected)
 	}()
 	execGuest := func(ctx context.Context, cmd string) (int, error) {
-		rc, _, err := run(ctx, "exec", "--id", id, "--command", cmd, "--run-as", "ExistingLogin", "--working-directory", guestInput)
-		return rc, err
+		rc, raw, err := run(ctx, "exec", "--id", id, "--command", cmd, "--run-as", "ExistingLogin", "--working-directory", guestInput, "--raw")
+		if err != nil || rc != 0 {
+			return -1, errors.New("Windows Sandbox could not execute the guest command")
+		}
+		return sandboxGuestStatus(raw)
 	}
 	ready, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
@@ -234,7 +269,10 @@ func runSandbox(ctx context.Context, run sandboxRun, id, configuration string, c
 		}
 	}
 	code, err = execGuest(ctx, guestInput+`\`+guestProgram)
-	if err != nil || code != challenge {
+	if err != nil {
+		return err
+	}
+	if code != challenge {
 		label, known := guestExitLabel(code)
 		if !known {
 			label = "unrecognized guest probe status"

@@ -170,3 +170,139 @@ func TestVerifyMapsRemovalCompatibilityChecksAndDependencies(t *testing.T) {
 func publicTarget(os, arch string) publicbundle.Target {
 	return publicbundle.Target{OS: os, Arch: arch}
 }
+
+func TestLocalDriverMapsUpgradeAndRollbackBindings(t *testing.T) {
+	home := t.TempDir()
+	profile, _ := setupcontract.Resolve("development")
+	upgradeDigest := strings.Repeat("7", 64)
+	rollbackDigest := strings.Repeat("8", 64)
+	driver := &LocalDriver{
+		Home: home, Release: []Source{{ID: "signed", ReleaseURL: "https://example.test/releases"}},
+		Anchor: func() []byte { return []byte("compiled-anchor") },
+	}
+	from := releaseinstall.FullSetupRelease{Version: "v1.2.3", Revision: strings.Repeat("a", 40), Channel: "release", ManifestSHA256: strings.Repeat("c", 64)}
+	to := releaseinstall.FullSetupRelease{Version: "v1.2.4", Revision: strings.Repeat("b", 40), Channel: "release", ManifestSHA256: strings.Repeat("d", 64)}
+	driver.ReviewUpgradeFn = func(_ context.Context, request releaseinstall.FullSetupRequest) (releaseinstall.FullSetupTransitionPlan, error) {
+		if request.Source.ReleaseURL != "https://example.test/releases/v1.2.4" || request.Home != home || request.Profile != "development" || request.Version != "v1.2.4" {
+			t.Fatalf("upgrade review request = %+v", request)
+		}
+		return releaseinstall.FullSetupTransitionPlan{
+			SchemaVersion: 1, Operation: "full_setup_upgrade", Supported: true, State: "fresh",
+			From: from, Release: to, Target: publicTarget("linux", "amd64"), Account: "person", Profile: profile,
+			Location:           releaseinstall.FullSetupLocation{SourceID: "signed", ReleaseURL: "https://example.test/releases/v1.2.4", InstallDir: "/home/person/.vrooli/bin", SourceDir: "/home/person/.vrooli/source"},
+			Selection:          releaseinstall.FullSetupSelection{Profile: "development", Environment: "development", InstallSource: true, InstallNodeBundle: true, ResourceArtifacts: true, RunSetup: true, BootstrapTools: []string{"git", "go", "node", "pnpm"}},
+			CurrentGeneration:  releaseinstall.FullSetupGenerationRef{ManifestSHA256: from.ManifestSHA256, Version: "v1.2.3", Profile: "development", SourceTreeDigest: strings.Repeat("1", 64), Bytes: 100},
+			RetainedGeneration: releaseinstall.FullSetupGenerationRef{ManifestSHA256: to.ManifestSHA256, Version: "v1.2.4", Profile: "development", SourceTreeDigest: strings.Repeat("2", 64), Bytes: 200},
+			Blockers:           []releaseinstall.FullSetupBlocker{{Code: "active-service", Detail: "stop the service first", Owner: "managedhost", Recoverable: true}},
+			ReviewSHA256:       upgradeDigest,
+		}, nil
+	}
+	var upgradeConfirmCalls int
+	driver.ConfirmUpgradeFn = func(_ context.Context, request releaseinstall.FullSetupRequest, digest string) (releaseinstall.FullSetupTransitionOutcome, error) {
+		upgradeConfirmCalls++
+		if digest != upgradeDigest || request.Source.ReleaseURL != "https://example.test/releases/v1.2.4" || request.Home != home {
+			t.Fatalf("upgrade confirm request = %+v digest %q", request, digest)
+		}
+		outcome := releaseinstall.FullSetupTransitionOutcome{
+			Plan: releaseinstall.FullSetupTransitionPlan{
+				SchemaVersion: 1, Operation: "full_setup_upgrade", Supported: true, Profile: profile,
+				From: from, Release: to, Account: "person", ReviewSHA256: upgradeDigest,
+				CurrentGeneration:  releaseinstall.FullSetupGenerationRef{ManifestSHA256: from.ManifestSHA256, Version: "v1.2.3"},
+				RetainedGeneration: releaseinstall.FullSetupGenerationRef{ManifestSHA256: to.ManifestSHA256, Version: "v1.2.4"},
+			},
+			Result:      releaseinstall.Result{InstallDir: "/home/person/.vrooli/bin", BinaryPath: "/home/person/.vrooli/bin/vrooli", SourceRoot: "/home/person/.vrooli/source", ReceiptPath: "/home/person/.vrooli/release.json"},
+			ReceiptPath: "/home/person/.vrooli/release.json",
+		}
+		if upgradeConfirmCalls == 1 {
+			outcome.Verification = releaseinstall.FullSetupReadiness{SchemaVersion: 1, State: "installed", FullHost: false, Ready: false, MissingDependencies: []string{"go"}, Message: "required tools are still missing: go"}
+			outcome.Message = "The upgraded full setup did not verify ready. Review rollback to the retained verified generation."
+			return outcome, errors.New("upgraded full setup not ready")
+		}
+		outcome.Verification = releaseinstall.FullSetupReadiness{SchemaVersion: 1, State: "ready", FullHost: true, Ready: true}
+		outcome.Complete = true
+		outcome.Message = "Upgraded the verified full local Vrooli host to the reviewed signed release and retained its previous known-good generation."
+		return outcome, nil
+	}
+	service := &Service{Driver: driver, Authorize: func(context.Context) error { return nil }}
+	upgrade, err := service.ReviewUpgrade(t.Context(), Request{SourceID: "signed", Version: "v1.2.4", Profile: "development", RunSetup: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if upgrade.Operation != "full_setup_upgrade" || upgrade.From.Version != "v1.2.3" || upgrade.Release.Version != "v1.2.4" || upgrade.Profile != "development" || !upgrade.Selection.InstallSource || len(upgrade.Selection.BootstrapTools) != 4 {
+		t.Fatalf("upgrade plan mapping = %+v", upgrade)
+	}
+	if upgrade.CurrentGeneration.Version != "v1.2.3" || upgrade.RetainedGeneration.Version != "v1.2.4" || upgrade.CurrentGeneration.SourceTreeDigest == "" || len(upgrade.Blockers) != 1 || upgrade.Blockers[0].Code != "active-service" {
+		t.Fatalf("upgrade generations/blockers = %+v / %+v", upgrade.CurrentGeneration, upgrade.Blockers)
+	}
+	partial, err := service.ConfirmUpgrade(t.Context(), ConfirmRequest{Request: Request{SourceID: "signed", Version: "v1.2.4", Profile: "development", RunSetup: true}, ReviewSHA256: upgradeDigest})
+	if err != nil || partial.Complete || partial.Verification.Ready || len(partial.Verification.MissingDependencies) != 1 || partial.Message == "" {
+		t.Fatalf("partial upgrade = %+v, %v", partial, err)
+	}
+	complete, err := service.ConfirmUpgrade(t.Context(), ConfirmRequest{Request: Request{SourceID: "signed", Version: "v1.2.4", Profile: "development", RunSetup: true}, ReviewSHA256: upgradeDigest})
+	if err != nil || !complete.Complete || !complete.Verification.FullHost || complete.Result.Release.Version != "v1.2.4" || upgradeConfirmCalls != 2 {
+		t.Fatalf("complete upgrade = %+v, %v, calls %d", complete, err, upgradeConfirmCalls)
+	}
+
+	var rollbackReviewCalls, rollbackConfirmCalls int
+	driver.ReviewRollbackFn = func(_ context.Context, gotHome string) (releaseinstall.FullSetupTransitionPlan, error) {
+		rollbackReviewCalls++
+		if gotHome != home {
+			t.Fatalf("rollback review home = %q", gotHome)
+		}
+		return releaseinstall.FullSetupTransitionPlan{
+			SchemaVersion: 1, Operation: "full_setup_rollback", Supported: true, State: "fresh",
+			From: to, Release: from, Target: publicTarget("linux", "amd64"), Account: "person", Profile: profile,
+			CurrentGeneration:  releaseinstall.FullSetupGenerationRef{ManifestSHA256: to.ManifestSHA256, Version: "v1.2.4"},
+			RetainedGeneration: releaseinstall.FullSetupGenerationRef{ManifestSHA256: from.ManifestSHA256, Version: "v1.2.3"},
+			ReviewSHA256:       rollbackDigest,
+		}, nil
+	}
+	driver.ConfirmRollbackFn = func(_ context.Context, gotHome, digest string) (releaseinstall.FullSetupTransitionOutcome, error) {
+		rollbackConfirmCalls++
+		if gotHome != home || digest != rollbackDigest {
+			t.Fatalf("rollback confirm home=%q digest=%q", gotHome, digest)
+		}
+		return releaseinstall.FullSetupTransitionOutcome{
+			Plan: releaseinstall.FullSetupTransitionPlan{
+				SchemaVersion: 1, Operation: "full_setup_rollback", Supported: true, Profile: profile,
+				From: to, Release: from, Account: "person", ReviewSHA256: rollbackDigest,
+				CurrentGeneration:  releaseinstall.FullSetupGenerationRef{ManifestSHA256: to.ManifestSHA256, Version: "v1.2.4"},
+				RetainedGeneration: releaseinstall.FullSetupGenerationRef{ManifestSHA256: from.ManifestSHA256, Version: "v1.2.3"},
+			},
+			Result:       releaseinstall.Result{InstallDir: "/home/person/.vrooli/bin", BinaryPath: "/home/person/.vrooli/bin/vrooli", SourceRoot: "/home/person/.vrooli/source", ReceiptPath: "/home/person/.vrooli/release.json"},
+			ReceiptPath:  "/home/person/.vrooli/release.json",
+			Verification: releaseinstall.FullSetupReadiness{SchemaVersion: 1, State: "ready", FullHost: true, Ready: true},
+			Complete:     true,
+			Message:      "Restored the retained verified full local Vrooli host from the reviewed signed generation.",
+		}, nil
+	}
+	rollback, err := service.ReviewRollback(t.Context())
+	if err != nil || rollback.Operation != "full_setup_rollback" || rollback.Release.Version != "v1.2.3" || rollback.ReviewSHA256 != rollbackDigest || rollbackReviewCalls != 1 {
+		t.Fatalf("rollback review = %+v, %v", rollback, err)
+	}
+	restored, err := service.ConfirmRollback(t.Context(), TransitionConfirmRequest{ReviewSHA256: rollbackDigest})
+	if err != nil || !restored.Complete || !restored.Verification.FullHost || restored.Result.Release.Version != "v1.2.3" || rollbackConfirmCalls != 1 {
+		t.Fatalf("rollback confirm = %+v, %v", restored, err)
+	}
+}
+
+func TestLocalDriverInspectIncludesRecoveryStatusWithoutChangingReadiness(t *testing.T) {
+	home := t.TempDir()
+	driver := &LocalDriver{
+		Home: home, Release: []Source{{ID: "signed", ReleaseURL: "https://example.test/releases"}},
+		Anchor: func() []byte { return []byte("compiled-anchor") },
+	}
+	driver.VerifyFn = func(context.Context, string) (releaseinstall.FullSetupReadiness, error) {
+		return releaseinstall.FullSetupReadiness{SchemaVersion: 1, State: "partial", Message: "The installation is incomplete."}, nil
+	}
+	inspection, err := driver.Inspect(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if inspection.Readiness.State != "partial" || inspection.Readiness.Message == "" {
+		t.Fatalf("readiness = %+v", inspection.Readiness)
+	}
+	if inspection.Recovery.State != RecoveryStateNone || inspection.Recovery.Pending || inspection.Recovery.RollbackAvailable || inspection.Recovery.Problem != "" {
+		t.Fatalf("absent recovery = %+v", inspection.Recovery)
+	}
+}

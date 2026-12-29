@@ -13,6 +13,10 @@ export interface FakeGitSourceOptions {
   gitSourceInspection?: MessageInitShape<typeof GitSourceInspectionSchema>;
   /** The build result returned by ExecuteGitSource. Defaults to a verified signed package. */
   gitSourceResult?: MessageInitShape<typeof ExecuteGitSourceResponseSchema>;
+  /** The verified result after a successful bind. */
+  gitSourceBoundResult?: MessageInitShape<typeof ExecuteGitSourceResponseSchema>;
+  /** Called when the verify-release bind request reaches the server stub. */
+  gitSourceOnBind?: () => void;
   /** Any source inspection is refused with this sentence. */
   gitSourceRefusal?: string;
 }
@@ -96,6 +100,7 @@ export class FakeGitSource {
         });
       },
       bindGitSource: ({ reviewHandle, entrySignedJson, componentArchiveBase64, startupJson }) => {
+        this.options.gitSourceOnBind?.();
         if (reviewHandle !== REVIEW) throw new ConnectError("That source review is not one we made.", Code.InvalidArgument);
         if (!entrySignedJson.trim() || !componentArchiveBase64.trim()) throw new ConnectError("Choose a signed entry and archive to bind.", Code.InvalidArgument);
         const override = this.options.gitSourceResult as Record<string, unknown> | undefined;
@@ -105,6 +110,14 @@ export class FakeGitSource {
         if (!desktop && startup) throw new ConnectError("Startup proof applies only to a desktop build.", Code.InvalidArgument);
         if (desktop && (!startup || !startup.startsWith("{"))) {
           throw new ConnectError("Choose the matching startup proof from the reviewed release files.", Code.InvalidArgument);
+        }
+        const bound = this.options.gitSourceBoundResult as Record<string, unknown> | undefined;
+        if (bound) {
+          const artifact = bound.artifact as Record<string, unknown> | undefined;
+          return create(ExecuteGitSourceResponseSchema, {
+            ...result, ...bound,
+            artifact: artifact ? { ...result.artifact, ...artifact } : result.artifact,
+          });
         }
         if (desktop) {
           const artifact = override?.artifact as Record<string, unknown> | undefined;

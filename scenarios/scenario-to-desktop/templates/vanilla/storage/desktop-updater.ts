@@ -5,7 +5,8 @@ import { randomUUID } from "node:crypto";
 import { app, dialog, type BrowserWindow, type MessageBoxOptions } from "electron";
 import type { TelemetryLevel } from "../telemetry/types";
 import {
-    createUpdateApplyTransition, validateUpdateBinding, type UpdateTarget, type VerifiedUpdate,
+    createUpdateApplyTransition, isNewerReleaseVersion, validReleaseVersion, validateUpdateBinding,
+    type UpdateTarget, type VerifiedUpdate,
 } from "./update-apply";
 import { installVerifiedAppImage } from "./appimage-install";
 import {
@@ -84,7 +85,7 @@ export function createDesktopUpdater({
     const { APP_ID: applicationId, APP_VERSION: fromVersion } = appConfig;
     const { CHANNEL: channel, PROVIDER: provider } = updateConfig;
     const target = { applicationId, channel, platform: process.platform, arch: process.arch };
-    const bindingTarget: UpdateTarget = { ...target, serverURL: updateConfig.SERVER_URL };
+    const bindingTarget: UpdateTarget = { ...target, serverURL: updateConfig.SERVER_URL, fromVersion };
     // Windows needs a signed payload inventory and a native recovery trial
     // before electron-updater may even download a replacement.
     const windowsUpdateHeld = process.platform === "win32";
@@ -215,7 +216,10 @@ export function createDesktopUpdater({
 
     function validateOffer(info: unknown, version: string | undefined): { ok: true } | { ok: false; reason: string } {
         if (!version) return { ok: false, reason: "successor version is missing" };
-        if (version === fromVersion) return { ok: false, reason: "invalid successor version" };
+        if (!validReleaseVersion(version)) return { ok: false, reason: "invalid successor version" };
+        if (!isNewerReleaseVersion(version, fromVersion)) {
+            return { ok: false, reason: "successor version must be newer than the installed version" };
+        }
         const binding = validateUpdateBinding(info, bindingTarget);
         if (!binding.ok) return { ok: false, reason: binding.reason ?? "update binding mismatch" };
         return { ok: true };

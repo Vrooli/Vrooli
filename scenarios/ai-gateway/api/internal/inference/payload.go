@@ -14,6 +14,28 @@ var (
 	codeFencePattern  = regexp.MustCompile("(?s)```[a-zA-Z0-9_-]*[ \\t]*\\r?\\n?(.*?)```")
 )
 
+// localModelEndTokens are exact end-of-generation framing tokens emitted by
+// local model renderers. They are stripped once at this normalization boundary,
+// before schema validation; start, channel, role and media tokens are not
+// accepted because they indicate malformed or incomplete serialization.
+var localModelEndTokens = []string{
+	"<end_of_turn>", "</s>", "<eos>", "<|im_end|>", "<|eot_id|>", "<|eom_id|>",
+	"<|end_of_text|>", "<|endoftext|>",
+}
+
+// trimLocalModelEndToken removes one exact terminal end token from raw. A
+// second token or any other suffix is left for schemagate.ValidateJSON to
+// reject.
+func trimLocalModelEndToken(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	for _, token := range localModelEndTokens {
+		if strings.HasSuffix(trimmed, token) {
+			return strings.TrimSpace(strings.TrimSuffix(trimmed, token))
+		}
+	}
+	return trimmed
+}
+
 // ExtractJSONValue recovers the single JSON value a provider was asked to
 // return from output that may also carry reasoning blocks, Markdown fences, or
 // surrounding prose.
@@ -23,7 +45,7 @@ var (
 // authority on whether a response succeeds. Refusing to strip a fence would
 // only convert a recoverable formatting habit into a hard failure.
 func ExtractJSONValue(raw string) string {
-	candidate := strings.TrimSpace(thinkBlockPattern.ReplaceAllString(raw, ""))
+	candidate := strings.TrimSpace(thinkBlockPattern.ReplaceAllString(trimLocalModelEndToken(raw), ""))
 	if isJSONValue(candidate) {
 		return candidate
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/xml"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -40,8 +41,31 @@ func TestWindowsSandboxHasOneUnambiguousReadOnlyInput(t *testing.T) {
 	}
 }
 
+func TestWindowsSandboxRawResponse(t *testing.T) {
+	for raw, want := range map[string]int{
+		`{"ExitCode":0}`: 0, `{"ExitCode":2}`: 2, "  { \"ExitCode\" : 23457 }\r\n": 23457,
+	} {
+		if got, err := sandboxGuestStatus(raw); err != nil || got != want {
+			t.Fatalf("got %v, %v for %q", got, err, raw)
+		}
+	}
+	for _, raw := range []string{"", "0", "{}", `{"exitcode":0}`, `{"ExitCode":null}`, `{"ExitCode":"0"}`,
+		`{"ExitCode":0.0}`, `{"ExitCode":00}`, `{"ExitCode":-1}`, `{"ExitCode":4294967296}`, `{"ExitCode":2,"ExitCode":0}`,
+		`{"ExitCode":0,"unknown":1}`, `{"ExitCode":0}{}`, `{"ExitCode":0}` + strings.Repeat(" ", 256)} {
+		if _, err := sandboxGuestStatus(raw); err == nil {
+			t.Fatalf("accepted malformed launcher response: %q", raw)
+		}
+	}
+	out := limitedBuffer{limit: 14}
+	for i, chunk := range []string{`{"ExitCode":0}`, "more", "after"} {
+		if n, err := out.Write([]byte(chunk)); err != nil || n != len(chunk) || out.overflow != (i > 0) || out.builder.Len() > out.limit {
+			t.Fatal("launcher output must be drained and bounded")
+		}
+	}
+}
+
 func TestWindowsSandboxNeedsFreshProbeTargetAndCleanup(t *testing.T) {
-	for _, failure := range []string{"", "start", "wrong-id", "longer-id", "connect", "launcher-only", "wrong-probe", "cancelled", "cleanup"} {
+	for _, failure := range []string{"", "start", "wrong-id", "longer-id", "connect", "launcher-only", "launcher-challenge", "launcher-failure", "guest-zero", "wrong-probe", "cancelled", "cleanup"} {
 		t.Run(failure, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
@@ -78,25 +102,32 @@ func TestWindowsSandboxNeedsFreshProbeTargetAndCleanup(t *testing.T) {
 					}
 					return 0, "", nil
 				case "exec":
-					if !slices.Contains(args, "ExistingLogin") {
+					if !slices.Contains(args, "ExistingLogin") || !slices.Contains(args, "--raw") {
 						t.Fatal(args)
 					}
 					if slices.Contains(args, `C:\Windows\System32\whoami.exe`) {
-						return 0, "", nil
+						return 0, `{"ExitCode":0}`, nil
 					}
 					if !slices.Contains(args, guestInput+`\`+guestProgram) {
 						t.Fatal(args)
 					}
 					probes++
+					response := fmt.Sprintf(`{"ExitCode":%d}`, challenge)
 					switch failure {
 					case "launcher-only":
 						return 0, "", nil
+					case "launcher-challenge":
+						return challenge, "", nil
+					case "launcher-failure":
+						return 1, response, nil
+					case "guest-zero":
+						return 0, `{"ExitCode":0}`, nil
 					case "wrong-probe":
-						return challenge + 1, "", nil
+						return 0, fmt.Sprintf(`{"ExitCode":%d}`, challenge+1), nil
 					case "cancelled":
 						cancel()
 					}
-					return challenge, "", nil
+					return 0, response, nil
 				}
 				t.Fatal(args)
 				return -1, "", nil
@@ -130,8 +161,9 @@ func TestWindowsSandboxOwnsAndReapsWindowConnection(t *testing.T) {
 				return -1, "", ctx.Err()
 			}
 			if slices.Contains(args, guestInput+`\`+guestProgram) {
-				return 0x5001, "", nil
+				return 0, `{"ExitCode":20481}`, nil
 			}
+			return 0, `{"ExitCode":0}`, nil
 		case "stop":
 			select {
 			case <-exited:
@@ -210,9 +242,9 @@ func TestWindowsSandboxReportsStableGuestFailureLabel(t *testing.T) {
 			return 0, "", nil
 		case "exec":
 			if slices.Contains(args, `C:\Windows\System32\whoami.exe`) {
-				return 0, "", nil
+				return 0, `{"ExitCode":0}`, nil
 			}
-			return guestExitContainment, "raw guest output must not leak", nil
+			return 0, `{"ExitCode":31}`, nil
 		}
 		t.Fatal(args)
 		return -1, "", nil

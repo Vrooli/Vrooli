@@ -41,23 +41,6 @@ func collectWindowsReleaseWorkerFacts(ctx context.Context, cli string) (hostreq.
 	}, nil
 }
 
-type limitedBuffer struct {
-	builder strings.Builder
-	limit   int
-}
-
-func (b *limitedBuffer) Write(p []byte) (int, error) {
-	remaining := b.limit - b.builder.Len()
-	if remaining <= 0 {
-		return len(p), nil
-	}
-	if len(p) > remaining {
-		p = p[:remaining]
-	}
-	b.builder.Write(p)
-	return len(p), nil
-}
-
 func queryWindowsSandboxFeature(ctx context.Context) (hostreq.WindowsSandboxFeatureState, string) {
 	system, err := windows.GetSystemDirectory()
 	if err != nil {
@@ -81,6 +64,9 @@ func queryWindowsSandboxFeature(ctx context.Context) (hostreq.WindowsSandboxFeat
 	err = cmd.Run()
 	if ctx.Err() != nil {
 		return hostreq.WindowsSandboxFeatureUnknown, "the read-only DISM feature query was cancelled; feature state is unknown"
+	}
+	if out.overflow {
+		return hostreq.WindowsSandboxFeatureUnknown, "the read-only DISM feature response exceeded its limit; feature state is unknown"
 	}
 	if err == nil {
 		return parseWindowsSandboxFeatureQuery(0, out.builder.String())

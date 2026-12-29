@@ -20,8 +20,11 @@ describe("the Git source flow", () => {
     const build = screen.getByRole("button", { name: "Build reviewed source" });
     await waitFor(() => { expect(build).toBeEnabled(); });
     await user.click(build);
-    expect(await screen.findByRole("heading", { name: "Source build result" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Signed and ready to review" })).toBeInTheDocument();
+    expect(screen.getByText("Review the installation to see what will change before anything is added.")).toBeInTheDocument();
+    expect(screen.getByText("Release details")).toBeInTheDocument();
     expect(screen.getByText("artifact_verified")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "artifact_verified" })).toBeNull();
     const review = screen.getByRole("button", { name: "Review installation" });
     await waitFor(() => { expect(review).toBeEnabled(); });
     await user.click(review);
@@ -87,8 +90,12 @@ describe("the Git source flow", () => {
     await user.click(screen.getByRole("button", { name: "Review source" }));
     await screen.findByRole("heading", { name: "Source review" });
     await user.click(screen.getByRole("button", { name: "Build reviewed source" }));
-    expect(await screen.findByText(/not signed and verified/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Waiting for signed release files" })).toBeInTheDocument();
+    expect(screen.getByText("If the release owner signed this exact build, add the matching release files below.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "staged_needs_release_signing" })).toBeNull();
+    expect(screen.getByText("staged_needs_release_signing")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Review installation" })).toBeNull();
+    await user.click(screen.getByText("Add signed release files"));
     expect(screen.queryByLabelText("Startup proof")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Check another source" }));
     expect(await screen.findByRole("button", { name: "Review source" })).toBeInTheDocument();
@@ -158,19 +165,74 @@ describe("the Git source flow", () => {
     expect(screen.getByText("Use the app's folder name in your repository.")).toBeInTheDocument();
   });
 
-  it("requires and sends the matching startup proof when binding a desktop candidate", async () => {
+  const entryFile = (name = "entry.signed.json") => new File(['{"entry":true}'], name, { type: "application/json" });
+  const archiveFile = (name = "component.tar.gz") => new File([new Uint8Array([31, 139, 8])], name, { type: "application/gzip" });
+  const startupFile = (name = "started.json") => new File([JSON.stringify({ sha256: "e".repeat(64), started: true })], name, { type: "application/json" });
+  const desktopCandidate = {
+    status: "candidate_validated",
+    packageHandle: "",
+    outstanding: ["native_startup_proof", "release_signing"],
+    artifact: {
+      kind: "unsigned-app-package",
+      name: "component.tar.gz",
+      entryName: "entry.json",
+      signed: false,
+      startupProof: false,
+    },
+    guidance: "The desktop candidate was built, but it is not verified and signed yet. Nothing can be installed until the release owner binds a matching signed release and startup proof.",
+  };
+  const desktopInspection = {
+    buildTarget: "desktop",
+    platform: "linux",
+    os: "linux",
+    arch: "amd64",
+    requiresStartupProof: true,
+  };
+
+  it("accepts all desktop release files at once, never auto-submits, and keeps review separate", async () => {
+    let binds = 0;
+    const { user, container } = renderAt("/apps/git", {
+      gitSourceInspection: desktopInspection,
+      gitSourceResult: desktopCandidate,
+      gitSourceOnBind: () => { binds += 1; },
+    });
+    await fillBasics(user);
+    await user.click(await screen.findByRole("radio", { name: "Desktop app" }));
+    await user.click(screen.getByRole("button", { name: "Review source" }));
+    expect(await screen.findByRole("heading", { name: "Source review" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Build reviewed source" }));
+    expect(await screen.findByRole("heading", { name: "Waiting for signed release files" })).toBeInTheDocument();
+    expect(screen.getByText("If the release owner signed this exact build, add the matching release files and desktop startup proof below.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Review installation" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "candidate_validated" })).toBeNull();
+    expect(screen.getByText("candidate_validated")).toBeInTheDocument();
+    await user.click(screen.getByText("Add signed release files"));
+    const batch = screen.getByLabelText("Release files");
+    expect(batch).toHaveAttribute("multiple");
+    const verify = screen.getByRole("button", { name: "Verify release files" });
+    expect(verify).toBeDisabled();
+    await user.upload(batch, [entryFile(), archiveFile(), startupFile()]);
+    expect(screen.getByText("Release files are ready to verify.")).toBeInTheDocument();
+    await waitFor(() => { expect(verify).toBeEnabled(); });
+    await expectNoA11yViolations(container);
+    expect(binds).toBe(0);
+    expect(window.location.search).not.toMatch(/review=/);
+    await user.click(verify);
+    expect(binds).toBe(1);
+    const review = await screen.findByRole("button", { name: "Review installation" });
+    await waitFor(() => { expect(review).toBeEnabled(); });
+    expect(window.location.search).not.toMatch(/review=/);
+    await user.click(review);
+    expect(await screen.findByText("Paint Box moves in.")).toBeInTheDocument();
+  });
+
+  it("accepts an ordinary package release with two files and no desktop proof field", async () => {
+    let binds = 0;
     const { user } = renderAt("/apps/git", {
-      gitSourceInspection: {
-        buildTarget: "desktop",
-        platform: "linux",
-        os: "linux",
-        arch: "amd64",
-        requiresStartupProof: true,
-      },
       gitSourceResult: {
-        status: "candidate_validated",
+        status: "staged_needs_release_signing",
         packageHandle: "",
-        outstanding: ["native_startup_proof", "release_signing"],
+        outstanding: ["release_signing"],
         artifact: {
           kind: "unsigned-app-package",
           name: "component.tar.gz",
@@ -178,27 +240,127 @@ describe("the Git source flow", () => {
           signed: false,
           startupProof: false,
         },
-        guidance: "The desktop candidate was built, but it is not verified and signed yet. Nothing can be installed until the release owner binds a matching signed release and startup proof.",
+        guidance: "The package was built, but it is not signed yet. Nothing can be installed until the release signing owner is available.",
       },
+      gitSourceBoundResult: {
+        status: "artifact_verified",
+        packageHandle: "gitpkg-test",
+        outstanding: [],
+        artifact: {
+          kind: "signed-app-package",
+          name: "component.tar.gz",
+          entryName: "entry.signed.json",
+          signed: true,
+          startupProof: false,
+        },
+      },
+      gitSourceOnBind: () => { binds += 1; },
+    });
+    await fillBasics(user);
+    await user.click(screen.getByRole("button", { name: "Review source" }));
+    expect(await screen.findByRole("heading", { name: "Source review" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Build reviewed source" }));
+    expect(await screen.findByRole("heading", { name: "Waiting for signed release files" })).toBeInTheDocument();
+    await user.click(screen.getByText("Add signed release files"));
+    expect(screen.queryByLabelText("Startup proof")).toBeNull();
+    expect(screen.getByText("Choose entry.signed.json and component.tar.gz together from the release files.")).toBeInTheDocument();
+    const batch = screen.getByLabelText("Release files");
+    await user.upload(batch, [entryFile(), archiveFile(), startupFile()]);
+    expect(await screen.findByRole("alert")).toHaveTextContent("These files are not part of this release: started.json.");
+    const verify = screen.getByRole("button", { name: "Verify release files" });
+    expect(verify).toBeDisabled();
+    expect(binds).toBe(0);
+    await user.upload(batch, [entryFile(), archiveFile()]);
+    await waitFor(() => { expect(verify).toBeEnabled(); });
+    await user.click(verify);
+    expect(binds).toBe(1);
+    expect(await screen.findByRole("heading", { name: "Signed and ready to review" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Review installation" })).toBeEnabled();
+  });
+
+  it("refuses missing, extra and duplicate release files locally before uploading", async () => {
+    let binds = 0;
+    const { user } = renderAt("/apps/git", {
+      gitSourceInspection: desktopInspection,
+      gitSourceResult: desktopCandidate,
+      gitSourceOnBind: () => { binds += 1; },
     });
     await fillBasics(user);
     await user.click(await screen.findByRole("radio", { name: "Desktop app" }));
     await user.click(screen.getByRole("button", { name: "Review source" }));
     expect(await screen.findByRole("heading", { name: "Source review" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Build reviewed source" }));
-    expect(await screen.findByText(/not signed and verified/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Review installation" })).toBeNull();
-    await user.click(screen.getByText("Already have signed release files?"));
-    expect(screen.getByText("Desktop releases include a startup proof file. Choose the matching one from the same release files.")).toBeInTheDocument();
-    const bind = screen.getByRole("button", { name: "Bind signed release" });
-    expect(bind).toBeDisabled();
-    await user.upload(screen.getByLabelText("Signed entry"), new File(['{"entry":true}'], "entry.signed.json", { type: "application/json" }));
-    await user.upload(screen.getByLabelText("Component archive"), new File([new Uint8Array([31, 139, 8])], "component.tar.gz", { type: "application/gzip" }));
-    expect(bind).toBeDisabled();
-    await user.upload(screen.getByLabelText("Startup proof"), new File([JSON.stringify({ sha256: "e".repeat(64), started: true })], "started.json", { type: "application/json" }));
-    await waitFor(() => { expect(bind).toBeEnabled(); });
-    await user.click(bind);
-    expect(await screen.findByRole("button", { name: "Review installation" })).toBeEnabled();
+    expect(await screen.findByRole("heading", { name: "Waiting for signed release files" })).toBeInTheDocument();
+    await user.click(screen.getByText("Add signed release files"));
+    const batch = screen.getByLabelText("Release files");
+    const verify = screen.getByRole("button", { name: "Verify release files" });
+    await user.upload(batch, [entryFile(), archiveFile()]);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Some release files are missing: started.json.");
+    expect(verify).toBeDisabled();
+    await user.upload(batch, [entryFile(), archiveFile(), startupFile(), new File(["notes"], "other.json", { type: "application/json" })]);
+    expect(await screen.findByRole("alert")).toHaveTextContent("These files are not part of this release: other.json.");
+    expect(verify).toBeDisabled();
+    await user.upload(batch, [entryFile(), entryFile(), archiveFile(), startupFile()]);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The same release file was chosen more than once: entry.signed.json.");
+    expect(verify).toBeDisabled();
+    expect(binds).toBe(0);
+  });
+
+  it("keeps renamed individual files separate from a batch choice and replaces it on selection", async () => {
+    let binds = 0;
+    const { user } = renderAt("/apps/git", {
+      gitSourceInspection: desktopInspection,
+      gitSourceResult: desktopCandidate,
+      gitSourceOnBind: () => { binds += 1; },
+    });
+    await fillBasics(user);
+    await user.click(await screen.findByRole("radio", { name: "Desktop app" }));
+    await user.click(screen.getByRole("button", { name: "Review source" }));
+    expect(await screen.findByRole("heading", { name: "Source review" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Build reviewed source" }));
+    expect(await screen.findByRole("heading", { name: "Waiting for signed release files" })).toBeInTheDocument();
+    await user.click(screen.getByText("Add signed release files"));
+    const verify = screen.getByRole("button", { name: "Verify release files" });
+    const batch = screen.getByLabelText("Release files");
+    await user.upload(batch, [entryFile(), archiveFile(), startupFile()]);
+    await waitFor(() => { expect(verify).toBeEnabled(); });
+    await user.click(screen.getByText("Files have other names?"));
+    await user.upload(screen.getByLabelText("Signed entry"), entryFile("renamed-entry.json"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Some release files are missing: component.tar.gz, started.json.");
+    expect(verify).toBeDisabled();
+    await user.upload(screen.getByLabelText("Component archive"), archiveFile("renamed-archive.tar.gz"));
+    await user.upload(screen.getByLabelText("Startup proof"), startupFile("renamed-started.json"));
+    await waitFor(() => { expect(verify).toBeEnabled(); });
+    expect(screen.getByText("Release files are ready to verify.")).toBeInTheDocument();
+    expect(binds).toBe(0);
+    await user.click(verify);
+    expect(binds).toBe(1);
+  });
+
+  it("clears chosen release files and review state for another source", async () => {
+    const { user } = renderAt("/apps/git", {
+      gitSourceInspection: desktopInspection,
+      gitSourceResult: desktopCandidate,
+    });
+    await fillBasics(user);
+    await user.click(await screen.findByRole("radio", { name: "Desktop app" }));
+    await user.click(screen.getByRole("button", { name: "Review source" }));
+    expect(await screen.findByRole("heading", { name: "Source review" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Build reviewed source" }));
+    expect(await screen.findByRole("heading", { name: "Waiting for signed release files" })).toBeInTheDocument();
+    await user.click(screen.getByText("Add signed release files"));
+    await user.upload(screen.getByLabelText("Release files"), [entryFile(), archiveFile(), startupFile()]);
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Verify release files" })).toBeEnabled(); });
+    await user.click(screen.getByRole("button", { name: "Check another source" }));
+    expect(await screen.findByRole("button", { name: "Review source" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Review source" }));
+    expect(await screen.findByRole("heading", { name: "Source review" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Build reviewed source" }));
+    expect(await screen.findByRole("heading", { name: "Waiting for signed release files" })).toBeInTheDocument();
+    await user.click(screen.getByText("Add signed release files"));
+    expect(screen.getByLabelText<HTMLInputElement>("Release files").files?.length ?? 0).toBe(0);
+    expect(screen.getByRole("button", { name: "Verify release files" })).toBeDisabled();
+    expect(screen.queryByText("Release files are ready to verify.")).toBeNull();
   });
 
   it("uses fitting segmented build choices and responsive desktop platform choices", async () => {

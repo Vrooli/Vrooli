@@ -20,10 +20,14 @@ type LocalDriver struct {
 
 	// Test seams keep every test on disposable fixtures. Production leaves
 	// these empty and uses the releaseinstall owner and compiled release anchor.
-	Anchor    func() []byte
-	ReviewFn  func(context.Context, releaseinstall.FullSetupRequest) (releaseinstall.FullSetupPlan, error)
-	ConfirmFn func(context.Context, releaseinstall.FullSetupRequest, string) (releaseinstall.FullSetupOutcome, error)
-	VerifyFn  func(context.Context, string) (releaseinstall.FullSetupReadiness, error)
+	Anchor            func() []byte
+	ReviewFn          func(context.Context, releaseinstall.FullSetupRequest) (releaseinstall.FullSetupPlan, error)
+	ConfirmFn         func(context.Context, releaseinstall.FullSetupRequest, string) (releaseinstall.FullSetupOutcome, error)
+	VerifyFn          func(context.Context, string) (releaseinstall.FullSetupReadiness, error)
+	ReviewUpgradeFn   func(context.Context, releaseinstall.FullSetupRequest) (releaseinstall.FullSetupTransitionPlan, error)
+	ConfirmUpgradeFn  func(context.Context, releaseinstall.FullSetupRequest, string) (releaseinstall.FullSetupTransitionOutcome, error)
+	ReviewRollbackFn  func(context.Context, string) (releaseinstall.FullSetupTransitionPlan, error)
+	ConfirmRollbackFn func(context.Context, string, string) (releaseinstall.FullSetupTransitionOutcome, error)
 }
 
 func (d *LocalDriver) platform() Target {
@@ -112,7 +116,12 @@ func (d *LocalDriver) Inspect(ctx context.Context) (Inspection, error) {
 	if err != nil {
 		return inspection, err
 	}
+	recovery, err := releaseinstall.InspectFullSetupRecoveryStatus(ctx, home)
+	if err != nil {
+		return inspection, err
+	}
 	inspection.Readiness = readinessFromRelease(readiness)
+	inspection.Recovery = recoveryFromRelease(recovery)
 	inspection.Detail = readiness.Message
 	return inspection, nil
 }
@@ -158,6 +167,156 @@ func (d *LocalDriver) Confirm(ctx context.Context, request Request, reviewSHA256
 		return Outcome{}, err
 	}
 	return outcomeFromRelease(outcome), nil
+}
+
+func (d *LocalDriver) ReviewUpgrade(ctx context.Context, request Request) (TransitionPlan, error) {
+	if _, err := d.anchor(); err != nil {
+		return TransitionPlan{}, err
+	}
+	prepared, err := d.request(request)
+	if err != nil {
+		return TransitionPlan{}, err
+	}
+	review := d.ReviewUpgradeFn
+	if review == nil {
+		review = releaseinstall.ReviewFullSetupUpgrade
+	}
+	plan, err := review(ctx, prepared)
+	if err != nil {
+		return TransitionPlan{}, err
+	}
+	return transitionPlanFromRelease(plan), nil
+}
+
+func (d *LocalDriver) ConfirmUpgrade(ctx context.Context, request Request, reviewSHA256 string) (TransitionOutcome, error) {
+	if _, err := d.anchor(); err != nil {
+		return TransitionOutcome{}, err
+	}
+	prepared, err := d.request(request)
+	if err != nil {
+		return TransitionOutcome{}, err
+	}
+	confirm := d.ConfirmUpgradeFn
+	if confirm == nil {
+		confirm = releaseinstall.ConfirmFullSetupUpgrade
+	}
+	outcome, err := confirm(ctx, prepared, reviewSHA256)
+	if err != nil {
+		mapped := transitionOutcomeFromRelease(outcome)
+		if mapped.Message != "" && mapped.Verification.SchemaVersion != 0 {
+			mapped.Complete = false
+			return mapped, nil
+		}
+		return TransitionOutcome{}, err
+	}
+	return transitionOutcomeFromRelease(outcome), nil
+}
+
+func (d *LocalDriver) ReviewRollback(ctx context.Context) (TransitionPlan, error) {
+	if _, err := d.anchor(); err != nil {
+		return TransitionPlan{}, err
+	}
+	home, err := d.home()
+	if err != nil {
+		return TransitionPlan{}, err
+	}
+	review := d.ReviewRollbackFn
+	if review == nil {
+		review = releaseinstall.ReviewFullSetupRollback
+	}
+	plan, err := review(ctx, home)
+	if err != nil {
+		return TransitionPlan{}, err
+	}
+	return transitionPlanFromRelease(plan), nil
+}
+
+func (d *LocalDriver) ConfirmRollback(ctx context.Context, reviewSHA256 string) (TransitionOutcome, error) {
+	if _, err := d.anchor(); err != nil {
+		return TransitionOutcome{}, err
+	}
+	home, err := d.home()
+	if err != nil {
+		return TransitionOutcome{}, err
+	}
+	confirm := d.ConfirmRollbackFn
+	if confirm == nil {
+		confirm = releaseinstall.ConfirmFullSetupRollback
+	}
+	outcome, err := confirm(ctx, home, reviewSHA256)
+	if err != nil {
+		mapped := transitionOutcomeFromRelease(outcome)
+		if mapped.Message != "" && mapped.Verification.SchemaVersion != 0 {
+			mapped.Complete = false
+			return mapped, nil
+		}
+		return TransitionOutcome{}, err
+	}
+	return transitionOutcomeFromRelease(outcome), nil
+}
+
+func generationRefFromRelease(ref releaseinstall.FullSetupGenerationRef) GenerationRef {
+	return GenerationRef{
+		ManifestSHA256: ref.ManifestSHA256, Version: ref.Version, Revision: ref.Revision,
+		Channel: ref.Channel, SourceDigest: ref.SourceDigest, Publisher: ref.Publisher,
+		Profile: ref.Profile, Target: Target{OS: ref.Target.OS, Arch: ref.Target.Arch},
+		SourceTreeDigest: ref.SourceTreeDigest, Bytes: ref.Bytes, SnapshotSHA256: ref.SnapshotSHA256,
+	}
+}
+
+func transitionPlanFromRelease(plan releaseinstall.FullSetupTransitionPlan) TransitionPlan {
+	result := TransitionPlan{
+		SchemaVersion: plan.SchemaVersion, Operation: plan.Operation, Supported: plan.Supported,
+		State: plan.State, From: releaseFromRelease(plan.From), Release: releaseFromRelease(plan.Release),
+		Target:  Target{OS: plan.Target.OS, Arch: plan.Target.Arch},
+		Account: plan.Account, Profile: plan.Profile.Name,
+		Location: Location{
+			SourceID: plan.Location.SourceID, ReleaseURL: plan.Location.ReleaseURL, Files: plan.Location.Files,
+			InstallDir: plan.Location.InstallDir, SourceDir: plan.Location.SourceDir,
+		},
+		Selection: Selection{
+			Profile: plan.Selection.Profile, Environment: plan.Selection.Environment,
+			InstallSource: plan.Selection.InstallSource, InstallNodeBundle: plan.Selection.InstallNodeBundle,
+			ResourceArtifacts: plan.Selection.ResourceArtifacts, RunSetup: plan.Selection.RunSetup,
+			BootstrapTools:        append([]string(nil), plan.Selection.BootstrapTools...),
+			SkipGeneratedPackages: plan.Selection.SkipGeneratedPackages, SkipScenarioCLIs: plan.Selection.SkipScenarioCLIs,
+			SkipResourceArtifacts: plan.Profile.SkipResourceArtifacts,
+		},
+		Acquisition: Acquisition{
+			AcquiredBytes: plan.Acquisition.AcquiredBytes, DownloadBytes: plan.Acquisition.DownloadBytes,
+			LocalBytes: plan.Acquisition.LocalBytes, ReuseBytes: plan.Acquisition.ReuseBytes, TotalBytes: plan.Acquisition.TotalBytes,
+		},
+		Footprint: Footprint{
+			SourceArchiveBytes: plan.Footprint.SourceArchiveBytes, SourceExpandedBytes: plan.Footprint.SourceExpandedBytes,
+			InstalledBytes: plan.Footprint.InstalledBytes, ReserveBytes: plan.Footprint.ReserveBytes,
+			Volumes: volumesFromRelease(plan.Footprint.Volumes),
+		},
+		Dependencies:       dependenciesFromRelease(plan.Dependencies),
+		ApprovalBoundaries: approvalBoundariesFromRelease(plan.ApprovalBoundaries),
+		CurrentGeneration:  generationRefFromRelease(plan.CurrentGeneration),
+		RetainedGeneration: generationRefFromRelease(plan.RetainedGeneration),
+		Blockers:           blockersFromRelease(plan.Blockers),
+		ReviewSHA256:       plan.ReviewSHA256,
+	}
+	for _, unknown := range plan.Footprint.Unknowns {
+		result.Footprint.Unknowns = append(result.Footprint.Unknowns, Unknown{Item: unknown.Item, Why: unknown.Why})
+	}
+	return result
+}
+
+func transitionOutcomeFromRelease(outcome releaseinstall.FullSetupTransitionOutcome) TransitionOutcome {
+	plan := transitionPlanFromRelease(outcome.Plan)
+	return TransitionOutcome{
+		Plan: plan,
+		Result: Result{
+			InstallDir: outcome.Result.InstallDir, BinaryPath: outcome.Result.BinaryPath,
+			SourceRoot: outcome.Result.SourceRoot, ReceiptPath: outcome.Result.ReceiptPath,
+			Release: plan.Release,
+		},
+		ReceiptPath:  outcome.ReceiptPath,
+		Verification: readinessFromRelease(outcome.Verification),
+		Complete:     outcome.Complete, Message: outcome.Message,
+	}
 }
 
 func (d *LocalDriver) Verify(ctx context.Context) (Readiness, error) {
@@ -314,5 +473,13 @@ func outcomeFromRelease(outcome releaseinstall.FullSetupOutcome) Outcome {
 		SetupExitCode: outcome.SetupExitCode,
 		Verification:  readinessFromRelease(outcome.Verification),
 		Complete:      outcome.Complete, Message: outcome.Message,
+	}
+}
+
+func recoveryFromRelease(status releaseinstall.FullSetupRecoveryStatus) RecoveryStatus {
+	return RecoveryStatus{
+		SchemaVersion: status.SchemaVersion, State: status.State,
+		Pending: status.Pending, PendingOperation: status.PendingOperation,
+		RollbackAvailable: status.RollbackAvailable, Problem: status.Problem,
 	}
 }

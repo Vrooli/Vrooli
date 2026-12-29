@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/vrooli/binaryfetch"
@@ -88,21 +87,24 @@ func (r StartRequest) tryWindowsDesktop(ctx context.Context, input string) error
 			}
 		}
 		cmd.WaitDelay = 3 * time.Second
-		// Only start reports an identifier. Never send arbitrary guest output
-		// or launcher diagnostics to the release sidecar.
-		var out strings.Builder
-		if args[0] == "start" {
+		// The launcher reports a session ID for start and a JSON exit code
+		// for exec. Keep both bounded and out of the package receipt.
+		out := limitedBuffer{limit: 4096}
+		if args[0] == "start" || args[0] == "exec" {
 			cmd.Stdout = &out
 		}
 		err := cmd.Run()
 		if ctx.Err() != nil {
 			return -1, "", ctx.Err()
 		}
+		if out.overflow {
+			return -1, "", errors.New("Windows Sandbox response exceeded its limit")
+		}
 		var exit *exec.ExitError
 		if errors.As(err, &exit) {
 			return exit.ExitCode(), "", nil
 		}
-		return 0, out.String(), err
+		return 0, out.builder.String(), err
 	}
 	if err := runSandbox(ctx, run, id, configuration, spec.Challenge); err != nil {
 		return err

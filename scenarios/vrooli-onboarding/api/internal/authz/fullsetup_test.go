@@ -9,10 +9,14 @@ import (
 
 func TestFullSetupProceduresNeedAPersonOnlyForConfirmation(t *testing.T) {
 	for procedure, want := range map[string]OperationEffect{
-		managedconnect.FullSetupServiceGetFullSetupProcedure:     OperationEffectRead,
-		managedconnect.FullSetupServiceReviewFullSetupProcedure:  OperationEffectRead,
-		managedconnect.FullSetupServiceConfirmFullSetupProcedure: OperationEffectMutation,
-		managedconnect.FullSetupServiceVerifyFullSetupProcedure:  OperationEffectRead,
+		managedconnect.FullSetupServiceGetFullSetupProcedure:             OperationEffectRead,
+		managedconnect.FullSetupServiceReviewFullSetupProcedure:          OperationEffectRead,
+		managedconnect.FullSetupServiceConfirmFullSetupProcedure:         OperationEffectMutation,
+		managedconnect.FullSetupServiceVerifyFullSetupProcedure:          OperationEffectRead,
+		managedconnect.FullSetupServiceReviewFullSetupUpgradeProcedure:   OperationEffectRead,
+		managedconnect.FullSetupServiceConfirmFullSetupUpgradeProcedure:  OperationEffectMutation,
+		managedconnect.FullSetupServiceReviewFullSetupRollbackProcedure:  OperationEffectRead,
+		managedconnect.FullSetupServiceConfirmFullSetupRollbackProcedure: OperationEffectMutation,
 	} {
 		effect, known := ClassifyProcedure(procedure)
 		if !known || effect != want {
@@ -25,5 +29,9 @@ func TestFullSetupProceduresNeedAPersonOnlyForConfirmation(t *testing.T) {
 	}
 	if takesAPerson(OperationEffectRead, &managedv1.ReviewFullSetupRequest{SourceId: "signed", Version: "v1.2.3", Profile: "development"}) {
 		t.Fatal("ReviewFullSetup read required a person")
+	}
+	if !takesAPerson(OperationEffectMutation, &managedv1.ConfirmFullSetupRequest{SourceId: "signed", Version: "v1.2.4", Profile: "development"}) ||
+		!takesAPerson(OperationEffectMutation, &managedv1.ConfirmFullSetupRollbackRequest{ReviewSha256: "digest"}) {
+		t.Fatal("transition confirmation did not require a person")
 	}
 }

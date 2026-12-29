@@ -991,6 +991,34 @@
       "surfaces": [
         "ui"
       ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ReviewFullSetupUpgrade",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ConfirmFullSetupUpgrade",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ReviewFullSetupRollback",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ConfirmFullSetupRollback",
+      "surfaces": [
+        "ui"
+      ]
     }
   ]
 }

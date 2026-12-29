@@ -106,6 +106,14 @@ func TestBalancedJSONScannerRejectsMismatchedAndUnmatchedClosers(t *testing.T) {
 	}
 }
 
+func TestValidateJSONRejectsTrailingContentAfterTheValue(t *testing.T) {
+	stringSchema := map[string]any{"type": "string"}
+	require.NoError(t, schemagate.ValidateJSON(stringSchema, []byte(`"synthetic prose"`)))
+	require.ErrorContains(t, schemagate.ValidateJSON(stringSchema, []byte(`"synthetic prose"<end_of_turn>`)), "trailing")
+	require.ErrorContains(t, schemagate.ValidateJSON(stringSchema, []byte(`"synthetic prose"<div>`)), "trailing")
+	require.ErrorContains(t, schemagate.ValidateJSON(map[string]any{"type": "object"}, []byte(`{"a":1} {"b":2}`)), "trailing")
+}
+
 func TestValidateJSONRejectsMalformedSchemaWithoutPanicking(t *testing.T) {
 	// schemagate.ValidateJSON is exported, so a schema that never passed schemagate.SchemaGate.Parse
 	// can reach it. It must return an error rather than panic.

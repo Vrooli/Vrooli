@@ -811,7 +811,7 @@
       "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/GetFullSetup",
       "method": "POST",
       "summary": "Get the signed full local setup",
-      "description": "Reports this account's signed full/default/developer installation readiness and the server-trusted release sources and profiles available here.",
+      "description": "Reports this account's signed full/default/developer installation readiness, the server-trusted release sources and profiles available here, and lightweight read-only recovery status for pending transitions and retained rollback review.",
       "category": "host"
     },
     {
@@ -836,6 +836,38 @@
       "method": "POST",
       "summary": "Verify the signed full local setup",
       "description": "Independently reports installed files, readiness, missing dependencies, ownership removal compatibility and approval boundaries without changing anything.",
+      "category": "host"
+    },
+    {
+      "id": "full_setup_review_upgrade",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ReviewFullSetupUpgrade",
+      "method": "POST",
+      "summary": "Review a signed full local setup upgrade",
+      "description": "Returns one immutable plan to upgrade a ready verified current-account full setup to a newer exact clean signed release and retain its previous known-good generation. Changes nothing.",
+      "category": "host"
+    },
+    {
+      "id": "full_setup_confirm_upgrade",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ConfirmFullSetupUpgrade",
+      "method": "POST",
+      "summary": "Confirm the reviewed full local setup upgrade",
+      "description": "Upgrades only the exact reviewed signed release for the current account at this computer after a verified person confirms the exact review digest and unchanged selection.",
+      "category": "host"
+    },
+    {
+      "id": "full_setup_review_rollback",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ReviewFullSetupRollback",
+      "method": "POST",
+      "summary": "Review rolling back to the retained full setup",
+      "description": "Returns one immutable plan to restore only the retained owned signed full setup generation from private disk evidence, including recovery after an interrupted upgrade. Changes nothing.",
+      "category": "host"
+    },
+    {
+      "id": "full_setup_confirm_rollback",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ConfirmFullSetupRollback",
+      "method": "POST",
+      "summary": "Confirm the reviewed full setup rollback",
+      "description": "Restores only the exact reviewed retained signed full setup generation for the current account at this computer after a verified person confirms the exact review digest.",
       "category": "host"
     },
     {
@@ -1112,7 +1144,7 @@
       "path": "/vrooli.vrooli_onboarding.v1.gitsource.GitSourceService/BindGitSource",
       "method": "POST",
       "summary": "Bind separately signed Git release media",
-      "description": "Imports already-signed matching release content for the exact reviewed source. The producer verifies the publisher signature and artifact; the browser never sends paths.",
+      "description": "Imports already-signed matching release content for the exact reviewed source, including the matching desktop startup proof when the reviewed build is a desktop candidate. The producer verifies the publisher signature, artifact and startup proof; the browser never sends paths.",
       "category": "library"
     },
     {

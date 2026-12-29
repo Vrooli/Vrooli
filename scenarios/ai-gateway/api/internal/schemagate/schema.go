@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"regexp"
 	"strings"
@@ -419,6 +420,13 @@ func ValidateJSON(schema map[string]any, raw []byte) error {
 	var value any
 	if err := decoder.Decode(&value); err != nil {
 		return fmt.Errorf("value is not valid JSON: %w", err)
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("value is not valid JSON: unexpected trailing content")
+		}
+		return fmt.Errorf("value is not valid JSON: unexpected trailing content: %w", err)
 	}
 	return validateValue(value, schema, "$")
 }

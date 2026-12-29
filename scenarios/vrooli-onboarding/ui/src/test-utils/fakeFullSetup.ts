@@ -7,10 +7,15 @@ import {
   type FullSetupOutcomeSchema,
   type FullSetupPlanSchema,
   type FullSetupReadinessSchema,
+  type FullSetupReleaseSchema,
   type FullSetupReleaseSourceSchema,
   type FullSetupSelectionSchema,
+  FullSetupRecoveryState,
+  type FullSetupRecoveryStatusSchema,
   FullSetupService,
   type FullSetupTargetSchema,
+  type FullSetupTransitionOutcomeSchema,
+  type FullSetupTransitionPlanSchema,
 } from "@vrooli/proto-types/vrooli-onboarding/v1/managed/managed_pb";
 import type { Computer } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 
@@ -34,11 +39,29 @@ export interface FakeFullSetupOptions {
   fullSetupTwoSources?: boolean;
   /** Readiness cannot record every installed path for later removal. */
   fullSetupRemovalIncomplete?: boolean;
+  /** The earlier copy kept for going back. Empty means no earlier copy is kept. */
+  fullSetupRetainedVersion?: string;
+  /** The same reviewed rollback was interrupted and is being recovered. */
+  fullSetupRollbackRecovering?: boolean;
+  fullSetupFailUpgradeReviewOnce?: string;
+  fullSetupFailUpgradeConfirmOnce?: string;
+  fullSetupFailRollbackReviewOnce?: string;
+  fullSetupFailRollbackConfirmOnce?: string;
+  /** The upgrade files did not all verify ready. */
+  fullSetupUpgradePartial?: boolean;
+  /** The rollback stopped partway. */
+  fullSetupRollbackPartial?: boolean;
+  /** GetFullSetup reports an interrupted transition that needs recovery. */
+  fullSetupPendingOperation?: "upgrade" | "rollback";
+  /** GetFullSetup reports corrupt or unavailable recovery evidence. */
+  fullSetupRecoveryProblem?: string;
 }
 
 const DIGEST_A = "a".repeat(64);
 const DIGEST_B = "b".repeat(64);
 const REVIEW = "f".repeat(64);
+const UPGRADE_REVIEW = "c".repeat(64);
+const ROLLBACK_REVIEW = "e".repeat(64);
 const MB = 1024n * 1024n;
 const GB = 1024n * MB;
 
@@ -120,18 +143,35 @@ export class FakeFullSetup {
   state: FakeFullSetupState;
   readonly reviews: Omit<Reviewed, "reviewSha256">[] = [];
   readonly confirms: Reviewed[] = [];
+  readonly upgradeReviews: Omit<Reviewed, "reviewSha256">[] = [];
+  readonly upgradeConfirms: Reviewed[] = [];
+  readonly rollbackConfirms: { reviewSha256: string }[] = [];
+  rollbackReviews = 0;
+  setupReads = 0;
   verifies = 0;
   private reviewed?: Reviewed;
+  private reviewedUpgrade?: Reviewed;
+  private reviewedRollback: string = "";
   private failedReviewOnce = false;
   private failedConfirmOnce = false;
+  private failedUpgradeReviewOnce = false;
+  private failedUpgradeConfirmOnce = false;
+  private failedRollbackReviewOnce = false;
+  private failedRollbackConfirmOnce = false;
   private installedVersion: string;
   private installedProfile: string;
+  private retainedVersion: string;
+  private transitionMarker = false;
+  private transitionOperation: "upgrade" | "rollback" = "upgrade";
+  private pendingCleared = false;
 
   constructor(private readonly options: FakeFullSetupOptions, private readonly computer: () => Computer) {
     this.state = options.fullSetup ?? "absent";
     const present = INSTALLED_STATES.includes(this.state);
-    this.installedVersion = present ? (options.fullSetupSuggestedVersion || "v1.2.3") : "";
-    this.installedProfile = present ? "development" : "";
+    const recoveryVersion = Boolean(options.fullSetupPendingOperation) && Boolean(options.fullSetupSuggestedVersion);
+    this.installedVersion = present ? (options.fullSetupSuggestedVersion || "v1.2.3") : recoveryVersion ? (options.fullSetupSuggestedVersion || "") : "";
+    this.installedProfile = present || this.installedVersion ? "development" : "";
+    this.retainedVersion = options.fullSetupRetainedVersion ?? "";
   }
 
   private versionNow(): string {
@@ -268,6 +308,194 @@ export class FakeFullSetup {
     };
   }
 
+  private release(version: string): MessageInitShape<typeof FullSetupReleaseSchema> {
+    const host = this.host();
+    return {
+      version, revision: "0123456789abcdef", channel: "stable", dirty: false, builtAt: "2026-12-29T00:00:00Z",
+      sourceDigest: `sha256:${DIGEST_A}`, publisher: `sha256:${"e".repeat(64)}`, manifestSha256: DIGEST_B, targets: [`${host.os}-${host.arch}`],
+    };
+  }
+
+  private unknowns() {
+    return [
+      { item: "temporary release download and staging", why: "the existing installer streams verified release assets to the system temporary directory before installation; that volume and filesystem allocation overhead are not measured here" },
+      { item: "setup workload and toolchain acquisitions", why: "the selected profile's setup control plane may acquire tools, resources, databases, app data and models outside the signed release assets; those bytes are not measured by this plan" },
+      { item: "filesystem allocation overhead", why: "per-file allocation, directory metadata and volume block alignment can differ from the measured byte totals" },
+    ];
+  }
+
+  private generation(version: string, profile: string) {
+    return {
+      manifestSha256: DIGEST_B,
+      version,
+      revision: "0123456789abcdef",
+      channel: "stable",
+      sourceDigest: `sha256:${DIGEST_A}`,
+      publisher: `sha256:${"e".repeat(64)}`,
+      profile,
+      target: this.target(),
+      sourceTreeDigest: `sha256:${DIGEST_A}`,
+      bytes: 2n * GB,
+      snapshotSha256: DIGEST_B,
+    };
+  }
+
+  private semver(version: string): [number, number, number] {
+    const parts = version.replace(/^v/, "").split(".").map(Number);
+    return [parts[0] || 0, parts[1] || 0, parts[2] || 0];
+  }
+
+  private newer(candidate: string): boolean {
+    const [a, b, c] = this.semver(candidate);
+    const [x, y, z] = this.semver(this.versionNow());
+    if (a !== x) return a > x;
+    if (b !== y) return b > y;
+    return c > z;
+  }
+
+  private upgradeBlockers(input: { version: string; profile: string }): MessageInitShape<typeof FullSetupBlockerSchema>[] {
+    const blockers: MessageInitShape<typeof FullSetupBlockerSchema>[] = [];
+    const add = (code: string, detail: string, recoverable = false): void => {
+      blockers.push({ code, detail, owner: "releaseinstall", recoverable });
+    };
+    if (this.state === "unsupported") {
+      const target = this.target();
+      add("unsupported-target", `the target ${target.os}/${target.arch} is not in the supported release matrix; no files were changed`);
+      return blockers;
+    }
+    if (this.state !== "ready" || !this.readiness().ready) {
+      add("current-installation-not-ready", "the current full installation must be verified ready with all required profile dependencies before an upgrade");
+    }
+    if (!this.newer(input.version)) {
+      add("not-an-upgrade", "the selected release must be a newer semantic version than the verified installed release");
+    }
+    if (input.profile !== this.profileNow()) {
+      add("incompatible-profile", "the selected profile must match the verified installed profile");
+    }
+    return blockers;
+  }
+
+  private rollbackBlockers(): MessageInitShape<typeof FullSetupBlockerSchema>[] {
+    const blockers: MessageInitShape<typeof FullSetupBlockerSchema>[] = [];
+    const add = (code: string, detail: string, recoverable = false): void => {
+      blockers.push({ code, detail, owner: "releaseinstall", recoverable });
+    };
+    if (this.state === "unsupported") {
+      const target = this.target();
+      add("unsupported-target", `the target ${target.os}/${target.arch} is not in the supported release matrix; no files were changed`);
+      return blockers;
+    }
+    const recovering = Boolean(this.options.fullSetupRollbackRecovering) || this.transitionMarker || (Boolean(this.options.fullSetupPendingOperation) && !this.pendingCleared);
+    if (!recovering && (this.state !== "ready" || !this.readiness().ready)) {
+      add("current-installation-not-ready", "rollback requires the current full installation to be verified ready with all required dependencies");
+    }
+    if (!this.retainedVersion) {
+      add("no-retained-generation", "no retained known-good signed generation is recorded for this installation");
+      return blockers;
+    }
+    if (!recovering && this.retainedVersion === this.versionNow()) {
+      add("already-at-retained-generation", "the current installation is already the retained signed generation");
+    }
+    return blockers;
+  }
+
+  private transitionPlan(kind: "upgrade" | "rollback", input?: Omit<Reviewed, "reviewSha256">): MessageInitShape<typeof FullSetupTransitionPlanSchema> {
+    const rollback = kind === "rollback";
+    const blockers = rollback ? this.rollbackBlockers() : this.upgradeBlockers({ version: input?.version || "", profile: input?.profile || this.profileNow() });
+    const recovering = rollback && (Boolean(this.options.fullSetupRollbackRecovering) || this.transitionMarker || (Boolean(this.options.fullSetupPendingOperation) && !this.pendingCleared));
+    const state = blockers.length > 0 ? "blocked" : recovering ? "recovering" : "ready";
+    const profile = rollback ? (this.retainedVersion ? this.profileNow() : "") : (input?.profile || this.profileNow());
+    const hasVersions = !rollback || Boolean(this.retainedVersion);
+    const fromVersion = hasVersions ? this.installedVersion : "";
+    const targetVersion = rollback ? this.retainedVersion : (input?.version || "");
+    const sourceId = input?.sourceId || "signed";
+    const media = sourceId === "media";
+    const host = this.host();
+    const acquisition = rollback
+      ? { acquiredBytes: 0n, downloadBytes: 0n, localBytes: 0n, reuseBytes: 0n, totalBytes: 0n }
+      : { acquiredBytes: 16n * MB, downloadBytes: media ? 0n : 1_500n * MB, localBytes: media ? 1_500n * MB : 0n, reuseBytes: 0n, totalBytes: 1_500n * MB };
+    const footprint = rollback
+      ? { sourceArchiveBytes: 0n, sourceExpandedBytes: 0n, installedBytes: 0n, reserveBytes: 0n, volumes: [], unknowns: [] }
+      : {
+        sourceArchiveBytes: 300n * MB,
+        sourceExpandedBytes: 900n * MB,
+        installedBytes: 2n * GB,
+        reserveBytes: 52_428_800n,
+        volumes: [{ id: host.volumeId, uses: ["Vrooli programs and support files", "the authenticated Vrooli source", "the previous copy kept for going back"], drive: host.drive, freeBytes: host.freeBytes, peakBytes: 5n * GB, reserveBytes: 52_428_800n }],
+        unknowns: this.unknowns(),
+      };
+    const selection: MessageInitShape<typeof FullSetupSelectionSchema> = {
+      profile,
+      environment: profile === "development" ? "development" : "production",
+      installSource: true,
+      installNodeBundle: true,
+      resourceArtifacts: true,
+      runSetup: !rollback,
+      bootstrapTools: [...TOOLS],
+      skipGeneratedPackages: false,
+      skipScenarioClis: false,
+      skipResourceArtifacts: false,
+    };
+    const currentGeneration = hasVersions ? this.generation(fromVersion, profile || this.profileNow()) : undefined;
+    const retainedVersion = rollback ? this.retainedVersion : fromVersion;
+    const retainedGeneration = hasVersions && retainedVersion ? this.generation(retainedVersion, profile || this.profileNow()) : undefined;
+    return {
+      schemaVersion: 1,
+      operation: rollback ? "full_setup_rollback" : "full_setup_upgrade",
+      supported: this.state !== "unsupported",
+      state,
+      from: this.release(fromVersion),
+      release: this.release(targetVersion),
+      target: this.target(),
+      account: "person",
+      profile,
+      location: {
+        sourceId: rollback ? "" : sourceId,
+        releaseUrl: rollback || media ? "" : "https://releases.example/full",
+        files: !rollback && media ? host.files : "",
+        installDir: host.installDir,
+        sourceDir: host.sourceRoot,
+      },
+      selection,
+      acquisition,
+      footprint,
+      dependencies: profile ? this.dependencies(profile, rollback ? false : this.missingFlag()) : [],
+      approvalBoundaries: this.boundaries(),
+      currentGeneration,
+      retainedGeneration,
+      blockers,
+      reviewSha256: rollback ? ROLLBACK_REVIEW : UPGRADE_REVIEW,
+    };
+  }
+
+  private recovery(): MessageInitShape<typeof FullSetupRecoveryStatusSchema> {
+    const optionOperation = this.pendingCleared ? undefined : this.options.fullSetupPendingOperation;
+    const operation = this.transitionMarker
+      ? (this.transitionOperation === "rollback" ? "full_setup_rollback" : "full_setup_upgrade")
+      : optionOperation === "upgrade"
+        ? "full_setup_upgrade"
+        : optionOperation === "rollback"
+          ? "full_setup_rollback" : "";
+    const pending = operation !== "";
+    if (this.options.fullSetupRecoveryProblem) {
+      return {
+        state: FullSetupRecoveryState.PROBLEM,
+        pending,
+        pendingOperation: operation,
+        rollbackAvailable: false,
+        problem: this.options.fullSetupRecoveryProblem,
+      };
+    }
+    const available = Boolean(this.retainedVersion);
+    if (pending) {
+      return { state: FullSetupRecoveryState.PENDING, pending: true, pendingOperation: operation, rollbackAvailable: available, problem: "" };
+    }
+    if (available) {
+      return { state: FullSetupRecoveryState.RETAINED, pending: false, pendingOperation: "", rollbackAvailable: true, problem: "" };
+    }
+    return { state: FullSetupRecoveryState.NONE, pending: false, pendingOperation: "", rollbackAvailable: false, problem: "" };
+  }
+
   private readiness(): MessageInitShape<typeof FullSetupReadinessSchema> {
     const ready = this.state === "ready";
     const present = INSTALLED_STATES.includes(this.state);
@@ -325,10 +553,7 @@ export class FakeFullSetup {
       schemaVersion: 1,
       operation: "full_setup",
       supported: this.state !== "unsupported",
-      release: {
-        version: input.version, revision: "0123456789abcdef", channel: "stable", dirty: false, builtAt: "2026-12-29T00:00:00Z",
-        sourceDigest: `sha256:${DIGEST_A}`, publisher: `sha256:${"e".repeat(64)}`, manifestSha256: DIGEST_B, targets: [`${host.os}-${host.arch}`],
-      },
+      release: this.release(input.version),
       target: this.target(),
       account: "person",
       profile,
@@ -341,11 +566,7 @@ export class FakeFullSetup {
         installedBytes: 2n * GB,
         reserveBytes: 52_428_800n,
         volumes: [{ id: host.volumeId, uses: ["Vrooli programs and support files", "the authenticated Vrooli source", "installation records"], drive: host.drive, freeBytes: host.freeBytes, peakBytes: 3n * GB, reserveBytes: 52_428_800n }],
-        unknowns: [
-          { item: "temporary release download and staging", why: "the existing installer streams verified release assets to the system temporary directory before installation; that volume and filesystem allocation overhead are not measured here" },
-          { item: "setup workload and toolchain acquisitions", why: "the selected profile's setup control plane may acquire tools, resources, databases, app data and models outside the signed release assets; those bytes are not measured by this plan" },
-          { item: "filesystem allocation overhead", why: "per-file allocation, directory metadata and volume block alignment can differ from the measured byte totals" },
-        ],
+        unknowns: this.unknowns(),
       },
       dependencies: this.dependencies(profile, this.missingFlag()),
       approvalBoundaries: this.boundaries(),
@@ -369,9 +590,12 @@ export class FakeFullSetup {
     };
 
     router.service(FullSetupService, {
-      getFullSetup: () => ({
+      getFullSetup: () => {
+        this.setupReads += 1;
+        return {
         computer: this.computer(),
         readiness: this.readiness(),
+        recovery: this.recovery(),
         supported: this.state !== "unsupported",
         targetOs: this.host().os,
         targetArch: this.host().arch,
@@ -380,7 +604,8 @@ export class FakeFullSetup {
         profiles,
         suggestedVersion: this.options.fullSetupSuggestedVersion ?? "",
         detail: this.message(),
-      }),
+        };
+      },
       reviewFullSetup: ({ sourceId, version, revision, publisher, profile, noResources, runSetup }) => {
         const chosen = sourceId || "signed";
         const input = { sourceId: chosen, version: version.trim(), revision, publisher, profile, noResources, runSetup };
@@ -420,6 +645,109 @@ export class FakeFullSetup {
           verification: this.readiness(),
           complete: true,
           message: this.state === "ready" ? "Installed. Vrooli is ready to use." : "Installed, but some tools it needs are missing.",
+        };
+        return { computer: this.computer(), outcome };
+      },
+      reviewFullSetupUpgrade: ({ sourceId, version, revision, publisher, profile, noResources, runSetup }) => {
+        const chosen = sourceId || "signed";
+        const input = { sourceId: chosen, version: version.trim(), revision, publisher, profile, noResources, runSetup };
+        checkInput(input);
+        if (this.options.fullSetupFailUpgradeReviewOnce && !this.failedUpgradeReviewOnce) {
+          this.failedUpgradeReviewOnce = true;
+          throw new ConnectError(this.options.fullSetupFailUpgradeReviewOnce, Code.Unavailable);
+        }
+        const plan = this.transitionPlan("upgrade", input);
+        this.upgradeReviews.push(input);
+        this.reviewedUpgrade = { ...input, reviewSha256: UPGRADE_REVIEW };
+        return { computer: this.computer(), plan };
+      },
+      confirmFullSetupUpgrade: (request) => {
+        const input = { sourceId: request.sourceId, version: request.version.trim(), revision: request.revision, publisher: request.publisher, profile: request.profile, noResources: request.noResources, runSetup: request.runSetup };
+        checkInput(input);
+        const changed = "The reviewed full setup transition, location, release or cost changed. Review the new plan.";
+        if (this.options.fullSetupFailUpgradeConfirmOnce && !this.failedUpgradeConfirmOnce) {
+          this.failedUpgradeConfirmOnce = true;
+          throw new ConnectError(this.options.fullSetupFailUpgradeConfirmOnce, Code.FailedPrecondition);
+        }
+        const kept = this.reviewedUpgrade;
+        if (!kept || request.reviewSha256 !== kept.reviewSha256 || kept.version !== input.version || kept.profile !== input.profile || kept.sourceId !== input.sourceId || kept.noResources !== input.noResources || kept.runSetup !== input.runSetup) {
+          throw new ConnectError(changed, Code.FailedPrecondition);
+        }
+        const plan = this.transitionPlan("upgrade", input);
+        if ((plan.blockers ?? []).length > 0 || !plan.supported) {
+          throw new ConnectError("full setup upgrade is blocked: " + (plan.blockers ?? []).map((one) => one.detail).join("; "), Code.FailedPrecondition);
+        }
+        this.upgradeConfirms.push({ ...input, reviewSha256: request.reviewSha256 });
+        const host = this.host();
+        const oldVersion = this.installedVersion;
+        this.installedVersion = input.version;
+        this.installedProfile = input.profile;
+        this.retainedVersion = oldVersion;
+        if (this.options.fullSetupUpgradePartial) {
+          this.state = "damaged";
+          this.transitionMarker = true;
+          this.transitionOperation = "upgrade";
+        } else {
+          this.state = "ready";
+          this.transitionMarker = false;
+          this.pendingCleared = true;
+        }
+        const outcome: MessageInitShape<typeof FullSetupTransitionOutcomeSchema> = {
+          plan,
+          result: { installDir: host.installDir, binaryPath: host.binaryPath, sourceRoot: host.sourceRoot, receiptPath: host.receiptPath, release: plan.release },
+          receiptPath: host.receiptPath,
+          verification: this.readiness(),
+          complete: !this.options.fullSetupUpgradePartial,
+          message: this.options.fullSetupUpgradePartial
+            ? "The full setup upgrade did not complete. The known-good signed generation is retained; review rollback to restore it."
+            : "Upgraded the verified full local Vrooli host to the reviewed signed release and retained its previous known-good generation.",
+        };
+        return { computer: this.computer(), outcome };
+      },
+      reviewFullSetupRollback: () => {
+        if (this.options.fullSetupFailRollbackReviewOnce && !this.failedRollbackReviewOnce) {
+          this.failedRollbackReviewOnce = true;
+          throw new ConnectError(this.options.fullSetupFailRollbackReviewOnce, Code.Unavailable);
+        }
+        const plan = this.transitionPlan("rollback");
+        this.rollbackReviews += 1;
+        this.reviewedRollback = ROLLBACK_REVIEW;
+        return { computer: this.computer(), plan };
+      },
+      confirmFullSetupRollback: (request) => {
+        const changed = "The reviewed full setup rollback, retained generation or files changed. Review the new plan.";
+        if (this.options.fullSetupFailRollbackConfirmOnce && !this.failedRollbackConfirmOnce) {
+          this.failedRollbackConfirmOnce = true;
+          throw new ConnectError(this.options.fullSetupFailRollbackConfirmOnce, Code.FailedPrecondition);
+        }
+        if (!this.reviewedRollback || request.reviewSha256 !== this.reviewedRollback) {
+          throw new ConnectError(changed, Code.FailedPrecondition);
+        }
+        const plan = this.transitionPlan("rollback");
+        if ((plan.blockers ?? []).length > 0 || !plan.supported) {
+          throw new ConnectError("full setup rollback is blocked: " + (plan.blockers ?? []).map((one) => one.detail).join("; "), Code.FailedPrecondition);
+        }
+        this.rollbackConfirms.push({ reviewSha256: request.reviewSha256 });
+        const host = this.host();
+        if (this.options.fullSetupRollbackPartial) {
+          this.transitionMarker = true;
+          this.transitionOperation = "rollback";
+        } else {
+          this.installedVersion = this.retainedVersion;
+          this.retainedVersion = this.installedVersion;
+          this.transitionMarker = false;
+          this.pendingCleared = true;
+        }
+        this.state = "ready";
+        const outcome: MessageInitShape<typeof FullSetupTransitionOutcomeSchema> = {
+          plan,
+          result: { installDir: host.installDir, binaryPath: host.binaryPath, sourceRoot: host.sourceRoot, receiptPath: host.receiptPath, release: plan.release },
+          receiptPath: host.receiptPath,
+          verification: this.readiness(),
+          complete: !this.options.fullSetupRollbackPartial,
+          message: this.options.fullSetupRollbackPartial
+            ? "Rollback stopped while restoring an exact retained file. Retry the same reviewed plan."
+            : "Rolled back to the retained known-good signed full local Vrooli host generation and preserved app data and unrelated files.",
         };
         return { computer: this.computer(), outcome };
       },

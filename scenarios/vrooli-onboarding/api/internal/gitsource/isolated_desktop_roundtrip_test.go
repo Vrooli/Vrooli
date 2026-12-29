@@ -10,16 +10,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vrooli/repo-contract-go/repocontracttest"
-	"github.com/vrooli/vrooli/internal/appdata"
+	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/vrooli/internal/appinstall"
-	"github.com/vrooli/vrooli/internal/applist"
 	component "github.com/vrooli/vrooli/packages/desktop-component"
 	"github.com/vrooli/vrooli/packages/desktop-component/releasetest"
+	gitsourcev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/gitsource"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/apply"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/house"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/library"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 const isolatedDesktopSignPath = "/__test__/desktop-release-sign"
@@ -28,6 +30,23 @@ type isolatedDesktopSignResult struct {
 	EntrySigned            json.RawMessage `json:"entry_signed"`
 	ComponentArchiveBase64 string          `json:"component_archive_base64"`
 	Startup                json.RawMessage `json:"startup"`
+}
+
+// isolatedDesktopReady extends the shared cross-module handshake with the
+// producer-staged bundled desktop catalog and its build-time layout pin.
+type isolatedDesktopReady struct {
+	ProducerURL   string `json:"producer_url"`
+	AnchorPEM     string `json:"anchor_pem"`
+	Repository    string `json:"repository"`
+	Commit        string `json:"commit"`
+	Branch        string `json:"branch"`
+	Scenario      string `json:"scenario"`
+	Version       string `json:"version"`
+	ProducerRoot  string `json:"producer_root"`
+	ProducerState string `json:"producer_state"`
+	ProducerTemp  string `json:"producer_temp"`
+	CatalogRoot   string `json:"catalog_root"`
+	CatalogPin    string `json:"catalog_pin"`
 }
 
 type isolatedDesktopResult struct {
@@ -61,17 +80,46 @@ type isolatedDesktopResult struct {
 	ChangedProducerRefused        bool   `json:"changed_producer_refused"`
 	ChangedConsumerRefused        bool   `json:"changed_consumer_refused"`
 	ChangedConsumerStartupRefused bool   `json:"changed_consumer_startup_refused"`
+	PublicConnectHandler          bool   `json:"public_connect_handler"`
+	GeneratedConnectClient        bool   `json:"generated_connect_client"`
 	NoPrivateLeak                 bool   `json:"no_private_leak"`
 }
 
-// TestIsolatedDesktopRoundTripConsumerHelper is the Onboarding bundled desktop
-// half of the isolated source-compilation round trip. It uses appinstall in
-// bundled mode with a freshly staged, pinned desktop catalog, drives the real
-// gitsource HTTP client/service/package store and Onboarding planner, and
-// verifies the installed compressed package, its signed desktop startup proof,
-// saved data, reopen and negative tampering. It is launched by the sourcebuild
-// opt-in desktop proof as a separate process in a disjoint temp HOME.
-func TestIsolatedDesktopRoundTripConsumerHelper(t *testing.T) {
+// IsolatedDesktopConnectTransport is implemented by the dedicated handler
+// integration helper test in this directory (package gitsource_test). That test
+// can import the public Onboarding Git Connect handlers without creating a cycle
+// with this package, and it returns a real generated client bound to the actual
+// handler Module and production service.
+type IsolatedDesktopConnectTransport interface {
+	Inspect(ctx context.Context, token string, request *gitsourcev1.InspectGitSourceRequest) (*gitsourcev1.InspectGitSourceResponse, error)
+	Execute(ctx context.Context, token string, request *gitsourcev1.ExecuteGitSourceRequest) (*gitsourcev1.ExecuteGitSourceResponse, error)
+	Bind(ctx context.Context, token string, request *gitsourcev1.BindGitSourceRequest) (*gitsourcev1.ExecuteGitSourceResponse, error)
+	Plan(ctx context.Context, token string, request *gitsourcev1.PlanGitSourceRequest) (*gitsourcev1.PlanGitSourceResponse, error)
+}
+
+// IsolatedDesktopConnectFactory builds the public Connect transport around the
+// production onboarding service for one local test identity set.
+type IsolatedDesktopConnectFactory func(t *testing.T, service *Service, tokens ...string) IsolatedDesktopConnectTransport
+
+// IsolatedDesktopHandlerAuthForTest reuses the existing verified local human
+// fixture for the primary identity and gives any other distinct local identity
+// the same shape for its own handler mount.
+func IsolatedDesktopHandlerAuthForTest(token string) authn.Config {
+	if strings.TrimSpace(token) == handoffToken {
+		return fixtureOnboardingAuth()
+	}
+	return authn.Config{Providers: []authn.Provider{authn.NewPersonalLocalProviderWithSessionToken(token, "vrooli-onboarding:write")}}
+}
+
+// RunIsolatedDesktopRoundTripConsumer is the Onboarding bundled desktop half of
+// the isolated source-compilation round trip. It uses appinstall in bundled mode
+// with a freshly staged, pinned desktop catalog, drives the production gitsource
+// service through the public Connect handler and real generated client supplied
+// by connectFor, and verifies the installed compressed package, its signed
+// desktop startup proof, saved data, reopen and negative tampering. It is
+// launched by the sourcebuild opt-in desktop proof as a separate process in a
+// disjoint temp HOME.
+func RunIsolatedDesktopRoundTripConsumer(t *testing.T, connectFor IsolatedDesktopConnectFactory) {
 	if strings.TrimSpace(os.Getenv(crossModuleRoleEnv)) != "consumer" {
 		t.Skip("isolated desktop consumer helper process only")
 	}
@@ -88,7 +136,7 @@ func TestIsolatedDesktopRoundTripConsumerHelper(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var ready crossModuleConsumerReady
+	var ready isolatedDesktopReady
 	rawReady, err := os.ReadFile(filepath.Join(dir, "ready.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -100,6 +148,10 @@ func TestIsolatedDesktopRoundTripConsumerHelper(t *testing.T) {
 	if len(anchor) == 0 || strings.Contains(string(anchor), "PRIVATE KEY") {
 		t.Fatal("producer handshake is missing its test-only public key")
 	}
+	if strings.TrimSpace(ready.CatalogRoot) == "" || strings.TrimSpace(ready.CatalogPin) == "" ||
+		appinstall.DesktopPin() != ready.CatalogPin {
+		t.Fatalf("consumer test binary is not linked to the producer-staged desktop catalog pin: pin=%q want=%q", appinstall.DesktopPin(), ready.CatalogPin)
+	}
 	result := isolatedDesktopResult{
 		ProducerRoot: ready.ProducerRoot, ProducerState: ready.ProducerState,
 		ConsumerRoot: root, ConsumerHome: home, ConsumerState: state,
@@ -108,14 +160,18 @@ func TestIsolatedDesktopRoundTripConsumerHelper(t *testing.T) {
 	if ready.ProducerRoot == root || ready.ProducerState == state || ready.ProducerRoot == state || ready.ProducerState == root {
 		t.Fatal("producer and consumer roots are not disjoint")
 	}
-	w := newBundledDesktopWorld(t, anchor, root, home, state)
+	w := newBundledDesktopWorld(t, ready.CatalogRoot, home, state)
 	service := w.serviceWith(t, anchor, ready.ProducerURL)
+	otherToken := "isolated-desktop-other-local-human"
+	transport := connectFor(t, service, handoffToken, otherToken)
 	result.BundledMode = true
 
-	if _, err := service.InspectSource(context.Background(), InspectRequest{
-		RepositoryKind: RepositoryPersonal, Repository: ready.Repository,
-		Scenario: ready.Scenario, Branch: ready.Branch, BuildTarget: TargetDesktop, Platform: "linux",
-	}); crossModuleErrorCode(err) != "permission_denied" {
+	inspectRequest := &gitsourcev1.InspectGitSourceRequest{
+		Target: "local", RepositoryKind: gitsourcev1.RepositoryKind_REPOSITORY_KIND_PERSONAL,
+		Repository: ready.Repository, Scenario: ready.Scenario, Branch: ready.Branch,
+		BuildTarget: gitsourcev1.GitBuildTarget_GIT_BUILD_TARGET_DESKTOP, Platform: "linux",
+	}
+	if _, err := transport.Inspect(context.Background(), "", inspectRequest); connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("unauthenticated desktop inspect error = %v", err)
 	}
 	result.UnauthorizedRefused = true
@@ -124,49 +180,46 @@ func TestIsolatedDesktopRoundTripConsumerHelper(t *testing.T) {
 	}
 	result.ProducerUnauthorizedRefused = true
 
-	var inspected InspectResult
-	handoffLocalContext(t, func(ctx context.Context) {
-		inspected, err = service.InspectSource(ctx, InspectRequest{
-			RepositoryKind: RepositoryPersonal, Repository: ready.Repository,
-			Scenario: ready.Scenario, Branch: ready.Branch, BuildTarget: TargetDesktop, Platform: "linux",
-		})
-		if err != nil {
-			t.Fatalf("InspectSource desktop selected branch: %v", err)
-		}
-	})
-	if inspected.ReviewHandle == "" || !validHandle(inspected.ReviewHandle, "gitreview-") ||
-		inspected.Inspection.Reference.Kind != ReferenceBranch ||
-		inspected.Inspection.Reference.Name != ready.Branch ||
-		inspected.Inspection.Reference.Commit != ready.Commit ||
-		inspected.Inspection.Source.ScenarioVersion != ready.Version ||
-		!inspected.Inspection.Plan.RequiresStartupProof ||
-		inspected.Inspection.Plan.OS != "linux" || inspected.Inspection.Plan.Arch != "amd64" {
+	inspected, err := transport.Inspect(context.Background(), handoffToken, inspectRequest)
+	if err != nil {
+		t.Fatalf("InspectGitSource desktop selected branch: %v", err)
+	}
+	inspection := inspected.GetInspection()
+	if inspected.GetReviewHandle() == "" || !validHandle(inspected.GetReviewHandle(), "gitreview-") ||
+		inspection.GetReference().GetKind() != gitsourcev1.ReferenceKind_REFERENCE_KIND_BRANCH ||
+		inspection.GetReference().GetName() != ready.Branch ||
+		inspection.GetReference().GetCommit() != ready.Commit ||
+		inspection.GetScenarioVersion() != ready.Version ||
+		!inspection.GetRequiresStartupProof() ||
+		inspection.GetBuildTarget() != TargetDesktop ||
+		inspection.GetOs() != "linux" || inspection.GetArch() != "amd64" {
 		t.Fatalf("desktop selected-branch inspection = %+v", inspected)
 	}
-	if _, err := service.ExecuteSource(context.Background(), "local", inspected.ReviewHandle); crossModuleErrorCode(err) != "permission_denied" {
+	if _, err := transport.Execute(context.Background(), otherToken, &gitsourcev1.ExecuteGitSourceRequest{
+		Target: "local", ReviewHandle: inspected.GetReviewHandle(),
+	}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("wrong actor desktop review error = %v", err)
 	}
 	result.WrongActorRefused = true
 
-	var executed ExecuteResult
-	handoffLocalContext(t, func(ctx context.Context) {
-		executed, err = service.ExecuteSource(ctx, "local", inspected.ReviewHandle)
-		if err != nil {
-			t.Fatalf("ExecuteSource desktop: %v", err)
-		}
+	executed, err := transport.Execute(context.Background(), handoffToken, &gitsourcev1.ExecuteGitSourceRequest{
+		Target: "local", ReviewHandle: inspected.GetReviewHandle(),
 	})
-	if executed.Status != StatusCandidateValidated || executed.PackageHandle != "" ||
-		executed.Artifact.Signed || executed.Artifact.App.StartupProof ||
-		executed.Reference.Commit != ready.Commit || executed.Version != ready.Version ||
-		!strings.Contains(executed.Isolation, "workspace-sandbox") {
+	if err != nil {
+		t.Fatalf("ExecuteGitSource desktop: %v", err)
+	}
+	if executed.GetStatus() != StatusCandidateValidated || executed.GetPackageHandle() != "" ||
+		executed.GetArtifact().GetSigned() || executed.GetArtifact().GetStartupProof() ||
+		executed.GetReference().GetCommit() != ready.Commit || executed.GetVersion() != ready.Version ||
+		!strings.Contains(executed.GetIsolation(), "workspace-sandbox") {
 		t.Fatalf("unsigned protected desktop candidate = %+v", executed)
 	}
-	if !containsString(executed.Outstanding, "native_startup_proof") || !containsString(executed.Outstanding, "release_signing") {
-		t.Fatalf("desktop candidate outstanding = %v", executed.Outstanding)
+	if !containsString(executed.GetOutstanding(), "native_startup_proof") || !containsString(executed.GetOutstanding(), "release_signing") {
+		t.Fatalf("desktop candidate outstanding = %v", executed.GetOutstanding())
 	}
 	result.CandidateValidated = true
 
-	code, body := crossModulePost(t, ready.ProducerURL, isolatedDesktopSignPath, handoffToken, map[string]string{"artifact_sha256": executed.Artifact.SHA256})
+	code, body := crossModulePost(t, ready.ProducerURL, isolatedDesktopSignPath, handoffToken, map[string]string{"artifact_sha256": executed.GetArtifact().GetSha256()})
 	if code != http.StatusOK {
 		t.Fatalf("desktop release-sign seam status=%d body=%s", code, body)
 	}
@@ -179,12 +232,13 @@ func TestIsolatedDesktopRoundTripConsumerHelper(t *testing.T) {
 	}
 
 	// A signed desktop entry without the real attached started.json is refused
-	// before anything is stored or installed.
-	var missingStartupErr error
-	handoffLocalContext(t, func(ctx context.Context) {
-		_, missingStartupErr = service.BindSource(ctx, "local", inspected.ReviewHandle, string(signed.EntrySigned), signed.ComponentArchiveBase64)
+	// through the public handler and real generated client before anything is
+	// stored or installed.
+	_, missingStartupErr := transport.Bind(context.Background(), handoffToken, &gitsourcev1.BindGitSourceRequest{
+		Target: "local", ReviewHandle: inspected.GetReviewHandle(),
+		EntrySignedJson: string(signed.EntrySigned), ComponentArchiveBase64: signed.ComponentArchiveBase64,
 	})
-	if crossModuleErrorCode(missingStartupErr) != "failed_precondition" {
+	if connect.CodeOf(missingStartupErr) != connect.CodeFailedPrecondition {
 		t.Fatalf("missing startup proof refusal = %v", missingStartupErr)
 	}
 	if _, err := os.Lstat(filepath.Join(state, "gitsource", "packages")); !os.IsNotExist(err) {
@@ -201,11 +255,13 @@ func TestIsolatedDesktopRoundTripConsumerHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var wrongStartupErr error
-	handoffLocalContext(t, func(ctx context.Context) {
-		_, wrongStartupErr = service.BindSource(ctx, "local", inspected.ReviewHandle, string(signed.EntrySigned), signed.ComponentArchiveBase64, string(wrongStarted))
+	wrongStartedJSON := string(wrongStarted)
+	_, wrongStartupErr := transport.Bind(context.Background(), handoffToken, &gitsourcev1.BindGitSourceRequest{
+		Target: "local", ReviewHandle: inspected.GetReviewHandle(),
+		EntrySignedJson: string(signed.EntrySigned), ComponentArchiveBase64: signed.ComponentArchiveBase64,
+		StartupJson: &wrongStartedJSON,
 	})
-	if crossModuleErrorCode(wrongStartupErr) != "failed_precondition" {
+	if connect.CodeOf(wrongStartupErr) != connect.CodeFailedPrecondition {
 		t.Fatalf("wrong startup proof refusal = %v", wrongStartupErr)
 	}
 	if _, err := os.Lstat(filepath.Join(state, "gitsource", "packages")); !os.IsNotExist(err) {
@@ -213,22 +269,25 @@ func TestIsolatedDesktopRoundTripConsumerHelper(t *testing.T) {
 	}
 	result.WrongStartupRefused = true
 
-	var bound ExecuteResult
-	handoffLocalContext(t, func(ctx context.Context) {
-		bound, err = service.BindSource(ctx, "local", inspected.ReviewHandle, string(signed.EntrySigned), signed.ComponentArchiveBase64, string(signed.Startup))
-		if err != nil {
-			t.Fatalf("BindSource desktop: %v", err)
-		}
+	startupJSON := string(signed.Startup)
+	bound, err := transport.Bind(context.Background(), handoffToken, &gitsourcev1.BindGitSourceRequest{
+		Target: "local", ReviewHandle: inspected.GetReviewHandle(),
+		EntrySignedJson: string(signed.EntrySigned), ComponentArchiveBase64: signed.ComponentArchiveBase64,
+		StartupJson: &startupJSON,
 	})
-	if bound.Status != StatusArtifactVerified || bound.PackageHandle == "" ||
-		!validHandle(bound.PackageHandle, "gitpkg-") ||
-		bound.Reference.Commit != ready.Commit || bound.Version != ready.Version ||
-		!bound.Artifact.Signed || !bound.Artifact.App.StartupProof ||
-		bound.Artifact.EntryName != entryFile || bound.Artifact.App.ID != ready.Scenario ||
-		bound.Artifact.App.OS != "linux" || bound.Artifact.App.Arch != "amd64" {
+	if err != nil {
+		t.Fatalf("BindGitSource desktop: %v", err)
+	}
+	boundArtifact := bound.GetArtifact()
+	if bound.GetStatus() != StatusArtifactVerified || bound.GetPackageHandle() == "" ||
+		!validHandle(bound.GetPackageHandle(), "gitpkg-") ||
+		bound.GetReference().GetCommit() != ready.Commit || bound.GetVersion() != ready.Version ||
+		!boundArtifact.GetSigned() || !boundArtifact.GetStartupProof() ||
+		boundArtifact.GetEntryName() != entryFile || boundArtifact.GetAppId() != ready.Scenario ||
+		boundArtifact.GetAppOs() != "linux" || boundArtifact.GetAppArch() != "amd64" {
 		t.Fatalf("bound desktop result = %+v", bound)
 	}
-	stageDir := filepath.Join(state, "gitsource", "packages", bound.Artifact.SHA256)
+	stageDir := filepath.Join(state, "gitsource", "packages", boundArtifact.GetSha256())
 	storedEntry, err := os.ReadFile(filepath.Join(stageDir, entryFile))
 	if err != nil {
 		t.Fatal(err)
@@ -241,7 +300,7 @@ func TestIsolatedDesktopRoundTripConsumerHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if handoffHash(storedEntry) != bound.Artifact.EntrySHA256 || handoffHash(storedArchive) != bound.Artifact.SHA256 ||
+	if handoffHash(storedEntry) != boundArtifact.GetEntrySha256() || handoffHash(storedArchive) != boundArtifact.GetSha256() ||
 		handoffHash(storedStartup) != handoffHash(signed.Startup) {
 		t.Fatal("onboarding-owned desktop stage content does not match the bound identity")
 	}
@@ -260,14 +319,13 @@ func TestIsolatedDesktopRoundTripConsumerHelper(t *testing.T) {
 		t.Fatalf("stored signed desktop startup proof: %v", err)
 	}
 
-	var planned PlanResult
-	handoffLocalContext(t, func(ctx context.Context) {
-		planned, err = service.PlanSource(ctx, "local", bound.PackageHandle)
-		if err != nil {
-			t.Fatalf("PlanSource desktop: %v", err)
-		}
+	planned, err := transport.Plan(context.Background(), handoffToken, &gitsourcev1.PlanGitSourceRequest{
+		Target: "local", PackageHandle: bound.GetPackageHandle(),
 	})
-	if planned.PlanID == "" || planned.AppID != ready.Scenario || planned.Version != ready.Version {
+	if err != nil {
+		t.Fatalf("PlanGitSource desktop: %v", err)
+	}
+	if planned.GetPlanId() == "" || planned.GetAppId() != ready.Scenario || planned.GetVersion() != ready.Version {
 		t.Fatalf("desktop plan result = %+v", planned)
 	}
 	plan := w.planner.lastPlan(t)
@@ -346,8 +404,8 @@ func TestIsolatedDesktopRoundTripConsumerHelper(t *testing.T) {
 		t.Fatalf("desktop source record = %s, %v", recordRaw, err)
 	}
 	result.Installed = true
-	result.ArtifactSHA256 = bound.Artifact.SHA256
-	result.EntrySHA256 = bound.Artifact.EntrySHA256
+	result.ArtifactSHA256 = boundArtifact.GetSha256()
+	result.EntrySHA256 = boundArtifact.GetEntrySha256()
 	result.StartupSHA256 = handoffHash(storedStartup)
 	result.ReleaseID = provenance.ReleaseID
 	result.Fingerprint = offer.Fingerprint
@@ -356,15 +414,11 @@ func TestIsolatedDesktopRoundTripConsumerHelper(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	appsRoot, err := contract.AppsRoot(home)
+	desktopApp, err := component.ResolveDesktopApp(context.Background(), contract, home, ready.Scenario, "", anchor)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("resolve installed desktop app data home: %v", err)
 	}
-	desktopData, err := appdata.OpenDesktop(home, appsRoot, ready.Scenario, anchor).DesktopDataDir()
-	if err != nil {
-		t.Fatal(err)
-	}
-	dataPath := filepath.Join(desktopData, "notes")
+	dataPath := filepath.Join(desktopApp.DataDir, "notes")
 	if err := os.MkdirAll(filepath.Dir(dataPath), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -404,14 +458,18 @@ func TestIsolatedDesktopRoundTripConsumerHelper(t *testing.T) {
 	result.Reopened = true
 	result.SavedDataPreserved = true
 	reopenedService := w.serviceWith(t, anchor, ready.ProducerURL)
-	handoffLocalContext(t, func(ctx context.Context) {
-		if _, err := reopenedService.PlanSource(ctx, "local", bound.PackageHandle); err != nil {
-			t.Fatalf("reopened desktop PlanSource: %v", err)
-		}
-	})
+	reopenedTransport := connectFor(t, reopenedService, handoffToken, otherToken)
+	if _, err := reopenedTransport.Plan(context.Background(), handoffToken, &gitsourcev1.PlanGitSourceRequest{
+		Target: "local", PackageHandle: bound.GetPackageHandle(),
+	}); err != nil {
+		t.Fatalf("reopened desktop PlanGitSource: %v", err)
+	}
 	result.PlanReopened = true
 	for _, value := range []any{inspected, executed, bound, planned} {
-		encoded, _ := json.Marshal(value)
+		encoded, err := protojson.Marshal(value.(interface{ ProtoReflect() protoreflect.Message }))
+		if err != nil {
+			t.Fatal(err)
+		}
 		for _, private := range []string{ready.Repository, ready.ProducerRoot, state} {
 			if private != "" && strings.Contains(string(encoded), private) {
 				t.Fatalf("desktop consumer result leaked private path: %s", encoded)
@@ -421,41 +479,38 @@ func TestIsolatedDesktopRoundTripConsumerHelper(t *testing.T) {
 	result.NoPrivateLeak = true
 
 	wrongKey := releasetest.NewKey(t)
-	wrongWorld := newBundledDesktopWorld(t, wrongKey.PublicPEM, t.TempDir(), t.TempDir(), t.TempDir())
+	wrongWorld := newBundledDesktopWorld(t, ready.CatalogRoot, t.TempDir(), t.TempDir())
 	wrongService := wrongWorld.serviceWith(t, wrongKey.PublicPEM, ready.ProducerURL)
-	var wrongInspected InspectResult
-	handoffLocalContext(t, func(ctx context.Context) {
-		wrongInspected, err = wrongService.InspectSource(ctx, InspectRequest{
-			RepositoryKind: RepositoryPersonal, Repository: ready.Repository,
-			Scenario: ready.Scenario, Branch: ready.Branch, BuildTarget: TargetDesktop, Platform: "linux",
-		})
-		if err != nil {
-			t.Fatalf("wrong-owner desktop InspectSource: %v", err)
-		}
+	wrongTransport := connectFor(t, wrongService, handoffToken, otherToken)
+	wrongInspected, err := wrongTransport.Inspect(context.Background(), handoffToken, inspectRequest)
+	if err != nil {
+		t.Fatalf("wrong-owner desktop InspectGitSource: %v", err)
+	}
+	_, wrongBindErr := wrongTransport.Bind(context.Background(), handoffToken, &gitsourcev1.BindGitSourceRequest{
+		Target: "local", ReviewHandle: wrongInspected.GetReviewHandle(),
+		EntrySignedJson: string(signed.EntrySigned), ComponentArchiveBase64: signed.ComponentArchiveBase64,
+		StartupJson: &startupJSON,
 	})
-	var wrongBindErr error
-	handoffLocalContext(t, func(ctx context.Context) {
-		_, wrongBindErr = wrongService.BindSource(ctx, "local", wrongInspected.ReviewHandle, string(signed.EntrySigned), signed.ComponentArchiveBase64, string(signed.Startup))
-	})
-	if crossModuleErrorCode(wrongBindErr) != "failed_precondition" {
+	if connect.CodeOf(wrongBindErr) != connect.CodeFailedPrecondition {
 		t.Fatalf("wrong desktop publisher refusal = %v", wrongBindErr)
 	}
 	if wrongProvenance, err := wrongWorld.apps.Provenance(context.Background(), ready.Scenario); err != nil || wrongProvenance.Installed {
 		t.Fatalf("wrong desktop owner left installed app: %+v, %v", wrongProvenance, err)
 	}
-	if _, err := os.Lstat(filepath.Join(wrongWorld.state, "gitsource", "packages", bound.Artifact.SHA256)); !os.IsNotExist(err) {
+	if _, err := os.Lstat(filepath.Join(wrongWorld.state, "gitsource", "packages", boundArtifact.GetSha256())); !os.IsNotExist(err) {
 		t.Fatalf("wrong desktop owner wrote a package stage: %v", err)
 	}
 	result.WrongOwnerRefused = true
 
-	if code, body := crossModulePost(t, ready.ProducerURL, crossModuleCorruptPath, handoffToken, map[string]string{"artifact_sha256": bound.Artifact.SHA256}); code != http.StatusOK {
+	if code, body := crossModulePost(t, ready.ProducerURL, crossModuleCorruptPath, handoffToken, map[string]string{"artifact_sha256": boundArtifact.GetSha256()}); code != http.StatusOK {
 		t.Fatalf("corrupt desktop stage seam status=%d body=%s", code, body)
 	}
-	var changedProducerErr error
-	handoffLocalContext(t, func(ctx context.Context) {
-		_, changedProducerErr = service.BindSource(ctx, "local", inspected.ReviewHandle, string(signed.EntrySigned), signed.ComponentArchiveBase64, string(signed.Startup))
+	_, changedProducerErr := transport.Bind(context.Background(), handoffToken, &gitsourcev1.BindGitSourceRequest{
+		Target: "local", ReviewHandle: inspected.GetReviewHandle(),
+		EntrySignedJson: string(signed.EntrySigned), ComponentArchiveBase64: signed.ComponentArchiveBase64,
+		StartupJson: &startupJSON,
 	})
-	if crossModuleErrorCode(changedProducerErr) != "failed_precondition" {
+	if connect.CodeOf(changedProducerErr) != connect.CodeFailedPrecondition {
 		t.Fatalf("changed desktop producer refusal = %v", changedProducerErr)
 	}
 	result.ChangedProducerRefused = true
@@ -469,11 +524,11 @@ func TestIsolatedDesktopRoundTripConsumerHelper(t *testing.T) {
 	if err := os.WriteFile(startedPath, rawStarted, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	handoffLocalContext(t, func(ctx context.Context) {
-		if _, err := reopenedService.PlanSource(ctx, "local", bound.PackageHandle); err == nil {
-			t.Fatal("changed onboarding desktop startup proof was accepted on reopen")
-		}
-	})
+	if _, err := reopenedTransport.Plan(context.Background(), handoffToken, &gitsourcev1.PlanGitSourceRequest{
+		Target: "local", PackageHandle: bound.GetPackageHandle(),
+	}); err == nil {
+		t.Fatal("changed onboarding desktop startup proof was accepted on reopen")
+	}
 	if still, err := reopenedApps.Provenance(context.Background(), ready.Scenario); err != nil || !still.Installed || still != provenance {
 		t.Fatalf("installed desktop provenance changed after startup tamper: %+v, %v", still, err)
 	}
@@ -490,15 +545,17 @@ func TestIsolatedDesktopRoundTripConsumerHelper(t *testing.T) {
 	if err := os.WriteFile(archivePath, rawArchive, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	handoffLocalContext(t, func(ctx context.Context) {
-		if _, err := reopenedService.PlanSource(ctx, "local", bound.PackageHandle); err == nil {
-			t.Fatal("changed onboarding desktop stage was accepted on reopen")
-		}
-	})
+	if _, err := reopenedTransport.Plan(context.Background(), handoffToken, &gitsourcev1.PlanGitSourceRequest{
+		Target: "local", PackageHandle: bound.GetPackageHandle(),
+	}); err == nil {
+		t.Fatal("changed onboarding desktop stage was accepted on reopen")
+	}
 	if still, err := reopenedApps.Provenance(context.Background(), ready.Scenario); err != nil || !still.Installed || still != provenance {
 		t.Fatalf("installed desktop provenance changed after stage tamper: %+v, %v", still, err)
 	}
 	result.ChangedConsumerRefused = true
+	result.PublicConnectHandler = true
+	result.GeneratedConnectClient = true
 
 	rawResult, err := json.MarshalIndent(result, "", "  ")
 	if err != nil {
@@ -519,36 +576,13 @@ func containsString(values []string, want string) bool {
 	return false
 }
 
-func newBundledDesktopWorld(t *testing.T, anchor []byte, root, home, state string) *handoffWorld {
+func newBundledDesktopWorld(t *testing.T, catalogRoot, home, state string) *handoffWorld {
 	t.Helper()
-	for _, dir := range []string{root, home, state} {
+	for _, dir := range []string{home, state} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	sourceRoot := filepath.Join(root, "catalog-source")
-	if err := os.MkdirAll(filepath.Join(sourceRoot, "install"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	repocontracttest.WriteRepoContract(t, sourceRoot, "scenarios")
-	if err := os.WriteFile(filepath.Join(sourceRoot, "install", "vrooli-release.pub"), anchor, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	catalogRoot := filepath.Join(root, "catalog")
-	pin, err := applist.StageDesktop(context.Background(), applist.DesktopStage{
-		Root: sourceRoot, Out: catalogRoot, OS: "linux", Arch: "amd64",
-	})
-	if err != nil {
-		t.Fatalf("stage bundled desktop catalog: %v", err)
-	}
-	for _, dir := range []string{filepath.Join(catalogRoot, "scenarios"), filepath.Join(catalogRoot, "resources")} {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	previousPin := applist.DesktopLayoutSHA256
-	applist.DesktopLayoutSHA256 = pin
-	t.Cleanup(func() { applist.DesktopLayoutSHA256 = previousPin })
 	now := func() time.Time { return time.Unix(1_800_000_000, 0).UTC() }
 	apps, err := appinstall.Open(appinstall.Options{
 		Bundled: true, Root: catalogRoot, Home: home, Runtime: handoffRuntime{},

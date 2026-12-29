@@ -72,5 +72,13 @@ export function setupApi(transport: Transport, target: string) {
     confirmFullSetup: async (input: { sourceId: string; version: string; revision?: string; publisher?: string; profile: string; noResources: boolean; runSetup: boolean; reviewSha256: string }) =>
       own(await fullSetup.confirmFullSetup({ target, sourceId: input.sourceId, version: input.version, revision: input.revision ?? "", publisher: input.publisher ?? "", profile: input.profile, noResources: input.noResources, runSetup: input.runSetup, reviewSha256: input.reviewSha256 })),
     verifyFullSetup: async (options?: CallOptions) => own(await fullSetup.verifyFullSetup({ target }, options)),
+    /** Review moving a ready full copy to one newly chosen release. */
+    reviewFullSetupUpgrade: async (input: { sourceId: string; version: string; revision?: string; publisher?: string; profile: string; noResources: boolean; runSetup: boolean }, options?: CallOptions) =>
+      own(await fullSetup.reviewFullSetupUpgrade({ target, sourceId: input.sourceId, version: input.version, revision: input.revision ?? "", publisher: input.publisher ?? "", profile: input.profile, noResources: input.noResources, runSetup: input.runSetup }, options)),
+    confirmFullSetupUpgrade: async (input: { sourceId: string; version: string; revision?: string; publisher?: string; profile: string; noResources: boolean; runSetup: boolean; reviewSha256: string }) =>
+      own(await fullSetup.confirmFullSetupUpgrade({ target, sourceId: input.sourceId, version: input.version, revision: input.revision ?? "", publisher: input.publisher ?? "", profile: input.profile, noResources: input.noResources, runSetup: input.runSetup, reviewSha256: input.reviewSha256 })),
+    /** Review restoring only the kept full copy; no release or source choice is sent. */
+    reviewFullSetupRollback: async (options?: CallOptions) => own(await fullSetup.reviewFullSetupRollback({ target }, options)),
+    confirmFullSetupRollback: async (reviewSha256: string) => own(await fullSetup.confirmFullSetupRollback({ target, reviewSha256 })),
   };
 }

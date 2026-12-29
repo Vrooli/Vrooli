@@ -14,6 +14,16 @@ const (
 	SchemaVersion = 1
 	Operation     = "full_setup"
 
+	RecoveryStateNone     = "none"
+	RecoveryStateRetained = "retained"
+	RecoveryStatePending  = "pending"
+	RecoveryStateProblem  = "problem"
+
+	RecoveryProblemTransitionRecordUnreadable  = "transition-record-unreadable"
+	RecoveryProblemTransitionHistoryUnreadable = "transition-history-unreadable"
+	RecoveryProblemRetainedUnavailable         = "retained-generation-unavailable"
+	RecoveryProblemRetainedUnreadable          = "retained-generation-unreadable"
+
 	ProfileDevelopment = "development"
 	ProfileProduction  = "production"
 
@@ -183,6 +193,51 @@ type Outcome struct {
 	Message       string    `json:"message"`
 }
 
+type GenerationRef struct {
+	ManifestSHA256   string `json:"manifest_sha256"`
+	Version          string `json:"version"`
+	Revision         string `json:"revision"`
+	Channel          string `json:"channel"`
+	SourceDigest     string `json:"source_digest"`
+	Publisher        string `json:"publisher"`
+	Profile          string `json:"profile"`
+	Target           Target `json:"target"`
+	SourceTreeDigest string `json:"source_tree_digest"`
+	Bytes            uint64 `json:"bytes"`
+	SnapshotSHA256   string `json:"snapshot_sha256"`
+}
+
+type TransitionPlan struct {
+	SchemaVersion      int                `json:"schema_version"`
+	Operation          string             `json:"operation"`
+	Supported          bool               `json:"supported"`
+	State              string             `json:"state"`
+	From               Release            `json:"from"`
+	Release            Release            `json:"release"`
+	Target             Target             `json:"target"`
+	Account            string             `json:"account"`
+	Profile            string             `json:"profile"`
+	Location           Location           `json:"location"`
+	Selection          Selection          `json:"selection"`
+	Acquisition        Acquisition        `json:"acquisition"`
+	Footprint          Footprint          `json:"footprint"`
+	Dependencies       []Dependency       `json:"dependencies"`
+	ApprovalBoundaries []ApprovalBoundary `json:"approval_boundaries"`
+	CurrentGeneration  GenerationRef      `json:"current_generation"`
+	RetainedGeneration GenerationRef      `json:"retained_generation"`
+	Blockers           []Blocker          `json:"blockers,omitempty"`
+	ReviewSHA256       string             `json:"review_sha256,omitempty"`
+}
+
+type TransitionOutcome struct {
+	Plan         TransitionPlan `json:"plan"`
+	Result       Result         `json:"result"`
+	ReceiptPath  string         `json:"receipt_path"`
+	Verification Readiness      `json:"verification"`
+	Complete     bool           `json:"complete"`
+	Message      string         `json:"message"`
+}
+
 type Check struct {
 	ID       string `json:"id"`
 	Label    string `json:"label"`
@@ -215,11 +270,21 @@ type Readiness struct {
 	Message             string             `json:"message"`
 }
 
+type RecoveryStatus struct {
+	SchemaVersion     int    `json:"schema_version"`
+	State             string `json:"state"`
+	Pending           bool   `json:"pending"`
+	PendingOperation  string `json:"pending_operation,omitempty"`
+	RollbackAvailable bool   `json:"rollback_available"`
+	Problem           string `json:"problem,omitempty"`
+}
+
 type Inspection struct {
 	Supported bool
 	Target    Target
 	Detail    string
 	Readiness Readiness
+	Recovery  RecoveryStatus
 }
 
 // Driver is the local release authority. Production uses internal/releaseinstall.
@@ -229,6 +294,10 @@ type Driver interface {
 	Review(ctx context.Context, request Request) (Plan, error)
 	Confirm(ctx context.Context, request Request, reviewSHA256 string) (Outcome, error)
 	Verify(ctx context.Context) (Readiness, error)
+	ReviewUpgrade(ctx context.Context, request Request) (TransitionPlan, error)
+	ConfirmUpgrade(ctx context.Context, request Request, reviewSHA256 string) (TransitionOutcome, error)
+	ReviewRollback(ctx context.Context) (TransitionPlan, error)
+	ConfirmRollback(ctx context.Context, reviewSHA256 string) (TransitionOutcome, error)
 }
 
 type InvalidError struct{ Message string }

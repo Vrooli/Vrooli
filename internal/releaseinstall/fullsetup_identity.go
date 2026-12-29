@@ -375,7 +375,10 @@ func inspectFullSetupEvidenceForReplace(dir string) error {
 }
 
 func readFullSetupProof(home string, anchor []byte) (*fullSetupProof, string, error) {
-	dir := fullSetupEvidenceDir(home)
+	return readFullSetupProofFromDir(fullSetupEvidenceDir(home), anchor)
+}
+
+func readFullSetupProofFromDir(dir string, anchor []byte) (*fullSetupProof, string, error) {
 	parent := filepath.Dir(dir)
 	if err := checkRuntimePath(parent); err != nil {
 		info, statErr := os.Lstat(dir)
@@ -799,6 +802,7 @@ func inspectFullSetup(ctx context.Context, home string, lookPath func(string) (s
 	}
 	if !allowPending {
 		pending, pendingErr := readFullSetupPending(home)
+		transition, transitionErr := readFullSetupTransitionMarker(home)
 		switch {
 		case pendingErr != nil:
 			inspection.pending = true
@@ -806,6 +810,12 @@ func inspectFullSetup(ctx context.Context, home string, lookPath func(string) (s
 		case pending != nil:
 			inspection.pending = true
 			addCheck("operation-pending", "Full setup operation state", false, "an interrupted full setup is pending; repeat the same reviewed plan to recover")
+		case transitionErr != nil:
+			inspection.pending = true
+			addCheck("operation-pending", "Full setup operation state", false, fmt.Sprintf("the interrupted full setup transition record is unreadable: %v", transitionErr))
+		case transition != nil:
+			inspection.pending = true
+			addCheck("operation-pending", "Full setup operation state", false, "an interrupted full setup upgrade or rollback is pending; review rollback to the retained signed generation")
 		default:
 			addCheck("operation-pending", "Full setup operation state", true, "no interrupted full setup is pending")
 		}

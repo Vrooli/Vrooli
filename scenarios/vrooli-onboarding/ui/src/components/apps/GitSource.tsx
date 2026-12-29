@@ -19,6 +19,73 @@ import { Chooser, Go, Option, Press, Segments } from "../pieces/controls";
 type RepositoryChoice = "official" | "personal";
 type ReferenceChoice = "default" | "branch" | "tag" | "commit";
 type BuildTargetChoice = "package" | "desktop";
+type ReleaseSlot = "entry" | "archive" | "startup";
+type ReleaseSlots = Partial<Record<ReleaseSlot, File>>;
+type ReleaseChoice =
+  | { mode: "batch"; slots: ReleaseSlots; error: string }
+  | { mode: "individual"; slots: ReleaseSlots; error: string };
+
+const releaseNames: Record<ReleaseSlot, string> = {
+  entry: "entry.signed.json",
+  archive: "component.tar.gz",
+  startup: "started.json",
+};
+
+function releaseSlots(desktop: boolean): ReleaseSlot[] {
+  return desktop ? ["entry", "archive", "startup"] : ["entry", "archive"];
+}
+
+/** File.name is a basename; never show or keep a directory path from a selection. */
+function safeReleaseName(file: File): string {
+  const name = file.name || "";
+  const parts = name.split(/[\\/]/);
+  return parts[parts.length - 1] || name;
+}
+
+function batchChoice(files: File[], desktop: boolean): ReleaseChoice {
+  const slots: ReleaseSlots = {};
+  const seen = new Set<ReleaseSlot>();
+  const duplicates: string[] = [];
+  const extras: string[] = [];
+  for (const file of files) {
+    const name = safeReleaseName(file);
+    const slot: ReleaseSlot | "" =
+      name === releaseNames.entry ? "entry"
+        : name === releaseNames.archive ? "archive"
+          : desktop && name === releaseNames.startup ? "startup"
+            : "";
+    if (!slot) {
+      extras.push(name);
+      continue;
+    }
+    if (seen.has(slot)) {
+      duplicates.push(name);
+      continue;
+    }
+    seen.add(slot);
+    slots[slot] = file;
+  }
+  if (duplicates.length) {
+    return { mode: "batch", slots, error: t("git.bindErrorDuplicate", { files: [...new Set(duplicates)].join(", ") }) };
+  }
+  if (extras.length) {
+    return { mode: "batch", slots, error: t("git.bindErrorExtra", { files: [...new Set(extras)].join(", ") }) };
+  }
+  const missing = releaseSlots(desktop).filter((slot) => !slots[slot]).map((slot) => releaseNames[slot]);
+  return {
+    mode: "batch", slots,
+    error: missing.length ? t("git.bindErrorMissing", { files: missing.join(", ") }) : "",
+  };
+}
+
+function individualChoice(slots: ReleaseSlots, desktop: boolean): ReleaseChoice {
+  const chosen = releaseSlots(desktop).some((slot) => Boolean(slots[slot]));
+  const missing = releaseSlots(desktop).filter((slot) => !slots[slot]).map((slot) => releaseNames[slot]);
+  return {
+    mode: "individual", slots,
+    error: chosen && missing.length ? t("git.bindErrorMissing", { files: missing.join(", ") }) : "",
+  };
+}
 
 function isBuildTool(id: string): boolean {
   return id === "git" || id === "builder-toolchain" || id.startsWith("workspace-");
@@ -175,7 +242,7 @@ export function GitSource() {
     field.current?.focus();
   };
 
-  if (built) return <BuiltSource result={built} desktop={Boolean(inspection?.value.requiresStartupProof)} failed={failed} busy={busy} mayRun={mayRun} onReview={() => { void review(); }} onBind={(entry, archive, startup) => { void bind(entry, archive, startup); }} onReset={reset} />;
+  if (built) return <BuiltSource key={`${inspection?.handle ?? ""}:${built.status}:${built.packageHandle}:${built.artifact?.sha256 ?? ""}`} result={built} desktop={Boolean(inspection?.value.requiresStartupProof)} failed={failed} busy={busy} mayRun={mayRun} onReview={() => { void review(); }} onBind={(entry, archive, startup) => { void bind(entry, archive, startup); }} onReset={reset} />;
   if (inspection) {
     return <InspectedSource inspection={inspection.value} failed={failed} busy={busy} mayRun={mayRun} onExecute={() => { void execute(); }} onReset={reset} resultRef={result} />;
   }
@@ -352,26 +419,37 @@ function BuiltSource({ result, desktop, failed, busy, mayRun, onReview, onBind, 
   onReset: () => void;
 }) {
   const verified = result.status === "artifact_verified" && Boolean(result.packageHandle);
-  const [entryFile, setEntryFile] = useState<File>();
-  const [archiveFile, setArchiveFile] = useState<File>();
-  const [startupFile, setStartupFile] = useState<File>();
+  const [choice, setChoice] = useState<ReleaseChoice>();
+  const slots = choice?.slots;
+  const ready = Boolean(
+    choice && !choice.error && slots?.entry && slots.archive && (!desktop || slots.startup),
+  );
+  const state = verified ? t("git.stateReady") : t("git.stateWaiting");
+  const next = verified ? t("git.nextReady") : t(desktop ? "git.nextDesktopWaiting" : "git.nextWaiting");
+
+  const chooseBatch = (files: FileList | null): void => {
+    const list = files ? Array.from(files) : [];
+    setChoice(list.length ? batchChoice(list, desktop) : undefined);
+  };
+
+  const chooseIndividual = (slot: ReleaseSlot, file?: File): void => {
+    setChoice((previous) => {
+      const current: ReleaseSlots = previous?.mode === "individual" ? { ...previous.slots } : {};
+      if (!file) return individualChoice(current, desktop);
+      return individualChoice({ ...current, [slot]: file }, desktop);
+    });
+  };
+
+  const verifyRelease = (): void => {
+    if (!ready || !slots?.entry || !slots.archive || (desktop && !slots.startup) || !mayRun) return;
+    const chosen = { entry: slots.entry, archive: slots.archive, startup: desktop ? slots.startup : undefined };
+    setChoice(undefined);
+    onBind(chosen.entry, chosen.archive, chosen.startup);
+  };
+
   return (
     <section tabIndex={-1} aria-label={t("git.outcome")}>
-      <Title sub={result.guidance}>{t("git.outcome")}</Title>
-      <Facts facts={[
-        [t("git.status"), result.status],
-        [t("git.app"), result.appName || result.appId],
-        [t("git.resolvedVersion"), result.version],
-        [t("git.commit"), <code key="commit">{result.reference?.commit ?? ""}</code>],
-        [t("git.isolation"), result.isolation],
-        result.trust && [t("git.trust"), result.trust],
-        result.artifact?.sizeBytes ? [t("git.packageSize"), size(result.artifact.sizeBytes)] : false,
-        result.artifact?.entryName && [t("git.entry"), result.artifact.entryName],
-        result.artifact?.signed !== undefined && [t("git.signed"), result.artifact.signed ? t("git.yes") : t("git.no")],
-        desktop && result.artifact && [t("git.startupProof"), result.artifact.startupProof ? t("git.yes") : t("git.no")],
-      ]} />
-      {result.outstanding.length ? <Note icon="mind">{t("git.outstanding", { items: result.outstanding.join(", ") })}</Note> : null}
-      {!verified ? <Note tone="bad" icon="mind">{t("git.notInstallable")}</Note> : null}
+      <Title sub={next}>{state}</Title>
       {failed ? <Note tone="bad" icon="mind">{sentence(failed)}</Note> : null}
       <div className="acts">
         {verified ? <Press type="button" look="main" disabled={!mayRun} onClick={onReview}>{t(busy === "plan" ? "git.planning" : "git.review")}</Press> : null}
@@ -382,22 +460,54 @@ function BuiltSource({ result, desktop, failed, busy, mayRun, onReview, onBind, 
           <summary>{t("git.bindTitle")}</summary>
           <p className="fine">{t(desktop ? "git.bindHintDesktop" : "git.bindHint")}</p>
           <div className="field">
-            <label>{t("git.bindEntry")}<input type="file" accept=".json,application/json" onChange={(event) => { setEntryFile(event.target.files?.[0]); }} /></label>
+            <label>{t("git.bindTogether")}
+              <input type="file" multiple accept=".json,.gz,application/json,application/gzip,application/x-gzip" onChange={(event) => { chooseBatch(event.target.files); }} />
+            </label>
+            <p className="fine">{t(desktop ? "git.bindTogetherHintDesktop" : "git.bindTogetherHint")}</p>
           </div>
-          <div className="field">
-            <label>{t("git.bindArchive")}<input type="file" accept=".gz,application/gzip,application/x-gzip" onChange={(event) => { setArchiveFile(event.target.files?.[0]); }} /></label>
-          </div>
-          {desktop ? (
-            <div className="field">
-              <label>{t("git.bindStartup")}<input type="file" accept=".json,application/json" onChange={(event) => { setStartupFile(event.target.files?.[0]); }} /></label>
-              <p className="fine">{t("git.bindStartupHint")}</p>
-            </div>
+          {choice ? (
+            choice.error
+              ? <Note tone="bad" icon="mind">{choice.error}</Note>
+              : ready ? <p className="fine" role="status">{t("git.releaseFilesReady")}</p> : null
           ) : null}
+          <details className="more">
+            <summary>{t("git.bindSeparately")}</summary>
+            <p className="fine">{t(desktop ? "git.bindSeparatelyHintDesktop" : "git.bindSeparatelyHint")}</p>
+            <div className="field">
+              <label>{t("git.bindEntry")}<input type="file" accept=".json,application/json" onChange={(event) => { chooseIndividual("entry", event.target.files?.[0]); }} /></label>
+            </div>
+            <div className="field">
+              <label>{t("git.bindArchive")}<input type="file" accept=".gz,application/gzip,application/x-gzip" onChange={(event) => { chooseIndividual("archive", event.target.files?.[0]); }} /></label>
+            </div>
+            {desktop ? (
+              <div className="field">
+                <label>{t("git.bindStartup")}<input type="file" accept=".json,application/json" onChange={(event) => { chooseIndividual("startup", event.target.files?.[0]); }} /></label>
+                <p className="fine">{t("git.bindStartupHint")}</p>
+              </div>
+            ) : null}
+          </details>
           <div className="acts">
-            <Press type="button" look="plain" disabled={!mayRun || !entryFile || !archiveFile || (desktop && !startupFile)} onClick={() => { if (entryFile && archiveFile && (!desktop || startupFile)) onBind(entryFile, archiveFile, startupFile); }}>{t(busy === "bind" ? "git.binding" : "git.bind")}</Press>
+            <Press type="button" look="plain" disabled={!mayRun || !ready} onClick={verifyRelease}>{t(busy === "bind" ? "git.binding" : "git.bind")}</Press>
           </div>
         </details>
       ) : null}
+      <details className="more">
+        <summary>{t("git.details")}</summary>
+        <p className="fine">{result.guidance}</p>
+        <Facts facts={[
+          [t("git.status"), result.status],
+          [t("git.app"), result.appName || result.appId],
+          [t("git.resolvedVersion"), result.version],
+          [t("git.commit"), <code key="commit">{result.reference?.commit ?? ""}</code>],
+          [t("git.isolation"), result.isolation],
+          result.trust && [t("git.trust"), result.trust],
+          result.artifact?.sizeBytes ? [t("git.packageSize"), size(result.artifact.sizeBytes)] : false,
+          result.artifact?.entryName && [t("git.entry"), result.artifact.entryName],
+          result.artifact?.signed !== undefined && [t("git.signed"), result.artifact.signed ? t("git.yes") : t("git.no")],
+          desktop && result.artifact && [t("git.startupProof"), result.artifact.startupProof ? t("git.yes") : t("git.no")],
+          result.outstanding.length ? [t("git.outstandingLabel"), result.outstanding.join(", ")] : false,
+        ]} />
+      </details>
     </section>
   );
 }

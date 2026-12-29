@@ -130,8 +130,9 @@ func TestConnectBindGitSourceTransportsOptionalDesktopStartupProof(t *testing.T)
 			Startup:                json.RawMessage(startupRaw),
 		},
 	}
+	stateDir := t.TempDir()
 	service := githubinternal.New(githubinternal.Config{
-		Client: producer, Packages: handlerStore{dir: t.TempDir()}, StateDir: func(context.Context) (string, error) { return t.TempDir(), nil },
+		Client: producer, Packages: handlerStore{dir: t.TempDir()}, StateDir: func(context.Context) (string, error) { return stateDir, nil },
 	})
 	_, handler := gitsourceconnect.NewGitSourceServiceHandler(NewConnectHandler(service))
 	server := httptest.NewServer(handler)
@@ -197,6 +198,16 @@ func TestConnectBindGitSourceTransportsOptionalDesktopStartupProof(t *testing.T)
 	if err == nil || rejected != nil || connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("package startup proof = response %+v err %v", rejected, err)
 	}
+	producer.bindErr = &githubinternal.Error{Code: "failed_precondition", Message: "The built package did not pass signing or verification. Nothing was installed."}
+	tampered, err := client.BindGitSource(ctx, connect.NewRequest(&gitsourcev1.BindGitSourceRequest{
+		Target: "local", ReviewHandle: inspected.Msg.GetReviewHandle(),
+		EntrySignedJson: string(signed), ComponentArchiveBase64: base64.StdEncoding.EncodeToString(archive),
+		StartupJson: strPtr(`{"schema_version":2,"started":false}`),
+	}))
+	if err == nil || tampered != nil || connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("mismatched proof refusal = response %+v err %v", tampered, err)
+	}
+	producer.bindErr = nil
 	producer.bindReceipt = githubinternal.Receipt{
 		SchemaVersion: "1", Status: githubinternal.StatusStagedNeedsReleaseSigning,
 		ExecutionReviewSHA256: review, Scenario: "desk", Version: "1.0.0", Target: "package",

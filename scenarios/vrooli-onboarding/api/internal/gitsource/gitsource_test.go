@@ -461,6 +461,37 @@ func TestBindImportsSignedContentOnlyAndPlansTheVerifiedStage(t *testing.T) {
 	if _, err := service.BindSource(context.Background(), "local", inspected.ReviewHandle, "not-json", "YXJjaGl2ZQ=="); err == nil || err.(*Error).Code != "invalid_argument" {
 		t.Fatalf("invalid entry error = %v", err)
 	}
+	if _, err := service.BindSource(context.Background(), "local", inspected.ReviewHandle, entry, "YXJjaGl2ZQ==", `{"started":true}`); err == nil || err.(*Error).Code != "invalid_argument" {
+		t.Fatalf("package startup proof error = %v", err)
+	}
+}
+
+func TestBindSourceForwardsDesktopStartupProofAndRefusesInvalidProof(t *testing.T) {
+	client := &fakeClient{inspection: testInspection()}
+	service := newService(t, client, &fakeStore{}, &fakePlanner{id: "plan-desktop-1"})
+	inspected, err := service.InspectSource(context.Background(), InspectRequest{
+		RepositoryKind: RepositoryPersonal, Repository: "https://fixture.invalid/private.git",
+		Scenario: "desk", Version: "1.0.0", BuildTarget: TargetDesktop, Platform: "linux",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := `{"id":"desk","version":"1.0.0","publisher":"Vrooli"}`
+	startup := `{"schema_version":2,"sha256":"` + testArchiveHash + `","started":true}`
+	if _, err := service.BindSource(context.Background(), "local", inspected.ReviewHandle, entry, "YXJjaGl2ZQ==", startup); err != nil {
+		t.Fatalf("desktop bind with startup: %v", err)
+	}
+	if client.bound.Startup == nil || string(client.bound.Startup) != startup || client.bound.Target != TargetDesktop {
+		t.Fatalf("forwarded desktop bind request = %+v", client.bound)
+	}
+	for name, bad := range map[string]string{
+		"invalid json": "{bad",
+		"oversized":    `{"x":"` + strings.Repeat("x", 1<<20) + `"}`,
+	} {
+		if _, err := service.BindSource(context.Background(), "local", inspected.ReviewHandle, entry, "YXJjaGl2ZQ==", bad); err == nil || err.(*Error).Code != "invalid_argument" {
+			t.Fatalf("%s startup proof error = %v", name, err)
+		}
+	}
 }
 
 func hash(data []byte) string {
