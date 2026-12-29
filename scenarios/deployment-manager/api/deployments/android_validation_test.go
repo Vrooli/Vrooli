@@ -25,7 +25,7 @@ func TestHTTPAndroidRampValidatesImmutableArtifactAndReportsExactDeploymentIdent
 			if r.URL.Query().Get("immutable_ref") != ref {
 				t.Errorf("metadata ref=%q", r.URL.Query().Get("immutable_ref"))
 			}
-			_, _ = w.Write([]byte(`{"immutable_ref":"` + ref + `","apk_checksum":"sha256:apk","package_name":"com.example.app","version_name":"1.0","version_code":1,"signing":"debug-only"}`))
+			_, _ = w.Write([]byte(`{"immutable_ref":"` + ref + `","checksum":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","apk_checksum":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","package_name":"com.example.app","version_name":"1.0","version_code":1,"signing":"debug-only"}`))
 		case "GET /api/v1/validation/catalog":
 			if r.URL.Query().Get("scenario") != "example" {
 				t.Errorf("catalog scenario=%q", r.URL.Query().Get("scenario"))
@@ -43,7 +43,7 @@ func TestHTTPAndroidRampValidatesImmutableArtifactAndReportsExactDeploymentIdent
 		case "POST /api/v1/validation/matrices/run-1/start":
 			_, _ = w.Write([]byte(`{}`))
 		case "GET /api/v1/validation/matrices/run-1":
-			_, _ = w.Write([]byte(`{"run_id":"run-1","state":"queued","matrix":{"matrix_id":"matrix-1","scenario_name":"example","artifact_digest":"sha256:apk","targets":[{"target_id":"android-physical-1","display_name":"Moto"}]},"selection":{"metadata":{"immutable_ref":"` + ref + `"},"deployment_profile_id":"profile-1","deployment_git_commit":"0123456789012345678901234567890123456789"},"gate":{"passed":true},"release_report":{}}`))
+			_, _ = w.Write([]byte(`{"run_id":"run-1","state":"queued","matrix":{"matrix_id":"matrix-1","scenario_name":"example","artifact_digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","targets":[{"target_id":"android-physical-1","display_name":"Moto"}]},"selection":{"metadata":{"immutable_ref":"` + ref + `"},"deployment_profile_id":"profile-1","deployment_git_commit":"0123456789012345678901234567890123456789"},"gate":{"passed":true},"release_report":{}}`))
 		default:
 			t.Errorf("unexpected producer request %s %s", r.Method, r.URL.String())
 			http.NotFound(w, r)
@@ -55,14 +55,14 @@ func TestHTTPAndroidRampValidatesImmutableArtifactAndReportsExactDeploymentIdent
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.RunID != "run-1" || result.State != "queued" || result.ProfileID != "profile-1" || result.TargetID != "android-physical-1" || result.ArtifactDigest != "sha256:apk" {
+	if result.RunID != "run-1" || result.State != "queued" || result.ProfileID != "profile-1" || result.TargetID != "android-physical-1" || result.ArtifactDigest != "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" {
 		t.Fatalf("result=%+v", result)
 	}
 	selection := created["selection"].(map[string]any)
 	if selection["deployment_profile_id"] != "profile-1" || selection["deployment_git_commit"] != "0123456789012345678901234567890123456789" {
 		t.Fatalf("deployment identity not bound into matrix: %#v", selection)
 	}
-	if selection["artifact_digest"] != "sha256:apk" {
+	if selection["artifact_digest"] != "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" {
 		t.Fatalf("artifact digest not bound: %#v", selection)
 	}
 	if key, ok := selection["idempotency_key"].(string); !ok || !strings.HasPrefix(key, "deployment-manager-android:") {
@@ -84,7 +84,7 @@ func TestHTTPAndroidRampRejectsUnavailableExplicitTargetBeforeCreatingMatrix(t *
 		w.Header().Set("Content-Type", "application/json")
 		switch r.Method + " " + r.URL.Path {
 		case "GET /api/v1/android/artifacts/metadata":
-			_, _ = w.Write([]byte(`{"immutable_ref":"` + ref + `","apk_checksum":"sha256:apk","package_name":"com.example.app","version_name":"1.0","version_code":1,"signing":"debug-only"}`))
+			_, _ = w.Write([]byte(`{"immutable_ref":"` + ref + `","checksum":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","apk_checksum":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","package_name":"com.example.app","version_name":"1.0","version_code":1,"signing":"debug-only"}`))
 		case "GET /api/v1/validation/catalog":
 			_, _ = w.Write([]byte(`{"targets":[{"descriptor":{"target_id":"android-physical-1","display_name":"Moto","available":false,"reason":"device-control cannot reach the phone"},"kind":"bridge"}]}`))
 		case "POST /api/v1/android/matrices":
@@ -161,5 +161,43 @@ func TestAndroidValidationHandlerRequiresReportReceiptAndBindsProfileScenario(t 
 	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/v1/android/validate/run-1", nil))
 	if recorder.Code != http.StatusBadGateway {
 		t.Fatalf("unreported matrix status=%d body=%s", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestPrivateAndroidPackageRetainsOwnerIdentity(t *testing.T) {
+	hash := strings.Repeat("a", 64)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer scoped-android-token" {
+			t.Error("missing service proof")
+		}
+		switch r.Method + " " + r.URL.Path {
+		case "POST /api/v1/android/build":
+			var in map[string]string
+			if json.NewDecoder(r.Body).Decode(&in) != nil || in["source_ref"] != "/bundle" || in["package_name"] != "com.vrooli.preview.app_demo" || in["version_name"] != "1.2.3" || in["signing"] != "" {
+				t.Errorf("bad package request %v", in)
+			}
+			json.NewEncoder(w).Encode(map[string]any{"immutable_ref": "android-debug:" + hash, "checksum": "sha256:" + hash, "size_bytes": 200, "metadata": map[string]string{"package_name": "com.vrooli.preview.app_demo", "version_name": "1.2.3", "signing": "debug-only"}})
+		case "GET /api/v1/android/artifacts/apk":
+			w.Header().Set("X-Vrooli-Immutable-Ref", "android-debug:"+hash)
+			w.Header().Set("X-Vrooli-Artifact-Checksum", "sha256:"+hash)
+			w.Header().Set("X-Vrooli-APK-Checksum", "sha256:"+strings.Repeat("b", 64))
+			w.Write([]byte("test"))
+		default:
+			t.Error("unexpected route")
+		}
+	}))
+	defer server.Close()
+	client := &HTTPAndroidRamp{port: androidTestPort(server), Authorization: androidTestToken}
+	got, n, err := client.BuildDebug(t.Context(), "demo", "/bundle", "1.2.3")
+	if err != nil || got != hash || n != 200 {
+		t.Fatal(got, n, err)
+	}
+	response, err := client.DebugAPK(t.Context(), hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if _, err := client.DebugAPK(t.Context(), strings.Repeat("c", 64)); err == nil {
+		t.Fatal("accepted a different APK")
 	}
 }

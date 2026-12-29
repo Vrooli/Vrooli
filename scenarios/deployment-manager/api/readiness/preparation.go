@@ -147,6 +147,12 @@ func (p *Preparer) startEvaluation(ctx context.Context, request PrepareRequest) 
 	if err != nil {
 		return nil, err
 	}
+	// The qualification producer follows the signed identity. A caller's
+	// release declarations cannot suppress a desktop qualification.
+	request.Facts["web_console_download"] = "false"
+	if identity.Scenario == "web-console" && identity.Channel == "stable" {
+		request.Facts["web_console_download"] = "true"
+	}
 	// Only the typed preview input may request this check. The producer
 	// verifies applicability against the durable destination.
 	if request.ExistingCloudUpdatePreview != nil {

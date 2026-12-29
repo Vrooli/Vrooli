@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/targetmodel"
+	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 )
 
 // TargetIdentity is the complete delivery target identity. Platform alone is
@@ -128,7 +129,9 @@ type CandidateIntent struct {
 	ProfileID              string                 `json:"profile_id"`
 	CandidateCommit        string                 `json:"candidate_commit"`
 	ProfileRevision        string                 `json:"profile_revision"`
-	ExpectedLinuxSignerRef string                 `json:"expected_linux_signer_ref"`
+	ExpectedLinuxSignerRef string                 `json:"expected_linux_signer_ref,omitempty"`
+	ExpectedSignerRef      string                 `json:"expected_signer_ref,omitempty"`
+	InstallationScopes     []string               `json:"installation_scopes,omitempty"`
 	PolicyDigest           string                 `json:"policy_digest"`
 	CapabilityDeclaration  *CapabilityDeclaration `json:"capability_declaration,omitempty"`
 	Targets                []TargetIdentity       `json:"targets"`
@@ -139,18 +142,31 @@ type CandidateIntent struct {
 	SourceReleaseDigest    string                 `json:"source_release_digest"`
 }
 
+// SignerRef reads existing immutable GPG intents without changing their
+// serialized identity. New desktop intents carry a platform-neutral signer.
+func (i CandidateIntent) SignerRef() string {
+	if i.ExpectedSignerRef != "" {
+		return i.ExpectedSignerRef
+	}
+	return i.ExpectedLinuxSignerRef
+}
+
 func (i CandidateIntent) Canonical() (CandidateIntent, error) {
 	i.Scenario = strings.TrimSpace(i.Scenario)
 	i.ProfileID = strings.TrimSpace(i.ProfileID)
 	i.CandidateCommit = strings.TrimSpace(i.CandidateCommit)
 	i.ProfileRevision = strings.TrimSpace(i.ProfileRevision)
 	i.ExpectedLinuxSignerRef = strings.TrimSpace(i.ExpectedLinuxSignerRef)
+	i.ExpectedSignerRef = strings.TrimSpace(i.ExpectedSignerRef)
+	if (i.ExpectedLinuxSignerRef == "") == (i.ExpectedSignerRef == "") {
+		return CandidateIntent{}, fmt.Errorf("candidate intent requires exactly one expected signer")
+	}
 	i.PolicyDigest = strings.TrimSpace(i.PolicyDigest)
 	i.Channel = strings.TrimSpace(i.Channel)
 	i.DestinationRevisionID = strings.TrimSpace(i.DestinationRevisionID)
 	i.SourceReleaseDigest = strings.TrimSpace(i.SourceReleaseDigest)
-	if slices.Contains([]string{i.Scenario, i.ProfileID, i.CandidateCommit, i.ProfileRevision, i.ExpectedLinuxSignerRef, i.PolicyDigest, i.Channel, i.DestinationRevisionID}, "") || i.PolicyVersion <= 0 || i.AuthorizationEpoch == 0 || i.SourceReleaseDigest == "" {
-		return CandidateIntent{}, fmt.Errorf("candidate intent requires scenario, profile, commit, profile revision, expected Linux signer, policy digest, targets, channel, policy version, destination, authorization epoch, and source release digest")
+	if slices.Contains([]string{i.Scenario, i.ProfileID, i.CandidateCommit, i.ProfileRevision, i.SignerRef(), i.PolicyDigest, i.Channel, i.DestinationRevisionID}, "") || i.PolicyVersion <= 0 || i.AuthorizationEpoch == 0 || i.SourceReleaseDigest == "" {
+		return CandidateIntent{}, fmt.Errorf("candidate intent requires scenario, profile, commit, profile revision, expected signer, policy digest, targets, channel, policy version, destination, authorization epoch, and source release digest")
 	}
 	if len(i.SourceReleaseDigest) != 64 || i.SourceReleaseDigest != strings.ToLower(i.SourceReleaseDigest) {
 		return CandidateIntent{}, fmt.Errorf("source_release_digest must be a bare lowercase S2C release SHA256")
@@ -184,6 +200,26 @@ func (i CandidateIntent) canonicalTargets() (CandidateIntent, error) {
 	for index := range targets {
 		if index > 0 && targets[index].key() == targets[index-1].key() {
 			return CandidateIntent{}, fmt.Errorf("candidate intent contains duplicate target %q", targets[index].ID)
+		}
+	}
+	if i.ExpectedSignerRef != "" {
+		if len(targets) != 1 {
+			return CandidateIntent{}, fmt.Errorf("prepare a separate intent per signed desktop target")
+		}
+		target := deliveryramp.DesktopReleaseTarget(targets[0])
+		if err := target.ValidateSigner(i.ExpectedSignerRef); err != nil {
+			return CandidateIntent{}, err
+		}
+		scopes, err := deliveryramp.CanonicalInstallationScopes(target.OS, i.InstallationScopes)
+		if err != nil {
+			return CandidateIntent{}, err
+		}
+		i.InstallationScopes = scopes
+	} else {
+		for _, target := range targets {
+			if target.OS != "linux" || len(i.InstallationScopes) > 0 {
+				return CandidateIntent{}, fmt.Errorf("legacy Linux signing identity cannot select other platforms or installation scopes")
+			}
 		}
 	}
 	i.Targets = targets
@@ -220,13 +256,16 @@ func CurrentProfileRevision(profileID string, version int) string {
 }
 
 type CandidatePreparationContext struct {
-	ProfileID       string
-	Scenario        string
-	ProfileVersion  uint32
-	ProfileRevision string
-	PolicyVersion   int32
-	PolicyDigest    string
-	LinuxSignerRef  string
+	ProfileID          string
+	Scenario           string
+	ProfileVersion     uint32
+	ProfileRevision    string
+	PolicyVersion      int32
+	PolicyDigest       string
+	LinuxSignerRef     string
+	SignerRef          string
+	Target             TargetIdentity
+	InstallationScopes []string
 }
 
 func (c Candidate) Canonical() (Candidate, error) {
@@ -461,6 +500,9 @@ func (r PublicationReceipt) TrustedPublication() bool {
 // ClientUpdateReceipt proves that an installed predecessor consumed and
 // relaunched the exact successor artifact.
 type ClientUpdateReceipt struct {
+	Windows *WindowsClientReadback `json:"windows,omitempty"`
+	// Set only by the repository after checking both release packages.
+	windowsVerified *verifiedWindowsUpdate
 	CandidateID     string         `json:"candidate_id"`
 	PredecessorRef  string         `json:"predecessor_ref"`
 	SuccessorDigest string         `json:"successor_digest"`

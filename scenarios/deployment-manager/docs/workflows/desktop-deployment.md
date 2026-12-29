@@ -46,23 +46,29 @@ The profile is operator intent. It is not a release approval.
 
 ## Try a private Linux installer
 
-Choose **Deploy → Desktop → Your website → Build installer**. This builds
-one unsigned, bundled AppImage from the local workspace. It can include
-uncommitted development work. Test it only in an isolated environment.
-The public channel, approval and update history stay separate.
+In **Deploy**, choose Desktop and Web Console. Set the version, select
+Linux and include this computer in the device plan. Start the private build.
+Scenario to Desktop builds an unsigned AppImage from the local workspace,
+including uncommitted changes. Web Console opts into the owner’s
+`build:desktop` hook. Scenario to Desktop rebuilds the renderer and
+checks the entry point digest against the exported manifest. Other
+scenarios without that hook need a current UI distribution before
+packaging. Test Genie runs alongside the builder.
+Keep the build URL to reopen the same run.
 
-You can close the page while it builds. Reopen **Your website** or **Linux**
-on the same profile to see the active stage, elapsed time, failure advice
-or the verified download. Both views use the same build receipt. If the
-connection drops, refresh the status before starting another job.
+Choose **Inspect files** as soon as packaging finishes. Verify the filename
+and digest. After the run finishes, choose **Check offline launch** and
+confirm the check. Deployment Manager verifies the downloaded bytes against
+the selected build and opens a disposable Linux x64 session with Bubblewrap
+and Xvfb. The result covers offline startup of this Web Console version.
+Check connected services, installation and customer journeys separately.
+If the host lacks the required tools or desktop builder access, the device
+stays pending. You can still report a manual test of the same file.
+Use **Review release** for outstanding checks. Private tests never publish
+a download or authorize a signed release.
 
-Open **Build details** to see the exact service IDs. A service that was
-still starting when the check ended may work when you open the app. A
-skipped service may need separate setup, such as a phone tunnel. Check
-unavailable services in the build log before relying on those features.
-
-The CLI uses the same API. Create a new request file containing the exact
-profile ID and a unique request key. Reuse that file to replay a lost reply.
+The profile-based CLI has a separate installer receipt. Create a request
+file with the profile ID and a unique key. Reuse it to replay a lost reply.
 
 ```sh
 jq -n --arg profile "$PROFILE_ID" --arg key "$(uuidgen)" \

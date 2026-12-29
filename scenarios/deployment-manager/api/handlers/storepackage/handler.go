@@ -1,5 +1,4 @@
-// Package storepackage exposes local package reports independently of the
-// shop mutation handler. A request cannot execute a tool or open a file.
+// Package storepackage handles signing identity setup, package evidence and manual dashboard reports.
 package storepackage
 
 import (
@@ -9,16 +8,31 @@ import (
 	"net/http"
 
 	"deployment-manager/internal/authz"
+	"deployment-manager/internal/office"
 	"deployment-manager/internal/storepackage"
 	"deployment-manager/shared"
 	"github.com/gorilla/mux"
 )
 
-type Handler struct{ store storepackage.Store }
+type Handler struct {
+	store  storepackage.Store
+	linux  linuxSigning
+	apple  appleHost
+	office *office.Service
+}
 
-func New(db shared.RoutedDBTX) *Handler { return &Handler{storepackage.Store{DB: db}} }
+func New(db shared.RoutedDBTX) *Handler {
+	return &Handler{store: storepackage.Store{DB: db}}
+}
+
+func (h *Handler) WithOffice(service *office.Service) *Handler {
+	h.office = service
+	return h
+}
 
 func (h *Handler) RegisterRoutes(router *mux.Router) {
+	router.HandleFunc("/api/v1/shops/ios/export", h.iosExport).Methods("GET", "POST")
+	router.HandleFunc("/api/v1/shops/signer", h.signer).Methods("GET", "PUT")
 	router.HandleFunc("/api/v1/shops/submissions", h.submissions).Methods("GET", "POST")
 	router.HandleFunc("/api/v1/shops/{shop}/packages", h.handle).Methods("GET", "POST")
 }

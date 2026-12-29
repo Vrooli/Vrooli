@@ -6,6 +6,22 @@ Descriptions include accepted platforms, drawing, questions, limits, seller
 papers, fee source and last check. A rule older than 30 days needs checking.
 A catalog entry without an adapter can show its requirements. It cannot open.
 
+## Website and downloads
+
+On **All apps**, the first storefront shows the public website. Choose
+**Landing page** to focus on that site or **View site** to inspect its
+health and release history. **Live** means the homepage responded. A
+waitlist can be live. Sign-in, payments and installing an app each need
+their own evidence. If the probe fails, **Check website** leaves
+availability unresolved.
+
+Select an app to see **Downloads** at the same address. That door opens
+the app’s distribution record. The website can be live before any app
+has a public installer. **Prepare** opens release planning for that app.
+A new workspace can suggest **Web Console** from the local catalog before
+any deployment exists. This preview shows **No saved release**. Choosing
+it leaves the list of profiles unchanged.
+
 ## Checking an open shop
 
 Select one app on the Street. **No walk** means the shopper has no recorded
@@ -23,10 +39,18 @@ opening a shop or expanding a rollout.
 
 ## Finding an app
 
-Open a shop from **All apps** to see the apps already open there first,
-followed by the remaining apps and their status. With more than five apps,
-search by display name or scenario ID. The same search works in Pictures.
+With multiple apps, open a store from **All apps** to see the apps
+already open there first, followed by the remaining apps and their status. With more than five apps,
+search by display name or scenario ID. In **Queue**, use the same search to filter
+the app list and expand **All destinations** to compare shop statuses.
+Select a cell to open the exact app and destination.
 Apps sharing a name show their scenario IDs so you can choose the right one.
+
+**Setup** points to unfinished account requirements. Select the storefront
+to prepare that store. The **Opening days** row still opens the full shop
+checklist. A direct Mac download can be open while the Mac App Store
+submission is in review. **Review** opens the store decision for its saved
+deployment profile.
 
 The Street requests `fallback=initials` for display icons. A colored
 monogram fills in for a missing or solid-color template PNG. For store
@@ -62,8 +86,8 @@ Older Chrome and Vrooli receipts used `partly_open` for listing visibility. The 
 
 ## Choose where to start
 
-On the Street, choose **Add an app**, find your app and select the shops
-to prepare. Yellow cards are selected. Select the paper count to see
+On the Street, choose **Add an app** and then **All apps and deployments**.
+Find your app, choose **Choose shops** and select the shops to prepare. Yellow cards are selected. Select the paper count to see
 which documents are missing, pending or expired, which shops need each
 one, and which prerequisite comes first. The count excludes papers already
 in good standing. Office still flags approaching renewals.
@@ -358,20 +382,41 @@ no installation has begun applying it and nobody has stopped the trial.
 
 On a Linux desktop that supports [supervised updates](../../../scenario-to-desktop/docs/guides/AUTO_UPDATES.md), a trial executable that exits before startup completes automatically returns to the verified predecessor. A failed launch stops further offers once reported. Power loss can delay reporting until the next start. The server checks the launch deadline before serving another candidate. Repair uses a higher compatible version for the original group.
 
+## Set up distribution
+
+Choose **Store setup** for the app. Select Google Play, App Store, Microsoft Store, Mac App Store or Linux. Each row opens the manual steps. **Resolve together** passes the outstanding tasks to the permissions screen. Opening that screen grants no authority.
+
+- **Developer account** links to enrollment. Record its status and expiration in Office from here. For personal Play accounts, record the closed test and check production access. Linux uses a download website.
+- **Signing key** records the public certificate fingerprint for the selected app, profile and store. Use the certificate’s SHA-256 fingerprint. Never paste the key or an access token. Confirm the actual build’s signature with the signing provider. Recording a fingerprint alone cannot sign a package.
+- For **Linux**, the signer comes directly from Scenario to Desktop. With no signing configuration, confirm a public name and email to enable a managed GPG key across this app’s profiles. The desktop service creates or reuses the default identity and keeps its secrets in Credential Authority. This screen cannot rotate an existing key. If setup is interrupted, refresh signing before trying again.
+- **Business details** updates the shared seller profile and any applicable business or payment records. **Store listing** shows missing fields and opens the saved listing.
+- **Prepare build** opens the app’s release plan. The checklist counts local setup steps. It cannot establish store acceptance or public availability.
+
+### Export a signed iPhone app
+
+Private iOS builds prepare an Xcode project. To request a signed package, choose **App Store → Export IPA** in Store setup. This operation never uploads, submits or publishes.
+
+1. Record the seller, current Apple membership and distribution certificate SHA-256. Keep the actual signing credentials on the Mac.
+2. Run Deployment Manager and Scenario to iOS on the same provisioned Mac. They need shared access to the app’s compiled files and the owner’s temporary export directory. Check the [iOS builder prerequisites](../../../scenario-to-ios/docs/reference/store-preparation.md). The builder must report program enrollment, verified identity, a Mac host and a signing reference as ready. A connected simulator or an Office record alone cannot satisfy these checks. The current default iOS service probes the host only. Until its owner supplies trusted Apple readiness evidence, export stays blocked.
+3. Place an opaque 1024 × 1024 `mobile-icon.png` of at most 10 MiB beside `ui/dist/index.html`. Include only public assets, with no symbolic links. Enter the display name, ten-character Apple team ID, registered bundle ID, numeric version and positive build number.
+4. Choose **Review export** and verify the identity, source and icon hashes. The same signed-in human has ten minutes to confirm **Sign and export IPA**. This approval works once. Changes to the source or signing selection require a new review. Xcode uses automatic signing for the chosen team. A mismatched certificate fails verification after export.
+5. Deployment Manager checks the returned digest, file location, embedded web assets, code signature, certificate, team and bundle metadata. **IPA verified** includes the local path and SHA-256. Choose **Review submission** to carry that version and digest into the manual status form. Apple acceptance and on-device testing remain separate.
+6. After an interruption or missing receipt, check the signing Mac before starting a new review. A previous attempt may have produced an archive even when Deployment Manager could not verify it.
+
 ## Track a store review
 
-Open **Windows**, **Google Play** or **App Store** on the app’s Street. Choose the deployment profile when prompted, then **Track store review**. The dashboard link goes to the store’s own site. Only a signed-in person with write permission can record updates.
+Choose **Review submission** or expand **Already submitted?** to record an existing submission. Open the provider dashboard to submit a signed build or check a decision. Only a signed-in person with write permission can record the result. Linux downloads use the website release workflow.
 
-1. Check the opening checklist, listing, account and any closed test still in progress. For Windows import the MSIX package report. For a phone use the version and SHA-256 from the exact build receipt.
+1. Check the opening checklist, listing, account and any closed test still in progress. For Windows import the MSIX package report. For iOS, Android or the Mac App Store use the version and SHA-256 from the exact build receipt.
 2. Choose **Record store status**. Enter the current dashboard status. Use **Preparing** until there is a submission. After that include the submission ID or build number. Leave out credentials, private links and correspondence.
 3. Set an optional follow-up date. The Street shows an in-app reminder on that date in the device’s local time. **Update status** records a new observation of the same file. Check the store yourself. Nashira does not poll these dashboards or send external notifications.
 4. For **Changes requested**, choose the issue category. Read the reviewer’s response in the store. A [reviewer message in People](money-people.md#a-store-refused-a-submission) has its own reply and sign-in checks. Select **Track another build** for a different file. On Windows import its package report first.
 5. Approval, a release request and a reported release are separate milestones. Make release decisions in the store with the appropriate authorization. Record only observed milestones. Each shop tracks one build at a time for this app and profile. Changing builds replaces the Street reminder. **Store history** keeps every entry. Use **Update this build** to resume an earlier submission.
-6. After a reported release, choose **Review device checks**. Compare the digest and channel before creating a [check link](device-receipts.md). Counts cover public-store reports for the exact app, profile, shop, version and SHA-256. TestFlight and closed tests are excluded. Installed requires successful installation, launch and entitled access. Windows also requires all five desktop checks. A successful update includes saved work. Any failure stays visible even when other reports succeed. One person may submit multiple reports.
+6. After a reported release, choose **Review device checks**. Compare the digest and channel before creating a [check link](device-receipts.md). Counts cover public-store reports for the exact app, profile, shop, version and SHA-256. TestFlight and closed tests are excluded. Installed requires successful installation, launch and entitled access. Windows and macOS also require all five desktop checks. A successful update includes saved work. Any failure stays visible even when other reports succeed. One person may submit multiple reports.
 
 For Windows, a previously used PC can demonstrate an update. A clean installation still needs a fresh PC. Only the latest MSIX for the reported version can receive new check links. If a rebuild changes the file, confirm the exact version in Partner Center. Earlier reports stay available.
 
-Manual updates never change release eligibility, public shop status or the shopper verdict. Recording a dashboard status cannot publish, withdraw or reply to a reviewer. Chrome has its own [connected review flow](#sending-a-chrome-extension-for-review). Mac Developer ID downloads have no store submission.
+Manual updates never change release eligibility, public shop status or the shopper verdict. Recording a dashboard status cannot publish, withdraw or reply to a reviewer. Chrome has its own [connected review flow](#sending-a-chrome-extension-for-review). Direct Mac downloads use Developer ID and a ZIP package report. Mac App Store submissions use a separate dashboard history (`mas`) and device channel (`mac_app_store`).
 
 ### Store updates from the CLI
 

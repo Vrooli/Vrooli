@@ -172,3 +172,34 @@ func TestProxyRepositorySharesScenarioURLValidationPolicy(t *testing.T) {
 		}
 	}
 }
+
+type managedSigningFixture struct {
+	domainconnect.UnimplementedSigningServiceHandler
+	received chan *desktop.GenerateLinuxSigningKeyRequest
+}
+
+func (f managedSigningFixture) GenerateLinuxSigningKey(_ context.Context, req *connect.Request[desktop.GenerateLinuxSigningKeyRequest]) (*connect.Response[desktop.GenerateLinuxSigningKeyResponse], error) {
+	f.received <- req.Msg
+	return connect.NewResponse(&desktop.GenerateLinuxSigningKeyResponse{}), nil
+}
+
+func TestManagedSigningUsesOnlyDefaultIdentity(t *testing.T) {
+	f := managedSigningFixture{received: make(chan *desktop.GenerateLinuxSigningKeyRequest, 2)}
+	_, handler := domainconnect.NewSigningServiceHandler(f)
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	repo := NewProxyRepository(proxyScenarioLookup{scenario: "clock"}, WithBaseURL(server.URL), WithHTTPClient(server.Client()))
+	if err := repo.EnsureLinuxKey(t.Context(), "profile", "different", "Publisher", "hello@example.com"); err == nil {
+		t.Fatal("accepted a profile for another app")
+	}
+	if err := repo.EnsureLinuxKey(t.Context(), "profile", "clock", "Publisher", "hello@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.received) != 1 {
+		t.Fatalf("received %d requests", len(f.received))
+	}
+	msg := <-f.received
+	if msg.ScenarioName != "clock" || msg.Name != "Publisher" || msg.Email != "hello@example.com" || msg.Force || msg.ExportPublic || msg.LogicalId != nil || msg.Homedir != nil {
+		t.Fatal("unexpected signing parameters")
+	}
+}

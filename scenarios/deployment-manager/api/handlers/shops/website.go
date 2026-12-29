@@ -26,12 +26,13 @@ import (
 )
 
 type Website struct {
-	Auth     authn.Config
-	Office   *office.Service
-	Listings *listing.Service
-	Profiles profiles.Repository
-	Config   profiles.LPBSReleaseConfigRepository
-	Reviews  interface {
+	DesktopTarget func(context.Context, *profiles.Profile) (releases.DesktopCandidate, error)
+	Auth          authn.Config
+	Office        *office.Service
+	Listings      *listing.Service
+	Profiles      profiles.Repository
+	Config        profiles.LPBSReleaseConfigRepository
+	Reviews       interface {
 		Get(context.Context, string) (*readiness.Review, error)
 	}
 	Releases   *releases.SQLRepository
@@ -42,6 +43,13 @@ type Website struct {
 		deployments.LPBSRecoveryClient
 		GetChannelHead(context.Context, *deployments.Promotion) (*deployments.ChannelHead, error)
 	}
+}
+
+func (a Website) desktopCandidate(ctx context.Context, profile *profiles.Profile) (releases.DesktopCandidate, error) {
+	if a.DesktopTarget != nil {
+		return a.DesktopTarget(ctx, profile)
+	}
+	return releases.DesktopCandidateFor(profile.Scenario, profile.ID), nil
 }
 
 func (a Website) Gate(ctx context.Context, release *releases.Release, app, platform, digest, previousVersion string) (ramp.ShopRequest, error) {

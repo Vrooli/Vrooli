@@ -13,7 +13,12 @@ const web = {
   description: "Website",
   cloud: true,
 };
-const app = { id: "system-monitor", name: "Vega", description: "Monitor", plugin: true };
+const app = {
+  id: "system-monitor",
+  name: "Vega",
+  description: "Monitor",
+  plugin: true,
+};
 const plugin = {
   id: "vega",
   name: "Monitoring",
@@ -47,7 +52,8 @@ function mount(
   activity: unknown[] = [[]],
 ) {
   vi.stubGlobal("fetch", async (path: string, init: RequestInit) => {
-    if (path.endsWith("/shops/activity")) return Response.json(activity.shift() ?? []);
+    if (path.endsWith("/shops/activity"))
+      return Response.json(activity.shift() ?? []);
     if (path.endsWith("/CreateProfile")) {
       setup.push(await new Response(init.body).json());
       const next = responses.shift();
@@ -85,10 +91,10 @@ it("finds eligible apps by brand, restores search after backing out and keeps sa
   expect(logo).not.toBeVisible();
   fireEvent.change(input, { target: { value: "aQuiLA" } });
   fireEvent.keyDown(input, { key: "Enter" });
-  expect(screen.getByRole("heading", { name: "Deploy Web Console" })).toBeVisible();
-  click(/^Cloud/);
-  expect(screen.getByText("Set up staging")).toBeVisible();
-  click("Destinations");
+  expect(
+    screen.getByRole("heading", { name: "Deploy Web Console" }),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^Cloud/ })).toBeNull();
   click("Pick another app");
   expect(screen.getByRole("searchbox")).toHaveValue("aQuiLA");
   expect(setup).toHaveLength(0);
@@ -107,28 +113,50 @@ it("keeps saved deployments usable during a directory outage and routes their re
   expect(setup).toHaveLength(0);
 });
 
-it("reopens a staging profile after an ambiguous reply with no second setup choice or server request", async () => {
-  const profile = {
-    ...web,
-    scenario: web.id,
-    id: "web-console/staging",
-    tiers: [4],
-    version: 1,
-  };
-  mount("page=deploy&pick=web-console", [], catalog, [
-    Response.json({ code: "unavailable", message: "Response lost" }, { status: 503 }),
-    Response.json({ profile }),
+it("opens the product routes without creating a server or a download profile", () => {
+  mount("page=deploy");
+  click(/^Web Console/);
+  expect(url()).toEqual({ page: "prepare", app: web.id });
+  expect(setup).toHaveLength(0);
+});
+it.each([
+  [/^Landing page/, { page: "website" }],
+  [/Connect another website/, { page: "website", view: "setup" }],
+  [/Set up stores/, { page: "stores", app: web.id }],
+])("opens %s from Deploy", (name, route) => {
+  mount("page=deploy");
+  click(name);
+  expect(url()).toEqual(route);
+  expect(setup).toHaveLength(0);
+});
+it("retries the exact plugin setup after a lost reply", async () => {
+  mount("page=deploy", [], catalog, [
+    Response.json(
+      { code: "unavailable", message: "Response lost" },
+      { status: 503 },
+    ),
+    Response.json({
+      profile: {
+        ...plugin,
+        id: "profile-system-monitor-plugin",
+        scenario: app.id,
+      },
+    }),
   ]);
-  click(/^Cloud/);
-  click(/Set up staging/);
-  await screen.findByText(/won’t create a duplicate/);
-  expect(url()).toMatchObject({ page: "deploy", pick: "web-console" });
+  click(/^Agent plugin/);
+  expect(screen.queryByText(web.name)).toBeNull();
+  click(/Vega/);
+  await screen.findByText("Couldn’t open the plugin");
   click("Try again");
   await waitFor(() =>
-    expect(url()).toEqual({ page: "cloud", app: web.id, profile: "web-console/staging" }),
+    expect(url()).toEqual({
+      page: "plugin",
+      app: app.id,
+      profile: "profile-system-monitor-plugin",
+    }),
   );
   expect(setup).toEqual(
-    Array(2).fill({ scenario: web.id, name: web.name, preset: "web-console/staging" }),
+    Array(2).fill({ scenario: app.id, name: app.name, preset: "plugin" }),
   );
 });
 
@@ -139,9 +167,13 @@ it("refuses another app's saved setup before routing a new plugin", async () => 
     }),
   ]);
   click(/^Agent plugin/);
-  expect(await screen.findByText(/Couldn’t confirm this app’s setup/)).toBeVisible();
+  expect(
+    await screen.findByText(/Couldn’t confirm this app’s setup/),
+  ).toBeVisible();
   expect(url()).toEqual({ page: "deploy", pick: app.id });
-  expect(setup).toEqual([{ scenario: app.id, name: app.name, preset: "plugin" }]);
+  expect(setup).toEqual([
+    { scenario: app.id, name: app.name, preset: "plugin" },
+  ]);
 });
 it("requires an exact profile for a second plugin, preserving distinct history", () => {
   mount("page=deploy&pick=system-monitor", [
@@ -150,22 +182,25 @@ it("requires an exact profile for a second plugin, preserving distinct history",
   ]);
   click(/^Agent plugin.*Package/);
   click(/Partner/);
-  expect(url()).toEqual({ page: "plugin", app: app.id, profile: "vega-external" });
+  expect(url()).toEqual({
+    page: "plugin",
+    app: app.id,
+    profile: "vega-external",
+  });
   expect(setup).toHaveLength(0);
 });
 
 it.each([
-  ["Desktop.*Build", "street", "website"],
-  ["Choose shops", "plan", undefined],
-  ["Versions", "versions", undefined],
-])("opens the saved desktop destination from %s", (label, page, shop) => {
+  ["Desktop.*Build", "prepare"],
+  ["Choose shops", "plan"],
+  ["Versions", "versions"],
+])("opens the saved desktop destination from %s", (label, page) => {
   mount("page=deploy&pick=system-monitor", [desktop]);
   click(new RegExp("^" + label));
   expect(url()).toEqual({
     app: app.id,
     page,
     profile: desktop.id,
-    ...(shop && { shop }),
   });
   expect(setup).toEqual([]);
 });
@@ -183,7 +218,7 @@ it("keeps the operator on the picker for a malformed activity report and filters
     updated: "2024-01-01T00:00:00Z",
   };
   mount(
-    "page=deploy",
+    "page=directory",
     [plugin],
     catalog,
     [],
@@ -198,7 +233,9 @@ it("keeps the operator on the picker for a malformed activity report and filters
       ],
     ],
   );
-  expect(await screen.findByText("The deployment report is incomplete.")).toBeVisible();
+  expect(
+    await screen.findByText("The deployment report is incomplete."),
+  ).toBeVisible();
   click("Try again");
   const more = await screen.findByRole("button", { name: "1 more deployment" });
   expect(more).toHaveAttribute("aria-expanded", "false");
@@ -206,7 +243,9 @@ it("keeps the operator on the picker for a malformed activity report and filters
   expect(screen.queryByText(/Readiness blocked/)).toBeNull();
   fireEvent.click(more);
   expect(more).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getByRole("link", { name: /Readiness blocked/ })).toHaveAttribute(
+  expect(
+    screen.getByRole("link", { name: /Readiness blocked/ }),
+  ).toHaveAttribute(
     "href",
     "/?app=system-monitor&profile=vega&page=checks&review=readiness",
   );
@@ -217,7 +256,13 @@ it("keeps the operator on the picker for a malformed activity report and filters
 });
 
 it("names each server and opens its failed operation on the exact target", async () => {
-  const profile = { ...desktop, id: "servers", name: "Cloud", scenario: web.id, tiers: [4] };
+  const profile = {
+    ...desktop,
+    id: "servers",
+    name: "Cloud",
+    scenario: web.id,
+    tiers: [4],
+  };
   const failures = ["east", "west"].map((deployment) => ({
     kind: "operation",
     id: "op-" + deployment,
@@ -230,10 +275,15 @@ it("names each server and opens its failed operation on the exact target", async
     revision: "1.0",
     updated: "2026-12-01T00:00:00Z",
   }));
-  mount("page=deploy", [profile], catalog, [], [failures]);
+  mount("page=directory", [profile], catalog, [], [failures]);
   for (const item of failures) {
-    const link = await screen.findByRole("link", { name: new RegExp("Server · " + item.deployment) });
-    const params = new URL((link as HTMLAnchorElement).href, "https://example.invalid").searchParams;
+    const link = await screen.findByRole("link", {
+      name: new RegExp("Server · " + item.deployment),
+    });
+    const params = new URL(
+      (link as HTMLAnchorElement).href,
+      "https://example.invalid",
+    ).searchParams;
     expect(params.get("deployment")).toBe(item.deployment);
     expect(params.get("operation_id")).toBe(item.id);
     expect(params.get("environment")).toBe("production");

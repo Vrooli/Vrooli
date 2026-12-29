@@ -283,6 +283,12 @@ func (r *SQLRepository) Get(ctx context.Context, key string) (*domain.Review, er
 	return scanReview(r.db.QueryRowContext(ctx, reviewSelect+" WHERE r.review_key = "+r.placeholder(1), key))
 }
 
+// LatestForCommit chooses the newest review regardless of its outcome.
+// An older approved review cannot silently select a different candidate.
+func (r *SQLRepository) LatestForCommit(ctx context.Context, profileID, commit string) (*domain.Review, error) {
+	return scanReview(r.db.QueryRowContext(ctx, reviewSelect+" WHERE r.profile_id="+r.placeholder(1)+" AND r.candidate_commit="+r.placeholder(2)+" ORDER BY r.created_at DESC,r.review_key DESC LIMIT 1", profileID, commit))
+}
+
 func scanReview(row interface{ Scan(...any) error }) (*domain.Review, error) {
 	var review domain.Review
 	var targets string

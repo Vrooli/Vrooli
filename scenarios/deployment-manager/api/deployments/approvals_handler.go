@@ -10,7 +10,9 @@ import (
 	"net/http"
 	"time"
 
+	ledger "deployment-manager/internal/evidence"
 	"github.com/gorilla/mux"
+	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 )
 
 // ApprovalsHandler handles HTTP endpoints for deployment approval gating.
@@ -243,15 +245,47 @@ func (h *ApprovalsHandler) GetRequiredPlatforms(w http.ResponseWriter, r *http.R
 func (h *ApprovalsHandler) SetRequiredTargets(w http.ResponseWriter, r *http.Request) {
 	profileID := mux.Vars(r)["id"]
 	var req SetRequiredTargetsRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&req); err != nil {
 		http.Error(w, fmt.Sprintf(`{"error":"invalid JSON: %v"}`, err), http.StatusBadRequest)
 		return
 	}
+	if req.ProfileID != profileID || !desktopRequirements(req.Targets) {
+		http.Error(w, `{"error":"provide one exact desktop installer and its installation scopes"}`, http.StatusBadRequest)
+		return
+	}
 	if err := h.repo.SetRequiredTargets(r.Context(), profileID, req.Targets); err != nil {
+		if errors.Is(err, errTargetReduction) {
+			http.Error(w, `{"error":"existing desktop requirements must be preserved"}`, http.StatusConflict)
+			return
+		}
 		http.Error(w, fmt.Sprintf(`{"error":"%v"}`, err), http.StatusInternalServerError)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]interface{}{"profile_id": profileID, "targets": req.Targets})
+}
+
+func desktopRequirements(targets []RequiredTarget) bool {
+	if len(targets) < 1 || len(targets) > 2 {
+		return false
+	}
+	first := targets[0]
+	pack, err := ramp.DesktopRelease(first.DeliveryTargetID, first.Format)
+	if err != nil || pack.Format == "tar.gz" {
+		return false
+	}
+	var scopes []string
+	for _, target := range targets {
+		if target.Ramp != ledger.DesktopRamp || target.Validate() != nil || target.DeliveryTargetID != pack.ID || target.Format != pack.Format {
+			return false
+		}
+		if target.InstallationScope != "" {
+			scopes = append(scopes, target.InstallationScope)
+		}
+	}
+	_, err = ramp.CanonicalInstallationScopes(pack.OS, scopes)
+	return err == nil && (pack.OS == "windows" || len(targets) == 1)
 }
 
 func (h *ApprovalsHandler) GetRequiredTargets(w http.ResponseWriter, r *http.Request) {

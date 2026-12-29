@@ -24,7 +24,8 @@ import (
 )
 
 // HTTPAndroidRamp uses only producer-owned immutable refs and matrix routes.
-// It never sends local paths to scenario-to-android.
+// Debug builds submit the server-selected web bundle directory. Validation
+// and download accept only producer-owned artifact identities.
 type HTTPAndroidRamp struct {
 	port          func(context.Context) (int, error)
 	Authorization func(context.Context) (string, error)
@@ -35,10 +36,14 @@ type HTTPAndroidRamp struct {
 func NewHTTPAndroidRamp() *HTTPAndroidRamp {
 	return &HTTPAndroidRamp{port: func(ctx context.Context) (int, error) {
 		return discovery.ResolveScenarioPortDefault(ctx, "scenario-to-android")
-	}, Authorization: deploymentManagerAndroidTokens().Authorization}
+	}, Authorization: androidServiceTokens.Authorization}
 }
 
 const deploymentManagerAndroidPrincipal = "deployment-manager-scenario-to-android"
+
+// Polls for the same producer share its scoped, short-lived token. Discovery
+// still resolves the current producer on each operation.
+var androidServiceTokens = deploymentManagerAndroidTokens()
 
 func deploymentManagerAndroidTokens() *servicetoken.Tokens {
 	return servicetoken.New(servicetoken.Config{
@@ -65,7 +70,8 @@ func deploymentManagerAndroidTokens() *servicetoken.Tokens {
 
 type androidArtifactMetadata struct {
 	ImmutableRef    string `json:"immutable_ref"`
-	Checksum        string `json:"apk_checksum"`
+	Checksum        string `json:"checksum"`
+	APKChecksum     string `json:"apk_checksum"`
 	PackageName     string `json:"package_name"`
 	VersionName     string `json:"version_name"`
 	VersionCode     int64  `json:"version_code"`
@@ -113,7 +119,7 @@ func (c *HTTPAndroidRamp) service(ctx context.Context) (*androidSession, error) 
 	}
 	port, err := c.port(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("resolve scenario-to-android: %w", err)
+		return nil, fmt.Errorf("%w: %w", errAndroidDiscovery, err)
 	}
 	if port < 1 || port > 65535 {
 		return nil, errors.New("invalid scenario-to-android port")
@@ -166,24 +172,16 @@ func (s *androidSession) send(ctx context.Context, path string, query url.Values
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if s.authorization == nil {
-		return errors.New("scenario-to-android service identity is not configured")
+	if err := s.authorize(ctx, req); err != nil {
+		return err
 	}
-	value, err := s.authorization(ctx)
-	if err != nil {
-		return fmt.Errorf("scenario-to-android service identity: %w", err)
-	}
-	if strings.TrimSpace(value) == "" {
-		return errors.New("empty scenario-to-android authorization")
-	}
-	req.Header.Set("Authorization", value)
 	resp, err := s.client.Do(req)
 	if err != nil {
 		return fmt.Errorf("%s %s: %w", method, path, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("scenario-to-android %s %s returned %d", method, path, resp.StatusCode)
+		return &androidResponseError{method, path, resp.StatusCode}
 	}
 	return decodeAndroidResponse(resp.Body, result)
 }
@@ -207,7 +205,7 @@ func androidMethod(path string) (string, error) {
 	method := http.MethodGet
 	switch path {
 	case "/api/v1/android/artifacts/metadata", "/api/v1/validation/catalog":
-	case "/api/v1/android/matrices":
+	case "/api/v1/android/matrices", "/api/v1/android/build":
 		method = http.MethodPost
 	default:
 		id, ok := strings.CutPrefix(path, "/api/v1/validation/matrices/")
@@ -239,7 +237,7 @@ func (s *androidSession) matrix(ctx context.Context, runID string, start bool) (
 }
 
 func (m androidArtifactMetadata) matches(ref string) bool {
-	return m.ImmutableRef == ref && strings.HasPrefix(m.Checksum, "sha256:") && m.PackageName != "" && m.VersionName != "" && m.VersionCode > 0 && m.Signing != ""
+	return m.ImmutableRef == ref && m.verifiedPair() && m.PackageName != "" && m.VersionName != "" && m.VersionCode > 0 && m.Signing != ""
 }
 
 // Preserve all producer-owned target fields when submitting the selection.
@@ -429,5 +427,20 @@ func (view androidRunView) validate(runID, expectedRef, expectedDigest string) e
 	if expectedRef != "" && artifactRef != expectedRef {
 		return errors.New("scenario-to-android validation result does not preserve the requested immutable artifact ref")
 	}
+	return nil
+}
+
+func (s *androidSession) authorize(ctx context.Context, req *http.Request) error {
+	if s.authorization == nil {
+		return errors.New("scenario-to-android service identity is not configured")
+	}
+	value, err := s.authorization(ctx)
+	if err != nil {
+		return fmt.Errorf("scenario-to-android service identity: %w", err)
+	}
+	if strings.TrimSpace(value) == "" {
+		return errors.New("empty scenario-to-android authorization")
+	}
+	req.Header.Set("Authorization", value)
 	return nil
 }

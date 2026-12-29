@@ -184,6 +184,7 @@ CREATE TABLE IF NOT EXISTS release_client_update_receipts (
     release_id TEXT NOT NULL REFERENCES releases(id) ON DELETE CASCADE,
     candidate_id TEXT NOT NULL,
     predecessor_ref TEXT NOT NULL,
+    windows_readback_json TEXT,
     successor_digest TEXT NOT NULL,
     target_id TEXT NOT NULL,
     verified_version TEXT NOT NULL,

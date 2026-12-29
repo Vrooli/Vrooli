@@ -60,6 +60,10 @@ func TestRequireClientUpdateReceiptNeedsServiceAndCapability(t *testing.T) {
 	if err := RequireClientUpdateReceipt(identity.WithPrincipal(context.Background(), principal)); err != nil {
 		t.Fatalf("RequireClientUpdateReceipt() = %v", err)
 	}
+	principal.Subject = "other-service"
+	if err := RequireClientUpdateReceipt(identity.WithPrincipal(context.Background(), principal)); err == nil {
+		t.Fatal("another writer spoke for the desktop owner")
+	}
 	human := identity.Principal{Kind: identity.ActorHuman, Subject: "operator", Verified: true, Scopes: []string{ClientReceiptCapability}}
 	if err := RequireClientUpdateReceipt(identity.WithPrincipal(context.Background(), human)); err == nil {
 		t.Fatal("human principal unexpectedly admitted to owner receipt route")

@@ -4,6 +4,7 @@ export const channels = {
   play_test: "Google Play test",
   google_play: "Google Play",
   microsoft_store: "Microsoft Store",
+  mac_app_store: "Mac App Store",
   developer_id: "Developer ID download",
   linux_download: "Linux download",
 };
@@ -45,6 +46,10 @@ const targets = new Map<string, DeviceTarget>([
       packageRequired: true,
       channels: ["microsoft_store"],
     },
+  ],
+  [
+    "mas",
+    { label: "a Mac", os: "macOS", desktop: true, channels: ["mac_app_store"] },
   ],
   [
     "mac",

@@ -20,9 +20,15 @@ CREATE TABLE IF NOT EXISTS deployment_approvals (
     notes TEXT,
     validation_id TEXT,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(profile_id, git_commit_hash, platform)
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_approval_observation
+    ON deployment_approvals(profile_id, git_commit_hash, platform, COALESCE(validation_id,''));
+-- Only desktop decisions are superseded by an exact new validation.
+-- Preserve the existing single-decision constraint for all other ramps.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_approval_non_desktop
+    ON deployment_approvals(profile_id, git_commit_hash, platform)
+    WHERE platform <> 'desktop';
 CREATE TABLE IF NOT EXISTS profile_required_platforms (
     profile_id TEXT NOT NULL,
     platform TEXT NOT NULL,
@@ -34,7 +40,11 @@ CREATE TABLE IF NOT EXISTS profile_required_targets (
     platform TEXT NOT NULL,
     os TEXT NOT NULL,
     device_kind INTEGER NOT NULL,
-    PRIMARY KEY(profile_id, ramp, platform, os, device_kind)
+    delivery_target_id TEXT NOT NULL DEFAULT '',
+    architecture TEXT NOT NULL DEFAULT '',
+    artifact_format TEXT NOT NULL DEFAULT '',
+    installation_scope TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY(profile_id, ramp, platform, os, device_kind, delivery_target_id, installation_scope)
 );
 CREATE TABLE IF NOT EXISTS published_versions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

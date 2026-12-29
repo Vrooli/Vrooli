@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	internalEvidence "deployment-manager/internal/evidence"
@@ -36,6 +37,8 @@ type SQLApprovalsRepository struct {
 	conn          shared.DBTX       // used for regular queries (may be *sql.DB or *sql.Tx)
 	db            shared.RoutedDBTX // retained for schema compatibility and transactional configuration
 	evidenceRepo  internalEvidence.Repository
+	candidate     candidateLookup
+	currentReview func(context.Context, string, string) (*releases.ReadinessApproval, error)
 	readinessRepo interface {
 		GetReadinessByProfileCommit(context.Context, string, string) (*releases.ReadinessRecord, error)
 	}
@@ -85,6 +88,16 @@ func (r *SQLApprovalsRepository) Create(ctx context.Context, approval *Deploymen
 		return fmt.Errorf("mark stale: %w", err)
 	}
 
+	if approval.Platform == "desktop" {
+		if approval.ValidationID == "" {
+			return fmt.Errorf("desktop approval requires an exact validation ID")
+		}
+		if _, err := r.conn.ExecContext(ctx, `UPDATE deployment_approvals SET status='stale',updated_at=CURRENT_TIMESTAMP
+			WHERE profile_id=$1 AND platform=$2 AND git_commit_hash=$3 AND COALESCE(validation_id,'')!=$4 AND status NOT IN ('stale','rejected')`,
+			approval.ProfileID, approval.Platform, approval.GitCommitHash, approval.ValidationID); err != nil {
+			return fmt.Errorf("stale previous validation: %w", err)
+		}
+	}
 	_, err := r.conn.ExecContext(ctx,
 		`INSERT INTO deployment_approvals
 			(id, profile_id, git_commit_hash, platform, status, validation_id, created_at, updated_at)
@@ -110,7 +123,7 @@ func (r *SQLApprovalsRepository) ListByCommit(ctx context.Context, profileID, co
 		        approved_by, approved_at, notes, validation_id, created_at, updated_at
 		 FROM deployment_approvals
 		 WHERE profile_id = $1 AND git_commit_hash = $2
-		 ORDER BY platform`, profileID, commitHash)
+		 ORDER BY platform, created_at, id`, profileID, commitHash)
 	if err != nil {
 		return nil, err
 	}
@@ -239,6 +252,9 @@ func (r *SQLApprovalsRepository) CheckReleaseGate(ctx context.Context, profileID
 	// Build lookup of approval status by platform
 	approvalByPlatform := make(map[string]*DeploymentApproval, len(approvals))
 	for _, a := range approvals {
+		if existing := approvalByPlatform[a.Platform]; existing != nil && a.Status == ApprovalStatusStale {
+			continue
+		}
 		approvalByPlatform[a.Platform] = a
 	}
 
@@ -273,42 +289,63 @@ func (r *SQLApprovalsRepository) CheckReleaseGate(ctx context.Context, profileID
 			return nil, err
 		}
 	}
+	coverage, err := r.desktopCoverage(ctx, profileID, commitHash, required, verdicts)
+	if err != nil {
+		return nil, err
+	}
+	if coverage.candidate != nil {
+		gate.CandidateID = coverage.candidate.ID
+		gate.ArtifactManifestDigest = coverage.candidate.ArtifactManifestDigest
+	}
 	for _, target := range required {
-		targetStatus := assessTarget(target, approvalByPlatform[target.Platform], verdicts)
-		ps := PlatformGateStatus{Platform: target.Platform, Required: true, Status: targetStatus.ApprovalStatus}
-		gate.Targets = append(gate.Targets, targetStatus)
-		if targetStatus.EvidenceDisposition == commonv1.Disposition_DISPOSITION_FAILED.String() && !readinessBlocked {
-			gate.Ready = false
-			gate.Reason = "target_evidence_failed"
-		} else if targetStatus.EvidenceDisposition == "invalid" && !readinessBlocked {
-			gate.Ready = false
-			gate.Reason = "target_evidence_invalid"
-		} else if targetStatus.EvidenceDisposition != commonv1.Disposition_DISPOSITION_PASSED.String() && !readinessBlocked {
-			gate.Ready = false
-			gate.Reason = "target_evidence_missing"
-		} else if ps.Status != ApprovalStatusApproved && !readinessBlocked {
-			gate.Ready = false
-			gate.Reason = "approval_missing"
+		var status TargetGateStatus
+		if target.Ramp == internalEvidence.DesktopRamp {
+			status = coverage.assess(target, approvalByPlatform[target.Platform])
+		} else {
+			status = assessTarget(target, approvalByPlatform[target.Platform], verdicts)
 		}
-		gate.Platforms = append(gate.Platforms, ps)
+		status.Reason = evidenceReason(status)
+		if status.Reason == "" {
+			switch status.ApprovalStatus {
+			case ApprovalStatusApproved:
+			case ApprovalStatusStale:
+				status.Reason = "approval_stale"
+			default:
+				status.Reason = "approval_missing"
+			}
+		}
+		if status.Reason != "" {
+			gate.Ready = false
+			if !readinessBlocked && (gate.Reason == "" || gate.Reason == "approval_missing" || gate.Reason == "approval_stale") {
+				gate.Reason = status.Reason
+			}
+		}
+		gate.Targets = append(gate.Targets, status)
+		gate.Platforms = append(gate.Platforms, PlatformGateStatus{Platform: target.Platform, Required: true, Status: status.ApprovalStatus})
 	}
 
+	r.checkCurrentWindowsReview(ctx, gate)
 	return gate, nil
 }
 
 func assessTarget(target RequiredTarget, approval *DeploymentApproval, verdicts []*commonv1.TargetVerdict) TargetGateStatus {
 	status := TargetGateStatus{Target: target, ApprovalStatus: "missing", EvidenceDisposition: "missing"}
+	if target.Ramp == internalEvidence.DesktopRamp {
+		status.Reason = "candidate_lookup_unavailable"
+		return status
+	}
 	if approval != nil {
 		status.ApprovalStatus = approval.Status
 	}
 	// List returns the newest verdict first. Never fall back to an older pass.
 	for _, verdict := range verdicts {
-		if verdict.Target == nil || !sameTarget(target, verdict.Target) {
+		if verdict.GetTarget() == nil || !sameTarget(target, verdict.Target) {
 			continue
 		}
 		status.EvidenceRunID = verdict.RunId
 		status.EvidenceDisposition = verdict.Disposition.String()
-		if verdict.Disposition == commonv1.Disposition_DISPOSITION_PASSED && len(conformance.Validate(verdict)) > 0 {
+		if verdict.Disposition == commonv1.Disposition_DISPOSITION_PASSED &&
+			(len(conformance.Validate(verdict)) > 0 || !conformance.ReleaseClass(verdict)) {
 			status.EvidenceDisposition = "invalid"
 		}
 		// Multiple builds of one commit have different plugin package IDs.
@@ -368,39 +405,76 @@ func (r *SQLApprovalsRepository) checkLegacyReleaseGate(ctx context.Context, pro
 }
 
 func sameTarget(required RequiredTarget, actual *commonv1.EvidenceTarget) bool {
-	return required.Ramp == actual.Ramp && required.Platform == actual.Platform && required.OS == actual.Os && required.DeviceKind == actual.DeviceKind
+	return required.Matches(actual)
 }
 
 func (r *SQLApprovalsRepository) GetRequiredTargets(ctx context.Context, profileID string) ([]RequiredTarget, error) {
-	rows, err := r.conn.QueryContext(ctx, `SELECT ramp, platform, os, device_kind FROM profile_required_targets WHERE profile_id = $1 ORDER BY ramp, platform, os, device_kind`, profileID)
+	rows, err := r.conn.QueryContext(ctx, `SELECT ramp, platform, os, device_kind, delivery_target_id, architecture, artifact_format, installation_scope FROM profile_required_targets
+		WHERE profile_id=$1 ORDER BY ramp, platform, os, device_kind, delivery_target_id, installation_scope`, profileID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var targets []RequiredTarget
+	var result []RequiredTarget
 	for rows.Next() {
 		var target RequiredTarget
-		var deviceKind int32
-		if err := rows.Scan(&target.Ramp, &target.Platform, &target.OS, &deviceKind); err != nil {
+		var kind int32
+		if err := rows.Scan(&target.Ramp, &target.Platform, &target.OS, &kind, &target.DeliveryTargetID, &target.Architecture, &target.Format, &target.InstallationScope); err != nil {
 			return nil, err
 		}
-		target.DeviceKind = commonv1.DeviceKind(deviceKind)
-		targets = append(targets, target)
+		target.DeviceKind = commonv1.DeviceKind(kind)
+		result = append(result, target)
 	}
-	return targets, rows.Err()
+	return result, rows.Err()
 }
 
+var errTargetReduction = errors.New("existing desktop requirements must be preserved")
+
 func (r *SQLApprovalsRepository) SetRequiredTargets(ctx context.Context, profileID string, targets []RequiredTarget) error {
+	for _, target := range targets {
+		if err := target.Validate(); err != nil {
+			return err
+		}
+	}
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback() //nolint:errcheck // rollback is best-effort after the transaction has completed
+	defer tx.Rollback()
+	// The desktop branch of SetRequiredPlatforms adds exact requirements.
+	// Preserve other ramps and any previously effective legacy defaults.
+	if desktopRequirements(targets) {
+		current := &SQLApprovalsRepository{conn: tx}
+		rows, err := current.GetRequiredTargets(ctx, profileID)
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			legacy, err := current.GetRequiredPlatforms(ctx, profileID)
+			if err != nil {
+				return err
+			}
+			for _, p := range legacy {
+				rows = append(rows, RequiredTarget{Ramp: "release", Platform: p, OS: p, DeviceKind: commonv1.DeviceKind_DEVICE_KIND_HOST})
+			}
+		}
+		targets = slices.Clone(targets)
+		for _, prior := range rows {
+			if prior.Ramp != internalEvidence.DesktopRamp {
+				targets = append(targets, prior)
+			} else if !slices.Contains(targets, prior) {
+				return errTargetReduction
+			}
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM profile_required_targets WHERE profile_id = $1`, profileID); err != nil {
 		return err
 	}
 	for _, target := range targets {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO profile_required_targets (profile_id, ramp, platform, os, device_kind) VALUES ($1, $2, $3, $4, $5)`, profileID, target.Ramp, target.Platform, target.OS, int32(target.DeviceKind)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO profile_required_targets
+			(profile_id,ramp,platform,os,device_kind,delivery_target_id,architecture,artifact_format,installation_scope)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, profileID, target.Ramp, target.Platform, target.OS, int32(target.DeviceKind),
+			target.DeliveryTargetID, target.Architecture, target.Format, target.InstallationScope); err != nil {
 			return err
 		}
 	}

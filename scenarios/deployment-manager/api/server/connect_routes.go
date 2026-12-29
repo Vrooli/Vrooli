@@ -79,6 +79,7 @@ func (s *Server) registerReleaseRoutes() {
 	}
 	if s.CloudDeploymentsHandler != nil {
 		s.Router.HandleFunc("/api/v1/cloud/deployments", s.CloudDeploymentsHandler.List).Methods(http.MethodGet)
+		s.Router.HandleFunc("/api/v1/website/release", s.CloudDeploymentsHandler.WebsiteRelease).Methods(http.MethodGet)
 	}
 	if s.CloudCandidateBuildHandler != nil {
 		s.Router.HandleFunc("/api/v1/cloud/candidates/build", s.CloudCandidateBuildHandler.Build).Methods(http.MethodPost)

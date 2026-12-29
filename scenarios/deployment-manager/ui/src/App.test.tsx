@@ -21,6 +21,11 @@ import {
   type Shop,
 } from "./nashira/shops";
 
+const site = vi.hoisted(() => vi.fn());
+vi.mock("./nashira/websiteStatus", async (original) => ({
+  ...(await original<typeof import("./nashira/websiteStatus")>()),
+  useWebsite: site,
+}));
 vi.mock("./api/profiles", () => ({
   listProfiles: vi.fn(),
   openPreset: vi.fn(),
@@ -59,10 +64,15 @@ function mount() {
   renderWithProviders(<App />, { withoutRouter: true });
 }
 beforeEach(() => {
+  site.mockReturnValue({
+    data: { domain: "example.test", live: true, mode: "Waitlist off" },
+  });
   vi.mocked(request)
     .mockReset()
     .mockImplementation(async (path) =>
-      path === "shops/activity" ? [] : { seller: { kind: "me" }, papers: [] },
+      path === "shops/activity" || path === "builds"
+        ? []
+        : { seller: { kind: "me" }, papers: [] },
     );
   history.replaceState({}, "", "/");
   vi.stubGlobal(
@@ -87,9 +97,11 @@ afterEach(() => {
 
 it("renders actual availability with a single registered shop and visits it from both views", async () => {
   mount();
-  await screen.findByText("Open in 1 of 1 shops");
+  await screen.findByText("example.test is live");
   expect(document.querySelector(".fac.open")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Pictures" }));
+  fireEvent.click(screen.getByRole("button", { name: "Queue" }));
+  expect(screen.getByText("Live · Release unknown")).toBeVisible();
+  fireEvent.click(screen.getByText("All destinations"));
   fireEvent.click(screen.getByRole("button", { name: "Open" }));
   expect(
     await screen.findByRole(
@@ -102,7 +114,7 @@ it("renders actual availability with a single registered shop and visits it from
   expect(screen.queryByText("Your part")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "The street" }));
   fireEvent.click(
-    await screen.findByRole("button", { name: /Your website Open/ }),
+    await screen.findByRole("button", { name: /Downloads Open/ }),
   );
   expect(screen.getByText("Check requirements")).toBeVisible();
 });
@@ -112,9 +124,13 @@ it("keeps failed reads distinct from an empty street and lets the operator retry
     .mockResolvedValue([]);
   mount();
   await screen.findByText("Directory offline");
-  expect(screen.queryByText("Your street is empty")).toBeNull();
+  expect(screen.queryByText("Add your first app")).toBeNull();
   fireEvent.click(screen.getByText("Try again"));
-  expect(await screen.findByText("Your street is empty")).toBeVisible();
+  expect(await screen.findByText("Prepare Web Console")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Web Console" }));
+  expect(screen.getByText("No saved release")).toBeVisible();
+  expect(screen.queryByText("View site")).toBeNull();
+  expect(openPreset).not.toHaveBeenCalled();
 });
 it("adds the discovered scenario by identity without publishing it", async () => {
   vi.mocked(listProfiles).mockResolvedValueOnce([]);
@@ -123,6 +139,7 @@ it("adds the discovered scenario by identity without publishing it", async () =>
   fireEvent.click(
     (await screen.findAllByText("Add an app"))[0] ?? document.body,
   );
+  fireEvent.click(await screen.findByText("All apps and deployments"));
   fireEvent.click(await screen.findByText("Aquila"));
   fireEvent.click(await screen.findByText("Choose shops"));
   expect(openPreset).not.toHaveBeenCalled();
@@ -163,10 +180,11 @@ it("never interprets an ambiguous result as public availability", async () => {
   vi.mocked(readShops).mockResolvedValue({
     shops: [{ ...website, state: "not_sure" }],
   });
+  history.replaceState({}, "", "/?app=web-console");
   mount();
-  await screen.findByText("Open in 0 of 1 shops");
+  await screen.findByText("Aquila downloads");
   expect(
-    screen.getByRole("button", { name: /Your website Not sure/ }),
+    screen.getByRole("button", { name: /Downloads Not sure/ }),
   ).toBeVisible();
   expect(document.querySelector(".fac.open")).toBeNull();
 });
@@ -204,7 +222,7 @@ it("requires an explicit destination when two profiles belong to one app", async
 it("leaves the legacy releases link when Street is selected", async () => {
   history.replaceState({}, "", "/releases?page=street");
   mount();
-  await screen.findByText("Open in 1 of 1 shops");
+  await screen.findByText("example.test is live");
 });
 
 it("keeps a selected app independent of unrelated shop connections", async () => {
@@ -214,7 +232,7 @@ it("keeps a selected app independent of unrelated shop connections", async () =>
     { ...aquila, id: "bad", scenario: "unavailable" },
   ]);
   mount();
-  await screen.findByText("Aquila is open in 1 shop");
+  await screen.findByText("Aquila (web-console) is open in 1 shop");
   expect(readShops).not.toHaveBeenCalledWith("unavailable", "bad");
 });
 
@@ -228,9 +246,9 @@ it("keeps the anonymous street private and honors the configured sign-in address
     "href",
     "https://login.example.invalid/access",
   );
-  expect(screen.queryByText("Your street is empty")).toBeNull();
+  expect(screen.queryByText("Add your first app")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Check access" }));
-  await screen.findByText("Open in 1 of 1 shops");
+  await screen.findByText("example.test is live");
 });
 
 it("cancels an active pointer hold on leaving the control", () => {
@@ -286,6 +304,8 @@ it("routes questions, work and filtered grid selections to the affected app", as
     visit = vi.fn();
   renderWithProviders(
     <Street
+      website={vi.fn()}
+      prepare={vi.fn()}
       money={vi.fn()}
       phone={false}
       rows={rows}
@@ -307,14 +327,15 @@ it("routes questions, work and filtered grid selections to the affected app", as
   expect(office).toHaveBeenCalledWith(true);
   fireEvent.click(screen.getAllByText("Look")[0] ?? document.body);
   expect(visit).toHaveBeenCalledWith("website", "app0");
-  fireEvent.click(screen.getByLabelText("Pictures"));
+  fireEvent.click(screen.getByLabelText("Queue"));
+  fireEvent.click(screen.getByText("All destinations"));
   fireEvent.change(screen.getByLabelText("Search apps"), {
     target: { value: "NAME 4" },
   });
   expect(screen.getAllByRole("rowheader")).toHaveLength(1);
   fireEvent.click(within(screen.getByRole("rowheader")).getByRole("button"));
   expect(choose).toHaveBeenCalledWith("app4");
-  fireEvent.click(screen.getByLabelText("Street"));
+  fireEvent.click(screen.getByLabelText("Street view"));
   fireEvent.click(screen.getByRole("button", { name: "Name 3" }));
   expect(choose).toHaveBeenCalledWith("app3");
   fireEvent.click(screen.getByText("All apps"));
@@ -339,27 +360,31 @@ it("requests a scoped requirements check without opening a shop", async () => {
     expect.anything(),
   );
   fireEvent.click(screen.getByLabelText("Nashira, the street"));
-  await screen.findByText("Open in 1 of 1 shops");
+  await screen.findByText("example.test is live");
 });
 it("recovers a deleted app deep link by returning to all apps", async () => {
   history.replaceState({}, "", "/?app=gone");
   mount();
   await screen.findByText("App unavailable");
   fireEvent.click(screen.getByText("All apps"));
-  await screen.findByText("Open in 1 of 1 shops");
+  await screen.findByText("example.test is live");
 });
 it("keeps Office reachable across a narrow resize and persists the chosen theme", async () => {
-  vi.mocked(request).mockResolvedValue({
-    revision: 1,
-    seller: { kind: "me" },
-    papers: [],
-    rules: {},
-    alerts: {},
-    diary: [],
-    later: [],
-  });
+  vi.mocked(request).mockImplementation(async (path) =>
+    path !== "office"
+      ? []
+      : {
+          revision: 1,
+          seller: { kind: "me" },
+          papers: [],
+          rules: {},
+          alerts: {},
+          diary: [],
+          later: [],
+        },
+  );
   mount();
-  await screen.findByText("Open in 1 of 1 shops");
+  await screen.findByText("example.test is live");
   vi.stubGlobal("innerWidth", 390);
   fireEvent(window, new Event("resize"));
   fireEvent.click(screen.getByRole("button", { name: "Office" }));
@@ -368,7 +393,7 @@ it("keeps Office reachable across a narrow resize and persists the chosen theme"
   fireEvent.click(screen.getByRole("button", { name: "Light street" }));
   expect(localStorage.getItem("nashira.theme")).toBe("light");
   fireEvent.click(screen.getByRole("button", { name: "Street" }));
-  await screen.findByText("Open in 1 of 1 shops");
+  await screen.findByText("example.test is live");
   localStorage.removeItem("nashira.theme");
 });
 
@@ -469,12 +494,14 @@ it.each([
       shops: [{ ...website, state: app ? state : "none" }],
       apps: [{ id: "web-console", name: "Aquila", description: "Console" }],
     }));
+    history.replaceState({}, "", "/?app=web-console");
     mount();
-    await screen.findByRole("button", { name: "Your website " + label });
+    await screen.findByRole("button", { name: "Downloads " + label });
     expect(screen.getByTestId("street-heading")).toHaveTextContent(
-      "Open in 0 of 1 shops",
+      "Aquila downloads",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Pictures" }));
+    fireEvent.click(screen.getByRole("button", { name: "Queue" }));
+    fireEvent.click(screen.getByText("All destinations"));
     fireEvent.click(screen.getByRole("button", { name: label }));
     await screen.findByRole("heading", { name: "Your website" });
     expect(document.querySelector(".plate")).toBeNull();
@@ -496,7 +523,7 @@ it("keeps duplicate app names distinct when choosing a shop by scenario", async 
               },
             ]),
         )
-      : path === "shops/activity"
+      : path === "shops/activity" || path === "builds"
         ? []
         : { seller: { kind: "me" }, papers: [] },
   );
@@ -508,10 +535,8 @@ it("keeps duplicate app names distinct when choosing a shop by scenario", async 
       scenario: `editor-${i}`,
     })),
   );
+  history.replaceState({}, "", "/?page=street&shop=website");
   mount();
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Your website 6 apps" }),
-  );
   const search = await screen.findByRole("searchbox", { name: "Search apps" });
   fireEvent.change(search, { target: { value: "missing" } });
   expect(screen.getByText("No apps match this search.")).toBeVisible();
@@ -544,9 +569,7 @@ it.each(["untried", "attempted", "unknown"] as const)(
     );
     expect(
       screen.getByRole("button", {
-        name: untried
-          ? "Your website Open · No shopper walk"
-          : "Your website Open",
+        name: untried ? "Downloads Open · No shopper walk" : "Downloads Open",
       }),
     ).toBeVisible();
     expect(document.querySelector(".fac.open")).toBeTruthy();
@@ -598,12 +621,14 @@ it("keeps an uncertain operation visible and scopes the deep link to its saved r
     release: "r-1",
   };
   vi.mocked(request).mockImplementation(async (path) =>
-    path === "shops/activity"
-      ? [
-          operation,
-          { ...operation, id: "op-2", app: "another", revision: "1.2.1" },
-        ]
-      : { seller: { kind: "me" }, papers: [] },
+    path === "builds"
+      ? []
+      : path === "shops/activity"
+        ? [
+            operation,
+            { ...operation, id: "op-2", app: "another", revision: "1.2.1" },
+          ]
+        : { seller: { kind: "me" }, papers: [] },
   );
   mount();
   const link = await screen.findByRole("link", { name: /Outcome unknown/ });
@@ -644,7 +669,7 @@ it("opens a due store review on the second profile of the same app", async () =>
             ],
           },
         }
-      : path === "shops/activity"
+      : path === "shops/activity" || path === "builds"
         ? []
         : { seller: { kind: "me" }, papers: [] },
   );

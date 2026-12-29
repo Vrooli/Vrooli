@@ -4,7 +4,13 @@ import { at, isCloudPublication, words } from "./releaseFormat";
 import { Facts, Line, Status } from "./ReleaseFacts";
 import type { Release, ReleaseDossier } from "../../lib/api";
 
-export function Standing({ dossier, checks }: { dossier: ReleaseDossier; checks?: string }) {
+export function Standing({
+  dossier,
+  checks,
+}: {
+  dossier: ReleaseDossier;
+  checks?: string;
+}) {
   const { health, release, review, missing_proof: missing = [] } = dossier;
   const durations = Object.entries(health.known_durations_millis ?? {});
   const alerts = health.alerts ?? [];
@@ -18,7 +24,9 @@ export function Standing({ dossier, checks }: { dossier: ReleaseDossier; checks?
       <small>Assessed {at(health.observed_at)}</small>
       {alerts.map((item, i) => (
         <div key={i} className="rd-warning">
-          {item.target && item.target !== release.id && <small>{item.target}</small>}
+          {item.target && item.target !== release.id && (
+            <small>{item.target}</small>
+          )}
           <strong>{item.message}</strong>
           <p>{item.next_action}</p>
         </div>
@@ -40,13 +48,19 @@ export function Standing({ dossier, checks }: { dossier: ReleaseDossier; checks?
             state={health.client_updates_healthy ? "healthy" : "unverified"}
           />
         )}
-        <Line label="Release review" state={review?.revoked_at ? "revoked" : review?.status}>
+        <Line
+          label="Release review"
+          state={review?.revoked_at ? "revoked" : review?.status}
+        >
           {(review?.revoked_at || review?.approved_at) && (
             <small>{at(review.revoked_at ?? review.approved_at)}</small>
           )}
         </Line>
         {health.recovery_standing && (
-          <Line label="Recovery" state={health.recovery_standing.replace(":", " · ")} />
+          <Line
+            label="Recovery"
+            state={health.recovery_standing.replace(":", " · ")}
+          />
         )}
       </div>
       {checks && (
@@ -55,11 +69,17 @@ export function Standing({ dossier, checks }: { dossier: ReleaseDossier; checks?
         </Link>
       )}
       <details>
-        <summary>Recovery options{durations.length > 0 && " and timing"}</summary>
+        <summary>
+          Recovery options{durations.length > 0 && " and timing"}
+        </summary>
         <Facts
           values={{
-            Supported: health.supported_controls?.map(words).join(", ") || "None reported",
-            Unavailable: health.unsupported_controls?.map(words).join(", ") || "None reported",
+            Supported:
+              health.supported_controls?.map(words).join(", ") ||
+              "None reported",
+            Unavailable:
+              health.unsupported_controls?.map(words).join(", ") ||
+              "None reported",
             ...Object.fromEntries(
               durations.map(([name, ms]) => [
                 words(name),
@@ -91,18 +111,26 @@ export function Targets({
         <Facts
           copy
           values={{
-            Deployment: release.deployment_id || (!order ? destination?.destination_id : undefined),
-            ...(order && { "Requested destination": destination?.destination_id }),
+            Deployment:
+              release.deployment_id ||
+              (!order ? destination?.destination_id : undefined),
+            ...(order && {
+              "Requested destination": destination?.destination_id,
+            }),
           }}
         />
-        {order && !release.deployment_id && <p>No server assignment recorded.</p>}
+        {order && !release.deployment_id && (
+          <p>No server assignment recorded.</p>
+        )}
       </section>
     );
   }
   const checks = release.verification_evidence ?? [];
   const targets = release.platforms ?? [];
   const mayVerify =
-    ["lpbs", "lpbs-channel"].includes(release.destination_revision?.kind ?? "") &&
+    ["lpbs", "lpbs-channel"].includes(
+      release.destination_revision?.kind ?? "",
+    ) &&
     targets.length > 0 &&
     ["published", "ambiguous", "verify_failed"].includes(release.status);
   return (
@@ -129,7 +157,9 @@ export function Targets({
           >
             <p>
               Expected {item.expected_version} ·{" "}
-              {item.observed_version ? "Found " + item.observed_version : "Version unavailable"}
+              {item.observed_version
+                ? "Found " + item.observed_version
+                : "Version unavailable"}
             </p>
             <small>
               {item.sha512_match ? "SHA-512 matched" : "SHA-512 unconfirmed"} ·{" "}
@@ -142,8 +172,8 @@ export function Targets({
       {mayVerify && (
         <div className="rd-stack">
           <small>
-            Check the published version and file on every target. Nashira saves the results and
-            flags mismatches.
+            Check the published version and file on every target. Nashira saves
+            the results and flags mismatches.
           </small>
           <button className="b" disabled={disabled} onClick={verify}>
             Check downloads
@@ -187,7 +217,11 @@ export function Receipts({ release }: { release: Release }) {
         </Line>
       ))}
       {updates.map((r, i) => (
-        <Line key={i} label={r.target_id + " · Client update"} state={r.outcome}>
+        <Line
+          key={i}
+          label={r.target_id + " · Client update"}
+          state={r.windows ? "reported" : r.outcome}
+        >
           <small>
             {r.producer} · {at(r.observed_at)}
           </small>
@@ -196,8 +230,28 @@ export function Receipts({ release }: { release: Release }) {
             <Facts
               copy
               values={{
-                Predecessor: r.predecessor_ref,
-                Successor: r.successor_digest,
+                ...(r.windows
+                  ? {
+                      "Previous version": r.windows.from_version,
+                      "Previous executable": r.predecessor_ref,
+                      "Installer SHA-256": r.successor_digest,
+                      "Download SHA-512": r.windows.download,
+                      "Installer bytes": r.windows.installer_bytes,
+                      "Installed payload": r.windows.payload,
+                      "Installed executable": r.windows.executable,
+                      Uninstaller: r.windows.uninstaller,
+                      "Installed files": r.windows.files,
+                      "Installed bytes": r.windows.bytes,
+                      "Saved work":
+                        r.windows.saved_task &&
+                        r.windows.saved_task === r.windows.reopened_task
+                          ? "Client reported the same work after reopening"
+                          : "Restoration unconfirmed",
+                    }
+                  : {
+                      Predecessor: r.predecessor_ref,
+                      Successor: r.successor_digest,
+                    }),
                 Version: r.verified_version,
                 Receipt: r.external_receipt,
                 Candidate: r.candidate_id,
@@ -209,19 +263,25 @@ export function Receipts({ release }: { release: Release }) {
       {actions.map((r, i) => (
         <Line
           key={i}
-          label={words(r.action) + (r.dry_run ? " · Preview only" : " · Recovery")}
+          label={
+            words(r.action) + (r.dry_run ? " · Preview only" : " · Recovery")
+          }
           state={r.dry_run ? "not executed" : r.outcome}
         >
           <small>
             {words(r.health)} · {at(r.observed_at)}
           </small>
           <details>
-            <summary>{r.dry_run ? "Preview details" : "Recovery receipt"}</summary>
+            <summary>
+              {r.dry_run ? "Preview details" : "Recovery receipt"}
+            </summary>
             <Facts
               copy
               values={{
                 Deployment: r.deployment_id,
-                ...(r.dry_run ? { Preview: r.preview_ref } : { Receipt: r.external_receipt }),
+                ...(r.dry_run
+                  ? { Preview: r.preview_ref }
+                  : { Receipt: r.external_receipt }),
                 Candidate: r.candidate_id,
                 Destination: r.destination_revision_id,
                 ...(r.release_digest && { "Release digest": r.release_digest }),
@@ -258,12 +318,14 @@ export function Evidence({ release: r }: { release: Release }) {
             "Profile ID": r.profile_id,
             "Owner deployment": r.deployment_id,
             "Candidate ID": r.candidate_id ?? c?.candidate_id,
-            "Destination revision": r.destination_revision_id ?? d?.destination_revision_id,
+            "Destination revision":
+              r.destination_revision_id ?? d?.destination_revision_id,
             "Review binding": review?.review_id ?? r.readiness_review_key,
             "Artifact manifest": r.artifact_digest,
             Source: c?.source_revision ?? r.git_commit_hash,
             Channel: d?.channel ?? r.channel,
-            "Authorization epoch": review?.authorization_epoch ?? r.authorization_epoch,
+            "Authorization epoch":
+              review?.authorization_epoch ?? r.authorization_epoch,
           }}
         />
       </details>
@@ -275,7 +337,9 @@ export function Evidence({ release: r }: { release: Release }) {
             "Destination kind": d?.kind,
             Destination: d?.destination_id,
             "Review channel": review?.channel ?? r.channel,
-            Targets: review?.targets?.join(", ") || r.platforms?.map((t) => t.platform).join(", "),
+            Targets:
+              review?.targets?.join(", ") ||
+              r.platforms?.map((t) => t.platform).join(", "),
             "Evidence digest": review?.evidence_set_digest,
             "Configuration digest": d?.configuration_digest,
           }}
@@ -312,7 +376,11 @@ export function Evidence({ release: r }: { release: Release }) {
                 <strong>{a.target.id}</strong>
                 <p>
                   {a.target.os} · {a.target.architecture} · {a.target.format} ·{" "}
-                  {Number.parseInt(String(a.size_bytes || 0), 10).toLocaleString()} bytes
+                  {Number.parseInt(
+                    String(a.size_bytes || 0),
+                    10,
+                  ).toLocaleString()}{" "}
+                  bytes
                 </p>
                 <Facts
                   copy

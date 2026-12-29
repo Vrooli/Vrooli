@@ -76,6 +76,9 @@ export interface CandidatePreparationContext {
   policy_version: number;
   policy_digest: string;
   linux_signer_ref: string;
+  signer_ref?: string;
+  target?: ReleaseTargetIdentity;
+  installation_scopes?: string[];
 }
 
 export type CandidateIntentInput = {
@@ -83,7 +86,7 @@ export type CandidateIntentInput = {
   profileId: string;
   candidateCommit: string;
   profileRevision: string;
-  expectedLinuxSignerRef: string;
+  installationScopes?: string[];
   policyDigest: string;
   capabilityDeclaration?: ReleaseCapabilityDeclaration;
   targets: ReleaseTargetIdentity[];
@@ -92,7 +95,10 @@ export type CandidateIntentInput = {
   destinationRevisionId: string;
   authorizationEpoch: bigint;
   sourceReleaseDigest: string;
-};
+} & (
+  | { expectedSignerRef: string; expectedLinuxSignerRef?: never }
+  | { expectedLinuxSignerRef: string; expectedSignerRef?: never }
+);
 
 export interface CandidateIntentCreateResponse {
   candidate_intent?: { candidate_intent_id: string; intent?: CandidateIntentIdentity; created_at: string };
@@ -100,7 +106,7 @@ export interface CandidateIntentCreateResponse {
 }
 
 export interface CandidateIntentIdentity {
-  scenario: string; profile_id: string; candidate_commit: string; profile_revision: string; expected_linux_signer_ref: string;
+  scenario: string; profile_id: string; candidate_commit: string; profile_revision: string; expected_linux_signer_ref?: string; expected_signer_ref?: string; installation_scopes?: string[];
   policy_digest: string; targets: ReleaseTargetIdentity[]; channel: string; policy_version: number;
   destination_revision_id: string; authorization_epoch: number | string; source_release_digest: string;
   capability_declaration?: ReleaseCapabilityDeclaration;
@@ -124,6 +130,9 @@ export interface CandidateQualificationReceipt {
   };
   s2d_candidate_artifact?: {
     object_id: string; target_artifact_digest: string; target: string; platform: string; source_release_digest: string;
+    architecture?: string; format?: string; installation_scopes?: string[];
+    size_bytes?: number | string; signer_ref?: string; signature_digest?: string;
+    payload_digest?: string; inventory_digest?: string;
     qualification?: {
       scenario: string; profile_id: string; candidate_commit: string; artifact_manifest_digest: string; target: string;
       channel: string; policy_version: number; candidate_id: string; destination_revision_id: string; authorization_epoch: number | string;
@@ -164,6 +173,19 @@ export interface ReleasePublicationReceipt {
 }
 
 export interface ReleaseClientUpdateReceipt {
+  windows?: {
+    installer: string;
+    download: string;
+    installer_bytes: string;
+    executable: string;
+    uninstaller: string;
+    payload: string;
+    files: string;
+    bytes: string;
+    from_version: string;
+    saved_task: string;
+    reopened_task: string;
+  };
   candidate_id: string;
   predecessor_ref: string;
   successor_digest: string;

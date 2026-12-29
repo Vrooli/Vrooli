@@ -60,7 +60,7 @@ func TestStagingQualificationRequiresTheExactCloudBytesAndCustodyConfirmation(t 
 				Artifacts:           []*pipelinev1.CandidateArtifactRef{{TargetIdentity: intent.Targets[0], ObjectId: "object", Sha256: "sha256:" + bundle, Size: 321, SignatureDigest: "sha512:" + strings.Repeat("d", 128), SignerRef: record.ExpectedLinuxSignerRef}},
 			}}
 			tc.mutate(owner)
-			svc := releasesService{(&Handler{}).WithReleaseIdentityRepository(repo).WithCandidateArtifactMaterializer(owner)}
+			svc := releasesService{(&Handler{}).WithReleaseIdentityRepository(repo).WithCandidateArtifactMaterializer(owner).WithCandidateIntentValidator(func(context.Context, releases.CandidateIntent) error { return nil })}
 			_, err = svc.materializeIntent(ctx, repo, record)
 			if tc.ok {
 				if err != nil || repo.boundCandidate == "" || repo.boundCandidate != owner.bound.GetQualification().GetCandidateId() {

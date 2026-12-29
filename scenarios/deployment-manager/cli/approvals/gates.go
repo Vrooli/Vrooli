@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"reflect"
 	"strings"
 
 	"deployment-manager/cli/cmdutil"
@@ -121,7 +122,8 @@ func (c *Commands) platforms(args []string) error {
 
 func (c *Commands) platformsSet(args []string) error {
 	fs := flag.NewFlagSet("approvals platforms set", flag.ContinueOnError)
-	platforms := fs.String("platforms", "", "Comma-separated list of platforms (required)")
+	platforms := fs.String("platforms", "", "Comma-separated list of platforms")
+	targets := fs.String("targets-json", "", "JSON array of exact desktop installation requirements")
 	format := fs.String("format", "", "Output format (json)")
 	fs.Usage = func() {
 		fmt.Fprintf(os.Stderr, "Usage: approvals platforms set <profile-id> --platforms win,mac,linux\n\n")
@@ -133,6 +135,12 @@ func (c *Commands) platformsSet(args []string) error {
 	remaining := fs.Args()
 	if len(remaining) == 0 {
 		return errors.New("profile ID is required")
+	}
+	if *targets != "" {
+		if *platforms != "" {
+			return errors.New("provide either --platforms or --targets-json")
+		}
+		return c.desktopTargets(remaining[0], *targets)
 	}
 	if *platforms == "" {
 		return errors.New("--platforms is required")
@@ -180,6 +188,7 @@ func (c *Commands) platformsSet(args []string) error {
 
 func (c *Commands) platformsGet(args []string) error {
 	fs := flag.NewFlagSet("approvals platforms get", flag.ContinueOnError)
+	targets := fs.Bool("targets", false, "Read exact required targets as JSON")
 	format := fs.String("format", "", "Output format (json)")
 	if err := cliutil.ParseInterspersed(fs, args); err != nil {
 		return err
@@ -187,6 +196,9 @@ func (c *Commands) platformsGet(args []string) error {
 	remaining := fs.Args()
 	if len(remaining) == 0 {
 		return errors.New("profile ID is required")
+	}
+	if *targets {
+		return c.desktopTargets(remaining[0], "")
 	}
 
 	var body []byte
@@ -230,4 +242,42 @@ func (c *Commands) platformsGet(args []string) error {
 		report.Results = append(report.Results, str(p))
 	}
 	return cliapp.RenderListReport(os.Stdout, report)
+}
+
+// A legacy peer ignores unknown keys and could interpret a target request
+// as clearing its platform list. Require a target-aware read before writing.
+func (c *Commands) desktopTargets(id, raw string) error {
+	if c.connectClient == nil {
+		return errors.New("exact desktop requirements need the approvals Connect service")
+	}
+	var selected []any
+	if raw != "" && (json.Unmarshal([]byte(raw), &selected) != nil || len(selected) == 0) {
+		return errors.New("supply a non-empty array of desktop targets")
+	}
+	body, err := c.typedRequest(map[string]any{"profile_id": id, "include_targets": true}, c.connectClient.GetRequiredPlatforms)
+	if err != nil {
+		return err
+	}
+	check := func(body []byte, expected []any) bool {
+		var reply struct {
+			ID      string `json:"profile_id"`
+			Targets []any  `json:"targets"`
+		}
+		return json.Unmarshal(body, &reply) == nil && reply.ID == id && reply.Targets != nil &&
+			(expected == nil || reflect.DeepEqual(reply.Targets, expected))
+	}
+	if !check(body, nil) {
+		return errors.New("the approvals service did not confirm target support for this profile")
+	}
+	if raw != "" {
+		body, err = c.typedRequest(map[string]any{"profile_id": id, "targets": selected}, c.connectClient.SetRequiredPlatforms)
+		if err != nil {
+			return err
+		}
+		if !check(body, selected) {
+			return errors.New("missing target acknowledgement, read the profile before retrying")
+		}
+	}
+	cliutil.PrintJSON(body)
+	return nil
 }

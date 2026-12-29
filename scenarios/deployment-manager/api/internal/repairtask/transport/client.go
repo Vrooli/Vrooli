@@ -30,6 +30,12 @@ func submit(ctx context.Context, client *agent.Client, task *domain.Task) (strin
 	if err != nil {
 		return "", errors.New("cannot locate Agent Manager")
 	}
+	return SaveWithOwner(ctx, owner, task)
+}
+
+// SaveWithOwner uses the caller's authenticated connection for both creation
+// and recovery of an uncertain response. The caller decides whether to run it.
+func SaveWithOwner(ctx context.Context, owner agent.Service, task *domain.Task) (string, error) {
 	saved, err := owner.CreateTask(ctx, task)
 	if err != nil {
 		if decision := refusal(err); decision != nil {
@@ -42,7 +48,10 @@ func submit(ctx context.Context, client *agent.Client, task *domain.Task) (strin
 		}
 		saved = existing.GetTask()
 	}
-	if saved.GetId() != task.Id || saved.GetScopePath() != task.ScopePath || saved.GetDescription() != task.Description || saved.GetTitle() != task.Title {
+	if saved.GetId() != task.Id || saved.GetScopePath() != task.ScopePath ||
+		saved.GetDescription() != task.Description || saved.GetTitle() != task.Title ||
+		saved.GetProjectRoot() != task.ProjectRoot || len(saved.GetPhasePromptIds()) != 0 ||
+		len(saved.GetContextAttachments()) != 0 {
 		return "", errors.New("Agent Manager did not confirm the requested repair task")
 	}
 	return task.Id, nil

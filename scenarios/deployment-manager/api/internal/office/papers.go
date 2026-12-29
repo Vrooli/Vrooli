@@ -181,3 +181,38 @@ func (s *Service) ReleaseParts(ctx context.Context, id, platform string, draft *
 	}
 	return nil, ErrInvalid
 }
+
+// StoreSetup identifies the Office records the operator can edit for a
+// distribution channel. Direct Mac downloads use Developer ID separately.
+type StoreSetup struct {
+	Account  string   `json:"account"`
+	Business []string `json:"business"`
+}
+
+func SetupFor(papers []Paper, shop, platform string, paid bool) *StoreSetup {
+	account := map[string]string{
+		"ios":   "Apple Developer Program",
+		"mac":   "Apple Developer Program",
+		"win":   "Partner Center",
+		"play":  "Google Play Console",
+		"linux": "site",
+	}[shop]
+	if account == "" {
+		return nil
+	}
+	setup := &StoreSetup{Account: account, Business: []string{}}
+	for _, p := range papers {
+		if p.ID == account || p.ID == "Developer ID" {
+			continue
+		}
+		// Mac App Store earnings share the Apple agreement with iOS.
+		channel := shop
+		if shop == "mac" && p.ID == "applepay" {
+			channel = "ios"
+		}
+		if applies(p, channel, platform, paid) {
+			setup.Business = append(setup.Business, p.ID)
+		}
+	}
+	return setup
+}

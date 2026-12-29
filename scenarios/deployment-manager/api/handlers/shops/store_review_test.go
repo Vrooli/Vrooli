@@ -73,6 +73,20 @@ func TestDashboardNeverOpensTheShop(t *testing.T) {
 	}
 	require.Nil(t, view("p", "ios").StoreReview.Latest)
 	test := shopper.New(db, nil)
+	mas := storepackage.Target{App: "clock", Profile: "p", Shop: "mas"}
+	macRecord, err := store.RecordSubmission(ctx, mas, "operator", 0, update)
+	require.NoError(t, err)
+	require.Equal(t, macRecord, view("p", "mac").MacAppStore.Latest)
+	require.Nil(t, view("p", "mac").StoreReview)
+	scope := shopper.DeviceScope{App: "clock", Profile: "p", Shop: "mas"}
+	request := shopper.DeviceRequest{DeviceScope: scope, Version: update.Version, Digest: update.Digest, Channel: "developer_id"}
+	_, err = test.OpenDeviceCheck(ctx, request, "creator")
+	require.ErrorIs(t, err, shopper.ErrDeviceInput)
+	request.Channel = "mac_app_store"
+	_, err = test.OpenDeviceCheck(ctx, request, "creator")
+	require.NoError(t, err)
+	require.Equal(t, 1, view("p", "mac").MacAppStore.Checks.Pending)
+	require.Nil(t, view("p", "ios").StoreReview.Latest)
 	for _, item := range []struct{ profile, channel, digest, outcome string }{
 		{"p", "play_test", update.Digest, "passed"},
 		{"second", "google_play", update.Digest, "passed"},

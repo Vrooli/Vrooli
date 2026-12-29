@@ -20,6 +20,8 @@ type portfolioShop struct {
 	WalkHistory  string                  `json:"walk_history,omitempty"`
 	TrialProfile string                  `json:"trial_profile,omitempty"`
 	Parts        []ramp.Part             `json:"parts,omitempty"`
+	StoreSetup   *office.StoreSetup      `json:"store_setup,omitempty"`
+	MacAppStore  *StoreReview            `json:"mac_app_store,omitempty"`
 	StoreReview  *StoreReview            `json:"store_review,omitempty"`
 	Opening      *office.Opening         `json:"opening,omitempty"`
 	Changes      []office.QuestionChange `json:"changes,omitempty"`
@@ -64,7 +66,7 @@ func (h *Handler) portfolio(w http.ResponseWriter, r *http.Request) {
 			shared.JSONError(w, "Cannot read the listing for "+app+".", 503)
 			return
 		}
-		views, reason := h.shopViews(ctx, app, "linux", "stable", profile, draft, settings, papers)
+		views, reason := h.shopViews(ctx, app, "", "stable", profile, draft, settings, papers)
 		if reason != "" {
 			shared.JSONError(w, reason, 503)
 			return
@@ -101,7 +103,7 @@ func (h *Handler) portfolioProfiles(ctx context.Context, ids []string) (map[stri
 func summarizeShops(app, name string, views []View) portfolioRow {
 	row := portfolioRow{App: app, Name: name, Shops: make([]portfolioShop, 0, len(views))}
 	for _, v := range views {
-		item := portfolioShop{ID: v.ID, State: v.State, Version: v.Version, WalkHistory: v.WalkHistory, TrialProfile: v.TrialProfile, StoreReview: v.StoreReview, Opening: v.Opening, Changes: v.Changes}
+		item := portfolioShop{ID: v.ID, State: v.State, Version: v.Version, WalkHistory: v.WalkHistory, TrialProfile: v.TrialProfile, StoreReview: v.StoreReview, MacAppStore: v.MacAppStore, StoreSetup: v.StoreSetup, Opening: v.Opening, Changes: v.Changes}
 		for _, part := range v.Parts {
 			if strings.EqualFold(part.Who, "you") {
 				item.Parts = append(item.Parts, part)

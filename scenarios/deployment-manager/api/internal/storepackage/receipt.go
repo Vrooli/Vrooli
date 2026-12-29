@@ -64,21 +64,24 @@ func (r Receipt) valid() bool {
 }
 
 func (r Receipt) validPackage() bool {
-	if r.Status == "gatekeeper_refused" {
-		// The blocked packer has no ZIP. The identity here belongs to the staged executable.
-		prefix := []string{"bundle_identity", "arm64", "developer_id", "hardened_runtime"}
-		return r.Shop == "mac" && r.Architecture == "arm64" && r.File == "main-executable" && len(r.Identity) <= 255 && macID.MatchString(r.Identity) &&
-			(slices.Equal(r.Checks, prefix) || slices.Equal(r.Checks, append(prefix, "stapled")))
-	}
-	if r.Status != "local_only" {
-		return false
-	}
 	if r.Shop == "win" {
-		return r.Architecture == "x64" && r.File == "package.msix" && windowsID.MatchString(r.Identity) &&
+		return r.Status == "local_only" && r.Architecture == "x64" && r.File == "package.msix" && windowsID.MatchString(r.Identity) &&
 			slices.Equal(r.Checks, []string{"pe_x64", "store_assets", "makeappx"})
 	}
-	return r.Architecture == "arm64" && r.File == "package.zip" && len(r.Identity) <= 255 && macID.MatchString(r.Identity) &&
-		slices.Equal(r.Checks, []string{"bundle_identity", "arm64", "developer_id", "hardened_runtime", "stapled", "gatekeeper"})
+	return r.Shop == "mac" && r.Architecture == "arm64" && len(r.Identity) <= 255 && macID.MatchString(r.Identity) && r.validMacChecks()
+}
+
+func (r Receipt) validMacChecks() bool {
+	prefix := []string{"bundle_identity", "arm64", "developer_id", "hardened_runtime"}
+	switch r.Status {
+	case "gatekeeper_refused":
+		// Gatekeeper blocked the staged executable before a ZIP was created.
+		return r.File == "main-executable" && (slices.Equal(r.Checks, prefix) || slices.Equal(r.Checks, append(prefix, "stapled")))
+	case "local_only":
+		return r.File == "package.zip" && slices.Equal(r.Checks, append(prefix, "stapled", "gatekeeper"))
+	default:
+		return false
+	}
 }
 
 type Store struct{ DB shared.DBTX }

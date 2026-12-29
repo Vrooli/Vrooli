@@ -22,7 +22,9 @@ A terminal matrix can still be waiting for its release receipt. HTTP 202 means t
 
 ## Ask someone to check a desktop build
 
-Open the Windows or Mac shop. Import the package report for the approved
+For a Mac App Store check, open the reported release from **Store setup** and choose **Review device checks**. This uses the Mac App Store channel and the reported build digest. A Developer ID package report belongs to the direct download.
+
+For a Windows or direct Mac download, import the package report for the approved
 build. Expand **Check on a Windows PC** or **Check on a Mac**. Confirm
 the read-only version and SHA-256 before creating the link. A Mac refusal
 identifies a staged executable, so it cannot supply an archive. A new report

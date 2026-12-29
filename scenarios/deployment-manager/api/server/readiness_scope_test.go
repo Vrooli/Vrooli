@@ -91,7 +91,7 @@ func TestReviewScopeDefaultPolicy(t *testing.T) {
 			records := cloudPreviewIdentityRepository{
 				destination: destination,
 				candidate: &releases.CandidateRecord{ID: id.CandidateID, ArtifactManifestDigest: id.ArtifactDigest, Candidate: releases.Candidate{
-					SourceRevision: commit, ProfileRevision: intents.intent.ProfileRevision, PolicyDigest: digest, Artifacts: []releases.CandidateArtifact{{Target: target, SignatureDigest: "sha256:signature", SignerRef: "gpg:" + fixtureSigningFingerprint}},
+					SourceRevision: commit, ProfileRevision: intents.intent.ProfileRevision, PolicyDigest: digest, BuildInputs: map[string]string{"desktop.license": "TEST", "desktop.notice_sha256": "sha256:" + strings.Repeat("c", 64), "linux_signer_ref": intents.intent.ExpectedLinuxSignerRef}, Artifacts: []releases.CandidateArtifact{{Target: target, ImmutableRef: "s2d-custody:review-fixture", SignatureDigest: "sha256:signature", SignerRef: "gpg:" + fixtureSigningFingerprint}},
 				}},
 			}
 			packet := cloudPreviewFixture()
@@ -99,12 +99,14 @@ func TestReviewScopeDefaultPolicy(t *testing.T) {
 			preview := existingCloudUpdatePreviewProducer{identities: records, intents: intents, client: &cloudUpdatePreviewClientFake{result: packet}}
 			profile := candidateProfileRepo{profile: &profiles.Profile{ID: id.ProfileID, Scenario: id.Scenario, Version: 3}}
 			signing := candidateSigningRepo{config: &codesigning.SigningConfig{Enabled: true, Linux: &codesigning.LinuxSigningConfig{Managed: true, GPGKeyID: fixtureSigningFingerprint}}}
-			scope := candidateScopeResolver{candidates: records, intents: intents, validateIntent: currentCandidateIntentValidator(profile, signing, policy)}
+			scope := candidateScopeResolver{candidates: records, intents: intents, validateIntent: candidatePreparationPolicy{profiles: profile, signing: signing, checklist: policy, targets: profileTestTargets(nil)}.Validate}
 			preparer := &readiness.Preparer{Repository: repo, Goals: scopeGoals{}, Policy: policy, Scope: scope, Producers: map[string]readiness.EvidenceProducer{existingCloudUpdatePreviewBinding: preview, "deployment-manager.policy.update": readiness.PolicyProducer{Policy: policy}}}
+			preparer.Producers["test-genie.desktop.package-qualification"] = scopePackageProbe{repo}
+			preparer.Producers[readiness.RampCoverageBinding] = readiness.RampEvidenceProducer{Resolver: scopeRamp{observed: time.Now().UTC()}}
 			preparer.Predecessor = readinessPredecessorResolver{releases: ledger, reviews: repo}
 			h := handler.NewConnectHandler(preparer, repo, scopeGoals{})
 			for _, item := range policy.Items {
-				if item.ProducerBinding() == "" || preparer.Producers[item.ProducerBinding()] != nil {
+				if item.ProducerBinding() == "" || preparer.Producers[item.ProducerBinding()] != nil && item.ID != "desktop-package-qualified" {
 					continue
 				}
 				err := repo.SaveObservation(ctx, readiness.EvidenceObservation{Identity: id, CriterionID: item.ID, ProducerBinding: item.ProducerBinding(), Evidence: readiness.EvidenceItem{
@@ -253,7 +255,7 @@ func TestReviewScopeDefaultPolicy(t *testing.T) {
 				t.Fatalf("complete review rejected: %v", err)
 			}
 			if tc.kind == "cloud" {
-				lookup := readinessLookup(repo, ledger, policy)
+				lookup := readinessLookup(repo, ledger, policy, preparer.Producers)
 				if current, err := lookup(ctx, full.Msg.ReviewKey); err != nil || current == nil || current.CloudUpdatePreview == nil {
 					t.Fatalf("verified update rejected by the release gate: %v", err)
 				}
@@ -317,7 +319,7 @@ func TestReadinessLookupRechecksHumanObservationAge(t *testing.T) {
 			if err := repo.Approve(ctx, key, id, "reviewer", approved); err != nil {
 				t.Fatal(err)
 			}
-			release, err := readinessLookup(repo, nil, policy)(ctx, key)
+			release, err := readinessLookup(repo, nil, policy, nil)(ctx, key)
 			if tc.stale {
 				if release != nil || err == nil || !strings.Contains(err.Error(), "stale") {
 					t.Fatalf("expired human check at release: %+v, %v", release, err)
@@ -399,4 +401,24 @@ func assertComparisonEvidence(t *testing.T, repo *store.SQLRepository, key strin
 			t.Errorf("%s = %s, want %s", criterion, got[criterion], want)
 		}
 	}
+}
+
+type scopeRamp struct{ observed time.Time }
+
+func (r scopeRamp) ListRampEvidence(_ context.Context, id readiness.ReviewIdentity) ([]readiness.RampEvidence, error) {
+	var rows []readiness.RampEvidence
+	for _, target := range id.Targets {
+		rows = append(rows, readiness.RampEvidence{Target: target, Disposition: "passed", RunID: "fixture-" + target, CandidateID: id.CandidateID, ArtifactManifestDigest: id.ArtifactDigest, ObservedAt: r.observed})
+	}
+	return rows, nil
+}
+
+type scopePackageProbe struct{ repo readiness.ReviewRepository }
+
+func (p scopePackageProbe) Collect(ctx context.Context, id readiness.ReviewIdentity, item readiness.Item) (readiness.EvidenceItem, error) {
+	observed, err := p.repo.FindObservation(ctx, id, item.ID, item.ProducerBinding())
+	if err != nil {
+		return readiness.EvidenceItem{}, err
+	}
+	return *observed, nil
 }

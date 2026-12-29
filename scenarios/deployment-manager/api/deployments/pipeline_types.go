@@ -11,12 +11,16 @@ import (
 
 // PipelineDeployResult mirrors the deploy stage's DeployResult.
 type PipelineDeployResult struct {
-	Artifacts []PipelineDeployArtifact `json:"artifacts,omitempty"`
-	UpdateURL string                   `json:"update_url,omitempty"`
+	ReleaseID          string                   `json:"release_id,omitempty"`
+	ReadinessReviewKey string                   `json:"readiness_review_key,omitempty"`
+	Artifacts          []PipelineDeployArtifact `json:"artifacts,omitempty"`
+	UpdateURL          string                   `json:"update_url,omitempty"`
 }
 
 // PipelineDeployArtifact mirrors a single uploaded artifact result.
 type PipelineDeployArtifact struct {
+	CustodyObjectID   string `json:"custody_object_id,omitempty"`
+	SHA256            string `json:"sha256,omitempty"`
 	ArtifactID        int64  `json:"artifact_id"`
 	Platform          string `json:"platform"`
 	SHA512            string `json:"sha512,omitempty"`

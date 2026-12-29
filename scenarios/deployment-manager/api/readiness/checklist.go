@@ -165,7 +165,7 @@ func PolicyDigest(policy Checklist) (string, error) {
 	return "sha256:" + fmt.Sprintf("%x", sum[:]), nil
 }
 
-const ChecklistVersion = 4
+const ChecklistVersion = 6
 
 //go:embed readiness-policy.json
 var builtInPolicyJSON []byte

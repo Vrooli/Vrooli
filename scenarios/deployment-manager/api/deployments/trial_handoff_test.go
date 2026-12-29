@@ -100,7 +100,7 @@ func TestTrialHandoffNeedsDistinctWiderDecision(t *testing.T) {
 		}}
 	q := ramp.ShopRequest{Key: "first", App: "demo", Profile: "p", Platform: "linux", Channel: "stable", Shop: "linux", Action: "open", Version: rel.ReleaseVersion, Digest: "sha256:file", ApprovalID: "review", Audience: "first_ten", Compatibility: "compatible", Predecessor: 7}
 	publish := func(id int64) (*Trial, error) {
-		request := DeployDesktopRequest{ProfileID: "p", ReleaseID: rel.ID, ReleaseVersion: rel.ReleaseVersion, ReadinessReviewKey: "review", CandidateID: "candidate", ArtifactDigest: rel.ArtifactDigest, DestinationRevisionID: "destination", AuthorizationEpoch: 1, ExpectedArtifactDigests: map[string]string{"linux-x64": "file"}}
+		request := DeployDesktopRequest{AuthorizationCheck: func(context.Context) error { return nil }, ProfileID: "p", ReleaseID: rel.ID, ReleaseVersion: rel.ReleaseVersion, ReadinessReviewKey: "review", CandidateID: "candidate", ArtifactDigest: rel.ArtifactDigest, DestinationRevisionID: "destination", AuthorizationEpoch: 1, ExpectedArtifactDigests: map[string]string{"linux-x64": "file"}}
 		return o.promoteWebsite(ctx, request, "demo", "site", "demo", "stable", []PipelineDeployArtifact{{Platform: "linux-x64", ArtifactID: id, SHA512: "same-bytes", DestinationObject: "demo.AppImage"}})
 	}
 	if _, err := ledger.Call(ctx, q, queuedHandoff{}); err != nil {

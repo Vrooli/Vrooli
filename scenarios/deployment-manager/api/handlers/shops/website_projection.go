@@ -4,12 +4,29 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 
 	"deployment-manager/readiness"
-	"deployment-manager/releases"
 	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 )
+
+// Default only the direct website to its profile's declared OS. The store
+// catalog and explicit operator requests keep their own destinations.
+func (h *Handler) websitePlatform(ctx context.Context, app, profile string) string {
+	site, ok := h.Adapters["website"].(Website)
+	if !ok || site.Profiles == nil || site.DesktopTarget == nil || profile == "" || app == "" {
+		return "linux"
+	}
+	p, err := site.Profiles.Get(ctx, profile)
+	if err == nil && p != nil && p.ID == profile && p.Scenario == app {
+		candidate, err := site.desktopCandidate(ctx, p)
+		if err == nil && candidate.Platform != "" {
+			return candidate.Platform
+		}
+	}
+	return "linux"
+}
 
 // Project the most recent walk against the approved immutable candidate. A
 // build log by itself can supply neither a ready state nor a public version.
@@ -24,12 +41,27 @@ func (a Website) Project(ctx context.Context, v *View, app, platform, channel st
 	if err := a.projectTrial(ctx, v, app, channel); err != nil {
 		return err
 	}
-	v.PrivateInstaller = a.Profiles != nil && platform == "linux" && channel == "stable" && v.Profile != ""
+	allowBuild := true
+	v.PrivateInstaller = a.Profiles != nil && directDesktop(v.ID, platform) && channel == "stable" && v.Profile != ""
 	if v.PrivateInstaller {
-		capability := releases.DesktopCandidateFor(app, v.Profile)
-		v.DesktopCandidate = &capability
+		p, err := a.Profiles.Get(ctx, v.Profile)
+		if err != nil || p == nil || p.ID != v.Profile || p.Scenario != app {
+			allowBuild = false
+		} else {
+			capability, err := a.desktopCandidate(ctx, p)
+			allowBuild = err == nil && (capability.Platform == "" || capability.Platform == platform)
+			if allowBuild {
+				v.DesktopCandidate = &capability
+			}
+		}
+		v.PrivateInstaller = allowBuild
 	}
-	defer websiteActions(v)
+	defer func() {
+		websiteActions(v)
+		if !allowBuild {
+			v.Actions = slices.DeleteFunc(v.Actions, func(action string) bool { return action == "pack" })
+		}
+	}()
 	return a.projectWalk(ctx, v, app, platform, channel)
 }
 
@@ -76,7 +108,7 @@ func websiteStateActions(v *View) {
 		v.Actions = append(v.Actions, "pack")
 		return
 	}
-	if v.Profile != "" && v.Platform == "linux" {
+	if v.Profile != "" && directDesktop(v.ID, v.Platform) {
 		v.Actions = append(v.Actions, "pack")
 	}
 }

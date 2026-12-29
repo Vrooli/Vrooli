@@ -554,7 +554,8 @@ func TestHTTPCloudDeploymentClientReattachesToSavedPendingOperation(t *testing.T
 		}
 	}))
 	defer srv.Close()
-	client := &HTTPCloudHealthClient{httpClient: srv.Client(), baseURL: srv.URL, pollInterval: time.Millisecond}
+	// Make the next tick ready before the progress callback cancels observation.
+	client := &HTTPCloudHealthClient{httpClient: srv.Client(), baseURL: srv.URL, pollInterval: time.Nanosecond}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var saved CloudStepProgress

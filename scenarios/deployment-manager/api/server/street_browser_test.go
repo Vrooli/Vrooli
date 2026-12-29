@@ -32,6 +32,7 @@ import (
 	"deployment-manager/internal/transport"
 	"deployment-manager/profiles"
 	"deployment-manager/releases"
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/identity"
 	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
@@ -41,7 +42,8 @@ import (
 
 // TestStreetBrowser records the built UI with real handlers and disposable
 // SQLite storage. It injects a test principal, isolated sales data and no
-// public adapters. No production listener or user data is needed.
+// publication adapter. Deployment capture uses live HTTPS and local inventory
+// reads. No production Deployment Manager listener or user data is needed.
 func TestStreetBrowser(t *testing.T) {
 	out := os.Getenv("NASHIRA_BROWSER_OUTPUT")
 	if out == "" {
@@ -70,6 +72,21 @@ func TestStreetBrowser(t *testing.T) {
 	domain := profileshandler.NewConnectHandler(repo).WithAuthorization(authz.RequireWrite).WithReadAuthorization(authz.RequireRead)
 	path, connect := profilesconnect.NewProfilesServiceHandler(domain)
 	router := mux.NewRouter()
+	if os.Getenv("NASHIRA_BROWSER_DEPLOY") != "" {
+		mountDeploymentBrowser(t, router, db)
+	} else if os.Getenv("NASHIRA_BROWSER_SETUP") == "" {
+		// Shop journeys never probe public infrastructure or use host inventory.
+		for path, body := range map[string]string{
+			"/api/v1/website":           `{"domain":"shop.example","live":true,"mode":"Waitlist"}`,
+			"/api/v1/cloud/deployments": `{"scenario_id":"landing-page-business-suite","deployments":[]}`,
+			"/api/v1/builds":            `[]`,
+		} {
+			router.HandleFunc(path, func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(body))
+			}).Methods(http.MethodGet)
+		}
+	}
 	router.PathPrefix(path).Handler(connect)
 	if os.Getenv("NASHIRA_BROWSER_SETUP") != "" {
 		mountSetupReviews(t, router, db)
@@ -100,6 +117,9 @@ func TestStreetBrowser(t *testing.T) {
 		return businesshandler.Sales{Month: month, Sales: []businesshandler.Total{}}, nil
 	}}
 	shopAPI := &shophandler.Handler{Office: papers, Ledger: shops.Ledger{DB: db}, Listings: drafts, Catalog: catalog}
+	if os.Getenv("NASHIRA_BROWSER_DEPLOY") != "" {
+		shopAPI.Adapters = map[string]ramp.ShopAdapter{"dir": shophandler.Destination{Profiles: repo}}
+	}
 	if os.Getenv("NASHIRA_BROWSER_ACTIVITY") != "" {
 		seedStreetActivity(t, repo, shopAPI, &businessAPI)
 	}
@@ -126,7 +146,7 @@ func TestStreetBrowser(t *testing.T) {
 	}
 	businessAPI.Planner = func(*http.Request) (string, error) { return plannerURL, nil }
 	businessAPI.RegisterRoutes(router)
-	storepackagehandler.New(db).RegisterRoutes(router)
+	storepackagehandler.New(db).WithOffice(papers).RegisterRoutes(router)
 	shopAPI.RegisterRoutes(router)
 	operator := identity.Principal{Kind: identity.ActorHuman, Subject: "test-owner", Verified: true, Scopes: []string{authz.ReadCapability, authz.WriteCapability}}
 	dist := os.Getenv("NASHIRA_BROWSER_DIST")
@@ -134,7 +154,17 @@ func TestStreetBrowser(t *testing.T) {
 		dist = "../../ui/dist"
 	}
 	static := http.FileServer(http.Dir(dist))
+	live := os.Getenv("NASHIRA_BROWSER_LIVE_LINUX") == "1"
+	if live && os.Getenv("NASHIRA_BROWSER_DEPLOY") == "" {
+		t.Fatal("live Linux requires a deployment viewport")
+	}
+	browserKey := uuid.NewString()
+	t.Setenv("NASHIRA_BROWSER_KEY", browserKey)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if live && (r.Header.Get("X-Browser-Test") != browserKey || (r.Method != "GET" && r.URL.Path != "/api/v1/builds" && r.URL.Path != "/vrooli.deployment_manager.v1.profiles.ProfilesService/ListProfiles")) {
+			http.Error(w, "private browser only", 403)
+			return
+		}
 		if r.URL.Path == "/" || strings.HasPrefix(r.URL.Path, "/assets/") || strings.HasPrefix(r.URL.Path, "/public/") {
 			static.ServeHTTP(w, r)
 			return
@@ -158,9 +188,17 @@ func TestStreetBrowser(t *testing.T) {
 	}
 	rows, err := repo.List(t.Context())
 	want := 2
+	if live {
+		want = 0
+	} else if os.Getenv("NASHIRA_BROWSER_DEPLOY") != "" {
+		want = 1
+		if len(rows) != 1 || rows[0].ID != "profile-system-monitor-plugin" {
+			t.Fatal("expected only the selected private plugin profile")
+		}
+	}
 	if os.Getenv("NASHIRA_BROWSER_SETUP") != "" {
-		want = 4
-		for id, scenario := range map[string]string{"web-console/staging": "web-console", "profile-web-console-desktop": "web-console", "profile-landing-page-business-suite-cloud": "landing-page-business-suite", "profile-system-monitor-plugin": "system-monitor"} {
+		want = 3
+		for id, scenario := range map[string]string{"profile-web-console-desktop": "web-console", "profile-landing-page-business-suite-cloud": "landing-page-business-suite", "profile-system-monitor-plugin": "system-monitor"} {
 			saved, e := repo.Get(t.Context(), id)
 			if e != nil || saved == nil || saved.Scenario != scenario || saved.Version != 1 {
 				t.Fatalf("setup %s: %+v %v", id, saved, e)

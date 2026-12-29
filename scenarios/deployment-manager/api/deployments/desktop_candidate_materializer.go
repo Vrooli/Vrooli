@@ -17,7 +17,10 @@ import (
 	"github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline/pipelineconnect"
 )
 
-const desktopCandidateBuilderPrincipal = "deployment-manager-scenario-to-desktop-candidate-builder"
+const (
+	desktopCandidateBuilderPrincipal = "deployment-manager-scenario-to-desktop-candidate-builder"
+	desktopReleaseStagerPrincipal    = "deployment-manager-scenario-to-desktop-release-stager"
+)
 
 // DesktopCandidateArtifactMaterializer calls S2D with a narrowly scoped DM
 // service identity. The intent ID is deterministic, so retrying an ambiguous
@@ -45,15 +48,25 @@ func NewDesktopCandidateArtifactMaterializer() (*DesktopCandidateArtifactMateria
 }
 
 func desktopCandidateBuilderTokens() *servicetoken.Tokens {
+	return desktopOwnerTokens("deployment-manager pre-build desktop candidate materialization", desktopCandidateBuilderPrincipal, "scenario-to-desktop:candidate-artifacts:write")
+}
+
+func desktopReleaseStagerTokens() *servicetoken.Tokens {
+	return desktopOwnerTokens("deployment-manager approved desktop release staging", desktopReleaseStagerPrincipal, "scenario-to-desktop:release-staging:write")
+}
+
+// Builder and stager use the same service token owner, with separate,
+// explicit subjects and grants. Neither path can fall back to the other.
+func desktopOwnerTokens(name, principal, scope string) *servicetoken.Tokens {
 	return servicetoken.New(servicetoken.Config{
-		Name:   "deployment-manager pre-build desktop candidate materialization",
-		Expect: servicetoken.ExpectIdentity(desktopCandidateBuilderPrincipal, "scenario-authenticator:scenario-to-desktop", "scenario-to-desktop:candidate-artifacts:write"),
+		Name:   name,
+		Expect: servicetoken.ExpectIdentity(principal, "scenario-authenticator:scenario-to-desktop", scope),
 		Credential: func(context.Context) (string, error) {
 			authority, err := credentialauthority.Default()
 			if err != nil {
 				return "", err
 			}
-			identity, err := credentialauthority.ParseIdentity("scenario-authenticator/service-principal/" + desktopCandidateBuilderPrincipal + "/scenario-to-desktop")
+			identity, err := credentialauthority.ParseIdentity("scenario-authenticator/service-principal/" + principal + "/scenario-to-desktop")
 			if err != nil {
 				return "", err
 			}

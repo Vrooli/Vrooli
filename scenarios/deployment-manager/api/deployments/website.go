@@ -2,19 +2,23 @@ package deployments
 
 import (
 	"context"
-	"deployment-manager/profiles"
-	"deployment-manager/releases"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/vrooli/api-core/targetmodel"
-	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
-
 	"net/url"
 	"strings"
+
+	"deployment-manager/profiles"
+	"deployment-manager/releases"
+
+	"github.com/vrooli/api-core/desktopupdate"
+	"github.com/vrooli/api-core/targetmodel"
+	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 )
 
 type Promotion struct {
+	WindowsPredecessorDigest                                                                                                                string
+	WindowsPackageDigest                                                                                                                    string
 	ExpectedRevision                                                                                                                        *int64
 	RemoteProfile, AppKey, Channel, ReleaseID, ArtifactManifestDigest, CandidateID, DestinationRevisionID, ReadinessReviewKey, ReleaseNotes string
 	AuthorizationEpoch                                                                                                                      uint64
@@ -52,17 +56,19 @@ type ChannelHead struct {
 // artifact set advanced from the revision Deployment Manager observed. Release-bound
 // promotion also echoes the exact identity that authorized the effect.
 type ChannelPromotionReceipt struct {
-	AppKey                 string           `json:"app_key"`
-	VariantKey             string           `json:"variant_key"`
-	Revision               int64            `json:"revision"`
-	PredecessorRevision    int64            `json:"predecessor_revision"`
-	ArtifactIDs            map[string]int64 `json:"artifact_ids"`
-	ReleaseID              string           `json:"release_id,omitempty"`
-	ArtifactManifestDigest string           `json:"artifact_manifest_digest,omitempty"`
-	CandidateID            string           `json:"candidate_id,omitempty"`
-	DestinationRevisionID  string           `json:"destination_revision_id,omitempty"`
-	AuthorizationEpoch     uint64           `json:"authorization_epoch,omitempty"`
-	ReadinessReviewKey     string           `json:"readiness_review_key,omitempty"`
+	WindowsPredecessorDigest string           `json:"windows_predecessor_digest,omitempty"`
+	WindowsPackageDigest     string           `json:"windows_package_digest,omitempty"`
+	AppKey                   string           `json:"app_key"`
+	VariantKey               string           `json:"variant_key"`
+	Revision                 int64            `json:"revision"`
+	PredecessorRevision      int64            `json:"predecessor_revision"`
+	ArtifactIDs              map[string]int64 `json:"artifact_ids"`
+	ReleaseID                string           `json:"release_id,omitempty"`
+	ArtifactManifestDigest   string           `json:"artifact_manifest_digest,omitempty"`
+	CandidateID              string           `json:"candidate_id,omitempty"`
+	DestinationRevisionID    string           `json:"destination_revision_id,omitempty"`
+	AuthorizationEpoch       uint64           `json:"authorization_epoch,omitempty"`
+	ReadinessReviewKey       string           `json:"readiness_review_key,omitempty"`
 }
 
 // GetChannelHead returns the current destination revision. A missing head is
@@ -91,6 +97,28 @@ func (c *HTTPLPBSReleaseClient) PromoteChannel(ctx context.Context, req *Promoti
 	if err := req.validate(); err != nil {
 		return err
 	}
+	artifactIDs, err := projectPromotionArtifacts(artifacts)
+	if err != nil {
+		return err
+	}
+	if len(artifactIDs) == 0 {
+		return fmt.Errorf("promotion requires at least one artifact")
+	}
+	if (artifactIDs["windows"] > 0) != (req.WindowsPackageDigest != "") || (artifactIDs["windows"] > 0) != (req.WindowsPredecessorDigest != "") {
+		return fmt.Errorf("Windows promotion requires the reviewed package identity and an uploaded Windows target together")
+	}
+	if req.WindowsPackageDigest != "" && req.WindowsPackageDigest == req.WindowsPredecessorDigest {
+		return fmt.Errorf("Windows update requires a distinct predecessor package")
+	}
+	for _, digest := range []string{req.WindowsPackageDigest, req.WindowsPredecessorDigest} {
+		if digest == "" {
+			continue
+		}
+		value, ok := strings.CutPrefix(digest, "sha256:")
+		if !ok || len(value) != 64 || strings.Trim(value, "0123456789abcdef") != "" {
+			return fmt.Errorf("invalid Windows package identity")
+		}
+	}
 	head, err := c.GetChannelHead(ctx, req)
 	if err != nil {
 		return err
@@ -99,14 +127,7 @@ func (c *HTTPLPBSReleaseClient) PromoteChannel(ctx context.Context, req *Promoti
 	if req.ExpectedRevision != nil && head.Revision != *req.ExpectedRevision {
 		return fmt.Errorf("website revision changed after approval")
 	}
-	artifactIDs, err := projectPromotionArtifacts(artifacts)
-	if err != nil {
-		return err
-	}
-	if len(artifactIDs) == 0 {
-		return fmt.Errorf("promotion requires at least one artifact")
-	}
-	body, err := (ramp.WebsiteClient{Request: c.adminRequest}).ProxyRequest(ctx, req.RemoteProfile, "POST", "/admin/download-channels/promote", map[string]interface{}{
+	payload := map[string]interface{}{
 		"app_key": req.AppKey, "variant_key": variantKey,
 		"expected_revision": head.Revision, "artifact_ids": artifactIDs,
 		"release_id": req.ReleaseID, "release_notes": req.ReleaseNotes,
@@ -115,7 +136,12 @@ func (c *HTTPLPBSReleaseClient) PromoteChannel(ctx context.Context, req *Promoti
 		"destination_revision_id":  req.DestinationRevisionID,
 		"authorization_epoch":      req.AuthorizationEpoch,
 		"readiness_review_key":     req.ReadinessReviewKey,
-	})
+	}
+	if req.WindowsPackageDigest != "" {
+		payload["windows_package_digest"] = req.WindowsPackageDigest
+		payload["windows_predecessor_digest"] = req.WindowsPredecessorDigest
+	}
+	body, err := (ramp.WebsiteClient{Request: c.adminRequest}).ProxyRequest(ctx, req.RemoteProfile, "POST", "/admin/download-channels/promote", payload)
 	if err != nil {
 		return fmt.Errorf("promote channel: %w", err)
 	}
@@ -155,7 +181,7 @@ func (receipt ChannelPromotionReceipt) checkArtifacts(appKey, variantKey string,
 }
 
 func (receipt ChannelPromotionReceipt) checkRelease(req *Promotion) error {
-	if receipt.ReleaseID != req.ReleaseID || receipt.ArtifactManifestDigest != req.ArtifactManifestDigest || receipt.CandidateID != req.CandidateID || receipt.DestinationRevisionID != req.DestinationRevisionID || receipt.AuthorizationEpoch != req.AuthorizationEpoch || receipt.ReadinessReviewKey != req.ReadinessReviewKey {
+	if receipt.WindowsPredecessorDigest != req.WindowsPredecessorDigest || receipt.WindowsPackageDigest != req.WindowsPackageDigest || receipt.ReleaseID != req.ReleaseID || receipt.ArtifactManifestDigest != req.ArtifactManifestDigest || receipt.CandidateID != req.CandidateID || receipt.DestinationRevisionID != req.DestinationRevisionID || receipt.AuthorizationEpoch != req.AuthorizationEpoch || receipt.ReadinessReviewKey != req.ReadinessReviewKey {
 		return fmt.Errorf("channel promotion receipt does not match release identity")
 	}
 	return nil
@@ -222,6 +248,11 @@ func (o *Orchestrator) promoteWebsite(ctx context.Context, req DeployDesktopRequ
 	if decision.Predecessor != 0 && decision.Predecessor != revision {
 		return nil, fmt.Errorf("website revision changed since the audience was selected")
 	}
+	// Upload may take long enough for a decision to expire or be revoked.
+	// Recheck before either changing the public channel or opening a trial.
+	if err := checkPromotionAuthority(ctx, req); err != nil {
+		return nil, err
+	}
 	switch decision.Audience {
 	case "first_ten":
 		return o.beginTrial(ctx, decision, release, artifacts, remote, key, revision)
@@ -229,7 +260,7 @@ func (o *Orchestrator) promoteWebsite(ctx context.Context, req DeployDesktopRequ
 	default:
 		return nil, fmt.Errorf("unknown release audience")
 	}
-	return nil, owner.PromoteChannel(ctx, &Promotion{ExpectedRevision: &revision, AppKey: key, RemoteProfile: remote, Channel: channel, ReleaseID: req.ReleaseID, ArtifactManifestDigest: req.ArtifactDigest, CandidateID: req.CandidateID, DestinationRevisionID: req.DestinationRevisionID, AuthorizationEpoch: req.AuthorizationEpoch, ReadinessReviewKey: req.ReadinessReviewKey, ReleaseNotes: release.ReleaseNotes}, artifacts)
+	return nil, owner.PromoteChannel(ctx, &Promotion{WindowsPredecessorDigest: req.WindowsPredecessorDigest, WindowsPackageDigest: req.WindowsPackageDigest, ExpectedRevision: &revision, AppKey: key, RemoteProfile: remote, Channel: channel, ReleaseID: req.ReleaseID, ArtifactManifestDigest: req.ArtifactDigest, CandidateID: req.CandidateID, DestinationRevisionID: req.DestinationRevisionID, AuthorizationEpoch: req.AuthorizationEpoch, ReadinessReviewKey: req.ReadinessReviewKey, ReleaseNotes: release.ReleaseNotes}, artifacts)
 }
 
 func (req DeployDesktopRequest) matchesWebsiteRelease(release *releases.Release, channel string) bool {
@@ -267,7 +298,8 @@ func ReadActiveHead(ctx context.Context, owner ChannelReader, site *Promotion, r
 // Predecessor identifies the file customers can update from on this platform.
 func (head *ChannelHead) Predecessor(platform, version string) (string, error) {
 	previous := head.ArtifactVersions[platform]
-	if head.ArtifactIDs[platform] <= 0 || strings.TrimSpace(previous) == "" || previous == version {
+	if head.ArtifactIDs[platform] <= 0 || strings.TrimSpace(previous) == "" || previous == version ||
+		platform == "windows" && !desktopupdate.NewerVersion(version, previous) {
 		return "", fmt.Errorf("cannot identify the previous website version for %s", platform)
 	}
 	return previous, nil
@@ -397,6 +429,30 @@ func (head *ChannelHead) verifyFiles(release *releases.Release, id string) error
 			return fmt.Errorf("website files changed after publication")
 		}
 		seen[platform] = true
+	}
+	return nil
+}
+
+// SetRemoteWaitlist uses the local LPBS profile owner. Neither a browser
+// session nor branding credentials enter Deployment Manager.
+func (c *lazyLPBSReleaseClient) SetRemoteWaitlist(ctx context.Context, domain string, enabled bool) error {
+	client, err := c.resolve()
+	if err != nil {
+		return err
+	}
+	return client.SetRemoteWaitlist(ctx, domain, enabled)
+}
+func (c *HTTPLPBSReleaseClient) SetRemoteWaitlist(ctx context.Context, domain string, enabled bool) error {
+	data, err := c.adminRequest(ctx, "POST", "/api/v1/admin/remote-profiles/waitlist", map[string]any{"domain": domain, "enabled": enabled})
+	if err != nil {
+		return err
+	}
+	var result struct {
+		Domain  string `json:"domain"`
+		Enabled *bool  `json:"enabled"`
+	}
+	if json.Unmarshal(data, &result) != nil || result.Domain != domain || result.Enabled == nil || *result.Enabled != enabled {
+		return errors.New("waitlist owner did not confirm the requested setting")
 	}
 	return nil
 }

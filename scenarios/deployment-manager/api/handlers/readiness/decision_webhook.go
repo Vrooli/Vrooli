@@ -19,8 +19,7 @@ const DecisionEventWebhookPath = "/api/v1/events/notification-hub"
 // HMAC signature, decodes the envelope, gates on the ask-resolved event type,
 // confirms the resolution with the Hub (the release-approval ask must be read back
 // as deployment-manager's own ask-reader before a release is approved), and fans
-// the resolution to the release-decision effect (the only effect
-// deployment-manager registers today). Until the operator issues the ask-reader
+// the resolution to the matching release or manual setup effect. Until the operator issues the ask-reader
 // credential with `scenario-authenticator service-principals sync --apply`, the
 // body is applied as before and each such resolution is counted.
 func DecisionResolvedWebhook(secret string, effects ...operatordecision.DomainEffect) http.Handler {

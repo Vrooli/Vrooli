@@ -46,7 +46,12 @@ func (h *Handler) desktopDestination(w http.ResponseWriter, r *http.Request) {
 		shared.JSONError(w, "The profile changed. Refresh before preparing a release.", 409)
 		return
 	}
-	if capability := releases.DesktopCandidateFor(p.Scenario, p.ID); capability.Blocker != "" {
+	capability, err := site.desktopCandidate(ctx, p)
+	if err != nil {
+		shared.JSONError(w, "Check the desktop target on the current profile.", 409)
+		return
+	}
+	if capability.Blocker != "" {
 		shared.JSONError(w, capability.Blocker, 409)
 		return
 	}

@@ -58,6 +58,7 @@ type Dashboard struct {
 func Dashboards() map[string]Dashboard {
 	return map[string]Dashboard{
 		"win":  {Name: "Partner Center", URL: "https://partner.microsoft.com/dashboard"},
+		"mas":  {Name: "App Store Connect", URL: "https://appstoreconnect.apple.com/apps"},
 		"ios":  {Name: "App Store Connect", URL: "https://appstoreconnect.apple.com/apps"},
 		"play": {Name: "Play Console", URL: "https://play.google.com/console/"},
 	}
@@ -65,7 +66,11 @@ func Dashboards() map[string]Dashboard {
 
 func (t Target) valid() bool {
 	_, supported := Dashboards()[t.Shop]
-	return supported && appPattern.MatchString(t.App) && t.Profile != "" && len(t.Profile) <= 160 && strings.TrimSpace(t.Profile) == t.Profile && strings.IndexFunc(t.Profile, unicode.IsControl) < 0
+	return supported && t.validProfile()
+}
+
+func (t Target) validProfile() bool {
+	return appPattern.MatchString(t.App) && t.Profile != "" && len(t.Profile) <= 160 && strings.TrimSpace(t.Profile) == t.Profile && strings.IndexFunc(t.Profile, unicode.IsControl) < 0
 }
 
 func (s Submission) validReason() bool {
@@ -97,6 +102,10 @@ func (s Store) verifyScope(ctx context.Context, t Target) error {
 	if !t.valid() {
 		return ErrTarget
 	}
+	return s.verifyProfile(ctx, t)
+}
+
+func (s Store) verifyProfile(ctx context.Context, t Target) error {
 	var ok bool
 	err := s.DB.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM profiles WHERE id=? AND scenario=?)", t.Profile, t.App).Scan(&ok)
 	if err != nil {

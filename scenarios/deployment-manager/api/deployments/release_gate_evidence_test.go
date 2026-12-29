@@ -55,11 +55,11 @@ func TestReleaseGateEvidenceContract(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer db.Close()
-			mock.ExpectQuery(`SELECT ramp, platform, os, device_kind FROM profile_required_targets`).
+			mock.ExpectQuery(`SELECT ramp, platform, os, device_kind, delivery_target_id, architecture, artifact_format, installation_scope FROM profile_required_targets`).
 				WithArgs("profile-1").WillReturnRows(func() *sqlmock.Rows {
-				rows := sqlmock.NewRows([]string{"ramp", "platform", "os", "device_kind"})
+				rows := sqlmock.NewRows([]string{"ramp", "platform", "os", "device_kind", "delivery_target_id", "architecture", "artifact_format", "installation_scope"})
 				if tt.name != "no required targets" {
-					rows.AddRow(target.Ramp, target.Platform, target.OS, int32(target.DeviceKind))
+					rows.AddRow(target.Ramp, target.Platform, target.OS, int32(target.DeviceKind), "", "", "", "")
 				}
 				return rows
 			}())
@@ -94,7 +94,7 @@ func TestReleaseGateDoesNotAcceptDifferentCommitEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	mock.ExpectQuery(`SELECT ramp, platform, os, device_kind FROM profile_required_targets`).WithArgs("profile-1").WillReturnRows(sqlmock.NewRows([]string{"ramp", "platform", "os", "device_kind"}).AddRow("release", "linux", "linux", 1))
+	mock.ExpectQuery(`SELECT ramp, platform, os, device_kind, delivery_target_id, architecture, artifact_format, installation_scope FROM profile_required_targets`).WithArgs("profile-1").WillReturnRows(sqlmock.NewRows([]string{"ramp", "platform", "os", "device_kind", "delivery_target_id", "architecture", "artifact_format", "installation_scope"}).AddRow("release", "linux", "linux", 1, "", "", "", ""))
 	mock.ExpectQuery(`SELECT id, profile_id, git_commit_hash, platform, status`).WithArgs("profile-1", "commit-2").WillReturnRows(sqlmock.NewRows([]string{"id", "profile_id", "git_commit_hash", "platform", "status", "approved_by", "approved_at", "notes", "validation_id", "created_at", "updated_at"}).AddRow("approval-1", "profile-1", "commit-2", "linux", ApprovalStatusApproved, "reviewer", time.Now(), "", "", time.Now(), time.Now()))
 	repo := NewSQLApprovalsRepository(db).WithEvidenceRepository(gateEvidenceRepo{commit: "commit-1", verdicts: []*commonv1.TargetVerdict{testVerdict(RequiredTarget{Ramp: "release", Platform: "linux", OS: "linux", DeviceKind: commonv1.DeviceKind_DEVICE_KIND_HOST}, commonv1.Disposition_DISPOSITION_PASSED)}})
 	got, err := repo.CheckReleaseGate(context.Background(), "profile-1", "commit-2")
@@ -115,7 +115,7 @@ func TestReleaseGateRejectsPassedEvidenceWithoutProof(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	mock.ExpectQuery(`SELECT ramp, platform, os, device_kind FROM profile_required_targets`).WithArgs("profile-1").WillReturnRows(sqlmock.NewRows([]string{"ramp", "platform", "os", "device_kind"}).AddRow("release", "linux", "linux", 1))
+	mock.ExpectQuery(`SELECT ramp, platform, os, device_kind, delivery_target_id, architecture, artifact_format, installation_scope FROM profile_required_targets`).WithArgs("profile-1").WillReturnRows(sqlmock.NewRows([]string{"ramp", "platform", "os", "device_kind", "delivery_target_id", "architecture", "artifact_format", "installation_scope"}).AddRow("release", "linux", "linux", 1, "", "", "", ""))
 	mock.ExpectQuery(`SELECT id, profile_id, git_commit_hash, platform, status`).WithArgs("profile-1", "commit-1").WillReturnRows(sqlmock.NewRows([]string{"id", "profile_id", "git_commit_hash", "platform", "status", "approved_by", "approved_at", "notes", "validation_id", "created_at", "updated_at"}))
 	invalid := testVerdict(RequiredTarget{Ramp: "release", Platform: "linux", OS: "linux", DeviceKind: commonv1.DeviceKind_DEVICE_KIND_HOST}, commonv1.Disposition_DISPOSITION_PASSED)
 	invalid.Refs = nil
@@ -138,7 +138,7 @@ func TestReleaseGateUsesLatestEvidenceAttemptForTarget(t *testing.T) {
 	}
 	defer db.Close()
 	target := RequiredTarget{Ramp: "release", Platform: "linux", OS: "linux", DeviceKind: commonv1.DeviceKind_DEVICE_KIND_HOST}
-	mock.ExpectQuery(`SELECT ramp, platform, os, device_kind FROM profile_required_targets`).WithArgs("profile-1").WillReturnRows(sqlmock.NewRows([]string{"ramp", "platform", "os", "device_kind"}).AddRow(target.Ramp, target.Platform, target.OS, int32(target.DeviceKind)))
+	mock.ExpectQuery(`SELECT ramp, platform, os, device_kind, delivery_target_id, architecture, artifact_format, installation_scope FROM profile_required_targets`).WithArgs("profile-1").WillReturnRows(sqlmock.NewRows([]string{"ramp", "platform", "os", "device_kind", "delivery_target_id", "architecture", "artifact_format", "installation_scope"}).AddRow(target.Ramp, target.Platform, target.OS, int32(target.DeviceKind), "", "", "", ""))
 	mock.ExpectQuery(`SELECT id, profile_id, git_commit_hash, platform, status`).WithArgs("profile-1", "commit-1").WillReturnRows(sqlmock.NewRows([]string{"id", "profile_id", "git_commit_hash", "platform", "status", "approved_by", "approved_at", "notes", "validation_id", "created_at", "updated_at"}).AddRow("approval-1", "profile-1", "commit-1", "linux", ApprovalStatusApproved, "reviewer", time.Now(), "", "", time.Now(), time.Now()))
 	newFailure := testVerdict(target, commonv1.Disposition_DISPOSITION_FAILED)
 	newFailure.RunId = "run-2"

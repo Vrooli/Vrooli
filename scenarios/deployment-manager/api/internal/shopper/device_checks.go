@@ -85,6 +85,8 @@ func (d DeviceScope) desktopChannel() string {
 	switch d.Shop {
 	case "win":
 		return "microsoft_store"
+	case "mas":
+		return "mac_app_store"
 	case "mac":
 		return "developer_id"
 	case "linux":

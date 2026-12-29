@@ -2,8 +2,10 @@ package evidence
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	_ "embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -13,6 +15,7 @@ import (
 	"deployment-manager/shared"
 
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/google/uuid"
@@ -47,6 +50,27 @@ func NewSQLRepository(db shared.RoutedDBTX, dialect string) *SQLRepository {
 
 func Schema() string { return schemaSQL }
 
+// ErrRunConflict prevents a retried delivery from changing the measured
+// outcome, bytes, target or completion time of an existing producer run.
+var ErrRunConflict = errors.New("producer run already has a different evidence submission")
+
+func submissionIdentity(profile, commit string, verdict *commonv1.TargetVerdict) (string, string, error) {
+	if verdict.GetCompletedAt() == nil {
+		// Earlier producers could report multiple targets under a common
+		// run ID. Preserve those records without granting candidate identity.
+		return uuid.NewString(), "", nil
+	}
+	key, err := json.Marshal([4]string{profile, commit, verdict.Target.Ramp, verdict.RunId})
+	if err != nil {
+		return "", "", err
+	}
+	bytes, err := proto.MarshalOptions{Deterministic: true}.Marshal(verdict)
+	if err != nil {
+		return "", "", err
+	}
+	return fmt.Sprintf("observation-%x", sha256.Sum256(key)), fmt.Sprintf("sha256:%x", sha256.Sum256(bytes)), nil
+}
+
 func (r *SQLRepository) Save(ctx context.Context, profileID, commit string, verdict *commonv1.TargetVerdict) error {
 	if r == nil || r.db == nil {
 		return errors.New("evidence repository is not configured")
@@ -61,33 +85,64 @@ func (r *SQLRepository) Save(ctx context.Context, profileID, commit string, verd
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	id := uuid.NewString()
+	id, fingerprint, err := submissionIdentity(profileID, commit, verdict)
+	if err != nil {
+		return fmt.Errorf("fingerprint submitted verdict: %w", err)
+	}
 	now := time.Now().UTC()
+	var completed any
+	if timestamp := verdict.GetCompletedAt(); timestamp != nil {
+		at := timestamp.AsTime()
+		if at.After(now.Add(time.Minute)) {
+			return errors.New("evidence observation is in the future")
+		}
+		completed = at
+	}
 	p := r.placeholder
-	_, err = tx.ExecContext(ctx,
+	result, err := tx.ExecContext(ctx,
 		fmt.Sprintf(`INSERT INTO deployment_evidence_verdicts
 			(id, profile_id, git_commit_hash, target_ramp, target_platform, target_os,
-			 device_kind, bridge_node_id, bridge_job_id, disposition, evidence_class, run_id, detail, created_at)
-			VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)`,
-			p(1), p(2), p(3), p(4), p(5), p(6), p(7), p(8), p(9), p(10), p(11), p(12), p(13), p(14)),
+			 device_kind, bridge_node_id, bridge_job_id, disposition, evidence_class, run_id, detail, created_at,
+			 delivery_target_id,architecture,artifact_format,installation_scope,candidate_id,artifact_manifest_digest,
+			 completed_at,submission_digest)
+			VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+			ON CONFLICT(id) DO NOTHING`,
+			p(1), p(2), p(3), p(4), p(5), p(6), p(7), p(8), p(9), p(10), p(11), p(12), p(13), p(14),
+			p(15), p(16), p(17), p(18), p(19), p(20), p(21), p(22)),
 		id, profileID, commit, verdict.Target.Ramp, verdict.Target.Platform, verdict.Target.Os,
 		int32(verdict.Target.DeviceKind), optionalString(verdict.Target.BridgeNodeId),
 		optionalString(verdict.Target.BridgeJobId), int32(verdict.Disposition), strings.TrimSpace(verdict.EvidenceClass), verdict.RunId,
-		verdict.Detail, now,
+		verdict.Detail, now, verdict.Target.DeliveryTargetId, verdict.Target.Architecture, verdict.Target.Format,
+		verdict.Target.InstallationScope, verdict.CandidateId, verdict.ArtifactManifestDigest, completed, fingerprint,
 	)
 	if err != nil {
 		return fmt.Errorf("insert evidence verdict: %w", err)
 	}
-	for _, ref := range verdict.Refs {
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("check inserted verdict: %w", err)
+	}
+	if rows == 0 {
+		var previous string
+		if err := tx.QueryRowContext(ctx, "SELECT submission_digest FROM deployment_evidence_verdicts WHERE id="+p(1), id).Scan(&previous); err != nil {
+			return fmt.Errorf("read previous submission digest: %w", err)
+		}
+		if previous == "" || previous != fingerprint {
+			return ErrRunConflict
+		}
+		// The earlier submission committed every reference in the same transaction.
+		return nil
+	}
+	for ordinal, ref := range verdict.Refs {
 		if ref == nil {
 			return errors.New("evidence references cannot be nil")
 		}
 		_, err = tx.ExecContext(ctx,
 			fmt.Sprintf(`INSERT INTO deployment_evidence_refs
-				(verdict_id, producer, artifact_id, kind, checksum, size_bytes, created_at)
-				VALUES (%s,%s,%s,%s,%s,%s,%s)`, p(1), p(2), p(3), p(4), p(5), p(6), p(7)),
+				(verdict_id, producer, artifact_id, kind, checksum, size_bytes, created_at,ordinal)
+				VALUES (%s,%s,%s,%s,%s,%s,%s,%s)`, p(1), p(2), p(3), p(4), p(5), p(6), p(7), p(8)),
 			id, ref.Producer, ref.ArtifactId, ref.Kind, ref.Checksum, ref.SizeBytes,
-			ref.CreatedAt.AsTime(),
+			ref.CreatedAt.AsTime(), ordinal,
 		)
 		if err != nil {
 			return fmt.Errorf("insert evidence reference: %w", err)
@@ -106,7 +161,7 @@ func validateVerdict(profileID, commit string, verdict *commonv1.TargetVerdict) 
 	if violations := conformance.Validate(verdict); len(violations) > 0 {
 		return fmt.Errorf("invalid target verdict: %w", violations[0])
 	}
-	if profileID == "" || commit == "" || verdict.RunId == "" {
+	if strings.TrimSpace(profileID) == "" || strings.TrimSpace(commit) == "" || verdict.RunId == "" {
 		return errors.New("profile, commit, and run_id are required")
 	}
 	return nil
@@ -124,14 +179,19 @@ func (r *SQLRepository) List(ctx context.Context, profileID, commit string, limi
 	// entire page consistent and avoids waiting for a second SQLite connection.
 	rows, err := r.db.QueryContext(ctx, fmt.Sprintf(`WITH page AS (
  SELECT id,target_ramp,target_platform,target_os,device_kind,bridge_node_id,bridge_job_id,
- disposition,evidence_class,run_id,detail,created_at FROM deployment_evidence_verdicts
- WHERE profile_id=%s AND git_commit_hash=%s ORDER BY created_at DESC,id DESC LIMIT %s
+ disposition,evidence_class,run_id,detail,created_at,delivery_target_id,architecture,artifact_format,
+ installation_scope,candidate_id,artifact_manifest_digest,completed_at,
+ COALESCE(completed_at,created_at) AS observed_at,
+ CASE WHEN disposition=%d THEN 1 ELSE 0 END AS passed
+ FROM deployment_evidence_verdicts WHERE profile_id=%s AND git_commit_hash=%s
+ ORDER BY observed_at DESC,passed ASC,id DESC LIMIT %s
  )
  SELECT p.id,p.target_ramp,p.target_platform,p.target_os,p.device_kind,p.bridge_node_id,p.bridge_job_id,
- p.disposition,p.evidence_class,p.run_id,p.detail,
+ p.disposition,p.evidence_class,p.run_id,p.detail,p.delivery_target_id,p.architecture,p.artifact_format,
+ p.installation_scope,p.candidate_id,p.artifact_manifest_digest,p.completed_at,
  r.producer,r.artifact_id,r.kind,r.checksum,r.size_bytes,r.created_at
  FROM page p LEFT JOIN deployment_evidence_refs r ON p.id=r.verdict_id
- ORDER BY p.created_at DESC,p.id DESC,r.created_at ASC,r.artifact_id ASC`, p(1), p(2), p(3)), profileID, commit, limit)
+ ORDER BY p.observed_at DESC,p.passed ASC,p.id DESC,r.ordinal ASC,r.created_at ASC,r.artifact_id ASC`, commonv1.Disposition_DISPOSITION_PASSED, p(1), p(2), p(3)), profileID, commit, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list evidence verdicts: %w", err)
 	}
@@ -143,15 +203,21 @@ func (r *SQLRepository) List(ctx context.Context, profileID, commit string, limi
 		var deviceKind, disposition int32
 		var nodeID, jobID, producer, artifactID, kind, checksum sql.NullString
 		var size sql.NullInt64
-		var created sql.NullTime
+		var deliveryID, architecture, format, scope, candidateID, manifest string
+		var created, completed sql.NullTime
 		if err := rows.Scan(&id, &ramp, &platform, &osName, &deviceKind, &nodeID, &jobID, &disposition, &evidenceClass, &runID, &detail,
-			&producer, &artifactID, &kind, &checksum, &size, &created); err != nil {
+			&deliveryID, &architecture, &format, &scope, &candidateID, &manifest, &completed, &producer, &artifactID, &kind, &checksum, &size, &created); err != nil {
 			return nil, fmt.Errorf("scan evidence verdict: %w", err)
 		}
 		if len(out) == 0 || last != id {
 			last = id
 			target := &commonv1.EvidenceTarget{Ramp: ramp, Platform: platform, Os: osName, DeviceKind: commonv1.DeviceKind(deviceKind), BridgeNodeId: optionalID(nodeID), BridgeJobId: optionalID(jobID)}
-			out = append(out, &commonv1.TargetVerdict{Target: target, Disposition: commonv1.Disposition(disposition), EvidenceClass: evidenceClass, RunId: runID, Detail: detail})
+			target.DeliveryTargetId, target.Architecture, target.Format, target.InstallationScope = deliveryID, architecture, format, scope
+			record := &commonv1.TargetVerdict{Target: target, Disposition: commonv1.Disposition(disposition), EvidenceClass: evidenceClass, RunId: runID, Detail: detail, CandidateId: candidateID, ArtifactManifestDigest: manifest}
+			if completed.Valid {
+				record.CompletedAt = timestamppb.New(completed.Time)
+			}
+			out = append(out, record)
 		}
 		if producer.Valid {
 			verdict := out[len(out)-1]

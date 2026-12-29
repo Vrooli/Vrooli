@@ -32,6 +32,8 @@ type Handler struct {
 type View struct {
 	DesktopCandidate *releases.DesktopCandidate `json:"desktop_candidate,omitempty"`
 	PrivateInstaller bool                       `json:"private_installer,omitempty"`
+	StoreSetup       *office.StoreSetup         `json:"store_setup,omitempty"`
+	MacAppStore      *StoreReview               `json:"mac_app_store,omitempty"`
 	StoreReview      *StoreReview               `json:"store_review,omitempty"`
 	WalkHistory      string                     `json:"walk_history,omitempty"`
 	StorePage        *listing.StorePage         `json:"store_page,omitempty"`
@@ -55,6 +57,8 @@ type View struct {
 }
 
 func (h *Handler) RegisterRoutes(r *mux.Router) {
+	r.HandleFunc("/api/v1/website", websiteStatus).Methods("GET")
+	r.HandleFunc("/api/v1/website/mode", h.websiteMode).Methods("POST")
 	r.HandleFunc("/api/v1/shops/activity", h.activity).Methods("GET")
 	r.HandleFunc("/api/v1/shops/source", committedSource).Methods("GET")
 	r.HandleFunc("/api/v1/shops/portfolio", h.portfolio).Methods("GET")
@@ -72,9 +76,6 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	params := r.URL.Query()
 	app, platform, channel := params.Get("app"), params.Get("platform"), params.Get("channel")
-	if platform == "" {
-		platform = "linux"
-	}
 	if channel == "" {
 		channel = "stable"
 	}
@@ -121,6 +122,12 @@ func (h *Handler) shopViews(ctx context.Context, app, platform, channel, profile
 	for _, raw := range h.Catalog {
 		shop, changes := office.ChangeNotices(raw, draft, now)
 		platform := platform
+		if platform == "" {
+			platform = "linux"
+			if shop.ID == "website" {
+				platform = h.websitePlatform(ctx, app, profile)
+			}
+		}
 		if len(shop.Accepts) == 1 {
 			platform = shop.Accepts[0]
 		}
@@ -129,6 +136,7 @@ func (h *Handler) shopViews(ctx context.Context, app, platform, channel, profile
 			v.Parts, v.CompletedFields = listing.Check(draft, shop)
 			v.StorePage = listing.PlayPage(draft, shop, v.CompletedFields)
 			if h.Office != nil {
+				v.StoreSetup = office.SetupFor(papers, shop.ID, platform, draft.Price.MonthlyCents > 0)
 				v.Opening = office.Estimate(settings, papers, shop.ID, app, platform, draft.Price.MonthlyCents > 0, now)
 				v.Parts = append(v.Parts, v.Opening.TestParts()...)
 				needs := office.RequiredParts(settings.Seller, papers, shop.ID, platform, draft.Price.MonthlyCents > 0)
@@ -136,6 +144,11 @@ func (h *Handler) shopViews(ctx context.Context, app, platform, channel, profile
 			}
 		}
 		h.offeredActions(&v, reviews[shop.ID])
+		// Mac direct downloads and the Mac App Store have different signing,
+		// submission and installation evidence. Never reuse the ZIP for review.
+		if shop.ID == "mac" {
+			v.MacAppStore = reviews["mas"]
+		}
 		if reason := h.projectShop(ctx, &v, app, platform, channel); reason != "" {
 			return nil, reason
 		}

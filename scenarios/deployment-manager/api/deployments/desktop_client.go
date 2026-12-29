@@ -18,10 +18,11 @@ import (
 
 // DesktopPackagerClient handles communication with scenario-to-desktop.
 type DesktopPackagerClient struct {
-	httpClient *http.Client
-	baseURL    string
-	resolveURL func(context.Context) (string, error)
-	log        func(string, map[string]interface{})
+	stageAuthorization func(context.Context) (string, error)
+	httpClient         *http.Client
+	baseURL            string
+	resolveURL         func(context.Context) (string, error)
+	log                func(string, map[string]interface{})
 }
 
 // NewDesktopPackagerClient creates a client for the scenario-to-desktop API.
@@ -42,6 +43,7 @@ func NewDesktopPackagerClient(log func(string, map[string]interface{})) (*Deskto
 		}
 	}
 	return &DesktopPackagerClient{
+		stageAuthorization: desktopReleaseStagerTokens().Authorization,
 		httpClient: &http.Client{
 			Timeout: 30 * time.Minute, // Long timeout for builds
 		},

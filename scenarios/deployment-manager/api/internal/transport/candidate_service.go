@@ -8,6 +8,7 @@ import (
 	"deployment-manager/releases"
 
 	"connectrpc.com/connect"
+	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	releasesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/releases"
 	pipelinev1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline"
 	validationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/validation"
@@ -86,6 +87,16 @@ func (s releasesService) ReserveCandidateIntent(ctx context.Context, req *connec
 	return s.intentResult(ctx, record)
 }
 
+func (s releasesService) validateCurrentCandidate(ctx context.Context, intent releases.CandidateIntent) error {
+	if s.candidateIntentValidator == nil {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("current candidate intent validation is unavailable"))
+	}
+	if err := s.candidateIntentValidator(ctx, intent); err != nil {
+		return connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	return nil
+}
+
 func (s releasesService) registerIntent(ctx context.Context, req *connect.Request[releasesv1.CreateCandidateIntentRequest]) (*releases.CandidateIntentRecord, error) {
 	if req == nil || req.Msg == nil || req.Msg.GetIntent() == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("candidate intent is required"))
@@ -103,11 +114,8 @@ func (s releasesService) registerIntent(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	if s.candidateIntentValidator == nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("current candidate intent validation is unavailable"))
-	}
-	if err := s.candidateIntentValidator(ctx, intent); err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	if err := s.validateCurrentCandidate(ctx, intent); err != nil {
+		return nil, err
 	}
 	record, err := repository.RegisterCandidateIntent(ctx, intent)
 	if err != nil {
@@ -129,6 +137,11 @@ func (s releasesService) materializeIntent(ctx context.Context, repository relea
 	candidate, err := finalizeCandidateIntent(record, materialized)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	// Packaging can outlive the selected profile or signer. Never bind a
+	// completed build under a changed policy.
+	if err := s.validateCurrentCandidate(ctx, record.CandidateIntent); err != nil {
+		return nil, err
 	}
 	candidateRecord, err := s.releaseIdentity.RegisterCandidate(ctx, candidate)
 	if err != nil {
@@ -199,7 +212,7 @@ func (s releasesService) GetCandidatePreparationContext(ctx context.Context, req
 	}
 	return connect.NewResponse(&releasesv1.GetCandidatePreparationContextResponse{Context: &releasesv1.CandidatePreparationContext{
 		ProfileId: value.ProfileID, Scenario: value.Scenario, ProfileVersion: value.ProfileVersion, ProfileRevision: value.ProfileRevision,
-		PolicyVersion: value.PolicyVersion, PolicyDigest: value.PolicyDigest, LinuxSignerRef: value.LinuxSignerRef,
+		PolicyVersion: value.PolicyVersion, PolicyDigest: value.PolicyDigest, LinuxSignerRef: value.LinuxSignerRef, SignerRef: value.SignerRef, Target: value.Target.Proto(), InstallationScopes: value.InstallationScopes,
 	}}), nil
 }
 
@@ -216,6 +229,9 @@ func (s releasesService) StartCandidateQualification(ctx context.Context, req *c
 
 	candidate, intent, err := s.boundCandidate(ctx, req.Msg)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.validateCurrentCandidate(ctx, intent.CandidateIntent); err != nil {
 		return nil, err
 	}
 	return s.qualifyCandidate(ctx, candidate, intent)
@@ -237,6 +253,9 @@ func (s releasesService) boundCandidate(ctx context.Context, msg *releasesv1.Sta
 	if err != nil {
 		return nil, nil, connect.NewError(connect.CodeNotFound, err)
 	}
+	if intent == nil || candidate == nil || candidate.ID != msg.GetCandidateId() || intent.ID != msg.GetCandidateIntentId() {
+		return nil, nil, connect.NewError(connect.CodeDataLoss, errors.New("candidate store returned another identity"))
+	}
 	boundCandidate, err := intents.CandidateIntentCandidate(ctx, intent.ID)
 	if err != nil || boundCandidate != candidate.ID {
 		return nil, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("finalized candidate is not bound to this exact candidate intent"))
@@ -248,22 +267,11 @@ func (s releasesService) boundCandidate(ctx context.Context, msg *releasesv1.Sta
 const custodyPrefix = "s2d-custody:"
 
 func validateQualification(candidate *releases.CandidateRecord, intent *releases.CandidateIntentRecord) error {
-	if candidate.Candidate.SourceRevision != intent.CandidateCommit || candidate.Candidate.ProfileRevision != intent.ProfileRevision ||
-		candidate.Candidate.PolicyDigest != intent.PolicyDigest || len(candidate.Candidate.Artifacts) != len(intent.Targets) {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("final candidate does not match the pre-build intent"))
+	if candidate == nil || intent == nil {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("a finalized candidate and intent are required"))
 	}
-	if len(candidate.Candidate.Artifacts) != 1 {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("qualification currently requires exactly one finalized target artifact"))
-	}
-	a := candidate.Candidate.Artifacts[0]
-	if a.SignerRef != intent.ExpectedLinuxSignerRef {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("final candidate signer differs from candidate intent"))
-	}
-	if !strings.HasPrefix(a.ImmutableRef, custodyPrefix) {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("candidate artifact is not an S2D custody object"))
-	}
-	if len(intent.Targets) != 1 || intent.Targets[0] != a.Target {
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New("candidate artifact target differs from candidate intent"))
+	if err := intent.ValidateFinalArtifact(candidate.Candidate); err != nil {
+		return connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	return nil
 }
@@ -272,12 +280,24 @@ func (s releasesService) qualifyCandidate(ctx context.Context, candidate *releas
 	if err := validateQualification(candidate, intent); err != nil {
 		return nil, err
 	}
-	created, err := s.candidateQualification.CreateEvidenceProduction(ctx, connect.NewRequest(releases.CandidateQualificationRequest(candidate, intent)))
+	expected := releases.CandidateQualificationRequest(candidate, intent)
+	if err := deliveryramp.ValidateQualificationArtifact(expected.GetS2DCandidateArtifact(), expected.GetReleaseQualification()); err != nil {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	created, err := s.candidateQualification.CreateEvidenceProduction(ctx, connect.NewRequest(expected))
 	if err != nil {
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
 	if created == nil || strings.TrimSpace(created.Msg.GetReceipt().GetReceiptId()) == "" {
 		return nil, missingQualificationReceipt()
+	}
+	if err := deliveryramp.CheckQualificationReceipt(created.Msg.GetReceipt(), expected); err != nil {
+		return nil, connect.NewError(connect.CodeDataLoss, err)
+	}
+	if created.Msg.GetReceipt().GetState() == validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED {
+		if err := s.validateCurrentCandidate(ctx, intent.CandidateIntent); err != nil {
+			return nil, err
+		}
 	}
 	return connect.NewResponse(&releasesv1.StartCandidateQualificationResponse{CandidateId: candidate.ID, CandidateIntentId: intent.ID, Receipt: created.Msg.GetReceipt()}), nil
 }
@@ -297,7 +317,7 @@ func missingQualificationReceipt() error {
 }
 
 // A terminal state from another run must never appear here, even for the same build.
-func checkQualificationReceipt(requested string, receipt *validationv1.ValidationReceipt) error {
+func (s releasesService) checkQualificationReceipt(ctx context.Context, requested string, receipt *validationv1.ValidationReceipt) error {
 	returned := receipt.GetReceiptId()
 	if strings.TrimSpace(returned) == "" {
 		return missingQualificationReceipt()
@@ -305,7 +325,29 @@ func checkQualificationReceipt(requested string, receipt *validationv1.Validatio
 	if returned != requested {
 		return connect.NewError(connect.CodeDataLoss, errors.New("Test Genie returned a different qualification receipt. Recheck the original request."))
 	}
-	return nil
+	if receipt.GetState() != validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED {
+		return nil
+	}
+	repo, ok := s.releaseIdentity.(releases.CandidateIntentRepository)
+	candidateID := receipt.GetReleaseQualification().GetCandidateId()
+	if !ok || candidateID == "" {
+		return connect.NewError(connect.CodeDataLoss, errors.New("no bound candidate for this qualification"))
+	}
+	intentID, err := repo.CandidateIntentForCandidate(ctx, candidateID)
+	if err != nil || intentID == "" {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("no immutable intent for the returned candidate"))
+	}
+	candidate, intent, err := s.boundCandidate(ctx, &releasesv1.StartCandidateQualificationRequest{CandidateId: candidateID, CandidateIntentId: intentID})
+	if err != nil {
+		return err
+	}
+	if err := validateQualification(candidate, intent); err != nil {
+		return err
+	}
+	if err := deliveryramp.CheckQualificationReceipt(receipt, releases.CandidateQualificationRequest(candidate, intent)); err != nil {
+		return connect.NewError(connect.CodeDataLoss, err)
+	}
+	return s.validateCurrentCandidate(ctx, intent.CandidateIntent)
 }
 
 func (s releasesService) GetCandidateQualification(ctx context.Context, req *connect.Request[releasesv1.GetCandidateQualificationRequest]) (*connect.Response[releasesv1.GetCandidateQualificationResponse], error) {
@@ -323,7 +365,7 @@ func (s releasesService) GetCandidateQualification(ctx context.Context, req *con
 	if response == nil {
 		return nil, missingQualificationReceipt()
 	}
-	if err := checkQualificationReceipt(req.Msg.GetReceiptId(), response.Msg.GetReceipt()); err != nil {
+	if err := s.checkQualificationReceipt(ctx, req.Msg.GetReceiptId(), response.Msg.GetReceipt()); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&releasesv1.GetCandidateQualificationResponse{Receipt: response.Msg.GetReceipt()}), nil
@@ -344,7 +386,7 @@ func (s releasesService) WaitCandidateQualification(ctx context.Context, req *co
 	if response == nil {
 		return nil, missingQualificationReceipt()
 	}
-	if err := checkQualificationReceipt(req.Msg.GetReceiptId(), response.Msg.GetReceipt()); err != nil {
+	if err := s.checkQualificationReceipt(ctx, req.Msg.GetReceiptId(), response.Msg.GetReceipt()); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&releasesv1.WaitCandidateQualificationResponse{Receipt: response.Msg.GetReceipt(), TimedOut: response.Msg.GetTimedOut(), WaitCancelled: response.Msg.GetWaitCancelled()}), nil

@@ -38,3 +38,14 @@ export function needsLinuxSigner(error: unknown) {
     )
   );
 }
+
+export function needsWindowsSigner(error: unknown) {
+  if (error instanceof ConnectError && error.code !== Code.FailedPrecondition)
+    return false;
+  return (
+    error instanceof Error &&
+    /no current enabled Windows signing identity|Windows release signing requires|Windows release profile requires|Windows timestamp server|certificate store thumbprint/i.test(
+      error.message,
+    )
+  );
+}

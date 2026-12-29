@@ -10,6 +10,7 @@ import (
 	"deployment-manager/shared"
 
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/targetmodel"
 )
 
 // ErrCloudObservationUnavailable identifies a retryable health owner failure.
@@ -135,13 +136,33 @@ func (h *Handler) publicationDigests(w http.ResponseWriter, r *http.Request, rel
 }
 
 func (h *Handler) verifyPlatform(r *http.Request, rel *Release, p ReleasePlatform, appKey, expectedSHA512 string, identityBound bool) (VerificationItem, bool) {
+	var windowsDigest string
+	if platform, _, _ := targetmodel.ProjectDesktopPlatform(p.Platform); identityBound && platform == "windows" {
+		failure := VerificationItem{Platform: p.Platform, Channel: rel.Channel, ExpectedVersion: rel.ReleaseVersion, CheckedAt: time.Now().UTC(), Error: "reviewed Windows package identity is unavailable"}
+		if h.identity == nil {
+			return failure, false
+		}
+		candidate, err := h.identity.GetCandidate(r.Context(), rel.CandidateID)
+		if err != nil || candidate == nil || candidate.ID != rel.CandidateID || candidate.ArtifactManifestDigest != rel.ArtifactDigest {
+			return failure, false
+		}
+		id, err := candidate.Candidate.Identity()
+		if err != nil || id != rel.CandidateID {
+			return failure, false
+		}
+		windowsDigest, err = candidate.Candidate.WindowsPackageDigest(p.Platform, rel.ReleaseVersion)
+		if err != nil {
+			return failure, false
+		}
+	}
 	out, verr := h.verifier.Verify(r.Context(), &VerifyCall{
-		AppKey:          appKey,
-		Channel:         rel.Channel,
-		Platform:        p.Platform,
-		ExpectedVersion: rel.ReleaseVersion,
-		ExpectedSHA512:  expectedSHA512,
-		Deep:            r.URL.Query().Get("deep") == "true",
+		ExpectedWindowsPackageDigest: windowsDigest,
+		AppKey:                       appKey,
+		Channel:                      rel.Channel,
+		Platform:                     p.Platform,
+		ExpectedVersion:              rel.ReleaseVersion,
+		ExpectedSHA512:               expectedSHA512,
+		Deep:                         windowsDigest != "" || r.URL.Query().Get("deep") == "true",
 	})
 	item := VerificationItem{
 		Platform:        p.Platform,

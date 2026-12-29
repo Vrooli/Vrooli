@@ -76,7 +76,13 @@ func TestPluginDraftApproval(t *testing.T) {
 	}))
 	defer server.Close()
 	router := mux.NewRouter()
-	a := Destination{Profiles: repo, Resolve: func(context.Context, string) (string, error) { return server.URL, nil }}
+	var offline atomic.Bool
+	a := Destination{Profiles: repo, Resolve: func(context.Context, string) (string, error) {
+		if offline.Load() {
+			return "", fmt.Errorf("private detail")
+		}
+		return server.URL, nil
+	}}
 	(&Handler{Adapters: map[string]ramp.ShopAdapter{"dir": a}}).RegisterRoutes(router)
 	user := identity.Principal{Subject: "owner", Kind: identity.ActorHuman, Verified: true, Scopes: []string{authz.ReadCapability, authz.WriteCapability}}
 	call := func(q *pluginOperation, want int) pluginPreparation {
@@ -96,6 +102,9 @@ func TestPluginDraftApproval(t *testing.T) {
 		}
 		return out
 	}
+	offline.Store(true)
+	call(nil, http.StatusServiceUnavailable)
+	offline.Store(false)
 	ready := call(nil, 200)
 	require.Equal(t, 1, ready.ProfileVersion)
 	q := pluginOperation{Action: "compose", Revision: c.SourceRevision, Expected: 1}

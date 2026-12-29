@@ -14,7 +14,7 @@ import type { Report } from "./usePackageReport";
 export interface Edit {
   revision: number;
   current?: StoreUpdate;
-  package?: Report;
+  package?: Pick<Report, "version" | "sha256">;
 }
 export function StoreUpdateForm({
   edit,

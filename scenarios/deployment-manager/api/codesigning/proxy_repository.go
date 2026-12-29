@@ -479,3 +479,38 @@ func (r *ProxyRepository) DiscoverCertificates(ctx context.Context, platform str
 
 	return result.Certificates, nil
 }
+
+// ManagedLinuxFingerprint is the same identity for store setup and release
+// preparation. The desktop owner retains the key and its passphrase.
+func ManagedLinuxFingerprint(signing *SigningConfig) (string, error) {
+	if signing == nil || !signing.Enabled || signing.Linux == nil || strings.TrimSpace(signing.Linux.GPGKeyID) == "" {
+		return "", fmt.Errorf("profile has no current enabled Linux signing identity")
+	}
+
+	if !signing.Linux.Managed {
+		return "", fmt.Errorf("configure a managed Linux signing key in Scenario to Desktop before preparing a release")
+	}
+	// The signer verifies the exact VALIDSIG fingerprint after signing.
+	// An abbreviated key ID cannot establish that identity.
+	key := strings.TrimSpace(signing.Linux.GPGKeyID)
+	if (len(key) != 40 && len(key) != 64) || strings.Trim(key, "0123456789abcdefABCDEF") != "" {
+		return "", fmt.Errorf("configure the full managed Linux signing fingerprint in Scenario to Desktop")
+	}
+	return key, nil
+}
+
+// EnsureLinuxKey only requests the scenario's default managed identity. It
+// cannot rotate a key or select an external keyring or credential path.
+func (r *ProxyRepository) EnsureLinuxKey(ctx context.Context, profileID, app, name, email string) error {
+	scenario, err := r.getScenarioName(ctx, profileID)
+	if err != nil || scenario != app {
+		return ErrProfileNotFound
+	}
+	base, err := r.endpoint(ctx, "")
+	if err != nil {
+		return err
+	}
+	client := domainconnect.NewSigningServiceClient(r.httpClient, base)
+	_, err = client.GenerateLinuxSigningKey(ctx, connect.NewRequest(&desktop.GenerateLinuxSigningKeyRequest{ScenarioName: scenario, Name: name, Email: email}))
+	return err
+}

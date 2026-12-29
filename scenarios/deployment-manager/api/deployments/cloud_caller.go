@@ -18,7 +18,8 @@ type cloudCallerKey struct{}
 // an operator. Reattachment must supply fresh proof on the original operation.
 func WithCloudCaller(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost && isCloudCallerPath(r.URL.Path) {
+		inventory := r.Method == http.MethodGet && (r.URL.Path == "/api/v1/cloud/deployments" || r.URL.Path == "/api/v1/website/release")
+		if inventory || (r.Method == http.MethodPost && isCloudCallerPath(r.URL.Path)) {
 			if proof := cloudCallerProof(r); proof != nil {
 				r = r.WithContext(context.WithValue(r.Context(), cloudCallerKey{}, proof))
 			}

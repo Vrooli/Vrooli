@@ -46,6 +46,9 @@ func describeCurrentReview(result *readinessv1.ReviewResponse, policy readiness.
 	result.Facts = readiness.EvaluatedFacts(policy, evidence)
 	canApprove := review.Status == readiness.ReviewAgentReview || review.Status == readiness.ReviewApproved
 	result.ApprovalReady = canApprove && checks.Validate(policy, review, evidence) == nil
+	if canApprove && checks.CoverageIssue != nil {
+		result.NextActions = append(result.NextActions, checks.CoverageIssue.Error())
+	}
 	if canApprove && checks.ComparisonIssue != nil {
 		result.NextActions = append(result.NextActions, checks.ComparisonIssue.Error())
 	}

@@ -164,6 +164,30 @@
           "completion": "required"
         },
         {
+          "path": "api/agent.md",
+          "docType": "api-agent",
+          "title": "Resolve deployment issues",
+          "maturity": "active",
+          "requiredBy": ["implemented"],
+          "completion": "required"
+        },
+        {
+          "path": "release-planner.md",
+          "docType": "release-planner",
+          "title": "Prepare and review a release",
+          "maturity": "active",
+          "requiredBy": ["implemented"],
+          "completion": "required"
+        },
+        {
+          "path": "website.md",
+          "docType": "website",
+          "title": "Website and staging",
+          "maturity": "active",
+          "requiredBy": ["implemented"],
+          "completion": "required"
+        },
+        {
           "path": "api/office.md",
           "docType": "api-office",
           "title": "Office and Your part",

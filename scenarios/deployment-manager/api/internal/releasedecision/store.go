@@ -11,7 +11,7 @@ import (
 	"github.com/vrooli/api-core/operatordecision"
 )
 
-// SQLStore is the SQLite-backed operatordecision.PendingStore for release
+// SQLStore is the SQLite-backed operatordecision.PendingStore for deployment
 // decision asks. It is keyed by correlation id (the ask id), which is what
 // makes a repeated raise idempotent.
 type SQLStore struct {
@@ -57,7 +57,9 @@ func (s *SQLStore) Put(ctx context.Context, ask *operatordecision.PendingAsk) er
 			published = excluded.published,
 			resolved_at = excluded.resolved_at,
 			resolved_by = excluded.resolved_by,
-			extra = excluded.extra`,
+			extra = excluded.extra
+ WHERE excluded.id NOT LIKE 'setup-%' OR
+ (release_decision_asks.state = 'pending' AND release_decision_asks.event_id = excluded.event_id)`,
 		ask.ID, ask.Subject, ask.State, ask.RaisedAt.UTC(), ask.ExpiresAt.UTC(), ask.EventID, ask.Published,
 		nullTime(ask.ResolvedAt), nullString(ask.ResolvedBy), extra)
 	return err
@@ -77,7 +79,7 @@ func (s *SQLStore) CountOutstandingForSubject(ctx context.Context, subject strin
 	return count, nil
 }
 
-// PendingAsks returns every ask still awaiting the operator's answer, whether
+// PendingAsks returns every release ask still awaiting the operator's answer, whether
 // or not its outstanding window has lapsed.
 func (s *SQLStore) PendingAsks(ctx context.Context) ([]operatordecision.PendingAsk, error) {
 	return s.asksWhere(ctx, `state = $1`, operatordecision.PendingStatePending)
@@ -90,7 +92,8 @@ func (s *SQLStore) UnpublishedWithdrawals(ctx context.Context) ([]operatordecisi
 }
 
 func (s *SQLStore) asksWhere(ctx context.Context, where string, args ...any) ([]operatordecision.PendingAsk, error) {
-	rows, err := s.conn.QueryContext(ctx, `SELECT id FROM release_decision_asks WHERE `+where+` ORDER BY raised_at, id`, args...)
+	// The release reconciler must never withdraw a separate manual setup request.
+	rows, err := s.conn.QueryContext(ctx, `SELECT id FROM release_decision_asks WHERE id NOT LIKE 'setup-%' AND `+where+` ORDER BY raised_at, id`, args...)
 	if err != nil {
 		return nil, err
 	}

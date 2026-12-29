@@ -60,7 +60,9 @@ func (r *SQLRepository) SaveObservation(ctx context.Context, observation domain.
 		target=excluded.target, environment=excluded.environment, policy_version=excluded.policy_version,
 		status=excluded.status, observed_at=excluded.observed_at,
 		evidence_reference=excluded.evidence_reference, detail=excluded.detail
-		WHERE excluded.observed_at >= readiness_observations.observed_at`,
+		WHERE excluded.observed_at > readiness_observations.observed_at
+ OR (excluded.observed_at = readiness_observations.observed_at
+  AND readiness_observations.status = 'passed' AND excluded.status <> 'passed')`,
 		p(1), p(2), p(3), p(4), p(5), p(6), p(7), p(8), p(9), p(10), p(11), p(12), p(13), p(14)),
 		key, observation.CriterionID, observation.ProducerBinding, evidence.Producer, nullString(evidence.ProducerVersion),
 		identity.CandidateCommit, identity.ArtifactDigest, strings.Join(identity.Targets, ","), identity.Channel,

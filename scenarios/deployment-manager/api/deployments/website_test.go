@@ -14,7 +14,9 @@ import (
 
 func TestPromoteChannelUsesCurrentRevisionAndCompleteArtifactSet(t *testing.T) {
 	var promotion map[string]interface{}
-	receipt := `{"app_key":"desktop","variant_key":"default","revision":8,"predecessor_revision":7,"artifact_ids":{"windows":41,"linux":42},"release_id":"release-1","artifact_manifest_digest":"sha256:manifest","candidate_id":"candidate-1","destination_revision_id":"destination-1","authorization_epoch":7,"readiness_review_key":"review-1"}`
+	digest := "sha256:" + strings.Repeat("b", 64)
+	previous := "sha256:" + strings.Repeat("c", 64)
+	receipt := `{"windows_predecessor_digest":"` + previous + `","windows_package_digest":"` + digest + `","app_key":"desktop","variant_key":"default","revision":8,"predecessor_revision":7,"artifact_ids":{"windows":41,"linux":42},"release_id":"release-1","artifact_manifest_digest":"sha256:manifest","candidate_id":"candidate-1","destination_revision_id":"destination-1","authorization_epoch":7,"readiness_review_key":"review-1"}`
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/api/v1/admin/remote-profiles" && r.Method == http.MethodGet:
@@ -44,7 +46,7 @@ func TestPromoteChannelUsesCurrentRevisionAndCompleteArtifactSet(t *testing.T) {
 
 	client := &HTTPLPBSReleaseClient{baseURL: server.URL, serviceSecret: "test", httpClient: server.Client()}
 	err := client.PromoteChannel(context.Background(), &Promotion{
-		RemoteProfile: "prod", AppKey: "desktop", Channel: "stable", ReleaseID: "release-1",
+		WindowsPredecessorDigest: previous, WindowsPackageDigest: digest, RemoteProfile: "prod", AppKey: "desktop", Channel: "stable", ReleaseID: "release-1",
 		ArtifactManifestDigest: "sha256:manifest", CandidateID: "candidate-1",
 		DestinationRevisionID: "destination-1", AuthorizationEpoch: 7, ReadinessReviewKey: "review-1",
 	}, []PipelineDeployArtifact{{ArtifactID: 41, Platform: "windows"}, {ArtifactID: 42, Platform: "linux"}})
@@ -59,12 +61,14 @@ func TestPromoteChannelUsesCurrentRevisionAndCompleteArtifactSet(t *testing.T) {
 		t.Fatalf("artifact set = %#v", promotion["artifact_ids"])
 	}
 	for key, want := range map[string]interface{}{
-		"release_id":               "release-1",
-		"artifact_manifest_digest": "sha256:manifest",
-		"candidate_id":             "candidate-1",
-		"destination_revision_id":  "destination-1",
-		"authorization_epoch":      float64(7),
-		"readiness_review_key":     "review-1",
+		"windows_predecessor_digest": previous,
+		"windows_package_digest":     digest,
+		"release_id":                 "release-1",
+		"artifact_manifest_digest":   "sha256:manifest",
+		"candidate_id":               "candidate-1",
+		"destination_revision_id":    "destination-1",
+		"authorization_epoch":        float64(7),
+		"readiness_review_key":       "review-1",
 	} {
 		if promotion[key] != want {
 			t.Fatalf("promotion[%q] = %#v, want %#v", key, promotion[key], want)
@@ -72,7 +76,7 @@ func TestPromoteChannelUsesCurrentRevisionAndCompleteArtifactSet(t *testing.T) {
 	}
 	receipt = strings.Replace(receipt, `"candidate_id":"candidate-1"`, `"candidate_id":"candidate-other"`, 1)
 	if err := client.PromoteChannel(context.Background(), &Promotion{
-		RemoteProfile: "prod", AppKey: "desktop", Channel: "stable", ReleaseID: "release-1",
+		WindowsPredecessorDigest: previous, WindowsPackageDigest: digest, RemoteProfile: "prod", AppKey: "desktop", Channel: "stable", ReleaseID: "release-1",
 		ArtifactManifestDigest: "sha256:manifest", CandidateID: "candidate-1",
 		DestinationRevisionID: "destination-1", AuthorizationEpoch: 7, ReadinessReviewKey: "review-1",
 	}, []PipelineDeployArtifact{{ArtifactID: 41, Platform: "windows"}, {ArtifactID: 42, Platform: "linux"}}); err == nil || !strings.Contains(err.Error(), "release identity") {
@@ -217,5 +221,20 @@ func TestWebsiteRecoveryRequiresDistinctPlatforms(t *testing.T) {
 	}}
 	if err := head.verifyFiles(release, release.ID); err == nil {
 		t.Fatal("duplicate Linux file masked missing Windows file")
+	}
+}
+
+func TestWindowsPromotionRequiresApprovedPackageBeforeAnyCall(t *testing.T) {
+	client := &HTTPLPBSReleaseClient{}
+	promotion := &Promotion{RemoteProfile: "prod", AppKey: "desktop", Channel: "stable", ReleaseID: "release-1", ArtifactManifestDigest: "manifest",
+		CandidateID: "candidate", DestinationRevisionID: "site", AuthorizationEpoch: 2, ReadinessReviewKey: "review"}
+	for _, tc := range []struct{ target, digest string }{
+		{"win-x64", ""}, {"win-x64", "sha256:" + strings.Repeat("a", 64)}, {"windows", "sha256:not-a-digest"}, {"linux-x64", "sha256:" + strings.Repeat("b", 64)},
+	} {
+		promotion.WindowsPackageDigest = tc.digest
+		err := client.PromoteChannel(t.Context(), promotion, []PipelineDeployArtifact{{ArtifactID: 12, Platform: tc.target}})
+		if err == nil || !strings.Contains(err.Error(), "Windows") {
+			t.Fatal(tc, err)
+		}
 	}
 }

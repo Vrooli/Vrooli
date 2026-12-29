@@ -2,6 +2,7 @@ package deployments
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -13,6 +14,8 @@ import (
 	"github.com/vrooli/api-core/servicetoken"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 )
+
+var errCloudReaderIdentity = errors.New("scenario-to-cloud read identity")
 
 const (
 	deploymentManagerS2CReadPrincipal = "deployment-manager-scenario-to-cloud-reader"
@@ -51,7 +54,7 @@ func (c *HTTPCloudHealthClient) scenarioToCloudClientOptions(ctx context.Context
 	}
 	authorization, err := c.serviceTokens.Authorization(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("scenario-to-cloud read identity: %w", err)
+		return nil, fmt.Errorf("%w: %w", errCloudReaderIdentity, err)
 	}
 	interceptor := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, request connect.AnyRequest) (connect.AnyResponse, error) {

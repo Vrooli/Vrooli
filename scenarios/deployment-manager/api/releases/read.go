@@ -361,9 +361,16 @@ func (health *ReleaseHealth) addPublicationDurations(release *Release) {
 	addDuration(health.KnownDurationsMillis, "promote_to_publicly_verified", *release.PublishedAt, latestPublication)
 	if health.ClientUpdatesHealthy {
 		var latestHealthyEvidence time.Time
-		for _, evidence := range release.VerificationEvidence {
-			if evidence.Match && evidence.SHA512Match && evidence.CheckedAt.After(latestHealthyEvidence) {
-				latestHealthyEvidence = evidence.CheckedAt
+		for _, receipt := range release.ClientUpdateReceipts {
+			if receipt.TrustedUpdate() && matchesReleaseUpdate(release, receipt) && !receipt.ObservedAt.After(health.ObservedAt) && receipt.ObservedAt.After(latestHealthyEvidence) {
+				latestHealthyEvidence = receipt.ObservedAt
+			}
+		}
+		if len(release.ClientUpdateReceipts) == 0 && !windowsRelease(release) {
+			for _, evidence := range release.VerificationEvidence {
+				if evidence.Match && evidence.SHA512Match && evidence.CheckedAt.After(latestHealthyEvidence) {
+					latestHealthyEvidence = evidence.CheckedAt
+				}
 			}
 		}
 		addDuration(health.KnownDurationsMillis, "update_to_healthy", *release.PublishedAt, latestHealthyEvidence)

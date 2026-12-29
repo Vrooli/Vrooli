@@ -40,6 +40,6 @@ it("exposes an accessible first-day street", async () => {
   vi.mocked(listProfiles).mockResolvedValue([]);
   vi.mocked(readShops).mockResolvedValue({ shops: [], apps: [] });
   const { container } = renderWithProviders(<App />, { withoutRouter: true });
-  await screen.findByText("Your street is empty");
+  await screen.findByText("Add your first app");
   await expectNoA11yViolations(container);
 });

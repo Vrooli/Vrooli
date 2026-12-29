@@ -284,3 +284,19 @@ it("shows only the selected app’s unanswered messages and carries its profile 
   expect(screen.queryByText(/3 messages/)).toBeNull();
   expect(await follow("Read messages")).toEqual({ ...scope, page: "people" });
 });
+
+it("keeps task details out of a copied agent link even when profiles are unavailable", async () => {
+  vi.mocked(listProfiles).mockRejectedValue(new Error("Profile directory offline"));
+  open({ page: "agent", profile: "", subject: "untrusted", issues: "untrusted" });
+  expect(await screen.findByRole("heading", { name: "Choose a task" })).toBeVisible();
+  expect(screen.queryByText("untrusted")).toBeNull();
+  expect(await follow("Choose a deployment")).toEqual({ page: "deploy" });
+});
+
+it("recovers from a cloud profile on a store link without creating another profile", async () => {
+  vi.mocked(listProfiles).mockResolvedValue([{ ...profile, tiers: [4] }]);
+  open({ page: "stores", shop: "mac" });
+  expect(await follow("Choose a desktop setup")).toEqual({
+    page: "stores", shop: "mac", app: profile.scenario,
+  });
+});

@@ -37,14 +37,14 @@ func (i CandidateIntent) Proto() (*releasesv1.CandidateIntent, error) {
 	for _, target := range canonical.Targets {
 		targets = append(targets, target.Proto())
 	}
-	return &releasesv1.CandidateIntent{Scenario: canonical.Scenario, ProfileId: canonical.ProfileID, CandidateCommit: canonical.CandidateCommit, ProfileRevision: canonical.ProfileRevision, ExpectedLinuxSignerRef: canonical.ExpectedLinuxSignerRef, PolicyDigest: canonical.PolicyDigest, CapabilityDeclaration: declaration, Targets: targets, Channel: canonical.Channel, PolicyVersion: canonical.PolicyVersion, DestinationRevisionId: canonical.DestinationRevisionID, AuthorizationEpoch: canonical.AuthorizationEpoch, SourceReleaseDigest: canonical.SourceReleaseDigest}, nil
+	return &releasesv1.CandidateIntent{Scenario: canonical.Scenario, ProfileId: canonical.ProfileID, CandidateCommit: canonical.CandidateCommit, ProfileRevision: canonical.ProfileRevision, ExpectedLinuxSignerRef: canonical.ExpectedLinuxSignerRef, ExpectedSignerRef: canonical.ExpectedSignerRef, InstallationScopes: canonical.InstallationScopes, PolicyDigest: canonical.PolicyDigest, CapabilityDeclaration: declaration, Targets: targets, Channel: canonical.Channel, PolicyVersion: canonical.PolicyVersion, DestinationRevisionId: canonical.DestinationRevisionID, AuthorizationEpoch: canonical.AuthorizationEpoch, SourceReleaseDigest: canonical.SourceReleaseDigest}, nil
 }
 
 func CandidateIntentFromProto(value *releasesv1.CandidateIntent) (CandidateIntent, error) {
 	if value == nil {
 		return CandidateIntent{}, fmt.Errorf("candidate intent is required")
 	}
-	intent := CandidateIntent{Scenario: value.GetScenario(), ProfileID: value.GetProfileId(), CandidateCommit: value.GetCandidateCommit(), ProfileRevision: value.GetProfileRevision(), ExpectedLinuxSignerRef: value.GetExpectedLinuxSignerRef(), PolicyDigest: value.GetPolicyDigest(), Channel: value.GetChannel(), PolicyVersion: value.GetPolicyVersion(), DestinationRevisionID: value.GetDestinationRevisionId(), AuthorizationEpoch: value.GetAuthorizationEpoch(), SourceReleaseDigest: value.GetSourceReleaseDigest()}
+	intent := CandidateIntent{Scenario: value.GetScenario(), ProfileID: value.GetProfileId(), CandidateCommit: value.GetCandidateCommit(), ProfileRevision: value.GetProfileRevision(), ExpectedLinuxSignerRef: value.GetExpectedLinuxSignerRef(), ExpectedSignerRef: value.GetExpectedSignerRef(), InstallationScopes: value.GetInstallationScopes(), PolicyDigest: value.GetPolicyDigest(), Channel: value.GetChannel(), PolicyVersion: value.GetPolicyVersion(), DestinationRevisionID: value.GetDestinationRevisionId(), AuthorizationEpoch: value.GetAuthorizationEpoch(), SourceReleaseDigest: value.GetSourceReleaseDigest()}
 	for _, target := range value.GetTargets() {
 		canonicalTarget, err := targetIdentityFromProto(target)
 		if err != nil {
@@ -220,7 +220,7 @@ func publicationReceiptFromProto(value *releasesv1.PublicationReceipt) Publicati
 
 // Proto converts producer-attributed client-update evidence.
 func (r ClientUpdateReceipt) Proto() *releasesv1.ClientUpdateReceipt {
-	return &releasesv1.ClientUpdateReceipt{CandidateId: r.CandidateID, PredecessorRef: r.PredecessorRef, SuccessorDigest: r.SuccessorDigest, TargetId: r.TargetID, VerifiedVersion: r.VerifiedVersion, Outcome: receiptOutcomeToProto(r.Outcome), Producer: r.Producer, ExternalReceipt: r.ExternalReceipt, ObservedAt: protoTime(r.ObservedAt)}
+	return &releasesv1.ClientUpdateReceipt{Windows: r.Windows.Proto(), CandidateId: r.CandidateID, PredecessorRef: r.PredecessorRef, SuccessorDigest: r.SuccessorDigest, TargetId: r.TargetID, VerifiedVersion: r.VerifiedVersion, Outcome: receiptOutcomeToProto(r.Outcome), Producer: r.Producer, ExternalReceipt: r.ExternalReceipt, ObservedAt: protoTime(r.ObservedAt)}
 }
 
 // ClientUpdateReceiptFromProto converts the owner wire contract into the
@@ -229,7 +229,7 @@ func ClientUpdateReceiptFromProto(value *releasesv1.ClientUpdateReceipt) ClientU
 	if value == nil {
 		return ClientUpdateReceipt{}
 	}
-	return ClientUpdateReceipt{CandidateID: value.GetCandidateId(), PredecessorRef: value.GetPredecessorRef(), SuccessorDigest: value.GetSuccessorDigest(), TargetID: value.GetTargetId(), VerifiedVersion: value.GetVerifiedVersion(), Outcome: receiptOutcomeFromProto(value.GetOutcome()), Producer: value.GetProducer(), ExternalReceipt: value.GetExternalReceipt(), ObservedAt: fromProtoTime(value.GetObservedAt())}
+	return ClientUpdateReceipt{Windows: windowsReadbackFromProto(value.GetWindows()), CandidateID: value.GetCandidateId(), PredecessorRef: value.GetPredecessorRef(), SuccessorDigest: value.GetSuccessorDigest(), TargetID: value.GetTargetId(), VerifiedVersion: value.GetVerifiedVersion(), Outcome: receiptOutcomeFromProto(value.GetOutcome()), Producer: value.GetProducer(), ExternalReceipt: value.GetExternalReceipt(), ObservedAt: fromProtoTime(value.GetObservedAt())}
 }
 
 func clientUpdateReceiptFromProto(value *releasesv1.ClientUpdateReceipt) ClientUpdateReceipt {

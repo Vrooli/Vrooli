@@ -42,14 +42,17 @@ func (h *Handler) checkReleaseReview(ctx context.Context, body StartRequest, cha
 	if err != nil || review == nil {
 		return fmt.Errorf("review binding %q is not registered", body.ReadinessReviewKey)
 	}
-	binding := review.Binding
-	if review.Status != "approved" || review.ApprovedAt == nil || review.RevokedAt != nil {
-		return fmt.Errorf("review binding %q is not currently approved", body.ReadinessReviewKey)
-	}
-	if err := binding.coversStart(body, channel, platforms, candidateID, destinationID); err != nil {
+	if err := review.checkStart(body, channel, platforms, candidateID, destinationID); err != nil {
 		return err
 	}
-	return h.checkReviewDigests(ctx, body, binding)
+	return h.checkReviewDigests(ctx, body, review.Binding)
+}
+
+func (review *ReviewRecord) checkStart(body StartRequest, channel string, platforms []string, candidateID, destinationID string) error {
+	if review == nil || review.Status != "approved" || review.ApprovedAt == nil || review.RevokedAt != nil {
+		return fmt.Errorf("review binding %q is not currently approved", body.ReadinessReviewKey)
+	}
+	return review.Binding.coversStart(body, channel, platforms, candidateID, destinationID)
 }
 
 func (binding ReviewBinding) coversStart(body StartRequest, channel string, platforms []string, candidateID, destinationID string) error {

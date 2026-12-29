@@ -10,6 +10,7 @@ import (
 	"deployment-manager/internal/storepackage"
 	"deployment-manager/internal/testutil"
 	"github.com/gorilla/mux"
+	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/identity"
 )
 
@@ -58,18 +59,15 @@ func TestLocalReports(t *testing.T) {
 		}
 		got := call("GET", shop, "", "", 200, authz.ReadCapability)
 		var r storepackage.Receipt
-		if json.Unmarshal([]byte(got), &r) != nil || r.Shop != shop || r.Status != "local_only" {
-			t.Fatal(got)
-		}
-		if !strings.Contains(call("GET", shop, "&version=2.0.0", "", 200, authz.ReadCapability), "unverified") {
-			t.Fatal("different version inherited receipt")
-		}
+		require.NoError(t, json.Unmarshal([]byte(got), &r))
+		require.Equal(t, shop, r.Shop)
+		require.Equal(t, "local_only", r.Status)
+		require.Contains(t, call("GET", shop, "&version=2.0.0", "", 200, authz.ReadCapability), "unverified", "different version inherited receipt")
 	}
 	call("POST", "win", version, strings.Replace(win, "40", "41", 1), 409, authz.WriteCapability)
 	var n int
-	if err := db.QueryRow("SELECT count(*) FROM shop_packages").Scan(&n); err != nil || n != 2 {
-		t.Fatal(n, err)
-	}
+	require.NoError(t, db.QueryRow("SELECT count(*) FROM shop_packages").Scan(&n))
+	require.Equal(t, 2, n)
 
 	refused := strings.NewReplacer("package.zip", "main-executable", "local_only", "gatekeeper_refused", `,"stapled","gatekeeper"`, "", "bbbb", "cccc", "01T00", "01T02").Replace(mac)
 	for _, bad := range []string{strings.Replace(refused, "main-executable", "package.zip", 1), strings.Replace(refused, "gatekeeper_refused", "local_only", 1), strings.Replace(refused, "hardened_runtime", "gatekeeper", 1), strings.Replace(win, "local_only", "gatekeeper_refused", 1)} {
@@ -79,18 +77,14 @@ func TestLocalReports(t *testing.T) {
 	call("POST", "mac", version, refused, 200, authz.WriteCapability)
 	// Import order cannot turn a rejection into a successful recheck.
 	call("POST", "mac", version, strings.ReplaceAll(mac, "bbbb", "dddd"), 200, authz.WriteCapability)
-	if got := call("GET", "mac", version, "", 200, authz.ReadCapability); !strings.Contains(got, "gatekeeper_refused") {
-		t.Fatal(got)
-	}
+	require.Contains(t, call("GET", "mac", version, "", 200, authz.ReadCapability), "gatekeeper_refused")
 	call("POST", "mac", version, strings.NewReplacer("bbbb", "eeee", "01T00", "01T03").Replace(mac), 200, authz.WriteCapability)
-	if got := call("GET", "mac", version, "", 200, authz.ReadCapability); !strings.Contains(got, "local_only") {
-		t.Fatal(got)
-	}
+	require.Contains(t, call("GET", "mac", version, "", 200, authz.ReadCapability), "local_only")
 
 	again := strings.NewReplacer("01T02", "01T04", `"hardened_runtime"`, `"hardened_runtime","stapled"`).Replace(refused)
 	call("POST", "mac", version, again, 200, authz.WriteCapability)
 	call("POST", "mac", version, refused, 409, authz.WriteCapability)
-	if got := call("GET", "mac", version, "", 200, authz.ReadCapability); !strings.Contains(got, "gatekeeper_refused") || !strings.Contains(got, "stapled") {
-		t.Fatal(got)
-	}
+	got := call("GET", "mac", version, "", 200, authz.ReadCapability)
+	require.Contains(t, got, "gatekeeper_refused")
+	require.Contains(t, got, "stapled")
 }

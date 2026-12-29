@@ -21,3 +21,31 @@ CREATE TABLE IF NOT EXISTS store_submissions (
     entry TEXT NOT NULL,
     PRIMARY KEY(app, profile, shop, revision)
 );
+
+-- A public certificate fingerprint identifies the intended signer. It never
+-- grants access to that identity or certifies a particular artifact.
+CREATE TABLE IF NOT EXISTS store_signers (
+    app TEXT NOT NULL,
+    profile TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    shop TEXT NOT NULL,
+    revision INTEGER NOT NULL CHECK(revision > 0),
+    fingerprint TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY(app, profile, shop)
+);
+
+-- Single-use signing reviews bind a human to one app, identity and bundle.
+-- An export never writes a store submission or changes public availability.
+CREATE TABLE IF NOT EXISTS ios_exports (
+    id TEXT PRIMARY KEY,
+    app TEXT NOT NULL,
+    profile TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    actor TEXT NOT NULL,
+    reviewed_at INTEGER NOT NULL,
+    plan TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('review','running','unknown','verified')),
+    started_at INTEGER,
+    receipt TEXT
+);
+CREATE INDEX IF NOT EXISTS ios_exports_profile ON ios_exports(app,profile,started_at DESC);

@@ -3,11 +3,12 @@ package releases
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
+	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	validationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/validation"
-	"google.golang.org/protobuf/proto"
 )
 
 type CloudQualificationReader interface {
@@ -26,9 +27,19 @@ func CandidateQualificationRequest(candidate *CandidateRecord, intent *Candidate
 	release := &validationv1.ReleaseQualificationIdentity{Scenario: intent.Scenario, ProfileId: intent.ProfileID, CandidateCommit: intent.CandidateCommit, ArtifactDigest: candidate.ArtifactManifestDigest, Targets: []string{a.Target.ID}, Channel: intent.Channel, PolicyVersion: intent.PolicyVersion, CandidateId: candidate.ID, DestinationRevisionId: intent.DestinationRevisionID, AuthorizationEpoch: intent.AuthorizationEpoch}
 	s2d := &validationv1.S2DCandidateArtifactBinding{ObjectId: strings.TrimPrefix(a.ImmutableRef, "s2d-custody:"), TargetArtifactDigest: "sha256:" + strings.TrimPrefix(a.Digest, "sha256:"), Target: a.Target.ID, Platform: a.Target.Platform, SourceReleaseDigest: intent.SourceReleaseDigest,
 		Qualification: &validationv1.S2DQualificationIdentity{Scenario: intent.Scenario, ProfileId: intent.ProfileID, CandidateCommit: intent.CandidateCommit, ArtifactManifestDigest: candidate.ArtifactManifestDigest, Target: a.Target.ID, Channel: intent.Channel, PolicyVersion: intent.PolicyVersion, CandidateId: candidate.ID, DestinationRevisionId: intent.DestinationRevisionID, AuthorizationEpoch: intent.AuthorizationEpoch}}
-	key, producer := "dm-cloud-qualification:", "cloud-journey-qualification"
-	if intent.Scenario == "landing-page-business-suite" {
-		key, producer = "dm-lpbs-qualification:", "journey-qualification"
+	s2d.Format = a.Target.Format
+	s2d.Architecture = a.Target.Architecture
+	s2d.InstallationScopes = slices.Clone(intent.InstallationScopes)
+	s2d.SizeBytes = a.SizeBytes
+	s2d.SignerRef = a.SignerRef
+	s2d.SignatureDigest = a.SignatureDigest
+	s2d.PayloadDigest = candidate.Candidate.BuildInputs["windows.payload_sha256"]
+	s2d.InventoryDigest = candidate.Candidate.BuildInputs["windows.inventory_sha256"]
+	// Retrying this request must retain a stable key without attaching to
+	// older receipts that lack package identity.
+	key, producer := "dm-desktop-qualification:v2:", "journey-qualification"
+	if a.Target.Format == "tar.gz" {
+		key, producer = "dm-cloud-qualification:v2:", "cloud-journey-qualification"
 	}
 	key += candidate.ID + ":" + intent.ID
 	return &validationv1.CreateEvidenceProductionRequest{IdempotencyKey: key, Provider: intent.Scenario, Producer: producer, CandidateScenario: intent.Scenario, ExpectedCandidateIdentity: &validationv1.SourceIdentity{Commit: intent.CandidateCommit}, CallerScenario: "deployment-manager", CallerExecutionId: candidate.ID, PlanId: intent.ID, ReleaseQualification: release, S2DCandidateArtifact: s2d}
@@ -61,12 +72,8 @@ func (h *Handler) verifyCloudQualification(ctx context.Context, profileID string
 		return errors.New("Test Genie could not confirm qualification, retry after service access is restored")
 	}
 	receipt := result.Msg.GetReceipt()
-	if receipt.GetReceiptId() != id || receipt.GetState() != validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED || receipt.GetCloudTargetVerification() != nil || !proto.Equal(receipt.GetReleaseQualification(), expected.GetReleaseQualification()) || !proto.Equal(receipt.GetS2DCandidateArtifact(), expected.GetS2DCandidateArtifact()) {
+	if receipt.GetReceiptId() != id || receipt.GetState() != validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED {
 		return errors.New("Test Genie has no successful journey receipt for this exact candidate and destination")
 	}
-	set := receipt.GetProducedEvidenceSet()
-	if set.GetProducerReceiptId() != id || set.GetProducer() != expected.GetProducer() || set.GetTarget() != intent.Scenario || set.GetRunId() == "" || set.GetCatalogDigest() == "" || len(set.GetArtifacts()) == 0 || set.GetCandidateIdentity() == "" || set.GetCandidateIdentity() != receipt.GetAdmittedIdentity().GetIdentity() || receipt.GetAdmittedIdentity().GetCommit() != intent.CandidateCommit || receipt.GetObservedIdentity().GetCommit() != intent.CandidateCommit {
-		return errors.New("Test Genie qualification is missing its retained evidence or exact source identity")
-	}
-	return nil
+	return deliveryramp.CheckQualificationReceipt(receipt, expected)
 }

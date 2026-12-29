@@ -41,6 +41,7 @@ const result = {
   state: "completed",
   id: "run-1",
   file: "Aquila.AppImage",
+  target: "linux-amd64",
   sha256: "a".repeat(64),
   bytes: 1048576,
 };
@@ -254,4 +255,60 @@ it("checks a first website, rejects credential-bearing addresses and saves witho
   ).toHaveAttribute("href", "/releases/release%2F1?prepare=1");
   expect(screen.getByRole("status")).toHaveTextContent("Saved.");
   expect(request).toHaveBeenCalledOnce();
+});
+
+it("keeps a Windows private installer and its digest on the selected platform", async () => {
+  vi.mocked(request)
+    .mockResolvedValueOnce({ state: "none" })
+    .mockResolvedValueOnce({ state: "working" })
+    .mockResolvedValue({
+      ...result,
+      target: "windows-amd64",
+      file: "Field Notes Setup.exe",
+    });
+  renderWithProviders(
+    <DesktopInstaller
+      app="field-notes"
+      profile="notes-win"
+      shop="website"
+      platform="windows"
+      candidate={{ platform: "windows", format: "nsis", target_id: "win-x64" }}
+      canBuild
+      icon={vi.fn()}
+    />,
+  );
+  expect(await screen.findByText(/unsigned Windows installer/)).toBeVisible();
+  expect(screen.queryByText(/Linux/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Build installer" }));
+  const download = await screen.findByRole("link", { name: "Download" });
+  const url = new URL((download as HTMLAnchorElement).href);
+  expect(url.searchParams.get("platform")).toEqual("windows");
+  expect(url.searchParams.get("download")).toEqual("run-1");
+  expect(url.searchParams.get("sha256")).toEqual(result.sha256);
+  expect(download).toHaveAttribute("download", "Field Notes Setup.exe");
+  expect(request).toHaveBeenCalledWith(
+    "shops/website/pack",
+    expect.objectContaining({ platform: "windows", profile: "notes-win" }),
+  );
+});
+
+it.each([
+  { target: "linux-amd64", file: "Other.exe" },
+  { target: "windows-arm64", file: "Other.exe" },
+  { target: "windows-amd64", file: "Other.AppImage" },
+  { target: "windows-amd64", file: "Other.exe", bytes: -1 },
+])("does not offer mismatched Windows bytes $target $file", async (changed) => {
+  vi.mocked(request).mockResolvedValue({ ...result, ...changed });
+  renderWithProviders(
+    <DesktopInstaller
+      app="field-notes"
+      profile="notes-win"
+      shop="website"
+      platform="windows"
+      canBuild
+      icon={vi.fn()}
+    />,
+  );
+  await screen.findByRole("heading", { name: /Couldn’t check the build/ });
+  expect(screen.queryByRole("link", { name: "Download" })).toBeNull();
 });

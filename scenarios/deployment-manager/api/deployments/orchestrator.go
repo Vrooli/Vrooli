@@ -22,6 +22,8 @@ import (
 
 // DeployDesktopRequest is the request for orchestrated desktop deployment.
 type DeployDesktopRequest struct {
+	WindowsPredecessorDigest string `json:"-"`
+	WindowsPackageDigest     string `json:"-"`
 	// OperationID is set only by the durable release-operation owner.
 	OperationID string `json:"-"`
 	// ProfileID is the profile to deploy (required)
@@ -73,6 +75,7 @@ type DeployDesktopRequest struct {
 	ArtifactDigest string `json:"artifact_digest,omitempty"`
 	// ExpectedArtifactDigests binds each exact target to its finalized bytes.
 	ExpectedArtifactDigests map[string]string                                `json:"expected_artifact_digests,omitempty"`
+	RetainedArtifact        *pipelinev1.CandidateArtifactRef                 `json:"-"`
 	AppImageSignatures      map[string]*pipelinev1.AppImageSignatureIdentity `json:"-"`
 	// DestinationRevisionID binds publication to the exact destination config.
 	DestinationRevisionID string `json:"destination_revision_id,omitempty"`

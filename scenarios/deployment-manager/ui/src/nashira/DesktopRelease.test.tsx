@@ -1,3 +1,4 @@
+import { qualifiedPackageFixture } from "../features/releases/qualifiedPackage.fixture";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { renderWithProviders } from "@vrooli/api-base/testing";
@@ -58,6 +59,14 @@ const ctx = {
   policy_version: 3,
   policy_digest: "sha256:policy",
   linux_signer_ref: "gpg:managed",
+  signer_ref: "gpg:managed",
+  target: {
+    id: "linux-x64",
+    platform: "linux",
+    os: "linux",
+    architecture: "x64",
+    format: "appimage",
+  },
 };
 const website = {
   app,
@@ -92,6 +101,7 @@ function show(releases: ({ id: string } & Record<string, unknown>)[] = []) {
     >
       <DesktopDestination
         app={app}
+        sourceCommit={commit}
         profile={profile}
         candidate={{ format: "appimage" }}
       />
@@ -112,6 +122,17 @@ async function submitTeam() {
   );
 }
 it("supports an empty history, signing setup and exact review return under a proxy", async () => {
+  const checked = qualifiedPackageFixture({
+    scenario: app,
+    profile,
+    candidate: "candidate",
+    manifest: "manifest",
+    source: digest,
+    commit,
+    destination: "site-0",
+    epoch: 4,
+    signer: ctx.signer_ref,
+  });
   vi.mocked(getCandidatePreparationContext)
     .mockRejectedValueOnce(
       new Error(
@@ -151,7 +172,7 @@ it("supports an empty history, signing setup and exact review return under a pro
         profile_revision: ctx.profile_revision,
         dependency_lock_digest: "sha256:lock",
         policy_digest: ctx.policy_digest,
-        artifacts: [],
+        artifacts: [checked.artifact],
       },
     },
   });
@@ -166,6 +187,7 @@ it("supports an empty history, signing setup and exact review return under a pro
   });
   vi.mocked(getCandidateQualification).mockResolvedValue({
     receipt: {
+      ...checked.receipt,
       receipt_id: "receipt",
       state: "RECEIPT_STATE_SUCCEEDED",
       revision: 4,
@@ -214,7 +236,7 @@ it("supports an empty history, signing setup and exact review return under a pro
       timeout: 4000,
     },
   );
-  fireEvent.change(source, { target: { value: commit } });
+  expect(source).toHaveValue(commit);
   fireEvent.change(await screen.findByLabelText("Exact clean S2C release"), {
     target: { value: digest },
   });
@@ -234,7 +256,7 @@ it("supports an empty history, signing setup and exact review return under a pro
       authorizationEpoch: 4n,
       candidateCommit: commit,
       sourceReleaseDigest: digest,
-      expectedLinuxSignerRef: ctx.linux_signer_ref,
+      expectedSignerRef: ctx.signer_ref,
       capabilityDeclaration: expect.objectContaining({
         support_owner: "Operations",
       }) as unknown,
@@ -287,7 +309,10 @@ it("keeps update links under the router and rejects a changed website", async ()
 });
 
 it.each([
-  ["web-console", "Web Console supports signed cloud staging only."],
+  [
+    "web-console",
+    "Choose the Web Console desktop profile. This profile is for cloud staging only.",
+  ],
   ["system-monitor", "System Monitor needs a signed Electron project."],
 ])(
   "offers private testing without misleading signing setup for %s",
@@ -319,3 +344,190 @@ it("keeps connectivity errors distinct from signing setup", async () => {
   ).toBeNull();
   expect(request).not.toHaveBeenCalled();
 });
+
+it("separates Windows certificate setup and refuses a changed target before any release request", async () => {
+  vi.mocked(operatorApi.lpbsConfig).mockResolvedValue(cfg);
+  vi.mocked(operatorApi.releases).mockResolvedValue({ releases: [] });
+  vi.mocked(getCandidatePreparationContext)
+    .mockRejectedValueOnce(
+      new Error(
+        "[failed_precondition] profile has no current enabled Windows signing identity",
+      ),
+    )
+    .mockResolvedValue(ctx);
+  renderWithProviders(
+    <DesktopDestination
+      app={app}
+      sourceCommit={commit}
+      profile={profile}
+      candidate={{ format: "nsis", platform: "windows", target_id: "win-x64" }}
+    />,
+  );
+  fireEvent.click(screen.getByText("Website for releases"));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Prepare a signed release" }),
+  );
+  expect(
+    await screen.findByRole("link", { name: "Set up Windows signing" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("link", { name: "Set up Linux signing" }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Check signing again" }));
+  expect(
+    await screen.findByRole("button", { name: "Retry release checks" }),
+  ).toBeVisible();
+  expect(screen.queryByLabelText("Responsible team")).toBeNull();
+  expect(request).not.toHaveBeenCalled();
+});
+
+it.each([false, true])(
+  "renders precise Windows package proof and blocks another retained inventory (changed %s)",
+  async (changed) => {
+    const app = "field-notes",
+      profile = "field-notes/windows";
+    const signer = "authenticode:" + "D".repeat(40);
+    const checked = qualifiedPackageFixture({
+      scenario: app,
+      profile,
+      candidate: "candidate",
+      manifest: "manifest",
+      source: digest,
+      commit,
+      destination: "site-0",
+      epoch: 4,
+      signer,
+      windows: true,
+    });
+    vi.mocked(operatorApi.lpbsConfig).mockResolvedValue({
+      ...cfg,
+      profile_id: profile,
+      lpbs_app_key: app,
+    });
+    vi.mocked(operatorApi.releases).mockResolvedValue({ releases: [] });
+    vi.mocked(getCandidatePreparationContext).mockResolvedValue({
+      ...ctx,
+      profile_id: profile,
+      scenario: app,
+      linux_signer_ref: "",
+      signer_ref: signer,
+      target: checked.target,
+      installation_scopes: ["all-users", "current-user"],
+    });
+    vi.mocked(request).mockResolvedValue({
+      ...website,
+      app,
+      profile,
+      app_key: app,
+    });
+    vi.mocked(listCloudCandidateReleases).mockResolvedValue({
+      source_commit: commit,
+      source_dirty: false,
+      candidates: [
+        {
+          scenario_id: app,
+          source_snapshot: "pinned-git-commit",
+          release_digest: digest,
+          source_commit: commit,
+          complete: true,
+          built_at: "2026-01-01T00:00:00Z",
+          bundle_sha256: "c".repeat(64),
+          goos: "linux",
+          goarch: "amd64",
+        },
+      ],
+    });
+    vi.mocked(createCandidateIntent).mockResolvedValue({
+      candidate_intent: {
+        candidate_intent_id: "intent",
+        created_at: "2026-01-01T00:00:00Z",
+      },
+      candidate: {
+        candidate_id: "candidate",
+        artifact_manifest_digest: "manifest",
+        created_at: "2026-01-01T00:00:00Z",
+        candidate: {
+          source_revision: commit,
+          profile_revision: ctx.profile_revision,
+          dependency_lock_digest: "sha256:lock",
+          policy_digest: ctx.policy_digest,
+          artifacts: [checked.artifact],
+          build_inputs: checked.inventory,
+        },
+      },
+    });
+    vi.mocked(startCandidateQualification).mockResolvedValue({
+      candidate_id: "candidate",
+      candidate_intent_id: "intent",
+      receipt: {
+        receipt_id: "receipt",
+        state: "RECEIPT_STATE_QUEUED",
+        revision: 1,
+      },
+    });
+    if (changed)
+      checked.receipt.s2d_candidate_artifact!.inventory_digest =
+        "sha256:" + "0".repeat(64);
+    vi.mocked(getCandidateQualification).mockResolvedValue({
+      receipt: {
+        ...checked.receipt,
+        receipt_id: "receipt",
+        state: "RECEIPT_STATE_SUCCEEDED",
+        revision: 4,
+      },
+    });
+    vi.mocked(readinessApi.getReviewScope).mockResolvedValue({
+      facts: { packaged_platform: "true" },
+      declarations: {},
+    } as never);
+    renderWithProviders(
+      <DesktopDestination
+        app={app}
+        sourceCommit={commit}
+        profile={profile}
+        candidate={{
+          format: "nsis",
+          platform: "windows",
+          target_id: "win-x64",
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByText("Website for releases"));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Prepare a signed release" }),
+    );
+    await submitTeam();
+    fireEvent.change(await screen.findByLabelText("Exact clean S2C release"), {
+      target: { value: digest },
+    });
+    fireEvent.click(screen.getByLabelText(/Use immutable LPBS destination/));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Build exact candidate" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Check Windows package" }),
+    );
+    expect(createCandidateIntent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expectedSignerRef: signer,
+        targets: [checked.target],
+        installationScopes: ["all-users", "current-user"],
+        sourceReleaseDigest: digest,
+      }),
+    );
+    if (changed) {
+      await screen.findByText(/Couldn’t read the qualification receipt/);
+      expect(
+        screen.queryByText(/Windows package inspection · Succeeded/i),
+      ).toBeNull();
+      expect(readinessApi.getReviewScope).not.toHaveBeenCalled();
+    } else {
+      await screen.findByText(/Windows package inspection · Succeeded/i);
+      expect(screen.getByText(/require separate Windows checks/)).toBeVisible();
+      expect(
+        screen.queryByText(/Journey qualification · Succeeded/i),
+      ).toBeNull();
+    }
+    expect(readinessApi.approveReview).not.toHaveBeenCalled();
+  },
+);

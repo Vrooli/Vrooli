@@ -219,6 +219,57 @@ evaluation. Preparing again collects new evidence and clears prior approval.
 Approval requires complete current evidence and any active waivers. A cloud
 order or update also checks the exact destination and preview before starting.
 
+## Windows installer evidence
+
+Use a desktop profile with one x64 NSIS target and one row for each
+installation scope you intend to offer. Keep the exact target ID, such as
+`win-x64`, from the source intent through release. A current-user test
+cannot cover an all-users installation. The private build remains available
+without signing, staging or publication.
+
+Read the profile's exact requirements with
+`deployment-manager approvals platforms get "$PROFILE_ID" --targets`.
+An authorized deployment operator can add requirements on a desktop
+profile with `approvals platforms set` and `--targets-json`. The value is
+a JSON array. The following declaration asks for both scopes.
+
+```json
+[
+  {"ramp":"scenario-to-desktop","platform":"desktop","os":"windows","device_kind":1,"delivery_target_id":"win-x64","architecture":"amd64","format":"nsis","installation_scope":"current-user"},
+  {"ramp":"scenario-to-desktop","platform":"desktop","os":"windows","device_kind":1,"delivery_target_id":"win-x64","architecture":"amd64","format":"nsis","installation_scope":"all-users"}
+]
+```
+
+The CLI first checks that the existing Approvals service can read exact
+targets. Older services only recognize platform lists. Use matching CLI
+and API versions. The service keeps earlier platform and other ramp
+requirements. A changed target or missing existing scope fails. Read the
+profile again to see the full effective set before preparing the candidate.
+Adding requirements confers no signing or staging permission.
+
+For a release, the publisher must select a Windows certificate store identity
+and timestamp service. The source commit must include the publisher's
+scenario-local license text. Check the declaration and the installer notice
+against that file. The native signing owner verifies the final installer,
+uninstaller and bundled executables. Rebuilding changes the object under
+review and requires new evidence.
+
+| Question | Evidence to inspect |
+| --- | --- |
+| Which package did the release owner retain? | The signed candidate records the source commit, installer size and SHA-256, signer, signature and the digest of every installed file with its logical name and size. |
+| Did the package pass inspection? | Test Genie retrieves that object from custody, checks the declared services and complete file inventory, and retains a package inspection report for `desktop-package-qualified`. |
+| Did the application work? | Inspect the target matrix for a measured workflow run and its assertions. A launch trace proves only the launch. The Windows `platform-delivery-proven` check also requires a native report for each declared scope, including visibility, saved work, recovery, replacement and removal. |
+| Can this update replace the current offer? | Check the exact predecessor in the approved review, the active website revision, both signed package digests, a strictly newer installer version and the selected audience. A first release can demonstrate same-version repair. Opening the website still requires an existing verified offer. |
+| Did an installed client recover? | Check the desktop service receipt against both publications. The predecessor executable SHA-256, successor installer SHA-256, download SHA-512 and installed file inventory describe different measurements. Saved and reopened task hashes must match. The public update feed cannot confirm recovery. |
+
+The candidate builder and release stager use separate service identities.
+Staging requires the subject
+`deployment-manager-scenario-to-desktop-release-stager`, audience
+`scenario-authenticator:scenario-to-desktop` and scope
+`scenario-to-desktop:release-staging:write`. These names describe receiver
+checks. No grant follows from a profile declaration or from a successful
+local test. Keep service credentials outside the customer application.
+
 ## Checks that need an independent owner
 
 Look at the **build and destination** in the review before following up. Compare

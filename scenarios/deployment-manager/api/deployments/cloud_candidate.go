@@ -16,8 +16,8 @@ import (
 	s2creleasesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/releases/releasesv1connect"
 )
 
-// Read-only catalog calls use the scoped service identity. Only a build can
-// use the current human or a delegated agent's operation proof.
+// Honor the current operator for interactive release inspections. Background
+// catalog reads use the service identity. Agent proofs are build-only.
 func (c *HTTPCloudHealthClient) releaseClient(ctx context.Context, build bool) (s2creleasesconnect.ReleasesServiceClient, error) {
 	baseURL, err := c.baseURLFor(ctx)
 	if err != nil {
@@ -27,11 +27,13 @@ func (c *HTTPCloudHealthClient) releaseClient(ctx context.Context, build bool) (
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 	}
-	if build {
-		if operator, ok := cloudOperatorClient(ctx, baseURL, httpClient); ok {
+	if operator, ok := cloudOperatorClient(ctx, baseURL, httpClient); ok {
+		if build {
 			operator.Timeout = 10 * time.Minute
-			return s2creleasesconnect.NewReleasesServiceClient(operator, baseURL), nil
 		}
+		return s2creleasesconnect.NewReleasesServiceClient(operator, baseURL), nil
+	}
+	if build {
 		if provenance.ForwardedIdentityToken(ctx) != "" {
 			return s2creleasesconnect.NewReleasesServiceClient(candidateBuildHTTPClient(ctx, baseURL, httpClient), baseURL), nil
 		}

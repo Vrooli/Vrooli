@@ -1,40 +1,9 @@
-.plugin-wrap {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 10px 40px 0;
-  overflow-wrap: anywhere;
-}
-.plugin-title,
 .plugin-row,
 .plugin-buttons {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-.plugin-title {
-  padding: 0 0 20px;
-}
-.plugin-title h1 {
-  margin: 4px 0;
-}
-.plugin-art {
-  width: 207px;
-  flex-shrink: 0;
-}
-.plugin-art .delivery-art {
-  width: 100%;
-  display: block;
-}
-.plugin .pave {
-  height: 17px;
-}
-.plugin-work {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 7%;
-  padding-top: 24px;
-  padding-bottom: 60px;
 }
 .plugin-work p,
 .plugin-work li {
@@ -188,30 +157,7 @@
   font-size: 14px;
   margin: 6px 0;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .plugin-art.busy .fit-plug {
-    animation: fit-plug 1s ease-in-out infinite;
-  }
-}
 @media (max-width: 760px) {
-  .plugin-wrap {
-    padding-inline: 18px;
-  }
-  .plugin-title {
-    padding-top: 10px;
-  }
-  .plugin-title h1 {
-    font-size: 30px;
-    line-height: 1.1;
-  }
-  .plugin-art {
-    width: min(32vw, 150px);
-  }
-  .plugin-work {
-    grid-template-columns: minmax(0, 1fr);
-    padding-top: 14px;
-    gap: 22px;
-  }
   .plugin-work h2 {
     line-height: 1.15;
     font-size: 22px;

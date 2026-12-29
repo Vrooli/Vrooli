@@ -38,3 +38,53 @@ export const ReleaseDetail = lazy(async () => ({
 export const Listing = lazy(async () => ({
   default: (await import("./nashira/Listing")).Listing,
 }));
+
+export const Planner = lazy(async () => ({
+  default: (await import("./nashira/Planner")).Planner,
+}));
+
+export const Website = lazy(async () => ({
+  default: (await import("./nashira/Website")).Website,
+}));
+
+export const Agent = lazy(async () => ({
+  default: (await import("./nashira/Agent")).Agent,
+}));
+
+export const Building = lazy(async () => ({
+  default: (await import("./nashira/Building")).Building,
+}));
+
+export const BuildActivity = lazy(async () => ({
+  default: (await import("./nashira/Building")).BuildActivity,
+}));
+
+export const StoreSetup = lazy(async () => ({
+  default: (await import("./nashira/StoreSetup")).StoreSetup,
+}));
+
+export const ReleaseReview = lazy(async () => ({
+  default: (await import("./nashira/ReleaseReview")).ReleaseReview,
+}));
+
+export function isDeploymentPage(page: string, pick: string | null) {
+  return (
+    [
+      "deploy",
+      "directory",
+      "add",
+      "website",
+      "agent",
+      "building",
+      "review",
+      "prepare",
+      "stores",
+    ].includes(page) ||
+    (page === "plan" && !!pick)
+  );
+}
+
+// These routes read their own evidence after the workspace access check.
+export function profileIndependent(page: string) {
+  return ["website", "agent", "building", "review"].includes(page);
+}

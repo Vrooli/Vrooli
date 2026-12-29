@@ -40,6 +40,13 @@ func releaseGateLookup(repo deployments.ApprovalsRepository) releases.ReleaseGat
 		for _, t := range gate.Targets {
 			perTarget = append(perTarget, map[string]string{
 				"target":               t.Target.Ramp,
+				"delivery_target":      t.Target.DeliveryTargetID,
+				"architecture":         t.Target.Architecture,
+				"format":               t.Target.Format,
+				"installation_scope":   t.Target.InstallationScope,
+				"validation_id":        t.ExpectedValidationID,
+				"run_id":               t.EvidenceRunID,
+				"reason":               t.Reason,
 				"evidence_disposition": t.EvidenceDisposition,
 				"approval_status":      t.ApprovalStatus,
 			})

@@ -2,8 +2,11 @@ package deployments
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
+
+	"connectrpc.com/connect"
 )
 
 // CloudDeploymentsHandler exposes an exact, read-only S2C destination picker.
@@ -34,7 +37,11 @@ func (h *CloudDeploymentsHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	inventory, err := h.inventory.Load(r.Context(), scenarioID)
 	if err != nil {
-		http.Error(w, `{"error":"S2C deployment lookup failed"}`, http.StatusBadGateway)
+		if connect.CodeOf(err) == connect.CodePermissionDenied || connect.CodeOf(err) == connect.CodeUnauthenticated || errors.Is(err, errCloudReaderIdentity) {
+			http.Error(w, `{"error":"Use a verified deployment session with Scenario to Cloud read access, then refresh."}`, http.StatusForbidden)
+			return
+		}
+		http.Error(w, `{"error":"Scenario to Cloud could not return deployment inventory."}`, http.StatusBadGateway)
 		return
 	}
 

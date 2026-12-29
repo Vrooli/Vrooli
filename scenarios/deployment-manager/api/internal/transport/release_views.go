@@ -234,12 +234,12 @@ func decodeReceipts(raw map[string]interface{}, view *releasesv1.ReleaseView) er
 			if !ok {
 				return connect.NewError(connect.CodeInternal, errors.New("client update receipt record is malformed"))
 			}
-			view.ClientUpdateReceipts = append(view.ClientUpdateReceipts, &releasesv1.ClientUpdateReceipt{
-				CandidateId: stringValue(receipt["candidate_id"]), PredecessorRef: stringValue(receipt["predecessor_ref"]),
-				SuccessorDigest: stringValue(receipt["successor_digest"]), TargetId: stringValue(receipt["target_id"]),
-				VerifiedVersion: stringValue(receipt["verified_version"]), Outcome: releaseReceiptOutcomeProto(releases.ReceiptOutcome(stringValue(receipt["outcome"]))),
-				Producer: stringValue(receipt["producer"]), ExternalReceipt: stringValue(receipt["external_receipt"]), ObservedAt: timestampValue(receipt["observed_at"]),
-			})
+			data, err := json.Marshal(receipt)
+			var record releases.ClientUpdateReceipt
+			if err != nil || json.Unmarshal(data, &record) != nil {
+				return connect.NewError(connect.CodeInternal, errors.New("client update receipt record is malformed"))
+			}
+			view.ClientUpdateReceipts = append(view.ClientUpdateReceipts, record.Proto())
 		}
 	}
 	return nil

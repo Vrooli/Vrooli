@@ -9,7 +9,7 @@ export const destinations = {
   plugin: { name: "Agent plugin", detail: "Package tools for an assistant." },
 } as const;
 export type Destination = keyof typeof destinations;
-export type Preset = Destination | "web-console/staging";
+export type Preset = Destination;
 
 export function destination(
   profile: DeploymentProfile,

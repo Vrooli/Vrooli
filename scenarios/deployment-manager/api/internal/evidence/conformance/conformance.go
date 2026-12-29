@@ -36,6 +36,13 @@ func Validate(verdict *commonv1.TargetVerdict) []Violation {
 		violations = append(violations, Violation{Path: "target.device_kind", Reason: "must be specified"})
 	}
 
+	if verdict.CompletedAt != nil && !verdict.CompletedAt.IsValid() {
+		violations = append(violations, Violation{"completed_at", "must be a valid timestamp"})
+	}
+	if verdict.CandidateId != "" || verdict.ArtifactManifestDigest != "" || t.DeliveryTargetId != "" ||
+		(t.Ramp == "scenario-to-desktop" && verdict.EvidenceClass == "release-grade" && verdict.CompletedAt != nil) {
+		violations = append(violations, checkCandidate(verdict)...)
+	}
 	violations = append(violations, checkDisposition(verdict)...)
 	violations = append(violations, checkReferences(verdict.Refs)...)
 	return violations
@@ -84,4 +91,19 @@ func checkReferences(refs []*commonv1.EvidenceRef) []Violation {
 		}
 	}
 	return violations
+}
+
+// ReleaseClass recognizes the shared class and the two ramp-owned protocol
+// classes. Descriptive smoke and advisory receipts remain inspectable.
+func ReleaseClass(v *commonv1.TargetVerdict) bool {
+	switch v.GetEvidenceClass() {
+	case "release-grade":
+		return true
+	case "cloud-capability-profile":
+		return v.GetTarget().GetRamp() == "scenario-to-cloud"
+	case "protocol":
+		return v.GetTarget().GetRamp() == "scenario-to-plugin"
+	default:
+		return false
+	}
 }

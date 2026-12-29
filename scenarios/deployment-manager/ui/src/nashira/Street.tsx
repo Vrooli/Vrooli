@@ -1,51 +1,44 @@
-import { reviewSignal, nextStep } from "./storeReview";
-import { questionDeadline } from "./questionDeadline";
-import { usePendingMessages } from "./pendingMessages";
-import { appName, appNames, matchesApp } from "./appNames";
-import { useQueries } from "@tanstack/react-query";
-import { automaticStop, stopDetail, trialOptions } from "./trial";
+import { appIcon } from "./icons";
+import { useStreetTasks, type TaskActions } from "./useStreetTasks";
+
+import { StreetQueue } from "./StreetQueue";
+import { appName } from "./appNames";
 import { StreetSales } from "./Money";
 import { OpeningDays } from "./OpeningDays";
-import { useOffice } from "./officeState";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
-  LayoutGrid,
+  List,
+  Globe,
   Plus,
   Store,
   Hand,
   ShieldAlert,
   MessageCircleQuestion,
 } from "lucide-react";
-import { appIcon } from "./icons";
+import { useSearchParams } from "react-router-dom";
+import { useWebsite, useWebsiteConnection } from "./websiteStatus";
 import { Panorama } from "./Panorama";
-import { summarize, type Row } from "./storefront";
-import { status, type Shop } from "./shops";
-
-import { preparation, preparationWork } from "./preparation";
-interface Props {
+import { summarize, downloadStatus } from "./storefront";
+import type { AvailableApp, Shop } from "./shops";
+import { preparation } from "./preparation";
+interface Props extends TaskActions {
   activity?: React.ReactNode;
-  reviewRows?: { app: string; profile: string; shops: Shop[] }[];
-  rows: Row[];
   catalog: Shop[];
-  selected: string;
+  suggestedApp?: AvailableApp;
   choose: (id: string) => void;
-  visit: (id: string, app: string, profile?: string) => void;
   add: () => void;
   plan?: () => void;
-  people?: (app: string) => void;
   money: () => void;
-  office: (turn: boolean) => void;
-  seller?: () => void;
-  versions?: (app: string, profile: string) => void;
-  answers?: (app: string) => void;
+  website: () => void;
+  prepare: (app: string) => void;
   phone: boolean;
 }
-
 export function Street({
   activity,
   reviewRows,
   rows,
   catalog,
+  suggestedApp,
   selected,
   choose,
   visit,
@@ -53,212 +46,152 @@ export function Street({
   plan,
   people,
   money,
+  website,
+  prepare,
   office,
   seller,
   versions,
   answers,
   phone,
 }: Props) {
-  const [pictures, setPictures] = useState(false);
-  const [query, setQuery] = useState("");
-  const scope = rows.filter((r) => !selected || r.app === selected);
-  const names = appNames(rows);
-  const matches =
-    scope.length > 5 ? scope.filter((r) => matchesApp(r, query)) : scope;
-  const items = catalog.map((shop) => summarize(shop, scope));
+  const [params, navigate] = useSearchParams();
+  const queue = params.has("queue");
+  // Discovery is read-only. Keep an unsaved app out of portfolio queries,
+  // shop counts and profile mutations until its owner saves a plan.
+  const suggestion =
+    !rows.length && suggestedApp
+      ? {
+          ...suggestedApp,
+          name:
+            suggestedApp.id === "web-console"
+              ? "Web Console"
+              : suggestedApp.name,
+        }
+      : undefined;
+  const preview = !!suggestion && params.get("candidate") === suggestion.id;
+  const landing = !selected && !preview && params.has("landing");
+  function setQueue(enabled: boolean) {
+    const next = new URLSearchParams(params);
+    if (enabled) next.set("queue", "1");
+    else next.delete("queue");
+    navigate(next, { replace: true });
+  }
+  const site = useWebsite();
+  const domain = site.data?.domain || "Website";
+  const live = !site.isError && site.data?.live;
+  const checking = site.isPending;
+  const siteTitle = checking
+    ? "Checking website…"
+    : live
+      ? domain + " is live"
+      : "Check website";
+  const siteDetail = checking
+    ? "Checking the public page"
+    : !live
+      ? "Couldn’t confirm availability"
+      : site.data?.mode === "Waitlist"
+        ? "Waitlist open"
+        : "Downloads, sign-in and payments need checks";
+  const { scope, names, needs, tasks } = useStreetTasks({
+    rows,
+    selected,
+    reviewRows,
+    office,
+    visit,
+    seller,
+    people,
+    versions,
+    answers,
+  });
+  // The website receipt records app distribution. Only a public probe can
+  // say whether the landing page is serving visitors.
+  const destinations = catalog.map((shop) =>
+    shop.id === "website" ? { ...shop, name: "Downloads" } : shop,
+  );
+  const items = destinations.map((shop) => summarize(shop, scope));
+  const street = items
+    .filter((item) => !landing || item.shop.id === "website")
+    .map((item) => {
+      if (selected || preview || item.shop.id !== "website") return item;
+      return {
+        ...item,
+        shop: { ...item.shop, name: domain },
+        app: "",
+        untried: false,
+        front: { pose: live ? ("open" as const) : ("work" as const), apps: [] },
+        open: !!live,
+        label: live ? "Live" : checking ? "Checking" : "Check",
+        tone: live ? "ok" : checking ? "calm" : "bad",
+      };
+    });
   const open = items.filter((i) => i.open).length;
   const noWalk =
     selected && open > 0 && items.filter((i) => i.untried).length === open;
-  const settings = useOffice();
-  const tasks = preparationWork(scope);
-  const needs: {
-    title: string;
-    detail: string;
-    tone: string;
-    button: string;
-    run: () => void;
-    question?: string;
-  }[] = scope.flatMap((row) =>
-    row.shops
-      .filter((shop) => ["bad", "go"].includes(status(shop.state).tone))
-      .map((shop) => ({
-        title: appName(names, row.app) + " · " + shop.name,
-        detail: status(shop.state).label,
-        tone: status(shop.state).tone,
-        button: "Look",
-        run: () => visit(shop.id, row.app),
-      })),
-  );
-  if (settings.isError)
-    needs.unshift({
-      title: "Couldn’t check your papers",
-      detail: "Open the office to try again.",
-      tone: "bad",
-      button: "Office",
-      run: () => office(false),
-    });
-  else if (
-    settings.data &&
-    !settings.data.seller.kind &&
-    scope.some((r) => preparation(r).length)
-  )
-    needs.unshift({
-      title: "Who’s selling, you or a company?",
-      detail: "Compare the paperwork and testing time for each choice.",
-      tone: "go",
-      button: "Choose",
-      run: seller ?? (() => office(true)),
-    });
-  else if (tasks.count)
-    needs.unshift({
-      title: "Do your part, in one sitting",
-      detail: `${tasks.count} tasks · ${tasks.minutes} minutes`,
-      tone: "go",
-      button: "Start",
-      run: () => office(true),
-    });
-  for (const paper of settings.data?.papers ?? []) {
-    if (paper.state === "soon" || paper.state === "expired")
-      needs.unshift({
-        title:
-          paper.name +
-          (paper.state === "expired"
-            ? " expired"
-            : ` ends in ${paper.days} days`),
-        detail: paper.shops.join(" · "),
-        tone: "bad",
-        button: "Renew",
-        run: () => office(false),
-      });
-  }
-  // A second deployment can have a separate deadline at the same store.
-  for (const { app, shops, profile } of reviewRows ??
-    scope.map((row) => ({
-      app: row.app,
-      shops: preparation(row),
-      profile: undefined,
-    }))) {
-    for (const shop of shops) {
-      const review = shop.store_review;
-      const signal = reviewSignal(shop);
-      if (review && signal?.action) {
-        const entry = review.latest;
-        needs.unshift({
-          title: [
-            appName(names, app),
-            profile &&
-            reviewRows?.some((p) => p.app === app && p.profile !== profile)
-              ? profile
-              : "",
-            shop.name,
-            entry?.version,
-            signal.label,
-          ]
-            .filter(Boolean)
-            .join(" · "),
-          detail: nextStep(review),
-          tone: signal.tone,
-          button: "Review",
-          run: () =>
-            profile ? visit(shop.id, app, profile) : visit(shop.id, app),
-        });
-      }
-    }
-  }
-  for (const row of scope)
-    for (const shop of preparation(row)) {
-      const test = shop.opening?.play;
-      if (test?.pending && test.checked && test.checked !== test.today)
-        needs.unshift({
-          title: `${appName(names, row.app)} · Google Play · Check testers`,
-          detail: test.reason,
-          tone: "go",
-          button: "Review",
-          run: () => visit(shop.id, row.app),
-        });
-      for (const change of shop.changes ?? []) {
-        const n = Object.keys(change.questions).length;
-        if (n)
-          needs.unshift({
-            title: `${appName(names, row.app)} · ${shop.name} · ${n} new question${n === 1 ? "" : "s"}`,
-            detail: questionDeadline(change.due),
-            question: change.source,
-            tone: "bad",
-            button: n === 1 ? "Read it" : "Read them",
-            run: () => (answers ? answers(row.app) : visit(shop.id, row.app)),
-          });
-      }
-    }
-  const tracked = scope.flatMap((row) => {
-    const shop = row.shops.find((s) => s.trial_profile);
-    return shop?.trial_profile
-      ? [{ row, profile: shop.trial_profile, id: shop.id }]
-      : [];
-  });
-  const trials = useQueries({
-    queries: tracked.map(({ row, profile, id }) =>
-      trialOptions(row.app, profile, id),
-    ),
-  });
-  const inbox = usePendingMessages();
-  if (people) {
-    if (inbox.isError)
-      needs.unshift({
-        title: "Couldn’t check messages",
-        detail: "Open People to try again.",
-        tone: "bad",
-        button: "Read",
-        run: () => people(selected),
-      });
-    else
-      for (const item of [...(inbox.data ?? [])].reverse()) {
-        if (selected && selected !== item.app) continue;
-        needs.unshift({
-          title:
-            appName(names, item.app) +
-            " · " +
-            (item.count === 1
-              ? "One message needs an answer"
-              : String(item.count) + " messages need an answer"),
-          detail: item.due
-            ? "Refund reply due " +
-              new Date(item.due).toLocaleString(undefined, {
-                dateStyle: "medium",
-                timeStyle: "short",
-              })
-            : item.refusals
-              ? "A shop refused a change."
-              : "Check the draft before replying.",
-          tone: item.refunds || item.refusals ? "bad" : "go",
-          button: "Read messages",
-          run: () => people(item.app),
-        });
-      }
-  }
-  trials.forEach(({ data, isError }, i) => {
-    const entry = tracked[i];
-    if (!entry) return;
-    const { row, profile, id } = entry;
-    if (isError || data?.state === "unconnected") {
-      needs.unshift({
-        title: `${appName(names, row.app)} · Trial status unavailable`,
-        detail: "Check the website connection.",
-        tone: "bad",
-        button: "Check",
-        run: () => visit(id, row.app),
-      });
-    } else if (data?.state === "stopped") {
-      needs.unshift({
-        title: `${appName(names, row.app)} ${data.version} ${automaticStop(data) ? "stopped itself" : "is stopped"}`,
-        detail: stopDetail(data),
-        tone: "bad",
-        button: "See why",
-        run: () => (versions ? versions(row.app, profile) : visit(id, row.app)),
-      });
-    }
-  });
   const [expanded, expand] = useState(false);
   const empty = !rows.length;
+  const current = scope[0];
+  const selectedName = current ? appName(names, current.app) : "";
+  const headline = preview
+    ? `${suggestion.name} downloads`
+    : !selected
+      ? siteTitle
+      : noWalk
+        ? "No shopper walk for " + selectedName
+        : open
+          ? selectedName +
+            " is open in " +
+            String(open) +
+            (open === 1 ? " shop" : " shops")
+          : selectedName + " downloads";
+  function pick(app: string, siteOnly = false) {
+    if (siteOnly)
+      navigate({
+        page: "street",
+        landing: "1",
+        ...(queue ? { queue: "1" } : {}),
+      });
+    else choose(app);
+  }
+  function openDestination(id: string, app: string) {
+    if (id === "website" && !app && !preview) return website();
+    if (suggestion) {
+      if (["play", "ios", "win", "mac", "linux"].includes(id))
+        navigate({ page: "stores", app: suggestion.id, shop: id });
+      else if (["dir", "chrome"].includes(id))
+        navigate({ page: "deploy", target: "plugin" });
+      else prepare(suggestion.id);
+      return;
+    }
+    const row = app
+      ? scope.find((r) => r.app === app)
+      : scope.length === 1
+        ? current
+        : undefined;
+    const receipt = row?.shops.find((shop) => shop.id === id);
+    if (
+      row &&
+      receipt?.state === "none" &&
+      (receipt.mac_app_store ||
+        (receipt.store_setup && !receipt.store_review?.latest))
+    ) {
+      navigate({ page: "stores", app: row.app, shop: id });
+      return;
+    }
+    visit(id, app);
+  }
+  function openPaper(key: string) {
+    const account =
+      scope.length === 1 &&
+      current?.shops.find((shop) => shop.store_setup?.account === key);
+    if (current && account)
+      navigate({ page: "stores", app: current.app, shop: account.id });
+    else
+      navigate({
+        page: "turn",
+        ...(selected ? { app: selected } : {}),
+        paper: key,
+      });
+  }
   const tray = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const strip = tray.current;
@@ -280,13 +213,13 @@ export function Street({
     const observer = new ResizeObserver(reveal);
     observer.observe(strip);
     return () => observer.disconnect();
-  }, [selected, rows.length, phone]);
+  }, [selected, landing, preview, rows.length, phone]);
   return (
     <>
       <section
         className={
           "sky " +
-          (pictures ? "wall" : rows.length > 5 ? "street portfolio" : "street")
+          (queue ? "compact" : rows.length > 5 ? "street portfolio" : "street")
         }
       >
         <div className="sh">
@@ -297,27 +230,50 @@ export function Street({
             role="group"
             aria-label="Apps"
           >
-            <button aria-pressed={!selected} onClick={() => choose("")}>
+            <button
+              aria-pressed={!selected && !landing && !preview}
+              onClick={() => pick("")}
+            >
               All apps
             </button>
+            {suggestion && (
+              <button
+                aria-pressed={preview}
+                title={suggestedApp?.name}
+                onClick={() =>
+                  navigate({
+                    page: "street",
+                    candidate: suggestion.id,
+                    ...(queue ? { queue: "1" } : {}),
+                  })
+                }
+              >
+                {suggestion.name}
+              </button>
+            )}
             {rows.map((row) => (
               <button
                 key={row.app}
                 aria-pressed={row.app === selected}
-                onClick={() => choose(row.app)}
+                onClick={() => pick(row.app)}
               >
-                <img
-                  width="24"
-                  height="24"
-                  alt=""
-                  src={appIcon(row.app)}
-                  onError={(e) => {
-                    e.currentTarget.hidden = true;
-                  }}
-                />{" "}
+                {rows.length > 5 && (
+                  <img
+                    alt=""
+                    width={24}
+                    height={24}
+                    src={appIcon(row.app)}
+                    onError={(e) => {
+                      e.currentTarget.hidden = true;
+                    }}
+                  />
+                )}
                 {appName(names, row.app)}
               </button>
             ))}
+            <button aria-pressed={landing} onClick={() => pick("", true)}>
+              Landing page
+            </button>
             <button data-testid="add-app" className="plus" onClick={add}>
               <Plus size={18} />
               Add an app
@@ -325,185 +281,179 @@ export function Street({
           </div>
           <div className="hd">
             <div>
-              <h1 data-testid="street-heading">
-                {empty
-                  ? "Your street is empty"
-                  : noWalk
-                    ? `No shopper walk for ${scope[0]?.name}`
-                    : selected
-                      ? `${scope[0]?.name} is open in ${open} ${open === 1 ? "shop" : "shops"}`
-                      : `Open in ${open} of ${items.length} shops`}
+              <h1 data-testid="street-heading" aria-live="polite">
+                {headline}
               </h1>
               <p>
-                {empty ? (
-                  "Choose an app to deploy or plan its first shop."
+                {preview ? (
+                  "No saved release"
+                ) : selected && current ? (
+                  open ? (
+                    <>
+                      {noWalk && (
+                        <span>
+                          Open in {open} {open === 1 ? "shop" : "shops"}.{" "}
+                        </span>
+                      )}
+                      <StreetSales app={selected} open={money} />
+                    </>
+                  ) : (
+                    downloadStatus(current)
+                  )
                 ) : (
-                  <>
-                    {noWalk && (
-                      <>
-                        Open in {open} {open === 1 ? "shop" : "shops"}.{" "}
-                      </>
-                    )}
-                    <StreetSales app={selected} open={money} />
-                  </>
+                  siteDetail
                 )}
               </p>
             </div>
-            {!empty && (
-              <div className="vsw" role="group" aria-label="Show as">
-                <button
-                  aria-label="Street"
-                  aria-pressed={!pictures}
-                  onClick={() => setPictures(false)}
-                >
-                  <Store size={20} />
-                </button>
-                <button
-                  aria-label="Pictures"
-                  aria-pressed={pictures}
-                  onClick={() => setPictures(true)}
-                >
-                  <LayoutGrid size={20} />
-                </button>
-              </div>
-            )}
+            <div className="vsw" role="group" aria-label="Show as">
+              <button
+                aria-label="Street view"
+                aria-pressed={!queue}
+                onClick={() => setQueue(false)}
+              >
+                <Store size={20} />
+              </button>
+              <button
+                aria-label="Queue"
+                aria-pressed={queue}
+                onClick={() => setQueue(true)}
+              >
+                <List size={20} />
+              </button>
+            </div>
           </div>
         </div>
-        {pictures ? (
-          <div className="wall all">
-            {scope.length > 5 && (
-              <label className="find">
-                <input
-                  aria-label="Search apps"
-                  placeholder="Search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </label>
-            )}
-            {!matches.length && query && (
-              <p role="status">No apps match this search.</p>
-            )}
-            <div className="tblw">
-              <table className="grid">
-                <thead>
-                  <tr>
-                    <th>App</th>
-                    {catalog.map((s) => (
-                      <th key={s.id}>{s.name}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {matches.map((r) => (
-                    <tr key={r.app}>
-                      <th scope="row">
-                        <button onClick={() => choose(r.app)}>
-                          {appName(names, r.app)}
-                        </button>
-                      </th>
-                      {catalog.map((s) => {
-                        const entry = r.shops.find((x) => x.id === s.id);
-                        const state =
-                          reviewSignal(entry) ?? status(entry?.state);
-                        return (
-                          <td key={s.id}>
-                            <button
-                              className={"dot " + state.tone}
-                              onClick={() => visit(s.id, r.app)}
-                            >
-                              {state.label}
-                            </button>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : (
-          <Panorama items={items} phone={phone} visit={visit} />
+        {!queue && street.length > 0 && (
+          <Panorama
+            key={selected || (landing ? "site" : "all")}
+            phone={phone}
+            items={street}
+            visit={openDestination}
+          />
         )}
       </section>
-      {activity && <div className="needs work-pending">{activity}</div>}
-      {selected &&
-        scope.map((row) => (
-          <OpeningDays
-            key={row.app}
-            shops={preparation(row)}
-            visit={(id) => visit(id, row.app)}
-          />
-        ))}
-      <section className="needs" data-testid="needs">
-        {empty ? (
-          <div className="need big">
-            <span className="ni">
-              <Store />
-            </span>
+      <section className="needs dm" data-testid="needs">
+        <h2>{queue ? "Destinations" : "Needs you"}</h2>
+        {!selected && !landing && open > 0 && (
+          <StreetSales app="" open={money} />
+        )}
+        {!selected && !preview && (
+          <div className="drow">
+            <Globe size={23} />
             <div>
-              <b>Add your first app</b>
-              <small>Start with a private setup</small>
+              <strong>
+                {queue ? (
+                  domain
+                ) : live ? (
+                  <WebsiteTask domain={domain} />
+                ) : (
+                  siteTitle
+                )}
+              </strong>
+              <small>
+                {queue
+                  ? live
+                    ? "Live · " +
+                      (site.data?.mode === "Waitlist"
+                        ? "Waitlist open"
+                        : site.data?.mode === "Testing"
+                          ? "Test payments"
+                          : site.data?.build
+                            ? "Build identified"
+                            : "Release unknown")
+                    : siteDetail
+                  : domain + " · Landing page"}
+              </small>
             </div>
-            <button className="b pri" onClick={add}>
-              <Plus size={18} />
-              Add an app
+            <button className={queue ? "b" : "b pri"} onClick={website}>
+              View site
             </button>
           </div>
-        ) : (
-          <>
-            <h2>
-              {needs.length === 0
-                ? settings.isPending
-                  ? "Checking your papers…"
-                  : trials.some((t) => t.isPending)
-                    ? "Checking trials…"
-                    : "No outstanding shop tasks"
-                : needs.length === 1
-                  ? "One thing needs you"
-                  : `${["", "", "Two", "Three", "Four", "Five", "Six"][needs.length] ?? needs.length} things need you`}
-            </h2>
-            {(expanded || needs.length < 5 ? needs : needs.slice(0, 3)).map(
-              (item) => (
-                <div
-                  key={item.title + (item.question ?? "")}
-                  className={"need " + item.tone}
-                >
-                  <span className="ni">
-                    {item.question ? (
-                      <MessageCircleQuestion />
-                    ) : item.tone === "bad" ? (
-                      <ShieldAlert />
-                    ) : (
-                      <Hand />
-                    )}
-                  </span>
-                  <div>
-                    <b>{item.title}</b>
-                    <small>{item.detail}</small>
-                  </div>
-                  <button className="b pri" onClick={item.run}>
-                    {item.button}
-                  </button>
-                </div>
-              ),
-            )}
-            {!expanded && needs.length > 4 && (
-              <button className="b txt" onClick={() => expand(true)}>
-                {needs.length - 3} more
-              </button>
-            )}
-          </>
+        )}
+        {!landing && (
+          <StreetQueue
+            key={selected}
+            queue={queue}
+            scope={scope}
+            names={names}
+            destinations={destinations}
+            papers={tasks.papers}
+            suggestion={suggestion}
+            openDestination={openDestination}
+            openPaper={openPaper}
+            prepare={prepare}
+            showAll={() => setQueue(true)}
+            choose={choose}
+            add={add}
+          />
         )}
       </section>
-      {selected && plan && (
-        <section className="needs">
-          <button className="b" onClick={plan}>
-            Edit opening plan
-          </button>
-        </section>
+      {!landing && (
+        <>
+          {activity && <div className="needs work-pending">{activity}</div>}
+          {selected &&
+            scope.map((row) => (
+              <OpeningDays
+                key={row.app}
+                shops={preparation(row)}
+                visit={(id) => visit(id, row.app)}
+              />
+            ))}
+          {!empty && needs.length > 0 && (
+            <section className="needs dm" aria-label="Shop tasks">
+              <h2>Shop tasks</h2>
+              {(expanded || needs.length < 5 ? needs : needs.slice(0, 3)).map(
+                (item) => (
+                  <div
+                    key={item.title + (item.question ?? "")}
+                    className={"need " + item.tone}
+                  >
+                    <span className="ni">
+                      {item.question ? (
+                        <MessageCircleQuestion />
+                      ) : item.tone === "bad" ? (
+                        <ShieldAlert />
+                      ) : (
+                        <Hand />
+                      )}
+                    </span>
+                    <div>
+                      <b>{item.title}</b>
+                      <small>{item.detail}</small>
+                    </div>
+                    <button className="b pri" onClick={item.run}>
+                      {item.button}
+                    </button>
+                  </div>
+                ),
+              )}
+              {!expanded && needs.length > 4 && (
+                <button className="b txt" onClick={() => expand(true)}>
+                  {needs.length - 3} more
+                </button>
+              )}
+            </section>
+          )}
+          {selected && plan && (
+            <section className="needs">
+              <button className="b" onClick={plan}>
+                Edit opening plan
+              </button>
+            </section>
+          )}
+        </>
       )}
     </>
+  );
+}
+
+function WebsiteTask({ domain }: { domain: string }) {
+  const { inventory, failed, connected } = useWebsiteConnection(domain);
+  if (inventory.isPending) return <>Checking deployment history…</>;
+  if (failed) return <>Check server access</>;
+  return connected ? (
+    <>Review customer checks</>
+  ) : (
+    <>Connect deployment history</>
   );
 }

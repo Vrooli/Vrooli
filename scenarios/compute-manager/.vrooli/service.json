@@ -75,7 +75,7 @@
     "ui": {
       "env_var": "UI_PORT",
       "description": "React UI",
-      "range": "20000-24999"
+      "port": 20008
     }
   },
   "components": {
@@ -143,7 +143,11 @@
     "provider": "scenario-authenticator",
     "resource": "compute-manager",
     "default_mode": "personal_local",
-    "supported_modes": ["personal_local", "local_multi_user", "remote_vrooli"],
+    "supported_modes": [
+      "personal_local",
+      "local_multi_user",
+      "remote_vrooli"
+    ],
     "human_sign_in": "optional",
     "scenario_audience": "scenario-authenticator:compute-manager",
     "requires_authenticator": false,
@@ -198,7 +202,7 @@
         "enabled": true,
         "required": false,
         "startup_policy": "ignore",
-        "versionRange": ">=0.0.1",
+        "versionRange": "\u003e=0.0.1",
         "description": "Keeps the files of an ended rental.",
         "degraded_behavior": "No copy can be kept, and the review says so before anything ends."
       },
@@ -207,7 +211,7 @@
         "enabled": true,
         "required": false,
         "startup_policy": "ignore",
-        "versionRange": ">=0.0.1",
+        "versionRange": "\u003e=0.0.1",
         "description": "Takes in the lines of a provider's invoice that a person approved.",
         "degraded_behavior": "Approved lines wait. Nothing else needs it."
       },
@@ -216,7 +220,7 @@
         "enabled": true,
         "required": false,
         "startup_policy": "ignore",
-        "versionRange": ">=1.0.0",
+        "versionRange": "\u003e=1.0.0",
         "description": "Knows the tasks: what runs where, whether files are home, and where a planned task can go.",
         "degraded_behavior": "Tasks are shown as not known. Nothing ends because of them, and the end time still counts."
       },
@@ -225,7 +229,7 @@
         "enabled": true,
         "required": false,
         "startup_policy": "ignore",
-        "versionRange": ">=0.0.1",
+        "versionRange": "\u003e=0.0.1",
         "description": "Has the page where a provider's key is typed.",
         "degraded_behavior": "A new key cannot be typed. Stored keys keep working."
       },
@@ -234,7 +238,7 @@
         "enabled": true,
         "required": false,
         "startup_policy": "ignore",
-        "versionRange": ">=0.0.1",
+        "versionRange": "\u003e=0.0.1",
         "description": "Signs in the person who runs this installation.",
         "degraded_behavior": "Looking at this computer works. What costs money waits, except in the packaged app or through the owner's Cloudflare Access."
       }
@@ -286,7 +290,7 @@
         "logical_id": "vrooli/compute-manager",
         "field": "hetzner-api-token",
         "label": "Hetzner: look, rent and end",
-        "description": "A second token with Read & Write permission in the same project. Used only after you allow renting.",
+        "description": "A second token with Read \u0026 Write permission in the same project. Used only after you allow renting.",
         "required": false,
         "obtain_url": "https://console.hetzner.cloud/"
       },

@@ -113,14 +113,6 @@ joins, so renting there is refused before the press. This comes from reading the
 computer was tried.
 **Needs:** a way for Bridge to keep its agent running in a container.
 
-### Joining can fail while Vrooli's own source is being edited
-
-Bridge sends a computer this checkout together with `vrooli` built from it, and checks over
-there that the two agree. Each file is sent as it was at the moment it was read, so changes
-elsewhere don't matter. Changes to what `vrooli` is built from (`cmd/vrooli`, `cli`,
-`internal`, `packages`, `go.mod`) do: Bridge sends again, three times, and then gives up.
-**Needs:** building and sending from one frozen copy of the checkout.
-
 ### Syncing requirements drops two fields
 
 A comprehensive Test Genie run writes `requirements/` again without `out_of_band` and

@@ -22,6 +22,7 @@ import (
 	"deployment-manager/internal/office"
 	domain "deployment-manager/internal/shops"
 	"deployment-manager/profiles"
+	"deployment-manager/releases"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/authn"
 	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
@@ -35,13 +36,19 @@ const privateID = "28a1dbfe-bf59-433e-bbca-180b0056ac06"
 
 type privateBuilder struct {
 	pipelineconnect.UnimplementedPipelineServiceHandler
-	runs  atomic.Int32
-	state atomic.Int32
+	runs     atomic.Int32
+	state    atomic.Int32
+	platform string
+	filename string
+	changed  atomic.Bool
 }
 
 func (p *privateBuilder) Run(_ context.Context, r *connect.Request[pipeline.PipelineRunRequest]) (*connect.Response[pipeline.PipelineRunResponse], error) {
 	c := r.Msg.GetConfig()
 	p.runs.Add(1)
+	if p.platform != "" && (len(c.GetPlatformTargets()) != 1 || c.PlatformTargets[0] != p.platform+"-amd64") {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("wrong private architecture"))
+	}
 	if c.GetScenarioName() != "notes" || c.GetPublish() || c.GetDeploy() != nil || c.GetSign() || c.GetDistribute() || c.GetLocationMode() != "staging" || c.GetIdempotencyKey() != "deployment-manager/private/request-1" || c.GetArtifactTrustMode() != "development-local" || c.GetDeploymentMode() != shared.DeploymentMode_DEPLOYMENT_MODE_BUNDLED || len(c.GetStages()) != 4 {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("invalid private job"))
 	}
@@ -49,18 +56,27 @@ func (p *privateBuilder) Run(_ context.Context, r *connect.Request[pipeline.Pipe
 }
 func (p *privateBuilder) Get(_ context.Context, r *connect.Request[pipeline.PipelineGetRequest]) (*connect.Response[pipeline.PipelineStatus], error) {
 	state := shared.StageStatus(p.state.Load())
+	target, file := p.platform+"-amd64", p.filename
+	if p.platform == "" {
+		target, file = "linux-amd64", "Notes.AppImage"
+	}
 	job := &pipeline.PipelineStatus{
 		PipelineId: r.Msg.PipelineId, ScenarioName: "notes", IdempotencyKey: proto.String("deployment-manager/private/request-1"),
-		Config:       &pipeline.PipelineConfig{PlatformTargets: []string{"linux-amd64"}, LocationMode: proto.String("staging"), ArtifactTrustMode: proto.String("development-local")},
+		Config:       &pipeline.PipelineConfig{PlatformTargets: []string{target}, LocationMode: proto.String("staging"), ArtifactTrustMode: proto.String("development-local")},
 		StageOrder:   []shared.StageName{shared.StageName_STAGE_NAME_BUNDLE, shared.StageName_STAGE_NAME_BUILD},
 		CurrentStage: shared.StageName_STAGE_NAME_BUILD.Enum(),
 		Stages:       map[string]*pipeline.StageResult{"bundle": {Status: shared.StageStatus_STAGE_STATUS_COMPLETED}, "build": {Status: state}},
-		Status:       state, FinalArtifacts: map[string]string{"linux-amd64": "/private/source/Notes.AppImage"},
+		Status:       state, FinalArtifacts: map[string]string{target: "/private/source/" + file},
 	}
 	if state == shared.StageStatus_STAGE_STATUS_FAILED {
 		job.Error = proto.String("no space left on /private/source")
 	}
-	return connect.NewResponse(job), nil
+	result := connect.NewResponse(job)
+	if p.changed.Load() {
+		result.Header().Set("X-Vrooli-Artifact-SHA256", strings.Repeat("a", 64))
+		result.Header().Set("X-Vrooli-Artifact-Bytes", "5")
+	}
+	return result, nil
 }
 
 func (p *privateBuilder) List(_ context.Context, _ *connect.Request[pipeline.PipelineListRequest]) (*connect.Response[pipeline.PipelineListResponse], error) {
@@ -95,13 +111,23 @@ func TestPrivateBuildRecoveryUsesExactOwnerKey(t *testing.T) {
 }
 
 func TestPrivateInstallerFlow(t *testing.T) {
+	for _, platform := range []string{"linux", "windows"} {
+		t.Run(platform, func(t *testing.T) { testPrivateInstallerFlow(t, platform) })
+	}
+}
+
+func testPrivateInstallerFlow(t *testing.T, platform string) {
 	const session = "in-process-test-session"
 	digest := strings.Repeat("d", 64)
-	p := &privateBuilder{}
+	path, filename := "linux", "Notes.AppImage"
+	if platform == "windows" {
+		path, filename = "website", "Notes Setup.exe"
+	}
+	p := &privateBuilder{platform: platform, filename: filename}
 	p.state.Store(int32(shared.StageStatus_STAGE_STATUS_RUNNING))
 	owner := http.NewServeMux()
 	owner.Handle(pipelineconnect.NewPipelineServiceHandler(p))
-	owner.HandleFunc("/api/v1/desktop/installers/"+privateID+"/linux-amd64/", func(w http.ResponseWriter, r *http.Request) {
+	owner.HandleFunc("/api/v1/desktop/installers/"+privateID+"/"+platform+"-amd64/", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" || r.Header.Get("X-Vrooli-Local-Session") != session || r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" {
 			w.WriteHeader(403)
 			return
@@ -138,6 +164,11 @@ func TestPrivateInstallerFlow(t *testing.T) {
 	ledger := domain.Ledger{DB: db}
 	auth := authn.Config{Providers: []authn.Provider{authn.NewPersonalLocalProviderWithSessionToken(session, authz.ReadCapability, authz.WriteCapability)}}
 	site := shops.Website{Auth: auth, Profiles: repo, Ledger: ledger}
+	if platform == "windows" {
+		site.DesktopTarget = func(context.Context, *profiles.Profile) (releases.DesktopCandidate, error) {
+			return releases.DesktopCandidate{Platform: platform, Format: "nsis", TargetID: "win-x64"}, nil
+		}
+	}
 	service := shops.Handler{Office: office.New(db, catalog), Ledger: ledger, Listings: listing.New(db), Catalog: catalog, Adapters: map[string]ramp.ShopAdapter{"website": site, "linux": site}}
 	router := mux.NewRouter()
 	service.RegisterRoutes(router)
@@ -159,8 +190,14 @@ func TestPrivateInstallerFlow(t *testing.T) {
 		}
 		return response.Body.String()
 	}
-	const request = `{"key":"request-1","app":"notes","profile":"first"}`
-	const read = "linux/installer?app=notes&profile=first"
+	request := `{"key":"request-1","app":"notes","profile":"first"}`
+	read := path + "/installer?app=notes&profile=first"
+	if platform == "windows" {
+		request = `{"key":"request-1","app":"notes","profile":"first","platform":"windows"}`
+		invoke(read, "", true, 409)
+		invoke("linux/installer?app=notes&profile=first&platform=windows", "", true, 409)
+		read += "&platform=windows"
+	}
 	if !strings.Contains(invoke(read, "", true, 200), `"state":"none"`) {
 		t.Fatal("no empty state")
 	}
@@ -173,7 +210,7 @@ func TestPrivateInstallerFlow(t *testing.T) {
 	if again := invoke("website/pack", request, true, 200); first != again {
 		t.Fatalf("non-idempotent\n%s\n%s", first, again)
 	}
-	if r := invoke("linux/pack", strings.Replace(request, "request-1", "request-2", 1), true, 200); !strings.Contains(r, "already in progress") || p.runs.Load() != 1 {
+	if r := invoke(path+"/pack", strings.Replace(request, "request-1", "request-2", 1), true, 200); !strings.Contains(r, "already in progress") || p.runs.Load() != 1 {
 		t.Fatal(r)
 	}
 	if r := invoke(read, "", true, 200); !strings.Contains(r, `"state":"running"`) || strings.Contains(r, "/private/") {
@@ -188,7 +225,7 @@ func TestPrivateInstallerFlow(t *testing.T) {
 		t.Fatal(r)
 	}
 	p.state.Store(int32(shared.StageStatus_STAGE_STATUS_COMPLETED))
-	if r := invoke(read, "", true, 200); !strings.Contains(r, "Notes.AppImage") || !strings.Contains(r, digest) || strings.Contains(r, "/private/") {
+	if r := invoke(read, "", true, 200); !strings.Contains(r, filename) || !strings.Contains(r, digest) || strings.Contains(r, "/private/") {
 		t.Fatal(r)
 	}
 	if r := invoke(read, "", false, 200); !strings.Contains(r, "restricted") || strings.Contains(r, digest) {
@@ -198,5 +235,16 @@ func TestPrivateInstallerFlow(t *testing.T) {
 	invoke(read+"&download="+privateID+"&sha256=stale", "", true, 409)
 	if r := invoke(read+"&download="+privateID+"&sha256="+digest, "", true, 200); r != "bytes" {
 		t.Fatal(r)
+	}
+	p.changed.Store(true)
+	if r := invoke(read, "", true, 200); !strings.Contains(r, `"state":"changed"`) {
+		t.Fatalf("replaced digest %s", r)
+	}
+	invoke(read+"&download="+privateID+"&sha256="+digest, "", true, 409)
+	if platform == "windows" {
+		invoke("website/installer?app=notes&profile=first&platform=linux", "", true, 409)
+		if r := invoke("website/pack", `{"key":"different-platform","app":"notes","profile":"first","platform":"linux"}`, true, 200); !strings.Contains(r, `"state":"refused"`) || p.runs.Load() != 1 {
+			t.Fatal("changed target reached builder", r)
+		}
 	}
 }

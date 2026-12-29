@@ -464,3 +464,21 @@ func TestHumanCheckFreshnessSurvivesRepreparationAndRenewal(t *testing.T) {
 		t.Fatalf("renewed observation rejected: %v", err)
 	}
 }
+
+func TestWindowsDeliveryCannotBeReportedByRelabellingLaunch(t *testing.T) {
+	db := testutil.OpenSQLite(t)
+	if _, err := db.Exec(internalreadiness.Schema()); err != nil {
+		t.Fatal(err)
+	}
+	repo := internalreadiness.NewSQLRepository(db, "sqlite")
+	handler := NewConnectHandler(nil, repo, nil).WithEvidenceAuthorization(func(context.Context) error { return nil })
+	request := &readinessv1.ReportEvidenceRequest{
+		Scenario: "example", ProfileId: "desktop", CandidateCommit: "source", ArtifactDigest: "manifest", Targets: []string{"win-x64"},
+		Channel: "stable", PolicyVersion: domain.ChecklistVersion, CriterionId: domain.DesktopDeliveryCriterion,
+		ProducerBinding: domain.DesktopDeliveryBinding, Status: "passed", ObservedAt: timestamppb.Now(),
+		EvidenceReference: "launch:success", CandidateId: "signed", DestinationRevisionId: "website", AuthorizationEpoch: 1,
+	}
+	if _, err := handler.ReportEvidence(t.Context(), connect.NewRequest(request)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatal("generic proof reached the Windows delivery ledger", err)
+	}
+}

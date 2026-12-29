@@ -13,6 +13,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/authn"
+	"github.com/vrooli/api-core/targetmodel"
 	pipeline "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline/pipelineconnect"
 	shared "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/shared"
@@ -43,6 +44,16 @@ type PrivateInstaller struct {
 	SHA256      string           `json:"sha256,omitempty"`
 }
 
+// MatchesDesktop checks a builder response against the OS and architecture
+// selected by this website request, including jobs recovered after a lost reply.
+func (b PrivateInstaller) MatchesDesktop(platform string) bool {
+	if b.Target == "" {
+		return b.State == "starting" || b.State == "unconfirmed" || b.State == "expired"
+	}
+	os, arch, err := targetmodel.ProjectDesktopPlatform(b.Target)
+	return err == nil && os == platform && arch == targetmodel.DesktopArchAMD64
+}
+
 var installerStates = map[shared.StageStatus]string{
 	shared.StageStatus_STAGE_STATUS_PENDING:   "queued",
 	shared.StageStatus_STAGE_STATUS_RUNNING:   "running",
@@ -68,7 +79,20 @@ func (c *DesktopPackagerClient) InspectInstaller(ctx context.Context, app, key, 
 		}
 		return PrivateInstaller{}, err
 	}
-	return installerFromPipeline(response.Msg, app, key, id)
+	return installerFromResponse(response, app, key, id)
+}
+
+// A lost start response can be recovered after packaging finishes. Keep
+// the same digest for a device report whichever lookup found the job.
+func installerFromResponse(response *connect.Response[pipeline.PipelineStatus], app, key, id string) (PrivateInstaller, error) {
+	out, err := installerFromPipeline(response.Msg, app, key, id)
+	if digest := response.Header().Get("X-Vrooli-Artifact-SHA256"); out.State == "completed" && installerHash.MatchString(digest) {
+		out.SHA256 = digest
+		if n, err := strconv.ParseInt(response.Header().Get("X-Vrooli-Artifact-Bytes"), 10, 64); err == nil && n > 0 {
+			out.Bytes = n
+		}
+	}
+	return out, err
 }
 
 // Recover a lost start reply without sending another build. A list entry
@@ -95,13 +119,13 @@ func findPrivateJob(ctx context.Context, client pipelineconnect.PipelineServiceC
 			return PrivateInstaller{}, err
 		}
 		if match.Msg.GetIdempotencyKey() == privateBuildKey(key) {
-			return installerFromPipeline(match.Msg, app, key, id)
+			return installerFromResponse(match, app, key, id)
 		}
 	}
 	return PrivateInstaller{State: "unconfirmed", StartedAt: &requested, Remedy: "No matching job appeared in recent builds. Check the builder’s history before starting again."}, nil
 }
 
-var linuxTarget = regexp.MustCompile(`^linux-(amd64|arm64)$`)
+var desktopTarget = regexp.MustCompile(`^(linux|win|windows|mac|macos)-(amd64|arm64)$`)
 var jobID = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$`)
 var serviceID = regexp.MustCompile(`^[a-z0-9][a-z0-9-:]{0,127}$`)
 var installerHash = regexp.MustCompile(`^[a-f0-9]{64}$`)
@@ -109,8 +133,8 @@ var installerHash = regexp.MustCompile(`^[a-f0-9]{64}$`)
 func installerFromPipeline(s *pipeline.PipelineStatus, app, key, id string) (PrivateInstaller, error) {
 	c := s.GetConfig()
 	targets := c.GetPlatformTargets()
-	if !jobID.MatchString(id) || s.GetPipelineId() != id || s.GetScenarioName() != app || s.GetIdempotencyKey() != privateBuildKey(key) ||
-		len(targets) != 1 || !linuxTarget.MatchString(targets[0]) || c.GetLocationMode() != "staging" || c.GetArtifactTrustMode() != "development-local" ||
+	if c.GetScenarioName() != "" && c.GetScenarioName() != app || !jobID.MatchString(id) || s.GetPipelineId() != id || s.GetScenarioName() != app || s.GetIdempotencyKey() != privateBuildKey(key) ||
+		len(targets) != 1 || !desktopTarget.MatchString(targets[0]) || c.GetLocationMode() != "staging" || c.GetArtifactTrustMode() != "development-local" ||
 		c.GetPublish() || c.GetDeploy() != nil || c.GetDistribute() || c.GetSign() {
 		return PrivateInstaller{}, errors.New("private installer job does not match this request")
 	}
@@ -142,10 +166,11 @@ func installerFromPipeline(s *pipeline.PipelineStatus, app, key, id string) (Pri
 		out.Issue, out.Remedy = installerIssue(s.GetCurrentStage(), s.GetError())
 	}
 	if out.State == "completed" {
-		path := s.GetFinalArtifacts()[out.Target]
-		if filepath.Ext(path) != ".AppImage" || s.GetStages()["build"].GetStatus() != shared.StageStatus_STAGE_STATUS_COMPLETED {
+		path := strings.ReplaceAll(s.GetFinalArtifacts()[out.Target], "\\", "/")
+		ext := map[string]string{"linux": ".AppImage", "win": ".exe", "windows": ".exe", "mac": ".dmg", "macos": ".dmg"}[strings.Split(out.Target, "-")[0]]
+		if len(s.GetFinalArtifacts()) != 1 || strings.ContainsAny(path, "\r\n") || filepath.Ext(path) != ext || s.GetStages()["build"].GetStatus() != shared.StageStatus_STAGE_STATUS_COMPLETED {
 			out.State = "expired"
-			out.Remedy = "No AppImage was recorded. Check the Linux packaging target before building again."
+			out.Remedy = "No matching installer was recorded. Check the packaging target before building again."
 		} else {
 			out.File = filepath.Base(path)
 			for _, check := range s.GetStages()["preflight"].GetDetails().GetPreflight().GetReady().GetDetails() {
@@ -191,7 +216,7 @@ func installerIssue(stage shared.StageName, detail string) (string, string) {
 	case strings.Contains(text, "timeout") || strings.Contains(text, "deadline exceeded"):
 		return "timeout", "A build step timed out. Check builder capacity and the stage log before retrying."
 	case stage == shared.StageName_STAGE_NAME_RESOLVE_DEPLOYMENT:
-		return "dependencies", "Check the Linux dependency plan and any required bundled resources."
+		return "dependencies", "Check the dependency plan and any required bundled resources."
 	case stage == shared.StageName_STAGE_NAME_BUNDLE:
 		return "bundle", "Check the app’s built UI and the services in its bundle manifest."
 	case stage == shared.StageName_STAGE_NAME_PREFLIGHT:
@@ -199,14 +224,14 @@ func installerIssue(stage shared.StageName, detail string) (string, string) {
 	case stage == shared.StageName_STAGE_NAME_GENERATE:
 		return "wrapper", "Check the app metadata and desktop template on the builder."
 	default:
-		return "packaging", "Check the build log and Linux packaging tools before retrying."
+		return "packaging", "Check the build log and packaging tools before retrying."
 	}
 }
 
 // Forward exactly the verified caller's proof to one discovered loopback
 // procedure. A completed build remains visible without download permission.
 func (c *DesktopPackagerClient) InstallerFile(r *http.Request, auth authn.Config, b *PrivateInstaller, download bool) (*http.Response, error) {
-	if b.State != "completed" || b.File == "" || !jobID.MatchString(b.ID) || !linuxTarget.MatchString(b.Target) {
+	if b.State != "completed" || b.File == "" || !jobID.MatchString(b.ID) || !desktopTarget.MatchString(b.Target) {
 		return nil, errors.New("installer unavailable")
 	}
 	operation := "inspect"
@@ -233,6 +258,10 @@ func (c *DesktopPackagerClient) InstallerFile(r *http.Request, auth authn.Config
 	case http.StatusOK:
 		hash := resp.Header.Get("X-Vrooli-Artifact-SHA256")
 		size, err := strconv.ParseInt(resp.Header.Get("X-Vrooli-Artifact-Bytes"), 10, 64)
+		if (b.SHA256 != "" && hash != b.SHA256) || (b.Bytes > 0 && b.Bytes != size) {
+			b.State, b.Remedy = "changed", "The file differs from the completed build. Make a fresh copy."
+			break
+		}
 		if err == nil && size > 0 && (!download || resp.ContentLength == size) && installerHash.MatchString(hash) {
 			b.SHA256, b.Bytes = hash, size
 			return resp, nil
@@ -246,5 +275,6 @@ func (c *DesktopPackagerClient) InstallerFile(r *http.Request, auth authn.Config
 }
 
 func (b *PrivateInstaller) restricted() {
+	b.SHA256, b.Bytes = "", 0
 	b.State, b.Remedy = "restricted", "The build finished. Open this page in a local session with desktop builder read access to verify and download it."
 }

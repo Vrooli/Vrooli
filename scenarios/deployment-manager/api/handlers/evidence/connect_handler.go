@@ -2,6 +2,7 @@ package evidencehandler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -20,10 +21,17 @@ type ConnectHandler struct {
 	authorize  func(context.Context) error
 	readAuth   func(context.Context) error
 	targetAuth func(context.Context, *commonv1.EvidenceTarget) error
+	coverage   func(context.Context, string, string, []*commonv1.TargetVerdict) (string, error)
 }
 
 func NewConnectHandler(repo internalEvidence.Repository) *ConnectHandler {
 	return &ConnectHandler{repo: repo}
+}
+
+// WithCoverage provides the profile-owned target set for a readiness query.
+func (h *ConnectHandler) WithCoverage(assess func(context.Context, string, string, []*commonv1.TargetVerdict) (string, error)) *ConnectHandler {
+	h.coverage = assess
+	return h
 }
 
 // WithAuthorization installs the verified producer boundary for evidence
@@ -66,6 +74,9 @@ func (h *ConnectHandler) ReportTargetVerdict(ctx context.Context, req *connect.R
 		}
 	}
 	if err := h.repo.Save(ctx, req.Msg.ProfileId, req.Msg.GitCommitHash, req.Msg.Verdict); err != nil {
+		if errors.Is(err, internalEvidence.ErrRunConflict) {
+			return nil, connect.NewError(connect.CodeAlreadyExists, err)
+		}
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&evidencev1.ReportTargetVerdictResponse{Verdict: req.Msg.Verdict}), nil
@@ -104,7 +115,14 @@ func (h *ConnectHandler) GetEvidenceReview(ctx context.Context, req *connect.Req
 	}
 
 	review := &evidencev1.EvidenceReview{ProfileId: req.Msg.ProfileId, GitCommitHash: req.Msg.GitCommitHash, Verdicts: verdicts}
-	review.Reason = evidenceIssue(review)
+	if h.coverage != nil {
+		review.Reason, err = h.coverage(ctx, review.ProfileId, review.GitCommitHash, verdicts)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+	} else {
+		review.Reason = evidenceIssue(review)
+	}
 	review.Ready = review.Reason == ""
 	return connect.NewResponse(review), nil
 }
@@ -118,6 +136,9 @@ func evidenceIssue(review *evidencev1.EvidenceReview) string {
 	for _, verdict := range verdicts {
 		if verdict == nil || verdict.Target == nil {
 			return "target_evidence_invalid"
+		}
+		if verdict.GetTarget().GetRamp() == internalEvidence.DesktopRamp {
+			return "candidate_lookup_unavailable"
 		}
 		// Bridge job IDs identify an execution attempt, not a distinct target.
 		// Exclude them so a second passing attempt cannot make one target look

@@ -1,3 +1,4 @@
+import { matchesQualification, matchesPackage } from "./qualificationIdentity";
 import type {
   ReleaseCapabilityDeclaration,
   ReleaseDestinationRevision,
@@ -42,6 +43,7 @@ export const terminalReceipt = (receipt?: CandidateQualificationReceipt) =>
     ].includes(receipt.state),
   );
 export interface WebsiteBuild {
+  sourceCommit?: string;
   app: string;
   profile_id: string;
   destination_revision: ReleaseDestinationRevision;
@@ -62,6 +64,7 @@ export function useCandidatePreparation(props: Preparation) {
       profileId,
       website?.destination_revision.destination_revision_id,
       website?.authorization_epoch,
+      ...(website?.sourceCommit ? [website.sourceCommit] : []),
     ]);
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -96,6 +99,7 @@ export function useCandidatePreparation(props: Preparation) {
   );
   const [sourceCommit, setSourceCommit] = useState(
     result?.candidate?.candidate.source_revision ??
+      website?.sourceCommit ??
       release?.candidate?.source_revision ??
       release?.git_commit_hash ??
       "",
@@ -203,24 +207,23 @@ export function useCandidatePreparation(props: Preparation) {
     release?.authorization_epoch ??
     release?.review_binding?.authorization_epoch ??
     0;
-  const targets = website
-    ? [
-        {
-          id: "linux-x64",
-          platform: "linux",
-          os: "linux",
-          architecture: "x64",
-          format: "appimage",
-        },
-      ]
-    : (candidate?.artifacts?.map((artifact) => artifact.target) ?? []);
-  const supportedTarget =
-    targets.length === 1 &&
-    targets[0]?.id === "linux-x64" &&
-    targets[0]?.platform === "linux" &&
-    targets[0]?.os === "linux" &&
-    targets[0]?.architecture === "x64" &&
-    targets[0]?.format === "appimage";
+  // The source bundle runs on the build service. Its platform does not
+  // determine the installer requested by this destination.
+  const target = context.data?.target;
+  const targets = target ? [target] : [];
+  const previous = candidate?.artifacts?.[0]?.target;
+  const supportedTarget = Boolean(
+    target &&
+    context.data?.signer_ref &&
+    (target.format === "appimage" || target.format === "nsis") &&
+    (website ||
+      (candidate?.artifacts?.length === 1 &&
+        previous?.id === target.id &&
+        previous.os === target.os &&
+        previous.platform === target.platform &&
+        previous.architecture === target.architecture &&
+        previous.format === target.format)),
+  );
   const capabilityDeclaration =
     website?.owners ?? candidate?.capability_declaration;
   const currentProfile =
@@ -229,15 +232,9 @@ export function useCandidatePreparation(props: Preparation) {
       context.data?.profile_version === website.authorization_epoch);
   const buildSource = useMutation({
     mutationFn: async () => {
-      if (
-        !context.data?.scenario ||
-        !sourceCommit ||
-        !supportedTarget ||
-        targets[0]?.platform !== "linux" ||
-        targets[0]?.architecture !== "x64"
-      ) {
+      if (!context.data?.scenario || !sourceCommit || !supportedTarget) {
         throw new Error(
-          "An exact source commit, current DM scenario, and supported linux-x64 target are required to ask S2C to build a pinned source release",
+          "Select an exact source commit and an installer target from the current deployment profile.",
         );
       }
       const built = await buildCloudCandidateRelease(
@@ -272,7 +269,7 @@ export function useCandidatePreparation(props: Preparation) {
     mutationFn: async () => {
       if (
         !currentProfile ||
-        !context.data ||
+        !context.data?.signer_ref ||
         !destination ||
         !destinationRevisionId ||
         !authorizationEpoch ||
@@ -280,7 +277,7 @@ export function useCandidatePreparation(props: Preparation) {
         !capabilityDeclaration
       ) {
         throw new Error(
-          "The current profile, finalized candidate, immutable destination revision, epoch, persisted capability declaration, and single supported linux-x64 AppImage target are required",
+          "Confirm the current profile, destination, authorization, support owners and installer target.",
         );
       }
       if (!confirmedDestination)
@@ -296,7 +293,13 @@ export function useCandidatePreparation(props: Preparation) {
         profileId,
         candidateCommit: sourceCommit,
         profileRevision: context.data.profile_revision,
-        expectedLinuxSignerRef: context.data.linux_signer_ref,
+        ...(target?.format === "tar.gz"
+          ? {
+              expectedLinuxSignerRef:
+                context.data.linux_signer_ref || context.data.signer_ref,
+            }
+          : { expectedSignerRef: context.data.signer_ref }),
+        installationScopes: context.data.installation_scopes,
         policyDigest: context.data.policy_digest,
         capabilityDeclaration,
         targets,
@@ -317,7 +320,11 @@ export function useCandidatePreparation(props: Preparation) {
         );
       return created;
     },
-    onSuccess: setResult,
+    onSuccess: (created) => {
+      // A new build must get its own Test Genie receipt even at the same commit.
+      resetCandidate();
+      setResult(created);
+    },
   });
   const qualification = useMutation({
     mutationFn: async () => {
@@ -344,17 +351,60 @@ export function useCandidatePreparation(props: Preparation) {
     },
   });
   const receiptQuery = useQuery({
-    queryKey: ["lpbs-candidate-qualification", receiptId],
+    queryKey: [
+      "lpbs-candidate-qualification",
+      receiptId,
+      result?.candidate?.candidate_id,
+      context.data?.profile_revision,
+      context.data?.policy_digest,
+      target?.id,
+      sourceDigest,
+      destinationRevisionId,
+      authorizationEpoch,
+    ],
     queryFn: async () => {
       const record = await getCandidateQualification(receiptId);
       if (!record.receipt?.state || record.receipt.receipt_id !== receiptId)
         throw new Error(
           "The returned check doesn’t match this Test Genie receipt.",
         );
+      const built = result?.candidate;
+      const profile = context.data;
+      if (
+        record.receipt.state === "RECEIPT_STATE_SUCCEEDED" &&
+        (!profile ||
+          !built ||
+          !destination ||
+          !destinationRevisionId ||
+          built.candidate.profile_revision !== profile.profile_revision ||
+          built.candidate.policy_digest !== profile.policy_digest ||
+          !matchesQualification(record.receipt, {
+            scenario: profile.scenario,
+            profile_id: profileId,
+            candidate_commit: sourceCommit,
+            candidate_id: built.candidate_id,
+            artifact_manifest_digest: built.artifact_manifest_digest,
+            destination_revision_id: destinationRevisionId,
+            authorization_epoch: authorizationEpoch,
+            channel: destination.channel,
+            targets,
+            policy_version: profile.policy_version,
+            source_release_digest: sourceDigest,
+          }) ||
+          !matchesPackage(
+            record.receipt,
+            built.candidate,
+            profile.signer_ref,
+            profile.installation_scopes,
+          ))
+      )
+        throw new Error(
+          "This receipt belongs to another package or a previous profile. Check the selected build.",
+        );
       return record;
     },
     retry: false,
-    enabled: Boolean(receiptId),
+    enabled: Boolean(receiptId && context.data),
     refetchInterval: (query) =>
       query.state.error || terminalReceipt(query.state.data?.receipt)
         ? false

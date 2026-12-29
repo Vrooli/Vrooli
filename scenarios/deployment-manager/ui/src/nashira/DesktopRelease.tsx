@@ -1,4 +1,4 @@
-import { needsLinuxSigner } from "./failureAdvice";
+import { needsLinuxSigner, needsWindowsSigner } from "./failureAdvice";
 import { lazy, Suspense, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { getCandidatePreparationContext } from "../lib/api";
@@ -29,9 +29,13 @@ type Destination = {
 
 export function DesktopRelease({
   app,
+  sourceCommit,
   cfg,
+  targetID,
 }: {
+  targetID?: string;
   app: string;
+  sourceCommit?: string;
   cfg: LPBSReleaseConfig;
 }) {
   const [opened, setOpened] = useState(false);
@@ -52,8 +56,11 @@ export function DesktopRelease({
     ctx.scenario === app &&
     ctx.profile_id === profile &&
     ctx.profile_version > 0 &&
-    ctx.linux_signer_ref;
-  const needsKey = needsLinuxSigner(context.error);
+    ctx.target &&
+    (!targetID || ctx.target.id === targetID) &&
+    ctx.signer_ref;
+  const windowsSigner = needsWindowsSigner(context.error);
+  const needsKey = needsLinuxSigner(context.error) || windowsSigner;
   const site = useMutation({
     retry: false,
     mutationFn: async () => {
@@ -86,6 +93,7 @@ export function DesktopRelease({
       const team = owner.trim();
       return {
         app,
+        sourceCommit,
         profile_id: profile,
         authorization_epoch: ctx.profile_version,
         destination_revision: {
@@ -124,15 +132,15 @@ export function DesktopRelease({
   return (
     <div className="desktop-release">
       {context.isPending ? (
-        <p role="status">
-          Checking Linux signing and the current release policy…
-        </p>
+        <p role="status">Checking the signing identity and release policy…</p>
       ) : !ready ? (
         <>
           <p role="alert">
-            {needsKey
-              ? "Set up a managed Linux GPG key for this profile, then return here."
-              : "Couldn’t confirm the current profile and release policy. Check your access and connection, then retry."}
+            {windowsSigner
+              ? "Select the Windows certificate store identity and timestamp server for this profile, then return here."
+              : needsKey
+                ? "Set up a managed Linux GPG key for this profile, then return here."
+                : "Couldn’t confirm the current profile and release policy. Check your access and connection, then retry."}
           </p>
           <div className="desktop-controls">
             {needsKey && (
@@ -145,7 +153,11 @@ export function DesktopRelease({
                     scenario: app,
                   }).toString()
                 }
-                label="Set up Linux signing"
+                label={
+                  windowsSigner
+                    ? "Set up Windows signing"
+                    : "Set up Linux signing"
+                }
               />
             )}
             <button

@@ -1,5 +1,4 @@
 import { failureAdvice, needsLinuxSigner } from "./failureAdvice";
-import { usePreset } from "./usePreset";
 import { LatestCommit } from "./LatestCommit";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -22,16 +21,13 @@ import {
 import { OwnerLink } from "./CloudOwner";
 import { Retry, Waiting } from "./feedback";
 
-export function CloudPrepare(props: CloudProps) {
+export function CloudPrepare(props: CloudProps & { expanded?: boolean }) {
   switch (cloudBuildKind(props)) {
-    case "switch-profile":
-      return <StagingProfile {...props} />;
     case "unavailable":
       return (
         <p>
-          Signed builds are available for Web Console staging and Landing Page
-          Business Suite production. You can still inspect this server and its
-          deployment history.
+          This server is available for inspection only. Open Website to manage
+          the landing page or prepare an app release from Deploy.
         </p>
       );
     default:
@@ -39,43 +35,12 @@ export function CloudPrepare(props: CloudProps) {
   }
 }
 
-function StagingProfile({ profile, target }: CloudProps) {
-  const [, navigate] = useSearchParams();
-  const setup = usePreset(profile.scenario, "Web Console staging");
-  const open = () =>
-    setup.mutate("web-console/staging", {
-      onSuccess: (saved) =>
-        navigate({
-          page: "cloud",
-          app: saved.scenario,
-          profile: saved.id,
-          environment: "staging",
-          ...(target ? { deployment: target.deployment_id } : {}),
-        }),
-    });
-  return (
-    <section className="cc-stack cc-prepare">
-      <h3>Use the staging profile</h3>
-      <p>
-        Signed updates need a new review under Web Console staging. Opening it
-        keeps this deployment selected and won’t order a server.
-      </p>
-      {setup.error ? (
-        <Retry title="Couldn’t open staging" error={setup.error} retry={open} />
-      ) : setup.isPending ? (
-        <Waiting since={setup.submittedAt}>Opening staging…</Waiting>
-      ) : (
-        <div>
-          <button className="b" onClick={open}>
-            Open staging profile
-          </button>
-        </div>
-      )}
-    </section>
-  );
-}
-
-function SignedBuild({ profile, environment, target }: CloudProps) {
+function SignedBuild({
+  profile,
+  environment,
+  target,
+  expanded,
+}: CloudProps & { expanded?: boolean }) {
   const [params, navigate] = useSearchParams();
   const key = preparationKey({ profile, environment, target });
   const [saved, setSaved] = useState(() => readDraft(key));
@@ -85,7 +50,7 @@ function SignedBuild({ profile, environment, target }: CloudProps) {
   const [contact, setContact] = useState("");
   const [region, setRegion] = useState(saved?.region ?? "nbg1");
   const [phase, setPhase] = useState("");
-  const [opened, setOpened] = useState(!!saved);
+  const [opened, setOpened] = useState(!!saved || !!expanded);
   const selection = candidatePreparationLinkFromSearchParams(params);
   const revision = params.get("cloud_revision");
   const preparedVersion = params.get("cloud_version");

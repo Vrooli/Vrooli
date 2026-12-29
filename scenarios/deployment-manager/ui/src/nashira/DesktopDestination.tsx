@@ -36,7 +36,17 @@ function website(raw: string, origin: boolean) {
   }
 }
 
-function ReleaseSteps({ app, cfg }: { app: string; cfg: LPBSReleaseConfig }) {
+function ReleaseSteps({
+  app,
+  cfg,
+  sourceCommit,
+  targetID,
+}: {
+  targetID?: string;
+  app: string;
+  sourceCommit?: string;
+  cfg: LPBSReleaseConfig;
+}) {
   const history = useQuery({
     queryKey: ["releases", cfg.profile_id],
     queryFn: () =>
@@ -55,7 +65,7 @@ function ReleaseSteps({ app, cfg }: { app: string; cfg: LPBSReleaseConfig }) {
   return (
     <>
       <p>
-        A release needs an exact source revision, a signed Linux file, a shopper
+        A release needs an exact source revision, a signed installer, a shopper
         check and separate approval.
       </p>
       {history.isError && (
@@ -69,7 +79,14 @@ function ReleaseSteps({ app, cfg }: { app: string; cfg: LPBSReleaseConfig }) {
       {history.isPending && <p role="status">Checking previous releases…</p>}
       <div className="desktop-controls">
         <DesktopRelease
-          key={JSON.stringify([app, cfg.profile_id, cfg.updated_at])}
+          key={JSON.stringify([
+            app,
+            cfg.profile_id,
+            cfg.updated_at,
+            sourceCommit,
+          ])}
+          sourceCommit={sourceCommit}
+          targetID={targetID}
           app={app}
           cfg={cfg}
         />
@@ -88,29 +105,49 @@ function ReleaseSteps({ app, cfg }: { app: string; cfg: LPBSReleaseConfig }) {
 
 export function DesktopDestination({
   app,
+  sourceCommit,
   profile,
   candidate,
+  platform = candidate?.platform ?? "linux",
 }: {
+  platform?: string;
   app: string;
+  sourceCommit?: string;
   profile: string;
   candidate?: Shop["desktop_candidate"];
 }) {
-  if (candidate?.format !== "appimage" || candidate.blocker)
+  const windows = platform === "windows";
+  if (
+    candidate?.format !== (windows ? "nsis" : "appimage") ||
+    candidate?.blocker ||
+    (windows && !candidate?.target_id)
+  )
     return (
       <p className="installer-availability">
-        <strong>Private Linux builds only.</strong>{" "}
+        <strong>Private {windows ? "Windows" : "Linux"} builds only.</strong>{" "}
         {candidate?.blocker ||
           "Signed desktop release support hasn’t been confirmed for this profile."}
       </p>
     );
-  return <WebsiteConfiguration app={app} profile={profile} />;
+  return (
+    <WebsiteConfiguration
+      targetID={candidate.target_id}
+      sourceCommit={sourceCommit}
+      app={app}
+      profile={profile}
+    />
+  );
 }
 
 function WebsiteConfiguration({
   app,
+  sourceCommit,
   profile,
+  targetID,
 }: {
+  targetID?: string;
   app: string;
+  sourceCommit?: string;
   profile: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -216,7 +253,14 @@ function WebsiteConfiguration({
             {cfg.lpbs_domain} · {cfg.lpbs_remote_profile} · {cfg.lpbs_app_key} ·{" "}
             {cfg.default_channel || "stable"}
           </p>
-          {open && <ReleaseSteps app={app} cfg={cfg} />}
+          {open && (
+            <ReleaseSteps
+              sourceCommit={sourceCommit}
+              targetID={targetID}
+              app={app}
+              cfg={cfg}
+            />
+          )}
         </>
       ) : (
         <form onSubmit={submit}>

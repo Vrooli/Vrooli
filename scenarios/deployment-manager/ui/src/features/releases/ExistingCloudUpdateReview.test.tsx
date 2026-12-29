@@ -84,7 +84,7 @@ describe("ExistingCloudUpdateReview", () => {
     expect(screen.getByRole("button", { name: "Prepare exact preview" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Prepare exact preview" }));
     await waitFor(() => expect(readinessApi.prepareReview).toHaveBeenCalled());
-    expect(await screen.findByText("sha256:plan")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("sha256:plan")).toBeInTheDocument());
     expect(screen.getByText("sha256:previous-release")).toBeInTheDocument();
     expect(screen.getByText("sha256:previous-bundle")).toBeInTheDocument();
     expect(screen.getAllByText(sourceDigest)).toHaveLength(2);
@@ -117,7 +117,7 @@ describe("ExistingCloudUpdateReview", () => {
     expect(screen.getByRole("button", { name: /Hold to authorize/ })).toBeDisabled();
     incomplete.unmount();
     renderWithProviders(<ExistingCloudUpdateReview release={release} />, { initialEntries: [`/releases/r-1?${deepLink.toString()}`] });
-    expect(await screen.findByText("sha256:plan")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("sha256:plan")).toBeInTheDocument());
     expect(readinessApi.getReview).toHaveBeenCalledWith("review-1");
     expect(startRelease).not.toHaveBeenCalled();
     vi.mocked(startRelease).mockResolvedValue({ operation_id: "operation-cloud-1" } as never);

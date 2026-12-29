@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -63,6 +64,8 @@ type pluginOperation struct {
 	Coordinate string `json:"coordinate,omitempty"`
 	Expected   int    `json:"expected_version,omitempty"`
 }
+
+var errPluginUnavailable = errors.New("plugin builder unavailable")
 
 var pluginBlocker = regexp.MustCompile("^PLG-[A-Z0-9-]{1,64}$")
 
@@ -127,7 +130,7 @@ func (h *Handler) pluginSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	report, err := a.preparePlugin(r.Context(), authn.SignedInBearer(r.Header), *p, q)
 	if err != nil {
-		shared.JSONError(w, "Couldn’t confirm the package with Scenario to Plugin. Check the connection and refresh before retrying.", 502)
+		pluginPreparationError(w, err)
 		return
 	}
 	report.ProfileVersion = p.Version
@@ -147,6 +150,15 @@ func (h *Handler) pluginSetup(w http.ResponseWriter, r *http.Request) {
 	shared.JSONOK(w, report)
 }
 
+func pluginPreparationError(w http.ResponseWriter, err error) {
+	var transport net.Error
+	if errors.Is(err, errPluginUnavailable) || errors.As(err, &transport) {
+		shared.JSONError(w, "Scenario to Plugin is unavailable. Reconnect the builder and refresh to check the latest package.", http.StatusServiceUnavailable)
+		return
+	}
+	shared.JSONError(w, "Couldn’t confirm the package with Scenario to Plugin. Check the connection and refresh before retrying.", 502)
+}
+
 func (r pluginPreparation) linkedTo(p profiles.Profile) bool {
 	current, linked := configOf(p, "dir")
 	return linked && r.Candidate != nil && r.Candidate.destination(r.Coordinate) == current
@@ -156,7 +168,7 @@ func (a Destination) preparePlugin(ctx context.Context, session string, p profil
 	var result pluginPreparation
 	api, err := a.ownerAPI(ctx, "scenario-to-plugin", session)
 	if err != nil {
-		return result, err
+		return result, errors.Join(errPluginUnavailable, err)
 	}
 	var body []byte
 	method := http.MethodGet

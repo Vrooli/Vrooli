@@ -367,6 +367,14 @@ func TestPortfolioProjectsExactProfilesWithoutReturningListingOrActions(t *testi
 	}
 	for id, want := range map[string]string{"one": "none", "two": "open"} {
 		row := rows[id]
+		mac := slices.IndexFunc(row.Shops, func(v shops.View) bool { return v.ID == "mac" })
+		if mac < 0 || row.Shops[mac].MacAppStore == nil || row.Shops[mac].StoreReview != nil {
+			t.Errorf("%s did not distinguish the Mac App Store from direct downloads", id)
+		}
+		play := slices.IndexFunc(row.Shops, func(v shops.View) bool { return v.ID == "play" })
+		if play < 0 || row.Shops[play].StoreSetup == nil || row.Shops[play].StoreSetup.Account != "Google Play Console" {
+			t.Errorf("%s lost Google Play account requirements in the portfolio", id)
+		}
 		i := slices.IndexFunc(row.Shops, func(v shops.View) bool { return v.ID == "website" })
 		if row.App != "clock" || i < 0 || row.Shops[i].State != want {
 			t.Errorf("%s expected website %s, got %.500s", id, want, body)

@@ -24,6 +24,7 @@ const structText = (fields: Record<string, unknown>, key: string) => {
 export function LPBSCandidatePreparation(props: Preparation) {
   const state = useCandidatePreparation(props);
   if (!state?.destination) return null;
+  const packageInspection = state.context.data?.target?.format === "nsis";
   const {
     website,
     profileId,
@@ -74,8 +75,8 @@ export function LPBSCandidatePreparation(props: Preparation) {
       <h2>Build and check a signed candidate</h2>
       <p>
         {website
-          ? "Enter the full 40-character commit to find a clean Linux build. Signing and checking this file will keep it private."
-          : "Start from this release’s destination. Check a new Linux AppImage before reviewing it for release."}
+          ? "Enter the full 40-character commit to find the exact source. Signing and checking the installer will keep it private."
+          : "Check a new installer against this release’s saved destination and signing profile."}
       </p>
       {context.isLoading && (
         <Waiting>Reading the profile, signing identity and policy…</Waiting>
@@ -92,9 +93,10 @@ export function LPBSCandidatePreparation(props: Preparation) {
           The profile changed. Recheck the website before building.
         </p>
       )}
-      {!supportedTarget && (
+      {!supportedTarget && context.data && (
         <p role="alert">
-          This check needs a candidate with one Linux x64 AppImage.
+          Choose a profile that matches the installer and signing identity for
+          this release.
         </p>
       )}
       {!capabilityDeclaration && (
@@ -118,7 +120,12 @@ export function LPBSCandidatePreparation(props: Preparation) {
               String(context.data.policy_version) +
                 " · " +
                 context.data.policy_digest,
-            "Signing identity": context.data?.linux_signer_ref,
+            Installer:
+              context.data?.target &&
+              [context.data.target.id, context.data.target.format].join(" · "),
+            "Required installations":
+              context.data?.installation_scopes?.join(", "),
+            "Signing identity": context.data?.signer_ref,
           }}
         />
       </details>
@@ -263,7 +270,9 @@ export function LPBSCandidatePreparation(props: Preparation) {
           >
             {receiptId
               ? "Reattach Test Genie qualification"
-              : "Run Test Genie customer journey qualification"}
+              : packageInspection
+                ? "Check Windows package"
+                : "Run Test Genie customer journey qualification"}
           </button>
           {qualification.isPending && (
             <Waiting>Connecting to Test Genie…</Waiting>
@@ -285,16 +294,28 @@ export function LPBSCandidatePreparation(props: Preparation) {
                 />
               ) : (
                 !terminalReceipt(receipt) && (
-                  <Waiting>Checking the customer journey…</Waiting>
+                  <Waiting>
+                    {packageInspection
+                      ? "Checking the Windows package…"
+                      : "Checking the customer journey…"}
+                  </Waiting>
                 )
               )}
               {receipt && !receiptQuery.error && (
                 <>
                   <p role="status">
-                    Journey qualification · {words(receipt.state)} · revision{" "}
-                    {receipt.revision}
+                    {packageInspection
+                      ? "Windows package inspection"
+                      : "Journey qualification"}{" "}
+                    · {words(receipt.state)} · revision {receipt.revision}
                   </p>
                   <p>{receipt.detail}</p>
+                  {packageInspection && (
+                    <p>
+                      Installation, offline use and recovery require separate
+                      Windows checks.
+                    </p>
+                  )}
                 </>
               )}
             </div>

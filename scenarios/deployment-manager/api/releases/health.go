@@ -73,7 +73,7 @@ func assessHealth(release *Release, now time.Time, cloud *cloudPublication) Rele
 	if len(release.Platforms) > 0 {
 		health.assessPublication(release)
 	}
-	if len(release.ClientUpdateReceipts) > 0 {
+	if len(release.ClientUpdateReceipts) > 0 || release.Status == StatusPublished && windowsRelease(release) {
 		health.assessUpdates(release)
 	} else if len(release.VerificationEvidence) > 0 {
 		health.assessEvidence(release)
@@ -136,10 +136,10 @@ func (health *ReleaseHealth) assessPublication(release *Release) {
 }
 
 func (health *ReleaseHealth) assessUpdates(release *Release) {
-	health.ClientUpdatesHealthy = true
+	health.ClientUpdatesHealthy = len(release.Platforms) > 0
 	seenTargets := make(map[string]bool, len(release.ClientUpdateReceipts))
 	for _, receipt := range release.ClientUpdateReceipts {
-		if !receipt.TrustedUpdate() || !matchesReleaseUpdate(release, receipt) {
+		if !receipt.TrustedUpdate() || receipt.ObservedAt.After(health.ObservedAt) || !matchesReleaseUpdate(release, receipt) {
 			continue
 		}
 		seenTargets[receipt.TargetID] = true
@@ -194,8 +194,12 @@ func (health *ReleaseHealth) assessRecovery(release *Release) {
 }
 
 func (health *ReleaseHealth) summarizePublication(release *Release) {
-	if health.Status == "unknown" && health.PublicationVerified && (len(release.VerificationEvidence) == 0 || health.ClientUpdatesHealthy) {
-		health.Status = "healthy"
+	if health.Status == "unknown" && health.PublicationVerified {
+		if health.ClientUpdatesHealthy {
+			health.Status = "healthy"
+		} else {
+			health.Status = "attention"
+		}
 	}
 	if !health.PublicationVerified && release.Status == StatusPublished {
 		health.Alerts = append(health.Alerts, ReleaseAlert{Code: "missing_publication_receipt", Severity: "high", Target: release.ID, Message: "The release is marked published without complete target evidence.", NextAction: "Do not promote another cohort until public objects are independently verified."})
@@ -231,7 +235,10 @@ func matchesReleaseUpdate(release *Release, receipt ClientUpdateReceipt) bool {
 		if !publication.TrustedPublication() || !matchesReleasePublication(release, publication) || publication.TargetID != receipt.TargetID {
 			continue
 		}
-		return equivalentDigest(publication.ArtifactDigest, receipt.SuccessorDigest)
+		if windowsTarget(receipt.TargetID) {
+			return matchesWindowsUpdate(release, receipt, publication)
+		}
+		return receipt.Windows == nil && equivalentDigest(publication.ArtifactDigest, receipt.SuccessorDigest)
 	}
 	return false
 }

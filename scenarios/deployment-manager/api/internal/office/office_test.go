@@ -156,3 +156,29 @@ func TestReleaseQuestionsMatchAppStoreNoticeAcrossActivationAndDeadline(t *testi
 	draft.Facts["apple_2027_location"] = ramp.ListingFact{Source: "operator", Value: "No"}
 	check(after, 0)
 }
+
+func TestDistributionSetup(t *testing.T) {
+	papers := []Paper{
+		{ID: "biz", Shops: []string{"play", "ios", "mac", "win"}},
+		{ID: "applepay", Shops: []string{"ios"}},
+		{ID: "googlepay", Shops: []string{"play"}},
+		{ID: "bank", Shops: []string{"linux"}},
+		{ID: "Developer ID", Shops: []string{"mac"}},
+	}
+	for _, tt := range []struct {
+		shop, account string
+		paid          bool
+		business      []string
+	}{
+		{"ios", "Apple Developer Program", true, []string{"biz", "applepay"}},
+		{"mac", "Apple Developer Program", false, []string{"biz"}},
+		{"mac", "Apple Developer Program", true, []string{"biz", "applepay"}},
+		{"play", "Google Play Console", false, []string{"biz"}},
+		{"play", "Google Play Console", true, []string{"biz", "googlepay"}},
+		{"win", "Partner Center", false, []string{"biz"}},
+		{"linux", "site", true, []string{"bank"}},
+	} {
+		require.Equal(t, &StoreSetup{Account: tt.account, Business: tt.business}, SetupFor(papers, tt.shop, "", tt.paid))
+	}
+	require.Nil(t, SetupFor(papers, "website", "", false))
+}

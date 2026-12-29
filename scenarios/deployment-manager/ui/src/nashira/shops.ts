@@ -53,8 +53,15 @@ export interface StorePage {
 }
 export interface Shop {
   private_installer?: boolean;
-  desktop_candidate?: { format?: string; blocker?: string };
+  desktop_candidate?: {
+    format?: string;
+    platform?: string;
+    target_id?: string;
+    blocker?: string;
+  };
   store_review?: import("./storeReview").StoreReview;
+  store_setup?: { account: string; business: string[] };
+  mac_app_store?: import("./storeReview").StoreReview;
   profile?: string;
   walk_history?: "untried" | "attempted" | "unknown";
   store_page?: StorePage;
@@ -131,16 +138,26 @@ export async function request<T>(
     {
       cache: "no-store",
       ...(body === undefined
-        ? {signal:AbortSignal.timeout(20000)}
+        ? { signal: AbortSignal.timeout(20000) }
         : {
             method,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
           }),
     },
-  ).catch((err:unknown)=>{
-    if(body===undefined&&err instanceof Error&&err.name==="TimeoutError")throw new Error("The workspace didn’t respond in 20 seconds. Check your connection and try again.");
-    if(body===undefined&&err instanceof TypeError)throw new Error("Couldn’t reach the workspace. Check your connection and try again.");
+  ).catch((err: unknown) => {
+    if (
+      body === undefined &&
+      err instanceof Error &&
+      err.name === "TimeoutError"
+    )
+      throw new Error(
+        "The workspace didn’t respond in 20 seconds. Check your connection and try again.",
+      );
+    if (body === undefined && err instanceof TypeError)
+      throw new Error(
+        "Couldn’t reach the workspace. Check your connection and try again.",
+      );
     throw err;
   });
   if (!response.ok) {
@@ -158,9 +175,12 @@ export async function request<T>(
     }
     if (detail && typeof detail === "object") {
       if (
-        path === "shopper/repair" && "code" in detail &&
-        (detail.code === "repair_approval_pending" || detail.code === "repair_refused")
-      ) throw new RepairDecision(detail.code);
+        path === "shopper/repair" &&
+        "code" in detail &&
+        (detail.code === "repair_approval_pending" ||
+          detail.code === "repair_refused")
+      )
+        throw new RepairDecision(detail.code);
       if ("message" in detail && typeof detail.message === "string")
         throw new Error(detail.message);
       if ("error" in detail && typeof detail.error === "string")
@@ -184,7 +204,6 @@ export async function readShops(
     ? "?" +
       new URLSearchParams({
         app,
-        platform: "linux",
         ...(profile ? { profile } : {}),
       }).toString()
     : "";

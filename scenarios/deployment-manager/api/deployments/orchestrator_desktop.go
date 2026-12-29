@@ -249,7 +249,9 @@ func (o *Orchestrator) deployFinalizeAndPublish(ds *deployState) {
 
 	if allPassed {
 		ds.response.Status = "success"
-		if len(ds.response.Installers) > 0 {
+		if ds.req.RetainedArtifact != nil {
+			ds.response.NextSteps = []string{"Check the approved release receipt and the published update endpoint."}
+		} else if len(ds.response.Installers) > 0 {
 			ds.response.NextSteps = []string{
 				"Download installers from the Installers field in this response",
 				fmt.Sprintf("Or find them at: %s/dist-electron/", ds.response.DesktopPath),

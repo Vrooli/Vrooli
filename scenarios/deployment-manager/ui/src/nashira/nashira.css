@@ -440,6 +440,8 @@ h3 {
   gap: 20px;
 }
 .hd > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
   max-width: 760px;
 }
 .tray {
@@ -513,6 +515,9 @@ h3 {
   min-width: 44px;
 }
 .spot b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font:
     750 14px Wix,
     sans-serif;
@@ -914,25 +919,14 @@ h3 {
   background: var(--badb);
   color: var(--bad);
 }
-/* pictures view */
-.sky.wall {
-  padding-bottom: 1px;
-}
-.sky.wall .hd {
-  padding-bottom: 22px;
-}
-.sky .wall {
-  background: var(--bg);
-  color: var(--ink);
-  padding: 14px 40px 10px;
-}
+/* Queue destination comparison */
 .tblw {
   overflow-x: auto;
 }
 .grid {
   border-collapse: collapse;
-  width: 100%;
-  min-width: 900px;
+  width: max-content;
+  min-width: 100%;
 }
 .grid th {
   font-weight: 600;
@@ -947,7 +941,17 @@ h3 {
 .grid tbody tr {
   border-top: 1px solid var(--line);
 }
+.grid th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--bg);
+  z-index: 1;
+}
 .grid tbody th button {
+  width: max-content;
+  min-width: 6rem;
+  max-width: 9rem;
+  text-align: left;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -4113,9 +4117,6 @@ button.arow:hover b {
 .phn .pvx.tall .pics {
   grid-template-columns: repeat(3, 1fr);
 }
-.phn .sky .wall {
-  padding: 8px 16px;
-}
 .phn .wr {
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
@@ -4137,12 +4138,6 @@ button.arow:hover b {
 }
 .phn .wrf figure:has(.fr.tall) {
   flex-basis: 28%;
-}
-.phn .grid th:first-child {
-  position: sticky;
-  left: 0;
-  background: var(--bg);
-  z-index: 1;
 }
 .phn .fh {
   padding: 0 16px;

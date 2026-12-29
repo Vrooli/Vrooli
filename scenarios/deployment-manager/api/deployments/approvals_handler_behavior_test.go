@@ -149,8 +149,8 @@ func TestApprovalsHandlerHappyPaths(t *testing.T) {
 		t.Fatalf("GetRequiredPlatforms() status=%d", rr.Code)
 	}
 
-	targets := []RequiredTarget{{Ramp: "desktop", Platform: "linux", OS: "linux"}}
-	req, rr = approvalRequest(t, http.MethodPut, "/api/v1/profiles/profile-1/required-targets", SetRequiredTargetsRequest{Targets: targets}, vars)
+	targets := []RequiredTarget{{Ramp: "scenario-to-desktop", Platform: "desktop", OS: "linux", DeviceKind: 1, DeliveryTargetID: "linux-x64", Architecture: "amd64", Format: "appimage"}}
+	req, rr = approvalRequest(t, http.MethodPut, "/api/v1/profiles/profile-1/required-targets", SetRequiredTargetsRequest{ProfileID: "profile-1", Targets: targets}, vars)
 	h.SetRequiredTargets(rr, req)
 	if rr.Code != http.StatusOK || len(repo.targets) != 1 {
 		t.Fatalf("SetRequiredTargets() status=%d targets=%v", rr.Code, repo.targets)

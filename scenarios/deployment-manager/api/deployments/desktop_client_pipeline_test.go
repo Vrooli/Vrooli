@@ -42,6 +42,10 @@ func TestPrivateInstallerRequestsSharedRuntimeReadiness(t *testing.T) {
 	}
 }
 
+func testRetainedArtifact() *pipelinev1.CandidateArtifactRef {
+	return &pipelinev1.CandidateArtifactRef{ObjectId: "retained-1", TargetIdentity: &pipelinev1.CandidateTargetIdentity{Id: "linux-x64", Platform: "linux", Os: "linux", Architecture: "x64", Format: "appimage"}, Size: 1024, Sha256: "sha256:artifact", SignatureDigest: "sha512:approved", SignerRef: "release-authority"}
+}
+
 func TestRunPublishPipelineConnectRequestsDeployOnly(t *testing.T) {
 	signatures := candidateAppImageSignatures(&releases.CandidateRecord{Candidate: releases.Candidate{Artifacts: []releases.CandidateArtifact{
 		{Target: releases.TargetIdentity{ID: "linux-x64", OS: "linux", Format: "AppImage"}, SignatureDigest: "sha512:approved", SignerRef: "release-authority"},
@@ -63,6 +67,9 @@ func TestRunPublishPipelineConnectRequestsDeployOnly(t *testing.T) {
 		if deploy == nil || deploy.GetCandidateId() != "candidate-1" || deploy.GetDestinationRevisionId() != "destination-1" || deploy.GetAuthorizationEpoch() != 7 || deploy.GetReadinessReviewKey() != "review-1" {
 			t.Fatalf("release identity = %+v", deploy)
 		}
+		if r.Header.Get("Authorization") != "fixture-authority" || envelope.GetConfig().GetSign() || !envelope.GetConfig().GetPublish() || !proto.Equal(deploy.GetRetainedArtifact(), testRetainedArtifact()) {
+			t.Errorf("missing independent staging authority, deploy-only settings or retained identity")
+		}
 		qualification := deploy.GetCandidateQualification()
 		if qualification == nil || qualification.GetScenario() != "qualified-app" || qualification.GetProfileId() != "desktop-prod" || qualification.GetCandidateCommit() != "0123456789abcdef" || qualification.GetArtifactManifestDigest() != "sha256:manifest" || qualification.GetPolicyVersion() != 4 || qualification.GetCandidateId() != "candidate-1" || qualification.GetDestinationRevisionId() != "destination-1" || qualification.GetAuthorizationEpoch() != 7 || len(qualification.GetTargets()) != 1 || qualification.GetTargets()[0] != "linux-x64" {
 			t.Fatalf("candidate qualification identity = %+v", qualification)
@@ -80,15 +87,15 @@ func TestRunPublishPipelineConnectRequestsDeployOnly(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client := &DesktopPackagerClient{httpClient: server.Client(), baseURL: server.URL, log: func(string, map[string]interface{}) {}}
+	client := &DesktopPackagerClient{stageAuthorization: func(context.Context) (string, error) { return "fixture-authority", nil }, httpClient: server.Client(), baseURL: server.URL, log: func(string, map[string]interface{}) {}}
 	response, err := client.RunPublishPipelineConnect(context.Background(), &PublishPipelineRequest{
-		ScenarioName:            "qualified-app",
+		ScenarioName: "qualified-app", Publish: true, ReleaseID: "release-1", Channel: "stable",
 		Platforms:               []string{"linux-x64"},
 		ArtifactDigest:          "sha256:manifest",
 		ExpectedArtifactDigests: map[string]string{"linux-x64": "sha256:artifact"},
 		ReleaseVersion:          "1.2.3",
 		CandidateID:             "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7, ReadinessReviewKey: "review-1",
-		DeployConfig: &PublishDeployConfig{AppImageSignatures: signatures, AppKey: "qualified-app", ReleaseID: "release-1", Channel: "stable", CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7, ReadinessReviewKey: "review-1", CandidateQualification: &PublishQualificationBinding{Scenario: "qualified-app", ProfileID: "desktop-prod", CandidateCommit: "0123456789abcdef", ArtifactManifestDigest: "sha256:manifest", Targets: []string{"linux-x64"}, Channel: "stable", PolicyVersion: 4, CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7}},
+		DeployConfig: &PublishDeployConfig{AppImageSignatures: signatures, ProfileID: "desktop-prod", RetainedArtifact: testRetainedArtifact(), AppKey: "qualified-app", ReleaseID: "release-1", Channel: "stable", CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7, ReadinessReviewKey: "review-1", CandidateQualification: &PublishQualificationBinding{Scenario: "qualified-app", ProfileID: "desktop-prod", CandidateCommit: "0123456789abcdef", ArtifactManifestDigest: "sha256:manifest", Targets: []string{"linux-x64"}, Channel: "stable", PolicyVersion: 4, CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7}},
 	})
 	if err != nil {
 		t.Fatalf("RunPublishPipelineConnect() error = %v", err)
@@ -99,8 +106,8 @@ func TestRunPublishPipelineConnectRequestsDeployOnly(t *testing.T) {
 }
 
 func TestValidatePublishQualificationRejectsIncompleteOrMismatchedIdentity(t *testing.T) {
-	req := &PublishPipelineRequest{ScenarioName: "demo", ArtifactDigest: "sha256:manifest", Platforms: []string{"linux-x64"}}
-	deploy := &PublishDeployConfig{ReleaseID: "release-1", Channel: "stable", CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 2,
+	req := &PublishPipelineRequest{ScenarioName: "demo", Publish: true, ReleaseID: "release-1", Channel: "stable", CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 2, ReadinessReviewKey: "review-1", ExpectedArtifactDigests: map[string]string{"linux-x64": "sha256:artifact"}, ArtifactDigest: "sha256:manifest", Platforms: []string{"linux-x64"}}
+	deploy := &PublishDeployConfig{ReleaseID: "release-1", ProfileID: "profile-1", RetainedArtifact: testRetainedArtifact(), ReadinessReviewKey: "review-1", Channel: "stable", CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 2,
 		CandidateQualification: &PublishQualificationBinding{Scenario: "demo", ProfileID: "profile-1", CandidateCommit: "commit-1", ArtifactManifestDigest: "sha256:manifest", Targets: []string{"linux-x64"}, Channel: "stable", PolicyVersion: 3, CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 2}}
 	if err := validatePublishQualification(req, deploy); err != nil {
 		t.Fatalf("valid qualification rejected: %v", err)

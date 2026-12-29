@@ -19,14 +19,13 @@ import {
   type StoreReview,
   type StoreUpdate,
 } from "./storeReview";
-import type { Report } from "./usePackageReport";
 import { StoreUpdateForm, type Edit } from "./StoreUpdateForm";
 import "./store-review.css";
 
 interface Props {
   scope: StoreScope;
   review: StoreReview;
-  archive?: Report;
+  archive?: Edit["package"];
   onCheck: () => void;
   onPackage: () => void;
 }
@@ -180,7 +179,7 @@ export function StoreReviewPanel({
   const revision = latest?.revision ?? 0;
   const needsPackage = scope.shop === "win" && !archive;
   const anotherBuild =
-    scope.shop !== "win" ||
+    (!archive && scope.shop !== "win") ||
     (archive &&
       (latest?.digest !== archive.sha256 ||
         latest.version !== archive.version));

@@ -54,7 +54,7 @@ func TestClosureEvidenceAfterReadinessRefresh(t *testing.T) {
 	if err != nil || fresh.ApprovedAt != nil || fresh.Key != original.Key || fresh.EvidenceSetDigest == original.EvidenceSetDigest {
 		t.Fatalf("missing changed review evidence: %+v, %v", fresh, err)
 	}
-	if decision, err := readinessLookup(repo, nil, readiness.DefaultChecklist())(ctx, review.Key); err == nil || decision != nil {
+	if decision, err := readinessLookup(repo, nil, readiness.DefaultChecklist(), nil)(ctx, review.Key); err == nil || decision != nil {
 		t.Fatal("closure lookup granted publication authority")
 	}
 }

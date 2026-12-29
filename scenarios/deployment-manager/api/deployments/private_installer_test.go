@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/authn"
 	pipeline "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline"
 	shared "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/shared"
@@ -73,6 +74,19 @@ func TestInstallerProjectionExposesOnlyServiceNames(t *testing.T) {
 	if err != nil || out.File != "demo.AppImage" || strings.Join(out.Unavailable, ",") != "worker--api" ||
 		strings.Join(out.Starting, ",") != "device--api" || strings.Join(out.Deferred, ",") != "resource:extra" {
 		t.Fatalf("projection %+v %v", out, err)
+	}
+	response := connect.NewResponse(job)
+	response.Header().Set("X-Vrooli-Artifact-Bytes", "413856129")
+	for _, digest := range []string{strings.Repeat("a", 64), "invalid", ""} {
+		response.Header().Set("X-Vrooli-Artifact-SHA256", digest)
+		projected, err := installerFromResponse(response, "app", "key", id)
+		want := ""
+		if len(digest) == 64 {
+			want = digest
+		}
+		if err != nil || projected.SHA256 != want || (want != "" && projected.Bytes != 413856129) || (want == "" && projected.Bytes != 0) {
+			t.Fatalf("installer digest %q, want %q (%v)", projected.SHA256, want, err)
+		}
 	}
 	job.Config.Sign = proto.Bool(true)
 	if _, err := installerFromPipeline(job, "app", "key", id); err == nil {

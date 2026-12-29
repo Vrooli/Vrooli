@@ -79,12 +79,12 @@ func TestApprovalsRepositoryRequiredTargetsAndStale(t *testing.T) {
 	targets := []RequiredTarget{{Ramp: "desktop", Platform: "linux", OS: "linux", DeviceKind: commonv1.DeviceKind_DEVICE_KIND_HOST}}
 	mock.ExpectBegin()
 	mock.ExpectExec(regexp.QuoteMeta("DELETE FROM profile_required_targets")).WithArgs("p").WillReturnResult(sqlmock.NewResult(0, 1))
-	mock.ExpectExec(regexp.QuoteMeta("INSERT INTO profile_required_targets")).WithArgs("p", "desktop", "linux", "linux", int32(commonv1.DeviceKind_DEVICE_KIND_HOST)).WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectExec(regexp.QuoteMeta("INSERT INTO profile_required_targets")).WithArgs("p", "desktop", "linux", "linux", int32(commonv1.DeviceKind_DEVICE_KIND_HOST), "", "", "", "").WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectCommit()
 	if err := repo.SetRequiredTargets(ctx, "p", targets); err != nil {
 		t.Fatalf("set targets: %v", err)
 	}
-	mock.ExpectQuery(regexp.QuoteMeta("SELECT ramp, platform, os, device_kind FROM profile_required_targets")).WithArgs("p").WillReturnRows(sqlmock.NewRows([]string{"ramp", "platform", "os", "device_kind"}).AddRow("desktop", "linux", "linux", int32(commonv1.DeviceKind_DEVICE_KIND_HOST)))
+	mock.ExpectQuery(regexp.QuoteMeta("SELECT ramp, platform, os, device_kind, delivery_target_id, architecture, artifact_format, installation_scope FROM profile_required_targets")).WithArgs("p").WillReturnRows(sqlmock.NewRows([]string{"ramp", "platform", "os", "device_kind", "delivery_target_id", "architecture", "artifact_format", "installation_scope"}).AddRow("desktop", "linux", "linux", int32(commonv1.DeviceKind_DEVICE_KIND_HOST), "", "", "", ""))
 	gotTargets, err := repo.GetRequiredTargets(ctx, "p")
 	if err != nil || len(gotTargets) != 1 || !sameTarget(targets[0], &commonv1.EvidenceTarget{Ramp: "desktop", Platform: "linux", Os: "linux", DeviceKind: commonv1.DeviceKind_DEVICE_KIND_HOST}) {
 		t.Fatalf("targets: %+v %v", gotTargets, err)

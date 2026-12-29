@@ -123,8 +123,15 @@ export function nextStep(review: StoreReview) {
 export function reviewSignal(
   shop?: Shop,
 ): { label: string; pose: Pose; tone: string; action: boolean } | undefined {
-  const review = shop?.store_review;
-  if (!review || shop?.state !== "none") return;
+  const review = shop?.id === "mac" ? shop.mac_app_store : shop?.store_review;
+  if (shop?.state !== "none") return;
+  return reviewUpdateSignal(review);
+}
+
+export function reviewUpdateSignal(
+  review?: StoreReview,
+): { label: string; pose: Pose; tone: string; action: boolean } | undefined {
+  if (!review) return;
   if (review.unavailable)
     return { label: "Check history", pose: "stuck", tone: "bad", action: true };
   const entry = review.latest;

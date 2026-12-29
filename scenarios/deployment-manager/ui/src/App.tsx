@@ -1,3 +1,4 @@
+import { DeploymentWorkspace } from "./DeploymentWorkspace";
 import * as Pages from "./workspacePages";
 import {
   WorkspaceFrame,
@@ -149,6 +150,14 @@ export function Workspace() {
         />
       );
     }
+    if (
+      catalog.data &&
+      Pages.isDeploymentPage(page, pick) &&
+      ((!loading && !error) || Pages.profileIndependent(page))
+    )
+      return (
+        <DeploymentWorkspace page={page} catalog={catalog.data} all={all} />
+      );
     if (error)
       return (
         <section className="pg">
@@ -199,28 +208,6 @@ export function Workspace() {
         />
       );
     }
-    if ((page === "deploy" || page === "add") && catalog.data)
-      return <Pages.Deploy catalog={catalog.data} profiles={all} back={back} />;
-    if (page === "plan" && pick && catalog.data) {
-      const chosen = catalog.data.apps?.find((a) => a.id === pick);
-      if (chosen)
-        return (
-          <Pages.AddApp
-            app={chosen}
-            catalog={catalog.data}
-            done={(app, id) => navigate({ page: "street", app, profile: id })}
-            back={() => deploy(pick)}
-          />
-        );
-      return (
-        <section className="pg nar">
-          <h1>App unavailable</h1>
-          <button className="b" onClick={() => deploy("")}>
-            Choose another app
-          </button>
-        </section>
-      );
-    }
     if (selected && !profile)
       return (
         <section className="pg">
@@ -234,10 +221,18 @@ export function Workspace() {
       return (
         <Street
           activity={
-            all.length ? (
-              <ReleaseActivity profiles={all} app={selected} />
-            ) : undefined
+            <>
+              <Suspense fallback={null}>
+                <Pages.BuildActivity
+                  open={(id) => navigate({ page: "building", id })}
+                />
+              </Suspense>
+              {!!all.length && (
+                <ReleaseActivity profiles={all} app={selected} />
+              )}
+            </>
           }
+          suggestedApp={catalog.data.apps?.find((a) => a.id === "web-console")}
           catalog={catalog.data.shops}
           reviewRows={
             summary &&
@@ -249,7 +244,15 @@ export function Workspace() {
           }
           rows={rows}
           selected={row && selected ? selected : ""}
-          choose={(app) => go("street", app)}
+          choose={(app) =>
+            navigate({
+              page: "street",
+              ...(app ? { app } : {}),
+              ...(params.has("queue") ? { queue: "1" } : {}),
+            })
+          }
+          website={() => navigate({ page: "website" })}
+          prepare={(app) => navigate({ page: "prepare", app })}
           visit={(id, app, profile) =>
             profile
               ? navigate({ page: "street", app, profile, shop: id })
@@ -257,7 +260,7 @@ export function Workspace() {
                 ? go("street", app, id)
                 : add()
           }
-          add={add}
+          add={() => deploy("")}
           plan={() => go("plan")}
           money={() => go("money")}
           people={(app) => go("people", app)}
@@ -462,7 +465,7 @@ export function Workspace() {
       phone={phone}
       dark={dark}
       go={go}
-      deploy={deploy}
+      deploy={() => deploy("")}
       disabled={!!catalog.error || !catalog.data}
     >
       {body()}

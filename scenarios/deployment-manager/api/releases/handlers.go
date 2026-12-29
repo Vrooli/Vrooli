@@ -33,12 +33,13 @@ type SigningExpiryLookup interface {
 
 // VerifyCall is the input to LPBSVerifier.Verify.
 type VerifyCall struct {
-	AppKey          string
-	Channel         string
-	Platform        string
-	ExpectedVersion string
-	ExpectedSHA512  string
-	Deep            bool
+	ExpectedWindowsPackageDigest string
+	AppKey                       string
+	Channel                      string
+	Platform                     string
+	ExpectedVersion              string
+	ExpectedSHA512               string
+	Deep                         bool
 }
 
 // VerifyOutcome mirrors the LPBS verify response for one platform.

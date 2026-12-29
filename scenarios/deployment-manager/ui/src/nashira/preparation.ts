@@ -13,7 +13,8 @@ export function preparation({ shops, planned }: PreparationScope) {
       planned === undefined ||
       planned.includes(shop.id) ||
       shop.state !== "none" ||
-      !!shop.store_review?.latest,
+      !!shop.store_review?.latest ||
+      !!shop.mac_app_store?.latest,
   );
 }
 

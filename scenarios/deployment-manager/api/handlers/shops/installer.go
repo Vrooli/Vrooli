@@ -14,6 +14,10 @@ import (
 	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 )
 
+func directDesktop(shop, platform string) bool {
+	return (platform == "linux" && (shop == "linux" || shop == "website")) || (platform == "windows" && shop == "website")
+}
+
 func (a Website) pack(ctx context.Context, q ramp.ShopRequest) (string, string, string, error) {
 	if a.Profiles == nil || q.Profile == "" {
 		return "refused", "Choose a profile for this app.", "", nil
@@ -22,20 +26,24 @@ func (a Website) pack(ctx context.Context, q ramp.ShopRequest) (string, string, 
 	if err != nil || profile == nil || profile.ID != q.Profile || profile.Scenario != q.App {
 		return "refused", "Choose a profile for this app.", "", nil
 	}
+	capability, err := a.desktopCandidate(ctx, profile)
+	if err != nil || (capability.Platform != "" && q.Platform != capability.Platform) {
+		return "refused", "The profile target changed. Check the selected desktop installer.", "", nil
+	}
 	client, err := deployments.NewDesktopPackagerClient(func(string, map[string]any) {})
 	if err != nil {
 		return "refused", "Check the connection to the desktop builder.", "", nil
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
 	defer cancel()
-	if q.Platform == "linux" && q.Channel == "stable" {
-		previous, err := a.Ledger.LatestPrivateBuild(ctx, q.App, q.Profile, q.Key)
+	if directDesktop(q.Shop, q.Platform) && q.Channel == "stable" {
+		previous, err := a.Ledger.LatestPrivateBuild(ctx, q.App, q.Profile, q.Platform, q.Key)
 		if err != nil {
 			return "refused", "Check the previous build before starting another.", "", nil
 		}
 		if previous != nil {
 			b, err := client.InspectInstaller(ctx, q.App, previous.Key, previous.OperationID, previous.At)
-			if err != nil {
+			if err != nil || !b.MatchesDesktop(q.Platform) {
 				return "refused", "Check the previous build before starting another.", "", nil
 			}
 			if b.State == "running" || b.State == "queued" {
@@ -69,7 +77,16 @@ func (h *Handler) installer(w http.ResponseWriter, r *http.Request) {
 		shared.JSONError(w, "Choose a profile for this app.", 400)
 		return
 	}
-	receipt, err := h.Ledger.LatestPrivateBuild(ctx, app, profileID, "")
+	platform := q.Get("platform")
+	if platform == "" {
+		platform = "linux"
+	}
+	capability, err := site.desktopCandidate(ctx, p)
+	if err != nil || !directDesktop(mux.Vars(r)["shop"], platform) || (capability.Platform != "" && platform != capability.Platform) {
+		shared.JSONError(w, "Choose the desktop installer for this profile.", 409)
+		return
+	}
+	receipt, err := h.Ledger.LatestPrivateBuild(ctx, app, profileID, platform, "")
 	if err != nil {
 		shared.JSONError(w, "Couldn’t read build history. Try again.", 503)
 		return
@@ -93,7 +110,7 @@ func (h *Handler) installer(w http.ResponseWriter, r *http.Request) {
 		shared.JSONError(w, "Can’t confirm this build yet. Check again before starting another.", 503)
 		return
 	}
-	if download && b.ID != q.Get("download") {
+	if !b.MatchesDesktop(platform) || download && b.ID != q.Get("download") {
 		shared.JSONError(w, "A newer build may be available. Refresh before downloading.", 409)
 		return
 	}

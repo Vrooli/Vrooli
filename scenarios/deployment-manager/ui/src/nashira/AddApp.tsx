@@ -195,7 +195,16 @@ export function AddApp({
             </button>
           </>
         ) : (
-          add.error && <p role="alert">{add.error.message}</p>
+          add.error && (
+            <p role="alert">
+              {add.error instanceof ConnectError &&
+              [Code.Unavailable, Code.Unknown, Code.DeadlineExceeded].includes(
+                add.error.code,
+              )
+                ? "Couldn’t confirm the save. Save again to reopen the same plan."
+                : add.error.message}
+            </p>
+          )
         )}
         <button
           className="b pri"

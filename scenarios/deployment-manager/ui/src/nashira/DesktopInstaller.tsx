@@ -46,7 +46,7 @@ const activeSteps: Record<string, string> = {
   bundle: "Packing the app and services",
   preflight: "Checking the bundle",
   generate: "Creating the desktop app",
-  build: "Building the AppImage",
+  build: "Building the installer",
 };
 const titles = {
   none: "Try it on your computer",
@@ -125,6 +125,7 @@ export function DesktopInstaller({
   profile,
   shop,
   candidate,
+  platform = candidate?.platform ?? "linux",
   canBuild,
   icon,
 }: {
@@ -132,21 +133,25 @@ export function DesktopInstaller({
   profile: string;
   shop: string;
   candidate?: Shop["desktop_candidate"];
+  platform?: string;
   canBuild: boolean;
   icon: () => void;
 }) {
   const cache = useQueryClient();
-  const queryKey = ["private-installer", app, profile];
+  const windows = platform === "windows";
+  const queryKey = ["private-installer", app, profile, platform];
   const path = "shops/" + encodeURIComponent(shop);
   const route =
-    path + "/installer?" + new URLSearchParams({ app, profile }).toString();
+    path +
+    "/installer?" +
+    new URLSearchParams({ app, profile, platform }).toString();
   const start = useMutation<Receipt, Error, Installer["id"]>({
     mutationFn: () =>
       request<Receipt>(path + "/pack", {
         key: crypto.randomUUID(),
         app,
         profile,
-        platform: "linux",
+        platform,
       }),
     retry: false,
     onSettled: () => cache.invalidateQueries({ queryKey }),
@@ -164,10 +169,17 @@ export function DesktopInstaller({
       const job = await request<Installer>(route);
       if (
         !Object.prototype.hasOwnProperty.call(titles, job?.state) ||
+        (job.target &&
+          !(windows ? /^(?:win|windows)-amd64$/ : /^linux-amd64$/).test(
+            job.target,
+          )) ||
         (job.state === "completed" &&
           (!job.id ||
-            !job.file ||
+            !job.target ||
+            !job.file?.endsWith(windows ? ".exe" : ".AppImage") ||
             !job.bytes ||
+            !Number.isSafeInteger(job.bytes) ||
+            job.bytes < 0 ||
             !/^[a-f0-9]{64}$/.test(job.sha256 ?? "")))
       ) {
         throw new Error(
@@ -242,8 +254,8 @@ export function DesktopInstaller({
         <Parcel active={active || start.isPending} />
         <div className="installer-copy">
           <p className="installer-caption">
-            Private · Linux
-            {job?.target?.startsWith("linux-") && " " + job.target.slice(6)}
+            Private · {windows ? "Windows" : "Linux"}
+            {job?.target && " x64"}
             {job?.started_at && (active || job.ended_at) && (
               <>
                 {" "}
@@ -260,8 +272,9 @@ export function DesktopInstaller({
           </h2>
           {job?.state === "none" && (
             <p>
-              Build an unsigned Linux AppImage for private testing. Nothing goes
-              public.
+              Build an unsigned{" "}
+              {windows ? "Windows installer" : "Linux AppImage"} for private
+              testing. This build stays private.
             </p>
           )}
           {queued && (
@@ -411,7 +424,12 @@ export function DesktopInstaller({
             </p>
           </details>
         )}
-        <DesktopDestination app={app} profile={profile} candidate={candidate} />
+        <DesktopDestination
+          app={app}
+          profile={profile}
+          candidate={candidate}
+          platform={platform}
+        />
       </div>
     </section>
   );

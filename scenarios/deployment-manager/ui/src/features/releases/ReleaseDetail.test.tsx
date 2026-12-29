@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "@vrooli/api-base/testing";
 import { ReleaseDetail } from "./ReleaseDetail";
+import { Receipts } from "./ReleaseEvidence";
 import * as api from "../../lib/api";
 
 vi.mock("../../lib/api");
@@ -23,7 +24,9 @@ describe("ReleaseDetail", () => {
   };
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(api.getReleaseDossier).mockRejectedValue(new Error("dossier unavailable"));
+    vi.mocked(api.getReleaseDossier).mockRejectedValue(
+      new Error("dossier unavailable"),
+    );
     vi.mocked(api.listCloudDeployments).mockResolvedValue({
       scenario_id: "landing-page-business-suite",
       deployments: [],
@@ -35,24 +38,79 @@ describe("ReleaseDetail", () => {
       tiers: [],
       version: 1,
     }));
-    vi.mocked(api.getCandidatePreparationContext).mockImplementation(async (id) => ({
-      profile_id: id,
-      scenario: "landing-page-business-suite",
-      profile_version: 1,
-      profile_revision: "deployment-manager-profile:" + id + ":v1",
-      policy_version: 3,
-      policy_digest: "sha256:policy",
-      linux_signer_ref: "gpg:current",
-    }));
-    vi.mocked(api.listCloudCandidateReleases).mockImplementation(async (source_commit) => ({
-      source_commit,
-      source_dirty: false,
-      candidates: [],
-    }));
+    vi.mocked(api.getCandidatePreparationContext).mockImplementation(
+      async (id) => ({
+        profile_id: id,
+        scenario: "landing-page-business-suite",
+        profile_version: 1,
+        profile_revision: "deployment-manager-profile:" + id + ":v1",
+        policy_version: 3,
+        policy_digest: "sha256:policy",
+        linux_signer_ref: "gpg:current",
+      }),
+    );
+    vi.mocked(api.listCloudCandidateReleases).mockImplementation(
+      async (source_commit) => ({
+        source_commit,
+        source_dirty: false,
+        candidates: [],
+      }),
+    );
     window.history.pushState({}, "", "/releases/release-1");
   });
 
   afterEach(() => cleanup());
+
+  it("separates the installed Windows payload from both download checksums and keeps work hashes private", () => {
+    const release: api.Release = {
+      id: "r",
+      profile_id: "p",
+      git_commit_hash: "commit",
+      release_version: "2.0.0",
+      channel: "stable",
+      status: "published",
+      created_at: "",
+      updated_at: "",
+      client_update_receipts: [
+        {
+          candidate_id: "c",
+          target_id: "win-x64",
+          outcome: "verified",
+          predecessor_ref: "old-app",
+          successor_digest: "new-installer",
+          verified_version: "2.0.0",
+          producer: "scenario-to-desktop",
+          external_receipt: "client-1",
+          observed_at: "",
+          windows: {
+            from_version: "1.0.0",
+            installer: "new-installer",
+            download: "installer-download",
+            installer_bytes: "210",
+            executable: "new-app",
+            uninstaller: "uninstaller-file",
+            payload: "all-files",
+            files: "8",
+            bytes: "410",
+            saved_task: "opaque-witness",
+            reopened_task: "opaque-witness",
+          },
+        },
+      ],
+    };
+    renderWithProviders(<Receipts release={release} />);
+    for (const value of [
+      "new-installer",
+      "installer-download",
+      "all-files",
+      "new-app",
+      "old-app",
+    ]) {
+      expect(screen.getByText(value)).toBeInTheDocument();
+    }
+    expect(screen.getByText(/same work after reopening/i)).toBeInTheDocument();
+    expect(screen.queryByText("opaque-witness")).not.toBeInTheDocument();
+  });
 
   it("shows one reviewable workspace for identity, execution, and receipts", async () => {
     const release: api.Release = {
@@ -137,7 +195,9 @@ describe("ReleaseDetail", () => {
           dry_run: false,
         },
       ],
-      platforms: [{ release_id: "release-1", platform: "linux-x64", status: "published" }],
+      platforms: [
+        { release_id: "release-1", platform: "linux-x64", status: "published" },
+      ],
       operation_id: "operation-1",
     };
     vi.mocked(api.getReleaseDossier).mockResolvedValue({
@@ -164,7 +224,10 @@ describe("ReleaseDetail", () => {
       idempotency_key: "release-1-stable",
       status: "failed",
       active_stage: "publish_lpbs",
-      cloud_acquire_receipt: { instance_id: "cm-instance-1", persisted_at: "2026-09-08T12:00:00Z" },
+      cloud_acquire_receipt: {
+        instance_id: "cm-instance-1",
+        persisted_at: "2026-09-08T12:00:00Z",
+      },
       created_at: "2026-09-08T12:00:00Z",
       updated_at: "2026-09-08T12:01:00Z",
       cloud_compute_manager_instance_id: "cm-instance-1",
@@ -258,7 +321,10 @@ describe("ReleaseDetail", () => {
     vi.mocked(api.observeCloudHealth)
       .mockResolvedValueOnce(observation)
       .mockRejectedValueOnce(new Error("Cloud service unavailable"))
-      .mockResolvedValueOnce({ ...observation, deploymentId: "another-server" });
+      .mockResolvedValueOnce({
+        ...observation,
+        deploymentId: "another-server",
+      });
     vi.mocked(api.reconcileCloudRecovery).mockResolvedValue(operation);
 
     renderWithProviders(
@@ -275,7 +341,9 @@ describe("ReleaseDetail", () => {
       "href",
       "/?page=versions&app=landing-page-business-suite&profile=p1",
     );
-    expect(screen.getByRole("link", { name: "Readiness checks" })).toHaveAttribute(
+    expect(
+      screen.getByRole("link", { name: "Readiness checks" }),
+    ).toHaveAttribute(
       "href",
       "/?page=checks&app=landing-page-business-suite&profile=p1&review=review-1",
     );
@@ -294,12 +362,16 @@ describe("ReleaseDetail", () => {
     expect(screen.getAllByText("Healthy").length).toBeGreaterThan(0);
     expect(screen.getByText("Receipts")).toBeInTheDocument();
     expect(screen.getByText("Release operation")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Target journey verification" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Target journey verification" }),
+    ).toBeInTheDocument();
     expect(screen.getAllByText("https://shop.example")).toHaveLength(2);
     expect(screen.getByText("tg-run-1")).toBeInTheDocument();
     expect(screen.getByText("target-journey.json")).toBeInTheDocument();
     expect(
-      screen.getByRole("region", { name: "Recovered target journey verification" }),
+      screen.getByRole("region", {
+        name: "Recovered target journey verification",
+      }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Rolled back verified/)).toBeInTheDocument();
     expect(screen.getByText("tg-recovery-run-1")).toBeInTheDocument();
@@ -307,80 +379,198 @@ describe("ReleaseDetail", () => {
     expect(screen.getByText("Failed")).toBeVisible();
     expect(screen.getByText(/Publish lpbs/)).toBeInTheDocument();
     expect(
-      screen.getByRole("region", { name: "Failed verification recovery handoff" }),
+      screen.getByRole("region", {
+        name: "Failed verification recovery handoff",
+      }),
     ).toBeInTheDocument();
     expect(screen.getByText("candidate-failed")).toBeInTheDocument();
     expect(screen.getByText("tg-failed-run-1")).toBeInTheDocument();
     expect(screen.getAllByText("sha256:last-good")).toHaveLength(2);
-    expect(screen.getByText(/S2C start remains human-only/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Prepare renewal review" })).toBeInTheDocument();
-    expect(screen.getByText(/Compute Manager supplies a new quote/)).toBeInTheDocument();
-    expect(screen.getAllByText("cloud-deployment-1").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("lpbs://staging/stable/linux-x64/1")).toBeInTheDocument();
+    expect(
+      screen.getByText(/S2C start remains human-only/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Prepare renewal review" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Compute Manager supplies a new quote/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText("cloud-deployment-1").length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getByText("lpbs://staging/stable/linux-x64/1"),
+    ).toBeInTheDocument();
     expect(screen.getByText("Halt · Recovery")).toBeInTheDocument();
     expect(screen.getByText("release-authority")).toBeInTheDocument();
     expect(api.getReleaseDossier).toHaveBeenCalledWith("release-1");
     expect(api.getRelease).not.toHaveBeenCalled();
     expect(api.getReleaseOperation).toHaveBeenCalledWith("operation-1");
-    expect(screen.getByRole("button", { name: "Check service health" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Check recovery" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Check service health" }));
+    expect(
+      screen.getByRole("button", { name: "Check service health" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Check recovery" }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check service health" }),
+    );
     expect(await screen.findByText(/running bundle differs/)).toBeVisible();
     expect(api.observeCloudHealth).toHaveBeenCalledWith("operation-1");
-    expect(document.querySelector("time")).toHaveAttribute("datetime", observation.observedAt);
+    expect(document.querySelector("time")).toHaveAttribute(
+      "datetime",
+      observation.observedAt,
+    );
     expect(screen.getByText("tg-failed-run-1")).toBeInTheDocument();
     expect(screen.getByText("tg-recovery-run-1")).toBeInTheDocument();
     expect(api.getReleaseOperation).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("button", { name: "Resume verification" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Check service health" }));
+    expect(
+      screen.queryByRole("button", { name: "Resume verification" }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check service health" }),
+    );
     expect(await screen.findByText("Cloud service unavailable")).toBeVisible();
     expect(screen.queryByText("Latest service check")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Check service health" }));
-    expect(await screen.findByText(/belongs to another deployment/)).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check service health" }),
+    );
+    expect(
+      await screen.findByText(/belongs to another deployment/),
+    ).toBeVisible();
     expect(api.resumeCloudVerification).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Check recovery" }));
-    await waitFor(() => expect(api.reconcileCloudRecovery).toHaveBeenCalledWith("operation-1"));
+    await waitFor(() =>
+      expect(api.reconcileCloudRecovery).toHaveBeenCalledWith("operation-1"),
+    );
     expect(api.startRelease).not.toHaveBeenCalled();
   });
 
-  it.each(["complete", "ambiguous"])("offers the correct service action for %s", async (status) => {
+  it.each(["complete", "ambiguous"])(
+    "offers the correct service action for %s",
+    async (status) => {
+      const now = "2026-09-08T12:00:00Z";
+      const complete = status === "complete";
+      vi.mocked(api.getRelease).mockResolvedValue({
+        id: "release-1",
+        profile_id: "p1",
+        deployment_id: observation.deploymentId,
+        operation_id: "operation-1",
+        git_commit_hash: "commit-1",
+        release_version: "1.0.0",
+        channel: "stable",
+        status: complete ? "published" : "ambiguous",
+        created_at: now,
+        updated_at: now,
+      });
+      const operation = {
+        operation_id: "operation-1",
+        release_id: "release-1",
+        profile_id: "p1",
+        status,
+        created_at: now,
+        updated_at: now,
+        cloud_step: {
+          deployment_id: observation.deploymentId,
+          state: complete ? "verification_passed" : "verification_ambiguous",
+          verification_state: complete ? "passed" : "ambiguous",
+          verification_receipt: { observed_at: now },
+        },
+      };
+      vi.mocked(api.getReleaseOperation).mockResolvedValue(operation);
+      vi.mocked(api.resumeCloudVerification).mockResolvedValue(operation);
+      vi.mocked(api.observeCloudHealth).mockResolvedValue({
+        ...observation,
+        healthy: true,
+        reasonCode: "",
+        tlsStatus: "healthy",
+        observedReleaseDigest: "bundle-sha",
+      });
+      renderWithProviders(
+        <MemoryRouter initialEntries={["/releases/release-1"]}>
+          <Routes>
+            <Route path="/releases/:id" element={<ReleaseDetail />} />
+          </Routes>
+        </MemoryRouter>,
+        { withoutRouter: true },
+      );
+      const observe = "Check service health";
+      const resume = "Resume verification";
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: complete ? observe : resume,
+        }),
+      );
+      expect(
+        screen.queryByRole("button", { name: complete ? resume : observe }),
+      ).toBeNull();
+      if (complete) {
+        expect(
+          await screen.findByText(/running this release’s bundle/),
+        ).toBeVisible();
+        expect(screen.getByText("Service health at release")).toBeVisible();
+        expect(api.resumeCloudVerification).not.toHaveBeenCalled();
+      } else {
+        await waitFor(() =>
+          expect(api.resumeCloudVerification).toHaveBeenCalledWith(
+            "operation-1",
+          ),
+        );
+        expect(api.observeCloudHealth).not.toHaveBeenCalled();
+      }
+      expect(api.startRelease).not.toHaveBeenCalled();
+    },
+  );
+
+  it("retains a closed journey’s owner outcome and allows a new health sample without replay or recovery", async () => {
     const now = "2026-09-08T12:00:00Z";
-    const complete = status === "complete";
     vi.mocked(api.getRelease).mockResolvedValue({
       id: "release-1",
       profile_id: "p1",
-      deployment_id: observation.deploymentId,
       operation_id: "operation-1",
+      deployment_id: observation.deploymentId,
       git_commit_hash: "commit-1",
       release_version: "1.0.0",
       channel: "stable",
-      status: complete ? "published" : "ambiguous",
+      status: "failed",
       created_at: now,
       updated_at: now,
     });
-    const operation = {
+    vi.mocked(api.getReleaseOperation).mockResolvedValue({
       operation_id: "operation-1",
       release_id: "release-1",
       profile_id: "p1",
-      status,
+      status: "failed",
+      active_stage: "closed-unapproved",
       created_at: now,
       updated_at: now,
+      cloud_existing_deployment_id: observation.deploymentId,
       cloud_step: {
         deployment_id: observation.deploymentId,
-        state: complete ? "verification_passed" : "verification_ambiguous",
-        verification_state: complete ? "passed" : "ambiguous",
-        verification_receipt: { observed_at: now },
+        state: "closed_unverified",
+        verification_state: "passed",
+        target_verification_state: "inconclusive",
+        target_verification_receipt: {
+          binding: { deployment_id: observation.deploymentId },
+          receipt: {
+            receipt_id: "saved-journey",
+            state: "RECEIPT_STATE_CANCELLED",
+          },
+        },
+        publication_closure: {
+          review_key: "review",
+          deployment_id: observation.deploymentId,
+          original_evidence_digest: "same",
+          current_evidence_digest: "same",
+          observed_bundle_sha256: "closed-bundle",
+          observed_healthy: true,
+          observed_at: now,
+          closed_at: now,
+          closed_by: "Operator",
+        },
       },
-    };
-    vi.mocked(api.getReleaseOperation).mockResolvedValue(operation);
-    vi.mocked(api.resumeCloudVerification).mockResolvedValue(operation);
-    vi.mocked(api.observeCloudHealth).mockResolvedValue({
-      ...observation,
-      healthy: true,
-      reasonCode: "",
-      tlsStatus: "healthy",
-      observedReleaseDigest: "bundle-sha",
     });
+    vi.mocked(api.observeCloudHealth).mockResolvedValue(observation);
     renderWithProviders(
       <MemoryRouter initialEntries={["/releases/release-1"]}>
         <Routes>
@@ -389,102 +579,90 @@ describe("ReleaseDetail", () => {
       </MemoryRouter>,
       { withoutRouter: true },
     );
-    const observe = "Check service health";
-    const resume = "Resume verification";
-    fireEvent.click(await screen.findByRole("button", { name: complete ? observe : resume }));
-    expect(screen.queryByRole("button", { name: complete ? resume : observe })).toBeNull();
-    if (complete) {
-      expect(await screen.findByText(/running this release’s bundle/)).toBeVisible();
-      expect(screen.getByText("Service health at release")).toBeVisible();
-      expect(api.resumeCloudVerification).not.toHaveBeenCalled();
-    } else {
-      await waitFor(() => expect(api.resumeCloudVerification).toHaveBeenCalledWith("operation-1"));
-      expect(api.observeCloudHealth).not.toHaveBeenCalled();
-    }
-    expect(api.startRelease).not.toHaveBeenCalled();
-  });
-
-  it("retains a closed journey’s owner outcome and allows a new health sample without replay or recovery", async () => {
-    const now = "2026-09-08T12:00:00Z";
-    vi.mocked(api.getRelease).mockResolvedValue({
-      id: "release-1", profile_id: "p1", operation_id: "operation-1",
-      deployment_id: observation.deploymentId, git_commit_hash: "commit-1",
-      release_version: "1.0.0", channel: "stable", status: "failed",
-      created_at: now, updated_at: now,
-    });
-    vi.mocked(api.getReleaseOperation).mockResolvedValue({
-      operation_id: "operation-1", release_id: "release-1", profile_id: "p1",
-      status: "failed", active_stage: "closed-unapproved",
-      created_at: now, updated_at: now, cloud_existing_deployment_id: observation.deploymentId,
-      cloud_step: {
-        deployment_id: observation.deploymentId, state: "closed_unverified",
-        verification_state: "passed", target_verification_state: "inconclusive",
-        target_verification_receipt: {
-          binding: { deployment_id: observation.deploymentId },
-          receipt: { receipt_id: "saved-journey", state: "RECEIPT_STATE_CANCELLED" },
-        },
-        publication_closure: {
-          review_key: "review", deployment_id: observation.deploymentId,
-          original_evidence_digest: "same", current_evidence_digest: "same",
-          observed_bundle_sha256: "closed-bundle", observed_healthy: true,
-          observed_at: now, closed_at: now, closed_by: "Operator",
-        },
-      },
-    });
-    vi.mocked(api.observeCloudHealth).mockResolvedValue(observation);
-    renderWithProviders(
-      <MemoryRouter initialEntries={["/releases/release-1"]}>
-        <Routes><Route path="/releases/:id" element={<ReleaseDetail />} /></Routes>
-      </MemoryRouter>,
-      { withoutRouter: true },
+    fireEvent.click(
+      await screen.findByText("Closure decision and serving bundle"),
     );
-    fireEvent.click(await screen.findByText("Closure decision and serving bundle"));
     expect(screen.getByText("closed-bundle")).toBeVisible();
     fireEvent.click(screen.getByText("Journey evidence"));
     expect(screen.getByText("Test Genie · Cancelled")).toBeVisible();
-    expect(screen.queryByRole("button", { name: /recovery|close without promotion|resume verification/i })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Check service health" }));
-    await waitFor(() => expect(api.observeCloudHealth).toHaveBeenCalledWith("operation-1"));
+    expect(
+      screen.queryByRole("button", {
+        name: /recovery|close without promotion|resume verification/i,
+      }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check service health" }),
+    );
+    await waitFor(() =>
+      expect(api.observeCloudHealth).toHaveBeenCalledWith("operation-1"),
+    );
     expect(api.resumeCloudVerification).not.toHaveBeenCalled();
     expect(api.reconcileCloudRecovery).not.toHaveBeenCalled();
     expect(api.startRelease).not.toHaveBeenCalled();
   });
 
-  it.each(["ended", "imported"])("keeps the expired staging order read-only (%s)", async (state) => {
-    const now = "2026-12-27T12:00:00Z";
-    const profile = "web-console/staging";
-    const expired = state === "ended";
-    vi.mocked(api.getRelease).mockResolvedValue({
-      id: "release-1", operation_id: "operation-1", profile_id: profile,
-      git_commit_hash: "commit-1", release_version: "1.0.0", channel: "staging",
-      status: "failed", created_at: now, updated_at: now,
-    });
-    vi.mocked(api.getReleaseOperation).mockResolvedValue({
-      operation_id: "operation-1", release_id: "release-1", profile_id: profile,
-      status: expired ? "ambiguous" : "failed", active_stage: expired ? "reservation-ended" : "orchestrate",
-      created_at: now, updated_at: now,
-      cloud_acquire_compute: true, cloud_compute_manager_instance_id: "cm-1",
-      cloud_acquire_receipt: { instance_id: "cm-1", persisted_at: now },
-      cloud_step: expired ? undefined : {
-        operation_id: "operation-1", deployment_id: "dep", state: "downstream_started",
-        request_key: "dm-cloud:operation-1",
-      },
-      cloud_teardown_receipt: expired ? undefined : {
-        state: "released", compute_manager_instance_id: "cm-1", reason: "Confirmed", persisted_at: now,
-        teardown_idempotency_key: "dm-observed-retirement:operation-1",
-        owner_receipt: { state: "RELEASE_STATE_RELEASED" },
-      },
-    });
-    renderWithProviders(
-      <Routes><Route path="/releases/:id" element={<ReleaseDetail />} /></Routes>,
-      { route: "/releases/release-1" },
-    );
-    await screen.findByText(expired ? "Lease ended" : /These checks describe the original release/);
-    expect(screen.queryByText("Check service health")).toBeNull();
-    expect(screen.queryByText("Resume verification")).toBeNull();
-    expect(screen.queryByText("Prepare renewal review")).toBeNull();
-    expect(api.resumeCloudVerification).not.toHaveBeenCalled();
-  });
+  it.each(["ended", "imported"])(
+    "keeps the expired staging order read-only (%s)",
+    async (state) => {
+      const now = "2026-12-27T12:00:00Z";
+      const profile = "web-console/staging";
+      const expired = state === "ended";
+      vi.mocked(api.getRelease).mockResolvedValue({
+        id: "release-1",
+        operation_id: "operation-1",
+        profile_id: profile,
+        git_commit_hash: "commit-1",
+        release_version: "1.0.0",
+        channel: "staging",
+        status: "failed",
+        created_at: now,
+        updated_at: now,
+      });
+      vi.mocked(api.getReleaseOperation).mockResolvedValue({
+        operation_id: "operation-1",
+        release_id: "release-1",
+        profile_id: profile,
+        status: expired ? "ambiguous" : "failed",
+        active_stage: expired ? "reservation-ended" : "orchestrate",
+        created_at: now,
+        updated_at: now,
+        cloud_acquire_compute: true,
+        cloud_compute_manager_instance_id: "cm-1",
+        cloud_acquire_receipt: { instance_id: "cm-1", persisted_at: now },
+        cloud_step: expired
+          ? undefined
+          : {
+              operation_id: "operation-1",
+              deployment_id: "dep",
+              state: "downstream_started",
+              request_key: "dm-cloud:operation-1",
+            },
+        cloud_teardown_receipt: expired
+          ? undefined
+          : {
+              state: "released",
+              compute_manager_instance_id: "cm-1",
+              reason: "Confirmed",
+              persisted_at: now,
+              teardown_idempotency_key: "dm-observed-retirement:operation-1",
+              owner_receipt: { state: "RELEASE_STATE_RELEASED" },
+            },
+      });
+      renderWithProviders(
+        <Routes>
+          <Route path="/releases/:id" element={<ReleaseDetail />} />
+        </Routes>,
+        { route: "/releases/release-1" },
+      );
+      await screen.findByText(
+        expired ? "Lease ended" : /These checks describe the original release/,
+      );
+      expect(screen.queryByText("Check service health")).toBeNull();
+      expect(screen.queryByText("Resume verification")).toBeNull();
+      expect(screen.queryByText("Prepare renewal review")).toBeNull();
+      expect(api.resumeCloudVerification).not.toHaveBeenCalled();
+    },
+  );
 
   it("checks retirement without offering lease renewal or another retirement", async () => {
     const now = "2026-09-08T12:00:00Z";
@@ -497,7 +675,11 @@ describe("ReleaseDetail", () => {
       updated_at: now,
       cloud_compute_manager_instance_id: "cm-1",
       cloud_acquire_receipt: { instance_id: "cm-1", persisted_at: now },
-      cloud_teardown_receipt: { state: "ambiguous", reason: "Awaiting reply", persisted_at: now },
+      cloud_teardown_receipt: {
+        state: "ambiguous",
+        reason: "Awaiting reply",
+        persisted_at: now,
+      },
     };
     vi.mocked(api.getRelease).mockResolvedValue({
       id: "release-1",
@@ -514,7 +696,11 @@ describe("ReleaseDetail", () => {
     vi.mocked(api.requestCloudTeardown).mockImplementation(async () => {
       const saved = {
         ...operation,
-        cloud_teardown_receipt: { state: "released", reason: "Confirmed", persisted_at: now },
+        cloud_teardown_receipt: {
+          state: "released",
+          reason: "Confirmed",
+          persisted_at: now,
+        },
       };
       vi.mocked(api.getReleaseOperation).mockResolvedValue(saved);
       return saved;
@@ -525,13 +711,18 @@ describe("ReleaseDetail", () => {
       </Routes>,
       { route: "/releases/release-1" },
     );
-    const check = await screen.findByRole("button", { name: "Check retirement" });
+    const check = await screen.findByRole("button", {
+      name: "Check retirement",
+    });
     expect(screen.queryByText("Prepare renewal review")).toBeNull();
     expect(api.requestCloudTeardown).not.toHaveBeenCalled();
     fireEvent.click(check);
     expect(await screen.findByText("Server retired")).toBeVisible();
     expect(api.requestCloudTeardown).toHaveBeenCalledOnce();
-    expect(api.requestCloudTeardown).toHaveBeenCalledWith("operation-1", "check");
+    expect(api.requestCloudTeardown).toHaveBeenCalledWith(
+      "operation-1",
+      "check",
+    );
     expect(api.prepareLeaseRenewalReview).not.toHaveBeenCalled();
     expect(screen.queryByText("Prepare renewal review")).toBeNull();
     expect(screen.queryByText("Check retirement")).toBeNull();
@@ -555,7 +746,9 @@ describe("ReleaseDetail", () => {
         artifacts: [],
       },
     });
-    vi.mocked(api.getReleaseDossier).mockRejectedValue(new Error("dossier unavailable"));
+    vi.mocked(api.getReleaseDossier).mockRejectedValue(
+      new Error("dossier unavailable"),
+    );
 
     renderWithProviders(
       <MemoryRouter initialEntries={["/releases/release-incomplete"]}>
@@ -571,7 +764,9 @@ describe("ReleaseDetail", () => {
     expect(screen.getByText("dossier unavailable")).toBeVisible();
     expect(screen.getByText(/Health unavailable/)).toBeInTheDocument();
     expect(
-      screen.getByText("No publication, client update or recovery receipts recorded."),
+      screen.getByText(
+        "No publication, client update or recovery receipts recorded.",
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText("Destination kind")).toBeInTheDocument();
     expect(screen.getByText("No target status recorded.")).toBeInTheDocument();
@@ -604,7 +799,9 @@ describe("ReleaseDetail", () => {
         updated_at: "2026-09-08T12:00:00Z",
       });
       renderWithProviders(
-        <MemoryRouter initialEntries={["/releases/release-2?operation_id=operation-1"]}>
+        <MemoryRouter
+          initialEntries={["/releases/release-2?operation_id=operation-1"]}
+        >
           <Routes>
             <Route path="/releases/:id" element={<ReleaseDetail />} />
           </Routes>
@@ -615,7 +812,9 @@ describe("ReleaseDetail", () => {
       expect(
         screen.queryByRole("button", { name: "Check service health" }),
       ).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Check recovery" })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Check recovery" }),
+      ).not.toBeInTheDocument();
     },
   );
 
@@ -638,7 +837,10 @@ describe("ReleaseDetail", () => {
       status: "failed",
       created_at: "2026-09-08T12:00:00Z",
       updated_at: "2026-09-08T12:01:00Z",
-      cloud_step: { deployment_id: "dep-1", state: "recovery_decision_required" },
+      cloud_step: {
+        deployment_id: "dep-1",
+        state: "recovery_decision_required",
+      },
       cloud_recovery_handoff: {
         operation_id: "operation-1",
         release_id: "release-1",
@@ -684,7 +886,9 @@ describe("ReleaseDetail", () => {
     });
 
     renderWithProviders(
-      <MemoryRouter initialEntries={["/releases/release-1?operation_id=operation-1"]}>
+      <MemoryRouter
+        initialEntries={["/releases/release-1?operation_id=operation-1"]}
+      >
         <Routes>
           <Route path="/releases/:id" element={<ReleaseDetail />} />
         </Routes>
@@ -692,7 +896,9 @@ describe("ReleaseDetail", () => {
       { withoutRouter: true },
     );
     expect(
-      await screen.findByRole("region", { name: "Failed verification recovery handoff" }),
+      await screen.findByRole("region", {
+        name: "Failed verification recovery handoff",
+      }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Check recovery" }));
     expect(await screen.findByText("s2c-recovery-receipt")).toBeInTheDocument();
@@ -701,7 +907,9 @@ describe("ReleaseDetail", () => {
   });
 
   it("reports release retrieval failures and empty records", async () => {
-    vi.mocked(api.getRelease).mockRejectedValueOnce(new Error("release unavailable"));
+    vi.mocked(api.getRelease).mockRejectedValueOnce(
+      new Error("release unavailable"),
+    );
     renderWithProviders(
       <MemoryRouter initialEntries={["/releases/release-1"]}>
         <Routes>
@@ -722,7 +930,9 @@ describe("ReleaseDetail", () => {
       </MemoryRouter>,
       { withoutRouter: true },
     );
-    expect(await screen.findByText("Release record was not returned.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Release record was not returned."),
+    ).toBeInTheDocument();
   });
 
   it("doesn’t mistake missing default protobuf fields, a refused upload or a recovery preview for success", async () => {
@@ -742,7 +952,9 @@ describe("ReleaseDetail", () => {
         channel: "stable",
         configuration_digest: "digest",
       },
-      platforms: [{ platform: "linux", status: "verify_failed", release_id: "r" }],
+      platforms: [
+        { platform: "linux", status: "verify_failed", release_id: "r" },
+      ],
       publication_receipts: [
         {
           candidate_id: "c",
@@ -797,7 +1009,9 @@ describe("ReleaseDetail", () => {
         unsupported_controls: [],
       },
     });
-    vi.mocked(api.reverifyRelease).mockRejectedValue(new Error("Download check timed out"));
+    vi.mocked(api.reverifyRelease).mockRejectedValue(
+      new Error("Download check timed out"),
+    );
     renderWithProviders(
       <MemoryRouter initialEntries={["/releases/r"]}>
         <Routes>
@@ -810,7 +1024,9 @@ describe("ReleaseDetail", () => {
     expect(screen.getByText("Not executed")).toBeVisible();
     expect(screen.getByText("Expected 2.3 · Found 2.2")).toBeVisible();
     expect(screen.getByText(/SHA-512 unconfirmed/)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Check service health" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Check service health" }),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Check downloads" }));
     expect(await screen.findByText("Download check timed out")).toBeVisible();
     expect(api.reverifyRelease).toHaveBeenCalledWith("r", true);
@@ -864,7 +1080,9 @@ describe("ReleaseDetail", () => {
       </MemoryRouter>,
       { withoutRouter: true },
     );
-    expect(await screen.findByText(/link names a different operation/)).toBeVisible();
+    expect(
+      await screen.findByText(/link names a different operation/),
+    ).toBeVisible();
     expect(api.getReleaseOperation).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Open saved release" }));
     expect(await screen.findByText(/Upload files/)).toBeVisible();

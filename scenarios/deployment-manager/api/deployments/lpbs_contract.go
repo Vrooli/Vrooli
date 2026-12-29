@@ -85,25 +85,27 @@ type ReadinessGate struct {
 
 // LPBSVerifyRequest is the input for a post-release verify call.
 type LPBSVerifyRequest struct {
-	AppKey          string
-	Channel         string
-	Platform        string
-	ExpectedVersion string
-	ExpectedSHA512  string
-	Deep            bool
+	ExpectedWindowsPackageDigest string
+	AppKey                       string
+	Channel                      string
+	Platform                     string
+	ExpectedVersion              string
+	ExpectedSHA512               string
+	Deep                         bool
 }
 
 // LPBSVerifyResult mirrors LPBS /verify response.
 type LPBSVerifyResult struct {
-	AppKey          string `json:"app_key"`
-	Channel         string `json:"channel"`
-	Platform        string `json:"platform"`
-	ExpectedVersion string `json:"expected_version"`
-	ObservedVersion string `json:"observed_version,omitempty"`
-	ObservedSHA512  string `json:"observed_sha512,omitempty"`
-	SHA512Match     bool   `json:"sha512_match"`
-	Match           bool   `json:"match"`
-	Error           string `json:"error,omitempty"`
+	WindowsPackageDigest string `json:"windows_package_digest,omitempty"`
+	AppKey               string `json:"app_key"`
+	Channel              string `json:"channel"`
+	Platform             string `json:"platform"`
+	ExpectedVersion      string `json:"expected_version"`
+	ObservedVersion      string `json:"observed_version,omitempty"`
+	ObservedSHA512       string `json:"observed_sha512,omitempty"`
+	SHA512Match          bool   `json:"sha512_match"`
+	Match                bool   `json:"match"`
+	Error                string `json:"error,omitempty"`
 }
 
 // UnmarshalJSON accepts only the producer's canonical actual_* fields. The
@@ -112,15 +114,16 @@ type LPBSVerifyResult struct {
 // producer's byte and version observations.
 func (r *LPBSVerifyResult) UnmarshalJSON(data []byte) error {
 	type wire struct {
-		AppKey          string  `json:"app_key"`
-		Channel         string  `json:"channel"`
-		Platform        string  `json:"platform"`
-		ExpectedVersion string  `json:"expected_version"`
-		ActualVersion   *string `json:"actual_version"`
-		ActualSHA512    *string `json:"actual_sha512"`
-		SHA512Match     *bool   `json:"sha512_match"`
-		Match           bool    `json:"match"`
-		Error           string  `json:"error,omitempty"`
+		AppKey               string  `json:"app_key"`
+		Channel              string  `json:"channel"`
+		Platform             string  `json:"platform"`
+		ExpectedVersion      string  `json:"expected_version"`
+		WindowsPackageDigest string  `json:"windows_package_digest,omitempty"`
+		ActualVersion        *string `json:"actual_version"`
+		ActualSHA512         *string `json:"actual_sha512"`
+		SHA512Match          *bool   `json:"sha512_match"`
+		Match                bool    `json:"match"`
+		Error                string  `json:"error,omitempty"`
 	}
 	var value wire
 	if err := json.Unmarshal(data, &value); err != nil {
@@ -131,6 +134,7 @@ func (r *LPBSVerifyResult) UnmarshalJSON(data []byte) error {
 	}
 	r.AppKey, r.Channel, r.Platform = value.AppKey, value.Channel, value.Platform
 	r.ExpectedVersion = value.ExpectedVersion
+	r.WindowsPackageDigest = value.WindowsPackageDigest
 	r.ObservedVersion = *value.ActualVersion
 	r.ObservedSHA512 = *value.ActualSHA512
 	r.SHA512Match = *value.SHA512Match

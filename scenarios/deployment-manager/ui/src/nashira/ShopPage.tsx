@@ -155,7 +155,13 @@ export function ShopPage({
   }
   const installer = shop.private_installer && profile.tiers.includes(2) && (
     <DesktopInstaller
-      key={JSON.stringify([profile.scenario, profile.id, shop.id])}
+      key={JSON.stringify([
+        profile.scenario,
+        profile.id,
+        shop.id,
+        shop.platform,
+      ])}
+      platform={shop.platform}
       app={profile.scenario}
       profile={profile.id}
       shop={shop.id}

@@ -80,6 +80,9 @@ func (req *LPBSVerifyRequest) verifyPath() string {
 	if req.ExpectedSHA512 != "" {
 		q.Set("expected_sha512", req.ExpectedSHA512)
 	}
+	if req.ExpectedWindowsPackageDigest != "" {
+		q.Set("expected_windows_package_digest", req.ExpectedWindowsPackageDigest)
+	}
 	if req.Deep {
 		q.Set("deep", "true")
 	}
@@ -116,6 +119,9 @@ func (req *LPBSVerifyRequest) decodeVerification(respBody []byte) (*LPBSVerifyRe
 	}
 	if result.AppKey != req.AppKey || result.Channel != req.Channel || result.Platform != req.Platform {
 		return nil, fmt.Errorf("verify response identity does not match request")
+	}
+	if req.ExpectedWindowsPackageDigest != "" && req.ExpectedWindowsPackageDigest != result.WindowsPackageDigest {
+		return nil, fmt.Errorf("verify response has different Windows package evidence")
 	}
 	if req.ExpectedVersion != "" && result.ExpectedVersion != req.ExpectedVersion {
 		return nil, fmt.Errorf("verify response expected_version does not match request")

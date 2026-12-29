@@ -246,7 +246,7 @@
         "type": "scenario",
         "enabled": true,
         "required": false,
-        "startup_policy": "ignore",
+        "startup_policy": "try_start",
         "runtime_only": true,
         "description": "Verify and publish a reviewed agent plugin to the configured registry.",
         "runtime_only_rationale": "The AI directories shop calls the package and publication endpoints through service discovery.",
@@ -262,13 +262,33 @@
         "runtime_only_rationale": "The Chrome adapter discovers the extension service to read the private build and ZIP.",
         "degraded_behavior": "Chrome cannot validate or upload a ZIP. Other shops remain available."
       },
+      "device-control": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "description": "Show device and emulator availability while planning release tests.",
+        "runtime_only_rationale": "The planner reads stored inventory on demand and rechecks selections at build admission.",
+        "degraded_behavior": "Local manual tests remain available and other devices show a coverage gap."
+      },
+      "scenario-to-ios": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "runtime_only": true,
+        "description": "Generate a private Xcode project and check Apple build readiness.",
+        "runtime_only_rationale": "The iOS producer discovers Deployment Manager as its evidence consumer. Project generation needs this owner only when iOS is selected.",
+        "degraded_behavior": "iOS shows an unconfirmed builder. Other packaging tracks continue."
+      },
       "scenario-to-android": {
         "type": "scenario",
         "enabled": true,
         "required": false,
         "startup_policy": "ignore",
         "runtime_only": true,
-        "description": "Run Android validation against an immutable producer artifact.",
+        "description": "Build private Android packages and validate immutable artifacts.",
         "runtime_only_rationale": "The Android client discovers the service port for validation and matrix requests.",
         "degraded_behavior": "Android validation remains unavailable until the producer returns."
       },
@@ -288,7 +308,7 @@
         "required": false,
         "startup_policy": "ignore",
         "runtime_only": true,
-        "description": "Retrieve release verification evidence.",
+        "description": "Start and follow comprehensive suites and retrieve release verification evidence.",
         "runtime_only_rationale": "Deployment Manager discovers the Test Genie API when checking release evidence.",
         "degraded_behavior": "Releases requiring fresh test evidence wait for verification."
       },
@@ -392,12 +412,12 @@
         "type": "scenario"
       },
       "agent-manager": {
-        "degraded_behavior": "Failed walks remain available for manual repair",
-        "description": "Store shopper repair tasks",
+        "degraded_behavior": "Manual setup and failed shopper walks remain available. Agent tasks and status are unavailable.",
+        "description": "Store shopper repair tasks and run operator-approved deployment investigations.",
         "enabled": true,
         "required": false,
         "runtime_only": true,
-        "runtime_only_rationale": "Generated Connect task client resolved at runtime",
+        "runtime_only_rationale": "Deployment tasks and run receipts use Agent Manager through a runtime-discovered Connect client.",
         "startup_policy": "ignore",
         "type": "scenario"
       }

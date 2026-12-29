@@ -1,0 +1,118 @@
+.factory .trackname > svg {
+  flex-shrink: 0;
+}
+.factory .rail {
+  min-width: 0;
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.factory .rail > span {
+  min-width: min(70px, 25%);
+  overflow-wrap: anywhere;
+}
+.factory .rail > span:nth-last-child(n + 7):after {
+  display: none;
+}
+.factory .logline span,
+.factory .build-files,
+.factory .trackname small,
+.factory .banner h1 {
+  overflow-wrap: anywhere;
+}
+.factory .build-files .drow > div,
+.factory .banner > div {
+  min-width: 0;
+}
+.factory .build-files .drow {
+  gap: 16px;
+}
+@media (max-width: 760px) {
+  .factory .rail > span {
+    min-width: min(44px, 16%);
+  }
+  .factory .runhead {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .factory .build-files .drow {
+    flex-wrap: wrap;
+  }
+}
+.factory .build-device {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.factory .suite-progress {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--mut);
+  text-align: left;
+}
+.factory .suite-cells {
+  display: flex;
+  gap: clamp(1px, 0.3vw, 4px);
+  margin-top: 5px;
+  min-width: 0;
+}
+.factory .suite-cells i {
+  flex: 1;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.factory .suite-cells [data-stage="completed"] {
+  background: var(--ok);
+}
+.factory .suite-cells [data-stage="failed"],
+.factory .suite-cells [data-stage="unavailable"],
+.factory .suite-cells [data-stage="unknown"] {
+  background: var(--bad);
+}
+.factory .suite-cells [data-stage="running"] {
+  background: var(--pri);
+}
+.factory .suite-cells [data-stage="skipped"] {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--mut) 0 2px,
+    transparent 2px 5px
+  );
+}
+.factory .suite-progress strong,
+.factory .suite-details [data-stage="failed"] b {
+  color: var(--bad);
+}
+.factory .suite-details summary {
+  cursor: pointer;
+  padding: 14px 0;
+  color: var(--pri);
+  font-weight: 700;
+}
+.factory .suite-details ul {
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  column-gap: 22px;
+}
+.factory .suite-details li {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.factory .suite-details [data-stage="completed"] b {
+  color: var(--ok);
+}
+.factory .suite-details [data-stage="running"] b {
+  color: var(--pri);
+}

@@ -66,9 +66,17 @@ func TestPrepareDesktopDestinationWithoutReleaseHistory(t *testing.T) {
 		if err := json.Unmarshal(out.Body.Bytes(), &result); err != nil {
 			t.Fatal(err)
 		}
+		var requested struct{ Profile string }
+		if err := json.Unmarshal([]byte(body), &requested); err != nil {
+			t.Fatal(err)
+		}
+		expected, err := cfgRepo.Get(t.Context(), requested.Profile)
+		if err != nil || expected == nil {
+			t.Fatal("missing profile configuration", err)
+		}
 		d := result.Destination
 		saved, err := rr.GetDestinationRevision(t.Context(), d.ID)
-		if err != nil || saved == nil || saved.Revision != d.Revision || d.Revision.ConfigurationDigest != cfg.ConfigurationDigest() || d.Revision.DestinationID != "site" || d.Revision.Channel != "stable" {
+		if err != nil || saved == nil || saved.Revision != d.Revision || d.Revision.ConfigurationDigest != expected.ConfigurationDigest() || d.Revision.DestinationID != "site" || d.Revision.Channel != "stable" {
 			t.Fatalf("invalid destination %+v %v", d, err)
 		}
 		return d.ID
@@ -80,12 +88,16 @@ func TestPrepareDesktopDestinationWithoutReleaseHistory(t *testing.T) {
 		if _, err := profileRepo.Create(t.Context(), &profiles.Profile{ID: id, Scenario: app, Name: app, Tiers: []int{2}, Settings: map[string]any{"delivery_target": "desktop"}}); err != nil {
 			t.Fatal(err)
 		}
-		unsupported := *cfg
-		unsupported.ProfileID = id
-		if err := cfgRepo.Upsert(t.Context(), &unsupported); err != nil {
+		candidateConfig := *cfg
+		candidateConfig.ProfileID = id
+		if err := cfgRepo.Upsert(t.Context(), &candidateConfig); err != nil {
 			t.Fatal(err)
 		}
-		send(strings.NewReplacer("landing-page-business-suite", app, "first", id).Replace(body), true, 409)
+		want := 409
+		if app == "web-console" {
+			want = 200
+		}
+		send(strings.NewReplacer("landing-page-business-suite", app, "first", id).Replace(body), true, want)
 	}
 	send(strings.ReplaceAll(body, "landing-page-business-suite", "elsewhere"), true, 409)
 	send(strings.ReplaceAll(body, ":1", ":2"), true, 409)
@@ -114,7 +126,7 @@ func TestDesktopCandidateOnlyOffersAppImageQualification(t *testing.T) {
 	for _, test := range []struct{ app, profile, format, blocker string }{
 		{"landing-page-business-suite", "suite/desktop", "appimage", ""},
 		{"web-console", "web-console/staging", "", "cloud staging only"},
-		{"web-console", "console/desktop", "", "cloud staging only"},
+		{"web-console", "console/desktop", "appimage", ""},
 		{"system-monitor", "monitor/desktop", "", "signed Electron project"},
 		{"another-app", "another-app/desktop", "", "no signed desktop"},
 	} {

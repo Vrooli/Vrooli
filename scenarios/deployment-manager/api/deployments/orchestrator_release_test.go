@@ -748,12 +748,12 @@ func TestPublishToLPBSPersistenceFailureAfterOwnerStartIsAmbiguous(t *testing.T)
 	o.publishPipelineRunner = &fakePublishPipelineRunner{status: &PipelineStatus{
 		CurrentState: "completed",
 		Provenance:   &PipelineBuildProvenance{Version: "1.0.0", GitCommitHash: "commit-1"},
-		Stages:       map[string]*PipelineStageResult{"deploy": {Details: map[string]any{"artifacts": []any{map[string]any{"artifact_id": 7, "platform": "linux-x64", "sha512": "artifact-digest", "destination_object": "lpbs://staging/linux-x64/1"}}}}},
+		Stages:       map[string]*PipelineStageResult{"deploy": {Details: map[string]any{"release_id": "release-1", "readiness_review_key": "test-review", "artifacts": []any{map[string]any{"custody_object_id": "retained-1", "artifact_id": 7, "platform": "linux-x64", "sha256": "artifact", "sha512": strings.Repeat("e", 128), "destination_object": "lpbs://staging/linux-x64/1"}}}}},
 	}}
 	response := &DeployDesktopResponse{}
 	step := OrchestrationStep{Name: "Publish desktop artifacts"}
 	o.publishToDestination(context.Background(), &profiles.Profile{Scenario: "demo"}, DeployDesktopRequest{
-		ProfileID: "p1", ReleaseID: "release-1", DestinationRevisionID: "destination-1", Platforms: []string{"linux-x64"}, Channel: "stable", ReleaseVersion: "1.0.0", GitCommitHash: "commit-1", ArtifactDigest: "sha256:manifest",
+		ProfileID: "p1", ReleaseID: "release-1", DestinationRevisionID: "destination-1", Platforms: []string{"linux-x64"}, Channel: "stable", ReleaseVersion: "1.0.0", GitCommitHash: "commit-1", ArtifactDigest: "sha256:manifest", RetainedArtifact: testRetainedArtifact(), ReadinessReviewKey: "test-review",
 	}, response, &step)
 	if response.Status != "ambiguous" || step.Status != "failed" {
 		t.Fatalf("owner effect followed by persistence failure = status %q, step %+v; want ambiguous/failed", response.Status, step)

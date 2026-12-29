@@ -102,7 +102,8 @@ func (o *Orchestrator) publishToDestination(ctx context.Context, profile *profil
 	}
 	pipelineReq.Channel = plan.Channel
 	pipelineReq.DeployConfig = &PublishDeployConfig{
-		AppImageSignatures:      req.AppImageSignatures,
+		AppImageSignatures: req.AppImageSignatures,
+		RetainedArtifact:   req.RetainedArtifact, ProfileID: req.ProfileID,
 		ScenarioName:            LPBSScenarioSlug,
 		RemoteProfile:           plan.LPBSRemoteProfile,
 		AppKey:                  plan.LPBSAppKey,
@@ -118,6 +119,10 @@ func (o *Orchestrator) publishToDestination(ctx context.Context, profile *profil
 		CandidateQualification:  candidateQualification,
 	}
 
+	if req.RetainedArtifact == nil {
+		fail("commercial staging requires the immutable signed package")
+		return
+	}
 	var client publishPipelineRunner = o.publishPipelineRunner
 	if client == nil {
 		var err error
@@ -161,6 +166,10 @@ func (o *Orchestrator) publishToDestination(ctx context.Context, profile *profil
 	}
 	if !exactArtifactTargetSet(req.Platforms, deployResult.Artifacts) {
 		fail(fmt.Sprintf("published target set does not match requested target set (%s)", strings.Join(req.Platforms, ",")))
+		return
+	}
+	if err := checkStagedRelease(req, deployResult); err != nil {
+		fail(err.Error())
 		return
 	}
 	if o.publishedVersionsRepo == nil {

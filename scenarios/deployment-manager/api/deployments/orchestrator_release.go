@@ -50,11 +50,13 @@ func (o *Orchestrator) RunDeploy(ctx context.Context, req releases.DeployRequest
 		CloudComputeManagerInstanceID:     req.CloudComputeManagerInstanceID,
 		CloudRunPreflight:                 req.CloudRunPreflight,
 	}
+	var candidate *releases.CandidateRecord
 	if req.ReleaseID != "" {
 		if o.releaseIdentity == nil {
 			return nil, fmt.Errorf("release identity repository is required for release execution")
 		}
-		candidate, err := o.validateCandidateTargets(ctx, req)
+		var err error
+		candidate, err = o.validateCandidateTargets(ctx, req)
 		if err != nil {
 			return nil, err
 		}
@@ -79,13 +81,39 @@ func (o *Orchestrator) RunDeploy(ctx context.Context, req releases.DeployRequest
 	}
 	ds.effectiveTimeout = 20 * time.Minute
 	ds.deploymentMode = "bundled"
-	ds.buildPlatforms = resolveBuildPlatforms(internal.Platforms)
-	ds.installerTargets = resolveInstallerTargets(internal.Platforms)
+	if req.ReleaseID == "" {
+		ds.buildPlatforms = resolveBuildPlatforms(internal.Platforms)
+		ds.installerTargets = resolveInstallerTargets(internal.Platforms)
+	}
 
 	if code := o.deployLoadProfile(ds); code != 0 {
 		return summarizeResult(ds), nil
 	}
 	standaloneCloud := req.StandaloneCloud()
+	if !standaloneCloud && req.ReleaseID != "" {
+		retained, err := o.retainedRelease(ctx, req, ds.profile, candidate)
+		if err != nil {
+			return nil, err
+		}
+		ds.req.RetainedArtifact = retained
+		if retained.GetTargetIdentity().GetOs() == "windows" {
+			digest, err := candidate.Candidate.WindowsPackageDigest(retained.GetTargetIdentity().GetId(), req.ReleaseVersion)
+			if err != nil {
+				return nil, err
+			}
+			ds.req.WindowsPackageDigest = digest
+			owner, ok := o.releasesRepo.(interface {
+				WindowsPromotionPredecessor(context.Context, string, string) (string, error)
+			})
+			if !ok {
+				return nil, fmt.Errorf("missing reviewed Windows update history")
+			}
+			ds.req.WindowsPredecessorDigest, err = owner.WindowsPromotionPredecessor(ctx, req.ReleaseID, retained.GetTargetIdentity().GetId())
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	if standaloneCloud {
 		if o.releasesRepo == nil {
 			return nil, fmt.Errorf("cloud deployment requires a durable release repository")
@@ -133,6 +161,13 @@ func (o *Orchestrator) RunDeploy(ctx context.Context, req releases.DeployRequest
 	if code := o.deployValidateAndSign(ds); code != 0 {
 		return summarizeResult(ds), nil
 	}
+	if ds.req.RetainedArtifact != nil {
+		step := o.startStep("Select approved signed installer")
+		o.successStep(&step, "Reusing the retained package for "+ds.req.Platforms[0])
+		ds.response.Steps = append(ds.response.Steps, step)
+		o.finalizeAndVerifyRelease(ds)
+		return summarizeResult(ds), nil
+	}
 	if code := o.deployAssembleManifest(ds); code != 0 {
 		return summarizeResult(ds), nil
 	}
@@ -174,7 +209,7 @@ func (o *Orchestrator) validateCandidateTargets(ctx context.Context, req release
 	for _, platform := range req.Platforms {
 		requested[platform] = struct{}{}
 	}
-	if len(expected) != len(requested) {
+	if len(expected) != len(requested) || len(requested) != len(req.Platforms) || len(expected) != len(record.Candidate.Artifacts) {
 		return nil, fmt.Errorf("release target set does not match candidate %q", req.CandidateID)
 	}
 	for target := range expected {

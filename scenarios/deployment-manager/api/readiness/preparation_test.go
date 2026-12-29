@@ -132,7 +132,7 @@ func (f candidateResolverFake) ResolveCandidate(context.Context, string) (Candid
 
 type rampEvidenceResolverFake struct{ rows []RampEvidence }
 
-func (f rampEvidenceResolverFake) ListRampEvidence(context.Context, string, string) ([]RampEvidence, error) {
+func (f rampEvidenceResolverFake) ListRampEvidence(context.Context, ReviewIdentity) ([]RampEvidence, error) {
 	return f.rows, nil
 }
 
@@ -484,11 +484,11 @@ func TestRampEvidenceDoesNotReuseOnePlatformRowAcrossTargets(t *testing.T) {
 	}
 	identity := prepareIdentity()
 	identity.Targets = []string{"linux-x64", "linux-arm64"}
-	evidence, err := (RampEvidenceProducer{Resolver: rampEvidenceResolverFake{rows: []RampEvidence{{Platform: "linux", Disposition: "passed", RunID: "run-linux"}}}}).Collect(context.Background(), identity, criterion)
+	evidence, err := (RampEvidenceProducer{Resolver: rampEvidenceResolverFake{rows: []RampEvidence{{Target: "linux", Disposition: "passed", RunID: "run-linux"}}}}).Collect(context.Background(), identity, criterion)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if evidence.Status != SignalFailed || !strings.Contains(evidence.Detail, "missing=linux-arm64") {
+	if evidence.Status != SignalFailed || !strings.Contains(evidence.Detail, "missing=linux-x64,linux-arm64") {
 		t.Fatalf("one broad platform row was reused: %+v", evidence)
 	}
 }
@@ -699,6 +699,21 @@ func TestPrepareMissingResolverDoesNotEstablishFirstRelease(t *testing.T) {
 	for _, item := range repo.evidence {
 		if item.Status != SignalUnknown || item.Applicability != "unknown" {
 			t.Errorf("%s incorrectly exempted: %+v", item.CriterionID, item)
+		}
+	}
+}
+
+func TestWebConsoleDownloadQualificationIsDerivedFromIdentity(t *testing.T) {
+	criterion := DefaultChecklist().ByID()["web-console-desktop-qualification"]
+	if criterion.ProducerBinding() != "test-genie.web-console.desktop-qualification" || criterion.Waiver.Eligible || criterion.CleanRequirement != Required {
+		t.Fatalf("unsafe qualification policy: %+v", criterion)
+	}
+	for _, tc := range []struct{ scenario, channel, want string }{{"web-console", "stable", "true"}, {"web-console", "staging", "false"}, {"landing-page-business-suite", "stable", "false"}} {
+		id := prepareIdentity()
+		id.Scenario, id.Channel = tc.scenario, tc.channel
+		eval, err := (&Preparer{}).startEvaluation(t.Context(), PrepareRequest{Identity: id, Facts: map[string]string{criterion.Applicability: "false"}})
+		if err != nil || eval.request.Facts[criterion.Applicability] != tc.want {
+			t.Fatal(tc, err)
 		}
 	}
 }

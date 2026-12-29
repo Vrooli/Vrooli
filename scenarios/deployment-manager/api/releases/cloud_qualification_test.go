@@ -12,6 +12,7 @@ import (
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	scenariovalidationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
 	validationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/validation"
+	"google.golang.org/protobuf/types/known/timestamppb"
 	_ "modernc.org/sqlite"
 )
 
@@ -45,11 +46,11 @@ func stagingQualification(t *testing.T) (*SQLRepository, StartRequest, *validati
 		t.Fatal(err)
 	}
 	sha := strings.Repeat("b", 64)
-	intent, err := repo.RegisterCandidateIntent(ctx, CandidateIntent{Scenario: "web-console", ProfileID: CloudA2ProfileID, CandidateCommit: strings.Repeat("e", 40), ProfileRevision: "rev", ExpectedLinuxSignerRef: "gpg:fixture", PolicyDigest: "sha256:policy", PolicyVersion: 4, Targets: []TargetIdentity{{ID: "linux-x64", Platform: "linux", OS: "linux", Architecture: "x64", Format: "tar.gz"}}, Channel: "staging", DestinationRevisionID: destination.ID, AuthorizationEpoch: 1, SourceReleaseDigest: strings.Repeat("a", 64)})
+	intent, err := repo.RegisterCandidateIntent(ctx, CandidateIntent{Scenario: "web-console", ProfileID: CloudA2ProfileID, CandidateCommit: strings.Repeat("e", 40), ProfileRevision: "rev", ExpectedLinuxSignerRef: "gpg:" + strings.Repeat("1", 40), PolicyDigest: "sha256:policy", PolicyVersion: 4, Targets: []TargetIdentity{{ID: "linux-x64", Platform: "linux", OS: "linux", Architecture: "x64", Format: "tar.gz"}}, Channel: "staging", DestinationRevisionID: destination.ID, AuthorizationEpoch: 1, SourceReleaseDigest: strings.Repeat("a", 64)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	candidate, err := repo.RegisterCandidate(ctx, Candidate{SourceRevision: intent.CandidateCommit, ProfileRevision: intent.ProfileRevision, BuildInputs: map[string]string{"cloud_bundle_sha256": sha}, DependencyLockDigest: "sha256:lock", PolicyDigest: intent.PolicyDigest, Artifacts: []CandidateArtifact{{Target: intent.Targets[0], ImmutableRef: "s2d-custody:object", Digest: "sha256:" + sha, SizeBytes: 5, SignatureDigest: "sha256:signature", SignerRef: intent.ExpectedLinuxSignerRef}}})
+	candidate, err := repo.RegisterCandidate(ctx, Candidate{SourceRevision: intent.CandidateCommit, ProfileRevision: intent.ProfileRevision, BuildInputs: map[string]string{"cloud_bundle_sha256": sha}, DependencyLockDigest: "sha256:lock", PolicyDigest: intent.PolicyDigest, Artifacts: []CandidateArtifact{{Target: intent.Targets[0], ImmutableRef: "s2d-custody:object", Digest: "sha256:" + sha, SizeBytes: 5, SignatureDigest: "sha512:" + strings.Repeat("1", 128), SignerRef: intent.ExpectedLinuxSignerRef}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,10 +61,11 @@ func stagingQualification(t *testing.T) (*SQLRepository, StartRequest, *validati
 	if expected.Provider != "web-console" || expected.Producer != "cloud-journey-qualification" {
 		t.Fatal("incorrect owner")
 	}
-	receipt := &validationv1.ValidationReceipt{ReceiptId: "id", State: validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED,
+	now := timestamppb.Now()
+	receipt := &validationv1.ValidationReceipt{ReceiptId: "id", TerminalAt: now, Children: []*validationv1.ChildOperation{{Owner: "test-genie", ChildId: "scenario:" + expected.Provider + ":evidence:" + expected.Producer, OperationId: "run", State: validationv1.ChildOperationState_CHILD_OPERATION_STATE_SUCCEEDED}}, State: validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED,
 		AdmittedIdentity: &validationv1.SourceIdentity{Commit: intent.CandidateCommit, Identity: "admitted"}, ObservedIdentity: &validationv1.SourceIdentity{Commit: intent.CandidateCommit, Identity: "admitted"},
 		ReleaseQualification: expected.ReleaseQualification, S2DCandidateArtifact: expected.S2DCandidateArtifact,
-		ProducedEvidenceSet: &scenariovalidationv1.RetainedEvidenceSet{ProducerReceiptId: "id", Producer: expected.Producer, Target: expected.Provider, RunId: "run", CandidateIdentity: "admitted", CatalogDigest: "catalog", Artifacts: []*commonv1.EvidenceRef{{ArtifactId: "proof"}}}}
+		ProducedEvidenceSet: &scenariovalidationv1.RetainedEvidenceSet{ProducerReceiptId: "id", Producer: expected.Producer, Target: expected.Provider, RunId: "run", CandidateIdentity: "admitted", CatalogDigest: "ac:sha256:" + strings.Repeat("2", 64), Artifacts: []*commonv1.EvidenceRef{{ArtifactId: "proof", Producer: expected.Provider, Kind: "json", SizeBytes: 12, Checksum: strings.Repeat("3", 64), CreatedAt: now}}}}
 
 	start := StartRequest{CloudAcquireCompute: true, CloudAcquireRegion: "nbg1", CloudRunPreflight: true, CloudBundleSHA256: sha, CloudManifest: json.RawMessage(manifest), CloudQualificationReceiptID: "id", GitCommitHash: intent.CandidateCommit, IdempotencyKey: "cloud-provision:" + CloudA2ProfileID, CandidateID: candidate.ID, ArtifactDigest: candidate.ArtifactManifestDigest, Channel: "staging", DestinationRevisionID: destination.ID, AuthorizationEpoch: 1}
 	return repo, start, receipt, intent.SourceReleaseDigest, intent.CandidateCommit

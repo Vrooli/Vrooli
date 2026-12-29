@@ -138,12 +138,13 @@ func (o *Orchestrator) deployVerifyUpdateEndpoints(ds *deployState) {
 			allMatch = false
 		} else {
 			result, verr := o.lpbsClient.Verify(ds.ctx, &LPBSVerifyRequest{
-				AppKey:          cfg.LPBSAppKey,
-				Channel:         channel,
-				Platform:        platform,
-				ExpectedVersion: expected,
-				ExpectedSHA512:  pv.SHA512,
-				Deep:            true,
+				AppKey:                       cfg.LPBSAppKey,
+				Channel:                      channel,
+				Platform:                     platform,
+				ExpectedVersion:              expected,
+				ExpectedSHA512:               pv.SHA512,
+				ExpectedWindowsPackageDigest: ds.req.WindowsPackageDigest,
+				Deep:                         true,
 			})
 			if verr != nil {
 				item.Error = verr.Error()
@@ -155,7 +156,7 @@ func (o *Orchestrator) deployVerifyUpdateEndpoints(ds *deployState) {
 				if result.Error != "" {
 					item.Error = result.Error
 				}
-				if !result.Match || !result.SHA512Match || result.ObservedVersion != expected {
+				if !result.Match || !result.SHA512Match || result.ObservedVersion != expected || (ds.req.WindowsPackageDigest != "" && result.WindowsPackageDigest != ds.req.WindowsPackageDigest) {
 					allMatch = false
 				}
 			} else {

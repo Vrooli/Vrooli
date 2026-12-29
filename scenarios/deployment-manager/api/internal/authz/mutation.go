@@ -73,7 +73,7 @@ func RequireProductionReleasePreparation(ctx context.Context) error {
 // update receipts are producer evidence, so a human operator must not be able
 // to submit one through the owner route.
 func RequireClientUpdateReceipt(ctx context.Context) error {
-	if _, err := authn.RequireService(ctx); err != nil {
+	if principal, err := authn.RequireService(ctx); err != nil || principal.Subject != "scenario-to-desktop" {
 		return errors.New("verified deployment-manager owner service required")
 	}
 	if _, err := authn.RequireCapability(ctx, ClientReceiptCapability); err != nil {

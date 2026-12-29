@@ -3,7 +3,7 @@ package deployments
 import (
 	"time"
 
-	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	internalEvidence "deployment-manager/internal/evidence"
 )
 
 // DeploymentApproval tracks per-platform, per-commit approval status.
@@ -41,12 +41,14 @@ type ApprovalDecisionRequest struct {
 // ReleaseGateStatus summarizes whether all required platforms are approved
 // for a specific commit, gating whether a deployment can proceed.
 type ReleaseGateStatus struct {
-	ProfileID     string               `json:"profile_id"`
-	GitCommitHash string               `json:"git_commit_hash"`
-	Ready         bool                 `json:"ready"`
-	Reason        string               `json:"reason"`
-	Platforms     []PlatformGateStatus `json:"platforms"`
-	Targets       []TargetGateStatus   `json:"targets"`
+	CandidateID            string               `json:"candidate_id,omitempty"`
+	ArtifactManifestDigest string               `json:"artifact_manifest_digest,omitempty"`
+	ProfileID              string               `json:"profile_id"`
+	GitCommitHash          string               `json:"git_commit_hash"`
+	Ready                  bool                 `json:"ready"`
+	Reason                 string               `json:"reason"`
+	Platforms              []PlatformGateStatus `json:"platforms"`
+	Targets                []TargetGateStatus   `json:"targets"`
 }
 
 // PlatformGateStatus is the approval status for a single platform.
@@ -56,22 +58,17 @@ type PlatformGateStatus struct {
 	Status   string `json:"status"` // pending, approved, rejected, stale, missing
 }
 
-// RequiredTarget is the profile's immutable evidence target definition. Bridge
-// identifiers are intentionally omitted: they belong to an individual run.
-type RequiredTarget struct {
-	Ramp       string              `json:"ramp"`
-	Platform   string              `json:"platform"`
-	OS         string              `json:"os"`
-	DeviceKind commonv1.DeviceKind `json:"device_kind"`
-}
+type RequiredTarget = internalEvidence.RequiredTarget
 
 // TargetGateStatus combines evidence and the human approval state for one
 // required target at one exact commit.
 type TargetGateStatus struct {
-	Target              RequiredTarget `json:"target"`
-	EvidenceDisposition string         `json:"evidence_disposition"`
-	EvidenceRunID       string         `json:"evidence_run_id,omitempty"`
-	ApprovalStatus      string         `json:"approval_status"`
+	Reason               string         `json:"reason,omitempty"`
+	ExpectedValidationID string         `json:"expected_validation_id,omitempty"`
+	Target               RequiredTarget `json:"target"`
+	EvidenceDisposition  string         `json:"evidence_disposition"`
+	EvidenceRunID        string         `json:"evidence_run_id,omitempty"`
+	ApprovalStatus       string         `json:"approval_status"`
 }
 
 // CreateApprovalRequest is the API request body for creating an approval.
@@ -87,5 +84,6 @@ type SetRequiredPlatformsRequest struct {
 }
 
 type SetRequiredTargetsRequest struct {
-	Targets []RequiredTarget `json:"targets"`
+	ProfileID string           `json:"profile_id,omitempty"`
+	Targets   []RequiredTarget `json:"targets"`
 }

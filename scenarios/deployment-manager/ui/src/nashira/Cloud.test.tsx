@@ -10,7 +10,6 @@ import {
   reconcileCloudRecovery,
   startRelease,
 } from "../lib/api";
-import { useSearchParams } from "react-router-dom";
 import * as profilesApi from "../api/profiles";
 import { operatorApi } from "../api/operator";
 
@@ -102,67 +101,23 @@ describe("Cloud deployment", () => {
     cleanup();
     vi.unstubAllGlobals();
   });
-  it("opens the staging profile with only the existing deployment, even after a lost setup reply", async () => {
-    const generic = { ...staging, id: "profile-web-console-cloud" };
-    const preset = vi
-      .spyOn(profilesApi, "openPreset")
-      .mockRejectedValueOnce(new Error("Reply lost"))
-      .mockResolvedValue(staging);
-    const other = {
-      ...target,
-      deployment_id: "other",
-      target_id: "machine:c",
-      domain: "other.example",
-    };
+  it("keeps legacy server history separate from app release setup", async () => {
+    const preset = vi.spyOn(profilesApi, "openPreset");
     vi.mocked(listCloudDeployments).mockResolvedValue({
       scenario_id: staging.scenario,
-      deployments: [other, target],
+      deployments: [target],
     });
-    function Route() {
-      const [params] = useSearchParams();
-      const profile = params.get("profile") === staging.id ? staging : generic;
-      return (
-        <>
-          <output data-testid="route">{params.toString()}</output>
-          <Cloud profile={profile} back={vi.fn()} />
-        </>
-      );
-    }
-    renderWithProviders(<Route />, {
-      route:
-        "/?page=cloud&profile=" +
-        generic.id +
-        "&deployment=" +
-        encodeURIComponent(target.deployment_id) +
-        "&cloud_revision=old&cloud_version=old",
-    });
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Open staging profile" }),
+    renderWithProviders(
+      <Cloud
+        profile={{ ...staging, id: "profile-web-console-cloud" }}
+        back={vi.fn()}
+      />,
+      { route: "/?page=cloud&environment=staging" },
     );
-    expect(await screen.findByText("Couldn’t open staging")).toBeVisible();
-    expect(screen.queryByText("Prepare an update")).toBeNull();
+    expect(await screen.findByText(/inspection only/)).toBeVisible();
+    expect(screen.queryByText("Open staging profile")).toBeNull();
+    expect(preset).not.toHaveBeenCalled();
     expect(getCandidatePreparationContext).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /try again|retry/i }));
-    expect(await screen.findByText("Prepare an update")).toBeVisible();
-    expect(screen.getByText("shop.example")).toBeVisible();
-    expect(
-      Object.fromEntries(
-        new URLSearchParams(screen.getByTestId("route").textContent || ""),
-      ),
-    ).toEqual({
-      page: "cloud",
-      app: staging.scenario,
-      profile: staging.id,
-      environment: "staging",
-      deployment: target.deployment_id,
-    });
-    expect(preset).toHaveBeenCalledTimes(2);
-    expect(preset).toHaveBeenCalledWith(
-      staging.scenario,
-      "Web Console staging",
-      staging.id,
-    );
-    expect(startRelease).not.toHaveBeenCalled();
     preset.mockRestore();
   });
   it("offers a provider handoff and keeps staging read-only while the signer is unavailable", async () => {
@@ -363,13 +318,27 @@ describe("Cloud deployment", () => {
     "keeps the original staging order reachable after updates (%s)",
     async (state) => {
       const current = "new-update";
-      const old = { ...target, status: "deployed", retired_by_operation_id: opId };
+      const old = {
+        ...target,
+        status: "deployed",
+        retired_by_operation_id: opId,
+      };
       listOperations([current]);
       vi.mocked(listCloudDeployments).mockResolvedValue({
         scenario_id: staging.scenario,
-        deployments: state === "empty" ? [] : state === "other server"
-          ? [old, { ...target, deployment_id: "live", target_id: "machine:other" }]
-          : [old],
+        deployments:
+          state === "empty"
+            ? []
+            : state === "other server"
+              ? [
+                  old,
+                  {
+                    ...target,
+                    deployment_id: "live",
+                    target_id: "machine:other",
+                  },
+                ]
+              : [old],
         staging_order_id: state === "new order" ? "next" : opId,
         staging_order_retired: state !== "new order",
       });
@@ -378,26 +347,51 @@ describe("Cloud deployment", () => {
         operation_id: id,
         status: "complete",
         active_stage: "complete",
-        cloud_existing_deployment_id: id === opId ? undefined : target.deployment_id,
+        cloud_existing_deployment_id:
+          id === opId ? undefined : target.deployment_id,
         cloud_acquire_compute: id === opId,
         cloud_compute_manager_instance_id: id === opId ? "server" : undefined,
-        cloud_acquire_receipt: id === opId ? { instance_id: "server", persisted_at: operation.updated_at } : undefined,
-        cloud_teardown_receipt: id === opId ? { state: "released", reason: "recorded", persisted_at: operation.updated_at } : undefined,
-        cloud_step: { ...operation.cloud_step, operation_id: id, state: "complete", recovery_state: undefined },
+        cloud_acquire_receipt:
+          id === opId
+            ? { instance_id: "server", persisted_at: operation.updated_at }
+            : undefined,
+        cloud_teardown_receipt:
+          id === opId
+            ? {
+                state: "released",
+                reason: "recorded",
+                persisted_at: operation.updated_at,
+              }
+            : undefined,
+        cloud_step: {
+          ...operation.cloud_step,
+          operation_id: id,
+          state: "complete",
+          recovery_state: undefined,
+        },
         cloud_recovery_handoff: undefined,
       }));
-      open(staging, state === "pinned order" || state === "new order" ? "&operation_id=" + opId : "");
+      open(
+        staging,
+        state === "pinned order" || state === "new order"
+          ? "&operation_id=" + opId
+          : "",
+      );
       await screen.findByText(/Updated /);
       expect(screen.queryByText("Prepare an update")).toBeNull();
       if (state === "other server" || state === "new order") {
         expect(screen.queryByText("Prepare another staging order")).toBeNull();
       } else {
-        fireEvent.click(await screen.findByText("Prepare another staging order"));
+        fireEvent.click(
+          await screen.findByText("Prepare another staging order"),
+        );
         expect(await screen.findByText("Prepare staging")).toBeVisible();
       }
       if (state === "retained") {
         fireEvent.click(screen.getByText("View retirement receipt"));
-        await waitFor(() => expect(getReleaseOperation).toHaveBeenCalledWith(opId));
+        await waitFor(() =>
+          expect(getReleaseOperation).toHaveBeenCalledWith(opId),
+        );
       }
       expect(startRelease).not.toHaveBeenCalled();
       expect(operatorApi.prepareCloudDestination).not.toHaveBeenCalled();
@@ -412,11 +406,22 @@ describe("Cloud deployment", () => {
       staging_order_retired: true,
     });
     vi.mocked(getReleaseOperation).mockResolvedValue({
-      ...operation, status: "complete", active_stage: "complete",
-      cloud_existing_deployment_id: undefined, cloud_acquire_compute: true,
-      cloud_target_id: target.target_id, cloud_compute_manager_instance_id: "old",
-      cloud_acquire_receipt: { instance_id: "old", persisted_at: operation.created_at },
-      cloud_teardown_receipt: { state: "released", reason: "recorded", persisted_at: operation.updated_at },
+      ...operation,
+      status: "complete",
+      active_stage: "complete",
+      cloud_existing_deployment_id: undefined,
+      cloud_acquire_compute: true,
+      cloud_target_id: target.target_id,
+      cloud_compute_manager_instance_id: "old",
+      cloud_acquire_receipt: {
+        instance_id: "old",
+        persisted_at: operation.created_at,
+      },
+      cloud_teardown_receipt: {
+        state: "released",
+        reason: "recorded",
+        persisted_at: operation.updated_at,
+      },
       cloud_recovery_handoff: undefined,
     });
     open();
@@ -430,7 +435,7 @@ describe("Cloud deployment", () => {
       listOperations([opId]);
       vi.mocked(getReleaseOperation).mockResolvedValue({
         ...operation,
-        status: active_stage==="acquire-reconcile" ? "ambiguous" : "failed",
+        status: active_stage === "acquire-reconcile" ? "ambiguous" : "failed",
         active_stage,
         cloud_acquire_compute: true,
         cloud_compute_manager_instance_id: undefined,
@@ -441,12 +446,16 @@ describe("Cloud deployment", () => {
       });
       open();
       await screen.findByText(/Updated /);
-      if (active_stage==="acquire-unsent") {
-        expect(await screen.findByText("Hold to retry this server order")).toBeVisible();
+      if (active_stage === "acquire-unsent") {
+        expect(
+          await screen.findByText("Hold to retry this server order"),
+        ).toBeVisible();
         fireEvent.click(screen.getByText("Prepare a different build"));
         expect(await screen.findByText("Prepare staging")).toBeVisible();
       } else {
-        expect(screen.queryByText("Hold to retry this server order")).toBeNull();
+        expect(
+          screen.queryByText("Hold to retry this server order"),
+        ).toBeNull();
         expect(screen.queryByText("Prepare a different build")).toBeNull();
       }
       expect(startRelease).not.toHaveBeenCalled();
@@ -463,18 +472,29 @@ describe("Cloud deployment", () => {
         active_stage: refusal ? "acquire-refused" : "complete",
         cloud_acquire_compute: true,
         cloud_compute_manager_instance_id: refusal ? undefined : "server",
-        cloud_acquire_receipt: refusal ? undefined : {instance_id: "server", persisted_at:"2026-12-01T12:00:00Z"},
-        cloud_teardown_receipt: refusal || state==="unconfirmed" ? undefined : {state,reason:"recorded",persisted_at:"2026-12-01T12:00:00Z"},
+        cloud_acquire_receipt: refusal
+          ? undefined
+          : { instance_id: "server", persisted_at: "2026-12-01T12:00:00Z" },
+        cloud_teardown_receipt:
+          refusal || state === "unconfirmed"
+            ? undefined
+            : {
+                state,
+                reason: "recorded",
+                persisted_at: "2026-12-01T12:00:00Z",
+              },
         cloud_step: refusal ? undefined : operation.cloud_step,
         cloud_existing_deployment_id: undefined,
         cloud_recovery_handoff: undefined,
       });
       open();
       await screen.findByText(/Updated /);
-      if(refusal || state==="released"){
-        fireEvent.click(await screen.findByText("Prepare another staging order"));
+      if (refusal || state === "released") {
+        fireEvent.click(
+          await screen.findByText("Prepare another staging order"),
+        );
         expect(await screen.findByText("Prepare staging")).toBeVisible();
-      }else{
+      } else {
         expect(screen.queryByText("Prepare another staging order")).toBeNull();
       }
       expect(startRelease).not.toHaveBeenCalled();

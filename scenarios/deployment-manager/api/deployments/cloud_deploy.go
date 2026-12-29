@@ -185,6 +185,9 @@ func (run cloudDeploymentRun) progress(update CloudStepProgress) error {
 func (run cloudDeploymentRun) observeOperation(ctx context.Context) (bool, error) {
 	standing, err := run.client.cloudOperationStanding(ctx, run.operationID)
 	if err != nil {
+		if ctx.Err() != nil {
+			return false, errors.Join(ErrCloudOperationAmbiguous, ctx.Err())
+		}
 		return false, run.unconfirmed("Couldn’t read the saved operation in Scenario to Cloud. Check the connection and resume this operation.", err)
 	}
 	if !run.matches(standing) {
@@ -259,12 +262,14 @@ func (run cloudDeploymentRun) wait(ctx context.Context) error {
 	defer cancel()
 	ticker := run.client.cloudPollTicker()
 	defer ticker.Stop()
-	for {
+	// A buffered tick and cancellation can arrive together. Never start a
+	// cancelled read that could replace the last confirmed DNS receipt.
+	for ctx.Err() == nil {
 		ready, err := run.observeOperation(ctx)
 		if err != nil {
 			return err
 		}
-		if ready {
+		if ready && ctx.Err() == nil {
 			done, err := run.deployed(ctx)
 			if done || err != nil {
 				return err
@@ -272,15 +277,18 @@ func (run cloudDeploymentRun) wait(ctx context.Context) error {
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("%w: wait for cloud operation %s: %w", ErrCloudOperationAmbiguous, run.operationID, ctx.Err())
 		case <-ticker.C:
 		}
 	}
+	return fmt.Errorf("%w: wait for cloud operation %s: %w", ErrCloudOperationAmbiguous, run.operationID, ctx.Err())
 }
 
 func (run cloudDeploymentRun) deployed(ctx context.Context) (bool, error) {
 	status, err := run.client.cloudDeploymentStatus(ctx, run.deploymentID)
 	if err != nil {
+		if ctx.Err() != nil {
+			return false, errors.Join(ErrCloudOperationAmbiguous, ctx.Err())
+		}
 		return false, run.unconfirmed("Couldn’t confirm the deployment after the operation succeeded. Resume this operation to check again.", err)
 	}
 	switch status.Status {

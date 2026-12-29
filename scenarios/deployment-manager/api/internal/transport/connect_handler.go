@@ -271,11 +271,27 @@ func (h *Handler) CheckReleaseGate(ctx context.Context, req *connect.Request[str
 
 func (h *Handler) SetRequiredPlatforms(ctx context.Context, req *connect.Request[structpb.Value]) (*connect.Response[structpb.Value], error) {
 	id := stringField(req.Msg, "profile_id")
+	fields := req.Msg.GetStructValue().GetFields()
+	if _, ok := fields["targets"]; ok {
+		if len(fields) != 2 || strings.TrimSpace(id) == "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("send profile_id and targets without a legacy platform list"))
+		}
+		return h.invoke(ctx, http.MethodPut, "/api/v1/profiles/"+url.PathEscape(id)+"/required-targets", req.Msg, h.approvals.SetRequiredTargets, map[string]string{"id": id}, nil)
+	}
+	if fields["platforms"].GetListValue() == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("provide platforms or an exact target set"))
+	}
 	return h.invoke(ctx, http.MethodPut, "/api/v1/profiles/"+url.PathEscape(id)+"/required-platforms", req.Msg, h.approvals.SetRequiredPlatforms, map[string]string{"id": id}, nil)
 }
 
 func (h *Handler) GetRequiredPlatforms(ctx context.Context, req *connect.Request[structpb.Value]) (*connect.Response[structpb.Value], error) {
 	id := stringField(req.Msg, "profile_id")
+	if req.Msg.GetStructValue().GetFields()["include_targets"].GetBoolValue() {
+		if strings.TrimSpace(id) == "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("profile_id is required for exact targets"))
+		}
+		return h.invoke(ctx, http.MethodGet, "/api/v1/profiles/"+url.PathEscape(id)+"/required-targets", nil, h.approvals.GetRequiredTargets, map[string]string{"id": id}, nil)
+	}
 	return h.invoke(ctx, http.MethodGet, "/api/v1/profiles/"+url.PathEscape(id)+"/required-platforms", nil, h.approvals.GetRequiredPlatforms, map[string]string{"id": id}, nil)
 }
 

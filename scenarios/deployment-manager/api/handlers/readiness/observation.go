@@ -51,6 +51,9 @@ func (h *ConnectHandler) ReportEvidence(ctx context.Context, req *connect.Reques
 	if err := h.authorizeObservation(ctx, criterion); err != nil {
 		return nil, err
 	}
+	if criterion.ID == readiness.DesktopDeliveryCriterion && readiness.WindowsDeliveryRequired(identity) {
+		return nil, failed(errors.New("Windows installation evidence must come from the measured delivery matrix for this candidate and scope"))
+	}
 	observation := readiness.EvidenceObservation{
 		Identity: identity, CriterionID: criterion.ID, ProducerBinding: req.Msg.ProducerBinding,
 		Evidence: readiness.EvidenceItem{

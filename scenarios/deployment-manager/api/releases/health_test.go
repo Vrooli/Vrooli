@@ -34,10 +34,10 @@ func TestAssessHealthRequiresTrustedClientUpdateReceiptPerTarget(t *testing.T) {
 	release := &Release{
 		ID: "release-client-receipts", CandidateID: "candidate-1", Status: StatusPublished, CreatedAt: created,
 		PublishedAt: timePtr(created.Add(time.Minute)),
-		Platforms:   []ReleasePlatform{{Platform: "linux-x64", Status: PlatformStatusPublished}, {Platform: "windows-x64", Status: PlatformStatusPublished}},
+		Platforms:   []ReleasePlatform{{Platform: "linux-x64", Status: PlatformStatusPublished}, {Platform: "macos-x64", Status: PlatformStatusPublished}},
 		PublicationReceipts: []PublicationReceipt{
 			{CandidateID: "candidate-1", DestinationRevisionID: "destination-1", TargetID: "linux-x64", ArtifactDigest: "sha256:a", DestinationObject: "lpbs://linux", Producer: "lpbs", ExternalReceipt: "pub-linux", Outcome: ReceiptVerified, ObservedAt: created.Add(90 * time.Second)},
-			{CandidateID: "candidate-1", DestinationRevisionID: "destination-1", TargetID: "windows-x64", ArtifactDigest: "sha256:b", DestinationObject: "lpbs://windows", Producer: "lpbs", ExternalReceipt: "pub-windows", Outcome: ReceiptVerified, ObservedAt: created.Add(90 * time.Second)},
+			{CandidateID: "candidate-1", DestinationRevisionID: "destination-1", TargetID: "macos-x64", ArtifactDigest: "sha256:b", DestinationObject: "lpbs://macos", Producer: "lpbs", ExternalReceipt: "pub-macos", Outcome: ReceiptVerified, ObservedAt: created.Add(90 * time.Second)},
 		},
 		ClientUpdateReceipts: []ClientUpdateReceipt{{CandidateID: "candidate-1", PredecessorRef: "desktop-0.9", SuccessorDigest: "sha256:a", TargetID: "linux-x64", VerifiedVersion: "1.0.0", Outcome: ReceiptVerified, Producer: "scenario-to-desktop", ExternalReceipt: "update-linux", ObservedAt: created.Add(3 * time.Minute)}},
 	}
@@ -45,17 +45,17 @@ func TestAssessHealthRequiresTrustedClientUpdateReceiptPerTarget(t *testing.T) {
 	if health.ClientUpdatesHealthy {
 		t.Fatalf("client updates unexpectedly healthy: %+v", health)
 	}
-	if !hasReleaseAlert(health.Alerts, "missing_client_update_receipt", "windows-x64") {
+	if !hasReleaseAlert(health.Alerts, "missing_client_update_receipt", "macos-x64") {
 		t.Fatalf("missing target alert not found: %+v", health.Alerts)
 	}
-	release.ClientUpdateReceipts = append(release.ClientUpdateReceipts, ClientUpdateReceipt{CandidateID: "candidate-1", PredecessorRef: "desktop-0.9", SuccessorDigest: "sha256:b", TargetID: "windows-x64", VerifiedVersion: "1.0.0", Outcome: ReceiptVerified, Producer: "scenario-to-desktop", ExternalReceipt: "update-windows", ObservedAt: created.Add(3 * time.Minute)})
+	release.ClientUpdateReceipts = append(release.ClientUpdateReceipts, ClientUpdateReceipt{CandidateID: "candidate-1", PredecessorRef: "desktop-0.9", SuccessorDigest: "sha256:b", TargetID: "macos-x64", VerifiedVersion: "1.0.0", Outcome: ReceiptVerified, Producer: "scenario-to-desktop", ExternalReceipt: "update-macos", ObservedAt: created.Add(3 * time.Minute)})
 	health = AssessHealth(release, created.Add(4*time.Minute))
 	if !health.ClientUpdatesHealthy || health.Status != "healthy" {
 		t.Fatalf("client updates remained unhealthy: %+v", health)
 	}
 	release.ClientUpdateReceipts[1].SuccessorDigest = "sha256:wrong"
 	health = AssessHealth(release, created.Add(4*time.Minute))
-	if health.ClientUpdatesHealthy || !hasReleaseAlert(health.Alerts, "missing_client_update_receipt", "windows-x64") {
+	if health.ClientUpdatesHealthy || !hasReleaseAlert(health.Alerts, "missing_client_update_receipt", "macos-x64") {
 		t.Fatalf("mismatched successor digest was trusted: %+v", health)
 	}
 }

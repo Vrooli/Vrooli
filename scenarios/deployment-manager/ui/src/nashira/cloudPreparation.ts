@@ -22,13 +22,13 @@ export type CloudProps = {
 
 export function cloudBuildKind({ profile, environment, target }: CloudProps) {
   if (profile.scenario === "web-console" && environment === "staging")
-    return profile.id === "web-console/staging" ? "staging" : "switch-profile";
+    return profile.id === "web-console/staging" ? "staging" : "unavailable";
   if (
     profile.scenario === "landing-page-business-suite" &&
-    environment === "production" &&
+    (environment === "production" || environment === "staging") &&
     target
   )
-    return "production";
+    return "landing-page";
   return "unavailable";
 }
 
@@ -114,10 +114,6 @@ export async function prepareCloudBuild({
   const channel = environment === "production" ? "stable" : environment;
   const kind = cloudBuildKind({ profile, environment, target });
   const webConsole = kind === "staging";
-  if (kind === "switch-profile")
-    throw new Error(
-      "Open the Web Console staging profile to prepare signed updates.",
-    );
   if (kind === "unavailable") {
     throw new Error(
       "This app and environment don’t have a signed release path yet.",

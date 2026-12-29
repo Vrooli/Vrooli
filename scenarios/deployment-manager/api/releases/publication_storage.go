@@ -3,12 +3,13 @@ package releases
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 )
 
 func (r *SQLRepository) RecordClientUpdateReceipt(ctx context.Context, releaseID string, receipt ClientUpdateReceipt) error {
-	if !receipt.TrustedUpdate() {
+	if !receipt.TrustedUpdate() || receipt.Producer != "scenario-to-desktop" || receipt.TargetID != strings.TrimSpace(receipt.TargetID) {
 		return fmt.Errorf("client update receipt is incomplete or not successful")
 	}
 	if strings.TrimSpace(releaseID) == "" {
@@ -17,27 +18,35 @@ func (r *SQLRepository) RecordClientUpdateReceipt(ctx context.Context, releaseID
 	if err := r.validateReleaseReceiptIdentity(ctx, releaseID, receipt.CandidateID, "", receipt.TargetID); err != nil {
 		return err
 	}
+	var readback any
+	if windowsTarget(receipt.TargetID) || receipt.Windows != nil {
+		if err := r.verifyWindowsReceipt(ctx, releaseID, receipt); err != nil {
+			return err
+		}
+		raw, err := json.Marshal(receipt.Windows)
+		if err != nil {
+			return err
+		}
+		readback = string(raw)
+	}
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO release_client_update_receipts
 			(receipt_id, release_id, candidate_id, predecessor_ref, successor_digest, target_id,
-			 verified_version, outcome, producer, external_receipt, observed_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+			 verified_version, outcome, producer, external_receipt, observed_at, windows_readback_json)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		ON CONFLICT (release_id, target_id, external_receipt) DO NOTHING
 	`, fmt.Sprintf("update-%s-%s-%s", releaseID, receipt.TargetID, receipt.ExternalReceipt), releaseID,
 		receipt.CandidateID, receipt.PredecessorRef, receipt.SuccessorDigest, receipt.TargetID,
-		receipt.VerifiedVersion, receipt.Outcome, receipt.Producer, receipt.ExternalReceipt, receipt.ObservedAt)
+		receipt.VerifiedVersion, receipt.Outcome, receipt.Producer, receipt.ExternalReceipt, receipt.ObservedAt, readback)
 	if err != nil {
 		return err
 	}
-	var stored ClientUpdateReceipt
-	err = r.db.QueryRowContext(ctx, `
+	stored, err := scanUpdateReceipt(r.db.QueryRowContext(ctx, `
 		SELECT candidate_id, predecessor_ref, successor_digest, target_id, verified_version,
-		       outcome, producer, external_receipt, observed_at
+		       outcome, producer, external_receipt, observed_at, windows_readback_json
 		FROM release_client_update_receipts
 		WHERE release_id = $1 AND target_id = $2 AND external_receipt = $3
-	`, releaseID, receipt.TargetID, receipt.ExternalReceipt).Scan(
-		&stored.CandidateID, &stored.PredecessorRef, &stored.SuccessorDigest, &stored.TargetID,
-		&stored.VerifiedVersion, &stored.Outcome, &stored.Producer, &stored.ExternalReceipt, &stored.ObservedAt)
+	`, releaseID, receipt.TargetID, receipt.ExternalReceipt))
 	if err != nil {
 		return fmt.Errorf("load stored client update receipt: %w", err)
 	}
@@ -50,7 +59,7 @@ func (r *SQLRepository) RecordClientUpdateReceipt(ctx context.Context, releaseID
 func (r *SQLRepository) ListClientUpdateReceipts(ctx context.Context, releaseID string) ([]ClientUpdateReceipt, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT candidate_id, predecessor_ref, successor_digest, target_id, verified_version,
-		       outcome, producer, external_receipt, observed_at
+		       outcome, producer, external_receipt, observed_at, windows_readback_json
 		FROM release_client_update_receipts
 		WHERE release_id = $1 ORDER BY observed_at, target_id
 	`, releaseID)
@@ -60,13 +69,40 @@ func (r *SQLRepository) ListClientUpdateReceipts(ctx context.Context, releaseID 
 	defer rows.Close()
 	var receipts []ClientUpdateReceipt
 	for rows.Next() {
-		var receipt ClientUpdateReceipt
-		if err := rows.Scan(&receipt.CandidateID, &receipt.PredecessorRef, &receipt.SuccessorDigest, &receipt.TargetID, &receipt.VerifiedVersion, &receipt.Outcome, &receipt.Producer, &receipt.ExternalReceipt, &receipt.ObservedAt); err != nil {
+		receipt, err := scanUpdateReceipt(rows)
+		if err != nil {
 			return nil, err
 		}
 		receipts = append(receipts, receipt)
 	}
-	return receipts, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// Finish the cursor before reading either release through the same workspace.
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	for i := range receipts {
+		receipt := &receipts[i]
+		if receipt.Windows != nil && r.verifyWindowsReceipt(ctx, releaseID, *receipt) == nil {
+			snapshot := *receipt
+			proof := *receipt.Windows
+			snapshot.Windows = &proof
+			receipt.windowsVerified = &verifiedWindowsUpdate{releaseID: releaseID, receipt: snapshot}
+		}
+	}
+	return receipts, nil
+}
+
+func scanUpdateReceipt(row interface{ Scan(...any) error }) (ClientUpdateReceipt, error) {
+	var receipt ClientUpdateReceipt
+	var readback sql.NullString
+	err := row.Scan(&receipt.CandidateID, &receipt.PredecessorRef, &receipt.SuccessorDigest, &receipt.TargetID,
+		&receipt.VerifiedVersion, &receipt.Outcome, &receipt.Producer, &receipt.ExternalReceipt, &receipt.ObservedAt, &readback)
+	if err == nil && readback.Valid {
+		err = json.Unmarshal([]byte(readback.String), &receipt.Windows)
+	}
+	return receipt, err
 }
 
 func (r *SQLRepository) RecordPublicationReceipt(ctx context.Context, releaseID string, receipt PublicationReceipt) error {
@@ -136,6 +172,9 @@ func (r *SQLRepository) validatePublicationIdentity(ctx context.Context, release
 }
 
 func sameClientUpdateReceipt(left, right ClientUpdateReceipt) bool {
+	if (left.Windows == nil) != (right.Windows == nil) || left.Windows != nil && *left.Windows != *right.Windows {
+		return false
+	}
 	return left.CandidateID == right.CandidateID && left.PredecessorRef == right.PredecessorRef &&
 		left.SuccessorDigest == right.SuccessorDigest && left.TargetID == right.TargetID &&
 		left.VerifiedVersion == right.VerifiedVersion && left.Outcome == right.Outcome &&

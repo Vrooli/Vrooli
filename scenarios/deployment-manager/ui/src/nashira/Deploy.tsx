@@ -1,3 +1,4 @@
+import { Launch } from "./Launch";
 import { usePreset } from "./usePreset";
 import {
   ArrowLeft,
@@ -35,6 +36,8 @@ export function Deploy({
   const onlyNew = params.get("page") === "add";
   const chosen = params.get("pick");
   const query = params.get("q") || "";
+  if (params.get("page") === "deploy" && !chosen && !query)
+    return <Launch catalog={catalog} profiles={profiles} back={back} />;
   const saved = new Set(profiles.map((p) => p.scenario));
   const directory = new Map(catalog.apps?.map((a) => [a.id, a]));
   for (const p of profiles)
@@ -56,6 +59,7 @@ export function Deploy({
     .sort((a, b) => Number(saved.has(b.id)) - Number(saved.has(a.id)));
   function update(key: string, value: string, replace = false) {
     const next = new URLSearchParams(params);
+    if (key === "pick" && !value && !onlyNew) next.set("page", "directory");
     if (value) next.set(key, value);
     else next.delete(key);
     navigate(next, { replace });
@@ -163,28 +167,33 @@ function Destinations({
   const [choose, setChoose] = useState<Destination>();
   function open(p: DeploymentProfile, page: string) {
     navigate({
-      page: page === "desktop" ? "street" : page,
+      page: page === "desktop" ? "prepare" : page,
       app: p.scenario,
       profile: p.id,
-      ...(page === "desktop" ? { shop: "website" } : {}),
     });
   }
   function start(preset: Preset) {
     setup.mutate(preset, {
-      onSuccess: (profile) =>
-        open(profile, preset === "web-console/staging" ? "cloud" : preset),
+      onSuccess: (profile) => open(profile, preset),
     });
   }
-  const options: Destination[] = ["cloud", "desktop", "plugin"];
+  const options: Destination[] =
+    app.id === "web-console"
+      ? ["desktop", "plugin"]
+      : ["cloud", "desktop", "plugin"];
   const match = (target: Destination) =>
     profiles.filter((p) => destination(p) === target);
   const primary =
     (profiles[0] && destination(profiles[0])) ||
     (app.cloud ? "cloud" : app.plugin ? "plugin" : "desktop");
-  const ordered = [primary, ...options.filter((t) => t !== primary)];
+  const ordered = options.sort(
+    (a, b) => Number(b === primary) - Number(a === primary),
+  );
   function enter(target: Destination) {
     const saved = match(target);
-    if (saved.length > 1 || (target === "cloud" && app.id === "web-console")) {
+    if (target === "desktop" && !saved.length)
+      return navigate({ page: "prepare", app: app.id });
+    if (saved.length > 1) {
       setup.reset();
       setChoose(target);
     } else if (saved[0]) open(saved[0], target);
@@ -237,23 +246,6 @@ function Destinations({
               <ArrowRight />
             </button>
           ))}
-          {choose === "cloud" &&
-            app.id === "web-console" &&
-            !profiles.some((p) => p.id === "web-console/staging") && (
-              <button
-                className="arow"
-                disabled={setup.isPending}
-                onClick={() => start("web-console/staging")}
-              >
-                <span>
-                  <b>Set up staging</b>
-                  <small>
-                    Use an existing staging server or prepare a new one.
-                  </small>
-                </span>
-                <ArrowRight />
-              </button>
-            )}
           {!profiles.some(
             (p) => p.id === "profile-" + app.id + "-" + choose,
           ) && (
@@ -265,9 +257,7 @@ function Destinations({
               <span>
                 <b>
                   {choose === "cloud"
-                    ? app.id === "web-console"
-                      ? "Inspect other deployments"
-                      : "Use an existing deployment"
+                    ? "Use an existing deployment"
                     : "Start a new setup"}
                 </b>
                 <small>

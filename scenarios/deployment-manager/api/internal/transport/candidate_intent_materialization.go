@@ -9,6 +9,7 @@ import (
 	"deployment-manager/releases"
 
 	"connectrpc.com/connect"
+
 	pipelinev1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline"
 	"google.golang.org/protobuf/proto"
 )
@@ -30,7 +31,7 @@ func candidateIntentForDesktop(intent releases.CandidateIntent) (*pipelinev1.Can
 	return &pipelinev1.CandidateIntent{Scenario: canonical.Scenario, ProfileId: canonical.ProfileID, CandidateCommit: canonical.CandidateCommit,
 		Targets: targets, Channel: canonical.Channel, PolicyVersion: int32(canonical.PolicyVersion), DestinationRevisionId: canonical.DestinationRevisionID,
 		AuthorizationEpoch: canonical.AuthorizationEpoch, SourceReleaseDigest: canonical.SourceReleaseDigest, ProfileRevision: canonical.ProfileRevision,
-		ExpectedLinuxSignerRef: canonical.ExpectedLinuxSignerRef, PolicyDigest: canonical.PolicyDigest,
+		ExpectedLinuxSignerRef: canonical.ExpectedLinuxSignerRef, ExpectedSignerRef: canonical.ExpectedSignerRef, InstallationScopes: canonical.InstallationScopes, PolicyDigest: canonical.PolicyDigest,
 		CapabilityDeclaration: declaration}, nil
 }
 
@@ -51,11 +52,18 @@ func finalizeCandidateIntent(record *releases.CandidateIntentRecord, response *p
 		return releases.Candidate{}, err
 	}
 	build := response.GetSourceBuildIdentity()
-	return (releases.Candidate{
+	result, err := (releases.Candidate{
 		SourceRevision: intent.CandidateCommit, ProfileRevision: intent.ProfileRevision,
 		BuildInputs: build.GetBuildInputs(), DependencyLockDigest: build.GetDependencyLockDigest(),
 		PolicyDigest: intent.PolicyDigest, CapabilityDeclaration: intent.CapabilityDeclaration, Artifacts: artifacts,
 	}).Canonical()
+	if err != nil {
+		return releases.Candidate{}, err
+	}
+	if err := intent.ValidateFinalArtifact(result); err != nil {
+		return releases.Candidate{}, err
+	}
+	return result, nil
 }
 
 func signedArtifacts(intent releases.CandidateIntent, response *pipelinev1.MaterializeCandidateArtifactResponse) ([]releases.CandidateArtifact, error) {
@@ -69,7 +77,7 @@ func signedArtifacts(intent releases.CandidateIntent, response *pipelinev1.Mater
 		if ref == nil {
 			return nil, fmt.Errorf("scenario-to-desktop omitted intended target %q", target.ID)
 		}
-		if !signedArtifact(ref, intent.ExpectedLinuxSignerRef) {
+		if !signedArtifact(ref, intent.SignerRef()) {
 			return nil, fmt.Errorf("scenario-to-desktop artifact for target %q has incomplete bytes or signing identity", target.ID)
 		}
 		artifacts = append(artifacts, releases.CandidateArtifact{
@@ -115,8 +123,11 @@ func verifyBuildInputs(intent releases.CandidateIntent, bundle string, buildIden
 		return fmt.Errorf("scenario-to-desktop omitted source-derived dependency lock or build inputs")
 	}
 	inputs := buildIdentity.GetBuildInputs()
-	if inputs["source.scenario"] != intent.Scenario || inputs["source.commit"] != intent.CandidateCommit || inputs["source.release_digest"] != intent.SourceReleaseDigest || inputs["source.bundle_sha256"] != bundle || inputs["linux_signer_ref"] != intent.ExpectedLinuxSignerRef {
+	if inputs["source.scenario"] != intent.Scenario || inputs["source.commit"] != intent.CandidateCommit || inputs["source.release_digest"] != intent.SourceReleaseDigest || inputs["source.bundle_sha256"] != bundle {
 		return fmt.Errorf("scenario-to-desktop build inputs differ from the requested app, source or signer")
+	}
+	if intent.ExpectedSignerRef == "" && (inputs["linux_signer_ref"] != intent.ExpectedLinuxSignerRef || inputs["signer_ref"] != "") {
+		return fmt.Errorf("scenario-to-desktop build inputs differ from the requested Linux signer")
 	}
 	return nil
 }

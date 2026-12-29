@@ -56,6 +56,7 @@ type PublishQualificationBinding struct {
 // PublishDeployConfig mirrors scenario-to-desktop's DeployConfig for LPBS deployment.
 type PublishDeployConfig struct {
 	ProfileID          string                                           `json:"deployment_manager_profile_id,omitempty"`
+	RetainedArtifact   *pipelinev1.CandidateArtifactRef                 `json:"-"`
 	AppImageSignatures map[string]*pipelinev1.AppImageSignatureIdentity `json:"-"`
 	TargetName         string                                           `json:"target_name,omitempty"`
 	ScenarioName       string                                           `json:"scenario_name,omitempty"`
@@ -92,7 +93,8 @@ func (c *DesktopPackagerClient) RunPublishPipelineConnect(ctx context.Context, r
 		return nil, fmt.Errorf("publish pipeline requires deploy config")
 	}
 	deploy := req.DeployConfig
-	if strings.TrimSpace(deploy.ReleaseID) != "" {
+	release := strings.TrimSpace(deploy.ReleaseID) != ""
+	if release {
 		if err := validatePublishQualification(req, deploy); err != nil {
 			return nil, err
 		}
@@ -102,14 +104,15 @@ func (c *DesktopPackagerClient) RunPublishPipelineConnect(ctx context.Context, r
 		Platforms:               platformEnums(req.Platforms),
 		PlatformTargets:         append([]string(nil), req.Platforms...),
 		Stages:                  []sharedv1.StageName{sharedv1.StageName_STAGE_NAME_DEPLOY},
-		Publish:                 boolPtr(true),
-		Sign:                    boolPtr(true),
+		Publish:                 boolPtr(req.Publish),
+		Sign:                    boolPtr(!release),
 		ArtifactTrustMode:       stringPtr("production"),
 		ExpectedArtifactDigests: copyStringMap(req.ExpectedArtifactDigests),
 		ArtifactManifestDigest:  req.ArtifactDigest,
 		Version:                 optionalStringPtr(req.ReleaseVersion),
 		Deploy: &pipelinev1.DeployConfig{
 			AppimageSignatures:         deploy.AppImageSignatures,
+			RetainedArtifact:           deploy.RetainedArtifact,
 			DeploymentManagerProfileId: deploy.ProfileID,
 			TargetName:                 deploy.TargetName, ScenarioName: deploy.ScenarioName,
 			RemoteProfile: deploy.RemoteProfile, AppKey: deploy.AppKey,
@@ -125,7 +128,21 @@ func (c *DesktopPackagerClient) RunPublishPipelineConnect(ctx context.Context, r
 		return nil, err
 	}
 	client := pipelineconnect.NewPipelineServiceClient(c.httpClient, baseURL)
-	response, err := client.Run(ctx, connect.NewRequest(&pipelinev1.PipelineRunRequest{Config: config}))
+	call := connect.NewRequest(&pipelinev1.PipelineRunRequest{Config: config})
+	if release {
+		if c.stageAuthorization == nil {
+			return nil, fmt.Errorf("release staging requires a distinct service identity")
+		}
+		header, err := c.stageAuthorization(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("release staging service identity: %w", err)
+		}
+		if strings.TrimSpace(header) == "" {
+			return nil, fmt.Errorf("release staging identity unavailable")
+		}
+		call.Header().Set("Authorization", header)
+	}
+	response, err := client.Run(ctx, call)
 	if err != nil {
 		return nil, fmt.Errorf("run typed publish pipeline: %w", err)
 	}
@@ -139,6 +156,14 @@ func validatePublishQualification(req *PublishPipelineRequest, deploy *PublishDe
 	q := deploy.CandidateQualification
 	if q == nil || strings.TrimSpace(q.ProfileID) == "" || strings.TrimSpace(q.CandidateCommit) == "" || q.PolicyVersion <= 0 || strings.TrimSpace(q.Scenario) == "" {
 		return fmt.Errorf("release-bound publish requires a complete candidate qualification binding")
+	}
+	a := deploy.RetainedArtifact
+	if !req.Publish || req.ReleaseID != deploy.ReleaseID || req.Channel != deploy.Channel || req.CandidateID != deploy.CandidateID || req.DestinationRevisionID != deploy.DestinationRevisionID ||
+		req.AuthorizationEpoch != deploy.AuthorizationEpoch || req.ReadinessReviewKey == "" || req.ReadinessReviewKey != deploy.ReadinessReviewKey ||
+		q.ProfileID != deploy.ProfileID || len(q.Targets) != 1 || a.GetObjectId() == "" || a.GetTargetIdentity().GetId() != q.Targets[0] ||
+		a.GetSize() <= 0 || a.GetSignatureDigest() == "" || a.GetSignerRef() == "" || a.GetSha256() == "" ||
+		len(req.ExpectedArtifactDigests) != 1 || a.GetSha256() != req.ExpectedArtifactDigests[q.Targets[0]] {
+		return fmt.Errorf("release staging requires the exact retained object, approved review and destination")
 	}
 	if q.Scenario != req.ScenarioName || q.ArtifactManifestDigest != req.ArtifactDigest || q.Channel != deploy.Channel || q.CandidateID != deploy.CandidateID || q.DestinationRevisionID != deploy.DestinationRevisionID || q.AuthorizationEpoch != deploy.AuthorizationEpoch || !sameOrderedStrings(q.Targets, req.Platforms) {
 		return fmt.Errorf("candidate qualification binding does not match the release pipeline identity")
@@ -224,6 +249,9 @@ func pipelineStatusFromProto(value *pipelinev1.PipelineStatus) *PipelineStatus {
 		converted := &PipelineStageResult{}
 		if details := stage.GetDetails(); details != nil && details.GetDeploy() != nil {
 			deploy := details.GetDeploy()
+			if name == "deploy" {
+				status.Provenance = &PipelineBuildProvenance{GitCommitHash: deploy.GetSourceCommit(), Version: deploy.GetReleaseVersion()}
+			}
 			artifacts := make([]interface{}, 0, len(deploy.GetArtifacts()))
 			for _, artifact := range deploy.GetArtifacts() {
 				platform := artifact.GetTargetId()
@@ -233,9 +261,10 @@ func pipelineStatusFromProto(value *pipelinev1.PipelineStatus) *PipelineStatus {
 				artifacts = append(artifacts, map[string]interface{}{
 					"artifact_id": artifact.GetArtifactId(), "platform": platform,
 					"sha512": artifact.GetSha512(), "destination_object": artifact.GetDestinationObject(),
+					"custody_object_id": artifact.GetCustodyObjectId(), "sha256": artifact.GetSha256(),
 				})
 			}
-			converted.Details = map[string]interface{}{"artifacts": artifacts, "update_url": deploy.GetUpdateUrl()}
+			converted.Details = map[string]interface{}{"artifacts": artifacts, "update_url": deploy.GetUpdateUrl(), "release_id": deploy.GetReleaseId(), "readiness_review_key": deploy.GetReadinessReviewKey()}
 		}
 		status.Stages[name] = converted
 	}
@@ -323,12 +352,20 @@ func (c *DesktopPackagerClient) SetSigningConfig(ctx context.Context, scenarioNa
 // Pack starts only the local build stages. Publishing is a separate human
 // decision and cannot be selected by scenario configuration.
 func (c *DesktopPackagerClient) Pack(ctx context.Context, app, platform, key string) (string, error) {
+	if platform == "linux" || platform == "windows" {
+		return c.PackVersion(ctx, app, platform+"-amd64", key, "")
+	}
+	return c.PackVersion(ctx, app, platform, key, "")
+}
+
+// PackVersion labels the isolated development build without editing the source manifest.
+func (c *DesktopPackagerClient) PackVersion(ctx context.Context, app, platform, key, version string) (string, error) {
 	base, err := c.endpoint(ctx, "")
 	if err != nil {
 		return "", err
 	}
 	config := &pipelinev1.PipelineConfig{
-		ScenarioName: app, Platforms: platformEnums([]string{platform}),
+		ScenarioName: app, Platforms: platformEnums([]string{platform}), Version: optionalStringPtr(version),
 		DeploymentMode: sharedv1.DeploymentMode_DEPLOYMENT_MODE_BUNDLED,
 		LocationMode:   stringPtr("staging"), ArtifactTrustMode: stringPtr("development-local"),
 		IdempotencyKey: stringPtr(privateBuildKey(key)),
@@ -338,6 +375,9 @@ func (c *DesktopPackagerClient) Pack(ctx context.Context, app, platform, key str
 		OptimizationProfile: &pipelinev1.ElectronOptimizationProfile{SharedRuntimeReadiness: true},
 		Sign:                boolPtr(false), Publish: boolPtr(false), Distribute: boolPtr(false),
 		Stages: []sharedv1.StageName{sharedv1.StageName_STAGE_NAME_BUNDLE, sharedv1.StageName_STAGE_NAME_PREFLIGHT, sharedv1.StageName_STAGE_NAME_GENERATE, sharedv1.StageName_STAGE_NAME_BUILD},
+	}
+	if desktopTarget.MatchString(platform) {
+		config.PlatformTargets = []string{platform}
 	}
 	result, err := pipelineconnect.NewPipelineServiceClient(c.httpClient, base).Run(ctx, connect.NewRequest(&pipelinev1.PipelineRunRequest{Config: config}))
 	if err != nil {
@@ -349,3 +389,15 @@ func (c *DesktopPackagerClient) Pack(ctx context.Context, app, platform, key str
 	return result.Msg.GetPipelineId(), nil
 }
 func privateBuildKey(key string) string { return "deployment-manager/private/" + key }
+
+func (c *DesktopPackagerClient) CancelInstaller(ctx context.Context, id string) error {
+	if !jobID.MatchString(id) {
+		return fmt.Errorf("invalid build id")
+	}
+	base, err := c.endpoint(ctx, "")
+	if err != nil {
+		return err
+	}
+	_, err = pipelineconnect.NewPipelineServiceClient(c.httpClient, base).Cancel(ctx, connect.NewRequest(&pipelinev1.PipelineCancelRequest{PipelineId: id}))
+	return err
+}

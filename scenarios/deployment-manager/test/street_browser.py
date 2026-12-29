@@ -73,13 +73,17 @@ def walk(browser, width, height, temp):
         tap(page.get_by_role("navigation").get_by_role("button", name=name, exact=True))
 
     try:
-        page.goto(origin)
-        expect(page.get_by_test_id("shop-door")).to_have_count(9)
-        if os.getenv("NASHIRA_BROWSER_STORES") and os.getenv("NASHIRA_BROWSER_REVIEW"):
+        stores = os.getenv("NASHIRA_BROWSER_STORES") and os.getenv("NASHIRA_BROWSER_REVIEW")
+        if stores:
+            page.goto(origin + "/?page=stores&app=nutrition-planner&profile=nooch&shop=play")
+        else:
+            page.goto(origin)
+            expect(page.get_by_test_id("shop-door")).to_have_count(9)
+        if stores:
             from store_tracking import exercise_tracking
             exercise_tracking(page, tap, button, shot)
         elif os.getenv("NASHIRA_BROWSER_PLUGIN"):
-            tap(button("AI directories Not here"))
+            tap(button("AI directories Add"))
             expect(page.get_by_test_id("shop-heading")).to_have_text("AI directories")
             tap(page.get_by_role("link",name="Review package"))
             expect(button("Make local package")).to_be_enabled()
@@ -189,7 +193,7 @@ def walk(browser, width, height, temp):
                     expect(heading).to_have_text("No shopper walk for Aquila")
                     expect(page.locator(".hd p")).to_contain_text(f"Open in {open_shops} shops.")
 
-            expect(heading).to_have_text("Open in 4 of 9 shops")
+            expect(heading).to_have_text("shop.example is live")
             sales = button("$39.21 after fees this month")
             expect(sales).to_be_visible()
             expect(page.get_by_text("Nooch 1.4.0 stopped itself", exact=True)).to_be_visible()
@@ -204,7 +208,7 @@ def walk(browser, width, height, temp):
             shot("trial-stopped")
             tab("Street")
             tap(page.get_by_test_id("app-tray").get_by_role("button", name="Nooch"))
-            tap(page.get_by_role("button", name=re.compile("^Your website Ready")))
+            tap(page.get_by_role("button", name=re.compile("^Downloads Ready")))
             expect(page.locator(".walk-report")).to_contain_text("The website lists 1.3.0 as stable.")
             expect(page.get_by_label("Website updates")).to_contain_text("2 of 10")
             expect(button("Hold to open")).to_have_count(0)
@@ -526,7 +530,7 @@ def walk(browser, width, height, temp):
             assert calls.count(["POST","/api/v1/shopper/device-checks/report",200])==4
             tap(button("← Back to shop"))
             tap(button("The street"))
-            tap(button("Your website Open · No shopper walk"))
+            tap(button("Downloads Open · No shopper walk"))
             expect(page.get_by_test_id("shop-heading")).to_have_text("Your website")
             shot("open")
             cohort = page.get_by_role("region",name="Website checkout results")
@@ -693,10 +697,11 @@ def walk(browser, width, height, temp):
             assert sum(c[1] == path for c in calls) == 1
         else:
             if width > 600:
-                expect(page.get_by_test_id("street-heading")).to_have_text("Your street is empty")
+                expect(page.get_by_test_id("street-heading")).to_have_text("shop.example is live")
                 shot("first-day")
                 for name in ("Aquila", "Nooch"):
                     tap(page.get_by_test_id("add-app"))
+                    tap(button("All apps and deployments"))
                     page.get_by_test_id("app-search").press_sequentially(name, delay=90)
                     tap(page.locator(".arow").filter(has_text=name).first)
                     tap(page.get_by_text("Choose shops", exact=True))
@@ -722,10 +727,15 @@ def walk(browser, width, height, temp):
             expect(button("Nooch")).to_be_visible()
             expect(button("Aquila")).to_be_visible()
             shot("street")
-            tap(button("Pictures"))
+            tap(button("Queue"))
+            tap(page.get_by_text("All destinations", exact=True))
             expect(page.locator("table.grid tbody tr")).to_have_count(2)
+            # The app name remains readable while scrolling destinations.
+            assert page.locator("table.grid tbody th button").evaluate_all(
+                "buttons => buttons.every(b => b.clientHeight <= 48)"
+            )
             shot("portfolio")
-            tap(page.get_by_role("group", name="Show as").get_by_role("button", name="Street"))
+            tap(page.get_by_role("group", name="Show as").get_by_role("button", name="Street view"))
             tap(button("Nooch"))
             if width > 600:
                 tap(button("Choose"))
@@ -770,7 +780,7 @@ def walk(browser, width, height, temp):
             expect(calendar.locator(".dr").filter(has_text="Google Play")).to_have_attribute("aria-label", re.compile("Closed test"))
             calendar.evaluate("node=>node.scrollIntoView({block:'center'})")
             shot("opening-days")
-            tap(button("App Store Not here"))
+            tap(calendar.locator(".dr").filter(has_text="App Store"))
             expect(page.get_by_role("heading", name="App Store", exact=True)).to_be_visible()
             shot("not-here")
             tap(button("See the opening checklist"))
@@ -1044,7 +1054,13 @@ def encode_video(page, filename):
 
 with sync_playwright() as playwright, TemporaryDirectory() as tmp:
     chromium = playwright.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"])
-    if width := os.getenv("NASHIRA_BROWSER_SETUP"):
+    if width := os.getenv("NASHIRA_BROWSER_DEPLOY"):
+        if os.getenv("NASHIRA_BROWSER_LIVE_LINUX") == "1":
+            from live_linux_browser import run
+        else:
+            from deployment_browser import run
+        run(chromium, int(width), origin, tmp, out, encode_video)
+    elif width := os.getenv("NASHIRA_BROWSER_SETUP"):
         from deployment_setup import run
         run(chromium, int(width), origin, tmp, out, encode_video)
     elif width := (os.getenv("NASHIRA_BROWSER_ACTIVITY") or os.getenv("NASHIRA_BROWSER_REVIEW") or os.getenv("NASHIRA_BROWSER_PLUGIN")):
@@ -1062,7 +1078,7 @@ with sync_playwright() as playwright, TemporaryDirectory() as tmp:
             errors = []
             page.on("pageerror", lambda e: errors.append(str(e)))
             page.goto(origin, wait_until="commit")
-            website = page.get_by_role("button", name="Your website 22 apps", exact=True)
+            website = page.get_by_role("button", name="shop.example Live", exact=True)
             try:
                 expect(page.get_by_test_id("shop-door")).to_have_count(9)
                 expect(website).to_be_visible()
@@ -1087,11 +1103,18 @@ with sync_playwright() as playwright, TemporaryDirectory() as tmp:
             }""")
             page.screenshot(path=out / f"portfolio-full-{width}.png")
             page.wait_for_timeout(1400)
-            website.tap() if width==390 else website.click()
+            # The public door belongs to the landing page. Verify the
+            # 22 independent download receipts through the queue.
+            page.get_by_label("Queue").click()
+            page.get_by_text("All destinations", exact=True).click()
+            expect(page.locator("table.grid tbody td:first-of-type button.ok")).to_have_count(22)
+            page.get_by_label("Street view").click()
+            store = page.get_by_role("button",name="App Store 23 apps",exact=True)
+            store.tap() if width==390 else store.click()
             expect(page.get_by_role("heading", name="Choose an app")).to_be_visible()
             choices = page.locator("button.arow")
             expect(choices).to_have_count(40)
-            expect(choices.filter(has_text="Open · 1.2.0")).to_have_count(22)
+            expect(choices.filter(has_text="Open · 1.2.0")).to_have_count(23)
             expect(choices.first).to_contain_text("Open")
             assert page.locator("main").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
             page.screenshot(path=out / f"choose-shop-{width}.png")
@@ -1106,7 +1129,7 @@ with sync_playwright() as playwright, TemporaryDirectory() as tmp:
             page.wait_for_timeout(850)
             choice = choices.filter(has_text=app["name"]).first
             choice.tap() if width==390 else choice.click()
-            expect(page.get_by_role("heading", name="Your website", exact=True)).to_be_visible()
+            expect(page.get_by_role("heading", name="App Store", exact=True)).to_be_visible()
             assert parse_qs(urlsplit(page.url).query)["app"]==[app["id"]]
             page.wait_for_timeout(900)
             street = page.get_by_role("button",name="The street",exact=True)
@@ -1125,6 +1148,24 @@ with sync_playwright() as playwright, TemporaryDirectory() as tmp:
         (out/"populated.json").write_text(json.dumps({"profiles":40,"ready_ms":timings},indent=2)+"\n")
         assert max(timings.values()) < 2000, timings
     elif os.getenv("NASHIRA_BROWSER_SCALE"):
+        # A discoverable app can be previewed without opening a deployment.
+        preview = chromium.new_page(viewport={"width":390,"height":844},has_touch=True,service_workers="block")
+        preview.route("**/*", lambda r: r.continue_() if r.request.url.startswith(origin + "/") else r.abort())
+        writes = []
+        preview.on("request",lambda r: writes.append(r.url) if r.url.endswith("/CreateProfile") else None)
+        preview.goto(origin)
+        expect(preview.get_by_test_id("street-heading")).to_have_text("shop.example is live")
+        preview.get_by_role("button",name="Web Console",exact=True).tap()
+        expect(preview.get_by_test_id("street-heading")).to_have_text("Web Console downloads")
+        expect(preview.get_by_text("No saved release",exact=True)).to_be_visible()
+        preview.get_by_label("Queue").tap()
+        preview.get_by_text("All destinations",exact=True).tap()
+        expect(preview.locator("details .drow")).to_have_count(9)
+        preview.get_by_role("button",name="Landing page",exact=True).tap()
+        expect(preview.get_by_text("View site",exact=True)).to_be_visible()
+        expect(preview.get_by_text("Prepare",exact=True)).to_have_count(0)
+        assert not writes, writes
+        preview.close()
         api = chromium.new_context(base_url=origin).request
         prefix = "/vrooli.deployment_manager.v1.profiles.ProfilesService/"
         headers = {"Connect-Protocol-Version": "1", "Sec-Fetch-Site": "same-origin", "Origin":origin}
@@ -1140,7 +1181,8 @@ with sync_playwright() as playwright, TemporaryDirectory() as tmp:
         expect(page.get_by_test_id("app-tray").locator("img")).to_have_count(40)
         expect(page.get_by_test_id("shop-door").first).to_be_visible()
         elapsed = page.evaluate("performance.now()")
-        page.get_by_role("button", name="Pictures", exact=True).click()
+        page.get_by_role("button", name="Queue", exact=True).click()
+        page.get_by_text("All destinations", exact=True).click()
         table = page.locator("table.grid tbody tr")
         expect(table).to_have_count(40)
         first = table.first.locator("th").inner_text().strip()
@@ -1155,10 +1197,11 @@ with sync_playwright() as playwright, TemporaryDirectory() as tmp:
         preview = chromium.new_page(viewport={"width":390,"height":844},has_touch=True)
         preview.route("**/*", lambda r: r.continue_() if r.request.url.startswith(origin + "/") else r.abort())
         preview.goto(origin)
-        expect(preview.get_by_test_id("street-heading")).to_have_text("Your street is empty")
+        expect(preview.get_by_test_id("street-heading")).to_have_text("shop.example is live")
         preview.wait_for_timeout(600)
         preview.screenshot(path=out/"first-day-390.png")
         preview.get_by_test_id("add-app").tap()
+        preview.get_by_role("button", name="All apps and deployments", exact=True).tap()
         preview.get_by_test_id("app-search").fill("Aquila")
         preview.locator(".arow").filter(has_text="Aquila").first.tap()
         preview.get_by_text("Choose shops", exact=True).tap()

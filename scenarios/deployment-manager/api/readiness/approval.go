@@ -15,9 +15,10 @@ type ApprovalChecks struct {
 	now             time.Time
 	predecessor     *Predecessor
 	ComparisonIssue error
+	CoverageIssue   error
 }
 
-func LoadApprovalChecks(ctx context.Context, repo ReviewRepository, review Review, evidence []EvidenceItem, resolver PredecessorResolver, now time.Time) (ApprovalChecks, error) {
+func LoadApprovalChecks(ctx context.Context, repo ReviewRepository, review Review, evidence []EvidenceItem, resolver PredecessorResolver, now time.Time, policy Checklist, coverage map[string]EvidenceProducer) (ApprovalChecks, error) {
 	active, err := repo.ListActiveWaivers(ctx, review.Key, now)
 	if err != nil {
 		return ApprovalChecks{}, err
@@ -36,6 +37,9 @@ func LoadApprovalChecks(ctx context.Context, repo ReviewRepository, review Revie
 				break
 			}
 		}
+	}
+	if review.Status == ReviewAgentReview || review.Status == ReviewApproved {
+		result.CoverageIssue = recheckCurrentEvidence(ctx, coverage, policy, review, evidence)
 	}
 	return result, nil
 }
@@ -63,7 +67,10 @@ func (checks ApprovalChecks) Validate(policy Checklist, review Review, evidence 
 	if review.GoalClosedAt == nil && review.GoalRef != "" {
 		return errors.New("independent goal closure has not been synchronized")
 	}
-	return checks.validateEvidence(policy, review, evidence)
+	if err := checks.validateEvidence(policy, review, evidence); err != nil {
+		return err
+	}
+	return checks.CoverageIssue
 }
 
 // ValidateCurrentEvidence accepts the repository's active waivers and human

@@ -33,8 +33,16 @@ func (r candidateScopeResolver) ReleaseFacts(ctx context.Context, id readiness.R
 		return nil, err
 	}
 	intent, err := reviewSourceIntent(ctx, r.intents, id)
-	if err != nil || intent == nil {
+	if err != nil {
 		return nil, err
+	}
+	if intent == nil {
+		for _, artifact := range candidate.Candidate.Artifacts {
+			if artifact.Target.Format == "nsis" || artifact.Target.Format == "appimage" {
+				return nil, errors.New("desktop installers require a signed candidate intent before review")
+			}
+		}
+		return nil, nil
 	}
 	if err := r.validateIntent(ctx, intent.CandidateIntent); err != nil {
 		return nil, err
@@ -47,7 +55,7 @@ func (r candidateScopeResolver) ReleaseFacts(ctx context.Context, id readiness.R
 		return nil, err
 	}
 	switch intent.Targets[0].Format {
-	case "appimage":
+	case "appimage", "nsis":
 		facts["packaged_platform"] = "true"
 	case "tar.gz":
 		facts["packaged_platform"] = "false"
@@ -85,13 +93,8 @@ func reviewSourceIntent(ctx context.Context, repo releases.CandidateIntentReposi
 }
 
 func (r candidateScopeResolver) validateArtifact(ctx context.Context, id readiness.ReviewIdentity, record *releases.CandidateRecord, intent *releases.CandidateIntentRecord) error {
-	candidate := record.Candidate
-	if intent.ProfileRevision != candidate.ProfileRevision || intent.PolicyDigest != candidate.PolicyDigest {
-		return errors.New("the signed build does not match this app, profile and destination. Select the matching candidate")
-	}
-	if len(candidate.Artifacts) != 1 || len(intent.Targets) != 1 || candidate.Artifacts[0].Target != intent.Targets[0] ||
-		candidate.Artifacts[0].SignerRef != intent.ExpectedLinuxSignerRef {
-		return errors.New("target or signer differs from the finalized candidate. Qualify the signed build again")
+	if err := intent.ValidateFinalArtifact(record.Candidate); err != nil {
+		return err
 	}
 	if intent.Targets[0].Format == "tar.gz" {
 		return r.validateCloudDestination(ctx, id)

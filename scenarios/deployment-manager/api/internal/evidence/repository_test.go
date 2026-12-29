@@ -2,6 +2,9 @@ package evidence
 
 import (
 	"context"
+	"errors"
+	"google.golang.org/protobuf/proto"
+	"strings"
 	"testing"
 	"time"
 
@@ -146,5 +149,56 @@ func TestEvidenceLimitIncludesAllReferencesOnOneConnection(t *testing.T) {
 	}
 	if len(got) != 1 || got[0].RunId != "latest" || len(got[0].Refs) != 2 || got[0].Refs[1].ArtifactId != "capture-2" {
 		t.Fatalf("latest verdict or its references truncated: %v", got)
+	}
+}
+
+func TestObservationRetryCannotReplaceNewerFailure(t *testing.T) {
+	db := testutil.OpenSQLite(t)
+	if _, err := db.Exec(Schema()); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewSQLRepository(db, "sqlite")
+	// Exercise insertion after a newer failed observation and the exact
+	// same completion time. A pass never wins either ordering.
+	for _, name := range []string{"late", "tie"} {
+		t.Run(name, func(t *testing.T) {
+			pass := evidenceVerdict()
+			pass.Target.Os = "windows"
+			pass.Target.Architecture = "amd64"
+			pass.Target.DeliveryTargetId = "win-x64"
+			pass.Target.Format = "nsis"
+			pass.Target.InstallationScope = "current-user"
+			pass.CandidateId = "candidate-" + strings.Repeat("a", 64)
+			pass.ArtifactManifestDigest = "artifact-manifest-" + strings.Repeat("b", 64)
+			pass.CompletedAt = timestamppb.New(time.Unix(1720000500, 123456700))
+			pass.Refs = nil
+			for _, kind := range []string{"nsis", "KIND_TARGET", "KIND_MACHINE_ASSERTION", "KIND_BAS_WORKFLOW", "KIND_DESKTOP_RUNTIME"} {
+				pass.Refs = append(pass.Refs, &commonv1.EvidenceRef{Producer: pass.Target.Ramp, Kind: kind, ArtifactId: "evidence-" + kind, Checksum: "sha256:" + strings.Repeat("c", 64), SizeBytes: 123, CreatedAt: pass.CompletedAt})
+			}
+			failed := proto.Clone(pass).(*commonv1.TargetVerdict)
+			failed.RunId = "newer"
+			failed.Disposition = commonv1.Disposition_DISPOSITION_FAILED
+			if name == "late" {
+				failed.CompletedAt = timestamppb.New(pass.CompletedAt.AsTime().Add(time.Second))
+			}
+			for _, row := range []*commonv1.TargetVerdict{failed, pass, pass} {
+				if err := repo.Save(t.Context(), name, "commit", row); err != nil {
+					t.Fatal(err)
+				}
+			}
+			changed := proto.Clone(pass).(*commonv1.TargetVerdict)
+			changed.Target.InstallationScope = "all-users"
+			if err := repo.Save(t.Context(), name, "commit", changed); !errors.Is(err, ErrRunConflict) {
+				t.Fatalf("changed receipt returned %v", err)
+			}
+			rows, err := repo.List(t.Context(), name, "commit", 20)
+			if err != nil || len(rows) != 2 || !proto.Equal(rows[0], failed) || !proto.Equal(rows[1], pass) {
+				t.Fatalf("ordered immutable evidence lost in readback, rows=%d err=%v", len(rows), err)
+			}
+			first, err := repo.List(t.Context(), name, "commit", 1)
+			if err != nil || len(first) != 1 || !proto.Equal(first[0], failed) {
+				t.Fatal("limiting by verdict hid the newer failure")
+			}
+		})
 	}
 }

@@ -254,16 +254,17 @@ func (l Ledger) LastTransfer(ctx context.Context, q Request) (*ramp.ShopReceipt,
 	return &result, err
 }
 
-// LatestPrivateBuild follows one app and profile across the two views of
-// the Linux channel. Exclude a new request's own reservation on admission.
-func (l Ledger) LatestPrivateBuild(ctx context.Context, app, profile, before string) (*ramp.ShopReceipt, error) {
+// LatestPrivateBuild follows one app, profile and exact OS across website
+// views. Only Linux has a second view of the same direct download. A new
+// reservation must never find itself during admission.
+func (l Ledger) LatestPrivateBuild(ctx context.Context, app, profile, platform, before string) (*ramp.ShopReceipt, error) {
 	var raw string
 	err := l.DB.QueryRowContext(ctx, `SELECT receipt FROM shop_calls
-WHERE app=? AND shop IN ('linux','website') AND channel='stable' AND platform='linux'
+WHERE app=? AND (shop='website' OR (shop='linux' AND platform='linux')) AND channel='stable' AND platform=?
 AND json_extract(request,'$.action')='pack' AND json_extract(request,'$.profile')=?
 AND json_extract(receipt,'$.state')!='refused'
 AND (?='' OR seq < (SELECT seq FROM shop_calls WHERE call_key=?))
-ORDER BY seq DESC LIMIT 1`, app, profile, before, before).Scan(&raw)
+ORDER BY seq DESC LIMIT 1`, app, platform, profile, before, before).Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

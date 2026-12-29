@@ -8,10 +8,10 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { ArrowLeft, Download, RefreshCw } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 import type { DeploymentProfile } from "../api/profiles";
-import { AppIcon } from "./BusinessScope";
-import { DeliveryArt } from "./DeliveryArt";
+import { Folio } from "./Folio";
+import { useAssignment } from "./useAssignment";
 import { Waiting, Retry } from "./feedback";
 import { request } from "./shops";
 import { PluginRelease } from "./PluginRelease";
@@ -45,6 +45,7 @@ function Workspace({
   const [revision, setRevision] = useState("");
   const client = useQueryClient();
   const app = profile.scenario;
+  const assign = useAssignment(app);
   const params = new URLSearchParams({ app, profile: profile.id });
   const path = "shops/dir/preparation?" + params.toString();
   const shopLink = "?page=street&shop=dir&" + params.toString();
@@ -122,33 +123,33 @@ function Workspace({
       void client.invalidateQueries({ queryKey: ["shops", app, profile.id] });
   };
   return (
-    <article className="plugin">
-      <header className="sky">
-        <div className="plugin-wrap">
-          <button className="back" onClick={back}>
-            <ArrowLeft size={20} />
-            Deployment options
+    <Folio
+      page="plugin"
+      title="Agent plugin"
+      sub={profile.name + " · Scenario to Plugin"}
+      back={back}
+      backLabel="Deployment options"
+    >
+      <div className="plugin-work">
+        {(failure || code) && (
+          <button
+            className="b"
+            onClick={() =>
+              assign("Agent plugin", [
+                "Check the plugin builder and package for " + app,
+                ...(code ? [code] : []),
+              ])
+            }
+          >
+            Resolve with an agent
           </button>
-          <div className="plugin-title">
-            <div>
-              <p className="who">
-                <AppIcon id={app} />
-                {profile.name}
-              </p>
-              <h1>Agent plugin</h1>
-              <p>
-                {data?.tool || app}
-                {data?.version ? " · " + data.version : ""}
-              </p>
-            </div>
-            <div className={"plugin-art" + (running ? " busy" : "")}>
-              <DeliveryArt target="plugin" />
-            </div>
-          </div>
-        </div>
-        <div className="pave" />
-      </header>
-      <div className="plugin-wrap plugin-work">
+        )}
+        {data?.tool && (
+          <p>
+            {data.tool}
+            {data.version && " · " + data.version}
+          </p>
+        )}
         <section aria-labelledby="package-title">
           <div className="plugin-row">
             <h2 id="package-title">
@@ -334,6 +335,6 @@ function Workspace({
           />
         )}
       </div>
-    </article>
+    </Folio>
   );
 }

@@ -63,11 +63,14 @@ func NewHTTPCloudHealthClient(log func(string, map[string]interface{})) (*HTTPCl
 		client.receiptVerificationStrict = true
 		return client, nil
 	}
+	// Interactive caller proofs require a literal loopback address. Discovery
+	// normally emits "localhost", which is a DNS name and fails that boundary.
+	resolver := discovery.NewResolver(discovery.ResolverConfig{Host: "127.0.0.1"})
 	return &HTTPCloudHealthClient{
 		httpClient:    &http.Client{Timeout: 30 * time.Second},
 		serviceTokens: deploymentManagerScenarioToCloudTokens(),
 		resolveBaseURL: func(ctx context.Context) (string, error) {
-			return discovery.ResolveScenarioURLDefault(ctx, "scenario-to-cloud")
+			return resolver.ResolveScenarioURLDefault(ctx, "scenario-to-cloud")
 		},
 		log:                       log,
 		pollInterval:              cloudDeploymentPollInterval,

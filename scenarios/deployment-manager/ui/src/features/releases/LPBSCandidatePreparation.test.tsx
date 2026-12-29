@@ -1,3 +1,4 @@
+import { qualifiedPackageFixture } from "./qualifiedPackage.fixture";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "@vrooli/api-base/testing";
@@ -27,11 +28,12 @@ describe("LPBSCandidatePreparation", () => {
   afterEach(() => { cleanup(); sessionStorage.clear(); });
 
   it("materializes the exact clean S2C source, tracks the terminal Test Genie receipt, then prepares readiness", async () => {
-    vi.mocked(getCandidatePreparationContext).mockResolvedValue({ profile_id: "profile-lpbs", scenario: "landing-page-business-suite", profile_version: 4, profile_revision: "deployment-manager-profile:profile-lpbs:v4", policy_version: 3, policy_digest: "sha256:current-policy", linux_signer_ref: "gpg:current-key" });
+    const checked=qualifiedPackageFixture({scenario:"landing-page-business-suite",profile:release.profile_id,candidate:"candidate-new",manifest:"artifact-manifest-new",source:sourceDigest,commit:"commit-updated",destination:"destination-lpbs",epoch:7,signer:"gpg:current-key"});
+    vi.mocked(getCandidatePreparationContext).mockResolvedValue({ profile_id: "profile-lpbs", scenario: "landing-page-business-suite", profile_version: 4, profile_revision: "deployment-manager-profile:profile-lpbs:v4", policy_version: 3, policy_digest: "sha256:current-policy", linux_signer_ref: "gpg:current-key", signer_ref:"gpg:current-key", target: {id:"linux-x64", platform:"linux",os:"linux",architecture:"x64",format:"appimage"} });
     vi.mocked(listCloudCandidateReleases).mockImplementation(async (commit) => ({ source_commit: commit, source_dirty: false, candidates: [{ scenario_id:"landing-page-business-suite",source_snapshot:"pinned-git-commit",release_digest: sourceDigest, source_commit: commit, complete: true, built_at: "2026-01-01T00:00:00Z", bundle_sha256: "b".repeat(64), goos:"linux",goarch:"amd64" }] }));
-    vi.mocked(createCandidateIntent).mockResolvedValue({ candidate_intent: { candidate_intent_id: "intent-new", created_at: "2026-01-01T00:00:00Z" }, candidate: { candidate_id: "candidate-new", artifact_manifest_digest: "artifact-manifest-new", created_at: "2026-01-01T00:00:00Z", candidate: { source_revision: "commit-updated", profile_revision: "deployment-manager-profile:profile-lpbs:v4", dependency_lock_digest: "sha256:lock", policy_digest: "sha256:current-policy", artifacts: [] } } });
+    vi.mocked(createCandidateIntent).mockResolvedValue({ candidate_intent: { candidate_intent_id: "intent-new", created_at: "2026-01-01T00:00:00Z" }, candidate: { candidate_id: "candidate-new", artifact_manifest_digest: "artifact-manifest-new", created_at: "2026-01-01T00:00:00Z", candidate: { source_revision: "commit-updated", profile_revision: "deployment-manager-profile:profile-lpbs:v4", dependency_lock_digest: "sha256:lock", policy_digest: "sha256:current-policy", artifacts: [checked.artifact] } } });
     vi.mocked(startCandidateQualification).mockResolvedValue({ candidate_id: "candidate-new", candidate_intent_id: "intent-new", receipt: { receipt_id: "receipt-1", state: "RECEIPT_STATE_QUEUED", revision: 1 } });
-    vi.mocked(getCandidateQualification).mockResolvedValue({ receipt: { receipt_id: "receipt-1", state: "RECEIPT_STATE_SUCCEEDED", revision: 8, detail: "journey qualification passed" } });
+    vi.mocked(getCandidateQualification).mockResolvedValue({ receipt: { ...checked.receipt, receipt_id: "receipt-1", state: "RECEIPT_STATE_SUCCEEDED", revision: 8, detail: "journey qualification passed" } });
     vi.mocked(readinessApi.getReviewScope).mockResolvedValue({ facts:buildFacts, declarations:{} } as never);
     vi.mocked(readinessApi.prepareReview).mockResolvedValue({ reviewKey: "review-lpbs", status: "agent_review", identity: { candidateId: "candidate-new", artifactDigest: "artifact-manifest-new" }, findings: [{ criterionId: "lpbs-journey-qualification", status: "passed", detail: "terminal Test Genie receipt" }] } as never);
 
@@ -41,7 +43,7 @@ describe("LPBSCandidatePreparation", () => {
     fireEvent.click(screen.getByLabelText(/Use immutable LPBS destination/));
     fireEvent.click(screen.getByRole("button", { name: "Build exact candidate" }));
     expect(await screen.findByText("artifact-manifest-new")).toBeInTheDocument();
-    expect(createCandidateIntent).toHaveBeenCalledWith(expect.objectContaining({ sourceReleaseDigest: sourceDigest, candidateCommit: "commit-updated", expectedLinuxSignerRef: "gpg:current-key", destinationRevisionId: "destination-lpbs", authorizationEpoch: 7n, policyVersion: 3, policyDigest: "sha256:current-policy", profileRevision: "deployment-manager-profile:profile-lpbs:v4" }));
+    expect(createCandidateIntent).toHaveBeenCalledWith(expect.objectContaining({ sourceReleaseDigest: sourceDigest, candidateCommit: "commit-updated", expectedSignerRef: "gpg:current-key", destinationRevisionId: "destination-lpbs", authorizationEpoch: 7n, policyVersion: 3, policyDigest: "sha256:current-policy", profileRevision: "deployment-manager-profile:profile-lpbs:v4" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Run Test Genie customer journey qualification" }));
     await screen.findByText(/journey qualification · Succeeded/i);
@@ -60,7 +62,7 @@ describe("LPBSCandidatePreparation", () => {
 
   it("uses DM's authenticated S2C build wrapper when no source release exists", async () => {
     let listed = 0;
-    vi.mocked(getCandidatePreparationContext).mockResolvedValue({ profile_id: "profile-lpbs", scenario: "landing-page-business-suite", profile_version: 4, profile_revision: "deployment-manager-profile:profile-lpbs:v4", policy_version: 3, policy_digest: "sha256:current-policy", linux_signer_ref: "gpg:current-key" });
+    vi.mocked(getCandidatePreparationContext).mockResolvedValue({ profile_id: "profile-lpbs", scenario: "landing-page-business-suite", profile_version: 4, profile_revision: "deployment-manager-profile:profile-lpbs:v4", policy_version: 3, policy_digest: "sha256:current-policy", linux_signer_ref: "gpg:current-key", signer_ref:"gpg:current-key", target: {id:"linux-x64", platform:"linux",os:"linux",architecture:"x64",format:"appimage"} });
     vi.mocked(listCloudCandidateReleases).mockImplementation(async (commit) => {
       listed += 1;
       return { source_commit: commit, source_dirty: false, candidates: listed === 1 ? [{scenario_id:"web-console",source_snapshot:"pinned-git-commit",release_digest:"c".repeat(64),source_commit:commit,complete:true,built_at:"2026-01-01T00:00:00Z",bundle_sha256:"a".repeat(64),goos:"linux",goarch:"amd64"}] : [{ scenario_id:"landing-page-business-suite",source_snapshot:"pinned-git-commit",release_digest: sourceDigest, source_commit: commit, complete: true, built_at: "2026-01-01T00:00:00Z", bundle_sha256: "b".repeat(64), goos: "linux", goarch: "amd64" }] };
@@ -73,7 +75,7 @@ describe("LPBSCandidatePreparation", () => {
   });
 
   it("binds a Cloud candidate intent to the exact Cloud destination revision and epoch", async () => {
-    vi.mocked(getCandidatePreparationContext).mockResolvedValue({ profile_id: "profile-lpbs", scenario: "landing-page-business-suite", profile_version: 4, profile_revision: "deployment-manager-profile:profile-lpbs:v4", policy_version: 3, policy_digest: "sha256:current-policy", linux_signer_ref: "gpg:current-key" });
+    vi.mocked(getCandidatePreparationContext).mockResolvedValue({ profile_id: "profile-lpbs", scenario: "landing-page-business-suite", profile_version: 4, profile_revision: "deployment-manager-profile:profile-lpbs:v4", policy_version: 3, policy_digest: "sha256:current-policy", linux_signer_ref: "gpg:current-key", signer_ref:"gpg:current-key", target: {id:"linux-x64", platform:"linux",os:"linux",architecture:"x64",format:"appimage"} });
     vi.mocked(listCloudCandidateReleases).mockResolvedValue({ source_commit: "commit-lpbs", source_dirty: false, candidates: [{ scenario_id:"landing-page-business-suite",source_snapshot:"pinned-git-commit",release_digest: sourceDigest, source_commit: "commit-lpbs", complete: true, built_at: "2026-01-01T00:00:00Z", bundle_sha256: "b".repeat(64), goos:"linux",goarch:"amd64" }] });
     vi.mocked(createCandidateIntent).mockResolvedValue({ candidate_intent: { candidate_intent_id: "intent-cloud", created_at: "2026-01-01T00:00:00Z" }, candidate: { candidate_id: "candidate-cloud", artifact_manifest_digest: "manifest-cloud", created_at: "2026-01-01T00:00:00Z", candidate: { source_revision: "commit-lpbs", profile_revision: "deployment-manager-profile:profile-lpbs:v4", dependency_lock_digest: "sha256:lock", policy_digest: "sha256:current-policy", artifacts: [] } } });
     const cloudRelease: Release = { ...release, id: "release-cloud", destination_revision_id: "destination-cloud", authorization_epoch: 11, destination_revision: { ...release.destination_revision, destination_revision_id: "destination-cloud", kind: "cloud", destination_id: "deployment-cloud" } };

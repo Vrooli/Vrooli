@@ -65,3 +65,17 @@ func TestCloudSetupReceivesEmptyInventoryArray(t *testing.T) {
 		t.Fatalf("setup inventory %s", w.Body.String())
 	}
 }
+
+type missingCloudReader struct{}
+
+func (missingCloudReader) ListScenarioDeployments(context.Context, string) ([]CloudDeploymentOption, error) {
+	return nil, errors.Join(errCloudReaderIdentity, errors.New("sensitive provider details"))
+}
+
+func TestMissingCloudReaderAsksForAccessWithoutExposingCredentials(t *testing.T) {
+	w := httptest.NewRecorder()
+	NewCloudDeploymentsHandler(CloudInventory{Reader: missingCloudReader{}}, nil).List(w, httptest.NewRequest(http.MethodGet, "/api/v1/cloud/deployments?scenario_id=landing-page-business-suite", nil))
+	if w.Code != http.StatusForbidden || strings.Contains(w.Body.String(), "sensitive") || !strings.Contains(w.Body.String(), "read access") {
+		t.Fatalf("response %d %s", w.Code, w.Body.String())
+	}
+}

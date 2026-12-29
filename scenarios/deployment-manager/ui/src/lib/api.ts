@@ -358,6 +358,12 @@ export function getCandidatePreparationContext(profileId: string): Promise<Candi
       policy_version: value.policyVersion,
       policy_digest: value.policyDigest,
       linux_signer_ref: value.linuxSignerRef,
+      signer_ref: value.signerRef,
+      target: value.target && {
+        id: value.target.id, platform: value.target.platform, os: value.target.os,
+        architecture: value.target.architecture, format: value.target.format,
+      },
+      installation_scopes: value.installationScopes,
     };
   });
 }

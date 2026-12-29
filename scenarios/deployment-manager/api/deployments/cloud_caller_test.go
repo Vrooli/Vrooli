@@ -102,3 +102,21 @@ func TestCloudCallerSelectsOnlyVerifiedProof(t *testing.T) {
 		})).ServeHTTP(httptest.NewRecorder(), req)
 	}
 }
+
+func TestInventoryForwardsVerifiedOperatorOnlyToLocalCloud(t *testing.T) {
+	actor := identity.Principal{Kind: identity.ActorHuman, Subject: "operator", Source: identity.SourcePersonalLocal, Verified: true}
+	ctx := identity.WithPrincipal(t.Context(), actor)
+	for _, path := range []string{"/api/v1/cloud/deployments", "/api/v1/website", "/api/v1/cloud/deployments/other"} {
+		req := httptest.NewRequestWithContext(ctx, http.MethodGet, path, nil)
+		req.Header.Set("X-Vrooli-Local-Session", "proof")
+		WithCloudCaller(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			_, ok := cloudOperatorClient(r.Context(), "http://127.0.0.1:9999", http.DefaultClient)
+			if ok != (path == "/api/v1/cloud/deployments") {
+				t.Errorf("caller forwarding for %s = %v", path, ok)
+			}
+			if _, ok := cloudOperatorClient(r.Context(), "https://site.example", http.DefaultClient); ok {
+				t.Fatal("public site received owner proof")
+			}
+		})).ServeHTTP(httptest.NewRecorder(), req)
+	}
+}

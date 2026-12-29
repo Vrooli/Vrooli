@@ -12,7 +12,10 @@ func CandidateFormat(scenario, profileID string) (string, error) {
 		if profileID == CloudA2ProfileID {
 			return "tar.gz", nil
 		}
-		return "", fmt.Errorf("Web Console signed candidates require the web-console/staging profile")
+		if profileID == "" {
+			return "", fmt.Errorf("Choose a Web Console desktop profile")
+		}
+		return "appimage", nil
 	case "system-monitor":
 		return "", fmt.Errorf("System Monitor needs a pinned cloud profile or signed Electron project. Its private Linux installer is available from Desktop")
 	default:
@@ -23,8 +26,10 @@ func CandidateFormat(scenario, profileID string) (string, error) {
 // DesktopCandidate projects signing capability before requesting a key.
 // A signed cloud archive cannot qualify a Linux desktop AppImage.
 type DesktopCandidate struct {
-	Format  string `json:"format,omitempty"`
-	Blocker string `json:"blocker,omitempty"`
+	Platform string `json:"platform,omitempty"`
+	TargetID string `json:"target_id,omitempty"`
+	Format   string `json:"format,omitempty"`
+	Blocker  string `json:"blocker,omitempty"`
 }
 
 func DesktopCandidateFor(scenario, profileID string) DesktopCandidate {
@@ -33,7 +38,7 @@ func DesktopCandidateFor(scenario, profileID string) DesktopCandidate {
 		return DesktopCandidate{Format: format}
 	}
 	if scenario == "web-console" {
-		return DesktopCandidate{Blocker: "Web Console supports signed cloud staging only. Signed desktop publication is unavailable."}
+		return DesktopCandidate{Blocker: "Choose the Web Console desktop profile. This profile is for cloud staging only."}
 	}
 	if scenario == "system-monitor" {
 		return DesktopCandidate{Blocker: "System Monitor needs a signed Electron project before it can publish a desktop release."}

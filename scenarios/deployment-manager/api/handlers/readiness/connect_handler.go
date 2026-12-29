@@ -383,10 +383,12 @@ func (h *ConnectHandler) CheckPolicyProjection(ctx context.Context, req *connect
 
 func (h *ConnectHandler) approvalChecks(ctx context.Context, review readiness.Review, evidence []readiness.EvidenceItem) (readiness.ApprovalChecks, error) {
 	var resolver readiness.PredecessorResolver
+	var coverage map[string]readiness.EvidenceProducer
 	if h.preparer != nil {
 		resolver = h.preparer.Predecessor
+		coverage = h.preparer.Producers
 	}
-	return readiness.LoadApprovalChecks(ctx, h.repo, review, evidence, resolver, h.now().UTC())
+	return readiness.LoadApprovalChecks(ctx, h.repo, review, evidence, resolver, h.now().UTC(), h.policy, coverage)
 }
 
 func (h *ConnectHandler) revalidate(ctx context.Context, review *readiness.Review) error {

@@ -158,6 +158,15 @@ func (r *SQLRepository) RegisterCandidateIntent(ctx context.Context, intent Cand
 		return nil, fmt.Errorf("candidate intent destination revision %q is not registered", canonical.DestinationRevisionID)
 	}
 	kind := canonicalDestinationKind(destination.Revision.Kind)
+	if canonical.ExpectedSignerRef != "" && kind != "lpbs" {
+		return nil, fmt.Errorf("a desktop package requires a matching website destination")
+	}
+	if canonical.Scenario == "web-console" {
+		legacy := canonical.ProfileID == CloudA2ProfileID
+		if legacy && kind == "lpbs" || !legacy && kind != "lpbs" {
+			return nil, fmt.Errorf("Web Console desktop downloads require a website destination and a desktop profile")
+		}
+	}
 	if kind == "cloud-provision" {
 		if canonical.Scenario != "web-console" || canonical.ProfileID != CloudA2ProfileID || canonical.Channel != "staging" {
 			return nil, fmt.Errorf("only Web Console staging may qualify a new cloud server")
@@ -218,13 +227,20 @@ func (r *SQLRepository) BindCandidateIntent(ctx context.Context, intentID, candi
 	if intentID == "" || candidateID == "" {
 		return fmt.Errorf("candidate intent and candidate IDs are required")
 	}
-	if _, err := r.GetCandidateIntent(ctx, intentID); err != nil {
+	intent, err := r.GetCandidateIntent(ctx, intentID)
+	if err != nil {
 		return fmt.Errorf("load candidate intent: %w", err)
 	}
-	if _, err := r.GetCandidate(ctx, candidateID); err != nil {
+	candidate, err := r.GetCandidate(ctx, candidateID)
+	if err != nil {
 		return fmt.Errorf("load finalized candidate: %w", err)
 	}
-	_, err := r.db.ExecContext(ctx, `INSERT INTO release_candidate_intent_finalizations (candidate_intent_id, candidate_id) VALUES ($1, $2) ON CONFLICT (candidate_intent_id) DO NOTHING`, intentID, candidateID)
+	if intent.ExpectedSignerRef != "" {
+		if err := intent.ValidateFinalArtifact(candidate.Candidate); err != nil {
+			return fmt.Errorf("bind signed package: %w", err)
+		}
+	}
+	_, err = r.db.ExecContext(ctx, `INSERT INTO release_candidate_intent_finalizations (candidate_intent_id, candidate_id) VALUES ($1, $2) ON CONFLICT (candidate_intent_id) DO NOTHING`, intentID, candidateID)
 	if err != nil {
 		return fmt.Errorf("bind finalized candidate to intent: %w", err)
 	}

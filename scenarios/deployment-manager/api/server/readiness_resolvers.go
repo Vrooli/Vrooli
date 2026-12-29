@@ -7,11 +7,9 @@ import (
 	"time"
 
 	"deployment-manager/deployments"
-	internalEvidence "deployment-manager/internal/evidence"
 	"deployment-manager/readiness"
 	"deployment-manager/releases"
 
-	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	_ "modernc.org/sqlite"
 )
 
@@ -115,38 +113,6 @@ func provenanceOf(record *releases.CandidateRecord) readiness.CandidateProvenanc
 		ArtifactTargetIDs: targetIDs, ArtifactPlatforms: platforms, ArtifactRefsComplete: refsComplete,
 		CapabilityDeclaration: ownership,
 	}
-}
-
-type rampEvidenceResolver struct {
-	repository internalEvidence.Repository
-}
-
-func (r rampEvidenceResolver) ListRampEvidence(ctx context.Context, profileID, commit string) ([]readiness.RampEvidence, error) {
-	if r.repository == nil {
-		return nil, fmt.Errorf("evidence repository is not configured")
-	}
-	verdicts, err := r.repository.List(ctx, profileID, commit, 1000)
-	if err != nil {
-		return nil, err
-	}
-	rows := make([]readiness.RampEvidence, 0, len(verdicts))
-	for _, verdict := range verdicts {
-		if verdict == nil || verdict.Target == nil {
-			continue
-		}
-		disposition := "unknown"
-		if verdict.Disposition == commonv1.Disposition_DISPOSITION_PASSED {
-			disposition = "passed"
-		} else if verdict.Disposition == commonv1.Disposition_DISPOSITION_FAILED {
-			disposition = "failed"
-		}
-		rows = append(rows, readiness.RampEvidence{
-			Target: verdict.Target.Platform, Platform: verdict.Target.Platform, OS: verdict.Target.Os,
-			Ramp: verdict.Target.Ramp, Disposition: disposition, RunID: verdict.RunId,
-			Reference: "run:" + verdict.RunId,
-		})
-	}
-	return rows, nil
 }
 
 type recoveryReadinessResolver struct {
