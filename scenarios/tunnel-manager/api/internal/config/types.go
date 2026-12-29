@@ -247,7 +247,10 @@ type SyncResult struct {
 	// candidates). Surfaced, removed only with prune.
 	Orphaned []string
 	// Pruned are hostnames removed this sync (empty unless prune was set).
-	Pruned        []string
+	Pruned []string
+	// Refused are desired hostnames that were not published, because it isn't
+	// proven that they ask for the sign-in, each with the reason.
+	Refused       map[string]string
 	NoChanges     bool
 	SetupRequired bool
 	MissingFields []string
@@ -370,11 +373,11 @@ type AccessApp struct {
 // EnsurePublicBypass never modifies an app TM did not create, and the service
 // only calls RemovePublicBypass for hosts its access ledger attributes to TM.
 //
-// HARD SCOPE CEILING (enforced in the impl + tested): every app it creates is
+// What it can open is limited (enforced in the impl + tested): every app it creates is
 // type=self_hosted, domain=<host>/public exactly, with a single
 // Bypass-Everyone policy. It refuses any other path (empty/`/`/`/*`/non-public)
-// and any non-bypass decision. It is a public-exemption manager, NOT a general
-// Access manager.
+// and any non-bypass decision. Closing what is open to everyone is the access
+// domain's job (internal/access).
 type AccessClient interface {
 	// EnsurePublicBypass idempotently ensures a self_hosted Bypass-Everyone
 	// Access app scoped to <host>/public. A pre-existing TM-owned app is left

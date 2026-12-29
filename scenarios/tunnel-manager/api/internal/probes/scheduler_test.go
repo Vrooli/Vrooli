@@ -109,11 +109,9 @@ func TestProbeSchedulerContinuesAfterFailure(t *testing.T) {
 		scheduler.Run(ctx)
 	}()
 	waitProbeCall(t, svc, 1)
-	require.Contains(t, logs.String(), "failed (will retry)")
 
 	ticks <- time.Now()
 	waitProbeCall(t, svc, 2)
-	require.Contains(t, logs.String(), "recorded results=1")
 
 	cancel()
 	select {
@@ -121,6 +119,9 @@ func TestProbeSchedulerContinuesAfterFailure(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("scheduler did not stop after context cancellation")
 	}
+	// A probe call is signalled before its log write. Join the scheduler first.
+	require.Contains(t, logs.String(), "failed (will retry)")
+	require.Contains(t, logs.String(), "recorded results=1")
 }
 
 func TestNewProbeSchedulerRequiresService(t *testing.T) {

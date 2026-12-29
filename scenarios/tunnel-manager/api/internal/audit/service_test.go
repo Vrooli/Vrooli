@@ -8,6 +8,7 @@ import (
 
 	"tunnel-manager/internal/audit"
 	internalroutes "tunnel-manager/internal/routes"
+	"tunnel-manager/internal/scenarioroot"
 
 	"github.com/stretchr/testify/require"
 )
@@ -92,7 +93,8 @@ func TestRunAudit_ClassifiesAllStatuses(t *testing.T) {
 		enabledRoute("ranged", "ranged-scenario", 21000),
 		enabledRoute("ghost", "ghost-scenario", 21001),
 	}}
-	svc := audit.NewService(reader, root)
+	t.Setenv("VROOLI_SCENARIOS_ROOT", root)
+	svc := audit.NewService(reader, scenarioroot.New())
 
 	results, err := svc.RunAudit(context.Background())
 	require.NoError(t, err)
@@ -140,7 +142,8 @@ func TestRunAudit_SkipsDisabledRoutes(t *testing.T) {
 		enabledRoute("web-console", "web-console", 21233),
 		{Subdomain: "disabled", Scenario: "web-console", LocalPort: 21233, Enabled: false},
 	}}
-	svc := audit.NewService(reader, root)
+	t.Setenv("VROOLI_SCENARIOS_ROOT", root)
+	svc := audit.NewService(reader, scenarioroot.New())
 
 	results, err := svc.RunAudit(context.Background())
 	require.NoError(t, err)
@@ -150,7 +153,8 @@ func TestRunAudit_SkipsDisabledRoutes(t *testing.T) {
 
 func TestRunAudit_ListErrorPropagates(t *testing.T) {
 	reader := &fakeRoutesReader{listErr: context.DeadlineExceeded}
-	svc := audit.NewService(reader, t.TempDir())
+	t.Setenv("VROOLI_SCENARIOS_ROOT", t.TempDir())
+	svc := audit.NewService(reader, scenarioroot.New())
 
 	_, err := svc.RunAudit(context.Background())
 	require.Error(t, err)

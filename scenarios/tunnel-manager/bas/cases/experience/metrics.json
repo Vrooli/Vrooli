@@ -1,13 +1,20 @@
 {
   "metadata": {
     "name": "experience-metrics",
-    "description": "Navigate to the metrics experience page so its active experience specification has a browser automation evidence seam.",
+    "description": "Confirm Diagnostics renders and reports a settled result.",
     "requirement": "UX-EXPERIENCE-METRICS",
     "version": "1",
-    "labels": {"spec_entry_id": "metrics", "reset": "none", "purpose": "experience-contract"},
+    "labels": {
+      "spec_entry_id": "metrics",
+      "reset": "none",
+      "purpose": "experience-contract"
+    },
     "execution_mode": "observer"
   },
-  "settings": {"viewport_width": 1280, "viewport_height": 800},
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
   "nodes": [
     {
       "id": "navigate-metrics",
@@ -20,7 +27,9 @@
           "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
           "timeout_ms": 30000
         },
-        "metadata": {"label": "Navigate to metrics"}
+        "metadata": {
+          "label": "Navigate to metrics"
+        }
       }
     },
     {
@@ -32,7 +41,9 @@
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         },
-        "metadata": {"label": "Wait for the metrics surface"}
+        "metadata": {
+          "label": "Wait for the metrics surface"
+        }
       }
     },
     {
@@ -43,9 +54,55 @@
           "selector": "@selector/pages.metrics",
           "mode": "ASSERTION_MODE_VISIBLE",
           "timeout_ms": 10000,
-          "failure_message": "Metrics did not render its bound page surface"
+          "failure_message": "Diagnostics did not render its bound page surface"
         },
-        "metadata": {"label": "Assert metrics surface is visible"}
+        "metadata": {
+          "label": "Assert metrics surface is visible"
+        }
+      }
+    },
+    {
+      "id": "assert-metrics-region",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Check the bound result region"
+        },
+        "assert": {
+          "selector": "[data-experience-surface=\"metrics-results\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "metrics-results is missing"
+        }
+      }
+    },
+    {
+      "id": "wait-metrics-loaded",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "[data-experience-surface=\"metrics-results\"][data-experience-state=\"loading\"]",
+          "state": "WAIT_STATE_HIDDEN",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Wait for the initial request to settle"
+        }
+      }
+    },
+    {
+      "id": "assert-metrics-request-error",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Check for a failed primary request"
+        },
+        "assert": {
+          "selector": "[data-experience-surface=\"metrics-results\"][data-experience-state=\"error\"]",
+          "mode": "ASSERTION_MODE_NOT_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "metrics-results reported a failed request"
+        }
       }
     },
     {
@@ -53,12 +110,14 @@
       "action": {
         "type": "ACTION_TYPE_ASSERT",
         "assert": {
-          "selector": "[data-experience-surface=\"metrics-results\"][data-experience-state=\"loading\"], [data-experience-surface=\"metrics-results\"][data-experience-state=\"ready\"], [data-experience-surface=\"metrics-results\"][data-experience-state=\"partial\"]",
+          "selector": "[data-experience-surface=\"metrics-results\"][data-experience-state=\"ready\"], [data-experience-surface=\"metrics-results\"][data-experience-state=\"empty\"], [data-experience-surface=\"metrics-results\"][data-experience-state=\"partial\"]",
           "mode": "ASSERTION_MODE_VISIBLE",
           "timeout_ms": 10000,
-          "failure_message": "Metrics results did not expose its async lifecycle surface"
+          "failure_message": "metrics-results did not show a settled result"
         },
-        "metadata": {"label": "Assert metrics results lifecycle"}
+        "metadata": {
+          "label": "Check the result is ready, empty or partial"
+        }
       }
     }
   ]

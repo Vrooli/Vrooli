@@ -1,13 +1,20 @@
 {
   "metadata": {
     "name": "experience-exposure",
-    "description": "Navigate to the exposure experience page so its active experience specification has a browser automation evidence seam.",
+    "description": "Confirm Exposure renders and reports a settled result.",
     "requirement": "UX-EXPERIENCE-EXPOSURE",
     "version": "1",
-    "labels": {"spec_entry_id": "exposure", "reset": "none", "purpose": "experience-contract"},
+    "labels": {
+      "spec_entry_id": "exposure",
+      "reset": "none",
+      "purpose": "experience-contract"
+    },
     "execution_mode": "observer"
   },
-  "settings": {"viewport_width": 1280, "viewport_height": 800},
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
   "nodes": [
     {
       "id": "navigate-exposure",
@@ -20,7 +27,9 @@
           "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
           "timeout_ms": 30000
         },
-        "metadata": {"label": "Navigate to exposure"}
+        "metadata": {
+          "label": "Navigate to exposure"
+        }
       }
     },
     {
@@ -32,7 +41,9 @@
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         },
-        "metadata": {"label": "Wait for the exposure surface"}
+        "metadata": {
+          "label": "Wait for the exposure surface"
+        }
       }
     },
     {
@@ -45,7 +56,53 @@
           "timeout_ms": 10000,
           "failure_message": "Exposure did not render its bound page surface"
         },
-        "metadata": {"label": "Assert exposure surface is visible"}
+        "metadata": {
+          "label": "Assert exposure surface is visible"
+        }
+      }
+    },
+    {
+      "id": "assert-exposure-region",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Check the bound result region"
+        },
+        "assert": {
+          "selector": "[data-experience-surface=\"exposure-results\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "exposure-results is missing"
+        }
+      }
+    },
+    {
+      "id": "wait-exposure-loaded",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "[data-experience-surface=\"exposure-results\"][data-experience-state=\"loading\"]",
+          "state": "WAIT_STATE_HIDDEN",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Wait for the initial request to settle"
+        }
+      }
+    },
+    {
+      "id": "assert-exposure-request-error",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Check for a failed primary request"
+        },
+        "assert": {
+          "selector": "[data-experience-surface=\"exposure-results\"][data-experience-state=\"error\"]",
+          "mode": "ASSERTION_MODE_NOT_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "exposure-results reported a failed request"
+        }
       }
     },
     {
@@ -53,12 +110,14 @@
       "action": {
         "type": "ACTION_TYPE_ASSERT",
         "assert": {
-          "selector": "[data-experience-surface=\"exposure-results\"][data-experience-state=\"loading\"], [data-experience-surface=\"exposure-results\"][data-experience-state=\"ready\"], [data-experience-surface=\"exposure-results\"][data-experience-state=\"partial\"]",
+          "selector": "[data-experience-surface=\"exposure-results\"][data-experience-state=\"ready\"], [data-experience-surface=\"exposure-results\"][data-experience-state=\"empty\"], [data-experience-surface=\"exposure-results\"][data-experience-state=\"partial\"]",
           "mode": "ASSERTION_MODE_VISIBLE",
           "timeout_ms": 10000,
-          "failure_message": "Exposure results did not expose its async lifecycle surface"
+          "failure_message": "exposure-results did not show a settled result"
         },
-        "metadata": {"label": "Assert exposure results lifecycle"}
+        "metadata": {
+          "label": "Check the result is ready, empty or partial"
+        }
       }
     }
   ]

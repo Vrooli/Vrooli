@@ -20,6 +20,7 @@ const GroupName = "exposure"
 func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
 	h := newHandlers(core)
 	bindings := map[string]cliapp.PrimitiveHandler{
+		"ExposureService.CheckLocalApp": cliapp.ProtoList(h.localCall, h.localReport),
 		"ExposureService.Expose":        cliapp.ProtoMutation(h.exposeCall, h.exposeReport),
 		"ExposureService.ExtendLease":   cliapp.ProtoMutation(h.extendCall, h.extendReport),
 		"ExposureService.RevokeLease":   cliapp.ProtoMutation(h.revokeCall, h.revokeReport),

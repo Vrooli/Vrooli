@@ -80,7 +80,7 @@ method satisfies.
 
 | RPC | Purpose |
 |---|---|
-| `ListRoutes` | List the exposure manifest (subdomain, scenario, domain, local port, tier, lease, enabled). |
+| `ListRoutes` | Return saved routes. Set `include_available_apps` to request the installed UI app catalog in `available_apps`. A zero catalog port means the broker must resolve a fixed port. The catalog alone never authorizes publication. |
 | `GetRoute` | Fetch a single route by subdomain or scenario. |
 | `CreateRoute` | Create a manifest entry. Privileged mutation. |
 | `UpdateRoute` | Update a manifest entry, including enabled state. Privileged mutation. |
@@ -90,13 +90,15 @@ method satisfies.
 
 | RPC | Purpose |
 |---|---|
-| `Expose` | Request leased exposure of a scenario (default TTL ≈ 1 week); ensures a route + running scenario + ingress. Privileged mutation. |
-| `ExtendLease` | Extend an active lease's TTL. Privileged mutation. |
+| `CheckLocalApp` | Return the HTTP HEAD status and opaque `owner_id` for a single loopback listener. Supply the same value in `Expose.local_owner_id`. The check never follows redirects or publishes an address. |
+| `Expose` | Start access to a selected scenario or saved loopback target. Choose at most one of `ttl_seconds`, `expires_at` and `until_stopped`. Omitting all three uses the broker default of seven days. |
+| `Unexpose` | Begin withdrawal by scenario name. |
+| `ExtendLease` | Replace a live deadline using the same duration options as Expose. Privileged mutation. |
 | `RevokeLease` | Revoke a lease early and tear down its ingress. Privileged mutation. |
-| `ListLeases` | List active/expired leases. |
+| `ListLeases` | List active, closing, expired and revoked leases. |
 | `ListExposures` | List current exposure state with route and probe classification context. |
 | `IsExposed` | Query whether a scenario is currently exposed (backs app-monitor). |
-| `Reconcile` | Reconcile every `api-core/coreset` member as always-on CORE exposure and reap expired leases. Privileged mutation. |
+| `Reconcile` | End expired leases and retry pending withdrawals. Publishes nothing. Privileged mutation. |
 
 ### `config` — `ConfigService` (Cloudflare ingress & mode)
 
@@ -108,6 +110,10 @@ method satisfies.
 | `ClearCloudflareCredentials` | Clear Cloudflare credential values from the Vrooli credential authority. Privileged mutation. |
 | `Sync` | Reconcile Cloudflare ingress (remote) or `~/.cloudflared/config.yml` (local) with the manifest. Privileged mutation. |
 | `SwitchMode` | Switch and migrate between remote and local mode. Privileged mutation. |
+
+### `access` — `AccessService`
+
+`AuditAccess` reads setup and outside evidence. `RepairAccess` can preview a repair. `GetAccessHistory` reports past decisions. `RestoreAccess` and `DeclarePublic` require a person. See [sign-in checks](gated-ui-authentication.md) for authorization and scope.
 
 ### `audit` — `AuditService` (port-compliance)
 
@@ -132,7 +138,7 @@ method satisfies.
 | `ListProbes` | Probe history (route, kind, status, latency, error). |
 | `Classify` | Classify latest probe pairs (healthy / tunnel-down / scenario-down / config-drift). Cloudflare-outage and DNS-failure are planned richer signals, not currently produced. |
 
-### `recovery` — `RecoveryService` (manual + opt-in scheduled recovery)
+### `recovery` — `RecoveryService` (manual and scheduled recovery)
 
 | RPC | Purpose |
 |---|---|

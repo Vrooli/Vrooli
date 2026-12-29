@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -43,6 +43,199 @@
           }
         }
       }
+    },
+    {
+      "id": "access_audit",
+      "path": "/vrooli.tunnel_manager.v1.access.AccessService/AuditAccess",
+      "method": "POST",
+      "summary": "Check that every published address asks for the sign-in",
+      "description": "Judges the Cloudflare Access applications and policies that apply to each address, asks each published address from outside like a stranger, compares the answer with the app's own, and says per address whether it asks for the sign-in, is open to everyone or to some, or is not known. Reads only.",
+      "category": "access",
+      "request": {
+        "type": "object"
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "asks_count": "int32 (published addresses that ask)",
+          "checked_at": "google.protobuf.Timestamp",
+          "findings": "array<AddressFinding> (open first)",
+          "not_known_count": "int32 (published addresses it could not be established for)",
+          "open_count": "int32 (published addresses that are open)",
+          "open_to_some_count": "int32 (published addresses open to some networks, countries or devices)",
+          "would_open_count": "int32 (switched-off routes that would be open)"
+        }
+      },
+      "errors": [
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "Manifest read failure"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Audit access",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.tunnel_manager.v1.access.AccessService/AuditAccess -H 'Content-Type: application/json' -d '{}'"
+        }
+      ]
+    },
+    {
+      "id": "access_repair",
+      "path": "/vrooli.tunnel_manager.v1.access.AccessService/RepairAccess",
+      "method": "POST",
+      "summary": "Close proven open doors",
+      "description": "Takes the smallest step that makes a proven open address ask for the sign-in again.",
+      "category": "access",
+      "request": {
+        "type": "object",
+        "properties": {
+          "dry_run": "bool",
+          "hostname": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "audit": "AuditAccessResponse",
+          "steps": "array<RepairStep>"
+        }
+      },
+      "errors": [
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "It can open an address, and the caller isn't a person"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No such address or saved application"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "It would open an address that isn't declared public"
+        }
+      ]
+    },
+    {
+      "id": "access_restore",
+      "path": "/vrooli.tunnel_manager.v1.access.AccessService/RestoreAccess",
+      "method": "POST",
+      "summary": "Put a saved Access application back",
+      "description": "Restores a saved application with its policies.",
+      "category": "access",
+      "request": {
+        "type": "object",
+        "properties": {
+          "saved_id": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "finding": "AddressFinding",
+          "saved": "SavedApplication"
+        }
+      },
+      "errors": [
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "It can open an address, and the caller isn't a person"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No such address or saved application"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "It would open an address that isn't declared public"
+        }
+      ]
+    },
+    {
+      "id": "access_declare_public",
+      "path": "/vrooli.tunnel_manager.v1.access.AccessService/DeclarePublic",
+      "method": "POST",
+      "summary": "Declare a whole address public",
+      "description": "Records a person's decision, with its reason, that an address is meant for everyone.",
+      "category": "access",
+      "request": {
+        "type": "object",
+        "properties": {
+          "hostname": "string",
+          "open_to_everyone": "bool",
+          "reason": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "declaration": "PublicDeclaration"
+        }
+      },
+      "errors": [
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "It can open an address, and the caller isn't a person"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No such address or saved application"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "It would open an address that isn't declared public"
+        }
+      ]
+    },
+    {
+      "id": "access_history",
+      "path": "/vrooli.tunnel_manager.v1.access.AccessService/GetAccessHistory",
+      "method": "POST",
+      "summary": "Read what the access check found and did",
+      "description": "Returns the last look, saved applications, closed addresses and events.",
+      "category": "access",
+      "request": {
+        "type": "object",
+        "properties": {
+          "limit": "int32"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "closed": "array<Closure>",
+          "declared_public": "array<PublicDeclaration>",
+          "events": "array<AccessEvent>",
+          "last_audit": "AuditAccessResponse",
+          "saved": "array<SavedApplication>"
+        }
+      },
+      "errors": [
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "It can open an address, and the caller isn't a person"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No such address or saved application"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "It would open an address that isn't declared public"
+        }
+      ]
     },
     {
       "id": "audit_run",
@@ -205,6 +398,66 @@
           "curl": "curl http://localhost:${API_PORT}/vrooli.tunnel_manager.v1.config.ConfigService/EnsureDNSRecord -H 'Content-Type: application/json' -d '{\"provider_profile\":\"cloudflare-production\",\"hostname\":\"app.example.com\",\"type\":\"A\",\"content\":\"203.0.113.10\",\"owner\":\"deployment-id\",\"dry_run\":true}'"
         }
       ]
+    },
+    {
+      "id": "config_dns_update",
+      "path": "/vrooli.tunnel_manager.v1.config.ConfigService/UpdateDNSRecord",
+      "method": "POST",
+      "summary": "Update an explicitly owned DNS record in place",
+      "description": "Replaces one existing TXT, MX, A, AAAA, or CNAME record without a delete-create gap.",
+      "category": "config",
+      "request": {
+        "type": "object",
+        "properties": {
+          "content": "string",
+          "dry_run": "bool",
+          "hostname": "string",
+          "owner": "string",
+          "priority": "int",
+          "provider_profile": "string",
+          "ttl": "int",
+          "type": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "changed": "bool",
+          "dry_run": "bool",
+          "owner": "string",
+          "record_id": "string"
+        }
+      }
+    },
+    {
+      "id": "config_dns_spf",
+      "path": "/vrooli.tunnel_manager.v1.config.ConfigService/EnsureSPFRecord",
+      "method": "POST",
+      "summary": "Merge one provider mechanism into SPF",
+      "description": "Computes and optionally applies a single-record SPF merge, refusing duplicate records and lookup cost above ten.",
+      "category": "config",
+      "request": {
+        "type": "object",
+        "properties": {
+          "dry_run": "bool",
+          "hostname": "string",
+          "mechanism": "string",
+          "owner": "string",
+          "provider_profile": "string",
+          "ttl": "int"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "changed": "bool",
+          "dry_run": "bool",
+          "lookup_cost": "int",
+          "merged_value": "string",
+          "owner": "string",
+          "record_id": "string"
+        }
+      }
     },
     {
       "id": "config_credentials_status",
@@ -747,18 +1000,42 @@
       ]
     },
     {
-      "id": "exposure_expose",
-      "path": "/vrooli.tunnel_manager.v1.exposure.ExposureService/Expose",
+      "id": "exposure_check_local_app",
+      "path": "/vrooli.tunnel_manager.v1.exposure.ExposureService/CheckLocalApp",
       "method": "POST",
-      "summary": "Expose a scenario",
-      "description": "Ensures the scenario has a LEASED route, is running, and has live ingress; returns the lease and reachable URL. Idempotent — re-exposing extends the existing lease rather than duplicating ingress.",
+      "summary": "Check a local app",
+      "description": "Check for an HTTP response on a loopback port without following redirects.",
       "category": "exposure",
       "request": {
         "type": "object",
         "properties": {
+          "port": "int32 (1-65535)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "owner_id": "string",
+          "status": "int32"
+        }
+      }
+    },
+    {
+      "id": "exposure_expose",
+      "path": "/vrooli.tunnel_manager.v1.exposure.ExposureService/Expose",
+      "method": "POST",
+      "summary": "Expose a scenario",
+      "description": "Checks the app and sign-in rules, then returns the grant and address after reading back the tunnel configuration.",
+      "category": "exposure",
+      "request": {
+        "type": "object",
+        "properties": {
+          "expires_at": "timestamp (exact deadline)",
+          "local_owner_id": "string (required for local apps)",
           "requested_by": "string (optional caller identity)",
           "scenario": "string (required)",
-          "ttl_seconds": "int64 (0 = default ~1 week)"
+          "ttl_seconds": "int64 (0 = default ~1 week)",
+          "until_stopped": "bool (no automatic deadline)"
         }
       },
       "response": {
@@ -797,13 +1074,15 @@
       "path": "/vrooli.tunnel_manager.v1.exposure.ExposureService/ExtendLease",
       "method": "POST",
       "summary": "Extend a lease",
-      "description": "Pushes a lease's expiry out by ttl_seconds from now.",
+      "description": "Replaces the duration of a current grant.",
       "category": "exposure",
       "request": {
         "type": "object",
         "properties": {
+          "expires_at": "timestamp",
           "lease_id": "string (required)",
-          "ttl_seconds": "int64 (0 = default)"
+          "ttl_seconds": "int64 (0 = default)",
+          "until_stopped": "bool"
         }
       },
       "response": {
@@ -836,7 +1115,7 @@
       "path": "/vrooli.tunnel_manager.v1.exposure.ExposureService/RevokeLease",
       "method": "POST",
       "summary": "Revoke a lease",
-      "description": "Ends a lease immediately and retracts ingress unless the scenario is also CORE.",
+      "description": "Ends a lease immediately and retracts ingress unless it was published for good (CORE).",
       "category": "exposure",
       "request": {
         "type": "object",
@@ -847,7 +1126,7 @@
       "response": {
         "type": "object",
         "properties": {
-          "retracted": "bool (false when scenario is also CORE)"
+          "retracted": "bool (false when it was published for good)"
         }
       },
       "errors": [
@@ -874,7 +1153,7 @@
       "path": "/vrooli.tunnel_manager.v1.exposure.ExposureService/Unexpose",
       "method": "POST",
       "summary": "Unexpose a scenario",
-      "description": "Revokes a scenario's active lease by name, retracting ingress and the TM-created DNS record unless the scenario is also CORE.",
+      "description": "Revokes a scenario's active lease by name, retracting ingress and the TM-created DNS record unless it was published for good (CORE).",
       "category": "exposure",
       "request": {
         "type": "object",
@@ -886,7 +1165,7 @@
         "type": "object",
         "properties": {
           "lease_id": "string",
-          "retracted": "bool (false when scenario is also CORE)"
+          "retracted": "bool (false when it was published for good)"
         }
       },
       "errors": [
@@ -1015,7 +1294,7 @@
       "path": "/vrooli.tunnel_manager.v1.exposure.ExposureService/Reconcile",
       "method": "POST",
       "summary": "Reconcile exposure",
-      "description": "Re-derives CORE routes from the coreset closure and reaps expired leases. Idempotent; also run on a timer.",
+      "description": "Ends the leases that ran out. Idempotent; also run on a timer.",
       "category": "exposure",
       "request": {
         "type": "object"
@@ -1023,7 +1302,6 @@
       "response": {
         "type": "object",
         "properties": {
-          "core_ensured": "int32",
           "leases_reaped": "int32"
         }
       },
@@ -1242,17 +1520,19 @@
       "path": "/vrooli.tunnel_manager.v1.routes.RoutesService/ListRoutes",
       "method": "POST",
       "summary": "List routes",
-      "description": "Returns all manifest routes ordered by subdomain, optionally filtered by tier, through the generated Connect-RPC Routes service.",
+      "description": "Returns manifest routes ordered by subdomain, optionally filtered by tier, and installed apps with UI listeners. A zero app port indicates a ranged listener.",
       "category": "routes",
       "request": {
         "type": "object",
         "properties": {
+          "includeAvailableApps": "boolean (read installed UI app declarations)",
           "tier": "Tier (TIER_CORE | TIER_LEASED; unset returns all)"
         }
       },
       "response": {
         "type": "object",
         "properties": {
+          "availableApps": "array<AvailableApp> (installed UI apps, including stopped apps)",
           "routes": "array<Route>"
         }
       },

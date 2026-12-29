@@ -21,48 +21,51 @@
   "states": [
     {
       "id": "loading",
-      "description": "Metrics and probe history are loading.",
-      "setup": {
-        "route": "/metrics"
-      }
+      "description": "Metrics and probe history are loading."
     },
     {
       "id": "ready",
-      "description": "Metrics, classifications, and probe history are visible.",
-      "setup": {
-        "route": "/metrics"
-      }
+      "description": "Metrics, classifications, and probe history are visible."
     },
     {
       "id": "partial",
-      "description": "Some diagnostic sources are unavailable while other signals remain attributed.",
-      "setup": {
-        "route": "/metrics"
-      }
+      "description": "Some diagnostic sources are unavailable while other signals remain attributed."
     },
     {
       "id": "stale",
-      "description": "Last known diagnostic data remains visible during refresh.",
-      "setup": {
-        "route": "/metrics"
-      }
+      "description": "Last known diagnostic data remains visible during refresh."
     },
     {
       "id": "empty",
-      "description": "No probe history exists and the first probe action is available.",
-      "setup": {
-        "route": "/metrics"
-      }
+      "description": "No probe history exists and the first probe action is available."
     },
     {
       "id": "request-error",
-      "description": "A diagnostic request failed and names its source.",
-      "setup": {
-        "route": "/metrics"
+      "description": "A diagnostic request failed and names its source."
+    }
+  ],
+  "regions": [
+    {
+      "id": "metrics-results",
+      "purpose": "Render tunnel metrics and probe evidence through loading, ready, partial, and failed states.",
+      "component": {
+        "library": {
+          "component": "experience-surface",
+          "version": "1.0.3"
+        }
+      },
+      "lifecycle": {
+        "kind": "async",
+        "states": [
+          "loading",
+          "ready",
+          "empty",
+          "partial",
+          "error"
+        ]
       }
     }
   ],
-  "regions": [{"id":"metrics-results","purpose":"Render tunnel metrics and probe evidence through loading, ready, partial, and failed states.","component":{"library":{"component":"experience-surface","version":"1.0.0"}},"lifecycle":{"kind":"async","states":["loading","ready","empty","partial","error"]}}],
   "elements": [
     {
       "id": "page",
@@ -88,25 +91,25 @@
       "tier": "machine",
       "elements": [
         "page"
-      ],
-      "states": [
-        "loading",
-        "ready",
-        "partial",
-        "stale",
-        "empty",
-        "request-error"
       ]
     }
   ],
   "bindings": {
-    "regions": {"metrics-results":{"selector":"[data-experience-surface=\"metrics-results\"]"}},
+    "regions": {
+      "metrics-results": {
+        "selector": "[data-experience-surface=\"metrics-results\"]"
+      }
+    },
     "elements": {
       "page": {
         "testid": "page-metrics"
       },
-      "metrics": { "testid": "metrics-table" },
-      "probes": { "testid": "metrics-probes-panel" }
+      "metrics": {
+        "testid": "metrics-table"
+      },
+      "probes": {
+        "testid": "metrics-probes-panel"
+      }
     }
   }
 }

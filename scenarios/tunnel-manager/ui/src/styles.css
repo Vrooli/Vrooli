@@ -26,3 +26,53 @@ html,
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+
+/* Accessible targets for the administrative links and disclosure controls. */
+@media (max-width: 900px) {
+  #layout-shell-main details > summary,
+  #layout-shell-main a,
+  #layout-shell-main select,
+  #layout-shell-main [role="combobox"] {
+    min-height: 44px;
+  }
+  #layout-shell-main a {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* The recovery toggle has no nested actions. Let its native input cover the
+   full label so touch, pointer and assistive technology share a target. */
+[data-rcl-selection-row] > input.recovery-force-input {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  clip: auto;
+  clip-path: none;
+  opacity: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 1;
+}
+
+@media (max-width: 640px) {
+  .atlas .searchline input,
+  #layout-shell-main :is(input, select, textarea) {
+    font-size: 16px;
+  }
+
+  #layout-shell-main :is([data-rcl-button], [data-rcl-status-badge]) {
+    flex-shrink: 0;
+    max-width: 100%;
+    height: auto;
+  }
+
+  #layout-shell-main :is([data-rcl-status-badge-label], [data-control-slot="label"]) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+  }
+}

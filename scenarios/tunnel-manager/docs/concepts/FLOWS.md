@@ -1,47 +1,20 @@
 # Flows — Tunnel Manager
 
-This document is the canonical workflow and state-transition map for
-the scenario. Use it when behavior depends on ordered states, retries,
-cancellation, stale completion, background jobs, polling, or mutually
-exclusive UI modes.
-
-
-Use this document to answer:
-
-- Which user/system workflows matter?
-- Which workflows have explicit states and events?
-- Which transitions are illegal?
-- Which tests prove workflow correctness?
-- Which flows are known but not modeled yet?
-
-Plain CRUD with no meaningful ordering constraints does not need a
-workflow model.
+Follow one publication through startup, sign-in verification, withdrawal and retry. Separate probes and recovery can change what is reachable while a grant exists.
 
 ## Flow Inventory
 
-`health` is a stateless reporting domain and ships no workflows. List
-each real stateful flow your domains add below, with its owner, trigger,
-outcome, statefulness, and validation level.
+The health endpoint reports state without changing it. The following operations change or inspect access.
 
-> Status: product implementation is in progress. Exposure lease
-> creation/revocation, CORE reconcile, lease reaping, route probes, and
-> recovery evaluation are implemented in their owning domains. Exposure
-> and probes run at boot + periodic ticks by default; recovery evaluation
-> uses the same scheduler shape but is opt-in with
-> `TUNNEL_MANAGER_RECOVERY_SCHEDULER_ENABLED` because it can restart
-> cloudflared. These flows do not yet have `flow/` contracts or Quint
-> models; target validation levels remain the desired next maturity step.
-> Owning domains are authoritative per
-> [`DOMAINS.md`](DOMAINS.md).
+The scheduler runs exposure reconciliation, probes and recovery at boot and on their own intervals. See [configuration](../reference/configuration.md) for overrides.
 
 | Flow | Domain | Trigger | Outcome | Statefulness | Validation |
 |---|---|---|---|---|---|
-| Expose-on-demand (lease) | `exposure` | API/CLI/operator/another scenario requests exposure with a TTL. | Scenario reachable at a public URL; LEASED route + lease persisted. | Ordered: ensure route → ensure running → push ingress → probe; partial-failure rollback. | Target Level 4–5 (ordered, externally-effecting). |
-| Core reconcile | `exposure` | Boot + periodic tick + manual RPC. | Every `api-core/coreset` scenario is a CORE route, always exposed, never reaped. | Idempotent converge: add missing CORE routes/ingress, never auto-expire CORE. | Implemented with service tests + scheduler tests; target Level 3 model remains. |
-| Lease expiry / reap | `exposure` | Scheduler tick finds `expires_at` < now, or manual `Reconcile`. | Expired LEASED routes + ingress removed unless also CORE; lease marked expired. | Time-driven; skip-if-CORE guard; safe re-run. | Implemented with service tests + scheduler tests; target Level 3 model remains. |
+| Expose-on-demand (lease) | `exposure` | API/CLI/operator/another scenario chooses a duration. | Scenario reachable at a public URL; LEASED route + lease persisted. | Resolve target → persist grant → enable route → apply ingress. Failure enters withdrawal. | Target Level 4–5 (ordered, externally-effecting). |
+| Lease expiry / reap | `exposure` | Scheduler finds elapsed or closing leases, or manual `Reconcile`. | The address of an expired lease is switched off and kept; lease marked expired. CORE routes are never touched, and nothing is published. | Time-driven; safe re-run. | Implemented with service tests + scheduler tests; target Level 3 model remains. |
 | Probe cycle | `probes` | Boot + periodic tick + manual RPC. | Internal/external reachability results are persisted for each enabled route. | Concurrent bounded HTTP probes; best-effort per-result persistence; safe re-run. | Implemented with service tests + scheduler tests; target Level 3 model remains. |
-| Auto-recovery evaluation | `recovery` | Opt-in boot + periodic tick (`TUNNEL_MANAGER_RECOVERY_SCHEDULER_ENABLED`) + manual RPC. | cloudflared restarted after thresholded `/ready` failures; recovery event logged. | Backoff + circuit breaker; states open/closed (half-open planned); single-owner restart. | Implemented with policy tests + scheduler tests; target Level 5 model remains. |
-| app-monitor exposure-query | `exposure` | app-monitor "open in new tab" calls `IsExposed` / `ExposeAndGetURL`. | Tunnel URL returned (creating a short lease if needed). | Read-or-create; reuses Expose-on-demand when not yet exposed. | Target Level 3 (consumer change is a separate task). |
+| Auto-recovery evaluation | `recovery` | Boot, periodic evaluation or a manual request. | cloudflared restarted after thresholded `/ready` failures; recovery event logged. | Backoff + circuit breaker; states open/closed (half-open planned); single-owner restart. | Implemented with policy tests + scheduler tests; target Level 5 model remains. |
+| app-monitor exposure-query | `exposure` | app-monitor "open in new tab" calls `IsExposed` / `Expose`. | Tunnel URL returned (creating a short lease if needed). | Read-or-create; reuses Expose-on-demand when not yet exposed. | Target Level 3 (consumer change is a separate task). |
 
 ## Flow Details
 
@@ -51,84 +24,18 @@ generated subpackages. The worked example below shows the expected shape.
 
 ### Expose-on-demand (lease)
 
-- Owner domain: `exposure` (delegates to `routes`, `internal/lifecycle`,
-  `config`, `probes`).
-- Trigger: `Expose(scenario, ttl)` from API/CLI/operator/another scenario.
-- Inputs: scenario name, TTL, requested-by.
+1. `ExposureService.Expose` validates the duration and serializes changes for one app. An unfinished withdrawal blocks another grant. An ambiguous destination or a CORE route requires a separate decision.
+2. For a scenario, resolve its fixed UI port and delegate startup to Vrooli. For a saved local web app, verify that the loopback listener still belongs to the process observed by `CheckLocalApp`. A status code alone cannot establish ownership.
+3. Recheck the deadline after startup. Save a new grant or update the active one before enabling the route. Apply ingress for that address through the config domain. Follow the [sign-in guard](../reference/gated-ui-authentication.md) before handing off the URL.
+4. On failure after saving the grant, begin withdrawal. Check the saved result before retrying. On success the caller receives the lease and address. Probe history is a separate observation.
 
-```
-request Expose(scenario, ttl)
-  │
-  ▼
-[1] ensure route exists in manifest (routes) — LEASED tier, fixed UI port
-  │
-  ▼
-[2] ensure scenario is running (delegate → internal/lifecycle ensure-running)
-  │
-  ▼
-[3] push ingress (config: remote = Cloudflare API v4 hot-reload, local = config.yml + restart)
-  │
-  ▼
-[4] persist lease (exposure: leases row, expires_at = now + ttl)
-  │
-  ▼
-[5] probe internal + external (probes) → confirm reachable
-  │
-  ▼
-return public_url + lease
-```
-
-- Outputs: `public_url`, lease record; or typed error.
-- Failure modes: scenario won't start (lifecycle), ingress push rejected
-  (Cloudflare API / config), probe never goes green (scenario-down vs
-  tunnel-down — classified by `probes`).
-- Retry/cancel: each step is idempotent so a failed Expose can be retried;
-  on irrecoverable failure, roll back the LEASED route/ingress created in
-  this attempt (CORE routes are never touched).
-
-### Core reconcile
-
-- Owner domain: `exposure`.
-- Trigger: API boot, periodic scheduler tick, or manual
-  `ExposureService.Reconcile`. Coreset changes converge on the next tick
-  or manual reconcile.
-
-```
-load core set (api-core/coreset)
-  │
-  ▼
-for each core scenario:
-    ensure CORE route exists (routes) and ingress present (config)
-  │
-  ▼
-for each CORE route whose scenario left the coreset:
-    demote/remove (only if not separately leased)
-  │
-  ▼
-guarantee: no CORE route is ever auto-expired
-```
-
-- Outputs: converged manifest + ingress for the core tier.
-- Failure modes: coreset seam unavailable (skip-and-alert, do not tear down
-  existing CORE routes); Cloudflare API error (retry next tick).
-- Retry/cancel: fully idempotent; safe to run on every tick.
+`ExtendLease` replaces the deadline on a live lease. A duration starts from the current time. An explicit date must still be in the future. Choosing `until_stopped` removes the automatic deadline while preserving the revocable lease.
 
 ### Lease expiry / reap
 
-- Owner domain: `exposure`.
-- Trigger: scheduler tick or manual `ExposureService.Reconcile`.
+Explicit revocation, failed publication and automatic expiry use the same withdrawal path. Save `closing` first. Switch off the leased route, retract managed ingress, release any port assignment owned by the broker and record `expired` or `revoked`. Keep the disabled address for reuse.
 
-```
-for each lease where expires_at < now and status = active:
-    if scenario is ALSO in core set → keep route, mark lease expired (no teardown)
-    else → remove ingress (config) + remove LEASED route (routes), mark lease expired
-```
-
-- Outputs: expired leases reaped; budget freed.
-- Failure modes: ingress removal fails (leave lease active, retry next tick
-  — never orphan a route without its ingress).
-- Retry/cancel: idempotent; skip-if-CORE guard prevents reaping always-on
-  scenarios.
+If withdrawal fails, the next reconciliation retries closing leases even when the route is already disabled. A disabled route alone cannot prove that the remote address has closed. Reconciliation leaves CORE addresses alone. A local web app must still pass its process check regardless of the deadline. If the listener changes or ownership evidence is lost, reconciliation starts withdrawal.
 
 ### Probe cycle
 
@@ -163,8 +70,8 @@ classify latest internal/external pairs
 
 - Owner domain: `recovery` (reads `tunnel`/`probes`; single authoritative
   owner of cloudflared restart).
-- Trigger: manual `Recover`, or background `Evaluate` when
-  `TUNNEL_MANAGER_RECOVERY_SCHEDULER_ENABLED` is set. The current
+- Trigger: manual `Recover`, or background `Evaluate` unless
+  `TUNNEL_MANAGER_RECOVERY_SCHEDULER_DISABLED=1`. The current
   automatic signal is `/ready`; HA-connection driven evaluation is
   deferred until the tunnel metrics scheduler feeds that state.
 
@@ -207,12 +114,12 @@ re-probe → success closes breaker; repeated failure opens breaker (alert-only)
 - Owner domain: `exposure` (the app-monitor-side consumer change is a
   separate task, not this scenario).
 - Trigger: app-monitor "open in new tab" calls `IsExposed(scenario)` or
-  `ExposeAndGetURL(scenario)`.
+  `Expose(scenario)`.
 
 ```
 IsExposed(scenario)?
   ├─ yes → return existing public_url
-  └─ no  → ExposeAndGetURL: run Expose-on-demand (short lease) → return new public_url
+  └─ no  → Expose: run Expose-on-demand (short lease) → return new public_url
 ```
 
 - Outputs: a tunnel URL the new tab opens.
@@ -236,137 +143,17 @@ in-memory snapshot, while recovery events remain the persisted audit log.
 
 | Domain/Flow | States | Illegal Transitions | Enforcement |
 |---|---|---|---|
-| `exposure` / Expose-on-demand | requested, route_ensured, running_ensured, ingress_pushed, lease_active, probed_ok, failed | ingress before route, lease_active before ingress, probe before ingress, terminal-state escape | Implemented in `api/internal/exposure` with service, module, and scheduler tests; formal flow contract remains a maturity follow-up. |
-| `exposure` / lease lifecycle | active, extended, expired, revoked | extend after expired/revoked, reap a CORE-backed scenario's route, resurrect a revoked lease | Implemented in `api/internal/exposure` service/repository tests; formal flow contract remains a maturity follow-up. |
+| `exposure` / Expose-on-demand | requested, target checked, lease saved, ingress applied, closing | ingress before grant, new grant while closing, extension after the deadline | Implemented in `api/internal/exposure` with service, module, and scheduler tests; formal flow contract remains a maturity follow-up. |
+| `exposure` / lease lifecycle | active, closing, expired, revoked | extend after expired/revoked, reap a CORE-backed scenario's route, resurrect a revoked lease | Implemented in `api/internal/exposure` service/repository tests; formal flow contract remains a maturity follow-up. |
 | `recovery` / circuit breaker | closed, open | act while open unless forced; restart before threshold; restart during backoff window | Implemented in `api/internal/recovery` with service + scheduler tests; formal flow contract remains planned. |
 
 ## Maturity Ladder
 
-Temporal workflows mature in layers. Do not skip the executable layers
-to add a standalone formal document.
-
-| Level | Name | What exists |
-|---|---|---|
-| 0 | Unmodeled risk | Lifecycle behavior exists only inside handlers, components, callbacks, or jobs. |
-| 1 | Inventory | The flow is listed here with owner, source links, risk, and next step. |
-| 2 | Workflow model | State/status values, event values, `Transition`, and `CheckInvariants` live beside the owning domain or feature. |
-| 3 | Matrix + traces | Tests cover every state/event pair and replay representative traces against production transition logic. |
-| 4 | Declarative contract | A domain-local `*.flow.json` declares states, events, transitions, invariants, and named traces. |
-| 5 | Checked formal model | Quint/TLA+ or an equivalent tool is generated from the contract, checked, and replayed by production tests. |
+Service tests verify transition rules. SQLite tests check persistence. Scheduler tests exercise boot and periodic retries. Use the [testing guide](../internal/TESTING.md) to select evidence for the change.
 
 ## Production Shape
 
-Three (Go) or four (UI) files per flow at the top of the feature folder,
-plus one `generated/` sibling. Everything in `generated/` is codegen output.
-
-Every flow lives in a `flow/` subdirectory next to its consumer with
-conventional file names. API domains that own durable lifecycle state use:
-
-```text
-api/internal/<domain>/
-  flow/
-    flow.json                   # hand: source of truth (schema v6)
-    transition.go               # hand: wrapper (package flow)
-    flow_test.go                # hand: thin replay delegation (package flow)
-    generated/
-      model.qnt
-      artifact.json
-      runtime.go                # package generated
-      replay.go
-```
-
-UI features that own client-side modes use:
-
-```text
-ui/src/features/<domain>/
-  flow/
-    flow.json                   # hand: source of truth (schema v6)
-    transition.ts               # hand: wrapper
-    fixtures.ts                 # hand: replay fixtures
-    flow.test.ts                # hand: thin replay delegation
-    generated/
-      model.qnt
-      artifact.json
-      runtime.ts
-      replay.helper.ts
-```
-
-Every flow uses the same file names. The `flow/` directory IS the unit;
-the contract no longer declares any output paths or module names.
-
-The workflow owns state/status values, events, `Transition`, and
-`CheckInvariants`. It should be pure or nearly pure. Effects live
-outside the workflow behind seams: repositories, BlobStore, clocks,
-timers, HTTP clients, or UI API modules.
-
-The `*.flow.json` contract is the source of truth. Level 5 generated
-Quint models, formal artifacts, and Go/TypeScript declarations are
-checked-in source artifacts for reviewability, but they are refreshed
-and checked by the `flow-verifier` scenario CLI; the
-scenario lifecycle runs `make temporal-models` (which calls
-`flow-verifier verify check`) before the normal test
-suite. A Quint file by itself is not accepted: the model must typecheck,
-test, verify named invariants, emit deterministic artifacts, and those
-artifacts must replay against the production Go/TypeScript transition
-functions.
-
-The generated declarations keep state/event topology and formal
-freshness metadata out of hand-maintained test lists. They also provide
-pure status-transition helpers generated from the `*.flow.json`
-transition matrix. For TypeScript flows, the same declarations can own
-the discriminated state/event union shape and replay fixture contract.
-Production workflow wrappers call those helpers for abstract validity
-and next-status outcomes, while keeping payload validation, side-effect
-orchestration, and rich state construction in hand-authored code. API
-replay tests get expected paths, hashes, invariants, and generated checks
-from `generated/<folder>/runtime.go`; UI replay tests import the same metadata
-from `generated/<folder>/runtime.ts`. The generated `replay.{go,helper.ts}`
-files own the assertion calls; the hand-authored top-level test simply binds
-the wrapper's transition function and the fixtures and invokes
-`RunReplay`/`runFormalReplay` once.
-
-Formal artifacts use schema v6 coverage metadata. Matrix completeness,
-terminal transition checks, named trace coverage, and generated MBT trace
-coverage are separate fields. Do not treat generated trace
-`allPairsCovered` as required proof of correctness; replay tests require
-the complete transition matrix and named traces, while generated trace
-coverage reports how much the model explorer happened to visit.
-
-Schema v6 `flow.json` files carry no path or module information. The
-`replay` block declares only `transition.function` (plus
-`transition.statusAccessor` for TS or `transition.stateType` /
-`transition.statusField` for Go). Everything else is derived from the
-flow directory.
-
-Go flows emit `flow/generated/replay.go` and require a hand-authored
-`flow/flow_test.go` (package `flow`) that calls `generated.RunReplay`.
-TypeScript flows emit `flow/generated/replay.helper.ts` and require a
-hand-authored `flow/flow.test.ts` that calls
-`runFormalReplay({ transition, fixtures })` at module top level.
-`flow-verifier verify check` byte-compares every generated file and runs an
-AST-level lint over the hand-authored test, so a silent bypass — missing
-import, stubbed transition, or call buried inside a guarded block —
-fails the check.
-
-To scaffold a new flow:
-
-```bash
-flow-verifier flows new ui/src/features/<feature> --flow-id <flow-id> --lang ts --root .
-flow-verifier flows new api/internal/<domain>     --flow-id <flow-id> --lang go --root .
-```
-
-The scaffold writes the hand-authored files and immediately runs
-`generate`, so `check` is green from the moment it returns.
-
-To add or rename a state/event:
-
-1. Edit the owning `*.flow.json`.
-2. Regenerate that flow with `flow-verifier verify run --flow <flow-id>`.
-3. Update only payload-specific wrapper branches that need new runtime
-   data; the abstract transition table is generated.
-4. Update the UI replay fixture module. The generated formal replay fixture
-   interface should make missing state/event fixtures a type error.
-5. Run `make temporal-models` and the scenario tests.
+The API shares each scheduled service with its Connect handlers. An operator action and a timer can reach the same app. Serialize changes per app and re-read a pending lease before acting on it. A process restart loses in-memory locks, so the stored closing state must be enough to finish the job.
 
 ## Deferred / Unmodeled Flows
 
@@ -381,3 +168,12 @@ To add or rename a state/event:
 - [`DATA.md`](DATA.md) — persisted state and retention
 - [`../internal/SEAMS.md`](../internal/SEAMS.md) — side-effect boundaries
 - [Shared harness recipes](/scenarios/template-manager/docs/internal/TESTING-RECIPES.md#temporal-workflow-tests) — matrix and trace testing
+
+
+## Desktop sessions
+
+The embedded manager lists UI bundles from the application manifest. The authenticated desktop runtime selects a compatible running UI for each candidate. An unavailable peer drops out of the picker independently. Repository overrides, development port assignment and scenario startup are outside this path.
+
+Before opening access, save the exact address and UI port. The manager checks that port and listener before and after publication, on extension and during reconciliation. If the runtime moves the UI, the old session closes. In Web Console, review both ports and choose **Update saved port** before starting again. The adapter sends the reviewed route revision in `UpdateRoute.expected_updated_at`. Tunnel Manager rejects a stale revision before merging the change and checks the revision again at the database write. Manual sync excludes stale scenario targets. Withdrawal works even when runtime discovery is down.
+
+The desktop tests under `api/internal/exposure` run with a temporary bundle, an authenticated runtime fixture and a real loopback listener. They exercise port changes and loss without publishing a public address.

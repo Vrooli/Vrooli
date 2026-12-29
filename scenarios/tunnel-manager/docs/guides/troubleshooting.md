@@ -49,7 +49,6 @@ Confirm the UI server is running:
 
 ```bash
 make status
-vrooli scenario port tunnel-manager UI_PORT
 ```
 
 Then open `http://localhost:<UI_PORT>` directly. If the URL works
@@ -254,9 +253,10 @@ Tunnel Manager monitors but does **not** own the host process mechanics for
 `tunnel-manager tunnel status` reports the tunnel down:
 
 ```bash
-vrooli resource status cloudflared --json  # is the resource installed/running?
-vrooli resource start cloudflared         # start it through the control plane
+vrooli resource status cloudflared
 ```
+
+If the resource is stopped, start it through the Vrooli control plane with `vrooli resource start cloudflared`.
 
 If `cloudflared` is missing entirely, register or enable the managed resource
 through the normal Vrooli resource workflow. Do **not** restart `cloudflared`
@@ -272,8 +272,8 @@ missing, Tunnel Manager remains in **local mode**, generating
 on change instead of hot-reloading via the API.
 
 - Confirm the current mode and missing fields with
-  `tunnel-manager config get` or the Settings page.
-- To enable remote mode, save credentials through Settings or
+  `tunnel-manager config get` or Connections.
+- To enable remote mode, save credentials through Connections or
   `printf '%s' <token> | tunnel-manager config credentials-set --account-id <id> --tunnel-id <id> --api-token-stdin`.
 - Preview changes with `tunnel-manager config sync --dry-run true`, then
   switch with `tunnel-manager config mode --target remote`.
@@ -283,6 +283,12 @@ on change instead of hot-reloading via the API.
 - Local mode is a correct, supported fallback — not an error state. Use
   it when no token is available.
 
+### A local web app cannot be verified
+
+Check that the app serves HTTP on `127.0.0.1` at the selected port. The host needs `lsof` and `ps` to identify one listener. An ambiguous owner, a wildcard listener or a reserved service port fails the check. Changing the app process invalidates the previous result.
+
+The broker keeps the local ownership check in memory. After a restart, reconciliation withdraws an unverifiable grant, even for **Never ends**. Check the running app again before requesting access.
+
 ### Port-compliance violation
 
 The `audit` domain reports a route whose scenario does not declare a
@@ -291,7 +297,7 @@ missing, or ranged/non-fixed). Ingress points at a fixed local port, so a
 drifted port silently breaks reachability.
 
 ```bash
-tunnel-manager audit
+tunnel-manager audit run
 ```
 
 Fix the offending scenario's `service.json` `ports.ui` to a fixed value
@@ -324,7 +330,8 @@ repeated failed restart/re-push attempts the breaker opens and recovery
 **stops acting** to avoid thrashing foundational infra. This is by design.
 
 ```bash
-tunnel-manager recover        # inspect recovery state + event log
+tunnel-manager recovery state
+tunnel-manager recovery events
 ```
 
 When the breaker is open, resolve the underlying cause manually (token,
@@ -341,8 +348,8 @@ and expired leases are auto-reaped. If you approach the cap:
 
 - Prefer **leased** exposure with a TTL over permanent additions; let
   expired leases reap.
-- CORE-tier scenarios (`packages/api-core/coreset`) are guaranteed and
-  must never be crowded out.
+- CORE-tier routes were published for good by a person and must never be
+  crowded out.
 - Active hostname-budget management with LRU eviction is a planned future
   capability (PRD OT-P2-001); confirm the real cap against the live
   Cloudflare plan before assuming it is constrained.

@@ -1,21 +1,6 @@
 # Go To Market — Tunnel Manager
 
-This document records launch strategy, positioning, channels, and
-validation experiments for the scenario.
-
-
-Use this document to answer:
-
-- Who should hear about this scenario?
-- Which channels can reach them?
-- What claim or offer will be tested?
-- What evidence changes the product or monetization plan?
-
-> **This is an internal-adoption GTM.** Tunnel Manager ships as **core
-> Vrooli infrastructure** ([`MONETIZATION.md`](MONETIZATION.md):
-> foundational interface enabler). External / commercial GTM is
-> **deferred** — there is no external buyer for the tunnel control plane
-> itself.
+Plan internal adoption by operators and host apps. External sales remain outside the current scope.
 
 ## Audience And Positioning
 
@@ -39,7 +24,7 @@ Use this document to answer:
 | Channel | Hypothesis | Assets Needed | Validation Signal |
 |---|---|---|---|
 | Ships as core Vrooli infra | Distributed with the local stack; no marketing channel needed. | Working CLI/API/UI, lifecycle integration. | Installed and running in the Tier 1 local stack. |
-| Operator runbook + CLI | Operators adopt `tunnel-manager expose/lease/...` instead of the Cloudflare dashboard. | RUNBOOK, proto-typed `--json` CLI. | Manual dashboard edits drop to zero. |
+| Operator runbook + CLI | Operators adopt `tunnel-manager exposure` instead of the Cloudflare dashboard. | RUNBOOK, proto-typed `--json` CLI. | Manual dashboard edits drop to zero. |
 | Exposure-request API for scenarios | Other scenarios call the broker to become reachable. | Stable Connect-RPC contracts under `packages/proto/schemas/tunnel-manager`. | Scenarios request exposure programmatically. |
 | app-monitor "open in new tab" integration | app-monitor uses `IsExposed`/`ExposeAndGetURL` to open scenarios remotely. | Exposure-query API (OT-P1-007); app-monitor-side change is a separate task. | New-tab flow returns a working tunnel URL. |
 | External / commercial | deferred | n/a | Only if a SaaS/enterprise remote-access tier is pursued. |
@@ -48,8 +33,8 @@ Use this document to answer:
 
 Mirrors the PRD launch sequencing (internal rollout):
 
-1. Ship CLI + API first, then the 5-surface dashboard.
-2. Seed **core-tier** exposure from `api-core/coreset` (always-on).
+1. Verify one complete app handoff and withdrawal through the UI and API.
+2. Let a person publish an address for good (**core tier**).
 3. Enable **leasing** (request/extend/revoke/reap) for operators and
    other scenarios.
 4. Confirm the real Cloudflare hostname cap against the live plan.
@@ -69,8 +54,8 @@ Mirrors the PRD launch sequencing (internal rollout):
 
 | Experiment | Channel | Threshold | Decision |
 |---|---|---|---|
-| Replace manual dashboard exposure with `tunnel-manager expose` | Operator CLI | Operators stop hand-editing Cloudflare hostnames | Adopt as default exposure path. |
-| Core-tier reconciliation | Internal infra | All `coreset` scenarios always exposed | Confirms always-on guarantee. |
+| Replace manual dashboard exposure with `tunnel-manager exposure expose` | Operator CLI | Operators stop hand-editing Cloudflare hostnames | Adopt as default exposure path. |
+| Publishing for good | Internal infra | A core-tier address stays reachable; nothing is published on its own | Confirms publishing is a person's choice. |
 | app-monitor new-tab via exposure-query | app-monitor integration | New-tab opens a working tunnel URL | Greenlight the app-monitor-side change. |
 | External / commercial validation | deferred | n/a | Only if a remote-access tier is pursued. |
 

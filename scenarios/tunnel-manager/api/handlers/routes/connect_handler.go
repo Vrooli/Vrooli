@@ -7,6 +7,7 @@ import (
 	"tunnel-manager/internal/authz"
 	"tunnel-manager/internal/logging"
 	"tunnel-manager/internal/routes"
+	"tunnel-manager/internal/scenarioroot"
 
 	"connectrpc.com/connect"
 
@@ -15,6 +16,7 @@ import (
 
 // Deps wires the seams the Connect routes handler needs.
 type Deps struct {
+	Catalog    *scenarioroot.Resolver
 	Service    routes.Service
 	Logger     *log.Logger
 	Authorizer authz.Authorizer
@@ -37,6 +39,15 @@ func (h *connectHandler) ListRoutes(ctx context.Context, req *connect.Request[ro
 		return nil, routes.ToConnectError(err)
 	}
 	resp := &routesv1.ListRoutesResponse{Routes: make([]*routesv1.Route, 0, len(results))}
+	if req.Msg.IncludeAvailableApps && h.deps.Catalog != nil {
+		apps, err := h.deps.Catalog.Apps(ctx)
+		if err != nil {
+			h.deps.Logger.Printf("routes.ListRoutes: app discovery: %v", err)
+		}
+		for _, app := range apps {
+			resp.AvailableApps = append(resp.AvailableApps, &routesv1.AvailableApp{Scenario: app.Scenario, Name: app.Name, Category: app.Category, LocalPort: app.LocalPort})
+		}
+	}
 	for _, r := range results {
 		resp.Routes = append(resp.Routes, domainToProto(r))
 	}
@@ -59,13 +70,16 @@ func (h *connectHandler) CreateRoute(ctx context.Context, req *connect.Request[r
 	if err := h.deps.Authorizer.Authorize(ctx, authz.OperationRoutesCreate, req.Header()); err != nil {
 		return nil, authz.ToConnectError(err)
 	}
+	if req.Msg.LeaseId != "" {
+		return nil, routes.ToConnectError(routes.ErrInvalidRoute{Field: "lease_id", Reason: "only the exposure service assigns leases"})
+	}
 	in := routes.CreateInput{
-		Subdomain:      req.Msg.Subdomain,
-		Scenario:       req.Msg.Scenario,
-		Domain:         req.Msg.Domain,
-		LocalPort:      int(req.Msg.LocalPort),
-		Tier:           tierFromProto(req.Msg.Tier),
-		LeaseID:        req.Msg.LeaseId,
+		Subdomain: req.Msg.Subdomain,
+		Scenario:  req.Msg.Scenario,
+		Domain:    req.Msg.Domain,
+		LocalPort: int(req.Msg.LocalPort),
+		Tier:      tierFromProto(req.Msg.Tier),
+
 		HealthPath:     req.Msg.HealthPath,
 		Source:         sourceFromProto(req.Msg.Source),
 		ServiceTarget:  req.Msg.ServiceTarget,
@@ -73,6 +87,10 @@ func (h *connectHandler) CreateRoute(ctx context.Context, req *connect.Request[r
 	}
 	if req.Msg.Enabled != nil {
 		in.Enabled = req.Msg.Enabled
+	}
+	// Only Expose validates the process witness and installs a shutdown timer.
+	if in.Source == routes.SourceExternal && (in.Enabled == nil || *in.Enabled) {
+		return nil, routes.ToConnectError(routes.ErrInvalidRoute{Field: "enabled", Reason: "save local apps switched off, then verify the owner and start remote access"})
 	}
 	created, err := h.deps.Service.Create(ctx, in)
 	if err != nil {
@@ -102,6 +120,13 @@ func (h *connectHandler) UpdateRoute(ctx context.Context, req *connect.Request[r
 	}
 	if req.Msg.Enabled != nil {
 		in.Enabled = req.Msg.Enabled
+	}
+	if version := req.Msg.ExpectedUpdatedAt; version != nil {
+		if err := version.CheckValid(); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+		at := version.AsTime()
+		in.ExpectedUpdatedAt = &at
 	}
 	updated, err := h.deps.Service.Update(ctx, req.Msg.Id, in)
 	if err != nil {

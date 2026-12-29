@@ -9,8 +9,9 @@
       "commands": [
         {
           "name": "list",
-          "description": "List manifest routes",
+          "description": "List manifest routes or discover installed apps",
           "flags": [
+            {"name": "available-apps", "bind": {"field": "include_available_apps"}, "bool": true, "description": "List installed UI apps, including stopped apps, instead of routes"},
             {
               "name": "tier",
               "description": "Filter by tier (core or leased)"
@@ -62,6 +63,7 @@
           "name": "create",
           "description": "Create a manifest route",
           "flags": [
+            {"name": "disabled", "bool": true, "description": "Save with access off. A scenario UI port can be assigned on exposure."},
             {
               "name": "subdomain",
               "required": true,
@@ -73,7 +75,7 @@
             },
             {
               "name": "local-port",
-              "description": "Local port 1-65535 (required for scenario routes)"
+              "description": "Local port 1-65535 (required for enabled scenario routes)"
             },
             {
               "name": "domain",
@@ -496,8 +498,145 @@
     },
     {
       "name": "access",
-      "description": "Inspect the /public Cloudflare Access-bypass state (global switch + per-host effective bypass). Read-only; the global toggle lives on `config public-exposure`.",
+      "description": "Check that every published address asks for the Cloudflare Access sign-in, close what doesn't, and inspect where /public is open. The global /public switch lives on `config public-exposure`.",
       "commands": [
+        {
+          "name": "audit",
+          "description": "Check every address: do its Access setup and a request from outside both ask for the sign-in? Changes nothing",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccessService",
+            "method": "AuditAccess"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "network:external"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "repair",
+          "description": "Close what is open to everyone: remove a weaker Access application for one of our names (saved first), put a lost wildcard back, or take the address off the tunnel",
+          "positionals": [
+            {
+              "name": "hostname",
+              "required": false,
+              "description": "Only this address"
+            }
+          ],
+          "flags": [
+            {
+              "name": "dry-run",
+              "bool": true,
+              "description": "Say what would be done and change nothing"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccessService",
+            "method": "RepairAccess"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "network:external"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "restore",
+          "description": "Put a saved Access application back. Only a person may, and not if it would open an address",
+          "positionals": [
+            {
+              "name": "saved_id",
+              "required": true,
+              "description": "ID from `access history`"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccessService",
+            "method": "RestoreAccess"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal",
+              "network:external"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "declare-public",
+          "description": "Declare an address open to everyone, with the reason, so the check leaves it alone. Only a person may",
+          "positionals": [
+            {
+              "name": "hostname",
+              "required": true,
+              "description": "The address"
+            }
+          ],
+          "flags": [
+            {
+              "name": "reason",
+              "description": "Why everyone may get in"
+            },
+            {
+              "name": "undo",
+              "bool": true,
+              "description": "Take the declaration back"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccessService",
+            "method": "DeclarePublic"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "history",
+          "description": "Show the last look, closed addresses, saved applications and what was done",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AccessService",
+            "method": "GetAccessHistory"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
         {
           "name": "status",
           "description": "Show the global /public exposure switch and the per-host effective-bypass table (use --dry-run to preview the pending create/remove diff)",
@@ -651,8 +790,16 @@
       "description": "Tiered exposure broker \u2014 request/extend/revoke leases, list exposures, reconcile",
       "commands": [
         {
+          "name": "check-local",
+          "description": "Check the HTTP listener on 127.0.0.1 and identify its current owner",
+          "positionals": [{"name": "port", "required": true, "description": "Loopback port (1-65535)"}],
+          "binding": {"kind": "connect-rpc", "service": "ExposureService", "method": "CheckLocalApp"},
+          "governance": {"effect": "read", "run_eligible": false, "permissions": ["network:internal", "admin"]},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
           "name": "expose",
-          "description": "Expose a scenario on demand (creates a TTL lease)",
+          "description": "Start remote access to a scenario or saved local app",
           "positionals": [
             {
               "name": "scenario",
@@ -661,14 +808,11 @@
             }
           ],
           "flags": [
-            {
-              "name": "ttl",
-              "description": "Lease duration as a human duration (e.g. 30m, 2h, 168h). Wins over --ttl-seconds."
-            },
-            {
-              "name": "ttl-seconds",
-              "description": "Lease duration in seconds (default ~1 week). Legacy; prefer --ttl."
-            },
+            {"name": "ttl", "description": "Duration from now, e.g. 30m or 2h. Choose one timing flag or omit all for seven days."},
+            {"name": "ttl-seconds", "description": "Duration in whole seconds"},
+            {"name": "expires-at", "description": "Absolute end time in RFC 3339 with time zone"},
+            {"name": "until-stopped", "bool": true, "description": "Keep access open without an automatic deadline"},
+            {"name": "local-owner-id", "description": "For a saved local app, supply the owner ID returned by exposure check-local"},
             {
               "name": "requested-by",
               "description": "Caller identity recorded on the lease"
@@ -693,7 +837,7 @@
         },
         {
           "name": "extend",
-          "description": "Extend a lease's expiry",
+          "description": "Change when a lease ends",
           "positionals": [
             {
               "name": "lease_id",
@@ -702,10 +846,10 @@
             }
           ],
           "flags": [
-            {
-              "name": "ttl-seconds",
-              "description": "New duration from now in seconds (default ~1 week)"
-            }
+            {"name": "ttl", "description": "Duration from now, e.g. 30m or 2h. Choose one timing flag or omit all for seven days."},
+            {"name": "ttl-seconds", "description": "Duration in whole seconds"},
+            {"name": "expires-at", "description": "Absolute end time in RFC 3339 with time zone"},
+            {"name": "until-stopped", "bool": true, "description": "Keep access open without an automatic deadline"}
           ],
           "binding": {
             "kind": "connect-rpc",
@@ -725,7 +869,7 @@
         },
         {
           "name": "revoke",
-          "description": "Revoke a lease (retracts ingress unless also CORE)",
+          "description": "Stop access for a lease and withdraw its leased address",
           "positionals": [
             {
               "name": "lease_id",
@@ -751,7 +895,7 @@
         },
         {
           "name": "unexpose",
-          "description": "Unexpose a scenario by name (revokes its active lease; retracts ingress + DNS unless also CORE)",
+          "description": "Stop the current lease by app name",
           "positionals": [
             {
               "name": "scenario",
@@ -781,7 +925,7 @@
           "flags": [
             {
               "name": "status",
-              "description": "Filter: active, expired, or revoked"
+              "description": "Filter: active, closing, expired, or revoked"
             }
           ],
           "binding": {
@@ -847,7 +991,7 @@
         },
         {
           "name": "reconcile",
-          "description": "Re-derive CORE routes and reap expired leases",
+          "description": "Retry pending withdrawals and close expired or changed local sessions",
           "binding": {
             "kind": "connect-rpc",
             "service": "ExposureService",

@@ -45,7 +45,7 @@ func (m *memOwnership) Clear(_ context.Context, s string) error { delete(m.owned
 func svcWithAssigner(t *testing.T, m *fakeManifest, repo *fakeRepo, ing *fakeIngress, ports *fakePorts, assigner exposure.PortAssigner, owner exposure.PortOwnership) (exposure.Service, *scheduletest.FakeClock) {
 	t.Helper()
 	clk := scheduletest.New(time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC))
-	svc := exposure.NewService(repo, m, ing, &fakeRunner{}, ports, func() []string { return nil }, clk,
+	svc := exposure.NewService(repo, m, ing, &fakeRunner{}, ports, clk,
 		exposure.WithPortAssigner(assigner, owner))
 	return svc, clk
 }

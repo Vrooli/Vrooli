@@ -25,7 +25,7 @@ describe("AppShell health utility", () => {
 
   it("shows healthy when the health endpoint responds", async () => {
     mockedFetchHealth.mockResolvedValueOnce({ status: "healthy" } as never);
-    renderWithProviders(<TestAppRouter initialEntries={["/"]} />, { withoutRouter: true });
+    renderWithProviders(<TestAppRouter initialEntries={["/admin/overview"]} />, { withoutRouter: true });
     await waitFor(() => expect(screen.getByTestId(selectors.health.statusBadge)).toHaveTextContent("Healthy"));
   });
 
@@ -33,7 +33,7 @@ describe("AppShell health utility", () => {
     mockedFetchHealth.mockResolvedValueOnce({ status: "healthy" } as never)
       .mockRejectedValueOnce(new Error("offline"))
       .mockRejectedValueOnce(new Error("offline"));
-    renderWithProviders(<TestAppRouter initialEntries={["/"]} />, { withoutRouter: true });
+    renderWithProviders(<TestAppRouter initialEntries={["/admin/overview"]} />, { withoutRouter: true });
     const refresh = screen.getByTestId(selectors.health.statusBadge);
     await waitFor(() => expect(refresh).toHaveTextContent("Healthy"));
     expect(refresh).toHaveAccessibleName(/Refresh.*Healthy/);
@@ -43,13 +43,13 @@ describe("AppShell health utility", () => {
 
   it("shows checking while the health endpoint is pending", () => {
     mockedFetchHealth.mockReturnValueOnce(new Promise(() => {}));
-    renderWithProviders(<TestAppRouter initialEntries={["/"]} />, { withoutRouter: true });
+    renderWithProviders(<TestAppRouter initialEntries={["/admin/overview"]} />, { withoutRouter: true });
     expect(screen.getByTestId(selectors.health.statusBadge)).toHaveTextContent("Checking");
   });
 
   it("shows unreachable when the health endpoint fails", async () => {
     mockedFetchHealth.mockRejectedValue(new Error("offline"));
-    renderWithProviders(<TestAppRouter initialEntries={["/"]} />, { withoutRouter: true });
+    renderWithProviders(<TestAppRouter initialEntries={["/admin/overview"]} />, { withoutRouter: true });
     await waitFor(() => expect(screen.getByTestId(selectors.health.statusBadge)).toHaveTextContent("Unreachable"), { timeout: 5000 });
   });
 });

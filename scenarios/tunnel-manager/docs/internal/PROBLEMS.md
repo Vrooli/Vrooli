@@ -201,3 +201,27 @@ a migration handoff with a planned retirement path back into
 - Measure: focused config API and CLI regressions and Test Genie unit phase. Live rotation, connector restart, and forced disconnection remain unverified.
 - Measured: 2026-11-16.
 
+### What can't be read about the Access account shows only in the history
+
+- Severity: low
+- Evidence: the audit answer has no field for a remark about the whole account, such as "Cloudflare's key may not read groups". `access history` lists it as an event; the page and `access audit` don't show it.
+- Next step: add `remark` to `AuditAccessResponse` with the next contract run, and show it above the addresses.
+
+### Reads share the one database connection with the writers
+
+- Severity: medium
+- Evidence: SQLite is opened with one connection. While one request reads for long, all others wait, health included; ranking the whole probe history held it for 17 to 23 seconds. The newest probes and the pruning now go through the index. Listing probes without a subdomain still sorts the whole history.
+- Next step: give `database.Config` a `ReadDSN` and let the read-only calls of `probes`, `recovery` and `access` use `RoutedDB.Reader()`, one repository at a time, because each has to be known not to write.
+
+### Notices about the sign-in wait, because the sender isn't enrolled
+
+- Severity: medium
+- Evidence: `.vrooli/service-principals.json` declares the sender `tunnel-manager-notification-hub`, and its credential isn't issued. Every notice stays in `access_notices`; closing and repairing go on without it, and the page and `access history` show what happened. The operator agreed to the enrolment. It restarts Scenario Authenticator, so it waits for the shared install of the packages that program uses.
+- What waits is brought up to date before it is sent: one notice, with what is wrong then and what was done to the setup. Settled matters without a step are dropped.
+- Next step, after the shared install: `scenario-authenticator service-principals sync --only tunnel-manager-notification-hub`, read the plan, then the same with `--apply`. Keep `--only`: without it, the command also applies what other scenarios have declared and not yet received.
+
+### Storage and local connector isolation, 2026-12-28
+
+Storage Manager classifies the schema as greenfield. The existing SQLite database contains durable data. Its 5 GiB budget is an alarm threshold and SQLite reuses freed pages. Keep the WAL and shared memory under SQLite control. No database rewrite or migration was needed.
+
+The connector directory can contain private credentials. Test leases must start with empty state and must never seed their configuration from that directory. The API registers file roots alongside the database in `api/main.go:149`. The regression in `api/internal/config/service_test.go:904` checks that a lease is required, that both atomic writes land in test storage, and that the connector is left running. Storage Manager validation and the separate isolation proof passed. Live connector replacement and database recovery were outside this check.

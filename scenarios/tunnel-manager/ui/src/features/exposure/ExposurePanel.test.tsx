@@ -154,6 +154,7 @@ describe("ExposurePanel", () => {
     await user.selectOptions(screen.getByTestId(selectors.exposure.exposeInput), "agent-manager");
     await user.click(screen.getByTestId(selectors.exposure.exposeButton));
     expect(screen.getByTestId(selectors.exposure.reviewDialog)).toBeInTheDocument();
+    expect(within(screen.getByTestId(selectors.exposure.reviewDialog)).getByText(new URL(makeRoute().publicUrl).hostname)).toBeVisible();
     expect(screen.getByTestId(selectors.exposure.policyAcknowledgement)).toHaveFocus();
     expect(screen.getByText(i18n.t(strings.config.publicExposureBody))).toBeInTheDocument();
     expect(screen.getByTestId(selectors.exposure.confirmExposeButton)).toBeDisabled();
@@ -289,8 +290,8 @@ describe("ExposurePanel", () => {
 
     await waitFor(() => expect(screen.getAllByTestId(selectors.exposure.row)).toHaveLength(1));
     const scenarioButton = screen.getByTestId(selectors.exposure.row).querySelector("button");
-    expect(scenarioButton).not.toBeNull();
-    await user.click(scenarioButton!);
+    if (!scenarioButton) throw new Error("Missing scenario action");
+    await user.click(scenarioButton);
     expect(screen.getByTestId(selectors.exposure.detailDialog)).toBeInTheDocument();
 
     await user.click(screen.getByTestId(selectors.exposure.detailProbeButton));
@@ -305,7 +306,6 @@ describe("ExposurePanel", () => {
   it("runs reconcile and renders the operator result", async () => {
     const { exposureClient } = await import("../../api/exposure");
     vi.mocked(exposureClient.reconcile).mockResolvedValueOnce({
-      coreEnsured: 2,
       leasesReaped: 1,
     } as never);
 
@@ -317,7 +317,7 @@ describe("ExposurePanel", () => {
       expect(exposureClient.reconcile).toHaveBeenCalledTimes(1);
     });
     expect(screen.getByTestId(selectors.exposure.reconcileResult)).toHaveTextContent(
-      "Core ensured: 2 · leases reaped: 1",
+      "Leases that ran out: 1",
     );
   });
 

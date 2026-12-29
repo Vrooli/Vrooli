@@ -6,9 +6,8 @@ import (
 	"time"
 )
 
-// Tier classifies why a route exists. CORE routes come from the
-// api-core/coreset closure and are always exposed; LEASED routes back an
-// on-demand lease and auto-expire.
+// Tier classifies why a route exists. A person published a CORE
+// route for good; a LEASED route backs an on-demand lease and auto-expires.
 type Tier string
 
 const (
@@ -108,6 +107,10 @@ type CreateInput struct {
 }
 
 type UpdateInput struct {
+	ExpectedUpdatedAt *time.Time
+	// LeaseID is set only by the broker. A pointer to "" releases the address
+	// after provider readback. Normal edits wait until that point.
+	LeaseID        *string
 	Subdomain      string
 	Scenario       string
 	Domain         string

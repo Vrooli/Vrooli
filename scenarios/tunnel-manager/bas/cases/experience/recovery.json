@@ -1,13 +1,20 @@
 {
   "metadata": {
     "name": "experience-recovery",
-    "description": "Navigate to the recovery experience page so its active experience specification has a browser automation evidence seam.",
+    "description": "Confirm Recovery & Events renders and reports a settled result.",
     "requirement": "UX-EXPERIENCE-RECOVERY",
     "version": "1",
-    "labels": {"spec_entry_id": "recovery", "reset": "none", "purpose": "experience-contract"},
+    "labels": {
+      "spec_entry_id": "recovery",
+      "reset": "none",
+      "purpose": "experience-contract"
+    },
     "execution_mode": "observer"
   },
-  "settings": {"viewport_width": 1280, "viewport_height": 800},
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
   "nodes": [
     {
       "id": "navigate-recovery",
@@ -20,7 +27,9 @@
           "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
           "timeout_ms": 30000
         },
-        "metadata": {"label": "Navigate to recovery"}
+        "metadata": {
+          "label": "Navigate to recovery"
+        }
       }
     },
     {
@@ -32,7 +41,9 @@
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         },
-        "metadata": {"label": "Wait for the recovery surface"}
+        "metadata": {
+          "label": "Wait for the recovery surface"
+        }
       }
     },
     {
@@ -43,9 +54,55 @@
           "selector": "@selector/pages.recovery",
           "mode": "ASSERTION_MODE_VISIBLE",
           "timeout_ms": 10000,
-          "failure_message": "Recovery did not render its bound page surface"
+          "failure_message": "Recovery & Events did not render its bound page surface"
         },
-        "metadata": {"label": "Assert recovery surface is visible"}
+        "metadata": {
+          "label": "Assert recovery surface is visible"
+        }
+      }
+    },
+    {
+      "id": "assert-recovery-region",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Check the bound result region"
+        },
+        "assert": {
+          "selector": "[data-experience-surface=\"recovery-results\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "recovery-results is missing"
+        }
+      }
+    },
+    {
+      "id": "wait-recovery-loaded",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "[data-experience-surface=\"recovery-results\"][data-experience-state=\"loading\"]",
+          "state": "WAIT_STATE_HIDDEN",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Wait for the initial request to settle"
+        }
+      }
+    },
+    {
+      "id": "assert-recovery-request-error",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Check for a failed primary request"
+        },
+        "assert": {
+          "selector": "[data-experience-surface=\"recovery-results\"][data-experience-state=\"error\"]",
+          "mode": "ASSERTION_MODE_NOT_EXISTS",
+          "timeout_ms": 10000,
+          "failure_message": "recovery-results reported a failed request"
+        }
       }
     },
     {
@@ -53,12 +110,14 @@
       "action": {
         "type": "ACTION_TYPE_ASSERT",
         "assert": {
-          "selector": "[data-experience-surface=\"recovery-results\"][data-experience-state=\"loading\"], [data-experience-surface=\"recovery-results\"][data-experience-state=\"ready\"], [data-experience-surface=\"recovery-results\"][data-experience-state=\"partial\"]",
+          "selector": "[data-experience-surface=\"recovery-results\"][data-experience-state=\"ready\"], [data-experience-surface=\"recovery-results\"][data-experience-state=\"empty\"], [data-experience-surface=\"recovery-results\"][data-experience-state=\"partial\"]",
           "mode": "ASSERTION_MODE_VISIBLE",
           "timeout_ms": 10000,
-          "failure_message": "Recovery results did not expose its async lifecycle surface"
+          "failure_message": "recovery-results did not show a settled result"
         },
-        "metadata": {"label": "Assert recovery results lifecycle"}
+        "metadata": {
+          "label": "Check the result is ready, empty or partial"
+        }
       }
     }
   ]

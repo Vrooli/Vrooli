@@ -18,10 +18,14 @@ func TestAccessGroupRegisters(t *testing.T) {
 	group, err := Register(&cliapp.ScenarioApp{}, cliapptest.ReadManifest(t))
 	require.NoError(t, err, "access group must build from cli/manifest.json")
 	require.Equal(t, GroupName, group.Name)
-	require.Len(t, group.Subcommands, 1, "access group binds one command per RPC")
-
-	status := group.Subcommands[0]
-	require.Equal(t, "status", status.Name)
+	byName := map[string]cliapp.Command{}
+	for _, c := range group.Subcommands {
+		byName[c.Name] = c
+	}
+	for _, name := range []string{"audit", "repair", "restore", "declare-public", "history"} {
+		require.Contains(t, byName, name)
+	}
+	status := byName["status"]
 
 	var dryRun *cliapp.Flag
 	for i := range status.Args.Flags {

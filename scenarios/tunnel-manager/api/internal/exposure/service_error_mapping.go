@@ -32,5 +32,9 @@ func ToConnectError(err error) error {
 	if errors.As(err, &portErr) {
 		return connect.NewError(connect.CodeFailedPrecondition, portErr)
 	}
+	var notPublished ErrNotPublished
+	if errors.As(err, &notPublished) {
+		return connect.NewError(connect.CodeFailedPrecondition, notPublished)
+	}
 	return connect.NewError(connect.CodeInternal, err)
 }

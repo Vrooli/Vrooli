@@ -1,19 +1,6 @@
 # Observability — Tunnel Manager
 
-This document records logs, metrics, telemetry, health checks, and
-business/product signals for the scenario.
-
-
-Use this document to answer:
-
-- What signals tell us the scenario is healthy?
-- What signals tell us users are getting value?
-- Which logs or metrics should an operator inspect first?
-- What telemetry gaps remain before deployment or monetization?
-
-> **Status:** Lifecycle health, tunnel metrics scraping, route probes,
-> classification, recovery events, and UI/CLI observability surfaces are
-> implemented. P2 alerting/export/analytics remain deferred.
+Identify which checks explain an outage. A healthy API alone says nothing about an app’s external address.
 
 ## Signals
 
@@ -29,7 +16,7 @@ Use this document to answer:
 | Active streams | metric | cloudflared Prometheus | live request volume | informational |
 | Internal/external probe results | health | `probes` domain | per-route end-to-end reachability | route healthy when both probes pass |
 | Degraded-mode signal | health | `tunnel` domain | early-warning before full failure | reported when HA `< 4` or RTT spikes |
-| Recovery events | event | `recovery` domain | manual or opt-in background recovery attempts + outcomes | reviewed per incident |
+| Recovery events | event | `recovery` domain | manual or scheduled recovery attempts + outcomes | reviewed per incident |
 
 ## Logs
 
@@ -58,7 +45,7 @@ other resources are down.
 |---|---|---|
 | Tunnel health (HA conns / RTT / errors / streams) | active | Scraped from cloudflared Prometheus; persisted to SQLite (`tunnel` domain). |
 | Per-route reachability | active | From probe history (`probes` domain); background probes run unless disabled. |
-| Recovery success rate | active when events exist | Derived from the recovery event log; background event production requires `TUNNEL_MANAGER_RECOVERY_SCHEDULER_ENABLED`, while manual recovery always records events. |
+| Recovery success rate | active when events exist | Derived from the recovery event log; the scheduler runs unless disabled, while manual recovery always records events. |
 | Requirement coverage | active | Tracked through requirements and test-genie coverage artifacts. |
 | Product activation | deferred | Foundational infra; adoption measured via exposure manifest, not user activation. |
 | Performance budgets | deferred | Define in `../internal/PERFORMANCE.md`. |

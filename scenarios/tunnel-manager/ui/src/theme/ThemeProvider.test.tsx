@@ -25,6 +25,7 @@ describe("ThemeProvider", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     cleanup();
   });
 
@@ -62,28 +63,25 @@ describe("ThemeProvider", () => {
   });
 
   it("falls back to light when system media-query support is unavailable", () => {
-    const originalMatchMedia = window.matchMedia;
-    Object.defineProperty(window, "matchMedia", { configurable: true, value: undefined });
+    vi.stubGlobal("matchMedia", undefined);
     const { result } = renderHook(() => useTheme(), { wrapper: wrapper("system") });
     expect(result.current.resolved).toBe("light");
-    Object.defineProperty(window, "matchMedia", { configurable: true, value: originalMatchMedia });
+
   });
 
   it("resolves system to dark when prefers-color-scheme matches", () => {
-    const matchMediaSpy = vi.spyOn(window, "matchMedia").mockImplementation((q) => ({
+    vi.stubGlobal("matchMedia", (q: string) => ({
       matches: q === "(prefers-color-scheme: dark)",
       media: q,
       onchange: null,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
       dispatchEvent: vi.fn(),
     }));
 
     const { result } = renderHook(() => useTheme(), { wrapper: wrapper("system") });
     expect(result.current.resolved).toBe("dark");
 
-    matchMediaSpy.mockRestore();
+
   });
 });

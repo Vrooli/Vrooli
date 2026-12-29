@@ -5,11 +5,7 @@ shape inherited from the `react-vite` template, then points to the
 specialized documents that own product domains, workflows, data,
 integrations, deployment, operations, and business strategy.
 
-> Status: implemented and validation-green for the production-readiness
-> redesign. The proto/API/CLI/UI surfaces described here are built, with
-> `vrooli scenario test tunnel-manager` last recorded at 18/18 phases
-> green. Deferred items are called out explicitly instead of described as
-> scaffold gaps.
+Trace the route, grant and sign-in evidence that determine remote access.
 
 ## What Tunnel Manager Is
 
@@ -21,8 +17,7 @@ contracts, and auto-recovers the tunnel from failure. Architecturally it is
 a normal three-surface scenario (API/UI/CLI over proto contracts on SQLite)
 whose distinguishing trait is that its API reaches **outward** to real
 infrastructure: the managed `cloudflared` resource (Prometheus + `/ready`), the
-Cloudflare API v4, scenario `service.json` files, the `api-core/coreset`
-seam, and the `internal/lifecycle` ensure-running seam. Those outward
+Cloudflare API v4, scenario `service.json` files, and the `internal/lifecycle` ensure-running seam. Those outward
 contracts are documented in [`INTEGRATIONS.md`](INTEGRATIONS.md); this file
 covers the in-scenario shape.
 
@@ -96,7 +91,6 @@ production), not new surfaces:
              ├──▶ Cloudflare API v4  remote ingress push/sync           (config)
              ├──▶ ~/.cloudflared/config.yml  local-mode generation      (config)
              ├──▶ scenario service.json      fixed-UI-port audit         (audit)
-             ├──▶ api-core/coreset           core-tier membership        (exposure)
              ├──▶ internal/lifecycle         ensure-running delegation   (exposure)
              └──▶ public route URLs          external liveness probes    (probes)
 ```
@@ -219,7 +213,7 @@ For a normal proto-backed domain:
    and mount the module in `api/main.go`.
 5. Add CLI commands under `cli/domains/<domain>/`.
 6. Add UI API wrappers under `ui/src/api/<domain>.ts` and UI feature
-   code under `ui/src/features/<domain>/`.
+   code under `ui/src/remote/`.
 7. Update selectors, strings, endpoints, tests, and the docs contract
    in `docs/manifest.json`.
 
@@ -231,8 +225,8 @@ temporal behavior, update [`FLOWS.md`](FLOWS.md).
 
 | Area | Maturity | Evidence | Remaining Drift |
 |---|---|---|---|
-| API | Implemented | Seven product domains (`routes`/`exposure`/`config`/`audit`/`tunnel`/`probes`/`recovery`) expose Connect-RPC services backed by SQLite repositories, production seams, generated endpoint metadata, scheduler wiring where required, and optional service-layer operator-token authz for privileged mutation RPCs. | Scenario-authenticator aud-scoped tokens remain deferred before non-operator cross-scenario callers get direct privileged mutation access. Richer DNS/Cloudflare outage classification is deferred until additional signals exist. |
-| UI | Implemented | Overview, Settings/Setup, Exposure, Metrics/Diagnostics, Audit, and Recovery surfaces call generated clients and have component coverage for readiness, filtering, reconciliation, diagnostics, audit remediation, and recovery guidance. | BAS/e2e journey coverage and richer visual regression evidence can still improve confidence; P2 analytics/dashboard export remain future work. |
+| API | Implemented | Eight product domains including `access` expose Connect-RPC services backed by SQLite repositories, production seams, generated endpoint metadata, scheduler wiring where required, and optional service-layer operator-token authz for privileged mutation RPCs. | Scenario-authenticator aud-scoped tokens remain deferred before non-operator cross-scenario callers get direct privileged mutation access. Richer DNS/Cloudflare outage classification is deferred until additional signals exist. |
+| UI | Implemented | The app inventory and handoff flows share typed operations with the host integration. See [UI architecture](UI-ARCHITECTURE.md). |
 | CLI | Implemented | `tunnel`, `routes`, `exposure`, `probes`, `audit`, `recovery`, and `config` command groups mirror the API and keep proto-shaped `--json` output. | Operator ergonomics can keep improving around hints and empty states, but command groups are no longer scaffold placeholders. |
 | Docs | Active | Docs now track implementation state, validation history, deferred work, and advisory gaps through `PROGRESS.md`/`PROBLEMS.md`; `docs/manifest.json` remains the validation contract. | Some docs-health warnings are advisory and remain tracked as cleanup, not blocking product readiness. |
 
@@ -250,7 +244,7 @@ when they are deliberate and durable.
 | 2026-06-18 | API reaches outward to host infrastructure (`cloudflared`, Cloudflare API, `service.json`, and the Vrooli resource lifecycle) via per-domain seams. | This scenario *is* the external-access control plane; outward I/O is its product, not an accident. | Revisit if any outward call grows business logic that should be its own domain. |
 | 2026-06-18 | `recovery` acts LIVE on foundational infra (restarts cloudflared) from day one. | Operator chose immediate self-healing over a monitor-only soak (see [`../internal/DECISIONS.md`](../internal/DECISIONS.md)). | Tighten circuit breaker if false-positive restarts occur. |
 | 2026-06-18 | Single-owner restart contract: TM is the only authority that restarts cloudflared; `vrooli-autoheal` downgrades to alert-only. | Avoid dueling restarters fighting over the same daemon. | Revisit if autoheal ownership model changes. |
-| 2026-06-18 | UI organized as exactly 5 surfaces, not score-chasing pages. | PRD mandates a minimal, glanceable operator dashboard. | Revisit per operator feedback. |
+| 2026-12-28 | Organize navigation around app access. | Operators choose an app before they need provider details. | Revisit if multiple hosts share an inventory. |
 
 ## Documentation Architecture
 

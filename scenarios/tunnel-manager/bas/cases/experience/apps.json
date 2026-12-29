@@ -1,0 +1,109 @@
+{
+  "metadata": {
+    "name": "experience-apps",
+    "description": "Check the apps page and its settled result.",
+    "requirement": "UX-EXPERIENCE-APPS",
+    "version": "1",
+    "labels": {
+      "spec_entry_id": "apps",
+      "reset": "none",
+      "purpose": "experience-contract"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "navigate-apps",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "tunnel-manager",
+          "scenario_path": "/apps",
+          "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Navigate to apps"
+        }
+      }
+    },
+    {
+      "id": "wait-apps-page",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/pages.apps",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Wait for the apps surface"
+        }
+      }
+    },
+    {
+      "id": "assert-apps-page",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/pages.apps",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "Apps did not render its bound page surface"
+        },
+        "metadata": {
+          "label": "Assert apps surface is visible"
+        }
+      }
+    },
+    {
+      "id": "assert-apps-region",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Check the bound result region"
+        },
+        "assert": {
+          "selector": "[data-experience-surface=\"apps-results\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "apps-results is missing"
+        }
+      }
+    },
+    {
+      "id": "wait-apps-loaded",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "[data-experience-surface=\"apps-results\"][data-experience-state=\"loading\"]",
+          "state": "WAIT_STATE_HIDDEN",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Wait for the initial request to settle"
+        }
+      }
+    },
+    {
+      "id": "assert-apps-ready",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Check inventory and activity loaded"
+        },
+        "assert": {
+          "selector": "[data-experience-surface=\"apps-results\"][data-experience-state=\"ready\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "apps-results did not load its data"
+        }
+      }
+    }
+  ]
+}

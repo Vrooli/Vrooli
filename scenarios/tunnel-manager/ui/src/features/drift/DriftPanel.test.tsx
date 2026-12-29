@@ -19,6 +19,7 @@ vi.mock("../../api/config", async (importOriginal) => {
 import { DriftPanel } from "./DriftPanel";
 import { selectors } from "../../consts/selectors";
 import { setLocale } from "../../i18n";
+import en from "../../i18n/locales/en.json";
 
 const HOST = "agent-manager.example.invalid";
 
@@ -30,6 +31,19 @@ describe("DriftPanel", () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+  });
+
+  it("filters hosts by state and restores their actions after clearing search", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<DriftPanel />);
+    const search = await screen.findByRole("searchbox");
+    await user.type(search, "missing-host");
+    expect(screen.queryByText(HOST)).toBeNull();
+    expect(screen.getByText(en.remote.noMatches)).toBeVisible();
+    await user.clear(search);
+    await user.type(search, "MANAGED");
+    expect(screen.getByText(HOST)).toBeVisible();
+    expect(screen.getByTestId(selectors.drift.adoptButton({ hostname: HOST }))).toBeEnabled();
   });
 
   it("shows the loading state, then the classified table", async () => {
@@ -54,7 +68,7 @@ describe("DriftPanel", () => {
       expect(screen.getByTestId(selectors.queryState.error)).toHaveTextContent("Remote drift evidence is unavailable");
     });
     expect(screen.getByTestId(selectors.drift.panel)).toHaveAttribute("data-experience-state", "partial");
-    expect(screen.getByRole("link", { name: "Open setup" })).toHaveAttribute("href", "/settings");
+    expect(screen.getByRole("link", { name: "Open setup" })).toHaveAttribute("href", "/admin/settings");
     expect(within(screen.getByTestId(selectors.queryState.error)).getByRole("button", { name: "Refresh" })).toBeInTheDocument();
   });
 

@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"tunnel-manager/handlers"
 	"tunnel-manager/internal/routes"
 
 	routesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/routes"
@@ -16,7 +17,7 @@ func domainToProto(r routes.Route) *routesv1.Route {
 		Subdomain:      r.Subdomain,
 		Scenario:       r.Scenario,
 		Domain:         r.Domain,
-		LocalPort:      int32(r.LocalPort),
+		LocalPort:      handlers.Int32(r.LocalPort),
 		Tier:           tierToProto(r.Tier),
 		LeaseId:        r.LeaseID,
 		Enabled:        r.Enabled,

@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 	exposurev1 "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/exposure"
 	exposureconnect "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/exposure/exposure_v1connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/vrooli/cli-core/cliapp"
 )
@@ -32,11 +33,12 @@ func (h *handlers) exposeCall(ctx cliapp.OperationContext) (*exposurev1.ExposeRe
 		Scenario:    ctx.Positional("scenario"),
 		RequestedBy: ctx.Flag("requested-by"),
 	}
-	ttlSeconds, err := resolveTTLSeconds(ctx)
+	timing, err := parseTiming(ctx)
 	if err != nil {
 		return nil, err
 	}
-	req.TtlSeconds = ttlSeconds
+	req.TtlSeconds, req.ExpiresAt, req.UntilStopped = timing.seconds, timing.end, timing.indefinite
+	req.LocalOwnerId = strings.TrimSpace(ctx.Flag("local-owner-id"))
 	resp, err := h.client.Expose(context.Background(), connect.NewRequest(req))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("expose scenario", err, nil)
@@ -44,34 +46,14 @@ func (h *handlers) exposeCall(ctx cliapp.OperationContext) (*exposurev1.ExposeRe
 	if resp == nil || resp.Msg == nil {
 		return nil, fmt.Errorf("server returned no expose response")
 	}
-	// Expose now ensures the DNS CNAME as part of the same call (it errors out
-	// above if the token lacks DNS scope), so a success here means ingress AND
-	// DNS are configured. Cloudflare edge propagation is near-instant for a
-	// proxied record but can take a few seconds on first publish.
-	localPort := resp.Msg.LocalPort
-	// Fallback to ListExposures to get the port if not present in the ExposeResponse
-	// (ensures the report always shows the current pinned port even if the response extension
-	// isn't populated on the wire yet).
-	if localPort == 0 {
-		if listResp, lerr := h.client.ListExposures(context.Background(), connect.NewRequest(&exposurev1.ListExposuresRequest{})); lerr == nil && listResp != nil {
-			for _, e := range listResp.Msg.Exposures {
-				if e.Scenario == req.Scenario {
-					localPort = e.LocalPort
-					resp.Msg.LocalPort = e.LocalPort
-					break
-				}
-			}
-		}
-	}
 	return resp.Msg, nil
 }
 
 func (h *handlers) exposeReport(ctx cliapp.OperationContext, message *exposurev1.ExposeResponse) cliapp.MutationReport {
 	scenario := ctx.Positional("scenario")
-	result := fmt.Sprintf("✓ Exposed %s — live at %s (ingress + proxied DNS configured).", scenario, message.PublicUrl)
+	result := fmt.Sprintf("Configured access for %s at %s.", scenario, message.PublicUrl)
 	changes := []string{
 		formatLease(message.Lease),
-		"DNS: proxied CNAME → <tunnel>.cfargotunnel.com (created if absent).",
 	}
 	if message.LocalPort != 0 {
 		changes = append(changes, fmt.Sprintf("Local port: %d (the fixed UI port used by the tunnel).", message.LocalPort))
@@ -81,8 +63,8 @@ func (h *handlers) exposeReport(ctx cliapp.OperationContext, message *exposurev1
 		result += " Scenario cycled to bind the new port."
 	}
 	next := []string{
-		fmt.Sprintf("`exposure check %s` — confirm public reachability", scenario),
-		fmt.Sprintf("`exposure unexpose %s` — retract ingress + DNS", scenario),
+		fmt.Sprintf("`exposure check %s` — check registered exposure", scenario),
+		fmt.Sprintf("`exposure unexpose %s` — stop access", scenario),
 		"`config credentials-status --verify` — if the URL is unreachable, re-check DNS scope",
 	}
 	if message.PortAssigned {
@@ -95,28 +77,66 @@ func (h *handlers) exposeReport(ctx cliapp.OperationContext, message *exposurev1
 	}
 }
 
-// resolveTTLSeconds reads the lease duration from --ttl (a human Go duration
-// like 30m/2h/168h) or the legacy --ttl-seconds integer. --ttl wins when both
-// are set. Zero (neither flag) lets the server apply its default.
-func resolveTTLSeconds(ctx cliapp.OperationContext) (int64, error) {
-	if v := strings.TrimSpace(ctx.Flag("ttl")); v != "" {
-		d, err := time.ParseDuration(v)
-		if err != nil {
-			return 0, fmt.Errorf("--ttl must be a duration like 30m, 2h, or 168h: %w", err)
+type timing struct {
+	seconds    int64
+	end        *timestamppb.Timestamp
+	indefinite bool
+}
+
+func parseTiming(ctx cliapp.OperationContext) (timing, error) {
+	var result timing
+	chosen := ""
+	for _, flag := range []string{"ttl", "ttl-seconds", "expires-at", "until-stopped"} {
+		if !ctx.FlagProvided(flag) {
+			continue
 		}
-		if d <= 0 {
-			return 0, fmt.Errorf("--ttl must be positive")
+		if chosen != "" {
+			return timing{}, fmt.Errorf("choose only one of --ttl, --ttl-seconds, --expires-at or --until-stopped")
 		}
-		return int64(d.Seconds()), nil
+		chosen = flag
 	}
-	if v := strings.TrimSpace(ctx.Flag("ttl-seconds")); v != "" {
-		n, err := strconv.ParseInt(v, 10, 64)
-		if err != nil {
-			return 0, fmt.Errorf("--ttl-seconds must be an integer: %w", err)
+	switch chosen {
+	case "ttl":
+		d, err := time.ParseDuration(strings.TrimSpace(ctx.Flag(chosen)))
+		if err != nil || d <= 0 || d%time.Second != 0 {
+			return timing{}, fmt.Errorf("--ttl requires a positive duration in whole seconds, such as 30m or 2h")
 		}
-		return n, nil
+		result.seconds = int64(d / time.Second)
+	case "ttl-seconds":
+		n, err := strconv.ParseInt(strings.TrimSpace(ctx.Flag(chosen)), 10, 64)
+		if err != nil || n < 1 || n > int64((1<<63-1)/time.Second) {
+			return timing{}, fmt.Errorf("--ttl-seconds requires a positive number of seconds within duration limits")
+		}
+		result.seconds = n
+	case "expires-at":
+		end, err := time.Parse(time.RFC3339, strings.TrimSpace(ctx.Flag(chosen)))
+		if err != nil || !end.After(time.Now()) || timestamppb.New(end).CheckValid() != nil {
+			return timing{}, fmt.Errorf("--expires-at requires a future RFC 3339 timestamp with a time zone")
+		}
+		result.end = timestamppb.New(end)
+	case "until-stopped":
+		result.indefinite = ctx.BoolFlag(chosen)
 	}
-	return 0, nil
+	return result, nil
+}
+
+func (h *handlers) localCall(ctx cliapp.OperationContext) (*exposurev1.CheckLocalAppResponse, error) {
+	port, err := strconv.ParseUint(ctx.Positional("port"), 10, 16)
+	if err != nil || port == 0 {
+		return nil, fmt.Errorf("port must be between 1 and 65535")
+	}
+	resp, err := h.client.CheckLocalApp(context.Background(), connect.NewRequest(&exposurev1.CheckLocalAppRequest{Port: int32(port)}))
+	if err != nil {
+		return nil, cliapp.WrapAPIError("check local app", err, nil)
+	}
+	if resp == nil || resp.Msg == nil || resp.Msg.OwnerId == "" {
+		return nil, fmt.Errorf("server did not identify the listener")
+	}
+	return resp.Msg, nil
+}
+
+func (h *handlers) localReport(ctx cliapp.OperationContext, msg *exposurev1.CheckLocalAppResponse) cliapp.ListReport {
+	return cliapp.ListReport{Summary: []string{fmt.Sprintf("127.0.0.1:%s returned HTTP %d.", ctx.Positional("port"), msg.Status)}, ResultsHeading: "Listener owner ID", Results: []string{msg.OwnerId}, RetrievalHints: []string{"Use --local-owner-id with exposure expose for this saved app. Repeat the check if the process changes."}}
 }
 
 // unexpose retracts a scenario's exposure by name — a thin alias over the
@@ -140,22 +160,20 @@ func (h *handlers) unexposeCall(ctx cliapp.OperationContext) (*exposurev1.Unexpo
 
 func (h *handlers) unexposeReport(ctx cliapp.OperationContext, message *exposurev1.UnexposeResponse) cliapp.MutationReport {
 	scenario := ctx.Positional("scenario")
-	msg := fmt.Sprintf("Unexposed %s (lease %s); ingress + DNS retracted.", scenario, message.LeaseId)
+	msg := fmt.Sprintf("Withdrew access for %s (lease %s).", scenario, message.LeaseId)
 	if !message.Retracted {
-		msg = fmt.Sprintf("Revoked lease %s for %s; scenario stays exposed (also CORE).", message.LeaseId, scenario)
+		msg = fmt.Sprintf("Lease %s for %s is closed. No route was retracted.", message.LeaseId, scenario)
 	}
 	return cliapp.MutationReport{Result: []string{msg}}
 }
 
 func (h *handlers) extendCall(ctx cliapp.OperationContext) (*exposurev1.ExtendLeaseResponse, error) {
 	req := &exposurev1.ExtendLeaseRequest{LeaseId: ctx.Positional("lease_id")}
-	if v := strings.TrimSpace(ctx.Flag("ttl-seconds")); v != "" {
-		n, err := strconv.ParseInt(v, 10, 64)
-		if err != nil {
-			return nil, fmt.Errorf("--ttl-seconds must be an integer: %w", err)
-		}
-		req.TtlSeconds = n
+	timing, err := parseTiming(ctx)
+	if err != nil {
+		return nil, err
 	}
+	req.TtlSeconds, req.ExpiresAt, req.UntilStopped = timing.seconds, timing.end, timing.indefinite
 	resp, err := h.client.ExtendLease(context.Background(), connect.NewRequest(req))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("extend lease", err, nil)
@@ -168,7 +186,7 @@ func (h *handlers) extendCall(ctx cliapp.OperationContext) (*exposurev1.ExtendLe
 
 func (h *handlers) extendReport(_ cliapp.OperationContext, message *exposurev1.ExtendLeaseResponse) cliapp.MutationReport {
 	return cliapp.MutationReport{
-		Result:  []string{fmt.Sprintf("Extended lease %s.", message.Lease.Id)},
+		Result:  []string{fmt.Sprintf("Updated lease %s.", message.Lease.Id)},
 		Changes: []string{formatLease(message.Lease)},
 	}
 }
@@ -187,9 +205,9 @@ func (h *handlers) revokeCall(ctx cliapp.OperationContext) (*exposurev1.RevokeLe
 
 func (h *handlers) revokeReport(ctx cliapp.OperationContext, message *exposurev1.RevokeLeaseResponse) cliapp.MutationReport {
 	id := ctx.Positional("lease_id")
-	msg := fmt.Sprintf("Revoked lease %s; ingress retracted.", id)
+	msg := fmt.Sprintf("Withdrew access for lease %s.", id)
 	if !message.Retracted {
-		msg = fmt.Sprintf("Revoked lease %s; scenario stays exposed (also CORE).", id)
+		msg = fmt.Sprintf("Lease %s is closed. No route was retracted.", id)
 	}
 	return cliapp.MutationReport{Result: []string{msg}}
 }
@@ -282,7 +300,7 @@ func (h *handlers) reconcileCall(_ cliapp.OperationContext) (*exposurev1.Reconci
 
 func (h *handlers) reconcileReport(_ cliapp.OperationContext, msg *exposurev1.ReconcileResponse) cliapp.MutationReport {
 	return cliapp.MutationReport{
-		Result: []string{fmt.Sprintf("Reconciled: %d core route(s) ensured, %d lease(s) reaped.", msg.CoreEnsured, msg.LeasesReaped)},
+		Result: []string{fmt.Sprintf("Completed %d lease withdrawal(s).", msg.LeasesReaped)},
 	}
 }
 
@@ -292,12 +310,14 @@ func leaseStatusFlag(v string) (exposurev1.LeaseStatus, error) {
 		return exposurev1.LeaseStatus_LEASE_STATUS_UNSPECIFIED, nil
 	case "active":
 		return exposurev1.LeaseStatus_LEASE_STATUS_ACTIVE, nil
+	case "closing":
+		return exposurev1.LeaseStatus_LEASE_STATUS_CLOSING, nil
 	case "expired":
 		return exposurev1.LeaseStatus_LEASE_STATUS_EXPIRED, nil
 	case "revoked":
 		return exposurev1.LeaseStatus_LEASE_STATUS_REVOKED, nil
 	default:
-		return exposurev1.LeaseStatus_LEASE_STATUS_UNSPECIFIED, fmt.Errorf("unknown status %q (use active, expired, or revoked)", v)
+		return exposurev1.LeaseStatus_LEASE_STATUS_UNSPECIFIED, fmt.Errorf("unknown status %q (use active, closing, expired, or revoked)", v)
 	}
 }
 
@@ -306,11 +326,13 @@ func formatLease(l *exposurev1.Lease) string {
 		return "(nil)"
 	}
 	status := strings.ToLower(strings.TrimPrefix(l.Status.String(), "LEASE_STATUS_"))
-	expires := ""
-	if l.ExpiresAt != nil {
-		expires = l.ExpiresAt.AsTime().Format("2006-01-02 15:04:05")
+	expires := "deadline unavailable"
+	if l.UntilStopped {
+		expires = "until stopped"
+	} else if l.ExpiresAt != nil {
+		expires = "expires " + l.ExpiresAt.AsTime().Format(time.RFC3339)
 	}
-	return fmt.Sprintf("%s — %s [%s, expires %s, extended %d, id=%s]",
+	return fmt.Sprintf("%s — %s [%s, %s, extended %d, id=%s]",
 		l.Scenario, l.RequestedBy, status, expires, l.ExtendedCount, l.Id)
 }
 
@@ -321,6 +343,9 @@ func formatExposure(e *exposurev1.Exposure) string {
 	state := "enabled"
 	if !e.Enabled {
 		state = "disabled"
+	}
+	if e.Lease != nil {
+		state += ", " + formatLease(e.Lease)
 	}
 	return fmt.Sprintf("%s — %s :%d [%s, %s]", e.Scenario, e.PublicUrl, e.LocalPort, e.Tier, state)
 }

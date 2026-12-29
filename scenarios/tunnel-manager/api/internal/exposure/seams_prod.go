@@ -2,100 +2,39 @@ package exposure
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net"
-	"os"
 	"time"
 
 	"tunnel-manager/internal/cmdrunner"
 	"tunnel-manager/internal/manifest"
+	"tunnel-manager/internal/scenarioroot"
 )
 
-// ScenarioFileResolver resolves contract-owned scenario files.
-type ScenarioFileResolver interface {
-	ServiceFile(scenario string) (string, error)
+// FilePortResolver translates manifest errors into broker preconditions.
+type FilePortResolver struct{ files *scenarioroot.Resolver }
+
+func NewFilePortResolver(files *scenarioroot.Resolver) *FilePortResolver {
+	return &FilePortResolver{files: files}
 }
 
-// FilePortResolver resolves a scenario's fixed UI port from its contract-owned
-// service manifest. It is the production PortResolver; tests use a fake.
-type FilePortResolver struct {
-	Files ScenarioFileResolver
-}
-
-// NewFilePortResolver constructs a resolver backed by the shared scenario
-// file resolver.
-func NewFilePortResolver(files ScenarioFileResolver) *FilePortResolver {
-	return &FilePortResolver{Files: files}
-}
-
-var _ PortResolver = (*FilePortResolver)(nil)
-
-// serviceJSON is the minimal slice of service.json this domain reads. A
-// fixed UI port lives at ports.ui.port; ranged/dynamic scenarios omit it.
-type serviceJSON struct {
-	Ports map[string]struct {
-		Port int `json:"port"`
-	} `json:"ports"`
-	Components map[string]struct {
-		Run struct {
-			Readiness struct {
-				Type string `json:"type"`
-				Path string `json:"path"`
-			} `json:"readiness"`
-		} `json:"run"`
-	} `json:"components"`
-	Lifecycle struct {
-		Health struct {
-			Endpoints map[string]string `json:"endpoints"`
-		} `json:"health"`
-	} `json:"lifecycle"`
-}
-
-func (r *FilePortResolver) loadService(scenario string) (serviceJSON, error) {
-	if r == nil || r.Files == nil {
-		return serviceJSON{}, ErrPortUnresolved{Scenario: scenario, Reason: "scenario file resolver not configured"}
-	}
-	path, err := r.Files.ServiceFile(scenario)
+func (r *FilePortResolver) UIPort(ctx context.Context, scenario string) (int, error) {
+	port, err := r.files.UIPort(ctx, scenario)
 	if err != nil {
-		return serviceJSON{}, ErrPortUnresolved{Scenario: scenario, Reason: fmt.Sprintf("resolve service.json: %v", err)}
+		return 0, ErrPortUnresolved{Scenario: scenario, Reason: err.Error()}
 	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return serviceJSON{}, ErrPortUnresolved{Scenario: scenario, Reason: fmt.Sprintf("service.json not readable: %v", err)}
-	}
-	var svc serviceJSON
-	if err := json.Unmarshal(data, &svc); err != nil {
-		return serviceJSON{}, ErrPortUnresolved{Scenario: scenario, Reason: fmt.Sprintf("service.json parse: %v", err)}
-	}
-	return svc, nil
-}
-
-func (r *FilePortResolver) UIPort(_ context.Context, scenario string) (int, error) {
-	svc, err := r.loadService(scenario)
-	if err != nil {
-		return 0, err
-	}
-	ui, ok := svc.Ports["ui"]
-	if !ok || ui.Port == 0 {
-		return 0, ErrPortUnresolved{Scenario: scenario, Reason: "no fixed UI port declared"}
-	}
-	return ui.Port, nil
+	return port, nil
 }
 
 func (r *FilePortResolver) HealthPath(_ context.Context, scenario string) (string, error) {
-	svc, err := r.loadService(scenario)
+	svc, err := r.files.Service(scenario)
 	if err != nil {
-		return "", err
+		return "", ErrPortUnresolved{Scenario: scenario, Reason: err.Error()}
 	}
-	ui, ok := svc.Components["ui"]
-	if ok && ui.Run.Readiness.Type == "http" && ui.Run.Readiness.Path != "" {
-		return ui.Run.Readiness.Path, nil
+	if svc.HealthPath == "" {
+		return manifest.DefaultHealthPath, nil
 	}
-	if path := svc.Lifecycle.Health.Endpoints["ui"]; path != "" {
-		return path, nil
-	}
-	return manifest.DefaultHealthPath, nil
+	return svc.HealthPath, nil
 }
 
 // CLIRunner ensures the declared UI port is serving. For a cold start or port
@@ -126,6 +65,9 @@ func (r *CLIRunner) EnsureRunning(ctx context.Context, scenario string) error {
 	// Lifecycle owns replacement and preserves the old origin if the build fails.
 	if _, err := r.Runner(ctx, "vrooli", "scenario", "restart", scenario); err != nil {
 		return fmt.Errorf("ensure %q running: %w", scenario, err)
+	}
+	if _, err := r.Runner(ctx, "vrooli", "scenario", "wait", scenario); err != nil {
+		return fmt.Errorf("wait for %q readiness: %w", scenario, err)
 	}
 	return nil
 }

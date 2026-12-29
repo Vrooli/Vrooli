@@ -6,12 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"tunnel-manager/internal/scenarioroot"
 	"tunnel-manager/internal/testutil/mocks"
 )
-
-type fakeScenarioFiles struct{ path string }
-
-func (f fakeScenarioFiles) ServiceFile(string) (string, error) { return f.path, nil }
 
 // fixedPorts is a tiny PortResolver returning a single scenario's UI port.
 type fixedPorts struct {
@@ -46,8 +43,8 @@ func TestEnsureRunning_UsesSafeRestartWhenNotListening(t *testing.T) {
 	if err := runner.EnsureRunning(context.Background(), "react-component-library"); err != nil {
 		t.Fatalf("EnsureRunning: %v", err)
 	}
-	if cmd.CallCount() != 1 {
-		t.Fatalf("expected one lifecycle restart, got %d calls", cmd.CallCount())
+	if cmd.CallCount() != 2 || cmd.Calls[1].Args[1] != "wait" {
+		t.Fatalf("expected one lifecycle restart and wait, got %d calls", cmd.CallCount())
 	}
 	got := cmd.Calls[0]
 	if got.Name != "vrooli" || len(got.Args) != 3 || got.Args[0] != "scenario" || got.Args[1] != "restart" || got.Args[2] != "react-component-library" {
@@ -67,17 +64,22 @@ func TestEnsureRunning_RangedScenarioFallsBackToRestart(t *testing.T) {
 	if err := runner.EnsureRunning(context.Background(), "ranged"); err != nil {
 		t.Fatalf("EnsureRunning: %v", err)
 	}
-	if cmd.CallCount() != 1 || cmd.Calls[0].Args[1] != "restart" {
-		t.Fatalf("expected one lifecycle restart for unresolved port, got %v", cmd.Calls)
+	if cmd.CallCount() != 2 || cmd.Calls[1].Args[1] != "wait" || cmd.Calls[0].Args[1] != "restart" {
+		t.Fatalf("expected one lifecycle restart and wait for unresolved port, got %v", cmd.Calls)
 	}
 }
 
 func TestFilePortResolverHealthPathUsesScenarioReadinessContract(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "service.json")
+	root := t.TempDir()
+	t.Setenv("VROOLI_SCENARIOS_ROOT", root)
+	path := filepath.Join(root, "secrets-manager", ".vrooli", "service.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(path, []byte(`{"lifecycle":{"health":{"endpoints":{"ui":"/ui-ready"}}}}`), 0o644); err != nil {
 		t.Fatalf("WriteFile() error = %v", err)
 	}
-	resolver := NewFilePortResolver(fakeScenarioFiles{path: path})
+	resolver := NewFilePortResolver(scenarioroot.New())
 	got, err := resolver.HealthPath(context.Background(), "secrets-manager")
 	if err != nil {
 		t.Fatalf("HealthPath() error = %v", err)

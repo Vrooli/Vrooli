@@ -1,20 +1,6 @@
 # Runbook — Tunnel Manager
 
-This document records operator procedures for running, diagnosing,
-recovering, and maintaining the scenario.
-
-
-Use this document to answer:
-
-- How do I start, stop, and inspect the scenario?
-- What checks should I run during an incident?
-- How do I back up or restore state?
-- Where should operational issues be recorded?
-
-> **Status:** The API, CLI, UI, and background schedulers are implemented
-> for the Tier 1 local stack. Run all lifecycle operations through
-> `make`/`vrooli scenario`; use the `tunnel-manager ...` CLI commands
-> below for operator workflows.
+Inspect a host, diagnose a broken or unsafe link, and recover service without losing the saved inventory.
 
 ## Start / Stop / Status
 
@@ -23,6 +9,7 @@ Use lifecycle-managed commands from the scenario directory:
 ```bash
 make setup
 make start
+vrooli scenario wait tunnel-manager
 make status
 make logs
 make stop
@@ -42,8 +29,8 @@ CLI verbs in [`../concepts/DOMAINS.md`](../concepts/DOMAINS.md).
 | Check tunnel status | `tunnel-manager tunnel status` | cloudflared managed-resource state, `/ready`, HA connections, degraded-mode signal. |
 | List / inspect exposure | `tunnel-manager routes list` / `tunnel-manager exposure list` | Reads the exposure manifest (SSOT) or reconciled exposure state. |
 | Expose / lease a scenario | `tunnel-manager exposure expose <scenario>` | Creates a LEASED route, ensures the scenario is running, and requests ingress. Default TTL ≈ 1 week. |
-| Extend a lease | `tunnel-manager exposure extend <lease_id>` | Pushes out `expires_at`; expired leases are auto-reaped unless the scenario is also CORE. |
-| Revoke a lease | `tunnel-manager exposure revoke <lease_id>` | Removes the LEASED route + ingress (CORE routes are never revoked this way). |
+| Extend a lease | `tunnel-manager exposure extend <lease_id>` | Sets a fresh deadline on a live lease. |
+| Revoke a lease | `tunnel-manager exposure revoke <lease_id>` | Retracts ingress and leaves the saved leased address off. |
 | Run probes | `tunnel-manager probes run` | Internal probes the local port; external probes the public URL end-to-end. |
 | Run port audit | `tunnel-manager audit run` | Verifies each exposed scenario's `service.json` fixed UI port matches the manifest; reports mismatches/missing/ranged ports. |
 | Manually trigger recovery | `tunnel-manager recovery run` | Forces a recovery cycle through `vrooli resource restart cloudflared`. Background recovery is **default-on** (opt out with `TUNNEL_MANAGER_RECOVERY_SCHEDULER_DISABLED=1`); use manual recovery when escalating an incident. |
@@ -139,6 +126,10 @@ or back up `config.yml` before the first sync. The previous file is always
 backed up to `config.yml.backup.<timestamp>` on write.
 
 ## Common Incidents
+
+### Remote access is ending
+
+Check `tunnel-manager exposure leases` and `tunnel-manager routes list`. A closing lease records unfinished work, even when the saved address is off. Assume the external link could still respond. Review provider errors and credentials, then use `tunnel-manager exposure reconcile` to retry pending withdrawals and reap expired grants. This operation covers all eligible apps. Confirm the lease reached a terminal state and check the address again from another network. Avoid creating a replacement grant while closure is unresolved.
 
 | Symptom | Checks | Fix | Escalation |
 |---|---|---|---|

@@ -22,6 +22,7 @@ import (
 	apidb "github.com/vrooli/api-core/database"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	accessH "tunnel-manager/handlers/access"
 	auditH "tunnel-manager/handlers/audit"
 	configH "tunnel-manager/handlers/config"
 	exposureH "tunnel-manager/handlers/exposure"
@@ -32,6 +33,7 @@ import (
 	tunnelH "tunnel-manager/handlers/tunnel"
 	localdb "tunnel-manager/internal/database"
 
+	accessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/access"
 	auditv1 "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/audit"
 	configv1 "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/config"
 	exposurev1 "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/exposure"
@@ -48,6 +50,7 @@ import (
 func AllEndpoints() []module.EndpointDescriptor {
 	out := make([]module.EndpointDescriptor, 0)
 	out = append(out, healthH.Endpoints...)
+	out = append(out, accessH.Endpoints...)
 	out = append(out, auditH.Endpoints...)
 	out = append(out, configH.Endpoints...)
 	out = append(out, exposureH.Endpoints...)
@@ -81,6 +84,7 @@ type ProtoFileEntry struct {
 // Connect-mounted domain module, in registration order.
 func AllProtoFiles() []ProtoFileEntry {
 	return []ProtoFileEntry{
+		{Module: "access", File: accessv1.File_tunnel_manager_v1_access_access_proto},
 		{Module: "audit", File: auditv1.File_tunnel_manager_v1_audit_audit_proto},
 		{Module: "config", File: configv1.File_tunnel_manager_v1_config_config_proto},
 		{Module: "exposure", File: exposurev1.File_tunnel_manager_v1_exposure_exposure_proto},
@@ -102,6 +106,7 @@ func AllSchemas() []apidb.SchemaProvider {
 	return []apidb.SchemaProvider{
 		apidb.SchemaProviderFunc(localdb.SystemSchema),
 		apidb.SchemaProviderFunc(healthH.Schema),
+		apidb.SchemaProviderFunc(accessH.Schema),
 		// audit owns no table (computed/reporting domain) — no schema.
 		apidb.SchemaProviderFunc(exposureH.Schema),
 		apidb.SchemaProviderFunc(probesH.Schema),

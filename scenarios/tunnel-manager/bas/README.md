@@ -1,6 +1,8 @@
 # Browser workflows
 
-Keep scenario-owned browser checks and their fixtures here.
+Each case in `cases/experience/` opens its declared route, checks the page and its bound result region, then waits for loading to end. Match the region selector in `experience/pages/` exactly. A selector list alone cannot identify a specific region to Workflow Health.
+
+The main pages require a ready inventory and activity feed. Advanced tools can legitimately have no records. Their checks reject a failed primary request and require a visible ready, empty or partial result. A cached response can skip the loading screen, so wait for loading to disappear without requiring a visible spinner first.
 
 - `cases/<operational-target>/<surface>/` mirrors operational targets (rename folders as needed).
 - `flows/` contains multi-surface user flows.

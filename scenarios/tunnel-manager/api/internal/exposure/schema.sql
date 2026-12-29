@@ -1,8 +1,7 @@
 -- Leases table — owned by internal/exposure/. One row per on-demand
 -- exposure grant: which scenario, who asked, when it expires, how many
--- times it was extended, and its lifecycle status. CORE exposure is NOT
--- recorded here — it is derived from the api-core/coreset closure at
--- reconcile time. Embedded by schema.go and applied via
+-- times it was extended, and its lifecycle status. A route that a
+-- person published for good (CORE) has no lease. Embedded by schema.go and applied via
 -- database.EnsureSchemas at boot. Times are RFC3339Nano strings matching
 -- the wire format and the time.Time round-trip in sqlite.go::scanLease.
 -- CREATE TABLE IF NOT EXISTS so re-runs are no-ops; add columns with
@@ -56,3 +55,38 @@ CREATE TABLE IF NOT EXISTS access_ownership (
   policy_id   TEXT NOT NULL DEFAULT '',
   created_at  TEXT NOT NULL DEFAULT ''
 );
+
+-- New writes only. A historical lease has no reliable timestamp for its last
+-- change. The event is committed or rolled back with the lease, including for
+-- scheduler writes. Grant records describe intent, not verified reachability.
+CREATE TABLE IF NOT EXISTS lease_activity (
+  id          INTEGER PRIMARY KEY,
+  at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  lease_id    TEXT NOT NULL,
+  scenario    TEXT NOT NULL,
+  kind        TEXT NOT NULL,
+  expires_at  TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS lease_granted
+AFTER INSERT ON leases WHEN NEW.status = 'active'
+BEGIN
+  INSERT INTO lease_activity (lease_id, scenario, kind, expires_at)
+  VALUES (NEW.id, NEW.scenario, 'granted', NEW.expires_at);
+END;
+
+CREATE TRIGGER IF NOT EXISTS lease_changed
+AFTER UPDATE OF status, expires_at ON leases
+WHEN NEW.status <> OLD.status OR (NEW.status = 'active' AND NEW.expires_at <> OLD.expires_at)
+BEGIN
+  INSERT INTO lease_activity (lease_id, scenario, kind, expires_at)
+  VALUES (NEW.id, NEW.scenario,
+          CASE WHEN NEW.status = OLD.status THEN 'deadline' ELSE NEW.status END,
+          NEW.expires_at);
+END;
+
+CREATE TRIGGER IF NOT EXISTS lease_activity_retention
+AFTER INSERT ON lease_activity
+BEGIN
+  DELETE FROM lease_activity WHERE id <= NEW.id - 1000;
+END;

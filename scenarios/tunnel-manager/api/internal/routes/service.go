@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"cmp"
 	"context"
 	"net/url"
 	"os"
@@ -64,57 +65,55 @@ func (s *service) Create(ctx context.Context, in CreateInput) (Route, error) {
 		return Route{}, ErrInvalidRoute{Field: "subdomain", Reason: "must be a valid DNS label (lowercase alphanumerics and hyphens, 1-63 chars)"}
 	}
 
-	domain := strings.TrimSpace(in.Domain)
 	r := Route{
 		Subdomain:      subdomain,
-		Domain:         domain,
-		Tier:           in.Tier,
+		Domain:         cmp.Or(strings.TrimSpace(in.Domain), strings.TrimSpace(os.Getenv("VROOLI_TUNNEL_DOMAIN"))),
+		Scenario:       strings.TrimSpace(in.Scenario),
+		Tier:           cmp.Or(in.Tier, TierLeased),
 		LeaseID:        strings.TrimSpace(in.LeaseID),
 		HealthPath:     orDefault(in.HealthPath, DefaultHealthPath),
-		Source:         in.Source,
+		Source:         cmp.Or(in.Source, SourceScenario),
 		PublicExposure: NormalizePublicExposure(in.PublicExposure),
-		Enabled:        true,
+		Enabled:        in.Enabled == nil || *in.Enabled,
 	}
-	if r.Source == "" {
-		r.Source = SourceScenario
+	if err := setDestination(&r, in); err != nil {
+		return Route{}, err
 	}
-
-	if r.Source == SourceExternal {
-		// External routes point at an arbitrary local target and skip the
-		// scenario/fixed-UI-port rule scenario routes enforce.
-		target := strings.TrimSpace(in.ServiceTarget)
-		if !validServiceTarget(target) {
-			return Route{}, ErrInvalidRoute{Field: "service_target", Reason: "must be an absolute http(s) URL (e.g. http://127.0.0.1:9000)"}
-		}
-		r.ServiceTarget = target
-		// scenario is an optional free-form label for external routes.
-		r.Scenario = strings.TrimSpace(in.Scenario)
-	} else {
-		scenario := strings.TrimSpace(in.Scenario)
-		if scenario == "" {
-			return Route{}, ErrInvalidRoute{Field: "scenario", Reason: "required"}
-		}
-		if in.LocalPort < 1 || in.LocalPort > 65535 {
-			return Route{}, ErrInvalidRoute{Field: "local_port", Reason: "must be between 1 and 65535"}
-		}
-		r.Scenario = scenario
-		r.LocalPort = in.LocalPort
-	}
-	if domain == "" {
-		domain = strings.TrimSpace(os.Getenv("VROOLI_TUNNEL_DOMAIN"))
-	}
-	if domain == "" {
+	if r.Domain == "" {
 		return Route{}, ErrInvalidRoute{Field: "domain", Reason: "required (set the route domain or VROOLI_TUNNEL_DOMAIN)"}
 	}
-	r.Domain = domain
-
-	if r.Tier == "" {
-		r.Tier = TierLeased
-	}
-	if in.Enabled != nil {
-		r.Enabled = *in.Enabled
-	}
 	return s.repo.Create(ctx, r)
+}
+
+// A saved scenario can defer port assignment until the broker starts access.
+// External apps use an explicit URL and need no scenario port.
+func setDestination(r *Route, in CreateInput) error {
+	if r.Source == SourceExternal {
+		r.ServiceTarget = strings.TrimSpace(in.ServiceTarget)
+		return validateTarget(r.ServiceTarget)
+	}
+	if r.Scenario == "" {
+		return ErrInvalidRoute{Field: "scenario", Reason: "required"}
+	}
+	if in.LocalPort == 0 && !r.Enabled {
+		return nil
+	}
+	r.LocalPort = in.LocalPort
+	return validatePort(r.LocalPort)
+}
+
+func validatePort(port int) error {
+	if port < 1 || port > 65535 {
+		return ErrInvalidRoute{Field: "local_port", Reason: "must be between 1 and 65535"}
+	}
+	return nil
+}
+
+func validateTarget(target string) error {
+	if !validServiceTarget(target) {
+		return ErrInvalidRoute{Field: "service_target", Reason: "must be an absolute http(s) URL (e.g. http://127.0.0.1:9000)"}
+	}
+	return nil
 }
 
 func (s *service) Get(ctx context.Context, id string) (Route, error) {
@@ -135,49 +134,92 @@ func (s *service) Update(ctx context.Context, id string, in UpdateInput) (Route,
 		return Route{}, err
 	}
 
-	if v := strings.TrimSpace(in.Subdomain); v != "" {
-		if !dnsLabel.MatchString(v) {
-			return Route{}, ErrInvalidRoute{Field: "subdomain", Reason: "must be a valid DNS label"}
-		}
-		existing.Subdomain = v
+	if in.ExpectedUpdatedAt != nil && !existing.UpdatedAt.Equal(*in.ExpectedUpdatedAt) {
+		return Route{}, ErrInvalidRoute{Field: "expected_updated_at", Reason: "address changed since review"}
 	}
-	if v := strings.TrimSpace(in.Scenario); v != "" {
-		existing.Scenario = v
+	if err := applyOwnership(&existing, in); err != nil {
+		return Route{}, err
 	}
-	if v := strings.TrimSpace(in.Domain); v != "" {
-		existing.Domain = v
+	if err := applyAddress(&existing, in); err != nil {
+		return Route{}, err
 	}
-	if in.LocalPort != 0 {
-		if in.LocalPort < 1 || in.LocalPort > 65535 {
-			return Route{}, ErrInvalidRoute{Field: "local_port", Reason: "must be between 1 and 65535"}
-		}
-		existing.LocalPort = in.LocalPort
-	}
-	if in.Tier != "" {
-		existing.Tier = in.Tier
-	}
-	if v := strings.TrimSpace(in.HealthPath); v != "" {
-		existing.HealthPath = v
-	}
-	if in.Source != "" {
-		existing.Source = in.Source
-	}
-	if v := strings.TrimSpace(in.ServiceTarget); v != "" {
-		if !validServiceTarget(v) {
-			return Route{}, ErrInvalidRoute{Field: "service_target", Reason: "must be an absolute http(s) URL (e.g. http://127.0.0.1:9000)"}
-		}
-		existing.ServiceTarget = v
-	}
-	if existing.Source == SourceExternal && !validServiceTarget(existing.ServiceTarget) {
-		return Route{}, ErrInvalidRoute{Field: "service_target", Reason: "external routes require an absolute http(s) URL target"}
-	}
-	if in.PublicExposure != "" {
-		existing.PublicExposure = NormalizePublicExposure(in.PublicExposure)
-	}
-	if in.Enabled != nil {
-		existing.Enabled = *in.Enabled
+	if err := applyDestination(&existing, in); err != nil {
+		return Route{}, err
 	}
 	return s.repo.Update(ctx, existing)
+}
+
+// Only the broker supplies LeaseID. An empty ID releases the address after
+// withdrawal, while a different nonempty ID must never replace its owner.
+func applyOwnership(r *Route, in UpdateInput) error {
+	if in.LeaseID != nil {
+		next := *in.LeaseID
+		if r.LeaseID != "" && next != "" && next != r.LeaseID {
+			return ErrInvalidRoute{Field: "lease_id", Reason: "another grant owns this address"}
+		}
+		r.LeaseID = next
+		return nil
+	}
+	if needsOwnerProof(*r, in) {
+		return ErrInvalidRoute{Field: "enabled", Reason: "verify the local app owner through Expose before sharing this address"}
+	}
+	if r.LeaseID != "" {
+		return ErrInvalidRoute{Field: "lease_id", Reason: "stop remote access before changing the address"}
+	}
+	return nil
+}
+
+func needsOwnerProof(r Route, in UpdateInput) bool {
+	if r.Source != SourceExternal && in.Source != SourceExternal {
+		return false
+	}
+	enable := in.Enabled != nil && *in.Enabled
+	retarget := r.Enabled && in.ServiceTarget != "" && in.ServiceTarget != r.ServiceTarget
+	return enable || retarget
+}
+
+func applyAddress(r *Route, in UpdateInput) error {
+	if v := strings.TrimSpace(in.Subdomain); v != "" {
+		if !dnsLabel.MatchString(v) {
+			return ErrInvalidRoute{Field: "subdomain", Reason: "must be a valid DNS label"}
+		}
+		r.Subdomain = v
+	}
+	r.Scenario = cmp.Or(strings.TrimSpace(in.Scenario), r.Scenario)
+	r.Domain = cmp.Or(strings.TrimSpace(in.Domain), r.Domain)
+	r.HealthPath = cmp.Or(strings.TrimSpace(in.HealthPath), r.HealthPath)
+	r.Tier = cmp.Or(in.Tier, r.Tier)
+	if in.PublicExposure != "" {
+		r.PublicExposure = NormalizePublicExposure(in.PublicExposure)
+	}
+	if in.Enabled != nil {
+		r.Enabled = *in.Enabled
+	}
+	return nil
+}
+
+func applyDestination(r *Route, in UpdateInput) error {
+	if in.LocalPort != 0 {
+		if err := validatePort(in.LocalPort); err != nil {
+			return err
+		}
+		r.LocalPort = in.LocalPort
+	}
+	r.Source = cmp.Or(in.Source, r.Source)
+	if v := strings.TrimSpace(in.ServiceTarget); v != "" {
+		if err := validateTarget(v); err != nil {
+			return err
+		}
+		r.ServiceTarget = v
+	}
+	if r.Source == SourceExternal {
+		if !validServiceTarget(r.ServiceTarget) {
+			return ErrInvalidRoute{Field: "service_target", Reason: "external routes require an absolute http(s) URL target"}
+		}
+	} else if r.Enabled && r.LocalPort == 0 {
+		return ErrInvalidRoute{Field: "local_port", Reason: "resolve a port before publishing"}
+	}
+	return nil
 }
 
 // validServiceTarget reports whether target is an absolute http(s) URL with a

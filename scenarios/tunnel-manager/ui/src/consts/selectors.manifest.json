@@ -349,6 +349,66 @@
       "testId": "access-app-id",
       "selector": "[data-testid=\"access-app-id\"]"
     },
+    "signIn.panel": {
+      "testId": "sign-in-panel",
+      "selector": "[data-testid=\"sign-in-panel\"]"
+    },
+    "signIn.checkButton": {
+      "testId": "sign-in-check-button",
+      "selector": "[data-testid=\"sign-in-check-button\"]"
+    },
+    "signIn.error": {
+      "testId": "sign-in-error",
+      "selector": "[data-testid=\"sign-in-error\"]"
+    },
+    "signIn.address": {
+      "testId": "sign-in-address",
+      "selector": "[data-testid=\"sign-in-address\"]"
+    },
+    "signIn.state": {
+      "testId": "sign-in-state",
+      "selector": "[data-testid=\"sign-in-state\"]"
+    },
+    "signIn.steps": {
+      "testId": "sign-in-steps",
+      "selector": "[data-testid=\"sign-in-steps\"]"
+    },
+    "signIn.planButton": {
+      "testId": "sign-in-plan-button",
+      "selector": "[data-testid=\"sign-in-plan-button\"]"
+    },
+    "signIn.repairButton": {
+      "testId": "sign-in-repair-button",
+      "selector": "[data-testid=\"sign-in-repair-button\"]"
+    },
+    "signIn.declareButton": {
+      "testId": "sign-in-declare-button",
+      "selector": "[data-testid=\"sign-in-declare-button\"]"
+    },
+    "signIn.declareSubmit": {
+      "testId": "sign-in-declare-submit",
+      "selector": "[data-testid=\"sign-in-declare-submit\"]"
+    },
+    "signIn.undeclareButton": {
+      "testId": "sign-in-undeclare-button",
+      "selector": "[data-testid=\"sign-in-undeclare-button\"]"
+    },
+    "signIn.reasonInput": {
+      "testId": "sign-in-reason-input",
+      "selector": "[data-testid=\"sign-in-reason-input\"]"
+    },
+    "signIn.fine": {
+      "testId": "sign-in-fine",
+      "selector": "[data-testid=\"sign-in-fine\"]"
+    },
+    "signIn.saved": {
+      "testId": "sign-in-saved",
+      "selector": "[data-testid=\"sign-in-saved\"]"
+    },
+    "signIn.restoreButton": {
+      "testId": "sign-in-restore-button",
+      "selector": "[data-testid=\"sign-in-restore-button\"]"
+    },
     "exposure.panel": {
       "testId": "exposure-panel",
       "selector": "[data-testid=\"exposure-panel\"]"
@@ -725,6 +785,26 @@
       "testId": "page-overview",
       "selector": "[data-testid=\"page-overview\"]"
     },
+    "pages.apps": {
+      "testId": "page-apps",
+      "selector": "[data-testid=\"page-apps\"]"
+    },
+    "pages.devices": {
+      "testId": "page-devices",
+      "selector": "[data-testid=\"page-devices\"]"
+    },
+    "pages.activity": {
+      "testId": "page-activity",
+      "selector": "[data-testid=\"page-activity\"]"
+    },
+    "pages.connections": {
+      "testId": "page-connections",
+      "selector": "[data-testid=\"page-connections\"]"
+    },
+    "pages.diagnostics": {
+      "testId": "page-diagnostics",
+      "selector": "[data-testid=\"page-diagnostics\"]"
+    },
     "pages.exposure": {
       "testId": "page-exposure",
       "selector": "[data-testid=\"page-exposure\"]"
@@ -1030,7 +1110,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "f32319b4f20977779fe5bca6416d524a062d3247d963df70661fc945c716c2ad",
-    "ui/src/consts/selectors.ts": "6853fc1f76a61fd1be7bf78682d3e8b17978cb3c5b990b02223627b91b515bec",
+    "ui/src/consts/selectors.ts": "f84ca8e93362f4fb67319dbe551486f02e92ef552fb9b429f999a38307dcb8dd",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

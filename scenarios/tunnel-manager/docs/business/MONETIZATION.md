@@ -1,17 +1,6 @@
 # Monetization — Tunnel Manager
 
-This document records how the scenario could create revenue or support
-a monetizable Vrooli capability. Keep it honest: `not-applicable` is
-better than inventing a commercial story.
-
-
-Use this document to answer:
-
-- Is this scenario a direct product, internal capability, SKU component,
-  add-on, or service accelerator?
-- Who would pay for it, and why?
-- What packaging or pricing hypothesis exists?
-- What validation signal would justify more investment?
+Assess the contribution of remote access to the wider Vrooli offering.
 
 ## Role In Vrooli
 

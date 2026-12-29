@@ -14,44 +14,7 @@ both when adding or renaming a slot.
 
 ## Tunnel Manager UI surfaces
 
-> The experience contract is now authored under `experience/`, but all pages
-> are intentionally `draft` until the visual implementation reconciles. The
-> target is the Exposure Command Center: a meaningful Exposure Constellation
-> on Overview, a guided bounded exposure flow, explicit duration and
-> authentication scope, and a visible `/public/*` boundary. See
-> [`../concepts/UX-DIRECTION.md`](../concepts/UX-DIRECTION.md).
-
-| Surface | Feature folder | Shows |
-|---|---|---|
-| **Overview** | `ui/src/features/overview/` | Exposure Constellation, setup readiness, route counts, actionable findings, and the dominant expose action. |
-| **Exposure** | `ui/src/features/exposure/` | Searchable route inventory and guided choose/configure/confirm lease workflow with duration, policy boundary, and verification. |
-| **Recovery & Events** | `ui/src/features/recovery/` | Auto-recovery state, breaker/backoff risk, next operator action, guarded manual recover/force action, and recovery event details. |
-| **Metrics** | `ui/src/features/metrics/` | Local→ingress→public route journey diagnostics, cloudflared metrics, probe history, classifications, and scrape/probe actions. |
-| **Audit** | `ui/src/features/audit/` | Governance: port compliance, status filters, ownership context, and remediation hints. |
-| **Drift** | `ui/src/features/drift/`, `ui/src/features/routes/` | Live ingress versus manifest comparison and explicit adoption, ignore, or prune actions. |
-| **Settings / Setup** | `ui/src/pages/SettingsPage.tsx`, `ui/src/api/config.ts` | Local/remote mode, Cloudflare credential readiness, final config policy guidance, write-only Cloudflare credential save/clear through the Vrooli credential authority, field source status, missing fields, local config path, sync dry-run, sync apply, theme, and locale. |
-
-The scaffold `health` feature lives at `ui/src/features/health/`.
-
-### Durable seams (preserve across UI rewrites)
-
-The visual layout is replaceable, but these seams are binding and must
-survive any redesign:
-
-- **i18n** — `SUPPORTED_LOCALES`, `useTranslation`, `setLocale`; strings
-  in `ui/src/i18n/locales/<locale>.json` (`i18n-strings` slot).
-- **Accessibility** — `role`, `aria-*`, and `data-testid` selectors;
-  WCAG AA contrast (operators need quick, color-coded glances).
-- **Design tokens** — vrooli-default tokens (`bg-app-background`,
-  `rounded-panel`, etc.) for light/dark; status semantics
-  green/yellow/red.
-- **Feature-folder pattern** — one folder per domain under
-  `ui/src/features/<domain>/`, following the proto → API → CLI → UI
-  vertical slice.
-- **Experience contract** — `experience/index.json` is the route and journey
-  registry; page specs remain draft until the implementation and evidence are
-  ready. Do not add machine claims or fake bindings for the future visual
-  before it exists.
+The [experience index](../../experience/index.json) owns page and journey identities. [UI architecture](../concepts/UI-ARCHITECTURE.md) maps the app model, operations and local preferences to source files. The slot registry below describes where reusable components are installed.
 
 ## Slots (v1)
 

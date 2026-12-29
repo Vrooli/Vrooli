@@ -53,7 +53,7 @@ export function AccessPanel() {
   return (
     <section data-testid={selectors.access.panel} className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 rounded-panel border border-app-border bg-app-surface p-4">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-1">
             <p className="text-xs font-semibold uppercase text-app-muted-foreground">
               {t(strings.access.heading)}

@@ -1,3 +1,4 @@
+import en from "../i18n/locales/en.json";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -17,6 +18,8 @@ vi.mock("../api/config", async (importOriginal) => {
   return { ...actual, ...makeConfigMocks() };
 });
 
+import { routes } from "../app/routeConfig";
+import { useRoutes } from "react-router-dom";
 import { SettingsPage } from "./SettingsPage";
 import { selectors } from "../consts/selectors";
 import { setLocale } from "../i18n";
@@ -127,6 +130,10 @@ describe("SettingsPage", () => {
       });
     });
     expect(screen.getByTestId(selectors.settingsPage.apiTokenInput)).toHaveValue("");
+    expect(await screen.findByText(en.config.credentialSaved)).toBeVisible();
+    await user.click(screen.getByTestId(selectors.settingsPage.credentialsClearButton));
+    expect(await screen.findByText(en.config.credentialCleared)).toBeVisible();
+    expect(screen.queryByText(en.config.credentialSaved)).not.toBeInTheDocument();
   });
 
   it("verifies remote capabilities and renders per-check scope remediation", async () => {
@@ -204,21 +211,26 @@ describe("SettingsPage", () => {
   });
 });
 
-it("keeps the requested app in phone setup without enabling access", async () => {
+function PhoneSetupRoute() {
+  return useRoutes(routes);
+}
+
+it.each(["/settings", "/admin/settings"])("keeps the requested app in phone setup at %s without enabling access", async (path) => {
   await setLocale("en");
   const { exposureClient } = await import("../api/exposure");
   const status = vi.spyOn(exposureClient,"isExposed").mockResolvedValue({exposed:false,publicUrl:""} as never);
   const grant = vi.spyOn(exposureClient,"expose");
   try {
-    renderWithProviders(<SettingsPage />, { initialEntries: ["/settings?phone=web-console"] });
+    renderWithProviders(<PhoneSetupRoute />, { initialEntries: [path + "?phone=web-console"] });
     expect(await screen.findByRole("heading", {name:"Connect web-console to your phone"})).toBeVisible();
-    await userEvent.click(await screen.findByText("Check address again"));
+    await userEvent.click(await screen.findByText(en.overview.quickSetup.recheck));
     expect(screen.getByTestId(selectors.settingsPage.credentialsForm)).toBeVisible();
     expect(screen.queryByTestId(selectors.settingsPage.currentMode)).toBeNull();
-    expect(screen.getByRole("link", { name: "Connection settings" })).toHaveAttribute("href", "/settings");
+    expect(screen.getByRole("link", { name: "Connection settings" })).toHaveAttribute("href", "/admin/settings");
     expect(status).toHaveBeenCalledWith({scenario:"web-console"},expect.anything());
     expect(grant).not.toHaveBeenCalled();
   } finally {
+    cleanup();
     status.mockRestore();
     grant.mockRestore();
     cleanup();

@@ -9,11 +9,10 @@ import (
 	"tunnel-manager/internal/scheduler"
 )
 
-const DefaultReconcileInterval = 5 * time.Minute
+const DefaultReconcileInterval = 5 * time.Second
 
 // Scheduler runs the exposure broker's idempotent reconcile loop. One
-// reconcile runs at boot, then each tick re-ensures CORE routes and reaps
-// expired leases.
+// reconcile runs at boot, then each tick ends expired leases.
 type Scheduler struct {
 	service Service
 	runner  *scheduler.Runner
@@ -46,14 +45,14 @@ func (s *Scheduler) Run(ctx context.Context) {
 }
 
 func (s *Scheduler) reconcile(ctx context.Context, trigger string) {
-	coreEnsured, leasesReaped, err := s.service.Reconcile(ctx)
+	leasesReaped, err := s.service.Reconcile(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
 			s.runner.Logger.Printf("[tunnel-manager] exposure reconcile %s failed (will retry): %v", trigger, err)
 		}
 		return
 	}
-	if coreEnsured > 0 || leasesReaped > 0 {
-		s.runner.Logger.Printf("[tunnel-manager] exposure reconcile %s applied core_ensured=%d leases_reaped=%d", trigger, coreEnsured, leasesReaped)
+	if leasesReaped > 0 {
+		s.runner.Logger.Printf("[tunnel-manager] exposure reconcile %s ended leases_reaped=%d", trigger, leasesReaped)
 	}
 }

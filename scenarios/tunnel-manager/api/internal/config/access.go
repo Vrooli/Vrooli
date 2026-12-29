@@ -10,8 +10,10 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 
+	"tunnel-manager/internal/access"
 	"tunnel-manager/internal/httpc"
 )
 
@@ -24,15 +26,15 @@ import (
 //
 // It is additive, idempotent, and ownership-guarded, mirroring cfDNSClient:
 // EnsurePublicBypass looks up an existing TM-owned app first and never modifies
-// an app it did not create; RemovePublicBypass deletes only an app whose domain
-// is exactly <host>/public AND whose name carries the TM marker. The service
-// gates removal further through the access ledger.
+// an app it did not create; RemovePublicBypass deletes only an app that covers
+// <host>/public AND whose name carries the TM marker. The service gates removal
+// further through the access ledger.
 //
-// HARD WRITE SCOPE CEILING: the only path it ever scopes an app to is /public,
-// and the only decision it ever writes is bypass. Both are asserted in code
-// (assertPublicBypassDomain / assertBypassDecision) and unit-tested. Read-only
-// primary-app metadata discovery is exposed through AccessMetadataReader; it
-// does not add any Access mutation capability.
+// What this client can open is limited in code: the only path it scopes an app
+// to is /public, and the only decision it writes is bypass
+// (assertPublicBypassDomain / assertBypassDecision). Closing is another
+// matter and lives in internal/access: that domain removes applications that
+// let everyone in and puts saved ones back, and never writes a rule of its own.
 type cfAccessClient struct {
 	doer      httpc.Doer
 	apiToken  string
@@ -233,37 +235,39 @@ func (c *cfAccessClient) LookupPublicBypass(ctx context.Context, host string) (A
 	if err != nil {
 		return AccessApp{}, false, err
 	}
-	// List apps and match on the exact <host>/public domain AND the TM name
-	// marker, so a foreign Access app for the same host/path (operator-created)
-	// is never mistaken for ours.
-	body, err := c.do(ctx, http.MethodGet, c.appsURL()+"?per_page=1000", nil)
+	// Match on the exact <host>/public address AND the TM name marker, so a
+	// foreign Access app for the same host/path (operator-created) is never
+	// mistaken for ours.
+	apps, err := c.applications(ctx)
 	if err != nil {
-		return AccessApp{}, false, fmt.Errorf("access: list apps: %w", err)
+		return AccessApp{}, false, err
 	}
-	var env struct {
-		Success bool `json:"success"`
-		Result  []struct {
-			ID       string `json:"id"`
-			Name     string `json:"name"`
-			Domain   string `json:"domain"`
-			Policies []struct {
-				ID string `json:"id"`
-			} `json:"policies"`
-		} `json:"result"`
-	}
-	if err := json.Unmarshal(body, &env); err != nil {
-		return AccessApp{}, false, fmt.Errorf("access: parse apps: %w", err)
-	}
-	for _, a := range env.Result {
-		if strings.EqualFold(strings.TrimSpace(a.Domain), domain) && strings.Contains(a.Name, accessAppMarker) {
-			app := AccessApp{AppID: a.ID, Domain: a.Domain}
-			if len(a.Policies) > 0 {
-				app.PolicyID = a.Policies[0].ID
+	for _, a := range apps {
+		covers := slices.ContainsFunc(a.Addresses, func(address string) bool { return strings.EqualFold(address, domain) })
+		if covers && strings.Contains(a.Name, accessAppMarker) {
+			app := AccessApp{AppID: a.ID, Domain: domain}
+			var policies struct {
+				Policies []struct {
+					ID string `json:"id"`
+				} `json:"policies"`
+			}
+			if json.Unmarshal(a.Raw, &policies) == nil && len(policies.Policies) > 0 {
+				app.PolicyID = policies.Policies[0].ID
 			}
 			return app, true, nil
 		}
 	}
 	return AccessApp{}, false, nil
+}
+
+// applications lists every Access application of the account, all pages of it.
+func (c *cfAccessClient) applications(ctx context.Context) ([]access.Application, error) {
+	return access.Applications(ctx, access.CloudflareOptions{
+		Doer: c.doer, BaseURL: c.baseURL,
+		Credentials: func(context.Context) (access.Credentials, error) {
+			return access.Credentials{Token: c.apiToken, AccountID: c.accountID}, nil
+		},
+	})
 }
 
 // ResolveRuntimeBinding discovers the exact primary Access application for a
@@ -276,47 +280,54 @@ func (c *cfAccessClient) ResolveRuntimeBinding(ctx context.Context, host string)
 		return AccessRuntimeBinding{}, fmt.Errorf("access: host %q must be a bare hostname with no path", host)
 	}
 
-	body, err := c.do(ctx, http.MethodGet, c.appsURL()+"?per_page=1000", nil)
+	apps, err := c.applications(ctx)
 	if err != nil {
-		return AccessRuntimeBinding{}, fmt.Errorf("access: list primary apps: %w", err)
+		return AccessRuntimeBinding{}, err
 	}
-	var apps struct {
-		Result []struct {
-			Domain   string `json:"domain"`
-			Audience string `json:"aud"`
-		} `json:"result"`
+	audience, err := primaryAudience(apps, host)
+	if err != nil {
+		return AccessRuntimeBinding{}, err
 	}
-	if err := json.Unmarshal(body, &apps); err != nil {
-		return AccessRuntimeBinding{}, fmt.Errorf("access: parse primary apps: %w", err)
+	teamDomain, err := c.teamOrigin(ctx)
+	if err != nil {
+		return AccessRuntimeBinding{}, err
 	}
-	var audience string
-	bestRank := 0
-	matches := 0
-	for _, app := range apps.Result {
-		rank := accessPrimaryDomainRank(app.Domain, host)
+	return AccessRuntimeBinding{
+		TeamDomain:  teamDomain,
+		Audience:    audience,
+		RecoveryURL: teamDomain,
+	}, nil
+}
+
+func primaryAudience(apps []access.Application, host string) (string, error) {
+	var selected access.Application
+	bestRank, matches := 0, 0
+	for _, app := range apps {
+		rank := access.Precedence(app, host)
 		if rank == 0 || rank < bestRank {
 			continue
 		}
 		if rank > bestRank {
-			bestRank = rank
-			matches = 0
-			audience = ""
+			bestRank, matches, selected = rank, 0, app
 		}
 		matches++
-		if strings.TrimSpace(app.Audience) != "" {
-			audience = strings.TrimSpace(app.Audience)
-		}
 	}
 	if matches == 0 {
-		return AccessRuntimeBinding{}, fmt.Errorf("access: no primary application found for %q", host)
+		return "", fmt.Errorf("access: no primary application found for %q", host)
 	}
 	if matches > 1 {
-		return AccessRuntimeBinding{}, fmt.Errorf("access: multiple primary applications found for %q", host)
+		return "", fmt.Errorf("access: multiple primary applications found for %q", host)
 	}
-	if audience == "" {
-		return AccessRuntimeBinding{}, fmt.Errorf("access: primary application for %q has no audience tag", host)
+	var tag struct {
+		Audience string `json:"aud"`
 	}
+	if json.Unmarshal(selected.Raw, &tag) != nil || strings.TrimSpace(tag.Audience) == "" {
+		return "", fmt.Errorf("access: primary application for %q has no audience tag", host)
+	}
+	return strings.TrimSpace(tag.Audience), nil
+}
 
+func (c *cfAccessClient) teamOrigin(ctx context.Context) (string, error) {
 	teamDomain := ""
 	orgBody, orgErr := c.do(ctx, http.MethodGet, fmt.Sprintf("%s/accounts/%s/access/organizations", c.baseURL, url.PathEscape(c.accountID)), nil)
 	if orgErr == nil {
@@ -326,66 +337,28 @@ func (c *cfAccessClient) ResolveRuntimeBinding(ctx context.Context, host string)
 			} `json:"result"`
 		}
 		if err := json.Unmarshal(orgBody, &org); err != nil {
-			return AccessRuntimeBinding{}, fmt.Errorf("access: parse organization: %w", err)
+			return "", fmt.Errorf("access: parse organization: %w", err)
 		}
-		teamDomain = normalizeAccessAuthDomain(org.Result.AuthDomain)
+		teamDomain = access.NormalizeTeamOrigin(org.Result.AuthDomain)
 	}
 	// Some least-privilege Access tokens can read applications but not the
 	// organization endpoint. In that case the owner may set the one-time,
 	// non-secret team origin on tunnel-manager itself. It is intentionally read
 	// from this central process environment, never from each scenario.
 	if teamDomain == "" {
-		teamDomain = normalizeAccessAuthDomain(os.Getenv("VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN"))
+		teamDomain = access.NormalizeTeamOrigin(os.Getenv("VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN"))
 	}
 	if teamDomain == "" {
 		if orgErr != nil {
 			var providerErr cloudflareAccessHTTPError
 			if errors.As(orgErr, &providerErr) && (providerErr.status == http.StatusUnauthorized || providerErr.status == http.StatusForbidden) {
-				return AccessRuntimeBinding{}, ErrRemoteUnavailable{Reason: fmt.Sprintf("Cloudflare Access organization metadata was rejected (HTTP %d); grant the tunnel-manager credential read access or configure VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN once on tunnel-manager", providerErr.status)}
+				return "", ErrRemoteUnavailable{Reason: fmt.Sprintf("Cloudflare Access organization metadata was rejected (HTTP %d); grant the tunnel-manager credential read access or configure VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN once on tunnel-manager", providerErr.status)}
 			}
-			return AccessRuntimeBinding{}, ErrRemoteUnavailable{Reason: "Cloudflare Access organization metadata is unavailable; configure VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN once on tunnel-manager or grant organization read access"}
+			return "", ErrRemoteUnavailable{Reason: "Cloudflare Access organization metadata is unavailable; configure VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN once on tunnel-manager or grant organization read access"}
 		}
-		return AccessRuntimeBinding{}, fmt.Errorf("access: organization has no authentication domain")
+		return "", fmt.Errorf("access: organization has no authentication domain")
 	}
-	return AccessRuntimeBinding{
-		TeamDomain:  teamDomain,
-		Audience:    audience,
-		RecoveryURL: teamDomain,
-	}, nil
-}
-
-// accessPrimaryDomainRank accepts the Access application shapes that can
-// protect a hostname while excluding path-specific exceptions such as
-// <host>/public. Exact host coverage wins over host/* and wildcard coverage;
-// equal-specificity matches are rejected by ResolveRuntimeBinding.
-func accessPrimaryDomainRank(rawDomain, host string) int {
-	domain := strings.TrimSpace(strings.ToLower(rawDomain))
-	host = strings.TrimSpace(strings.ToLower(host))
-	switch {
-	case domain == host:
-		return 3
-	case domain == host+"/*":
-		return 2
-	case strings.HasPrefix(domain, "*.") && strings.HasSuffix(host, strings.TrimPrefix(domain, "*")):
-		return 1
-	default:
-		return 0
-	}
-}
-
-func normalizeAccessAuthDomain(raw string) string {
-	value := strings.TrimSpace(strings.TrimRight(raw, "/"))
-	if value == "" {
-		return ""
-	}
-	if !strings.Contains(value, "://") {
-		value = "https://" + value
-	}
-	parsed, err := url.Parse(value)
-	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || (parsed.Path != "" && parsed.Path != "/") || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return ""
-	}
-	return "https://" + strings.ToLower(parsed.Host)
+	return teamDomain, nil
 }
 
 // parseAccessApp extracts the app id + first policy id from a create response.

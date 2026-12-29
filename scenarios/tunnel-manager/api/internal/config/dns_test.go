@@ -256,14 +256,19 @@ func TestEnsureSPFRecordRefusesLookupBudgetOverflow(t *testing.T) {
 	doer.AddResponse(200, []byte(`{"success":true,"result":[{"id":"zone1"}]}`))
 	doer.AddResponse(200, []byte(`{"success":true,"result":[{"id":"spf1","content":"v=spf1 include:one.example.invalid include:two.example.invalid include:three.example.invalid include:four.example.invalid include:five.example.invalid include:six.example.invalid include:seven.example.invalid include:eight.example.invalid include:nine.example.invalid include:ten.example.invalid -all","type":"TXT"}]}`))
 	for i := 0; i < 11; i++ {
-		doer.AddResponse(200, []byte(`{"success":true,"result":[]}`))
+		doer.AddResponse(200, []byte(`{"success":true,"result":[{"id":"child","content":"v=spf1 -all","type":"TXT"}]}`))
 	}
 	c := newTestDNSClient(doer)
 	_, merged, err := c.EnsureSPFRecord(context.Background(), "mailgun", "example.invalid", "include:eleven.example.invalid", 300, true)
 	if err == nil || !strings.Contains(err.Error(), "exceeds 10") {
 		t.Fatalf("expected lookup budget refusal, merged=%q err=%v", merged, err)
 	}
-	if doer.Calls.Load() != 14 {
+	for _, req := range doer.Requests {
+		if req.Method != http.MethodGet {
+			t.Fatalf("unexpected write during SPF check: %s", req.Method)
+		}
+	}
+	if doer.Calls.Load() != 13 {
 		t.Fatalf("dry-run refusal should not write, calls=%d", doer.Calls.Load())
 	}
 }

@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"tunnel-manager/handlers"
 	internalaudit "tunnel-manager/internal/audit"
 
 	auditv1 "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/audit"
@@ -13,8 +14,8 @@ func domainToProto(r internalaudit.PortAuditResult) *auditv1.PortAuditResult {
 	return &auditv1.PortAuditResult{
 		Subdomain:    r.Subdomain,
 		Scenario:     r.Scenario,
-		ExpectedPort: int32(r.ExpectedPort),
-		ActualPort:   int32(r.ActualPort),
+		ExpectedPort: handlers.Int32(r.ExpectedPort),
+		ActualPort:   handlers.Int32(r.ActualPort),
 		Status:       statusToProto(r.Status),
 		Detail:       r.Detail,
 	}

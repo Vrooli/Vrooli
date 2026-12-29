@@ -1,6 +1,7 @@
 package recovery
 
 import (
+	"tunnel-manager/handlers"
 	"tunnel-manager/handlers/prototime"
 	"tunnel-manager/internal/recovery"
 
@@ -13,9 +14,9 @@ import (
 func stateToProto(s recovery.RecoveryState) *recoveryv1.RecoveryState {
 	return &recoveryv1.RecoveryState{
 		Status:           statusToProto(s.Status),
-		ConsecFailures:   int32(s.ConsecFailures),
-		BackoffLevel:     int32(s.BackoffLevel),
-		FailedRecoveries: int32(s.FailedRecovery),
+		ConsecFailures:   handlers.Int32(s.ConsecFailures),
+		BackoffLevel:     handlers.Int32(s.BackoffLevel),
+		FailedRecoveries: handlers.Int32(s.FailedRecovery),
 		CircuitOpen:      s.CircuitIsOpen(),
 		LastCheck:        prototime.OptionalTimestamp(s.LastCheck),
 		LastRecovery:     prototime.OptionalTimestamp(s.LastRecovery),
@@ -33,7 +34,7 @@ func eventToProto(e recovery.RecoveryEvent) *recoveryv1.RecoveryEvent {
 		Action:    e.Action,
 		Outcome:   outcomeToProto(e.Outcome),
 		Details:   e.Details,
-		Attempt:   int32(e.Attempt),
+		Attempt:   handlers.Int32(e.Attempt),
 		CreatedAt: prototime.OptionalTimestamp(e.CreatedAt),
 	}
 }

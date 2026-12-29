@@ -1,3 +1,4 @@
+import { modeLabelKey, readinessTone } from "../settings/readiness";
 import { DomainSteps, PhoneHandoff } from "./PhoneHandoff";
 import { Stack } from "@vrooli/react-component-library/Stack/1";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -51,6 +52,8 @@ function tunnelTone(status: string): BadgeTone {
 
 function tunnelStatusLabel(status: string) {
   switch (status) {
+    case "off":
+      return strings.remote.off;
     case "healthy":
       return strings.overview.tunnelStatus.healthy;
     case "degraded":
@@ -60,18 +63,6 @@ function tunnelStatusLabel(status: string) {
     default:
       return strings.overview.tunnelStatus.unknown;
   }
-}
-
-function modeLabelKey(mode: Mode) {
-  if (mode === Mode.REMOTE) return strings.config.mode.remote;
-  if (mode === Mode.LOCAL) return strings.config.mode.local;
-  return strings.config.mode.unspecified;
-}
-
-function readinessTone(remoteAvailable: boolean, syncReady: boolean): BadgeTone {
-  if (syncReady && remoteAvailable) return "success";
-  if (syncReady) return "info";
-  return "warning";
 }
 
 function arcPath(cx: number, cy: number, radius: number, start: number, end: number): string {
@@ -127,8 +118,10 @@ export function OverviewPanel() {
   const config = configQuery.data?.config;
   const readiness = configQuery.data?.readiness;
   const exposures = exposuresQuery.data?.exposures ?? [];
-  const coreCount = exposures.filter((e) => e.tier === "core").length;
-  const leasedCount = exposures.filter((e) => e.tier === "leased").length;
+  // An address that is switched off is kept for the next time; nobody reaches it.
+  const reachable = exposures.filter((e) => e.enabled);
+  const coreCount = reachable.filter((e) => e.tier === "core").length;
+  const leasedCount = reachable.filter((e) => e.tier === "leased").length;
   const recoveryState = recoveryQuery.data?.state;
   const driftCounts: DriftCounts | undefined = driftQuery.data?.counts;
   const externalTracked = (driftCounts?.externalOk ?? 0) + (driftCounts?.ignored ?? 0);
@@ -247,7 +240,7 @@ export function OverviewPanel() {
             {topologyNodes.map(({ exposure, ring, x, y }) => {
               const healthy = classifications.find((item) => item.subdomain === exposure.subdomain)?.classification === FailureClass.HEALTHY;
               const nodeColor = healthy ? "var(--color-success)" : "var(--color-warning)";
-              return <g key={exposure.scenario} tabIndex={0} role="button" aria-label={exposure.scenario + ", " + (healthy ? "healthy" : "needs attention")} className="cursor-pointer outline-none" onClick={() => navigate(`/exposure?scenario=${encodeURIComponent(exposure.scenario)}`)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); navigate(`/exposure?scenario=${encodeURIComponent(exposure.scenario)}`); } }}><title>{exposure.scenario}</title><rect x={x - 30} y={y - 30} width="60" height="60" fill="transparent" aria-hidden="true" /><line x1="360" y1="200" x2={x} y2={y} stroke={nodeColor} strokeOpacity=".55" strokeWidth="2"/><circle cx={x} cy={y} r="21" fill="none" stroke={nodeColor} strokeOpacity=".22" strokeWidth="4" strokeDasharray={exposure.lease ? "18 7" : "0 0"} /><circle cx={x} cy={y} r="15" fill="var(--color-surface)" stroke={nodeColor} strokeWidth="3"/><circle cx={x} cy={y} r="4" fill={nodeColor} />{showTopologyLabels && ring === 0 ? <text x={x} y={y + 31} textAnchor="middle" fill="var(--color-muted-foreground)" fontSize="12">{exposure.scenario.slice(0, 16)}</text> : null}</g>;
+              return <g key={exposure.scenario} tabIndex={0} role="button" aria-label={exposure.scenario + ", " + (healthy ? "healthy" : "needs attention")} className="cursor-pointer outline-none" onClick={() => void navigate(`/exposure?scenario=${encodeURIComponent(exposure.scenario)}`)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); void navigate(`/exposure?scenario=${encodeURIComponent(exposure.scenario)}`); } }}><title>{exposure.scenario}</title><rect x={x - 30} y={y - 30} width="60" height="60" fill="transparent" aria-hidden="true" /><line x1="360" y1="200" x2={x} y2={y} stroke={nodeColor} strokeOpacity=".55" strokeWidth="2"/><circle cx={x} cy={y} r="21" fill="none" stroke={nodeColor} strokeOpacity=".22" strokeWidth="4" strokeDasharray={exposure.lease ? "18 7" : "0 0"} /><circle cx={x} cy={y} r="15" fill="var(--color-surface)" stroke={nodeColor} strokeWidth="3"/><circle cx={x} cy={y} r="4" fill={nodeColor} />{showTopologyLabels && ring === 0 ? <text x={x} y={y + 31} textAnchor="middle" fill="var(--color-muted-foreground)" fontSize="12">{exposure.scenario.slice(0, 16)}</text> : null}</g>;
             })}
             <circle cx="360" cy="200" r="42" fill="var(--color-surface-raised)" stroke="var(--color-primary)" strokeWidth="3" />
             <circle cx="360" cy="200" r="8" fill={constellationStatus === "healthy" ? "var(--color-success)" : "var(--color-warning)"} />
@@ -301,7 +294,7 @@ export function OverviewPanel() {
                   className="flex min-h-14 items-center justify-between gap-3 rounded-panel border border-app-border bg-app-surface-muted/60 px-3 py-2 transition-colors hover:border-app-primary"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold">{exposure.scenario}</span>
+                    <span className="block break-words text-sm font-semibold">{exposure.scenario}</span>
                     <span className="block truncate text-xs text-app-muted-foreground">
                       {exposure.tier === "leased" ? t(strings.overview.leasedLabel) : t(strings.overview.coreLabel)}
                     </span>
@@ -335,7 +328,7 @@ export function OverviewPanel() {
           <StatusBadge tone={findingCount ? "warning" : "success"}>{findingCount ? t(strings.overview.readinessSetupRequired) : t(strings.overview.readinessReady)}</StatusBadge>
         </div>
         {findingCount > 0 && <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {readiness?.missingFields.length ? <Finding testId={selectors.overview.finding} label={t(strings.config.remoteAvailability)} detail={readiness.missingFields.join(", ")} href="/settings" /> : null}
+          {readiness?.missingFields.length ? <Finding testId={selectors.overview.finding} label={t(strings.config.remoteAvailability)} detail={readiness.missingFields.join(", ")} href="/admin/settings" /> : null}
           {unhealthyCount ? <Finding testId={selectors.overview.finding} label={t(strings.metrics.heading)} detail={t(strings.metrics.error)} href="/metrics" /> : null}
           {accessFindingCount ? <Finding testId={selectors.overview.finding} label={t(strings.access.heading)} detail={t(strings.access.note)} href="/drift" /> : null}
           {accessQuery.error ? <Finding testId={selectors.overview.finding} label={t(strings.access.heading)} detail={t(strings.overview.accessUnavailable)} href="/drift" /> : null}
@@ -344,7 +337,7 @@ export function OverviewPanel() {
           {expiringLeaseCount ? <Finding testId={selectors.overview.finding} label={t(strings.overview.leasedLabel)} detail={t(strings.overview.leaseFinding, { count: expiringLeaseCount })} href="/exposure" /> : null}
           {staleExposureData ? <Finding testId={selectors.overview.finding} label={t(strings.overview.exposureHeading)} detail={t(strings.overview.staleFinding)} href="/exposure" /> : null}
           {auditFailureCount ? <Finding testId={selectors.overview.finding} label={t(strings.overview.driftHeading)} detail={t(strings.audit.error)} href="/audit" /> : null}
-          {driftQuery.error ? <Finding testId={selectors.overview.finding} label={t(strings.overview.driftHeading)} detail={t(strings.overview.driftUnavailable)} href="/settings" /> : null}
+          {driftQuery.error ? <Finding testId={selectors.overview.finding} label={t(strings.overview.driftHeading)} detail={t(strings.overview.driftUnavailable)} href="/admin/settings" /> : null}
           {recoveryState?.circuitOpen ? <Finding testId={selectors.overview.finding} label={t(strings.recovery.circuitOpenLabel)} detail={t(strings.overview.circuitOpenWarning)} href="/recovery" /> : null}
           {(driftCounts?.unmanaged ?? 0) > 0 ? <Finding testId={selectors.overview.finding} label={t(strings.overview.driftHeading)} detail={t(strings.overview.viewDrift)} href="/drift" /> : null}
         </div>}
@@ -383,7 +376,7 @@ export function OverviewPanel() {
                   {t(strings.config.missingFields, { fields: readiness.missingFields.join(", ") })}
                 </p>
               )}
-              <Link to="/settings" className="text-sm text-app-primary underline-offset-2 hover:underline">
+              <Link to="/admin/settings" className="text-sm text-app-primary underline-offset-2 hover:underline">
                 {t(strings.overview.configure)}
               </Link>
             </div>

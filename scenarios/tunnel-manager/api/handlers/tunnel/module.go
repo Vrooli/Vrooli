@@ -6,6 +6,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/vrooli/api-core/discovery"
 	"tunnel-manager/internal/cmdrunner"
 	"tunnel-manager/internal/module"
 
@@ -20,19 +21,19 @@ import (
 	internaltunnel "tunnel-manager/internal/tunnel"
 )
 
-// Module returns the tunnel domain's contribution to the API: the generated
-// Connect-RPC TunnelService handler. The center (server.New) does not change —
-// adding a domain is one Module() call in main.go plus one registration row in
-// modules.AllEndpoints/AllSchemas/AllProtoFiles.
-//
-// The metrics endpoint is read from TUNNEL_METRICS_URL (falling back to the
-// service default) so deployments can point at a non-default cloudflared
-// Prometheus listener without a rebuild.
+// Module observes the connector through its owner. The development control
+// plane exports a stable listener, while desktop resolves the runtime's
+// current listener on every read and never follows a redirect.
 func Module(db *database.RoutedDB, clk schedule.Clock, logger *log.Logger) module.Module {
 	repo := internaltunnel.NewSQLiteRepository(db, clk)
 	doer := &http.Client{Timeout: 5 * time.Second}
-	endpoint := os.Getenv("TUNNEL_METRICS_URL")
-	svc := internaltunnel.NewService(repo, cmdrunner.Default, doer, clk, endpoint)
+	var svc internaltunnel.Service
+	if os.Getenv("VROOLI_DESKTOP_MODE") == "true" {
+		doer.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		svc = internaltunnel.NewDesktopService(repo, doer, clk, discovery.DesktopConnectorEndpoint)
+	} else {
+		svc = internaltunnel.NewService(repo, cmdrunner.Default, doer, clk, os.Getenv("TUNNEL_METRICS_URL"))
+	}
 	connectPath, connectHandler := tunnelconnect.NewTunnelServiceHandler(NewConnectHandler(Deps{
 		Service: svc,
 		Logger:  logger,

@@ -1,39 +1,21 @@
 # Domains — Tunnel Manager
 
-This document is the canonical map of product capabilities, bounded
-contexts, and ownership for this scenario. Keep it current whenever a
-domain is added, renamed, split, merged, or removed.
-
-`health` is the scaffold domain. Tunnel Manager adds seven product
-domains plus one presentation boundary beside it (below). The old template example domain has been
-removed; if `notes` reappears, treat it as regression unless a new PRD
-explicitly introduces that product scope.
-
-
-Use this document to answer:
-
-- What product capabilities does this scenario expose?
-- Which domain owns each concept, table, proto, endpoint, UI feature,
-  CLI command, and test surface?
-- Which concepts are shared, deferred, or deliberately not domains?
-
-System-level architecture belongs in [`ARCHITECTURE.md`](ARCHITECTURE.md).
-Workflow details belong in [`FLOWS.md`](FLOWS.md). Storage details
-belong in [`DATA.md`](DATA.md).
+Find the owner of a saved address, grant, sign-in check or recovery action before changing it. See [flows](FLOWS.md) for order and [data](DATA.md) for persistence.
 
 ## Domain Inventory
 
-| Domain | Purpose | Primary Archetype | Owns Data | Surfaces | Requirements | Source Paths |
+| Domain | Responsibility | Primary Archetype | Owns Data | Surfaces | Requirements | Source Paths |
 |---|---|---|---|---|---|---|
-| routes | Exposure manifest (SSOT): which scenario is exposed at which subdomain/port, tier, lease, enabled. | CRUD / entity | `routes` table | API, CLI, UI | 01-exposure-manifest (OT-P0-001) | `api/internal/routes/`, `api/handlers/routes/`, `cli/domains/routes/`, `ui/src/features/routes/`, `packages/proto/schemas/tunnel-manager/v1/routes/` |
-| exposure | Tiered exposure broker: CORE always-on (from `api-core/coreset`) + LEASED on-demand (TTL request/extend/revoke/reap); ensure-running delegation; exposure-query for app-monitor. | Policy / orchestration | `leases` table | API, CLI, UI | 03-exposure-tiers (OT-P0-003/004/005/006), 10-app-monitor-integration (OT-P1-007) | `api/internal/exposure/`, `api/handlers/exposure/`, `cli/domains/exposure/`, `ui/src/features/exposure/`, `packages/proto/schemas/tunnel-manager/v1/exposure/` |
-| config | Cloudflare API ingress management (remote), local `config.yml` generation (fallback), credential-authority status/write flow, mode switching, config sync. | Adapter / integration | `tunnel_config` plus credential-authority references | API, CLI, UI settings | 02-cloudflare-ingress (OT-P0-002, OT-P1-002) | `api/internal/config/`, `api/handlers/config/`, `cli/domains/config/`, `ui/src/pages/SettingsPage.tsx`, `packages/proto/schemas/tunnel-manager/v1/config/` |
-| audit | Port-compliance auditor: verify exposed scenarios declare fixed UI ports in `service.json` matching the manifest. | Reporting / query | None (computed) | API, CLI, UI | 04-port-compliance (OT-P0-007) | `api/internal/audit/`, `api/handlers/audit/`, `cli/domains/audit/`, `ui/src/features/audit/`, `packages/proto/schemas/tunnel-manager/v1/audit/` |
-| tunnel | Tunnel health (managed resource + `/ready`), Prometheus metrics scraping + time-series, degraded-mode detection. | Monitoring | `metrics` table | API, CLI, UI | 05-tunnel-health (OT-P0-008, OT-P1-003/006) | `api/internal/tunnel/`, `api/handlers/tunnel/`, `cli/domains/tunnel/`, `ui/src/features/metrics/`, `packages/proto/schemas/tunnel-manager/v1/tunnel/` |
-| probes | Internal + external liveness probing, scheduler, failure classification, probe history. | Monitoring | `probes` table | API, CLI, UI | 06-liveness-probes (OT-P0-009/010, OT-P1-001) | `api/internal/probes/`, `api/handlers/probes/`, `cli/domains/probes/`, `ui/src/features/probes/`, `packages/proto/schemas/tunnel-manager/v1/probes/` |
-| recovery | Auto-recovery engine (backoff + circuit breaker, live), recovery event log; single cloudflared-restart owner. | Control / actuation | `recovery_events` table | API, CLI, UI | 07-auto-recovery (OT-P0-011, OT-P1-005) | `api/internal/recovery/`, `api/handlers/recovery/`, `cli/domains/recovery/`, `ui/src/features/recovery/`, `packages/proto/schemas/tunnel-manager/v1/recovery/` |
-| presentation | Aggregate operator surfaces that compose several product domains: CLI command registry, overview dashboard, settings, app shell, and cross-domain UI state. | Adapter / interface | Browser/local UI preferences only. | CLI, UI | 08-cli-interface (OT-P0-012), 09-web-dashboard (OT-P1-004) | `cli/domains/domains_test.go`, `ui/src/features/overview/`, `ui/src/pages/`, `ui/src/App.tsx` |
-| health | Report runtime readiness and dependency reachability. | Reporting / query | No product data. | API, UI | Scaffold health. | `api/handlers/health/`, `ui/src/features/health/`, `packages/proto/schemas/tunnel-manager/v1/health/` |
+| routes | Exposure manifest (SSOT): which scenario is exposed at which subdomain/port, tier, lease, enabled. | crud | `routes` table | API, CLI, UI | 01-exposure-manifest (OT-P0-001) | `api/internal/routes/`, `api/handlers/routes/`, `cli/domains/routes/`, `ui/src/remote/`, `packages/proto/schemas/tunnel-manager/v1/routes/` |
+| exposure | Tiered exposure broker: CORE published for good by a person + LEASED on-demand (TTL request/extend/revoke/reap); ensure-running delegation; exposure-query for app-monitor. | orchestration | `leases` table | API, CLI, UI | 03-exposure-tiers (OT-P0-003/004/005/006), 10-app-monitor-integration (OT-P1-007) | `api/internal/exposure/`, `api/handlers/exposure/`, `cli/domains/exposure/`, `ui/src/remote/`, `packages/proto/schemas/tunnel-manager/v1/exposure/` |
+| config | Cloudflare API ingress management (remote), local `config.yml` generation (fallback), credential-authority status/write flow, mode switching, config sync. | service | `tunnel_config` plus credential-authority references | API, CLI, UI settings | 02-cloudflare-ingress (OT-P0-002, OT-P1-002) | `api/internal/config/`, `api/handlers/config/`, `cli/domains/config/`, `ui/src/remote/`, `packages/proto/schemas/tunnel-manager/v1/config/` |
+| access | Whether every published address asks a stranger to sign in: setup + outside check, repair, saved applications, closures, the guard on publishing. | mutation | `access_saved_applications`, `access_watch`, `access_closures`, `access_declarations`, `access_events`, `access_notices` | API, CLI, UI | 11-sign-in (OT-P0-013) | `api/internal/access/`, `api/handlers/access/`, `cli/domains/access/`, `ui/src/features/access/`, `packages/proto/schemas/tunnel-manager/v1/access/` |
+| audit | Port-compliance auditor: verify exposed scenarios declare fixed UI ports in `service.json` matching the manifest. | reporting | None (computed) | API, CLI, UI | 04-port-compliance (OT-P0-007) | `api/internal/audit/`, `api/handlers/audit/`, `cli/domains/audit/`, `ui/src/remote/`, `packages/proto/schemas/tunnel-manager/v1/audit/` |
+| tunnel | Tunnel health (managed resource + `/ready`), Prometheus metrics scraping + time-series, degraded-mode detection. | reporting | `metrics` table | API, CLI, UI | 05-tunnel-health (OT-P0-008, OT-P1-003/006) | `api/internal/tunnel/`, `api/handlers/tunnel/`, `cli/domains/tunnel/`, `ui/src/remote/`, `packages/proto/schemas/tunnel-manager/v1/tunnel/` |
+| probes | Internal + external liveness probing, scheduler, failure classification, probe history. | reporting | `probes` table | API, CLI, UI | 06-liveness-probes (OT-P0-009/010, OT-P1-001) | `api/internal/probes/`, `api/handlers/probes/`, `cli/domains/probes/`, `ui/src/remote/`, `packages/proto/schemas/tunnel-manager/v1/probes/` |
+| recovery | Auto-recovery engine (backoff + circuit breaker, live), recovery event log; single cloudflared-restart owner. | mutation | `recovery_events` table | API, CLI, UI | 07-auto-recovery (OT-P0-011, OT-P1-005) | `api/internal/recovery/`, `api/handlers/recovery/`, `cli/domains/recovery/`, `ui/src/remote/`, `packages/proto/schemas/tunnel-manager/v1/recovery/` |
+| presentation | Aggregate operator surfaces that compose several product domains: CLI command registry, remote access overview, settings, app shell, and cross-domain UI state. | aggregation | Browser/local UI preferences only. | CLI, UI | 08-cli-interface (OT-P0-012), 09-web-dashboard (OT-P1-004) | `cli/domains/domains_test.go`, `ui/src/remote/`, `ui/src/App.tsx` |
+| health | Report runtime readiness and dependency reachability. | reporting | No product data. | API, UI | Scaffold health. | `api/handlers/health/`, `ui/src/features/health/`, `packages/proto/schemas/tunnel-manager/v1/health/` |
 
 ## Domain Details
 
@@ -55,14 +37,10 @@ belong in [`DATA.md`](DATA.md).
 
 ### `exposure` — tiered exposure broker
 - Owns the `leases` table: `scenario`, `requested_by`, `created_at`,
-  `expires_at`, `extended_count`, `status`. Owns the reconciliation
-  policy: every `api-core/coreset` scenario is a CORE route; leased
-  scenarios are LEASED routes that auto-expire.
-- Behavior: `Expose(scenario, ttl)` → ensure a route exists (LEASED) →
-  ensure the scenario is running (delegate to `internal/lifecycle`) →
-  request ingress (delegate to `config`); `Extend`/`Revoke`; a reaper
-  removes expired leases + ingress unless the scenario is also CORE.
-  `IsExposed` + `ExposeAndGetURL` back the app-monitor new-tab feature.
+  `expires_at`, `extended_count`, `status`. Owns the
+  policy: a CORE route is one a person published for good; a LEASED route
+  is reachable while its lease lasts. Being kept running publishes nothing.
+- Behavior: [the lease flow](FLOWS.md#expose-on-demand-lease) owns duration validation, publication and retryable withdrawal. An indefinite lease remains revocable. `IsExposed` lets other scenarios query access before requesting it.
 - Does not own process lifecycle (delegates), the manifest schema
   (`routes`), or Cloudflare calls (`config`).
 - Why: the conceptual heart — turns "should this be reachable, for how
@@ -94,6 +72,10 @@ belong in [`DATA.md`](DATA.md).
 - Why: the adapter that makes exposure programmatic and legible —
   replacing the operator's manual dashboard step while never clobbering
   what it doesn't own.
+
+### `access` — sign-in protection
+
+The [access domain](../reference/gated-ui-authentication.md) compares provider configuration with a request from outside, records evidence and repairs confirmed unsafe publication. The config domain owns the narrower public asset exception.
 
 ### `audit` — port-compliance auditor
 - Owns nothing persistent; computes findings from scenario
@@ -135,7 +117,7 @@ belong in [`DATA.md`](DATA.md).
 
 - Purpose: own the aggregate operator-facing shell that composes multiple
   domains without inventing separate business state.
-- Owns: CLI registry coverage, overview dashboard composition, settings
+- Owns: CLI registry coverage, remote access overview composition, settings
   page composition, app shell/routing, and cross-domain UI tests.
 - Does not own: route manifests, ingress credentials, leases, probes,
   recovery events, audit findings, or tunnel metrics.

@@ -1,5 +1,7 @@
 # Integrations — Tunnel Manager
 
+Identify which dependency supplies a result and what still works when it is unavailable.
+
 ## Dependency Inventory
 
 The integrations below are the current dependency contracts. Required
@@ -12,7 +14,6 @@ optional dependencies are explicitly fallback-safe.
 | Vrooli lifecycle (`internal/lifecycle`) | local platform + seam | yes | API, UI, CLI; `exposure` ensure-running | `.vrooli/service.json`, Makefile targets; ensure-running seam | Start through lifecycle commands; ensure-running failure surfaces as an Expose error (TM does not reimplement lifecycle). |
 | `cloudflared` daemon | managed resource (required) | yes | `tunnel` (resource status + `/ready` + Prometheus), `config` (local mode), `recovery` (resource restart) | Vrooli-managed service exports its `/ready` and Prometheus endpoint; standalone fallback is `127.0.0.1:20241` | If down: `tunnel` reports unhealthy, `recovery` restarts it (single owner). TM does NOT install it (setup handles that). |
 | Cloudflare API v4 | third-party service | remote mode only | `config` ingress push/sync | HTTPS API + account/tunnel id + API token (credential reference, not inlined) | Remote sync returns a typed setup/upstream error; local config mode remains available. Cloudflare-outage classification needs richer signals and is deferred. |
-| `api-core/coreset` | local package seam | yes | `exposure` core reconcile | Queryable SSOT of core scenarios | If unavailable: skip-and-alert; never tear down existing CORE routes. |
 | scenario `service.json` files | local files | yes | `audit` port compliance | Read each exposed scenario's fixed UI port | Missing/ranged/mismatched port → audit finding (does not crash TM). |
 | `redis` | Vrooli resource | optional | UI real-time updates (pub/sub) | Declared **disabled** in `.vrooli/service.json` | Absent/disabled → UI falls back to HTTP polling. |
 
@@ -37,7 +38,6 @@ These are runtime seams / contracts, not hard build-time dependencies.
 | `vrooli-autoheal` | contract | Avoid dueling cloudflared restarters: TM is the single authoritative owner of cloudflared restart; autoheal downgrades its cloudflared check to **alert-only** and remains as defense-in-depth. | Autoheal alerts but does not restart cloudflared; flip happens in launch sequencing. |
 | `app-monitor` | consumer contract exposed by TM; app-monitor-side work separate | app-monitor's "open in new tab" can call TM's exposure-query (`IsExposed` / `ExposeAndGetURL`). The app-monitor-side change is a **separate task**, not this scenario. | TM exposes the query API; reverse proxy stays in `packages/api-base`, unchanged. |
 | `internal/lifecycle` (seam) | implemented seam | ensure-running delegation when exposing a scenario; TM does not own process management. | `exposure` calls the ensure-running seam. |
-| `api-core/coreset` (seam) | implemented seam | Core-tier membership SSOT. | `exposure` reads the core set during reconcile. |
 
 ## Third-Party Services
 
@@ -51,9 +51,8 @@ These are runtime seams / contracts, not hard build-time dependencies.
 | Dependency | Failure Signal | Expected Behavior | Tests |
 |---|---|---|---|
 | SQLite | `PingContext` error | `/health` returns unhealthy dependency status. | health handler tests |
-| `cloudflared` | `/ready` fail or HA-connections=0 | `tunnel` reports unhealthy; `recovery` can restart with backoff + circuit breaker. Background recovery evaluation is opt-in. | `tunnel`, `recovery`, and scheduler tests. |
+| `cloudflared` | `/ready` fail or HA-connections=0 | `tunnel` reports unhealthy; `recovery` can restart with backoff + circuit breaker. Background recovery evaluation runs by default. | `tunnel`, `recovery`, and scheduler tests. |
 | Cloudflare API v4 | API error / timeout | Remote sync/reconcile reports a typed error and local-mode fallback remains available. | `config` production wiring tests and exposure module tests with fake Cloudflare ingress. |
-| `api-core/coreset` | seam error / empty result | Reconcile reports failure without tearing down existing CORE routes. | `exposure` reconcile tests. |
 | `internal/lifecycle` | ensure-running error | Expose returns a typed error; no route/ingress orphaned. | `exposure` service tests. |
 | `service.json` (audited scenario) | missing/ranged/mismatched UI port | `audit` emits a compliance finding; TM keeps running. | `audit` service/handler tests. |
 | `redis` (optional) | unavailable/disabled | UI falls back to HTTP polling; no functional loss. | UI tests cover polling client flows. |

@@ -26,11 +26,11 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: readonly NavItem[] = [
-  { key: "overview", path: "/", end: true, labelKey: strings.layout.nav.overview, group: "operations" },
+  { key: "overview", path: "/admin/overview", end: true, labelKey: strings.layout.nav.overview, group: "operations" },
   { key: "exposure", path: "/exposure", labelKey: strings.layout.nav.exposure, group: "operations" },
   { key: "recovery", path: "/recovery", labelKey: strings.layout.nav.recovery, group: "diagnostics" },
   { key: "metrics", path: "/metrics", labelKey: strings.layout.nav.metrics, group: "diagnostics" },
   { key: "audit", path: "/audit", labelKey: strings.layout.nav.audit, group: "governance" },
   { key: "drift", path: "/drift", labelKey: strings.layout.nav.drift, group: "governance" },
-  { key: "settings", path: "/settings", labelKey: strings.layout.nav.settings, group: "settings" },
+  { key: "settings", path: "/admin/settings", labelKey: strings.layout.nav.settings, group: "settings" },
 ];

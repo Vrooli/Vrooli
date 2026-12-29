@@ -119,11 +119,7 @@ a glance:
   classifications and recovery outcomes appear in `probes`/`recovery`
   output so an operator can see *why* a route is down, not just *that*
   it is.
-- **UI**: the 5-surface dashboard maps `ConnectError.code` to localized
-  copy via `errors.<code>` keys (same catalog as every domain), and the
-  Recovery & Events surface renders the classification, action, and
-  outcome from the `recovery_events` log. Color-coded health
-  (green/yellow/red) per the PRD's "quick glance" UX.
+- **UI** identifies the failed operation and app. If post-publication verification fails, report whether withdrawal succeeded. Treat uncertain closure as a live risk and direct the operator to Diagnostics.
 
 ## Multipart REST Exceptions
 

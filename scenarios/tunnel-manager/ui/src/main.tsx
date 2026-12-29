@@ -1,3 +1,4 @@
+import { installChunkReloadGuard } from "@vrooli/api-base";
 import { i18n } from "./i18n";
 import { LibraryStringsProvider } from "@vrooli/react-component-library/useLocale/1";
 import { SpatialNavProvider } from "@vrooli/iframe-bridge/react";
@@ -9,6 +10,8 @@ import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import { createAppQueryClient } from "./app/queryClient";
 import "./styles.css";
+
+installChunkReloadGuard();
 
 // INTEROP-CRITICAL: Embedded mounts identify themselves before React renders so
 // the parent shell can route iframe bridge events to this scenario.

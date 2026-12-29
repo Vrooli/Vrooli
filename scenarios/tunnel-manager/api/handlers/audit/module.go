@@ -28,11 +28,11 @@ import (
 // (the RoutesReader seam) and resolves service manifests through the shared
 // repository-contract path seam.
 func Module(db *database.RoutedDB, clk schedule.Clock, logger *log.Logger) module.Module {
-	return ModuleWithService(internalaudit.NewServiceWithScenarioFiles(nil, resolveScenarioFiles(logger)), logger)
+	return ModuleWithService(internalaudit.NewService(nil, resolveScenarioFiles(logger)), logger)
 }
 
 func ModuleWithRoutes(routes internalaudit.RoutesReader, logger *log.Logger) module.Module {
-	svc := internalaudit.NewServiceWithScenarioFiles(routes, resolveScenarioFiles(logger))
+	svc := internalaudit.NewService(routes, resolveScenarioFiles(logger))
 	return ModuleWithService(svc, logger)
 }
 

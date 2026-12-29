@@ -14,109 +14,39 @@ identify the helpers and gates this scenario currently uses.
 
 ## Scenario-specific testing
 
-Existing local entry points (choose the domain test for the behavior you change):
+Run `vrooli scenario test tunnel-manager` for the scenario suite and follow the wait command it prints. For a focused change, follow the [state transitions](../concepts/FLOWS.md) and test the owning domain and the caller that interprets its result.
 
-- [api/handlers/health/handler_test.go](../../api/handlers/health/handler_test.go)
-- [ui/src/App.test.tsx](../../ui/src/App.test.tsx)
-- [ui/src/api/health.test.ts](../../ui/src/api/health.test.ts)
-- [ui/src/layout/AppShell.a11y.test.tsx](../../ui/src/layout/AppShell.a11y.test.tsx)
-- [cli/app_test.go](../../cli/app_test.go)
+| Behavior | Evidence to check |
+|---|---|
+| Publication | In `api/internal/exposure`, advance the clock during startup and fail ingress after the grant is stored. Ensure no expired grant is handed off. |
+| Withdrawal | Fail remote cleanup after the local route switches off. Retry from persisted state. Confirm that the address remains saved and no second grant can race the cleanup. |
+| Identity | Compare the Access setup with an anonymous outside request. Check that an inconclusive result cannot authorize a new handoff. |
+| UI | Use tests beside `ui/src/remote` for inventory filters, deadlines, confirmation, post-publication checks and partial failure. Exercise direct links from the [experience index](../../experience/index.json) on desktop and phone. |
+| Host integration | Check the Web Console route against the same saved lease before and after a duration change. A pending close must remain visible to the host. |
+| CLI | Compare human output and typed JSON for an ordinary deadline, an indefinite grant and a pending closure. |
 
-## TL;DR — the canonical examples
+Use a fake ingress client, a controlled clock and the managed-resource test seam for restart paths. Never restart the host tunnel or publish a real address from a test. A recording made against fixtures demonstrates the interaction. A successful remote connection needs separate evidence from an authorized installation.
 
-These files are the source of truth. When in doubt, copy their shape:
+Tag the assertions that exercise each requirement with `[REQ:ID]`. Verify references with `vrooli scenario requirements validate tunnel-manager --json`.
 
-- **API**: `api/handlers/health/handler_test.go` — table-driven, real
-  middleware via `httpx.NewLiveServer`, fake pinger from `mocks/`,
-  typed-proto decode via
-  `assertx.MustUnmarshalProto[healthv1.Response]` (the wire shape lives
-  in `packages/proto/schemas/tunnel-manager/v1/health/health.proto`;
-  assert on typed proto fields, not `map[string]any` chains). For
-  endpoints whose wire shape isn't in proto yet, `MustDecodeJSON[T]`
-  is the fallback — but adding the proto first is the right move.
-- **UI composition**: `ui/src/App.test.tsx` — smoke-only composition
-  test. App composes shell + features; feature behaviour belongs beside
-  the feature.
-- **UI health client**: `ui/src/api/health.test.ts` verifies the health
-  endpoint request and cache policy with a stubbed fetch.
-- **UI a11y**: `ui/src/layout/AppShell.a11y.test.tsx` checks the routed
-  application shell with axe.
-- **CLI**: `cli/app_test.go` — smoke gate (NewApp, --version, --help).
-  When domain commands arrive, extend with `clitest.NewAPIServer` +
-  `clitest.CaptureStdout` from `cli/internal/testutil/`.
+## Page evidence and response states
 
-If your test doesn't look like one of those three, ask why before
-shipping.
+Run `test-genie execute tunnel-manager experience-contract workflow` for the live page matrix. Each page declares one named region and its route. The same route cannot deterministically produce loading, successful and failed responses. Keep those states in the page vocabulary. Only add a state setup if navigation actually creates that state. `Experience.test.tsx` guards against duplicate route setups.
 
-## Product Test Strategy
+For a request failure, hold the inventory response in the browser, assert the loading state, then respond with an unavailable error. Verify that a missing inventory never becomes a count of zero, an inactive badge or an invitation to publish. Restore the response and retry. Exercise partial failures separately by returning a valid inventory alongside a failed activity request. The tests in `Home.test.tsx` and `Operations.test.tsx` cover these distinctions.
 
-> **Status: implemented and evolving.** Product tests now cover the seven
-> domains ([`../concepts/DOMAINS.md`](../concepts/DOMAINS.md)), scheduler
-> behavior, config readiness, UI operator workflows, and CLI manifest
-> parity. The inventory below is the durable strategy for maintaining and
-> extending that coverage; every entry reuses a canonical pattern above
-> rather than introducing a new test primitive.
+Drift and exposure tables search all results before displaying ten rows at a time. Test both the last page and a filter change. After pruning, verify that the next visible page has valid rows and the action still names the intended host.
 
-### Per-layer plan
+## Verify an eight-hour grant locally
 
-| Layer | Pattern (reused from above) | What the product domains will test |
-|---|---|---|
-| Go repository | Real sqlite via `db.NewSQLite(t)` + `apidb.EnsureSchemas` (compose pattern) | `routes`/`exposure`/`config`/`tunnel`/`probes`/`recovery` SQL semantics: manifest CRUD + one-route-per-subdomain, lease lifecycle rows, metrics time-series insert/query, probe-history append, recovery-event append. |
-| Go service | Domain fakes + `FakeClock` where time matters | Exposure tier policy (CORE never-expire, LEASED TTL/extend/revoke), reaper eligibility, route validation (DNS-label subdomain, port-matches-fixed-port), failure classification rules. |
-| Go service (seam-driven) | Domain seam fakes (`FakeCloudflareAPI`/ingress client, `FakeCommandRunner`, `FakeProber`, metrics/client fakes, core-set/lifecycle/audit readers) | Cloudflare ingress sync (idempotent re-push, remote-unavailable setup path), tunnel health + degraded-mode thresholds, probe scheduling + classification, ensure-running delegation, port-compliance findings. |
-| Connect handler | `connectxtest.StartTestServer` + `FakeService` + buffer logger | Per-domain RPC routing, request/response proto shapes, Connect error envelope (codes per [`ERROR-HANDLING.md`](ERROR-HANDLING.md)), 500-path operator-log assertion. |
-| CLI | `clitest.NewAPIServer` + `clitest.CaptureStdout` | `tunnel`/`routes`/`exposure`/`probes`/`audit`/`recovery`/`config` — success and error paths, both human-render and `--json` proto contract. |
-| UI vitest | `renderWithProviders` + inline `vi.mock("./api/<domain>")` + factories | Overview, Settings/Setup, Exposure, Recovery, Metrics/Diagnostics, and Audit: render, loading/error/setup states, filtering, sync/reconcile feedback, and safe recovery guidance. |
-| UI a11y | `expectNoA11yViolations(container)` at the feature boundary | Each dashboard feature's accessibility at its ownership boundary; `App.test.tsx` stays composition-smoke only. |
-| Integration | E2E binary smoke gate (`//go:build e2e`) + seam-driven flow tests | Lease lifecycle (request → ensure-running → ingress → expiry → reap) and recovery flow (probe-fail → classify → restart-via-seam → backoff → circuit-break), all behind fakes. |
+From the API directory, run `go test -race ./handlers/access -run '^TestGrantJourney$' -count=3`.
+The test sends Connect requests through the production handlers and checks the lease,
+route ownership and history in a fresh SQLite database. A local TLS endpoint and
+fixtures for DNS, Cloudflare and the desktop runtime keep public routes untouched.
+The test distinguishes the configured sign-in policy from current outside evidence.
 
-### [REQ:ID] tagging convention
-
-Every product test ties back to a requirement under `requirements/`.
-Tag the test name or a leading comment with the requirement id so the
-test↔requirement mapping is greppable and the requirements suite can
-report coverage:
-
-```go
-// [REQ:03-exposure-tiers] CORE-tier routes are never reaped.
-func TestReaper_SkipsCoreRoute(t *testing.T) { ... }
-```
-
-```tsx
-// [REQ:08-... ] lease extend updates the expiry shown on the Exposure surface
-it("[REQ:08] extends a lease", async () => { ... });
-```
-
-Use the requirement file's id (e.g. `01-exposure-manifest`,
-`03-exposure-tiers`, `04-port-compliance`, `05-tunnel-health`,
-`06-liveness-probes`, `07-auto-recovery`) as listed in the domain table
-in [`../concepts/DOMAINS.md`](../concepts/DOMAINS.md). A requirement
-with no tagged test is the signal to write one — not to lower the gate.
-
-### Coverage expectations
-
-The thresholds in the "Coverage thresholds" section above apply
-unchanged to product code: UI 85%, API 75%, CLI 75%, with
-`internal/testutil/...` excluded from the Go denominator. Raise toward
-80%/85% as the domains stabilise.
-
-### Auto-recovery must be tested behind the seam — never against real cloudflared
-
-This is the load-bearing testing rule for this scenario. Auto-recovery
-is **LIVE from day one** ([`DECISIONS.md`](DECISIONS.md)) and Tunnel
-Manager is the single authoritative owner of cloudflared restart. Tests
-of the recovery engine MUST drive the `FakeCommandRunner` and
-`FakeCloudflareAPI` seams (see [`SEAMS.md`](SEAMS.md)) and assert on
-recorded invocations:
-
-- ✅ Assert "recovery issued `vrooli resource restart cloudflared` exactly
-  once, then backed off, then circuit-broke after N attempts" against
-  the fake's recorded argv log.
-- ✅ Drive failure classification with `FakeProber` / `FakeMetricsSource`
-  canned results so every classification → action mapping is reached.
-- ❌ **Never** let a test invoke a real managed-resource restart, push real
-  Cloudflare ingress, or probe a real public URL. Restarting the managed
-  cloudflared resource from a test would take down remote access for the whole
-  Vrooli instance — the exact blast radius the circuit breaker exists to
-  bound (see [`SECURITY.md`](SECURITY.md)). The seams make the live path
-  unreachable from tests by construction.
+For video evidence in a development checkout, start Tunnel Manager and run
+`python3 lifecycle.py` in `.vrooli/work/tunnel-manager` with Playwright, Chrome
+and FFmpeg installed. Each viewport gets a separate test server. The recording
+script checks the revoked lease ID against SQLite. Physical phone sign-in and
+public withdrawal still require a dedicated test domain and authorized accounts.

@@ -8,128 +8,91 @@
     "routes": [
       "/"
     ],
-    "purpose": "Give operators a truthful command-center view of tunnel readiness, exposed routes, policy state, recovery risk, and the next actions that can change those states."
+    "purpose": "See which apps have remote access and start or stop sharing."
   },
   "priorities": [
     {
-      "statement": "Show the route topology and its operational evidence before aggregate success numbers."
-    },
-    {
-      "statement": "Keep missing credentials and partial read failures scoped to the capability they affect."
-    },
-    {
-      "statement": "Make every actionable finding lead to a route, settings, diagnostics, or recovery surface."
+      "statement": "Surface addresses at risk before encouraging a new connection."
     }
   ],
   "states": [
     {
       "id": "loading",
-      "description": "Tunnel, route, policy, classification, and recovery data are loading.",
-      "setup": {
-        "route": "/"
-      }
+      "description": "Waiting for the first response."
     },
     {
       "id": "ready",
-      "description": "The constellation, route index, readiness summary, and findings are visible.",
-      "setup": {
-        "route": "/"
-      }
+      "description": "See which apps have remote access and start or stop sharing."
     },
     {
       "id": "partial",
-      "description": "Some sources are unavailable while remaining route evidence stays visible and attributed.",
-      "setup": {
-        "route": "/"
-      }
-    },
-    {
-      "id": "stale",
-      "description": "The last known operational picture remains visible while refresh is pending.",
-      "setup": {
-        "route": "/"
-      }
-    },
-    {
-      "id": "credentials-missing",
-      "description": "Local operation remains available while remote reconciliation is blocked by missing credentials.",
-      "setup": {
-        "route": "/"
-      }
-    },
-    {
-      "id": "empty",
-      "description": "No exposed routes exist and the first exposure action explains the safety boundary.",
-      "setup": {
-        "route": "/"
-      }
+      "description": "Some checks are unavailable. Keep the remaining evidence visible."
     },
     {
       "id": "request-error",
-      "description": "A read failed and the affected source has a retry action.",
-      "setup": {
-        "route": "/"
+      "description": "The request failed. Explain what could not be read."
+    },
+    {
+      "id": "empty",
+      "description": "There are no matching records."
+    }
+  ],
+  "regions": [
+    {
+      "id": "overview-results",
+      "purpose": "See which apps have remote access and start or stop sharing.",
+      "component": {
+        "library": {
+          "component": "experience-surface",
+          "version": "1.0.3"
+        }
+      },
+      "lifecycle": {
+        "kind": "async",
+        "states": [
+          "loading",
+          "ready",
+          "partial",
+          "error",
+          "empty"
+        ]
       }
     }
   ],
-  "regions": [{"id":"overview-results","purpose":"Render command-center readiness, tunnel, route, and recovery evidence through loading, ready, partial, and failed states.","component":{"library":{"component":"experience-surface","version":"1.0.0"}},"lifecycle":{"kind":"async","states":["loading","ready","empty","partial","error"]}}],
   "elements": [
     {
       "id": "page",
       "role": "region",
-      "name": "Tunnel Manager overview"
-    },
-    {
-      "id": "constellation",
-      "role": "region",
-      "name": "Exposure constellation"
-    },
-    {
-      "id": "findings",
-      "role": "region",
-      "name": "Actionable findings"
-    },
-    {
-      "id": "mobile-topology",
-      "role": "region",
-      "name": "Mobile route topology"
+      "name": "Overview"
     }
   ],
   "claims": [
     {
       "id": "page-present",
       "type": "element-present",
-      "statement": "The Overview page exposes a stable named main region.",
+      "statement": "Overview has a dedicated page region.",
       "tier": "machine",
       "elements": [
         "page"
-      ],
-      "states": [
-        "loading",
-        "ready",
-        "partial",
-        "stale",
-        "credentials-missing",
-        "empty",
-        "request-error"
       ]
     },
     {
-      "id": "topology-is-operational",
+      "id": "evidence",
       "type": "custom",
-      "statement": "Each displayed route node is derived from a route exposure and associated readiness evidence; decorative nodes are not presented as live routes.",
+      "statement": "An enabled address alone cannot count as evidence that a phone has connected.",
       "tier": "manual"
     }
   ],
   "bindings": {
-    "regions": {"overview-results":{"selector":"[data-experience-surface=\"overview-results\"]"}},
+    "regions": {
+      "overview-results": {
+        "selector": "[data-experience-surface=\"overview-results\"]"
+      }
+    },
     "elements": {
       "page": {
         "testid": "page-overview"
-      },
-      "constellation": { "testid": "overview-exposure-constellation" },
-      "findings": { "testid": "overview-actionable-finding" },
-      "mobile-topology": { "testid": "overview-mobile-topology" }
+      }
     }
   }
 }

@@ -12,18 +12,31 @@ import (
 // global proto↔Connect parity test asserts every rpc has exactly one entry.
 var Endpoints = []module.EndpointDescriptor{
 	{
+		ID:          "exposure_check_local_app",
+		Path:        exposureconnect.ExposureServiceCheckLocalAppProcedure,
+		Method:      "POST",
+		Summary:     "Check a local app",
+		Description: "Check for an HTTP response on a loopback port without following redirects.",
+		Category:    "exposure",
+		Request:     &module.Schema{Type: "object", Properties: map[string]string{"port": "int32 (1-65535)"}},
+		Response:    &module.Schema{Type: "object", Properties: map[string]string{"status": "int32", "owner_id": "string"}},
+	},
+	{
 		ID:          "exposure_expose",
 		Path:        exposureconnect.ExposureServiceExposeProcedure,
 		Method:      "POST",
 		Summary:     "Expose a scenario",
-		Description: "Ensures the scenario has a LEASED route, is running, and has live ingress; returns the lease and reachable URL. Idempotent — re-exposing extends the existing lease rather than duplicating ingress.",
+		Description: "Checks the app and sign-in rules, then returns the grant and address after reading back the tunnel configuration.",
 		Category:    "exposure",
 		Request: &module.Schema{
 			Type: "object",
 			Properties: map[string]string{
-				"scenario":     "string (required)",
-				"ttl_seconds":  "int64 (0 = default ~1 week)",
-				"requested_by": "string (optional caller identity)",
+				"scenario":       "string (required)",
+				"ttl_seconds":    "int64 (0 = default ~1 week)",
+				"until_stopped":  "bool (no automatic deadline)",
+				"expires_at":     "timestamp (exact deadline)",
+				"local_owner_id": "string (required for local apps)",
+				"requested_by":   "string (optional caller identity)",
 			},
 		},
 		Response: &module.Schema{
@@ -44,11 +57,12 @@ var Endpoints = []module.EndpointDescriptor{
 		Path:        exposureconnect.ExposureServiceExtendLeaseProcedure,
 		Method:      "POST",
 		Summary:     "Extend a lease",
-		Description: "Pushes a lease's expiry out by ttl_seconds from now.",
+		Description: "Replaces the duration of a current grant.",
 		Category:    "exposure",
 		Request: &module.Schema{
-			Type:       "object",
-			Properties: map[string]string{"lease_id": "string (required)", "ttl_seconds": "int64 (0 = default)"},
+			Type: "object",
+			Properties: map[string]string{"lease_id": "string (required)", "ttl_seconds": "int64 (0 = default)", "until_stopped": "bool",
+				"expires_at": "timestamp"},
 		},
 		Response: &module.Schema{
 			Type:       "object",
@@ -67,7 +81,7 @@ var Endpoints = []module.EndpointDescriptor{
 		Path:        exposureconnect.ExposureServiceRevokeLeaseProcedure,
 		Method:      "POST",
 		Summary:     "Revoke a lease",
-		Description: "Ends a lease immediately and retracts ingress unless the scenario is also CORE.",
+		Description: "Ends a lease immediately and retracts ingress unless it was published for good (CORE).",
 		Category:    "exposure",
 		Request: &module.Schema{
 			Type:       "object",
@@ -75,7 +89,7 @@ var Endpoints = []module.EndpointDescriptor{
 		},
 		Response: &module.Schema{
 			Type:       "object",
-			Properties: map[string]string{"retracted": "bool (false when scenario is also CORE)"},
+			Properties: map[string]string{"retracted": "bool (false when it was published for good)"},
 		},
 		Errors: []module.ErrorDesc{
 			{Status: 404, Code: "not_found", Description: "No lease with that id"},
@@ -90,7 +104,7 @@ var Endpoints = []module.EndpointDescriptor{
 		Path:        exposureconnect.ExposureServiceUnexposeProcedure,
 		Method:      "POST",
 		Summary:     "Unexpose a scenario",
-		Description: "Revokes a scenario's active lease by name, retracting ingress and the TM-created DNS record unless the scenario is also CORE.",
+		Description: "Revokes a scenario's active lease by name, retracting ingress and the TM-created DNS record unless it was published for good (CORE).",
 		Category:    "exposure",
 		Request: &module.Schema{
 			Type:       "object",
@@ -98,7 +112,7 @@ var Endpoints = []module.EndpointDescriptor{
 		},
 		Response: &module.Schema{
 			Type:       "object",
-			Properties: map[string]string{"retracted": "bool (false when scenario is also CORE)", "lease_id": "string"},
+			Properties: map[string]string{"retracted": "bool (false when it was published for good)", "lease_id": "string"},
 		},
 		Errors: []module.ErrorDesc{
 			{Status: 404, Code: "not_found", Description: "No active lease for that scenario"},
@@ -180,7 +194,7 @@ var Endpoints = []module.EndpointDescriptor{
 		Path:        exposureconnect.ExposureServiceReconcileProcedure,
 		Method:      "POST",
 		Summary:     "Reconcile exposure",
-		Description: "Re-derives CORE routes from the coreset closure and reaps expired leases. Idempotent; also run on a timer.",
+		Description: "Ends the leases that ran out. Idempotent; also run on a timer.",
 		Category:    "exposure",
 		Request: &module.Schema{
 			Type:       "object",
@@ -188,7 +202,7 @@ var Endpoints = []module.EndpointDescriptor{
 		},
 		Response: &module.Schema{
 			Type:       "object",
-			Properties: map[string]string{"core_ensured": "int32", "leases_reaped": "int32"},
+			Properties: map[string]string{"leases_reaped": "int32"},
 		},
 		Errors: []module.ErrorDesc{
 			{Status: 500, Code: "internal", Description: "Manifest or repository failure"},

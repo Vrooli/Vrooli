@@ -3,6 +3,7 @@ package config_test
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -11,7 +12,10 @@ import (
 	internalroutes "tunnel-manager/internal/routes"
 	"tunnel-manager/internal/testutil/mocks"
 
+	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/scheduletest"
+	"github.com/vrooli/api-core/storage"
 
 	"github.com/stretchr/testify/require"
 )
@@ -895,4 +899,52 @@ func TestLeasePreviewDoesNotActivateOrAuthenticateDisabledRoute(t *testing.T) {
 	routes.routes = append(routes.routes, route("web-console", 21234, true))
 	_, err = svc.PreviewLeaseBinding(context.Background(), "web-console")
 	require.Error(t, err)
+}
+
+func TestLocalSyncRequiresLeasedRootAndNeverRestartsPrimary(t *testing.T) {
+	primary, leased := t.TempDir(), t.TempDir()
+	roots := filerouting.New(storage.Paths{StateDir: primary})
+	runner := &mocks.FakeCmdRunner{}
+	svc := config.NewService(config.Deps{Repo: &fakeRepo{cfg: config.TunnelConfig{Mode: config.ModeLocal}}, Routes: &fakeRoutes{routes: []internalroutes.Route{route("notes", 3000, true)}}, Ledger: newFakeLedger(), Roots: roots, Runner: runner.Run})
+	ctx := database.WithTestMode(context.Background())
+	_, err := svc.Sync(ctx, false, false)
+	require.Error(t, err)
+	require.NoError(t, roots.InstallTestRoots(storage.Paths{StateDir: leased}, "lease", time.Minute))
+	t.Cleanup(func() { require.NoError(t, roots.ClearTestRoots("lease")) })
+	path := filepath.Join(leased, "config.yml")
+	seed := []byte("ingress:\n  - service: http_status:404\n")
+	require.NoError(t, os.WriteFile(path, seed, 0o644))
+	_, err = svc.Sync(ctx, false, false)
+	require.NoError(t, err)
+	require.Equal(t, 0, runner.CallCount())
+	require.EqualValues(t, 2, roots.LeaseStats().TestRootWrites)
+	require.Zero(t, roots.LeaseStats().PrimaryWritesDuringTestMode)
+	entries, err := os.ReadDir(primary)
+	require.NoError(t, err)
+	require.Empty(t, entries)
+	backups, err := filepath.Glob(path + ".backup.*")
+	require.NoError(t, err)
+	require.Len(t, backups, 1)
+	original, err := os.ReadFile(backups[0])
+	require.NoError(t, err)
+	require.Equal(t, seed, original)
+	for _, p := range []string{path, backups[0]} {
+		info, err := os.Stat(p)
+		require.NoError(t, err)
+		require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	}
+	live, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.Contains(t, string(live), "notes.example.invalid")
+}
+
+func TestDesktopConfigIgnoresHostConnectorSettings(t *testing.T) {
+	t.Setenv("VROOLI_DESKTOP_MODE", "true")
+	t.Setenv("TUNNEL_METRICS_URL", "http://127.0.0.1:20241")
+	t.Setenv("VROOLI_RUNTIME_URL", "")
+	svc := newSvc(&fakeRepo{cfg: config.TunnelConfig{Mode: config.ModeLocal, PromEndpoint: "localhost:9000"}}, &fakeRoutes{}, nil, &mocks.FakeCmdRunner{})
+	got, err := svc.GetConfig(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, got.PromEndpoint)
+	require.Equal(t, config.ModeRemote, got.Mode)
 }

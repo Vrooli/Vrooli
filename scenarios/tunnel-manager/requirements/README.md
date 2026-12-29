@@ -15,8 +15,9 @@ This registry is PRD-specific: it maps every Tunnel Manager operational target (
 | `06-liveness-probes/` | probes | OT-P0-009/010, OT-P1-001 |
 | `07-auto-recovery/` | recovery | OT-P0-011, OT-P1-005 |
 | `08-cli-interface/` | cli | OT-P0-012 |
-| `09-web-dashboard/` | ui | OT-P1-004 |
+| `09-web-dashboard/` | ui | OT-P1-004, OT-P1-008 |
 | `10-app-monitor-integration/` | exposure-query | OT-P1-007 |
+| `11-sign-in/` | access | OT-P0-013 |
 
 ## Lifecycle
 1. Operational targets in PRD map to folders here.

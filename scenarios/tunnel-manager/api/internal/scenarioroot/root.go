@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/vrooli/api-core/discovery"
 	repocontract "github.com/vrooli/repo-contract-go"
 )
 
@@ -21,12 +22,16 @@ type Resolver struct {
 	// override is true when VROOLI_SCENARIOS_ROOT supplies a validated,
 	// standalone scenarios directory without a repository contract.
 	override bool
+	desktop  *discovery.Resolver
 }
 
 // New resolves the active scenario layout once. VROOLI_SCENARIOS_ROOT is a
 // validated deployment override; ordinary lifecycle-managed processes use the
 // repository contract and its canonical environment resolution.
 func New() *Resolver {
+	if os.Getenv("VROOLI_DESKTOP_MODE") == "true" {
+		return NewDesktop()
+	}
 	if override := strings.TrimSpace(os.Getenv("VROOLI_SCENARIOS_ROOT")); override != "" {
 		root, err := filepath.Abs(override)
 		if err != nil {
@@ -64,23 +69,26 @@ func (r *Resolver) ScenariosRoot() (string, error) {
 	return r.scenariosRoot, nil
 }
 
-// ServiceFile resolves a scenario's service manifest through the repository
-// contract. An explicit scenarios-root override uses the documented default
-// service manifest path beneath that root.
-func (r *Resolver) ServiceFile(scenario string) (string, error) {
-	if r == nil {
-		return "", fmt.Errorf("scenario path resolver is nil")
+// open pins the selected scenarios directory for one lookup or catalog scan.
+// Each read stays relative to this handle, even when a symlink changes.
+func (r *Resolver) open() (*os.Root, error) {
+	dir, err := r.ScenariosRoot()
+	if err != nil {
+		return nil, err
 	}
-	if r.initErr != nil {
-		return "", r.initErr
+	return os.OpenRoot(dir)
+}
+
+func (r *Resolver) servicePath(scenario string) (string, error) {
+	if !filepath.IsLocal(scenario) || scenario == "." || filepath.Base(scenario) != scenario || strings.ContainsAny(scenario, `/\`) || strings.TrimSpace(scenario) != scenario {
+		return "", fmt.Errorf("invalid scenario name %q", scenario)
 	}
 	if r.override {
-		name := strings.TrimSpace(scenario)
-		clean := filepath.Clean(name)
-		if name == "" || clean == "." || filepath.IsAbs(name) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) || clean != name {
-			return "", fmt.Errorf("invalid scenario name %q", scenario)
-		}
-		return filepath.Join(r.scenariosRoot, clean, ".vrooli", "service.json"), nil
+		return filepath.Join(scenario, ".vrooli", "service.json"), nil
 	}
-	return r.contract.ScenarioFile(r.repoRoot, scenario, "service")
+	path, err := r.contract.ScenarioFile(r.repoRoot, scenario, "service")
+	if err != nil {
+		return "", err
+	}
+	return filepath.Rel(r.scenariosRoot, path)
 }

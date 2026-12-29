@@ -38,14 +38,14 @@ func TestServiceFileUsesContractWellKnownPath(t *testing.T) {
 	t.Setenv("VROOLI_SOURCE_ROOT", repoRoot)
 	t.Setenv("VROOLI_ROOT", "")
 
-	path, err := New().ServiceFile("secrets-manager")
+	path, err := New().servicePath("secrets-manager")
 	if err != nil {
 		t.Fatalf("ServiceFile() error = %v", err)
 	}
-	if _, err := os.Stat(path); err != nil {
-		t.Fatalf("ServiceFile() path %q is not readable: %v", path, err)
+	if _, err := New().Service("secrets-manager"); err != nil {
+		t.Fatal(err)
 	}
-	if want := filepath.Join(repoRoot, "scenarios", "secrets-manager", ".vrooli", "service.json"); path != want {
+	if want := filepath.Join("secrets-manager", ".vrooli", "service.json"); path != want {
 		t.Fatalf("ServiceFile() = %q, want %q", path, want)
 	}
 }

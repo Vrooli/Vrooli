@@ -56,7 +56,8 @@ type service struct {
 	runner   cmdrunner.Runner
 	doer     httpc.Doer
 	clock    schedule.Clock
-	endpoint string
+	endpoint func(context.Context) (string, error)
+	desktop  bool
 }
 
 // NewService constructs the production Service. endpoint is the cloudflared
@@ -70,8 +71,14 @@ func NewService(repo MetricsRepository, runner cmdrunner.Runner, doer httpc.Doer
 		runner:   runner,
 		doer:     doer,
 		clock:    clk,
-		endpoint: strings.TrimRight(endpoint, "/"),
+		endpoint: func(context.Context) (string, error) { return strings.TrimRight(endpoint, "/"), nil },
 	}
+}
+
+// NewDesktopService observes the runtime-owned connector. Only the bundled
+// listener is authoritative and the host CLI has no role in this process.
+func NewDesktopService(repo MetricsRepository, doer httpc.Doer, clk schedule.Clock, endpoint func(context.Context) (string, error)) Service {
+	return &service{repo: repo, doer: doer, clock: clk, endpoint: endpoint, desktop: true}
 }
 
 // Compile-time guarantee.
@@ -80,12 +87,12 @@ var _ Service = (*service)(nil)
 func (s *service) GetStatus(ctx context.Context) (TunnelStatus, *MetricsSample, error) {
 	score := scoreMax
 
-	managedState := s.checkManagedResource(ctx)
+	ready, readyLatency := s.checkReady(ctx)
+	managedState := s.checkManagedResource(ctx, ready)
 	if managedState != "active" {
 		score -= penaltyResourceDown
 	}
 
-	ready, readyLatency := s.checkReady(ctx)
 	if ready != "ok" {
 		score -= penaltyReadyFail
 	}
@@ -93,6 +100,9 @@ func (s *service) GetStatus(ctx context.Context) (TunnelStatus, *MetricsSample, 
 	status := StatusHealthy
 	var message string
 	switch {
+	case ready == "idle":
+		status = StatusOff
+		message = "The desktop connector starts with the first approved grant."
 	case score <= thresholdUnhealthy:
 		status = StatusUnhealthy
 		message = "tunnel is down or critically degraded"
@@ -138,7 +148,13 @@ func (s *service) Scrape(ctx context.Context) (MetricsSample, error) {
 
 // checkManagedResource queries the Vrooli-managed cloudflared resource. A runner error
 // (resource missing or control plane unavailable) is reported as "inactive".
-func (s *service) checkManagedResource(ctx context.Context) string {
+func (s *service) checkManagedResource(ctx context.Context, ready string) string {
+	if s.desktop {
+		if ready == "ok" {
+			return "active"
+		}
+		return "inactive"
+	}
 	out, err := s.runner(ctx, "vrooli", "resource", "status", "cloudflared", "--json")
 	if err != nil {
 		return "inactive"
@@ -167,8 +183,15 @@ func (s *service) checkManagedResource(ctx context.Context) string {
 // checkReady probes the cloudflared /ready endpoint, returning a status token
 // ("ok", "unreachable", "http_503", …) and the probe latency in milliseconds.
 func (s *service) checkReady(ctx context.Context) (string, int) {
+	endpoint, err := s.endpoint(ctx)
+	if err != nil {
+		return "unavailable", 0
+	}
+	if endpoint == "" {
+		return "idle", 0
+	}
 	start := s.clock.Now()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.endpoint+"/ready", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"/ready", nil)
 	if err != nil {
 		return "error", 0
 	}
@@ -188,7 +211,11 @@ func (s *service) checkReady(ctx context.Context) (string, int) {
 // fetch GETs path off the metrics endpoint and returns the body, mapping a
 // non-200 to an error.
 func (s *service) fetch(ctx context.Context, path string) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.endpoint+path, nil)
+	endpoint, err := s.endpoint(ctx)
+	if err != nil || endpoint == "" {
+		return "", errors.New("desktop connector endpoint unavailable")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+path, nil)
 	if err != nil {
 		return "", fmt.Errorf("request: %w", err)
 	}

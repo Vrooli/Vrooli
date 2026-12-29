@@ -193,7 +193,7 @@ export function RecoveryPanel() {
             <Button data-testid={selectors.recovery.recoverButton} onClick={() => setConfirming(true)} shape="square" size="lg">
               {t(strings.recovery.recoverButton)}
             </Button>
-            <RclCheckbox className="flex items-center gap-2 text-sm text-app-muted-foreground" label={<>{t(strings.recovery.recoverForce)}</>} data-testid={selectors.recovery.forceToggle} checked={force} onChange={(e) => setForce(e.target.checked)} />
+            <RclCheckbox className="recovery-force-input" label={<>{t(strings.recovery.recoverForce)}</>} data-testid={selectors.recovery.forceToggle} checked={force} onChange={(e) => setForce(e.target.checked)} />
           </div>
         </div>
         {force && (

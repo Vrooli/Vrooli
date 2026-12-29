@@ -7,20 +7,123 @@
   },
   "schemaVersion": "1.0.0",
   "scenario": "tunnel-manager",
-  "description": "Active experience contract for the Tunnel Manager Exposure Command Center. It binds operator surfaces to route, probe, lease, policy, recovery, and credential evidence without implying remote Cloudflare capability when credentials are absent.",
+  "description": "Manage remote access for individual apps, verify address protection and diagnose connection failures.",
   "pages": [
-    {"id": "overview", "path": "pages/overview.json", "title": "Overview", "status": "active"},
-    {"id": "exposure", "path": "pages/exposure.json", "title": "Exposure", "status": "active"},
-    {"id": "recovery", "path": "pages/recovery.json", "title": "Recovery & Events", "status": "active"},
-    {"id": "metrics", "path": "pages/metrics.json", "title": "Diagnostics", "status": "active"},
-    {"id": "audit", "path": "pages/audit.json", "title": "Governance", "status": "active"},
-    {"id": "drift", "path": "pages/drift.json", "title": "Ingress Drift", "status": "active"},
-    {"id": "settings", "path": "pages/settings.json", "title": "Settings & Readiness", "status": "active"}
+    {
+      "id": "overview",
+      "path": "pages/overview.json",
+      "title": "Overview",
+      "status": "active"
+    },
+    {
+      "id": "apps",
+      "path": "pages/apps.json",
+      "title": "Your apps",
+      "status": "active"
+    },
+    {
+      "id": "devices",
+      "path": "pages/devices.json",
+      "title": "Devices",
+      "status": "active"
+    },
+    {
+      "id": "activity",
+      "path": "pages/activity.json",
+      "title": "Activity",
+      "status": "active"
+    },
+    {
+      "id": "connections",
+      "path": "pages/connections.json",
+      "title": "Connections",
+      "status": "active"
+    },
+    {
+      "id": "diagnostics",
+      "path": "pages/diagnostics.json",
+      "title": "Diagnostics",
+      "status": "active"
+    },
+    {
+      "id": "settings",
+      "path": "pages/settings.json",
+      "title": "Settings",
+      "status": "active"
+    },
+    {
+      "id": "admin-overview",
+      "path": "pages/admin-overview.json",
+      "title": "Advanced overview",
+      "status": "active"
+    },
+    {
+      "id": "exposure",
+      "path": "pages/exposure.json",
+      "title": "Exposure",
+      "status": "active"
+    },
+    {
+      "id": "recovery",
+      "path": "pages/recovery.json",
+      "title": "Recovery & Events",
+      "status": "active"
+    },
+    {
+      "id": "metrics",
+      "path": "pages/metrics.json",
+      "title": "Diagnostics",
+      "status": "active"
+    },
+    {
+      "id": "audit",
+      "path": "pages/audit.json",
+      "title": "Governance",
+      "status": "active"
+    },
+    {
+      "id": "drift",
+      "path": "pages/drift.json",
+      "title": "Ingress Drift",
+      "status": "active"
+    },
+    {
+      "id": "admin-settings",
+      "path": "pages/admin-settings.json",
+      "title": "Advanced settings",
+      "status": "active"
+    }
   ],
   "journeys": [
-    {"id": "expose-scenario", "path": "journeys/expose-scenario.json", "title": "Expose a scenario", "status": "active"},
-    {"id": "reexpose-expired-route", "path": "journeys/reexpose-expired-route.json", "title": "Re-expose an expired route", "status": "active"},
-    {"id": "enable-public-assets", "path": "journeys/enable-public-assets.json", "title": "Enable anonymous public assets", "status": "active"},
-    {"id": "diagnose-route", "path": "journeys/diagnose-route.json", "title": "Diagnose a route", "status": "active"}
+    {
+      "id": "expose-scenario",
+      "path": "journeys/expose-scenario.json",
+      "title": "Add an app",
+      "status": "active"
+    },
+    {
+      "id": "reexpose-expired-route",
+      "path": "journeys/reexpose-expired-route.json",
+      "title": "Resume access",
+      "status": "active"
+    },
+    {
+      "id": "diagnose-route",
+      "path": "journeys/diagnose-route.json",
+      "title": "Diagnose an address",
+      "status": "active"
+    },
+    {
+      "id": "stop-access",
+      "path": "journeys/stop-access.json",
+      "title": "Stop remote access",
+      "status": "active"
+    },
+    {
+      "id": "enable-public-assets",
+      "path": "journeys/enable-public-assets.json",
+      "title": "Enable anonymous public assets",
+      "status": "active"
+    }
   ]
 }

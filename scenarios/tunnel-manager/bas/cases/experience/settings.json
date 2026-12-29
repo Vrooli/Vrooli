@@ -1,13 +1,20 @@
 {
   "metadata": {
     "name": "experience-settings",
-    "description": "Navigate to the settings experience page so its active experience specification has a browser automation evidence seam.",
+    "description": "Check the settings page and its settled result.",
     "requirement": "UX-EXPERIENCE-SETTINGS",
     "version": "1",
-    "labels": {"spec_entry_id": "settings", "reset": "none", "purpose": "experience-contract"},
+    "labels": {
+      "spec_entry_id": "settings",
+      "reset": "none",
+      "purpose": "experience-contract"
+    },
     "execution_mode": "observer"
   },
-  "settings": {"viewport_width": 1280, "viewport_height": 800},
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
   "nodes": [
     {
       "id": "navigate-settings",
@@ -20,7 +27,9 @@
           "wait_until": "NAVIGATE_WAIT_EVENT_DOMCONTENTLOADED",
           "timeout_ms": 30000
         },
-        "metadata": {"label": "Navigate to settings"}
+        "metadata": {
+          "label": "Navigate to settings"
+        }
       }
     },
     {
@@ -32,7 +41,9 @@
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         },
-        "metadata": {"label": "Wait for the settings surface"}
+        "metadata": {
+          "label": "Wait for the settings surface"
+        }
       }
     },
     {
@@ -45,20 +56,53 @@
           "timeout_ms": 10000,
           "failure_message": "Settings did not render its bound page surface"
         },
-        "metadata": {"label": "Assert settings surface is visible"}
+        "metadata": {
+          "label": "Assert settings surface is visible"
+        }
       }
     },
     {
-      "id": "assert-settings-readiness-lifecycle",
+      "id": "assert-settings-region",
       "action": {
         "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Check the bound result region"
+        },
         "assert": {
-          "selector": "[data-experience-surface=\"settings-readiness\"][data-experience-state=\"loading\"], [data-experience-surface=\"settings-readiness\"][data-experience-state=\"ready\"]",
+          "selector": "[data-experience-surface=\"settings-results\"]",
           "mode": "ASSERTION_MODE_VISIBLE",
           "timeout_ms": 10000,
-          "failure_message": "Settings readiness did not expose its async lifecycle surface"
+          "failure_message": "settings-results is missing"
+        }
+      }
+    },
+    {
+      "id": "wait-settings-loaded",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "[data-experience-surface=\"settings-results\"][data-experience-state=\"loading\"]",
+          "state": "WAIT_STATE_HIDDEN",
+          "timeout_ms": 15000
         },
-        "metadata": {"label": "Assert settings readiness lifecycle"}
+        "metadata": {
+          "label": "Wait for the initial request to settle"
+        }
+      }
+    },
+    {
+      "id": "assert-settings-ready",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "metadata": {
+          "label": "Check inventory and activity loaded"
+        },
+        "assert": {
+          "selector": "[data-experience-surface=\"settings-results\"][data-experience-state=\"ready\"]",
+          "mode": "ASSERTION_MODE_VISIBLE",
+          "timeout_ms": 10000,
+          "failure_message": "settings-results did not load its data"
+        }
       }
     }
   ]

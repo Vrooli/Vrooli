@@ -22,6 +22,7 @@ import "time"
 type Status string
 
 const (
+	StatusOff       Status = "off"
 	StatusHealthy   Status = "healthy"
 	StatusDegraded  Status = "degraded"
 	StatusUnhealthy Status = "unhealthy"
@@ -31,7 +32,7 @@ const (
 // managed-resource state and its /ready probe. It is computed on demand and never
 // persisted — the metrics time-series is the durable record.
 type TunnelStatus struct {
-	// Status is "healthy", "degraded", or "unhealthy".
+	// Off means the desktop connector is staged and waiting for a grant.
 	Status Status
 	// Systemd is the legacy wire-compatible name for the cloudflared
 	// managed-resource state (e.g. "active", "inactive").

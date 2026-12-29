@@ -61,7 +61,7 @@ describe("OverviewPanel", () => {
     const { configClient } = await import("../../api/config");
     vi.mocked(configClient.getConfig).mockResolvedValueOnce(
       makeConfigResponse({
-        config: makeTunnelConfig({ mode: 2 }),
+        config: makeTunnelConfig({ mode: Mode.LOCAL }),
         readiness: makeConfigReadiness({ syncReady: true, remoteAvailable: false, missingFields: [] }),
       }),
     );

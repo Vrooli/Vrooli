@@ -2,6 +2,9 @@ package tunnel_test
 
 import (
 	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -143,4 +146,33 @@ func TestListMetrics_PassesWindow(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, from, repo.queryFrom)
 	require.Equal(t, to, repo.queryTo)
+}
+
+func TestDesktopConnectorProbesOnlyTheBundledListener(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	clk := scheduletest.New(time.Now())
+	repo := &fakeRepo{latestErr: tunnel.ErrNoMetrics{}}
+	empty := tunnel.NewDesktopService(repo, nil, clk, func(context.Context) (string, error) { return "", nil })
+	status, _, err := empty.GetStatus(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, "idle", status.Ready)
+	require.Equal(t, tunnel.StatusOff, status.Status)
+	_, err = empty.Scrape(t.Context())
+	require.Error(t, err)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /ready", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
+	mux.HandleFunc("GET /metrics", func(w http.ResponseWriter, r *http.Request) { fmt.Fprintln(w, "cloudflared_tunnel_ha_connections 3") })
+	connector := httptest.NewServer(mux)
+	defer connector.Close()
+	svc := tunnel.NewDesktopService(repo, connector.Client(), clk, func(context.Context) (string, error) { return connector.URL, nil })
+	status, _, err = svc.GetStatus(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, tunnel.StatusHealthy, status.Status)
+	sample, err := svc.Scrape(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, 3, sample.HAConnections)
+	connector.Close()
+	status, _, err = svc.GetStatus(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, tunnel.StatusUnhealthy, status.Status)
 }

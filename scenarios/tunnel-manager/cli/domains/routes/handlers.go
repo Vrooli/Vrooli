@@ -31,17 +31,36 @@ func (h *handlers) listCall(ctx cliapp.OperationContext) (*routesv1.ListRoutesRe
 	if err != nil {
 		return nil, err
 	}
-	resp, err := h.client.ListRoutes(context.Background(), connect.NewRequest(&routesv1.ListRoutesRequest{Tier: tier}))
+	if ctx.BoolFlag("available-apps") && ctx.FlagProvided("tier") {
+		return nil, fmt.Errorf("--tier only filters routes, omit it with --available-apps")
+	}
+	resp, err := h.client.ListRoutes(context.Background(), connect.NewRequest(&routesv1.ListRoutesRequest{Tier: tier, IncludeAvailableApps: ctx.BoolFlag("available-apps")}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("list routes", err, nil)
 	}
 	if resp == nil || resp.Msg == nil {
 		return nil, fmt.Errorf("server returned no routes response")
 	}
+	if ctx.BoolFlag("available-apps") {
+		resp.Msg.Routes = nil
+	} else {
+		resp.Msg.AvailableApps = nil
+	}
 	return resp.Msg, nil
 }
 
-func (h *handlers) listReport(_ cliapp.OperationContext, message *routesv1.ListRoutesResponse) cliapp.ListReport {
+func (h *handlers) listReport(ctx cliapp.OperationContext, message *routesv1.ListRoutesResponse) cliapp.ListReport {
+	if ctx.BoolFlag("available-apps") {
+		results := make([]string, 0, len(message.AvailableApps))
+		for _, app := range message.AvailableApps {
+			port := "assigned on exposure"
+			if app.LocalPort > 0 {
+				port = strconv.Itoa(int(app.LocalPort))
+			}
+			results = append(results, fmt.Sprintf("%s — %s [%s, UI port %s]", app.Scenario, app.Name, app.Category, port))
+		}
+		return cliapp.ListReport{Summary: []string{fmt.Sprintf("Found %d installed UI app(s).", len(results))}, ResultsHeading: "Available apps", Results: results}
+	}
 	results := make([]string, 0, len(message.Routes))
 	for _, r := range message.Routes {
 		results = append(results, formatRoute(r))
@@ -106,13 +125,17 @@ func (h *handlers) createCall(ctx cliapp.OperationContext) (*routesv1.CreateRout
 		HealthPath:     ctx.Flag("health-path"),
 		PublicExposure: exposure,
 	}
+	if ctx.BoolFlag("disabled") {
+		enabled := false
+		req.Enabled = &enabled
+	}
 	if external {
 		if target == "" {
 			return nil, fmt.Errorf("--target is required with --external (e.g. http://127.0.0.1:9000)")
 		}
 		req.Source = routesv1.RouteSource_ROUTE_SOURCE_EXTERNAL
 		req.ServiceTarget = target
-	} else {
+	} else if req.Enabled == nil || ctx.FlagProvided("local-port") {
 		port, err := strconv.ParseInt(strings.TrimSpace(ctx.Flag("local-port")), 10, 32)
 		if err != nil {
 			return nil, fmt.Errorf("--local-port must be an integer for scenario routes (or use --external --target): %w", err)

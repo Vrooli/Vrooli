@@ -1,7 +1,7 @@
 {
   "_metadata": {
     "module": "ui",
-    "description": "Web UI dashboard (5-surface): Overview, Exposure (lease management), Recovery & Events, Metrics, and Audit, on the vrooli-default design kit.",
+    "description": "Manage remote access by app and review the evidence behind each address.",
     "prd_ref": "PRD.md",
     "priority": "P1",
     "schema_version": "1.0.0"
@@ -9,98 +9,96 @@
   "requirements": [
     {
       "id": "DASH-001",
-      "title": "Render the five operator dashboard surfaces",
+      "title": "Navigate by app and task",
       "status": "complete",
       "prd_ref": "OT-P1-004",
       "category": "ui",
       "criticality": "P1",
-      "description": "The dashboard provides five navigable surfaces \u2014 Overview, Exposure, Recovery & Events, Metrics, and Audit \u2014 each rendering live backend state.",
+      "description": "Overview, Your apps, Devices, Activity, Connections, Diagnostics and Settings have direct routes. Adding an app does not add a navigation entry.",
       "tags": [
-        "dashboard",
-        "5-surface"
+        "navigation",
+        "remote-access"
       ],
       "validation": [
         {
           "type": "test",
           "phase": "ui",
           "status": "implemented",
-          "ref": "ui/src/features/overview/OverviewPanel.test.tsx"
+          "ref": "ui/src/remote/Experience.test.tsx"
         }
       ]
     },
     {
       "id": "DASH-002",
-      "title": "Manage leases from the Exposure surface",
+      "title": "Manage access duration and withdrawal",
       "status": "complete",
       "prd_ref": "OT-P1-004",
       "category": "ui",
       "criticality": "P1",
-      "description": "The Exposure surface lists routes with tier and lease state and lets the operator request, extend, and revoke leases, reflecting the resulting state.",
+      "description": "Verify process ownership for a local web app and review sign-in before handoff. Choose a preset, deadline or explicit indefinite lease. Show a failed withdrawal even if another app closed successfully.",
       "tags": [
-        "exposure-ui",
-        "lease-management"
+        "lease-management",
+        "handoff"
       ],
       "validation": [
         {
           "type": "test",
           "phase": "ui",
           "status": "implemented",
-          "ref": "ui/src/features/exposure/ExposurePanel.test.tsx"
+          "ref": "ui/src/remote/AccessFlow.test.tsx"
         }
       ]
     },
     {
       "id": "DASH-003",
-      "title": "Display color-coded health on the Overview surface",
+      "title": "Find an app and act on its current state",
       "status": "complete",
       "prd_ref": "OT-P1-004",
       "category": "ui",
       "criticality": "P1",
-      "description": "The Overview surface shows tunnel and per-route health with green/yellow/red color coding for quick at-a-glance status, using accessible roles and WCAG AA contrast.",
+      "description": "Search and filter the inventory, distinguish active and saved addresses, and target actions to the selected app.",
       "tags": [
-        "overview",
-        "health",
-        "a11y"
+        "inventory",
+        "search"
       ],
       "validation": [
         {
           "type": "test",
           "phase": "ui",
           "status": "implemented",
-          "ref": "ui/src/features/overview/OverviewPanel.test.tsx"
+          "ref": "ui/src/remote/Catalog.test.tsx"
         }
       ]
     },
     {
       "id": "DASH-004",
-      "title": "Show metrics, recovery events, and audit findings on their surfaces",
+      "title": "Review connection evidence and control managed addresses",
       "status": "complete",
       "prd_ref": "OT-P1-004",
       "category": "ui",
       "criticality": "P1",
-      "description": "The Metrics surface charts cloudflared time-series, Recovery & Events lists recovery attempts/outcomes, and Audit lists port-compliance findings, each from live API data.",
+      "description": "Show sign-in risks and provider readiness. Keep externally controlled addresses outside managed closure. Preserve local preferences across visits.",
       "tags": [
-        "metrics",
-        "recovery-events",
-        "audit-ui"
+        "diagnostics",
+        "connections"
       ],
       "validation": [
         {
           "type": "test",
           "phase": "ui",
           "status": "implemented",
-          "ref": "ui/src/features/metrics/MetricsPanel.test.tsx"
+          "ref": "ui/src/remote/Operations.test.tsx"
         }
       ]
     },
     {
       "id": "DASH-005",
-      "title": "Expose public asset policy without weakening the primary application",
+      "title": "Review anonymous access for public assets",
       "status": "complete",
       "prd_ref": "OT-P1-008",
       "category": "ui",
       "criticality": "P1",
-      "description": "The Governance/Access surface reports the global /public/* bypass capability, per-host effective policy, ownership, and dry-run changes while clearly preserving authentication for the primary application.",
+      "description": "Report the global public asset setting and per-host effective policy. Preview changes within the public path while preserving sign-in for the primary app.",
       "tags": [
         "public-assets",
         "access-policy",

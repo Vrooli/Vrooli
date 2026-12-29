@@ -1,7 +1,7 @@
 {
   "_metadata": {
     "module": "exposure",
-    "description": "Tiered exposure broker: CORE always-on exposure from api-core/coreset and LEASED on-demand exposure (request/extend/revoke/reap), ensure-running delegation, plus budget-aware and usage-based controls.",
+    "description": "Tiered exposure broker: CORE exposure that a person chose for good and LEASED on-demand exposure (request/extend/revoke/reap), ensure-running delegation, plus budget-aware and usage-based controls.",
     "prd_ref": "PRD.md",
     "priority": "P0",
     "schema_version": "1.0.0"
@@ -9,15 +9,14 @@
   "requirements": [
     {
       "id": "TIER-001",
-      "title": "Guarantee every core-set scenario is always exposed",
+      "title": "Publish for good only by a person's choice",
       "status": "complete",
       "prd_ref": "OT-P0-003",
       "category": "exposure",
       "criticality": "P0",
-      "description": "Reconciliation ensures every scenario in packages/api-core/coreset has a CORE-tier route that is never auto-expired, recreating it if missing.",
+      "description": "A CORE-tier route is one a person published for good. It never expires. Reconciliation publishes nothing: a scenario that is kept running gets no address for that reason.",
       "tags": [
         "core-tier",
-        "coreset",
         "reconcile"
       ],
       "validation": [
@@ -31,12 +30,12 @@
     },
     {
       "id": "TIER-002",
-      "title": "Request, extend, revoke, and reap time-bounded leases",
+      "title": "Choose or change a duration and withdraw a grant",
       "status": "complete",
       "prd_ref": "OT-P0-004",
       "category": "exposure",
       "criticality": "P0",
-      "description": "A leased exposure is created with a default TTL (~1 week), can be extended and revoked, and a reaper removes expired leases plus their ingress unless the scenario is also CORE.",
+      "description": "Accept one duration, future date or explicit choice to stay on until stopped. Persist a grant before publication. Retry incomplete withdrawal, keep its address disabled and preserve it for reuse.",
       "tags": [
         "leased-tier",
         "ttl",

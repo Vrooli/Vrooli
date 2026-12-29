@@ -1,19 +1,6 @@
 # Deployment — Tunnel Manager
 
-This document records supported delivery tiers, packaging assumptions,
-runtime dependencies, and deployment readiness.
-
-
-Use this document to answer:
-
-- Where can this scenario run?
-- What runtime assumptions must hold?
-- What blocks desktop, mobile, cloud, SaaS, or enterprise packaging?
-- What must pass before deployment?
-
-> **Status:** Tier 1 local-stack deployment is implemented and validated.
-> Tunnel Manager runs where the host `cloudflared` daemon runs; container,
-> hosted cloud, SaaS, desktop, and mobile packaging remain deferred.
+Deploy Tunnel Manager alongside the host cloudflared process. Phone access uses a browser connected to that host.
 
 ## Supported Tiers
 
@@ -43,7 +30,7 @@ wherever the local stack and its tunnel daemon run.
   by the governed setup path, **not** by this scenario).
 - Cloudflare credentials: required only for **remote mode**
   (programmatic ingress via Cloudflare API v4). Configure through
-  Settings or `tunnel-manager config credentials-set` through the Vrooli
+  Connections or `tunnel-manager config credentials-set` through the Vrooli
   credential authority. `CLOUDFLARE_*` environment values are not a
   credential source.
   **Local mode** — generating `~/.cloudflared/config.yml` from the

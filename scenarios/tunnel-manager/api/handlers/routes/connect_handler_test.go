@@ -2,8 +2,11 @@ package routes_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
+	"tunnel-manager/internal/scenarioroot"
 
 	"tunnel-manager/handlers/routes"
 	"tunnel-manager/internal/authz"
@@ -12,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/connectx"
 	connectxtest "github.com/vrooli/api-core/connectxtest"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	routesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/routes"
 	routesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/routes/routes_v1connect"
@@ -21,6 +25,7 @@ import (
 
 // fakeService implements internalroutes.Service for handler tests.
 type fakeService struct {
+	updateIn    internalroutes.UpdateInput
 	listOut     []internalroutes.Route
 	getOut      internalroutes.Route
 	getErr      error
@@ -50,7 +55,8 @@ func (f *fakeService) List(_ context.Context, _ internalroutes.Tier) ([]internal
 	return f.listOut, nil
 }
 
-func (f *fakeService) Update(_ context.Context, _ string, _ internalroutes.UpdateInput) (internalroutes.Route, error) {
+func (f *fakeService) Update(_ context.Context, _ string, in internalroutes.UpdateInput) (internalroutes.Route, error) {
+	f.updateIn = in
 	return f.getOut, f.getErr
 }
 
@@ -154,4 +160,60 @@ func TestHandlerDelete(t *testing.T) {
 	resp, err := client.DeleteRoute(context.Background(), connect.NewRequest(&routesv1.DeleteRouteRequest{Id: "x"}))
 	require.NoError(t, err)
 	require.True(t, resp.Msg.Deleted)
+}
+
+func TestListRoutesDiscoversInstalledUIsWithoutStartingThem(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("VROOLI_SCENARIOS_ROOT", root)
+	for slug, manifest := range map[string]string{
+		"fixed":    `{"service":{"displayName":"Fixed App","category":"research"},"ports":{"ui":{"port":21042}}}`,
+		"ranged":   `{"ports":{"ui":{"range":"20000-24999"}}}`,
+		"api-only": `{"ports":{"api":{"port":18000}}}`,
+		"invalid":  `{"ports":{"ui":{"port":65536}}}`,
+		"broken":   `{`,
+	} {
+		dir := filepath.Join(root, slug, ".vrooli")
+		require.NoError(t, os.MkdirAll(dir, 0755))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "service.json"), []byte(manifest), 0600))
+	}
+	handler := routes.NewConnectHandler(routes.Deps{Service: &fakeService{listOut: []internalroutes.Route{{Scenario: "fixed"}}}, Catalog: scenarioroot.New()})
+	list := func(discover bool) *routesv1.ListRoutesResponse {
+		resp, err := handler.ListRoutes(t.Context(), connect.NewRequest(&routesv1.ListRoutesRequest{IncludeAvailableApps: discover}))
+		require.NoError(t, err)
+		require.Len(t, resp.Msg.Routes, 1)
+		return resp.Msg
+	}
+	require.Empty(t, list(false).AvailableApps)
+	apps := list(true).AvailableApps
+	require.Len(t, apps, 2)
+	require.Equal(t, "fixed", apps[0].Scenario)
+	require.Equal(t, "Fixed App", apps[0].Name)
+	require.Equal(t, "research", apps[0].Category)
+	require.EqualValues(t, 21042, apps[0].LocalPort)
+	require.Equal(t, "ranged", apps[1].Name)
+	require.Zero(t, apps[1].LocalPort)
+	require.NoError(t, os.RemoveAll(root))
+	require.Empty(t, list(true).AvailableApps)
+}
+
+func TestLocalWebAppMustBeSavedDisabled(t *testing.T) {
+	svc := new(fakeService)
+	client := newClient(t, svc)
+	_, err := client.CreateRoute(context.Background(), connect.NewRequest(&routesv1.CreateRouteRequest{Source: routesv1.RouteSource_ROUTE_SOURCE_EXTERNAL, ServiceTarget: "http://127.0.0.1:3000"}))
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	require.Zero(t, svc.createCalls)
+}
+
+func TestUpdatePortPreservesReviewPrecondition(t *testing.T) {
+	fake := &fakeService{}
+	client := newClient(t, fake)
+	reviewed := time.Unix(1700000000, 123456789).UTC()
+	_, err := client.UpdateRoute(t.Context(), connect.NewRequest(&routesv1.UpdateRouteRequest{Id: "phone", LocalPort: 21233, ExpectedUpdatedAt: timestamppb.New(reviewed)}))
+	require.NoError(t, err)
+	require.Equal(t, &reviewed, fake.updateIn.ExpectedUpdatedAt)
+	require.Nil(t, fake.updateIn.Enabled)
+	require.Equal(t, 21233, fake.updateIn.LocalPort)
+	_, err = client.UpdateRoute(t.Context(), connect.NewRequest(&routesv1.UpdateRouteRequest{Id: "phone", LocalPort: 21234, ExpectedUpdatedAt: &timestamppb.Timestamp{Nanos: -1}}))
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	require.Equal(t, 21233, fake.updateIn.LocalPort)
 }

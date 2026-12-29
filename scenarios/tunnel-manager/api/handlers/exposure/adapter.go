@@ -1,6 +1,7 @@
 package exposure
 
 import (
+	"tunnel-manager/handlers"
 	"tunnel-manager/handlers/prototime"
 	"tunnel-manager/internal/exposure"
 
@@ -8,15 +9,20 @@ import (
 )
 
 func leaseToProto(l exposure.Lease) *exposurev1.Lease {
-	return &exposurev1.Lease{
+	out := &exposurev1.Lease{
 		Id:            l.ID,
 		Scenario:      l.Scenario,
 		RequestedBy:   l.RequestedBy,
 		CreatedAt:     prototime.OptionalTimestamp(l.CreatedAt),
 		ExpiresAt:     prototime.OptionalTimestamp(l.ExpiresAt),
-		ExtendedCount: int32(l.ExtendedCount),
+		ExtendedCount: handlers.Int32(l.ExtendedCount),
 		Status:        leaseStatusToProto(l.Status),
+		UntilStopped:  l.UntilStopped(),
 	}
+	if out.UntilStopped {
+		out.ExpiresAt = nil
+	}
+	return out
 }
 
 func exposureToProto(e exposure.Exposure) *exposurev1.Exposure {
@@ -24,7 +30,7 @@ func exposureToProto(e exposure.Exposure) *exposurev1.Exposure {
 		Scenario:  e.Scenario,
 		Subdomain: e.Subdomain,
 		PublicUrl: e.PublicURL,
-		LocalPort: int32(e.LocalPort),
+		LocalPort: handlers.Int32(e.LocalPort),
 		Tier:      e.Tier,
 		Enabled:   e.Enabled,
 	}
@@ -36,6 +42,8 @@ func exposureToProto(e exposure.Exposure) *exposurev1.Exposure {
 
 func leaseStatusToProto(s exposure.LeaseStatus) exposurev1.LeaseStatus {
 	switch s {
+	case exposure.LeaseClosing:
+		return exposurev1.LeaseStatus_LEASE_STATUS_CLOSING
 	case exposure.LeaseActive:
 		return exposurev1.LeaseStatus_LEASE_STATUS_ACTIVE
 	case exposure.LeaseExpired:
@@ -49,6 +57,8 @@ func leaseStatusToProto(s exposure.LeaseStatus) exposurev1.LeaseStatus {
 
 func leaseStatusFromProto(s exposurev1.LeaseStatus) exposure.LeaseStatus {
 	switch s {
+	case exposurev1.LeaseStatus_LEASE_STATUS_CLOSING:
+		return exposure.LeaseClosing
 	case exposurev1.LeaseStatus_LEASE_STATUS_ACTIVE:
 		return exposure.LeaseActive
 	case exposurev1.LeaseStatus_LEASE_STATUS_EXPIRED:

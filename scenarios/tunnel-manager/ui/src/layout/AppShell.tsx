@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   BarChart3,
@@ -31,7 +32,9 @@ const PHONE_TAB_KEYS = new Set(["overview", "exposure", "recovery", "metrics"]);
  * main row; mobile collapses the sidebar to a pinned bottom nav.
  *
  * This is the real shell — replaces the centered single-card placeholder.
- * Page content renders into the `<Outlet />`; routes are configured in
+ * Page content renders into the `<Suspense fallback={<p role="status">{t(strings.common.loading)}</p>}>
+        <Outlet />
+      </Suspense>`; routes are configured in
  * `app/routes.tsx`.
  */
 export function AppShell() {
@@ -117,7 +120,7 @@ export function AppShell() {
           </div>
           <label data-testid={selectors.theme.switcher} className="flex items-center gap-2 text-xs text-app-muted-foreground">
             <span className="sr-only">{t(strings.theme.switcherLabel)}</span>
-            <RclSelect options={[...THEME_CHOICES.map((theme) => ({ value: String(theme), label: String(t(THEME_CHOICE_LABEL[theme])) }))]}
+            <RclSelect options={THEME_CHOICES.map((theme) => ({ value: theme, label: t(THEME_CHOICE_LABEL[theme]) }))}
               value={choice}
               onValueChange={(selectedValue) => setTheme(selectedValue as ThemeChoice)}
               data-testid={selectors.theme.select}
@@ -127,13 +130,15 @@ export function AppShell() {
           </label>
         </div>
       )}
-      onNavigate={(item) => navigate(item.href)}
+      onNavigate={(item) => void navigate(item.href)}
       navigationLabel={t(strings.layout.sidebarLabel)}
       mobileNavigationLabel={t(strings.layout.bottomNavLabel)}
       sidebarStorageKey="tunnel-manager.sidebar-width"
       testId={selectors.layout.shell}
     >
-      <Outlet />
+      <Suspense fallback={<p role="status">{t(strings.common.loading)}</p>}>
+        <Outlet />
+      </Suspense>
     </LibraryAppShell>
   );
 }

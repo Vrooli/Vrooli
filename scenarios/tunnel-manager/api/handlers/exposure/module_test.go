@@ -40,7 +40,7 @@ func (testCredentialStore) Delete(context.Context, []string) (internalconfig.Cre
 	return internalconfig.CredentialStatus{Ready: true}, nil
 }
 
-func TestIngressAdapter_ReconcileUsesConfiguredRemoteIngress(t *testing.T) {
+func TestGrantChecksSignInAndReadsBackRemoteIngress(t *testing.T) {
 	t.Setenv("VROOLI_TUNNEL_DOMAIN", "example.invalid")
 	ctx := context.Background()
 	d := db.NewSQLite(t)
@@ -65,12 +65,13 @@ func TestIngressAdapter_ReconcileUsesConfiguredRemoteIngress(t *testing.T) {
 
 	doer := &apihttptest.FakeDoer{}
 	doer.AddResponse(200, []byte(`{"success":true,"result":{"config":{"ingress":[{"service":"http_status:404"}]}}}`)) // read ingress
-	doer.AddResponse(200, []byte(`{"success":true,"result":{}}`))                                                     // push ingress
-	// Reconcile (Sync prune=true) now also ensures the proxied CNAME on the
+	// Ensure the proxied CNAME before publication on the
 	// remote path: resolve zone, look up, create.
 	doer.AddResponse(200, []byte(`{"success":true,"result":[{"id":"zone1"}]}`)) // zone lookup
 	doer.AddResponse(200, []byte(`{"success":true,"result":[]}`))               // find record (none)
 	doer.AddResponse(200, []byte(`{"success":true,"result":{"id":"rec1"}}`))    // create CNAME
+	doer.AddResponse(200, []byte(`{"success":true,"result":{}}`))
+	doer.AddResponse(200, []byte(`{"success":true,"result":{"config":{"ingress":[{"hostname":"agent-manager.example.invalid","service":"http://localhost:21100"},{"service":"http_status:404"}]}}}`))
 	cfgSvc := internalconfig.NewProductionService(d, clk, internalconfig.ProductionOptions{
 		Doer:            doer,
 		HomeDir:         t.TempDir(),
@@ -78,14 +79,26 @@ func TestIngressAdapter_ReconcileUsesConfiguredRemoteIngress(t *testing.T) {
 		CredentialStore: testCredentialStore{},
 	})
 
-	err = (ingressAdapter{cfg: cfgSvc}).Reconcile(ctx)
+	guard := new(testGuard)
+	cfgSvc.(internalconfig.Guarded).SetAccessGuard(guard)
+	err = cfgSvc.ApplyGrant(ctx, "agent-manager.example.invalid", "agent-manager", true)
 	require.NoError(t, err)
-	require.Equal(t, int64(5), doer.Calls.Load(), "adapter reconcile uses the configured Cloudflare ingress client, then ensures DNS")
+	require.Equal(t, 2, guard.calls)
+	require.Equal(t, int64(6), doer.Calls.Load(), "verify ingress after publication")
 	require.Equal(t, "GET", doer.Requests[0].Method)
-	require.Equal(t, "PUT", doer.Requests[1].Method)
-	body, err := io.ReadAll(doer.Requests[1].Body)
+	require.Equal(t, "PUT", doer.Requests[4].Method)
+	body, err := io.ReadAll(doer.Requests[4].Body)
 	require.NoError(t, err)
 	require.Contains(t, string(body), "agent-manager.example.invalid")
 	require.Contains(t, string(body), "http://localhost:21100")
-	require.Equal(t, "POST", doer.Requests[4].Method, "ensures the proxied CNAME after the ingress push")
+	require.Equal(t, "POST", doer.Requests[3].Method, "creates the CNAME before publication")
+}
+
+type testGuard struct{ calls int }
+
+func (g *testGuard) Changed()                                          {}
+func (g *testGuard) Closed(context.Context) (map[string]string, error) { return nil, nil }
+func (g *testGuard) Refuse(context.Context, []string, bool) (map[string]string, error) {
+	g.calls++
+	return map[string]string{}, nil
 }

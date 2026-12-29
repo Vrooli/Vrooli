@@ -1,14 +1,8 @@
-// Package access is the CLI's access-domain command surface. It binds the
-// ConfigService.GetAccessStatus RPC that reports the global /public
-// Access-bypass switch and the per-host bypass state, under a dedicated
-// `access` command group so operators reason about edge public-exemption
-// separately from base config and ingress drift.
-//
-// Follows the canonical domain shape: a Register(core, manifest) returning a
-// cliapp.SubcommandGroup built from cli/manifest.json via
-// cliapp.LoadFromManifest, plus one handler per Connect-RPC subcommand in
-// handlers.go. The global on/off toggle lives on `config public-exposure`
-// (ConfigService.SetPublicExposure); this group is read-only.
+// Package access is the CLI's access-domain command surface. `access audit`,
+// `access history` and `access status` only read; `access repair` closes what
+// is open to everyone; `access restore` and `access declare-public` can open an
+// address, so the API takes them from a person only. The /public switch itself
+// lives on `config public-exposure`.
 package access
 
 import (
@@ -21,12 +15,16 @@ import (
 const GroupName = "access"
 
 // Register builds the access subcommand group from the embedded manifest and
-// wires Connect-RPC bindings to handlers in handlers.go. status, dry-run, and
-// list all read GetAccessStatus and render distinct views of one response.
+// wires Connect-RPC bindings to handlers in handlers.go, audit.go and repair.go.
 func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup, error) {
 	h := newHandlers(core)
 	bindings := map[string]cliapp.PrimitiveHandler{
-		"ConfigService.GetAccessStatus": cliapp.ProtoList(h.statusCall, h.statusReport),
+		"AccessService.RepairAccess":     cliapp.ProtoMutation(h.repairCall, h.repairReport),
+		"AccessService.RestoreAccess":    cliapp.ProtoMutation(h.restoreCall, h.restoreReport),
+		"AccessService.DeclarePublic":    cliapp.ProtoMutation(h.declareCall, h.declareReport),
+		"AccessService.GetAccessHistory": cliapp.ProtoList(h.historyCall, h.historyReport),
+		"AccessService.AuditAccess":      cliapp.ProtoList(h.auditCall, h.auditReport),
+		"ConfigService.GetAccessStatus":  cliapp.ProtoList(h.statusCall, h.statusReport),
 	}
 	group, err := cliapp.LoadFromManifestPrimitives(manifest, GroupName, bindings)
 	if err != nil {

@@ -5,6 +5,7 @@ import (
 
 	"tunnel-manager/internal/authz"
 	"tunnel-manager/internal/module"
+	"tunnel-manager/internal/scenarioroot"
 
 	"github.com/vrooli/api-core/schedule"
 
@@ -26,6 +27,7 @@ func Module(db *database.RoutedDB, clk schedule.Clock, logger *log.Logger) modul
 	svc := internalroutes.NewService(repo)
 	connectPath, connectHandler := routesconnect.NewRoutesServiceHandler(NewConnectHandler(Deps{
 		Service:    svc,
+		Catalog:    scenarioroot.New(),
 		Logger:     logger,
 		Authorizer: authz.FromEnv(),
 	}))
@@ -54,17 +56,18 @@ var Endpoints = []module.EndpointDescriptor{
 		Path:        routesconnect.RoutesServiceListRoutesProcedure,
 		Method:      "POST",
 		Summary:     "List routes",
-		Description: "Returns all manifest routes ordered by subdomain, optionally filtered by tier, through the generated Connect-RPC Routes service.",
+		Description: "Returns manifest routes ordered by subdomain, optionally filtered by tier, and installed apps with UI listeners. A zero app port indicates a ranged listener.",
 		Category:    "routes",
 		Request: &module.Schema{
 			Type: "object",
 			Properties: map[string]string{
-				"tier": "Tier (TIER_CORE | TIER_LEASED; unset returns all)",
+				"tier":                 "Tier (TIER_CORE | TIER_LEASED; unset returns all)",
+				"includeAvailableApps": "boolean (read installed UI app declarations)",
 			},
 		},
 		Response: &module.Schema{
 			Type:       "object",
-			Properties: map[string]string{"routes": "array<Route>"},
+			Properties: map[string]string{"routes": "array<Route>", "availableApps": "array<AvailableApp> (installed UI apps, including stopped apps)"},
 		},
 		Errors: []module.ErrorDesc{
 			{Status: 500, Code: "internal", Description: "Repository read failure"},

@@ -94,6 +94,8 @@ type LedgerEntry struct {
 // IngressEntry is a fully-classified ingress hostname for the drift view.
 // It is the read-model row the GetDrift RPC, the CLI, and the UI render.
 type IngressEntry struct {
+	// Live distinguishes an actual tunnel rule from a leftover ownership row.
+	Live          bool
 	Hostname      string
 	ServiceTarget string
 	State         OwnershipState
@@ -193,7 +195,7 @@ func reconcile(mode Mode, desired []DesiredEntry, live []IngressRule, ledger []L
 // its presence in (desired, live, ledger). Split out of reconcile so the
 // classification matrix is isolated and individually testable.
 func classifyHostname(h string, d DesiredEntry, inDesired bool, lv IngressRule, inLive bool, l LedgerEntry, inLedger bool) IngressEntry {
-	e := IngressEntry{Hostname: h}
+	e := IngressEntry{Hostname: h, Live: inLive}
 	if inDesired {
 		e.Source = d.Source
 		e.Scenario = d.Scenario

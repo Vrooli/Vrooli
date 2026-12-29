@@ -1,6 +1,7 @@
 package tunnel
 
 import (
+	"tunnel-manager/handlers"
 	"tunnel-manager/internal/tunnel"
 
 	tunnelv1 "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/tunnel"
@@ -15,8 +16,8 @@ func statusToProto(s tunnel.TunnelStatus) *tunnelv1.TunnelStatus {
 		Status:         string(s.Status),
 		Systemd:        s.Systemd,
 		Ready:          s.Ready,
-		ReadyLatencyMs: int32(s.ReadyLatencyMS),
-		Score:          int32(s.Score),
+		ReadyLatencyMs: handlers.Int32(s.ReadyLatencyMS),
+		Score:          handlers.Int32(s.Score),
 		Message:        s.Message,
 		CheckedAt:      timestamppb.New(s.CheckedAt.UTC()),
 	}
@@ -30,9 +31,9 @@ func sampleToProto(m *tunnel.MetricsSample) *tunnelv1.MetricsSample {
 	}
 	return &tunnelv1.MetricsSample{
 		Id:            m.ID,
-		HaConnections: int32(m.HAConnections),
+		HaConnections: handlers.Int32(m.HAConnections),
 		RequestErrors: m.RequestErrors,
-		ActiveStreams: int32(m.ActiveStreams),
+		ActiveStreams: handlers.Int32(m.ActiveStreams),
 		SmoothedRttMs: m.SmoothedRTTMS,
 		ScrapedAt:     timestamppb.New(m.ScrapedAt.UTC()),
 	}

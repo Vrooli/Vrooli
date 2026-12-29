@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	accessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/access/access_v1connect"
 	configv1 "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/config"
 	configconnect "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/config/config_v1connect"
 
@@ -15,6 +16,7 @@ import (
 type handlers struct {
 	core   *cliapp.ScenarioApp
 	client configconnect.ConfigServiceClient
+	access accessconnect.AccessServiceClient
 }
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
@@ -22,6 +24,7 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers {
 	return &handlers{
 		core:   core,
 		client: configconnect.NewConfigServiceClient(httpClient, baseURL),
+		access: accessconnect.NewAccessServiceClient(httpClient, baseURL),
 	}
 }
 

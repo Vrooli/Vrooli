@@ -1,6 +1,7 @@
 package health
 
 import (
+	"context"
 	"net/http"
 
 	"tunnel-manager/internal/database"
@@ -15,8 +16,8 @@ import (
 // probe convention infrastructure (LB, Kubernetes) reaches for;
 // /api/v1/health is what API clients use so they only have to know
 // one base path.
-func Module(pinger database.Pinger, service, version string) module.Module {
-	h := NewHandler(Deps{Pinger: pinger, Service: service, Version: version})
+func Module(pinger database.Pinger, access func(context.Context) error, service, version string) module.Module {
+	h := NewHandler(Deps{Pinger: pinger, Access: access, Service: service, Version: version})
 	return module.Module{
 		Name: "health",
 		Mount: func(r *mux.Router) {

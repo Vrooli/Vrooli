@@ -110,8 +110,8 @@ export function AuditPanel() {
 
   return (
     <section data-testid={selectors.audit.panel} data-experience-surface="audit-results" data-experience-state={experienceState} className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between">
+        <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-lg font-semibold">{t(strings.audit.heading)}</h2>
           {auditQuery.data && (
             <StatusBadge
@@ -151,7 +151,7 @@ export function AuditPanel() {
       {results.length > 0 && (
         <label className="flex w-full flex-col gap-1 text-sm text-app-muted-foreground sm:max-w-xs">
           <span>{t(strings.audit.filterLabel)}</span>
-          <RclSelect options={[{ value: "all", label: String(t(strings.audit.filter.all)) }, { value: "violations", label: String(t(strings.audit.filter.violations)) }, { value: "compliant", label: String(t(strings.audit.filter.compliant)) }, { value: "mismatch", label: String(t(strings.audit.filter.mismatch)) }, { value: "missing-scenario", label: String(t(strings.audit.filter.missingScenario)) }, { value: "missing-port", label: String(t(strings.audit.filter.missingPort)) }]}
+          <RclSelect options={[{ value: "all", label: t(strings.audit.filter.all) }, { value: "violations", label: t(strings.audit.filter.violations) }, { value: "compliant", label: t(strings.audit.filter.compliant) }, { value: "mismatch", label: t(strings.audit.filter.mismatch) }, { value: "missing-scenario", label: t(strings.audit.filter.missingScenario) }, { value: "missing-port", label: t(strings.audit.filter.missingPort) }]}
             data-testid={selectors.audit.statusFilter}
             className="min-h-11 rounded-control border border-app-border bg-app-surface px-3 py-2 text-app-foreground"
             value={filter}
@@ -221,7 +221,7 @@ export function AuditPanel() {
             <div className="grid gap-3 p-3 md:hidden">
               {filteredResults.map((result: PortAuditResult) => (
                 <article key={result.subdomain} className="min-w-0 w-full max-w-full break-words rounded-control border border-app-border bg-app-surface-muted p-3">
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="break-words font-medium">{result.scenario}</p>
                       <p className="truncate text-xs text-app-muted-foreground">{result.subdomain}</p>

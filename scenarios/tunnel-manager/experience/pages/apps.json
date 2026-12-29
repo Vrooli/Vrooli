@@ -1,0 +1,98 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "apps",
+    "title": "Your apps",
+    "routes": [
+      "/apps"
+    ],
+    "purpose": "Find a saved app, review its address and manage how long it stays available."
+  },
+  "priorities": [
+    {
+      "statement": "Keep stopped apps discoverable even after the lease ends."
+    }
+  ],
+  "states": [
+    {
+      "id": "loading",
+      "description": "Waiting for the first response."
+    },
+    {
+      "id": "ready",
+      "description": "Find a saved app, review its address and manage how long it stays available."
+    },
+    {
+      "id": "partial",
+      "description": "Some checks are unavailable. Keep the remaining evidence visible."
+    },
+    {
+      "id": "request-error",
+      "description": "The request failed. Explain what could not be read."
+    },
+    {
+      "id": "empty",
+      "description": "There are no matching records."
+    }
+  ],
+  "regions": [
+    {
+      "id": "apps-results",
+      "purpose": "Find a saved app, review its address and manage how long it stays available.",
+      "component": {
+        "library": {
+          "component": "experience-surface",
+          "version": "1.0.3"
+        }
+      },
+      "lifecycle": {
+        "kind": "async",
+        "states": [
+          "loading",
+          "ready",
+          "partial",
+          "error",
+          "empty"
+        ]
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "page",
+      "role": "region",
+      "name": "Your apps"
+    }
+  ],
+  "claims": [
+    {
+      "id": "page-present",
+      "type": "element-present",
+      "statement": "Your apps has a dedicated page region.",
+      "tier": "machine",
+      "elements": [
+        "page"
+      ]
+    },
+    {
+      "id": "evidence",
+      "type": "custom",
+      "statement": "Search and filters change the collection without changing remote access.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "regions": {
+      "apps-results": {
+        "selector": "[data-experience-surface=\"apps-results\"]"
+      }
+    },
+    "elements": {
+      "page": {
+        "testid": "page-apps"
+      }
+    }
+  }
+}

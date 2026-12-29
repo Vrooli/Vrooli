@@ -1,4 +1,14 @@
 :root {
+  --color-remote-ink: #152441;
+  --color-remote-background: #f8fafd;
+  --color-remote-primary: #2459dd;
+  --color-remote-border: #dfe5ef;
+  --color-remote-muted: #596983;
+  --color-remote-hover: #edf3ff;
+  --color-remote-live: #11aa79;
+  --color-remote-route: #336ee9;
+  --radius-remote-control: 10px;
+  --font-remote: Inter, system-ui;
   --color-background: #f8fafc;
   --color-shell: #020617;
   --color-surface: #ffffff;

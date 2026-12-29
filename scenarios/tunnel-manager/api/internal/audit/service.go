@@ -2,13 +2,11 @@ package audit
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"strings"
 
 	"tunnel-manager/internal/manifest"
+	"tunnel-manager/internal/scenarioroot"
 )
 
 // RoutesReader is the narrow seam the audit service depends on to read the
@@ -20,13 +18,6 @@ type RoutesReader interface {
 	// List returns manifest routes, optionally filtered by tier. The audit
 	// service passes the empty Tier to read every route.
 	List(ctx context.Context, tier manifest.Tier) ([]manifest.Route, error)
-}
-
-// ScenarioFileResolver resolves the contract-owned service manifest for a
-// scenario. Production uses Tunnel Manager's shared repo-contract resolver;
-// tests may use the root adapter provided by NewService.
-type ScenarioFileResolver interface {
-	ServiceFile(scenario string) (string, error)
 }
 
 // Service is the application-layer surface the audit handlers depend on. It
@@ -44,29 +35,11 @@ type Service interface {
 
 type service struct {
 	routes        RoutesReader
-	scenarioFiles ScenarioFileResolver
+	scenarioFiles *scenarioroot.Resolver
 }
 
-// NewService constructs the production Service. scenariosRoot is the path to
-// the directory holding scenario folders (each with a .vrooli/service.json);
-// it is injectable so tests can point it at a temp tree.
-func NewService(routes RoutesReader, scenariosRoot string) Service {
-	return NewServiceWithScenarioFiles(routes, rootScenarioFileResolver(scenariosRoot))
-}
-
-// NewServiceWithScenarioFiles constructs the audit service with a resolver
-// that honors the repository contract's well-known scenario paths.
-func NewServiceWithScenarioFiles(routes RoutesReader, files ScenarioFileResolver) Service {
+func NewService(routes RoutesReader, files *scenarioroot.Resolver) Service {
 	return &service{routes: routes, scenarioFiles: files}
-}
-
-type rootScenarioFileResolver string
-
-func (r rootScenarioFileResolver) ServiceFile(scenario string) (string, error) {
-	if strings.TrimSpace(string(r)) == "" {
-		return "", fmt.Errorf("scenarios root is empty")
-	}
-	return filepath.Join(string(r), scenario, ".vrooli", "service.json"), nil
 }
 
 // Compile-time guarantee.
@@ -83,7 +56,7 @@ func (s *service) RunAudit(ctx context.Context) ([]PortAuditResult, error) {
 		if !route.Enabled {
 			continue
 		}
-		results = append(results, s.auditRoute(route))
+		results = append(results, s.auditRoute(ctx, route))
 	}
 	return results, nil
 }
@@ -100,48 +73,26 @@ func newResult(route manifest.Route, status AuditStatus, detail string) PortAudi
 	}
 }
 
-// auditRoute classifies one route against its scenario's service.json. The
-// real service.json shape is `{"ports": {"ui": {"port": <int>, "env_var":
-// "...", "range": "..."}}}`; a fixed UI port lives at ports.ui.port and is 0
-// (absent) when the scenario uses a ranged/dynamic port instead.
-func (s *service) auditRoute(route manifest.Route) PortAuditResult {
-	if s.scenarioFiles == nil {
-		return newResult(route, StatusMissingScenario, "service.json resolver is not configured")
+func (s *service) auditRoute(ctx context.Context, route manifest.Route) PortAuditResult {
+	svc, err := s.scenarioFiles.ServiceContext(ctx, route.Scenario)
+	if errors.Is(err, scenarioroot.ErrInvalidManifest) {
+		return newResult(route, StatusMissingPort, err.Error())
 	}
-	svcPath, resolveErr := s.scenarioFiles.ServiceFile(route.Scenario)
-	if resolveErr != nil {
-		return newResult(route, StatusMissingScenario, fmt.Sprintf("service.json not found: %v", resolveErr))
-	}
-	data, err := os.ReadFile(svcPath)
 	if err != nil {
-		return newResult(route, StatusMissingScenario, fmt.Sprintf("service.json not found: %s", svcPath))
+		return newResult(route, StatusMissingScenario, fmt.Sprintf("service.json not found: %v", err))
 	}
-
-	var svc struct {
-		Ports map[string]struct {
-			Port   int    `json:"port"`
-			EnvVar string `json:"env_var"`
-		} `json:"ports"`
-	}
-	if err := json.Unmarshal(data, &svc); err != nil {
-		return newResult(route, StatusMissingPort, fmt.Sprintf("failed to parse service.json: %v", err))
-	}
-
-	// Tunnel routes point at the UI surface, so the fixed UI port is the
-	// compliance anchor.
-	uiPort, hasUI := svc.Ports["ui"]
-	if !hasUI || uiPort.Port == 0 {
+	port := int(svc.UIPort)
+	if port == 0 {
 		return newResult(route, StatusMissingPort, "no fixed UI port defined in service.json")
 	}
-
-	if uiPort.Port != route.LocalPort {
-		r := newResult(route, StatusMismatch, fmt.Sprintf("manifest expects port %d but service.json has %d", route.LocalPort, uiPort.Port))
-		r.ActualPort = uiPort.Port
+	if port != route.LocalPort {
+		r := newResult(route, StatusMismatch, fmt.Sprintf("manifest expects port %d but service.json has %d", route.LocalPort, port))
+		r.ActualPort = port
 		return r
 	}
 
 	r := newResult(route, StatusCompliant, "")
-	r.ActualPort = uiPort.Port
+	r.ActualPort = port
 	return r
 }
 

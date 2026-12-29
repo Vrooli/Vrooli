@@ -11,45 +11,61 @@ import { selectors } from "../consts/selectors";
 import { TestAppRouter } from "./routes";
 
 const renderAt = (path: string) =>
-  renderWithProviders(<TestAppRouter initialEntries={[path]} />, { withoutRouter: true });
+  renderWithProviders(<TestAppRouter initialEntries={[path]} />, {
+    withoutRouter: true,
+  });
 
 describe("AppRouter", () => {
   afterEach(() => {
     cleanup();
   });
 
-  it("renders the overview surface at /", () => {
-    renderAt("/");
-    expect(screen.getByTestId(selectors.pages.overview)).toBeInTheDocument();
+  it("renders the advanced overview at /admin/overview", async () => {
+    renderAt("/admin/overview");
+    expect(
+      await screen.findByTestId(selectors.pages.overview),
+    ).toBeInTheDocument();
   });
 
-  it("renders the exposure surface at /exposure", () => {
+  it("renders the exposure surface at /exposure", async () => {
     renderAt("/exposure");
-    expect(screen.getByTestId(selectors.pages.exposure)).toBeInTheDocument();
+    expect(
+      await screen.findByTestId(selectors.pages.exposure),
+    ).toBeInTheDocument();
   });
 
-  it("renders the recovery surface at /recovery", () => {
+  it("renders the recovery surface at /recovery", async () => {
     renderAt("/recovery");
-    expect(screen.getByTestId(selectors.pages.recovery)).toBeInTheDocument();
+    expect(
+      await screen.findByTestId(selectors.pages.recovery),
+    ).toBeInTheDocument();
   });
 
-  it("renders the metrics surface at /metrics", () => {
+  it("renders the metrics surface at /metrics", async () => {
     renderAt("/metrics");
-    expect(screen.getByTestId(selectors.pages.metrics)).toBeInTheDocument();
+    expect(
+      await screen.findByTestId(selectors.pages.metrics),
+    ).toBeInTheDocument();
   });
 
-  it("renders the audit surface at /audit", () => {
+  it("renders the audit surface at /audit", async () => {
     renderAt("/audit");
-    expect(screen.getByTestId(selectors.pages.audit)).toBeInTheDocument();
+    expect(
+      await screen.findByTestId(selectors.pages.audit),
+    ).toBeInTheDocument();
   });
 
-  it("renders the drift surface at /drift", () => {
+  it("renders the drift surface at /drift", async () => {
     renderAt("/drift");
-    expect(screen.getByTestId(selectors.pages.drift)).toBeInTheDocument();
+    expect(
+      await screen.findByTestId(selectors.pages.drift),
+    ).toBeInTheDocument();
   });
 
-  it("renders the settings page at /settings", () => {
-    renderAt("/settings");
-    expect(screen.getByTestId(selectors.pages.settings)).toBeInTheDocument();
+  it("renders the advanced settings page at /admin/settings", async () => {
+    renderAt("/admin/settings");
+    expect(
+      await screen.findByTestId(selectors.pages.settings),
+    ).toBeInTheDocument();
   });
 });

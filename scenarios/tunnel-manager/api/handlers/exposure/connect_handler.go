@@ -2,9 +2,12 @@ package exposure
 
 import (
 	"context"
+	"google.golang.org/protobuf/types/known/timestamppb"
 	"log"
+	"math"
 	"time"
 
+	"tunnel-manager/handlers"
 	"tunnel-manager/internal/authz"
 	"tunnel-manager/internal/exposure"
 	"tunnel-manager/internal/logging"
@@ -35,10 +38,15 @@ func (h *connectHandler) Expose(ctx context.Context, req *connect.Request[exposu
 	if err := h.deps.Authorizer.Authorize(ctx, authz.OperationExposureExpose, req.Header()); err != nil {
 		return nil, authz.ToConnectError(err)
 	}
+	duration, err := readDuration(req.Msg.TtlSeconds, req.Msg.UntilStopped, req.Msg.ExpiresAt)
+	if err != nil {
+		return nil, exposure.ToConnectError(err)
+	}
 	lease, url, localPort, portAssigned, err := h.deps.Service.Expose(ctx, exposure.ExposeInput{
-		Scenario:    req.Msg.Scenario,
-		TTL:         time.Duration(req.Msg.TtlSeconds) * time.Second,
-		RequestedBy: req.Msg.RequestedBy,
+		LocalOwnerID: req.Msg.LocalOwnerId,
+		Scenario:     req.Msg.Scenario,
+		Duration:     duration,
+		RequestedBy:  req.Msg.RequestedBy,
 	})
 	if err != nil {
 		connectErr := exposure.ToConnectError(err)
@@ -50,7 +58,7 @@ func (h *connectHandler) Expose(ctx context.Context, req *connect.Request[exposu
 	return connect.NewResponse(&exposurev1.ExposeResponse{
 		Lease:        leaseToProto(lease),
 		PublicUrl:    url,
-		LocalPort:    int32(localPort),
+		LocalPort:    handlers.Int32(localPort),
 		PortAssigned: portAssigned,
 	}), nil
 }
@@ -59,7 +67,11 @@ func (h *connectHandler) ExtendLease(ctx context.Context, req *connect.Request[e
 	if err := h.deps.Authorizer.Authorize(ctx, authz.OperationExposureExtend, req.Header()); err != nil {
 		return nil, authz.ToConnectError(err)
 	}
-	lease, err := h.deps.Service.ExtendLease(ctx, req.Msg.LeaseId, time.Duration(req.Msg.TtlSeconds)*time.Second)
+	duration, err := readDuration(req.Msg.TtlSeconds, req.Msg.UntilStopped, req.Msg.ExpiresAt)
+	if err != nil {
+		return nil, exposure.ToConnectError(err)
+	}
+	lease, err := h.deps.Service.ExtendLease(ctx, req.Msg.LeaseId, duration)
 	if err != nil {
 		connectErr := exposure.ToConnectError(err)
 		if connect.CodeOf(connectErr) == connect.CodeInternal {
@@ -142,13 +154,37 @@ func (h *connectHandler) Reconcile(ctx context.Context, req *connect.Request[exp
 	if err := h.deps.Authorizer.Authorize(ctx, authz.OperationExposureReconcile, req.Header()); err != nil {
 		return nil, authz.ToConnectError(err)
 	}
-	coreEnsured, reaped, err := h.deps.Service.Reconcile(ctx)
+	reaped, err := h.deps.Service.Reconcile(ctx)
 	if err != nil {
 		h.deps.Logger.Printf("exposure.Reconcile: %v", err)
 		return nil, exposure.ToConnectError(err)
 	}
 	return connect.NewResponse(&exposurev1.ReconcileResponse{
-		CoreEnsured:  int32(coreEnsured),
-		LeasesReaped: int32(reaped),
+		LeasesReaped: handlers.Int32(reaped),
 	}), nil
+}
+
+func readDuration(seconds int64, untilStopped bool, at *timestamppb.Timestamp) (exposure.Duration, error) {
+	if seconds < 0 || seconds > math.MaxInt64/int64(time.Second) {
+		return exposure.Duration{}, exposure.ErrInvalidExposure{Field: "ttl_seconds", Reason: "out of range"}
+	}
+	d := exposure.Duration{TTL: time.Duration(seconds) * time.Second, UntilStopped: untilStopped}
+	if at != nil {
+		if at.CheckValid() != nil || at.AsTime().IsZero() {
+			return exposure.Duration{}, exposure.ErrInvalidExposure{Field: "expires_at", Reason: "invalid timestamp"}
+		}
+		d.ExpiresAt = at.AsTime()
+	}
+	return d, nil
+}
+
+func (h *connectHandler) CheckLocalApp(ctx context.Context, req *connect.Request[exposurev1.CheckLocalAppRequest]) (*connect.Response[exposurev1.CheckLocalAppResponse], error) {
+	if err := h.deps.Authorizer.Authorize(ctx, authz.OperationExposureExpose, req.Header()); err != nil {
+		return nil, authz.ToConnectError(err)
+	}
+	status, owner, err := exposure.CheckLocalApp(ctx, int(req.Msg.Port))
+	if err != nil {
+		return nil, exposure.ToConnectError(err)
+	}
+	return connect.NewResponse(&exposurev1.CheckLocalAppResponse{OwnerId: owner, Status: handlers.Int32(status)}), nil
 }

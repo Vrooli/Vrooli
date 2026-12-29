@@ -13,9 +13,63 @@
           "max_bytes": "5GiB",
           "rationale": "Durable storage is bounded by the workload byte ceiling; it is alarm-only because the data is not regenerable."
         }
+      },
+      "database": {
+        "rung": "owned",
+        "kind": "file",
+        "subpath": "tunnel-manager.db",
+        "class": "data",
+        "format": "sqlite",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Saved addresses, grants, Access policies and operational history.",
+        "budget": {
+          "max_bytes": "5GiB",
+          "rationale": "Alarm threshold inherited from the data directory. Storage Manager observed 485,551,632 data bytes on 2026-12-28. Never delete durable access history to satisfy the threshold."
+        },
+        "sqlite_maintenance": {
+          "mode": "reuse",
+          "rationale": "Repeated probes and grant activity reuse pages released by retention. Preserve the existing database without a live rewrite."
+        }
+      },
+      "database_wal": {
+        "rung": "owned",
+        "kind": "file",
+        "subpath": "tunnel-manager.db-wal",
+        "class": "data",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "SQLite controls the lifetime of this sidecar. Keep it with the main file."
+      },
+      "database_shm": {
+        "rung": "owned",
+        "kind": "file",
+        "subpath": "tunnel-manager.db-shm",
+        "class": "data",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "SQLite controls the lifetime of this sidecar. Keep it with the main file."
+      },
+      "retention_receipt": {
+        "rung": "owned",
+        "kind": "file",
+        "subpath": "retention/enforcement-receipt.json",
+        "class": "state",
+        "format": "json",
+        "regenerable": true,
+        "sensitive": false,
+        "rationale": "The retention worker replaces its latest operational budget receipt on each run.",
+        "budget": {
+          "max_bytes": "1MiB",
+          "max_age": "30d",
+          "rationale": "One receipt measured 148 bytes on 2026-12-28. Allow room for additional retention policies."
+        }
       }
     },
-    "rationale": "Storage surfaces are declared from observed canonical scenario directories; external resource databases are not claimed by this scenario."
+    "rationale": "Tunnel Manager owns its local database and the retention receipt. SQLite manages the write-ahead log and shared memory."
   },
   "service": {
     "parent": "vrooli",
@@ -29,6 +83,9 @@
       "react-ui",
       "go-api"
     ]
+  },
+  "skills": {
+    "usage": { "source": "skills/tunnel-manager/SKILL.md" }
   },
   "generation": {
     "template": {
@@ -126,6 +183,14 @@
         "required": false,
         "description": "Assigns a free in-band fixed UI port (range→fixed) so a ranged scenario can be exposed as a scenario route, and releases it on revoke. Best-effort: already-fixed scenarios expose without it.",
         "startup_policy": "try_start"
+      },
+      "notification-hub": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "description": "Tells the person when an address was open to everyone and what was done about it.",
+        "degraded_behavior": "The notice waits in Tunnel Manager until Notification Hub takes it; the check and the repair go on."
       }
     }
   },

@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+	"tunnel-manager/internal/manifest"
 
 	"tunnel-manager/handlers/config"
 	"tunnel-manager/internal/authz"
@@ -539,3 +540,5 @@ func TestPhonePreviewRequiresRouteAuthority(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "console", resp.Msg.Binding.Audience)
 }
+func (f *fakeService) ApplyGrant(context.Context, string, string, bool) error    { return nil }
+func (f *fakeService) IsPublished(context.Context, manifest.Route) (bool, error) { return false, nil }

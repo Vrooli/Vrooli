@@ -14,6 +14,7 @@
     "07-auto-recovery/module.json",
     "08-cli-interface/module.json",
     "09-web-dashboard/module.json",
-    "10-app-monitor-integration/module.json"
+    "10-app-monitor-integration/module.json",
+    "11-sign-in/module.json"
   ]
 }

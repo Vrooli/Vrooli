@@ -62,6 +62,6 @@ export const makeExposureMocks = (): ExposureMocks => ({
     extendLease: vi.fn().mockResolvedValue({ lease: undefined }),
     revokeLease: vi.fn().mockResolvedValue({ retracted: true }),
     isExposed: vi.fn().mockResolvedValue({ exposed: false, publicUrl: "" }),
-    reconcile: vi.fn().mockResolvedValue({ coreEnsured: 0, leasesReaped: 0 }),
+    reconcile: vi.fn().mockResolvedValue({ leasesReaped: 0 }),
   },
 });

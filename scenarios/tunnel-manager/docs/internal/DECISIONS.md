@@ -1,29 +1,17 @@
 # Decisions — Tunnel Manager
 
-This document records durable decisions and tradeoffs future agents
-should not accidentally relitigate.
-
-
-Use this document when a choice:
-
-- affects multiple files or future agents,
-- rejects a plausible alternative,
-- changes architecture, deployment, data, security, monetization, or
-  testing direction,
-- needs a revisit trigger.
-
-Routine implementation log entries belong in [`PROGRESS.md`](PROGRESS.md).
-Known unresolved issues belong in [`PROBLEMS.md`](PROBLEMS.md).
+Record choices that affect more than one caller or change the consequences of publishing an app.
 
 ## Decision Log
 
 | Date | Decision | Context | Consequences | Revisit Trigger |
 |---|---|---|---|---|
+| 2026-12-28 | Use an app as the unit of management and a lease as the revocable grant. | Atlas 3 and Pocket 3 need consistent duration and withdrawal behavior. | An indefinite lease stays revocable. Pending cleanup survives process failure. Devices shows locally confirmed tests. | Revisit when a provider can attest device identity. |
 | 2026-06-18 | Use the generated `react-vite` scenario documentation contract. | Scenario scaffold was generated from the template. | Docs start with stubs and maturity metadata in `docs/manifest.json`. | Revisit when scenario adopts a different template or doc contract. |
 | 2026-06-18 | **Regenerate from react-vite + port logic** rather than migrate the old scenario in place. | The prior tunnel-manager predated template 1.0.0 (no `generation` block, REST/JSON, no proto, horizontal layers). | Clean Connect-RPC + screaming-architecture foundation; old logic ported from `/tmp/tunnel-manager-OLD-reference`. | n/a (foundational). Mirrors `scenario-authenticator` precedent. |
 | 2026-06-18 | **SQLite only** (no Postgres). | Foundational infra must keep working when other resources are down; old scenario wrongly required Postgres with an empty schema. | Self-contained; manifest/leases/metrics/probes/recovery in SQLite. | Revisit only if a domain truly needs a shared relational store. |
 | 2026-06-18 | Reframe as a **tiered exposure broker** (CORE always-on + LEASED on-demand TTL), per-route subdomains. | Operator currently adds Cloudflare public hostnames manually; hostname budget is finite; core scenarios must always be reachable. | New `exposure` domain; CF ingress automation promoted P1→P0. | Revisit tiers if Cloudflare cap proves very low or multi-tunnel arrives. |
-| 2026-06-18 | **CORE tier = `packages/api-core/coreset`.** | A queryable SSOT of essential scenarios already exists and drives the self-improvement loop. | `exposure` reconciles coreset members as always-exposed. | Revisit if coreset semantics change or a tunnel-specific pin-list is needed. |
+| 2026-06-18 | *Replaced 2026-12-25.* **CORE tier = `packages/api-core/coreset`.** | A queryable SSOT of essential scenarios already exists and drives the self-improvement loop. | `exposure` reconciles coreset members as always-exposed. | Revisit if coreset semantics change or a tunnel-specific pin-list is needed. |
 | 2026-06-18 | **LEASED tier**: TTL ≈1 week, request/extend/revoke, auto-reaped; requestable by the operator AND other scenarios via API. | "Expose me, I'll be used soon" use case. | `leases` table + exposure-request API (OT-P0-005). | Revisit default TTL after real usage. |
 | 2026-06-18 | **Ensure-running by delegation** to `internal/lifecycle`; do NOT reimplement scenario lifecycle. | PRD non-goal: TM monitors/exposes, it does not own process management. | `exposure` calls the lifecycle seam; keeps blast radius small. | Revisit if lifecycle seam is insufficient. |
 | 2026-06-18 | **Auto-recovery LIVE from day one**; TM is the single authoritative owner of cloudflared restart. | Operator chose immediate self-healing over a monitor-only soak. | `recovery` acts live (backoff + circuit breaker); `vrooli-autoheal`'s cloudflared check must downgrade to alert-only to avoid dueling restarts. | Revisit if false-positive restarts occur; tighten circuit breaker. |
@@ -39,12 +27,15 @@ Known unresolved issues belong in [`PROBLEMS.md`](PROBLEMS.md).
 | 2026-06-21 | **Recovery scheduler is opt-OUT (default-on)**, env `TUNNEL_MANAGER_RECOVERY_SCHEDULER_DISABLED`. | The opt-in `*_ENABLED` form was a transitional guard during the cloudflared handover from `vrooli-autoheal`; it left actuation dark (recovery never fired) while probes were already opt-out. Nobody runs a tunnel control plane wanting it to watch the tunnel die without acting. | Recovery evaluates `/ready` every minute by default; symmetric with the probe/exposure schedulers. Old opt-in env name **deleted** (greenfield, no alias). | Revisit only if a deployment needs recovery off by default (then flip the env per-host). |
 | 2026-08-18 | **Tunnel-presence self-gate on Vrooli-managed cloudflared resource registration**, checked at the top of every `Evaluate()`. | Default-on recovery must not flap on a tunnel-less host. Gating on live `/ready` would disable recovery exactly when it's needed (ready is false during an outage); resource presence is stable regardless of running state. | `UnitPresence` is implemented by the control-plane lifecycle seam: `vrooli resource status cloudflared --format json`; when absent the engine logs `recovery dormant`, stays idle, counts no failure, and attempts no restart. Picked up on the next tick when the resource is registered. | Revisit if a future supervisor exposes a different resource-status contract. |
 | 2026-08-18 | **Managed resource lifecycle is the sole cloudflared restart owner.** | Tunnel-manager must not embed platform-specific service-manager or privilege mechanics. | `executeRecovery` requests `vrooli resource restart cloudflared`; the control plane owns platform-specific restart, authorization, and start-limit behavior. Recovery retains threshold, backoff, circuit-breaker, and readiness polling. | Revisit only if the control-plane resource contract changes. |
+| 2026-12-25 | **Tunnel Manager answers for the sign-in, not only for the route.** It may remove an Access application for our own names that lets everyone in, put a saved wildcard back, and take an address off the tunnel. | An application for one exact name overrode the wildcard, and nothing noticed that the address answered everyone. | New `access` domain. Before, its Access writes stopped at `/public`; what it can *open* still does. Acting takes a stranger's proof, twice. Everything that can open an address needs a person. | Revisit if a path other than `/public` has to be open on several names. |
+| 2026-12-25 | **An address stays off without proof that it asks.** | A new name could be published before anyone looked at its setup. | Sync adds a name only after a look from outside. While Cloudflare or the network can't be reached, no new name is published; existing ones stay. | Revisit if publishing without Cloudflare Access is ever wanted. |
 
 ## Superseded Decisions
 
 | Date | Superseded Decision | Replacement | Details |
 |---|---|---|---|
 | 2026-06-21 | **Auto-recovery scheduler opt-in (`TUNNEL_MANAGER_RECOVERY_SCHEDULER_ENABLED`, default-off)** — the 2026-06-18 "LIVE from day one" decision was wired as opt-in pending the autoheal handover. | Opt-out (default-on) `TUNNEL_MANAGER_RECOVERY_SCHEDULER_DISABLED` + managed cloudflared resource lifecycle. | The detection engine was always live; the background driver and restart ownership were later moved behind the control plane. |
+| 2026-12-25 | **Being kept running never publishes an app.** CORE means a person published it for good. | The coreset became "what Vrooli keeps running" (about 90 apps on one computer), so reconciling it would have put them all on the internet. | The coreset provider is gone; reconcile only ends leases. Addresses that exist stay as they are. After a lease the address is kept, switched off, for every app. | Revisit if a person asks for a rule that publishes a group of apps. |
 
 ## Cross-References
 

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"tunnel-manager/handlers"
 	internalconfig "tunnel-manager/internal/config"
 
 	configv1 "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/config"
@@ -165,12 +166,12 @@ func driftReportToProto(rep internalconfig.DriftReport) *configv1.GetDriftRespon
 		Mode:    modeToProto(rep.Mode),
 		Entries: entries,
 		Counts: &configv1.DriftCounts{
-			Managed:    int32(rep.Counts[internalconfig.StateManaged]),
-			Missing:    int32(rep.Counts[internalconfig.StateMissing]),
-			ExternalOk: int32(rep.Counts[internalconfig.StateExternalOK]),
-			Orphaned:   int32(rep.Counts[internalconfig.StateOrphaned]),
-			Ignored:    int32(rep.Counts[internalconfig.StateIgnored]),
-			Unmanaged:  int32(rep.Counts[internalconfig.StateUnmanaged]),
+			Managed:    handlers.Int32(rep.Counts[internalconfig.StateManaged]),
+			Missing:    handlers.Int32(rep.Counts[internalconfig.StateMissing]),
+			ExternalOk: handlers.Int32(rep.Counts[internalconfig.StateExternalOK]),
+			Orphaned:   handlers.Int32(rep.Counts[internalconfig.StateOrphaned]),
+			Ignored:    handlers.Int32(rep.Counts[internalconfig.StateIgnored]),
+			Unmanaged:  handlers.Int32(rep.Counts[internalconfig.StateUnmanaged]),
 		},
 	}
 }

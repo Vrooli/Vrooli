@@ -41,7 +41,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	updateRouteSQL = `
 UPDATE routes
 SET subdomain = ?, scenario = ?, domain = ?, local_port = ?, tier = ?, lease_id = ?, enabled = ?, health_path = ?, source = ?, service_target = ?, public_exposure = ?, updated_at = ?
-WHERE id = ?
+WHERE id = ? AND updated_at = ?
 `
 )
 
@@ -129,7 +129,11 @@ func (s *sqliteRepository) List(ctx context.Context, tier Tier) ([]Route, error)
 }
 
 func (s *sqliteRepository) Update(ctx context.Context, r Route) (Route, error) {
+	expected := r.UpdatedAt
 	r.UpdatedAt = s.clock.Now().UTC()
+	if !r.UpdatedAt.After(expected) {
+		r.UpdatedAt = expected.Add(time.Nanosecond)
+	}
 	if r.Source == "" {
 		r.Source = SourceScenario
 	}
@@ -138,7 +142,7 @@ func (s *sqliteRepository) Update(ctx context.Context, r Route) (Route, error) {
 		r.Subdomain, r.Scenario, r.Domain, r.LocalPort,
 		string(r.Tier), r.LeaseID, boolToInt(r.Enabled), r.HealthPath,
 		string(r.Source), r.ServiceTarget, string(r.PublicExposure),
-		r.UpdatedAt.Format(routeTimeFormat), r.ID,
+		r.UpdatedAt.Format(routeTimeFormat), r.ID, expected.Format(routeTimeFormat),
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -151,19 +155,27 @@ func (s *sqliteRepository) Update(ctx context.Context, r Route) (Route, error) {
 		return Route{}, fmt.Errorf("update route %q rows affected: %w", r.ID, err)
 	}
 	if n == 0 {
+		if _, err := s.Get(ctx, r.ID); err == nil {
+			return Route{}, ErrInvalidRoute{Field: "id", Reason: "address changed, refresh and try again"}
+		}
 		return Route{}, ErrRouteNotFound{ID: r.ID}
 	}
 	return r, nil
 }
 
 func (s *sqliteRepository) Delete(ctx context.Context, id string) (bool, error) {
-	res, err := s.db.ExecContext(ctx, "DELETE FROM routes WHERE id = ?", id)
+	res, err := s.db.ExecContext(ctx, "DELETE FROM routes WHERE id = ? AND lease_id = ''", id)
 	if err != nil {
 		return false, fmt.Errorf("delete route %q: %w", id, err)
 	}
 	n, err := res.RowsAffected()
 	if err != nil {
 		return false, fmt.Errorf("delete route %q rows affected: %w", id, err)
+	}
+	if n == 0 {
+		if r, err := s.Get(ctx, id); err == nil && r.LeaseID != "" {
+			return false, ErrInvalidRoute{Field: "lease_id", Reason: "stop remote access before removing the address"}
+		}
 	}
 	return n > 0, nil
 }

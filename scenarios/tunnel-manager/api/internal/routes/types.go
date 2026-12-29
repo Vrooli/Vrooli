@@ -22,9 +22,9 @@ import (
 	"tunnel-manager/internal/manifest"
 )
 
-// Tier classifies why a route exists. CORE routes come from the
-// api-core/coreset closure and are always exposed; LEASED routes back an
-// on-demand lease and auto-expire (owned by the exposure domain).
+// Tier classifies why a route exists. A person published a CORE
+// route for good; a LEASED route backs an on-demand lease and auto-expires
+// (owned by the exposure domain).
 type Tier = manifest.Tier
 
 const (

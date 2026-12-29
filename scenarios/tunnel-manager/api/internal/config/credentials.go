@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 
@@ -80,7 +81,7 @@ func (s *cloudflareCredentialStore) Resolve(ctx context.Context) (CFConfig, erro
 }
 
 func (s *cloudflareCredentialStore) Save(ctx context.Context, values CredentialUpdate) (CredentialStatus, error) {
-	identity, err := credentialauthority.ParseIdentity(cloudflareCredentialID)
+	identity, err := cloudflareIdentity()
 	if err != nil {
 		return CredentialStatus{}, err
 	}
@@ -97,7 +98,7 @@ func (s *cloudflareCredentialStore) Save(ctx context.Context, values CredentialU
 }
 
 func (s *cloudflareCredentialStore) Delete(ctx context.Context, keys []string) (CredentialStatus, error) {
-	identity, err := credentialauthority.ParseIdentity(cloudflareCredentialID)
+	identity, err := cloudflareIdentity()
 	if err != nil {
 		return CredentialStatus{}, err
 	}
@@ -135,7 +136,7 @@ func (s *cloudflareCredentialStore) resolve(context.Context) (CredentialStatus, 
 }
 
 func (s *cloudflareCredentialStore) resolveField(spec credentialFieldSpec) (string, CredentialFieldStatus, error) {
-	identity, err := credentialauthority.ParseIdentity(cloudflareCredentialID)
+	identity, err := cloudflareIdentity()
 	if err != nil {
 		return "", CredentialFieldStatus{}, err
 	}
@@ -149,7 +150,7 @@ func (s *cloudflareCredentialStore) resolveField(spec credentialFieldSpec) (stri
 	value = strings.TrimSpace(value)
 	return value, CredentialFieldStatus{
 		Name: spec.Name, Present: value != "", Source: credentialSourceAuthority,
-		Ref: cloudflareCredentialID + ":" + spec.Field, Writable: true,
+		Ref: string(identity) + ":" + spec.Field, Writable: true,
 	}, nil
 }
 
@@ -198,4 +199,13 @@ func deleteStoreKeys(key string) []string {
 		}
 		return nil
 	}
+}
+
+// A packaged manager never borrows an existing host connector. Setup,
+// rotation, inspection and deletion must all address the same installation.
+func cloudflareIdentity() (credentialauthority.Identity, error) {
+	if os.Getenv("VROOLI_DESKTOP_MODE") == "true" {
+		return credentialauthority.DesktopIdentity(cloudflareCredentialID, os.Getenv("APP_DATA_DIR"))
+	}
+	return credentialauthority.ParseIdentity(cloudflareCredentialID)
 }

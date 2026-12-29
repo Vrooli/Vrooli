@@ -237,30 +237,40 @@ func (c *cloudflareBootstrapClient) ListAccounts(ctx context.Context, token stri
 	return accounts, nil
 }
 
+type tunnelPage struct {
+	Success    bool `json:"success"`
+	ResultInfo struct {
+		TotalCount *int `json:"total_count"`
+	} `json:"result_info"`
+	Result []struct {
+		ID        string  `json:"id"`
+		Name      string  `json:"name"`
+		DeletedAt *string `json:"deleted_at"`
+	} `json:"result"`
+}
+
+func (c *cloudflareBootstrapClient) tunnelPage(ctx context.Context, token, accountID string, page int) (*tunnelPage, error) {
+	url := fmt.Sprintf("%s/accounts/%s/cfd_tunnel?is_deleted=false&page=%d&per_page=100", c.baseURL, accountID, page)
+	body, err := c.do(ctx, http.MethodGet, url, token, nil)
+	if err != nil {
+		return nil, err
+	}
+	var response tunnelPage
+	if err := json.Unmarshal(body, &response); err != nil {
+		return nil, fmt.Errorf("parse tunnels: %w", err)
+	}
+	if !response.Success {
+		return nil, fmt.Errorf("Cloudflare tunnels request was unsuccessful")
+	}
+	return &response, nil
+}
+
 func (c *cloudflareBootstrapClient) ListTunnels(ctx context.Context, token, accountID string) ([]CloudflareTunnel, error) {
 	var tunnels []CloudflareTunnel
 	for page := 1; page <= 10000; page++ {
-		url := fmt.Sprintf("%s/accounts/%s/cfd_tunnel?is_deleted=false&page=%d&per_page=100", c.baseURL, accountID, page)
-		body, err := c.do(ctx, http.MethodGet, url, token, nil)
+		response, err := c.tunnelPage(ctx, token, accountID, page)
 		if err != nil {
 			return nil, err
-		}
-		var response struct {
-			Success    bool `json:"success"`
-			ResultInfo struct {
-				TotalCount *int `json:"total_count"`
-			} `json:"result_info"`
-			Result []struct {
-				ID        string  `json:"id"`
-				Name      string  `json:"name"`
-				DeletedAt *string `json:"deleted_at"`
-			} `json:"result"`
-		}
-		if err := json.Unmarshal(body, &response); err != nil {
-			return nil, fmt.Errorf("parse tunnels: %w", err)
-		}
-		if !response.Success {
-			return nil, fmt.Errorf("Cloudflare tunnels request was unsuccessful")
 		}
 		for _, tunnel := range response.Result {
 			tunnels = append(tunnels, CloudflareTunnel{ID: tunnel.ID, Name: tunnel.Name, Deleted: tunnel.DeletedAt != nil})

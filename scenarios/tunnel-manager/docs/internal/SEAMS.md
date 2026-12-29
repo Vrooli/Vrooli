@@ -261,7 +261,6 @@ Production wiring: `main.go` and sqlite tests pass a real `*sql.DB`; each domain
 > | `internal/config/cloudflare.go::CloudflareAPI` | `internal/config` `IngressClient` + `NewCFClient` over `httpc.Doer`; nil when CF creds absent → `ErrRemoteUnavailable`. `internal/config.NewProductionService` is the canonical production builder used by both `handlers/config` and `handlers/exposure` so ingress wiring cannot drift. |
 > | `internal/tunnel/scrape.go::MetricsSource` | folded into `internal/tunnel` service over `httpc.Doer` + `cmdrunner.Runner` (Prometheus parse + `/ready`). |
 > | `internal/probes/prober.go::Prober` | folded into `internal/probes` service over `httpc.Doer`. |
-> | `internal/exposure/coreset.go::CoreSetProvider` (`CoreSet(ctx)([]string,error)`) | `exposure.CoreSetProvider func() []string`, wired to `coreset.CoreSeedScenarios`. |
 > | `internal/exposure/lifecycle.go::LifecycleEnsurer` | `exposure.Runner` (`EnsureRunning(ctx, scenario)`) + `exposure.CLIRunner` over `cmdrunner` (`vrooli scenario start`). |
 > | `internal/audit/servicejson.go::ServiceManifestReader` | `audit` service reads `service.json` directly with an injectable scenarios-root; `exposure.FilePortResolver` does the same for the UI port. |
 > | Per-domain `Repository` + `<domain>.Schema` | built as specified for routes/exposure/config/tunnel/probes/recovery; `audit` owns no table. |
@@ -287,11 +286,11 @@ Production wiring: `main.go` and sqlite tests pass a real `*sql.DB`; each domain
 
 | | |
 |---|---|
-| **Seam** | Boot + periodic CORE reconcile and expired-lease reaping. |
+| **Seam** | Boot + periodic ending of leases that ran out. |
 | **Interface** | `internal/exposure/scheduler.go::Scheduler`, configured with the existing `exposure.Service` interface and an injectable tick channel (`SchedulerConfig.Ticks`) for tests. |
 | **Production wiring** | `api/main.go` constructs one production exposure service via `handlers/exposure.NewProductionService`, mounts that same service in `ModuleWithService`, and starts `Scheduler.Run` in a cancellable goroutine. Cleanup cancels the scheduler and waits for it before closing SQLite. `TUNNEL_MANAGER_EXPOSURE_RECONCILE_INTERVAL` controls cadence; `TUNNEL_MANAGER_EXPOSURE_SCHEDULER_DISABLED` disables the loop while preserving manual reconcile. |
 | **Test fake** | `internal/exposure/scheduler_test.go` uses a fake `Service` plus an injected tick channel to prove boot reconcile, periodic reconcile, retry-after-error, and context cancellation without sleeps or live Cloudflare calls. |
-| **Why it exists** | CORE routes and expired leases are temporal guarantees, not only manual RPCs. Keeping the scheduler on the exposure service seam makes it idempotent, serial, cancellable, and independent of HTTP transport while reusing the same config/ingress wiring as operator-triggered reconcile. OT-P0-003, OT-P0-004. |
+| **Why it exists** | That a lease ends on time is a guarantee, not only a manual RPC. Keeping the scheduler on the exposure service seam makes it idempotent, serial, cancellable, and independent of HTTP transport while reusing the same config/ingress wiring as operator-triggered reconcile. OT-P0-004. |
 
 ### Control-plane process lifecycle (`tunnel` + `recovery` domains)
 
@@ -341,16 +340,6 @@ Production wiring: `main.go` and sqlite tests pass a real `*sql.DB`; each domain
 | **Production wiring** | The `exposure`, `probes`, and `recovery` modules receive the same `clock.Clock` already wired from `main.go` via `server.Deps`. |
 | **Test fake** | `internal/testutil/mocks::FakeClock` (existing) — `Advance(d)` drives lease expiry, reaper eligibility, scheduler ticks, and backoff windows. |
 | **Why it exists** | TTL ≈1-week leases, auto-reaping, probe cadence, and exponential-backoff timings are all time-dependent. With `FakeClock.Advance`, "lease expires after TTL", "reaper skips a CORE route", and "backoff doubles per attempt up to the cap" are exact, not sleep-and-hope. OT-P0-004, OT-P0-011. |
-
-### CoreSet provider (`exposure` domain)
-
-| | |
-|---|---|
-| **Seam** | The set of always-on CORE scenarios, sourced from `packages/api-core/coreset` |
-| **Interface** | `internal/exposure/types.go::CoreSetProvider`, currently a function seam returning the configured CORE scenario ids. |
-| **Production wiring** | `handlers/exposure.NewProductionService(...)` wires the provider to `api-core/coreset`. Reconciliation marks every member as a CORE route that never auto-expires. |
-| **Test fake** | Service tests pass a canned provider function. |
-| **Why it exists** | CORE-tier reconciliation logic ("every coreset member is exposed and never reaped") must be tested against a fixed, controllable membership without depending on the live coreset (which changes). Decouples exposure policy tests from coreset contents. OT-P0-003. See [`DECISIONS.md`](DECISIONS.md) (CORE tier = coreset). |
 
 ### Lifecycle ensure-running (`exposure` domain)
 

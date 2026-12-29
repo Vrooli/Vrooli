@@ -6,6 +6,7 @@ import (
 	"log"
 	"time"
 
+	"tunnel-manager/handlers"
 	"tunnel-manager/internal/authz"
 	internalconfig "tunnel-manager/internal/config"
 
@@ -210,7 +211,7 @@ func (h *connectHandler) EnsureSPFRecord(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, internalconfig.ToConnectError(err)
 	}
-	return connect.NewResponse(&configv1.EnsureSPFRecordResponse{ProviderProfile: req.Msg.ProviderProfile, Hostname: req.Msg.Hostname, MergedValue: result.MergedValue, RecordId: result.RecordID, Created: result.Created, Changed: !req.Msg.DryRun, DryRun: req.Msg.DryRun, Owner: req.Msg.Owner, LookupCost: int32(result.LookupCost), Message: "SPF record merged"}), nil
+	return connect.NewResponse(&configv1.EnsureSPFRecordResponse{ProviderProfile: req.Msg.ProviderProfile, Hostname: req.Msg.Hostname, MergedValue: result.MergedValue, RecordId: result.RecordID, Created: result.Created, Changed: !req.Msg.DryRun, DryRun: req.Msg.DryRun, Owner: req.Msg.Owner, LookupCost: handlers.Int32(result.LookupCost), Message: "SPF record merged"}), nil
 }
 
 func (h *connectHandler) SwitchMode(ctx context.Context, req *connect.Request[configv1.SwitchModeRequest]) (*connect.Response[configv1.SwitchModeResponse], error) {

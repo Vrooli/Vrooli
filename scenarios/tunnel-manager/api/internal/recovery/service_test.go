@@ -353,3 +353,17 @@ func (g *gatedHealth) waitUntilPolling() {
 	g.polledMu.Unlock()
 	<-ch
 }
+
+func TestDesktopRecoveryDefersToRuntimeEvenWhenForced(t *testing.T) {
+	repo := &fakeRepo{}
+	svc := recovery.NewDesktopService(repo, scheduletest.New(time.Now()))
+	_, acted, err := svc.Evaluate(t.Context())
+	require.NoError(t, err)
+	require.False(t, acted)
+	require.Empty(t, repo.persisted)
+	result, event, err := svc.Recover(t.Context(), true)
+	require.NoError(t, err)
+	require.Equal(t, recovery.OutcomeSkipped, result)
+	require.Contains(t, event.Details, "desktop app")
+	require.Len(t, repo.persisted, 1)
+}

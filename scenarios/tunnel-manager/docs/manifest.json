@@ -1,7 +1,7 @@
 {
   "version": "2.0.0",
   "title": "Tunnel Manager Documentation",
-  "description": "Documentation contract for the scenario generated from the react-vite template",
+  "description": "Operator guides and implementation contracts for Tunnel Manager",
   "defaultDocument": "START-HERE.md",
   "contract": {
     "kind": "scenario-docs",
@@ -80,7 +80,7 @@
             "orientation",
             "onboarding"
           ],
-          "description": "First implementation session after scenario generation",
+          "description": "Trace a remote access decision through the product domains.",
           "audience": [
             "developers",
             "agents"
@@ -296,7 +296,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Scenario Shape",
               "System Boundaries",
               "Contracts And Data Flow",
@@ -350,7 +349,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Domain Inventory",
               "Domain Details",
               "Shared Concepts",
@@ -400,7 +398,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Flow Inventory",
               "Flow Details",
               "State Machines",
@@ -447,7 +444,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Storage Overview",
               "Data Ownership",
               "Schema Map",
@@ -496,7 +492,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Dependency Inventory",
               "Vrooli Resources",
               "Scenario Dependencies",
@@ -537,7 +532,6 @@
           "completion": "optional",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Source Layout",
               "Slots Are A Contract",
               "Adoption Resolver Flow",
@@ -548,6 +542,24 @@
               "[TODO]"
             ]
           }
+        },
+        {
+          "path": "concepts/UX-DIRECTION.md",
+          "docType": "ux-direction",
+          "title": "Remote access",
+          "description": "Choose a destination and interpret address, duration and sign-in evidence.",
+          "audience": [
+            "operators",
+            "developers"
+          ],
+          "canonicalFor": [
+            "remote-access-ux"
+          ],
+          "maturity": "active",
+          "completion": "required",
+          "requiredBy": [
+            "implemented"
+          ]
         }
       ]
     },
@@ -591,7 +603,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Role In Vrooli",
               "Customer / Buyer",
               "Packaging",
@@ -638,7 +649,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Audience And Positioning",
               "Channels",
               "Launch Motion",
@@ -692,7 +702,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Supported Tiers",
               "Runtime Requirements",
               "Packaging",
@@ -734,7 +743,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Start / Stop / Status",
               "Common Incidents",
               "Backup / Restore",
@@ -780,7 +788,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Signals",
               "Logs",
               "Metrics",
@@ -879,7 +886,7 @@
           "validation": {
             "requiredHeadings": [
               "System",
-              "Notes (CRUD reference)",
+              "Implemented Connect-RPC services",
               "Adding a new endpoint",
               "Cross-references"
             ],
@@ -973,6 +980,17 @@
           }
         },
         {
+          "path": "reference/component-library-gaps.md",
+          "docType": "component-library-gaps",
+          "title": "Remote access navigation",
+          "description": "Atlas layout requirements and the scope of the custom navigation frame",
+          "audience": ["developers", "agents"],
+          "canonicalFor": ["component-library-gaps"],
+          "maturity": "active",
+          "requiredBy": ["implemented"],
+          "completion": "optional"
+        },
+        {
           "path": "reference/ui-manifest.md",
           "docType": "ui-manifest-reference",
           "title": "UI Manifest",
@@ -1010,12 +1028,12 @@
         {
           "path": "reference/gated-ui-authentication.md",
           "docType": "authentication-reference",
-          "title": "Gated UI Authentication Ownership",
+          "title": "Who Can Open an Address",
           "aliases": [
             "gated-ui-auth",
             "access-ownership"
           ],
-          "description": "Ownership boundary for external Access routes and the bounded /public exception",
+          "description": "How Tunnel Manager checks and keeps that every published address asks for the sign-in, and what needs a person",
           "audience": [
             "operators",
             "developers",
@@ -1221,7 +1239,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Data Sensitivity",
               "Auth And Authorization",
               "Secrets",
@@ -1266,7 +1283,6 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Budgets",
               "Current Measurements",
               "Known Constraints",
@@ -1305,7 +1321,6 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
               "Decision Log",
               "Superseded Decisions",
               "Cross-References"

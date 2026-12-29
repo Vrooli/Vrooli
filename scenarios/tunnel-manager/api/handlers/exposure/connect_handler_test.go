@@ -31,7 +31,6 @@ type fakeService struct {
 	exposures      []internalexposure.Exposure
 	isExposed      bool
 	isURL          string
-	coreEnsured    int
 	reaped         int
 	lastInput      internalexposure.ExposeInput
 	exposeCalls    int
@@ -48,7 +47,7 @@ func (f *fakeService) Expose(_ context.Context, in internalexposure.ExposeInput)
 	return f.exposeLease, f.exposeURL, f.exposePort, f.exposeAssigned, f.exposeErr
 }
 
-func (f *fakeService) ExtendLease(_ context.Context, _ string, _ time.Duration) (internalexposure.Lease, error) {
+func (f *fakeService) ExtendLease(_ context.Context, _ string, _ internalexposure.Duration) (internalexposure.Lease, error) {
 	return f.exposeLease, nil
 }
 
@@ -73,9 +72,9 @@ func (f *fakeService) IsExposed(context.Context, string) (bool, string, error) {
 	return f.isExposed, f.isURL, nil
 }
 
-func (f *fakeService) Reconcile(context.Context) (int, int, error) {
+func (f *fakeService) Reconcile(context.Context) (int, error) {
 	f.reconcileCalls++
-	return f.coreEnsured, f.reaped, nil
+	return f.reaped, nil
 }
 
 func newClient(t *testing.T, svc internalexposure.Service) exposureconnect.ExposureServiceClient {
@@ -140,14 +139,14 @@ func TestHandlerExposeRequiresOperatorTokenWhenEnforced(t *testing.T) {
 }
 
 func TestHandlerReconcileAcceptsOperatorBearer(t *testing.T) {
-	fake := &fakeService{coreEnsured: 1}
+	fake := &fakeService{reaped: 1}
 	client := newClientWithAuthorizer(t, fake, authz.StaticTokenAuthorizer{Enforced: true, Token: "secret"})
 	req := connect.NewRequest(&exposurev1.ReconcileRequest{})
 	req.Header().Set("Authorization", "Bearer secret")
 
 	resp, err := client.Reconcile(context.Background(), req)
 	require.NoError(t, err)
-	require.EqualValues(t, 1, resp.Msg.CoreEnsured)
+	require.EqualValues(t, 1, resp.Msg.LeasesReaped)
 	require.Equal(t, 1, fake.reconcileCalls)
 }
 
@@ -167,9 +166,8 @@ func TestHandlerIsExposed(t *testing.T) {
 }
 
 func TestHandlerReconcileCounts(t *testing.T) {
-	client := newClient(t, &fakeService{coreEnsured: 3, reaped: 2})
+	client := newClient(t, &fakeService{reaped: 2})
 	resp, err := client.Reconcile(context.Background(), connect.NewRequest(&exposurev1.ReconcileRequest{}))
 	require.NoError(t, err)
-	require.EqualValues(t, 3, resp.Msg.CoreEnsured)
 	require.EqualValues(t, 2, resp.Msg.LeasesReaped)
 }

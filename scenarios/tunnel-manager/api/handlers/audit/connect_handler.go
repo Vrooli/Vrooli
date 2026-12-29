@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 
+	"tunnel-manager/handlers"
 	"tunnel-manager/internal/logging"
 
 	internalaudit "tunnel-manager/internal/audit"
@@ -36,7 +37,7 @@ func (h *connectHandler) RunAudit(ctx context.Context, _ *connect.Request[auditv
 	}
 	resp := &auditv1.RunAuditResponse{
 		Results:        make([]*auditv1.PortAuditResult, 0, len(results)),
-		ViolationCount: int32(internalaudit.ViolationCount(results)),
+		ViolationCount: handlers.Int32(internalaudit.ViolationCount(results)),
 	}
 	for _, r := range results {
 		resp.Results = append(resp.Results, domainToProto(r))

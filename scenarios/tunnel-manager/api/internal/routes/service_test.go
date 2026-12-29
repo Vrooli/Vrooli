@@ -3,6 +3,7 @@ package routes_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"tunnel-manager/internal/routes"
 
@@ -193,4 +194,67 @@ func TestCreate_ScenarioRouteStillRequiresScenarioAndPort(t *testing.T) {
 	var invalid routes.ErrInvalidRoute
 	require.ErrorAs(t, err, &invalid)
 	require.Equal(t, "scenario", invalid.Field)
+}
+
+func TestSavedAddressCanWaitForPortAssignment(t *testing.T) {
+	t.Setenv("VROOLI_TUNNEL_DOMAIN", "example.invalid")
+	repo := new(fakeRepo)
+	svc := routes.NewService(repo)
+	ctx := context.Background()
+	var err error
+	repo.getResult, err = svc.Create(ctx, routes.CreateInput{Subdomain: "notes", Scenario: "notes", Enabled: boolPtr(false)})
+	require.NoError(t, err)
+	_, err = svc.Update(ctx, repo.getResult.ID, routes.UpdateInput{Enabled: boolPtr(true)})
+	require.Error(t, err)
+	_, err = svc.Update(ctx, repo.getResult.ID, routes.UpdateInput{Enabled: boolPtr(true), LocalPort: 3000})
+	require.NoError(t, err)
+}
+
+func TestOnlyBrokerCanEnableLocalWebApp(t *testing.T) {
+	ctx := context.Background()
+	repo := &fakeRepo{getResult: routes.Route{ID: "app", Source: routes.SourceExternal, ServiceTarget: "http://127.0.0.1:3000"}}
+	svc := routes.NewService(repo)
+	_, err := svc.Update(ctx, "app", routes.UpdateInput{Enabled: boolPtr(true)})
+	require.ErrorContains(t, err, "owner")
+	id := "grant"
+	_, err = svc.Update(ctx, "app", routes.UpdateInput{Enabled: boolPtr(true), LeaseID: &id})
+	require.NoError(t, err)
+}
+
+func TestLeasedAddressRejectsEditsAndReplacementUntilRelease(t *testing.T) {
+	repo := &fakeRepo{getResult: routes.Route{ID: "saved", LeaseID: "owner", LocalPort: 3100, Enabled: true, Source: routes.SourceScenario}}
+	svc := routes.NewService(repo)
+	other := "different"
+	for _, edit := range []routes.UpdateInput{{LocalPort: 4100}, {LeaseID: &other}, {Enabled: boolPtr(false)}} {
+		_, err := svc.Update(t.Context(), "saved", edit)
+		require.ErrorContains(t, err, "lease_id")
+		require.Empty(t, repo.updated.ID)
+	}
+	clear := ""
+	updated, err := svc.Update(t.Context(), "saved", routes.UpdateInput{Enabled: boolPtr(false), LeaseID: &clear})
+	require.NoError(t, err)
+	require.Empty(t, updated.LeaseID)
+	require.False(t, updated.Enabled)
+}
+
+func TestLiveExternalAddressRejectsUnverifiedRetarget(t *testing.T) {
+	repo := &fakeRepo{getResult: routes.Route{ID: "app", Source: routes.SourceExternal, Enabled: true, ServiceTarget: "http://127.0.0.1:3000"}}
+	_, err := routes.NewService(repo).Update(t.Context(), "app", routes.UpdateInput{ServiceTarget: "http://127.0.0.1:4100"})
+	require.ErrorContains(t, err, "owner")
+	require.Empty(t, repo.updated.ID)
+}
+
+func TestUpdateRejectsChangesSinceAddressReview(t *testing.T) {
+	reviewed := time.Unix(100, 1)
+	repo := &fakeRepo{getResult: routes.Route{ID: "phone", Scenario: "web-console", LocalPort: 21000, UpdatedAt: reviewed.Add(time.Nanosecond)}}
+	svc := routes.NewService(repo)
+	input := routes.UpdateInput{LocalPort: 22000, ExpectedUpdatedAt: &reviewed}
+	_, err := svc.Update(t.Context(), "phone", input)
+	require.ErrorContains(t, err, "address changed")
+	require.Empty(t, repo.updated.ID)
+	repo.getResult.UpdatedAt = reviewed
+	_, err = svc.Update(t.Context(), "phone", input)
+	require.NoError(t, err)
+	require.Equal(t, 22000, repo.updated.LocalPort)
+	require.False(t, repo.updated.Enabled)
 }

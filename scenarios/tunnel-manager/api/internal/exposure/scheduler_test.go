@@ -15,13 +15,10 @@ import (
 )
 
 type schedulerService struct {
-	mu      sync.Mutex
-	calls   int
-	errs    []error
-	results []struct {
-		core   int
-		reaped int
-	}
+	mu     sync.Mutex
+	calls  int
+	errs   []error
+	reaped []int
 	called chan int
 }
 
@@ -33,7 +30,7 @@ func (s *schedulerService) Expose(context.Context, exposure.ExposeInput) (exposu
 	panic("unused")
 }
 
-func (s *schedulerService) ExtendLease(context.Context, string, time.Duration) (exposure.Lease, error) {
+func (s *schedulerService) ExtendLease(context.Context, string, exposure.Duration) (exposure.Lease, error) {
 	panic("unused")
 }
 
@@ -57,19 +54,19 @@ func (s *schedulerService) IsExposed(context.Context, string) (bool, string, err
 	panic("unused")
 }
 
-func (s *schedulerService) Reconcile(context.Context) (int, int, error) {
+func (s *schedulerService) Reconcile(context.Context) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	call := s.calls
 	s.calls++
 	s.called <- s.calls
 	if call < len(s.errs) && s.errs[call] != nil {
-		return 0, 0, s.errs[call]
+		return 0, s.errs[call]
 	}
-	if call < len(s.results) {
-		return s.results[call].core, s.results[call].reaped, nil
+	if call < len(s.reaped) {
+		return s.reaped[call], nil
 	}
-	return 0, 0, nil
+	return 0, nil
 }
 
 func (s *schedulerService) count() int {
@@ -113,10 +110,7 @@ func TestSchedulerContinuesAfterReconcileFailure(t *testing.T) {
 	ticks := make(chan time.Time)
 	svc := newSchedulerService()
 	svc.errs = []error{errors.New("remote unavailable")}
-	svc.results = []struct {
-		core   int
-		reaped int
-	}{{}, {core: 1, reaped: 2}}
+	svc.reaped = []int{0, 2}
 	var logs bytes.Buffer
 	scheduler, err := exposure.NewScheduler(exposure.SchedulerConfig{
 		Service: svc,
@@ -133,11 +127,9 @@ func TestSchedulerContinuesAfterReconcileFailure(t *testing.T) {
 		scheduler.Run(ctx)
 	}()
 	waitCall(t, svc, 1)
-	require.Contains(t, logs.String(), "failed (will retry)")
 
 	ticks <- time.Now()
 	waitCall(t, svc, 2)
-	require.Contains(t, logs.String(), "core_ensured=1 leases_reaped=2")
 
 	cancel()
 	select {
@@ -145,6 +137,8 @@ func TestSchedulerContinuesAfterReconcileFailure(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("scheduler did not stop after context cancellation")
 	}
+	require.Contains(t, logs.String(), "failed (will retry)")
+	require.Contains(t, logs.String(), "leases_reaped=2")
 }
 
 func TestNewSchedulerRequiresService(t *testing.T) {

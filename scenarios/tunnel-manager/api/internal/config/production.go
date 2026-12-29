@@ -2,16 +2,14 @@ package config
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
-	"strings"
 	"time"
 
 	"tunnel-manager/internal/cmdrunner"
 	"tunnel-manager/internal/manifest"
 
+	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/schedule"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 )
@@ -30,6 +28,7 @@ type ProductionDB interface {
 // production builder. Tests can override each seam without duplicating handler
 // wiring.
 type ProductionOptions struct {
+	Roots               *filerouting.RoutedRoots
 	Doer                httpDoer
 	UserHomeDir         func() (string, error)
 	HomeDir             string
@@ -97,71 +96,9 @@ func NewProductionService(db ProductionDB, clk schedule.Clock, opts ProductionOp
 		AccessLedger:       NewSQLiteAccessLedger(db, clk),
 		Runner:             opts.Runner,
 		Clock:              clk,
+		Roots:              opts.Roots,
 		LocalConfigPath:    opts.LocalConfigPath,
 	})
-}
-
-// ScenarioFileResolver resolves contract-owned scenario files.
-type ScenarioFileResolver interface {
-	ServiceFile(scenario string) (string, error)
-}
-
-// FileScenarioResolver resolves a scenario's fixed UI port from its
-// contract-owned service manifest. It is the production ScenarioResolver used
-// by AdoptIngress to tell scenario-backed hostnames from external ones. A
-// nil/zero result (scenario unknown or no fixed UI port) makes adopt fall back
-// to an external route.
-type FileScenarioResolver struct {
-	Files ScenarioFileResolver
-}
-
-// NewFileScenarioResolver constructs a resolver backed by the shared scenario
-// file resolver.
-func NewFileScenarioResolver(files ScenarioFileResolver) *FileScenarioResolver {
-	return &FileScenarioResolver{Files: files}
-}
-
-var _ ScenarioResolver = (*FileScenarioResolver)(nil)
-
-func (r *FileScenarioResolver) UIPort(_ context.Context, scenario string) (int, error) {
-	if r == nil || r.Files == nil || strings.TrimSpace(scenario) == "" {
-		return 0, fmt.Errorf("scenario resolver not configured")
-	}
-	path, err := r.Files.ServiceFile(scenario)
-	if err != nil {
-		return 0, fmt.Errorf("resolve service.json for %q: %w", scenario, err)
-	}
-	data, err := os.ReadFile(path) // #nosec G304 -- path built from a fixed root + validated DNS-label subdomain.
-	if err != nil {
-		return 0, fmt.Errorf("read service.json for %q: %w", scenario, err)
-	}
-	var svc struct {
-		Ports map[string]struct {
-			Port int `json:"port"`
-		} `json:"ports"`
-	}
-	if err := json.Unmarshal(data, &svc); err != nil {
-		return 0, fmt.Errorf("parse service.json for %q: %w", scenario, err)
-	}
-	ui, ok := svc.Ports["ui"]
-	if !ok || ui.Port == 0 {
-		return 0, fmt.Errorf("scenario %q has no fixed UI port", scenario)
-	}
-	return ui.Port, nil
-}
-
-// IsScenario reports whether the slug names a real scenario (its service.json
-// exists), even when that scenario's UI port is ranged rather than fixed.
-func (r *FileScenarioResolver) IsScenario(_ context.Context, scenario string) bool {
-	if r == nil || r.Files == nil || strings.TrimSpace(scenario) == "" {
-		return false
-	}
-	path, err := r.Files.ServiceFile(scenario)
-	if err != nil {
-		return false
-	}
-	info, err := os.Stat(path)
-	return err == nil && !info.IsDir()
 }
 
 type unavailableRoutesReader struct{}

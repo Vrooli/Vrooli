@@ -56,7 +56,7 @@ export function DriftPanel() {
   return (
     <section data-testid={selectors.drift.panel} data-experience-surface="drift-results" data-experience-state={experienceState} className="flex flex-col gap-6">
       <div className="flex flex-col gap-3 rounded-panel border border-app-border bg-app-surface p-4">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col gap-1">
             <p className="text-xs font-semibold uppercase text-app-muted-foreground">
               {t(strings.drift.heading)}
@@ -101,7 +101,7 @@ export function DriftPanel() {
         onRetry={() => void driftQuery.refetch()}
         errorAction={
           <Link
-            to="/settings"
+            to="/admin/settings"
             className="inline-flex min-h-11 items-center rounded-control border border-app-primary/40 px-4 text-sm font-medium text-app-primary transition-colors hover:bg-app-primary/10"
           >
             {t(strings.overview.configure)}

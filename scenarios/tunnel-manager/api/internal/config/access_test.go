@@ -3,6 +3,7 @@ package config
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -125,7 +126,7 @@ func TestEnsurePublicBypassCreatesWhenAbsent(t *testing.T) {
 func TestEnsurePublicBypassIdempotentWhenOursExists(t *testing.T) {
 	doer := &apihttptest.FakeDoer{}
 	// An app TM owns (name carries the marker) at the exact <host>/public domain.
-	doer.AddResponse(200, []byte(`{"success":true,"result":[
+	doer.AddResponse(200, []byte(`{"success":true,"result_info":{"total_count":1},"result":[
 		{"id":"appX","name":"web-console.example.invalid/public `+accessAppMarker+`","domain":"web-console.example.invalid/public","policies":[{"id":"polX"}]}
 	]}`))
 
@@ -150,7 +151,7 @@ func TestEnsurePublicBypassIdempotentWhenOursExists(t *testing.T) {
 // (operator-created) is left completely untouched — no DELETE is issued.
 func TestRemoveNeverClobbersForeignApp(t *testing.T) {
 	doer := &apihttptest.FakeDoer{}
-	doer.AddResponse(200, []byte(`{"success":true,"result":[
+	doer.AddResponse(200, []byte(`{"success":true,"result_info":{"total_count":1},"result":[
 		{"id":"foreign1","name":"operator's own public app","domain":"web-console.example.invalid/public","policies":[{"id":"p"}]}
 	]}`))
 
@@ -169,7 +170,7 @@ func TestRemoveNeverClobbersForeignApp(t *testing.T) {
 
 func TestRemovePublicBypassDeletesOurApp(t *testing.T) {
 	doer := &apihttptest.FakeDoer{}
-	doer.AddResponse(200, []byte(`{"success":true,"result":[
+	doer.AddResponse(200, []byte(`{"success":true,"result_info":{"total_count":1},"result":[
 		{"id":"appDel","name":"web-console.example.invalid/public `+accessAppMarker+`","domain":"web-console.example.invalid/public","policies":[{"id":"polDel"}]}
 	]}`))
 	doer.AddResponse(200, []byte(`{"success":true}`)) // delete
@@ -281,7 +282,7 @@ func TestNewCFAccessClientNilWithoutCreds(t *testing.T) {
 
 func TestResolveRuntimeBindingReadsPrimaryAppAndOrganization(t *testing.T) {
 	doer := &apihttptest.FakeDoer{}
-	doer.AddResponse(200, []byte(`{"success":true,"result":[
+	doer.AddResponse(200, []byte(`{"success":true,"result_info":{"total_count":2},"result":[
 		{"id":"public","domain":"web-console.example.invalid/public","aud":"ignored"},
 		{"id":"primary","domain":"web-console.example.invalid","aud":"aud-primary"}
 	]}`))
@@ -307,7 +308,7 @@ func TestResolveRuntimeBindingReadsPrimaryAppAndOrganization(t *testing.T) {
 func TestResolveRuntimeBindingUsesCentralTeamDomainWhenOrganizationReadIsForbidden(t *testing.T) {
 	t.Setenv("VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN", "https://central.example.com")
 	doer := &apihttptest.FakeDoer{}
-	doer.AddResponse(200, []byte(`{"success":true,"result":[{"domain":"web.example.invalid/*","aud":"aud-primary"}]}`))
+	doer.AddResponse(200, []byte(`{"success":true,"result_info":{"total_count":1},"result":[{"domain":"web.example.invalid/*","aud":"aud-primary"}]}`))
 	doer.AddResponse(403, []byte(`{"success":false,"errors":[{"code":10000,"message":"Authentication error"}]}`))
 
 	binding, err := newTestAccessClient(doer).ResolveRuntimeBinding(context.Background(), "web.example.invalid")
@@ -322,7 +323,7 @@ func TestResolveRuntimeBindingUsesCentralTeamDomainWhenOrganizationReadIsForbidd
 func TestResolveRuntimeBindingExplainsForbiddenOrganizationMetadata(t *testing.T) {
 	t.Setenv("VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN", "")
 	doer := &apihttptest.FakeDoer{}
-	doer.AddResponse(200, []byte(`{"success":true,"result":[{"domain":"web.example.invalid/*","aud":"aud-primary"}]}`))
+	doer.AddResponse(200, []byte(`{"success":true,"result_info":{"total_count":1},"result":[{"domain":"web.example.invalid/*","aud":"aud-primary"}]}`))
 	doer.AddResponse(403, []byte(`{"success":false,"errors":[{"code":10000,"message":"Authentication error"}]}`))
 
 	_, err := newTestAccessClient(doer).ResolveRuntimeBinding(context.Background(), "web.example.invalid")
@@ -337,8 +338,8 @@ func TestResolveRuntimeBindingFailsForAmbiguousOrIncompletePrimaryApp(t *testing
 		body string
 		want string
 	}{
-		{"ambiguous", `{"success":true,"result":[{"domain":"web.example.invalid","aud":"a"},{"domain":"web.example.invalid","aud":"b"}]}`, "multiple primary"},
-		{"missing audience", `{"success":true,"result":[{"domain":"web.example.invalid"}]}`, "no audience"},
+		{"ambiguous", `{"success":true,"result_info":{"total_count":2},"result":[{"domain":"web.example.invalid","aud":"a"},{"domain":"web.example.invalid","aud":"b"}]}`, "multiple primary"},
+		{"missing audience", `{"success":true,"result_info":{"total_count":1},"result":[{"domain":"web.example.invalid"}]}`, "no audience"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -355,20 +356,36 @@ func TestResolveRuntimeBindingFailsForAmbiguousOrIncompletePrimaryApp(t *testing
 	}
 }
 
-func TestAccessPrimaryDomainRankPrefersSpecificCoverage(t *testing.T) {
-	cases := []struct {
-		domain string
-		rank   int
-	}{
-		{"web.example.invalid", 3},
-		{"web.example.invalid/*", 2},
-		{"*.example.invalid", 1},
-		{"web.example.invalid/public", 0},
-		{"other.example.invalid/*", 0},
+// The application that decides may be on any page, may name the host only among
+// its destinations, and "*" reaches no further than one label.
+func TestResolveRuntimeBindingFindsTheDecidingApplication(t *testing.T) {
+	const org = `{"success":true,"result":{"auth_domain":"team.example.com"}}`
+	page := func(total int, apps string) []byte {
+		return []byte(fmt.Sprintf(`{"success":true,"result_info":{"total_count":%d},"result":[%s]}`, total, apps))
 	}
-	for _, tc := range cases {
-		if got := accessPrimaryDomainRank(tc.domain, "web.example.invalid"); got != tc.rank {
-			t.Errorf("accessPrimaryDomainRank(%q) = %d, want %d", tc.domain, got, tc.rank)
-		}
+	wild := `{"id":"w","type":"self_hosted","domain":"*.example.invalid","aud":"wild"}`
+	own := `{"id":"o","type":"self_hosted","domain":"x.example.invalid","destinations":[{"type":"public","uri":"web.example.invalid"}],"aud":"own"}`
+	link := `{"id":"l","type":"bookmark","domain":"web.example.invalid","aud":"link"}`
+	for name, tc := range map[string]struct {
+		host  string
+		pages [][]byte
+		want  string
+	}{
+		"on the second page":        {"web.example.invalid", [][]byte{page(2, wild), page(2, own)}, "own"},
+		"the wildcard":              {"other.example.invalid", [][]byte{page(2, wild+","+own)}, "wild"},
+		"a link protects nothing":   {"web.example.invalid", [][]byte{page(2, wild+","+link)}, "wild"},
+		"a deeper name isn't in it": {"a.b.example.invalid", [][]byte{page(1, wild)}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			doer := &apihttptest.FakeDoer{}
+			for _, p := range tc.pages {
+				doer.AddResponse(200, p)
+			}
+			doer.AddResponse(200, []byte(org))
+			binding, err := newTestAccessClient(doer).ResolveRuntimeBinding(context.Background(), tc.host)
+			if (err != nil) != (tc.want == "") || binding.Audience != tc.want {
+				t.Fatalf("binding = %+v, err = %v, want audience %q", binding, err, tc.want)
+			}
+		})
 	}
 }

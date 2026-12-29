@@ -38,6 +38,9 @@ func Module(db *database.RoutedDB, clk schedule.Clock, logger *log.Logger) modul
 // seams used by the Connect handler and the optional background scheduler.
 func NewProductionService(db *database.RoutedDB, clk schedule.Clock) internalrecovery.Service {
 	repo := internalrecovery.NewSQLiteRepository(db, clk)
+	if os.Getenv("VROOLI_DESKTOP_MODE") == "true" {
+		return internalrecovery.NewDesktopService(repo, clk)
+	}
 	readyURL := strings.TrimSpace(os.Getenv("TUNNEL_READY_URL"))
 	if readyURL == "" {
 		readyURL = internalrecovery.DefaultReadyURL

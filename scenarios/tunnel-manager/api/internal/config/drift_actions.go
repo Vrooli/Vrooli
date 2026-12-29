@@ -2,6 +2,7 @@ package config
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -37,6 +38,11 @@ func (s *service) AdoptIngress(ctx context.Context, hostname, scenario, target s
 		return IngressEntry{}, err
 	}
 	liveSvc := liveServiceFor(live, hostname)
+	// Adoption records ownership of an existing rule. Changing its destination
+	// would bypass the local app identity check.
+	if target != "" && target != liveSvc {
+		return IngressEntry{}, ErrInvalidConfig{Field: "target", Reason: "only the existing live target can be adopted"}
+	}
 
 	subdomain, domain := splitHostname(hostname)
 	if subdomain == "" || domain == "" {
@@ -172,6 +178,8 @@ func (s *service) PruneIngress(ctx context.Context, hostname string) (bool, erro
 	if hostname == "" {
 		return false, ErrInvalidConfig{Field: "hostname", Reason: "required"}
 	}
+	s.tunnel.Lock()
+	defer s.tunnel.Unlock()
 	cfg, err := s.deps.Repo.Get(ctx)
 	if err != nil {
 		return false, fmt.Errorf("read config: %w", err)
@@ -199,9 +207,11 @@ func (s *service) PruneIngress(ctx context.Context, hostname string) (bool, erro
 		}
 	}
 	inLedger := false
+	var owner Owner
 	for _, l := range ledger {
 		if l.Hostname == hostname {
 			inLedger = true
+			owner = l.Owner
 			break
 		}
 	}
@@ -210,7 +220,13 @@ func (s *service) PruneIngress(ctx context.Context, hostname string) (bool, erro
 	}
 
 	if !inLive {
-		// Nothing live to remove — just clear the stale ledger record.
+		// A prior prune may have removed ingress but failed on the provider
+		// records. Preserve ownership until every managed record is gone.
+		if cfg.Mode == ModeRemote && (owner == OwnerManaged || owner == OwnerExternal) {
+			if err := errors.Join(s.removeManagedDNS(ctx, hostname), s.removeManagedAccess(ctx, hostname)); err != nil {
+				return false, fmt.Errorf("finish cleanup for %q: %w", hostname, err)
+			}
+		}
 		if s.deps.Ledger != nil {
 			if _, err := s.deps.Ledger.Delete(ctx, hostname); err != nil {
 				return false, err
@@ -223,7 +239,13 @@ func (s *service) PruneIngress(ctx context.Context, hostname string) (bool, erro
 	if err != nil {
 		return false, err
 	}
-	if err := s.applyAdditive(ctx, cfg, desired, live, ledger, []string{hostname}); err != nil {
+	// Pruning one address publishes no other: what isn't on the tunnel yet
+	// waits for the next sync, which checks it first.
+	refused := map[string]string{}
+	for _, host := range missing(desired, live) {
+		refused[host] = "not yet checked"
+	}
+	if err := s.applyAdditive(ctx, cfg, desired, except(desired, refused), live, ledger, []string{hostname}); err != nil {
 		return false, err
 	}
 	return true, nil

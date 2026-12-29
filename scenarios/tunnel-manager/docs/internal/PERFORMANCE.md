@@ -1,15 +1,6 @@
 # Performance — Tunnel Manager
 
-This document records performance budgets, current measurements, known
-constraints, and regression procedures.
-
-
-Use this document to answer:
-
-- What performance matters for this scenario?
-- What budgets or thresholds apply?
-- How are measurements captured?
-- What performance risks remain?
+Track latency and scheduling budgets that affect publication, expiry and recovery.
 
 ## Budgets
 
@@ -37,13 +28,13 @@ still need operator-environment measurements.
 | Concern | Budget / default | Rationale | Domain |
 |---|---|---|---|
 | Internal/external probe cadence | `TUNNEL_MANAGER_PROBE_INTERVAL`, default `1m` | Frequent enough for operator visibility without hammering local scenarios or the public tunnel. | `probes` |
-| Exposure reconcile cadence | `TUNNEL_MANAGER_EXPOSURE_RECONCILE_INTERVAL`, default `5m` | Keeps CORE routes and expired leases converged without turning ingress sync into a hot loop. | `exposure` |
+| Exposure reconcile cadence | `TUNNEL_MANAGER_EXPOSURE_RECONCILE_INTERVAL`, default `5s` | Check local app ownership, retry closures and reap expired grants. Slow provider operations can delay the next pass. | `exposure` |
 | Recovery evaluation cadence | `TUNNEL_MANAGER_RECOVERY_EVALUATE_INTERVAL`, default `1m`, default-on scheduler (opt out with `TUNNEL_MANAGER_RECOVERY_SCHEDULER_DISABLED=1`) | Recovery can restart cloudflared, so background actuation is bounded by cadence + backoff + circuit breaker, but a tunnel control plane that watches the tunnel die without acting is useless — hence default-on. | `recovery` |
 | Post-restart readiness poll | `ReadyPollAttempts × ReadyPollInterval`, default `60 × 1s` = 60s | After a managed-resource restart the new process must re-register HA connections with the Cloudflare edge before `/ready` returns 200. That reconnect was measured live at ~28s and the edge can throttle it toward 40s+, so the budget must comfortably exceed it — a tighter window misclassifies a succeeding recovery as a failure. | `recovery` |
 | Recovery backoff | exponential, service-owned | Avoids restart storms on a flapping tunnel while still recovering promptly. | `recovery` |
 | Circuit breaker | service-owned threshold/cap | Bounds blast radius of live actuation (see [`SECURITY.md`](SECURITY.md)); stops infinite restart loops. | `recovery` |
 | Cloudflare API hot-reload latency | ingress push applied within seconds of a manifest change | Remote-mode exposure should feel immediate; bounded by Cloudflare API v4 round-trip. | `config` |
-| Expected route count | ~9 CORE (`api-core/coreset`) + leased on demand | Sizes the manifest, reconciliation loop, and probe schedule; well within SQLite/single-host limits. | `routes`/`exposure` |
+| Expected route count | A few published for good + leased on demand + saved addresses that are off | Sizes the manifest, reconciliation loop, and probe schedule; well within SQLite/single-host limits. | `routes`/`exposure` |
 | Metrics time-series write volume | bounded by scrape actions and 14-day retention prune | Repository writes delete rows older than `tunnel.MetricsRetentionWindow`. | `tunnel` |
 | Probe history write volume | ~1 row / cadence / route / kind (internal+external), 14-day retention prune | At `1m` over ~9+ routes × 2 kinds, the rolling window stays bounded in SQLite. | `probes` |
 | Recovery event volume | low (only on actual recovery attempts) | Append-only audit log; small even under failure. | `recovery` |

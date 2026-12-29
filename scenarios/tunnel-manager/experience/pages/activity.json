@@ -1,0 +1,98 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "activity",
+    "title": "Activity",
+    "routes": [
+      "/activity"
+    ],
+    "purpose": "Review recent changes and check what happened when an action failed."
+  },
+  "priorities": [
+    {
+      "statement": "Distinguish the action taken from its outcome."
+    }
+  ],
+  "states": [
+    {
+      "id": "loading",
+      "description": "Waiting for the first response."
+    },
+    {
+      "id": "ready",
+      "description": "Review recent changes and check what happened when an action failed."
+    },
+    {
+      "id": "partial",
+      "description": "Some checks are unavailable. Keep the remaining evidence visible."
+    },
+    {
+      "id": "request-error",
+      "description": "The request failed. Explain what could not be read."
+    },
+    {
+      "id": "empty",
+      "description": "There are no matching records."
+    }
+  ],
+  "regions": [
+    {
+      "id": "activity-results",
+      "purpose": "Review recent changes and check what happened when an action failed.",
+      "component": {
+        "library": {
+          "component": "experience-surface",
+          "version": "1.0.3"
+        }
+      },
+      "lifecycle": {
+        "kind": "async",
+        "states": [
+          "loading",
+          "ready",
+          "partial",
+          "error",
+          "empty"
+        ]
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "page",
+      "role": "region",
+      "name": "Activity"
+    }
+  ],
+  "claims": [
+    {
+      "id": "page-present",
+      "type": "element-present",
+      "statement": "Activity has a dedicated page region.",
+      "tier": "machine",
+      "elements": [
+        "page"
+      ]
+    },
+    {
+      "id": "evidence",
+      "type": "custom",
+      "statement": "An empty record does not establish that nobody has ever connected.",
+      "tier": "manual"
+    }
+  ],
+  "bindings": {
+    "regions": {
+      "activity-results": {
+        "selector": "[data-experience-surface=\"activity-results\"]"
+      }
+    },
+    "elements": {
+      "page": {
+        "testid": "page-activity"
+      }
+    }
+  }
+}

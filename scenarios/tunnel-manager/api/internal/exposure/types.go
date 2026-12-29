@@ -1,19 +1,5 @@
-// Package exposure is the tiered exposure broker — the conceptual heart
-// of Tunnel Manager. It turns "should this scenario be reachable, for how
-// long?" into manifest + ingress + run state.
-//
-// CORE scenarios (the api-core/coreset closure) are always exposed; LEASED
-// scenarios are exposed on demand with a TTL and reaped on expiry. This
-// domain owns only the leases table and the tiering policy — it delegates
-// the manifest to the routes domain, ingress to the config domain, and
-// process lifecycle to a runner seam. All three are local interfaces
-// (Manifest, Ingress, Runner, PortResolver) wired once at main.go, so this
-// package never imports the config or lifecycle packages.
-//
-// Idempotency + failure-topography are first-class here (see service.go):
-// Expose and Reconcile are safe to call repeatedly, a partial Expose leaves
-// an orphan route that Reconcile reaps, and Revoke never retracts a route
-// that is also CORE.
+// Package exposure manages remote access grants and retryable removal.
+// Saved addresses survive closure. Running an app never publishes it.
 package exposure
 
 import (
@@ -29,13 +15,15 @@ const DefaultTTL = 7 * 24 * time.Hour
 type LeaseStatus string
 
 const (
+	LeaseClosing LeaseStatus = "closing"
 	LeaseActive  LeaseStatus = "active"
 	LeaseExpired LeaseStatus = "expired"
 	LeaseRevoked LeaseStatus = "revoked"
 )
 
 var leaseTransitions = map[LeaseStatus]map[LeaseStatus]struct{}{
-	LeaseActive:  {LeaseActive: {}, LeaseExpired: {}, LeaseRevoked: {}},
+	LeaseClosing: {LeaseExpired: {}, LeaseRevoked: {}},
+	LeaseActive:  {LeaseClosing: {}, LeaseActive: {}, LeaseExpired: {}, LeaseRevoked: {}},
 	LeaseExpired: {LeaseExpired: {}, LeaseRevoked: {}},
 	LeaseRevoked: {LeaseRevoked: {}},
 }
@@ -116,8 +104,9 @@ type Exposure struct {
 
 // ExposeInput is the explicit input to Service.Expose.
 type ExposeInput struct {
-	Scenario    string
-	TTL         time.Duration
+	LocalOwnerID string
+	Scenario     string
+	Duration
 	RequestedBy string
 }
 
@@ -151,4 +140,58 @@ type ErrPortUnresolved struct {
 
 func (e ErrPortUnresolved) Error() string {
 	return fmt.Sprintf("cannot resolve UI port for %q: %s", e.Scenario, e.Reason)
+}
+
+// ErrNotPublished is returned when an address stays off the tunnel because it
+// isn't proven that it asks for the sign-in. Maps to CodeFailedPrecondition.
+type ErrNotPublished struct {
+	Host   string
+	Reason string
+}
+
+func (e ErrNotPublished) Error() string {
+	return fmt.Sprintf("%s was not published: %s", e.Host, e.Reason)
+}
+
+// Duration accepts one relative or absolute deadline, or explicit opt-out.
+type Duration struct {
+	TTL          time.Duration
+	UntilStopped bool
+	ExpiresAt    time.Time
+}
+
+// SQLite requires a timestamp. Reserve the last representable instant for
+// open-ended grants and never expose that storage value as a deadline.
+var noDeadline = time.Date(9999, 12, 31, 23, 59, 59, 999999999, time.UTC)
+
+func (l Lease) UntilStopped() bool         { return l.ExpiresAt.Equal(noDeadline) }
+func (l Lease) expired(now time.Time) bool { return !l.UntilStopped() && !l.ExpiresAt.After(now) }
+
+func (d Duration) deadline(now time.Time) (time.Time, error) {
+	if !d.validChoice() {
+		return time.Time{}, ErrInvalidExposure{Field: "duration", Reason: "choose one positive duration, end time or until stopped"}
+	}
+	if d.UntilStopped {
+		return noDeadline, nil
+	}
+	if !d.ExpiresAt.IsZero() {
+		if !d.ExpiresAt.After(now) || !d.ExpiresAt.Before(noDeadline) {
+			return time.Time{}, ErrInvalidExposure{Field: "expires_at", Reason: "choose a future time"}
+		}
+		return d.ExpiresAt.UTC(), nil
+	}
+	if d.TTL == 0 {
+		d.TTL = DefaultTTL
+	}
+	return now.Add(d.TTL), nil
+}
+
+func (d Duration) validChoice() bool {
+	if d.TTL < 0 {
+		return false
+	}
+	if d.UntilStopped {
+		return d.TTL == 0 && d.ExpiresAt.IsZero()
+	}
+	return d.TTL == 0 || d.ExpiresAt.IsZero()
 }

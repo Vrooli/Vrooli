@@ -81,7 +81,6 @@ per [`configuration.md`](configuration.md#cli-config-file)).
 
 ```bash
 tunnel-manager configure api_base http://localhost:15001/api/v1
-tunnel-manager configure token <token>
 ```
 
 Read values back without an argument:
@@ -110,42 +109,62 @@ Tunnel health overview. Operational contract (Status → Triage → Next Steps).
 
 ### `tunnel-manager routes <list|get|create|update|delete>`
 
-List the exposure manifest (SSOT) — subdomain, scenario, domain, local
-port, tier, lease, enabled. Data-retrieval contract.
+Use `routes list` to see saved addresses, ports, tiers and lease IDs. Filter these routes with `--tier core` or `--tier leased`.
 
-| Flag | Purpose |
-|---|---|
-| `--tier <core\|leased>` | Filter by tier. |
+Use `routes list --available-apps` to discover installed apps with web interfaces, including stopped apps. Discovery is independent of route tier. A zero or omitted port means the app uses a range. To save a route with access off and defer assigning its port, run the following command with your own domain.
+
+```sh
+tunnel-manager routes create --scenario notes --subdomain notes --domain example.com --disabled
+```
 
 ### `tunnel-manager exposure expose <scenario>`
 
-Request **leased** exposure of a scenario. Ensures a route (using the scenario
-name as the subdomain), ensures the scenario is running on a *fixed* UI port
-(delegated to `internal/lifecycle` via a build-validated restart if needed), pins a
-fixed port via structure-health if the scenario only declared a range, and
-requests ingress + DNS. Mutation contract.
+Start access to a scenario using its saved leased address. If there is no saved address, Tunnel Manager uses the scenario name as its subdomain. A ranged UI may need a fixed port. In that case Tunnel Manager asks Structure Health to pin one and restarts the scenario on it. Check the returned address from another device to verify sign-in.
 
-If the scenario used a port *range*, `expose` will assign a concrete fixed port,
-update its `service.json`, and cycle the process so the tunnel target is stable.
-The success report will say `port_assigned` and suggest verification.
+Choose at most one timing flag for `exposure expose` or `exposure extend <lease_id>`. Omitting all four sets the deadline to seven days from now. An extension replaces the deadline, so a shorter duration can bring the end time forward.
 
 | Flag | Purpose |
 |---|---|
-| `--ttl-seconds <seconds>` | Lease lifetime (default ≈ 1 week). |
-| `--requested-by <id>` | Record the requester (operator or scenario). |
+| `--ttl <duration>` | Set a positive duration in whole seconds, such as `30m` or `2h`. |
+| `--ttl-seconds <seconds>` | Set the duration using a positive integer. |
+| `--expires-at <timestamp>` | End at a future RFC 3339 time including the zone, such as `2030-01-01T17:00:00-05:00`. |
+| `--until-stopped` | Keep access open without an automatic deadline. Stop it explicitly with `unexpose` or `revoke`. |
 
-### `tunnel-manager exposure <leases|extend|revoke|list|check|reconcile>`
+Only `expose` accepts `--requested-by <id>` to record the requester and `--local-owner-id <id>` to identify a verified local listener.
 
-Manage leased exposure.
+### Share a local web app
 
-| Subcommand | Purpose | Key args/flags |
-|---|---|---|
-| `exposure leases` | List active/expired/revoked leases. | `--status <active\|expired\|revoked>` |
-| `exposure extend <lease_id>` | Extend a lease's TTL. | `--ttl-seconds <seconds>` |
-| `exposure revoke <lease_id>` | Revoke a lease early and tear down ingress. | — |
-| `exposure list` | List reconciled exposure state. | — |
-| `exposure check <scenario>` | Check whether a scenario is exposed. | — |
-| `exposure reconcile` | Re-derive CORE routes and reap expired leases. | — |
+Save a unique name for the app and check its HTTP listener. Use your own domain and port. The app must listen exclusively on IPv4 loopback. The check sends an unauthenticated HEAD request and does not follow redirects.
+
+```sh
+tunnel-manager routes create --scenario local-notes --subdomain local-notes --domain example.com --target http://127.0.0.1:9000 --disabled
+tunnel-manager exposure check-local 9000
+```
+
+Confirm the intended app is running there. Replace `OWNER_ID` with the returned owner ID. Repeat the check if the process changes.
+
+```sh
+tunnel-manager exposure expose local-notes --local-owner-id OWNER_ID --ttl 30m
+tunnel-manager exposure unexpose local-notes
+```
+
+### Manage access
+
+| Command | Purpose |
+|---|---|
+| `exposure leases` | List leases. Filter with `--status active`, `closing`, `expired` or `revoked`. |
+| `exposure extend <lease_id>` | Replace the deadline using the timing flags above. |
+| `exposure revoke <lease_id>` | Stop access for a lease. |
+| `exposure unexpose <scenario>` | Stop the current lease by app name. |
+| `exposure list` | View current routes and attached leases. |
+| `exposure check <scenario>` | Check recorded exposure. Verify actual reachability separately. |
+| `exposure reconcile` | Retry pending withdrawals and reap elapsed leases. |
+
+A `closing` lease still needs withdrawal. Until that finishes, treat the address as potentially reachable. Run `exposure reconcile` and check `exposure leases --status closing` again.
+
+### `tunnel-manager access`
+
+Use `access audit` to review each address and `access history` for prior decisions. Preview repairs with `access repair --dry-run`. The separate `access status --dry-run` previews the anonymous public asset exception. A successful asset preview says nothing about who can sign in to the app.
 
 ### `tunnel-manager probes <run|history|classify>`
 

@@ -7,6 +7,7 @@ import (
 	"tunnel-manager/internal/module"
 	"tunnel-manager/internal/scenarioroot"
 
+	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/schedule"
 
 	"github.com/gorilla/mux"
@@ -18,14 +19,15 @@ import (
 	internalconfig "tunnel-manager/internal/config"
 )
 
-func NewProductionService(db *database.RoutedDB, clk schedule.Clock, routes internalconfig.Routes) internalconfig.Service {
+func NewProductionService(db *database.RoutedDB, clk schedule.Clock, routes internalconfig.Routes, roots *filerouting.RoutedRoots) internalconfig.Service {
 	return internalconfig.NewProductionService(db, clk, internalconfig.ProductionOptions{
+		Roots:        roots,
 		Routes:       routes,
 		RoutesWriter: routes,
 		// Lets AdoptIngress auto-classify an adopted hostname as a scenario
 		// route (real port) when its subdomain matches a known scenario,
 		// instead of always falling back to an external route with port 0.
-		Scenarios: internalconfig.NewFileScenarioResolver(scenarioroot.New()),
+		Scenarios: scenarioroot.New(),
 	})
 }
 
@@ -42,7 +44,7 @@ func NewProductionService(db *database.RoutedDB, clk schedule.Clock, routes inte
 // absent the IngressClient is nil and remote apply operations return
 // ErrRemoteUnavailable (mapped to FailedPrecondition).
 func Module(db *database.RoutedDB, clk schedule.Clock, logger *log.Logger) module.Module {
-	svc := NewProductionService(db, clk, nil)
+	svc := NewProductionService(db, clk, nil, nil)
 	return ModuleWithService(svc, logger)
 }
 

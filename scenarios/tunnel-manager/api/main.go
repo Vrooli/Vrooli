@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -24,10 +25,13 @@ import (
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
+	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
+	"github.com/vrooli/api-core/storage"
 	_ "modernc.org/sqlite"
 
+	accessH "tunnel-manager/handlers/access"
 	auditH "tunnel-manager/handlers/audit"
 	configH "tunnel-manager/handlers/config"
 	exposureH "tunnel-manager/handlers/exposure"
@@ -37,6 +41,9 @@ import (
 	routesH "tunnel-manager/handlers/routes"
 	tunnelH "tunnel-manager/handlers/tunnel"
 )
+
+// answerTimeout leaves room for a repair, which looks again after each step.
+const answerTimeout = 3 * time.Minute
 
 type lifecycleScheduler interface {
 	Run(context.Context)
@@ -66,13 +73,26 @@ func main() {
 	clk := schedule.System()
 	logger := log.Default()
 	routesSvc := internalroutes.NewService(internalroutes.NewSQLiteRepository(db, clk))
-	configSvc := configH.NewProductionService(db, clk, routesSvc)
+	home, err := os.UserHomeDir()
+	if err != nil {
+		log.Fatalf("resolve local cloudflared home: %v", err)
+	}
+	// Mutable connector state must never seed leased config roots with
+	// private cloudflared credentials. State roots always start empty.
+	roots := filerouting.New(storage.Paths{StateDir: filepath.Join(home, ".cloudflared")})
+	configSvc := configH.NewProductionService(db, clk, routesSvc, roots)
+	// The access domain guards the tunnel, so it is there before anything can
+	// publish an address.
+	accessDomain, err := accessH.NewProduction(db, clk, routesSvc, configSvc, logger)
+	if err != nil {
+		log.Fatalf("access check initialization failed: %v", err)
+	}
 	bootstrapStop := startDerivedCredentialBootstrap(configSvc, logger)
 	exposureSvc := exposureH.NewProductionService(db, clk, routesSvc, configSvc)
 	probesSvc := probesH.NewProductionService(routesSvc, db, clk)
 	recoverySvc := recoveryH.NewProductionService(db, clk)
 
-	var schedulerStops []func(context.Context)
+	schedulerStops := []func(context.Context){startScheduler(accessDomain.Watcher)}
 	if exposureSchedulerEnabledFromEnv() {
 		scheduler, err := internalexposure.NewScheduler(internalexposure.SchedulerConfig{
 			Service:  exposureSvc,
@@ -111,8 +131,9 @@ func main() {
 
 	srv := server.New(
 		server.Deps{Clock: clk, Logger: logger},
-		healthH.Module(db, "tunnel-manager-api", "1.0.0"),
+		healthH.Module(db, accessDomain.Healthy, "tunnel-manager-api", "1.0.0"),
 		routesH.Module(db, clk, logger),
+		accessDomain.Module(logger),
 		auditH.ModuleWithRoutes(routesSvc, logger),
 		configH.ModuleWithService(configSvc, logger),
 		exposureH.ModuleWithService(exposureSvc, logger),
@@ -125,7 +146,7 @@ func main() {
 	// mode, the dev-only RoutingService used by test-genie to install a
 	// runtime test DB pool without restarting this scenario.
 	rootMux := http.NewServeMux()
-	devrouting.Register(rootMux, db)
+	devrouting.RegisterWithFileRoots(rootMux, db, roots)
 
 	rootMux.Handle("/", srv.Handler())
 
@@ -133,14 +154,17 @@ func main() {
 	// request context so *database.RoutedDB routes the call to the
 	// installed test pool. Self-disables in production mode.
 	handler := apihttp.TestModeMiddleware(rootMux)
-	authConfig, err := authn.FromEnvironment(os.Getenv)
+	authConfig, err := authn.WithDesktopSessionFromEnvironment(os.Getenv)
 	if err != nil {
 		log.Fatalf("authentication configuration failed: %v", err)
 	}
-	authConfig = authConfig.WithScenarioAuthenticator("tunnel-manager")
+	// Through the tunnel the Cloudflare sign-in says who the person is; what
+	// can open an address is for people only.
+	authConfig = authConfig.WithOwnerSignIn("tunnel-manager")
 
 	if err := apiserver.Run(apiserver.Config{
 		Handler:        handler,
+		WriteTimeout:   answerTimeout,
 		Authentication: &authConfig,
 		Cleanup: func(ctx context.Context) error {
 			bootstrapStop(ctx)

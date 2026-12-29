@@ -27,6 +27,9 @@ const (
 	OperationExposureRevoke    = "exposure.revoke_lease"
 	OperationExposureReconcile = "exposure.reconcile"
 	OperationRecoveryRecover   = "recovery.recover"
+	OperationAccessRepair      = "access.repair"
+	OperationAccessRestore     = "access.restore"
+	OperationAccessDeclare     = "access.declare_public"
 )
 
 const operatorTokenHeader = "X-Vrooli-Operator-Token" // #nosec G101 -- header name, not a credential value.

@@ -160,10 +160,13 @@ export function ExternalRoutesPanel() {
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium">{t(strings.routes.publicExposure.label)}</span>
-          <RclSelect options={[...PUBLIC_EXPOSURE_OPTIONS.map((option) => ({ value: String(option), label: String(t(publicExposureLabel(option))) }))]}
+          <RclSelect options={PUBLIC_EXPOSURE_OPTIONS.map((option) => ({ value: String(option), label: t(publicExposureLabel(option)) }))}
             data-testid={selectors.routes.publicExposureSelect}
             value={publicExposure}
-            onValueChange={(selectedValue) => setPublicExposure(Number(selectedValue))}
+            onValueChange={(selectedValue) => {
+              const value = PUBLIC_EXPOSURE_OPTIONS.find(option => String(option) === selectedValue);
+              if (value !== undefined) setPublicExposure(value);
+            }}
             aria-label={t(strings.routes.publicExposure.label)}
             className="h-11 rounded-control border border-app-border bg-app-surface px-3 text-sm text-app-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-primary/50"
           ></RclSelect>
@@ -231,17 +234,15 @@ export function ExternalRoutesPanel() {
                       >
                         {t(publicExposureLabel(normalizeExposure(route.publicExposure)))}
                       </StatusBadge>
-                      <RclSelect options={[...PUBLIC_EXPOSURE_OPTIONS.map((option) => ({ value: String(option), label: String(t(publicExposureLabel(option))) }))]}
+                      <RclSelect options={PUBLIC_EXPOSURE_OPTIONS.map((option) => ({ value: String(option), label: t(publicExposureLabel(option)) }))}
                         data-testid={selectors.routes.publicExposureRowSelect({ id: route.id })}
                         value={normalizeExposure(route.publicExposure)}
                         disabled={exposureMutation.isPending}
                         aria-label={t(strings.routes.publicExposure.rowLabel)}
-                        onValueChange={(selectedValue) =>
-                          exposureMutation.mutate({
-                            route,
-                            value: Number(selectedValue),
-                          })
-                        }
+                        onValueChange={(selectedValue) => {
+                          const value = PUBLIC_EXPOSURE_OPTIONS.find(option => String(option) === selectedValue);
+                          if (value !== undefined) exposureMutation.mutate({ route, value });
+                        }}
                         className="h-9 rounded-control border border-app-border bg-app-surface px-2 text-sm text-app-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-primary/50"
                       ></RclSelect>
                     </div>

@@ -6,7 +6,7 @@ runtime state, operator secrets, lifecycle environment overrides, the
 
 The lifecycle (`vrooli scenario start`, `make start`) sets required
 process variables automatically. Operators should configure Tunnel
-Manager through the Settings UI or scenario CLI unless they are
+Manager through Connections or scenario CLI unless they are
 deliberately supplying lifecycle/runtime overrides.
 
 ## Final configuration policy
@@ -17,7 +17,7 @@ Tunnel Manager uses four distinct configuration homes:
 |---|---|---|---|
 | Source-controlled defaults | non-secret scenario docs/manifests | first boot mode `local`, scheduler default intervals, fixed UI port policy | code review / manifest review |
 | Product runtime state | SQLite domain tables | `tunnel_config`, routes, leases, metrics, probe history, recovery events | API/CLI/UI domain actions |
-| Operator secrets | Vrooli credential authority (native secure store or encrypted fallback) | Cloudflare account id, tunnel id, API token | Settings UI, `config credentials-*` CLI |
+| Operator secrets | Vrooli credential authority (native secure store or encrypted fallback) | Cloudflare account id, tunnel id, API token | Connections, `config credentials-*` CLI |
 | Environment overrides | lifecycle/operator process env | scheduler toggles, authz token | lifecycle only; never a credential source |
 
 Secrets never live in repo `.vrooli`, SQLite, UI localStorage, logs, or
@@ -63,18 +63,17 @@ Fixed-port values (`UI_PORT`, `API_PORT` range) are declared in
 | Tunnel mode | `local` on first boot | `remote` = programmatic ingress via Cloudflare API (hot-reload); `local` = generate/maintain `~/.cloudflared/config.yml` (restart on change). Persisted in the `tunnel_config` row; switch via `tunnel-manager config mode`. **Switching mode is pure — it never writes ingress; run `config sync` afterward to apply.** |
 | Local config path | `~/.cloudflared/config.yml` | Source of ingress in local mode, generated from the manifest. |
 | Prometheus endpoint | `${CLOUDFLARED_METRICS_URL}` from the managed resource | cloudflared metrics endpoint scraped by the `tunnel` domain (HA connections, request errors, RTT, active streams). Standalone fallback: `http://127.0.0.1:20241`. |
-| `TUNNEL_MANAGER_EXPOSURE_RECONCILE_INTERVAL` | `5m` | Periodic exposure scheduler cadence. The scheduler runs once at boot, then on this interval, reconciling CORE routes and reaping expired leases. Go duration syntax (`30s`, `5m`, `1h`) is accepted. |
+| `TUNNEL_MANAGER_EXPOSURE_RECONCILE_INTERVAL` | `5s` | At boot and on each pass, check local app ownership, retry pending withdrawals and reap expired grants. A broker restart loses the local ownership check and triggers withdrawal of those local grants. Go duration syntax (`30s`, `5m`, `1h`) is accepted. |
 | `TUNNEL_MANAGER_EXPOSURE_SCHEDULER_DISABLED` | unset | Set to `1`, `true`, or `yes` to disable the background exposure scheduler for controlled maintenance/tests. Manual `tunnel-manager exposure reconcile` remains available. |
 | `TUNNEL_MANAGER_PROBE_INTERVAL` | `1m` | Periodic probe scheduler cadence. The scheduler runs once at boot, then on this interval, probing enabled routes and persisting internal/external reachability results. |
 | `TUNNEL_MANAGER_PROBE_SCHEDULER_DISABLED` | unset | Set to `1`, `true`, or `yes` to disable background probes. Manual `tunnel-manager probes run` remains available. |
-| `TUNNEL_MANAGER_RECOVERY_SCHEDULER_ENABLED` | unset / disabled | Set to `1`, `true`, or `yes` to enable background recovery evaluation. Recovery acts through the Vrooli-managed cloudflared resource; manual `tunnel-manager recovery run` remains available. |
-| `TUNNEL_MANAGER_RECOVERY_EVALUATE_INTERVAL` | `1m` | Recovery evaluation cadence when `TUNNEL_MANAGER_RECOVERY_SCHEDULER_ENABLED` is set. The scheduler runs once at boot, then on this interval, and delegates thresholds/backoff/circuit-breaker behavior to the recovery service. |
+| `TUNNEL_MANAGER_RECOVERY_SCHEDULER_DISABLED` | unset / recovery enabled | Set to `1`, `true` or `yes` to turn off scheduled recovery. Manual recovery remains available. |
+| `TUNNEL_MANAGER_RECOVERY_EVALUATE_INTERVAL` | `1m` | Recovery evaluation cadence unless disabled. The scheduler runs once at boot, then on this interval, and delegates thresholds/backoff/circuit-breaker behavior to the recovery service. |
 | `TUNNEL_READY_URL` | `${CLOUDFLARED_METRICS_URL}/ready` | cloudflared readiness endpoint checked by the recovery engine before and after restart attempts. |
 | `TUNNEL_MANAGER_AUTHZ_ENFORCED` | unset / disabled | Set to `1`, `true`, or `yes` to require an operator token for privileged mutation RPCs. Default is local/operator-open for lifecycle-managed local use. |
 | `TUNNEL_MANAGER_OPERATOR_TOKEN` | unset | Preferred privileged-mutation token when authz enforcement is enabled. Falls back to `API_TOKEN` if unset. |
 | Default domain | none | Per-route `domain` is required, or is resolved from the centralized `VROOLI_TUNNEL_DOMAIN` setting. `public_url` = `https://<subdomain>.<domain>`. |
 | Lease default TTL | ≈ 1 week | Default lifetime of a LEASED exposure; extendable/revocable, auto-reaped on expiry. |
-| Core set | `packages/api-core/coreset` | SSOT for CORE-tier scenarios that are always exposed and never auto-expired. |
 
 The `cloudflared` daemon is supervised by the Vrooli managed-service resource
 and its endpoint is exported to Tunnel Manager. Tunnel Manager does not
@@ -83,9 +82,9 @@ install or own it; it remains the single authoritative owner of cloudflared
 
 Cloudflare credentials resolve through the config-domain credential authority,
 not ad hoc env reads, plaintext files, or legacy aliases. The authority
-reports a stable identity/field reference and the active provider to Settings
+reports a stable identity/field reference and the active provider to Connections
 and CLI status. Runtime environment variables are not a credential fallback;
-the canonical setup path is the Settings UI or the scenario CLI backed by the
+the canonical setup path is Connections or the scenario CLI backed by the
 shared authority.
 
 `tunnel-manager config get` returns a browser-safe readiness model:
@@ -106,10 +105,7 @@ printf '%s' <token> | tunnel-manager config credentials-set --account-id <id> --
 tunnel-manager config credentials-clear --field api_token
 ```
 
-The Settings UI exposes the same setup flow with source badges,
-missing-field guidance, and the next recommended action. Token input is
-write-only: after save, clients only receive
-field presence, source, writability, and non-secret references.
+In **Connections**, choose Cloudflare. Preview the account and tunnel before confirming setup. The preview and the apply step are separate operations. Use the CLI to inspect field presence and non-secret references. Never paste the token into a command argument.
 
 `tunnel-manager config sync --dry-run true` is safe in all modes. In
 remote mode without credentials it reports `setup_required` plus missing
@@ -142,10 +138,10 @@ a decision). Per-entry decisions:
 
 ```bash
 tunnel-manager drift list
-tunnel-manager drift adopt api.example.invalid --scenario web-console   # → managed scenario route
-tunnel-manager drift adopt api.example.invalid --target http://127.0.0.1:9000  # → external route
-tunnel-manager drift ignore legacy.example.invalid --note "operator dashboard"  # → never push/prune
-tunnel-manager drift prune stale.example.invalid                          # → remove this one entry
+tunnel-manager drift adopt api.example.invalid --scenario web-console
+tunnel-manager drift adopt api.example.invalid --target http://127.0.0.1:9000
+tunnel-manager drift ignore legacy.example.invalid --note "operator dashboard"
+tunnel-manager drift prune stale.example.invalid
 ```
 
 The ownership ledger (`ingress_ownership`) is keyed on the full hostname
@@ -161,7 +157,7 @@ rule, so non-scenario services can be exposed through the same governed
 plane:
 
 ```bash
-tunnel-manager routes create --external --subdomain api --target http://127.0.0.1:9000 [--domain example.invalid]
+tunnel-manager routes create --subdomain api --target http://127.0.0.1:9000 --domain example.invalid --disabled
 ```
 
 External routes reconcile as `external` (EXTERNAL_OK) once live and are
@@ -292,7 +288,6 @@ Set values via the CLI rather than editing the file directly:
 
 ```bash
 tunnel-manager configure api_base http://localhost:15001/api/v1
-tunnel-manager configure token <token>
 ```
 
 ## API-base resolution precedence
@@ -329,3 +324,11 @@ the doc viewer) — keep them in sync with the code they describe.
 - [`cli-commands.md`](cli-commands.md) — CLI command reference
 - [`../guides/troubleshooting.md`](../guides/troubleshooting.md) — fixes for env/port/lifecycle issues
 - [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md) — why these surfaces exist
+
+## Desktop connector
+
+A desktop installation scopes provider credentials to its application data directory. Moving that directory or switching to another installation requires account setup again. The manager never falls back to the development account, a host configuration file or a fixed metrics port. Use a dedicated Cloudflare tunnel with an empty ingress configuration or only a 404 fallback.
+
+The runtime stages the verified private connector without connecting. Saving an address, provisioning the account and reading status leave it off. On the first reviewed grant, Tunnel Manager checks sign-in and the existing ingress before requesting startup. The runtime reads the installation’s derived connector token from the credential authority and supplies a private temporary file to the child. It removes the file when startup finishes, including on failure. A pending token rotation blocks startup.
+
+Subsequent grants reuse the ready listener. Revocation removes the managed address without disrupting other grants. The desktop runtime owns process shutdown. Manual recovery records a skipped request with guidance. Development-only and non-promotable packages cannot activate a live connector.

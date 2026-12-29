@@ -37,7 +37,9 @@ import { makeHealthResponse } from "../factories";
 
 export interface ApiMocks {
   /** vi.fn() resolving to a healthy default; override via vi.mocked(...). */
-  fetchHealth: ReturnType<typeof vi.fn>;
+  fetchHealth: ReturnType<
+    typeof vi.fn<typeof import("../../api/health").fetchHealth>
+  >;
 }
 
 /**
@@ -45,5 +47,7 @@ export interface ApiMocks {
  * factory closure — never at module top level (see file header).
  */
 export const makeApiMocks = (): ApiMocks => ({
-  fetchHealth: vi.fn().mockResolvedValue(makeHealthResponse()),
+  fetchHealth: vi
+    .fn<typeof import("../../api/health").fetchHealth>()
+    .mockResolvedValue(makeHealthResponse()),
 });

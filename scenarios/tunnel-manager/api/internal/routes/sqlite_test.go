@@ -171,3 +171,26 @@ func TestSQLite_ExternalRouteSourceRoundTrip(t *testing.T) {
 	require.Equal(t, routes.SourceScenario, gotSc.Source)
 	require.Empty(t, gotSc.ServiceTarget)
 }
+
+func TestBoundAddressCannotBeDeletedOrRetargetedDuringCleanup(t *testing.T) {
+	repo, _ := newRepo(t)
+	ctx := context.Background()
+	svc := routes.NewService(repo)
+	old, err := repo.Create(ctx, sampleRoute())
+	require.NoError(t, err)
+	id := "grant"
+	_, err = svc.Update(ctx, old.ID, routes.UpdateInput{LeaseID: &id})
+	require.NoError(t, err)
+	_, err = svc.Delete(ctx, old.ID)
+	require.Error(t, err)
+	_, err = svc.Update(ctx, old.ID, routes.UpdateInput{LocalPort: 3001})
+	require.Error(t, err)
+	_, err = repo.Update(ctx, old)
+	require.Error(t, err)
+	id = ""
+	_, err = svc.Update(ctx, old.ID, routes.UpdateInput{LeaseID: &id})
+	require.NoError(t, err)
+	deleted, err := svc.Delete(ctx, old.ID)
+	require.NoError(t, err)
+	require.True(t, deleted)
+}

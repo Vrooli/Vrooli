@@ -66,14 +66,8 @@ var _ ManagedDNSClient = (*cfDNSClient)(nil)
 // existing record with different content is a conflict and is never
 // overwritten automatically.
 func (c *cfDNSClient) EnsureManagedRecord(ctx context.Context, spec DNSRecordSpec) (DNSResult, error) {
-	if err := validateDNSRecordSpec(spec); err != nil {
-		return DNSResult{}, err
-	}
-	zoneID, err := c.zoneID(ctx, apexOf(spec.Hostname))
-	if err != nil {
-		return DNSResult{}, err
-	}
-	existing, err := c.findRecordByType(ctx, zoneID, spec.Hostname, spec.Type)
+	spec = normalizedDNSRecord(spec)
+	zoneID, existing, err := c.managedRecord(ctx, spec)
 	if err != nil {
 		return DNSResult{}, err
 	}
@@ -83,13 +77,33 @@ func (c *cfDNSClient) EnsureManagedRecord(ctx context.Context, spec DNSRecordSpe
 		}
 		return DNSResult{RecordID: existing.ID}, nil
 	}
+	return c.createManagedRecord(ctx, zoneID, spec)
+}
+
+func (c *cfDNSClient) managedRecord(ctx context.Context, spec DNSRecordSpec) (string, cfDNSRecord, error) {
+	if err := validateDNSRecordSpec(spec); err != nil {
+		return "", cfDNSRecord{}, err
+	}
+	zoneID, err := c.zoneID(ctx, apexOf(spec.Hostname))
+	if err != nil {
+		return "", cfDNSRecord{}, err
+	}
+	existing, err := c.findRecordByType(ctx, zoneID, spec.Hostname, spec.Type)
+	return zoneID, existing, err
+}
+
+func managedRecordPayload(spec DNSRecordSpec) ([]byte, error) {
 	payload := map[string]any{"type": spec.Type, "name": spec.Hostname, "ttl": spec.TTL, "proxied": spec.Proxied}
 	if spec.Type == "MX" {
 		payload["data"] = map[string]any{"type": "MX", "name": spec.Hostname, "content": spec.Content, "priority": spec.Priority}
 	} else {
 		payload["content"] = spec.Content
 	}
-	body, err := json.Marshal(payload)
+	return json.Marshal(payload)
+}
+
+func (c *cfDNSClient) createManagedRecord(ctx context.Context, zoneID string, spec DNSRecordSpec) (DNSResult, error) {
+	body, err := managedRecordPayload(spec)
 	if err != nil {
 		return DNSResult{}, fmt.Errorf("dns: marshal managed record: %w", err)
 	}
@@ -104,34 +118,26 @@ func (c *cfDNSClient) EnsureManagedRecord(ctx context.Context, spec DNSRecordSpe
 // explicitly verified ownership/content. It is separate from EnsureManagedRecord
 // so an additive deployment reconcile never overwrites an operator's record.
 func (c *cfDNSClient) UpdateManagedRecord(ctx context.Context, spec DNSRecordSpec) (DNSResult, error) {
-	if err := validateDNSRecordSpec(spec); err != nil {
-		return DNSResult{}, err
-	}
-	zoneID, err := c.zoneID(ctx, apexOf(spec.Hostname))
-	if err != nil {
-		return DNSResult{}, err
-	}
-	existing, err := c.findRecordByType(ctx, zoneID, spec.Hostname, spec.Type)
+	spec = normalizedDNSRecord(spec)
+	zoneID, existing, err := c.managedRecord(ctx, spec)
 	if err != nil {
 		return DNSResult{}, err
 	}
 	if existing.ID == "" {
 		return c.EnsureManagedRecord(ctx, spec)
 	}
-	payload := map[string]any{"type": spec.Type, "name": spec.Hostname, "ttl": spec.TTL, "proxied": spec.Proxied}
-	if spec.Type == "MX" {
-		payload["data"] = map[string]any{"type": "MX", "name": spec.Hostname, "content": spec.Content, "priority": spec.Priority}
-	} else {
-		payload["content"] = spec.Content
-	}
-	body, err := json.Marshal(payload)
+	return c.replaceManagedRecord(ctx, zoneID, existing.ID, spec)
+}
+
+func (c *cfDNSClient) replaceManagedRecord(ctx context.Context, zoneID, recordID string, spec DNSRecordSpec) (DNSResult, error) {
+	body, err := managedRecordPayload(spec)
 	if err != nil {
 		return DNSResult{}, fmt.Errorf("dns: marshal managed update: %w", err)
 	}
-	if _, err := c.do(ctx, http.MethodPut, fmt.Sprintf("%s/zones/%s/dns_records/%s", c.baseURL, url.PathEscape(zoneID), url.PathEscape(existing.ID)), body); err != nil {
+	if _, err := c.do(ctx, http.MethodPut, fmt.Sprintf("%s/zones/%s/dns_records/%s", c.baseURL, url.PathEscape(zoneID), url.PathEscape(recordID)), body); err != nil {
 		return DNSResult{}, fmt.Errorf("dns: update managed record %q: %w", spec.Hostname, err)
 	}
-	return DNSResult{RecordID: existing.ID, Created: false}, nil
+	return DNSResult{RecordID: recordID, Created: false}, nil
 }
 
 // EnsureSPFRecord merges one provider mechanism into the single existing SPF
@@ -158,44 +164,46 @@ func (c *cfDNSClient) ensureSPFRecord(ctx context.Context, providerProfile, host
 	if err != nil {
 		return DNSResult{}, "", 0, err
 	}
-	values := make([]string, 0, len(records))
-	for _, record := range records {
-		values = append(values, record.Content)
-	}
-	merged, err := MergeSPFMechanism(values, mechanism)
+	merged, err := MergeSPFMechanism(recordContents(records), mechanism)
 	if err != nil {
 		return DNSResult{}, "", 0, err
 	}
+	cost, err := c.checkSPF(ctx, hostname, merged, mechanism)
+	if err != nil {
+		return DNSResult{}, merged, cost, err
+	}
+	spec := normalizedDNSRecord(DNSRecordSpec{ProviderProfile: providerProfile, Hostname: hostname, Type: "TXT", Content: merged, TTL: ttl})
+	if err := validateDNSRecordSpec(spec); dryRun || err != nil {
+		return DNSResult{}, merged, cost, err
+	}
+	result, err := c.applySPF(ctx, zoneID, records, spec)
+	return result, merged, cost, err
+}
+
+func (c *cfDNSClient) checkSPF(ctx context.Context, hostname, merged, mechanism string) (int, error) {
 	spfReport := maildns.New(cloudflareMailResolver{client: c, proposedHost: strings.TrimSuffix(strings.ToLower(strings.TrimSpace(hostname)), "."), proposed: merged}).Verify(ctx, hostname, []maildns.ProviderRequirement{{Name: "spf-merge", SPFMechanism: mechanism}})
 	if len(spfReport.Providers) == 0 || spfReport.Providers[0].Status != maildns.Pass {
 		detail := "SPF merge would exceed the lookup budget"
 		if len(spfReport.Providers) > 0 {
 			detail = spfReport.Providers[0].Detail
 		}
-		return DNSResult{}, merged, firstSPFCost(spfReport), fmt.Errorf("dns: %s (lookup cost %d)", detail, firstSPFCost(spfReport))
+		return firstSPFCost(spfReport), fmt.Errorf("dns: %s (lookup cost %d)", detail, firstSPFCost(spfReport))
 	}
-	if dryRun {
-		return DNSResult{}, merged, firstSPFCost(spfReport), nil
-	}
-	var existingSPF *cfDNSRecord
-	for i := range records {
-		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(records[i].Content)), "v=spf1") {
-			existingSPF = &records[i]
-			break
+	return firstSPFCost(spfReport), nil
+}
+
+// The merge already rejected duplicate SPF records. Other TXT records at
+// this name (domain verification, for example) must be left untouched.
+func (c *cfDNSClient) applySPF(ctx context.Context, zoneID string, records []cfDNSRecord, spec DNSRecordSpec) (DNSResult, error) {
+	for _, record := range records {
+		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(record.Content)), "v=spf1") {
+			if record.ID == "" {
+				return DNSResult{}, fmt.Errorf("dns: missing SPF record id")
+			}
+			return c.replaceManagedRecord(ctx, zoneID, record.ID, spec)
 		}
 	}
-	if existingSPF == nil {
-		result, createErr := c.EnsureManagedRecord(ctx, DNSRecordSpec{ProviderProfile: providerProfile, Hostname: hostname, Type: "TXT", Content: merged, TTL: ttl})
-		return result, merged, firstSPFCost(spfReport), createErr
-	}
-	payload, marshalErr := json.Marshal(map[string]any{"type": "TXT", "name": hostname, "content": merged, "ttl": ttl, "proxied": false})
-	if marshalErr != nil {
-		return DNSResult{}, merged, firstSPFCost(spfReport), marshalErr
-	}
-	if _, updateErr := c.do(ctx, http.MethodPut, fmt.Sprintf("%s/zones/%s/dns_records/%s", c.baseURL, url.PathEscape(zoneID), url.PathEscape(existingSPF.ID)), payload); updateErr != nil {
-		return DNSResult{}, merged, firstSPFCost(spfReport), fmt.Errorf("dns: update SPF record %q: %w", hostname, updateErr)
-	}
-	return DNSResult{RecordID: existingSPF.ID}, merged, firstSPFCost(spfReport), nil
+	return c.createManagedRecord(ctx, zoneID, spec)
 }
 
 func firstSPFCost(report maildns.Report) int {
@@ -224,11 +232,15 @@ func (r cloudflareMailResolver) LookupTXT(ctx context.Context, host string) ([]s
 	if err != nil {
 		return nil, err
 	}
+	return recordContents(records), nil
+}
+
+func recordContents(records []cfDNSRecord) []string {
 	values := make([]string, 0, len(records))
 	for _, record := range records {
 		values = append(values, record.Content)
 	}
-	return values, nil
+	return values
 }
 
 func (r cloudflareMailResolver) LookupCNAME(ctx context.Context, host string) (string, error) {
@@ -247,14 +259,18 @@ func (r cloudflareMailResolver) LookupCNAME(ctx context.Context, host string) (s
 	return records[0].Content, nil
 }
 
+func normalizedDNSRecord(spec DNSRecordSpec) DNSRecordSpec {
+	spec.Hostname = strings.TrimSpace(strings.ToLower(spec.Hostname))
+	spec.Type = strings.ToUpper(strings.TrimSpace(spec.Type))
+	return spec
+}
+
 func validateDNSRecordSpec(spec DNSRecordSpec) error {
 	if strings.TrimSpace(spec.ProviderProfile) == "" {
 		return fmt.Errorf("provider profile is required")
 	}
-	spec.Hostname = strings.TrimSpace(strings.ToLower(spec.Hostname))
-	spec.Type = strings.ToUpper(strings.TrimSpace(spec.Type))
-	spec.Content = strings.TrimSpace(spec.Content)
-	if spec.Hostname == "" || spec.Content == "" {
+	spec = normalizedDNSRecord(spec)
+	if spec.Hostname == "" || strings.TrimSpace(spec.Content) == "" {
 		return fmt.Errorf("dns: hostname and content are required")
 	}
 	switch spec.Type {
@@ -265,6 +281,10 @@ func validateDNSRecordSpec(spec DNSRecordSpec) error {
 	if spec.TTL < 0 || spec.TTL > 86400 {
 		return fmt.Errorf("dns: ttl %d is outside 0..86400", spec.TTL)
 	}
+	return validateDNSRecordOptions(spec)
+}
+
+func validateDNSRecordOptions(spec DNSRecordSpec) error {
 	if spec.Proxied && spec.Type != "A" && spec.Type != "AAAA" && spec.Type != "CNAME" {
 		return fmt.Errorf("dns: proxied record type %q is not supported", spec.Type)
 	}

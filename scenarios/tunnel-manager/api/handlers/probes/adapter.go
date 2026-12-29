@@ -1,6 +1,7 @@
 package probes
 
 import (
+	"tunnel-manager/handlers"
 	"tunnel-manager/internal/probes"
 
 	probesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/tunnel-manager/v1/probes"
@@ -17,8 +18,8 @@ func resultToProto(r probes.ProbeResult) *probesv1.ProbeResult {
 		Subdomain:  r.Subdomain,
 		Kind:       kindToProto(r.Kind),
 		Status:     statusToProto(r.Status),
-		LatencyMs:  int32(r.LatencyMS),
-		StatusCode: int32(r.StatusCode),
+		LatencyMs:  handlers.Int32(r.LatencyMS),
+		StatusCode: handlers.Int32(r.StatusCode),
 		ErrorMsg:   r.ErrorMsg,
 		CreatedAt:  timestamppb.New(r.CreatedAt.UTC()),
 	}

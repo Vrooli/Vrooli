@@ -77,7 +77,7 @@ func (s *sqliteRepository) persist(ctx context.Context, r ProbeResult) (ProbeRes
 }
 
 func (s *sqliteRepository) PruneBefore(ctx context.Context, cutoff time.Time) error {
-	_, err := s.db.ExecContext(ctx, "DELETE FROM probes WHERE created_at < ?", cutoff.UTC().Format(probeTimeFormat))
+	_, err := s.db.ExecContext(ctx, pruneSQL, cutoff.UTC().Format(probeTimeFormat))
 	if err != nil {
 		return fmt.Errorf("prune probes before %s: %w", cutoff.UTC().Format(probeTimeFormat), err)
 	}
@@ -117,23 +117,45 @@ func (s *sqliteRepository) List(ctx context.Context, subdomain string, limit int
 	return results, nil
 }
 
-// latestPerRouteKindSQL selects the single newest probe for each
-// (subdomain, kind) pair. The window plan lets SQLite rank the indexed probe
-// history in one pass; the previous correlated NOT EXISTS plan repeatedly
-// rescanned the growing history and could hold the single production
-// connection long enough for Classify requests to hit their deadline.
-const latestPerRouteKindSQL = `
-SELECT id, subdomain, kind, status, latency_ms, status_code, error_msg, created_at
-FROM (
-  SELECT ` + probeColumns + `,
-         ROW_NUMBER() OVER (
-           PARTITION BY subdomain, kind
-           ORDER BY created_at DESC, id DESC
-         ) AS row_number
-  FROM probes
-)
-WHERE row_number = 1
-ORDER BY subdomain ASC, kind ASC
+// pairsSQL lists the distinct (subdomain, kind) pairs by jumping along
+// idx_probes_subdomain_kind_created from one to the next. The history holds
+// millions of probes for a few dozen pairs, and this scenario has a single
+// database connection, so a query that reads the history keeps every other
+// request waiting.
+const pairsSQL = `
+WITH RECURSIVE
+subs(subdomain) AS (
+  SELECT MIN(subdomain) FROM probes
+  UNION ALL
+  SELECT (SELECT MIN(p.subdomain) FROM probes p WHERE p.subdomain > subs.subdomain)
+  FROM subs WHERE subs.subdomain IS NOT NULL
+),
+pairs(subdomain, kind) AS (
+  SELECT subs.subdomain, (SELECT MIN(p.kind) FROM probes p WHERE p.subdomain = subs.subdomain)
+  FROM subs WHERE subs.subdomain IS NOT NULL
+  UNION ALL
+  SELECT pairs.subdomain, (SELECT MIN(p.kind) FROM probes p WHERE p.subdomain = pairs.subdomain AND p.kind > pairs.kind)
+  FROM pairs WHERE pairs.kind IS NOT NULL
+)`
+
+// latestPerRouteKindSQL selects the newest probe of each pair; of two at the
+// same moment, the one with the greater ID.
+const latestPerRouteKindSQL = pairsSQL + `
+SELECT p.id, p.subdomain, p.kind, p.status, p.latency_ms, p.status_code, p.error_msg, p.created_at
+FROM pairs CROSS JOIN probes p ON p.id = (
+  SELECT MAX(q.id) FROM probes q
+  WHERE q.subdomain = pairs.subdomain AND q.kind = pairs.kind AND q.created_at = (
+    SELECT MAX(r.created_at) FROM probes r WHERE r.subdomain = pairs.subdomain AND r.kind = pairs.kind))
+WHERE pairs.kind IS NOT NULL
+ORDER BY p.subdomain ASC, p.kind ASC
+`
+
+// pruneSQL finds the expired probes pair by pair for the same reason.
+const pruneSQL = pairsSQL + `
+DELETE FROM probes WHERE rowid IN (
+  SELECT p.rowid FROM pairs CROSS JOIN probes p
+  ON p.subdomain = pairs.subdomain AND p.kind = pairs.kind AND p.created_at < ?
+  WHERE pairs.kind IS NOT NULL)
 `
 
 func (s *sqliteRepository) LatestPerRoute(ctx context.Context) ([]LatestPair, error) {
