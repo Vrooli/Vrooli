@@ -1,0 +1,110 @@
+{
+  "metadata": {
+    "name": "experience-intake-spec-smoke",
+    "description": "Check Start a piece at /new without editing records.",
+    "requirement": "PS-P0-040",
+    "version": "2",
+    "labels": {
+      "reset": "none",
+      "spec_entry_id": "intake",
+      "surface": "experience-intake"
+    },
+    "execution_mode": "observer"
+  },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
+  "nodes": [
+    {
+      "id": "open-intake-1",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "prose-studio",
+          "scenario_path": "/new",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open /new"
+        }
+      }
+    },
+    {
+      "id": "wait-intake-1-1",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/studio.intake",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "See studio.intake"
+        }
+      }
+    },
+    {
+      "id": "open-intake-2",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "prose-studio",
+          "scenario_path": "/new?mode=scratch",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open /new?mode=scratch"
+        }
+      }
+    },
+    {
+      "id": "wait-intake-2-1",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/studio.intake",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "See studio.intake"
+        }
+      }
+    },
+    {
+      "id": "open-intake-3",
+      "action": {
+        "type": "ACTION_TYPE_NAVIGATE",
+        "navigate": {
+          "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
+          "scenario": "prose-studio",
+          "scenario_path": "/new?mode=import",
+          "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
+          "timeout_ms": 30000
+        },
+        "metadata": {
+          "label": "Open /new?mode=import"
+        }
+      }
+    },
+    {
+      "id": "wait-intake-3-1",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/studio.intake",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "See studio.intake"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "check-a-declaration",
+    "title": "Check a declaration",
+    "purpose": "Find the consumer file owner and retry validation after a correction.",
+    "prd_refs": [
+      "OT-P0-025",
+      "OT-P0-027"
+    ]
+  },
+  "steps": [
+    {
+      "page": "dashboard",
+      "state": "default",
+      "intent": "Open the declaration check.",
+      "via": "Declaration Registry"
+    },
+    {
+      "page": "declaration-registry",
+      "state": "request-error",
+      "intent": "Read the reason and correct the owning file outside this screen.",
+      "via": "Validation failure"
+    },
+    {
+      "page": "declaration-registry",
+      "state": "loading",
+      "intent": "Request validation again and wait for the result.",
+      "via": "retry"
+    }
+  ]
+}

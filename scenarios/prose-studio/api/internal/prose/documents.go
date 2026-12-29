@@ -52,33 +52,45 @@ func (s *Service) CreateDocument(ctx context.Context, doc Document, sections []S
 	if len(sections) == 0 {
 		return s.generateDocument(ctx, doc, true)
 	}
-	if doc.BookBrief != nil {
-		slots := bookBriefSlots(*doc.BookBrief, defaultTargetSectionWords)
-		if len(slots) != len(sections) {
-			return Document{}, errors.New("book document section slots must match all brief matter and chapter intents")
-		}
-		doc.Outline = make([]OutlineSection, len(slots))
-		for i := range sections {
-			kind := sections[i].Kind
-			if kind == "" {
-				kind = "chapter"
-			}
-			if kind != slots[i].Kind || sections[i].Intent != slots[i].Intent {
-				return Document{}, errors.New("book document section order and intent must match brief")
-			}
-			sections[i].Kind = kind
-			if sections[i].TargetWords <= 0 {
-				sections[i].TargetWords = slots[i].TargetWords
-			}
-			if sections[i].Summary == "" {
-				sections[i].Summary = slots[i].Summary
-			}
-			doc.Outline[i] = OutlineSection{Kind: kind, Intent: sections[i].Intent, Summary: sections[i].Summary, TargetWords: sections[i].TargetWords}
-		}
-		raw, _ := json.Marshal(doc.Outline)
-		doc.OutlineText = string(raw)
-		doc.SectionCount = len(sections)
+	if err := applyAuthoredSections(&doc, sections); err != nil {
+		return Document{}, err
 	}
+	return s.saveAuthoredSections(ctx, doc, sections)
+}
+
+func applyAuthoredSections(doc *Document, sections []Section) error {
+	if doc.BookBrief == nil {
+		return nil
+	}
+	slots := bookBriefSlots(*doc.BookBrief, defaultTargetSectionWords)
+	if len(slots) != len(sections) {
+		return errors.New("book document section slots must match all brief matter and chapter intents")
+	}
+	doc.Outline = make([]OutlineSection, len(slots))
+	for i := range sections {
+		kind := sections[i].Kind
+		if kind == "" {
+			kind = "chapter"
+		}
+		if kind != slots[i].Kind || sections[i].Intent != slots[i].Intent {
+			return errors.New("book document section order and intent must match brief")
+		}
+		sections[i].Kind = kind
+		if sections[i].TargetWords <= 0 {
+			sections[i].TargetWords = slots[i].TargetWords
+		}
+		if sections[i].Summary == "" {
+			sections[i].Summary = slots[i].Summary
+		}
+		doc.Outline[i] = OutlineSection{Kind: kind, Intent: sections[i].Intent, Summary: sections[i].Summary, TargetWords: sections[i].TargetWords}
+	}
+	raw, _ := json.Marshal(doc.Outline)
+	doc.OutlineText = string(raw)
+	doc.SectionCount = len(sections)
+	return nil
+}
+
+func (s *Service) saveAuthoredSections(ctx context.Context, doc Document, sections []Section) (Document, error) {
 	for i := range sections {
 		if sections[i].ID == "" {
 			sections[i].ID = uuid.NewString()
@@ -97,19 +109,11 @@ func (s *Service) CreateDocument(ctx context.Context, doc Document, sections []S
 }
 
 // ListDocuments answers "what has this scenario written?", newest first.
-//
-// It exists because nothing did. A caller could create a document, assemble one
-// by identifier, or resume one by identifier, but there was no way to discover
-// an identifier in the first place, so reading back a generated article meant
-// querying the SQLite file directly. A listing is not a convenience here; it is
-// the entry point the rest of the document surface assumed and never provided.
 func (s *Service) ListDocuments(ctx context.Context, limit int, status string) ([]DocumentSummary, error) {
 	if limit <= 0 {
 		limit = defaultDocumentListLimit
 	}
-	if limit > maxDocumentListLimit {
-		limit = maxDocumentListLimit
-	}
+	limit = min(limit, maxDocumentListLimit)
 	// rowid is insertion order and is not disturbed by the repeated upserts a
 	// document takes during generation, so it is the durable creation order even
 	// for records written before created_at existed.
@@ -182,23 +186,8 @@ func (s *Service) ExportBookSource(ctx context.Context, documentID string) (Manu
 		}
 		texts[candidate.ID] = candidate.Text
 		candidates[candidate.ID] = candidate
-		partIDs := append([]string(nil), candidate.DerivedFrom...)
-		if candidate.SectionAssembly != nil {
-			for _, part := range candidate.SectionAssembly.Parts {
-				partIDs = append(partIDs, part.CandidateID)
-			}
-		}
-		seenParts := map[string]bool{}
-		for _, partID := range partIDs {
-			if partID == "" || seenParts[partID] {
-				continue
-			}
-			seenParts[partID] = true
-			part, err := s.loadCandidate(ctx, partID)
-			if err != nil {
-				return ManuscriptSource{}, fmt.Errorf("book source export missing derived part candidate %s: %w", partID, err)
-			}
-			candidates[partID] = part
+		if err := s.loadDerivedBookParts(ctx, candidate, candidates); err != nil {
+			return ManuscriptSource{}, err
 		}
 	}
 	if len(doc.Sections) == 0 {
@@ -208,6 +197,28 @@ func (s *Service) ExportBookSource(ctx context.Context, documentID string) (Manu
 		return ManuscriptSource{}, err
 	}
 	return ExportManuscript(doc, texts)
+}
+
+func (s *Service) loadDerivedBookParts(ctx context.Context, candidate Candidate, candidates map[string]Candidate) error {
+	partIDs := append([]string(nil), candidate.DerivedFrom...)
+	if candidate.SectionAssembly != nil {
+		for _, part := range candidate.SectionAssembly.Parts {
+			partIDs = append(partIDs, part.CandidateID)
+		}
+	}
+	seenParts := map[string]bool{}
+	for _, partID := range partIDs {
+		if partID == "" || seenParts[partID] {
+			continue
+		}
+		seenParts[partID] = true
+		part, err := s.loadCandidate(ctx, partID)
+		if err != nil {
+			return fmt.Errorf("book source export missing derived part candidate %s: %w", partID, err)
+		}
+		candidates[partID] = part
+	}
+	return nil
 }
 
 func summarizeDocument(doc Document) DocumentSummary {

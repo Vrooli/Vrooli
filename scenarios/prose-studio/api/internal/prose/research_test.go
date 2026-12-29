@@ -437,3 +437,24 @@ func TestRecoveryPermissionCoversOnlyUnreadPages(t *testing.T) {
 	require.Len(t, g.calls, 1)
 	require.Equal(t, "local_only", g.calls[0].Locality)
 }
+
+func TestPreviewSourcesNeverInfersPrivateInput(t *testing.T) {
+	service, _ := newTestService(t)
+	s := NewStudio(service)
+	calls := 0
+	s.research = func(_ context.Context, q string, urls []string) (*ResearchEvidence, error) {
+		calls++
+		require.Empty(t, q)
+		require.Equal(t, []string{"https://example.org/report"}, urls)
+		return &ResearchEvidence{Citations: []ResearchCitation{{URL: urls[0], ReceiptID: "r", PassageID: "p", Excerpt: "checked"}}}, nil
+	}
+	for _, bad := range []PublicLookup{{}, {Query: " "}, {URLs: []string{"file:///notes"}}, {Query: "question", URLs: []string{"https://example.org"}}} {
+		_, err := s.PreviewSources(t.Context(), bad)
+		require.Error(t, err)
+	}
+	require.Zero(t, calls)
+	result, err := s.PreviewSources(t.Context(), PublicLookup{URLs: []string{"https://example.org/report"}})
+	require.NoError(t, err)
+	require.Equal(t, "p", result.Citations[0].PassageID)
+	require.Equal(t, 1, calls)
+}

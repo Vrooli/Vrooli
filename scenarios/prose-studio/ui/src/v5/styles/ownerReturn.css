@@ -1,0 +1,37 @@
+.v5 .owner-return,
+.v5 .owner-intake {
+  overflow-wrap: anywhere;
+  border-block: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  margin-block: 1.4rem;
+  padding-block: 1rem;
+}
+.v5 .owner-return {
+  display: grid;
+  gap: 0.7rem;
+}
+.v5 .owner-return h3 {
+  margin: 0;
+}
+.v5 .owner-return summary,
+.v5 .owner-intake summary {
+  cursor: pointer;
+  padding-block: 0.5rem;
+}
+.v5 .owner-return summary {
+  font-size: 0.9rem;
+}
+.v5 .owner-return label.return-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  cursor: pointer;
+  line-height: 1.5;
+  font-weight: 400;
+}
+.v5 .owner-return label.return-consent input {
+  flex: 0 0 1.15rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--red);
+}

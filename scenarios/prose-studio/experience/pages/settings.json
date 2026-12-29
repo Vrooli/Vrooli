@@ -5,49 +5,227 @@
   "page": {
     "id": "settings",
     "title": "Settings",
-    "routes": [
-      "/settings"
-    ],
-    "purpose": "Expose the minimum configuration surface needed to understand and operate Prose Studio safely.",
+    "purpose": "Manage writing defaults and inspect the services, permissions and backups that support local work.",
     "prd_refs": [
-      "OT-P1-001"
+      "OT-P0-043",
+      "OT-P0-040"
+    ],
+    "routes": [
+      "/settings",
+      "/settings/*",
+      "/settings/computers",
+      "/settings/privacy",
+      "/settings/writing",
+      "/settings/integrations",
+      "/settings/downloads",
+      "/settings/compute",
+      "/settings/credits",
+      "/settings/account",
+      "/settings/backup",
+      "/settings/training",
+      "/settings/formats",
+      "/settings/voices",
+      "/settings/trial"
     ]
   },
+  "priorities": [
+    {
+      "statement": "Distinguish device choices from installation defaults."
+    },
+    {
+      "statement": "Give unavailable owners a visible status."
+    },
+    {
+      "statement": "Keep every restored copy independent."
+    }
+  ],
   "states": [
     {
-      "id": "loading",
-      "description": "Data for this surface is in flight; skeleton structure is shown rather than a blank frame.",
+      "id": "default",
+      "description": "Writing preferences open first."
+    },
+    {
+      "id": "writing",
+      "description": "Choose display preferences and defaults for future drafts.",
       "setup": {
-        "route": "/settings"
+        "route": "/settings/writing"
       }
     },
     {
-      "id": "empty",
-      "description": "No records exist yet for this surface; guidance names the action that creates the first one.",
+      "id": "integrations",
+      "description": "Inspect service availability and owner links.",
       "setup": {
-        "route": "/settings"
+        "route": "/settings/integrations"
       }
     },
     {
-      "id": "partial",
-      "description": "Some data resolved and some did not; what resolved stays usable and what failed is named rather than silently omitted.",
+      "id": "downloads",
+      "description": "Distinguish writing models from training bases.",
       "setup": {
-        "route": "/settings"
+        "route": "/settings/downloads"
+      }
+    },
+    {
+      "id": "compute",
+      "description": "Inspect computers and review a time-limited offer.",
+      "setup": {
+        "route": "/settings/compute"
+      }
+    },
+    {
+      "id": "credits",
+      "description": "Check reported usage and the selected account allowance.",
+      "setup": {
+        "route": "/settings/credits"
+      }
+    },
+    {
+      "id": "account",
+      "description": "Check the customer session and billing identity.",
+      "setup": {
+        "route": "/settings/account"
+      }
+    },
+    {
+      "id": "backup",
+      "description": "Inspect a portable copy and preview a restore.",
+      "setup": {
+        "route": "/settings/backup"
+      }
+    },
+    {
+      "id": "training",
+      "description": "Review machine readiness and training preferences.",
+      "setup": {
+        "route": "/settings/training"
+      }
+    },
+    {
+      "id": "formats",
+      "description": "Maintain writing situations.",
+      "setup": {
+        "route": "/settings/formats"
+      }
+    },
+    {
+      "id": "voices",
+      "description": "Review voice examples and permissions.",
+      "setup": {
+        "route": "/settings/voices"
+      }
+    },
+    {
+      "id": "trial",
+      "description": "Try a voice reference without starting a training run.",
+      "setup": {
+        "route": "/settings/trial"
       }
     },
     {
       "id": "stale",
-      "description": "Displayed data is known to be out of date relative to its source; the surface says so rather than presenting it as current.",
-      "setup": {
-        "route": "/settings"
-      }
+      "description": "Reload conflicting defaults before editing again."
+    },
+    {
+      "id": "partial",
+      "description": "Local settings continue to work without a customer session."
     },
     {
       "id": "request-error",
-      "description": "The request failed; the specific cause is stated inline and the surface offers the action that retries it.",
-      "setup": {
-        "route": "/settings"
+      "description": "A failed check reports its error without substituting a balance."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "Identify Settings independently of the active section."
+    },
+    {
+      "id": "section",
+      "role": "region",
+      "description": "The selected panel is labelled by its purpose."
+    },
+    {
+      "id": "switch",
+      "role": "combobox",
+      "description": "Switch sections on a narrow screen."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "testid": "studio-settings"
+      },
+      "section": {
+        "testid": "settings-panel"
+      },
+      "switch": {
+        "testid": "settings-section"
       }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-title",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Identify Settings independently of the active section.",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default",
+        "writing",
+        "integrations",
+        "downloads",
+        "compute",
+        "credits",
+        "account",
+        "backup",
+        "training",
+        "formats",
+        "voices",
+        "trial"
+      ]
+    },
+    {
+      "id": "show-section",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "The selected panel is labelled by its purpose.",
+      "elements": [
+        "section"
+      ],
+      "states": [
+        "default",
+        "writing",
+        "integrations",
+        "downloads",
+        "compute",
+        "credits",
+        "account",
+        "backup",
+        "training",
+        "formats",
+        "voices",
+        "trial"
+      ]
+    },
+    {
+      "id": "show-switch",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Switch sections on a narrow screen.",
+      "elements": [
+        "switch"
+      ],
+      "states": [
+        "default"
+      ],
+      "viewports": [
+        "mobile"
+      ],
+      "rationale": "Compact section switching is captured at the supported mobile viewport; scripts/check_experience.py::verify_compact_views also exercises the 834px tablet width."
     }
   ]
 }

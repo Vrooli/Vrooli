@@ -1,0 +1,697 @@
+/* A wide, quiet margin for editing. Reader removes the project rail. */
+.v5 .edShell {
+  --accent: #94dadd;
+  --outline: #9898ae42;
+  --wash: #9297d913;
+  --edSize: 19px;
+  --edMeasure: 700px;
+  --edLeading: 1.77;
+  --edFace: Lit, serif;
+}
+.v5.day .edShell {
+  --accent: #17585d;
+  --outline: #38433436;
+  --wash: #8874590d;
+}
+.v5 .edShell .chapter,
+.v5 .edPages {
+  max-width: var(--edMeasure);
+  width: 100%;
+  margin-inline: auto;
+  min-width: 0;
+}
+.v5 .edShell .chapter .prose {
+  font-size: var(--edSize);
+  font-family: var(--edFace);
+  line-height: var(--edLeading);
+  caret-color: var(--red);
+}
+.v5 .edShell .chapter h1 {
+  margin-bottom: 25px;
+}
+.v5 .edShell .chapter [contenteditable] {
+  scroll-margin: 180px 0 110px;
+}
+.v5 .edShell button,
+.v5 .edShell a {
+  min-width: 44px;
+}
+.v5 .edReader {
+  display: block;
+}
+.v5 .edPages .chapter + .chapter {
+  margin-top: 65px;
+}
+.v5 .edReader:not(.edInspect) .edSpread {
+  display: block;
+}
+.v5 .edShell .edBar {
+  gap: 6px;
+  padding-inline: 3.6%;
+}
+.v5 .edBar .edTypeButton {
+  font:
+    560 21px/1 Lit,
+    serif;
+  letter-spacing: -0.05em;
+}
+.v5 .edOpen,
+.v5 .edDismiss {
+  display: none;
+}
+.v5 .edShell .edSpread {
+  padding: clamp(25px, 3.3vw, 66px) 3.6%;
+  grid-template-columns: minmax(0, 1fr) clamp(310px, 25vw, 402px);
+  gap: 4.5%;
+}
+.v5 .edShell .edAside {
+  padding: 0 0 40px;
+  font-size: 14px;
+  line-height: 1.5;
+  scrollbar-width: thin;
+  scrollbar-color: #918eaa55 transparent;
+}
+.v5 .edTabs,
+.v5 .edStepper,
+.v5 .edScopes,
+.v5 .edStats,
+.v5 .edRecent,
+.v5 .edProof,
+.v5 .edOptions,
+.v5 .edActions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+}
+.v5 .edTabs {
+  border-bottom: 1px solid var(--outline);
+  gap: 0;
+}
+.v5 .edTabs a {
+  flex: 1;
+  padding: 5px 3px;
+  min-width: 0;
+  font-weight: 570;
+  border-radius: 0;
+}
+.v5 .edTabs a.active {
+  box-shadow: 0 2px var(--red);
+  background: none;
+  color: var(--red);
+}
+.v5 .edTabs a:hover,
+.v5 .edAside .edBack:hover {
+  color: var(--red);
+}
+.v5 #edSummary {
+  margin-top: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.v5 #edSummary[aria-busy="true"] {
+  opacity: 0.6;
+}
+.v5 .edAside p {
+  margin: 10px 0;
+}
+.v5 .edAside #marginbody {
+  margin-top: 18px;
+}
+.v5 .edAside #marginbody .pencil {
+  padding: 17px 19px;
+}
+.v5 .edAside #marginbody h3,
+.v5 .edAside h3 {
+  line-height: 1.23;
+}
+.v5 .edAside .quote {
+  font-size: 17px;
+}
+.v5 .edAside .pencil p.quote {
+  margin-bottom: 4px;
+}
+.v5 .edAside .pencil hr {
+  margin: 14px 0;
+}
+.v5 .edAside .pencil .link {
+  padding-inline: 0;
+}
+.v5 .edLevel {
+  display: grid;
+  width: 100%;
+  gap: 12px;
+  grid-template-columns: auto 1fr auto;
+  align-items: end;
+  text-align: left;
+  padding: 7px 0 11px;
+  border-radius: 0;
+}
+.v5 .edLevel strong {
+  display: block;
+  font:
+    550 20px/1.4 Lit,
+    serif;
+  letter-spacing: -0.04em;
+}
+.v5 .edLevel small {
+  display: block;
+  font:
+    520 12px/1.4 Arc,
+    sans-serif;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  margin-bottom: 3px;
+}
+.v5 .edBars {
+  display: flex;
+  height: 29px;
+  align-items: end;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+.v5 .edBars i {
+  background: var(--accent);
+  opacity: 0.74;
+  flex: 1;
+  min-width: 0;
+  max-width: 10px;
+  border-radius: 1px;
+}
+.v5 .edBars i.isLong {
+  background: var(--red);
+}
+.v5 .edBars i.isSelected {
+  opacity: 1;
+  box-shadow: 0 0 0 1px var(--red);
+  background: var(--red);
+}
+.v5 .edProof {
+  border-block: 1px solid var(--outline);
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.v5 .edProof button {
+  font-size: 12.5px;
+  padding: 3px 2px;
+  gap: 4px;
+  justify-content: flex-start;
+}
+.v5 .edProof b {
+  font-weight: 550;
+  color: var(--accent);
+}
+.v5 .edRefresh {
+  color: var(--accent);
+  padding-right: 3px;
+}
+.v5 .edRefresh svg {
+  width: 16px;
+}
+.v5 .edScopes select {
+  font-size: 14px;
+  padding: 9px;
+  margin: 0 0 6px;
+  width: auto;
+  max-width: 62%;
+}
+.v5 .edScopes {
+  margin-bottom: 7px;
+}
+.v5 .edBack {
+  padding-left: 0;
+  color: var(--red);
+}
+.v5 .edRow,
+.v5 .edPiece {
+  display: flex;
+  text-align: left;
+  width: 100%;
+  border-radius: 0;
+  border-top: 1px solid var(--outline);
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 2px;
+  gap: 12px;
+}
+.v5 .edPiece b {
+  display: block;
+  font:
+    520 17px/1.45 Lit,
+    serif;
+}
+.v5 .edPiece span:last-child {
+  font-size: 13px;
+  color: var(--muted);
+  text-align: right;
+  flex-shrink: 0;
+}
+.v5 .edEnd {
+  display: inline-flex;
+  gap: 15px;
+  align-items: center;
+  color: var(--muted);
+}
+.v5 .edEnd span {
+  font-size: 18px;
+  line-height: 1;
+}
+.v5 .flagged .edEnd {
+  color: var(--red);
+}
+.v5 .edChecks {
+  margin: 4px 0 12px;
+}
+.v5 .edInfo,
+.v5 .edDetails {
+  font-size: 14px;
+  color: var(--muted);
+}
+.v5 .edDetails {
+  border-top: 1px solid var(--outline);
+  padding-block: 6px;
+}
+.v5 .edDetails summary {
+  cursor: pointer;
+  padding-block: 11px;
+  min-height: 44px;
+}
+.v5 .edRelease summary,
+.v5 .edDetails label {
+  color: var(--ink);
+}
+.v5 .edDetails pre {
+  white-space: pre-wrap;
+  font-size: 13px;
+}
+.v5 .edStepper {
+  margin: 0 0 14px;
+}
+.v5 .edStepper button {
+  border: 1px solid var(--outline);
+  font-size: 21px;
+  line-height: 1;
+}
+.v5 .edStepper b {
+  font-weight: 540;
+}
+.v5 .edStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding-block: 10px;
+  border-block: 1px solid var(--outline);
+}
+.v5 .edStats + .edInfo {
+  margin-bottom: 23px;
+}
+.v5 .edAside input,
+.v5 .edAside textarea {
+  accent-color: var(--red);
+}
+.v5 .edAside input[type="range"] {
+  padding: 0;
+  min-height: 44px;
+  margin: 0;
+}
+.v5 .edExtract {
+  font:
+    420 17px/1.65 Lit,
+    serif;
+  border-left: 2px solid var(--accent);
+  padding: 8px 12px 8px 15px;
+  margin: 15px 0;
+  background: var(--wash);
+  white-space: pre-wrap;
+}
+.v5 .edExtract mark {
+  cursor: default;
+}
+.v5 .edRecent {
+  color: var(--accent);
+  padding-block: 6px;
+}
+.v5 .edOptions,
+.v5 .edActions {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.v5 .edOptions,
+.v5 .edActions label {
+  width: 100%;
+  margin: 5px 0;
+}
+.v5 .edShell .edActions input,
+.v5 .edShell .edActions textarea {
+  font:
+    16px/1.6 Lit,
+    serif;
+}
+.v5 .edShell .edActions textarea {
+  margin-bottom: 0;
+}
+.v5 .edShell .edActions button {
+  padding-inline: 10px;
+}
+.v5 ::highlight(ed-focus) {
+  background-color: #ffb4474d;
+  color: var(--ink);
+  text-decoration: underline var(--red);
+}
+.v5 #edType {
+  width: min(360px, 94vw);
+  max-height: 90dvh;
+  border: 1px solid var(--outline);
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 12px;
+  padding: 18px 23px;
+  box-shadow: 0 22px 84px #08041b77;
+}
+.v5 #edType::backdrop {
+  background: #090e2666;
+}
+.v5 #edType .edStepper {
+  margin-bottom: 15px;
+}
+.v5 #edType .edStepper h3 {
+  margin: 0;
+}
+.v5 #edType .edStepper strong {
+  font:
+    500 20px Lit,
+    serif;
+}
+.v5 #edType .edInfo {
+  margin-bottom: 0;
+}
+.v5.reading .edShell .edBar {
+  padding: 0 !important;
+  top: 8px !important;
+}
+.v5.reading .edShell .edSpread {
+  display: block;
+}
+.v5.reading .edShell .rail,
+.v5.reading .edShell .edAside {
+  display: none;
+}
+@media (min-width: 741px) {
+  .v5 .edShell:not(.focus) .edBar {
+    top: 68px;
+    position: sticky;
+    z-index: 4;
+    background: var(--paper);
+    backdrop-filter: blur(20px);
+  }
+  .v5 .edShell .edAside {
+    position: sticky;
+    top: 144px;
+    align-self: start;
+    max-height: calc(100dvh - 150px);
+    overflow-y: auto;
+  }
+  .v5 .edShell .edTabs {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: color-mix(in srgb, var(--paper) 60%, transparent);
+    backdrop-filter: blur(20px);
+  }
+  .v5 .edReader:not(.focus) .edBar {
+    padding-inline: max(4%, (100% - 1320px)/2);
+  }
+}
+@media (min-width: 1071px) {
+  .v5 .edShell .rail {
+    top: 68px;
+    height: calc(100dvh - 68px);
+    min-height: 0;
+  }
+}
+@media (max-width: 1150px) and (min-width: 741px) {
+  .v5 .edShell .edSpread {
+    padding-inline: 2.7%;
+    gap: 3.5%;
+    grid-template-columns: minmax(0, 1fr) 288px;
+  }
+  .v5 .edShell .edBar {
+    gap: 2px;
+    padding-inline: 1.8%;
+  }
+  .v5 .edBar button,
+  .v5 .edBar a {
+    padding-inline: 9px;
+  }
+  .v5 .edBar .mobile[data-do="focus"] {
+    display: none;
+  }
+  .v5 .edShell .edProof button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 740px) {
+  .v5 .edShell .edSpread {
+    display: block;
+    padding: 25px 6% 32px;
+  }
+  .v5 .edBar .edOpen,
+  .v5 .edTabs .edDismiss {
+    display: flex;
+  }
+  .v5 .edShell .edBar {
+    gap: 0;
+    padding: 5px 1px calc(5px + env(safe-area-inset-bottom));
+  }
+  .v5 .edShell .edBar .tabs {
+    gap: 0;
+  }
+  .v5 .edShell .edBar button,
+  .v5 .edShell .edBar a {
+    font-size: 13px;
+    padding-inline: 4px;
+  }
+  .v5 .edShell .edBar .edTypeButton {
+    font-size: 19px;
+  }
+  .v5 .edBar .edOpen {
+    color: var(--red);
+  }
+  .v5 .edShell .edAside.open {
+    bottom: calc(55px + env(safe-area-inset-bottom));
+    max-height: 68dvh;
+    padding: 0 5% 30px;
+    box-shadow:
+      0 -10px 46px #040a2155,
+      0 0 0 100dvh #11193245;
+    border: 1px solid var(--outline);
+  }
+  .v5 .edTabs {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--paper);
+    padding-top: 6px;
+  }
+  .v5 .edTabs a {
+    font-size: 13px;
+    padding: 4px 1px;
+  }
+  .v5 .edTabs .edDismiss {
+    font-size: 22px;
+    padding: 3px;
+  }
+  .v5 #edSummary {
+    margin-top: 10px;
+  }
+  .v5 .edShell .edAside input,
+  .v5 .edShell .edAside textarea,
+  .v5 #edType select {
+    font-size: 16px;
+  }
+  .v5 .edShell .edAside .edProof {
+    display: none;
+  }
+  .v5 .edShell .edAside #marginbody {
+    margin-top: 10px;
+  }
+  .v5 .edShell .edAside .edLevel {
+    padding-block: 4px 8px;
+  }
+  .v5 .edShell .edAside .edRow {
+    padding-block: 10px;
+  }
+  .v5 .edReader .edBar .tabs a {
+    font-size: 12px;
+    min-width: 36px;
+  }
+  .v5 .edReader .edBar .tabs a:first-child {
+    min-width: 52px;
+  }
+  .v5 .edShell .edBar [data-do="focus"].wide {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .v5 .edShell .edBar button,
+  .v5 .edShell .edBar a {
+    font-size: 12px;
+  }
+  .v5 .edShell .edBar .edTypeButton {
+    font-size: 17px;
+  }
+  .v5 .edTabs a {
+    font-size: 12px;
+  }
+  .v5 .edShell .edBar,
+  .v5 .edShell .edBar .tabs {
+    flex-wrap: nowrap;
+  }
+  .v5 .edShell .edBar button,
+  .v5 .edShell .edBar a {
+    min-width: 44px;
+    padding-inline: 1px;
+  }
+  .v5 .edShell .edAside.open {
+    padding-inline: 4%;
+  }
+}
+.v5 .edLevel strong {
+  font-size: 19px;
+}
+.v5 .edLevel > span:nth-child(2) {
+  min-width: 0;
+}
+.v5 .edGoal {
+  border-top: 1px solid var(--outline);
+  padding-block: 7px 2px;
+}
+.v5 .edGoal summary {
+  color: var(--accent);
+  font-size: 14px;
+  cursor: pointer;
+  padding-block: 7px;
+  min-height: 44px;
+}
+.v5 .edGoal label {
+  margin-top: 12px;
+}
+.v5 .edGoal + .edInfo {
+  margin: 3px 0 13px;
+  font-size: 13px;
+}
+.v5 .edSource {
+  margin: 14px 0 0;
+  padding: 14px 15px;
+  background: var(--wash);
+  border: 1px solid var(--outline);
+  border-radius: 5px;
+}
+.v5 .edSource .tag {
+  margin-bottom: 6px;
+}
+.v5 .edSource mark {
+  cursor: auto;
+}
+.v5 .edCorrection {
+  font:
+    500 17px/1.65 Lit,
+    serif;
+  color: var(--ink);
+  margin-top: 4px;
+}
+.v5 .edCorrection del,
+.v5 .edDiff del {
+  color: #ffb4a8;
+  background: #eea89924;
+}
+.v5 .edCorrection ins,
+.v5 .edDiff ins {
+  color: #a5f8d7;
+  background: #67d3bd33;
+  text-decoration: none;
+}
+.v5.day .edCorrection ins,
+.v5.day .edDiff ins {
+  color: #055839;
+}
+.v5.day .edCorrection del,
+.v5.day .edDiff del {
+  color: #a03317;
+}
+.v5 .edResume {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  background: var(--wash);
+  border-left: 2px solid var(--red);
+  border-radius: 0;
+  margin-bottom: 10px;
+  gap: 7px;
+}
+.v5 .edResume span {
+  color: var(--red);
+  flex-shrink: 0;
+}
+.v5 .edResume b {
+  font-weight: 500;
+}
+.v5 .edScore {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 7px 0;
+}
+.v5 .edScore strong {
+  font:
+    540 30px/1.3 Lit,
+    serif;
+  letter-spacing: -0.04em;
+}
+.v5 .edScore span {
+  font-size: 13px;
+  line-height: 1.32;
+  color: var(--muted);
+}
+.v5 .edReport {
+  margin: 21px 0 6px;
+}
+.v5 ::highlight(ed-spell) {
+  text-decoration: underline wavy #ff9a78;
+}
+.v5 ::highlight(ed-grammar) {
+  text-decoration: underline double #78cad0;
+}
+.v5 ::highlight(ed-figure) {
+  background-color: #efb4582e;
+  text-decoration: underline #d9984a;
+}
+.v5 ::highlight(ed-new) {
+  background-color: #52cdb242;
+  text-decoration: underline #62cba9;
+}
+.v5 .edTabs a {
+  min-width: 44px;
+}
+.v5 .edScopes select {
+  min-height: 44px;
+}
+@media (max-width: 360px) {
+  .v5 .edShell .edAside .edTabs {
+    margin: 0 -4px;
+  }
+  .v5 .edLevel {
+    gap: 6px;
+  }
+  .v5 .edLevel strong {
+    font-size: 17px;
+  }
+  .v5 .edLevel small {
+    font-size: 12px;
+  }
+}
+.v5.reading .edShell .edBar button[data-do="focus"].wide {
+  display: flex;
+}
+.v5.reading .edShell .edBar button[data-do="focus"].mobile {
+  display: none;
+}

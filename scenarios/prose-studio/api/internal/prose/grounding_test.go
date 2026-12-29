@@ -62,3 +62,49 @@ func TestGroundDraftWithoutCitationsIsEmpty(t *testing.T) {
 		t.Fatalf("no citations should yield no findings, got %#v", got)
 	}
 }
+
+func TestAttributionDoesNotExcuseChangedQuantitiesOrOutcomes(t *testing.T) {
+	sources := []ResearchCitation{
+		{Excerpt: "The checkout service recovered 12% of interrupted orders. The billing service recovered 72% of pending charges."},
+		{Excerpt: "The controlled comparison did not show a significant correlation between retrieval and support."},
+	}
+	for _, tt := range []struct {
+		sentence string
+		valid    bool
+	}{
+		{"The checkout service recovered 12% of interrupted orders [1].", true},
+		{"The checkout service recovered 72% of interrupted orders [1].", false},
+		{"The checkout service recovered 12 interrupted orders [1].", false},
+		{"The checkout service recovered 12% of interrupted orders [3].", false},
+		{"The checkout service recovered 12% of interrupted orders [1] [2].", false},
+		{"The controlled comparison showed a significant correlation between retrieval and support [2].", false},
+		{"There was no correlation between retrieval and support.", false},
+		{"The controlled comparison did not show a significant correlation between retrieval and support [2].", true},
+		{"The lack of correlation may reflect the training data.", false},
+	} {
+		got := GroundDraft(tt.sentence, sources)
+		if len(got) != 1 || got[0].Supported != tt.valid {
+			t.Errorf("%s got %+v", tt.sentence, got)
+		}
+	}
+}
+
+func TestGroundingRejectsCitationToOnlyATitle(t *testing.T) {
+	got := GroundDraft("The checkout service recovered 12% of interrupted orders [1].", []ResearchCitation{{Title: "The checkout service recovered 12% of interrupted orders"}})
+	if len(got) != 1 || got[0].Supported {
+		t.Fatal(got)
+	}
+}
+
+func TestProposedStudyCannotSupplyAnObservedResult(t *testing.T) {
+	r := Run{Situation: &Situation{ID: "research-essay"}, Drafts: []string{"The lack of correlation between perspective diversity and citation accuracy is due to the underlying training data."}}
+	r.Request.Context = "[1] Simulated conversations gather multiple perspectives before drafting. https://example.org/one\n[2] Citation accuracy is assessed separately from fluency. https://example.org/two"
+	r.reviewClaims()
+	if r.Evidence != nil || len(r.Grounding) != 1 || UnsupportedGroundingCount(r.Grounding[0]) != 1 {
+		t.Fatal(r.Grounding)
+	}
+	r.Request.Context = "[2] Skipped source"
+	if r.attributionSources() != nil {
+		t.Fatal("misnumbered source accepted")
+	}
+}

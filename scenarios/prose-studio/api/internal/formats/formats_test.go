@@ -271,3 +271,30 @@ func TestCompareExportedFile(t *testing.T) {
 	require.Equal(t, &draftComparison{Position: 3, Draft: "4", Reader: "3"}, got.Comparison)
 	require.Contains(t, got.Text, "Managed 3 launches")
 }
+
+func TestWordRevisionAndRunBoundaries(t *testing.T) {
+	doc, err := archiveDOCX(map[string]string{
+		"word/document.xml": `<document>
+ <p><pPr><pageBreakBefore val="off"/><pStyle val="Heading1"/></pPr>
+ <del><r><t>Private edit</t></r></del>
+ <r><rPr><b/><i val="false"/></rPr><t>First</t></r><r><t> draft</t></r>
+ <moveFrom><t>Private address</t></moveFrom></p>
+ <p><hyperlink id="source"><r><t>Source</t></r></hyperlink><r><tab/><t>Page two</t></r></p>
+ </document>`,
+		"word/_rels/document.xml.rels": `<Relationships><Relationship Id="source" Type="word/hyperlink" TargetMode="External" Target="https://example.com/source"/></Relationships>`,
+	})
+	require.NoError(t, err)
+	editable, err := docxText(doc, false)
+	require.NoError(t, err)
+	require.Equal(t, "# **First** draft\n[Source](https://example.com/source)\tPage two", editable)
+	visible, err := docxText(doc, true)
+	require.NoError(t, err)
+	require.Equal(t, "First draft\nSource\tPage two", visible)
+}
+
+func TestWordRejectsBrokenRevisionHistory(t *testing.T) {
+	doc, err := archiveDOCX(map[string]string{"word/document.xml": "<document><del><r><t>old</t></del></document>"})
+	require.NoError(t, err)
+	_, err = docxText(doc, true)
+	require.Error(t, err)
+}

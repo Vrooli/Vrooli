@@ -1,43 +1,41 @@
 # Architecture — Prose Studio
 
-## Scenario Purpose
+## Service ownership
 
-Record this scenario's actual system shape and durable architecture decisions. The [React-Vite architecture guide](../../../../docs/architecture/react-vite-scenario-architecture.md) owns the shared template pattern; this page owns only scenario-specific architecture.
+Trace a saved draft, proposed edit or training job from its client to the service responsible for the result.
 
 ## Scenario Shape
 
-Describe this scenario's actual API, UI, CLI, and contract surfaces. Link each responsibility to its implementation and its [domain owner map](DOMAINS.md).
+The React shell in `ui/src/v5` serves Library, piece editing, Training and Settings. The route table in `ui/src/app/routes.tsx` also opens earlier sessions and source-specific tools. CLI handlers in `cli/domains` expose these operations.
 
 ## System Boundaries
 
-Read the scenario's [service declaration](../../.vrooli/service.json) for its declared runtime shape. Record product-owned code, shared packages, and external dependency boundaries that matter to this scenario.
+Prose Studio owns working text, history and private feedback. Linked work retains its source ID and version. The original owner decides whether to accept a return and controls publication. One installation holds one private library.
 
 ## Contracts And Data Flow
 
-Describe the scenario's data and request paths. The shared guide documents the React-Vite proto-backed default; link any local REST exceptions or alternate contracts to their implementation.
+The studio HTTP handlers in `api/handlers/studio` coordinate imports, searches, conditional saves, revision requests and training. The typed Prose service retains profiles, measured candidates, sessions and document assembly. A revision proposal stays linked to its base while the writer keeps typing.
 
 ## Shared Infrastructure
 
-List shared infrastructure this scenario actually uses and the boundary each use crosses. Keep product vocabulary and domain behavior with their owning domain.
+SQLite holds desk state. AI Gateway resolves writing roles. Model Forge owns submitted training jobs. The integration owner determines which connections and permissions are available. Check the [service declaration](../../.vrooli/service.json) for runtime dependencies.
 
 ## Extension Rules
 
-Describe where future changes to this scenario should land. Keep capability ownership in [`DOMAINS.md`](DOMAINS.md), workflow ownership in [`FLOWS.md`](FLOWS.md), and persistence ownership in [`DATA.md`](DATA.md).
+Add generation and review policy in the owning API domain. Bind the HTTP or typed contract to both clients. Test retries against a changed generation and explicit recovery from a lost response.
 
 ## Architecture Maturity
 
-State maturity only with current local code, tests, or operating evidence. Replace starter claims when this scenario's implementation differs from the template.
+The [storage rehearsal](../operations/DESK.md) checks backfill, rollback and restore on isolated copies. A local rehearsal makes no claim about external billing, provider readiness or production data.
 
 ## Intentional Deviations
 
-Record durable deviations from the shared guide with their reason and revisit trigger. If none are known, confirm that against this scenario's code before writing that conclusion.
+Library projects reference immutable draft origins alongside the existing session graph. This preserves independent drafts and allows recovery without rewriting old runs. Revisit the projection only with a verified migration and restore path.
 
 ## Documentation Architecture
 
-Keep one local source for each scenario concern: [`DOMAINS.md`](DOMAINS.md), [`FLOWS.md`](FLOWS.md), [`DATA.md`](DATA.md), [`INTEGRATIONS.md`](INTEGRATIONS.md), [`../internal/SEAMS.md`](../internal/SEAMS.md), and [`../internal/TESTING.md`](../internal/TESTING.md). Link details instead of copying their inventories.
+See [ownership](DOMAINS.md), [workflows](FLOWS.md), [storage](DATA.md), [dependencies](INTEGRATIONS.md), [seams](../internal/SEAMS.md) and [validation](../internal/TESTING.md).
 
 ## Cross-References
 
-- [Shared React-Vite scenario architecture](../../../../docs/architecture/react-vite-scenario-architecture.md)
-- [Declared scenario runtime contract](../../../../docs/architecture/the-declared-scenario.md)
-- [Durable decisions](../internal/DECISIONS.md)
+See [decisions](../internal/DECISIONS.md), [UI structure](UI-ARCHITECTURE.md) and the [runtime contract](../../../../docs/architecture/the-declared-scenario.md).

@@ -6,25 +6,7 @@ doc generators, Postman collection builders, and SDK stubs read it
 directly. The CI gate fails if the JSON drifts from the registered
 handlers or from the CLI commands it claims to mirror.
 
-Wire shapes for every endpoint live in
-`packages/proto/schemas/prose-studio/v1/<domain>/<file>.proto`.
-Proto-typed calls use generated Connect-RPC handlers and clients.
-Tests, handlers, UI clients, and CLI handlers all consume generated
-types — no hand-written struct mirror exists to drift.
-
-Connect-RPC errors use Connect's canonical error envelope and code set.
-REST exceptions, such as multipart uploads, use the template error
-envelope (`packages/proto/schemas/prose-studio/v1/shared/errors.proto`):
-
-```json
-{ "code": "<canonical_code>", "message": "<human readable>", "details": [...] }
-```
-
-Canonical REST codes used today: `invalid_request` (400),
-`not_found` (404), `internal` (500). Add to the proto enum when a new
-REST-exception failure mode appears.
-
----
+The declaration, session and document services use generated Connect-RPC types. Studio editing, writing, training and file formats have dedicated HTTP handlers. Check [studio registration](../../api/handlers/studio/module.go) and the operation descriptor for the path, method and response envelope. Clients must handle failure on the actual operation even when health checks pass.
 
 ## System
 
@@ -52,25 +34,18 @@ and mirrors `api-core/health.Response` field-for-field.
 
 ---
 
-## Domain endpoints — `<domain>`
+## Studio HTTP operations
 
-Each product domain exposes its endpoints under
-`POST /vrooli.prose_studio.v1.<domain>.<Domain>Service/<Method>`
-for proto-typed Connect-RPC calls, with REST exceptions (such as
-multipart uploads) mounted at explicit REST paths. Document your
-domain's endpoints here as you build them — one section per RPC, with
-its auth, request/response proto shapes, error codes, and CLI mirror.
+| Base | Operations | Implementation |
+| --- | --- | --- |
+| `/api/v1/studio` | Browse projects, resume intake, update a working copy, resolve notes, save and restore versions | [Desk routes](../../api/handlers/studio/desk.go) |
+| `/api/v1/studio` | Request a change, compare selected edits, decide and export | [Editorial routes](../../api/handlers/studio/editorial.go) |
+| `/api/v1/models` | Manage writing sets, review imports, prepare jobs and inspect results | [Training guide](../guides/training.md) |
+| `/api/v1/formats` | Import, render or inspect document text | [Formats service](../../api/internal/formats) |
 
-The scaffold ships one fully worked CRUD vertical slice as a copyable
-reference (see the fenced example below); `template-manager detemplate
-<scenario>` removes it once your real domains are green.
-
----
+Read [write preconditions and recovery](../operations/DESK.md) before automating mutations. A current generation controls concurrency. An idempotency key identifies a particular command payload. The generation and key have different purposes.
 
 ## Adding a new endpoint
-
-For a new domain, copy the worked vertical slice in the fenced example
-above first, then replace it once your real domain is green.
 
 For an endpoint inside an existing domain:
 

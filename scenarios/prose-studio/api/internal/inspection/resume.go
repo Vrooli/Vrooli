@@ -52,6 +52,7 @@ func tokens(line string) []string {
 	}
 	return words
 }
+
 func heading(line string) string {
 	key := strings.ToLower(strings.Trim(line, " #*:\t\r"))
 	for name, aliases := range lexicon.Sections {
@@ -66,8 +67,9 @@ func heading(line string) string {
 	}
 	return ""
 }
+
 func ParseResume(text string) ResumeParse {
-	out := ResumeParse{Sections: []string{}, Skills: []string{}, Warnings: []string{}, Dates: []string{}, Limitations: []string{"These fields are inferred from text. A hiring system may group names, dates or skills differently."}}
+	out := ResumeParse{Sections: []string{}, Warnings: []string{}, Dates: []string{}, Limitations: []string{"These fields are inferred from text. A hiring system may group names, dates or skills differently."}}
 	out.Email = emailRE.FindString(text)
 	sections := map[string]bool{}
 	for _, line := range strings.Split(text, "\n") {
@@ -83,37 +85,58 @@ func ParseResume(text string) ResumeParse {
 			continue
 		}
 		if out.Name == "" && len(out.Sections) == 0 {
-			candidate := strings.Trim(strings.SplitN(line, "|", 2)[0], " *")
-			if candidate != "" && !strings.ContainsAny(candidate, "@:/0123456789") && len(strings.Fields(candidate)) <= 6 && strings.ContainsFunc(candidate, unicode.IsLetter) {
-				out.Name = candidate
-			}
+			out.Name = resumeName(line)
 		}
 		out.Dates = append(out.Dates, datesRE.FindAllString(line, -1)...)
 		if out.Phone == "" {
-			for _, phone := range phoneRE.FindAllString(datesRE.ReplaceAllString(line, ""), -1) {
-				n := len(strings.Map(func(r rune) rune {
-					if unicode.IsDigit(r) {
-						return r
-					}
-					return -1
-				}, phone))
-				if n >= 9 && n <= 15 {
-					out.Phone = phone
-					break
-				}
-			}
+			out.Phone = resumePhone(line)
 		}
 	}
+	out.Skills = resumeSkills(text)
+	out.checkFields(text, sections["experience"])
+	return out
+}
+
+func resumeName(line string) string {
+	candidate := strings.Trim(strings.SplitN(line, "|", 2)[0], " *")
+	if candidate != "" && !strings.ContainsAny(candidate, "@:/0123456789") && len(strings.Fields(candidate)) <= 6 && strings.ContainsFunc(candidate, unicode.IsLetter) {
+		return candidate
+	}
+	return ""
+}
+
+func resumePhone(line string) string {
+	for _, phone := range phoneRE.FindAllString(datesRE.ReplaceAllString(line, ""), -1) {
+		n := len(strings.Map(func(r rune) rune {
+			if unicode.IsDigit(r) {
+				return r
+			}
+			return -1
+		}, phone))
+		if n >= 9 && n <= 15 {
+			return phone
+		}
+	}
+	return ""
+}
+
+func resumeSkills(text string) []string {
+	skills := []string{}
 	terms := map[string]bool{}
 	for _, w := range tokens(text) {
 		terms[w] = true
 	}
 	for _, w := range lexicon.Skills {
 		if terms[w] {
-			out.Skills = append(out.Skills, w)
+			skills = append(skills, w)
 		}
 	}
-	sort.Strings(out.Skills)
+	sort.Strings(skills)
+
+	return skills
+}
+
+func (out *ResumeParse) checkFields(text string, hasExperience bool) {
 	if out.Name == "" {
 		out.Warnings = append(out.Warnings, "No name found before the first section. Check the first line.")
 	}
@@ -123,13 +146,12 @@ func ParseResume(text string) ResumeParse {
 	if len(out.Sections) == 0 {
 		out.Warnings = append(out.Warnings, "No section headings were recognized. Try a standalone heading such as Experience or Education.")
 	}
-	if sections["experience"] && len(out.Dates) == 0 {
+	if hasExperience && len(out.Dates) == 0 {
 		out.Warnings = append(out.Warnings, "No employment date ranges were recognized. Check whether start and end dates remain together.")
 	}
 	if strings.ContainsRune(text, '�') {
 		out.Warnings = append(out.Warnings, "Some characters were unreadable. Check the file's fonts and encoding.")
 	}
-	return out
 }
 
 type Match struct {
@@ -152,31 +174,14 @@ func MatchResume(resume, job string) Match {
 	for _, skill := range lexicon.Skills {
 		skills[skill] = true
 	}
-	matchTokens := func(text string) []string {
-		var result []string
-		for _, raw := range skillToken.FindAllString(text, -1) {
-			word := strings.ToLower(raw)
-			// Lowercase "go" is commonly a verb, not the programming language.
-			if word == "go" && raw == "go" {
-				continue
-			}
-			if canonical := lexicon.Aliases[word]; canonical != "" {
-				word = canonical
-			}
-			if skills[word] {
-				result = append(result, word)
-			}
-		}
-		return result
-	}
 	targets := map[string]bool{}
-	for _, w := range matchTokens(job) {
+	for _, w := range matchTokens(job, skills) {
 		targets[w] = false
 	}
 	m := Match{Matched: []string{}, Missing: []string{}, Evidence: []MatchEvidence{}, Limitations: []string{"The score is the share of recognized skills in the job text also mentioned in the resume; it is not an ATS score or prediction of hiring outcomes.", "Only skills in the built-in vocabulary and their aliases are compared; other requirements may be missed. Lowercase 'go' is ignored because it may be a verb.", "Mentions can be ambiguous or negated and do not establish experience or proficiency. Check the evidence lines."}}
 	for i, line := range strings.Split(resume, "\n") {
 		var matched []string
-		for _, w := range matchTokens(line) {
+		for _, w := range matchTokens(line, skills) {
 			if found, wanted := targets[w]; wanted && !found {
 				targets[w] = true
 				matched = append(matched, w)
@@ -187,6 +192,29 @@ func MatchResume(resume, job string) Match {
 			m.Evidence = append(m.Evidence, MatchEvidence{i + 1, strings.TrimSpace(line), matched})
 		}
 	}
+	m.scoreTargets(targets)
+	return m
+}
+
+func matchTokens(text string, skills map[string]bool) []string {
+	var result []string
+	for _, raw := range skillToken.FindAllString(text, -1) {
+		word := strings.ToLower(raw)
+		// Lowercase "go" is commonly a verb, not the programming language.
+		if word == "go" && raw == "go" {
+			continue
+		}
+		if canonical := lexicon.Aliases[word]; canonical != "" {
+			word = canonical
+		}
+		if skills[word] {
+			result = append(result, word)
+		}
+	}
+	return result
+}
+
+func (m *Match) scoreTargets(targets map[string]bool) {
 	for w, found := range targets {
 		if !found {
 			m.Missing = append(m.Missing, w)
@@ -199,5 +227,4 @@ func MatchResume(resume, job string) Match {
 	} else {
 		m.Limitations = append(m.Limitations, "No recognized skills were found in the job description; the zero score does not indicate a lack of fit.")
 	}
-	return m
 }

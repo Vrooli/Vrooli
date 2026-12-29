@@ -1,21 +1,14 @@
 # Deployment — Prose Studio
 
-This document records supported delivery tiers, packaging assumptions,
-runtime dependencies, and deployment readiness.
+## Moving an installation
 
-
-Use this document to answer:
-
-- Where can this scenario run?
-- What runtime assumptions must hold?
-- What blocks desktop, mobile, cloud, SaaS, or enterprise packaging?
-- What must pass before deployment?
+Check runtime dependencies and a tested recovery path before moving an installation containing private manuscripts. Follow [desk recovery](DESK.md) before replacing any stored data.
 
 ## Supported Tiers
 
 | Tier | Status | Requirements | Blockers |
 |---|---|---|---|
-| Local Vrooli stack | active | Vrooli lifecycle, Go, Node/pnpm, SQLite path | Replace template reference domains before product deployment. |
+| Local Vrooli stack | active | Vrooli lifecycle, Go, Node/pnpm, SQLite path | Rehearse recovery before upgrading private work. |
 | Desktop/mobile app | deferred | Cross-platform runtime, packaged UI/API, storage resolver | Run cross-platform readiness before adoption. |
 | Managed cloud/SaaS | deferred | Hosted runtime, auth, observability, cost model | Requires deployment and monetization review. |
 | Enterprise/self-host | deferred | Install docs, backup/restore, support model | Requires operational hardening. |
@@ -25,7 +18,7 @@ Use this document to answer:
 - API port: assigned by lifecycle as `API_PORT`.
 - UI port: assigned by lifecycle as `UI_PORT`.
 - Storage: embedded SQLite, resolved from the scenario id by `api-core/storage`.
-- Resources: none external by default.
+- Generation and training depend on [connected owners](../concepts/INTEGRATIONS.md).
 - Network: local API/UI communication.
 
 ## Packaging
@@ -42,8 +35,7 @@ Use this document to answer:
 - [ ] `make setup` passes.
 - [ ] `make test` passes.
 - [ ] PRD operational targets have linked requirements.
-- [ ] Template reference domain has been replaced or explicitly retained
-      with product justification.
+- [ ] Restore rehearsal verifies library, versions and review ownership.
 - [ ] `docs/manifest.json` maturity reflects current docs.
 - [ ] `RUNBOOK.md`, `OBSERVABILITY.md`, `SECURITY.md`, and
       `MONETIZATION.md` are active or explicitly not-applicable.

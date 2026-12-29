@@ -50,3 +50,13 @@ const (
 	RESTReasonOpsProbe        = endpoints.RESTReasonOpsProbe
 	RESTReasonBrowserSurface  = endpoints.RESTReasonBrowserSurface
 )
+
+// BrowserContract describes the bytes exchanged with a browser or CLI. Keep
+// wire formats distinct from generated Connect request and response messages.
+func BrowserContract(method, note string) *RESTException {
+	edge := endpoints.BrowserRESTException(note)
+	if method == "GET" || method == "DELETE" {
+		edge.ProtoPayloads.Request = RESTPayload{Transport: "none", Conformance: "none"}
+	}
+	return edge
+}

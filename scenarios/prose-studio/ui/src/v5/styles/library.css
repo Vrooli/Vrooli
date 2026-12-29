@@ -1,0 +1,171 @@
+.v5 .leaf-find {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 9px;
+  border: 1px solid #9696aa55;
+  border-radius: 8px;
+  color: var(--muted);
+  min-width: 0;
+}
+.v5 .leaf-find input {
+  margin: 0;
+  border: none;
+  background: none;
+  font-size: 14px;
+  font-weight: 450;
+  width: 145px;
+  padding: 6px 0;
+  min-height: 44px;
+}
+.v5 .leaf-find input::placeholder {
+  color: var(--muted);
+}
+.v5 .leaf-find svg {
+  width: 17px;
+  flex: none;
+}
+.v5 .caption small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.v5 .leaf-state {
+  font: 550 12px/1.4 Arc;
+  letter-spacing: 0;
+  text-transform: none;
+  background: #999ab322;
+  color: var(--muted);
+  border-radius: 5px;
+  padding: 2px 7px;
+}
+.v5 .leaf-state[data-state="Reviewed"] {
+  color: #9ddbc7;
+  background: #7bd5b81a;
+}
+.v5.day .leaf-state[data-state="Reviewed"] {
+  color: #13604a;
+  background: #e1f1e8;
+}
+.v5 .leaf-state[data-state="Changed"],
+.v5 .leaf-state[data-state="Open notes"] {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 11%, transparent);
+}
+.v5 .line-status {
+  color: var(--red);
+  font-size: 13px;
+}
+.v5 .rail .book h2 {
+  font-size: 23px;
+}
+.v5 .rail .book a {
+  min-height: 42px;
+}
+.v5 .rail .jacket {
+  max-height: 255px;
+  width: 72%;
+  margin: 20px auto 4px;
+}
+@media (max-width: 1050px) {
+  .v5 .lib-tools {
+    display: block;
+  }
+  .v5 .tools-right {
+    padding-block: 7px;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 740px) {
+  .v5 .tools-right {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 3px;
+  }
+  .v5 .leaf-find {
+    grid-column: 1/3;
+  }
+  .v5 .leaf-find input {
+    width: 100%;
+  }
+  .v5 .tools-right .view-mode {
+    grid-area: 1/3;
+  }
+  .v5 .tools-right select {
+    max-width: 100%;
+    width: 100%;
+    font-size: 13px;
+  }
+  .v5 .caption small {
+    font-size: 10px;
+    gap: 5px;
+  }
+  .v5 .leaf-state {
+    font-size: 11px;
+  }
+  .v5 .display-grid .caption {
+    padding-right: 0;
+  }
+  .v5 .display-grid .caption small {
+    padding-right: 25px;
+  }
+  .v5 .rail .jacket {
+    max-height: 175px;
+    width: 135px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v5 * {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+.v5 .leaf-review {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 12px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.v5 .rail .book .leaf-final {
+  font-size: 14px;
+  padding: 6px;
+  width: auto;
+  color: #ffcf88;
+}
+.v5 .rail .book hr {
+  margin-block: 8px;
+}
+.v5 .rail .book svg {
+  width: 17px;
+}
+.v5 .rail .leaf-state {
+  color: #fff1da;
+}
+.v5 .rail .leaf-state[data-state="Reviewed"] {
+  color: #9ddbc7;
+  background: #7bd5b81a;
+}
+.v5 .rail .line-status {
+  color: #ffbd69;
+}
+.v5 {
+  background-repeat: no-repeat;
+}
+.v5 .leaf-method {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 83px;
+  gap: 12px;
+}
+.v5 .leaf-method label {
+  min-width: 0;
+}
+@media (max-width: 430px) {
+  .v5 .leaf-method {
+    grid-template-columns: 1fr;
+  }
+}

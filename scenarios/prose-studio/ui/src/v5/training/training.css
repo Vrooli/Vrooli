@@ -1,0 +1,146 @@
+.v5 .training {
+  overflow-wrap: anywhere;
+}
+.v5 .training fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.v5 .training .tx-current img {
+  width: 155px;
+  height: 76px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  object-fit: cover;
+}
+.v5 .training .tx-foot a {
+  color: var(--red);
+  padding-inline: 0;
+}
+.v5 .training .tx-open img {
+  object-fit: cover;
+}
+.v5 .training .tr-check input {
+  width: 21px;
+  min-height: 21px;
+}
+.v5 .training .tr-check:has(input:disabled) {
+  opacity: 0.65;
+}
+.v5 .training .tr-meter {
+  gap: 2px;
+}
+.v5 .training .tr-lengths {
+  flex-wrap: wrap;
+}
+.v5 .training pre {
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 40vh;
+}
+@media (max-width: 740px) {
+  .v5 .training .tx-current img {
+    width: 95px;
+    height: 64px;
+  }
+}
+.v5 .training .cc-access strong {
+  flex-shrink: 0;
+}
+.v5 .training .cc-body details {
+  margin-block-end: 18px;
+}
+.v5 .training .cc-body summary {
+  padding-block: 12px;
+  cursor: pointer;
+}
+.v5 .training p.quiet {
+  margin-block: 1em;
+}
+.v5 .training progress::-webkit-progress-value {
+  background: var(--sea);
+}
+.v5 .training progress.tx-over::-webkit-progress-value {
+  background: var(--red);
+}
+.v5 .training progress::-webkit-progress-bar {
+  background: var(--rule);
+}
+.v5 .training .tr-filter input {
+  width: 100%;
+}
+.v5 .training .tr-excerpt {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 740px) {
+  .v5 .training:has(.tr-reading) > .link {
+    display: none;
+  }
+  .v5 .training .tx-library .row {
+    justify-content: space-between;
+  }
+}
+.v5 .cc .cc-source a {
+  padding-inline: 2px;
+  border-radius: 0;
+  font-size: 16px;
+}
+.v5 .cc .cc-source a[aria-current="page"] {
+  color: var(--red);
+  box-shadow: 0 2px;
+}
+.v5 .cc .cc-inline label {
+  flex: 1;
+  min-width: 0;
+}
+.v5 .cc .cc-body > p {
+  margin-block: 14px;
+}
+.v5 .cc .cc-body .cc-summary {
+  margin-block: 15px;
+}
+.v5 .cc .cc-body .cc-summary summary {
+  padding-block: 4px;
+}
+.v5 .cc .cc-body .cc-summary .tr-line {
+  flex-wrap: wrap;
+}
+.v5 .cc .cc-check input {
+  min-height: 18px;
+}
+.v5 .cc .cc-stage:not([hidden]) {
+  display: contents;
+}
+.v5 .cc .cc-stage[hidden] {
+  display: none;
+}
+.v5 .cc .cc-body h3 {
+  text-transform: capitalize;
+}
+@media (max-width: 440px) {
+  .v5 .cc .cc-inline {
+    gap: 10px;
+  }
+  .v5 .cc .cc-inline:has(input[type="date"]) {
+    display: block;
+  }
+  .v5 .cc .cc-body .cc-access {
+    display: block;
+  }
+  .v5 .cc .cc-body .cc-access strong {
+    display: block;
+  }
+}
+.v5 .cc .cc-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+.v5 .cc .cc-source a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.v5 .cc input[type="file"] {
+  max-width: 100%;
+}

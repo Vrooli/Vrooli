@@ -9,6 +9,33 @@ import { createSelectorRegistry, defineDynamicSelector, type LiteralSelectorTree
 export { createSelectorRegistry, defineDynamicSelector } from "@vrooli/ui-selectors";
 
 const literalSelectors = {
+  studio: {
+    dashboardHeading: "dashboard-heading",
+    jobsHeading: "jobs-heading",
+    stylesHeading: "styles-heading",
+    subject: "variation-subject",
+    documentTitle: "document-title",
+    status: "library-status",
+    draft: "intake-draft",
+    file: "intake-file",
+    panel: "settings-panel",
+    section: "settings-section",
+    setName: "training-set-name",
+    projectRetry: "project-retry",
+    reviewRetry: "review-retry",
+    editorRetry: "editor-retry",
+    settings: "studio-settings",
+    training: "studio-training",
+    project: "studio-project",
+    intake: "studio-intake",
+    lookup: "studio-lookup",
+    library: "studio-library",
+    navigation: "studio-navigation",
+    newPiece: "studio-new",
+    search: "studio-search",
+    menu: "studio-menu",
+    theme: "studio-theme",
+  },
   app: {
     title: "app-title",
     eyebrow: "app-eyebrow",
@@ -35,6 +62,7 @@ const literalSelectors = {
     select: "theme-select",
   },
   pages: {
+    classic: "page-classic",
     dashboard: "page-dashboard",
     settings: "page-settings",
     variation: "page-variation",

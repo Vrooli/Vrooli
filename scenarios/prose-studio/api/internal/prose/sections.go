@@ -32,58 +32,16 @@ func (s *Service) produceSection(ctx context.Context, doc Document, sectionProfi
 	if err != nil {
 		return Section{}, err
 	}
-	// The consumer profile's document band describes the whole assembled
-	// article, while each outline cell owns a smaller word budget. Carry the
-	// cell budget into both the instruction and the local eligibility gate;
-	// otherwise a 650-word section minimum is silently applied per section.
-	sectionTargetWords := planned.TargetWords
-	if sectionTargetWords <= 0 {
-		sectionTargetWords = defaultTargetSectionWords
-	}
-	// A band, not a ceiling pinned at the target. The previous form set MaxWords
-	// to the target and MinWords to zero, which gave the model one direction to
-	// miss in and no floor to miss against: outline targets summing to 1100
-	// words were satisfied by 490 words of eligible text.
-	sectionMinWords, sectionMaxWords := sectionWordBand(sectionProfile, sectionTargetWords)
-	sectionProfile.Constraints.MinWords = sectionMinWords
-	sectionProfile.Constraints.MaxWords = sectionMaxWords
-	sectionProfile.Constraints.RequiredFormat = sectionRequiredFormat(sectionProfile)
-	sectionProfile.Constraints.MinSectionNovelty = sectionProfile.Coherence.MinSectionNovelty
-	sectionProfile.Sampler.MaxOutputTokens = sectionOutputCap(sectionProfile, sectionMaxWords)
-	sectionProfile.Budget.MaxOutputTokens = sectionProfile.Sampler.MaxOutputTokens
-	// Continuation is not variation. Selecting the section candidate most
-	// distant from its own siblings is right for ideation and wrong here: it
-	// picks the outlier at every position and assembles a document out of them.
-	sectionProfile.SelectionPolicy = sectionSelectionPolicy(sectionProfile)
-	sectionProfile.Sampler.Kind, sectionProfile.Sampler.K = sectionSampler(sectionProfile)
+	sectionProfile, sectionTargetWords := profileForSection(sectionProfile, planned.TargetWords)
+	sectionMinWords, sectionMaxWords := sectionProfile.Constraints.MinWords, sectionProfile.Constraints.MaxWords
 	sectionQuery := sectionRequestQuery(doc, planned, contextText, sectionMinWords, sectionMaxWords, sectionTargetWords)
 	selectionContext := &SelectionContext{PriorText: s.committedSectionTexts(ctx, prior), TargetWords: sectionTargetWords}
-	generated, err := s.generateWithRetry(ctx, GenerateRequest{ProfileKey: sectionProfile.Key, Query: sectionQuery, IncludeCandidates: true, Negative: negative, Selection: selectionContext, Artifacts: doc.Artifacts}, sectionProfile, fmt.Sprintf("section %d generation", position))
+	req := GenerateRequest{ProfileKey: sectionProfile.Key, Query: sectionQuery, IncludeCandidates: true, Negative: negative, Selection: selectionContext, Artifacts: doc.Artifacts}
+	generated, selected, err := s.generateSectionCandidate(ctx, req, sectionProfile, position)
 	if err != nil {
 		return Section{}, err
 	}
 	section.SessionID = generated.Session.ID
-	selected := eligibleCandidate(generated)
-	if selected == nil {
-		// One bounded retry naming the measured shortfall, the same shape as the
-		// outline retry. A length floor that can only fail the whole document is
-		// not usable: models undershoot a stated word target routinely, and the
-		// useful response is to say by how much and ask for development rather
-		// than to abandon the article or to widen the band until it passes.
-		// The retry has to name the constraint that actually failed. Telling a
-		// model its section was too short when it was rejected for repeating
-		// its predecessor asks for more of exactly what was rejected.
-		retryQuery := sectionQuery + "\n\n" + sectionRetryDirective(generated.Candidates, sectionMinWords)
-		generated, err = s.generateWithRetry(ctx, GenerateRequest{ProfileKey: sectionProfile.Key, Query: retryQuery, IncludeCandidates: true, Negative: negative, SessionID: generated.Session.ID, Selection: selectionContext, Artifacts: doc.Artifacts}, sectionProfile, fmt.Sprintf("section %d retry", position))
-		if err != nil {
-			return Section{}, err
-		}
-		section.SessionID = generated.Session.ID
-		selected = eligibleCandidate(generated)
-	}
-	if selected == nil {
-		return Section{}, fmt.Errorf("section %d candidate is ineligible: %s", position, sectionFailureReceipt(generated, firstCandidate(generated)))
-	}
 	if err := s.commitSectionCandidate(ctx, section.ID, selected.ID, section); err != nil {
 		return Section{}, err
 	}
@@ -92,15 +50,46 @@ func (s *Service) produceSection(ctx context.Context, doc Document, sectionProfi
 	if err := s.saveSection(ctx, section); err != nil {
 		return Section{}, err
 	}
-	// commitSectionCandidate takes the section by value and records the
-	// committed identifier on its own copy. Recording it here too is what makes
-	// this section visible to every later section: both prepareContextSnapshot
-	// and assembleSectionContext skip a section whose committed candidate is
-	// empty, so without this assignment the caller's slice carries uncommitted
-	// copies and each section is drafted blind to the ones before it. That is
-	// the mechanism behind a document whose sections restate one another.
-	section.CommittedCandidateID = selected.ID
 	return section, nil
+}
+
+func (s *Service) generateSectionCandidate(ctx context.Context, req GenerateRequest, profile Profile, position int) (GenerateResponse, *Candidate, error) {
+	generated, err := s.generateWithRetry(ctx, req, profile, fmt.Sprintf("section %d generation", position))
+	if err != nil {
+		return GenerateResponse{}, nil, err
+	}
+	selected := eligibleCandidate(generated)
+	if selected == nil {
+		// Retry once with a directive specific to the failed constraint.
+		req.Query += "\n\n" + sectionRetryDirective(generated.Candidates, profile.Constraints.MinWords)
+		req.SessionID = generated.Session.ID
+		generated, err = s.generateWithRetry(ctx, req, profile, fmt.Sprintf("section %d retry", position))
+		if err != nil {
+			return GenerateResponse{}, nil, err
+		}
+		selected = eligibleCandidate(generated)
+	}
+	if selected == nil {
+		return GenerateResponse{}, nil, fmt.Errorf("section %d candidate is ineligible: %s", position, sectionFailureReceipt(generated, firstCandidate(generated)))
+	}
+	return generated, selected, nil
+}
+
+// Keep the same per-section word band in the prompt and eligibility gate.
+func profileForSection(sectionProfile Profile, sectionTargetWords int) (Profile, int) {
+	if sectionTargetWords <= 0 {
+		sectionTargetWords = defaultTargetSectionWords
+	}
+	sectionMinWords, sectionMaxWords := sectionWordBand(sectionProfile, sectionTargetWords)
+	sectionProfile.Constraints.MinWords = sectionMinWords
+	sectionProfile.Constraints.MaxWords = sectionMaxWords
+	sectionProfile.Constraints.RequiredFormat = sectionRequiredFormat(sectionProfile)
+	sectionProfile.Constraints.MinSectionNovelty = sectionProfile.Coherence.MinSectionNovelty
+	sectionProfile.Sampler.MaxOutputTokens = sectionOutputCap(sectionProfile, sectionMaxWords)
+	sectionProfile.Budget.MaxOutputTokens = sectionProfile.Sampler.MaxOutputTokens
+	sectionProfile.SelectionPolicy = sectionSelectionPolicy(sectionProfile)
+	sectionProfile.Sampler.Kind, sectionProfile.Sampler.K = sectionSampler(sectionProfile)
+	return sectionProfile, sectionTargetWords
 }
 
 // eligibleCandidate returns the policy's choice, and never an ineligible
@@ -182,11 +171,8 @@ func (s *Service) repairDocument(ctx context.Context, doc Document, sectionProfi
 		if err != nil {
 			return doc, err
 		}
-		if len(sections) < 2 {
-			return doc, nil
-		}
-		target := mostRedundantSection(texts)
-		if target < 0 || target >= len(sections) || target >= len(doc.Outline) {
+		target := repairTarget(sections, texts, doc.Outline)
+		if target < 0 {
 			return doc, nil
 		}
 		negative := NegativeContext{Rejected: append([]string{texts[target]}, otherTexts(texts, target)...)}
@@ -210,6 +196,17 @@ func (s *Service) repairDocument(ctx context.Context, doc Document, sectionProfi
 		doc = reassembled
 	}
 	return doc, nil
+}
+
+func repairTarget(sections []Section, texts []string, outline []OutlineSection) int {
+	if len(sections) < 2 {
+		return -1
+	}
+	target := mostRedundantSection(texts)
+	if target >= len(sections) || target >= len(outline) {
+		return -1
+	}
+	return target
 }
 
 // coherenceVerdictPassed reads the assembled verdict without assuming it is

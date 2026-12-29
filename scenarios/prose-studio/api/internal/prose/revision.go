@@ -9,18 +9,17 @@ import (
 // A revision uses the source run as the authority for evidence, voice and
 // situation. It never consults a mutable job record or sends a new web query.
 func (s *Studio) revise(ctx context.Context, change Brief, manual bool) (Run, error) {
+	r, err := s.prepareRevision(ctx, change, manual)
+	if err != nil {
+		return r, err
+	}
+	return s.enqueue(ctx, r, manual)
+}
+
+func (s *Studio) prepareRevision(ctx context.Context, change Brief, manual bool) (Run, error) {
 	var r Run
-	if change.Research || change.ResearchQuery != "" || len(change.SourceURLs)+len(change.BrowserSources)+len(change.FactIDs) > 0 || change.Voice != "" || change.OpeningID != "" || change.Model != "" || change.Context != "" || change.Situation != "" || change.Preview {
-		return r, errors.New("a revision reuses the saved brief settings and evidence. Start a new run to change them")
-	}
-	if manual && strings.TrimSpace(change.Draft) == "" {
-		return r, errors.New("a draft is required")
-	}
-	if !manual && strings.TrimSpace(change.Message) == "" {
-		return r, ErrEmptyQuery
-	}
-	if change.Count < 0 || change.Count > 2 || (change.Mode != "" && change.Mode != "agent" && change.Mode != "completion") {
-		return r, errors.New("choose one or two drafts and completion or agent mode")
+	if err := validateRevision(change, manual); err != nil {
+		return r, err
 	}
 	old, err := s.Run(ctx, change.RevisionOf)
 	if err != nil {
@@ -29,8 +28,41 @@ func (s *Studio) revise(ctx context.Context, change Brief, manual bool) (Run, er
 	if change.Version == 0 {
 		change.Version = 1
 	}
+	b, err := revisionBrief(old, change)
+	if err != nil {
+		return r, err
+	}
+	if err := validateRevisionScope(b, manual); err != nil {
+		return r, err
+	}
+	return s.prepareRun(inheritRevision(old), b, manual)
+}
+
+func changesEvidence(b Brief) bool {
+	return b.Research || b.ResearchQuery != "" || len(b.SourceURLs)+len(b.BrowserSources)+len(b.FactIDs) > 0 || b.OpeningID != "" || b.Context != ""
+}
+
+func validateRevision(change Brief, manual bool) error {
+	if changesEvidence(change) || change.Voice != "" || change.Model != "" || change.Situation != "" || change.Preview {
+		return errors.New("a revision reuses the saved brief settings and evidence. Start a new run to change them")
+	}
+	if manual && strings.TrimSpace(change.Draft) == "" {
+		return errors.New("a draft is required")
+	}
+	if !manual && strings.TrimSpace(change.Message) == "" {
+		return ErrEmptyQuery
+	}
+	return validateRevisionOptions(change)
+}
+func validateRevisionOptions(change Brief) error {
+	if change.Count < 0 || change.Count > 2 || (change.Mode != "" && change.Mode != "agent" && change.Mode != "completion") {
+		return errors.New("choose one or two drafts and completion or agent mode")
+	}
+	return nil
+}
+func revisionBrief(old Run, change Brief) (Brief, error) {
 	if old.Status != "done" || old.Request.Preview || change.Version < 1 || change.Version > len(old.Drafts) {
-		return r, errors.New("select a completed writing run and an available draft version")
+		return Brief{}, errors.New("select a completed writing run and an available draft version")
 	}
 	b := old.Request
 	b.RevisionOf, b.Version = old.ID, change.Version
@@ -40,17 +72,9 @@ func (s *Studio) revise(ctx context.Context, change Brief, manual bool) (Run, er
 		b.Draft = change.Draft
 	}
 	if strings.TrimSpace(b.Draft) == "" {
-		return r, errors.New("cannot revise a blank draft")
+		return Brief{}, errors.New("cannot revise a blank draft")
 	}
 	b.Passage = change.Passage
-	if b.Passage != nil {
-		if manual {
-			return r, errors.New("passage is only for generated revisions")
-		}
-		if err := validatePassage(b.Draft, *b.Passage); err != nil {
-			return r, err
-		}
-	}
 	if change.Message != "" {
 		b.Message = change.Message
 	}
@@ -58,12 +82,26 @@ func (s *Studio) revise(ctx context.Context, change Brief, manual bool) (Run, er
 	if change.Mode != "" {
 		b.Mode = change.Mode
 	}
-	r = Run{OriginalBrief: old.OriginalBrief, Situation: old.Situation, Material: old.Material, VoiceVersions: old.VoiceVersions, Guidance: old.Guidance, Evidence: old.Evidence, Sources: old.Sources}
-	if old.Request.RevisionOf == "" {
-		r.OriginalBrief = old.Request.Message
-	}
 	if old.Situation != nil {
 		b.Situation = old.Situation.ID
+	}
+	return b, nil
+}
+
+func validateRevisionScope(b Brief, manual bool) error {
+	if b.Passage == nil {
+		return nil
+	}
+	if manual {
+		return errors.New("passage is only for generated revisions")
+	}
+	return validatePassage(b.Draft, *b.Passage)
+}
+
+func inheritRevision(old Run) Run {
+	r := Run{OriginalBrief: old.OriginalBrief, Situation: old.Situation, Material: old.Material, VoiceVersions: old.VoiceVersions, Guidance: old.Guidance, Evidence: old.Evidence, Sources: old.Sources}
+	if old.Request.RevisionOf == "" {
+		r.OriginalBrief = old.Request.Message
 	}
 	// Generated plans and beat outlines describe one specific draft. Never
 	// promote them to reusable instructions or accumulate them across edits.
@@ -78,5 +116,5 @@ func (s *Studio) revise(ctx context.Context, change Brief, manual bool) (Run, er
 		timing.Completed, timing.Planned = 0, 0
 		r.Timing = &timing
 	}
-	return s.enqueue(ctx, r, b, manual)
+	return r
 }

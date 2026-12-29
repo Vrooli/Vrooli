@@ -1,0 +1,63 @@
+{
+  "$schema": "../../../.vrooli/schemas/scenario-ui-manifest.schema.json",
+  "title": "Prose Studio UI layout",
+  "schemaVersion": "2.0.0",
+  "contract": {
+    "kind": "scenario-ui",
+    "schema": "scenario-ui-manifest/v2",
+    "template": "react-vite"
+  },
+  "slots": {
+    "service": {
+      "dir": "ui/src/features",
+      "pathPattern": "{dir}/{camelName}.ts",
+      "barrel": null,
+      "multiFile": true
+    },
+    "provider": {
+      "dir": "ui/src/app",
+      "pathPattern": "{dir}/{ComponentName}.tsx",
+      "barrel": null
+    },
+    "adapter": {
+      "dir": "ui/src/api",
+      "pathPattern": "{dir}/{camelName}.ts",
+      "barrel": null,
+      "multiFile": true
+    },
+    "pattern": {
+      "dir": "ui/src/components",
+      "pathPattern": "{dir}/{ComponentName}.tsx",
+      "multiFile": true,
+      "barrel": null
+    },
+    "ui-pattern": {
+      "dir": "ui/src/components",
+      "pathPattern": "{dir}/{ComponentName}.tsx",
+      "multiFile": true,
+      "barrel": null
+    },
+    "page-template": {
+      "dir": "ui/src/layout",
+      "pathPattern": "{dir}/{ComponentName}.tsx",
+      "multiFile": true,
+      "barrel": null
+    },
+    "fixture": {
+      "dir": "ui/src/test-utils/mocks",
+      "pathPattern": "{dir}/{camelName}.ts",
+      "barrel": null
+    },
+    "visual-recipe": {
+      "dir": "ui/src/v5/styles",
+      "pathPattern": "{dir}/{kebab-name}.ts",
+      "barrel": null
+    },
+    "motion": {
+      "dir": "ui/src/v5/styles",
+      "pathPattern": "{dir}/{camelName}.ts",
+      "barrel": null,
+      "multiFile": true
+    }
+  }
+}

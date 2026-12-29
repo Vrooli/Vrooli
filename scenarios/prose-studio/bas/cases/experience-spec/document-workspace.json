@@ -1,9 +1,9 @@
 {
   "metadata": {
     "name": "experience-document-workspace-spec-smoke",
-    "description": "Observer smoke for the long-form document workspace.",
-    "requirement": "OT-P0-019",
-    "version": "1",
+    "description": "Check Document Workspace at /document without editing records.",
+    "requirement": "PS-P0-029",
+    "version": "2",
     "labels": {
       "reset": "none",
       "spec_entry_id": "document-workspace",
@@ -17,7 +17,7 @@
   },
   "nodes": [
     {
-      "id": "navigate-document",
+      "id": "open-document-workspace-1",
       "action": {
         "type": "ACTION_TYPE_NAVIGATE",
         "navigate": {
@@ -27,11 +27,13 @@
           "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
           "timeout_ms": 30000
         },
-        "metadata": { "label": "Open Document Workspace" }
+        "metadata": {
+          "label": "Open /document"
+        }
       }
     },
     {
-      "id": "wait-document-page",
+      "id": "wait-document-workspace-1-1",
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
@@ -39,7 +41,9 @@
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         },
-        "metadata": { "label": "Document Workspace visible" }
+        "metadata": {
+          "label": "See pages.document"
+        }
       }
     }
   ]

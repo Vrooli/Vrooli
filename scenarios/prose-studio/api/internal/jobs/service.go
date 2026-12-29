@@ -65,6 +65,7 @@ func New(db *sql.DB, sources []Source, providers ...DiscoveryProvider) *Service 
 	}
 	return &Service{db: db, sources: sources, providers: providers}
 }
+
 func id() string {
 	var b [16]byte
 	if _, e := rand.Read(b[:]); e != nil {
@@ -72,6 +73,7 @@ func id() string {
 	}
 	return hex.EncodeToString(b[:])
 }
+
 func validText(s string) bool { return strings.TrimSpace(s) != "" }
 
 // saveRecord handles different table shapes without exposing dynamic SQL inputs.
@@ -88,6 +90,7 @@ func (s *Service) saveRecord(ctx context.Context, table string, v any, key, rela
 	}
 	return e
 }
+
 func (s *Service) list(ctx context.Context, table string) ([]json.RawMessage, error) {
 	rows, e := s.db.QueryContext(ctx, "SELECT payload FROM "+table+" ORDER BY created_at DESC")
 	if e != nil {
@@ -104,6 +107,7 @@ func (s *Service) list(ctx context.Context, table string) ([]json.RawMessage, er
 	}
 	return out, rows.Err()
 }
+
 func decodeList[T any](raw []json.RawMessage) []T {
 	out := make([]T, 0, len(raw))
 	for _, b := range raw {
@@ -114,22 +118,27 @@ func decodeList[T any](raw []json.RawMessage) []T {
 	}
 	return out
 }
+
 func (s *Service) Openings(ctx context.Context) ([]Opening, error) {
 	r, e := s.list(ctx, "job_openings")
 	return decodeList[Opening](r), e
 }
+
 func (s *Service) Facts(ctx context.Context) ([]Fact, error) {
 	r, e := s.list(ctx, "job_facts")
 	return decodeList[Fact](r), e
 }
+
 func (s *Service) Resumes(ctx context.Context) ([]Resume, error) {
 	r, e := s.list(ctx, "job_resumes")
 	return decodeList[Resume](r), e
 }
+
 func (s *Service) Letters(ctx context.Context) ([]CoverLetter, error) {
 	r, e := s.list(ctx, "job_cover_letters")
 	return decodeList[CoverLetter](r), e
 }
+
 func (s *Service) CreateOpening(ctx context.Context, v Opening) (Opening, error) {
 	if !validText(v.Company) || !validText(v.Title) {
 		return v, ErrInvalid
@@ -143,6 +152,7 @@ func (s *Service) CreateOpening(ctx context.Context, v Opening) (Opening, error)
 	e := s.saveRecord(ctx, "job_openings", v, v.ID, "")
 	return v, e
 }
+
 func (s *Service) CreateFact(ctx context.Context, v Fact) (Fact, error) {
 	if !validText(v.Label) || !validText(v.Content) {
 		return v, ErrInvalid
@@ -153,6 +163,7 @@ func (s *Service) CreateFact(ctx context.Context, v Fact) (Fact, error) {
 	e := s.saveRecord(ctx, "job_facts", v, v.ID, "")
 	return v, e
 }
+
 func (s *Service) CreateResume(ctx context.Context, v Resume) (Resume, error) {
 	if !validText(v.Title) || !validText(v.Content) {
 		return v, ErrInvalid
@@ -163,6 +174,7 @@ func (s *Service) CreateResume(ctx context.Context, v Resume) (Resume, error) {
 	e := s.saveRecord(ctx, "job_resumes", v, v.ID, v.OpeningID)
 	return v, e
 }
+
 func (s *Service) CreateLetter(ctx context.Context, v CoverLetter) (CoverLetter, error) {
 	if !validText(v.Title) || !validText(v.Content) {
 		return v, ErrInvalid
@@ -173,6 +185,7 @@ func (s *Service) CreateLetter(ctx context.Context, v CoverLetter) (CoverLetter,
 	e := s.saveRecord(ctx, "job_cover_letters", v, v.ID, v.OpeningID)
 	return v, e
 }
+
 func (s *Service) UpdateOpening(ctx context.Context, id string, patch map[string]any) (Opening, error) {
 	var v Opening
 	var b []byte
@@ -181,30 +194,13 @@ func (s *Service) UpdateOpening(ctx context.Context, id string, patch map[string
 		return v, e
 	}
 	_ = json.Unmarshal(b, &v)
-	for k, x := range patch {
-		str, ok := x.(string)
-		if !ok {
-			continue
-		}
-		switch k {
-		case "category":
-			v.Category = str
-		case "status":
-			v.Status = str
-		case "source":
-			v.Source = str
-		case "source_id":
-			v.SourceID = str
-		case "location":
-			v.Location = str
-		case "url":
-			v.URL = str
-		case "description":
-			v.Description = str
-		case "company":
-			v.Company = str
-		case "title":
-			v.Title = str
+	fields := map[string]*string{
+		"category": &v.Category, "status": &v.Status, "source": &v.Source, "source_id": &v.SourceID,
+		"location": &v.Location, "url": &v.URL, "description": &v.Description, "company": &v.Company, "title": &v.Title,
+	}
+	for k, dst := range fields {
+		if str, ok := patch[k].(string); ok {
+			*dst = str
 		}
 	}
 	b, e = json.Marshal(v)
@@ -227,38 +223,13 @@ func (s *Service) ReviewResume(ctx context.Context, id string) (Resume, error) {
 	if err := json.Unmarshal(payload, &out); err != nil {
 		return out, err
 	}
-	var linked []Fact
-	for _, factID := range out.FactIDs {
-		var factJSON []byte
-		if err := s.db.QueryRowContext(ctx, "SELECT payload FROM job_facts WHERE id=?", factID).Scan(&factJSON); err == nil {
-			var fact Fact
-			if json.Unmarshal(factJSON, &fact) == nil {
-				linked = append(linked, fact)
-			}
-		}
-	}
+	linked := s.linkedFacts(ctx, out.FactIDs)
 	findings := []string{"Automated review is a deterministic text comparison; it cannot verify truth, context, or implied claims."}
 	if len(out.FactIDs) == 0 {
 		findings = append(findings, "No reusable facts are linked, so factual resume claims lack linked support.")
 	}
-	if out.OpeningID != "" {
-		var openingJSON []byte
-		if err := s.db.QueryRowContext(ctx, "SELECT payload FROM job_openings WHERE id=?", out.OpeningID).Scan(&openingJSON); err == nil {
-			var opening Opening
-			if json.Unmarshal(openingJSON, &opening) == nil {
-				roleTerms := significantTerms(opening.Title)
-				resumeTerms := termSet(out.Content)
-				missing := []string{}
-				for _, term := range roleTerms {
-					if !resumeTerms[term] {
-						missing = append(missing, term)
-					}
-				}
-				if len(missing) > 0 {
-					findings = append(findings, "Opening role keywords missing from resume: "+strings.Join(missing, ", ")+".")
-				}
-			}
-		}
+	if missing := s.missingRoleTerms(ctx, out); len(missing) > 0 {
+		findings = append(findings, "Opening role keywords missing from resume: "+strings.Join(missing, ", ")+".")
 	}
 	for _, claim := range ReviewClaims(out.Content, linked) {
 		if len(claim.FactIDs) == 0 {
@@ -274,6 +245,42 @@ func (s *Service) ReviewResume(ctx context.Context, id string) (Resume, error) {
 	return out, err
 }
 
+func (s *Service) linkedFacts(ctx context.Context, ids []string) []Fact {
+	var linked []Fact
+	for _, factID := range ids {
+		var factJSON []byte
+		if err := s.db.QueryRowContext(ctx, "SELECT payload FROM job_facts WHERE id=?", factID).Scan(&factJSON); err == nil {
+			var fact Fact
+			if json.Unmarshal(factJSON, &fact) == nil {
+				linked = append(linked, fact)
+			}
+		}
+	}
+	return linked
+}
+
+func (s *Service) missingRoleTerms(ctx context.Context, resume Resume) []string {
+	if resume.OpeningID == "" {
+		return nil
+	}
+	var raw []byte
+	if err := s.db.QueryRowContext(ctx, "SELECT payload FROM job_openings WHERE id=?", resume.OpeningID).Scan(&raw); err != nil {
+		return nil
+	}
+	var opening Opening
+	if json.Unmarshal(raw, &opening) != nil {
+		return nil
+	}
+	words := termSet(resume.Content)
+	var missing []string
+	for _, term := range significantTerms(opening.Title) {
+		if !words[term] {
+			missing = append(missing, term)
+		}
+	}
+	return missing
+}
+
 func termSet(text string) map[string]bool {
 	set := map[string]bool{}
 	for _, term := range reviewWords.FindAllString(strings.ToLower(text), -1) {
@@ -283,6 +290,7 @@ func termSet(text string) map[string]bool {
 	}
 	return set
 }
+
 func significantTerms(text string) []string {
 	set := termSet(text)
 	out := []string{}
@@ -296,6 +304,7 @@ func significantTerms(text string) []string {
 	sort.Strings(out)
 	return out
 }
+
 func supportedByFacts(sentence, corpus string) bool {
 	claim := termSet(sentence)
 	facts := termSet(corpus)
@@ -313,6 +322,7 @@ func supportedByFacts(sentence, corpus string) bool {
 	}
 	return matched >= 2
 }
+
 func (s *Service) Sources() []Source {
 	out := append([]Source(nil), s.sources...)
 	for _, p := range s.providers {
@@ -320,6 +330,7 @@ func (s *Service) Sources() []Source {
 	}
 	return out
 }
+
 func (s *Service) Discover(ctx context.Context, query string) (DiscoveryResult, error) {
 	if !validText(query) {
 		return DiscoveryResult{}, ErrInvalid
@@ -330,6 +341,19 @@ func (s *Service) Discover(ctx context.Context, query string) (DiscoveryResult, 
 		link := strings.ReplaceAll(source.URLTemplate, "{query}", q)
 		out.Results = append(out.Results, SearchResult{Source: source.ID, Query: query, URL: link, Status: "link_out"})
 	}
+	providerOut := s.searchProviders(ctx, query)
+	for _, r := range providerOut {
+		if r.Status == "unavailable" {
+			out.Partial = true
+		}
+		out.Results = append(out.Results, r)
+	}
+	return out, nil
+}
+
+// Preserve the configured ordering and leave a timeout result in every
+// unfilled slot. Each provider has room to return even after cancellation.
+func (s *Service) searchProviders(ctx context.Context, query string) []SearchResult {
 	type providerResult struct {
 		index int
 		items []Opening
@@ -361,22 +385,13 @@ func (s *Service) Discover(ctx context.Context, query string) (DiscoveryResult, 
 				r.Openings = result.items
 			} else {
 				r.Error = result.err.Error()
-				out.Partial = true
 			}
 			providerOut[result.index] = r
 		case <-deadline.C:
-			out.Partial = true
-			remaining = 0
+			return providerOut
 		case <-ctx.Done():
-			out.Partial = true
-			remaining = 0
+			return providerOut
 		}
 	}
-	for _, r := range providerOut {
-		if r.Status == "unavailable" {
-			out.Partial = true
-		}
-		out.Results = append(out.Results, r)
-	}
-	return out, nil
+	return providerOut
 }

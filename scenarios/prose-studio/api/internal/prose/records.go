@@ -83,6 +83,10 @@ func (s *Service) resolveStyle(ctx context.Context, key string, seen map[string]
 	if err != nil {
 		return Style{}, err
 	}
+	return inheritStyle(parent, current)
+}
+
+func inheritStyle(parent, current Style) (Style, error) {
 	merged := parent
 	merged.Key = current.Key
 	merged.Version = current.Version
@@ -91,13 +95,26 @@ func (s *Service) resolveStyle(ctx context.Context, key string, seen map[string]
 	merged.Directives = append(append([]string{}, parent.Directives...), current.Directives...)
 	merged.AntiPatterns = append(append([]string{}, parent.AntiPatterns...), current.AntiPatterns...)
 	merged.Lexicon = append(append([]string{}, parent.Lexicon...), current.Lexicon...)
+	if err := merged.mergeTargets(parent, current); err != nil {
+		return Style{}, err
+	}
+	for k, v := range current.AxisDefaults {
+		if merged.AxisDefaults == nil {
+			merged.AxisDefaults = map[string]string{}
+		}
+		merged.AxisDefaults[k] = v
+	}
+	return merged, nil
+}
+
+func (merged *Style) mergeTargets(parent, current Style) error {
 	merged.Targets = map[string]float64{}
 	for k, v := range parent.Targets {
 		merged.Targets[k] = v
 	}
 	for k, v := range current.Targets {
 		if old, ok := merged.Targets[k]; ok && old != v {
-			return Style{}, fmt.Errorf("%w: versions %s@%d and %s@%d target %s has empty intersection", ErrStyleResolutionConflict, parent.Key, parent.Version, current.Key, current.Version, k)
+			return fmt.Errorf("%w: versions %s@%d and %s@%d target %s has empty intersection", ErrStyleResolutionConflict, parent.Key, parent.Version, current.Key, current.Version, k)
 		}
 		merged.Targets[k] = v
 	}
@@ -107,17 +124,11 @@ func (s *Service) resolveStyle(ctx context.Context, key string, seen map[string]
 	}
 	for k, v := range current.TargetDirections {
 		if old, ok := merged.TargetDirections[k]; ok && old != v {
-			return Style{}, fmt.Errorf("%w: target %s has conflicting comparators %q and %q", ErrStyleResolutionConflict, k, old, v)
+			return fmt.Errorf("%w: target %s has conflicting comparators %q and %q", ErrStyleResolutionConflict, k, old, v)
 		}
 		merged.TargetDirections[k] = v
 	}
-	for k, v := range current.AxisDefaults {
-		if merged.AxisDefaults == nil {
-			merged.AxisDefaults = map[string]string{}
-		}
-		merged.AxisDefaults[k] = v
-	}
-	return merged, nil
+	return nil
 }
 
 // validateStaticFeasibility refuses a profile whose worst-case section cannot

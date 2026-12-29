@@ -5,7 +5,7 @@ describe("prose API", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("sends each operator operation through the typed REST seam", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(Response.json({ ok: true })));
     await proseApi.generate("profile", "subject");
     await proseApi.reroll("session");
     await proseApi.createDocument("title", "profile");

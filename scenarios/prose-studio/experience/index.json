@@ -7,12 +7,54 @@
   },
   "schemaVersion": "1.0.0",
   "scenario": "prose-studio",
-  "description": "Experience contract for Prose Studio. The scenario's central UX rule is that the interface must not rank candidates by taste: no per-card quality score, no default ordering by a quality proxy, and measurements shown as a feature vector rather than a verdict. Every disabled control states its specific cause inline.",
+  "description": "The library opens a private workspace for drafting, feedback and release. Training and service permissions have independent controls. Classic tools retain existing links and operations.",
   "pages": [
+    {
+      "id": "library",
+      "path": "pages/library.json",
+      "title": "Your library",
+      "status": "active"
+    },
+    {
+      "id": "intake",
+      "path": "pages/intake.json",
+      "title": "Start a piece",
+      "status": "active"
+    },
+    {
+      "id": "project",
+      "path": "pages/project.json",
+      "title": "Project",
+      "status": "active"
+    },
+    {
+      "id": "editor",
+      "path": "pages/editor.json",
+      "title": "Manuscript",
+      "status": "active"
+    },
+    {
+      "id": "review-link",
+      "path": "pages/review-link.json",
+      "title": "Open a review",
+      "status": "active"
+    },
+    {
+      "id": "training",
+      "path": "pages/training.json",
+      "title": "Training sets",
+      "status": "active"
+    },
+    {
+      "id": "settings",
+      "path": "pages/settings.json",
+      "title": "Settings",
+      "status": "active"
+    },
     {
       "id": "dashboard",
       "path": "pages/dashboard.json",
-      "title": "Dashboard",
+      "title": "Writing tools",
       "status": "active"
     },
     {
@@ -24,7 +66,7 @@
     {
       "id": "style-library",
       "path": "pages/style-library.json",
-      "title": "Style Library",
+      "title": "Style library",
       "status": "active"
     },
     {
@@ -40,29 +82,71 @@
       "status": "active"
     },
     {
-      "id": "settings",
-      "path": "pages/settings.json",
-      "title": "Settings",
+      "id": "jobs",
+      "path": "pages/jobs.json",
+      "title": "Job preparation",
+      "status": "active"
+    },
+    {
+      "id": "classic",
+      "path": "pages/classic.json",
+      "title": "Classic writing",
+      "status": "active"
+    },
+    {
+      "id": "classic-review",
+      "path": "pages/classic-review.json",
+      "title": "Review ledger",
+      "status": "active"
+    },
+    {
+      "id": "classic-settings",
+      "path": "pages/classic-settings.json",
+      "title": "Classic settings",
       "status": "active"
     }
   ],
   "journeys": [
     {
-      "id": "blog-post-from-declared-style",
-      "path": "journeys/blog-post-from-declared-style.json",
-      "title": "Produce a blog post from a consumer-declared style",
+      "id": "recover-a-passage",
+      "path": "journeys/recover-a-passage.json",
+      "title": "Find an earlier passage",
       "status": "active"
     },
     {
-      "id": "diagnose-a-refused-profile",
-      "path": "journeys/diagnose-a-refused-profile.json",
-      "title": "Diagnose why a profile will not generate",
+      "id": "start-a-piece",
+      "path": "journeys/start-a-piece.json",
+      "title": "Start a manuscript",
+      "status": "active"
+    },
+    {
+      "id": "review-a-delivery",
+      "path": "journeys/review-a-delivery.json",
+      "title": "Review the delivered version",
+      "status": "active"
+    },
+    {
+      "id": "prepare-private-training",
+      "path": "journeys/prepare-private-training.json",
+      "title": "Review a private writing set",
+      "status": "active"
+    },
+    {
+      "id": "restore-a-copy",
+      "path": "journeys/restore-a-copy.json",
+      "title": "Recover an independent project",
       "status": "active"
     },
     {
       "id": "converge-a-single-passage",
       "path": "journeys/converge-a-single-passage.json",
-      "title": "Converge one passage without ranking by taste",
+      "title": "Compare classic alternatives",
+      "status": "active"
+    },
+    {
+      "id": "check-a-declaration",
+      "path": "journeys/check-a-declaration.json",
+      "title": "Check a declaration",
       "status": "active"
     }
   ]

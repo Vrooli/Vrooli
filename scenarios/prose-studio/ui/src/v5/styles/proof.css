@@ -1,0 +1,793 @@
+.v5 .edShell .pfLink {
+  padding: 10px 14px;
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  border: 1px solid var(--outline);
+  background: linear-gradient(120deg, #22828d3d, #7776f121);
+  font:
+    600 19px Lit,
+    serif;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+  margin: 2px 0 8px;
+}
+.v5 .pfLink small {
+  display: block;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-size: 13px;
+  margin-top: 3px;
+  font-weight: 450;
+}
+.v5 .pfLink svg {
+  color: var(--red);
+}
+.v5 .pfDesk {
+  --paperInk: #321d26;
+  --pfOrange: #a33f24;
+  --pfMint: #244f5c;
+  --edge: #73625640;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 68px);
+  font-size: 15px;
+  max-width: 1940px;
+  margin: auto;
+}
+.v5 .pfDesk .edTypeButton {
+  font:
+    560 21px Lit,
+    serif;
+}
+.v5 .pfColumns {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) clamp(445px, 39vw, 635px);
+}
+.v5 .pfHead,
+.v5 .pfLine,
+.v5 .pfAxis,
+.v5 .pfActions,
+.v5 .pfPager,
+.v5 .pfFields,
+.v5 .pfNumbers,
+.v5 .pfFoot,
+.v5 #pfNav {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+}
+.v5 .pfHead {
+  border-bottom: 1px solid var(--outline);
+  padding: 5px 2%;
+  font-size: 14px;
+  background: #0001;
+}
+.v5 .pfHead #wc {
+  font-size: 13px;
+  color: var(--muted);
+}
+.v5 .pfHead .pfProject {
+  border-left: 1px solid var(--outline);
+  padding-left: 18px;
+  color: var(--muted);
+  max-width: 50%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.v5 .pfPage,
+.v5 .pfTests {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.v5 .pfTests {
+  border-left: 1px solid var(--outline);
+  background: #1016327a;
+  box-shadow: -14px 20px 40px #0f102711;
+}
+.v5.day .pfTests {
+  background: #e7e1d66e;
+}
+.v5 #pfReading,
+.v5 .pfDesk #edSummary {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--outline) transparent;
+  overscroll-behavior: contain;
+}
+.v5 #pfReading {
+  padding: 25px 8% 80px;
+  flex: 1;
+}
+.v5 #pfReading .chapter h1 {
+  font-size: clamp(35px, 3.35vw, 60px);
+}
+.v5 #pfNav {
+  justify-content: space-around;
+  padding-inline: 3%;
+  gap: 0;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--outline);
+}
+.v5 #pfNav a {
+  border-radius: 0;
+  padding: 8px 6px;
+  min-height: 52px;
+  gap: 6px;
+  font-size: 14px;
+}
+.v5 #pfNav .current {
+  color: var(--red);
+  box-shadow: inset 0 -2px var(--red);
+}
+.v5 #pfNav b {
+  font-weight: 500;
+  color: var(--accent);
+  font-size: 0.9em;
+}
+.v5 .pfDesk #edSummary {
+  margin: 0;
+  padding: 25px clamp(18px, 2vw, 42px) 100px;
+  flex: 1;
+  line-height: 1.5;
+}
+.v5 .pfChart {
+  position: relative;
+  height: clamp(84px, 9vw, 140px);
+  background: #183253;
+  isolation: isolate;
+}
+.v5 .pfSea {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.v5 .pfChart input {
+  opacity: 0;
+  position: absolute;
+  top: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0 1.5%;
+  cursor: crosshair;
+}
+.v5 .pfChart:focus-within {
+  outline: 3px solid var(--red);
+  outline-offset: -3px;
+}
+.v5 .pfAxis {
+  padding: 9px 6%;
+  font-size: 13px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--outline);
+}
+.v5 .pfAxis b {
+  font-weight: 510;
+  color: var(--red);
+}
+.v5 .pfProof {
+  --ink: var(--paperInk);
+  --accent: var(--pfMint);
+  --red: var(--pfOrange);
+  --muted: #685046;
+  --paper: #fff9e9;
+  --outline: var(--edge);
+  background:
+    radial-gradient(ellipse at 10% 5%, #fff9e8 2%, transparent 70%),
+    linear-gradient(165deg, #f6e7c6, #f6e7ca 72%, #eedab8);
+  box-shadow:
+    0 2px #d8c4a6,
+    0 4px #9e8c72,
+    0 8px 23px #060a1f42;
+  position: relative;
+  border-radius: 2px;
+  margin: 0 0 23px;
+  color: var(--ink);
+  padding: 15px clamp(19px, 1.7vw, 35px) 23px;
+}
+.v5 .pfProof::before {
+  content: "";
+  position: absolute;
+  border: 10px solid #d4b07d;
+  border-left-color: var(--soft);
+  border-top-color: var(--soft);
+  left: 0;
+  top: 0;
+}
+.v5 .pfProof .tag,
+.v5 .pfProof .link {
+  color: var(--pfOrange);
+}
+.v5 .pfProof button.primary {
+  color: #fff9e7;
+  background: #91361e;
+}
+.v5 .pfProof button:hover,
+.v5 .pfProof a:hover {
+  background: #dc955939;
+  color: #793719;
+}
+.v5 .pfProof input,
+.v5 .pfProof textarea {
+  background: #fffdf3;
+  color: var(--paperInk);
+}
+.v5 .pfProof .edInfo {
+  color: #604536;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.v5 .pfProof h2 {
+  font:
+    585 clamp(28px, 2.6vw, 40px)/1.18 Lit,
+    serif;
+  letter-spacing: -0.04em;
+  margin: 2px 0 10px;
+}
+.v5 .pfProof .pfPager {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.v5 .pfPager button {
+  font-size: 23px;
+  padding: 0 3px;
+  line-height: 1;
+  border: 1px solid var(--edge);
+}
+.v5 .pfHits {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding-block: 3px;
+}
+.v5 .pfHits button {
+  font:
+    530 16px Lit,
+    serif;
+  border-radius: 0;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--edge);
+  white-space: nowrap;
+}
+.v5 .pfHits .chosen {
+  color: var(--pfOrange);
+  border-bottom: 2px solid var(--pfOrange);
+  background: #c9481314;
+}
+.v5 .pfQuote {
+  font:
+    450 clamp(18px, 1.38vw, 22px)/1.6 Lit,
+    serif;
+  letter-spacing: -0.01em;
+  padding: 12px 0 15px;
+  border-bottom: 1px solid var(--edge);
+  white-space: pre-wrap;
+}
+.v5 .pfProof mark {
+  background: #f5bf6f99;
+  border-bottom: 2px solid #b54924;
+  color: var(--paperInk);
+  cursor: text;
+}
+.v5 .pfActions {
+  justify-content: start;
+  flex-wrap: wrap;
+}
+.v5 .pfActions button {
+  padding: 8px 13px;
+}
+.v5 .pfEvidence {
+  background: #fffcf0bd;
+  border: 1px solid var(--edge);
+  padding: 14px 16px 4px;
+  box-shadow: 0 4px 10px #44382d0d;
+  margin-bottom: 15px;
+}
+.v5 .pfEvidence p {
+  margin: 9px 0;
+  font-size: 14px;
+}
+.v5 .pfDesk details {
+  border-top: 1px solid var(--outline);
+  padding: 0 0 3px;
+}
+.v5 .pfDesk details[open] {
+  padding-bottom: 14px;
+}
+.v5 .pfDesk summary {
+  cursor: pointer;
+  padding: 13px 0;
+  font-size: 15px;
+  color: var(--accent);
+}
+.v5 .pfDesk details + section,
+.v5 .pfProvider {
+  border-top: 1px solid var(--outline);
+  padding-top: 15px;
+}
+.v5 .pfDesk .edInfo {
+  margin: 10px 0 16px;
+}
+.v5 .pfDesk .edInfo + .pfRules {
+  margin-top: 9px;
+}
+.v5 .pfFields label {
+  font-size: 13px;
+  flex: 1;
+  min-width: 0;
+}
+.v5 .pfNumbers {
+  padding: 10px 0 14px;
+  gap: 10px;
+}
+.v5 .pfNumbers span {
+  font:
+    520 23px Lit,
+    serif;
+}
+.v5 .pfNumbers small {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.07em;
+}
+.v5 .pfDesk .pfBar {
+  display: grid;
+  width: 100%;
+  align-items: center;
+  grid-template-columns: 110px 1fr 65px;
+  gap: 12px;
+  color: var(--muted);
+  text-align: left;
+  min-height: 44px;
+  font-size: 14px;
+  padding: 0 3px;
+}
+.v5 .pfDesk button.pfBar {
+  color: var(--ink);
+}
+.v5 .pfBar i {
+  height: 8px;
+  position: relative;
+  background: linear-gradient(
+    90deg,
+    var(--accent) var(--len),
+    var(--wash) var(--len)
+  );
+}
+.v5 .pfBar i::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  height: 16px;
+  width: 2px;
+  background: var(--red);
+  left: var(--bar);
+}
+.v5 .pfBar b {
+  text-align: right;
+  font-weight: 500;
+}
+.v5 .pfDesk .pfJump {
+  width: 100%;
+  justify-content: space-between;
+  display: flex;
+  text-align: left;
+  border-top: 1px solid var(--outline);
+  border-radius: 0;
+  padding-left: 2px;
+}
+.v5 .pfRecord {
+  border-top: 1px solid var(--outline);
+  padding: 15px 0;
+}
+.v5 .pfSaved {
+  padding-block: 7px;
+  margin-top: 14px;
+  border-top: 1px solid var(--outline);
+}
+.v5 .pfSaved textarea {
+  font:
+    430 16px/1.55 Lit,
+    serif;
+}
+.v5 .pfFoot {
+  display: none;
+}
+.v5 ::highlight(pf-other) {
+  background: #60bec944;
+  text-decoration: underline #89d6de;
+}
+.v5 ::highlight(pf-here) {
+  background: #ffc26f;
+  color: #261823;
+  text-decoration: underline #b94d15;
+}
+@media (max-width: 1000px) {
+  .v5 .pfColumns {
+    grid-template-columns: minmax(0, 1fr) 390px;
+  }
+  .v5 #pfNav a {
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 850px) {
+  .v5 .pfColumns {
+    display: flex;
+    flex-direction: column;
+  }
+  .v5 .pfProject {
+    display: none;
+  }
+  .v5 .pfDesk {
+    height: calc(100dvh - 58px);
+  }
+  .v5 .pfHead {
+    padding: 1px 3%;
+    gap: 2px;
+  }
+  .v5 .pfHead a {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+  .v5 .pfChart {
+    height: 67px;
+  }
+  .v5 .pfAxis {
+    font-size: 12px;
+    padding: 6px 5%;
+  }
+  .v5 .pfTests,
+  .v5 .pfShow .pfPage {
+    flex: 1;
+  }
+  .v5 .pfTests {
+    border: 0;
+  }
+  .v5 .pfDesk #edSummary {
+    padding: 15px 5% 60px;
+  }
+  .v5 .pfDesk:not(.pfShow) #pfReading,
+  .v5 .pfShow .pfTests {
+    display: none;
+  }
+  .v5 .pfFoot {
+    display: flex;
+    flex-shrink: 0;
+    padding: 4px 4% calc(4px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--outline);
+    background: var(--paper);
+  }
+  .v5 .pfFoot a,
+  .v5 .pfFoot button {
+    padding-inline: 5px;
+  }
+  .v5 .pfFoot button:not(:first-child) {
+    font-size: 22px;
+    line-height: 1;
+  }
+  .v5 .pfFoot a {
+    color: var(--red);
+  }
+  .v5 .pfProof {
+    padding: 9px 18px 20px;
+  }
+  .v5 #pfNav a {
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .v5 #pfNav b {
+    display: none;
+  }
+  .v5 .pfActions button {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 385px) {
+  .v5 .pfAxis {
+    font-size: 11px;
+  }
+  .v5 #pfNav {
+    padding-inline: 1%;
+  }
+  .v5 #pfNav a {
+    font-size: 12px;
+    padding-inline: 1px;
+  }
+  .v5 .pfProof {
+    padding-inline: 14px;
+  }
+  .v5 .pfActions {
+    gap: 3px;
+  }
+  .v5 .pfActions button {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+  .v5 .pfFoot {
+    padding-inline: 6px;
+    gap: 2px;
+  }
+}
+@media (max-height: 660px) and (max-width: 850px) {
+  .v5 #pfMap,
+  .v5 .pfHead #wc {
+    display: none;
+  }
+}
+.v5:not(.day) .pfProof mark {
+  background: #ffce74;
+  color: var(--paperInk);
+  border-color: var(--pfOrange);
+}
+.v5 .pfModel {
+  border-top: 1px solid var(--outline);
+  padding-top: 5px;
+}
+.v5 .pfSegment {
+  display: flex;
+  gap: 4px;
+}
+.v5 .pfSegment button {
+  flex: 1;
+  padding: 0;
+  color: var(--muted);
+  position: relative;
+  font-size: 13px;
+}
+.v5 .pfSegment button:before {
+  content: "";
+  position: absolute;
+  inset: auto 0 2px;
+  height: 7px;
+  background: #e9a756;
+  border-radius: 2px;
+}
+.v5 .pfSegment button[aria-label^="Unflagged"]:before {
+  background: var(--accent);
+}
+.v5 .pfSegment button.picked {
+  background: #fbc97926;
+  color: var(--ink);
+}
+.v5 .pfMethods > div {
+  display: flex;
+  border-block: 1px solid var(--outline);
+  margin: 0 0 14px;
+}
+.v5 .pfMethods button {
+  flex: 1;
+  flex-direction: column;
+  padding: 11px 6px;
+  align-items: start;
+  gap: 3px;
+  font-size: 14px;
+}
+.v5 .pfMethods b {
+  font-weight: 550;
+}
+.v5 .pfMethods span {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 440;
+}
+.v5 .pfProof .pfBrief {
+  border-top: none;
+  margin: -8px 0 6px;
+}
+.v5 .pfProof .pfBrief summary {
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  line-height: 1.3;
+}
+.v5 .pfProof .pfBrief .quote,
+.v5 .pfHints button {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.v5 .pfHints {
+  margin: 12px 0;
+}
+.v5 .pfHints button {
+  margin: 4px;
+}
+.v5 .pfReceipt .pfSeal {
+  font:
+    540 13px Arc,
+    sans-serif;
+  border-radius: 3px;
+  border: 2px solid currentColor;
+  padding: 5px 9px;
+  transform: rotate(-3deg);
+  color: var(--pfMint);
+}
+.v5 .pfReceipt h2 {
+  margin-top: 22px;
+  font-size: clamp(28px, 2.2vw, 35px);
+}
+.v5 .pfReceipt .pfNumbers {
+  justify-content: space-between;
+  gap: 9px;
+  border-block: 1px solid var(--edge);
+  margin: 14px 0 20px;
+}
+.v5 .pfReceipt .pfNumbers span {
+  font:
+    550 22px Lit,
+    serif;
+}
+.v5 .pfReceipt .pfNumbers small {
+  font-size: 10px;
+  letter-spacing: 0.11em;
+}
+.v5 .pfDesk .pfDiff {
+  font:
+    450 18px/1.5 Lit,
+    serif;
+  padding: 6px 0;
+}
+.v5 .pfDiff del {
+  color: #ffbfb4;
+  background: #bc422533;
+}
+.v5 .pfDiff ins {
+  color: #b8f6da;
+  background: #0d947b44;
+}
+.v5 .pfReceipt .pfDiff del,
+.v5.day .pfDiff del {
+  color: #9b3219;
+}
+.v5 .pfReceipt .pfDiff ins,
+.v5.day .pfDiff ins {
+  color: #0d4e43;
+}
+.v5 .pfReceipt h3 {
+  margin-bottom: 3px;
+}
+.v5 .pfReceipt .pfRecord {
+  padding-bottom: 0;
+}
+.v5 .pfReceipt .pfRecord a,
+.v5 .pfReceipt .pfRecord button {
+  font-size: 14px;
+  min-height: 36px;
+}
+.v5 .pfReceipt .pfRecord p {
+  margin: 5px 0;
+}
+.v5 .pfReceipt .pfJump {
+  border: 0;
+  color: var(--pfOrange);
+}
+.v5 .pfProof .tag {
+  padding-left: 3px;
+}
+.v5 .pfDesk .edRelease {
+  margin-bottom: 15px;
+  border-bottom: 1px solid var(--outline);
+}
+.v5 .pfDesk .edRelease summary {
+  font:
+    550 19px Lit,
+    serif;
+}
+.v5 .pfDesk .pfSaved label {
+  margin-block: 8px;
+}
+.v5 .pfDesk .pfSaved input,
+.v5 .pfDesk .pfSaved textarea {
+  border-color: #886a5566;
+}
+.v5 .pfDesk details summary {
+  min-height: 44px;
+}
+@media (max-width: 850px) {
+  .v5 .pfProof::before {
+    border-width: 7px;
+  }
+  .v5 .pfMethods button {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+  .v5 .pfMethods span {
+    font-size: 12px;
+  }
+  .v5 .pfMethods .edInfo {
+    font-size: 13px;
+  }
+  .v5 .pfDesk .pfBrief {
+    margin: -10px 0 3px;
+  }
+  .v5 .pfDesk .pfLine {
+    min-height: 28px;
+  }
+  .v5 .pfDesk textarea,
+  .v5 .pfDesk input {
+    font-size: 16px;
+  }
+  .v5 .pfDesk .pfProof .pfQuote {
+    font-size: 17px;
+  }
+  .v5 .pfDesk .pfActions button {
+    font-size: 13px;
+  }
+  .v5 .pfDesk .pfReceipt .pfNumbers small {
+    font-size: 10px;
+  }
+}
+@media (max-width: 370px) {
+  .v5 .pfMethods button {
+    font-size: 11px;
+  }
+}
+.v5 .pfProof .pfEvidence mark.other,
+.v5:not(.day) .pfProof .pfEvidence mark.other {
+  background: #a4dcd3;
+  color: #173c44;
+  border-color: #2f6c75;
+}
+.v5 .pfEvidence .edInfo {
+  font-size: 14px;
+  line-height: 1.45;
+}
+.v5 .pfProof .pfEvidence p:not(.edInfo) {
+  font-size: 15px;
+  padding-top: 8px;
+  border-top: 1px solid var(--edge);
+}
+.v5 .pfEvidence summary {
+  font-size: 14px;
+}
+.v5 .pfProof .pfEvidence details {
+  padding: 0;
+}
+.v5 .pfProof .pfEvidence .link {
+  min-height: 44px;
+}
+.v5 .pfProof .pfQuote + .pfEvidence {
+  margin-top: 12px;
+}
+.v5 .pfProof .pfQuote + .pfSaved {
+  border: 0;
+  margin-top: 5px;
+}
+.v5 .pfReceipt .pfRecord button,
+.v5 .pfReceipt .pfRecord a {
+  min-height: 44px;
+}
+.v5 .pfSegment {
+  overflow: auto;
+}
+.v5 .pfDesk .pfHits button {
+  flex-shrink: 0;
+}
+.v5 .pfDirect {
+  display: none;
+}
+@media (max-width: 740px) {
+  .v5:not(.reading) .pfDirect {
+    float: right;
+    display: inline-flex;
+    min-height: 44px;
+    font-size: 13px;
+    color: var(--red);
+    background: var(--paper);
+    border: 1px solid var(--outline);
+    margin-top: -10px;
+  }
+  .v5:not(.reading) .pfDirect + .tag {
+    padding-block: 5px 12px;
+  }
+  .v5:not(.reading) .pfDirect ~ h1 {
+    clear: right;
+  }
+}

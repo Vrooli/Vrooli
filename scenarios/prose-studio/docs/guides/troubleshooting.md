@@ -18,6 +18,7 @@ make restart
 # or, if that doesn't recover:
 make stop
 make start
+vrooli scenario wait prose-studio
 ```
 
 If a process is genuinely orphaned, let the control plane reconcile its owned state:
@@ -37,7 +38,7 @@ state in order.
 The Vrooli CLI isn't on your `PATH`. Run the workspace-root setup:
 
 ```bash
-cd ../../..   # to the Vrooli repo root
+cd ../..   # from the scenario root
 make setup
 ```
 
@@ -49,10 +50,10 @@ Confirm the UI server is running:
 
 ```bash
 make status
-vrooli scenario port prose-studio UI_PORT
+make open
 ```
 
-Then open the localhost UI URL shown by the port command directly. If the URL works
+Open the UI URL shown by the lifecycle status directly. If the URL works
 but `make open` doesn't, the issue is your default-browser handler,
 not the scenario.
 
@@ -69,6 +70,7 @@ Quick fixes:
 ```bash
 # Start the API if it's not running
 make start
+vrooli scenario wait prose-studio
 
 # Or let the CLI auto-start it
 prose-studio status --auto-start
@@ -202,6 +204,7 @@ strict sandboxing), override:
 # separate path.
 export VROOLI_STORAGE_ROOT=/tmp/vrooli-storage
 make start
+vrooli scenario wait prose-studio
 ```
 
 The schema is embedded and idempotent, so a fresh path is always

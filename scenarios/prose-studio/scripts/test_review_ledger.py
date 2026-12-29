@@ -51,6 +51,9 @@ class ReviewLedgerTests(unittest.TestCase):
         self.score()
         item = ledger.show(self.owner, "outreach-demo-001")
         self.assertIn("specific, useful note", item["copy"])
+        with self.assertRaisesRegex(ValueError, "flags changed"):
+            ledger.record_verdict(self.owner, {"deliverable_id": "outreach-demo-001", "version": "v1",
+                                             "review_binding": "outdated"})
         self.assertEqual(item["sha256"], records.scan([self.owner])["entries"][0]["manifest"]["sha256"])
 
     def test_records_an_operator_verdict_and_the_number_follows(self):

@@ -1,0 +1,183 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "training",
+    "title": "Training sets",
+    "purpose": "Check which samples can be used, prepare a local run and evaluate held-out results before choosing a voice.",
+    "prd_refs": [
+      "OT-P0-042"
+    ],
+    "routes": [
+      "/training",
+      "/training/*",
+      "/training/new",
+      "/training/:id",
+      "/training/:id/:view",
+      "/training/:id/:view?"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Make sample rights and exclusions visible."
+    },
+    {
+      "statement": "Separate training from held-out evaluation."
+    },
+    {
+      "statement": "Keep runs and their receipts discoverable."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "View writing sets and available actions.",
+      "setup": {
+        "route": "/training"
+      }
+    },
+    {
+      "id": "loading",
+      "description": "Training sets are still loading."
+    },
+    {
+      "id": "empty",
+      "description": "Create a set to begin gathering writing."
+    },
+    {
+      "id": "archive",
+      "description": "Find retired sets.",
+      "setup": {
+        "route": "/training",
+        "query": {
+          "show": "archived"
+        }
+      }
+    },
+    {
+      "id": "new",
+      "description": "Name a set and describe the writing.",
+      "setup": {
+        "route": "/training/new"
+      }
+    },
+    {
+      "id": "samples",
+      "description": "Inspect authorship, exclusions and sample membership."
+    },
+    {
+      "id": "add",
+      "description": "Stage text or files for review."
+    },
+    {
+      "id": "collect",
+      "description": "Check the permitted source and session."
+    },
+    {
+      "id": "train",
+      "description": "Review configuration and readiness before submitting."
+    },
+    {
+      "id": "compare",
+      "description": "Compare results on held-out material."
+    },
+    {
+      "id": "history",
+      "description": "Return to a run or receipt."
+    },
+    {
+      "id": "request-error",
+      "description": "A failed request offers a retry.",
+      "setup": {
+        "route": "/training/unavailable/samples"
+      }
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The heading identifies the collection of training sets."
+    },
+    {
+      "id": "name",
+      "role": "textbox",
+      "description": "Enter the name of the new set."
+    },
+    {
+      "id": "tabs",
+      "role": "navigation",
+      "description": "Move between sample review, training, comparison and history."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "testid": "studio-training"
+      },
+      "name": {
+        "testid": "training-set-name"
+      },
+      "tabs": {
+        "selector": "nav.tr-tabs"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-title",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "The heading identifies the collection of training sets.",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default",
+        "archive"
+      ]
+    },
+    {
+      "id": "show-empty-title",
+      "type": "element-present",
+      "tier": "manual",
+      "statement": "The heading identifies an empty training collection.",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "empty"
+      ],
+      "rationale": "Requires an empty training collection; exercised by scripts/check_experience.py::verify_empty_training in a disposable browser."
+    },
+    {
+      "id": "show-name",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Enter the name of the new set.",
+      "elements": [
+        "name"
+      ],
+      "states": [
+        "new"
+      ]
+    },
+    {
+      "id": "show-tabs",
+      "type": "element-present",
+      "tier": "manual",
+      "statement": "Move between sample review, training, comparison and history.",
+      "elements": [
+        "tabs"
+      ],
+      "states": [
+        "samples",
+        "train",
+        "compare",
+        "history"
+      ],
+      "rationale": "Requires a seeded training set; exercised by scripts/check_experience.py::verify_training_tabs in a disposable browser."
+    }
+  ]
+}

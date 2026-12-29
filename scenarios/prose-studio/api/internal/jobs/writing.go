@@ -30,15 +30,41 @@ func WritingSelection(ctx context.Context, db *sql.DB, openingID string, ids []s
 	}
 	defer tx.Rollback()
 	var material WritingMaterial
-	if openingID != "" {
-		var raw []byte
-		if err := tx.QueryRowContext(ctx, "SELECT payload FROM job_openings WHERE id=?", openingID).Scan(&raw); err != nil {
-			return nil, fmt.Errorf("load selected opening: %w", err)
-		}
-		if err := json.Unmarshal(raw, &material.Opening); err != nil {
-			return nil, err
-		}
+	material.Opening, err = selectedOpening(ctx, tx, openingID)
+	if err != nil {
+		return nil, err
 	}
+	material.Facts, err = selectedFacts(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(material)
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) > 64000 {
+		return nil, errors.New("selected material exceeds 64 KB. Choose fewer facts or a shorter posting")
+	}
+	return &material, tx.Commit()
+}
+
+func selectedOpening(ctx context.Context, tx *sql.Tx, openingID string) (*Opening, error) {
+	var opening *Opening
+	if openingID == "" {
+		return nil, nil
+	}
+	var raw []byte
+	if err := tx.QueryRowContext(ctx, "SELECT payload FROM job_openings WHERE id=?", openingID).Scan(&raw); err != nil {
+		return nil, fmt.Errorf("load selected opening: %w", err)
+	}
+	if err := json.Unmarshal(raw, &opening); err != nil {
+		return nil, err
+	}
+	return opening, nil
+}
+
+func selectedFacts(ctx context.Context, tx *sql.Tx, ids []string) ([]Fact, error) {
+	var facts []Fact
 	seen := map[string]bool{}
 	for _, id := range ids {
 		if id == "" || seen[id] {
@@ -53,16 +79,9 @@ func WritingSelection(ctx context.Context, db *sql.DB, openingID string, ids []s
 		if err := json.Unmarshal(raw, &f); err != nil {
 			return nil, err
 		}
-		material.Facts = append(material.Facts, f)
+		facts = append(facts, f)
 	}
-	raw, err := json.Marshal(material)
-	if err != nil {
-		return nil, err
-	}
-	if len(raw) > 64000 {
-		return nil, errors.New("selected material exceeds 64 KB. Choose fewer facts or a shorter posting")
-	}
-	return &material, tx.Commit()
+	return facts, nil
 }
 
 type ClaimReview struct {

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import { renderWithProviders } from "../test-utils";
+import { strings } from "../consts/strings";
 import { ReviewPage } from "./ReviewPage";
 
 const LIST = {
@@ -39,10 +40,11 @@ const LIST = {
 };
 
 const DETAIL = {
-  ...LIST.items[0],
+  ...LIST.items[0]!,
   copy: "Hi there — a specific, useful note that is ready to review.\n",
   copy_path: "/owner/outreach-aq-001/v1/copy.md",
   sha256: "abc",
+  review_binding: "owner-copy-flags",
   parts: [],
   flags: [],
   dismissals: [],
@@ -57,24 +59,24 @@ const OWNERS = [
 ];
 
 function mockApi(recorded: unknown[], sent: { both?: boolean } = {}) {
-  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+  return vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : "";
     if (url.includes("/api/v1/review/owners")) {
-      return new Response(JSON.stringify(OWNERS), { status: 200 });
+      return Promise.resolve(new Response(JSON.stringify(OWNERS), { status: 200 }));
     }
     if (init?.method === "POST" && url.includes("/flag")) {
       recorded.push({ flag: JSON.parse((init.body ?? "{}") as string) });
-      return new Response(JSON.stringify([{ deliverable_id: "outreach-aq-002" }]), { status: 200 });
+      return Promise.resolve(new Response(JSON.stringify([{ deliverable_id: "outreach-aq-002" }]), { status: 200 }));
     }
     if (init?.method === "POST" && url.includes("/verdict")) {
       recorded.push(JSON.parse((init.body ?? "{}") as string));
-      return new Response(JSON.stringify({ deliverable_id: "outreach-aq-001", version: "v1", decision: "rate_only" }), { status: 200 });
+      return Promise.resolve(new Response(JSON.stringify({ deliverable_id: "outreach-aq-001", version: "v1", decision: "rate_only" }), { status: 200 }));
     }
     if (url.includes("/api/v1/review/items/outreach-aq-001")) {
-      return new Response(JSON.stringify(DETAIL), { status: 200 });
+      return Promise.resolve(new Response(JSON.stringify(DETAIL), { status: 200 }));
     }
     void sent;
-    return new Response(JSON.stringify(LIST), { status: 200 });
+    return Promise.resolve(new Response(JSON.stringify(LIST), { status: 200 }));
   });
 }
 
@@ -89,11 +91,11 @@ describe("ReviewPage", () => {
   it("lists the waiting copy and opens the exact text with what is open", async () => {
     mockApi([]);
     renderWithProviders(<ReviewPage />);
-    await screen.findByText("Outreach first message · AQ-001");
+    await screen.findByText(DETAIL.title);
     await openDraft();
     expect(screen.getByTestId("review-copy")).toHaveTextContent("ready to review");
-    expect(screen.getByText("mechanical check failed")).toBeInTheDocument();
-    expect(screen.getByText("Would you send this exact message to this recipient?")).toBeInTheDocument();
+    expect(screen.getByText(DETAIL.open[0]!.finding)).toBeInTheDocument();
+    expect(screen.getByText(DETAIL.review_prompt!)).toBeInTheDocument();
   });
 
   it("shows the thread of checks, your verdict and the owner's reply", async () => {
@@ -101,8 +103,8 @@ describe("ReviewPage", () => {
     renderWithProviders(<ReviewPage />);
     await openDraft();
     const thread = within(screen.getByTestId("review-thread"));
-    expect(thread.getByText("the opening is limp")).toBeInTheDocument();
-    expect(thread.getByText("widened the hook")).toBeInTheDocument();
+    expect(thread.getByText(DETAIL.verdicts[0]!.note)).toBeInTheDocument();
+    expect(thread.getByText(DETAIL.dispositions[0]!.note)).toBeInTheDocument();
     expect(thread.getByText(/revise/)).toBeInTheDocument();
   });
 
@@ -123,6 +125,7 @@ describe("ReviewPage", () => {
     const decision = recorded.find((row) => (row as { decision?: string }).decision === "approve") as { note: string };
     expect(rating.decision).toBe("rate_only");
     expect(rating.score).toBe(8);
+    expect(rating).toMatchObject({ version: "v1", sha256: "abc", review_binding: "owner-copy-flags" });
     expect(decision.note).toBe("Specific and honest; keep it.");
   });
 
@@ -184,6 +187,7 @@ describe("ReviewPage", () => {
       return row!;
     });
     expect(flag.flag.aspect).toBe("prose");
+    expect(flag.flag).toMatchObject({ sourceVersion: "v1", targetVersions: { "outreach-aq-002": "v1" } });
     expect(flag.flag.targets).toEqual(["outreach-aq-002"]);
   });
 
@@ -209,8 +213,8 @@ describe("ReviewPage", () => {
     await openDraft();
     fireEvent.click(screen.getByTestId("review-tab-inputs"));
     const inputs = within(screen.getByTestId("review-inputs"));
-    expect(inputs.getByText("Source")).toBeInTheDocument();
-    expect(inputs.getByText("Aspect scores")).toBeInTheDocument();
+    expect(inputs.getByText(strings.reviewLedger.source2)).toBeInTheDocument();
+    expect(inputs.getByText(strings.reviewLedger.aspectScores)).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("review-tab-feedback"));
     expect(screen.getByTestId("review-composer")).toBeInTheDocument();
   });

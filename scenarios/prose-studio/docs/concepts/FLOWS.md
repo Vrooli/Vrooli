@@ -1,30 +1,15 @@
 # Flows — Prose Studio
 
-This document is the canonical workflow and state-transition map for
-the scenario. Use it when behavior depends on ordered states, retries,
-cancellation, stale completion, background jobs, polling, or mutually
-exclusive UI modes.
+## From intake to export
 
-
-Use this document to answer:
-
-- Which user/system workflows matter?
-- Which workflows have explicit states and events?
-- Which transitions are illegal?
-- Which tests prove workflow correctness?
-- Which flows are known but not modeled yet?
-
-Plain CRUD with no meaningful ordering constraints does not need a
-workflow model.
+Follow a draft from intake to export and track private training separately. Each transition names the operation that changes the saved result.
 
 ## Flow Inventory
 
-`health` is a stateless reporting domain and ships no workflows. List
-each real stateful flow your domains add below, with its owner, trigger,
-outcome, statefulness, and validation level.
-
 | Flow | Domain | Trigger | Outcome | Statefulness | Validation |
 |---|---|---|---|---|---|
+| Piece revision | desk | Save feedback or request an edit | Compare with the captured base and apply selected changes | Persistent | API and editor tests |
+| Voice training | training | Review collected or imported samples | Compare a candidate after the owner completes the run | Persistent | API and training tests |
 | Candidate round | generation | A session requests k candidates against a resolved profile. | A round holding k candidates, each measured at birth, each eligible or ineligible with a named reason. | Bounded, single-shot per call; a partial provider response fails the round rather than presenting a short set as complete. | Level 3 — matrix + traces. |
 | Session convergence | sessions | An operator or agent opens a session against a profile and query. | One committed candidate plus an append-only history of what was rejected and why. | Stateful, long-lived, resumable; pin/reject state must survive reroll; abandonment is terminal but retained. | **Level 5 — the illegal transitions are the product.** |
 | Declaration registration | declarations | Startup scan, or an explicit reindex verb. | Every declaration file in the fleet registered, invalid, or unregistered. | Idempotent; must never block startup; collisions must not resolve. | Level 4 — declarative contract. |
@@ -34,14 +19,13 @@ outcome, statefulness, and validation level.
 
 ## Flow Details
 
-Document each real flow here with its owner domain, trigger, inputs,
-ordered steps, outputs, failure modes, retry/cancel behavior, tests, and
-generated subpackages. The worked example below shows the expected shape.
+An intake draft has a generation. Saving a piece uses its own operation key. A retry reuses that key only with the original payload. A successful create clears intake. If clearing fails, open the already-created piece from the recovery link.
+
+A feedback request captures the base. A returned proposal cannot overwrite subsequent typing. Reconcile stale changes, preview selected edits and save a new revision. A restore also creates a revision. Final read applies to the reviewed text and external verdicts stay with the deliverable owner.
+
+Training begins with a set of reviewed samples. Collection, accepting material, submitting a plan and using the resulting voice require independent decisions. If a job stops reporting progress, check its owner before submitting more work.
 
 ## State Machines
-
-List each modeled flow's states, illegal transitions, and how they are
-enforced. Plain CRUD with no ordering constraints does not appear here.
 
 | Domain/Flow | States | Illegal Transitions | Enforcement |
 |---|---|---|---|

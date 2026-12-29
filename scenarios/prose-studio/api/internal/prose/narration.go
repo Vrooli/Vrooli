@@ -47,55 +47,9 @@ func (s *Studio) narrate(ctx context.Context, r *Run, role, rules, input string,
 		}
 	}
 	for i, beat := range beats {
-		tails := make([]string, len(r.Drafts))
-		for j, d := range r.Drafts {
-			lines := strings.Fields(d)
-			tails[j] = strings.Join(lines[max(0, len(lines)-150):], " ")
-		}
-		prior, _ := json.Marshal(tails)
-		// Recover earlier under- or overshoots as the script progresses.
-		remaining := len(beats) - i
-		used := 0
-		for _, d := range r.Drafts {
-			used += len(strings.Fields(d))
-		}
-		budget := max(1, ((r.Timing.Min+r.Timing.Max)/2-used/len(tails)+remaining-1)/remaining)
-		prompt := fmt.Sprintf("%s\nWrite ONLY beat %d of %d (%s). Aim for %d spoken words in four short paragraphs. Keep transitions natural, with no repeated introductions or headings. Use the outline for continuity. Return spoken lines only.", rules, i+1, len(beats), beat.Intent, budget)
-		if i == len(beats)-1 {
-			prompt += "\nThis is the last passage. Complete the requested ending here, including any requested solution and its reasoning. Do not introduce a new unanswered question. Retain all qualifications when summarizing a rule. If the previous passage already answered the exercise, explain why the answer follows without posing it again."
-		} else {
-			prompt += "\nDevelop a concrete example. Reserve the requested closing exercise and its answer for the last passage."
-		}
-		if len(tails) == 2 {
-			prompt += " Return an array of exactly two distinct versions. A leads with an observation and B with a question. Keep each voice consistent with its corresponding prior passage."
-		}
-		source := input + "\nOutline:\n" + raw[0] + "\nPrevious endings by version:\n" + string(prior)
-		passages, err := s.infer(ctx, r, "beat", role, prompt, source, len(tails))
+		passages, err := s.narrateBeat(ctx, r, role, rules, input, raw[0], beat, i, len(beats))
 		if err != nil {
 			return err
-		}
-		redaction := unexpectedRedaction(passages, input)
-		var revision string
-		if !redaction && remaining == 1 {
-			revision = closingRevision(tails, passages)
-		}
-		if redaction {
-			// Keep withheld output out of the next prompt. Start over from the
-			// authorized outline, without asking the model to reconstruct the gap.
-			prompt += "\nWrite a fresh passage using only the supplied facts. Omit any withheld material entirely. Never guess missing details."
-			passages, err = s.infer(ctx, r, "rewrite beat", role, prompt, source, len(tails))
-			if err != nil {
-				return err
-			}
-		} else if r.Request.Mode == "agent" || outsideBudget(passages, budget) || revision != "" {
-			draft, _ := json.Marshal(passages)
-			passages, err = s.infer(ctx, r, "review beat", role, prompt+"\nRevise for factual fidelity, continuity and the word budget. Correct unsupported claims."+revision, source+"\nPassages:\n"+string(draft), len(tails))
-			if err != nil {
-				return err
-			}
-		}
-		if unexpectedRedaction(passages, input) {
-			return fmt.Errorf("beat %d contains a redaction. Review the source material before retrying", i+1)
 		}
 		for j, p := range passages {
 			r.Drafts[j] = strings.TrimSpace(r.Drafts[j] + "\n\n" + p)
@@ -109,6 +63,67 @@ func (s *Studio) narrate(ctx context.Context, r *Run, role, rules, input string,
 		}
 	}
 	return s.finishNarration(ctx, r, role, rules, input)
+}
+
+func beatPrompt(rules string, beat OutlineSection, i, total, budget, versions int) string {
+	prompt := fmt.Sprintf("%s\nWrite ONLY beat %d of %d (%s). Aim for %d spoken words in four short paragraphs. Keep transitions natural, with no repeated introductions or headings. Use the outline for continuity. Return spoken lines only.", rules, i+1, total, beat.Intent, budget)
+	if i == total-1 {
+		prompt += "\nThis is the last passage. Complete the requested ending here, including any requested solution and its reasoning. Do not introduce a new unanswered question. Retain all qualifications when summarizing a rule. If the previous passage already answered the exercise, explain why the answer follows without posing it again."
+	} else {
+		prompt += "\nDevelop a concrete example. Reserve the requested closing exercise and its answer for the last passage."
+	}
+	if versions == 2 {
+		prompt += " Return an array of exactly two distinct versions. A leads with an observation and B with a question. Keep each voice consistent with its corresponding prior passage."
+	}
+	return prompt
+}
+
+func (s *Studio) narrateBeat(ctx context.Context, r *Run, role, rules, input, outline string, beat OutlineSection, i, total int) ([]string, error) {
+	tails := make([]string, len(r.Drafts))
+	for j, d := range r.Drafts {
+		lines := strings.Fields(d)
+		tails[j] = strings.Join(lines[max(0, len(lines)-150):], " ")
+	}
+	prior, _ := json.Marshal(tails)
+	// Recover earlier under- or overshoots as the script progresses.
+	remaining := total - i
+	used := 0
+	for _, d := range r.Drafts {
+		used += len(strings.Fields(d))
+	}
+	budget := max(1, ((r.Timing.Min+r.Timing.Max)/2-used/len(tails)+remaining-1)/remaining)
+	prompt := beatPrompt(rules, beat, i, total, budget, len(tails))
+	source := input + "\nOutline:\n" + outline + "\nPrevious endings by version:\n" + string(prior)
+	passages, err := s.infer(ctx, r, "beat", role, prompt, source, len(tails))
+	if err != nil {
+		return nil, err
+	}
+	passages, err = s.reviewBeat(ctx, r, role, input, prompt, source, tails, passages, budget, remaining == 1)
+	if err != nil {
+		return nil, err
+	}
+	if unexpectedRedaction(passages, input) {
+		return nil, fmt.Errorf("beat %d contains a redaction. Review the source material before retrying", i+1)
+	}
+	return passages, nil
+}
+
+func (s *Studio) reviewBeat(ctx context.Context, r *Run, role, input, prompt, source string, tails, passages []string, budget int, last bool) ([]string, error) {
+	redaction := unexpectedRedaction(passages, input)
+	var revision string
+	if !redaction && last {
+		revision = closingRevision(tails, passages)
+	}
+	if redaction {
+		// Keep withheld output out of the next prompt. Start over from the
+		// authorized outline, without asking the model to reconstruct the gap.
+		prompt += "\nWrite a fresh passage using only the supplied facts. Omit any withheld material entirely. Never guess missing details."
+		return s.infer(ctx, r, "rewrite beat", role, prompt, source, len(tails))
+	} else if r.Request.Mode == "agent" || outsideBudget(passages, budget) || revision != "" {
+		draft, _ := json.Marshal(passages)
+		return s.infer(ctx, r, "review beat", role, prompt+"\nRevise for factual fidelity, continuity and the word budget. Correct unsupported claims."+revision, source+"\nPassages:\n"+string(draft), len(tails))
+	}
+	return passages, nil
 }
 
 var exerciseCue = regexp.MustCompile(`(?i)\b(challenge|your turn|practice|quiz|try this|test yourself)\b`)
@@ -156,6 +171,7 @@ var creditRequest = regexp.MustCompile(`(?i)\b(?:credit|list|cite|include) (?:th
 func wantsCredits(message string) bool {
 	return creditRequest.MatchString(message) && !regexp.MustCompile(`(?i)\b(?:don't|do not|never) (?:credit|list|cite|include)\b`).MatchString(message)
 }
+
 func appendCredits(r *Run) {
 	var notes strings.Builder
 	notes.WriteString("\n\nProduction note — sources consulted")

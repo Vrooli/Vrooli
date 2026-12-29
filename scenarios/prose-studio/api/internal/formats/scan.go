@@ -28,21 +28,9 @@ func scanPDF(ctx context.Context, path string) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
-	for _, tool := range []string{"pdfinfo", "pdftoppm", "tesseract"} {
-		if _, err := exec.LookPath(tool); err != nil {
-			return "", fmt.Errorf("local scan recognition requires %s", tool)
-		}
-	}
-	info := exec.CommandContext(ctx, "pdfinfo", path)
-	info.Env = append(os.Environ(), "LC_ALL=C")
-	out, err := info.Output()
-	match := pageCount.FindSubmatch(out)
-	if err != nil || match == nil {
-		return "", fmt.Errorf("could not read PDF pages. Check that the file is valid and unlocked")
-	}
-	count, err := strconv.Atoi(string(match[1]))
-	if err != nil || count < 1 || count > scanLimit {
-		return "", fmt.Errorf("scan recognition accepts 1 to %d pages. Split the PDF first", scanLimit)
+	count, err := scanPageCount(ctx, path)
+	if err != nil {
+		return "", err
 	}
 	base := filepath.Join(filepath.Dir(path), "page")
 	pages := make([]string, count)
@@ -64,4 +52,24 @@ func scanPDF(ctx context.Context, path string) (string, error) {
 		}
 	}
 	return strings.Join(pages, "\n"+pageBreak+"\n"), nil
+}
+
+func scanPageCount(ctx context.Context, path string) (int, error) {
+	for _, tool := range []string{"pdfinfo", "pdftoppm", "tesseract"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			return 0, fmt.Errorf("local scan recognition requires %s", tool)
+		}
+	}
+	info := exec.CommandContext(ctx, "pdfinfo", path)
+	info.Env = append(os.Environ(), "LC_ALL=C")
+	out, err := info.Output()
+	match := pageCount.FindSubmatch(out)
+	if err != nil || match == nil {
+		return 0, fmt.Errorf("could not read PDF pages. Check that the file is valid and unlocked")
+	}
+	count, err := strconv.Atoi(string(match[1]))
+	if err != nil || count < 1 || count > scanLimit {
+		return 0, fmt.Errorf("scan recognition accepts 1 to %d pages. Split the PDF first", scanLimit)
+	}
+	return count, nil
 }

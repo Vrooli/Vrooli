@@ -1,5 +1,7 @@
 # Writing desk operations
 
+For the current browser flow, begin with [Library and revision](studio-v5.md). Open [Settings and recovery](settings.md) to change defaults. The advanced writing form at `/classic` retains evidence, research, timing and file checks for earlier work. The procedures below use that form unless they name a Library or Training action.
+
 ## Write from saved career evidence
 
 From **Job readiness**, choose **Draft résumé** or **Draft cover letter**
@@ -28,8 +30,7 @@ not submit anything. Choose **Choose different material** to leave this
 selection and use current records instead.
 
 ```sh
-prose-studio write "Connect one verified result to the role" \
-  --situation cover-letter --material-from RESUME_RUN_ID --count 1 --wait
+prose-studio write "Connect one verified result to the role"  --situation cover-letter --material-from RESUME_RUN_ID --count 1 --wait
 ```
 
 API clients can use `materialFrom` with a completed run ID. The new run
@@ -52,14 +53,7 @@ Prompt Manager skill IDs. Use one ID per line. The same operation from a shell
 can update an existing situation by ID.
 
 ```bash
-prose-studio write situations upsert --request-json '{
-  "id":"client-handoff",
-  "title":"Client handoff",
-  "description":"Delivery email for an approved freelance milestone",
-  "instructions":"Name the agreed outcome, link the deliverable, explain how to verify it and ask for one decision. Leave missing links as placeholders.",
-  "skills":["writing-standards"],
-  "examples":["Send the revised landing page for approval."]
-}' --json
+prose-studio write situations upsert --request-json '{"id":"client-handoff","title":"Client handoff","description":"Delivery email for an approved freelance milestone","instructions":"Name the agreed outcome, link the deliverable, explain how to verify it and ask for one decision. Leave missing links as placeholders.","skills":["writing-standards"],"examples":["Send the revised landing page for approval."]}' --json
 prose-studio write "Ask the buyer to review the layout" --situation client-handoff --local-only
 ```
 
@@ -144,8 +138,8 @@ The writing agent can then submit it without copying the original request
 or putting the excerpt in the shell arguments.
 
 ```sh
-prose-studio write recover RUN_ID --browser-source - --json < observation.json
-prose-studio write status NEW_RUN_ID --wait
+prose-studio write recover "$RUN_ID" --browser-source - --json
+prose-studio write status "$NEW_RUN_ID" --wait
 ```
 
 This creates a separate run linked by `recoveredFrom`. The original failure
@@ -173,8 +167,7 @@ that search to succeed.
 For example, this fictional schedule demonstrates the CLI input format.
 
 ```bash
-prose-studio write "Draft a workshop reminder" --local-only --situation email \
-  --browser-source '{"url":"https://example.org/workshop","title":"Schedule","retrievedAt":"2026-01-04T08:15:00Z","excerpt":"The workshop opens on Tuesday."}'
+prose-studio write "Draft a workshop reminder" --local-only --situation email  --browser-source '{"url":"https://example.org/workshop","title":"Schedule","retrievedAt":"2026-01-04T08:15:00Z","excerpt":"The workshop opens on Tuesday."}'
 ```
 
 Repeat the flag or set `browserSources` in the JSON brief. Use up to four
@@ -187,16 +180,74 @@ check with `PROSE_STUDIO_SOURCE_TEST=1 go test -count=1 -run TestLiveSourceWriti
 from the API directory. Set `PROSE_STUDIO_LIVE_TEST=1` and `AI_GATEWAY_URL` as
 well to exercise live skills and local inference on the public passages.
 
-## Find an earlier draft
+## Revise a library piece
+
+Open a piece and choose **Give feedback**. Describe the problem and why it matters.
+For a passage edit, select plain text within one line that occurs exactly once.
+Save the comment to return later, propose a manual edit or request one or two
+local alternatives. By default a revision reuses the original run’s evidence.
+To replace it, review the current brief, voice, situation and private source
+notes, then choose the current brief when generating. This creates a linked
+local run with those inputs. Changing them again before acceptance requires
+a fresh revision. You can keep writing during generation. Only waiting work
+can be cancelled. If inference fails, your working text and request stay available.
+
+Open the proposal, choose the edits to keep and read **Preview**. If you changed
+the draft, check the original, current text and proposal before choosing again.
+Editing a proposal invalidates earlier choices. Accepting edits creates a child
+version and keeps the full proposal. **Versions** also lets you take selected
+changes from an earlier version or restore it as a new child.
+
+A private final read stays with the piece. An operator verdict belongs to
+the verified original in the review ledger. Reopen the original if its flags
+changed. Exporting freezes a clean version of each included piece in outline
+order. A changed chapter or stale outline requires a fresh preview. Export
+leaves the source document and any external publishing destination untouched.
+
+### CLI and API
+
+Run `prose-studio write desk help` for the full command list. Read the current
+generation with `open` after any edit. Save each mutation key until its response
+arrives. Retrying with that key and the identical input recovers the operation.
+
+```sh
+prose-studio write desk list --status review
+prose-studio write desk open --piece "$PIECE"
+prose-studio write desk feedback --piece "$PIECE" --generation "$GEN"  --message "Keep the date and shorten the introduction" --key "$FEEDBACK_KEY"
+prose-studio write desk request --request "$REQUEST" --events
+prose-studio write desk diff --piece "$PIECE" --request "$REQUEST" --generation "$GEN"
+prose-studio write desk diff --piece "$PIECE" --request "$REQUEST" --generation "$GEN" --select "$HUNKS"
+prose-studio write desk accept --request "$REQUEST" --generation "$GEN"  --token "$TOKEN" --select "$HUNKS" --key "$DECISION_KEY"
+```
+
+Use the IDs and token returned by the comparison. Separate selected IDs with
+commas. Omit the selection for all changes only when the base still matches.
+
+Under `/api/v1/studio`, POST with a quoted piece generation in `If-Match`
+and a unique `Idempotency-Key`. A comparison is read-only and needs just
+the generation. A reused key with different input returns 409. On 412,
+read the current copy and compare it again before deciding.
+
+| Path | Body or result |
+| --- | --- |
+| POST `pieces/{id}/requests` | Supply `message`, optional `passage` and `count`. Use `newBrief: true` for newly reviewed inputs, `saveOnly: true` for a note or supply a full `candidate` for a manual proposal. |
+| GET `pieces/{id}/requests` | Feedback summaries, newest first. |
+| GET `requests/{id}` | Status, frozen base, available alternatives, selected changes and any resulting revision. |
+| POST `pieces/{id}/compare` | Supply `requestId`, a one-based `version` and optional `selected` IDs. A `candidate` override recalculates changes. Ranges use UTF-16 offsets in `currentText`. |
+| POST `requests/{id}/decisions` | Use `action` of `select` or `apply` with the comparison token and same inputs. Use `cancel` for waiting work or `discard` for an unused proposal. |
+| POST `pieces/{id}/handback` | Send `{}` to freeze and read the clean revision. |
+| POST `projects/{id}/handback` | Use the project generation and send `pieces` with every uncut ID and generation in order. The server validates the entire outline before saving snapshots. |
+
+## Earlier runs and compatibility commands
 
 Use `prose-studio write history` or `prose-studio write history --summary --json`
-to find a run ID. The desk requests `GET /api/v1/studio/runs?view=summary`
+to find a run ID. The original writing view requests `GET /api/v1/studio/runs?view=summary`
 and loads each full run when opened. Summaries include up to 120 characters
 of the brief. Keep them private. The original `write history --json` and
 unfiltered API return complete records, including drafts and source material.
 Use `prose-studio write status RUN_ID --json` for just one complete record.
 
-## Revise with saved sources
+### Revise a legacy run with saved sources
 
 Open a completed run, choose a version and edit its text. Expand **Revise
 with saved sources** below the editor. Enter a change and choose **Revise
@@ -215,8 +266,7 @@ can also paste the phrase. Choose text that occurs exactly once. Leave list,
 link, citation, table, page and emphasis markers outside the selection.
 
 ```sh
-prose-studio write "Start with Tested" --revision-of RUN_ID --wait \
-  --passage "I was responsible for testing checkout forms."
+prose-studio write "Start with Tested" --revision-of RUN_ID --wait  --passage "I was responsible for testing checkout forms."
 ```
 
 The API accepts the same phrase in `passage`. Prose Studio sends that portion
@@ -393,7 +443,7 @@ and the imported text before sharing.
 
 ```sh
 prose-studio write review RUN_ID --version 2 --wait --json
-prose-studio write review - --situation email < email.txt
+prose-studio write review - --situation email
 ```
 
 Review runs locally by default. The first draft is selected unless you specify a version.
@@ -412,6 +462,8 @@ Short messages are particularly difficult to classify. No score proves authorshi
 
 ## Export and review from the CLI
 
+A dash as input reads the exact text from standard input. Pipe the approved text to the command or paste it and close standard input.
+
 Use an existing writing run or pipe editable UTF-8 text to `write export -`.
 The extension chooses PDF or DOCX. The command defaults to the first draft.
 It refuses existing destinations and checks the exact rendered bytes before
@@ -424,7 +476,7 @@ or `file` when a comparison ran. The snapshot summary omits the posting text.
 
 ```sh
 prose-studio write export RUN_ID --version 2 --wait --out letter.docx
-prose-studio write export - --resume --out resume.pdf --job-file role.txt < resume.md
+prose-studio write export - --resume --out resume.pdf --job-file role.txt
 prose-studio write inspect resume.pdf --job-file role.txt --json
 ```
 
@@ -466,6 +518,8 @@ Creating a style neither trains a model nor changes the configured role.
 
 ## Choose a model or train a voice
 
+For a new set use [Training](training.md). The classic model tools below remain available to inspect prior datasets and jobs.
+
 Gateway roles control selection. The default route is local-first.
 Choose `write.default` for general writing, `write.human` for natural phrasing
 or `write.diverse` to explore alternatives. Older drafts may show
@@ -484,7 +538,7 @@ Cost is in millionths of a US dollar. The ledger remains authoritative for billi
 Run steps report the actual model, provider, token usage and cost when
 returned by the gateway. A selected role does not pin a model binary.
 
-In **Models & corpora**, expand **Build a corpus from my writing**.
+For persistent sample sets use [Training](training.md). In the classic **Models & corpora** tool, expand **Build a corpus from my writing**.
 Combine independent UTF-8 text or Markdown files with reviewed samples.
 
 - Choose **Browse saved drafts** to list recent completed versions. Select one
@@ -514,7 +568,7 @@ directory. Existing text ingest specs must be under that directory.
 
 Select the verified corpus and an installed local base under **Training readiness**.
 **Prepare training job** checks the corpus permission, verifies checkpoint digests,
-generates a held-out rewrite suite, pins the LoRA trainer and creates a Forge job.
+generates a held-out rewrite suite with the `rewrite_v2` screen, pins the LoRA or qualified QLoRA trainer and creates a Forge job. The screen rejects changed menu paths, emphasized labels, links and privacy or consent sentences in addition to changed facts, dates, quantities and inline code. Older pinned suites keep their original `rewrite_v1` grader.
 The job ID fills in automatically. Existing Forge IDs also work. The local model
 catalog requires a reviewed unrestricted acquisition receipt and a causal LM
 configuration under the Forge models directory. Set `MODEL_FORGE_ROOT` for a
@@ -524,9 +578,9 @@ non-default Forge installation.
 split, recipe, epoch count and rank under **Review training plan**. Expand
 **Full plan and SHA-256** to check paths, arguments and the plan fingerprint.
 Changing the job or running another preview clears approval. After review,
-explicitly authorize submission to the host queue. The 45-minute estimate is used for scheduling.
-The held-out grader checks for formulaic language. Review factual fidelity and voice
-against your samples separately. The candidate remains private and the writing role
+explicitly authorize submission to the host queue. Enter the estimated duration. Choose the next available slot or wait for a quiet period. Both use the same capacity checks. In History, read the queue's timing and current reason for waiting before retrying.
+Check the held-out rewrite results for omissions and changed facts. The deterministic screen cannot confirm
+taste or factual accuracy, so review factual fidelity and voice against your samples separately. The candidate remains private and the writing role
 keeps its existing model until a qualified adapter is promoted and served through
 [Model Forge](../../../../resources/model-forge/docs/ADAPTERS.md).
 An invalid ledger record appears under `jobs.invalid_jobs` and remains ineligible for use.
@@ -547,11 +601,11 @@ Paths below are relative to `/api/v1`. Use JSON except for multipart file import
 | POST `formats/import`, `formats/export`, `formats/preview` | Upload file or render text with title, style and format |
 | GET `models/roles`, `models/report` | Role choices, manifest paths and Forge report |
 | POST `models/datasets/{build,inspect,verify,ingest}` | Build from samples or operate on a reviewed corpus |
-| POST `models/jobs/prepare` | Create a pinned local LoRA job from a verified Studio `file` and local `base` ID |
+| POST `models/jobs/prepare` | Create a pinned local LoRA or qualified QLoRA job from a verified Studio `file` and local `base` ID |
 | POST `models/jobs/run`, GET `models/jobs/{id}/events` | Preview or submit a job and follow its events |
 
 For API clients, send `jobId` and `dryRun: true` to `models/jobs/run`.
-After the operator reviews the plan, submit the same job ID with the returned
+After the operator reviews the plan, submit the same job ID with `runEstimate`, explicit `allowReclaim` approval, optional `startNow` for the next available slot, the returned
 `plan_sha256` as `planSha256` and the explicit confirmation
 `I reviewed the plan and authorize training`. A missing digest returns HTTP 400.
 A changed plan returns HTTP 409. Review the new preview before proceeding.

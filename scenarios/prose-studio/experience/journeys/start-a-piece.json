@@ -1,0 +1,39 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "start-a-piece",
+    "title": "Start a manuscript",
+    "purpose": "Turn private notes into a piece that can be reopened by identity.",
+    "prd_refs": [
+      "OT-P0-040"
+    ]
+  },
+  "steps": [
+    {
+      "page": "library",
+      "state": "default",
+      "intent": "Begin a piece from the library.",
+      "via": "new"
+    },
+    {
+      "page": "intake",
+      "state": "default",
+      "intent": "Enter the draft, select its destination and open it.",
+      "via": "body"
+    },
+    {
+      "page": "editor",
+      "state": "open",
+      "intent": "Edit a line and allow the save to finish.",
+      "via": "body"
+    },
+    {
+      "page": "library",
+      "state": "default",
+      "intent": "Reopen the saved item by its title and verify the edited line.",
+      "via": "Library"
+    }
+  ]
+}

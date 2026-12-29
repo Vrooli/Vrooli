@@ -43,6 +43,40 @@ type Collection struct {
 	Mean      float64   `json:"mean,omitempty"`
 }
 
+const activeShowcase = `json_extract(r.payload,'$.request.showcase')=1
+AND NOT EXISTS (SELECT 1 FROM studio_showcase_archive a WHERE a.run=r.id)`
+
+// SetShowcaseArchived changes visibility for exactly the selected examples.
+// Keep the original request, drafts and ratings intact. Clearing the showcase
+// flag would expose examples to the private writing desk on the next projection.
+func (s *Studio) SetShowcaseArchived(ctx context.Context, runIDs []string, archived bool) error {
+	tx, err := s.service.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	change := "DELETE FROM studio_showcase_archive WHERE run=?"
+	if archived {
+		change = "INSERT INTO studio_showcase_archive(run) VALUES (?) ON CONFLICT(run) DO NOTHING"
+	}
+	for _, id := range runIDs {
+		var example bool
+		err = tx.QueryRowContext(ctx, `SELECT EXISTS(
+            SELECT 1 FROM studio_runs WHERE id=? AND json_extract(payload,'$.request.showcase')=1
+        )`, id).Scan(&example)
+		if err != nil {
+			return err
+		}
+		if !example {
+			return errors.New("select only existing showcase runs")
+		}
+		if _, err = tx.ExecContext(ctx, change, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 // Include empty situations so an improvement batch can target coverage gaps.
 // Only export provenance and explicit feedback. Load text on demand.
 func (s *Studio) Showcase(ctx context.Context) ([]*Collection, error) {
@@ -67,7 +101,7 @@ coalesce(json_extract(r.payload,'$.steps'),'[]'),coalesce(d.key+1,0),
 coalesce(v.score,0),coalesce(v.note,'')
 FROM studio_runs r LEFT JOIN json_each(r.payload,'$.drafts') d
 LEFT JOIN studio_ratings v ON v.run=r.id AND v.version=d.key+1
-WHERE json_extract(r.payload,'$.request.showcase')=1
+WHERE `+activeShowcase+`
 ORDER BY r.created DESC,r.id,d.key`)
 	if err != nil {
 		return nil, err
@@ -100,7 +134,7 @@ ORDER BY r.created DESC,r.id,d.key`)
 func (s *Studio) localFeedback(ctx context.Context, situation string) (string, error) {
 	rows, err := s.service.db.QueryContext(ctx, `SELECT v.score,substr(v.note,1,350)
 FROM studio_ratings v JOIN studio_runs r ON v.run=r.id
-WHERE json_extract(r.payload,'$.request.showcase')=1 AND json_extract(r.payload,'$.request.situation')=?
+WHERE `+activeShowcase+` AND json_extract(r.payload,'$.request.situation')=?
 ORDER BY r.created DESC,r.id,v.version LIMIT 6`, situation)
 	if err != nil {
 		return "", err

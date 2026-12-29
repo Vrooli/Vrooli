@@ -1,0 +1,152 @@
+.v5 .docWelcome,
+.v5 .docGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 6%;
+  align-items: center;
+}
+.v5 .docWelcome {
+  background: linear-gradient(120deg, #8475bf14, #d2a36711);
+  padding: 5% 6%;
+}
+.v5 .docWelcome svg {
+  width: 100%;
+  filter: drop-shadow(5px 10px 10px #0a092944);
+}
+.v5 .docWelcome p,
+.v5 .docPreview p {
+  max-width: 48ch;
+  line-height: 1.55;
+}
+.v5 .docWelcome section {
+  min-width: 0;
+}
+.v5 .docWelcome h2 {
+  font-size: clamp(22px, 3vw, 32px);
+}
+.v5 .doc-choice {
+  display: inline-flex;
+  position: relative;
+  cursor: pointer;
+  padding: 10px 18px;
+  min-height: 46px;
+  color: var(--ink);
+}
+.v5 .doc-choice input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+.v5 .doc-choice:focus-within {
+  outline: 3px solid var(--red);
+}
+.v5 .docMessage {
+  color: var(--red);
+  font-size: 15px;
+}
+.v5 .docMessage:empty {
+  display: none;
+}
+.v5 .docGrid {
+  align-items: start;
+}
+.v5 .docOutline {
+  min-width: 0;
+}
+.v5 .docList {
+  max-height: 32vh;
+  overflow: auto;
+  border-block: 1px solid #9996;
+  margin-bottom: 15px;
+}
+.v5 .docList > div {
+  display: flex;
+}
+.v5 .docList button {
+  flex: 1;
+  text-align: left;
+  justify-content: flex-start;
+  word-break: break-word;
+}
+.v5 .docList .chosen {
+  background: var(--soft);
+  color: var(--red);
+}
+.v5 .docList label,
+.v5 .docCheck {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  min-height: 45px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.v5 .docCheck {
+  padding-left: 0;
+}
+.v5 .docOutline input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--red);
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+}
+.v5 .docTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.v5 .docTools button:disabled {
+  opacity: 0.5;
+}
+.v5 .docPreview {
+  padding: 8%;
+  border: 1px solid #b7a27746;
+  border-top: 4px solid #bb875e;
+  background: linear-gradient(170deg, #ede6ff0e, #a09fe410);
+  min-width: 0;
+}
+.v5 .docPreview h2 {
+  margin-top: 18px;
+}
+.v5 .docText {
+  white-space: pre-wrap;
+  line-height: 1.85;
+  font-family: Lit, serif;
+  font-size: 17px;
+  max-height: 48vh;
+  overflow: auto;
+  tab-size: 5;
+}
+.v5 .docPreview p {
+  margin: 18px 0 0;
+}
+@media (max-width: 760px) {
+  .v5 .docGrid,
+  .v5 .docWelcome {
+    display: block;
+  }
+  .v5 .docWelcome svg {
+    height: 124px;
+  }
+  .v5 .docWelcome button,
+  .v5 .doc-choice {
+    justify-content: center;
+    width: 100%;
+  }
+  .v5 .docList {
+    max-height: 24vh;
+  }
+  .v5 .docPreview {
+    margin-top: 24px;
+  }
+  .v5 .docText {
+    font-size: 16px;
+  }
+  .v5 .docWelcome {
+    padding: 4% 6%;
+  }
+}

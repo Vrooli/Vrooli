@@ -1,0 +1,17 @@
+{
+  "namedDraft": true,
+  "id": "novel-chapter",
+  "title": "Novel chapter",
+  "description": "One finished chapter in an ordered manuscript with an established point of view and continuity record.",
+  "instructions": "Write the complete next chapter in scene, honoring the project timeline, point of view, established diction and intended reader. Track where objects and people are, what each person knows and what they can plausibly infer. Use specific behavior, sensory detail and dialogue to change a relationship, decision or cost. Respect intentional ambiguity. Pay off setups at the agreed point and preserve later revelations. Do not recap the outline, repeat the prior ending, explain the theme or append production notes. Deliver the chapter body alone. Never label a partial manuscript a whole novel.",
+  "examples": [
+    "Draft the next scene from the witness viewpoint using the attached timeline. Keep the missing key out of her knowledge.",
+    "Write the final chapter using the supplied scene ledger. Resolve the disputed ownership through a choice rather than an explanation."
+  ],
+  "sources": [
+    "https://aclanthology.org/2023.acl-long.190/"
+  ],
+  "skills": [
+    "prose-studio"
+  ]
+}

@@ -3,6 +3,18 @@
   "version": "1.0.0",
   "storage": {
     "entries": {
+      "retention": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "state",
+        "subpath": "retention",
+        "regenerable": true,
+        "rationale": "The framework records its last retention enforcement decision for this scenario.",
+        "budget": {
+          "max_bytes": "64KiB",
+          "rationale": "The last decision is a small receipt without manuscript data."
+        }
+      },
       "ats-boards": {
         "rung": "owned",
         "kind": "file",
@@ -39,7 +51,7 @@
         }
       }
     },
-    "rationale": "Prose Studio owns its employer board configuration, SQLite data directory, and rendered deliverables. Model Forge owns training corpora and jobs."
+    "rationale": "Prose Studio owns the SQLite library, editable writing sets, permissions and rendered deliverables. Model Forge owns verified dataset snapshots, model artifacts and execution ledgers."
   },
   "service": {
     "parent": "vrooli",
@@ -151,7 +163,15 @@
     }
   },
   "dependencies": {
-    "resources": {},
+    "resources": {
+      "model-forge": {
+        "degraded_behavior": "Corpus editing and local writing remain available. Install Model Forge before building or starting training.",
+        "description": "Build verified private training datasets and prepare, run and evaluate local writing adapters.",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore"
+      }
+    },
     "scenarios": {
       "ai-gateway": {
         "type": "scenario",
@@ -161,6 +181,14 @@
         "description": "The only inference path. Every candidate is produced through typed inference on the write.default (quality lane) and write.diverse (candidate-set lane) roles. This scenario names no model, holds no vendor credential, and speaks no vendor protocol, which is also what makes its metering Class A without implementing metering here.",
         "degraded_behavior": "Generation refuses with a named error identifying the role. Styles, profiles, declarations, sessions, and every committed document stay fully readable. No direct-to-vendor fallback is ever attempted, and a partial candidate set is never presented as complete.",
         "supervision_precedence": "required"
+      },
+      "prompt-manager": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "description": "Read the writing skills selected for a situation through the Skills service.",
+        "degraded_behavior": "Use available bundled guidance during an outage. Requests for unavailable skills report a guidance error."
       },
       "search-hub": {
         "type": "scenario",
@@ -180,11 +208,11 @@
       },
       "content-desk": {
         "type": "scenario",
-        "enabled": false,
+        "enabled": true,
         "required": false,
         "startup_policy": "ignore",
-        "description": "First intended declaring consumer, listed for documentation rather than for calling. The dependency direction is inverted: content-desk calls this scenario and declares its own profiles under its own .vrooli/prose-studio/ folder. This scenario hardcodes nothing about it.",
-        "degraded_behavior": "Not applicable; this scenario never calls content-desk."
+        "description": "Read a selected draft and return explicitly confirmed edits through revision-checked Content Desk operations.",
+        "degraded_behavior": "Save or download an independent copy while Content Desk is unavailable."
       },
       "personal-planner": {
         "degraded_behavior": "Draft review remains available manually",
@@ -203,6 +231,104 @@
         "required": false,
         "runtime_only": true,
         "runtime_only_rationale": "Runtime HTTP requests only",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "compute-manager": {
+        "degraded_behavior": "The affected service is unavailable in Settings. Local writing remains available.",
+        "description": "Inspect computers, plan capacity and read rental receipts.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings uses service discovery, HTTP or shared Connect contracts only.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "system-monitor": {
+        "degraded_behavior": "The affected service is unavailable in Settings. Local writing remains available.",
+        "description": "Read scheduled tasks and inspect capacity needs for plans.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings uses service discovery, HTTP or shared Connect contracts only.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "vrooli-bridge": {
+        "degraded_behavior": "The affected service is unavailable in Settings. Local writing remains available.",
+        "description": "List pairings and relay separately authorized computer pairing requests.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings uses service discovery, HTTP or shared Connect contracts only.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "vrooli-onboarding": {
+        "degraded_behavior": "The affected service is unavailable in Settings. Local writing remains available.",
+        "description": "Open the shared customer account and sign-in screen.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings uses service discovery, HTTP or shared Connect contracts only.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "landing-page-business-suite": {
+        "degraded_behavior": "The affected service is unavailable in Settings. Local writing remains available.",
+        "description": "Display linked business accounts, usage and the signed Compute Manager plan allowance.",
+        "uses": [
+          {
+            "id": "account-view",
+            "name": "Customer account view",
+            "description": "Read customer account information through the shared account viewer. Compute Manager owns admission and charges.",
+            "group": "account"
+          }
+        ],
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings uses service discovery, HTTP or shared Connect contracts only.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "device-control": {
+        "degraded_behavior": "The affected service is unavailable in Settings. Local writing remains available.",
+        "description": "Check browser service availability before sample collection.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings uses service discovery, HTTP or shared Connect contracts only.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "secrets-manager": {
+        "degraded_behavior": "The affected service is unavailable in Settings. Local writing remains available.",
+        "description": "Check vault availability and link to connection management.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings uses service discovery, HTTP or shared Connect contracts only.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "web-search": {
+        "degraded_behavior": "The affected service is unavailable in Settings. Local writing remains available.",
+        "description": "Check search availability before public research.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings uses service discovery, HTTP or shared Connect contracts only.",
+        "startup_policy": "ignore",
+        "type": "scenario"
+      },
+      "document-manager": {
+        "degraded_behavior": "The affected service is unavailable in Settings. Local writing remains available.",
+        "description": "Check document service availability and open its management screen.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Settings uses service discovery, HTTP or shared Connect contracts only.",
         "startup_policy": "ignore",
         "type": "scenario"
       }

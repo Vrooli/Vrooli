@@ -1,0 +1,260 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "library",
+    "title": "Your library",
+    "purpose": "Resume a piece, inspect work awaiting review or locate a passage across drafts and saved versions.",
+    "prd_refs": [
+      "OT-P0-040",
+      "OT-P0-041"
+    ],
+    "routes": [
+      "/"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Find the next piece that needs attention."
+    },
+    {
+      "statement": "Distinguish the current text from an older match."
+    },
+    {
+      "statement": "Keep a clear way to start writing on an empty shelf."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "The current shelf shows projects and pieces for the chosen scope."
+    },
+    {
+      "id": "empty",
+      "description": "An empty or filtered shelf explains what is missing and keeps creation available."
+    },
+    {
+      "id": "loading",
+      "description": "The shelf reports that it is opening the library."
+    },
+    {
+      "id": "search",
+      "description": "Search titles, passages and notes.",
+      "setup": {
+        "route": "/",
+        "query": {
+          "search": "1"
+        }
+      }
+    },
+    {
+      "id": "history",
+      "description": "Include saved versions when searching.",
+      "setup": {
+        "route": "/",
+        "query": {
+          "search": "history"
+        }
+      }
+    },
+    {
+      "id": "review",
+      "description": "Show work that needs review.",
+      "setup": {
+        "route": "/",
+        "query": {
+          "status": "review"
+        }
+      }
+    },
+    {
+      "id": "request-error",
+      "description": "A failed shelf request offers another attempt."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The library heading identifies the current shelf."
+    },
+    {
+      "id": "new",
+      "role": "link",
+      "description": "Start a piece from the global header."
+    },
+    {
+      "id": "search",
+      "role": "link",
+      "description": "Open the passage finder from the header."
+    },
+    {
+      "id": "lookup",
+      "role": "heading",
+      "description": "The search view identifies the selected history scope."
+    },
+    {
+      "id": "status",
+      "role": "combobox",
+      "description": "Choose a writing status to narrow the shelf."
+    },
+    {
+      "id": "navigation",
+      "role": "navigation",
+      "description": "Navigate between Library, Training and Settings."
+    },
+    {
+      "id": "menu",
+      "role": "button",
+      "description": "Open navigation from the compact menu."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "testid": "studio-library"
+      },
+      "new": {
+        "testid": "studio-new"
+      },
+      "search": {
+        "testid": "studio-search"
+      },
+      "lookup": {
+        "testid": "studio-lookup"
+      },
+      "status": {
+        "testid": "library-status"
+      },
+      "navigation": {
+        "testid": "studio-navigation"
+      },
+      "menu": {
+        "testid": "studio-menu"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-title",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "The library heading identifies the current shelf.",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default",
+        "review"
+      ]
+    },
+    {
+      "id": "show-empty-title",
+      "type": "element-present",
+      "tier": "manual",
+      "statement": "The library heading identifies an empty shelf.",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "empty"
+      ],
+      "rationale": "Requires an empty shelf; exercised by scripts/check_experience.py::verify_empty_library in a disposable browser."
+    },
+    {
+      "id": "show-new",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Start a piece from the global header.",
+      "elements": [
+        "new"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "show-empty-new",
+      "type": "element-present",
+      "tier": "manual",
+      "statement": "Start a piece from an empty shelf.",
+      "elements": [
+        "new"
+      ],
+      "states": [
+        "empty"
+      ],
+      "rationale": "Requires an empty shelf; exercised by scripts/check_experience.py::verify_empty_library in a disposable browser."
+    },
+    {
+      "id": "show-search",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Open the passage finder from the header.",
+      "elements": [
+        "search"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "show-lookup",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "The search view identifies the selected history scope.",
+      "elements": [
+        "lookup"
+      ],
+      "states": [
+        "search",
+        "history"
+      ]
+    },
+    {
+      "id": "show-status",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Choose a writing status to narrow the shelf.",
+      "elements": [
+        "status"
+      ],
+      "states": [
+        "default"
+      ]
+    },
+    {
+      "id": "show-navigation",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Navigate between Library, Training and Settings.",
+      "elements": [
+        "navigation"
+      ],
+      "states": [
+        "default"
+      ],
+      "viewports": [
+        "desktop",
+        "wide"
+      ]
+    },
+    {
+      "id": "show-menu",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Open navigation from the compact menu.",
+      "elements": [
+        "menu"
+      ],
+      "states": [
+        "default"
+      ],
+      "viewports": [
+        "mobile"
+      ],
+      "rationale": "Compact navigation is captured at the supported mobile viewport; scripts/check_experience.py::verify_compact_views also exercises the 834px tablet width."
+    }
+  ]
+}

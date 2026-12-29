@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Submit fictional local writing examples. Emit a durable run ID after each acceptance."""
+"""Plan source-backed writing comparisons. Use --submit to queue two local drafts per brief."""
 import argparse
 import json
 import subprocess
@@ -8,12 +8,12 @@ from pathlib import Path
 
 def plan(rows, situations):
     if not isinstance(rows, list) or not rows:
-        raise ValueError("expected a nonempty JSON array of fictional briefs")
+        raise ValueError("expected a nonempty JSON array of writing briefs")
     for i, row in enumerate(rows, 1):
-        if (not isinstance(row, dict) or set(row) != {"situation", "message"}
+        if (not isinstance(row, dict) or set(row) - {"context"} != {"situation", "message"}
                 or not all(isinstance(v, str) and v.strip() for v in row.values())
                 or row["situation"] not in situations):
-            raise ValueError(f"item {i} requires a known situation and a message only")
+            raise ValueError(f"item {i} requires a known situation and message, with optional text context")
     return [dict(row, localOnly=True, showcase=True, count=2) for row in rows]
 
 

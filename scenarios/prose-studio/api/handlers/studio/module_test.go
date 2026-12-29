@@ -26,7 +26,9 @@ func TestMountedWorkspace(t *testing.T) {
 	call := func(method, path, payload string, code int) string {
 		t.Helper()
 		w := httptest.NewRecorder()
-		router.ServeHTTP(w, httptest.NewRequest(method, "/api/v1/"+path, strings.NewReader(payload)))
+		req := httptest.NewRequest(method, "http://localhost/api/v1/"+path, strings.NewReader(payload))
+		req.RemoteAddr = "127.0.0.1:54321"
+		router.ServeHTTP(w, req)
 		require.Equal(t, code, w.Code, w.Body.String())
 		return w.Body.String()
 	}

@@ -115,3 +115,28 @@ func TestSearchTagsBoundsAndDeduplicatesTags(t *testing.T) {
 	require.Equal(t, "dev,go,remote,design,product,manager,engineer,operations", searchTags("dev dev go remote design product manager engineer operations"))
 	require.Empty(t, searchTags("a & b"))
 }
+
+func TestWritingMaterialUsesOnlySelectedFactsAndKeepsOpeningIdentity(t *testing.T) {
+	ctx := t.Context()
+	s := newService(t)
+	opening, err := s.CreateOpening(ctx, Opening{Company: "Press", Title: "Editor"})
+	require.NoError(t, err)
+	patched, err := s.UpdateOpening(ctx, opening.ID, map[string]any{"id": "other", "company": 1, "location": "Bath"})
+	require.NoError(t, err)
+	require.Equal(t, opening.ID, patched.ID)
+	require.Equal(t, "Press", patched.Company)
+	require.Equal(t, "Bath", patched.Location)
+
+	first, err := s.CreateFact(ctx, Fact{Label: "Reference", Content: "Edited a newsletter"})
+	require.NoError(t, err)
+	second, err := s.CreateFact(ctx, Fact{Label: "References", Content: "Edited three books"})
+	require.NoError(t, err)
+	_, err = WritingSelection(ctx, s.db, opening.ID, []string{second.ID, second.ID})
+	require.ErrorContains(t, err, "distinct")
+	selected, err := WritingSelection(ctx, s.db, opening.ID, []string{second.ID})
+	require.NoError(t, err)
+	require.Equal(t, patched, *selected.Opening)
+	require.Len(t, selected.Facts, 1)
+	require.Equal(t, second.ID, selected.Facts[0].ID)
+	require.NotEqual(t, first.ID, selected.Facts[0].ID)
+}

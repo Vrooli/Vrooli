@@ -62,6 +62,7 @@ export type ReviewDetail = ReviewItem & {
   copy: string;
   copy_path: string;
   sha256?: string | null;
+  review_binding?: string;
   manifest_sha256?: string | null;
   parts: ReviewPart[];
   flags: ReviewEvent[];
@@ -76,6 +77,7 @@ export type VerdictInput = {
   deliverable_id: string;
   version: string;
   sha256: string;
+  review_binding?: string;
   decision: "approve" | "revise" | "rate_only" | "feedback_only";
   source: "hub" | "operator-chat" | "operator-file";
   ref: string;
@@ -90,6 +92,8 @@ export type VerdictInput = {
 
 /** A related-work flag: a finding on one version also concerns the named drafts' aspect. */
 export type FlagInput = {
+  sourceVersion?: string;
+  targetVersions?: Record<string, string>;
   aspect: string;
   targets: string[];
   severity?: "low" | "medium" | "high";
@@ -103,8 +107,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const reviewApi = {
+  piece: (id: string, version?: string) =>
+    request<{ pieceId: string; version: string; sha256: string; changed: boolean }>(
+      `/api/v1/review/items/${encodeURIComponent(id)}/piece${version ? "?version=" + encodeURIComponent(version) : ""}`,
+      { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+    ),
   list: () => request<ReviewList>("/api/v1/review/items"),
-  show: (id: string) => request<ReviewDetail>(`/api/v1/review/items/${encodeURIComponent(id)}`),
+  show: (id: string, version?: string) => request<ReviewDetail>(`/api/v1/review/items/${encodeURIComponent(id)}${version ? "?version=" + encodeURIComponent(version) : ""}`),
   owners: () => request<ReviewOwner[]>("/api/v1/review/owners"),
   verdict: (id: string, body: VerdictInput) =>
     request<{ deliverable_id: string; version: string; decision: string }>(`/api/v1/review/items/${encodeURIComponent(id)}/verdict`, {

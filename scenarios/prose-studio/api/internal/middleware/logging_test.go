@@ -72,7 +72,7 @@ func TestLoggingMiddlewareDoesNotLogPostBody(t *testing.T) {
 		_, _ = io.Copy(io.Discard, r.Body)
 		w.WriteHeader(http.StatusOK)
 	}))
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/prose/generate", strings.NewReader(marker))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/prose/generate?q="+marker, strings.NewReader(marker))
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)

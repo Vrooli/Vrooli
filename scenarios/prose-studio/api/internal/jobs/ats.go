@@ -47,17 +47,9 @@ func ATSProviders(raw string, doer httpc.Doer) ([]DiscoveryProvider, error) {
 			return nil, fmt.Errorf("each configured ATS board needs a unique, valid token and company name")
 		}
 		seen[key] = true
-		token := url.PathEscape(board.Board)
-		var endpoint string
-		switch board.Provider {
-		case "ashby":
-			endpoint = "https://api.ashbyhq.com/posting-api/job-board/" + token
-		case "greenhouse":
-			endpoint = "https://boards-api.greenhouse.io/v1/boards/" + token + "/jobs"
-		case "lever":
-			endpoint = "https://api.lever.co/v0/postings/" + token + "?mode=json"
-		default:
-			return nil, fmt.Errorf("unsupported ATS provider %q", board.Provider)
+		endpoint, err := board.endpoint()
+		if err != nil {
+			return nil, err
 		}
 		providers = append(providers, &atsProvider{board: board, endpoint: endpoint, doer: doer})
 	}
@@ -68,62 +60,17 @@ func (p *atsProvider) Name() string { return p.board.Company + " (" + p.board.Pr
 
 func (p *atsProvider) Search(ctx context.Context, query string) ([]Opening, error) {
 	var items []Opening
+	var err error
 	switch p.board.Provider {
 	case "ashby":
-		var feed struct {
-			Jobs []struct {
-				Title            string `json:"title"`
-				Location         string `json:"location"`
-				JobURL           string `json:"jobUrl"`
-				ApplyURL         string `json:"applyUrl"`
-				DescriptionPlain string `json:"descriptionPlain"`
-				IsListed         bool   `json:"isListed"`
-			} `json:"jobs"`
-		}
-		if err := readJobFeed(ctx, p.doer, p.Name(), p.endpoint, &feed); err != nil {
-			return nil, err
-		}
-		for _, job := range feed.Jobs {
-			if job.IsListed && publicHTTPS(job.ApplyURL) {
-				items = append(items, p.opening(path.Base(job.JobURL), job.Title, job.Location, job.JobURL, job.DescriptionPlain))
-			}
-		}
+		items, err = p.ashby(ctx)
 	case "greenhouse":
-		var feed struct {
-			Jobs []struct {
-				ID       int64  `json:"id"`
-				Title    string `json:"title"`
-				Location struct {
-					Name string `json:"name"`
-				} `json:"location"`
-				URL string `json:"absolute_url"`
-			} `json:"jobs"`
-		}
-		if err := readJobFeed(ctx, p.doer, p.Name(), p.endpoint, &feed); err != nil {
-			return nil, err
-		}
-		for _, job := range feed.Jobs {
-			items = append(items, p.opening(strconv.FormatInt(job.ID, 10), job.Title, job.Location.Name, job.URL, ""))
-		}
+		items, err = p.greenhouse(ctx)
 	case "lever":
-		var feed []struct {
-			ID         string `json:"id"`
-			Title      string `json:"text"`
-			Categories struct {
-				Location string `json:"location"`
-			} `json:"categories"`
-			JobURL   string `json:"hostedUrl"`
-			ApplyURL string `json:"applyUrl"`
-			Details  string `json:"descriptionPlain"`
-		}
-		if err := readJobFeed(ctx, p.doer, p.Name(), p.endpoint, &feed); err != nil {
-			return nil, err
-		}
-		for _, job := range feed {
-			if publicHTTPS(job.ApplyURL) {
-				items = append(items, p.opening(job.ID, job.Title, job.Categories.Location, job.JobURL, job.Details))
-			}
-		}
+		items, err = p.lever(ctx)
+	}
+	if err != nil {
+		return nil, err
 	}
 	terms := strings.Fields(strings.ToLower(query))
 	matches := make([]Opening, 0)
@@ -154,4 +101,90 @@ func matchesTerms(item Opening, terms []string) bool {
 		}
 	}
 	return true
+}
+
+func (board atsBoard) endpoint() (string, error) {
+	token := url.PathEscape(board.Board)
+	var endpoint string
+	switch board.Provider {
+	case "ashby":
+		endpoint = "https://api.ashbyhq.com/posting-api/job-board/" + token
+	case "greenhouse":
+		endpoint = "https://boards-api.greenhouse.io/v1/boards/" + token + "/jobs"
+	case "lever":
+		endpoint = "https://api.lever.co/v0/postings/" + token + "?mode=json"
+	default:
+		return "", fmt.Errorf("unsupported ATS provider %q", board.Provider)
+	}
+	return endpoint, nil
+}
+
+func (p *atsProvider) ashby(ctx context.Context) ([]Opening, error) {
+	var items []Opening
+
+	var feed struct {
+		Jobs []struct {
+			Title            string `json:"title"`
+			Location         string `json:"location"`
+			JobURL           string `json:"jobUrl"`
+			ApplyURL         string `json:"applyUrl"`
+			DescriptionPlain string `json:"descriptionPlain"`
+			IsListed         bool   `json:"isListed"`
+		} `json:"jobs"`
+	}
+	if err := readJobFeed(ctx, p.doer, p.Name(), p.endpoint, &feed); err != nil {
+		return nil, err
+	}
+	for _, job := range feed.Jobs {
+		if job.IsListed && publicHTTPS(job.ApplyURL) {
+			items = append(items, p.opening(path.Base(job.JobURL), job.Title, job.Location, job.JobURL, job.DescriptionPlain))
+		}
+	}
+	return items, nil
+}
+
+func (p *atsProvider) greenhouse(ctx context.Context) ([]Opening, error) {
+	var items []Opening
+
+	var feed struct {
+		Jobs []struct {
+			ID       int64  `json:"id"`
+			Title    string `json:"title"`
+			Location struct {
+				Name string `json:"name"`
+			} `json:"location"`
+			URL string `json:"absolute_url"`
+		} `json:"jobs"`
+	}
+	if err := readJobFeed(ctx, p.doer, p.Name(), p.endpoint, &feed); err != nil {
+		return nil, err
+	}
+	for _, job := range feed.Jobs {
+		items = append(items, p.opening(strconv.FormatInt(job.ID, 10), job.Title, job.Location.Name, job.URL, ""))
+	}
+	return items, nil
+}
+
+func (p *atsProvider) lever(ctx context.Context) ([]Opening, error) {
+	var items []Opening
+
+	var feed []struct {
+		ID         string `json:"id"`
+		Title      string `json:"text"`
+		Categories struct {
+			Location string `json:"location"`
+		} `json:"categories"`
+		JobURL   string `json:"hostedUrl"`
+		ApplyURL string `json:"applyUrl"`
+		Details  string `json:"descriptionPlain"`
+	}
+	if err := readJobFeed(ctx, p.doer, p.Name(), p.endpoint, &feed); err != nil {
+		return nil, err
+	}
+	for _, job := range feed {
+		if publicHTTPS(job.ApplyURL) {
+			items = append(items, p.opening(job.ID, job.Title, job.Categories.Location, job.JobURL, job.Details))
+		}
+	}
+	return items, nil
 }

@@ -30,6 +30,8 @@ export function TrainingJob({
   const [jobId, setJobId] = useState("");
   const [previewed, setPreviewed] = useState<Preview>();
   const [trainingReviewed, setTrainingReviewed] = useState(false);
+  const [estimate, setEstimate] = useState("");
+  const [reclaim,setReclaim] = useState(false);
   const [tracking, setTracking] = useState(false);
   const [jobEvents, setJobEvents] = useState<string[]>([]);
   useEffect(() => {
@@ -47,6 +49,7 @@ export function TrainingJob({
 
   function selectJob(id: string) {
     setTracking(false);
+    setEstimate("");setReclaim(false);
     setPreviewed(undefined);
     setTrainingReviewed(false);
     setJobId(id);
@@ -76,6 +79,8 @@ export function TrainingJob({
           body: JSON.stringify({
             jobId,
             dryRun,
+            runEstimate:dryRun ? undefined : estimate+"m",
+            allowReclaim:dryRun ? undefined : reclaim,
             planSha256: dryRun ? undefined : previewed?.plan_sha256,
             confirmation: dryRun
               ? ""
@@ -139,7 +144,16 @@ export function TrainingJob({
           {t(strings.workspace.previewPlan)}{" "}
         </button>
       </div>
-      {previewed && <PlanReview plan={previewed} />}
+      {previewed && <>
+ <PlanReview plan={previewed} />
+ <label className="mt-3 block text-sm">{t(strings.studioTraining.estimatedDurationInMinutes)}
+ <input required min="1" max="10080" type="number" className="ml-2 rounded border p-2" value={estimate} onChange={e=>{setEstimate(e.target.value);setTrainingReviewed(false)}}/>
+ </label>
+ <label className="mt-3 flex gap-2 text-sm">
+ <input type="checkbox" checked={reclaim} onChange={e=>{setReclaim(e.target.checked);setTrainingReviewed(false)}}/>
+ {t(strings.studioTraining.allowIdleServersToStepDownSoTheJobCanUseThisMachi)}
+ </label>
+ </>}
       <label className="mt-3 flex items-start gap-2 text-sm">
         <input
           className="mt-1"
@@ -155,7 +169,7 @@ export function TrainingJob({
       <button
         type="button"
         disabled={
-          busy || !jobId || !trainingReviewed || previewed?.job_id !== jobId
+          busy || !jobId || !reclaim || !Number.isInteger(Number(estimate)) || Number(estimate)<1 || Number(estimate)>10080 || !trainingReviewed || previewed?.job_id !== jobId
         }
         onClick={() => void training(false)}
         className="mt-3 rounded-lg bg-amber-700 px-3 py-2 text-sm text-white disabled:opacity-50"

@@ -1,52 +1,29 @@
-# Go To Market — Prose Studio
+# Who to test Prose Studio with
 
-This document records launch strategy, positioning, channels, and
-validation experiments for the scenario.
+## What would bring writers back?
 
-
-Use this document to answer:
-
-- Who should hear about this scenario?
-- Which channels can reach them?
-- What claim or offer will be tested?
-- What evidence changes the product or monetization plan?
+The first external question is whether people who publish regularly return for their next issue. This is a research plan. No customer results or launch commitments are implied.
 
 ## Audience And Positioning
 
-- Audience: define during PRD and monetization review.
-- Positioning: define after the first real domain proves value.
-- Main claim: deferred.
-- Proof needed: deferred.
+Start with writers who already publish a recurring newsletter or column and keep their own drafts. Ask how they handled a recent revision that sounded unlike them. A concrete test is whether they can change the opening without losing a phrase they meant to keep.
 
 ## Channels
 
-| Channel | Hypothesis | Assets Needed | Validation Signal |
-|---|---|---|---|
-| None yet. | Generated scaffold. | n/a | Add when the scenario has a market-facing use case. |
+Begin with internal authors preparing real recurring pieces. If outreach is approved, invite independent newsletter writers through existing relationships. Request only material the writer controls. Offer a private exercise using an invented draft.
 
 ## Launch Motion
 
-1. Complete scaffold orientation.
-2. Implement one real domain and remove template reference domains.
-3. Validate PRD requirements and scenario tests.
-4. Decide whether this is internal capability, direct product, bundle
-   component, or service accelerator.
-5. Add channel-specific assets only after the role is clear.
+Show a revision from start to finish. Bring in the draft, ask for a change, keep one sentence from the original and export the result. Come back for the next issue before introducing Training. Keep invitations, publication and any paid offer under separate authority.
 
 ## Messaging
 
-| Message | Audience | Evidence | Status |
-|---|---|---|---|
-| None yet. | n/a | n/a | deferred |
+“Keep the line you like. Compare the rest.” Demonstrate that choice in [the editor](../guides/studio-v5.md). Describe the inference route shown to the writer. Avoid promising universal offline operation or a guaranteed voice match.
 
 ## Validation Experiments
 
-| Experiment | Channel | Threshold | Decision |
-|---|---|---|---|
-| None yet. | n/a | n/a | Add after monetization hypothesis exists. |
+Record how the writer handled the previous issue, how many edits they kept and whether they returned unprompted. Ask what they would give up to pay for the service. If returning authors want a more consistent voice, compare references with a candidate on unseen prompts. Stop pitching training if authors find simple references equally useful.
 
 ## Cross-References
 
-- [`MONETIZATION.md`](MONETIZATION.md) — packaging and pricing hypothesis
-- [`../../PRD.md`](../../PRD.md) — product outcomes
-- [`../operations/OBSERVABILITY.md`](../operations/OBSERVABILITY.md) — validation signals and telemetry
+See [commercial assumptions](MONETIZATION.md) and [private training](../guides/training.md).

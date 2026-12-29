@@ -23,26 +23,31 @@ type readingDifference struct {
 	Reader string `json:"reader"`
 	Layout string `json:"layout"`
 }
+
 type openingSummary struct {
 	ID      string `json:"id"`
 	Title   string `json:"title"`
 	Company string `json:"company"`
 }
+
 type savedOpening struct {
 	openingSummary
 	Description string
 }
+
 type draftVersion struct {
 	text    string
 	profile string
 	opening *savedOpening
 }
+
 type draftComparison struct {
 	Matches  bool   `json:"matches"`
 	Position int    `json:"position,omitempty"`
 	Draft    string `json:"draft,omitempty"`
 	Reader   string `json:"reader,omitempty"`
 }
+
 type documentReport struct {
 	Comparison *draftComparison   `json:"draftComparison,omitempty"`
 	Opening    *openingSummary    `json:"opening,omitempty"`
@@ -60,135 +65,168 @@ type documentReport struct {
 	Match      json.RawMessage    `json:"match,omitempty"`
 }
 
+type documentOptions struct {
+	verb, input, out, format, jobFile, job, text string
+	resume, wait                                 bool
+	version                                      int
+	timeout                                      time.Duration
+	machine                                      *bool
+	report                                       documentReport
+}
+
 func documentCommand(core *cliapp.ScenarioApp, verb string, args []string) error {
-	fs := flag.NewFlagSet(verb, flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	machine := cliutil.JSONFlag(fs)
-	resume := fs.Bool("resume", false, "use résumé layout and inspect extracted fields")
-	jobFile := fs.String("job-file", "", "compare with a UTF-8 job posting")
-	var out string
-	version := 1
-	var wait bool
-	var timeout time.Duration
+	o := documentOptions{verb: verb}
+	if err := o.parse(args); err != nil {
+		return err
+	}
+	if err := o.readJob(); err != nil {
+		return err
+	}
+	data, err := o.document(core)
+	if err != nil {
+		return err
+	}
+	if !isDocument(data, o.format) {
+		return fmt.Errorf("expected a valid %s document", o.format)
+	}
+	o.report.File = o.out
+	o.report.SHA256 = fmt.Sprintf("%x", sha256.Sum256(data))
+	o.report.Bytes = len(data)
+	// Check the exact bytes before publishing the file. Never repeat the
+	// conversion or substitute editor text for an unsuccessful extraction.
+	if err := o.report.inspect(core, data, o.format, o.resume, o.job, o.text); err != nil {
+		return err
+	}
 	if verb == "export" {
-		fs.BoolVar(&wait, "wait", false, "wait for the writing run without submitting it again")
-		fs.DurationVar(&timeout, "timeout", 65*time.Minute, "maximum wait for a queued run")
-		fs.StringVar(&out, "out", "", "new .pdf or .docx file")
-		fs.IntVar(&version, "version", 1, "draft number, starting at 1")
+		if err := saveNewDocument(o.out, data); err != nil {
+			return err
+		}
+	}
+	if *o.machine {
+		return cliapp.PrintJSON(os.Stdout, o.report)
+	}
+	return o.report.print(os.Stdout)
+}
+
+func (o *documentOptions) parse(args []string) error {
+	fs := flag.NewFlagSet(o.verb, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	o.machine = cliutil.JSONFlag(fs)
+	fs.BoolVar(&o.resume, "resume", false, "use résumé layout and inspect extracted fields")
+	fs.StringVar(&o.jobFile, "job-file", "", "compare with a UTF-8 job posting")
+	if o.verb == "export" {
+		fs.BoolVar(&o.wait, "wait", false, "wait for the writing run without submitting it again")
+		fs.DurationVar(&o.timeout, "timeout", 65*time.Minute, "maximum wait for a queued run")
+		fs.StringVar(&o.out, "out", "", "new .pdf or .docx file")
+		fs.IntVar(&o.version, "version", 1, "draft number, starting at 1")
 	}
 	if err := cliutil.ParseInterspersed(fs, args); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 {
-		return fmt.Errorf("write %s requires one %s", verb, map[string]string{"inspect": "file", "export": "run ID or - for standard input"}[verb])
+		return fmt.Errorf("write %s requires one %s", o.verb, map[string]string{"inspect": "file", "export": "run ID or - for standard input"}[o.verb])
 	}
-	input := fs.Arg(0)
-	if verb == "inspect" {
-		out = input
+
+	o.input = fs.Arg(0)
+	if o.verb == "inspect" {
+		o.out = o.input
 	}
-	format := strings.ToLower(filepath.Ext(out))
-	if format != ".pdf" && format != ".docx" {
+	o.format = strings.ToLower(filepath.Ext(o.out))
+	if o.format != ".pdf" && o.format != ".docx" {
 		return errors.New("choose a .pdf or .docx file")
 	}
-	if verb == "export" {
-		if wait && (input == "-" || timeout <= 0) {
-			return errors.New("--wait requires a run ID and a positive timeout")
-		}
-		if !wait {
-			if timeout != 65*time.Minute {
-				return errors.New("use --timeout with --wait")
-			}
-			timeout = 0
-		}
-		if version < 1 || version > 2 || input == "-" && version != 1 {
-			return errors.New("choose an available draft number (1 or 2)")
-		}
-		if _, err := os.Lstat(out); err == nil {
-			return fmt.Errorf("file already exists: %s", out)
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
+	if o.verb == "export" {
+		return o.validateExport()
 	}
-	var job string
-	if *jobFile != "" {
-		data, err := readDocumentFile(*jobFile, 512<<10)
-		if err != nil {
-			return err
-		}
-		job = strings.TrimSpace(string(data))
-		if !validText(job) {
-			return errors.New("use a non-empty UTF-8 job posting")
-		}
-		*resume = true
+	return nil
+}
+
+func (o *documentOptions) validateExport() error {
+	if o.wait && (o.input == "-" || o.timeout <= 0) {
+		return errors.New("--wait requires a run ID and a positive timeout")
 	}
-	report := documentReport{File: out}
-	if job != "" {
-		report.JobSource = "file"
+	if !o.wait {
+		if o.timeout != 65*time.Minute {
+			return errors.New("use --timeout with --wait")
+		}
+		o.timeout = 0
 	}
-	var text string
-	var data []byte
-	var err error
-	if verb == "inspect" {
-		data, err = readDocumentFile(input, 20<<20)
-	} else {
-		if input == "-" {
-			raw, e := readBounded(os.Stdin, 1<<20)
-			if e != nil {
-				return e
-			}
-			text = string(raw)
-		} else {
-			draft, err := readVersion(core, input, version, timeout)
-			if err != nil {
-				return err
-			}
-			text = draft.text
-			report.RunID = input
-			report.Version = version
-			*resume = *resume || draft.profile == "resume"
-			if *resume && job == "" && draft.opening != nil && validText(draft.opening.Description) {
-				job = strings.TrimSpace(draft.opening.Description)
-				report.Opening = &draft.opening.openingSummary
-				report.JobSource = "snapshot"
-			}
-		}
-		if !validText(text) {
-			return errors.New("a non-empty UTF-8 draft is required")
-		}
-		style := "general"
-		if *resume {
-			style = "resume"
-		}
-		request := map[string]string{"format": format[1:], "text": text, "style": style, "title": strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))}
-		data, err = core.APIClient.WithTimeout(60*time.Second).Request("POST", core.APIPath("/formats/export"), nil, request)
+	if o.version < 1 || o.version > 2 || o.input == "-" && o.version != 1 {
+		return errors.New("choose an available draft number (1 or 2)")
 	}
+	return checkNewFile(o.out)
+}
+
+func checkNewFile(out string) error {
+	if _, err := os.Lstat(out); err == nil {
+		return fmt.Errorf("file already exists: %s", out)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+func (o *documentOptions) readJob() error {
+	if o.jobFile == "" {
+		return nil
+	}
+	data, err := readDocumentFile(o.jobFile, 512<<10)
 	if err != nil {
 		return err
 	}
-	if !isDocument(data, format) {
-		return fmt.Errorf("expected a valid %s document", format)
+	o.job = strings.TrimSpace(string(data))
+	if !validText(o.job) {
+		return errors.New("use a non-empty UTF-8 job posting")
 	}
-	report.SHA256 = fmt.Sprintf("%x", sha256.Sum256(data))
-	report.Bytes = len(data)
-	// Check the exact bytes before publishing the file. Do not repeat the
-	// conversion or report editor text in place of a failed extraction.
-	if err := report.inspect(core, data, format, *resume, job, text); err != nil {
+	o.resume = true
+	o.report.JobSource = "file"
+	return nil
+}
+
+func (o *documentOptions) document(core *cliapp.ScenarioApp) ([]byte, error) {
+	if o.verb == "inspect" {
+		return readDocumentFile(o.input, 20<<20)
+	}
+	if err := o.loadDraft(core); err != nil {
+		return nil, err
+	}
+	if !validText(o.text) {
+		return nil, errors.New("a non-empty UTF-8 draft is required")
+	}
+	style := "general"
+	if o.resume {
+		style = "resume"
+	}
+	request := map[string]string{"format": o.format[1:], "text": o.text, "style": style, "title": strings.TrimSuffix(filepath.Base(o.out), filepath.Ext(o.out))}
+	return core.APIClient.WithTimeout(60*time.Second).Request("POST", core.APIPath("/formats/export"), nil, request)
+}
+
+func (o *documentOptions) loadDraft(core *cliapp.ScenarioApp) error {
+	if o.input == "-" {
+		raw, err := readBounded(os.Stdin, 1<<20)
+		o.text = string(raw)
 		return err
 	}
-	if verb == "export" {
-		if err := saveNewDocument(out, data); err != nil {
-			return err
-		}
+	draft, err := readVersion(core, o.input, o.version, o.timeout)
+	if err != nil {
+		return err
 	}
-	if *machine {
-		return cliapp.PrintJSON(os.Stdout, report)
+	o.text = draft.text
+	o.report.RunID = o.input
+	o.report.Version = o.version
+	o.resume = o.resume || draft.profile == "resume"
+	if o.resume && o.job == "" && draft.opening != nil && validText(draft.opening.Description) {
+		o.job = strings.TrimSpace(draft.opening.Description)
+		o.report.Opening = &draft.opening.openingSummary
+		o.report.JobSource = "snapshot"
 	}
-	return report.print(os.Stdout)
+	return nil
 }
 
 func validText(text string) bool {
 	return utf8.ValidString(text) && strings.TrimSpace(text) != "" && !strings.ContainsRune(text, 0)
 }
+
 func readBounded(r io.Reader, max int64) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(r, max+1))
 	if int64(len(data)) > max {
@@ -196,6 +234,7 @@ func readBounded(r io.Reader, max int64) ([]byte, error) {
 	}
 	return data, err
 }
+
 func readDocumentFile(path string, max int64) ([]byte, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -204,6 +243,7 @@ func readDocumentFile(path string, max int64) ([]byte, error) {
 	defer f.Close()
 	return readBounded(f, max)
 }
+
 func isDocument(data []byte, ext string) bool {
 	if ext == ".pdf" {
 		return bytes.HasPrefix(data, []byte("%PDF-"))
@@ -219,6 +259,7 @@ func isDocument(data []byte, ext string) bool {
 	}
 	return false
 }
+
 func readVersion(core *cliapp.ScenarioApp, id string, index int, timeout time.Duration) (draftVersion, error) {
 	method, path := studioEndpoint("status", id)
 	if path == "" {
@@ -234,6 +275,10 @@ func readVersion(core *cliapp.ScenarioApp, id string, index int, timeout time.Du
 			return draftVersion{}, err
 		}
 	}
+	return decodeVersion(raw, id, index)
+}
+
+func decodeVersion(raw []byte, id string, index int) (draftVersion, error) {
 	var run struct {
 		ID, Status string
 		Drafts     []string
@@ -294,6 +339,11 @@ func (report *documentReport) inspect(core *cliapp.ScenarioApp, data []byte, ext
 	if !resume {
 		return nil
 	}
+	return report.inspectResume(core, body, job)
+}
+
+func (report *documentReport) inspectResume(core *cliapp.ScenarioApp, body map[string]string, job string) error {
+	var err error
 	report.Resume, err = core.Request("POST", "/inspection/resume/parse", nil, body)
 	if err == nil && !json.Valid(report.Resume) {
 		return errors.New("invalid résumé review")
@@ -301,7 +351,7 @@ func (report *documentReport) inspect(core *cliapp.ScenarioApp, data []byte, ext
 	if err != nil || job == "" {
 		return err
 	}
-	report.Match, err = core.Request("POST", "/inspection/resume/match", nil, map[string]string{"resume": extracted.Text, "job": job})
+	report.Match, err = core.Request("POST", "/inspection/resume/match", nil, map[string]string{"resume": body["text"], "job": job})
 	if err == nil && !json.Valid(report.Match) {
 		return errors.New("invalid résumé comparison")
 	}
@@ -350,6 +400,10 @@ func (report documentReport) print(w io.Writer) error {
 		fmt.Fprintf(w, "PDF reading order differs. Check dates and columns.\nReader · %q\nLayout · %q\n", report.Difference.Reader, report.Difference.Layout)
 	}
 	analysis.printFindings(w)
+	return report.printCareer(w)
+}
+
+func (report documentReport) printCareer(w io.Writer) error {
 	if report.Resume != nil {
 		var fields struct {
 			Name, Email, Phone string

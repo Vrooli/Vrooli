@@ -109,44 +109,70 @@ func validateBookChunkCandidate(brief *BookBrief, plans []BookSectionPartPlan, c
 	var combined strings.Builder
 	for i, candidate := range candidates {
 		plan := plans[i]
-		if !candidate.Eligibility.Eligible {
-			return "", nil, fmt.Errorf("part %d candidate is ineligible: %s", plan.Index, candidateReason(&candidate))
-		}
 		text := strings.TrimSpace(candidate.Text)
-		metrics := textmetrics.Analyze(text, nil)
-		if metrics.WordCount < plan.MinWords || metrics.WordCount > plan.MaxWords {
-			return "", nil, fmt.Errorf("part %d word_count %d outside its declared %d..%d band", plan.Index, metrics.WordCount, plan.MinWords, plan.MaxWords)
+		words, err := validatePartText(candidate, plan, text)
+		if err != nil {
+			return "", nil, err
 		}
-		if metrics.DistinctN["n1"] < 0.3 || metrics.SelfRepetition > 0.7 {
-			return "", nil, fmt.Errorf("part %d rejected as repetitive or filler-like", plan.Index)
+		if err := validatePartContinuity(brief, plans, candidates, i, text); err != nil {
+			return "", nil, err
 		}
-		for j := 0; j < i; j++ {
-			if textmetrics.SectionNovelty(text, candidates[j].Text) < 0.25 {
-				return "", nil, fmt.Errorf("part %d repeats the substance of part %d", plan.Index, plans[j].Index)
-			}
-		}
-		if violation := bookBriefViolation(brief, text); violation != "" {
-			return "", nil, fmt.Errorf("part %d violates the brief constraint: %s", plan.Index, violation)
-		}
-		if i > 0 && repeatsSetup(text, candidates[:i]) {
-			return "", nil, fmt.Errorf("part %d repeats prior scene setup or staging", plan.Index)
-		}
-		if candidate.ID == "" || candidate.Provenance.Provider == "" || candidate.Provenance.ResolvedModelRef == "" || candidate.Provenance.Locality != "local_only" || candidate.Provenance.OutputTokens <= 0 || candidate.Provenance.InputTokens <= 0 || !isSHA256(candidate.Provenance.PromptSHA256) {
+		if !hasLocalPartEvidence(candidate) {
 			return "", nil, fmt.Errorf("part %d is missing complete local generation provenance", plan.Index)
 		}
 		if combined.Len() > 0 {
 			combined.WriteString("\n\n")
 		}
 		combined.WriteString(text)
-		parts[i] = SectionPartEvidence{
-			Index: plan.Index, Purpose: plan.Purpose, CandidateID: candidate.ID,
-			Provider: candidate.Provenance.Provider, Model: candidate.Provenance.ResolvedModelRef,
-			Locality: candidate.Provenance.Locality, WordCount: metrics.WordCount,
-			InputTokens: candidate.Provenance.InputTokens, OutputTokens: candidate.Provenance.OutputTokens,
-			PromptSHA256: candidate.Provenance.PromptSHA256, OutputSHA256: hash([]byte(text)),
-		}
+		parts[i] = partEvidence(candidate, plan, text, words)
 	}
 	return combined.String(), parts, nil
+}
+
+func validatePartText(candidate Candidate, plan BookSectionPartPlan, text string) (int, error) {
+	if !candidate.Eligibility.Eligible {
+		return 0, fmt.Errorf("part %d candidate is ineligible: %s", plan.Index, candidateReason(&candidate))
+	}
+	metrics := textmetrics.Analyze(text, nil)
+	if metrics.WordCount < plan.MinWords || metrics.WordCount > plan.MaxWords {
+		return 0, fmt.Errorf("part %d word_count %d outside its declared %d..%d band", plan.Index, metrics.WordCount, plan.MinWords, plan.MaxWords)
+	}
+	if metrics.DistinctN["n1"] < 0.3 || metrics.SelfRepetition > 0.7 {
+		return 0, fmt.Errorf("part %d rejected as repetitive or filler-like", plan.Index)
+	}
+
+	return metrics.WordCount, nil
+}
+
+func validatePartContinuity(brief *BookBrief, plans []BookSectionPartPlan, candidates []Candidate, i int, text string) error {
+	plan := plans[i]
+	for j := 0; j < i; j++ {
+		if textmetrics.SectionNovelty(text, candidates[j].Text) < 0.25 {
+			return fmt.Errorf("part %d repeats the substance of part %d", plan.Index, plans[j].Index)
+		}
+	}
+	if violation := bookBriefViolation(brief, text); violation != "" {
+		return fmt.Errorf("part %d violates the brief constraint: %s", plan.Index, violation)
+	}
+	if i > 0 && repeatsSetup(text, candidates[:i]) {
+		return fmt.Errorf("part %d repeats prior scene setup or staging", plan.Index)
+	}
+	return nil
+}
+
+func hasLocalPartEvidence(candidate Candidate) bool {
+	p := candidate.Provenance
+	return candidate.ID != "" && p.Provider != "" && p.ResolvedModelRef != "" && p.Locality == "local_only" && p.OutputTokens > 0 && p.InputTokens > 0 && isSHA256(p.PromptSHA256)
+}
+
+func partEvidence(candidate Candidate, plan BookSectionPartPlan, text string, words int) SectionPartEvidence {
+	return SectionPartEvidence{
+		Index: plan.Index, Purpose: plan.Purpose, CandidateID: candidate.ID,
+		Provider: candidate.Provenance.Provider, Model: candidate.Provenance.ResolvedModelRef,
+		Locality: candidate.Provenance.Locality, WordCount: words,
+		InputTokens: candidate.Provenance.InputTokens, OutputTokens: candidate.Provenance.OutputTokens,
+		PromptSHA256: candidate.Provenance.PromptSHA256, OutputSHA256: hash([]byte(text)),
+	}
 }
 
 func assembleBookSectionCandidate(brief *BookBrief, section Section, plans []BookSectionPartPlan, parts []Candidate, constraints Constraints, selection *SelectionContext, artifacts []string) (Candidate, error) {
@@ -159,6 +185,21 @@ func assembleBookSectionCandidate(brief *BookBrief, section Section, plans []Boo
 	if !eligibility.Eligible {
 		return Candidate{}, fmt.Errorf("assembled candidate is ineligible: %s", eligibility.Reason)
 	}
+	partIDs, provenance := bookAssemblyProvenance(parts)
+	provenance.ContextSnapshot = &ContextSnapshot{EstimatedTokens: estimateContextTokens(combined)}
+	id := uuid.NewString()
+	roundID := uuid.NewString()
+	return Candidate{
+		ID: id, RoundID: roundID, DerivedFrom: partIDs, Text: combined,
+		SetIndex: 0, Measurements: metrics,
+		SetMeasurements: textmetrics.SetMetrics{CandidateCount: 1, Basis: "composed from persisted local section parts"},
+		Provenance:      provenance, Eligibility: eligibility,
+		SectionAssembly: &SectionAssembly{SchemaVersion: bookSectionChunkVersion, Kind: section.Kind, Intent: section.Intent, MinWords: constraints.MinWords, MaxWords: constraints.MaxWords, WordCount: metrics.WordCount, Parts: evidence},
+	}, nil
+}
+
+// Generation and export compute the same ordered provenance from the part records.
+func bookAssemblyProvenance(parts []Candidate) ([]string, Provenance) {
 	partIDs := make([]string, len(parts))
 	promptHashes := make([]string, len(parts))
 	var inputTokens, outputTokens int
@@ -186,16 +227,7 @@ func assembleBookSectionCandidate(brief *BookBrief, section Section, plans []Boo
 	provenance.InputTokens = inputTokens
 	provenance.OutputTokens = outputTokens
 	provenance.CostMicros = costMicros
-	provenance.ContextSnapshot = &ContextSnapshot{EstimatedTokens: estimateContextTokens(combined)}
-	id := uuid.NewString()
-	roundID := uuid.NewString()
-	return Candidate{
-		ID: id, RoundID: roundID, DerivedFrom: partIDs, Text: combined,
-		SetIndex: 0, Measurements: metrics,
-		SetMeasurements: textmetrics.SetMetrics{CandidateCount: 1, Basis: "composed from persisted local section parts"},
-		Provenance:      provenance, Eligibility: eligibility,
-		SectionAssembly: &SectionAssembly{SchemaVersion: bookSectionChunkVersion, Kind: section.Kind, Intent: section.Intent, MinWords: constraints.MinWords, MaxWords: constraints.MaxWords, WordCount: metrics.WordCount, Parts: evidence},
-	}, nil
+	return partIDs, provenance
 }
 
 func bookBriefViolation(brief *BookBrief, text string) string {
@@ -203,20 +235,26 @@ func bookBriefViolation(brief *BookBrief, text string) string {
 		return "missing book brief"
 	}
 	policy := strings.ToLower(brief.ReaderPromise + " " + brief.AdditionalDirection)
-	if (strings.Contains(policy, "species-identification") || strings.Contains(policy, "species identification") || strings.Contains(policy, "species facts")) && speciesAssertionPattern.MatchString(text) {
+	if mentionsBookPolicy(policy, "species-identification", "species identification", "species facts") && speciesAssertionPattern.MatchString(text) {
 		return "unsupported species/source identification is prohibited"
 	}
-	if (strings.Contains(policy, "wellness promise") || strings.Contains(policy, "wellness promises") || strings.Contains(policy, "health promise")) && wellnessClaimPattern.MatchString(text) {
+	if mentionsBookPolicy(policy, "wellness promise", "health promise") && wellnessClaimPattern.MatchString(text) {
 		return "wellness or health promises are prohibited"
 	}
 	facts := []string(nil)
 	if brief.EvidenceBoundary != nil {
 		facts = brief.EvidenceBoundary.ApprovedFacts
 	}
-	if claim := unsupportedConcreteClaim(text, facts); claim != "" {
-		return claim
+	return unsupportedConcreteClaim(text, facts)
+}
+
+func mentionsBookPolicy(policy string, terms ...string) bool {
+	for _, term := range terms {
+		if strings.Contains(policy, term) {
+			return true
+		}
 	}
-	return ""
+	return false
 }
 
 func unsupportedConcreteClaim(text string, approvedFacts []string) string {
@@ -339,6 +377,18 @@ func (s *Service) produceBookSectionChunked(ctx context.Context, doc Document, p
 	profile.Budget.MaxOutputTokens = profile.Sampler.MaxOutputTokens
 	selection := &SelectionContext{PriorText: s.committedSectionTexts(ctx, prior), TargetWords: target}
 	plans := bookSectionPartPlans(section, target, fullMin, followingIntents)
+	parts, sessionID, err := s.generateBookParts(ctx, doc, profile, section, plans)
+	if err != nil {
+		return Section{}, err
+	}
+	assembledCandidate, err := assembleBookSectionCandidate(doc.BookBrief, section, plans, parts, profile.Constraints, selection, doc.Artifacts)
+	if err != nil {
+		return Section{}, fmt.Errorf("section %d chunk validation failed: %w", section.Position, err)
+	}
+	return s.commitBookAssembly(ctx, section, sessionID, parts, assembledCandidate)
+}
+
+func (s *Service) generateBookParts(ctx context.Context, doc Document, profile Profile, section Section, plans []BookSectionPartPlan) ([]Candidate, string, error) {
 	parts := make([]Candidate, 0, len(plans))
 	var sessionID string
 	for _, plan := range plans {
@@ -355,24 +405,24 @@ func (s *Service) produceBookSectionChunked(ctx context.Context, doc Document, p
 		if len(parts) > 0 {
 			previousPartText = lastSentences(parts[len(parts)-1].Text, 2)
 		}
-		query := bookSectionPartPrompt(doc.BookBrief, section, plan, plans, previousPartText, fullMin, fullMax)
+		query := bookSectionPartPrompt(doc.BookBrief, section, plan, plans, previousPartText, profile.Constraints.MinWords, profile.Constraints.MaxWords)
 		generated, err := s.generateWithRetry(ctx, GenerateRequest{
 			CPUOnly: doc.BookBrief.CPUOnly, ProfileKey: profile.Key, Query: query, SessionID: sessionID, IncludeCandidates: true, Artifacts: doc.Artifacts,
 		}, partProfile, fmt.Sprintf("section %d part %d", section.Position, plan.Index))
 		if err != nil {
-			return Section{}, err
+			return nil, "", err
 		}
 		sessionID = generated.Session.ID
 		candidate := eligibleCandidate(generated)
 		if candidate == nil {
-			return Section{}, fmt.Errorf("section %d part %d has no eligible candidate: %s", section.Position, plan.Index, candidateReasonWithMeasurements(firstCandidate(generated)))
+			return nil, "", fmt.Errorf("section %d part %d has no eligible candidate: %s", section.Position, plan.Index, candidateReasonWithMeasurements(firstCandidate(generated)))
 		}
 		parts = append(parts, *candidate)
 	}
-	assembledCandidate, err := assembleBookSectionCandidate(doc.BookBrief, section, plans, parts, profile.Constraints, selection, doc.Artifacts)
-	if err != nil {
-		return Section{}, fmt.Errorf("section %d chunk validation failed: %w", section.Position, err)
-	}
+	return parts, sessionID, nil
+}
+
+func (s *Service) commitBookAssembly(ctx context.Context, section Section, sessionID string, parts []Candidate, assembledCandidate Candidate) (Section, error) {
 	partRuns := make([]BookGenerationRun, len(parts))
 	for i := range parts {
 		e := assembledCandidate.SectionAssembly.Parts[i]

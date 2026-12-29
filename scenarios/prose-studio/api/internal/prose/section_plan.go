@@ -301,6 +301,22 @@ func decodeOutline(text string, minSections, maxSections int) ([]OutlineSection,
 	if maxSections < minSections {
 		maxSections = minSections
 	}
+	outline, err := parseOutlineSections(text)
+	if err != nil {
+		return nil, err
+	}
+	if len(outline) < minSections || len(outline) > maxSections {
+		return nil, fmt.Errorf("%w: outline must contain between %d and %d sections, got %d", ErrMalformedOutline, minSections, maxSections, len(outline))
+	}
+	for i, section := range outline {
+		if strings.TrimSpace(section.Intent) == "" || strings.TrimSpace(section.Summary) == "" || section.TargetWords <= 0 {
+			return nil, fmt.Errorf("%w: section %d requires intent, summary, and positive target_words", ErrMalformedOutline, i+1)
+		}
+	}
+	return outline, nil
+}
+
+func parseOutlineSections(text string) ([]OutlineSection, error) {
 	var outline []OutlineSection
 	if err := json.Unmarshal([]byte(text), &outline); err != nil {
 		// A weak provider sometimes returns an object keyed section_1, section_2
@@ -319,17 +335,6 @@ func decodeOutline(text string, minSections, maxSections int) ([]OutlineSection,
 		outline = outline[:0]
 		for _, key := range keys {
 			outline = append(outline, keyed[key])
-		}
-	}
-	// A band rather than an exact count. Section count is a composition policy
-	// decision, and the exact number inside the declared band is the model's to
-	// make; demanding one number turned an ordinary outline into a hard failure.
-	if len(outline) < minSections || len(outline) > maxSections {
-		return nil, fmt.Errorf("%w: outline must contain between %d and %d sections, got %d", ErrMalformedOutline, minSections, maxSections, len(outline))
-	}
-	for i, section := range outline {
-		if strings.TrimSpace(section.Intent) == "" || strings.TrimSpace(section.Summary) == "" || section.TargetWords <= 0 {
-			return nil, fmt.Errorf("%w: section %d requires intent, summary, and positive target_words", ErrMalformedOutline, i+1)
 		}
 	}
 	return outline, nil

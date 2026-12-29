@@ -21,6 +21,10 @@ func validatePassage(source, phrase string) error {
 	if strings.HasPrefix(line, "[[") || strings.HasPrefix(phrase, "•") || strings.HasPrefix(phrase, "#") {
 		return errors.New("exclude document markers from the passage")
 	}
+	return validateLinkBoundary(line, phrase)
+}
+
+func validateLinkBoundary(line, phrase string) error {
 	if strings.HasSuffix(line, "]") && strings.HasPrefix(phrase, "(") {
 		return errors.New("exclude link syntax from the passage")
 	}

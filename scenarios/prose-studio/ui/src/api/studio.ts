@@ -78,6 +78,12 @@ export type Run = {
     maxWords: number;
   };
   material?: { facts?: Fact[]; opening?: Opening };
+  grounding?: ({
+    text: string;
+    supported: boolean;
+    citations?: number[];
+    reason?: string;
+  }[] | null)[];
   claims?: ({ text: string; factIds: string[] }[] | null)[];
   id: string;
   status: "queued" | "running" | "done" | "failed";

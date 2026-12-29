@@ -1,15 +1,14 @@
 # UI Architecture
 
+## Studio routes
 
-Describe the canonical layout of the `ui/` source tree for scenarios generated
-from the `react-vite` template, and the **slot taxonomy** that lets external
-tools (notably `react-component-library`'s adoption resolver) place components
-without asking the user for a path.
+The studio shell preserves route history and the proxy basename. Library owns search and intake. The editor opens stable piece IDs. Training and Settings are separately routed so connection setup can return to a saved plan.
 
 ## Source Layout
 
 ```
 ui/src/
+├── v5/             # StudioShell, desk client, styles, library, editor, training, settings
 ├── api/            # api-client slot — Connect-RPC wrappers
 ├── app/            # app-bootstrap — Providers composition and route table
 ├── components/     # shared-component slot — cross-cutting components
@@ -29,7 +28,7 @@ ui/src/
 
 ## Slots Are A Contract
 
-Every directory above maps to a named slot in `ui/manifest.json`. The manifest
+Each shared directory above maps to a named slot in `ui/manifest.json`. The manifest
 declares the directory **and** a default path pattern (e.g.
 `{dir}/{ComponentName}.tsx`), so external tools can compute the canonical
 filesystem path for a new file given just the component's name and slot.
@@ -52,8 +51,6 @@ When adding a shared component, search and adopt from the registry first:
 
 ```bash
 react-component-library components list --json
-react-component-library adoptions resolve-path <component-id> prose-studio
-react-component-library adoptions apply <component-id> prose-studio <adopted-path>
 ```
 
 Use scenario-local custom components for genuinely scenario-specific surfaces,
@@ -85,8 +82,7 @@ table in `ui/src/app/routes.tsx`. Keep those two surfaces aligned:
   `experience/pages/*.json::bindings` once bindings exist.
 
 Run `experience-manager spec validate prose-studio --json` after route or
-selector changes. The generated notes page spec is example-domain content and
-is removed by `template-manager detemplate prose-studio`.
+selector changes.
 
 ## Extending The Manifest
 

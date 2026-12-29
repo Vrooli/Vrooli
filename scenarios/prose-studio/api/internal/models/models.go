@@ -3,8 +3,8 @@
 package models
 
 import (
-	"bufio"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,8 +24,18 @@ type commandRunner func(context.Context, ...string) ([]byte, error)
 
 // Register mounts the model and corpus endpoints on mux. Forge mutations are
 // translated to a closed set of resource-model-forge operations.
-func Register(mux *http.ServeMux) {
+func Register(mux *http.ServeMux, stores ...*sql.DB) {
 	forge := newForgeRunner()
+	if len(stores) > 0 {
+		s := trainingStore{stores[0], forge}
+		for _, r := range ServingRoutes {
+			mux.HandleFunc(r.Method+" /api/v1/models/"+r.Path, func(w http.ResponseWriter, req *http.Request) { s.binding(r.ID, w, req) })
+		}
+		workers := &collectionWorkers{db: stores[0], browser: browserCommand}
+		for _, r := range Routes {
+			mux.HandleFunc(r.Method+" /api/v1/models/"+r.Path, func(w http.ResponseWriter, req *http.Request) { s.serve(r.ID, w, req, workers) })
+		}
+	}
 	mux.HandleFunc("GET /api/v1/models/roles", roles)
 	mux.HandleFunc("GET /api/v1/models/report", func(w http.ResponseWriter, r *http.Request) {
 		forgeJSON(w, r, forge, "studio", "report", "--format", "json")
@@ -34,8 +44,8 @@ func Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/models/datasets/inspect", datasetAction(forge, "inspect"))
 	mux.HandleFunc("POST /api/v1/models/datasets/verify", datasetAction(forge, "verify"))
 	mux.HandleFunc("POST /api/v1/models/datasets/ingest", ingestDataset(forge))
-	mux.HandleFunc("POST /api/v1/models/jobs/prepare", prepareTraining(forge))
-	mux.HandleFunc("POST /api/v1/models/jobs/run", runTraining(forge))
+	mux.HandleFunc("POST /api/v1/models/jobs/prepare", prepareTraining(forge, stores...))
+	mux.HandleFunc("POST /api/v1/models/jobs/run", runTraining(forge, stores...))
 	mux.HandleFunc("GET /api/v1/models/jobs/{id}/events", jobEvents())
 }
 
@@ -60,9 +70,10 @@ func datasets() []string {
 	}
 	return paths
 }
+
 func newForgeRunner() commandRunner {
 	return func(ctx context.Context, args ...string) ([]byte, error) {
-		if root := strings.TrimSpace(os.Getenv("MODEL_FORGE_ROOT")); root != "" && (args[0] == "jobs" || args[0] == "studio") {
+		if root := strings.TrimSpace(os.Getenv("MODEL_FORGE_ROOT")); root != "" && (args[0] == "jobs" && args[1] != "get" || args[0] == "studio" || args[0] == "variants" || args[0] == "adapters") {
 			args = append(args, "--root", root)
 		}
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
@@ -72,7 +83,7 @@ func newForgeRunner() commandRunner {
 		if err != nil {
 			var exitErr *exec.ExitError
 			if errors.As(err, &exitErr) {
-				return nil, fmt.Errorf("model-forge: %s", strings.TrimSpace(string(exitErr.Stderr)))
+				return nil, errors.New("Model Forge declined this operation. Check its local job status and toolchain.")
 			}
 			return nil, fmt.Errorf("model-forge unavailable: %w", err)
 		}
@@ -136,100 +147,8 @@ func ingestDataset(run commandRunner) http.HandlerFunc {
 	}
 }
 
-func runTraining(run commandRunner) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var body struct {
-			JobID        string `json:"jobId"`
-			DryRun       bool   `json:"dryRun"`
-			Confirmation string `json:"confirmation"`
-			PlanSHA256   string `json:"planSha256"`
-		}
-		if !decodeBody(w, r, &body) {
-			return
-		}
-		if !resourceID.MatchString(body.JobID) {
-			writeError(w, http.StatusBadRequest, "jobId is invalid")
-			return
-		}
-		args := []string{"jobs", "run", "--id", body.JobID, "--json"}
-		if body.DryRun {
-			args = append(args, "--dry-run")
-		} else {
-			if body.Confirmation != "I reviewed the plan and authorize training" {
-				writeError(w, http.StatusBadRequest, "explicit reviewed confirmation is required to submit training")
-				return
-			}
-			if !planDigest.MatchString(body.PlanSHA256) {
-				writeError(w, http.StatusBadRequest, "preview this job and supply its planSha256 before submission")
-				return
-			}
-			// Forge owns the immutable plan. Check the current dry run against the
-			// digest the operator actually reviewed, including for externally created jobs.
-			current, err := run(r.Context(), append(args, "--dry-run")...)
-			if err != nil {
-				writeError(w, http.StatusBadGateway, err.Error())
-				return
-			}
-			var receipt struct {
-				Job string `json:"job_id"`
-				SHA string `json:"plan_sha256"`
-			}
-			if json.Unmarshal(current, &receipt) != nil || receipt.Job != body.JobID || receipt.SHA != body.PlanSHA256 {
-				writeError(w, http.StatusConflict, "The Forge plan no longer matches the preview. Preview it again before submitting.")
-				return
-			}
-			args = append(args, "--defer", "--run-estimate", "45m", "--verify-digests")
-		}
-		out, err := run(r.Context(), args...)
-		writeResult(w, out, err)
-	}
-}
-
 var planDigest = regexp.MustCompile(`^[a-f0-9]{64}$`)
 var resourceID = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,127}$`)
-
-func jobEvents() http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		id := r.PathValue("id")
-		if !resourceID.MatchString(id) {
-			writeError(w, http.StatusBadRequest, "invalid job id")
-			return
-		}
-		args := []string{"jobs", "watch", "--id", id, "--follow", "--json"}
-		if root := strings.TrimSpace(os.Getenv("MODEL_FORGE_ROOT")); root != "" && args[0] != "datasets" {
-			args = append(args, "--root", root)
-		}
-		cmd := exec.CommandContext(r.Context(), "resource-model-forge", args...)
-		stdout, err := cmd.StdoutPipe()
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		if err := cmd.Start(); err != nil {
-			writeError(w, http.StatusBadGateway, "model-forge unavailable: "+err.Error())
-			return
-		}
-		flusher, ok := w.(http.Flusher)
-		if !ok {
-			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
-			writeError(w, http.StatusInternalServerError, "streaming unsupported")
-			return
-		}
-		w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-cache, no-store")
-		w.Header().Set("X-Accel-Buffering", "no")
-		scanner := bufio.NewScanner(stdout)
-		scanner.Buffer(make([]byte, 0, 64*1024), 16<<20)
-		for scanner.Scan() {
-			if _, err := fmt.Fprintf(w, "data: %s\n\n", scanner.Text()); err != nil {
-				break
-			}
-			flusher.Flush()
-		}
-		_ = cmd.Wait()
-	}
-}
 
 func forgeDataRoot() string {
 	if root := strings.TrimSpace(os.Getenv("MODEL_FORGE_DATA_ROOT")); root != "" {
@@ -276,8 +195,7 @@ func safeManifestPath(value, root string) (string, bool) {
 	if err != nil || !info.Mode().IsRegular() {
 		return "", false
 	}
-	rel, err := filepath.Rel(allowedRoot, resolved)
-	return resolved, err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator))
+	return insideRoot(allowedRoot, resolved)
 }
 
 func decodeBody(w http.ResponseWriter, r *http.Request, dst any) bool {
@@ -293,9 +211,6 @@ func decodeBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 	if err := dec.Decode(&extra); err != io.EOF {
 		writeError(w, http.StatusBadRequest, "request body must contain one JSON value")
 		return false
-	} else if err != io.EOF {
-		writeError(w, http.StatusBadRequest, "invalid trailing request data")
-		return false
 	}
 	return true
 }
@@ -304,6 +219,7 @@ func forgeJSON(w http.ResponseWriter, r *http.Request, run commandRunner, args .
 	out, err := run(r.Context(), args...)
 	writeResult(w, out, err)
 }
+
 func writeResult(w http.ResponseWriter, out []byte, err error) {
 	if err != nil {
 		writeError(w, http.StatusBadGateway, err.Error())
@@ -314,9 +230,11 @@ func writeResult(w http.ResponseWriter, out []byte, err error) {
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(out)
 }
+
 func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
 }
+
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -346,4 +264,9 @@ func textSourceSpec(path string) bool {
 		}
 	}
 	return true
+}
+
+func insideRoot(allowedRoot, resolved string) (string, bool) {
+	rel, err := filepath.Rel(allowedRoot, resolved)
+	return resolved, err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator))
 }

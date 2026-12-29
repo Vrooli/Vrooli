@@ -2,10 +2,8 @@
 package inspection
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"os"
 	"regexp"
@@ -13,10 +11,9 @@ import (
 	"strings"
 	"time"
 
+	"prose-studio/internal/attribution"
 	"prose-studio/internal/formats"
 )
-
-const pangramBaseURL = "https://text.external-api.pangram.com"
 
 type Finding struct {
 	ID       string `json:"id"`
@@ -31,13 +28,14 @@ type Provider struct {
 	Available bool   `json:"available"`
 }
 type Analysis struct {
-	Providers   []Provider       `json:"providers"`
-	ReaderText  string           `json:"readerText"`
-	WordCount   int              `json:"wordCount"`
-	Readability string           `json:"readability"`
-	Findings    []Finding        `json:"findings"`
-	Detectors   []DetectorResult `json:"detectors"`
-	Limitations []string         `json:"limitations"`
+	CitationChecks []attribution.Check `json:"citationChecks,omitempty"`
+	Providers      []Provider          `json:"providers"`
+	ReaderText     string              `json:"readerText"`
+	WordCount      int                 `json:"wordCount"`
+	Readability    string              `json:"readability"`
+	Findings       []Finding           `json:"findings"`
+	Detectors      []DetectorResult    `json:"detectors"`
+	Limitations    []string            `json:"limitations"`
 }
 type DetectorResult struct {
 	Name    string `json:"name"`
@@ -52,116 +50,7 @@ type Detector interface {
 	Name() string
 	Detect(context.Context, string) DetectorResult
 }
-type Pangram struct {
-	Client *http.Client
-	APIKey string
-}
 
-func (p Pangram) Available() bool { return strings.TrimSpace(p.APIKey) != "" }
-func (p Pangram) Name() string    { return "pangram" }
-func (p Pangram) Detect(ctx context.Context, text string) DetectorResult {
-	if !p.Available() {
-		return DetectorResult{Name: p.Name(), Status: "unavailable", Detail: "PANGRAM_API_KEY is not configured; no text was sent."}
-	}
-	c := detectorClient(p.Client)
-	body, _ := json.Marshal(map[string]any{"text": text, "public_dashboard_link": false})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, pangramBaseURL+"/task", bytes.NewReader(body))
-	if err != nil {
-		return DetectorResult{Name: p.Name(), Status: "error", Detail: "Could not prepare request."}
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("x-api-key", p.APIKey)
-	resp, err := c.Do(req)
-	if err != nil {
-		return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram request failed."}
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram returned HTTP " + resp.Status}
-	}
-	var accepted struct {
-		TaskID string `json:"task_id"`
-	}
-	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&accepted) != nil {
-		return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram response was not understood."}
-	}
-	if accepted.TaskID != "" {
-		if !validPangramTaskID(accepted.TaskID) {
-			return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram response contained an invalid task ID."}
-		}
-		deadline := time.NewTimer(8 * time.Second)
-		defer deadline.Stop()
-		ticker := time.NewTicker(500 * time.Millisecond)
-		defer ticker.Stop()
-		for {
-			result, status := p.readTask(ctx, c, accepted.TaskID)
-			result.TaskID = accepted.TaskID
-			if status != "running" {
-				return result
-			}
-			select {
-			case <-ctx.Done():
-				return DetectorResult{Name: p.Name(), Status: "pending", TaskID: accepted.TaskID, Detail: "Pangram accepted the scan, but the request ended before a result was ready. Task " + accepted.TaskID}
-			case <-deadline.C:
-				return DetectorResult{Name: p.Name(), Status: "pending", TaskID: accepted.TaskID, Detail: "Pangram scan is still processing. Task " + accepted.TaskID}
-			case <-ticker.C:
-			}
-		}
-	}
-	return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram response contained no task ID."}
-}
-
-func (p Pangram) readTask(ctx context.Context, c *http.Client, taskID string) (DetectorResult, string) {
-	url := pangramBaseURL + "/task/" + taskID
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return DetectorResult{Name: p.Name(), Status: "error", Detail: "Could not prepare result request."}, "error"
-	}
-	req.Header.Set("x-api-key", p.APIKey)
-	resp, err := c.Do(req)
-	if err != nil {
-		return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram result request failed."}, "error"
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram result returned HTTP " + resp.Status}, "error"
-	}
-	var result struct {
-		Stage            string   `json:"stage"`
-		Headline         string   `json:"headline"`
-		Prediction       string   `json:"prediction"`
-		FractionAI       *float64 `json:"fraction_ai"`
-		FractionAssisted *float64 `json:"fraction_ai_assisted"`
-	}
-	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result) != nil {
-		return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram result was not understood."}, "error"
-	}
-	switch result.Stage {
-	case "STAGE_SUCCESS":
-		if (result.FractionAI != nil && (*result.FractionAI < 0 || *result.FractionAI > 1)) ||
-			(result.FractionAssisted != nil && (*result.FractionAssisted < 0 || *result.FractionAssisted > 1)) ||
-			(strings.TrimSpace(result.Headline) == "" && strings.TrimSpace(result.Prediction) == "" && result.FractionAI == nil && result.FractionAssisted == nil) {
-			return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram returned an incomplete or invalid result. Check the task again."}, "error"
-		}
-		detail := result.Headline
-		if detail == "" {
-			detail = result.Prediction
-		}
-		if result.FractionAI != nil {
-			detail += " · AI segments " + formatPercent(*result.FractionAI)
-		}
-		if result.FractionAssisted != nil {
-			detail += " · AI-assisted segments " + formatPercent(*result.FractionAssisted)
-		}
-		return DetectorResult{Name: p.Name(), Status: "complete", Summary: "Pangram result", Detail: detail}, "complete"
-	case "STAGE_FAILED":
-		return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram could not complete the scan."}, "error"
-	case "":
-		return DetectorResult{Name: p.Name(), Status: "error", Detail: "Pangram returned no task stage. Check the task again."}, "error"
-	default:
-		return DetectorResult{Name: p.Name(), Status: "pending", Detail: "Pangram is processing the scan."}, "running"
-	}
-}
 func formatPercent(v float64) string { return strconv.FormatFloat(v*100, 'f', 1, 64) + "%" }
 
 type Handler struct{ detectors []Detector }
@@ -223,20 +112,13 @@ func configuredDetectors(raw string) []Detector {
 	}
 	return detectors
 }
+
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	var in struct {
-		Draft           string   `json:"draft"`
-		Text            string   `json:"text"`
-		Situation       string   `json:"situation"`
-		ConsentExternal bool     `json:"consentExternal"`
-		Detectors       []string `json:"detectors"`
-		Resume          string   `json:"resume"`
-		Job             string   `json:"job"`
-	}
+	var in inspectionRequest
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in) != nil {
 		http.Error(w, "invalid request", http.StatusBadRequest)
 		return
@@ -246,57 +128,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	switch path {
 	case "analyze":
-		if in.Draft != "" {
-			if in.Text != "" {
-				http.Error(w, "provide draft source or plain text, not both", http.StatusBadRequest)
-				return
-			}
-			in.Text = formats.ReaderText(in.Draft)
-		}
-		if strings.TrimSpace(in.Text) == "" {
-			http.Error(w, "text is required", http.StatusBadRequest)
-			return
-		}
-		out := Analyze(in.Text, in.Situation)
-		out.Findings = append(out.Findings, spellingFindings(r.Context(), in.Text)...)
-		out.Findings = append(out.Findings, grammarFindings(r.Context(), in.Text)...)
-		// The local detector is consent-free: it runs on the host and sends
-		// nothing. External detectors below stay behind explicit consent.
-		out.Detectors = append(out.Detectors, LocalDetect(r.Context(), in.Text))
-		available := map[string]bool{}
-		out.Providers = []Provider{}
-		for _, d := range h.detectors {
-			ready := true
-			if status, ok := d.(interface{ Available() bool }); ok {
-				ready = status.Available()
-			}
-			available[d.Name()] = ready
-			out.Providers = append(out.Providers, Provider{Name: d.Name(), Available: ready})
-		}
-		// Validate every destination before sending anything. A configuration
-		// change between review and submission must never widen the recipient list.
-		selected := map[string]bool{}
-		if in.ConsentExternal && len(in.Detectors) == 0 {
-			http.Error(w, "choose the external detectors for this scan", 400)
-			return
-		}
-		for _, name := range in.Detectors {
-			if !in.ConsentExternal || !available[name] {
-				http.Error(w, "choose available detectors and confirm this scan", 400)
-				return
-			}
-			selected[name] = true
-		}
-		for _, d := range h.detectors {
-			if !selected[d.Name()] {
-				out.Detectors = append(out.Detectors, DetectorResult{Name: d.Name(), Status: "skipped", Detail: "No text sent."})
-				continue
-			}
-			result := d.Detect(r.Context(), in.Text)
-			result.Name = d.Name()
-			out.Detectors = append(out.Detectors, result)
-		}
-		_ = json.NewEncoder(w).Encode(out)
+		h.analyze(w, r, in)
 	case "resume/parse":
 		if strings.TrimSpace(in.Text) == "" {
 			http.Error(w, "text is required", http.StatusBadRequest)
@@ -337,4 +169,85 @@ func Analyze(text, situation string) Analysis {
 		findings = append(findings, personalClaimFindings(text)...)
 	}
 	return Analysis{ReaderText: strings.TrimSpace(text), WordCount: len(ws), Readability: "Plain text reader view; formatting, links, and document layout are not represented.", Findings: findings, Detectors: []DetectorResult{{Name: "local-signals", Status: "complete", Summary: "Heuristic review only", Detail: "No authorship verdict. Patterns can occur in human or AI-assisted writing."}}, Limitations: []string{"This review does not verify facts, sources or catch every unfinished detail; check the draft against its evidence before sharing.", "AI detectors can produce false positives and false negatives; do not use results as proof of authorship.", "Reader view contains extracted plain text only; it does not reproduce PDF or Word layout.", "Resume checks are structural and keyword based, not an employer ATS simulation."}}
+}
+
+type inspectionRequest struct {
+	Source          string   `json:"source"`
+	Draft           string   `json:"draft"`
+	Text            string   `json:"text"`
+	Situation       string   `json:"situation"`
+	ConsentExternal bool     `json:"consentExternal"`
+	Detectors       []string `json:"detectors"`
+	Resume          string   `json:"resume"`
+	Job             string   `json:"job"`
+}
+
+func (h *Handler) analyze(w http.ResponseWriter, r *http.Request, in inspectionRequest) {
+	if in.Draft != "" {
+		if in.Text != "" {
+			http.Error(w, "provide draft source or plain text, not both", http.StatusBadRequest)
+			return
+		}
+		in.Text = formats.ReaderText(in.Draft)
+	}
+	if strings.TrimSpace(in.Text) == "" {
+		http.Error(w, "text is required", http.StatusBadRequest)
+		return
+	}
+	out := Analyze(in.Text, in.Situation)
+	out.CitationChecks = attribution.Current(in.Text, in.Source)
+	out.Findings = append(out.Findings, spellingFindings(r.Context(), in.Text)...)
+	out.Findings = append(out.Findings, grammarFindings(r.Context(), in.Text)...)
+	// The local detector is consent-free: it runs on the host and sends
+	// nothing. External detectors below stay behind explicit consent.
+	out.Detectors = append(out.Detectors, LocalDetect(r.Context(), in.Text))
+
+	var available map[string]bool
+	out.Providers, available = h.availability()
+	selected, issue := in.selection(available)
+	if issue != "" {
+		http.Error(w, issue, http.StatusBadRequest)
+		return
+	}
+	for _, d := range h.detectors {
+		if !selected[d.Name()] {
+			out.Detectors = append(out.Detectors, DetectorResult{Name: d.Name(), Status: "skipped", Detail: "No text sent."})
+			continue
+		}
+		result := d.Detect(r.Context(), in.Text)
+		result.Name = d.Name()
+		out.Detectors = append(out.Detectors, result)
+	}
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+func (h *Handler) availability() ([]Provider, map[string]bool) {
+	available := map[string]bool{}
+	list := []Provider{}
+	for _, d := range h.detectors {
+		ready := true
+		if status, ok := d.(interface{ Available() bool }); ok {
+			ready = status.Available()
+		}
+		available[d.Name()] = ready
+		list = append(list, Provider{Name: d.Name(), Available: ready})
+	}
+
+	return list, available
+}
+
+// Validate every destination before sending anything. A configuration
+// change between review and submission must never widen the recipient list.
+func (in inspectionRequest) selection(available map[string]bool) (map[string]bool, string) {
+	selected := map[string]bool{}
+	if in.ConsentExternal && len(in.Detectors) == 0 {
+		return nil, "choose the external detectors for this scan"
+	}
+	for _, name := range in.Detectors {
+		if !in.ConsentExternal || !available[name] {
+			return nil, "choose available detectors and confirm this scan"
+		}
+		selected[name] = true
+	}
+	return selected, ""
 }

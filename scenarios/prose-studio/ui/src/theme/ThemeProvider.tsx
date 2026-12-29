@@ -1,22 +1,25 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 
-export type ThemeChoice = "light" | "dark" | "system";
-
+import {
+  ThemeContext,
+  type ThemeContextValue,
+  type ThemeChoice,
+} from "./useTheme";
 const STORAGE_KEY = "vrooli.theme";
-
-interface ThemeContextValue {
-  /** The user's stated choice (light/dark/system). */
-  choice: ThemeChoice;
-  /** The currently-applied theme; `system` resolves to light or dark via media query. */
-  resolved: "light" | "dark";
-  setTheme: (choice: ThemeChoice) => void;
-}
-
-const ThemeContext = createContext<ThemeContextValue | null>(null);
-
 const readStoredChoice = (): ThemeChoice => {
   if (typeof window === "undefined") return "system";
-  const stored = window.localStorage.getItem(STORAGE_KEY);
+  let stored: string | null = null;
+  try {
+    stored = window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    /* Storage can be denied in embedded views. */
+  }
   if (stored === "light" || stored === "dark" || stored === "system") {
     return stored;
   }
@@ -25,8 +28,11 @@ const readStoredChoice = (): ThemeChoice => {
 
 const resolveChoice = (choice: ThemeChoice): "light" | "dark" => {
   if (choice === "light" || choice === "dark") return choice;
-  if (typeof window === "undefined" || !window.matchMedia) return "light";
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function")
+    return "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
 };
 
 const applyTheme = (resolved: "light" | "dark", choice: ThemeChoice) => {
@@ -47,15 +53,23 @@ interface ThemeProviderProps {
 }
 
 export function ThemeProvider({ children, initialChoice }: ThemeProviderProps) {
-  const [choice, setChoice] = useState<ThemeChoice>(() => initialChoice ?? readStoredChoice());
-  const [resolved, setResolved] = useState<"light" | "dark">(() => resolveChoice(initialChoice ?? readStoredChoice()));
+  const [choice, setChoice] = useState<ThemeChoice>(
+    () => initialChoice ?? readStoredChoice(),
+  );
+  const [resolved, setResolved] = useState<"light" | "dark">(() =>
+    resolveChoice(initialChoice ?? readStoredChoice()),
+  );
 
   useEffect(() => {
     applyTheme(resolved, choice);
   }, [resolved, choice]);
 
   useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return undefined;
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    )
+      return undefined;
     if (choice !== "system") return undefined;
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
     const handler = () => setResolved(mq.matches ? "dark" : "light");
@@ -67,19 +81,20 @@ export function ThemeProvider({ children, initialChoice }: ThemeProviderProps) {
     setChoice(next);
     setResolved(resolveChoice(next));
     if (typeof window !== "undefined") {
-      window.localStorage.setItem(STORAGE_KEY, next);
+      try {
+        window.localStorage.setItem(STORAGE_KEY, next);
+      } catch {
+        /* Keep the preference in memory. */
+      }
     }
   }, []);
 
-  const value = useMemo<ThemeContextValue>(() => ({ choice, resolved, setTheme }), [choice, resolved, setTheme]);
+  const value = useMemo<ThemeContextValue>(
+    () => ({ choice, resolved, setTheme }),
+    [choice, resolved, setTheme],
+  );
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
-}
-
-export function useTheme(): ThemeContextValue {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) {
-    throw new Error("useTheme must be called inside <ThemeProvider>");
-  }
-  return ctx;
+  return (
+    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+  );
 }

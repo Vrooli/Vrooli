@@ -29,7 +29,7 @@ func (s *Studio) History(ctx context.Context) ([]RunSummary, error) {
  coalesce(payload->>'$.request.research',0), coalesce(payload->>'$.request.localOnly',0),
  coalesce(json_array_length(payload,'$.drafts'),case when status='done' then 0 else payload->>'$.request.count' end,0),
  coalesce(payload->>'$.request.materialFrom',''),coalesce(payload->>'$.request.revisionOf',''), coalesce(payload->>'$.request.version',0)
- FROM studio_runs WHERE coalesce(json_extract(payload,'$.request.showcase'),0)=0 ORDER BY created DESC LIMIT 100`)
+ FROM studio_runs WHERE NOT EXISTS (SELECT 1 FROM desk_requests WHERE run_id=studio_runs.id) AND coalesce(json_extract(payload,'$.request.showcase'),0)=0 ORDER BY created DESC LIMIT 100`)
 	if err != nil {
 		return nil, err
 	}

@@ -17,6 +17,12 @@ export type InspectionDetector = {
   taskId?: string;
 };
 export type InspectionResult = {
+  citationChecks?: {
+    offset: number;
+    text: string;
+    citations?: number[];
+    reason: string;
+  }[];
   readerText: string;
   wordCount: number;
   readability: string;
@@ -54,10 +60,16 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 }
 
 export const inspectionApi = {
-  analyze: (text: string, situation: string, detectors: string[]) =>
+  analyze: (
+    text: string,
+    situation: string,
+    detectors: string[],
+    source?: string,
+  ) =>
     post<InspectionResult>("/api/v1/inspection/analyze", {
       text,
       situation,
+      source,
       consentExternal: detectors.length > 0,
       detectors,
     }),

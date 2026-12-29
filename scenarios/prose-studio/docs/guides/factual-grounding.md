@@ -1,70 +1,40 @@
-# Factual grounding and citations
+# Check claims against citations
 
-A research-backed run is generated from evidence fetched through the
-`web-search` scenario. Prose Studio records that evidence on the run and, on
-completion, produces a **grounding** review: for each concrete sentence in each
-draft, whether a supplied source supports it.
+For a research run, Studio records the passages returned by Web Search. Use the saved run to review the generated drafts and the current brief to review later edits.
 
-## Producing a grounded draft
+## Request a research draft
 
 ```sh
 # a research question (web-search finds and pins passages)
-prose-studio write "Explain the Riemann hypothesis for a general technical reader." \
-  --situation article --research-query "Riemann hypothesis statement and significance" \
-  --count 1 --wait --json
+prose-studio write "Explain the Riemann hypothesis for a general technical reader."  --situation article --research-query "Riemann hypothesis statement and significance"  --count 1 --wait --json
 
 # or exact sources (up to four); use this when a broad query cannot be established
-prose-studio write "…" --situation article \
-  --source-url "https://en.wikipedia.org/wiki/Riemann_hypothesis" --count 1 --wait --json
+prose-studio write "Explain what the Riemann hypothesis says and distinguish the statement from a proof." --situation article  --source-url "https://en.wikipedia.org/wiki/Riemann_hypothesis" --count 1 --wait --json
 ```
 
-A resource-bounded, credentialless query that the search service cannot
-establish fails closed:
-`research: web search could not establish the claim (evidence_requirements_unmet)`
-— with the recovery path in `evidence.recovery`. Supply exact `--source-url`
-values instead. This is deliberate: the scenario will not write a "factual" piece
-from evidence it could not obtain.
+If the search service returns `evidence_requirements_unmet`, read `evidence.recovery`. Supply an exact address or revise the question. Studio stops that research request when it cannot retrieve the required evidence.
 
-## Reading the grounding review
+## Read a saved finding
 
-The run carries `evidence.citations` and a `grounding` list, one finding list per
-draft:
+Open **Sources → Original evidence** and expand the draft number. In the run response, `evidence.citations` holds retrieved sources. The outer list in `grounding` follows draft order. Citation numbers start at one.
+
+Consider a controlled example. The excerpt says “Checkout recovered 12% of interrupted orders. Billing recovered 72% of pending charges.” A draft swaps the rates.
 
 ```json
-"grounding": [[
-  {"text": "First posed in 1859 [1], …", "citations": [1], "supported": true},
-  {"text": "Sales grew 63% last quarter [1].", "citations": [1], "supported": false,
-   "reason": "cited a source, but the supplied passage does not state this"}
-]]
+{
+  "grounding": [[{
+    "text": "Checkout recovered 72% of interrupted orders [1]",
+    "citations": [1],
+    "supported": false,
+    "reason": "Check wording, figures and negation against source [1]"
+  }]]
+}
 ```
 
-A sentence is **supported** when it shares enough distinctive wording with a
-supplied excerpt that it cited (`[n]`), or — with no marker — with any supplied
-excerpt. It is **flagged** ("unsupported") when it makes a concrete claim (a
-quantity or a claim verb) with no such support.
+For the lexical check, each cited excerpt needs a sentence with at least three shared distinctive terms, the claim’s figures and a matching first negation. The billing sentence has the number but describes different transactions. A title, URL or reference number alone cannot supply the missing evidence. When a saved claim lacks a marker, the check looks for matching wording in any supplied excerpt. With no sources the saved grounding review is absent.
 
-## What this is, and is not
+## Recheck the current text
 
-It is a **mechanical attribution check**, not verification. It reliably catches:
+Attach the relevant passage under **Brief** and put its number in the draft. Open **Checks → Facts**. Follow the [numbering and revision procedure](studio-v5.md#recheck-a-citation-after-editing). The inspection endpoint accepts optional `source` text alongside `text` and returns `citationChecks` for flagged numbered claims. A check identifies the sentence and its zero-based UTF-16 offset in the submitted text. External detectors receive only the draft when explicitly selected.
 
-- a concrete claim with no source at all;
-- a **bogus citation** — a `[n]` marker attached to a sentence the cited passage
-  does not state (the strongest failure: a model can attach a marker to anything,
-  so a marker alone is never accepted as support).
-
-The verdict is decided by the **source**, never by how plausible or surprising a
-sentence seems (R2): a recent or otherwise surprising statement that its source
-states is **supported**, and a mundane statement its source does not state is
-**flagged**. Never call a claim false, or a model hallucinating, because it
-describes something new or unexpected — check the cited passage.
-
-It does **not** establish truth. A fluent, false sentence that reuses the source's
-own vocabulary can still read as "supported". Treat the review as a checklist for
-a human reader, not a guarantee — which is exactly what the scenario's
-`limitations` say: it "does not verify facts, sources or catch every unfinished
-detail."
-
-The strongest lever on faithfulness is the **writer**: the hosted human-voice
-model when available, otherwise a local writer measured with the local detector
-(see [ai-detection.md](ai-detection.md)); the grounding review bounds the damage
-of the ones that remain.
+Read the excerpt in context and check the actor, event, date, denominator and units. Studio can miss a reversed relationship even when every word and number matches. Accurate paraphrases may trigger warnings. Some English sentences inferring equivalence from a nonsignificant difference trigger an additional reminder to inspect the study design. A quiet panel, a detector score or a `supported` value cannot establish accuracy. Include the reader’s citations in the manuscript before exporting.

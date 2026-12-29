@@ -973,8 +973,22 @@
 @media (max-width: 760px) {
   .studio {
     margin: 0;
-    min-height: calc(100dvh - 1.5rem);
-    padding-bottom: calc(66px + env(safe-area-inset-bottom));
+    /* Keep the action strip outside the scrollport so it cannot cover an edit. */
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: calc(100dvh - var(--rcl-safe-top) - var(--rcl-safe-bottom));
+    min-height: 0;
+  }
+  .studio :is(button, summary, input, select, a) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .studio summary {
+    align-content: center;
+  }
+  .studio .legacy-links a {
+    display: inline-flex;
+    align-items: center;
   }
   .studio-topbar {
     height: 52px;
@@ -999,6 +1013,7 @@
   }
   .studio-body {
     display: block;
+    overflow: auto;
     min-height: 0;
   }
   .studio-rail {
@@ -1029,9 +1044,6 @@
   }
   .brief-strip {
     padding: 14px 13px 10px;
-  }
-  .brief-input {
-    font-size: 15px !important;
   }
   .brief-hint {
     display: none;
@@ -1095,7 +1107,7 @@
   }
   .lower-actions button {
     justify-content: flex-start;
-    min-height: 39px;
+    min-height: 44px;
     padding: 0 7px;
     border: 1px solid #edf0ec;
     border-radius: 6px;
@@ -1136,11 +1148,6 @@
     padding: 13px 17px;
   }
   .mobile-actionbar {
-    position: fixed;
-    z-index: 400;
-    right: 0;
-    bottom: 0;
-    left: 0;
     display: flex;
     align-items: center;
     justify-content: space-around;
@@ -1151,8 +1158,8 @@
     backdrop-filter: blur(12px);
   }
   .mobile-actionbar > button {
-    min-width: 42px;
-    min-height: 42px;
+    min-width: 44px;
+    min-height: 44px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1219,7 +1226,7 @@
   width: min(100%, 920px);
   height: 100dvh;
   z-index: 460;
-  box-shadow: 0 0 0 100vw #14281f55;
+  box-shadow: 0 0 0 100dvmax #14281f55;
 }
 .studio .inspector-close:not([hidden]) {
   display: grid;
@@ -1267,7 +1274,7 @@
 .studio .situation-select {
   max-width: 100%;
   height: auto;
-  min-height: 36px;
+  min-height: 44px;
 }
 .studio .workspace-heading h1 {
   letter-spacing: -0.04em;

@@ -59,7 +59,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Browser UI JSON API for the job application pipeline; the UI contract is intentionally exposed as REST and has no generated Connect procedure or proto payload counterpart."
+        "note": "Job application workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -91,7 +105,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Browser UI JSON API for the job application pipeline; the UI contract is intentionally exposed as REST and has no generated Connect procedure or proto payload counterpart."
+        "note": "Job application workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -123,7 +151,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Browser UI JSON API for the job application pipeline; the UI contract is intentionally exposed as REST and has no generated Connect procedure or proto payload counterpart."
+        "note": "Job application workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -141,7 +183,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Browser UI JSON API for the job application pipeline; the UI contract is intentionally exposed as REST and has no generated Connect procedure or proto payload counterpart."
+        "note": "Job application workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -167,7 +223,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Browser UI JSON API for the job application pipeline; the UI contract is intentionally exposed as REST and has no generated Connect procedure or proto payload counterpart."
+        "note": "Job application workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -185,7 +255,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Browser UI JSON API for the job application pipeline; the UI contract is intentionally exposed as REST and has no generated Connect procedure or proto payload counterpart."
+        "note": "Job application workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -212,7 +296,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Browser UI JSON API for the job application pipeline; the UI contract is intentionally exposed as REST and has no generated Connect procedure or proto payload counterpart."
+        "note": "Job application workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -234,7 +332,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Browser UI JSON API for the job application pipeline; the UI contract is intentionally exposed as REST and has no generated Connect procedure or proto payload counterpart."
+        "note": "Job application workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -252,7 +364,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Browser UI JSON API for the job application pipeline; the UI contract is intentionally exposed as REST and has no generated Connect procedure or proto payload counterpart."
+        "note": "Job application workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -279,7 +405,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Browser UI JSON API for the job application pipeline; the UI contract is intentionally exposed as REST and has no generated Connect procedure or proto payload counterpart."
+        "note": "Job application workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -297,7 +437,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Browser UI JSON API for the job application pipeline; the UI contract is intentionally exposed as REST and has no generated Connect procedure or proto payload counterpart."
+        "note": "Job application workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -322,7 +476,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Browser UI JSON API for the job application pipeline; the UI contract is intentionally exposed as REST and has no generated Connect procedure or proto payload counterpart."
+        "note": "Job application workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -478,6 +646,41 @@
       "category": "styles"
     },
     {
+      "id": "review_piece",
+      "path": "/api/v1/review/items/{id}/piece",
+      "method": "POST",
+      "summary": "Open a verified review version at the writing desk",
+      "description": "Open a private working copy without replacing either the ledger source or earlier edits.",
+      "category": "review",
+      "response": {
+        "type": "ReviewLink",
+        "properties": {
+          "changed": "boolean",
+          "pieceId": "string",
+          "sha256": "string",
+          "version": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Maps a ledger link to a browser editor.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "review_settings",
       "path": "/api/v1/review/settings",
       "method": "GET",
@@ -493,7 +696,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Read by the browser settings page."
+        "note": "Read by the browser settings page.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -512,7 +729,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Saved by the browser settings page."
+        "note": "Saved by the browser settings page.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -539,7 +770,21 @@
       ],
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Read by the in-browser review surface, which cannot use a generated Connect client."
+        "note": "Read by the in-browser review surface, which cannot use a generated Connect client.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -561,7 +806,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Read by the in-browser review surface."
+        "note": "Read by the in-browser review surface.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -581,7 +840,21 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Posted by the in-browser review surface; the shared writer validates the verdict."
+        "note": "Posted by the in-browser review surface; the shared writer validates the verdict.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -605,7 +878,21 @@
       ],
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Read by the in-browser review surface."
+        "note": "Read by the in-browser review surface.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -623,7 +910,255 @@
       },
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Posted by the in-browser review surface; the shared writer validates the flag."
+        "note": "Posted by the in-browser review surface; the shared writer validates the flag.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings_get_defaults",
+      "path": "/api/v1/settings/defaults",
+      "method": "GET",
+      "summary": "Read versioned writing and training defaults",
+      "description": "Read versioned writing and training defaults",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Private installation settings for the browser.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings_put_defaults",
+      "path": "/api/v1/settings/defaults",
+      "method": "PUT",
+      "summary": "Save defaults if the revision still matches",
+      "description": "Save defaults if the revision still matches",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Private installation settings for the browser.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings_get_integration",
+      "path": "/api/v1/settings/integration",
+      "method": "GET",
+      "summary": "Check an integration and find its management page",
+      "description": "Check an integration and find its management page",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Private installation settings for the browser.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings_get_accounts",
+      "path": "/api/v1/settings/accounts",
+      "method": "GET",
+      "summary": "Read linked business accounts",
+      "description": "Read linked business accounts",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Private installation settings for the browser.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings_get_entitlement",
+      "path": "/api/v1/settings/entitlement",
+      "method": "GET",
+      "summary": "Verify the linked customer and signed Compute Manager allowance",
+      "description": "Verify the linked customer and signed Compute Manager allowance",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Private installation settings for the browser.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings_get_usage",
+      "path": "/api/v1/settings/usage",
+      "method": "GET",
+      "summary": "Verify membership and read selected account usage",
+      "description": "Verify membership and read selected account usage",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Private installation settings for the browser.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings_get_backup",
+      "path": "/api/v1/settings/backup",
+      "method": "GET",
+      "summary": "Export an installation library copy",
+      "description": "Export an installation library copy",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Private installation settings for the browser.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings_post_restore-preview",
+      "path": "/api/v1/settings/restore-preview",
+      "method": "POST",
+      "summary": "Validate a portable copy against the library schema without saving changes",
+      "description": "Validate a portable copy against the library schema without saving changes",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Private installation settings for the browser.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "settings_post_restore",
+      "path": "/api/v1/settings/restore",
+      "method": "POST",
+      "summary": "Restore independent copies in one transaction",
+      "description": "Restore independent copies in one transaction",
+      "category": "settings",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Private installation settings for the browser.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -635,7 +1170,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -647,7 +1196,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -659,7 +1222,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "text/event-stream",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -671,7 +1248,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -683,7 +1274,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -695,7 +1300,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -707,7 +1326,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -719,7 +1352,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -731,7 +1378,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -743,7 +1404,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -755,7 +1430,47 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_sources",
+      "path": "/api/v1/studio/sources",
+      "method": "POST",
+      "summary": "Preview evidence for an explicit public query or source URLs without sending a manuscript",
+      "description": "Preview evidence for an explicit public query or source URLs without sending a manuscript",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -767,7 +1482,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -779,7 +1508,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -791,7 +1534,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -803,7 +1560,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "multipart/form-data",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -815,7 +1586,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "binary",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -827,7 +1612,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "binary",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -839,7 +1638,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -851,7 +1664,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -863,7 +1690,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -875,7 +1716,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -887,7 +1742,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -899,7 +1768,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -911,7 +1794,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -923,7 +1820,21 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -935,7 +1846,1737 @@
       "category": "studio",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Writing workspace browser API shared by the interactive editor and its CLI."
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_feedback",
+      "path": "/api/v1/studio/pieces/{id}/requests",
+      "method": "POST",
+      "summary": "Save feedback or request a local revision of the exact working copy",
+      "description": "Save feedback or request a local revision of the exact working copy",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_requests",
+      "path": "/api/v1/studio/pieces/{id}/requests",
+      "method": "GET",
+      "summary": "List feedback and proposal states for one piece",
+      "description": "List feedback and proposal states for one piece",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_request",
+      "path": "/api/v1/studio/requests/{id}",
+      "method": "GET",
+      "summary": "Read the original feedback, base and proposed alternatives",
+      "description": "Read the original feedback, base and proposed alternatives",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_compare",
+      "path": "/api/v1/studio/pieces/{id}/compare",
+      "method": "POST",
+      "summary": "Compare a proposal or historical text with the working copy",
+      "description": "Compare a proposal or historical text with the working copy",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_decision",
+      "path": "/api/v1/studio/requests/{id}/decisions",
+      "method": "POST",
+      "summary": "Save choices, apply selected changes, discard a proposal or cancel waiting work",
+      "description": "Save choices, apply selected changes, discard a proposal or cancel waiting work",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_project_handback",
+      "path": "/api/v1/studio/projects/{id}/handback",
+      "method": "POST",
+      "summary": "Freeze chapter order and clean manuscript in a single transaction",
+      "description": "Freeze chapter order and clean manuscript in a single transaction",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_handback",
+      "path": "/api/v1/studio/pieces/{id}/handback",
+      "method": "POST",
+      "summary": "Freeze a clean copy for private export",
+      "description": "Freeze a clean copy for private export",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_content_preview",
+      "path": "/api/v1/studio/content-desk/{id}",
+      "method": "GET",
+      "summary": "Preview a verified Content Desk draft revision",
+      "description": "Preview a verified Content Desk draft revision",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_content_open",
+      "path": "/api/v1/studio/content-desk/{id}",
+      "method": "POST",
+      "summary": "Open a verified private working copy of a Content Desk draft",
+      "description": "Open a verified private working copy of a Content Desk draft",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_destination",
+      "path": "/api/v1/studio/pieces/{id}/destination",
+      "method": "GET",
+      "summary": "Read the bound draft or document section",
+      "description": "Read the bound draft or document section",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_return",
+      "path": "/api/v1/studio/pieces/{id}/return",
+      "method": "POST",
+      "summary": "Return approved text to its unchanged source without publishing",
+      "description": "Return approved text to its unchanged source without publishing",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_intake",
+      "path": "/api/v1/studio/intake",
+      "method": "GET",
+      "summary": "Resume private draft intake",
+      "description": "Resume private draft intake",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_save_intake",
+      "path": "/api/v1/studio/intake",
+      "method": "PUT",
+      "summary": "Save or clear unfinished intake",
+      "description": "Save or clear unfinished intake",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_projects",
+      "path": "/api/v1/studio/projects",
+      "method": "GET",
+      "summary": "Browse filtered projects and piece summaries",
+      "description": "Browse filtered projects and piece summaries",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_create_project",
+      "path": "/api/v1/studio/projects",
+      "method": "POST",
+      "summary": "Start a project",
+      "description": "Start a project",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_project",
+      "path": "/api/v1/studio/projects/{id}",
+      "method": "GET",
+      "summary": "Open a project outline",
+      "description": "Open a project outline",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_update_project",
+      "path": "/api/v1/studio/projects/{id}",
+      "method": "PATCH",
+      "summary": "Edit, reorder, pin or archive a project",
+      "description": "Edit, reorder, pin or archive a project",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_add_piece",
+      "path": "/api/v1/studio/projects/{id}/pieces",
+      "method": "POST",
+      "summary": "Add a piece to the outline",
+      "description": "Add a piece to the outline",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_piece",
+      "path": "/api/v1/studio/pieces/{id}",
+      "method": "GET",
+      "summary": "Open a working copy and private notes",
+      "description": "Open a working copy and private notes",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_working",
+      "path": "/api/v1/studio/pieces/{id}/working",
+      "method": "PUT",
+      "summary": "Update or review a working copy",
+      "description": "Update or review a working copy",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_versions",
+      "path": "/api/v1/studio/pieces/{id}/versions",
+      "method": "GET",
+      "summary": "Read saved versions in reverse order",
+      "description": "Read saved versions in reverse order",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_snapshot",
+      "path": "/api/v1/studio/pieces/{id}/versions",
+      "method": "POST",
+      "summary": "Name a new immutable version",
+      "description": "Name a new immutable version",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_restore",
+      "path": "/api/v1/studio/pieces/{id}/restore",
+      "method": "POST",
+      "summary": "Restore a version as a new child",
+      "description": "Restore a version as a new child",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_note",
+      "path": "/api/v1/studio/pieces/{id}/notes",
+      "method": "POST",
+      "summary": "Annotate a piece or unique passage",
+      "description": "Annotate a piece or unique passage",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_resolve",
+      "path": "/api/v1/studio/pieces/{id}/notes/{noteId}",
+      "method": "PATCH",
+      "summary": "Resolve or reopen a private note",
+      "description": "Resolve or reopen a private note",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "studio_search",
+      "path": "/api/v1/studio/search",
+      "method": "GET",
+      "summary": "Search passages, versions and private notes",
+      "description": "Search passages, versions and private notes",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_status",
+      "path": "/api/v1/models/jobs/{job}",
+      "method": "GET",
+      "summary": "Read progress and queue state",
+      "description": "Read progress and queue state",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_cancel",
+      "path": "/api/v1/models/jobs/{job}/cancel",
+      "method": "POST",
+      "summary": "Request cancellation and verify process exit",
+      "description": "Request cancellation and verify process exit",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_receipt",
+      "path": "/api/v1/models/jobs/{job}/receipt",
+      "method": "GET",
+      "summary": "Download a redacted job receipt",
+      "description": "Download a redacted job receipt",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_comparison",
+      "path": "/api/v1/models/jobs/{job}/comparison",
+      "method": "GET",
+      "summary": "Read blind held-out comparisons",
+      "description": "Read blind held-out comparisons",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_votes",
+      "path": "/api/v1/models/jobs/{job}/votes",
+      "method": "POST",
+      "summary": "Lock a reading decision",
+      "description": "Lock a reading decision",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_promote",
+      "path": "/api/v1/models/jobs/{job}/promote",
+      "method": "POST",
+      "summary": "Check qualification for private serving",
+      "description": "Check qualification for private serving",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_recipes",
+      "path": "/api/v1/models/recipes",
+      "method": "GET",
+      "summary": "Read compatible Forge training recipes",
+      "description": "Read compatible Forge training recipes",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_readiness",
+      "path": "/api/v1/models/readiness",
+      "method": "GET",
+      "summary": "Check installed bases, hardware and training prerequisites",
+      "description": "Check installed bases, hardware and training prerequisites",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_corpora",
+      "path": "/api/v1/models/corpora",
+      "method": "GET",
+      "summary": "Find writing sets",
+      "description": "Find writing sets",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_create",
+      "path": "/api/v1/models/corpora",
+      "method": "POST",
+      "summary": "Create a writing set",
+      "description": "Create a writing set",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_show",
+      "path": "/api/v1/models/corpora/{id}",
+      "method": "GET",
+      "summary": "Inspect a writing set",
+      "description": "Inspect a writing set",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_update",
+      "path": "/api/v1/models/corpora/{id}",
+      "method": "PATCH",
+      "summary": "Update set details",
+      "description": "Update set details",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_archive",
+      "path": "/api/v1/models/corpora/{id}",
+      "method": "DELETE",
+      "summary": "Archive a set",
+      "description": "Archive a set",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_restore",
+      "path": "/api/v1/models/corpora/{id}/restore",
+      "method": "POST",
+      "summary": "Restore a set",
+      "description": "Restore a set",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_samples",
+      "path": "/api/v1/models/corpora/{id}/samples",
+      "method": "GET",
+      "summary": "Read a page of private samples",
+      "description": "Read a page of private samples",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_add",
+      "path": "/api/v1/models/corpora/{id}/samples",
+      "method": "POST",
+      "summary": "Add a writing sample",
+      "description": "Add a writing sample",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_sample",
+      "path": "/api/v1/models/corpora/{id}/samples/{sid}",
+      "method": "GET",
+      "summary": "Inspect one sample",
+      "description": "Inspect one sample",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_edit",
+      "path": "/api/v1/models/corpora/{id}/samples/{sid}",
+      "method": "PATCH",
+      "summary": "Revise a writing sample",
+      "description": "Revise a writing sample",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_remove",
+      "path": "/api/v1/models/corpora/{id}/samples/{sid}",
+      "method": "DELETE",
+      "summary": "Archive a writing sample",
+      "description": "Archive a writing sample",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_recover",
+      "path": "/api/v1/models/corpora/{id}/samples/{sid}/restore",
+      "method": "POST",
+      "summary": "Restore a writing sample",
+      "description": "Restore a writing sample",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_withdraw",
+      "path": "/api/v1/models/corpora/{id}/samples/{sid}/withdraw",
+      "method": "POST",
+      "summary": "Revoke permission across affected snapshots",
+      "description": "Revoke permission across affected snapshots",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_bulk",
+      "path": "/api/v1/models/corpora/{id}/bulk",
+      "method": "POST",
+      "summary": "Assign selected samples to a split",
+      "description": "Assign selected samples to a split",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_export",
+      "path": "/api/v1/models/corpora/{id}/export",
+      "method": "GET",
+      "summary": "Export metadata or explicitly include private text",
+      "description": "Export metadata or explicitly include private text",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_check",
+      "path": "/api/v1/models/corpora/{id}/check",
+      "method": "POST",
+      "summary": "Check permissions and split isolation",
+      "description": "Check permissions and split isolation",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_build",
+      "path": "/api/v1/models/corpora/{id}/build",
+      "method": "POST",
+      "summary": "Freeze verified training and held-out partitions",
+      "description": "Freeze verified training and held-out partitions",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_imports",
+      "path": "/api/v1/models/corpora/{id}/imports",
+      "method": "POST",
+      "summary": "Start a resumable import",
+      "description": "Start a resumable import",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_chunk",
+      "path": "/api/v1/models/corpora/{id}/imports/{iid}/chunks/{n}",
+      "method": "PUT",
+      "summary": "Acknowledge a numbered import chunk",
+      "description": "Acknowledge a numbered import chunk",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_preview",
+      "path": "/api/v1/models/corpora/{id}/imports/{iid}/preview",
+      "method": "POST",
+      "summary": "Preview an exact import",
+      "description": "Preview an exact import",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_commit",
+      "path": "/api/v1/models/corpora/{id}/imports/{iid}/commit",
+      "method": "POST",
+      "summary": "Commit a reviewed import",
+      "description": "Commit a reviewed import",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_collect",
+      "path": "/api/v1/models/corpora/{id}/collections",
+      "method": "POST",
+      "summary": "Collect authored material from an export or one shared article",
+      "description": "Collect authored material from an export or one shared article",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_collection_capabilities",
+      "path": "/api/v1/models/collections/capabilities",
+      "method": "GET",
+      "summary": "Check shared Chrome authority without opening any tab",
+      "description": "Check shared Chrome authority without opening any tab",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_collections",
+      "path": "/api/v1/models/corpora/{id}/collections",
+      "method": "GET",
+      "summary": "List private collection checkpoints",
+      "description": "List private collection checkpoints",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_collection",
+      "path": "/api/v1/models/collections/{cid}",
+      "method": "GET",
+      "summary": "Inspect collection counts and gaps",
+      "description": "Inspect collection counts and gaps",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_collection_resume",
+      "path": "/api/v1/models/collections/{cid}/resume",
+      "method": "POST",
+      "summary": "Read one more explicitly offered article",
+      "description": "Read one more explicitly offered article",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_collection_finish",
+      "path": "/api/v1/models/collections/{cid}/finish",
+      "method": "POST",
+      "summary": "Freeze collected articles for private review",
+      "description": "Freeze collected articles for private review",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_collection_cancel",
+      "path": "/api/v1/models/collections/{cid}/cancel",
+      "method": "POST",
+      "summary": "Stop reading and discard uncommitted material",
+      "description": "Stop reading and discard uncommitted material",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_voice",
+      "path": "/api/v1/models/drafts/{piece}/voice",
+      "method": "GET",
+      "summary": "Read a private voice binding",
+      "description": "Read a private voice binding",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_attach",
+      "path": "/api/v1/models/drafts/{piece}/voice",
+      "method": "PUT",
+      "summary": "Attach an exact private voice without changing draft text",
+      "description": "Attach an exact private voice without changing draft text",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_detach",
+      "path": "/api/v1/models/drafts/{piece}/voice",
+      "method": "DELETE",
+      "summary": "Detach a private voice",
+      "description": "Detach a private voice",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "training_rollback",
+      "path": "/api/v1/models/drafts/{piece}/voice/rollback",
+      "method": "POST",
+      "summary": "Restore a prior authorized private voice",
+      "description": "Restore a prior authorized private voice",
+      "category": "studio",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Writing workspace browser API shared by the interactive editor and its CLI.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     }
   ]

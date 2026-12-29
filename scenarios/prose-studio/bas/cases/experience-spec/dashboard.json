@@ -1,9 +1,9 @@
 {
   "metadata": {
     "name": "experience-dashboard-spec-smoke",
-    "description": "Generated observer smoke for active experience page dashboard.",
-    "requirement": "OT-P0-001",
-    "version": "1",
+    "description": "Check Writing tools at /overview without editing records.",
+    "requirement": "PS-P0-029",
+    "version": "2",
     "labels": {
       "reset": "none",
       "spec_entry_id": "dashboard",
@@ -17,21 +17,23 @@
   },
   "nodes": [
     {
-      "id": "navigate-dashboard",
+      "id": "open-dashboard-1",
       "action": {
         "type": "ACTION_TYPE_NAVIGATE",
         "navigate": {
           "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
           "scenario": "prose-studio",
-          "scenario_path": "/",
+          "scenario_path": "/overview",
           "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
           "timeout_ms": 30000
         },
-        "metadata": { "label": "Open Dashboard" }
+        "metadata": {
+          "label": "Open /overview"
+        }
       }
     },
     {
-      "id": "wait-dashboard-page",
+      "id": "wait-dashboard-1-1",
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
@@ -39,7 +41,9 @@
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         },
-        "metadata": { "label": "Dashboard page visible" }
+        "metadata": {
+          "label": "See pages.dashboard"
+        }
       }
     }
   ]

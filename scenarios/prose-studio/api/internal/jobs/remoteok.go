@@ -47,14 +47,10 @@ func (p *RemoteOKProvider) Search(ctx context.Context, query string) ([]Opening,
 		if strings.TrimSpace(job.Position) == "" || strings.TrimSpace(job.Company) == "" {
 			continue
 		}
-		jobURL := strings.TrimSpace(job.URL)
-		if jobURL == "" && strings.TrimSpace(job.ID) != "" {
-			jobURL = "https://remoteok.com/remote-jobs/" + url.PathEscape(job.ID)
-		}
 		openings = append(openings, Opening{
 			ID: job.ID, Company: strings.TrimSpace(job.Company),
 			Title: strings.TrimSpace(job.Position), Location: strings.TrimSpace(job.Location),
-			URL: jobURL, Source: "Remote OK", SourceID: job.ID,
+			URL: job.link(), Source: "Remote OK", SourceID: job.ID,
 			Description: strings.TrimSpace(job.Description), Status: "found",
 		})
 	}
@@ -116,4 +112,12 @@ func searchTags(query string) string {
 		tags = append(tags, part)
 	}
 	return strings.Join(tags, ",")
+}
+
+func (job remoteOKJob) link() string {
+	jobURL := strings.TrimSpace(job.URL)
+	if jobURL == "" && strings.TrimSpace(job.ID) != "" {
+		jobURL = "https://remoteok.com/remote-jobs/" + url.PathEscape(job.ID)
+	}
+	return jobURL
 }

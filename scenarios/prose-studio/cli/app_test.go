@@ -58,3 +58,13 @@ func TestMetadata(t *testing.T) {
 		t.Fatal("appVersion must not be empty")
 	}
 }
+
+func TestOfflineHelpTree(t *testing.T) {
+	for path, want := range map[string]string{"corpus": "collection", "corpus sample": "withdraw", "corpus collection": "resume", "training": "promote", "voice": "rollback", "write": "situations", "write situations": "upsert", "write desk": "handback", "write desk open": "--piece"} {
+		var out strings.Builder
+		handled, err := localHelp(&out, strings.Fields(path+" --help"))
+		if !handled || err != nil || !strings.Contains(out.String(), want) {
+			t.Errorf("%s: %v %v %q", path, handled, err, out.String())
+		}
+	}
+}

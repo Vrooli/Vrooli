@@ -66,6 +66,21 @@ func (s *Service) RenderDeliverable(ctx context.Context, documentID string, opts
 	}
 
 	outdir := filepath.Join(s.deliverablesDir, doc.ID)
+	deliverable, err := s.writeDeliverable(doc, opts, title, outdir)
+	if err != nil {
+		return Deliverable{}, err
+	}
+	manifest, err := json.MarshalIndent(deliverable, "", " ")
+	if err != nil {
+		return Deliverable{}, err
+	}
+	if err := storage.WriteFileAtomic(filepath.Join(outdir, "deliverable.json"), manifest, storage.DefaultFilePerm); err != nil {
+		return Deliverable{}, fmt.Errorf("write deliverable manifest: %w", err)
+	}
+	return deliverable, nil
+}
+
+func (s *Service) writeDeliverable(doc Document, opts RenderOptions, title, outdir string) (Deliverable, error) {
 	assetsDir := filepath.Join(outdir, "assets")
 	if err := storage.EnsureDirectory(assetsDir, storage.DefaultDirPerm); err != nil {
 		return Deliverable{}, fmt.Errorf("create deliverable directory: %w", err)
@@ -102,13 +117,6 @@ func (s *Service) RenderDeliverable(ctx context.Context, documentID string, opts
 		if pdfPath, ok := renderPDF(htmlPath, outdir); ok {
 			deliverable.PDF = pdfPath
 		}
-	}
-	manifest, err := json.MarshalIndent(deliverable, "", " ")
-	if err != nil {
-		return Deliverable{}, err
-	}
-	if err := storage.WriteFileAtomic(filepath.Join(outdir, "deliverable.json"), manifest, storage.DefaultFilePerm); err != nil {
-		return Deliverable{}, fmt.Errorf("write deliverable manifest: %w", err)
 	}
 	return deliverable, nil
 }

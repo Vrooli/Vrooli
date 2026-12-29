@@ -1,19 +1,8 @@
 # Decisions — Prose Studio
 
-This document records durable decisions and tradeoffs future agents
-should not accidentally relitigate.
+## Writing and storage policy
 
-
-Use this document when a choice:
-
-- affects multiple files or future agents,
-- rejects a plausible alternative,
-- changes architecture, deployment, data, security, monetization, or
-  testing direction,
-- needs a revisit trigger.
-
-Routine implementation log entries belong in [`PROGRESS.md`](PROGRESS.md).
-Known unresolved issues belong in [`PROBLEMS.md`](PROBLEMS.md).
+Record why a writing policy or storage boundary exists and when to reconsider it. Keep ongoing work in [progress](PROGRESS.md) and unresolved issues in [problems](PROBLEMS.md).
 
 ## Decision Log
 

@@ -10,7 +10,7 @@ export function ApplicationDesk() {
   return (
     <WritingStudioPage
       application={application}
-      onNewPage={() => navigate("/", { replace: true })}
+      onNewPage={() => navigate("/classic", { replace: true })}
     />
   );
 }
@@ -20,7 +20,7 @@ export function ApplicationUnavailable() {
   return (
     <main className="mx-auto grid max-w-xl gap-4 p-6">
       <p role="alert">{t(strings.workspace.applicationUnavailable)}</p>
-      <Link className="underline" to="/jobs">
+      <Link className="inline-flex min-h-11 items-center underline" to="/jobs">
         {t(strings.workspace.jobReadiness)}
       </Link>
     </main>

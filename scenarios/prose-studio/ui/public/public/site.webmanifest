@@ -1,6 +1,6 @@
 {
-  "background_color": "#f8fafc",
-  "description": "Governed natural-language generation: a query plus a named writing style becomes a measured set of candidate outputs, converged to one committed document",
+  "background_color": "#fffdf5",
+  "description": "Write, compare revisions and keep a private library of your work.",
   "display": "standalone",
   "icons": [
     {
@@ -20,5 +20,5 @@
   "scope": "../",
   "short_name": "prose-studio",
   "start_url": "../",
-  "theme_color": "#f8fafc"
+  "theme_color": "#fffdf5"
 }

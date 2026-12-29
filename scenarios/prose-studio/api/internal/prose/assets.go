@@ -66,23 +66,9 @@ func ValidateAsset(a Asset) (Asset, error) {
 		a.MediaType = ""
 		a.SHA256 = ""
 	case AssetKindImage:
-		if len(a.Content) == 0 {
-			return Asset{}, ErrAssetImageEmpty
+		if err := prepareImageAsset(&a); err != nil {
+			return Asset{}, err
 		}
-		if len(a.Content) > maxAssetBytes {
-			return Asset{}, fmt.Errorf("%w: %d bytes exceeds %d", ErrAssetImageTooLarge, len(a.Content), maxAssetBytes)
-		}
-		if a.MediaType == "" {
-			a.MediaType = "image/png"
-		}
-		if !allowedImageMediaTypes[a.MediaType] {
-			return Asset{}, fmt.Errorf("%w: %s", ErrAssetMediaTypeUnsupported, a.MediaType)
-		}
-		// The digest is derived, never trusted from the caller, so drift is
-		// detectable later.
-		sum := sha256.Sum256(a.Content)
-		a.SHA256 = hex.EncodeToString(sum[:])
-		a.Chart = nil
 	default:
 		return Asset{}, fmt.Errorf("%w: %q", ErrAssetKindUnsupported, a.Kind)
 	}
@@ -94,6 +80,27 @@ func ValidateAsset(a Asset) (Asset, error) {
 		}
 	}
 	return a, nil
+}
+
+func prepareImageAsset(a *Asset) error {
+	if len(a.Content) == 0 {
+		return ErrAssetImageEmpty
+	}
+	if len(a.Content) > maxAssetBytes {
+		return fmt.Errorf("%w: %d bytes exceeds %d", ErrAssetImageTooLarge, len(a.Content), maxAssetBytes)
+	}
+	if a.MediaType == "" {
+		a.MediaType = "image/png"
+	}
+	if !allowedImageMediaTypes[a.MediaType] {
+		return fmt.Errorf("%w: %s", ErrAssetMediaTypeUnsupported, a.MediaType)
+	}
+	// The digest is derived, never trusted from the caller, so drift is
+	// detectable later.
+	sum := sha256.Sum256(a.Content)
+	a.SHA256 = hex.EncodeToString(sum[:])
+	a.Chart = nil
+	return nil
 }
 
 func validateChart(c *Chart) error {
@@ -144,105 +151,69 @@ var chartPalette = []string{"#3b82f6", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6
 // deterministic: no fonts, no external files, no randomness. Two calls with the
 // same spec produce byte-identical output.
 func ChartSVG(c Chart) string {
-	const (
-		width, height = 720.0, 420.0
-		padLeft       = 64.0
-		padRight      = 24.0
-		padTop        = 48.0
-		padBottom     = 96.0
-	)
-	plotW := width - padLeft - padRight
-	plotH := height - padTop - padBottom
+	categories, ceiling := chartScale(c)
+	b := new(strings.Builder)
+	fmt.Fprintf(b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %s %s" width="%s" height="%s" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" role="img">`, fmtNum(chartWidth), fmtNum(chartHeight), fmtNum(chartWidth), fmtNum(chartHeight))
 
+	if strings.TrimSpace(c.Title) != "" {
+		fmt.Fprintf(b, `<text x="%s" y="26" text-anchor="middle" font-size="18" font-weight="600" fill="#111827">%s</text>`, fmtNum(chartWidth/2), html.EscapeString(c.Title))
+	}
+
+	drawChartAxes(b, ceiling)
+	drawChartBars(b, c, categories, ceiling)
+	drawChartLabels(b, c)
+	b.WriteString(`</svg>`)
+	return b.String()
+}
+
+const (
+	chartWidth, chartHeight = 720.0, 420.0
+	padLeft, padTop         = 64.0, 48.0
+	plotW                   = chartWidth - padLeft - 24.0
+	plotH                   = chartHeight - padTop - 96.0
+)
+
+func chartScale(c Chart) ([]string, float64) {
 	// Category axis: labels are unioned across series in first-seen order so a
 	// grouped chart lines every series' bar up under the same category.
 	var categories []string
-	categoryIndex := map[string]int{}
+	seen := make(map[string]bool)
+	ceiling := 0.0
 	for _, s := range c.Series {
 		for _, p := range s.Points {
-			if _, ok := categoryIndex[p.Label]; !ok {
-				categoryIndex[p.Label] = len(categories)
+			if !seen[p.Label] {
+				seen[p.Label] = true
 				categories = append(categories, p.Label)
+			}
+			if p.Value > ceiling {
+				ceiling = p.Value
 			}
 		}
 	}
 	if len(categories) == 0 {
 		categories = []string{""}
 	}
-
-	max := 0.0
-	for _, s := range c.Series {
-		for _, p := range s.Points {
-			if p.Value > max {
-				max = p.Value
-			}
-		}
+	if ceiling <= 0 {
+		ceiling = 1
 	}
-	if max <= 0 {
-		max = 1
-	}
+	return categories, ceiling
+}
 
-	var b strings.Builder
-	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 `)
-	b.WriteString(fmtNum(width))
-	b.WriteString(" ")
-	b.WriteString(fmtNum(height))
-	b.WriteString(`" width="`)
-	b.WriteString(fmtNum(width))
-	b.WriteString(`" height="`)
-	b.WriteString(fmtNum(height))
-	b.WriteString(`" font-family="-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif" role="img">`)
-
-	if strings.TrimSpace(c.Title) != "" {
-		b.WriteString(`<text x="`)
-		b.WriteString(fmtNum(width / 2))
-		b.WriteString(`" y="26" text-anchor="middle" font-size="18" font-weight="600" fill="#111827">`)
-		b.WriteString(html.EscapeString(c.Title))
-		b.WriteString(`</text>`)
-	}
-
+func drawChartAxes(b *strings.Builder, ceiling float64) {
 	// Horizontal gridlines at 0/25/50/75/100% with value labels.
 	for i := 0; i <= 4; i++ {
 		frac := float64(i) / 4
 		y := padTop + plotH - frac*plotH
-		b.WriteString(`<line x1="`)
-		b.WriteString(fmtNum(padLeft))
-		b.WriteString(`" y1="`)
-		b.WriteString(fmtNum(y))
-		b.WriteString(`" x2="`)
-		b.WriteString(fmtNum(padLeft + plotW))
-		b.WriteString(`" y2="`)
-		b.WriteString(fmtNum(y))
-		b.WriteString(`" stroke="#e5e7eb" stroke-width="1"/>`)
-		b.WriteString(`<text x="`)
-		b.WriteString(fmtNum(padLeft - 8))
-		b.WriteString(`" y="`)
-		b.WriteString(fmtNum(y + 4))
-		b.WriteString(`" text-anchor="end" font-size="11" fill="#6b7280">`)
-		b.WriteString(fmtNum(max * frac))
-		b.WriteString(`</text>`)
+		fmt.Fprintf(b, `<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#e5e7eb" stroke-width="1"/>`, fmtNum(padLeft), fmtNum(y), fmtNum(padLeft+plotW), fmtNum(y))
+		fmt.Fprintf(b, `<text x="%s" y="%s" text-anchor="end" font-size="11" fill="#6b7280">%s</text>`, fmtNum(padLeft-8), fmtNum(y+4), fmtNum(ceiling*frac))
 	}
 
 	// Axes.
-	b.WriteString(`<line x1="`)
-	b.WriteString(fmtNum(padLeft))
-	b.WriteString(`" y1="`)
-	b.WriteString(fmtNum(padTop))
-	b.WriteString(`" x2="`)
-	b.WriteString(fmtNum(padLeft))
-	b.WriteString(`" y2="`)
-	b.WriteString(fmtNum(padTop + plotH))
-	b.WriteString(`" stroke="#9ca3af" stroke-width="1.5"/>`)
-	b.WriteString(`<line x1="`)
-	b.WriteString(fmtNum(padLeft))
-	b.WriteString(`" y1="`)
-	b.WriteString(fmtNum(padTop + plotH))
-	b.WriteString(`" x2="`)
-	b.WriteString(fmtNum(padLeft + plotW))
-	b.WriteString(`" y2="`)
-	b.WriteString(fmtNum(padTop + plotH))
-	b.WriteString(`" stroke="#9ca3af" stroke-width="1.5"/>`)
+	fmt.Fprintf(b, `<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#9ca3af" stroke-width="1.5"/>`, fmtNum(padLeft), fmtNum(padTop), fmtNum(padLeft), fmtNum(padTop+plotH))
+	fmt.Fprintf(b, `<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="#9ca3af" stroke-width="1.5"/>`, fmtNum(padLeft), fmtNum(padTop+plotH), fmtNum(padLeft+plotW), fmtNum(padTop+plotH))
+}
 
+func drawChartBars(b *strings.Builder, c Chart, categories []string, ceiling float64) {
 	// Grouped bars.
 	seriesCount := len(c.Series)
 	slot := plotW / float64(len(categories))
@@ -251,92 +222,47 @@ func ChartSVG(c Chart) string {
 	for ci, cat := range categories {
 		groupX := padLeft + slot*float64(ci) + (slot-groupW)/2
 		for si, s := range c.Series {
-			val, ok := valueFor(s, cat, categoryIndex)
+			val, ok := valueFor(s, cat)
 			if !ok {
 				continue
 			}
-			barH := (val / max) * plotH
+			barH := (val / ceiling) * plotH
 			if barH < 0 {
 				barH = 0
 			}
 			x := groupX + float64(si)*barW
 			y := padTop + plotH - barH
-			b.WriteString(`<rect x="`)
-			b.WriteString(fmtNum(x))
-			b.WriteString(`" y="`)
-			b.WriteString(fmtNum(y))
-			b.WriteString(`" width="`)
-			b.WriteString(fmtNum(barW))
-			b.WriteString(`" height="`)
-			b.WriteString(fmtNum(barH))
-			b.WriteString(`" fill="`)
-			b.WriteString(chartPalette[si%len(chartPalette)])
-			b.WriteString(`"/>`)
+			fmt.Fprintf(b, `<rect x="%s" y="%s" width="%s" height="%s" fill="%s"/>`, fmtNum(x), fmtNum(y), fmtNum(barW), fmtNum(barH), chartPalette[si%len(chartPalette)])
 		}
 		labelX := padLeft + slot*float64(ci) + slot/2
-		b.WriteString(`<text x="`)
-		b.WriteString(fmtNum(labelX))
-		b.WriteString(`" y="`)
-		b.WriteString(fmtNum(padTop + plotH + 20))
-		b.WriteString(`" text-anchor="end" font-size="12" fill="#374151" transform="rotate(-35 `)
-		b.WriteString(fmtNum(labelX))
-		b.WriteString(" ")
-		b.WriteString(fmtNum(padTop + plotH + 20))
-		b.WriteString(`)">`)
-		b.WriteString(html.EscapeString(cat))
-		b.WriteString(`</text>`)
+		fmt.Fprintf(b, `<text x="%s" y="%s" text-anchor="end" font-size="12" fill="#374151" transform="rotate(-35 %s %s)">%s</text>`, fmtNum(labelX), fmtNum(padTop+plotH+20), fmtNum(labelX), fmtNum(padTop+plotH+20), html.EscapeString(cat))
 	}
+}
 
+func drawChartLabels(b *strings.Builder, c Chart) {
 	// Axis titles.
 	if strings.TrimSpace(c.XLabel) != "" {
-		b.WriteString(`<text x="`)
-		b.WriteString(fmtNum(padLeft + plotW/2))
-		b.WriteString(`" y="`)
-		b.WriteString(fmtNum(height - 6))
-		b.WriteString(`" text-anchor="middle" font-size="12" fill="#6b7280">`)
-		b.WriteString(html.EscapeString(c.XLabel))
-		b.WriteString(`</text>`)
+		fmt.Fprintf(b, `<text x="%s" y="%s" text-anchor="middle" font-size="12" fill="#6b7280">%s</text>`, fmtNum(padLeft+plotW/2), fmtNum(chartHeight-6), html.EscapeString(c.XLabel))
 	}
 	if strings.TrimSpace(c.YLabel) != "" {
-		b.WriteString(`<text x="16" y="`)
-		b.WriteString(fmtNum(padTop + plotH/2))
-		b.WriteString(`" text-anchor="middle" font-size="12" fill="#6b7280" transform="rotate(-90 16 `)
-		b.WriteString(fmtNum(padTop + plotH/2))
-		b.WriteString(`)">`)
-		b.WriteString(html.EscapeString(c.YLabel))
-		b.WriteString(`</text>`)
+		fmt.Fprintf(b, `<text x="16" y="%s" text-anchor="middle" font-size="12" fill="#6b7280" transform="rotate(-90 16 %s)">%s</text>`, fmtNum(padTop+plotH/2), fmtNum(padTop+plotH/2), html.EscapeString(c.YLabel))
 	}
 
 	// Legend, one entry per series, along the bottom.
-	if seriesCount > 1 {
+	if len(c.Series) > 1 {
 		b.WriteString(`<g font-size="12" fill="#374151">`)
 		x := padLeft
 		legendY := padTop + plotH + 56
 		for si, s := range c.Series {
-			b.WriteString(`<rect x="`)
-			b.WriteString(fmtNum(x))
-			b.WriteString(`" y="`)
-			b.WriteString(fmtNum(legendY - 9))
-			b.WriteString(`" width="10" height="10" fill="`)
-			b.WriteString(chartPalette[si%len(chartPalette)])
-			b.WriteString(`"/>`)
-			b.WriteString(`<text x="`)
-			b.WriteString(fmtNum(x + 15))
-			b.WriteString(`" y="`)
-			b.WriteString(fmtNum(legendY))
-			b.WriteString(`">`)
-			b.WriteString(html.EscapeString(s.Label))
-			b.WriteString(`</text>`)
+			fmt.Fprintf(b, `<rect x="%s" y="%s" width="10" height="10" fill="%s"/>`, fmtNum(x), fmtNum(legendY-9), chartPalette[si%len(chartPalette)])
+			fmt.Fprintf(b, `<text x="%s" y="%s">%s</text>`, fmtNum(x+15), fmtNum(legendY), html.EscapeString(s.Label))
 			x += 15 + float64(len(s.Label))*7 + 18
 		}
 		b.WriteString(`</g>`)
 	}
-
-	b.WriteString(`</svg>`)
-	return b.String()
 }
 
-func valueFor(s ChartSeries, cat string, index map[string]int) (float64, bool) {
+func valueFor(s ChartSeries, cat string) (float64, bool) {
 	for _, p := range s.Points {
 		if p.Label == cat {
 			return p.Value, true

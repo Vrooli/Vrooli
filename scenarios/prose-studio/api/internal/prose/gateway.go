@@ -155,35 +155,62 @@ func (g HTTPGateway) Generate(ctx context.Context, req GatewayRequest) ([]Gatewa
 	// whole set. This keys on the strategy, not the role: the strategy decides
 	// how many calls a set costs, and a role is free to serve either.
 	if req.Strategy == samplerDirect && req.K > 1 {
-		out := make([]GatewayCandidate, 0, req.K)
-		for i := 0; i < req.K; i++ {
-			single := req
-			single.K = 1
-			candidates, err := g.Generate(ctx, single)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, candidates...)
-		}
-		return out, nil
+		return g.generateDirectSet(ctx, req)
 	}
+	request, err := req.inferenceRequest()
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inferenceClient().Run(ctx, connect.NewRequest(request))
+	if err != nil {
+		return nil, fmt.Errorf("ai-gateway request: %w", err)
+	}
+	return req.gatewayCandidates(resp.Msg)
+}
+
+func (g HTTPGateway) generateDirectSet(ctx context.Context, req GatewayRequest) ([]GatewayCandidate, error) {
+	out := make([]GatewayCandidate, 0, req.K)
+	for i := 0; i < req.K; i++ {
+		single := req
+		single.K = 1
+		candidates, err := g.Generate(ctx, single)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, candidates...)
+	}
+	return out, nil
+}
+
+func (g HTTPGateway) inferenceClient() inferenceconnect.InferenceServiceClient {
 	client := g.Client
 	if client == nil {
 		client = http.DefaultClient
 	}
-	connectClient := inferenceconnect.NewInferenceServiceClient(client, g.BaseURL)
-	schema := gatewaySchema(req)
+	return inferenceconnect.NewInferenceServiceClient(client, g.BaseURL)
+}
+
+func (req GatewayRequest) generationInstruction() (string, error) {
 	instruction := req.Instruction
 	if len(req.Negative.Pinned) > 0 || len(req.Negative.Rejected) > 0 {
 		instruction += "\nDo not repeat these previously reviewed passages. Preserve the request's intent while changing the angle, structure, or assumption:\n"
 		for _, text := range append(append([]string{}, req.Negative.Pinned...), req.Negative.Rejected...) {
 			if strings.TrimSpace(text) != "" {
 				if recordIdentifierPattern.MatchString(text) {
-					return nil, fmt.Errorf("%w: negative conditioning", ErrPromptContainsIdentifier)
+					return "", fmt.Errorf("%w: negative conditioning", ErrPromptContainsIdentifier)
 				}
 				instruction += "- " + text + "\n"
 			}
 		}
+	}
+	return instruction, nil
+}
+
+func (req GatewayRequest) inferenceRequest() (*inferencev1.RunRequest, error) {
+	schema := gatewaySchema(req)
+	instruction, err := req.generationInstruction()
+	if err != nil {
+		return nil, err
 	}
 	locality, err := localityProfile(req.Locality)
 	if err != nil {
@@ -199,7 +226,7 @@ func (g HTTPGateway) Generate(ctx context.Context, req GatewayRequest) ([]Gatewa
 	}
 	// Source carries what the caller asked for; Instruction carries how to write
 	// it. Sending the query as Source is what makes the request about anything.
-	resp, err := connectClient.Run(ctx, connect.NewRequest(&inferencev1.RunRequest{
+	return &inferencev1.RunRequest{
 		Source:            req.Query,
 		SchemaJson:        schema,
 		Instruction:       instruction,
@@ -210,31 +237,31 @@ func (g HTTPGateway) Generate(ctx context.Context, req GatewayRequest) ([]Gatewa
 		Sampling:          sampling,
 		MaxOutputTokens:   int32(req.MaxOutputTokens),
 		CpuOnly:           req.CPUOnly,
-	}))
-	if err != nil {
-		return nil, fmt.Errorf("ai-gateway request: %w", err)
-	}
-	if resp.Msg.GetError() != nil {
-		if resp.Msg.GetError().GetCode() == inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_CONTEXT_OVERFLOW {
-			return nil, fmt.Errorf("%w: gateway refused the assembled context before provider dispatch: %s", ErrContextInfeasible, resp.Msg.GetError().GetMessage())
+	}, nil
+}
+
+func (req GatewayRequest) gatewayCandidates(msg *inferencev1.RunResponse) ([]GatewayCandidate, error) {
+	if msg.GetError() != nil {
+		if msg.GetError().GetCode() == inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_CONTEXT_OVERFLOW {
+			return nil, fmt.Errorf("%w: gateway refused the assembled context before provider dispatch: %s", ErrContextInfeasible, msg.GetError().GetMessage())
 		}
-		return nil, &gatewayInferenceError{code: resp.Msg.GetError().GetCode(), message: resp.Msg.GetError().GetMessage()}
+		return nil, &gatewayInferenceError{code: msg.GetError().GetCode(), message: msg.GetError().GetMessage()}
 	}
-	texts, ordinals, err := decodeCandidates(req, resp.Msg.GetValueJson())
+	texts, ordinals, err := decodeCandidates(req, msg.GetValueJson())
 	if err != nil {
 		return nil, err
 	}
-	provider, model := resp.Msg.GetProvider(), resp.Msg.GetModel()
+	provider, model := msg.GetProvider(), msg.GetModel()
 	var cpuWorker CPUWorkerReceipt
 	if req.CPUOnly {
-		worker := resp.Msg.GetCpuWorker()
+		worker := msg.GetCpuWorker()
 		cpuWorker = CPUWorkerReceipt{Model: worker.GetModel(), ArtifactDigestSHA256: worker.GetArtifactDigestSha256(), ObservedAt: worker.GetObservedAt()}
-		if !validCPUWorker(cpuWorker, provider, model) || !resp.Msg.GetValidated() {
+		if !validCPUWorker(cpuWorker, provider, model) || !msg.GetValidated() {
 			return nil, errors.New("ai-gateway did not verify CPU-only generation")
 		}
 	}
-	usage := resp.Msg.GetUsage()
-	settings := resp.Msg.GetApplied()
+	usage := msg.GetUsage()
+	settings := msg.GetApplied()
 	out := make([]GatewayCandidate, len(texts))
 	for i, text := range texts {
 		// The gateway reports no model context window today: AppliedSettings
@@ -297,14 +324,10 @@ func (g HTTPGateway) Embed(ctx context.Context, req EmbeddingRequest) (Embedding
 	if len(req.Texts) == 0 {
 		return EmbeddingResponse{}, errors.New("embedding texts are required")
 	}
-	if req.Profile != sharedv1.Profile_PROFILE_LOCAL_ONLY || req.PrivacyClass != sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL || strings.TrimSpace(req.PrivacyProvenance) != prosePrivacySource {
-		return EmbeddingResponse{}, errors.New("Prose Studio semantic measurements require a sourced confidential local-only contract")
+	if err := req.checkPrivacy(); err != nil {
+		return EmbeddingResponse{}, err
 	}
-	client := g.Client
-	if client == nil {
-		client = http.DefaultClient
-	}
-	connectClient := inferenceconnect.NewInferenceServiceClient(client, g.BaseURL)
+	connectClient := g.inferenceClient()
 	resp, err := connectClient.Embed(ctx, connect.NewRequest(&inferencev1.EmbedRequest{
 		Role: req.Role, Texts: req.Texts, Profile: req.Profile,
 		PrivacyClass: req.PrivacyClass, PrivacyProvenance: req.PrivacyProvenance,
@@ -326,4 +349,11 @@ func (g HTTPGateway) Embed(ctx context.Context, req EmbeddingRequest) (Embedding
 		return EmbeddingResponse{}, errors.New("embedding_vector_count_mismatch")
 	}
 	return out, nil
+}
+
+func (req EmbeddingRequest) checkPrivacy() error {
+	if req.Profile != sharedv1.Profile_PROFILE_LOCAL_ONLY || req.PrivacyClass != sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL || strings.TrimSpace(req.PrivacyProvenance) != prosePrivacySource {
+		return errors.New("Prose Studio semantic measurements require a sourced confidential local-only contract")
+	}
+	return nil
 }

@@ -46,30 +46,7 @@ func reviewLines(text string) []Finding {
 		if strings.TrimSpace(line) == "" {
 			continue
 		}
-		hasTemplate := false
-		for _, rule := range rules {
-			if counts[rule.ID] >= 4 {
-				continue
-			}
-			if m := rule.match.FindStringSubmatch(line); len(m) > 1 {
-				if rule.ID == "template" {
-					hasTemplate = true
-				}
-				counts[rule.ID]++
-				findings = append(findings, Finding{ID: fmt.Sprintf("%s-%d", rule.ID, i+1), Label: rule.Label, Detail: rule.Detail, Severity: "suggestion", Line: i + 1, Evidence: m[1]})
-			}
-		}
-		if !hasTemplate && counts["placeholder"] < 4 {
-			for _, loc := range placeholder.FindAllStringIndex(line, -1) {
-				match := line[loc[0]:loc[1]]
-				// A Markdown link has a destination and is not a bare marker.
-				if !strings.HasPrefix(line[loc[1]:], "(") {
-					counts["placeholder"]++
-					findings = append(findings, Finding{ID: fmt.Sprintf("placeholder-%d", i+1), Label: "Possible unfinished detail", Detail: "Replace or remove this marker before sharing; verify the detail against your source.", Severity: "suggestion", Line: i + 1, Evidence: match})
-					break
-				}
-			}
-		}
+		findings = append(findings, lineFindings(line, i+1, counts)...)
 		if counts["repeat"] >= 4 {
 			continue
 		}
@@ -83,6 +60,35 @@ func reviewLines(text string) []Finding {
 			findings = append(findings, Finding{ID: fmt.Sprintf("repeat-%d", i+1), Label: "Repeated line", Detail: fmt.Sprintf("This wording also appears on line %d. Check whether the repetition is intentional.", first), Severity: "suggestion", Line: i + 1, Evidence: strings.Join(words[:6], " ")})
 		} else {
 			seen[key] = i + 1
+		}
+	}
+	return findings
+}
+
+func lineFindings(line string, number int, counts map[string]int) []Finding {
+	var findings []Finding
+	hasTemplate := false
+	for _, rule := range rules {
+		if counts[rule.ID] >= 4 {
+			continue
+		}
+		if m := rule.match.FindStringSubmatch(line); len(m) > 1 {
+			if rule.ID == "template" {
+				hasTemplate = true
+			}
+			counts[rule.ID]++
+			findings = append(findings, Finding{ID: fmt.Sprintf("%s-%d", rule.ID, number), Label: rule.Label, Detail: rule.Detail, Severity: "suggestion", Line: number, Evidence: m[1]})
+		}
+	}
+	if !hasTemplate && counts["placeholder"] < 4 {
+		for _, loc := range placeholder.FindAllStringIndex(line, -1) {
+			match := line[loc[0]:loc[1]]
+			// A Markdown link has a destination and is not a bare marker.
+			if !strings.HasPrefix(line[loc[1]:], "(") {
+				counts["placeholder"]++
+				findings = append(findings, Finding{ID: fmt.Sprintf("placeholder-%d", number), Label: "Possible unfinished detail", Detail: "Replace or remove this marker before sharing; verify the detail against your source.", Severity: "suggestion", Line: number, Evidence: match})
+				break
+			}
 		}
 	}
 	return findings

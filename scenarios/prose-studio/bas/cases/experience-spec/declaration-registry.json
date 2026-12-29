@@ -1,9 +1,9 @@
 {
   "metadata": {
     "name": "experience-declaration-registry-spec-smoke",
-    "description": "Observer smoke for the consumer declaration registry.",
-    "requirement": "OT-P0-025",
-    "version": "1",
+    "description": "Check Declaration Registry at /declarations without editing records.",
+    "requirement": "PS-P0-025",
+    "version": "2",
     "labels": {
       "reset": "none",
       "spec_entry_id": "declaration-registry",
@@ -17,7 +17,7 @@
   },
   "nodes": [
     {
-      "id": "navigate-declarations",
+      "id": "open-declaration-registry-1",
       "action": {
         "type": "ACTION_TYPE_NAVIGATE",
         "navigate": {
@@ -27,11 +27,13 @@
           "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
           "timeout_ms": 30000
         },
-        "metadata": { "label": "Open Declaration Registry" }
+        "metadata": {
+          "label": "Open /declarations"
+        }
       }
     },
     {
-      "id": "wait-declarations-page",
+      "id": "wait-declaration-registry-1-1",
       "action": {
         "type": "ACTION_TYPE_WAIT",
         "wait": {
@@ -39,7 +41,9 @@
           "state": "WAIT_STATE_VISIBLE",
           "timeout_ms": 15000
         },
-        "metadata": { "label": "Declaration Registry visible" }
+        "metadata": {
+          "label": "See pages.declarations"
+        }
       }
     }
   ]

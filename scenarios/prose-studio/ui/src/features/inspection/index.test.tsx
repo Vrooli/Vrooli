@@ -335,19 +335,20 @@ it("checks a pending Pangram task without sending text and preserves the task on
 });
 
 it("allows retry when a Pangram task reports an error", async () => {
+  const summary = "Recovered";
   mockFetch((path) => path.endsWith("/pangram/task")
-    ? { name: "pangram", status: "complete", summary: "Recovered" }
+    ? { name: "pangram", status: "complete", summary }
     : { ...analyzeResult, detectors: [{ name: "pangram", status: "error", taskId: "task-123" }] });
   renderWithProviders(<Inspection text="Draft" situation="email" />);
   fireEvent.click(await screen.findByRole("button", { name: /Check scan result/ }));
-  expect(await screen.findByText("Recovered")).toBeVisible();
+  expect(await screen.findByText(summary)).toBeVisible();
 });
 
 it("automatically compares a supplied job and ignores results from older edits", async () => {
   vi.useFakeTimers();
   const pending: { job: string; resolve: (response: Response) => void }[] = [];
   const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
-    const path = String(input);
+    const path = input instanceof Request ? input.url : input.toString();
     const body = JSON.parse(init?.body as string) as Record<string, unknown>;
     if (path.includes("/resume/match"))
       return new Promise<Response>((resolve) => pending.push({ job: String(body.job), resolve }));
@@ -360,7 +361,7 @@ it("automatically compares a supplied job and ignores results from older edits",
   });
   vi.stubGlobal("fetch", fetchMock);
   function Review() {
-    const job = useJobComparison({ id: "job-1", title: "Engineer", company: "Acme", description: "Go" } as Parameters<typeof useJobComparison>[0]);
+    const job = useJobComparison({ id: "job-1", title: "Engineer", company: "Acme", description: "Go" });
     return <JobComparison.Provider value={job}><Inspection text="Go developer" situation="resume" /></JobComparison.Provider>;
   }
   try {
@@ -371,9 +372,9 @@ it("automatically compares a supplied job and ignores results from older edits",
     act(() => { vi.advanceTimersByTime(400); });
     expect(pending.map((p) => p.job)).toEqual(["Go", "React"]);
     const match = (score: number) => Response.json({ score, matched: ["react"], missing: [], limitations: [] });
-    await act(async () => { pending[1]?.resolve(match(75)); });
+    await act(async () => { pending[1]?.resolve(match(75)); await Promise.resolve(); });
     expect(screen.getByText(/75%/)).toBeVisible();
-    await act(async () => { pending[0]?.resolve(match(25)); });
+    await act(async () => { pending[0]?.resolve(match(25)); await Promise.resolve(); });
     expect(screen.queryByText(/25%/)).toBeNull();
     expect(screen.getByText(/75%/)).toBeVisible();
     fireEvent.change(screen.getByLabelText(en.workspace.jobDescription), { target: { value: "" } });

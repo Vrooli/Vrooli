@@ -1,11 +1,15 @@
 # Security — Prose Studio
 
-This document records the scenario's security and privacy posture.
+## Private workspace boundary
+
+Treat the installation and its backups as private. Use a separate installation for unrelated users. A connected account does not change the local library owner.
 
 ## Data Sensitivity
 
 | Data | Sensitivity | Owner | Details |
 |---|---|---|---|
+| Drafts, private notes, applications and portable backups | `CONFIDENTIAL` | Installation owner | Library backup JSON includes plain text. Limit access to the owner and keep it out of logs. |
+| Training samples and collection results | `CONFIDENTIAL` | Set owner | Confirm rights and destinations independently. Review restored samples before allowing training. |
 | Prompts, source artifacts, and generated prose | `INTERNAL` or `CONFIDENTIAL`, declared per profile | The consumer that supplies the brief and the operator who runs the profile | Profiles that omit `privacy_class` keep the historical `CONFIDENTIAL` default. `prose-studio/human-voice` declares `INTERNAL` because its reader-facing short-form copy is routed to an approved hosted provider. Book and video profiles are `local_only`. |
 | Application-document inputs and generated sentences | `CONFIDENTIAL` | The consuming scenario (for example Career Desk) | `GenerateApplicationDocument` is `private_ephemeral`, requires a `local_only` profile, and persists neither prompt, sources, nor generated text. |
 | Consumer declarations (styles, profiles, axis spaces) | `INTERNAL` | The consuming scenario | Files under the consumer's `.vrooli/prose-studio/` are authoritative; content hashes and provenance are retained. |

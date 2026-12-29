@@ -1,0 +1,132 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "intake",
+    "title": "Start a piece",
+    "purpose": "Choose a destination and review private text before creating a piece.",
+    "prd_refs": [
+      "OT-P0-040"
+    ],
+    "routes": [
+      "/new"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Identify the destination and format."
+    },
+    {
+      "statement": "Separate unsaved intake from published library work."
+    },
+    {
+      "statement": "Review copied text before opening it."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "The writing form accepts text and a destination."
+    },
+    {
+      "id": "scratch",
+      "description": "Capture a quick note.",
+      "setup": {
+        "route": "/new",
+        "query": {
+          "mode": "scratch"
+        }
+      }
+    },
+    {
+      "id": "import",
+      "description": "Choose a file and inspect the extracted text.",
+      "setup": {
+        "route": "/new",
+        "query": {
+          "mode": "import"
+        }
+      }
+    },
+    {
+      "id": "saving",
+      "description": "An unfinished intake saves separately from the library."
+    },
+    {
+      "id": "request-error",
+      "description": "If recovery fails, retry the intake read before writing over it."
+    }
+  ],
+  "elements": [
+    {
+      "id": "title",
+      "role": "heading",
+      "description": "The heading identifies the intake mode."
+    },
+    {
+      "id": "body",
+      "role": "textbox",
+      "description": "A writer can enter private text."
+    },
+    {
+      "id": "file",
+      "role": "button",
+      "description": "Import offers a file chooser."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "title": {
+        "testid": "studio-intake"
+      },
+      "body": {
+        "testid": "intake-draft"
+      },
+      "file": {
+        "testid": "intake-file"
+      }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-title",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "The heading identifies the intake mode.",
+      "elements": [
+        "title"
+      ],
+      "states": [
+        "default",
+        "scratch",
+        "import"
+      ]
+    },
+    {
+      "id": "show-body",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "A writer can enter private text.",
+      "elements": [
+        "body"
+      ],
+      "states": [
+        "default",
+        "scratch"
+      ]
+    },
+    {
+      "id": "show-file",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Import offers a file chooser.",
+      "elements": [
+        "file"
+      ],
+      "states": [
+        "import"
+      ]
+    }
+  ]
+}

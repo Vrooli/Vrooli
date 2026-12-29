@@ -20,6 +20,7 @@ import (
 	jobsH "prose-studio/handlers/jobs"
 	proseH "prose-studio/handlers/prose"
 	reviewH "prose-studio/handlers/review"
+	settingsH "prose-studio/handlers/settings"
 	studioH "prose-studio/handlers/studio"
 	jobs "prose-studio/internal/jobs"
 	"prose-studio/internal/module"
@@ -44,6 +45,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, jobsH.Endpoints...)
 	out = append(out, proseH.Endpoints...)
 	out = append(out, reviewH.Endpoints...)
+	out = append(out, settingsH.Endpoints...)
 	out = append(out, studioH.Endpoints...)
 	return out
 }
@@ -84,6 +86,7 @@ func AllSchemas() []apidb.SchemaProvider {
 	return []apidb.SchemaProvider{
 		apidb.SchemaProviderFunc(localdb.SystemSchema),
 		apidb.SchemaProviderFunc(healthH.Schema),
+		apidb.SchemaProviderFunc(settingsH.Schema),
 		apidb.SchemaProviderFunc(jobs.Schema),
 		apidb.SchemaProviderFunc(prose.Schema),
 	}

@@ -1,0 +1,562 @@
+.v5 .rvDirect {
+  float: right;
+  margin: -10px 0 8px 8px;
+}
+.v5 .rvLink {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 10%, transparent);
+  font-size: 14px;
+}
+.v5 .rvHistory,
+.v5.reading .rvDirect,
+.v5 #rvPick {
+  display: none;
+}
+.v5 #rv {
+  --line: color-mix(in srgb, var(--ink) 16%, transparent);
+  --tint: color-mix(in srgb, var(--red) 10%, transparent);
+  --remove: #ffb7ab;
+  --insert: #9ae1c9;
+  max-width: 1230px;
+  margin: auto;
+  padding: 20px 5% 110px;
+  box-sizing: content-box;
+}
+.v5.day #rv {
+  --remove: #9b362c;
+  --insert: #086649;
+}
+.v5 .rvNav,
+.v5 .rvRow,
+.v5 .rvQuick,
+.v5 .rvAux,
+.v5 .rvKey,
+.v5 #rvFoot,
+.v5 .rvTabs {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.v5 .rvNav {
+  font-size: 14px;
+  color: var(--muted);
+  flex-wrap: nowrap;
+}
+.v5 .rvNav > a {
+  flex: none;
+  color: var(--ink);
+}
+.v5 .rvNav > a:first-child {
+  padding-left: 0;
+}
+.v5 .rvNav span {
+  flex: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.v5 .rvNav i {
+  margin: 0 6px;
+  opacity: 0.6;
+}
+.v5 #rv h1 {
+  font-size: clamp(36px, 3.4vw, 50px);
+  margin: 16px 0 32px;
+}
+.v5 #rv h2 {
+  font-size: clamp(25px, 2.2vw, 34px);
+  margin: 8px 0 18px;
+  line-height: 1.24;
+}
+.v5 .rvGrid {
+  display: grid;
+  grid-template-columns: minmax(275px, 29%) minmax(0, 1fr);
+  gap: clamp(26px, 5vw, 80px);
+  align-items: start;
+  border-top: 1px solid var(--line);
+  padding-top: 32px;
+}
+.v5 .rvRail {
+  position: sticky;
+  top: 92px;
+  max-height: calc(100dvh - 106px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.v5 #rv .rvRail h2 {
+  font-size: 24px;
+  margin-bottom: 4px;
+}
+.v5 .rvRail .quiet {
+  margin: 6px 0 16px;
+}
+.v5 .rvTimeline {
+  position: relative;
+  padding: 16px 0;
+  margin-top: 22px;
+  border-block: 1px solid var(--line);
+}
+.v5 .rvTimeline:before {
+  content: "";
+  position: absolute;
+  top: 36px;
+  bottom: 48px;
+  left: 17px;
+  width: 1px;
+  background: var(--line);
+}
+.v5 .rvTimeline a {
+  display: block;
+  padding: 14px 12px 14px 38px;
+  position: relative;
+}
+.v5 .rvTimeline a:before {
+  content: "";
+  position: absolute;
+  left: 13px;
+  top: 21px;
+  width: 7px;
+  height: 7px;
+  background: var(--paper);
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+.v5 .rvTimeline .rvNow:before {
+  background: var(--red);
+  border-color: var(--red);
+  box-shadow: 0 0 0 4px var(--tint);
+}
+.v5 .rvNow {
+  color: var(--red);
+  background: var(--tint);
+}
+.v5 .rvTimeline span {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.v5 #rvSave {
+  display: flex;
+  gap: 6px;
+  font-size: 14px;
+}
+.v5 #rvSave input {
+  margin: 0;
+  min-width: 60px;
+}
+.v5 #rvSave button {
+  flex: none;
+}
+.v5 .rvAux {
+  font-size: 14px;
+  gap: 0;
+  margin-top: 12px;
+}
+.v5 .rvSheet {
+  max-width: 780px;
+  width: 100%;
+  min-width: 0;
+}
+.v5 .rvNote,
+.v5 .rvScope {
+  padding-left: 16px;
+  border-left: 2px solid var(--red);
+  margin: 18px 0;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+.v5 .rvNote {
+  font-size: 16px;
+}
+.v5 .rvRow {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.v5 #rvTools {
+  margin: 24px 0 20px;
+  border-block: 1px solid var(--line);
+  padding: 10px 0;
+  font-size: 14px;
+}
+.v5 #rvTools .rvRow {
+  margin-bottom: 4px;
+}
+.v5 .rvTabs {
+  gap: 2px;
+}
+.v5 .rvTabs button[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--red);
+}
+.v5 .rvKey {
+  color: var(--muted);
+  font-size: 13px;
+  gap: 8px 16px;
+  margin: 7px 0 5px;
+}
+.v5 .rvKey span:first-child {
+  color: var(--remove);
+  text-decoration: line-through;
+}
+.v5 .rvKey span + span {
+  color: var(--insert);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.v5 .rvProse,
+.v5 #rvText {
+  white-space: pre-wrap;
+  font:
+    400 clamp(17px, 1.34vw, 20px)/1.87 Lit,
+    serif;
+  overflow-wrap: anywhere;
+}
+.v5 #rvText {
+  height: clamp(300px, 56vh, 660px);
+  padding: 18px 22px;
+}
+.v5 #rv .rvChange {
+  cursor: pointer;
+  display: inline;
+  font: inherit;
+  min-height: 0;
+  padding: 0;
+  white-space: inherit;
+  text-align: inherit;
+  border-radius: 3px;
+  box-decoration-break: clone;
+}
+.v5 .rvChange b {
+  display: inline-block;
+  vertical-align: 2px;
+  line-height: 16px;
+  font:
+    600 14px/17px Arc,
+    sans-serif;
+  text-align: center;
+  margin: 0 4px 0 0;
+  border-radius: 4px;
+  min-width: 17px;
+  box-shadow: inset 0 0 0 1px var(--muted);
+}
+.v5 .rvChange[aria-pressed="true"] b {
+  background: var(--insert);
+  color: var(--paper);
+  box-shadow: none;
+}
+.v5 .rvChange ins,
+.v5 .rvChange del {
+  padding: 0 2px;
+  border-radius: 3px;
+}
+.v5 .rvChange ins {
+  color: var(--insert);
+  background: color-mix(in srgb, var(--insert) 11%, transparent);
+  text-underline-offset: 4px;
+}
+.v5 .rvChange del {
+  color: var(--remove);
+  background: color-mix(in srgb, var(--remove) 8%, transparent);
+}
+.v5 .rvChange:hover,
+.v5 .rvChange:focus-visible {
+  outline: 1px solid var(--muted);
+  outline-offset: 2px;
+}
+.v5 #rvFoot:not(:empty) {
+  position: sticky;
+  bottom: 12px;
+  padding: 10px 12px 10px 20px;
+  background: var(--paper);
+  box-shadow: 0 6px 24px #08082120;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-top: 28px;
+  justify-content: space-between;
+  font-size: 14px;
+  z-index: 1;
+}
+.v5 #rv button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.v5 #rv details {
+  margin-top: 22px;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+.v5 #rv summary {
+  cursor: pointer;
+  padding: 10px 0;
+}
+.v5 #rv label {
+  font-weight: 610;
+  font-size: 17px;
+}
+.v5 #rvNote {
+  margin: 12px 0;
+  font:
+    400 16px/1.55 Arc,
+    sans-serif;
+}
+.v5 .rvQuick {
+  gap: 6px;
+  font-size: 13px;
+}
+.v5 .rvQuick button {
+  padding: 6px 10px;
+  min-height: 36px;
+}
+.v5 .rvForm .quiet {
+  margin: 14px 0;
+  line-height: 1.6;
+}
+.v5 .rvForm .primary {
+  width: 100%;
+}
+.v5 .rvAside {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 10px;
+}
+.v5 .rvOld {
+  white-space: pre-wrap;
+  font-size: 14px;
+  margin: 8px 0 20px;
+}
+.v5 .rvOld a {
+  display: flex;
+  color: var(--red);
+  padding-inline: 0;
+  justify-content: start;
+}
+@media (max-width: 850px) {
+  .v5 #rv {
+    padding: 10px 5% 80px;
+  }
+  .v5 #rv h1 {
+    margin: 12px 0 20px;
+  }
+  .v5 .rvGrid {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding-top: 20px;
+  }
+  .v5 .rvRail {
+    position: static;
+    max-height: none;
+    width: 100%;
+  }
+  .v5 .rvTimeline {
+    display: none;
+  }
+  .v5 #rvPick {
+    display: block;
+    margin: 12px 0 0;
+  }
+  .v5 .rvSaved {
+    display: flex;
+    flex-direction: column;
+  }
+  .v5 .rvSaved .tag,
+  .v5 #rv .rvSaved h2,
+  .v5 .rvSaved .quiet {
+    display: none;
+  }
+  .v5 .rvReview .rvNote {
+    margin: 8px 0;
+  }
+  .v5 #rv .rvReview .rvForm h2 {
+    display: none;
+  }
+  .v5 .rvReview .rvAside {
+    display: block;
+    padding-left: 6px;
+    margin: 0;
+  }
+  .v5 .rvReview .rvForm details {
+    margin-top: 6px;
+    padding: 2px 0;
+  }
+  .v5 #rvFoot:not(:empty) {
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    padding: 8px;
+    font-size: 13px;
+  }
+  .v5 .rvTabs button,
+  .v5 .rvAll {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .v5 .rvKey {
+    gap: 6px 12px;
+  }
+  .v5 #rvTools .rvRow {
+    gap: 0;
+  }
+  .v5 #rvText {
+    padding: 12px;
+  }
+  .v5 #rvSave input,
+  .v5 #rvPick {
+    font-size: 16px;
+  }
+  .v5 .rvQuick button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 740px) {
+  .v5 .rvDirect {
+    display: flex;
+    margin: -10px 0 12px;
+    float: none;
+    gap: 6px;
+  }
+  .v5 .rvHistory {
+    display: inline-flex;
+    background: var(--paper);
+  }
+  .v5 .rvDirect a {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .v5 .rvDirect .rvLink {
+    background: var(--paper);
+    border: 1px solid var(--outline);
+  }
+  .v5:not(.reading) .pfDirect {
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin-top: 0;
+  }
+  .v5 .rvNav {
+    justify-content: space-between;
+  }
+  .v5 .rvChange {
+    line-height: 2.1 !important;
+  }
+}
+@media (max-width: 365px) {
+  .v5 .rvDirect a {
+    padding-inline: 6px;
+  }
+  .v5 .rvDirect svg {
+    display: none;
+  }
+  .v5 #rvFoot button {
+    padding-inline: 8px;
+  }
+  .v5 .rvTabs button,
+  .v5 .rvAll {
+    padding-inline: 5px;
+  }
+}
+.v5 #rv .rvChange b {
+  user-select: none;
+}
+.v5 .rvSubmit {
+  display: flex;
+  gap: 8px;
+  font-size: 14px;
+}
+.v5 .rvSubmit button.outline {
+  flex: none;
+}
+.v5 #rvNote::placeholder,
+.v5 #rvSave input::placeholder {
+  color: var(--muted);
+  opacity: 0.95;
+}
+.v5 #rvReceipt {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  background: color-mix(in srgb, var(--red) 9%, transparent);
+  padding: 2px 4px 2px 14px;
+  font-size: 14px;
+  border-radius: 8px;
+  margin-bottom: 14px;
+}
+.v5 #rvReceipt a {
+  color: var(--red);
+}
+.v5 #rvReceipt button {
+  margin-left: auto;
+  font-size: 20px;
+}
+@media (max-width: 740px) {
+  .v5 .rvNav span {
+    display: block;
+    font-size: 13px;
+    text-align: left;
+  }
+  .v5 .rvNav {
+    gap: 6px;
+  }
+  .v5 .rvNav a {
+    padding-inline: 9px;
+  }
+  .v5 .rvNav .rvLink svg {
+    display: none;
+  }
+  .v5 .rvNote {
+    font-size: 15px;
+  }
+  .v5 #rvReceipt {
+    padding-left: 8px;
+    font-size: 13px;
+  }
+  .v5 #rvReceipt a {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 850px) {
+  .v5 .rvReview .rvSheet .tag {
+    display: none;
+  }
+  .v5 #rv .rvReview .rvSheet h2 {
+    display: none;
+  }
+  .v5 .rvReview #rvTools {
+    margin-top: 0;
+  }
+  .v5 .rvGrid:not(.rvReview) .rvAux {
+    display: flex;
+    position: absolute;
+    top: 100%;
+    left: 0;
+  }
+  .v5 #rv .rvGrid:has(.rvSaved) {
+    position: relative;
+  }
+}
+@media (max-width: 365px) {
+  .v5 .rvSubmit button {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+}
+.v5 .rvNav em {
+  font-style: normal;
+}
+@media (max-width: 740px) {
+  .v5 .rvNav em {
+    display: none;
+  }
+  .v5 .rvDirect .rvLink {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 370px) {
+  .v5 .rvDirect svg {
+    display: none;
+  }
+  .v5 .rvDirect .rvLink {
+    font-size: 12px;
+  }
+}

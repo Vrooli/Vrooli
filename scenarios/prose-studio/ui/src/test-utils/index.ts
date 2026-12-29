@@ -46,18 +46,54 @@
  * non-overridden export of `./api/health` via `importOriginal()`.
  */
 import { renderWithProviders as renderWithBaseProviders } from "@vrooli/api-base/testing";
-import { createElement, type ReactElement } from "react";
+import { createElement, type ReactElement, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { i18n } from "../i18n";
-import type { ProviderRenderOptions as BaseRenderOptions, ProviderRenderResult as BaseRenderResult } from "@vrooli/api-base/testing";
-export type ProviderRenderOptions = Omit<BaseRenderOptions, "queryClient"> & { queryClient?: QueryClient };
-export type ProviderRenderResult = Omit<BaseRenderResult, "queryClient"> & { queryClient: QueryClient };
-export const renderWithProviders = (ui: ReactElement, options: ProviderRenderOptions = {}): ProviderRenderResult => {
+import type {
+  ProviderRenderOptions as BaseRenderOptions,
+  ProviderRenderResult as BaseRenderResult,
+} from "@vrooli/api-base/testing";
+export type ProviderRenderOptions = Omit<BaseRenderOptions, "queryClient"> & {
+  queryClient?: QueryClient;
+};
+export type ProviderRenderResult = Omit<BaseRenderResult, "queryClient"> & {
+  queryClient: QueryClient;
+};
+export const renderWithProviders = (
+  ui: ReactElement,
+  options: ProviderRenderOptions = {},
+): ProviderRenderResult => {
   // Use this scenario's query context; the shared helper may resolve a separate
   // installed copy after a governed local package refresh.
-  const { queryClient: providedClient, ...baseOptions } = options;
-  const queryClient = providedClient ?? new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return { ...renderWithBaseProviders(createElement(QueryClientProvider, { client: queryClient }, ui), { i18n, ...baseOptions }), queryClient };
+  const {
+    queryClient: providedClient,
+    wrapper: Wrapper,
+    ...baseOptions
+  } = options;
+  const queryClient =
+    providedClient ??
+    new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+  // Keep the same local context when Testing Library rerenders the child.
+  const WithClient = ({ children }: { children: ReactNode }) => {
+    const content = Wrapper ? createElement(Wrapper, { children }) : children;
+    return options.withoutQueryClient
+      ? content
+      : createElement(QueryClientProvider, { client: queryClient }, content);
+  };
+  return {
+    ...renderWithBaseProviders(ui, {
+      i18n,
+      ...baseOptions,
+      withoutQueryClient: true,
+      wrapper: WithClient,
+    }),
+    queryClient,
+  };
 };
 
 export { interp } from "./interp";
@@ -73,7 +109,6 @@ export { expectNoA11yViolations } from "@vrooli/api-base/testing";
 // folder takes them along.
 export { makeHealthResponse } from "./factories";
 export type { HealthResponse } from "./factories";
-
 
 // Internal-seam mock builders for cross-domain HTTP wrappers (the
 // generic `api/health` health/error path). Domain-specific mocks

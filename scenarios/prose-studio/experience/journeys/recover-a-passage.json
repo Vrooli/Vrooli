@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "recover-a-passage",
+    "title": "Find an earlier passage",
+    "purpose": "Recover wording from saved history without losing newer changes.",
+    "prd_refs": [
+      "OT-P0-040",
+      "OT-P0-041"
+    ]
+  },
+  "steps": [
+    {
+      "page": "library",
+      "state": "default",
+      "intent": "Open the passage finder from the shelf.",
+      "via": "search"
+    },
+    {
+      "page": "library",
+      "state": "history",
+      "intent": "Search saved versions for a distinctive line.",
+      "via": "lookup"
+    },
+    {
+      "page": "editor",
+      "state": "versions",
+      "intent": "Read the old wording beside the current draft before deciding whether to restore it.",
+      "via": "Version match"
+    },
+    {
+      "page": "editor",
+      "state": "open",
+      "intent": "Confirm the current text before continuing.",
+      "via": "Return to writing"
+    }
+  ]
+}

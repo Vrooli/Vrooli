@@ -52,6 +52,8 @@ describe("Models", () => {
     vi.stubGlobal("fetch", fetchMock);
     const onChange = vi.fn();
     renderWithProviders(<Models model="write.default" onChange={onChange} />);
+    expect(screen.getByRole("link", { name: en.studioSettings.downloads })).toHaveAttribute("href", "/settings/downloads");
+    expect(screen.getByRole("link", { name: en.studioNav.training })).toHaveAttribute("href", "/training");
     expect(
       await screen.findByRole("option", { name: /Human voice/ }),
     ).toBeInTheDocument();
@@ -344,6 +346,8 @@ describe("Models", () => {
       ),
     );
     await screen.findByText(en.workspace.planSplit);
+    fireEvent.change(screen.getByLabelText(en.studioTraining.estimatedDurationInMinutes), {target: {value:"33"}});
+    fireEvent.click(screen.getByLabelText(en.studioTraining.allowIdleServersToStepDownSoTheJobCanUseThisMachi));
     fireEvent.click(
       screen.getByLabelText(en.workspace.iReviewedTheQualifiedPlanAndAuthorize),
     );
@@ -435,6 +439,8 @@ describe("Models", () => {
       (await screen.findByText(en.workspace.planRecipe)).parentElement
         ?.parentElement,
     ).toHaveTextContent("qwen-local");
+    fireEvent.change(screen.getByLabelText(en.studioTraining.estimatedDurationInMinutes), {target: {value:"33"}});
+    fireEvent.click(screen.getByLabelText(en.studioTraining.allowIdleServersToStepDownSoTheJobCanUseThisMachi));
     fireEvent.click(
       screen.getByRole("checkbox", { name: /I reviewed the qualified plan/ }),
     );

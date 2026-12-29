@@ -59,14 +59,16 @@ type Brief struct {
 	Preview         bool            `json:"preview,omitempty"`
 }
 type Run struct {
+	PrivateVoice *models.Binding `json:"privateVoice,omitempty"`
+
 	OriginalBrief string                `json:"originalBrief,omitempty"`
 	RecoveredFrom string                `json:"recoveredFrom,omitempty"`
 	VoiceVersions []VoiceVersion        `json:"voiceVersions,omitempty"`
 	Timing        *NarrationTiming      `json:"timing,omitempty"`
 	Material      *jobs.WritingMaterial `json:"material,omitempty"`
 	Claims        [][]jobs.ClaimReview  `json:"claims,omitempty"`
-	// Grounding is one finding list per draft: which concrete sentences a
-	// supplied research source supports. It is present only for research runs.
+	// Grounding compares original drafts with retrieved passages or a writer's
+	// numbered essay context. Matches are lexical hints for review.
 	Grounding [][]GroundingFinding `json:"grounding,omitempty"`
 	ID        string               `json:"id"`
 	Status    string               `json:"status"`
@@ -82,14 +84,15 @@ type Run struct {
 	Steps     []WritingStep        `json:"steps,omitempty"`
 }
 type Studio struct {
-	service  *Service
-	wake     chan struct{}
-	skills   func(context.Context, []string) ([]string, error)
-	research func(context.Context, string, []string) (*ResearchEvidence, error)
+	contentDesk func(context.Context) (contentClient, error)
+	service     *Service
+	wake        chan struct{}
+	skills      func(context.Context, []string) ([]string, error)
+	research    func(context.Context, string, []string) (*ResearchEvidence, error)
 }
 
 func NewStudio(s *Service) *Studio {
-	return &Studio{service: s, wake: make(chan struct{}, 1), skills: readSkills, research: researchAnswer}
+	return &Studio{service: s, contentDesk: resolveContentDesk, wake: make(chan struct{}, 1), skills: readSkills, research: researchAnswer}
 }
 
 var slug = regexp.MustCompile("^[a-z0-9][a-z0-9_-]{0,95}$")
@@ -107,13 +110,8 @@ func (v *Situation) validate() error {
 	if v.WordsPerMinute < 0 || v.WordsPerMinute > 400 {
 		return errors.New("invalid speaking pace")
 	}
-	if len(v.Skills) > 8 {
-		return errors.New("choose up to eight skills")
-	}
-	for _, name := range v.Skills {
-		if !slug.MatchString(name) {
-			return fmt.Errorf("invalid skill name %q", name)
-		}
+	if err := v.validateSkills(); err != nil {
+		return err
 	}
 	if v.Skills == nil {
 		v.Skills = []string{}
@@ -123,6 +121,7 @@ func (v *Situation) validate() error {
 	}
 	return nil
 }
+
 func (s *Studio) PutSituation(ctx context.Context, v Situation) (Situation, error) {
 	if v.ID == "" {
 		v.ID = uuid.NewString()
@@ -134,6 +133,27 @@ func (s *Studio) PutSituation(ctx context.Context, v Situation) (Situation, erro
 	_, err := s.service.db.ExecContext(ctx, "INSERT INTO studio_situations(id,payload) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload", v.ID, string(b))
 	return v, err
 }
+
+func loadLibrarySituations(add func([]byte) error) error {
+	files, err := library.ReadDir("library")
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
+		if !strings.HasSuffix(f.Name(), ".json") {
+			continue
+		}
+		b, err := library.ReadFile("library/" + f.Name())
+		if err != nil {
+			return err
+		}
+		if err = add(b); err != nil {
+			return fmt.Errorf("%s: %w", f.Name(), err)
+		}
+	}
+	return nil
+}
+
 func (s *Studio) Situations(ctx context.Context) ([]Situation, error) {
 	byID := map[string]Situation{}
 	add := func(b []byte) error {
@@ -147,21 +167,8 @@ func (s *Studio) Situations(ctx context.Context) ([]Situation, error) {
 		byID[v.ID] = v
 		return nil
 	}
-	files, err := library.ReadDir("library")
-	if err != nil {
+	if err := loadLibrarySituations(add); err != nil {
 		return nil, err
-	}
-	for _, f := range files {
-		if !strings.HasSuffix(f.Name(), ".json") {
-			continue
-		}
-		b, err := library.ReadFile("library/" + f.Name())
-		if err != nil {
-			return nil, err
-		}
-		if err = add(b); err != nil {
-			return nil, fmt.Errorf("%s: %w", f.Name(), err)
-		}
 	}
 	rows, err := s.service.db.QueryContext(ctx, "SELECT payload FROM studio_situations")
 	if err != nil {
@@ -184,6 +191,7 @@ func (s *Studio) Situations(ctx context.Context) ([]Situation, error) {
 	sort.Slice(out, func(i, j int) bool { return out[i].Title < out[j].Title })
 	return out, rows.Err()
 }
+
 func (s *Studio) Run(ctx context.Context, id string) (Run, error) {
 	var b []byte
 	var r Run
@@ -193,8 +201,9 @@ func (s *Studio) Run(ctx context.Context, id string) (Run, error) {
 	}
 	return r, err
 }
+
 func (s *Studio) Runs(ctx context.Context) ([]Run, error) {
-	rows, err := s.service.db.QueryContext(ctx, "SELECT payload FROM studio_runs WHERE coalesce(json_extract(payload,'$.request.showcase'),0)=0 ORDER BY created DESC LIMIT 100")
+	rows, err := s.service.db.QueryContext(ctx, "SELECT payload FROM studio_runs WHERE NOT EXISTS (SELECT 1 FROM desk_requests WHERE run_id=studio_runs.id) AND coalesce(json_extract(payload,'$.request.showcase'),0)=0 ORDER BY created DESC LIMIT 100")
 	if err != nil {
 		return nil, err
 	}
@@ -213,6 +222,7 @@ func (s *Studio) Runs(ctx context.Context) ([]Run, error) {
 	}
 	return out, rows.Err()
 }
+
 func (s *Studio) persist(ctx context.Context, r Run) error {
 	b, err := json.Marshal(r)
 	if err != nil {
@@ -221,15 +231,23 @@ func (s *Studio) persist(ctx context.Context, r Run) error {
 	_, err = s.service.db.ExecContext(ctx, "INSERT INTO studio_runs(id,created,status,payload) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status,payload=excluded.payload", r.ID, r.CreatedAt, r.Status, string(b))
 	return err
 }
-func (s *Studio) Submit(ctx context.Context, b Brief, manual bool) (Run, error) {
+
+func (b *Brief) validateOrigin() error {
 	if b.Showcase && (b.Situation == "" || b.RevisionOf != "" || b.Preview) {
-		return Run{}, errors.New("start a showcase example with an explicit situation and no preview or revision. Revisions inherit the source collection")
+		return errors.New("start a showcase example with an explicit situation and no preview or revision. Revisions inherit the source collection")
 	}
 	if b.MaterialFrom != "" {
 		if b.RevisionOf != "" || b.OpeningID != "" || len(b.FactIDs) != 0 || b.Research {
-			return Run{}, errors.New("materialFrom reuses a saved selection locally. Omit revisionOf, openingId, factIds and research")
+			return errors.New("materialFrom reuses a saved selection locally. Omit revisionOf, openingId, factIds and research")
 		}
 		b.LocalOnly = true
+	}
+	return nil
+}
+
+func (s *Studio) Submit(ctx context.Context, b Brief, manual bool) (Run, error) {
+	if err := b.validateOrigin(); err != nil {
+		return Run{}, err
 	}
 	if b.RevisionOf != "" {
 		return s.revise(ctx, b, manual)
@@ -242,7 +260,16 @@ func (s *Studio) Submit(ctx context.Context, b Brief, manual bool) (Run, error) 
 	}
 	return s.submit(ctx, b, manual, nil)
 }
+
 func (s *Studio) submit(ctx context.Context, b Brief, manual bool, parent *Run) (Run, error) {
+	r, err := s.prepareSubmission(ctx, b, manual, parent)
+	if err != nil {
+		return r, err
+	}
+	return s.enqueue(ctx, r, manual)
+}
+
+func (s *Studio) prepareSubmission(ctx context.Context, b Brief, manual bool, parent *Run) (Run, error) {
 	var r Run
 	if parent != nil {
 		r.RecoveredFrom = parent.ID
@@ -257,70 +284,88 @@ func (s *Studio) submit(ctx context.Context, b Brief, manual bool, parent *Run) 
 	} else if strings.TrimSpace(b.Message) == "" {
 		return r, ErrEmptyQuery
 	}
+	if err := b.setWritingDefaults(); err != nil {
+		return r, err
+	}
+	if err := s.prepareVoice(ctx, &b, &r); err != nil {
+		return r, err
+	}
+	if err := s.resolveWritingContext(ctx, b, parent, &r); err != nil {
+		return r, err
+	}
+	return s.prepareRun(r, b, manual)
+}
+
+func (b *Brief) setWritingDefaults() error {
 	if b.CreativeFreedom == "" {
 		b.CreativeFreedom = "adaptive"
 	}
 	if _, ok := creativeDirections[b.CreativeFreedom]; !ok {
-		return r, errors.New("choose strict, adaptive or open creative freedom")
+		return errors.New("choose strict, adaptive or open creative freedom")
 	}
 	if b.Count == 0 {
 		b.Count = 2
 	}
 	if b.Count < 1 || b.Count > 2 {
-		return r, errors.New("choose one or two drafts")
+		return errors.New("choose one or two drafts")
 	}
 	if b.Mode == "" {
 		b.Mode = "completion"
 	}
 	if b.Mode != "completion" && b.Mode != "agent" {
-		return r, errors.New("choose completion or agent mode")
+		return errors.New("choose completion or agent mode")
 	}
-	if err := b.validateResearch(); err != nil {
-		return r, err
-	}
+	return b.validateResearch()
+}
+
+func (s *Studio) prepareVoice(ctx context.Context, b *Brief, r *Run) error {
 	if b.Voice != "" {
 		b.LocalOnly = true
 		refs, err := s.pinVoice(ctx, b.Voice)
 		if err != nil {
-			return r, err
+			return err
 		}
 		if _, err = s.voiceInput(ctx, refs); err != nil {
-			return r, err
+			return err
 		}
 		r.VoiceVersions = refs
 	}
 	if b.LocalOnly && b.Research {
-		return r, errors.New("web research requires permission to send a query off this host")
+		return errors.New("web research requires permission to send a query off this host")
 	}
+	return nil
+}
+
+func (s *Studio) resolveWritingContext(ctx context.Context, b Brief, parent, r *Run) error {
 	if parent != nil && parent.Situation != nil && len(parent.Guidance) > 0 {
 		// Failed lookups occur after guidance and factual material are resolved.
 		// Keep that exact snapshot even if the playbook or fact bank has changed.
 		r.Situation = parent.Situation
 		r.Guidance = parent.Guidance
 		r.Material = parent.Material
-	} else {
-		if b.Situation != "" {
-			list, err := s.Situations(ctx)
-			if err != nil {
-				return r, err
-			}
-			for _, v := range list {
-				if v.ID == b.Situation {
-					r.Situation = &v
-					break
-				}
-			}
-			if r.Situation == nil {
-				return r, errors.New("unknown situation")
-			}
-		}
-		material, err := s.materialFor(ctx, b)
-		if err != nil {
-			return r, err
-		}
-		r.Material = material
+		return nil
 	}
-	return s.enqueue(ctx, r, b, manual)
+	if b.Situation != "" {
+		list, err := s.Situations(ctx)
+		if err != nil {
+			return err
+		}
+		for _, v := range list {
+			if v.ID == b.Situation {
+				r.Situation = &v
+				break
+			}
+		}
+		if r.Situation == nil {
+			return errors.New("unknown situation")
+		}
+	}
+	material, err := s.materialFor(ctx, b)
+	if err != nil {
+		return err
+	}
+	r.Material = material
+	return nil
 }
 
 // A new format gets its own guidance. Only the explicit evidence selection
@@ -339,7 +384,7 @@ func (s *Studio) materialFor(ctx context.Context, b Brief) (*jobs.WritingMateria
 	return old.Material, nil
 }
 
-func (s *Studio) enqueue(ctx context.Context, r Run, b Brief, manual bool) (Run, error) {
+func (s *Studio) prepareRun(r Run, b Brief, manual bool) (Run, error) {
 	if b.Model != "" && !models.SupportsRole(b.Model) && !(manual && b.RevisionOf != "" && b.Model == "author.generator") {
 		return r, errors.New("unknown writing role. Choose a writing role in Models & corpora or use prose-studio write models, then start a new run")
 	}
@@ -353,6 +398,10 @@ func (s *Studio) enqueue(ctx context.Context, r Run, b Brief, manual bool) (Run,
 		r.attachBrowserSources()
 		r.reviewClaims()
 	}
+	return r, nil
+}
+
+func (s *Studio) enqueue(ctx context.Context, r Run, manual bool) (Run, error) {
 	if err := s.persist(ctx, r); err != nil {
 		return r, err
 	}
@@ -393,6 +442,7 @@ func (s *Studio) Start(ctx context.Context) error {
 	}()
 	return nil
 }
+
 func (s *Studio) next(ctx context.Context) error {
 	var id string
 	if err := s.service.db.QueryRowContext(ctx, "SELECT id FROM studio_runs WHERE status='queued' ORDER BY created LIMIT 1").Scan(&id); err != nil {
@@ -403,7 +453,12 @@ func (s *Studio) next(ctx context.Context) error {
 		return err
 	}
 	r.Status = "running"
-	if err = s.persist(ctx, r); err != nil {
+	// Claim the job only if cancellation or another worker did not win.
+	claim, err := s.service.db.ExecContext(ctx, "UPDATE studio_runs SET status='running',payload=json_set(payload,'$.status','running') WHERE id=? AND status='queued'", id)
+	if err != nil {
+		return err
+	}
+	if n, err := claim.RowsAffected(); err != nil || n == 0 {
 		return err
 	}
 	job, cancel := context.WithTimeout(ctx, 60*time.Minute)
@@ -425,10 +480,10 @@ func (r *Run) reviewClaims() {
 			r.Claims = append(r.Claims, jobs.ReviewClaims(draft, r.Material.Facts))
 		}
 	}
-	if r.Evidence != nil && len(r.Evidence.Citations) > 0 {
+	if refs := r.attributionSources(); len(refs) > 0 {
 		r.Grounding = nil
 		for _, draft := range r.Drafts {
-			r.Grounding = append(r.Grounding, GroundDraft(draft, r.Evidence.Citations))
+			r.Grounding = append(r.Grounding, GroundDraft(draft, refs))
 		}
 	}
 }

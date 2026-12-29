@@ -19,7 +19,7 @@ if (!apiPort) {
   )
 }
 
-const connectRpcPath = /^\/vrooli\.prose_studio\.v1\./
+const connectRpcPath = /^\/vrooli\.(?:prose_studio|compute_manager|system_monitor|vrooli_bridge)\.v1\./
 
 startScenarioServer({
   uiPort,

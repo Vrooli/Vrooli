@@ -1,6 +1,6 @@
 {
   "_metadata": {
-    "description": "Requirement stubs scaffolded from the P0 operational targets.",
+    "description": "Writing, editorial review, private training and engine requirements.",
     "last_validated_at": "2026-08-30T16:36:48-04:00",
     "module": "P0-targets",
     "priority": "P0",
@@ -667,6 +667,91 @@
           "phase": "unit",
           "status": "failing",
           "notes": "Listing order, limit, status filter, and typed not-found behaviour are covered by focused tests; the CLI verbs were exercised against the running scenario."
+        }
+      ]
+    },
+    {
+      "id": "PS-P0-040",
+      "title": "Return to a manuscript",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-040",
+      "criticality": "P0",
+      "description": "Writers can find existing drafts and ordered work by stable identity, filter the illustrated library, recover archived work, resume intake and edit without inference. Projection must preserve originals and never group unrelated titles.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "api/internal/prose/desk_projection.go",
+          "phase": "integration",
+          "status": "failing",
+          "notes": "Release requires the full journey and recovery evidence in docs/guides/studio-v5.md."
+        }
+      ]
+    },
+    {
+      "id": "PS-P0-041",
+      "title": "Review a precise change",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-041",
+      "criticality": "P0",
+      "description": "Feedback keeps an exact base and scope. Writers can compare, accept individual changes, recover from a concurrent edit and restore a named revision as a child. Private review and an external verdict remain distinct.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "cli/domains/desk_test.go",
+          "phase": "integration",
+          "status": "failing",
+          "notes": "Release requires the full journey and recovery evidence in docs/guides/studio-v5.md."
+        }
+      ]
+    },
+    {
+      "id": "PS-P0-042",
+      "title": "Control a private writing set",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-042",
+      "criticality": "P0",
+      "description": "Each sample has source, author, allowed use and permission evidence. Collection requires scoped grants. Training uses a frozen build with independent evaluation and explicit selection before serving.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "api/internal/models",
+          "phase": "integration",
+          "status": "failing",
+          "notes": "Release requires the full journey and recovery evidence in docs/guides/studio-v5.md."
+        }
+      ]
+    },
+    {
+      "id": "PS-P0-043",
+      "title": "Authorize optional services",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-043",
+      "criticality": "P0",
+      "description": "Writing works without an account. Settings must report verified availability, keep credentials out of backups and require a capped authorized transaction with verified settlement and cleanup for paid compute.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "api/handlers/settings",
+          "phase": "integration",
+          "status": "failing",
+          "notes": "Release requires the full journey and recovery evidence in docs/guides/studio-v5.md."
+        }
+      ]
+    },
+    {
+      "id": "PS-P0-044",
+      "title": "Verify the writing experience",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-044",
+      "criticality": "P0",
+      "description": "Browser and CLI use the same persisted state. Verify V5 desktop and mobile journeys against a disposable store, including reload, stale writes, rollback and clean export.",
+      "validation": [
+        {
+          "type": "manual",
+          "ref": "api/browser_test.go",
+          "phase": "integration",
+          "status": "failing",
+          "notes": "Release requires the full journey and recovery evidence in docs/guides/studio-v5.md."
         }
       ]
     }

@@ -1,0 +1,205 @@
+.v5 .st-page {
+  width: min(90%, 1060px);
+  margin: clamp(30px, 5vw, 76px) auto 80px;
+  display: grid;
+  grid-template-columns: 215px minmax(0, 1fr);
+  gap: clamp(42px, 7vw, 100px);
+  align-items: start;
+}
+.v5 .st-menu {
+  position: sticky;
+  top: 95px;
+}
+.v5 .st-menu h1 {
+  font-size: 38px;
+  margin: 0 0 26px;
+}
+.v5 .st-menu nav {
+  display: grid;
+  gap: 3px;
+}
+.v5 .st-menu a {
+  justify-content: start;
+  gap: 14px;
+  padding: 11px 14px;
+}
+.v5 .st-menu a[aria-current] {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 11%, transparent);
+}
+.v5 .st-menu a:nth-child(7) {
+  margin-top: 16px;
+}
+.v5 #st-switch {
+  display: none;
+}
+.v5 .st-panel {
+  max-width: 680px;
+}
+.v5 .st-panel h2 {
+  margin: 0 0 22px;
+  font-size: 34px;
+}
+.v5 .st-panel h3 {
+  font:
+    620 13px Arc,
+    sans-serif;
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+  color: var(--red);
+  margin: 34px 0 6px;
+}
+.v5 .st-panel .row {
+  column-gap: 22px;
+}
+.v5 .st-item,
+.v5 .st-balance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 17px 0;
+  border-bottom: 1px solid #908fa545;
+}
+.v5 .st-item strong {
+  font-size: 17px;
+  font-weight: 580;
+}
+.v5 .st-item .quiet {
+  margin: 4px 0 0;
+}
+.v5 .st-item > div:last-child {
+  flex-shrink: 0;
+  text-align: right;
+  max-width: 45%;
+}
+.v5 .st-item .outline {
+  min-width: 100px;
+}
+.v5 .st-status {
+  display: inline-block;
+  margin-left: 10px;
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--muted);
+}
+.v5 .st-on {
+  color: var(--red);
+}
+.v5 .st-on:before {
+  content: "● ";
+  font-size: 10px;
+}
+.v5 .st-note {
+  color: var(--muted);
+  font-size: 14px;
+  border-left: 2px solid var(--red);
+  padding-left: 12px;
+}
+.v5 .st-sample,
+.v5 .st-balance {
+  padding: 24px 28px;
+  background: color-mix(in srgb, var(--soft) 76%, transparent);
+  border-radius: 10px;
+  margin: 20px 0;
+}
+.v5 .st-balance b {
+  font:
+    550 46px Lit,
+    serif;
+}
+.v5 .st-sample {
+  font:
+    400 var(--sample)/1.6 Lit,
+    serif;
+  white-space: pre-line;
+}
+.v5 .st-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 10px;
+}
+.v5 #st-dialog {
+  width: min(94%, 440px);
+  padding: 30px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid #918fa560;
+  border-radius: 16px;
+  box-shadow: 0 18px 80px #0004;
+}
+.v5 #st-dialog h2 {
+  font-size: 27px;
+}
+.v5 #st-dialog::backdrop {
+  background: #090c20aa;
+  backdrop-filter: blur(4px);
+}
+.v5 #st-dialog .row {
+  justify-content: end;
+  margin-top: 22px;
+}
+/* A landscape phone cannot fit the sticky section list above the fold. */
+@media (max-width: 900px) {
+  .v5 .st-page {
+    display: block;
+    width: 89%;
+    margin: 22px auto 80px;
+    max-width: 680px;
+  }
+  .v5 .st-menu {
+    position: static;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 25px;
+    justify-content: space-between;
+  }
+  .v5 .st-menu h1 {
+    font-size: 26px;
+    margin: 0;
+  }
+  .v5 .st-menu nav,
+  .v5 .st-panel h2 {
+    display: none;
+  }
+  .v5 #st-switch {
+    display: block;
+    margin: 0;
+    max-width: 200px;
+    min-height: 44px;
+    font-size: 16px;
+    padding: 10px 6px;
+  }
+  .v5 .st-panel h3 {
+    margin-top: 24px;
+  }
+  .v5 .st-item {
+    gap: 10px;
+  }
+  .v5 .st-item strong {
+    font-size: 16px;
+  }
+  .v5 .st-status {
+    margin: 0 0 0 6px;
+  }
+  .v5 .st-item .outline {
+    min-width: 0;
+    padding-inline: 10px;
+  }
+  .v5 .st-sample,
+  .v5 .st-balance {
+    padding: 16px;
+  }
+  .v5 .st-cols {
+    display: block;
+  }
+  .v5 #st-dialog {
+    margin: auto auto 0;
+    width: 100%;
+    max-width: none;
+    border-radius: 16px 16px 0 0;
+    padding: 24px 6% max(24px, env(safe-area-inset-bottom));
+  }
+}

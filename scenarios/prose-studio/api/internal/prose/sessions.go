@@ -17,6 +17,16 @@ func (s *Service) SessionAction(ctx context.Context, action, sessionID, candidat
 	if err := s.loadJSON(ctx, "prose_sessions", sessionID, &session); err != nil {
 		return Session{}, err
 	}
+	if err := s.applySessionAction(ctx, &session, action, candidateID); err != nil {
+		return Session{}, err
+	}
+	if err := s.saveJSON(ctx, "prose_sessions", session.ID, session); err != nil {
+		return Session{}, err
+	}
+	return session, nil
+}
+
+func (s *Service) applySessionAction(ctx context.Context, session *Session, action, candidateID string) error {
 	switch action {
 	case "pin":
 		session.Pinned = appendUnique(session.Pinned, candidateID)
@@ -25,33 +35,37 @@ func (s *Service) SessionAction(ctx context.Context, action, sessionID, candidat
 	case "reject":
 		session.Rejected = appendUnique(session.Rejected, candidateID)
 	case "refine":
-		if session.Status == "abandoned" || session.Status == "committed" {
-			return Session{}, fmt.Errorf("cannot refine %s session", session.Status)
+		if err := s.refineSession(ctx, session, candidateID); err != nil {
+			return err
 		}
-		if candidateID == "" {
-			return Session{}, errors.New("refine requires a candidate id")
-		}
-		operation := "reading_level"
-		refined, err := s.TransformCandidate(ctx, candidateID, operation, map[string]any{"target_grade": 8})
-		if err != nil {
-			return Session{}, err
-		}
-		session.Pinned = appendUnique(session.Pinned, refined.ID)
-		session.Status = "active"
 	case "abandon":
 		session.Status = "abandoned"
 	case "commit":
-		if err := s.commit(ctx, session, candidateID); err != nil {
-			return Session{}, err
+		if err := s.commit(ctx, *session, candidateID); err != nil {
+			return err
 		}
 		session.Status = "committed"
 	default:
-		return Session{}, fmt.Errorf("unknown session action %q", action)
+		return fmt.Errorf("unknown session action %q", action)
 	}
-	if err := s.saveJSON(ctx, "prose_sessions", session.ID, session); err != nil {
-		return Session{}, err
+	return nil
+}
+
+func (s *Service) refineSession(ctx context.Context, session *Session, candidateID string) error {
+	if session.Status == "abandoned" || session.Status == "committed" {
+		return fmt.Errorf("cannot refine %s session", session.Status)
 	}
-	return session, nil
+	if candidateID == "" {
+		return errors.New("refine requires a candidate id")
+	}
+	operation := "reading_level"
+	refined, err := s.TransformCandidate(ctx, candidateID, operation, map[string]any{"target_grade": 8})
+	if err != nil {
+		return err
+	}
+	session.Pinned = appendUnique(session.Pinned, refined.ID)
+	session.Status = "active"
+	return nil
 }
 
 // TransformCandidate applies one typed, gateway-owned rewrite and records its
@@ -62,27 +76,10 @@ func (s *Service) TransformCandidate(ctx context.Context, candidateID, operation
 	if err := s.loadJSON(ctx, "prose_candidates", candidateID, &source); err != nil {
 		return Candidate{}, err
 	}
-	instruction := map[string]string{
-		"reading_level":  "Rewrite this prose for the requested reading grade while preserving every claim.",
-		"elaboration":    "Expand this prose to the requested word count while preserving every claim.",
-		"simplification": "Shorten this prose to the requested word count without dropping any declared claim.",
-	}[operation]
-	if instruction == "" {
-		return Candidate{}, fmt.Errorf("unknown transform operation %q", operation)
-	}
-	params, err := json.Marshal(parameters)
+	request, err := source.transformRequest(operation, parameters)
 	if err != nil {
 		return Candidate{}, err
 	}
-	locality := transformLocality(source.Provenance.Locality)
-	privacyClass, privacySource := source.Provenance.PrivacyClass, source.Provenance.PrivacySource
-	if privacyClass == "" {
-		privacyClass = prosePrivacyClass
-	}
-	if privacySource == "" {
-		privacySource = prosePrivacySource
-	}
-	request := GatewayRequest{CPUOnly: validCPUWorker(source.Provenance.CPUWorker, source.Provenance.Provider, source.Provenance.ResolvedModelRef), Role: "write.default", Instruction: instruction, Query: string(params) + "\n\nSOURCE:\n" + source.Text, Strategy: samplerDirect, K: 1, MaxOutputTokens: source.Provenance.MaxOutputTokensEffective, Locality: locality, PrivacyClass: privacyClass, PrivacySource: privacySource}
 	responses, err := s.gateway.Generate(ctx, request)
 	if err != nil {
 		return Candidate{}, err
@@ -96,10 +93,10 @@ func (s *Service) TransformCandidate(ctx context.Context, candidateID, operation
 	}
 	derived := Candidate{ID: uuid.NewString(), RoundID: source.RoundID, DerivedFrom: []string{source.ID}, Text: response.Text, SetIndex: source.SetIndex, Measurements: textmetrics.Analyze(response.Text, nil), SetMeasurements: source.SetMeasurements, Provenance: source.Provenance, Eligibility: Eligibility{Eligible: true}, Transform: &Transform{Operation: operation, Parameters: parameters, SourceCandidate: source.ID, GatewayRole: "write.default", CreatedAt: s.now()}}
 	derived.Provenance.CPUWorker = response.CPUWorker
-	derived.Provenance.Locality = locality
+	derived.Provenance.Locality = request.Locality
 	derived.Provenance.GatewayRole = request.Role
 	derived.Provenance.PromptSHA256 = generationPromptSHA256(request)
-	derived.Provenance.PrivacyClass, derived.Provenance.PrivacySource = privacyClass, privacySource
+	derived.Provenance.PrivacyClass, derived.Provenance.PrivacySource = request.PrivacyClass, request.PrivacySource
 	derived.Provenance.Provider, derived.Provenance.ResolvedModelRef, derived.Provenance.CostMicros = response.Provider, response.Model, response.CostMicros
 	if err := s.saveJSON(ctx, "prose_candidates", derived.ID, derived); err != nil {
 		return Candidate{}, err
@@ -110,6 +107,31 @@ func (s *Service) TransformCandidate(ctx context.Context, candidateID, operation
 		_ = s.saveJSON(ctx, "prose_rounds", round.ID, round)
 	}
 	return derived, nil
+}
+
+func (source Candidate) transformRequest(operation string, parameters map[string]any) (GatewayRequest, error) {
+	instruction := map[string]string{
+		"reading_level":  "Rewrite this prose for the requested reading grade while preserving every claim.",
+		"elaboration":    "Expand this prose to the requested word count while preserving every claim.",
+		"simplification": "Shorten this prose to the requested word count without dropping any declared claim.",
+	}[operation]
+	if instruction == "" {
+		return GatewayRequest{}, fmt.Errorf("unknown transform operation %q", operation)
+	}
+	params, err := json.Marshal(parameters)
+	if err != nil {
+		return GatewayRequest{}, err
+	}
+	locality := transformLocality(source.Provenance.Locality)
+	privacyClass, privacySource := source.Provenance.PrivacyClass, source.Provenance.PrivacySource
+	if privacyClass == "" {
+		privacyClass = prosePrivacyClass
+	}
+	if privacySource == "" {
+		privacySource = prosePrivacySource
+	}
+	request := GatewayRequest{CPUOnly: validCPUWorker(source.Provenance.CPUWorker, source.Provenance.Provider, source.Provenance.ResolvedModelRef), Role: "write.default", Instruction: instruction, Query: string(params) + "\n\nSOURCE:\n" + source.Text, Strategy: samplerDirect, K: 1, MaxOutputTokens: source.Provenance.MaxOutputTokensEffective, Locality: locality, PrivacyClass: privacyClass, PrivacySource: privacySource}
+	return request, nil
 }
 
 func PlanAxisCells(space AxisSpace) []AxisCell {
@@ -141,6 +163,25 @@ func PlanAxisCells(space AxisSpace) []AxisCell {
 	return cells
 }
 
+func (s *Service) compositeCellProfile(ctx context.Context, key string) (Profile, error) {
+	profile, err := s.latestProfile(ctx, key)
+	if err != nil {
+		return Profile{}, err
+	}
+	if profile.Sampler.Kind != samplerComposite {
+		return Profile{}, fmt.Errorf("composite_sampler_requires_composite_profile: %s", profile.Sampler.Kind)
+	}
+	if profile.Sampler.K < 1 {
+		profile.Sampler.K = 1
+	}
+	if profile.Sampler.K == 1 {
+		profile.Sampler.Kind = samplerDirect
+	} else {
+		profile.Sampler.Kind = samplerVSStandard
+	}
+	return profile, nil
+}
+
 // GenerateComposite executes the composite sampler as a bounded Cartesian
 // plan. Each cell gets its own ordinary generation round, so provider/model,
 // cost, and measurement evidence remain attached to the candidate rather than
@@ -150,20 +191,9 @@ func (s *Service) GenerateComposite(ctx context.Context, req GenerateRequest, sp
 	if len(cells) == 0 {
 		return CompositeGeneration{}, errors.New("composite_sampler_requires_nonempty_axis_space")
 	}
-	profile, err := s.latestProfile(ctx, req.ProfileKey)
+	profile, err := s.compositeCellProfile(ctx, req.ProfileKey)
 	if err != nil {
 		return CompositeGeneration{}, err
-	}
-	if profile.Sampler.Kind != samplerComposite {
-		return CompositeGeneration{}, fmt.Errorf("composite_sampler_requires_composite_profile: %s", profile.Sampler.Kind)
-	}
-	if profile.Sampler.K < 1 {
-		profile.Sampler.K = 1
-	}
-	if profile.Sampler.K == 1 {
-		profile.Sampler.Kind = samplerDirect
-	} else {
-		profile.Sampler.Kind = samplerVSStandard
 	}
 	result := CompositeGeneration{Candidates: make([]Candidate, 0, len(cells)*profile.Sampler.K), Rounds: make([]Round, 0, len(cells)), Sessions: make([]Session, 0, len(cells))}
 	for _, cell := range cells {

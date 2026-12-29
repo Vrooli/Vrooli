@@ -47,89 +47,76 @@ func (s *Service) defaultDeclarationsRoot() string {
 // alone. Both halves of that were wrong before — an absent root scanned nothing
 // and then unregistered every declaration in the database.
 func (s *Service) Reindex(ctx context.Context, root string) ([]Declaration, error) {
-	if strings.TrimSpace(root) == "" {
-		// An omitted root means "this scenario's own declarations", which is what
-		// a caller asking for a plain rescan wants. It never means "everything",
-		// because a scan with no subtree can prove nothing missing.
-		root = s.defaultDeclarationsRoot()
+	base, err := s.declarationDirectory(root)
+	if err != nil {
+		return nil, err
 	}
-	if strings.TrimSpace(root) == "" {
-		return nil, fmt.Errorf("%w: no root was given and no default is configured", ErrDeclarationRootMissing)
+	scan := declarationScan{keys: map[string]string{}, seenPaths: map[string]bool{}}
+	err = filepath.WalkDir(base, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil || entry.IsDir() || filepath.Ext(path) != ".json" || strings.HasSuffix(entry.Name(), ".schema.json") {
+			return nil
+		}
+		scan.seenPaths[path] = true
+		return s.indexDeclaration(ctx, &scan, readDeclaration(path))
+	})
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return scan.found, err
 	}
-	base := filepath.Join(root, ".vrooli", "prose-studio")
-	if info, err := os.Stat(base); err != nil || !info.IsDir() {
-		// A root that does not resolve is an operator or caller error. Reporting
-		// it beats scanning zero files and calling every absent file deleted.
-		return nil, fmt.Errorf("%w: %s", ErrDeclarationRootMissing, base)
+	return s.unregisterMissing(ctx, base, scan.seenPaths, scan.found)
+}
+
+type declarationScan struct {
+	found     []Declaration
+	keys      map[string]string
+	seenPaths map[string]bool
+}
+
+func readDeclaration(path string) Declaration {
+	raw, readErr := os.ReadFile(path)
+	d := Declaration{Path: path, Status: "invalid"}
+	if readErr != nil {
+		d.Error = readErr.Error()
+		return d
 	}
-	var found []Declaration
-	keys := map[string]string{}
-	seenPaths := map[string]bool{}
-	err := filepath.WalkDir(base, func(path string, entry os.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return nil
-		}
-		if entry.IsDir() {
-			return nil
-		}
-		if filepath.Ext(path) != ".json" {
-			return nil
-		}
-		if strings.HasSuffix(entry.Name(), ".schema.json") {
-			return nil
-		}
-		seenPaths[path] = true
-		raw, readErr := os.ReadFile(path)
-		d := Declaration{Path: path, Status: "invalid"}
-		if readErr != nil {
-			d.Error = readErr.Error()
+	d.ContentHash = hash(raw)
+	var envelope struct {
+		SchemaVersion string          `json:"schema_version"`
+		Kind          string          `json:"kind"`
+		Key           string          `json:"key"`
+		CreatedBy     string          `json:"created_by"`
+		Record        json.RawMessage `json:"record"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		d.Error = err.Error()
+	} else if envelope.SchemaVersion == "" || envelope.Kind == "" || envelope.Key == "" || envelope.CreatedBy == "" {
+		d.Error = "schema_version, kind, key, and created_by are required"
+	} else if strings.HasPrefix(envelope.Key, "local/") || envelope.CreatedBy == "local" {
+		d.Error = "local/ namespace is reserved for operator-authored records"
+	} else {
+		d.SchemaVersion, d.Kind, d.Key, d.CreatedBy, d.Record = envelope.SchemaVersion, envelope.Kind, envelope.Key, envelope.CreatedBy, json.RawMessage(envelope.Record)
+		d.Status = "registered"
+	}
+	return d
+}
+
+func (s *Service) indexDeclaration(ctx context.Context, scan *declarationScan, d Declaration) error {
+	if d.Status == "registered" {
+		if prior, ok := scan.keys[d.Key]; ok {
+			d.Status = "collision"
+			d.Error = fmt.Sprintf("declaration_key_collision: %s also claims %s", prior, d.Key)
+			s.markPriorCollision(ctx, prior, d)
 		} else {
-			d.ContentHash = hash(raw)
-			var envelope struct {
-				SchemaVersion string          `json:"schema_version"`
-				Kind          string          `json:"kind"`
-				Key           string          `json:"key"`
-				CreatedBy     string          `json:"created_by"`
-				Record        json.RawMessage `json:"record"`
-			}
-			if err := json.Unmarshal(raw, &envelope); err != nil {
-				d.Error = err.Error()
-			} else if envelope.SchemaVersion == "" || envelope.Kind == "" || envelope.Key == "" || envelope.CreatedBy == "" {
-				d.Error = "schema_version, kind, key, and created_by are required"
-			} else if strings.HasPrefix(envelope.Key, "local/") || envelope.CreatedBy == "local" {
-				d.Error = "local/ namespace is reserved for operator-authored records"
-			} else {
-				d.SchemaVersion, d.Kind, d.Key, d.CreatedBy, d.Record = envelope.SchemaVersion, envelope.Kind, envelope.Key, envelope.CreatedBy, json.RawMessage(envelope.Record)
-				d.Status = "registered"
-			}
-		}
-		if d.Status == "registered" {
-			if prior, ok := keys[d.Key]; ok {
-				d.Status = "collision"
-				d.Error = fmt.Sprintf("declaration_key_collision: %s also claims %s", prior, d.Key)
-				var priorRaw string
-				if err := s.db.QueryRowContext(ctx, `SELECT payload FROM prose_declarations WHERE path=?`, prior).Scan(&priorRaw); err == nil {
-					var previous Declaration
-					if json.Unmarshal([]byte(priorRaw), &previous) == nil {
-						previous.Status = "collision"
-						previous.Error = fmt.Sprintf("declaration_key_collision: %s also claims %s", path, d.Key)
-						_ = s.saveDeclaration(ctx, previous)
-					}
-				}
-				found = append(found, d)
-				return s.saveDeclaration(ctx, d)
-			}
-			keys[d.Key] = path
+			scan.keys[d.Key] = d.Path
 			if err := s.registerDeclaration(ctx, d); err != nil {
 				return err
 			}
 		}
-		found = append(found, d)
-		return s.saveDeclaration(ctx, d)
-	})
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return found, err
 	}
+	scan.found = append(scan.found, d)
+	return s.saveDeclaration(ctx, d)
+}
+
+func (s *Service) unregisterMissing(ctx context.Context, base string, seenPaths map[string]bool, found []Declaration) ([]Declaration, error) {
 	rows, queryErr := s.db.QueryContext(ctx, `SELECT path, record_key, payload FROM prose_declarations`)
 	if queryErr == nil {
 		defer rows.Close()
@@ -212,4 +199,37 @@ func (s *Service) registerDeclaration(ctx context.Context, d Declaration) error 
 
 func (s *Service) ValidateDeclarations(ctx context.Context, root string) ([]Declaration, error) {
 	return s.Reindex(ctx, root)
+}
+
+func (s *Service) declarationDirectory(root string) (string, error) {
+	if strings.TrimSpace(root) == "" {
+		// An omitted root means "this scenario's own declarations", which is what
+		// a caller asking for a plain rescan wants. It never means "everything",
+		// because a scan with no subtree can prove nothing missing.
+		root = s.defaultDeclarationsRoot()
+	}
+	if strings.TrimSpace(root) == "" {
+		return "", fmt.Errorf("%w: no root was given and no default is configured", ErrDeclarationRootMissing)
+	}
+	base := filepath.Join(root, ".vrooli", "prose-studio")
+	if info, err := os.Stat(base); err != nil || !info.IsDir() {
+		// A root that does not resolve is an operator or caller error. Reporting
+		// it beats scanning zero files and calling every absent file deleted.
+		return "", fmt.Errorf("%w: %s", ErrDeclarationRootMissing, base)
+	}
+	return base, nil
+}
+
+func (s *Service) markPriorCollision(ctx context.Context, prior string, d Declaration) {
+	var raw string
+	if err := s.db.QueryRowContext(ctx, `SELECT payload FROM prose_declarations WHERE path=?`, prior).Scan(&raw); err != nil {
+		return
+	}
+	var previous Declaration
+	if json.Unmarshal([]byte(raw), &previous) != nil {
+		return
+	}
+	previous.Status = "collision"
+	previous.Error = fmt.Sprintf("declaration_key_collision: %s also claims %s", d.Path, d.Key)
+	_ = s.saveDeclaration(ctx, previous)
 }

@@ -93,6 +93,32 @@ func TestExportBookSourceAcceptsPinnedLocalQualityRoute(t *testing.T) {
 	require.ErrorContains(t, err, "part 1 route/model/token/prompt provenance")
 }
 
+func TestExportBookSourceRejectsMissingStoredMetadata(t *testing.T) {
+	s, doc, _ := storePositiveBookSource(t, "write.default")
+	doc.BookBrief.ProductionMetadata = nil
+	saveDocumentAndSections(t, s, doc)
+	source, err := s.ExportBookSource(context.Background(), doc.ID)
+	require.ErrorIs(t, err, ErrInvalidBookBrief)
+	require.Empty(t, source)
+}
+
+func TestBookAssemblyProvenancePreservesOrderedPartEvidence(t *testing.T) {
+	parts := []Candidate{
+		{ID: "second", Provenance: Provenance{Provider: "local", ResolvedModelRef: "one", PromptSHA256: "beta", InputTokens: 15, OutputTokens: 25, CostMicros: 10, CPUWorker: CPUWorkerReceipt{Model: "one"}}},
+		{ID: "first", Provenance: Provenance{Provider: "local", ResolvedModelRef: "two", PromptSHA256: "alpha", InputTokens: 5, OutputTokens: 35, CostMicros: 7}},
+	}
+	ids, p := bookAssemblyProvenance(parts)
+	require.Equal(t, []string{"second", "first"}, ids)
+	require.Equal(t, "local", p.Provider)
+	require.Equal(t, "mixed", p.ResolvedModelRef)
+	require.Equal(t, hash([]byte("beta\nalpha")), p.PromptSHA256)
+	require.Equal(t, 20, p.InputTokens)
+	require.Equal(t, 60, p.OutputTokens)
+	require.Equal(t, int64(17), p.CostMicros)
+	require.Empty(t, p.CPUWorker)
+	require.Equal(t, "one", parts[0].Provenance.CPUWorker.Model)
+}
+
 func TestExportBookSourceRejectsSectionPartAndProvenanceMutations(t *testing.T) {
 	tests := []struct {
 		name   string

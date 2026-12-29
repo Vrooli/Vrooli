@@ -3,7 +3,7 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTranslation } from "../i18n";
-import { useTheme, type ThemeChoice } from "../theme/ThemeProvider";
+import { useTheme, type ThemeChoice } from "../theme/useTheme";
 
 const THEME_CHOICES: readonly ThemeChoice[] = ["light", "dark", "system"];
 

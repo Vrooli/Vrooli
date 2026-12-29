@@ -1,15 +1,8 @@
 # Performance — Prose Studio
 
-This document records performance budgets, current measurements, known
-constraints, and regression procedures.
+## Timing library operations
 
-
-Use this document to answer:
-
-- What performance matters for this scenario?
-- What budgets or thresholds apply?
-- How are measurements captured?
-- What performance risks remain?
+Measure filtered library reads and typing latency independently of provider execution time. Keep the dataset, host conditions and measurement procedure with the result.
 
 ## Budgets
 
@@ -23,14 +16,13 @@ Use this document to answer:
 
 | Measurement | Value | Source | Date |
 |---|---|---|---|
-| None captured yet. | n/a | n/a | 2026-08-16 |
+| Filtered desk read, p95 of 25 requests per dataset | 18.52 ms on isolated backup, 30.34 ms on synthetic history | Desk projection rehearsal in a shared development workspace | 2026-12-29 |
 
 ## Known Constraints
 
 - Vite production builds may process thousands of modules and take
   several minutes.
-- Performance budgets for real product workflows must be defined after
-  domains and UX flows are known.
+- Local timing depends on host load and dataset. Repeat the [desk rehearsal](../operations/DESK.md) before comparing changes.
 
 ## Regression Procedure
 

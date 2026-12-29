@@ -14,6 +14,9 @@ import (
 func CommandGroups(core *cliapp.ScenarioApp) []cliapp.CommandGroup {
 	return []cliapp.CommandGroup{{Title: "Writing", Commands: []cliapp.Command{
 		{Name: "write", NeedsAPI: true, PassHelpToRun: true, Description: "Write prose and manage studio runs and situations", Run: func(args []string) error { return runStudioCommand(core, args) }},
+		trainingCommand(core, "corpus", "Manage private writing sets and sample revisions"),
+		trainingCommand(core, "training", "Review Forge plans, capacity and training jobs"),
+		trainingCommand(core, "voice", "Inspect or change the verified adapter on one draft"),
 	}}}
 }
 

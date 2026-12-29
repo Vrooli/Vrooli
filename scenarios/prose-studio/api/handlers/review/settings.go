@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/vrooli/api-core/database"
-	"github.com/vrooli/api-core/storage"
-	"github.com/vrooli/api-core/studioreview"
 	"io"
 	"net/http"
 	"os"
+
+	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/storage"
+	"github.com/vrooli/api-core/studioreview"
 )
 
 func (s *Support) preferences() (studioreview.Settings, error) {
@@ -43,20 +44,12 @@ func (s *Support) settings(w http.ResponseWriter, r *http.Request) {
 	}
 	var prefs studioreview.Settings
 	if r.Method == http.MethodPut {
-		var body struct {
-			Enabled        *bool
-			Notifications  *bool
-			Sessions       int
-			MinutesPerItem int
-			MaxMinutes     int
-		}
-		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
-		if err != nil || json.Unmarshal(data, &body) != nil || body.Enabled == nil || body.Notifications == nil {
-			http.Error(w, "Incomplete settings", 400)
+		var ok bool
+		prefs, ok = readSettings(w, r)
+		if !ok {
 			return
 		}
-		prefs = studioreview.Settings{Enabled: *body.Enabled, Notifications: *body.Notifications, Sessions: body.Sessions, MinutesPerItem: body.MinutesPerItem, MaxMinutes: body.MaxMinutes}
-		if err = prefs.Validate(); err != nil {
+		if err := prefs.Validate(); err != nil {
 			http.Error(w, err.Error(), 400)
 			return
 		}
@@ -83,4 +76,20 @@ func (s *Support) settings(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	json.NewEncoder(w).Encode(map[string]any{"settings": prefs, "status": status})
+}
+
+func readSettings(w http.ResponseWriter, r *http.Request) (studioreview.Settings, bool) {
+	var body struct {
+		Enabled        *bool
+		Notifications  *bool
+		Sessions       int
+		MinutesPerItem int
+		MaxMinutes     int
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
+	if err != nil || json.Unmarshal(data, &body) != nil || body.Enabled == nil || body.Notifications == nil {
+		http.Error(w, "Incomplete settings", 400)
+		return studioreview.Settings{}, false
+	}
+	return studioreview.Settings{Enabled: *body.Enabled, Notifications: *body.Notifications, Sessions: body.Sessions, MinutesPerItem: body.MinutesPerItem, MaxMinutes: body.MaxMinutes}, true
 }

@@ -125,40 +125,24 @@ type verbalizedCandidate struct {
 // probability would make a quality proxy the presentation order.
 func decodeCandidates(req GatewayRequest, valueJSON string) ([]string, []int, error) {
 	if req.Strategy == samplerVSStandard {
-		var entries []verbalizedCandidate
-		if err := json.Unmarshal([]byte(valueJSON), &entries); err != nil {
-			return nil, nil, fmt.Errorf("decode verbalized candidate set: %w", err)
-		}
-		if len(entries) == 0 {
-			return nil, nil, errors.New("ai-gateway returned no prose candidates")
-		}
-		texts := make([]string, len(entries))
-		for i, entry := range entries {
-			if strings.TrimSpace(entry.Text) == "" {
-				return nil, nil, fmt.Errorf("%w: candidate %d carries no text", ErrMalformedCandidateSet, i+1)
-			}
-			// The gateway validates these bounds too. Re-checking here keeps the
-			// rank honest even if this package is ever pointed at a seam that does
-			// not, which is how the ordinal became a fabrication the first time.
-			if entry.Probability < 0 || entry.Probability > 1 {
-				return nil, nil, fmt.Errorf("%w: candidate %d reports probability %v outside [0,1]", ErrMalformedCandidateSet, i+1, entry.Probability)
-			}
-			texts[i] = entry.Text
-		}
-		return texts, verbalizedOrdinals(entries), nil
+		return decodeVerbalizedSet(valueJSON)
 	}
-	var texts []string
-	if req.K == 1 {
+	if req.K == 1 && strings.TrimSpace(req.SchemaJSON) != "" {
 		// Structured calls such as the typed outline deliberately return an
 		// object/array as the candidate itself. Preserve that JSON verbatim so
 		// the caller can decode its declared shape after the normal candidate
 		// lifecycle, rather than forcing every schema into a prose string.
-		if strings.TrimSpace(req.SchemaJSON) != "" {
-			if !json.Valid([]byte(valueJSON)) {
-				return nil, nil, fmt.Errorf("decode structured candidate: invalid JSON")
-			}
-			return []string{valueJSON}, []int{0}, nil
+		if !json.Valid([]byte(valueJSON)) {
+			return nil, nil, fmt.Errorf("decode structured candidate: invalid JSON")
 		}
+		return []string{valueJSON}, []int{0}, nil
+	}
+	return decodeProseSet(req.K, valueJSON)
+}
+
+func decodeProseSet(k int, valueJSON string) ([]string, []int, error) {
+	var texts []string
+	if k == 1 {
 		if err := json.Unmarshal([]byte(valueJSON), &texts); err != nil {
 			var text string
 			if err := json.Unmarshal([]byte(valueJSON), &text); err != nil {
@@ -179,6 +163,30 @@ func decodeCandidates(req GatewayRequest, valueJSON string) ([]string, []int, er
 	// says that, where a positional index would have claimed a signal that the
 	// model never gave.
 	return texts, make([]int, len(texts)), nil
+}
+
+func decodeVerbalizedSet(valueJSON string) ([]string, []int, error) {
+	var entries []verbalizedCandidate
+	if err := json.Unmarshal([]byte(valueJSON), &entries); err != nil {
+		return nil, nil, fmt.Errorf("decode verbalized candidate set: %w", err)
+	}
+	if len(entries) == 0 {
+		return nil, nil, errors.New("ai-gateway returned no prose candidates")
+	}
+	texts := make([]string, len(entries))
+	for i, entry := range entries {
+		if strings.TrimSpace(entry.Text) == "" {
+			return nil, nil, fmt.Errorf("%w: candidate %d carries no text", ErrMalformedCandidateSet, i+1)
+		}
+		// The gateway validates these bounds too. Re-checking here keeps the
+		// rank honest even if this package is ever pointed at a seam that does
+		// not, which is how the ordinal became a fabrication the first time.
+		if entry.Probability < 0 || entry.Probability > 1 {
+			return nil, nil, fmt.Errorf("%w: candidate %d reports probability %v outside [0,1]", ErrMalformedCandidateSet, i+1, entry.Probability)
+		}
+		texts[i] = entry.Text
+	}
+	return texts, verbalizedOrdinals(entries), nil
 }
 
 // unquoteModelText unwraps one JSON-string layer when a model answers a string

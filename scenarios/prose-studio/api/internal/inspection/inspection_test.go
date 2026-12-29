@@ -243,3 +243,12 @@ func TestReviewFlagsUnfinishedDetailsButNotMarkdownLinks(t *testing.T) {
 		t.Fatalf("unexpected placeholder notes: %#v", placeholders)
 	}
 }
+
+func TestCitationChecksStayLocal(t *testing.T) {
+	d := new(captureDraft)
+	w := httptest.NewRecorder()
+	New(d).ServeHTTP(w, httptest.NewRequest("POST", "/api/v1/inspection/analyze", strings.NewReader(`{"text":"Checkout recovered 72% of interrupted orders [1].","source":"[1] Checkout recovered 12% of interrupted orders. Private billing recovered 72% of charges.","consentExternal":true,"detectors":["demo"]}`)))
+	if d.text != "Checkout recovered 72% of interrupted orders [1]." || w.Code != 200 || !strings.Contains(w.Body.String(), "citationChecks") || strings.Contains(w.Body.String(), "Private billing") {
+		t.Fatal(d.text, w.Body.String())
+	}
+}

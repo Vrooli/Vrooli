@@ -31,13 +31,8 @@ func waitForWriting(response []byte, limit time.Duration, read func(string) ([]b
 		default:
 			return nil, fmt.Errorf("writing run %s has unknown status %q", id, run.Status)
 		}
-		remaining := time.Until(deadline)
-		if remaining <= 0 {
-			return nil, fmt.Errorf("wait expired. Resume with prose-studio write status %s --wait", id)
-		}
-		time.Sleep(min(interval, remaining))
-		if !time.Now().Before(deadline) {
-			return nil, fmt.Errorf("wait expired. Resume with prose-studio write status %s --wait", id)
+		if err := waitForPoll(deadline, interval, id); err != nil {
+			return nil, err
 		}
 		next, err := read(path)
 		if err != nil {
@@ -46,4 +41,16 @@ func waitForWriting(response []byte, limit time.Duration, read func(string) ([]b
 		response = next
 		interval = min(5*time.Second, interval*2)
 	}
+}
+
+func waitForPoll(deadline time.Time, interval time.Duration, id string) error {
+	remaining := time.Until(deadline)
+	if remaining <= 0 {
+		return fmt.Errorf("wait expired. Resume with prose-studio write status %s --wait", id)
+	}
+	time.Sleep(min(interval, remaining))
+	if !time.Now().Before(deadline) {
+		return fmt.Errorf("wait expired. Resume with prose-studio write status %s --wait", id)
+	}
+	return nil
 }

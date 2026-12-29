@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"prose-studio/cli/domains"
 
 	"github.com/vrooli/cli-core/cliapp"
@@ -56,5 +57,8 @@ func NewApp() (*App, error) {
 }
 
 func (a *App) Run(args []string) error {
+	if handled, err := localHelp(os.Stdout, args); handled {
+		return err
+	}
 	return a.core.CLI.Run(args)
 }

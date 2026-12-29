@@ -1,3 +1,5 @@
+import { setLocale } from "../i18n";
+import en from "../i18n/locales/en.json";
 import * as review from "../api/review";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
@@ -21,18 +23,19 @@ describe("SettingsPage", () => {
   });
 
   it("saves daily sessions independently of Hub reminders", async () => {
+    await setLocale("en");
     const settings = { enabled: true, notifications: true, sessions: 1, minutesPerItem: 8, maxMinutes: 30 };
     const save = vi.spyOn(review, "reviewSettings").mockResolvedValue({
       settings, status: { state: "placed", pending: 3, minutes: 24, reminder: "planner" },
     });
     const user = userEvent.setup();
     renderWithProviders(<SettingsPage />);
-    const sessions = await screen.findByLabelText("Sessions per day");
+    const sessions = await screen.findByLabelText(en.reviewSchedule.sessions);
     await user.clear(sessions);
     await user.type(sessions, "2");
     await user.click(screen.getByRole("checkbox", { name: /Notification Hub/ }));
-    await user.click(screen.getByRole("button", { name: "Save review settings" }));
+    await user.click(screen.getByRole("button", { name: en.reviewSchedule.save }));
     expect(save).toHaveBeenLastCalledWith({ ...settings, notifications: false, sessions: 2 });
-    expect(await screen.findByText("Review settings saved.")).toBeVisible();
+    expect(await screen.findByText(en.reviewSchedule.saved)).toBeVisible();
   });
 });

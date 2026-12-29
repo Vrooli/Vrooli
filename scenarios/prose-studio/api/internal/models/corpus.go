@@ -30,35 +30,12 @@ func buildCorpus(run commandRunner) http.HandlerFunc {
 		if !decodeBody(w, r, &in) {
 			return
 		}
-		if !in.Reviewed || !resourceID.MatchString(in.ID) || len(in.Samples) < 2 || len(in.Samples) > 1000 {
-			writeError(w, 400, "provide a lowercase corpus ID, 2–1000 text samples and training rights confirmation")
+		if err := in.validate(); err != nil {
+			writeError(w, 400, err.Error())
 			return
 		}
-		seen := make(map[string]bool, len(in.Samples))
-		for _, sample := range in.Samples {
-			key := strings.ReplaceAll(strings.TrimSpace(sample), "\r\n", "\n")
-			if seen[key] {
-				writeError(w, 400, "use independent writing samples. Remove duplicate documents before building")
-				return
-			}
-			seen[key] = true
-			if strings.TrimSpace(sample) == "" || strings.ContainsRune(sample, 0) {
-				writeError(w, 400, "provide non-empty text samples without binary data")
-				return
-			}
-		}
-		root := forgeDataRoot()
-		if !filepath.IsAbs(root) {
-			writeError(w, 503, "Model Forge data root is unavailable")
-			return
-		}
-		if err := os.MkdirAll(root, 0700); err != nil {
-			writeError(w, 500, "cannot open the corpus workspace")
-			return
-		}
-		dir, err := os.MkdirTemp(root, "prose-"+in.ID+"-")
-		if err != nil {
-			writeError(w, 500, "cannot create a corpus")
+		dir, ok := corpusWorkspace(w, in.ID)
+		if !ok {
 			return
 		}
 		complete := false
@@ -90,6 +67,24 @@ func buildCorpus(run commandRunner) http.HandlerFunc {
 		complete = true
 		writeJSON(w, 201, map[string]any{"file": manifest, "build": json.RawMessage(data), "verification": json.RawMessage(verified)})
 	}
+}
+
+func (in corpusRequest) validate() error {
+	if !in.Reviewed || !resourceID.MatchString(in.ID) || len(in.Samples) < 2 || len(in.Samples) > 1000 {
+		return errors.New("provide a lowercase corpus ID, 2–1000 text samples and training rights confirmation")
+	}
+	seen := make(map[string]bool, len(in.Samples))
+	for _, sample := range in.Samples {
+		key := strings.ReplaceAll(strings.TrimSpace(sample), "\r\n", "\n")
+		if seen[key] {
+			return errors.New("use independent writing samples. Remove duplicate documents before building")
+		}
+		seen[key] = true
+		if strings.TrimSpace(sample) == "" || strings.ContainsRune(sample, 0) {
+			return errors.New("provide non-empty text samples without binary data")
+		}
+	}
+	return nil
 }
 
 // Scan complete documents before splitting. A sensitive span must not
@@ -193,4 +188,22 @@ func stageSamples(dir string, in corpusRequest) (string, error) {
 	}
 	path := filepath.Join(dir, "ingest.json")
 	return path, os.WriteFile(path, content, 0600)
+}
+
+func corpusWorkspace(w http.ResponseWriter, id string) (string, bool) {
+	root := forgeDataRoot()
+	if !filepath.IsAbs(root) {
+		writeError(w, 503, "Model Forge data root is unavailable")
+		return "", false
+	}
+	if err := os.MkdirAll(root, 0700); err != nil {
+		writeError(w, 500, "cannot open the corpus workspace")
+		return "", false
+	}
+	dir, err := os.MkdirTemp(root, "prose-"+id+"-")
+	if err != nil {
+		writeError(w, 500, "cannot create a corpus")
+		return "", false
+	}
+	return dir, true
 }

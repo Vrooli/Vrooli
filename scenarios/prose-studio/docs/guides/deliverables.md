@@ -35,13 +35,7 @@ numbers always draw the same figure on any renderer.
 
 ```bash
 # Attach a chart drawn from the document's own figures.
-prose-studio prose document-asset-add --id itt-doors --asset-json '{
-  "kind": "chart",
-  "caption": "The detector on this script family",
-  "chart": {"title": "AI-likelihood", "x_label": "Script", "y_label": "Score",
-            "series": [{"label": "ai-likelihood", "points": [
-              {"label": "itt-doors", "value": 0.004},
-              {"label": "itt-names", "value": 0.008}]}]}}'
+prose-studio prose document-asset-add --id itt-doors --asset-json '{"kind":"chart","caption":"The detector on this script family","chart":{"title":"AI-likelihood","x_label":"Script","y_label":"Score","series":[{"label":"ai-likelihood","points":[{"label":"itt-doors","value":0.004},{"label":"itt-names","value":0.008}]}]}}'
 
 # Or from a file, and remove one by id (document-show lists the ids).
 prose-studio prose document-asset-add --id itt-doors --asset-file chart.json
@@ -55,9 +49,7 @@ bounded bytes (≤ 2 MiB) and its digest is derived, never trusted from a caller
 ## Render a deliverable
 
 ```bash
-prose-studio prose document-render --id itt-doors --pdf \
-  --title "In This Town Every Door Leads To The Same Hallway" \
-  --byline "Prose Studio · In This Town script"
+prose-studio prose document-render --id itt-doors --pdf  --title "In This Town Every Door Leads To The Same Hallway"  --byline "Prose Studio · In This Town script"
 ```
 
 The service writes, under `<deliverables>/<id>/`:
@@ -80,10 +72,7 @@ The retained-output owner keeps one manifest per version. Register the rendered
 deliverable so reports and review services can be rebuilt from it:
 
 ```bash
-python3 tools/deliverable-records/deliverable_records.py register \
-  --runtime-home ~/.vrooli \
-  --owner ~/.vrooli/data/vrooli/prose-studio \
-  --record itt-doors-record.json
+python3 tools/deliverable-records/deliverable_records.py register  --runtime-home ~/.vrooli  --owner ~/.vrooli/data/vrooli/prose-studio  --record itt-doors-record.json
 ```
 
 The manifest (`.deliverables/<id>/<version>/manifest.json`) pins the primary file

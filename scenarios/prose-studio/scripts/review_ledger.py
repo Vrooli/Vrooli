@@ -20,6 +20,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -56,17 +57,35 @@ def build(owner: Path) -> dict:
     return payload
 
 
-def show(owner: Path, deliverable_id: str) -> dict:
-    return _as_copy(shared.show(owner, deliverable_id))
+def show(owner: Path, deliverable_id: str, version: str | None = None) -> dict:
+    item = _as_copy(shared.show(owner, deliverable_id, version=version))
+    if item["kind"] != "copy":
+        raise ValueError("Choose a copy owned by Prose Studio")
+    raw = Path(item["copy_path"]).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != item["sha256"]:
+        raise ValueError("The original copy changed. Reopen the verified version.")
+    item["copy"] = raw.decode("utf-8")
+    # Multiple aspect ratings can be recorded in one sitting. Only an external
+    # change to the subject or its flags invalidates that reading.
+    subject = [str(owner.resolve()), deliverable_id, item["version"], item["manifest_sha256"],
+               item["sha256"], item["flags"], item["dismissals"]]
+    item["review_binding"] = hashlib.sha256(json.dumps(subject, sort_keys=True).encode()).hexdigest()
+    return item
 
 
 def record_verdict(owner: Path, verdict: dict) -> dict:
+    verdict = dict(verdict)
+    item = show(owner, verdict["deliverable_id"], verdict["version"])
+    if verdict.pop("review_binding", item["review_binding"]) != item["review_binding"]:
+        raise ValueError("The original or its flags changed. Read it again before recording a verdict.")
     return shared.record_verdict(owner, verdict)
 
 
 def propagate(owner: Path, source_id: str, aspect: str, targets: list[str], *, by: str = STUDIO,
-              severity: str = "medium", ref: str | None = None, note: str = "", at: str | None = None) -> list[dict]:
-    return shared.propagate(owner, source_id, aspect, targets, by=by, severity=severity, ref=ref, note=note, at=at)
+              severity: str = "medium", ref: str | None = None, note: str = "", at: str | None = None,
+              source_version: str | None = None, target_versions: dict[str, str] | None = None) -> list[dict]:
+    return shared.propagate(owner, source_id, aspect, targets, by=by, severity=severity, ref=ref, note=note, at=at,
+                            source_version=source_version, target_versions=target_versions)
 
 
 def aspects() -> list[dict[str, str]]:
@@ -86,11 +105,14 @@ def main(argv: list[str] | None = None) -> int:
     list_parser.add_argument("--json", action="store_true")
     show_parser = commands.add_parser("show")
     show_parser.add_argument("deliverable_id")
+    show_parser.add_argument("--version")
     show_parser.add_argument("--json", action="store_true")
     verdict_parser = commands.add_parser("verdict")
     verdict_parser.add_argument("--record", required=True, help="a verdict JSON file, or - to read it from stdin")
     flag_parser = commands.add_parser("flag", help="flag related drafts from a source finding (opens work on them)")
     flag_parser.add_argument("--from", dest="source", required=True, help="the source deliverable id")
+    flag_parser.add_argument("--source-version")
+    flag_parser.add_argument("--target-versions", type=json.loads)
     flag_parser.add_argument("--aspect", required=True, help="the aspect the finding is about")
     flag_parser.add_argument("--to", action="append", dest="targets", required=True, help="a related deliverable id (repeatable)")
     flag_parser.add_argument("--severity", default="medium", choices=["low", "medium", "high"])
@@ -117,11 +139,12 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(build(owner), indent=2, ensure_ascii=False, sort_keys=True))
             return 0
         if args.command == "show":
-            print(json.dumps(show(owner, args.deliverable_id), indent=2, ensure_ascii=False, sort_keys=True))
+            print(json.dumps(show(owner, args.deliverable_id, args.version), indent=2, ensure_ascii=False, sort_keys=True))
             return 0
         if args.command == "flag":
             written = propagate(owner, args.source, args.aspect, args.targets,
-                                by=args.by, severity=args.severity, ref=args.ref, note=args.note)
+                                by=args.by, severity=args.severity, ref=args.ref, note=args.note,
+                                source_version=args.source_version, target_versions=args.target_versions)
             print(json.dumps(written, indent=2, ensure_ascii=False, sort_keys=True))
             return 0
         verdict = json.loads(sys.stdin.read()) if args.record == "-" else json.loads(Path(args.record).read_text(encoding="utf-8"))

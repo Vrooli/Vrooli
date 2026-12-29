@@ -69,3 +69,6 @@ Object.defineProperty(window, "matchMedia", {
     dispatchEvent: () => false,
   }),
 });
+
+// React Router restores reading positions. jsdom has no layout viewport.
+window.scrollTo = vi.fn();

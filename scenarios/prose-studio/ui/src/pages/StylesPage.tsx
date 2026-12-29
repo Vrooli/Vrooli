@@ -38,6 +38,7 @@ export function StylesPage() {
       description={t(w.voiceIntro)}
       testId={selectors.pages.styles}
       headingId="styles-heading"
+      headingTestId={selectors.studio.stylesHeading}
     >
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>

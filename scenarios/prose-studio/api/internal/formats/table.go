@@ -33,11 +33,7 @@ func (d *wordDocument) writeTable(body *strings.Builder, lines []string, first [
 	body.WriteString("</w:tblGrid>")
 	consumed := 0
 	for cells := first; len(cells) == len(first) && body.Len() <= maxUpload; {
-		divider := consumed == 1
-		for _, cell := range cells {
-			marks := strings.Trim(cell, ":")
-			divider = divider && len(marks) >= 3 && strings.Trim(marks, "-") == ""
-		}
+		divider := consumed == 1 && tableDivider(cells)
 		if !divider {
 			body.WriteString(`<w:tr><w:trPr><w:cantSplit/></w:trPr>`)
 			for _, cell := range cells {
@@ -53,4 +49,14 @@ func (d *wordDocument) writeTable(body *strings.Builder, lines []string, first [
 	}
 	body.WriteString("</w:tbl>")
 	return consumed
+}
+
+func tableDivider(cells []string) bool {
+	for _, cell := range cells {
+		marks := strings.Trim(cell, ":")
+		if len(marks) < 3 || strings.Trim(marks, "-") != "" {
+			return false
+		}
+	}
+	return true
 }

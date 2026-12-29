@@ -9,9 +9,9 @@ metadata:
   tags: ["writing", "prose", "drafts", "scripts", "proposals"]
   icon: fileedit
   status: active
-  revision: 3
+  revision: 5
   createdAt: "2026-12-14"
-  updatedAt: "2026-12-15"
+  updatedAt: "2026-12-29"
   requires:
     scenarios: ["prose-studio", "ai-gateway", "prompt-manager"]
     commands: ["prose-studio write"]
@@ -19,6 +19,10 @@ metadata:
     kind: authored
 ---
 ## Tools focus: Prose Studio
+
+For finished work follow the [editorial procedure](references/editorial.md). Verify audience, claim support and the complete saved deliverable. Treat previous work as unverified. Exclude synthetic fixtures from editorial examples and personal training.
+
+For a saved piece, use Library or `prose-studio write desk list --json`. Check the current generation, save feedback, compare the proposed changes and apply only the edits the writer accepts. See the [desk walkthrough](../../docs/guides/studio-v5.md).
 
 Choose the smallest writing request that lets a reader decide or act. Keep the evidence behind each claim available for review. Prose Studio stops at draft and document preparation. The channel owner handles delivery and publication.
 
@@ -34,7 +38,9 @@ Research before drafting. For public topics use a public question or exact pages
 
 ### Opening and payoff
 
-For a standalone post, read the actual post with the brief, previous posts and private review notes hidden. Can its intended reader tell what the subject is, what happened or is being proposed, why it matters and what useful idea or action follows? Supply those answers in the post or its explicitly attached asset, not only in the handoff. Explain unfamiliar names when needed. Repair dangling references and vague questions; if the essential facts are unavailable, leave the item open instead of inventing them. This is a judgment, not an automatic guarantee. See the saved [writing reference index](~/.vrooli/research/library/marketing-creative/sources/prose-studio-20261215/INDEX.md), R1 and R3.
+Check the audience and the reason for writing against the current brief. Treat older copy as unverified. Remove implied customer results, testimonial language, fake dates, missing-name tokens and claims of availability without evidence. For research, verify both citation coverage and the support behind each citation. For fiction, preserve viewpoint, chronology and character knowledge across the whole manuscript.
+
+For a standalone post, read the actual post with the brief, previous posts and private review notes hidden. Can its intended reader tell what the subject is, what happened or is being proposed, why it matters and what useful idea or action follows? Supply those answers in the post or its explicitly attached asset, not only in the handoff. Explain unfamiliar names when needed. Repair dangling references and vague questions; if the essential facts are unavailable, leave the item open instead of inventing them. This is a judgment, not an automatic guarantee. See the [format contract](../../docs/guides/marketing-format-contract.md).
 
 Write for one recognizable moment. Privately try a direct answer, a tension the reader has lived and a visual demonstration. Pick the shortest honest line that makes the next beat necessary. A plain sentence can win. Never print the exercise unless requested.
 
@@ -85,15 +91,7 @@ preferences and samples locally and disables web research. Check the pinned
 versions under `voiceVersions`. Check that sample-specific facts did not
 transfer into the new draft. Preserve the writer’s examples as private material.
 
-For local fine-tuning, open Models & corpora. Use independent, authorized
-documents. Use Browse saved drafts for one version per run or read a PDF
-or DOCX. Review the extracted text, remove private details and exclude
-AI-generated passages that do not reflect the writer’s own voice. Confirm
-rights for the final selection. Keep related sections in the same file so Forge keeps them in
-the same split. Review the actual model, corpus, split and recipe in the
-preview. Submission requires the operator’s separate approval of that
-plan. A new preview invalidates the previous approval. Training produces
-a private candidate. Verify its quality and serving status before using it.
+For a [private voice](../../docs/guides/training.md), open Training. Keep sets separate by purpose, check the source and rights of each sample, and exclude private details. Collection, accepting samples, submitting a reviewed plan and using the resulting voice require separate decisions. For an operator-requested run now, submit the reviewed plan with `startNow:true`. For background work leave that flag off. A `busyAhead` forecast describes a scheduling decision. Inspect current per-device use, active capacity claims and idle managed residents before declaring a GPU unavailable. Reconcile orphaned claims with their owner. Wait for actual job, evaluation and release receipts. Compare the candidate against the same prompt and check serving status.
 
 ### Continue a source lookup
 

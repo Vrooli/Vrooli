@@ -93,6 +93,10 @@ func (b Brief) validateResearch() error {
 	if len(b.SourceURLs) > 0 && q != "" {
 		return errors.New("choose a research question or specific URLs")
 	}
+	return b.validateSources()
+}
+
+func (b Brief) validateSources() error {
 	if len(b.SourceURLs) > 4 {
 		return errors.New("select up to four source URLs")
 	}
@@ -107,16 +111,23 @@ func (b Brief) validateResearch() error {
 		return errors.New("choose up to four browser excerpts and exact URLs combined")
 	}
 	for _, src := range b.BrowserSources {
-		if len(src.URL) > 2048 || sourceHost(src.URL) == "" || seen[src.URL] || strings.ContainsAny(src.URL, " \t\r\n\\") {
-			return errors.New("supply a distinct HTTP or HTTPS address without credentials for each browser excerpt")
+		if err := src.validate(seen); err != nil {
+			return err
 		}
-		seen[src.URL] = true
-		if _, err := time.Parse(time.RFC3339, src.RetrievedAt); err != nil {
-			return errors.New("browser excerpts need the retrieval time in RFC3339 format")
-		}
-		if strings.TrimSpace(src.Excerpt) == "" || len(src.Excerpt) > 6000 || len(src.Title) > 512 {
-			return errors.New("include a browser excerpt of up to 6000 bytes and optional title of up to 512 bytes")
-		}
+	}
+	return nil
+}
+
+func (src BrowserSource) validate(seen map[string]bool) error {
+	if len(src.URL) > 2048 || sourceHost(src.URL) == "" || seen[src.URL] || strings.ContainsAny(src.URL, " \t\r\n\\") {
+		return errors.New("supply a distinct HTTP or HTTPS address without credentials for each browser excerpt")
+	}
+	seen[src.URL] = true
+	if _, err := time.Parse(time.RFC3339, src.RetrievedAt); err != nil {
+		return errors.New("browser excerpts need the retrieval time in RFC3339 format")
+	}
+	if strings.TrimSpace(src.Excerpt) == "" || len(src.Excerpt) > 6000 || len(src.Title) > 512 {
+		return errors.New("include a browser excerpt of up to 6000 bytes and optional title of up to 512 bytes")
 	}
 	return nil
 }
@@ -127,13 +138,18 @@ func discoveryUnavailable(query string) *ResearchEvidence {
 	return &ResearchEvidence{Query: query, Recovery: []RecoveryStep{{Reason: "live_research_unavailable", Action: "source_discovery", Skill: "browser-agent-access", Instruction: "Search is unavailable. Use an authorized browser in the current harness to locate permitted primary sources for the public question. Keep source and date constraints. Respect denials and retry windows. Return the final URLs, visible passages and times checked. Report gaps separately."}}}
 }
 
+var errSearchOffline = errors.New("Web Search is unavailable. Check the integration in Settings, or paste an excerpt and its source in the brief.")
+
 func researchAnswer(ctx context.Context, query string, urls []string) (*ResearchEvidence, error) {
 	base, err := discovery.ResolveScenarioURLDefault(ctx, "web-search")
 	if err != nil {
 		if ctx.Err() == nil && len(urls) == 0 {
-			return discoveryUnavailable(query), err
+			return discoveryUnavailable(query), errSearchOffline
 		}
-		return nil, err
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, errSearchOffline
 	}
 	return gatherEvidence(ctx, researchconnect.NewResearchServiceClient(http.DefaultClient, base), query, urls)
 }
@@ -144,23 +160,9 @@ func gatherEvidence(ctx context.Context, client researchconnect.ResearchServiceC
 	e := &ResearchEvidence{Query: query}
 	if len(urls) > 0 {
 		for i, raw := range urls {
-			res, err := client.PinSourcePassages(ctx, connect.NewRequest(&researchv1.PinSourcePassagesRequest{Url: raw, MaxPassageBytes: 3000}))
-			if err != nil {
-				return e, fmt.Errorf("read source %d: %w", i+1, err)
+			if err := e.pinSource(ctx, client, raw, i+1); err != nil {
+				return e, err
 			}
-			a := res.Msg
-			e.addRecovery(a.GetRecovery())
-			if a.GetAccessStatus() != researchv1.SourceAccessStatus_SOURCE_ACCESS_STATUS_READABLE || len(a.GetPassages()) == 0 {
-				if next := a.GetRecovery(); next != nil {
-					return e, fmt.Errorf("source %d could not be read. %s", i+1, next.GetInstruction())
-				}
-				return e, fmt.Errorf("source %d could not be read (%s). Replace it or supply the text as background", i+1, a.GetAccessStatus())
-			}
-			p := a.GetPassages()[0]
-			if strings.TrimSpace(p.GetContent()) == "" || p.GetReceiptId() == "" || p.GetReceiptId() != a.GetReceipt().GetReceiptId() || p.GetPassageId() == "" {
-				return e, fmt.Errorf("source %d has no traceable passage", i+1)
-			}
-			e.Citations = append(e.Citations, ResearchCitation{URL: raw, RetrievedAt: a.GetReceipt().GetRetrievedAt(), ReceiptID: p.GetReceiptId(), PassageID: p.GetPassageId(), Excerpt: p.GetContent(), Truncated: a.GetPassageTruncated()})
 		}
 		return e, nil
 	}
@@ -171,29 +173,53 @@ func gatherEvidence(ctx context.Context, client researchconnect.ResearchServiceC
 		}
 		return e, err
 	}
+	return e, e.acceptAnswer(res.Msg)
+}
+
+func (e *ResearchEvidence) pinSource(ctx context.Context, client researchconnect.ResearchServiceClient, raw string, position int) error {
+	res, err := client.PinSourcePassages(ctx, connect.NewRequest(&researchv1.PinSourcePassagesRequest{Url: raw, MaxPassageBytes: 3000}))
+	if err != nil {
+		return fmt.Errorf("read source %d: %w", position, err)
+	}
 	a := res.Msg
+	e.addRecovery(a.GetRecovery())
+	if a.GetAccessStatus() != researchv1.SourceAccessStatus_SOURCE_ACCESS_STATUS_READABLE || len(a.GetPassages()) == 0 {
+		if next := a.GetRecovery(); next != nil {
+			return fmt.Errorf("source %d could not be read. %s", position, next.GetInstruction())
+		}
+		return fmt.Errorf("source %d could not be read (%s). Replace it or supply the text as background", position, a.GetAccessStatus())
+	}
+	p := a.GetPassages()[0]
+	if strings.TrimSpace(p.GetContent()) == "" || p.GetReceiptId() == "" || p.GetReceiptId() != a.GetReceipt().GetReceiptId() || p.GetPassageId() == "" {
+		return fmt.Errorf("source %d has no traceable passage", position)
+	}
+	e.Citations = append(e.Citations, ResearchCitation{URL: raw, RetrievedAt: a.GetReceipt().GetRetrievedAt(), ReceiptID: p.GetReceiptId(), PassageID: p.GetPassageId(), Excerpt: p.GetContent(), Truncated: a.GetPassageTruncated()})
+	return nil
+}
+
+func (e *ResearchEvidence) acceptAnswer(a *researchv1.AnswerResponse) error {
 	e.addRecovery(a.GetRecovery()...)
 	e.Gaps = a.GetGaps()
 	if a.GetAbstained() || strings.TrimSpace(a.GetBrief().GetSummary()) == "" {
 		if len(e.Recovery) == 1 && e.Recovery[0].URL == "" {
-			return e, fmt.Errorf("web search could not establish the claim (%s). %s", a.GetReason(), e.Recovery[0].Instruction)
+			return fmt.Errorf("web search could not establish the claim (%s). %s", a.GetReason(), e.Recovery[0].Instruction)
 		}
-		return e, fmt.Errorf("web search could not establish the claim (%s). Try a narrower question or provide exact source URLs", a.GetReason())
+		return fmt.Errorf("web search could not establish the claim (%s). Try a narrower question or provide exact source URLs", a.GetReason())
 	}
 	hosts := map[string]bool{}
 	for _, c := range a.GetBrief().GetCitations() {
 		host := sourceHost(c.GetUrl())
 		if host == "" {
-			return e, errors.New("unusable research citation")
+			return errors.New("unusable research citation")
 		}
 		hosts[host] = true
 		e.Citations = append(e.Citations, ResearchCitation{URL: c.GetUrl(), Title: c.GetTitle(), RetrievedAt: c.GetRetrievedAt()})
 	}
 	if len(hosts) < 2 {
-		return e, errors.New("research requires citations from at least two hosts")
+		return errors.New("research requires citations from at least two hosts")
 	}
 	e.Summary = a.GetBrief().GetSummary()
-	return e, nil
+	return nil
 }
 
 // collectResearch carries a recovered prefix of pinned passages across a
@@ -201,29 +227,8 @@ func gatherEvidence(ctx context.Context, client researchconnect.ResearchServiceC
 func (s *Studio) collectResearch(ctx context.Context, r *Run) error {
 	b := r.Request
 	if b.Research {
-		query := strings.TrimSpace(b.ResearchQuery)
-		if query == "" && len(b.SourceURLs) == 0 {
-			query = b.Message
-		}
-		pages := b.SourceURLs
-		var pins []ResearchCitation
-		if r.RecoveredFrom != "" && r.Evidence != nil {
-			pins = r.Evidence.Citations
-			if len(pins) >= len(pages) {
-				return errors.New("missing unread page in recovery request")
-			}
-			pages = pages[len(pins):]
-		}
-		evidence, err := s.research(ctx, query, pages)
-		if len(pins) > 0 {
-			if evidence == nil {
-				evidence = &ResearchEvidence{}
-			}
-			evidence.Citations = append(pins, evidence.Citations...)
-		}
-		r.Evidence = evidence
-		if err != nil {
-			return fmt.Errorf("research: %w", err)
+		if err := s.lookUpEvidence(ctx, r); err != nil {
+			return err
 		}
 	}
 	if r.Evidence != nil && b.RevisionOf == "" {
@@ -232,4 +237,58 @@ func (s *Studio) collectResearch(ctx context.Context, r *Run) error {
 		}
 	}
 	return nil
+}
+
+func (s *Studio) lookUpEvidence(ctx context.Context, r *Run) error {
+	b := r.Request
+	query := strings.TrimSpace(b.ResearchQuery)
+	if query == "" && len(b.SourceURLs) == 0 {
+		query = b.Message
+	}
+	pages := b.SourceURLs
+	var pins []ResearchCitation
+	if r.RecoveredFrom != "" && r.Evidence != nil {
+		pins = r.Evidence.Citations
+		if len(pins) >= len(pages) {
+			return errors.New("missing unread page in recovery request")
+		}
+		pages = pages[len(pins):]
+	}
+	evidence, err := s.research(ctx, query, pages)
+	if len(pins) > 0 {
+		if evidence == nil {
+			evidence = &ResearchEvidence{}
+		}
+		evidence.Citations = append(pins, evidence.Citations...)
+	}
+	r.Evidence = evidence
+	if err != nil {
+		return fmt.Errorf("research: %w", err)
+	}
+	return nil
+}
+
+// PublicLookup deliberately has no manuscript, project identifier or implicit
+// fallback. The caller reviews the public input before requesting a lookup.
+type PublicLookup struct {
+	Query string   `json:"query"`
+	URLs  []string `json:"urls"`
+}
+
+func (s *Studio) PreviewSources(ctx context.Context, input PublicLookup) (*ResearchEvidence, error) {
+	q := strings.TrimSpace(input.Query)
+	if q == "" && len(input.URLs) == 0 {
+		return nil, errors.New("provide a public question or at least one URL")
+	}
+	if err := (Brief{Research: true, ResearchQuery: q, SourceURLs: input.URLs}).validateResearch(); err != nil {
+		return nil, err
+	}
+	result, err := s.research(ctx, q, input.URLs)
+	if err != nil {
+		return nil, err
+	}
+	if result == nil || len(result.Citations) == 0 {
+		return nil, errors.New("no sources returned. Try an exact public URL")
+	}
+	return result, nil
 }

@@ -45,6 +45,11 @@ func (g GPTZero) Detect(ctx context.Context, text string) DetectorResult {
 		result.Detail = "GPTZero returned HTTP " + resp.Status
 		return result
 	}
+	return g.classification(resp.Body)
+}
+
+func (g GPTZero) classification(body io.Reader) DetectorResult {
+	result := DetectorResult{Name: g.Name(), Status: "error"}
 	var data struct {
 		Documents []struct {
 			Class  string              `json:"predicted_class"`
@@ -52,7 +57,7 @@ func (g GPTZero) Detect(ctx context.Context, text string) DetectorResult {
 		} `json:"documents"`
 	}
 	result.Detail = "GPTZero returned no usable document classification."
-	if json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&data) != nil || len(data.Documents) != 1 {
+	if json.NewDecoder(io.LimitReader(body, 8<<20)).Decode(&data) != nil || len(data.Documents) != 1 {
 		return result
 	}
 	doc := data.Documents[0]

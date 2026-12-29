@@ -1,7 +1,18 @@
 import { buildApiUrl } from "@vrooli/api-base";
 import { API_BASE, decodeApiError } from "./client";
 
+export type StudioDocument = { id: string; assembled_text?: string; outline?: {intent: string; summary: string; target_words: number}[] };
+
+export type SetMeasurements = {
+  candidate_count?: number;
+  pair_count?: number;
+  diversity_available?: boolean;
+  diversity?: number;
+  basis?: string;
+};
+
 export type Candidate = {
+  set_measurements?: SetMeasurements;
   id: string;
   text: string;
   measurements?: { word_count?: number; readability?: { flesch_kincaid?: number }; mattr?: number };
@@ -10,7 +21,7 @@ export type Candidate = {
 
 export type Generation = {
   session: Session;
-  round: { measurement_basis?: string; measurement_fallback?: string; semantic_set_measurements?: { diversity?: number; basis?: string }; lexical_set_measurements?: { diversity?: number; basis?: string } };
+  round: { measurement_basis?: string; measurement_fallback?: string; semantic_set_measurements?: SetMeasurements; lexical_set_measurements?: SetMeasurements };
   candidates?: Candidate[];
   selected?: Candidate;
 };
@@ -43,8 +54,8 @@ export const proseApi = {
   generate: (profileKey: string, query: string) => post<Generation>("/api/v1/prose/generate", { profile_key: profileKey, query, include_candidates: true }),
   reroll: (sessionId: string) => post<Generation>("/api/v1/prose/sessions/reroll", { session_id: sessionId, include_candidates: true }),
   sessionAction: (action: "pin" | "unpin" | "reject" | "commit", sessionId: string, candidateId: string) => post<Session>("/api/v1/prose/sessions/action", { action, session_id: sessionId, candidate_id: candidateId }),
-  createDocument: (title: string, profileKey: string) => post<{ document: Record<string, unknown> }>("/api/v1/prose/documents", { document: { title, profile_key: profileKey } }),
-  assemble: (id: string) => post<{ document: Record<string, unknown> }>("/api/v1/prose/documents/assemble", { id }),
+  createDocument: (title: string, profileKey: string) => post<{ document: StudioDocument }>("/api/v1/prose/documents", { document: { title, profile_key: profileKey } }),
+  assemble: (id: string) => post<{ document: StudioDocument }>("/api/v1/prose/documents/assemble", { id }),
   renderDeliverable: (id: string, options: { pdf?: boolean; byline?: string; title?: string } = {}) =>
     post<{ deliverable: Deliverable }>("/api/v1/prose/documents/render", { id, pdf: options.pdf ?? false, byline: options.byline ?? "", title_override: options.title ?? "" }),
   registry: () => post<Record<string, unknown>>("/api/v1/prose/registry", {}),

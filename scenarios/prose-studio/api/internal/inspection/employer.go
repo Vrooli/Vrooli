@@ -38,31 +38,7 @@ func employmentMonth(name, numeric string, fallback int) int {
 }
 
 func employmentGapFindings(text string) []Finding {
-	var intervals []employmentInterval
-	inExperience := false
-	for i, line := range strings.Split(text, "\n") {
-		if section := heading(line); section != "" {
-			inExperience = section == "experience"
-			continue
-		}
-		if !inExperience {
-			continue
-		}
-		for _, m := range employmentRange.FindAllStringSubmatch(line, -1) {
-			startMonth := employmentMonth(m[1], m[2], 1)
-			endMonth := employmentMonth(m[4], m[5], 12)
-			startYear, _ := strconv.Atoi(m[3])
-			endYear, _ := strconv.Atoi(m[6])
-			start, end := startYear*12+startMonth, endYear*12+endMonth
-			if m[7] != "" {
-				end = 9999 * 12
-			}
-			if startMonth == 0 || endMonth == 0 || end < start {
-				continue
-			}
-			intervals = append(intervals, employmentInterval{start, end, i + 1, m[0]})
-		}
-	}
+	intervals := experienceDates(text)
 	sort.SliceStable(intervals, func(i, j int) bool { return intervals[i].start < intervals[j].start })
 	var findings []Finding
 	if len(intervals) < 2 {
@@ -97,4 +73,33 @@ func employerFindings(text, situation string) []Finding {
 		}
 	}
 	return findings
+}
+
+func experienceDates(text string) []employmentInterval {
+	var intervals []employmentInterval
+	inExperience := false
+	for i, line := range strings.Split(text, "\n") {
+		if section := heading(line); section != "" {
+			inExperience = section == "experience"
+			continue
+		}
+		if !inExperience {
+			continue
+		}
+		for _, m := range employmentRange.FindAllStringSubmatch(line, -1) {
+			startMonth := employmentMonth(m[1], m[2], 1)
+			endMonth := employmentMonth(m[4], m[5], 12)
+			startYear, _ := strconv.Atoi(m[3])
+			endYear, _ := strconv.Atoi(m[6])
+			start, end := startYear*12+startMonth, endYear*12+endMonth
+			if m[7] != "" {
+				end = 9999 * 12
+			}
+			if startMonth == 0 || endMonth == 0 || end < start {
+				continue
+			}
+			intervals = append(intervals, employmentInterval{start, end, i + 1, m[0]})
+		}
+	}
+	return intervals
 }

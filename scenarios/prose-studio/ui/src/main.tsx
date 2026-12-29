@@ -1,3 +1,4 @@
+import { installChunkReloadGuard } from "@vrooli/api-base";
 import { SpatialNavProvider } from "@vrooli/iframe-bridge/react";
 import { LibraryStringsProvider } from "@vrooli/react-component-library/useLocale/1";
 import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
@@ -8,6 +9,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import "./styles.css";
+
+installChunkReloadGuard();
 
 // INTEROP-CRITICAL: Embedded mounts identify themselves before React renders so
 // the parent shell can route iframe bridge events to this scenario.
@@ -37,38 +40,40 @@ const appRoot = rootEl;
 const queryClient = new QueryClient();
 
 async function bootstrap() {
-  const [{ default: App }, { AppErrorBoundary }, { onProfilerRender }] = await Promise.all([
-    import("./App"),
-    import("./components/AppErrorBoundary"),
-    import("./lib/profiler"),
-    import("./i18n"),
-  ]);
+  const [{ default: App }, { AppErrorBoundary }, { onProfilerRender }] =
+    await Promise.all([
+      import("./App"),
+      import("./components/AppErrorBoundary"),
+      import("./lib/profiler"),
+    ]);
 
   ReactDOM.createRoot(appRoot).render(
     // vrooli:library-strings-provider start
-    <LibraryStringsProvider translate={(key, fallback) => i18n.t(key, { defaultValue: fallback })}>
+    <LibraryStringsProvider
+      translate={(key, fallback) => i18n.t(key, { defaultValue: fallback })}
+    >
       <BaseStyles />
-<React.StrictMode>
-  <SpatialNavProvider controller={spatialNav}>
-        <QueryClientProvider client={queryClient}>
-          {/* ErrorBoundary nests INSIDE QueryClientProvider (and after the
+      <React.StrictMode>
+        <SpatialNavProvider controller={spatialNav}>
+          <QueryClientProvider client={queryClient}>
+            {/* ErrorBoundary nests INSIDE QueryClientProvider (and after the
               ./i18n side-effect init above) so the localised fallback can
               call useTranslation. A render-time crash inside QueryClient
               itself would escape this boundary, but that failure mode is
               covered by react-query's own tests, not application logic. */}
-          <AppErrorBoundary>
-            {/* Top-level Profiler boundary. Inert in regular prod (react-dom strips
+            <AppErrorBoundary>
+              {/* Top-level Profiler boundary. Inert in regular prod (react-dom strips
                 the profiling hook); emits user_timing entries via onProfilerRender
                 when the perf-build channel is active. See lib/profiler.ts. Add
                 inner <Profiler> boundaries around heavy subtrees as needed; do
                 not remove this one. */}
-            <React.Profiler id="App" onRender={onProfilerRender}>
-              <App />
-            </React.Profiler>
-          </AppErrorBoundary>
-        </QueryClientProvider>
-  </SpatialNavProvider>
-</React.StrictMode>
+              <React.Profiler id="App" onRender={onProfilerRender}>
+                <App />
+              </React.Profiler>
+            </AppErrorBoundary>
+          </QueryClientProvider>
+        </SpatialNavProvider>
+      </React.StrictMode>
     </LibraryStringsProvider>,
     // vrooli:library-strings-provider end
   );

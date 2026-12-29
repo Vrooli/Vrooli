@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -115,8 +117,8 @@ func TestTrainingRequiresReviewedExplicitConfirmation(t *testing.T) {
 		}
 	}
 	confirmed := httptest.NewRecorder()
-	h.ServeHTTP(confirmed, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"jobId":"job-1","planSha256":"`+digest+`","confirmation":"I reviewed the plan and authorize training"}`)))
-	if confirmed.Code != http.StatusOK || !reflect.DeepEqual(got, []string{"jobs", "run", "--id", "job-1", "--json", "--defer", "--run-estimate", "45m", "--verify-digests"}) {
+	h.ServeHTTP(confirmed, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"jobId":"job-1","planSha256":"`+digest+`","runEstimate":"23m","allowReclaim":true,"confirmation":"I reviewed the plan and authorize training"}`)))
+	if confirmed.Code != http.StatusOK || !reflect.DeepEqual(got, []string{"jobs", "run", "--id", "job-1", "--json", "--defer", "--run-estimate", "23m", "--verify-digests"}) {
 		t.Fatalf("submit status=%d args=%v", confirmed.Code, got)
 	}
 }
@@ -125,7 +127,19 @@ func TestBuildCorpusWithForge(t *testing.T) {
 	if os.Getenv("PROSE_STUDIO_FORGE_TEST") != "1" {
 		t.Skip("opt-in Forge integration")
 	}
-	t.Setenv("MODEL_FORGE_DATA_ROOT", t.TempDir())
+	root := t.TempDir()
+	if parent := os.Getenv("PROSE_STUDIO_PILOT_DIR"); parent != "" {
+		if !filepath.IsAbs(parent) {
+			t.Fatal("use an absolute pilot directory")
+		}
+		var err error
+		root, err = os.MkdirTemp(parent, "studio-pilot-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Log("retaining isolated Forge pilot", root)
+	}
+	t.Setenv("MODEL_FORGE_DATA_ROOT", filepath.Join(root, "datasets"))
 	samples := []string{}
 	for i := 0; i < 50; i++ {
 		samples = append(samples, fmt.Sprintf("The garden contains %d distinct varieties of herbs. We planted them beside the kitchen.", i))
@@ -168,7 +182,6 @@ func TestBuildCorpusWithForge(t *testing.T) {
 	}
 	t.Setenv("MODEL_FORGE_DATA_ROOT", "")
 	baseRoot := forgeRoot()
-	root := t.TempDir()
 	for _, name := range []string{"models", "toolchain"} {
 		if err := os.Symlink(filepath.Join(baseRoot, name), filepath.Join(root, name)); err != nil {
 			t.Fatal(err)
@@ -180,19 +193,98 @@ func TestBuildCorpusWithForge(t *testing.T) {
 	if len(bases) == 0 {
 		t.Fatal("missing reviewed host base")
 	}
-	body, _ = json.Marshal(trainingInput{File: built.File, Base: bases[0].ID})
+	body, _ = json.Marshal(trainingInput{File: built.File, Base: bases[0].ID, Recipe: os.Getenv("PROSE_STUDIO_FORGE_RECIPE")})
 	w = httptest.NewRecorder()
 	prepareTraining(newForgeRunner()).ServeHTTP(w, httptest.NewRequest("POST", "/", strings.NewReader(string(body))))
 	if w.Code != 201 {
 		t.Fatalf("plan: %d %.500s", w.Code, w.Body.String())
 	}
-	var job struct{ JobID string }
+	var job struct {
+		JobID, Recipe, Base string
+		Capacity            peaks
+		Tokenization        json.RawMessage
+	}
 	if err := json.Unmarshal(w.Body.Bytes(), &job); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := newForgeRunner()(t.Context(), "jobs", "run", "--id", job.JobID, "--dry-run", "--json"); err != nil {
-		t.Fatal(err)
+	forge := newForgeRunner()
+	preview, e := forge(t.Context(), "jobs", "run", "--id", job.JobID, "--dry-run", "--json")
+	if e != nil {
+		t.Fatal(e)
 	}
+	var plan struct {
+		Digest      string `json:"plan_sha256"`
+		Invocations []struct{ Args []string }
+	}
+	if json.Unmarshal(preview, &plan) != nil || !planDigest.MatchString(plan.Digest) {
+		t.Fatal("missing plan digest")
+	}
+	pin, err := loadEvaluationPlan(job.JobID, filepath.Join(root, "work", "prose-studio", job.JobID, "pinned.json"))
+	if err != nil || pin.SHA != plan.Digest || pin.Recipe.ID != job.Recipe {
+		t.Fatalf("evaluation plan mismatch: %v", err)
+	}
+	t.Log("evaluation memory bytes", pin.Capacity.RAM, pin.Capacity.VRAM)
+	t.Log("job", job.JobID, "dry run plan sha256", plan.Digest)
+	t.Logf("recipe %s, base %s, capacity %+v, tokenization %s", job.Recipe, job.Base, job.Capacity, job.Tokenization)
+	if os.Getenv("PROSE_STUDIO_FORGE_RECIPE") == "qlora-sft" {
+		quantized := false
+		for _, step := range plan.Invocations {
+			kind := slices.Index(step.Args, "--recipe")
+			bits := slices.Index(step.Args, "--quantization-bits")
+			if kind >= 0 && kind+1 < len(step.Args) && step.Args[kind+1] == "qlora_sft" && bits >= 0 && bits+1 < len(step.Args) && step.Args[bits+1] == "4" {
+				quantized = true
+			}
+		}
+		if job.Recipe != "qlora-sft" || !quantized {
+			t.Fatal("missing quantized training invocation")
+		}
+	}
+	// Exercise the embedded evaluator's real Forge ledger lookup without
+	// loading any weights. It must reject an untrained job.
+	data, err := exec.CommandContext(t.Context(), filepath.Join(root, "toolchain", "venv", "bin", "python"), "-E", "-P", "-c", evaluator, root, job.JobID).CombinedOutput()
+	if err == nil || !strings.Contains(string(data), "ValueError: unverified export") {
+		t.Fatalf("expected unverified export: %v %.500s", err, data)
+	}
+	if os.Getenv("PROSE_STUDIO_ADMISSION_TEST") != "1" {
+		return
+	}
+	data, e = forge(t.Context(), "jobs", "admit-check", "--id", job.JobID, "--run-estimate", "5m", "--json")
+	if e != nil {
+		t.Fatal(e)
+	}
+	var admission struct {
+		VRAM     int64 `json:"vram_bytes"`
+		Decision struct {
+			Run    bool
+			Hold   string
+			Reason string
+		}
+	}
+	if e = json.Unmarshal(data, &admission); e != nil {
+		t.Fatal(e)
+	}
+	t.Logf("requested VRAM %d, admission %+v", admission.VRAM, admission.Decision)
+	if os.Getenv("PROSE_STUDIO_SYNTHETIC_TRAIN") != "1" {
+		return
+	}
+	if !admission.Decision.Run {
+		t.Skip("capacity admission held, no reclaim permitted")
+	}
+	if _, e = forge(t.Context(), "jobs", "run", "--id", job.JobID, "--admit", "--verify-digests", "--timeout", "90s", "--json"); e != nil {
+		t.Fatal(e)
+	}
+	record, err := (trainingStore{forge: forge}).status(t.Context(), job.JobID)
+	if err != nil || record.SHA != plan.Digest || record.State != "exported" {
+		t.Fatalf("expected export matching the admitted plan, found %q (%v)", record.State, err)
+	}
+	for _, file := range record.Result.Artifact.Files {
+		if filepath.Base(file.Path) == "adapter_model.safetensors" && (storedVoice{PrivateVoice{Adapter: file.SHA256}, file.Path}).matchesArtifact() {
+			t.Log("synthetic adapter trained under admission, verified sha256", file.SHA256)
+			return
+		}
+	}
+	t.Fatal("missing or invalid adapter export")
+
 }
 
 func TestTrainingRequiresStudioCorpusAndPermission(t *testing.T) {
@@ -222,7 +314,7 @@ func TestTrainingRequiresStudioCorpusAndPermission(t *testing.T) {
 			t.Fatalf("unsafe plan accepted: %d %d", w.Code, calls)
 		}
 	}
-	if _, err := createTrainingJob(t.Context(), runner, file, writingBase{}); err == nil || !strings.Contains(err.Error(), "permission") || calls != 1 {
+	if _, err := createTrainingJob(t.Context(), runner, file, writingBase{}, ""); err == nil || !strings.Contains(err.Error(), "permission") || calls != 1 {
 		t.Fatalf("missing permission: %v calls=%d", err, calls)
 	}
 }

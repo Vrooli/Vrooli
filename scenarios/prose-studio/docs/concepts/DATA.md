@@ -1,21 +1,12 @@
 # Data — Prose Studio
 
-This document is the canonical data ownership and storage map for the
-scenario. Update it when domains add tables, files, blobs, external
-records, retention rules, migrations, imports, or exports.
+## Manuscripts and recovery
 
-
-Use this document to answer:
-
-- What data does the scenario persist?
-- Which domain owns each data shape?
-- Where is the source of truth?
-- What is the retention/deletion story?
-- How are schema changes handled?
+Locate a piece, its original run, its immutable versions and the records that must survive a restore. See [desk operations](../operations/DESK.md) for the upgrade rehearsal.
 
 ## Storage Overview
 
-The template default is embedded SQLite through `modernc.org/sqlite`.
+The desk uses embedded SQLite through `modernc.org/sqlite`.
 The database path is resolved from the scenario id by `api-core/storage`, and
 the API applies schemas on startup through `api-core/database`.
 
@@ -26,13 +17,9 @@ domain needs them. Document those decisions in
 
 ## Data Ownership
 
-Each domain owns its own tables and is the source of truth for its data.
-The `health` domain owns no product data — it only probes configured
-database reachability. As you build real domains, add a row per data
-shape they persist: name it, name the owning domain, the storage backend,
-the schema file that is the source of truth, the retention rule, and any
-remarks. Keep blob/opaque bytes outside proto payloads, behind a seam
-such as BlobStore.
+The desk schema in `api/internal/prose/desk_schema.go` holds projects, pieces, notes and revision history. The origin projection in `desk_projection.go` links legacy work by identity. Independent drafts with matching titles stay separate. The recovery code in `desk_backup.go` handles private library copies. A library export is distinct from an installation backup and a clean manuscript export.
+
+Training sets and their permissions belong to `api/internal/models`. Preserve the original source, review state and owner job references separately from the writing project. Restoring manuscripts cannot authorize use of someone’s samples.
 
 **One rule dominates this scenario's data model: for a consumer-declared record,
 the file is the source of truth and the row is a projection.** The row carries
@@ -48,84 +35,32 @@ adds. This is what makes "what did we not choose, and what did it measure?"
 answerable later, and it is why cost attributes across a whole set rather than
 to the survivor.
 
-| Data | Owning Domain | Storage | Source Of Truth | Retention | Notes |
-|---|---|---|---|---|---|
-| `style`, `style_version` | styles | SQLite | `api/internal/styles/schema.sql`, **or the declaration file when `authority: file`** | Version frozen on first reference by a committed output; never deleted while referenced. | Exemplars, directives, anti-patterns, lexicon, targets, axis defaults. Single-parent `extends`. |
-| `profile`, `profile_version` | profiles | SQLite | `api/internal/profiles/schema.sql`, or the declaration file | Same freeze-on-reference rule. | Sampler kind + params, constraints, selection policy, measurement tiers, context policy, budget, gateway role. |
-| `axis_space` | profiles (P1) | SQLite | `api/internal/profiles/schema.sql` | Versioned; frozen on reference. | Generalises the axis/variant/weight/constraint shape already proven in `landing-page-business-suite/config/variant_space.json`. |
-| `declaration` | declarations | SQLite | The file on disk — always | Row persists as `unregistered` after file deletion. | Registration state only: path, namespaced key, content hash, status, parse error, registered-at. |
-| `round` | generation | SQLite | `api/internal/generation/schema.sql` | Retained with its session. | Strategy, params, effective sampling key, resolved model, declared context window, whole-set cost. |
-| `candidate` | generation | SQLite | `api/internal/generation/schema.sql` | Append-only; ineligible candidates retained, never dropped. | Text, provenance, measurements at birth, eligibility + named reason, machine-generation disclosure constant. |
-| `verbalized_hint` | generation | SQLite | `api/internal/generation/schema.sql` | With its candidate. | Ordinal within its own round, stored with a constant `calibrated: false`. **Structurally barred from selection by static check.** |
-| `selection_event` | selection | SQLite | `api/internal/selection/schema.sql` | Permanent; written from day one and read by nothing in v1. | Chosen candidate, considered candidate ids, measurements snapshotted at choice time, reserved `outcome_ref`. |
-| `session` | sessions | SQLite | `api/internal/sessions/schema.sql` | Retained; abandoned sessions kept for provenance. | Append-only DAG root; per-session budget ceiling. |
-| `document`, `section` | documents | SQLite | `api/internal/documents/schema.sql` | Retained. | Outline is an ordinary candidate. Section profile resolves by inheritance. |
-| `context_snapshot` | documents | SQLite | `api/internal/documents/schema.sql` | With its section. | Prior refs carried, following intents declared, what was summarized. Makes a reroll's blast radius answerable. |
-| `job_openings` | job-readiness | SQLite | `api/internal/jobs/schema.go` | Durable; no delete action is exposed yet. | Original role URL, description, source, category, status; local records remain usable when sources are unavailable. |
-| `job_facts` | job-readiness | SQLite | `api/internal/jobs/schema.go` | Durable; no delete action is exposed yet. | User-curated evidence snippets linked to resume and letter drafts. |
-| `job_resumes` | job-readiness | SQLite | `api/internal/jobs/schema.go` | Durable; each saved record is a role-specific draft. | Resume text, opening and fact IDs, plus last deterministic review findings. |
-| `job_cover_letters` | job-readiness | SQLite | `api/internal/jobs/schema.go` | Durable; each saved record is a practice draft. | Letter text, opening and fact IDs; never submitted by the scenario. |
-
 ## Schema Map
 
-Each domain's schema file lives beside the code that interprets it. The
-`system schema` is the only cross-cutting, non-domain table set.
-
-| Table/File/Object | Owner | Defined In | Used By |
-|---|---|---|---|
-| `styles`, `style_versions` | styles | `api/internal/styles/schema.sql` | styles, profiles, generation, measurement (targets) |
-| `profiles`, `profile_versions`, `axis_spaces` | profiles | `api/internal/profiles/schema.sql` | profiles, generation, sessions, documents |
-| `declarations` | declarations | `api/internal/declarations/schema.sql` | declarations only; drives the styles/profiles write paths |
-| `rounds`, `candidates`, `verbalized_hints` | generation | `api/internal/generation/schema.sql` | generation, measurement, selection, sessions |
-| `selection_events` | selection | `api/internal/selection/schema.sql` | selection only |
-| `sessions` | sessions | `api/internal/sessions/schema.sql` | sessions, documents |
-| `documents`, `sections`, `context_snapshots` | documents | `api/internal/documents/schema.sql` | documents |
-| `.vrooli/prose-studio/*.json` (in a **consuming** scenario) | that consumer | The consumer's own repository | declarations, read-only; never written by this scenario |
-| system schema | infrastructure | `api/internal/database/system.sql` | API boot and cross-cutting DB setup |
-
-### Schema decisions that are not retrofittable
-
-Three are deliberately P0 even though the behaviour they support lands later,
-because adding them afterwards is a migration rather than a feature:
-
-1. **`authority` on a projected record.** Retrofitting file-authority onto rows
-   that were API-authored means guessing which is correct per row.
-2. **Cost attributed across a set.** If cost is first written against the
-   committed candidate alone, the discarded candidates' cost is gone and no
-   later query can reconstruct what a round actually cost.
-3. **`calibrated: false` on the verbalized hint, and `outcome_ref` on the
-   selection event.** The first prevents a future reader from mistaking an
-   ordinal for a probability; the second is the single field that keeps
-   outcome-driven scoring possible without touching history.
+| Data | Owning implementation | Lifecycle |
+|---|---|---|
+| Working text, projects, versions, notes, import origins, operation and return receipts | `api/internal/prose/desk_schema.go` | The working generation advances conditionally. Versions preserve earlier text. |
+| Revision proposals and decisions | `api/internal/prose/editorial.go` | Each request retains its original base. |
+| Situations, runs, ratings, records, sessions, rounds, candidates, selections, documents, sections and declarations | `api/internal/prose/schema.go` | Old runs and their selected versions remain available after projection. |
+| Openings, facts, résumés and cover letters | `api/internal/jobs/schema.go` | A draft references the opening and evidence used to prepare it. |
+| Corpora, samples, collection pages, import batches, snapshots, jobs and readings | `api/internal/models/catalog.go` | Changes advance a set revision. Jobs retain references to their reviewed inputs. |
+| Private voices and piece bindings | `api/internal/models/serving.go` | A promotion receipt identifies the candidate. Bindings can be removed or rolled back. |
 
 ## Migrations And Compatibility
 
-The generated template uses idempotent schema bootstrap. Domain schema
-files should use `CREATE TABLE IF NOT EXISTS` and live beside the code
-that interprets them.
-
-For production data migrations that need column drops, renames, or data
-backfills, add a scenario-specific migration plan here and update
-[`../internal/DECISIONS.md`](../internal/DECISIONS.md) with the tradeoff.
+Startup applies additive schema changes. Rehearse a backfill and verify source hashes on an isolated copy before upgrading existing work. Follow [desk recovery](../operations/DESK.md) to verify rollback. A portable library file cannot replace that checkpoint.
 
 ## Import / Export
 
-| Path | Format | Owner | Status |
-|---|---|---|---|
-| None yet. | n/a | n/a | Add when product requirements include import/export. |
+[Import](../guides/studio-v5.md) creates editable text after extraction review. Clean export carries reader-facing text. [Library backup](../guides/settings.md) preserves private material and restores independent copies. [Training](../guides/training.md) imports sample data after preview.
 
 ## Retention And Deletion
 
-| Data | Delete Trigger | Retention Rule | Current Gap |
-|---|---|---|---|
-| _(your data)_ | What removes it. | How long it is kept. | Real scenarios must define product-specific deletion semantics. |
+Archiving keeps projects recoverable. Restoring an earlier revision preserves later history. Withdrawing a sample restricts its use. Do not assume that withdrawal removes downloaded copies or completed model artifacts. Check the job owner separately.
 
 ## Privacy Notes
 
-Generated template data is local development data. If a scenario stores
-personal, regulated, customer, financial, or sensitive business data,
-update this document and [`../internal/SECURITY.md`](../internal/SECURITY.md)
-before implementation expands.
+Treat the database and backup as private writing. Keep personal documents, notes and sample text out of telemetry. Recheck permissions before enabling restored material.
 
 ## Cross-References
 

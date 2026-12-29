@@ -24,20 +24,7 @@ func (s *Service) prepareContextSnapshot(ctx context.Context, doc Document, prio
 	snapshot.FullTextSectionRefs = nil
 	snapshot.SummarizedSectionRefs = nil
 	snapshot.SectionSummaries = map[string]string{}
-	fullBudget := profile.ContextPolicy.FullTextTokenBudget
-	if fullBudget <= 0 {
-		// Not the output cap. How many tokens of prior sections a prompt may
-		// carry is an input-context question and has nothing to do with how long
-		// a section may be; borrowing the output cap made a profile that writes
-		// short sections also forget its own document, summarising prior prose
-		// through a small model exactly when the sections were short enough to
-		// carry whole.
-		fullBudget = defaultFullTextTokenBudget
-	}
-	summarizeBeyond := profile.ContextPolicy.SummarizeBeyond
-	if summarizeBeyond <= 0 {
-		summarizeBeyond = fullBudget
-	}
+	fullBudget := sectionContextBudget(profile)
 	fullTokens := 0
 	for index := len(prior) - 1; index >= 0; index-- {
 		section := prior[index]
@@ -49,7 +36,7 @@ func (s *Service) prepareContextSnapshot(ctx context.Context, doc Document, prio
 			return ContextSnapshot{}, err
 		}
 		tokens := estimateContextTokens(candidate.Text)
-		shouldSummarize := !profile.ContextPolicy.AlwaysFullPrevious && (fullTokens+tokens > fullBudget || fullTokens+tokens > summarizeBeyond)
+		shouldSummarize := !profile.ContextPolicy.AlwaysFullPrevious && fullTokens+tokens > fullBudget
 		if shouldSummarize {
 			summary, degraded := s.summarizeSection(ctx, candidate.Text)
 			snapshot.SummarizedSectionRefs = append([]string{section.ID}, snapshot.SummarizedSectionRefs...)
@@ -70,6 +57,19 @@ func (s *Service) prepareContextSnapshot(ctx context.Context, doc Document, prio
 		snapshot.EstimatedTokens += estimateContextTokens(summary)
 	}
 	return snapshot, nil
+}
+
+// Prior prose consumes input context independently of the output token cap.
+func sectionContextBudget(profile Profile) int {
+	fullBudget := profile.ContextPolicy.FullTextTokenBudget
+	if fullBudget <= 0 {
+		fullBudget = defaultFullTextTokenBudget
+	}
+	summarizeBeyond := profile.ContextPolicy.SummarizeBeyond
+	if summarizeBeyond <= 0 {
+		summarizeBeyond = fullBudget
+	}
+	return min(fullBudget, summarizeBeyond)
 }
 
 // summarizeSection compresses a prior section for the context budget. It
@@ -95,7 +95,35 @@ func (s *Service) summarizeSection(ctx context.Context, text string) (string, bo
 // prose context. Keeping this conversion centralized prevents UUIDs and other
 // storage identifiers from leaking into prompts as the composition path grows.
 func (s *Service) assembleSectionContext(ctx context.Context, doc Document, outlineText string, section Section, total int, prior []Section) (string, error) {
-	parts := make([]string, 0, 8+len(prior))
+	parts := sectionDirections(doc, outlineText, section, total)
+	for _, previous := range prior {
+		if previous.CommittedCandidateID == "" {
+			continue
+		}
+		var candidate Candidate
+		if err := s.loadJSON(ctx, "prose_candidates", previous.CommittedCandidateID, &candidate); err != nil {
+			return "", err
+		}
+		label := previous.Intent
+		if label == "" {
+			label = fmt.Sprintf("section %d", previous.Position+1)
+		}
+		priorText := candidate.Text
+		if summary, ok := section.Context.SectionSummaries[previous.ID]; ok {
+			priorText = summary
+		}
+		parts = append(parts, fmt.Sprintf("Prior section %d (%s): %s", previous.Position+1, label, priorText))
+	}
+	parts = append(parts, continuityDirections(doc, section, len(prior))...)
+	assembled := strings.Join(parts, "\n\n")
+	if recordIdentifierPattern.MatchString(assembled) {
+		return "", fmt.Errorf("%w: section context", ErrPromptContainsIdentifier)
+	}
+	return assembled, nil
+}
+
+func sectionDirections(doc Document, outlineText string, section Section, total int) []string {
+	var parts []string
 	if doc.BookBrief == nil {
 		parts = append(parts, "Document title: "+doc.Title, "Full outline:\n"+outlineText)
 	}
@@ -115,50 +143,26 @@ func (s *Service) assembleSectionContext(ctx context.Context, doc Document, outl
 	if section.TargetWords > 0 {
 		parts = append(parts, fmt.Sprintf("Length target: approximately %d words.", section.TargetWords))
 	}
-	for _, previous := range prior {
-		if previous.CommittedCandidateID == "" {
-			continue
-		}
-		var candidate Candidate
-		if err := s.loadJSON(ctx, "prose_candidates", previous.CommittedCandidateID, &candidate); err != nil {
-			return "", err
-		}
-		label := previous.Intent
-		if label == "" {
-			label = fmt.Sprintf("section %d", previous.Position+1)
-		}
-		priorText := candidate.Text
-		if summary, ok := section.Context.SectionSummaries[previous.ID]; ok {
-			priorText = summary
-		}
-		parts = append(parts, fmt.Sprintf("Prior section %d (%s): %s", previous.Position+1, label, priorText))
-	}
+	return parts
+}
+
+func continuityDirections(doc Document, section Section, priorCount int) []string {
+	var parts []string
 	if doc.BookBrief == nil && len(section.Context.FollowingIntents) > 0 {
 		parts = append(parts, "Following section intents: "+strings.Join(section.Context.FollowingIntents, "; "))
 	}
-	// Artifacts are supplied as permission, not as decoration. A brief that
-	// forbids invention without offering anything specific to quote leaves
-	// abstraction as the only compliant register, which is how an accuracy
-	// rule turns into a vagueness rule.
 	if len(doc.Artifacts) > 0 {
 		parts = append(parts, "Artifacts you may quote verbatim, and the only specifics you may state: "+strings.Join(doc.Artifacts, " | ")+
 			"\nQuote the ones this section actually needs, exactly as written, in the sentence that explains them. Do not invent commands, paths, identifiers, figures, or numbers that are not in this list, and do not describe an artifact in words instead of showing it.")
 	}
-	// Prior text alone is not an instruction. Supplying it without saying what
-	// to do with it produces a section that re-derives the same argument in new
-	// words, which reads as repetition and measures as low lexical overlap.
 	if doc.BookBrief == nil && doc.OutlineID == "" && len(doc.Outline) > 0 {
 		parts = append(parts, "Continuity requirement: follow the supplied beat order. Begin where any prior passage leaves off. Deliver only the current beat, preserving established details and leaving later developments for their own beats.")
-	} else if len(prior) > 0 {
+	} else if priorCount > 0 {
 		parts = append(parts, "Continuity requirement: the passages above are already written and already published to the reader. Advance the argument from where they end. Do not restate, re-introduce, or re-summarise a point they already establish; assume the reader has read them. Introduce what only this section carries, and if this is the final section, close rather than recapitulate.")
 	} else {
 		parts = append(parts, "Continuity requirement: this is the opening section. Establish the subject and earn the reader's attention; do not summarise the whole article in advance.")
 	}
-	assembled := strings.Join(parts, "\n\n")
-	if recordIdentifierPattern.MatchString(assembled) {
-		return "", fmt.Errorf("%w: section context", ErrPromptContainsIdentifier)
-	}
-	return assembled, nil
+	return parts
 }
 
 func sectionRequestQuery(doc Document, planned OutlineSection, contextText string, minWords, maxWords, targetWords int) string {

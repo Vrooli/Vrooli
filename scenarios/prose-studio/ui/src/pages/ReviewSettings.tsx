@@ -1,27 +1,31 @@
+import { useTranslation } from "../i18n";
+import { strings } from "../consts/strings";
 import { useEffect, useState } from "react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { reviewSettings, type ReviewPreferences } from "../api/review";
 
-const placement: Record<string, string> = {
-  idle: "No time needed",
-  disabled: "Scheduling off",
-  unavailable: "Planner unavailable",
-  placed: "Scheduled",
-  waiting_for_owner: "Waiting for your decision in Personal Planner",
-  unplaceable: "No time available",
-  declined: "Declined",
-  done: "Completed",
-  partial: "Partly scheduled",
-  error: "Could not sync with Personal Planner",
+const placement: Partial<Record<string, (typeof strings.reviewSchedule)[keyof typeof strings.reviewSchedule]>> = {
+  idle: strings.reviewSchedule.idle,
+  disabled: strings.reviewSchedule.disabled,
+  unavailable: strings.reviewSchedule.unavailable,
+  placed: strings.reviewSchedule.placed,
+  waiting_for_owner: strings.reviewSchedule.waiting_for_owner,
+  unplaceable: strings.reviewSchedule.unplaceable,
+  declined: strings.reviewSchedule.declined,
+  done: strings.reviewSchedule.done,
+  partial: strings.reviewSchedule.partial,
+  error: strings.reviewSchedule.error,
 };
 
 const fields = [
-  ["sessions", "Sessions per day", 1, 3],
-  ["minutesPerItem", "Minutes per draft", 1, 60],
-  ["maxMinutes", "Max minutes per session", 10, 120],
+  ["sessions", strings.reviewSchedule.sessions, 1, 3],
+  ["minutesPerItem", strings.reviewSchedule.minutesPerItem, 1, 60],
+  ["maxMinutes", strings.reviewSchedule.maxMinutes, 10, 120],
 ] as const;
 
 export function ReviewSettings() {
+  const { t } = useTranslation();
+
   const [draft, setDraft] = useState<ReviewPreferences>();
   const [status, setStatus] = useState<Awaited<ReturnType<typeof reviewSettings>>["status"]>();
   const [offline, setOffline] = useState(false);
@@ -43,44 +47,47 @@ export function ReviewSettings() {
       }
     }
     void refresh();
-    const timer = window.setInterval(refresh, 15000);
+    const timer = window.setInterval(() => void refresh(), 15000);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
+
+  const placementKey = status?.state ? placement[status.state] : undefined;
+
+  async function save() {
+    if (!draft || saving) return;
+    setSaving(true);
+    try {
+      const result = await reviewSettings(draft);
+      setStatus(result.status);
+      setMessage(t(strings.reviewSchedule.saved));
+      setError("");
+    } catch {
+      setError(t(strings.reviewSchedule.saveFailed));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <form className="max-w-2xl rounded-control border border-app-border p-4 sm:p-6"
       onChange={() => { setMessage(""); setError(""); }}
-      onSubmit={async event => {
-        event.preventDefault();
-        if (!draft || saving) return;
-        setSaving(true);
-        try {
-          await reviewSettings(draft);
-          setMessage("Review settings saved.");
-          setError("");
-        } catch {
-          setError("Could not save review settings. Try again.");
-        } finally {
-          setSaving(false);
-        }
-      }}>
-      <h3 className="text-lg font-semibold">Draft reviews</h3>
+      onSubmit={event => { event.preventDefault(); void save(); }}>
+      <h3 className="text-lg font-semibold">{t(strings.reviewSchedule.draftReviews)}</h3>
       <p className="mb-4 text-sm text-app-muted-foreground" role="status">
-        {offline ? "Could not refresh review settings. Retrying…" : !status ? "Checking review settings…" : !status.state ? "Checking review queue…" :
-          [status.pending + " open", placement[status.state] ?? status.state, status.schedule || (status.minutes > 0 && status.minutes + " min"), status.reminder && "Reminder " + status.reminder.replace(/_/g, " ")].filter(Boolean).join(" · ")}
+        {offline ? t(strings.reviewSchedule.offline) : !status ? t(strings.reviewSchedule.checking) : !status.state ? t(strings.reviewSchedule.checkingQueue) :
+          [t(strings.reviewSchedule.open, { count: status.pending }), placementKey ? t(placementKey) : status.state, status.schedule || (status.minutes > 0 && t(strings.reviewSchedule.minutes, { count: status.minutes })), status.reminder && t(strings.reviewSchedule.reminder, { name: status.reminder.replace(/_/g, " ") })].filter(Boolean).join(" · ")}
       </p>
       {draft && <fieldset disabled={saving} className="grid gap-4">
         <label className="flex items-start gap-3">
           <input className="mt-1 size-5 shrink-0" type="checkbox" checked={draft.enabled}
             onChange={e => setDraft({...draft, enabled: e.target.checked})} />
-          <span>Schedule reviews in Personal Planner
-            <small className="block text-sm text-app-muted-foreground">Reserve time for open drafts. Each session links to the review page.</small>
+          <span>{t(strings.reviewSchedule.scheduleReviewsInPersonalPlanner)} <small className="block text-sm text-app-muted-foreground">{t(strings.reviewSchedule.reserveTimeForOpenDraftsEachSessionOpensDraftsTha)}</small>
           </span>
         </label>
         <fieldset disabled={!draft.enabled} className="grid gap-3 sm:grid-cols-3 disabled:opacity-60">
           {fields.map(([key, label, min, max]) => (
             <label key={key} className="flex items-center justify-between gap-2 text-sm sm:grid">
-              {label}
+              {t(label)}
               <input type="number" required min={min} max={max} value={draft[key] || ""}
                 className="w-24 rounded-control border border-app-border bg-transparent p-2 sm:w-full"
                 onChange={e => setDraft({...draft, [key]: Number(e.target.value)})} />
@@ -90,12 +97,11 @@ export function ReviewSettings() {
         <label className="flex items-start gap-3 border-t border-app-border pt-4">
           <input className="mt-1 size-5 shrink-0" type="checkbox" checked={draft.notifications}
             onChange={e => setDraft({...draft, notifications: e.target.checked})} />
-          <span>Remind me through Notification Hub
-            <small className="block text-sm text-app-muted-foreground">Once a day near your first session or around 10 am without a booking if drafts are open and Personal Planner has no reminder.</small>
+          <span>{t(strings.reviewSchedule.remindMeThroughNotificationHub)} <small className="block text-sm text-app-muted-foreground">{t(strings.reviewSchedule.onceADayNearYourFirstSessionOrAround10AmWithoutAB)}</small>
           </span>
         </label>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit">{saving ? "Saving…" : "Save review settings"}</Button>
+          <Button type="submit">{saving ? t(strings.reviewSchedule.saving) : t(strings.reviewSchedule.save)}</Button>
           <span role="status">{message}</span>
           {error && <span role="alert">{error}</span>}
         </div>

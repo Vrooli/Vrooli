@@ -7,9 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	internal "prose-studio/internal/jobs"
+
 	"github.com/stretchr/testify/require"
 	_ "modernc.org/sqlite"
-	internal "prose-studio/internal/jobs"
 )
 
 func TestRESTCreatesAndListsOpening(t *testing.T) {
@@ -29,4 +30,13 @@ func TestRESTCreatesAndListsOpening(t *testing.T) {
 	h.ServeHTTP(listed, list)
 	require.Equal(t, http.StatusOK, listed.Code)
 	require.Contains(t, listed.Body.String(), "Acme")
+}
+
+func TestMalformedOpeningIsRejectedBeforeSave(t *testing.T) {
+	h := New(&internal.Service{})
+	for _, body := range []string{`{"company":"Acme"} {}`, `{"unknown":"field"}`, `{`} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/jobs/openings", strings.NewReader(body)))
+		require.Equal(t, http.StatusBadRequest, rec.Code)
+	}
 }

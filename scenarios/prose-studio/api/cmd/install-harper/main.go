@@ -100,15 +100,7 @@ func download(ctx context.Context, client *http.Client, release harper.Release) 
 		resp, err := client.Do(req)
 		if err == nil {
 			if resp.StatusCode == http.StatusOK {
-				defer resp.Body.Close()
-				data, err := io.ReadAll(io.LimitReader(resp.Body, maxDownload+1))
-				if err != nil {
-					return nil, err
-				}
-				if len(data) > maxDownload || fmt.Sprintf("%x", sha256.Sum256(data)) != release.SHA256 {
-					return nil, errors.New("release archive size or SHA-256 mismatch")
-				}
-				return data, nil
+				return verifiedArchive(resp.Body, release.SHA256)
 			}
 			resp.Body.Close()
 			err = fmt.Errorf("release download returned HTTP %d", resp.StatusCode)
@@ -155,4 +147,16 @@ func extract(archive []byte, binary string) error {
 		_, copyErr := io.CopyN(file, tr, header.Size)
 		return errors.Join(copyErr, file.Close())
 	}
+}
+
+func verifiedArchive(body io.ReadCloser, expected string) ([]byte, error) {
+	defer body.Close()
+	data, err := io.ReadAll(io.LimitReader(body, maxDownload+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxDownload || fmt.Sprintf("%x", sha256.Sum256(data)) != expected {
+		return nil, errors.New("release archive size or SHA-256 mismatch")
+	}
+	return data, nil
 }

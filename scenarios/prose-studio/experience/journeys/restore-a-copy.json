@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-journey",
+  "schemaVersion": "1.0.0",
+  "journey": {
+    "id": "restore-a-copy",
+    "title": "Recover an independent project",
+    "purpose": "Review a portable backup and confirm the original stays intact.",
+    "prd_refs": [
+      "OT-P0-040",
+      "OT-P0-043"
+    ]
+  },
+  "steps": [
+    {
+      "page": "project",
+      "state": "open",
+      "intent": "Identify the original project and note its chapter order.",
+      "via": "title"
+    },
+    {
+      "page": "settings",
+      "state": "backup",
+      "intent": "Download the library and inspect the proposed restore counts.",
+      "via": "Privacy and backup"
+    },
+    {
+      "page": "library",
+      "state": "default",
+      "intent": "Find the original and the restored copy.",
+      "via": "Add copies to library"
+    },
+    {
+      "page": "project",
+      "state": "open",
+      "intent": "Compare chapter order and confirm each project has its own address.",
+      "via": "title"
+    }
+  ]
+}

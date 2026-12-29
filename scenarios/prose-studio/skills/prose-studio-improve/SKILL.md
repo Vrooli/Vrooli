@@ -9,9 +9,9 @@ metadata:
   tags: ["writing", "prose", "improve", "review", "assessment", "outreach", "self-assessment"]
   icon: "fileedit"
   status: "active"
-  revision: 1
+  revision: 3
   createdAt: "2026-12-17T00:00:00Z"
-  updatedAt: "2026-12-17T00:00:00Z"
+  updatedAt: "2026-12-29T00:00:00Z"
   requires:
     scenarios: ["prose-studio", "prompt-manager"]
     commands: ["python3 tools/assessment/assessment.py", "prose-studio", "prompt-manager skill read"]
@@ -20,6 +20,8 @@ metadata:
 ---
 ## Practice focus: Prose Studio improvement
 
+Use **Needs review** in Library for unfinished pieces. A personal final read belongs to that revision. A linked deliverable still needs its owner’s verdict. Preserve outstanding flags until their reviewer addresses them. See [review and revision](../../docs/guides/studio-v5.md).
+
 Own the quality of every styled draft Vrooli produces and of the styles that make it. The drafts of others — content-desk
 outreach, proposals, posts and scripts — live in the deliverable records under their topic (for example
 `~/.vrooli/research/topics/outreach-and-email`); `tools/assessment` turns their judgements into one number and a
@@ -27,11 +29,15 @@ worklist routed to the owner to change. Read [the assessment model](../../../../
 
 ### Review writing examples separately
 
-Run `prose-studio write showcase --json` before planning a practice batch. Choose a situation with no completed examples, repeated low scores or feedback that names a specific weakness. Use a fictional brief with a concrete reader, facts and a decision. Run `prose-studio write "BRIEF" --situation ID --showcase --local-only --count 2 --wait --json`. For several situations, prepare a JSON array of `situation` and `message` pairs like `evals/showcase/reader-decisions.json` in the scenario. Run `scripts/showcase-batch.py FILE` to validate all rows, then append `--submit` to queue the local batch. Capture every run ID. Use `prose-studio write status ID --wait --json` to inspect the result and saved guidance, which includes recent same-situation ratings and feedback when available. Keep the run ID and compare both versions against the same reader need. Inspect actual provider and model per step. A requested role alone does not establish authorship.
+Run `prose-studio write showcase --json`. Choose a format with a coverage gap or a recurring problem in the review notes. Start with a real reader decision and check the relevant owner's current instructions. Give the writer the smallest source excerpt that resolves the decision. Remove private details and keep paths relative to the repository. Never invent a customer account, incident, endorsement or outcome to give the draft a premise.
 
-For source fidelity, run `evals/showcase/field-observations.json` through the same batch command. Compare the two entries with each source, checking who saw or heard what, where and when, and what remains unknown. Reverse the order of sight and sound in the transfer case. Reject a draft that preserves the facts separately but invents a link in its conclusion. Check the direct manuscript on the same criteria. Keep both drafts for inspection.
+From the scenario directory, run `python3 -m unittest scripts/test_showcase_batch.py` to check the bundled excerpts against their source files. Use `scripts/showcase-batch.py evals/showcase/reader-decisions.json` to inspect the requests. Each row supplies a `situation`, a `message` and optional plain-text `context`. Check every excerpt before queuing new work. Append `--submit` to queue two local drafts per brief. Keep each printed ID. After an interruption check the catalog before submitting only the remaining briefs.
 
-Leave scoring to the operator in History → Example library. Read the latest version scores and notes before the next batch. Compare like situations and check the number rated alongside the mean. An unrated draft is unknown. After changing guidance, repeat the brief and test a fresh one. Cite the original and new run IDs, the change and any remaining weakness. Keep example text out of production prompts unless explicitly approved for reuse. A showcase run never counts as delivery of a real commission.
+Read both versions with `prose-studio write status ID --wait --json`. Check the provider and model receipts for each step. A role name alone cannot establish authorship. For the manuscript email, could the reader resume with the same key and distinguish an accepted chapter from an assembled book? For a short post, count every character and run through the suggested action against the source. Reject a fluent answer if an omitted argument changes the operation.
+
+Use `evals/showcase/field-observations.json` for transfer to another decision. Trace each conclusion to the supplied excerpt. A responding service can belong to the old generation. A completed manuscript can still need its owner's approval. Reject a draft that merges these judgments. Retain both versions and identify the precise sentence that would lead a reader astray.
+
+Leave scoring to the operator in **History → Example library** at `/classic`. Archived runs remain readable by ID. Their ratings no longer contribute to the catalog or new local guidance. Earlier revisions keep their guidance snapshots. Read the latest version scores and notes before the next batch. Compare like situations and check the number rated alongside the mean. An unrated draft is unknown. After changing guidance, repeat the brief and test a fresh one. Cite the original and new run IDs, the change and any remaining weakness. Keep example text out of production prompts unless explicitly approved for reuse. A showcase run never counts as delivery of a real commission.
 
 ### Focus and scope
 

@@ -13,8 +13,10 @@ import (
 	jobsH "prose-studio/handlers/jobs"
 	proseH "prose-studio/handlers/prose"
 	reviewH "prose-studio/handlers/review"
+	settingsH "prose-studio/handlers/settings"
 	studioH "prose-studio/handlers/studio"
 	jobs "prose-studio/internal/jobs"
+	"prose-studio/internal/models"
 	"prose-studio/internal/modules"
 	prose "prose-studio/internal/prose"
 	review "prose-studio/internal/review"
@@ -81,15 +83,7 @@ func main() {
 	}
 	fileRoots := filerouting.New(primaryFileRoots)
 
-	if strings.TrimSpace(os.Getenv("AI_GATEWAY_URL")) == "" {
-		resolveCtx, resolveCancel := context.WithTimeout(context.Background(), 5*time.Second)
-		if gatewayURL, resolveErr := discovery.ResolveScenarioURLDefault(resolveCtx, "ai-gateway"); resolveErr == nil {
-			_ = os.Setenv("AI_GATEWAY_URL", strings.TrimRight(gatewayURL, "/"))
-		} else {
-			log.Printf("ai-gateway discovery unavailable; prose generation will fail closed: %v", resolveErr)
-		}
-		resolveCancel()
-	}
+	discoverGateway()
 	proseService := prose.New(db.Primary())
 	// Rendered deliverables are the document's presentation, and they are the
 	// owner's durable output. The path is the scenario's declared deliverables
@@ -111,29 +105,17 @@ func main() {
 		}
 	}
 
-	discoveryClient := &http.Client{Timeout: 5 * time.Second}
-	jobProviders := []jobs.DiscoveryProvider{jobs.NewRemoteOKProvider(discoveryClient)}
-	atsConfig := strings.TrimSpace(os.Getenv("PROSE_STUDIO_ATS_BOARDS"))
-	if atsConfig == "" {
-		data, readErr := os.ReadFile(filepath.Join(primaryFileRoots.ConfigDir, "ats-boards.json"))
-		if readErr != nil && !os.IsNotExist(readErr) {
-			log.Printf("employer job feed configuration could not be read: %v", readErr)
-		}
-		atsConfig = string(data)
-	}
-	ats, err := jobs.ATSProviders(atsConfig, discoveryClient)
-	if err != nil {
-		log.Printf("employer job feeds are disabled: %v", err)
-	}
-	jobProviders = append(jobProviders, ats...)
-
+	jobProviders := configuredJobProviders(primaryFileRoots.ConfigDir)
 	ledger := &reviewH.Support{
+		Studio:       studio,
 		Worker:       review.NewWorker(findDeclarationsRoot()),
 		Owner:        reviewH.OwnerFromDataDir(primaryFileRoots.DataDir),
 		SettingsPath: filepath.Join(primaryFileRoots.ConfigDir, "review-settings.json"),
 	}
 	reviewCtx, stopReview := context.WithCancel(context.Background())
 	defer stopReview()
+	stopTraining := models.StartSupervisor(reviewCtx, db.Primary())
+	defer stopTraining()
 	linkCtx, cancelLink := context.WithTimeout(reviewCtx, 5*time.Second)
 	reviewURL, linkErr := discovery.ResolveExternalURLForNotice(linkCtx, "prose-studio")
 	cancelLink()
@@ -148,6 +130,7 @@ func main() {
 		proseH.Module(proseService),
 		studioH.Module(studio),
 		reviewH.Module(ledger),
+		settingsH.Module(db.Primary()),
 		jobsH.Module(jobs.New(
 			db.Primary(),
 			jobs.ConfiguredSourcesFromEnv(),
@@ -175,7 +158,7 @@ func main() {
 		// the api-core default is 30s, which can close the connection while a
 		// valid document is still being committed.
 		WriteTimeout: 10 * time.Minute,
-		Cleanup:      func(ctx context.Context) error { return db.Close() },
+		Cleanup:      func(ctx context.Context) error { stopTraining(); return db.Close() },
 	}); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}
@@ -199,4 +182,34 @@ func findDeclarationsRoot() string {
 		}
 		dir = parent
 	}
+}
+
+func discoverGateway() {
+	if strings.TrimSpace(os.Getenv("AI_GATEWAY_URL")) == "" {
+		resolveCtx, resolveCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if gatewayURL, resolveErr := discovery.ResolveScenarioURLDefault(resolveCtx, "ai-gateway"); resolveErr == nil {
+			_ = os.Setenv("AI_GATEWAY_URL", strings.TrimRight(gatewayURL, "/"))
+		} else {
+			log.Printf("ai-gateway discovery unavailable; prose generation will fail closed: %v", resolveErr)
+		}
+		resolveCancel()
+	}
+}
+func configuredJobProviders(configDir string) []jobs.DiscoveryProvider {
+	discoveryClient := &http.Client{Timeout: 5 * time.Second}
+	jobProviders := []jobs.DiscoveryProvider{jobs.NewRemoteOKProvider(discoveryClient)}
+	atsConfig := strings.TrimSpace(os.Getenv("PROSE_STUDIO_ATS_BOARDS"))
+	if atsConfig == "" {
+		data, readErr := os.ReadFile(filepath.Join(configDir, "ats-boards.json"))
+		if readErr != nil && !os.IsNotExist(readErr) {
+			log.Printf("employer job feed configuration could not be read: %v", readErr)
+		}
+		atsConfig = string(data)
+	}
+	ats, err := jobs.ATSProviders(atsConfig, discoveryClient)
+	if err != nil {
+		log.Printf("employer job feeds are disabled: %v", err)
+	}
+	return append(jobProviders, ats...)
+
 }

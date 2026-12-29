@@ -1,5 +1,9 @@
 # Integrations — Prose Studio
 
+## Locate a dependency
+
+Use this inventory to locate the owner when a source, provider or handback is unavailable. Check [Settings](../guides/settings.md) before requesting access.
+
 ## Dependency Inventory
 
 | Dependency | Type | Required? | Used By | Contract | Failure Behavior |
@@ -52,7 +56,7 @@ registering with `search-hub` rather than by sharing a datastore.
 |---|---|---|---|
 | ai-gateway | required | The only inference path. This scenario names no model, holds no credential, and calls no vendor directly, which is also what makes its metering Class A for free. | `InferenceService.Run` with `schema_json`; roles `write.default` (quality lane), `write.diverse` (candidate-set lane), and `write.human` (human-voice short-form lane, Prose first). **The roles named by a profile and request-level sampling control must exist before that profile's generation slice.** |
 | Prose API (Slashy) | optional provider behind ai-gateway | Provides human-voice short-form prose for the `write.human` lane. It is not a second inference path: the key and policy belong to `resources/prose`, and routing belongs to ai-gateway. | `POST https://api.slashy.com/v1/chat/completions`, model `echo`, OpenAI-compatible text-only chat with `response_format`; 262,144-token context; no tools, images, audio, or `n > 1`. The `prose-studio/human-voice` profile declares `INTERNAL` sensitivity; profiles that omit `privacy_class` keep the scenario's `CONFIDENTIAL` default. | Prose is skipped when its key, access, or credit is unavailable; the role falls back to its general hosted and local prose candidates. Confidential remote content still requires AI Gateway's per-user consent grant; the default human-voice profile does not weaken that gate for other profiles. |
-| content-desk | consumer | First declaring consumer. Keeps editorial judgement — what to argue, which claims, which profile — while this scenario owns mechanism. | Declares profiles under its own `.vrooli/prose-studio/`; references committed outputs by identifier. |
+| content-desk | optional | Owns campaign drafts, revisions and review authority. Prose Studio checks the chosen revision before opening a private copy. | A writer can [return clean edits](../operations/DESK.md#return-edits-to-the-original-draft) to the unchanged draft. Publication remains with Content Desk. |
 | search-hub | optional | Federated retrieval of styles and committed documents. | Provider registration; degradation is loss of federated reach, never loss of local function. |
 | react-component-library | build-time | UI primitives are adopted rather than hand-rolled. | Component adoption; no runtime coupling. |
 | scenario-dependency-analyzer | governance | Every third-party package is found and installed through it. No raw package manager, no hand-edited governance JSON. | `deps approved search`, `deps install`. |

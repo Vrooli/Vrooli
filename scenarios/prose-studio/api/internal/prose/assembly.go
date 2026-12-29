@@ -25,40 +25,10 @@ func (s *Service) assembleDocument(ctx context.Context, documentID string) (Docu
 	if err := s.loadJSON(ctx, "prose_documents", documentID, &doc); err != nil {
 		return Document{}, err
 	}
-	var text strings.Builder
-	var sectionTexts []string
-	var structure []Section
-	var provenance DocumentProvenance
-	for _, id := range doc.SectionIDs {
-		var section Section
-		if err := s.loadJSON(ctx, "prose_sections", id, &section); err != nil {
-			return Document{}, err
-		}
-		if section.CommittedCandidateID == "" {
-			continue
-		}
-		var candidate Candidate
-		if err := s.loadJSON(ctx, "prose_candidates", section.CommittedCandidateID, &candidate); err != nil {
-			return Document{}, err
-		}
-		if text.Len() > 0 {
-			text.WriteString("\n\n")
-		}
-		text.WriteString(candidate.Text)
-		sectionTexts = append(sectionTexts, candidate.Text)
-		structure = append(structure, section)
-		provenance.TotalCostMicros += candidate.Provenance.CostMicros
-		provenance.InputTokens += candidate.Provenance.InputTokens
-		provenance.OutputTokens += candidate.Provenance.OutputTokens
-		provenance.Providers = appendUnique(provenance.Providers, candidate.Provenance.Provider)
-		provenance.Models = appendUnique(provenance.Models, candidate.Provenance.ResolvedModelRef)
+	sectionTexts, err := s.assembleCommittedText(ctx, &doc)
+	if err != nil {
+		return Document{}, err
 	}
-	doc.AssembledText = text.String()
-	doc.Status = "assembled"
-	doc.Sections = structure
-	provenance.SectionCount = len(structure)
-	provenance.WordCount = textmetrics.Analyze(doc.AssembledText, nil).WordCount
-	doc.Provenance = provenance
 	// Ground the assembled text against the caller's sources, so a long-form
 	// document is fact-checkable even though it does not run web research.
 	if len(doc.Artifacts) > 0 {
@@ -72,26 +42,78 @@ func (s *Service) assembleDocument(ctx context.Context, documentID string) (Docu
 	if styleKey == "" && len(profile.StyleRefs) > 0 {
 		styleKey = profile.StyleRefs[0]
 	}
+	sectionScores, err := s.scoreSectionStyle(ctx, styleKey, sectionTexts)
+	if err != nil {
+		return Document{}, err
+	}
+	doc.StyleKey = styleKey
+	doc.Coherence = s.documentCoherence(ctx, profile, sectionTexts, sectionScores)
+	if err := s.saveJSON(ctx, "prose_documents", doc.ID, doc); err != nil {
+		return Document{}, err
+	}
+	return doc, nil
+}
+
+func (s *Service) assembleCommittedText(ctx context.Context, doc *Document) ([]string, error) {
+	var text strings.Builder
+	var sectionTexts []string
+	var structure []Section
+	var provenance DocumentProvenance
+	for _, id := range doc.SectionIDs {
+		var section Section
+		if err := s.loadJSON(ctx, "prose_sections", id, &section); err != nil {
+			return nil, err
+		}
+		if section.CommittedCandidateID == "" {
+			continue
+		}
+		var candidate Candidate
+		if err := s.loadJSON(ctx, "prose_candidates", section.CommittedCandidateID, &candidate); err != nil {
+			return nil, err
+		}
+		if text.Len() > 0 {
+			text.WriteString("\n\n")
+		}
+		text.WriteString(candidate.Text)
+		sectionTexts = append(sectionTexts, candidate.Text)
+		structure = append(structure, section)
+		provenance.addSection(candidate.Provenance)
+	}
+	doc.AssembledText = text.String()
+	doc.Status = "assembled"
+	doc.Sections = structure
+	provenance.WordCount = textmetrics.Analyze(doc.AssembledText, nil).WordCount
+	doc.Provenance = provenance
+	return sectionTexts, nil
+}
+
+func (provenance *DocumentProvenance) addSection(section Provenance) {
+	provenance.SectionCount++
+	provenance.TotalCostMicros += section.CostMicros
+	provenance.InputTokens += section.InputTokens
+	provenance.OutputTokens += section.OutputTokens
+	provenance.Providers = appendUnique(provenance.Providers, section.Provider)
+	provenance.Models = appendUnique(provenance.Models, section.ResolvedModelRef)
+}
+
+func (s *Service) scoreSectionStyle(ctx context.Context, styleKey string, sectionTexts []string) ([]float64, error) {
 	var sectionScores []float64
 	for _, sectionText := range sectionTexts {
 		result, conformanceErr := s.Conformance(ctx, styleKey, sectionText)
 		if conformanceErr != nil && styleKey == "" {
 			result = map[string]any{"targets_met": true}
 		} else if conformanceErr != nil {
-			return Document{}, conformanceErr
+			return nil, conformanceErr
 		}
 		sectionScores = append(sectionScores, conformanceScore(result))
 	}
-	doc.StyleKey = styleKey
+	return sectionScores, nil
+}
+
+func (s *Service) documentCoherence(ctx context.Context, profile Profile, sectionTexts []string, sectionScores []float64) map[string]any {
 	repetition := textmetrics.CrossSectionRepetition(sectionTexts)
 	drift := textmetrics.StyleDrift(sectionScores)
-	// The lexical measure alone passes the failure a reader notices first.
-	// Three sections that restate one argument in different words score as low
-	// lexical overlap while carrying nearly the same meaning, so a document that
-	// says the same thing three times can clear a lexical repetition threshold
-	// comfortably. Semantic similarity over section embeddings is what catches
-	// it, and it is measured rather than assumed: when the embedding tier is
-	// unavailable the document says so instead of reporting a silent pass.
+	// Semantic repetition can catch paraphrased arguments with little lexical overlap.
 	semanticRepetition, semanticBasis, semanticErr := s.semanticSectionRepetition(ctx, sectionTexts)
 	semanticMeasured := semanticErr == nil
 	verdict := map[string]any{"cross_section_repetition": true, "style_drift": true, "semantic_section_repetition": true, "coherent": true}
@@ -112,11 +134,7 @@ func (s *Service) assembleDocument(ctx context.Context, documentID string) (Docu
 	} else if semanticErr != nil {
 		coherence["semantic_unavailable"] = semanticErr.Error()
 	}
-	doc.Coherence = coherence
-	if err := s.saveJSON(ctx, "prose_documents", doc.ID, doc); err != nil {
-		return Document{}, err
-	}
-	return doc, nil
+	return coherence
 }
 
 // semanticSectionRepetition reports mean pairwise cosine similarity across

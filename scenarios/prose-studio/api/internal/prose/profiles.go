@@ -44,6 +44,26 @@ func (s *Service) CreateProfile(ctx context.Context, profile Profile) (Profile, 
 	if profile.Version == 0 {
 		profile.Version = s.nextVersion(ctx, "profile", profile.Key)
 	}
+	profile.applyDefaults()
+	if err := profile.checkSampler(); err != nil {
+		return Profile{}, err
+	}
+	if err := profile.checkGateway(); err != nil {
+		return Profile{}, err
+	}
+	if err := s.validateStaticFeasibility(profile); err != nil {
+		return Profile{}, err
+	}
+	profile.Authority = defaultAuthority(profile.Authority)
+	profile.Status = "active"
+	profile.CreatedAt = s.now()
+	if err := s.putRecord(ctx, "profile", profile.Key, profile.Version, profile, profile.Authority, profile.SourcePath, profile.ContentHash, profile.Status, false); err != nil {
+		return Profile{}, err
+	}
+	return profile, nil
+}
+
+func (profile *Profile) applyDefaults() {
 	if profile.Sampler.Kind == "" {
 		profile.Sampler.Kind = samplerDirect
 	}
@@ -71,42 +91,38 @@ func (s *Service) CreateProfile(ctx context.Context, profile Profile) (Profile, 
 	if profile.ContextPolicy.SummarizeBeyond <= 0 {
 		profile.ContextPolicy.SummarizeBeyond = profile.ContextPolicy.FullTextTokenBudget
 	}
+	if profile.Locality == "" {
+		profile.Locality = "local_first"
+	}
+}
+
+func (profile Profile) checkSampler() error {
 	if profile.Sampler.Kind != samplerDirect && profile.Sampler.Kind != samplerVSStandard && profile.Sampler.Kind != samplerComposite {
-		return Profile{}, fmt.Errorf("unknown sampler kind %q", profile.Sampler.Kind)
+		return fmt.Errorf("unknown sampler kind %q", profile.Sampler.Kind)
 	}
 	// A one-candidate distribution is the mode with extra steps: the technique
 	// only means anything across a set, so refuse the configuration rather than
 	// let a profile claim a strategy it cannot exercise.
 	if profile.Sampler.Kind == samplerVSStandard && profile.Sampler.K < 2 {
-		return Profile{}, fmt.Errorf("sampler kind %q requires k >= 2, got %d", samplerVSStandard, profile.Sampler.K)
+		return fmt.Errorf("sampler kind %q requires k >= 2, got %d", samplerVSStandard, profile.Sampler.K)
 	}
 	if profile.Sampler.Kind == samplerVSStandard && (profile.Sampler.Tau < 0 || profile.Sampler.Tau > 1) {
-		return Profile{}, fmt.Errorf("sampler tau must fall in [0,1], got %v", profile.Sampler.Tau)
+		return fmt.Errorf("sampler tau must fall in [0,1], got %v", profile.Sampler.Tau)
 	}
-	if profile.Locality == "" {
-		profile.Locality = "local_first"
-	}
+	return nil
+}
+
+func (profile Profile) checkGateway() error {
 	// Reject an unusable locality or temperature stance at write time, so a
 	// profile cannot sit in the registry looking valid and fail every generate.
 	if _, err := localityProfile(profile.Locality); err != nil {
-		return Profile{}, err
+		return err
 	}
 	if _, err := samplingControls(profile.Sampler.TemperatureStance); err != nil {
-		return Profile{}, err
+		return err
 	}
-	if _, err := profilePrivacyClass(profile); err != nil {
-		return Profile{}, err
-	}
-	if err := s.validateStaticFeasibility(profile); err != nil {
-		return Profile{}, err
-	}
-	profile.Authority = defaultAuthority(profile.Authority)
-	profile.Status = "active"
-	profile.CreatedAt = s.now()
-	if err := s.putRecord(ctx, "profile", profile.Key, profile.Version, profile, profile.Authority, profile.SourcePath, profile.ContentHash, profile.Status, false); err != nil {
-		return Profile{}, err
-	}
-	return profile, nil
+	_, err := profilePrivacyClass(profile)
+	return err
 }
 
 func (s *Service) ResolveProfile(ctx context.Context, key string) (ResolvedProfile, error) {
@@ -131,71 +147,9 @@ func (s *Service) ResolveProfile(ctx context.Context, key string) (ResolvedProfi
 	// which answers such an instruction inside the prose itself.
 	instruction.WriteString("You are a prose writer. Write the prose the request asks for, and nothing else.\n")
 	for _, style := range styles {
-		instruction.WriteString("VOICE ")
-		instruction.WriteString(style.Key)
-		instruction.WriteString(" v")
-		instruction.WriteString(fmt.Sprint(style.Version))
-		instruction.WriteString(":\n")
-		for _, d := range style.Directives {
-			instruction.WriteString("- ")
-			instruction.WriteString(d)
-			instruction.WriteByte('\n')
-		}
-		for _, exemplar := range style.Exemplars {
-			instruction.WriteString("Example voice:\n")
-			instruction.WriteString(exemplar)
-			instruction.WriteByte('\n')
-		}
-		if len(style.Lexicon) > 0 {
-			instruction.WriteString("Preferred lexicon: ")
-			instruction.WriteString(strings.Join(style.Lexicon, ", "))
-			instruction.WriteByte('\n')
-		}
-		for target, value := range style.Targets {
-			direction := "at_least"
-			if style.TargetDirections != nil && style.TargetDirections[target] != "" {
-				direction = style.TargetDirections[target]
-			}
-			instruction.WriteString("Target ")
-			instruction.WriteString(target)
-			if direction == "at_most" {
-				instruction.WriteString(" <= ")
-			} else {
-				instruction.WriteString(" >= ")
-			}
-			instruction.WriteString(strconv.FormatFloat(value, 'f', -1, 64))
-			instruction.WriteByte('\n')
-		}
-		for _, a := range style.AntiPatterns {
-			instruction.WriteString("Avoid the marketing failure mode ")
-			instruction.WriteString(a)
-			instruction.WriteString(": ")
-			instruction.WriteString(antiPatternDefinition(a))
-			instruction.WriteByte('\n')
-		}
+		style.writeInstructions(&instruction)
 	}
-	if profile.Constraints.MinWords > 0 || profile.Constraints.MaxWords > 0 {
-		instruction.WriteString("Length constraint: ")
-		if profile.Constraints.MinWords > 0 {
-			fmt.Fprintf(&instruction, "at least %d words", profile.Constraints.MinWords)
-		}
-		if profile.Constraints.MinWords > 0 && profile.Constraints.MaxWords > 0 {
-			instruction.WriteString(" and ")
-		}
-		if profile.Constraints.MaxWords > 0 {
-			fmt.Fprintf(&instruction, "at most %d words", profile.Constraints.MaxWords)
-		}
-		instruction.WriteString(".\n")
-	}
-	if profile.Constraints.MaxCodePoints > 0 {
-		fmt.Fprintf(&instruction, "Output ceiling: at most %d Unicode code points. The platform may count text differently.\n", profile.Constraints.MaxCodePoints)
-	}
-	if profile.Constraints.RequireArtifacts {
-		instruction.WriteString("Source-fact gate: use only supplied source artifacts for concrete claims. If none are supplied, refuse to draft.\n")
-	}
-	if profile.Constraints.MinArtifacts > 0 {
-		fmt.Fprintf(&instruction, "Concrete-fact minimum: quote at least %d supplied source artifacts verbatim. Do not replace them with stronger claims.\n", profile.Constraints.MinArtifacts)
-	}
+	profile.Constraints.writeInstructions(&instruction)
 	// The temperature stance is a transport concern and becomes a SamplingControls
 	// message, so it is not named here. The candidate count and threshold are the
 	// opposite: the enforceable schema subset carries neither, so a verbalized
@@ -207,6 +161,73 @@ func (s *Service) ResolveProfile(ctx context.Context, key string) (ResolvedProfi
 		instruction.WriteString("Return prose only. Respect the declared constraints and preserve the requested intent.")
 	}
 	return ResolvedProfile{Profile: profile, Styles: styles, InstructionText: instruction.String()}, nil
+}
+
+func (style Style) writeInstructions(instruction *strings.Builder) {
+	instruction.WriteString("VOICE ")
+	instruction.WriteString(style.Key)
+	instruction.WriteString(" v")
+	instruction.WriteString(fmt.Sprint(style.Version))
+	instruction.WriteString(":\n")
+	for _, d := range style.Directives {
+		instruction.WriteString("- ")
+		instruction.WriteString(d)
+		instruction.WriteByte('\n')
+	}
+	for _, exemplar := range style.Exemplars {
+		instruction.WriteString("Example voice:\n")
+		instruction.WriteString(exemplar)
+		instruction.WriteByte('\n')
+	}
+	if len(style.Lexicon) > 0 {
+		instruction.WriteString("Preferred lexicon: ")
+		instruction.WriteString(strings.Join(style.Lexicon, ", "))
+		instruction.WriteByte('\n')
+	}
+	for target, value := range style.Targets {
+		direction := style.targetDirection(target)
+		instruction.WriteString("Target ")
+		instruction.WriteString(target)
+		if direction == "at_most" {
+			instruction.WriteString(" <= ")
+		} else {
+			instruction.WriteString(" >= ")
+		}
+		instruction.WriteString(strconv.FormatFloat(value, 'f', -1, 64))
+		instruction.WriteByte('\n')
+	}
+	for _, a := range style.AntiPatterns {
+		instruction.WriteString("Avoid the marketing failure mode ")
+		instruction.WriteString(a)
+		instruction.WriteString(": ")
+		instruction.WriteString(antiPatternDefinition(a))
+		instruction.WriteByte('\n')
+	}
+}
+
+func (c Constraints) writeInstructions(instruction *strings.Builder) {
+	if c.MinWords > 0 || c.MaxWords > 0 {
+		instruction.WriteString("Length constraint: ")
+		if c.MinWords > 0 {
+			fmt.Fprintf(instruction, "at least %d words", c.MinWords)
+		}
+		if c.MinWords > 0 && c.MaxWords > 0 {
+			instruction.WriteString(" and ")
+		}
+		if c.MaxWords > 0 {
+			fmt.Fprintf(instruction, "at most %d words", c.MaxWords)
+		}
+		instruction.WriteString(".\n")
+	}
+	if c.MaxCodePoints > 0 {
+		fmt.Fprintf(instruction, "Output ceiling: at most %d Unicode code points. The platform may count text differently.\n", c.MaxCodePoints)
+	}
+	if c.RequireArtifacts {
+		instruction.WriteString("Source-fact gate: use only supplied source artifacts for concrete claims. If none are supplied, refuse to draft.\n")
+	}
+	if c.MinArtifacts > 0 {
+		fmt.Fprintf(instruction, "Concrete-fact minimum: quote at least %d supplied source artifacts verbatim. Do not replace them with stronger claims.\n", c.MinArtifacts)
+	}
 }
 
 func antiPatternDefinition(name string) string {

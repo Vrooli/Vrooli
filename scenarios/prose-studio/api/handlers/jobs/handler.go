@@ -1,18 +1,107 @@
 package jobs
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
-	"strings"
+
+	"github.com/gorilla/mux"
 
 	internal "prose-studio/internal/jobs"
 )
 
-type Handler struct{ service *internal.Service }
+type Handler struct{ *mux.Router }
 
-func New(service *internal.Service) *Handler { return &Handler{service: service} }
+func New(service *internal.Service) *Handler {
+	r := mux.NewRouter()
+	routes := map[string]http.HandlerFunc{
+		"jobs_list_openings":       list("openings", service.Openings),
+		"jobs_create_opening":      create("opening", service.CreateOpening),
+		"jobs_list_facts":          list("facts", service.Facts),
+		"jobs_create_fact":         create("fact", service.CreateFact),
+		"jobs_list_resumes":        list("resumes", service.Resumes),
+		"jobs_create_resume":       create("resume", service.CreateResume),
+		"jobs_list_cover_letters":  list("cover_letters", service.Letters),
+		"jobs_create_cover_letter": create("cover_letter", service.CreateLetter),
+		"jobs_list_discovery_sources": func(w http.ResponseWriter, _ *http.Request) {
+			write(w, http.StatusOK, map[string]any{"sources": service.Sources()})
+		},
+		"jobs_discover_openings": func(w http.ResponseWriter, r *http.Request) {
+			var in struct {
+				Query string `json:"query"`
+			}
+			if !readInput(w, r, &in) {
+				return
+			}
+			out, err := service.Discover(r.Context(), in.Query)
+			if err != nil {
+				bad(w, err)
+				return
+			}
+			write(w, http.StatusOK, out)
+		},
+		"jobs_update_opening": func(w http.ResponseWriter, r *http.Request) {
+			var patch map[string]any
+			if !readInput(w, r, &patch) {
+				return
+			}
+			out, err := service.UpdateOpening(r.Context(), mux.Vars(r)["id"], patch)
+			if err != nil {
+				bad(w, err)
+				return
+			}
+			write(w, http.StatusOK, map[string]any{"opening": out})
+		},
+		"jobs_review_resume": func(w http.ResponseWriter, r *http.Request) {
+			out, err := service.ReviewResume(r.Context(), mux.Vars(r)["id"])
+			if err != nil {
+				bad(w, err)
+				return
+			}
+			write(w, http.StatusOK, map[string]any{"resume": out, "review": out.ReviewFindings})
+		},
+	}
+	for _, e := range Endpoints {
+		handle, ok := routes[e.ID]
+		if !ok {
+			panic("missing jobs handler: " + e.ID)
+		}
+		r.HandleFunc(e.Path, handle).Methods(e.Method)
+	}
+	r.NotFoundHandler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		write(w, http.StatusNotFound, map[string]string{"error": "route not found"})
+	})
+	r.MethodNotAllowedHandler = r.NotFoundHandler
+	return &Handler{r}
+}
+func list[T any](field string, load func(context.Context) (T, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		result, err := load(r.Context())
+		if err != nil {
+			bad(w, err)
+			return
+		}
+		write(w, http.StatusOK, map[string]any{field: result})
+	}
+}
+func create[I, O any](field string, save func(context.Context, I) (O, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var in I
+		if !readInput(w, r, &in) {
+			return
+		}
+		result, err := save(r.Context(), in)
+		if err != nil {
+			bad(w, err)
+			return
+		}
+		write(w, http.StatusCreated, map[string]any{field: result})
+	}
+}
+
 func write(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -27,158 +116,13 @@ func bad(w http.ResponseWriter, e error) {
 	}
 	write(w, status, map[string]string{"error": e.Error()})
 }
-func decode(w http.ResponseWriter, r *http.Request, v any) error {
+
+func readInput(w http.ResponseWriter, r *http.Request, input any) bool {
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20))
 	d.DisallowUnknownFields()
-	return d.Decode(v)
-}
-func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	path := strings.Trim(strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, "/api/v1/jobs/"), "/api/v1/jobs"), "/")
-	switch path {
-	case "openings":
-		if r.Method == http.MethodGet {
-			v, e := h.service.Openings(ctx)
-			if e != nil {
-				bad(w, e)
-				return
-			}
-			write(w, 200, map[string]any{"openings": v})
-			return
-		}
-		if r.Method == http.MethodPost {
-			var v internal.Opening
-			if e := decode(w, r, &v); e != nil {
-				bad(w, e)
-				return
-			}
-			out, e := h.service.CreateOpening(ctx, v)
-			if e != nil {
-				bad(w, e)
-				return
-			}
-			write(w, 201, map[string]any{"opening": out})
-			return
-		}
-	case "facts":
-		if r.Method == http.MethodGet {
-			v, e := h.service.Facts(ctx)
-			if e != nil {
-				bad(w, e)
-				return
-			}
-			write(w, 200, map[string]any{"facts": v})
-			return
-		}
-		if r.Method == http.MethodPost {
-			var v internal.Fact
-			if e := decode(w, r, &v); e != nil {
-				bad(w, e)
-				return
-			}
-			out, e := h.service.CreateFact(ctx, v)
-			if e != nil {
-				bad(w, e)
-				return
-			}
-			write(w, 201, map[string]any{"fact": out})
-			return
-		}
-	case "resumes":
-		if r.Method == http.MethodGet {
-			v, e := h.service.Resumes(ctx)
-			if e != nil {
-				bad(w, e)
-				return
-			}
-			write(w, 200, map[string]any{"resumes": v})
-			return
-		}
-		if r.Method == http.MethodPost {
-			var v internal.Resume
-			if e := decode(w, r, &v); e != nil {
-				bad(w, e)
-				return
-			}
-			out, e := h.service.CreateResume(ctx, v)
-			if e != nil {
-				bad(w, e)
-				return
-			}
-			write(w, 201, map[string]any{"resume": out})
-			return
-		}
-	case "cover-letters":
-		if r.Method == http.MethodGet {
-			v, e := h.service.Letters(ctx)
-			if e != nil {
-				bad(w, e)
-				return
-			}
-			write(w, 200, map[string]any{"cover_letters": v})
-			return
-		}
-		if r.Method == http.MethodPost {
-			var v internal.CoverLetter
-			if e := decode(w, r, &v); e != nil {
-				bad(w, e)
-				return
-			}
-			out, e := h.service.CreateLetter(ctx, v)
-			if e != nil {
-				bad(w, e)
-				return
-			}
-			write(w, 201, map[string]any{"cover_letter": out})
-			return
-		}
-	case "sources":
-		if r.Method == http.MethodGet {
-			write(w, 200, map[string]any{"sources": h.service.Sources()})
-			return
-		}
-	case "discover":
-		if r.Method == http.MethodPost {
-			var in struct {
-				Query string `json:"query"`
-			}
-			if e := decode(w, r, &in); e != nil {
-				bad(w, e)
-				return
-			}
-			out, e := h.service.Discover(ctx, in.Query)
-			if e != nil {
-				bad(w, e)
-				return
-			}
-			write(w, 200, out)
-			return
-		}
+	if d.Decode(input) != nil || d.Decode(new(any)) != io.EOF {
+		write(w, http.StatusBadRequest, map[string]string{"error": "expected one valid request"})
+		return false
 	}
-	if strings.HasPrefix(path, "openings/") && r.Method == http.MethodPatch {
-		id := strings.TrimPrefix(path, "openings/")
-		var patch map[string]any
-		if e := decode(w, r, &patch); e != nil {
-			bad(w, e)
-			return
-		}
-		out, e := h.service.UpdateOpening(ctx, id, patch)
-		if e != nil {
-			bad(w, e)
-			return
-		}
-		write(w, 200, map[string]any{"opening": out})
-		return
-	}
-	if strings.HasPrefix(path, "resumes/") && strings.HasSuffix(path, "/review") && r.Method == http.MethodPost {
-		id := strings.TrimSuffix(strings.TrimPrefix(path, "resumes/"), "/review")
-		out, e := h.service.ReviewResume(ctx, id)
-		if e != nil {
-			bad(w, e)
-			return
-		}
-		write(w, http.StatusOK, map[string]any{"resume": out, "review": out.ReviewFindings})
-		return
-	}
-	write(w, http.StatusNotFound, map[string]string{"error": "route not found"})
+	return true
 }

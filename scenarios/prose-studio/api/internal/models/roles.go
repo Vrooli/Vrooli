@@ -12,6 +12,7 @@ import (
 	"github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/catalog/catalog_v1connect"
 	inventory "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inventory"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inventory/inventory_v1connect"
+	common "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 )
 
 type writingRole struct {
@@ -20,6 +21,7 @@ type writingRole struct {
 	Description string       `json:"description"`
 	Local       []localModel `json:"local,omitempty"`
 }
+
 type localModel struct {
 	Provider     string `json:"provider"`
 	ResourceRole string `json:"resourceRole"`
@@ -68,12 +70,7 @@ func describeLocalModels(ctx context.Context, base string, list []writingRole) b
 	if err != nil {
 		return false
 	}
-	local := map[string]bool{}
-	for _, p := range ref.Msg.GetProviders() {
-		if p.GetLocality() == "local" {
-			local[p.GetId()] = true
-		}
-	}
+	local := localProviders(ref.Msg)
 	// Each provider is queried once, even when several writing roles share it.
 	known := map[string]map[string]*inventory.ProviderRole{}
 	lookup := inventory_v1connect.NewInventoryServiceClient(client, base)
@@ -88,23 +85,12 @@ func describeLocalModels(ctx context.Context, base string, list []writingRole) b
 			continue
 		}
 		delete(pending, role.GetId())
-		for _, candidate := range role.GetCandidates() {
-			provider := candidate.GetProvider()
-			if !local[provider] {
-				continue
-			}
-			if _, queried := known[provider]; !queried {
-				known[provider] = localBindings(ctx, lookup, provider)
-			}
-			binding := known[provider][candidate.GetResourceRole()]
-			if binding.GetModel() == "" {
-				complete = false
-				continue
-			}
-			target.Local = append(target.Local, localModel{
-				Provider: provider, ResourceRole: binding.GetRole(),
-				Model: binding.GetModel(), Status: binding.GetStatus(),
-			})
+		if strings.HasPrefix(target.ID, "prose.private.") && len(role.GetCandidates()) != 1 {
+			// Private roles must never have a second route, even a hosted fallback.
+			return false
+		}
+		if !resolveCandidates(ctx, lookup, local, known, target, role.GetCandidates()) {
+			complete = false
 		}
 	}
 	return complete && len(pending) == 0
@@ -122,4 +108,37 @@ func localBindings(ctx context.Context, lookup inventory_v1connect.InventoryServ
 		}
 	}
 	return bindings
+}
+
+func resolveCandidates(ctx context.Context, lookup inventory_v1connect.InventoryServiceClient, local map[string]bool, known map[string]map[string]*inventory.ProviderRole, target *writingRole, candidates []*common.AIGatewayRoleCandidate) bool {
+	complete := true
+	for _, candidate := range candidates {
+		provider := candidate.GetProvider()
+		if !local[provider] {
+			continue
+		}
+		if _, queried := known[provider]; !queried {
+			known[provider] = localBindings(ctx, lookup, provider)
+		}
+		binding := known[provider][candidate.GetResourceRole()]
+		if binding.GetModel() == "" {
+			complete = false
+			continue
+		}
+		target.Local = append(target.Local, localModel{
+			Provider: provider, ResourceRole: binding.GetRole(),
+			Model: binding.GetModel(), Status: binding.GetStatus(),
+		})
+	}
+	return complete
+}
+
+func localProviders(c *common.AIGatewayCapabilityCatalog) map[string]bool {
+	local := map[string]bool{}
+	for _, p := range c.GetProviders() {
+		if p.GetLocality() == "local" {
+			local[p.GetId()] = true
+		}
+	}
+	return local
 }

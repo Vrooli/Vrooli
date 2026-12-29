@@ -7,10 +7,10 @@
 
 ## 🎯 Overview
 
-- **Purpose**: Own the production path from a query plus a named writing style to a measured set of candidate outputs, plus the tooling to converge that set to one committed document. The permanent capability is a versioned style and profile system configurable entirely as data, two independent diversity mechanisms whose effect is measured rather than assumed, a selection layer that separates a deterministic quality floor from a choice made by rarity or coverage rather than taste, and long-form composition that builds a document from converged sections. It is the difference between asking a model for text and being able to ask for the same voice again in six weeks, know how varied the alternatives were, and prove which one shipped and why.
-- **Primary users/verticals**: Other Vrooli scenarios first - content-desk drafting marketing copy against declared voice profiles, asset-studio and document-manager needing styled text, test-data-generator needing diverse synthetic corpora, signal-inbox and source-ledger needing summarization. Second, the human operator composing and converging a document directly. Third, any coding agent calling one bounded RPC and receiving a single decided result with a receipt.
-- **Deployment surfaces**: Connect-RPC API as the primary contract, a generated CLI with full verb parity and JSON output on every verb, a React and Vite operator UI built around four surfaces, declared agent tools and widgets for conversational use, and a shared Go package for deterministic text metrics consumable with no runtime dependency on this scenario.
-- **Value promise**: Makes varied, on-voice writing systematic instead of prompted. One style record yields consistent voice across every consumer that references it; a candidate set makes the alternatives visible and measurable instead of discarded silently; selection by rarity or coverage means the system does not quietly converge on the most typical phrasing; and because every style and profile is a data record owned by the scenario that uses it, a team changes its own voice by editing a file rather than by asking for a deploy.
+- **Purpose**: Give a writer a place to return to a draft, explain what feels wrong, judge proposed changes and keep the exact version they chose.
+- **Primary users/verticals**: Recurring writers and editors, including internal teams preparing work for other Vrooli scenarios. Writers may supply references or train a private voice independently of the writing workflow.
+- **Deployment surfaces**: React Library, Training and Settings, REST and CLI writing tools, and Connect services for styles, generation, sessions and documents.
+- **Value promise**: Writers can keep typing while a proposal is pending, accept as little as one change and recover previous work. Drafts, private feedback, evidence and permission decisions retain separate lifecycles.
 
 ## 🎯 Operational Targets
 
@@ -57,6 +57,11 @@
 - [ ] OT-P0-037 | Whole-document provenance | The system shall report the cost, tokens, providers, and models that an assembled document actually consumed across its outline, section, and repair requests
 - [ ] OT-P0-038 | Long-form survives a single bad provider response | The system shall re-ask the provider for a failed long-form step within a declared attempt budget, shall not re-ask when the failure is a caller-side defect that would yield the same answer, shall drop a repeatedly undecodable candidate envelope to a direct draw on its final attempt, and shall degrade a failed summarising call to a recorded deterministic excerpt rather than discarding an otherwise complete document
 - [ ] OT-P0-039 | Document discovery and reading | The system shall enumerate generated documents newest-first with a bounded, status-filterable listing, shall return one document with its prose, outline, coherence, and provenance by identifier, shall expose both over Connect-RPC and as CLI verbs with typed flags rather than a raw request payload, and shall render them for a reader rather than as a serialized message
+- [ ] OT-P0-040 | Return to a manuscript | Writers can find existing drafts and ordered work by stable identity, filter the illustrated library, recover archived work, resume intake and edit without inference. Projection must preserve originals and never group unrelated titles.
+- [ ] OT-P0-041 | Review a precise change | Feedback keeps an exact base and scope. Writers can compare, accept individual changes, recover from a concurrent edit and restore a named revision as a child. Private review and an external verdict remain distinct.
+- [ ] OT-P0-042 | Control a private writing set | Each sample has source, author, allowed use and permission evidence. Collection requires scoped grants. Training uses a frozen build with independent evaluation and explicit selection before serving.
+- [ ] OT-P0-043 | Authorize optional services | Writing works without an account. Settings must report verified availability, keep credentials out of backups and require a capped authorized transaction with verified settlement and cleanup for paid compute.
+- [ ] OT-P0-044 | Verify the writing experience | Browser and CLI use the same persisted state. Verify V5 desktop and mobile journeys against a disposable store, including reload, stale writes, rollback and clean export.
 
 ### 🟠 P1 – Should have post-launch
 

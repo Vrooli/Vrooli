@@ -1,7 +1,7 @@
 {
   "version": "2.0.0",
   "title": "Prose Studio Documentation",
-  "description": "Documentation contract for the template-manager generated from the react-vite template",
+  "description": "How to write, review and recover pieces, manage training samples and operate Prose Studio.",
   "defaultDocument": "START-HERE.md",
   "contract": {
     "kind": "scenario-docs",
@@ -296,7 +296,7 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "Service ownership",
               "Scenario Shape",
               "System Boundaries",
               "Contracts And Data Flow",
@@ -350,7 +350,7 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "Product ownership",
               "Domain Inventory",
               "Domain Details",
               "Shared Concepts",
@@ -486,7 +486,7 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "From intake to export",
               "Flow Inventory",
               "Flow Details",
               "State Machines",
@@ -533,7 +533,7 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "Manuscripts and recovery",
               "Storage Overview",
               "Data Ownership",
               "Schema Map",
@@ -582,7 +582,7 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "Locate a dependency",
               "Dependency Inventory",
               "Vrooli Resources",
               "Scenario Dependencies",
@@ -623,7 +623,7 @@
           "completion": "optional",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "Studio routes",
               "Source Layout",
               "Slots Are A Contract",
               "Adoption Resolver Flow",
@@ -666,7 +666,7 @@
             "pricing-hypothesis",
             "sku-fit"
           ],
-          "maturity": "stub",
+          "maturity": "active",
           "requiredBy": [
             "monetizable"
           ],
@@ -677,7 +677,7 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "What a paid service must prove",
               "Role In Vrooli",
               "Customer / Buyer",
               "Packaging",
@@ -713,7 +713,7 @@
             "launch-strategy",
             "market-validation"
           ],
-          "maturity": "stub",
+          "maturity": "active",
           "requiredBy": [
             "monetizable"
           ],
@@ -724,7 +724,7 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "What would bring writers back?",
               "Audience And Positioning",
               "Channels",
               "Launch Motion",
@@ -778,7 +778,7 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "Moving an installation",
               "Supported Tiers",
               "Runtime Requirements",
               "Packaging",
@@ -810,7 +810,7 @@
             "operator-procedures",
             "incident-response"
           ],
-          "maturity": "stub",
+          "maturity": "active",
           "requiredBy": [
             "deployable"
           ],
@@ -820,7 +820,7 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "Before changing a data directory",
               "Start / Stop / Status",
               "Common Incidents",
               "Backup / Restore",
@@ -854,7 +854,7 @@
             "health-signals",
             "alerts"
           ],
-          "maturity": "stub",
+          "maturity": "active",
           "requiredBy": [
             "deployable",
             "monetizable"
@@ -866,7 +866,7 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "Diagnosing interrupted work",
               "Signals",
               "Logs",
               "Metrics",
@@ -878,6 +878,46 @@
               "[TODO]"
             ]
           }
+        },
+        {
+          "path": "operations/DESK.md",
+          "docType": "prose-operations-desk",
+          "title": "Writing desk storage and recovery",
+          "aliases": [],
+          "description": "Writing desk storage and recovery for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-operations-desk"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
+        },
+        {
+          "path": "operations/MANUSCRIPT.md",
+          "docType": "prose-operations-manuscript",
+          "title": "Writing and resuming a manuscript",
+          "aliases": [],
+          "description": "Writing and resuming a manuscript for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-operations-manuscript"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
         }
       ]
     },
@@ -928,6 +968,226 @@
               "[TODO]"
             ]
           }
+        },
+        {
+          "path": "guides/ai-detection.md",
+          "docType": "prose-guides-ai-detection",
+          "title": "Local AI-text detection as a slop signal",
+          "aliases": [],
+          "description": "Local AI-text detection as a slop signal for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-guides-ai-detection"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
+        },
+        {
+          "path": "guides/blog-styles.md",
+          "docType": "prose-guides-blog-styles",
+          "title": "Long-form and script voices",
+          "aliases": [],
+          "description": "Long-form and script voices for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-guides-blog-styles"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
+        },
+        {
+          "path": "guides/deliverables.md",
+          "docType": "prose-guides-deliverables",
+          "title": "Deliverables: prose is text and presentation",
+          "aliases": [],
+          "description": "Deliverables: prose is text and presentation for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-guides-deliverables"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
+        },
+        {
+          "path": "guides/factual-grounding.md",
+          "docType": "prose-guides-factual-grounding",
+          "title": "Factual grounding and citations",
+          "aliases": [],
+          "description": "Factual grounding and citations for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-guides-factual-grounding"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
+        },
+        {
+          "path": "guides/local-writing-models.md",
+          "docType": "prose-guides-local-writing-models",
+          "title": "Local writing models and the human-voice lane",
+          "aliases": [],
+          "description": "Local writing models and the human-voice lane for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-guides-local-writing-models"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
+        },
+        {
+          "path": "guides/marketing-format-contract.md",
+          "docType": "prose-guides-marketing-format-contract",
+          "title": "Marketing profile contract",
+          "aliases": [],
+          "description": "Marketing profile contract for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-guides-marketing-format-contract"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
+        },
+        {
+          "path": "guides/raid-detector-evaluation.md",
+          "docType": "prose-guides-raid-detector-evaluation",
+          "title": "Evaluating a detector on a pinned public corpus",
+          "aliases": [],
+          "description": "Evaluating a detector on a pinned public corpus for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-guides-raid-detector-evaluation"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
+        },
+        {
+          "path": "guides/settings.md",
+          "docType": "prose-guides-settings",
+          "title": "Settings and library recovery",
+          "aliases": [],
+          "description": "Settings and library recovery for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-guides-settings"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
+        },
+        {
+          "path": "guides/studio-v5.md",
+          "docType": "prose-guides-studio-v5",
+          "title": "Write, revise and return to a piece",
+          "aliases": [],
+          "description": "Write, revise and return to a piece for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-guides-studio-v5"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
+        },
+        {
+          "path": "guides/training.md",
+          "docType": "prose-guides-training",
+          "title": "Train and try a private writing voice",
+          "aliases": [],
+          "description": "Train and try a private writing voice for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-guides-training"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
+        },
+        {
+          "path": "guides/writing-desk.md",
+          "docType": "prose-guides-writing-desk",
+          "title": "Writing desk operations",
+          "aliases": [],
+          "description": "Writing desk operations for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-guides-writing-desk"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
         }
       ]
     },
@@ -965,7 +1225,7 @@
           "validation": {
             "requiredHeadings": [
               "System",
-              "Notes (CRUD reference)",
+              "Studio HTTP operations",
               "Adding a new endpoint",
               "Cross-references"
             ],
@@ -1005,7 +1265,7 @@
             "requiredHeadings": [
               "Global flags (provided by cli-core)",
               "Built-in commands (auto-provided by `cli-core`)",
-              "Scenario commands \u2014 `notes` (CRUD reference)",
+              "Writing and training commands",
               "Output contracts",
               "Adding a new command",
               "Cross-references"
@@ -1085,6 +1345,66 @@
               "[TODO]"
             ]
           }
+        },
+        {
+          "path": "examples/README.md",
+          "docType": "prose-examples-readme",
+          "title": "Evidence-backed writing",
+          "aliases": [],
+          "description": "Choose a documented assignment and check the finished text against evidence.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-examples-readme"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
+        },
+        {
+          "path": "reference/book-brief.schema.json",
+          "docType": "prose-reference-book-brief.schema",
+          "title": "Book brief schema",
+          "aliases": [],
+          "description": "Book brief schema for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-reference-book-brief.schema"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
+        },
+        {
+          "path": "reference/book-source-contract.md",
+          "docType": "prose-reference-book-source-contract",
+          "title": "Book brief and manuscript source contract",
+          "aliases": [],
+          "description": "Book brief and manuscript source contract for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-reference-book-source-contract"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
         }
       ]
     },
@@ -1251,7 +1571,7 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "Private workspace boundary",
               "Data Sensitivity",
               "Auth And Authorization",
               "Secrets",
@@ -1284,7 +1604,7 @@
             "budgets",
             "measurements"
           ],
-          "maturity": "stub",
+          "maturity": "active",
           "requiredBy": [
             "validated",
             "deployable"
@@ -1296,7 +1616,7 @@
           ],
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "Timing library operations",
               "Budgets",
               "Current Measurements",
               "Known Constraints",
@@ -1335,7 +1655,7 @@
           "completion": "required",
           "validation": {
             "requiredHeadings": [
-              "Purpose Of This Document",
+              "Writing and storage policy",
               "Decision Log",
               "Superseded Decisions",
               "Cross-References"
@@ -1454,6 +1774,26 @@
               "[TODO]"
             ]
           }
+        },
+        {
+          "path": "internal/FOLLOW-UPS.md",
+          "docType": "prose-internal-follow-ups",
+          "title": "Bounded follow-up work",
+          "aliases": [],
+          "description": "Bounded follow-up work for Prose Studio.",
+          "audience": [
+            "users",
+            "agents"
+          ],
+          "canonicalFor": [
+            "prose-internal-follow-ups"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "optional",
+          "validation": {}
         }
       ]
     }

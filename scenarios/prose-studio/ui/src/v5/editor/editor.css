@@ -1,0 +1,184 @@
+.v5 .manuscript {
+  display: grid;
+  margin-bottom: 8px;
+}
+.v5 .manuscript .prose {
+  grid-area: 1/1;
+  width: 100%;
+  border: 0;
+  outline-offset: 6px;
+  resize: none;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  letter-spacing: normal;
+}
+.v5 .manuscript .backing {
+  color: transparent !important;
+  pointer-events: none;
+  user-select: none;
+}
+.v5 .manuscript .backing mark {
+  background: #eda94538;
+  color: transparent;
+  border-bottom: 2px solid var(--red);
+}
+.v5 .manuscript textarea {
+  position: relative;
+}
+.v5 .railClose {
+  position: absolute;
+  right: 8px;
+  top: 10px;
+  z-index: 1;
+}
+.v5 #wc {
+  color: var(--muted);
+  font-size: 14px;
+}
+.v5 .rvRail .takeCount {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 12px 0;
+  font-size: 14px !important;
+}
+.v5 .takeCount input {
+  width: auto;
+  margin: 0;
+  accent-color: var(--red);
+}
+.v5 #warning {
+  max-height: 68vh;
+  overflow: auto;
+  padding: 10px;
+}
+.v5 #warning details p {
+  white-space: pre-wrap;
+}
+.v5 button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.v5 #edType {
+  margin: auto;
+}
+.v5 .edBar [data-do="focus"] {
+  padding-inline: 8px;
+}
+.v5 .edShell .chapter > .tag {
+  display: inline-block;
+}
+.v5 .edShell .chapter h1 {
+  margin-top: 12px;
+}
+.v5 .edShell .chapter > .row {
+  margin-bottom: 70px;
+}
+@media (max-width: 740px) {
+  .v5 .edShell .chapter .prose {
+    font-size: var(--edSize, 18px);
+  }
+  .v5 .edShell {
+    padding-bottom: 64px;
+  }
+  .v5 .edBar [data-do="focus"] {
+    padding: 2px;
+  }
+  .v5 .rvDirect {
+    flex-wrap: wrap;
+    max-width: calc(100% - 75px);
+  }
+  .v5 .edShell .chapter h1 {
+    margin-top: 22px;
+  }
+  .v5 .edReader .edBar [data-do="focus"] {
+    display: none;
+  }
+}
+.v5 .edShell .chapter {
+  isolation: isolate;
+}
+.v5 .edShell .chapter h1 {
+  margin-top: 6px;
+}
+.v5 .pfAxis a.link {
+  min-height: 0;
+  padding: 0;
+}
+.v5 .pfReceipt .pfNumbers {
+  border-block: 1px solid var(--edge);
+}
+.v5 .pfReceipt .pfRecord {
+  border-top: 0;
+}
+@media (max-width: 740px) {
+  .v5 .edShell .chapter h1 {
+    margin-top: 12px;
+  }
+  .v5 .edShell .chapter .panorama {
+    pointer-events: none;
+  }
+  .v5 #rv .rvSubmit {
+    flex-wrap: wrap;
+  }
+  .v5 #rv .rvSubmit .primary {
+    width: auto;
+    flex: auto;
+  }
+}
+:dir(rtl) .v5 .rvDirect {
+  float: left;
+}
+:dir(rtl) .v5 .edShell .push,
+:dir(rtl) .v5 .pfHead .push {
+  margin-inline-start: auto;
+  margin-inline-end: 0;
+}
+.v5 .edShell .prose,
+.v5 #rv .rvProse {
+  unicode-bidi: plaintext;
+}
+.v5 .pfHead .edTypeButton {
+  white-space: nowrap;
+}
+@media (max-width: 740px) {
+  :dir(rtl) .v5:not(.reading) .edShell .pfDirect {
+    left: 0;
+    right: auto;
+  }
+  :dir(rtl) .v5 .rvDirect {
+    float: none;
+    max-width: calc(100% - 96px);
+  }
+  :dir(rtl) .v5 .edShell .chapter .panorama {
+    right: auto;
+    left: -6.8%;
+  }
+  :dir(rtl) .v5 .pfHead #wc {
+    display: none;
+  }
+  :dir(rtl) .v5 .pfHead a {
+    font-size: 12px;
+  }
+}
+.v5 .pfDesk #pfNav {
+  flex-wrap: wrap;
+}
+.v5 .pfDesk #pfNav a {
+  min-height: 44px;
+}
+.v5 .pfDesk .pfEvidence .pfQuote {
+  border: 0;
+  padding-block: 4px 8px;
+}
+@media (max-width: 550px), (min-width: 851px) and (max-width: 1340px) {
+  .v5 .pfDesk #pfNav a {
+    flex: 1 1 33%;
+    justify-content: center;
+  }
+}

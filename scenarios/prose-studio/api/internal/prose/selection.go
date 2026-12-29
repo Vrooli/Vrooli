@@ -72,23 +72,29 @@ func splitClaimSentences(text string) []string {
 			start = i + 1
 			continue
 		}
-		if text[i] != '.' && text[i] != '!' && text[i] != '?' {
+		if strings.IndexByte(".!?", text[i]) < 0 || decimalPoint(text, i) {
 			continue
 		}
-		if text[i] == '.' && i > 0 && i+1 < len(text) && text[i-1] >= '0' && text[i-1] <= '9' && text[i+1] >= '0' && text[i+1] <= '9' {
-			continue
-		}
-		end := i + 1
-		for end < len(text) && (text[end] == '"' || text[end] == '\'' || text[end] == ')' || text[end] == ']') {
-			end++
-		}
-		if end == len(text) || text[end] == ' ' || text[end] == '\t' || text[end] == '\n' {
+		end := punctuationEnd(text, i)
+		if end == len(text) || strings.IndexByte(" \t\n", text[end]) >= 0 {
 			appendPart(end)
 			start = end
 		}
 	}
 	appendPart(len(text))
 	return sentences
+}
+
+func decimalPoint(text string, i int) bool {
+	return text[i] == '.' && i > 0 && i+1 < len(text) && text[i-1] >= '0' && text[i-1] <= '9' && text[i+1] >= '0' && text[i+1] <= '9'
+}
+
+func punctuationEnd(text string, i int) int {
+	end := i + 1
+	for end < len(text) && strings.IndexByte("\"')]", text[end]) >= 0 {
+		end++
+	}
+	return end
 }
 
 var (
@@ -157,6 +163,34 @@ func gate(measurement any, c Constraints, text string, in gateInputs) Eligibilit
 	raw, _ := json.Marshal(measurement)
 	var m textmetrics.Metrics
 	_ = json.Unmarshal(raw, &m)
+	if result := c.checkLength(m, text); !result.Eligible {
+		return result
+	}
+	if c.RequireArtifacts && len(in.Artifacts) == 0 {
+		return Eligibility{false, "approved_artifacts_required"}
+	}
+	if result := c.checkLexicon(m, text); !result.Eligible {
+		return result
+	}
+	if result := c.checkStyle(m, text); !result.Eligible {
+		return result
+	}
+	if result := c.checkSection(text, in); !result.Eligible {
+		return result
+	}
+	if c.RequireExactClaimPhrases {
+		eligibility := exactClaimPhraseEligibility(text, in.SupportedClaimPhrases)
+		if !eligibility.Eligible {
+			return eligibility
+		}
+	}
+	if problem := outputIntegrityProblem(text, in.Artifacts); problem != "" {
+		return Eligibility{false, "output_integrity:" + problem}
+	}
+	return Eligibility{Eligible: true}
+}
+
+func (c Constraints) checkLength(m textmetrics.Metrics, text string) Eligibility {
 	if c.MinWords > 0 && m.WordCount < c.MinWords {
 		return Eligibility{false, fmt.Sprintf("min_words:%d", c.MinWords)}
 	}
@@ -168,9 +202,10 @@ func gate(measurement any, c Constraints, text string, in gateInputs) Eligibilit
 			return Eligibility{false, fmt.Sprintf("max_code_points:%d:measured:%d", c.MaxCodePoints, count)}
 		}
 	}
-	if c.RequireArtifacts && len(in.Artifacts) == 0 {
-		return Eligibility{false, "approved_artifacts_required"}
-	}
+	return Eligibility{Eligible: true}
+}
+
+func (c Constraints) checkLexicon(m textmetrics.Metrics, text string) Eligibility {
 	for _, flag := range m.LexiconFlags {
 		for _, banned := range c.BannedLexicon {
 			if strings.EqualFold(flag.Term, banned) {
@@ -183,6 +218,10 @@ func gate(measurement any, c Constraints, text string, in gateInputs) Eligibilit
 			return Eligibility{false, "banned_lexicon:" + spans[0].Term}
 		}
 	}
+	return Eligibility{Eligible: true}
+}
+
+func (c Constraints) checkStyle(m textmetrics.Metrics, text string) Eligibility {
 	grade := m.Readability.FleschKincaid
 	if c.MinGrade > 0 && grade < c.MinGrade {
 		return Eligibility{false, fmt.Sprintf("min_grade:%.2f", c.MinGrade)}
@@ -198,6 +237,10 @@ func gate(measurement any, c Constraints, text string, in gateInputs) Eligibilit
 			return Eligibility{false, fmt.Sprintf("demonstrative_openers:%.2f", rate)}
 		}
 	}
+	return Eligibility{Eligible: true}
+}
+
+func (c Constraints) checkSection(text string, in gateInputs) Eligibility {
 	// An opening section has nothing to be redundant against, so the absence of
 	// prior text is not a pass to record: the constraint simply does not apply.
 	if c.MinSectionNovelty > 0 && in.Selection != nil && len(in.Selection.PriorText) > 0 {
@@ -215,15 +258,6 @@ func gate(measurement any, c Constraints, text string, in gateInputs) Eligibilit
 			return Eligibility{false, fmt.Sprintf("min_artifacts:%d:measured:%d", c.MinArtifacts, len(present))}
 		}
 	}
-	if c.RequireExactClaimPhrases {
-		eligibility := exactClaimPhraseEligibility(text, in.SupportedClaimPhrases)
-		if !eligibility.Eligible {
-			return eligibility
-		}
-	}
-	if problem := outputIntegrityProblem(text, in.Artifacts); problem != "" {
-		return Eligibility{false, "output_integrity:" + problem}
-	}
 	return Eligibility{Eligible: true}
 }
 
@@ -238,8 +272,6 @@ func choose(candidates []Candidate, policy string, params map[string]float64, se
 		return nil
 	}
 	switch policy {
-	case "take_first":
-		return &eligible[0]
 	case "sample_uniform":
 		if seed == 0 {
 			seed = 1
@@ -249,49 +281,53 @@ func choose(candidates []Candidate, policy string, params map[string]float64, se
 		picked := rand.New(rand.NewSource(seed)).Intn(len(eligible)) // #nosec G404 -- seeded selection policy, not security randomness
 		return &eligible[picked]
 	case policyContinuation:
-		// Continuation inverts the rarest objective. Rarest asks which candidate
-		// is least like its siblings, which is the right question for ideation
-		// and the wrong one for a position in a document: it selects the outlier
-		// at every position and then assembles the outliers. Here the objective
-		// is the candidate that repeats the committed text least while landing
-		// closest to its outline target. Both terms are deterministic
-		// measurements over text, so this remains a mechanical policy and not
-		// the judge-based ranker the scenario declines to ship.
-		var best Candidate
-		bestScore := math.Inf(1)
-		for _, c := range eligible {
-			score := redundancyAgainst(selection, c.Text) + 0.5*lengthMiss(selection, c)
-			if score < bestScore {
-				best, bestScore = c, score
-			}
-		}
-		if best.ID == "" {
-			best = eligible[0]
-		}
-		return &best
+		return bestContinuation(eligible, selection)
 	case "threshold_then_rarest":
-		var best Candidate
-		bestScore := -1.0
-		threshold := 0.0
-		if params != nil {
-			threshold = params["threshold"]
-		}
-		for _, c := range eligible {
-			score := candidateRarity(c)
-			if score < threshold {
-				continue
-			}
-			if score > bestScore {
-				best, bestScore = c, score
-			}
-		}
-		if best.ID == "" && len(eligible) > 0 {
-			best = eligible[0]
-		}
-		return &best
+		return rarestCandidate(eligible, params["threshold"])
 	default:
 		return &eligible[0]
 	}
+}
+
+// Continuation inverts the rarest objective. Rarest asks which candidate
+// is least like its siblings, which is the right question for ideation
+// and the wrong one for a position in a document: it selects the outlier
+// at every position and then assembles the outliers. Here the objective
+// is the candidate that repeats the committed text least while landing
+// closest to its outline target. Both terms are deterministic
+// measurements over text, so this remains a mechanical policy and not
+// the judge-based ranker the scenario declines to ship.
+func bestContinuation(eligible []Candidate, selection *SelectionContext) *Candidate {
+	var best Candidate
+	bestScore := math.Inf(1)
+	for _, c := range eligible {
+		score := redundancyAgainst(selection, c.Text) + 0.5*lengthMiss(selection, c)
+		if score < bestScore {
+			best, bestScore = c, score
+		}
+	}
+	if best.ID == "" {
+		best = eligible[0]
+	}
+	return &best
+}
+
+func rarestCandidate(eligible []Candidate, threshold float64) *Candidate {
+	var best Candidate
+	bestScore := -1.0
+	for _, c := range eligible {
+		score := candidateRarity(c)
+		if score < threshold {
+			continue
+		}
+		if score > bestScore {
+			best, bestScore = c, score
+		}
+	}
+	if best.ID == "" && len(eligible) > 0 {
+		best = eligible[0]
+	}
+	return &best
 }
 
 // redundancyAgainst reports the strongest lexical overlap between a candidate
@@ -371,14 +407,13 @@ func coverageCandidates(candidates []Candidate, policy string, params map[string
 }
 
 func matchesRequiredFormat(format string, metrics textmetrics.Metrics, text string) bool {
-	raw := []byte(text)
 	switch strings.ToLower(strings.TrimSpace(format)) {
 	case "paragraph", "prose":
-		return metrics.SentenceCount > 0 && !strings.Contains(string(raw), "\n-")
+		return metrics.SentenceCount > 0 && !strings.Contains(text, "\n-")
 	case "bullet_list", "bullets":
-		return strings.Contains(string(raw), "\n-") || strings.HasPrefix(strings.TrimSpace(string(raw)), "-")
+		return hasListMarker(text)
 	case "markdown":
-		return strings.Contains(string(raw), "#") || strings.Contains(string(raw), "**")
+		return strings.Contains(text, "#") || strings.Contains(text, "**")
 	case "rich_prose":
 		// Long-form sections that may carry headings, lists, or code while still
 		// being prose. "paragraph" rejects any text containing a list marker, so
@@ -386,14 +421,24 @@ func matchesRequiredFormat(format string, metrics textmetrics.Metrics, text stri
 		// dev-log post whose subject is a command cannot be written at all.
 		return metrics.SentenceCount > 0 && metrics.WordCount > 0
 	case "essay", "essay_shape":
-		lower := strings.ToLower(string(raw))
-		return metrics.WordCount >= 80 && (strings.Contains(lower, "introduction") || strings.Contains(lower, "## ") || strings.Contains(lower, "# ")) && (strings.Contains(lower, "conclusion") || strings.Contains(lower, "in conclusion") || metrics.SentenceCount >= 4)
+		return essayShape(metrics, text)
 	case "json":
 		var value any
-		return json.Unmarshal(raw, &value) == nil
+		return json.Unmarshal([]byte(text), &value) == nil
 	default:
 		return true
 	}
+}
+
+func hasListMarker(text string) bool {
+	return strings.Contains(text, "\n-") || strings.HasPrefix(strings.TrimSpace(text), "-")
+}
+
+func essayShape(metrics textmetrics.Metrics, text string) bool {
+	lower := strings.ToLower(text)
+	opening := strings.Contains(lower, "introduction") || strings.Contains(lower, "# ")
+	closing := strings.Contains(lower, "conclusion") || metrics.SentenceCount >= 4
+	return metrics.WordCount >= 80 && opening && closing
 }
 
 func maxInt(a, b int) int {

@@ -132,7 +132,6 @@ Set values via the CLI rather than editing the file directly:
 
 ```bash
 prose-studio configure api_base http://localhost:15001/api/v1
-prose-studio configure token <token>
 ```
 
 ## API-base resolution precedence

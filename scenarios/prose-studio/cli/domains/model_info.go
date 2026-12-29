@@ -74,25 +74,27 @@ func showModels(raw []byte, machine bool, w io.Writer) error {
 	return nil
 }
 
+type modelReceipt struct {
+	ID            string `json:"id"`
+	Status        string `json:"status"`
+	LocalOnly     bool   `json:"localOnly"`
+	RequestedRole string `json:"requestedRole"`
+	RevisionOf    string `json:"revisionOf,omitempty"`
+	Version       int    `json:"version,omitempty"`
+	Steps         []struct {
+		Name       string `json:"name"`
+		Role       string `json:"role"`
+		Provider   string `json:"provider"`
+		Model      string `json:"model"`
+		PromptHash string `json:"promptHash,omitempty"`
+		Input      int    `json:"inputTokens"`
+		Output     int    `json:"outputTokens"`
+		Cost       int64  `json:"costMicros"`
+	} `json:"steps"`
+}
+
 func showReceipt(raw []byte, machine bool, w io.Writer) error {
-	var data struct {
-		ID            string `json:"id"`
-		Status        string `json:"status"`
-		LocalOnly     bool   `json:"localOnly"`
-		RequestedRole string `json:"requestedRole"`
-		RevisionOf    string `json:"revisionOf,omitempty"`
-		Version       int    `json:"version,omitempty"`
-		Steps         []struct {
-			Name       string `json:"name"`
-			Role       string `json:"role"`
-			Provider   string `json:"provider"`
-			Model      string `json:"model"`
-			PromptHash string `json:"promptHash,omitempty"`
-			Input      int    `json:"inputTokens"`
-			Output     int    `json:"outputTokens"`
-			Cost       int64  `json:"costMicros"`
-		} `json:"steps"`
-	}
+	var data modelReceipt
 	if err := json.Unmarshal(raw, &data); err != nil {
 		return err
 	}
@@ -102,6 +104,11 @@ func showReceipt(raw []byte, machine bool, w io.Writer) error {
 	if machine {
 		return cliapp.PrintJSON(w, data)
 	}
+	data.print(w)
+	return nil
+}
+
+func (data modelReceipt) print(w io.Writer) {
 	fmt.Fprintf(w, "%s · %s · requested %s · local only %t\n", data.ID, data.Status, data.RequestedRole, data.LocalOnly)
 	if data.RevisionOf != "" {
 		fmt.Fprintf(w, "Based on %s · version %d\n", data.RevisionOf, data.Version)
@@ -122,5 +129,4 @@ func showReceipt(raw []byte, machine bool, w io.Writer) error {
 		}
 		fmt.Fprintln(w)
 	}
-	return nil
 }

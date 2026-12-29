@@ -59,7 +59,8 @@ const isSupported = (lng: string | null | undefined): lng is Locale =>
 
 const detectInitialLocale = (): Locale => {
   if (typeof window === "undefined") return "en";
-  const stored = window.localStorage.getItem(STORAGE_KEY);
+  let stored: string | null = null;
+  try { stored = window.localStorage.getItem(STORAGE_KEY); } catch { /* Storage can be denied in embedded views. */ }
   if (isSupported(stored)) return stored;
   const primary = window.navigator.language.split("-")[0]?.toLowerCase();
   return isSupported(primary) ? primary : "en";
@@ -87,7 +88,7 @@ void i18n.use(initReactI18next).init({
 
 i18n.on("languageChanged", (lng) => {
   if (typeof window !== "undefined" && isSupported(lng)) {
-    window.localStorage.setItem(STORAGE_KEY, lng);
+    try { window.localStorage.setItem(STORAGE_KEY, lng); } catch { /* Keep the preference in memory. */ }
   }
   applyDocumentLocale(lng);
 });

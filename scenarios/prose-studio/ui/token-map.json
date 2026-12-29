@@ -1,9 +1,11 @@
 {
   "namespace": "app",
   "roles": {
+    "app-accent": { "target": "app-accent", "css_variable": "--color-accent" },
     "app-background": { "target": "app-background", "css_variable": "--color-background" },
     "app-border": { "target": "app-border", "css_variable": "--color-border" },
     "app-danger": { "target": "app-danger", "css_variable": "--color-danger" },
+    "app-focus": { "target": "app-focus", "css_variable": "--color-focus" },
     "app-foreground": { "target": "app-foreground", "css_variable": "--color-foreground" },
     "app-info": { "target": "app-info", "css_variable": "--color-info" },
     "app-shell": { "target": "app-shell", "css_variable": "--color-shell" },
@@ -13,6 +15,7 @@
     "app-success": { "target": "app-success", "css_variable": "--color-success" },
     "app-surface": { "target": "app-surface", "css_variable": "--color-surface" },
     "app-surface-muted": { "target": "app-surface-muted", "css_variable": "--color-surface-muted" },
+    "app-surface-raised": { "target": "app-surface-raised", "css_variable": "--color-surface-raised" },
     "app-warning": { "target": "app-warning", "css_variable": "--color-warning" }
   },
   "contrast_floor": 4.5,
@@ -20,4 +23,3 @@
     { "foreground": "app-primary-foreground", "background": "app-primary", "ratio": 4.5 }
   ]
 }
-

@@ -1,0 +1,18 @@
+{
+  "namedDraft": true,
+  "id": "research-essay",
+  "title": "Research essay",
+  "description": "An evidence-led argument for readers who can challenge the method and conclusions.",
+  "instructions": "State a bounded research question and a defensible contribution. Attribute prior work precisely and confront the strongest contrary interpretation. Explain selection, exclusions, assumptions, method and uncertainty. Show checkable intermediate results, sensitivity to assumptions and limits on generalization. Separate observation, inference and proposal. Never invent participants, measurements, quotations, bibliographic details or peer review. Anchor consequential claims to the supplied sources at the point of use. For numbered research evidence use separate [1] [2] markers and end with a matching source list with exact supplied URLs. If the premise fails, explain the correction and the remaining open question. For a proposed experiment, specify sampling and assignment, a reproducible comparison, independent checks, handling of disagreements and missing observations, a decision rule and the strongest threat to interpretation. In a study proposal, give each rival explanation once. Describe possible results conditionally. Spell out what the team should decide if the intervention helps, has little effect or causes harm. Discuss measurement error and the cost of a mistaken decision. Never imply a correlation, a null result, an effect, a trend or a completed analysis unless the evidence reports one. Read the final paragraph for implicit findings. For long essays allocate the requested length across these questions before writing. Return a complete argument including limitations.",
+  "examples": [
+    "Use the supplied run receipts to evaluate whether aggregate pass rates are comparable when providers are missing. Include a sensitivity analysis.",
+    "Compare the two supplied studies of long-form coherence. Which outcomes could transfer to a novel and what experiment would distinguish them?"
+  ],
+  "sources": [
+    "https://aclanthology.org/2023.emnlp-main.398/",
+    "https://github.com/stanford-oval/storm"
+  ],
+  "skills": [
+    "prose-studio"
+  ]
+}

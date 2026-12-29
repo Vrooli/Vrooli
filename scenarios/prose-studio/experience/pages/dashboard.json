@@ -4,50 +4,79 @@
   "schemaVersion": "1.0.0",
   "page": {
     "id": "dashboard",
-    "title": "Dashboard",
-    "routes": [
-      "/"
-    ],
-    "purpose": "Give the operator the first useful view of Prose Studio and make the primary next action clear.",
+    "title": "Writing tools",
+    "purpose": "Check installation health and reach the classic writing tools.",
     "prd_refs": [
-      "OT-P0-001"
+      "OT-P0-029"
+    ],
+    "routes": [
+      "/overview"
     ]
   },
-  "states": [
+  "priorities": [
     {
-      "id": "loading",
-      "description": "Data for this surface is in flight; skeleton structure is shown rather than a blank frame.",
-      "setup": {
-        "route": "/"
-      }
+      "statement": "Open variation, documents, styles or declarations from the tool cards."
     },
     {
-      "id": "empty",
-      "description": "No records exist yet for this surface; guidance names the action that creates the first one.",
-      "setup": {
-        "route": "/"
-      }
+      "statement": "A failed health check leaves the tool links available."
+    }
+  ],
+  "states": [
+    {
+      "id": "default",
+      "description": "Open variation, documents, styles or declarations from the tool cards."
     },
     {
       "id": "partial",
-      "description": "Some data resolved and some did not; what resolved stays usable and what failed is named rather than silently omitted.",
-      "setup": {
-        "route": "/"
-      }
+      "description": "A failed health check leaves the tool links available."
+    }
+  ],
+  "elements": [
+    {
+      "id": "surface",
+      "role": "region",
+      "description": "Open the Writing tools workspace."
     },
     {
-      "id": "stale",
-      "description": "Displayed data is known to be out of date relative to its source; the surface says so rather than presenting it as current.",
-      "setup": {
-        "route": "/"
+      "id": "heading",
+      "role": "heading",
+      "description": "The heading identifies the tools overview."
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "surface": {
+        "testid": "page-dashboard"
+      },
+      "heading": {
+        "testid": "dashboard-heading"
       }
+    }
+  },
+  "claims": [
+    {
+      "id": "show-surface",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "Open the Writing tools workspace.",
+      "elements": [
+        "surface"
+      ],
+      "states": [
+        "default"
+      ]
     },
     {
-      "id": "request-error",
-      "description": "The request failed; the specific cause is stated inline and the surface offers the action that retries it.",
-      "setup": {
-        "route": "/"
-      }
+      "id": "show-heading",
+      "type": "element-present",
+      "tier": "machine",
+      "statement": "The heading identifies the tools overview.",
+      "elements": [
+        "heading"
+      ],
+      "states": [
+        "default"
+      ]
     }
   ]
 }

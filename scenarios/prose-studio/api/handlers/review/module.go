@@ -11,6 +11,7 @@ package review
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	"strings"
 
 	"prose-studio/internal/module"
+	"prose-studio/internal/prose"
 	internal "prose-studio/internal/review"
 
 	"github.com/gorilla/mux"
@@ -26,6 +28,7 @@ import (
 
 // Support wires the ledger helper and the owner directory that holds the copy.
 type Support struct {
+	Studio *prose.Studio
 	Worker internal.Worker
 	// Owner is the scenario storage entry that owns the reviewable copy.
 	Owner        string
@@ -51,6 +54,7 @@ func Module(support *Support) module.Module {
 		m.HandleFunc("PUT /api/v1/review/settings", support.settings)
 		m.HandleFunc("GET /api/v1/review/items", support.list)
 		m.HandleFunc("GET /api/v1/review/items/{id}", support.show)
+		m.HandleFunc("POST /api/v1/review/items/{id}/piece", support.piece)
 		m.HandleFunc("POST /api/v1/review/items/{id}/verdict", support.verdict)
 		m.HandleFunc("GET /api/v1/review/owners", support.owners)
 		m.HandleFunc("POST /api/v1/review/items/{id}/flag", support.flag)
@@ -73,7 +77,45 @@ func (s *Support) show(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid deliverable id", http.StatusBadRequest)
 		return
 	}
-	s.forward(w, r, "--owner", s.Owner, "show", id, "--json")
+	args := []string{"--owner", s.Owner, "show", id, "--json"}
+	if version := r.URL.Query().Get("version"); version != "" {
+		args = append(args, "--version="+version)
+	}
+	s.forward(w, r, args...)
+}
+
+func (s *Support) piece(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !deliverableID.MatchString(id) {
+		http.Error(w, "invalid deliverable id", http.StatusBadRequest)
+		return
+	}
+	if s.Studio == nil {
+		http.Error(w, "Open the original in the review ledger. The writing desk is unavailable.", http.StatusServiceUnavailable)
+		return
+	}
+	args := []string{"--owner", s.Owner, "show", id, "--json"}
+	if version := r.URL.Query().Get("version"); version != "" {
+		args = append(args, "--version="+version)
+	}
+	data, err := s.Worker(r.Context(), nil, args...)
+	if err != nil {
+		http.Error(w, workerMessage(data, err), http.StatusBadGateway)
+		return
+	}
+	var item prose.ReviewCopy
+	if json.Unmarshal(data, &item) != nil || item.ID != id || (r.URL.Query().Get("version") != "" && item.Version != r.URL.Query().Get("version")) {
+		http.Error(w, "the review original could not be verified", http.StatusConflict)
+		return
+	}
+	link, err := s.Studio.OpenReviewCopy(r.Context(), s.Owner, item)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusConflict)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(link)
 }
 
 // verdict records one verified operator verdict. The helper validates it against
@@ -109,10 +151,12 @@ func (s *Support) verdict(w http.ResponseWriter, r *http.Request) {
 // flagInput is the body of a related-work flag: the aspect the finding is about,
 // the related deliverables it opens work on, and an optional severity and note.
 type flagInput struct {
-	Aspect   string   `json:"aspect"`
-	Targets  []string `json:"targets"`
-	Severity string   `json:"severity"`
-	Note     string   `json:"note"`
+	SourceVersion  string            `json:"sourceVersion"`
+	TargetVersions map[string]string `json:"targetVersions"`
+	Aspect         string            `json:"aspect"`
+	Targets        []string          `json:"targets"`
+	Severity       string            `json:"severity"`
+	Note           string            `json:"note"`
 }
 
 // flag records a related-work flag from the finding on this version to each named
@@ -139,17 +183,9 @@ func (s *Support) flag(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "flag must name a lowercase aspect", http.StatusBadRequest)
 		return
 	}
-	seen := map[string]bool{}
-	args := []string{"--owner", s.Owner, "flag", "--from", id, "--aspect", input.Aspect}
-	for _, target := range input.Targets {
-		if !deliverableID.MatchString(target) || target == id || seen[target] {
-			continue
-		}
-		seen[target] = true
-		args = append(args, "--to", target)
-	}
-	if len(seen) == 0 {
-		http.Error(w, "flag must name at least one other deliverable", http.StatusBadRequest)
+	args, err := input.flagArguments(s.Owner, id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	switch input.Severity {
@@ -189,4 +225,36 @@ func workerMessage(data []byte, err error) string {
 // OwnerFromDataDir is the reviewable-copy owner below the scenario's data root.
 func OwnerFromDataDir(dataDir string) string {
 	return filepath.Join(dataDir, "outreach")
+}
+
+func (input flagInput) flagArguments(owner, id string) ([]string, error) {
+	seen := map[string]bool{}
+	args := []string{"--owner", owner, "flag", "--from", id, "--aspect", input.Aspect}
+	for _, target := range input.Targets {
+		if !deliverableID.MatchString(target) || target == id || seen[target] {
+			continue
+		}
+		seen[target] = true
+		args = append(args, "--to", target)
+	}
+	if len(seen) == 0 {
+		return nil, errors.New("flag must name at least one other deliverable")
+	}
+
+	return input.withVersions(args, seen)
+}
+func (input flagInput) withVersions(args []string, seen map[string]bool) ([]string, error) {
+	if input.SourceVersion != "" || input.TargetVersions != nil {
+		if input.SourceVersion == "" || len(seen) != len(input.TargetVersions) {
+			return nil, errors.New("choose exact versions for the original and related drafts")
+		}
+		for target := range seen {
+			if input.TargetVersions[target] == "" {
+				return nil, errors.New("choose a version for each related draft")
+			}
+		}
+		versions, _ := json.Marshal(input.TargetVersions)
+		args = append(args, "--source-version="+input.SourceVersion, "--target-versions="+string(versions))
+	}
+	return args, nil
 }

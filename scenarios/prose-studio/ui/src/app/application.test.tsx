@@ -1,6 +1,6 @@
 import { transferableAbortController } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { JobReadinessPage } from "../pages/JobReadinessPage";
 import { TestAppRouter } from "./routes";
 import { setLocale } from "../i18n";
@@ -150,7 +150,9 @@ describe("Job writing routes", () => {
     expect(screen.getByText(/Analyst · Studio/)).toBeVisible();
     expect(posts).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: w.newPage }));
-    expect(await screen.findByLabelText(w.writingBrief)).toHaveValue("");
+    await waitFor(() =>
+      expect(screen.getByLabelText(w.writingBrief)).toHaveValue(""),
+    );
   });
   it("opens a saved letter without evidence and exposes only its ID in the link", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {

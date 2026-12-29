@@ -56,3 +56,39 @@ body {
     min-width: 44px;
   }
 }
+
+/* The console theme picker uses a visible combobox and a hidden form mirror.
+   Only the combobox should participate in touch or focus hit testing. */
+[data-rcl-select-native][aria-hidden="true"][tabindex="-1"]:not([required]) {
+  display: none;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  [data-rcl-app-shell] main :is(button, input, select, summary, textarea) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* Phone keyboards should open without magnifying a compact field.
+   Leave larger manuscript type under the writer's control. */
+@media (max-width: 900px), (pointer: coarse) {
+  #root :is(.studio, .v5, [data-rcl-app-shell]) :is(input, textarea, select):not(.prose) {
+    font-size: max(16px, 1em);
+  }
+}
+
+/* Keep status badges at their intrinsic width inside flex headers. The badge
+   label sets min-inline-size: 0 for ellipsis, which otherwise lets the badge
+   shrink below its content and clip short labels such as health status. */
+[data-rcl-health-card-header] [data-rcl-status-badge] {
+  flex: 0 0 auto;
+}
+
+/* Keep the rotating pending spinner's diagonal inside compact 20px button
+   content boxes: a 14px square rotated stays under 20px and is not clipped. */
+[data-rcl-pressable] [data-rcl-pressable-spinner] {
+  box-sizing: border-box;
+  max-inline-size: 14px;
+  max-block-size: 14px;
+}

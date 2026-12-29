@@ -103,41 +103,60 @@ type ManuscriptPart struct {
 var ErrInvalidBookBrief = errors.New("invalid_book_brief")
 
 func (b BookBrief) Validate() error {
-	if b.SchemaVersion != "book-brief/v1" || strings.TrimSpace(b.Title) == "" ||
-		strings.TrimSpace(b.CreativeDirection) == "" || strings.TrimSpace(b.Audience) == "" ||
-		strings.TrimSpace(b.ReaderPromise) == "" || strings.TrimSpace(b.Structure) == "" || len(b.ChapterIntent) == 0 {
+	if !b.hasWritingDirection() || !b.ProductionMetadata.validForBrief() || !b.EvidenceBoundary.validForBrief() {
 		return ErrInvalidBookBrief
-	}
-	if b.ProductionMetadata == nil || strings.TrimSpace(b.ProductionMetadata.Subtitle) == "" || strings.TrimSpace(b.ProductionMetadata.Language) == "" || b.ProductionMetadata.TrimWidthIn <= 0 || b.ProductionMetadata.TrimHeightIn <= 0 || b.ProductionMetadata.MarginIn <= 0 || strings.TrimSpace(b.ProductionMetadata.ContentOrigin) == "" {
-		return ErrInvalidBookBrief
-	}
-	if !validGenerationRuns(b.ProductionMetadata.GenerationRuns) || hasCPUWorkerReceipt(b.ProductionMetadata.GenerationRuns) {
-		return ErrInvalidBookBrief
-	}
-	if b.EvidenceBoundary != nil {
-		for _, fact := range b.EvidenceBoundary.ApprovedFacts {
-			if strings.TrimSpace(fact) == "" {
-				return ErrInvalidBookBrief
-			}
-		}
-		seenUnknown := map[string]bool{}
-		for _, detail := range b.EvidenceBoundary.UnknownDetails {
-			switch detail {
-			case UnknownDetailTime, UnknownDetailLocation, UnknownDetailSourceIdentity:
-			default:
-				return ErrInvalidBookBrief
-			}
-			if seenUnknown[detail] {
-				return ErrInvalidBookBrief
-			}
-			seenUnknown[detail] = true
-		}
 	}
 	for _, intent := range b.ChapterIntent {
 		if strings.TrimSpace(intent) == "" {
 			return ErrInvalidBookBrief
 		}
 	}
+	return b.validateTemplate()
+}
+
+func (b BookBrief) hasWritingDirection() bool {
+	return b.SchemaVersion == "book-brief/v1" && len(b.ChapterIntent) > 0 && nonemptyBookFields(b.Title, b.CreativeDirection, b.Audience, b.ReaderPromise, b.Structure)
+}
+
+func nonemptyBookFields(fields ...string) bool {
+	for _, field := range fields {
+		if strings.TrimSpace(field) == "" {
+			return false
+		}
+	}
+	return true
+}
+
+func (m *BookProductionMetadata) validForBrief() bool {
+	if m == nil || m.TrimWidthIn <= 0 || m.TrimHeightIn <= 0 || m.MarginIn <= 0 {
+		return false
+	}
+	return nonemptyBookFields(m.Subtitle, m.Language, m.ContentOrigin) && validGenerationRuns(m.GenerationRuns) && !hasCPUWorkerReceipt(m.GenerationRuns)
+}
+
+func (e *BookEvidenceBoundary) validForBrief() bool {
+	if e == nil {
+		return true
+	}
+	if !nonemptyBookFields(e.ApprovedFacts...) {
+		return false
+	}
+	seenUnknown := map[string]bool{}
+	for _, detail := range e.UnknownDetails {
+		switch detail {
+		case UnknownDetailTime, UnknownDetailLocation, UnknownDetailSourceIdentity:
+		default:
+			return false
+		}
+		if seenUnknown[detail] {
+			return false
+		}
+		seenUnknown[detail] = true
+	}
+	return true
+}
+
+func (b BookBrief) validateTemplate() error {
 	if b.BookType != "" && !validBookType(b.BookType) {
 		return ErrInvalidBookBrief
 	}
@@ -215,56 +234,60 @@ func ExportManuscript(doc Document, sectionText map[string]string) (ManuscriptSo
 	if err := doc.BookBrief.Validate(); err != nil {
 		return ManuscriptSource{}, err
 	}
-	title := doc.Title
-	title = doc.BookBrief.Title
-	expected := make([]ManuscriptPart, 0, len(doc.BookBrief.FrontMatterIntent)+len(doc.BookBrief.ChapterIntent)+len(doc.BookBrief.BackMatterIntent))
-	for _, intent := range doc.BookBrief.FrontMatterIntent {
-		expected = append(expected, ManuscriptPart{Kind: "front_matter", Title: intent})
-	}
-	for _, intent := range doc.BookBrief.ChapterIntent {
-		expected = append(expected, ManuscriptPart{Kind: "chapter", Title: intent})
-	}
-	for _, intent := range doc.BookBrief.BackMatterIntent {
-		expected = append(expected, ManuscriptPart{Kind: "back_matter", Title: intent})
-	}
+	expected := bookBriefSlots(*doc.BookBrief, defaultTargetSectionWords)
 	if len(expected) != len(doc.Sections) {
 		return ManuscriptSource{}, errors.New("book source export requires authored sections for every brief intent")
 	}
-	out := ManuscriptSource{SchemaVersion: "manuscript-source/v1", SourceKind: "prose-studio", Title: title, Brief: doc.BookBrief, Chapters: []ManuscriptPart{}}
-	var full strings.Builder
+	out := ManuscriptSource{SchemaVersion: "manuscript-source/v1", SourceKind: "prose-studio", Title: doc.BookBrief.Title, Brief: doc.BookBrief, Chapters: []ManuscriptPart{}}
+	texts := make([]string, len(doc.Sections))
 	for i, s := range doc.Sections {
-		kind := s.Kind
-		if kind == "" {
-			kind = "chapter"
+		part, err := manuscriptPart(s, expected[i], sectionText, i)
+		if err != nil {
+			return ManuscriptSource{}, err
 		}
-		if kind != expected[i].Kind || s.Intent != expected[i].Title {
-			return ManuscriptSource{}, errors.New("book source export section order or intent does not match brief")
-		}
-		body, ok := sectionText[s.CommittedCandidateID]
-		if !ok || strings.TrimSpace(body) == "" {
-			return ManuscriptSource{}, errors.New("missing committed section text")
-		}
-		part := ManuscriptPart{ID: s.ID, CandidateID: s.CommittedCandidateID, Kind: kind, Title: s.Intent, Intent: s.Summary, Text: body, Position: i}
-		switch kind {
-		case "front_matter":
-			out.FrontMatter = append(out.FrontMatter, part)
-		case "chapter":
-			out.Chapters = append(out.Chapters, part)
-		case "back_matter":
-			out.BackMatter = append(out.BackMatter, part)
-		default:
-			return ManuscriptSource{}, errors.New("unknown manuscript section kind")
-		}
-		out.ReadingOrder = append(out.ReadingOrder, part)
-		if full.Len() > 0 {
-			full.WriteString("\n\n")
-		}
-		full.WriteString(body)
+		out.appendPart(part)
+		texts[i] = part.Text
 	}
 	out.FrontMatterIntent = append([]string(nil), doc.BookBrief.FrontMatterIntent...)
 	out.BackMatterIntent = append([]string(nil), doc.BookBrief.BackMatterIntent...)
+	if err := out.attachBookMetadata(doc); err != nil {
+		return ManuscriptSource{}, err
+	}
+	out.PlainText = strings.Join(texts, "\n\n")
+	return out, nil
+}
+
+func manuscriptPart(s Section, expected OutlineSection, sectionText map[string]string, i int) (ManuscriptPart, error) {
+	kind := s.Kind
+	if kind == "" {
+		kind = "chapter"
+	}
+	if kind != expected.Kind || s.Intent != expected.Intent {
+		return ManuscriptPart{}, errors.New("book source export section order or intent does not match brief")
+	}
+	body, ok := sectionText[s.CommittedCandidateID]
+	if !ok || strings.TrimSpace(body) == "" {
+		return ManuscriptPart{}, errors.New("missing committed section text")
+	}
+	part := ManuscriptPart{ID: s.ID, CandidateID: s.CommittedCandidateID, Kind: kind, Title: s.Intent, Intent: s.Summary, Text: body, Position: i}
+	return part, nil
+}
+
+func (out *ManuscriptSource) appendPart(part ManuscriptPart) {
+	switch part.Kind {
+	case "front_matter":
+		out.FrontMatter = append(out.FrontMatter, part)
+	case "chapter":
+		out.Chapters = append(out.Chapters, part)
+	case "back_matter":
+		out.BackMatter = append(out.BackMatter, part)
+	}
+	out.ReadingOrder = append(out.ReadingOrder, part)
+}
+
+func (out *ManuscriptSource) attachBookMetadata(doc Document) error {
 	if hasCPUWorkerReceipt(doc.GenerationRuns) {
-		return ManuscriptSource{}, errors.New("CPU worker receipts belong to verified manuscript part runs")
+		return errors.New("CPU worker receipts belong to verified manuscript part runs")
 	}
 	metadata := *doc.BookBrief.ProductionMetadata
 	metadata.GenerationRuns = append(metadata.GenerationRuns, doc.GenerationRuns...)
@@ -275,9 +298,8 @@ func ExportManuscript(doc Document, sectionText map[string]string) (ManuscriptSo
 		}
 	}
 	if !validGenerationRuns(metadata.GenerationRuns) || metadata.GeneratedWithAI && len(metadata.GenerationRuns) == 0 {
-		return ManuscriptSource{}, errors.New("book source export requires complete AI generation provenance")
+		return errors.New("book source export requires complete AI generation provenance")
 	}
 	out.ProductionMetadata = &metadata
-	out.PlainText = full.String()
-	return out, nil
+	return nil
 }

@@ -52,6 +52,12 @@ func importWord(data []byte, reader bool, doc *importedDocument) error {
 	if err != nil {
 		return err
 	}
+	return readMargins(doc, order, refs, read)
+}
+
+type partReader func(name string, plain bool, ref func(xml.StartElement)) (string, error)
+
+func readMargins(doc *importedDocument, order []string, refs map[string]string, read partReader) error {
 	var headers, footers []string
 	for _, key := range order {
 		text, err := read(refs[key], true, nil)
@@ -72,160 +78,216 @@ func importWord(data []byte, reader bool, doc *importedDocument) error {
 	return nil
 }
 
+// A part keeps its own paragraph and run state. Only the outermost table
+// collects rows. Nested cell text belongs to the enclosing cell.
+type wordParser struct {
+	reader                   bool
+	links                    map[string]string
+	bullets                  map[string]bool
+	ref                      func(xml.StartElement)
+	body, cell               strings.Builder
+	row                      []string
+	depth                    int
+	out                      *strings.Builder
+	inText, inRun            bool
+	emphasis, target, prefix string
+	paragraphStart           int
+}
+
 func wordPart(f *zip.File, reader bool, links map[string]string, bullets map[string]bool, ref func(xml.StartElement)) (string, error) {
-	r, e := f.Open()
-	if e != nil {
-		return "", e
+	r, err := f.Open()
+	if err != nil {
+		return "", err
 	}
 	defer r.Close()
 	dec := xml.NewDecoder(io.LimitReader(r, maxUpload))
-	var body, cell strings.Builder
-	b := &body
-	var row []string
-	depth := 0
-	inText, inRun := false, false
-	var emphasis, target, prefix string
-	paragraphStart := 0
-	flushPrefix := func() { b.WriteString(prefix); prefix = "" }
+	p := wordParser{reader: reader, links: links, bullets: bullets, ref: ref}
+	p.out = &p.body
 	for {
-		tok, e := dec.Token()
-		if e == io.EOF {
-			break
+		token, err := dec.Token()
+		if err == io.EOF {
+			return strings.TrimSpace(p.body.String()), nil
 		}
-		if e != nil {
-			return "", fmt.Errorf("invalid DOCX document XML: %w", e)
+		if err != nil {
+			return "", fmt.Errorf("invalid DOCX document XML: %w", err)
 		}
-		switch t := tok.(type) {
+		switch t := token.(type) {
 		case xml.StartElement:
-			switch t.Name.Local {
-			case "p":
-				paragraphStart = b.Len()
-				prefix = ""
-			case "pPrChange", "rPrChange", "sectPrChange", "del", "moveFrom":
-				// Revision history can reference a previous section's contact
-				// details. Only review the current document.
-				if err := dec.Skip(); err != nil {
-					return "", err
-				}
-			case "headerReference", "footerReference":
-				if ref != nil {
-					ref(t)
-				}
-			case "tbl":
-				depth++
-			case "tc":
-				if depth == 1 {
-					cell.Reset()
-					b = &cell
-				}
-			case "hyperlink":
-				flushPrefix()
-				if !reader {
-					target = links[attribute(t, "id")]
-					if target != "" {
-						b.WriteString("[")
-					}
-				}
-			case "numId":
-				if bullets[attribute(t, "val")] {
-					prefix += "• "
-				}
-			case "pStyle":
-				for _, attr := range t.Attr {
-					if !reader && attr.Name.Local == "val" && attr.Value == "Heading1" {
-						prefix += "# "
-					}
-				}
-			case "pageBreakBefore":
-				if !reader && depth == 0 {
-					switch attribute(t, "val") {
-					case "0", "false", "off":
-					default:
-						b.WriteString(pageBreak + "\n")
-					}
-				}
-			case "r":
-				flushPrefix()
-				inRun = true
-				emphasis = ""
-			case "b", "i":
-				if !reader && inRun {
-					enabled := true
-					for _, attr := range t.Attr {
-						if attr.Name.Local == "val" && (attr.Value == "false" || attr.Value == "0" || attr.Value == "off") {
-							enabled = false
-						}
-					}
-					if enabled {
-						if t.Name.Local == "b" && len(emphasis) < 2 {
-							emphasis += "**"
-						}
-						if t.Name.Local == "i" && len(emphasis)%2 == 0 {
-							emphasis += "*"
-						}
-					}
-				}
-			case "tab":
-				b.WriteByte('\t')
-			case "br", "cr":
-				if t.Name.Local == "br" && attribute(t, "type") == "page" && depth == 0 {
-					if b.Len() > paragraphStart && !strings.HasSuffix(b.String(), "\n") {
-						b.WriteByte('\n')
-					}
-					if !reader {
-						b.WriteString(pageBreak + "\n")
-					}
-				} else {
-					b.WriteByte('\n')
-				}
-			case "t":
-				flushPrefix()
-				inText = true
-				b.WriteString(emphasis)
+			if err := p.start(dec, t); err != nil {
+				return "", err
 			}
 		case xml.EndElement:
-			switch t.Name.Local {
-			case "tbl":
-				depth--
-			case "tc":
-				if depth == 1 {
-					b = &body
-					row = append(row, strings.ReplaceAll(strings.TrimSpace(cell.String()), "\n", " "))
-				}
-			case "tr":
-				if depth == 1 && len(row) > 0 {
-					if reader || len(row) < 2 || len(row) > 16 {
-						body.WriteString(strings.Join(row, "\t") + "\n")
-					} else {
-						for i, v := range row {
-							row[i] = cellEncode.Replace(v)
-						}
-						body.WriteString("| " + strings.Join(row, " | ") + " |\n")
-					}
-					row = nil
-				}
-			case "hyperlink":
-				if target != "" {
-					b.WriteString("](" + target + ")")
-					target = ""
-				}
-			case "r":
-				inRun = false
-				emphasis = ""
-			case "t":
-				b.WriteString(emphasis)
-				inText = false
-			case "p":
-				flushPrefix()
-				if b.Len() == paragraphStart || !strings.HasSuffix(b.String(), "\n") {
-					b.WriteString("\n")
-				}
-			}
+			p.end(t.Name.Local)
 		case xml.CharData:
-			if inText {
-				b.Write([]byte(t))
+			if p.inText {
+				p.out.Write(t)
 			}
 		}
 	}
-	return strings.TrimSpace(body.String()), nil
+}
+
+func (p *wordParser) start(dec *xml.Decoder, t xml.StartElement) error {
+	switch t.Name.Local {
+	case "pPrChange", "rPrChange", "sectPrChange", "del", "moveFrom":
+		// Skip entire historical subtrees, including references to old contact details.
+		return dec.Skip()
+	case "headerReference", "footerReference":
+		if p.ref != nil {
+			p.ref(t)
+		}
+	case "tbl":
+		p.depth++
+	case "tc":
+		if p.depth == 1 {
+			p.cell.Reset()
+			p.out = &p.cell
+		}
+	case "pStyle":
+		p.heading(t)
+	case "p", "pageBreakBefore", "numId":
+		p.paragraph(t)
+	default:
+		p.inline(t)
+	}
+	return nil
+}
+
+func (p *wordParser) paragraph(t xml.StartElement) {
+	switch t.Name.Local {
+	case "p":
+		p.paragraphStart = p.out.Len()
+		p.prefix = ""
+	case "numId":
+		if p.bullets[attribute(t, "val")] {
+			p.prefix += "• "
+		}
+	case "pageBreakBefore":
+		if !p.reader && p.depth == 0 && wordEnabled(attribute(t, "val")) {
+			p.out.WriteString(pageBreak + "\n")
+		}
+	}
+}
+
+func wordEnabled(value string) bool {
+	return value != "0" && value != "false" && value != "off"
+}
+
+func (p *wordParser) flushPrefix() {
+	p.out.WriteString(p.prefix)
+	p.prefix = ""
+}
+
+func (p *wordParser) inline(t xml.StartElement) {
+	switch t.Name.Local {
+	case "hyperlink":
+		p.flushPrefix()
+		if !p.reader {
+			p.target = p.links[attribute(t, "id")]
+			if p.target != "" {
+				p.out.WriteByte('[')
+			}
+		}
+	case "r":
+		p.flushPrefix()
+		p.inRun = true
+		p.emphasis = ""
+	case "b", "i":
+		p.style(t)
+	case "tab":
+		p.out.WriteByte('\t')
+	case "br", "cr":
+		p.lineBreak(t)
+	case "t":
+		p.flushPrefix()
+		p.inText = true
+		p.out.WriteString(p.emphasis)
+	}
+}
+
+func (p *wordParser) style(t xml.StartElement) {
+	if p.reader || !p.inRun {
+		return
+	}
+	for _, a := range t.Attr {
+		if a.Name.Local == "val" && !wordEnabled(a.Value) {
+			return
+		}
+	}
+	if t.Name.Local == "b" && len(p.emphasis) < 2 {
+		p.emphasis += "**"
+	}
+	if t.Name.Local == "i" && len(p.emphasis)%2 == 0 {
+		p.emphasis += "*"
+	}
+}
+
+func (p *wordParser) lineBreak(t xml.StartElement) {
+	if t.Name.Local != "br" || attribute(t, "type") != "page" || p.depth != 0 {
+		p.out.WriteByte('\n')
+		return
+	}
+	if p.out.Len() > p.paragraphStart && !strings.HasSuffix(p.out.String(), "\n") {
+		p.out.WriteByte('\n')
+	}
+	if !p.reader {
+		p.out.WriteString(pageBreak + "\n")
+	}
+}
+
+func (p *wordParser) end(name string) {
+	switch name {
+	case "tbl", "tc", "tr":
+		p.endTable(name)
+	case "hyperlink":
+		if p.target != "" {
+			p.out.WriteString("](" + p.target + ")")
+			p.target = ""
+		}
+	case "r":
+		p.inRun = false
+		p.emphasis = ""
+	case "t":
+		p.out.WriteString(p.emphasis)
+		p.inText = false
+	case "p":
+		p.flushPrefix()
+		if p.out.Len() == p.paragraphStart || !strings.HasSuffix(p.out.String(), "\n") {
+			p.out.WriteByte('\n')
+		}
+	}
+}
+
+func (p *wordParser) endTable(name string) {
+	if name == "tbl" {
+		p.depth--
+		return
+	}
+	if p.depth != 1 {
+		return
+	}
+	if name == "tc" {
+		p.out = &p.body
+		p.row = append(p.row, strings.ReplaceAll(strings.TrimSpace(p.cell.String()), "\n", " "))
+		return
+	}
+	if len(p.row) == 0 {
+		return
+	}
+	if p.reader || len(p.row) < 2 || len(p.row) > 16 {
+		p.body.WriteString(strings.Join(p.row, "\t") + "\n")
+	} else {
+		for i, v := range p.row {
+			p.row[i] = cellEncode.Replace(v)
+		}
+		p.body.WriteString("| " + strings.Join(p.row, " | ") + " |\n")
+	}
+	p.row = nil
+}
+
+func (p *wordParser) heading(t xml.StartElement) {
+	for _, a := range t.Attr {
+		if !p.reader && a.Name.Local == "val" && a.Value == "Heading1" {
+			p.prefix += "# "
+		}
+	}
 }

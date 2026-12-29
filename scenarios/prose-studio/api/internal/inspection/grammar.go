@@ -29,18 +29,24 @@ func grammarFindings(ctx context.Context, text string) []Finding {
 			return unavailable
 		}
 	}
-	var result []struct {
-		File      string `json:"file"`
-		LintCount *int   `json:"lint_count"`
-		Lints     []struct {
-			Kind        string   `json:"kind"`
-			Line        int      `json:"line"`
-			Message     string   `json:"message"`
-			MatchedText string   `json:"matched_text"`
-			Suggestions []string `json:"suggestions"`
-		} `json:"lints"`
-	}
-	if json.Unmarshal(output, &result) != nil || len(result) != 1 || result[0].File != "<stdin>" || result[0].LintCount == nil || *result[0].LintCount != len(result[0].Lints) {
+	return parseGrammar(output, unavailable)
+}
+
+type grammarReport struct {
+	File      string `json:"file"`
+	LintCount *int   `json:"lint_count"`
+	Lints     []struct {
+		Kind        string   `json:"kind"`
+		Line        int      `json:"line"`
+		Message     string   `json:"message"`
+		MatchedText string   `json:"matched_text"`
+		Suggestions []string `json:"suggestions"`
+	} `json:"lints"`
+}
+
+func parseGrammar(output []byte, unavailable []Finding) []Finding {
+	var result []grammarReport
+	if json.Unmarshal(output, &result) != nil || len(result) != 1 || !result[0].valid() {
 		return unavailable
 	}
 	sort.SliceStable(result[0].Lints, func(i, j int) bool { return result[0].Lints[i].Line < result[0].Lints[j].Line })
@@ -65,4 +71,8 @@ func grammarFindings(ctx context.Context, text string) []Finding {
 		findings = append(findings, Finding{ID: fmt.Sprintf("grammar-%d", count), Label: "Review grammar or style", Detail: detail, Severity: "suggestion", Line: lint.Line, Evidence: lint.MatchedText})
 	}
 	return findings
+}
+
+func (r grammarReport) valid() bool {
+	return r.File == "<stdin>" && r.LintCount != nil && *r.LintCount == len(r.Lints)
 }

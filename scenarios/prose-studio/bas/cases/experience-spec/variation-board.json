@@ -1,16 +1,23 @@
 {
   "metadata": {
     "name": "experience-variation-board-spec-smoke",
-    "description": "Observer smoke for the measured candidate variation board.",
-    "requirement": "OT-P0-012",
-    "version": "1",
-    "labels": { "reset": "none", "spec_entry_id": "variation-board", "surface": "experience-variation-board" },
+    "description": "Check Variation Board at /variation without editing records.",
+    "requirement": "PS-P0-029",
+    "version": "2",
+    "labels": {
+      "reset": "none",
+      "spec_entry_id": "variation-board",
+      "surface": "experience-variation-board"
+    },
     "execution_mode": "observer"
   },
-  "settings": { "viewport_width": 1280, "viewport_height": 800 },
+  "settings": {
+    "viewport_width": 1280,
+    "viewport_height": 800
+  },
   "nodes": [
     {
-      "id": "navigate-variation",
+      "id": "open-variation-board-1",
       "action": {
         "type": "ACTION_TYPE_NAVIGATE",
         "navigate": {
@@ -20,15 +27,23 @@
           "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE",
           "timeout_ms": 30000
         },
-        "metadata": { "label": "Open Variation Board" }
+        "metadata": {
+          "label": "Open /variation"
+        }
       }
     },
     {
-      "id": "wait-variation-page",
+      "id": "wait-variation-board-1-1",
       "action": {
         "type": "ACTION_TYPE_WAIT",
-        "wait": { "selector": "@selector/pages.variation", "state": "WAIT_STATE_VISIBLE", "timeout_ms": 15000 },
-        "metadata": { "label": "Variation Board visible" }
+        "wait": {
+          "selector": "@selector/pages.variation",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "See pages.variation"
+        }
       }
     }
   ]

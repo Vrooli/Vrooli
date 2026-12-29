@@ -37,10 +37,7 @@ func (s *Service) Conformance(ctx context.Context, styleKey, text string) (map[s
 	verdicts := map[string]map[string]any{}
 	for key, target := range style.Targets {
 		actual, known := targetValue(metrics, key)
-		direction := "at_least"
-		if style.TargetDirections != nil && style.TargetDirections[key] != "" {
-			direction = style.TargetDirections[key]
-		}
+		direction := style.targetDirection(key)
 		met := known && ((direction == "at_most" && actual <= target) || (direction != "at_most" && actual >= target))
 		if !met {
 			missed[key] = target
@@ -49,6 +46,13 @@ func (s *Service) Conformance(ctx context.Context, styleKey, text string) (map[s
 	}
 	antiSpans := textmetrics.LexiconSpans(text, style.AntiPatterns)
 	return map[string]any{"style": style.Key, "version": style.Version, "targets_met": len(missed) == 0 && len(antiSpans) == 0, "missed": missed, "verdicts": verdicts, "anti_pattern_spans": antiSpans, "preferred_lexicon_spans": metrics.LexiconFlags}, nil
+}
+
+func (style Style) targetDirection(key string) string {
+	if direction := style.TargetDirections[key]; direction != "" {
+		return direction
+	}
+	return "at_least"
 }
 
 func targetValue(metrics textmetrics.Metrics, key string) (float64, bool) {

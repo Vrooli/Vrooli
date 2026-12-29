@@ -13,6 +13,7 @@ import (
 	"log"
 	"net/http"
 
+	"prose-studio/internal/access"
 	"prose-studio/internal/middleware"
 	"prose-studio/internal/module"
 
@@ -61,6 +62,7 @@ func New(d Deps, modules ...module.Module) *Server {
 	}
 	s := &Server{deps: d, router: mux.NewRouter()}
 	s.router.Use(middleware.NewSecurityHeadersMiddleware())
+	s.router.Use(access.Workspace)
 	s.router.Use(middleware.NewLoggingMiddleware(d.Clock, d.Logger))
 	for _, m := range modules {
 		m.Mount(s.router)
