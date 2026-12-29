@@ -297,6 +297,7 @@ func parseCostWindow(raw string, defaultWindow time.Duration) (time.Duration, er
 func Register(manifest []byte, apiClient *cliutil.APIClient) (cliapp.SubcommandGroup, error) {
 	group, err := cliapp.LoadFromManifestPrimitives(manifest, "runs", map[string]cliapp.PrimitiveHandler{
 		"RunsService.ListRuns":         cliapp.ProtoList(listRunsCall(apiClient), listRunsReport),
+		"RunsService.ListDeletedRuns":  cliapp.ProtoList(listDeletedRunsCall(apiClient), listDeletedRunsReport),
 		"RunsService.GetRun":           cliapp.ProtoList(getRunCall(apiClient), getRunReport),
 		"RunsService.ListRunArtifacts": cliapp.ProtoList(listRunArtifactsCall(apiClient), listRunArtifactsReport),
 		"RunsService.GetRunArtifact":   cliapp.ProtoList(getRunArtifactCall(apiClient), getRunArtifactReport),
@@ -487,6 +488,41 @@ func listRunsReport(ctx cliapp.OperationContext, msg *runspb.ListRunsResponse) c
 	summary := []string{fmt.Sprintf("%d run(s) recorded.", len(results))}
 	summary = append(summary, pageSummary...)
 	return cliapp.ListReport{Summary: summary, ResultsHeading: "Runs", Results: results}
+}
+
+func listDeletedRunsCall(apiClient *cliutil.APIClient) func(cliapp.OperationContext) (*runspb.ListDeletedRunsResponse, error) {
+	return func(ctx cliapp.OperationContext) (*runspb.ListDeletedRunsResponse, error) {
+		size, err := intFlag(ctx, "page-size")
+		if err != nil || size < 1 || size > 1000 {
+			return nil, fmt.Errorf("--page-size must be between 1 and 1000")
+		}
+		cl, err := client(apiClient)
+		if err != nil {
+			return nil, err
+		}
+		response, err := cl.ListDeletedRuns(context.Background(), connect.NewRequest(&runspb.ListDeletedRunsRequest{
+			Target: strings.TrimSpace(ctx.Flag("scenario")), PageSize: int32(size), Statuses: splitCSV(ctx.Flag("statuses")),
+			Cursor: strings.TrimSpace(ctx.Flag("cursor")), SnapshotFingerprint: strings.TrimSpace(ctx.Flag("snapshot-fingerprint")),
+		}))
+		if err != nil {
+			return nil, &exitErr{code: exitNotComparable, err: err}
+		}
+		return response.Msg, nil
+	}
+}
+
+func listDeletedRunsReport(_ cliapp.OperationContext, msg *runspb.ListDeletedRunsResponse) cliapp.ListReport {
+	page := cliapp.ListReport{ResultsHeading: "Deleted runs"}
+	for _, row := range msg.GetDeletedRuns() {
+		page.Results = append(page.Results, fmt.Sprintf("%s  %s  %s  %s", row.GetRunId(), row.GetStatus(), row.GetReason(), row.GetDeletedAt()))
+	}
+	if len(page.Results) == 0 {
+		page.Summary = []string{"No deleted runs recorded."}
+	}
+	if msg.GetNextCursor() != "" {
+		page.Summary = append(page.Summary, fmt.Sprintf("Continue with --cursor %s --snapshot-fingerprint %s", msg.GetNextCursor(), msg.GetSnapshotFingerprint()))
+	}
+	return page
 }
 
 func getRunCall(apiClient *cliutil.APIClient) func(cliapp.OperationContext) (*runspb.GetRunResponse, error) {

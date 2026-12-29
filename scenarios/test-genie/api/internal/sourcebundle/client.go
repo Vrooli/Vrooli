@@ -16,15 +16,11 @@ import (
 	"strings"
 
 	"github.com/vrooli/api-core/discovery"
-	"github.com/vrooli/api-core/servicetoken"
 	"github.com/vrooli/binaryfetch"
-	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
+	"test-genie/internal/readerauth"
 )
 
-const (
-	maxBundleBytes  = int64(8 << 30)
-	readerPrincipal = "test-genie-s2c-source-reader"
-)
+const maxBundleBytes = int64(8 << 30)
 
 type SourceIdentity struct {
 	ReleaseDigest         string
@@ -47,24 +43,7 @@ func NewDefaultClient() *Client {
 		ResolveBaseURL: func(ctx context.Context) (string, error) {
 			return discovery.ResolveScenarioURLDefault(ctx, "scenario-to-cloud")
 		},
-		Authorization: func(ctx context.Context) (string, error) {
-			authority, err := credentialauthority.Default()
-			if err != nil {
-				return "", err
-			}
-			identity, err := credentialauthority.ParseIdentity("scenario-authenticator/service-principal/" + readerPrincipal + "/scenario-to-cloud")
-			if err != nil {
-				return "", err
-			}
-			tokens := servicetoken.New(servicetoken.Config{
-				Name:       "test-genie S2C source bundle reader",
-				Expect:     servicetoken.ExpectIdentity(readerPrincipal, "scenario-to-cloud", "scenario-to-cloud:read"),
-				Credential: func(context.Context) (string, error) { return authority.Require(identity, "credential") },
-			}, servicetoken.WithExchanger(servicetoken.AuthenticatorExchanger(http.DefaultClient, func(ctx context.Context) (string, error) {
-				return discovery.ResolveScenarioURLDefault(ctx, "scenario-authenticator")
-			})))
-			return tokens.Authorization(ctx)
-		},
+		Authorization: readerauth.Source.Authorization(),
 	}
 }
 

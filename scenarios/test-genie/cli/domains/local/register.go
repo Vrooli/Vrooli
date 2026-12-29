@@ -10,6 +10,7 @@ import (
 	"test-genie/cli/registry"
 	"test-genie/cli/requirements"
 	"test-genie/cli/runlocal"
+	"test-genie/internal/packageinspection"
 
 	"github.com/vrooli/cli-core/cliapp"
 )
@@ -19,6 +20,12 @@ func Register(runtime deps.Runtime) cliapp.CommandGroup {
 	return cliapp.CommandGroup{
 		Title: "Local",
 		Commands: []cliapp.Command{
+			{
+				Name:        "inspect-package",
+				NeedsAPI:    false,
+				Description: "Inspect a pinned Windows package in the Test Genie producer sandbox",
+				Run:         packageinspection.Run,
+			},
 			{
 				Name:        "evidence-cutover",
 				NeedsAPI:    false,

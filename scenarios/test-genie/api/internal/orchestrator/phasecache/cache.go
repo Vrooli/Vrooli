@@ -141,7 +141,9 @@ func Cacheable(status string) bool {
 // Code Facts inventory, so a provider restart or discovery repair can change
 // them without changing the target tree or the unit-health binary. Reusing a
 // missing-role result would therefore turn a transient discovery observation
-// into a durable phase failure.
+// into a durable phase failure. Quality Health also consults Unit Health
+// for its live typecheck plan. An unreachable planner and a missing script
+// share one finding code, so the next run must check coverage again.
 func Reusable(result phases.ExecutionResult) bool {
 	if !Cacheable(result.Status) || assessment.HasIncompleteExperienceEvidence(result.Assessment) {
 		return false
@@ -163,7 +165,7 @@ func Reusable(result phases.ExecutionResult) bool {
 		switch code {
 		case "TEST_DEPENDENCY_MISSING", "DEPENDENCY_MISSING", "PROVIDER_UNAVAILABLE",
 			"TEST_SURFACE_ABSENT", "UNIT_REQUIRED_ROLE_MISSING", "UNIT_SURFACE_UNGOVERNED",
-			"TEST_FLAKE_SUSPECTED":
+			"TYPECHECK_PLANNER_COVERAGE", "TEST_FLAKE_SUSPECTED":
 			return false
 		}
 	}

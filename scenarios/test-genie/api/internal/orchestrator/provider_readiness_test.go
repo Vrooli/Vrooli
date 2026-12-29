@@ -203,6 +203,47 @@ func TestCheckProviderReadinessWaitsForProviderOwnerWithoutSpendingProbeBudget(t
 	}
 }
 
+func TestProviderContentionIdentifiesRunningSuiteAndRecovers(t *testing.T) {
+	probes := 0
+	manager := &providerreadiness.Manager{
+		OwnershipWaitTimeout: 20 * time.Millisecond,
+		Probe: func(context.Context, providerreadiness.Input) (providerreadiness.ProbeResult, error) {
+			probes++
+			return providerreadiness.ProbeResult{Reachable: true, ContractValid: true, IdentityMatch: true}, nil
+		},
+	}
+	o := &SuiteOrchestrator{readiness: manager}
+	policy := phasepolicy.RequiredProviderPolicy()
+	policy.ProviderLifecycle = phasepolicy.ProviderLifecycleCheckOnly
+	def := providerDef(phases.Name("code-facts"), "code-facts", policy)
+	prepare := func(target, id string) providerReadinessPlan {
+		return o.checkProviderReadiness(t.Context(), workspacepkg.Environment{ScenarioName: target, RunID: id}, []phases.Definition{def}, io.Discard, nil)
+	}
+	owner := prepare("go-code-graph", "owner-1")
+	defer owner.releaseProviders()
+	waiting := prepare("prose-studio", "waiting-2")
+	defer waiting.releaseProviders()
+	outcome := waiting.Blocked[def.Name.Key()]
+	if !errors.Is(outcome.Err, context.DeadlineExceeded) || probes != 1 {
+		t.Fatalf("expected a lease timeout before the second probe, probes=%d outcome=%+v", probes, outcome)
+	}
+	if got := outcome.ErrorString(); !strings.Contains(got, "owner-1") || !strings.Contains(got, "go-code-graph") || strings.Contains(got, "waiting-2") {
+		t.Fatalf("missing or incorrect owner in %q", got)
+	}
+	if class := providerreadiness.FailureClass(outcome); class != phases.FailureClassTimeout {
+		t.Fatalf("contention classification = %q", class)
+	}
+	if advice := providerreadiness.Remediation(outcome); !strings.Contains(advice, "retry") || strings.Contains(advice, "scenario start") {
+		t.Fatalf("contention guidance = %q", advice)
+	}
+	owner.releaseProviders()
+	retry := prepare("prose-studio", "retry-3")
+	defer retry.releaseProviders()
+	if len(retry.Active) != 1 || probes != 2 {
+		t.Fatalf("retry did not probe and acquire the released provider: %+v", retry)
+	}
+}
+
 func TestCheckProviderReadinessBoundsAStalledProviderOwner(t *testing.T) {
 	manager := &providerreadiness.Manager{OwnershipWaitTimeout: 20 * time.Millisecond}
 	release := mustAcquireProvider(t, manager, "unit-health")

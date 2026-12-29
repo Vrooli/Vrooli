@@ -118,7 +118,35 @@ callers may provide statuses to narrow a page set. Legacy tombstones without a
 recorded reason or status report `unknown`. This history is lifecycle evidence
 and does not imply that a run was resolved.
 
-The opaque byte route is:
+To check a missing qualification run, use
+`test-genie runs deleted --scenario <scenario> --page-size 100`.
+Continue with the returned `--cursor` and `--snapshot-fingerprint` and keep
+the same optional `--statuses` filter. A deletion entry identifies the
+missing evidence. The owner must qualify that package again before a new
+release decision.
+
+### Windows package qualification
+
+Deployment Manager starts the candidate's declared `journey-qualification`
+producer through `CreateEvidenceProduction`. For a Windows NSIS target the
+declaration in `.vrooli/test-genie.json` runs the local Test Genie command
+`inspect-package` inside the private producer sandbox. Each
+`--service id=type` selects a required service. The last pair must be
+`--output {output_dir}`. The working directory is the scenario root.
+The producer requires the Test Genie CLI and 7-Zip on the service owner's
+path. It uses the verified source descriptor and the exact read-only
+installer delivered by Scenario to Desktop.
+
+The successful run retains one `desktop-package.json` report. The
+`windows.nsis.contents` claim covers the installer checksum and embedded
+certificate table, every payload file, the declared bundle, the x64
+application and runtime, and required service resources. The owner reopens
+the retained catalog on each terminal read. A missing or replaced report
+blocks successful replay. Windows signature trust, installation under each
+selected scope, the offline user journey, updates and recovery require
+separate native evidence.
+
+### Artifact bytes
 
 ```text
 GET /scenarios/{scenario}/runs/{runId}/artifacts/{artifactId}

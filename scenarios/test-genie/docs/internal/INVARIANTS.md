@@ -24,6 +24,11 @@
 - `evidence-manifest.json` is the versioned digest-checked index for a run's
   detailed evidence. Summaries and transports may carry references, never a
   second detailed payload.
+  The index keeps capability levels, blocking codes and next actions. Per-capability
+  finding details stay in `findings.json`. Writers enforce the 2 MiB index limit
+  before publication. Readers can recover legacy v1 indexes up to 16 MiB when
+  removing embedded capability findings yields an index within 2 MiB. Recovery
+  leaves the original evidence unchanged.
 - Every newly terminal validation receipt has at least one typed evidence
   locator. When no child or external evidence reference exists, the receipt
   carries `test-genie-validation-receipt` pointing to its canonical

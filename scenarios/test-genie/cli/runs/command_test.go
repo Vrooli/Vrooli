@@ -256,3 +256,43 @@ func TestRunsFreshnessPositionalScenario(t *testing.T) {
 		t.Fatalf("positional scenario must work, got %v", err)
 	}
 }
+
+type deletedEvidenceClient struct {
+	runs_v1connect.RunsServiceClient
+	seen *runspb.ListDeletedRunsRequest
+}
+
+func (c *deletedEvidenceClient) ListDeletedRuns(_ context.Context, req *connect.Request[runspb.ListDeletedRunsRequest]) (*connect.Response[runspb.ListDeletedRunsResponse], error) {
+	c.seen = req.Msg
+	return connect.NewResponse(&runspb.ListDeletedRunsResponse{DeletedRuns: []*runspb.DeletedRunInfo{{RunId: "run-7", Reason: "retention_policy", Status: "failed", DeletedAt: "2026-12-29T10:00:00Z"}}, NextCursor: "run-7", SnapshotFingerprint: "epoch"}), nil
+}
+
+func TestDeletedRunEvidenceUsesSeparateBoundedHistory(t *testing.T) {
+	cl := &deletedEvidenceClient{}
+	withFakeClient(t, cl)
+	var stdout, stderr bytes.Buffer
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "scenario"}, {Name: "page-size"}, {Name: "statuses"}, {Name: "cursor"}, {Name: "snapshot-fingerprint"}}}
+	for _, size := range []string{"0", "1001", "2"} {
+		ctx, err := cliapp.NewTestRunContextFromArgs(schema, []string{"--scenario", "demo", "--page-size", size, "--statuses", "failed,unknown", "--cursor", "run-8", "--snapshot-fingerprint", "epoch"}, nil, &stdout, &stderr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := listDeletedRunsCall(nil)(ctx)
+		if size != "2" {
+			if err == nil || cl.seen != nil {
+				t.Fatalf("unbounded history requested %s", size)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cl.seen.Target != "demo" || cl.seen.PageSize != 2 || strings.Join(cl.seen.Statuses, ",") != "failed,unknown" || cl.seen.Cursor != "run-8" || cl.seen.SnapshotFingerprint != "epoch" {
+			t.Fatal(cl.seen)
+		}
+		report := listDeletedRunsReport(ctx, got)
+		if len(report.Results) != 1 || !strings.Contains(report.Results[0], "retention_policy") || !strings.Contains(strings.Join(report.Summary, " "), "--cursor run-7 --snapshot-fingerprint epoch") {
+			t.Fatal(report)
+		}
+	}
+}

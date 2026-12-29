@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	scenariovalidationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
 	validationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/validation"
@@ -18,6 +19,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	"test-genie/internal/execution"
+	"test-genie/internal/packageinspection"
 	sharedruns "test-genie/internal/shared/runs"
 )
 
@@ -290,6 +292,16 @@ func (s *Service) CreateEvidenceProduction(ctx context.Context, req *connect.Req
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
+	if b := request.GetS2DCandidateArtifact(); b.GetPlatform() == "windows" {
+		if pinned.GetProducer() != packageinspection.Producer || pinned.GetMutatesLifecycle() || packageinspection.CheckDeclaration(pinned.GetArgv()) != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("Windows qualification requires the declared read-only Test Genie package inspector"))
+		}
+	}
+	if b := request.GetS2DCandidateArtifact(); b != nil && (request.GetProducer() == "journey-qualification" || request.GetProducer() == "cloud-journey-qualification") {
+		if pinned.GetProvider() != request.GetCandidateScenario() || pinned.GetProducer() != request.GetProducer() || (b.GetFormat() == "tar.gz") != (request.GetProducer() == "cloud-journey-qualification") {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("qualification requires the candidate's declared producer for the selected package format"))
+		}
+	}
 	if request.GetCloudTargetVerification() != nil && (pinned.GetProvider() != request.GetCandidateScenario() || pinned.GetProducer() != "target-journey-verification") {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("cloud target verification requires the candidate scenario's pinned target-journey-verification producer"))
 	}
@@ -304,8 +316,15 @@ func (s *Service) CreateEvidenceProduction(ctx context.Context, req *connect.Req
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("resolve provider source identity: %w", err))
 	}
 	pinned.SourceIdentity = sourceIdentity.GetIdentity()
+	// Admission expands a commit-only assertion to a full content identity.
+	// Preserve the exact caller assertion for retries after a lost response.
+	assertion, err := expectedCandidateDigest(request.GetExpectedCandidateIdentity())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	intent := &validationv1.ValidationIntent{
-		SchemaVersion: ReceiptSchemaVersion, IdempotencyKey: request.GetIdempotencyKey(), CallerScenario: request.GetCallerScenario(), CallerExecutionId: request.GetCallerExecutionId(), PlanId: request.GetPlanId(),
+		CallerAttributes: map[string]string{candidateAssertionKey: assertion},
+		SchemaVersion:    ReceiptSchemaVersion, IdempotencyKey: request.GetIdempotencyKey(), CallerScenario: request.GetCallerScenario(), CallerExecutionId: request.GetCallerExecutionId(), PlanId: request.GetPlanId(),
 		CandidateEvidence:       cloneCandidateEvidence(request.GetCandidateEvidence()),
 		ReleaseQualification:    cloneReleaseQualificationBinding(request.GetReleaseQualification()),
 		S2DCandidateArtifact:    cloneS2DCandidateArtifactBinding(request.GetS2DCandidateArtifact()),
@@ -332,53 +351,7 @@ func (s *Service) CreateEvidenceProduction(ctx context.Context, req *connect.Req
 }
 
 func validateS2DCandidateArtifactBinding(binding *validationv1.S2DCandidateArtifactBinding, release *validationv1.ReleaseQualificationIdentity) error {
-	if binding == nil || release == nil || binding.GetQualification() == nil {
-		return errors.New("S2D candidate artifact, qualification, and release identity are required")
-	}
-	for name, value := range map[string]string{"object_id": binding.GetObjectId(), "target_artifact_digest": binding.GetTargetArtifactDigest(), "source_release_digest": binding.GetSourceReleaseDigest(), "target": binding.GetTarget(), "platform": binding.GetPlatform()} {
-		if strings.TrimSpace(value) == "" || value != strings.TrimSpace(value) {
-			return fmt.Errorf("S2D candidate artifact %s is required", name)
-		}
-		if name == "object_id" && strings.ContainsAny(value, "/\\?#") {
-			return errors.New("S2D object_id must be opaque and path-free")
-		}
-	}
-	digest := binding.GetTargetArtifactDigest()
-	if !validSHA256Digest(digest) {
-		return errors.New("S2D target artifact digest must be sha256:<64 lowercase hex characters>")
-	}
-	sourceDigest := binding.GetSourceReleaseDigest()
-	if len(sourceDigest) != 64 {
-		return errors.New("S2C source_release_digest must be 64 lowercase hexadecimal characters")
-	}
-	for _, c := range sourceDigest {
-		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
-			return errors.New("S2C source_release_digest must be 64 lowercase hexadecimal characters")
-		}
-	}
-	q := binding.GetQualification()
-	for name, value := range map[string]string{"scenario": q.GetScenario(), "profile_id": q.GetProfileId(), "candidate_commit": q.GetCandidateCommit(), "artifact_manifest_digest": q.GetArtifactManifestDigest(), "target": q.GetTarget(), "channel": q.GetChannel(), "candidate_id": q.GetCandidateId(), "destination_revision_id": q.GetDestinationRevisionId()} {
-		if strings.TrimSpace(value) == "" || value != strings.TrimSpace(value) {
-			return fmt.Errorf("S2D qualification %s is required", name)
-		}
-	}
-	if q.GetPolicyVersion() <= 0 || q.GetAuthorizationEpoch() == 0 || binding.GetTarget() != q.GetTarget() {
-		return errors.New("S2D candidate artifact target/platform and qualification identity are incomplete")
-	}
-	targetAdmitted := false
-	for _, target := range release.GetTargets() {
-		if target == binding.GetTarget() {
-			targetAdmitted = true
-			break
-		}
-	}
-	if !targetAdmitted {
-		return errors.New("S2D candidate artifact target is outside the admitted release targets")
-	}
-	if q.GetScenario() != release.GetScenario() || q.GetProfileId() != release.GetProfileId() || q.GetCandidateCommit() != release.GetCandidateCommit() || q.GetChannel() != release.GetChannel() || q.GetPolicyVersion() != release.GetPolicyVersion() || q.GetCandidateId() != release.GetCandidateId() || q.GetDestinationRevisionId() != release.GetDestinationRevisionId() || q.GetAuthorizationEpoch() != release.GetAuthorizationEpoch() {
-		return errors.New("S2D qualification identity differs from the admitted release qualification")
-	}
-	return nil
+	return deliveryramp.ValidateQualificationArtifact(binding, release)
 }
 
 func validSHA256Digest(value string) bool {
@@ -410,6 +383,19 @@ func (s *Service) reportTerminalQualification(ctx context.Context, receipt *vali
 	}
 	if intent == nil || intent.GetS2DCandidateArtifact() == nil || intent.GetPinnedEvidenceProducer().GetProducer() != "journey-qualification" {
 		return nil
+	}
+	if receipt.GetState() == validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED {
+		// Replaying a receipt cannot revive expired, removed or replaced
+		// evidence. Resolve the current catalog again through its owner.
+		owner, ok := s.producer.(interface {
+			verifyQualificationOutput(*validationv1.ValidationReceipt, *validationv1.ValidationIntent) error
+		})
+		if !ok {
+			return errors.New("the retained qualification owner is unavailable")
+		}
+		if err := owner.verifyQualificationOutput(receipt, intent); err != nil {
+			return err
+		}
 	}
 	if s.qualificationReadiness == nil {
 		return errors.New("terminal journey qualification readiness reporter is unavailable")

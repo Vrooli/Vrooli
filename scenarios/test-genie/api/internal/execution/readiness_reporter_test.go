@@ -3,7 +3,9 @@ package execution
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	readinessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/readiness"
 	scenariovalidationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
@@ -79,7 +82,7 @@ func (c *recordingReadinessClient) ReportEvidence(_ context.Context, req *connec
 	if c.err != nil {
 		return nil, c.err
 	}
-	return connect.NewResponse(&readinessv1.ReportEvidenceResponse{Accepted: !c.rejected}), nil
+	return connect.NewResponse(&readinessv1.ReportEvidenceResponse{Accepted: !c.rejected, CriterionId: req.Msg.CriterionId, ProducerBinding: req.Msg.ProducerBinding, IdentityKey: "review"}), nil
 }
 
 func TestReadinessReporterReportsOnlyTerminalLPBSEvidenceProduction(t *testing.T) {
@@ -89,11 +92,12 @@ func TestReadinessReporterReportsOnlyTerminalLPBSEvidenceProduction(t *testing.T
 	intent := &validationv1.ValidationIntent{Purpose: validationv1.ValidationPurpose_VALIDATION_PURPOSE_EVIDENCE_PRODUCTION, Targets: []*commonv1.ValidationTarget{{Kind: commonv1.ValidationTargetKind_VALIDATION_TARGET_KIND_SCENARIO, Id: lpbsScenario}}, ExpectedIdentity: &validationv1.SourceIdentity{Commit: qualification.GetCandidateCommit()}, ReleaseQualification: proto.Clone(qualification).(*validationv1.ReleaseQualificationIdentity), PinnedEvidenceProducer: &validationv1.PinnedEvidenceProducer{Provider: "owner", Producer: "journey"}}
 	terminalAt := time.Unix(300, 0).UTC()
 	receipt := &validationv1.ValidationReceipt{ReceiptId: "validation-123", State: validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED, TerminalAt: timestamppb.New(terminalAt), ReleaseQualification: qualification, AdmittedIdentity: &validationv1.SourceIdentity{Identity: "ci:v1:lpbs"}, Children: []*validationv1.ChildOperation{{ChildId: "scenario:owner:evidence:journey", Owner: "test-genie", OperationId: "run-456", State: validationv1.ChildOperationState_CHILD_OPERATION_STATE_SUCCEEDED}}, ProducedEvidenceSet: &scenariovalidationv1.RetainedEvidenceSet{ProducerReceiptId: "validation-123", Producer: "journey", Target: lpbsScenario, RunId: "run-456", CandidateIdentity: "ci:v1:lpbs", CatalogDigest: "sha256:catalog"}}
+	bindTestPackage(intent, receipt)
 	if err := reporter.ReportEvidenceProduction(context.Background(), receipt, intent); err != nil {
 		t.Fatalf("ReportEvidenceProduction() error = %v", err)
 	}
 	got := client.request
-	if got == nil || got.GetCriterionId() != lpbsJourneyCriterion || got.GetProducerBinding() != lpbsJourneyBinding || got.GetStatus() != "passed" {
+	if got == nil || got.GetCriterionId() != "desktop-package-qualified" || got.GetProducerBinding() != "test-genie.desktop.package-qualification" || got.GetStatus() != "passed" {
 		t.Fatalf("reported LPBS observation = %#v", got)
 	}
 	if got.GetScenario() != lpbsScenario || got.GetCandidateId() != "candidate-1" || got.GetDestinationRevisionId() != "destination-1" || got.GetAuthorizationEpoch() != 8 || got.GetCandidateCommit() != "commit-1" || got.GetArtifactDigest() != "sha256:artifact" {
@@ -117,6 +121,7 @@ func TestReadinessReporterReportsFailedLPBSEvidenceProductionAndFailsClosed(t *t
 	qualification := &validationv1.ReleaseQualificationIdentity{Scenario: lpbsScenario, ProfileId: "profile-1", CandidateCommit: "commit-1", ArtifactDigest: "sha256:artifact", Targets: []string{"linux-x64"}, Channel: "stable", PolicyVersion: 3, CandidateId: "candidate-1", DestinationRevisionId: "destination-1", AuthorizationEpoch: 8}
 	intent := &validationv1.ValidationIntent{Purpose: validationv1.ValidationPurpose_VALIDATION_PURPOSE_EVIDENCE_PRODUCTION, Targets: []*commonv1.ValidationTarget{{Kind: commonv1.ValidationTargetKind_VALIDATION_TARGET_KIND_SCENARIO, Id: lpbsScenario}}, ExpectedIdentity: &validationv1.SourceIdentity{Commit: qualification.GetCandidateCommit()}, ReleaseQualification: proto.Clone(qualification).(*validationv1.ReleaseQualificationIdentity), PinnedEvidenceProducer: &validationv1.PinnedEvidenceProducer{Provider: "owner", Producer: "journey"}}
 	receipt := &validationv1.ValidationReceipt{ReceiptId: "validation-failed", State: validationv1.ReceiptState_RECEIPT_STATE_FAILED, TerminalAt: timestamppb.New(time.Unix(301, 0).UTC()), ReleaseQualification: qualification, Children: []*validationv1.ChildOperation{{ChildId: "scenario:owner:evidence:journey", Owner: "test-genie", OperationId: "run-failed", State: validationv1.ChildOperationState_CHILD_OPERATION_STATE_FAILED}}}
+	bindTestPackage(intent, receipt)
 	if err := reporter.ReportEvidenceProduction(context.Background(), receipt, intent); err != nil || client.request.GetStatus() != "failed" {
 		t.Fatalf("failed terminal evidence report = %#v err=%v", client.request, err)
 	}
@@ -258,5 +263,121 @@ func TestDeploymentManagerReadinessReporterRequiresOwnerAcceptance(t *testing.T)
 	err := reporter.Report(context.Background(), request, &orchestrator.SuiteExecutionResult{RunID: "run-rejected", Verdict: orchestrator.SuiteVerdictPass})
 	if err == nil || !strings.Contains(err.Error(), "did not accept suite-state-known evidence") {
 		t.Fatalf("Report() error = %v, want owner rejection", err)
+	}
+}
+
+func TestWebConsoleDownloadQualification(t *testing.T) {
+	client := &recordingReadinessClient{}
+	reporter := &DeploymentManagerReadinessReporter{client: client}
+	const app = "web-console"
+	q := &validationv1.ReleaseQualificationIdentity{Scenario: app, ProfileId: "desktop", CandidateCommit: "revision", ArtifactDigest: "manifest", Targets: []string{"linux-x64"}, Channel: "stable", PolicyVersion: 5, CandidateId: "candidate", DestinationRevisionId: "destination", AuthorizationEpoch: 1}
+	artifact := &validationv1.S2DCandidateArtifactBinding{ObjectId: "custody"}
+	intent := &validationv1.ValidationIntent{
+		Purpose: validationv1.ValidationPurpose_VALIDATION_PURPOSE_EVIDENCE_PRODUCTION, Targets: []*commonv1.ValidationTarget{{Id: app}}, ExpectedIdentity: &validationv1.SourceIdentity{Commit: q.CandidateCommit}, ReleaseQualification: q, S2DCandidateArtifact: artifact,
+		PinnedEvidenceProducer: &validationv1.PinnedEvidenceProducer{Provider: app, Producer: "journey-qualification"},
+	}
+	receipt := &validationv1.ValidationReceipt{ReceiptId: "receipt", State: validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED, TerminalAt: timestamppb.Now(), ReleaseQualification: q, S2DCandidateArtifact: artifact, AdmittedIdentity: &validationv1.SourceIdentity{Identity: "source"},
+		Children:            []*validationv1.ChildOperation{{Owner: "test-genie", ChildId: "scenario:web-console:evidence:journey-qualification", OperationId: "run", State: validationv1.ChildOperationState_CHILD_OPERATION_STATE_SUCCEEDED}},
+		ProducedEvidenceSet: &scenariovalidationv1.RetainedEvidenceSet{ProducerReceiptId: "receipt", Producer: "journey-qualification", Target: app, RunId: "run", CandidateIdentity: "source"}}
+	bindTestPackage(intent, receipt)
+	if err := reporter.ReportEvidenceProduction(t.Context(), receipt, intent); err != nil {
+		t.Fatal(err)
+	}
+	if client.request.GetCriterionId() != "desktop-package-qualified" || client.request.GetProducerBinding() != "test-genie.desktop.package-qualification" || client.request.GetStatus() != "passed" {
+		t.Fatal(client.request)
+	}
+	receipt.S2DCandidateArtifact = &validationv1.S2DCandidateArtifactBinding{ObjectId: "wrong"}
+	if err := reporter.ReportEvidenceProduction(t.Context(), receipt, intent); err == nil {
+		t.Fatal("accepted evidence for other custody object")
+	}
+	receipt.S2DCandidateArtifact = artifact
+	intent.PinnedEvidenceProducer.Producer = "cloud-journey-qualification"
+	if err := reporter.ReportEvidenceProduction(t.Context(), receipt, intent); err == nil {
+		t.Fatal("accepted legacy cloud evidence")
+	}
+}
+
+func bindTestPackage(intent *validationv1.ValidationIntent, receipt *validationv1.ValidationReceipt) {
+	q := receipt.ReleaseQualification
+	provider := q.Scenario
+	intent.PinnedEvidenceProducer = &validationv1.PinnedEvidenceProducer{Provider: provider, Producer: "journey-qualification"}
+	pkg := &validationv1.S2DCandidateArtifactBinding{
+		ObjectId: "custody", Platform: "linux", Architecture: "x64", Format: "appimage", SizeBytes: 1024, SignerRef: "gpg:" + strings.Repeat("A", 40), SignatureDigest: "sha512:" + strings.Repeat("c", 128),
+		Target: q.Targets[0], TargetArtifactDigest: "sha256:" + strings.Repeat("1", 64), SourceReleaseDigest: strings.Repeat("b", 64),
+		Qualification: &validationv1.S2DQualificationIdentity{Scenario: provider, ProfileId: q.ProfileId, CandidateCommit: q.CandidateCommit, ArtifactManifestDigest: q.ArtifactDigest,
+			Target: q.Targets[0], Channel: q.Channel, PolicyVersion: q.PolicyVersion, CandidateId: q.CandidateId, DestinationRevisionId: q.DestinationRevisionId, AuthorizationEpoch: q.AuthorizationEpoch}}
+	if q.Targets[0] == "win-x64" {
+		pkg.Platform = "windows"
+		pkg.Format = "nsis"
+		pkg.SignerRef = "authenticode:" + strings.Repeat("A", 40)
+		pkg.InstallationScopes = []string{"all-users", "current-user"}
+		pkg.PayloadDigest = "sha256:" + strings.Repeat("c", 64)
+		pkg.InventoryDigest = "sha256:" + strings.Repeat("e", 64)
+	}
+	intent.S2DCandidateArtifact = pkg
+	receipt.S2DCandidateArtifact = proto.Clone(pkg).(*validationv1.S2DCandidateArtifactBinding)
+	if len(receipt.GetChildren()) > 0 {
+		receipt.Children[0].ChildId = "scenario:" + provider + ":evidence:journey-qualification"
+	}
+	if receipt.GetState() != validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED {
+		return
+	}
+	receipt.AdmittedIdentity.Commit = q.CandidateCommit
+	receipt.ObservedIdentity = proto.Clone(receipt.AdmittedIdentity).(*validationv1.SourceIdentity)
+	set := receipt.ProducedEvidenceSet
+	set.Producer = "journey-qualification"
+	set.CatalogDigest = "ac:sha256:" + strings.Repeat("1", 64)
+	set.Artifacts = []*commonv1.EvidenceRef{{Producer: provider, ArtifactId: "package-output", Checksum: strings.Repeat("a", 64), Kind: "json", CreatedAt: receipt.TerminalAt, SizeBytes: 9}}
+	if pkg.Platform == "windows" {
+		raw, err := deliveryramp.WindowsPackageReport(deliveryramp.QualificationCoordinate(pkg))
+		if err != nil {
+			panic(err)
+		}
+		set.Artifacts[0].SizeBytes = int64(len(raw))
+		set.Artifacts[0].Checksum = fmt.Sprintf("%x", sha256.Sum256(raw))
+	}
+}
+
+func TestWindowsPackageQualificationDoesNotReportNativeDelivery(t *testing.T) {
+	client := &recordingReadinessClient{}
+	reporter := &DeploymentManagerReadinessReporter{client: client}
+	q := &validationv1.ReleaseQualificationIdentity{Scenario: "field-notes", ProfileId: "field-notes/desktop", CandidateCommit: "revision", ArtifactDigest: "manifest", Targets: []string{"win-x64"}, Channel: "stable", PolicyVersion: 6, CandidateId: "candidate", DestinationRevisionId: "destination", AuthorizationEpoch: 1}
+	intent := &validationv1.ValidationIntent{Purpose: validationv1.ValidationPurpose_VALIDATION_PURPOSE_EVIDENCE_PRODUCTION, Targets: []*commonv1.ValidationTarget{{Id: q.Scenario}}, ReleaseQualification: q, ExpectedIdentity: &validationv1.SourceIdentity{Commit: q.CandidateCommit}}
+	receipt := &validationv1.ValidationReceipt{ReceiptId: "receipt", State: validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED, TerminalAt: timestamppb.Now(), ReleaseQualification: q, AdmittedIdentity: &validationv1.SourceIdentity{Identity: "source"},
+		Children:            []*validationv1.ChildOperation{{Owner: "test-genie", OperationId: "run", State: validationv1.ChildOperationState_CHILD_OPERATION_STATE_SUCCEEDED}},
+		ProducedEvidenceSet: &scenariovalidationv1.RetainedEvidenceSet{ProducerReceiptId: "receipt", Target: q.Scenario, RunId: "run", CandidateIdentity: "source"}}
+	bindTestPackage(intent, receipt)
+	if err := reporter.ReportEvidenceProduction(t.Context(), receipt, intent); err != nil {
+		t.Fatal(err)
+	}
+	if len(client.requests) != 1 || client.request.CriterionId != "desktop-package-qualified" || client.request.Status != "passed" || client.request.Targets[0] != "win-x64" {
+		t.Fatal(client.request)
+	}
+	for _, change := range []func(*validationv1.ValidationReceipt){
+		func(r *validationv1.ValidationReceipt) { r.S2DCandidateArtifact.Format = "appimage" },
+		func(r *validationv1.ValidationReceipt) {
+			r.S2DCandidateArtifact.InstallationScopes = []string{"all-users"}
+		},
+		func(r *validationv1.ValidationReceipt) { r.ProducedEvidenceSet.Artifacts = nil },
+		func(r *validationv1.ValidationReceipt) {
+			launch := []byte("{\"launch\":\"passed\"}\n")
+			r.ProducedEvidenceSet.Artifacts[0].ArtifactId = "desktop-package.json"
+			r.ProducedEvidenceSet.Artifacts[0].SizeBytes = int64(len(launch))
+			r.ProducedEvidenceSet.Artifacts[0].Checksum = fmt.Sprintf("%x", sha256.Sum256(launch))
+		},
+		func(r *validationv1.ValidationReceipt) {
+			r.ProducedEvidenceSet.Artifacts[0].Checksum = strings.Repeat("1", 64)
+		},
+		func(r *validationv1.ValidationReceipt) { r.ProducedEvidenceSet.Artifacts[0].SizeBytes++ },
+		func(r *validationv1.ValidationReceipt) { r.ProducedEvidenceSet.CatalogDigest = "launch" },
+		func(r *validationv1.ValidationReceipt) { r.ObservedIdentity.Identity = "changed" },
+		func(r *validationv1.ValidationReceipt) { r.Children[0].OperationId = "other" },
+		func(r *validationv1.ValidationReceipt) { r.Children = nil },
+	} {
+		invalid := proto.Clone(receipt).(*validationv1.ValidationReceipt)
+		change(invalid)
+		if err := reporter.ReportEvidenceProduction(t.Context(), invalid, intent); err == nil || len(client.requests) != 1 {
+			t.Fatal("a different receipt reached readiness")
+		}
 	}
 }

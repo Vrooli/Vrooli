@@ -57,6 +57,7 @@ require (
 	github.com/vrooli/envkit-go v0.0.0
 	github.com/vrooli/vrooli v0.0.0
 	github.com/vrooli/vrooli/packages/agentmanager-client-go v0.0.0
+	github.com/vrooli/vrooli/packages/delivery-ramp-go v0.0.0
 	golang.org/x/mod v0.42.0 // indirect
 	golang.org/x/sys v0.50.0
 )
@@ -72,3 +73,5 @@ replace github.com/vrooli/binaryfetch => ../../../packages/binaryfetch
 replace github.com/vrooli/envkit-go => ../../../packages/envkit-go
 
 replace github.com/vrooli/vrooli/packages/agentmanager-client-go => ../../../packages/agentmanager-client-go
+
+replace github.com/vrooli/vrooli/packages/delivery-ramp-go => ../../../packages/delivery-ramp-go

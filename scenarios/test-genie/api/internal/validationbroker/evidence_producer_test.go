@@ -571,7 +571,7 @@ func TestCheckedInDeviceControlEvidenceProducerDeclarationResolvesBoundedOutput(
 	if pinned.GetWorkingDirectory() != wantWorkdir || pinned.GetOutputRoot() != "/dev/shm/tg-output" || pinned.GetTimeoutMilliseconds() != 10*60*1000 || pinned.GetMaximumOutputBytes() != 16<<20 {
 		t.Fatalf("resolved producer bounds/workdir = %+v", pinned)
 	}
-	if got := pinned.GetArgv(); len(got) != 3 || got[0] != "node" || got[1] != "browser/cmd/evidence-completeness-cohort/qualification.mjs" || got[2] != "{output_dir}" {
+	if got := pinned.GetArgv(); len(got) != 3 || got[0] != "node" || got[1] != "api/browser/cmd/evidence-completeness-cohort/qualification.mjs" || got[2] != "{output_dir}" {
 		t.Fatalf("resolved producer argv=%v", got)
 	}
 	script, err := os.Stat(filepath.Join(wantWorkdir, pinned.GetArgv()[1]))
@@ -708,7 +708,7 @@ func TestEvidenceProductionTypedAdmissionAndUnchangedKeyReplay(t *testing.T) {
 }
 
 func testS2DCandidateArtifactBinding() *validationv1.S2DCandidateArtifactBinding {
-	return &validationv1.S2DCandidateArtifactBinding{ObjectId: "opaque-object-1", TargetArtifactDigest: "sha256:" + strings.Repeat("a", 64), SourceReleaseDigest: strings.Repeat("b", 64), Target: "linux-x64", Platform: "linux", Qualification: &validationv1.S2DQualificationIdentity{Scenario: "demo", ProfileId: "profile-1", CandidateCommit: "commit-1", ArtifactManifestDigest: "sha256:manifest", Target: "linux-x64", Channel: "stable", PolicyVersion: 2, CandidateId: "candidate-1", DestinationRevisionId: "destination-1", AuthorizationEpoch: 3}}
+	return &validationv1.S2DCandidateArtifactBinding{ObjectId: "opaque-object-1", Format: "appimage", Architecture: "x64", SizeBytes: 512, SignerRef: "gpg:" + strings.Repeat("1", 40), SignatureDigest: "sha512:" + strings.Repeat("a", 128), TargetArtifactDigest: "sha256:" + strings.Repeat("a", 64), SourceReleaseDigest: strings.Repeat("b", 64), Target: "linux-x64", Platform: "linux", Qualification: &validationv1.S2DQualificationIdentity{Scenario: "demo", ProfileId: "profile-1", CandidateCommit: "commit-1", ArtifactManifestDigest: "sha256:artifact-1", Target: "linux-x64", Channel: "stable", PolicyVersion: 2, CandidateId: "candidate-1", DestinationRevisionId: "destination-1", AuthorizationEpoch: 3}}
 }
 
 func TestS2DCandidateArtifactBindingRequiresCompleteExactIdentity(t *testing.T) {
@@ -1363,4 +1363,125 @@ func TestEvidenceProductionRecoverReattachesPinnedChildAfterServiceRestart(t *te
 
 func evidenceIntentForTest(key string, identity *validationv1.SourceIdentity) *validationv1.ValidationIntent {
 	return &validationv1.ValidationIntent{SchemaVersion: 1, IdempotencyKey: key, CallerScenario: "qualification", Targets: []*commonv1.ValidationTarget{{Kind: commonv1.ValidationTargetKind_VALIDATION_TARGET_KIND_SCENARIO, Id: "demo"}}, Purpose: validationv1.ValidationPurpose_VALIDATION_PURPOSE_EVIDENCE_PRODUCTION, RequiredStrength: validationv1.ValidationStrength_VALIDATION_STRENGTH_TARGETED, ExpectedIdentity: proto.Clone(identity).(*validationv1.SourceIdentity), ContentInputs: []*validationv1.ContentInputRoot{{Name: "candidate", Root: "scenarios/demo", Selections: []*validationv1.InputSelection{{Glob: "**", Required: true}}}}, EvidencePolicy: &validationv1.EvidencePolicy{}, ReusePolicy: &validationv1.ReusePolicy{Mode: validationv1.ReuseMode_REUSE_MODE_NEVER}, ConcurrencyPolicy: &validationv1.ConcurrencyPolicy{Mode: validationv1.ConcurrencyMode_CONCURRENCY_MODE_EXCLUSIVE}, DeadlinePolicy: &validationv1.DeadlinePolicy{QueueBudget: durationpb.New(time.Minute), ExecutionBudget: durationpb.New(time.Minute), MaximumAttempts: 1}, PinnedEvidenceProducer: &validationv1.PinnedEvidenceProducer{Provider: "owner", Producer: "refresh", Argv: []string{"/bin/true", "{run_id}", "{output_dir}"}, WorkingDirectory: "/tmp", OutputRoot: "/tmp/output", TimeoutMilliseconds: 10000, MaximumOutputBytes: 64, DescriptorDigest: "sha256:descriptor", SourceIdentity: identity.GetIdentity()}}
+}
+
+func TestWebConsoleCloudProducerDeclarations(t *testing.T) {
+	root := repoRootForEvidenceProducerTest(t)
+	for _, producer := range []string{"cloud-journey-qualification", "target-journey-verification"} {
+		pin, err := (DescriptorEvidenceResolver{RepoRoot: root}).ResolveEvidenceProducer(context.Background(), "web-console", producer, "web-console")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if pin.GetProvider() != "web-console" || len(pin.GetArgv()) != 3 || pin.GetArgv()[0] != "python3" || pin.GetArgv()[2] != "{output_dir}" || pin.GetMutatesLifecycle() {
+			t.Fatalf("unexpected producer %v", pin)
+		}
+		if file, err := os.Stat(filepath.Join(pin.GetWorkingDirectory(), pin.GetArgv()[1])); err != nil || !file.Mode().IsRegular() || file.Size() == 0 {
+			t.Fatalf("missing producer script: %v", err)
+		}
+	}
+}
+
+type cloudProbeRuns struct {
+	*fakeSuiteRuns
+	missing bool
+}
+
+func (r *cloudProbeRuns) RetainedEvidenceSet(scenario, run, receipt, producer, identity string) (*scenariovalidationv1.RetainedEvidenceSet, error) {
+	if r.missing {
+		return nil, errors.New("missing catalog")
+	}
+	return &scenariovalidationv1.RetainedEvidenceSet{Target: scenario, RunId: run, ProducerReceiptId: receipt, Producer: producer, CandidateIdentity: identity, CatalogDigest: "catalog", Artifacts: []*commonv1.EvidenceRef{{ArtifactId: "target-journeys"}}}, nil
+}
+func TestCloudTargetFailureRequiresRetainedDiagnosticForRecovery(t *testing.T) {
+	for _, name := range []string{"failed", "missing", "aborted"} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			identity := &validationv1.SourceIdentity{SchemaVersion: 1, Identity: "ci:v1:candidate", Commit: "commit-1"}
+			intent := evidenceIntentForTest("cloud-target-"+name, identity)
+			intent.PinnedEvidenceProducer.Provider = "demo"
+			intent.PinnedEvidenceProducer.Producer = "target-journey-verification"
+			intent.CloudTargetVerification = &validationv1.CloudTargetVerification{DeploymentId: "deployment", TargetKey: "linux-x64", HttpsOrigin: "https://example.invalid", ExpectedS2CReleaseDigest: strings.Repeat("b", 64), ExpectedDeployedBundleSha256: strings.Repeat("c", 64)}
+			intent.ReleaseQualification = testReleaseQualificationBinding()
+			intent.ReleaseQualification.Scenario = "demo"
+			intent.S2DCandidateArtifact = testS2DCandidateArtifactBinding()
+			intent.S2DCandidateArtifact.Qualification.Scenario = "demo"
+			repo := NewRepository(testsqllite(t))
+			admitted, err := repo.Admit(ctx, intent)
+			if err != nil {
+				t.Fatal(err)
+			}
+			runs := &cloudProbeRuns{fakeSuiteRuns: &fakeSuiteRuns{wait: runmanager.LiveStatus{Status: sharedruns.StatusFailed}}, missing: name == "missing"}
+			if name == "aborted" {
+				runs.wait.Status = sharedruns.StatusAborted
+			}
+			producer := NewRunProducer(runs, &sequenceIdentityResolver{values: []*validationv1.SourceIdentity{identity, identity}})
+			if err := producer.ExecuteValidation(ctx, admitted.Receipt, intent, repo.Transition); err != nil {
+				t.Fatal(err)
+			}
+			receipt, err := repo.Get(ctx, admitted.Receipt.GetReceiptId())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if receipt.GetState() == validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED {
+				t.Fatal("failure promoted")
+			}
+			if name == "failed" {
+				if receipt.GetState() != validationv1.ReceiptState_RECEIPT_STATE_FAILED || receipt.GetProducedEvidenceSet().GetTarget() != "demo" || receipt.GetObservedIdentity().GetCommit() != "commit-1" {
+					t.Fatalf("missing exact failure proof: %v", receipt)
+				}
+			} else if receipt.GetProducedEvidenceSet() != nil {
+				t.Fatal("unverified failed run has diagnostic proof")
+			}
+		})
+	}
+}
+
+func TestCloudQualificationReplaysOriginalCommitOnlyAssertion(t *testing.T) {
+	resolved := &validationv1.SourceIdentity{SchemaVersion: 1, Identity: "ci:v1:candidate", Commit: "commit-1"}
+	repo := NewRepository(testsqllite(t))
+	service := NewService(repo, nil)
+	service.SetIdentityResolver(&sequenceIdentityResolver{values: []*validationv1.SourceIdentity{resolved, resolved}})
+	declarations := &mutableEvidenceDeclarations{}
+	service.SetEvidenceDeclarationResolver(declarations)
+	request := &validationv1.CreateEvidenceProductionRequest{IdempotencyKey: "frozen-qualification", CallerScenario: "deployment-manager", Provider: "demo", Producer: "cloud-journey-qualification", CandidateScenario: "demo", ExpectedCandidateIdentity: &validationv1.SourceIdentity{Commit: "commit-1"}, ReleaseQualification: testReleaseQualificationBinding(), S2DCandidateArtifact: testS2DCandidateArtifactBinding()}
+	request.S2DCandidateArtifact.Format = "tar.gz"
+	created, err := service.CreateEvidenceProduction(t.Context(), connect.NewRequest(request))
+	if err != nil {
+		t.Fatal(err)
+	}
+	declarations.err = errors.New("provider unavailable after original admission")
+	replayed, err := service.CreateEvidenceProduction(t.Context(), connect.NewRequest(request))
+	if err != nil || replayed.Msg.GetReceipt().GetReceiptId() != created.Msg.GetReceipt().GetReceiptId() {
+		t.Fatalf("lost-response replay failed: %v", err)
+	}
+	request.ExpectedCandidateIdentity = resolved
+	if _, err := service.CreateEvidenceProduction(t.Context(), connect.NewRequest(request)); err == nil {
+		t.Fatal("changed identity assertion reused an existing receipt")
+	}
+}
+
+func TestQualificationReopensOwnerCatalogBeforeReplayingSuccess(t *testing.T) {
+	const runID = "qualification-run"
+	runs := newRetainedSetTestRuns(t, runID)
+	producer := NewRunProducer(runs)
+	pin := &validationv1.PinnedEvidenceProducer{Provider: "field-notes", Producer: "journey-qualification"}
+	intent := &validationv1.ValidationIntent{PinnedEvidenceProducer: pin}
+	receipt := &validationv1.ValidationReceipt{ReceiptId: "receipt", ObservedIdentity: &validationv1.SourceIdentity{Identity: "source"}}
+	set, err := runs.RetainedEvidenceSet(pin.Provider, runID, receipt.ReceiptId, pin.Producer, receipt.ObservedIdentity.Identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt.ProducedEvidenceSet = set
+	if err := producer.verifyQualificationOutput(receipt, intent); err != nil {
+		t.Fatal(err)
+	}
+	changed := proto.Clone(receipt).(*validationv1.ValidationReceipt)
+	changed.ProducedEvidenceSet.Artifacts[0].Checksum = strings.Repeat("0", 64)
+	if err := producer.verifyQualificationOutput(changed, intent); err == nil {
+		t.Fatal("incorrect retained output checksum accepted")
+	}
+	other := newRetainedSetTestRuns(t, "different-run")
+	if err := NewRunProducer(other).verifyQualificationOutput(receipt, intent); err == nil {
+		t.Fatal("missing retained output revived")
+	}
 }

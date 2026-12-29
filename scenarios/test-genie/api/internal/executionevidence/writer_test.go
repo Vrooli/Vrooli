@@ -2,12 +2,15 @@ package executionevidence
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 )
 
 func TestWriterStreamsArtifactAndPublishesValidatedManifest(t *testing.T) {
@@ -158,5 +161,65 @@ func TestManifestRejectsCompetingFindingsOwners(t *testing.T) {
 	}).Validate()
 	if !errors.Is(err, ErrCorruptEvidence) {
 		t.Fatalf("Validate error = %v, want ErrCorruptEvidence", err)
+	}
+}
+
+func TestPresentationDetailsStayOutOfManifest(t *testing.T) {
+	root := t.TempDir()
+	w, err := NewWriter(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref, err := w.StreamArtifact(context.Background(), "findings", "findings.document", "findings.json", "application/json", "", strings.NewReader("{}"), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	detail := strings.Repeat("x", maxManifestBytes)
+	p := &commonv1.PhasePresentation{NextAction: "Repair", Capabilities: []*commonv1.PhaseCapabilityPresentation{{Id: "security", BlockingFindingCodes: []string{"G101"}, Findings: []*commonv1.PhasePresentationFinding{{Message: detail}}}}}
+	m := Manifest{SchemaVersion: SchemaVersion, RunID: "run", Scenario: "demo", CreatedAt: time.Now(), Verdict: "FAIL", Findings: ref, Phases: []PhaseSummary{{Name: "security", Status: "failed", FindingCount: 1, Findings: &ref, PhasePresentation: p}}}
+	check := func() {
+		t.Helper()
+		got, err := ReadManifest(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		phase := got.Phases[0]
+		summary := phase.PhasePresentation
+		cap := summary.Capabilities[0]
+		if phase.FindingCount != 1 || *phase.Findings != ref || summary.NextAction != "Repair" || cap.Id != "security" || cap.BlockingFindingCodes[0] != "G101" || len(cap.Findings) != 0 {
+			t.Fatal("unexpected summary or findings reference")
+		}
+	}
+	legacy, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(w.ManifestPath(), legacy, 0600); err != nil {
+		t.Fatal(err)
+	}
+	check()
+	if err := w.WriteManifest(m); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.Phases[0].PhasePresentation.Capabilities[0].Findings) != 1 {
+		t.Fatal("writer mutated detailed evidence")
+	}
+	if info, err := os.Stat(w.ManifestPath()); err != nil || info.Size() > 4096 {
+		t.Fatal("index contains detail", err)
+	}
+	p.NextAction = detail
+	if err := w.WriteManifest(m); !errors.Is(err, ErrArtifactTooLarge) {
+		t.Fatalf("oversized write: %v", err)
+	}
+	check()
+	oversized, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(w.ManifestPath(), oversized, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadManifest(root); !errors.Is(err, ErrArtifactTooLarge) {
+		t.Fatalf("oversized read: %v", err)
 	}
 }

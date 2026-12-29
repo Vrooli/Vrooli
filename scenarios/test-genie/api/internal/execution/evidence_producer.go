@@ -2,6 +2,7 @@ package execution
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -17,9 +18,11 @@ import (
 	"sync"
 	"time"
 
+	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	"test-genie/internal/artifactreader"
 	"test-genie/internal/orchestrator"
 	"test-genie/internal/orchestrator/phases"
+	"test-genie/internal/packageinspection"
 	sharedartifacts "test-genie/internal/shared/artifacts"
 	"test-genie/internal/sourcebundle"
 
@@ -141,6 +144,7 @@ func (s *SuiteExecutionService) runEvidenceProducer(ctx context.Context, input S
 	}
 	var artifactPath string
 	var sourceTree string
+	var fixtures qualificationFixtures
 	defer func() {
 		if sourceTree != "" {
 			if err := os.RemoveAll(sourceTree); err != nil {
@@ -159,16 +163,25 @@ func (s *SuiteExecutionService) runEvidenceProducer(ctx context.Context, input S
 		if s.artifactReader == nil {
 			return nil, errors.New("S2D candidate artifact reader is unavailable")
 		}
-		scenario := command.S2DArtifact.Qualification.Scenario
+		qualified := command.S2DArtifact.Qualification
+		pkg := qualified.Package
+		if err := pkg.Validate(qualified.Target); err != nil {
+			return nil, err
+		}
+		if pkg.SizeBytes > maximumCandidateArtifactBytes || pkg.ObjectID != command.S2DArtifact.ObjectID || pkg.ArtifactDigest != command.S2DArtifact.Digest || pkg.SourceReleaseDigest != command.S2DArtifact.SourceReleaseDigest {
+			return nil, errors.New("the admitted qualification differs from its retained package")
+		}
+		scenario := qualified.Scenario
 		if !validScenarioName(scenario) {
 			return nil, errors.New("S2D candidate artifact has an invalid scenario identity")
 		}
 		if strings.TrimSpace(command.S2DArtifact.SourceReleaseDigest) == "" || s.sourceBundleReader == nil {
 			return nil, errors.New("candidate artifact production requires the admitted S2C source release and verified source bundle reader")
 		}
-		sourceTree, err := os.MkdirTemp("", "test-genie-source-*")
+		var err error
+		sourceTree, err = os.MkdirTemp("", "test-genie-source-*")
 		if err != nil {
-			return nil, fmt.Errorf("create private LPBS source tree: %w", err)
+			return nil, fmt.Errorf("create private candidate source tree: %w", err)
 		}
 		identity, sourceErr := s.sourceBundleReader.Materialize(ctx, command.S2DArtifact.SourceReleaseDigest, command.S2DArtifact.Qualification.CandidateCommit, sourceTree)
 		if sourceErr != nil {
@@ -177,13 +190,33 @@ func (s *SuiteExecutionService) runEvidenceProducer(ctx context.Context, input S
 		if identity.ReleaseDigest != command.S2DArtifact.SourceReleaseDigest || identity.Commit != command.S2DArtifact.Qualification.CandidateCommit || identity.Dirty || identity.Snapshot == "" || !validHexDigest(identity.ContentManifestSHA256) {
 			return nil, errors.New("materialized S2C source identity differs from the admitted qualification")
 		}
-		if s.sourceDependencyInstaller == nil {
-			return nil, errors.New("candidate source dependency installer is unavailable")
-		}
-		if err := s.sourceDependencyInstaller.Install(ctx, sourceTree, scenario); err != nil {
-			return nil, fmt.Errorf("install locked candidate UI dependencies from the offline cache: %w", err)
+		if pkg.Platform == "windows" {
+			if command.Provider != scenario || command.Name != packageinspection.Producer || command.MutatesLifecycle {
+				return nil, errors.New("unsupported Windows package producer")
+			}
+			if err := packageinspection.CheckSource(sourceTree, scenario, command.DescriptorDigest, command.Argv); err != nil {
+				return nil, err
+			}
+		} else {
+			if s.sourceDependencyInstaller == nil {
+				return nil, errors.New("candidate source dependency installer is unavailable")
+			}
+			if err := s.sourceDependencyInstaller.Install(ctx, sourceTree, scenario); err != nil {
+				return nil, fmt.Errorf("install locked candidate UI dependencies from the offline cache: %w", err)
+			}
+			fixtures, err = prepareQualificationInputs(ctx, sourceTree, scenario, command.Name, identity.Commit)
+			if err != nil {
+				return nil, fmt.Errorf("prepare pinned qualification inputs: %w", err)
+			}
 		}
 		producerWorkingDirectory = filepath.Join(sourceTree, "scenarios", scenario)
+		fixtures.artifact = command.S2DArtifact
+		fixtures.desktopPackage = pkg.Format != "tar.gz" && command.Name == "journey-qualification"
+		if !fixtures.portableInspection() {
+			if err := prepareProducerCaches(producerWorkingDirectory); err != nil {
+				return nil, fmt.Errorf("prepare private candidate build caches: %w", err)
+			}
+		}
 		f, err := os.CreateTemp("", "test-genie-s2d-artifact-*")
 		if err != nil {
 			return nil, fmt.Errorf("create candidate artifact staging file: %w", err)
@@ -229,7 +262,7 @@ func (s *SuiteExecutionService) runEvidenceProducer(ctx context.Context, input S
 		}
 		containerWorking = filepath.ToSlash(filepath.Join("/dev/shm/tg-source", relativeWorking))
 	}
-	cmd, ready, release, finishGate, closePipes, stdoutDone, gateErr := containedProducerCommandWithEnv(ctx, containerWorking, command.MaximumOutputBytes, command.Argv, bounded, command.CloudTargetVerification, artifactPath, sourceTree)
+	cmd, ready, release, finishGate, closePipes, stdoutDone, gateErr := containedProducerCommandWithEnv(ctx, containerWorking, command.MaximumOutputBytes, command.Argv, bounded, command.CloudTargetVerification, fixtures, artifactPath, sourceTree)
 	if gateErr != nil {
 		return nil, errors.Join(gateErr, logFile.Close())
 	}
@@ -278,6 +311,11 @@ func (s *SuiteExecutionService) runEvidenceProducer(ctx context.Context, input S
 		closePipes()
 		<-stdoutDone
 	}
+	if err == nil && fixtures.portableInspection() {
+		// A clean command exit with missing or unrelated bytes is a failed
+		// measurement. Preserve log diagnostics and surface failure upstream.
+		err = verifyPackageOutput(filepath.Join(logDir, "output"), fixtures.artifact.Qualification)
+	}
 	closeErr := logFile.Close()
 	exitCode := 0
 	if err != nil {
@@ -309,6 +347,22 @@ func (s *SuiteExecutionService) runEvidenceProducer(ctx context.Context, input S
 		return nil, err
 	}
 	return result, nil
+}
+
+func verifyPackageOutput(dir string, q deliveryramp.ArtifactQualification) error {
+	expected, err := deliveryramp.WindowsPackageReport(q)
+	if err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 || entries[0].Name() != packageinspection.ReportName || !entries[0].Type().IsRegular() {
+		return errors.New("missing unique retained Windows inspection report")
+	}
+	observed, err := os.ReadFile(filepath.Join(dir, packageinspection.ReportName))
+	if err != nil || !bytes.Equal(expected, observed) {
+		return errors.New("output did not measure the admitted Windows package")
+	}
+	return nil
 }
 
 type producerReady struct {
@@ -346,10 +400,10 @@ func containedHostChildPID(ownerPID int) (int, error) {
 }
 
 func containedProducerCommand(ctx context.Context, working string, outputLimit int64, argv []string, output io.Writer, artifactPath ...string) (*exec.Cmd, <-chan producerReady, func() error, func(), func(), <-chan error, error) {
-	return containedProducerCommandWithEnv(ctx, working, outputLimit, argv, output, nil, artifactPath...)
+	return containedProducerCommandWithEnv(ctx, working, outputLimit, argv, output, nil, qualificationFixtures{}, artifactPath...)
 }
 
-func containedProducerCommandWithEnv(ctx context.Context, working string, outputLimit int64, argv []string, output io.Writer, targetEnv map[string]string, artifactPath ...string) (*exec.Cmd, <-chan producerReady, func() error, func(), func(), <-chan error, error) {
+func containedProducerCommandWithEnv(ctx context.Context, working string, outputLimit int64, argv []string, output io.Writer, targetEnv map[string]string, fixtures qualificationFixtures, artifactPath ...string) (*exec.Cmd, <-chan producerReady, func() error, func(), func(), <-chan error, error) {
 	if runtime.GOOS != "linux" {
 		return nil, nil, nil, nil, nil, nil, errors.New("evidence producer containment is supported only on Linux")
 	}
@@ -358,14 +412,27 @@ func containedProducerCommandWithEnv(ctx context.Context, working string, output
 	scratchMount, outputMount := "/dev/shm/tg-scratch", "/dev/shm/tg-output"
 	path := trustedProducerPath()
 	moduleCache := trustedGoModuleCache()
-	args := []string{"--die-with-parent", "--unshare-pid", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--dir", scratchMount, "--size", "536870912", "--tmpfs", scratchMount, "--dir", outputMount, "--size", strconv.FormatInt(outputLimit, 10), "--tmpfs", outputMount, "--clearenv", "--setenv", "PATH", path, "--setenv", "HOME", scratchMount, "--setenv", "TMPDIR", scratchMount, "--setenv", "GOCACHE", scratchMount + "/go-build", "--setenv", "GOPROXY", "off", "--setenv", "GOTOOLCHAIN", "local"}
+	args := []string{"--die-with-parent", "--unshare-pid", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--dir", scratchMount, "--size", fixtures.scratchLimit(), "--tmpfs", scratchMount, "--dir", outputMount, "--size", strconv.FormatInt(outputLimit, 10), "--tmpfs", outputMount, "--clearenv", "--setenv", "PATH", path, "--setenv", "HOME", scratchMount, "--setenv", "TMPDIR", scratchMount, "--setenv", "GOCACHE", scratchMount + "/go-build", "--setenv", "GOPROXY", "off", "--setenv", "GOTOOLCHAIN", "local"}
+	args = append(args, fixtures.sandbox(scratchMount)...)
 	if len(artifactPath) > 0 && artifactPath[0] != "" {
-		const mountPath = "/dev/shm/tg-next.AppImage"
-		args = append(args, "--ro-bind", artifactPath[0], mountPath, "--setenv", "J10_NEXT_APPIMAGE", mountPath)
+		mount, err := fixtures.artifactMount(artifactPath[0])
+		if err != nil {
+			return nil, nil, nil, nil, nil, nil, err
+		}
+		args = append(args, mount...)
 	}
 	if len(artifactPath) > 1 && artifactPath[1] != "" {
 		const mountPath = "/dev/shm/tg-source"
 		args = append(args, "--dir", mountPath, "--ro-bind", artifactPath[1], mountPath)
+		if !fixtures.portableInspection() {
+			for _, cache := range producerCacheTargets(working) {
+				args = append(args, "--size", "16777216", "--tmpfs", cache)
+			}
+		}
+	}
+	if fixtures.desktopPackage {
+		// Xvfb requires a writable private /tmp for its socket and lock.
+		args = append(args, "--unshare-net", "--size", "134217728", "--tmpfs", "/tmp", "--chmod", "1777", "/tmp")
 	}
 	for _, name := range []string{"TG_DEPLOYMENT_ID", "TG_TARGET_KEY", "TG_HTTPS_ORIGIN", "TG_EXPECTED_S2C_RELEASE_DIGEST", "TG_EXPECTED_DEPLOYED_BUNDLE_SHA256"} {
 		if value := targetEnv[name]; value != "" {

@@ -94,13 +94,24 @@ type Descriptor struct {
 // EvidenceProducer is an owner-authored command declaration. Values are
 // literal argv entries; only the documented server placeholders are expanded.
 type EvidenceProducer struct {
-	Argv               []string      `json:"argv"`
-	WorkingDirectory   string        `json:"workingDirectory"`
-	OutputRoot         string        `json:"-"`
-	Timeout            string        `json:"timeout"`
-	MaximumOutputBytes int64         `json:"maximumOutputBytes"`
-	MutatesLifecycle   bool          `json:"mutatesLifecycle,omitempty"`
-	TimeoutValue       time.Duration `json:"-"`
+	QualificationInputs *QualificationInputs `json:"qualificationInputs,omitempty"`
+	Argv                []string             `json:"argv"`
+	WorkingDirectory    string               `json:"workingDirectory"`
+	OutputRoot          string               `json:"-"`
+	Timeout             string               `json:"timeout"`
+	MaximumOutputBytes  int64                `json:"maximumOutputBytes"`
+	MutatesLifecycle    bool                 `json:"mutatesLifecycle,omitempty"`
+	TimeoutValue        time.Duration        `json:"-"`
+}
+
+// QualificationInputs declares test-only dependencies outside the production
+// deployment. Scenario names select tracked Go sources, never arbitrary paths.
+type QualificationInputs struct {
+	GoPeers          []string `json:"goPeers,omitempty"`
+	ScanScenarioCode bool     `json:"scanScenarioCode,omitempty"`
+	SupplierPolicies bool     `json:"supplierPolicies,omitempty"`
+	MinIO            bool     `json:"minio,omitempty"`
+	Playwright       bool     `json:"playwright,omitempty"`
 }
 
 type Concurrency struct {

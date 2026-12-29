@@ -146,6 +146,33 @@ is strong enough to trust.
 |---|---|---|---|
 | `TEST_GENIE_ARCHITECTURE_GATE` | `high-confidence` | `off`, `high-confidence`, `all` | Controls whether architecture blocker findings fail the phase. `high-confidence` gates only when cartographer reports curated/high authority, `all` gates every blocker, and `off` keeps all findings advisory. Invalid values fall back to the default and emit a warning observation. |
 
+## Private inputs for cloud qualification
+
+A scenario can declare test-only dependencies in
+`.vrooli/test-genie.json` under `evidenceProducers.<name>.qualificationInputs`.
+[Landing Page Business Suite](../../../landing-page-business-suite/.vrooli/test-genie.json)
+uses this declaration for its customer journeys.
+
+Test Genie reads the declaration from the verified Scenario to Cloud bundle.
+It supplements that private tree from the same full commit in the local
+repository. No caller can supply a filesystem path. Missing commits block
+qualification. Test Genie keeps the original bundle files intact and discards
+the private tree on success or failure.
+
+| Input | Scope |
+|---|---|
+| `goPeers` | Up to 32 scenario names. Stages peer Go sources, module files and fixture inputs. Uses module-local builds with a bounded private cache. |
+| `scanScenarioCode` | API and CLI source plus scenario monetization declarations for the caller inventory and AI feature registry. |
+| `supplierPolicies` | Resource model policies and the provider proposal inventory. |
+| `minio` | The resource manifest and its staged Linux executable, mounted read-only. The LPBS fixture checks its SHA-256 before launching isolated storage. |
+| `playwright` | Reuses the host’s installed Python package and browser cache with a private home. |
+
+Qualification uses the host's offline dependency caches. The LPBS tests also
+use disposable PostgreSQL test containers. The single-candidate update check
+downloads the admitted installer through an isolated feed, then checks its
+identity and the recorded delivery events. Scenario to Desktop separately
+drives the installed two-version upgrade.
+
 ## See Also
 
 - [API Reference](api-endpoints.md)

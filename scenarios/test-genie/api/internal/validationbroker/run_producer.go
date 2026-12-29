@@ -8,16 +8,17 @@ import (
 	"strings"
 	"time"
 
-	"test-genie/internal/artifactreader"
 	"test-genie/internal/execution"
 	"test-genie/internal/orchestrator"
 	"test-genie/internal/runmanager"
 	sharedevidence "test-genie/internal/shared/evidence"
 	sharedruns "test-genie/internal/shared/runs"
 
+	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	scenariovalidationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
 	validationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/validation"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -417,9 +418,27 @@ func (p *RunProducer) executeEvidenceProduction(ctx context.Context, current *va
 			childState = validationv1.ChildOperationState_CHILD_OPERATION_STATE_CANCELLED
 			reason = validationv1.ValidationReasonCode_VALIDATION_REASON_CODE_ABORTED
 		}
+		// A failed target probe can leave exact, owner-retained observations
+		// needed for a human recovery decision. Cancellation, source drift,
+		// missing catalogs and expired attempts can never supply that proof.
+		var observed *validationv1.SourceIdentity
+		var diagnostics *scenariovalidationv1.RetainedEvidenceSet
+		if status.Status == sharedruns.StatusFailed && intent.GetCloudTargetVerification() != nil {
+			checked, _, identityErr := p.verifyEvidenceProductionIdentity(ctx, intent, pin, updated.GetAdmittedIdentity())
+			if identityErr == nil {
+				set, setErr := p.producedEvidenceSet(target, runID, updated, pin, checked)
+				if setErr == nil && time.Now().Before(deadline) && len(set.GetArtifacts()) > 0 && set.GetCatalogDigest() != "" {
+					observed, diagnostics = checked, set
+				}
+			}
+		}
 		_, err := transition(ctx, updated.GetReceiptId(), state, func(r *validationv1.ValidationReceipt) error {
 			setChildState(r, runID, childState, status.Error)
 			r.ReasonCode = reason
+			if diagnostics != nil {
+				r.ObservedIdentity = cloneIdentity(observed)
+				r.ProducedEvidenceSet = diagnostics
+			}
 			r.Detail = "declared evidence producer command ended " + status.Status
 			return nil
 		})
@@ -497,6 +516,19 @@ func (p *RunProducer) expireEvidenceProduction(ctx context.Context, current *val
 	return nil
 }
 
+func (p *RunProducer) verifyQualificationOutput(receipt *validationv1.ValidationReceipt, intent *validationv1.ValidationIntent) error {
+	set := receipt.GetProducedEvidenceSet()
+	pin := intent.GetPinnedEvidenceProducer()
+	if set.GetRunId() == "" || pin.GetProvider() == "" || set.GetTarget() != pin.GetProvider() {
+		return errors.New("missing retained package producer evidence")
+	}
+	actual, err := p.producedEvidenceSet(pin.GetProvider(), set.GetRunId(), receipt, pin, receipt.GetObservedIdentity())
+	if err != nil || !proto.Equal(actual, set) {
+		return errors.New("retained package evidence is unavailable or changed since completion")
+	}
+	return nil
+}
+
 func (p *RunProducer) producedEvidenceSet(target, runID string, receipt *validationv1.ValidationReceipt, pin *validationv1.PinnedEvidenceProducer, identity *validationv1.SourceIdentity) (*scenariovalidationv1.RetainedEvidenceSet, error) {
 	owner, ok := p.runs.(retainedEvidenceSetOwner)
 	if !ok {
@@ -552,7 +584,7 @@ func evidenceProducerStartOptions(current *validationv1.ValidationReceipt, inten
 		if q == nil {
 			return runmanager.StartOptions{}, errors.New("admitted S2D candidate qualification is missing")
 		}
-		command.S2DArtifact = &execution.S2DArtifactInput{ObjectID: binding.GetObjectId(), Digest: binding.GetTargetArtifactDigest(), SourceReleaseDigest: binding.GetSourceReleaseDigest(), Qualification: artifactreader.QualificationIdentity{Scenario: q.GetScenario(), ProfileID: q.GetProfileId(), CandidateCommit: q.GetCandidateCommit(), ArtifactManifestDigest: q.GetArtifactManifestDigest(), Target: q.GetTarget(), Channel: q.GetChannel(), PolicyVersion: q.GetPolicyVersion(), CandidateID: q.GetCandidateId(), DestinationRevisionID: q.GetDestinationRevisionId(), AuthorizationEpoch: q.GetAuthorizationEpoch()}}
+		command.S2DArtifact = &execution.S2DArtifactInput{ObjectID: binding.GetObjectId(), Digest: binding.GetTargetArtifactDigest(), SourceReleaseDigest: binding.GetSourceReleaseDigest(), Qualification: deliveryramp.QualificationCoordinate(binding)}
 	}
 	input := execution.SuiteExecutionInput{Request: request, EvidenceProducer: command}
 	return runmanager.StartOptions{Input: input}, nil

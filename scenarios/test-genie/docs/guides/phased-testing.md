@@ -20,7 +20,7 @@ The effective phase registry is built from checked-in provider descriptors plus 
 
 Applicability answers "should this phase judge this target?" Runnability answers "can this already-applicable phase execute in this environment?" Provider readiness answers "is the selected provider usable for this execution?" These are separate states in JSON previews and run records.
 
-Provider readiness and execution leases queue for a provider for at most two minutes by default. Progress names the provider being checked or leased; if another run holds it beyond the bound, the waiting run records a provider-unavailable result and can be retried after the owner finishes. The lease limit does not consume the readiness probe budget: the original run context is used once the lease is acquired.
+Provider readiness and execution leases queue for a provider for at most two minutes by default. If another run holds the lease beyond the bound, the waiting run records a provider-unavailable result. Check the phase log for an ownership timeout. When the log identifies a holding target and run ID, use `test-genie runs wait --json <target> <run-id>` once for that run, then retry the affected phases. An ownership timeout alone gives no reason to restart the provider. The lease limit does not consume the readiness probe budget: the original run context is used once the lease is acquired.
 
 ### How provider readiness is established
 

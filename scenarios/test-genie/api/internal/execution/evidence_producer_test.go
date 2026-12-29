@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	"test-genie/internal/artifactreader"
 	"test-genie/internal/orchestrator"
 	sharedartifacts "test-genie/internal/shared/artifacts"
@@ -50,20 +51,23 @@ func TestEvidenceProducerReadsAdmittedArtifactAndMountsReadOnlyForLPBS(t *testin
 	work, artifacts := t.TempDir(), t.TempDir()
 	service := NewSuiteExecutionService(nil, &serviceRecorder{})
 	qualification := artifactreader.QualificationIdentity{Scenario: "landing-page-business-suite", ProfileID: "profile", CandidateCommit: "commit", ArtifactManifestDigest: "manifest", Target: "linux-x64", Channel: "stable", PolicyVersion: 2, CandidateID: "candidate", DestinationRevisionID: "destination", AuthorizationEpoch: 3}
+	qualification.Package = &deliveryramp.CustodyPackage{ObjectID: "opaque-object", SourceReleaseDigest: strings.Repeat("b", 64), ArtifactDigest: "sha256:" + strings.Repeat("d", 64), Platform: "linux", Format: "appimage", Architecture: "x64", SignerRef: "gpg:" + strings.Repeat("1", 40), SignatureDigest: "sha512:" + strings.Repeat("a", 128), SizeBytes: 17}
 	called := false
 	service.SetCandidateArtifactReader(candidateArtifactReaderFunc(func(_ context.Context, id, digest string, got artifactreader.QualificationIdentity, dst io.Writer) error {
 		called = true
-		if id != "opaque-object" || digest != "sha256:exact" || got != qualification {
+		if id != "opaque-object" || digest != qualification.Package.ArtifactDigest || got != qualification {
 			t.Fatalf("reader binding = %q %q %+v", id, digest, got)
 		}
 		_, err := io.WriteString(dst, "verified-appimage")
 		return err
 	}))
 	sourceReleaseDigest := strings.Repeat("b", 64)
+	var staged string
 	service.SetCandidateSourceBundleReader(candidateSourceBundleReaderFunc(func(_ context.Context, digest, commit, destination string) (sourcebundle.SourceIdentity, error) {
 		if digest != sourceReleaseDigest || commit != qualification.CandidateCommit {
 			t.Fatalf("source bundle request = %q %q", digest, commit)
 		}
+		staged = destination
 		sourceRoot := filepath.Join(destination, "scenarios", "landing-page-business-suite")
 		if err := os.MkdirAll(filepath.Join(sourceRoot, "scripts"), 0o755); err != nil {
 			return sourcebundle.SourceIdentity{}, err
@@ -85,7 +89,7 @@ func TestEvidenceProducerReadsAdmittedArtifactAndMountsReadOnlyForLPBS(t *testin
 		}
 		return os.WriteFile(filepath.Join(nodeModules, "install.marker"), []byte("from-frozen-tree"), 0o644)
 	}))
-	cmd := &EvidenceProducerCommand{Provider: "landing-page-business-suite", Name: "journey-qualification", Argv: []string{"/bin/sh", "-c", "test -f scripts/qualify-journeys.sh && test -f ui/node_modules/install.marker && ! echo mutation >> scripts/qualify-journeys.sh && ! echo mutation >> ui/node_modules/install.marker && test \"$J10_NEXT_APPIMAGE\" = /dev/shm/tg-next.AppImage && cat \"$J10_NEXT_APPIMAGE\""}, WorkingDirectory: work, Timeout: time.Second, MaximumOutputBytes: 512, DescriptorDigest: "descriptor", SourceIdentity: "source", S2DArtifact: &S2DArtifactInput{ObjectID: "opaque-object", Digest: "sha256:exact", SourceReleaseDigest: sourceReleaseDigest, Qualification: qualification}}
+	cmd := &EvidenceProducerCommand{Provider: "landing-page-business-suite", Name: "journey-qualification", Argv: []string{"/bin/sh", "-c", "test \"$PWD\" = /dev/shm/tg-source/scenarios/landing-page-business-suite && test -f scripts/qualify-journeys.sh && test -f ui/node_modules/install.marker && echo temp > ui/node_modules/.cache/selector && echo temp > ui/node_modules/.vite-temp/module && ! echo mutation >> scripts/qualify-journeys.sh && ! echo mutation >> ui/node_modules/install.marker && test \"$J10_NEXT_APPIMAGE\" = /dev/shm/tg-next.AppImage && cat \"$J10_NEXT_APPIMAGE\""}, WorkingDirectory: work, Timeout: time.Second, MaximumOutputBytes: 512, DescriptorDigest: "descriptor", SourceIdentity: "source", S2DArtifact: &S2DArtifactInput{ObjectID: "opaque-object", Digest: qualification.Package.ArtifactDigest, SourceReleaseDigest: sourceReleaseDigest, Qualification: qualification}}
 	result, err := service.runEvidenceProducer(context.Background(), SuiteExecutionInput{Request: orchestratorRequest("s2d-bound-run"), ArtifactRoot: artifacts, EvidenceProducer: cmd})
 	if err != nil {
 		output, _ := os.ReadFile(filepath.Join(sharedRunDir(artifacts, "s2d-bound-run"), "evidence-producer", "output.log"))
@@ -93,6 +97,9 @@ func TestEvidenceProducerReadsAdmittedArtifactAndMountsReadOnlyForLPBS(t *testin
 	}
 	if result == nil || result.Verdict != "PRODUCER_COMPLETED" {
 		t.Fatalf("producer result = %+v", result)
+	}
+	if _, err := os.Stat(staged); staged == "" || !os.IsNotExist(err) {
+		t.Fatal("staged candidate source was not cleaned up")
 	}
 	if !called {
 		t.Fatal("artifact reader was not called")
@@ -106,6 +113,19 @@ func TestEvidenceProducerReadsAdmittedArtifactAndMountsReadOnlyForLPBS(t *testin
 	}
 	if !strings.Contains(string(got), "Read-only file system") || !strings.HasSuffix(string(got), "verified-appimage") {
 		t.Fatalf("producer saw artifact %q", got)
+	}
+
+	// A failed preparation must not leak a partially materialized checkout.
+	staged = ""
+	service.SetCandidateSourceDependencyInstaller(candidateSourceDependencyInstallerFunc(func(context.Context, string, string) error {
+		return errors.New("cache unavailable")
+	}))
+	_, err = service.runEvidenceProducer(context.Background(), SuiteExecutionInput{Request: orchestratorRequest("s2d-failed-install"), ArtifactRoot: artifacts, EvidenceProducer: cmd})
+	if err == nil || !strings.Contains(err.Error(), "cache unavailable") {
+		t.Fatalf("candidate preparation error = %v", err)
+	}
+	if _, err := os.Stat(staged); staged == "" || !os.IsNotExist(err) {
+		t.Fatal("failed preparation leaked the staged candidate")
 	}
 }
 

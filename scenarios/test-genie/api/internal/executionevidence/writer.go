@@ -10,11 +10,14 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"google.golang.org/protobuf/proto"
 )
 
 const ManifestFile = "evidence-manifest.json"
 
-const maxManifestBytes = 2 * 1024 * 1024
+const maxManifestBytes = 2 << 20
+const maxLegacyManifestBytes = 16 << 20
 
 // Writer is the one write seam for run-owned evidence. It writes immutable
 // files by temporary-file replacement and never returns artifact bytes to the
@@ -111,7 +114,13 @@ func (w *Writer) WriteManifest(manifest Manifest) error {
 	if err := manifest.Validate(); err != nil {
 		return err
 	}
-	return w.writeJSONAtomically(ManifestFile, manifest)
+	manifest.Phases = append([]PhaseSummary(nil), manifest.Phases...)
+	stripPresentationFindings(&manifest)
+	payload, err := encodeManifest(manifest)
+	if err != nil {
+		return err
+	}
+	return w.publishManifest(payload)
 }
 
 // ManifestPath returns the manifest path under this writer's run root.
@@ -131,16 +140,25 @@ func ReadManifest(runRoot string) (Manifest, error) {
 		return Manifest{}, fmt.Errorf("open evidence manifest: %w", err)
 	}
 	defer file.Close()
-	decoder := json.NewDecoder(io.LimitReader(file, maxManifestBytes+1))
+	raw, err := io.ReadAll(io.LimitReader(file, maxLegacyManifestBytes+1))
+	if err != nil {
+		return Manifest{}, fmt.Errorf("read evidence manifest: %w", err)
+	}
+	if len(raw) > maxLegacyManifestBytes {
+		return Manifest{}, fmt.Errorf("%w: manifest exceeds legacy read limit of %d bytes", ErrArtifactTooLarge, maxLegacyManifestBytes)
+	}
 	var manifest Manifest
-	if err := decoder.Decode(&manifest); err != nil {
+	if err := json.Unmarshal(raw, &manifest); err != nil {
 		return Manifest{}, fmt.Errorf("decode evidence manifest: %w", err)
 	}
-	if extra, err := decoder.Token(); err != io.EOF || extra != nil {
-		if err == nil {
-			return Manifest{}, fmt.Errorf("%w: manifest has trailing data", ErrCorruptEvidence)
+	legacy := stripPresentationFindings(&manifest)
+	if len(raw) > maxManifestBytes {
+		if !legacy {
+			return Manifest{}, fmt.Errorf("%w: manifest exceeds %d bytes", ErrArtifactTooLarge, maxManifestBytes)
 		}
-		return Manifest{}, fmt.Errorf("decode evidence manifest tail: %w", err)
+		if _, err := encodeManifest(manifest); err != nil {
+			return Manifest{}, err
+		}
 	}
 	if err := manifest.Validate(); err != nil {
 		return Manifest{}, err
@@ -148,14 +166,45 @@ func ReadManifest(runRoot string) (Manifest, error) {
 	return manifest, nil
 }
 
-func (w *Writer) writeJSONAtomically(relativePath string, value any) error {
-	destination, err := w.resolve(relativePath)
+// Older v1 indexes copied per-location detail from the presentation in
+// findings.json. Preserve the provider's full presentation for other consumers.
+func stripPresentationFindings(m *Manifest) bool {
+	changed := false
+	for i := range m.Phases {
+		p := m.Phases[i].PhasePresentation
+		for _, c := range p.GetCapabilities() {
+			if len(c.GetFindings()) == 0 {
+				continue
+			}
+			summary := proto.CloneOf(p)
+			for _, capability := range summary.Capabilities {
+				if capability != nil {
+					capability.Findings = nil
+				}
+			}
+			m.Phases[i].PhasePresentation = summary
+			changed = true
+			break
+		}
+	}
+	return changed
+}
+
+func encodeManifest(manifest Manifest) ([]byte, error) {
+	payload, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("marshal evidence manifest: %w", err)
+	}
+	if len(payload) > maxManifestBytes {
+		return nil, fmt.Errorf("%w: manifest is %d bytes (limit %d)", ErrArtifactTooLarge, len(payload), maxManifestBytes)
+	}
+	return payload, nil
+}
+
+func (w *Writer) publishManifest(payload []byte) error {
+	destination, err := w.resolve(ManifestFile)
 	if err != nil {
 		return err
-	}
-	payload, err := json.MarshalIndent(value, "", "  ")
-	if err != nil {
-		return fmt.Errorf("marshal evidence manifest: %w", err)
 	}
 	return writeTempAndPublish(destination, ".manifest-*.tmp", func(target io.Writer) error {
 		if _, err := target.Write(payload); err != nil {

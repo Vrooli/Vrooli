@@ -13,6 +13,7 @@ import (
 	"test-genie/internal/orchestrator"
 
 	"github.com/vrooli/api-core/discovery"
+	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	readinessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/readiness"
 	readinessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/readiness/readinessv1connect"
 	validationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/validation"
@@ -27,8 +28,6 @@ const (
 	regressionBinding    = "test-genie.runs.compare-release"
 	performanceCriterion = "performance-capacity-proven"
 	performanceBinding   = "test-genie.performance.readiness"
-	lpbsJourneyCriterion = "lpbs-journey-qualification"
-	lpbsJourneyBinding   = "test-genie.lpbs.journey-qualification"
 )
 
 // ReleaseComparison is the bounded result needed to attribute Test Genie's
@@ -155,7 +154,7 @@ func (r *DeploymentManagerReadinessReporter) Report(ctx context.Context, req orc
 	return nil
 }
 
-// ReportEvidenceProduction publishes the terminal owner result for an LPBS
+// ReportEvidenceProduction publishes the terminal owner result for a signed
 // evidence-production receipt. Receipt and child-run IDs are immutable, so a
 // repeated call after a DM outage has the same identity, status, timestamp,
 // and reference and replaces the same readiness observation.
@@ -183,46 +182,38 @@ func (r *DeploymentManagerReadinessReporter) ReportEvidenceProduction(ctx contex
 	if qualification.GetProfileId() == "" || qualification.GetCandidateCommit() == "" || qualification.GetArtifactDigest() == "" || qualification.GetChannel() == "" || qualification.GetPolicyVersion() <= 0 || len(qualification.GetTargets()) == 0 || qualification.GetCandidateId() == "" || qualification.GetDestinationRevisionId() == "" || qualification.GetAuthorizationEpoch() == 0 {
 		return errors.New("release qualification identity is incomplete")
 	}
-	childRunID := ""
-	childSucceeded := false
-	for _, child := range receipt.GetChildren() {
-		if child == nil || child.GetOwner() != "test-genie" || child.GetChildId() != "scenario:"+pin.GetProvider()+":evidence:"+pin.GetProducer() {
-			continue
-		}
-		childRunID = strings.TrimSpace(child.GetOperationId())
-		childSucceeded = child.GetState() == validationv1.ChildOperationState_CHILD_OPERATION_STATE_SUCCEEDED
-		break
+	pkg := intent.GetS2DCandidateArtifact()
+	if pin.GetProvider() != qualification.GetScenario() || pin.GetProducer() != "journey-qualification" || pkg == nil || pkg.GetFormat() == "tar.gz" {
+		return errors.New("package qualification requires the scenario's declared desktop producer and exact custody package")
 	}
-	set := receipt.GetProducedEvidenceSet()
-	if set != nil {
-		if childRunID != "" && set.GetRunId() != childRunID {
-			return errors.New("evidence receipt child run differs from produced evidence run")
-		}
-		childRunID = strings.TrimSpace(set.GetRunId())
-		childSucceeded = childSucceeded && childRunID != ""
+	expected := &validationv1.CreateEvidenceProductionRequest{Provider: pin.Provider, Producer: pin.Producer, ExpectedCandidateIdentity: intent.ExpectedIdentity, ReleaseQualification: intent.ReleaseQualification, S2DCandidateArtifact: pkg}
+	if err := deliveryramp.CheckQualificationReceipt(receipt, expected); err != nil {
+		return err
 	}
 	status := "failed"
-	if receipt.GetState() == validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED {
-		if !childSucceeded || set == nil || set.GetProducerReceiptId() != receipt.GetReceiptId() || set.GetProducer() != pin.GetProducer() || set.GetTarget() != qualification.GetScenario() || receipt.GetAdmittedIdentity() == nil || set.GetCandidateIdentity() != receipt.GetAdmittedIdentity().GetIdentity() {
-			return errors.New("successful qualification is missing its exact durable producer evidence set")
-		}
+	switch receipt.GetState() {
+	case validationv1.ReceiptState_RECEIPT_STATE_SUCCEEDED:
 		status = "passed"
+	case validationv1.ReceiptState_RECEIPT_STATE_FAILED, validationv1.ReceiptState_RECEIPT_STATE_CANCELLED, validationv1.ReceiptState_RECEIPT_STATE_SUPERSEDED, validationv1.ReceiptState_RECEIPT_STATE_DEGRADED:
+	default:
+		return errors.New("readiness requires a terminal producer receipt")
 	}
-	if status == "passed" && childRunID == "" {
-		return errors.New("successful qualification is missing its durable producer run ID")
+	childRunID := receipt.GetProducedEvidenceSet().GetRunId()
+	if childRunID == "" {
+		for _, child := range receipt.GetChildren() {
+			if child.GetOwner() == "test-genie" && child.GetChildId() == "scenario:"+pin.GetProvider()+":evidence:"+pin.GetProducer() {
+				childRunID = child.GetOperationId()
+				break
+			}
+		}
 	}
-	reference := "test-genie:validation-receipt:" + receipt.GetReceiptId()
-	if childRunID != "" {
-		reference += ":run:" + childRunID
-	}
-	detail := fmt.Sprintf("terminal evidence production receipt=%s state=%s reason=%s", receipt.GetReceiptId(), receipt.GetState(), receipt.GetReasonCode())
-	if childRunID != "" {
-		detail += " run=" + childRunID
-	}
+	reference := deliveryramp.QualificationReference(receipt.GetReceiptId(), childRunID)
+	detail := fmt.Sprintf("package %s/%s %s, producer receipt %s, state %s, reason %s", pkg.Platform, pkg.Architecture, pkg.Format, receipt.GetReceiptId(), receipt.GetState(), receipt.GetReasonCode())
+
 	response, err := r.client.ReportEvidence(ctx, connect.NewRequest(&readinessv1.ReportEvidenceRequest{
 		Scenario: qualification.GetScenario(), ProfileId: qualification.GetProfileId(), CandidateCommit: qualification.GetCandidateCommit(),
 		ArtifactDigest: qualification.GetArtifactDigest(), Targets: append([]string(nil), qualification.GetTargets()...), Channel: qualification.GetChannel(),
-		PolicyVersion: qualification.GetPolicyVersion(), CriterionId: lpbsJourneyCriterion, ProducerBinding: lpbsJourneyBinding,
+		PolicyVersion: qualification.GetPolicyVersion(), CriterionId: deliveryramp.DesktopQualificationCriterion, ProducerBinding: deliveryramp.DesktopQualificationBinding,
 		ProducerVersion: "test-genie", Status: status, ObservedAt: timestamppb.New(receipt.GetTerminalAt().AsTime()), EvidenceReference: reference,
 		Detail: detail, CandidateId: qualification.GetCandidateId(), DestinationRevisionId: qualification.GetDestinationRevisionId(),
 		AuthorizationEpoch: qualification.GetAuthorizationEpoch(),
@@ -230,7 +221,7 @@ func (r *DeploymentManagerReadinessReporter) ReportEvidenceProduction(ctx contex
 	if err != nil {
 		return fmt.Errorf("report terminal qualification receipt %s: %w", receipt.GetReceiptId(), err)
 	}
-	if response == nil || response.Msg == nil || !response.Msg.GetAccepted() {
+	if response == nil || !response.Msg.GetAccepted() || response.Msg.GetCriterionId() != deliveryramp.DesktopQualificationCriterion || response.Msg.GetProducerBinding() != deliveryramp.DesktopQualificationBinding || response.Msg.GetIdentityKey() == "" {
 		return fmt.Errorf("report terminal qualification receipt %s: Deployment Manager did not accept the evidence", receipt.GetReceiptId())
 	}
 	return nil

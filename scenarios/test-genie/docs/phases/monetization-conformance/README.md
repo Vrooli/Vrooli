@@ -34,9 +34,79 @@ or LPBS atomic-reservation posture. L4 is a clean monetization contract.
 
 These findings are gating errors because each can undermine account isolation.
 
-The provider contract is version `1.3.0`. An entitled scenario must declare
+The provider contract is version `1.5.0`. An entitled scenario must declare
 `account_surface_paths` and `journey_probe_paths`; scenarios outside the paid
 release surface may remain not applicable.
+
+## Reading a customer account
+
+Prose Studio shows linked accounts and usage in Settings. Compute Manager
+owns rental admission, holds, and charges. The signed allowance displayed
+in Prose Studio belongs to Compute Manager. A second product meter would
+attribute the same work to the wrong app.
+
+The provider reports `dependency_role=account_view` when all these checks agree.
+
+- The enabled LPBS dependency declares exactly one use, `account-view` in the
+  `account` group. The service name matches the target. The principal inventory
+  exists and grants no LPBS authority.
+- Production Go code imports the shared `monetization-go/accountview` reader
+  and calls `accountview.NewReader()`. The provider checks application sources
+  for direct LPBS access, entitlement gates, payment clients, checkout,
+  reservations and usage reporting. Any such evidence requires a product
+  review. This static inventory cannot authorize a transaction.
+- A monetization sidecar always takes precedence. Registration in the active
+  bundle requires a product declaration. An unavailable catalog degrades
+  validation. Service credential and identity checks still run.
+
+Version 1.4.0 predates account views. Compare the running provider version
+with the LPBS phase descriptor when the source and result disagree.
+
+To compare this checkout with the active local catalog while leaving the
+running service unchanged, run the opt-in check from the repository root.
+
+```bash
+cd scenarios/landing-page-business-suite/api
+LPBS_ACCOUNT_VIEW_CATALOG_TEST=1 go test -v -count=1 -run '^TestActiveAccountViewCatalog$' ./internal/monetization
+```
+
+The check reads the active bundle through the LPBS plans command. It reads
+only registered app keys from the local managed LPBS PostgreSQL binding in a
+read-only transaction and rolls back. It runs the checkout’s provider against
+the Prose Studio source and reports the version, role, count and result.
+This checks the installation using that binding. A remote LPBS or custom
+database requires a matching catalog reader. Test Genie continues to report
+the version served by the running provider.
+
+## Publishing other apps
+
+The LPBS dependency selects a scenario for inspection. A server that only
+manages releases can publish other apps without selling its own features.
+The provider reports `dependency_role=release_management` in its native
+detail when the following evidence agrees.
+
+- The LPBS dependency declares `release-management` and optionally
+  `shop-sales` in `uses`. The server calls the corresponding readiness
+  and sales endpoints.
+- The scenario declares its own release principal with exactly the
+  LPBS release scope. An additional LPBS role requires separate review.
+- The source has no detected entitlement client, metering, or consumer
+  billing paths. A monetization sidecar always takes precedence.
+- The configured LPBS bundle must be checked live. A matching catalog
+  app requires a product declaration. An unavailable check degrades the
+  result. Publisher checks read the active bundle’s app keys only. Product
+  declarations also require the tier limits used to check their meters.
+
+If the result conflicts with the declared role, compare the running LPBS
+`DescribeProvider` response for `monetization-conformance` with the maturity
+version in LPBS’s `.vrooli/test-genie.json`. Version 1.3.0 predates publisher
+classification. Refresh a stale provider through the scenario lifecycle and
+repeat the check before changing the product declaration.
+
+Credential and identity checks still run. Marked temporary build
+snapshots contain dependencies and copies of other apps, so the scanner
+excludes those snapshots. A folder name alone cannot exclude source.
+Static evidence describes dependency use and cannot authorize a release.
 
 ## The canonical fix
 

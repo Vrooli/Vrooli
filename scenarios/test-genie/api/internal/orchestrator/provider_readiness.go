@@ -81,6 +81,7 @@ func (o *SuiteOrchestrator) checkProviderReadiness(
 	logWriter io.Writer,
 	emit ExecutionEventCallback,
 ) providerReadinessPlan {
+	ctx = providerreadiness.WithLeaseOwner(ctx, env.ScenarioName, env.RunID)
 	active := make([]phases.Definition, 0, len(defs))
 	blocked := make(map[string]providerreadiness.Outcome)
 	outcomes := make([]providerreadiness.Outcome, 0, len(defs))

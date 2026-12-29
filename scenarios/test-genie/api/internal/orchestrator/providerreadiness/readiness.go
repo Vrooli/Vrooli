@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
@@ -199,7 +200,7 @@ type Manager struct {
 	// providerLocks serialize the complete readiness lifecycle for one
 	// provider across durable runs. Different providers remain concurrent, but
 	// two runs can never restart/start/probe the same provider simultaneously.
-	providerLocks sync.Map // map[string]chan struct{}
+	providerLocks sync.Map // map[string]*providerGate
 }
 
 // StaleReport summarizes what the staleness rails did during a run, so the cost
@@ -284,6 +285,24 @@ func NewManager() *Manager {
 	}
 }
 
+type providerGate struct {
+	token chan struct{}
+	owner atomic.Value // string, diagnostic only
+}
+
+type leaseOwnerKey struct{}
+
+// WithLeaseOwner identifies the suite holding a readiness or execution lease.
+// Only the target and run ID belong in a different suite's diagnostic.
+func WithLeaseOwner(ctx context.Context, target, runID string) context.Context {
+	if runID == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, leaseOwnerKey{}, fmt.Sprintf("%q run %q", target, runID))
+}
+
+var errOwnershipWait = errors.New("ownership wait")
+
 // LeaseProviderContext acquires the provider exclusion using exactly the
 // caller's context. Prefer AcquireProvider for run preparation and execution,
 // where queue time needs an explicit limit.
@@ -295,17 +314,24 @@ func (m *Manager) LeaseProviderContext(ctx context.Context, provider string) (fu
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	lockValue, _ := m.providerLocks.LoadOrStore(provider, make(chan struct{}, 1))
-	gate := lockValue.(chan struct{})
+	lockValue, _ := m.providerLocks.LoadOrStore(provider, &providerGate{token: make(chan struct{}, 1)})
+	gate := lockValue.(*providerGate)
 	select {
-	case gate <- struct{}{}:
+	case gate.token <- struct{}{}:
 		if err := ctx.Err(); err != nil {
-			<-gate
+			<-gate.token
 			return nil, err
 		}
-		var once sync.Once
-		return func() { once.Do(func() { <-gate }) }, nil
+		owner, _ := ctx.Value(leaseOwnerKey{}).(string)
+		gate.owner.Store(owner)
+		return sync.OnceFunc(func() {
+			gate.owner.Store("")
+			<-gate.token
+		}), nil
 	case <-ctx.Done():
+		if owner, _ := gate.owner.Load().(string); owner != "" {
+			return nil, fmt.Errorf("%w (lease held by %s)", ctx.Err(), owner)
+		}
 		return nil, ctx.Err()
 	}
 }
@@ -326,9 +352,9 @@ func (m *Manager) AcquireProvider(ctx context.Context, provider string) (func(),
 		return release, nil
 	}
 	if ctx.Err() != nil {
-		return nil, fmt.Errorf("provider %s ownership wait canceled with run: %w", provider, ctx.Err())
+		return nil, fmt.Errorf("provider %s %w canceled with run: %w", provider, errOwnershipWait, ctx.Err())
 	}
-	return nil, fmt.Errorf("provider %s ownership wait exceeded %s: %w", provider, limit, err)
+	return nil, fmt.Errorf("provider %s %w exceeded %s: %w", provider, errOwnershipWait, limit, err)
 }
 
 func (m *Manager) Check(ctx context.Context, in Input, logWriter io.Writer) Outcome {
@@ -756,6 +782,9 @@ func ResultObservation(out Outcome) phases.Observation {
 }
 
 func FailureClass(out Outcome) string {
+	if errors.Is(out.Err, errOwnershipWait) && errors.Is(out.Err, context.DeadlineExceeded) {
+		return phases.FailureClassTimeout
+	}
 	switch out.Status {
 	case OutcomeContractInvalid, OutcomeIdentityMismatch, OutcomeStale:
 		return phases.FailureClassMaturityContract
@@ -765,6 +794,9 @@ func FailureClass(out Outcome) string {
 }
 
 func Remediation(out Outcome) string {
+	if errors.Is(out.Err, errOwnershipWait) {
+		return "Wait for the provider lease to be released, then retry the affected phases. If the holding run is listed, use `test-genie runs wait --json <target> <run-id>` to wait for it."
+	}
 	if out.SkipsWithoutFailure() {
 		return "Start " + out.ProviderScenario + " through lifecycle if this best-effort phase should run."
 	}

@@ -34,6 +34,7 @@ require (
 	github.com/vrooli/platform-go v0.0.0 // indirect
 	github.com/vrooli/vrooli-cli-go v0.0.0 // indirect
 	github.com/vrooli/vrooli/packages/agentmanager-client-go v0.0.0 // indirect
+	github.com/vrooli/vrooli/packages/delivery-ramp-go v0.0.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	golang.org/x/mod v0.42.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
@@ -69,3 +70,5 @@ replace github.com/vrooli/envkit-go => ../../../packages/envkit-go
 replace github.com/vrooli/vrooli/packages/agentmanager-client-go => ../../../packages/agentmanager-client-go
 
 replace github.com/vrooli/vrooli-cli-go => ../../../packages/vrooli-cli-go
+
+replace github.com/vrooli/vrooli/packages/delivery-ramp-go => ../../../packages/delivery-ramp-go

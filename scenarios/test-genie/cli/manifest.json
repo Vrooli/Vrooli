@@ -55,6 +55,7 @@
       "description": "Scenario-local compatibility and operator commands exposed at the CLI root",
       "flat": true,
       "commands": [
+        {"name":"inspect-package","description":"Inspect a pinned Windows package in the Test Genie producer sandbox","binding":{"kind":"local"},"governance":{"effect":"write","run_eligible":false,"permissions":["filesystem:read","filesystem:write"]}},
         {"name":"evidence-cutover","description":"Plan or confirmation-gate one offline evidence and SQLite archive or rebuild","binding":{"kind":"local"},"governance":{"effect":"write","run_eligible":false,"permissions":["filesystem:read","filesystem:write"]}},
         {"name":"run-tests","description":"Trigger the scenario-local test runner","binding":{"kind":"local"},"governance":{"effect":"write","run_eligible":false,"permissions":["network:internal"]}},
         {"name":"health","description":"Show Test Genie self-health","binding":{"kind":"local"},"governance":{"effect":"read","run_eligible":true,"permissions":["network:internal"]}},
@@ -121,6 +122,21 @@
               "fail": "empty"
             }
           }
+        },
+        {
+          "name": "deleted",
+          "description": "List removed evidence by stable run ID, deletion reason and time",
+          "flags": [
+            {"name":"scenario","required":true,"description":"Scenario id","bind":{"field":"target"}},
+            {"name":"statuses","description":"Comma-separated run statuses"},
+            {"name":"page-size","required":true,"description":"Bounded page size from 1 to 1000"},
+            {"name":"cursor","description":"Last deleted run ID on the previous page"},
+            {"name":"snapshot-fingerprint","description":"Snapshot returned with the previous page"}
+          ],
+          "binding": {"kind":"connect-rpc","service":"RunsService","method":"ListDeletedRuns"},
+          "governance": {"effect":"read","run_eligible":true,"permissions":["network:internal"]},
+          "architecture": {"primitive":"proto_list"},
+          "semantics": {"kind":"query","verdict":{"path":"deleted_runs","pass":"nonempty","fail":"empty"}}
         },
         {
           "name": "show",

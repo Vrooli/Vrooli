@@ -98,7 +98,23 @@
           "workingDirectory": { "type": "string", "minLength": 1 },
           "timeout": { "type": "string", "minLength": 1 },
           "maximumOutputBytes": { "type": "integer", "minimum": 1, "maximum": 16777216 },
-          "mutatesLifecycle": { "type": "boolean" }
+          "mutatesLifecycle": { "type": "boolean" },
+          "qualificationInputs": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "goPeers": {
+                "type": "array",
+                "maxItems": 32,
+                "uniqueItems": true,
+                "items": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" }
+              },
+              "scanScenarioCode": { "type": "boolean" },
+              "supplierPolicies": { "type": "boolean" },
+              "minio": { "type": "boolean" },
+              "playwright": { "type": "boolean" }
+            }
+          }
         }
       }
     },

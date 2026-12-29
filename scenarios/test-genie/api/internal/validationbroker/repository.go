@@ -199,6 +199,16 @@ func (r *Repository) GetIntent(ctx context.Context, receiptID string) (*validati
 	return intent, nil
 }
 
+const candidateAssertionKey = "candidate_identity_assertion_sha256"
+
+func expectedCandidateDigest(identity *validationv1.SourceIdentity) (string, error) {
+	data, err := proto.MarshalOptions{Deterministic: true}.Marshal(identity)
+	if err != nil {
+		return "", err
+	}
+	return digestBytes(data), nil
+}
+
 func (r *Repository) FindEvidenceProductionReplay(ctx context.Context, request *validationv1.CreateEvidenceProductionRequest) (*validationv1.ValidationReceipt, error) {
 	var receiptBytes, intentBytes []byte
 	err := r.db.QueryRowContext(ctx, `SELECT receipt_proto, intent_proto FROM validation_receipts WHERE caller_scenario = ? AND idempotency_key = ?`, request.GetCallerScenario(), request.GetIdempotencyKey()).Scan(&receiptBytes, &intentBytes)
@@ -217,7 +227,17 @@ func (r *Repository) FindEvidenceProductionReplay(ctx context.Context, request *
 	if stored.GetPurpose() != validationv1.ValidationPurpose_VALIDATION_PURPOSE_EVIDENCE_PRODUCTION || pin == nil || pin.GetProvider() != request.GetProvider() || pin.GetProducer() != request.GetProducer() || stored.GetCallerExecutionId() != request.GetCallerExecutionId() || stored.GetPlanId() != request.GetPlanId() || len(targets) != 1 || targets[0].GetId() != request.GetCandidateScenario() {
 		return nil, ErrIdempotencyKey
 	}
-	if !proto.Equal(request.GetExpectedCandidateIdentity(), stored.GetExpectedIdentity()) || !proto.Equal(request.GetCandidateEvidence(), stored.GetCandidateEvidence()) || !proto.Equal(request.GetReleaseQualification(), stored.GetReleaseQualification()) || !proto.Equal(request.GetS2DCandidateArtifact(), stored.GetS2DCandidateArtifact()) || !proto.Equal(request.GetCloudTargetVerification(), stored.GetCloudTargetVerification()) {
+	// Older receipts have only the resolved identity. Keep their strict
+	// equality check rather than guessing which fields were originally sent.
+	sameIdentity := proto.Equal(request.GetExpectedCandidateIdentity(), stored.GetExpectedIdentity())
+	if original := stored.GetCallerAttributes()[candidateAssertionKey]; original != "" {
+		digest, err := expectedCandidateDigest(request.GetExpectedCandidateIdentity())
+		if err != nil {
+			return nil, err
+		}
+		sameIdentity = digest == original
+	}
+	if !sameIdentity || !proto.Equal(request.GetCandidateEvidence(), stored.GetCandidateEvidence()) || !proto.Equal(request.GetReleaseQualification(), stored.GetReleaseQualification()) || !proto.Equal(request.GetS2DCandidateArtifact(), stored.GetS2DCandidateArtifact()) || !proto.Equal(request.GetCloudTargetVerification(), stored.GetCloudTargetVerification()) {
 		return nil, ErrIdempotencyKey
 	}
 	return decodeReceipt(receiptBytes)

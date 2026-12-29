@@ -13,34 +13,17 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"reflect"
 	"strings"
 
 	"github.com/vrooli/api-core/discovery"
-	"github.com/vrooli/api-core/servicetoken"
-	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
-)
-
-const (
-	principal = "test-genie-s2d-artifact-reader"
-	audience  = "scenario-to-desktop"
-	scope     = "scenario-to-desktop:read"
-	resource  = "scenario-to-desktop"
+	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
+	"test-genie/internal/readerauth"
 )
 
 // QualificationIdentity mirrors the identity returned by S2D with JSON tags
 // matching its wire contract.
-type QualificationIdentity struct {
-	Scenario               string `json:"scenario"`
-	ProfileID              string `json:"profile_id"`
-	CandidateCommit        string `json:"candidate_commit"`
-	ArtifactManifestDigest string `json:"artifact_manifest_digest"`
-	Target                 string `json:"target"`
-	Channel                string `json:"channel"`
-	PolicyVersion          int32  `json:"policy_version"`
-	CandidateID            string `json:"candidate_id"`
-	DestinationRevisionID  string `json:"destination_revision_id"`
-	AuthorizationEpoch     uint64 `json:"authorization_epoch"`
-}
+type QualificationIdentity = deliveryramp.ArtifactQualification
 
 // Client downloads one opaque object. HTTP and authorization are injectable so
 // callers can isolate transport tests without minting or provisioning tokens.
@@ -60,24 +43,7 @@ func NewDefaultClient() *Client {
 		ResolveBaseURL: func(ctx context.Context) (string, error) {
 			return discovery.ResolveScenarioURLDefault(ctx, "scenario-to-desktop")
 		},
-		Authorization: func(ctx context.Context) (string, error) {
-			authority, err := credentialauthority.Default()
-			if err != nil {
-				return "", err
-			}
-			identity, err := credentialauthority.ParseIdentity("scenario-authenticator/service-principal/" + principal + "/" + resource)
-			if err != nil {
-				return "", err
-			}
-			tokens := servicetoken.New(servicetoken.Config{
-				Name:       "test-genie S2D candidate artifact reader",
-				Expect:     servicetoken.ExpectIdentity(principal, audience, scope),
-				Credential: func(context.Context) (string, error) { return authority.Require(identity, "credential") },
-			}, servicetoken.WithExchanger(servicetoken.AuthenticatorExchanger(http.DefaultClient, func(ctx context.Context) (string, error) {
-				return discovery.ResolveScenarioURLDefault(ctx, "scenario-authenticator")
-			})))
-			return tokens.Authorization(ctx)
-		},
+		Authorization: readerauth.Artifact.Authorization(),
 	}
 }
 
@@ -115,7 +81,9 @@ func (c *Client) Read(ctx context.Context, objectID, expectedDigest string, expe
 	if client == nil {
 		client = http.DefaultClient
 	}
-	resp, err := client.Do(req)
+	local := *client
+	local.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := local.Do(req)
 	if err != nil {
 		return fmt.Errorf("request candidate artifact: %w", err)
 	}
@@ -135,15 +103,20 @@ func (c *Client) Read(ctx context.Context, objectID, expectedDigest string, expe
 	if err = json.Unmarshal(identityBytes, &gotQualification); err != nil {
 		return errors.New("candidate artifact qualification header is invalid")
 	}
-	if gotQualification != expectedQualification {
+	if !reflect.DeepEqual(gotQualification, expectedQualification) {
 		return errors.New("candidate artifact qualification identity does not match expected identity")
 	}
+	pkg := expectedQualification.Package
+	if pkg != nil && (pkg.Validate(expectedQualification.Target) != nil || pkg.ArtifactDigest != expectedDigest || pkg.ObjectID != objectID || resp.ContentLength != pkg.SizeBytes) {
+		return errors.New("candidate artifact package or length differs from the retained identity")
+	}
 	h := sha256.New()
-	if _, err = io.Copy(io.MultiWriter(dst, h), resp.Body); err != nil {
+	n, err := io.Copy(io.MultiWriter(dst, h), resp.Body)
+	if err != nil {
 		return fmt.Errorf("stream candidate artifact: %w", err)
 	}
 	actual := "sha256:" + hex.EncodeToString(h.Sum(nil))
-	if actual != gotDigest {
+	if actual != gotDigest || (pkg != nil && n != pkg.SizeBytes) {
 		return errors.New("candidate artifact body digest does not match its verified header")
 	}
 	return nil
