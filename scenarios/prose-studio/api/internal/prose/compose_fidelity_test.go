@@ -165,6 +165,35 @@ func TestFidelityReviewRestoresMissingLiteralAndAuditsEvidence(t *testing.T) {
 	require.Equal(t, "Revised article using "+exact+" exactly.", r.Drafts[0])
 }
 
+func TestCompactAndScriptGuidanceScopesClaimsAndRejectsArtifacts(t *testing.T) {
+	service, _ := newTestService(t)
+	studio := NewStudio(service)
+	situations, err := studio.Situations(t.Context())
+	require.NoError(t, err)
+	byID := map[string]Situation{}
+	for _, s := range situations {
+		byID[s.ID] = s
+	}
+	for _, id := range []string{"social-post", "launch-video", "ai-ugc"} {
+		require.Contains(t, byID[id].Instructions, "exact strength and scope of the supplied evidence", id)
+		require.Contains(t, byID[id].Instructions, "absolute guarantee", id)
+		require.Contains(t, byID[id].Instructions, "footer artifact", id)
+	}
+
+	r := Run{Request: Brief{Message: "Write a 15-second vertical script with timed beats."}, Situation: &Situation{ID: "launch-video", TimedScript: true}, ScriptTiming: scriptTiming("Write a 15-second vertical script with timed beats.", 0)}
+	instructions := r.scriptInstructions()
+	require.Contains(t, instructions, "exact strength and scope of the supplied evidence")
+	require.Contains(t, instructions, "absolute guarantee")
+	require.Contains(t, instructions, "unrequested footer")
+	require.Contains(t, instructions, "underscore-joined artifact")
+
+	review, _ := r.reviewInstruction(instructions, "brief")
+	require.Contains(t, review, "exact strength and scope of the supplied evidence")
+	require.Contains(t, review, "privacy boundary")
+	require.Contains(t, review, "Remove any unrequested footer")
+	require.Contains(t, review, "underscore-joined artifact")
+}
+
 func TestOrdinaryShortWritingSkipsFidelityReview(t *testing.T) {
 	short := Run{Request: Brief{Message: "Write a short note.", Context: "Remember the date.", LocalOnly: true}, Situation: &Situation{ID: "email"}}
 	require.False(t, short.needsFidelityReview())

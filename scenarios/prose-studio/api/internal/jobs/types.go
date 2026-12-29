@@ -18,6 +18,10 @@ type Fact struct {
 	Label   string   `json:"label"`
 	Content string   `json:"content"`
 	Tags    []string `json:"tags,omitempty"`
+	// Source records where the verified fact came from (for example a prior
+	// resume, performance review or portfolio link) so an application claim can
+	// be traced back to its evidence.
+	Source string `json:"source,omitempty"`
 }
 
 type Resume struct {

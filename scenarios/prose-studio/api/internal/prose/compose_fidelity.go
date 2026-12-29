@@ -90,6 +90,7 @@ func (r *Run) fidelityIssues() []string {
 	if issue := r.headingListIssue(); issue != "" {
 		issues = append(issues, issue)
 	}
+	issues = append(issues, r.emailFidelityIssues()...)
 	return append(issues, r.scriptIssues()...)
 }
 

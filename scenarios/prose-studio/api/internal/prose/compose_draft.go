@@ -66,7 +66,7 @@ func (s *Studio) draftAndReview(ctx context.Context, r *Run, role, instructions,
 		input += "\nGenerated editorial plan (structure suggestions only; not factual evidence):\n" + string(planJSON)
 		instructions += "\nThe generated editorial plan is fallible. Use it only for structure; verify every factual claim against the original request and supplied evidence, and omit unsupported plan details."
 	}
-	prompt := writingPrompt{role, instructions, input}
+	prompt := writingPrompt{role, instructions + r.characterLimitInstruction(), input}
 	if err := s.writeAlternatives(ctx, r, &prompt); err != nil {
 		return err
 	}

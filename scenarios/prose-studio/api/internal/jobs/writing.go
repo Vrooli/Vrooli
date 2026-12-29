@@ -96,7 +96,7 @@ func ReviewClaims(text string, facts []Fact) []ClaimReview {
 	var reviews []ClaimReview
 	for _, sentence := range sentences.Split(text, -1) {
 		sentence = strings.TrimSpace(sentence)
-		if sentence == "" || (!claimSignal.MatchString(sentence) && !quantities.MatchString(sentence)) {
+		if sentence == "" || (!claimVerb.MatchString(sentence) && !quantities.MatchString(sentence)) {
 			continue
 		}
 		review := ClaimReview{Text: sentence, FactIDs: []string{}}

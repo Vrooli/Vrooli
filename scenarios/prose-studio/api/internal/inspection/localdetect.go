@@ -72,10 +72,11 @@ func detectorArgs() ([]string, error) {
 // re-parsing the display string, and so a short-text abstention (Confident
 // false) is visible rather than a silent pass.
 type LocalReading struct {
-	AILikelihood float64 `json:"ai_likelihood"`
-	Band         string  `json:"band"`
-	Confident    bool    `json:"confident"`
-	Reliability  string  `json:"reliability"`
+	AILikelihood  float64 `json:"ai_likelihood"`
+	Band          string  `json:"band"`
+	Confident     bool    `json:"confident"`
+	Reliability   string  `json:"reliability"`
+	CalibrationID string  `json:"calibration_id,omitempty"`
 }
 
 // runLocalDetector locates and runs the on-host detector. status is one of
@@ -132,8 +133,12 @@ func LocalDetect(ctx context.Context, text string) DetectorResult {
 	}
 	humanlikeness := int((1 - reading.AILikelihood) * 100)
 	result.Summary = fmt.Sprintf("Reads %d%% humanlike", humanlikeness)
+	calibration := reading.CalibrationID
+	if calibration == "" {
+		calibration = reading.Reliability
+	}
 	result.Detail = fmt.Sprintf(
-		"Local AI-likelihood %.2f (band %s, calibration %s). A signal, not a verdict; AI-assisted writing is legitimate.",
-		reading.AILikelihood, reading.Band, reading.Reliability)
+		"Local AI-likelihood %.2f (band %s, calibration %s, reliability %s). A signal, not a verdict; AI-assisted writing is legitimate.",
+		reading.AILikelihood, reading.Band, calibration, reading.Reliability)
 	return result
 }

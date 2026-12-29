@@ -4,6 +4,7 @@ import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { type Corpus, endpoint, url, useAction, useData } from "./api";
 import { Fact, Notice } from "./common";
+import { ComparisonDiagnosticsPanel } from "./ComparisonDiagnostics";
 import { Configure } from "./Configure";
 import { JobRecovery } from "./JobRecovery";
 import { PrivateVoice } from "./PrivateVoice";
@@ -300,34 +301,67 @@ type Reading = {
   b: string;
   vote?: string;
 };
-type Comparison = { cases: Reading[]; eligible: boolean; reason: string };
+type Comparison = {
+  cases: Reading[];
+  eligible?: boolean;
+  reason?: string;
+  diagnostics?: unknown;
+};
 function Ballot({ id, item }: { id: string; item: Reading }) {
   const { t } = useTranslation();
 
   const action = useAction();
   const [facts, setFacts] = useState(false);
   const [notes, setNotes] = useState("");
+  const identical = item.a.trim() === item.b.trim();
+  const choices = identical
+    ? {
+        tie: t(strings.studioTraining.tie),
+        reject: t(strings.studioTraining.rejectBoth),
+      }
+    : {
+        a: t(strings.studioTraining.preferA),
+        b: t(strings.studioTraining.preferB),
+        tie: t(strings.studioTraining.tie),
+        reject: t(strings.studioTraining.rejectBoth),
+      };
   return (
     <>
       <h2>{item.goal || t(strings.studioTraining.compareGoal)}</h2>
       <span className="tag">{t(strings.studioTraining.originalHeldOut)}</span>
       <div className="tr-excerpt">{item.original}</div>
-      <div className="tr-pair">
-        {(["a", "b"] as const).map((key) => (
-          <article className="tr-sheet" key={key}>
+      {identical ? (
+        <div className="tr-pair tr-pair-single">
+          <article className="tr-sheet">
             <span className="tag">
-              {t(strings.studioTraining.reading)} {key.toUpperCase()}
+              {t(strings.studioTraining.bothReadings)}
             </span>
-            <div className="tr-excerpt">{item[key]}</div>
+            <div className="tr-excerpt">{item.a}</div>
           </article>
-        ))}
-      </div>
+        </div>
+      ) : (
+        <div className="tr-pair">
+          {(["a", "b"] as const).map((key) => (
+            <article className="tr-sheet" key={key}>
+              <span className="tag">
+                {t(strings.studioTraining.reading)} {key.toUpperCase()}
+              </span>
+              <div className="tr-excerpt">{item[key]}</div>
+            </article>
+          ))}
+        </div>
+      )}
       {item.vote ? (
         <h3>
           {t(strings.studioTraining.decisionRecorded)} {item.vote}
         </h3>
       ) : (
         <div className="tr-verdict">
+          {identical && (
+            <p className="quiet">
+              {t(strings.studioTraining.identicalReadingsNote)}
+            </p>
+          )}
           <label>
             {t(strings.studioTraining.whatShouldCarryOver)}{" "}
             <textarea
@@ -348,12 +382,7 @@ function Ballot({ id, item }: { id: string; item: Reading }) {
             )}{" "}
           </label>
           <div className="row">
-            {Object.entries({
-              a: t(strings.studioTraining.preferA),
-              b: t(strings.studioTraining.preferB),
-              tie: t(strings.studioTraining.tie),
-              reject: t(strings.studioTraining.rejectBoth),
-            }).map(([vote, label]) => (
+            {Object.entries(choices).map(([vote, label]) => (
               <button
                 key={vote}
                 className="outline"
@@ -408,6 +437,9 @@ function Compare({ c, id }: { c: Corpus; id?: string }) {
       {review.isLoading && <p>{t(strings.studioTraining.loadingReadings)}</p>}
       <Notice error={review.error} retry={review.refetch} />
       {review.data?.reason && <p>{review.data.reason}</p>}
+      {review.data && (
+        <ComparisonDiagnosticsPanel value={review.data.diagnostics} />
+      )}
       {id && item && (
         <>
           <div className="row">

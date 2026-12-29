@@ -1,0 +1,46 @@
+{
+  "id": "software-engineer",
+  "opening": {
+    "company": "Fernwood Labs",
+    "title": "Software Engineer, Payments",
+    "location": "Remote",
+    "url": "https://jobs.example.com/fernwood-labs/software-engineer-payments",
+    "source": "example-job-board",
+    "source_id": "FL-SWE-07",
+    "category": "Engineering",
+    "status": "saved",
+    "description": "Build and operate payment services in Go and PostgreSQL. Improve checkout reliability, review pull requests, and partner with product and support on production readiness."
+  },
+  "postedAt": "2026-12-26T18:00:00Z",
+  "facts": [
+    {
+      "id": "swe-1",
+      "label": "Database migration",
+      "content": "Migrated the billing service to managed Postgres with zero customer-visible downtime.",
+      "tags": ["engineering", "reliability"],
+      "source": "Kindred Grid engineering design doc, April 2025"
+    },
+    {
+      "id": "swe-2",
+      "label": "Checkout latency",
+      "content": "Cut p99 checkout latency from 900 ms to 180 ms by batching ledger writes.",
+      "tags": ["engineering", "metrics"],
+      "source": "Kindred Grid incident review, November 2024"
+    },
+    {
+      "id": "swe-3",
+      "label": "Code review",
+      "content": "Reviewed over 300 pull requests and mentored two interns through their first production releases.",
+      "tags": ["engineering", "mentoring"],
+      "source": "Kindred Grid team charter and review log"
+    }
+  ],
+  "resume": {
+    "title": "Fernwood Labs — Software Engineer, Payments",
+    "content": "Samira Patel\nsamira.patel@example.com\n\nExperience\nSoftware Engineer, Kindred Grid\nMarch 2022 - Present\n- Migrated the billing service to managed Postgres with zero customer-visible downtime.\n- Cut p99 checkout latency from 900 ms to 180 ms by batching ledger writes.\n- Reviewed over 300 pull requests and mentored two interns through their first production releases.\n\nJunior Developer, Kindred Grid\nJuly 2020 - March 2022\n- Wrote Go integration tests for invoice exports and documented the nightly reconciliation job.\n\nSkills\nGo, PostgreSQL, SQL, Docker, Github Actions\n\nEducation\nBachelor of Science, Computer Science, Northgate University\n2016 - 2020"
+  },
+  "coverLetter": {
+    "title": "Fernwood Labs — cover letter",
+    "content": "Dear Fernwood Labs team,\n\nI am writing to apply for the Software Engineer, Payments role. I have spent the past five years at Kindred Grid building backend services in Go and PostgreSQL, and I enjoy the careful work of keeping money-moving systems predictable for the people who depend on them.\n\nAt Kindred Grid, I migrated the billing service to managed Postgres with zero customer-visible downtime. I cut p99 checkout latency from 900 ms to 180 ms by batching ledger writes, and I reviewed over 300 pull requests while mentoring two interns through their first production releases. Those experiences taught me to measure reliability before and after a change and to write down the rollback plan.\n\nI would be glad to discuss how I could help Fernwood Labs improve checkout reliability and production readiness for its payment services. Thank you for considering my application.\n\nRegards,\nSamira Patel"
+  }
+}

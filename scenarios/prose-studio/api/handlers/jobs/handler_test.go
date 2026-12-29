@@ -2,8 +2,11 @@ package jobs
 
 import (
 	"database/sql"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -66,5 +69,58 @@ func TestAcceptanceEndpointReviewsInlineMaterial(t *testing.T) {
 
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/jobs/acceptance", strings.NewReader(`{"kind":"blog"}`)))
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
+func fittedDetectorStub(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "prosedetect")
+	script := "#!/bin/sh\ncat >/dev/null\nprintf '%s\\n' '{\"ai_likelihood\":0.12,\"band\":\"human\",\"confident\":true,\"reliability\":\"fitted\",\"calibration_id\":\"test-fitted\"}'\n"
+	require.NoError(t, os.WriteFile(path, []byte(script), 0o755))
+	return path
+}
+
+func TestPacketAcceptanceEndpointPairsSavedMaterials(t *testing.T) {
+	t.Setenv("PROSEDETECT_BIN", fittedDetectorStub(t))
+	db, err := sql.Open("sqlite", "file:jobs-handler-packet-test?mode=memory&cache=shared")
+	require.NoError(t, err)
+	t.Cleanup(func() { db.Close() })
+	_, err = db.Exec(internal.Schema())
+	require.NoError(t, err)
+	ctx := t.Context()
+	service := internal.New(db, nil)
+	opening, err := service.CreateOpening(ctx, internal.Opening{Company: "Acme", Title: "Platform Engineer", Description: "Build services with Go and PostgreSQL."})
+	require.NoError(t, err)
+	fact, err := service.CreateFact(ctx, internal.Fact{Label: "Migration", Content: "Migrated the billing service to managed Postgres with zero downtime.", Source: "engineering design doc"})
+	require.NoError(t, err)
+	resume, err := service.CreateResume(ctx, internal.Resume{
+		OpeningID: opening.ID, Title: "Acme resume", FactIDs: []string{fact.ID},
+		Content: "Jordan Fox\njordan.fox@example.com\n\nExperience\nSenior Engineer, Acme\nJanuary 2020 - December 2024\n- Migrated the billing service to managed Postgres with zero downtime.\n\nSkills\nGo, PostgreSQL",
+	})
+	require.NoError(t, err)
+	letter, err := service.CreateLetter(ctx, internal.CoverLetter{
+		OpeningID: opening.ID, Title: "Acme letter", FactIDs: []string{fact.ID},
+		Content: "Dear Acme team,\n\nI am applying for the Platform Engineer role. I have worked with Go services and PostgreSQL for four years, mostly on billing and reconciliation tools. Migrated the billing service to managed Postgres with zero downtime, and I enjoy making releases predictable for the team that operates them. I would welcome a conversation about your platform work and how I could contribute to reliable services and clear incident reviews for your customers.\n\nRegards,\nJordan Fox",
+	})
+	require.NoError(t, err)
+	h := New(service)
+	body, err := json.Marshal(internal.PacketRequest{
+		OpeningID: opening.ID, ResumeID: resume.ID, CoverLetterID: letter.ID,
+		PostedAt: "2026-12-28T09:00:00Z", Now: "2026-12-29T12:00:00Z",
+	})
+	require.NoError(t, err)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/jobs/packet/acceptance", strings.NewReader(string(body))))
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	var report internal.PacketReport
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &report))
+	require.Equal(t, "pass", report.Verdict, "resume: %#v\nletter: %#v", report.Resume.Checks, report.CoverLetter.Checks)
+	require.Equal(t, "pass", report.Resume.Verdict)
+	require.Equal(t, "pass", report.CoverLetter.Verdict)
+	require.NotEmpty(t, report.Resume.ClaimSources)
+	require.Equal(t, []string{"engineering design doc"}, report.Resume.ClaimSources[0].Sources)
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/jobs/packet/acceptance", strings.NewReader(`{"resumeId":"`+resume.ID+`"}`)))
 	require.Equal(t, http.StatusBadRequest, rec.Code)
 }

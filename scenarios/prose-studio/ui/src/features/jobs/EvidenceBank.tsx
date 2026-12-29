@@ -58,6 +58,11 @@ export function EvidenceBank({ jobs }: { jobs: JobPreparation }) {
                     <p className="mt-1 whitespace-pre-wrap text-sm leading-6">
                       {fact.content}
                     </p>
+                    {fact.source && (
+                      <p className="mt-2 text-xs text-app-muted-foreground">
+                        {fact.source}
+                      </p>
+                    )}
                   </CardContent>
                 </Card>
               </li>

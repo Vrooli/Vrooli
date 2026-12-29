@@ -43,7 +43,7 @@ func TestBlindReadingsAndFailedGates(t *testing.T) {
 	job := jobRecord{ID: id, State: "evaluated", SHA: sha}
 	job.Result.Artifact.Files = []artifactFile{{"adapter_model.safetensors", checksum("adapter")}}
 	metrics := map[string]float64{"pass_rate": 1, "refusal_rate": 0, "p95_latency_ms": 225}
-	original := evaluation{ID: id, Candidate: checksum("adapter"), Base: checksum("base"), Manifest: manifest, BaseMetrics: metrics, CandidateMetrics: metrics, Cases: []comparisonCase{{"market", "Come by on May 2.", "Stop in on May 2."}}}
+	original := evaluation{ID: id, Candidate: checksum("adapter"), Base: checksum("base"), Manifest: manifest, BaseMetrics: metrics, CandidateMetrics: metrics, Cases: []comparisonCase{{ID: "market", Base: "Come by on May 2.", Candidate: "Stop in on May 2."}}}
 	call := func(op string, v any, want int) object {
 		w := httptest.NewRecorder()
 		s.comparison(op, job, plan, w, httptest.NewRequest("POST", "/", strings.NewReader(encode(v))))

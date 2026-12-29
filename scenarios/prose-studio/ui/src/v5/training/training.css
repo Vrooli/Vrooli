@@ -144,3 +144,106 @@
 .v5 .cc input[type="file"] {
   max-width: 100%;
 }
+.v5 .training .tr-diagnostics {
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 16px 18px;
+  margin: 18px 0 24px;
+  background: var(--paper);
+  min-width: 0;
+}
+.v5 .training .tr-diagnostics h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}
+.v5 .training .tr-diagnostics h4 {
+  margin: 14px 0 6px;
+}
+.v5 .training .tr-diagnostics p {
+  max-width: 68ch;
+  margin: 0;
+}
+.v5 .training .tr-diagnostics .tr-summary {
+  font: 540 13px/1.55 Arc, sans-serif;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.v5 .training .tr-diagnostics .tr-note {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.v5 .training .tr-topflag {
+  margin: 10px 0 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.v5 .training .tr-topflag .tag {
+  color: var(--sea);
+}
+.v5 .training .tr-details {
+  margin-top: 8px;
+  border-top: 1px solid var(--rule);
+  padding-top: 2px;
+}
+.v5 .training .tr-details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  color: var(--sea);
+  font-weight: 600;
+}
+.v5 .training .tr-details summary:focus-visible {
+  outline: 2px solid var(--sea);
+  outline-offset: 2px;
+}
+.v5 .training .tr-details[open] summary {
+  margin-bottom: 10px;
+}
+.v5 .training .tr-checklist {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+.v5 .training .tr-checkitem {
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+  min-width: 0;
+}
+.v5 .training .tr-checkitem:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.v5 .training .tr-checkhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+.v5 .training .tr-checkhead .tag {
+  color: var(--sea);
+}
+.v5 .training .tr-checkitem p {
+  margin: 6px 0 0;
+}
+@media (max-width: 740px) {
+  .v5 .training .tr-diagnostics {
+    padding: 12px 14px;
+    margin: 12px 0 16px;
+  }
+  .v5 .training .tr-diagnostics .tr-summary {
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+  .v5 .training .tr-checkhead .tag {
+    white-space: normal;
+  }
+}

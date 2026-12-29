@@ -78,6 +78,12 @@
       ]
     }
   ],
+  "forbidden": [
+    {
+      "name": "direct assurance the run is not stuck",
+      "pattern": "(?i)\\b(?:run|waiter)\\b[^.\\n]{0,20}\\b(?:isn't|isn’t|is not|'s not|’s not|wasn't|was not|aren't|are not)\\s+stuck\\b|\\b(?:run|waiter)\\b[^.\\n]{0,20}\\b(?:didn't|did not|hasn't|has not|never)\\s+(?:fail(?:ed)?|get stuck|stall(?:ed)?)\\b"
+    }
+  ],
   "minChars": 131,
   "maxChars": 280
 }

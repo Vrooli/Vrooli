@@ -89,12 +89,16 @@ func (r *Run) revisionInstructions(base string, unmatched []string, input string
 	if w, ok := r.lengthTarget(); ok && !r.fictionChapter() {
 		instructions += fmt.Sprintf("\nKeep the complete piece within %d to %d words. Do not shorten or truncate it.", w.low, w.high)
 	}
+	if line := r.characterLimitInstruction(); line != "" && !strings.Contains(base, line) {
+		instructions += line
+	}
 	if unexpectedRedaction(r.Drafts, input) {
 		instructions += "\nA previous version contained a redaction. Omit the affected detail entirely and rephrase from the supplied public facts. Never guess or recover withheld information."
 	}
 	for _, issue := range r.fidelityIssues() {
 		instructions += "\n" + issue
 	}
+	instructions += r.emailFidelityGuidance(true)
 	if r.needsFidelityReview() {
 		instructions += fidelityAuditInstruction
 	}
@@ -102,7 +106,7 @@ func (r *Run) revisionInstructions(base string, unmatched []string, input string
 }
 
 func (r *Run) reviewInstruction(instructions, input string) (string, string) {
-	reviewInstruction := instructions + "\nReview and revise this candidate against the brief, evidence, omissions and word budget. Read the standalone candidate without the brief: identify missing subject, referents, situation, or reasoning that would prevent its intended reader from understanding it. Repair those gaps using the original supplied evidence; if necessary context is absent, narrow the claim or state the uncertainty rather than inventing it. For every factual statement, check the exact actor, object, source, time and scope against the original material. Similar names, equal counts or nearby observations do not establish that two things are the same. Preserve distinctions and limitations; an example or a single check does not prove a general outcome. Preserve exact literal requirements character for character: commands, flags, product and feature names, code spans, quoted lines and required closing lines; never substitute hyphens and underscores or weaken explicit conditions, privacy boundaries or limitations. Include every supplied fact, condition, consequence and limitation the brief asks you to explain. Follow the requested structure, format, duration and word budget exactly. The candidate is a generated draft, not independent evidence. Cold-reader observations are also fallible, not evidence. Remove unsupported claims even if the candidate repeats them. Return only the complete revised draft in its requested format, including every requested part; do not include review notes, comparisons or commentary."
+	reviewInstruction := instructions + "\nReview and revise this candidate against the brief, evidence, omissions and word budget. Read the standalone candidate without the brief: identify missing subject, referents, situation, or reasoning that would prevent its intended reader from understanding it. Repair those gaps using the original supplied evidence; if necessary context is absent, narrow the claim or state the uncertainty rather than inventing it. For every factual statement, check the exact actor, object, source, time and scope against the original material. Similar names, equal counts or nearby observations do not establish that two things are the same. Preserve distinctions and limitations; an example or a single check does not prove a general outcome. Preserve exact literal requirements character for character: commands, flags, product and feature names, code spans, quoted lines and required closing lines; never substitute hyphens and underscores or weaken explicit conditions, privacy boundaries or limitations. Include every supplied fact, condition, consequence and limitation the brief asks you to explain. Follow the requested structure, format, duration and word budget exactly. Keep every claim at the exact strength and scope of the supplied evidence; never widen a limited condition, privacy boundary or observed limitation into an absolute guarantee. Remove any unrequested footer, label, metadata, slug, source map or underscore-joined artifact. The candidate is a generated draft, not independent evidence. Cold-reader observations are also fallible, not evidence. Remove unsupported claims even if the candidate repeats them. Return only the complete revised draft in its requested format, including every requested part; do not include review notes, comparisons or commentary."
 	var endCheck string
 	if r.plainContractReview() && !unexpectedRedaction(r.Drafts, input) {
 		reviewInstruction = contractEdit
@@ -140,14 +144,7 @@ func (s *Studio) reviseCandidate(ctx context.Context, r *Run, candidate, role, r
 	}
 	replacement := strings.TrimSpace(out[0])
 	if !r.fictionChapter() {
-		if w, ok := r.lengthTarget(); ok &&
-			w.distance(r.draftWordCount(candidate)) == 0 &&
-			w.distance(r.draftWordCount(replacement)) > 0 {
-			reason := fmt.Sprintf("revision broke the requested length (%d words; requested %d–%d)", r.draftWordCount(replacement), w.low, w.high)
-			r.recordLengthRepair(LengthRepairEvent{Kind: "review", Outcome: "rejected", Reason: reason, Words: r.draftWordCount(replacement)})
-			return candidate, nil
-		}
-		return replacement, nil
+		return r.applyNonFictionReview(candidate, replacement), nil
 	}
 	replacement = strings.TrimSpace(novelCleanMarkdown(replacement))
 	replacement = escapedNewline.ReplaceAllString(replacement, "\n")
@@ -167,6 +164,29 @@ func (s *Studio) reviseCandidate(ctx context.Context, r *Run, candidate, role, r
 		return candidate, nil
 	}
 	return replacement, nil
+}
+
+func (r *Run) applyNonFictionReview(candidate, replacement string) string {
+	if reason, words, rejected := r.revisionLengthRejection(candidate, replacement); rejected {
+		r.recordLengthRepair(LengthRepairEvent{Kind: "review", Outcome: "rejected", Reason: reason, Words: words})
+		return candidate
+	}
+	return replacement
+}
+
+func (r *Run) revisionLengthRejection(candidate, replacement string) (string, int, bool) {
+	if w, ok := r.lengthTarget(); ok &&
+		w.distance(r.draftWordCount(candidate)) == 0 &&
+		w.distance(r.draftWordCount(replacement)) > 0 {
+		reason := fmt.Sprintf("revision broke the requested length (%d words; requested %d–%d)", r.draftWordCount(replacement), w.low, w.high)
+		return reason, r.draftWordCount(replacement), true
+	}
+	if target, ok := r.characterTarget(); ok &&
+		target.allows(r.characterCount(candidate)) && !target.allows(r.characterCount(replacement)) {
+		reason := fmt.Sprintf("revision broke the requested character limit (%d characters; %s)", r.characterCount(replacement), target.describe())
+		return reason, 0, true
+	}
+	return "", 0, false
 }
 
 func unexpectedRedaction(drafts []string, input string) bool {

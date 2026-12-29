@@ -139,10 +139,15 @@ func (w wordRange) distance(n int) int {
 }
 
 func (s *Studio) checkLength(ctx context.Context, r *Run, prompt writingPrompt) error {
-	target, ok := r.lengthTarget()
-	if !ok {
-		return nil
+	if target, ok := r.lengthTarget(); ok {
+		if err := s.fitWordLengths(ctx, r, prompt, target); err != nil {
+			return err
+		}
 	}
+	return s.fitCharacterBounds(ctx, r, prompt)
+}
+
+func (s *Studio) fitWordLengths(ctx context.Context, r *Run, prompt writingPrompt, target wordRange) error {
 	for i, text := range r.Drafts {
 		body, err := s.fitLength(ctx, r, prompt, text, target)
 		r.Drafts[i] = body

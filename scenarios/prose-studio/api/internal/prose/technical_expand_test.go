@@ -86,6 +86,11 @@ func TestTechnicalExpansionValidationRejectsUnsafeOrFillerPassages(t *testing.T)
 		{"code", useful + " `invented --flag`", "unsupported inline code"},
 		{"flag", useful + " --force", "unsupported flag"},
 		{"number", useful + " 99 items", "unsupported number"},
+		{"false absence", useful + " No intermediate processing limits were reached during the execution.", "unsupported absence"},
+		{"false checkpoint absence", useful + " No checkpoint states remain in the process sequence.", "unsupported absence"},
+		{"absolute guarantee", useful + " Retrying always guarantees completion.", "unverified absolute"},
+		{"unverified condition", useful + " Only if the status is assembled can you finish.", "unverified condition"},
+		{"history distinction", useful + " A historical checkpoint does not preclude later assembly; only an assembled event confirms the final ordered snapshot.", ""},
 		{"short", "Too brief.", "too short"},
 		{"valid", useful, ""},
 	}
@@ -104,14 +109,17 @@ func TestTechnicalExpansionRetriesWithReasonAndKeepsBodyOnFailure(t *testing.T) 
 	body := technicalArticleFixture(140)
 	valid := strings.Repeat("practical detail ", 40)
 	g := &expansionWriter{replies: []string{
-		"In summary, " + strings.Repeat("vague filler ", 60),
-		valid,
+		strings.Repeat("practical detail ", 20) + " No intermediate processing limits were reached during the execution. " + strings.Repeat("practical detail ", 20),
+		"Distinguish a historical checkpoint from the final state. " + valid,
 	}}
 	service.gateway = g
 	r := Run{Request: Brief{Message: "Write roughly 500 words.", LocalOnly: true}, Situation: &Situation{ID: "technical-article"}, Drafts: []string{body}}
 	require.NoError(t, NewStudio(service).checkLength(t.Context(), &r, writingPrompt{role: "write.default"}))
 	require.Len(t, g.calls, 2)
-	require.Contains(t, g.calls[1].Instruction, "previous attempt was rejected because it used generic filler")
+	require.Contains(t, g.calls[1].Instruction, "previous attempt was rejected because it asserted an unsupported absence")
+	require.Contains(t, g.calls[1].Instruction, "Distinguish historical events from final state")
+	require.NotContains(t, r.Drafts[0], "No intermediate processing limits were reached")
+	require.Contains(t, r.Drafts[0], "Distinguish a historical checkpoint from the final state.")
 	require.Contains(t, r.Drafts[0], strings.TrimSpace(valid))
 
 	filler := "In summary, " + strings.Repeat("vague filler ", 60)

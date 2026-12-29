@@ -152,6 +152,9 @@
   gap: 3%;
   margin: 24px 0;
 }
+.v5 .tr-pair.tr-pair-single {
+  grid-template-columns: minmax(0, 1fr);
+}
 .v5 .tr-filter {
   gap: 10px;
 }

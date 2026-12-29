@@ -13,7 +13,7 @@ export type Opening = {
   description?: string;
 };
 
-export type Fact = { id: string; label: string; content: string; tags?: string[] };
+export type Fact = { id: string; label: string; content: string; tags?: string[]; source?: string };
 export type ReviewFinding = string | { severity?: string; claim?: string; reason?: string; evidence?: string };
 export type ResumeVariant = { id: string; title: string; opening_id?: string; content: string; fact_ids?: string[]; review_findings?: ReviewFinding[] };
 export type CoverLetter = { id: string; title: string; opening_id?: string; content: string; fact_ids?: string[] };

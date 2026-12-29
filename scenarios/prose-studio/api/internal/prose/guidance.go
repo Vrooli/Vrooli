@@ -85,8 +85,8 @@ func readSkills(ctx context.Context, names []string) ([]string, error) {
 	return orderedGuidance(names, res.Msg.Skills)
 }
 
-// During a Prompt Manager outage the local checkout still owns these two
-// public skills. Never resolve arbitrary caller-supplied IDs as file paths.
+// During a Prompt Manager outage the local checkout still owns these public
+// skills. Never resolve arbitrary caller-supplied IDs as file paths.
 func bundledGuidance(names []string, cause error) ([]string, error) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -97,8 +97,11 @@ func bundledGuidance(names []string, cause error) ([]string, error) {
 
 func checkoutGuidance(api string, names []string, cause error) ([]string, error) {
 	paths := map[string]string{
-		"prose-studio": "../skills/prose-studio/SKILL.md",
-		"launch-video": "../../prompt-manager/store/skills/packs/core/launch-video/SKILL.md",
+		"prose-studio":      "../skills/prose-studio/SKILL.md",
+		"launch-video":      "../../prompt-manager/store/skills/packs/core/launch-video/SKILL.md",
+		"x-dev-log":         "../../prompt-manager/store/skills/packs/core/x-dev-log/SKILL.md",
+		"writing-standards": "../../prompt-manager/store/skills/packs/core/writing-standards/SKILL.md",
+		"creative-pairs":    "../../prompt-manager/store/skills/packs/core/creative-pairs/SKILL.md",
 	}
 	var skills []*skillsv1.Skill
 	for _, name := range names {

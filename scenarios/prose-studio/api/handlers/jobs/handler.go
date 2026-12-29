@@ -75,6 +75,18 @@ func New(service *internal.Service) *Handler {
 			}
 			write(w, http.StatusOK, out)
 		},
+		"jobs_packet_acceptance": func(w http.ResponseWriter, r *http.Request) {
+			var in internal.PacketRequest
+			if !readInput(w, r, &in) {
+				return
+			}
+			out, err := service.PacketAcceptance(r.Context(), in)
+			if err != nil {
+				bad(w, err)
+				return
+			}
+			write(w, http.StatusOK, out)
+		},
 	}
 	for _, e := range Endpoints {
 		handle, ok := routes[e.ID]

@@ -86,6 +86,12 @@
       "min": 1
     }
   ],
+  "forbidden": [
+    {
+      "name": "stray artifact footer",
+      "pattern": "(?im)^[ \\t]*[A-Za-z][A-Za-z0-9]*(?:[_-][A-Za-z0-9]+)+[ \\t]*$"
+    }
+  ],
   "minChars": 131,
   "minWords": 25,
   "maxWords": 160,

@@ -1,0 +1,32 @@
+{
+  "id": "unsupported-and-stale",
+  "opening": {
+    "company": "Tidewater Freight",
+    "title": "Logistics Coordinator",
+    "location": "Portland, OR",
+    "url": "https://jobs.example.com/tidewater-freight/logistics-coordinator-old",
+    "source": "example-job-board",
+    "source_id": "TF-LC-00",
+    "category": "Operations",
+    "status": "saved",
+    "description": "Coordinate daily freight dispatch and maintain inventory records."
+  },
+  "postedAt": "2026-12-01T09:00:00Z",
+  "facts": [
+    {
+      "id": "bad-1",
+      "label": "Late delivery reduction",
+      "content": "Reduced late deliveries by 18% in two quarters by rebuilding the weekly dispatch board.",
+      "tags": ["operations", "metrics"],
+      "source": "2025 performance review, Harborline Logistics"
+    }
+  ],
+  "resume": {
+    "title": "Tidewater Freight — unsupported draft",
+    "content": "Riley Chen\nriley.chen@example.com\n\nExperience\nLogistics Coordinator, Harborline Logistics\nMarch 2021 - November 2025\n- Reduced late deliveries by 40% in one quarter by rebuilding the weekly dispatch board.\n\nSkills\nDispatch scheduling, Route planning\n\nEducation\nAssociate of Applied Science, Lakeside Community College\n2017 - 2019"
+  },
+  "coverLetter": {
+    "title": "Tidewater Freight — unsupported draft letter",
+    "content": "Dear hiring team,\n\nI am applying for the Logistics Coordinator role. At Harborline Logistics I reduced late deliveries by 40% in one quarter by rebuilding the weekly dispatch board. I would welcome the chance to discuss how I could support the operations team and help keep shipments moving reliably every week.\n\nRegards,\nRiley Chen"
+  }
+}

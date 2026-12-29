@@ -362,6 +362,7 @@
           "company": "string",
           "content": "string",
           "factIds": "array<string>",
+          "facts": "array<Fact>",
           "id": "string",
           "kind": "string",
           "now": "string",
@@ -373,7 +374,53 @@
         "type": "AcceptanceReport",
         "properties": {
           "checks": "array<Check>",
+          "claimSources": "array<ClaimSource>",
           "detector": "DetectorScore",
+          "verdict": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Job application workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "jobs_packet_acceptance",
+      "path": "/api/v1/jobs/packet/acceptance",
+      "method": "POST",
+      "summary": "Review a paired resume and cover letter against acceptance criteria",
+      "description": "Runs the acceptance criteria over a saved resume and cover letter paired to the same opening, rejects a mismatched pair, and returns both reports with a combined verdict and claim-source tracking.",
+      "category": "jobs",
+      "request": {
+        "type": "PacketRequest",
+        "properties": {
+          "company": "string",
+          "coverLetterId": "string",
+          "now": "string",
+          "openingId": "string",
+          "postedAt": "string",
+          "resumeId": "string"
+        }
+      },
+      "response": {
+        "type": "PacketReport",
+        "properties": {
+          "coverLetter": "AcceptanceReport",
+          "resume": "AcceptanceReport",
           "verdict": "string"
         }
       },

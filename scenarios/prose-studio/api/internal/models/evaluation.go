@@ -15,9 +15,12 @@ import (
 )
 
 type comparisonCase struct {
-	ID        string `json:"case_id"`
-	Base      string `json:"base_output"`
-	Candidate string `json:"candidate_output"`
+	ID         string `json:"case_id"`
+	Base       string `json:"base_output"`
+	Candidate  string `json:"candidate_output"`
+	Passed     *bool  `json:"passed,omitempty"`
+	BasePassed *bool  `json:"base_passed,omitempty"`
+	Notes      string `json:"notes,omitempty"`
 }
 
 type comparisonSource struct {

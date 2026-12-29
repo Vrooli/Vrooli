@@ -1,0 +1,46 @@
+{
+  "id": "operations-analyst",
+  "opening": {
+    "company": "Brightpath Health",
+    "title": "Operations Analyst",
+    "location": "Remote",
+    "url": "https://jobs.example.com/brightpath-health/operations-analyst",
+    "source": "example-job-board",
+    "source_id": "BH-OA-14",
+    "category": "Analytics",
+    "status": "saved",
+    "description": "Support clinic operations with staffing reports, vendor invoice reconciliation, and monthly variance analysis. Experience with spreadsheets, SQL, and clear reporting preferred."
+  },
+  "postedAt": "2026-12-28T15:30:00Z",
+  "facts": [
+    {
+      "id": "oa-1",
+      "label": "Staffing dashboard",
+      "content": "Built a weekly staffing dashboard in Looker that reduced missed shift assignments by 22%.",
+      "tags": ["analytics", "metrics"],
+      "source": "2025 Q3 review, Cedar & Pine Retail"
+    },
+    {
+      "id": "oa-2",
+      "label": "Vendor invoice recovery",
+      "content": "Reconciled vendor invoices for 40 stores and recovered $12,000 in duplicate charges.",
+      "tags": ["finance"],
+      "source": "Cedar & Pine Retail accounts payable close, March 2025"
+    },
+    {
+      "id": "oa-3",
+      "label": "Analyst mentoring",
+      "content": "Mentored three junior analysts on monthly variance reporting.",
+      "tags": ["mentoring"],
+      "source": "Cedar & Pine Retail manager notes"
+    }
+  ],
+  "resume": {
+    "title": "Brightpath Health — Operations Analyst",
+    "content": "Morgan Alvarez\nmorgan.alvarez@example.com\n\nExperience\nOperations Analyst, Cedar & Pine Retail\nJanuary 2022 - Present\n- Built a weekly staffing dashboard in Looker that reduced missed shift assignments by 22%.\n- Reconciled vendor invoices for 40 stores and recovered $12,000 in duplicate charges.\n- Mentored three junior analysts on monthly variance reporting.\n\nInventory Associate, Cedar & Pine Retail\nJune 2020 - December 2021\n- Cycled weekly counts for three stockrooms and logged discrepancies for the store manager.\n\nSkills\nSQL, Looker, Excel, Variance analysis, Invoice reconciliation\n\nEducation\nBachelor of Science, Economics, Riverbend College\n2016 - 2020"
+  },
+  "coverLetter": {
+    "title": "Brightpath Health — cover letter",
+    "content": "Dear Brightpath Health team,\n\nI am excited to apply for the Operations Analyst position. I currently work as an Operations Analyst at Cedar & Pine Retail, where I build reporting tools for store operations and help managers understand their weekly staffing needs.\n\nIn my current role, I built a weekly staffing dashboard in Looker that reduced missed shift assignments by 22%. I reconciled vendor invoices for 40 stores and recovered $12,000 in duplicate charges during a close review, and I mentored three junior analysts on monthly variance reporting so the team could share the workload.\n\nI would welcome the opportunity to bring clear reporting, SQL, and invoice reconciliation experience to Brightpath Health. Thank you for your time and consideration.\n\nSincerely,\nMorgan Alvarez"
+  }
+}

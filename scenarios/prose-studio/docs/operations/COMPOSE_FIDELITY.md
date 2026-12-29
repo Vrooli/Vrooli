@@ -25,6 +25,18 @@ When a timed script exceeds its total budget or omits the requested format,
 runtime or timed beats, the review pass shortens or repairs only those points
 and preserves every requested fact, privacy boundary and closing line.
 
+## Email fidelity and word limits
+
+Evidence-backed email drafts keep each requested event meaning, effect,
+condition, consequence and action within an explicit word limit such as
+`at most 115 words`. The prompt and review pass tell the writer to shorten
+greetings, framing, repetition and background before dropping a requested
+point. Selected source statements are carried as a checklist for the review,
+and a missing point or over-limit draft produces a precise review issue. Local
+runs receive at most one bounded follow-up review, matching the existing
+fidelity path; no extra generation strategy is added. The same findings surface
+as length checks on the exact candidate.
+
 ## Literal and structural fidelity
 
 Longer evidence-backed completion requests get a fidelity audit. The review

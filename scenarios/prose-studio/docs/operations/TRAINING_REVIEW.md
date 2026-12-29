@@ -64,3 +64,43 @@ Example stale response:
 
 The review fields are stored with the submission intent in `training_jobs`; no
 raw writing text is included in diffs or logs.
+
+## Comparison diagnostics acceptance
+
+The blinded comparison diagnostics screen has an opt-in real browser
+acceptance check. It requires a built UI, a retained read-only rejected Forge
+job and its matching redacted evaluation. Both `MODEL_FORGE_ROOT` and
+`PROSE_STUDIO_COMPARISON_REPLAY` are required; the check fails closed when
+either is missing, when the evaluation job ID does not match, or when the
+retained plan or dataset manifest reference is unavailable. There is no mock,
+intercept or fixture fallback.
+
+Run it from `scenarios/prose-studio`:
+
+```sh
+MODEL_FORGE_ROOT=/tmp/prose5/live/forge2/studio-pilot-3579622250 \
+PROSE_STUDIO_COMPARISON_REPLAY=voice-1391184608 \
+CHROMIUM_BIN=/usr/bin/google-chrome \
+python3 -B scripts/check_comparison_diagnostics.py \
+  ui/dist /tmp/prose5/live/real19 \
+  --evaluation /tmp/prose5/spec/implementation-evidence/voice-fidelity/evaluation.json
+```
+
+The check starts a disposable local server and creates an empty corpus titled
+`Prose Studio author guide` through the real API. It attaches the retained Forge
+job only inside that disposable database; the retained job, pinned plan,
+dataset manifest reference and evaluation are read-only. It never creates the
+`Field journals` demo corpus, and all writes stay in a temporary directory
+owned by the check.
+
+At 1440px, 390px and 320px the check reads the redacted evaluation into memory
+and prints only aggregate counts. It verifies the real comparison handler
+response matches those aggregates, the response remains blinded, held-out
+reading text renders, identical readings render once with only Tie and Reject
+both, reload keeps the payload, case order and rendered readings stable, no
+promotion, receipt or vote request is made, the layout stays horizontally
+contained, and the disposable database keeps the locked readings with zero
+votes and zero promoted voices. Passing database checks print the `readings=`,
+`votes=` and `voices=` counts; the reload check prints a `RELOAD PROOF` line.
+Screenshots use `{width}-comparison-diagnostics-compact.png`,
+`{width}-comparison-diagnostics.png`, and `{width}-check-summary.png`.

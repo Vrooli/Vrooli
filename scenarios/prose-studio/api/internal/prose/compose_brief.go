@@ -94,6 +94,7 @@ func (r *Run) briefPrompt() (string, string) {
 	} else if b.Passage == nil {
 		instructions += "\nFor each standalone piece, imagine a first-time reader who sees only the finished text, not the brief or research. Establish the subject and the situation needed to understand the point; identify what people, products, events or terms refer to before relying on them. Make the connection between the evidence and the takeaway clear. Use only supported context, omit or explicitly qualify what cannot be established, and do not invent a backstory. Respect the intended audience and format; do not force introductions into a continuation or a passage that is explicitly part of a larger work."
 	}
+	instructions += r.emailFidelityGuidance(false)
 	input := string(source)
 	if r.namedDraft() && target == "" && b.Context == "" {
 		input = b.Message

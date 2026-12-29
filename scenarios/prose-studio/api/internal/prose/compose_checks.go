@@ -58,6 +58,7 @@ func (r *Run) authorChecksFor(draft string) []AuthorCheck {
 		})
 	}
 	checks = append(checks, r.lengthAuthorChecks(draft)...)
+	checks = append(checks, r.characterAuthorChecks(draft)...)
 	return dedupeAuthorChecks(checks)
 }
 
@@ -173,6 +174,7 @@ func (r *Run) lengthAuthorChecks(draft string) []AuthorCheck {
 			})
 		}
 	}
+	checks = append(checks, r.emailLengthAuthorChecks(draft)...)
 	if r.Timing != nil {
 		if n := len(strings.Fields(draft)); n < r.Timing.Min || n > r.Timing.Max {
 			advice := fmt.Sprintf("Add at least %d spoken words to reach the %d-word target.", r.Timing.Min-n, r.Timing.Target)
@@ -190,6 +192,24 @@ func (r *Run) lengthAuthorChecks(draft string) []AuthorCheck {
 		}
 	}
 	return checks
+}
+
+func (r *Run) emailLengthAuthorChecks(draft string) []AuthorCheck {
+	limit, ok := r.emailWordLimit()
+	if !ok {
+		return nil
+	}
+	n := r.draftWordCount(draft)
+	if n <= limit {
+		return nil
+	}
+	return []AuthorCheck{{
+		Kind:    "length",
+		Message: fmt.Sprintf("Length: %d words; requested at most %d.", n, limit),
+		Advice:  fmt.Sprintf("Cut at least %d words while keeping every required event meaning, effect, action and condition.", n-limit),
+		Actual:  n,
+		Max:     limit,
+	}}
 }
 
 func timedBeatsOutsideOne(draft string) bool {

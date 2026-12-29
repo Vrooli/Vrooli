@@ -127,6 +127,61 @@ it("keeps a preference disabled until the facts check, while allowing rejection"
     ),
   );
 });
+it("shows identical readings once and offers only tie or reject", async () => {
+  open("/private-id/compare", {
+    "jobs/alpha/comparison": {
+      cases: [
+        {
+          id: "same-id",
+          goal: "Keep the date",
+          original: "We left in April.",
+          a: "  In April.\n",
+          b: "In April. ",
+        },
+      ],
+    },
+  });
+  await screen.findByText("Keep the date");
+  expect(screen.getAllByText("In April.")).toHaveLength(1);
+  expect(screen.getByText(t.bothReadings)).toBeVisible();
+  expect(screen.getByText(t.identicalReadingsNote)).toBeVisible();
+  expect(screen.queryByRole("button", { name: t.preferA })).toBeNull();
+  expect(screen.queryByRole("button", { name: t.preferB })).toBeNull();
+  expect(screen.queryByText(/Reading A/)).toBeNull();
+  expect(screen.queryByText(/Reading B/)).toBeNull();
+  expect(run).not.toHaveBeenCalled();
+  await press(t.tie);
+  await waitFor(() =>
+    expect(run).toHaveBeenCalledWith(
+      "jobs/alpha/votes",
+      { caseId: "same-id", vote: "tie", facts: false, notes: "" },
+      expect.anything(),
+    ),
+  );
+});
+it("keeps an existing vote for identical readings without resubmitting", async () => {
+  open("/private-id/compare", {
+    "jobs/alpha/comparison": {
+      cases: [
+        {
+          id: "same-id",
+          goal: "Keep the date",
+          original: "We left in April.",
+          a: "In April.",
+          b: "In April.",
+          vote: "reject",
+        },
+      ],
+    },
+  });
+  await screen.findByText("Keep the date");
+  expect(screen.getByText(t.bothReadings)).toBeVisible();
+  expect(screen.getByText(new RegExp(t.decisionRecorded))).toHaveTextContent(
+    "reject",
+  );
+  expect(screen.queryByRole("button", { name: t.tie })).toBeNull();
+  expect(run).not.toHaveBeenCalled();
+});
 it("rotates new cover art and allows an explicit override", async () => {
   open("/new", { corpora: { items: [corpus], total: 3 } });
   const cover = screen.getByLabelText(en.studioTraining.cover);

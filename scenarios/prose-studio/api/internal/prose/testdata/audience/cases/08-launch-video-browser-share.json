@@ -102,6 +102,10 @@
     {
       "name": "invented UI button label",
       "pattern": "(?i)\\bbutton\\b[^.\\n]{0,40}\\b(?:says|reads|labeled|labelled)\\b|['\"][^'\"\\n]{2,30}['\"]\\s+button\\b"
+    },
+    {
+      "name": "unsupported personal-data guarantee",
+      "pattern": "(?i)(?:\\b(?:no|without|zero|never|safe|private|protect(?:s|ed|ing)?|separate|inaccessible|isolated|keep(?:s|ing)?|stay(?:s|ing)?)\\b[^.\\n]{0,60}\\bpersonal (?:data|information|details)\\b|\\bpersonal (?:data|information|details)\\b[^.\\n]{0,60}\\b(?:inaccessible|separate|safe|private|protected|not (?:shared|visible|exposed|accessible|collected)|stays? (?:private|safe|separate|yours))\\b)"
     }
   ]
 }

@@ -47,12 +47,16 @@ and mirrors `api-core/health.Response` field-for-field.
 
 | Endpoint | Purpose | Implementation |
 | --- | --- | --- |
-| `POST /api/v1/jobs/acceptance` | Run the acceptance criteria for one résumé or cover letter: local AI-text detection plus employment-gap, ATS/HR-style parse, used-fact source verification, one-company materials, and stale-posting checks. Returns each criterion's `pass`/`warn`/`fail`/`skipped` with evidence. | [Acceptance review](../../api/internal/jobs/acceptance.go) |
+| `POST /api/v1/jobs/acceptance` | Run the acceptance criteria for one résumé or cover letter: local AI-text detection plus employment-gap, ATS/HR-style parse, used-fact source verification, one-company materials, and stale-posting checks. Returns each criterion's `pass`/`warn`/`fail`/`skipped` with evidence, `claimSources`, and the detector reading (an uncalibrated prior is advisory `warn`, never blocking). | [Acceptance review](../../api/internal/jobs/acceptance.go) |
+| `POST /api/v1/jobs/packet/acceptance` | Run the acceptance criteria over a saved résumé and cover letter paired to the same opening; reject a mismatched pair and return both reports with a combined `verdict`. | [Acceptance review](../../api/internal/jobs/acceptance.go) |
 
 `POST /api/v1/jobs/acceptance` accepts `kind` (`resume` or `cover-letter`) with either a saved `id`
 or inline `content`. An optional `openingId` resolves the target company, description, and capture
-date; `factIds`/`facts` supply the linked evidence; `postedAt` and `now` accept RFC3339 times for a
-reproducible run. See the [job-material acceptance guide](../guides/job-material-acceptance.md).
+date; `factIds`/`facts` supply the linked evidence (a fact may carry a `source`); `postedAt` and
+`now` accept RFC3339 times for a reproducible run. `POST /api/v1/jobs/packet/acceptance` accepts
+`resumeId`, `coverLetterId`, optional `openingId`/`company`/`postedAt`/`now`, and returns `resume`,
+`coverLetter`, and a combined `verdict`. See the
+[job-material acceptance guide](../guides/job-material-acceptance.md).
 
 Read [write preconditions and recovery](../operations/DESK.md) before automating mutations. A current generation controls concurrency. An idempotency key identifies a particular command payload. The generation and key have different purposes.
 

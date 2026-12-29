@@ -2,6 +2,9 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -12,11 +15,19 @@ import (
 )
 
 func humanDetector(_ context.Context, _ string) (inspection.LocalReading, bool) {
-	return inspection.LocalReading{AILikelihood: 0.1, Band: "human", Confident: true, Reliability: "prior"}, true
+	return inspection.LocalReading{AILikelihood: 0.1, Band: "human", Confident: true, Reliability: "fitted", CalibrationID: "test-fitted"}, true
 }
 
 func aiDetector(_ context.Context, _ string) (inspection.LocalReading, bool) {
-	return inspection.LocalReading{AILikelihood: 0.93, Band: "ai", Confident: true, Reliability: "prior"}, true
+	return inspection.LocalReading{AILikelihood: 0.93, Band: "ai", Confident: true, Reliability: "fitted", CalibrationID: "test-fitted"}, true
+}
+
+func priorHumanDetector(_ context.Context, _ string) (inspection.LocalReading, bool) {
+	return inspection.LocalReading{AILikelihood: 0.1, Band: "human", Confident: true, Reliability: "prior", CalibrationID: "prosedetect-prior"}, true
+}
+
+func priorAIDetector(_ context.Context, _ string) (inspection.LocalReading, bool) {
+	return inspection.LocalReading{AILikelihood: 0.93, Band: "ai", Confident: true, Reliability: "prior", CalibrationID: "prosedetect-prior"}, true
 }
 
 func unavailableDetector(_ context.Context, _ string) (inspection.LocalReading, bool) {
@@ -50,6 +61,8 @@ func TestEvaluateRunsEveryCheckWithLocalDetectorScore(t *testing.T) {
 
 	require.Equal(t, "pass", report.Verdict)
 	require.True(t, report.Detector.Available)
+	require.True(t, report.Detector.Calibrated)
+	require.Equal(t, "test-fitted", report.Detector.CalibrationID)
 	require.InDelta(t, 0.1, report.Detector.AILikelihood, 0.0001)
 	for _, id := range []string{"ai-detection", "employment-gap", "ats-parse", "used-facts", "one-company", "stale-posting"} {
 		require.Equal(t, StatusPass, checkByID(t, report, id).Status, "check %s", id)
@@ -71,6 +84,36 @@ func TestEvaluateFailsTheWholeMaterialOnAMachineReading(t *testing.T) {
 	require.Equal(t, StatusFail, ai.Status)
 	require.True(t, ai.Blocking)
 	require.Equal(t, "fail", report.Verdict)
+}
+
+func TestUncalibratedPriorIsAdvisoryAndNeverDecidesAcceptance(t *testing.T) {
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	for name, detector := range map[string]func(context.Context, string) (inspection.LocalReading, bool){
+		"human band": priorHumanDetector,
+		"ai band":    priorAIDetector,
+	} {
+		t.Run(name, func(t *testing.T) {
+			report := Evaluate(context.Background(), AcceptanceInput{
+				Kind: KindResume, Content: cleanResume, Company: "Acme",
+				Facts:      []Fact{{ID: "f1", Content: "Led 12 engineers on the platform team."}},
+				CapturedAt: now.Add(-48 * time.Hour), Now: now,
+				Detector: detector,
+			})
+			ai := checkByID(t, report, "ai-detection")
+			require.Equal(t, StatusWarn, ai.Status)
+			require.False(t, ai.Blocking)
+			require.False(t, report.Detector.Calibrated)
+			require.Equal(t, "prosedetect-prior", report.Detector.CalibrationID)
+			require.Contains(t, strings.Join(ai.Evidence, " "), "uncalibrated=true")
+			require.Contains(t, strings.ToLower(ai.Detail), "advisory")
+			require.Equal(t, "review", report.Verdict)
+			require.Contains(t, strings.ToLower(strings.Join(report.Limitations, " ")), "uncalibrated")
+			// Every non-detector criterion passed, so only the advisory warning remains.
+			for _, id := range []string{"employment-gap", "ats-parse", "used-facts", "one-company", "stale-posting"} {
+				require.Equal(t, StatusPass, checkByID(t, report, id).Status, "check %s", id)
+			}
+		})
+	}
 }
 
 func TestEvaluateAbstainsWhenTheDetectorIsUnavailable(t *testing.T) {
@@ -206,5 +249,192 @@ func TestServiceAcceptanceLoadsSavedMaterialAndDetectorAbstainsWithoutBinary(t *
 
 func TestServiceAcceptanceRejectsAnUnknownKind(t *testing.T) {
 	_, err := newService(t).Acceptance(context.Background(), AcceptanceRequest{Kind: "blog", Content: "x"})
+	require.ErrorIs(t, err, ErrInvalid)
+}
+
+func TestUsedFactsCheckReportsClaimSources(t *testing.T) {
+	content := "Jordan Fox\njordan@example.com\n\nExperience\nSenior Engineer, Acme\nJanuary 2020 - December 2024\nLed 12 engineers on the platform team."
+	report := Evaluate(context.Background(), AcceptanceInput{
+		Kind: KindResume, Content: content, Company: "Acme",
+		Facts: []Fact{{
+			ID: "f1", Label: "Team scale", Content: "Led 12 engineers on the platform team.",
+			Source: "2024 performance review, Acme",
+		}},
+		Now: time.Now().UTC(), Detector: humanDetector,
+	})
+	facts := checkByID(t, report, "used-facts")
+	require.Equal(t, StatusPass, facts.Status)
+	require.Contains(t, strings.Join(facts.Evidence, " "), "source: 2024 performance review, Acme")
+	require.Len(t, report.ClaimSources, 1)
+	require.True(t, report.ClaimSources[0].Supported)
+	require.Equal(t, []string{"f1"}, report.ClaimSources[0].FactIDs)
+	require.Equal(t, []string{"2024 performance review, Acme"}, report.ClaimSources[0].Sources)
+}
+
+type samplePacket struct {
+	ID       string  `json:"id"`
+	Opening  Opening `json:"opening"`
+	PostedAt string  `json:"postedAt"`
+	Facts    []Fact  `json:"facts"`
+	Resume   struct {
+		Title   string `json:"title"`
+		Content string `json:"content"`
+	} `json:"resume"`
+	CoverLetter struct {
+		Title   string `json:"title"`
+		Content string `json:"content"`
+	} `json:"coverLetter"`
+}
+
+func loadSamplePackets(t *testing.T) []samplePacket {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join("testdata", "samples", "*.json"))
+	require.NoError(t, err)
+	require.NotEmpty(t, paths)
+	packets := make([]samplePacket, 0, len(paths))
+	for _, path := range paths {
+		body, err := os.ReadFile(path)
+		require.NoError(t, err)
+		var packet samplePacket
+		require.NoError(t, json.Unmarshal(body, &packet), path)
+		packets = append(packets, packet)
+	}
+	return packets
+}
+
+// stubFittedDetector writes a detector binary that returns a fixed, calibrated
+// reading so packet tests are deterministic and never depend on a model.
+func stubFittedDetector(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "prosedetect")
+	script := "#!/bin/sh\ncat >/dev/null\ncat <<'JSON'\n" +
+		`{"ai_likelihood":0.12,"band":"human","confident":true,"reliability":"fitted","calibration_id":"test-fitted"}` +
+		"\nJSON\n"
+	require.NoError(t, os.WriteFile(path, []byte(script), 0o755))
+	return path
+}
+
+func TestPacketAcceptancePassesRealisticPairedSamples(t *testing.T) {
+	t.Setenv("PROSEDETECT_BIN", stubFittedDetector(t))
+	packets := loadSamplePackets(t)
+	require.Len(t, packets, 4)
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	for _, packet := range packets[:3] {
+		t.Run(packet.ID, func(t *testing.T) {
+			ctx := t.Context()
+			s := newService(t)
+			opening, err := s.CreateOpening(ctx, packet.Opening)
+			require.NoError(t, err)
+			factIDs := make([]string, 0, len(packet.Facts))
+			for _, fact := range packet.Facts {
+				created, err := s.CreateFact(ctx, fact)
+				require.NoError(t, err)
+				factIDs = append(factIDs, created.ID)
+			}
+			resume, err := s.CreateResume(ctx, Resume{OpeningID: opening.ID, Title: packet.Resume.Title, Content: packet.Resume.Content, FactIDs: factIDs})
+			require.NoError(t, err)
+			letter, err := s.CreateLetter(ctx, CoverLetter{OpeningID: opening.ID, Title: packet.CoverLetter.Title, Content: packet.CoverLetter.Content, FactIDs: factIDs})
+			require.NoError(t, err)
+
+			report, err := s.PacketAcceptance(ctx, PacketRequest{
+				OpeningID: opening.ID, ResumeID: resume.ID, CoverLetterID: letter.ID,
+				PostedAt: packet.PostedAt, Now: now.Format(time.RFC3339),
+			})
+			require.NoError(t, err)
+			require.Equal(t, opening.Company, report.Company)
+			require.Equal(t, "pass", report.Verdict, "resume checks: %#v\ncover letter checks: %#v", report.Resume.Checks, report.CoverLetter.Checks)
+			require.Equal(t, "pass", report.Resume.Verdict)
+			require.Equal(t, "pass", report.CoverLetter.Verdict)
+			for _, material := range []AcceptanceReport{report.Resume, report.CoverLetter} {
+				for _, check := range material.Checks {
+					require.NotEqual(t, StatusFail, check.Status, "%s failed: %s", check.ID, check.Detail)
+				}
+				require.NotEmpty(t, material.ClaimSources)
+				for _, source := range material.ClaimSources {
+					require.True(t, source.Supported, "unsupported claim %q", source.Claim)
+					require.NotEmpty(t, source.FactIDs)
+					require.NotEmpty(t, source.Sources, "claim %q lost its fact source", source.Claim)
+				}
+				usedFacts := checkByID(t, material, "used-facts")
+				require.Equal(t, StatusPass, usedFacts.Status)
+				require.Contains(t, strings.Join(usedFacts.Evidence, " "), "source:")
+			}
+		})
+	}
+}
+
+func TestPacketAcceptanceFailsThePairedSampleWithUnsupportedAndStaleClaims(t *testing.T) {
+	t.Setenv("PROSEDETECT_BIN", stubFittedDetector(t))
+	packets := loadSamplePackets(t)
+	var flawed samplePacket
+	for _, packet := range packets {
+		if packet.ID == "unsupported-and-stale" {
+			flawed = packet
+		}
+	}
+	require.NotEmpty(t, flawed.ID)
+	ctx := t.Context()
+	s := newService(t)
+	opening, err := s.CreateOpening(ctx, flawed.Opening)
+	require.NoError(t, err)
+	factIDs := make([]string, 0, len(flawed.Facts))
+	for _, fact := range flawed.Facts {
+		created, err := s.CreateFact(ctx, fact)
+		require.NoError(t, err)
+		factIDs = append(factIDs, created.ID)
+	}
+	resume, err := s.CreateResume(ctx, Resume{OpeningID: opening.ID, Title: flawed.Resume.Title, Content: flawed.Resume.Content, FactIDs: factIDs})
+	require.NoError(t, err)
+	letter, err := s.CreateLetter(ctx, CoverLetter{OpeningID: opening.ID, Title: flawed.CoverLetter.Title, Content: flawed.CoverLetter.Content, FactIDs: factIDs})
+	require.NoError(t, err)
+	report, err := s.PacketAcceptance(ctx, PacketRequest{
+		OpeningID: opening.ID, ResumeID: resume.ID, CoverLetterID: letter.ID,
+		PostedAt: flawed.PostedAt, Now: "2026-12-29T12:00:00Z",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "fail", report.Verdict)
+	require.Equal(t, StatusFail, checkByID(t, report.Resume, "used-facts").Status)
+	require.Contains(t, strings.Join(checkByID(t, report.Resume, "used-facts").Evidence, " "), "40%")
+	require.Equal(t, StatusFail, checkByID(t, report.Resume, "stale-posting").Status)
+	require.Equal(t, StatusFail, checkByID(t, report.CoverLetter, "used-facts").Status)
+	require.Equal(t, StatusWarn, checkByID(t, report.CoverLetter, "one-company").Status)
+}
+
+func TestUsedFactsCheckCreditsEachClauseOfACompoundSentence(t *testing.T) {
+	content := "Dear Acme team,\n\nI cut checkout latency from 900 ms to 180 ms, and I mentored two interns through 12 production releases. " + strings.Repeat("I would welcome a conversation about the role and your team. ", 5)
+	report := Evaluate(context.Background(), AcceptanceInput{
+		Kind: KindCoverLetter, Content: content, Company: "Acme",
+		Facts: []Fact{
+			{ID: "f1", Content: "Cut checkout latency from 900 ms to 180 ms by batching writes.", Source: "latency review"},
+			{ID: "f2", Content: "Mentored two interns through 12 production releases.", Source: "team notes"},
+		},
+		Now: time.Now().UTC(), Detector: humanDetector,
+	})
+	facts := checkByID(t, report, "used-facts")
+	require.Equal(t, StatusPass, facts.Status, strings.Join(facts.Evidence, " | "))
+	require.Len(t, report.ClaimSources, 1)
+	compound := report.ClaimSources[0]
+	require.Contains(t, compound.Claim, "I cut checkout latency")
+	require.True(t, compound.Supported)
+	require.Equal(t, []string{"f1", "f2"}, compound.FactIDs)
+	require.Equal(t, []string{"latency review", "team notes"}, compound.Sources)
+}
+
+func TestPacketAcceptanceRejectsAMismatchedPair(t *testing.T) {
+	ctx := t.Context()
+	s := newService(t)
+	first, err := s.CreateOpening(ctx, Opening{Company: "Acme", Title: "Engineer"})
+	require.NoError(t, err)
+	second, err := s.CreateOpening(ctx, Opening{Company: "Globex", Title: "Engineer"})
+	require.NoError(t, err)
+	resume, err := s.CreateResume(ctx, Resume{OpeningID: first.ID, Title: "Acme resume", Content: cleanResume})
+	require.NoError(t, err)
+	letter, err := s.CreateLetter(ctx, CoverLetter{OpeningID: second.ID, Title: "Globex letter", Content: "Dear Globex team, " + strings.Repeat("I bring relevant experience. ", 10)})
+	require.NoError(t, err)
+	_, err = s.PacketAcceptance(ctx, PacketRequest{ResumeID: resume.ID, CoverLetterID: letter.ID})
+	require.ErrorIs(t, err, ErrInvalid)
+	require.Contains(t, err.Error(), "different openings")
+
+	_, err = s.PacketAcceptance(ctx, PacketRequest{ResumeID: resume.ID})
 	require.ErrorIs(t, err, ErrInvalid)
 }

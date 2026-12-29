@@ -64,26 +64,40 @@ type Check struct {
 }
 
 // DetectorScore is the accepted AI-text evidence: whether the on-host detector
-// ran, and if so its reading. It is a signal, never a verdict.
+// ran, and if so its reading. It is a signal, never a verdict. Calibrated is
+// true only when the reading came from a fitted calibration; an uncalibrated
+// prior is reported but can never pass or block acceptance.
 type DetectorScore struct {
-	Available    bool    `json:"available"`
-	Confident    bool    `json:"confident"`
-	AILikelihood float64 `json:"aiLikelihood"`
-	Band         string  `json:"band,omitempty"`
-	Reliability  string  `json:"reliability,omitempty"`
-	Detail       string  `json:"detail,omitempty"`
+	Available     bool    `json:"available"`
+	Confident     bool    `json:"confident"`
+	Calibrated    bool    `json:"calibrated"`
+	AILikelihood  float64 `json:"aiLikelihood"`
+	Band          string  `json:"band,omitempty"`
+	Reliability   string  `json:"reliability,omitempty"`
+	CalibrationID string  `json:"calibrationId,omitempty"`
+	Detail        string  `json:"detail,omitempty"`
+}
+
+// ClaimSource records which linked facts (and their recorded sources) support
+// one claim-like sentence in the material.
+type ClaimSource struct {
+	Claim     string   `json:"claim"`
+	FactIDs   []string `json:"factIds"`
+	Sources   []string `json:"sources,omitempty"`
+	Supported bool     `json:"supported"`
 }
 
 // AcceptanceReport is the full result of reviewing one job material.
 type AcceptanceReport struct {
-	Kind        string        `json:"kind"`
-	MaterialID  string        `json:"materialId,omitempty"`
-	Company     string        `json:"company,omitempty"`
-	GeneratedAt time.Time     `json:"generatedAt"`
-	Verdict     string        `json:"verdict"` // pass | review | fail
-	Checks      []Check       `json:"checks"`
-	Detector    DetectorScore `json:"detector"`
-	Limitations []string      `json:"limitations"`
+	Kind         string        `json:"kind"`
+	MaterialID   string        `json:"materialId,omitempty"`
+	Company      string        `json:"company,omitempty"`
+	GeneratedAt  time.Time     `json:"generatedAt"`
+	Verdict      string        `json:"verdict"` // pass | review | fail
+	Checks       []Check       `json:"checks"`
+	Detector     DetectorScore `json:"detector"`
+	ClaimSources []ClaimSource `json:"claimSources,omitempty"`
+	Limitations  []string      `json:"limitations"`
 }
 
 // AcceptanceInput is everything one review needs. Times are explicit so a run
@@ -127,12 +141,23 @@ func Evaluate(ctx context.Context, in AcceptanceInput) AcceptanceReport {
 	}
 	detectorScore, detectorChecks := detectorCheck(ctx, detector, in.Content)
 	report.Detector = detectorScore
+	if detectorScore.Available && !detectorScore.Calibrated {
+		calibration := detectorScore.CalibrationID
+		if calibration == "" {
+			calibration = detectorScore.Reliability
+		}
+		report.Limitations = append(report.Limitations, fmt.Sprintf(
+			"The local detector is running an uncalibrated calibration (%s, reliability %q). Its ai-detection reading is advisory only: it neither passes nor blocks the material until a fitted calibration is configured.",
+			calibration, detectorScore.Reliability))
+	}
 	report.Checks = detectorChecks
 	parse := inspection.ParseResume(in.Content)
+	usedFacts, claimSources := usedFactsCheck(in.Content, in.Facts)
+	report.ClaimSources = claimSources
 	report.Checks = append(report.Checks,
 		employmentGapCheck(in.Content, parse),
 		atsCheck(in.Kind, in.Content, in.JobDescription, parse),
-		usedFactsCheck(in.Content, in.Facts),
+		usedFacts,
 		oneCompanyCheck(in.Kind, in.Content, in.Company, in.OtherCompanies),
 		stalePostingCheck(in.PostedAt, in.CapturedAt, in.Now),
 	)
@@ -177,25 +202,45 @@ func detectorCheck(ctx context.Context, detector func(context.Context, string) (
 			[]Check{{ID: "ai-detection", Label: "AI-text detection", Status: StatusSkipped,
 				Detail: "The on-host detector did not run, so no AI-text score was produced. Install the detector binary or set PROSEDETECT_BIN to include this criterion."}}
 	}
-	score := DetectorScore{Available: true, Confident: reading.Confident, AILikelihood: reading.AILikelihood, Band: reading.Band, Reliability: reading.Reliability}
+	calibration := reading.CalibrationID
+	if calibration == "" {
+		calibration = reading.Reliability
+	}
+	score := DetectorScore{
+		Available: true, Confident: reading.Confident, Calibrated: reading.Reliability == "fitted",
+		AILikelihood: reading.AILikelihood, Band: reading.Band, Reliability: reading.Reliability, CalibrationID: reading.CalibrationID,
+	}
 	if !reading.Confident {
 		score.Detail = "Sample is below the detector's minimum length; the reading abstains."
 		return score, []Check{{ID: "ai-detection", Label: "AI-text detection", Status: StatusSkipped,
 			Detail: fmt.Sprintf("Too short to score (ai_likelihood %.2f, band %s). Treat as inconclusive, not as human.", reading.AILikelihood, reading.Band)}}
 	}
 	check := Check{ID: "ai-detection", Label: "AI-text detection", Score: floatPtr(reading.AILikelihood),
-		Evidence: []string{fmt.Sprintf("ai_likelihood=%.2f band=%s calibration=%s", reading.AILikelihood, reading.Band, reading.Reliability)}}
+		Evidence: []string{fmt.Sprintf("ai_likelihood=%.2f band=%s calibration=%s reliability=%s", reading.AILikelihood, reading.Band, calibration, reading.Reliability)}}
+	if !score.Calibrated {
+		// A documented prior is a useful reading, not a measured decision. It is
+		// always advisory: it never passes the material and never blocks it.
+		check.Status = StatusWarn
+		check.Blocking = false
+		check.Evidence = append(check.Evidence, "uncalibrated=true")
+		if reading.Band == "ai" {
+			check.Detail = fmt.Sprintf("Uncalibrated reading looks machine-like (ai_likelihood %.2f, band %s, calibration %s). Revise toward the writer's real voice, but treat this as advisory: no fitted calibration is configured, so it does not decide acceptance.", reading.AILikelihood, reading.Band, calibration)
+		} else {
+			check.Detail = fmt.Sprintf("Uncalibrated reading (ai_likelihood %.2f, band %s, calibration %s). No fitted calibration is configured, so this is advisory and does not decide acceptance.", reading.AILikelihood, reading.Band, calibration)
+		}
+		return score, []Check{check}
+	}
 	switch reading.Band {
 	case "human":
 		check.Status = StatusPass
-		check.Detail = fmt.Sprintf("Reads human-like (ai_likelihood %.2f, band %s). A signal, not a verdict.", reading.AILikelihood, reading.Band)
+		check.Detail = fmt.Sprintf("Reads human-like (ai_likelihood %.2f, band %s, calibration %s). A signal, not a verdict.", reading.AILikelihood, reading.Band, calibration)
 	case "mixed":
 		check.Status = StatusWarn
-		check.Detail = fmt.Sprintf("Mixed reading (ai_likelihood %.2f). Review for formulaic filler before sending; this is advisory.", reading.AILikelihood)
+		check.Detail = fmt.Sprintf("Mixed reading (ai_likelihood %.2f, calibration %s). Review for formulaic filler before sending; this is advisory.", reading.AILikelihood, calibration)
 	default: // "ai" or any unexpected band
 		check.Status = StatusFail
 		check.Blocking = true
-		check.Detail = fmt.Sprintf("Reads machine-generated (ai_likelihood %.2f, band %s). Revise toward the writer's real voice; machine-generation disclosure stays on.", reading.AILikelihood, reading.Band)
+		check.Detail = fmt.Sprintf("Reads machine-generated (ai_likelihood %.2f, band %s, calibration %s). Revise toward the writer's real voice; machine-generation disclosure stays on.", reading.AILikelihood, reading.Band, calibration)
 	}
 	return score, []Check{check}
 }
@@ -287,40 +332,108 @@ func atsCheck(kind, content, jobDescription string, parse inspection.ResumeParse
 // claimVerb and strongFigure narrow the broader claim signal used by
 // ReviewClaims. A bare date range or a lone year is not a factual claim, and
 // flagging it as unsupported would fail every ordinary résumé.
-var claimVerb = regexp.MustCompile(`(?i)\b(led|managed|built|created|increased|reduced|improved|delivered|achieved|generated|grew|saved|owned|launched|drove|designed|developed|shipped|architected|founded|spearheaded|streamlined|negotiated|trained|mentored|partnered|migrated|automated|scaled|cut)\b`)
+var claimVerb = regexp.MustCompile(`(?i)\b(led|managed|built|created|increased|reduced|improved|delivered|achieved|generated|grew|saved|owned|launched|drove|designed|developed|shipped|architected|founded|spearheaded|streamlined|negotiated|trained|mentored|partnered|migrated|automated|scaled|cut|reviewed)\b`)
 var strongFigure = regexp.MustCompile(`[$€£]\s?\d|\d[\d.,]*\s*(?:%|percent\b|x\b|[kKmM]\b)`)
 
-func usedFactsCheck(content string, facts []Fact) Check {
+// A realistic cover letter often joins two supported achievements in one
+// sentence ("I cut latency ..., and I mentored ..."). Splitting at a
+// coordinating conjunction only when the whole sentence has no single-fact
+// match lets each clause cite its own fact without weakening the exact-figure
+// match. Every claim-like clause must still match at least one fact.
+var claimClauseSplit = regexp.MustCompile(`(?i)\s*;\s*|,\s*(?:and|but)\s+|\s+(?:and|but)\s+`)
+
+func claimClauseFacts(sentence string, facts []Fact) ([]string, bool) {
+	parts := claimClauseSplit.Split(sentence, -1)
+	if len(parts) < 2 {
+		return nil, false
+	}
+	var ids []string
+	seen := map[string]bool{}
+	checked := 0
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" || (!claimVerb.MatchString(part) && !strongFigure.MatchString(part)) {
+			continue
+		}
+		checked++
+		matched := false
+		for _, fact := range facts {
+			if supportedByFacts(part, fact.Content) {
+				matched = true
+				if !seen[fact.ID] {
+					seen[fact.ID] = true
+					ids = append(ids, fact.ID)
+				}
+			}
+		}
+		if !matched {
+			return nil, false
+		}
+	}
+	if checked == 0 {
+		return nil, false
+	}
+	return ids, true
+}
+
+func usedFactsCheck(content string, facts []Fact) (Check, []ClaimSource) {
 	check := Check{ID: "used-facts", Label: "Used-fact source verification"}
+	byID := make(map[string]Fact, len(facts))
+	for _, fact := range facts {
+		byID[fact.ID] = fact
+	}
 	var claims []ClaimReview
 	for _, claim := range ReviewClaims(content, facts) {
 		if claimVerb.MatchString(claim.Text) || strongFigure.MatchString(claim.Text) {
+			if len(claim.FactIDs) == 0 {
+				if ids, ok := claimClauseFacts(claim.Text, facts); ok {
+					claim.FactIDs = ids
+				}
+			}
 			claims = append(claims, claim)
 		}
 	}
 	var unsupported []string
+	var sources []ClaimSource
 	for _, claim := range claims {
+		entry := ClaimSource{Claim: claim.Text, FactIDs: claim.FactIDs, Supported: len(claim.FactIDs) > 0}
+		if len(entry.FactIDs) == 0 {
+			entry.FactIDs = []string{}
+		}
+		seenSource := map[string]bool{}
+		for _, factID := range claim.FactIDs {
+			source := strings.TrimSpace(byID[factID].Source)
+			if source != "" && !seenSource[source] {
+				seenSource[source] = true
+				entry.Sources = append(entry.Sources, source)
+			}
+		}
+		sources = append(sources, entry)
 		if len(claim.FactIDs) == 0 {
 			unsupported = append(unsupported, claim.Text)
+			check.Evidence = append(check.Evidence, "unsupported claim: "+claim.Text)
+			continue
 		}
+		evidence := fmt.Sprintf("supported: %q ← %s", claim.Text, strings.Join(claim.FactIDs, ", "))
+		if len(entry.Sources) > 0 {
+			evidence += " (source: " + strings.Join(entry.Sources, "; ") + ")"
+		}
+		check.Evidence = append(check.Evidence, evidence)
 	}
 	if len(claims) == 0 {
 		check.Status = StatusSkipped
 		check.Detail = "No claim-like or quantified sentences were found to verify against linked facts."
-		return check
+		return check, sources
 	}
 	if len(unsupported) == 0 {
 		check.Status = StatusPass
 		check.Detail = fmt.Sprintf("All %d claim-like sentence(s) are supported by at least one linked fact.", len(claims))
-		return check
+		return check, sources
 	}
 	check.Status = StatusFail
 	check.Blocking = true
 	check.Detail = "Some claims or figures are not supported by a linked fact. Link the fact that proves it or change the claim."
-	for _, claim := range unsupported {
-		check.Evidence = append(check.Evidence, "unsupported claim: "+claim)
-	}
-	return check
+	return check, sources
 }
 
 func mentions(content, name string) bool {
@@ -483,6 +596,123 @@ func (s *Service) Acceptance(ctx context.Context, req AcceptanceRequest) (Accept
 		in.Now = parsed
 	}
 	return Evaluate(ctx, in), nil
+}
+
+// PacketRequest names a paired résumé and cover letter that belong to one
+// opening. The pair is reviewed together so a packet cannot pass on one
+// material while its companion fails or targets a different opening.
+type PacketRequest struct {
+	OpeningID     string `json:"openingId,omitempty"`
+	ResumeID      string `json:"resumeId"`
+	CoverLetterID string `json:"coverLetterId"`
+	Company       string `json:"company,omitempty"`
+	PostedAt      string `json:"postedAt,omitempty"`
+	Now           string `json:"now,omitempty"`
+}
+
+// PacketReport is the combined acceptance result for one paired packet. Each
+// material keeps its own full report, claim sources and detector reading.
+type PacketReport struct {
+	OpeningID   string           `json:"openingId,omitempty"`
+	Company     string           `json:"company,omitempty"`
+	GeneratedAt time.Time        `json:"generatedAt"`
+	Verdict     string           `json:"verdict"` // pass | review | fail
+	Resume      AcceptanceReport `json:"resume"`
+	CoverLetter AcceptanceReport `json:"coverLetter"`
+	Limitations []string         `json:"limitations,omitempty"`
+}
+
+// PacketAcceptance reviews a paired résumé and cover letter against the same
+// acceptance criteria. The combined verdict is fail if either material fails,
+// review if either needs review, and pass otherwise.
+func (s *Service) PacketAcceptance(ctx context.Context, req PacketRequest) (PacketReport, error) {
+	resumeID := strings.TrimSpace(req.ResumeID)
+	letterID := strings.TrimSpace(req.CoverLetterID)
+	if resumeID == "" || letterID == "" {
+		return PacketReport{}, fmt.Errorf("%w: provide both resumeId and coverLetterId", ErrInvalid)
+	}
+	_, resumeOpening, _, err := s.material(ctx, KindResume, resumeID)
+	if err != nil {
+		return PacketReport{}, err
+	}
+	_, letterOpening, _, err := s.material(ctx, KindCoverLetter, letterID)
+	if err != nil {
+		return PacketReport{}, err
+	}
+	targetOpening := strings.TrimSpace(req.OpeningID)
+	if resumeOpening != "" && letterOpening != "" && resumeOpening != letterOpening {
+		return PacketReport{}, fmt.Errorf("%w: resume and cover letter target different openings", ErrInvalid)
+	}
+	if targetOpening == "" {
+		if resumeOpening != "" {
+			targetOpening = resumeOpening
+		} else {
+			targetOpening = letterOpening
+		}
+	}
+	if targetOpening != "" {
+		if resumeOpening != "" && resumeOpening != targetOpening {
+			return PacketReport{}, fmt.Errorf("%w: resume targets a different opening", ErrInvalid)
+		}
+		if letterOpening != "" && letterOpening != targetOpening {
+			return PacketReport{}, fmt.Errorf("%w: cover letter targets a different opening", ErrInvalid)
+		}
+	}
+	now := time.Now().UTC()
+	if raw := strings.TrimSpace(req.Now); raw != "" {
+		parsed, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			return PacketReport{}, fmt.Errorf("%w: now must be RFC3339", ErrInvalid)
+		}
+		now = parsed
+	}
+	postedAt := strings.TrimSpace(req.PostedAt)
+	if postedAt != "" {
+		if _, err := time.Parse(time.RFC3339, postedAt); err != nil {
+			return PacketReport{}, fmt.Errorf("%w: postedAt must be RFC3339", ErrInvalid)
+		}
+	}
+	base := AcceptanceRequest{
+		OpeningID: targetOpening,
+		Company:   strings.TrimSpace(req.Company),
+		PostedAt:  postedAt,
+		Now:       now.UTC().Format(time.RFC3339),
+	}
+	resumeReq := base
+	resumeReq.Kind, resumeReq.ID = KindResume, resumeID
+	letterReq := base
+	letterReq.Kind, letterReq.ID = KindCoverLetter, letterID
+	resumeReport, err := s.Acceptance(ctx, resumeReq)
+	if err != nil {
+		return PacketReport{}, err
+	}
+	letterReport, err := s.Acceptance(ctx, letterReq)
+	if err != nil {
+		return PacketReport{}, err
+	}
+	report := PacketReport{
+		OpeningID:   targetOpening,
+		Company:     resumeReport.Company,
+		GeneratedAt: now,
+		Resume:      resumeReport,
+		CoverLetter: letterReport,
+		Limitations: []string{
+			"The résumé and cover letter are each reviewed against their own linked facts and the same opening; a claim supported in one material does not support the other.",
+			"The combined verdict fails if either material fails, needs review if either needs review, and passes only when both pass.",
+		},
+	}
+	if report.Company == "" {
+		report.Company = letterReport.Company
+	}
+	switch {
+	case resumeReport.Verdict == "fail" || letterReport.Verdict == "fail":
+		report.Verdict = "fail"
+	case resumeReport.Verdict == "review" || letterReport.Verdict == "review":
+		report.Verdict = "review"
+	default:
+		report.Verdict = "pass"
+	}
+	return report, nil
 }
 
 func (s *Service) material(ctx context.Context, kind, id string) (content, openingID string, factIDs []string, err error) {

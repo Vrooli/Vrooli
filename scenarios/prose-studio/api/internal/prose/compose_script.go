@@ -148,7 +148,7 @@ func (r *Run) scriptInstructions() string {
 	if t.RequiresSpeech {
 		b.WriteString("The brief requires a spoken track: include spoken lines and keep every beat within its spoken limit. ")
 	}
-	b.WriteString("Follow the brief's requested parts and length over any generic default; omit unrequested sections such as a post caption or CTA when they are not asked for or would exceed the limit. Make the change legible on mute and keep required privacy boundaries and closing lines exact.")
+	b.WriteString("Follow the brief's requested parts and length over any generic default; omit unrequested sections such as a post caption or CTA when they are not asked for or would exceed the limit. Make the change legible on mute and keep required privacy boundaries and closing lines exact. Keep every claim at the exact strength and scope of the supplied evidence; never widen a limited condition, boundary or observed limitation into an absolute guarantee. End with the requested content only; never append an unrequested footer, label, metadata, slug, source map or underscore-joined artifact.")
 	return b.String()
 }
 

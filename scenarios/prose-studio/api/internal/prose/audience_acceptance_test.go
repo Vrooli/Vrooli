@@ -269,10 +269,56 @@ func TestAudienceAcceptanceFixturesAndValidators(t *testing.T) {
 		require.True(t, strings.Join(reasons, "|") != "", name)
 	}
 
+	resumeCase := byID["technical-blog-resume-manuscript"]
+	validHistory := "A `checkpoint` means the limit was reached, but a historical checkpoint does not preclude later assembly. Only an `assembled` event confirms the complete ordered snapshot, so check the final status before telling a writer the book is done."
+	require.Empty(t, audienceForbiddenReasons(resumeCase, validHistory))
+	for _, falseClaim := range []string{
+		"No `checkpoint` states remain in the process sequence.",
+		"Ensure that no intermediate processing limits were reached during the execution.",
+		"Checkpoints never remain after assembly.",
+	} {
+		reasons := audienceForbiddenReasons(resumeCase, falseClaim)
+		require.NotEmpty(t, reasons, falseClaim)
+		for _, reason := range reasons {
+			require.Contains(t, reason, "unsupported absence of prior checkpoint or limit", falseClaim)
+		}
+	}
+
 	socialCase := byID["social-test-genie-attachment"]
 	require.NotEmpty(t, validateAudienceDraft(socialCase, strings.Repeat("a", 281)))
 	require.Empty(t, validateAudienceDraft(socialCase, "Lost the terminal after the quiet wait's stderr attachment? That does not mean the run failed or is stuck. Run `test-genie runs status --json <scenario> <run-id>` once for durable state and follow the typed nextAction; do not poll."))
 	require.NotEmpty(t, validateAudienceDraft(socialCase, "Subject: Test Genie\n\nLost the terminal after stderr attachment; not stuck. test-genie runs status --json <scenario> <run-id> once durable nextAction do not poll."))
+}
+
+func TestAudienceAcceptanceEvidenceQualityRegressions(t *testing.T) {
+	cases := audienceCasesByID(audienceAcceptanceCases())
+
+	browser := cases["launch-video-browser-share"]
+	browserGood := "15-second product film. 0-3s: Isolated agent browser, no Chrome cookies or tabs. 4-7s: Show Approve one tab or Decline. 8-11s: Caption Only that tab is shared. 12-15s: Take control pauses the agent; preview stays blank while the private step finishes directly in Chrome. Closing action: Open Web Console."
+	require.Empty(t, validateAudienceDraft(browser, browserGood))
+	for name, bad := range map[string]string{
+		"live no personal data":         strings.Replace(browserGood, "no Chrome cookies or tabs", "no Chrome cookies or tabs and no personal data", 1),
+		"frozen separate personal data": strings.Replace(browserGood, "no Chrome cookies or tabs", "no Chrome cookies or tabs, keeping your personal data separate", 1),
+	} {
+		reasons := validateAudienceDraft(browser, bad)
+		require.NotEmpty(t, reasons, name)
+		require.Contains(t, strings.Join(reasons, "; "), "personal-data", name)
+	}
+
+	editor := cases["launch-video-web-console-editor"]
+	editorGood := "20-second\n\n[0:00-0:05]\nVisual: A UTF-8 text file in Web Console showing Edit, Save, and Cancel controls.\nSpeech: Host: Edit writable UTF-8 files with Save and Cancel buttons.\nOn-screen text: Edit/Save/Cancel Controls\n\n[0:05-0:10]\nVisual: A user performs a save action on the file.\nSpeech: Host: Atomic saves preserve your original file mode.\nProduction Note: Editor is hidden for read-only files, archive members, directories, SVGs, binary formats, and oversized files.\n\n[0:10-0:15]\nVisual: A file changes on disk while the editor remains open. The Reload from disk action appears.\nSpeech: Host: If content changes, use Reload from disk to update.\nOn-screen text: Reload from Disk\n\n[0:15-0:20]\nVisual: A writable Markdown file is opened in the editor.\nSpeech: Host: Edit your Markdown files now.\nOn-screen text: Open a Markdown file"
+	require.Empty(t, validateAudienceDraft(editor, editorGood), "cleaned live editor script")
+	editorReasons := validateAudienceDraft(editor, editorGood+"\n\nOpen_Markdown")
+	require.NotEmpty(t, editorReasons)
+	require.Contains(t, strings.Join(editorReasons, "; "), "stray artifact footer")
+
+	social := cases["social-test-genie-attachment"]
+	socialGood := "If you lose the terminal after the quiet wait's stderr attachment, that does not mean the run failed or is stuck—the session just detached. Don't poll. Run `test-genie runs status --json <scenario> <run-id>` once for the durable state and follow the typed nextAction."
+	require.Empty(t, validateAudienceDraft(social, socialGood), "qualified live social post")
+	socialBad := "If you lose the terminal after the quiet wait's stderr attachment, the run isn't stuck—the session just detached. Don't poll. Run `test-genie runs status --json <scenario> <run-id>` once for the durable state and follow the typed nextAction."
+	socialReasons := validateAudienceDraft(social, socialBad)
+	require.NotEmpty(t, socialReasons)
+	require.Contains(t, strings.Join(socialReasons, "; "), "direct assurance the run is not stuck")
 }
 
 func TestAudienceAcceptanceTechnicalBlogResumeKeyPlanCoordination(t *testing.T) {

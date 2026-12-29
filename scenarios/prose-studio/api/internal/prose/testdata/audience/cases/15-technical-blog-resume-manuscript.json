@@ -136,6 +136,10 @@
     {
       "name": "invented command spelling",
       "pattern": "(?i)\\bprose_studio\\b"
+    },
+    {
+      "name": "unsupported absence of prior checkpoint or limit",
+      "pattern": "(?i)(?:\\b(?:no|zero)\\s+(?:[\\w'-]+\\s+){0,4}`?checkpoints?`?(?:\\s+[\\w'-]+){0,3}\\s+(?:remain(?:s|ed)?|persist(?:s|ed)?|exist(?:s|ed)?|were\\s+(?:reached|hit|recorded)|was\\s+(?:reached|hit|recorded)|reached|hit|occurred)\\b|\\bno\\s+(?:intermediate\\s+)?(?:processing\\s+)?`?limits?`?\\s+(?:were|was|are|is)\\s+(?:reached|hit|exceeded)\\b|\\b`?checkpoints?`?\\s+(?:never|do not|does not)\\s+(?:remain|persist|exist)\\b)"
     }
   ],
   "minChars": 500,

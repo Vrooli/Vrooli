@@ -212,7 +212,6 @@ func (s *Service) UpdateOpening(ctx context.Context, id string, patch map[string
 }
 
 var reviewWords = regexp.MustCompile(`[a-zA-Z0-9%]+`)
-var claimSignal = regexp.MustCompile(`(?i)\b(led|managed|built|created|increased|reduced|improved|delivered|achieved|generated|grew|saved|owned|launched|drove|\d+%?)\b`)
 
 func (s *Service) ReviewResume(ctx context.Context, id string) (Resume, error) {
 	var out Resume

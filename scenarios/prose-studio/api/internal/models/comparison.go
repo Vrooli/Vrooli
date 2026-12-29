@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 type vote struct {
@@ -72,15 +73,23 @@ func (s trainingStore) comparison(op string, job jobRecord, plan string, w http.
 		writeJSON(w, 200, v)
 		return
 	}
-	writeJSON(w, 200, object{"cases": review.readings, "eligible": eligible, "reason": reason})
+	body := object{"cases": review.readings, "eligible": eligible, "reason": reason}
+	if op == "comparison" {
+		if diagnostics, ok := result.diagnostics(); ok {
+			body["diagnostics"] = diagnostics
+		}
+	}
+	writeJSON(w, 200, body)
 }
 
 func (result evaluation) bindVote(w http.ResponseWriter, decision *vote, digest string) bool {
 	found := false
+	identical := false
 	for _, c := range result.Cases {
 		if checksum(digest+c.ID) == decision.CaseID {
 			decision.CaseID = c.ID
 			found = true
+			identical = c.identicalReadings()
 			break
 		}
 	}
@@ -89,12 +98,21 @@ func (result evaluation) bindVote(w http.ResponseWriter, decision *vote, digest 
 		return false
 	}
 	switch decision.Vote {
-	case "a", "b", "tie", "reject":
+	case "a", "b":
+		if identical {
+			writeError(w, 422, "These readings are identical. Choose tie or reject both.")
+			return false
+		}
+	case "tie", "reject":
 	default:
 		writeError(w, 422, "choose a reading, tie or reject both")
 		return false
 	}
 	return true
+}
+
+func (c comparisonCase) identicalReadings() bool {
+	return strings.TrimSpace(c.Base) == strings.TrimSpace(c.Candidate)
 }
 
 func (c comparisonCase) lockReading(tx *sql.Tx, job, digest string, original comparisonSource, decision vote) (reading, bool, error) {
@@ -127,7 +145,7 @@ func (c comparisonCase) blindReading(digest string, original comparisonSource, l
 	}
 	eligible := true
 	var v vote
-	if json.Unmarshal([]byte(locked), &v) != nil || v.Vote != candidate || !v.Facts || !candidateFacts(original, c.Candidate) {
+	if json.Unmarshal([]byte(locked), &v) != nil || v.Vote != candidate || !v.Facts || !candidateFacts(original, c.Candidate) || (c.identicalReadings() && (v.Vote == "a" || v.Vote == "b")) {
 		eligible = false
 	}
 	return reading{checksum(digest + c.ID), a, b, original.Input, "Preserve every fact and write naturally.", v.Vote}, eligible, nil
