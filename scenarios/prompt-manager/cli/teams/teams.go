@@ -586,6 +586,8 @@ func routeSubcommand(ctx appctx.Context, subcommand string, subArgs []string) er
 		return cmdHeartbeatDisable(ctx, subArgs)
 	case "heartbeat-trigger":
 		return cmdHeartbeatTrigger(ctx, subArgs)
+	case "heartbeat-runs":
+		return cmdHeartbeatRuns(ctx, subArgs)
 	case "heartbeat-logs":
 		return cmdHeartbeatLogs(ctx, subArgs)
 	case "heartbeat-attempts":
@@ -690,6 +692,8 @@ Heartbeat Commands:
   heartbeat-enable <team-id> <agent-id>       Enable heartbeat with schedule
   heartbeat-disable <team-id> <agent-id>      Disable heartbeat; --on-demand --profile=key creates a disabled reviewer without a timer
   heartbeat-trigger <team-id> <agent-id>      Manually trigger heartbeat
+  heartbeat-runs [--team ID] [--agent ID] [--status running|retained] [--json]
+                                             Show current runs and retained work, including paused runs and reviews
   heartbeat-logs <team-id> <agent-id>         List execution logs
   heartbeat-attempts <team-id> <agent-id>      List bounded dispatch attempts (--limit 1..200)
   execution-status <team-id>                   Read current execution queue ownership

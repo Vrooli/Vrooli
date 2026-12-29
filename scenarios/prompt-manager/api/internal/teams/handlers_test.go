@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -49,8 +50,79 @@ func TestEffectiveManagedTeamEdgesProjectsActiveDeliveryTeams(t *testing.T) {
 	storeMock.teams["delivery"] = &store.Team{ID: "delivery", Purpose: "delivery", EffortRefs: []string{"effort:one"}}
 	storeMock.teams["empty"] = &store.Team{ID: "empty", Purpose: "delivery"}
 	storeMock.teams["archived"] = &store.Team{ID: "archived", Purpose: "delivery", EffortRefs: []string{"effort:old"}, Archived: true}
-	h := &Handlers{teamStore: storeMock}
-	edges := h.effectiveManagedTeamEdges(context.Background(), "effort-supervision")
+	storeMock.teams["second"] = &store.Team{ID: "second", Purpose: "supervision"}
+	storeMock.orgChart["second"] = &store.OrgChart{ManagedTeamEdges: []store.ManagedTeamEdge{
+		{ManagerTeamID: "second", ManagedTeamID: "delivery", Status: "archived"},
+		{ManagerTeamID: "second", ManagedTeamID: "empty", Status: "active"},
+		{ManagerTeamID: "second", ManagedTeamID: "archived", Status: "active"},
+	}}
+	st := &countingTeams{MockTeamStore: storeMock}
+	relations := &countingMemberships{MockRelationStore: NewMockRelationStore()}
+	relations.teamMembers["delivery"] = map[string]*store.TeamMemberRelation{"agent": {AgentID: "agent"}}
+	h := &Handlers{teamStore: st, relationStore: relations}
+	ctx := context.Background()
+	rows, err := h.ListTeams(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 5 || st.lists != 1 || st.gets != 0 || st.charts != 4 || relations.reads != 5 {
+		t.Fatalf("rows=%d list=%d get=%d charts=%d memberships=%d", len(rows), st.lists, st.gets, st.charts, relations.reads)
+	}
+	byID := map[string]Response{}
+	for _, row := range rows {
+		byID[row.ID] = row
+		if row.MemberIDs == nil || row.MemberCount != len(row.MemberIDs) {
+			t.Fatalf("membership for %s: %#v", row.ID, row.MemberIDs)
+		}
+	}
+	if !slices.Equal(byID["effort-supervision"].ManagedTeamIDs, []string{"delivery"}) ||
+		!slices.Equal(byID["delivery"].ManagedByTeamIDs, []string{"effort-supervision"}) ||
+		!slices.Equal(byID["second"].ManagedTeamIDs, []string{"empty"}) ||
+		!slices.Equal(byID["delivery"].MemberIDs, []string{"agent"}) {
+		t.Fatalf("unexpected projection: %#v", byID)
+	}
+	detail, err := h.GetTeam(ctx, "delivery")
+	if err != nil || !slices.Equal(detail.ManagedByTeamIDs, byID["delivery"].ManagedByTeamIDs) || len(detail.Members) != 1 || relations.reads != 6 {
+		t.Fatalf("detail=%#v err=%v membership reads=%d", detail, err, relations.reads)
+	}
+	relations.err = errors.New("unavailable")
+	detail, err = h.GetTeam(ctx, "delivery")
+	if err != nil || detail.MemberIDs != nil {
+		t.Fatalf("failed membership read: %#v, %v", detail.MemberIDs, err)
+	}
+}
+
+type countingTeams struct {
+	*MockTeamStore
+	lists, gets, charts int
+}
+
+func (s *countingTeams) List(ctx context.Context) ([]store.Team, error) {
+	s.lists++
+	return s.MockTeamStore.List(ctx)
+}
+func (s *countingTeams) Get(ctx context.Context, id string) (*store.Team, error) {
+	s.gets++
+	return s.MockTeamStore.Get(ctx, id)
+}
+func (s *countingTeams) GetOrgChart(ctx context.Context, id string) (*store.OrgChart, error) {
+	s.charts++
+	return s.MockTeamStore.GetOrgChart(ctx, id)
+}
+
+type countingMemberships struct {
+	*MockRelationStore
+	reads int
+}
+
+func (s *countingMemberships) ListTeamMembers(ctx context.Context, id string) ([]store.TeamMemberRelation, error) {
+	s.reads++
+	return s.MockRelationStore.ListTeamMembers(ctx, id)
+}
+
+func TestProjectedSupervisionAuthority(t *testing.T) {
+	h := &Handlers{teamStore: NewMockTeamStore()}
+	edges := h.effectiveManagedTeamEdges(context.Background(), store.Team{ID: "supervisor", Purpose: "supervision"}, []string{"delivery"})
 	if len(edges) != 1 || edges[0].ManagedTeamID != "delivery" || edges[0].AuthorityRef != "agent-manager:effort-board" {
 		t.Fatalf("unexpected projected edges: %#v", edges)
 	}
@@ -177,6 +249,17 @@ func (m *MockTeamStore) GetOrgChart(ctx context.Context, teamID string) (*store.
 		return org, nil
 	}
 	return nil, fmt.Errorf("team not found: %s", teamID)
+}
+
+func (m *MockTeamStore) SetOrgChart(ctx context.Context, teamID string, org *store.OrgChart) error {
+	if m.err != nil {
+		return m.err
+	}
+	if _, ok := m.teams[teamID]; !ok {
+		return fmt.Errorf("team not found: %s", teamID)
+	}
+	m.orgChart[teamID] = org
+	return nil
 }
 
 func (m *MockTeamStore) GetMembers(ctx context.Context, teamID string) ([]store.TeamMemberRelation, error) {
@@ -1382,7 +1465,8 @@ func TestTeamResponseIncludesCentralHome(t *testing.T) {
 	team := &store.Team{ID: "delivery", HomePath: ".vrooli/work/delivery/delivery"}
 	st.teams[team.ID] = team
 	h := &Handlers{teamStore: st}
-	body, err := json.Marshal(h.toResponse(context.Background(), team))
+	summary, _ := h.toResponse(context.Background(), team, teamRelationships{})
+	body, err := json.Marshal(summary)
 	if err != nil {
 		t.Fatal(err)
 	}

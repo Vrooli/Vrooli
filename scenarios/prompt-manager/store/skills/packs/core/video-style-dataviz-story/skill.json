@@ -1,0 +1,36 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Code-drawn film style: Data Storytelling. Editorial animated data graphics with clear scales, honest axes, progressive annotation and one narrative takeaway per beat.",
+  "entry": "SKILL.md",
+  "icon": "palette",
+  "id": "video-style-dataviz-story",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-style-dataviz-story",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_registry.py styles show",
+      "python3 tools/media-production/html_film.py render --audit"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "style",
+    "code-drawn",
+    "light-data"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

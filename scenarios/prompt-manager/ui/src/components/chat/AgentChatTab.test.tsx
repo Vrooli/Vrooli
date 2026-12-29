@@ -6,10 +6,14 @@ import type { SessionStorage } from './conversationSession'
 import {
   createMemberConversation,
   getRunDetails,
-  getRunEvents,
+  getRunEventPage,
   newConversationRequestId,
   type RunDetails,
 } from '@/services/heartbeatService'
+
+vi.mock('@/lib/api/heartbeat', () => ({
+  previewConversation: vi.fn().mockResolvedValue({ profileKey:'member.test',roleRef:'coding',maxTurns:12 }),
+}))
 
 vi.mock('@/world/data/roster', () => ({
   useWorldRoster: () => ({
@@ -30,7 +34,7 @@ vi.mock('@/services/heartbeatService', () => ({
   continueRun: vi.fn(),
   createMemberConversation: vi.fn(),
   getRunDetails: vi.fn(),
-  getRunEvents: vi.fn(),
+  getRunEventPage: vi.fn(),
   newConversationRequestId: vi.fn(),
 }))
 
@@ -67,7 +71,7 @@ function makeRun(overrides: Partial<RunDetails> = {}): RunDetails {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(getRunDetails).mockResolvedValue(makeRun())
-  vi.mocked(getRunEvents).mockResolvedValue([])
+  vi.mocked(getRunEventPage).mockResolvedValue({ events: [], hasMore: false })
 })
 
 describe('AgentChatTab', () => {
@@ -101,13 +105,15 @@ describe('AgentChatTab', () => {
       target: { value: 'team-a' },
     })
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review message' }))
+    fireEvent.click(await screen.findByText('Start and send'))
 
     await waitFor(() =>
       expect(createMemberConversation).toHaveBeenCalledWith({
         teamId: 'team-a',
         agentId: 'ada',
         message: 'hello',
+        reviewedProfileSnapshot: JSON.stringify({ profileKey: 'member.test', roleRef: 'coding', maxTurns: 12 }),
         requestId: 'req-1',
       }),
     )

@@ -107,7 +107,6 @@ import {
 import {
   TeamsService,
   AddMemberRequestSchema as AddTeamMemberRequestProtoSchema,
-  CloseKnowledgeRequestSchema as CloseTeamKnowledgeRequestProtoSchema,
   CreateSharedFileRequestSchema as CreateTeamSharedFileRequestProtoSchema,
   CreateTeamRequestSchema as CreateTeamRequestProtoSchema,
   DeleteSharedFileRequestSchema as DeleteTeamSharedFileRequestProtoSchema,
@@ -426,11 +425,15 @@ const agentsClient = createClient(AgentsService, connectTransport)
 const teamsClient = createClient(TeamsService, connectTransport)
 const topicsClient = createClient(TopicsService, connectTransport)
 const templatesClient = createClient(TemplatesService, connectTransport)
+import { routeKnowledgeRequest } from './api/teams'
+export { getLocalProfile } from './api/profile'
+export { getRunTask, previewConversation, listConversationThreads } from './api/heartbeat'
 const metadataClient = createClient(MetadataService, connectTransport)
 const graphClient = createClient(GraphService, connectTransport)
 const memberflowClient = createClient(MemberflowService, connectTransport)
 const objectivesClient = createClient(ObjectivesService, connectTransport)
 const heartbeatClient = createClient(HeartbeatService, connectTransport)
+
 
 type Slice4Result = { handled: true; data: unknown } | { handled: false }
 
@@ -464,18 +467,12 @@ export async function connectSlice4Request(endpoint: string, options?: RequestIn
     if (method === 'GET' && s[1] === 'nodes' && s.length === 3) return { handled: true, data: toJson(NodeDetailSchema, await graphClient.getNode(create(GetNodeRequestSchema, { nodeId: s[2] }), callOptions)) }
   }
 
+  const knowledge = await routeKnowledgeRequest(
+    s, method, body, query,
+    options?.signal ? { ...callOptions, signal: options.signal } : callOptions,
+  )
+  if (knowledge.handled) return knowledge
   const empty = create(MemberflowEmptyRequestSchema)
-  if (method === 'POST' && s[0] === 'teams' && s[2] === 'knowledge' && s[4] === 'close') {
-    const closeBody = body && typeof body === 'object' && !Array.isArray(body) ? body : {}
-    await teamsClient.closeKnowledge(create(CloseTeamKnowledgeRequestProtoSchema, {
-      teamId: s[1],
-      knowledgeId: s[3],
-      reason: typeof closeBody.reason === 'string' ? closeBody.reason : '',
-      ref: typeof closeBody.ref === 'string' ? closeBody.ref : '',
-      note: typeof closeBody.note === 'string' ? closeBody.note : '',
-    }), callOptions)
-    return { handled: true, data: undefined }
-  }
   if (method === 'GET' && s[0] === 'teams' && s[2] === 'members' && s[4] === 'topics') return { handled: true, data: plainValue((await memberflowClient.getMemberTopics(create(MemberflowMemberRequestSchema, { teamId: s[1], agentId: s[3] }), callOptions)).data) }
   if (method === 'PUT' && s[0] === 'teams' && s[2] === 'members' && s[4] === 'topics') return { handled: true, data: plainValue((await memberflowClient.updateMemberTopics(create(UpdateMemberTopicsRequestSchema, { teamId: s[1], agentId: s[3], topics: body === undefined ? undefined : fromJson(ValueSchema, body) }), callOptions)).data) }
   if (method === 'GET' && s[0] === 'teams' && s[2] === 'topics') return { handled: true, data: plainValue((await memberflowClient.getTeamTopics(create(MemberflowTeamRequestSchema, { teamId: s[1] }), callOptions)).data) }
@@ -488,7 +485,7 @@ export async function connectSlice4Request(endpoint: string, options?: RequestIn
     const response = s[1] === 'map' ? await memberflowClient.getOperatingMap(empty, callOptions) : s[1] === 'validate' ? await memberflowClient.validateOperatingModels(empty, callOptions) : s[1] === 'diff' ? await memberflowClient.diffOperatingModels(empty, callOptions) : s[1] === 'coverage' ? await memberflowClient.getOperatingModelCoverage(empty, callOptions) : await memberflowClient.getOperatingModels(empty, callOptions)
     return { handled: true, data: plainValue(response.data) }
   }
-  const heartbeat = await connectHeartbeatRequest(s, method, body, query, callOptions)
+  const heartbeat = await connectHeartbeatRequest(s, method, body, query, options?.signal ? { ...callOptions, signal: options.signal } : callOptions)
   if (heartbeat.handled) return heartbeat
   return { handled: false }
 }
@@ -1048,7 +1045,7 @@ class ApiClient {
   }
 
   async previewPromptStructured(agentId: string, teamId?: string): Promise<StructuredPromptPreviewResponse> {
-    return this.request<StructuredPromptPreviewResponse>(
+    const result = await this.request<StructuredPromptPreviewResponse>(
       '/prompt-preview-structured',
       {
         method: 'POST',
@@ -1056,6 +1053,10 @@ class ApiClient {
       },
       StructuredPromptPreviewResponseSchema
     )
+    if (result.agentId !== agentId || (result.teamId || undefined) !== teamId) {
+      throw new Error('Prompt preview identity mismatch')
+    }
+    return result
   }
 
   async getTeamPromptMatrix(teamId: string): Promise<TeamPromptMatrixResponse> {
@@ -1229,9 +1230,18 @@ class ApiClient {
   }
 
   // Team methods
+  private async listTeams(includeRoster: boolean) {
+    const response = await teamsClient.listTeams(create(ListTeamsRequestProtoSchema, { includeRoster }))
+    const teams = parseOrThrow(TeamArraySchema, response.teams.map(team => toJson(TeamProtoSchema, team)), 'TeamsService.ListTeams')
+    return { teams, rosters: response.rosters }
+  }
+
   async getTeams(): Promise<Team[]> {
-    const response = await teamsClient.listTeams(create(ListTeamsRequestProtoSchema))
-    return parseOrThrow(TeamArraySchema, response.teams.map(team => toJson(TeamProtoSchema, team)), 'TeamsService.ListTeams')
+    return (await this.listTeams(false)).teams
+  }
+
+  getWorldTeams() {
+    return this.listTeams(true)
   }
 
   async getTeam(id: string): Promise<TeamDetails> {

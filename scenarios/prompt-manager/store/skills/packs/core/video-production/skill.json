@@ -1,0 +1,51 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Assemble a video production from independent capability choices (research, prose, capture, b-roll, voice, music, edit, approaches, review, delivery), pick a format/approach/design style through seeded data, and verify the exact export without locking into one tool or house method.",
+  "entry": "SKILL.md",
+  "icon": "video",
+  "id": "video-production",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-production",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_capabilities.py plan",
+      "python3 tools/media-production/video_capabilities.py show",
+      "python3 tools/media-production/video_registry.py pick",
+      "python3 tools/media-production/launch_director.py directions",
+      "python3 tools/media-production/script_lint.py lint",
+      "python3 tools/media-production/storyboard.py validate",
+      "python3 tools/media-production/storyboard.py compile",
+      "python3 tools/media-production/text_layers.py compile",
+      "python3 tools/media-production/film.py check",
+      "node packages/video-floors/bin/rules.mjs evaluate",
+      "video-studio productions stage",
+      "PYTHONPATH=scenarios/graphics-studio python3 -m poster_library pick"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "prose-studio",
+      "audio-tools",
+      "asset-studio",
+      "video-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "production",
+    "design",
+    "craft",
+    "format",
+    "media"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

@@ -82,12 +82,12 @@ type UpdateRequest struct {
 	FileOrder         []string         `json:"fileOrder,omitempty"`
 }
 
-// SoulRequest is the request body for setting SOUL.md content.
+// SoulRequest is the request body for setting AGENT.md content.
 type SoulRequest struct {
 	Content string `json:"content"`
 }
 
-// SoulResponse is the response for SOUL.md operations.
+// SoulResponse is the response for AGENT.md operations.
 type SoulResponse struct {
 	AgentID string `json:"agentId"`
 	Content string `json:"content"`

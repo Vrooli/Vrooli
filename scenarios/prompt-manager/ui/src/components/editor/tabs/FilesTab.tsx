@@ -39,7 +39,7 @@ import { cn } from '@/lib/utils'
 import { FilePathDialog } from '../FilePathDialog'
 import { useNotifications } from '@/lib/notifications'
 import type { NormalizedAgentFormState } from '@/stores/agentEditorStore'
-import type { AgentFileEntry } from '@/types/agent'
+import { AGENT_PROSE_FILE, type AgentFileEntry } from '@/types/agent'
 import type { HighlightRequest } from '@/lib/highlight'
 import type { ContentSearchMatch } from '@/lib/schemas'
 import { createHighlightMatch } from '@/lib/highlight'
@@ -101,7 +101,6 @@ interface PendingConfirmation {
 }
 
 const RESERVED_AGENT_FILE = 'agent.json'
-const RECOMMENDED_AGENT_FILES = ['AGENTS.md', 'SOUL.md', 'TOOLS.md'] as const
 
 function buildDefaultFileOrder(paths: string[]): string[] {
   const normalized = [...paths]
@@ -246,10 +245,7 @@ export function FilesTab({
 
   const tree = useMemo(() => buildFileTree(files), [files])
   const recommendedMissing = useMemo(
-    () =>
-      RECOMMENDED_AGENT_FILES.filter(
-        (name) => !files.some((file) => file.path.toLowerCase() === name.toLowerCase())
-      ),
+    () => files.some(file => file.path === AGENT_PROSE_FILE) ? [] : [AGENT_PROSE_FILE],
     [files]
   )
 
@@ -395,6 +391,7 @@ export function FilesTab({
     }
 
     const preferred =
+      files.find((file) => file.path === AGENT_PROSE_FILE)?.path ??
       files.find((file) => file.path === 'SOUL.md')?.path ??
       files.find((file) => file.path === 'AGENTS.md')?.path ??
       files[0]?.path ??
@@ -1122,7 +1119,7 @@ export function FilesTab({
                   <div>
                     <div className="text-sm font-semibold">Prompt File Order</div>
                     <div className="text-xs text-muted-foreground">
-                      Drag to reorder how markdown files are assembled for this agent.
+                      Drag to reorder Markdown files. Files outside this list still appear at the end of the prompt.
                     </div>
                   </div>
                   <button
@@ -1139,7 +1136,7 @@ export function FilesTab({
 
                 {!hasExplicitOrder && defaultFileOrder.length > 0 && (
                   <div className="rounded-md border border-dashed border-border/80 bg-background/60 px-3 py-2 text-xs text-muted-foreground">
-                    Using the default order (SOUL.md first, then A–Z). Set an explicit order to
+                    Files use alphabetical order, with legacy SOUL.md first when present. Set an explicit order to
                     customize.
                   </div>
                 )}

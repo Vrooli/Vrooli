@@ -8,9 +8,12 @@
  * - Member document (RESPONSIBILITIES.md, HEARTBEAT.md) operations
  */
 
+import { Code, ConnectError } from '@connectrpc/connect'
+import { UnverifiedConversation } from './conversationAccess'
 import { buildApiUrl } from '@vrooli/api-base'
 import { z } from 'zod'
-import { API_BASE, connectSlice4Request } from '@/lib/api'
+import { connectHeartbeatRequestPath } from '@/lib/api/heartbeat'
+import { API_BASE } from '@/lib/api/core'
 import { operatorDirectAttributionHeaders } from './attribution'
 import { decodeRunEvents, type RunEvent } from '@/lib/schemas/runEvent.schema'
 export type { RunEvent } from '@/lib/schemas/runEvent.schema'
@@ -339,6 +342,7 @@ export interface TeamTask {
 }
 
 export interface TaskBoardResponse {
+  total?: number
   teamId: string
   tasks: TeamTask[]
 }
@@ -461,7 +465,7 @@ async function apiRequest<T>(
     Object.assign(headers, extraHeaders)
   }
 
-  const migrated = await connectSlice4Request(endpoint, { ...options, headers })
+  const migrated = await connectHeartbeatRequestPath(endpoint, { ...options, headers })
   if (migrated.handled) {
     return migrated.data as T
   }
@@ -473,7 +477,7 @@ async function apiRequest<T>(
 
   if (!response.ok) {
     const errorText = await response.text().catch(() => 'Unknown error')
-    throw new Error(formatApiError(response, errorText))
+    throw Object.assign(new Error(formatApiError(response, errorText)), { status: response.status })
   }
 
   if (response.status === 204) {
@@ -586,9 +590,11 @@ export async function getHeartbeat(teamId: string, agentId: string): Promise<Hea
       `/teams/${encodeURIComponent(teamId)}/heartbeats/${encodeURIComponent(agentId)}`
     )
   } catch (error) {
-    if (error instanceof Error && error.message.includes('404')) {
-      return null
-    }
+    // A missing team or membership also yields NotFound. Only an absent
+    // configuration is a valid empty schedule for a verified member.
+    if (error instanceof ConnectError) {
+      if (error.code === Code.NotFound && error.rawMessage === 'Heartbeat config not found') return null
+    } else if (error instanceof Error && 'status' in error && error.status === 404) return null
     throw error
   }
 }
@@ -859,8 +865,9 @@ export interface RunningAgentEntry {
   agentName: string
   teamName: string
   runId: string
-  startedAt: string
-  duration: string
+  startedAt?: string
+  duration?: string
+  state?: string
 }
 
 export interface RunningAgentsResponse {
@@ -941,8 +948,9 @@ const accountingEvidenceSchema = z.object({
   importSourceSessionId: z.string().nullish(), createdAt: z.string().nullish(), updatedAt: z.string().nullish(),
   terminalClass: z.string().nullish(), stopReason: z.string().nullish(),
   reportedSummary: z.object({
-    tokensUsed: z.number().int().nonnegative().nullable(),
-    costEstimate: z.number().finite().nonnegative().nullable(),
+    tokensUsed: z.union([z.number(), z.string().regex(/^\d+$/).transform(Number)])
+      .pipe(z.number().int().nonnegative()).nullable(),
+    costEstimate: z.number().nonnegative().nullable(),
   }).nullable(),
   workReferences: z.array(z.record(z.string(), z.unknown())),
 })
@@ -978,15 +986,16 @@ export interface ListRunsResponse {
 
 const accountingCount = z.number().int().nonnegative()
 const teamRunAccountingSchema = z.object({
+  estimatedCostUSD: z.number().nonnegative().nullish(),
   teamId: z.string().min(1), agentId: z.string().optional(),
-  windowStart: z.string(), windowEnd: z.string(), observedAt: z.string(),
+  windowStart: z.iso.datetime({offset:true}), windowEnd: z.iso.datetime({offset:true}), observedAt: z.string(),
   knownRuns: accountingCount, observedRuns: accountingCount,
   unavailableRuns: accountingCount, unqueriedRuns: accountingCount,
   observedExecutions: accountingCount, duplicateExecutions: accountingCount,
   actualModels: z.record(z.string(), accountingCount), unknownModelExecutions: accountingCount,
   runtimeStates: z.record(z.string(), accountingCount), terminalReasons: z.record(z.string(), accountingCount),
   usage: z.object({
-    tokens: accountingCount.nullable(), costUSD: z.number().finite().nonnegative().nullable(),
+    tokens: accountingCount.nullable(), costUSD: z.number().nonnegative().nullable(),
     qualifiedRuns: accountingCount, reportedTokenRuns: accountingCount, reportedCostRuns: accountingCount, partial: z.boolean(),
   }),
   coverage: z.object({
@@ -999,7 +1008,8 @@ const teamRunAccountingSchema = z.object({
     executionIdentity: z.string().optional(), runtimeState: z.string().optional(),
     actualModel: z.string().optional(), terminalClass: z.string().optional(), stopReason: z.string().optional(),
   })),
-}).refine((value) => value.knownRuns === value.observedRuns + value.unavailableRuns + value.unqueriedRuns
+}).refine((value) => Date.parse(value.windowStart) < Date.parse(value.windowEnd)
+  && value.knownRuns === value.observedRuns + value.unavailableRuns + value.unqueriedRuns
   && value.observedRuns === value.observedExecutions + value.duplicateExecutions,
 { message: 'Owner run coverage counts do not reconcile' })
 
@@ -1072,53 +1082,54 @@ export interface HeartbeatAttemptListResponse {
 }
 
 function normalizeRunStatus(status: string): string {
-  const normalized = status.trim().toLowerCase()
-  if (!normalized) return status
-  if (
-    normalized.includes('completed') ||
-    normalized.includes('complete') ||
-    normalized.includes('succeeded') ||
-    normalized.includes('success')
-  ) {
-    return 'completed'
+  // Match complete values. A status such as "incomplete" is not success.
+  const value = status.trim().toLowerCase().replace(/^run_status_/, '')
+  switch (value) {
+    case 'complete': case 'succeeded': case 'success': return 'completed'
+    case 'in_progress': case 'in progress': return 'running'
+    case 'failure': case 'error': return 'failed'
+    case 'canceled': return 'cancelled'
+    case 'queued': case 'waiting': return 'pending'
+    default: return value || 'unknown'
   }
-  if (
-    normalized.includes('running') ||
-    normalized.includes('in_progress') ||
-    normalized.includes('in progress')
-  ) {
-    return 'running'
+}
+
+const resultEvidence = z.object({
+  selection: z.object({ status: z.string().optional(), selected_candidate_id: z.string().optional() }).optional(),
+  final_output: z.string().optional(),
+})
+
+function readReport(value: unknown) {
+  const raw = z.record(z.string(), z.unknown()).parse(value)
+  const result = resultEvidence.nullish().parse(raw.result)
+  const status = result?.selection?.status?.toLowerCase().replace(/^final_output_selection_status_/, '')
+  const summary = z.record(z.string(), z.unknown()).nullish().parse(raw.summary)
+  const paths = z.array(z.string().min(1)).optional()
+  return {
+    output: status === 'selected' && result?.final_output?.trim() ? {
+      text: result.final_output, candidate: result.selection?.selected_candidate_id,
+    } : null,
+    ambiguous: status === 'ambiguous',
+    files: [
+      { label: 'Created', paths: paths.parse(summary?.files_created ?? summary?.filesCreated) },
+      { label: 'Modified', paths: paths.parse(summary?.files_modified ?? summary?.filesModified) },
+      { label: 'Deleted', paths: paths.parse(summary?.files_deleted ?? summary?.filesDeleted) },
+    ].filter(group => group.paths?.length),
   }
-  if (
-    normalized.includes('failed') ||
-    normalized.includes('failure') ||
-    normalized.includes('error')
-  ) {
-    return 'failed'
-  }
-  if (
-    normalized.includes('cancelled') ||
-    normalized.includes('canceled')
-  ) {
-    return 'cancelled'
-  }
-  if (
-    normalized.includes('pending') ||
-    normalized.includes('queued') ||
-    normalized.includes('waiting')
-  ) {
-    return 'pending'
-  }
-  return normalized
 }
 
 /**
  * Fetch details for a single run by ID.
  */
-export async function getRunDetails(runId: string): Promise<RunDetails> {
-  const raw = await apiRequest<{ run: { id: string; task_id: string; agent_profile_id?: string; status: string; started_at?: string; ended_at?: string; error_msg?: string; tag?: string; session_id?: string; actions?: { can_investigate?: boolean; can_apply_investigation?: boolean; can_delete?: boolean; can_stop?: boolean; can_retry?: boolean; can_continue?: boolean } }; team_id?: string; agent_id?: string }>(
+async function loadRun(runId: string) {
+  const raw = await apiRequest<{ run?: { id: string; task_id: string; agent_profile_id?: string; status: string; started_at?: string; ended_at?: string; error_msg?: string; tag?: string; session_id?: string; actions?: { can_investigate?: boolean; can_apply_investigation?: boolean; can_delete?: boolean; can_stop?: boolean; can_retry?: boolean; can_continue?: boolean } }; team_id?: string; agent_id?: string }>(
     `/runs/${encodeURIComponent(runId)}`
   )
+  if (!raw.run || raw.run.id !== runId) throw new UnverifiedConversation('Unexpected run identity')
+  return { ...raw, run: raw.run }
+}
+
+function runDetails(raw: Awaited<ReturnType<typeof loadRun>>): RunDetails {
   const r = raw.run
   return {
     ...runAccountingEvidence(r),
@@ -1142,6 +1153,16 @@ export async function getRunDetails(runId: string): Promise<RunDetails> {
       canContinue: r.actions.can_continue ?? false,
     } : undefined,
   }
+}
+
+export async function getRunDetails(runId: string): Promise<RunDetails> {
+  return runDetails(await loadRun(runId))
+}
+
+// Keep result text and file paths out of list and chat state.
+export async function getRunReport(runId: string) {
+  const raw = await loadRun(runId)
+  return { run: runDetails(raw), ...readReport(raw.run) }
 }
 
 /**
@@ -1228,13 +1249,13 @@ export async function listHeartbeatAttempts(opts?: {
 export async function continueRun(
   runId: string,
   message: string,
-  opts?: { requestId?: string }
+  opts?: { requestId?: string; conversation?: ConversationTarget }
 ): Promise<void> {
   await apiRequest<Record<string, never>>(
     `/runs/${encodeURIComponent(runId)}/continue`,
     {
       method: 'POST',
-      body: JSON.stringify({ message, request_id: opts?.requestId }),
+      body: JSON.stringify({ message, request_id: opts?.requestId, conversation: opts?.conversation && conversationFields(opts.conversation) }),
     }
   )
 }
@@ -1274,7 +1295,7 @@ export async function createTypedInvestigationRun(runIds: string[], opts?: {
   depth?: string
   customContext?: string
 }): Promise<TypedInvestigation> {
-  const raw = await apiRequest<{ investigation: TypedInvestigation }>(
+  const raw = await apiRequest<{ investigation?: TypedInvestigation }>(
     '/runs/investigate',
     {
       method: 'POST',
@@ -1341,11 +1362,46 @@ export async function createInvestigationApplyRun(
 /**
  * Fetch events for a run, optionally starting after a given sequence number.
  */
-export async function getRunEvents(runId: string, opts?: {
+export async function getRunEvents(runId: string, opts?: RunEventOptions): Promise<RunEvent[]> {
+  return (await getRunEventPage(runId, opts)).events
+}
+
+interface ConversationTarget {
+  agentId: string
+  teamId?: string
+  firstRequestId: string
+}
+
+function conversationFields(target: ConversationTarget) {
+  return { first_request_id: target.firstRequestId, agent_id: target.agentId, team_id: target.teamId ?? '' }
+}
+
+function requireVerifiedTarget(raw: unknown, target: ConversationTarget) {
+  const verified = raw && typeof raw === 'object' && 'verified_conversation' in raw ? raw.verified_conversation : null
+  if (!verified || typeof verified !== 'object' ||
+    Object.entries(conversationFields(target)).some(([key, value]) => Reflect.get(verified, key) !== value)) {
+    throw new UnverifiedConversation('The server did not confirm the saved conversation.')
+  }
+}
+
+export async function verifySavedTarget(runId: string, target: ConversationTarget, signal: AbortSignal) {
+  if (!runId.trim() || runId === '.' || runId === '..') throw new UnverifiedConversation('Invalid run')
+  const params = new URLSearchParams({ ...conversationFields(target), verify_only: 'true' })
+  const raw = await apiRequest<unknown>(`/runs/${encodeURIComponent(runId)}/events?${params}`, { signal, cache: 'no-store' })
+  if (!raw || typeof raw !== 'object' || !('run_id' in raw) || raw.run_id !== runId) {
+    throw new UnverifiedConversation('The server did not confirm the saved run.')
+  }
+  requireVerifiedTarget(raw, target)
+}
+
+interface RunEventOptions {
+  conversation?: ConversationTarget
   afterSequence?: number
   limit?: number
-}): Promise<RunEvent[]> {
-  const params = new URLSearchParams()
+}
+
+export async function getRunEventPage(runId: string, opts?: RunEventOptions) {
+  const params = new URLSearchParams(opts?.conversation && conversationFields(opts.conversation))
   if (opts?.afterSequence !== undefined) {
     params.set('after_sequence', String(opts.afterSequence))
   }
@@ -1356,7 +1412,15 @@ export async function getRunEvents(runId: string, opts?: {
   const endpoint = `/runs/${encodeURIComponent(runId)}/events${qs ? `?${qs}` : ''}`
 
   // Agent-manager wraps events in {"events": [...]}
-  return decodeRunEvents(await apiRequest<unknown>(endpoint))
+  const raw = await apiRequest<unknown>(endpoint)
+  if (opts?.conversation) {
+    requireVerifiedTarget(raw, opts.conversation)
+  }
+  const events = decodeRunEvents(raw)
+  const hasMore = raw !== null && typeof raw === 'object' && (
+    ('has_more' in raw && raw.has_more === true) || ('hasMore' in raw && raw.hasMore === true)
+  )
+  return { events, hasMore }
 }
 
 // ============================================================================
@@ -1419,8 +1483,14 @@ export async function createRun(opts: {
 }
 
 /** Start a selected persona conversation; context and profile are server-owned. */
-export async function createMemberConversation(opts: { teamId?: string; agentId: string; message: string; requestId: string }): Promise<RunDetails> {
-  return createChatRun({ conversation: { team_id: opts.teamId, agent_id: opts.agentId, message: opts.message, request_id: opts.requestId } })
+export async function createMemberConversation(opts: { teamId?: string; agentId: string; message: string; requestId: string; reviewedProfileSnapshot?: string }): Promise<RunDetails> {
+  return createChatRun({ conversation: {
+    team_id: opts.teamId, agent_id: opts.agentId, message: opts.message, request_id: opts.requestId,
+    // Pending starts saved by older clients contain only a key.
+    ...(typeof opts.reviewedProfileSnapshot === 'string' && opts.reviewedProfileSnapshot.startsWith('{')
+      ? { reviewed_profile_snapshot: opts.reviewedProfileSnapshot }
+      : { reviewed_profile_key: typeof opts.reviewedProfileSnapshot === 'string' ? opts.reviewedProfileSnapshot : undefined }),
+  } })
 }
 
 async function createChatRun(body: Record<string, unknown>): Promise<RunDetails> {

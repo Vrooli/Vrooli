@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@/test-utils/renderWithProviders'
+import { fireEvent, render, screen } from '@/test-utils/renderWithProviders'
+import { RunEventsTab } from '../editor/runTabs/RunEventsTab'
 import { EventsDisplay, EventRow } from './EventsDisplay'
 
 describe('EventsDisplay wire integration', () => {
@@ -21,6 +22,26 @@ describe('EventsDisplay wire integration', () => {
     expect(screen.getByText(/"phase":"executing"/)).toBeInTheDocument()
     expect(screen.getByText(/"proof":"retained"/)).toBeInTheDocument()
     expect(screen.queryByText(/toLowerCase/)).not.toBeInTheDocument()
+  })
+
+  it('keeps filtered pages reachable and rejects events for another run', async () => {
+    const response = (id:string, sequence:number, hasMore:boolean) => new Response(JSON.stringify({data:{
+      events:[{id:String(sequence),run_id:id,sequence,timestamp:'2026-09-12T13:15:02Z',
+        event_type:'RUN_EVENT_TYPE_LOG',log:{message:'row '+String(sequence)}}],has_more:hasMore,
+    }}), {status:200, headers:{'content-type':'application/json'}})
+    const requests = vi.fn().mockResolvedValueOnce(response('owner',0,true))
+      .mockResolvedValueOnce(response('owner',1,true)).mockResolvedValueOnce(response('other',2,false))
+    vi.stubGlobal('fetch',requests)
+    render(<RunEventsTab runId="owner" />)
+    await screen.findByText('row 0')
+    fireEvent.change(screen.getByPlaceholderText('Search events...'),{target:{value:'row 1'}})
+    expect(screen.getByText(/No loaded events/)).toBeVisible()
+    fireEvent.click(screen.getByText('Load more events'))
+    expect(await screen.findByText('row 1')).toBeVisible()
+    fireEvent.click(screen.getByText('Load more events'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not verify')
+    expect(screen.queryByText('row 2')).toBeNull()
+    expect(requests).toHaveBeenCalledTimes(3)
   })
 
   it('does not infer tool success from an omitted outcome', () => {

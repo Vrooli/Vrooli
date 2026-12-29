@@ -69,6 +69,7 @@ export function PromptTab({
 
   // Load team memberships
   useEffect(() => {
+    if (isControlled) return
     let cancelled = false
     void agentService.getAgentTeams(agent.id).then((result) => {
       if (!cancelled) setMemberships(result)
@@ -76,7 +77,7 @@ export function PromptTab({
     return () => {
       cancelled = true
     }
-  }, [agent.id])
+  }, [agent.id,isControlled])
 
   // Load structured prompt
   const loadSections = useCallback(async () => {

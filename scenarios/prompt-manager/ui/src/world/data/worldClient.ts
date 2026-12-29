@@ -5,7 +5,7 @@
 import { create, type MessageInitShape } from '@bufbuild/protobuf'
 import { createClient, type Client, type Transport } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-web'
-import { resolvePromptManagerConnectBase } from '@/lib/api'
+import { resolvePromptManagerConnectBase } from '@/lib/api/core'
 import {
   GetLayoutRequestSchema,
   GetWorldConfigRequestSchema,

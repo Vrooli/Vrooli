@@ -55,7 +55,7 @@ const agent: Agent = {
   updatedAt: '2026-01-01T00:00:00Z',
 }
 
-function renderPanel() {
+function renderPanel(team?:string) {
   return renderWithProviders(
     <AgentEditorPanel
       agent={agent}
@@ -84,6 +84,7 @@ function renderPanel() {
       onDuplicate={vi.fn()}
       onClose={vi.fn()}
       initialTab="prompt"
+      initialTeamId={team}
       enableChat
     />,
   )
@@ -94,6 +95,20 @@ beforeEach(() => {
 })
 
 describe('AgentEditorPanel shared persona context', () => {
+  it('opens a verified profile context without requesting the base prompt first', async () => {
+    renderPanel('team-b')
+    await waitFor(() => expect(agentService.previewAgentPromptStructured).toHaveBeenCalledWith('ada','team-b'))
+    expect(agentService.previewAgentPromptStructured).not.toHaveBeenCalledWith('ada',undefined)
+    expect(agentService.getAgentTeams).not.toHaveBeenCalled()
+  })
+
+  it('requires an explicit choice when the linked team no longer matches', async () => {
+    renderPanel('team-c')
+    expect(agentService.previewAgentPromptStructured).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button',{name:'use the base agent'}))
+    await waitFor(() => expect(agentService.previewAgentPromptStructured).toHaveBeenCalledWith('ada',undefined))
+  })
+
   it('shows the shared context selector on the prompt tab', async () => {
     renderPanel()
 

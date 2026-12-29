@@ -40,7 +40,7 @@ func (s *FileSkillStore) ImportSkill(ctx context.Context, req ImportRequest) (*S
 	if strings.TrimSpace(req.License) == "" || !checksumPattern.MatchString(req.Checksum) {
 		return nil, errors.New("import requires a license and sha256 checksum")
 	}
-	if strings.TrimSpace(req.ImportedBy) == "" || !isValidSkillID(req.ID) {
+	if strings.TrimSpace(req.ImportedBy) == "" || !IsValidSkillID(req.ID) {
 		return nil, errors.New("import requires importedBy and a valid skill ID")
 	}
 	contentPath := filepath.Join(req.SourceDir, "SKILL.md")

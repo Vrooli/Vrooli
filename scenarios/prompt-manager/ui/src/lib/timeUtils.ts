@@ -1,7 +1,7 @@
 /**
  * Shared time formatting utilities.
  *
- * Extracted from TeamDashboardTab for reuse across dashboard and schedule components.
+ * Shared by activity timelines and dashboard schedule surfaces.
  */
 
 /** Format a future Date as a relative time string (e.g. "In 2 hours"). */

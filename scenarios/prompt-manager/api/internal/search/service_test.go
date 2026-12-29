@@ -204,3 +204,27 @@ func TestSearchContent_InvalidRegex(t *testing.T) {
 		t.Fatalf("expected ErrInvalidPattern, got %v", err)
 	}
 }
+
+func TestDiscoverMetadataCoverage(t *testing.T) {
+	svc := NewService(&mockSkillStore{skills: []skills.Metadata{
+		{ID: "weak", Name: "Commentary", Description: "Use the workflow for design reviews"},
+		{ID: "layout", Name: "Layout", Tags: []string{"design", "ux", "mobile"}, Description: "Sketch an interactive prototype"},
+		{ID: "other", Name: "Mobile tools", Tags: []string{"mobile"}},
+	}})
+	for _, q := range []string{"Design a mobile dashboard", "UX for a kiosk", "find an interactive prototype"} {
+		r, err := svc.Discover(q)
+		if err != nil || r.Total == 0 || r.Results[0].ID != "layout" {
+			t.Fatalf("%q: %v %v", q, r, err)
+		}
+	}
+	for _, q := range []string{"find a workflow for the", "a redesigned interface", "designator mobilephone"} {
+		r, err := svc.Discover(q)
+		if err != nil || r.Total != 0 {
+			t.Fatalf("unexpected matches for %q: %v %v", q, r, err)
+		}
+	}
+	r, err := svc.Search(SearchQuery{Query: "UX for a kiosk"})
+	if err != nil || r.Total != 0 {
+		t.Fatal("quick search must retain phrase matching")
+	}
+}

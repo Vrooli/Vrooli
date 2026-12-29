@@ -71,6 +71,12 @@ export function CrossReferencePanel({ skillId, onNavigateToReference, className 
   const focusNodes = useGraphStore((s) => s.focusNodes)
 
   useEffect(() => {
+    if (!skillId || skillId === 'new') {
+      setRefs([])
+      setTotal(0)
+      setLoading(false)
+      return
+    }
     let cancelled = false
     setLoading(true)
 
@@ -197,7 +203,7 @@ export function CrossReferencePanel({ skillId, onNavigateToReference, className 
               type="button"
               onClick={() => {
                 focusNodes([skillId])
-                navigate(graphPath({ focus: skillId }))
+                navigate(graphPath({ focus: skillId, type: 'skill' }))
                 setIsOpen(false)
               }}
               className={cn(

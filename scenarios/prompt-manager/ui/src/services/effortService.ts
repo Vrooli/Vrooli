@@ -1,6 +1,7 @@
+import { useOwnerUrl } from './ownerUrl'
 import { createClient } from '@connectrpc/connect'
 import { createScenarioConnectTransport } from '@vrooli/api-base'
-import { resolvePromptManagerConnectBase } from '@/lib/api'
+import { resolvePromptManagerConnectBase } from '@/lib/api/core'
 import { useQuery } from '@tanstack/react-query'
 import { AgentManagerService } from '@vrooli/proto-types/agent-manager/v1/api/service_pb'
 import type { EffortBoard } from '@vrooli/proto-types/agent-manager/v1/domain/effort_pb'
@@ -41,21 +42,21 @@ export function contractorMembersFromObservations(observations: EffortObservatio
       const effortRef = row.enrollment?.effortRef ?? fallbackEffortRef
       row.assignments.forEach((assignment) => {
         const subject = assignment.subject
-        const runId = subject?.runId?.trim()
+        const runId = subject?.runId.trim()
         if (!runId || subject?.role === 'orchestrator' || subject?.role === 'supervisor') return
         if (!subject) return
-        const role = subject.role?.trim() || 'worker'
-        const assignmentLabel = subject.assignment?.trim() || subject.reference?.trim() || role
+        const role = subject.role.trim() || 'worker'
+        const assignmentLabel = subject.assignment.trim() || subject.reference.trim() || role
         byRun.set(runId, {
           id: `contractor:${runId}`,
           runId,
           displayName: assignmentLabel,
-          status: assignment.runtimeState?.trim() || row.runtimeState || 'observed',
+          status: assignment.runtimeState.trim() || row.runtimeState || 'observed',
           role,
           assignment: assignmentLabel,
           effortRef,
-          model: assignment.effectiveModel?.trim() || assignment.requestedModel?.trim() || undefined,
-          runner: assignment.effectiveRunner?.trim() || assignment.requestedRunner?.trim() || undefined,
+          model: assignment.effectiveModel.trim() || assignment.requestedModel.trim() || undefined,
+          runner: assignment.effectiveRunner.trim() || assignment.requestedRunner.trim() || undefined,
         })
       })
     })
@@ -112,30 +113,5 @@ export function effortOwnerPath(base: string, effortRef: string): string {
 }
 
 export function useAgentManagerUrl(enabled = true) {
-  return useQuery({
-    queryKey: ['pm-agent-manager-external-url'],
-    enabled,
-    queryFn: async ({ signal }) => {
-      const controller = new AbortController()
-      const abort = () => controller.abort()
-      signal.addEventListener('abort', abort, { once: true })
-      if (signal.aborted) controller.abort()
-      const timeout = setTimeout(abort, 10_000)
-      try {
-        const response = await fetch(`${ownerBase}/external-url`, { signal: controller.signal })
-        if (!response.ok) throw new Error('Agent Manager link unavailable')
-        const data: unknown = await response.json()
-        if (!data || typeof data !== 'object' || !('url' in data) || typeof data.url !== 'string') throw new Error('Agent Manager link unavailable')
-        const url = new URL(data.url)
-        if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Invalid Agent Manager link')
-        return url.toString().replace(/\/$/, '')
-      } finally {
-        clearTimeout(timeout)
-        signal.removeEventListener('abort', abort)
-      }
-    },
-    staleTime: 60_000,
-    retry: false,
-    refetchOnWindowFocus: false,
-  })
+  return useOwnerUrl('agent-manager', enabled)
 }

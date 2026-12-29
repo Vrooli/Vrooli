@@ -1,0 +1,9 @@
+.pm-portrait {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex: none;
+}
+.pm-portrait > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pm-portrait canvas:not([data-playing]) { opacity: 0; }
+.pm-portrait canvas[data-playing] + svg { visibility: hidden; }

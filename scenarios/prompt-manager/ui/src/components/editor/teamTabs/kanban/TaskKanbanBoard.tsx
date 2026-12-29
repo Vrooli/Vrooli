@@ -15,6 +15,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core'
+import { useSearchParams } from 'react-router-dom'
 import { Plus, X, Check, Loader2, ListTodo } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { TeamMember } from '@/types/team'
@@ -94,6 +95,15 @@ export function TaskKanbanBoard({ teamId, members, allAgents }: TaskKanbanBoardP
     const interval = setInterval(() => void loadTasks(), 30_000)
     return () => clearInterval(interval)
   }, [loadTasks])
+
+  const [params] = useSearchParams()
+  const target = params.get('task')
+  useEffect(() => {
+    if (!target || loading || error || !boardRef.current) return
+    const card = Array.from(boardRef.current.querySelectorAll<HTMLElement>('[data-task-id]'))
+      .find(node => node.dataset.taskId === target)
+    card?.focus()
+  }, [target, loading, error, teamId])
 
   // Focus add form input when opened
   useEffect(() => {

@@ -80,6 +80,18 @@ describe('FilesTab file states (R27)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('opens the current instructions and avoids suggesting retired files', async () => {
+    listAgentFiles.mockResolvedValue([
+      { path: 'SOUL.md', isDir: false, size: 10 },
+      { path: 'AGENT.md', isDir: false, size: 12 },
+    ])
+
+    renderFilesTab('brand-manager')
+    await waitFor(() => expect(getAgentFileContent).toHaveBeenCalledWith('brand-manager', 'AGENT.md'))
+    fireEvent.click(screen.getByTitle('Add file'))
+    expect(screen.getByLabelText('File path')).toHaveValue('NEW.md')
+  })
+
   it('creates the selected file through the released responsive dialog', async () => {
     listAgentFiles.mockResolvedValue([])
     vi.mocked(agentService.createAgentFile).mockResolvedValue(undefined)
@@ -87,10 +99,10 @@ describe('FilesTab file states (R27)', () => {
     renderFilesTab('brand-manager')
     fireEvent.click(await screen.findByTitle('Add file'))
     expect(screen.getByRole('dialog', { name: 'Create New File' })).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('File path'), { target: { value: 'SOUL.md' } })
+    expect(screen.getByLabelText('File path')).toHaveValue('AGENT.md')
     fireEvent.click(screen.getByRole('button', { name: 'Create' }))
 
-    await waitFor(() => expect(agentService.createAgentFile).toHaveBeenCalledWith('brand-manager', { path: 'SOUL.md', content: '' }))
+    await waitFor(() => expect(agentService.createAgentFile).toHaveBeenCalledWith('brand-manager', { path: 'AGENT.md', content: '' }))
   })
 
   it('renders an empty listing distinctly from a failure', async () => {

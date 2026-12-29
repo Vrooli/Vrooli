@@ -1,0 +1,39 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Launch approach skill: Kinetic Type Manifesto. The claim is an argument built out of type and one designed world; real product proof arrives as hard-cut evidence, not as the wallpaper. Use with launch-video and the scenario design-token extractor.",
+  "entry": "SKILL.md",
+  "icon": "clapperboard",
+  "id": "video-launch-kinetic-type-manifesto",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-launch-kinetic-type-manifesto",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_capabilities.py plan",
+      "python3 tools/media-production/launch_director.py scenario-style",
+      "python3 tools/media-production/launch_director.py directions",
+      "python3 tools/media-production/launch_director.py new-approach",
+      "video-studio productions stage"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "brand-manager"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "launch",
+    "approach",
+    "kinetic-type-manifesto"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

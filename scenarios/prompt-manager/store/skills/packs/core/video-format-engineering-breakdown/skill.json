@@ -1,0 +1,34 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Produce a first-principles engineering breakdown with honest trade-offs, correct units and cited performance figures.",
+  "entry": "SKILL.md",
+  "icon": "video",
+  "id": "video-format-engineering-breakdown",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-format-engineering-breakdown",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill read",
+      "python3 tools/media-production/video_registry.py"
+    ],
+    "scenarios": [
+      "prompt-manager"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "format",
+    "longform-education"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

@@ -1,4 +1,4 @@
-import type { ActorState } from '../sim'
+import type { ActorState } from '../data/types'
 
 export const STATE_LABEL: Record<ActorState, string> = {
   idle: 'Idle',
@@ -32,4 +32,11 @@ export function formatCountdown(untilSeconds: number, nowSeconds: number): strin
 export function formatClock(seconds: number): string {
   const date = new Date(seconds * 1000)
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+}
+
+/** A dated observation, so an old message is not mistaken for a live update. */
+export function formatObservedAt(seconds: number): string {
+  return new Date(seconds * 1000).toLocaleString([], {
+    month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+  })
 }

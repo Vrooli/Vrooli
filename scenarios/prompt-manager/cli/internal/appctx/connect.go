@@ -36,6 +36,8 @@ import (
 	teamsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/teams/teams_v1connect"
 	topicsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/topics"
 	topicsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/topics/topics_v1connect"
+	worldv1 "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/world"
+	worldconnect "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/world/world_v1connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -120,12 +122,32 @@ func (r Runtime) connectRequest(method, path string, query url.Values, payload a
 	case "discover", "discovery-gaps", "discovery-metrics", "skill-usage":
 		client := discoveryconnect.NewDiscoveryServiceClient(httpClient, baseURL)
 		return callDiscovery(ctx, client, method, segments, query, payload)
+	case "world-config":
+		client := worldconnect.NewWorldServiceClient(httpClient, baseURL)
+		return callWorldConfig(ctx, client, method, payload)
 	case "objectives", "instruments", "operating-models":
 		client := memberflowconnect.NewMemberflowServiceClient(httpClient, baseURL)
 		return callMemberflow(ctx, client, method, segments, payload)
-	case "tasks", "runs", "heartbeat-attempts", "heartbeats", "prompt-preview", "prompt-preview-structured":
+	case "tasks", "runs", "conversation-preview", "conversation-threads", "heartbeat-attempts", "heartbeats", "prompt-preview", "prompt-preview-structured":
 		client := heartbeatconnect.NewHeartbeatServiceClient(httpClient, baseURL)
 		return callHeartbeat(ctx, client, method, segments, query, payload)
+	default:
+		return nil, false, nil
+	}
+}
+
+func callWorldConfig(ctx context.Context, client worldconnect.WorldServiceClient, method string, payload any) ([]byte, bool, error) {
+	switch method {
+	case "GET":
+		resp, err := client.GetWorldConfig(ctx, connect.NewRequest(&worldv1.GetWorldConfigRequest{}))
+		return rpcBody(resp, "", true, err)
+	case "PUT":
+		cfg := &worldv1.WorldConfig{}
+		if err := unmarshalPayload(payload, cfg); err != nil {
+			return nil, true, err
+		}
+		resp, err := client.SetWorldConfig(ctx, connect.NewRequest(&worldv1.SetWorldConfigRequest{Config: cfg}))
+		return rpcBody(resp, "", true, err)
 	default:
 		return nil, false, nil
 	}
@@ -246,6 +268,12 @@ func callHeartbeat(ctx context.Context, client heartbeatconnect.HeartbeatService
 	var resp *connect.Response[heartbeatv1.JsonResponse]
 	var err error
 	switch {
+	case len(s) == 1 && s[0] == "conversation-preview" && method == "GET":
+		preview, err := client.PreviewConversation(ctx, connect.NewRequest(&heartbeatv1.MemberRequest{AgentId: q["agent_id"], TeamId: q["team_id"]}))
+		return rpcBody(preview, "", true, err)
+	case len(s) == 1 && s[0] == "conversation-threads" && method == "GET":
+		threads, err := client.ListConversationThreads(ctx, connect.NewRequest(&heartbeatv1.ListConversationThreadsRequest{AgentId: q["agent_id"], TeamId: q["team_id"]}))
+		return rpcBody(threads, "threads", true, err)
 	case len(s) == 1 && s[0] == "tasks" && method == "POST":
 		resp, err = client.CreateTask(ctx, connect.NewRequest(&heartbeatv1.JsonMutationRequest{Body: value}))
 	case len(s) == 1 && s[0] == "runs" && method == "POST":
@@ -260,6 +288,9 @@ func callHeartbeat(ctx context.Context, client heartbeatconnect.HeartbeatService
 		resp, err = client.CreateInvestigationApplyRun(ctx, connect.NewRequest(&heartbeatv1.JsonMutationRequest{Body: value}))
 	case len(s) == 2 && s[0] == "runs" && method == "GET":
 		resp, err = client.GetRun(ctx, connect.NewRequest(&heartbeatv1.RunRequest{RunId: s[1]}))
+	case len(s) == 3 && s[0] == "runs" && s[2] == "task" && method == "GET":
+		task, err := client.GetRunTask(ctx, connect.NewRequest(&heartbeatv1.RunRequest{RunId: s[1]}))
+		return rpcBody(task, "", true, err)
 	case len(s) == 3 && s[0] == "runs" && s[2] == "retry" && method == "POST":
 		resp, err = client.RetryRun(ctx, connect.NewRequest(&heartbeatv1.RunMutationRequest{RunId: s[1], Body: value}))
 	case len(s) == 3 && s[0] == "runs" && s[2] == "events" && method == "GET":

@@ -12,8 +12,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, type RenderOptions, type RenderResult } from '@testing-library/react'
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
-import { Toast } from '@vrooli/react-component-library/Toast/1'
-import { ToastManagerProvider } from '@vrooli/react-component-library/ToastManager/1'
+import { Toast, ToastManagerProvider } from '@/components/shared/ToastManager'
 import { createTestQueryClient } from '@/test/query'
 
 export type TestProvider = (children: ReactNode) => ReactNode

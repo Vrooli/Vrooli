@@ -240,6 +240,7 @@ export function TaskKanbanCard({
   return (
     <div
       ref={setNodeRef}
+      data-task-id={task.id}
       style={style}
       {...attributes}
       {...restListeners}
@@ -249,7 +250,7 @@ export function TaskKanbanCard({
       onPointerLeave={() => { pointerStartRef.current = null }}
       className={cn(
         'bg-card border border-border rounded-lg p-3',
-        'hover:border-primary/30 hover:bg-muted/60 transition-all',
+        'hover:border-primary/30 hover:bg-muted/60 focus:ring-2 focus:ring-primary transition-all',
         'cursor-grab active:cursor-grabbing',
         isDragging && 'shadow-xl ring-2 ring-primary/40',
       )}

@@ -205,3 +205,82 @@ func TestMemberConversationValidationAndOutage(t *testing.T) {
 		t.Fatal("outage treated as missing task")
 	}
 }
+
+func TestUnkeyedContinuationRequiresKnownRun(t *testing.T) {
+	h, client, _ := conversationFixture(t)
+	client.getRuns["missing"] = nil
+	if w := continueConversation(h, client, "missing", `{"message":"resume"}`); w.Code != http.StatusNotFound {
+		t.Fatalf("missing run: %d", w.Code)
+	}
+	client.getRunErr = fmt.Errorf("owner unavailable")
+	if w := continueConversation(h, client, "unavailable", `{"message":"resume"}`); w.Code != http.StatusBadGateway {
+		t.Fatalf("lookup failed: %d", w.Code)
+	}
+	if len(client.continueRunCalls) != 0 {
+		t.Fatal("unverified unkeyed turn reached owner")
+	}
+}
+
+func TestSavedConversationTarget(t *testing.T) {
+	h, client, send := conversationFixture(t)
+	quoted, _ := json.Marshal("Before " + conversationBoundary + "after")
+	if w := send(strings.Replace(conversationBody, `"How is the garden?"`, string(quoted), 1)); w.Code != 200 {
+		t.Fatal(w.Body.String())
+	}
+	task := client.createTaskCalls[0]
+	client.getTasks = map[string]*Task{task.ID: task}
+	client.getRuns["run-1"] = &Run{ID: "run-1", TaskID: task.ID, Tag: "conversation-" + task.ID}
+	client.WithGetRunEventsData([]byte(`{"events":[],"has_more":true}`))
+	const first = "7acf8d90-023b-4b1f-b39d-4c4b27756b7d"
+	for _, tc := range []struct {
+		team, agent, request string
+		status               int
+	}{
+		{"team-1", "agent-1", first, 200}, {"", "agent-1", first, 409}, {"team-1", "agent-2", first, 409}, {"team-1", "agent-1", "bad", 400}, {"team-1", "agent-1", "0f8fad5b-d9cb-469f-a165-70867728950e", 409},
+	} {
+		req := httptest.NewRequest("GET", "/runs/run-1/events?team_id="+tc.team+"&agent_id="+tc.agent+"&first_request_id="+tc.request, nil)
+		w := httptest.NewRecorder()
+		h.GetRunEvents(w, mux.SetURLVars(req, map[string]string{"runId": "run-1"}))
+		if w.Code == 200 && (!strings.Contains(w.Body.String(), "verified_conversation") || !strings.Contains(w.Body.String(), "has_more")) {
+			t.Fatal(w.Body.String())
+		}
+		if w.Code != tc.status {
+			t.Fatalf("read %+v: %d %s", tc, w.Code, w.Body.String())
+		}
+		body := fmt.Sprintf(`{"message":"next","request_id":"0f8fad5b-d9cb-469f-a165-70867728950e","conversation":{"team_id":%q,"agent_id":%q,"first_request_id":%q}}`, tc.team, tc.agent, tc.request)
+		if w := continueConversation(h, client, "run-1", body); w.Code != tc.status {
+			t.Fatalf("continue %+v: %d %s", tc, w.Code, w.Body.String())
+		}
+	}
+	if len(client.continueRunCalls) != 1 {
+		t.Fatal("mismatched conversation reached owner")
+	}
+}
+
+func TestConversationVerificationOnlyDoesNotReturnEvents(t *testing.T) {
+	h, client, send := conversationFixture(t)
+	if w := send(conversationBody); w.Code != 200 {
+		t.Fatal(w.Body.String())
+	}
+	task := client.createTaskCalls[0]
+	client.getTasks = map[string]*Task{task.ID: task}
+	client.getRuns["run-1"] = &Run{ID: "run-1", TaskID: task.ID, Tag: "conversation-" + task.ID}
+	client.WithGetRunEventsError(fmt.Errorf("events must not be requested"))
+	for _, tc := range []struct {
+		query  string
+		status int
+	}{
+		{"verify_only=true", 400},
+		{"verify_only=true&first_request_id=7acf8d90-023b-4b1f-b39d-4c4b27756b7d&team_id=team-1&agent_id=agent-1", 200},
+	} {
+		req := httptest.NewRequest("GET", "/runs/run-1/events?"+tc.query, nil)
+		w := httptest.NewRecorder()
+		h.GetRunEvents(w, mux.SetURLVars(req, map[string]string{"runId": "run-1"}))
+		if w.Code != tc.status {
+			t.Fatalf("%d %s", w.Code, w.Body.String())
+		}
+		if w.Code == 200 && (!strings.Contains(w.Body.String(), `"run_id":"run-1"`) || strings.Contains(w.Body.String(), "events")) {
+			t.Fatal(w.Body.String())
+		}
+	}
+}

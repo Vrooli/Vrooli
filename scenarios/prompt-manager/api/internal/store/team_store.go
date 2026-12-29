@@ -461,6 +461,27 @@ func (s *FileTeamStore) GetOrgChart(ctx context.Context, teamID string) (*OrgCha
 	return LoadJSON[OrgChart](orgPath)
 }
 
+// SetOrgChart replaces the org chart for a team.
+func (s *FileTeamStore) SetOrgChart(ctx context.Context, teamID string, org *OrgChart) error {
+	s = s.forContext(ctx)
+	if err := AuthorizeTeamManagement(ctx, s, teamID); err != nil {
+		return err
+	}
+	if _, err := s.Get(ctx, teamID); err != nil {
+		return err
+	}
+	if org == nil {
+		org = &OrgChart{}
+	}
+	org.Kind = KindOrgChart
+	org.SchemaVersion = CurrentSchemaVersion
+	org.TeamID = teamID
+	if org.Edges == nil {
+		org.Edges = []OrgEdge{}
+	}
+	return SaveJSON(filepath.Join(s.teamsDir(), teamID, "org.json"), org)
+}
+
 // GetMembers returns all members of a team
 func (s *FileTeamStore) GetMembers(ctx context.Context, teamID string) ([]TeamMemberRelation, error) {
 	s = s.forContext(ctx)

@@ -21,17 +21,20 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/packages/credential-authority-go/eventpublishing"
+	monetization "github.com/vrooli/vrooli/packages/monetization-go"
 
 	"prompt-manager/handlers/actions"
 	"prompt-manager/handlers/agents"
 	"prompt-manager/handlers/aisearch"
 	discoveryhandlers "prompt-manager/handlers/discovery"
+	"prompt-manager/handlers/folders"
 	"prompt-manager/handlers/graph"
 	"prompt-manager/handlers/heartbeat"
 	"prompt-manager/handlers/memberflow"
 	"prompt-manager/handlers/metadata"
 	objectiveshandlers "prompt-manager/handlers/objectives"
 	"prompt-manager/handlers/ogmeta"
+	"prompt-manager/handlers/profile"
 	"prompt-manager/handlers/search"
 	"prompt-manager/handlers/skills"
 	skillsetvalidation "prompt-manager/handlers/skillsetvalidation"
@@ -51,6 +54,7 @@ import (
 	"prompt-manager/internal/skillreads"
 	"prompt-manager/internal/sourceledger"
 	"prompt-manager/internal/store"
+	"prompt-manager/internal/threads"
 	"prompt-manager/internal/world"
 
 	"github.com/vrooli/api-core/apihttp"
@@ -65,6 +69,7 @@ import (
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
+	"github.com/vrooli/cli-core/cliutil"
 	measurelib "github.com/vrooli/measures-go"
 	searchregister "github.com/vrooli/searchregister-go"
 
@@ -118,6 +123,21 @@ const heartbeatFunctionalFailureThreshold = 2
 // shared CLI HTTP client allows 120 seconds by default, so keep the response
 // write deadline above that budget instead of api-core's 30-second default.
 const promptManagerWriteTimeout = 3 * time.Minute
+
+// managedAuthentication composes the verified callers for Prompt Manager: the
+// scenario-authenticator audience issued by the control plane, the managed
+// Cloudflare Access identity for externally gated deployments, and the
+// runtime-owned personal-local renderer session for the desktop bundle.
+func managedAuthentication(config authn.Config) authn.Config {
+	config = config.WithScenarioAuthenticator("prompt-manager").WithManagedCloudflare("prompt-manager")
+	if os.Getenv("VROOLI_DESKTOP_MODE") == "true" {
+		if runtime, err := cliutil.ReadDesktopRuntimeConfig(); err == nil && runtime.AuthenticationMode == "personal_local" {
+			config.Providers = append(config.Providers, authn.NewPersonalLocalProviderWithTokenFile(
+				runtime.TokenFile, "prompt-manager:read", "prompt-manager:write"))
+		}
+	}
+	return config
+}
 
 func promptManagerServerConfig(handler http.Handler, authentication *authn.Config, cleanup func(context.Context) error) server.Config {
 	return server.Config{
@@ -718,6 +738,7 @@ func main() {
 	agentsConnectPath, agentsConnectHandler := agents.NewConnectMount(agentHandlers)
 	templatesConnectPath, templatesConnectHandler := templates.NewConnectMount(templateStore)
 	metadataConnectPath, metadataConnectHandler := metadata.NewConnectMount(ogmetaHandlers)
+	profileConnectPath, profileConnectHandler := profile.NewConnectMount(roots.RuntimeData)
 	router := mux.NewRouter()
 	if !devrouting.RegisterWithFileRoots(gorillaMuxAdapter{router: router}, db, fileRoots) {
 		log.Println("test-mode RoutingService disabled: scenario is not in development mode")
@@ -777,6 +798,7 @@ func main() {
 		connectx.ServiceMount{Path: agentsConnectPath, Handler: agentsConnectHandler},
 		connectx.ServiceMount{Path: templatesConnectPath, Handler: templatesConnectHandler},
 		connectx.ServiceMount{Path: metadataConnectPath, Handler: metadataConnectHandler},
+		connectx.ServiceMount{Path: profileConnectPath, Handler: profileConnectHandler},
 	)
 
 	// Graph Connect-RPC surface. This owns the complete graph contract, including
@@ -996,12 +1018,13 @@ func main() {
 	// World feed: the run registry and scheduler are the only signal sources
 	// the 3D world projects; nothing here invents agent behaviour.
 	worldStore := world.NewStore(roots.Config)
-	worldHub := world.NewHub(worldFeedRingSize, worldFeedChannelDepth, world.LiveSource{Runs: runRegistry, Schedule: heartbeatScheduler})
+	worldHub := world.NewHub(worldFeedRingSize, worldFeedChannelDepth, world.LiveSource{Runs: runRegistry, Schedule: heartbeatScheduler, Horizon: worldScheduleHorizon})
 	runRegistry.SetObserver(worldHub)
 	go world.NewScheduleWatcher(worldHub, heartbeatScheduler, worldScheduleHorizon).Run(context.Background(), worldScheduleInterval)
 	worldConnectPath, worldConnectHandler := worldhandlers.NewConnectMount(worldStore, worldHub)
 	connectx.RegisterServices(router, connectx.ServiceMount{Path: worldConnectPath, Handler: worldConnectHandler})
 	heartbeatHandlers := heartbeat.NewHandlers(heartbeat.HandlersDeps{
+		Threads:       threads.New(db),
 		TeamStore:     fileStore.Teams().(*store.FileTeamStore),
 		AgentStore:    fileStore.Agents().(*store.FileAgentStore),
 		RelationStore: fileStore.Relations(),
@@ -1039,33 +1062,41 @@ func main() {
 		log.Fatalf("start heartbeat attempt publisher: %v", err)
 	}
 
-	// Start scheduler. Heartbeats run only when explicitly enabled.
+	// Retry read-only profile qualification until Agent Manager is available.
+	// No cron callback runs until qualification succeeds.
+	schedulerCtx, cancelScheduler := context.WithCancel(context.Background())
+	schedulerDone := make(chan struct{})
 	go func() {
-		if err := heartbeatScheduler.Start(context.Background()); err != nil {
-			log.Printf("Warning: Failed to start heartbeat scheduler: %v", err)
-			return
-		}
+		defer close(schedulerDone)
+		startHeartbeatScheduler(schedulerCtx, heartbeatScheduler.Start, func() {
 
-		// Load enabled heartbeats from all teams
-		teams, _ := fileStore.Teams().List(context.Background())
-		for _, team := range teams {
-			if !team.Enabled {
-				continue
-			}
-			teamStore := fileStore.Teams().(*store.FileTeamStore)
-			if err := teamStore.ValidateHeartbeatRoster(context.Background(), team.ID); err != nil {
-				log.Printf("Warning: Refusing to schedule team with heartbeat roster drift: %v", err)
-				continue
-			}
-			configs, _ := teamStore.ListHeartbeatConfigs(context.Background(), team.ID)
-			for _, config := range configs {
-				if config.Enabled {
-					if err := heartbeatScheduler.Schedule(config.TeamID, config.AgentID, config.Schedule); err != nil {
-						log.Printf("Warning: Failed to schedule heartbeat for %s/%s: %v", config.TeamID, config.AgentID, err)
+			// Load enabled heartbeats from all teams
+			teams, _ := fileStore.Teams().List(schedulerCtx)
+			for _, team := range teams {
+				if schedulerCtx.Err() != nil {
+					return
+				}
+				if !team.Enabled {
+					continue
+				}
+				teamStore := fileStore.Teams().(*store.FileTeamStore)
+				if err := teamStore.ValidateHeartbeatRoster(schedulerCtx, team.ID); err != nil {
+					log.Printf("Warning: Refusing to schedule team with heartbeat roster drift: %v", err)
+					continue
+				}
+				configs, _ := teamStore.ListHeartbeatConfigs(schedulerCtx, team.ID)
+				for _, config := range configs {
+					if schedulerCtx.Err() != nil {
+						return
+					}
+					if config.Enabled {
+						if err := heartbeatScheduler.Schedule(config.TeamID, config.AgentID, config.Schedule); err != nil {
+							log.Printf("Warning: Failed to schedule heartbeat for %s/%s: %v", config.TeamID, config.AgentID, err)
+						}
 					}
 				}
 			}
-		}
+		})
 	}()
 
 	log.Printf("Prompt Manager API v2.0 starting")
@@ -1077,9 +1108,22 @@ func main() {
 	if err != nil {
 		log.Fatalf("Authentication configuration: %v", err)
 	}
+	authentication = managedAuthentication(authentication)
+	mountHostedAccount(v1, authentication, nil)
+	mountAccountOffers(v1, nil)
+	if supporter, err := monetization.DefaultSupporter(); err == nil {
+		mountAccountSupport(v1, supporter, computerSignInPage)
+	} else {
+		log.Printf("Supporter record unavailable: %v", err)
+		mountAccountSupport(v1, nil, computerSignInPage)
+	}
+	folders.Mount(v1, roots.RuntimeData, os.Getenv("PROMPT_MANAGER_AGENT_ROOTS"))
 	handler := securityHeaders(apihttp.TestModeMiddleware(corsHandler(requestpolicy.PreparationBoundary(router))))
 	if err := server.Run(promptManagerServerConfig(handler, &authentication, func(ctx context.Context) error {
 		var cleanupErr error
+		cancelScheduler()
+		<-schedulerDone
+		heartbeatScheduler.Stop()
 		if heartbeatAttemptPublisher != nil {
 			if err := heartbeatAttemptPublisher.Shutdown(ctx); err != nil {
 				cleanupErr = fmt.Errorf("shutdown heartbeat attempt publisher: %w", err)

@@ -171,13 +171,14 @@ export function StartChatDialog({ isOpen, onClose, initialSkill, allSkills }: St
   }
 
   const handleContinue = async (msg: string) => {
-    if (!run) return
+    if (!run) return false
     // Reuse one id per logical turn so a retried send is at most once; clear it
     // only after the owner accepted the turn.
     const requestId = pendingTurnRequestRef.current ?? newConversationRequestId()
     pendingTurnRequestRef.current = requestId
     await continueRun(run.id, msg, { requestId })
     pendingTurnRequestRef.current = null
+    return true
   }
 
   const handleClose = () => {

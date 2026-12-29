@@ -101,6 +101,9 @@ type TeamStore interface {
 	// GetOrgChart returns the org chart for a team
 	GetOrgChart(ctx context.Context, teamID string) (*OrgChart, error)
 
+	// SetOrgChart replaces the org chart for a team
+	SetOrgChart(ctx context.Context, teamID string, org *OrgChart) error
+
 	// GetMembers returns all members of a team
 	GetMembers(ctx context.Context, teamID string) ([]TeamMemberRelation, error)
 }

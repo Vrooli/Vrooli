@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   SkillSchema,
+  SkillOriginSchema,
   SkillArraySchema,
   CreateSkillRequestSchema,
   TagSchema,
@@ -263,4 +264,10 @@ describe('TagSchema', () => {
     expect(result.color).toBe('#FF5733')
     expect(result.description).toBe('A fully specified tag')
   })
+})
+
+it('accepts authored provenance without omitting import attribution checks', () => {
+  const authored = { kind: 'authored', review: {} }
+  expect(SkillOriginSchema.parse(authored).kind).toBe('authored')
+  expect(SkillOriginSchema.safeParse({ ...authored, kind: 'imported' }).success).toBe(false)
 })

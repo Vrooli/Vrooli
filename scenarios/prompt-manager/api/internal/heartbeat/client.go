@@ -108,15 +108,16 @@ type CreateTaskResponse struct {
 // channel is generic and other prompt-manager spawn sites may add additional
 // VROOLI_-prefixed vars without a contract change.
 type CreateRunRequest struct {
-	ParentRunID     *string                  `json:"parent_run_id,omitempty"`
-	RequestedScopes *RunIdentityScopeRequest `json:"requested_scopes,omitempty"`
-	WorkReferences  []*eventpb.WorkReference `json:"work_references,omitempty"`
-	IdempotencyKey  string                   `json:"idempotency_key,omitempty"`
-	TaskID          string                   `json:"task_id"`
-	ProfileRef      *ProfileRef              `json:"profile_ref,omitempty"`
-	Tag             *string                  `json:"tag,omitempty"`
-	RunMode         string                   `json:"run_mode,omitempty"`
-	Environment     map[string]string        `json:"environment,omitempty"`
+	ParentRunID             *string                  `json:"parent_run_id,omitempty"`
+	RequestedScopes         *RunIdentityScopeRequest `json:"requested_scopes,omitempty"`
+	WorkReferences          []*eventpb.WorkReference `json:"work_references,omitempty"`
+	IdempotencyKey          string                   `json:"idempotency_key,omitempty"`
+	ExpectedProfileRevision string                   `json:"expected_profile_revision,omitempty"`
+	TaskID                  string                   `json:"task_id"`
+	ProfileRef              *ProfileRef              `json:"profile_ref,omitempty"`
+	Tag                     *string                  `json:"tag,omitempty"`
+	RunMode                 string                   `json:"run_mode,omitempty"`
+	Environment             map[string]string        `json:"environment,omitempty"`
 }
 
 // RunIdentityScopeRequest is a narrowing declaration, never a grant.
@@ -170,6 +171,19 @@ type RunResultSelection struct {
 	Rule                string `json:"rule,omitempty"`
 }
 
+// Agent Manager uses the protobuf enum on Connect and short names on
+// older responses. Normalize at ingestion for handoffs and run reports.
+func (selection *RunResultSelection) UnmarshalJSON(data []byte) error {
+	type wire RunResultSelection
+	var value wire
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	value.Status = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(value.Status)), "final_output_selection_status_")
+	*selection = RunResultSelection(value)
+	return nil
+}
+
 type RunResultCandidate struct {
 	ID      string `json:"id,omitempty"`
 	Content string `json:"content,omitempty"`
@@ -203,15 +217,6 @@ type ListRunsResponse struct {
 	Runs    []*Run `json:"runs"`
 	Total   int    `json:"total"`
 	HasMore bool   `json:"has_more"`
-}
-
-// ContinueRunRequest is the request for continuing a paused run. A stable
-// IdempotencyKey lets the owner (agent-manager) deduplicate a retried send or a
-// reload that replays the same accepted turn; the caller owns generation and
-// must not reuse one key for a different message.
-type ContinueRunRequest struct {
-	Message        string `json:"message"`
-	IdempotencyKey string `json:"idempotency_key,omitempty"`
 }
 
 // InvestigationApplyRequest is the request for applying an investigation.
@@ -511,6 +516,9 @@ func (c *AgentManagerClient) GetRun(ctx context.Context, runID string) (*Run, er
 			if decodeErr := unmarshalConnectProjection(response.Msg, &projection); decodeErr != nil {
 				return decodeErr
 			}
+			if projection.Run != nil && projection.Run.ID != runID {
+				return fmt.Errorf("agent-manager returned a different run")
+			}
 			result = projection.Run
 		}
 		return err
@@ -723,30 +731,28 @@ func (c *AgentManagerClient) GetEffortEnrollment(ctx context.Context, effortRef 
 	return nil, fmt.Errorf("agent-manager effort enrollment %q was not present in its board response", effortRef)
 }
 
-// ContinueRun sends a continue message to a paused run. A non-empty
-// idempotencyKey is forwarded so agent-manager can deduplicate a retried or
-// reloaded turn instead of advancing the conversation twice.
+// ContinueRun dispatches once. A lost reply may follow a successful send.
+// Only the caller can decide to reconcile with the same turn key.
 func (c *AgentManagerClient) ContinueRun(ctx context.Context, runID string, message string, idempotencyKey string) (*Run, error) {
-	body, err := json.Marshal(ContinueRunRequest{Message: message, IdempotencyKey: idempotencyKey})
+	client, err := c.connectClient(ctx, true)
 	if err != nil {
-		return nil, fmt.Errorf("marshal request: %w", err)
+		return nil, NewDispatchRejectedError(err)
 	}
-
-	resp, err := c.doRequestWithRetry(ctx, "POST", fmt.Sprintf("/api/v1/runs/%s/continue", runID), body)
+	proof := createRunCaller(ctx)
+	req := &domainpb.ContinueRunRequest{RunId: runID, Message: message, IdempotencyKey: idempotencyKey}
+	response, err := client.ContinueRun(ctx, connectRequest(ctx, req, proof))
 	if err != nil {
-		return nil, err
+		return nil, redactCreateRunCallerError(connectError(err), proof)
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
-		return nil, c.parseError(resp)
+	// Transport acceptance is not proof that the provider consumed the turn.
+	if !response.Msg.GetSuccess() || response.Msg.GetRun().GetId() != runID {
+		return nil, NewDispatchUncertainError(fmt.Errorf("agent-manager did not confirm continuation of the requested run"))
 	}
-
-	var result CreateRunResponse
-	if err := c.parseResponse(resp, &result); err != nil {
-		return nil, err
+	var run Run
+	if err := unmarshalConnectProjection(response.Msg.GetRun(), &run); err != nil {
+		return nil, NewDispatchUncertainError(err)
 	}
-	return result.Run, nil
+	return &run, nil
 }
 
 // CreateTypedInvestigation admits a caller-neutral, diagnosis-only

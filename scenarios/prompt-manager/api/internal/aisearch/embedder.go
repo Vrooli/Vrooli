@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/vrooli/envkit-go"
 )
@@ -48,6 +49,8 @@ func NewEmbedder(role string) Embedder {
 
 func defaultRunner(ctx context.Context, args []string, stdin []byte) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+	// A launcher child may retain stdout after cancellation.
+	cmd.WaitDelay = 100 * time.Millisecond
 	cmd.Env = []string(envkit.WithOverlay(envkit.Env(os.Environ()), envkit.Resource, nil))
 	if len(stdin) > 0 {
 		cmd.Stdin = bytes.NewReader(stdin)

@@ -1,3 +1,4 @@
+import { previewConversation } from '@/lib/api/heartbeat'
 /**
  * MemberConversationPanel - reusable persona conversation surface.
  *
@@ -7,14 +8,17 @@
  * the caller; the panel owns only the conversation for the selected identity.
  */
 
+import { LocalAccount } from '../account/LocalAccount'
+import { useLocalProfile } from '../account/localProfile'
 import { cn } from '@/lib/utils'
+import { ConversationHandoff } from '@/components/chat/ConversationHandoff'
 import { ChatPanel } from './ChatPanel'
 import {
   MemberChatContextSelector,
   type ChatAgentChoice,
   type ChatMembershipChoice,
 } from './MemberChatContextSelector'
-import type { ConversationIdentity, SessionStorage } from './conversationSession'
+import { conversationIdentityKey, type ConversationIdentity, type SessionStorage } from './conversationSession'
 import { useMemberConversation } from './useMemberConversation'
 
 export interface MemberConversationPanelProps {
@@ -29,12 +33,21 @@ export interface MemberConversationPanelProps {
   className?: string
 }
 
-const RECOVERY_PREFIX: Record<'start' | 'continue', string> = {
+const RECOVERY_PREFIX: Record<'start' | 'continue' | 'changed', string> = {
+  changed: '',
   start: 'Could not start the conversation: ',
   continue: 'Could not send the turn: ',
 }
 
-export function MemberConversationPanel({
+export function MemberConversationPanel(props: MemberConversationPanelProps) {
+  const { profile } = useLocalProfile()
+  const storage = props.storage ?? profile?.storage
+  if (!storage) return <LocalAccount />
+  const key = JSON.stringify([profile?.scope, conversationIdentityKey(props.identity)])
+  return <MembershipConversation key={key} {...props} storage={storage} />
+}
+
+function MembershipConversation({
   agents,
   memberships,
   identity,
@@ -44,7 +57,7 @@ export function MemberConversationPanel({
   pollIntervalMs,
   className,
 }: MemberConversationPanelProps) {
-  const { run, events, loading, sending, recovery, send } = useMemberConversation({
+  const { run, events, activity, firstMessage, firstRequestId, loading, unavailable, recheck, end, reconnecting, sending, recovery, send, pendingMessage } = useMemberConversation({
     identity,
     storage,
     pollIntervalMs,
@@ -92,14 +105,23 @@ export function MemberConversationPanel({
       )}
 
       <div className="min-h-0 flex-1 overflow-hidden">
-        <ChatPanel
+        <ChatPanel teamId={identity.teamId} previewStart={previewConversation}
+          agentId={identity.agentId}
+          agentName={agents.find((agent) => agent.id === identity.agentId)?.name ?? identity.agentId}
+          handoff={run && firstRequestId && <ConversationHandoff key={run.id} runId={run.id} firstRequestId={firstRequestId}
+            agentId={identity.agentId} teamId={identity.teamId} />}
+          check={unavailable ? { recheck, forget: pendingMessage ? undefined : end } : undefined}
+          stale={reconnecting}
           run={run}
+          draftIdentity={conversationIdentityKey(identity)}
+          firstMessage={firstMessage}
           events={events}
+          activity={activity}
           eventsLoading={loading}
           onContinue={send}
-          canStart
+          canStart={!loading && !reconnecting}
           onStart={send}
-          startError={recovery?.operation === 'start' ? recovery.message : null}
+          pendingMessage={pendingMessage}
         />
       </div>
     </section>

@@ -23,12 +23,7 @@ const nullableStringArray = z
   .optional()
   .transform((val) => val ?? [])
 
-/** Immutable provenance of a skill imported from a third party. */
-export const SkillOriginSchema = z.object({
-  kind: z.string(),
-  sourceUrl: z.string(),
-  commit: z.string(),
-  license: z.string(),
+const originMetadata = z.object({
   checksum: z.string().optional(),
   treeChecksum: z.string().optional(),
   importedBy: z.string().optional(),
@@ -42,6 +37,12 @@ export const SkillOriginSchema = z.object({
     })
     .optional(),
 })
+// Authored skills have no upstream repository. Imported skills must retain
+// the provenance used by the attribution and read-only editing controls.
+export const SkillOriginSchema = z.discriminatedUnion('kind', [
+  originMetadata.extend({ kind: z.literal('authored'), sourceUrl: z.string().optional(), commit: z.string().optional(), license: z.string().optional() }),
+  originMetadata.extend({ kind: z.literal('imported'), sourceUrl: z.string(), commit: z.string(), license: z.string() }),
+])
 export type SkillOrigin = z.infer<typeof SkillOriginSchema>
 
 /** A tool outside Vrooli's managed toolchain that a third-party skill depends on. */

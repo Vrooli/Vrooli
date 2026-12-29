@@ -290,7 +290,7 @@ func buildPreviewWarnings(action *store.Action, validation ValidationResponse, s
 }
 
 // commandSignature returns the executable and the first non-flag, non-placeholder
-// subcommand token, e.g. ("browser-automation-studio", "capture").
+// subcommand token, e.g. ("device-control", "browser").
 func commandSignature(argv []string) (string, string) {
 	if len(argv) == 0 {
 		return "", ""

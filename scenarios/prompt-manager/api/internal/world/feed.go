@@ -13,6 +13,7 @@ type EventKind string
 
 const (
 	KindSnapshot           EventKind = "snapshot"
+	KindRunChanged         EventKind = "run.changed"
 	KindRunStarted         EventKind = "run.started"
 	KindRunFinished        EventKind = "run.finished"
 	KindRunFailed          EventKind = "run.failed"
@@ -21,8 +22,9 @@ const (
 	KindAgentMessage       EventKind = "agent.message"
 )
 
-// ActiveRun is a running heartbeat as the snapshot reports it.
+// ActiveRun is a registry owner. Only the empty state represents execution.
 type ActiveRun struct {
+	State     string
 	TeamID    string
 	AgentID   string
 	RunID     string
@@ -46,6 +48,7 @@ type Event struct {
 	RunID       string
 	Message     string
 	ScheduledAt time.Time
+	RunUpdate   *ActiveRun
 	ActiveRuns  []ActiveRun
 	Upcoming    []Upcoming
 }
@@ -112,14 +115,16 @@ func (h *Hub) Publish(event Event) Event {
 
 // Snapshot builds the opening event from the live source.
 func (h *Hub) Snapshot() Event {
-	event := Event{Kind: KindSnapshot, At: h.now()}
+	// Capture the cursor before reading the source. A publication during a
+	// read must remain eligible for delivery after this snapshot.
+	h.mu.Lock()
+	seq := h.seq
+	h.mu.Unlock()
+	event := Event{Kind: KindSnapshot, At: h.now(), Seq: seq}
 	if h.source != nil {
 		event.ActiveRuns = h.source.ActiveRuns()
 		event.Upcoming = h.source.UpcomingHeartbeats()
 	}
-	h.mu.Lock()
-	event.Seq = h.seq
-	h.mu.Unlock()
 	return event
 }
 
@@ -154,9 +159,19 @@ func (h *Hub) SubscriberCount() int {
 	return len(h.subs)
 }
 
+func registryRow(run heartbeat.ActiveRun) ActiveRun {
+	return ActiveRun{TeamID: run.TeamID, AgentID: run.AgentID, RunID: run.RunID, StartedAt: run.StartedAt, State: run.State}
+}
+
+func (h *Hub) RunChanged(run heartbeat.ActiveRun) {
+	row := registryRow(run)
+	h.Publish(Event{Kind: KindRunChanged, AgentID: run.AgentID, TeamID: run.TeamID, RunID: run.RunID, RunUpdate: &row})
+}
+
 // RunStarted implements heartbeat.RunObserver.
 func (h *Hub) RunStarted(run heartbeat.ActiveRun) {
-	h.Publish(Event{Kind: KindRunStarted, At: run.StartedAt, AgentID: run.AgentID, TeamID: run.TeamID, RunID: run.RunID})
+	row := registryRow(run)
+	h.Publish(Event{Kind: KindRunStarted, RunUpdate: &row, At: run.StartedAt, AgentID: run.AgentID, TeamID: run.TeamID, RunID: run.RunID})
 }
 
 // RunEnded implements heartbeat.RunObserver.

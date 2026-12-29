@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Production kit: Game Machinima Kit. Produce an original game-world story, experiment or fact short with readable state and a reviewed take.",
+  "entry": "SKILL.md",
+  "icon": "boxes",
+  "id": "video-kit-game-machinima",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-kit-game-machinima",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_registry.py kits show",
+      "python3 tools/media-production/video_capabilities.py plan"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "kit",
+    "game"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

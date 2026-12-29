@@ -1,0 +1,39 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Launch approach skill: Cinematic Product Hero. A single product or material object is staged under real light and camera physics; the core verb is performed physically before the interface proves it. Use with launch-video and the scenario design-token extractor.",
+  "entry": "SKILL.md",
+  "icon": "clapperboard",
+  "id": "video-launch-cinematic-product-hero",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-launch-cinematic-product-hero",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_capabilities.py plan",
+      "python3 tools/media-production/launch_director.py scenario-style",
+      "python3 tools/media-production/launch_director.py directions",
+      "python3 tools/media-production/launch_director.py new-approach",
+      "video-studio productions stage"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "brand-manager"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "launch",
+    "approach",
+    "cinematic-product-hero"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

@@ -3,7 +3,7 @@ import {
   MarkdownRenderer as RclMarkdownRenderer,
   type MarkdownRendererProps,
 } from '@vrooli/react-component-library/markdown-renderer/0'
-import { fetchLinkPreview } from '@/lib/api'
+import { fetchLinkPreview } from '@/lib/api/metadata'
 
 export const MarkdownRenderer = memo(function MarkdownRenderer(props: MarkdownRendererProps) {
   const resolveLinkPreview = useCallback(async (href: string) => {

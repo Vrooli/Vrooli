@@ -47,6 +47,18 @@ export function agentDetailPath(agentId: string, query?: QueryParams): string {
   return appendQuery(`/agents/${enc(agentId)}`, query)
 }
 
+export function agentProfilePath(agentId: string, team?: string): string {
+  return appendQuery(`/agents/${enc(agentId)}/profile`, { team })
+}
+
+export function chatPathForAgent(agentId: string, teamId?: string): string {
+  return appendQuery('/chats', { agent: agentId, team: teamId })
+}
+
+export function teamsPath(query?: QueryParams): string {
+  return appendQuery('/teams', query)
+}
+
 export function teamDetailPath(teamId: string, query?: QueryParams): string {
   return appendQuery(`/teams/${enc(teamId)}`, query)
 }

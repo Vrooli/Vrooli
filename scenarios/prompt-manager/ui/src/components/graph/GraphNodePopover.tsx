@@ -22,6 +22,7 @@ const EDGE_KIND_LABELS: Record<EdgeKind, string> = {
   'bold-listed': 'Bold Listed',
   'default-scope': 'Default Scope',
   'path-ref': 'Path Reference',
+  'declared-skill': 'Declared Skill',
   'membership': 'Membership',
   'code-usage': 'Code Usage',
   'action-use': 'Action Use',

@@ -1,0 +1,34 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Select and produce a vertical podcast or AI-podcast clip that opens on the claim, holds a complete insight and keeps speaker identity and captions clear.",
+  "entry": "SKILL.md",
+  "icon": "mic",
+  "id": "video-format-podcast-clip",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-format-podcast-clip",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill read",
+      "python3 tools/media-production/video_registry.py"
+    ],
+    "scenarios": [
+      "prompt-manager"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "format",
+    "direct-response"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

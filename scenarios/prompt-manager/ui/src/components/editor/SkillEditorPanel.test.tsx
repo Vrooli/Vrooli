@@ -9,7 +9,7 @@
  * - Toolbar visibility
  */
 
-import { describe, it, expect, vi } from 'vitest'
+import { beforeAll, describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@/test-utils/renderWithProviders'
 import { SkillEditorPanel } from './SkillEditorPanel'
 import type { Skill } from '@/types'
@@ -36,11 +36,6 @@ vi.mock('./TipTapEditor', () => ({
   TipTapEditor: ({ value }: { value: string }) => (
     <div data-testid="tiptap-editor">{value}</div>
   ),
-}))
-
-// Mock the world route component - it shows when no skill is selected
-vi.mock('@/world', () => ({
-  WorldView: () => <div data-testid="world-view" />,
 }))
 
 // Mock ViewOverlay and graph/world content components used in empty state
@@ -134,6 +129,8 @@ const defaultProps = {
 }
 
 describe('SkillEditorPanel', () => {
+  // Load the real lazy module before measuring editor interactions.
+  beforeAll(async () => { await import('./SkillContentEditor') })
   describe('graph projection selector', () => {
     it('keeps Relationships as the default and persists a Flow selection', async () => {
       localStorage.removeItem('pm.graphProjection')
@@ -146,11 +143,11 @@ describe('SkillEditorPanel', () => {
     })
   })
 
-  describe('empty state (world)', () => {
-    it('should show the world surface when no skill is selected', async () => {
+  describe('empty state (library)', () => {
+    it('shows the library when no skill is selected', async () => {
       render(<SkillEditorPanel {...defaultProps} currentSkill={null} />)
 
-      expect(await screen.findByTestId('world-view')).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'Library' })).toBeInTheDocument()
       expect(screen.queryByTestId('view-overlay')).not.toBeInTheDocument()
     })
   })

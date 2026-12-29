@@ -1,0 +1,41 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Assemble chosen evidence, type, motion, transitions, grade, captions and stems into the film using a compositor/renderer route that fits the approach, assets and brief; keep editable sources and receipts, and add a new route freely when an existing one cannot meet the destination.",
+  "entry": "SKILL.md",
+  "icon": "clapperboard",
+  "id": "video-edit",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-edit",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ],
+    "commands": [
+      "python3 tools/media-production/html_film.py render --help",
+      "python3 tools/media-production/html_film.py audit --help",
+      "python3 tools/media-production/film.py --help",
+      "python3 tools/media-production/text_layers.py compile --help",
+      "node packages/video-floors/bin/rules.mjs evaluate --help",
+      "python3 tools/media-production/video_craft.py plan --format <id> --seed <n> --json"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "capability",
+    "edit",
+    "video-production",
+    "video-prose"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

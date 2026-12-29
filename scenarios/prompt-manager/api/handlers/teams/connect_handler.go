@@ -23,6 +23,7 @@ import (
 	"prompt-manager/handlers/transportbridge"
 	workspace "prompt-manager/internal/effortworkspace"
 	"prompt-manager/internal/requestpolicy"
+	"prompt-manager/internal/store"
 	domain "prompt-manager/internal/teams"
 )
 
@@ -120,12 +121,27 @@ func (h *connectHandler) ListTeams(ctx context.Context, req *connect.Request[tea
 	if err := protojson.Unmarshal(payload, out); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	if req.Msg.GetIncludeRoster() {
+		out.Rosters = make(map[string]*teamsv1.TeamRoster)
+		for _, team := range result {
+			if team.MemberIDs != nil && h.requireTeamRead(ctx, team.ID) == nil {
+				out.Rosters[team.ID] = &teamsv1.TeamRoster{AgentIds: team.MemberIDs}
+			}
+		}
+	}
 	return connect.NewResponse(out), nil
 }
 
+func (h *connectHandler) requireTeamRead(ctx context.Context, id string) error {
+	if err := requestpolicy.RequirePreparationRead(ctx, id); err != nil && !h.legacy.CanManageTeam(ctx, id) {
+		return connect.NewError(connect.CodePermissionDenied, err)
+	}
+	return nil
+}
+
 func (h *connectHandler) GetTeam(ctx context.Context, req *connect.Request[teamsv1.GetTeamRequest]) (*connect.Response[teamsv1.TeamDetails], error) {
-	if err := requestpolicy.RequirePreparationRead(ctx, req.Msg.GetId()); err != nil && !h.legacy.CanManageTeam(ctx, req.Msg.GetId()) {
-		return nil, connect.NewError(connect.CodePermissionDenied, err)
+	if err := h.requireTeamRead(ctx, req.Msg.GetId()); err != nil {
+		return nil, err
 	}
 	result, err := h.legacy.GetTeam(ctx, req.Msg.GetId())
 	if err != nil {
@@ -332,6 +348,89 @@ func (h *connectHandler) SetRoles(ctx context.Context, req *connect.Request[team
 		out.Roles = append(out.Roles, &teamsv1.Role{Id: role.ID, Name: role.Name, Description: role.Description})
 	}
 	return connect.NewResponse(out), nil
+}
+
+func (h *connectHandler) GetOrgChart(ctx context.Context, req *connect.Request[teamsv1.GetOrgChartRequest]) (*connect.Response[teamsv1.OrgChart], error) {
+	if err := h.requireTeamRead(ctx, req.Msg.GetTeamId()); err != nil {
+		return nil, err
+	}
+	org, err := h.legacy.GetTeamOrgChart(ctx, req.Msg.GetTeamId())
+	if err != nil {
+		return nil, orgChartError(err)
+	}
+	return connect.NewResponse(toProtoOrgChart(org)), nil
+}
+
+func (h *connectHandler) SetOrgChart(ctx context.Context, req *connect.Request[teamsv1.SetOrgChartRequest]) (*connect.Response[teamsv1.OrgChart], error) {
+	edges := make([]store.OrgEdge, 0, len(req.Msg.GetEdges()))
+	for _, edge := range req.Msg.GetEdges() {
+		edges = append(edges, store.OrgEdge{ManagerAgentID: edge.GetManagerAgentId(), ReportAgentID: edge.GetReportAgentId()})
+	}
+	managed := make([]store.ManagedTeamEdge, 0, len(req.Msg.GetManagedTeamEdges()))
+	for _, edge := range req.Msg.GetManagedTeamEdges() {
+		managed = append(managed, store.ManagedTeamEdge{
+			ManagerTeamID: edge.GetManagerTeamId(),
+			ManagedTeamID: edge.GetManagedTeamId(),
+			Relationship:  edge.GetRelationship(),
+			AuthorityRef:  edge.GetAuthorityRef(),
+			Status:        edge.GetStatus(),
+		})
+	}
+	org, err := h.legacy.SetTeamOrgChart(ctx, req.Msg.GetTeamId(), edges, managed)
+	if err != nil {
+		return nil, orgChartError(err)
+	}
+	return connect.NewResponse(toProtoOrgChart(org)), nil
+}
+
+func (h *connectHandler) UpdateOrgChartEdge(ctx context.Context, req *connect.Request[teamsv1.UpdateOrgChartEdgeRequest]) (*connect.Response[teamsv1.OrgChart], error) {
+	org, err := h.legacy.UpdateTeamOrgChartEdge(ctx, req.Msg.GetTeamId(), req.Msg.GetReportAgentId(), req.Msg.GetManagerAgentId())
+	if err != nil {
+		return nil, orgChartError(err)
+	}
+	return connect.NewResponse(toProtoOrgChart(org)), nil
+}
+
+func (h *connectHandler) DeleteOrgChartEdge(ctx context.Context, req *connect.Request[teamsv1.DeleteOrgChartEdgeRequest]) (*connect.Response[teamsv1.OrgChart], error) {
+	org, err := h.legacy.DeleteTeamOrgChartEdge(ctx, req.Msg.GetTeamId(), req.Msg.GetReportAgentId())
+	if err != nil {
+		return nil, orgChartError(err)
+	}
+	return connect.NewResponse(toProtoOrgChart(org)), nil
+}
+
+func toProtoOrgChart(org *store.OrgChart) *teamsv1.OrgChart {
+	out := &teamsv1.OrgChart{TeamId: org.TeamID}
+	for _, edge := range org.Edges {
+		out.Edges = append(out.Edges, &teamsv1.OrgEdge{
+			ManagerAgentId: edge.ManagerAgentID,
+			ReportAgentId:  edge.ReportAgentID,
+		})
+	}
+	for _, edge := range org.ManagedTeamEdges {
+		out.ManagedTeamEdges = append(out.ManagedTeamEdges, &teamsv1.ManagedTeamEdge{
+			ManagerTeamId: edge.ManagerTeamID,
+			ManagedTeamId: edge.ManagedTeamID,
+			Relationship:  edge.Relationship,
+			AuthorityRef:  edge.AuthorityRef,
+			Status:        edge.Status,
+		})
+	}
+	return out
+}
+
+func orgChartError(err error) error {
+	code := connect.CodeInternal
+	if errors.Is(err, authn.ErrOperation) {
+		code = connect.CodePermissionDenied
+	}
+	if domain.IsOrgChartValidationError(err) {
+		code = connect.CodeInvalidArgument
+	}
+	if strings.Contains(strings.ToLower(err.Error()), "team not found") {
+		code = connect.CodeNotFound
+	}
+	return connect.NewError(code, err)
 }
 
 func (h *connectHandler) ListSharedFiles(ctx context.Context, req *connect.Request[teamsv1.ListSharedFilesRequest]) (*connect.Response[teamsv1.ListSharedFilesResponse], error) {

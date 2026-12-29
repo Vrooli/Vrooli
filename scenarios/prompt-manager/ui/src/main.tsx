@@ -4,12 +4,13 @@ import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { initIframeBridgeChild } from '@vrooli/iframe-bridge/child'
-import { initSpatialNav } from '@vrooli/iframe-bridge/spatial'
-import { installChunkReloadGuard } from '@vrooli/api-base'
+import { installChunkReloadGuard } from '@vrooli/api-base/client/chunk-reload'
+import { LocalProfileProvider } from './components/account/LocalProfileProvider'
 import App from './App.tsx'
 import { onProfilerRender } from './lib/profiler'
+import './styles/fonts.css'
 import './design-tokens.css'
+import './worlds/worldTokens.css'
 import './components/shared/overlay-action-bar.css'
 import './styles/globals.css'
 
@@ -34,12 +35,21 @@ if (typeof window !== 'undefined' && window.parent !== window && !window.__promp
     console.warn('[PromptManager] Unable to parse parent origin for iframe bridge', error)
   }
 
-  initIframeBridgeChild({ parentOrigin, appId: 'prompt-manager' })
   window.__promptManagerBridgeInitialized = true
+  void import('@vrooli/iframe-bridge/child').then(({ initIframeBridgeChild }) => {
+    initIframeBridgeChild({ parentOrigin, appId: 'prompt-manager' })
+  })
 }
 
-// INTEROP-CRITICAL: Enables keyboard/gamepad spatial navigation for embedded Vrooli surfaces.
-initSpatialNav()
+// INTEROP-CRITICAL: Enables keyboard/gamepad spatial navigation for embedded
+// Vrooli surfaces. Load it after the first paint so standalone visits stay light.
+const scheduleIdle = (task: () => void) => {
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(task, { timeout: 2500 })
+  else window.setTimeout(task, 600)
+}
+scheduleIdle(() => {
+  void import('@vrooli/iframe-bridge/spatial').then(({ initSpatialNav }) => initSpatialNav())
+})
 
 // Create a client
 const queryClient = new QueryClient({
@@ -63,7 +73,7 @@ ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <React.Profiler id="App" onRender={onProfilerRender}>
-        <App />
+        <LocalProfileProvider><App /></LocalProfileProvider>
       </React.Profiler>
     </QueryClientProvider>
   </React.StrictMode>,

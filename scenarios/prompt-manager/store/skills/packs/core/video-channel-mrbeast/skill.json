@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Reference channel decomposition: MrBeast. Design a spectacle around one impossible goal and make the stakes and the payoff unmistakable.",
+  "entry": "SKILL.md",
+  "icon": "youtube",
+  "id": "video-channel-mrbeast",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-channel-mrbeast",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_registry.py channels show",
+      "python3 tools/media-production/video_capabilities.py plan"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "channel",
+    "entertainment"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

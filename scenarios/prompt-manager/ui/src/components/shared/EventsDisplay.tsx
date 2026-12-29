@@ -2,7 +2,7 @@
  * EventsDisplay - Reusable event stream renderer for run events.
  *
  * Supports:
- * - Self-fetching mode (fetches via getRunEvents when no events prop provided)
+ * - Self-fetching mode (fetches via readHistoryPage when no events prop provided)
  * - Pass-through mode (renders provided events directly)
  * - Live polling (3s interval when live=true)
  * - Auto-scroll with pause-on-scroll
@@ -10,11 +10,12 @@
  * - Text search filtering
  */
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { copyToClipboard } from '@/lib/clipboard'
 import { Loader2, ChevronDown, ChevronRight, Copy, Check } from 'lucide-react'
 import { MarkdownRenderer } from '@/components/markdown/MarkdownRenderer'
-import { getRunEvents, type RunEvent } from '@/services/heartbeatService'
+import { readHistoryPage } from '@/services/runHistory'
+import type { RunEvent } from '@/services/heartbeatService'
 import { cn } from '@/lib/utils'
 
 // ============================================================================
@@ -244,7 +245,11 @@ interface EventsDisplayProps {
   onFilteredEventsChange?: (events: RunEvent[]) => void
 }
 
-export function EventsDisplay({
+export function EventsDisplay(props: EventsDisplayProps) {
+  return <EventList key={props.events ? 'external' : 'run:' + (props.runId ?? '')} {...props} />
+}
+
+function EventList({
   runId,
   live,
   events: externalEvents,
@@ -260,53 +265,49 @@ export function EventsDisplay({
   const [error, setError] = useState<string | null>(null)
   const [autoScroll, setAutoScroll] = useState(true)
   const listRef = useRef<HTMLDivElement>(null)
-  const lastSequenceRef = useRef<number>(-1)
-
+  const cursor = useRef<number | undefined>(undefined)
+  const [hasMore, setMore] = useState(false)
+  const [gap, setGap] = useState(false)
+  const [revision, reload] = useState(0)
   const selfFetching = !externalEvents && !!runId
 
-  // Reset state when runId changes
+  // One outstanding read at a time. Reaching a page boundary pauses polling
+  // until the reader requests more, including when a filter hides this page.
   useEffect(() => {
     if (!selfFetching) return
-    setFetchedEvents([])
-    setLoading(true)
-    setError(null)
-    setAutoScroll(true)
-    lastSequenceRef.current = -1
-  }, [selfFetching, runId])
-
-  // Fetch events
-  const fetchEvents = useCallback(async (incremental: boolean) => {
-    if (!runId) return
-    try {
-      const data = await getRunEvents(runId, {
-        afterSequence: incremental ? lastSequenceRef.current : undefined,
-      })
-      if (data.length > 0) {
-        lastSequenceRef.current = Math.max(...data.map((e) => e.sequence))
-        setFetchedEvents((prev) => incremental ? [...prev, ...data] : data)
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    async function read(id: string) {
+      try {
+        const page = await readHistoryPage(id, cursor.current, 100)
+        if (cancelled) return
+        cursor.current = page.last
+        if (page.events.length) setFetchedEvents(existing => existing.concat(page.events))
+        if (page.gap) setGap(true)
+        setError(null)
+        setMore(page.hasMore)
+        if (live && !page.hasMore) timer = setTimeout(() => void read(id), 3000)
+      } catch {
+        if (cancelled) return
+        cursor.current = undefined
+        setFetchedEvents([])
+        setGap(false)
+        setMore(false)
+        setError('Could not verify this run’s events.')
+      } finally {
+        if (!cancelled) setLoading(false)
       }
-      setError(null)
-    } catch (err) {
-      if (!incremental) {
-        setError(err instanceof Error ? err.message : 'Failed to load events')
-      }
-    } finally {
-      setLoading(false)
     }
-  }, [runId])
+    void read(runId)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [runId, selfFetching, live, revision])
 
-  // Initial fetch
-  useEffect(() => {
-    if (!selfFetching) return
-    void fetchEvents(false)
-  }, [selfFetching, fetchEvents])
-
-  // Live polling
-  useEffect(() => {
-    if (!selfFetching || !live) return
-    const interval = setInterval(() => void fetchEvents(true), 3000)
-    return () => clearInterval(interval)
-  }, [selfFetching, live, fetchEvents])
+  const load = () => {
+    setLoading(true)
+    reload(previous => previous + 1)
+  }
+  const nextPage = hasMore && <button type="button" className="min-h-11 font-semibold"
+    disabled={loading} onClick={load}>{loading ? 'Loading events…' : 'Load more events'}</button>
 
   // Auto-scroll to bottom on new events
   const allEvents = externalEvents ?? fetchedEvents
@@ -323,24 +324,19 @@ export function EventsDisplay({
     setAutoScroll(scrollHeight - scrollTop - clientHeight < 40)
   }, [])
 
-  // Apply filters
-  let filteredEvents = allEvents
-  if (filterTypes && filterTypes.length > 0) {
-    filteredEvents = filteredEvents.filter((e) => filterTypes.includes(e.eventType))
-  }
-  if (searchQuery) {
-    const q = searchQuery.toLowerCase()
-    filteredEvents = filteredEvents.filter((e) => {
-      const dataStr = JSON.stringify(e.data).toLowerCase()
-      return dataStr.includes(q) || e.eventType.toLowerCase().includes(q)
-    })
-  }
+  const filteredEvents = useMemo(() => {
+    if (!filterTypes?.length && !searchQuery) return allEvents
+    const q = searchQuery?.toLowerCase()
+    return allEvents.filter(event =>
+      (!filterTypes?.length || filterTypes.includes(event.eventType)) &&
+      (!q || event.eventType.toLowerCase().includes(q) || JSON.stringify(event.data).toLowerCase().includes(q)))
+  }, [allEvents, filterTypes, searchQuery])
 
   useEffect(() => {
     onFilteredEventsChange?.(filteredEvents)
   }, [filteredEvents, onFilteredEventsChange])
 
-  if (loading) {
+  if (loading && !allEvents.length) {
     return (
       <div className={cn('flex items-center justify-center py-12', className)}>
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -349,8 +345,12 @@ export function EventsDisplay({
   }
 
   if (error) {
-    return <p className={cn('text-sm text-destructive py-4', className)}>{error}</p>
+    return <div className={className}><p role="alert">{error}</p><button type="button" onClick={load}>Retry events</button></div>
   }
+
+  if (!filteredEvents.length && allEvents.length) return <div className={className}>
+    <p>No loaded events match these filters.</p>{nextPage}
+  </div>
 
   if (filteredEvents.length === 0) {
     return (
@@ -392,6 +392,7 @@ export function EventsDisplay({
         </div>
       )}
 
+      {gap && <p role="status">Some event sequence numbers are missing.</p>}
       {/* Event list */}
       <div
         ref={listRef}
@@ -402,6 +403,7 @@ export function EventsDisplay({
           <EventRow key={event.id || `${event.runId}-${event.sequence}`} event={event} />
         ))}
       </div>
+      {nextPage}
     </div>
   )
 }

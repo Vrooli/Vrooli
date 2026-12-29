@@ -1,0 +1,23 @@
+.pm-agent-output { min-width: 0; overflow-wrap: anywhere; }
+.pm-agent-output :is(h1,h2,h3,h4,h5,h6) { font-weight: 900; font-size: 1.08em; line-height: 1.35; }
+.pm-agent-output :is(p,li) { color: inherit; font: inherit; white-space: pre-wrap; }
+.pm-agent-output :is(ol,ul) { padding-inline-start: 1.5em; }
+.pm-agent-output ol { list-style: decimal; }
+.pm-agent-output ul { list-style: disc; }
+.pm-agent-output li + li { margin-top: .3em; }
+.pm-agent-output a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.pm-agent-output code { background: var(--page); border-radius: 5px; padding: 1px 4px; font-size: .88em; white-space: pre-wrap; }
+.pm-agent-output pre, .pm-output-table { max-width: 100%; overflow-x: auto; }
+.pm-agent-output pre { padding: 10px; border-radius: 12px; background: var(--page); }
+.pm-agent-output pre code { white-space: pre; padding: 0; }
+.pm-agent-output :is(th,td) { border: 1px solid var(--edge); padding: 5px 8px; }
+.pm-agent-output blockquote { border-inline-start: 3px solid var(--edge); padding-inline-start: 12px; }
+.pm-agent-output > * + * { margin-top: .8em; }
+
+/* Structured replies should read like part of the conversation, including on phones. */
+.pm-turn .pm-agent-output > * + * { margin-top: .9em; }
+.pm-output-table { border-radius: 14px; background: var(--page); }
+.pm-output-table table { border-collapse: collapse; width: 100%; font-size: .9em; }
+.pm-output-table :is(th, td) { border: 0; padding: 7px 12px; text-align: start; }
+.pm-output-table thead { color: var(--subtle); border-bottom: 1px solid var(--edge); }
+.pm-output-table tbody tr + tr { border-top: 1px solid var(--edge); }

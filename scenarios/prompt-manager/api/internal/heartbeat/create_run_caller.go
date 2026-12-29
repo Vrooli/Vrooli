@@ -1,4 +1,4 @@
-// This file carries existing inbound proof only across one CreateRun request.
+// Carry existing inbound proof for a single run operation.
 package heartbeat
 
 import (

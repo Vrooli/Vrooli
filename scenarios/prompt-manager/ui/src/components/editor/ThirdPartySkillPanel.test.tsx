@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { render, screen } from '@/test-utils/renderWithProviders'
+import { render, screen } from '@testing-library/react'
 import { ThirdPartySkillPanel } from './ThirdPartySkillPanel'
 
 describe('ThirdPartySkillPanel', () => {
@@ -27,7 +27,7 @@ describe('ThirdPartySkillPanel', () => {
   })
 
   it('renders nothing for authored skills', () => {
-    const { container } = render(<ThirdPartySkillPanel skill={{ id: 'authored', origin: null, externalTools: [] }} />)
+    const { container } = render(<ThirdPartySkillPanel skill={{ id: 'authored', origin: { kind: 'authored' }, externalTools: [] }} />)
     expect(container).toBeEmptyDOMElement()
   })
 })

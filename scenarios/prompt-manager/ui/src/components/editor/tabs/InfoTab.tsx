@@ -47,25 +47,29 @@ export function InfoTab({ agent }: InfoTabProps) {
 
   useEffect(() => {
     let cancelled = false
+    const isCancelled = () => cancelled
     setMembershipReadState('loading')
     setHeartbeatUnavailableCount(0)
     setRunReadState('loading')
     setAgentRuns([])
     void getAgentTeams(agent.id).then(async (result) => {
-      if (cancelled) return
+      if (isCancelled()) return
       setMemberships(result)
       setMembershipReadState('ready')
-      const entries = await Promise.all(
-        result.map(async (membership) => {
-          try {
-            const config = await heartbeatService.getHeartbeat(membership.teamId, agent.id)
-            return { teamId: membership.teamId, config, unavailable: false }
-          } catch {
-            return { teamId: membership.teamId, config: null, unavailable: true }
-          }
-        })
-      )
-      if (cancelled) return
+      const teamIds = [...new Set(result.map((membership) => membership.teamId))]
+      const configsByTeam = await Promise.all(teamIds.map(async (teamId) => {
+        try {
+          return { teamId, configs: await heartbeatService.listHeartbeats(teamId), unavailable: false }
+        } catch {
+          return { teamId, configs: [], unavailable: true }
+        }
+      }))
+      const entries = result.map((membership) => {
+        const teamRead = configsByTeam.find((entry) => entry.teamId === membership.teamId)
+        const config = teamRead?.configs.find((entry) => entry.agentId === agent.id) ?? null
+        return { teamId: membership.teamId, config, unavailable: teamRead?.unavailable ?? true }
+      })
+      if (isCancelled()) return
       setHeartbeatByTeam(new Map(entries.map(({ teamId, config }) => [teamId, config])))
       setHeartbeatUnavailableCount(entries.filter((entry) => entry.unavailable).length)
 
@@ -87,7 +91,7 @@ export function InfoTab({ agent }: InfoTabProps) {
       const runReads = await Promise.allSettled(
         profileKeys.map((profileKey) => heartbeatService.listRuns({ profileKey, limit: 100 })),
       )
-      if (cancelled) return
+      if (isCancelled()) return
       const successfulReads = runReads.filter(
         (read): read is PromiseFulfilledResult<Awaited<ReturnType<typeof heartbeatService.listRuns>>> => read.status === 'fulfilled',
       )
@@ -104,7 +108,7 @@ export function InfoTab({ agent }: InfoTabProps) {
       }))
       setRunReadState(successfulReads.length === profileKeys.length ? 'ready' : 'partial')
     }).catch(() => {
-      if (cancelled) return
+      if (isCancelled()) return
       setMembershipReadState('unavailable')
       setMemberships([])
       setHeartbeatByTeam(new Map())

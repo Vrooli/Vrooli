@@ -1,0 +1,43 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Package and preserve the exact deliverable and its provenance across the owning scenarios: film folder/manifests, Video Studio library and production ledger, Asset Studio managed bytes, posters/thumbnails, channel variants and share copy\u2014while keeping publishing and external contact operator-gated.",
+  "entry": "SKILL.md",
+  "icon": "clapperboard",
+  "id": "video-delivery",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-delivery",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "scenarios": [
+      "prompt-manager",
+      "video-studio",
+      "asset-studio",
+      "graphics-studio"
+    ],
+    "commands": [
+      "video-studio register-location --help",
+      "video-studio promote --help",
+      "video-studio promote-asset --help",
+      "video-studio productions stage --help",
+      "python3 tools/media-production/film.py seal --help",
+      "PYTHONPATH=scenarios/graphics-studio python3 -m poster_library --help"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "capability",
+    "delivery",
+    "video-production",
+    "video-review"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

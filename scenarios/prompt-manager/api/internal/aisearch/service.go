@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"prompt-manager/internal/search"
 	"prompt-manager/internal/skills"
@@ -135,23 +136,54 @@ func NewService(
 	}
 }
 
-// Search performs AI semantic search with fallback to text search.
+// Search resolves canonical skill IDs directly, then uses semantic or text search.
 func (s *Service) Search(ctx context.Context, query string, limit int) (*AISearchResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	// Resolve a canonical skill ID from the caller's active packs. A semantic
+	// neighbor cannot improve on an exact identity match.
+	if id := strings.TrimSpace(query); s.skillStore != nil && store.IsValidSkillID(id) {
+		meta, folder, err := s.skillStore.FindByID(id)
+		if err == nil && meta != nil && meta.ID == id {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			hit := AISearchResult{ID: id, Name: meta.Name, Description: meta.Description, Folder: folder, Tags: meta.Tags, Modes: meta.Modes, Score: 1, ScorePercent: 100}
+			return &AISearchResponse{Results: []AISearchResult{hit}, Total: 1, Query: query, Method: "text", Output: "results"}, nil
+		}
+	}
+
+	return s.searchRelatedSkills(ctx, query, limit)
+}
+
+// Discovery expands a topic into related skills even when its name is also
+// an exact skill ID. Preserve that broader ranking contract.
+func (s *Service) searchRelatedSkills(ctx context.Context, query string, limit int) (*AISearchResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if limit <= 0 {
 		limit = 5
 	}
-
-	// Try AI search first
 	if s.embedder == nil {
 		return s.fallbackToTextSearch(ctx, query, limit)
 	}
-	vector, err := s.embedder.Embed(ctx, query)
+	// Share one budget across both optional operations and reserve time for
+	// metadata search inside the caller's deadline.
+	budget := time.Second
+	if deadline, ok := ctx.Deadline(); ok {
+		budget = min(budget, time.Until(deadline)*3/4)
+	}
+	semantic, cancel := context.WithTimeout(ctx, budget)
+	defer cancel()
+	vector, err := s.embedder.Embed(semantic, query)
 	if err != nil {
 		log.Printf("[aisearch] Embedding failed, falling back to text search: %v", err)
 		return s.fallbackToTextSearch(ctx, query, limit)
 	}
 
-	results, err := s.vectorStore.Search(ctx, vector, limit, s.threshold)
+	results, err := s.vectorStore.Search(semantic, vector, limit, s.threshold)
 	if err != nil {
 		log.Printf("[aisearch] Vector search failed, falling back to text search: %v", err)
 		return s.fallbackToTextSearch(ctx, query, limit)
@@ -495,7 +527,7 @@ func (s *Service) DiscoverTyped(ctx context.Context, queries []string, complexit
 		if !includeSkills {
 			break
 		}
-		resp, err := s.Search(ctx, query, limit)
+		resp, err := s.searchRelatedSkills(ctx, query, limit)
 		if err != nil {
 			log.Printf("[aisearch] Discover skill search failed for %q: %v", query, err)
 			continue
@@ -856,7 +888,10 @@ func hasOverlap(items []string, set map[string]bool) bool {
 
 // fallbackToTextSearch uses the existing text search when AI is unavailable.
 func (s *Service) fallbackToTextSearch(ctx context.Context, query string, limit int) (*AISearchResponse, error) {
-	textResp, err := s.searchService.Search(search.SearchQuery{Query: query})
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	textResp, err := s.searchService.Discover(query)
 	if err != nil {
 		return nil, fmt.Errorf("text search failed: %w", err)
 	}

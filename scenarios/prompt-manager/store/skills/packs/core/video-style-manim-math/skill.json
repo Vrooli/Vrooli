@@ -1,0 +1,36 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Code-drawn film style: Mathematical Manim Stage. A dark mathematical stage where thin luminous strokes, coordinate systems and typeset formulae grow and transform so an idea is seen before it is named.",
+  "entry": "SKILL.md",
+  "icon": "palette",
+  "id": "video-style-manim-math",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-style-manim-math",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_registry.py styles show",
+      "python3 tools/media-production/html_film.py render --audit"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "style",
+    "code-drawn",
+    "explainer"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

@@ -1,16 +1,30 @@
-import { useEffect, useState, type ComponentType, type ErrorInfo, type ReactNode } from 'react'
-import { ErrorBoundary as RclErrorBoundary } from '@vrooli/react-component-library/ErrorBoundary/1'
-import { ErrorState } from '@vrooli/react-component-library/ErrorState/1'
-import { Button } from '@vrooli/react-component-library/Button/2'
+import { Component, useState, useEffect, type ComponentType, type ErrorInfo, type ReactNode } from 'react'
 import { copyToClipboard } from '@/lib/clipboard'
 
 type Failure = { error: Error; info: ErrorInfo }
 type FallbackProps = { error: Error; resetError: () => void }
 type Props = { children: ReactNode; fallback?: ComponentType<FallbackProps> }
 
+class ErrorCatcher extends Component<{
+  children: ReactNode
+  onError: (error: Error, info: ErrorInfo) => void
+  resetKey: number
+}, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch(error: Error, info: ErrorInfo) { this.props.onError(error, info) }
+  componentDidUpdate(previous: { resetKey: number }) {
+    if (previous.resetKey !== this.props.resetKey && this.state.failed) this.setState({ failed: false })
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
 export function AppErrorBoundary({ children, fallback: CustomFallback }: Props) {
   const [failure, setFailure] = useState<Failure | null>(null)
   const [copied, setCopied] = useState(false)
+  const [resetKey, setResetKey] = useState(0)
 
   useEffect(() => {
     if (!copied) return
@@ -21,6 +35,7 @@ export function AppErrorBoundary({ children, fallback: CustomFallback }: Props) 
   const resetError = () => {
     setFailure(null)
     setCopied(false)
+    setResetKey(value => value + 1)
   }
   const reportError = (error: Error, info: ErrorInfo) => {
     console.error('🚨 Error Boundary Caught:', error)
@@ -47,20 +62,27 @@ export function AppErrorBoundary({ children, fallback: CustomFallback }: Props) 
   if (failure) {
     const { error } = failure
     if (CustomFallback) return <CustomFallback error={error} resetError={resetError} />
-    return <ErrorState
-      title="Oops! Something went wrong"
-      message="The application encountered an unexpected error. Don't worry, your data is safe."
-      detail={`${error.name}: ${error.message}${error.stack ? `\n\n${error.stack}` : ''}`}
-      detailLabel="Error details"
-      actions={<>
-        <Button type="button" onClick={resetError}>Try Again</Button>
-        <Button type="button" variant="secondary" onClick={copyReport}>{copied ? 'Copied!' : 'Copy Error Report'}</Button>
-        <Button type="button" variant="secondary" onClick={() => window.location.reload()}>Refresh Page</Button>
-      </>}
-    />
+    return <main role="alert" className="pm-app-error">
+      <section>
+        <p className="pm-worlds-eyebrow">Worlds / Recovery</p>
+        <h1>Oops! Something went wrong</h1>
+        <p>The application encountered an unexpected error. Don’t worry, your data is safe.</p>
+        <details>
+          <summary>Error details</summary>
+          <pre>{`${error.name}: ${error.message}${error.stack ? `
+
+${error.stack}` : ''}`}</pre>
+        </details>
+        <div>
+          <button type="button" className="pm-worlds-button" onClick={resetError}>Try Again</button>
+          <button type="button" className="pm-worlds-button" data-variant="quiet" onClick={() => { void copyReport() }}>{copied ? 'Copied!' : 'Copy Error Report'}</button>
+          <button type="button" className="pm-worlds-button" data-variant="quiet" onClick={() => window.location.reload()}>Refresh Page</button>
+        </div>
+      </section>
+    </main>
   }
 
-  return <RclErrorBoundary onError={reportError}>{children}</RclErrorBoundary>
+  return <ErrorCatcher onError={reportError} resetKey={resetKey}>{children}</ErrorCatcher>
 }
 
 export function useErrorHandler() {
@@ -71,12 +93,12 @@ export function useErrorHandler() {
 }
 
 export function withErrorBoundary<P extends object>(
-  Component: ComponentType<P>,
+  Wrapped: ComponentType<P>,
   fallback?: ComponentType<FallbackProps>,
 ) {
-  const WrappedComponent = (props: P) => <AppErrorBoundary fallback={fallback}><Component {...props} /></AppErrorBoundary>
-  WrappedComponent.displayName = `withErrorBoundary(${Component.displayName || Component.name})`
-  return WrappedComponent
+  const Bound = (props: P) => <AppErrorBoundary fallback={fallback}><Wrapped {...props} /></AppErrorBoundary>
+  Bound.displayName = `withErrorBoundary(${Wrapped.displayName || Wrapped.name})`
+  return Bound
 }
 
 export { AppErrorBoundary as ErrorBoundary }

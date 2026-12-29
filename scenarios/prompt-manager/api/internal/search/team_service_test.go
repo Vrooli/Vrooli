@@ -49,6 +49,10 @@ func (m *mockTeamStore) GetOrgChart(ctx context.Context, teamID string) (*store.
 	return &store.OrgChart{}, nil
 }
 
+func (m *mockTeamStore) SetOrgChart(ctx context.Context, teamID string, org *store.OrgChart) error {
+	return nil
+}
+
 func (m *mockTeamStore) GetMembers(ctx context.Context, teamID string) ([]store.TeamMemberRelation, error) {
 	return nil, nil
 }

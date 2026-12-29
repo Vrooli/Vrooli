@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Production kit: Engineering Breakdown Kit. Produce an engineering breakdown that shows why a machine is built the way it is.",
+  "entry": "SKILL.md",
+  "icon": "boxes",
+  "id": "video-kit-engineering-breakdown",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-kit-engineering-breakdown",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_registry.py kits show",
+      "python3 tools/media-production/video_capabilities.py plan"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "kit",
+    "educational"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

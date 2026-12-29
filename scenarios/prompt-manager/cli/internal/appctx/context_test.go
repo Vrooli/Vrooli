@@ -203,3 +203,87 @@ func TestCallHeartbeatAttemptsUsesTypedQueryAndPreservesResponse(t *testing.T) {
 		t.Fatalf("response body=%s", body)
 	}
 }
+
+func TestConversationCheckPreservesTargetAcrossConnect(t *testing.T) {
+	query := url.Values{"team_id": {""}, "agent_id": {"ada"}, "first_request_id": {"7acf8d90-023b-4b1f-b39d-4c4b27756b7d"}, "verify_only": {"true"}}
+	handler := connect.NewUnaryHandler(heartbeatconnect.HeartbeatServiceGetRunEventsProcedure, func(ctx context.Context, request *connect.Request[heartbeatv1.RunQueryRequest]) (*connect.Response[heartbeatv1.JsonResponse], error) {
+		if request.Msg.RunId != "run-1" || !reflect.DeepEqual(request.Msg.Query, queryMap(query)) {
+			t.Errorf("unexpected verification request: %v", request.Msg)
+		}
+		data, err := structpb.NewValue(map[string]any{"run_id": "run-1", "verified_conversation": map[string]any{"team_id": "", "agent_id": "ada", "first_request_id": query.Get("first_request_id")}})
+		if err != nil {
+			return nil, err
+		}
+		return connect.NewResponse(&heartbeatv1.JsonResponse{Data: data}), nil
+	})
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	client := heartbeatconnect.NewHeartbeatServiceClient(server.Client(), server.URL)
+	body, handled, err := callHeartbeat(context.Background(), client, "GET", []string{"runs", "run-1", "events"}, query, nil)
+	if !handled || err != nil {
+		t.Fatalf("verification RPC failed: %v", err)
+	}
+	var result struct {
+		RunID  string            `json:"run_id"`
+		Target map[string]string `json:"verified_conversation"`
+	}
+	if err := json.Unmarshal(body, &result); err != nil || result.RunID != "run-1" || result.Target["first_request_id"] != query.Get("first_request_id") || result.Target["agent_id"] != "ada" {
+		t.Fatalf("unexpected response %s: %v", body, err)
+	}
+}
+
+func TestConversationListAcrossConnect(t *testing.T) {
+	handler := connect.NewUnaryHandler(heartbeatconnect.HeartbeatServiceListConversationThreadsProcedure, func(ctx context.Context, request *connect.Request[heartbeatv1.ListConversationThreadsRequest]) (*connect.Response[heartbeatv1.ListConversationThreadsResponse], error) {
+		if request.Msg.AgentId != "ada" || request.Msg.TeamId != "garden" {
+			t.Errorf("unexpected target: %v", request.Msg)
+		}
+		return connect.NewResponse(&heartbeatv1.ListConversationThreadsResponse{Threads: []*heartbeatv1.ConversationThread{{AgentId: "ada", TeamId: "garden", FirstRequestId: "first"}}}), nil
+	})
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	client := heartbeatconnect.NewHeartbeatServiceClient(server.Client(), server.URL)
+	body, handled, err := callHeartbeat(context.Background(), client, "GET", []string{"conversation-threads"}, url.Values{"agent_id": {"ada"}, "team_id": {"garden"}}, nil)
+	var threads []map[string]string
+	if !handled || err != nil || json.Unmarshal(body, &threads) != nil || len(threads) != 1 || threads[0]["firstRequestId"] != "first" {
+		t.Fatalf("unexpected response %s: %v", body, err)
+	}
+}
+
+func TestRunTaskAcrossConnect(t *testing.T) {
+	const id = "ab000000-0000-4000-8000-000000000001"
+	const task = "ab000000-0000-4000-8000-000000000002"
+	handler := connect.NewUnaryHandler(heartbeatconnect.HeartbeatServiceGetRunTaskProcedure, func(ctx context.Context, req *connect.Request[heartbeatv1.RunRequest]) (*connect.Response[heartbeatv1.RunTask], error) {
+		if req.Msg.RunId != id {
+			t.Errorf("wrong run %q", req.Msg.RunId)
+		}
+		return connect.NewResponse(&heartbeatv1.RunTask{RunId: id, TaskId: task}), nil
+	})
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	client := heartbeatconnect.NewHeartbeatServiceClient(server.Client(), server.URL)
+	body, handled, err := callHeartbeat(context.Background(), client, "GET", []string{"runs", id, "task"}, nil, nil)
+	var result map[string]string
+	if !handled || err != nil || json.Unmarshal(body, &result) != nil || result["runId"] != id || result["taskId"] != task {
+		t.Fatalf("unexpected response %s: %v", body, err)
+	}
+}
+
+func TestConversationPreviewAcrossConnect(t *testing.T) {
+	handler := connect.NewUnaryHandler(heartbeatconnect.HeartbeatServicePreviewConversationProcedure, func(ctx context.Context, r *connect.Request[heartbeatv1.MemberRequest]) (*connect.Response[heartbeatv1.ConversationPreview], error) {
+		if r.Msg.AgentId != "ada" || r.Msg.TeamId != "garden" {
+			t.Errorf("unexpected target: %v", r.Msg)
+		}
+		return connect.NewResponse(&heartbeatv1.ConversationPreview{AgentId: "ada", TeamId: "garden", ProfileKey: "member.test", MaxTurns: 12}), nil
+	})
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	client := heartbeatconnect.NewHeartbeatServiceClient(server.Client(), server.URL)
+	body, handled, err := callHeartbeat(context.Background(), client, "GET", []string{"conversation-preview"}, url.Values{"agent_id": {"ada"}, "team_id": {"garden"}}, nil)
+	var profile struct {
+		ProfileKey string
+		MaxTurns   int
+	}
+	if !handled || err != nil || json.Unmarshal(body, &profile) != nil || profile.ProfileKey != "member.test" || profile.MaxTurns != 12 {
+		t.Fatalf("preview %s %v", body, err)
+	}
+}

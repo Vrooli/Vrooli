@@ -12,9 +12,9 @@
  * - Undo/redo support
  */
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import * as Tabs from '@radix-ui/react-tabs'
-import { Menu, X, Folder, User, Info, ChevronDown, ChevronUp, MoreHorizontal, Copy, Trash2, Eye, Circle, MessageSquare } from 'lucide-react'
+import { Menu, X, Folder, User, Info, ChevronDown, ChevronUp, MoreHorizontal, Copy, Trash2, Eye, Circle, MessageSquare, Save } from 'lucide-react'
 import { TabList, TabTrigger } from '../shared/TabTrigger'
 import { cn, compactIdentityLabel } from '@/lib/utils'
 import type { Agent } from '@/types/agent'
@@ -83,6 +83,7 @@ interface AgentEditorPanelProps {
   onHighlightHandled?: () => void
   /** Tab to open initially (e.g. 'prompt' from context menu) */
   initialTab?: string
+  initialTeamId?: string
   /** Mount the persona conversation surface as a Chat tab (agent-page chat) */
   enableChat?: boolean
   /** Optional storage override for chat session tests */
@@ -97,7 +98,11 @@ const STATUS_OPTIONS = ['active', 'inactive', 'suspended'] as const
 /**
  * Agent editor panel component.
  */
-export function AgentEditorPanel({
+export function AgentEditorPanel(props: AgentEditorPanelProps) {
+  return <AgentEditor key={JSON.stringify([props.agent?.id,props.initialTab,props.initialTeamId])} {...props} />
+}
+
+function AgentEditor({
   agent,
   formState,
   updateField,
@@ -111,7 +116,7 @@ export function AgentEditorPanel({
   canUndo,
   canRedo,
   onSave,
-  onSaveAll: _onSaveAll,
+  onSaveAll,
   onDiscard,
   onDelete,
   onDuplicate,
@@ -122,12 +127,11 @@ export function AgentEditorPanel({
   highlightRequest,
   onHighlightHandled,
   initialTab,
+  initialTeamId,
   enableChat = false,
   chatStorage,
   className,
 }: AgentEditorPanelProps) {
-  // TODO: Wire up save all button in the actions menu
-  void _onSaveAll
   // Active tab state
   const [activeTab, setActiveTab] = useState(initialTab ?? 'info')
   const isCompactHeader = useMediaQuery("(max-width: 389px)")
@@ -136,10 +140,8 @@ export function AgentEditorPanel({
   // the prompt preview, so the preview always matches the selected conversation.
   const [identity, setIdentity] = useState<ConversationIdentity>(() => ({
     agentId: agent?.id ?? '',
+    teamId: initialTeamId,
   }))
-  useEffect(() => {
-    setIdentity({ agentId: agent?.id ?? '' })
-  }, [agent?.id])
 
   const personaChoices = useAgentPersonaChoices(agent?.id ?? '')
   const pageAgentChoices = personaChoices.agents.filter((choice) => choice.id === agent?.id)
@@ -155,10 +157,10 @@ export function AgentEditorPanel({
       }
     : {}
 
-  // Sync when initialTab changes (e.g. context menu → prompt tab)
-  useEffect(() => {
-    if (initialTab) setActiveTab(initialTab)
-  }, [initialTab])
+  const missingTeam = identity.teamId && !pageMemberships.some(m => m.teamId === identity.teamId)
+  const unavailableContext = <p role="status" className="p-4">Couldn’t verify this team. Choose another context or
+    <button className="ml-1 underline" onClick={() => setIdentity({ agentId: agent?.id ?? '' })}>use the base agent</button>.
+  </p>
 
   // Description expanded state
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false)
@@ -262,6 +264,12 @@ export function AgentEditorPanel({
                 />
               </>
             )}
+            <DropdownItem
+              onClick={onSaveAll}
+              disabled={isSaving || !isDirty || dirtyCount < 1}
+              icon={<Save className="h-4 w-4" />}
+              label={dirtyCount > 1 ? `Save all changes (${dirtyCount})` : 'Save changes'}
+            />
             <DropdownItem
               onClick={onDuplicate}
               disabled={isSaving || isDeleting}
@@ -371,24 +379,25 @@ export function AgentEditorPanel({
           </Tabs.Content>
 
           <Tabs.Content value="prompt" className="h-full p-4">
-            <PromptTab
+            {missingTeam ? unavailableContext : <PromptTab
+              key={JSON.stringify([identity.agentId,identity.teamId])}
               agent={agent}
               hasUnsavedChanges={isDirty}
               onNavigateToFile={() => setActiveTab('files')}
               {...sharedContextProps}
-            />
+            />}
           </Tabs.Content>
 
           {enableChat && (
             <Tabs.Content value="chat" className="h-full">
-              <AgentChatTab
+              {missingTeam ? unavailableContext : <AgentChatTab
                 agentId={agent.id}
                 identity={identity}
                 onIdentityChange={setIdentity}
                 showContextSelector={false}
                 storage={chatStorage}
                 className="h-full p-4"
-              />
+              />}
             </Tabs.Content>
           )}
         </div>

@@ -1,66 +1,166 @@
 /* eslint-disable react-refresh/only-export-components */
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { Theme } from '@/types'
+import { useWorldTheme, worldIsAlwaysDark } from '@/worlds/worldTheme'
+import {
+  clearSunsetLocation,
+  getSunWindow,
+  readSunsetLocation,
+  writeSunsetLocation,
+  type SunWindow,
+  type SunsetLocation,
+} from '@/worlds/world/sun'
+
+export type SunsetStatus = 'idle' | 'locating' | 'ready' | 'denied' | 'unavailable'
 
 interface ThemeContextType {
   theme: Theme
+  resolvedTheme: 'light' | 'dark'
   setTheme: (theme: Theme) => void
   toggleTheme: () => void
+  appearanceLocked: boolean
+  sunsetLocation: SunsetLocation | null
+  sunsetStatus: SunsetStatus
+  sunsetWindow: SunWindow
+  requestSunsetLocation: () => Promise<boolean>
+  forgetSunsetLocation: () => void
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
+const validThemes: Theme[] = ['light', 'dark', 'sunset', 'system']
+const systemQuery = '(prefers-color-scheme: dark)'
+
+function systemPrefersDark(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia(systemQuery).matches
+    : false
+}
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(() => {
+  const world = useWorldTheme()
+  const appearanceLocked = worldIsAlwaysDark(world)
+  const [theme, setThemeState] = useState<Theme>(() => {
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem('theme') as Theme
-      if (['light', 'dark', 'system'].includes(stored)) {
-        return stored
-      }
+      if (validThemes.includes(stored)) return stored
     }
     return 'system'
   })
+  const [systemDark, setSystemDark] = useState(systemPrefersDark)
+  const [now, setNow] = useState(() => Date.now())
+  const [sunsetLocation, setSunsetLocation] = useState<SunsetLocation | null>(() => readSunsetLocation())
+  const [sunsetStatus, setSunsetStatus] = useState<SunsetStatus>(() =>
+    readSunsetLocation() ? 'ready' : 'idle')
 
   useEffect(() => {
-    const root = window.document.documentElement
-    
-    const applyTheme = (theme: Theme) => {
-      root.classList.remove('light', 'dark')
-      
-      if (theme === 'system') {
-        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-        root.classList.add(systemTheme)
-      } else {
-        root.classList.add(theme)
-      }
-    }
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const media = window.matchMedia(systemQuery)
+    const handleChange = (event: MediaQueryListEvent) => setSystemDark(event.matches)
+    setSystemDark(media.matches)
+    media.addEventListener('change', handleChange)
+    return () => media.removeEventListener('change', handleChange)
+  }, [])
 
-    applyTheme(theme)
-    localStorage.setItem('theme', theme)
-
-    // Listen for system theme changes when in system mode
-    if (theme === 'system') {
-      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-      const handleChange = () => applyTheme(theme)
-      mediaQuery.addEventListener('change', handleChange)
-      return () => mediaQuery.removeEventListener('change', handleChange)
+  useEffect(() => {
+    if (theme !== 'sunset') return
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000)
+    const refresh = () => { if (document.visibilityState === 'visible') setNow(Date.now()) }
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
     }
   }, [theme])
 
-  const toggleTheme = () => {
-    setTheme(prev => {
-      const themes: Theme[] = ['light', 'dark', 'system']
-      const currentIndex = themes.indexOf(prev)
-      const nextIndex = (currentIndex + 1) % themes.length
-      return themes[nextIndex] ?? 'system'
-    })
-  }
+  const sunsetWindow = useMemo(() => getSunWindow(new Date(now), sunsetLocation), [now, sunsetLocation])
+  const resolvedTheme: 'light' | 'dark' = appearanceLocked
+    ? 'dark'
+    : theme === 'light' ? 'light'
+      : theme === 'dark' ? 'dark'
+        : theme === 'sunset' ? (sunsetWindow.isNight ? 'dark' : 'light')
+          : systemDark ? 'dark' : 'light'
 
-  return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
-      {children}
-    </ThemeContext.Provider>
-  )
+  useEffect(() => {
+    const root = window.document.documentElement
+    root.classList.remove('light', 'dark')
+    root.classList.add(resolvedTheme)
+    root.style.colorScheme = resolvedTheme
+    try { localStorage.setItem('theme', theme) } catch { /* Storage can be unavailable. */ }
+  }, [resolvedTheme, theme])
+
+  const setTheme = useCallback((next: Theme) => {
+    if (!validThemes.includes(next)) return
+    setThemeState(next)
+  }, [])
+
+  const toggleTheme = useCallback(() => {
+    if (appearanceLocked) return
+    setThemeState(previous => {
+      const index = validThemes.indexOf(previous)
+      return validThemes[(index + 1) % validThemes.length] ?? 'system'
+    })
+  }, [appearanceLocked])
+
+  const requestSunsetLocation = useCallback(async () => {
+    const geolocation = (globalThis as { navigator?: { geolocation?: Geolocation } }).navigator?.geolocation
+    if (!geolocation) {
+      setSunsetStatus('unavailable')
+      return false
+    }
+    setSunsetStatus('locating')
+    return await new Promise<boolean>(resolve => {
+      let settled = false
+      const finish = (value: boolean) => {
+        if (settled) return
+        settled = true
+        resolve(value)
+      }
+      try {
+        geolocation.getCurrentPosition(position => {
+          const location = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          }
+          writeSunsetLocation(location)
+          setSunsetLocation(location)
+          setSunsetStatus('ready')
+          setNow(Date.now())
+          finish(true)
+        }, error => {
+          setSunsetStatus(error.code === 1 ? 'denied' : 'unavailable')
+          finish(false)
+        }, { enableHighAccuracy: false, timeout: 10_000, maximumAge: 900_000 })
+      } catch {
+        setSunsetStatus('unavailable')
+        finish(false)
+      }
+    })
+  }, [])
+
+  const forgetSunsetLocation = useCallback(() => {
+    clearSunsetLocation()
+    setSunsetLocation(null)
+    setSunsetStatus('idle')
+    setNow(Date.now())
+  }, [])
+
+  const value = useMemo<ThemeContextType>(() => ({
+    theme,
+    resolvedTheme,
+    setTheme,
+    toggleTheme,
+    appearanceLocked,
+    sunsetLocation,
+    sunsetStatus,
+    sunsetWindow,
+    requestSunsetLocation,
+    forgetSunsetLocation,
+  }), [theme, resolvedTheme, setTheme, toggleTheme, appearanceLocked, sunsetLocation, sunsetStatus, sunsetWindow,
+    requestSunsetLocation, forgetSunsetLocation])
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
 
 export function useTheme() {
@@ -71,36 +171,7 @@ export function useTheme() {
   return context
 }
 
-/**
- * Hook to get the resolved theme (always 'light' or 'dark', never 'system').
- * Useful for components that need the actual theme value, like 3D renderers.
- */
+/** Resolve to the actual light/dark surface, including sunset and space rules. */
 export function useResolvedTheme(): 'light' | 'dark' {
-  const { theme } = useTheme()
-  const [resolved, setResolved] = useState<'light' | 'dark'>(() => {
-    if (theme === 'system') {
-      return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
-        ? 'dark'
-        : 'light'
-    }
-    return theme
-  })
-
-  useEffect(() => {
-    if (theme !== 'system') {
-      setResolved(theme)
-      return
-    }
-
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
-    const handleChange = (e: MediaQueryListEvent) => {
-      setResolved(e.matches ? 'dark' : 'light')
-    }
-
-    setResolved(mediaQuery.matches ? 'dark' : 'light')
-    mediaQuery.addEventListener('change', handleChange)
-    return () => mediaQuery.removeEventListener('change', handleChange)
-  }, [theme])
-
-  return resolved
+  return useTheme().resolvedTheme
 }

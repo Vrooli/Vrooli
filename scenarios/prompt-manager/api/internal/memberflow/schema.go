@@ -279,17 +279,17 @@ func (t Topics) ValidateAll() []error {
 	var errs []error
 
 	for i, e := range t.Intake {
-		if err := validateIntake(e); err != nil {
+		if err := validateTopicPrefix(e.Prefix); err != nil {
 			errs = append(errs, fmt.Errorf("intake[%d]: %w", i, err))
 		}
 	}
 	for i, e := range t.RequiredRead {
-		if err := validateRequiredRead(e); err != nil {
+		if err := validateTopicPrefix(e.Prefix); err != nil {
 			errs = append(errs, fmt.Errorf("required_read[%d]: %w", i, err))
 		}
 	}
 	for i, e := range t.EvidenceConsumed {
-		if err := validateEvidenceConsumed(e); err != nil {
+		if err := validateTopicPrefix(e.Prefix); err != nil {
 			errs = append(errs, fmt.Errorf("evidence_consumed[%d]: %w", i, err))
 		}
 	}
@@ -301,32 +301,12 @@ func (t Topics) ValidateAll() []error {
 	return errs
 }
 
-func validateIntake(e IntakeEntry) error {
-	if strings.TrimSpace(e.Prefix) == "" {
+func validateTopicPrefix(prefix string) error {
+	if strings.TrimSpace(prefix) == "" {
 		return errors.New("prefix is required")
 	}
-	if !validPrefix(e.Prefix) {
-		return fmt.Errorf("prefix %q is malformed", e.Prefix)
-	}
-	return nil
-}
-
-func validateRequiredRead(e RequiredReadEntry) error {
-	if strings.TrimSpace(e.Prefix) == "" {
-		return errors.New("prefix is required")
-	}
-	if !validPrefix(e.Prefix) {
-		return fmt.Errorf("prefix %q is malformed", e.Prefix)
-	}
-	return nil
-}
-
-func validateEvidenceConsumed(e EvidenceConsumedEntry) error {
-	if strings.TrimSpace(e.Prefix) == "" {
-		return errors.New("prefix is required")
-	}
-	if !validPrefix(e.Prefix) {
-		return fmt.Errorf("prefix %q is malformed", e.Prefix)
+	if !validPrefix(prefix) {
+		return fmt.Errorf("prefix %q is malformed", prefix)
 	}
 	return nil
 }

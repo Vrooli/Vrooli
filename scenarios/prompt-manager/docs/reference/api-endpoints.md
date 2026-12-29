@@ -57,8 +57,11 @@ or telemetry service.
 
 ## Remaining HTTP compatibility routes
 
-Only two hand-written registrations remain: `/health` and `/api/v1/health`.
-They are explicit health compatibility seams.
+- `GET /health` and `GET /api/v1/health` are explicit health compatibility seams.
+- `GET /api/v1/account/plans` returns the current `business_suite` subscription offers (`plans`) and optional one-time support offers (`supporterPlans`) projected for `prompt-manager` through the shared pricing package, with checkout review links resolved to the billing owner. Support never grants credits or a subscription tier. It requires no browser-selected amount; checkout stays on the LPBS storefront. Missing or insecure billing authority returns `503`. The response is no-store JSON.
+- `GET /api/v1/account/support` answers `supporter`, `through` (`support` or `plan`), `checkedAt` and `signedIn` from the signed supporter record that every Vrooli app on the computer shares, so it also answers offline. `POST /api/v1/account/support/refresh` asks vrooli.com again and returns `503` when it cannot.
+- `/api/v1/auth/hosted/account` and `/api/v1/agent-folders/*` remain narrow owner-bound adapters documented in their own contracts.
+
 Budget and discovery-filter configuration now use `AISearchService` Connect
 RPCs. All former domain REST registrations were retired after generated-client
 consumers migrated.
@@ -1074,7 +1077,7 @@ Get test history for a skill.
 
 [CODE: api/agents/handlers.go]
 
-Agents represent team entities visualized in the 3D world. They are organized into teams and reference skills in markdown.
+Agents represent team entities shown in Agent Worlds. They are organized into teams and reference skills in markdown.
 
 ### GET /api/v1/agents
 
@@ -1499,64 +1502,33 @@ Set roles for a team (replaces all existing roles).
 
 **Response:** Updated roles array.
 
-### GET /api/v1/teams/{id}/org
+### Org chart RPCs (`TeamsService`)
 
-Get the org chart (manager/report edges) for a team.
+The supported org-chart surface is generated Connect-RPC. A team's org chart
+stores member reporting lines (`managerAgentId` → `reportAgentId`) and explicit
+team-level relationships (`managedTeamEdges` stored on the manager team).
 
-**Response:**
-```json
-{
-  "teamId": "engineering",
-  "edges": [
-    { "managerAgentId": "alice", "reportAgentId": "bob" },
-    { "managerAgentId": "alice", "reportAgentId": "charlie" }
-  ]
-}
-```
+- `TeamsService/GetOrgChart` — returns `{ teamId, edges, managedTeamEdges }`.
+  Legacy teams without an org file resolve to an empty chart.
+- `TeamsService/SetOrgChart` — replaces the team's reporting lines and explicit
+  managed-team edges. Only the manager team's own chart can be written.
+- `TeamsService/UpdateOrgChartEdge` — sets or replaces the manager for one
+  report (`{ teamId, reportAgentId, managerAgentId }`).
+- `TeamsService/DeleteOrgChartEdge` — removes one report's reporting line.
 
-### PUT /api/v1/teams/{id}/org
+Validation rules:
 
-Replace all org chart edges for a team.
+- A reporting line needs both manager and report identifiers.
+- A report can have only one manager; no self-reporting and no reporting cycles.
+- Managed-team edges must reference existing teams, cannot manage themselves,
+  and cannot create a team-level cycle across active charts.
+- Managed-team `status` defaults to `active` (valid values `active`, `archived`);
+  `relationship` defaults to `supervises`.
 
-**Request Body:**
-```json
-{
-  "edges": [
-    { "managerAgentId": "alice", "reportAgentId": "bob" }
-  ]
-}
-```
-
-**Validation Rules:**
-- `managerAgentId` and `reportAgentId` must be team members
-- A report can have only one manager
-- No self-reporting
-- No reporting cycles
-
-### PUT /api/v1/teams/{id}/org/edges/{reportId}
-
-Set a single reporting relationship (single-manager model).
-
-**Request Body:**
-```json
-{
-  "managerAgentId": "alice"
-}
-```
-
-**Response:**
-```json
-{
-  "managerAgentId": "alice",
-  "reportAgentId": "bob"
-}
-```
-
-### DELETE /api/v1/teams/{id}/org/edges/{reportId}
-
-Remove a reporting relationship.
-
-**Response:** `204 No Content`
+The Worlds team detail page exposes these relationships alongside roles,
+member status, coordination/lead settings and concurrency limits. The old
+hand-written REST paths for these operations were retired with the other
+domain REST registrations.
 
 ### GET /api/v1/teams/{id}/members/{agentId}/messages
 
@@ -1708,7 +1680,7 @@ Leader-led single-process triggers are validated before enqueueing: the lead mus
 [CODE: api/internal/world/config.go]
 [CODE: api/internal/world/feed.go]
 
-`WorldService` (`vrooli.prompt_manager.v1.world`) serves the 3D world at
+`WorldService` (`vrooli.prompt_manager.v1.world`) serves display preferences and the run feed used by the Worlds shell at
 `/vrooli.prompt_manager.v1.world.WorldService/<Method>` over Connect. Files
 live under `<config root>/world/`.
 

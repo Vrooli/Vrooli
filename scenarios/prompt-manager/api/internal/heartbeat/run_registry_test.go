@@ -67,6 +67,7 @@ type runRegistryObserverRecorder struct {
 }
 
 func (o *runRegistryObserverRecorder) RunStarted(ActiveRun)                        { o.started++ }
+func (o *runRegistryObserverRecorder) RunChanged(ActiveRun)                        {}
 func (o *runRegistryObserverRecorder) RunEnded(ActiveRun, time.Time, bool, string) {}
 
 func TestRunRegistry_RegisterRecoveredDoesNotPublishNewStart(t *testing.T) {

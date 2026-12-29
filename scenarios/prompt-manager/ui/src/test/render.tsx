@@ -3,8 +3,7 @@ import { renderHook, type RenderHookOptions } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '@/hooks/use-theme'
-import { Toast } from '@vrooli/react-component-library/Toast/1'
-import { ToastManagerProvider } from '@vrooli/react-component-library/ToastManager/1'
+import { Toast, ToastManagerProvider } from '@/components/shared/ToastManager'
 import { createTestQueryClient } from './query'
 
 interface ProviderOptions {

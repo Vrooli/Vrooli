@@ -9,9 +9,9 @@ metadata:
   tags: ["skill","marketing","social-media","scheduling"]
   icon: "calendar"
   status: "active"
-  revision: 2
+  revision: 3
   createdAt: "2026-03-19T00:00:00Z"
-  updatedAt: "2026-11-24T06:40:00Z"
+  updatedAt: "2026-12-15T06:31:00Z"
   requires:
     scenarios: ["vrooli", "program-runtime"]
     commands: ["vrooli scenario", "program-runtime library run"]
@@ -69,7 +69,7 @@ social-media-scheduler accounts     # See connected accounts
 
 | Platform | Character Limit | Media | Hashtags | Notes |
 |----------|----------------|-------|----------|-------|
-| Twitter | 280 | Up to 4 images | 1-3 recommended | Short, punchy, hook-first |
+| X / Twitter | Check account and delivery route | Verify attachment support | Only if useful | Test a compact answer against a longer post with a strong visible opening |
 | Instagram | 2,200 | Required (image/video) | 5-10 recommended | Visual-first, story-driven |
 | LinkedIn | 3,000 | Optional | 1-3 professional | Professional tone, industry insights |
 | Facebook | High | Optional | Minimal | Community-focused, conversational |

@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"prompt-manager/internal/graph"
@@ -111,9 +110,10 @@ func (h *Handlers) ListTeams(ctx context.Context) ([]Response, error) {
 		return nil, err
 	}
 
+	relationships := h.teamRelationships(ctx, teams)
 	responses := make([]Response, 0, len(teams))
 	for _, t := range teams {
-		resp := h.toResponse(ctx, &t)
+		resp, _ := h.toResponse(ctx, &t, relationships)
 		responses = append(responses, resp)
 	}
 	return responses, nil
@@ -1150,16 +1150,18 @@ func (h *Handlers) isProtectedLeadMember(team *store.Team, agentID string) bool 
 		team.Coordination.LeadAgentID == agentID
 }
 
-func (h *Handlers) toResponse(ctx context.Context, t *store.Team) Response {
-	memberCount := 0
+func (h *Handlers) toResponse(ctx context.Context, t *store.Team, relationships teamRelationships) (Response, []store.TeamMemberRelation) {
+	var members []store.TeamMemberRelation
+	var memberIDs []string
 	if h.relationStore != nil {
-		members, err := h.relationStore.ListTeamMembers(ctx, t.ID)
-		if err == nil {
-			memberCount = len(members)
+		if rows, err := h.relationStore.ListTeamMembers(ctx, t.ID); err == nil {
+			members = rows
+			memberIDs = make([]string, len(rows))
+			for i, row := range rows {
+				memberIDs[i] = row.AgentID
+			}
 		}
 	}
-
-	managed, managedBy := h.teamRelationshipIDs(ctx, t.ID)
 	return Response{
 		Purpose: t.Purpose, Lifetime: t.Lifetime, EffortRefs: t.EffortRefs, HomePath: t.HomePath, ObjectivesServed: t.ObjectivesServed,
 		ID:                 t.ID,
@@ -1172,46 +1174,23 @@ func (h *Handlers) toResponse(ctx context.Context, t *store.Team) Response {
 		Execution:          t.Execution,
 		OperatingContract:  t.OperatingContract,
 		ValidationFindings: t.ValidationFindings,
-		MemberCount:        memberCount,
+		MemberCount:        len(memberIDs),
+		MemberIDs:          memberIDs,
 		CreatedAt:          t.CreatedAt,
 		UpdatedAt:          t.UpdatedAt,
-		ManagedTeamIDs:     managed,
-		ManagedByTeamIDs:   managedBy,
-	}
-}
-
-func (h *Handlers) teamRelationshipIDs(ctx context.Context, teamID string) ([]string, []string) {
-	managed := []string{}
-	managedBy := []string{}
-	teams, err := h.teamStore.List(ctx)
-	if err != nil {
-		return managed, managedBy
-	}
-	archived := make(map[string]bool, len(teams))
-	for _, team := range teams {
-		archived[team.ID] = team.Archived
-	}
-	for _, team := range teams {
-		if archived[team.ID] {
-			continue
-		}
-		for _, edge := range h.effectiveManagedTeamEdges(ctx, team.ID) {
-			if edge.ManagerTeamID == teamID && edge.Status != "archived" && !archived[edge.ManagedTeamID] {
-				managed = append(managed, edge.ManagedTeamID)
-			}
-			if edge.ManagedTeamID == teamID && edge.Status != "archived" && !archived[edge.ManagerTeamID] {
-				managedBy = append(managedBy, edge.ManagerTeamID)
-			}
-		}
-	}
-	sort.Strings(managed)
-	sort.Strings(managedBy)
-	return managed, managedBy
+		ManagedTeamIDs:     relationships.managed[t.ID],
+		ManagedByTeamIDs:   relationships.managedBy[t.ID],
+	}, members
 }
 
 func (h *Handlers) toDetailsResponse(ctx context.Context, t *store.Team) TeamDetailsResponse {
+	var relationships teamRelationships
+	if teams, err := h.teamStore.List(ctx); err == nil {
+		relationships = h.teamRelationships(ctx, teams)
+	}
+	summary, members := h.toResponse(ctx, t, relationships)
 	resp := TeamDetailsResponse{
-		Response:             h.toResponse(ctx, t),
+		Response:             summary,
 		ManagementAuthorized: store.CanManageTeam(ctx, h.teamStore, t.ID),
 		Revision:             t.Revision,
 		Roles:                []RoleDTO{},
@@ -1229,28 +1208,20 @@ func (h *Handlers) toDetailsResponse(ctx context.Context, t *store.Team) TeamDet
 		}
 	}
 
-	// Get members
-	if h.relationStore != nil {
-		members, err := h.relationStore.ListTeamMembers(ctx, t.ID)
-		if err == nil {
-			for _, m := range members {
-				memberDTO := MemberDTO{
-					AgentID: m.AgentID,
-					Roles:   m.Roles,
-					Status:  m.Status,
-				}
-				// Get agent display name
-				if h.agentStore != nil {
-					if agent, err := h.agentStore.Get(ctx, m.AgentID); err == nil {
-						memberDTO.DisplayName = agent.DisplayName
-					}
-				}
-				resp.Members = append(resp.Members, memberDTO)
+	for _, m := range members {
+		memberDTO := MemberDTO{
+			AgentID: m.AgentID,
+			Roles:   m.Roles,
+			Status:  m.Status,
+		}
+		// Get agent display name
+		if h.agentStore != nil {
+			if agent, err := h.agentStore.Get(ctx, m.AgentID); err == nil {
+				memberDTO.DisplayName = agent.DisplayName
 			}
 		}
+		resp.Members = append(resp.Members, memberDTO)
 	}
-
-	// Get defaults
 	return resp
 }
 

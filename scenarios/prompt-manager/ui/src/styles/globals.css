@@ -8,18 +8,19 @@
   border-color: var(--color-border);
 }
 
+:root {
+  /* Use the bundled product face everywhere the shared library references
+   * --font-sans. Inter was 343 KB per page and is no longer shipped. */
+  --font-sans: 'Nunito Conversation', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
 body {
-  background-color: var(--color-background);
-  color: var(--color-foreground);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: 'Nunito Conversation', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
 }
 
-.pm-world-canvas { position: absolute; inset: 0; }
-.pm-world-map-grid {
-  background-image: linear-gradient(color-mix(in srgb, var(--color-border) 12%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--color-border) 12%, transparent) 1px, transparent 1px);
-  background-size: 32px 32px;
-}
 .pm-dynamic-color { background-color: var(--pm-color); }
 
 /* Installed iOS apps with a translucent status bar render below the system
@@ -55,24 +56,21 @@ code, pre {
   font-family: 'JetBrains Mono', 'Fira Code', Consolas, 'Monaco', monospace;
 }
 
-/* Custom scrollbars */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: var(--color-surface-muted);
-  border-radius: 3px;
-}
-
+/* Custom scrollbars: quiet thumb, transparent track, keyboard-safe contrast. */
+html { scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent; scrollbar-width: thin; }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 40%, transparent) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--color-muted-foreground) 0.3, transparent);
-  border-radius: 3px;
+  background: color-mix(in srgb, var(--muted) 38%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
-
-::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--color-muted-foreground) 0.5, transparent);
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--muted) 62%, transparent); background-clip: content-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; }
 }
 
 /* Glass morphism effect */
@@ -270,3 +268,40 @@ code, pre {
 .react-flow__attribution {
   background: transparent;
 }
+
+/* Fatal recovery surface (the app frame may not be mounted). */
+.pm-app-error {
+  min-height: 100dvh; display: grid; place-items: center; padding: 24px;
+  background: radial-gradient(var(--page-dot) 1px, transparent 1px) 0 0 / 17px 17px, var(--sand); color: var(--ink);
+  font: 700 15px/1.5 var(--body);
+}
+.pm-app-error section {
+  width: min(100%, 560px); padding: 26px; border: 1px solid var(--line-strong, var(--edge)); border-radius: 23px;
+  background: var(--paper); box-shadow: var(--shadow-card);
+}
+.pm-app-error h1 { margin: 4px 0 8px; font: 800 30px/1.1 var(--display); letter-spacing: -.03em; }
+.pm-app-error details { margin: 14px 0; }
+.pm-app-error summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 850; }
+.pm-app-error pre { max-height: 220px; overflow: auto; padding: 12px; border-radius: 12px; background: var(--sand); font: 500 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pm-app-error section > div { display: flex; flex-wrap: wrap; gap: 8px; }
+
+
+.pm-toast-host {
+  position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 700;
+  display: grid; gap: 8px; width: min(360px, calc(100vw - 28px));
+  font: 700 14px/1.4 var(--body);
+}
+.pm-toast {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px 13px;
+  border: 1px solid var(--line-strong, var(--edge)); border-radius: 16px; background: var(--paper); color: var(--ink);
+  box-shadow: var(--shadow-card);
+}
+.pm-toast[data-tone="error"] { background: var(--tone-rose-bg); }
+.pm-toast[data-tone="success"] { background: var(--tone-mint-bg); }
+.pm-toast[data-tone="warning"] { background: var(--wash); }
+.pm-toast-copy { flex: 1; min-width: 0; }
+.pm-toast-copy strong { display: block; font: 800 15px/1.2 var(--display); }
+.pm-toast-copy p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.pm-toast-action { min-height: 34px; padding: 0 9px; border: 1px solid var(--ink); border-radius: 10px; background: var(--paper); font: 800 12px/1 var(--body); cursor: pointer; }
+.pm-toast-dismiss { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border: 0; border-radius: 9px; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; }
+.pm-toast-dismiss:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }

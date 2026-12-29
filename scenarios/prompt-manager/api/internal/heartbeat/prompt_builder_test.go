@@ -322,11 +322,11 @@ func TestOperatingPolicyTeamPartIsMemberIndependent(t *testing.T) {
 		t.Fatalf("load team: %v", err)
 	}
 	builder := NewPromptBuilder(teamStore, fileStore.Agents().(*store.FileAgentStore))
-	first, err := builder.buildOperatingPolicyTeamSection(team, "")
+	first, err := builder.buildOperatingPolicyTeamSection(team, "", promptHeartbeat)
 	if err != nil {
 		t.Fatalf("build team policy: %v", err)
 	}
-	second, err := builder.buildOperatingPolicyTeamSection(team, "")
+	second, err := builder.buildOperatingPolicyTeamSection(team, "", promptHeartbeat)
 	if err != nil {
 		t.Fatalf("build team policy twice: %v", err)
 	}
@@ -604,7 +604,7 @@ func TestMemberWriteCommandVisibilityStillFollowsContract(t *testing.T) {
 	if !policy.CanWriteKnowledge || !policy.CanWriteTask {
 		t.Fatal("fixture member policy lost declared write permissions")
 	}
-	if strings.Contains(buildSharedDoctrineSection(true, nil), "HANDOFF") {
+	if strings.Contains(buildSharedDoctrineSection(promptHeartbeat, nil), "HANDOFF") {
 		t.Fatal("standing rules still contain handoff instructions")
 	}
 }

@@ -105,3 +105,21 @@ func TestSnapshotCarriesLiveLists(t *testing.T) {
 		t.Fatalf("unexpected snapshot %+v", snap)
 	}
 }
+
+type publishingSource struct{ hub *Hub }
+
+func (s publishingSource) ActiveRuns() []ActiveRun {
+	s.hub.Publish(Event{Kind: KindRunStarted, RunID: "arrived-during-read"})
+	return nil
+}
+func (publishingSource) UpcomingHeartbeats() []Upcoming { return nil }
+
+func TestSnapshotDoesNotConsumeConcurrentPublication(t *testing.T) {
+	hub := NewHub(4, 4, nil)
+	hub.source = publishingSource{hub}
+	snap := hub.Snapshot()
+	replay, _ := hub.Subscribe(context.Background(), snap.Seq)
+	if len(replay) != 1 || replay[0].RunID != "arrived-during-read" {
+		t.Fatalf("snapshot cursor %d lost concurrent publication: %v", snap.Seq, replay)
+	}
+}

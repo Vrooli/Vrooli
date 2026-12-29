@@ -4,9 +4,21 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Code } from '@connectrpc/connect'
-import type { PeriodId, QualityProfileId, SceneId } from '../config'
-import { isPeriodId, isQualityProfileId, isSceneId, tuning } from '../config'
 import { createWorldApi, type WorldApi } from './worldClient'
+
+// The illustrated Worlds shell no longer reads the retired 3D scene tuning.
+// These small validators preserve compatibility with the persisted WorldService
+// projection until its legacy scene fields are retired from the owner.
+type SceneId = 'park' | 'office'
+type QualityProfileId = 'low' | 'medium' | 'high' | 'ultra'
+type PeriodId = 'dawn' | 'day' | 'dusk' | 'night'
+const SCENE_IDS: readonly SceneId[] = ['park', 'office']
+const QUALITY_PROFILE_IDS: readonly QualityProfileId[] = ['low', 'medium', 'high', 'ultra']
+const PERIOD_IDS: readonly PeriodId[] = ['dawn', 'day', 'dusk', 'night']
+const isSceneId = (value: string | null | undefined): value is SceneId => SCENE_IDS.some(id => id === value)
+const isQualityProfileId = (value: string | null | undefined): value is QualityProfileId =>
+  QUALITY_PROFILE_IDS.some(id => id === value)
+const isPeriodId = (value: string | null | undefined): value is PeriodId => PERIOD_IDS.some(id => id === value)
 
 export interface WorldPreferences {
   scene: SceneId
@@ -22,10 +34,10 @@ export interface WorldPreferences {
 
 export const DEFAULT_PREFERENCES: WorldPreferences = {
   scene: 'park',
-  qualityProfile: tuning.quality.defaultProfile,
+  qualityProfile: 'medium',
   qualityAuto: true,
   periodMode: 'clock',
-  twoDMode: false,
+  twoDMode: true,
   showDiagnostics: false,
   scale: 1,
   zoomTarget: 'cursor',
@@ -80,13 +92,14 @@ export function classifySaveError(error: unknown): WorldPreferencesSaveStatus {
   return 'error'
 }
 
-export function preferencesFromWire(wire: { scene: string; qualityProfile: string; qualityAuto: boolean; periodMode: string; twoDMode: boolean; showDiagnostics: boolean; scale: number; zoomTarget?: string; ambientLife?: boolean }): WorldPreferences {
+export function preferencesFromWire(wire: { scene: string; qualityProfile: string; qualityAuto: boolean; periodMode: string; twoDMode: boolean; showDiagnostics: boolean; scale: number; updatedAt?: string; zoomTarget?: string; ambientLife?: boolean }): WorldPreferences {
   return {
     scene: isSceneId(wire.scene) ? wire.scene : DEFAULT_PREFERENCES.scene,
     qualityProfile: isQualityProfileId(wire.qualityProfile) ? wire.qualityProfile : DEFAULT_PREFERENCES.qualityProfile,
     qualityAuto: wire.qualityAuto,
     periodMode: wire.periodMode === 'clock' ? 'clock' : isPeriodId(wire.periodMode) ? wire.periodMode : 'clock',
-    twoDMode: wire.twoDMode,
+    // WorldService stamps every save. A fresh protobuf has a blank timestamp and false for every unset boolean.
+    twoDMode: wire.updatedAt === '' ? DEFAULT_PREFERENCES.twoDMode : wire.twoDMode,
     showDiagnostics: wire.showDiagnostics,
     scale: wire.scale > 0 ? wire.scale : 1,
     zoomTarget: wire.zoomTarget === 'center' ? 'center' : 'cursor',

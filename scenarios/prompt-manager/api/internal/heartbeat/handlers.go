@@ -22,6 +22,7 @@ import (
 	"prompt-manager/internal/requestpolicy"
 	"prompt-manager/internal/store"
 	"prompt-manager/internal/teamconfig"
+	"prompt-manager/internal/threads"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -29,6 +30,7 @@ import (
 
 // Handlers provides HTTP handlers for heartbeat operations
 type Handlers struct {
+	threads            *threads.Index
 	runCallerValidator owneridentity.Validator
 	teamStore          *store.FileTeamStore
 	agentStore         *store.FileAgentStore
@@ -57,6 +59,7 @@ func (h *Handlers) SetControlStore(controlStore *HeartbeatControlStore) {
 // collaborator a test actually needs; every other field being absent is then
 // information rather than noise.
 type HandlersDeps struct {
+	Threads            *threads.Index
 	RunCallerValidator owneridentity.Validator
 	TeamStore          *store.FileTeamStore
 	AgentStore         *store.FileAgentStore
@@ -74,6 +77,7 @@ func NewHandlers(deps HandlersDeps) *Handlers {
 	}
 	return &Handlers{
 		runCallerValidator: deps.RunCallerValidator,
+		threads:            deps.Threads,
 		teamStore:          deps.TeamStore,
 		agentStore:         deps.AgentStore,
 		relationStore:      deps.RelationStore,
@@ -1922,6 +1926,9 @@ func (h *Handlers) GetRun(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "runId is required", http.StatusBadRequest)
 		return
 	}
+	if !h.allowThreadRun(w, r, runID) {
+		return
+	}
 
 	if h.agentClient == nil {
 		http.Error(w, "agent client not configured", http.StatusServiceUnavailable)
@@ -1964,6 +1971,9 @@ func (h *Handlers) GetRunEvents(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "runId is required", http.StatusBadRequest)
 		return
 	}
+	if !h.allowThreadRun(w, r, runID) {
+		return
+	}
 
 	afterSequence := int64(-1)
 	if v := r.URL.Query().Get("after_sequence"); v != "" {
@@ -1990,6 +2000,24 @@ func (h *Handlers) GetRunEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	query := r.URL.Query()
+	var target *conversationTarget
+	if query.Has("first_request_id") {
+		target = &conversationTarget{FirstRequestID: query.Get("first_request_id"), TeamID: query.Get("team_id"), AgentID: query.Get("agent_id")}
+		if status, reason := h.verifyConversationTarget(r.Context(), runID, *target); status != 0 {
+			http.Error(w, reason, status)
+			return
+		}
+	}
+	if query.Has("verify_only") {
+		if target == nil || query.Get("verify_only") != "true" {
+			http.Error(w, "verify_only requires a conversation target and the value true", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"run_id": runID, "verified_conversation": target})
+		return
+	}
 	data, err := h.agentClient.GetRunEvents(r.Context(), runID, afterSequence, limit)
 	if err != nil {
 		if strings.Contains(err.Error(), "not found") {
@@ -2000,6 +2028,19 @@ func (h *Handlers) GetRunEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if target != nil {
+		var page map[string]json.RawMessage
+		if err := json.Unmarshal(data, &page); err != nil || page == nil {
+			http.Error(w, "invalid conversation event page", http.StatusBadGateway)
+			return
+		}
+		page["verified_conversation"], _ = json.Marshal(target)
+		data, err = json.Marshal(page)
+		if err != nil {
+			http.Error(w, "invalid conversation event page", http.StatusBadGateway)
+			return
+		}
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(data)
 }
@@ -2150,6 +2191,31 @@ func (h *Handlers) ListHeartbeatAttempts(w http.ResponseWriter, r *http.Request)
 	})
 }
 
+// runMutationRequest forwards offered proof to the owner for verification.
+// Continuation has its own lifecycle policy, independent of CreateRun enforcement.
+func (h *Handlers) runMutationRequest(w http.ResponseWriter, r *http.Request, requireProof bool) *http.Request {
+	if len(r.Header.Values("Authorization")) > 1 || len(r.Header.Values("X-Agent-Identity-Token")) > 1 {
+		http.Error(w, "a single proof per identity channel is required", http.StatusUnauthorized)
+		return nil
+	}
+	if h.agentClient == nil {
+		http.Error(w, "agent client not configured", http.StatusServiceUnavailable)
+		return nil
+	}
+
+	// Preserve offered proof without using a process credential or stored owner.
+	// The receiving Agent Manager verifies it; this proxy supplies no grant.
+	authorization, runProof := r.Header.Get("Authorization"), r.Header.Get("X-Agent-Identity-Token")
+	parts := strings.Fields(authorization)
+	if (requireProof && strings.TrimSpace(authorization) == "" && strings.TrimSpace(runProof) == "") ||
+		(len(r.Header.Values("Authorization")) != 0 && (len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer"))) ||
+		(len(r.Header.Values("X-Agent-Identity-Token")) != 0 && strings.TrimSpace(runProof) == "") {
+		http.Error(w, "run operation requires an existing caller proof in its correct channel", http.StatusUnauthorized)
+		return nil
+	}
+	return r.WithContext(withCreateRunCaller(r.Context(), authorization, runProof))
+}
+
 // ContinueRun handles POST /runs/{runId}/continue - sends a continue message to a paused run.
 func (h *Handlers) ContinueRun(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
@@ -2159,15 +2225,19 @@ func (h *Handlers) ContinueRun(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "runId is required", http.StatusBadRequest)
 		return
 	}
+	if !h.allowThreadRun(w, r, runID) {
+		return
+	}
 
-	if h.agentClient == nil {
-		http.Error(w, "agent client not configured", http.StatusServiceUnavailable)
+	r = h.runMutationRequest(w, r, false)
+	if r == nil {
 		return
 	}
 
 	var req struct {
-		Message   string `json:"message"`
-		RequestID string `json:"request_id"`
+		Conversation *conversationTarget `json:"conversation"`
+		Message      string              `json:"message"`
+		RequestID    string              `json:"request_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -2189,11 +2259,32 @@ func (h *Handlers) ContinueRun(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		idempotencyKey = "prompt-manager-conversation-turn:" + requestID.String()
-	} else if existing, lookupErr := h.agentClient.GetRun(r.Context(), runID); lookupErr == nil && existing != nil && strings.HasPrefix(existing.Tag, "conversation-") {
-		http.Error(w, "conversation turns require a stable request_id", http.StatusBadRequest)
-		return
+	} else {
+		existing, err := h.agentClient.GetRun(r.Context(), runID)
+		if err != nil {
+			http.Error(w, "could not verify run before continuation", http.StatusBadGateway)
+			return
+		}
+		if existing == nil {
+			http.Error(w, "run not found", http.StatusNotFound)
+			return
+		}
+		if strings.HasPrefix(existing.Tag, "conversation-") {
+			http.Error(w, "conversation turns require a stable request_id", http.StatusBadRequest)
+			return
+		}
 	}
 
+	if req.Conversation != nil {
+		if len(req.Message) > 16000 {
+			http.Error(w, "conversation message exceeds 16000 bytes", http.StatusBadRequest)
+			return
+		}
+		if status, reason := h.verifyConversationTarget(r.Context(), runID, *req.Conversation); status != 0 {
+			http.Error(w, reason, status)
+			return
+		}
+	}
 	run, err := h.agentClient.ContinueRun(r.Context(), runID, req.Message, idempotencyKey)
 	if err != nil {
 		if strings.Contains(err.Error(), "not found") {
@@ -2352,28 +2443,22 @@ func (h *Handlers) CreateTask(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{"task": task})
 }
 
+// Review and dispatch share the deployment's caller policy. Private thread
+// history always requires a verified owner binding, independent of this switch.
+func (h *Handlers) conversationCaller(ctx context.Context, header http.Header) (context.Context, error) {
+	verifier := h.runCallerValidator
+	if verifier == nil {
+		verifier = owneridentity.NewClient(owneridentity.Config{Resolver: discovery.NewResolver(discovery.ResolverConfig{})})
+	}
+	return owneridentity.AuthorizeCreateRunCaller(ctx, header, verifier, time.Now(), owneridentity.CreateRunCallerEnforced())
+}
+
 // CreateRun handles POST /runs - creates a run via agent-manager.
 func (h *Handlers) CreateRun(w http.ResponseWriter, r *http.Request) {
-	if len(r.Header.Values("Authorization")) > 1 || len(r.Header.Values("X-Agent-Identity-Token")) > 1 {
-		http.Error(w, "a single proof per identity channel is required", http.StatusUnauthorized)
+	r = h.runMutationRequest(w, r, owneridentity.CreateRunCallerEnforced())
+	if r == nil {
 		return
 	}
-	if h.agentClient == nil {
-		http.Error(w, "agent client not configured", http.StatusServiceUnavailable)
-		return
-	}
-
-	// Preserve offered proof without using a process credential or stored owner.
-	// The receiving Agent Manager verifies it; this proxy supplies no grant.
-	authorization, runProof := r.Header.Get("Authorization"), r.Header.Get("X-Agent-Identity-Token")
-	parts := strings.Fields(authorization)
-	if (owneridentity.CreateRunCallerEnforced() && strings.TrimSpace(authorization) == "" && strings.TrimSpace(runProof) == "") ||
-		(len(r.Header.Values("Authorization")) != 0 && (len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer"))) ||
-		(len(r.Header.Values("X-Agent-Identity-Token")) != 0 && strings.TrimSpace(runProof) == "") {
-		http.Error(w, "CreateRun requires an existing caller proof in its correct channel", http.StatusUnauthorized)
-		return
-	}
-	r = r.WithContext(withCreateRunCaller(r.Context(), authorization, runProof))
 
 	var req struct {
 		CreateRunRequest
@@ -2385,11 +2470,7 @@ func (h *Handlers) CreateRun(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.Conversation != nil {
-		verifier := h.runCallerValidator
-		if verifier == nil {
-			verifier = owneridentity.NewClient(owneridentity.Config{Resolver: discovery.NewResolver(discovery.ResolverConfig{})})
-		}
-		ctx, err := owneridentity.AuthorizeCreateRunCaller(r.Context(), r.Header, verifier, time.Now(), owneridentity.CreateRunCallerEnforced())
+		ctx, err := h.conversationCaller(r.Context(), r.Header)
 		if err != nil {
 			http.Error(w, "verified human conversation caller required", http.StatusUnauthorized)
 			return

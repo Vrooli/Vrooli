@@ -26,8 +26,7 @@ Audio 3 Medium** is the current preferred local starting point. The October 17
 pilot's matched excerpt pair received 8.5/10, with harder B preferred; the operator
 then approved the full 48-second B source. That evidence
 is specific to those audio files, not a universal model ranking or approval of
-future tracks. Retrieve `stable-audio-3-harder-instrumental` through launch-video's example
-catalog for exact audio, request, generation receipt and feedback hashes. Preserve
+future tracks. Retrieve `stable-audio-3-harder-instrumental` with `python3 tools/media-production/launch/production.py examples stable-audio-3-harder-instrumental` (relocated example catalog under `tools/media-production/launch/data/examples.json`) for exact audio, request, generation receipt and feedback hashes. Preserve
 the harder production character while creating distinct original tracks per brief.
 
 The October 29 Aquila trial is a newer positive reference: the operator liked all
@@ -159,7 +158,7 @@ Retain every candidate and exact listener findings. Agent hearing, operator
 feedback and technical decode/loudness checks are different evidence. A prompt
 requesting no vocals is not proof of vocal absence. Review the full source and
 final arrangement before claiming final-film fit. Launch-specific scoring and
-review guidance lives in `path:scenarios/prompt-manager/store/skills/packs/core/launch-video/references/audio-review.md`.
+review guidance lives in the `video-music`/`video-voice` capabilities (`templates/video/capabilities/music.json`, `voice.json`) and their generated skills.
 
 ## Troubleshooting & Edge Cases
 

@@ -2,9 +2,12 @@
 package search
 
 import (
+	"cmp"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
+	"unicode"
 
 	"prompt-manager/internal/skills"
 )
@@ -24,6 +27,54 @@ func NewService(store skills.SkillStore) *Service {
 
 // Search performs quick metadata search across skills.
 func (s *Service) Search(query SearchQuery) (*SearchResponse, error) {
+	return s.search(query, nil)
+}
+
+// Discover ranks partial metadata matches for natural-language requests.
+// Quick search retains its literal phrase semantics.
+func (s *Service) Discover(query string) (*SearchResponse, error) {
+	terms := metadataTerms(query)
+	if len(terms) < 2 {
+		return s.Search(SearchQuery{Query: query})
+	}
+	slices.Sort(terms)
+	terms = slices.DeleteFunc(slices.Compact(terms), func(term string) bool {
+		switch term {
+		case "a", "an", "the", "to", "for", "and", "or", "of", "with", "in", "on", "i", "how", "can", "do", "find", "me", "my", "is", "that", "this", "from", "please", "use", "using":
+			return true
+		}
+		return false
+	})
+	return s.search(SearchQuery{Query: query}, terms)
+}
+
+func metadataTerms(text string) []string {
+	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+}
+
+// A single explicit label is useful evidence. Require corroboration for
+// ordinary prose, and score repeated terms once even across fields.
+func metadataScore(skill skills.Metadata, terms []string) float64 {
+	if len(terms) == 0 {
+		return 0
+	}
+	labels := metadataTerms(strings.Join([]string{skill.Name, skill.ID, strings.Join(skill.Tags, " "), strings.Join(skill.Modes, " ")}, " "))
+	description := metadataTerms(skill.Description)
+	var strong, weak int
+	for _, term := range terms {
+		if slices.Contains(labels, term) {
+			strong++
+		} else if slices.Contains(description, term) {
+			weak++
+		}
+	}
+	if strong == 0 && weak < 2 {
+		return 0
+	}
+	return min(9, float64(strong)*3+float64(weak)*1.5)
+}
+
+func (s *Service) search(query SearchQuery, terms []string) (*SearchResponse, error) {
 	allSkills, err := s.store.GetAll()
 	if err != nil {
 		return nil, err
@@ -54,7 +105,7 @@ func (s *Service) Search(query SearchQuery) (*SearchResponse, error) {
 	var results []SearchResult
 
 	for _, skill := range filtered {
-		score := s.calculateScore(skill, queryLower)
+		score := max(s.calculateScore(skill, queryLower), metadataScore(skill, terms))
 		if score > 0 {
 			result := s.toSearchResult(skill)
 			result.Score = score
@@ -63,14 +114,7 @@ func (s *Service) Search(query SearchQuery) (*SearchResponse, error) {
 		}
 	}
 
-	// Sort by score (highest first)
-	for i := 0; i < len(results); i++ {
-		for j := i + 1; j < len(results); j++ {
-			if results[j].Score > results[i].Score {
-				results[i], results[j] = results[j], results[i]
-			}
-		}
-	}
+	slices.SortStableFunc(results, func(a, b SearchResult) int { return cmp.Compare(b.Score, a.Score) })
 
 	return &SearchResponse{
 		Results: results,

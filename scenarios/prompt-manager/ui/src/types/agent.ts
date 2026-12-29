@@ -31,3 +31,6 @@ export type {
 
 // Re-export default colors constant
 export { DEFAULT_AGENT_COLORS } from '@/lib/schemas'
+
+// The legacy getSoul/setSoul operations read and write this file.
+export const AGENT_PROSE_FILE = 'AGENT.md'

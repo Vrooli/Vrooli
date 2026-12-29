@@ -36,6 +36,7 @@ type Response struct {
 	Execution          ExecutionDTO                    `json:"execution"`
 	OperatingContract  *teamcontract.OperatingContract `json:"operatingContract"`
 	ValidationFindings []store.TeamValidationFinding   `json:"validationFindings,omitempty"`
+	MemberIDs          []string                        `json:"-"` // nil when membership could not be read
 	MemberCount        int                             `json:"memberCount"`
 	CreatedAt          string                          `json:"createdAt"`
 	UpdatedAt          string                          `json:"updatedAt"`

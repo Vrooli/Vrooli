@@ -112,6 +112,9 @@ func TestGetTeamConnectUsesExactTeamManagementGrantWithoutCrossRuleTargetMixing(
 	if err := teamStore.Create(context.Background(), fixtures.IndependentTeam("commissioned", "Commissioned Team")); err != nil {
 		t.Fatalf("seed team: %v", err)
 	}
+	if err := teamStore.Create(context.Background(), fixtures.IndependentTeam("another", "Another")); err != nil {
+		t.Fatal(err)
+	}
 	handler := NewHandlers(teamStore, store.NewFileAgentStore(root), relations, nil, nil)
 	path, mount := NewConnectMount(handler)
 	mux := http.NewServeMux()
@@ -135,6 +138,20 @@ func TestGetTeamConnectUsesExactTeamManagementGrantWithoutCrossRuleTargetMixing(
 	defer server.Close()
 	client := teamsconnect.NewTeamsServiceClient(server.Client(), server.URL)
 
+	if _, err := client.ListTeams(context.Background(), connect.NewRequest(&teamsv1.ListTeamsRequest{IncludeRoster: true})); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("operation grant should not allow team enumeration: %v", err)
+	}
+	// Even if a caller reaches the handler, it must enforce each team target.
+	direct := &connectHandler{legacy: handler}
+	for _, include := range []bool{false, true} {
+		list, err := direct.ListTeams(identity.WithPrincipal(context.Background(), principal), connect.NewRequest(&teamsv1.ListTeamsRequest{IncludeRoster: include}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if (list.Msg.Rosters["commissioned"] != nil) != include || list.Msg.Rosters["another"] != nil {
+			t.Fatalf("unexpected rosters with opt-in %t: %v", include, list.Msg.Rosters)
+		}
+	}
 	got, err := client.GetTeam(context.Background(), connect.NewRequest(&teamsv1.GetTeamRequest{Id: "commissioned"}))
 	if err != nil {
 		t.Fatalf("exact team.manage target could not read its team: %v", err)
@@ -443,4 +460,3 @@ func TestNativeCLIConfiguresDisabledOnDemandReviewerThroughConnect(t *testing.T)
 		t.Fatalf("on-demand role started scheduler: %+v", scheduler.State())
 	}
 }
-

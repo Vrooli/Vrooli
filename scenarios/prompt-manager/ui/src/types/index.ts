@@ -76,7 +76,7 @@ export interface ContentSearchOptions {
 }
 
 // Theme types for UI settings
-export type Theme = 'light' | 'dark' | 'system'
+export type Theme = 'light' | 'dark' | 'sunset' | 'system'
 
 export interface AppSettings {
   theme: Theme

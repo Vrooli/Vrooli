@@ -1,0 +1,36 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Code-drawn film style: Chinese Ink Wash. Monochrome sumi-e brushwork on rice paper: wet ink blooming into shapes, dry brush texture, breathing negative space and one restrained red seal.",
+  "entry": "SKILL.md",
+  "icon": "palette",
+  "id": "video-style-ink-wash",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-style-ink-wash",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_registry.py styles show",
+      "python3 tools/media-production/html_film.py render --audit"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "style",
+    "code-drawn",
+    "paper-print"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

@@ -225,7 +225,7 @@ store/skills/packs/{pack}/{skill-id}/
 Agents are autonomous AI entities with identity, appearance, SOUL.md personality, and capabilities. They are the actors in the swarm.
 
 **Key Characteristics:**
-- **Appearance** (body, head, accent colors) for 3D world visualization
+- **Appearance** (body, head, accent colors) for Agent Worlds portraits and profiles
 - **SOUL.md** defining personality and behavioral guidance
 - **Capabilities** - what the agent provides and requires (with verbs)
 - **Skill references** in SOUL.md and other agent files (markdown)
@@ -482,7 +482,7 @@ The coordination skill is a static behavioral layer. Prompt Manager also injects
 3. **Text-First Skills**: Skills are referenced in markdown, keeping behavior editable and human-readable
 4. **Scalability**: Add new agents to a team to share context and coordination
 5. **Flexibility**: Update skill references without schema migrations or relations
-6. **Observability**: 3D world visualization shows swarm activity in real-time
+6. **Observability**: Agent Worlds shows roster and running-heartbeat activity in real time
 
 ## Related Documentation
 

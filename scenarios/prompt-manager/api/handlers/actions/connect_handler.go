@@ -47,14 +47,14 @@ func (h *connectHandler) GetAction(ctx context.Context, req *connect.Request[act
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
 	out := &actionsv1.GetActionResponse{}
-	if err := decodeJSON(map[string]any{"action": item}, out, "action"); err != nil {
+	if err := decodeJSON(item, out, "action"); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(out), nil
 }
 
 func decodeJSON(value any, target proto.Message, field string) error {
-	payload, err := json.Marshal(value)
+	payload, err := json.Marshal(map[string]any{field: value})
 	if err != nil {
 		return connect.NewError(connect.CodeInternal, fmt.Errorf("encode %s: %w", field, err))
 	}

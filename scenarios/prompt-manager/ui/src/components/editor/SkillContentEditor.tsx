@@ -33,6 +33,33 @@ import type { ContentSearchMatch } from '@/lib/schemas'
 
 const splitWidthStyle = (width: number): CSSProperties => ({ '--editor-split-width': `${width}px` } as CSSProperties)
 
+/** Load Monaco without the unhandled cancellation rejection produced by
+ * @monaco-editor/react's useMonaco hook under React StrictMode. A canceled
+ * initialization is expected when a route unmounts before the loader settles.
+ */
+type MonacoApi = NonNullable<ReturnType<typeof useMonaco>>
+
+function useSafeMonaco(): MonacoApi | null {
+  const [monaco, setMonaco] = useState<MonacoApi | null>(null)
+  useEffect(() => {
+    let active = true
+    void import('@monaco-editor/react').then(module => {
+      const loader = (module as { loader?: { init?: () => Promise<MonacoApi> } }).loader
+      const pending = loader?.init?.()
+      if (!pending) return
+      void pending.then(instance => {
+        if (active) setMonaco(instance)
+      }).catch((error: unknown) => {
+        if (active && (error as { type?: string } | null)?.type !== 'cancelation') {
+          console.warn('Monaco initialization:', error)
+        }
+      })
+    }).catch(() => undefined)
+    return () => { active = false }
+  }, [])
+  return monaco
+}
+
 export type EditorType = 'code' | 'wysiwyg'
 export type ViewMode = 'edit' | 'preview'
 
@@ -348,7 +375,7 @@ export function SkillContentEditor({
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null)
   const searchDecorationsRef = useRef<ReturnType<Parameters<OnMount>[0]['createDecorationsCollection']> | null>(null)
   const [editorReady, setEditorReady] = useState(false)
-  const monaco = useMonaco()
+  const monaco = useSafeMonaco()
   const isMobile = useMediaQuery("(max-width: 768px)")
   const resolvedTheme = useResolvedTheme()
   const showCodeLineNumbers = useEditorPreferencesStore((state) => state.showCodeLineNumbers)

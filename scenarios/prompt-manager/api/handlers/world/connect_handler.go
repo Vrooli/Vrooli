@@ -102,12 +102,21 @@ func layoutFromProto(p *worldv1.WorldLayout) domain.Layout {
 
 var kindToProto = map[domain.EventKind]worldv1.WorldEventKind{
 	domain.KindSnapshot:           worldv1.WorldEventKind_WORLD_EVENT_KIND_SNAPSHOT,
+	domain.KindRunChanged:         worldv1.WorldEventKind_WORLD_EVENT_KIND_RUN_CHANGED,
 	domain.KindRunStarted:         worldv1.WorldEventKind_WORLD_EVENT_KIND_RUN_STARTED,
 	domain.KindRunFinished:        worldv1.WorldEventKind_WORLD_EVENT_KIND_RUN_FINISHED,
 	domain.KindRunFailed:          worldv1.WorldEventKind_WORLD_EVENT_KIND_RUN_FAILED,
 	domain.KindHeartbeatUpcoming:  worldv1.WorldEventKind_WORLD_EVENT_KIND_HEARTBEAT_UPCOMING,
 	domain.KindHeartbeatCancelled: worldv1.WorldEventKind_WORLD_EVENT_KIND_HEARTBEAT_CANCELLED,
 	domain.KindAgentMessage:       worldv1.WorldEventKind_WORLD_EVENT_KIND_AGENT_MESSAGE,
+}
+
+func runToProto(run domain.ActiveRun) *worldv1.ActiveRunSummary {
+	row := &worldv1.ActiveRunSummary{TeamId: run.TeamID, AgentId: run.AgentID, RunId: run.RunID, State: run.State}
+	if !run.StartedAt.IsZero() {
+		row.StartedAt = run.StartedAt.UTC().Format(time.RFC3339Nano)
+	}
+	return row
 }
 
 // EventToProto converts a feed event to its wire form.
@@ -124,8 +133,11 @@ func EventToProto(e domain.Event) *worldv1.WorldEvent {
 	if !e.ScheduledAt.IsZero() {
 		out.ScheduledAt = e.ScheduledAt.Format(time.RFC3339)
 	}
+	if e.RunUpdate != nil {
+		out.RunUpdate = runToProto(*e.RunUpdate)
+	}
 	for _, run := range e.ActiveRuns {
-		out.ActiveRuns = append(out.ActiveRuns, &worldv1.ActiveRunSummary{TeamId: run.TeamID, AgentId: run.AgentID, RunId: run.RunID, StartedAt: run.StartedAt.Format(time.RFC3339)})
+		out.ActiveRuns = append(out.ActiveRuns, runToProto(run))
 	}
 	for _, up := range e.Upcoming {
 		out.Upcoming = append(out.Upcoming, &worldv1.UpcomingHeartbeat{TeamId: up.TeamID, AgentId: up.AgentID, ScheduledAt: up.ScheduledAt.Format(time.RFC3339)})

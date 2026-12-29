@@ -1,0 +1,40 @@
+{
+  "createdAt": "2026-12-22T00:00:00Z",
+  "description": "Turn a UX redesign into one decision the operator can answer cold on a phone — today captured beside the proposal, one card (or row) per option, every picture honestly labelled. Web Studio owns the record and the ux-decision entry template; Notification Hub renders the delivered page.",
+  "entry": "SKILL.md",
+  "icon": "git-pull-request",
+  "id": "present-ux-decisions",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "Present UX Decisions",
+  "origin": {
+    "kind": "migrated",
+    "from": "research/experience-engineering"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill read",
+      "web-studio",
+      "notification-hub"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "web-studio",
+      "notification-hub"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "ux",
+    "decisions",
+    "redesign",
+    "web-studio",
+    "notification-hub"
+  ],
+  "updatedAt": "2026-12-22T00:00:00Z"
+}

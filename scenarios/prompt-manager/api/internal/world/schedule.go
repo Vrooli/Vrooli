@@ -22,6 +22,7 @@ type RunLister interface {
 type LiveSource struct {
 	Runs     RunLister
 	Schedule ScheduleLister
+	Horizon  time.Duration
 }
 
 // ActiveRuns implements SnapshotSource.
@@ -32,7 +33,7 @@ func (s LiveSource) ActiveRuns() []ActiveRun {
 	active := s.Runs.ListActive()
 	out := make([]ActiveRun, 0, len(active))
 	for _, run := range active {
-		out = append(out, ActiveRun{TeamID: run.TeamID, AgentID: run.AgentID, RunID: run.RunID, StartedAt: run.StartedAt})
+		out = append(out, registryRow(run))
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].AgentID < out[j].AgentID })
 	return out
@@ -43,13 +44,13 @@ func (s LiveSource) UpcomingHeartbeats() []Upcoming {
 	if s.Schedule == nil {
 		return nil
 	}
-	return upcomingFrom(s.Schedule.ListScheduled())
+	return upcomingFrom(s.Schedule.ListScheduled(), time.Now(), s.Horizon)
 }
 
-func upcomingFrom(runs []heartbeat.ScheduledRun) []Upcoming {
+func upcomingFrom(runs []heartbeat.ScheduledRun, now time.Time, horizon time.Duration) []Upcoming {
 	out := make([]Upcoming, 0, len(runs))
 	for _, run := range runs {
-		if run.NextRun.IsZero() {
+		if run.NextRun.IsZero() || (horizon > 0 && run.NextRun.Sub(now) > horizon) {
 			continue
 		}
 		out = append(out, Upcoming{TeamID: run.TeamID, AgentID: run.AgentID, ScheduledAt: run.NextRun})
@@ -63,6 +64,8 @@ func upcomingFrom(runs []heartbeat.ScheduledRun) []Upcoming {
 	return out
 }
 
+type scheduleKey struct{ team, agent string }
+
 // ScheduleWatcher publishes HEARTBEAT_UPCOMING when a heartbeat's next run
 // enters the horizon or changes, and HEARTBEAT_CANCELLED when a scheduled
 // heartbeat disappears. It polls the scheduler because the scheduler has no
@@ -71,39 +74,32 @@ type ScheduleWatcher struct {
 	hub      *Hub
 	schedule ScheduleLister
 	horizon  time.Duration
-	known    map[string]time.Time
+	known    map[scheduleKey]time.Time
 	now      func() time.Time
 }
 
 // NewScheduleWatcher creates a watcher announcing runs within horizon.
 func NewScheduleWatcher(hub *Hub, schedule ScheduleLister, horizon time.Duration) *ScheduleWatcher {
-	return &ScheduleWatcher{hub: hub, schedule: schedule, horizon: horizon, known: map[string]time.Time{}, now: func() time.Time { return time.Now().UTC() }}
+	return &ScheduleWatcher{hub: hub, schedule: schedule, horizon: horizon, known: map[scheduleKey]time.Time{}, now: func() time.Time { return time.Now().UTC() }}
 }
 
 // Tick compares the scheduler with what was announced and publishes the differences.
 func (w *ScheduleWatcher) Tick() {
-	current := map[string]heartbeat.ScheduledRun{}
-	for _, run := range w.schedule.ListScheduled() {
-		current[run.TeamID+"/"+run.AgentID] = run
-	}
 	now := w.now()
+	current := make(map[scheduleKey]time.Time)
+	for _, up := range upcomingFrom(w.schedule.ListScheduled(), now, w.horizon) {
+		key := scheduleKey{up.TeamID, up.AgentID}
+		current[key] = up.ScheduledAt
+		if !w.known[key].Equal(up.ScheduledAt) {
+			w.hub.Publish(Event{Kind: KindHeartbeatUpcoming, TeamID: key.team, AgentID: key.agent, At: now, ScheduledAt: up.ScheduledAt})
+		}
+	}
 	for key, previous := range w.known {
-		run, still := current[key]
-		if !still || run.NextRun.IsZero() {
-			delete(w.known, key)
-			w.hub.Publish(Event{Kind: KindHeartbeatCancelled, TeamID: teamOf(key), AgentID: agentOf(key), At: now, ScheduledAt: previous})
+		if _, still := current[key]; !still {
+			w.hub.Publish(Event{Kind: KindHeartbeatCancelled, TeamID: key.team, AgentID: key.agent, At: now, ScheduledAt: previous})
 		}
 	}
-	for key, run := range current {
-		if run.NextRun.IsZero() || run.NextRun.Sub(now) > w.horizon {
-			continue
-		}
-		if previous, seen := w.known[key]; seen && previous.Equal(run.NextRun) {
-			continue
-		}
-		w.known[key] = run.NextRun
-		w.hub.Publish(Event{Kind: KindHeartbeatUpcoming, TeamID: run.TeamID, AgentID: run.AgentID, At: now, ScheduledAt: run.NextRun})
-	}
+	w.known = current
 }
 
 // Run ticks until ctx ends.
@@ -119,22 +115,4 @@ func (w *ScheduleWatcher) Run(ctx context.Context, interval time.Duration) {
 			w.Tick()
 		}
 	}
-}
-
-func teamOf(key string) string {
-	for i := 0; i < len(key); i++ {
-		if key[i] == '/' {
-			return key[:i]
-		}
-	}
-	return key
-}
-
-func agentOf(key string) string {
-	for i := 0; i < len(key); i++ {
-		if key[i] == '/' {
-			return key[i+1:]
-		}
-	}
-	return ""
 }

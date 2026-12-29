@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { connectSlice4Request } from '@/lib/api'
+import { Code, ConnectError } from '@connectrpc/connect'
+import { connectHeartbeatRequestPath } from '@/lib/api/heartbeat'
 import {
   continueRun,
+  createMemberConversation,
   getHeartbeat,
+  getRunReport,
+  getRunEventPage,
+  verifySavedTarget,
   getRunEvents,
   getTeamRunAccounting,
   listHeartbeats,
@@ -13,12 +18,14 @@ import {
   resetHeartbeatServiceCachesForTests,
 } from './heartbeatService'
 
-vi.mock('@/lib/api', () => ({
-  API_BASE: 'http://example.test/api/v1',
+vi.mock('@/lib/api/core', () => ({ API_BASE: 'http://example.test/api/v1' }))
+vi.mock('@/lib/api/heartbeat', () => ({
   // These tests exercise the shared REST error/fetch fallback used by routes
   // outside the migrated slice. Generated-client routing has focused contract
   // tests at the adapter boundary.
-  connectSlice4Request: vi.fn().mockResolvedValue({ handled: false }),
+  connectHeartbeatRequestPath: vi.fn().mockResolvedValue({ handled: false }),
+  getRunTask: vi.fn(), previewConversation: vi.fn(), listConversationThreads: vi.fn(),
+  previewPrompt: vi.fn(), previewPromptStructured: vi.fn(), getTeamPromptMatrix: vi.fn(),
 }))
 
 vi.mock('@vrooli/api-base', () => ({
@@ -31,12 +38,12 @@ function mockFetchResponse(response: Response) {
 
 describe.each(['Connect', 'REST'] as const)('run event wire boundary over %s', (transport) => {
   afterEach(() => {
-    vi.mocked(connectSlice4Request).mockResolvedValue({ handled: false })
+    vi.mocked(connectHeartbeatRequestPath).mockResolvedValue({ handled: false })
     vi.unstubAllGlobals()
   })
 
   function respond(data: unknown) {
-    vi.mocked(connectSlice4Request).mockResolvedValue({ handled: transport === 'Connect', data })
+    vi.mocked(connectHeartbeatRequestPath).mockResolvedValue({ handled: transport === 'Connect', data })
     mockFetchResponse(new Response(JSON.stringify(data), {
       status: 200, headers: { 'content-type': 'application/json' },
     }))
@@ -47,6 +54,25 @@ describe.each(['Connect', 'REST'] as const)('run event wire boundary over %s', (
     run_id: 'bc4df2ce-f2aa-472c-acb6-af8a27410f14',
     sequence: '8', timestamp: '2026-09-12T13:15:02.364059066Z',
   }
+
+  it('requires confirmation of the exact saved membership and first request before returning events', async () => {
+    const conversation = { teamId: 'garden', agentId: 'ada', firstRequestId: 'first' }
+    const target = { team_id: 'garden', agent_id: 'ada', first_request_id: 'first' }
+    for (const verified_conversation of [undefined, { ...target, team_id: '' }, { ...target, first_request_id: 'other' }]) {
+      respond({ events: [identity], verified_conversation })
+      await expect(getRunEventPage(identity.run_id, { conversation })).rejects.toThrow(/did not confirm/)
+    }
+    respond({ events: [identity], verified_conversation: target })
+    const page = await getRunEventPage(identity.run_id, { conversation })
+    expect(page.events).toHaveLength(1)
+  })
+
+  it.each(['has_more', 'hasMore'])('keeps the owner pagination flag %s', async (field) => {
+    respond({ events: [identity], [field]: true })
+    const page = await getRunEventPage(identity.run_id)
+    expect(page.hasMore).toBe(true)
+    expect(page.events[0]?.sequence).toBe(8)
+  })
 
   it('retains the observed unspecified event and its position without inventing a payload', async () => {
     respond({ events: [identity] })
@@ -111,17 +137,17 @@ describe.each(['Connect', 'REST'] as const)('run event wire boundary over %s', (
 
 describe.each(['Connect', 'REST'] as const)('heartbeatService team logs over %s', (transport) => {
   beforeEach(() => {
-    vi.mocked(connectSlice4Request).mockResolvedValue({ handled: false })
+    vi.mocked(connectHeartbeatRequestPath).mockResolvedValue({ handled: false })
   })
 
   afterEach(() => {
-    vi.mocked(connectSlice4Request).mockResolvedValue({ handled: false })
+    vi.mocked(connectHeartbeatRequestPath).mockResolvedValue({ handled: false })
     vi.unstubAllGlobals()
   })
 
   function respond(data: unknown) {
     if (transport === 'Connect') {
-      vi.mocked(connectSlice4Request).mockResolvedValue({ handled: true, data })
+      vi.mocked(connectHeartbeatRequestPath).mockResolvedValue({ handled: true, data })
     } else {
       mockFetchResponse(new Response(JSON.stringify(data), {
         status: 200,
@@ -188,6 +214,18 @@ describe('heartbeatService api errors', () => {
     await expect(listHeartbeats('team-a')).rejects.toThrow(
       'API error: 400 Bad Request (hop: ui-proxy) - invalid depth value'
     )
+  })
+
+  it('distinguishes missing schedules from revoked membership over Connect', async () => {
+    const member = new ConnectError('Team member not found', Code.NotFound)
+    const denied = new ConnectError('Heartbeat config not found', Code.PermissionDenied)
+    vi.mocked(connectHeartbeatRequestPath)
+      .mockRejectedValueOnce(new ConnectError('Heartbeat config not found', Code.NotFound))
+      .mockRejectedValueOnce(member)
+      .mockRejectedValueOnce(denied)
+    await expect(getHeartbeat('team-a','agent-a')).resolves.toBeNull()
+    await expect(getHeartbeat('team-a','agent-a')).rejects.toBe(member)
+    await expect(getHeartbeat('team-a','agent-a')).rejects.toBe(denied)
   })
 
   it('preserves 404 detection for getHeartbeat', async () => {
@@ -275,7 +313,7 @@ describe('heartbeatService listRuns filters', () => {
 
 describe.each(['Connect', 'REST'] as const)('run accounting wire evidence over %s', (transport) => {
   afterEach(() => {
-    vi.mocked(connectSlice4Request).mockResolvedValue({ handled: false })
+    vi.mocked(connectHeartbeatRequestPath).mockResolvedValue({ handled: false })
     vi.unstubAllGlobals()
   })
 
@@ -288,7 +326,7 @@ describe.each(['Connect', 'REST'] as const)('run accounting wire evidence over %
       summary: { tokens_used: 123 },
       work_references: [{ kind: 'effort', id: 'effort-a', relationship: 'supervisor', visibility: 'WORK_REFERENCE_VISIBILITY_PUBLIC', verified: true }],
     }, { id: 'missing', task_id: 'other', status: 'RUN_STATUS_RUNNING' }], total: 2, has_more: true }
-    vi.mocked(connectSlice4Request).mockResolvedValue({ handled: transport === 'Connect', data })
+    vi.mocked(connectHeartbeatRequestPath).mockResolvedValue({ handled: transport === 'Connect', data })
     mockFetchResponse(new Response(JSON.stringify(data), { status: 200 }))
     const result = await listRuns()
     expect(result.hasMore).toBe(true)
@@ -309,7 +347,7 @@ describe.each(['Connect', 'REST'] as const)('run accounting wire evidence over %
   ])('preserves reported metric presence without claiming qualified usage ($summary)', async ({ summary, expected }) => {
     const data = { runs: [{ id: 'owner-run', task_id: 'task', status: 'RUN_STATUS_RUNNING', summary,
       requestedModel: 'requested-only', terminalClass: 'interruption', stopReason: 'usage_window' }], total: 1 }
-    vi.mocked(connectSlice4Request).mockResolvedValue({ handled: transport === 'Connect', data })
+    vi.mocked(connectHeartbeatRequestPath).mockResolvedValue({ handled: transport === 'Connect', data })
     mockFetchResponse(new Response(JSON.stringify(data), { status: 200 }))
     const [run] = (await listRuns()).runs
     expect(run).toMatchObject({ actualModel: null, requestedModel: 'requested-only', reportedSummary: expected,
@@ -319,7 +357,7 @@ describe.each(['Connect', 'REST'] as const)('run accounting wire evidence over %
   it.each([{ tokens_used: -1 }, { tokens_used: 'unknown' }, { cost_estimate: 'free' }, 'unavailable'])(
     'rejects malformed reported metrics instead of showing zero (%s)', async (summary) => {
       const data = { runs: [{ id: 'owner-run', task_id: 'task', status: 'RUN_STATUS_RUNNING', summary }], total: 1 }
-      vi.mocked(connectSlice4Request).mockResolvedValue({ handled: transport === 'Connect', data })
+      vi.mocked(connectHeartbeatRequestPath).mockResolvedValue({ handled: transport === 'Connect', data })
       mockFetchResponse(new Response(JSON.stringify(data), { status: 200 }))
       await expect(listRuns()).rejects.toThrow()
     },
@@ -328,7 +366,7 @@ describe.each(['Connect', 'REST'] as const)('run accounting wire evidence over %
 
 describe.each(['Connect', 'REST'] as const)('team accounting projection over %s', (transport) => {
   afterEach(() => {
-    vi.mocked(connectSlice4Request).mockResolvedValue({ handled: false })
+    vi.mocked(connectHeartbeatRequestPath).mockResolvedValue({ handled: false })
     vi.unstubAllGlobals()
   })
 
@@ -342,19 +380,26 @@ describe.each(['Connect', 'REST'] as const)('team accounting projection over %s'
       runs: [{ runId: 'known', agentIds: ['member'], declaredAt: '2026-09-12T10:00:00Z', availability: 'unavailable' }],
       ...overrides,
     }
-    vi.mocked(connectSlice4Request).mockResolvedValue({ handled: transport === 'Connect', data })
+    vi.mocked(connectHeartbeatRequestPath).mockResolvedValue({ handled: transport === 'Connect', data })
     mockFetchResponse(new Response(JSON.stringify(data), { status: 200 }))
   }
+
+  it.each([0, 0.00002, 4.32, null])('preserves the server estimate separately from actual charges (%s)', async estimatedCostUSD => {
+    respond({ estimatedCostUSD, knownRuns:1, observedRuns:1, observedExecutions:1, unavailableRuns:0 })
+    const result = await getTeamRunAccounting('team', 'member')
+    expect(result.estimatedCostUSD).toBe(estimatedCostUSD)
+    expect(result.usage.costUSD).toBeNull()
+  })
 
   it('retains known owner identities through an outage with usage unknown', async () => {
     respond()
     const got = await getTeamRunAccounting('team', 'member')
     expect(got).toMatchObject({ knownRuns: 1, observedRuns: 0, unavailableRuns: 1, usage: { tokens: null, costUSD: null }, coverage: { partial: true } })
     expect(got.runs[0]?.runId).toBe('known')
-    expect(connectSlice4Request).toHaveBeenCalledWith('/runs?accounting=true&team_id=team&agent_id=member', expect.anything())
+    expect(connectHeartbeatRequestPath).toHaveBeenCalledWith('/runs?accounting=true&team_id=team&agent_id=member', expect.anything())
   })
 
-  it.each([{ teamId: 'other' }, { agentId: 'other' }, { knownRuns: undefined }, { unavailableRuns: 0 }, { usage: {} }])(
+  it.each([{ windowEnd:"invalid" }, { windowStart:"2030-09-12T00:00:00Z" }, { estimatedCostUSD:-1 }, { teamId: 'other' }, { agentId: 'other' }, { knownRuns: undefined }, { unavailableRuns: 0 }, { usage: {} }])(
     'rejects wrong attribution or incomplete coverage instead of fabricating totals (%s)', async (overrides) => {
       respond(overrides)
       await expect(getTeamRunAccounting('team', 'member')).rejects.toThrow()
@@ -393,6 +438,16 @@ describe('heartbeatService conversation turns', () => {
     vi.unstubAllGlobals()
   })
 
+  it.each(['review-a', undefined, { unexpected: true }])('sends only string profile keys on start (%j)', async key => {
+    mockFetchResponse(Response.json({ run: { id: 'run-1', task_id: 'task-1', status: 'RUN_STATUS_RUNNING' } }))
+    await createMemberConversation({ agentId: 'ada', message: 'Hello', requestId: 'turn-1', reviewedProfileSnapshot: key as string })
+    const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body))
+    expect(body.conversation).toEqual({
+      agent_id: 'ada', message: 'Hello', request_id: 'turn-1',
+      ...(typeof key === 'string' && { reviewed_profile_key: key }),
+    })
+  })
+
   it('forwards the stable request id so a retried turn can be deduplicated', async () => {
     mockFetchResponse(
       new Response(JSON.stringify({ run: { id: 'run-1', task_id: 'task-1', status: 'RUN_STATUS_RUNNING' } }), {
@@ -419,5 +474,54 @@ describe('heartbeatService conversation turns', () => {
     expect(newConversationRequestId()).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
     )
+  })
+})
+
+describe('old chat destination checks', () => {
+  const target = { agentId: 'member', teamId: 'team', firstRequestId: 'first' }
+  const receipt = { agent_id: 'member', team_id: 'team', first_request_id: 'first' }
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it.each([
+    { run_id: 'other', verified_conversation: receipt },
+    { run_id: 'run', verified_conversation: { ...receipt, team_id: 'other' } },
+    { run_id: 'run', events: [] },
+  ])('rejects an incomplete or mismatched receipt %j', async body => {
+    mockFetchResponse(Response.json(body))
+    await expect(verifySavedTarget('run', target, new AbortController().signal)).rejects.toThrow()
+  })
+})
+
+describe('run report projection', () => {
+  afterEach(() => { vi.mocked(connectHeartbeatRequestPath).mockResolvedValue({handled:false}) })
+
+  it('shows only the owner-selected output and preserves protobuf counts and paths', async () => {
+    vi.mocked(connectHeartbeatRequestPath).mockResolvedValueOnce({handled:true,data:{run:{
+      id:'a', task_id:'t', status:'RUN_STATUS_COMPLETE',
+      result:{selection:{status:'FINAL_OUTPUT_SELECTION_STATUS_SELECTED',selected_candidate_id:'r'},final_output:'Ready',
+        candidates:[{content:'other output'}]},
+      summary:{tokens_used:'2000',cost_estimate:0,files_modified:['a.txt'],description:'old'},
+    }}})
+    const report = await getRunReport('a')
+    expect(report.output).toEqual({text:'Ready', candidate:'r'})
+    expect(report.files).toEqual([{label:'Modified',paths:['a.txt']}])
+    expect(report.run.reportedSummary).toEqual({tokensUsed:2000,costEstimate:0})
+    expect(JSON.stringify(report)).not.toContain('other output')
+  })
+
+  it.each(['ambiguous','unavailable','future'])('withholds unselected text for %s',async status => {
+    vi.mocked(connectHeartbeatRequestPath).mockResolvedValueOnce({handled:true,data:{run:{
+      id:'a', status:'incomplete', result:{selection:{status},final_output:'wrong'},summary:{description:'wrong'},
+    }}})
+    const report = await getRunReport('a')
+    expect(report.output).toBeNull()
+    expect(report.ambiguous).toBe(status === 'ambiguous')
+    expect(report.run.status).toBe('incomplete')
+    expect(JSON.stringify(report)).not.toContain('wrong')
+  })
+
+  it('rejects a different run before displaying any result', async () => {
+    vi.mocked(connectHeartbeatRequestPath).mockResolvedValueOnce({handled:true,data:{run:{id:'other',status:'complete'}}})
+    await expect(getRunReport('a')).rejects.toThrow('Unexpected run identity')
   })
 })

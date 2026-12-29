@@ -16,6 +16,15 @@ function fakeApi(setConfig: WorldApi['setConfig']): WorldApi {
   } as unknown as WorldApi
 }
 
+describe('world home', () => {
+  it('opens fresh worlds on the islands and respects a saved 3D choice', () => {
+    const wire = { ...DEFAULT_PREFERENCES, twoDMode: false }
+    expect(DEFAULT_PREFERENCES.twoDMode).toBe(true)
+    expect(preferencesFromWire({ ...wire, updatedAt: '' }).twoDMode).toBe(true)
+    expect(preferencesFromWire({ ...wire, updatedAt: '2026-12-14T12:00:00Z' }).twoDMode).toBe(false)
+  })
+})
+
 describe('camera preference compatibility', () => {
   it('preserves explicit ambient off and defaults absent preferences to enabled', () => {
     const { ambientLife: _ambientLife, ...legacy } = DEFAULT_PREFERENCES

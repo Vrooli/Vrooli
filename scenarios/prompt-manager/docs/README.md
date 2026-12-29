@@ -32,10 +32,8 @@ The prompt-manager is built on three coordination domains and one execution doma
 | Concept | Document | Description |
 |---------|----------|-------------|
 | **Relationship Graph** | [GRAPH.md](concepts/GRAPH.md) | Dependency graph mapping connections between teams, agents, skills, and CLIs |
-| **World** | [WORLD-ARCHITECTURE.md](concepts/WORLD-ARCHITECTURE.md) | The /world diorama: layers, control surface, rendering, smoke tool |
-| **World simulation** | [WORLD-SIM.md](concepts/WORLD-SIM.md) | Place-is-state layout, the actor state machine, idle layer, determinism |
-| **World HUD** | [WORLD-HUD.md](concepts/WORLD-HUD.md) | What each signal means, every action, keyboard map, 2D mode |
-| **World assets** | [WORLD-ASSETS.md](guides/WORLD-ASSETS.md) | CC0 prop pipeline and how to add a prop |
+| **World** | [WORLD-ARCHITECTURE.md](concepts/WORLD-ARCHITECTURE.md) | The /world connected archipelago: modules, islands, customization, verification |
+| **World HUD** | [WORLD-HUD.md](concepts/WORLD-HUD.md) | Roster, camera, minimap, walk mode, living world creatures, ask dialogs, customization and calm controls |
 | **Store Migration** | [STORE-MIGRATION.md](concepts/STORE-MIGRATION.md) | Migration from legacy storage to per-entity files |
 
 ## Reference
@@ -82,8 +80,8 @@ Development documentation for contributors:
 │   └──────────────────────────────────────────┘                          │
 │                                                                          │
 │   ┌──────────────────────────────────────────┐                          │
-│   │              3D WORLD UI                  │                          │
-│   │   React Three Fiber visualization        │                          │
+│   │            AGENT WORLDS UI                │                          │
+│   │   connected islands + shared work shell   │                          │
 │   └──────────────────────────────────────────┘                          │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
@@ -95,7 +93,7 @@ Development documentation for contributors:
 - **Team role grants** - Automatic skill assignment based on team membership
 - **Effective skills computation** - Unified skill set from all sources
 - **Relationship graph** - Visualize dependencies, detect orphans and cycles
-- **3D visualization** - Monitor and coordinate agent swarms
+- **Agent Worlds** - Connected islands with roster, chat, tasks, activity, customization and support UX
 - **File-based storage** - Human-readable, version-control friendly
 - **Proposed Actions layer** - Typed wrappers over Vrooli-controlled CLI operations
 

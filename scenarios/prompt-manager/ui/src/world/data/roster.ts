@@ -2,19 +2,21 @@
  * The team graph as the sim wants it: teams with member ids and agents with
  * colours and skill counts. Sourced from the existing team and agent hooks.
  */
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
+import { useWorldGraph } from './useWorldGraph'
 import { useMemo } from 'react'
 import { useAgentData } from '@/hooks/useAgentData'
-import { useTeamData } from '@/hooks/useTeamData'
-import { api } from '@/lib/api'
+import { useLocalProfile } from '@/components/account/localProfile'
+import { listWorldTeams } from '@/lib/api/teams'
 import type { Agent, GraphResponse } from '@/lib/schemas'
-import type { AgentInput, TeamInput } from '../sim'
+import type { AgentInput, TeamInput } from './types'
 import { contractorMembersFromObservations, useEffortObservations } from '@/services/effortService'
 
 export interface WorldRoster {
   teams: TeamInput[]
   agents: AgentInput[]
   ready: boolean
+  chatReady: boolean
 }
 
 /** Skills per agent from the graph: edges from an agent node to skill nodes. */
@@ -39,26 +41,39 @@ export function agentToInput(agent: Agent, skillCount = 0): AgentInput {
   }
 }
 
-export function useWorldRoster(): WorldRoster {
-  const { teams, isLoading: teamsLoading } = useTeamData()
-  const { agents, isLoading: agentsLoading } = useAgentData()
-  const details = useQueries({
-    queries: teams.map((team) => ({
-      queryKey: ['team', team.id],
-      queryFn: () => api.getTeam(team.id),
-      staleTime: 60_000,
-    })),
+const empty: Awaited<ReturnType<typeof listWorldTeams>> = { teams: [], rosters: {} }
+
+export function completeRoster(count: number, ids?: string[]) {
+  return !!ids && ids.length === count && new Set(ids).size === count && ids.every(id => id.trim() !== '')
+}
+
+export function useWorldRoster(options: { includeGraph?: boolean; includeEffort?: boolean } = {}): WorldRoster {
+  const includeGraph = options.includeGraph ?? true
+  const includeEffort = options.includeEffort ?? true
+  const { profile, error } = useLocalProfile()
+  const { data = empty, isPending: teamsLoading, isError: teamsError } = useQuery({
+    queryKey: ['teams', { roster: true, scope: profile?.scope }],
+    queryFn: () => listWorldTeams(),
+    staleTime: 60_000,
+    enabled: Boolean(profile || error),
+    gcTime: 10 * 60_000,
+    retry: false,
   })
-  const graph = useQuery({ queryKey: ['graph'], queryFn: () => api.getGraph(), staleTime: 60_000 })
-  const effortRefs = useMemo(() => teams.flatMap((team) => team.effortRefs ?? []), [teams])
+  const { teams, rosters } = data
+  const { agents, isLoading: agentsLoading, isError: agentsError } = useAgentData()
+  // The full graph is 800 KB+ and is only needed for the world and profile
+  // skill counts. Directory, chats, tasks and activity never fetch it.
+  const graph = useWorldGraph(includeGraph)
+  const effortRefs = useMemo(() => includeEffort ? teams.flatMap((team) => team.effortRefs ?? []) : [], [teams, includeEffort])
   const effort = useEffortObservations('', effortRefs)
-  const membersReady = details.every((q) => q.data !== undefined || q.isError)
+  const chatReady = !teamsLoading && !agentsLoading && !teamsError && !agentsError &&
+    teams.every(team => completeRoster(team.memberCount, rosters[team.id]?.agentIds))
   return useMemo(() => {
-    const counts = skillCounts(graph.data)
-    const teamInputs: TeamInput[] = teams.map((team, i) => ({
+    const counts = includeGraph ? skillCounts(graph.data) : {}
+    const teamInputs: TeamInput[] = teams.map((team) => ({
       id: team.id,
       name: team.displayName,
-      memberIds: (details[i]?.data?.members ?? []).map((m) => m.agentId),
+      memberIds: rosters[team.id]?.agentIds ?? [],
       managedTeamIds: team.managedTeamIds ?? [],
     }))
     const contractors = contractorMembersFromObservations(effort.data ?? { boards: [], unavailable: [] }, effortRefs)
@@ -78,8 +93,8 @@ export function useWorldRoster(): WorldRoster {
         ...agents.map((agent) => agentToInput(agent, counts[agent.id] ?? counts[`agent:${agent.id}`] ?? 0)),
         ...contractors.map((contractor) => ({ id: contractor.id, name: contractor.displayName, memberType: 'contractor' as const })),
       ],
-      ready: !teamsLoading && !agentsLoading && membersReady && (!effortRefs.length || effort.isFetched),
+      chatReady,
+      ready: !teamsLoading && !agentsLoading && (!effortRefs.length || effort.isFetched),
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teams, agents, teamsLoading, agentsLoading, membersReady, graph.data, effort.data, effort.isFetched, effortRefs.join('|'), details.map((d) => d.dataUpdatedAt).join(',')])
+  }, [teams, agents, chatReady, teamsLoading, agentsLoading, rosters, includeGraph, graph.data, effort.data, effort.isFetched, effortRefs])
 }

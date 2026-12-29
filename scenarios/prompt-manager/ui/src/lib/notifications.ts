@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { useToastActions, type ToastInput } from '@vrooli/react-component-library/ToastManager/1'
+import { useToastActions, type ToastInput } from '@/components/shared/ToastManager'
 
 type Notification = Omit<ToastInput, 'message' | 'tone'> & {
   description?: string

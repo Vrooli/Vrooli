@@ -40,7 +40,7 @@ vi.mock('@dnd-kit/sortable', () => ({
   SortableContext: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   verticalListSortingStrategy: {},
   useSortable: () => ({
-    attributes: {},
+    attributes: { tabIndex: 0 },
     listeners: {},
     setNodeRef: () => {},
     transform: null,
@@ -125,6 +125,11 @@ describe('TaskKanbanBoard', () => {
 
   afterEach(() => {
     consoleErrorSpy.mockRestore()
+  })
+
+  it('focuses the linked task after the board loads', async () => {
+    render(<TaskKanbanBoard {...defaultProps} />, { route: '/teams/team-1?tab=activity&subTab=tasks&task=task-1' })
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-task-id', 'task-1'))
   })
 
   it('renders 4 column headers', async () => {

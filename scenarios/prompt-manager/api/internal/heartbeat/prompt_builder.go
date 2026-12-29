@@ -36,22 +36,30 @@ func NewPromptBuilder(teamStore *store.FileTeamStore, agentStore *store.FileAgen
 	}
 }
 
+// A member reference is also used for leader bootstrapping and graph scans.
+// A direct conversation has no standing assignment, even when its agent does.
+type promptMode uint8
+
+const (
+	promptHeartbeat promptMode = iota
+	promptMemberReference
+	promptConversation
+)
+
 // Build constructs the full runtime heartbeat prompt, including HEARTBEAT.md
 // when team context is provided.
 func (b *PromptBuilder) Build(ctx context.Context, req PromptBuildRequest) (string, error) {
-	return b.buildSections(ctx, req, true)
+	return b.buildSections(ctx, req, promptHeartbeat)
 }
 
 // BuildContext constructs a prompt with all context sections but omits HEARTBEAT.md.
 // Used by the member-context endpoint and single-process leader bootstrapping.
 func (b *PromptBuilder) BuildContext(ctx context.Context, req PromptBuildRequest) (string, error) {
-	return b.buildSections(ctx, req, false)
+	return b.buildSections(ctx, req, promptMemberReference)
 }
 
-// buildSections is the shared implementation. When includeHeartbeat is false,
-// the HEARTBEAT.md section is omitted.
-func (b *PromptBuilder) buildSections(ctx context.Context, req PromptBuildRequest, includeHeartbeat bool) (string, error) {
-	sections, err := b.buildSectionList(ctx, req, includeHeartbeat)
+func (b *PromptBuilder) buildSections(ctx context.Context, req PromptBuildRequest, mode promptMode) (string, error) {
+	sections, err := b.buildSectionList(ctx, req, mode)
 	if err != nil {
 		return "", err
 	}
@@ -89,7 +97,7 @@ func (b *PromptBuilder) buildSections(ctx context.Context, req PromptBuildReques
 
 // buildSectionList returns the structured list of prompt sections.
 // This is the shared core used by both the flat-string and structured endpoints.
-func (b *PromptBuilder) buildSectionList(ctx context.Context, req PromptBuildRequest, includeHeartbeat bool) ([]PromptSection, error) {
+func (b *PromptBuilder) buildSectionList(ctx context.Context, req PromptBuildRequest, mode promptMode) ([]PromptSection, error) {
 	agentID := strings.TrimSpace(req.AgentID)
 	if agentID == "" {
 		return nil, fmt.Errorf("agentId is required")
@@ -153,7 +161,7 @@ func (b *PromptBuilder) buildSectionList(ctx context.Context, req PromptBuildReq
 		}
 
 		var heartbeatInstructions string
-		if includeHeartbeat {
+		if mode == promptHeartbeat {
 			if instructions, err := b.teamStore.GetHeartbeatInstructions(ctx, teamID, agentID); err == nil {
 				heartbeatInstructions = instructions
 			}
@@ -162,9 +170,9 @@ func (b *PromptBuilder) buildSectionList(ctx context.Context, req PromptBuildReq
 		// Emit in volatility order. The stable team band must stay ahead of all
 		// member and live-run material; otherwise one member's task or one live
 		// ledger entry destroys the cache prefix for everyone behind it.
-		sections = append(sections, newPromptSection(promptSectionKindSharedDoctrine, "", buildSharedDoctrineSection(includeHeartbeat, team)))
+		sections = append(sections, newPromptSection(promptSectionKindSharedDoctrine, "", buildSharedDoctrineSection(mode, team)))
 
-		teamPolicy, err := b.buildOperatingPolicyTeamSection(team, teamCharter)
+		teamPolicy, err := b.buildOperatingPolicyTeamSection(team, teamCharter, mode)
 		if err != nil {
 			return nil, err
 		}
@@ -199,8 +207,10 @@ func (b *PromptBuilder) buildSectionList(ctx context.Context, req PromptBuildReq
 			sections = append(sections, newPromptSection(promptSectionKindTopicContract, fmt.Sprintf("teams/%s/members/%s/topics.json", teamID, agentID), section))
 		}
 
-		if section := b.buildInboxFlowSection(teamID, agentID); section != "" {
-			sections = append(sections, newPromptSection(promptSectionKindInboxFlow, fmt.Sprintf("teams/%s/members/%s/topics.json", teamID, agentID), section))
+		if mode != promptConversation {
+			if section := b.buildInboxFlowSection(teamID, agentID); section != "" {
+				sections = append(sections, newPromptSection(promptSectionKindInboxFlow, fmt.Sprintf("teams/%s/members/%s/topics.json", teamID, agentID), section))
+			}
 		}
 
 		responsibilities, err := b.teamStore.GetResponsibilities(ctx, teamID, agentID)
@@ -210,25 +220,27 @@ func (b *PromptBuilder) buildSectionList(ctx context.Context, req PromptBuildReq
 
 		sections = append(sections, agentSections...)
 
-		// Source Ledger wake and contract findings form the volatile band. They
-		// must remain below every stable member section.
-		ledgerHealthy := b.teamStore.HasSourceLedger()
-		if section, err := b.buildTeamContextWakeSection(ctx, teamID); err != nil {
-			sections = append(sections, newPromptSection(promptSectionKindContinuityFallback, "source-ledger:team:"+teamID, renderContinuityFallbackSection(teamID, err)))
-		} else if section != "" {
-			sections = append(sections, newPromptSection(promptSectionKindTeamWake, "source-ledger:team:"+teamID, section))
-		}
-		if !ledgerHealthy {
-			sections = append(sections, newPromptSection(promptSectionKindContinuityFallback, "source-ledger:team:"+teamID, renderContinuityFallbackSection(teamID, nil)))
+		// Ambient history and its outage procedure belong to team work.
+		// A chat can retrieve relevant evidence via the storage map.
+		if mode != promptConversation {
+			ledgerHealthy := b.teamStore.HasSourceLedger()
+			if section, err := b.buildTeamContextWakeSection(ctx, teamID); err != nil {
+				sections = append(sections, newPromptSection(promptSectionKindContinuityFallback, "source-ledger:team:"+teamID, renderContinuityFallbackSection(teamID, err)))
+			} else if section != "" {
+				sections = append(sections, newPromptSection(promptSectionKindTeamWake, "source-ledger:team:"+teamID, section))
+			}
+			if !ledgerHealthy {
+				sections = append(sections, newPromptSection(promptSectionKindContinuityFallback, "source-ledger:team:"+teamID, renderContinuityFallbackSection(teamID, nil)))
+			}
+
+			// Findings are run-volatile and belong after the declarations they
+			// describe, not between stable team and member bands.
+			if section := b.buildContractFindingsSection(ctx, teamID, agentID); section != "" {
+				sections = append(sections, newPromptSection(promptSectionKindContractFindings, fmt.Sprintf("teams/%s/members/%s/topics.json", teamID, agentID), section))
+			}
 		}
 
-		// Findings are run-volatile and belong after the declarations they
-		// describe, not between stable team and member bands.
-		if section := b.buildContractFindingsSection(ctx, teamID, agentID); section != "" {
-			sections = append(sections, newPromptSection(promptSectionKindContractFindings, fmt.Sprintf("teams/%s/members/%s/topics.json", teamID, agentID), section))
-		}
-
-		if includeHeartbeat {
+		if mode == promptHeartbeat {
 			if heartbeatInstructions != "" {
 				sections = append(sections, newPromptSection(promptSectionKindHeartbeatTask, fmt.Sprintf("teams/%s/members/%s/HEARTBEAT.md", teamID, agentID), promptHeading(promptSectionKindHeartbeatTask)+"\n\n"+shiftMarkdownHeadings(heartbeatInstructions, 2)))
 			} else {
@@ -309,7 +321,7 @@ func renderContinuityFallbackSection(teamID string, err error) string {
 
 // BuildStructured returns the prompt as a list of structured sections.
 func (b *PromptBuilder) BuildStructured(ctx context.Context, req PromptBuildRequest) ([]PromptSection, error) {
-	return b.buildSectionList(ctx, req, true)
+	return b.buildSectionList(ctx, req, promptHeartbeat)
 }
 
 func (b *PromptBuilder) buildTopicContractSection(teamID, agentID string) string {
@@ -336,9 +348,14 @@ const sharedDoctrineTargetModel = "## The target model\n\n" +
 	"**A deviation from this model is error, and reporting one is inside your lane.** If your team declares no instrument, or you were told to call more than one domain scenario to learn your own team's state, or a document asks you to hand-maintain records that carry a status and a lifecycle, or a rule says something *must* happen with nothing able to refuse when it does not, or a skill is long because the scenario behind it is thin — file it with `prompt-manager skill read report-friction`. One typed observation, no decision requested.\n\n" +
 	"If your team's instrument is unavailable, say so in your continuity record and fall back to the manual path. Never silently skip the board.\n\n"
 
-func buildSharedDoctrineSection(includeHeartbeat bool, team *store.Team) string {
+func buildSharedDoctrineSection(mode promptMode, team *store.Team) string {
 	var section strings.Builder
 	section.WriteString(promptHeading(promptSectionKindSharedDoctrine) + "\n\n")
+	if mode == promptConversation {
+		section.WriteString("The operator’s message defines this task. Use your role and team charter as context. Do not create or import another team. Starting a chat grants no authority to trigger teammates, resume paused work or start a commission.\n\n")
+		section.WriteString("Keep the team, member, topic and storage restrictions. Check the current owner’s records before relying on prior decisions. If a source is unavailable, say what you could still verify.")
+		return section.String()
+	}
 	if team != nil && team.Purpose == teamconfig.PurposeDelivery && team.Lifetime == teamconfig.LifetimeFinite {
 		section.WriteString(buildFiniteDeliveryGuidance(team))
 	} else {
@@ -370,7 +387,7 @@ func buildSharedDoctrineSection(includeHeartbeat bool, team *store.Team) string 
 	}
 	writeRank("Operator instruction given during this run")
 	writeRank("Your contract — `" + promptElement(promptSectionKindOperatingPolicy) + "`, `" + promptElement(promptSectionKindMemberPolicy) + "`, and `" + promptElement(promptSectionKindTopicContract) + "`. Write surfaces and safety-critical rules bind the task; the task cannot widen them.")
-	if includeHeartbeat {
+	if mode == promptHeartbeat {
 		writeRank("`" + promptElement(promptSectionKindHeartbeatTask) + "` — the job for this run")
 	}
 	writeRank("`" + promptElement(promptSectionKindResponsibilities) + "` and `" + promptElement(promptSectionKindAgentFile) + "` — standing guidance that a task may override")
@@ -527,7 +544,7 @@ func orderAgentMarkdownFiles(files []store.AgentFileEntry, fileOrder []string) [
 	return append(ordered, remaining...)
 }
 
-func (b *PromptBuilder) buildOperatingPolicyTeamSection(team *store.Team, teamCharter string) (string, error) {
+func (b *PromptBuilder) buildOperatingPolicyTeamSection(team *store.Team, teamCharter string, mode promptMode) (string, error) {
 	if team == nil {
 		return "", nil
 	}
@@ -540,6 +557,13 @@ func (b *PromptBuilder) buildOperatingPolicyTeamSection(team *store.Team, teamCh
 		section.WriteString(fmt.Sprintf("Source: `teams/%s/shared/TEAM.md`\n\n", team.ID))
 		section.WriteString(shiftMarkdownHeadings(strings.TrimSpace(teamCharter), 3))
 		section.WriteString("\n\n")
+	}
+	if mode == promptConversation {
+		fmt.Fprintf(&section, "Team `%s` · enabled=%t · archived=%t", team.ID, team.Enabled, team.Archived)
+		if strings.TrimSpace(teamCharter) == "" && strings.TrimSpace(team.Mission) != "" {
+			fmt.Fprintf(&section, "\n\nTeam mission: %s", strings.TrimSpace(team.Mission))
+		}
+		return section.String(), nil
 	}
 	section.WriteString("## Runtime\n\n")
 	section.WriteString(fmt.Sprintf("- Runtime mode: `%s`\n", team.Runtime.Mode))

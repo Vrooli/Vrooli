@@ -64,3 +64,26 @@ func TestLiveSourceSortsSnapshotLists(t *testing.T) {
 		t.Fatal("nil run lister yields nil")
 	}
 }
+
+func TestRescheduleOutsideSnapshotHorizonCancelsOnlyThatMember(t *testing.T) {
+	now := time.Now()
+	schedule := &fakeSchedule{runs: []heartbeat.ScheduledRun{
+		{TeamID: "team/one", AgentID: "a", NextRun: now.Add(time.Minute)},
+		{TeamID: "team/one", AgentID: "b", NextRun: now.Add(time.Hour)},
+	}}
+	source := LiveSource{Schedule: schedule, Horizon: time.Hour}
+	hub := NewHub(16, 16, source)
+	watcher := NewScheduleWatcher(hub, schedule, source.Horizon)
+	watcher.now = func() time.Time { return now }
+	watcher.Tick()
+	schedule.runs[0].NextRun = now.Add(2 * time.Hour)
+	watcher.Tick()
+	watcher.Tick()
+	events, _ := hub.Subscribe(context.Background(), 0)
+	if len(events) != 3 || events[2].Kind != KindHeartbeatCancelled || events[2].TeamID != "team/one" || events[2].AgentID != "a" {
+		t.Fatalf("events: %+v", events)
+	}
+	if up := source.UpcomingHeartbeats(); len(up) != 1 || up[0].AgentID != "b" {
+		t.Fatalf("snapshot: %+v", up)
+	}
+}

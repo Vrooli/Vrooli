@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/gorilla/mux"
 	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
@@ -353,15 +354,16 @@ func TestCancelTask_Success(t *testing.T) {
 func TestCreateRun_Success(t *testing.T) {
 	client := newConnectTestClient(t, agentManagerConnectFixture{
 		createRun: func(_ context.Context, req *connect.Request[apipb.CreateRunRequest]) (*connect.Response[apipb.CreateRunResponse], error) {
-			if req.Msg.GetTaskId() != "task-1" || req.Msg.GetProfileRef().GetProfileKey() != "my-profile" {
+			if req.Msg.GetTaskId() != "task-1" || req.Msg.GetProfileRef().GetProfileKey() != "my-profile" || req.Msg.GetExpectedProfileRevision() != "rev-1" {
 				t.Errorf("run request = %+v", req.Msg)
 			}
 			return connect.NewResponse(&apipb.CreateRunResponse{Run: &domainpb.Run{Id: "run-xyz", TaskId: req.Msg.GetTaskId(), Status: domainpb.RunStatus_RUN_STATUS_RUNNING}}), nil
 		},
 	})
 	run, err := client.CreateRun(withCreateRunCaller(context.Background(), "Bearer fixture-owner", ""), &CreateRunRequest{
-		TaskID:     "task-1",
-		ProfileRef: &ProfileRef{ProfileKey: "my-profile"},
+		TaskID:                  "task-1",
+		ProfileRef:              &ProfileRef{ProfileKey: "my-profile"},
+		ExpectedProfileRevision: "rev-1",
 	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -472,12 +474,19 @@ func TestGetRun_Success(t *testing.T) {
 			if req.Msg.GetRunId() != "run-1" {
 				t.Errorf("run id = %q", req.Msg.GetRunId())
 			}
-			return connect.NewResponse(&apipb.GetRunResponse{Run: &domainpb.Run{Id: "run-1", Status: domainpb.RunStatus_RUN_STATUS_COMPLETE}}), nil
+			return connect.NewResponse(&apipb.GetRunResponse{Run: &domainpb.Run{Id: "run-1", Status: domainpb.RunStatus_RUN_STATUS_COMPLETE,
+				Result: &domainpb.RunResult{FinalOutput: "owner output", Selection: &domainpb.FinalOutputSelection{
+					Status: domainpb.FinalOutputSelectionStatus_FINAL_OUTPUT_SELECTION_STATUS_SELECTED,
+				}},
+			}}), nil
 		},
 	})
 	run, err := client.GetRun(context.Background(), "run-1")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if run.Result == nil || run.Result.Selection.Status != "selected" || run.Result.FinalOutput != "owner output" {
+		t.Fatalf("lost selected owner output: %+v", run.Result)
 	}
 	if run.Status != "RUN_STATUS_COMPLETE" {
 		t.Errorf("expected status RUN_STATUS_COMPLETE, got %s", run.Status)
@@ -941,6 +950,71 @@ func TestResolveProfileExactReadContract(t *testing.T) {
 			}
 			if tc.name == "owner profile preserves budget and controls" && (profile.MaxWeightedTokens != 10000 || profile.MaxTurns != 50 || profile.Timeout.AsDuration() != 600*time.Second || profile.OwnerScenario != "prompt-manager" || profile.SourceHash != "original" || profile.SandboxConfig == nil || profile.SandboxConfig.Mode != domainpb.SandboxMode_SANDBOX_MODE_PROTECTED) {
 				t.Fatalf("owner controls lost: %v", profile)
+			}
+		})
+	}
+}
+
+func TestContinueRunOwnerConfirmation(t *testing.T) {
+	const id = "0f8fad5b-d9cb-469f-a165-70867728950e"
+	for _, tc := range []struct {
+		name       string
+		success    bool
+		returnedID string
+		accepted   bool
+	}{
+		{"same run", true, id, true}, {"different run", true, "different", false}, {"missing run", true, "", false}, {"refused", false, id, false}, {"lost response", false, "offline", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			c := newConnectTestClient(t, agentManagerConnectFixture{continueRun: func(_ context.Context, r *connect.Request[domainpb.ContinueRunRequest]) (*connect.Response[domainpb.ContinueRunResponse], error) {
+				calls++
+				if r.Msg.RunId != id || r.Msg.Message != "second" || r.Msg.IdempotencyKey != "turn-key" || r.Header().Get("Authorization") != "Bearer fixture" {
+					t.Error("lost continuation identity, message or caller")
+				}
+				if tc.returnedID == "offline" {
+					return nil, connect.NewError(connect.CodeUnavailable, errors.New("offline"))
+				}
+				response := &domainpb.ContinueRunResponse{Success: tc.success}
+				if tc.returnedID != "" {
+					response.Run = &domainpb.Run{Id: tc.returnedID}
+				}
+				return connect.NewResponse(response), nil
+			}})
+			run, err := c.ContinueRun(withCreateRunCaller(context.Background(), "Bearer fixture", ""), id, "second", "turn-key")
+			if calls != 1 || (err == nil) != tc.accepted || (run != nil) != tc.accepted || (run != nil && run.ID != id) {
+				t.Fatalf("calls=%d run=%v err=%v", calls, run, err)
+			}
+		})
+	}
+}
+
+func TestContinueRunForwardsOnlyOfferedProof(t *testing.T) {
+	const id = "0f8fad5b-d9cb-469f-a165-70867728950e"
+	for _, channel := range []string{"Authorization", "X-Agent-Identity-Token"} {
+		t.Run(channel, func(t *testing.T) {
+			calls := 0
+			c := newConnectTestClient(t, agentManagerConnectFixture{continueRun: func(_ context.Context, r *connect.Request[domainpb.ContinueRunRequest]) (*connect.Response[domainpb.ContinueRunResponse], error) {
+				calls++
+				if r.Header().Get(channel) != "Bearer fixture" || len(r.Header().Values("Authorization"))+len(r.Header().Values("X-Agent-Identity-Token")) != 1 {
+					t.Error("caller proof changed channels")
+				}
+				return connect.NewResponse(&domainpb.ContinueRunResponse{Success: true, Run: &domainpb.Run{Id: id}}), nil
+			}})
+			h := &Handlers{agentClient: c}
+			for count, want := range []int{http.StatusOK, http.StatusUnauthorized} {
+				req := httptest.NewRequest(http.MethodPost, "/runs/"+id+"/continue", strings.NewReader(`{"message":"second","request_id":"7acf8d90-023b-4b1f-b39d-4c4b27756b7d"}`))
+				for i := 0; i <= count; i++ {
+					req.Header.Add(channel, "Bearer fixture")
+				}
+				w := httptest.NewRecorder()
+				h.ContinueRun(w, mux.SetURLVars(req, map[string]string{"runId": id}))
+				if w.Code != want {
+					t.Fatalf("expected %d, got %d", want, w.Code)
+				}
+			}
+			if calls != 1 {
+				t.Fatalf("expected one continuation, got %d", calls)
 			}
 		})
 	}

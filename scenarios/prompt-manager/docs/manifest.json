@@ -161,7 +161,7 @@
         {
           "path": "concepts/WORLD-ARCHITECTURE.md",
           "title": "World Architecture",
-          "description": "The /world diorama: six-layer module, control surface, rendering stack, diagnostics and smoke tool",
+          "description": "The /world connected archipelago: modules, islands, customization, verification",
           "audience": [
             "developers"
           ],
@@ -173,23 +173,9 @@
           "completion": "optional"
         },
         {
-          "path": "concepts/WORLD-SIM.md",
-          "title": "World Simulation",
-          "description": "Place-is-state layout rules, the actor state machine, idle layer, motion and determinism guarantees",
-          "audience": [
-            "developers"
-          ],
-          "docType": "world-sim-concept",
-          "maturity": "active",
-          "requiredBy": [
-            "oriented"
-          ],
-          "completion": "optional"
-        },
-        {
           "path": "concepts/WORLD-HUD.md",
           "title": "World HUD",
-          "description": "What each swarm signal means in the world, every HUD action, the keyboard map and 2D mode",
+          "description": "Roster, camera, minimap, walk mode, living world creatures, ask dialogs, customization and calm controls",
           "audience": [
             "users",
             "developers"
@@ -402,22 +388,7 @@
       "id": "guides",
       "title": "Guides",
       "icon": "compass",
-      "documents": [
-        {
-          "path": "guides/WORLD-ASSETS.md",
-          "title": "World Assets",
-          "description": "The CC0 prop pipeline: sources, gltf-transform bake, the registry, and how to add a prop",
-          "audience": [
-            "developers"
-          ],
-          "docType": "world-assets-guide",
-          "maturity": "active",
-          "requiredBy": [
-            "oriented"
-          ],
-          "completion": "optional"
-        }
-      ]
+      "documents": []
     },
     {
       "id": "perf",
@@ -534,7 +505,7 @@
       "documents": [
         {
           "path": "spaces/guide-space.md",
-          "title": "Guide Space — SWE Task & Skill Coverage",
+          "title": "Guide Space \u2014 SWE Task & Skill Coverage",
           "description": "The Guide projection's denominator: the SWE task space an agent must handle, mapped to guiding skills and empirical-gate status. Live skill health comes from prompt-manager graph health.",
           "docType": "coverage-space",
           "maturity": "active",

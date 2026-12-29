@@ -1,0 +1,34 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Produce a 3D product/device hero film with a withheld tease, clear reveal, macro mechanism moments, coherent material/light and clean sound design.",
+  "entry": "SKILL.md",
+  "icon": "box",
+  "id": "video-format-product-3d-render",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-format-product-3d-render",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill read",
+      "python3 tools/media-production/video_registry.py"
+    ],
+    "scenarios": [
+      "prompt-manager"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "format",
+    "product-launch"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

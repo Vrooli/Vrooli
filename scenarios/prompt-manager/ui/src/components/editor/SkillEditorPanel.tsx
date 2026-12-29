@@ -3,7 +3,7 @@
  *
  * Brings together:
  * - SkillContentEditor (full width)
- * - WorldCanvas (when no skill selected)
+ * - Skill library and graph
  *
  * Header contains:
  * - Icon selector
@@ -42,9 +42,6 @@ import { selectors } from '@/constants/selectors'
 
 const SkillContentEditor = lazy(() =>
   import('./SkillContentEditor').then(({ SkillContentEditor: Component }) => ({ default: Component })),
-)
-const WorldView = lazy(() =>
-  import('@/world').then(({ WorldView: Component }) => ({ default: Component })),
 )
 const GraphView = lazy(() =>
   import('@/components/graph/GraphView').then(({ GraphView: Component }) => ({ default: Component })),
@@ -187,7 +184,7 @@ export function SkillEditorPanel({
 
   const graphViewActive = homeView === 'graph'
 
-  // Show 3D world or graph view when no skill selected
+  // Library and graph routes share the editor sidebar
   if (!currentSkill) {
     return (
       <div className={cn('relative h-full', className)}>
@@ -221,15 +218,12 @@ export function SkillEditorPanel({
             </div>
           </PanelErrorBoundary>
         ) : (
-          <PanelErrorBoundary panelName="3D World" className="h-full">
-            <WorldView
-              onOpenMobileSidebar={onOpenMobileSidebar}
-              pendingWorkCount={pendingWorkCount}
-              runningAgentCount={runningAgentCount}
-              homeView={homeView}
-              onHomeViewChange={onHomeViewChange}
-            />
-          </PanelErrorBoundary>
+          <section className="grid h-full place-content-center justify-items-center gap-4 p-6 text-center">
+            <h1 className="text-2xl font-bold">Library</h1>
+            <p>Select a skill, agent or team to view and edit its details.</p>
+            {onOpenSidebar && <button className="min-h-11 rounded-xl bg-primary px-4 text-primary-foreground" onClick={onOpenSidebar}>Browse library</button>}
+            <button className="min-h-11 font-semibold underline" onClick={() => onHomeViewChange?.('world')}>Back to world</button>
+          </section>
         )}
         {graphViewActive && (
         <ViewOverlay

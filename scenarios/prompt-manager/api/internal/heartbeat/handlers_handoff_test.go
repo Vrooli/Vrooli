@@ -368,3 +368,29 @@ func TestGetHandoffHistoryAllowsMaximumLimit(t *testing.T) {
 		t.Fatalf("expected newest-first bounded history, got first=%q last=%q", resp.Entries[0].RunID, resp.Entries[len(resp.Entries)-1].RunID)
 	}
 }
+
+func TestAbstainingResolverCannotBeOverriddenByTranscript(t *testing.T) {
+	for _, status := range []string{"ambiguous", "unavailable", "selected"} {
+		t.Run(status, func(t *testing.T) {
+			client := newMockAgentClient().WithGetRunResponse("run", &Run{
+				ID: "run", Result: &RunResult{Selection: RunResultSelection{Status: status}},
+			}).WithGetRunEventsData([]byte(`{"events":[{"event_type":"message","message":{"role":"assistant","content":"## HANDOFF\nWrong"}}]}`))
+			h := newTestHandlers(t, func(cfg *testHandlersConfig) { cfg.agentClient = client })
+			ctx := context.Background()
+			if err := h.TeamStore.Create(ctx, newIndependentTestTeam("team", "Team")); err != nil {
+				t.Fatal(err)
+			}
+			if err := h.TeamStore.EnsureMemberDir(ctx, "team", "agent"); err != nil {
+				t.Fatal(err)
+			}
+			if err := h.TeamStore.SetLastHandoff(ctx, "team", "agent", "previous"); err != nil {
+				t.Fatal(err)
+			}
+			h.Executor.extractAndStoreHandoff(ctx, "team", "agent", "run", time.Now().UTC())
+			got, err := h.TeamStore.GetLastHandoff(ctx, "team", "agent")
+			if err != nil || got != "previous" {
+				t.Fatalf("unexpected handoff %q, %v", got, err)
+			}
+		})
+	}
+}

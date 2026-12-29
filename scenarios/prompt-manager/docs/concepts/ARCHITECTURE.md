@@ -332,11 +332,11 @@ The Action CLI follows the same principle. `prompt-manager action run <id>` reso
 React-based SPA with:
 - **React Query** for data fetching/caching
 - **Zustand** stores for UI state
-- **React Three Fiber** for 3D world visualization
+- **Worlds shell** for the connected Agent Worlds interface (React/SVG, no WebGL runtime)
 
 See [World Architecture](WORLD-ARCHITECTURE.md) for visualization details.
 
-The 3D world’s ground rendering now has a dedicated seam: `GroundSurface` composes grid vs textured planes, while `ui/src/lib/groundTextures.ts` and `ui/src/lib/groundShader.ts` own procedural texture generation and projection logic. This keeps shader/material concerns out of `WorldScene` and makes ground visuals configurable without touching scene orchestration.
+The illustrated world uses `ui/src/worlds/world/Archipelago.tsx` and semantic CSS theme tokens; shared work surfaces live under `ui/src/worlds/pages/`.
 
 ### Skill Content Editing
 

@@ -14,6 +14,7 @@ import (
 	"prompt-manager/cli/tags"
 	"prompt-manager/cli/teams"
 	"prompt-manager/cli/topics"
+	"prompt-manager/cli/world"
 
 	"github.com/vrooli/api-core/spacecli"
 	"github.com/vrooli/api-core/spacedoc"
@@ -37,6 +38,7 @@ func CommandGroups(ctx appctx.Context) []cliapp.CommandGroup {
 		search.Commands(ctx),
 		discover.Commands(ctx),
 		graph.Commands(ctx),
+		world.Commands(ctx),
 		// prompt-manager owns the Guide projection denominator
 		// (docs/spaces/guide-space.md); `space` is the cross-scenario read
 		// contract meta-optimization-manager consumes.

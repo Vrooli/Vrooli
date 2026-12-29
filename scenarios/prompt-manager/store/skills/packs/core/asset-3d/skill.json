@@ -1,0 +1,48 @@
+{
+  "createdAt": "2026-12-15T00:00:00Z",
+  "description": "Generate 3D assets in batches from seeded object images or briefs with local image-to-3D models, then transfer the canonical GLB to Blender, Three.js, C++, Minecraft, Roblox and interchange formats through the data-driven registry.",
+  "entry": "SKILL.md",
+  "icon": "box",
+  "id": "asset-3d",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "asset-3d",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/asset-3d/asset3d.py",
+      "node packages/asset-3d/bin/registry.mjs",
+      "image-tools ai generate",
+      "blender --background",
+      "python3 tools/asset-3d/library.py"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "image-tools",
+      "video-studio",
+      "asset-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "3d",
+    "assets",
+    "blender",
+    "threejs",
+    "cpp",
+    "minecraft",
+    "roblox",
+    "batch",
+    "dust",
+    "triposr",
+    "video"
+  ],
+  "updatedAt": "2026-12-15T00:00:00Z"
+}

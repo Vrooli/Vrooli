@@ -8,17 +8,17 @@
  */
 
 import { useState, useEffect } from 'react'
-import { Clock, Timer, Tag, Key, Calendar, Hash, AlertCircle, ExternalLink, Loader2, Users } from 'lucide-react'
+import { Clock, Timer, Tag, Key, Calendar, Hash, AlertCircle, ExternalLink, Users } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
-import { getRunDetails, retryRun, type RunDetails } from '@/services/heartbeatService'
+import { retryRun, type RunDetails } from '@/services/heartbeatService'
 import { CopyButton } from '@/components/shared/EventsDisplay'
 import { useNotifications } from '@/lib/notifications'
-import { useTeamEditorStore } from '@/hooks/useTeamEditorStore'
 import { teamDetailPath } from '@/app/routes/route-paths'
 
 interface RunInfoTabProps {
-  runId: string
+  runDetails: RunDetails
+  duration: string | null
   className?: string
 }
 
@@ -45,34 +45,14 @@ function formatTimestamp(iso?: string): string {
   return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-function computeDuration(startedAt?: string, endedAt?: string): string | null {
-  if (!startedAt) return null
-  const start = new Date(startedAt).getTime()
-  if (Number.isNaN(start)) return null
-  const end = endedAt ? new Date(endedAt).getTime() : Date.now()
-  if (Number.isNaN(end)) return null
-  const diffMs = end - start
-  if (diffMs < 0) return null
-  const secs = Math.floor(diffMs / 1000)
-  const mins = Math.floor(secs / 60)
-  const hrs = Math.floor(mins / 60)
-  if (hrs > 0) return `${hrs}h ${mins % 60}m ${secs % 60}s`
-  if (mins > 0) return `${mins}m ${secs % 60}s`
-  return `${secs}s`
-}
-
 function truncateId(id: string, chars = 8): string {
   if (id.length <= chars + 3) return id
   return `${id.slice(0, chars)}...`
 }
 
-export function RunInfoTab({ runId, className }: RunInfoTabProps) {
+export function RunInfoTab({ runDetails, duration, className }: RunInfoTabProps) {
   const toast = useNotifications()
   const navigate = useNavigate()
-  const [runDetails, setRunDetails] = useState<RunDetails | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [elapsed, setElapsed] = useState('')
   const [retrying, setRetrying] = useState(false)
   const [agentManagerUiUrl, setAgentManagerUiUrl] = useState<string | null>(null)
 
@@ -90,59 +70,13 @@ export function RunInfoTab({ runId, className }: RunInfoTabProps) {
     return () => { cancelled = true }
   }, [])
 
-  // Fetch run details
-  useEffect(() => {
-    const controller = new AbortController()
-    setLoading(true)
-    setError(null)
-
-    void (async () => {
-      try {
-        const details = await getRunDetails(runId)
-        if (controller.signal.aborted) return
-        setRunDetails(details)
-      } catch (err) {
-        if (controller.signal.aborted) return
-        setError(err instanceof Error ? err.message : 'Failed to load run details')
-      } finally {
-        if (!controller.signal.aborted) setLoading(false)
-      }
-    })()
-
-    return () => controller.abort()
-  }, [runId])
-
-  // Live elapsed time ticker
-  const isRunning = runDetails?.status === 'running'
-  const startedAt = runDetails?.startedAt
-
-  useEffect(() => {
-    if (!isRunning || !startedAt) return
-    const tick = () => setElapsed(computeDuration(startedAt) ?? '')
-    tick()
-    const interval = setInterval(tick, 1000)
-    return () => clearInterval(interval)
-  }, [isRunning, startedAt])
-
-  if (loading) {
-    return (
-      <div className={cn('flex items-center justify-center py-12', className)}>
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-      </div>
-    )
-  }
-
-  if (error) {
-    return <p className={cn('text-sm text-destructive py-4', className)}>{error}</p>
-  }
-
-  const status = runDetails?.status ?? 'unknown'
+  const { status, startedAt } = runDetails
+  const isRunning = status === 'running' && !runDetails.endedAt
   const styles = STATUS_STYLES[status] ?? { bg: 'bg-app-surface/15', text: 'text-app-muted-foreground', border: 'border-app-border/30' }
-  const duration = isRunning ? elapsed : computeDuration(startedAt, runDetails?.endedAt)
-  const canRetry = runDetails?.actions?.canRetry ?? !!runDetails?.error
+  const canRetry = runDetails.actions?.canRetry === true
 
   const handleRetry = async () => {
-    if (!runDetails?.id) return
+    if (!runDetails.id) return
     setRetrying(true)
     try {
       const result = await retryRun(runDetails.id)
@@ -191,7 +125,7 @@ export function RunInfoTab({ runId, className }: RunInfoTabProps) {
             <span className="text-xs min-w-[52px]">Started</span>
             <span className="text-foreground text-xs">{formatTimestamp(startedAt)}</span>
           </div>
-          {runDetails?.endedAt && (
+          {runDetails.endedAt && (
             <div className="flex items-center gap-2 text-muted-foreground">
               <Clock className="h-3.5 w-3.5" />
               <span className="text-xs min-w-[52px]">Ended</span>
@@ -205,7 +139,7 @@ export function RunInfoTab({ runId, className }: RunInfoTabProps) {
       <section className="bg-muted/30 rounded-lg p-4">
         <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Execution Details</h4>
         <dl className="grid gap-2.5">
-          {runDetails?.teamId && runDetails.agentId && (
+          {runDetails.teamId && runDetails.agentId && (
             <div className="flex items-center gap-3">
               <Users className="h-4 w-4 text-muted-foreground" />
               <dt className="text-xs text-muted-foreground min-w-[72px]">Source</dt>
@@ -213,11 +147,10 @@ export function RunInfoTab({ runId, className }: RunInfoTabProps) {
                 <button
                   type="button"
                   onClick={() => {
-                    const teamId = runDetails?.teamId // eslint-disable-line @typescript-eslint/no-unnecessary-condition -- runDetails can be null at click time
-                    const agentId = runDetails?.agentId // eslint-disable-line @typescript-eslint/no-unnecessary-condition -- runDetails can be null at click time
+                    const teamId = runDetails.teamId
+                    const agentId = runDetails.agentId
                     if (teamId && agentId) {
-                      navigate(teamDetailPath(teamId, { tab: 'members', member: agentId }))
-                      useTeamEditorStore.getState().setSelectedMemberId(agentId)
+                      navigate(teamDetailPath(teamId))
                     }
                   }}
                   className="text-app-primary hover:text-app-primary transition-colors cursor-pointer"
@@ -227,21 +160,21 @@ export function RunInfoTab({ runId, className }: RunInfoTabProps) {
               </dd>
             </div>
           )}
-          {runDetails?.tag && (
+          {runDetails.tag && (
             <div className="flex items-center gap-3">
               <Tag className="h-4 w-4 text-muted-foreground" />
               <dt className="text-xs text-muted-foreground min-w-[72px]">Tag</dt>
               <dd className="text-sm font-mono">{runDetails.tag}</dd>
             </div>
           )}
-          {runDetails?.profileId && (
+          {runDetails.profileId && (
             <div className="flex items-center gap-3">
               <Key className="h-4 w-4 text-muted-foreground" />
               <dt className="text-xs text-muted-foreground min-w-[72px]">Profile</dt>
               <dd className="text-sm font-mono">{runDetails.profileId}</dd>
             </div>
           )}
-          {runDetails?.sessionId && (
+          {runDetails.sessionId && (
             <div className="flex items-center gap-3">
               <Calendar className="h-4 w-4 text-muted-foreground" />
               <dt className="text-xs text-muted-foreground min-w-[72px]">Session</dt>
@@ -257,13 +190,13 @@ export function RunInfoTab({ runId, className }: RunInfoTabProps) {
             <Hash className="h-4 w-4 text-muted-foreground" />
             <dt className="text-xs text-muted-foreground min-w-[72px]">Run ID</dt>
             <dd className="text-sm flex items-center gap-1.5">
-              <span className="font-mono text-xs" title={runDetails?.id}>
-                {runDetails?.id ? truncateId(runDetails.id) : 'N/A'}
+              <span className="font-mono text-xs" title={runDetails.id}>
+                {runDetails.id ? truncateId(runDetails.id) : 'N/A'}
               </span>
-              {runDetails?.id && <CopyButton text={runDetails.id} />}
+              {runDetails.id && <CopyButton text={runDetails.id} />}
             </dd>
           </div>
-          {runDetails?.id && agentManagerUiUrl && (
+          {runDetails.id && agentManagerUiUrl && (
             <div className="flex items-center gap-3">
               <ExternalLink className="h-4 w-4 text-muted-foreground" />
               <a
@@ -280,7 +213,7 @@ export function RunInfoTab({ runId, className }: RunInfoTabProps) {
       </section>
 
       {/* Error Card */}
-      {runDetails?.error && (
+      {runDetails.error && (
         <section className="bg-app-danger/10 border border-app-danger/30 rounded-lg p-4">
           <div className="flex items-center gap-2 mb-2">
             <AlertCircle className="h-4 w-4 text-app-danger" />

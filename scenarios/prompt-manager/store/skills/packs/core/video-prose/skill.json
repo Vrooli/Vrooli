@@ -1,0 +1,38 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Write the film's words: script lines, narration copy, titles, hooks, on-screen statements and calls to action, using the right writing route and keeping every line faithful to approved truth and the time available.",
+  "entry": "SKILL.md",
+  "icon": "clapperboard",
+  "id": "video-prose",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-prose",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "scenarios": [
+      "prompt-manager",
+      "prose-studio"
+    ],
+    "commands": [
+      "prose-studio write situations list --json",
+      "python3 tools/media-production/script_lint.py lint",
+      "python3 tools/media-production/text_layers.py compile"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "capability",
+    "prose",
+    "video-production",
+    "video-research"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

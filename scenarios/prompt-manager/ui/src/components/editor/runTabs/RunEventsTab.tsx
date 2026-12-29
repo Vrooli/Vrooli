@@ -91,11 +91,12 @@ export function RunEventsTab({ runId, live, className }: RunEventsTabProps) {
   }, [])
 
   const exportText = useMemo(() => {
+    if (!isExportDialogOpen) return ''
     if (exportFormat === 'xml') {
       return runEventsToXml(filteredEvents)
     }
     return JSON.stringify(filteredEvents, null, 2)
-  }, [exportFormat, filteredEvents])
+  }, [exportFormat, filteredEvents, isExportDialogOpen])
 
   const exportFilename = useMemo(() => (
     `run-${runId}-events.${exportFormat === 'xml' ? 'xml' : 'json'}`
@@ -253,7 +254,7 @@ export function RunEventsTab({ runId, live, className }: RunEventsTabProps) {
               ))}
             </div>
             <p className="text-xs text-muted-foreground mt-2">
-              Exporting {filteredEvents.length} event{filteredEvents.length !== 1 ? 's' : ''}.
+              Exporting {filteredEvents.length} loaded event{filteredEvents.length !== 1 ? 's' : ''}.
             </p>
           </div>
 

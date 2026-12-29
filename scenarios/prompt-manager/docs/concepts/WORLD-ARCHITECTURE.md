@@ -1,178 +1,110 @@
-# World Architecture
+# Agent Worlds
 
-The `/world` route renders the agent swarm as a generated landscape: a simulation of terrain, places,
-actors, and weather driven by real swarm signals, a React Three Fiber render layer, and a
-HUD that makes the swarm's state readable and actionable. This document is the
-map; the code lives under `ui/src/world`.
+The `/world` destination is a full-bleed, connected archipelago inside the shared
+Worlds shell. It is a lightweight React/SVG surface with no WebGL or Three.js
+runtime. The world is an optional, useful view of the same roster, running
+heartbeats and Attention requests used by the rest of the product.
 
-## Layers
+## Structure
 
-Six layers with one-way dependencies. The rule is enforced by ESLint
-(`import/no-restricted-paths` in `ui/eslint.config.js`) and proven by fixtures
-under `ui/src/world/sim/__lint__` through `ui/src/world/__lint__/layerRule.test.ts`.
+- `ui/src/worlds/pages/WorldPage.tsx` composes the roster rail, world stage,
+  selected-agent card, Ask dialog, pulse controls, Places menu, customization
+  dialogs and toolbar.
+- `ui/src/worlds/world/Archipelago.tsx` lays out up to five agents per island,
+  connects islands with deterministic bridges, owns the camera, keyboard/touch
+  navigation, walk mode, minimap and focus bar.
+- `ui/src/worlds/world/geometry.ts` holds pure layout and camera math: seat
+  anchors, island placement, bridges, fitted scale, focus zoom, inverse
+  screen/world projection, rotation-aware panning and cursor-anchored zoom.
+- `ui/src/worlds/world/Critters.tsx` renders decorative wildlife and Attention
+  creatures. One animation frame loop moves them and writes transforms directly
+  to DOM nodes; React does not re-render the island tree for a hop.
+- `ui/src/worlds/world/vitality.ts` owns the playful state (bunnies, shields,
+  observed answers), sender-to-agent matching, storage and pause/gentle inputs.
+- `ui/src/worlds/world/sprites.tsx` contains original inline artwork for foxes,
+  bunnies, space visitors and the explorer.
+- `ui/src/worlds/world/AskDialog.tsx` shows a request with its sender and links
+  to the authoritative Notification Hub reply surface.
+- `ui/src/worlds/world/CustomizeDialog.tsx` and `SupportDialog.tsx` own world
+  selection, skins, dances, objects and the optional support flow.
+- `ui/src/worlds/world/customization.ts` persists local cosmetic choices.
+  `ui/src/components/account/useSupport.ts` asks the API whether this person
+  supports Vrooli. The API verifies the [shared record](../../../vrooli-onboarding/docs/concepts/SUPPORT.md)
+  used by Onboarding. Returning to the tab picks up a payment or refund
+  confirmed in another app. **Check again** requests a fresh answer from
+  the website. An older browser grant stays in effect until the first
+  successful signed-in refresh. Free local work remains available throughout.
+- `ui/src/worlds/world/playPreferences.ts` stores browser-local display switches
+  (pause, reduced motion, high contrast, keyboard hints and start destination);
+  gentle mode remains a WorldService display preference (`ambientLife`).
+- `ui/src/world/data/roster.ts` reads teams and agents from the existing owners;
+  `useWorldGraph` supplies optional skill counts.
 
-```mermaid
-flowchart LR
-  subgraph server[prompt-manager API]
-    RR[RunRegistry] --> WF[WorldFeed stream]
-    HB[Heartbeat executor] --> WF
-    WS[WorldService config+layout]
-  end
-  subgraph ui[ui/src/world]
-    CONFIG[config: tuning, scenes, biomes, weather]
-    SIM[sim: terrain, sites, actors, weather, pathing, views]
-    ENGINE[engine: canvas, lighting, post, camera, quality, diagnostics]
-    SCENE[scene: R3F views of sim state]
-    HUD[hud: summary, agent card, teams, ticker, settings, 2D mode]
-    DATA[data: feed client, fallback poll, actions, runtime]
-    CONFIG --> SIM
-    CONFIG --> ENGINE
-    SIM --> SCENE
-    ENGINE --> SCENE
-    SIM --> HUD
-    DATA --> SIM
-    DATA --> HUD
-  end
-  WF --> DATA
-  WS <--> DATA
-```
+## Runtime behavior
 
-| Layer | May import | Owns |
-|---|---|---|
-| `config` | zod only | tuning, scenes, biome sets, weather presets, period bands |
-| `sim` | `config` | deterministic world model, tested in Node with no WebGL |
-| `engine` | `config` | `WorldCanvas`, lighting rig, post chain, camera rig, quality governor, diagnostics |
-| `scene` | `engine`, `sim`, `config` | terrain tiles, water, places, biome props, actors, weather, labels |
-| `hud` | `sim`, `config`, `data` | DOM chrome, settings, help, 2D mode |
-| `data` | `sim`, `config`, proto clients | WorldService client, feed, fallback poll, actions |
+- **Placement**: each island seats up to five agents; additional agents fill
+  existing islands before a new island is created. Seats are durable during
+  filtering and live updates. Islands are connected by an automatically
+  generated spanning bridge network. Islands carry deterministic visual variants
+  and, when focused, two landmark shortcuts (Library and Observatory in meadow
+  and honeywood; Command center and Observatory in orbit) plus a team/count
+  plate. Non-active islands dim and collapse to numbered destinations while one
+  island is focused.
+- **Camera and navigation**: drag pans, scroll or trackpad zooms around the
+  pointer, pinch zooms on touch, arrow/WASD keys pan, `+`/`-` zoom, `0` fits,
+  `r` rotates 45°, Escape closes selection. The focus bar jumps to any island or
+  back to all islands; clicking island art focuses it; the minimap scrubs the
+  camera. Double-click empty space fits all islands. Roster searches and
+  filters reframe the camera to the matching district bounds (or one focused
+  island), dim non-matching minimap entries and show a clear empty state with a
+  reset action when nothing matches.
+- **Walk and talk**: Walk mode moves an explorer with WASD/arrows or a ground
+  tap, follows it with the camera and shows the nearest agent. `E` / Enter or
+  the Talk button selects that agent and exchanges a greeting; double-clicking
+  an agent opens its conversation. Mouse and touch remain available.
+- **Helpful information**: the topbar reports working/available counts and
+  Attention; island plates and the focus bar report team names and working
+  counts; the selected card carries status, elapsed time, team, skills, shield
+  (orbit) and Chat/Say hi/Assign task/Watch run/Profile/History actions; the pulse chip
+  separates real work from decorative vitality and exposes pause.
+- **Agent state**: observed work and running-heartbeat status come from the
+  existing owners. Missing data stays idle and is never inferred from animation.
+  Moods animate reading/typing-like movement, waiting, worry, celebration and
+  greetings, but labels and the selected card remain the source of truth.
+- **Living world**: pending Attention requests appear as foxes (meadow and
+  Honeywood) or badge-carrying visitors (Starfall Station). Meadow foxes chase
+  bunnies down to a floor of two; answers observed while the world is open bring
+  two back up to twelve and celebrate. Orbit visitors occasionally zap a shield
+  by five down to a floor of ten; observed answers restore thirty up to full.
+  Ambient bunnies and peaceful visitors keep both worlds alive without requests.
+  Replies and receipts stay in Notification Hub; the browser never fabricates a
+  reply or grant.
+- **Calm controls**: Gentle mode slows wildlife and disables chases and zaps;
+  Pause freezes playful effects (available in the pulse chip and Settings);
+  `prefers-reduced-motion` removes ambient motion, chases and hits while keeping
+  status, labels and navigation usable. Effects also pause while dialogs are
+  open and when the tab is hidden.
+- **Theme**: the active world (`meadow`, `orbit` or `honeywood`) restyles the
+  shared shell, dialogs and documents through semantic theme tokens. Honeywood
+  and supporter cosmetics can be previewed locally without changing saved
+  choices. Settings adds an Appearance choice for light, dark or system, and
+  dark token overrides cover every route and dialog. High contrast strengthens
+  edges and secondary text through the same token sheet, and surface
+  stylesheets are guarded against hardcoded hex colors and malformed token
+  declarations.
+- **CLI**: `prompt-manager world config` and `world update --ambient-life=on|off`
+  read and update the same WorldService preference through the generated
+  Connect client.
 
-`ui/src/world/index.tsx` is the route component and the only module that
-composes `scene` and `hud`. Nothing outside `ui/src/world` imports either.
+## Verification
 
-## Control surface
-
-Every timing, speed, weight, threshold, lighting period, quality profile and
-performance budget is a lever in `ui/src/world/config/world.tuning.json`,
-bounded and described by `tuning.schema.ts`. The rendered lever table lives in
-[configuration.md](../reference/configuration.md#world-tuning-levers) and is
-regenerated with `pnpm world:tuning-docs`; `tuning.test.ts` fails when the two
-drift. The sim and scene code carry no behaviour literals.
-
-URL levers on `/world` (used by the smoke tool and deep links):
-`?view=3d|2d` (intent that outranks the stored 2D preference, never a missing WebGL),
-`?scene=park|office`, `?profile=low|medium|high|ultra` (manual, disables auto),
-`?period=dawn|day|dusk|night`, `?intro=0`, `?diag=1`, `?seed=<int>`,
-`?weather=clear|cloudy|rain|snow`, and `?pressure=<0..1>`.
-
-## Rendering
-
-WebGL2 through React Three Fiber 9 on three 0.185. The renderer tone-maps
-with AgX in every profile; the post chain adds N8AO at half resolution and
-selective bloom (luminance threshold 1.0, so only `toneMapped={false}`
-emissives glow: status marks, lamps, the campfire). The composer's own
-ToneMapping pass was tried and dropped because it rendered the HDRI sky flat
-grey while the renderer path kept it blue.
-
-Lighting is one directional key light with a shadow frustum fitted to the terrain
-(PCFSoft shadow map sized per profile), a hemisphere fill, a bundled 1K HDRI
-that is both the environment map and, outdoors, the visible sky (through
-`Environment` with Lightformer panels), and linear fog framed relative to the
-terrain fit distance. Actors add contact shadows. drei's AccumulativeShadows was
-tried and dropped: its scene-wide material swap left meshes that mounted
-during accumulation invisible. Lighting
-periods (dawn, day, dusk, night) are tuning presets; indoor scenes override the
-presets they need in their scene file.
-
-The camera is drei `CameraControls`: polar, azimuth and
-distance clamps from tuning around the scene's hero pose, a boundary box over
-the terrain, an eased establishing-to-hero dolly on load (skipped for
-`prefers-reduced-motion` and `?intro=0`), and imperative `home`, `focus` and
-`setPose` for the HUD and the editor.
-
-Home and focus share `frameDistance`; `poseForBox` converts focus bounds without
-changing the user's viewing angles. The complete `camera.input` map is declared
-in tuning, rather than inherited from library defaults:
-
-| Gesture | Action |
-| --- | --- |
-| Left mouse drag | Rotate |
-| Middle or right mouse drag | Truck (pan) |
-| Mouse wheel | Dolly toward cursor |
-| One-finger touch | Rotate |
-| Two-finger touch | Dolly and truck |
-| Three-finger touch | Truck |
-
-Quality is one `QualityProfile` (DPR, shadows, AO, bloom, labels, frame cap,
-terrain resolution, vegetation density, water, weather particles, and instance budget). drei
-`PerformanceMonitor` moves between profiles only while auto is on, with bounds
-derived from the active profile's own frame cap. A manual pick disables auto and
-mounts no monitor, so nothing can override it.
-
-Layout generation is selected by `scene.layoutStrategy` behind the
-`LayoutStrategy` contract. `clearings` creates the outdoor terraced settlement;
-`floorplan` creates the indoor floorplate, rooms, doors, corridors, lobby and
-stable desk-seat mapping. Rendering and navigation consume the same
-`GeneratedLayout`, so neither knows which strategy produced it.
-
-The canvas uses demand rendering. Store revisions, active actors, camera input,
-asset progress and weather request frames. Capture sessions remain continuous
-during live performance measurement, then freeze animation for a canvas snapshot.
-Vegetation is one instanced batch per prop/material and CPU-frustum-compacts its
-matrices before rendering.
-
-## Diagnostics and the smoke tool
-
-`engine/diagnostics` publishes renderer counters, CPU and GPU frame percentiles,
-direct per-group attribution, renderer provenance, active weather, the nearest geometry and a
-`ready` flag to `window.__worldDiagnostics` and to an optional overlay
-(`?diag=1` or the settings toggle).
-
-`pnpm world:smoke` (`ui/scripts/world-smoke/run.mjs`) loads every scene at
-every profile in headless Chrome, waits for `ready`, asserts the budgets in
-`tuning.budgets` (draw calls, triangles, p95 on the host GPU, footprint fill
-between `framing.minFill` and `framing.maxFill`, camera clearance, tone
-mapping) and the sim invariants (`window.__worldSim.violations()` must be
-empty), records evidence under `ui/evidence/world-smoke/` and diffs the frame
-against the golden in `ui/src/world/__goldens__/`. It ends with one table:
-draws, triangles, p50, p95, fill, violations and a verdict per case.
-
-Numbers first. Every verdict is a counter or an invariant; the golden diff is
-a regression tripwire, never a quality judgement. When a look is needed,
-`pnpm world:sheet` composes the last run's frames and their counters into one
-`contact-sheet.png`, so a review costs one image per batch of work, not one
-per scene, profile and period. `pnpm world:goldens` requests the complete hardware
-scene/profile/period/weather matrix. Publication waits for every requested capture
-and contrast to pass. Day/clear aliases share the canonical capture pixels.
-`--gpu` records host-GPU frame times and gates p95; `--exact-goldens` requires zero
-changed RGBA pixels rather than the normal perceptual tolerance.
-
-The golden image is the rendered canvas at a fixed animation time, through the
-same scene and post-processing pipeline used live. Timing is measured before
-freezing. Full-page `*.page.png` images preserve UI evidence separately. Browser
-errors, failed requests, loading overlays, and missing snapshot hooks fail the run.
-Use `--evidence-dir <folder>` on smoke and sheet commands to isolate each batch.
-
-Budgets are ceilings chosen from the design, not readings copied from a run.
-Terrain contributes one draw per visible tile. Water contributes one draw.
-Vegetation contributes one instanced draw per prop id and material,
-actors use shared instanced groups, and the post chain has fixed passes. A change that needs a
-higher budget has to say which layer grew and why.
-
-## Validation posture
-
-| Layer | Test kind |
-|---|---|
-| `config`, `sim`, `data`, `hud` | Vitest (Node or jsdom) |
-| `engine`, `scene` | the headless WebGL smoke tool (budgets, framing, invariants; goldens as tripwire) |
-| user journeys | BAS cases under `bas/cases` |
-
-No unit test mocks the `three` module.
-
-## Related
-
-- [World simulation](WORLD-SIM.md) — places, actors, signals and the state machine
-- [World terrain](WORLD-TERRAIN.md) — fields, water, biomes, sites and scatter
-- [World weather](WORLD-WEATHER.md) — state machine, health pressure and presentation
-- [World HUD](WORLD-HUD.md) — what each signal means and every action
-- [World assets](../guides/WORLD-ASSETS.md) — the CC0 prop pipeline
-- [Configuration](../reference/configuration.md#world-tuning-levers) — the lever table
+- Run `node scripts/world-smoke/worlds.mjs <output>` from `ui/` with the scenario
+  running. It exercises desktop and phone navigation, island focus, pause,
+  selection/greeting, walk mode, world selection, customization preview and the
+  shared account return path.
+- Run `node scripts/world-smoke/ambient.mjs <output>` for isolated browser
+  fixtures of Notification Hub requests and display preferences. It verifies
+  foxes, bunnies, chases, visitors, shield zaps, request dialogs and answer
+  restoration without writing to the scenario API.
+- Unit tests in `ui/src/worlds/world/*.test.ts` cover camera math, island layout,
+  vitality rules and sender matching.

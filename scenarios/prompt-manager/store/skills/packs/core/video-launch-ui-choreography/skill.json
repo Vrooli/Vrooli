@@ -1,0 +1,39 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Launch approach skill: UI Choreography. The real interface is the actor: one workflow on a continuous stage, shown through a committed camera, a legible cursor and kinetic type. Use with launch-video and the scenario design-token extractor.",
+  "entry": "SKILL.md",
+  "icon": "clapperboard",
+  "id": "video-launch-ui-choreography",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-launch-ui-choreography",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_capabilities.py plan",
+      "python3 tools/media-production/launch_director.py scenario-style",
+      "python3 tools/media-production/launch_director.py directions",
+      "python3 tools/media-production/launch_director.py new-approach",
+      "video-studio productions stage"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "brand-manager"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "launch",
+    "approach",
+    "ui-choreography"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

@@ -46,7 +46,7 @@
   "service": {
     "parent": "vrooli",
     "name": "prompt-manager",
-    "displayName": "Personal Prompt Manager",
+    "displayName": "Worlds",
     "description": "File-based prompt storage and management tool with API access and web interface for organizing AI prompts",
     "platform_capabilities": {
       "heartbeat-orchestration": {
@@ -68,6 +68,7 @@
       }
     },
     "version": "1.0.0",
+    "restore_first": true,
     "type": "business-application",
     "category": "productivity",
     "tags": [
@@ -200,7 +201,7 @@
         "type": "qdrant",
         "enabled": true,
         "required": false,
-        "startup_policy": "try_start",
+        "startup_policy": "ignore",
         "description": "Vector database for AI-powered semantic search (stores skill embeddings)",
         "degraded_behavior": "Semantic search features fall back to file-backed lookup only"
       },
@@ -293,5 +294,33 @@
         "declared_at": "2026-09-02"
       }
     }
+  },
+  "authentication": {
+    "version": 1,
+    "profile": "hybrid",
+    "default_mode": "personal_local",
+    "supported_modes": [
+      "personal_local"
+    ],
+    "human_sign_in": "optional",
+    "offline": true,
+    "team_domain": "${VROOLI_CLOUDFLARE_ACCESS_TEAM_DOMAIN}",
+    "audience": "${VROOLI_CLOUDFLARE_ACCESS_AUDIENCE}",
+    "scenario_audience": "scenario-authenticator:prompt-manager",
+    "policy_mode": "operator_managed",
+    "owner": "tunnel-manager",
+    "resource": "prompt-manager",
+    "capabilities": [
+      {
+        "id": "prompt-manager:read",
+        "effect": "read",
+        "agent_eligible": true
+      },
+      {
+        "id": "prompt-manager:write",
+        "effect": "write",
+        "agent_eligible": false
+      }
+    ]
   }
 }

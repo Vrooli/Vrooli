@@ -153,3 +153,24 @@ func TestResearchReadFallsBackWithAGlobalAPIBaseOverride(t *testing.T) {
 		t.Fatalf("the override must still apply: %q", app.core.APIOverride)
 	}
 }
+
+func TestConversationHelpWorksOffline(t *testing.T) {
+	for command, usage := range map[string]string{
+		"run-task":            "run-task <run-id>... [--json]",
+		"conversations":       "conversations <id> [--team <team-id>] [--json]",
+		"verify-conversation": "verify-conversation <id> --run <run-id> --first-request <uuid>",
+	} {
+		app, err := NewApp()
+		if err != nil {
+			t.Fatal(err)
+		}
+		output := captureStdout(t, func() {
+			if err := app.Run([]string{"agent", command, "--help"}); err != nil {
+				t.Fatal(err)
+			}
+		})
+		if !strings.Contains(output, usage) {
+			t.Fatalf("missing %s arguments in %q", command, output)
+		}
+	}
+}

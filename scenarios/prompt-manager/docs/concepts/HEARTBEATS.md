@@ -258,16 +258,16 @@ This keeps judgment in skills and execution in Actions without bloating every he
 
 ## Prompt Pipeline UI
 
-The Team Members heartbeat UI exposes a **Prompt Pipeline** view that renders
-the backend-provided structured prompt order (universal → team → member →
-volatile → task, omitting sections that are not present for a member). The
-pipeline lives in the member detail panel's **Overview** tab and is shared
-between the graph and list layouts.
+The Worlds **Profile → Context** view renders the backend-provided structured
+prompt order (universal → team → member → volatile → task, omitting sections
+that are not present for a member). The team detail **Prompts** view shows the
+per-member prompt matrix and expands cells to inspect each section.
 
-The UI loads `/prompt-preview-structured` and renders the returned `sections[]` directly. Backend prompt assembly is the source of truth for section order; the UI does not parse flat markdown to infer pipeline order. `/prompt-preview` remains the exact flat runtime prompt used to audit what a heartbeat receives.
+Both views load `/prompt-preview-structured` or `/teams/{id}/prompt-matrix` and render the returned sections directly. Backend prompt assembly is the source of truth for section order; the UI does not parse flat markdown to infer pipeline order. `/prompt-preview` remains the exact flat runtime prompt used to audit what a heartbeat receives.
 
-- [CODE: ui/src/components/editor/MemberDetailPanel.tsx] - Shared member detail panel pipeline
-- [CODE: ui/src/components/editor/TeamEditorPanel.tsx] - Members layout wiring (graph + list)
+- [CODE: ui/src/world/hud/AgentProfile.tsx] - Profile Context pipeline inventory
+- [CODE: ui/src/components/editor/teamTabs/TeamPromptMatrixTab.tsx] - Team prompt matrix
+- [CODE: ui/src/worlds/pages/TeamDetailPage.tsx] - Worlds team shell wiring
 - [CODE: api/heartbeat/handlers.go] - `POST /prompt-preview`, `POST /prompt-preview-structured`, and `GET /teams/{id}/prompt-matrix`
 
 The pipeline preview uses **saved** agent + team files. Save `RESPONSIBILITIES.md` or `HEARTBEAT.md` updates before refreshing the preview.

@@ -22,8 +22,8 @@ import (
 // Must start with a letter, not end with a hyphen.
 var skillIDRegex = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 
-// isValidSkillID validates that a skill ID follows naming conventions.
-func isValidSkillID(id string) bool {
+// IsValidSkillID validates that a skill ID follows naming conventions.
+func IsValidSkillID(id string) bool {
 	if len(id) == 0 || len(id) > 64 {
 		return false
 	}
@@ -607,7 +607,7 @@ func (s *FileSkillStore) Rename(ctx context.Context, oldID, newID string) (*Skil
 		return nil, err
 	}
 	// Validate new ID format
-	if !isValidSkillID(newID) {
+	if !IsValidSkillID(newID) {
 		return nil, fmt.Errorf("invalid skill ID format: %s", newID)
 	}
 

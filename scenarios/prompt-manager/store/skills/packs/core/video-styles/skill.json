@@ -1,0 +1,39 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Choose or extend a code-drawn visual style from the film-style library (paper-cut lightbox, blueprint teardown, risograph, swiss motion, CRT ASCII, pixel RPG, flow field and more) so every frame is authored in code with a distinctive, repeatable visual grammar.",
+  "entry": "SKILL.md",
+  "icon": "clapperboard",
+  "id": "video-styles",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-styles",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ],
+    "commands": [
+      "python3 tools/media-production/video_registry.py styles list",
+      "python3 tools/media-production/video_registry.py styles show <id>",
+      "python3 tools/media-production/html_film.py render --audit",
+      "python3 tools/media-production/film.py check"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "capability",
+    "styles",
+    "video-production",
+    "video-edit"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

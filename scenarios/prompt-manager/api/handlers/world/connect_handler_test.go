@@ -121,3 +121,30 @@ func TestEventToProtoFormatsTimes(t *testing.T) {
 		t.Fatalf("unexpected proto %+v", p)
 	}
 }
+
+func TestRegistryKeepsRetainedStatesAcrossSnapshotAndLiveUpdates(t *testing.T) {
+	registry := heartbeat.NewRunRegistry(t.TempDir())
+	hub := domain.NewHub(16, 16, domain.LiveSource{Runs: registry})
+	registry.SetObserver(hub)
+	registry.RegisterRecovered("team", "ada", "run", time.Time{}, heartbeat.ObligationPaused, nil)
+	snapshot := EventToProto(hub.Snapshot())
+	if len(snapshot.ActiveRuns) != 1 || snapshot.ActiveRuns[0].State != "paused" || snapshot.ActiveRuns[0].StartedAt != "" {
+		t.Fatalf("expected paused run without an invented start: %v", snapshot)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	_, live := hub.Subscribe(ctx, snapshot.Seq)
+	registry.RegisterRecovered("team", "ada", "run", time.Time{}, heartbeat.ObligationRunning, nil)
+	registry.MarkRunObserverUnavailable("team", "ada", "run")
+	for _, state := range []string{"", heartbeat.ObligationWatcherUnavailable} {
+		select {
+		case event := <-live:
+			wire := EventToProto(event)
+			if wire.Kind != worldv1.WorldEventKind_WORLD_EVENT_KIND_RUN_CHANGED || wire.RunUpdate == nil || wire.RunUpdate.State != state || wire.RunUpdate.RunId != "run" || wire.RunUpdate.TeamId != "team" || wire.RunUpdate.AgentId != "ada" {
+				t.Fatalf("expected state %q: %v", state, wire)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("no registry update")
+		}
+	}
+}

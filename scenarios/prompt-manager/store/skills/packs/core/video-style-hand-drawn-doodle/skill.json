@@ -1,0 +1,36 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Code-drawn film style: Hand-Drawn Doodle Board. A thinking-out-loud board of hand-drawn ink doodles: imperfect lines, scribbles, arrows and stick figures that act out an idea at the speed the narrator thinks it.",
+  "entry": "SKILL.md",
+  "icon": "palette",
+  "id": "video-style-hand-drawn-doodle",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-style-hand-drawn-doodle",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_registry.py styles show",
+      "python3 tools/media-production/html_film.py render --audit"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "style",
+    "code-drawn",
+    "explainer"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

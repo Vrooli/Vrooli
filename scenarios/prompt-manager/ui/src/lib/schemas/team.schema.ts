@@ -193,6 +193,9 @@ export const TeamArraySchema = z.array(TeamSchema)
 export const TeamDetailsSchema = TeamSchema.extend({
   roles: z.array(TeamRoleSchema).nullable().optional().transform((val) => val ?? []),
   members: z.array(TeamMemberSchema).nullable().optional().transform((val) => val ?? []),
+  managementAuthorized: z.boolean().optional(),
+  // Protobuf JSON encodes int64 revisions as strings.
+  revision: z.union([z.number().int(), z.string().regex(/^-?\d+$/).transform(Number)]).optional(),
 })
 export type TeamDetails = z.infer<typeof TeamDetailsSchema>
 
@@ -238,6 +241,28 @@ export const SetRolesRequestSchema = z.object({
   roles: z.array(TeamRoleSchema),
 })
 export type SetRolesRequest = z.infer<typeof SetRolesRequestSchema>
+
+export const OrgEdgeSchema = z.object({
+  managerAgentId: z.string(),
+  reportAgentId: z.string(),
+})
+export type OrgEdge = z.infer<typeof OrgEdgeSchema>
+
+export const ManagedTeamEdgeSchema = z.object({
+  managerTeamId: z.string(),
+  managedTeamId: z.string(),
+  relationship: z.string().optional(),
+  authorityRef: z.string().optional(),
+  status: z.string().optional(),
+})
+export type ManagedTeamEdge = z.infer<typeof ManagedTeamEdgeSchema>
+
+export const OrgChartSchema = z.object({
+  teamId: z.string(),
+  edges: z.array(OrgEdgeSchema).nullable().optional().transform(value => value ?? []),
+  managedTeamEdges: z.array(ManagedTeamEdgeSchema).nullable().optional().transform(value => value ?? []),
+})
+export type OrgChart = z.infer<typeof OrgChartSchema>
 
 export const TeamSharedFileEntrySchema = z.object({
   path: z.string(),

@@ -20,6 +20,7 @@ type agentManagerConnectFixture struct {
 	apiconnect.UnimplementedAgentManagerServiceHandler
 	createTask   func(context.Context, *connect.Request[apipb.CreateTaskRequest]) (*connect.Response[apipb.CreateTaskResponse], error)
 	getTask      func(context.Context, *connect.Request[apipb.GetTaskRequest]) (*connect.Response[apipb.GetTaskResponse], error)
+	continueRun  func(context.Context, *connect.Request[domainpb.ContinueRunRequest]) (*connect.Response[domainpb.ContinueRunResponse], error)
 	createRun    func(context.Context, *connect.Request[apipb.CreateRunRequest]) (*connect.Response[apipb.CreateRunResponse], error)
 	getRun       func(context.Context, *connect.Request[apipb.GetRunRequest]) (*connect.Response[apipb.GetRunResponse], error)
 	getEvents    func(context.Context, *connect.Request[apipb.GetRunEventsRequest]) (*connect.Response[apipb.GetRunEventsResponse], error)
@@ -140,4 +141,11 @@ func approvalPendingConnectError(t *testing.T, subject, detail string) error {
 
 func taskProto(id, title, description, scope string) *domainpb.Task {
 	return &domainpb.Task{Id: id, Title: title, Description: description, ScopePath: scope}
+}
+
+func (f agentManagerConnectFixture) ContinueRun(ctx context.Context, req *connect.Request[domainpb.ContinueRunRequest]) (*connect.Response[domainpb.ContinueRunResponse], error) {
+	if f.continueRun != nil {
+		return f.continueRun(ctx, req)
+	}
+	return f.UnimplementedAgentManagerServiceHandler.ContinueRun(ctx, req)
 }

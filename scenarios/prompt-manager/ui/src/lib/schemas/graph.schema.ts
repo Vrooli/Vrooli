@@ -35,6 +35,7 @@ export const EdgeKindSchema = z.enum([
   'bold-listed',
   'default-scope',
   'path-ref',
+  'declared-skill',
   'membership',
   'code-usage',
   'action-use',

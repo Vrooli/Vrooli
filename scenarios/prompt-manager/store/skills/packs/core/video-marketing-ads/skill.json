@@ -1,0 +1,44 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Choose or remix a marketing video format from the ad-format and style evidence, connect it to one audience/objective/offer, and produce original on-brand short-form video with honest claims and disclosure.",
+  "entry": "SKILL.md",
+  "icon": "megaphone",
+  "id": "video-marketing-ads",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-marketing-ads",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_registry.py",
+      "python3 tools/media-production/script_lint.py",
+      "python3 tools/media-production/text_layers.py",
+      "video-studio list",
+      "video-studio outcomes --format ui-launch-film",
+      "PYTHONPATH=scenarios/graphics-studio python3 -m poster_library"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "prose-studio",
+      "content-desk",
+      "asset-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "marketing",
+    "ads",
+    "video",
+    "ugc",
+    "direct-response",
+    "formats"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

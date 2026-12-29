@@ -9,9 +9,9 @@ metadata:
   tags: [web, landing-page, marketing, visual-design, performance, accessibility]
   icon: sparkles
   status: active
-  revision: 11
+  revision: 13
   createdAt: "2026-12-09T00:00:00Z"
-  updatedAt: "2026-12-10T11:04:02Z"
+  updatedAt: "2026-12-21T12:00:00Z"
   requires:
     scenarios: [prompt-manager]
     commands: [prompt-manager skill read]
@@ -93,6 +93,38 @@ Keep the concepts structurally different. A new palette over the same centered h
 
 Before finishing, compare the served first screen against the nearest existing site or prior round. Ask whether someone can describe its signature after a brief look, and whether the signature explains the subject or simply decorates it. If either answer is weak, return to the creative platform and recomposition. Keep one strong peak; support it with clear offer, honest proof, and a usable next step. Do not pile on unrelated effects to manufacture excitement.
 
+#### 3b. Plan the section sequence before building
+
+Write one line per section: what the visitor learns or does there, and what fills the frame. Read the list back. If two lines could share a layout, merge them or give one a different shape. A small label over a headline over a paragraph over a card is one shape, however many times the colors change.
+
+- Let one story carry the page, such as a day, a route, a session or a single object that changes.
+- Give the visitor something real to operate, and let a later section remember what they did.
+- For several products, give each its own page with its own composition, type and gesture. Share the facts, prices and navigation. Do not share the layout.
+- Show each product with its own components. For a Vrooli scenario, mount them with `path:scenarios/web-studio/tools/product-pieces/README.md` and example data. A hand-drawn dial or chat window reads as cheap beside the real one, however strong the page idea is.
+- Operate each component before writing the sentence beside it. A page that says "drag it" beside a control that cannot be dragged is a false claim.
+- When one page passes through several products, change type, color, corners and scale with them, in one movement that follows the scroll and also runs backwards. Reserve the widest state so nothing jumps.
+- Finish two directions that differ in medium and story, not in color.
+
+#### 3c. Say less
+
+Wordiness is the most common reason a finished page reads as machine-made. Cut before review, not after.
+
+- Budget per section: a headline, one line of at most 15 words, then the thing itself. The first screen may need no line at all.
+- Delete any sentence the picture, the control or the headline already says. Delete words that explain the page's own metaphor.
+- Write the line from what the visitor gains, not from how the feature works.
+- Keep a limit only where it changes the decision, beside the action it affects. Move the rest to plain answers near the end.
+- Read the page with every paragraph hidden. If it still makes sense, most of them can stay hidden.
+- Web Studio's `Reading load` check counts these words. A warning means cut, not reword.
+
+#### 3d. Give price, download and account the same craft as the hero
+
+These pages take the decision, and they are where effort usually runs out.
+
+- **Price:** three choices at most, one of them clearly favored. Show the free or lowest price first when the bundle price could surprise. For a bundle sold beside single products, put one product and the full set side by side. Fold larger plans into a size choice on the bundle card. Show the yearly total next to the monthly figure. Check that no cheaper plan promises something the dearer one leaves out.
+- **Download:** detect the system and offer one large button that names it. Keep files, checksums and older versions one step away. Show what to do after the click, including any security warning the visitor will meet. On a phone, offer to send the link to a computer.
+- **Sign in:** design every state the product really has: new account, code, wrong or expired code, trouble signing in, connected app, account. Keep the product's actual method; do not add a password screen to a product without passwords.
+- Keep floating elements clear of every buying or signing button.
+
 #### 4. Build the real page
 
 Implement the chosen direction in the project's actual delivery shape. Start with the content and responsive structure; add effects after the offer, proof, and action work without them. Use semantic elements, visible focus, keyboard-operable controls, meaningful link names, and reduced-motion behavior. Keep the primary action obvious and any secondary action quieter.
@@ -117,7 +149,10 @@ Use this review table:
 | Signature | A viewer can recall one page-specific visual idea, and it clarifies the offer | Change the visual world, hero composition, or story gesture; don't swap only the colors |
 | Specificity | A name swap would make the art direction or proof feel wrong | Tie the concept to the actual subject or choose another direction |
 | Trust | Important claims point to real evidence and limits are visible | Remove, qualify, or support the claim |
+| Reading load | Each headline has at most one short line, and the first screen can be read in a glance | Delete sentences until the check passes |
 | Page rhythm | Each section adds a necessary decision point; repeated caveats are consolidated; the key sample stays visible and deeper evidence remains reachable | Delete or combine repeated sections before collapsing the primary proof |
+| Component finish | Each component, viewed alone at full size beside the running app, holds the same quality | Mount the real component. Do not add effects to a drawing |
+| Section variety | Contact sheets of the whole page show different compositions. Web Studio's `Section variety` and `Linked pages` checks agree | Return to the section sequence and rebuild the weakest section |
 | Responsive fit | Content remains readable and controls usable without overflow | Recompose the narrow layout; do not just scale the desktop page |
 | Performance | Images reserve space and load at appropriate sizes; effects do not block the offer | Reduce bytes, defer work, or replace the effect |
 | Function | Links and interactions work with pointer and keyboard | Fix the journey and rerender |

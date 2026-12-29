@@ -8,7 +8,6 @@
 import { ExternalLink, PackageOpen, Wrench } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Skill } from '@/types'
-import { isThirdPartySkill } from '@/lib/skillOrigin'
 
 interface ThirdPartySkillPanelProps {
   skill: Pick<Skill, 'id' | 'origin' | 'externalTools'>
@@ -21,7 +20,7 @@ function sourceLabel(url: string): string {
 }
 
 export function ThirdPartySkillPanel({ skill, className }: ThirdPartySkillPanelProps) {
-  if (!isThirdPartySkill(skill) || !skill.origin) return null
+  if (skill.origin?.kind !== 'imported') return null
   const { origin } = skill
   const verdict = origin.review?.verdict ?? 'pending'
   const tools = skill.externalTools ?? []

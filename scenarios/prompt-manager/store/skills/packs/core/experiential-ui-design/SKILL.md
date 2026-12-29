@@ -1,18 +1,18 @@
 ---
 name: experiential-ui-design
-description: Design distinctive scenario UIs around real tasks. Use rendered references to diagnose generic mockups, rebuild hierarchy, and prove the result on desktop and mobile. Preserve capabilities and share assets where their contracts fit.
+description: Design scenario UIs around real tasks. Use a clickable prototype to test uncertain interactions, refine layouts from rendered references, and verify the flow on desktop and mobile.
 license: CC-BY-4.0
 metadata:
   kind: skill
   schemaVersion: 1
   modes: [steer, ux]
   targetDimensions: [visual, ui, accessibility]
-  tags: [ui, ux, visual, mobile, responsive, design, mockup, layout]
+  tags: [ui, ux, visual, mobile, responsive, design, mockup, layout, prototype, prototyping]
   icon: sparkles
   status: active
-  revision: 14
+  revision: 15
   createdAt: "2026-09-21T00:00:00Z"
-  updatedAt: "2026-12-14T09:04:06Z"
+  updatedAt: "2026-12-27T01:31:00Z"
   requires:
     scenarios: [prompt-manager]
     commands: [prompt-manager skill read]
@@ -95,6 +95,12 @@ Judge a redesign by whether users can complete their real tasks more clearly, wi
 
 Record a short note in the existing design document only when a change materially departs from the accepted direction or affects a product capability. State the affected journey, what remains supported, the reason, evidence, and whether it is a proposal or implemented. Do not create IDs, approval records, or review steps for routine design refinements. Continue with reversible work inside the assignment; ask for a decision only when the change crosses the capability, data, safety, or authority boundary above.
 
+#### Test an uncertain interaction
+
+Choose the decision that a static mockup cannot settle. Build a clickable prototype in the existing UI with a clear starting state, one primary action, and a visible result. Use local fixture data for unimplemented operations. Wire Back and retry so the reviewer can repeat the task without reloading.
+
+Run the flow at phone and desktop widths. Follow it once by keyboard and once by touch or pointer. Record the entry route, action, expected change and observed result. Keep the smallest working version that resolves the decision. Verify persistence separately against the owning service before claiming the operation works.
+
 ### 2b. Repair a generic or over-designed interface
 
 Use this pass before styling a new direction or when a rendered draft could belong to another product. For public websites, keep the offer and proof workflow in `web-experience-design` and apply this pass to the composition.
@@ -120,7 +126,8 @@ Effort should follow the actual mismatch: change the mobile flow when the task n
 
 - A breakpoint is not a design outcome. Choose reflow or a distinct interaction flow based on what helps the user complete the task.
 - Do not remove content to "fit" mobile. Missing content is a different, worse product; re-sequence instead.
-- A screenshot that renders is not proof of quality. Judge the hierarchy, task completion, retained behavior, visual craft, and relevant device states. Neither a reference image nor a shared-component label excuses a worse result.
+- Find a consequential decision the operator never named. Start past the opening screen with unfamiliar material. What does the person need to see together to decide well? Make the evidence, competing choices and consequences as carefully composed as the entrance. A working control alone proves little.
+- Act, change one fact, then return through the ordinary route. Inspect the affected output on phone and desktop. If an expert has to explain what changed, or the old choice silently survives changed evidence, repair that step and replay it. In a set of products, try the least discussed one first (R2, R9).
 
 ### 5. Memory management
 

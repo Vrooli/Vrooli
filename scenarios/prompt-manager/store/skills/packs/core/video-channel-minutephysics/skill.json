@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Reference channel decomposition: minutephysics. Think a physics idea out loud with the viewer, drawing it as fast as the thought arrives.",
+  "entry": "SKILL.md",
+  "icon": "youtube",
+  "id": "video-channel-minutephysics",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-channel-minutephysics",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_registry.py channels show",
+      "python3 tools/media-production/video_capabilities.py plan"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "channel",
+    "educational"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

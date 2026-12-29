@@ -1,0 +1,304 @@
+/* Single source of truth for Worlds surfaces, dialogs and RCL utilities.
+ *
+ * Tokens live on :root and switch through html[data-world] + .dark, so every
+ * route, portal dialog, chat, profile and world stage inherits the same
+ * palette when the world changes. Values here are the only place world colors
+ * are defined; component styles should read these semantic tokens.
+ */
+
+:root {
+  --paper: #fffdf4;
+  --ink: #22334a;
+  --sand: #f6efda;
+  --page: var(--sand);
+  --edge: #dcd8c9;
+  --muted: #566079;
+  --subtle: var(--muted);
+  --accent: #ffcc56;
+  --wash: #fff0bd;
+  --reply: var(--wash);
+  --focus: #398a93;
+  --focus-strong: #225e62;
+
+  /* Surface language: quiet edges and lifted paper instead of heavy ink outlines. */
+  --line: color-mix(in srgb, var(--ink) 14%, var(--edge));
+  --line-strong: color-mix(in srgb, var(--ink) 28%, var(--edge));
+  --shadow-card: 0 1px 2px color-mix(in srgb, var(--ink) 7%, transparent),
+    0 16px 36px -26px color-mix(in srgb, var(--ink) 46%, transparent);
+  --shadow-pop: 0 14px 38px -16px color-mix(in srgb, var(--ink) 40%, transparent),
+    0 2px 6px color-mix(in srgb, var(--ink) 8%, transparent);
+  --shadow-control: 0 1px 2px color-mix(in srgb, var(--ink) 14%, transparent);
+
+  --display: 'Baloo 2', 'Nunito Conversation', sans-serif;
+  --body: 'Nunito Conversation', sans-serif;
+  --mono: 'JetBrains Mono', 'Fira Code', 'SF Mono', Consolas, 'Liberation Mono', Menlo, monospace;
+
+  --tone-mint-bg: #cff2de; --tone-mint-ink: #195846; --tone-mint-solid: #2f8674;
+  --tone-rose-bg: #ffe1d7; --tone-rose-ink: #7b2a1e; --tone-rose-solid: #bc4a4a;
+  --tone-gold-bg: #ffe9ae; --tone-gold-ink: #75441c; --tone-gold-solid: #d39a31;
+  --tone-mute-bg: #e6e0cf; --tone-mute-ink: #566079; --tone-mute-solid: #8a94a6;
+  --tone-info-bg: #d9e7ff; --tone-info-ink: #25487a; --tone-info-solid: #3b78b8;
+  --tone-lilac-bg: #e9ddff; --tone-lilac-ink: #523477; --tone-lilac-solid: #7d5bb5;
+  --tone-peach-bg: #ffd9c7; --tone-peach-ink: #7c3d22; --tone-peach-solid: #d17746;
+
+  --status-idle: #91a0ae;
+  --status-working: #37b98f;
+  --status-failed: #c65a55;
+  --status-held: #d39a31;
+
+  --alert-bg: var(--tone-rose-bg); --alert-ink: var(--tone-rose-ink);
+  --notice-bg: var(--wash); --notice-ink: var(--ink);
+  --selected-bg: var(--tone-mint-bg); --selected-edge: color-mix(in srgb, var(--tone-mint-solid) 45%, var(--edge));
+  --track: color-mix(in srgb, var(--edge) 72%, var(--muted));
+  --toggle-off: color-mix(in srgb, var(--edge) 70%, var(--muted));
+  --toggle-on: var(--tone-mint-solid);
+  --page-dot: color-mix(in srgb, var(--ink) 9%, transparent);
+  --warm-panel: color-mix(in srgb, var(--sand) 55%, var(--paper));
+  --hero-bg: var(--world-hero-bg);
+  --world-hint-ink: var(--ink);
+  --world-hint-shadow: 0 1px 0 color-mix(in srgb, var(--paper) 56%, transparent);
+
+  /* Illustrated world scenery */
+  --world-page-bg: linear-gradient(#63d5f0, #9deee0 60%, #6bd7e9);
+  --world-stage-bg-color: #6fd5e8;
+  --world-stage-bg-image:
+    radial-gradient(ellipse 36px 3px at 20% 30%, color-mix(in srgb, var(--world-cloud-color) 31%, transparent), transparent 70%),
+    radial-gradient(ellipse 28px 2px at 70% 65%, color-mix(in srgb, var(--world-cloud-color) 27%, transparent), transparent 70%),
+    radial-gradient(ellipse 24px 2px at 45% 85%, color-mix(in srgb, var(--world-cloud-color) 25%, transparent), transparent 70%);
+  --world-stage-bg-size: 240px 180px, 300px 220px, 260px 200px;
+  --world-cloud-color: #ffffff;
+  --world-cloud-opacity: .8;
+  --world-bridge-shadow: color-mix(in srgb, var(--ink) 22%, transparent);
+  --world-bridge-deck: #c68a4b;
+  --world-bridge-planks: #8a5a2b;
+  --world-island-filter: saturate(1);
+  --world-island-shadow: color-mix(in srgb, var(--ink) 16%, transparent);
+  --world-minimap-bg: #86d6e8;
+  --world-minimap-island: #9fe5d4;
+  --world-minimap-stroke: #2c5a6e;
+  --world-minimap-selected: var(--accent);
+  --world-minimap-number: var(--ink);
+  --world-hero-bg: #7bd9eb;
+  --world-choice-thumb: #79d4e8;
+  --world-choice-orbit: #2c2a5e;
+  --world-choice-honeywood: #efd9ae;
+  --world-zone-orbit: #3f3a7e;
+  --world-zone-honeywood: #f2e5ca;
+
+  /* Bridge the RCL / Tailwind semantic contract onto the active world. */
+  --color-background: var(--sand);
+  --color-foreground: var(--ink);
+  --color-surface: var(--paper);
+  --color-surface-raised: var(--paper);
+  --color-surface-muted: var(--sand);
+  --color-surface-sunken: var(--sand);
+  --color-field: var(--paper);
+  --color-border: var(--edge);
+  --color-border-strong: color-mix(in srgb, var(--ink) 55%, var(--edge));
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--ink);
+  --color-primary-strong: var(--accent);
+  --color-primary-hover: color-mix(in srgb, var(--accent) 86%, var(--ink));
+  --color-primary-text: color-mix(in srgb, var(--accent) 65%, var(--ink));
+  --color-accent: var(--accent);
+  --color-accent-subtle: var(--wash);
+  --color-muted-foreground: var(--muted);
+  --color-focus: var(--focus);
+  --color-danger: var(--tone-rose-solid);
+  --color-danger-foreground: var(--tone-rose-ink);
+  --color-danger-subtle: var(--tone-rose-bg);
+  --color-success: var(--tone-mint-solid);
+  --color-warning: var(--tone-gold-solid);
+  --color-info: var(--tone-info-solid);
+  --color-shell: var(--sand);
+  --color-scrim: color-mix(in srgb, var(--ink) 45%, transparent);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--focus) 35%, transparent);
+}
+
+html[data-world="orbit"] {
+  --paper: #fdfaff;
+  --sand: #ddd8ef;
+  --edge: #ded5ed;
+  --wash: #ece4ff;
+  --accent: #cbb6ff;
+  --tone-mint-bg: #d9e6f3; --tone-mint-ink: #21476a; --tone-mint-solid: #3f7fa0;
+  --tone-rose-bg: #f5dfe8; --tone-rose-ink: #6d2b4b; --tone-rose-solid: #a9577e;
+  --tone-gold-bg: #f1e3c9; --tone-gold-ink: #61461f; --tone-gold-solid: #ad8748;
+  --tone-mute-bg: #ded5ed; --tone-mute-ink: #566079; --tone-mute-solid: #7d7a9c;
+  --world-page-bg: radial-gradient(circle at 50% 80%, #51458e, transparent 65%), linear-gradient(#141a3d, #353a72);
+  --world-stage-bg-color: #1e1d45;
+  --world-stage-bg-image:
+    radial-gradient(circle at 20% 30%, #f8e3a7 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 70% 60%, #ffffff 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 40% 80%, #cfd7ff 0 1px, transparent 2px);
+  --world-stage-bg-size: 160px 130px, 210px 180px, 120px 150px;
+  --world-cloud-color: #dbe7ff;
+  --world-cloud-opacity: .22;
+  --world-bridge-deck: #8f7cc4;
+  --world-bridge-planks: #4b3e77;
+  --world-minimap-bg: #2a2a5e;
+  --world-minimap-island: #bcabef;
+  --world-minimap-stroke: #161a3a;
+  --world-minimap-number: #fdfaff;
+  --world-hero-bg: #3f3a7e;
+  --world-hint-ink: #fffdf4;
+  --world-hint-shadow: 0 1px 4px #141a3db3;
+}
+
+html[data-world="honeywood"] {
+  --paper: #fffaf0;
+  --sand: #f2e5ca;
+  --edge: #e4d3b2;
+  --wash: #fbe4b8;
+  --accent: #f2b84b;
+  --muted: #5f5648;
+  --tone-mint-bg: #dcebd5; --tone-mint-ink: #245c3c; --tone-mint-solid: #3f8360;
+  --tone-rose-bg: #f6dcd0; --tone-rose-ink: #7b3525; --tone-rose-solid: #b35e4a;
+  --tone-gold-bg: #f5dfb2; --tone-gold-ink: #674510; --tone-gold-solid: #b88a2f;
+  --world-page-bg: linear-gradient(#7ad1e0, #f2e1b8 58%, #e8c690);
+  --world-stage-bg-color: #86d3df;
+  --world-stage-bg-image:
+    radial-gradient(ellipse 34px 3px at 20% 30%, color-mix(in srgb, var(--world-cloud-color) 50%, transparent), transparent 70%),
+    radial-gradient(ellipse 26px 2px at 70% 65%, color-mix(in srgb, var(--world-cloud-color) 44%, transparent), transparent 70%);
+  --world-stage-bg-size: 260px 190px, 320px 230px;
+  --world-cloud-color: #fff6df;
+  --world-cloud-opacity: .72;
+  --world-bridge-deck: #c08a52;
+  --world-bridge-planks: #7a522c;
+  --world-island-filter: sepia(.3) hue-rotate(-30deg) saturate(1.16) brightness(1.03);
+  --world-minimap-bg: #a8d7d2;
+  --world-minimap-island: #a3dbb8;
+  --world-minimap-stroke: #2c5a6e;
+  --world-hero-bg: #efd9ae;
+}
+
+html.dark,
+html.dark[data-world="meadow"] {
+  --paper: #20334b;
+  --ink: #fffdf4;
+  --sand: #162338;
+  --edge: #475d77;
+  --muted: #c0cede;
+  --wash: #493916;
+  --accent: #ffcc56;
+  --focus: #63c7d6;
+  --focus-strong: #8de5f0;
+  --tone-mint-bg: #21473d; --tone-mint-ink: #b7efd4; --tone-mint-solid: #57b89a;
+  --tone-rose-bg: #4b2b34; --tone-rose-ink: #ffc6b5; --tone-rose-solid: #d67777;
+  --tone-gold-bg: #4b3d1e; --tone-gold-ink: #ffe3a0; --tone-gold-solid: #d9ad55;
+  --tone-mute-bg: #30465e; --tone-mute-ink: #c0cede; --tone-mute-solid: #7f95ad;
+  --tone-info-bg: #203c5c; --tone-info-ink: #bcd8ff; --tone-info-solid: #5a9bd8;
+  --tone-lilac-bg: #3a2c55; --tone-lilac-ink: #dcc7ff; --tone-lilac-solid: #9c82d4;
+  --tone-peach-bg: #4b3228; --tone-peach-ink: #ffd0b8; --tone-peach-solid: #d88c66;
+  --status-idle: #8fa4bb;
+  --status-working: #63d3ad;
+  --status-failed: #f08b7f;
+  --status-held: #e7b75d;
+  --world-page-bg: linear-gradient(#1d334a, #2b5866 60%, #1d3e52);
+  --world-stage-bg-color: #1f3248;
+  --world-stage-bg-image:
+    radial-gradient(ellipse 36px 3px at 20% 30%, color-mix(in srgb, var(--world-cloud-color) 32%, transparent), transparent 70%),
+    radial-gradient(ellipse 28px 2px at 70% 65%, color-mix(in srgb, var(--world-cloud-color) 28%, transparent), transparent 70%),
+    radial-gradient(ellipse 24px 2px at 45% 85%, color-mix(in srgb, var(--world-cloud-color) 24%, transparent), transparent 70%);
+  --world-stage-bg-size: 240px 180px, 300px 220px, 260px 200px;
+  --world-cloud-color: #dbe8f5;
+  --world-cloud-opacity: .35;
+  --world-bridge-deck: #a67b4c;
+  --world-bridge-planks: #5e452c;
+  --world-minimap-bg: #193049;
+  --world-minimap-island: #4d8a83;
+  --world-minimap-stroke: #a8d2d8;
+  --world-hero-bg: #2f4a6c;
+  --world-choice-thumb: #315a70;
+  --world-hint-ink: var(--ink);
+  --world-hint-shadow: 0 1px 4px #0b1220aa;
+}
+
+html[data-world="orbit"],
+html.dark[data-world="orbit"] {
+  --paper: #20254a;
+  --ink: #fbfaff;
+  --sand: #171a3a;
+  --edge: #474d7c;
+  --muted: #c3c8ea;
+  --wash: #3d3769;
+  --accent: #cbb6ff;
+  --focus: #7fd7e6;
+  --focus-strong: #a2eaf4;
+  --tone-mint-bg: #263c62; --tone-mint-ink: #bcd9ff; --tone-mint-solid: #6b9fdb;
+  --tone-rose-bg: #4a2d4a; --tone-rose-ink: #ffc5e2; --tone-rose-solid: #c77fa8;
+  --tone-gold-bg: #493f2d; --tone-gold-ink: #ffe7b6; --tone-gold-solid: #c7a565;
+  --tone-mute-bg: #34365f; --tone-mute-ink: #cbd0f2; --tone-mute-solid: #8d92c4;
+  --world-page-bg: radial-gradient(circle at 50% 80%, #2e2860, transparent 65%), linear-gradient(#0c102d, #1c1f4b);
+  --world-stage-bg-color: #141735;
+  --world-stage-bg-image:
+    radial-gradient(circle at 20% 30%, #f8e3a7 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 70% 60%, #ffffff 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 40% 80%, #cfd7ff 0 1px, transparent 2px);
+  --world-stage-bg-size: 160px 130px, 210px 180px, 120px 150px;
+  --world-cloud-color: #cbd3ff;
+  --world-cloud-opacity: .18;
+  --world-bridge-deck: #7866b0;
+  --world-bridge-planks: #373061;
+  --world-minimap-bg: #1b1d45;
+  --world-minimap-island: #8172c9;
+  --world-minimap-stroke: #d7d2ff;
+  --world-minimap-number: #fbfaff;
+  --world-hero-bg: #2d2b60;
+  --world-choice-orbit: #20224f;
+  --world-hint-ink: var(--ink);
+  --world-hint-shadow: 0 1px 4px #080b1fcc;
+}
+
+html.dark[data-world="honeywood"] {
+  --paper: #33271f;
+  --ink: #fff7ea;
+  --sand: #241a14;
+  --edge: #66513a;
+  --muted: #d8c5aa;
+  --wash: #5a3f1e;
+  --accent: #f2b84b;
+  --focus: #8ad9dc;
+  --focus-strong: #aeeef0;
+  --tone-mint-bg: #2b4435; --tone-mint-ink: #c5efd0; --tone-mint-solid: #6cb58a;
+  --tone-rose-bg: #54312a; --tone-rose-ink: #ffc9b6; --tone-rose-solid: #d48b72;
+  --tone-gold-bg: #57411f; --tone-gold-ink: #ffe3a5; --tone-gold-solid: #d6a44f;
+  --tone-mute-bg: #43382b; --tone-mute-ink: #e0cfb7; --tone-mute-solid: #9f8b6f;
+  --world-page-bg: linear-gradient(#2d3f52, #63503c 58%, #4a352b);
+  --world-stage-bg-color: #3a342e;
+  --world-stage-bg-image:
+    radial-gradient(ellipse 34px 3px at 20% 30%, color-mix(in srgb, var(--world-cloud-color) 42%, transparent), transparent 70%),
+    radial-gradient(ellipse 26px 2px at 70% 65%, color-mix(in srgb, var(--world-cloud-color) 36%, transparent), transparent 70%);
+  --world-stage-bg-size: 260px 190px, 320px 230px;
+  --world-cloud-color: #ffe7c2;
+  --world-cloud-opacity: .32;
+  --world-bridge-deck: #a67c54;
+  --world-bridge-planks: #64452d;
+  --world-island-filter: sepia(.22) hue-rotate(-25deg) saturate(1.05) brightness(.9);
+  --world-minimap-bg: #2a3a3b;
+  --world-minimap-island: #7f9469;
+  --world-minimap-stroke: #ffe7c2;
+  --world-hero-bg: #6f5a3f;
+  --world-choice-honeywood: #3f342b;
+  --world-hint-ink: var(--ink);
+  --world-hint-shadow: 0 1px 4px #120c08cc;
+  --world-choice-thumb: #4f4636;
+}
+
+/* High-contrast display option: strengthen edges and secondary text without
+   changing the active world's accent or color identity. */
+html[data-contrast="high"] {
+  --edge: color-mix(in srgb, var(--ink) 78%, var(--paper));
+  --muted: color-mix(in srgb, var(--ink) 84%, var(--paper));
+  --page-dot: color-mix(in srgb, var(--ink) 24%, transparent);
+  --line: var(--edge);
+  --line-strong: var(--edge);
+  --color-border: var(--edge);
+  --color-muted-foreground: var(--muted);
+}
+html[data-contrast="high"] .pm-worlds-card,
+html[data-contrast="high"] .pm-activity-card,
+html[data-contrast="high"] .pm-world-roster,
+html[data-contrast="high"] .pm-world-toolbar,
+html[data-contrast="high"] .pm-world-topbar .pm-world-title,
+html[data-contrast="high"] .pm-world-selected { border-width: 3px; }

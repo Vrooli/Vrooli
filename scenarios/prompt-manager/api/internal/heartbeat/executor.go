@@ -1421,7 +1421,7 @@ func (e *Executor) markRunObserverUnavailable(teamID, agentID, runID string) {
 	}
 }
 
-// extractAndStoreHandoff fetches run events and extracts/stores the handoff (best-effort).
+// extractAndStoreHandoff respects the run owner’s final-output selection.
 func (e *Executor) extractAndStoreHandoff(ctx context.Context, teamID, agentID, runID string, endedAt time.Time) {
 	if e.agentClient == nil {
 		return
@@ -1435,16 +1435,22 @@ func (e *Executor) extractAndStoreHandoff(ctx context.Context, teamID, agentID, 
 	const resultReadAttempts = 10
 	for attempt := 0; attempt < resultReadAttempts; attempt++ {
 		run, err := e.agentClient.GetRun(ctx, runID)
-		if err == nil && run != nil && run.Result != nil {
-			if strings.EqualFold(strings.TrimSpace(run.Result.Selection.Status), "selected") && strings.TrimSpace(run.Result.FinalOutput) != "" {
-				e.storeHandoff(ctx, teamID, agentID, runID, endedAt, run.Result.FinalOutput)
+		if err == nil && run != nil {
+			if run.ID != runID {
 				return
 			}
-			if attempt == resultReadAttempts-1 {
-				log.Printf("Warning: final-output resolver did not select a handoff (run %s: status=%s rule=%s)", runID, run.Result.Selection.Status, run.Result.Selection.Rule)
+			// A present resolution is authoritative, including an abstention.
+			if result := run.Result; result != nil {
+				if result.Selection.Status == "selected" && strings.TrimSpace(result.FinalOutput) != "" {
+					e.storeHandoff(ctx, teamID, agentID, runID, endedAt, result.FinalOutput)
+				} else {
+					log.Printf("No selected handoff for run %s (status=%s rule=%s)", runID, result.Selection.Status, result.Selection.Rule)
+				}
+				return
 			}
-		} else if err != nil && attempt == resultReadAttempts-1 {
-			log.Printf("Warning: failed to read resolved handoff (run %s): %v", runID, err)
+		} else if attempt == resultReadAttempts-1 {
+			log.Printf("Could not verify handoff run %s: %v", runID, err)
+			return
 		}
 		if attempt < resultReadAttempts-1 {
 			select {

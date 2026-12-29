@@ -3,10 +3,10 @@
   "qualityProfile": "ultra",
   "qualityAuto": false,
   "periodMode": "clock",
-  "twoDMode": true,
+  "twoDMode": false,
   "showDiagnostics": false,
   "scale": 1,
-  "updatedAt": "2026-09-17T03:28:58Z",
+  "updatedAt": "2026-12-16T06:16:52Z",
   "zoomTarget": "cursor",
   "ambientLife": false
 }

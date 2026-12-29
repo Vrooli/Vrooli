@@ -9,9 +9,9 @@ metadata:
   tags: ["skill"]
   icon: "messagecircle"
   status: "active"
-  revision: 44
+  revision: 45
   createdAt: "2026-01-29T00:00:00Z"
-  updatedAt: "2026-11-24T06:40:00Z"
+  updatedAt: "2026-12-15T06:31:00Z"
   requires:
     scenarios: ["git-control-tower", "prompt-manager", "swarm-manager", "app-issue-tracker", "vrooli", "program-runtime"]
     commands: ["git-control-tower", "prompt-manager work", "swarm-manager", "vrooli scenario", "program-runtime library run"]
@@ -153,23 +153,11 @@ Return structured JSON for review. The caller is responsible for turning an acce
 - First person, conversational
 - Technical enough to be credible, accessible enough to engage
 
-**Thread structure:**
+Choose the structure from the evidence. One incident can sustain one expandable post. Use a thread when several distinct steps deserve their own replies.
 
-1. **Opener** (hook the reader)
-   - "Been heads down on [scenario] this week. Here's what happened"
-   - "Wild debugging session today. Let me walk you through it..."
-   - "Shipped [feature] - here's the journey from idea to done:"
-
-2. **Highlights** (2-5 tweets, one per interesting item)
-   - Agent story: "Watched the agent [action]. It [unexpected thing]..."
-   - Feature: "Finally got [feature] working. Key insight: [learning]"
-   - Bug: "Tracked down a gnarly bug in [area]. Root cause was [thing]"
-   - Arc: "Started as a note in swarm-manager, now it's [result]"
-
-3. **Closer** (reflection or forward look)
-   - "Next up: [what's coming]"
-   - "Lessons learned: [insight]"
-   - "Building in public is [reflection]"
+1. Lead with the unexpected symptom or the result. Make the first two lines legible on their own.
+2. Give the clue that changed the investigation, then show how you tested it. Keep useful detail in the same post when that makes the explanation easier to follow.
+3. Leave readers a way to reproduce the check or a decision rule. Cut the routine sign-off. Test expansion against a direct answer using saves or qualified visits as a second signal.
 
 ---
 
@@ -184,7 +172,7 @@ Return structured JSON for review. The caller is responsible for turning an acce
 **Always:**
 - Sanitize paths before including
 - Output as draft only - no auto-posting
-- Show character counts per tweet (warn only if the **hook** tweet exceeds 280)
+- Keep character counts in draft notes. Only flag a known account or delivery constraint.
 - Cite sources for traceability
 
 **Rate limiting:**
@@ -196,7 +184,7 @@ Return structured JSON for review. The caller is responsible for turning an acce
 ### **10. Verification**
 
 Before presenting output:
-1. **Character count** - Flag the hook tweet if >280 chars. Do not flag body tweets for length — the account's tier in `docs/marketing/strategy/CHANNELS.md` sets the real cap, and per `docs/marketing/methods/post-techniques/hook-vs-body-asymmetry.md` body tweets routinely run 400-600+. Counts that stay flat near 280 across the thread indicate over-trimming, not compliance.
+1. **Opening** - Check the visible lines for a concrete reason to keep reading. Verify the payoff in the next paragraph and the account settings in `docs/marketing/strategy/CHANNELS.md`.
 2. **Sensitive data scan** - Check for paths, keys, emails
 3. **Source validation** - Verify cited sources exist
 4. **Tone check** - Does it read like a builder talking?

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders, screen, waitFor, within } from '@/test-utils/renderWithProviders'
 import { InfoTab } from './InfoTab'
 import { getAgentTeams } from '@/services/agentService'
-import { getHeartbeat, listRuns } from '@/services/heartbeatService'
+import { listHeartbeats, listRuns } from '@/services/heartbeatService'
 import type { Agent } from '@/types/agent'
 
 vi.mock('@/services/agentService', () => ({
@@ -10,7 +10,7 @@ vi.mock('@/services/agentService', () => ({
 }))
 
 vi.mock('@/services/heartbeatService', () => ({
-  getHeartbeat: vi.fn(),
+  listHeartbeats: vi.fn(),
   listRuns: vi.fn(),
 }))
 
@@ -54,13 +54,13 @@ const heartbeat = (teamId: string, status: 'completed' | 'failed' = 'completed',
 describe('InfoTab evidence coverage states', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(getHeartbeat).mockResolvedValue(heartbeat('team-a'))
+    vi.mocked(listHeartbeats).mockImplementation(async (teamId) => [heartbeat(teamId)])
     vi.mocked(listRuns).mockResolvedValue({ runs: [], total: 0, hasMore: false })
   })
 
   it('keeps loading evidence visibly distinct from zero memberships', () => {
     vi.mocked(getAgentTeams).mockReturnValue(new Promise(() => {}))
-    vi.mocked(getHeartbeat).mockReturnValue(new Promise(() => {}))
+    vi.mocked(listHeartbeats).mockReturnValue(new Promise(() => {}))
     vi.mocked(listRuns).mockReturnValue(new Promise(() => {}))
 
     renderWithProviders(<InfoTab agent={agent} />, { withRouter: true })
@@ -92,9 +92,9 @@ describe('InfoTab evidence coverage states', () => {
 
   it('distinguishes partial signal coverage and failed latest-run attention', async () => {
     vi.mocked(getAgentTeams).mockResolvedValue([membership('team-a'), membership('team-b')])
-    vi.mocked(getHeartbeat).mockImplementation(async (teamId) => {
+    vi.mocked(listHeartbeats).mockImplementation(async (teamId) => {
       if (teamId === 'team-b') throw new Error('heartbeat unavailable')
-      return heartbeat('team-a', 'failed')
+      return [heartbeat('team-a', 'failed')]
     })
 
     renderWithProviders(<InfoTab agent={agent} />, { withRouter: true })
@@ -102,18 +102,18 @@ describe('InfoTab evidence coverage states', () => {
     expect(await screen.findByText('Partial coverage')).toBeInTheDocument()
     expect(screen.getAllByText('Attention')).toHaveLength(2)
     expect(within(screen.getByLabelText('Agent profile summary')).getByText('1')).toBeInTheDocument()
-    await waitFor(() => expect(getHeartbeat).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(listHeartbeats).toHaveBeenCalledTimes(2))
   })
 
   it('labels fully observed current health as observed, not partial', async () => {
     vi.mocked(getAgentTeams).mockResolvedValue([membership('team-a')])
-    vi.mocked(getHeartbeat).mockResolvedValue({
+    vi.mocked(listHeartbeats).mockResolvedValue([{
       ...heartbeat('team-a'),
       lastExecution: {
         ...heartbeat('team-a').lastExecution!,
         endedAt: new Date().toISOString(),
       },
-    })
+    }])
 
     renderWithProviders(<InfoTab agent={agent} />, { withRouter: true })
 
@@ -132,7 +132,7 @@ describe('InfoTab evidence coverage states', () => {
 
   it('labels old execution evidence as stale instead of current health', async () => {
     vi.mocked(getAgentTeams).mockResolvedValue([membership('team-a')])
-    vi.mocked(getHeartbeat).mockResolvedValue(heartbeat('team-a'))
+    vi.mocked(listHeartbeats).mockImplementation(async (teamId) => [heartbeat(teamId)])
 
     renderWithProviders(<InfoTab agent={agent} />, { withRouter: true })
 
@@ -164,7 +164,7 @@ describe('InfoTab evidence coverage states', () => {
 
   it('scopes owner history through heartbeat profile keys instead of the Prompt Manager agent slug', async () => {
     vi.mocked(getAgentTeams).mockResolvedValue([membership('team-a'), membership('team-b')])
-    vi.mocked(getHeartbeat).mockImplementation(async (teamId) => heartbeat(teamId, 'completed', `${teamId}/profile`))
+    vi.mocked(listHeartbeats).mockImplementation(async (teamId) => [heartbeat(teamId, 'completed', `${teamId}/profile`)])
     vi.mocked(listRuns).mockImplementation(async (opts = {}) => ({
       runs: [{ id: `${opts.profileKey}-run`, taskId: 'task-1', status: 'completed', startedAt: '2026-09-16T10:00:00Z', agentId: agent.id }],
       total: 1,
@@ -180,7 +180,7 @@ describe('InfoTab evidence coverage states', () => {
 
   it('keeps mixed owner profile reads visibly partial', async () => {
     vi.mocked(getAgentTeams).mockResolvedValue([membership('team-a'), membership('team-b')])
-    vi.mocked(getHeartbeat).mockImplementation(async (teamId) => heartbeat(teamId, 'completed', `${teamId}/profile`))
+    vi.mocked(listHeartbeats).mockImplementation(async (teamId) => [heartbeat(teamId, 'completed', `${teamId}/profile`)])
     vi.mocked(listRuns).mockImplementation(async (opts = {}) => {
       if (opts.profileKey === 'team-b/profile') throw new Error('owner profile unavailable')
       return { runs: [{ id: 'team-a-run', taskId: 'task-1', status: 'completed', startedAt: '2026-09-16T10:00:00Z', agentId: agent.id }], total: 1, hasMore: false }

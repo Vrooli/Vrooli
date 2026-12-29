@@ -1,0 +1,35 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Production kit: Archive / Public-Domain Documentary Kit. Produce an archive documentary that shows primary evidence in order and attributes every asset.",
+  "entry": "SKILL.md",
+  "icon": "boxes",
+  "id": "video-kit-archive-documentary",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-kit-archive-documentary",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_registry.py kits show",
+      "python3 tools/media-production/video_capabilities.py plan"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "video-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "kit",
+    "documentary"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

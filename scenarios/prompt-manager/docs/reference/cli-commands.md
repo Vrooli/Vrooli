@@ -54,6 +54,7 @@ owns the current set.
 | `prompt-manager action` | Manage typed executable Action contracts |
 | `prompt-manager graph` | Relationship graph analysis |
 | `prompt-manager metadata` | Fetch URL metadata |
+| `prompt-manager world` | Inspect or update world display preferences |
 | `prompt-manager status` | Check API health |
 | `prompt-manager configure` | View/update CLI settings |
 
@@ -342,7 +343,7 @@ prompt-manager tag create performance --color="#FF5733" --description="Performan
 
 [CODE: cli/agents/agents.go]
 
-Agents represent AI entities visualized in the 3D world. They are organized into teams and reference skills in their markdown files.
+Agents represent AI entities shown in Agent Worlds. They are organized into teams and reference skills in their markdown files.
 
 ### prompt-manager agent list
 
@@ -360,9 +361,19 @@ Show agent details including appearance and metadata.
 prompt-manager agent show <id> [--json]
 ```
 
+### prompt-manager agent verify-conversation
+
+Open **Check with another agent** below a saved chat and copy its command to an agent using the same installation. The command contains identifiers only. Keep them within the intended workspace.
+
+```bash
+prompt-manager agent verify-conversation <agent-id> --run <run-id> --first-request <original-request-uuid> [--team <team-id>] [--json]
+```
+
+Use the original conversation request ID. Omit the team only for an independent agent. A successful check returns the run ID and verified conversation identifiers. A mismatch or missing confirmation exits with an error. The command does not send a message, fetch the event stream on a supporting server, grant access or establish that a provider can resume the session.
+
 ### prompt-manager agent soul
 
-Get or set SOUL.md content for an agent.
+Get or set the agent’s standing instructions in `AGENT.md`. The command keeps the name `soul` for compatibility.
 
 ```bash
 prompt-manager agent soul <id> [--set='content'] [--file=path] [--json]
@@ -1033,6 +1044,26 @@ prompt-manager metadata fetch https://example.com/article
 # Title: Article Title
 # Description: Article description...
 # Site: Example Site
+```
+
+---
+
+## World
+
+### prompt-manager world config
+
+Show the current WorldService display preferences.
+
+```bash
+prompt-manager world config [--json]
+```
+
+### prompt-manager world update
+
+Update a world display preference. `--ambient-life` selects whether decorative wildlife, chases and reactions play; real agent work and Attention stay visible either way.
+
+```bash
+prompt-manager world update --ambient-life=on|off [--json]
 ```
 
 ---

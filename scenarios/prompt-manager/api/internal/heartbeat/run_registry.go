@@ -29,6 +29,8 @@ type ActiveRun struct {
 // world feed is the consumer; the registry never blocks on it.
 type RunObserver interface {
 	RunStarted(run ActiveRun)
+	// RunChanged updates ownership without announcing a new execution.
+	RunChanged(run ActiveRun)
 	// RunEnded reports the outcome the registry knows: failed with a message,
 	// or ended cleanly (message "stopped" when an operator stopped it).
 	RunEnded(run ActiveRun, endedAt time.Time, failed bool, message string)
@@ -113,8 +115,12 @@ func (r *RunRegistry) register(teamID, agentID, runID string, startedAt time.Tim
 	}
 	r.active[registryKey(teamID, agentID)] = run
 	r.persistLocked()
-	if notifyStarted && r.observer != nil {
-		r.observer.RunStarted(*run)
+	if r.observer != nil {
+		if notifyStarted && run.State == ObligationRunning {
+			r.observer.RunStarted(*run)
+		} else {
+			r.observer.RunChanged(*run)
+		}
 	}
 }
 
@@ -156,6 +162,9 @@ func (r *RunRegistry) MarkRunObserverUnavailable(teamID, agentID, runID string) 
 	}
 	run.CancelFn = nil
 	r.persistLocked()
+	if r.observer != nil {
+		r.observer.RunChanged(*run)
+	}
 }
 
 // ListActive returns a snapshot of all active runs.

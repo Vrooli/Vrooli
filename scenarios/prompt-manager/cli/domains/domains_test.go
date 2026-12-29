@@ -20,6 +20,7 @@ func TestCommandGroupsRegistersExpectedDomainGroups(t *testing.T) {
 		"Search",
 		"Discovery",
 		"Graph",
+		"World",
 		"Coverage Space",
 	}
 

@@ -1,3 +1,4 @@
+import { Code, ConnectError } from '@connectrpc/connect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor } from '@/test-utils/renderWithProviders'
 import { renderWithProviders } from '@/test-utils/renderWithProviders'
@@ -11,16 +12,20 @@ import {
   continueRun,
   createMemberConversation,
   getRunDetails,
-  getRunEvents,
+  getRunEventPage,
   newConversationRequestId,
   type RunDetails,
 } from '@/services/heartbeatService'
+
+vi.mock('@/lib/api/heartbeat', () => ({
+  previewConversation: vi.fn().mockResolvedValue({ profileKey:'member.test',roleRef:'coding',maxTurns:12,profileRevision:'rev-1' }),
+}))
 
 vi.mock('@/services/heartbeatService', () => ({
   continueRun: vi.fn(),
   createMemberConversation: vi.fn(),
   getRunDetails: vi.fn(),
-  getRunEvents: vi.fn(),
+  getRunEventPage: vi.fn(),
   newConversationRequestId: vi.fn(),
 }))
 
@@ -59,9 +64,10 @@ const memberships = [{ teamId: 'team-a', teamName: 'Marketing', agentId: 'ada' }
 const identity = { agentId: 'ada', teamId: 'team-a' }
 
 beforeEach(() => {
+  sessionStorage.clear()
   vi.clearAllMocks()
   vi.mocked(getRunDetails).mockResolvedValue(makeRun())
-  vi.mocked(getRunEvents).mockResolvedValue([])
+  vi.mocked(getRunEventPage).mockResolvedValue({ events: [], hasMore: false })
 })
 
 describe('MemberConversationPanel', () => {
@@ -82,13 +88,15 @@ describe('MemberConversationPanel', () => {
 
     expect(screen.getByTestId('conversation-context')).toHaveTextContent('Marketing')
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review message' }))
+    fireEvent.click(await screen.findByText('Start and send'))
 
     await waitFor(() =>
       expect(createMemberConversation).toHaveBeenCalledWith({
         teamId: 'team-a',
         agentId: 'ada',
         message: 'hello',
+        reviewedProfileSnapshot: JSON.stringify({ profileKey: 'member.test', roleRef: 'coding', maxTurns: 12, profileRevision: 'rev-1' }),
         requestId: 'req-start',
       }),
     )
@@ -109,10 +117,13 @@ describe('MemberConversationPanel', () => {
     )
 
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review message' }))
+    fireEvent.click(await screen.findByText('Start and send'))
 
     const recovery = await screen.findByTestId('conversation-recovery')
     expect(recovery).toHaveAttribute('data-operation', 'start')
+    expect(screen.getByRole('textbox')).toHaveValue('hello')
+    expect(screen.getAllByText(/response lost/)).toHaveLength(1)
   })
 
   it('labels a failed turn as a continue recovery', async () => {
@@ -137,6 +148,73 @@ describe('MemberConversationPanel', () => {
 
     const recovery = await screen.findByTestId('conversation-recovery')
     expect(recovery).toHaveAttribute('data-operation', 'continue')
-    expect(continueRun).toHaveBeenCalledWith('run-1', 'second', { requestId: 'turn-1' })
+    expect(screen.getByRole('textbox')).toHaveValue('second')
+    expect(continueRun).toHaveBeenCalledWith('run-1', 'second', { requestId: 'turn-1', conversation: { ...identity, firstRequestId: 'req-first' } })
   })
+
+  it.each(['start', 'continue'])('restores a lost %s only for its membership and retries once', async (operation) => {
+    const storage = memoryStorage()
+    if (operation === 'continue') {
+      writeConversationSession(createConversationSession(identity, 'run-1', 'first'), storage)
+    }
+    const dispatch = operation === 'start' ? createMemberConversation : continueRun
+    vi.mocked(newConversationRequestId).mockReturnValue('original')
+    vi.mocked(createMemberConversation).mockResolvedValue(makeRun())
+    vi.mocked(continueRun).mockResolvedValue(undefined)
+    vi.mocked(dispatch).mockRejectedValueOnce(new Error('offline'))
+    const panel = (target: { agentId: string; teamId?: string }) => (
+      <MemberConversationPanel agents={agents} memberships={memberships} identity={target}
+        onIdentityChange={vi.fn()} storage={storage} />
+    )
+    const view = renderWithProviders(panel(identity))
+    fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'private turn' } })
+    fireEvent.click(screen.getByRole('button', { name: operation === 'start' ? 'Review message' : 'Send message' }))
+    if (operation === 'start') fireEvent.click(await screen.findByText('Start and send'))
+    await screen.findByRole('alert')
+    view.rerender(panel({ agentId: 'ada' }))
+    expect(screen.getByRole('textbox')).toHaveValue('')
+    expect(screen.queryByRole('alert')).toBeNull()
+    view.unmount()
+
+    renderWithProviders(panel(identity))
+    expect(await screen.findByRole('textbox')).toHaveValue('private turn')
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('textbox')).toHaveAttribute('readonly')
+    expect(screen.getByText(/Delivery unconfirmed/)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry message' }))
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue(''))
+    expect(dispatch).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(dispatch).mock.calls[1]).toEqual(vi.mocked(dispatch).mock.calls[0])
+    expect(newConversationRequestId).toHaveBeenCalledTimes(1)
+  })
+})
+
+it('pauses on a rejected saved target and rechecks without dispatching', async () => {
+  const storage = memoryStorage()
+  writeConversationSession(createConversationSession(identity, 'run-1', 'first'), storage)
+  vi.mocked(getRunEventPage).mockRejectedValueOnce(new ConnectError('wrong team', Code.AlreadyExists))
+  renderWithProviders(<MemberConversationPanel agents={agents} memberships={memberships} identity={identity}
+    onIdentityChange={vi.fn()} storage={storage} pollIntervalMs={5} />)
+  const retry = await screen.findByRole('button', { name: 'Check again' })
+  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(getRunEventPage).toHaveBeenCalledTimes(1)
+  fireEvent.click(retry)
+  await screen.findByRole('textbox')
+  expect(getRunEventPage).toHaveBeenCalledTimes(2)
+  expect(getRunEventPage).toHaveBeenLastCalledWith('run-1', { conversation: { ...identity, firstRequestId: 'first' } })
+  expect(continueRun).not.toHaveBeenCalled()
+  expect(createMemberConversation).not.toHaveBeenCalled()
+})
+
+it('keeps an unconfirmed message private and prevents forgetting it after denial', async () => {
+  const storage = memoryStorage()
+  writeConversationSession({ ...createConversationSession(identity, 'run-1', 'first'),
+    pendingTurn: { requestId: 'turn-2', message: 'private draft' } }, storage)
+  vi.mocked(getRunEventPage).mockRejectedValueOnce(new ConnectError('denied', Code.PermissionDenied))
+  renderWithProviders(<MemberConversationPanel agents={agents} memberships={memberships} identity={identity}
+    onIdentityChange={vi.fn()} storage={storage} />)
+  await screen.findByRole('button', { name: 'Check again' })
+  expect(screen.queryByRole('button', { name: /Forget/ })).toBeNull()
+  expect(screen.queryByDisplayValue('private draft')).toBeNull()
+  expect(screen.getByText(/awaiting confirmation/)).toBeVisible()
 })

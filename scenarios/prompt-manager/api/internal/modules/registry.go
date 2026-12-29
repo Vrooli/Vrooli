@@ -7,6 +7,7 @@ import (
 	"prompt-manager/internal/skills"
 	"prompt-manager/internal/store"
 	"prompt-manager/internal/tags"
+	"prompt-manager/internal/threads"
 
 	"github.com/vrooli/api-core/database"
 )
@@ -18,6 +19,7 @@ func AllSchemas() []database.SchemaProvider {
 		database.SchemaProviderFunc(skillreads.Schema),
 		database.SchemaProviderFunc(objectives.Schema),
 		database.SchemaProviderFunc(tags.Schema),
+		database.SchemaProviderFunc(threads.Schema),
 		database.SchemaProviderFunc(store.HeartbeatAttemptPublicationSchema),
 	}
 }

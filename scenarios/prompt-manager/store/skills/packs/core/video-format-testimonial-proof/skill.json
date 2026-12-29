@@ -1,0 +1,34 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Produce a testimonial proof film from real customer evidence with truthful claims, strong cold-open, product-through-output visual grammar and broadcast captions.",
+  "entry": "SKILL.md",
+  "icon": "quote",
+  "id": "video-format-testimonial-proof",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-format-testimonial-proof",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill read",
+      "python3 tools/media-production/video_registry.py"
+    ],
+    "scenarios": [
+      "prompt-manager"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "format",
+    "social-ads"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

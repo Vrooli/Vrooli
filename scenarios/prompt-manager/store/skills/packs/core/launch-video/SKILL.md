@@ -1,6 +1,6 @@
 ---
 name: "launch-video"
-description: "Discover offer-eligible customer value, then direct, capture, compose, critique, and deliver a source-grounded launch-video draft with inexpensive teaser and deliberate flagship profiles, using real product evidence and local HyperFrames rendering."
+description: "Make one complete, source-grounded launch film for a sellable scenario: real product proof, approved claims, a full-runtime story and exact-version operator review, assembled from configurable capability routes rather than one prescribed approach or renderer."
 license: "CC-BY-4.0"
 metadata:
   kind: "skill"
@@ -9,124 +9,74 @@ metadata:
   tags: ["marketing", "video", "launch"]
   icon: "video"
   status: "active"
-  revision: 51
+  revision: 54
   createdAt: "2026-09-17T00:00:00Z"
-  updatedAt: "2026-12-13T00:00:00Z"
+  updatedAt: "2026-12-16T00:00:00Z"
   requires:
-    scenarios: ["prompt-manager", "landing-page-business-suite", "brand-manager", "device-studio", "program-runtime"]
-    commands: ["prompt-manager skill read", "brand-manager", "vrooli scenario port", "program-runtime library run", "device-studio renders export"]
+    scenarios: ["prompt-manager", "brand-manager", "video-studio", "browser-automation-studio", "device-studio", "audio-tools", "prose-studio"]
+    commands: ["prompt-manager skill read", "python3 tools/media-production/video_capabilities.py plan", "python3 tools/media-production/video_registry.py validate", "python3 tools/media-production/launch_director.py new-approach", "video-studio productions stage"]
   origin:
     kind: "authored"
 ---
 ## Tools focus: Launch Video
 
-Produce a launch-video draft for **one sellable scenario**: discover useful customer workflows, select benefits the intended offer reliably provides, and show genuine product proof. Preserve approved claim meaning and record every source. The render is a draft for operator judgement, never a published or approved asset; a blocked launch stays incomplete (a concept study is no substitute).
+Make **one complete launch film for one sellable scenario**: current evidence, a promise the product can prove, the full story for its target runtime, and exact-version operator review. This skill owns the launch destination, claim honesty and authority boundaries. It deliberately does **not** own the method for research, prose, capture, b-roll, voice, music, editing, approaches or delivery.
 
-Read `prompt-manager skill read creative-pairs` before storyboarding. Apply the profile below per cut. Share verified capture across cuts and keep the total within the authorized budget. Never burn demo, sample, status or production labels into the video. Check both edges of every exported shot. Keep provenance in the review files.
+Route each concern through the matching capability skill and the route that fits this film. Capability guidance is a decision aid, **not a mandate**: if a better trusted route exists, use it; if a recurring need is missing from the data, add the route/approach/adapter record so later films can use it too. Do not follow a listed tool by habit when the story asks for something else.
 
-Before a revision, replay the exact rated film and locate the objection on its timeline. Separate the story the operator preferred from the look they preferred. A checkout illustration once made a developer tool look like a shopping ad. On mute, can a new viewer identify whose work is changing from the first action? For a narrative hook, let the footage earn curiosity before adding a title. Keep the meaningful action legible at phone width.
+### Assemble from capabilities, not one catch-all method
 
-For each complaint, record the old beat, what changed in the export, and what remains unresolved. Reordering shots over one track tests the opening. It cannot establish better music or voice acting. Compare sound separately, then check the join in the whole film. Keep any unavailable baseline visible as a recovery issue.
+Capability records live in `templates/video/capabilities/`; each has a generated `video-*` skill and an open list of routes, limits, methods and quality signals. Read the capability you are working in.
 
-Direct understanding before polish: problem, promise, decisive genuine product proof, a usable next action. Duration follows the workflow and readable proof unless a channel or operator limit applies; a changed value proposition means a rebrief.
-
-| Profile (skill input, not a CLI flag) | Path | Cost boundary |
-|---|---|---|
-| `teaser` (default) | One story, one direction, shot plan, draft, exported-file review | About 15-30 s (24 s default); reuse licensed audio or compare 2 governed takes |
-| `flagship` (major launch, hero film, investor-quality) | Three directions, four styleframes, animatic, final composition, critique, revision | Requested duration; 3 governed takes; record render, retry and generation costs |
-
-Narration is opt-in. Method: `references/` (relative): `production.md` (checkpoints, discovery and offer eligibility, visual continuity, shots, styleframes; read before choosing scenes), `capture.md`, `safety.md` (before any lifecycle action or capture), `review.md`, `audio-review.md`, `plan-format.md` (version 3; `--historical` for retained 1 and 2), `examples.json` and `learning.md` (`scripts/production.py examples <intent>`; never copy a reference film), plus `broll.md`, `screen-presentation.md`, `channel-variants.md`, `upstream.md`. `scripts/production.py --help` covers plan checks, shot retrieval and media inspection; `scripts/workflow.py` freezes render inputs and joins verification. Load only relevant upstream HyperFrames guidance (recorded commit, session scratch); run no upstream self-update or feedback command. Vrooli owns authority, truth, provenance and delivery; HyperFrames owns composition and rendering.
-
-### 1. Boundaries
-
-In scope: one launch video for one scenario (or the landing-page home route's bundle video), with its sources, capture, composition, render, poster, share copy, recorded conflicts and gaps, and the demo world on a presentation instance. Out of scope: non-launch videos; uploading, posting, scheduling; approving a Content Desk draft; editing brand-manager, landing-page or `docs/marketing/` canon; seeding live or writing to the operator's workspace; surfaces the instance cannot own (control plane, node fleet), reported as gaps.
-
-### 2. Resolve the product
-
-Write at the top of `sources.md`: scenario key; product name (`scenarios/<scenario>/.vrooli/service.json` `service.displayName`); brand slug (`vrooli scenario info <scenario> --json` `.scenario.branding.brand`; null means the scenario key, assumption recorded); brand record (`brand-manager assignments status <scenario>`); landing route (`/apps/<brand slug>`, `/` for a bundle), confirmed against the live presentation (landing-page data, not manifest data).
-
-### 3. Story sources, in priority order
-
-Resolve audience, offer, deliverable, variant and deployment targets first (Offer Desk graph and release path, package and readiness evidence); commercial intent does not prove reliability. Read every row that exists; a higher row wins; record each conflict with both values and the winner in `sources.md`.
-
-| # | Source | How to read | Use for |
+| Concern | Record | Skill | Route examples (see record for full list/limits) |
 |---|---|---|---|
-| 1 | Live landing page | `curl -s -X POST -H 'Content-Type: application/json' -d '{"route":"<route>"}' http://127.0.0.1:$(vrooli scenario port landing-page-business-suite API_PORT)/landing_page_business_suite.v1.LandingConfigService/GetLandingConfig` | Approved meaning, availability qualifiers, exact-copy limits, theme, assets |
-| 2 | Verified Content Desk claims | `content-desk claims list` (stopped: record "not available") | Claims the video may state |
-| 3 | Campaign, business and voice docs | `docs/marketing/strategy/CAMPAIGNS.md`, `PRODUCT-LINE.md`, `STRATEGY.md`, `CHANNELS.md`, `docs/marketing/catalogs/post-types/video/`, `scenarios/<scenario>/docs/business/GO-TO-MARKET.md`, `MONETIZATION.md`, PRD branding | Angle, channels, date, audience, pricing, voice, length, captions, disclosure |
+| What should be in the film | `research.json` | `video-research` | product/repo inspection, LPBS config, Content Desk claims, Offer Desk, brand assets, strategy docs, search-hub |
+| Authored words | `prose.json` | `video-prose` | Prose Studio situations, approved existing copy, direct agent drafting |
+| Real recordings | `capture.json` | `video-capture` | Browser Automation Studio, Device Studio, device-control, presentation-instance fixtures, quick page capture |
+| B-roll / inserts | `broll.json` | `video-broll` | image-tools, asset-3d, Blender, Three.js, Graphics Studio, owned/licensed library |
+| Voice / narration | `voice.json` | `video-voice` | Audio Tools TTS, recorded human, narration alignment, Prose Studio voice lines |
+| Music / sound design | `music.json` | `video-music` | Music Tools generated takes, Music Library reuse, Audio Tools processing, scene audio stems, licensed/rough |
+| Edit / compositing | `edit.json` | `video-edit` | HTML Film, HyperFrames, Remotion, Blender, Three.js, FFmpeg, or another registered route |
+| Format / approach / style | `approaches.json` | `video-approaches` | format registry, open launch-approach catalog, scenario design-token extraction, author-new-approach |
+| Review / floors | `review.json` | `video-review` | video-floors, film folder checks, script/text floors, DOM composition audit, visual/listening review, exact-version review |
+| Packaging / delivery | `delivery.json` | `video-delivery` | Video Studio library/production ledger, Asset Studio promotion, film folder, Graphics Studio posters, channel variants, operator-gated distribution |
 
-Limits: read the landing page through the API, never seed files (empty presentation: not listed; continue from row 2 and say so). Keep availability qualifications; narrow or omit a claim the film would mislead on without an in-film qualifier (the operator rejected persistent demo, mock or date labels; provenance belongs in the report and share context). Write no claim a row does not support; withhold a disputed one. Claim fidelity, not page order: reorder, omit, combine or paraphrase without widening scope, certainty, availability, performance or pricing, keeping wording, source and qualification in `product-truth.md`. Locked or legally fixed wording stays verbatim; a meaning-changing rewrite is recorded and omitted until approved. Discovery, `product-brief.json` and offer eligibility follow `references/production.md`.
+Format/story craft skills (`video-production`, `video-story`, `video-craft`, `video-marketing-ads`, `video-format-*`) and generated approach references (`video-launch-*`) are optional context. Follow the film's destination and data records; do not treat any of them as a universal recipe.
 
-### 4. Visual sources and authority
+### Configure from data, keep choices open
 
-Brand Manager owns identity assets and explicit restrictions; the landing page is a visual reference, not a layout mandate. Choose a product-specific treatment, record its relationship to the sources, preserve shipped marks and report conflicts. Read `brand-manager brands get <brand id>`, `brands tokens <brand id>`, `assets list --brand-id <brand id>`, `assets download <asset id> --out <file>`, `styles get --id <style id>` and `design generate --brand-id <brand id>` (save its output as `composition/DESIGN.md`), the rendered route (`references/production.md`, "Landing-page visual continuity"), and `scenarios/<scenario>/ui/src/design-tokens.css`. An empty brand `colors` or `typography` is not unbranded: read the container style and product line first; a product-line style beats `docs/marketing/strategy/IMAGE_STYLE.md`. Use shipped icons and `og-image.png` (from `brand-manager apply run`) as is. Copy fonts and logos into `composition/assets/`; load nothing from the network at render time. Compare video frames with the saved references before expensive rendering.
+1. **Start from a seeded, overridable plan.** Write a `vrooli.video.brief/v1` record (objective, audience, offer or idea, success metric; optional channel/aspect/runtime/scenario/profile/approach/format/seed) and run:
+   ```bash
+   python3 tools/media-production/video_capabilities.py plan --brief brief.json --seed <seed>
+   ```
+   It deterministically picks starter routes where a capability declares a seed pool and lists alternatives; `--set capability=route` overrides a route with a recorded reason. The plan is a starting configuration, not a locked workflow.
+2. **Design style defaults to the scenario's own identity.** `python3 tools/media-production/launch_director.py scenario-style <scenario>` extracts canonical `ui/src/design-tokens.css` `--color-*`/`--font-*` tokens programmatically (then `.vrooli/styling.json`), with seeded aesthetics only as fallback. If Brand Manager differs from newer scenario tokens, report the drift; do not silently override canonical tokens.
+3. **Approach is independent of style and catalog.** Read or adapt the open approach registry, or author the approach this brief needs (`launch_director.py new-approach <id> --name ... --format ... --thesis ...`). Adding formats/approaches/routes/adapters is a data record + validation + skill sync, not engine surgery: `video_registry.py validate` and `sync-skills` own sync.
+4. **Directions must convey the whole story.** For flagship work generate three materially distinct approaches/directions (`launch_director.py directions --scenario <scenario> --count 3 --seed <seed> --runtime <seconds>`), with different approach families and dials. Compare complete full-runtime story treatments/animatics (hook → proof/turn → result/close). Short visual look studies may test a look, but they are **not** complete candidate films and cannot replace a full story. Freeze the chosen direction as `artifact.launch_direction` at the Video Studio format stage.
+5. **A renderer is a route, not a house religion.** Choose the compositor/renderer/capture/audio route from the approach, assets and brief (for example HTML Film, HyperFrames, Remotion, Blender, Three.js, FFmpeg, or another trusted tool you add as an adapter/capability route). Verify a representative frame/short motion and qualifying checks before a full render; switch routes and improve the data instead of fighting a tool that cannot express the idea.
 
-Device treatment goes through `device-studio.launch-video-shot` in Program Runtime (`save`, `submit` with a stable idempotency key, `observe`, `cancel`, then `device-studio renders export` to a new path); see `references/screen-presentation.md`. For Image Tools `jobs get → jobs list`, follow the `scene-preparation-stage.inspect-jobs` route in that reference; do not provide caller/provenance fields because the verified session harness supplies identity. Add no polling ledger or render loop.
+### Launch-specific truth and authority
 
-### 5. Footage: the real product
+- **One scenario, one promise, one next action.** Read current sources and real product surfaces; every on-screen claim/qualifier traces to the approved truth ledger (see `video-research`). No invented metrics, testimonials, customer voices or rebuilt product UI.
+- **Real proof.** Capture the current presentation instance with safe demo data; retain provenance, raw/rejected takes and fixture scope. A UI fixture proves UI behavior/rendering only, not backend capability. Never use a personal/operator session or mutate a live workspace for a public film; disclose authored demo/fixture/generated/synthetic material where required.
+- **Full film, not static slideshow or excerpt.** The product's action/result and the story's turn must be visible within the runtime. No page chrome/counter/footer debris or accidental deck layout; readable at phone width and muted.
+- **Authority boundaries.** Do not publish, upload, schedule, post, message outside Vrooli, create accounts, spend money, enter unpaid/paid provider routes, commit secrets or mutate brand/landing/marketing canon, approve Content Desk drafts or rewrite locked exact copy. These need explicit operator authority. A missing approval or blocker stays reported honestly; a direction study is not a released product proof.
 
-Show the actual product; never rebuild its interface in composition HTML. Prefer a **presentation instance** (`docs/architecture/presentation-instances.md`). Complete `safety-report.md` from `references/safety.md` (what database, storage, dependencies and effects follow the instance), then start only what it establishes as safe:
+### Gates are data-owned; do not restate thresholds
 
-```bash
-vrooli scenario start "<scenario>" --instance presentation --variant-dependencies "<verified-duplicable-dependencies>"
-vrooli scenario wait "<scenario>"
-vrooli scenario status "<scenario>" --instance presentation
-```
+Use the canonical owners and attach their reports to the Video Studio 9-stage production (`brief → format → script → previs → assets → edit → master → review → learn`; required artifacts/checks/thresholds live in `templates/video/craft/pipeline/stages.json`):
 
-Run wait once after start. Use status only as a single diagnostic snapshot
-when you need the instance's ports or lifecycle details.
+- **Format/direction:** `artifact.launch_direction` with `ok: true` from `launch_director.py`/capability plan; design-style provenance/drift and open-catalog distinctness recorded.
+- **Story/copy:** script/package record linted by `tools/media-production/script_lint.py`; authored copy through `video-prose`/Prose Studio when that route fits. Compile text/captions/overlays with `text_layers.py` and pass the text floor report.
+- **Assets/capture:** real evidence/source map, rights/provenance, fixture/data disclosure, qualified representative frames; capture routes and limits from `video-capture`.
+- **Edit/master:** choose a route that fits the film; keep editable source, receipts and a swappable film folder (`film.py` init/attach-picture/seal/lint/check or the route's equivalent receipts). Run the route's relevant composition/layout audit and craft floors before a full render (for HTML/DOM compositions, `html_film.py audit`); fix defects first. A green technical check never proves taste.
+- **Review:** inspect the exact delivered export for comprehension, phone-width muted, sound-only, claims/disclosure and craft; record issues with timestamp/severity/disposition and read the judgment prompts. Operator acceptance is an exact-version review in Video Studio; agents never substitute a self/AI score. `plan.flagship=true` requires the flagship review threshold/decision in the stage data.
+- **Delivery:** register the exact work/version and verify locations in Video Studio; keep review masters in managed storage; promote selected bytes to Asset Studio for provenance/release workflow; compile poster/thumbnail through Graphics Studio packaging with floors; leave publishing/account actions to the operator.
 
-The follow list changes dependency discovery and does not isolate startup; a listed missing variant fails closed (never remove it). A shared-build refusal is a stop, never a reason to restart live or rebuild common packages. Stop only instances you started. If safe capture is unavailable, reuse current verified evidence or report the blocker; live read-only capture needs the task's authority and a privacy assessment, never an automatic fallback. Authorized mocked data uses the bounded frontend fixture path (`capture_mode: ui-fixture`, `proof_scope: ui`, claims limited to what the UI shows).
+Read `video-production` for orchestration, `video-story`/`video-prose` for story/copy, and the owning capability skill for each concern. For existing plans, follow the plan/execution skill instead of re-deriving the method here.
 
-**An instance starts empty and empty is not the deliverable**: an undressed instance is worse than live. Dress the demo world before any capture through the product's own interfaces (never live, never a database write, invented identifiers only; method and fallback in `references/capture.md`) and record it in `demo-world.md` and `sources.md`. A surface that cannot be populated is populated another way, cut, or shipped empty as a recorded defect.
+### Output expectations
 
-Reuse footage of the current build (`~/.vrooli/evidence/`, the effort folder, `scenarios/<scenario>/bas/flows/`) only if it shows the current UI and story scenes, else at the instance's `UI_PORT`. Prove each benefit with a connected sequence of real actions and results (never the first open or camera motion alone) at source pixels that meet output pixels on both axes; read every capture back. **Keep every reject in `alternates/footage/` with a line on why.** Never repaint the product; highlights and labels are HTML overlays; land cuts on the music cues (`<brag assets>/music/cues/<track>.music-cues.json`) unless readability suffers.
+A launch production delivers: the brief/truth and source map; chosen format/approach/design-style direction record; complete story/script and package; capture/asset provenance; editable source and deterministic render receipt; passing floor/audit reports; the exact master registered and playable from Video Studio managed storage (selected bytes promotable to Asset Studio); packaging/copy consistent with approved truth; and honest remaining gaps/operator actions. If the best eligible promise cannot be captured safely, report the gap and reconsider the story explicitly rather than substituting fake UI or a lesser claim silently.
 
-### 6. Delivery
-
-Output goes to `~/.vrooli/plan-artifacts/efforts/<campaign effort>/launch-video-<date>/` if a launch effort exists, else `~/.vrooli/evidence/<brand slug>-launch-video-<date>/`. Render a draft without approval and never send `hyperframes feedback` (it posts publicly); brag's step 1 is replaced by §2-§4. HyperFrames checks are a technical prerequisite, not creative acceptance; re-review the file after any mastering or poster change. Deliver decisions the operator can reverse cheaply: every asset class you chose from ships its rejects.
-
-```
-README.md  DECISIONS.md  sources.md  demo-world.md  brag-plan.md  production.json  feedback.json
-qualification.json  safety-report.md  product-truth.md  quality-review.json  quality-review.md
-audio-selection.md  composition-brief.md  visual-reference/  composition/ (index.html, DESIGN.md, assets/)
-alternates/{music (every take + PROVENANCE.md), footage, posters, copy}/
-brag.mp4  brag.jpg  share-copy.txt
-```
-
-`sources.md` records per source the path or command, read time and use (or "empty", "not available"); `quality-review.json` binds technical, viewer-comprehension and craft findings to the final SHA-256. `DECISIONS.md` is read first: one row per choice with a plausible alternative (track and take, clip framing, scene order, any cut, caption wording, poster, tone), with Chose, Alternatives, Why and **Cost to switch** in time and rework ("re-render only", "recapture one clip", "rebuild the demo world"); a ruled-out option with no alternative still gets a row. An empty `alternates/` subfolder is a finding.
-
-### 7. Tools and guardrails
-
-- For repeatable beat, type, transition and camera timing, use the versioned
-  `scripts/motion_library.py` compiler described in `references/production.md`
-  and start from `references/motion-plan.example.json`. Keep the reviewed cue
-  sheet, request and compiled plan with frozen composition inputs; apply the
-  resolved plan in the composition code and retain the editor-reviewed cut map.
-- HyperFrames is a managed host tool: `vrooli host hyperframes` with explicit Node, browser, FFmpeg and FFprobe identities, provisioned through SDA's `host-tool` surface, never raw package-manager installs, implicit `npx` downloads or scratch launchers; render locally with `HYPERFRAMES_NO_TELEMETRY=1`, never on HyperFrames cloud, Lambda or Cloud Run; see `references/safety.md`.
-- Audio licence status is a blocker: verify the terms of brag's bundled SFX and fallback music before publication, record them in `sources.md`, and name the source when putting an unresolved licence to the operator.
-- Launch music comes only from the judged Music Library bank (`music-library catalog reserve --purpose launch-video --project <project-id> --revision <revision-id> --consumer <stable-run-id>`; commit, release, rollback and accept lifecycle, generation fallback and the rule that unjudged takes stay candidates are in `references/audio-review.md`). Keep every candidate in `alternates/music/`.
-- For a multi-cut, evidence-complete delivery, use the bounded coordinator in `references/pipeline.md`. It composes existing validators, freezes, managed HyperFrames, LV3 and cleanup receipts; it does not capture surfaces, judge taste, stage a landing-page embed or publish.
-- Do not commit or publish output unless the operator requests it.
-
-### 8. Output expectations and gates
-
-You may create the output folder, start and stop only instances the safety assessment establishes as safe, populate verified instance-owned surfaces through supported interfaces, and capture live read-only only when authorized. You must not publish, upload or approve the video, force a build another running instance serves, edit brand, landing-page or marketing sources to remove a conflict, or state a claim §3 does not support. A required live restart or unsafe shared build is a capture blocker: record it, continue independent work.
-
-Gates before done:
-- **Delivery:** folder checked against §6; each absent file named with why.
-- **Fullness (before render):** an empty, single-item or placeholder-named main surface is fixed, cut or reported as a defect.
-- **Scene purpose:** each scene adds evidence, context, emotion or closure to the one promise; decisive proof is checked against observed product evidence.
-- **Craft:** version-3 benefit, offer and scene checks before capture and polish, then the gates in `references/production.md` (flagship: styleframes and animatic first).
-- **Technical:** `hyperframes check` zero errors; hashes re-checked after rendering; audio verified (listen, or record the gap); CTA, public URL, destination and QR verified from compressed final frames (`references/review.md`).
-- **Review:** technical, viewer-comprehension and craft reviews of the exact exported MP4, scene by scene, bound to its hash. Missing product proof is a delivery failure even if a safe study renders.
-- Budgets, owned jobs, cleanup and receipts recorded; the report names video and poster paths, driving sources, conflicts, gaps and unpopulated surfaces, plus a work record (`vrooli-memory journal note --kind work-record`).
-
-### Troubleshooting & Edge Cases
-
-| Symptom | Cause and fix |
-|---|---|
-| "Loading..." frames, empty or slideshow screencast, spinner clip, wrong start view | Mechanics in `references/capture.md` (settle, screencast frames, `scrollTop` animation, warm-up, reset) |
-| A panel is empty or 503s on the instance only | A follow-list dependency is not running at that variant; start `<dependency>@presentation` after its safety assessment, else cut and record the gap |
-| The product looks unused, or a seeded panel stays empty | Undressed instance (likeliest failure; it passes every other gate): dress the demo world; no `create` verb means feed the ingestion surface; a single-instance service means populate another way, cut, or report |
-| A generation run OOMs on a shared GPU | Capacity broker is advisory: `vrooli capacity policy get`, shrink your own footprint and wait; never stop another tenant |
+<!-- Split 2026-12-16 from the old catch-all launch-video skill into templates/video/capabilities/*; relocated reusable launch validators/scripts to tools/media-production/launch/. -->

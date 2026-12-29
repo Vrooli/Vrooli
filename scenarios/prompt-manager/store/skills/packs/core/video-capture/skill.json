@@ -1,0 +1,37 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Capture real product behavior and presentation-owned evidence at a readable scale, with deterministic demo data, clean framing and retained provenance, without confusing fixtures, personal sessions and live workspaces.",
+  "entry": "SKILL.md",
+  "icon": "clapperboard",
+  "id": "video-capture",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-capture",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "scenarios": [
+      "prompt-manager",
+      "device-studio"
+    ],
+    "commands": [
+      "device-studio renders help",
+      "prompt-manager skill read device-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "capability",
+    "capture",
+    "video-production",
+    "video-research"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

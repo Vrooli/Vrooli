@@ -2,8 +2,10 @@ package heartbeat
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"connectrpc.com/connect"
 	heartbeatv1 "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/heartbeat"
@@ -283,4 +285,69 @@ func asValue(v any) *structpb.Value {
 		return value
 	}
 	return nil
+}
+
+func (h *connectHandler) PreviewConversation(ctx context.Context, r *connect.Request[heartbeatv1.MemberRequest]) (*connect.Response[heartbeatv1.ConversationPreview], error) {
+	if strings.TrimSpace(r.Msg.AgentId) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("agent_id is required"))
+	}
+	profile, err := h.legacy.PreviewConversation(ctx, r.Header(), r.Msg.AgentId, r.Msg.TeamId)
+	if errors.Is(err, domain.ErrThreadCaller) {
+		return nil, connect.NewError(connect.CodeUnauthenticated, err)
+	}
+	if errors.Is(err, domain.ErrThreadMember) {
+		return nil, connect.NewError(connect.CodePermissionDenied, err)
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("conversation profile unavailable"))
+	}
+	response := connect.NewResponse(&heartbeatv1.ConversationPreview{
+		AgentId: r.Msg.AgentId, TeamId: r.Msg.TeamId, ProfileKey: profile.ProfileKey, RoleRef: profile.RoleRef, MaxTurns: profile.MaxTurns, ProfileRevision: profile.ProfileRevision,
+	})
+	response.Header().Set("Cache-Control", "private, no-store")
+	return response, nil
+}
+
+func (h *connectHandler) ListConversationThreads(ctx context.Context, r *connect.Request[heartbeatv1.ListConversationThreadsRequest]) (*connect.Response[heartbeatv1.ListConversationThreadsResponse], error) {
+	if strings.TrimSpace(r.Msg.AgentId) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("agent_id is required"))
+	}
+	entries, err := h.legacy.ListConversationThreads(ctx, r.Header(), r.Msg.AgentId, r.Msg.TeamId)
+	if errors.Is(err, domain.ErrThreadCaller) {
+		return nil, connect.NewError(connect.CodeUnauthenticated, err)
+	}
+	if errors.Is(err, domain.ErrThreadMember) {
+		return nil, connect.NewError(connect.CodePermissionDenied, err)
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("conversation history unavailable"))
+	}
+	result := &heartbeatv1.ListConversationThreadsResponse{}
+	for _, t := range entries {
+		result.Threads = append(result.Threads, &heartbeatv1.ConversationThread{FirstRequestId: t.FirstRequestID, RunId: t.RunID, AgentId: t.AgentID, TeamId: t.TeamID, CreatedAt: t.CreatedAt})
+	}
+	response := connect.NewResponse(result)
+	response.Header().Set("Cache-Control", "private, no-store")
+	return response, nil
+}
+
+func (h *connectHandler) GetRunTask(ctx context.Context, req *connect.Request[heartbeatv1.RunRequest]) (*connect.Response[heartbeatv1.RunTask], error) {
+	task, err := h.legacy.GetRunTask(ctx, req.Header(), req.Msg.GetRunId())
+	if err != nil {
+		code := connect.CodeUnavailable
+		switch err {
+		case domain.ErrInvalidRunID:
+			code = connect.CodeInvalidArgument
+		case domain.ErrThreadCaller:
+			code = connect.CodeUnauthenticated
+		case domain.ErrThreadMember:
+			code = connect.CodePermissionDenied
+		case domain.ErrRunTaskMissing:
+			code = connect.CodeNotFound
+		}
+		return nil, connect.NewError(code, err)
+	}
+	response := connect.NewResponse(&heartbeatv1.RunTask{RunId: task.RunID, TaskId: task.TaskID, Title: task.Title, Status: task.Status, CurrentRunId: task.CurrentRunID})
+	response.Header().Set("Cache-Control", "private, no-store")
+	return response, nil
 }

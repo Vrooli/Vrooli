@@ -1,6 +1,6 @@
 {
-  "background_color": "#020817",
-  "description": "Manage prompts, skills, and agent operating models.",
+  "background_color": "#fffdf4",
+  "description": "Chat with agents, follow their work, and reuse prompts, templates and skills.",
   "display": "standalone",
   "icons": [
     {
@@ -16,9 +16,9 @@
       "type": "image/svg+xml"
     }
   ],
-  "name": "Personal Prompt Manager",
+  "name": "Worlds",
   "scope": "../",
-  "short_name": "Prompt Manager",
+  "short_name": "Worlds",
   "start_url": "../",
-  "theme_color": "#020817"
+  "theme_color": "#fffdf4"
 }

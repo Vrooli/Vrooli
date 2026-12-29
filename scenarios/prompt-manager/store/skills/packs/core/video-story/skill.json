@@ -1,0 +1,41 @@
+{
+  "createdAt": "2026-12-16T00:00:00Z",
+  "description": "Shape story structure, hooks, titles/packaging and the script/package record; route authored prose through video-prose/Prose Studio and lint the record without treating lint as a whole-film score.",
+  "entry": "SKILL.md",
+  "icon": "book-open",
+  "id": "video-story",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "video-story",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "python3 tools/media-production/video_ideation.py",
+      "python3 tools/media-production/editorial.py --script-record",
+      "python3 tools/media-production/script_lint.py",
+      "python3 tools/media-production/video_registry.py",
+      "node packages/video-floors/bin/rules.mjs"
+    ],
+    "scenarios": [
+      "prompt-manager",
+      "prose-studio"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "video",
+    "story",
+    "hook",
+    "script",
+    "packaging",
+    "storytelling"
+  ],
+  "updatedAt": "2026-12-16T00:00:00Z"
+}

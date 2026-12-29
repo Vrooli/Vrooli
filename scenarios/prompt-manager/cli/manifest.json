@@ -702,8 +702,147 @@
       ]
     },
     {
+      "name": "agent-folder",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List approved agent folders.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "preview",
+          "description": "Preview agent definitions in an approved folder.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "check",
+          "description": "Recheck one folder candidate and print a path-free filename summary; an independent human operator must run this command.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "link",
+          "description": "Save a read-only agent folder connection.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "unlink",
+          "description": "Disconnect an agent folder without deleting its files.",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "agent",
       "commands": [
+        {
+          "name": "run-task",
+          "description": "Show Agent Manager tasks for one or more saved runs without returning prompts.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "HeartbeatService",
+            "method": "GetRunTask"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "preview-conversation",
+          "description": "Check the configured profile and turn limit for an agent and optional team without sending a message.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "HeartbeatService",
+            "method": "PreviewConversation"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "conversations",
+          "description": "List saved conversation threads for an agent and optional team without returning messages.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "HeartbeatService",
+            "method": "ListConversationThreads"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "verify-conversation",
+          "description": "Verify a saved conversation destination without returning messages.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "HeartbeatService",
+            "method": "GetRunEvents"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
         {
           "name": "list",
           "description": "List agents.",
@@ -1139,6 +1278,22 @@
             "permissions": [
               "network:internal",
               "filesystem:write"
+            ]
+          }
+        },
+        {
+          "name": "heartbeat-runs",
+          "description": "List running and retained heartbeat runs across teams or for one agent.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "HeartbeatService",
+            "method": "ListRunning"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
             ]
           }
         },
@@ -2373,6 +2528,44 @@
         }
       ],
       "flat": true
+    },
+    {
+      "name": "world",
+      "commands": [
+        {
+          "name": "config",
+          "description": "Show the current world display preferences.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "WorldService",
+            "method": "GetWorldConfig"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "update",
+          "description": "Update world display preferences such as ambient life.",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "WorldService",
+            "method": "SetWorldConfig"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          }
+        }
+      ]
     }
   ],
   "measures": {
@@ -2620,16 +2813,6 @@
       "service": "HeartbeatService",
       "method": "GetRun",
       "reason": "Individual orchestration runs are inspected through the generated runtime UI; the CLI exposes heartbeat and queue-level operational views."
-    },
-    {
-      "service": "HeartbeatService",
-      "method": "GetRunEvents",
-      "reason": "Run event streams are an internal/generated-client diagnostic surface and have no stable standalone CLI command."
-    },
-    {
-      "service": "HeartbeatService",
-      "method": "ListRunning",
-      "reason": "The generated operations UI owns the cross-team running-process view; CLI commands expose bounded team and heartbeat operations."
     },
     {
       "service": "HeartbeatService",
@@ -2972,24 +3155,19 @@
       "reason": "Agent file templates are consumed by the interactive agent editor; the CLI has no template command."
     },
     {
+      "service": "ProfileService",
+      "method": "GetLocalProfile",
+      "reason": "Only browser storage needs a local profile namespace. The CLI uses the caller identity on each operation."
+    },
+    {
       "service": "WorldService",
       "method": "GetLayout",
       "reason": "World layout overrides are edited in the world editor; no CLI command."
     },
     {
       "service": "WorldService",
-      "method": "GetWorldConfig",
-      "reason": "World preferences are an interactive UI setting with no CLI command."
-    },
-    {
-      "service": "WorldService",
       "method": "SetLayout",
       "reason": "World layout overrides are edited in the world editor; no CLI command."
-    },
-    {
-      "service": "WorldService",
-      "method": "SetWorldConfig",
-      "reason": "World preferences are an interactive UI setting with no CLI command."
     },
     {
       "service": "WorldService",
