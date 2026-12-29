@@ -29,10 +29,7 @@ var agentTargetID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$`)
 var AgentEndpoints = []module.EndpointDescriptor{
 	{ID: "device_target_agent_emulator", Path: Path + "/agent/emulator", Method: "POST", Summary: "Open a fresh temporary emulator for the current Agent Manager run", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "device_target_agent_attach", Path: agentPath + "/attach", Method: "POST", Summary: "Attach the current run to its assigned device or request a reviewed desktop turn", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
-	{ID: "device_target_agent_frame", Path: agentPath + "/frame", Method: "GET", Summary: "Observe the assigned device frame during the current agent turn", Category: "devices", RESTException: &module.RESTException{
-		Reason: module.RESTReasonBrowserSurface,
-		Note:   "The native PNG is returned without a JSON encoding round trip.",
-	}},
+	{ID: "device_target_agent_frame", Path: agentPath + "/frame", Method: "GET", Summary: "Observe the assigned device frame during the current agent turn", Category: "devices", RESTException: module.BrowserTransport("GET", "binary", "The native PNG is returned without a JSON encoding round trip.")},
 	{ID: "device_target_agent_input", Path: agentPath + "/input", Method: "POST", Summary: "Send a bounded gesture or navigation action in the current turn", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "device_target_agent_release", Path: agentPath + "/release", Method: "POST", Summary: "Release the turn and retire an isolated guest, leaving shared devices running", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 }

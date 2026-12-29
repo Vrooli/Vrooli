@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useMatch } from "react-router-dom";
+import { useLocation, useMatch, useNavigate } from "react-router-dom";
 import { DeviceControlApiError } from "../api/client";
 import { checkStudioAccess, getSurface, listSurfaces, surfaceKey, surfacesKey } from "../api/surfaces";
 
 // Share the entry request with the destination. Opening a private deep link
 // fetches only its own surface. The local example never probes for access.
 export function useWorkspace() {
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { pathname } = location;
   const inventory = /^\/(?:(?:devices|live)\/?)?$/i.test(pathname);
   const id = useMatch("/devices/:deviceId")?.params.deviceId;
   const example = !!useMatch("/example");
@@ -30,6 +32,23 @@ export function useWorkspace() {
   const denied =
     entry.error instanceof DeviceControlApiError &&
     (entry.error.code === "owner_required" || entry.error.status === 401 || entry.error.status === 403);
+  const state = typeof location.state === "object" && location.state !== null
+    ? (location.state as Record<string, unknown>)
+    : undefined;
+  const selectedComputer = typeof state?.computerSelection === "string" ? state.computerSelection : undefined;
+  useEffect(() => {
+    if (!denied || !selectedComputer) return;
+    const params = new URLSearchParams(location.search);
+    if (params.get("computer") !== selectedComputer) return;
+    params.delete("computer");
+    const rest = { ...state };
+    delete rest.computerSelection;
+    const search = params.toString();
+    navigate(
+      { pathname: location.pathname, search: search ? `?${search}` : "", hash: location.hash },
+      { replace: true, state: Object.keys(rest).length ? rest : null },
+    );
+  }, [denied, selectedComputer, location.pathname, location.search, location.hash, state, navigate]);
   // A route that shares this query will retry a failed request on mount.
   // Keep the initial failure here until the operator asks to reconnect.
   const failed = !example && !checking && !denied && !entry.data && entry.isError;

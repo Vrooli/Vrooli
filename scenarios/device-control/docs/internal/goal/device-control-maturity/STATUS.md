@@ -1,7 +1,7 @@
 # Status and Work Allocation
 
 > **RETIRED 2026-11-10 by the operator.** Do not resume this goal or its session. The research mission
-> `/home/matthalloran8/.vrooli/research/topics/tv-capabilities/MISSION.md` owns this work (TV1–TV9) and
+> `/home/operator/.vrooli/research/topics/tv-capabilities/MISSION.md` owns this work (TV1–TV9) and
 > staffs it directly. Everything below is history and input for that mission's owners.
 
 ## Current handoff — E7 and OF-2026-11-03-01 remain open

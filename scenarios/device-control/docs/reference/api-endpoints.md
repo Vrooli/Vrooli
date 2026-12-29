@@ -247,6 +247,56 @@ transport that declares the `performance` capability.
 events from the existing local event bus. Each event is emitted as an SSE
 `data:` record.
 
+## Linked desktop computers
+
+### `GET /api/v1/surfaces/desktop/computers`
+
+Authorized independent human only; agents, cross-site callers and test-mode
+requests are refused. One authoritative Bridge roster read returns every
+legitimate active linked computer, including reachable machines whose desktop
+companion is absent, and resolves `origin` for the workspace desktop viewer when
+available. Bounded latency applies to the roster plus companion readiness
+probes; no desktop session, lease or control grant is opened.
+
+Response:
+
+```json
+{
+  "computers": [
+    {
+      "id": "windows-laptop",
+      "name": "Windows laptop",
+      "os": "windows",
+      "online": true,
+      "readiness": "setup_needed",
+      "screen": {
+        "available": false,
+        "state": "setup_needed",
+        "reason": "artifact_not_installed",
+        "recovery": "deliver_verified_companion_artifact"
+      },
+      "can_view": false,
+      "can_control": false,
+      "reason": "artifact_not_installed",
+      "recovery": "deliver_verified_companion_artifact",
+      "last_seen_at": "2026-12-29T12:00:00Z"
+    }
+  ],
+  "origin": "http://localhost:31007",
+  "unavailable": false
+}
+```
+
+`computers` stays an array when empty. `online` is Bridge reachability.
+`readiness` is `ready`, `setup_needed`, `offline`, `stale` or `unknown`.
+`setup_needed` means reachable with companion absent/removed/degraded/failed/
+installing; `unknown` means readiness was not observed. `can_view` is true only
+for a ready screen; `can_control` also requires the computer's own limit not to
+be `look-only`. Revoked nodes, the local/control-plane identity, attached-device
+nodes and duplicates are excluded. `unavailable: true` with an empty array means
+the Bridge roster could not be read, never stale data. Companion data is limited
+to the screen readiness fields above for this authorized human route.
+
 ## Fleet
 
 ### `GET /api/v1/fleet/nodes`

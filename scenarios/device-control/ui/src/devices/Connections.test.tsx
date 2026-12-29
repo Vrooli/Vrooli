@@ -516,9 +516,9 @@ describe("operator connections", () => {
     const mac = await screen.findByRole("link", { name: mine });
     expect(screen.queryByText(other)).toBeNull();
     expect(screen.getByText(i18n.t(strings.inventory.connected, { count: 1 }))).toBeVisible();
-    expect(screen.queryByTitle(i18n.t(strings.connect.desktopSetup.remote))).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
     await user.click(mac);
-    const frame = await screen.findByTitle<HTMLIFrameElement>(i18n.t(strings.connect.desktopSetup.remote));
+    const frame = await screen.findByTitle<HTMLIFrameElement>(new RegExp(mine));
     expect(frame.src).toBe("http://localhost:31007/desktops#node=office-mac");
     expect(frame).toHaveAttribute("hidden");
     onlyInventory(calls);

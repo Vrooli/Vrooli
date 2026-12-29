@@ -1,25 +1,26 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useLayoutEffect, useState } from "react";
 import { ChevronRight, Laptop, Monitor, Plus, RotateCw } from "lucide-react";
-import { useSearchParams, Link } from "react-router-dom";
+import { useLocation, useSearchParams, Link } from "react-router-dom";
 import { ConnectionArt } from "./ConnectionArt";
 import { Cover } from "./Cover";
 import { displayLabel } from "./identity";
 import { usePreferences } from "../app/preferences";
 import { desktopURL, type LinkedComputer, setupDesktop, surfacesKey, useComputers } from "../api/surfaces";
+import { computerAvailable, computerState, computerStateLabel, type ComputerState } from "./computerState";
 import "./desktop.css";
 import { Failure } from "../components/Feedback";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 
-const systems = { macos: "macOS", linux: "Linux", windows: "Windows" } as const;
+const systems: Record<string, string> = { macos: "macOS", linux: "Linux", windows: "Windows" };
 
 export function computerName(computer: LinkedComputer) {
   return displayLabel(computer.name) || systems[computer.os];
 }
 export function computerInfo(computer: LinkedComputer) {
-  return systems[computer.os];
+  return systems[computer.os] ?? displayLabel(computer.os) ?? "";
 }
 
 export function ComputerCard({
@@ -36,17 +37,27 @@ export function ComputerCard({
   const { t } = useTranslation();
   const { privateCovers } = usePreferences();
   const [params] = useSearchParams();
+  const location = useLocation();
   const search = new URLSearchParams(params);
   search.set("computer", computer.id);
+  const linkState = {
+    ...(typeof location.state === "object" && location.state !== null ? location.state : {}),
+    computerSelection: computer.id,
+  };
   const name = computerName(computer);
+  const state = computerState(computer, stale);
   return (
-    <article className="device computer-card" data-offline={stale || !computer.online}>
+    <article className="device computer-card" data-offline={!computerAvailable(state)}>
       {!compact && <Cover kind="desktop" hidden={privateCovers} id={computer.id} variant={variant} />}
       <div className="device-body row">
         <Monitor size={22} aria-hidden />
         <div className="grow">
           <h2 className="section-label">
-            <Link to={{ search: search.toString() }} preventScrollReset>
+            <Link
+              to={{ search: search.toString(), hash: location.hash }}
+              state={linkState}
+              preventScrollReset
+            >
               {name}
             </Link>
           </h2>
@@ -56,13 +67,7 @@ export function ComputerCard({
         </div>
         <div className="availability">
           <span />
-          {t(
-            stale
-              ? strings.computers.unknown
-              : computer.online
-                ? strings.computers.online
-                : strings.computers.offline,
-          )}
+          {t(computerStateLabel(state))}
         </div>
         <ChevronRight size={18} aria-hidden className="back-arrow" />
       </div>
@@ -74,11 +79,15 @@ export function ComputerViewer({
   origin,
   node,
   link,
+  computer,
+  state,
   close,
 }: {
   origin?: string;
   node?: string;
   link?: boolean;
+  computer?: LinkedComputer;
+  state?: ComputerState;
   close: () => void;
 }) {
   const { t } = useTranslation();
@@ -88,8 +97,11 @@ export function ComputerViewer({
   } catch {
     /* Only a validated sibling may receive the handshake. */
   }
+  const currentState = state ?? (computer ? computerState(computer) : undefined);
+  const heading = computer ? computerName(computer) : undefined;
+  const context = currentState ? t(computerStateLabel(currentState)) : undefined;
   return url ? (
-    <RemoteViewer src={url} close={close} />
+    <RemoteViewer src={url} close={close} heading={heading} context={context} />
   ) : (
     <div className="item row">
       <p role="alert" className="grow">
@@ -100,13 +112,21 @@ export function ComputerViewer({
   );
 }
 
+type ComputerChoice = { kind: "add" } | { kind: "manage" } | { kind: "computer"; id: string };
+
 export function DesktopSetup({ local }: { local: () => void }) {
   const { t } = useTranslation();
   const copy = strings.computers;
-  const [choice, setChoice] = useState<"add" | "manage" | LinkedComputer>();
+  const [choice, setChoice] = useState<ComputerChoice>();
   const roster = useComputers();
   const machines = roster.data?.computers ?? [];
   const failed = roster.isError || roster.data?.unavailable;
+  const selected = choice?.kind === "computer" ? machines.find((machine) => machine.id === choice.id) : undefined;
+  const selectedState = selected ? computerState(selected, failed) : undefined;
+  const selectionLost = choice?.kind === "computer" && (!selected || selectedState === "unknown");
+  useEffect(() => {
+    if (selectionLost) setChoice(undefined);
+  }, [selectionLost]);
   return (
     <div className="stack computer-picker">
       <p>{t(copy.subtitle)}</p>
@@ -116,21 +136,23 @@ export function DesktopSetup({ local }: { local: () => void }) {
         </div>
       )}
       <div className="computer-list">
-        {machines.map((machine) => (
-          <button key={machine.id} className="menurow" onClick={() => setChoice(machine)}>
-            <span className="computer-icon">
-              <Monitor size={22} aria-hidden />
-            </span>
-            <span className="grow">
-              <strong>{computerName(machine)}</strong>
-              <small>
-                {computerInfo(machine)} ·{" "}
-                {t(failed ? copy.unknown : machine.online ? copy.online : copy.offline)}
-              </small>
-            </span>
-            <ChevronRight size={18} aria-hidden className="back-arrow" />
-          </button>
-        ))}
+        {machines.map((machine) => {
+          const state = computerState(machine, failed);
+          return (
+            <button key={machine.id} className="menurow" onClick={() => setChoice({ kind: "computer", id: machine.id })}>
+              <span className="computer-icon">
+                <Monitor size={22} aria-hidden />
+              </span>
+              <span className="grow">
+                <strong>{computerName(machine)}</strong>
+                <small>
+                  {computerInfo(machine)} · {t(computerStateLabel(state))}
+                </small>
+              </span>
+              <ChevronRight size={18} aria-hidden className="back-arrow" />
+            </button>
+          );
+        })}
         <button className="menurow" onClick={local}>
           <span className="computer-icon">
             <Laptop size={22} aria-hidden />
@@ -141,7 +163,7 @@ export function DesktopSetup({ local }: { local: () => void }) {
           </span>
           <ChevronRight size={18} aria-hidden className="back-arrow" />
         </button>
-        <button className="menurow" onClick={() => setChoice("add")} disabled={roster.isLoading}>
+        <button className="menurow" onClick={() => setChoice({ kind: "add" })} disabled={roster.isLoading}>
           <span className="computer-icon">
             <Plus size={22} aria-hidden />
           </span>
@@ -163,14 +185,16 @@ export function DesktopSetup({ local }: { local: () => void }) {
           </button>
         </div>
       )}
-      <button className="ghost" disabled={roster.isLoading} onClick={() => setChoice("manage")}>
+      <button className="ghost" disabled={roster.isLoading} onClick={() => setChoice({ kind: "manage" })}>
         {t(copy.manage)}
       </button>
-      {choice && (
+      {choice && !selectionLost && (
         <ComputerViewer
           origin={roster.data?.origin}
-          link={choice === "add"}
-          node={typeof choice === "object" ? choice.id : undefined}
+          link={choice.kind === "add"}
+          node={choice.kind === "computer" ? selected?.id : undefined}
+          computer={selected}
+          state={selectedState}
           close={() => {
             setChoice(undefined);
             void roster.refetch();
@@ -248,13 +272,25 @@ export function LocalDesktop({ open }: { open: (id: string) => void }) {
   );
 }
 
-function RemoteViewer({ src, close }: { src: string; close: () => void }) {
+function RemoteViewer({
+  src,
+  close,
+  heading,
+  context,
+}: {
+  src: string;
+  close: () => void;
+  heading?: string;
+  context?: string;
+}) {
   const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   const [slow, setSlow] = useState(false);
   const copy = strings.connect.desktopSetup;
+  const title = heading ?? t(copy.remote);
+  const label = context ? `${title} · ${context}` : title;
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -280,7 +316,7 @@ function RemoteViewer({ src, close }: { src: string; close: () => void }) {
   }, [src]);
   return (
     <dialog
-      aria-label={t(copy.remote)}
+      aria-label={label}
       className="remote-desktop"
       ref={dialog}
       onCancel={(event) => {
@@ -290,14 +326,17 @@ function RemoteViewer({ src, close }: { src: string; close: () => void }) {
       }}
     >
       <header className="row">
-        <strong className="grow">{t(copy.remote)}</strong>
+        <div className="grow stack tight">
+          <strong>{title}</strong>
+          {context && <small>{context}</small>}
+        </div>
         <button type="button" onClick={close}>
           {t(strings.common.close)}
         </button>
       </header>
       {!ready && <p role="status">{t(slow ? copy.noConsole : strings.common.loading)}</p>}
       <iframe
-        title={t(copy.remote)}
+        title={label}
         hidden={!ready}
         ref={frame}
         sandbox="allow-scripts allow-same-origin allow-forms"

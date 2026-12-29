@@ -40,9 +40,7 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "verification_preflight", Method: "POST", Path: contract.PreflightPath, Category: "verification", Summary: "Confirm an approved website authorizes a scoped service check", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "verification_report", Method: "GET", Path: contract.Path + "/{id}", Category: "verification", Summary: "Read a verification report and evidence hashes", RESTException: module.ThirdPartyJSONREST("GET")},
 	{ID: "verification_compare", Method: "GET", Path: contract.Path + "/{id}/compare/{previous}", Category: "verification", Summary: "Compare two checks with identical inputs", RESTException: module.ThirdPartyJSONREST("GET")},
-	{ID: "verification_evidence", Method: "GET", Path: contract.Path + "/{id}/evidence/{viewport}", Category: "verification", Summary: "Read a scoped verification screenshot", RESTException: &module.RESTException{
-		Reason: module.RESTReasonBrowserSurface, Note: "Bounded JPEG of the requested viewport.",
-	}},
+	{ID: "verification_evidence", Method: "GET", Path: contract.Path + "/{id}/evidence/{viewport}", Category: "verification", Summary: "Read a scoped verification screenshot", RESTException: module.BrowserTransport("GET", "binary", "Bounded JPEG of the requested viewport.")},
 }
 
 type service struct {

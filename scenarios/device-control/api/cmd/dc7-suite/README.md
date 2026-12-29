@@ -6,7 +6,7 @@ target has been inventoried, and the reset packages have been verified.
 
 ```sh
 go run ./cmd/dc7-suite \
-  --suite /home/matthalloran8/.vrooli/research/topics/device-control-and-ambient-devices/runs/device-fast-control-20261201/evidence/DC7-SUITE-v0.1.yaml \
+  --suite /home/operator/.vrooli/research/topics/device-control-and-ambient-devices/runs/device-fast-control-20261201/evidence/DC7-SUITE-v0.1.yaml \
   --api http://127.0.0.1:<device-control-api-port> \
   --expected-build-identity <lifecycle-selected-build-identity> \
   --expected-start-operation-id <lifecycle-selected-start-operation-id> \

@@ -14,6 +14,11 @@
 .remote-desktop header {
   padding: max(0.5rem, env(safe-area-inset-top)) 1rem 0.5rem;
 }
+.remote-desktop header small {
+  display: block;
+  color: var(--muted);
+  margin-top: 2px;
+}
 .remote-desktop iframe {
   width: 100%;
   flex: 1;

@@ -6,6 +6,7 @@ import { restrictPreviews } from "../app/previews";
 import type { Device } from "./deviceControl";
 import { hasTransportKind } from "./topology";
 import { scenarioOrigin } from "./scenarioOrigin";
+import { useVisibleQuery } from "./visibleQuery";
 
 export type BrowserProvider = "managed" | "browserbase";
 
@@ -195,6 +196,7 @@ const root = "/api/v1/surfaces";
 const route = (id: string) => `${root}/${encodeURIComponent(id)}`;
 export const detailPath = (id: string) => `/devices/${encodeURIComponent(id)}`;
 export const surfacesKey = ["surfaces"] as const;
+export const computersKey = ["linked-computers"] as const;
 export const surfaceKey = (id: string) => ["surface", id] as const;
 
 // Browser origin is useful context. Paths and query parameters can
@@ -265,11 +267,25 @@ export const inviteChrome = (signal: AbortSignal) =>
     signal,
   });
 
+export interface LinkedComputerScreen {
+  available: boolean;
+  state: string;
+  reason?: string;
+  recovery?: string;
+}
+
 export interface LinkedComputer {
   id: string;
   name: string;
-  os: "macos" | "linux" | "windows";
+  os: string;
   online: boolean;
+  readiness?: string;
+  screen?: LinkedComputerScreen;
+  can_view?: boolean;
+  can_control?: boolean;
+  reason?: string;
+  recovery?: string;
+  last_seen_at?: string;
 }
 
 interface DesktopInventory {
@@ -279,11 +295,13 @@ interface DesktopInventory {
 }
 
 export function useComputers() {
+  const visible = useVisibleQuery(computersKey);
   return useQuery({
-    queryKey: ["linked-computers"],
+    queryKey: computersKey,
     queryFn: ({ signal }) => request<DesktopInventory>(root + "/desktop/computers", { signal }),
     staleTime: 5000,
-    refetchInterval: 15000,
+    refetchInterval: visible ? 15000 : false,
+    refetchOnWindowFocus: false,
     retry: false,
   });
 }
@@ -324,11 +342,13 @@ export async function listSurfaces(signal?: AbortSignal) {
 }
 
 export function useSurfaces() {
+  const visible = useVisibleQuery(surfacesKey);
   return useQuery({
     queryKey: surfacesKey,
     queryFn: ({ signal }) => listSurfaces(signal),
     staleTime: 3000,
-    refetchInterval: ({ state }) => (state.data?.discovery_pending ? 2000 : 15000),
+    refetchInterval: ({ state }) => (visible ? (state.data?.discovery_pending ? 2000 : 15000) : false),
+    refetchOnWindowFocus: false,
     retry: false,
   });
 }

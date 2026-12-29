@@ -51,6 +51,28 @@ const (
 	RESTReasonBrowserSurface  = endpoints.RESTReasonBrowserSurface
 )
 
+// BrowserContract declares the canonical non-proto payload intent for a
+// browser-facing compatibility route. GET, HEAD and DELETE carry no request
+// body; callers may refine the response role when it is not JSON.
+func BrowserContract(method, note string) *RESTException {
+	edge := endpoints.BrowserRESTException(note)
+	if method == "GET" || method == "HEAD" || method == "DELETE" {
+		edge.ProtoPayloads.Request = RESTPayload{Transport: "none", Conformance: "none"}
+	}
+	return edge
+}
+
+// BrowserTransport is BrowserContract with an explicit response transport,
+// for example "binary" bytes or a live "application/x-ndjson" stream. The
+// response remains a non-proto external shape.
+func BrowserTransport(method, responseTransport, note string) *RESTException {
+	edge := BrowserContract(method, note)
+	if responseTransport != "" {
+		edge.ProtoPayloads.Response = RESTPayload{Transport: responseTransport, Conformance: "external_shape"}
+	}
+	return edge
+}
+
 // ThirdPartyJSONREST describes the JSON envelope used by device-control's
 // hand-rolled REST projections. These routes intentionally remain REST while
 // their scenario-owned proto envelopes are being established; declaring all

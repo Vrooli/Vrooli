@@ -360,6 +360,9 @@ export const strings = {
     localeUnavailable: "common.localeUnavailable",
   },
   computers: {
+    readyControl: "computers.readyControl",
+    viewOnly: "computers.viewOnly",
+    needsSetup: "computers.needsSetup",
     online: "computers.online",
     remote: "computers.remote",
     offline: "computers.offline",

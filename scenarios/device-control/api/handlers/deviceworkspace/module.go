@@ -52,22 +52,10 @@ var Endpoints = []module.EndpointDescriptor{
 		Note:          "The verified workspace gateway uses an empty POST to prepare one exact owner-bound physical Android target.",
 		ProtoPayloads: module.ThirdPartyJSONREST("GET").ProtoPayloads,
 	}},
-	{ID: "device_target_frame", Path: Path + "/{id}/frame", Method: "GET", Summary: "Observe a native Android frame without taking control", Category: "devices", RESTException: &module.RESTException{
-		Reason: module.RESTReasonBrowserSurface,
-		Note:   "An ephemeral PNG body is decoded directly by the browser image surface.",
-	}},
-	{ID: "device_target_frame_stream", Path: Path + "/{id}/frame-stream", Method: "GET", Summary: "Stream a native Android display without taking control", Category: "devices", RESTException: &module.RESTException{
-		Reason: module.RESTReasonBrowserSurface,
-		Note:   "An ephemeral binary feed carries bounded JPEG frames and logical Android input dimensions.",
-	}},
-	{ID: "device_target_activity", Path: Path + "/{id}/activity", Method: "GET", Summary: "Watch transient input feedback for the current Android agent turn", Category: "devices", RESTException: &module.RESTException{
-		Reason: module.RESTReasonBrowserSurface,
-		Note:   "The selected device viewer consumes a live NDJSON stream of value-free agent contacts. It has no history.",
-	}},
-	{ID: "device_target_h264_stream", Path: Path + "/{id}/h264-stream", Method: "GET", Summary: "Stream encoded Android pictures without taking control", Category: "devices", RESTException: &module.RESTException{
-		Reason: module.RESTReasonBrowserSurface,
-		Note:   "An ephemeral binary feed carries bounded H.264 pictures with keyframe flags and host receipt times.",
-	}},
+	{ID: "device_target_frame", Path: Path + "/{id}/frame", Method: "GET", Summary: "Observe a native Android frame without taking control", Category: "devices", RESTException: module.BrowserTransport("GET", "binary", "An ephemeral PNG body is decoded directly by the browser image surface.")},
+	{ID: "device_target_frame_stream", Path: Path + "/{id}/frame-stream", Method: "GET", Summary: "Stream a native Android display without taking control", Category: "devices", RESTException: module.BrowserTransport("GET", "binary", "An ephemeral binary feed carries bounded JPEG frames and logical Android input dimensions.")},
+	{ID: "device_target_activity", Path: Path + "/{id}/activity", Method: "GET", Summary: "Watch transient input feedback for the current Android agent turn", Category: "devices", RESTException: module.BrowserTransport("GET", "application/x-ndjson", "The selected device viewer consumes a live NDJSON stream of value-free agent contacts. It has no history.")},
+	{ID: "device_target_h264_stream", Path: Path + "/{id}/h264-stream", Method: "GET", Summary: "Stream encoded Android pictures without taking control", Category: "devices", RESTException: module.BrowserTransport("GET", "binary", "An ephemeral binary feed carries bounded H.264 pictures with keyframe flags and host receipt times.")},
 	{ID: "device_target_claim", Path: Path + "/{id}/claim", Method: "POST", Summary: "Claim or renew exclusive native Android input", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "device_target_share", Path: Path + "/{id}/share", Method: "POST", Summary: "Share exclusive native Android input with a verified run", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "device_target_take_control", Path: Path + "/{id}/take-control", Method: "POST", Summary: "Take back exclusive native Android input from a run", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},

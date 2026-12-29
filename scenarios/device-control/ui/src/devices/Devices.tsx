@@ -34,6 +34,7 @@ import { Cover } from "./Cover";
 import { Ambient, PlayableHero } from "./tour/Hero";
 import { Connect, type ConnectionKind } from "./Connect";
 import { ComputerCard, ComputerViewer, computerInfo, computerName } from "./DesktopSetup";
+import { computerAvailable, computerState } from "./computerState";
 import { CapacityOffers } from "./Capacity";
 import { DeviceDetails } from "./DeviceDetails";
 import { DeviceStatus } from "./status/DeviceStatus";
@@ -280,7 +281,7 @@ export function Devices({ live = false }: { live?: boolean }) {
   }, [data?.surfaces]);
   const selected = surfaces.find((s) => s.id === selection);
   const term = search.trim().toLocaleLowerCase();
-  const online = stale ? [] : computers.filter((computer) => computer.online);
+  const online = stale ? [] : computers.filter((computer) => computerAvailable(computerState(computer)));
   const visibleComputers = (live ? online : computers).filter(
     (computer) =>
       (filter === "all" || filter === "desktop") &&
@@ -290,7 +291,13 @@ export function Devices({ live = false }: { live?: boolean }) {
           .toLocaleLowerCase()
           .includes(term)),
   );
-  const computer = computers.find((machine) => machine.id === params.get("computer"));
+  const selectedComputerID = params.get("computer");
+  const computer = computers.find((machine) => machine.id === selectedComputerID);
+  const computerView = computer ? computerState(computer, stale) : undefined;
+  const rosterSettled = !roster.isLoading && (!!roster.data || roster.isError);
+  const computerSelectionLost =
+    !!selectedComputerID && rosterSettled && (!computer || computerView === "unknown");
+  const viewableComputer = computer && !computerSelectionLost ? computer : undefined;
   const connected = surfaces.filter((s) => s.availability === "ready");
   const show = (live ? connected : surfaces).filter(
     (s) =>
@@ -303,13 +310,19 @@ export function Devices({ live = false }: { live?: boolean }) {
   );
   const visibleReady =
     show.filter((surface) => surface.availability === "ready").length +
-    visibleComputers.filter((computer) => !stale && computer.online).length;
+    visibleComputers.filter((computer) => computerAvailable(computerState(computer, stale))).length;
   if (live) show.sort((a, b) => Number(a.driver === "idle") - Number(b.driver === "idle"));
   const update = (key: string, value?: string) => {
     if (value) params.set(key, value);
     else params.delete(key);
     setParams(params, { replace: true, preventScrollReset: true });
   };
+  useEffect(() => {
+    if (!computerSelectionLost) return;
+    const next = new URLSearchParams(params);
+    next.delete("computer");
+    setParams(next, { replace: true, preventScrollReset: true });
+  }, [computerSelectionLost, params, setParams]);
   const connect: ConnectAction = (kind) => setConnection(kind ?? "choose");
   const welcome =
     data &&
@@ -501,10 +514,12 @@ export function Devices({ live = false }: { live?: boolean }) {
           )}
         </>
       )}
-      {computer && (
+      {viewableComputer && (
         <ComputerViewer
           origin={roster.data?.origin}
-          node={computer.id}
+          node={viewableComputer.id}
+          computer={viewableComputer}
+          state={computerView}
           close={() => {
             update("computer");
             void roster.refetch();

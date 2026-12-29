@@ -133,7 +133,9 @@ its host-tool readiness), which is the fastest way to answer "can this machine
 run that, and if not why". `device-control fleet nodes` (or
 `GET /api/v1/fleet/nodes`) lists the same inventory, `device-control fleet
 devices` aggregates every node's device inventory, and `device-control fleet
-dispatch` runs a typed verb on a node (see below).
+dispatch` runs a typed verb on a node (see below). Linked computer screen
+readiness is served only by the authorized desktop roster at
+`GET /api/v1/surfaces/desktop/computers`.
 
 ## Running on a remote node
 

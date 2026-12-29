@@ -11,6 +11,7 @@ import (
 	"github.com/vrooli/api-core/authn"
 	coredb "github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/operator"
 )
@@ -119,10 +120,17 @@ func desktopTab(r *http.Request) string {
 }
 
 type linkedComputer struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	OS     string `json:"os"`
-	Online bool   `json:"online"`
+	ID         string                  `json:"id"`
+	Name       string                  `json:"name"`
+	OS         string                  `json:"os"`
+	Online     bool                    `json:"online"`
+	Readiness  string                  `json:"readiness"`
+	Screen     control.FleetHostScreen `json:"screen"`
+	CanView    bool                    `json:"can_view"`
+	CanControl bool                    `json:"can_control"`
+	Reason     string                  `json:"reason,omitempty"`
+	Recovery   string                  `json:"recovery,omitempty"`
+	LastSeenAt string                  `json:"last_seen_at,omitempty"`
 }
 
 // Other scenarios ask this before linking to the screen of the computer this
@@ -163,10 +171,19 @@ func (s *service) computers(_ http.ResponseWriter, q request) (any, error) {
 		Origin      string           `json:"origin,omitempty"`
 		Unavailable bool             `json:"unavailable,omitempty"`
 	}
-	nodes, err := s.native.LinkedNodes(ctx)
-	out := roster{Computers: make([]linkedComputer, 0, len(nodes)), Unavailable: err != nil}
-	for _, n := range nodes {
-		out.Computers = append(out.Computers, linkedComputer{ID: n.ID, Name: n.Name, OS: string(n.OS), Online: n.Reachable})
+	hosts := s.native.FleetHosts(ctx)
+	out := roster{Computers: make([]linkedComputer, 0, len(hosts.Hosts)), Unavailable: hosts.Unavailable}
+	for _, host := range hosts.Hosts {
+		computer := linkedComputer{
+			ID: host.ID, Name: host.Name, OS: host.OS, Online: host.Reachable,
+			Readiness: host.State, Screen: host.Screen,
+			CanView: host.CanView, CanControl: host.CanControl,
+			Reason: host.Reason, Recovery: host.Recovery,
+		}
+		if host.LastSeenAt != nil {
+			computer.LastSeenAt = host.LastSeenAt.UTC().Format(time.RFC3339)
+		}
+		out.Computers = append(out.Computers, computer)
 	}
 	if port, err := discovery.DefaultResolver().ResolveScenarioPort(ctx, "web-console", discovery.UIPortKey); err == nil && port > 0 {
 		out.Origin = discovery.BrowserURLForHost(discovery.ExternalHost(q.Request), "web-console", port)

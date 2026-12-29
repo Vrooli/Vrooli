@@ -137,9 +137,11 @@ var Endpoints = func() []module.EndpointDescriptor {
 		exception := module.ThirdPartyJSONREST(rt.method)
 		switch rt.id {
 		case "access":
-			exception = &module.RESTException{Reason: module.RESTReasonBrowserSurface, Note: "A HEAD request returns operator scope in headers only."}
+			exception = module.BrowserContract(rt.method, "A HEAD request returns operator scope in headers only.")
+			exception.ProtoPayloads.Response = module.RESTPayload{Transport: "none", Conformance: "none"}
+			exception.ProtoPayloads.Error = module.RESTPayload{Transport: "none", Conformance: "none"}
 		case "frame", "frames", "h264", "checkpoint":
-			exception = &module.RESTException{Reason: module.RESTReasonBrowserSurface, Note: "The viewer decodes the current display bytes directly."}
+			exception = module.BrowserTransport(rt.method, "binary", "The viewer decodes the current display bytes directly.")
 		}
 		out[i] = module.EndpointDescriptor{ID: "surface_" + rt.id, Method: rt.method, Path: Path + rt.path, Summary: rt.summary, Category: "surfaces", RESTException: exception}
 	}

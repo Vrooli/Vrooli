@@ -74,7 +74,7 @@ it("offers the cloud browser only where a browser is wanted", async () => {
 it("opens the computer named by its Bridge machine id", async () => {
   fixture({ computers: [{ id: "office-mac", name: "Minimouse", os: "macos", online: true }] });
   renderWithProviders(<AppRouter initialEntries={["/devices/by-node/office-mac"]} />, { withoutRouter: true });
-  const frame = await screen.findByTitle<HTMLIFrameElement>(i18n.t(strings.connect.desktopSetup.remote));
+  const frame = await screen.findByTitle<HTMLIFrameElement>(/Minimouse/);
   expect(frame.src).toBe("http://localhost:31007/desktops#node=office-mac");
 });
 

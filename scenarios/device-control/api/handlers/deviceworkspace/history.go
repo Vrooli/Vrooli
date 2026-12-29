@@ -17,10 +17,7 @@ const historyPath = Path + "/{id}/history"
 
 var HistoryEndpoints = []module.EndpointDescriptor{
 	{ID: "device_target_history", Path: historyPath, Method: "GET", Summary: "List private Android agent checkpoints for a workspace owner", Category: "devices", RESTException: module.ThirdPartyJSONREST("GET")},
-	{ID: "device_target_history_image", Path: historyPath + "/{checkpoint}", Method: "GET", Summary: "Read the retained PNG for a private Android checkpoint", Category: "devices", RESTException: &module.RESTException{
-		Reason: module.RESTReasonBrowserSurface,
-		Note:   "The browser displays the private retained PNG directly.",
-	}},
+	{ID: "device_target_history_image", Path: historyPath + "/{checkpoint}", Method: "GET", Summary: "Read the retained PNG for a private Android checkpoint", Category: "devices", RESTException: module.BrowserTransport("GET", "binary", "The browser displays the private retained PNG directly.")},
 }
 
 func mountHistory(router *mux.Router, service *control.Service, require func(gatewayHandler) http.Handler) {

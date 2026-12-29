@@ -347,6 +347,9 @@
     "localeUnavailable": "This language couldn’t load. Check the connection and try again."
   },
   "computers": {
+    "readyControl": "Ready to view · request control",
+    "viewOnly": "View only",
+    "needsSetup": "Needs setup",
     "online": "Online",
     "remote": "Linked computer",
     "offline": "Offline",
