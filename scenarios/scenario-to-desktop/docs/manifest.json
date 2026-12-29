@@ -181,6 +181,17 @@
           "completion": "required"
         },
         {
+          "path": "guides/windows-lifecycle-evidence.md",
+          "title": "Windows Lifecycle Evidence",
+          "description": "Record and import private Windows-native desktop lifecycle evidence",
+          "docType": "guides-windows-lifecycle-evidence-md",
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required"
+        },
+        {
           "path": "guides/interactive-desktop.md",
           "title": "Interactive Desktop",
           "description": "Use the browser-based VNC viewer to interact with generated apps",

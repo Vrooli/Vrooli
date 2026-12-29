@@ -82,6 +82,9 @@ type DesktopConfig struct {
 	// Ports maps port keys to their configuration for template generation.
 	// Used to inject all port env vars into the bundled runtime.
 	Ports map[string]PortConfig `json:"ports,omitempty"`
+
+	// Snapshot identity retained for build evidence without serializing local paths.
+	desktopCustomizationDigest string
 }
 
 // ElectronOptimizationProfile makes every E3 optimization independently

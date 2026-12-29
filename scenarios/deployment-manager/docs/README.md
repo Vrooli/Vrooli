@@ -14,6 +14,7 @@ commercial delivery tiers in `docs/monetization/strategy/TIERS.md`.
 - [Select release platforms and test devices](release-planner.md)
 
 - [Write release notes in Versions](guides/release-notes.md)
+- [Build a pinned scenario source package](guides/source-build.md) — exact repository references, managed isolation and candidate intake contract
 
 - [Read Money and answer People](guides/money-people.md)
 - [Shop operations](guides/shops.md) — availability, receipts, public checks and recovery

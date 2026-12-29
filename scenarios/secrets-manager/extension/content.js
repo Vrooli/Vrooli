@@ -146,7 +146,10 @@ if (!globalThis.vaultFieldsInstalled && window.top === window) {
       if (message.type === 'SELECTION') reply({ selection: window.getSelection()?.toString().trim() });
       if (message.type === 'COLLECT')
         reply({ username: boxes.username?.value, password: (boxes.new || boxes.password)?.value });
-      if (message.type === 'APPLY') reply(apply(boxes, message.values, message.signIn));
+      if (message.type === 'APPLY') {
+        if (message.emptyOnly && boxes.new?.value) return reply({ filled: false });
+        reply(apply(boxes, message.values, message.signIn));
+      }
     }
   });
 

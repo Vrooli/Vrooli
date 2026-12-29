@@ -37,6 +37,7 @@ import {
   deleteDesktopBuild,
   deleteTelemetry,
   fetchBundleManifest,
+  fetchDesktopPreview,
   fetchDocContent,
   fetchDocsManifest,
   fetchProxyHints,
@@ -45,6 +46,8 @@ import {
   fetchTelemetrySummary,
   fetchTelemetryTail,
   fetchWineInstallStatus,
+  getDesktopArtworkPreviewUrl,
+  getDesktopPreviewUrl,
   getDownloadUrl,
   getIconPreviewUrl,
   getTelemetryDownloadUrl,
@@ -55,6 +58,53 @@ import {
 } from "./misc";
 
 describe("miscellaneous generated API clients", () => {
+  it("builds and validates desktop appearance preview requests", async () => {
+    expect(getDesktopPreviewUrl("demo scenario")).toBe(
+      "https://desktop.test/desktop/preview?scenario=demo%20scenario",
+    );
+    expect(getDesktopArtworkPreviewUrl("demo", "installerHeader.bmp")).toBe(
+      "https://desktop.test/desktop/preview/artwork?scenario=demo&file=installerHeader.bmp",
+    );
+    const preview = {
+      scenario: "demo",
+      display_name: "Demo",
+      styling: { splashBackgroundStart: "#17162f" },
+      styling_source: "custom",
+      customized: true,
+      artwork: {
+        splash: true,
+        installer_header: false,
+        installer_sidebar: false,
+      },
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => preview,
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        json: async () => ({ error: "scenario not found" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ...preview, styling: "broken" }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      await expect(fetchDesktopPreview("demo")).resolves.toEqual(preview);
+      await expect(fetchDesktopPreview("missing")).rejects.toThrow(
+        "scenario not found",
+      );
+      await expect(fetchDesktopPreview("broken")).rejects.toThrow(
+        "Invalid desktop appearance preview response",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("routes documentation, records, probes, manifests, and runtime helpers through Connect", async () => {
     clients.getDocumentationManifest.mockResolvedValue({ sections: [] });
     clients.getDocumentationContent.mockResolvedValue({ content: "# Docs" });

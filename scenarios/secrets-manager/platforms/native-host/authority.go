@@ -226,11 +226,13 @@ func (a *httpAuthority) call(ctx context.Context, ownerToken, workspace, path st
 		return fmt.Errorf("native authority request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	if ownerToken != "" && ownerToken != "open-mode" {
-		req.Header.Set("Authorization", "Bearer "+ownerToken)
+	if path != "/api/v1/shared/browser" {
+		if ownerToken != "" && ownerToken != "open-mode" {
+			req.Header.Set("Authorization", "Bearer "+ownerToken)
+		}
+		req.Header.Set("X-Workspace-ID", workspace)
+		req.Header.Set("X-Secrets-Manager-Native-Host-Token", a.transportToken)
 	}
-	req.Header.Set("X-Workspace-ID", workspace)
-	req.Header.Set("X-Secrets-Manager-Native-Host-Token", a.transportToken)
 	response, err := a.client.Do(req)
 	if err != nil {
 		return fmt.Errorf("native authority unavailable: %w", protocol.ErrAuthorityUnavailable)
@@ -272,6 +274,36 @@ func (a *httpAuthority) call(ctx context.Context, ownerToken, workspace, path st
 	return nil
 }
 
+// Public discovery never sends a browser credential or accepts a caller-selected URL.
+func (a *httpAuthority) publicWindow(ctx context.Context, state map[string]any) (map[string]string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.baseURL+"/api/v1/shared/items", nil)
+	if err == nil {
+		if resp, err := a.client.Do(req); err == nil {
+			defer resp.Body.Close()
+			var data struct {
+				Items []struct {
+					ID   string `json:"id"`
+					Name string `json:"name"`
+					Type string `json:"type"`
+					Who  string `json:"who"`
+				} `json:"items"`
+			}
+			if resp.StatusCode == 200 && json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&data) == nil {
+				shared := []any{}
+				for _, item := range data.Items {
+					if item.Who == "every_agent" {
+						shared = append(shared, item)
+					}
+				}
+				state["shared"] = shared
+				state["discovered"] = true
+			}
+		}
+	}
+	raw, err := json.Marshal(state)
+	return map[string]string{"window": string(raw)}, err
+}
+
 // Control maps a closed set of extension actions onto existing owner handlers.
 // The browser never chooses an API path or supplies the transport credential.
 func (a *httpAuthority) Control(ctx context.Context, req protocol.Request) (map[string]string, error) {
@@ -290,6 +322,17 @@ func (a *httpAuthority) Control(ctx context.Context, req protocol.Request) (map[
 		return map[string]string{"session_token": result.Access}, nil
 	}
 	switch req.Operation {
+	case "shared-browser":
+		input := map[string]string{"action": p["action"]}
+		if p["action"] == "fill" {
+			input["origin"] = req.Scope.Origin
+			input["item_id"] = p["item_id"]
+		} else {
+			input["session"] = p["session"]
+		}
+		var result map[string]string
+		err := a.call(ctx, "", "", "/api/v1/shared/browser", input, &result)
+		return result, err
 	case "pair", "claim":
 		return a.pair(ctx, req.Operation)
 	case "window":
@@ -301,11 +344,19 @@ func (a *httpAuthority) Control(ctx context.Context, req protocol.Request) (map[
 			if a.pending.ExpiresAt.After(time.Now()) {
 				state["code"] = a.pending.Code
 			}
-			raw, _ := json.Marshal(state)
-			return map[string]string{"window": string(raw)}, nil
+			return a.publicWindow(ctx, state)
 		}
 		if errors.Is(err, errPrivateUnlock) {
-			return map[string]string{"window": `{"locked":true,"private":true,"workspace":"local"}`}, nil
+			return a.publicWindow(ctx, map[string]any{"locked": true, "private": true, "workspace": "local"})
+		}
+		if errors.Is(err, protocol.ErrUnauthorized) {
+			return a.publicWindow(ctx, map[string]any{"join": true})
+		}
+		if err == nil {
+			var state map[string]any
+			if json.Unmarshal([]byte(result["window"]), &state) == nil && state["locked"] == true {
+				return a.publicWindow(ctx, state)
+			}
 		}
 		return result, err
 	case "owner-use":

@@ -39,6 +39,9 @@ vi.mock(".", () => ({
   AppMetadataSection: ({ appDisplayName }: { appDisplayName: string }) => (
     <div>Application: {appDisplayName}</div>
   ),
+  DesktopAppearancePreview: ({ scenarioName }: { scenarioName: string }) => (
+    <div>Appearance: {scenarioName}</div>
+  ),
   FrameworkTemplateSection: ({
     selectedTemplate,
     onOpenFrameworkModal,

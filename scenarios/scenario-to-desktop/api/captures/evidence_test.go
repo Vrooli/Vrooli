@@ -45,3 +45,23 @@ func TestEvidenceSummaryRequiresRetainedSessionAndProjectsOnlyMetadata(t *testin
 	_, err = service.SaveEvidenceSummary(scenario, session, raw.ID, CaptureScreenshot)
 	require.ErrorContains(t, err, "checksum")
 }
+
+func TestSaveCaptureCopyKeepsSourceAndStoresPrivateBytes(t *testing.T) {
+	service, _ := newTestService(t)
+	source := filepath.Join(t.TempDir(), "source.mp4")
+	if err := os.WriteFile(source, []byte("synthetic video bytes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	capture, err := service.SaveCaptureCopy("my-app", CaptureRecording, "windows-evidence:run-1", source, 640, 360, 1000)
+	require.NoError(t, err)
+	require.Equal(t, CaptureRecording, capture.Type)
+	require.FileExists(t, source)
+	storedPath, err := service.CaptureFilePath("my-app", capture.ID)
+	require.NoError(t, err)
+	info, err := os.Stat(storedPath)
+	require.NoError(t, err)
+	require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	data, err := os.ReadFile(storedPath)
+	require.NoError(t, err)
+	require.Equal(t, []byte("synthetic video bytes"), data)
+}

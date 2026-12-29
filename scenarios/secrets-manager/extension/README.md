@@ -20,8 +20,24 @@ underscore. Do not publish the disposable build or put a token in the manifest.
 
 ## Using the window
 
-- Pin the extension. Open an ordinary site and press the star. Sign in to the
-  local app when prompted. For a private installation, approve the six-digit
+Select **Vault** on the saved HTTPS origin and choose **Fill in protected browser**
+for an Every agent login. The protected browser runs separately from the open
+tab. Submit and close, or clear and close, within two minutes. A submission
+receipt does not prove that the site accepted the login. A locked vault,
+missing protected executor or unsupported form can prevent filling.
+The [API reference](../docs/reference/api-endpoints.md) describes the same
+operation for agents. Temporary profiles without the native host can use
+the public API from the agent runtime.
+
+
+- Pin the extension. Open an ordinary site and press the star. Anyone can open
+  the popup, search shared items under **Vault** and generate a password under
+  **Create**. For a new account, open the toolbar popup on the form and
+  choose **Create → Fill password**. Without a vault session this fills only
+  an empty field marked `autocomplete="new-password"`. The action uses
+  Chrome’s temporary tab permission and never saves or submits the value.
+  A popup opened remotely may need a toolbar click to obtain that permission.
+  Select **Open private logins** to access your own records. For a private installation, approve the six-digit
   number in Settings, confirm in the popup and unlock with your passphrase. In Open mode, only use invented data.
 - Turn on a site to allow its sign-in fields. Chrome grants access per host.
   The vault also compares scheme, port, current document, item revision and
@@ -68,6 +84,14 @@ Control, which supplies no Chrome tab ID or interactive takeover to this window.
 
 ## Device Control
 
+Web Console can show actions for a shared Chrome tab without switching focus.
+Chrome must already allow the extension to access that site. If prompted,
+open the toolbar popup on that tab, turn on the site and check access again.
+An unlocked vault can fill a matching login without submitting. The generator
+can fill an empty new-password field without opening the vault. Web Console
+sees action labels including login names. Passwords and usernames stay local.
+Reopen the menu if the document changes or the worker loses its session.
+
 The puzzle menu separates the current browser from registered desktop Chrome profiles. Device Control is built into managed browsing. Each profile has its own extension installations. For desktop Chrome, load the unpacked folder once, then choose **Device Control → Extension permissions → Review installed extensions** if you want Web Console to report installed versions. Without permission, a missing observation means unknown. Only first-party inventory is shared. The app link opens the owner interface independently of the installation.
 
 A fresh managed agent session attempts to load compatible pinned releases when the run allows control and extension installation without further approval. Check the session's `extension_provisioning` result and live inventory. If the release is available but missing, install it and check again.
@@ -102,3 +126,13 @@ Strict uses a fixture authenticator and private uses an isolated SQLite vault.
 cd api
 PHERKAD_TEST_CHROMIUM=/absolute/path/to/chrome go test . -run TestNativeBrowserExchange -count=1 -v
 ```
+
+The Device Control extension can request the toolbar popup from its background
+worker. Chrome checks the sender against the manifest's extension ID allowlist.
+The popup request returns only success or failure.
+
+In managed sessions, `discover` lists `prepare_credential_use`. That action reads
+the selected tab's origin and identifies the protected sign-in command. It
+doesn't fill the tab or access a vault session. Use `secrets-manager browser open`
+with the approved inject grant to start a protected session. The executor checks
+the origin and document again before filling.

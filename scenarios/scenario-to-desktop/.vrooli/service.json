@@ -398,6 +398,10 @@
     "setup": {
       "steps": [
         {
+          "name": "install-template-generator-dependencies",
+          "exec": ["npm", "--prefix", "templates/build-tools", "ci", "--prefer-offline", "--ignore-scripts"]
+        },
+        {
           "name": "build-template-generator",
           "exec": ["npm", "--prefix", "templates/build-tools", "run", "build"]
         }

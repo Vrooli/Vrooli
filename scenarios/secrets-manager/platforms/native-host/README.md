@@ -24,7 +24,7 @@ verified port. Keep the file outside the extension and source tree.
 {"url":"http://127.0.0.1:19437"}
 ```
 
-In the extension, choose **Join this browser**. Enter the displayed number and a
+The popup and shared catalog open without pairing. For private records, select **Open private logins** and then **Join this browser** when requested. Enter the displayed number and a
 device name in the app's Settings, then confirm in the extension before the
 number expires. The claim stays in host memory. The host stores the revocable
 device token by replacing the configuration file. This identity belongs to the

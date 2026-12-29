@@ -8,6 +8,7 @@ import (
 	"deployment-manager/cli/domains/readiness"
 	"deployment-manager/cli/domains/releases"
 	"deployment-manager/cli/domains/secrets"
+	sourcebuilddomain "deployment-manager/cli/domains/sourcebuild"
 
 	"github.com/vrooli/cli-core/cliapp"
 )
@@ -24,6 +25,7 @@ func CommandGroups(app *cliapp.ScenarioApp, raw []byte) []cliapp.CommandGroup {
 		profiles.Register(app),
 		deployments.Register(app),
 		approvals.Register(app),
+		sourcebuilddomain.Register(app),
 	}
 }
 

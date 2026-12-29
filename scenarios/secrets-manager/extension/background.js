@@ -1,6 +1,9 @@
+import { registerExtensionActions } from './lib/extension-actions.js';
 import { isGeneratedPassword } from './lib/generator.js';
 import { toolbarState } from './lib/toolbar.js';
 import { looksLikeKnownSite } from './lib/lookalike.js';
+
+registerExtensionActions(chrome, { handle, page });
 
 let port, ownerToken, workspace, enrolled, rejected;
 let recentSave;
@@ -224,12 +227,21 @@ function savedItem(state, tab, form) {
       i.revision === recentSave.item.revision,
   );
 }
-async function handle(message) {
-  const tab = await current();
+async function handle(message, target = current) {
+  const tab = await target();
   const control = scopeFor(tab);
   const { origin } = control;
   if (message.type !== 'STATE' && (message.origin !== origin || message.tabId !== tab.id))
     throw new Error('You changed sites. Reopen the window.');
+  if (message.type === 'SHARED') {
+    const { action, item_id, session } = message;
+    try {
+      const result = await native('shared-browser', control, { action, item_id, session });
+      return result.payload;
+    } catch {
+      throw new Error('Check the saved address, vault lock and protected browser connection.');
+    }
+  }
   if (message.type === 'PAIR' || message.type === 'CLAIM') {
     const result = await native(message.type.toLowerCase(), control);
     if (result.payload?.status === 'pending') throw new Error('Approve this number in the app first.');
@@ -412,7 +424,7 @@ async function handle(message) {
     if (has('totp') && item.hasCode) values.totp = await credential(scope, 'totp');
     if (!Object.keys(values).length) throw new Error('No matching sign-in fields here.');
   } else throw new Error('Unknown action.');
-  if ((await current()).id !== tab.id) throw new Error('The active tab changed.');
+  if ((await target()).id !== tab.id) throw new Error('The active tab changed.');
   rejected = null;
   const applied = await form.send('APPLY', {
     values,

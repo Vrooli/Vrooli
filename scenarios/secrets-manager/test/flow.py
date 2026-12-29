@@ -242,25 +242,42 @@ def check(p, name, base):
         click("Answer")
     else:
         go(route)
+    def request_private():
+        p.get_by_role("searchbox", name="Search shared items").wait_for()
+        assert not loc("input[type=password]").count()
+        if loc('main [data-page="home"]').count():
+            click("Review access requests")
+            loc('main [data-page="access"]').wait_for()
+        loc("main .locked > button.button-primary").click()
+        by("vault-unlock").wait_for()
+
     if name in ("pair", "lost", "first"):
+        request_private()
         loc("input[type=password]").first.fill(phrase)
         by("vault-unlock").click()
+        by("vault-unlock").wait_for(state="hidden")
         by("nav-find").wait_for()
+        if name == "first":
+            click("Home")
     if name == "away":
         click("Retry")
         by("home-headline").wait_for()
     elif name in ("lock", "phrase", "lockout"):
-        by("vault-unlock").wait_for()
+        by("nav-find").wait_for()
         assert not re.search("Echo|GitHub", loc("body").inner_text())
         if name == "lockout":
             assert api("access/summary")["active_grants"] > 0
+            loc("summary").filter(has_text="Agent access").click()
             by("locked-everyone-out").click()
             until(lambda: api("access/summary")["active_grants"] == 0)
             visible("Everyone out")
-            expect(by("vault-unlock")).to_be_visible()
+            expect(by("nav-find")).to_be_visible()
         else:
+            request_private()
             loc("input[type=password]").first.fill(phrase)
             by("vault-unlock").click()
+            by("vault-unlock").wait_for(state="hidden")
+            click("Home")
             expect(loc(".invitation")).to_contain_text("Echo")
     elif name in ("find", "findkeys"):
         if name == "findkeys":
@@ -393,7 +410,10 @@ def check(p, name, base):
         click("Test the code")
         expect(loc(".first-use")).to_have_count(0)
         by("vault-lock").click()
+        request_private()
         click("Unlock with passkey")
+        by("vault-unlock").wait_for(state="hidden")
+        click("Home")
         by("nav-find").wait_for()
         if os.getenv("DEVICE_CONTROL_PROTECTED_FIXTURE") == "1":
             loc(".invitation").first.click()
@@ -406,8 +426,7 @@ def check(p, name, base):
         click("Settings")
         click("Remove This device")
         proof()
-        by("vault-unlock").wait_for()
-        expect(by("nav-find")).to_have_count(0)
+        request_private()
         with p.expect_response("**/api/v1/passkeys/unlock/start") as start:
             click("Unlock with passkey")
         assert not start.value.ok, "Removed passkey must not authorize another sign-in"
@@ -647,7 +666,7 @@ def check(p, name, base):
         by("item-who").wait_for()
         visible("github.example.invalid")
     elif name == "push":
-        by("vault-unlock").wait_for()
+        request_private()
         assert "Review this invitation" not in loc("body").inner_text()
         loc("input[type=password]").first.fill(phrase)
         by("vault-unlock").click()

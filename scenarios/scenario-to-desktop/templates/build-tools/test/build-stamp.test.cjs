@@ -76,3 +76,29 @@ test('unknown command flags refuse without writing', t => {
   assert.doesNotMatch(result.stderr, /scenario setup/);
   assert.equal(fs.existsSync(path.join(root, 'dist/.build-stamp.json')), false);
 });
+
+test('build-tools lockfile is trackable, public, and installed by setup', t => {
+  const lock = path.resolve(__dirname, '../package-lock.json');
+  assert.equal(fs.existsSync(lock), true, 'build-tools package-lock.json must exist');
+  const text = fs.readFileSync(lock, 'utf8');
+  const parsed = JSON.parse(text);
+  for (const match of text.matchAll(/"resolved": "([^"]+)"/g)) {
+    const resolved = match[1];
+    assert.ok(resolved === '../../../../packages/api-base' || resolved.startsWith('https://registry.npmjs.org/'), `unexpected lock source: ${resolved}`);
+  }
+  assert.doesNotMatch(text, /_authToken|npmAuth|Bearer\s|Basic\s/i);
+  assert.equal(typeof parsed.lockfileVersion, 'number');
+  const service = path.resolve(__dirname, '../../../.vrooli/service.json');
+  if (fs.existsSync(service)) {
+    const steps = JSON.parse(fs.readFileSync(service, 'utf8')).lifecycle.setup.steps;
+    const install = steps.findIndex(step => JSON.stringify(step.exec) === JSON.stringify(['npm', '--prefix', 'templates/build-tools', 'ci', '--prefer-offline', '--ignore-scripts']));
+    const build = steps.findIndex(step => JSON.stringify(step.exec) === JSON.stringify(['npm', '--prefix', 'templates/build-tools', 'run', 'build']));
+    assert.ok(install >= 0 && build > install, 'setup must run reproducible npm ci before build');
+  }
+  let repoRoot = __dirname;
+  while (repoRoot !== path.dirname(repoRoot) && !fs.existsSync(path.join(repoRoot, '.git'))) repoRoot = path.dirname(repoRoot);
+  if (!fs.existsSync(path.join(repoRoot, '.git'))) return t.skip('repository metadata unavailable');
+  const relative = path.relative(repoRoot, lock).split(path.sep).join('/');
+  const ignored = spawnSync('git', ['-C', repoRoot, 'check-ignore', '-q', relative]);
+  assert.equal(ignored.status, 1, `${relative} must not be ignored`);
+});

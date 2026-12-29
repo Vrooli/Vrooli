@@ -38,13 +38,14 @@ func NewIconSyncer(vrooliRoot string) *DefaultIconSyncer {
 	return &DefaultIconSyncer{vrooliRoot: vrooliRoot}
 }
 
-// SyncIcons preserves hand-tuned Brand Manager sizes unless a custom
-// replacement is requested. A flat source cannot overwrite working artwork.
-func (s *DefaultIconSyncer) SyncIcons(scenario, outputDir, custom string, logf func(string, map[string]interface{})) error {
+// resolveScenarioIcon resolves the same icon sources for generation and for
+// the shared installer artwork. A custom replacement stays authoritative.
+func resolveScenarioIcon(vrooliRoot, scenario, outputDir, custom string) (image.Image, string, error) {
 	assetsDir := filepath.Join(outputDir, "assets")
-	root := filepath.Join(s.vrooliRoot, "scenarios", scenario)
+	root := filepath.Join(vrooliRoot, "scenarios", scenario)
+	brandIcon := filepath.Join(root, "platforms", "electron", "assets", "icon.png")
 	candidates := []string{
-		filepath.Join(root, "platforms", "electron", "assets", "icon.png"),
+		brandIcon,
 		filepath.Join(root, "ui", "public", "public", "icon-512.png"),
 		filepath.Join(assetsDir, "icon.png"),
 		filepath.Join(outputDir, "renderer", "manifest-icon-512.maskable.png"),
@@ -64,11 +65,23 @@ func (s *DefaultIconSyncer) SyncIcons(scenario, outputDir, custom string, logf f
 			break
 		}
 		if !os.IsNotExist(err) {
-			return err
+			return nil, "", err
 		}
 	}
 	if decoded == nil {
-		return fmt.Errorf("missing desktop icon for %s: apply Brand Manager electron-v1 or supply a square PNG: %w", scenario, err)
+		return nil, "", fmt.Errorf("missing desktop icon for %s: apply Brand Manager electron-v1 or supply a square PNG: %w", scenario, err)
+	}
+	return decoded, srcPath, nil
+}
+
+// SyncIcons preserves hand-tuned Brand Manager sizes unless a custom
+// replacement is requested. A flat source cannot overwrite working artwork.
+func (s *DefaultIconSyncer) SyncIcons(scenario, outputDir, custom string, logf func(string, map[string]interface{})) error {
+	assetsDir := filepath.Join(outputDir, "assets")
+	brandIcon := filepath.Join(s.vrooliRoot, "scenarios", scenario, "platforms", "electron", "assets", "icon.png")
+	decoded, srcPath, err := resolveScenarioIcon(s.vrooliRoot, scenario, outputDir, custom)
+	if err != nil {
+		return err
 	}
 	if err := os.MkdirAll(assetsDir, 0o755); err != nil {
 		return fmt.Errorf("create assets dir: %w", err)
@@ -78,7 +91,7 @@ func (s *DefaultIconSyncer) SyncIcons(scenario, outputDir, custom string, logf f
 		if custom == "" {
 			source := filepath.Join(filepath.Dir(srcPath), target.Name)
 			// Carry size-specific marks to staged builds, including small glyphs.
-			if srcPath == candidates[0] && source != dst {
+			if srcPath == brandIcon && source != dst {
 				if _, err := desktopicon.Read(source, target.Size); err == nil {
 					data, err := os.ReadFile(source)
 					if err != nil {

@@ -19,6 +19,7 @@ import (
 // builder never consumes an existing developer wrapper or private installer.
 type BundledProject interface {
 	Checkout(ctx context.Context, commit, dest string) error
+	Check(ctx context.Context, root, scenario, platform string) error
 	Generate(ctx context.Context, root, scenario, platform string) error
 }
 
@@ -31,6 +32,10 @@ func (s *Service) bundledInstaller(ctx context.Context, archiveRoot string, inte
 	}
 	root := filepath.Join(filepath.Dir(archiveRoot), "desktop-source")
 	if err := s.project.Checkout(ctx, metadata.SourceCommit, root); err != nil {
+		return "", empty, err
+	}
+	platform := intent.Targets[0].OS + "-amd64"
+	if err := s.project.Check(ctx, root, intent.Scenario, platform); err != nil {
 		return "", empty, err
 	}
 	relative := filepath.Join("scenarios", intent.Scenario)
@@ -75,7 +80,6 @@ func (s *Service) bundledInstaller(ctx context.Context, archiveRoot string, inte
 	if err := s.ui.Build(ctx, app); err != nil {
 		return "", empty, fmt.Errorf("build pinned desktop UI: %w", err)
 	}
-	platform := intent.Targets[0].OS + "-amd64"
 	if err := s.project.Generate(ctx, root, intent.Scenario, platform); err != nil {
 		return "", empty, fmt.Errorf("prepare production desktop bundle: %w", err)
 	}

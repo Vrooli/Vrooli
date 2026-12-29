@@ -4,6 +4,7 @@ package delivery
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/sha512"
 	"crypto/subtle"
 	"encoding/base64"
@@ -14,6 +15,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/vrooli/api-core/desktopupdate"
 	internal "landing-page-business-suite-api/internal/delivery"
 )
 
@@ -139,6 +141,16 @@ func UpdateFile(deps UpdateDependencies, assets UpdateAssetLookup, artifacts Upd
 				deps.WriteError(w, http.StatusNotFound, "artifact not found", "not_found")
 				return
 			}
+			if platform == "windows" || artifact.Platform == "windows" {
+				if platform != "windows" || artifact.Platform != "windows" {
+					deps.WriteError(w, 409, "update target does not match this installer", "target_mismatch")
+					return
+				}
+				if _, err := artifact.WindowsOffer(asset, bundleKey, appKey, channel, platform); err != nil {
+					deps.WriteError(w, 409, "Windows release evidence is missing or stale", "release_mismatch")
+					return
+				}
+			}
 			if artifact.SHA512 == "" {
 				deps.WriteError(w, http.StatusNotFound, "artifact missing sha512 — re-upload with SHA512", "not_found")
 				return
@@ -178,6 +190,12 @@ func UpdateFile(deps UpdateDependencies, assets UpdateAssetLookup, artifacts Upd
 		if err != nil {
 			deps.WriteError(w, 404, "installer is no longer current", "not_found")
 			return
+		}
+		if artifact.Platform == "windows" || asset.Platform == "windows" {
+			if _, err := artifact.WindowsOffer(asset, bundleKey, appKey, channel, "windows"); err != nil || artifact.OriginalFilename != file {
+				deps.WriteError(w, 409, "Windows offer is no longer current", "release_mismatch")
+				return
+			}
 		}
 		if asset.RequiresEntitlement {
 			if deps.AuthorizeUpdate == nil {
@@ -276,6 +294,21 @@ func VerifyUpdate(deps UpdateDependencies, assets UpdateAssetLookup, artifacts U
 			deps.WriteError(w, http.StatusNotFound, "artifact not found", "not_found")
 			return
 		}
+		expectedWindows := r.URL.Query().Get("expected_windows_package_digest")
+		osPlatform, _, _ := internal.NormalizeCatalogPlatform(platform)
+		verifiedWindows := ""
+		if osPlatform == "windows" || artifact.Platform == "windows" || expectedWindows != "" {
+			receipt, err := artifact.WindowsOffer(asset, bundleKey, appKey, channel, platform)
+			if err != nil || osPlatform != "windows" {
+				deps.WriteError(w, 409, "Windows deployment differs from the current offer", "release_mismatch")
+				return
+			}
+			verifiedWindows, err = receipt.Digest()
+			if err != nil || verifiedWindows != expectedWindows {
+				deps.WriteError(w, 409, "Windows verification requires the approved package digest", "release_mismatch")
+				return
+			}
+		}
 		versionMatch := artifact.ReleaseVersion == expectedVersion
 		metadataSHA512Match := digestMatches(artifact.SHA512, expectedSHA512)
 		resp := map[string]any{
@@ -286,6 +319,9 @@ func VerifyUpdate(deps UpdateDependencies, assets UpdateAssetLookup, artifacts U
 			"match":            versionMatch && artifact.SHA512 != "" && metadataSHA512Match,
 			"actual_version":   artifact.ReleaseVersion, "actual_sha512": artifact.SHA512,
 			"sha512_match": metadataSHA512Match,
+		}
+		if verifiedWindows != "" {
+			resp[desktopupdate.WindowsDigest] = verifiedWindows
 		}
 		if architecture, _ := artifact.Metadata["architecture"].(string); strings.TrimSpace(architecture) != "" {
 			resp["architecture"] = strings.TrimSpace(architecture)
@@ -302,7 +338,11 @@ func VerifyUpdate(deps UpdateDependencies, assets UpdateAssetLookup, artifacts U
 				body, declaredSize, _, readErr := artifacts.ReadArtifact(r.Context(), bundleKey, *artifact)
 				if body != nil {
 					if readErr == nil {
-						actualSize, actualSHA512, readErr = digestArtifact(body, declaredSize)
+						var installer string
+						if verifiedWindows != "" {
+							installer = artifact.SHA256
+						}
+						actualSize, actualSHA512, readErr = digestArtifact(body, declaredSize, artifact.SizeBytes, installer)
 						bytesVerified = readErr == nil && digestMatches(actualSHA512, artifact.SHA512) &&
 							(artifact.SizeBytes <= 0 || actualSize == artifact.SizeBytes)
 					} else {
@@ -329,12 +369,24 @@ func channelHalted(value interface{}, bundleKey, appKey, variantKey string) (boo
 	return lookup.IsChannelHalted(bundleKey, appKey, variantKey)
 }
 
-func digestArtifact(body io.ReadCloser, declaredSize int64) (int64, string, error) {
+func digestArtifact(body io.ReadCloser, declaredSize, expectedSize int64, installerSHA256 string) (int64, string, error) {
 	defer body.Close()
 	hash := sha512.New()
-	count, err := io.Copy(hash, body)
+	var source io.Reader = body
+	if expectedSize > 0 && expectedSize < 1<<62 {
+		source = io.LimitReader(body, expectedSize+1)
+	}
+	installer := sha256.New()
+	var output io.Writer = hash
+	if installerSHA256 != "" {
+		output = io.MultiWriter(hash, installer)
+	}
+	count, err := io.Copy(output, source)
 	if err != nil {
 		return count, "", err
+	}
+	if installerSHA256 != "" && hex.EncodeToString(installer.Sum(nil)) != installerSHA256 {
+		return count, "", errors.New("stored Windows installer differs from its approved bytes")
 	}
 	if declaredSize > 0 && count != declaredSize {
 		return count, "", errors.New("artifact byte count differs from provider content length")
@@ -360,6 +412,9 @@ func digestMatches(actual, expected string) bool {
 }
 
 func decodeDigest(value string) ([]byte, error) {
+	if len(value) == 128 {
+		return hex.DecodeString(value)
+	}
 	if decoded, err := base64.StdEncoding.DecodeString(value); err == nil {
 		return decoded, nil
 	}

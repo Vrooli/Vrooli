@@ -20,6 +20,7 @@ import (
 	"deployment-manager/profiles"
 	"deployment-manager/readiness"
 	"deployment-manager/releases"
+	"deployment-manager/sourcebuild"
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/database"
@@ -29,6 +30,28 @@ import (
 	"github.com/vrooli/api-core/storage"
 	_ "modernc.org/sqlite"
 )
+
+// sourceBuildStateDir resolves the private state directory for pinned source
+// packages. An empty path keeps the handler available so callers receive an
+// explicit storage prerequisite instead of a 404.
+func sourceBuildStateDir() string {
+	resolver, err := storage.NewResolver(storage.ResolverConfig{
+		AppID:   "vrooli",
+		Profile: storage.ProfileAuto,
+	})
+	if err != nil {
+		return ""
+	}
+	namespace, err := storage.ScenarioNamespace("deployment-manager")
+	if err != nil {
+		return ""
+	}
+	dir, err := resolver.Path(storage.Options{ScenarioID: namespace}, storage.ClassState, "source-builds")
+	if err != nil {
+		return ""
+	}
+	return dir
+}
 
 func newFileRoots() (*filerouting.RoutedRoots, error) {
 	resolver, err := storage.NewResolver(storage.ResolverConfig{
@@ -128,6 +151,7 @@ type Server struct {
 	CloudCandidatesHandler     *deployments.CloudCandidatesHandler
 	CloudDeploymentsHandler    *deployments.CloudDeploymentsHandler
 	CloudCandidateBuildHandler *deployments.CloudCandidateBuildHandler
+	SourceBuildHandler         *sourcebuild.Handler
 	LPBSConfigHandler          *profiles.LPBSConfigHandler
 	ReleasesHandler            *releases.Handler
 	MigrationTasksHandler      *migrationtasks.Handler

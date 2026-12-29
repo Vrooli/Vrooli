@@ -1,5 +1,5 @@
 import { Walkthrough } from "./features/setup/Walkthrough";
-import { VaultEntry } from "./features/setup/VaultEntry";
+import { SharedItems, VaultEntry } from "./features/setup/VaultEntry";
 import { needsWalkthrough, dismissWalkthrough } from "./features/setup/walkthroughPreference";
 import { ManagePasskeys, PasskeyUnlock } from "./features/setup/Passkeys";
 import { useShortcut } from "./hooks/useShortcut";
@@ -73,6 +73,18 @@ export type PasswordManagerPageId =
   | "settings";
 type Page = PasswordManagerPageId;
 
+const publicPages: Record<Page, [string, string]> = {
+  home: ["Home", "Review access requests"],
+  vault: ["Passwords", "View private passwords"],
+  agents: ["Agents", "Manage agent rules"],
+  access: ["Access", "Review access requests"],
+  checkup: ["Checkup", "Check private passwords"],
+  activity: ["Timeline", "View vault activity"],
+  settings: ["Settings", "Manage vault settings"],
+  recovery: ["Recovery", "Manage backups"],
+  sources: ["Sources", "Manage sources"],
+};
+
 function PasswordManagerContent({
   initialPage = "vault",
   proof,
@@ -126,6 +138,7 @@ function PasswordManagerContent({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<VaultItem | null>(null);
   const [editing, setEditing] = useState<VaultItem | null>(null);
+  const [challenge, setChallenge] = useState<"page" | "add" | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [showToken, setShowToken] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
@@ -143,12 +156,14 @@ function PasswordManagerContent({
 
   useEffect(() => {
     setPage(routePage);
+    setChallenge(null);
   }, [routePage]);
 
   const goToPage = useCallback(
     (next: Page) => {
       if (next !== "agents") setFocusAgent("");
       if (next !== "vault") setSelected(null);
+      setChallenge(null);
       setPage(next);
       // The design's landing is Home; the vault keeps its own address.
       navigate(next === "vault" ? "/vault" : next === "home" ? "/" : `/${next}`);
@@ -276,7 +291,7 @@ function PasswordManagerContent({
   // "/" or Ctrl/Cmd-K opens Find from anywhere; Escape closes it. When the
   // caret is already in a field, "/" types a slash instead of opening Find.
   useShortcut((event) => {
-    if (status !== "unlocked" || onboarding) return;
+    if (onboarding || challenge) return;
     const target = event.target as HTMLElement | null;
     const typing = Boolean(
       target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable),
@@ -340,6 +355,12 @@ function PasswordManagerContent({
   };
 
   const unlocked = status === "unlocked";
+  const checking = status === "loading" || entry === "checking";
+  useEffect(() => {
+    if (!unlocked || !challenge) return;
+    if (challenge === "add") setShowCreate(true);
+    setChallenge(null);
+  }, [unlocked, challenge]);
   const enrollment = typeof entry === "object" ? entry : undefined;
   const entryStep = entry === "offline" ? "offline"
     : keyMissing || enrollment?.key_available === false ? "key"
@@ -353,6 +374,7 @@ function PasswordManagerContent({
     toast.push({ title: "Vault password saved", tone: "success" });
   };
   const beginTour = () => {
+    setChallenge(null);
     setOnboarding(true);
     setError("");
     goToPage("home");
@@ -423,7 +445,7 @@ function PasswordManagerContent({
           <i aria-hidden />
           {productName}
         </button>
-        {unlocked && !onboarding && (
+        {!onboarding && (
           <>
             <nav aria-label="Primary navigation">
               {mainPages.map(([id, label, Icon]) => (
@@ -447,13 +469,13 @@ function PasswordManagerContent({
                 <Search size={18} />
                 <span>Find anything　/</span>
               </button>
-              <button aria-label="Add" onClick={() => setShowCreate(true)}>
+              <button aria-label="Add" onClick={() => unlocked ? setShowCreate(true) : setChallenge("add")}>
                 <Plus size={19} />
               </button>
               <button aria-label="Settings" onClick={() => open("settings")}>
                 <Settings size={18} />
               </button>
-              {skipped ? (
+              {unlocked && (skipped ? (
                 <button aria-label="Set vault password" onClick={() => open("settings")}><KeyRound size={18}/></button>
               ) : <button
                 aria-label="Lock now"
@@ -466,7 +488,7 @@ function PasswordManagerContent({
                 }
               >
                 <Lock size={18} />
-              </button>}
+              </button>)}
             </div>
           </>
         )}
@@ -495,8 +517,40 @@ function PasswordManagerContent({
             dismissWalkthrough();
             setTour(false);
           }} />
-        ) : status === "loading" || entry === "checking" ? (
+        ) : challenge && checking ? (
           <h1>Checking your vault…</h1>
+        ) : !unlocked && !challenge ? (
+          <>
+            <section className={checking ? "sheet" : "sheet locked"} data-page={page}>
+              <h1>{publicPages[page][0]}</h1>
+              <SharedItems />
+              {entryStep === "offline" && <RclButton onClick={() => void refresh()}>Try again</RclButton>}
+              {entryStep === "key" && <p>Your vault key is missing</p>}
+              <RclButton className="button-primary" onClick={() => {
+                if (page === "home") goToPage("access");
+                else setChallenge("page");
+              }}>{publicPages[page][1]}</RclButton>
+              {!checking && !signedOut && !missing && !keyMissing && (privateService ? (
+                <>
+                  <EmergencyControls />
+                  <details><summary>Link this browser or recover access</summary><PairDevice /></details>
+                </>
+              ) : (
+                <details>
+                  <summary>Agent access · {inside} inside</summary>
+                  <p data-testid="locked-counts">{atDoor} waiting · {inside} inside</p>
+                  <p>Sending everyone out stops current access. Agents will have to ask again.</p>
+                  <RclButton data-testid="locked-everyone-out" className="button-danger"
+                    onClick={() => void run(exitEveryoneOut, "Everyone out")}>
+                    Send everyone out
+                  </RclButton>
+                  {offline && <p role="status">Can’t reach your computer. It may be asleep.</p>}
+                </details>
+              ))}
+              <RclButton onClick={beginTour}>Take the tour</RclButton>
+            </section>
+            <PlanetScene model={star} plain={plain} onOpenPage={open} />
+          </>
         ) : !unlocked ? (
           <VaultEntry
             key={entryStep}
@@ -508,24 +562,8 @@ function PasswordManagerContent({
             submit={submitEntry}
             skip={skip}
           >
-            {!signedOut && !missing && !keyMissing && (privateService ? (
-              <>
-                {passkeysAvailable && <PasskeyUnlock onUnlocked={refresh} />}
-                <EmergencyControls />
-                <details><summary>Link this browser or recover access</summary><PairDevice /></details>
-              </>
-            ) : (
-              <details>
-                <summary>Agent access · {inside} inside</summary>
-                <p data-testid="locked-counts">{atDoor} waiting · {inside} inside</p>
-                <p>Sending everyone out stops current access. Agents will have to ask again.</p>
-                <RclButton data-testid="locked-everyone-out" className="button-danger"
-                  onClick={() => void run(exitEveryoneOut, "Everyone out")}>
-                  Send everyone out
-                </RclButton>
-                {offline && <p role="status">Can’t reach your computer. It may be asleep.</p>}
-              </details>
-            ))}
+            {passkeysAvailable && <PasskeyUnlock onUnlocked={refresh} />}
+            <RclButton onClick={() => setChallenge(null)}>Cancel</RclButton>
           </VaultEntry>
         ) : page === "home" ? (
           picture
@@ -747,7 +785,7 @@ function PasswordManagerContent({
         />
       )}
       <FindPalette
-        open={unlocked && findOpen}
+        open={findOpen}
         items={items}
         onClose={() => setFindOpen(false)}
         onPickLogin={(id) => {

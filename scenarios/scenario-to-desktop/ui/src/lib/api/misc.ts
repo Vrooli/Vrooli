@@ -29,6 +29,88 @@ import {
 export const getIconPreviewUrl = (path: string): string =>
   buildUrl(`/icons/preview?path=${encodeURIComponent(path)}`);
 
+// ==================== Desktop Appearance Preview ====================
+
+export interface DesktopPreviewArtwork {
+  splash: boolean;
+  installer_header: boolean;
+  installer_sidebar: boolean;
+}
+
+export interface DesktopPreview {
+  scenario: string;
+  display_name: string;
+  styling: Record<string, string>;
+  styling_source: string;
+  customized: boolean;
+  artwork: DesktopPreviewArtwork;
+}
+
+export type DesktopPreviewArtworkFile =
+  | "splash.png"
+  | "installerHeader.bmp"
+  | "installerSidebar.bmp";
+
+export const getDesktopPreviewUrl = (scenarioName: string): string =>
+  buildUrl(`/desktop/preview?scenario=${encodeURIComponent(scenarioName)}`);
+
+export const getDesktopArtworkPreviewUrl = (
+  scenarioName: string,
+  file: DesktopPreviewArtworkFile,
+): string =>
+  buildUrl(
+    `/desktop/preview/artwork?scenario=${encodeURIComponent(scenarioName)}&file=${encodeURIComponent(file)}`,
+  );
+
+function isDesktopPreview(value: unknown): value is DesktopPreview {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  const artwork = candidate.artwork;
+  if (!artwork || typeof artwork !== "object") return false;
+  const art = artwork as Record<string, unknown>;
+  const styling = candidate.styling;
+  return (
+    typeof candidate.scenario === "string" &&
+    typeof candidate.display_name === "string" &&
+    typeof candidate.styling_source === "string" &&
+    typeof candidate.customized === "boolean" &&
+    !!styling &&
+    typeof styling === "object" &&
+    !Array.isArray(styling) &&
+    Object.values(styling as Record<string, unknown>).every(
+      (entry) => typeof entry === "string",
+    ) &&
+    typeof art.splash === "boolean" &&
+    typeof art.installer_header === "boolean" &&
+    typeof art.installer_sidebar === "boolean"
+  );
+}
+
+export async function fetchDesktopPreview(
+  scenarioName: string,
+): Promise<DesktopPreview> {
+  const response = await fetch(getDesktopPreviewUrl(scenarioName));
+  let payload: unknown = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+  if (!response.ok) {
+    const message =
+      payload &&
+      typeof payload === "object" &&
+      typeof (payload as { error?: unknown }).error === "string"
+        ? (payload as { error: string }).error
+        : "Could not load desktop appearance preview";
+    throw new Error(message);
+  }
+  if (!isDesktopPreview(payload)) {
+    throw new Error("Invalid desktop appearance preview response");
+  }
+  return payload;
+}
+
 // ==================== Docs Functions ====================
 
 export async function fetchDocsManifest() {

@@ -18,7 +18,7 @@ On your first visit, choose a vault password or **Skip for now**. Both start the
 
 On the first quiet Home visit after unlock, **Getting started** walks you through a practice decision. Echo is fictional. Approving or declining the practice request leaves the vault unchanged. Finish or skip to return to live data. The private service then offers vault setup, where changes are real. Each browser remembers completion. Use **Settings → Replay walkthrough** to practice again. Pending requests take priority.
 
-The solar system shows at least seven worlds. Bare planets are scenery. Named worlds represent agents, with landmarks that grow as jobs finish. The Passwords view zooms in on the central star.
+Drag the sky to turn the solar system, or tap a world to inspect it. Choose **All planets** to return. The system shows at least seven worlds. Bare planets have no agent or access. Agent planets gain landmarks as jobs finish. The orange star opens Passwords. The walkthrough lets you explore without leaving the exercise. Reduced motion pauses automatic movement while keeping drag controls available.
 
 ## Approve a job
 

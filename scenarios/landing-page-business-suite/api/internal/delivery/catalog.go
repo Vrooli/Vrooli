@@ -463,6 +463,7 @@ func (s *CatalogService) GetAssetByVariant(bundleKey, appKey, platform, variantK
 		return nil, err
 	}
 	asset := t.Hydrate()
+	asset.VariantKey = variantKey
 	return &asset, nil
 }
 

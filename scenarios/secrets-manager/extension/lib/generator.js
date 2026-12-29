@@ -20,7 +20,7 @@ export function generatePassword(length = 24) {
   return Array.from(crypto.getRandomValues(new Uint8Array(length)), (byte) => alphabet[byte % 64]).join('');
 }
 
-export function renderGenerator({ main, el, button, act, choose, note, icon }) {
+export function renderGenerator({ main, el, button, act, choose, note, icon, requestPrivate, fillNew }) {
   const row = el('div', null, 'generated');
   const preview = el('code', generatePassword());
   const label = el('label', 'Length · ', 'length');
@@ -49,17 +49,39 @@ export function renderGenerator({ main, el, button, act, choose, note, icon }) {
     label,
     button(
       'Fill password',
-      async () => {
+      fillNew ? () => fillNew(preview.textContent) : (async () => {
         await act('GENERATE', { password: preview.textContent });
         choose('this-site');
         note('Filled. Save your login before leaving the page.');
-      },
+      }),
       'primary',
     ),
     button('Copy password', async () => {
       await navigator.clipboard.writeText(preview.textContent);
       note('Copied password');
     }),
-    button('Keep a selected API key', () => act('SAVE_KEY', {}, 'Saved')),
+    button('Keep a selected API key', requestPrivate || (() => act('SAVE_KEY', {}, 'Saved'))),
   );
+}
+
+// This path creates a password without opening a vault. A saved login, a
+// populated field and a submit action are all outside the generator's scope.
+export async function fillNewPassword(browser, target, password, sharedTab) {
+  if (!isGeneratedPassword(password)) throw new Error('Generate another password.');
+  const { origin, tabId } = target;
+  const check = async () => {
+    const tab = sharedTab ? await sharedTab() : (await browser.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+    if (tab?.id !== tabId || tab.pendingUrl || !/^https?:/.test(origin) || new URL(tab.url).origin !== origin)
+      throw new Error('The active site changed. Reopen the popup.');
+  };
+  await check();
+  const [frame] = await browser.scripting.executeScript({ target: { tabId }, files: ['content.js'] });
+  if (!frame?.documentId || (target.documentId && target.documentId !== frame.documentId)) throw new Error('Reopen the form.');
+  const send = (type, extra) => browser.tabs.sendMessage(tabId, { type, origin, ...extra }, { documentId: frame.documentId });
+  const form = await send('DISCOVER');
+  if (!form?.documentId || !form.fields.includes('new') || form.hasPassword)
+    throw new Error('Choose an empty new-password field.');
+  await check();
+  const result = await send('APPLY', { documentId: form.documentId, values: { new: password }, signIn: false, emptyOnly: true });
+  if (!result?.filled) throw new Error('The form changed. Try again.');
 }

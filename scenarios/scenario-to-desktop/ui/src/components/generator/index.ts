@@ -31,6 +31,10 @@ export {
   type AppMetadataSectionProps,
 } from "./AppMetadataSection";
 export {
+  DesktopAppearancePreview,
+  type DesktopAppearancePreviewProps,
+} from "./DesktopAppearancePreview";
+export {
   ConnectionSectionRouter,
   type ConnectionSectionRouterProps,
 } from "./ConnectionSectionRouter";

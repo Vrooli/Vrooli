@@ -1,8 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Eye, EyeOff, LockKeyhole, Orbit } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Input } from "@vrooli/react-component-library/Input/1";
-import { getSharedItems, type SharedItem } from "../../lib/passwordManagerApi";
+import { getSharedItems, sharedBrowser, type SharedItem } from "../../lib/passwordManagerApi";
 import "./vaultEntry.css";
 
 type Step = "create" | "unlock" | "key" | "offline" | "external";
@@ -152,7 +152,6 @@ export function VaultEntry({
             {step === "offline" && (
               <p>Check your connection. You can still take the tour without opening your vault.</p>
             )}
-            {step === "external" && <SharedItems />}
             {step === "external" && (
               <p>
                 {login
@@ -183,8 +182,10 @@ export function VaultEntry({
   );
 }
 
-function SharedItems() {
+export function SharedItems() {
+  const [query, setQuery] = useState("");
   const [items, setItems] = useState<SharedItem[]>([]);
+  const [login, setLogin] = useState<SharedItem>();
   useEffect(() => {
     let active = true;
     void getSharedItems()
@@ -198,18 +199,110 @@ function SharedItems() {
       active = false;
     };
   }, []);
-  if (!items.length) return null;
+  const matches = items.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <section aria-label="Available to every agent">
       <h2>Available to every agent</h2>
+      {login ? <SharedLogin item={login} close={() => setLogin(undefined)} /> : <>
+      <Input type="search" aria-label="Search shared items" placeholder="Search shared items"
+        value={query} onChange={event => setQuery(event.currentTarget.value)} />
+      {!matches.length && <p>{query ? "No matching items." : "No shared items to show."}</p>}
       <ul className="shared-items">
-        {items.map((item) => (
+        {matches.map((item) => (
           <li key={item.id}>
-            {item.name}
-            <small>{item.type}</small>
+            <details><summary>{item.name}</summary><code>{item.id}</code></details>
+            {item.type === "login" ? (
+              <Button onClick={() => setLogin(item)}>Use login</Button>
+            ) : <small>{item.type}</small>}
           </li>
         ))}
       </ul>
+      </>}
     </section>
+  );
+}
+
+function SharedLogin({ item, close }: { item: SharedItem; close: () => void }) {
+  const [origin, setOrigin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const session = useRef("");
+  const [filled, setFilled] = useState(false);
+  const active = useRef(true);
+
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      if (session.current) {
+        void sharedBrowser({ action: "clear", session: session.current }).catch(() => undefined);
+        session.current = "";
+      }
+    };
+  }, []);
+
+  async function fill() {
+    if (busy || session.current) return;
+    const site = origin.trim();
+    if (!URL.canParse(site) || !site.startsWith("https://") || new URL(site).origin !== site) {
+      setMessage("Enter an HTTPS origin without a path, like https://example.test");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const token = await sharedBrowser({ action: "fill", item_id: item.id, origin: site });
+      if (!active.current) {
+        await sharedBrowser({ action: "clear", session: token });
+        return;
+      }
+      session.current = token;
+      setFilled(true);
+      setOrigin(site);
+      setMessage("Form filled at " + site + ". Submit or clear it within two minutes.");
+    } catch {
+      setMessage("Couldn’t fill the form. Check the site and whether this login is still shared.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function finish(action: "submit" | "clear") {
+    if (busy || !session.current) return;
+    const token = session.current;
+    setFilled(false);
+    session.current = "";
+    setBusy(true);
+    try {
+      await sharedBrowser({ action, session: token });
+      setMessage(action === "clear" ? "Form cleared." : "Form submitted. Sign-in wasn’t verified.");
+    } catch {
+      setMessage("Couldn’t confirm the result. The protected session may have expired.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="entry-panel">
+      <h3>{item.name}</h3>
+      <p>This fills a separate protected browser. It can’t access or sign in your current tab.</p>
+      {message && <p role="status">{message}</p>}
+      {filled ? (
+        <>
+          <Button disabled={busy} onClick={() => void finish("submit")}>Submit form</Button>
+          <Button disabled={busy} onClick={() => void finish("clear")}>Clear form</Button>
+        </>
+      ) : (
+        <form onSubmit={event => { event.preventDefault(); void fill(); }}>
+          <label>Site origin
+            <Input required type="url" placeholder="https://example.test" disabled={busy}
+              value={origin} onChange={event => setOrigin(event.currentTarget.value)} />
+          </label>
+          <Button type="submit" disabled={busy}>Fill in protected browser</Button>
+          <Button type="button" disabled={busy} onClick={close}>Back to shared items</Button>
+        </form>
+      )}
+    </div>
   );
 }

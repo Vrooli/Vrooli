@@ -243,6 +243,9 @@ itself; dist/node_modules/test sources are excluded. JS producer and Go verifier
 use the same byte-ordered path/content framing. Run `test:stamp` for isolated
 read-only/stale-input regressions; the normal build-tools test entry includes them.
 A valid input stamp is a freshness check, not a native packaging/release verdict.
+The build-tools lockfile is tracked through an exact root `.gitignore` exception;
+normal scenario setup runs `npm ci --prefer-offline --ignore-scripts` before the
+build so a clean checkout installs the same dependency graph.
 
 ### Programs an app installs on other computers
 
@@ -445,7 +448,10 @@ Landing Page Business Suite.
 2. Prepare the immutable Scenario to Cloud source release at that commit.
    The desktop builder checks the source archive digest and obtains the
    runtime and embedded peer sources from a separate checkout at the exact
-   revision. The UI package, locks and service declaration must agree.
+   revision. Before UI or desktop packaging, it verifies that checkout's
+   declared Go build owners, CLI, embedded peers, shared repository and
+   desktop runtime resolve offline without missing imports or assets. The UI
+   package, locks and service declaration must agree.
 3. Supply required production release directories through
    `VROOLI_RESOURCE_ARTIFACT_ROOT` and `VROOLI_TOOL_ARTIFACT_ROOT` on the
    builder. These paths select inputs only. Production verification still

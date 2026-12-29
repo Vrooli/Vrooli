@@ -148,7 +148,7 @@ This keeps deployments organized and makes it easy to add future platforms (iOS,
 ### Building the Generator
 ```bash
 cd build-tools
-npm install
+npm ci --prefer-offline --ignore-scripts
 npm run build
 ```
 

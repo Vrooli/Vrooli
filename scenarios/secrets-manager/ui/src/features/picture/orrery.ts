@@ -1,3 +1,5 @@
+import { arrangeLabels } from "./labels";
+import { motion } from "./motion";
 import * as T from "three";
 import type { PictureModel, PictureDoor } from "./picture";
 import { wilderness, type World } from "./worlds";
@@ -10,7 +12,11 @@ export function renderWorlds(
   worlds: World[],
   closeUp = false,
 ) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: true,
+  });
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-50, 50, 50, -50, 0.1, 300);
   camera.position.z = 150;
@@ -26,12 +32,32 @@ export function renderWorlds(
     disk: new T.CylinderGeometry(1, 1, 1, 24),
   };
   type Kind = keyof typeof shapes;
-  const batches = new Map<Kind, { color: string; matrix: T.Matrix4; moving: boolean }[]>();
-  const pivots: { object: T.Object3D; tilt: number; y: number; phase: number; hover: number }[] = [];
-  const animated: { mesh: T.InstancedMesh; index: number; matrix: T.Matrix4 }[] = [];
-  let moving = false;
-  function animate(object: T.Object3D, phase: number, hover: number) {
-    pivots.push({ object, tilt: object.rotation.z, y: object.position.y, phase, hover });
+  const batches = new Map<Kind, { color: string; matrix: T.Matrix4 }[]>();
+  const pivots: {
+    object: T.Object3D;
+    tilt: number;
+    latitude: number;
+    spin: number;
+    y: number;
+    phase: number;
+    hover: number;
+  }[] = [];
+  const animated: {
+    mesh: T.InstancedMesh;
+    index: number;
+    matrix: T.Matrix4;
+  }[] = [];
+
+  function animate(object: T.Object3D, phase: number, hover: number, spin = 0) {
+    pivots.push({
+      object,
+      latitude: object.rotation.x,
+      spin,
+      tilt: object.rotation.z,
+      y: object.position.y,
+      phase,
+      hover,
+    });
   }
   function part(parent: T.Object3D, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) {
     const pivot = new T.Object3D();
@@ -56,7 +82,7 @@ export function renderWorlds(
     obj.scale.set(w, h, d);
     obj.updateWorldMatrix(true, false);
     const group = batches.get(kind) ?? [];
-    group.push({ color, matrix: obj.matrixWorld, moving });
+    group.push({ color, matrix: obj.matrixWorld });
     batches.set(kind, group);
   }
   const ivory = "#fff6df",
@@ -119,9 +145,11 @@ export function renderWorlds(
       add(p, "bead", ink, sign * 0.12, 0, 0, 0.082);
     }
   }
+
   const root = new T.Group(),
     sun = part(root, 0, 0, 0, 0.48);
   const radius = closeUp ? 21 : 10;
+  animate(sun, 0, 0.38);
   sun.scale.setScalar(radius);
   add(sun, "ball", orange, 0, 0, 0, 1);
   const front = part(sun, 0, -0.18, 1);
@@ -145,8 +173,10 @@ export function renderWorlds(
   }
   if (model.train.length) {
     for (const r of [1.39, 1.55]) add(sun, "ring", "#975333", 0, -0.65, 0, r, r, r, Math.PI / 2);
+    const train = part(sun, 0, 0, 0);
+    animate(train, 0, 0, 0.00055);
     for (let k = 0; k < Math.min(14, model.train.length); k++) {
-      const p = part(sun, 0, 0, 0, 0, (k - Math.min(14, model.train.length) / 2) * 0.3);
+      const p = part(train, 0, 0, 0, 0, (k - Math.min(14, model.train.length) / 2) * 0.3);
       add(p, "box", palette[k % 6] ?? pine, 0, -0.49, 1.47, 0.37, 0.32, 0.3);
       add(p, "box", ivory, 0, -0.32, 1.47, 0.4, 0.05, 0.35);
     }
@@ -162,8 +192,7 @@ export function renderWorlds(
       add(craft, "box", "#8fc6eb", side * 1.6, 0, 0.21, 1.65, 0.76, 0.08);
     }
   }
-  moving = true;
-  // Bare worlds have no doors, lights, visitors, agent IDs or hit targets.
+  // Bare worlds are explorable scenery, never agent identities.
   const landscapes = [
     ["#5184bf", "#98dece"],
     ["#ae7bc5", "#edbdff"],
@@ -177,9 +206,11 @@ export function renderWorlds(
     const [base, accent] = landscapes[slot] ?? landscapes[0];
     const globe = part(root, x - 50, 50 - y, 0, 0.36, 0, slot % 2 ? -0.32 : 0.27);
     globe.scale.setScalar([4.5, 4.7, 4, 5, 3.4, 3.6, 4.1][slot] ?? 4);
-    animate(globe, slot * 1.7, 0.34);
+    animate(globe, slot * 1.7, 0.65, 0.00032 + slot * 0.00003);
     add(globe, "ball", base, 0, 0, 0, 1);
     if (slot === 1 || slot === 3) {
+      add(globe, "ball", ivory, 1.75, 0.34, 0, 0.13);
+      add(globe, "ball", accent, -1.82, -0.27, 0, 0.09);
       for (const r of [1.3, 1.42, 1.57]) add(globe, "ring", accent, 0, 0, 0, r, r, r, Math.PI / 2);
       for (const lat of [-0.42, -0.26, 0.19, 0.51]) {
         const r = Math.sqrt(1 - lat * lat);
@@ -189,6 +220,18 @@ export function renderWorlds(
       for (let k = 0; k < 12; k++) {
         const patch = part(globe, 0, 0, 0, Math.sin(k * 4 + slot) * 0.83, k * 2.4 + slot);
         add(patch, "bead", accent, 0, 0, 0.96, 0.18 + (k % 3) * 0.12, 0.17, 0.085);
+      }
+      if (slot === 0 || slot === 5) {
+        add(globe, "ball", ivory, 0, 0.87, 0, 0.53, 0.17, 0.53);
+        add(globe, "ball", ivory, 0, -0.9, 0, 0.48, 0.15, 0.48);
+      }
+      if (slot === 2 || slot === 6) {
+        for (let n = 0; n < 10; n++) {
+          const ridge = part(globe, 0, 0, 0, -0.3 - 0.28 * Math.sin(n * 4), n * 0.63);
+          const peak = part(ridge, 0, 0, 1, Math.PI / 2);
+          add(peak, "cone", accent, 0, 0.06, 0, 0.18, 0.38, 0.18);
+          add(peak, "cone", ivory, 0, 0.2, 0, 0.07, 0.13, 0.07);
+        }
       }
       if (slot % 2 === 0) add(globe, "bead", ivory, -1.34, 0.73, 0.2, 0.19);
     }
@@ -251,8 +294,8 @@ export function renderWorlds(
   const material = new T.MeshStandardMaterial({ roughness: 0.75 });
   for (const [key, instances] of batches) {
     const mesh = new T.InstancedMesh(shapes[key], material, instances.length);
-    instances.forEach(({ color, matrix, moving }, idx) => {
-      if (moving) animated.push({ mesh, index: idx, matrix });
+    instances.forEach(({ color, matrix }, idx) => {
+      animated.push({ mesh, index: idx, matrix });
       mesh.setMatrixAt(idx, matrix);
       mesh.setColorAt(idx, new T.Color(color));
     });
@@ -260,46 +303,56 @@ export function renderWorlds(
   }
   const draw = () => {
     if (document.hidden || !canvas.clientWidth) return;
-    const side = Math.min(1600, canvas.clientWidth * window.devicePixelRatio);
+    const side = Math.min(
+      1600,
+      canvas.clientWidth * Math.max(stage.hasAttribute("data-focused") ? 3 : 1, window.devicePixelRatio),
+    );
     renderer.setSize(side, side, false);
     renderer.render(scene, camera);
   };
-  // Keep the large star static. Only upload moving planet and ship transforms.
-  let frame = 0,
-    previous = 0;
-  const preference = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  const drift = (now: number) => {
-    if (document.hidden || !canvas.clientWidth || preference?.matches) return;
-    if (now - previous >= 50) {
-      previous = now;
-      for (const { object, tilt, y, phase, hover } of pivots) {
-        object.position.y = y + Math.sin(now / 1250 + phase) * hover;
-        object.rotation.z = tilt + 0.025 * Math.sin(now / 1600 + phase);
-        object.updateWorldMatrix(false, true);
-      }
-      for (const { mesh, index, matrix } of animated) {
-        mesh.setMatrixAt(index, matrix);
-        mesh.instanceMatrix.needsUpdate = true;
-      }
-      renderer.render(scene, camera);
+  const stage = canvas.closest<HTMLElement>(".cosmos") ?? canvas;
+  stage.style.setProperty("--orbit", "0rad");
+  let angle = 0;
+  let place = arrangeLabels(stage, canvas.clientWidth, worlds);
+  const controller = motion(stage, (now, yaw, pitch) => {
+    const focused = stage.hasAttribute("data-focused");
+    angle = closeUp ? 0 : now * 0.000058 + yaw * 0.56;
+    stage.style.setProperty("--orbit", angle + "rad");
+    place(angle);
+    for (const { object, tilt, latitude, y, phase, hover, spin } of pivots) {
+      const train = object.parent === sun;
+      object.position.y = y + Math.sin(now / 880 + phase) * hover;
+      object.rotation.order = "ZXY";
+      object.rotation.z = tilt + (train ? 0 : angle) + 0.06 * Math.sin(now / 1250 + phase);
+      object.rotation.x = latitude + (train ? 0 : pitch + 0.08 * Math.sin(now / 1080 + phase));
+      object.rotation.y =
+        now * spin +
+        (train ? 0 : yaw * (focused || closeUp ? 1 : 0.35) + 0.22 * Math.sin(now / 1520 + phase));
     }
-    frame = requestAnimationFrame(drift);
-  };
+    root.updateMatrixWorld(true);
+    for (const { mesh, index, matrix } of animated) {
+      mesh.setMatrixAt(index, matrix);
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    renderer.render(scene, camera);
+  });
   const resize = () => {
-    cancelAnimationFrame(frame);
+    place = arrangeLabels(stage, canvas.clientWidth, worlds);
+    place(angle);
     draw();
-    if (pivots.length && !preference?.matches && !document.hidden && canvas.clientWidth)
-      frame = requestAnimationFrame(drift);
+    controller.resume();
   };
-  preference?.addEventListener?.("change", resize);
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
+  stage.querySelectorAll(".sky-label").forEach((label) => observer.observe(label));
+  const zoom = new MutationObserver(draw);
+  zoom.observe(stage, { attributes: true, attributeFilter: ["data-focused"] });
   document.addEventListener("visibilitychange", resize);
   resize();
   return () => {
     observer.disconnect();
-    cancelAnimationFrame(frame);
-    preference?.removeEventListener?.("change", resize);
+    zoom.disconnect();
+    controller.dispose();
     document.removeEventListener("visibilitychange", resize);
     material.dispose();
     Object.values(shapes).forEach((g) => g.dispose());

@@ -67,6 +67,25 @@ func (s *Service) SaveCapture(scenarioName string, captureType CaptureType, sour
 	return captured, nil
 }
 
+// SaveCaptureCopy persists one capture from srcPath while leaving the source
+// in place. Importers use it when the source directory is a portable evidence
+// pack that must remain intact after capture persistence.
+func (s *Service) SaveCaptureCopy(scenarioName string, captureType CaptureType, sourceSession, srcPath string, width, height int, durationMs int64) (*Capture, error) {
+	src, err := os.Open(srcPath)
+	if err != nil {
+		return nil, fmt.Errorf("opening source file: %w", err)
+	}
+	captured, err := s.saveReader(scenarioName, captureType, sourceSession, filepath.Ext(srcPath), src, width, height, durationMs)
+	closeErr := src.Close()
+	if err != nil {
+		return nil, err
+	}
+	if closeErr != nil {
+		return captured, fmt.Errorf("closing capture source: %w", closeErr)
+	}
+	return captured, nil
+}
+
 func (s *Service) saveReader(scenarioName string, captureType CaptureType, sourceSession, ext string, src io.Reader, width, height int, durationMs int64) (*Capture, error) {
 	dir, err := s.capturesDir()
 	if err != nil {
@@ -74,7 +93,7 @@ func (s *Service) saveReader(scenarioName string, captureType CaptureType, sourc
 	}
 
 	switch captureType {
-	case CaptureScreenshot, CaptureRecording, CaptureJourney:
+	case CaptureScreenshot, CaptureRecording, CaptureJourney, CaptureWindowsEvidence:
 	default:
 		return nil, fmt.Errorf("unknown capture type")
 	}

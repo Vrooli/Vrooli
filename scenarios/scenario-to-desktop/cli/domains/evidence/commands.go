@@ -44,8 +44,10 @@ type Commands struct {
 	http      interface {
 		DoWithContext(context.Context, string, string, url.Values, interface{}) ([]byte, error)
 	}
-	envLookup func(string) (string, bool)
-	userHome  func() (string, error)
+	upload         func(context.Context, cliapp.OperationContext, string, string) ([]byte, error)
+	envLookup      func(string) (string, bool)
+	userHome       func() (string, error)
+	qualifyWindows qualifyWindowsRuntime
 }
 
 func New(deps support.Dependencies) *Commands {
@@ -77,6 +79,7 @@ func NewWithDependencies(deps support.Dependencies, envLookup func(string) (stri
 
 func Register(deps support.Dependencies) cliapp.SubcommandGroup {
 	c := New(deps)
+	needsAPIFalse := false
 	scenarioArgs := cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "scenario", Required: true, Description: "Scenario name"}}}
 	return cliapp.SubcommandGroup{Name: "evidence", Description: "Inspect durable desktop validation evidence", NeedsAPI: true, Subcommands: []cliapp.Command{
 		(cliapp.Command{Name: "list", Description: "List persisted evidence captures", Args: cliapp.ArgSchema{Positionals: scenarioArgs.Positionals, Flags: []cliapp.Flag{{Name: "pipeline"}, {Name: "session"}, {Name: "kind"}}}}).WithPrimitive(c.listPrimitive()),
@@ -86,6 +89,21 @@ func Register(deps support.Dependencies) cliapp.SubcommandGroup {
 		(cliapp.Command{Name: "manifest", Description: "Retrieve an evidence manifest without exposing its host path", Args: cliapp.ArgSchema{Positionals: scenarioArgs.Positionals, Flags: []cliapp.Flag{{Name: "pipeline"}, {Name: "run"}, {Name: "output"}}}}).WithPrimitive(c.manifestPrimitive()),
 		(cliapp.Command{Name: "summary", Description: "Summarize persisted evidence captures", Args: scenarioArgs}).WithPrimitive(c.summaryPrimitive()),
 		(cliapp.Command{Name: "void", Description: "Void evidence without deleting its capture file", Args: cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "scenario", Required: true}, {Name: "capture-id", Required: true}}, Flags: []cliapp.Flag{{Name: "reason", Required: true}, {Name: "superseded-by"}}}}).WithPrimitive(c.voidPrimitive()),
+		(cliapp.Command{
+			Name:        "windows-import",
+			Description: "Verify and import a private Windows lifecycle evidence zip",
+			Args:        windowsImportSchema(),
+			Architecture: cliapp.CommandArchitecture{
+				Exception:       cliapp.ExceptionUpload,
+				ExceptionReason: "Multipart zip upload is the documented REST exception; the API verifies and stores private capture records only.",
+			},
+		}.WithPrimitive(c.windowsImportPrimitive())),
+		(cliapp.Command{
+			Name:             "qualify-windows",
+			Description:      "Verify an existing private Windows lifecycle evidence pack and write a bounded qualification bundle",
+			Args:             qualifyWindowsSchema(),
+			NeedsAPIOverride: &needsAPIFalse,
+		}.WithPrimitive(c.qualifyWindowsPrimitive())),
 		(cliapp.Command{Name: "publish-offer-fact", Description: "Publish a producer-owned release fact to Offer Desk: publish-offer-fact <trigger-id> --scenario <name> [--observed-at RFC3339]", Args: publishFactArgs()}).WithPrimitive(c.publishOfferFactPrimitive()),
 	}}
 }
@@ -434,6 +452,72 @@ func (c *Commands) showPrimitive() cliapp.PrimitiveHandler {
 			return cliapp.ListReport{Summary: []string{"Evidence capture exported"}, Results: []string{output}}
 		}
 		return cliapp.ListReport{Summary: []string{"Evidence capture metadata"}, Results: []string{fmt.Sprintf("%s  %s  %s  %d bytes", capture.GetCaptureId(), capture.GetKind(), capture.GetFilename(), capture.GetFileSizeBytes())}}
+	})
+}
+
+func windowsImportSchema() cliapp.ArgSchema {
+	return cliapp.ArgSchema{
+		Positionals: []cliapp.Positional{{Name: "scenario", Required: true, Description: "Scenario name"}},
+		Flags:       []cliapp.Flag{{Name: "pack", Required: true, Description: "Path to the portable Windows evidence zip"}},
+	}
+}
+
+func (c *Commands) windowsImportPrimitive() cliapp.PrimitiveHandler {
+	return cliapp.Upload(func(ctx cliapp.OperationContext) (*structpb.Struct, error) {
+		scenario := strings.TrimSpace(ctx.Positional("scenario"))
+		if scenario == "" {
+			return nil, fmt.Errorf("scenario is required")
+		}
+		path := strings.TrimSpace(ctx.Flag("pack"))
+		if path == "" {
+			return nil, fmt.Errorf("--pack is required")
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			return nil, fmt.Errorf("open evidence pack: %w", err)
+		}
+		if !info.Mode().IsRegular() || info.Size() <= 0 {
+			return nil, fmt.Errorf("evidence pack must be a non-empty zip file")
+		}
+		var body []byte
+		if c.upload != nil {
+			body, err = c.upload(context.Background(), ctx, scenario, path)
+		} else {
+			core := ctx.Core()
+			if core == nil {
+				return nil, fmt.Errorf("scenario API client is unavailable")
+			}
+			file, openErr := os.Open(path)
+			if openErr != nil {
+				return nil, fmt.Errorf("open evidence pack: %w", openErr)
+			}
+			defer file.Close()
+			body, err = cliapp.UploadFile(core, "/windows-evidence/import", map[string]string{"scenario": scenario}, cliapp.UploadedFile{
+				Name: filepath.Base(path), ContentType: "application/zip", Reader: file,
+			})
+		}
+		if err != nil {
+			return nil, cliapp.WrapAPIError("import windows lifecycle evidence", err, nil)
+		}
+		result := &structpb.Struct{}
+		if err := protojson.Unmarshal(body, result); err != nil {
+			return nil, fmt.Errorf("decode windows evidence import response: %w", err)
+		}
+		return result, nil
+	}, func(ctx cliapp.OperationContext, result *structpb.Struct) cliapp.MutationReport {
+		values := result.AsMap()
+		runID := fmt.Sprint(values["run_id"])
+		summaryID := fmt.Sprint(values["summary_capture_id"])
+		recordings, _ := values["recordings"].([]any)
+		scenario := strings.TrimSpace(ctx.Positional("scenario"))
+		return cliapp.MutationReport{
+			Result:  []string{fmt.Sprintf("Imported private Windows evidence run %s.", runID)},
+			Changes: []string{fmt.Sprintf("Recordings: %d; summary capture: %s; proof authority: false", len(recordings), summaryID)},
+			NextCommand: []string{
+				fmt.Sprintf("`scenario-to-desktop evidence show %s %s`", scenario, summaryID),
+				fmt.Sprintf("`scenario-to-desktop evidence list %s --kind windows_evidence`", scenario),
+			},
+		}
 	})
 }
 

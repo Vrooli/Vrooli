@@ -163,6 +163,12 @@ export function ItemDetail({
             </RclButton>
           ))}
         </div>
+        {!restricted && !item.acts_for_you && (
+          <p className="muted">
+            Every agent makes the name, type and ID public to anyone who can reach this vault.
+            {item.type === "login" && " Anyone can fill and submit this login in a protected browser without signing in to the vault. Choose Some agents to restrict access by identity."}
+          </p>
+        )}
         {item.type === "card" && <p className="muted">Cards stay with you in strict mode.</p>}
         {item.type !== "card" && who === "only_me" && (
           <p className="muted">

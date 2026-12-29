@@ -49,6 +49,7 @@ import (
 	"scenario-to-desktop-api/validationcatalog"
 	"scenario-to-desktop-api/validationdesktop"
 	"scenario-to-desktop-api/validationprovider"
+	"scenario-to-desktop-api/windowsevidence"
 
 	"github.com/gorilla/handlers"
 	"github.com/gorilla/mux"
@@ -759,6 +760,11 @@ func (s *Server) registerDomainHandlers() {
 		s.capturesHandler.RegisterRoutes(s.router)
 	}
 
+	// Windows-native lifecycle evidence: /api/v1/windows-evidence/*
+	if s.capturesService != nil {
+		windowsevidence.NewHandler(s.capturesService).RegisterRoutes(s.router)
+	}
+
 	// Task orchestration - agent spawning for pipeline investigations
 
 	// ===== Legacy Routes (Not Yet Fully Migrated) =====
@@ -771,6 +777,8 @@ func (s *Server) registerDomainHandlers() {
 
 	// Icon preview
 	s.router.HandleFunc("/api/v1/icons/preview", s.iconPreviewHandler).Methods("GET")
+	// Installer and launch preview resolution (read-only)
+	generation.RegisterPreviewRoutes(s.router, detectVrooliRoot())
 
 	// The Device Control desktop-evidence fixture is test-mode-only. It is intentionally
 	// not part of the normal desktop-generation surface because it creates

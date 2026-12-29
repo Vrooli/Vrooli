@@ -12,6 +12,12 @@ An explicit custom PNG replaces all sizes. Supply a square PNG up to 4096 pixels
 on each side. Generation stops on a missing source, a corrupt file, a known
 placeholder, or a single visible color with uniform opacity.
 
+Scenario-owned launch and installer appearance lives in
+`ui/desktop/desktop.json`, `splash.png`, `installerHeader.bmp` and
+`installerSidebar.bmp`. Generation validates these files, removes stale staged
+assets and renders default branded installer artwork from the palette and icon
+when custom files are absent. See the [desktop wrapper guide](../../templates/DESKTOP_WRAPPER_GUIDE.md#optional-appearance-and-artwork).
+
 Both desktop build entry points check `assets/icon.png` again before running
 Electron build commands. The master must be a 512 × 512 PNG. To verify a local
 Linux AppImage, inspect its SquashFS directory with

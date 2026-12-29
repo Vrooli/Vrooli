@@ -17,7 +17,7 @@ import (
 func TestPublisherCatalogBoundary(t *testing.T) {
 	root := filepath.Join("..", "..", "..", "..", "deployment-manager")
 	name := "deployment-manager"
-	if got := releaseOnly(root); got != name {
+	if got, role := dependencyRole(root); got != name || role != "release_management" {
 		t.Fatalf("dependency inventory returned %q", got)
 	}
 	db := openCatalogFixture(t)
@@ -97,21 +97,21 @@ func TestPublisherUsesOnlyActiveProductInventory(t *testing.T) {
 	}
 	calls := 0
 	h := Handler{catalog: fixtureCatalogReader{db: db}, bundleKey: func() string { calls++; return " active " }}
-	findings, err := h.publisherFindings(t.Context(), t.TempDir(), "publisher")
+	findings, err := h.consumerFindings(t.Context(), t.TempDir(), "publisher")
 	if err != nil || len(findings) != 0 || calls != 1 {
 		t.Fatalf("independent inventory: %v, %v, bundle reads %d", findings, err, calls)
 	}
 	if _, err := db.Exec("INSERT INTO download_apps(app_key,bundle_key) VALUES ('publisher','active')"); err != nil {
 		t.Fatal(err)
 	}
-	findings, err = h.publisherFindings(t.Context(), t.TempDir(), "publisher")
+	findings, err = h.consumerFindings(t.Context(), t.TempDir(), "publisher")
 	if err != nil || !hasFindingCode(findings, "money.undeclared_monetization") {
 		t.Fatalf("registered product: %v, %v", findings, err)
 	}
 	if _, err := db.Exec("DROP TABLE download_apps"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.publisherFindings(t.Context(), t.TempDir(), "publisher"); err == nil {
+	if _, err := h.consumerFindings(t.Context(), t.TempDir(), "publisher"); err == nil {
 		t.Fatal("missing inventory passed as empty")
 	}
 }

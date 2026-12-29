@@ -84,6 +84,9 @@ func (s *Server) registerReleaseRoutes() {
 	if s.CloudCandidateBuildHandler != nil {
 		s.Router.HandleFunc("/api/v1/cloud/candidates/build", s.CloudCandidateBuildHandler.Build).Methods(http.MethodPost)
 	}
+	if s.SourceBuildHandler != nil {
+		s.SourceBuildHandler.RegisterRoutes(s.Router)
+	}
 	// Offer Desk's release ladder reads the latest release-side readiness
 	// projection through this seam. Mount it when the release repository is
 	// wired so the consumer no longer receives a 404.

@@ -198,12 +198,13 @@ type auditEvent struct {
 // to API unit tests and database-less health checks; a configured database
 // never silently falls back to it.
 type PasswordManager struct {
-	personal  personalSessions
-	proofMu   sync.RWMutex
-	limits    map[[2]string]keyLimit
-	proofHash []byte
-	db        *database.RoutedDB
-	key       []byte
+	sharedBrowserMu sync.Mutex
+	personal        personalSessions
+	proofMu         sync.RWMutex
+	limits          map[[2]string]keyLimit
+	proofHash       []byte
+	db              *database.RoutedDB
+	key             []byte
 
 	mu                sync.RWMutex
 	memory            bool

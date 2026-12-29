@@ -13,7 +13,11 @@ import * as path from 'path';
 import { execSync } from 'child_process';
 import { NativeExtension, validateNativeExtension } from './native-extension';
 
-import { isSplashColor } from './config-validator';
+import {
+    DEFAULT_SPLASH_PALETTE,
+    normalizeSplashColor,
+    splashPaletteErrors,
+} from './config-validator';
 
 interface DesktopConfig {
     // Application identity (matching Go JSON tags)
@@ -450,7 +454,28 @@ class DesktopTemplateGenerator {
         }
         
         const color = (explicit: unknown, fromTemplate: unknown, fallback: string) =>
-            isSplashColor(explicit) ? explicit : isSplashColor(fromTemplate) ? fromTemplate : fallback;
+            normalizeSplashColor(explicit) ?? normalizeSplashColor(fromTemplate) ?? fallback;
+        const candidatePalette = {
+            splashBackgroundStart: color(this.config.styling?.splashBackgroundStart, templateVariables.SPLASH_BACKGROUND_START, DEFAULT_SPLASH_PALETTE.splashBackgroundStart),
+            splashBackgroundEnd: color(this.config.styling?.splashBackgroundEnd, templateVariables.SPLASH_BACKGROUND_END, DEFAULT_SPLASH_PALETTE.splashBackgroundEnd),
+            splashTextColor: color(this.config.styling?.splashTextColor, templateVariables.SPLASH_TEXT_COLOR, DEFAULT_SPLASH_PALETTE.splashTextColor),
+            splashAccentColor: color(this.config.styling?.splashAccentColor, templateVariables.SPLASH_ACCENT_COLOR, DEFAULT_SPLASH_PALETTE.splashAccentColor),
+        };
+        const templatePalette = {
+            splashBackgroundStart: color(undefined, templateVariables.SPLASH_BACKGROUND_START, DEFAULT_SPLASH_PALETTE.splashBackgroundStart),
+            splashBackgroundEnd: color(undefined, templateVariables.SPLASH_BACKGROUND_END, DEFAULT_SPLASH_PALETTE.splashBackgroundEnd),
+            splashTextColor: color(undefined, templateVariables.SPLASH_TEXT_COLOR, DEFAULT_SPLASH_PALETTE.splashTextColor),
+            splashAccentColor: color(undefined, templateVariables.SPLASH_ACCENT_COLOR, DEFAULT_SPLASH_PALETTE.splashAccentColor),
+        };
+        const candidateErrors = splashPaletteErrors(candidatePalette);
+        const palette = candidateErrors.length === 0
+            ? candidatePalette
+            : splashPaletteErrors(templatePalette).length === 0
+                ? templatePalette
+                : { ...DEFAULT_SPLASH_PALETTE };
+        if (candidateErrors.length > 0) {
+            console.warn(`[template-generator] WARNING: splash styling is not readable: ${candidateErrors.join('; ')}. Using the shared palette.`);
+        }
         const artwork = this.config.styling?.splashArtwork === true;
         const variables: Record<string, any> = {
             // Keep template-only capabilities, while derived identity/security
@@ -553,10 +578,10 @@ class DesktopTemplateGenerator {
             SPLASH_IMAGE: artwork ? '../assets/splash.png' : '../assets/icon.png',
             // Resource editing belongs to electron-builder even on unsigned test builds.
             WIN_SIGN_EXECUTABLE: Boolean(this.config.code_signing?.enabled && this.config.code_signing.windows),
-            SPLASH_BACKGROUND_START: color(this.config.styling?.splashBackgroundStart, templateVariables.SPLASH_BACKGROUND_START, '#17162f'),
-            SPLASH_BACKGROUND_END: color(this.config.styling?.splashBackgroundEnd, templateVariables.SPLASH_BACKGROUND_END, '#242043'),
-            SPLASH_TEXT_COLOR: color(this.config.styling?.splashTextColor, templateVariables.SPLASH_TEXT_COLOR, '#f8f6ff'),
-            SPLASH_ACCENT_COLOR: color(this.config.styling?.splashAccentColor, templateVariables.SPLASH_ACCENT_COLOR, '#ffcf70'),
+            SPLASH_BACKGROUND_START: palette.splashBackgroundStart,
+            SPLASH_BACKGROUND_END: palette.splashBackgroundEnd,
+            SPLASH_TEXT_COLOR: palette.splashTextColor,
+            SPLASH_ACCENT_COLOR: palette.splashAccentColor,
             APP_ICON_PATH: 'assets/icon.png',
             
             // Distribution
@@ -825,7 +850,7 @@ ${this.config.app_name}-desktop/
 
 - **Main Process**: Edit \`src/main.ts\` for window management and native features
 - **Preload Script**: Edit \`src/preload.ts\` for secure renderer APIs
-- **Startup and installer artwork**: Keep optional splash.png, installerHeader.bmp and installerSidebar.bmp in the scenario's ui/desktop folder. Regenerate through Scenario to Desktop.
+- **Startup and installer appearance**: Keep optional desktop.json, splash.png, installerHeader.bmp and installerSidebar.bmp in the scenario's ui/desktop folder. Regenerate through Scenario to Desktop.
 - **Build Config**: Edit \`package.json\` build section for distribution settings
 
 ## 📝 License

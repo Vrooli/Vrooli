@@ -49,6 +49,7 @@ const (
 )
 
 type browserSession struct {
+	sharedKey                                                                         string
 	HandoffID                                                                         string
 	Paused                                                                            bool
 	ItemRevision                                                                      int

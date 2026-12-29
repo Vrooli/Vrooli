@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, useRef } from "react";
 import type { PictureModel } from "./picture";
-import { layout, orbits } from "./worlds";
+import { layout, orbits, wilderness } from "./worlds";
 import { PlainPicture } from "./PlainPicture";
 
 export function PlanetScene({
@@ -19,10 +19,7 @@ export function PlanetScene({
   const slots = useRef(new Map<string, number>());
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
-  const worlds = useMemo(
-    () => layout(model.planets, slots.current),
-    [model.planets],
-  );
+  const worlds = useMemo(() => layout(model.planets, slots.current), [model.planets]);
   const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const [focus, setFocus] = useState(focusAgent);
   useEffect(() => setFocus(focusAgent), [focusAgent]);
@@ -46,16 +43,42 @@ export function PlanetScene({
   }, [model, worlds, plain, failed, closeUp]);
   if (plain || failed || !window.WebGL2RenderingContext)
     return <PlainPicture model={model} onOpenPage={onOpenPage} />;
-  const target = worlds.find((w) => w.planet.id === focus);
+  const bare = closeUp ? [] : wilderness(worlds).filter((w) => !worlds.some((body) => body.slot === w.slot));
+  const sites = [
+    ...worlds.map((w) => ({ ...w, key: w.planet.id, title: w.planet.name })),
+    ...bare.map((w) => ({
+      ...w,
+      key: "bare:" + w.slot,
+      title:
+        ["Polar seas", "Violet rings", "Jade peaks", "Amber rings", "Red dunes", "Ice fields", "Mist peaks"][
+          w.slot
+        ] ?? "Uninhabited planet",
+    })),
+    { x: 50, y: 50, key: "star:", title: "Your vault" },
+  ];
+  const target = sites.find((w) => w.key === focus);
+  function inspect(id: string) {
+    setFocus(id);
+    if (id === "star:") onOpenPage?.("vault");
+    else if (worlds.some((w) => w.planet.id === id)) onOpenPage?.("agents", id);
+  }
   return (
-    <section className="cosmos" data-testid="planet-scene" aria-label="Your picture">
+    <section
+      className="cosmos"
+      data-testid="planet-scene"
+      aria-label="Your picture"
+      data-focused={target ? "" : undefined}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setFocus("");
+      }}
+    >
       {target && (
         <button
           type="button"
           className="zoom-out"
           onClick={() => {
             setFocus("");
-            onOpenPage?.("agents");
+            if (focusAgent) onOpenPage?.("agents");
           }}
         >
           All planets
@@ -64,8 +87,9 @@ export function PlanetScene({
       <div
         className={still ? "sky still" : "sky"}
         style={{
-          transform: target ? `translate(${50 - target.x}%,${50 - target.y}%) scale(1.45)` : "scale(1)",
-          transformOrigin: target ? `${target.x}% ${target.y}%` : "center",
+          transform: target
+            ? `scale(${focus === "star:" ? 1.5 : 3.1}) translate(${50 - target.x}%,${50 - target.y}%)`
+            : "scale(1)",
         }}
       >
         <svg viewBox="0 0 100 100" aria-hidden>
@@ -89,11 +113,23 @@ export function PlanetScene({
             ))}
         </svg>
         <canvas ref={canvas} aria-hidden />
+        {sites.map((site) => (
+          <button
+            key={site.key}
+            type="button"
+            className={"globe-hit" + (site.key === "star:" ? " core-hit" : "")}
+            aria-label={"Explore " + site.title}
+            style={{ left: site.x + "%", top: site.y + "%" }}
+            onClick={() => inspect(site.key)}
+          />
+        ))}
         <button
           type="button"
           className="sky-label sun"
-          style={{ top: closeUp ? "24%" : "36%" }}
-          onClick={() => onOpenPage?.("vault")}
+          style={{
+            transform: `translate(-50%,-50%) rotate(calc(-1 * var(--orbit,0rad))) translateY(${closeUp ? -26 : -14}cqi)`,
+          }}
+          onClick={() => inspect("star:")}
         >
           Only you · {model.star.doors.length}
         </button>
@@ -101,8 +137,11 @@ export function PlanetScene({
           <button
             type="button"
             className="sky-label train"
-            style={{ top: closeUp ? "80%" : "69%" }}
-            onClick={() => onOpenPage?.("vault")}
+            style={{
+              top: "50%",
+              transform: `translate(-50%,-50%) rotate(calc(-1 * var(--orbit,0rad))) translateY(${closeUp ? 30 : 19}cqi)`,
+            }}
+            onClick={() => inspect("star:")}
           >
             Every agent · {model.train.length}
           </button>
@@ -119,10 +158,13 @@ export function PlanetScene({
             className={p.asking ? "sky-label waiting" : "sky-label"}
             data-kind={p.kind}
             data-testid={"planet-" + p.id}
-            style={{ left: x + "%", top: (p.asking && y < 30 ? y - r - 4 : y + r + 3) + "%" }}
+            style={{
+              left: x + "%",
+              top: y + "%",
+              transform: `translate(-50%,-50%) rotate(calc(-1 * var(--orbit,0rad))) translate(var(--dx,0px),var(--dy,${r + 4}cqi))`,
+            }}
             onClick={() => {
-              setFocus(p.id);
-              onOpenPage?.("agents", p.id);
+              inspect(p.id);
             }}
           >
             <span className="world-name">{p.name}</span>
@@ -155,12 +197,17 @@ export function PlanetScene({
                 left: 50 + (x - 50) * 0.84 + "%",
                 top: 50 + (y - 50) * 0.56 + (y < 50 ? -3 : 3) + "%",
               }}
-              onClick={() => onOpenPage?.("access")}
+              onClick={() => (onOpenPage ? onOpenPage("access") : inspect(p.id))}
             >
               <span className="world-name">{p.name}</span>
               <span className="asks">asks</span>
             </button>
           ))}
+      </div>
+      <div className="orbit-caption" role="status">
+        {target
+          ? target.title + (focus.startsWith("bare:") ? " · No agent here yet" : "")
+          : "Drag to turn · Tap to explore"}
       </div>
     </section>
   );

@@ -647,10 +647,11 @@ func (s *DefaultService) runTemplateGenerator(buildID string, config *DesktopCon
 			// The generated layout flag alone cannot distinguish two scenes.
 			// Record the exact inputs staged for this attempt, without rereading
 			// the scenario after the template process returns.
+			status.Artifacts["desktop_customization_sha256"] = config.desktopCustomizationDigest
 			for name, data := range artwork {
 				status.Artifacts["artwork_sha256:"+name] = fmt.Sprintf("%x", sha256.Sum256(data))
 			}
-			s.postGenerateSteps(config, status)
+			s.postGenerateSteps(config, status, artwork)
 		}
 
 		now := time.Now()
@@ -757,8 +758,8 @@ func templateTreeHash(root string) (string, error) {
 	return fmt.Sprintf("sha256:%x", h.Sum(nil)), nil
 }
 
-// postGenerateSteps runs icon sync and bundle packaging after successful generation.
-func (s *DefaultService) postGenerateSteps(config *DesktopConfig, status *BuildStatus) {
+// postGenerateSteps runs icon sync, default installer artwork and bundle packaging after successful generation.
+func (s *DefaultService) postGenerateSteps(config *DesktopConfig, status *BuildStatus, artwork desktopArtwork) {
 	if s.iconSyncer != nil {
 		if err := s.iconSyncer.SyncIcons(config.sourceScenarioName(), config.OutputPath, config.Icon, func(msg string, fields map[string]interface{}) {
 			s.logger.Info(msg, "fields", fields)
@@ -767,6 +768,11 @@ func (s *DefaultService) postGenerateSteps(config *DesktopConfig, status *BuildS
 			status.ErrorLog = append(status.ErrorLog, fmt.Sprintf("Desktop icon: %v", err))
 			return
 		}
+	}
+	if err := ensureDefaultInstallerArtwork(s, config, artwork, status); err != nil {
+		status.Status = "failed"
+		status.ErrorLog = append(status.ErrorLog, fmt.Sprintf("Default installer artwork: %v", err))
+		return
 	}
 
 	if config.DeploymentMode != "bundled" {

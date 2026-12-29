@@ -15,7 +15,13 @@ import { DesktopConfig, DesktopTemplateGenerator } from './template-generator';
 import * as fs from 'fs-extra';
 import * as path from 'path';
 import * as os from 'os';
-import { DesktopConfigValidator } from './config-validator';
+import {
+    DEFAULT_SPLASH_PALETTE,
+    DesktopConfigValidator,
+    normalizeSplashColor,
+    splashContrastRatio,
+    splashPaletteErrors,
+} from './config-validator';
 
 describe('DesktopTemplateGenerator update configuration', () => {
     let tempDir: string;
@@ -107,6 +113,8 @@ describe('DesktopTemplateGenerator update configuration', () => {
                     expect(build.nsis).toMatchObject({
                         oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true,
                         license: 'assets/license.txt', include: 'scripts/installer.nsh',
+                        installerHeader: 'assets/installerHeader.bmp',
+                        installerSidebar: 'assets/installerSidebar.bmp',
                         deleteAppDataOnUninstall: false, packElevateHelper: false,
                     });
                     const page = await fs.readFile(path.join(tempDir, build.nsis.include), 'utf8');
@@ -186,6 +194,43 @@ describe('DesktopTemplateGenerator update configuration', () => {
                 }));
                 expect((generator as any).buildTemplateVariables({}).WIN_SIGN_EXECUTABLE).toBe(enabled);
             }
+        });
+
+        it('normalizes valid colours and falls back to the shared palette for unreadable styling', () => {
+            expect(normalizeSplashColor(' #AbC ')).toBe('#aabbcc');
+            expect(normalizeSplashColor('red')).toBeNull();
+            expect(splashPaletteErrors(DEFAULT_SPLASH_PALETTE)).toEqual([]);
+            expect(splashContrastRatio('#000000', '#ffffff')).toBeCloseTo(21, 0);
+            expect(splashPaletteErrors({ splashTextColor: '#17162f' })).toEqual(
+                expect.arrayContaining([expect.stringContaining('contrast')]),
+            );
+            expect(splashPaletteErrors({ splashAccentColor: 'url(https://invalid.example)' })).toEqual(
+                expect.arrayContaining([expect.stringContaining('valid hex color')]),
+            );
+
+            const fallback = new DesktopTemplateGenerator(createMinimalConfig({
+                styling: {
+                    splashBackgroundStart: '#ffffff',
+                    splashBackgroundEnd: '#ffffff',
+                    splashTextColor: '#ffffff',
+                    splashAccentColor: '#ffffff',
+                },
+            }));
+            const values = (fallback as any).buildTemplateVariables({});
+            expect(values).toMatchObject({
+                SPLASH_BACKGROUND_START: DEFAULT_SPLASH_PALETTE.splashBackgroundStart,
+                SPLASH_BACKGROUND_END: DEFAULT_SPLASH_PALETTE.splashBackgroundEnd,
+                SPLASH_TEXT_COLOR: DEFAULT_SPLASH_PALETTE.splashTextColor,
+                SPLASH_ACCENT_COLOR: DEFAULT_SPLASH_PALETTE.splashAccentColor,
+            });
+
+            const normalized = new DesktopTemplateGenerator(createMinimalConfig({
+                styling: { splashBackgroundStart: '#0B1020', splashTextColor: '#FFF' },
+            }));
+            expect((normalized as any).buildTemplateVariables({})).toMatchObject({
+                SPLASH_BACKGROUND_START: '#0b1020',
+                SPLASH_TEXT_COLOR: '#ffffff',
+            });
         });
 
         it('treats names as text and allows only local assets and validated colours', async () => {

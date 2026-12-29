@@ -22,6 +22,7 @@ func newPasswordManagerHandlers(db *database.RoutedDB) *passwordManagerHandlers 
 
 func (h *passwordManagerHandlers) RegisterRoutes(r *mux.Router) {
 	r.HandleFunc(sharedItemsPath, h.sharedItems).Methods(http.MethodGet)
+	r.HandleFunc(sharedBrowserPath, h.sharedBrowser).Methods(http.MethodPost)
 	r.HandleFunc("/enrollment/start", h.startPersonal).Methods(http.MethodPost)
 	r.HandleFunc("/enrollment/status", h.enrollmentStatus).Methods(http.MethodGet)
 	r.HandleFunc("/enrollment/complete", h.completeEnrollment).Methods(http.MethodPost)

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -170,4 +171,42 @@ func TestProjectTransportRequiresOptInAndMatchingEndpoint(t *testing.T) {
 	c.ProjectTransport = false
 	write()
 	configuredAuthority(never)
+}
+
+func TestPublicWindowAndProtectedUseOmitOwnerCredentials(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/native-host/window" {
+			http.Error(w, `{"error":"vault_session_required"}`, 401)
+			return
+		}
+		if r.Header.Get("Authorization") != "" || r.Header.Get("X-Secrets-Manager-Native-Host-Token") != "" {
+			t.Error("public operation forwarded credentials")
+		}
+		switch r.URL.Path {
+		case "/api/v1/shared/items":
+			if r.Method != "GET" {
+				t.Error("wrong discovery method")
+			}
+			w.Write([]byte(`{"items":[{"id":"1","name":"Shared","who":"every_agent","type":"login","password":"hidden"},{"id":"2","who":"some_agents","name":"hidden"}]}`))
+		case "/api/v1/shared/browser":
+			var body map[string]string
+			if json.NewDecoder(r.Body).Decode(&body) != nil || body["origin"] != "https://example.test" || body["item_id"] != "1" || len(body) != 3 {
+				t.Errorf("invalid scope: %v", body)
+			}
+			w.Write([]byte(`{"status":"filled","session":"fixture"}`))
+		default:
+			t.Error("unexpected request")
+		}
+	}))
+	defer server.Close()
+	host := protocol.NewHost(&httpAuthority{baseURL: server.URL, transportToken: "transport-fixture", client: server.Client()})
+	window := host.Handle(t.Context(), nativeProtocolRequest("window", "fixture-window"))
+	if !window.OK || !strings.Contains(window.Payload["window"], "Shared") || strings.Contains(window.Payload["window"], "hidden") {
+		t.Fatalf("unexpected window %+v", window)
+	}
+	req := nativeProtocolRequest("shared-browser", "fixture-use")
+	req.Payload = map[string]string{"action": "fill", "item_id": "1", "origin": "https://wrong.test", "session_token": "owner-fixture"}
+	if resp := host.Handle(t.Context(), req); !resp.OK || resp.Payload["session"] != "fixture" {
+		t.Fatalf("unexpected response %+v", resp)
+	}
 }

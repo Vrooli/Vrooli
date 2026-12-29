@@ -112,6 +112,12 @@ export {
 // Misc functions
 export {
   getIconPreviewUrl,
+  getDesktopPreviewUrl,
+  getDesktopArtworkPreviewUrl,
+  fetchDesktopPreview,
+  type DesktopPreview,
+  type DesktopPreviewArtwork,
+  type DesktopPreviewArtworkFile,
   fetchDocsManifest,
   fetchDocContent,
   fetchDesktopRecords,

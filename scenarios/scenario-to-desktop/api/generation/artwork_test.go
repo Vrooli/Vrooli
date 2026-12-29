@@ -84,7 +84,7 @@ if [ "$ART_FAIL" = yes ]; then exit 1; fi`)
 	service := &DefaultService{vrooliRoot: root, templateDir: writeGeneratorStampFixture(t), builds: builds}
 	config := &DesktopConfig{
 		ScenarioName: "demo", AppName: "custom-app", OutputPath: output,
-		Styling:  map[string]interface{}{"splashArtwork": "/untrusted/path.png", "splashAccentColor": "#123456"},
+		Styling:  map[string]interface{}{"splashArtwork": "/untrusted/path.png", "splashAccentColor": "#00ff88"},
 		Features: map[string]interface{}{"splash": false},
 	}
 	generate := func(id, wantStatus string) {
@@ -117,7 +117,7 @@ if [ "$ART_FAIL" = yes ]; then exit 1; fi`)
 		if err != nil || json.Unmarshal(data, &received) != nil {
 			t.Fatalf("missing generator config: %v, %s", err, data)
 		}
-		if received.Styling["splashArtwork"] != (splash != nil) || received.Styling["splashAccentColor"] != "#123456" || received.Features["splash"] != false {
+		if received.Styling["splashArtwork"] != (splash != nil) || received.Styling["splashAccentColor"] != "#00ff88" || received.Features["splash"] != false {
 			t.Fatalf("wrong generator input: %v, %v", received.Styling, received.Features)
 		}
 		for name, want := range map[string][]byte{

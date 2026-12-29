@@ -2,7 +2,6 @@ package monetization
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -33,11 +32,7 @@ func releaseConsumer(root string) string {
 			Scopes                   []string
 		}
 	}
-	read := func(name string, dst any) bool {
-		data, err := os.ReadFile(filepath.Join(root, ".vrooli", name))
-		return err == nil && json.Unmarshal(data, dst) == nil
-	}
-	if !read("service.json", &service) || !read("service-principals.json", &identities) {
+	if !readInventory(root, "service.json", &service) || !readInventory(root, "service-principals.json", &identities) {
 		return ""
 	}
 	name := strings.TrimSpace(service.Service.Name)
@@ -76,9 +71,8 @@ func releaseConsumer(root string) string {
 	return name
 }
 
-func releaseSources(root string, sales bool) bool {
-	var readiness, metrics bool
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+func visitConsumerSources(root string, includeScripts bool, visit func(string, string) error) error {
+	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -94,6 +88,10 @@ func releaseSources(root string, sales bool) bool {
 			return nil
 		}
 		switch filepath.Ext(name) {
+		case ".sh", ".bash", ".php", ".rb", ".cs", ".vue", ".svelte", ".ps1", ".dart":
+			if !includeScripts {
+				return nil
+			}
 		case ".go", ".ts", ".tsx", ".js", ".jsx", ".cjs", ".mjs", ".py", ".rs", ".java", ".kt", ".swift":
 		default:
 			return nil
@@ -118,6 +116,15 @@ func releaseSources(root string, sales bool) bool {
 				return fs.ErrInvalid
 			}
 		}
+		return visit(path, string(raw))
+	})
+}
+
+func releaseSources(root string, sales bool) bool {
+	var readiness, metrics bool
+	err := visitConsumerSources(root, false, func(path, raw string) error {
+		name := filepath.Base(path)
+		source := strings.ToLower(raw)
 		if strings.HasSuffix(name, ".go") {
 			readiness = readiness || strings.Contains(source, `"/api/v1/deploy-readiness"`)
 			metrics = metrics || strings.Contains(source, `"/api/v1/metrics/shop-sales"`)
@@ -127,23 +134,16 @@ func releaseSources(root string, sales bool) bool {
 	return err == nil && readiness && metrics == sales
 }
 
-func releaseOnly(root string) string {
-	if _, err := os.Lstat(filepath.Join(root, ".vrooli", "monetization.json")); !os.IsNotExist(err) {
-		return ""
-	}
-	return releaseConsumer(root)
-}
-
-func (h Handler) publisherFindings(ctx context.Context, root, name string) ([]*commonv1.AssessmentFinding, error) {
+func (h Handler) consumerFindings(ctx context.Context, root, name string) ([]*commonv1.AssessmentFinding, error) {
 	if h.catalog == nil {
-		return nil, fmt.Errorf("release management requires a live catalog check")
+		return nil, fmt.Errorf("a non-product dependency requires a live catalog check")
 	}
 	_, apps, err := h.catalogApps(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if apps[name] {
-		return []*commonv1.AssessmentFinding{finding("money.undeclared_monetization", "Publisher is also a registered product", root, "Declare its product shape in .vrooli/monetization.json.")}, nil
+		return []*commonv1.AssessmentFinding{finding("money.undeclared_monetization", "Consumer is also a registered product", root, "Declare its product shape in .vrooli/monetization.json.")}, nil
 	}
 	return nil, nil
 }

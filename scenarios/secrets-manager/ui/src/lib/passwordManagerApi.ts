@@ -333,8 +333,35 @@ export function getVaultStatus(vault = "personal") {
 export type SharedItem = Pick<VaultItem, "id" | "name" | "type"> & {who:"every_agent"};
 
 export async function getSharedItems() {
-  const {items} = await request<{items: SharedItem[]}>("/shared/items");
+  // Discovery is public even in a browser with an active owner session.
+  const response = await fetch(buildApiUrl("/shared/items", { baseUrl: baseUrl() }), {
+    credentials: "omit",
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Couldn’t load shared items.");
+  const { items } = await response.json() as { items: SharedItem[] };
   return items.filter(item => item.who === "every_agent");
+}
+
+type SharedBrowserAction =
+  | { action: "fill"; item_id: string; origin: string }
+  | { action: "clear" | "submit"; session: string };
+
+export async function sharedBrowser(input: SharedBrowserAction) {
+  const response = await fetch(buildApiUrl("/shared/browser", { baseUrl: baseUrl() }), {
+    method: "POST",
+    credentials: "omit",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!response.ok) throw new Error("Protected browser unavailable.");
+  const result = await response.json() as { status: string; session?: string };
+  if (input.action === "fill") {
+    if (result.status !== "filled" || !result.session) throw new Error("Fill failed.");
+    return result.session;
+  }
+  return "";
 }
 
 export function getEnrollmentStatus() {

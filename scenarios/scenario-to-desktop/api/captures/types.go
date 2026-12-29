@@ -2,13 +2,17 @@ package captures
 
 import "time"
 
-// CaptureType identifies whether a capture is a screenshot or recording.
+// CaptureType identifies what a durable capture record contains.
 type CaptureType string
 
 const (
 	CaptureScreenshot CaptureType = "screenshot"
 	CaptureRecording  CaptureType = "recording"
 	CaptureJourney    CaptureType = "journey"
+	// CaptureWindowsEvidence is a path-free manifest summary for an imported
+	// Windows lifecycle evidence pack. It is deliberately distinct from a
+	// desktop validation journey so it cannot be read as a validation verdict.
+	CaptureWindowsEvidence CaptureType = "windows_evidence"
 )
 
 // Capture holds metadata for a single persisted capture file.

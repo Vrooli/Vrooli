@@ -676,8 +676,23 @@ func (s *Service) CommitArtifact(ctx context.Context, bundleKey string, req Comm
 		req.Metadata = catalogArtifactMetadata(req.Metadata, targetID, osPlatform, architecture)
 	}
 
+	if req.ReleaseID != "" {
+		if req.Metadata == nil {
+			req.Metadata = map[string]any{}
+		}
+		// Free applications omit a monetization manifest. The receiver
+		// owns its active bundle and never accepts a different source key.
+		if key, exists := req.Metadata["bundle_key"]; exists && key != bundleKey {
+			return nil, fmt.Errorf("release bundle differs from this website")
+		}
+		req.Metadata["bundle_key"] = bundleKey
+	}
+
 	etag, size, headContentType, err := storage.HeadObject(ctx, bucket, req.ObjectKey)
 	if err != nil {
+		return nil, err
+	}
+	if err := req.validateWindowsCommit(bundleKey, size); err != nil {
 		return nil, err
 	}
 	if strings.TrimSpace(req.SHA256) != "" || strings.TrimSpace(req.SHA512) != "" {
@@ -736,7 +751,9 @@ func (s *Service) CommitArtifact(ctx context.Context, bundleKey string, req Comm
 			return nil, lookupErr
 		}
 		if existing == nil || !sameImmutableObject(*existing, size, req.SHA256, req.SHA512, etag, appKey, contentType, req.OriginalFilename, req.Platform, req.ReleaseVersion) ||
-			!reflect.DeepEqual(existing.Metadata["linux_appimage_proof"], req.Metadata["linux_appimage_proof"]) {
+			!reflect.DeepEqual(existing.Metadata["linux_appimage_proof"], req.Metadata["linux_appimage_proof"]) ||
+			existing.ReleaseID != strings.TrimSpace(req.ReleaseID) || existing.GitCommitHash != strings.TrimSpace(req.GitCommitHash) ||
+			!sameReleaseMetadata(existing.Metadata, req.Metadata) {
 			return nil, fmt.Errorf("%w: %s/%s", ErrImmutableArtifactConflict, bucket, req.ObjectKey)
 		}
 		return existing, nil
@@ -763,7 +780,11 @@ func verifyStoredObjectBytes(ctx context.Context, storage Storage, bucket, objec
 	defer body.Close()
 
 	sha256Hash, sha512Hash := sha256.New(), sha512.New()
-	count, err := io.Copy(io.MultiWriter(sha256Hash, sha512Hash), body)
+	var source io.Reader = body
+	if expectedSize > 0 && expectedSize < 1<<62 {
+		source = io.LimitReader(body, expectedSize+1)
+	}
+	count, err := io.Copy(io.MultiWriter(sha256Hash, sha512Hash), source)
 	if err != nil {
 		return err
 	}
@@ -806,6 +827,9 @@ func decodeDigest(value string) ([]byte, error) {
 	value = strings.TrimSpace(value)
 	value = strings.TrimPrefix(value, "sha512:")
 	value = strings.TrimPrefix(value, "sha256:")
+	if len(value) == 64 || len(value) == 128 {
+		return hex.DecodeString(value)
+	}
 	if decoded, err := base64.StdEncoding.DecodeString(value); err == nil {
 		return decoded, nil
 	}
@@ -825,7 +849,7 @@ func sameImmutableObject(existing Artifact, observedSize int64, sha256, sha512, 
 		strings.TrimSpace(existing.Platform) == strings.TrimSpace(platform) &&
 		strings.TrimSpace(existing.ReleaseVersion) == strings.TrimSpace(releaseVersion) &&
 		strings.EqualFold(strings.TrimSpace(existing.SHA256), strings.TrimSpace(sha256)) &&
-		strings.EqualFold(strings.TrimSpace(existing.SHA512), strings.TrimSpace(sha512))
+		(strings.TrimSpace(existing.SHA512) == strings.TrimSpace(sha512) || digestEqual(existing.SHA512, sha512))
 }
 
 func (s *Service) getArtifactByObject(ctx context.Context, bundleKey, bucket, objectKey string) (*Artifact, error) {

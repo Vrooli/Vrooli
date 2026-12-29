@@ -7,6 +7,7 @@ import {
   OutputLocationSelector,
   OutputPathField,
   AppMetadataSection,
+  DesktopAppearancePreview,
   ConnectionSectionRouter,
   GeneratorFormHeader,
   GeneratorFormFooter,
@@ -142,6 +143,8 @@ export function GeneratorForm({
           appDescription={state.appDescription}
           onAppDescriptionChange={state.setAppDescription}
         />
+
+        <DesktopAppearancePreview scenarioName={scenarioName} />
 
         <FrameworkTemplateSection
           framework={state.framework}

@@ -235,3 +235,30 @@ func writeRemoteProfileError(w http.ResponseWriter, err error, deps RemoteProfil
 	}
 	return false
 }
+
+// SetRemoteWaitlist accepts a single public setting. The encrypted session
+// and full branding response remain inside the profile owner.
+func SetRemoteWaitlist(deps RemoteProfileDependencies) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Domain  string `json:"domain"`
+			Enabled *bool  `json:"enabled"`
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 1024)
+		if !deps.DecodeJSON(w, r, &body) {
+			return
+		}
+		if body.Domain == "" || body.Enabled == nil {
+			deps.WriteError(w, 400, "Domain and waitlist setting required", "invalid_request")
+			return
+		}
+		service, ok := deps.Service.(interface {
+			SetRemoteWaitlist(context.Context, string, bool) error
+		})
+		if !ok || service.SetRemoteWaitlist(r.Context(), body.Domain, *body.Enabled) != nil {
+			deps.WriteError(w, 409, "Check the remote administrator session and refresh the waitlist setting.", "remote_session_required")
+			return
+		}
+		deps.WriteData(w, body)
+	}
+}

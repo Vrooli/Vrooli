@@ -205,7 +205,7 @@ type windowAuthority interface {
 
 func windowOperation(op string) bool {
 	switch op {
-	case "after-save", "give-back", "pause", "resume", "pair", "claim", "leave", "exit-all", "window", "login", "owner-use", "lock", "open-vault", "approve", "deny":
+	case "shared-browser", "after-save", "give-back", "pause", "resume", "pair", "claim", "leave", "exit-all", "window", "login", "owner-use", "lock", "open-vault", "approve", "deny":
 		return true
 	}
 	return false

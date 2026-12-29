@@ -16,6 +16,30 @@ Anyone who can reach this endpoint can read the names, IDs and types of active i
 
 The list is limited to the local personal vault, even in Open mode. Workspace headers and query parameters cannot change its scope. Trashing an item or reducing sharing removes it from subsequent responses. An empty list returns `{"items":[]}`.
 
+### `POST /api/v1/shared/browser`
+
+Anyone who can reach the service may use an active **Every agent** login on
+its saved HTTPS origin while the personal vault is unlocked. No identity
+header or owner session is required. Choosing this sharing scope lets an
+anonymous caller submit a login. Use a named rule to limit access to specific
+agents. Anonymous use cannot enforce individual agent exclusions.
+
+Send JSON with `Content-Type: application/json` and omit browser credentials.
+
+```json
+{"action":"fill","item_id":"example-id","origin":"https://example.test"}
+```
+
+The service opens the saved URL in a separate protected browser, fills standard
+username and password fields, and returns `status` and a short-lived `session`.
+Keep this capability in memory. A second POST with `{"action":"clear","session":"…"}`
+or `{"action":"submit","session":"…"}` consumes it and closes the session.
+Submit requires the original permission and item revision. Dispatch does
+not confirm authentication. The form expires after at most two minutes.
+The caller receives no cookies, secrets, page content or signed-in tab.
+Use the [job workflow](../operations/JOBS.md) for named grants, API keys,
+custom selectors and authorized post-login operations.
+
 ## Domain Endpoints
 
 | Area | Routes | Purpose |

@@ -123,16 +123,13 @@ export function CreateItemModal({
                 placeholder="Robin Harbor"
               />
             </label>
-            <label>
-              Card number
-              <RclPasswordInput
-                label="Card number"
-                value={number}
-                onValueChange={setNumber}
-                placeholder="4242 4242 4242 4242"
-                autoComplete="cc-number"
-              />
-            </label>
+            <RclPasswordInput
+              label="Card number"
+              value={number}
+              onValueChange={setNumber}
+              placeholder="4242 4242 4242 4242"
+              autoComplete="cc-number"
+            />
             <label>
               Expiry
               <RclInput
@@ -141,16 +138,13 @@ export function CreateItemModal({
                 placeholder="12/29"
               />
             </label>
-            <label>
-              Security code
-              <RclPasswordInput
-                label="Security code"
-                value={cvc}
-                onValueChange={setCvc}
-                placeholder="123"
-                autoComplete="cc-csc"
-              />
-            </label>
+            <RclPasswordInput
+              label="Security code"
+              value={cvc}
+              onValueChange={setCvc}
+              placeholder="123"
+              autoComplete="cc-csc"
+            />
           </>
         )}
         {["login", "passkey", "main_email", "bank", "api_credential", "ssh"].includes(type) && (

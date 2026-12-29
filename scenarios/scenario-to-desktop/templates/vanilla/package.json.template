@@ -114,6 +114,8 @@
     },
     "nsis": {
       "include": "scripts/installer.nsh",
+      "installerHeader": "assets/installerHeader.bmp",
+      "installerSidebar": "assets/installerSidebar.bmp",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "perMachine": false,

@@ -14,6 +14,7 @@ REGISTRY = json.loads((ROOT / "bas/registry.json").read_text())["playbooks"]
 
 def check(browser, base, case, locked):
     public = {
+        "/shared/items": {"items": []},
         "/vaults/personal/status": {"status": "locked" if locked else "unlocked", "passphrase_configured": True},
         "/settings/authorization": {"mode": "strict"},
         "/enrollment/status": {"enrolled": True},
@@ -25,6 +26,7 @@ def check(browser, base, case, locked):
         "/grants": {"grants": []},
         "/access-requests": {"requests": []},
         "/agents": {"agents": []},
+        "/agent-rules": {"rules": []},
         "/vaults/personal/checkup": {"scanned": 0, "reused_passwords": [], "old_passwords": []},
         "/sources": {"sources": []},
         "/recovery/status": {"supported": True},
@@ -51,6 +53,8 @@ def check(browser, base, case, locked):
 
     try:
         context.route("**/*", intercept)
+        # These route assertions exercise a returning visitor after onboarding.
+        context.add_init_script("localStorage.setItem('pher-walkthrough-v1', 'done')")
         page = context.new_page()
         page.on("pageerror", lambda exc: unexpected.append(str(exc)))
         page.set_default_timeout(8000)
@@ -68,8 +72,9 @@ def check(browser, base, case, locked):
             else:
                 raise ValueError("Only direct navigation and visibility assertions are supported")
         if locked:
-            page.get_by_test_id("locked-everyone-out").wait_for(state="visible")
-            assert page.locator("[data-experience-surface]").count() == 0
+            page.get_by_role("searchbox", name="Search shared items").wait_for(state="visible")
+            assert page.locator("input[type=password]").count() == 0
+            page.get_by_test_id("nav-find").wait_for(state="visible")
         else:
             page.get_by_test_id("nav-find").wait_for(state="visible")
             page.keyboard.press("/")

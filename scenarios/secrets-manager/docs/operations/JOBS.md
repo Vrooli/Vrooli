@@ -2,6 +2,12 @@
 
 Use invented logins and keys while isolation is being validated. In strict mode, create two items with their exact service addresses and choose Some agents for each. Supply the item IDs to the agent. An agent cannot discover an item kept at Only you through this flow.
 
+## Choose the access scope
+
+For **Every agent** logins on standard HTTPS forms, use [shared browser actions](../reference/api-endpoints.md#post-apiv1sharedbrowser) without signing in. The saved origin must match. The service closes the protected browser after submission or clearing. This scope also makes the item name, type and ID public. Individual denials cannot distinguish anonymous callers.
+
+For **Some agents**, use the managed run below. The existing run identity selects the agent rule. The agent does not sign in as the owner. API keys use the broker workflow.
+
 ## Ask and wait
 
 Run the CLI inside a managed run. It sends the run identity supplied by Agent Manager. The workspace must match. Signed tool and conversation identifiers together identify a returning worker. When either is missing, the run has its own identity.

@@ -44,15 +44,15 @@ func (s *DefaultService) prepareDesktopArtwork(config *DesktopConfig) (desktopAr
 		return nil, err
 	}
 
-	artwork, err := readDesktopArtwork(s.vrooliRoot, config.sourceScenarioName())
+	presentation, err := readDesktopPresentation(s.vrooliRoot, config.sourceScenarioName())
 	if err != nil {
-		return nil, fmt.Errorf("desktop artwork in ui/desktop: %w", err)
+		return nil, fmt.Errorf("desktop customization in ui/desktop: %w", err)
 	}
-	if config.Styling == nil {
-		config.Styling = make(map[string]interface{})
+	if err := applyDesktopPresentation(config, presentation); err != nil {
+		return nil, err
 	}
-	config.Styling["splashArtwork"] = artwork[splashPNG] != nil
-	return artwork, nil
+	config.desktopCustomizationDigest = presentation.ManifestSHA256
+	return presentation.Artwork, nil
 }
 
 // Pin each directory and reject links even when they resolve inside the root.
@@ -81,14 +81,18 @@ func openArtworkDir(root string, parts ...string) (*os.Root, error) {
 	return dir, nil
 }
 
-func readDesktopArtwork(root, scenario string) (desktopArtwork, error) {
+func openScenarioDesktopDir(root, scenario string) (*os.Root, error) {
 	if root == "" || scenario == "" {
-		return nil, nil
+		return nil, os.ErrNotExist
 	}
 	if !validation.IsSafeScenarioName(scenario) || scenario == "." || !filepath.IsLocal(scenario) {
 		return nil, fmt.Errorf("invalid scenario name %q", scenario)
 	}
-	dir, err := openArtworkDir(root, "scenarios", scenario, "ui", "desktop")
+	return openArtworkDir(root, "scenarios", scenario, "ui", "desktop")
+}
+
+func readDesktopArtwork(root, scenario string) (desktopArtwork, error) {
+	dir, err := openScenarioDesktopDir(root, scenario)
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
@@ -96,7 +100,10 @@ func readDesktopArtwork(root, scenario string) (desktopArtwork, error) {
 		return nil, err
 	}
 	defer dir.Close()
+	return readDesktopArtworkDir(dir)
+}
 
+func readDesktopArtworkDir(dir *os.Root) (desktopArtwork, error) {
 	artwork := make(desktopArtwork)
 	for _, file := range artworkFiles {
 		info, err := dir.Lstat(file.name)
@@ -209,20 +216,27 @@ func (artwork desktopArtwork) sync(output string) error {
 			}
 			continue
 		}
-		// Replace the directory entry so a hard-linked destination cannot
-		// redirect a write, and a failed write leaves the old bytes intact.
-		temp := "." + file.name + "." + uuid.NewString()
-		f, err := dir.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-		if err != nil {
+		if err := writeDesktopAsset(dir, file.name, data); err != nil {
 			return err
 		}
-		_, writeErr := f.Write(data)
-		if err = errors.Join(writeErr, f.Close()); err == nil {
-			err = dir.Rename(temp, file.name)
-		}
-		if err != nil {
-			return errors.Join(err, dir.Remove(temp))
-		}
+	}
+	return nil
+}
+
+// Replace the directory entry so a hard-linked destination cannot redirect a
+// write, and a failed write leaves the old bytes intact.
+func writeDesktopAsset(dir *os.Root, name string, data []byte) error {
+	temp := "." + name + "." + uuid.NewString()
+	f, err := dir.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	_, writeErr := f.Write(data)
+	if err = errors.Join(writeErr, f.Close()); err == nil {
+		err = dir.Rename(temp, name)
+	}
+	if err != nil {
+		return errors.Join(err, dir.Remove(temp))
 	}
 	return nil
 }

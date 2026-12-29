@@ -2,11 +2,13 @@ package evidence
 
 import (
 	"context"
+	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -170,5 +172,52 @@ func TestDesktopRecordsPathUsesInjectedEnvironmentAndHome(t *testing.T) {
 	commands.envLookup = func(string) (string, bool) { return "", false }
 	if got := commands.desktopRecordsPath(); got != "/home/tester/.vrooli/data/vrooli/scenario-to-desktop/desktop_records_v2.json" {
 		t.Fatalf("home records path = %q", got)
+	}
+}
+
+func TestWindowsImportUploadsPackAndRendersReceipt(t *testing.T) {
+	packPath := filepath.Join(t.TempDir(), "pack.zip")
+	if err := os.WriteFile(packPath, []byte("synthetic zip bytes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	uploadedScenario, uploadedPath := "", ""
+	commands := &Commands{
+		upload: func(_ context.Context, _ cliapp.OperationContext, scenario, path string) ([]byte, error) {
+			uploadedScenario, uploadedPath = scenario, path
+			return []byte(`{
+				"run_id":"win-hello-desktop-20261229-120000",
+				"scenario":"hello-desktop",
+				"pack_sha256":"sha256:` + strings.Repeat("a", 64) + `",
+				"summary_capture_id":"summary-capture",
+				"authority":"private_capture_only",
+				"proof_authority":false,
+				"recordings":[{"recording_id":"rec-install","kind":"install","capture_id":"capture-1"}]
+			}`), nil
+		},
+	}
+	modes := cliapptest.RunPrimitiveHandlerModes(t, commands.windowsImportPrimitive(), windowsImportSchema(), []string{"hello-desktop", "--pack", packPath}, nil)
+	if modes.HumanErr != nil || modes.JSONErr != nil {
+		t.Fatalf("windows-import errors: human=%v json=%v", modes.HumanErr, modes.JSONErr)
+	}
+	if uploadedScenario != "hello-desktop" || uploadedPath != packPath {
+		t.Fatalf("upload target = %q/%q", uploadedScenario, uploadedPath)
+	}
+	if !strings.Contains(modes.Human, "win-hello-desktop-20261229-120000") || !strings.Contains(modes.Human, "proof authority: false") {
+		t.Fatalf("human output = %q", modes.Human)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal([]byte(modes.JSON), &decoded); err != nil {
+		t.Fatalf("json output: %v (%q)", err, modes.JSON)
+	}
+	if decoded["run_id"] != "win-hello-desktop-20261229-120000" || decoded["proof_authority"] != false {
+		t.Fatalf("json receipt = %#v", decoded)
+	}
+}
+
+func TestWindowsImportRejectsMissingPack(t *testing.T) {
+	commands := &Commands{}
+	modes := cliapptest.RunPrimitiveHandlerModes(t, commands.windowsImportPrimitive(), windowsImportSchema(), []string{"hello-desktop", "--pack", filepath.Join(t.TempDir(), "missing.zip")}, nil)
+	if modes.HumanErr == nil || !strings.Contains(modes.HumanErr.Error(), "open evidence pack") {
+		t.Fatalf("missing pack error = %v", modes.HumanErr)
 	}
 }

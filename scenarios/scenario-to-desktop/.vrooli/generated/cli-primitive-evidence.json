@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "scenario-to-desktop",
   "generator": "v1.0.0",
-  "manifest_hash": "3aff3b568534fd69357fb0472743d281b0d6d9fbcbdf79ff2272001481fa1281",
+  "manifest_hash": "93285b38a45e411ec0fd1bd5dedcf795d43a035c03a1cd16becc2925569cad37",
   "commands": [
     {
       "path": "app-release plan",
@@ -187,6 +187,13 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "evidence qualify-windows",
+      "group": "evidence",
+      "command": "qualify-windows",
+      "binding": ".",
+      "observed_primitive": "action"
+    },
+    {
       "path": "evidence show",
       "group": "evidence",
       "command": "show",
@@ -206,6 +213,14 @@
       "command": "void",
       "binding": "EvidenceService.VoidEvidenceCapture",
       "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "evidence windows-import",
+      "group": "evidence",
+      "command": "windows-import",
+      "binding": ".",
+      "declared_exception": "upload",
+      "observed_primitive": "upload"
     },
     {
       "path": "matrix compare",

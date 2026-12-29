@@ -2,6 +2,7 @@ package candidateartifact
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,8 +10,10 @@ import (
 )
 
 type bundledFixture struct {
-	files  map[string]string
-	tamper bool
+	files    map[string]string
+	tamper   bool
+	checkErr error
+	check    func(root, scenario, platform string) error
 }
 
 func writeProject(root string, files map[string]string) error {
@@ -36,6 +39,12 @@ func (f bundledFixture) Checkout(_ context.Context, commit, root string) error {
 		return writeProject(root, map[string]string{"scenarios/web-console/ui/pnpm-lock.yaml": "other"})
 	}
 	return nil
+}
+func (f bundledFixture) Check(_ context.Context, root, scenario, platform string) error {
+	if f.check != nil {
+		return f.check(root, scenario, platform)
+	}
+	return f.checkErr
 }
 func (f bundledFixture) Generate(_ context.Context, root, scenario, platform string) error {
 	return writeProject(filepath.Join(root, "scenarios", scenario, "platforms", "electron"), map[string]string{
@@ -69,7 +78,7 @@ func TestWebConsoleStableBuildsBundledAppImageAndReplaysCustody(t *testing.T) {
 	}
 	for _, tamper := range []bool{true, false} {
 		s, source, _, builder, intent, _ := candidateFixture(t, WebConsoleScenario, sourceArchive(t, files))
-		f := bundledFixture{files, tamper}
+		f := bundledFixture{files: files, tamper: tamper}
 		s.WithBundledProject(f)
 		s.ui = f
 		s.builder = bundledBuilder{builder}
@@ -90,5 +99,32 @@ func TestWebConsoleStableBuildsBundledAppImageAndReplaysCustody(t *testing.T) {
 		if err != nil || a.Artifacts[0].ObjectID != b.Artifacts[0].ObjectID || a.SourceBuildIdentity.BuildInputs["desktop.mode"] != "bundled" || string(builder.signed) != "bundled installer bytes" || source.downloads != 1 || builder.signatures != 1 {
 			t.Fatal("candidate custody replay failed", err)
 		}
+	}
+}
+
+func TestBundledProjectCheckRunsBeforePackaging(t *testing.T) {
+	files := map[string]string{
+		"scenarios/web-console/.vrooli/service.json":          `{"service":{"name":"web-console","license":"TEST"}}`,
+		"scenarios/web-console/LICENSE":                       testLicenseNotice,
+		"scenarios/web-console/ui/package.json":               "package",
+		"scenarios/web-console/ui/pnpm-lock.yaml":             "lock",
+		"scenarios/web-console/ui/desktop/electron-lock.json": "locked",
+	}
+	s, _, _, builder, intent, _ := candidateFixture(t, WebConsoleScenario, sourceArchive(t, files))
+	intent.ProfileID = "web-console/linux"
+	intent.Channel = "stable"
+	intent.Targets[0].Format = "appimage"
+	incomplete := errors.New("incomplete pinned source")
+	f := bundledFixture{files: files, check: func(root, scenario, platform string) error {
+		if filepath.Base(root) != "desktop-source" || scenario != "web-console" || platform != "linux-amd64" {
+			t.Fatalf("unexpected Check target root=%s scenario=%s platform=%s", root, scenario, platform)
+		}
+		return incomplete
+	}}
+	s.WithBundledProject(f)
+	s.ui = f
+	s.builder = bundledBuilder{builder}
+	if _, err := s.Materialize(t.Context(), intent); !errors.Is(err, incomplete) || builder.calls != 0 || builder.signatures != 0 {
+		t.Fatalf("incomplete source reached packaging: %v, builds %d, signatures %d", err, builder.calls, builder.signatures)
 	}
 }

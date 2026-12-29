@@ -62,6 +62,14 @@ with sync_playwright() as engine:
             page.wait_for_timeout(900 if variant=='private' else 500)
         def proof():
             evaluate(f"document.querySelector('input[type=password]').value={json.dumps(os.environ['FIXTURE_PROOF'])}")
+        def private_action():
+            assert evaluate("document.querySelectorAll('nav button').length === 4 && !document.querySelector('input[type=password],input[type=email]')"),evaluate("document.body.innerText")
+            click('.private-action')
+        if variant in ('strict','private'):
+            click('nav button:nth-child(3)')
+            assert evaluate("!!document.querySelector('#length')")
+            click('nav button:first-child')
+            private_action()
         def join():
             if variant=='strict':
                 evaluate("document.querySelector('input[type=email]').value='owner@example.com';document.querySelector('input[type=password]').value='correct horse battery staple'")
@@ -272,6 +280,7 @@ with sync_playwright() as engine:
         assert page.locator('[type=password]').input_value()==''
         assert not evaluate('document.body.innerText.includes("Cedar Post") || document.body.innerText.includes("flower@example.test")')
         capture('locked')
+        private_action()
         if variant=='private':
             click('button.danger')
             assert evaluate("document.body.innerText.includes('Access ended')"),evaluate('document.body.innerText')
@@ -328,6 +337,7 @@ with sync_playwright() as engine:
             owner_post('devices/'+extension_device['id']+'/revoke',{'passphrase':os.environ['FIXTURE_PROOF']},owner['owner_token'])
             evaluate("location.reload()")
             page.wait_for_timeout(950)
+            private_action()
             assert evaluate("document.body.innerText.includes('Join this browser')"),evaluate("document.body.innerText.slice(0,100)")
     finally:
         ctx.close()

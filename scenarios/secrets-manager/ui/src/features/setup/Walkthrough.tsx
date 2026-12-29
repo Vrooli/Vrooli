@@ -124,7 +124,7 @@ export function Walkthrough({ plain, finish }: { plain: boolean; finish: () => v
           {step < 3 && <button onClick={finish}>Skip tour</button>}
         </div>
       </div>
-      <div className="practice-sky" ref={(node) => node?.setAttribute("inert", "")} aria-hidden="true">
+      <div className="practice-sky">
         <PlanetScene plain={plain} model={model} />
       </div>
     </section>

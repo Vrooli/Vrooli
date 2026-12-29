@@ -496,6 +496,47 @@ body {
   gap: 5px;
   font-weight: 600;
 }
+.pm-app .modal-card [data-rcl-form-body] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.pm-app .modal-card [data-rcl-form-body] > label {
+  gap: 5px;
+}
+.pm-app [data-rcl-password] {
+  --icon-size-sm: 20px;
+  margin-top: 5px;
+}
+.pm-app [data-rcl-password] [data-rcl-input-group] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border: 1px solid #719599;
+  border-radius: 13px;
+  background: white;
+  padding: 0;
+  gap: 0;
+}
+.pm-app [data-rcl-password] input[data-rcl-password-control] {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.pm-app [data-rcl-password] [data-rcl-input-group]:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.pm-app [data-rcl-password] [data-rcl-input-group-action] {
+  padding: 0;
+}
+.pm-app [data-rcl-password] button[data-rcl-icon-button] {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--teal);
+}
 .pm-app .toolbar {
   margin: 16px 0;
 }
@@ -784,7 +825,9 @@ body {
 .pm-app.proof::backdrop {
   background: #082534ba;
 }
-.pm-app :is(.sheet, .modal-card, .replay-card) button:not(.item-row):not(.find-row) {
+.pm-app
+  :is(.sheet, .modal-card, .replay-card)
+  button:not(.item-row):not(.find-row):not([data-rcl-icon-button]) {
   border: 0 !important;
   padding: 10px 14px !important;
   max-width: 100%;
@@ -1107,4 +1150,100 @@ body {
 /* Keep the working sheet first for keyboards even with thousands of picture links. */
 .pm-main > :is(.cosmos, .plain-picture) {
   order: -1;
+}
+
+.cosmos {
+  isolation: isolate;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  background: radial-gradient(closest-side, #56cbc227, transparent);
+}
+.cosmos:active {
+  cursor: grabbing;
+}
+.cosmos .sky {
+  width: min(96cqw, calc(100cqh - 38px));
+  container-type: inline-size;
+  rotate: var(--orbit, 0rad);
+  margin-bottom: 26px;
+  background: radial-gradient(circle, #ffcc7166 6%, #ffad4e26 15%, transparent 28%);
+}
+.cosmos .sky-label.knock {
+  transform: translate(-50%, -50%) rotate(calc(-1 * var(--orbit, 0rad)));
+}
+.cosmos .globe-hit {
+  position: absolute;
+  translate: -50% -50%;
+  width: max(44px, 12%);
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  transition: box-shadow 0.18s;
+}
+.cosmos .core-hit {
+  width: 20%;
+}
+.cosmos .globe-hit:is(:hover, :focus-visible, :active) {
+  box-shadow:
+    0 0 0 1px #affff7bb,
+    0 0 18px #8beae566;
+}
+.cosmos[data-focused] .sky-label,
+.cosmos[data-focused] .globe-hit {
+  visibility: hidden;
+}
+.cosmos .zoom-out {
+  top: 6px;
+  bottom: auto;
+  left: 6px;
+  background: #123d50de;
+  color: white;
+  border: 1px solid #ffffff66;
+}
+.orbit-caption {
+  position: absolute;
+  bottom: 3px;
+  font:
+    500 14px Next,
+    sans-serif;
+  color: #ddfffa;
+  pointer-events: none;
+  text-shadow: 0 1px 3px #073444;
+}
+.cosmos[data-focused] .orbit-caption {
+  background: #123d50ed;
+  padding: 6px 14px;
+  border-radius: 22px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cosmos .sky {
+    transition: none;
+  }
+}
+.cosmos .sky > svg {
+  transition: opacity 0.35s;
+}
+.cosmos[data-focused] .sky > svg {
+  opacity: 0;
+}
+.cosmos[data-focused] {
+  background: radial-gradient(closest-side, #82fbff38, transparent 80%);
+}
+.cosmos .sky-label[data-kind] {
+  max-width: 28%;
+}
+.cosmos .sky-label[data-kind]::before {
+  inset: -4px 0;
+}
+.cosmos .sky-label:focus-visible {
+  z-index: 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cosmos .sky > svg {
+    transition: none;
+  }
 }

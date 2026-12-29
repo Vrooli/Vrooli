@@ -631,6 +631,7 @@ func registerRemoteProfileRoutes(s *Server) {
 	// Remote-profile machine access uses per-owner scoped principals.
 	deps := remoteProfileHandlerDependencies(s.remoteProfileService, s.sessionAdminEmail)
 	deps.AllowChannelWrite = s.canWriteDownloadChannel
+	s.router.HandleFunc("/api/v1/admin/remote-profiles/waitlist", s.requireReleaseOwner(adminhttp.SetRemoteWaitlist(deps))).Methods("POST")
 	s.router.HandleFunc("/api/v1/admin/remote-profiles", s.requireRemoteProfileReader(adminhttp.ListRemoteProfiles(deps))).Methods("GET")
 	// The local LPBS service identity is used by scenario-to-cloud during a
 	// governed deployment to reconcile a sealed target credential. It is not a

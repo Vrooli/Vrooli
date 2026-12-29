@@ -1,5 +1,5 @@
 import { renderAgents } from './lib/agents.js';
-import { renderGenerator } from './lib/generator.js';
+import { renderGenerator, fillNewPassword } from './lib/generator.js';
 import { renderAsk, summary } from './lib/request.js';
 import { windowModel, COPY_FIELD } from './lib/window.js';
 import { icon } from './lib/icons.js';
@@ -11,6 +11,7 @@ const main = $('main'),
   notice = $('#notice');
 const panel = location.search === '?panel';
 const app = chrome.runtime.getManifest().name;
+let challenge = false;
 let state = {},
   activeTab = 'this-site',
   ask,
@@ -323,6 +324,75 @@ function chooseSharing() {
     button('Back', render),
   );
 }
+function requestPrivate() {
+  challenge = true;
+  render();
+}
+async function fillShared(item) {
+  const revisionAtClick = revision;
+  const { session } = await send('SHARED', { action: 'fill', item_id: item.id });
+  if (!session || revisionAtClick !== revision) return;
+  main.replaceChildren();
+  nav.hidden = find.hidden = true;
+  say(item.name, 'Filled in a separate protected browser at ' + state.origin + '. Submit within two minutes or clear the form.');
+  async function finish(action) {
+    const { status } = await send('SHARED', { action, session });
+    await refresh();
+    note(action === 'clear' ? 'Form cleared' : status === 'protected_submit_dispatched'
+      ? 'Submitted. The protected browser closed.' : 'Submission could not be confirmed.');
+  }
+  main.append(
+    button('Submit and close', () => finish('submit'), 'primary'),
+    button('Clear and close', () => finish('clear')),
+    button('Back', refresh),
+  );
+}
+function publicView() {
+  if (activeTab === 'make') {
+    const target = { origin: state.origin, tabId: state.tabId };
+    return renderGenerator({ main, el, button, requestPrivate, note, icon, fillNew: async (password) => {
+      if (!target.origin) throw new Error('Open a website first.');
+      // Use the temporary activeTab grant from the toolbar gesture.
+      // Never request permanent access to a whole host for one generated value.
+      try {
+        await fillNewPassword(chrome, target, password);
+      } catch (error) {
+        if (/cannot access|permission|cannot be scripted/i.test(error.message))
+          return note('Open Pherkad from the Chrome toolbar on this tab, then choose Create.');
+        throw error;
+      }
+      note('Filled. This password has not been saved.');
+    } });
+  }
+  if (!state.origin || state.offline) {
+    say(state.origin ? 'Vault unavailable' : 'Open a website first.',
+      state.origin ? 'Check the local browser connection.' : 'Choose an http or https tab to fill a login.');
+    main.append(button('Try again', refresh));
+    return;
+  }
+  if (activeTab === 'this-site') {
+    say(new URL(state.origin).host, 'Choose a login to fill or save on this site.');
+    if (state.shared?.length) main.append(button('Browse shared logins', () => choose('everything')));
+  } else {
+    say('Shared with every agent', state.discovered
+      ? (state.shared.length ? 'Available for protected use' : 'No items shared yet.')
+      : 'Shared items are unavailable. Try refreshing the connection.');
+    if (state.shared?.length) {
+      find.hidden = false;
+      find.placeholder = 'Search shared items';
+      find.setAttribute('aria-label', find.placeholder);
+      const matches = state.shared.filter(item => item.name.toLowerCase().includes(find.value.trim().toLowerCase()));
+      if (!matches.length) main.append(el('p', 'No matching items.'));
+      for (const item of matches) {
+        main.append(el('h3', item.name));
+        if (item.type === 'login' && state.origin.startsWith('https://')) {
+          main.append(button('Fill in protected browser · ' + new URL(state.origin).host, () => fillShared(item)));
+        } else main.append(el('small', item.type === 'login' ? 'Open the saved HTTPS site to fill.' : item.type));
+      }
+    }
+  }
+  main.append(button(activeTab === 'agents' ? 'Manage agent access' : 'Open private logins', requestPrivate, 'primary private-action'));
+}
 function render() {
   main.replaceChildren();
   main.className = '';
@@ -330,16 +400,27 @@ function render() {
   nav.hidden = find.hidden = true;
   $('#lock').hidden = Boolean(state.join || state.offline || state.locked || !state.origin);
   main.scrollTop = 0;
-  if (!state.origin || state.offline) {
-    say(
-      state.origin ? 'Can’t reach ' + app : 'Open a website first.',
-      state.origin
-        ? 'Start the local app and check the browser connection.'
-        : 'Choose a tab with an http or https address.',
-    );
-    main.append(button('Try again', refresh, 'primary'));
-    return;
+  const restricted = state.join || state.locked || state.pair || state.offline || !state.origin;
+  if (!restricted) challenge = false;
+  const model = windowModel({ ...state, activeTab, query: find.value, canCopySecrets: !restricted });
+  if (!ask && (!challenge || !restricted)) {
+    nav.hidden = false;
+    for (const tab of model.tabs.items) {
+      const control = button(tab.label, () => choose(tab.id));
+      control.prepend(icon(tab.id));
+      control.setAttribute('aria-current', String(tab.active));
+      if (tab.id === 'agents' && (state.asks?.length || state.access?.length)) {
+        control.classList.add('activity');
+        control.setAttribute(
+          'aria-label',
+          'Agents · ' + (state.asks?.length || 0) + ' waiting, ' + (state.access?.length || 0) + ' active',
+        );
+      }
+      nav.append(control);
+    }
+    if (restricted) return publicView();
   }
+  if (restricted) main.append(button('Back', () => { challenge = false; render(); }));
   if (state.pair) {
     main.append(scene('locked'));
     if (state.code) {
@@ -360,7 +441,7 @@ function render() {
   }
   if (state.join) {
     main.append(scene('locked'));
-    say('Join this browser?', 'Sign in to ' + app + ' on this computer.');
+    say('Open private logins', 'Sign in to ' + app + ' on this computer.');
     const email = input('Email', 'email'),
       password = input('Password');
     main.append(
@@ -425,21 +506,6 @@ function render() {
       choose,
       app,
     });
-  const model = windowModel({ ...state, activeTab, query: find.value, canCopySecrets: true });
-  nav.hidden = false;
-  for (const tab of model.tabs.items) {
-    const control = button(tab.label, () => choose(tab.id));
-    control.prepend(icon(tab.id));
-    control.setAttribute('aria-current', String(tab.active));
-    if (tab.id === 'agents' && (state.asks.length || state.access?.length)) {
-      control.classList.add('activity');
-      control.setAttribute(
-        'aria-label',
-        'Agents · ' + state.asks.length + ' waiting, ' + (state.access?.length || 0) + ' active',
-      );
-    }
-    nav.append(control);
-  }
   if (activeTab === 'agents')
     return renderAgents(state, { main, el, button, input, act, openAsk, leave, banner });
   if (activeTab !== 'everything' && !state.approved) {
@@ -501,6 +567,7 @@ async function refresh() {
     ? (await chrome.storage.session.get(snapshot.origin))[snapshot.origin]
     : null;
   if (current !== revision) return;
+  if (snapshot.tabId !== state.tabId || snapshot.origin !== state.origin) challenge = false;
   state = snapshot;
   activeTab = previous?.activeTab || 'this-site';
   find.value = previous?.query || '';

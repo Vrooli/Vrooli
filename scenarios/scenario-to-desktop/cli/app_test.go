@@ -123,7 +123,7 @@ func TestNewApp_AllSubcommandGroupsRegistered(t *testing.T) {
 		"docs":          1,
 		"app-release":   4,
 		"deploy-target": 6,
-		"evidence":      8,
+		"evidence":      10,
 		"signing":       8,
 		"state":         1,
 		"tasks":         1,

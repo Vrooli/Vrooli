@@ -98,7 +98,7 @@ func (v *privateVault) serveVaultRequest(w http.ResponseWriter, r *http.Request)
 }
 
 func (v *privateVault) serveStrict(w http.ResponseWriter, r *http.Request, deviceRoute bool) {
-	if sharedItemsRequest(r) {
+	if sharedItemsRequest(r) || sharedBrowserRequest(r) {
 		v.router.ServeHTTP(w, r)
 		return
 	}

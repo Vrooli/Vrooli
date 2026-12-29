@@ -790,19 +790,36 @@ If a bundled app reaches service readiness but the first window fails to open by
 
 When changing Electron Builder or NSIS, build a real installer. Check the license and both scopes, elevated handoff and cancellation, keyboard and scaling, long paths, low space on each affected volume, prior and conflicting registrations, signed replacement, recovery and removal. Test a scenario without custom assets too.
 
-#### Optional artwork
+#### Optional appearance and artwork
 
-The generation service reads these three independent files from `scenarios/<scenario>/ui/desktop/`. Keep them in scenario source. Each must be a regular file at most 2 MiB. Links and malformed files fail generation. Use the existing scenario icon pipeline for the app icon.
+The generation service reads scenario-owned presentation from `scenarios/<scenario>/ui/desktop/`. Keep it in scenario source. Every file must be a regular file; links, malformed images and invalid styling fail generation before output is touched. Use the existing scenario icon pipeline for the app icon.
 
 | Name | Format | Placement |
 |---|---|---|
-| `splash.png` | 1040 × 480 RGB or RGBA PNG | Top of the launch window at 2×. Keep the focal point on the right. |
-| `installerHeader.bmp` | 150 × 57 uncompressed 24-bit Windows BMP | Header on native Windows installer pages |
-| `installerSidebar.bmp` | 164 × 314 uncompressed 24-bit Windows BMP | Sidebar on supported native Windows pages |
+| `desktop.json` | JSON object up to 8 KiB | Optional launch and installer palette overrides |
+| `splash.png` | 1040 × 480 RGB or RGBA PNG, up to 2 MiB | Top of the launch window at 2×. Keep the focal point on the right. |
+| `installerHeader.bmp` | 150 × 57 uncompressed 24-bit Windows BMP, up to 2 MiB | Header on native Windows installer pages |
+| `installerSidebar.bmp` | 164 × 314 uncompressed 24-bit Windows BMP, up to 2 MiB | Sidebar on supported native Windows pages |
 
-The generator takes one snapshot, derives the splash layout and refreshes only those reserved artwork names in `assets/`. A successful generation records each staged file's digest under `artwork_sha256:<filename>` in the build artifacts. Compare these with the scenario inputs when qualifying a build.
+`desktop.json` sets any subset of the shared palette fields. Colors must be `#rgb` or `#rrggbb`; the effective palette must keep text and accent colors at least 4.5:1 contrast against both background stops. Unknown fields, other schema versions and trailing content are rejected.
 
-Remove a source file and regenerate to return to the shared design. Without custom artwork, launch uses the packaged icon and Windows uses the packager defaults. Keep text out of the images. Product title, startup status, error recovery and keyboard controls come from the shared template. Changes in a generated Electron directory can be overwritten. See [Onboarding](../../vrooli-onboarding/ui/desktop/) for an example.
+```json
+{
+  "schema_version": 1,
+  "styling": {
+    "splashBackgroundStart": "#0b1020",
+    "splashBackgroundEnd": "#172a45",
+    "splashTextColor": "#ffffff",
+    "splashAccentColor": "#00ff88"
+  }
+}
+```
+
+Shared defaults are `#17162f`, `#242043`, `#f8f6ff` and `#ffcf70`. Explicit generation config values win when they differ from those shared defaults; analyzer defaults never mask scenario overrides. The generator takes one snapshot, derives the splash layout, validates the palette and refreshes only the reserved names in `assets/`. Removing a source file and regenerating retires the old staged file.
+
+When a scenario does not supply installer header or sidebar artwork, generation renders a default branded pair from the effective palette and scenario icon into `assets/installerHeader.bmp` and `assets/installerSidebar.bmp`. Successful builds record scenario artwork under `artwork_sha256:<filename>` and generated defaults under `default_artwork` plus their digests. Compare these with the scenario inputs when qualifying a build.
+
+Read-only preview endpoints for the generator UI are `GET /api/v1/desktop/preview?scenario=<name>` and `GET /api/v1/desktop/preview/artwork?scenario=<name>&file=<splash.png|installerHeader.bmp|installerSidebar.bmp>`. They resolve the same defaults and validation without writing files. Keep text out of the images. Product title, startup status, error recovery and keyboard controls come from the shared template. Changes in a generated Electron directory can be overwritten. See [Onboarding](../../vrooli-onboarding/ui/desktop/) for an example.
 
 ## Troubleshooting
 

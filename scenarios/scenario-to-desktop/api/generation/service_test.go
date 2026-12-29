@@ -490,7 +490,7 @@ func TestPostGenerateStepsAppliesPreStagedAppImageSettings(t *testing.T) {
 	status := &BuildStatus{Status: "ready"}
 	config := &DesktopConfig{DeploymentMode: "bundled", OutputPath: dir, BundleManifestPath: manifest, Platforms: []string{"linux"}}
 	service := &DefaultService{}
-	service.postGenerateSteps(config, status)
+	service.postGenerateSteps(config, status, nil)
 	var output struct {
 		DesktopName string
 		Build       struct {
@@ -514,7 +514,7 @@ func TestPostGenerateStepsAppliesPreStagedAppImageSettings(t *testing.T) {
 	if err := os.WriteFile(manifest, []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	service.postGenerateSteps(config, status)
+	service.postGenerateSteps(config, status, nil)
 	if status.Status != "failed" {
 		t.Fatal("malformed staged manifest was ignored")
 	}
@@ -528,20 +528,20 @@ func TestPostGenerateStepsRejectsIconFailureBeforePackaging(t *testing.T) {
 	}}
 	service := NewService(WithIconSyncer(iconSyncer), WithBundlePackager(packager))
 	status := &BuildStatus{Status: "ready", Metadata: map[string]interface{}{}, BuildLog: []string{}}
-	service.postGenerateSteps(&DesktopConfig{ScenarioName: "demo", OutputPath: "out", DeploymentMode: "bundled", BundleManifestPath: "bundle.json", Platforms: []string{"linux"}}, status)
+	service.postGenerateSteps(&DesktopConfig{ScenarioName: "demo", OutputPath: "out", DeploymentMode: "bundled", BundleManifestPath: "bundle.json", Platforms: []string{"linux"}}, status, nil)
 	if iconSyncer.calls != 1 || packager.calls != 0 || status.Status != "failed" || !strings.Contains(strings.Join(status.ErrorLog, " "), "icon unavailable") {
 		t.Fatalf("invalid icon passed: %#v", status)
 	}
 	iconSyncer.err = nil
 	status = &BuildStatus{Status: "ready", Metadata: map[string]interface{}{}}
-	service.postGenerateSteps(&DesktopConfig{DeploymentMode: "bundled", BundleManifestPath: "bundle.json"}, status)
+	service.postGenerateSteps(&DesktopConfig{DeploymentMode: "bundled", BundleManifestPath: "bundle.json"}, status, nil)
 	if iconSyncer.calls != 2 || packager.calls != 1 || status.Status != "ready" || status.Metadata["bundle_dir"] != "bundle" {
 		t.Fatalf("post generation status = %#v; icon=%d package=%d", status, iconSyncer.calls, packager.calls)
 	}
 
 	packager.err = errors.New("package failed")
 	failed := &BuildStatus{Status: "ready", Metadata: map[string]interface{}{}}
-	service.postGenerateSteps(&DesktopConfig{DeploymentMode: "bundled", BundleManifestPath: "bundle.json"}, failed)
+	service.postGenerateSteps(&DesktopConfig{DeploymentMode: "bundled", BundleManifestPath: "bundle.json"}, failed, nil)
 	if failed.Status != "failed" || len(failed.ErrorLog) != 1 {
 		t.Fatalf("bundle failure status = %#v", failed)
 	}

@@ -19,6 +19,7 @@ import {
   getGrantEffectiveAccess,
   generatePassword,
   getAudit,
+  getSharedItems,
   getEnrollmentStatus,
   getRecoveryStatus,
   issueAssurance,
@@ -61,6 +62,15 @@ describe("password manager API client", () => {
       configurable: true,
       value: undefined
     });
+  });
+
+  it("discovers shared items without sending identity or returning restricted entries", async () => {
+    Object.defineProperty(globalThis, "fetch", { configurable: true, value: fetchMock, writable: true });
+    setOwnerToken("owner");
+    const item = {id:"shared", name:"Calendar", type:"login", who:"every_agent"};
+    fetchMock.mockResolvedValueOnce(response({items:[item, {...item, who:"some_agents"}]}));
+    expect(await getSharedItems()).toEqual([item]);
+    expect(fetchMock).toHaveBeenCalledWith("/api/shared/items", {credentials:"omit", cache:"no-store"});
   });
 
   it("uses the personal session in memory and keeps skipped entry password-free", async () => {

@@ -1107,6 +1107,43 @@
           ]
         },
         {
+          "name": "windows-import",
+          "description": "Verify and import a private Windows lifecycle evidence zip",
+          "binding": {"kind": "local"},
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": ["network:internal", "filesystem:read"]
+          },
+          "architecture": {
+            "exception": {
+              "class": "upload",
+              "reason": "Multipart zip upload through the local controller REST route is the documented upload exception; the API verifies hashes/media and stores private capture records only."
+            }
+          },
+          "positionals": [{"name": "scenario", "required": true, "description": "Scenario name"}],
+          "flags": [{"name": "pack", "required": true, "description": "Path to the portable Windows evidence zip", "local_only": true}]
+        },
+        {
+          "name": "qualify-windows",
+          "description": "Verify an existing private Windows lifecycle evidence pack and write a bounded qualification bundle",
+          "needs_api": false,
+          "binding": {"kind": "local"},
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": ["filesystem:read", "filesystem:write"]
+          },
+          "architecture": {"primitive": "action"},
+          "flags": [
+            {"name": "pack", "required": true, "description": "Windows drive path to the already recorded private evidence zip", "local_only": true},
+            {"name": "pack-digest", "required": true, "description": "Reviewed sha256:<64 lowercase hex> zip digest", "local_only": true},
+            {"name": "scenario", "required": true, "description": "Lowercase scenario id recorded in the pack", "local_only": true},
+            {"name": "run-id", "required": true, "description": "Lowercase pack run id", "local_only": true},
+            {"name": "qualification-output", "required": true, "description": "New worker-owned tar.gz qualification output path", "local_only": true}
+          ]
+        },
+        {
           "name": "publish-offer-fact",
           "description": "Publish a producer-owned release fact to Offer Desk",
           "binding": {

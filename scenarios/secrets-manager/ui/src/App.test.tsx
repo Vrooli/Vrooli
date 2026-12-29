@@ -559,9 +559,9 @@ describe("PasswordManagerApp", () => {
     await waitFor(() => expect(screen.getByText(/fixture-value-123/)).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole("button", { name: /lock now/i }));
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Unlock your vault" })).toBeInTheDocument());
+    expect(await screen.findByText("Team calendar")).toBeVisible();
     expect(screen.queryByText(/fixture-value-123/)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^unlock$/i })).toBeInTheDocument();
+    expect(screen.queryByTestId("vault-unlock")).toBeNull();
   });
 
   // [REQ:SEC-UX-002]
@@ -574,13 +574,13 @@ describe("PasswordManagerApp", () => {
       supports_recovery: true,
     });
     renderWithProviders(<App />);
+    fireEvent.click(await screen.findByLabelText("Add"));
     await waitFor(() => expect(screen.getByRole("heading", { name: "Unlock your vault" })).toBeInTheDocument());
     expect(screen.getByRole("button", { name: /^unlock$/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /new item/i })).not.toBeInTheDocument();
     api.status.mockResolvedValue({ status: "unlocked" });
     fireEvent.click(screen.getByRole("button", { name: /^unlock$/i }));
-    fireEvent.click(await screen.findByRole("button", { name: /new item/i }));
-    expect(screen.getByText("Add a login or key")).toBeInTheDocument();
+    expect(await screen.findByText("Add a login or key")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /save encrypted item/i })).toBeInTheDocument();
   });
 
@@ -657,7 +657,12 @@ describe("PasswordManagerApp", () => {
     defaults();
     api.status.mockRejectedValue(Object.assign(new Error("Identity required"), { status: 401 }));
     renderWithProviders(<App />);
-    expect(await screen.findByText("Sign in to your vault")).toBeInTheDocument();
+    expect(await screen.findByText("Team calendar")).toBeVisible();
+    expect(screen.queryByText("Sign in to your vault")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Agents"));
+    fireEvent.click(await screen.findByText("Manage agent rules"));
+    expect(await screen.findByText("Sign in to your vault")).toBeVisible();
+    fireEvent.click(screen.getByText("Cancel"));
     expect(await screen.findByText("Team calendar")).toBeVisible();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByTestId("locked-counts")).toBeNull();
@@ -689,6 +694,7 @@ describe("PasswordManagerApp", () => {
   it("offers just a password or a skip, and opens the walkthrough after setting a password", async () => {
     personalEntry("create");
     renderWithProviders(<App />);
+    fireEvent.click(await screen.findByText("View private passwords"));
     const field = await screen.findByLabelText("New vault password");
     expect(screen.queryByText(/terminal|setup code|owner code|command|connect browser/i)).toBeNull();
     expect(screen.getByText("Skip for now")).toBeVisible();
@@ -707,6 +713,7 @@ describe("PasswordManagerApp", () => {
     personalEntry("create");
     api.status.mockResolvedValue({status:"unlocked",passphrase_configured:false});
     renderWithProviders(<App />);
+    fireEvent.click(await screen.findByText("View private passwords"));
     fireEvent.change(await screen.findByLabelText("New vault password"), {target:{value:"discard me"}});
     fireEvent.click(screen.getByText("Skip for now"));
     expect(await screen.findByText("Start walkthrough")).toBeVisible();
@@ -723,6 +730,7 @@ describe("PasswordManagerApp", () => {
   it("unlocks a returning user with only the vault password", async () => {
     personalEntry("unlock");
     renderWithProviders(<App />);
+    fireEvent.click(await screen.findByText("View private passwords"));
     const field = await screen.findByLabelText("Vault password");
     expect(screen.queryByText("Skip for now")).toBeNull();
     fireEvent.change(field, {target:{value:"existing password"}});
@@ -753,7 +761,7 @@ describe("PasswordManagerApp", () => {
     defaults();
     api.status.mockRejectedValue(new Error("Connection lost"));
     renderWithProviders(<App />);
-    fireEvent.click(await screen.findByText("Skip for now"));
+    fireEvent.click(await screen.findByText("Take the tour"));
     expect(await screen.findByText("Start walkthrough")).toBeVisible();
     expect(api.start).not.toHaveBeenCalled();
     expect(api.items).not.toHaveBeenCalled();
@@ -778,10 +786,11 @@ describe("PasswordManagerApp", () => {
     api.audit.mockRejectedValue(new Error("owner authentication required"));
     api.login.mockRejectedValue(new Error("invalid credentials"));
     renderWithProviders(<App />);
+    fireEvent.click(await screen.findByText("View private passwords"));
     await waitFor(() => expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "owner@example.com" } });
-    fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: "wrong-password" } });
+    fireEvent.change(screen.getByLabelText(/^Password\b/), { target: { value: "wrong-password" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("invalid credentials"));
 
@@ -1041,7 +1050,7 @@ describe("Browser workflow selectors", () => {
           expect(screen.getByTestId("locked-everyone-out")).toBeInTheDocument();
           expect(api.items).not.toHaveBeenCalled();
           expect(api.requests).not.toHaveBeenCalled();
-          expect(workspace.querySelector("[data-experience-surface]")).toBeNull();
+          expect(workspace.querySelector(".sheet.locked")).toBeInTheDocument();
         } else {
           expect(document.querySelector(ready)?.closest("main [data-experience-surface]")).toBeTruthy();
         }
@@ -1320,6 +1329,7 @@ describe("Daily use", () => {
     api.status.mockResolvedValue({ status: "locked", passphrase_configured: true });
     api.unlock.mockRejectedValueOnce(new Error("Try again"));
     renderWithProviders(<App />);
+    fireEvent.click(await screen.findByText("View private passwords"));
     await screen.findByTestId("vault-unlock");
     enter("Vault password", "example");
     fireEvent.click(screen.getByTestId("vault-unlock"));

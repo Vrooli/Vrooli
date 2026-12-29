@@ -18,7 +18,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
-const monetizationVersion = "1.4.0"
+const monetizationVersion = "1.5.0"
 
 // Handler owns static trust-boundary checks and live reconciliation against
 // the LPBS catalog. The live reader is injected at the composition root so
@@ -258,16 +258,16 @@ func readDeclaration(root string) (declaration, error) {
 
 // Both scenario and target validation use the same inventory and catalog.
 func (h Handler) assess(ctx context.Context, root, scenario string) ([]*commonv1.AssessmentFinding, scenariovalidationv1.ValidationStatus, *anypb.Any) {
-	publisher := releaseOnly(root)
-	if publisher != scenario {
-		publisher = ""
+	consumer, role := dependencyRole(root)
+	if consumer != scenario {
+		consumer = ""
 	}
-	findings := scanInventory(root, publisher)
+	findings := scanInventory(root, consumer)
 	status := scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_PASSED
 	var live []*commonv1.AssessmentFinding
 	var err error
-	if publisher != "" {
-		live, err = h.publisherFindings(ctx, root, publisher)
+	if consumer != "" {
+		live, err = h.consumerFindings(ctx, root, consumer)
 	} else {
 		live, err = h.liveFindings(ctx, root)
 	}
@@ -285,8 +285,8 @@ func (h Handler) assess(ctx context.Context, root, scenario string) ([]*commonv1
 		items = append(items, map[string]any{"code": f.Code, "severity": f.Severity, "location": f.Location, "message": f.Message})
 	}
 	detail := map[string]any{"scenario": scenario, "findings": items}
-	if publisher != "" {
-		detail["dependency_role"] = "release_management"
+	if consumer != "" {
+		detail["dependency_role"] = role
 	}
 	value, _ := structpb.NewStruct(detail)
 	native, _ := anypb.New(value)
@@ -294,17 +294,18 @@ func (h Handler) assess(ctx context.Context, root, scenario string) ([]*commonv1
 }
 
 func scan(root string) []*commonv1.AssessmentFinding {
-	return scanInventory(root, releaseOnly(root))
+	consumer, _ := dependencyRole(root)
+	return scanInventory(root, consumer)
 }
 
-func scanInventory(root, publisher string) []*commonv1.AssessmentFinding {
+func scanInventory(root, consumer string) []*commonv1.AssessmentFinding {
 	manifest := filepath.Join(root, ".vrooli", "monetization.json")
 	var findings []*commonv1.AssessmentFinding
 	var declarationData declaration
 	manifestBytes, manifestErr := os.ReadFile(manifest)
 	if manifestErr != nil {
-		if publisher == "" || !os.IsNotExist(manifestErr) {
-			findings = append(findings, finding("money.undeclared_monetization", "Monetization is undeclared", manifest, "Declare paid features or metering in .vrooli/monetization.json. Release servers must declare their LPBS uses and scoped release principal."))
+		if consumer == "" || !os.IsNotExist(manifestErr) {
+			findings = append(findings, finding("money.undeclared_monetization", "Monetization is undeclared", manifest, "Declare paid features or metering in .vrooli/monetization.json. Consumers must declare their LPBS uses and meet the account-view or release-management requirements."))
 		}
 	} else if err := json.Unmarshal(manifestBytes, &declarationData); err != nil {
 		findings = append(findings, finding("money.undeclared_monetization", "Monetization declaration is invalid", manifest, "Fix .vrooli/monetization.json to conform to the governed schema."))

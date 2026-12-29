@@ -2,8 +2,41 @@
 
 Language-aware security posture validation and fleet-wide dependency/vulnerability intelligence.
 
-This scenario provides
-the standard full-stack Vrooli scenario shape:
+## Source and vulnerability scans
+
+Security Health owns code, secret and vulnerability scanning. Use
+`security-health validate scenario <name> --json` for the readiness gate. Gitleaks,
+gosec, govulncheck, pnpm audit and OSV apply according to the target's substrate.
+
+For advisory source checks, run the following from this scenario's directory.
+
+```sh
+cd api
+go run ./cmd/source-audit ../../example-scenario
+go run ./cmd/source-audit ../../../resources/example-resource
+```
+
+The command accepts one local source file or directory. It emits one JSON
+Finding per matching rule and line, including relative location and remediation.
+It omits matched text. Directory scans include common source and config extensions
+and skip symlinks, generated output, dependency trees and runtime data. Supply a
+file directly to inspect other text formats. A source over 4 MiB stops the run
+with an error. Exit zero means the scan completed. Review potential PII,
+credentials, broad permissions and unsafe code manually. These line patterns
+can flag fixtures and HTTP requests that already close their response bodies.
+They do not affect the readiness gate.
+
+### Historical findings
+
+The local migration snapshot in `data/source-audit-history.jsonl` contains
+10,468 unique row IDs from 25 December 2026. Query it with
+`jq -r '.vulnerability_type' data/source-audit-history.jsonl | sort | uniq -c`.
+The snapshot retains triage metadata and omits source snippets, fingerprints
+and absolute source paths. The original Postgres records remain intact.
+[The export query](api/cmd/source-audit/archive.sql) documents the projection.
+Historical results stay separate from live evidence and dependency advisories.
+
+## Scenario structure
 
 - Go API (`api/`)
 - React + TypeScript + Vite UI (`ui/`)

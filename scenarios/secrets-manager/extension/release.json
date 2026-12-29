@@ -2,11 +2,11 @@
   "schema_version": 1,
   "extension_id": "glkbmfelkldgpbiogkcbagnifkiedgkb",
   "name": "Pherkad",
-  "version": "1.2.0",
+  "version": "1.2.8",
   "channel": "dev",
-  "artifact_sha256": "3eda5ed18d99af8d7d5aa54410463c6bd1ae978641665ada4b71b33bd44a36b6",
-  "manifest_sha256": "8b6787bc223c009528c2fd1ab322928313561fcf9fdf573d593c4b01354b584b",
-  "artifact_bytes": 194727,
+  "artifact_sha256": "cca8d676c52db81564d54da17c412c1186d3c0bb4b3c9223371840fd68d88919",
+  "manifest_sha256": "471002b6ccb6bdd7cd155bb9a9f3dc09f8200e75703be85b77ff2ba6e0f3d247",
+  "artifact_bytes": 213148,
   "permissions": [
     "activeTab",
     "alarms",
@@ -27,5 +27,5 @@
     "1"
   ],
   "capabilities": [],
-  "build_id": "build_1798212771756350613_520b98bc"
+  "build_id": "build_1798262263087123430_db3d4df2"
 }

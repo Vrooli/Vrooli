@@ -35,6 +35,9 @@ func TestWebPaths(t *testing.T) {
 	t.Setenv("SECRETS_MANAGER_NOTIFICATION_RECIPIENT", "")
 	t.Setenv("SECRETS_MANAGER_VAULT_KEY", base64.RawStdEncoding.EncodeToString([]byte("01234567890123456789012345678901")))
 	withPolicyMode(t, &PolicyStore{policy: AuthorizationPolicy{mode: PolicyModeStrict}, source: "settings"})
+	if protectedWebFixture() {
+		t.Run("shared login without identity", testPublicBrowserDriver)
+	}
 	dist := os.Getenv("PHERKAD_FLOW_DIST")
 	if dist == "" {
 		dist = "../ui/dist"

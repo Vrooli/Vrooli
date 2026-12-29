@@ -43,6 +43,7 @@ import (
 	"deployment-manager/readiness"
 	"deployment-manager/releases"
 	"deployment-manager/secrets"
+	"deployment-manager/sourcebuild"
 
 	ramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 
@@ -173,6 +174,17 @@ func New() (*Server, error) {
 			releasesRepo, lpbsConfigRepo, cloudClient, lpbsClient, logFn,
 		),
 	}
+	srv.SourceBuildHandler = sourcebuild.NewHandler(
+		sourcebuild.NewService(sourcebuild.Config{
+			StateDir:   sourceBuildStateDir(),
+			LocalRoots: sourcebuild.LocalRootsFromEnv(),
+			Isolation:  sourcebuild.NewWorkspaceSandboxIsolation(),
+			Authorize: func(ctx context.Context, _ sourcebuild.Request) error {
+				return authz.RequireWrite(ctx)
+			},
+		}),
+		func(ctx context.Context) error { return authz.RequireWrite(ctx) },
+	)
 	androidRamp := deployments.NewHTTPAndroidRamp()
 	srv.AndroidValidationHandler = deployments.NewAndroidValidationHandler(profilesRepo, androidRamp, authz.RequireWrite, authz.RequireRead)
 	goalClient := readiness.NewGoalClient()

@@ -19,35 +19,39 @@ var (
 // should become visible for one channel. Artifact IDs are keyed by the exact
 // update platform name used by the electron updater contract.
 type ChannelPromotionRequest struct {
-	ReleaseNotes           string           `json:"release_notes,omitempty"`
-	RequiresEntitlement    *bool            `json:"requires_entitlement,omitempty"`
-	BundleKey              string           `json:"bundle_key,omitempty"`
-	AppKey                 string           `json:"app_key"`
-	VariantKey             string           `json:"variant_key,omitempty"`
-	ExpectedRevision       int64            `json:"expected_revision"`
-	ArtifactIDs            map[string]int64 `json:"artifact_ids"`
-	ReleaseID              string           `json:"release_id,omitempty"`
-	ArtifactManifestDigest string           `json:"artifact_manifest_digest,omitempty"`
-	CandidateID            string           `json:"candidate_id,omitempty"`
-	DestinationRevisionID  string           `json:"destination_revision_id,omitempty"`
-	AuthorizationEpoch     uint64           `json:"authorization_epoch,omitempty"`
-	ReadinessReviewKey     string           `json:"readiness_review_key,omitempty"`
+	WindowsPredecessorDigest string           `json:"windows_predecessor_digest,omitempty"`
+	WindowsPackageDigest     string           `json:"windows_package_digest,omitempty"`
+	ReleaseNotes             string           `json:"release_notes,omitempty"`
+	RequiresEntitlement      *bool            `json:"requires_entitlement,omitempty"`
+	BundleKey                string           `json:"bundle_key,omitempty"`
+	AppKey                   string           `json:"app_key"`
+	VariantKey               string           `json:"variant_key,omitempty"`
+	ExpectedRevision         int64            `json:"expected_revision"`
+	ArtifactIDs              map[string]int64 `json:"artifact_ids"`
+	ReleaseID                string           `json:"release_id,omitempty"`
+	ArtifactManifestDigest   string           `json:"artifact_manifest_digest,omitempty"`
+	CandidateID              string           `json:"candidate_id,omitempty"`
+	DestinationRevisionID    string           `json:"destination_revision_id,omitempty"`
+	AuthorizationEpoch       uint64           `json:"authorization_epoch,omitempty"`
+	ReadinessReviewKey       string           `json:"readiness_review_key,omitempty"`
 }
 
 type ChannelRevision struct {
-	BundleKey              string           `json:"bundle_key"`
-	AppKey                 string           `json:"app_key"`
-	VariantKey             string           `json:"variant_key"`
-	Revision               int64            `json:"revision"`
-	PredecessorRevision    int64            `json:"predecessor_revision"`
-	ArtifactIDs            map[string]int64 `json:"artifact_ids"`
-	ReleaseID              string           `json:"release_id,omitempty"`
-	ArtifactManifestDigest string           `json:"artifact_manifest_digest,omitempty"`
-	CandidateID            string           `json:"candidate_id,omitempty"`
-	DestinationRevisionID  string           `json:"destination_revision_id,omitempty"`
-	AuthorizationEpoch     uint64           `json:"authorization_epoch,omitempty"`
-	ReadinessReviewKey     string           `json:"readiness_review_key,omitempty"`
-	CreatedAt              time.Time        `json:"created_at"`
+	WindowsPredecessorDigest string           `json:"windows_predecessor_digest,omitempty"`
+	WindowsPackageDigest     string           `json:"windows_package_digest,omitempty"`
+	BundleKey                string           `json:"bundle_key"`
+	AppKey                   string           `json:"app_key"`
+	VariantKey               string           `json:"variant_key"`
+	Revision                 int64            `json:"revision"`
+	PredecessorRevision      int64            `json:"predecessor_revision"`
+	ArtifactIDs              map[string]int64 `json:"artifact_ids"`
+	ReleaseID                string           `json:"release_id,omitempty"`
+	ArtifactManifestDigest   string           `json:"artifact_manifest_digest,omitempty"`
+	CandidateID              string           `json:"candidate_id,omitempty"`
+	DestinationRevisionID    string           `json:"destination_revision_id,omitempty"`
+	AuthorizationEpoch       uint64           `json:"authorization_epoch,omitempty"`
+	ReadinessReviewKey       string           `json:"readiness_review_key,omitempty"`
+	CreatedAt                time.Time        `json:"created_at"`
 }
 
 type ChannelHead struct {
@@ -162,6 +166,13 @@ func (s *CatalogService) RecoverChannel(ctx context.Context, req ChannelRecovery
 		return nil, fmt.Errorf("%w: expected %d, current %d", ErrChannelRevisionConflict, req.ExpectedRevision, current)
 	}
 
+	// Recovery carries artifact IDs alone. Do not return a successful preview
+	// for a Windows change that the channel owner must refuse at promotion.
+	// Withdrawal only changes the visibility of the current offer.
+	if req.Action != "withdraw" && ((head != nil && includesWindows(head.ArtifactIDs)) ||
+		(req.Action == "forward_repair" && includesWindows(req.ArtifactIDs))) {
+		return nil, errWindowsTransition
+	}
 	predecessor := int64(0)
 	if req.Action == "rollback" {
 		if req.ExpectedPredecessor <= 0 {
@@ -189,6 +200,9 @@ func (s *CatalogService) RecoverChannel(ctx context.Context, req ChannelRecovery
 
 	artifactIDs := req.ArtifactIDs
 	if req.Action == "rollback" {
+		// Decode into an empty map so caller-supplied repair IDs cannot
+		// augment the immutable predecessor's exact artifact set.
+		artifactIDs = nil
 		row := s.db.QueryRow(`SELECT artifact_set FROM download_channel_revisions WHERE bundle_key = $1 AND app_key = $2 AND variant_key = $3 AND revision = $4`, req.BundleKey, req.AppKey, req.VariantKey, predecessor)
 		var encoded []byte
 		if err := row.Scan(&encoded); err != nil {
@@ -324,6 +338,9 @@ func (s *CatalogService) PromoteChannel(ctx context.Context, req ChannelPromotio
 		resolvedTargets[osPlatform] = targetID
 		artifactSet[osPlatform] = id
 	}
+	if (artifactSet["windows"] > 0) != (req.WindowsPackageDigest != "") || (artifactSet["windows"] > 0) != (req.WindowsPredecessorDigest != "") {
+		return nil, errWindowsTransition
+	}
 	encoded, err := json.Marshal(artifactSet)
 	if err != nil {
 		return nil, fmt.Errorf("marshal artifact set: %w", err)
@@ -384,12 +401,13 @@ func (s *CatalogService) PromoteChannel(ctx context.Context, req ChannelPromotio
 
 	for platform, artifactID := range artifactSet {
 		var storedAppKey, storedPlatform, storedReleaseID string
-		var releaseVersion, sha256, sha512 string
+		var releaseVersion, sha256, sha512, commit, name string
+		var size int64
 		var metadata []byte
 		if err := tx.QueryRowContext(ctx, `
-			SELECT COALESCE(app_key, ''), platform, COALESCE(release_id, ''), COALESCE(release_version, ''), COALESCE(sha256, ''), COALESCE(sha512, ''), COALESCE(metadata, '{}'::jsonb)
+			SELECT COALESCE(app_key, ''), platform, COALESCE(release_id, ''), COALESCE(release_version, ''), COALESCE(sha256, ''), COALESCE(sha512, ''), COALESCE(metadata, '{}'::jsonb), COALESCE(size_bytes,0),COALESCE(git_commit_hash,''),COALESCE(original_filename,'')
 			FROM download_artifacts WHERE bundle_key = $1 AND id = $2
-		`, req.BundleKey, artifactID).Scan(&storedAppKey, &storedPlatform, &storedReleaseID, &releaseVersion, &sha256, &sha512, &metadata); err != nil {
+		`, req.BundleKey, artifactID).Scan(&storedAppKey, &storedPlatform, &storedReleaseID, &releaseVersion, &sha256, &sha512, &metadata, &size, &commit, &name); err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil, fmt.Errorf("artifact %d is not owned by bundle %q", artifactID, req.BundleKey)
 			}
@@ -419,6 +437,19 @@ func (s *CatalogService) PromoteChannel(ctx context.Context, req ChannelPromotio
 		if releaseBound {
 			if err := validateReleaseIdentity(metadata, req); err != nil {
 				return nil, fmt.Errorf("artifact %d release identity: %w", artifactID, err)
+			}
+		}
+		a := Artifact{ID: artifactID, BundleKey: req.BundleKey, AppKey: storedAppKey, Platform: storedPlatform, ReleaseID: storedReleaseID,
+			GitCommitHash: commit, OriginalFilename: name, ReleaseVersion: releaseVersion, SHA256: sha256, SHA512: sha512, SizeBytes: size}
+		if err := json.Unmarshal(metadata, &a.Metadata); err != nil {
+			return nil, fmt.Errorf("artifact %d metadata: %w", artifactID, err)
+		}
+		if err := checkWindowsPromotion(a, req); err != nil {
+			return nil, fmt.Errorf("artifact %d: %w", artifactID, err)
+		}
+		if a.Platform == "windows" {
+			if err := verifyWindowsPredecessor(ctx, tx, req, currentSet, a); err != nil {
+				return nil, err
 			}
 		}
 		if err := advanceTrial(ctx, tx, req, platform, artifactID, releaseVersion, sha512); err != nil {
@@ -495,7 +526,7 @@ func (s *CatalogService) PromoteChannel(ctx context.Context, req ChannelPromotio
 	return &ChannelRevision{
 		BundleKey: req.BundleKey, AppKey: req.AppKey, VariantKey: req.VariantKey,
 		Revision: nextRevision, PredecessorRevision: currentRevision,
-		ArtifactIDs: artifactSet, ReleaseID: req.ReleaseID, ArtifactManifestDigest: req.ArtifactManifestDigest,
+		WindowsPredecessorDigest: req.WindowsPredecessorDigest, WindowsPackageDigest: req.WindowsPackageDigest, ArtifactIDs: artifactSet, ReleaseID: req.ReleaseID, ArtifactManifestDigest: req.ArtifactManifestDigest,
 		CandidateID: req.CandidateID, DestinationRevisionID: req.DestinationRevisionID,
 		AuthorizationEpoch: req.AuthorizationEpoch, ReadinessReviewKey: req.ReadinessReviewKey,
 		CreatedAt: createdAt.UTC(),

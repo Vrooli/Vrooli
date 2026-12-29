@@ -47,7 +47,7 @@ func hasPinnedTestLease(ctx context.Context) bool {
 }
 
 func publicRoute(r *http.Request) bool {
-	return sharedItemsRequest(r) || publicBootstrapRoute(r)
+	return sharedItemsRequest(r) || sharedBrowserRequest(r) || publicBootstrapRoute(r)
 }
 
 // Shared discovery reads the vault, so marked requests still require a pinned
@@ -71,6 +71,9 @@ var testModeIsolatedWrites = []string{
 }
 
 func testModeRouteIsolated(r *http.Request) bool {
+	if sharedBrowserRequest(r) {
+		return false
+	}
 	clean := path.Clean(r.URL.Path)
 	const rpcPrefix = "/vrooli.secrets_manager.v1.credentials.CredentialBrokerService/"
 	if strings.HasPrefix(clean, rpcPrefix) {
