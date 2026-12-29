@@ -357,3 +357,60 @@ describe("Conversation", () => {
     expect(control(copy.reconnect)).toBeDisabled();
   });
 });
+
+const local = { id: "local", kind: "local", provider: "local-duplex", model: "local-chain-v1",
+  minBudgetMicros: 0, maxBudgetMicros: 0 } as const;
+
+it("opens local speech without remote consent or spend and clears approval when switching providers", async () => {
+  const remote = { ...ready, id: "paid", kind: "hosted" } as const;
+  availability.mockResolvedValue({ ...ready, ...local, routes: [remote, local] });
+  renderConversation();
+  await screen.findByText(copy.localDestination);
+  expect(screen.queryByLabelText(copy.receipt)).toBeNull();
+  expect(control(copy.start)).toBeEnabled();
+  const choose = screen.getByRole("combobox", { name: copy.route });
+  change(choose, "paid");
+  expect(control(copy.start)).toBeDisabled();
+  approve();
+  expect(control(copy.start)).toBeEnabled();
+  fireEvent.click(confirmation());
+  expect(control(copy.start)).toBeDisabled();
+  fireEvent.click(confirmation());
+  change(choose, "local");
+  change(choose, "paid");
+  expect(receipt()).toHaveValue("");
+  expect(confirmation()).not.toBeChecked();
+  expect(control(copy.start)).toBeDisabled();
+  change(choose, "local");
+  await clickStart(copy.start);
+  expect(latestClient().start).toHaveBeenCalledExactlyOnceWith({
+    route_id: "local", provider_id: local.provider, model: local.model, voice: "", language: "",
+    remote_allowed: false, consent: false, consent_receipt: "", budget_micros: 0,
+  });
+  expect(screen.getByText(copy.localDestination)).toBeInTheDocument();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  fireEvent.click(control(copy.stop));
+});
+
+it("keeps a disconnected local call local when reconnecting", async () => {
+  availability.mockResolvedValue({ ...ready, ...local, routes: [local] });
+  renderConversation();
+  await screen.findByText(copy.localDestination);
+  await clickStart(copy.start);
+  const first = latestClient();
+  await screen.findByText(copy.live);
+  act(() => { first.options.onError?.(new Error("socket closed")); });
+  expect(first.close).toHaveBeenCalledOnce();
+  expect(screen.getByRole("status")).toHaveTextContent(copy.localDisconnected);
+  expect(screen.queryByRole("spinbutton")).toBeNull();
+  expect(screen.queryByLabelText(copy.receipt)).toBeNull();
+  await clickStart(copy.reconnect);
+  const next = latestClient();
+  expect(next).not.toBe(first);
+  expect(next.start).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    route_id: local.id, provider_id: local.provider, model: local.model,
+    budget_micros: 0, remote_allowed: false, consent: false, consent_receipt: "",
+  }));
+  await screen.findByText(copy.live);
+  fireEvent.click(control(copy.stop));
+});

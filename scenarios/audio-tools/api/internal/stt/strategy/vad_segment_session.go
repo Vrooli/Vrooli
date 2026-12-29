@@ -3,6 +3,7 @@ package strategy
 import (
 	"context"
 	"strings"
+	"time"
 
 	"audio-tools/internal/logx"
 	"audio-tools/internal/stt/chain"
@@ -127,12 +128,13 @@ func (s *vadRunState) maybePreview() {
 		return
 	}
 	req := s.recognitionRequest(window, previewBoundary)
-	ctx, cancel := context.WithCancel(s.ctx)
+	// A stale preview must not keep the sole speculative slot occupied.
+	ctx, cancel := context.WithTimeout(s.ctx, time.Second)
 	result := make(chan *sttchain.Result, 1)
 	s.previewCancel, s.previewResult = cancel, result
 	go func() {
 		response, err := s.v.Provider.Transcribe(ctx, req)
-		if err != nil {
+		if err != nil || ctx.Err() != nil {
 			response = nil
 		}
 		result <- response
@@ -145,14 +147,16 @@ func (s *vadRunState) resetSegmentPreview() {
 	s.previewRepeated = false
 }
 
-// Charge one extra interval after a duplicate on fast preview streams.
-// Count audio arriving during inference toward the wait. Finals never wait.
+// Keep the fast cadence for the opening second and until the first nonempty
+// preview. Then allow more speech between revisions of a dictation. Audio
+// arriving during inference counts toward the interval. Finals never wait.
 func (s *vadRunState) nextPreviewWindow() ([]byte, bool) {
 	if s.v.PreviewIntervalMs <= 0 {
 		return nil, false
 	}
 	required := s.previewIntervalBytes
-	if s.previewRepeated && s.v.PreviewIntervalMs <= 250 {
+	established := s.start.Dictation && s.lastPreview != "" && len(s.buf)-s.segStart >= s.v.SampleRate*2
+	if (established || s.previewRepeated) && s.v.PreviewIntervalMs <= 250 {
 		required *= 2
 	}
 	if s.previewVoicedBytes < required {

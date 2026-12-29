@@ -266,3 +266,34 @@ func TestEmptyNativeDisconnectReleasesCapacityOnlyAfterLastPin(t *testing.T) {
 	require.Equal(t, 128, reloaded.Snapshot().RetainedBytes)
 	require.NoError(t, release())
 }
+
+func TestFailedNativeTurnsReturnSlotsWithoutLosingTerminalEvidence(t *testing.T) {
+	dir := t.TempDir()
+	r := managedNativeRegistry(t, dir, 1600, 2)
+	var first Snapshot
+	for i := range 4 {
+		id := fmt.Sprintf("failed-%d", i)
+		ledger, detach, stop := parkableFixture(t, r, id, 128)
+		ledger.Fail(TerminalReason("pipeline_failed"))
+		require.NoError(t, r.Persist(ledger))
+		if i == 0 {
+			first = ledger.Snapshot()
+		}
+		require.NoError(t, detach())
+		require.Same(t, ledger, r.sessions[id], "the recognizer still owns its pin")
+		require.NoError(t, stop())
+	}
+	restarted := managedNativeRegistry(t, dir, 1600, 2)
+	for _, wrong := range []struct{ token, actor string }{{"invalid", parkedTestRoute.Actor}, {"token:failed-0", "wrong"}} {
+		_, _, _, err := restarted.OpenPinnedStreamContext(t.Context(), "failed-0", wrong.token, wrong.actor)
+		require.ErrorIs(t, err, ErrInvalidResumeToken)
+	}
+	recovered, resumed, release, err := restarted.OpenPinnedStreamContext(t.Context(), "failed-0", "token:failed-0", parkedTestRoute.Actor)
+	require.NoError(t, err)
+	require.True(t, resumed)
+	require.Equal(t, first, recovered.Snapshot())
+	require.NoError(t, release())
+	require.NotContains(t, restarted.sessions, "failed-0")
+	_, _, _ = parkableFixture(t, restarted, "next-left", 128)
+	_, _, _ = parkableFixture(t, restarted, "next-right", 128)
+}

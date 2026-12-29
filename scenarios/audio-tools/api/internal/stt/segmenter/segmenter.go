@@ -17,6 +17,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/catalog"
@@ -48,25 +49,17 @@ type Deps struct {
 	Registry       *catalog.EngineRegistry
 	EngineResolver *catalog.LiveResolver
 
-	// SpeakerIsolation is the per-session audio-domain identity check, built by
-	// the transport from the live SpeakerConfig + resource client (nil when
-	// speaker isolation is disabled/off). The egress gate's audio-domain stage
-	// uses it; it never changes mid-session.
-	SpeakerIsolation egress.SpeakerIsolation
-
-	// SpeakerExtraction is the per-session PRE-recognition target-speaker
-	// extractor, built by the transport from the live SpeakerConfig + resource
-	// client (nil when extraction is disabled/off). The ingress pipeline runs it
-	// to isolate the enrolled speaker's audio before the VAD/recognizer see it —
-	// engine-agnostic, unlike the egress SpeakerIsolation gate. Never changes
-	// mid-session.
-	SpeakerExtraction ingress.TargetExtractor
+	// PrepareSpeaker captures the policy for this session. Only admission
+	// invokes it. Route observation must never start a verification worker.
+	PrepareSpeaker func(context.Context) (egress.SpeakerIsolation, ingress.TargetExtractor)
 }
 
 // Segmenter is the per-session orchestrator. Construct via New, call
 // Run exactly once, then discard.
 type Segmenter struct {
-	deps Deps
+	deps      Deps
+	isolation egress.SpeakerIsolation
+	extractor ingress.TargetExtractor
 }
 
 // New constructs a Segmenter bound to the supplied dependencies.
@@ -214,6 +207,8 @@ func (s *Segmenter) Run(
 	return prepared.Run(ctx, start, chunks, events)
 }
 
+var ErrSegmentSeparationUnavailable = errors.New("segment separation requires a new whisper-local VAD turn with active speaker filtering, enrolled profiles and a ready extraction model")
+
 type PreparedStream struct {
 	Run           func(context.Context, sttchain.StreamStart, <-chan sttchain.AudioChunk, chan<- sttchain.StreamEvent) error
 	LocalEngineID string
@@ -223,8 +218,43 @@ type PreparedStream struct {
 // Prepare resolves once and returns a runnable session. Transports must reject
 // a preparation error before acknowledging PCM. Run retains terminal events
 // for in-process callers.
-func (s *Segmenter) Prepare(ctx context.Context, start sttchain.StreamStart, cfg stt.StreamConfig) (PreparedStream, error) {
+func (s Segmenter) Prepare(ctx context.Context, start sttchain.StreamStart, cfg stt.StreamConfig) (PreparedStream, error) {
+	// The local verifier and decoder have independent startup paths. Join
+	// both before acknowledging PCM. The value receiver keeps the stage
+	// instances on this prepared turn, including during retained replay.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var speaker sync.WaitGroup
+	if load := s.deps.PrepareSpeaker; load != nil {
+		speaker.Go(func() {
+			s.isolation, s.extractor = load(ctx)
+		})
+	}
 	selection, engineID, err := s.selectRoute(ctx, start, cfg, false)
+	if err != nil {
+		cancel()
+	}
+	speaker.Wait()
+	cfg.EngineID = engineID
+	gate := quality.New(cfg, s.deps.Registry, s.isolation).Gate()
+	if err == nil {
+		vad, ok := selection.Strategy.(*strategy.VADSegmenter)
+		protected := !gate.AllowsUnmarkedText()
+		if cfg.SegmentSeparation && (!ok || !protected || start.SkipSpeakerVerification || s.extractor == nil ||
+			cfg.RequestEngineID != "whisper-local" || engineID != cfg.RequestEngineID || selection.Tier != sttchain.TierLocal) {
+			err = ErrSegmentSeparationUnavailable
+		} else if ok && protected {
+			// Unverified previews cannot be published. Keep the selected
+			// strategy immutable and separate just once, after segmentation.
+			local := *vad
+			local.PreviewIntervalMs = 0
+			if cfg.SegmentSeparation {
+				local.Separate = ingress.NewSegmentExtraction(s.extractor)
+				s.extractor = nil
+			}
+			selection.Strategy = &local
+		}
+	}
 	prepared := PreparedStream{}
 	if err == nil && selection.Tier == sttchain.TierLocal && selection.Kind != sttchain.StrategyBuffered {
 		prepared.LocalEngineID = engineID
@@ -238,13 +268,13 @@ func (s *Segmenter) Prepare(ctx context.Context, start sttchain.StreamStart, cfg
 			emitTerminal(events, err)
 			return err
 		}
-		return s.runAdmitted(ctx, start, cfg, selection, engineID, chunks, events)
+		return s.runAdmitted(ctx, start, cfg, selection, gate, chunks, events)
 	}
 	return prepared, err
 }
 
-func (s *Segmenter) runAdmitted(ctx context.Context, start sttchain.StreamStart, cfg stt.StreamConfig, selection stt.Selection, engineID string, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
-	start.EngineID = engineID
+func (s *Segmenter) runAdmitted(ctx context.Context, start sttchain.StreamStart, cfg stt.StreamConfig, selection stt.Selection, gate *egress.Gate, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
+	start.EngineID = cfg.EngineID
 	// Native-streaming strategies retain the strict marker for any provider
 	// adapter that re-enters Chain.Stream. The direct Passthrough strategy
 	// already fails explicitly on provider startup errors.
@@ -267,7 +297,7 @@ func (s *Segmenter) runAdmitted(ctx context.Context, start sttchain.StreamStart,
 	// identity decoder: its extra goroutine/channel boundary delays the first
 	// chunk reaching a native streaming provider. Non-canonical formats and
 	// PCM-consuming VAD/overlap strategies still use the normal normalizer.
-	normalizeInput := shouldNormalizeInput(selection.Kind, start.InputFormat, s, engineID)
+	normalizeInput := shouldNormalizeInput(selection.Kind, start.InputFormat, s, cfg.EngineID)
 	var enhancement *ingress.Pipeline
 	if requiresPCMDecode(selection.Kind) {
 		enhancement = s.buildIngress(cfg)
@@ -320,7 +350,6 @@ func (s *Segmenter) runAdmitted(ctx context.Context, start sttchain.StreamStart,
 	// passes through before the wire. The strategy writes to an internal
 	// channel; the interceptor runs each segment through the gate and
 	// forwards the surviving events. Strategies never see the gate.
-	gate := quality.New(cfg, s.deps.Registry, s.deps.SpeakerIsolation).Gate()
 	inner := make(chan sttchain.StreamEvent)
 	forwardDone := make(chan error, 1)
 	go runEgress(ctx, start.Dictation, gate, timeline, inner, events, captureFailure, coverage, forwardDone)
@@ -333,7 +362,7 @@ func (s *Segmenter) runAdmitted(ctx context.Context, start sttchain.StreamStart,
 
 	if buffered, ok := selection.Strategy.(*strategy.BufferedFallback); ok && !start.SkipSpeakerVerification && audioformat.CodecFromString(start.InputFormat).IsCanonicalPCM() {
 		local := *buffered
-		local.Extractor = s.deps.SpeakerExtraction
+		local.Extractor = s.extractor
 		selection.Strategy = &local
 	}
 	err := selection.Strategy.Run(ctx, start, pcmChunks, inner, cursor)
@@ -397,8 +426,8 @@ func (s *Segmenter) buildIngress(cfg stt.StreamConfig) *ingress.Pipeline {
 		}
 	}
 
-	if s.deps.SpeakerExtraction != nil {
-		enhancers = append(enhancers, ingress.ExtractionEnhancer{Extractor: s.deps.SpeakerExtraction})
+	if s.extractor != nil {
+		enhancers = append(enhancers, ingress.ExtractionEnhancer{Extractor: s.extractor})
 	}
 
 	if len(enhancers) == 0 {
@@ -461,7 +490,7 @@ func runEgress(ctx context.Context, dictation bool, gate *egress.Gate, timeline 
 	var segments int
 	gatedAny := false
 	sawDone := false
-	requiresVerifiedText := !gate.AllowsTextWithoutAudio()
+	requiresSegmentPolicy := !gate.AllowsUnmarkedText()
 	for ev := range in {
 		switch ev.Kind {
 		case sttchain.StreamEventAcknowledgement:
@@ -503,16 +532,18 @@ func runEgress(ctx context.Context, dictation bool, gate *egress.Gate, timeline 
 				emit(sttchain.StreamEvent{
 					Kind: sttchain.StreamEventSpeakerRejection,
 					SpeakerRejection: &sttchain.SpeakerRejectionEvent{
-						Reason:       dec.Reason,
-						FallbackUsed: dec.FallbackUsed,
-						Score:        dec.Score,
-						Threshold:    dec.Threshold,
+						Reason:             dec.Reason,
+						SpeakerPolicyCause: dec.SpeakerPolicyCause,
+						FallbackUsed:       dec.FallbackUsed,
+						Score:              dec.Score,
+						Threshold:          dec.Threshold,
 					},
 				})
 			default: // Emit
 				// Strip gate-only fields so they never reach the wire.
 				seg.Text = dec.Text
 				seg.SpeakerPolicy = dec.SpeakerPolicy
+				seg.SpeakerPolicyCause = dec.SpeakerPolicyCause
 				seg.Confidence = nil
 				seg.Audio = nil
 				finalParts = append(finalParts, seg.Text)
@@ -521,7 +552,7 @@ func runEgress(ctx context.Context, dictation bool, gate *egress.Gate, timeline 
 		case sttchain.StreamEventPartial:
 			// The preview event carries no source range to verify. The
 			// completed segment still goes through the exact audio gate.
-			if !requiresVerifiedText {
+			if !requiresSegmentPolicy {
 				if ev.Partial != nil {
 					ev.Partial.Text = voice.NormalizeTranscriptText(ev.Partial.Text)
 				}
@@ -537,7 +568,7 @@ func runEgress(ctx context.Context, dictation bool, gate *egress.Gate, timeline 
 				if segments == 1 && len(finalParts) == 0 && captureErr == nil {
 					ev.Done.ReviewText = review
 				}
-				if gatedAny || requiresVerifiedText {
+				if gatedAny || requiresSegmentPolicy {
 					ev.Done.FinalText = normalizer.JoinSegments(finalParts...)
 				} else {
 					ev.Done.FinalText = voice.NormalizeTranscriptText(ev.Done.FinalText)

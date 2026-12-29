@@ -44,11 +44,9 @@ type CloneRequest struct {
 
 // CloneResult is one generated clone clip.
 type CloneResult struct {
-	WAV        []byte
-	SampleRate int
-	DurationMs float64
-	GenMs      float64
-	LoadMs     float64
+	WAV    []byte
+	GenMs  float64
+	LoadMs float64
 }
 
 // CloneEngine synthesizes speech in a consented voice profile.
@@ -412,13 +410,6 @@ func (e *QwenEngine) synthesizeOnceLocked(ctx context.Context, req CloneRequest)
 		if err != nil {
 			return CloneResult{}, fmt.Errorf("%w: output missing", ErrEngineFailed)
 		}
-		info, err := WAVInfo(wav)
-		if err != nil {
-			return CloneResult{}, fmt.Errorf("%w: generated audio invalid: %v", ErrEngineFailed, err)
-		}
-		return CloneResult{
-			WAV: wav, SampleRate: info.SampleRate, DurationMs: info.DurationMs,
-			GenMs: r.resp.GenMs, LoadMs: r.resp.LoadMs,
-		}, nil
+		return CloneResult{WAV: wav, GenMs: r.resp.GenMs, LoadMs: r.resp.LoadMs}, nil
 	}
 }

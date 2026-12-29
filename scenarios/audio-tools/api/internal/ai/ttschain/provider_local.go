@@ -287,7 +287,7 @@ func (p *LocalProvider) usesFallbackPreset(ctx context.Context, req Request) boo
 
 func (p *LocalProvider) synthesize(ctx context.Context, req Request) (tts.SynthesizeResult, string, error) {
 	voice := req.Voice
-	if voice == "" && p.adapterID == tts.AdapterLocalKale {
+	if voice == "" {
 		cfg, err := p.svc.GetConfig(ctx)
 		if err != nil {
 			return tts.SynthesizeResult{}, "", err

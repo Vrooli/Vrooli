@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/logx"
+	"audio-tools/internal/routejobs"
 	"audio-tools/internal/stt/chain"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 	"audio-tools/testsupport/testutil/mocks"
@@ -59,7 +60,10 @@ func TestLogPostDoneStreamError_LogsRealError(t *testing.T) {
 
 func TestPostDoneErrorDoesNotLogProviderPayload(t *testing.T) {
 	fake := mocks.NewFakeLogger()
-	logPostDoneStreamError(fake, "en", errors.New("provider failed for initial_prompt=private-speech"))
+	logPostDoneStreamError(fake, "en", errors.Join(routejobs.ErrCapacityRefused, errors.New("initial_prompt=private-speech")))
+	require.True(t, anyEntryContains(fake.Entries(), "error_class=inference_capacity"))
+	logPostDoneStreamError(fake, "en", sttchain.ErrUncommittedAudio)
+	require.True(t, anyEntryContains(fake.Entries(), "error_class=uncommitted_audio"))
 	require.False(t, anyEntryContains(fake.Entries(), "private-speech"))
 }
 

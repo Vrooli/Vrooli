@@ -113,6 +113,10 @@ func (e *CLIEnsurer) EnsureRunning(ctx context.Context, resource string) error {
 		return fmt.Errorf("cannot start %q: vrooli binary not found on PATH", resource)
 	}
 
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
 	e.mu.Lock()
 	// Cooldown: within the window after the last attempt, return its cached result
 	// rather than re-shelling. A recent SUCCESS means the resource is (being)
@@ -121,40 +125,40 @@ func (e *CLIEnsurer) EnsureRunning(ctx context.Context, resource string) error {
 		e.mu.Unlock()
 		return out.err
 	}
-	// Single-flight: join an in-flight start for the same resource.
-	if call, ok := e.inflight[resource]; ok {
-		e.mu.Unlock()
-		select {
-		case <-call.done:
-			return call.err
-		case <-ctx.Done():
-			return ctx.Err()
-		}
+	// The first stream has the same wait budget as every other stream.
+	// Its admission deadline must not kill a shared cold start or put a
+	// canceled caller's error into the resource cooldown.
+	call := e.inflight[resource]
+	if call == nil {
+		call = &ensureCall{done: make(chan struct{})}
+		e.inflight[resource] = call
+		go e.start(resource, call)
 	}
-	call := &ensureCall{done: make(chan struct{})}
-	e.inflight[resource] = call
 	e.mu.Unlock()
 
-	err := e.runStart(ctx, resource)
+	select {
+	case <-call.done:
+		return call.err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
 
+// A start is owned by the resource, with its own finite deadline. No
+// request audio, credentials or cancellation state enters the worker.
+func (e *CLIEnsurer) start(resource string, call *ensureCall) {
+	ctx, cancel := context.WithTimeout(context.Background(), e.timeout)
+	defer cancel()
+	_, err := e.controlPlane.Run(ctx, "resource", "start", resource, "--no-reclaim")
+	if err != nil {
+		err = fmt.Errorf("vrooli resource start %s: %w", resource, err)
+	}
 	e.mu.Lock()
+	defer e.mu.Unlock()
 	call.err = err
 	delete(e.inflight, resource)
 	e.last[resource] = ensureOutcome{at: e.now(), err: err}
 	close(call.done)
-	e.mu.Unlock()
-	return err
-}
-
-// runStart shells `vrooli resource start <resource>` under a bounded timeout that
-// is the smaller of the caller's deadline and e.timeout.
-func (e *CLIEnsurer) runStart(ctx context.Context, resource string) error {
-	cctx, cancel := context.WithTimeout(ctx, e.timeout)
-	defer cancel()
-	if _, err := e.controlPlane.Run(cctx, "resource", "start", resource, "--no-reclaim"); err != nil {
-		return fmt.Errorf("vrooli resource start %s: %w", resource, err)
-	}
-	return nil
 }
 
 func (e *CLIEnsurer) since(at time.Time) time.Duration {

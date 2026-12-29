@@ -173,13 +173,14 @@ export function usePersistentText(key: string, normalize?: (raw: string | null) 
 }
 
 export type BatchKind = "video" | "audio" | "documents" | "other";
+export const BATCH_LIMIT = 12;
 
 export interface BatchItem {
   id: string;
   name: string;
   kind: BatchKind;
   size: number;
-  status: "sorting" | "ready" | "unsupported";
+  status: "sorting" | "ready" | "temporary" | "unsupported";
 }
 
 const VIDEO_EXT = /\.(mp4|mov|webm|mkv|avi|m4v)$/i;
@@ -221,10 +222,15 @@ export function loadBatchHistory(): BatchItem[] {
     const raw = window.localStorage.getItem(BATCH_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((item): item is BatchItem =>
-        Boolean(item && typeof item === "object" && typeof (item as { name?: unknown }).name === "string"))
-      .slice(0, 12);
+    return parsed.filter((value: unknown): value is BatchItem => {
+      if (!value || typeof value !== "object") return false;
+      const item = value as Partial<BatchItem>;
+      return typeof item.id === "string" && /^[a-z0-9]+-[a-z0-9]+$/.test(item.id) &&
+        item.id !== "dictate-last" && item.id !== "transcribe-last" &&
+        typeof item.name === "string" && typeof item.size === "number" && Number.isFinite(item.size) && item.size >= 0 &&
+        typeof item.kind === "string" && ["audio", "video", "documents", "other"].includes(item.kind) &&
+        (item.status === "ready" || item.status === "unsupported");
+    }).slice(0, BATCH_LIMIT);
   } catch {
     return [];
   }
@@ -232,7 +238,8 @@ export function loadBatchHistory(): BatchItem[] {
 
 export function saveBatchHistory(items: BatchItem[]): void {
   try {
-    window.localStorage.setItem(BATCH_KEY, JSON.stringify(items.slice(0, 12)));
+    const durable = items.filter(item => item.status === "ready" || item.status === "unsupported");
+    window.localStorage.setItem(BATCH_KEY, JSON.stringify(durable.slice(0, BATCH_LIMIT)));
   } catch {
     /* ignore */
   }

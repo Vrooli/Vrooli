@@ -43,46 +43,37 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 func (h *handler) fail(w http.ResponseWriter, err error) {
-	status := http.StatusInternalServerError
-	code := "internal_error"
-	switch {
-	case errors.Is(err, cloneconsent.ErrConsentMissing):
-		status, code = http.StatusForbidden, "consent_required"
-	case errors.Is(err, cloneconsent.ErrConsentDigestMismatch):
-		status, code = http.StatusForbidden, "consent_source_mismatch"
-	case errors.Is(err, cloneconsent.ErrConsentExpired):
-		status, code = http.StatusForbidden, "consent_expired"
-	case errors.Is(err, cloneconsent.ErrConsentRevoked):
-		status, code = http.StatusForbidden, "consent_revoked"
-	case errors.Is(err, cloneconsent.ErrConsentNotYetValid):
-		status, code = http.StatusForbidden, "consent_not_yet_valid"
-	case errors.Is(err, cloneconsent.ErrConsentInvalid):
-		status, code = http.StatusForbidden, "consent_invalid"
-	case errors.Is(err, cloneconsent.ErrAuthorityUnavailable):
-		status, code = http.StatusServiceUnavailable, "consent_authority_unavailable"
-	case errors.Is(err, voicepcm.ErrSampleTooShort), errors.Is(err, voicepcm.ErrSampleTooLong),
-		errors.Is(err, voicepcm.ErrSampleInsufficientVoice):
-		status, code = http.StatusUnprocessableEntity, "small_sample_guard"
-	case errors.Is(err, voicepcm.ErrAudioInvalid), errors.Is(err, voicepcm.ErrTextInvalid):
-		status, code = http.StatusBadRequest, "invalid_request"
-	case errors.Is(err, intclone.ErrExtractorBusy):
-		status, code = http.StatusServiceUnavailable, "extractor_busy"
-	case errors.Is(err, intclone.ErrEngineUnavailable):
-		status, code = http.StatusServiceUnavailable, "engine_unavailable"
-	case errors.Is(err, intclone.ErrEngineFailed):
-		status, code = http.StatusBadGateway, "engine_failed"
-	case errors.Is(err, context.DeadlineExceeded):
-		status, code = http.StatusGatewayTimeout, "timeout"
-	case errors.Is(err, context.Canceled):
-		status, code = http.StatusRequestTimeout, "canceled"
+	// Wrapped engine and consent errors may contain the source transcript,
+	// submitted identifiers or worker diagnostics. Only return public causes.
+	for _, failure := range [...]struct {
+		cause  error
+		status int
+		code   string
+	}{
+		{cloneconsent.ErrConsentMissing, http.StatusForbidden, "consent_required"},
+		{cloneconsent.ErrConsentDigestMismatch, http.StatusForbidden, "consent_source_mismatch"},
+		{cloneconsent.ErrConsentExpired, http.StatusForbidden, "consent_expired"},
+		{cloneconsent.ErrConsentRevoked, http.StatusForbidden, "consent_revoked"},
+		{cloneconsent.ErrConsentNotYetValid, http.StatusForbidden, "consent_not_yet_valid"},
+		{cloneconsent.ErrConsentInvalid, http.StatusForbidden, "consent_invalid"},
+		{cloneconsent.ErrAuthorityUnavailable, http.StatusServiceUnavailable, "consent_authority_unavailable"},
+		{voicepcm.ErrSampleTooShort, http.StatusUnprocessableEntity, "small_sample_guard"},
+		{voicepcm.ErrSampleTooLong, http.StatusUnprocessableEntity, "small_sample_guard"},
+		{voicepcm.ErrSampleInsufficientVoice, http.StatusUnprocessableEntity, "small_sample_guard"},
+		{voicepcm.ErrAudioInvalid, http.StatusBadRequest, "invalid_request"},
+		{voicepcm.ErrTextInvalid, http.StatusBadRequest, "invalid_request"},
+		{intclone.ErrExtractorBusy, http.StatusServiceUnavailable, "extractor_busy"},
+		{intclone.ErrEngineUnavailable, http.StatusServiceUnavailable, "engine_unavailable"},
+		{intclone.ErrEngineFailed, http.StatusBadGateway, "engine_failed"},
+		{context.DeadlineExceeded, http.StatusGatewayTimeout, "timeout"},
+		{context.Canceled, http.StatusRequestTimeout, "canceled"},
+	} {
+		if errors.Is(err, failure.cause) {
+			writeJSON(w, failure.status, errorBody{Error: failure.code, Message: failure.cause.Error()})
+			return
+		}
 	}
-	// Refusals never echo audio or consent payloads; the message names only
-	// the safe failure class and guard reason.
-	msg := err.Error()
-	if len(msg) > 300 {
-		msg = msg[:300]
-	}
-	writeJSON(w, status, errorBody{Error: code, Message: msg})
+	writeJSON(w, http.StatusInternalServerError, errorBody{Error: "internal_error", Message: "voice processing failed"})
 }
 
 // readMultipart streams bounded named parts into memory. It rejects unknown
@@ -100,13 +91,13 @@ func readMultipart(w http.ResponseWriter, r *http.Request, limits map[string]int
 			break
 		}
 		if err != nil {
-			return nil, fmt.Errorf("read multipart: %w", err)
+			return nil, errors.New("invalid multipart body")
 		}
 		name := part.FormName()
 		limit, ok := limits[name]
 		if !ok {
 			_ = part.Close()
-			return nil, fmt.Errorf("unexpected form field %q", name)
+			return nil, errors.New("unexpected form field")
 		}
 		if _, dup := out[name]; dup {
 			_ = part.Close()
@@ -145,19 +136,32 @@ func (h *handler) synthesize(w http.ResponseWriter, r *http.Request) {
 		"text":          maxTextBytes,
 		"language":      128,
 		"x_vector_only": 16,
+		"qualify":       16,
 	})
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, errorBody{Error: "invalid_request", Message: err.Error()})
 		return
 	}
+	var qualify bool
+	if raw, present := parts["qualify"]; present {
+		qualify, err = strconv.ParseBool(strings.TrimSpace(string(raw)))
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, errorBody{Error: "invalid_request", Message: "qualify requires a boolean"})
+			return
+		}
+	}
 	xVector := strings.EqualFold(strings.TrimSpace(string(parts["x_vector_only"])), "true") || string(parts["x_vector_only"]) == "1"
 	out, err := h.service.Synthesize(r.Context(), intclone.SynthesizeInput{
 		SourceWAV: parts["source"], ConsentJSON: parts["consent"],
 		Text: string(parts["text"]), Language: strings.TrimSpace(string(parts["language"])),
-		XVectorOnly: xVector,
+		XVectorOnly: xVector, Qualify: qualify,
 	})
 	if err != nil {
 		h.fail(w, err)
+		return
+	}
+	if qualify {
+		writeJSON(w, http.StatusOK, out.Qualification)
 		return
 	}
 	hdr := w.Header()

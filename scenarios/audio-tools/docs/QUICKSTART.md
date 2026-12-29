@@ -68,6 +68,14 @@ suggestion changes only `open ai`. After approval, review `git hub` separately.
 **Undo formatting** restores the draft from before the sequence. Overlapping
 terms and repeated corrections are left for manual review.
 
+For a technical spelling, open **Dictionary** and **Add a pronunciation**.
+Enter `C plus plus` under **As heard** and `C++` under **Preferred spelling**.
+Choose **Add to list**. Repeat for `node jay ess` and `Node.js`, then choose
+**Save in this browser**. Type `Do not replace C plus plus with node jay ess.`
+Review the two changes in order. These pairs match the exact capitalization
+you entered and stay out of recognition prompts. They also work for names
+such as `.NET`, `F#`, `OAuth2` and `GPT-4`.
+
 Mixed-case terms also work as one word, such as `github`. A conflicting entry
 such as `Git Hub` prevents a suggestion for the spaced form. A bare acronym
 such as `REST` won't trigger a replacement in “They should rest.” Dictionary

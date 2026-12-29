@@ -11,13 +11,14 @@
 // Use `--require-journal-cleanup` to verify that the captured turn was
 // persisted and that its IndexedDB key is removed after successful delivery.
 
-import { exercisePan, scorePan } from './browser-pan-delivery.mjs';
+import { exercisePan, previousCaptureSession, scorePan } from './browser-pan-delivery.mjs';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { capturePacing, observeBrowserTranscript, waitForBrowserCapture } from './browser-capture-progress.mjs';
 
@@ -80,6 +81,14 @@ const expectedTextFile = get('expected-text-file', '');
 if (typeof expectedTextFile !== 'string') throw new Error('--expected-text-file requires a path');
 const expectedText = expectedTextFile ? await readFile(expectedTextFile, 'utf8') : get('expected-text', '');
 if (typeof expectedText !== 'string') throw new Error('--expected-text requires a value');
+const originalFile = get('original-text-file');
+if (pan && delivery === 'edit' ? typeof originalFile !== 'string' || !originalFile : originalFile !== undefined) {
+  throw new Error('Supply --original-text-file only for Pan edit delivery. Both references are required.');
+}
+const original = originalFile && await readFile(originalFile, 'utf8');
+if (originalFile && (!original.trim() || original === expectedText)) {
+  throw new Error('The original and edited references must contain different text');
+}
 const transcriptWords = (text) => text.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(' ') ?? '';
 const expectedWords = transcriptWords(expectedText);
 const referencePrefix = expectedWords.split(' ').filter(Boolean).slice(0, 2);
@@ -92,9 +101,15 @@ const clickRecord = (sessionId) => evaluate(`document.querySelector(${JSON.strin
 const baseUrl = get('url', process.env.AUDIO_TOOLS_UI_URL ?? (pan ? 'http://127.0.0.1:23345/' : 'http://127.0.0.1:23345/dictation-studio'));
 const fixture = path.resolve(get('fixture', fileURLToPath(new URL('../bas/fixtures/dictation-reference.wav', import.meta.url))));
 const expectedProvider = get('provider', pan ? 'whisper-stt' : 'sherpa-stt');
+const expectedCause = get('expect-speaker-cause');
+const speakerCauses = ['insufficient_speech', 'speaker_mismatch', 'verification_unavailable', 'separation_unavailable'];
+if (expectedCause !== undefined && (!pan || !['review', 'rejected'].includes(delivery)
+    || !speakerCauses.includes(expectedCause) || (delivery === 'rejected' && expectedCause === 'separation_unavailable'))) {
+  throw Error('Invalid --expect-speaker-cause for this Pan delivery mode');
+}
 if (pan) {
-  if (!['direct','review','rejected','empty'].includes(delivery) || (['rejected','empty'].includes(delivery) ? expectedText : !expectedText.trim())) {
-    throw Error('Pan requires --delivery direct or review with exact expected text, or rejected or empty without text');
+  if (!['direct','review','edit','rejected','empty'].includes(delivery) || (['rejected','empty'].includes(delivery) ? expectedText : !expectedText.trim())) {
+    throw Error('Pan requires --delivery direct, review or edit with exact expected text, or rejected or empty without text');
   }
   if (!captureAtLeastMs || interruptAfterPartial || offlineDurationMs || requireJournalCleanup) {
     throw Error('Pan requires --capture-at-least-ms and a delivery-only run');
@@ -107,6 +122,11 @@ const output = path.resolve(get('output', path.join(scenarioRoot, 'coverage', `b
 const fixtureBytes = await readFile(fixture);
 const fixtureSha256 = createHash('sha256').update(fixtureBytes).digest('hex');
 const profile = await mkdtemp(path.join(os.tmpdir(), 'audio-tools-paced-chrome-'));
+// Linux limits Unix socket paths to 107 bytes. Keep the profile in the
+// requested workspace even if Chrome needs a shorter directory for its socket.
+const socketPath = path.join(os.tmpdir(), '.org.chromium.Chromium.XXXXXX', 'SingletonSocket');
+const chromeEnv = process.platform === 'linux' && Buffer.byteLength(socketPath) > 107
+  ? { ...process.env, TMPDIR: '/tmp' } : process.env;
 let browser;
 let socket;
 let nextId = 0;
@@ -181,8 +201,9 @@ async function journalRows(sessionId, turn, waitForRemoval = false) {
 async function waitForChrome() {
   const deadline = Date.now() + 15000;
   while (Date.now() < deadline) {
-    if (browser?.exitCode !== null && browser?.exitCode !== undefined) {
-      throw new Error(`isolated Chrome exited with code ${browser.exitCode}${chromeStderr ? `: ${chromeStderr.trim()}` : ''}`);
+    if (browser.exitCode !== null || browser.signalCode !== null) {
+      const reason = browser.signalCode ?? `code ${browser.exitCode}`;
+      throw new Error(`isolated Chrome exited with ${reason}${chromeStderr ? `: ${chromeStderr.trim()}` : ''}`);
     }
     try {
       const [portLine] = (await readFile(path.join(profile, 'DevToolsActivePort'), 'utf8')).split('\n');
@@ -209,15 +230,29 @@ async function waitForCapture(sessionId, turnId, targetMs) {
 async function runTurn(sessionId, index) {
   if (pan) {
     const startedAt = new Date().toISOString();
-    const config = {mode: delivery, expected: expectedText, captureMs: captureAtLeastMs};
-    const row = await evaluate(`(${exercisePan.toString()})(${JSON.stringify(config)})`, sessionId, captureAtLeastMs + 85000);
-    return {attempt: index, startedAt, finishedAt: new Date().toISOString(), ...row, ...scorePan(row, delivery, expectedProvider)};
+    const config = {mode: delivery, expected: expectedText, original, captureMs: captureAtLeastMs, speakerCauses, expectedCause};
+    try {
+      const row = await evaluate(`(${exercisePan.toString()})(${JSON.stringify(config)}, ${previousCaptureSession.toString()})`, sessionId, captureAtLeastMs + 85000);
+      return {attempt: index, startedAt, finishedAt: new Date().toISOString(), ...row, ...scorePan(row, delivery, expectedProvider, expectedCause)};
+    } catch (error) {
+      // Retain lifecycle evidence even when the page timed out before a turn.
+      // Never include a transcript, DOM text, device name or user identifier.
+      error.captureFailure = await evaluate(`(() => {
+        const record = document.querySelector('[data-testid="dictate-record"]');
+        const d = globalThis.__VROOLI_AUDIO_STREAM_DIAGNOSTIC__?.latest;
+        return {enabled: Boolean(record && !record.disabled), pressed: record?.getAttribute('aria-pressed'),
+          state: d?.state, errorCodes: d?.errorCodes, statusCodes: d?.statusCodes,
+          capturedSamples: d?.capturedSamples, processedEndSample: d?.processedEndSample,
+          alert: Boolean(document.querySelector('[role=alert]')), focused: document.hasFocus()};
+      })()`, sessionId).catch(() => ({pageUnavailable: true}));
+      throw error;
+    }
   }
   const isOfflineAttempt = injectOfflineOnAttempt(index);
   const turnOfflineDurationMs = isOfflineAttempt ? offlineDurationMs : 0;
   const startedAt = new Date().toISOString();
   const started = await evaluate('performance.now()', sessionId);
-  const previousSession = await evaluate('globalThis.__VROOLI_AUDIO_STREAM_DIAGNOSTIC__?.latest?.sessionId ?? null', sessionId);
+  const previousSession = await evaluate(`(${previousCaptureSession.toString()})(globalThis.__VROOLI_AUDIO_STREAM_DIAGNOSTIC__?.latest)`, sessionId);
   const priorText = consumer === 'web-console' ? await readFinal(sessionId) : '';
   if (measureLexicalProgress) {
     await evaluate(`(() => {
@@ -447,7 +482,8 @@ try {
     '--disable-background-networking', '--use-fake-device-for-media-stream',
     '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${fixture}${pan ? "%noloop" : ""}`,
     `--user-data-dir=${profile}`, '--remote-debugging-port=0', 'about:blank',
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  ], { stdio: ['ignore', 'ignore', 'pipe'], env: chromeEnv });
+  await once(browser, 'spawn');
   browser.stderr.setEncoding('utf8');
   browser.stderr.on('data', (chunk) => {
     chromeStderr = `${chromeStderr}${chunk}`.slice(-4000);
@@ -542,7 +578,8 @@ try {
     qualification: 'diagnostic_only',
     cohort: {
       consumer: surface.name,
-      ...(pan ? {delivery, expectedTextSha256: createHash('sha256').update(expectedText).digest('hex')} : {}),
+      ...(pan ? {delivery, expectedSpeakerCause: expectedCause, expectedTextSha256: createHash('sha256').update(expectedText).digest('hex')} : {}),
+      ...(original ? {originalTextSha256: createHash('sha256').update(original).digest('hex')} : {}),
       profile: 'synthetic browser fake microphone',
       browser: version.Browser,
       host: `${os.platform()}-${os.arch()}`,
@@ -623,13 +660,11 @@ try {
   if (successes.length !== attempts || pageErrors.length) process.exitCode = 1;
 } finally {
   socket?.close();
-  if (browser && browser.exitCode === null) {
+  if (browser?.pid && browser.exitCode === null && browser.signalCode === null) {
+    const exited = once(browser, 'exit');
     browser.kill('SIGTERM');
-    await Promise.race([new Promise((resolve) => browser.once('exit', resolve)), delay(3000)]);
-    if (browser.exitCode === null) {
-      browser.kill('SIGKILL');
-      await new Promise((resolve) => browser.once('exit', resolve));
-    }
+    const force = setTimeout(() => browser.kill('SIGKILL'), 3000);
+    try { await exited; } finally { clearTimeout(force); }
   }
   await rm(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 }

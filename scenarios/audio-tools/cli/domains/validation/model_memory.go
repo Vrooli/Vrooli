@@ -1,7 +1,6 @@
 package validation
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -11,9 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
 	experimentv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/experiment"
-	experimentconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/experiment/experiment_v1connect"
 	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/models"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -203,13 +200,12 @@ func readMemoryOutputMarker(output, marker string) (string, error) {
 }
 
 func recordHostMemoryEvidence(
-	ctx context.Context,
-	client experimentconnect.ExperimentServiceClient,
+	out *qualificationOutput,
 	models map[string]*modelsv1.ModelRecord,
 	d1CPU, d2 map[string]any,
 	observedAt time.Time,
 ) (map[string]any, error) {
-	if client == nil {
+	if out == nil {
 		return nil, fmt.Errorf("qualification evidence client is unavailable")
 	}
 	profiles := []struct {
@@ -236,17 +232,17 @@ func recordHostMemoryEvidence(
 		if err != nil {
 			return nil, fmt.Errorf("%s memory receipt: %w", profile.name, err)
 		}
-		resp, err := client.RecordQualificationEvidence(ctx, connect.NewRequest(&experimentv1.RecordQualificationEvidenceRequest{Evidence: evidence}))
+		stored, err := out.record(evidence)
 		if err != nil {
 			return nil, fmt.Errorf("persist %s memory receipt: %w", profile.name, err)
 		}
-		if resp == nil || resp.Msg == nil || resp.Msg.GetEvidence() == nil {
-			return nil, fmt.Errorf("persist %s memory receipt returned no stored evidence", profile.name)
+		state := "recorded"
+		if out.path != "" {
+			state = "archived"
 		}
-		stored := resp.Msg.GetEvidence()
 		machineSHA256 := sha256.Sum256([]byte(stored.GetMachineJson()))
 		recorded[profile.modelID] = map[string]any{
-			"state": "recorded", "receipt_id": stored.GetId(), "passed": stored.GetPassed(),
+			"state": state, "receipt_id": stored.GetId(), "passed": stored.GetPassed(),
 			"promotion_review": "required", "machine_sha256": hex.EncodeToString(machineSHA256[:]),
 			"artifact_ref": stored.GetArtifactRef(), "observed_at": stored.GetObservedAt().AsTime().UTC().Format(time.RFC3339Nano),
 			"peak_memory_bytes": observation.PeakMemoryBytes, "memory_budget_bytes": observation.MemoryBudgetBytes,

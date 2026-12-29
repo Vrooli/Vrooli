@@ -269,7 +269,7 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 		resp.Header().Set("x-audio-tools-fallback",
 			fmt.Sprintf("from=%s;to=%s;reason=%s", ev.From.String(), ev.To.String(), ev.Reason))
 	})
-	res, err := h.deps.Chain.Execute(ctx, chainReq)
+	res, err := h.executeEvidenceRoute(ctx, &chainReq, &evidenceDecision)
 	row := store.UsageRow{
 		OperationID:  opID,
 		EmittedAt:    h.deps.Clock.Now().UTC(),
@@ -303,6 +303,12 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 		resp.Header().Set("X-Audio-Composition-SHA256", res.CompositionSHA256)
 	}
 	resp.Msg = h.responseFromResult(ctx, res, chainReq.Audio, cfg, speakerBatch == nil)
+	if req.Msg.GetDenoiseEnabled() {
+		if resp.Msg.PolicyDetails == nil {
+			resp.Msg.PolicyDetails = map[string]string{}
+		}
+		resp.Msg.PolicyDetails["ingress_denoise"] = "true"
+	}
 	if speakerBatch != nil {
 		h.addBatchSpeakerPolicy(resp.Msg, speakerBatch)
 	}
@@ -375,6 +381,9 @@ func (h *connectHandler) addBatchSpeakerPolicy(resp *sttv1.TranscribeResponse, o
 		resp.PolicyDetails = map[string]string{}
 	}
 	resp.PolicyDetails["speaker_policy"] = outcome.Policy()
+	if cause := outcome.PolicyCause().Code(); cause != "" {
+		resp.PolicyDetails["speaker_policy_cause"] = cause
+	}
 	resp.PolicyDetails["speaker_verification_applied"] = fmt.Sprintf("%t", outcome.Applied)
 	resp.PolicyDetails["speaker_extraction_applied"] = fmt.Sprintf("%t", outcome.Extracted)
 	if outcome.ExtractionEnabled {
@@ -456,6 +465,17 @@ func (h *connectHandler) responseFromResult(ctx context.Context, res *sttchain.R
 		resp.PolicyDetails[managedWhisperGenerationKey] = identity.Generation
 		resp.PolicyDetails[managedWhisperModelDigestKey] = identity.SelectedModelSHA256
 		resp.PolicyDetails[managedWhisperRuntimeDigestKey] = identity.RuntimeSHA256
+		if identity.Sequence > 0 {
+			resp.PolicyDetails["managed_whisper_sequence"] = fmt.Sprint(identity.Sequence)
+		}
+		if res.Tier == sttchain.TierLocal {
+			class, mode := h.deps.EngineResolver.WhisperPlacement(res.ProviderID, *identity)
+			resp.PolicyDetails["evidence_platform"] = evidenceHostPlatform()
+			resp.PolicyDetails["evidence_condition"] = class
+			if mode != "" {
+				resp.PolicyDetails["managed_whisper_mode"] = mode
+			}
+		}
 	}
 	return resp
 }
@@ -524,7 +544,7 @@ func mapChainError(err error) error {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	case errors.Is(err, sttchain.ErrUnaryModelUnavailable), errors.Is(err, sttchain.ErrLocalModelDisabled):
 		return connect.NewError(connect.CodeUnavailable, err)
-	case errors.Is(err, activityedge.ErrWhisperInferenceIdentity):
+	case errors.Is(err, activityedge.ErrWhisperInferenceIdentity), errors.Is(err, activityedge.ErrWhisperRetryLater):
 		return connect.NewError(connect.CodeUnavailable, err)
 	case errors.Is(err, sttchain.ErrAllProvidersFailed):
 		return connect.NewError(connect.CodeUnavailable, err)

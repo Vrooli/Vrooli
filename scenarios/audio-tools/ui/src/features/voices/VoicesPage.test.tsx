@@ -84,13 +84,18 @@ describe("VoicesPage", () => {
     });
   });
 
-  it("renders error state when getVoiceOverrides fails", async () => {
-    vi.mocked(getVoiceOverrides).mockResolvedValue({
+  it("retries a failed override request and restores the voice matrix", async () => {
+    vi.mocked(getVoiceOverrides).mockResolvedValueOnce({
       ok: false,
       error: makeApiError("internal", "voices-failed", 500),
     });
     renderWithProviders(<VoicesPage />);
     await waitFor(() => expect(screen.getByText(/voices-failed/)).toBeInTheDocument());
+    await userEvent.setup().click(screen.getByRole("button", { name: strings.common.retry }));
+    const row = await voiceRow();
+    await within(row).findByText(/af_heart/);
+    expect(getVoiceOverrides).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/voices-failed/)).toBeNull();
   });
 
   it("calls getStatus exactly once on mount", async () => {
@@ -211,6 +216,31 @@ describe("VoicesPage", () => {
       expect.objectContaining({ title: strings.voices.saveError }),
     );
   });
+
+  it.each([new Error("connection lost"), "service offline"])(
+    "preserves the draft across transport failure and retries it once (case %#)", async failure => {
+      vi.mocked(setVoiceOverride).mockRejectedValueOnce(failure).mockResolvedValueOnce({
+        ok: true, data: [{ canonicalVoice: CANONICAL, tierProvider: ADAPTER, adapterVoice: "af_bella" }],
+      });
+      const user = userEvent.setup();
+      renderWithProviders(<VoicesPage />);
+      const row = await voiceRow();
+      const input = await openEditor(user, row);
+      await user.clear(input);
+      await user.type(input, "af_bella");
+      const save = within(row).getByRole("button", { name: strings.voices.saveAria });
+      await user.click(save);
+      await within(row).findByRole("alert");
+      expect(input).toHaveValue("af_bella");
+      expect(pushToastMock).toHaveBeenCalledWith({
+        title: strings.voices.saveError, message: failure instanceof Error ? failure.message : failure,
+      });
+      await user.click(save);
+      await within(row).findByText(/af_bella/);
+      expect(setVoiceOverride).toHaveBeenCalledTimes(2);
+      expect(within(row).queryByRole("alert")).toBeNull();
+    },
+  );
 
   it("keeps only one cell editable at a time", async () => {
     renderWithProviders(<VoicesPage />);

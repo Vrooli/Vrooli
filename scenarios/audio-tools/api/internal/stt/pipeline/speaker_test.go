@@ -71,8 +71,8 @@ func TestEvaluateSpeakerBatchPreservesOrderedDecision(t *testing.T) {
 			"results": []*SpeakerVerifyResult{
 				nil,
 				nil,
-				{ProfileID: "first-match", Score: .6, Threshold: .5, Sufficient: true, Matched: true, VoicedSeconds: 2},
-				{ProfileID: "higher-score", Score: .9, Threshold: .5, Sufficient: true, Matched: true, VoicedSeconds: 2},
+				{NClips: 1, ProfileID: "first-match", Score: .6, Threshold: .5, Sufficient: true, Matched: true, VoicedSeconds: 2},
+				{NClips: 1, ProfileID: "higher-score", Score: .9, Threshold: .5, Sufficient: true, Matched: true, VoicedSeconds: 2},
 			},
 			"errors": map[string]any{"1": map[string]any{
 				"status": http.StatusConflict, "code": "speaker_model_mismatch", "error": "profile requires re-enrollment",
@@ -112,7 +112,7 @@ func TestEvaluateSpeakerBatchFallbackOnlyForUnavailableRoute(t *testing.T) {
 				case "/v1/verify":
 					singles.Add(1)
 					_ = json.NewEncoder(w).Encode(SpeakerVerifyResult{
-						ProfileID: r.FormValue("profile_id"), Sufficient: true, Matched: true, Score: .8, Threshold: .5,
+						NClips: 1, ProfileID: r.FormValue("profile_id"), Sufficient: true, Matched: true, Score: .8, Threshold: .5,
 					})
 				default:
 					t.Errorf("unexpected path %s", r.URL.Path)
@@ -160,7 +160,7 @@ func TestEvaluateSpeakerBatchChecksRemainingProfilesAfterFirstGroup(t *testing.T
 		}
 		results := make([]*SpeakerVerifyResult, len(ids))
 		for i, id := range ids {
-			results[i] = &SpeakerVerifyResult{ProfileID: id, Sufficient: true, Threshold: .5, Score: .2}
+			results[i] = &SpeakerVerifyResult{NClips: 1, ProfileID: id, Sufficient: true, Threshold: .5, Score: .2}
 			if id == profiles[len(profiles)-1] {
 				results[i].Matched, results[i].Score = true, .8
 			}
@@ -330,10 +330,38 @@ func TestExtractionBatchRejectsAmbiguousResults(t *testing.T) {
 	} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, body) }))
 		client := SpeakerClient{BaseURL: srv.URL, Doer: srv.Client()}
-		_, err := client.ExtractWindows(t.Context(), []byte{1, 2}, []string{"a", "b"})
+		_, err := client.ExtractProfiles(t.Context(), []byte{1, 2}, []string{"a", "b"})
 		srv.Close()
 		if err == nil {
 			t.Errorf("accepted malformed separation %s", body)
 		}
+	}
+}
+
+func TestSharedSeparationUsesWorkerAndClientResponseBudgets(t *testing.T) {
+	for _, tc := range []struct {
+		name                     string
+		enabled                  bool
+		limit, profiles, samples int
+		want                     bool
+	}{
+		{"unadvertised", false, 0, 2, 16000, false},
+		{"legacy max", true, 0, 32, 32000, true},
+		{"legacy oversize", true, 0, 2, 32001, false},
+		{"invalid limit", true, -1, 2, 16000, false},
+		{"one enrollment", true, 1440000, 1, 16000, false},
+		{"too many", true, 1440000, 33, 16000, false},
+		{"four profiles fit", true, 1440000, 4, 360000, true},
+		{"one sample over", true, 1440000, 4, 360001, false},
+		{"more restrictive worker", true, 60000, 2, 30001, false},
+		{"client response bound", true, 10000000, 2, 1000000, false},
+		{"empty recording", true, 1440000, 2, 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			info := SpeakerResourceInfo{StreamExtractionBatch: tc.enabled, ExtractionBatchMaxTotalSamples: tc.limit}
+			if got := info.CanShareSeparation(tc.samples, tc.profiles); got != tc.want {
+				t.Fatalf("CanShareSeparation(%d,%d) = %v, want %v", tc.samples, tc.profiles, got, tc.want)
+			}
+		})
 	}
 }

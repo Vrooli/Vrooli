@@ -2,6 +2,13 @@ package session
 
 import "context"
 
+// A terminal error can leave acknowledged input unprocessed. Keep those
+// bytes under the parked replay budget when the last owner exits. Only a
+// terminal with full coverage can retire its journal at persistence time.
+func nativeReplayClosed(reason TerminalReason, received, processed int64) bool {
+	return reason != TerminalNone && received == processed
+}
+
 // PinNativeReplay fences the current ledger while a transport is admitting
 // or a retained recognizer is running. The recognizer keeps its own pin for
 // the entire detached grace period. The last release may park a recoverable
@@ -44,7 +51,11 @@ func (r *Registry) unpinNativeReplay(ctx context.Context, id string, ledger *Led
 	current, directory := r.sessions[id], r.spoolDirs[id]
 	r.mu.Unlock()
 	if pins == 0 || current != ledger || ledger.isRetired() || directory == "" ||
-		ledger.NativeRoute() == (NativeRoute{}) || ledger.MetadataSnapshot().TerminalReason != TerminalNone {
+		ledger.NativeRoute() == (NativeRoute{}) {
+		return nil
+	}
+	state := ledger.MetadataSnapshot()
+	if nativeReplayClosed(state.TerminalReason, state.ReceivedSequence, state.ProcessedSequence) {
 		return nil
 	}
 
@@ -55,7 +66,7 @@ func (r *Registry) unpinNativeReplay(ctx context.Context, id string, ledger *Led
 		return err
 	}
 	key := nativeReplayKey{directory, id}
-	if state := ledger.MetadataSnapshot(); state.ReceivedSequence < 0 && state.CommittedCount == 0 {
+	if state.ReceivedSequence < 0 && state.CommittedCount == 0 {
 		// A disconnected microphone may never send PCM. Keep the durable
 		// route and credentials until expiry, but there is no replay audio
 		// to park. A cold reopen authenticates and reserves before use.

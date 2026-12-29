@@ -69,8 +69,9 @@ func TestStoreIngestsProducersAndSelectionUsesOneStore(t *testing.T) {
 
 	choice, err := Select(ctx, store, rule, ChoiceRequest{Job: JobDictate, Platform: "linux/amd64", Condition: "gpu"})
 	require.NoError(t, err)
-	require.False(t, choice.Degraded)
-	require.Equal(t, "whisper-small", choice.RouteID, "lowest WER then zero-edit then latency wins")
+	require.True(t, choice.Degraded)
+	require.Contains(t, choice.Reason, "insufficient_positive_cases")
+	require.Equal(t, "whisper-small", choice.RouteID)
 
 	// Removing a route's readings demotes it with no code or rule change.
 	removed, err := store.DeleteRouteReadings(ctx, JobDictate, "whisper-small")
@@ -78,7 +79,7 @@ func TestStoreIngestsProducersAndSelectionUsesOneStore(t *testing.T) {
 	require.Greater(t, removed, int64(0))
 	choice, err = Select(ctx, store, rule, ChoiceRequest{Job: JobDictate, Platform: "linux/amd64", Condition: "gpu"})
 	require.NoError(t, err)
-	require.Equal(t, "whisper-base", choice.RouteID, "unmeasured route is rejected and the next measured route wins")
+	require.True(t, choice.Degraded, "other single takes cannot qualify")
 	for _, candidate := range choice.Candidates {
 		if candidate.RouteID == "whisper-small" {
 			require.False(t, candidate.Eligible)
@@ -86,11 +87,11 @@ func TestStoreIngestsProducersAndSelectionUsesOneStore(t *testing.T) {
 		}
 	}
 
-	// Restoring readings through the producer path makes it eligible again.
+	// Restoring readings keeps the original take identity and the diagnostic scope.
 	_, err = IngestProducerRecord(ctx, store, sensors, dictateRecord(t, dir, "whisper-small", "gpu", "job-a", exact, 150, observed))
 	require.NoError(t, err)
 
-	// The operator's blind-pair pick outranks machine readings in the ordered rule.
+	// The operator's blind-pair pick cannot admit an unqualified candidate.
 	pick, err := store.RecordPick(ctx, OperatorPick{
 		Job: JobDictate, WinnerTakeID: b.TakeID, LoserTakeID: a.TakeID, Operator: "operator", Note: "blind pair",
 	})
@@ -98,7 +99,8 @@ func TestStoreIngestsProducersAndSelectionUsesOneStore(t *testing.T) {
 	require.Equal(t, "whisper-medium", pick.WinnerRouteID)
 	choice, err = Select(ctx, store, rule, ChoiceRequest{Job: JobDictate, Platform: "linux/amd64", Condition: "gpu"})
 	require.NoError(t, err)
-	require.Equal(t, "whisper-medium", choice.RouteID, "operator net wins precedes readings")
+	require.True(t, choice.Degraded)
+	require.NotEqual(t, "whisper-medium", choice.RouteID)
 
 	snap, err := ExportAll(store, ctx)
 	require.NoError(t, err)
@@ -117,7 +119,7 @@ func TestStoreIngestsProducersAndSelectionUsesOneStore(t *testing.T) {
 	require.NotEmpty(t, explain.Evidence)
 	joined, _ := json.Marshal(explain)
 	require.Contains(t, string(joined), b.TakeID)
-	require.Contains(t, string(joined), "operator_net_wins=1")
+	require.Contains(t, string(joined), "operator_net_wins=0", "votes on unqualified takes cannot affect ranking")
 	require.Contains(t, string(joined), "wer=")
 }
 
@@ -253,7 +255,7 @@ func TestCanaryOnDriftChangesTableOrRecordsWhyNot(t *testing.T) {
 	require.Equal(t, "baseline", baseline.Status)
 	require.False(t, baseline.Changed)
 
-	// Drift gpu -> cpu: fresh canary measurements swap the winner.
+	// Fresh canary measurements on the new device cannot qualify a route.
 	cpuProbe := []ProducerRecord{
 		dictateRecord(t, dir, "whisper-small", "cpu", "cpu-a", threeEdits, 120, "2026-12-21T12:05:00Z"),
 		dictateRecord(t, dir, "whisper-medium", "cpu", "cpu-b", exact, 90, "2026-12-21T12:05:00Z"),
@@ -267,11 +269,12 @@ func TestCanaryOnDriftChangesTableOrRecordsWhyNot(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, "reran", drift.Status)
-	require.True(t, drift.Changed)
+	require.False(t, drift.Changed)
 	require.Contains(t, drift.Reason, "gpu->cpu")
-	require.Contains(t, drift.Reason, "table changed")
+	require.Contains(t, drift.Reason, "missing_qualification")
 	after := drift.Table["after"].(map[string]any)
-	require.Equal(t, "whisper-medium", after["route_id"])
+	require.Equal(t, "whisper-small", after["route_id"])
+	require.Equal(t, true, after["degraded"])
 
 	// Drift cpu -> gpu where the same route remains first records why it did not change.
 	gpuProbe := []ProducerRecord{
@@ -288,7 +291,8 @@ func TestCanaryOnDriftChangesTableOrRecordsWhyNot(t *testing.T) {
 	require.Contains(t, unchanged.Reason, "unchanged")
 	require.Contains(t, unchanged.Reason, "because")
 	after = unchanged.Table["after"].(map[string]any)
-	require.Equal(t, "whisper-medium", after["route_id"])
+	require.Equal(t, "whisper-small", after["route_id"])
+	require.Equal(t, true, after["degraded"])
 
 	noDrift, err := RunCanary(ctx, store, sensors, rule, CanaryRequest{
 		Job: JobDictate, Platform: "linux/amd64", DeviceClass: "gpu",
@@ -361,7 +365,7 @@ func TestSinglePerfectTakeCannotOutrankCompleteDictationCohort(t *testing.T) {
 	}
 	choice, err := Select(ctx, store, DefaultRule(), ChoiceRequest{Job: JobDictate, Platform: "linux/amd64", Condition: "gpu"})
 	require.NoError(t, err)
-	require.False(t, choice.Degraded)
+	require.True(t, choice.Degraded)
 	require.Equal(t, "whisper-small", choice.RouteID)
 	require.Contains(t, choice.Candidates[0].RejectionReasons, "incomplete_cohort:1/2")
 }
@@ -396,7 +400,8 @@ func TestDictationCorpusAndNoTarget(t *testing.T) {
 	req := ChoiceRequest{Job: JobDictate, Platform: "linux/amd64", Condition: "cpu"}
 	choice, err := Select(ctx, store, DefaultRule(), req)
 	require.NoError(t, err)
-	require.False(t, choice.Degraded, choice.Reason)
+	require.True(t, choice.Degraded, "incomplete diagnostic cohort must not qualify")
+	require.Equal(t, &DictationCounts{Words: 10, Edits: 2, Positive: 3, Exact: 2, Controls: 1}, choice.Candidates[0].Counts)
 	require.Equal(t, 0.2, choice.Candidates[0].Values["wer"])
 	require.Equal(t, 0.666667, choice.Candidates[0].Values["zero_edit_rate"])
 	bad := dictateRecord(t, dir, "whisper-small", "cpu", "bad", "...", 100, "2026-12-26T00:01:00Z")
@@ -411,4 +416,66 @@ func TestDictationCorpusAndNoTarget(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, choice.Degraded)
 	require.Contains(t, choice.Reason, "false_insertion")
+}
+
+func TestRepeatedLiveFallbacksCountAndExplicitEventReplaysDeduplicate(t *testing.T) {
+	ctx := context.Background()
+	store, err := Open(filepath.Join(t.TempDir(), "evidence.db"))
+	require.NoError(t, err)
+	defer store.Close()
+	router := NewRouter(store, DefaultRule())
+	match := MatchRequest{Job: JobDictate, Platform: "linux/amd64", Condition: "gpu"}
+	for range 2 {
+		_, err := Select(ctx, store, router.Rule, ChoiceRequest{Job: match.Job, Platform: match.Platform, Condition: match.Condition, WriteFallback: true})
+		require.NoError(t, err)
+		_, err = router.RecordUnservable(ctx, match, "original", "replacement", "offline")
+		require.NoError(t, err)
+		_, err = store.RecordFallback(ctx, Fallback{Job: match.Job, Source: "import", SourceRef: "op-1", Cause: "offline"})
+		require.NoError(t, err)
+	}
+	events, err := store.ListFallbacks(ctx, match.Job)
+	require.NoError(t, err)
+	counts := map[string]int{}
+	for _, event := range events {
+		require.NotEmpty(t, event.SourceRef)
+		counts[event.Source]++
+	}
+	require.Equal(t, map[string]int{"import": 1, "selection": 2, "selection_route_unservable": 2}, counts)
+}
+
+func TestCanaryRequiresAtomicMeasurementsBeforeAdvancingBaseline(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	store, err := Open(filepath.Join(dir, "evidence.db"))
+	require.NoError(t, err)
+	defer store.Close()
+	req := CanaryRequest{Job: JobDictate, Platform: "linux/amd64", DeviceClass: "gpu"}
+	run := func() (CanaryRun, error) { return RunCanary(ctx, store, DefaultSensors(), DefaultRule(), req) }
+	_, err = run()
+	require.NoError(t, err)
+	req.DeviceClass = "cpu"
+	good := dictateRecord(t, dir, "whisper-small", "cpu", "cpu-1", "the quick brown fox jumps over the lazy dog", 100, "2026-12-21T12:00:00Z")
+	bad := good
+	bad.Condition = "gpu"
+	broken := good
+	broken.RecordID = ""
+	path := filepath.Join(dir, "probe.json")
+	for _, rows := range [][]ProducerRecord{nil, {}, {good, bad}, {good, broken}} {
+		if rows != nil {
+			require.NoError(t, os.WriteFile(path, mustJSON(t, rows), 0600))
+			req.Probe = NewFileCanaryProbe(path)
+		}
+		failed, err := run()
+		require.Error(t, err)
+		require.Equal(t, "error", failed.Status)
+		require.Equal(t, "gpu", failed.PreviousCondition)
+		takes, err := store.ListTakes(ctx, JobDictate, req.Platform, "")
+		require.NoError(t, err)
+		require.Empty(t, takes)
+	}
+	require.NoError(t, os.WriteFile(path, mustJSON(t, []ProducerRecord{good}), 0600))
+	measured, err := run()
+	require.NoError(t, err)
+	require.Equal(t, "reran", measured.Status)
+	require.Equal(t, "gpu", measured.PreviousCondition)
 }

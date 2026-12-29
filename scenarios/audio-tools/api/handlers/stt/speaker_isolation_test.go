@@ -88,17 +88,16 @@ func TestSpeakerVerificationIsolation_RejectsNonMatch(t *testing.T) {
 	require.InDelta(t, 0.35, dec.Threshold, 1e-6)
 }
 
-// TestSpeakerVerificationIsolation_WarmupNeverRejects proves a below-threshold
-// segment inside the warm-up window (not enough voiced audio accrued yet) is
-// allowed through rather than rejected.
-func TestSpeakerVerificationIsolation_WarmupNeverRejects(t *testing.T) {
-	cfg := sttpipeline.SpeakerConfig{
-		Enabled: true, Mode: "filter", Threshold: 0.35, ProfileIDs: []string{"sp-1"},
-		MinDecisionSeconds: 10.0, // fixture's 2.0s/segment stays in warm-up
+func TestSpeakerVerificationIsolation_WarmupCannotOverrideNonMatch(t *testing.T) {
+	for _, fallback := range []bool{false, true} {
+		cfg := pastWarmupCfg("sp-1")
+		cfg.MinDecisionSeconds = 10 // The fixture has two voiced seconds.
+		cfg.FallbackWithoutVerification = fallback
+		iso, _ := sttspeaker.NewStreamStages(t.Context(), cfg, fakeSpeakerResourceWithScore(t, 0.1), nil)
+		dec := egress.SpeakerStage{Isolation: iso}.Apply(t.Context(), egress.SegmentDecision{Text: "hi", Audio: []byte("pcm"), Outcome: egress.Emit})
+		require.Equal(t, egress.Reject, dec.Outcome)
+		require.Equal(t, "rejected", dec.SpeakerPolicy)
 	}
-	iso, _ := sttspeaker.NewStreamStages(t.Context(), cfg, fakeSpeakerResourceWithScore(t, 0.1), nil)
-	dec := egress.SpeakerStage{Isolation: iso}.Apply(context.Background(), egress.SegmentDecision{Text: "hi", Audio: []byte("pcm"), Outcome: egress.Emit})
-	require.Equal(t, egress.Emit, dec.Outcome, "warm-up window must not reject")
 }
 
 // TestSpeakerVerificationIsolation_FallbackWhenNoProfile proves fallback
@@ -118,7 +117,20 @@ func TestSpeakerVerificationIsolation_FallbackWhenNoProfile(t *testing.T) {
 func TestCurrentSpeakerIsolation_NilWhenOff(t *testing.T) {
 	resetSpeakerCfg()
 	t.Cleanup(resetSpeakerCfg)
-	isolation, _ := currentSpeakerStages(t.Context(), Deps{SpeakerResource: fakeSpeakerResource(t)})
-	require.Nil(t, isolation,
-		"default config is disabled -> no isolation stage")
+	require.Nil(t, currentSpeakerStages(Deps{SpeakerResource: fakeSpeakerResource(t)}, false),
+		"disabled verification must not schedule a probe")
+}
+
+func TestStreamSpeakerPolicyBelongsToTheOpeningTurn(t *testing.T) {
+	setBatchSpeakerConfig(t, pastWarmupCfg("reader"))
+	deps := Deps{SpeakerResource: fakeSpeakerResourceWithScore(t, 0.1)}
+	start := currentSpeakerStages(deps, false)
+	require.NotNil(t, start)
+	resetSpeakerCfg()
+	require.Nil(t, currentSpeakerStages(deps, false))
+	isolation, _ := start(t.Context())
+	require.NotNil(t, isolation)
+	verdict := isolation.Evaluate(t.Context(), []byte("pcm"))
+	require.True(t, verdict.Applied)
+	require.False(t, verdict.Allowed)
 }

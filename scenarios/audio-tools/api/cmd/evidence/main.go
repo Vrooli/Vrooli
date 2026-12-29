@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 
+	"audio-tools/cmd/evidence/capture"
 	"audio-tools/cmd/evidence/ops"
 	"audio-tools/internal/evidence"
 )
@@ -29,10 +30,20 @@ func main() {
 		out, err = verifyRule(args)
 	case "init":
 		out, err = initStore(args)
-	case "ingest-rejection":
-		out, err = ingestRejection(args)
+	case "ingest-rejection", "qualify":
+		out, err = importControl(command, args)
+	case "rollback":
+		out, err = rollback(args)
 	case "ingest":
 		out, err = ingest(args)
+	case "capture-cpu":
+		out, err = captureCPU(args)
+	case "apply-dictation":
+		if len(args) != 0 {
+			err = fmt.Errorf("apply-dictation reads a single JSON request on stdin")
+		} else {
+			out, err = ops.ApplyDictation(os.Stdin)
+		}
 	case "replay-dictation":
 		out, err = replayDictation(args)
 	case "compare-dictation":
@@ -79,8 +90,12 @@ func usage() {
 	fmt.Fprintln(os.Stderr, `usage: evidence <command> [flags]
   verify-rule [--file rule.json]
   init --db path
+  qualify --db destination --lock evidence-lock.json --result result.json
+  rollback --db destination --result-sha256 HEX --reason text
   ingest-rejection --db destination --lock evidence-lock.json --result result.json
-  ingest --db path --record producer.json
+  ingest --db path (--record producer.json | --records producers.jsonl)
+  capture-cpu --cohort cases.json --model whisper-small --out new-directory
+  apply-dictation < request.json
   evaluate --record producer.json
   replay-dictation --plan replay.json --inputs wav-dir --out new-dir [--port 8090]
   compare-dictation --plan cohort.json --records producers.jsonl [--paired-cases] [--phrase-deltas] [--source-influence] [--word-overlap] [--text-drift] [--text-policy] [--filter-bound] [--transfer-sha256 HEX]
@@ -125,7 +140,7 @@ func verifyRule(args []string) (any, error) {
 	return map[string]any{
 		"ok": true, "schema": rule.Schema, "id": rule.ID, "arithmetic": rule.Arithmetic,
 		"aggregation": rule.Aggregation, "ranking": rule.Ranking, "eligibility": rule.Eligibility,
-		"fallback": rule.Fallback, "sha256": evidence.RuleSHA256(),
+		"fallback": rule.Fallback, "dictation": rule.Dictation, "sha256": rule.SHA256(),
 	}, nil
 }
 
@@ -162,26 +177,37 @@ func ingest(args []string) (any, error) {
 	fs := newFlagSet("ingest")
 	dbPath := fs.String("db", "", "evidence SQLite database path")
 	recordPath := fs.String("record", "", "producer record JSON path")
+	records := fs.String("records", "", "producer records in JSON Lines format")
 	if err := fs.Parse(args); err != nil {
 		return nil, err
 	}
-	if *dbPath == "" || *recordPath == "" {
-		return nil, fmt.Errorf("--db and --record are required")
+	if *dbPath == "" || (*recordPath == "") == (*records == "") || fs.NArg() != 0 {
+		return nil, fmt.Errorf("--db and exactly one of --record or --records are required")
 	}
 	store, err := evidence.Open(*dbPath)
 	if err != nil {
 		return nil, err
 	}
 	defer store.Close()
-	rec, err := ops.ReadProducerFile(*recordPath)
-	if err != nil {
-		return nil, err
-	}
 	sensors, err := evidence.LoadSensors()
 	if err != nil {
 		return nil, err
 	}
-	return ops.IngestProducerRecord(context.Background(), store, sensors, rec)
+	ctx := context.Background()
+	if *recordPath != "" {
+		rec, err := ops.ReadProducerFile(*recordPath)
+		if err != nil {
+			return nil, err
+		}
+		return ops.IngestProducerRecord(ctx, store, sensors, rec)
+	}
+	input, err := os.Open(*records)
+	if err != nil {
+		return nil, err
+	}
+	defer input.Close()
+	count, err := ops.IngestProducers(ctx, store, sensors, input)
+	return map[string]int{"ingested": count}, err
 }
 
 func compareDictation(args []string) (any, error) {
@@ -321,7 +347,7 @@ func loadRule(fileFlag *string) (evidence.SelectionRule, error) {
 	return evidence.ParseRule(raw)
 }
 
-func choiceRequest(args []string, name string) (evidence.ChoiceRequest, string, *evidence.Store, error) {
+func choiceRequest(args []string, name string) (evidence.ChoiceRequest, evidence.SelectionRule, *evidence.Store, error) {
 	fs := newFlagSet(name)
 	dbPath := fs.String("db", "", "evidence SQLite database path")
 	job := fs.String("job", "", "job: dictate|speak|clone|converse")
@@ -330,46 +356,39 @@ func choiceRequest(args []string, name string) (evidence.ChoiceRequest, string, 
 	writeFallback := fs.Bool("write-fallback", false, "record a degraded fallback when no route is eligible")
 	ruleFile := fs.String("rule", "", "optional validated rule JSON file")
 	if err := fs.Parse(args); err != nil {
-		return evidence.ChoiceRequest{}, "", nil, err
+		return evidence.ChoiceRequest{}, evidence.SelectionRule{}, nil, err
 	}
 	if *dbPath == "" || *job == "" {
-		return evidence.ChoiceRequest{}, "", nil, fmt.Errorf("--db and --job are required")
+		return evidence.ChoiceRequest{}, evidence.SelectionRule{}, nil, fmt.Errorf("--db and --job are required")
 	}
-	if _, err := loadRule(ruleFile); err != nil {
-		return evidence.ChoiceRequest{}, "", nil, err
+	rule, err := loadRule(ruleFile)
+	if err != nil {
+		return evidence.ChoiceRequest{}, evidence.SelectionRule{}, nil, err
 	}
 	store, err := evidence.Open(*dbPath)
 	if err != nil {
-		return evidence.ChoiceRequest{}, "", nil, err
+		return evidence.ChoiceRequest{}, evidence.SelectionRule{}, nil, err
 	}
 	return evidence.ChoiceRequest{
 		Job: evidence.Job(*job), Platform: *platform, Condition: *condition, WriteFallback: *writeFallback,
-	}, *ruleFile, store, nil
+	}, rule, store, nil
 }
 
 func choose(args []string) (any, error) {
-	req, ruleFile, store, err := choiceRequest(args, "choose")
+	req, rule, store, err := choiceRequest(args, "choose")
 	if err != nil {
 		return nil, err
 	}
 	defer store.Close()
-	rule, err := loadRule(&ruleFile)
-	if err != nil {
-		return nil, err
-	}
 	return evidence.Select(context.Background(), store, rule, req)
 }
 
 func explain(args []string) (any, error) {
-	req, ruleFile, store, err := choiceRequest(args, "explain")
+	req, rule, store, err := choiceRequest(args, "explain")
 	if err != nil {
 		return nil, err
 	}
 	defer store.Close()
-	rule, err := loadRule(&ruleFile)
-	if err != nil {
-		return nil, err
-	}
 	return evidence.ExplainChoice(context.Background(), store, rule, req)
 }
 
@@ -486,8 +505,8 @@ func recordProfile(args []string) (any, error) {
 	return map[string]any{"ok": true, "profile": p}, nil
 }
 
-func ingestRejection(args []string) (any, error) {
-	fs := newFlagSet("ingest-rejection")
+func importControl(command string, args []string) (any, error) {
+	fs := newFlagSet(command)
 	db := fs.String("db", "", "destination evidence store")
 	lock := fs.String("lock", "", "trusted evidence lock")
 	result := fs.String("result", "", "fixed-reference control result")
@@ -497,7 +516,31 @@ func ingestRejection(args []string) (any, error) {
 	if *db == "" || *lock == "" || *result == "" {
 		return nil, fmt.Errorf("--db, --lock and --result are required")
 	}
+	if command == "qualify" {
+		return ops.ImportQualification(context.Background(), *db, *lock, *result)
+	}
 	return ops.ImportRejection(context.Background(), *db, *lock, *result)
+}
+func rollback(args []string) (any, error) {
+	fs := newFlagSet("rollback")
+	db := fs.String("db", "", "destination evidence store")
+	hash := fs.String("result-sha256", "", "exact qualification result")
+	reason := fs.String("reason", "", "cause of rollback")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if *db == "" || *hash == "" || *reason == "" || fs.NArg() != 0 {
+		return nil, fmt.Errorf("--db, --result-sha256 and --reason are required")
+	}
+	if _, err := os.Stat(*db); err != nil {
+		return nil, err
+	}
+	store, err := evidence.Open(*db)
+	if err != nil {
+		return nil, err
+	}
+	defer store.Close()
+	return map[string]any{"revoked": *hash, "reason": *reason}, store.RevokeQualification(context.Background(), *hash, *reason)
 }
 
 func replayDictation(args []string) (any, error) {
@@ -513,4 +556,18 @@ func replayDictation(args []string) (any, error) {
 		return nil, fmt.Errorf("--plan, --inputs and --out are required")
 	}
 	return ops.ReplayDictation(context.Background(), *plan, *inputs, *out, *port)
+}
+
+func captureCPU(args []string) (any, error) {
+	fs := newFlagSet("capture-cpu")
+	cohort := fs.String("cohort", "", "frozen software_regression controls")
+	model := fs.String("model", "", "installed Whisper model ID")
+	out := fs.String("out", "", "new directory for raw captures and measurement receipt")
+	if err := fs.Parse(args); err != nil {
+		return nil, err
+	}
+	if *cohort == "" || *model == "" || *out == "" || fs.NArg() != 0 {
+		return nil, fmt.Errorf("capture-cpu requires --cohort, --model and --out")
+	}
+	return capture.CaptureCPU(context.Background(), *cohort, *model, *out)
 }

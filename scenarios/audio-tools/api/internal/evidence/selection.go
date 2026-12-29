@@ -1,9 +1,8 @@
 package evidence
 
 import (
+	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -44,16 +43,18 @@ type FallbackRule struct {
 
 // SelectionRule is the data-loaded lexicographic selection rule.
 type SelectionRule struct {
-	Schema        string                     `json:"schema"`
-	ID            string                     `json:"id"`
-	Description   string                     `json:"description"`
-	Arithmetic    string                     `json:"arithmetic"`
-	Aggregation   string                     `json:"aggregation"`
-	Eligibility   []EligibilityRule          `json:"eligibility"`
-	OperatorPicks OperatorPicksRule          `json:"operator_picks"`
-	Ranking       map[string][]RankCriterion `json:"ranking"`
-	TieBreak      string                     `json:"tie_break"`
-	Fallback      FallbackRule               `json:"fallback"`
+	sourceSHA256, decodedSHA256 string
+	Dictation                   DictationPolicy            `json:"dictation"`
+	Schema                      string                     `json:"schema"`
+	ID                          string                     `json:"id"`
+	Description                 string                     `json:"description"`
+	Arithmetic                  string                     `json:"arithmetic"`
+	Aggregation                 string                     `json:"aggregation"`
+	Eligibility                 []EligibilityRule          `json:"eligibility"`
+	OperatorPicks               OperatorPicksRule          `json:"operator_picks"`
+	Ranking                     map[string][]RankCriterion `json:"ranking"`
+	TieBreak                    string                     `json:"tie_break"`
+	Fallback                    FallbackRule               `json:"fallback"`
 }
 
 // LoadRule parses and validates the embedded selection rule data.
@@ -71,10 +72,24 @@ func LoadRule() (SelectionRule, error) {
 // ParseRule decodes rule JSON without the policy checks.
 func ParseRule(raw []byte) (SelectionRule, error) {
 	var rule SelectionRule
-	if err := json.Unmarshal(raw, &rule); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&rule); err != nil {
 		return SelectionRule{}, fmt.Errorf("parse selection rule: %w", err)
 	}
+	rule.sourceSHA256 = digest(raw)
+	rule.decodedSHA256 = digest([]byte(marshalJSON(rule)))
 	return rule, nil
+}
+
+// Preserve the exact file identity for a parsed rule and report changes if
+// a caller mutates the in-memory copy.
+func (r SelectionRule) SHA256() string {
+	computed := digest([]byte(marshalJSON(r)))
+	if r.decodedSHA256 == computed {
+		return r.sourceSHA256
+	}
+	return computed
 }
 
 // DefaultRule returns the embedded rule and panics when the checked-in data
@@ -92,8 +107,7 @@ func RuleSchema() []byte { return RuleJSON() }
 
 // RuleSHA256 returns the digest of rule.json.
 func RuleSHA256() string {
-	sum := sha256.Sum256(RuleJSON())
-	return hex.EncodeToString(sum[:])
+	return digest(RuleJSON())
 }
 
 // VerifyRuleBytes enforces the rule's structural contract: held in data,
@@ -126,7 +140,11 @@ func VerifyRuleBytes(raw []byte) error {
 	if len(rule.Eligibility) == 0 {
 		return errors.New("selection rule requires eligibility gates")
 	}
+	if rule.Dictation.MinComparisons < 4 || rule.Dictation.MaxAgeDays < 1 || rule.Dictation.MaxAgeDays > 365 {
+		return errors.New("dictation requires at least four comparisons and a freshness limit of 1-365 days")
+	}
 	seenGate := map[string]bool{}
+	kinds := map[string]bool{}
 	for _, gate := range rule.Eligibility {
 		if strings.TrimSpace(gate.ID) == "" || strings.TrimSpace(gate.Kind) == "" {
 			return errors.New("eligibility gate requires id and kind")
@@ -135,6 +153,7 @@ func VerifyRuleBytes(raw []byte) error {
 			return fmt.Errorf("duplicate eligibility gate %q", gate.ID)
 		}
 		seenGate[gate.ID] = true
+		kinds[gate.Kind] = true
 		switch gate.Kind {
 		case "platform_matches", "has_readings", "all_defect_floors_pass":
 		default:
@@ -143,6 +162,9 @@ func VerifyRuleBytes(raw []byte) error {
 		if gate.Kind == "has_readings" && gate.Min < 1 {
 			return errors.New("has_readings gate requires min >= 1")
 		}
+	}
+	if len(kinds) != 3 {
+		return errors.New("selection requires platform, measurement and defect gates")
 	}
 	if rule.OperatorPicks.Kind != "net_wins" {
 		return fmt.Errorf("operator_picks kind must be net_wins, got %q", rule.OperatorPicks.Kind)
@@ -169,8 +191,17 @@ func VerifyRuleBytes(raw []byte) error {
 			}
 			seenMetric[metric] = true
 			expected := ""
+			if c.Metric != metric {
+				return fmt.Errorf("noncanonical ranking metric %q", c.Metric)
+			}
 			if job == JobDictate {
 				switch metric {
+				case "latency_ms":
+					if c.Direction != "asc" {
+						return errors.New("dictation must minimize latency")
+					}
+				default:
+					return fmt.Errorf("unknown dictation metric %q", metric)
 				case "wer":
 					if c.Direction != "asc" {
 						return fmt.Errorf("dictation must minimize WER")
@@ -193,8 +224,8 @@ func VerifyRuleBytes(raw []byte) error {
 				return fmt.Errorf("job %q criterion %q has invalid direction %q", job, c.Metric, c.Direction)
 			}
 		}
-		if job == JobDictate && (!seenMetric["wer"] || !seenMetric["zero_edit_rate"]) {
-			return fmt.Errorf("dictation requires WER and exact matches")
+		if job == JobDictate && (!seenMetric["wer"] || !seenMetric["zero_edit_rate"] || !seenMetric["latency_ms"]) {
+			return fmt.Errorf("dictation requires WER, exact matches and latency")
 		}
 	}
 	if rule.TieBreak != "route_id_asc" {
@@ -251,6 +282,8 @@ type ChoiceRequest struct {
 
 // CandidateEvaluation explains one route's eligibility and values.
 type CandidateEvaluation struct {
+	Qualification    *Qualification     `json:"qualification,omitempty"`
+	Counts           *DictationCounts   `json:"counts,omitempty"`
 	RouteID          string             `json:"route_id"`
 	Eligible         bool               `json:"eligible"`
 	RejectionReasons []string           `json:"rejection_reasons,omitempty"`
@@ -262,17 +295,19 @@ type CandidateEvaluation struct {
 
 // Choice is the selected route with its complete rule trace.
 type Choice struct {
-	Job        Job                   `json:"job"`
-	Platform   string                `json:"platform"`
-	Condition  string                `json:"condition"`
-	RouteID    string                `json:"route_id"`
-	Degraded   bool                  `json:"degraded"`
-	Fallback   bool                  `json:"fallback"`
-	Reason     string                `json:"reason"`
-	RuleID     string                `json:"rule_id"`
-	RuleSHA256 string                `json:"rule_sha256"`
-	Ordering   []string              `json:"ordering"`
-	Candidates []CandidateEvaluation `json:"candidates"`
+	blocked       map[string][]string
+	Qualification *Qualification        `json:"qualification,omitempty"`
+	Job           Job                   `json:"job"`
+	Platform      string                `json:"platform"`
+	Condition     string                `json:"condition"`
+	RouteID       string                `json:"route_id"`
+	Degraded      bool                  `json:"degraded"`
+	Fallback      bool                  `json:"fallback"`
+	Reason        string                `json:"reason"`
+	RuleID        string                `json:"rule_id"`
+	RuleSHA256    string                `json:"rule_sha256"`
+	Ordering      []string              `json:"ordering"`
+	Candidates    []CandidateEvaluation `json:"candidates"`
 }
 
 // Explanation is the human and machine answer to "explain this choice".
@@ -285,6 +320,7 @@ type Explanation struct {
 
 // RuleSummary describes the rule data used.
 type RuleSummary struct {
+	Dictation   DictationPolicy   `json:"dictation"`
 	ID          string            `json:"id"`
 	SHA256      string            `json:"sha256"`
 	Arithmetic  string            `json:"arithmetic"`
@@ -305,15 +341,24 @@ func Select(ctx context.Context, store *Store, rule SelectionRule, req ChoiceReq
 	if req.Job == "" || req.Platform == "" || req.Condition == "" {
 		return Choice{}, errors.New("selection requires job, platform and condition")
 	}
+	ruleDigest := rule.SHA256()
 	criteria, ok := rule.Ranking[string(req.Job)]
 	if !ok {
 		return Choice{}, fmt.Errorf("selection rule declares no ranking for job %q", req.Job)
 	}
-	evidenceRows, err := store.RouteEvidence(ctx, req.Job, req.Platform, req.Condition)
+	// Read one SQLite snapshot. Publishing a qualification or revocation
+	// cannot splice two decisions into the same request.
+	tx, err := store.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Choice{}, err
 	}
-	vetoes, err := store.ListRouteRejections(ctx, req.Job)
+	defer tx.Rollback()
+	snapshot := reader{tx}
+	evidenceRows, err := snapshot.RouteEvidence(ctx, req.Job, req.Platform, req.Condition)
+	if err != nil {
+		return Choice{}, err
+	}
+	vetoes, err := snapshot.ListRouteRejections(ctx, req.Job)
 	if err != nil {
 		return Choice{}, err
 	}
@@ -321,21 +366,37 @@ func Select(ctx context.Context, store *Store, rule SelectionRule, req ChoiceReq
 	for _, v := range vetoes {
 		blocked[v.RouteID] = append(blocked[v.RouteID], "rejected:"+v.Version+":"+v.Reason+" ("+v.ResultSHA256+")")
 	}
-	// Each route contributes at most one take per case. Include cases
-	// from rejected candidates so a veto cannot shrink the comparison set.
+	qualified := map[string]*Qualification{}
+	cohort := ""
 	cases := map[string]bool{}
-	noTarget := map[string]bool{}
 	if req.Job == JobDictate {
+		receipts, err := snapshot.ListQualifications(ctx, req.Platform, req.Condition)
+		if err != nil {
+			return Choice{}, err
+		}
+		for _, q := range receipts {
+			qualified[q.RouteID] = &q
+			if q.Revoked == "" {
+				if cohort != "" && q.ComparisonSHA256 != cohort {
+					return Choice{}, errors.New("inconsistent active qualification cohorts")
+				}
+				cohort = q.ComparisonSHA256
+			}
+		}
+		// Surface diagnostic coverage, without expanding a locked cohort
+		// when unrelated experiments import additional cases.
 		for _, ev := range evidenceRows {
 			for _, tr := range ev.Takes {
 				cases[tr.Take.CaseID] = true
-				for _, r := range tr.Readings {
-					if r.Metric == "false_insertion" {
-						noTarget[tr.Take.CaseID] = true
-					}
-				}
 			}
 		}
+	}
+	picks, err := snapshot.ListPicks(ctx, req.Job)
+	if err != nil {
+		return Choice{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Choice{}, err
 	}
 	routes := DefaultServingRoutes()
 	ordering := describeOrdering(rule, criteria)
@@ -347,10 +408,11 @@ func Select(ctx context.Context, store *Store, rule SelectionRule, req ChoiceReq
 		vals  []float64
 	}
 	var ranked []rankable
+	eligibleTakes := map[string]int{}
 	rejections := make([]string, 0)
 	for i, ev := range evidenceRows {
 		eval := CandidateEvaluation{
-			RouteID: ev.RouteID, OperatorNetWins: ev.OperatorNet, DefectFailures: ev.DefectFailures,
+			RouteID: ev.RouteID, DefectFailures: ev.DefectFailures,
 			Values: map[string]float64{},
 		}
 		for _, tr := range ev.Takes {
@@ -360,7 +422,7 @@ func Select(ctx context.Context, store *Store, rule SelectionRule, req ChoiceReq
 		if req.Condition == "unobserved" {
 			reasons = append(reasons, "placement_unobserved")
 		}
-		if req.Job == JobDictate && len(ev.Takes) != len(cases) {
+		if req.Job == JobDictate && qualified[ev.RouteID] == nil && len(ev.Takes) != len(cases) {
 			reasons = append(reasons, fmt.Sprintf("incomplete_cohort:%d/%d", len(ev.Takes), len(cases)))
 		}
 		reasons = append(reasons, blocked[strings.TrimSpace(ev.RouteID)]...)
@@ -377,12 +439,41 @@ func Select(ctx context.Context, store *Store, rule SelectionRule, req ChoiceReq
 			}
 		}
 		if req.Job == JobDictate {
-			stats, err := dictationTotals(ev.Takes, noTarget)
+			eval.Qualification = qualified[ev.RouteID]
+			if eval.Qualification == nil {
+				reasons = append(reasons, "missing_qualification")
+			} else if eval.Qualification.RuleSHA256 != ruleDigest {
+				reasons = append(reasons, "stale_qualification_policy")
+			} else if err := eval.Qualification.validate(ev, rule.Dictation); err != nil {
+				reasons = append(reasons, err.Error())
+			} else if eval.Qualification.BaseModel != ev.RouteID {
+				reasons = append(reasons, blocked[eval.Qualification.BaseModel]...)
+			}
+			stats, err := dictationTotals(ev.Takes)
 			if err != nil {
 				reasons = append(reasons, err.Error())
 			} else {
-				eval.Values["wer"] = round6(float64(stats.edits) / float64(stats.words))
-				eval.Values["zero_edit_rate"] = round6(float64(stats.exact) / float64(stats.positive))
+				eval.Counts = &stats
+				eval.Values["wer"] = round6(float64(stats.Edits) / float64(stats.Words))
+				eval.Values["zero_edit_rate"] = round6(float64(stats.Exact) / float64(stats.Positive))
+				if stats.Positive < int64(rule.Dictation.MinComparisons) {
+					reasons = append(reasons, "insufficient_positive_cases")
+				}
+				if eval.Qualification != nil && (stats.Exact != stats.Positive || stats.Edits != 0) {
+					reasons = append(reasons, "failed_fixed_reference")
+				}
+			}
+			phases := map[string][]float64{}
+			for _, tr := range ev.Takes {
+				phase, _ := tr.Take.Metadata["phase"].(string)
+				if phase == "cold" || phase == "warm" {
+					phases[phase] = append(phases[phase], tr.Take.LatencyMs)
+				}
+			}
+			for phase, ms := range phases {
+				sort.Float64s(ms)
+				eval.Values[phase+"_latency_p95_ms"] = ms[(95*len(ms)-1)/100]
+				eval.Values[phase+"_attempts"] = float64(len(ms))
 			}
 		}
 		for _, c := range criteria {
@@ -407,11 +498,28 @@ func Select(ctx context.Context, store *Store, rule SelectionRule, req ChoiceReq
 			for j, c := range criteria {
 				vals[j] = eval.Values[c.Metric]
 			}
-			ranked = append(ranked, rankable{index: i, route: ev.RouteID, net: ev.OperatorNet, vals: vals})
+			for _, id := range eval.TakeIDs {
+				eligibleTakes[id] = len(ranked)
+			}
+			ranked = append(ranked, rankable{index: i, route: ev.RouteID, vals: vals})
 		} else {
 			rejections = append(rejections, ev.RouteID+": "+strings.Join(reasons, ","))
 		}
 		evals = append(evals, eval)
+	}
+
+	// Preferences compare two currently eligible, matched takes. Historic
+	// votes on unrelated devices or withdrawn recipes cannot change a rank.
+	for _, pick := range picks {
+		w, okW := eligibleTakes[pick.WinnerTakeID]
+		l, okL := eligibleTakes[pick.LoserTakeID]
+		if okW && okL {
+			ranked[w].net++
+			ranked[l].net--
+		}
+	}
+	for _, entry := range ranked {
+		evals[entry.index].OperatorNetWins = entry.net
 	}
 
 	var chosenIndex = -1
@@ -423,11 +531,12 @@ func Select(ctx context.Context, store *Store, rule SelectionRule, req ChoiceReq
 		evals[chosenIndex].Eligible = true
 	}
 	choice := Choice{
-		Job: req.Job, Platform: req.Platform, Condition: req.Condition,
-		RuleID: rule.ID, RuleSHA256: RuleSHA256(), Ordering: ordering, Candidates: evals,
+		blocked: blocked, Job: req.Job, Platform: req.Platform, Condition: req.Condition,
+		RuleID: rule.ID, RuleSHA256: ruleDigest, Ordering: ordering, Candidates: evals,
 	}
 	if chosenIndex >= 0 {
 		choice.RouteID = evals[chosenIndex].RouteID
+		choice.Qualification = evals[chosenIndex].Qualification
 		choice.Degraded = false
 		choice.Fallback = false
 		choice.Reason = fmt.Sprintf("selected %s by rule %s (%s)", choice.RouteID, rule.ID, strings.Join(ordering, " then "))
@@ -435,6 +544,15 @@ func Select(ctx context.Context, store *Store, rule SelectionRule, req ChoiceReq
 	}
 
 	fallbackRoute := rule.Fallback.RouteByJob[string(req.Job)]
+	if req.Job == JobDictate {
+		for route := range qualified {
+			blocked[route] = append(blocked[route], "no_active_qualification")
+		}
+		if !choice.AllowsFallback(fallbackRoute) {
+			rejections = append(rejections, "fallback_unavailable:"+fallbackRoute)
+			fallbackRoute = ""
+		}
+	}
 	if len(rejections) == 0 {
 		rejections = append(rejections, "no measured takes for this cell")
 	}
@@ -444,7 +562,11 @@ func Select(ctx context.Context, store *Store, rule SelectionRule, req ChoiceReq
 		"{condition}", req.Condition,
 		"{rejections}", strings.Join(rejections, "; "),
 	).Replace(rule.Fallback.ReasonTemplate)
-	reason += "; degraded fallback route " + fallbackRoute + " is not promoted by evidence"
+	if fallbackRoute != "" {
+		reason += "; degraded fallback route " + fallbackRoute + " is not promoted by evidence"
+	} else {
+		reason += "; no safe local fallback"
+	}
 	choice.RouteID = fallbackRoute
 	choice.Degraded = true
 	choice.Fallback = true
@@ -454,13 +576,16 @@ func Select(ctx context.Context, store *Store, rule SelectionRule, req ChoiceReq
 			Job: req.Job, Platform: req.Platform, Condition: req.Condition,
 			RequestedRouteID: "", FallbackRouteID: fallbackRoute,
 			Cause: reason, Source: "selection",
-			SourceRef: fmt.Sprintf("%s/%s/%s", req.Job, req.Platform, req.Condition),
 		}); err != nil {
 			return Choice{}, fmt.Errorf("record degraded fallback: %w", err)
 		}
 	}
 	return choice, nil
 }
+
+// AllowsFallback keeps revoked and explicitly rejected routes out of both
+// declared and replacement-worker fallback paths.
+func (c Choice) AllowsFallback(route string) bool { return route != "" && len(c.blocked[route]) == 0 }
 
 func completeMetric(takes []TakeWithReadings, metric string) bool {
 	for _, tr := range takes {
@@ -514,53 +639,68 @@ func evaluateEligibility(rule SelectionRule, req ChoiceRequest, ev RouteEvidence
 	return reasons
 }
 
-type dictationCounts struct{ words, edits, positive, exact int }
+type DictationCounts struct {
+	Words    int64 `json:"ref_words"`
+	Edits    int64 `json:"edits"`
+	Positive int64 `json:"positive_attempts"`
+	Exact    int64 `json:"exact_matches"`
+	Controls int64 `json:"no_target_attempts"`
+}
 
 // Reconstruct the corpus denominator from the sensor's integer counts.
 // Missing or contradictory evidence must not become a zero-error result.
-func dictationTotals(takes []TakeWithReadings, noTarget map[string]bool) (dictationCounts, error) {
-	var total dictationCounts
+func dictationTotals(takes []TakeWithReadings) (DictationCounts, error) {
+	var total DictationCounts
 	for _, tr := range takes {
-		var words, edits int
+		var words, edits, substituted, inserted, deleted, hypWords int64
 		var hasWER, hasExact, hasControl bool
 		var exact float64
 		invalid := fmt.Errorf("invalid_dictation_readings:%s", tr.Take.ID)
 		for _, r := range tr.Readings {
 			switch r.Metric {
 			case "false_insertion":
-				if hasControl || r.Kind != "defect_floor" || !r.Passed || r.Value != 0 {
+				if hasControl || r.SensorID != "dictate_accuracy" || r.Kind != "defect_floor" || !r.Passed || r.Value != 0 {
 					return total, invalid
 				}
 				hasControl = true
 			case "wer":
-				if hasWER {
+				if hasWER || r.Kind != "quality" || r.SensorID != "dictate_accuracy" {
 					return total, invalid
 				}
 				hasWER = true
-				for _, key := range []string{"ref_words", "substitutions", "insertions", "deletions"} {
+				for _, key := range []string{"ref_words", "hyp_words", "substitutions", "insertions", "deletions"} {
 					n, ok := r.Detail[key].(float64)
 					if !ok || n < 0 || n > math.MaxInt32 || n != math.Trunc(n) {
 						return total, invalid
 					}
-					if key == "ref_words" {
-						words = int(n)
-					} else {
-						edits += int(n)
+					switch key {
+					case "ref_words":
+						words = int64(n)
+					case "hyp_words":
+						hypWords = int64(n)
+					case "substitutions":
+						substituted = int64(n)
+					case "insertions":
+						inserted = int64(n)
+					case "deletions":
+						deleted = int64(n)
 					}
 				}
-				if words == 0 || round6(float64(edits)/float64(words)) != r.Value {
+				edits = substituted + inserted + deleted
+				if words == 0 || substituted+deleted > words || hypWords != words-deleted+inserted || round6(float64(edits)/float64(words)) != r.Value {
 					return total, invalid
 				}
 			case "zero_edit_rate":
-				if hasExact {
+				if hasExact || r.Kind != "quality" || r.SensorID != "dictate_accuracy" {
 					return total, invalid
 				}
 				hasExact = true
 				exact = r.Value
 			}
 		}
-		if noTarget[tr.Take.CaseID] {
-			if !hasControl || hasWER || hasExact {
+		if hasControl {
+			total.Controls++
+			if hasWER || hasExact {
 				return total, invalid
 			}
 			continue
@@ -568,12 +708,12 @@ func dictationTotals(takes []TakeWithReadings, noTarget map[string]bool) (dictat
 		if !hasWER || !hasExact || hasControl || (exact != 0 && exact != 1) || (edits == 0) != (exact == 1) {
 			return total, invalid
 		}
-		total.positive++
-		total.words += words
-		total.edits += edits
-		total.exact += int(exact)
+		total.Positive++
+		total.Words += words
+		total.Edits += edits
+		total.Exact += int64(exact)
 	}
-	if total.words == 0 {
+	if total.Words == 0 {
 		return total, errors.New("missing_positive_dictation_cases")
 	}
 	return total, nil
@@ -652,7 +792,7 @@ func ExplainChoice(ctx context.Context, store *Store, rule SelectionRule, req Ch
 	}
 	criteria := rule.Ranking[string(req.Job)]
 	summary := fmt.Sprintf("Rule %s (%s, arithmetic=%s, default aggregation=%s) chose route %s for job %s on %s/%s.",
-		rule.ID, RuleSHA256()[:12], rule.Arithmetic, rule.Aggregation, choice.RouteID, req.Job, req.Platform, req.Condition)
+		rule.ID, choice.RuleSHA256[:12], rule.Arithmetic, rule.Aggregation, choice.RouteID, req.Job, req.Platform, req.Condition)
 	if choice.Degraded {
 		summary += " DEGRADED fallback: " + choice.Reason
 	} else {
@@ -687,8 +827,8 @@ func ExplainChoice(ctx context.Context, store *Store, rule SelectionRule, req Ch
 	return Explanation{
 		Choice: choice, Summary: summary, Evidence: evidenceLines,
 		Rule: RuleSummary{
-			ID: rule.ID, SHA256: RuleSHA256(), Arithmetic: rule.Arithmetic, Aggregation: rule.Aggregation,
-			Eligibility: rule.Eligibility, Operator: rule.OperatorPicks, Ranking: criteria,
+			ID: rule.ID, SHA256: choice.RuleSHA256, Arithmetic: rule.Arithmetic, Aggregation: rule.Aggregation,
+			Dictation: rule.Dictation, Eligibility: rule.Eligibility, Operator: rule.OperatorPicks, Ranking: criteria,
 			TieBreak: rule.TieBreak, Fallback: rule.Fallback,
 		},
 	}, nil

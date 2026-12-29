@@ -157,21 +157,9 @@
       "testId": "dictation-corpus-list",
       "selector": "[data-testid=\"dictation-corpus-list\"]"
     },
-    "dictationStudio.evalTable": {
-      "testId": "dictation-eval-table",
-      "selector": "[data-testid=\"dictation-eval-table\"]"
-    },
-    "dictationStudio.evalSummary": {
-      "testId": "dictation-eval-summary",
-      "selector": "[data-testid=\"dictation-eval-summary\"]"
-    },
-    "dictationStudio.evalClips": {
-      "testId": "dictation-eval-clips",
-      "selector": "[data-testid=\"dictation-eval-clips\"]"
-    },
-    "dictationStudio.lengthCurveChart": {
-      "testId": "dictation-length-curve-chart",
-      "selector": "[data-testid=\"dictation-length-curve-chart\"]"
+    "dictationStudio.routeEvidence": {
+      "testId": "dictation-route-evidence",
+      "selector": "[data-testid=\"dictation-route-evidence\"]"
     },
     "dictationStudio.promptInput": {
       "testId": "dictation-prompt-input",
@@ -188,138 +176,6 @@
     "dictationStudio.startExperiment": {
       "testId": "dictation-start-experiment",
       "selector": "[data-testid=\"dictation-start-experiment\"]"
-    },
-    "dictationStudio.refreshExperiments": {
-      "testId": "dictation-refresh-experiments",
-      "selector": "[data-testid=\"dictation-refresh-experiments\"]"
-    },
-    "dictationStudio.experimentName": {
-      "testId": "dictation-experiment-name",
-      "selector": "[data-testid=\"dictation-experiment-name\"]"
-    },
-    "dictationStudio.experimentMetricsOnly": {
-      "testId": "dictation-experiment-metrics-only",
-      "selector": "[data-testid=\"dictation-experiment-metrics-only\"]"
-    },
-    "dictationStudio.experimentEngines": {
-      "testId": "dictation-experiment-engines",
-      "selector": "[data-testid=\"dictation-experiment-engines\"]"
-    },
-    "dictationStudio.experimentLongForm": {
-      "testId": "dictation-experiment-long-form",
-      "selector": "[data-testid=\"dictation-experiment-long-form\"]"
-    },
-    "dictationStudio.experimentSeed": {
-      "testId": "dictation-experiment-seed",
-      "selector": "[data-testid=\"dictation-experiment-seed\"]"
-    },
-    "dictationStudio.experimentTargetDuration": {
-      "testId": "dictation-experiment-target-duration",
-      "selector": "[data-testid=\"dictation-experiment-target-duration\"]"
-    },
-    "dictationStudio.experimentGapMs": {
-      "testId": "dictation-experiment-gap-ms",
-      "selector": "[data-testid=\"dictation-experiment-gap-ms\"]"
-    },
-    "dictationStudio.experimentTagContains": {
-      "testId": "dictation-experiment-tag-contains",
-      "selector": "[data-testid=\"dictation-experiment-tag-contains\"]"
-    },
-    "dictationStudio.experimentRealtimeRepeats": {
-      "testId": "dictation-experiment-realtime-repeats",
-      "selector": "[data-testid=\"dictation-experiment-realtime-repeats\"]"
-    },
-    "dictationStudio.experimentLatencyTailSeconds": {
-      "testId": "dictation-experiment-latency-tail-seconds",
-      "selector": "[data-testid=\"dictation-experiment-latency-tail-seconds\"]"
-    },
-    "dictationStudio.experimentOverlapMaxWindow": {
-      "testId": "dictation-experiment-overlap-max-window",
-      "selector": "[data-testid=\"dictation-experiment-overlap-max-window\"]"
-    },
-    "dictationStudio.experimentSweepDurations": {
-      "testId": "dictation-experiment-sweep-durations",
-      "selector": "[data-testid=\"dictation-experiment-sweep-durations\"]"
-    },
-    "dictationStudio.experimentDroppedSpanThreshold": {
-      "testId": "dictation-experiment-dropped-span-threshold",
-      "selector": "[data-testid=\"dictation-experiment-dropped-span-threshold\"]"
-    },
-    "dictationStudio.experimentChunkMs": {
-      "testId": "dictation-experiment-chunk-ms",
-      "selector": "[data-testid=\"dictation-experiment-chunk-ms\"]"
-    },
-    "dictationStudio.experimentOverlapMaxStall": {
-      "testId": "dictation-experiment-overlap-max-stall",
-      "selector": "[data-testid=\"dictation-experiment-overlap-max-stall\"]"
-    },
-    "dictationStudio.experimentOverlapWindow": {
-      "testId": "dictation-experiment-overlap-window",
-      "selector": "[data-testid=\"dictation-experiment-overlap-window\"]"
-    },
-    "dictationStudio.experimentOverlapCommitRuns": {
-      "testId": "dictation-experiment-overlap-commit-runs",
-      "selector": "[data-testid=\"dictation-experiment-overlap-commit-runs\"]"
-    },
-    "dictationStudio.experimentVadSilence": {
-      "testId": "dictation-experiment-vad-silence",
-      "selector": "[data-testid=\"dictation-experiment-vad-silence\"]"
-    },
-    "dictationStudio.experimentSpeakerFallback": {
-      "testId": "dictation-experiment-speaker-fallback",
-      "selector": "[data-testid=\"dictation-experiment-speaker-fallback\"]"
-    },
-    "dictationStudio.experimentAdvanced": {
-      "testId": "dictation-experiment-advanced",
-      "selector": "[data-testid=\"dictation-experiment-advanced\"]"
-    },
-    "dictationStudio.clipPicker": {
-      "testId": "dictation-clip-picker",
-      "selector": "[data-testid=\"dictation-clip-picker\"]"
-    },
-    "dictationStudio.clipPickerCount": {
-      "testId": "dictation-clip-picker-count",
-      "selector": "[data-testid=\"dictation-clip-picker-count\"]"
-    },
-    "dictationStudio.clipPickerSelectAll": {
-      "testId": "dictation-clip-picker-select-all",
-      "selector": "[data-testid=\"dictation-clip-picker-select-all\"]"
-    },
-    "dictationStudio.clipPickerClear": {
-      "testId": "dictation-clip-picker-clear",
-      "selector": "[data-testid=\"dictation-clip-picker-clear\"]"
-    },
-    "dictationStudio.experimentNoiseTypes": {
-      "testId": "dictation-experiment-noise-types",
-      "selector": "[data-testid=\"dictation-experiment-noise-types\"]"
-    },
-    "dictationStudio.experimentSnrDb": {
-      "testId": "dictation-experiment-snr-db",
-      "selector": "[data-testid=\"dictation-experiment-snr-db\"]"
-    },
-    "dictationStudio.experimentCompetingVoices": {
-      "testId": "dictation-experiment-competing-voices",
-      "selector": "[data-testid=\"dictation-experiment-competing-voices\"]"
-    },
-    "dictationStudio.experimentSpeakerProfile": {
-      "testId": "dictation-experiment-speaker-profile",
-      "selector": "[data-testid=\"dictation-experiment-speaker-profile\"]"
-    },
-    "dictationStudio.experimentLiveProgress": {
-      "testId": "dictation-experiment-live-progress",
-      "selector": "[data-testid=\"dictation-experiment-live-progress\"]"
-    },
-    "dictationStudio.experimentResults": {
-      "testId": "dictation-experiment-results",
-      "selector": "[data-testid=\"dictation-experiment-results\"]"
-    },
-    "dictationStudio.experimentConditions": {
-      "testId": "dictation-experiment-conditions",
-      "selector": "[data-testid=\"dictation-experiment-conditions\"]"
-    },
-    "dictationStudio.compareExperiments": {
-      "testId": "dictation-compare-experiments",
-      "selector": "[data-testid=\"dictation-compare-experiments\"]"
     },
     "dictationStudio.compareResults": {
       "testId": "dictation-compare-results",
@@ -348,6 +204,18 @@
     "wakeWord.sampleCount": {
       "testId": "wake-word-sample-count",
       "selector": "[data-testid=\"wake-word-sample-count\"]"
+    },
+    "wakeWord.test": {
+      "testId": "wake-word-test",
+      "selector": "[data-testid=\"wake-word-test\"]"
+    },
+    "wakeWord.testSimilar": {
+      "testId": "wake-word-test-similar",
+      "selector": "[data-testid=\"wake-word-test-similar\"]"
+    },
+    "wakeWord.testStatus": {
+      "testId": "wake-word-test-status",
+      "selector": "[data-testid=\"wake-word-test-status\"]"
     },
     "library.usevoiceinput.root": {
       "testId": "usevoiceinput",
@@ -464,17 +332,6 @@
         }
       ]
     },
-    "dictationStudio.variantReviewAudio": {
-      "description": "Source variant review audio player by clip id",
-      "selectorPattern": "[data-testid=\"dictation-review-audio-${id}\"]",
-      "testIdPattern": "dictation-review-audio-${id}",
-      "params": [
-        {
-          "name": "id",
-          "type": "string"
-        }
-      ]
-    },
     "dictationStudio.clipDelete": {
       "description": "Delete-clip button by clip id",
       "selectorPattern": "[data-testid=\"dictation-clip-delete-${id}\"]",
@@ -485,125 +342,11 @@
           "type": "string"
         }
       ]
-    },
-    "dictationStudio.evalRow": {
-      "description": "Eval comparison table row by strategy key",
-      "selectorPattern": "[data-testid=\"dictation-eval-row-${strategy}\"]",
-      "testIdPattern": "dictation-eval-row-${strategy}",
-      "params": [
-        {
-          "name": "strategy",
-          "type": "string"
-        }
-      ]
-    },
-    "dictationStudio.evalClip": {
-      "description": "Eval per-clip drilldown row by strategy and clip id",
-      "selectorPattern": "[data-testid=\"dictation-eval-clip-${strategy}-${clipId}\"]",
-      "testIdPattern": "dictation-eval-clip-${strategy}-${clipId}",
-      "params": [
-        {
-          "name": "strategy",
-          "type": "string"
-        },
-        {
-          "name": "clipId",
-          "type": "string"
-        }
-      ]
-    },
-    "dictationStudio.experimentRow": {
-      "description": "Experiment history row by experiment id",
-      "selectorPattern": "[data-testid=\"dictation-experiment-row-${id}\"]",
-      "testIdPattern": "dictation-experiment-row-${id}",
-      "params": [
-        {
-          "name": "id",
-          "type": "string"
-        }
-      ]
-    },
-    "dictationStudio.experimentWait": {
-      "description": "Wait button by experiment id",
-      "selectorPattern": "[data-testid=\"dictation-experiment-wait-${id}\"]",
-      "testIdPattern": "dictation-experiment-wait-${id}",
-      "params": [
-        {
-          "name": "id",
-          "type": "string"
-        }
-      ]
-    },
-    "dictationStudio.experimentReport": {
-      "description": "Report button by experiment id",
-      "selectorPattern": "[data-testid=\"dictation-experiment-report-${id}\"]",
-      "testIdPattern": "dictation-experiment-report-${id}",
-      "params": [
-        {
-          "name": "id",
-          "type": "string"
-        }
-      ]
-    },
-    "dictationStudio.experimentCancel": {
-      "description": "Cancel button by experiment id",
-      "selectorPattern": "[data-testid=\"dictation-experiment-cancel-${id}\"]",
-      "testIdPattern": "dictation-experiment-cancel-${id}",
-      "params": [
-        {
-          "name": "id",
-          "type": "string"
-        }
-      ]
-    },
-    "dictationStudio.experimentCancelConfirm": {
-      "description": "Confirm-cancel button by experiment id",
-      "selectorPattern": "[data-testid=\"dictation-experiment-cancel-confirm-${id}\"]",
-      "testIdPattern": "dictation-experiment-cancel-confirm-${id}",
-      "params": [
-        {
-          "name": "id",
-          "type": "string"
-        }
-      ]
-    },
-    "dictationStudio.experimentCancelDismiss": {
-      "description": "Dismiss-cancel button by experiment id",
-      "selectorPattern": "[data-testid=\"dictation-experiment-cancel-dismiss-${id}\"]",
-      "testIdPattern": "dictation-experiment-cancel-dismiss-${id}",
-      "params": [
-        {
-          "name": "id",
-          "type": "string"
-        }
-      ]
-    },
-    "dictationStudio.experimentCompare": {
-      "description": "Compare-selection checkbox by experiment id",
-      "selectorPattern": "[data-testid=\"dictation-experiment-compare-${id}\"]",
-      "testIdPattern": "dictation-experiment-compare-${id}",
-      "params": [
-        {
-          "name": "id",
-          "type": "string"
-        }
-      ]
-    },
-    "dictationStudio.clipPick": {
-      "description": "Corpus clip-picker checkbox by clip id",
-      "selectorPattern": "[data-testid=\"dictation-clip-pick-${id}\"]",
-      "testIdPattern": "dictation-clip-pick-${id}",
-      "params": [
-        {
-          "name": "id",
-          "type": "string"
-        }
-      ]
     }
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "d18a7d6ba62755de18b93b06d3626f2c0ebd15ba0a78c46d1150c96f9699286c",
-    "ui/src/consts/selectors.ts": "6833b700b01e35064705d82f9ff7c1ecb12c168f13dbdc7ee5c437efe1b19803",
+    "ui/src/consts/selectors.ts": "76264408035279da21c263ad340301fbf541ff6c0cf9710190eda213e61594bc",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

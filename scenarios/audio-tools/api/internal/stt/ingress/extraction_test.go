@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -124,4 +126,35 @@ func TestExtractionSkipsOnlyDigitalSilence(t *testing.T) {
 	require.Equal(t, []byte{0, 0, 0, 0, 0, 0, 1, 0, 0, 0}, pcm)
 	require.Equal(t, [][]byte{{0, 0, 1, 0}}, ext.Windows)
 	require.Equal(t, []bool{false, true, false}, degraded)
+}
+
+type deadlineProbe struct{ calls int }
+
+func (p *deadlineProbe) Extract(ctx context.Context, pcm []byte) ([]byte, error) {
+	p.calls++
+	<-ctx.Done()
+	return pcm, nil // Even a correctly sized late response is unusable.
+}
+
+func TestSegmentExtractionBudgetIsLocalToOneTurn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		probe := &deadlineProbe{}
+		separate := ingress.NewSegmentExtraction(probe)
+		pcm := []byte{1, 2}
+		start := time.Now()
+		_, failed := separate(t.Context(), []byte{0, 0})
+		require.False(t, failed)
+		for range 2 {
+			out, failed := separate(t.Context(), pcm)
+			require.True(t, failed)
+			require.Equal(t, pcm, out)
+		}
+		require.Equal(t, 1, probe.calls)
+		require.Equal(t, 6*time.Second, time.Since(start))
+		start = time.Now()
+		_, failed = ingress.ExtractPCM(t.Context(), probe, pcm)
+		require.True(t, failed)
+		require.Equal(t, 2, probe.calls)
+		require.Equal(t, 500*time.Millisecond, time.Since(start))
+	})
 }

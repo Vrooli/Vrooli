@@ -9,7 +9,13 @@ import (
 	"time"
 
 	"audio-tools/internal/controlplane"
+	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 )
+
+type observedWorker struct {
+	pid                                  int
+	artifact, modelDigest, runtimeDigest string
+}
 
 // ControlPlaneRun is the narrow command seam used by the bounded live
 // resolver. The concrete control-plane client owns binary discovery. The
@@ -495,7 +501,13 @@ func (r *LiveResolver) observe(ctx context.Context, registry *EngineRegistry) (m
 				platformSupported = true
 				reason = "attached: provider health confirmed; lifecycle ownership is external (" + reason + ")"
 			}
+			var worker observedWorker
+			if s.Resource.Serving && s.Healthy && !attached {
+				raw := s.Resource.Raw
+				worker = observedWorker{raw.PID, raw.SelectedData.Name, raw.SelectedData.SHA256, raw.ArtifactSHA256}
+			}
 			observations <- observation{id: engine.ID, facts: EngineFacts{
+				worker:            worker,
 				PlatformSupported: platformSupported,
 				Installed:         s.Installed, Running: s.Running, Healthy: s.Healthy,
 				WorkloadCapable:   len(engine.Strategies) > 0,
@@ -551,15 +563,38 @@ func (r *LiveResolver) currentAvailability() func(context.Context, string) bool 
 // ObservedDeviceClass reads the most recent placement for a single engine.
 // Cold, stale or conflicting inventory cannot establish a GPU result.
 func (r *LiveResolver) ObservedDeviceClass(engineID string) string {
+	return r.recentEngine(engineID).deviceClass()
+}
+
+// WhisperPlacement reports a device only if the worker observed by the
+// control plane is the one that returned the verified transcript.
+func (r *LiveResolver) WhisperPlacement(engineID string, identity activityedge.WhisperInferenceIdentity) (class, mode string) {
+	f := r.recentEngine(engineID)
+	if identity.OwnerPID <= 1 || identity.Generation == "" || identity.SelectedModelArtifact == "" ||
+		identity.SelectedModelSHA256 == "" || identity.RuntimeSHA256 == "" || f.SignalUnavailable ||
+		f.worker != (observedWorker{identity.OwnerPID, identity.SelectedModelArtifact, identity.SelectedModelSHA256, identity.RuntimeSHA256}) {
+		return "unobserved", ""
+	}
+	if class = f.deviceClass(); class == "unobserved" {
+		return class, ""
+	}
+	return class, f.ObservedMode
+}
+
+func (r *LiveResolver) recentEngine(engineID string) EngineFacts {
 	if r == nil {
-		return "unobserved"
+		return EngineFacts{}
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	f, ok := r.facts[engineID]
 	if !ok || !f.Running || time.Since(r.checked) > r.ttl {
-		return "unobserved"
+		return EngineFacts{}
 	}
+	return f
+}
+
+func (f EngineFacts) deviceClass() string {
 	switch f.ObservedMode {
 	case "cpu":
 		return "cpu"

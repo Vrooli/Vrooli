@@ -13,16 +13,13 @@ import (
 
 	"github.com/vrooli/api-core/identity"
 
+	"audio-tools/internal/evidence"
 	"audio-tools/internal/session"
 )
 
-// SuiteBudgets are the conversation floors from evidence/sensors.json.
-type SuiteBudgets struct {
-	MaxResponseMs float64 `json:"max_response_ms"`
-	MaxBargeInMs  float64 `json:"max_barge_in_ms"`
-}
+type SuiteBudgets = evidence.ConverseConfig
 
-var DefaultSuiteBudgets = SuiteBudgets{MaxResponseMs: 1200, MaxBargeInMs: 600}
+var DefaultSuiteBudgets = ConversationBudgets()
 
 type SuiteCheck struct {
 	Name   string  `json:"name"`
@@ -88,6 +85,7 @@ type SuiteReport struct {
 	EndedAt          time.Time         `json:"ended_at"`
 	Host             string            `json:"host"`
 	EngineMode       string            `json:"engine_mode"`
+	VAD              VADConfig         `json:"vad"`
 	Budgets          SuiteBudgets      `json:"budgets"`
 	Scenarios        []SuiteScenario   `json:"scenarios"`
 	Total            int               `json:"total"`
@@ -106,11 +104,11 @@ type SuiteReport struct {
 func RunSimulatedCallerSuite(ctx context.Context) *SuiteReport {
 	report := &SuiteReport{
 		Schema: "audio-tools.duplex-suite/v1", Topic: "audio-tools", Workstream: "AU9",
-		StartedAt: time.Now().UTC(), Host: hostname(), Budgets: DefaultSuiteBudgets,
+		StartedAt: time.Now().UTC(), Host: hostname(), Budgets: DefaultSuiteBudgets, VAD: DefaultVADConfig(),
 		EngineMode: "local: in-process local tone recognizer/synthesizer doubles over real PCM + energy VAD; hosted: production RealtimeAdapter over loopback vendor wire-shape servers; no live credentials or spend",
 		Limitations: []string{
 			"Hosted routes ran against loopback OpenAI-realtime and Gemini-Live wire-shape vendors, not live vendor endpoints; no credential or paid spend was used.",
-			"Local route latency proof uses deterministic in-process local STT/TTS doubles; the real local-engine path (streaming Zipformer STT, CUDA Kokoro TTS, non-echo local responder) is measured separately in evidence/raw/duplex-realbench.json inside the 1200 ms budget, while the host's default 2-thread Kokoro attach and unary Whisper miss it (reported honestly).",
+			"Local timing covers the production turn loop with tone doubles. The separate duplex-realbench command measures local engines.",
 			"Direct comparison is against the loopback hosted adapter baseline, not a live hosted vendor baseline; it is unblinded (named route results), so no blind win is claimed.",
 			"The loopback vendor VAD fires on the first voiced frame without an onset window; hosted barge-in latency is a lower bound, and Gemini's loopback trace measures response latency from transcript_final because its wire shape emits no VAD events.",
 		},
@@ -127,7 +125,9 @@ func RunSimulatedCallerSuite(ctx context.Context) *SuiteReport {
 		scenarioHostedSpendCap,
 	}
 	for _, run := range scenarios {
-		if ctx.Err() != nil {
+		if err := ctx.Err(); err != nil {
+			report.Scenarios = append(report.Scenarios, SuiteScenario{Name: "incomplete-suite", Failures: []string{fmt.Sprintf("%d scenarios not run: %v", len(scenarios)-len(report.Scenarios), err)}})
+			report.Failed++
 			break
 		}
 		sc := run(ctx)
@@ -377,13 +377,13 @@ func waitCompleteResponse(m *suiteMonitor, timeout time.Duration) bool {
 }
 
 func newLocalCoordinator(chain *LocalChain) (*Coordinator, error) {
-	registry, err := NewProviderRegistry(ProviderRegistration{ProviderID: "local-duplex", Provider: chain, ModelID: "local-chain-v1"})
+	registry, err := NewProviderRegistry(chain.Route().Registration(chain))
 	if err != nil {
 		return nil, err
 	}
 	return NewCoordinator(CoordinatorConfig{
 		NewTrace: newTrace, Registry: registry,
-		Routes: []Route{{ID: "local", ProviderID: "local-duplex", ModelID: "local-chain-v1", Kind: RouteLocal, Label: "Local chain", Default: true}},
+		Routes: []Route{chain.Route()},
 	})
 }
 
@@ -397,9 +397,10 @@ func newHostedCoordinator(chain *LocalChain, adapter *RealtimeAdapter, consent *
 	if wallet == nil {
 		wallet = &suiteWallet{}
 	}
+	hosted := adapter.Route("Hosted ceiling", 100000)
 	registry, err := NewProviderRegistry(
-		ProviderRegistration{ProviderID: "local-duplex", Provider: chain, ModelID: "local-chain-v1"},
-		ProviderRegistration{ProviderID: adapter.ProviderID, Provider: adapter, ModelID: adapter.Model},
+		chain.Route().Registration(chain),
+		hosted.Registration(adapter),
 	)
 	if err != nil {
 		return nil, nil, err
@@ -407,10 +408,7 @@ func newHostedCoordinator(chain *LocalChain, adapter *RealtimeAdapter, consent *
 	policy := NewAdmissionPolicy(100000, HostedCatalogEligibility, consent, capacity, wallet)
 	coord, err := NewCoordinator(CoordinatorConfig{
 		NewTrace: newTrace, Registry: registry, Admission: policy,
-		Routes: []Route{
-			{ID: "local", ProviderID: "local-duplex", ModelID: "local-chain-v1", Kind: RouteLocal, Label: "Local chain", Default: true},
-			{ID: adapter.ProviderID, ProviderID: adapter.ProviderID, ModelID: adapter.Model, Kind: RouteHosted, Label: "Hosted ceiling", Ceiling: true, MinBudgetMicros: 1000, MaxBudgetMicros: 100000},
-		},
+		Routes:                 []Route{chain.Route(), hosted},
 		ConsentRecheckInterval: 100 * time.Millisecond,
 	})
 	return coord, policy, err
@@ -435,6 +433,11 @@ func finishScenario(name, route string, started time.Time, checks []SuiteCheck, 
 	for _, c := range checks {
 		if !c.Passed {
 			sc.Failures = append(sc.Failures, fmt.Sprintf("%s: %s (value=%v%s)", c.Name, c.Detail, c.Value, c.Unit))
+		}
+	}
+	if trace != nil {
+		if err := trace.Qualify(route); err != nil {
+			sc.Failures = append(sc.Failures, err.Error())
 		}
 	}
 	sc.Trace = trace
@@ -1241,8 +1244,8 @@ func compareLocalHosted(scenarios []SuiteScenario) *DirectComparison {
 	localDrop, localDropCite := passAll("local-barge-in", "local-dropped-connection")
 	hostedDrop, hostedDropCite := passAll("hosted-openai-barge-in", "hosted-openai-dropped-connection")
 	criteria := []ComparisonCriterion{
-		{Criterion: "turn-taking: silence ends turn and response starts inside 1200ms", Local: localTurn, Hosted: hostedTurn, LocalCite: localTurnCite, HostedCite: hostedTurnCite},
-		{Criterion: "barge-in cuts playback inside 600ms with no frames after cancel", Local: localBarge, Hosted: hostedBarge, LocalCite: localBargeCite, HostedCite: hostedBargeCite},
+		{Criterion: "turn-taking: silence ends turn and response starts inside budget", Local: localTurn, Hosted: hostedTurn, LocalCite: localTurnCite, HostedCite: hostedTurnCite},
+		{Criterion: "barge-in cuts playback inside budget with no frames after cancel", Local: localBarge, Hosted: hostedBarge, LocalCite: localBargeCite, HostedCite: hostedBargeCite},
 		{Criterion: "no cut-off of caller or assistant; response completes", Local: localTurn && localBarge, Hosted: hostedTurn && hostedBarge, LocalCite: localTurnCite + "," + localBargeCite, HostedCite: hostedTurnCite + "," + hostedBargeCite},
 		{Criterion: "dropped connection preserves the conversation thread", Local: localDrop, Hosted: hostedDrop, LocalCite: localDropCite, HostedCite: hostedDropCite},
 	}

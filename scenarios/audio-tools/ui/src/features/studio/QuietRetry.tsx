@@ -1,23 +1,22 @@
 import type { ReviewHandler } from "../dictation-studio/components/DictationRecorder";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { amplifiedCopy } from "./quietAudio";
-import { transcribeAudioDetailed } from "../../audio-integration/api/voice";
+import { encodeWavFromPcm16, TARGET_SAMPLE_RATE } from "@vrooli/audio-capture-browser";
+import { SpeakerNotices } from "../dictation-studio/components/SpeakerNotices";
+import { speakerWarning, type SpeakerWarnings } from "../dictation-studio/speakerWarnings";
+import { localReplay, type ReplayHints } from "../dictation-studio/localReplay";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { resolveModel } from "../../services/models";
 
-interface QuietRetryProps {
-  pcm: Int16Array;
-  retryPcm?: Int16Array;
-  initialPrompt?: string;
+interface QuietRetryProps extends ReplayHints {
+  amplified: Int16Array;
   onReview: ReviewHandler;
   onAutoStart?: () => void;
 }
 
-export function QuietRetry({ pcm, retryPcm, initialPrompt, onReview, onAutoStart }: QuietRetryProps) {
+export function QuietRetry({ amplified, initialPrompt, language, onReview, onAutoStart }: QuietRetryProps) {
   const { t } = useTranslation();
   const labels = strings.studio.dictate;
-  const [state, setState] = useState<"idle" | "busy" | "failed" | "rejected">("idle");
+  const [state, setState] = useState<"idle" | "busy" | "failed" | SpeakerWarnings>("idle");
   // The editor can acquire unsaved changes while recognition is pending.
   const review = useRef(onReview);
   useLayoutEffect(() => { review.current = onReview; }, [onReview]);
@@ -26,7 +25,7 @@ export function QuietRetry({ pcm, retryPcm, initialPrompt, onReview, onAutoStart
   useLayoutEffect(() => {
     setState("idle");
     return () => { current.current?.abort(); current.current = null; };
-  }, [pcm, retryPcm, initialPrompt]);
+  }, [amplified, initialPrompt, language]);
 
   const retry = useCallback(async () => {
     current.current?.abort();
@@ -34,31 +33,19 @@ export function QuietRetry({ pcm, retryPcm, initialPrompt, onReview, onAutoStart
     current.current = attempt;
     setState("busy");
     try {
-      const result = await resolveModel({ capability: "stt", language: "en", engineId: "whisper-local", requireLocalBatch: true }, attempt.signal);
+      const reply = await localReplay(
+        () => encodeWavFromPcm16(amplified, TARGET_SAMPLE_RATE), attempt.signal, { initialPrompt, language },
+      );
       if (attempt.signal.aborted) return;
-      const model = result.ok && result.data.model;
-      if (model && model.readiness === "available" && model.id.trim() &&
-          model.engineIds.includes("whisper-local") && model.providerIds.includes("whisper-stt")) {
-        const copy = amplifiedCopy(pcm, retryPcm);
-        const { text, speakerPolicy } = await transcribeAudioDetailed(copy, "en", {
-          providerTier: "local", providerId: "whisper-stt", modelId: model.id, initialPrompt,
-        }, attempt.signal);
-        if (attempt.signal.aborted) return;
-        if (speakerPolicy === "rejected") {
-          setState("rejected");
-          return;
-        }
-        if (text.trim() && (!speakerPolicy || speakerPolicy === "applied" || speakerPolicy === "degraded")) {
-          if (speakerPolicy === "degraded") review.current(text.trim(), { unverified: true });
-          else review.current(text.trim());
-          return;
-        }
-      }
+      if (reply.rejected) setState(speakerWarning("excluded", reply.cause));
+      else if (reply.unverified) review.current(reply.text, speakerWarning("unverified", reply.cause));
+      else review.current(reply.text);
+      return;
     } catch {
       // Keep the recording available without falling back to another provider.
     }
     if (!attempt.signal.aborted) setState("failed");
-  }, [pcm, retryPcm, initialPrompt]);
+  }, [amplified, initialPrompt, language]);
 
   useEffect(() => {
     if (!onAutoStart || state !== "idle") return;
@@ -71,7 +58,7 @@ export function QuietRetry({ pcm, retryPcm, initialPrompt, onReview, onAutoStart
     return () => clearTimeout(timer);
   }, [onAutoStart, retry, state]);
 
-  if (state === "rejected") return <span role="status">{t(strings.dictationStudio.speakerRejected)}</span>;
+  if (typeof state === "object") return <SpeakerNotices warnings={state} inline />;
 
   return (
     <div className="st-stack">

@@ -150,3 +150,50 @@ func (c *fakeClock) advance(d time.Duration) {
 	defer c.mu.Unlock()
 	c.t = c.t.Add(d)
 }
+
+// A five-second stream admission can expire before a cold worker finishes
+// starting. The next stream must be able to share the same recovery.
+func TestEnsureRunningOutlivesFirstCaller(t *testing.T) {
+	started := make(chan context.Context, 1)
+	ready := make(chan struct{})
+	e := newTestEnsurer(func(ctx context.Context, _ string, _ ...string) error {
+		started <- ctx
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ready:
+			return nil
+		}
+	}, time.Now)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- e.EnsureRunning(ctx, "whisper") }()
+	worker := <-started
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("first caller must stop waiting, got %v", err)
+	}
+	if _, bounded := worker.Deadline(); !bounded || worker.Err() != nil {
+		t.Error("cold start must remain active with a finite deadline")
+	}
+	close(ready)
+	if err := e.EnsureRunning(context.Background(), "whisper"); err != nil {
+		t.Fatalf("an expired admission interrupted the next turn: %v", err)
+	}
+	if len(started) != 0 {
+		t.Fatal("a second lifecycle ran instead of joining the first")
+	}
+}
+
+func TestEnsureRunningCanceledBeforeEntryDoesNotStart(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	e := newTestEnsurer(func(context.Context, string, ...string) error {
+		t.Error("started a resource after cancellation")
+		return nil
+	}, time.Now)
+	if err := e.EnsureRunning(ctx, "whisper"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected cancellation, got %v", err)
+	}
+}

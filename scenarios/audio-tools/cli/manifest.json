@@ -80,7 +80,17 @@
         },
         {
           "name": "run-simulated",
-          "description": "Run local policy and adapter qualification and persist a labelled simulated receipt",
+          "description": "Run local policy fixtures and save a simulation to a new archive or the lab",
+          "flags": [
+            {
+              "name": "evidence-path",
+              "description": "Save a new private archive locally without a lab write"
+            },
+            {
+              "name": "device-profile",
+              "description": "Observed host profile for the simulated receipt"
+            }
+          ],
           "binding": {
             "kind": "local"
           },
@@ -88,6 +98,7 @@
             "effect": "write",
             "run_eligible": true,
             "permissions": [
+              "filesystem:write",
               "network:internal"
             ]
           }
@@ -119,7 +130,13 @@
         },
         {
           "name": "run-host-portability",
-          "description": "Record per-capability D1/D2 model resolutions, run bounded D1 Whisper CPU and D2 Sherpa int8 inference, and report the D1 accelerator cell honestly",
+          "description": "Measure D1 CPU and D2 streaming inference and save observations to a new archive or the lab",
+          "flags": [
+            {
+              "name": "evidence-path",
+              "description": "Save a new private archive locally without a lab write"
+            }
+          ],
           "binding": {
             "kind": "local"
           },
@@ -127,13 +144,21 @@
             "effect": "write",
             "run_eligible": true,
             "permissions": [
+              "filesystem:read",
+              "filesystem:write",
               "network:internal"
             ]
           }
         },
         {
           "name": "run-acceptance-join",
-          "description": "Validate fresh owner receipts and persist one provenance-preserving acceptance join",
+          "description": "Inspect a local archive or assess fresh lab receipts for the running build",
+          "flags": [
+            {
+              "name": "receipt-path",
+              "description": "Inspect a local evidence archive without publishing or qualifying it"
+            }
+          ],
           "binding": {
             "kind": "local"
           },
@@ -141,6 +166,7 @@
             "effect": "write",
             "run_eligible": true,
             "permissions": [
+              "filesystem:read",
               "network:internal"
             ]
           }
@@ -482,6 +508,12 @@
               "name": "engine",
               "description": "Optional request-scoped STT engine override; does not change the saved streaming configuration",
               "local_only": true
+            },
+            {
+              "name": "segment-separation",
+              "bool": true,
+              "local_only": true,
+              "description": "Separate final VAD segments without previews for this stream. Requires --engine whisper-local, speaker enrollment, filtering and separation"
             },
             {
               "name": "initial-prompt",
@@ -938,6 +970,12 @@
             {
               "name": "out",
               "description": "Output file path (default stdout)",
+              "local_only": true
+            },
+            {
+              "name": "local-only",
+              "bool": true,
+              "description": "Require local synthesis and bypass stored remote provider credentials",
               "local_only": true
             },
             {

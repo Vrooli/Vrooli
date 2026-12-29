@@ -9,6 +9,8 @@ import (
 	"errors"
 	"time"
 
+	"audio-tools/internal/routejobs"
+
 	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 )
 
@@ -33,6 +35,7 @@ type Confidence struct {
 
 // Request is the per-call input to the chain.
 type Request struct {
+	Phase                   routejobs.InferencePhase
 	Audio                   []byte
 	Format                  string
 	Language                string
@@ -436,8 +439,9 @@ type SegmentEvent struct {
 	ExtractionFailed bool
 	// SpeakerPolicy is populated by the egress gate for emitted segments so
 	// native streaming exposes applied vs degraded verification state.
-	SpeakerPolicy    string
-	DetectedLanguage string
+	SpeakerPolicy      string
+	SpeakerPolicyCause SpeakerPolicyCause
+	DetectedLanguage   string
 	// Per-segment trace; the chain may stamp these from the locked tier
 	// if the adapter doesn't fill them in.
 	ProviderTier ProviderTier
@@ -460,9 +464,31 @@ type WakeWordEvent struct {
 	SampleID string
 }
 
+// SpeakerPolicyCause is shared by rejected and emitted segments. A cause
+// crosses the wire and the resume ledger, so never use free-form diagnostics.
+type SpeakerPolicyCause string
+
+const (
+	SpeakerInsufficientSpeech      SpeakerPolicyCause = "insufficient_speech"
+	SpeakerVerificationUnavailable SpeakerPolicyCause = "verification_unavailable"
+	SpeakerMismatch                SpeakerPolicyCause = "speaker_mismatch"
+	SpeakerSeparationUnavailable   SpeakerPolicyCause = "separation_unavailable"
+)
+
+// Code omits unrecognized values, including those read from a resumed turn.
+func (c SpeakerPolicyCause) Code() string {
+	switch c {
+	case SpeakerInsufficientSpeech, SpeakerVerificationUnavailable, SpeakerMismatch, SpeakerSeparationUnavailable:
+		return string(c)
+	default:
+		return ""
+	}
+}
+
 type SpeakerRejectionEvent struct {
-	Reason       string
-	FallbackUsed bool
+	Reason             string
+	FallbackUsed       bool
+	SpeakerPolicyCause SpeakerPolicyCause
 	// Score is the best cosine-similarity the active profiles produced for the
 	// rejected segment (0 when verification could not run); Threshold is the
 	// configured match cutoff. The browser transport forwards both so the

@@ -47,11 +47,19 @@ func (h *handlers) transcribePrimitive() cliapp.PrimitiveHandler {
 			if resp == nil || resp.Msg == nil {
 				return nil, fmt.Errorf("server returned no transcription")
 			}
+			if withholdSpeakerTranscript(resp.Msg) {
+				resp.Msg.Text = ""
+				resp.Msg.WordTimestamps = nil
+				resp.Msg.Filtered = true
+				if resp.Msg.FilterReason == "" {
+					resp.Msg.FilterReason = "speaker policy withheld the transcript"
+				}
+			}
 			return resp.Msg, nil
 		},
 		func(ctx cliapp.RunContext, resp *sttv1.TranscribeResponse) error {
 			disposition := resp.GetPolicyDetails()["speaker_extraction_disposition"]
-			if disposition == "rejected" {
+			if withholdSpeakerTranscript(resp) {
 				return cliapp.RenderMutationReport(ctx.Stdout(), cliapp.MutationReport{
 					Result: []string{"Speaker policy withheld the transcript."},
 				})
@@ -71,6 +79,20 @@ func (h *handlers) transcribePrimitive() cliapp.PrimitiveHandler {
 	)
 }
 
+// The CLI has no approval step. Fallback can preserve a draft in Pan, but
+// direct text output requires positive proof once speaker filtering is known.
+func directSpeakerText(policy string, expected bool) bool {
+	return policy == "applied" || (policy == "" && !expected)
+}
+
+func withholdSpeakerTranscript(resp *sttv1.TranscribeResponse) bool {
+	details := resp.GetPolicyDetails()
+	_, expected := details["speaker_verification_applied"]
+	return details["speaker_extraction_disposition"] == "rejected" ||
+		details["speaker_fallback_used"] == "true" ||
+		!directSpeakerText(details["speaker_policy"], expected)
+}
+
 // Compatibility wrappers keep direct handler-level callers on the same
 // primitive path as manifest dispatch.
 func (h *handlers) transcribe(ctx cliapp.RunContext) error { return h.transcribePrimitive().Run(ctx) }
@@ -84,20 +106,60 @@ func (h *handlers) transcribeStream(ctx cliapp.RunContext) error {
 	if err != nil {
 		return err
 	}
-	streamCtx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	data, err := h.readStreamPCM(streamCtx, ctx.Flag("file"), ctx.Flag("format"))
+	start, err := transcribeStreamStart(ctx.Flag("language"), ctx.Flag("engine"), ctx.Flag("initial-prompt"), ctx.BoolFlag("segment-separation"))
 	if err != nil {
 		return err
 	}
+	// Encoded files need a transcode RPC. When separation is required,
+	// even that upload must wait for the server's acknowledgement.
+	var data []byte
+	if !start.GetStart().GetSegmentSeparation() {
+		data, err = h.readStreamPCM(context.Background(), ctx.Flag("file"), ctx.Flag("format"))
+		if err != nil {
+			return err
+		}
+	}
+	// Match the browser's five reconnects. Each server admission already
+	// waited five seconds. Reopen only on explicit proof of non-acceptance.
+	const maxReopens = 5
+	for attempt := 0; attempt <= maxReopens; attempt++ {
+		var retry bool
+		retry, err = h.streamAttempt(ctx, start, data, chunkBytes, attempt > 0)
+		if !retry {
+			break
+		}
+	}
+	return err
+}
 
+func (h *handlers) streamAttempt(ctx cliapp.RunContext, start *sttv1.TranscribeStreamRequest, data []byte, chunkBytes int, reopening bool) (bool, error) {
+	streamCtx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	streamClient := h.stream
 	if streamClient == nil {
 		streamClient = h.client
 	}
 	stream := streamClient.TranscribeStream(streamCtx)
-	if err := startTranscribeStream(stream, ctx.Flag("language"), ctx.Flag("engine"), ctx.Flag("initial-prompt")); err != nil {
-		return err
+	if err := stream.Send(start); err != nil {
+		return false, cliapp.WrapAPIError("transcribe-stream start", err, nil)
+	}
+
+	separate := start.GetStart().GetSegmentSeparation()
+	// Legacy servers may require PCM before replying. An explicit admission
+	// timeout proves support for the handshake, so wait before resending.
+	received := separate || reopening
+	if received {
+		retry, err := confirmStreamAdmission(ctx, stream, cancel, separate, 10*time.Second)
+		if err != nil {
+			return retry, closeTranscribeRequest(stream, err)
+		}
+	}
+	if separate {
+		var err error
+		data, err = h.readStreamPCM(streamCtx, ctx.Flag("file"), ctx.Flag("format"))
+		if err != nil {
+			return false, closeTranscribeRequest(stream, err)
+		}
 	}
 
 	// Push chunks then end. Errors break out and let the receive loop
@@ -109,6 +171,7 @@ func (h *handlers) transcribeStream(ctx cliapp.RunContext) error {
 	}()
 
 	var lastErr error
+	speaker := streamSpeakerDelivery{expected: separate}
 	for {
 		ev, err := stream.Receive()
 		if errors.Is(err, io.EOF) {
@@ -117,19 +180,84 @@ func (h *handlers) transcribeStream(ctx cliapp.RunContext) error {
 		if err != nil {
 			cancel()
 			sendErr := <-sendErrCh
-			return errors.Join(cliapp.WrapAPIError("transcribe-stream receive", err, nil), sendErr)
+			retry := !received && unopenedAdmissionTimeout(err)
+			return retry, errors.Join(cliapp.WrapAPIError("transcribe-stream receive", err, nil), sendErr)
+		}
+		received = true
+		if speaker.filter(ev) && !ctx.JSON() {
+			fmt.Fprintln(ctx.Stdout(), "Speaker policy withheld the transcript.")
 		}
 		if err := writeTranscribeStreamEvent(ctx, ev); err != nil {
-			return err
+			return false, err
 		}
 		if eventErr := renderTranscribeStreamEvent(ctx, ev); eventErr != nil {
 			lastErr = eventErr
 		}
 	}
 	if err := <-sendErrCh; err != nil {
-		return err
+		return false, err
 	}
-	return lastErr
+	return false, lastErr
+}
+
+func confirmStreamAdmission(ctx cliapp.RunContext, stream *connect.BidiStreamForClient[sttv1.TranscribeStreamRequest, sttv1.TranscribeStreamEvent], cancel context.CancelFunc, separate bool, timeout time.Duration) (bool, error) {
+	// Leave room for the server's five-second admission timeout and
+	// bound the wait on older servers that wait for PCM before replying.
+	timer := time.AfterFunc(timeout, cancel)
+	ev, err := stream.Receive()
+	if !timer.Stop() {
+		return false, errors.New("timed out waiting for stream admission")
+	}
+	if err != nil && !errors.Is(err, io.EOF) {
+		return unopenedAdmissionTimeout(err), cliapp.WrapAPIError("transcribe-stream admission", err, nil)
+	}
+	status := ev.GetSessionStatus()
+	if status.GetState() != "accepted" || status.GetSegmentSeparation() != separate {
+		return false, errors.New("server did not acknowledge the requested stream policy, no audio sent on this attempt")
+	}
+	return false, writeTranscribeStreamEvent(ctx, ev)
+}
+
+func unopenedAdmissionTimeout(err error) bool {
+	var rpc *connect.Error
+	return errors.As(err, &rpc) && rpc.Code() == connect.CodeDeadlineExceeded &&
+		rpc.Meta().Get("Audio-Stream-Admission") == "timed-out"
+}
+
+type streamSpeakerDelivery struct {
+	expected bool
+	verified bool
+	withheld bool
+}
+
+// Keep policy markers and sample coverage in JSON. A terminal transcript
+// can repeat any earlier span, including a withheld one.
+func (s *streamSpeakerDelivery) filter(ev *sttv1.TranscribeStreamEvent) bool {
+	switch e := ev.GetEvent().(type) {
+	case *sttv1.TranscribeStreamEvent_SpeakerRejection:
+		s.expected = true
+		s.withheld = true
+	case *sttv1.TranscribeStreamEvent_Segment:
+		policy := e.Segment.GetSpeakerPolicy()
+		s.expected = s.expected || policy != ""
+		if !directSpeakerText(policy, s.expected) {
+			e.Segment.Text = ""
+			notify := !s.withheld
+			s.withheld = true
+			return notify
+		}
+		s.verified = s.verified || policy == "applied"
+	case *sttv1.TranscribeStreamEvent_Partial:
+		if s.expected {
+			e.Partial.Text = ""
+		}
+	case *sttv1.TranscribeStreamEvent_Done:
+		if s.withheld || (s.expected && !s.verified) {
+			e.Done.FinalText = ""
+			e.Done.ReviewText = ""
+		}
+	}
+	return false
 }
 
 func streamChunkBytes(raw string) (int, error) {
@@ -144,21 +272,25 @@ func streamChunkBytes(raw string) (int, error) {
 	return value - value%streamSampleBytes, nil
 }
 
-func startTranscribeStream(stream *connect.BidiStreamForClient[sttv1.TranscribeStreamRequest, sttv1.TranscribeStreamEvent], language, engineID, initialPrompt string) error {
+func transcribeStreamStart(language, engineID, initialPrompt string, separate bool) (*sttv1.TranscribeStreamRequest, error) {
+	engineID = strings.TrimSpace(engineID)
+	if separate && engineID != "whisper-local" {
+		return nil, errors.New("--segment-separation requires --engine whisper-local")
+	}
 	sessionID, err := streamSessionIdentity()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	resumeToken, err := streamSessionIdentity()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	start := &sttv1.StreamStart{
 		Language: language, ProtocolVersion: 2, SessionId: sessionID, ResumeToken: resumeToken,
-		InitialPrompt: initialPrompt,
-		InputFormat:   commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE, InputSampleRateHz: streamSampleRate,
+		InitialPrompt: initialPrompt, SegmentSeparation: separate,
+		InputFormat: commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE, InputSampleRateHz: streamSampleRate,
 	}
-	if engineID = strings.TrimSpace(engineID); engineID != "" {
+	if engineID != "" {
 		start.Config = &sttv1.StreamConfig{EngineId: engineID}
 	}
 	request := &sttv1.TranscribeStreamRequest{
@@ -166,10 +298,7 @@ func startTranscribeStream(stream *connect.BidiStreamForClient[sttv1.TranscribeS
 			Start: start,
 		},
 	}
-	if err := stream.Send(request); err != nil {
-		return cliapp.WrapAPIError("transcribe-stream start", err, nil)
-	}
-	return nil
+	return request, nil
 }
 
 func sendTranscribeAudio(stream *connect.BidiStreamForClient[sttv1.TranscribeStreamRequest, sttv1.TranscribeStreamEvent], data []byte, chunkBytes int, realtime bool) error {

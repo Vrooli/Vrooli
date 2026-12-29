@@ -20,6 +20,14 @@ import (
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
 
+func transcribeSchema() cliapp.ArgSchema {
+	return cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}, {Name: "initial-prompt"}}}
+}
+
+func streamSchema() cliapp.ArgSchema {
+	return cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "engine"}, {Name: "initial-prompt"}, {Name: "realtime", Bool: true}, {Name: "segment-separation", Bool: true}, {Name: "format"}, {Name: "chunk-bytes"}}}
+}
+
 func TestTranscribeHappyPath(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "in.wav")
@@ -39,7 +47,7 @@ func TestTranscribeHappyPath(t *testing.T) {
 	}
 	app := mountSTT(t, fake)
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}, {Name: "initial-prompt"}}}
+	schema := transcribeSchema()
 	ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"file": file, "skip-speaker-verification": "true", "diarize-speakers": "true", "denoise-enabled": "true"},
 	})
@@ -59,7 +67,7 @@ func TestTranscribeModelFlagSelectsModelHeader(t *testing.T) {
 	}}
 	app := mountSTT(t, fake)
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}, {Name: "initial-prompt"}}}
+	schema := transcribeSchema()
 	ctx, _ := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{Flags: map[string]string{"file": file, "model": "  rumble-2-flash  "}})
 	require.NoError(t, h.transcribe(ctx))
 	require.Equal(t, "rumble-2-flash", fake.transcribeModelID)
@@ -85,7 +93,7 @@ func TestTranscribeReportsSpeakerExtractionDisposition(t *testing.T) {
 			}}
 			app := mountSTT(t, fake)
 			h := newHandlers(app)
-			schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}, {Name: "initial-prompt"}}}
+			schema := transcribeSchema()
 			ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 				Flags: map[string]string{"file": file},
 			})
@@ -154,7 +162,7 @@ func TestTranscribeStreamUsesH2CGRPCTransport(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "engine"}, {Name: "initial-prompt"}, {Name: "realtime", Bool: true}, {Name: "format"}, {Name: "chunk-bytes"}}}
+	schema := streamSchema()
 	ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"file": file, "engine": "kyutai", "chunk-bytes": "999"}, JSON: true,
 	})
@@ -204,7 +212,7 @@ func TestTranscribeServerError(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}, {Name: "initial-prompt"}}}
+	schema := transcribeSchema()
 	ctx, _ := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"file": file},
 	})
@@ -244,11 +252,94 @@ func TestTranscribeMissingFile(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "file"}, {Name: "language"}, {Name: "format"}, {Name: "model"}, {Name: "skip-speaker-verification", Bool: true}, {Name: "diarize-speakers", Bool: true}, {Name: "denoise-enabled", Bool: true}, {Name: "initial-prompt"}}}
+	schema := transcribeSchema()
 	ctx, _ := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"file": "/no/such/path.wav"},
 	})
 	err := h.transcribe(ctx)
 	require.Error(t, err)
 	require.True(t, strings.Contains(err.Error(), "read"), "want read error tag, got %q", err.Error())
+}
+
+func TestCLIWithholdsUncertainSpeakerUpload(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "test.wav")
+	require.NoError(t, os.WriteFile(file, []byte("fixture"), 0600))
+	for _, policy := range []string{"degraded", "unknown", "rejected", "applied"} {
+		t.Run(policy, func(t *testing.T) {
+			app := mountSTT(t, &fakeSvc{transcribe: func(*sttv1.TranscribeRequest) (*sttv1.TranscribeResponse, error) {
+				return &sttv1.TranscribeResponse{
+					Text: "untrusted words", WordTimestamps: []*sttv1.WordTimestamp{{Word: "untrusted"}},
+					PolicyDetails: map[string]string{"speaker_policy": policy},
+				}, nil
+			}})
+			for _, machine := range []bool{true, false} {
+				ctx, buf := cliapptest.NewCapturedRunContext(app, transcribeSchema(),
+					cliapptest.TestRunContextOptions{Flags: map[string]string{"file": file}, JSON: machine})
+				require.NoError(t, newHandlers(app).transcribe(ctx))
+				if policy == "applied" {
+					require.Contains(t, buf.String(), "untrusted words")
+					continue
+				}
+				require.NotContains(t, buf.String(), "untrusted")
+				if machine {
+					var result sttv1.TranscribeResponse
+					require.NoError(t, protojson.Unmarshal(buf.Bytes(), &result))
+					require.True(t, result.GetFiltered())
+					require.Equal(t, policy, result.GetPolicyDetails()["speaker_policy"])
+				} else {
+					require.Contains(t, buf.String(), "withheld")
+				}
+			}
+		})
+	}
+}
+
+func TestCLIWithholdsUncertainSpeakerStream(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "test.pcm")
+	require.NoError(t, os.WriteFile(file, []byte{1, 2, 3, 4}, 0600))
+	for _, policy := range []string{"degraded", "unknown", "", "applied"} {
+		t.Run("next-"+policy, func(t *testing.T) {
+			app := mountSTTH2C(t, &fakeSvc{transcribeStream: func(_ context.Context, stream *connect.BidiStream[sttv1.TranscribeStreamRequest, sttv1.TranscribeStreamEvent]) error {
+				for {
+					req, err := stream.Receive()
+					if err != nil {
+						return err
+					}
+					if req.GetEnd() != nil {
+						break
+					}
+				}
+				for _, s := range []*sttv1.StreamSegment{{Text: "first", SpeakerPolicy: "applied"}, {Text: "candidate", SpeakerPolicy: policy}} {
+					if err := stream.Send(&sttv1.TranscribeStreamEvent{Event: &sttv1.TranscribeStreamEvent_Segment{Segment: s}}); err != nil {
+						return err
+					}
+				}
+				return stream.Send(&sttv1.TranscribeStreamEvent{Event: &sttv1.TranscribeStreamEvent_Done{Done: &sttv1.StreamDone{
+					FinalText: "first candidate", ReviewText: "candidate", TerminalReason: "completed", ProcessedEndSample: 2,
+				}}})
+			}})
+			for _, machine := range []bool{true, false} {
+				ctx, buf := cliapptest.NewCapturedRunContext(app, streamSchema(),
+					cliapptest.TestRunContextOptions{Flags: map[string]string{"file": file}, JSON: machine})
+				require.NoError(t, newHandlers(app).transcribeStream(ctx))
+				require.Contains(t, buf.String(), "first")
+				if policy == "applied" {
+					require.Contains(t, buf.String(), "first candidate")
+					continue
+				}
+				require.NotContains(t, buf.String(), "candidate")
+				if machine {
+					lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+					require.Len(t, lines, 3)
+					var segment, done sttv1.TranscribeStreamEvent
+					require.NoError(t, protojson.Unmarshal([]byte(lines[1]), &segment))
+					require.Equal(t, policy, segment.GetSegment().GetSpeakerPolicy())
+					require.NoError(t, protojson.Unmarshal([]byte(lines[2]), &done))
+					require.Equal(t, int64(2), done.GetDone().GetProcessedEndSample())
+				} else {
+					require.Contains(t, buf.String(), "withheld")
+				}
+			}
+		})
+	}
 }

@@ -105,6 +105,14 @@ func isBackendTimeout(err error) bool {
 	return errors.As(err, &netErr) && netErr.Timeout()
 }
 
+// isBackendUnreachable excludes policy denials, ambiguous resets and other
+// errors for which starting the resource cannot justify another speech POST.
+func isBackendUnreachable(err error) bool {
+	return errors.Is(err, syscall.ECONNREFUSED) ||
+		errors.Is(err, syscall.EHOSTUNREACH) ||
+		errors.Is(err, syscall.ENETUNREACH)
+}
+
 // isBackendDown reports whether err is a transport-level "backend is not
 // listening" failure — connection refused, no route, or a dial error — as
 // opposed to a timeout/cancellation (which is NOT a down backend). Classification
@@ -123,10 +131,7 @@ func isBackendDown(err error) bool {
 	if errors.As(err, &netErr) && netErr.Timeout() {
 		return false
 	}
-	if errors.Is(err, syscall.ECONNREFUSED) ||
-		errors.Is(err, syscall.ECONNRESET) ||
-		errors.Is(err, syscall.EHOSTUNREACH) ||
-		errors.Is(err, syscall.ENETUNREACH) {
+	if isBackendUnreachable(err) || errors.Is(err, syscall.ECONNRESET) {
 		return true
 	}
 	// A dial-phase *net.OpError (e.g. "dial tcp 127.0.0.1:8090: connect:

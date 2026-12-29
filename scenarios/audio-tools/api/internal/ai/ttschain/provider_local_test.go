@@ -62,9 +62,10 @@ func TestLocalProvider_UsesConfiguredDefaultVoice(t *testing.T) {
 	svc, seen := newLocalTTSService(t, "available", nil)
 	p := ttschain.NewLocalProvider(svc)
 
-	_, err := p.Synthesize(context.Background(), ttschain.Request{Text: "hello"})
+	out, err := p.Synthesize(context.Background(), ttschain.Request{Text: "hello"})
 	require.NoError(t, err)
 	require.Equal(t, "af_heart", seen.Voice)
+	require.Equal(t, seen.Voice, out.VoiceUsed)
 }
 
 func TestLocalProvider_VoiceOverrideWins(t *testing.T) {

@@ -37,6 +37,11 @@ func (c *Chain) StreamCandidates(ctx context.Context, start StreamStart, observe
 				continue
 			}
 			if c.localEngineAvailable(ctx, local, observe) {
+				if p, ok := local.(*LocalProvider); ok {
+					if identity := p.whisper.svc.LiveWhisperIdentity(); identity != nil {
+						local = managedWhisperTurn{Provider: local, identity: *identity}
+					}
+				}
 				out = append(out, local)
 			}
 		case tiered.SlotBYOK:

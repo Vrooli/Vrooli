@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { scorePan } from './browser-pan-delivery.mjs';
+import { runInNewContext } from 'node:vm';
+import { exercisePan, previousCaptureSession, scorePan } from './browser-pan-delivery.mjs';
+
+test('a pre-connected socket can become the current capture, a previous turn cannot', () => {
+  const warm = {sessionId: 'turn', state: 'preparing', startRequestedAtMs: null, capturedSamples: 0};
+  assert.equal(previousCaptureSession(), null);
+  assert.equal(previousCaptureSession(warm), null);
+  assert.equal(previousCaptureSession({...warm, startRequestedAtMs: 0}), 'turn');
+  assert.equal(previousCaptureSession({...warm, capturedSamples: 4096}), 'turn');
+  for (const state of ['failed', 'cancelled', 'completed']) {
+    assert.equal(previousCaptureSession({...warm, state}), 'turn');
+  }
+});
 
 const reviewed = {
   sameTurn: true, state: 'completed', terminalReason: 'final', providerTier: 'local',
@@ -17,6 +29,18 @@ test('review requires one approved exact write with undo and separate clocks', (
     {beforeApproval: 1}, {writeCount: 2}, {writeCount: 0}, {approved: false}, {undone: false},
     {draftMatches: false}, {matched: false}, {stopToReviewMs: null}, {approvalToInsertionMs: -1}, {approvalToInsertionMs: NaN},
   ]) assert.equal(score(patch).passed, false);
+});
+
+test('a proposed edit needs both preview references, approval, exact restoration and undo', () => {
+  const edit = {outcome: 'edit', originalMatches: true, restored: true};
+  assert.equal(score(edit, 'edit').passed, true);
+  for (const patch of [
+    {draftMatches: false}, {originalMatches: false}, {originalMatches: undefined},
+    {writeCount: 2}, {beforeApproval: 1}, {approved: false}, {matched: false},
+    {restored: false}, {restored: undefined}, {undone: false}, {stopToReviewMs: null},
+    {outcome: 'direct'}, {outcome: 'review'},
+  ]) assert.equal(score({...edit, ...patch}, 'edit').passed, false);
+  assert.equal(score(edit, 'review').passed, false);
 });
 
 test('insertion success cannot compensate for incomplete coverage or the wrong route', () => {
@@ -63,4 +87,66 @@ test('empty controls require a confirmed empty outcome without any write, recove
   ]) assert.equal(score({...empty, ...patch}, 'empty').passed, false);
   assert.equal(score({...empty, providerId: 'whisper-stt', modelId: 'whisper-small',
     providerTier: 'local', noSpeechDetected: false}, 'empty').passed, true);
+});
+
+test('unexpected reviews and mismatched edits are discarded without approval between turns', async () => {
+  let pressed = false, draft = null, turn = 0, discarded = 0;
+  const diagnostic = {};
+  const elements = {
+    'dictate-notes': {get value() { return ''; }},
+    'dictate-record': {
+      getAttribute: () => String(pressed),
+      click() {
+        pressed = !pressed;
+        if (pressed) {
+          diagnostic.latest = {...reviewed, sessionId: String(++turn), streamSampleRateHz: 16000, state: 'capturing'};
+        } else {
+          diagnostic.latest.state = 'completed';
+          if (turn <= 2) draft = {value: 'unverified'};
+          else elements['dictate-proposal'] = {
+            querySelector: tag => ({textContent: tag === 'del' ? 'original' : 'edited'}),
+          };
+        }
+      },
+    },
+    'dictate-pending': {querySelector: () => draft},
+  };
+  const document = {
+    querySelector: selector => elements[selector.split('"')[1]],
+    querySelectorAll: selector => selector === 'button' ? [
+      {textContent: 'Insert at selection', click: () => assert.fail('approved unexpected review')},
+      {textContent: 'Apply edit', click: () => assert.fail('approved mismatched edit')},
+      {textContent: 'Cancel edit', click() { delete elements['dictate-proposal']; draft = {value: 'original'}; }},
+      {textContent: 'Discard transcript', click() { discarded++; draft = null; }},
+    ] : [],
+  };
+  const run = runInNewContext(`input => (${exercisePan})(
+    {...input, captureMs: 500}, ${previousCaptureSession})`,
+  {document, performance, setTimeout: fn => fn(), __VROOLI_AUDIO_STREAM_DIAGNOSTIC__: diagnostic});
+  const reject = {mode: 'rejected', expected: ''};
+  const inputs = [reject, reject, {mode: 'edit', original: 'wrong', expected: 'edited'},
+    {mode: 'edit', original: 'original', expected: 'wrong'}];
+  for (const [index, input] of inputs.entries()) {
+    const row = await run(input);
+    assert.equal(row.sessionId, String(index + 1));
+    assert.equal(row.outcome, input.mode === 'rejected' ? 'review' : 'edit');
+    assert.equal(row.matched, false);
+    assert.equal(row.approved, false);
+    assert.equal(row.writeCount, 0);
+    assert.equal(scorePan(row, input.mode, 'whisper-stt').failure, 'field delivery contract failed');
+    assert.equal(discarded, index + 1);
+  }
+});
+
+test('a requested speaker warning must be visible on the correct delivery path', () => {
+  const verify = (record, mode, cause) => scorePan(record, mode, 'whisper-stt', cause);
+  const reason = 'insufficient_speech';
+  const row = {...reviewed, speakerPolicyCause: reason};
+  assert.equal(verify(row, 'review', reason).passed, true);
+  assert.equal(verify(reviewed, 'review', reason).passed, false);
+  assert.equal(verify(row, 'review', 'verification_unavailable').passed, false);
+  const rejected = {...row, outcome: 'rejected', writeCount: 0, approved: false, stopToReviewMs: null};
+  assert.equal(verify(rejected, 'rejected', reason).passed, true);
+  assert.equal(verify(rejected, 'rejected', 'speaker_mismatch').passed, false);
+  assert.equal(verify({...rejected, stopToReviewMs: 40}, 'rejected', reason).passed, false);
 });

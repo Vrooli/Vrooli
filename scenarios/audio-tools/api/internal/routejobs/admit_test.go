@@ -6,6 +6,7 @@ import (
 	"os"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"audio-tools/internal/catalog"
@@ -193,4 +194,73 @@ func TestAdmissionDistinguishesRefusalFromBrokenBrokerContract(t *testing.T) {
 			t.Errorf("%+v: release count %d", c, b.attempts)
 		}
 	}
+}
+
+type busyCPU struct {
+	fakeAdmitter
+	blocked int
+	verdict sharedcapacity.Verdict
+	calls   []sharedcapacity.Work
+}
+
+func (b *busyCPU) Admit(ctx context.Context, work sharedcapacity.Work) (sharedcapacity.RenewableLease, sharedcapacity.Verdict, error) {
+	b.calls = append(b.calls, work)
+	if len(b.calls) <= b.blocked {
+		return nil, b.verdict, nil
+	}
+	return b.fakeAdmitter.Admit(ctx, work)
+}
+
+func TestHostedInferenceWaitsOnlyForBusyCPU(t *testing.T) {
+	for _, test := range []struct {
+		name              string
+		verdict           sharedcapacity.Verdict
+		blocked, attempts int
+		want              error
+	}{
+		{"queued", sharedcapacity.Verdict{Kind: "queue"}, 1, 2, nil},
+		{"in use", sharedcapacity.Verdict{Kind: "deny", Refusal: "insufficient"}, 2, 3, nil},
+		{"never fits", sharedcapacity.Verdict{Kind: "queue"}, 100, 4, ErrCapacityRefused},
+		{"sensor unavailable", sharedcapacity.Verdict{Kind: "deny", Refusal: "unsensed"}, 1, 1, ErrCapacityRefused},
+		{"denied", sharedcapacity.Verdict{Kind: "deny"}, 1, 1, ErrCapacityRefused},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				b := &busyCPU{blocked: test.blocked, verdict: test.verdict}
+				executions := 0
+				begin := time.Now()
+				err := RunInference(context.Background(), b, "whisper-stt", StandardInference, func(context.Context) error {
+					executions++
+					return nil
+				})
+				if !errors.Is(err, test.want) || len(b.calls) != test.attempts || time.Since(begin) > 2*time.Second {
+					t.Fatalf("err=%v calls=%d elapsed=%s", err, len(b.calls), time.Since(begin))
+				}
+				for _, work := range b.calls {
+					if work.OwnerID != b.calls[0].OwnerID || work.Tier != "interactive" || work.Demand.CPUMilli == 0 {
+						t.Fatalf("changed work: %+v", work)
+					}
+				}
+				if test.want == nil {
+					if executions != 1 || !b.lease.released || time.Since(begin) == 0 {
+						t.Fatal("expected one dispatch after waiting, then release")
+					}
+				} else if executions != 0 {
+					t.Fatal("ran without a grant")
+				}
+			})
+		})
+	}
+}
+
+func TestHostedInferenceStopsWaitingOnCancellation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+		defer cancel()
+		b := &busyCPU{blocked: 1, verdict: sharedcapacity.Verdict{Kind: "queue"}}
+		err := RunInference(ctx, b, "whisper-stt", StandardInference, func(context.Context) error { t.Fatal("unexpected dispatch"); return nil })
+		if !errors.Is(err, context.DeadlineExceeded) || len(b.calls) != 1 {
+			t.Fatalf("err=%v calls=%d", err, len(b.calls))
+		}
+	})
 }

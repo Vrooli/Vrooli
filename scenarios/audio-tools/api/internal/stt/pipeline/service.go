@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -94,14 +95,18 @@ func (s *WhisperTranscriber) SetManagedInferenceClient(client *activityedge.Whis
 	s.transport.managed = client
 }
 
-// LiveWhisperArtifact is the current managed launch selection for routing.
-// Inference independently verifies the generation and returned artifact.
-func (s *WhisperTranscriber) LiveWhisperArtifact() (string, bool) {
+// LiveWhisperIdentity is the managed launch observed at admission.
+// Inference independently verifies each returned identity.
+func (s *WhisperTranscriber) LiveWhisperIdentity() *activityedge.WhisperInferenceIdentity {
 	if s == nil {
-		return "", false
+		return nil
 	}
 	owner, ok := s.snapshotDeps().transport.managed.LiveOwner()
-	return owner.ModelArtifact, ok
+	if !ok {
+		return nil
+	}
+	identity := owner.Identity()
+	return &identity
 }
 
 // log returns the injected Logger or falls back to logx.Std with the
@@ -239,6 +244,13 @@ func (s *WhisperTranscriber) transcribe(ctx context.Context, audio []byte, forma
 	if err == nil {
 		return res, nil
 	}
+	var failure *whisperRequestError
+	requestFailed := errors.As(err, &failure)
+	if requestFailed && d.transport.managed != nil {
+		// A new managed launch needs its own admission. Even a successful
+		// resource start cannot bind it to the turn already in progress.
+		s.readiness.invalidate()
+	}
 	if isBackendTimeout(err) {
 		resource := d.backendResource
 		if resource == "" {
@@ -247,17 +259,12 @@ func (s *WhisperTranscriber) transcribe(ctx context.Context, audio []byte, forma
 		s.log().Printf("event=stt_backend_degraded resource=%q error_type=%T", resource, err)
 		return TranscriptionResult{}, newBackendDegraded(resource)
 	}
-	if !isBackendDown(err) {
+	if !requestFailed || !failure.retryDial || d.transport.managed != nil {
 		return res, err
 	}
 
-	// The backend is down (connection refused / dial failure), the exact
-	// 2026-06-29 incident signature. On-demand recovery (plan L1): ensure the
-	// backing resource is running, then retry ONCE. Single-flight + cooldown +
-	// allowlist live in the Ensurer, so concurrent transcribes trigger at most one
-	// `resource start`. When recovery is off (no ensurer / autoEnsure disabled /
-	// no backend resource) we return the typed operator-action error — never the
-	// raw dial string (plan L2).
+	// Only an undispatched request to a fixed endpoint can be retried.
+	// The ensurer owns single-flight, cooldown and resource authorization.
 	resource := d.backendResource
 	if d.ensurer == nil || !d.autoEnsure || resource == "" {
 		s.log().Printf("event=stt_backend_down resource=%q auto_ensure=%t recovered=false error_type=%T", resource, d.autoEnsure, err)
@@ -282,7 +289,7 @@ func (s *WhisperTranscriber) transcribe(ctx context.Context, audio []byte, forma
 		s.log().Printf("event=stt_backend_recovered resource=%q", resource)
 		return res, nil
 	}
-	if isBackendDown(err) {
+	if errors.As(err, &failure) && failure.retryDial && !isBackendTimeout(err) {
 		// Ensured, but the backend is not serving yet — report transient so the UI
 		// shows a "starting…" state and the user retries shortly.
 		s.log().Printf("event=stt_backend_starting resource=%q error_type=%T", resource, err)
@@ -295,18 +302,48 @@ func (s *WhisperTranscriber) transcribe(ctx context.Context, audio []byte, forma
 	return res, err
 }
 
+type whisperAvailability uint8
+
+const (
+	whisperUnavailable whisperAvailability = iota
+	whisperReady
+	whisperRetryLater
+)
+
+type whisperProbe struct {
+	owner       activityedge.WhisperInferenceOwner
+	done        chan struct{}
+	result      whisperAvailability
+	invalidated bool
+}
+
 // Only successful ASR checks on the same live, managed worker are reusable.
 // A control-plane force refresh always runs the full inference probe.
 type whisperReadiness struct {
 	sync.Mutex
 	owner   activityedge.WhisperInferenceOwner
 	expires time.Time
-	pending chan struct{}
+	pending *whisperProbe
+}
+
+// A transport failure supersedes both cached and in-flight readiness checks.
+// Keep the pending probe in place until it exits to preserve single-flight.
+func (r *whisperReadiness) invalidate() {
+	r.Lock()
+	defer r.Unlock()
+	r.expires = time.Time{}
+	if r.pending != nil {
+		r.pending.invalidated = true
+	}
 }
 
 func (s *WhisperTranscriber) WhisperAvailable(ctx context.Context) bool {
+	return s.whisperAvailability(ctx) == whisperReady
+}
+
+func (s *WhisperTranscriber) whisperAvailability(ctx context.Context) whisperAvailability {
 	if s.capabilities == nil || ctx.Err() != nil {
-		return false
+		return whisperUnavailable
 	}
 	client := s.snapshotDeps().transport.managed
 	owner, managed := client.LiveOwner()
@@ -318,55 +355,82 @@ func (s *WhisperTranscriber) WhisperAvailable(ctx context.Context) bool {
 
 // The shared probe has a bounded lifetime independent of any one caller's
 // admission budget. A cold timeout can therefore warm the next attempt.
-func (r *whisperReadiness) check(ctx context.Context, owner activityedge.WhisperInferenceOwner, live func() (activityedge.WhisperInferenceOwner, bool), probe func(context.Context) bool) bool {
+func (r *whisperReadiness) check(ctx context.Context, owner activityedge.WhisperInferenceOwner, live func() (activityedge.WhisperInferenceOwner, bool), probe func(context.Context) whisperAvailability) whisperAvailability {
 	r.Lock()
 	if owner == r.owner && time.Now().Before(r.expires) {
 		r.Unlock()
-		return ctx.Err() == nil
+		if ctx.Err() != nil {
+			return whisperUnavailable
+		}
+		return whisperReady
 	}
 	if r.pending == nil {
-		r.pending = make(chan struct{})
+		flight := &whisperProbe{owner: owner, done: make(chan struct{})}
+		r.pending = flight
 		go func() {
 			probeCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
-			passed := probe(probeCtx)
+			result := probe(probeCtx)
 			current, ok := live()
 			r.Lock()
 			defer r.Unlock()
 			r.owner = activityedge.WhisperInferenceOwner{}
-			if passed && ok && current == owner && probeCtx.Err() == nil {
-				r.owner = owner
-				r.expires = time.Now().Add(2 * time.Minute)
+			if !flight.invalidated && ok && current == owner && probeCtx.Err() == nil {
+				flight.result = result
+				if result == whisperReady {
+					r.owner = owner
+					r.expires = time.Now().Add(2 * time.Minute)
+				}
 			}
-			close(r.pending)
+			close(flight.done)
 			r.pending = nil
 		}()
 	}
-	done := r.pending
+	flight := r.pending
 	r.Unlock()
 	select {
 	case <-ctx.Done():
-		return false
-	case <-done:
+		return whisperUnavailable
+	case <-flight.done:
 		current, ok := live()
-		r.Lock()
-		defer r.Unlock()
-		return ok && current == owner && owner == r.owner && time.Now().Before(r.expires) && ctx.Err() == nil
+		if !ok || flight.owner != owner || current != owner || ctx.Err() != nil {
+			return whisperUnavailable
+		}
+		return flight.result
 	}
 }
 
-func (s *WhisperTranscriber) probeWhisper(ctx context.Context) bool {
+func (s *WhisperTranscriber) probeWhisper(ctx context.Context) whisperAvailability {
 	state, ok := s.capabilities.ResolveOne(ctx, "whisper-stt")
-	return ok && state.Status == capabilities.StatusAvailable
+	if ok && state.Status == capabilities.StatusAvailable {
+		return whisperReady
+	}
+	if ok && state.ReasonCode == capabilities.WhisperRetryLater {
+		return whisperRetryLater
+	}
+	return whisperUnavailable
 }
 
-// EnsureWhisperAvailable probes Whisper and, when it is unavailable, asks the
-// configured backend ensurer to reconcile the resource before forcing a fresh
-// capability check. This covers stream-start/provider-picker paths that consult
-// availability before any batch transcription request can hit the retry path.
+// EnsureWhisperAvailable retries only silent readiness checks after an explicit
+// Retry-After. A busy worker needs no start. Ordinary down-backend recovery
+// still belongs to the resource ensurer.
 func (s *WhisperTranscriber) EnsureWhisperAvailable(ctx context.Context) bool {
-	if s.WhisperAvailable(ctx) {
-		return true
+	result := s.whisperAvailability(ctx)
+	if result == whisperRetryLater {
+		s.log().Printf("event=stt_backend_retry_later resource=whisper action=wait_for_admission")
+		for range 3 {
+			select {
+			case <-ctx.Done():
+				return false
+			case <-time.After(activityedge.ResidentRetryAfter):
+			}
+			if result = s.whisperAvailability(ctx); result != whisperRetryLater {
+				break
+			}
+		}
+	}
+	if result != whisperUnavailable {
+		return result == whisperReady
 	}
 	d := s.snapshotDeps()
 	resource := d.backendResource

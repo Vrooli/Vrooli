@@ -40,8 +40,12 @@ type RecordingSource = Blob & { name?: string };
 // Compare the recognizable container header before relying on OS-provided
 // MIME metadata or a filename, which may change when a file is renamed.
 export function recordingContainerFormat(audio: Uint8Array): AudioFormat | undefined {
-  const signature = (offset: number, value: string) =>
-    [...value].every((char, i) => audio[offset + i] === char.charCodeAt(0));
+  function signature(offset: number, ascii: string) {
+    for (let i = 0; i < ascii.length; i++) {
+      if (audio[offset + i] !== ascii.charCodeAt(i)) return false;
+    }
+    return true;
+  }
   if (signature(0, "RIFF") && signature(8, "WAVE")) return AudioFormat.WAV;
   if (signature(0, "fLaC")) return AudioFormat.FLAC;
   if (signature(0, "OggS")) return AudioFormat.OGG;

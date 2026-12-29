@@ -1,3 +1,5 @@
+import { suggestDictionaryEdit } from "@vrooli/audio-capture-browser";
+
 export const dictionaryLimit = 512;
 
 export function dictionaryTerms(text: string): string[] {
@@ -15,4 +17,19 @@ export async function mergeDictionary(current: string, file: File): Promise<stri
   const merged = dictionaryTerms([current, ...incoming].join("\n")).join("\n");
   if (!incoming.length || merged.length > dictionaryLimit) throw new Error("dictionary_size");
   return merged;
+}
+
+// The same matcher that will offer the spelling must recognize it unambiguously.
+// Keep one text format for typing, import, export and the pronunciation form.
+export function appendPronunciation(current: string, spoken: string, spelling: string): string | null {
+  if (/[\p{Cc}→]|->/u.test(spoken + spelling)) return null;
+  const [heard] = dictionaryTerms(spoken);
+  const [preferred] = dictionaryTerms(spelling);
+  if (!heard || !preferred || heard === preferred) return null;
+  const terms = dictionaryTerms(current);
+  if (suggestDictionaryEdit(heard, terms)) return null;
+  const next = [current, heard + " → " + preferred].filter(Boolean).join("\n");
+  if (next.length > dictionaryLimit) return null;
+  const edit = suggestDictionaryEdit(heard, dictionaryTerms(next));
+  return edit?.before === heard && edit.after === preferred ? next : null;
 }

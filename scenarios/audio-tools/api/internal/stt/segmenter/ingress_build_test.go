@@ -27,14 +27,16 @@ func TestBuildIngress_ComposesExtractionStage(t *testing.T) {
 	})
 
 	t.Run("extraction only", func(t *testing.T) {
-		s := New(Deps{SpeakerExtraction: staticExtractor{}})
+		s := New(Deps{})
+		s.extractor = staticExtractor{}
 		p := s.buildIngress(stt.StreamConfig{})
 		require.NotNil(t, p)
 		require.Equal(t, []string{"target-extraction"}, p.Names())
 	})
 
 	t.Run("denoise then extraction (ordered)", func(t *testing.T) {
-		s := New(Deps{Engine: ffmpegEngine, SpeakerExtraction: staticExtractor{}})
+		s := New(Deps{Engine: ffmpegEngine})
+		s.extractor = staticExtractor{}
 		p := s.buildIngress(stt.StreamConfig{DenoiseEnabled: true})
 		require.NotNil(t, p)
 		require.Equal(t, []string{"denoise", "target-extraction"}, p.Names())

@@ -16,10 +16,10 @@ import (
 	"errors"
 	"fmt"
 
-	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/audioformat"
-	"audio-tools/internal/stt/strategy"
 	"audio-tools/internal/catalog"
+	"audio-tools/internal/stt/chain"
+	"audio-tools/internal/stt/strategy"
 )
 
 // ErrIncompatibleStrategyProvider is returned by Select when the
@@ -71,7 +71,9 @@ const (
 type StreamConfig struct {
 	// RequestEngineID is a per-stream local route. The persisted EngineID and
 	// its strategy remain separate so a different engine can select its own.
-	RequestEngineID    string
+	RequestEngineID string
+	// SegmentSeparation is a per-request trial on an explicit local VAD route.
+	SegmentSeparation  bool
 	Mode               StreamingMode
 	StrategyPreference StrategyPreference
 	// EngineID is the active STT engine selection (sttengine manifest id,
@@ -331,7 +333,7 @@ func (s *Selector) Select(
 		if start.LocalOnly {
 			return Selection{}, ErrStreamingDisabled
 		}
-		chosen, _ := firstAvailable(providers)
+		chosen, _ := firstAvailable(providers, start.LocalOnly)
 		return Selection{
 			Strategy: &strategy.BufferedFallback{Executor: s.BatchExecutor},
 			Provider: chosen.Provider,
@@ -340,7 +342,7 @@ func (s *Selector) Select(
 		}, nil
 	}
 
-	chosen, ok := firstAvailable(providers)
+	chosen, ok := firstAvailable(providers, start.LocalOnly)
 	if !ok {
 		// The typed error lets transports refuse admission before PCM.
 		// In-process Segmenter callers retain their terminal event shape.
@@ -527,9 +529,9 @@ func (s *Selector) eligibleStrategy(ctx context.Context, cfg StreamConfig, chose
 	return traits.Supports
 }
 
-func firstAvailable(providers []ProviderEligibility) (ProviderEligibility, bool) {
+func firstAvailable(providers []ProviderEligibility, localOnly bool) (ProviderEligibility, bool) {
 	for _, p := range providers {
-		if p.Available && p.Provider != nil {
+		if p.Available && p.Provider != nil && (!localOnly || (p.Tier == sttchain.TierLocal && p.Provider.Type() == sttchain.TierLocal)) {
 			return p, true
 		}
 	}

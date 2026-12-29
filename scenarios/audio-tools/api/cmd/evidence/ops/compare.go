@@ -208,7 +208,13 @@ func (opts ComparisonOptions) CompareDictation(planPath, recordsPath string) (*C
 		} else if err != nil {
 			return nil, fmt.Errorf("record %d: %w", n, err)
 		}
-		i, ok := cases[pairKey{rec.Condition, rec.CaseKey}]
+		// A single attempt can serve both the device-specific store and
+		// acoustic comparisons. Older exports supplied only condition.
+		slice := rec.AcousticCondition
+		if slice == "" {
+			slice = rec.Condition
+		}
+		i, ok := cases[pairKey{slice, rec.CaseKey}]
 		id := [2]string{rec.Producer, rec.RecordID}
 		if !ok || rec.Job != evidence.JobDictate || !rec.Completed || rec.Platform != plan.platformFor(rec.RouteID) || rec.Fingerprint == "" || plan.Routes[rec.RouteID] != rec.Fingerprint || rec.RecordID == "" || rec.Producer == "" || seen[id] {
 			return nil, fmt.Errorf("record %d: unexpected, duplicate or incomplete attempt", n)

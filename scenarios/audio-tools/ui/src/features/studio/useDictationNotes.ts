@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { dictatedPathChoices, isDirectDictatedPath, suggestDictationEdit, tidyHesitation, proposeSelectionEdit, type SelectionProposal, structureDictation, type DictationLayout, applyDictationEdit, type DictationEdit, insertTranscript, type TranscriptTarget } from "@vrooli/audio-capture-browser";
-import { editorScope, useSessionSpelling, type SessionMemory } from "./useSessionSpelling";
+import { mergeWarnings } from "../dictation-studio/speakerWarnings";
+import { useSessionSpelling, type SessionMemory } from "./useSessionSpelling";
 import { useDictationDraft, type ReviewWarnings } from "./useDictationDraft";
 
 export type RecordingMode = DictationLayout | "command" | "literal";
@@ -34,10 +35,11 @@ function automaticEdit(edit: DictationEdit, original: readonly string[], current
   return (phrase || isDirectDictatedPath(edit, original) && isDirectDictatedPath(edit, current)) && applyDictationEdit(edit.source, edit, [edit.after]) !== null;
 }
 
-export function useDictationNotes(activeTerms: () => readonly string[] = () => [], autoFormat = false) {
+export function useDictationNotes(activeTerms: () => readonly string[] = () => [], autoFormat = false, project = "", locale = "en") {
+  const english = locale === "en" || locale.startsWith("en-");
   const { notes, pending, flags, saveNotes, setPending, current, temporary } = useDictationDraft();
-  const spelling = useSessionSpelling(notes, current);
-  const { reset: resetExample } = spelling;
+  const spelling = useSessionSpelling(notes, current, project);
+  const { reset: resetExample, toggle: toggleSpelling } = spelling;
   // Selecting everything and deleting it is a normal intermediate edit.
   const [editingPending, setEditingPending] = useState(false);
   // Keep one recovery snapshot in this editor only. A new review or take
@@ -64,9 +66,9 @@ export function useDictationNotes(activeTerms: () => readonly string[] = () => [
     const terms = activeTerms();
     if (recording.learned) {
       return recording.learned === spelling.memory &&
-        recording.learned.approve(editorScope, pending, recording.edit, terms) === recording.after;
+        recording.learned.approve(spelling.scope, pending, recording.edit, terms) === recording.after;
     }
-    if (applyDictationEdit(pending, recording.edit, terms) !== recording.after) return false;
+    if (applyDictationEdit(pending, recording.edit, terms, locale, recording.target) !== recording.after) return false;
     const choices = dictatedPathChoices(recording.edit, terms);
     return choices.length === recording.choices.length && choices.every((choice, i) => choice === recording.choices[i]);
   }
@@ -75,7 +77,7 @@ export function useDictationNotes(activeTerms: () => readonly string[] = () => [
     // Once withdrawn, an approval must not revive when a later snapshot matches.
     if (candidate && !proposal) setProposal(null);
   }, [candidate, proposal]);
-  const turn = useRef<{ where: TranscriptTarget; memory: SessionMemory | null; mode: RecordingMode; automatic: boolean; terms: readonly string[] | null } | null>(null);
+  const turn = useRef<{ where: TranscriptTarget; memory: SessionMemory | null; mode: RecordingMode; tidy: boolean; automatic: boolean; terms: readonly string[] | null } | null>(null);
   useLayoutEffect(() => {
     if (!autoFormat && turn.current) turn.current.automatic = false;
   }, [autoFormat]);
@@ -86,7 +88,18 @@ export function useDictationNotes(activeTerms: () => readonly string[] = () => [
     if (reviewFormat && pending !== reviewFormat.formatted) setReviewFormat(null);
   }, [pending, reviewFormat]);
   const [beforeFormat, setBeforeFormat] = useState<TranscriptTarget | null>(null);
-  const [undo, setUndo] = useState<{ target: TranscriptTarget; recording?: ReviewSnapshot } | null>(null);
+  const [undo, setUndo] = useState<{ target: TranscriptTarget; recording?: ReviewSnapshot; original?: TranscriptTarget } | null>(null);
+
+  // A project or language change revokes in-flight approval and examples.
+  // The draft itself stays open, and late speech goes to review.
+  const previous = useRef({ project, locale });
+  useLayoutEffect(() => {
+    if (project === previous.current.project && locale === previous.current.locale) return;
+    previous.current = { project, locale };
+    turn.current = null;
+    setProposal(null);
+    toggleSpelling(false);
+  }, [project, locale, toggleSpelling]);
 
   const expected = useRef(notes);
   function setNotes(text: string, nextPending = pending, warning = flags) {
@@ -108,11 +121,11 @@ export function useDictationNotes(activeTerms: () => readonly string[] = () => [
     setProposal(null);
   }, [notes, resetExample]);
 
-  const target = (append = false): TranscriptTarget => {
+  const target = useCallback((append = false): TranscriptTarget => {
     const input = field.current;
     if (append || !input || !visited.current) return { value: notes, start: notes.length, end: notes.length };
     return { value: input.value, start: input.selectionStart, end: input.selectionEnd };
-  };
+  }, [notes]);
 
   useLayoutEffect(() => {
     if (!selection.current || !field.current) return;
@@ -123,19 +136,19 @@ export function useDictationNotes(activeTerms: () => readonly string[] = () => [
 
   const reviewOpen = proposal?.rule !== "recording" && (editingPending || pending.length > 0);
   const [destination, setDestination] = useState<TranscriptTarget | null>(null);
-  function syncDestination() {
+  const syncDestination = useCallback(() => {
     const next = reviewOpen ? target() : null;
     setDestination(old => old?.start === next?.start && old?.end === next?.end && old?.value === next?.value ? old : next);
-  }
+  }, [reviewOpen, target]);
   // Read selection after controlled value updates and undo restore the caret.
-  useLayoutEffect(syncDestination, [reviewOpen, notes, undo, beforeFormat]);
+  useLayoutEffect(syncDestination, [syncDestination, undo, beforeFormat]);
   // React synthesizes onSelect from user input and can miss setSelectionRange.
   useLayoutEffect(() => {
     const input = field.current;
     if (!input || !reviewOpen) return;
     input.addEventListener("select", syncDestination);
     return () => input.removeEventListener("select", syncDestination);
-  }, [reviewOpen, notes]);
+  }, [reviewOpen, syncDestination]);
   const preview = reviewOpen && destination && notes ? reviewPreview(destination, notes, pending) : null;
   function visit() {
     visited.current = true;
@@ -151,9 +164,15 @@ export function useDictationNotes(activeTerms: () => readonly string[] = () => [
     if (!edit || !setNotes(edit.value, source ? "" : pending)) return false;
     setProposal(null);
     selection.current = [edit.caret, edit.caret];
-    const raw = literal !== null || text === original ? null : insertTranscript(where, where.value, original);
-    setBeforeFormat(raw ? { value: raw.value, start: raw.caret, end: raw.caret } : null);
-    setUndo({ target: where, recording: source === "review" ? { text: pending, flags } : undefined });
+    const words = source === "proposal" ? pending : source === "review" ? reviewFormat?.original ?? pending : original;
+    const raw = text !== words && insertTranscript(where, where.value, words, source ? "review" : "dictation");
+    const unformatted = raw ? { value: raw.value, start: raw.caret, end: raw.caret } : undefined;
+    // Approved suggestions and spoken snippets retain a separate way to
+    // recover the words. Their ordinary Undo still removes the insertion.
+    const approved = source || literal !== null;
+    setBeforeFormat(approved ? null : unformatted ?? null);
+    setUndo({ target: where, original: approved ? unformatted : undefined,
+      recording: source === "review" ? { text: pending, flags } : undefined });
     return { ...edit, text };
   };
 
@@ -172,6 +191,17 @@ export function useDictationNotes(activeTerms: () => readonly string[] = () => [
       const end = value.length;
       return insertTranscript({ value, start: end, end }, value, text)?.value ?? value;
     }, warnings);
+  }
+
+  function restoreSelection(restore: TranscriptTarget, recording?: ReviewSnapshot) {
+    const next = recording ? (pending ? recording.text + "\n" + pending : recording.text) : pending;
+    if (!setNotes(restore.value, next, mergeWarnings(flags, recording?.flags ?? {}))) return false;
+    resetExample();
+    field.current?.focus({ preventScroll: true });
+    selection.current = [restore.start, restore.end];
+    setProposal(null);
+    turn.current = null;
+    return true;
   }
 
   return {
@@ -206,14 +236,14 @@ export function useDictationNotes(activeTerms: () => readonly string[] = () => [
     reviewOpen, preview,
     suggestCorrection() {
       const terms = activeTerms();
-      if (!reviewOpen) return suggestDictationEdit(notes, terms);
-      return suggestDictationEdit(pending, terms) ?? spelling.memory?.preview(editorScope, pending, terms);
+      if (!reviewOpen) return suggestDictationEdit(notes, terms, locale);
+      return suggestDictationEdit(pending, terms, locale) ?? spelling.memory?.preview(spelling.scope, pending, terms);
     },
     formatReview(edit: DictationEdit) {
       if (!reviewOpen || !current()) return;
       const terms = activeTerms();
-      const formatted = applyDictationEdit(pending, edit, terms)
-        ?? spelling.memory?.approve(editorScope, pending, edit, terms) ?? null;
+      const formatted = applyDictationEdit(pending, edit, terms, locale)
+        ?? spelling.memory?.approve(spelling.scope, pending, edit, terms) ?? null;
       if (formatted !== null && setPending(formatted, flags)) {
         setReviewFormat({ original: reviewFormat?.original ?? pending, formatted });
       }
@@ -235,7 +265,7 @@ export function useDictationNotes(activeTerms: () => readonly string[] = () => [
     },
     format(edit: DictationEdit, terms?: readonly string[]) {
       const where = target();
-      const next = applyDictationEdit(where.value, edit, terms);
+      const next = applyDictationEdit(where.value, edit, terms, locale);
       if (next === null || !setNotes(next)) return false;
       const move = (offset: number) => offset <= edit.start ? offset
         : offset < edit.end ? edit.start + edit.after.length
@@ -255,19 +285,19 @@ export function useDictationNotes(activeTerms: () => readonly string[] = () => [
       setUndo(null);
       setNotes(text);
     },
-    begin(wake: boolean, mode: RecordingMode = "plain") {
+    begin(wake: boolean, mode: RecordingMode = "plain", tidy = true) {
       setDiscarded(null);
       // Hands-free activation cannot authorize replacing a selected passage.
       setProposal(null);
       resetExample();
-      turn.current = { memory: spelling.memory, where: target(wake), automatic: autoFormat, mode: wake ? "plain" : mode, terms: wake ? null : [...activeTerms()] };
+      turn.current = { memory: spelling.memory, where: target(wake), tidy, automatic: autoFormat, mode: wake ? "plain" : mode, terms: wake ? null : [...activeTerms()] };
     },
     insertSnippet: (text: string) => {
       resetExample();
       turn.current = null;
       if (insert(target(), text, { literal: text })) field.current?.focus({ preventScroll: true });
     },
-    deliver(text: string, tidy = false, snippet: string | null = null) {
+    deliver(text: string, cleanup = false, snippet: string | null = null, currentSettings = true) {
       const active = current() ? turn.current : null;
       turn.current = null;
       if (!text.trim()) return;
@@ -280,21 +310,29 @@ export function useDictationNotes(activeTerms: () => readonly string[] = () => [
           return;
         }
       } else if (active) {
+        const tidy = cleanup && active.tidy;
         let captureExample = false;
         if (tidy && active.terms && snippet === null && endsInCancellation(text)) {
           appendForReview(text);
           return;
         }
-        if (tidy && active.mode === "plain" && active.terms && snippet === null &&
+        if (active.mode === "message" && (pending || editingPending || endsInCancellation(text))) {
+          appendForReview(text);
+          return;
+        }
+        if ((active.mode === "message" || (tidy && active.mode === "plain")) && active.terms && snippet === null &&
             !pending && !editingPending && active.where.value === (field.current?.value ?? notes)) {
-          const layout = structureDictation(text, "layout");
-          const standard = layout?.rule === "en-list" ? layout : suggestDictationEdit(text, active.terms);
+          const layout = english ? structureDictation(text, active.mode === "message" ? "message" : "layout") : null;
+          const standard = layout?.rule === "en-list" || layout?.rule === "en-message" ? layout
+            : tidy ? suggestDictationEdit(text, active.terms, locale, active.mode === "plain" ? active.where : undefined) : null;
           const terms = activeTerms();
           const session = active.memory === spelling.memory ? active.memory : null;
-          const edit = standard ?? session?.preview(editorScope, text, active.terms);
-          const learned = edit && !standard ? session ?? undefined : undefined;
-          const after = edit && (learned ? learned.approve(editorScope, text, edit, terms) : applyDictationEdit(text, edit, terms));
-          if (!learned && active.automatic && edit && after && automaticEdit(edit, active.terms, terms) &&
+          // Explicitly confirmed examples take priority over nearby text.
+          const example = (!standard || standard.rule === "context") && session?.preview(spelling.scope, text, active.terms);
+          const edit = example || standard;
+          const learned = example ? session ?? undefined : undefined;
+          const after = edit && (learned ? learned.approve(spelling.scope, text, edit, terms) : applyDictationEdit(text, edit, terms, locale, active.where));
+          if (currentSettings && !learned && active.automatic && edit && after && automaticEdit(edit, active.terms, terms) &&
               insert(active.where, text, { formatted: after })) return;
           if (edit && after && setPending(text)) {
             const choices = dictatedPathChoices(edit, active.terms);
@@ -303,7 +341,9 @@ export function useDictationNotes(activeTerms: () => readonly string[] = () => [
           }
           captureExample = !!session && !edit && !tidyHesitation(text);
         }
-        const inserted = insert(active.where, text, { tidy, literal: snippet, layout: active.mode });
+        // Message punctuation always requires a preview. A failed preview
+        // must never fall through to the automatic layout path.
+        const inserted = insert(active.where, text, { tidy: english && tidy, literal: snippet, layout: active.mode === "message" ? "plain" : active.mode });
         if (inserted) {
           const structured = active.mode === "email" || active.mode === "layout";
           if (captureExample || (structured && tidy && active.terms && active.memory &&
@@ -333,21 +373,14 @@ export function useDictationNotes(activeTerms: () => readonly string[] = () => [
     undoDiscard: discarded && !reviewOpen && !proposal ? () => {
       if (current() && setPending(discarded.text, discarded.flags)) setDiscarded(null);
     } : null,
+    restoreWords: !beforeFormat && undo?.original ? () => {
+      if (undo.original && restoreSelection(undo.original)) setUndo({ ...undo, original: undefined });
+    } : null,
     undoFormat: Boolean(beforeFormat),
     undo: (beforeFormat ?? undo) && (() => {
-      const restore = beforeFormat ?? undo?.target;
-      // Undoing formatting leaves the insertion in place. Only undoing the
-      // insertion itself returns its source to the front of the review draft.
-      const recording = beforeFormat ? undefined : undo?.recording;
-      const nextPending = recording ? (pending ? recording.text + "\n" + pending : recording.text) : pending;
-      if (!restore || !setNotes(restore.value, nextPending, { ...flags, ...recording?.flags })) return;
-      resetExample();
-      field.current?.focus({ preventScroll: true });
-      selection.current = [restore.start, restore.end];
-      setProposal(null);
-      turn.current = null;
-      if (beforeFormat) setBeforeFormat(null);
-      else setUndo(null);
+      if (beforeFormat) {
+        if (restoreSelection(beforeFormat)) setBeforeFormat(null);
+      } else if (undo && restoreSelection(undo.target, undo.recording)) setUndo(null);
     }),
   };
 }

@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -32,27 +33,68 @@ func NewStreamStages(ctx context.Context, cfg sttpipeline.SpeakerConfig, client 
 	if !cfg.Enabled || cfg.Mode == "off" {
 		return nil, nil
 	}
-	extractor := streamExtraction(ctx, cfg, client, logger)
+	return verifiedStages(cfg, client, logger, streamExtraction(ctx, cfg, client, logger))
+}
+
+// NewSegmentStages requires a ready speaker separator at admission. Short
+// window timeouts do not predict whether a complete span fits its budget.
+func NewSegmentStages(ctx context.Context, cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient, logger logx.Logger) (egress.SpeakerIsolation, ingress.TargetExtractor) {
+	if cfg.Mode != "filter" || !cfg.ExtractionEnabled {
+		return nil, nil
+	}
+	s := prepareSpeaker(ctx, cfg, client, false)
+	if s == nil {
+		return nil, nil
+	}
+	if _, err := s.modelInfo(ctx); err != nil {
+		return nil, nil
+	}
+	// A saved ID may outlive the enrollment or point to a different
+	// worker. Never confirm a trial against a partial set of profiles.
+	profiles, err := client.ListProfiles(ctx)
+	if err != nil {
+		return nil, nil
+	}
+	for _, id := range cfg.ProfileIDs {
+		if id == "" || !slices.ContainsFunc(profiles.Profiles, func(p sttpipeline.SpeakerProfile) bool {
+			return p.ID == id && p.ClipCount > 0
+		}) {
+			return nil, nil
+		}
+	}
+	s.logger, s.segment = logger, true
+	return verifiedStages(cfg, client, logger, s)
+}
+
+func verifiedStages(cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient, logger logx.Logger, extractor ingress.TargetExtractor) (egress.SpeakerIsolation, ingress.TargetExtractor) {
 	return &verification{
 		cfg: cfg, client: client, state: sttpipeline.NewSessionSpeakerState(cfg), logger: logger,
 		extractionUnavailable: cfg.ExtractionEnabled && extractor == nil,
 	}, extractor
 }
 
+// Bound the whole profile set per final span. A cold verifier can otherwise
+// outlive the browser's retained-audio deadline (10s). Unavailable remains a
+// rejection or an unverified draft according to the existing speaker policy.
+const streamVerificationBudget = 3 * time.Second
+
 func (s *verification) Evaluate(ctx context.Context, audio []byte) egress.SpeakerVerdict {
-	decision := sttpipeline.EvaluateSpeaker(ctx, s.cfg, s.client, audio)
+	verify, cancel := context.WithTimeout(ctx, streamVerificationBudget)
+	defer cancel()
+	decision := sttpipeline.EvaluateSpeaker(verify, s.cfg, s.client, audio)
 	session := s.state.Observe(decision)
-	verdict := egress.SpeakerVerdict{
-		Allowed: session.Allowed, Applied: decision.Applied,
-		Matched: decision.Sufficient && decision.Matched,
-		Score:   session.Score, Threshold: s.cfg.Threshold, Reason: session.Reason,
-		FallbackUsed: session.Allowed && (s.extractionUnavailable || (decision.Enabled && !decision.Applied)),
+	// A session can add a rejection after warm-up. Its previous matches
+	// must never override a failed identity check on the current span.
+	verdict := segmentVerdict(s.cfg, decision)
+	if verdict.Allowed && !session.Allowed {
+		verdict.Allowed, verdict.Score, verdict.Reason = false, session.Score, session.Reason
 	}
+	verdict.FallbackUsed = verdict.Allowed && (verdict.FallbackUsed || s.extractionUnavailable)
 	if s.logger != nil {
 		// Keep remote error strings, profile IDs and transcript content out of this diagnostic.
-		s.logger.Printf("speaker-verify: allowed=%t applied=%t sufficient=%t voiced=%.2fs raw=%.3f smoothed=%.3f thr=%g mode=%s "+
+		s.logger.Printf("speaker-verify: allowed=%t applied=%t sufficient=%t voiced=%gs raw=%.3f smoothed=%.3f thr=%g mode=%s "+
 			"phase=%s matched=%t accrued=%.3fs minimum=%gs extraction_unavailable=%t",
-			session.Allowed, decision.Applied, decision.Sufficient, decision.VoicedSeconds, decision.Score, session.Score,
+			verdict.Allowed, decision.Applied, decision.Sufficient, decision.VoicedSeconds, decision.Score, session.Score,
 			s.cfg.Threshold, s.cfg.Mode, session.Phase, verdict.Matched, session.AccruedSeconds, session.MinDecisionSeconds, s.extractionUnavailable)
 	}
 	return verdict
@@ -67,7 +109,7 @@ func (s *verification) AllowMissingAudio() bool {
 // Keep that proof local to this call. Streaming still verifies each final span.
 func EvaluateBatch(ctx context.Context, cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient, audio []byte) ([]byte, egress.SpeakerVerdict) {
 	var extractionErr error
-	if extractor := newExtraction(cfg, client, false); extractor != nil {
+	if extractor := prepareSpeaker(ctx, cfg, client, false); extractor != nil {
 		selected, err := extractor.selectVerified(ctx, audio)
 		if err == nil {
 			return selected.pcm, egress.SpeakerVerdict{Allowed: true, Applied: true, Matched: true, Score: selected.proof.Score, Threshold: selected.proof.Threshold}
@@ -75,34 +117,42 @@ func EvaluateBatch(ctx context.Context, cfg sttpipeline.SpeakerConfig, client *s
 		extractionErr = err
 	}
 	decision := sttpipeline.EvaluateSpeaker(ctx, cfg, client, audio)
+	verdict := segmentVerdict(cfg, decision)
+	if extractionErr != nil && verdict.Allowed {
+		verdict.FallbackUsed = true
+		verdict.Reason = "speaker extraction degraded: " + extractionReason(extractionErr)
+	}
+	return audio, verdict
+}
+
+// Uploads and streaming spans use the same release policy. Fallback
+// applies only when there is no usable result from the verifier.
+func segmentVerdict(cfg sttpipeline.SpeakerConfig, decision sttpipeline.SpeakerDecision) egress.SpeakerVerdict {
 	verdict := egress.SpeakerVerdict{
 		Allowed: decision.Allowed, Applied: decision.Applied, Matched: decision.Sufficient && decision.Matched,
 		Score: decision.Score, Threshold: cfg.Threshold,
 	}
 	if !decision.Sufficient {
+		verdict.InsufficientSpeech = true
 		verdict.Allowed = cfg.Mode == "advisory" || cfg.FallbackWithoutVerification
 		verdict.Reason = "insufficient voiced audio for speaker verification"
 	} else if !decision.Allowed {
 		verdict.Reason = sttpipeline.FormatSpeakerDecisionError(decision)
 		if decision.Applied {
-			verdict.Reason = "speaker score below threshold for uploaded audio"
+			verdict.Reason = "speaker did not match an enrolled profile"
 		}
 	}
-	verdict.FallbackUsed = verdict.Allowed && !verdict.Applied
-	if extractionErr != nil && verdict.Allowed {
-		verdict.FallbackUsed = true
-		verdict.Reason = "speaker extraction degraded: " + extractionErr.Error()
-	}
-	return audio, verdict
+	verdict.FallbackUsed = decision.Enabled && verdict.Allowed && !verdict.Applied
+	return verdict
 }
 
 type extraction struct {
 	logger                 logx.Logger
+	segment                bool
 	profileIDs             []string
 	threshold              float64
 	client                 *sttpipeline.SpeakerClient
 	preferVerifiedOriginal bool
-	streamWindow           bool
 	info                   atomic.Pointer[sttpipeline.SpeakerResourceInfo]
 }
 
@@ -119,32 +169,59 @@ func NewExtraction(ctx context.Context, cfg sttpipeline.SpeakerConfig, client *s
 }
 
 func streamExtraction(ctx context.Context, cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient, logger logx.Logger) ingress.TargetExtractor {
-	s := newExtraction(cfg, client, true)
+	s := prepareSpeaker(ctx, cfg, client, true)
 	if s == nil {
 		return nil
 	}
-	s.logger = logger
-	// Buffering a window adds delay even when separation is unavailable.
-	// When the saved policy permits fallback, check metadata once, before
-	// buffering. Each new turn probes again. Verification still runs on egress.
-	if cfg.FallbackWithoutVerification {
-		probe, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
-		defer cancel()
-		if _, err := s.modelInfo(probe); err != nil {
-			return nil
+	// Bypass window buffering as well as model work. NewStreamStages marks
+	// the missing extraction, so even a positive match still needs review.
+	if info := s.info.Load(); cfg.FallbackWithoutVerification && info != nil && info.Device == "cpu" && client.StreamSeparationCoolingDown(*info) {
+		if logger != nil {
+			logger.Printf("event=speaker_extraction_fallback reason=cpu_cooldown")
 		}
+		return nil
 	}
+	s.logger = logger
 	return s
 }
 
-func newExtraction(cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient, streamWindow bool) *extraction {
-	if !cfg.Enabled || cfg.Mode == "off" || !cfg.ExtractionEnabled || len(cfg.ProfileIDs) == 0 || client == nil {
+// Prepare once per recording. Start an idle managed verifier before the
+// first speech window. Share the probe with optional separation so the
+// healthy path needs one metadata request, even for several profiles.
+func prepareSpeaker(ctx context.Context, cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient, stream bool) *extraction {
+	if !cfg.Enabled || cfg.Mode == "off" || len(cfg.ProfileIDs) == 0 || client == nil {
 		return nil
 	}
-	return &extraction{
-		profileIDs: cfg.ProfileIDs, threshold: cfg.Threshold,
-		client: client, preferVerifiedOriginal: cfg.Mode == "advisory", streamWindow: streamWindow,
+	var s *extraction
+	if cfg.ExtractionEnabled {
+		s = &extraction{
+			profileIDs: cfg.ProfileIDs, threshold: cfg.Threshold, client: client,
+			preferVerifiedOriginal: cfg.Mode == "advisory",
+		}
 	}
+	optional := stream && cfg.FallbackWithoutVerification
+	liveSeparation := stream && s != nil
+	if client.StartWorker == nil && !liveSeparation {
+		return s
+	}
+	if optional || client.StartWorker == nil {
+		// Bound speculative metadata reads. A strict stream can retry on the
+		// actual window. Optional streams still verify the final span.
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 250*time.Millisecond)
+		defer cancel()
+	}
+	info, err := client.SpeechInfo(ctx, liveSeparation)
+	if s == nil {
+		return nil
+	}
+	if err == nil {
+		s.info.Store(&info)
+	}
+	if optional && (err != nil || info.SeparatesVocalStems() || info.ExtractionModel == "") {
+		return nil
+	}
+	return s
 }
 
 func (s *extraction) modelInfo(ctx context.Context) (*sttpipeline.SpeakerResourceInfo, error) {
@@ -172,26 +249,40 @@ func (s *extraction) modelInfo(ctx context.Context) (*sttpipeline.SpeakerResourc
 func (s *extraction) Extract(ctx context.Context, pcm []byte) ([]byte, error) {
 	start := time.Now()
 	selected, err := s.selectVerified(ctx, pcm)
-	if s.logger != nil && err != nil && ctx.Err() == nil {
-		// Record only bounded categories. Backend errors can include enrollment
-		// identifiers, so never interpolate the error or the response body.
-		reason := "unavailable"
+	if info := s.info.Load(); !s.segment && info != nil && info.Device == "cpu" {
 		switch {
-		case errors.Is(err, errWindowTooShort):
-			reason = "short_window"
-		case errors.Is(err, errInsufficientVoice):
-			reason = "insufficient_voice"
-		case errors.Is(err, errBelowThreshold):
-			reason = "below_threshold"
-		case errors.Is(err, errNoMatchedSpeaker):
-			reason = "no_match"
-		case errors.Is(err, errVocalsOnlySeparator), errors.Is(err, errNoSpeakerSeparator):
-			reason = "unsupported"
+		case errors.Is(context.Cause(ctx), ingress.ErrSeparationBudget):
+			s.client.ObserveStreamSeparation(*info, true)
+		case err == nil || errors.Is(err, errNoMatchedSpeaker):
+			s.client.ObserveStreamSeparation(*info, false)
 		}
+	}
+	if s.logger != nil && err != nil && ctx.Err() != context.Canceled {
 		s.logger.Printf("event=speaker_extraction_fallback reason=%s samples=%d elapsed_ms=%d",
-			reason, len(pcm)/audioformat.CanonicalBytesPerSample, time.Since(start).Milliseconds())
+			extractionReason(err), len(pcm)/audioformat.CanonicalBytesPerSample, time.Since(start).Milliseconds())
 	}
 	return selected.pcm, err
+}
+
+// Both logs and policy evidence cross the adapter boundary. Resource errors can
+// include private enrollment identifiers or response bodies.
+func extractionReason(err error) string {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return "timeout"
+	case errors.Is(err, errWindowTooShort):
+		return "short_window"
+	case errors.Is(err, errInsufficientVoice):
+		return "insufficient_voice"
+	case errors.Is(err, errBelowThreshold):
+		return "below_threshold"
+	case errors.Is(err, errNoMatchedSpeaker):
+		return "no_match"
+	case errors.Is(err, errVocalsOnlySeparator), errors.Is(err, errNoSpeakerSeparator):
+		return "unsupported"
+	default:
+		return "unavailable"
+	}
 }
 
 type verifiedAudio struct {
@@ -204,19 +295,20 @@ func (s *extraction) selectVerified(ctx context.Context, pcm []byte) (verifiedAu
 	if err != nil {
 		return verifiedAudio{}, err
 	}
-	if s.streamWindow {
-		samples := len(pcm) / audioformat.CanonicalBytesPerSample
-		if float64(samples)/audioformat.CanonicalSampleRate < info.MinVerifyVoicedSeconds {
-			return verifiedAudio{}, errWindowTooShort
-		}
+	samples := len(pcm) / audioformat.CanonicalBytesPerSample
+	// Separation preserves duration. If the entire recording is below the
+	// voiced minimum, no source can qualify. The caller still verifies the
+	// original against the configured fallback policy.
+	if float64(samples)/audioformat.CanonicalSampleRate < info.MinVerifyVoicedSeconds {
+		return verifiedAudio{}, errWindowTooShort
 	}
 	wav := audioformat.WAVFromCanonicalPCM(pcm)
 	// Preserve the furthest completed stage when every candidate fails.
 	rejection := errNoMatchedSpeaker
 	var unavailable error
 	var batch []*sttpipeline.SpeakerExtractionResult
-	if s.streamWindow && info.StreamExtractionBatch && len(s.profileIDs) > 1 && len(s.profileIDs) <= sttpipeline.MaxSpeakerBatchProfiles && len(pcm) <= ingress.DefaultExtractionWindowBytes {
-		batch, err = s.client.ExtractWindows(ctx, wav, s.profileIDs)
+	if info.CanShareSeparation(samples, len(s.profileIDs)) {
+		batch, err = s.client.ExtractProfiles(ctx, wav, s.profileIDs)
 		if err != nil {
 			return verifiedAudio{}, err
 		}

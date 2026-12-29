@@ -1379,6 +1379,40 @@
           }
         },
         {
+          "path": "reference/voice-qualification.md",
+          "docType": "reference",
+          "title": "Voice qualification",
+          "aliases": [
+            "timed-speech",
+            "voiceclone-qualification",
+            "duplex-suite"
+          ],
+          "description": "Local timing, consent-checked clone measurements and simulated conversation qualification.",
+          "audience": [
+            "operators",
+            "developers",
+            "agents"
+          ],
+          "canonicalFor": [
+            "voice-qualification"
+          ],
+          "maturity": "active",
+          "completion": "optional",
+          "validation": {
+            "requiredHeadings": [
+              "Timed speech",
+              "Consented voice use",
+              "Conversation"
+            ],
+            "forbiddenPlaceholders": [
+              "[TODO]"
+            ]
+          },
+          "requiredBy": [
+            "validated"
+          ]
+        },
+        {
           "path": "reference/eval-harness.md",
           "docType": "reference",
           "title": "STT evaluation harness + corpus",
@@ -1388,7 +1422,7 @@
             "corpus",
             "wer"
           ],
-          "description": "The STT strategy comparison harness (WER/RTF/latency) and the speech-eval clip corpus that feeds it",
+          "description": "Dictation Studio browser corpus, local replay, route diagnostics and reproducible trial imports",
           "audience": [
             "operators",
             "developers",

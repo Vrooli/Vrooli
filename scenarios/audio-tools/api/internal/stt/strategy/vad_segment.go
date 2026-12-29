@@ -10,11 +10,13 @@ import (
 
 	"audio-tools/internal/logx"
 	"audio-tools/internal/protoint"
+	"audio-tools/internal/routejobs"
 	"audio-tools/internal/stt/chain"
 	voice "audio-tools/internal/stt/pipeline"
 	"audio-tools/internal/text/normalizer"
 
 	"github.com/vrooli/api-core/schedule"
+	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 )
 
 // VAD state-emission cadence. See VadStateEvent doc. Throttling lives
@@ -50,6 +52,9 @@ const (
 // consumers never see the repeats.
 type VADSegmenter struct {
 	Provider sttchain.Provider
+	// Separate applies only to complete spans. The returned audio belongs
+	// to both recognition and identity verification. True marks fallback.
+	Separate func(context.Context, []byte) ([]byte, bool)
 
 	// SilenceMs is the minimum sustained silence window that closes a
 	// segment. Matches StreamConfig.VADSilenceMs (default 1200).
@@ -83,7 +88,8 @@ type VADSegmenter struct {
 	InitialPromptWords int
 
 	// PreviewIntervalMs is the amount of new voiced audio required for
-	// a preview. Unchanged text can double fast intervals up to 500 ms.
+	// a preview. Repeated text and ongoing dictation can double fast
+	// intervals up to 500 ms once an initial preview is available.
 	// Zero disables the speculative lane.
 	//
 	// Previews are best-effort and strictly additive: they never advance
@@ -196,6 +202,11 @@ func (s *vadRunState) recognitionRequest(audio []byte, boundary segmentBoundary)
 		SkipSpeakerVerification: s.start.SkipSpeakerVerification, VADFilter: boundary != previewBoundary && s.start.VADFilter,
 		BYOKProvider: s.start.BYOKProvider, BYOKKey: s.start.BYOKKey, LPBSToken: s.start.LPBSToken, UserIdentity: s.start.UserIdentity,
 	}
+	if boundary == previewBoundary {
+		req.Phase = routejobs.PreviewInference
+	} else if boundary == finalBoundary && s.start.Dictation {
+		req.Phase = routejobs.FinalInference
+	}
 	if history := voice.PromptHistory(s.lastPromptText, s.v.InitialPromptWords); history != "" {
 		req.InitialPrompt = strings.TrimSpace(caller + " " + history)
 		if boundary == continuousBoundary {
@@ -220,7 +231,7 @@ const (
 // own error handling.
 func (s *vadRunState) reportDecodeFailure(boundary segmentBoundary, err error) {
 	var mismatch *sttchain.StreamCompositionError
-	if boundary == finalBoundary || errors.As(err, &mismatch) ||
+	if boundary == finalBoundary || errors.As(err, &mismatch) || errors.Is(err, activityedge.ErrWhisperInferenceIdentity) ||
 		errors.Is(err, sttchain.ErrNativeRecognizerInterrupted) ||
 		errors.Is(err, sttchain.ErrInsufficientCredits) ||
 		errors.Is(err, sttchain.ErrUnknownBYOKProvider) ||
@@ -255,6 +266,10 @@ func (s *vadRunState) flushSegment(callCtx context.Context, end int, boundary se
 	}
 	seg := make([]byte, end-s.segStart)
 	copy(seg, s.buf[s.segStart:end])
+	fallback := false
+	if s.v.Separate != nil {
+		seg, fallback = s.v.Separate(callCtx, seg)
+	}
 	req := s.recognitionRequest(seg, boundary)
 	startSample := s.bufStartSample + int64(s.segStart/sampleBytes)
 	endSample := s.bufStartSample + int64(end/sampleBytes)
@@ -301,7 +316,7 @@ func (s *vadRunState) flushSegment(callCtx context.Context, end int, boundary se
 			Generation: s.start.Generation, StartSample: startSample, EndSample: endSample,
 			Words:            timedWordsForCommittedTail(newTail, res.Words),
 			DetectedLanguage: res.DetectedLanguage, ProviderTier: res.Tier, ProviderID: res.ProviderID, ModelID: res.ModelID,
-			LatencyMs: float64(latency.Milliseconds()), Confidence: res.Confidence, Audio: seg,
+			LatencyMs: float64(latency.Milliseconds()), Confidence: res.Confidence, Audio: seg, ExtractionFailed: fallback,
 		}}
 	}
 	nextStart := end

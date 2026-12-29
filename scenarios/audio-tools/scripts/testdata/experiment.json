@@ -1,0 +1,19 @@
+{
+  "schema": "audio-tools.experiment/v1",
+  "cohort": "cases.json",
+  "tier": "tier.json",
+  "fixtures": "writing-controls.json",
+  "baseline": "whisper-small",
+  "canary": true,
+  "decoders": {
+    "local": { "model": "whisper-small", "isolated_cpu": true }
+  },
+  "routes": {
+    "whisper-small": { "id": "whisper-small@v1", "decoder": "local" },
+    "dictation-cleanup-v1": {
+      "id": "dictation-cleanup@v1",
+      "decoder": "local",
+      "transforms": ["cleanup"]
+    }
+  }
+}

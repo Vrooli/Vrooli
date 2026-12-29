@@ -21,17 +21,32 @@ var sensorsJSON []byte
 // AudioDefectFloorConfig holds the data thresholds of the shared speech
 // defect floor. Naturalness is a floor only and never enters ranking.
 type AudioDefectFloorConfig struct {
-	MinDurationMs         float64 `json:"min_duration_ms"`
-	MaxClippingRatio      float64 `json:"max_clipping_ratio"`
-	MaxSilenceRatio       float64 `json:"max_silence_ratio"`
-	MinActiveRatio        float64 `json:"min_active_ratio"`
-	MaxDCOffset           float64 `json:"max_dc_offset"`
-	MinRMSDBFS            float64 `json:"min_rms_dbfs"`
-	MaxRMSDBFS            float64 `json:"max_rms_dbfs"`
-	MaxNoiseIndex         float64 `json:"max_noise_index"`
-	MaxDiscontinuityRatio float64 `json:"max_discontinuity_ratio"`
-	MaxDropoutRatio       float64 `json:"max_dropout_ratio"`
-	NaturalnessFloor      float64 `json:"naturalness_floor"`
+	MinDurationMs         float64       `json:"min_duration_ms"`
+	MaxClippingRatio      float64       `json:"max_clipping_ratio"`
+	MaxSilenceRatio       float64       `json:"max_silence_ratio"`
+	MinActiveRatio        float64       `json:"min_active_ratio"`
+	MaxDCOffset           float64       `json:"max_dc_offset"`
+	MinRMSDBFS            float64       `json:"min_rms_dbfs"`
+	MaxRMSDBFS            float64       `json:"max_rms_dbfs"`
+	MaxNoiseIndex         float64       `json:"max_noise_index"`
+	MaxDiscontinuityRatio float64       `json:"max_discontinuity_ratio"`
+	MaxDropoutRatio       float64       `json:"max_dropout_ratio"`
+	Dropout               DropoutConfig `json:"dropout_detector"`
+	NaturalnessFloor      float64       `json:"naturalness_floor"`
+}
+
+// DropoutConfig separates internal signal loss from low-level speech.
+type DropoutConfig struct {
+	ID         string  `json:"id"`
+	MinRunMs   int     `json:"min_run_ms"`
+	GuardMs    int     `json:"guard_ms"`
+	EdgeMs     int     `json:"edge_ms"`
+	QuietPeak  float64 `json:"quiet_peak"`
+	ActivePeak float64 `json:"active_peak"`
+}
+
+func (d DropoutConfig) valid() bool {
+	return d.ID == "signal_loss/v2" && d.MinRunMs > 0 && d.GuardMs >= d.EdgeMs && d.EdgeMs > 0 && d.QuietPeak > 0 && d.ActivePeak > d.QuietPeak && d.ActivePeak <= 1
 }
 
 // AccuracyConfig is the dictation quality threshold.
@@ -92,6 +107,9 @@ func LoadSensors() (SensorConfig, error) {
 	}
 	if cfg.Schema != "audio-evidence-sensors/v1" {
 		return SensorConfig{}, fmt.Errorf("unexpected sensors schema %q", cfg.Schema)
+	}
+	if !cfg.AudioDefectFloor.Dropout.valid() {
+		return SensorConfig{}, errors.New("invalid dropout detector")
 	}
 	for _, job := range RequiredJobs {
 		if _, ok := cfg.Jobs[string(job)]; !ok {
@@ -181,7 +199,7 @@ func EvaluateTake(cfg SensorConfig, input EvaluateInput) (EvaluateResult, error)
 	var dictation *transcriptmetrics.WERResult
 	var audioMetrics *AudioMetrics
 	if len(input.AudioWAV) > 0 {
-		m, err := AnalyzeWAV(input.AudioWAV)
+		m, err := analyzeWAV(input.AudioWAV, cfg.AudioDefectFloor.Dropout)
 		if err != nil {
 			return EvaluateResult{}, fmt.Errorf("analyze take audio: %w", err)
 		}
@@ -196,7 +214,7 @@ func EvaluateTake(cfg SensorConfig, input EvaluateInput) (EvaluateResult, error)
 			add("defect_floor", "active_ratio", m.ActiveRatio, m.ActiveRatio >= d.MinActiveRatio, "defect_floor", map[string]any{"floor": d.MinActiveRatio, "op": ">="})
 			add("defect_floor", "rms_dbfs", m.RMSDBFS, m.RMSDBFS >= d.MinRMSDBFS && m.RMSDBFS <= d.MaxRMSDBFS, "defect_floor", map[string]any{"min": d.MinRMSDBFS, "max": d.MaxRMSDBFS})
 			add("defect_floor", "noise_index", m.NoiseIndex, m.NoiseIndex <= d.MaxNoiseIndex, "defect_floor", map[string]any{"floor": d.MaxNoiseIndex, "op": "<="})
-			add("defect_floor", "dropout_ratio", m.DropoutRatio, m.DropoutRatio <= d.MaxDropoutRatio, "defect_floor", map[string]any{"floor": d.MaxDropoutRatio, "op": "<="})
+			add("defect_floor", "dropout_ratio", m.DropoutRatio, m.DropoutRatio <= d.MaxDropoutRatio, "defect_floor", map[string]any{"floor": d.MaxDropoutRatio, "op": "<=", "detector": d.Dropout.ID})
 			add("defect_floor", "naturalness_floor", m.NaturalnessScore, m.NaturalnessScore >= d.NaturalnessFloor, "defect_floor", map[string]any{"floor": d.NaturalnessFloor, "op": ">=", "ranking": false, "note": "automatic naturalness is a defect floor only and never ranks a route"})
 		}
 	}
@@ -246,17 +264,8 @@ func EvaluateTake(cfg SensorConfig, input EvaluateInput) (EvaluateResult, error)
 		if len(input.AudioWAV) == 0 || len(input.TargetWAV) == 0 {
 			return EvaluateResult{}, errors.New("clone sensor requires take audio and target audio")
 		}
-		jobCfg := cfg.Jobs[string(JobClone)]
-		minMatch := 0.9
-		if jobCfg.MatchMin != nil {
-			minMatch = *jobCfg.MatchMin
-		}
-		cloneCfg := CloneConfig{
-			MatchMin: minMatch, Bands: fallbackInt(jobCfg.Bands, 20),
-			MinHz: fallbackFloat(jobCfg.MinHz, 80), MaxHz: fallbackFloat(jobCfg.MaxHz, 7000),
-			FrameMs: fallbackFloat(jobCfg.FrameMs, 25), HopMs: fallbackFloat(jobCfg.HopMs, 10),
-			ActiveRMS: fallbackFloat(jobCfg.ActiveRMS, 0.01),
-		}
+		cloneCfg := cfg.CloneConfig()
+		minMatch := cloneCfg.MatchMin
 		match, err := CloneMatch(input.TargetWAV, input.AudioWAV, cloneCfg)
 		if err != nil {
 			return EvaluateResult{}, fmt.Errorf("clone match: %w", err)
@@ -309,6 +318,13 @@ func EvaluateTake(cfg SensorConfig, input EvaluateInput) (EvaluateResult, error)
 
 // AnalyzeWAV measures the audio defect features on a 16-bit PCM WAV.
 func AnalyzeWAV(wav []byte) (AudioMetrics, error) {
+	return analyzeWAV(wav, DefaultSensors().AudioDefectFloor.Dropout)
+}
+
+func analyzeWAV(wav []byte, dropout DropoutConfig) (AudioMetrics, error) {
+	if !dropout.valid() {
+		return AudioMetrics{}, errors.New("invalid dropout detector")
+	}
 	samples, sampleRate, channels, err := decodeWAVMono(wav)
 	if err != nil {
 		return AudioMetrics{}, err
@@ -373,7 +389,7 @@ func AnalyzeWAV(wav []byte) (AudioMetrics, error) {
 		silenceRatio = float64(silenceFrames) / float64(frameCount)
 		activeRatio = float64(activeFrames) / float64(frameCount)
 	}
-	dropoutRatio := internalDropoutRatio(samples, sampleRate)
+	dropoutRatio := dropout.ratio(samples, sampleRate)
 	dcOffset := math.Abs(sum / float64(n))
 	m := AudioMetrics{
 		DurationMs:         float64(n) / float64(sampleRate) * 1000,
@@ -409,6 +425,19 @@ func naturalnessFloorScore(m AudioMetrics) float64 {
 	return round6(math.Max(0, 1-math.Min(1, penalty)))
 }
 
+// CloneConfig is shared by consented synthesis, extraction and stored takes.
+func (cfg SensorConfig) CloneConfig() CloneConfig {
+	job := cfg.Jobs[string(JobClone)]
+	minMatch := 0.9
+	if job.MatchMin != nil {
+		minMatch = *job.MatchMin
+	}
+	return CloneConfig{
+		MatchMin: minMatch, Bands: job.Bands, MinHz: job.MinHz, MaxHz: job.MaxHz,
+		FrameMs: job.FrameMs, HopMs: job.HopMs, ActiveRMS: job.ActiveRMS,
+	}
+}
+
 // CloneMatch computes the cosine similarity of two log-band spectral
 // envelopes. Identical or same-speaker captures approach 1; a different
 // voice profile diverges.
@@ -420,9 +449,6 @@ func CloneMatch(targetWAV, candidateWAV []byte, cfg CloneConfig) (float64, error
 	candidateSamples, candidateRate, _, err := decodeWAVMono(candidateWAV)
 	if err != nil {
 		return 0, fmt.Errorf("candidate audio: %w", err)
-	}
-	if sampleRate != candidateRate {
-		return 0, fmt.Errorf("sample rate differs: target %d, candidate %d", sampleRate, candidateRate)
 	}
 	if cfg.Bands < 2 {
 		cfg.Bands = 20
@@ -442,13 +468,20 @@ func CloneMatch(targetWAV, candidateWAV []byte, cfg CloneConfig) (float64, error
 	if cfg.ActiveRMS <= 0 {
 		cfg.ActiveRMS = 0.01
 	}
+	// Compare matching physical bands. Captures and generated speech often
+	// have different rates. Limit both to the common Nyquist frequency and
+	// compute each FFT on its native samples, without resampling either clip.
+	cfg.MaxHz = min(cfg.MaxHz, float64(min(sampleRate, candidateRate))/2)
+	if cfg.MaxHz <= cfg.MinHz {
+		return 0, errors.New("no common frequency band for voice match")
+	}
 	a, err := voiceEnvelope(targetSamples, sampleRate, cfg)
 	if err != nil {
 		// A target with no active frames cannot match anything; keep it as a
 		// zero match so the shared defect floor still records its rejection.
 		return 0, nil
 	}
-	b, err := voiceEnvelope(candidateSamples, sampleRate, cfg)
+	b, err := voiceEnvelope(candidateSamples, candidateRate, cfg)
 	if err != nil {
 		return 0, nil
 	}
@@ -480,6 +513,9 @@ func voiceEnvelope(samples []float64, sampleRate int, cfg CloneConfig) ([]float6
 	if hop < 1 {
 		hop = 1
 	}
+	if frame > len(samples) {
+		return nil, errors.New("no complete frame for voice envelope")
+	}
 	fftSize := 1
 	for fftSize < frame {
 		fftSize <<= 1
@@ -488,12 +524,17 @@ func voiceEnvelope(samples []float64, sampleRate int, cfg CloneConfig) ([]float6
 	for i := range window {
 		window[i] = 0.5 - 0.5*math.Cos(2*math.Pi*float64(i)/float64(maxInt(frame-1, 1)))
 	}
-	edges := make([]float64, cfg.Bands+1)
+	// Convert band edges to FFT bins once per clip. Each active frame then
+	// visits every in-band bin once and reuses its scratch space.
+	edges := make([]int, cfg.Bands+1)
 	logMin := math.Log(cfg.MinHz)
 	logMax := math.Log(cfg.MaxHz)
 	for i := range edges {
-		edges[i] = math.Exp(logMin + (logMax-logMin)*float64(i)/float64(cfg.Bands))
+		hz := math.Exp(logMin + (logMax-logMin)*float64(i)/float64(cfg.Bands))
+		edges[i] = min(fftSize/2+1, max(1, int(math.Ceil(hz*float64(fftSize)/float64(sampleRate)))))
 	}
+	buf := make([]complex128, fftSize)
+	row := make([]float64, cfg.Bands)
 	sum := make([]float64, cfg.Bands)
 	count := 0
 	for start := 0; start+frame <= len(samples); start += hop {
@@ -505,28 +546,19 @@ func voiceEnvelope(samples []float64, sampleRate int, cfg CloneConfig) ([]float6
 		if math.Sqrt(energy/float64(frame)) < cfg.ActiveRMS {
 			continue
 		}
-		buf := make([]complex128, fftSize)
+		clear(buf[frame:])
 		for i, v := range seg {
 			buf[i] = complex(v*window[i], 0)
 		}
 		fft(buf)
-		power := make([]float64, fftSize/2+1)
-		for k := range power {
-			power[k] = real(buf[k])*real(buf[k]) + imag(buf[k])*imag(buf[k])
-		}
-		row := make([]float64, cfg.Bands)
-		for band := 0; band < cfg.Bands; band++ {
-			lo, hi := edges[band], edges[band+1]
+		for band := range row {
 			value := 0.0
-			for k := 1; k < len(power); k++ {
-				freq := float64(k) * float64(sampleRate) / float64(fftSize)
-				if freq >= lo && freq < hi {
-					value += power[k]
-				}
+			for _, bin := range buf[edges[band]:edges[band+1]] {
+				value += real(bin)*real(bin) + imag(bin)*imag(bin)
 			}
 			row[band] = math.Log(value + 1e-9)
 		}
-		row = zScore(row)
+		zScore(row)
 		for i := range sum {
 			sum[i] += row[i]
 		}
@@ -538,14 +570,11 @@ func voiceEnvelope(samples []float64, sampleRate int, cfg CloneConfig) ([]float6
 	for i := range sum {
 		sum[i] /= float64(count)
 	}
-	sum = zScore(sum)
+	zScore(sum)
 	return sum, nil
 }
 
-func zScore(values []float64) []float64 {
-	if len(values) == 0 {
-		return values
-	}
+func zScore(values []float64) {
 	mean := 0.0
 	for _, v := range values {
 		mean += v
@@ -557,14 +586,13 @@ func zScore(values []float64) []float64 {
 		variance += d * d
 	}
 	std := math.Sqrt(variance / float64(len(values)))
-	out := make([]float64, len(values))
 	if std < 1e-12 {
-		return out
+		clear(values)
+		return
 	}
 	for i, v := range values {
-		out[i] = (v - mean) / std
+		values[i] = (v - mean) / std
 	}
-	return out
 }
 
 func fft(values []complex128) {
@@ -650,27 +678,53 @@ func decodeWAVMono(wav []byte) ([]float64, int, int, error) {
 	return out, int(sampleRate), int(channels), nil
 }
 
-func internalDropoutRatio(samples []float64, sampleRate int) float64 {
-	minRun := int(0.020 * float64(sampleRate))
-	if minRun < 1 || len(samples) == 0 {
-		return 0
-	}
-	edge := int(0.010 * float64(sampleRate))
-	total := 0
-	runStart := -1
-	for i, v := range samples {
-		if math.Abs(v) < 0.0005 {
-			if runStart < 0 {
-				runStart = i
-			}
+// A quiet interval alone can be an ordinary pause. Count it as lost
+// signal if it contains a sustained digital flatline or immediately
+// borders active audio. Inspect both sides so a cut at a zero crossing
+// is still detected. Explicit missing packets remain producer failures.
+func (d DropoutConfig) ratio(samples []float64, rate int) float64 {
+	minRun := max(1, rate*d.MinRunMs/1000)
+	guard := max(1, rate*d.GuardMs/1000)
+	edge := max(1, rate*d.EdgeMs/1000)
+	start, total := 0, 0
+	for i := 0; i <= len(samples); i++ {
+		if i < len(samples) && math.Abs(samples[i]) < d.QuietPeak {
 			continue
 		}
-		if runStart >= 0 && i-runStart >= minRun && runStart > edge && i < len(samples)-edge {
-			total += i - runStart
+		if i-start >= minRun {
+			interior := start > guard && i < len(samples)-guard
+			// At the recording boundary ignore ordinary padding, but do
+			// count a hard cut from an active sample into a silent tail.
+			abrupt := start > 0 && math.Abs(samples[start-1]) >= d.ActivePeak || i < len(samples) && math.Abs(samples[i]) >= d.ActivePeak
+			if interior {
+				for j := 1; j < edge && !abrupt; j++ {
+					abrupt = math.Abs(samples[start-1-j]) >= d.ActivePeak || math.Abs(samples[i+j]) >= d.ActivePeak
+				}
+			}
+			if abrupt || interior && digitalGap(samples[start:i], minRun) {
+				total += i - start
+			}
 		}
-		runStart = -1
+		start = i + 1
 	}
 	return float64(total) / float64(len(samples))
+}
+
+// Include zero-fill, a held sample and silence with one PCM16 bit of dither.
+func digitalGap(samples []float64, minRun int) bool {
+	held, muted := 0, 0
+	for i, v := range samples {
+		if i == 0 || v != samples[i-1] {
+			held = i
+		}
+		if math.Abs(v) > 1.0/32768 {
+			muted = i + 1
+		}
+		if i+1-min(held, muted) >= minRun {
+			return true
+		}
+	}
+	return false
 }
 
 // WAVFromSamples encodes normalized samples as 16-bit mono WAV for tests and
@@ -723,20 +777,6 @@ func maxFloat(values []float64) float64 {
 		}
 	}
 	return out
-}
-
-func fallbackFloat(v, fallback float64) float64 {
-	if v == 0 {
-		return fallback
-	}
-	return v
-}
-
-func fallbackInt(v, fallback int) int {
-	if v == 0 {
-		return fallback
-	}
-	return v
 }
 
 // SortedReadingMetrics returns the sorted metric names in a reading slice.

@@ -8,7 +8,10 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/stretchr/testify/require"
+	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 
+	"audio-tools/internal/catalog"
 	sttpkg "audio-tools/internal/stt"
 	"audio-tools/internal/stt/chain"
 	sttpipeline "audio-tools/internal/stt/pipeline"
@@ -141,4 +144,46 @@ func TestMapChainContextErrors(t *testing.T) {
 			t.Errorf("expected sanitized %s, got %v", want, got)
 		}
 	}
+}
+
+func TestManagedWhisperResultReportsOnlyMatchingPlacement(t *testing.T) {
+	resolver := catalog.NewLiveResolver(func(_ context.Context, args ...string) ([]byte, error) {
+		if args[1] == "acceleration" {
+			return []byte(`{"selected":"vulkan","placement":{"state":"ok","observed":"vulkan"}}`), nil
+		}
+		return []byte(`{"installed":true,"running":true,"healthy":true,"resource":{"serving":true,"observed_mode":"vulkan","raw":{"pid":88,"artifact_sha256":"runtime","selected_data":{"name":"small-model","sha256":"weights"}}}}`), nil
+	}, time.Minute)
+	registry := catalog.NewEngineRegistry(catalog.Manifest{Engines: []catalog.Engine{{ID: "whisper-local", Kind: catalog.EngineKindLocalResource, Resource: "whisper"}}})
+	_, err := resolver.Resolve(t.Context(), registry)
+	require.NoError(t, err)
+	h := &connectHandler{deps: Deps{EngineResolver: resolver}}
+	id := activityedge.WhisperInferenceIdentity{OwnerPID: 88, Sequence: 3, Generation: "launch", SelectedModelArtifact: "small-model", SelectedModelSHA256: "weights", RuntimeSHA256: "runtime"}
+	res := &sttchain.Result{Text: "spoken", ProviderID: "whisper-local", ModelID: "whisper-small", Tier: sttchain.TierLocal, ManagedWhisper: &id}
+	details := func() map[string]string {
+		return h.responseFromResult(t.Context(), res, nil, sttpkg.Defaults(), true).PolicyDetails
+	}
+	d := details()
+	require.Equal(t, evidenceHostPlatform(), d["evidence_platform"])
+	require.Equal(t, "gpu", d["evidence_condition"])
+	require.Equal(t, "vulkan", d["managed_whisper_mode"])
+	require.Equal(t, "3", d["managed_whisper_sequence"])
+	require.Equal(t, "launch", d[managedWhisperGenerationKey])
+	require.Equal(t, "runtime", d[managedWhisperRuntimeDigestKey])
+	require.Equal(t, "weights", d[managedWhisperModelDigestKey])
+	for _, change := range []func(*activityedge.WhisperInferenceIdentity){
+		func(actual *activityedge.WhisperInferenceIdentity) { actual.OwnerPID++ },
+		func(actual *activityedge.WhisperInferenceIdentity) { actual.SelectedModelSHA256 = "other" },
+		func(actual *activityedge.WhisperInferenceIdentity) { actual.RuntimeSHA256 = "other" },
+		func(actual *activityedge.WhisperInferenceIdentity) { actual.SelectedModelArtifact = "other" },
+		func(actual *activityedge.WhisperInferenceIdentity) { resolver.Invalidate() },
+	} {
+		actual := id
+		change(&actual)
+		res.ManagedWhisper = &actual
+		d := details()
+		require.Equal(t, "unobserved", d["evidence_condition"])
+		require.NotContains(t, d, "managed_whisper_mode")
+	}
+	res.ManagedWhisper = nil
+	require.NotContains(t, details(), "evidence_condition")
 }

@@ -3293,7 +3293,7 @@
     "active": "verification",
     "methods": {
       "verification": {
-        "backendResource": "sherpa-onnx",
+        "backendResource": "speaker-verification",
         "defaultThreshold": 0.5
       }
     }

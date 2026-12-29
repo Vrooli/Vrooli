@@ -1,9 +1,10 @@
 import { create } from "@bufbuild/protobuf";
 import { GetOptionsResponseSchema, HostedSpeechFeature } from "@vrooli/proto-types/audio-tools/v1/hosted/hosted_pb";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { cleanupTestProviders } from "@vrooli/api-base/testing";
 import { renderWithProviders } from "../../test-utils";
 import { strings } from "../../consts/strings";
 import { makeApiError } from "../../api/client";
@@ -23,38 +24,61 @@ import { SynthesizeTryIt } from "./SynthesizeTryIt";
 import { listVoices, synthesize } from "../../services/tts";
 import { cancelHostedSpeech, getHostedSpeechOptions, HostedBatchPendingError } from "../../services/hostedSpeech";
 
+class PreviewURL extends URL {
+  static createObjectURL = vi.fn(() => "blob:fake");
+  static revokeObjectURL = vi.fn();
+}
+
+const pause = vi.fn<() => void>();
+const synthesis = {
+  ok: true,
+  data: {
+    audio: new Uint8Array([1, 2, 3, 4]),
+    contentType: "audio/wav",
+    providerTier: "local",
+    providerId: "kokoro",
+    modelId: "v1",
+    latencyMs: 8,
+  },
+} satisfies Awaited<ReturnType<typeof synthesize>>;
+
+function pending<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((accept) => { resolve = accept; });
+  const finish = (value: T) => act(async () => {
+    resolve(value);
+    await promise;
+  });
+  return { promise, finish };
+}
+
+function delaySynthesis() {
+  const request = pending<Awaited<ReturnType<typeof synthesize>>>();
+  vi.mocked(synthesize).mockReturnValueOnce(request.promise);
+  return () => request.finish(synthesis);
+}
+
 beforeEach(() => {
   vi.mocked(listVoices).mockResolvedValue({ ok: true, data: [] });
   vi.mocked(getHostedSpeechOptions).mockResolvedValue({ ok: true, data: create(GetOptionsResponseSchema) });
   vi.mocked(cancelHostedSpeech).mockResolvedValue({ ok: true, data: undefined });
-  vi.mocked(synthesize).mockResolvedValue({
-    ok: true,
-    data: {
-      audio: new Uint8Array([1, 2, 3, 4]),
-      contentType: "audio/wav",
-      providerTier: "local",
-      providerId: "kokoro",
-      modelId: "v1",
-      latencyMs: 8,
-    },
-  });
-  // jsdom doesn't implement URL.createObjectURL
-  Object.defineProperty(URL, "createObjectURL", { value: vi.fn(() => "blob:fake"), writable: true });
-  Object.defineProperty(URL, "revokeObjectURL", { value: vi.fn(), writable: true });
-  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
-  vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
-});
-
-afterEach(() => {
-  cleanup();
-  vi.restoreAllMocks();
-  vi.clearAllMocks();
+  vi.mocked(synthesize).mockResolvedValue(synthesis);
+  vi.stubGlobal("URL", PreviewURL);
+  const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(pause);
+  const loadSpy = vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+  return () => {
+    cleanupTestProviders();
+    pauseSpy.mockRestore();
+    loadSpy.mockRestore();
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  };
 });
 
 describe("SynthesizeTryIt", () => {
   it("disables the synthesize action until text is entered", async () => {
-    await act(async () => { renderWithProviders(<SynthesizeTryIt onTrace={() => {}} />); });
-    const btn = screen.getByRole("button", { name: new RegExp(strings.diagnostics.synthesizeAction, "i") });
+    renderWithProviders(<SynthesizeTryIt onTrace={() => {}} />);
+    const btn = await screen.findByRole("button", { name: new RegExp(strings.diagnostics.synthesizeAction, "i") });
     expect(btn).toBeDisabled();
     expect(screen.queryByLabelText(strings.diagnostics.synthesizeDestination)).not.toBeInTheDocument();
   });
@@ -79,18 +103,16 @@ describe("SynthesizeTryIt", () => {
   });
 
   it("aborts a pending request on unmount and ignores its late response", async () => {
-    const result = await vi.mocked(synthesize).getMockImplementation()!("hello", "voice");
-    let finish!: (value: Awaited<ReturnType<typeof synthesize>>) => void;
-    vi.mocked(synthesize).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const finish = delaySynthesis();
     const onTrace = vi.fn();
     const user = userEvent.setup();
     const view = renderWithProviders(<SynthesizeTryIt onTrace={onTrace} />);
     await user.type(screen.getByPlaceholderText(strings.diagnostics.synthesizeTextPlaceholder), "hello");
     await user.click(screen.getByRole("button", { name: new RegExp(strings.diagnostics.synthesizeAction, "i") }));
     view.unmount();
-    await act(async () => finish(result));
+    await finish();
     expect(vi.mocked(synthesize).mock.calls[0]?.at(4)).toMatchObject({ aborted: true });
-    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    expect(PreviewURL.createObjectURL).not.toHaveBeenCalled();
     expect(onTrace).not.toHaveBeenCalled();
   });
 
@@ -101,14 +123,12 @@ describe("SynthesizeTryIt", () => {
     await user.click(screen.getByRole("button", { name: new RegExp(strings.diagnostics.synthesizeAction, "i") }));
     await waitFor(() => expect(view.container.querySelector("audio")?.src).toBe("blob:fake"));
     view.unmount();
-    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith("blob:fake");
-    expect(HTMLMediaElement.prototype.pause).toHaveBeenCalledOnce();
+    expect(PreviewURL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith("blob:fake");
+    expect(pause).toHaveBeenCalledOnce();
   });
 
   it("lets a canceled synthesis be retried before the first response arrives", async () => {
-    const result = await vi.mocked(synthesize).getMockImplementation()!("hello", "voice");
-    let finish!: (value: Awaited<ReturnType<typeof synthesize>>) => void;
-    vi.mocked(synthesize).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const finish = delaySynthesis();
     const onTrace = vi.fn();
     const user = userEvent.setup();
     renderWithProviders(<SynthesizeTryIt onTrace={onTrace} />);
@@ -120,8 +140,8 @@ describe("SynthesizeTryIt", () => {
 
     await user.click(synthesizeButton());
     await waitFor(() => expect(onTrace).toHaveBeenCalledOnce());
-    await act(async () => finish(result));
-    expect(URL.createObjectURL).toHaveBeenCalledOnce();
+    await finish();
+    expect(PreviewURL.createObjectURL).toHaveBeenCalledOnce();
     expect(onTrace).toHaveBeenCalledOnce();
   });
 
@@ -164,7 +184,7 @@ describe("SynthesizeTryIt", () => {
     await user.click(screen.getByRole("button", { name: strings.diagnostics.synthesizeHostedRetry }));
     expect(synthesize).toHaveBeenLastCalledWith("Café prêt", "voice.feminine.clear", 1, "wav", expect.any(AbortSignal), initial[5]);
     await waitFor(() => expect(voice).toBeEnabled());
-    expect(URL.createObjectURL).toHaveBeenCalledOnce();
+    expect(PreviewURL.createObjectURL).toHaveBeenCalledOnce();
   });
 
   it("reports hosted processing without an error and retains the synthesis settings until it succeeds", async () => {
@@ -186,18 +206,15 @@ describe("SynthesizeTryIt", () => {
     expect(synthesize).toHaveBeenCalledTimes(2);
     await waitFor(() => expect(text).toBeEnabled());
     expect(screen.queryByText(strings.diagnostics.hostedStillProcessing)).not.toBeInTheDocument();
-    expect(URL.createObjectURL).toHaveBeenCalledOnce();
+    expect(PreviewURL.createObjectURL).toHaveBeenCalledOnce();
   });
 
   it("aborts only after the separate hosted cancellation succeeds", async () => {
-    const result = await synthesize("hello", "voice");
-    vi.mocked(synthesize).mockClear();
-    let finishSynthesis!: (value: Awaited<ReturnType<typeof synthesize>>) => void;
-    let finishCancellation!: (value: Awaited<ReturnType<typeof cancelHostedSpeech>>) => void;
-    vi.mocked(synthesize).mockImplementationOnce(() => new Promise((resolve) => { finishSynthesis = resolve; }));
+    const finishSynthesis = delaySynthesis();
+    const cancellation = pending<Awaited<ReturnType<typeof cancelHostedSpeech>>>();
     vi.mocked(cancelHostedSpeech)
       .mockResolvedValueOnce({ ok: false, error: makeApiError("unavailable", "try again", 503) })
-      .mockImplementationOnce(() => new Promise((resolve) => { finishCancellation = resolve; }));
+      .mockReturnValueOnce(cancellation.promise);
     const user = await renderHostedInput();
     await user.click(screen.getByRole("button", { name: strings.diagnostics.synthesizeAction }));
     const operation = vi.mocked(synthesize).mock.calls[0]!;
@@ -212,10 +229,10 @@ describe("SynthesizeTryIt", () => {
     expect(id).toBe(operation[5]);
     expect(signal).not.toBe(operation[4]);
     expect(operation[4]?.aborted).toBe(false);
-    await act(async () => finishCancellation({ ok: true, data: undefined }));
+    await cancellation.finish({ ok: true, data: undefined });
     expect(operation[4]?.aborted).toBe(true);
-    await act(async () => finishSynthesis(result));
-    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    await finishSynthesis();
+    expect(PreviewURL.createObjectURL).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: strings.diagnostics.synthesizeAction }));
     expect(vi.mocked(synthesize).mock.calls[1]?.[5]).not.toBe(operation[5]);
   });
@@ -224,27 +241,24 @@ describe("SynthesizeTryIt", () => {
     vi.mocked(synthesize).mockImplementationOnce(() => new Promise(() => {}));
     const user = await renderHostedInput();
     await user.click(screen.getByRole("button", { name: strings.diagnostics.synthesizeAction }));
-    await act(async () => { window.dispatchEvent(new Event("pagehide")); });
+    act(() => { window.dispatchEvent(new Event("pagehide")); });
     expect(vi.mocked(synthesize).mock.calls[0]?.[4]?.aborted).toBe(true);
     expect(cancelHostedSpeech).not.toHaveBeenCalled();
   });
 
   it("keeps the completed playable result if acknowledgement wins a cancellation race", async () => {
-    const successful = await synthesize("hello", "voice");
-    vi.mocked(synthesize).mockClear();
-    let finishSynthesis!: (value: Awaited<ReturnType<typeof synthesize>>) => void;
-    let finishCancellation!: (value: Awaited<ReturnType<typeof cancelHostedSpeech>>) => void;
-    vi.mocked(synthesize).mockImplementationOnce(() => new Promise((resolve) => { finishSynthesis = resolve; }));
-    vi.mocked(cancelHostedSpeech).mockImplementationOnce(() => new Promise((resolve) => { finishCancellation = resolve; }));
+    const finishSynthesis = delaySynthesis();
+    const cancellation = pending<Awaited<ReturnType<typeof cancelHostedSpeech>>>();
+    vi.mocked(cancelHostedSpeech).mockReturnValueOnce(cancellation.promise);
     const user = await renderHostedInput();
     await user.click(screen.getByRole("button", { name: strings.diagnostics.synthesizeAction }));
     await user.click(screen.getByRole("button", { name: strings.diagnostics.synthesizeHostedCancel }));
-    await act(async () => finishSynthesis(successful));
-    await act(async () => finishCancellation({
+    await finishSynthesis();
+    await cancellation.finish({
       ok: false, error: makeApiError("failed_precondition", "already acknowledged", 412),
-    }));
-    expect(URL.createObjectURL).toHaveBeenCalledOnce();
-    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    });
+    expect(PreviewURL.createObjectURL).toHaveBeenCalledOnce();
+    expect(PreviewURL.revokeObjectURL).not.toHaveBeenCalled();
     expect(screen.queryByText(strings.apiError.loadFailedTitle)).not.toBeInTheDocument();
   });
 });

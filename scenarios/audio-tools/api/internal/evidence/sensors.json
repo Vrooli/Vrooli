@@ -12,6 +12,14 @@
     "max_noise_index": 0.55,
     "max_discontinuity_ratio": 0.002,
     "max_dropout_ratio": 0.01,
+    "dropout_detector": {
+      "id": "signal_loss/v2",
+      "min_run_ms": 20,
+      "guard_ms": 10,
+      "edge_ms": 1,
+      "quiet_peak": 0.0005,
+      "active_peak": 0.003
+    },
     "naturalness_floor": 0.35
   },
   "jobs": {

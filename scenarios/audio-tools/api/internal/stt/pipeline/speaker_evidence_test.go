@@ -37,8 +37,8 @@ func TestSpeakerEvidenceBoundToRequest(t *testing.T) {
 					if err != nil || got != threshold {
 						t.Errorf("sent threshold %.10f, want %.10f", got, threshold)
 					}
-					v := SpeakerVerifyResult{ProfileID: tc.id, Matched: tc.remote, Score: tc.score, Threshold: .35, Sufficient: true, VoicedSeconds: 2}
-					other := SpeakerVerifyResult{ProfileID: "second", Score: .2, Sufficient: true, VoicedSeconds: 2}
+					v := SpeakerVerifyResult{NClips: 1, ProfileID: tc.id, Matched: tc.remote, Score: tc.score, Threshold: .35, Sufficient: true, VoicedSeconds: 2}
+					other := SpeakerVerifyResult{NClips: 1, ProfileID: "second", Score: .2, Sufficient: true, VoicedSeconds: 2}
 					if r.URL.Path == "/v1/verify-batch" {
 						json.NewEncoder(w).Encode(map[string]any{"results": []SpeakerVerifyResult{v, other}})
 						return
@@ -77,6 +77,63 @@ func TestSpeakerExplicitScoreAtZeroThreshold(t *testing.T) {
 				}
 			} else if err == nil || v.Matched {
 				t.Fatalf("accepted absent score: %+v", v)
+			}
+		})
+	}
+}
+
+func TestNoEnrollmentCannotConfirmSpeaker(t *testing.T) {
+	for _, count := range []int{0, 1} {
+		t.Run(strconv.Itoa(count), func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				json.NewEncoder(w).Encode(SpeakerVerifyResult{ProfileID: "reader", Matched: true, Sufficient: true, NClips: count})
+			}))
+			defer srv.Close()
+			c := &SpeakerClient{BaseURL: srv.URL, Doer: srv.Client()}
+			v, err := c.Verify(t.Context(), []byte{1}, "reader", 0)
+			if v.Matched != (count > 0) || (count > 0 && err != nil) {
+				t.Fatalf("n_clips=%d: got %+v, %v", count, v, err)
+			}
+		})
+	}
+}
+
+func TestConflictingBatchAudioCannotConfirmSpeaker(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		modify func(*SpeakerVerifyResult)
+	}{
+		{"sufficiency", func(v *SpeakerVerifyResult) { v.Sufficient = false }},
+		{"voiced", func(v *SpeakerVerifyResult) { v.VoicedSeconds = 1.1 }},
+		{"duration", func(v *SpeakerVerifyResult) { v.AudioSeconds = 2.5 }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := SpeakerVerifyResult{ProfileID: "one", Score: .8, Matched: true, Sufficient: true, VoicedSeconds: 1.5, AudioSeconds: 2, NClips: 2}
+			b := a
+			b.ProfileID, b.Score, b.Matched = "two", .1, false
+			tc.modify(&b)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/v1/verify-batch" {
+					t.Error("invalid proof was retried")
+					http.Error(w, "unexpected route", 500)
+					return
+				}
+				results := []*SpeakerVerifyResult{&a, nil, &b}
+				if r.FormValue("profile_ids") == `["two","missing","one"]` {
+					results[0], results[2] = results[2], results[0]
+				}
+				json.NewEncoder(w).Encode(map[string]any{"results": results})
+			}))
+			defer srv.Close()
+			client := &SpeakerClient{BaseURL: srv.URL, Doer: srv.Client()}
+			for _, order := range [][]string{{"one", "missing", "two"}, {"two", "missing", "one"}} {
+				for _, fallback := range []bool{false, true} {
+					cfg := SpeakerConfig{Enabled: true, Mode: "filter", ProfileIDs: order, Threshold: .4, FallbackWithoutVerification: fallback}
+					d := EvaluateSpeaker(t.Context(), cfg, client, []byte{1, 2})
+					if d.Matched || d.Applied || d.Allowed != fallback || d.ErrorMessage == "" {
+						t.Fatalf("inconsistent batch: %+v", d)
+					}
+				}
 			}
 		})
 	}

@@ -54,10 +54,17 @@ def check(rule: dict) -> list[str]:
     if rule.get("aggregation") not in ("median", "min", "max"):
         errors.append("aggregation must be declared data: median, min or max")
 
+    policy = rule.get("dictation") or {}
+    if type(policy.get("min_comparisons")) is not int or policy["min_comparisons"] < 4:
+        errors.append("dictation requires at least four comparisons")
+    if type(policy.get("max_age_days")) is not int or not 1 <= policy["max_age_days"] <= 365:
+        errors.append("dictation requires a freshness limit of 1-365 days")
     gates = rule.get("eligibility")
     if not isinstance(gates, list) or not gates:
         errors.append("eligibility gates are required")
     else:
+        if {gate.get("kind") for gate in gates if isinstance(gate, dict)} != ALLOWED_GATES:
+            errors.append("missing required eligibility gate")
         seen = set()
         for gate in gates:
             if not isinstance(gate, dict):
@@ -89,6 +96,11 @@ def check(rule: dict) -> list[str]:
         if not isinstance(criteria, list) or not criteria:
             errors.append(f"ranking for job {job!r} is missing or empty")
             continue
+        if job == "dictate":
+            expected = {"wer": ("asc", "corpus_wer"), "zero_edit_rate": ("desc", "exact_fraction"), "latency_ms": ("asc", "")}
+            actual = {c.get("metric"): (c.get("direction"), c.get("aggregation", "")) for c in criteria if isinstance(c, dict)}
+            if actual != expected:
+                errors.append("dictation requires lower corpus WER, higher exact fraction and lower latency")
         seen_metrics = set()
         for criterion in criteria:
             if not isinstance(criterion, dict):

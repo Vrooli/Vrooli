@@ -12,64 +12,33 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-func TestAcceptanceJoinPassRequiresEveryRequiredRow(t *testing.T) {
-	if acceptanceJoinPassed(nil) != true {
-		t.Fatal("complete acceptance join should pass")
-	}
-	if acceptanceJoinPassed([]string{"efficient-model-selection"}) {
-		t.Fatal("incomplete acceptance join must fail")
-	}
-}
-
-func TestSelectCompositeSourcesRejectsIncompleteHostPortabilityMatrix(t *testing.T) {
-	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	claim := map[string]any{"in_band": true, "negative_controls_passed": true}
+func TestJoinChecksHostPortabilityMatrix(t *testing.T) {
+	now := time.Now()
 	for name, details := range map[string]map[string]any{
-		"missing":                {},
-		"d2-unavailable":         {"d1_cpu": map[string]any{"state": "available", "inference": "passed"}, "d1_accelerator": map[string]any{"state": "available", "inference": "passed"}, "d2": map[string]any{"state": "unavailable", "inference": "not_run"}},
-		"d1-accelerator-missing": {"d1_cpu": map[string]any{"state": "available", "inference": "passed"}, "d2": map[string]any{"state": "available", "inference": "passed"}},
+		"complete":       completeHostMatrixDetails(false),
+		"incomplete":     {},
+		"no-accelerator": {"d1_cpu": map[string]any{"state": "available", "inference": "passed"}, "d2": map[string]any{"state": "available", "inference": "passed"}},
+		"unavailable":    {"d2": map[string]any{"state": "unavailable", "inference": "not_run"}},
 	} {
-		machine, err := json.Marshal(map[string]any{
-			"target_revision": "portable-voice-v2", "method": "audio-tools-acceptance-v2",
-			"cohort": "voice-pilot-en-v1", "policy_revision": "policy-v1", "corpus_revision": "voice-pilot-en-v1",
-			"acceptance": map[string]any{"host-portability": claim}, "details": details,
-		})
-		require.NoError(t, err)
-		items := []*experimentv1.QualificationEvidence{{
-			Passed: true, ArtifactRef: name, MachineJson: string(machine), ObservedAt: timestamppb.New(now),
-		}}
-		selected, missing := selectCompositeSources(items, now)
-		require.NotContains(t, selected, "host-portability", name)
-		require.Contains(t, missing, "host-portability", name)
+		item := ownerReceipt(t, now, name, "current", "host-portability")
+		item.Kind = experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_DEVICE
+		editOwnerReceipt(t, item, func(doc map[string]any) { doc["details"] = details })
+		report := assessReceipts([]*experimentv1.QualificationEvidence{item}, "current", now)
+		if name == "complete" {
+			require.NotContains(t, report.Missing, "host-portability")
+		} else {
+			require.Contains(t, report.Missing, "host-portability", name)
+		}
 	}
 }
 
-func TestSelectCompositeSourcesRejectsPriorTargetRevision(t *testing.T) {
-	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	machine, err := json.Marshal(map[string]any{
-		"target_revision": "portable-voice-v1", "method": "audio-tools-acceptance-v2",
-		"cohort": "voice-pilot-en-v1", "policy_revision": "policy-v1", "corpus_revision": "voice-pilot-en-v1",
-		"acceptance": map[string]any{"dictation-trust": map[string]any{"in_band": true, "negative_controls_passed": true}},
-	})
-	require.NoError(t, err)
-	items := []*experimentv1.QualificationEvidence{{Passed: true, ArtifactRef: "prior-target", MachineJson: string(machine), ObservedAt: timestamppb.New(now)}}
-	selected, missing := selectCompositeSources(items, now)
-	require.NotContains(t, selected, "dictation-trust")
-	require.Contains(t, missing, "dictation-trust")
-}
-
-func TestSelectCompositeSourcesAcceptsCompleteHostPortabilityMatrix(t *testing.T) {
-	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	machine, err := json.Marshal(map[string]any{
-		"target_revision": "portable-voice-v2", "method": "audio-tools-acceptance-v2",
-		"cohort": "voice-pilot-en-v1", "policy_revision": "policy-v1", "corpus_revision": "voice-pilot-en-v1",
-		"acceptance": map[string]any{"host-portability": map[string]any{"in_band": true, "negative_controls_passed": true}},
-		"details":    completeHostMatrixDetails(false),
-	})
-	require.NoError(t, err)
-	items := []*experimentv1.QualificationEvidence{{Passed: true, ArtifactRef: "complete", MachineJson: string(machine), ObservedAt: timestamppb.New(now)}}
-	selected, _ := selectCompositeSources(items, now)
-	require.Contains(t, selected, "host-portability")
+func TestJoinRejectsPriorTargetRevision(t *testing.T) {
+	now := time.Now()
+	item := ownerReceipt(t, now, "prior", "current", "dictation-trust")
+	editOwnerReceipt(t, item, func(doc map[string]any) { doc["target_revision"] = "portable-voice-v1" })
+	report := assessReceipts([]*experimentv1.QualificationEvidence{item}, "current", now)
+	require.Empty(t, report.Rows)
+	require.Equal(t, 1, report.Excluded["unrelated_or_invalid"])
 }
 
 func TestHostPortabilityReceiptRequiresMatchingPassedCells(t *testing.T) {
@@ -215,32 +184,6 @@ func completeHostMatrixDetails(unavailableAccelerator bool) map[string]any {
 	return details
 }
 
-func TestSelectCompositeSourcesPreservesOnlyTargetAwareSimulatedClaims(t *testing.T) {
-	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	claim := func(row, ref string) map[string]any {
-		checks := []string{"not-a-supported-check"}
-		if row == "explicit-routing" {
-			checks = []string{"route_local_zero_debit", "route_byok_zero_debit", "route_owned_requires_consent"}
-		}
-		return map[string]any{
-			"target_id": row, "target_revision": "portable-voice-v2", "method": "audio-tools-acceptance-v2",
-			"receipt_reference": ref, "execution_lane": "simulated", "simulated_as_native": false,
-			"in_band": true, "negative_controls_passed": true, "checks": checks,
-		}
-	}
-	machine, err := json.Marshal(map[string]any{
-		"target_revision": "portable-voice-v2", "method": "audio-tools-acceptance-v2", "cohort": "voice-pilot-en-v1",
-		"policy_revision": "policy-v1", "corpus_revision": "voice-pilot-en-v1", "execution_lane": "simulated", "simulated_as_native": false,
-		"acceptance": map[string]any{"explicit-routing": claim("explicit-routing", "sim-ref"), "dictation-trust": claim("dictation-trust", "sim-ref")},
-	})
-	require.NoError(t, err)
-	items := []*experimentv1.QualificationEvidence{{Passed: true, ArtifactRef: "sim-ref", MachineJson: string(machine), ObservedAt: timestamppb.New(now)}}
-	selected, missing := selectCompositeSources(items, now)
-	require.Contains(t, selected, "explicit-routing")
-	require.NotContains(t, selected, "dictation-trust")
-	require.Contains(t, missing, "dictation-trust")
-}
-
 func TestCompositeRequiredRowsMatchCurrentSetpointInventory(t *testing.T) {
 	wantRows := []string{
 		"dictation-trust", "provider-parity", "speaker-policy", "provider-evidence", "mobile-recovery",
@@ -249,100 +192,45 @@ func TestCompositeRequiredRowsMatchCurrentSetpointInventory(t *testing.T) {
 		"efficient-model-selection", "advanced-voice-workflows", "standalone-offer-upgrade", "offline-install-lifecycle",
 	}
 	require.ElementsMatch(t, wantRows, compositeRequiredRows)
-	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	selected, missing := selectCompositeSources(nil, now)
-	require.Empty(t, selected)
-	require.ElementsMatch(t, wantRows, missing)
-
-	claims := make(map[string]any, len(wantRows))
+	now := time.Now().UTC()
+	require.False(t, assessReceipts(nil, "current", now).complete())
+	var items []*experimentv1.QualificationEvidence
 	for _, row := range wantRows {
-		claims[row] = map[string]any{"in_band": true, "negative_controls_passed": true}
+		item := ownerReceipt(t, now.Add(-time.Hour), "source-"+row, "current", row)
+		switch row {
+		case "host-portability":
+			item.Kind = experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_DEVICE
+			editOwnerReceipt(t, item, func(doc map[string]any) { doc["details"] = completeHostMatrixDetails(false) })
+		case "corpus-quality":
+			item.Kind = experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_CORPUS_QUALITY
+			editOwnerReceipt(t, item, func(doc map[string]any) {
+				doc["quality_measurement"] = map[string]any{
+					"schema_version": "corpus-quality-subgroups-v3", "passed": true,
+					"corpus":        map[string]any{"eligible": true, "revision": "voice-pilot-en-v1"},
+					"provider_cell": map[string]any{"capability": "stt", "policy_profile": "policy-v1", "engine_id": item.EngineId, "model_id": item.ModelId, "strategy": item.Strategy},
+				}
+			})
+		}
+		items = append(items, item)
 	}
-	envelope := map[string]any{
-		"target_revision": "portable-voice-v2", "method": "audio-tools-acceptance-v2", "cohort": "voice-pilot-en-v1",
-		"build": "complete", "device_profile": "D1", "policy_revision": "policy-v1", "corpus_revision": "voice-pilot-en-v1",
-		"acceptance": claims,
-		"details":    completeHostMatrixDetails(false),
-	}
-	machine, err := json.Marshal(envelope)
+	require.False(t, assessReceipts(items[1:], "current", now).complete())
+	report := assessReceipts(items, "current", now)
+	require.True(t, report.complete(), report.Missing)
+	machine, err := report.machineJSON()
 	require.NoError(t, err)
-	items := []*experimentv1.QualificationEvidence{{Passed: true, ArtifactRef: "complete", MachineJson: string(machine), ObservedAt: timestamppb.New(now)}}
-	selected, missing = selectCompositeSources(items, now)
-	require.NotContains(t, selected, "corpus-quality")
-	require.Equal(t, []string{"corpus-quality"}, missing)
-
-	envelope["acceptance"] = map[string]any{"corpus-quality": claims["corpus-quality"]}
-	envelope["quality_measurement"] = map[string]any{
-		"schema_version": "corpus-quality-subgroups-v3", "passed": true,
-		"corpus":        map[string]any{"eligible": true, "revision": "voice-pilot-en-v1"},
-		"provider_cell": map[string]any{"engine_id": "sherpa", "model_id": "zipformer", "strategy": "streaming", "capability": "stt", "policy_profile": "held-out"},
-	}
-	quality, err := json.Marshal(envelope)
-	require.NoError(t, err)
-	items = append(items, &experimentv1.QualificationEvidence{
-		Passed: true, ArtifactRef: "quality", MachineJson: string(quality), ObservedAt: timestamppb.New(now),
-		Kind:     experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_CORPUS_QUALITY,
-		EngineId: "sherpa", ModelId: "zipformer", Strategy: "streaming", PolicyProfile: "held-out",
-	})
-	selected, missing = selectCompositeSources(items, now)
-	require.ElementsMatch(t, wantRows, keys(selected))
-	require.Empty(t, missing)
-}
-
-func TestAcceptanceJoinReceiptBindsProviderCellToCompositeDeviceProfile(t *testing.T) {
-	source := compositeSource{
-		ArtifactRef: "simulated-source",
-		Lane:        "simulated",
-		Claim: map[string]any{
-			"in_band": true, "negative_controls_passed": true,
-			"target_id": "explicit-routing", "target_revision": "portable-voice-v2",
-			"method": "audio-tools-acceptance-v2", "receipt_reference": "simulated-source",
-			"execution_lane": "simulated", "simulated_as_native": false,
-			"checks": []string{"route_local_zero_debit", "route_byok_zero_debit", "route_owned_requires_consent"},
-		},
-	}
-	payload, build, digest, err := acceptanceJoinMachineJSON(map[string]compositeSource{"explicit-routing": source}, []string{"host-portability"})
-	require.NoError(t, err)
-	require.NotEmpty(t, build)
-	require.NotZero(t, digest)
-	var receipt map[string]any
-	require.NoError(t, json.Unmarshal(payload, &receipt))
-	cell, ok := receipt["provider_cell"].(map[string]any)
-	require.True(t, ok)
-	require.Equal(t, receipt["device_profile"], cell["device_profile"])
-	require.Equal(t, "D1+SIMULATED", cell["device_profile"])
-	require.Equal(t, "acceptance-join", cell["engine_id"])
-	require.Equal(t, "portable-voice-v2", cell["model_id"])
-	require.Equal(t, "composite", cell["strategy"])
-}
-
-func TestSelectCompositeSourcesDoesNotRefreshExpiredSourceThroughComposite(t *testing.T) {
-	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
-	const row = "dictation-trust"
-	source := compositeSource{
-		ArtifactRef: "primary-run",
-		ObservedAt:  now.Add(-compositeEvidenceMaxAge + time.Minute),
-		Lane:        "native",
-		Claim:       map[string]any{"in_band": true, "negative_controls_passed": true},
-	}
-	machine, _, _, err := acceptanceJoinMachineJSON(map[string]compositeSource{row: source}, nil)
-	require.NoError(t, err)
-	composite := &experimentv1.QualificationEvidence{
-		EngineId: "acceptance-join", Strategy: "composite",
-		Kind:   experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE,
-		Passed: true, ArtifactRef: "compiled-run", MachineJson: string(machine), ObservedAt: timestamppb.New(now),
-	}
-	selected, missing := selectCompositeSources([]*experimentv1.QualificationEvidence{composite}, now.Add(2*time.Minute))
-	require.Empty(t, selected)
-	require.Contains(t, missing, row)
-}
-
-func keys(values map[string]compositeSource) []string {
-	result := make([]string, 0, len(values))
-	for key := range values {
-		result = append(result, key)
-	}
-	return result
+	var envelope map[string]any
+	require.NoError(t, json.Unmarshal(machine, &envelope))
+	require.Equal(t, "D1", envelope["device_profile"])
+	require.Equal(t, envelope["device_profile"], envelope["provider_cell"].(map[string]any)["device_profile"])
+	require.Contains(t, string(machine), now.Add(-time.Hour).Format(time.RFC3339Nano))
+	require.Contains(t, string(machine), "source-dictation-trust")
+	composite := &experimentv1.QualificationEvidence{EngineId: "acceptance-join", Strategy: "composite", Passed: true, ArtifactRef: "join", ObservedAt: timestamppb.New(now), MachineJson: string(machine)}
+	expired := assessReceipts(append(items, composite), "current", now.Add(23*time.Hour+time.Nanosecond))
+	require.Empty(t, expired.Rows)
+	require.Equal(t, 1, expired.Excluded["composite_or_missing"])
+	require.Equal(t, len(wantRows), expired.Excluded["outside_time_window"])
+	items[0].Passed = false
+	require.False(t, assessReceipts(items, "current", now).complete())
 }
 
 func TestHostPortabilityDetailsDoNotPromoteAvailableInventoryToInference(t *testing.T) {

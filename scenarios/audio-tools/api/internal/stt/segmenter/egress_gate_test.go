@@ -1,8 +1,11 @@
 package segmenter
 
 import (
+	"bytes"
 	"context"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/stt"
 	"audio-tools/internal/stt/chain"
@@ -39,6 +42,26 @@ func (s previewSpeakerPolicy) Evaluate(context.Context, []byte) egress.SpeakerVe
 	return egress.SpeakerVerdict{Allowed: s.match || s.advisory, Applied: true, Matched: s.match}
 }
 
+func TestMissingSpeakerAudioCannotClaimMatchOrMismatch(t *testing.T) {
+	for _, allow := range []bool{false, true} {
+		gate := egress.NewGate(egress.SpeakerStage{Isolation: previewSpeakerPolicy{match: true, allowMissing: allow}})
+		in, out := make(chan sttchain.StreamEvent, 1), make(chan sttchain.StreamEvent, 2)
+		in <- sttchain.StreamEvent{Kind: sttchain.StreamEventSegment, Segment: &sttchain.SegmentEvent{Text: "words", ExtractionFailed: true}}
+		close(in)
+		runEgress(t.Context(), false, gate, nil, in, out, nil, nil, make(chan error, 1))
+		close(out)
+		event := <-out
+		if allow {
+			require.NotNil(t, event.Segment)
+			require.Equal(t, "degraded", event.Segment.SpeakerPolicy)
+			require.Equal(t, "verification_unavailable", event.Segment.SpeakerPolicyCause.Code())
+		} else {
+			require.NotNil(t, event.SpeakerRejection)
+			require.Equal(t, "verification_unavailable", event.SpeakerRejection.SpeakerPolicyCause.Code())
+		}
+	}
+}
+
 func TestSpeakerFilterRequiresExactAudioBeforePublishingStreamText(t *testing.T) {
 	for _, tc := range []struct {
 		name                         string
@@ -50,7 +73,11 @@ func TestSpeakerFilterRequiresExactAudioBeforePublishingStreamText(t *testing.T)
 		{"strict rejected", previewSpeakerPolicy{}, true, 0, 1, ""},
 		{"strict approved", previewSpeakerPolicy{match: true}, true, 0, 0, "verified words"},
 		{"strict terminal only", previewSpeakerPolicy{match: true}, false, 0, 0, ""},
-		{"configured fail open", previewSpeakerPolicy{allowMissing: true, match: true}, true, 1, 0, "ungated terminal"},
+		// Fallback allows a marked segment for review. Neither a raw
+		// preview nor a provider's replacement final carries that policy.
+		{"fallback approved", previewSpeakerPolicy{allowMissing: true, match: true}, true, 0, 0, "verified words"},
+		{"fallback rejected", previewSpeakerPolicy{allowMissing: true}, true, 0, 1, ""},
+		{"fallback terminal only", previewSpeakerPolicy{allowMissing: true}, false, 0, 0, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gate := egress.NewGate(egress.SpeakerStage{Isolation: tc.policy})
@@ -272,5 +299,35 @@ func TestVerifiedSegmentsKeepListBoundaries(t *testing.T) {
 	close(out)
 	if got := doneOf(t, drain(out)).FinalText; got != "1. Build\n2. Deploy" {
 		t.Fatalf("unexpected verified text %q", got)
+	}
+}
+
+func TestStrictSpeakerGateSkipsSpeculativeVADDecoding(t *testing.T) {
+	for _, match := range []bool{true, false} {
+		provider := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Batch: true})
+		provider.Result = &sttchain.Result{Text: "a complete turn"}
+		chain := sttchain.NewChain(sttchain.Options{EnableLocal: true, LocalEngines: map[string]sttchain.Provider{"whisper-local": provider}})
+		policy := &overlapSpeaker{match: match}
+		seg := New(Deps{Chain: chain, Selector: stt.NewSelector(chain), PrepareSpeaker: fixedSpeaker(policy, nil)})
+		cfg := stt.Defaults()
+		cfg.RequestEngineID = "whisper-local"
+		pcm := bytes.Repeat([]byte{4, 12}, 16000)
+		chunks := make(chan sttchain.AudioChunk, 1)
+		chunks <- sttchain.AudioChunk{Audio: pcm, EndSample: 16000}
+		close(chunks)
+		out := make(chan sttchain.StreamEvent, 32)
+		require.NoError(t, seg.Run(t.Context(), sttchain.StreamStart{InputFormat: "pcm_s16le", Dictation: true}, cfg, chunks, out))
+		events := drain(out)
+		require.Equal(t, 1, provider.CallCount(), "a hidden preview must not compete with the final")
+		require.Equal(t, [][]byte{pcm}, policy.heard)
+		for _, ev := range events {
+			require.Nil(t, ev.Partial)
+		}
+		if match {
+			require.Equal(t, provider.Result.Text, doneOf(t, events).FinalText)
+		} else {
+			require.Empty(t, segmentsOf(events))
+			require.Empty(t, doneOf(t, events).FinalText)
+		}
 	}
 }

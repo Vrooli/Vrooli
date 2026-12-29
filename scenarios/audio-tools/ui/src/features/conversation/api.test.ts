@@ -109,3 +109,55 @@ describe("session budget conversion", () => {
     expect(parseBudgetMicros(input)).toBe(expected);
   });
 });
+
+describe("mounted conversation routes", () => {
+  const local = {
+    id: "local", provider_id: "local-duplex", model_id: "local-chain-v1", configured: true,
+    kind: "local",
+  };
+  const hosted = {
+    id: "remote", provider_id: "remote", model_id: "remote-model", configured: true,
+    kind: "hosted", min_budget_micros: 1000, max_budget_micros: 100000,
+  };
+  function read(routes: unknown, defaultRoute = "local") {
+    target.base = "/proxy";
+    vi.stubGlobal("isSecureContext", true);
+    vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: vi.fn() } });
+    vi.stubGlobal("AudioContext", vi.fn());
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ default_route: defaultRoute, routes, ...route })));
+    return getConversationAvailability(new AbortController().signal);
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("prefers the declared local route and hides unavailable providers", async () => {
+    const result = await read([hosted, local, { ...hosted, id: "unused", configured: false }]);
+    expect(result).toMatchObject({ status: "available", provider: "local-duplex", minBudgetMicros: 0, maxBudgetMicros: 0 });
+    if (result.status !== "available") throw new Error("missing local route");
+    expect(result.routes?.map((item) => item.id)).toEqual(["remote", "local"]);
+  });
+
+  it("never redirects an unavailable local default to a hosted route", async () => {
+    await expect(read([hosted, { ...local, configured: false }])).resolves.toEqual({ status: "unavailable" });
+  });
+
+  it("rejects a hosted default even when the hosted provider is configured", async () => {
+    await expect(read([hosted, local], hosted.id)).rejects.toThrow("Invalid Conversation readiness");
+  });
+
+  it.each([
+    { routes: {} },
+    { routes: [{ ...local, id: " " }] },
+    { routes: [{ ...local, kind: "unknown" }] },
+    { routes: [{ ...local, model_id: undefined }] },
+    { routes: [local, { ...hosted, min_budget_micros: undefined }] },
+  ])("rejects an incomplete or ambiguous mounted route (case %#)", async ({ routes }) => {
+    await expect(read(routes)).rejects.toThrow("Invalid Conversation readiness");
+  });
+
+  it("rejects a hosted zero cap, duplicate IDs and unexpected local charges", async () => {
+    for (const routes of [[local, { ...hosted, min_budget_micros: 0 }], [local, local], [{ ...local, max_budget_micros: 10 }]]) {
+      await expect(read(routes)).rejects.toThrow("Invalid Conversation readiness");
+    }
+  });
+});

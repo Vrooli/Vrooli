@@ -54,7 +54,7 @@ const savedStatus: SpeakerStatus = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getSpeakerStatus).mockResolvedValue(savedStatus);
-  vi.mocked(updateSpeakerConfig).mockImplementation(async (patch) => ({ ...savedConfig, ...patch }));
+  vi.mocked(updateSpeakerConfig).mockImplementation(patch => Promise.resolve({ ...savedConfig, ...patch }));
 });
 
 function renderWithClient() {

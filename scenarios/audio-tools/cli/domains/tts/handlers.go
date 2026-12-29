@@ -112,6 +112,9 @@ func (h *handlers) synthesizePrimitive() cliapp.PrimitiveHandler {
 				Energy:         ctx.Flag("energy"),
 				ResponseFormat: responseFormatFromFlag(ctx.Flag("format")),
 			})
+			if ctx.BoolFlag("local-only") {
+				req.Header().Set("X-Audio-Processing-Destination", "local")
+			}
 			resp, err := h.client.Synthesize(context.Background(), req)
 			if err != nil {
 				return nil, cliapp.WrapAPIError("synthesize", err, nil)

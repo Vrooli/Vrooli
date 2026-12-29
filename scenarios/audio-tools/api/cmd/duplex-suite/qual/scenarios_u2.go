@@ -80,8 +80,10 @@ func scenarioLocalLongTurnPause(_ context.Context) SuiteScenario {
 	mon := startMonitor(ctx, h)
 	checks := []SuiteCheck{}
 	frames := EncodeToneSpeech(part1, -120, 0.24)
-	// 600 ms pause (> the 500 ms silence window) after the comma.
-	frames = append(frames, SilenceFrames(30, -120, 31)...)
+	// Cross the production silence window on a whole tone symbol. A partial
+	// symbol misaligns every later character in this fixed-width test codec.
+	pauseSymbols := DefaultVADConfig().EndSilenceMs/(localFrameMs*localFramesChar) + 1
+	frames = append(frames, SilenceFrames(pauseSymbols*localFramesChar, -120, 31)...)
 	frames = append(frames, EncodeToneSpeech(part2, -120, 0.24)...)
 	frames = append(frames, SilenceFrames(34, -120, 32)...)
 	_ = streamFrames(ctx, h, frames, 20*time.Millisecond)
@@ -216,6 +218,9 @@ func scenarioLocalConcurrency(_ context.Context) SuiteScenario {
 				}
 			}
 			res := result{transcript: transcript, completed: completed, turns: len(trace.Turns), interrupt: trace.Record.Interruptions}
+			if err := trace.Qualify(chain.Route().ID); err != nil {
+				res.err = err.Error()
+			}
 			if len(trace.Turns) > 0 {
 				res.response = trace.Turns[0].ResponseText
 				res.latency = trace.Turns[0].ResponseLatencyMs

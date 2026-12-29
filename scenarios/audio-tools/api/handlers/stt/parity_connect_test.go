@@ -170,7 +170,7 @@ func TestValidateStreamStartEngine_UsesExplicitConnectSelection(t *testing.T) {
         "resource": "kyutai-stt", "provides": {"nativeStreaming": true},
         "requires": {"pcm16kMono": true}, "strategies": ["passthrough"]
       }],
-      "speakerIsolation": {"active": "verification", "methods": {"verification": {"backendResource": "sherpa-onnx"}}}
+      "speakerIsolation": {"active": "verification", "methods": {"verification": {"backendResource": "speaker-verification"}}}
     }`))
 	require.NoError(t, err)
 

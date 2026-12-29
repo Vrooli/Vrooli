@@ -10,12 +10,29 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	_ "modernc.org/sqlite"
 )
+
+type reader struct {
+	db interface {
+		QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	}
+}
+
+// Recorder is the write surface used for both individual and batched producer imports.
+type Recorder struct {
+	db interface {
+		ExecContext(context.Context, string, ...any) (sql.Result, error)
+		QueryRowContext(context.Context, string, ...any) *sql.Row
+	}
+}
 
 // Store is the single SQLite evidence store. It is safe to open against the
 // product database or an isolated proof database using the same schema.
 type Store struct {
+	reader
+	Recorder
 	db *sql.DB
 }
 
@@ -28,7 +45,7 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open evidence store: %w", err)
 	}
-	store := &Store{db: db}
+	store := &Store{reader: reader{db}, Recorder: Recorder{db}, db: db}
 	if err := store.EnsureSchema(context.Background()); err != nil {
 		_ = db.Close()
 		return nil, err
@@ -42,7 +59,7 @@ func Wrap(ctx context.Context, db *sql.DB) (*Store, error) {
 	if db == nil {
 		return nil, errors.New("evidence store requires a database handle")
 	}
-	store := &Store{db: db}
+	store := &Store{reader: reader{db}, Recorder: Recorder{db}, db: db}
 	if err := store.EnsureSchema(ctx); err != nil {
 		return nil, err
 	}
@@ -73,8 +90,8 @@ func (s *Store) EnsureSchema(ctx context.Context) error {
 	return nil
 }
 
-// UpsertCase inserts or refreshes a frozen case keyed by (job, case_key).
-func (s *Store) UpsertCase(ctx context.Context, c Case) (Case, error) {
+// UpsertCase preserves the first source of a frozen case keyed by (job, case_key).
+func (s Recorder) UpsertCase(ctx context.Context, c Case) (Case, error) {
 	if c.Job == "" || strings.TrimSpace(c.CaseKey) == "" {
 		return Case{}, errors.New("evidence case requires job and case_key")
 	}
@@ -86,7 +103,7 @@ func (s *Store) UpsertCase(ctx context.Context, c Case) (Case, error) {
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO evidence_cases(id, job, case_key, source_ref, frozen, created_at)
 		VALUES (?, ?, ?, ?, ?, ?)
-		ON CONFLICT(job, case_key) DO UPDATE SET source_ref = excluded.source_ref, frozen = excluded.frozen`,
+		ON CONFLICT(job, case_key) DO NOTHING`,
 		c.ID, string(c.Job), c.CaseKey, c.SourceRef, boolInt(c.Frozen), c.CreatedAt)
 	if err != nil {
 		return Case{}, fmt.Errorf("upsert evidence case: %w", err)
@@ -95,7 +112,7 @@ func (s *Store) UpsertCase(ctx context.Context, c Case) (Case, error) {
 }
 
 // GetCase returns the case for a job and key.
-func (s *Store) GetCase(ctx context.Context, job Job, key string) (Case, error) {
+func (s Recorder) GetCase(ctx context.Context, job Job, key string) (Case, error) {
 	var c Case
 	var frozen int
 	err := s.db.QueryRowContext(ctx, `SELECT id, job, case_key, source_ref, frozen, created_at
@@ -111,7 +128,7 @@ func (s *Store) GetCase(ctx context.Context, job Job, key string) (Case, error) 
 // InsertTake stores one take idempotently by producer_ref. If the producer_ref
 // already exists, the existing take is returned so re-ingesting producer
 // records never duplicates evidence.
-func (s *Store) InsertTake(ctx context.Context, t Take) (Take, error) {
+func (s Recorder) InsertTake(ctx context.Context, t Take) (Take, error) {
 	if t.CaseID == "" || t.Job == "" || t.RouteID == "" || t.ProducerRef == "" {
 		return Take{}, errors.New("evidence take requires case_id, job, route_id and producer_ref")
 	}
@@ -140,7 +157,7 @@ func (s *Store) InsertTake(ctx context.Context, t Take) (Take, error) {
 }
 
 // GetTakeByProducerRef returns one take by its producer identity.
-func (s *Store) GetTakeByProducerRef(ctx context.Context, producerRef string) (Take, error) {
+func (s Recorder) GetTakeByProducerRef(ctx context.Context, producerRef string) (Take, error) {
 	row := s.db.QueryRowContext(ctx, `SELECT id, case_id, job, route_id, platform, condition, fingerprint,
 		producer_ref, latency_ms, audio_path, metadata_json, created_at
 		FROM evidence_takes WHERE producer_ref = ?`, producerRef)
@@ -160,14 +177,28 @@ func scanTake(row interface{ Scan(...any) error }) (Take, error) {
 	return t, nil
 }
 
-// ReplaceReadings replaces all readings for one take in a transaction.
-func (s *Store) ReplaceReadings(ctx context.Context, takeID string, readings []Reading) error {
+// Record commits a group of cases, takes and readings together. No partial
+// cohort becomes visible, even if the last producer fails validation.
+func (s *Store) Record(ctx context.Context, write func(Recorder) error) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM evidence_readings WHERE take_id = ?`, takeID); err != nil {
+	defer tx.Rollback()
+	if err := write(Recorder{tx}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *Store) ReplaceReadings(ctx context.Context, takeID string, readings []Reading) error {
+	return s.Record(ctx, func(batch Recorder) error {
+		return batch.ReplaceReadings(ctx, takeID, readings)
+	})
+}
+
+func (s Recorder) ReplaceReadings(ctx context.Context, takeID string, readings []Reading) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM evidence_readings WHERE take_id = ?`, takeID); err != nil {
 		return fmt.Errorf("clear readings: %w", err)
 	}
 	for _, r := range readings {
@@ -177,18 +208,18 @@ func (s *Store) ReplaceReadings(ctx context.Context, takeID string, readings []R
 		if r.ID == "" {
 			r.ID = "reading-" + stableID(takeID, r.SensorID, r.Metric)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO evidence_readings(
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO evidence_readings(
 			id, take_id, sensor_id, metric, value, passed, kind, detail_json, observed_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			r.ID, takeID, r.SensorID, r.Metric, r.Value, boolInt(r.Passed), r.Kind, marshalJSON(r.Detail), r.ObservedAt); err != nil {
 			return fmt.Errorf("insert reading %s/%s: %w", r.SensorID, r.Metric, err)
 		}
 	}
-	return tx.Commit()
+	return nil
 }
 
 // ListReadings returns all readings for a take ordered by sensor and metric.
-func (s *Store) ListReadings(ctx context.Context, takeID string) ([]Reading, error) {
+func (s reader) ListReadings(ctx context.Context, takeID string) ([]Reading, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, take_id, sensor_id, metric, value, passed, kind, detail_json, observed_at
 		FROM evidence_readings WHERE take_id = ? ORDER BY sensor_id, metric`, takeID)
 	if err != nil {
@@ -222,8 +253,8 @@ func (s *Store) DeleteRouteReadings(ctx context.Context, job Job, routeID string
 }
 
 // ListTakes returns takes filtered by job/platform/condition (empty filters
-// match every value), ordered by creation then id.
-func (s *Store) ListTakes(ctx context.Context, job Job, platform, condition string) ([]Take, error) {
+// match every value), ordered by observed time then insertion order.
+func (s reader) ListTakes(ctx context.Context, job Job, platform, condition string) ([]Take, error) {
 	q := `SELECT id, case_id, job, route_id, platform, condition, fingerprint, producer_ref,
 		latency_ms, audio_path, metadata_json, created_at FROM evidence_takes WHERE 1=1`
 	var args []any
@@ -239,7 +270,7 @@ func (s *Store) ListTakes(ctx context.Context, job Job, platform, condition stri
 		q += ` AND condition = ?`
 		args = append(args, condition)
 	}
-	q += ` ORDER BY created_at ASC, id ASC`
+	q += ` ORDER BY julianday(created_at), rowid`
 	rows, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
@@ -273,6 +304,9 @@ func (s *Store) RecordPick(ctx context.Context, pick OperatorPick) (OperatorPick
 	if err != nil {
 		return OperatorPick{}, fmt.Errorf("loser take: %w", err)
 	}
+	if winner.Platform != loser.Platform || winner.Condition != loser.Condition || winner.CaseID != loser.CaseID || winner.RouteID == loser.RouteID {
+		return OperatorPick{}, errors.New("operator pick requires matched takes on different routes")
+	}
 	if winner.Job != pick.Job || loser.Job != pick.Job {
 		return OperatorPick{}, errors.New("operator pick takes must belong to the picked job")
 	}
@@ -302,7 +336,7 @@ func (s *Store) getTakeByID(ctx context.Context, id string) (Take, error) {
 }
 
 // ListPicks returns operator picks for a job.
-func (s *Store) ListPicks(ctx context.Context, job Job) ([]OperatorPick, error) {
+func (s reader) ListPicks(ctx context.Context, job Job) ([]OperatorPick, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, job, winner_take_id, loser_take_id, winner_route_id,
 		loser_route_id, note, operator, picked_at FROM evidence_operator_picks WHERE job = ? ORDER BY picked_at, id`, string(job))
 	if err != nil {
@@ -323,7 +357,8 @@ func (s *Store) ListPicks(ctx context.Context, job Job) ([]OperatorPick, error) 
 	return out, rows.Err()
 }
 
-// RecordFallback inserts a fallback record idempotently.
+// RecordFallback counts each live decision. An explicit event reference
+// (e.g. a usage row) keeps imports idempotent across retries.
 func (s *Store) RecordFallback(ctx context.Context, f Fallback) (Fallback, error) {
 	if f.Job == "" || strings.TrimSpace(f.Cause) == "" || strings.TrimSpace(f.Source) == "" {
 		return Fallback{}, errors.New("fallback requires job, cause and source")
@@ -333,6 +368,12 @@ func (s *Store) RecordFallback(ctx context.Context, f Fallback) (Fallback, error
 	}
 	if f.Condition == "" {
 		f.Condition = "unknown"
+	}
+	if f.SourceRef == "" {
+		f.SourceRef = f.ID
+		if f.SourceRef == "" {
+			f.SourceRef = uuid.NewString()
+		}
 	}
 	if f.CreatedAt == "" {
 		f.CreatedAt = nowRFC3339()
@@ -526,6 +567,7 @@ func (s *Store) ListRouteProfiles(ctx context.Context) ([]RouteProfile, error) {
 
 // TakeWithReadings bundles a take with its current readings.
 type TakeWithReadings struct {
+	CaseKey  string    `json:"case_key"`
 	Take     Take      `json:"take"`
 	Readings []Reading `json:"readings"`
 }
@@ -541,17 +583,12 @@ type RouteEvidence struct {
 	DefectFailures []string             `json:"defect_failures,omitempty"`
 	Takes          []TakeWithReadings   `json:"takes"`
 	MetricValues   map[string][]float64 `json:"-"`
-	OperatorNet    int                  `json:"operator_net_wins"`
 }
 
 // RouteEvidence builds the candidate evidence for a job/platform/condition
 // cell. For each route, only the newest take per case contributes.
-func (s *Store) RouteEvidence(ctx context.Context, job Job, platform, condition string) ([]RouteEvidence, error) {
+func (s reader) RouteEvidence(ctx context.Context, job Job, platform, condition string) ([]RouteEvidence, error) {
 	takes, err := s.ListTakes(ctx, job, platform, condition)
-	if err != nil {
-		return nil, err
-	}
-	picks, err := s.ListPicks(ctx, job)
 	if err != nil {
 		return nil, err
 	}
@@ -560,50 +597,75 @@ func (s *Store) RouteEvidence(ctx context.Context, job Job, platform, condition 
 		if latest[t.RouteID] == nil {
 			latest[t.RouteID] = map[string]Take{}
 		}
-		prev, ok := latest[t.RouteID][t.CaseID]
-		if !ok || t.CreatedAt > prev.CreatedAt || (t.CreatedAt == prev.CreatedAt && t.ID > prev.ID) {
-			latest[t.RouteID][t.CaseID] = t
+		// RFC3339 offsets and variable-length fractions do not sort as
+		// text. SQLite orders by instant and insertion, at millisecond
+		// precision. Preserve nanoseconds inside the same millisecond.
+		if prev, ok := latest[t.RouteID][t.CaseID]; ok {
+			when, _ := time.Parse(time.RFC3339Nano, t.CreatedAt)
+			prior, _ := time.Parse(time.RFC3339Nano, prev.CreatedAt)
+			if when.Before(prior) {
+				continue
+			}
 		}
+		latest[t.RouteID][t.CaseID] = t
 	}
-	routes := make([]string, 0, len(latest))
-	for route := range latest {
-		routes = append(routes, route)
-	}
-	sort.Strings(routes)
-	out := make([]RouteEvidence, 0, len(routes))
-	for _, route := range routes {
-		ev := RouteEvidence{RouteID: route, Platform: platform, Condition: condition, DefectPassed: true, MetricValues: map[string][]float64{}}
-		for _, t := range latest[route] {
-			readings, err := s.ListReadings(ctx, t.ID)
-			if err != nil {
-				return nil, err
-			}
-			ev.Takes = append(ev.Takes, TakeWithReadings{Take: t, Readings: readings})
-			for _, r := range readings {
-				ev.MetricValues[r.Metric] = append(ev.MetricValues[r.Metric], r.Value)
-				if r.Kind == "defect_floor" {
-					ev.HasReadings = true
-					if !r.Passed {
-						ev.DefectPassed = false
-						ev.DefectFailures = append(ev.DefectFailures, r.Metric)
-					}
-				} else {
-					ev.HasReadings = true
-				}
-			}
+	byTake := map[string]*TakeWithReadings{}
+	out := make([]RouteEvidence, 0, len(latest))
+	for route, cases := range latest {
+		ev := RouteEvidence{RouteID: route, Platform: platform, Condition: condition, DefectPassed: true, MetricValues: map[string][]float64{}, Takes: make([]TakeWithReadings, 0, len(cases))}
+		for _, t := range cases {
+			ev.Takes = append(ev.Takes, TakeWithReadings{Take: t})
 		}
 		sort.Slice(ev.Takes, func(i, j int) bool { return ev.Takes[i].Take.CaseID < ev.Takes[j].Take.CaseID })
-		sort.Strings(ev.DefectFailures)
-		for _, p := range picks {
-			if p.WinnerRouteID == route {
-				ev.OperatorNet++
-			}
-			if p.LoserRouteID == route {
-				ev.OperatorNet--
-			}
+		for i := range ev.Takes {
+			tr := &ev.Takes[i]
+			byTake[tr.Take.ID] = tr
 		}
 		out = append(out, ev)
 	}
+	// One scan for the cell instead of a round trip per clip. A missing case
+	// or changed frozen flag invalidates the qualification as well.
+	rows, err := s.db.QueryContext(ctx, `SELECT t.id,coalesce(c.case_key,''),coalesce(c.frozen,0),r.id,r.sensor_id,r.metric,r.value,r.passed,r.kind,r.detail_json,r.observed_at
+      FROM evidence_takes t LEFT JOIN evidence_cases c ON t.case_id=c.id AND t.job=c.job
+      JOIN evidence_readings r ON r.take_id=t.id
+      WHERE t.job=? AND t.platform=? AND t.condition=? ORDER BY t.id,r.sensor_id,r.metric`, job, platform, condition)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r Reading
+		var detail, key string
+		var frozen bool
+		if err := rows.Scan(&r.TakeID, &key, &frozen, &r.ID, &r.SensorID, &r.Metric, &r.Value, &r.Passed, &r.Kind, &detail, &r.ObservedAt); err != nil {
+			return nil, err
+		}
+		if tr := byTake[r.TakeID]; tr != nil {
+			if frozen {
+				tr.CaseKey = key
+			}
+			r.Detail = unmarshalJSONObject(detail)
+			tr.Readings = append(tr.Readings, r)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		ev := &out[i]
+		for _, tr := range ev.Takes {
+			for _, r := range tr.Readings {
+				ev.HasReadings = true
+				ev.MetricValues[r.Metric] = append(ev.MetricValues[r.Metric], r.Value)
+				if r.Kind == "defect_floor" && !r.Passed {
+					ev.DefectPassed = false
+					ev.DefectFailures = append(ev.DefectFailures, r.Metric)
+				}
+			}
+		}
+		sort.Strings(ev.DefectFailures)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].RouteID < out[j].RouteID })
 	return out, nil
 }
 
@@ -632,7 +694,7 @@ type RouteRejection struct {
 	Reason       string `json:"reason"`
 }
 
-func (s *Store) ListRouteRejections(ctx context.Context, job Job) ([]RouteRejection, error) {
+func (s reader) ListRouteRejections(ctx context.Context, job Job) ([]RouteRejection, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT job,route_id,version,result_sha256,reason FROM evidence_route_rejections WHERE ?='' OR job=? ORDER BY job,route_id,version,result_sha256`, job, job)
 	if err != nil {
 		return nil, err

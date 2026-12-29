@@ -166,6 +166,51 @@ transport completion, route continuity, observed samples and sequences,
 latency, and the normalized final digest. An incorrect final still contributes
 its measured transport and timing evidence.
 
+### Testing wake phrases in Pan
+
+Open **Wake Word** at `/admin/wake-word`. Choose **Test saved phrase** or
+record three to five samples and choose **Test these samples** before saving.
+Say the phrase and pause. In dictation, wait for recording to start before
+speaking the command. When Pan hears a phrase without a match, it keeps
+listening and offers a retry or manual recording.
+
+Choose **Test similar words** and say something the listener should ignore.
+If that starts Pan, try a more distinctive phrase. Silence leaves the test
+inconclusive. A rejected sound is evidence for that attempt only.
+
+Both tests run Pan's command listener on the device for up to eight seconds.
+They release the microphone on a result, timeout, cancellation or departure
+without claiming the command stream. Saving an enrollment separately sends
+its encoded recordings to Audio Tools.
+
+The standalone threshold controls whole-word matching. Pan keeps stricter
+limits before handing off a command. A passing test confirms detection on
+that attempt. It cannot verify identity, transcription or insertion.
+
+For a [repeatable offline comparison](../../../../packages/audio-capture-browser/README.md#replay-wake-commands-offline),
+include separately recorded similar phrases as well as commands spoken in
+one breath. Use the actual gap in samples when reporting timing. Punctuation
+in a synthesis prompt cannot establish that a pause occurred.
+
+For browser automation, intercept the wake configuration with synthetic
+recordings in a disposable profile. Use `selectors.wakeWord.test` and
+observe `data-state` on `selectors.wakeWord.testStatus`. Cover a match,
+a similar-sounding control, stop during startup, timeout and track loss.
+Check that tracks end and that no transcription or write request occurs.
+
+From the repository root, run the listener and setup checks with
+
+```bash
+pnpm --dir packages/audio-capture-browser exec vitest run src/voice/wakeword src/voice/wakeWordTemplateLoader.test.ts
+pnpm --dir scenarios/audio-tools/ui exec vitest run src/features/admin/WakeWordPage.test.tsx src/features/admin/adminEnrollmentRecorder.test.ts src/services/wakeWord.test.ts
+```
+
+The optional `WAKE_WORD_FIXTURE_ROOT` points to three directories named
+`enroll`, `same` and `different` with mono PCM16 WAVs at 16 kHz. This
+fixture checks isolated phrases. For command detection, replay the passive
+listener on continuous input. Report intended detections, false activations
+per listening hour, missing or clipped commands and microphone release.
+
 ### Pan Notes delivery
 
 Use a disposable Chrome profile on the local Pan Home route. Choose the
@@ -183,8 +228,34 @@ node scripts/browser-paced-dictation.mjs --consumer pan --attempts 30 \
 `direct` requires automatic insertion. Both require one exact value change
 and successful Undo. Include punctuation and casing in the reference. A
 reference file is read verbatim. `rejected` takes no reference and requires
-the English speaker rejection notice, an empty field, no pending draft and
-zero writes. For background controls, use `--delivery empty` without
+a speaker rejection notice, an empty field, no pending draft and zero writes.
+Pan reports rejection through `data-speaker-policy`. Older builds use the
+English rejection notice. For a targeted replay, require a known
+`--expect-speaker-cause` on the visible notice. Supported causes for
+review and rejection are `insufficient_speech`, `speaker_mismatch` and
+`verification_unavailable`. Review also supports `separation_unavailable`
+when verification succeeded and isolation failed. A missing or different
+cause fails that attempt before approval. The runner records the outcome
+and discards its own fixture before starting the next turn.
+
+For a correction, pin both sides of the preview. Use the original words as
+delivered by the streaming recognizer. A separate file decode may wrap lines
+differently. The runner reads both references verbatim.
+
+```bash
+node scripts/browser-paced-dictation.mjs --consumer pan --attempts 1 \
+  --url http://127.0.0.1:23345/ --provider whisper-stt \
+  --fixture "$fixture_wav" --capture-at-least-ms "$capture_ms" \
+  --delivery edit --original-text-file "$original" --expected-text-file "$edited"
+```
+
+`edit` approves only a matching original and replacement with zero prior
+writes. It requires one approved write, exact restoration of the spoken
+words and an empty field after undo. Receipts contain reference hashes and
+match results. Keep reference files private. To compare saved recognizer
+output on the same editor cases, use [Pan writing replay](../../ui/scripts/replay-writing.md).
+
+For background controls, use `--delivery empty` without
 expected text. This checks the English no-transcript notice, no pending
 review, no alert and zero writes. A speaker rejection is a separate outcome.
 A confirmed unvoiced turn may finish without a provider or model identity
@@ -282,7 +353,7 @@ is not a qualification receipt and does not authorize a launch.
 | Native devices | No nominated physical D1–D6 device, browser version, operator or access receipt | Device rows remain unavailable |
 | BYOK provider | Protocol fixtures and configuration boundaries are present; no live key is supplied | Simulated route refusal can be tested; live delivery remains unavailable |
 | Owned hosted provider | LPBS-owned routed fixture seam is the intended owner path; no production account or paid allowance is supplied | Entitlement/inference/settlement fixtures must remain separate from hosted qualification |
-| Acceptance resolvers | The read-only board enforces `audio-tools-acceptance-v2` target claims and provider-cell/device identity. A current simulated producer receipt covers five policy/adapter rows; remaining required owner receipts are unavailable or incomplete. | Full-target acceptance cannot be submitted as complete |
+| Acceptance resolvers | The historical lab simulation covered five policy fixtures. The product board cannot join those artifacts. | Full-target acceptance cannot be submitted as complete |
 | Agent authority | Controlled owner stubs and fallback capability fixtures are available; no human-issued development grant is attached | Q2 continuation can be exercised; Q3 real-agent evidence remains pending |
 
 The next access decisions belong to the operator and the named owners: corpus
@@ -358,54 +429,28 @@ revision, method, cohort, build, device, policy, and corpus identity.
 
 #### Owner-backed board receipt join
 
-The Audio Tools experiment evidence store is the owner of the transcript-free
-board receipts. Each qualification artifact may carry an `acceptance` object in
-`machine_json` with this shape:
+The product [measurement program](#measurement-program-and-acceptance-boundaries)
+has no current binding for full acceptance receipts. The historical lab
+experiment service and its composite joins are outside the product path.
+Do not use the lab's simulated policy checks as proof for product rows.
 
-```json
-{
-  "target_revision": "portable-voice-v2",
-  "method": "audio-tools-acceptance-v2",
-  "cohort": "voice-pilot-en-v1",
-  "build": "audio-tools-api:<immutable-build>",
-  "device_profile": "D1",
-  "policy_revision": "policy-v1",
-  "corpus_revision": "voice-pilot-en-v1",
-  "provider_cell": {
-    "engine_id": "simulated-policy",
-    "model_id": "simulation-v1",
-    "strategy": "simulation",
-    "device_profile": "D1"
-  },
-  "acceptance": {
-    "dictation-trust": {"in_band": true, "negative_controls_passed": true}
-  }
-}
-```
+For an acceptance join, require a primary owner artifact reference, a build,
+the `portable-voice-v2` target and `audio-tools-acceptance-v2` method,
+`voice-pilot-en-v1` cohort and corpus revision, `policy-v1`, and a matching
+provider cell (engine, model, strategy and device profile). Require
+`provider_cell.device_profile` to equal the receipt's `device_profile`.
+Each row must cite its original observation time, execution lane, target
+ID and source. A pass requires `in_band: true`,
+`negative_controls_passed: true` and `simulated_as_native: false`. Reject
+future observations and those older than 24 hours.
+A composite keeps the original observation times, lanes and references.
+Rebuilding a composite cannot renew evidence.
 
-The program joins only receipts with a non-empty artifact reference, exact
-target revision, non-empty cohort/build, `in_band: true`, and
-`negative_controls_passed: true`. A required row is green only when every
-required row has a matching receipt in one current identity tuple and no matching
-receipt for that row failed. Out-of-band claims are surfaced as failed rather
-than pending. Missing, malformed, stale, mixed-context, excluded,
-or simulated-as-native receipts remain visible as unknown/failed evidence.
-`shared-voice-capabilities` and `device-qualification` are explicitly excluded
-for this mandate and can never be promoted by this join. This keeps the board a
-read-only resolver over owner evidence; it does not manufacture receipts or
-change a band.
-
-After all required owner producers have fresh passing rows, run
-`audio-tools validation run-acceptance-join`. This owner-side command is the
-only composite producer: it validates the target/method/cohort/policy/corpus
-identity and 24-hour freshness of each source, persists every source artifact
-and execution lane in `details`, and emits one composite acceptance identity
-for the strict board join. Each rebuild starts from primary owner receipts,
-using their original observation times. Composite evidence is not native evidence:
-simulated rows remain labelled `simulated`, native rows remain labelled
-`native`, and `simulated_as_native` is always false. For incomplete evidence,
-the command persists a partial receipt with `acceptance_complete=false` and
-reports the missing row names.
+A green row requires a complete current tuple and every matching source in
+band. Retain a failure even when another attempt passed. Missing, stale, malformed or mixed-scope
+evidence cannot establish a pass. Simulations cannot qualify native claims.
+Keep the two excluded rows visible. Whole-product acceptance requires every
+required row in one current identity tuple and the evidence audit below.
 
 **Grant scope.** Required evidence is local and simulated: real local engines on
 this Linux host as device profile D1, plus D2 as a 2-vCPU/4-GiB constrained
@@ -489,21 +534,38 @@ and native cohorts; refactor against those behavioral regressions and rerun the
 affected matrix. Refactoring can occur earlier when a broken seam blocks reliable
 tests. Reuse previous valid receipts; this order does not require repeating work.
 
-The bounded labelled policy/adapter simulation is executable with
-`audio-tools validation run-simulated --json`. It exercises explicit local,
-BYOK, and consented-owned routing; bounded reservation/finalization with
-idempotent retry; zero-debit local/BYOK controls; metadata-only lifecycle
-deletion; adapter identity; and acceptance negative controls. It records one
-`audio-tools-acceptance-v2` receipt labelled `execution_lane: simulated` and
-`simulated_as_native: false`. That receipt is valid only for the simulated
-policy/adapter rows. It must not be used as native, provider-parity,
-dictation-trust, mobile-recovery, host-portability, corpus-quality, or
-wall-clock latency proof; those product gates still require their own
-owner-backed receipts when the corresponding paths are available.
+#### Inspect a local run
 
-For qualification receipts, require `provider_cell.device_profile` to
-match the top-level `device_profile`. The current route inventory cannot
-establish this execution identity.
+Run these commands from the checkout with the product API running. Each
+writer creates a new private file and refuses to replace an existing one.
+The inspection reads the running build from `/health`. No lab service or
+shared settings changes are needed for these commands.
+
+```bash
+evidence=$(mktemp -d)
+audio-tools validation run-simulated --evidence-path "$evidence/policy.json" --json
+audio-tools validation run-acceptance-join --receipt-path "$evidence/policy.json" --json
+audio-tools validation run-host-portability --evidence-path "$evidence/hosts.json" --json
+audio-tools validation run-acceptance-join --receipt-path "$evidence/hosts.json" --json
+```
+
+The host probe uses the cached digest-pinned CPU image and staged model
+files. Set `SHERPA_ONNX_ROOT` to the unpacked runtime from the
+[Sherpa runbook](../../../../resources/sherpa-onnx/docs/LOCAL-ATTACH.md).
+The runbook's streaming group provides both Zipformer and punctuation.
+The D2 test builds the native test binary locally, then runs it with
+two CPUs, 4 GiB of memory, read-only mounts and networking disabled.
+The archive can hold separate memory measurements alongside the incomplete
+host result. Isolated inference cannot prove a browser path or accelerator.
+
+The archive uses the protobuf JSON shape of
+`ListQualificationEvidenceResponse` and is limited to 8 MiB on read.
+A successful inspection means the file was evaluated. It returns
+`inspection_only: true`, `passed: false` and `acceptance_complete: false`
+even for a file claiming all rows. Inspect `observations`, `excluded` and
+`missing_rows`. Keep earlier failures. The five simulated policy rows
+cannot qualify native behavior or substitute for the owner paths above.
+Without file flags these commands require the historical lab API.
 
 Swarm/Agent Manager own launch dispatch, native-goal versus governed fallback,
 continuation, interruption recovery and budgets. Their qualification is a
@@ -740,17 +802,36 @@ substitute for these native receipts.
 ### Measurement program and acceptance boundaries
 
 Run `program-runtime library run audio-tools.setpoint-read` without inputs.
-The v4 board reads the product API's automatic dictation selector, engine
+The v5 board reads the product API's automatic dictation selector, engine
 inventory and provider health. Compare `signals.route_evidence` with
 `audio-tools stt route-evidence --json` for the same host, condition and
 rule digest. The selector reads the evidence store without recording a
 fallback or invoking inference. A degraded fallback has no eligible routes.
 A failed or inconsistent read leaves the entire route observation unknown.
 
+Each read refreshes independent measurements under `signals.software_checks`.
+
+- `model_registry` exercises the live catalog for OT-P1-005. It compares the
+  ready, commercial `en-US` listing against declared language, readiness and
+  usage rights. It requests each generic default in that scope and checks the
+  returned identity, eligibility and declarations. A mismatch fails the
+  program with `model_policy_mismatch`. A missing or oversized inventory
+  (over 128 entries) or a missing control leaves the check unavailable.
+  No inference, purchase, device probe or license review occurs.
+- `artifacts` reports the lifecycle owner's freshness checks by build target.
+  `artifact_stale_inputs` names recognized Go compiler, invocation or
+  embedded-source keys. Other inputs are reported as `other` to avoid
+  publishing paths. An empty map means no stale targets and null means
+  the inventory could not be validated.
+  Use `vrooli scenario freshness audio-tools --explain` to locate a changed
+  input. `running_build` gives the managed product build identity at the time
+  of the status read. Keep these observations separate. A current local
+  artifact alone cannot show which build handled a request. Check test
+  provenance independently with `test-genie runs freshness audio-tools`.
+
 All 20 targets remain visible under `portable-voice-v2`, including two
-excluded rows. Acceptance stays unknown. The retired experiment service
-and its receipt join are no longer inputs. Require independent, matching
-product evidence for qualification.
+excluded rows. Software checks and route selection cannot satisfy any whole
+row. Acceptance remains unknown pending [owner evidence](#owner-backed-board-receipt-join).
 
 Run local branch regressions with `python3 -m unittest discover -s
 scenarios/audio-tools/test -p 'test_setpoint_read.py'` from the repository root.

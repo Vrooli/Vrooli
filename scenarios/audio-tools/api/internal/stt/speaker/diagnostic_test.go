@@ -27,6 +27,19 @@ func TestUnavailableSpeakerDiagnosticDoesNotExposeEnrollment(t *testing.T) {
 	}
 }
 
+func TestInsufficientVoiceDiagnosticPreservesSubsecondDuration(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"profile_id":"reader","score":0,"sufficient":false,"voiced_seconds":0.996}`))
+	}))
+	defer server.Close()
+	var buf bytes.Buffer
+	cfg := pipeline.SpeakerConfig{Enabled: true, Mode: "filter", Threshold: .4, ProfileIDs: []string{"reader"}, FallbackWithoutVerification: true}
+	gate, _ := NewStreamStages(t.Context(), cfg, &pipeline.SpeakerClient{BaseURL: server.URL, Doer: server.Client()}, log.New(&buf, "", 0))
+	if verdict := gate.Evaluate(t.Context(), make([]byte, 32000)); verdict.Policy() != "degraded" || !strings.Contains(buf.String(), "sufficient=false voiced=0.996s ") {
+		t.Fatalf("expected an unverified draft with the measured duration, got %v and %q", verdict, buf.String())
+	}
+}
+
 func TestExtractionFallbackDiagnosticsSeparateShortAudioFromMissingProof(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/v1/info" {
@@ -72,7 +85,7 @@ func TestExtractionLogsFurthestVerificationStage(t *testing.T) {
 					if tc.sufficient {
 						w.Write([]byte(`{"profile_id":"reader","sufficient":true,"score":0.15}`))
 					} else {
-						w.Write([]byte(`{"profile_id":"reader","sufficient":false,"score":0}`))
+						w.Write([]byte(`{"profile_id":"reader","score":0,"sufficient":false,"score":0}`))
 					}
 				default:
 					t.Errorf("unexpected request to %s", r.URL.Path)

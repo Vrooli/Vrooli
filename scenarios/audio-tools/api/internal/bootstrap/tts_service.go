@@ -18,7 +18,7 @@ func newLocalTTSService(baseURL, model, speedMode, cacheBackend, capabilityID st
 	ttsCfg := inttts.DefaultConfig()
 	return inttts.NewService(inttts.Deps{
 		RunInference: func(ctx context.Context, fn func(context.Context) error) error {
-			return routejobs.RunInference(ctx, inference, capabilityID, fn)
+			return routejobs.RunInference(ctx, inference, capabilityID, routejobs.StandardInference, fn)
 		},
 		Logger: logger, GetConfig: func() inttts.Config { return ttsCfg }, CacheBackend: cacheBackend,
 		SetConfig: func(c inttts.Config) { ttsCfg = c }, PersistConfig: func(inttts.Config) error { return nil },

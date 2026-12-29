@@ -163,8 +163,8 @@ func (c *LocalChain) Open(ctx context.Context, request Request, sink Sink) (Conn
 	connCtx, cancel := context.WithCancel(ctx)
 	conn := &localConn{
 		chain: c, ctx: connCtx, cancel: cancel, request: request, sink: sink,
-		input: make(chan []byte, 256), done: make(chan struct{}),
-		vad: NewEnergyVAD(c.cfg.VAD), clock: c.clock,
+		input: make(chan []byte, 256),
+		vad:   NewEnergyVAD(c.cfg.VAD), clock: c.clock,
 		responder: c.cfg.Responder,
 	}
 	conn.wg.Add(1)
@@ -180,39 +180,27 @@ type localConn struct {
 	request   Request
 	sink      Sink
 	input     chan []byte
-	done      chan struct{}
+	inputMu   sync.Mutex
+	pending   []byte
+	inputRate int
 	wg        sync.WaitGroup
 	vad       *EnergyVAD
 	clock     func() time.Time
-	recMu     sync.Mutex
-	rec       RecognizerSession
 	responder Responder
 
 	respMu    sync.Mutex
 	active    *localActiveResponse
-	respSeq   int
 	closed    atomic.Bool
 	historyMu sync.Mutex
 	history   []Turn
-
-	// lastFrameAt is the timestamp of the most recent emitted assistant frame.
-	lastFrameMu sync.Mutex
-	lastFrameAt time.Time
 }
 
+// A response owns a context from the moment a caller turn finishes. A new
+// turn can interrupt the responder or HTTP request before playback starts.
 type localActiveResponse struct {
-	gen       uint64
-	id        string
-	cancel    chan struct{}
-	stream    SpeechStream
-	closeOnce sync.Once
-}
-
-func (a *localActiveResponse) stop() {
-	a.closeOnce.Do(func() { close(a.cancel) })
-	if a.stream != nil {
-		a.stream.Cancel()
-	}
+	id          string
+	cancel      context.CancelFunc
+	lastFrameAt time.Time // guarded by respMu
 }
 
 func (c *localConn) SendAudio(ctx context.Context, frame session.AudioFrame) error {
@@ -228,15 +216,49 @@ func (c *localConn) SendAudio(ctx context.Context, frame session.AudioFrame) err
 	if len(frame.Bytes) == 0 {
 		return nil
 	}
-	payload := append([]byte(nil), frame.Bytes...)
-	select {
-	case c.input <- payload:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-c.ctx.Done():
-		return ErrSessionClosed
+	// Browser capture chunks are not VAD frames. Buffer only the final
+	// fractional frame and resample on exact 20 ms boundaries to avoid
+	// accumulating rounding error over long sessions.
+	rate := int(frame.SampleRate)
+	if rate == 0 {
+		rate = localSampleRate
 	}
+	if (rate != localSampleRate && rate != 24000) || len(frame.Bytes)%2 != 0 ||
+		(frame.Format != "" && frame.Format != "pcm16" && frame.Format != "pcm_s16le") {
+		return errors.New("audio-tools/duplex: expected PCM16 mono at 16 or 24 kHz")
+	}
+	c.inputMu.Lock()
+	defer c.inputMu.Unlock()
+	if len(c.pending) != 0 && c.inputRate != rate {
+		return errors.New("audio-tools/duplex: capture rate changed during a partial frame")
+	}
+	c.inputRate = rate
+	frameBytes := rate / 1000 * localFrameMs * 2
+	data := frame.Bytes
+	for len(data) > 0 {
+		var source []byte
+		if len(c.pending) != 0 || len(data) < frameBytes {
+			n := min(len(data), frameBytes-len(c.pending))
+			c.pending = append(c.pending, data[:n]...)
+			data = data[n:]
+			if len(c.pending) < frameBytes {
+				return nil
+			}
+			source, c.pending = c.pending, c.pending[:0]
+		} else {
+			source, data = data[:frameBytes], data[frameBytes:]
+		}
+		// ResamplePCM16Mono also makes an owned copy at native rate.
+		payload := ResamplePCM16Mono(source, rate, localSampleRate)
+		select {
+		case c.input <- payload:
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-c.ctx.Done():
+			return ErrSessionClosed
+		}
+	}
+	return nil
 }
 
 func (c *localConn) SendText(ctx context.Context, text string) error {
@@ -246,12 +268,12 @@ func (c *localConn) SendText(ctx context.Context, text string) error {
 	if c.closed.Load() {
 		return ErrSessionClosed
 	}
-	go c.respond("", text)
+	c.startResponse("", text)
 	return nil
 }
 
-func (c *localConn) Cancel(_ context.Context, reason session.BargeInReason, _ string) error {
-	c.stopActive(reason)
+func (c *localConn) Cancel(_ context.Context, _ session.BargeInReason, responseID string) error {
+	c.stopActive(responseID)
 	return nil
 }
 
@@ -259,158 +281,121 @@ func (c *localConn) Close() error {
 	if c.closed.Swap(true) {
 		return nil
 	}
+	// The context stops the reader and any pending response. The input
+	// channel has concurrent senders, so closing it here would race a send.
 	c.cancel()
-	c.stopActive(session.BargeInExplicit)
-	close(c.input)
-	<-c.done
-	c.recMu.Lock()
-	if c.rec != nil {
-		_ = c.rec.Close()
-		c.rec = nil
-	}
-	c.recMu.Unlock()
+	c.stopActive("")
+	c.wg.Wait()
 	return nil
 }
 
 func (c *localConn) run() {
 	defer c.wg.Done()
-	defer close(c.done)
-	inTurn := false
+	var rec RecognizerSession
+	defer func() {
+		if rec != nil {
+			_ = rec.Close()
+		}
+	}()
 	turnExtended := false
 	lastPartial := ""
 	var preRoll [][]byte
-	var preRollStart time.Time
 	var speechOnset time.Time
 	for {
 		select {
 		case <-c.ctx.Done():
 			return
-		case frame, ok := <-c.input:
-			if !ok {
-				return
-			}
+		case frame := <-c.input:
 			at := c.clock().UTC()
-			voiced := c.vad.VoicedFrame(frame)
-			if !inTurn && !c.vad.Speaking() {
-				if voiced {
-					if len(preRoll) == 0 {
-						preRollStart = at
-					}
-					preRoll = append(preRoll, append([]byte(nil), frame...))
-					if len(preRoll) > 8 {
-						preRoll = preRoll[len(preRoll)-8:]
-					}
-				} else {
-					preRoll = nil
-					preRollStart = time.Time{}
-				}
-			}
 			trans := c.vad.Process(frame, at)
-			fedCurrent := false
-			if trans != nil {
-				switch trans.Kind {
-				case "speech_start":
-					hadActive := c.hasActive()
-					rec, err := c.chain.cfg.Recognizer.Start(c.ctx, c.request)
-					if err != nil {
-						c.emit(session.SessionEvent{Type: session.EventProviderError, ProviderError: &session.ProviderError{Message: "recognizer: " + err.Error()}})
-						continue
-					}
-					c.recMu.Lock()
-					if c.rec != nil {
-						_ = c.rec.Close()
-					}
-					c.rec = rec
-					c.recMu.Unlock()
-					// Feed the voiced pre-roll frames captured before VAD
-					// confirmation so the recognizer sees the utterance from
-					// its true first frame.
-					for _, pf := range preRoll {
-						_ = rec.Accept(pf)
-					}
-					onset := preRollStart
-					if onset.IsZero() {
-						onset = at
-					}
-					speechOnset = onset
+			if !c.vad.Speaking() && trans == nil {
+				if c.vad.voicedMs == 0 {
 					preRoll = nil
-					preRollStart = time.Time{}
-					inTurn = true
-					turnExtended = false
-					fedCurrent = true
-					lastPartial = ""
-					c.emit(session.SessionEvent{Type: session.EventVAD, VAD: &session.VADEvent{State: session.VADSpeechStart, SpeechStartAt: onset, LastVoiceAt: at}, EmittedAt: trans.At})
-					if hadActive {
-						if b, ok := c.sink.(BargeInSink); ok {
-							b.RequestBargeIn(session.BargeInVAD)
-						}
-						// Idempotent fallback: ensure playback stops even if
-						// the session had no in-flight marker.
-						c.stopActive(session.BargeInVAD)
+				} else {
+					// SendAudio already copied this frame. Retain exactly
+					// the onset frames required for VAD confirmation.
+					if len(preRoll) == 0 {
+						speechOnset = at
 					}
-				case "speech_end":
-					// Continuation-aware endpointing: a natural pause after a comma or
-					// conjunction is not the end of the caller's turn. Hold the turn
-					// open once and wait a full silence window for the continuation.
-					if !turnExtended && c.holdForContinuation() {
-						turnExtended = true
-						c.vad.Reopen()
-						trans = nil
-						break
-					}
-					c.emit(session.SessionEvent{Type: session.EventVAD, VAD: &session.VADEvent{State: session.VADSpeechEnd, SpeechStartAt: speechOnset, LastVoiceAt: trans.LastVoiceAt}, EmittedAt: trans.At})
+					preRoll = append(preRoll, frame)
 				}
+				continue
 			}
-			if inTurn && c.vad.Speaking() && !fedCurrent {
-				c.recMu.Lock()
-				rec := c.rec
-				c.recMu.Unlock()
-				if rec != nil {
-					_ = rec.Accept(frame)
-					if p := strings.TrimSpace(rec.Partial()); p != "" && p != lastPartial {
-						lastPartial = p
-						c.emit(session.SessionEvent{Type: session.EventTranscriptDelta, TranscriptDelta: &session.TranscriptDelta{Text: p}})
-					}
+			if trans != nil && trans.Kind == "speech_start" {
+				if len(preRoll) == 0 {
+					speechOnset = at
+				}
+				turnExtended = false
+				lastPartial = ""
+				c.emit(session.SessionEvent{Type: session.EventVAD, VAD: &session.VADEvent{State: session.VADSpeechStart, SpeechStartAt: speechOnset, LastVoiceAt: at}, EmittedAt: at})
+				// Do not wait for a new recognizer handshake to stop speaking.
+				if b, ok := c.sink.(BargeInSink); ok {
+					b.RequestBargeIn(session.BargeInVAD)
+				}
+				c.stopActive("") // also cancel a response awaiting its first frame
+				var err error
+				rec, err = c.chain.cfg.Recognizer.Start(c.ctx, c.request)
+				if err != nil {
+					preRoll = nil
+					c.providerError(c.ctx, "recognizer", err)
+					continue
 				}
 			}
 			if trans != nil && trans.Kind == "speech_end" {
-				inTurn = false
-				preRoll = nil
-				c.recMu.Lock()
-				rec := c.rec
-				c.rec = nil
-				c.recMu.Unlock()
-				if rec != nil {
-					text, err := rec.Finish()
-					_ = rec.Close()
-					if err != nil && !errors.Is(err, context.Canceled) {
-						c.emit(session.SessionEvent{Type: session.EventProviderError, ProviderError: &session.ProviderError{Message: err.Error()}})
-						continue
+				// Hold one natural pause after a conjunction or comma.
+				if !turnExtended && rec != nil && transcriptLooksUnfinished(rec.Partial()) {
+					turnExtended = true
+					c.vad.Reopen()
+				} else {
+					c.emit(session.SessionEvent{Type: session.EventVAD, VAD: &session.VADEvent{State: session.VADSpeechEnd, SpeechStartAt: speechOnset, LastVoiceAt: trans.LastVoiceAt}, EmittedAt: at})
+					if rec != nil {
+						text, err := rec.Finish()
+						_ = rec.Close()
+						rec = nil
+						if err != nil {
+							c.providerError(c.ctx, "recognizer", err)
+						} else if text = strings.TrimSpace(text); text != "" {
+							c.emit(session.SessionEvent{Type: session.EventTranscriptFinal, TranscriptFinal: &session.TranscriptFinal{
+								Text: text, DurationSeconds: at.Sub(speechOnset).Seconds(),
+							}})
+							c.startResponse(text, "")
+						}
 					}
-					text = strings.TrimSpace(text)
-					if text != "" {
-						c.emit(session.SessionEvent{Type: session.EventTranscriptFinal, TranscriptFinal: &session.TranscriptFinal{
-							Text: text, DurationSeconds: trans.At.Sub(c.vad.speechStartAt).Seconds(),
-						}})
-						go c.respond(text, "")
-					}
+					continue
 				}
+			}
+			if rec == nil {
+				continue
+			}
+			var acceptErr error
+			for _, onset := range preRoll {
+				if acceptErr = rec.Accept(onset); acceptErr != nil {
+					break
+				}
+			}
+			preRoll = nil
+			if acceptErr == nil {
+				acceptErr = rec.Accept(frame)
+			}
+			if acceptErr != nil {
+				// A partial input must not become a successful, truncated turn.
+				_ = rec.Close()
+				rec = nil
+				c.providerError(c.ctx, "recognizer", acceptErr)
+				continue
+			}
+			if p := strings.TrimSpace(rec.Partial()); p != "" && p != lastPartial {
+				lastPartial = p
+				c.emit(session.SessionEvent{Type: session.EventTranscriptDelta, TranscriptDelta: &session.TranscriptDelta{Text: p}})
 			}
 		}
 	}
 }
 
-// holdForContinuation reports whether the recognizer's current partial looks
-// mid-utterance (trailing comma/conjunction) so one silence transition should
-// be deferred rather than cutting the caller off mid-sentence.
-func (c *localConn) holdForContinuation() bool {
-	c.recMu.Lock()
-	rec := c.rec
-	c.recMu.Unlock()
-	if rec == nil {
-		return false
+func (c *localConn) providerError(ctx context.Context, source string, err error) {
+	if ctx.Err() == nil {
+		c.emit(session.SessionEvent{Type: session.EventProviderError, ProviderError: &session.ProviderError{Message: source + ": " + err.Error()}})
 	}
-	return transcriptLooksUnfinished(rec.Partial())
 }
 
 func transcriptLooksUnfinished(text string) bool {
@@ -436,28 +421,27 @@ func transcriptLooksUnfinished(text string) bool {
 	return false
 }
 
-func (c *localConn) hasActive() bool {
+func (c *localConn) stopPending() {
 	c.respMu.Lock()
 	defer c.respMu.Unlock()
-	return c.active != nil
+	if c.active != nil && c.active.lastFrameAt.IsZero() {
+		c.active.cancel()
+		c.active = nil
+	}
 }
 
-func (c *localConn) stopActive(reason session.BargeInReason) {
+func (c *localConn) stopActive(responseID string) {
 	c.respMu.Lock()
 	active := c.active
+	if active == nil || (responseID != "" && active.id != responseID) {
+		c.respMu.Unlock()
+		return
+	}
 	c.active = nil
 	c.respMu.Unlock()
-	if active != nil {
-		active.stop()
-		c.lastFrameMu.Lock()
-		last := c.lastFrameAt
-		c.lastFrameMu.Unlock()
-		if last.IsZero() {
-			last = c.clock().UTC()
-		}
-		if tl, ok := c.sink.(TimelineSink); ok {
-			tl.RecordPlaybackStop(last)
-		}
+	active.cancel()
+	if tl, ok := c.sink.(TimelineSink); ok && !active.lastFrameAt.IsZero() {
+		tl.RecordPlaybackStop(active.lastFrameAt)
 	}
 }
 
@@ -471,161 +455,114 @@ func (c *localConn) emit(evt session.SessionEvent) {
 	c.sink.Emit(Event{Value: evt})
 }
 
-func (c *localConn) respond(transcript string, fixedText string) {
-	if c.ctx.Err() != nil || c.closed.Load() {
+func (c *localConn) startResponse(transcript, fixedText string) {
+	c.respMu.Lock()
+	defer c.respMu.Unlock()
+	if c.closed.Load() || c.ctx.Err() != nil {
 		return
 	}
-	text := fixedText
+	if c.active != nil {
+		c.active.cancel()
+	}
+	ctx, cancel := context.WithCancel(c.ctx)
+	active := &localActiveResponse{id: uuid.NewString(), cancel: cancel}
+	c.active = active
+	c.wg.Add(1)
+	go c.respond(ctx, active, transcript, fixedText)
+}
+
+func (c *localConn) respond(ctx context.Context, active *localActiveResponse, transcript, text string) {
+	defer c.wg.Done()
+	defer active.cancel()
+	started := false
+	status := "failed"
+	defer func() {
+		c.respMu.Lock()
+		if c.active == active {
+			c.active = nil
+		}
+		c.respMu.Unlock()
+		if !started {
+			return
+		}
+		if ctx.Err() != nil {
+			status = "interrupted"
+		}
+		if status == "complete" || status == "interrupted" {
+			c.historyMu.Lock()
+			c.history = append(c.history, Turn{User: transcript, Assistant: text, At: c.clock().UTC()})
+			c.historyMu.Unlock()
+		}
+		c.emit(session.SessionEvent{Type: session.EventAudioResponseFinished, AudioResponseFinished: &session.AudioResponse{ResponseID: active.id, Status: status}})
+	}()
 	if text == "" {
-		c.historyMu.Lock()
-		hist := append([]Turn(nil), c.history...)
-		c.historyMu.Unlock()
 		var err error
-		text, err = c.responder.Respond(c.ctx, c.request, transcript, hist)
+		text, err = c.responder.Respond(ctx, c.request, transcript, c.History())
 		if err != nil {
-			if !errors.Is(err, context.Canceled) {
-				c.emit(session.SessionEvent{Type: session.EventProviderError, ProviderError: &session.ProviderError{Message: "responder: " + err.Error()}})
-			}
+			c.providerError(ctx, "responder", err)
 			return
 		}
 	}
 	text = strings.TrimSpace(text)
-	if text == "" || c.ctx.Err() != nil || c.closed.Load() {
+	if text == "" || ctx.Err() != nil {
 		return
 	}
-	// A new response supersedes any prior generation still playing.
-	if c.hasActive() {
-		c.stopActive(session.BargeInExplicit)
-	}
-	stream, err := c.chain.cfg.Synthesizer.Start(c.ctx, c.request, text)
+	stream, err := c.chain.cfg.Synthesizer.Start(ctx, c.request, text)
 	if err != nil {
-		c.emit(session.SessionEvent{Type: session.EventProviderError, ProviderError: &session.ProviderError{Message: "synthesizer: " + err.Error()}})
+		c.providerError(ctx, "synthesizer", err)
 		return
 	}
-	c.respMu.Lock()
-	c.respSeq++
-	active := &localActiveResponse{id: uuid.NewString(), gen: uint64(c.respSeq), cancel: make(chan struct{}), stream: stream}
-	c.active = active
-	c.respMu.Unlock()
-
-	c.emit(session.SessionEvent{Type: session.EventAssistantDelta, AssistantDelta: &session.AssistantDelta{Text: text}})
-	c.lastFrameMu.Lock()
-	c.lastFrameAt = time.Time{}
-	c.lastFrameMu.Unlock()
-
-	// Wait for the first synthesized frame before announcing response start:
-	// response latency must include the synthesizer's first-frame delay.
-	first, ok, err := stream.Next(c.ctx)
-	if err != nil || !ok {
-		c.finishResponse(active, text, transcript, "failed")
-		return
-	}
-	select {
-	case <-active.cancel:
-		c.finishResponse(active, text, transcript, "interrupted")
-		return
-	case <-c.ctx.Done():
-		c.finishResponse(active, text, transcript, "closed")
-		return
-	default:
-	}
-	c.emit(session.SessionEvent{Type: session.EventAudioResponseStarted, AudioResponseStarted: &session.AudioResponse{ResponseID: active.id}})
-	c.emit(session.SessionEvent{Type: session.EventAssistantFinal, AssistantFinal: &session.AssistantFinal{Text: text, HadAudio: true}})
-
-	pacing := time.Duration(c.chain.cfg.PlaybackFramePacingMs) * time.Millisecond
+	defer stream.Close()
 	outputRate := int32(localSampleRate)
 	if reporter, ok := stream.(interface{ SampleRate() int32 }); ok {
 		if reported := reporter.SampleRate(); reported > 0 {
 			outputRate = reported
 		}
 	}
-	seq := uint64(0)
-	frame := first
-	status := "complete"
-	emitFrame := func(b []byte) bool {
-		c.respMu.Lock()
-		defer c.respMu.Unlock()
-		if c.active != active {
-			return false
-		}
-		at := c.clock().UTC()
-		c.lastFrameMu.Lock()
-		c.lastFrameAt = at
-		c.lastFrameMu.Unlock()
-		c.emit(session.SessionEvent{
-			Type:        session.EventAudioOutput,
-			AudioOutput: &session.AudioFrame{Bytes: append([]byte(nil), b...), Format: "pcm16", SampleRate: outputRate, Sequence: seq, IsFinal: false, ResponseID: active.id},
-		})
-		seq++
-		return true
-	}
+	pacing := time.Duration(c.chain.cfg.PlaybackFramePacingMs) * time.Millisecond
 	timer := time.NewTimer(pacing)
 	defer timer.Stop()
-	for {
-		// Check cancellation immediately before emitting each frame.
-		select {
-		case <-active.cancel:
-			status = "interrupted"
-			goto done
-		case <-c.ctx.Done():
-			status = "closed"
-			goto done
-		default:
+	for seq := uint64(0); ; seq++ {
+		frame, more, err := stream.Next(ctx)
+		if ctx.Err() != nil {
+			return
 		}
-		if !emitFrame(frame) {
-			status = "interrupted"
-			goto done
-		}
-		// Wait the frame duration while watching for barge-in so playback
-		// stops promptly rather than after the next frame boundary.
-		if !timer.Stop() {
-			select {
-			case <-timer.C:
-			default:
-			}
-		}
-		timer.Reset(pacing)
-		select {
-		case <-active.cancel:
-			status = "interrupted"
-			goto done
-		case <-c.ctx.Done():
-			status = "closed"
-			goto done
-		case <-timer.C:
-		}
-		next, more, err2 := stream.Next(c.ctx)
-		if err2 != nil {
-			status = "failed"
-			goto done
+		if err != nil {
+			c.providerError(ctx, "synthesizer", err)
+			return
 		}
 		if !more {
-			break
+			if started {
+				status = "complete"
+			} else {
+				c.providerError(ctx, "synthesizer", errors.New("no audio returned"))
+			}
+			return
 		}
-		frame = next
-	}
-done:
-	c.finishResponse(active, text, transcript, status)
-}
-
-func (c *localConn) finishResponse(active *localActiveResponse, text, transcript, status string) {
-	// Only the still-active generation may emit its terminal event; an older
-	// superseded generation must not clobber the current one.
-	c.respMu.Lock()
-	if c.active == active {
-		c.active = nil
-	}
-	c.respMu.Unlock()
-	if active.stream != nil {
-		_ = active.stream.Close()
-	}
-	c.emit(session.SessionEvent{Type: session.EventAudioResponseFinished, AudioResponseFinished: &session.AudioResponse{ResponseID: active.id, Status: status}})
-	if status == "complete" || status == "interrupted" {
-		c.historyMu.Lock()
-		if transcript != "" || text != "" {
-			c.history = append(c.history, Turn{User: transcript, Assistant: text, At: c.clock().UTC()})
+		// Response latency includes synthesis through the first playable frame.
+		if !started {
+			started = true
+			c.emit(session.SessionEvent{Type: session.EventAssistantDelta, AssistantDelta: &session.AssistantDelta{Text: text}})
+			c.emit(session.SessionEvent{Type: session.EventAudioResponseStarted, AudioResponseStarted: &session.AudioResponse{ResponseID: active.id}})
+			c.emit(session.SessionEvent{Type: session.EventAssistantFinal, AssistantFinal: &session.AssistantFinal{Text: text, HadAudio: true}})
 		}
-		c.historyMu.Unlock()
+		c.respMu.Lock()
+		if c.active != active {
+			c.respMu.Unlock()
+			return
+		}
+		active.lastFrameAt = c.clock().UTC()
+		c.emit(session.SessionEvent{
+			Type:        session.EventAudioOutput,
+			AudioOutput: &session.AudioFrame{Bytes: append([]byte(nil), frame...), Format: "pcm16", SampleRate: outputRate, Sequence: seq, ResponseID: active.id},
+		})
+		c.respMu.Unlock()
+		timer.Reset(pacing)
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+		}
 	}
 }
 

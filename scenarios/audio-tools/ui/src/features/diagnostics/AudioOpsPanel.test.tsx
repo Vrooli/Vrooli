@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 
+import { cleanupTestProviders } from "@vrooli/api-base/testing";
 import { renderWithProviders } from "../../test-utils";
 import { strings } from "../../consts/strings";
 import { audioOps } from "./audioOps.generated";
@@ -41,9 +42,13 @@ function uploadFile() {
   return new File(["x"], "in.wav", { type: "audio/wav" });
 }
 
+class DownloadURL extends URL {
+  static createObjectURL = vi.fn((_blob: Blob) => "blob:fake");
+  static revokeObjectURL = vi.fn();
+}
+
 beforeEach(() => {
-  Object.defineProperty(URL, "createObjectURL", { value: vi.fn(() => "blob:fake"), writable: true });
-  Object.defineProperty(URL, "revokeObjectURL", { value: vi.fn(), writable: true });
+  vi.stubGlobal("URL", DownloadURL);
   rpc.trim.mockResolvedValue({ audio: new Uint8Array([1]), contentType: "audio/wav" });
   rpc.fade.mockResolvedValue({ audio: new Uint8Array([2]), contentType: "audio/wav" });
   rpc.merge.mockResolvedValue({ audio: new Uint8Array([3]), contentType: "audio/wav" });
@@ -67,7 +72,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  cleanup();
+  cleanupTestProviders();
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
@@ -79,8 +85,10 @@ describe("AudioOpsPanel", () => {
   });
 
   it("aborts an in-flight transform when another operation is selected", async () => {
-    let resolveTrim!: (response: { audio: Uint8Array; contentType: string }) => void;
-    rpc.trim.mockImplementationOnce(() => new Promise((resolve) => { resolveTrim = resolve; }));
+    const response = { audio: new Uint8Array([1]), contentType: "audio/wav" };
+    let resolveTrim!: (value: typeof response) => void;
+    const trim = new Promise<typeof response>((resolve) => { resolveTrim = resolve; });
+    rpc.trim.mockReturnValueOnce(trim);
     const user = userEvent.setup();
     renderWithProviders(<AudioOpsPanel initialOperationId="trim" />);
     await user.upload(screen.getByLabelText(strings.diagnostics.audioOps.fields.audio), uploadFile());
@@ -90,8 +98,11 @@ describe("AudioOpsPanel", () => {
     expect(signal?.aborted).toBe(false);
     await user.selectOptions(screen.getByRole("combobox", { name: strings.diagnostics.audioOps.operationLabel }), "fade");
     expect(signal?.aborted).toBe(true);
-    await act(async () => resolveTrim({ audio: new Uint8Array([1]), contentType: "audio/wav" }));
-    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    await act(async () => {
+      resolveTrim(response);
+      await trim;
+    });
+    expect(DownloadURL.createObjectURL).not.toHaveBeenCalled();
   });
 
   it("owns one URL for the exact returned view and releases it on page departure", async () => {
@@ -103,27 +114,32 @@ describe("AudioOpsPanel", () => {
     await user.click(screen.getByRole("button", { name: strings.diagnostics.audioOps.runAction }));
     const download = await screen.findByRole("link", { name: /trim\.wav/i });
     expect(download).toHaveAttribute("download", "trim.wav");
-    expect(URL.createObjectURL).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ size: 1, type: "audio/wav" }));
-    const [blob] = vi.mocked(URL.createObjectURL).mock.calls[0]!;
+    expect(DownloadURL.createObjectURL).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ size: 1, type: "audio/wav" }));
+    const blob = DownloadURL.createObjectURL.mock.calls[0]?.[0];
+    if (!(blob instanceof Blob)) throw new Error("Expected a downloadable audio blob");
     const received = await new Promise<ArrayBuffer>((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as ArrayBuffer);
-      reader.onerror = () => reject(reader.error);
-      reader.readAsArrayBuffer(blob as Blob);
+      reader.onload = () => {
+        if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+        else reject(new Error("Expected an audio buffer"));
+      };
+      reader.onerror = () => reject(reader.error ?? new Error("Cannot read audio"));
+      reader.readAsArrayBuffer(blob);
     });
     expect(new Uint8Array(received)).toEqual(new Uint8Array([99]));
 
-    act(() => window.dispatchEvent(new Event("pagehide")));
+    act(() => { window.dispatchEvent(new Event("pagehide")); });
     expect(download).not.toBeInTheDocument();
-    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith("blob:fake");
+    expect(DownloadURL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith("blob:fake");
     view.unmount();
-    expect(URL.revokeObjectURL).toHaveBeenCalledOnce();
+    expect(DownloadURL.revokeObjectURL).toHaveBeenCalledOnce();
   });
 
   it("rolls back earlier URLs if preparing a later download fails", async () => {
-    vi.mocked(URL.createObjectURL)
+    const failure = new Error("Blob URL limit reached");
+    DownloadURL.createObjectURL
       .mockReturnValueOnce("blob:first")
-      .mockImplementationOnce(() => { throw new Error("Blob URL limit reached"); });
+      .mockImplementationOnce(() => { throw failure; });
     const user = userEvent.setup();
     renderWithProviders(<AudioOpsPanel initialOperationId="split" />);
     await user.upload(screen.getByLabelText(strings.diagnostics.audioOps.fields.audio), uploadFile());
@@ -132,8 +148,8 @@ describe("AudioOpsPanel", () => {
     const run = screen.getByRole("button", { name: strings.diagnostics.audioOps.runAction });
     await user.click(run);
 
-    expect(await screen.findByText("Blob URL limit reached")).toBeInTheDocument();
-    expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith("blob:first");
+    expect(await screen.findByText(failure.message)).toBeInTheDocument();
+    expect(DownloadURL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith("blob:first");
     expect(screen.queryByRole("link", { name: /chunk-/ })).not.toBeInTheDocument();
     await user.click(run);
     expect(await screen.findAllByRole("link", { name: /chunk-/ })).toHaveLength(2);

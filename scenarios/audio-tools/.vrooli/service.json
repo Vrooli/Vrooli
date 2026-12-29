@@ -171,7 +171,10 @@
   "build_identity": {
     "exclude_paths": [
       "api/audio-tools",
-      "api/audio-tools-api"
+      "api/audio-tools-api",
+      "api/internal/voiceclone/engines/__pycache__",
+      "scripts",
+      "test/__pycache__"
     ]
   },
   "components": {
@@ -273,7 +276,7 @@
         "startup_policy": "ignore"
       },
       "speaker-verification": {
-        "degraded_behavior": "STT remains available; speaker identity checks and target-speaker extraction report unavailable until the resource is healthy.",
+        "degraded_behavior": "Recordings with enrolled profiles can start the local verifier on demand. While unavailable, strict filtering rejects unverified speech and explicit fallback permits unverified review.",
         "description": "Optional enrolled-speaker verification and source separation for STT ingress",
         "enabled": true,
         "required": false,

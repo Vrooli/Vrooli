@@ -3,11 +3,11 @@ package validation
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,6 +21,9 @@ import (
 
 const (
 	acceptanceTargetRevision = "portable-voice-v2"
+	acceptanceMethod         = "audio-tools-acceptance-v2"
+	acceptanceCohort         = "voice-pilot-en-v1"
+	acceptancePolicy         = "policy-v1"
 	compositeEvidenceMaxAge  = 24 * time.Hour
 )
 
@@ -32,174 +35,248 @@ var compositeRequiredRows = []string{
 	"advanced-voice-workflows", "standalone-offer-upgrade", "offline-install-lifecycle",
 }
 
-type compositeSource struct {
-	ArtifactRef string
-	ObservedAt  time.Time
-	Lane        string
-	Claim       map[string]any
+type providerCell struct {
+	Engine   string `json:"engine_id"`
+	Model    string `json:"model_id"`
+	Strategy string `json:"strategy"`
+	Device   string `json:"device_profile"`
 }
 
-// runAcceptanceJoin is the owner-side final acceptance producer. The board is
-// intentionally a read-only resolver; this command is the only path allowed
-// to combine independently owned receipts. It preserves each claim's source
-// artifact and execution lane so a composite receipt cannot be mistaken for a
-// native run or for live/paid evidence.
+type sourceAttempt struct {
+	ArtifactRef string       `json:"artifact_ref"`
+	ObservedAt  time.Time    `json:"observed_at"`
+	Lane        string       `json:"execution_lane"`
+	Cell        providerCell `json:"provider_cell"`
+	Result      string       `json:"result"`
+}
+
+// Keep the original observations even when a later attempt succeeded. The
+// report has no raw machine payload, transcript or recording.
+type acceptanceReport struct {
+	Build    string                     `json:"build"`
+	Rows     map[string][]sourceAttempt `json:"observations"`
+	Missing  []string                   `json:"missing_rows"`
+	Excluded map[string]int             `json:"excluded"`
+	Mixed    bool                       `json:"mixed_provider_cells"`
+	cell     providerCell
+}
+
+func (r acceptanceReport) complete() bool {
+	return len(r.Rows) == len(compositeRequiredRows) && len(r.Missing) == 0 && !r.Mixed
+}
+
 func (h *handlers) runAcceptanceJoin(ctx cliapp.RunContext) error {
 	if h.core == nil {
 		return errors.New("validation run-acceptance-join requires the scenario CLI core")
 	}
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(h.core)
 	client := experimentconnect.NewExperimentServiceClient(httpClient, baseURL)
-	if err := requireLabQualificationEvidenceAPI(context.Background(), client, "validation run-acceptance-join"); err != nil {
-		return err
-	}
-	resp, err := client.ListQualificationEvidence(context.Background(), connect.NewRequest(&experimentv1.ListQualificationEvidenceRequest{}))
-	if err != nil {
-		return cliapp.WrapAPIError("list owner acceptance evidence", err, nil)
-	}
-	now := h.Now().UTC()
-	sources, missing := selectCompositeSources(resp.Msg.GetEvidence(), now)
-	machine, build, digest, err := acceptanceJoinMachineJSON(sources, missing)
-	if err != nil {
-		return fmt.Errorf("encode acceptance join: %w", err)
-	}
-	artifact := "audio-tools:acceptance-join:" + now.Format("20060102T150405.000000000Z") + ":" + hex.EncodeToString(digest[:8])
-	complete := acceptanceJoinPassed(missing)
-	_, err = client.RecordQualificationEvidence(context.Background(), connect.NewRequest(&experimentv1.RecordQualificationEvidenceRequest{Evidence: &experimentv1.QualificationEvidence{
-		EngineId: "acceptance-join", ModelId: acceptanceTargetRevision, Strategy: "composite", PolicyProfile: "policy-v1",
-		Kind:   experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE,
-		Passed: complete, ArtifactRef: artifact,
-		Notes:       "owner-validated composite acceptance join; per-row source artifacts and simulated/native lanes retained in machine_json",
-		MachineJson: string(machine), ObservedAt: timestamppb.New(now),
-	}}))
-	if err != nil {
-		return cliapp.WrapAPIError("record acceptance join", err, nil)
-	}
-	if ctx.JSON() {
-		if err := json.NewEncoder(ctx.Stdout()).Encode(map[string]any{"passed": complete, "acceptance_complete": complete, "missing_rows": missing, "artifact_ref": artifact, "source_count": len(sources), "build": build}); err != nil {
+	var data *experimentv1.ListQualificationEvidenceResponse
+	path := ctx.Flag("receipt-path")
+	if path != "" {
+		var err error
+		data, err = readReceiptArchive(path)
+		if err != nil {
 			return err
 		}
 	} else {
-		fmt.Fprintf(ctx.Stdout(), "acceptance evidence joined: %s (%d fresh owner sources; %d required rows unavailable)\n", artifact, len(sources), len(missing))
+		// The list itself is the preflight. Never promote a client-supplied
+		// archive into the lab or the serving evidence store.
+		resp, err := client.ListQualificationEvidence(context.Background(), connect.NewRequest(&experimentv1.ListQualificationEvidenceRequest{}))
+		if err != nil {
+			return fmt.Errorf("%w (use --receipt-path to inspect a local archive)", qualificationEvidenceError(err, "validation run-acceptance-join"))
+		}
+		data = resp.Msg
+	}
+	build, err := audioToolsBuildIdentity(httpClient, baseURL)
+	if err != nil {
+		return err
+	}
+	now := h.Now().UTC()
+	report := assessReceipts(data.GetEvidence(), build, now)
+	complete := path == "" && report.complete()
+	artifact := ""
+	if path == "" {
+		machine, err := report.machineJSON()
+		if err != nil {
+			return err
+		}
+		digest := sha256.Sum256(machine)
+		artifact = fmt.Sprintf("audio-tools:acceptance-join:%s:%x", now.Format("20060102T150405.000000000Z"), digest[:8])
+		_, err = client.RecordQualificationEvidence(context.Background(), connect.NewRequest(&experimentv1.RecordQualificationEvidenceRequest{Evidence: &experimentv1.QualificationEvidence{
+			EngineId: "acceptance-join", ModelId: acceptanceTargetRevision, Strategy: "composite", PolicyProfile: acceptancePolicy,
+			Kind: experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE, Passed: complete,
+			ArtifactRef: artifact, MachineJson: string(machine), ObservedAt: timestamppb.New(now),
+		}}))
+		if err != nil {
+			return cliapp.WrapAPIError("record acceptance join", err, nil)
+		}
+	}
+	if ctx.JSON() {
+		if err := json.NewEncoder(ctx.Stdout()).Encode(map[string]any{
+			"passed": complete, "acceptance_complete": complete, "inspection_only": path != "", "artifact_ref": artifact,
+			"source_count": len(data.GetEvidence()), "build": build, "missing_rows": report.Missing,
+			"observations": report.Rows, "excluded": report.Excluded, "mixed_provider_cells": report.Mixed,
+		}); err != nil {
+			return err
+		}
+	} else {
+		if path != "" {
+			fmt.Fprintln(ctx.Stdout(), "Local inspection only. This archive cannot qualify product outcomes.")
+		}
+		fmt.Fprintf(ctx.Stdout(), "Assessed %d records for %s. %d of %d required rows unproven.\n", len(data.GetEvidence()), build, len(report.Missing), len(compositeRequiredRows))
+	}
+	if path != "" {
+		return nil
 	}
 	if !complete {
-		return fmt.Errorf("acceptance join incomplete: %d of %d required evidence rows are unavailable", len(missing), len(compositeRequiredRows))
+		return fmt.Errorf("acceptance join incomplete: %d of %d required rows unproven", len(report.Missing), len(compositeRequiredRows))
 	}
 	return nil
 }
 
-func acceptanceJoinPassed(missingRows []string) bool { return len(missingRows) == 0 }
-
-func acceptanceJoinMachineJSON(sources map[string]compositeSource, missing []string) ([]byte, string, [32]byte, error) {
-	refs := make([]string, 0, len(sources))
-	lanes := make(map[string]string, len(sources))
-	claims := make(map[string]any, len(sources))
-	for row, source := range sources {
-		refs = append(refs, source.ArtifactRef)
-		lanes[row] = source.Lane
-		claims[row] = source.Claim
+func (r acceptanceReport) machineJSON() ([]byte, error) {
+	device := r.cell.Device
+	if r.Mixed {
+		device = "mixed"
+	} else if device == "" {
+		device = "unobserved"
 	}
-	sort.Strings(refs)
-	seed := strings.Join(refs, "\n")
-	digest := sha256.Sum256([]byte(seed))
-	build := "acceptance-join:" + hex.EncodeToString(digest[:12])
-	machine, err := json.Marshal(map[string]any{
-		"target_revision":     acceptanceTargetRevision,
-		"method":              "audio-tools-acceptance-v2",
-		"cohort":              "voice-pilot-en-v1",
-		"build":               build,
-		"device_profile":      "D1+SIMULATED",
-		"policy_revision":     "policy-v1",
-		"corpus_revision":     "voice-pilot-en-v1",
-		"execution_lane":      "composite",
-		"simulated_as_native": false,
-		"provider_cell": map[string]string{
-			"engine_id":      "acceptance-join",
-			"model_id":       acceptanceTargetRevision,
-			"strategy":       "composite",
-			"device_profile": "D1+SIMULATED",
-		},
-		"acceptance": claims,
-		"details": map[string]any{
-			"source_artifacts":      refs,
-			"claim_execution_lanes": lanes,
-			"source_count":          len(sources),
-			"missing_rows":          missing,
-			"acceptance_complete":   len(missing) == 0,
-			"max_source_age":        compositeEvidenceMaxAge.String(),
-		},
+	claims := map[string]any{}
+	for row, attempts := range r.Rows {
+		if !slices.Contains(r.Missing, row) {
+			claims[row] = map[string]any{"target_id": row, "in_band": true, "negative_controls_passed": true, "sources": attempts}
+		}
+	}
+	return json.Marshal(map[string]any{
+		"target_revision": acceptanceTargetRevision, "method": acceptanceMethod, "cohort": acceptanceCohort, "build": r.Build,
+		"policy_revision": acceptancePolicy, "corpus_revision": acceptanceCohort, "execution_lane": "composite", "simulated_as_native": false,
+		"device_profile": device, "provider_cell": providerCell{"acceptance-join", acceptanceTargetRevision, "composite", device},
+		"acceptance": claims, "acceptance_complete": r.complete(), "details": r,
 	})
-	return machine, build, digest, err
 }
 
-func selectCompositeSources(items []*experimentv1.QualificationEvidence, now time.Time) (map[string]compositeSource, []string) {
-	selected := make(map[string]compositeSource)
+func assessReceipts(items []*experimentv1.QualificationEvidence, build string, now time.Time) acceptanceReport {
+	r := acceptanceReport{Build: build, Rows: make(map[string][]sourceAttempt), Missing: []string{}, Excluded: map[string]int{}}
+
 	for _, item := range items {
-		if item == nil || !item.GetPassed() || strings.TrimSpace(item.GetArtifactRef()) == "" || item.GetEngineId() == "acceptance-join" {
+		if item == nil || item.EngineId == "acceptance-join" || item.Strategy == "composite" {
+			r.Excluded["composite_or_missing"]++
 			continue
 		}
-		observed := item.GetObservedAt()
-		if observed == nil {
+		if item.Kind == experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_MODEL_MEMORY {
+			r.Excluded["model_memory_only"]++
 			continue
 		}
-		at := observed.AsTime()
-		if at.After(now) || now.Sub(at) > compositeEvidenceMaxAge {
+		var env map[string]any
+		if json.Unmarshal([]byte(item.MachineJson), &env) != nil || env["target_revision"] != acceptanceTargetRevision ||
+			env["method"] != acceptanceMethod || env["cohort"] != acceptanceCohort || env["policy_revision"] != acceptancePolicy || env["corpus_revision"] != acceptanceCohort {
+			r.Excluded["unrelated_or_invalid"]++
 			continue
 		}
-		var envelope map[string]any
-		if json.Unmarshal([]byte(item.GetMachineJson()), &envelope) != nil ||
-			envelope["target_revision"] != acceptanceTargetRevision ||
-			envelope["method"] != "audio-tools-acceptance-v2" ||
-			envelope["cohort"] != "voice-pilot-en-v1" ||
-			envelope["policy_revision"] != "policy-v1" ||
-			envelope["corpus_revision"] != "voice-pilot-en-v1" {
+		if !concreteMatrixIdentity(build) || env["build"] != build {
+			r.Excluded["different_build"]++
 			continue
 		}
-		acceptance, _ := envelope["acceptance"].(map[string]any)
-		lane, _ := envelope["execution_lane"].(string)
-		if lane == "" {
-			if details, ok := envelope["details"].(map[string]any); ok {
-				lane, _ = details["execution_lane"].(string)
-			}
+		if !item.ObservedAt.IsValid() || item.ObservedAt.AsTime().After(now) || now.Sub(item.ObservedAt.AsTime()) > compositeEvidenceMaxAge {
+			r.Excluded["outside_time_window"]++
+			continue
 		}
-		// The join's observation time is when it was assembled. Using it as a
-		// source would renew expired evidence and discard its original lane.
+		lane, _ := env["execution_lane"].(string)
 		if lane == "composite" {
+			r.Excluded["composite_or_missing"]++
 			continue
 		}
-		if lane == "" {
-			lane = "owner-unspecified"
+		device, _ := env["device_profile"].(string)
+		scope := providerCell{safeIdentifier(item.EngineId), safeIdentifier(item.ModelId), safeIdentifier(item.Strategy), safeIdentifier(device)}
+		fields, _ := env["provider_cell"].(map[string]any)
+		ref := safeIdentifier(item.ArtifactRef)
+		if lane != "native" && lane != "simulated" {
+			lane = "invalid"
 		}
+
+		valid := ref != "" && scope.Engine != "" && scope.Model != "" && scope.Strategy != "" && scope.Device != "" &&
+			fields["engine_id"] == scope.Engine && fields["model_id"] == scope.Model && fields["strategy"] == scope.Strategy &&
+			fields["device_profile"] == scope.Device && item.PolicyProfile == acceptancePolicy
+		if observed, exists := env["observed_at"]; exists {
+			stamp, _ := observed.(string)
+			parsed, err := time.Parse(time.RFC3339Nano, stamp)
+			valid = valid && err == nil && parsed.Equal(item.ObservedAt.AsTime())
+		}
+		claims, _ := env["acceptance"].(map[string]any)
 		for _, row := range compositeRequiredRows {
-			claim, ok := acceptance[row].(map[string]any)
-			if !ok || claim["in_band"] != true || claim["negative_controls_passed"] != true {
+			raw, found := claims[row]
+			if !found {
 				continue
 			}
-			if lane == "simulated" && (claim["target_id"] != row || claim["target_revision"] != acceptanceTargetRevision || claim["method"] != "audio-tools-acceptance-v2" || claim["receipt_reference"] != item.GetArtifactRef() || claim["execution_lane"] != "simulated" || claim["simulated_as_native"] != false) {
-				continue
+			claim, _ := raw.(map[string]any)
+			result := "invalid"
+			if valid {
+				result = assessClaim(item, env, row, claim)
 			}
-			if lane == "simulated" && !simulatedClaimChecksMatch(row, claim["checks"]) {
-				continue
+			if valid && lane == "native" {
+				if r.cell == (providerCell{}) {
+					r.cell = scope
+				}
+				r.Mixed = r.Mixed || r.cell != scope
 			}
-			if row == "host-portability" && !hostPortabilityMatrixComplete(envelope) {
-				continue
-			}
-			if row == "corpus-quality" && !corpusQualityReportMatches(item, envelope) {
-				continue
-			}
-			current, exists := selected[row]
-			if !exists || at.After(current.ObservedAt) {
-				selected[row] = compositeSource{ArtifactRef: item.GetArtifactRef(), ObservedAt: at, Lane: lane, Claim: claim}
-			}
+			attempt := sourceAttempt{ref, item.ObservedAt.AsTime(), lane, scope, result}
+			r.Rows[row] = append(r.Rows[row], attempt)
 		}
 	}
-	missing := make([]string, 0)
 	for _, row := range compositeRequiredRows {
-		if _, ok := selected[row]; !ok {
-			missing = append(missing, row)
+		attempts := r.Rows[row]
+		if len(attempts) == 0 || r.Mixed || slices.ContainsFunc(attempts, func(s sourceAttempt) bool { return s.Result != "passed" }) {
+			r.Missing = append(r.Missing, row)
 		}
 	}
-	return selected, missing
+	return r
+}
+
+// Only expose bounded metadata tokens in reports, even for malformed imports.
+var receiptIdentifier = regexp.MustCompile(`^[a-zA-Z0-9_.:+/@-]{1,384}$`)
+
+func safeIdentifier(value string) string {
+	if !concreteMatrixIdentity(value) || !receiptIdentifier.MatchString(value) {
+		return ""
+	}
+	return value
+}
+
+func assessClaim(item *experimentv1.QualificationEvidence, env map[string]any, row string, claim map[string]any) string {
+	lane, _ := env["execution_lane"].(string)
+	if env["simulated_as_native"] != false || claim["target_id"] != row ||
+		claim["target_revision"] != acceptanceTargetRevision || claim["method"] != acceptanceMethod ||
+		claim["execution_lane"] != lane || claim["receipt_reference"] != item.ArtifactRef || claim["simulated_as_native"] != false {
+		return "invalid"
+	}
+	if !item.Passed || claim["in_band"] != true || claim["negative_controls_passed"] != true {
+		return "failed"
+	}
+	if lane == "simulated" && item.EngineId == "simulated-policy" && item.ModelId == "simulation-v1" && item.Strategy == "simulation" &&
+		item.Kind == experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE && simulatedClaimChecksMatch(row, claim["checks"]) {
+		return "simulation_only"
+	}
+	if lane != "native" || item.EngineId == "simulated-policy" || item.ModelId == "simulation-v1" || item.Strategy == "simulation" {
+		return "invalid"
+	}
+	switch item.Kind {
+	case experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_CORPUS_QUALITY:
+		if row != "corpus-quality" || !corpusQualityReportMatches(item, env) {
+			return "invalid"
+		}
+	case experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_DEVICE:
+		if row != "host-portability" || !hostPortabilityMatrixComplete(env) {
+			return "invalid"
+		}
+	case experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_BROWSER_PRODUCT_PATH:
+		if row == "corpus-quality" || (row == "host-portability" && !hostPortabilityMatrixComplete(env)) {
+			return "invalid"
+		}
+	default:
+		return "invalid"
+	}
+	return "passed"
 }
 
 func corpusQualityReportMatches(item *experimentv1.QualificationEvidence, envelope map[string]any) bool {
@@ -216,26 +293,13 @@ func corpusQualityReportMatches(item *experimentv1.QualificationEvidence, envelo
 }
 
 func simulatedClaimChecksMatch(row string, raw any) bool {
-	want := map[string][]string{
-		"explicit-routing":        {"route_local_zero_debit", "route_byok_zero_debit", "route_owned_requires_consent"},
-		"owned-settlement":        {"settlement_reserve_and_partial_finalize", "settlement_retry_is_idempotent", "settlement_local_byok_zero_debit"},
-		"private-lifecycle":       {"lifecycle_authorized_recoverable_metadata_only", "lifecycle_delete_removes_retained_item"},
-		"acceptance-integrity":    {"acceptance_rejects_missing_target", "acceptance_rejects_failed_artifact", "acceptance_rejects_simulated_as_native"},
-		"adapter-maintainability": {"adapter_versioned_route_metadata", "adapter_metadata_only"},
-	}[row]
+	want := simulatedChecks[row]
 	gotRaw, ok := raw.([]any)
 	if !ok || len(want) == 0 || len(gotRaw) != len(want) {
 		return false
 	}
-	got := make([]string, len(gotRaw))
 	for i, value := range gotRaw {
-		got[i], ok = value.(string)
-		if !ok {
-			return false
-		}
-	}
-	for i := range want {
-		if got[i] != want[i] {
+		if value != want[i] {
 			return false
 		}
 	}

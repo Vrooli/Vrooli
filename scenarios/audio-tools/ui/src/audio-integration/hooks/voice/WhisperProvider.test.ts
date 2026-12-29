@@ -2,7 +2,7 @@
  * Unit tests for WhisperProvider.
  *
  * Dependencies mocked:
- *  - transcribeAudioWithRetry from ../../api/voice (module mock)
+ *  - transcribeAudioWithRetryDetailed from ../../api/voice (module mock)
  *  - navigator.mediaDevices.getUserMedia (stubbed on global)
  *  - MediaRecorder (stubbed on global — absent from jsdom)
  */
@@ -14,7 +14,7 @@ import { makeMediaStream } from "../../test-support/browser";
 const transcribeMock = vi.fn();
 
 vi.mock("../../api/voice", () => ({
-  transcribeAudioWithRetry: (...args: unknown[]) => transcribeMock(...args),
+  transcribeAudioWithRetryDetailed: (...args: unknown[]) => transcribeMock(...args),
 }));
 
 import { WhisperProvider } from "./WhisperProvider";
@@ -138,7 +138,7 @@ describe("WhisperProvider", () => {
 
   it("start() clears previous lastTurn on new turn", async () => {
     const p = new WhisperProvider();
-    transcribeMock.mockResolvedValueOnce("previous transcript");
+    transcribeMock.mockResolvedValueOnce({ text: "previous transcript" });
     await p.start(makeMediaStream());
     FakeMediaRecorder.lastInstance!.pushChunk(new Blob(["previous turn"]));
     await FakeMediaRecorder.lastInstance!.fireStop();
@@ -150,11 +150,23 @@ describe("WhisperProvider", () => {
 
   // ── onstop — transcription success ───────────────────────────────────────────
 
+  it("keeps unverified speech out of the non-streaming editor", async () => {
+    const provider = new WhisperProvider();
+    provider.onResult = vi.fn();
+    provider.onError = vi.fn();
+    transcribeMock.mockResolvedValueOnce({ text: "Do not send", speakerPolicy: "degraded" });
+    await provider.start(makeMediaStream());
+    FakeMediaRecorder.lastInstance!.pushChunk(new Blob(["audio-data"]));
+    await FakeMediaRecorder.lastInstance!.fireStop();
+    expect(provider.onResult).not.toHaveBeenCalled();
+    expect(provider.onError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: "speaker_review_required" }));
+  });
+
   it("onstop fires onResult with trimmed text on success", async () => {
     const p = new WhisperProvider();
     const onResult = vi.fn();
     p.onResult = onResult;
-    transcribeMock.mockResolvedValueOnce("  hello world  ");
+    transcribeMock.mockResolvedValueOnce({ text: "  hello world  " });
 
     await p.start(makeMediaStream());
     const mr = FakeMediaRecorder.lastInstance!;
@@ -169,7 +181,7 @@ describe("WhisperProvider", () => {
     const p = new WhisperProvider();
     const onResult = vi.fn();
     p.onResult = onResult;
-    transcribeMock.mockResolvedValueOnce("   ");
+    transcribeMock.mockResolvedValueOnce({ text: "   " });
 
     await p.start(makeMediaStream());
     const mr = FakeMediaRecorder.lastInstance!;
@@ -181,7 +193,7 @@ describe("WhisperProvider", () => {
 
   it("onstop retains lastTurnAudio before calling transcribe", async () => {
     const p = new WhisperProvider();
-    transcribeMock.mockResolvedValueOnce("text");
+    transcribeMock.mockResolvedValueOnce({ text: "text" });
 
     await p.start(makeMediaStream());
     const mr = FakeMediaRecorder.lastInstance!;
@@ -196,7 +208,7 @@ describe("WhisperProvider", () => {
 
   it("disposeLastTurn() clears retained audio", async () => {
     const p = new WhisperProvider();
-    transcribeMock.mockResolvedValueOnce("text");
+    transcribeMock.mockResolvedValueOnce({ text: "text" });
 
     await p.start(makeMediaStream());
     const mr = FakeMediaRecorder.lastInstance!;
@@ -246,7 +258,7 @@ describe("WhisperProvider", () => {
   it("onstop uses language property when transcribing", async () => {
     const p = new WhisperProvider();
     p.language = "fr";
-    transcribeMock.mockResolvedValueOnce("bonjour");
+    transcribeMock.mockResolvedValueOnce({ text: "bonjour" });
 
     await p.start(makeMediaStream());
     const mr = FakeMediaRecorder.lastInstance!;
@@ -260,7 +272,7 @@ describe("WhisperProvider", () => {
     const fakeTrack = { readyState: "live", stop: vi.fn() };
     const stream = { getTracks: () => [fakeTrack] } as unknown as MediaStream;
     getUserMediaMock.mockResolvedValueOnce(stream);
-    transcribeMock.mockResolvedValueOnce("hello");
+    transcribeMock.mockResolvedValueOnce({ text: "hello" });
 
     const p = new WhisperProvider();
     await p.start();

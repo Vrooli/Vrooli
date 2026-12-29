@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -25,9 +26,10 @@ import (
 
 type fakeSvc struct {
 	ttsconnect.UnimplementedTTSServiceHandler
-	synth   func(*ttsv1.SynthesizeRequest) (*ttsv1.SynthesizeResponse, error)
-	voices  func() ([]*ttsv1.Voice, error)
-	formats func() *ttsv1.GetSupportedFormatsResponse
+	destination string
+	synth       func(*ttsv1.SynthesizeRequest) (*ttsv1.SynthesizeResponse, error)
+	voices      func() ([]*ttsv1.Voice, error)
+	formats     func() *ttsv1.GetSupportedFormatsResponse
 }
 
 func (f *fakeSvc) GetSupportedFormats(_ context.Context, _ *connect.Request[ttsv1.GetSupportedFormatsRequest]) (*connect.Response[ttsv1.GetSupportedFormatsResponse], error) {
@@ -35,6 +37,9 @@ func (f *fakeSvc) GetSupportedFormats(_ context.Context, _ *connect.Request[ttsv
 }
 
 func (f *fakeSvc) Synthesize(_ context.Context, req *connect.Request[ttsv1.SynthesizeRequest]) (*connect.Response[ttsv1.SynthesizeResponse], error) {
+	if req.Header().Get("X-Audio-Processing-Destination") != f.destination {
+		return nil, fmt.Errorf("unexpected processing destination")
+	}
 	resp, err := f.synth(req.Msg)
 	if err != nil {
 		return nil, err
@@ -82,6 +87,12 @@ func TestFormats(t *testing.T) {
 
 // Happy path: synthesize writes the returned audio bytes to --out and
 // emits the human-friendly trace summary.
+var synthesizeSchema = cliapp.ArgSchema{Flags: []cliapp.Flag{
+	{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"},
+	{Name: "emotion"}, {Name: "energy"}, {Name: "format"}, {Name: "out"},
+	{Name: "local-only", Bool: true}, {Name: "json-metadata-only", Bool: true},
+}}
+
 func TestSynthesizeWritesOutFile(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "out.mp3")
@@ -100,7 +111,7 @@ func TestSynthesizeWritesOutFile(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "emotion"}, {Name: "energy"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
+	schema := synthesizeSchema
 	ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"text": "hello", "out": out},
 	})
@@ -126,7 +137,7 @@ func TestSynthesizeAdapterVoiceOverride(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "emotion"}, {Name: "energy"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
+	schema := synthesizeSchema
 	ctx, _ := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"text": "hello", "adapter-voice": "local:kale-tts=owen"},
 	})
@@ -142,7 +153,7 @@ func TestSynthesizeJSONIsValidProtoJSON(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "emotion"}, {Name: "energy"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
+	schema := synthesizeSchema
 	ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"text": "hello"}, JSON: true,
 	})
@@ -162,7 +173,7 @@ func TestSynthesizeJSONWithOutputFileKeepsProtoShape(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "emotion"}, {Name: "energy"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
+	schema := synthesizeSchema
 	ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"text": "hello", "out": out}, JSON: true,
 	})
@@ -180,14 +191,15 @@ func TestSynthesizeJSONMetadataOnlyWritesAudioAndOmitsBase64(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "out.wav")
 	app := mountTTS(t, &fakeSvc{
+		destination: "local",
 		synth: func(_ *ttsv1.SynthesizeRequest) (*ttsv1.SynthesizeResponse, error) {
 			return &ttsv1.SynthesizeResponse{Audio: []byte("WAVDATA"), ContentType: "audio/wav"}, nil
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "emotion"}, {Name: "energy"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
+	schema := synthesizeSchema
 	ctx, buf := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
-		Flags: map[string]string{"text": "hello", "out": out, "json-metadata-only": "true"}, JSON: true,
+		Flags: map[string]string{"text": "hello", "out": out, "json-metadata-only": "true", "local-only": "true"}, JSON: true,
 	})
 	require.NoError(t, h.synthesize(ctx))
 
@@ -209,7 +221,7 @@ func TestSynthesizeJSONMetadataOnlyRequiresOutputFileBeforeRequest(t *testing.T)
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "emotion"}, {Name: "energy"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
+	schema := synthesizeSchema
 	ctx, _ := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"text": "hello", "json-metadata-only": "true"}, JSON: true,
 	})
@@ -247,7 +259,7 @@ func TestSynthesizeProviderError(t *testing.T) {
 		},
 	})
 	h := newHandlers(app)
-	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "text"}, {Name: "voice"}, {Name: "adapter-voice"}, {Name: "speed"}, {Name: "emotion"}, {Name: "energy"}, {Name: "format"}, {Name: "out"}, {Name: "json-metadata-only", Bool: true}}}
+	schema := synthesizeSchema
 	ctx, _ := cliapptest.NewCapturedRunContext(app, schema, cliapptest.TestRunContextOptions{
 		Flags: map[string]string{"text": "hi", "out": out},
 	})

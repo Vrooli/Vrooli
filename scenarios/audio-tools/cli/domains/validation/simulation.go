@@ -3,6 +3,8 @@ package validation
 import (
 	"fmt"
 	"strings"
+
+	experimentv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/experiment"
 )
 
 // simulatedQualification is the deterministic, dependency-free policy lane.
@@ -21,6 +23,14 @@ type simulatedSettlement struct {
 	settled   map[string]int
 	debit     int
 	allowance int
+}
+
+var simulatedChecks = map[string][]string{
+	"explicit-routing":        {"route_local_zero_debit", "route_byok_zero_debit", "route_owned_requires_consent"},
+	"owned-settlement":        {"settlement_reserve_and_partial_finalize", "settlement_retry_is_idempotent", "settlement_local_byok_zero_debit"},
+	"private-lifecycle":       {"lifecycle_authorized_recoverable_metadata_only", "lifecycle_delete_removes_retained_item"},
+	"acceptance-integrity":    {"acceptance_rejects_missing_target", "acceptance_rejects_failed_artifact", "acceptance_rejects_simulated_as_native"},
+	"adapter-maintainability": {"adapter_versioned_route_metadata", "adapter_metadata_only"},
 }
 
 func runSimulatedQualification() simulatedQualification {
@@ -67,16 +77,11 @@ func runSimulatedQualification() simulatedQualification {
 
 	// Adapter contract: every simulated result carries an explicit route and
 	// policy revision, and no adapter can emit transcript/audio payload fields.
-	adapter := map[string]string{"adapter_revision": "audio-tools-adapter-v1", "route": ownedWithConsent.route, "policy_revision": "policy-v1"}
+	adapter := map[string]string{"adapter_revision": "audio-tools-adapter-v1", "route": ownedWithConsent.route, "policy_revision": acceptancePolicy}
 	check("adapter_versioned_route_metadata", adapter["adapter_revision"] != "" && adapter["route"] == "owned" && adapter["policy_revision"] != "")
 	check("adapter_metadata_only", !strings.Contains(strings.Join(checks, " "), "transcript="))
 
-	// Acceptance-integrity negative controls: the board must reject stale,
-	// incomplete, failed, and simulated-as-native envelopes rather than
-	// treating their optimistic payloads as proof.
-	check("acceptance_rejects_missing_target", !acceptanceClaimPasses(map[string]any{"acceptance": map[string]any{}}))
-	check("acceptance_rejects_failed_artifact", !acceptanceClaimPasses(map[string]any{"passed": false, "target_revision": acceptanceTargetRevision, "method": "audio-tools-acceptance-v2", "acceptance": map[string]any{"explicit-routing": map[string]any{"in_band": true, "negative_controls_passed": true}}}))
-	check("acceptance_rejects_simulated_as_native", !acceptanceClaimPasses(map[string]any{"passed": true, "target_revision": acceptanceTargetRevision, "method": "audio-tools-acceptance-v2", "acceptance": map[string]any{"explicit-routing": map[string]any{"in_band": true, "negative_controls_passed": true, "simulated_as_native": true}}}))
+	checkSimulatedClaims(check)
 
 	// The simulation deliberately does not claim product outcomes that require
 	// measured engines, wall-clock runs, a real corpus, or a device cohort. A
@@ -87,25 +92,22 @@ func runSimulatedQualification() simulatedQualification {
 	// Each row is earned by its own named checks. A future check added to the
 	// simulation cannot silently broaden the acceptance scope.
 	claims := map[string]any{}
-	rowChecks := map[string][]string{
-		"explicit-routing":        {"route_local_zero_debit", "route_byok_zero_debit", "route_owned_requires_consent"},
-		"owned-settlement":        {"settlement_reserve_and_partial_finalize", "settlement_retry_is_idempotent", "settlement_local_byok_zero_debit"},
-		"private-lifecycle":       {"lifecycle_authorized_recoverable_metadata_only", "lifecycle_delete_removes_retained_item"},
-		"acceptance-integrity":    {"acceptance_rejects_missing_target", "acceptance_rejects_failed_artifact", "acceptance_rejects_simulated_as_native"},
-		"adapter-maintainability": {"adapter_versioned_route_metadata", "adapter_metadata_only"},
-	}
 	checkPassed := make(map[string]bool, len(checks))
 	for _, check := range checks {
 		name, _, _ := strings.Cut(check, ":")
 		checkPassed[name] = strings.HasSuffix(check, ":passed")
 	}
-	supportedRows := make([]string, 0, len(rowChecks))
-	for row, names := range rowChecks {
+	supportedRows := make([]string, 0, len(simulatedChecks))
+	for _, row := range compositeRequiredRows {
+		names, ok := simulatedChecks[row]
+		if !ok {
+			continue
+		}
 		rowPassed := true
 		for _, name := range names {
 			rowPassed = rowPassed && checkPassed[name]
 		}
-		claims[row] = map[string]any{"target_id": row, "target_revision": acceptanceTargetRevision, "method": "audio-tools-acceptance-v2", "in_band": rowPassed, "negative_controls_passed": rowPassed, "execution_lane": "simulated", "simulated_as_native": false, "checks": names}
+		claims[row] = map[string]any{"target_id": row, "target_revision": acceptanceTargetRevision, "method": acceptanceMethod, "in_band": rowPassed, "negative_controls_passed": rowPassed, "execution_lane": "simulated", "simulated_as_native": false, "checks": names}
 		if rowPassed {
 			supportedRows = append(supportedRows, row)
 		}
@@ -116,8 +118,6 @@ func runSimulatedQualification() simulatedQualification {
 		"supported_rows":      supportedRows,
 		"checks":              checks,
 		"settled_debit":       ledger.debit,
-		"latency_attempts":    30,
-		"corpus_recipe":       map[string]any{"clips": 60, "reference_words": 3000, "speakers": 6, "conditions": []string{"clean", "20db", "10db"}},
 		"adapter":             adapter,
 		"device_route_matrix": simulatedDeviceRouteMatrix(),
 	}}
@@ -160,30 +160,6 @@ func simulatedDeviceRouteMatrix() map[string]any {
 		"cell_count": len(results), "route_case_count": len(results) * len(routes),
 		"native_device_claim": false,
 	}
-}
-
-func acceptanceClaimPasses(receipt map[string]any) bool {
-	if receipt["passed"] != true || receipt["target_revision"] != acceptanceTargetRevision || receipt["method"] != "audio-tools-acceptance-v2" {
-		return false
-	}
-	// A simulated receipt is only valid when its execution lane and native
-	// distinction are explicit at the envelope level.  Looking only at the
-	// individual claims would allow a success-shaped native envelope to pass
-	// after a caller copied otherwise valid policy claims into it.
-	if receipt["execution_lane"] != "simulated" || receipt["simulated_as_native"] == true {
-		return false
-	}
-	acceptance, ok := receipt["acceptance"].(map[string]any)
-	if !ok || len(acceptance) == 0 {
-		return false
-	}
-	for _, raw := range acceptance {
-		claim, ok := raw.(map[string]any)
-		if !ok || claim["in_band"] != true || claim["negative_controls_passed"] != true || claim["simulated_as_native"] == true {
-			return false
-		}
-	}
-	return true
 }
 
 type simulatedRoute struct {
@@ -254,4 +230,30 @@ func (s simulatedQualification) validate() error {
 		return fmt.Errorf("simulated qualification failed: %s", strings.Join(s.Checks, ", "))
 	}
 	return nil
+}
+
+// Exercise the same evaluator as the join. Each fault changes one field
+// of an otherwise valid simulated claim, with a positive control.
+func checkSimulatedClaims(check func(string, bool)) {
+	const row = "explicit-routing"
+	item := &experimentv1.QualificationEvidence{Passed: true, ArtifactRef: "policy-probe", EngineId: "simulated-policy", ModelId: "simulation-v1", Strategy: "simulation",
+		Kind: experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE}
+	env := map[string]any{"execution_lane": "simulated", "simulated_as_native": false}
+	names := simulatedChecks[row]
+	checksRaw := make([]any, len(names))
+	for i, name := range names {
+		checksRaw[i] = name
+	}
+	claim := map[string]any{"target_id": row, "target_revision": acceptanceTargetRevision, "method": acceptanceMethod, "receipt_reference": item.ArtifactRef,
+		"execution_lane": "simulated", "simulated_as_native": false, "in_band": true, "negative_controls_passed": true, "checks": checksRaw}
+	evaluate := func() string { return assessClaim(item, env, row, claim) }
+	control := evaluate() == "simulation_only"
+	delete(claim, "target_id")
+	check("acceptance_rejects_missing_target", control && evaluate() == "invalid")
+	claim["target_id"] = row
+	item.Passed = false
+	check("acceptance_rejects_failed_artifact", control && evaluate() == "failed")
+	item.Passed = true
+	env["simulated_as_native"] = true
+	check("acceptance_rejects_simulated_as_native", control && evaluate() == "invalid")
 }

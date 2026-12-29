@@ -778,6 +778,11 @@ func (c *realtimeConn) SendAudio(ctx context.Context, frame session.AudioFrame) 
 		c.lastVoicedAt = now
 		c.mu.Unlock()
 	}
+	// Gemini's input contract is 16 kHz. Browser capture is 24 kHz,
+	// which is already the native OpenAI input rate.
+	if c.adapter.Shape == ShapeGeminiLive && frame.SampleRate == 24000 {
+		frame.Bytes = ResamplePCM16Mono(frame.Bytes, 24000, localSampleRate)
+	}
 	encoded := base64.StdEncoding.EncodeToString(frame.Bytes)
 	switch c.adapter.Shape {
 	case ShapeOpenAIRealtime:

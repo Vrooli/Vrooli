@@ -2,6 +2,9 @@ package ingress
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"time"
 
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/stt/chain"
@@ -33,13 +36,51 @@ type TargetExtractor interface {
 // ExtractPCM preserves sample alignment when separation fails. Callers must
 // retain the fallback flag even if the original mixture passes verification.
 func ExtractPCM(ctx context.Context, extractor TargetExtractor, pcm []byte) ([]byte, bool) {
+	return (&streamExtraction{target: extractor}).apply(ctx, pcm)
+}
+
+// NewSegmentExtraction binds the longer budget to a single VAD turn. Leave
+// room for verification (3 s) and recognition in the usual 10 s stop window.
+// A timeout suppresses further separation work on this turn only.
+func NewSegmentExtraction(target TargetExtractor) func(context.Context, []byte) ([]byte, bool) {
+	return (&streamExtraction{target: target, segment: true}).apply
+}
+
+// One third of a normal window leaves the rest of that interval for recognition
+// and final verification. A slow separator can keep working after cancellation.
+// Do not enqueue more work behind it on this turn.
+const separationBudget = 500 * time.Millisecond
+
+// ErrSeparationBudget distinguishes a full separation timeout from an
+// earlier caller deadline or a cancelled recording.
+var ErrSeparationBudget = fmt.Errorf("speaker separation window: %w", context.DeadlineExceeded)
+
+type streamExtraction struct {
+	target    TargetExtractor
+	segment   bool
+	exhausted bool
+}
+
+func (s *streamExtraction) apply(ctx context.Context, pcm []byte) ([]byte, bool) {
 	// Silence has no source to separate. Preserve its full duration without
 	// marking surrounding speech as a fallback to mixed audio.
 	if audioformat.IsExactPCMSilence(pcm) {
 		return pcm, false
 	}
-	cleaned, err := extractor.Extract(ctx, pcm)
-	if err != nil || len(cleaned) != len(pcm) {
+	if s.exhausted {
+		return pcm, true
+	}
+	budget, cause := separationBudget, ErrSeparationBudget
+	if s.segment {
+		budget, cause = 6*time.Second, context.DeadlineExceeded
+	}
+	window, cancel := context.WithTimeoutCause(ctx, budget, cause)
+	defer cancel()
+	cleaned, err := s.target.Extract(window, pcm)
+	if errors.Is(err, context.DeadlineExceeded) || window.Err() == context.DeadlineExceeded {
+		s.exhausted = true
+	}
+	if err != nil || window.Err() != nil || len(cleaned) != len(pcm) {
 		return pcm, true
 	}
 	return cleaned, false
@@ -84,8 +125,9 @@ func (e ExtractionEnhancer) Process(ctx context.Context, in <-chan sttchain.Audi
 	out := make(chan sttchain.AudioChunk, 16)
 	nctx, ncancel := context.WithCancel(ctx)
 
+	turn := streamExtraction{target: e.Extractor}
 	emit := func(pcm []byte) bool {
-		cleaned, failed := ExtractPCM(nctx, e.Extractor, pcm)
+		cleaned, failed := turn.apply(nctx, pcm)
 		select {
 		case out <- sttchain.AudioChunk{Audio: cleaned, ExtractionFailed: failed}:
 			return true
@@ -107,16 +149,19 @@ func (e ExtractionEnhancer) Process(ctx context.Context, in <-chan sttchain.Audi
 					return
 				}
 				buf = append(buf, c.Audio...)
-				for {
-					if len(buf) < windowBytes {
-						break
-					}
+				for len(buf) >= windowBytes && !turn.exhausted {
 					window := make([]byte, windowBytes)
 					copy(window, buf[:windowBytes])
 					if !emit(window) {
 						return
 					}
 					buf = buf[windowBytes:]
+				}
+				if turn.exhausted && len(buf) > 0 {
+					if !emit(buf) {
+						return
+					}
+					buf = nil
 				}
 			case <-nctx.Done():
 				return

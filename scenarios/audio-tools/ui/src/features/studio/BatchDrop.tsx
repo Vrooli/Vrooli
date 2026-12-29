@@ -6,6 +6,7 @@ import { strings } from "../../consts/strings";
 import { deleteStudioFile, putStudioFile } from "./studioFileStore";
 import {
   BATCH_KEY,
+  BATCH_LIMIT,
   formatBytes,
   itemFromFile,
   loadBatchHistory,
@@ -56,26 +57,36 @@ export function BatchDrop() {
   const [announcement, setAnnouncement] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
+  const latest = useRef(items);
+  const batch = useRef(0);
 
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === BATCH_KEY) setItems(loadBatchHistory());
+      if (event.key !== BATCH_KEY && event.key !== null) return;
+      const local = latest.current.filter(row => row.status === "temporary" || row.status === "sorting");
+      latest.current = [...local, ...loadBatchHistory()].slice(0, BATCH_LIMIT);
+      setItems(latest.current);
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   const updateItems = (mutator: (prev: BatchItem[]) => BatchItem[]) => {
-    setItems((prev) => {
-      const next = mutator(prev).slice(0, 12);
-      saveBatchHistory(next);
-      return next;
-    });
+    latest.current = mutator(latest.current);
+    saveBatchHistory(latest.current);
+    setItems(latest.current);
   };
 
   const acceptFiles = (files: FileList | File[]) => {
-    const list = Array.from(files);
-    if (list.length === 0) return;
+    if (!files.length) return;
+    // Never persist a file the user cannot see, open or remove.
+    const list = Array.from(files).slice(0, BATCH_LIMIT - latest.current.length);
+    const id = ++batch.current;
+    const limit = files.length > list.length ? t(strings.studio.batch.limit, { count: files.length - list.length }) : "";
+    if (!list.length) {
+      setAnnouncement(limit);
+      return;
+    }
     const fresh = list.map(itemFromFile);
     updateItems((prev) => [...fresh, ...prev]);
     const counts = fresh.reduce<Record<string, number>>((acc, item) => {
@@ -92,31 +103,37 @@ export function BatchDrop() {
     let pending = fresh.length;
     const done = () => {
       pending -= 1;
-      if (pending > 0) return;
-      setAnnouncement(t(strings.studio.batch.sortedCount, { count: fresh.length, files: filesWord, summary }));
+      if (pending > 0 || id !== batch.current) return;
+      setAnnouncement([t(strings.studio.batch.sortedCount, { count: fresh.length, files: filesWord, summary }), limit].join(" ").trim());
     };
 
     list.forEach((file, index) => {
       const item = fresh[index];
       if (!item) return;
       if (item.kind === "other") {
-        updateItems((prev) => prev.map((row) => (row.id === item.id ? { ...row, status: "unsupported" as const } : row)));
         done();
         return;
       }
-      void putStudioFile(item.id, file).then(() => {
-        updateItems((prev) => prev.map((row) => (row.id === item.id ? { ...row, status: "ready" as const } : row)));
+      void putStudioFile(item.id, file).then((saved) => {
+        if (!latest.current.some(row => row.id === item.id)) {
+          void deleteStudioFile(item.id);
+          return;
+        }
+        updateItems((prev) => prev.map((row) => row.id === item.id ? { ...row, status: saved ? "ready" : "temporary" } : row));
         done();
       });
     });
   };
 
   const removeItem = (item: BatchItem) => {
+    batch.current++;
+    setAnnouncement("");
     void deleteStudioFile(item.id);
     updateItems((prev) => prev.filter((row) => row.id !== item.id));
   };
 
   const clearList = () => {
+    batch.current++;
     items.forEach((item) => { void deleteStudioFile(item.id); });
     updateItems(() => []);
     setAnnouncement(t(strings.studio.batch.cleared));
@@ -199,6 +216,8 @@ export function BatchDrop() {
               const dest = destinationFor(item.id, item.kind);
               const statusLabel = item.status === "ready"
                 ? t(strings.studio.batch.ready, { action: t(ACTION_KEYS[item.kind]) })
+                : item.status === "temporary"
+                  ? t(strings.studio.batch.temporary)
                 : item.status === "unsupported"
                   ? t(ACTION_KEYS.other)
                   : t(strings.studio.batch.sorting);
@@ -221,7 +240,7 @@ export function BatchDrop() {
                     <span className="st-dot" aria-hidden="true" />
                     {statusLabel}
                   </span>
-                  {item.status === "ready" && dest ? (
+                  {(item.status === "ready" || item.status === "temporary") && dest ? (
                     <Link to={dest.to} className="st-btn st-btn--secondary st-btn--sm">
                       {t(dest.labelKey)} →
                     </Link>

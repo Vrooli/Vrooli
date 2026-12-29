@@ -8,7 +8,7 @@ metadata:
   modes: [practice]
   tags: [audio, improvement, streaming, reliability, evidence, monetization]
   status: active
-  revision: 4
+  revision: 5
   requires:
     scenarios: [audio-tools, program-runtime, test-genie, business-health]
     commands: [program-runtime library run, audio-tools, business-health, vrooli scenario test, prompt-manager skill read]
@@ -23,10 +23,13 @@ product path has been measured.
 
 ### Per-job climb (AU5)
 
-Point the skill at one job and let the evidence store decide. The reusable runner is
-`scripts/audio_tools_improve.py` (tests: `scripts/test_audio_tools_improve.py`). It
-uses the single AU4 SQLite evidence store, the checked selection rule and the job's
-rubric; it adds no second store or scoring system.
+Start a dictation comparison with `python3 scripts/audio_tools_improve.py run
+--plan PLAN --out-dir RUN` from the scenario root. Read
+`docs/reference/dictation-trials.md` for the plan, case, budget and retry contracts.
+Inspect `status --out-dir RUN` before spending on a repeat. Reuse matching captures
+for changes to the writing stage. Change the candidate version for a changed
+recipe. Never pool an unknown device with a measured one. Each run uses an
+isolated AU4 SQLite snapshot and records the hashes of its scorer and inputs.
 
 1. **Freeze the lane.** Record the reference tier and its local copy in the topic's
    evidence folder. Lock the tier, frozen cases, raw producer captures and store
@@ -35,9 +38,10 @@ rubric; it adds no second store or scoring system.
    controls. A dictation critic needs at least 3 seeded defects and must find 80%
    without false-passing clean controls. Operator picks, when present, outrank the
    critic and are read from the store; never wait for them.
-3. **Try one whole candidate.** `materialize` turns real producer captures into
-   candidate producer records using a declared transform (cleanup or a curated
-   dictionary, never reference text). Ingest them with `api/cmd/evidence ingest`.
+3. **Compare whole candidates.** Let the runner call the Go serving transform
+   and ingest all paired attempts in one transaction. For a standalone case
+   use `materialize` and `api/cmd/evidence ingest`. Keep references out of the
+   transform. Report failures, omissions and no-target releases separately.
 4. **Judge against locked evidence.** `climb` reconciles stored `wer`,
    `zero_edit_rate` and every defect-floor reading with the critic. It emits a
    `keep` only when every frozen case is ready to send, critical defects are zero,
@@ -45,7 +49,12 @@ rubric; it adds no second store or scoring system.
    count is met (default 4). Missing or duplicate cases invalidate the run.
    The v2 control result reports fixed-reference acceptance. Keep it separate
    from blind win rates and promotion. No-target cases use false insertion.
-5. **Promote without a hidden default.** Register a kept whole version unrated with
+5. **Check eligibility.** Use the isolated CPU canary for automatic qualification,
+   cross-process selection and rollback on fresh first-party software controls.
+   A diagnostic keep alone confers no serving authority. Archived captures,
+   simulation, licensed validation and replay cannot earn live or formal approval.
+   See `api/cmd/evidence/README.md` for the verified import and withdrawal commands.
+   Register a kept whole version unrated with
    `tools/deliverable-records`. A live default changes only if the evidence store's
    checked lexicographic rule selects the route; run
    `api/cmd/evidence explain --db <store> --job <job>` before and after to show the

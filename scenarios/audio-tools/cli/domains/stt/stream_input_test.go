@@ -9,7 +9,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
@@ -19,6 +22,7 @@ import (
 	audioconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/audio/audio_v1connect"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestOrdinaryStreamCommandSendsExactCanonicalSamples(t *testing.T) {
@@ -45,7 +49,7 @@ func TestOrdinaryStreamCommandSendsExactCanonicalSamples(t *testing.T) {
 				}
 				start := msg.GetStart()
 				if start.GetInputFormat() != commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE ||
-					start.GetInputSampleRateHz() != 16000 || start.GetConfig().GetEngineId() != "whisper-local" {
+					start.GetInputSampleRateHz() != 16000 || start.GetConfig().GetEngineId() != "whisper-local" || start.GetSegmentSeparation() {
 					return fmt.Errorf("unexpected stream start: %s", start)
 				}
 				for offset := 0; offset < len(pcm); offset += 3200 {
@@ -145,4 +149,191 @@ func wavFixture(pcm []byte, rate uint32) []byte {
 	binary.LittleEndian.PutUint32(out[74:], uint32(len(pcm)))
 	copy(out[78:], pcm)
 	return out
+}
+
+func TestStreamCommandRetriesOnlyUnopenedAdmission(t *testing.T) {
+	for _, tc := range []struct {
+		name                  string
+		mark, event, separate bool
+		cold, want            int32
+	}{
+		{"cold then ready", true, false, false, 1, 2},
+		{"ordinary timeout", false, false, false, 1, 1},
+		{"already streaming", true, true, false, 1, 1},
+		{"still cold", true, false, false, 7, 6},
+		{"four deadlines then ready", true, false, false, 4, 5},
+		{"separate after warmup", true, false, true, 4, 5},
+		{"separation already accepted", true, true, true, 1, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var attempts atomic.Int32
+			var first atomic.Pointer[sttv1.StreamStart]
+			pcm := []byte{1, 2, 3, 4}
+			fake := &fakeSvc{transcribeStream: func(_ context.Context, stream *connect.BidiStream[sttv1.TranscribeStreamRequest, sttv1.TranscribeStreamEvent]) error {
+				msg, err := stream.Receive()
+				if err != nil {
+					return err
+				}
+				start := msg.GetStart()
+				if start.GetSegmentSeparation() != tc.separate {
+					return fmt.Errorf("wrong separation request")
+				}
+				if attempts.Add(1) == 1 {
+					first.Store(start)
+				} else if start.GetSessionId() == "" || start.GetResumeToken() == "" || !proto.Equal(first.Load(), start) {
+					return fmt.Errorf("stream start changed")
+				}
+				if (tc.separate && tc.event) || attempts.Load() > tc.cold {
+					if err := stream.Send(separationStatus("accepted", tc.separate)); err != nil {
+						return err
+					}
+				}
+				if attempts.Load() <= tc.cold {
+					if tc.event && !tc.separate {
+						if err := stream.Send(&sttv1.TranscribeStreamEvent{Event: &sttv1.TranscribeStreamEvent_Partial{Partial: &sttv1.StreamPartial{Text: "partial"}}}); err != nil {
+							return err
+						}
+					}
+					timeout := connect.NewError(connect.CodeDeadlineExceeded, context.DeadlineExceeded)
+					if tc.mark {
+						timeout.Meta().Set("Audio-Stream-Admission", "timed-out")
+					}
+					return timeout
+				}
+				msg, err = stream.Receive()
+				if err != nil {
+					return err
+				}
+				if c := msg.GetAudioChunk(); c.GetSequence() != 0 || !bytes.Equal(c.GetAudio(), pcm) {
+					return fmt.Errorf("lost original audio")
+				}
+				if msg, err = stream.Receive(); err != nil || msg.GetEnd() == nil {
+					return fmt.Errorf("missing end")
+				}
+				if tc.separate {
+					for _, segment := range []*sttv1.StreamSegment{{Text: "unverified"}, {Text: "verified", SpeakerPolicy: "applied"}} {
+						if err := stream.Send(&sttv1.TranscribeStreamEvent{Event: &sttv1.TranscribeStreamEvent_Segment{Segment: segment}}); err != nil {
+							return err
+						}
+					}
+				}
+				return stream.Send(&sttv1.TranscribeStreamEvent{Event: &sttv1.TranscribeStreamEvent_Done{Done: &sttv1.StreamDone{ProcessedEndSample: 2, TerminalReason: "completed", FinalText: "unverified"}}})
+			}}
+			app := mountSTTH2C(t, fake)
+			group, err := Register(app, cliapptest.ReadManifest(t))
+			require.NoError(t, err)
+			command := cliapptest.FindCommand(t, []cliapp.SubcommandGroup{group}, GroupName, "transcribe-stream")
+			file := filepath.Join(t.TempDir(), "turn.pcm")
+			require.NoError(t, os.WriteFile(file, pcm, 0600))
+			args := []string{"--file", file, "--engine", "whisper-local", "--json"}
+			if tc.separate {
+				args = append(args, "--segment-separation")
+			}
+			out, err := cliapptest.RunCommand(t, command, app, args...)
+			require.Equal(t, tc.want, attempts.Load())
+			if tc.want > tc.cold {
+				require.NoError(t, err)
+				require.Equal(t, 1, strings.Count(out, "\"done\""))
+				if tc.separate {
+					require.Contains(t, out, "\"segment_separation\":true")
+					require.Contains(t, out, "\"verified\"")
+					require.NotContains(t, out, "unverified")
+				}
+			} else {
+				require.Error(t, err)
+			}
+		})
+	}
+}
+
+func separationStatus(state string, enabled bool) *sttv1.TranscribeStreamEvent {
+	return &sttv1.TranscribeStreamEvent{Event: &sttv1.TranscribeStreamEvent_SessionStatus{
+		SessionStatus: &sttv1.StreamSessionStatus{State: state, SegmentSeparation: enabled},
+	}}
+}
+
+func TestSegmentSeparationRequiresExplicitLocalWhisper(t *testing.T) {
+	for _, engine := range []string{"", "other"} {
+		_, err := transcribeStreamStart("", engine, "", true)
+		require.ErrorContains(t, err, "--engine whisper-local")
+	}
+}
+
+func TestUnconfirmedSeparationAllowsNoAudio(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		reply *sttv1.TranscribeStreamEvent
+	}{
+		{"legacy.pcm", separationStatus("accepted", false)},
+		{"legacy.m4a", separationStatus("accepted", false)},
+		{"unaccepted.pcm", separationStatus("rejected", true)},
+		{"closed.pcm", nil},
+		{"premature.pcm", &sttv1.TranscribeStreamEvent{Event: &sttv1.TranscribeStreamEvent_Done{Done: &sttv1.StreamDone{FinalText: "unverified"}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var uploaded atomic.Bool
+			done := make(chan struct{})
+			fake := &fakeSvc{transcribeStream: func(_ context.Context, stream *connect.BidiStream[sttv1.TranscribeStreamRequest, sttv1.TranscribeStreamEvent]) error {
+				defer close(done)
+				req, err := stream.Receive()
+				if err != nil || !req.GetStart().GetSegmentSeparation() {
+					return fmt.Errorf("missing separation request")
+				}
+				if tc.reply == nil {
+					return nil
+				}
+				if err := stream.Send(tc.reply); err != nil {
+					return err
+				}
+				if _, err := stream.Receive(); err == nil {
+					uploaded.Store(true)
+				}
+				return nil
+			}}
+			app := mountSTTH2C(t, fake, func(mux *http.ServeMux) {
+				mux.Handle(audioconnect.NewAudioProcessingServiceHandler(streamAudioFixture{
+					transcode: func(context.Context, *connect.Request[audiov1.TranscodeRequest]) (*connect.Response[audiov1.TranscodeResponse], error) {
+						uploaded.Store(true)
+						return nil, fmt.Errorf("unexpected transcode")
+					},
+				}))
+			})
+			group, err := Register(app, cliapptest.ReadManifest(t))
+			require.NoError(t, err)
+			command := cliapptest.FindCommand(t, []cliapp.SubcommandGroup{group}, GroupName, "transcribe-stream")
+			file := filepath.Join(t.TempDir(), tc.name)
+			require.NoError(t, os.WriteFile(file, []byte{1, 2, 3, 4}, 0600))
+			out, err := cliapptest.RunCommand(t, command, app, "--file", file, "--engine", "whisper-local", "--segment-separation", "--json")
+			require.ErrorContains(t, err, "did not acknowledge")
+			require.NotContains(t, out, "unverified")
+			select {
+			case <-done:
+				require.False(t, uploaded.Load())
+			case <-time.After(2 * time.Second):
+				t.Fatal("unconfirmed stream was left open")
+			}
+		})
+	}
+}
+
+func TestSilentSeparationAdmissionExpiresWithoutRetry(t *testing.T) {
+	app := mountSTTH2C(t, &fakeSvc{transcribeStream: func(_ context.Context, stream *connect.BidiStream[sttv1.TranscribeStreamRequest, sttv1.TranscribeStreamEvent]) error {
+		if _, err := stream.Receive(); err != nil {
+			return err
+		}
+		// Legacy servers may wait for audio before sending any event.
+		_, err := stream.Receive()
+		return err
+	}})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stream := newHandlers(app).stream.TranscribeStream(ctx)
+	defer stream.CloseRequest()
+	start, err := transcribeStreamStart("", "whisper-local", "", true)
+	require.NoError(t, err)
+	require.NoError(t, stream.Send(start))
+	run, _ := cliapptest.NewCapturedRunContext(app, streamSchema(), cliapptest.TestRunContextOptions{})
+	retry, err := confirmStreamAdmission(run, stream, cancel, true, 100*time.Millisecond)
+	require.ErrorContains(t, err, "timed out")
+	require.False(t, retry)
 }

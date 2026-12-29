@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 )
 
 func TestSpeakerClientReadAndDeleteOperations(t *testing.T) {
@@ -240,5 +242,74 @@ func TestSpeakerClientBoundsSuccessfulResponses(t *testing.T) {
 		if _, err := client.Extract(t.Context(), []byte("audio"), "alice", false); err == nil || !strings.Contains(err.Error(), "exceeds") {
 			t.Fatalf("Extract() error = %v, want bounded-response error", err)
 		}
+	})
+}
+
+func TestStreamSeparationRequiresRecentConsecutiveMisses(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := new(SpeakerClient)
+		worker := SpeakerResourceInfo{Device: "cpu", ExtractionModel: "separator"}
+		c.ObserveStreamSeparation(worker, true)
+		time.Sleep(time.Minute)
+		c.ObserveStreamSeparation(worker, true)
+		if c.StreamSeparationCoolingDown(worker) {
+			t.Fatal("a stale miss disabled separation")
+		}
+		c.ObserveStreamSeparation(worker, false)
+		c.ObserveStreamSeparation(worker, true)
+		if c.StreamSeparationCoolingDown(worker) {
+			t.Fatal("a successful response did not reset the streak")
+		}
+		c.ObserveStreamSeparation(worker, true)
+		if !c.StreamSeparationCoolingDown(worker) {
+			t.Fatal("two consecutive misses did not pause optional separation")
+		}
+		replacement := worker
+		replacement.ExtractionModelRevision = "new"
+		if c.StreamSeparationCoolingDown(replacement) {
+			t.Fatal("paused a replacement separator without observing its performance")
+		}
+		time.Sleep(29 * time.Second)
+		c.ObserveStreamSeparation(worker, true)
+		time.Sleep(time.Second)
+		if c.StreamSeparationCoolingDown(worker) {
+			t.Fatal("a late timeout extended the cooldown")
+		}
+		c.ObserveStreamSeparation(worker, true)
+		if c.StreamSeparationCoolingDown(worker) {
+			t.Fatal("the first retry should allow one cold miss")
+		}
+	})
+}
+
+func TestPersistentSlowSeparationRetriesAndRecovers(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := new(SpeakerClient)
+		worker := SpeakerResourceInfo{Device: "cpu", ExtractionModel: "separator"}
+		pair := func(d time.Duration) {
+			t.Helper()
+			for range 2 {
+				if c.StreamSeparationCoolingDown(worker) {
+					t.Fatal("retry suppressed before two recent misses")
+				}
+				c.ObserveStreamSeparation(worker, true)
+			}
+			time.Sleep(d - time.Second)
+			if !c.StreamSeparationCoolingDown(worker) {
+				t.Fatalf("resumed before %s", d)
+			}
+			time.Sleep(time.Second)
+			if c.StreamSeparationCoolingDown(worker) {
+				t.Fatalf("no retry after %s", d)
+			}
+		}
+		pair(30 * time.Second)
+		pair(time.Minute)
+		pair(2 * time.Minute)
+		pair(2 * time.Minute)
+		c.ObserveStreamSeparation(worker, false)
+		pair(30 * time.Second)
+		time.Sleep(time.Minute)
+		pair(30 * time.Second)
 	})
 }

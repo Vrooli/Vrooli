@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { renderWithProviders } from "../../test-utils";
@@ -8,10 +8,22 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { DICTATION_SCRIPTS } from "./scripts";
 
+const { delay } = vi.hoisted(() => ({ delay: vi.fn(() => false) }));
+vi.mock("react-router-dom", async original => ({
+  ...await original<typeof import("react-router-dom")>(),
+  useOutletContext: () => ({ shouldDelayPageChange: delay }),
+}));
+
 // Stub the recorder so the page test never touches the streaming provider; the
 // button hands the page a fixed captured clip.
 vi.mock("./DictationRecorder", () => ({
-  DictationRecorder: ({ onCaptured }: { onCaptured: (clip: unknown) => void }) => (
+  DictationRecorder: ({ onCaptured, onTranscript, onTurnStart }: {
+    onCaptured: (clip: unknown) => void;
+    onTranscript: (text: string) => void;
+    onTurnStart: () => void;
+  }) => (<>
+    <button type="button" data-testid="mock-start" onClick={onTurnStart}>start</button>
+    <button type="button" data-testid="mock-transcript" onClick={() => onTranscript("new transcript")}>finish</button>
     <button
       type="button"
       data-testid="mock-capture"
@@ -26,25 +38,18 @@ vi.mock("./DictationRecorder", () => ({
     >
       capture
     </button>
-  ),
+  </>),
 }));
 
 const createClip = vi.fn();
 const listClips = vi.fn();
-const deleteClip = vi.fn();
-vi.mock("../../services/corpus", () => ({
-  ClipSource: { UNSPECIFIED: 0, FREE_FORM: 1, SCRIPTED: 2 },
+vi.mock("./clipStore", () => ({
+  corpusKey: ["dictation", "local-corpus"],
   createClip: (a: unknown) => createClip(a),
   listClips: () => listClips(),
-  deleteClip: (id: string) => deleteClip(id),
 }));
-vi.mock("../../services/experiment", () => ({
-  listExperiments: () => Promise.resolve([]),
-  startExperiment: () => Promise.resolve({ id: "exp-1", name: "exp-1", status: "queued", recipe: { strategies: [] } }),
-  waitExperiment: () => Promise.resolve({ experiment: null, runs: [] }),
-  cancelExperiment: () => Promise.resolve(null),
-  getExperimentReport: () => Promise.resolve({ experiment: null, report: { perStrategy: [], qualityMeasured: false, latencyMeasured: false, summary: null, warnings: [], normalizationPolicy: null, latencyHonesty: "" }, runs: [] }),
-  compareExperiments: () => Promise.resolve([]),
+vi.mock("../../services/sttEngines", () => ({
+  getRouteEvidence: () => Promise.resolve({ routeId: "local-default", eligibleRouteIds: ["local-default"] }),
 }));
 
 const pushToast = vi.fn();
@@ -56,6 +61,7 @@ import { DictationStudioPage } from "./DictationStudioPage";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  delay.mockReturnValue(false);
   createClip.mockResolvedValue({ id: "c1" });
   listClips.mockResolvedValue([]);
 });
@@ -91,13 +97,29 @@ describe("DictationStudioPage", () => {
       expect(createClip).toHaveBeenCalledWith(
         expect.objectContaining({
           referenceText: "captured words",
-          format: "pcm_s16le",
+          transcript: "captured words",
           sampleRateHz: 16_000,
-          source: 1,
+          source: "free",
         }),
       ),
     );
     expect(pushToast).toHaveBeenCalled();
+  });
+
+  it("keeps a failed save editable, hides storage internals and accepts an explicit retry", async () => {
+    const user = userEvent.setup();
+    createClip.mockRejectedValueOnce(new Error("private storage detail"));
+    renderWithProviders(<DictationStudioPage />);
+    await user.click(screen.getByTestId("mock-capture"));
+    const save = screen.getByTestId(selectors.dictationStudio.saveClip);
+    await user.click(save);
+    expect(await screen.findByRole("alert")).toHaveTextContent(strings.dictationStudio.storageError);
+    expect(document.body).not.toHaveTextContent("private storage detail");
+    expect(screen.getByTestId(selectors.dictationStudio.transcriptEditor)).toHaveValue("captured words");
+    await user.click(save);
+    await waitFor(() => expect(save).toBeDisabled());
+    expect(createClip).toHaveBeenCalledTimes(2);
+    expect(pushToast).toHaveBeenCalledTimes(1);
   });
 
   it("marks scripted captures with the scripted source and prompt text", async () => {
@@ -114,7 +136,7 @@ describe("DictationStudioPage", () => {
     await user.click(screen.getByTestId(selectors.dictationStudio.saveClip));
     await waitFor(() =>
       expect(createClip).toHaveBeenCalledWith(
-        expect.objectContaining({ referenceText: "read this aloud", source: 2 }),
+        expect.objectContaining({ referenceText: "read this aloud", source: "scripted" }),
       ),
     );
   });
@@ -143,7 +165,7 @@ describe("DictationStudioPage", () => {
 
     await waitFor(() =>
       expect(createClip).toHaveBeenCalledWith(
-        expect.objectContaining({ referenceText: script.text, tags: script.tags, source: 2 }),
+        expect.objectContaining({ referenceText: script.text, tags: script.tags, source: "scripted" }),
       ),
     );
   });
@@ -160,6 +182,46 @@ describe("DictationStudioPage", () => {
     const user = userEvent.setup();
     renderWithProviders(<DictationStudioPage />);
     await user.click(screen.getByRole("tab", { name: strings.dictationStudio.tabLab }));
-    expect(await screen.findByTestId(selectors.dictationStudio.startExperiment)).toBeInTheDocument();
+    expect(await screen.findByTestId(selectors.dictationStudio.routeEvidence)).toHaveTextContent("local-default");
+    expect(await screen.findByText(strings.dictationStudio.corpusEmpty)).toBeInTheDocument();
+    expect(screen.queryByTestId(selectors.dictationStudio.startExperiment)).not.toBeInTheDocument();
+  });
+
+  it("disables stale saves when a new turn returns text without its own recording", () => {
+    renderWithProviders(<DictationStudioPage />);
+    fireEvent.click(screen.getByTestId("mock-capture"));
+    const save = screen.getByTestId(selectors.dictationStudio.saveClip);
+    expect(save).toBeEnabled();
+    fireEvent.click(screen.getByTestId("mock-start"));
+    fireEvent.click(screen.getByTestId("mock-transcript"));
+    expect(screen.getByTestId(selectors.dictationStudio.transcriptEditor)).toHaveValue("new transcript");
+    expect(save).toBeDisabled();
+    expect(createClip).not.toHaveBeenCalled();
+  });
+
+  it("keeps a scripted prompt when the stream returns different words and allows switching back", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<DictationStudioPage />);
+    await user.click(screen.getByRole("button", { name: strings.dictationStudio.modeScripted }));
+    await user.type(screen.getByTestId(selectors.dictationStudio.promptInput), "prompt");
+    await user.click(screen.getByTestId("mock-transcript"));
+    expect(screen.getByTestId(selectors.dictationStudio.transcriptEditor)).toHaveValue("prompt");
+    await user.click(screen.getByRole("button", { name: strings.dictationStudio.modeFree }));
+    expect(screen.queryByTestId(selectors.dictationStudio.promptInput)).toBeNull();
+  });
+
+  it("guards keyboard and pointer navigation during the same pending save", async () => {
+    delay.mockReturnValue(true);
+    renderWithProviders(<DictationStudioPage />);
+    const record = screen.getByRole("tab", { name: strings.dictationStudio.tabRecord });
+    const lab = screen.getByRole("tab", { name: strings.dictationStudio.tabLab });
+    for (const key of ["ArrowRight", "End", "ArrowLeft"]) {
+      expect(fireEvent.keyDown(record, { key })).toBe(false);
+    }
+    fireEvent.click(lab);
+    expect(record).toHaveAttribute("aria-selected", "true");
+    delay.mockReturnValue(false);
+    fireEvent.click(lab);
+    expect(await screen.findByTestId(selectors.dictationStudio.routeEvidence)).toBeVisible();
   });
 });

@@ -1,6 +1,7 @@
 import { DICTATE_NOTES_KEY } from "./studioState";
 import { suggestTime } from "@vrooli/audio-capture-browser";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { renderWithProviders as render } from "../../test-utils";
 import { expect, it, vi } from "vitest";
 import { useDictationNotes } from "./useDictationNotes";
 
@@ -520,6 +521,19 @@ it("applies only the first approved spelling from a multi-term recording", () =>
   click("Apply");
   expect(input.value).toBe("Open GitHub and ask open ai.");
   click("Undo");
+  expect(input.value).toBe("");
+});
+
+it("withdraws a file proposal when a competing saved name appears before approval", () => {
+  let terms = ["source/index.js"];
+  const original = "open-source-index.js";
+  render(<Editor terms={() => terms} product={original} automatic />);
+  const input = screen.getByRole<HTMLTextAreaElement>("textbox");
+  click("Start");
+  click("Product");
+  expect(input.value).toBe("");
+  terms = ["source/index.js", original];
+  click("Apply");
   expect(input.value).toBe("");
 });
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a timed narration against picture windows with a measure-adjust loop.
+"""Generate local timed narration and check each measured line against its route and window.
 
 Each script line declares target_start and target_end in seconds. The tool
 synthesizes the line through Audio Tools, measures the produced WAV, adjusts
@@ -15,6 +15,7 @@ import array
 import hashlib
 import json
 import math
+import re
 import subprocess
 import sys
 import wave
@@ -26,50 +27,15 @@ MIN_FILL = 0.82
 ATTEMPTS = 6
 EDGE_THRESHOLD = 0.004
 EDGE_KEEP_S = 0.04
-FLOOR_THRESHOLD = 16
-FLOOR_AMPLITUDE = 26
-FLOOR_MIN_S = 0.020
-FLOOR_EDGE_S = 0.010
-
-
-def apply_silence_floor_pcm(data: bytearray, sample_rate: int) -> int:
-    """Fill dead digital-silence gaps in a mono 16-bit PCM timeline with a deterministic dither floor.
-
-    Picture-window gaps are intentional silence, but exact zero runs read as
-    internal dropouts to the shared speech defect floor and sound like a gate
-    closing. Mirrors internal/audio.AddSilenceFloor:
-    only |sample| <= 16/32768 runs of at least 20 ms outside the edge 10 ms are
-    filled with +/-26/32768 deterministic dither; speech samples are unchanged.
-    Returns the number of frames filled.
-    """
-    frames = len(data) // 2
-    min_frames = max(1, int(sample_rate * FLOOR_MIN_S))
-    edge = int(sample_rate * FLOOR_EDGE_S)
-    seed = 0x9E3779B9
-    filled = 0
-    start = -1
-
-    def sample(frame: int) -> int:
-        return int.from_bytes(data[frame * 2:frame * 2 + 2], "little", signed=True)
-
-    for frame in range(frames + 1):
-        low = frame < frames and abs(sample(frame)) <= FLOOR_THRESHOLD
-        if low and start < 0:
-            start = frame
-            continue
-        if not low and start >= 0:
-            if frame - start >= min_frames and start > edge and frame < frames - edge:
-                for fill in range(start, frame):
-                    seed = (seed * 1664525 + 1013904223) & 0xFFFFFFFF
-                    value = FLOOR_AMPLITUDE if (seed & 0x80000000) else -FLOOR_AMPLITUDE
-                    data[fill * 2:fill * 2 + 2] = value.to_bytes(2, "little", signed=True)
-                filled += frame - start
-            start = -1
-    return filled
+ROUTE_FIELDS = ("provider_id", "model_id", "voice_used")
 
 
 def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def wav_info(path: Path) -> tuple[int, int, int, int]:
@@ -86,8 +52,8 @@ def trim_edges(path: Path) -> dict:
     with wave.open(str(path), "rb") as handle:
         params = handle.getparams()
         raw = handle.readframes(params.nframes)
-    if params.sampwidth != 2 or params.nchannels < 1 or not raw:
-        return {"trimmed_ms": 0.0, "lead_ms": 0.0, "trail_ms": 0.0}
+    if params.sampwidth != 2 or params.nchannels != 1 or not raw or len(raw) != params.nframes * 2:
+        raise ValueError("synthesis requires complete, nonempty mono PCM16 audio")
     samples = array.array("h")
     samples.frombytes(raw)
     if sys.byteorder != "little":
@@ -102,7 +68,7 @@ def trim_edges(path: Path) -> dict:
 
     first = next((i for i in range(frames) if active(i)), None)
     if first is None:
-        return {"trimmed_ms": 0.0, "lead_ms": 0.0, "trail_ms": 0.0}
+        raise ValueError("synthesis returned silent audio")
     last = next(i for i in range(frames - 1, -1, -1) if active(i))
     keep = max(1, round(params.framerate * EDGE_KEEP_S))
     start = max(0, first - keep)
@@ -124,7 +90,7 @@ def trim_edges(path: Path) -> dict:
 
 def synthesize(line: dict, out: Path, cli: str, speed: float, timeout: int) -> dict:
     command = [
-        cli, "tts", "synthesize",
+        cli, "tts", "synthesize", "--local-only",
         "--text", line["text"],
         "--voice", line["voice"],
         "--speed", f"{speed:.4f}",
@@ -156,9 +122,15 @@ def validate_lines(script: dict) -> list[dict]:
         required = ("id", "text", "voice", "target_start", "target_end")
         missing = [key for key in required if key not in line]
         if missing:
-            raise ValueError(f"line missing {missing}: {line}")
-        if not isinstance(line["id"], str) or line["id"] in seen:
-            raise ValueError(f"line id must be unique text: {line['id']!r}")
+            raise ValueError(f"line missing {missing}")
+        if not isinstance(line["id"], str) or not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", line["id"]) or line["id"] in seen:
+            raise ValueError("line id must be a unique filename-safe identifier")
+        if not isinstance(line["voice"], str) or not line["voice"].strip():
+            raise ValueError(f"line {line['id']} requires a voice")
+        expected = line.get("expect", {})
+        if not isinstance(expected, dict) or any(key not in ROUTE_FIELDS or not isinstance(value, str)
+                                                or not value.strip() for key, value in expected.items()):
+            raise ValueError(f"line {line['id']} has invalid expected route fields")
         seen.add(line["id"])
         if not isinstance(line["text"], str) or not line["text"].strip():
             raise ValueError(f"line {line['id']} has empty text")
@@ -173,12 +145,44 @@ def validate_lines(script: dict) -> list[dict]:
     return lines
 
 
+def measure_line(evidence: str, part: Path, record: dict, case: str, timeout: int) -> dict:
+    """Send the exact kept line through the shared read-only speak sensor."""
+    producer = part.with_suffix(".json")
+    producer.write_text(json.dumps({
+        "producer": "timed_speech", "record_id": record["sha256"], "job": "speak",
+        "case_key": case, "completed": True, "audio_path": str(part.resolve()),
+        "route_id": record["model_id"], "latency_ms": record["latency_ms"],
+        "audio_sha256": record["sha256"], "metadata": {k: record[k] for k in ROUTE_FIELDS},
+    }) + "\n")
+    proc = subprocess.run([evidence, "evaluate", "--record", str(producer)], check=True,
+                          text=True, capture_output=True, timeout=timeout)
+    measured = json.loads(proc.stdout)
+    result = measured["result"]
+    if (measured["job"] != "speak" or measured["route_id"] != record["model_id"]
+            or measured["record_id"] != record["sha256"] or not result.get("readings")
+            or type(result.get("passed")) is not bool):
+        raise ValueError("speech sensor returned incomplete or mismatched evidence")
+    return result
+
+
 def render(script: dict, out_dir: Path, cli: str, max_speed: float, min_speed: float,
-           min_fill: float, timeout: int) -> dict:
+           min_fill: float, timeout: int, evidence: str | None = None) -> dict:
     lines = validate_lines(script)
+    if not 0 < min_fill <= 1 or not 0 < min_speed <= max_speed <= 4:
+        raise ValueError("invalid fill or speed limits")
+    for line in lines:
+        speed = line.get("speed", 1.0)
+        if type(speed) not in (int, float) or not min_speed <= speed <= max_speed:
+            raise ValueError(f"line {line['id']} has invalid speed")
+    voices = {}
+    rate = None
     out_dir.mkdir(parents=True, exist_ok=True)
     parts = out_dir / "lines"
-    parts.mkdir(exist_ok=True)
+    # Claim the run atomically. Concurrent attempts must never overwrite
+    # another experiment's lines or leave a stale timeline next to a failure.
+    if (out_dir / "timeline.wav").exists() or (out_dir / "receipt.json").exists():
+        raise FileExistsError("timed speech requires a fresh output directory")
+    parts.mkdir()
     segments = []
     failed = []
     for line in lines:
@@ -189,9 +193,30 @@ def render(script: dict, out_dir: Path, cli: str, max_speed: float, min_speed: f
         for attempt in range(1, ATTEMPTS + 1):
             part = parts / f"{line['id']}-try{attempt}.wav"
             metadata = synthesize(line, part, cli, speed, timeout)
+            if metadata.get("provider_tier") != "PROVIDER_TIER_LOCAL" or any(
+                    not isinstance(metadata.get(k), str) or not metadata[k].strip() for k in ROUTE_FIELDS):
+                raise ValueError(f"line {line['id']} is missing a verified local provider, model or voice")
+            route = tuple(metadata[k] for k in ROUTE_FIELDS)
+            if any(metadata[k] != v for k, v in line.get("expect", {}).items()):
+                raise ValueError(f"line {line['id']} did not use the requested route")
+            if voices.setdefault(line["voice"], route) != route:
+                raise ValueError(f"line {line['id']} switched provider, model or voice")
+            latency = metadata.get("latency_ms")
+            if type(latency) not in (int, float) or not math.isfinite(latency) or latency < 0:
+                raise ValueError(f"line {line['id']} has invalid synthesis latency")
             trim = trim_edges(part)
-            sample_rate, channels, width, frames = wav_info(part)
-            duration = frames / sample_rate
+            sample_rate, _, _, frames = wav_info(part)
+            if rate is None:
+                rate = sample_rate
+                if lines[-1]["target_end"] * rate > (0xFFFFFFFF - 36) // 2:
+                    raise ValueError("timeline exceeds the PCM16 RIFF size limit")
+            if sample_rate != rate:
+                raise ValueError("timed speech lines must share a sample rate")
+            start_frame = round(line["target_start"] * rate)
+            window_frames = round(line["target_end"] * rate) - start_frame
+            if window_frames <= 0:
+                raise ValueError("line window is shorter than one audio frame")
+            duration = frames / rate
             record = {
                 "attempt": attempt,
                 "speed": round(speed, 4),
@@ -199,20 +224,19 @@ def render(script: dict, out_dir: Path, cli: str, max_speed: float, min_speed: f
                 "file": str(part.relative_to(out_dir)),
                 "sha256": sha256(part),
                 "trimmed_edges": trim,
-                "provider_id": metadata.get("provider_id"),
-                "model_id": metadata.get("model_id"),
-                "voice_used": metadata.get("voice_used"),
-                "latency_ms": metadata.get("latency_ms"),
+                "frames": frames,
+                **{key: metadata[key] for key in ROUTE_FIELDS},
+                "latency_ms": latency,
             }
             attempts.append(record)
-            if duration > window + 1e-4:
+            if frames > window_frames:
                 next_speed = min(max_speed, speed * duration / (window * 0.97))
                 if next_speed <= speed + 1e-4:
                     chosen = record
                     break
                 speed = next_speed
                 continue
-            if duration < window * min_fill and speed > min_speed + 1e-4:
+            if frames < window_frames * min_fill and speed > min_speed + 1e-4:
                 next_speed = max(min_speed, speed * duration / (window * 0.94))
                 if next_speed < speed - 1e-4:
                     speed = next_speed
@@ -221,12 +245,16 @@ def render(script: dict, out_dir: Path, cli: str, max_speed: float, min_speed: f
             break
         if chosen is None:
             chosen = attempts[-1]
-        fit = chosen["duration_s"] <= window + 1e-4
-        if not fit:
-            failed.append({"line": line["id"], "window_s": round(window, 4), "duration_s": chosen["duration_s"]})
+        fit = window_frames * min_fill <= chosen["frames"] <= window_frames
+        measurement = None
+        if evidence:
+            measurement = measure_line(evidence, out_dir / chosen["file"], chosen, line["id"], timeout)
+        if not fit or (measurement and not measurement["passed"]):
+            reason = "defect_floor" if fit else "underfill" if chosen["frames"] < window_frames else "overrun"
+            failed.append({"line": line["id"], "reason": reason, "window_s": round(window, 4), "duration_s": chosen["duration_s"]})
         segments.append({
             "id": line["id"],
-            "text": line["text"],
+            "text_sha256": hashlib.sha256(line["text"].encode()).hexdigest(),
             "voice": line["voice"],
             "emotion": line.get("emotion", ""),
             "energy": line.get("energy", ""),
@@ -235,60 +263,56 @@ def render(script: dict, out_dir: Path, cli: str, max_speed: float, min_speed: f
             "window_s": round(window, 4),
             "final": chosen,
             "fit": fit,
-            "fill_ratio": round(chosen["duration_s"] / window, 4),
+            "fill_ratio": round(chosen["frames"] / window_frames, 4),
+            "measurement": measurement,
             "attempts": attempts,
-            "final_start": line["target_start"],
-            "final_end": round(line["target_start"] + chosen["duration_s"], 4),
+            "final_start": start_frame / rate,
+            "final_end": (start_frame + chosen["frames"]) / rate,
         })
     result = {
-        "schema": "audio-tools.timed-speech/v1",
+        "schema": "audio-tools.timed-speech/v2",
         "script_id": script.get("id", "script"),
         "script_sha256": sha256(Path(script["_path"])) if "_path" in script else None,
         "route_cli": cli,
         "parameters": {"max_speed": max_speed, "min_speed": min_speed, "min_fill": min_fill, "attempts": ATTEMPTS},
         "segments": segments,
-        "all_fit": not failed,
+        "all_fit": all(s["fit"] for s in segments),
+        "defect_floor_passed": all(s["measurement"]["passed"] for s in segments) if evidence else None,
         "failed": failed,
     }
     if failed:
         (out_dir / "receipt.json").write_text(json.dumps(result, indent=2) + "\n")
         return result
-    rate = None
-    for segment in segments:
-        part = out_dir / segment["final"]["file"]
-        sr, channels, width, _frames = wav_info(part)
-        if channels != 1 or width != 2:
-            raise ValueError(f"timed speech expects mono 16-bit WAV, got channels={channels} width={width} from {part}")
-        if rate is None:
-            rate = sr
-        elif sr != rate:
-            raise ValueError(f"timed speech lines must share a sample rate, got {sr} and {rate}")
-    total = max(segment["target_end"] for segment in segments)
-    total_frames = round(total * rate)
-    timeline = bytearray(total_frames * 2)
-    for segment in segments:
-        part = out_dir / segment["final"]["file"]
-        with wave.open(str(part), "rb") as handle:
-            pcm = handle.readframes(handle.getnframes())
-        start_frame = round(segment["target_start"] * rate)
-        end_frame = start_frame + len(pcm) // 2
-        if end_frame > total_frames:
-            raise ValueError(f"line {segment['id']} exceeds timeline after fit check")
-        timeline[start_frame * 2:end_frame * 2] = pcm
-    filled_frames = apply_silence_floor_pcm(timeline, rate)
+    total_frames = round(segments[-1]["target_end"] * rate)
     output = out_dir / "timeline.wav"
-    with wave.open(str(output), "wb") as handle:
-        handle.setnchannels(1)
-        handle.setsampwidth(2)
-        handle.setframerate(rate)
-        handle.writeframes(bytes(timeline))
+    partial = output.with_suffix(".part")
+    # Keep memory bounded by the current block for long, sparse timelines.
+    silence = bytes(65536)
+    with wave.open(str(partial), "wb") as timeline:
+        timeline.setparams((1, 2, rate, total_frames, "NONE", ""))
+
+        def pad_to(frame: int) -> None:
+            if frame < timeline.tell():
+                raise ValueError("timeline overlaps the previous line")
+            while timeline.tell() < frame:
+                timeline.writeframesraw(silence[:(frame - timeline.tell()) * 2])
+
+        for segment in segments:
+            pad_to(round(segment["target_start"] * rate))
+            part = out_dir / segment["final"]["file"]
+            if sha256(part) != segment["final"]["sha256"]:
+                raise ValueError(f"line {segment['id']} changed after measurement")
+            with wave.open(str(part), "rb") as handle:
+                while pcm := handle.readframes(32768):
+                    timeline.writeframesraw(pcm)
+        pad_to(total_frames)
+    partial.replace(output)
     result["timeline"] = {
         "file": output.name,
         "sha256": sha256(output),
         "sample_rate": rate,
         "duration_s": round(total_frames / rate, 4),
         "bytes": output.stat().st_size,
-        "silence_floor_filled_frames": filled_frames,
     }
     (out_dir / "receipt.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
@@ -299,6 +323,7 @@ def main() -> int:
     parser.add_argument("script", type=Path)
     parser.add_argument("out_dir", type=Path)
     parser.add_argument("--cli", default="audio-tools")
+    parser.add_argument("--evidence", help="path to the Audio Tools evidence executable to require per-line defect floors")
     parser.add_argument("--max-speed", type=float, default=MAX_SPEED)
     parser.add_argument("--min-speed", type=float, default=MIN_SPEED)
     parser.add_argument("--min-fill", type=float, default=MIN_FILL)
@@ -306,10 +331,11 @@ def main() -> int:
     args = parser.parse_args()
     script = json.loads(args.script.read_text())
     script["_path"] = str(args.script.resolve())
-    result = render(script, args.out_dir, args.cli, args.max_speed, args.min_speed, args.min_fill, args.timeout)
-    print(json.dumps({"all_fit": result["all_fit"], "failed": result["failed"],
+    result = render(script, args.out_dir, args.cli, args.max_speed, args.min_speed, args.min_fill, args.timeout, args.evidence)
+    print(json.dumps({"all_fit": result["all_fit"], "defect_floor_passed": result["defect_floor_passed"],
+                      "failed": result["failed"],
                       "segments": [{k: s[k] for k in ("id", "fit", "fill_ratio", "final_start", "final_end")} for s in result["segments"]]}, indent=2))
-    return 0 if result["all_fit"] else 1
+    return 1 if result["failed"] else 0
 
 
 if __name__ == "__main__":

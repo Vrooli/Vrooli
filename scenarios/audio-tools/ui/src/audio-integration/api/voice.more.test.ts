@@ -1,3 +1,4 @@
+import { AudioFormat } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
 // Additional coverage for voice.ts — covering everything NOT touched by voice.test.ts:
 //   transcribeAudio/BypassFilter/WithRetry,
 //   wake-word API, speaker-verification API, blobFormat branches,
@@ -208,6 +209,16 @@ describe("transcribeAudioWithRetry", () => {
     expect(transcribe).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["degraded", "rejected", "unknown"])("preserves %s only for detailed clients", async speakerPolicy => {
+    const transcribe = vi.fn().mockResolvedValue({ text: "Private words", policyDetails: { speaker_policy: speakerPolicy } });
+    const api = createVoiceApi(makeFakeClient({ transcribe }));
+    const blob = makeBlob("audio/wav");
+    await expect(api.transcribeAudio(blob)).rejects.toThrow(/speaker/i);
+    await expect(api.transcribeAudioWithRetry(blob, 3)).rejects.toThrow(/speaker/i);
+    expect(transcribe).toHaveBeenCalledTimes(2);
+    await expect(api.transcribeAudioDetailed(blob)).resolves.toMatchObject({ speakerPolicy, text: "Private words" });
+  });
+
   it("pins retained recovery to the exact local model route", async () => {
     const transcribe = vi.fn().mockResolvedValue({ text: "recovered", providerTier: 1, providerId: "whisper-stt", modelId: "whisper-large-v3-turbo" });
     const api = createVoiceApi(makeFakeClient({ transcribe }));
@@ -342,7 +353,7 @@ describe("getWakeWordConfig", () => {
         template: {
           label: "hey vrooli",
           threshold: 0.8,
-          samples: [{ audio: new Uint8Array([1]), format: "wav", sampleRateHz: 16_000 }],
+          samples: [{ audio: new Uint8Array([1]), format: AudioFormat.WAV, sampleRateHz: 16_000 }],
           updatedAt: { seconds: 1_700_000_000n, nanos: 0 },
         },
       },
@@ -381,9 +392,10 @@ describe("updateWakeWordConfig", () => {
       config: { configured: true, template: { label: "test", threshold: 0.9, samples: [], updatedAt: undefined } },
     });
     const api = createVoiceApi(makeFakeClient({ updateWakeWordTemplate }));
-    const template = { label: "test", threshold: 0.9, samples: [] as never[], updatedAt: "" };
+    const samples = [{ audio: Uint8Array.of(9, 7), format: AudioFormat.WAV, sampleRateHz: 16_000 }];
+    const template = { label: "test", threshold: 0.9, samples, updatedAt: "server-only" };
     const result = await api.updateWakeWordConfig(template);
-    expect(updateWakeWordTemplate).toHaveBeenCalledTimes(1);
+    expect(updateWakeWordTemplate).toHaveBeenCalledWith({ template: { label: "test", threshold: 0.9, samples } });
     expect(result.configured).toBe(true);
   });
 });
@@ -690,7 +702,7 @@ describe("module-level lazy() singleton", () => {
     const updateWakeWordTemplate = vi.fn().mockResolvedValue({ config: { configured: true } });
     client = makeFakeClient({ updateWakeWordTemplate }, "http://lazy-test");
     setActiveAudioToolsClientForTesting(client);
-    const cfg = await updateWakeWordConfig({ label: "", threshold: 0, samples: [] as never[], updatedAt: "" });
+    const cfg = await updateWakeWordConfig({ label: "", threshold: 0, samples: [] });
     expect(cfg.configured).toBe(true);
   });
 

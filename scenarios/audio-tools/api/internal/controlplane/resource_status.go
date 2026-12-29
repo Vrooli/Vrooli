@@ -14,7 +14,9 @@ type ResourceStatus struct {
 	Resource   struct {
 		Serving bool `json:"serving"`
 		Raw     struct {
-			SelectedData struct {
+			PID            int    `json:"pid"`
+			ArtifactSHA256 string `json:"artifact_sha256"`
+			SelectedData   struct {
 				Name   string `json:"name"`
 				SHA256 string `json:"sha256"`
 			} `json:"selected_data"`

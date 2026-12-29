@@ -90,7 +90,7 @@ func protoSegment(value *sttchain.SegmentEvent) *sttv1.TranscribeStreamEvent {
 		DetectedLanguage: value.DetectedLanguage, ProviderTier: protomap.ProviderTierToProto(string(value.ProviderTier)),
 		ModelId: value.ModelID, LatencyMs: value.LatencyMs, SegmentId: value.SegmentID, Generation: value.Generation,
 		StartSample: value.StartSample, EndSample: value.EndSample, AlignmentQuality: value.AlignmentQuality,
-		SpeakerPolicy: value.SpeakerPolicy,
+		SpeakerPolicy: value.SpeakerPolicy, SpeakerPolicyCause: value.SpeakerPolicyCause.Code(),
 	}}}
 }
 
@@ -107,6 +107,7 @@ func protoSpeakerRejection(value *sttchain.SpeakerRejectionEvent) *sttv1.Transcr
 	}
 	return &sttv1.TranscribeStreamEvent{Event: &sttv1.TranscribeStreamEvent_SpeakerRejection{SpeakerRejection: &sttv1.StreamSpeakerRejection{
 		Reason: value.Reason, FallbackUsed: value.FallbackUsed, Score: value.Score, Threshold: value.Threshold,
+		SpeakerPolicyCause: value.SpeakerPolicyCause.Code(),
 	}}}
 }
 

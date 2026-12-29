@@ -8,7 +8,7 @@
 |---|---|---|
 | `audio-tools status` | Health probe (provided by cli-core's StandardScenarioApp) | `GET /health` |
 | `audio-tools stt transcribe --file PATH [--language EN] [--format FMT]` | Transcribe an audio file | `STTService.Transcribe` |
-| `audio-tools stt transcribe-stream --file PATH [--language EN] [--format pcm_s16le] [--chunk-bytes N]` | Stream-transcribe a file (one event per line) | `STTService.TranscribeStream` |
+| `audio-tools stt transcribe-stream --file PATH [--engine ID] [--segment-separation] [--language EN] [--format pcm_s16le] [--chunk-bytes N]` | Stream-transcribe a file (one event per line) | `STTService.TranscribeStream` |
 | `audio-tools stt recording-submit --file PATH --request-key UUID [--format FMT] [--language EN] [--model ID] [--diarize-speakers]` | Save a private audio file for local background transcription; optionally add anonymous speaker labels | `RecordingJobsService.SubmitRecordingJob`, with `RecordingUploadsService` for large files |
 | `audio-tools stt recording-get ID` | Read status, saved progress, or the final transcript | `RecordingJobsService.GetRecordingJob` |
 | `audio-tools stt recording-list` | List jobs for the authenticated account | `RecordingJobsService.ListRecordingJobs` |
@@ -16,18 +16,6 @@
 | `audio-tools stt recording-retry ID` | Retry a failed job while its source is available | `RecordingJobsService.RetryRecordingJob` |
 | `audio-tools stt stream-config` | Show the resolved streaming STT levers | `STTService.GetStreamConfig` |
 | `audio-tools stt stream-config-set [--streaming-mode auto\|off] [--strategy-preference …] [--vad-silence-ms N] [--overlap-window-ms N] [--overlap-commit-runs N] [--overlap-max-stall-rejects N]` | Mutate streaming STT levers (incl. the overlap stall-fallback; `0` disables it) | `STTService.UpdateStreamConfig` |
-| `audio-tools corpus list [--tag SUBSTR] [--limit N]` | List speech-eval corpus clips (newest first) | `CorpusService.ListClips` |
-| `audio-tools corpus import AUDIO_FILE --reference TEXT [--reference-file PATH] [--tags a,b] [--format pcm_s16le] [--sample-rate 16000] [--scripted]` | Import a PCM clip + ground-truth transcript into the corpus | `CorpusService.CreateClip` |
-| `audio-tools corpus get ID` | Show one clip's metadata | `CorpusService.GetClip` |
-| `audio-tools corpus delete ID` | Delete a clip (row + audio blob) | `CorpusService.DeleteClip` |
-| `audio-tools experiment start [--name LABEL] [--strategies …] [--clip-ids …] [--realtime-repeats N] [--latency-tail-seconds N] [--chunk-ms N] [--dropped-span-threshold N] [--overlap-max-window-ms N] [--seed N] [--long-form true] [--target-duration-seconds N] [--sweep-durations 30,60,120] [--gap-ms N] [--tag-contains SUBSTR] [--noise-types white,fan] [--snr-db 18,12,6] [--competing-voices toby] [--competing-text TEXT] [--target-profile-id ID] [--speaker-extraction true] [--speaker-verification true] [--speaker-mode filter] [--speaker-threshold 0.5] [--speaker-fallback false] [--speaker-ablation true] [--estimated-seconds N]` | Enqueue a persisted async STT experiment and return its id immediately; long-form mode concatenates selected clips with deterministic silence gaps, `--sweep-durations` materializes one input per requested duration for backend-owned scaling analysis, augmentation mixes generated noise or Kokoro voices at the SNR grid, speaker flags bind per-run extraction/verification without mutating live speaker config, and the report stores safety gates/length curves/scaling warnings (`--dropped-span-threshold`, default 4) with condition notes | `ExperimentService.StartExperiment` |
-| `audio-tools experiment get ID` | Show one experiment's persisted lifecycle state and run cells | `ExperimentService.GetExperiment` |
-| `audio-tools experiment wait ID` | Block once until the experiment reaches a terminal state; caller cancellation does not abort the run | `ExperimentService.WaitExperiment` |
-| `audio-tools experiment list [--status queued\|running\|succeeded\|failed\|canceled] [--limit N] [--offset N]` | List persisted experiments newest first | `ExperimentService.ListExperiments` |
-| `audio-tools experiment cancel ID` | Cancel a queued or running experiment | `ExperimentService.CancelExperiment` |
-| `audio-tools experiment watch ID` | Stream progress events for an active experiment | `ExperimentService.StreamExperimentEvents` |
-| `audio-tools experiment report ID` | Fetch the stored experiment report artifact and run-cell condition rows, including compact backend-owned scaling classifications when a duration sweep produced enough points | `ExperimentService.GetExperimentReport` |
-| `audio-tools experiment compare ID1,ID2[,ID3…]` | Compare two or more experiments; human output includes compact scaling verdicts when present, and `--json` carries the full recipes/reports/scaling points | `ExperimentService.CompareExperiments` |
 | `audio-tools tts synthesize --text TEXT [--voice ID] [--speed N] [--format FMT] [--out PATH]` | Synthesize speech audio | `TTSService.Synthesize` |
 | `audio-tools tts synthesize-stream --text TEXT [--voice ID] [--speed N] [--format FMT] [--out PATH]` | Stream-synthesize speech (writes frames to --out as they arrive) | `TTSService.SynthesizeStream` |
 | `audio-tools tts voices` | List canonical voices | `TTSService.ListVoices` |
@@ -50,16 +38,26 @@
 
 Output defaults to human-readable rendering; pass `--json` for machine output (Connect-RPC wire shape).
 
-Raw corpus imports use signed 16-bit mono PCM with a declared sample rate.
-The lab calculates duration from whole samples and checks timed references
-against the exact PCM endpoint. It stores the original bytes and content digest.
+See [Dictation Studio and local trials](eval-harness.md) for browser capture,
+corpus export and the local runner.
 
-One-shot transcription reports the speaker-extraction outcome when extraction
-is enabled. The transcript can use separated speech or the original speaker
-mix. A speaker-policy rejection returns a withheld transcript. JSON clients
-can read `policy_details.speaker_extraction_disposition` for `separated`,
-`original`, or `rejected`. Verification-only results and older servers may
-omit the field.
+When speaker filtering is active, `stt transcribe` and `stt transcribe-stream`
+withhold unverified words in both human and JSON output. Pan can still offer
+a draft for review when the saved policy permits fallback. A successful exit
+means the request completed. Check the speaker decision before using the words.
+
+* Uploads report `policy_details.speaker_policy`. Withheld uploads set
+  `filtered` and omit both the transcript and word timestamps. When extraction
+  is enabled, `speaker_extraction_disposition` distinguishes `separated`,
+  `original` and `rejected`.
+* Streams report `segment.speaker_policy`. An `applied` segment can carry
+  words. A `degraded` segment keeps its timing and policy with the words
+  removed. A `speaker_rejection` event records a rejection. After either
+  outcome, the CLI clears the combined final and review text. Earlier
+  verified segments may already have reached the caller.
+* An absent decision can mean verification was off or the server predates
+  this field. It supplies no identity proof. Once a stream reports a decision,
+  the CLI withholds later segments that omit it.
 
 `audio-tools stt transcribe-stream` uses Connect gRPC over HTTP/2. Against
 the local scenario API it uses h2c, matching the production handler wrapper,
@@ -72,6 +70,30 @@ locally and uses Audio Tools Transcode for other encoded inputs. Raw
 `--chunk-bytes` values round down to a complete two-byte sample, with a
 minimum of two bytes.
 
+If a local worker is starting, the CLI allows up to six five-second
+admission windows. Only a server-confirmed timeout before the first
+event permits another attempt. The CLI waits for acceptance before
+resending audio. A timeout during recognition ends the command.
+
+To separate overlapping voices for one stream, use an enrolled speaker
+with filtering and separation already enabled. The request leaves saved
+settings unchanged.
+
+```sh
+audio-tools stt transcribe-stream --file turn.wav --engine whisper-local \
+  --segment-separation --json
+```
+
+The CLI waits for an accepted `session_status` with `segment_separation: true`
+before uploading audio, including for format conversion. Without that
+confirmation the command fails. The server uses voice activity detection
+(VAD) and separates each final segment with a six-second time limit per
+separation. A timeout skips further separation on that turn and marks
+affected speech as degraded. There are no partial previews. The speaker verifier checks each
+result independently. The CLI withholds degraded or unverified text even
+when the server accepted the request. See [stream trials](dictation-trials.md#measure-stream-startup-and-speaker-rejection)
+for a paired comparison.
+
 For files over 10 MiB and up to 256 MiB, `recording-submit` transfers
 verified chunks and uses checkpointed local Whisper. If a transfer or
 submission is interrupted, run the same command with the same file,
@@ -82,10 +104,6 @@ or MP4, and supported single-track AAC or ALAC M4A with its index at the
 end. If a job reports that its recording needs seeking, resubmit it as
 WAV or as M4A optimized for streaming. Read the transcript payload with
 `recording-get ID --json`.
-
-The former synchronous eval command was retired on 2026-07-01. Use
-`audio-tools experiment start` plus `experiment wait`, `experiment report`,
-and `experiment compare` for all STT evaluation runs.
 
 The scenario CLI wraps the Go API clients and renders their results.
 Staged recording submission hashes the file locally and transfers it
@@ -185,8 +203,8 @@ audio-tools diagnostics run --capability stt --json
 
 A `quality_smoke_failed` STT step means a no-speech fixture leaked a
 surviving transcript — a hallucination-filter regression. Clean-speech WER
-drift warns but keeps the step green. For corpus-grade quality, use Dictation
-Studio experiments (see `docs/reference/eval-harness.md`).
+drift warns but keeps the step green. For diagnostic comparisons, see [Dictation
+Studio and local trials](eval-harness.md).
 
 ## Output contracts
 
@@ -245,7 +263,7 @@ For a command inside an existing domain:
 
 ## Command structure principles
 
-- **Subcommand groups** (`stt transcribe`, `experiment start`) over flat
+- **Subcommand groups** (`stt transcribe`, `tts synthesize`) over flat
   verbs. Discoverability via `--help` is the goal.
 - **Positionals for required identifiers, flags for optional inputs.**
 - **One command per API endpoint.** If you find yourself making two

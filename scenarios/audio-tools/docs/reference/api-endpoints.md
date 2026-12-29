@@ -8,7 +8,6 @@
 | `TTSService` | `api/handlers/tts` |
 | `SummarizeService` | `api/handlers/summarize` |
 | `AudioProcessingService` | `api/handlers/audio` |
-| `CorpusService` and `ExperimentService` | `api/handlers/corpus`, `api/handlers/experiment` |
 | `SettingsService`, `UsageService`, and `DiagnosticsService` | their matching handler domains |
 | `ModelRegistryService` | `api/handlers/models` |
 | `HealthService` | `api/handlers/health_status` |
@@ -16,6 +15,10 @@
 The authoritative wire contracts are the generated schemas under
 `packages/proto/schemas/audio-tools/v1/`. Handlers use generated Connect-RPC
 types. Clients must use generated clients instead of hand-written JSON shapes.
+
+[Dictation Studio](eval-harness.md) keeps saved corpus clips in browser
+storage. The Lab reads `STTService.GetRouteEvidence` and replays an explicitly
+chosen clip through `ModelRegistryService.ResolveModel` and `STTService.Transcribe`.
 
 ## REST and transport exceptions
 

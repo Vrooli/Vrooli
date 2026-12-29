@@ -2,6 +2,7 @@ package stt
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 
 	"audio-tools/internal/evidence"
@@ -12,7 +13,9 @@ import (
 
 func TestRouteEvidenceMatchesSelectorWithoutFallbackWrites(t *testing.T) {
 	ctx := context.Background()
-	store := newEvidenceTestStore(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "target.db")
+	store := openQualifiedStore(t, path)
 	rule := evidence.DefaultRule()
 	client := newSTTRuntimeClient(t, Deps{EngineResolver: testCPUPlacement(t), EvidenceRouter: evidence.NewRouter(store, rule)})
 	read := func() *sttv1.GetRouteEvidenceResponse {
@@ -27,9 +30,8 @@ func TestRouteEvidenceMatchesSelectorWithoutFallbackWrites(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, events)
 
-	audio := evidenceTestAudio(t)
-	ingestEvidenceTestTake(t, store, "whisper-small", "the quick brown fox jumps over the lazy dog", 100, audio)
-	ingestEvidenceTestTake(t, store, "whisper-medium", "the quick brown fox jumps over the lazy dog", 200, audio)
+	newControl(t, dir, "whisper-small", 100).importInto(t, path)
+	newControl(t, dir, "whisper-medium", 200).importInto(t, path)
 	measured := read()
 	owner, err := evidence.ExplainChoice(ctx, store, rule, evidence.ChoiceRequest{Job: evidence.JobDictate, Platform: evidenceHostPlatform(), Condition: "cpu"})
 	require.NoError(t, err)

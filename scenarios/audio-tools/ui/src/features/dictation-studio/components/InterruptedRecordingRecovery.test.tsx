@@ -36,7 +36,8 @@ describe("InterruptedRecordingRecovery", () => {
     expect(readRetiredRecordingWav).not.toHaveBeenCalled();
     expect(download).not.toHaveBeenCalled();
 
-    await act(async () => { fireEvent.click(button); });
+    fireEvent.click(button);
+    await waitFor(() => expect(download).toHaveBeenCalledOnce());
     expect(readRetiredRecordingWav).toHaveBeenCalledWith(expect.anything(), turn, expect.any(AbortSignal));
     expect(download).toHaveBeenCalledExactlyOnceWith(wav, "interrupted-dictation.wav");
   });
@@ -53,7 +54,8 @@ describe("InterruptedRecordingRecovery", () => {
 
   it("cancels an in-flight local read on navigation even if storage resolves afterwards", async () => {
     let resolve!: (value: Blob) => void;
-    readRetiredRecordingWav.mockReturnValue(new Promise<Blob>((done) => { resolve = done; }));
+    const read = new Promise<Blob>((done) => { resolve = done; });
+    readRetiredRecordingWav.mockReturnValue(read);
     const download = vi.fn();
     const { unmount } = renderWithProviders(<InterruptedRecordingRecovery current={null} onDownload={download} />);
     fireEvent.click(await screen.findByRole("button", { name }));
@@ -61,7 +63,43 @@ describe("InterruptedRecordingRecovery", () => {
     unmount();
     expect(signal.aborted).toBe(true);
 
-    await act(async () => { resolve(wav); });
+    await act(async () => { resolve(wav); await read; });
     expect(download).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes recordings from the same second, skipping the in-memory duplicate", async () => {
+    const download = vi.fn();
+    const other = { ...turn, key: "other:0" };
+    const third = { ...turn, key: "third:0" };
+    listRetired.mockResolvedValue([turn, other, third, { key: "expired", expiresAt: 0 }]);
+    renderWithProviders(<InterruptedRecordingRecovery current={{ key: turn.key, blob: wav }} onDownload={download} />);
+    const buttons = () => screen.getAllByRole("button", { name: new RegExp(name) });
+    await waitFor(() => expect(buttons()).toHaveLength(3));
+    expect(new Set(buttons().map(b => b.textContent)).size).toBe(3);
+    fireEvent.click(buttons()[0]!);
+    expect(readRetiredRecordingWav).not.toHaveBeenCalled();
+    expect(download).toHaveBeenCalledExactlyOnceWith(wav, "interrupted-dictation.wav");
+    fireEvent.click(buttons()[1]!);
+    await waitFor(() => expect(download).toHaveBeenCalledTimes(2));
+    expect(readRetiredRecordingWav).toHaveBeenCalledWith(expect.anything(), other, expect.any(AbortSignal));
+  });
+
+  it("retains a failed download for retry and refreshes after returning to a visible tab", async () => {
+    readRetiredRecordingWav.mockRejectedValueOnce(new Error("storage busy"));
+    const download = vi.fn();
+    renderWithProviders(<InterruptedRecordingRecovery current={null} onDownload={download} />);
+    const button = await screen.findByRole("button", { name });
+    fireEvent.click(button);
+    expect(await screen.findByRole("alert")).toHaveTextContent(strings.dictationStudio.interruptedDownloadFailed);
+    expect(download).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    await waitFor(() => expect(download).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("alert")).toBeNull();
+    listRetired.mockResolvedValue([]);
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => expect(screen.queryByRole("button", { name })).toBeNull());
+    listRetired.mockResolvedValue([turn]);
+    fireEvent(window, new Event("focus"));
+    expect(await screen.findByRole("button", { name })).toBeEnabled();
   });
 });

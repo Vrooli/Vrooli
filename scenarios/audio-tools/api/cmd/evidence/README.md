@@ -14,6 +14,14 @@ Both reports use the producer fingerprints from the plan. The nested
 report recomputes differences against the filtered baseline and omits
 latency because the run did not measure delivery time.
 
+To filter archived drafts before making a routing decision, send
+`{"text_policy":true,"texts":["Meet me tomorrow.","Thanks for watching."]}`
+on standard input to `evidence apply-dictation`. This runs the same default
+unary text policy without passing any labels or scores. Suppression leaves
+an empty string in place. The request takes either `text_policy` or a serving
+`contract`. [Offline retry plans](../../../docs/reference/dictation-trials.md#replay-a-second-decoder-on-weakly-voiced-speech)
+use this batch operation on both drafts.
+
 For each route and condition, the nested report groups nonblank drops
 under `suppression` by rule. `speech_dropped` counts speech cases and
 `exact_lost` counts those that previously matched the normalized reference.
@@ -309,3 +317,107 @@ The last rate counts nonempty responses divided by background attempts.
 Use the baseline and candidate route maps at the same processing stage.
 Raw decoder outputs measure decoder behavior only. A relative tie can still
 mean every control failed. This report alone does not authorize promotion.
+
+## Qualifying a dictation route on an isolated Linux CPU
+
+Use the existing [experiment runner](../../../scripts/audio_tools_improve.py)
+for a matched comparison. The Linux host needs RootlessKit with user and PID
+namespaces, the installed `resource-whisper` bridge, and the installed native
+runtime and model declared in [the Whisper resource](../../../../../resources/whisper/resource.json).
+The operation checks both digests, uses the declared CPU arguments and
+verifies the running worker's command line and listener. It acquires the
+runner's local inference lock. A busy slot, unavailable namespace, missing
+artifact or digest mismatch stops the capture. It never installs, contacts
+or changes the shared service.
+
+1. Freeze a `software_regression` cohort before recognition. Each entry in
+   `cases` needs an opaque `case_key`, `source_kind` set to
+   `first_party_control`, a nonempty `reference`, an absolute `audio_path`
+   to a PCM16 WAV and the lowercase SHA-256 of the WAV in `audio_sha256`.
+   Keep all intended attempts. Require at least four unique recordings and
+   a distinct case key per recording. Hold no-target tests separately.
+2. Pin a tier and critic fixtures. Use the same decoder for every transform
+   of one model so all candidates receive the same unedited transcripts.
+   A local plan using the checked-in cleanup contract looks like this.
+
+```json
+{
+  "schema": "audio-tools.experiment/v1",
+  "cohort": "frozen.json",
+  "tier": "tier.json",
+  "fixtures": "writing-controls.json",
+  "baseline": "whisper-small",
+  "decoders": {"local": {"model": "whisper-small", "isolated_cpu": true}},
+  "routes": {
+    "whisper-small": {"id": "whisper-small@v1", "decoder": "local"},
+    "dictation-cleanup-v1": {
+      "id": "dictation-cleanup@v1", "decoder": "local", "transforms": ["cleanup"]
+    }
+  }
+}
+```
+
+3. From the API directory run the plan with a new output directory. A
+   capture budget smaller than the cohort pauses before launch. Resume
+   with the same plan, source and output directory and a sufficient budget.
+
+```sh
+python3 ../scripts/audio_tools_improve.py run --plan plan.json --out-dir trial
+python3 ../scripts/audio_tools_improve.py status --out-dir trial
+```
+
+The runner invokes `evidence capture-cpu --cohort frozen.json --model
+whisper-small --out NEW_DIR`. The entire generation runs in a new PID
+namespace with only loopback networking. Readiness checks the authenticated
+listener without submitting audio. The first uncontested request is cold
+and subsequent requests are warm. Production health probes can consume
+ordinal 1, so an arbitrary first client request cannot substitute for it.
+The operation uses the Audio Tools Connect handler with default settings.
+The worker, bridge and edge launch plus listener readiness contribute to
+`startup_ms`. Each `latency_ms` measures local provider inference and
+`handler_ms` measures the handler call. These exclude end-user delivery.
+
+A complete generation publishes `receipt.json`, one `<case_key>.stt.json`
+per case and `cases.json` for diagnostic replay. Interrupted generations
+remain in a sibling `.partial-` directory. Retry with a fresh generation.
+The runner locks the original cohort, captures, receipt, calibration,
+source evidence database and input files. Keep the lock independent of
+candidate reports. It checks local integrity without attesting who wrote the files.
+
+4. Review the fixed-reference decisions. A passing result still needs an
+   explicit import. Use a separate disposable destination for software
+   verification. The following example assumes both reports qualified.
+
+```sh
+db=$(mktemp -d)/software.db
+ev=trial/evidence
+"$ev" qualify --db "$db" --lock trial/lock.json --result trial/whisper-small/result.json
+"$ev" qualify --db "$db" --lock trial/lock.json --result trial/dictation-cleanup-v1/result.json
+"$ev" explain --db "$db" --job dictate --platform linux/amd64 --condition cpu
+"$ev" snapshot --db "$db"
+```
+
+Every take must be present, local, recent and exactly correct after the
+declared Go transform. Any rejection, critical defect, review, failed
+sensor, missing phase, worker substitution or changed input blocks admission.
+The verifier checks the locked cohort order, generation, sequence numbers,
+audio and capture hashes, model, backend and timings. Archived, prompted,
+denoised and unidentified-speaker experiments cannot qualify the standard
+route. The current rule expires measurements after 30 days. The selector
+checks matched cohorts, corpus WER, exact fraction and latency. A tie can
+select a different route by ID alone. Inspect the decision before making
+any claim of improvement.
+
+5. To withdraw a qualification, use the exact `result_sha256` from the
+   import or snapshot. A verified failed report can also veto its route.
+
+```sh
+"$ev" rollback --db "$db" --result-sha256 "$RESULT_SHA256" --reason "canary failed"
+"$ev" ingest-rejection --db "$db" --lock failed/lock.json --result failed/whisper-small/result.json
+"$ev" explain --db "$db" --job dictate --platform linux/amd64 --condition cpu
+```
+
+The next selection uses a remaining qualified local route if available.
+A changed worker can also revoke a qualification during service. A
+rejected base cannot return through a transform. Software regression
+results grant no formal release or deployment approval.

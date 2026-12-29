@@ -17,6 +17,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"audio-tools/internal/tts"
 )
 
 // --- native streaming STT over the /v1/stream WebSocket contract -------------
@@ -351,8 +353,19 @@ func (s *KokoroStreamingSynthesizer) Start(ctx context.Context, request Request,
 		return nil, errors.New("audio-tools/duplex: synthesis text is empty")
 	}
 	voice := strings.TrimSpace(request.Voice)
-	if voice == "" || strings.Contains(voice, ".") || strings.Contains(voice, ":") {
+	switch {
+	case voice == "":
 		voice = s.cfg.DefaultVoice
+	case strings.HasPrefix(voice, tts.LocalPresetPrefix):
+		preset, ok := tts.FindLocalPreset(voice)
+		if !ok || preset.AdapterID != tts.AdapterLocalKokoro {
+			return nil, errors.New("audio-tools/duplex: unknown local Kokoro preset")
+		}
+		voice = preset.BackendVoice
+	case tts.LocalKokoroMapping[voice] != "":
+		voice = tts.LocalKokoroMapping[voice]
+	case strings.ContainsAny(voice, ".:"):
+		return nil, errors.New("audio-tools/duplex: unknown Kokoro voice")
 	}
 	body, _ := json.Marshal(map[string]any{
 		"model": s.cfg.Model, "input": text, "voice": voice,

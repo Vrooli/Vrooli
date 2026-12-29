@@ -50,7 +50,9 @@ function createAudioIntegrationTransport(baseUrl: string): Transport {
   const json = createConnectTransport({ baseUrl });
   const binary = createConnectTransport({ baseUrl, useBinaryFormat: true });
   return {
-    stream: json.stream,
+    stream(...args) {
+      return json.stream(...args);
+    },
     unary(method, ...args) {
       return (binaryMediaMethods.has(method) ? binary : json).unary(method, ...args);
     },

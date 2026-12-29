@@ -27,7 +27,8 @@ func TestImportRejectionChecksLockedTakesAndPersistsVeto(t *testing.T) {
 	req := evidence.ChoiceRequest{Job: evidence.JobDictate, Platform: rec.Platform, Condition: rec.Condition}
 	before, err := evidence.Select(ctx, store, evidence.DefaultRule(), req)
 	require.NoError(t, err)
-	require.Equal(t, route, before.RouteID)
+	require.True(t, before.Degraded)
+	require.NotContains(t, before.Reason, "rejected:")
 	require.NoError(t, store.Close())
 	raw, err := os.ReadFile(source)
 	require.NoError(t, err)
@@ -48,9 +49,10 @@ func TestImportRejectionChecksLockedTakesAndPersistsVeto(t *testing.T) {
 	tier := write("tier.json", map[string]string{"name": "test"})
 	lock := write("lock.json", map[string]any{"schema": "audio-tools.evidence-lock/v1", "files": []controlFile{db, frozen, tier}})
 	promoted := false
+	one := 1
 	r := controlResult{Schema: "audio-tools.control-result/v2", Job: rec.Job, Route: route, Version: version, Platform: rec.Platform, Condition: rec.Condition,
-		Scope: "fixed_reference", Critic: "critic:au5-dictation-v2", Decision: "reject", Promoted: &promoted, Comparisons: 1, Critical: 1,
-		DB: db, Frozen: frozen, Tier: tier, Lock: lock, Cases: []controlCase{{Key: rec.CaseKey, Take: take.TakeID, Reference: rec.ReferenceText, Hypothesis: rec.HypothesisText, Critical: 1}}}
+		Scope: "fixed_reference", Critic: "critic:au5-dictation-v2", Decision: "reject", Promoted: &promoted, Comparisons: 1, Critical: &one,
+		DB: db, Frozen: frozen, Tier: tier, Lock: lock, Cases: []controlCase{{Key: rec.CaseKey, Take: take.TakeID, Reference: rec.ReferenceText, Hypothesis: rec.HypothesisText, Critical: &one}}}
 	for _, version := range []string{"critic:au5-dictation-v2", "critic:au5-dictation-v3", "critic:au5-dictation-v4"} {
 		r.Critic = version
 		require.NoError(t, r.verify(ctx, lock.Path))
@@ -82,5 +84,5 @@ func TestImportRejectionChecksLockedTakesAndPersistsVeto(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, after.Degraded)
 	require.Contains(t, after.Reason, report.SHA256)
-	require.Len(t, after.Candidates[0].RejectionReasons, 1)
+	require.Contains(t, after.Reason, "rejected:"+version)
 }

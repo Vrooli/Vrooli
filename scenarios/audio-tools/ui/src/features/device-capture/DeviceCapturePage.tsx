@@ -6,8 +6,8 @@ import { DeviceCaptureRecorder } from "./DeviceCaptureRecorder";
  * Minimal browser-capture surface for a remote device (Track 0).
  *
  * The page mounts the shared streaming provider for live text and retains the
- * complete turn audio as an Audio Tools corpus clip, so a later model upgrade
- * can re-transcribe the original recording. A phone opens this route through a
+ * complete turn WAV and original-rate segments in the browser cache for
+ * local download. A phone opens this route through a
  * governed `reverse-tcp` tunnel, making `http://localhost:<ui-port>` a secure
  * context where getUserMedia is available without an APK.
  */

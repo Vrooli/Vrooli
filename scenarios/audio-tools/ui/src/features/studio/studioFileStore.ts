@@ -30,7 +30,7 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+export async function withStudioFiles<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await openDb();
   try {
     return await new Promise<T>((resolve, reject) => {
@@ -47,13 +47,13 @@ async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStor
 
 export function putStudioRecording(id: string, recording: StudioRecording): Promise<boolean> {
   memory.set(id, recording);
-  const committed = withStore("readwrite", store => store.put(recording, id)).then(() => true, () => false);
+  const committed = withStudioFiles("readwrite", store => store.put(recording, id)).then(() => true, () => false);
   writes.set(recording, committed);
   return committed;
 }
 
-export async function putStudioFile(id: string, file: File): Promise<void> {
-  await putStudioRecording(id, { file });
+export function putStudioFile(id: string, file: File): Promise<boolean> {
+  return putStudioRecording(id, { file });
 }
 
 // A removal applies only to the recording shown when it was confirmed.
@@ -93,14 +93,14 @@ export async function removeDictationAudio(take: StudioRecording): Promise<Remov
   }
   if (!take.revision) return "failed";
   try {
-    const stored = await withStore("readwrite", store => {
+    const stored: unknown = await withStudioFiles("readwrite", store => {
       const request = store.get(LAST_DICTATION);
       request.onsuccess = () => {
-        if (request.result?.revision === take.revision) store.delete(LAST_DICTATION);
+        if (decodeRecording(LAST_DICTATION, request.result)?.revision === take.revision) store.delete(LAST_DICTATION);
       };
       return request;
     });
-    if (stored && stored.revision !== take.revision) return "changed";
+    if (stored && decodeRecording(LAST_DICTATION, stored)?.revision !== take.revision) return "changed";
   } catch {
     return "failed";
   }
@@ -128,7 +128,7 @@ async function readRecording(id: string): Promise<StudioRecording | null> {
   if (id === LAST_DICTATION) {
     let recording: StudioRecording | null = null;
     try {
-      await withStore("readwrite", store => {
+      await withStudioFiles("readwrite", store => {
         const request = store.get(id);
         request.onsuccess = () => {
           recording = decodeRecording(id, request.result);
@@ -147,7 +147,7 @@ async function readRecording(id: string): Promise<StudioRecording | null> {
       // deletion based on an uncommitted revision.
     }
   }
-  return decodeRecording(id, await withStore("readonly", store => store.get(id)));
+  return decodeRecording(id, await withStudioFiles("readonly", store => store.get(id)));
 }
 
 export async function getStudioRecording(id: string): Promise<StudioRecording | null> {
@@ -164,7 +164,7 @@ export async function getStudioFile(id: string): Promise<File | null> {
 export async function deleteStudioFile(id: string): Promise<void> {
   memory.delete(id);
   try {
-    await withStore("readwrite", (store) => store.delete(id));
+    await withStudioFiles("readwrite", (store) => store.delete(id));
   } catch {
     /* ignore */
   }
@@ -173,7 +173,7 @@ export async function deleteStudioFile(id: string): Promise<void> {
 export async function clearStudioFiles(): Promise<void> {
   memory.clear();
   try {
-    await withStore("readwrite", (store) => store.clear());
+    await withStudioFiles("readwrite", (store) => store.clear());
   } catch {
     /* ignore */
   }

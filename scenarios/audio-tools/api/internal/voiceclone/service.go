@@ -34,11 +34,25 @@ type SynthesizeInput struct {
 	Text        string
 	Language    string
 	XVectorOnly bool
+	Qualify     bool // measure in memory and return readings only
+}
+
+// Qualification carries a consent-checked result without retaining the voice,
+// source digest, consent record, transcript or generated audio.
+type Qualification struct {
+	Job              evidence.Job            `json:"job"`
+	RouteID          string                  `json:"route_id"`
+	ModelRevision    string                  `json:"model_revision"`
+	XVectorOnly      bool                    `json:"x_vector_only"`
+	SourceDurationMs float64                 `json:"source_duration_ms"`
+	SourceActiveMs   float64                 `json:"source_active_ms"`
+	Result           evidence.EvaluateResult `json:"result"`
 }
 
 // SynthesizeOutput is one generated clone clip with its consent trace.
 type SynthesizeOutput struct {
 	WAV              []byte
+	Qualification    *Qualification
 	ConsentID        string
 	RouteID          string
 	SourceSHA256     string
@@ -193,6 +207,9 @@ func (s *Service) Synthesize(ctx context.Context, in SynthesizeInput) (Synthesiz
 	if s.engine == nil {
 		return SynthesizeOutput{}, ErrEngineUnavailable
 	}
+	if err := ctx.Err(); err != nil {
+		return SynthesizeOutput{}, err
+	}
 	res, err := s.engine.Synthesize(ctx, CloneRequest{
 		ReferenceWAV: in.SourceWAV, ReferenceText: rec.SourceText,
 		Text: in.Text, Language: language, XVectorOnly: xVector,
@@ -200,21 +217,52 @@ func (s *Service) Synthesize(ctx context.Context, in SynthesizeInput) (Synthesiz
 	if err != nil {
 		return SynthesizeOutput{}, err
 	}
-	// Egress check: revocation or expiry that landed during inference discards
-	// the generated audio before it can leave the service.
-	if err := s.authority.Verify(rec, digest, s.now()); err != nil {
+	// Guard the common service boundary for every engine. A canceled
+	// request, silent response or invalid WAV must never become a success.
+	if err := ctx.Err(); err != nil {
 		return SynthesizeOutput{}, err
+	}
+	info, err := WAVInfo(res.WAV)
+	if err != nil || info.ActiveMs == 0 {
+		return SynthesizeOutput{}, fmt.Errorf("%w: generated audio invalid or silent", ErrEngineFailed)
 	}
 	conditioned, err := ConditionCloneWAV(res.WAV)
 	if err != nil {
 		return SynthesizeOutput{}, fmt.Errorf("%w: condition generated audio: %v", ErrEngineFailed, err)
 	}
+	checkConsent := func() error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return s.authority.Verify(rec, digest, s.now())
+	}
+	// Check after conditioning and before any scoring or audio release.
+	if err := checkConsent(); err != nil {
+		return SynthesizeOutput{}, err
+	}
+	latency := float64(time.Since(start).Microseconds()) / 1000
+	if in.Qualify {
+		result, err := evidence.EvaluateTake(evidence.DefaultSensors(), evidence.EvaluateInput{
+			Job: evidence.JobClone, AudioWAV: conditioned, TargetWAV: in.SourceWAV, LatencyMs: latency,
+		})
+		if err != nil {
+			return SynthesizeOutput{}, fmt.Errorf("%w: clone measurement failed: %v", ErrEngineFailed, err)
+		}
+		status := s.engine.Status()
+		if err := checkConsent(); err != nil {
+			return SynthesizeOutput{}, err
+		}
+		return SynthesizeOutput{Qualification: &Qualification{
+			Job: evidence.JobClone, RouteID: status.RouteID, ModelRevision: status.ModelRevision,
+			XVectorOnly: xVector, SourceDurationMs: stats.DurationMs, SourceActiveMs: stats.ActiveMs,
+			Result: result,
+		}}, nil
+	}
 	return SynthesizeOutput{
 		WAV: conditioned, ConsentID: rec.ConsentID, RouteID: RouteID,
 		SourceSHA256: digest, SourceDurationMs: stats.DurationMs,
-		SourceActiveMs: stats.ActiveMs, DurationMs: res.DurationMs,
-		SampleRate: res.SampleRate, LatencyMs: float64(time.Since(start).Microseconds()) / 1000.0,
-		GenMs: res.GenMs, LoadMs: res.LoadMs,
+		SourceActiveMs: stats.ActiveMs, DurationMs: info.DurationMs,
+		SampleRate: info.SampleRate, LatencyMs: latency, GenMs: res.GenMs, LoadMs: res.LoadMs,
 	}, nil
 }
 
@@ -247,16 +295,7 @@ func (s *Service) Extract(ctx context.Context, in ExtractInput) (ExtractOutput, 
 		LatencyMs: float64(time.Since(start).Microseconds()) / 1000.0,
 	}
 	if len(in.TargetWAV) > 0 {
-		cfg := evidence.DefaultSensors().Jobs[string(evidence.JobClone)]
-		cloneCfg := evidence.CloneConfig{
-			MatchMin: 0.9, Bands: fallbackInt(cfg.Bands, 20),
-			MinHz: fallbackFloat(cfg.MinHz, 80), MaxHz: fallbackFloat(cfg.MaxHz, 7000),
-			FrameMs: fallbackFloat(cfg.FrameMs, 25), HopMs: fallbackFloat(cfg.HopMs, 10),
-			ActiveRMS: fallbackFloat(cfg.ActiveRMS, 0.01),
-		}
-		if cfg.MatchMin != nil {
-			cloneCfg.MatchMin = *cfg.MatchMin
-		}
+		cloneCfg := evidence.DefaultSensors().CloneConfig()
 		if before, err := evidence.CloneMatch(in.TargetWAV, in.AudioWAV, cloneCfg); err == nil {
 			out.TargetMatchBefore = &before
 		}
@@ -265,18 +304,4 @@ func (s *Service) Extract(ctx context.Context, in ExtractInput) (ExtractOutput, 
 		}
 	}
 	return out, nil
-}
-
-func fallbackInt(v, fallback int) int {
-	if v == 0 {
-		return fallback
-	}
-	return v
-}
-
-func fallbackFloat(v, fallback float64) float64 {
-	if v == 0 {
-		return fallback
-	}
-	return v
 }

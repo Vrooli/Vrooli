@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"github.com/vrooli/api-core/cloneconsent"
 	"github.com/vrooli/api-core/voicepcm"
 	"io"
@@ -192,7 +193,7 @@ func TestSynthesizeRefusesWithoutConsentAndReturnsNoAudio(t *testing.T) {
 
 func TestSynthesizeSuccessHeadersAndSmallSampleGuard(t *testing.T) {
 	outWAV := wavBytes(24000, 1.5, 0.2)
-	engine := &stubEngine{res: intclone.CloneResult{WAV: outWAV, SampleRate: 24000, DurationMs: 1500, GenMs: 100, LoadMs: 20}}
+	engine := &stubEngine{res: intclone.CloneResult{WAV: outWAV, GenMs: 100, LoadMs: 20}}
 	ts, auth, now, source, raw := newHandlerServer(t, engine, &stubExtractor{})
 	resp := doMultipart(t, ts.URL+"/v1/voiceclone/synthesize", map[string][]byte{
 		"source": source, "consent": raw, "text": []byte("Please leave the blue lantern."),
@@ -242,7 +243,7 @@ func TestSynthesizeSuccessHeadersAndSmallSampleGuard(t *testing.T) {
 }
 
 func TestSynthesizeRevokedConsentAfterInferenceReturns403(t *testing.T) {
-	engine := &stubEngine{res: intclone.CloneResult{WAV: wavBytes(24000, 1.0, 0.2), SampleRate: 24000}}
+	engine := &stubEngine{res: intclone.CloneResult{WAV: wavBytes(24000, 1.0, 0.2)}}
 	ts, auth, now, source, raw := newHandlerServer(t, engine, &stubExtractor{})
 	if err := auth.Revoke("vc-http-1", "revoked-before-request", now); err != nil {
 		t.Fatal(err)
@@ -295,5 +296,81 @@ func TestExtractRejectsBadAudio(t *testing.T) {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusBadRequest || ext.calls != 0 {
 		t.Fatalf("status=%d calls=%d", resp.StatusCode, ext.calls)
+	}
+}
+
+func TestQualifyScoresOnlyConsentedAudioAndDoesNotReturnIdentifiers(t *testing.T) {
+	// The approved tone is 24 kHz and the generated tone is 16 kHz.
+	engine := &stubEngine{res: intclone.CloneResult{WAV: wavBytes(16000, 1.5, .2)}}
+	ts, _, _, source, raw := newHandlerServer(t, engine, &stubExtractor{})
+	for _, tc := range []struct {
+		qualify string
+		consent []byte
+		status  int
+	}{
+		{"true", nil, http.StatusForbidden},
+		{"unclear", raw, http.StatusBadRequest},
+		{"true", raw, http.StatusOK},
+	} {
+		resp := doMultipart(t, ts.URL+"/v1/voiceclone/synthesize", map[string][]byte{
+			"source": source, "consent": tc.consent, "text": []byte("private script"), "qualify": []byte(tc.qualify),
+		})
+		body, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if err != nil || resp.StatusCode != tc.status || resp.Header.Get("Content-Type") != "application/json" ||
+			resp.Header.Get("Cache-Control") != "no-store" || resp.Header.Get("X-Voiceclone-Consent-Id") != "" {
+			t.Fatalf("expected uncached JSON, got %v, %v, %v", resp.StatusCode, resp.Header, err)
+		}
+		for _, secret := range []string{"RIFF", "vc-http-1", "private script", "hello", cloneconsent.SHA256Hex(source)} {
+			if bytes.Contains(body, []byte(secret)) {
+				t.Fatal("measurement leaked request data")
+			}
+		}
+		if tc.status == http.StatusOK {
+			var got intclone.Qualification
+			if err := json.Unmarshal(body, &got); err != nil || got.RouteID != intclone.RouteID || got.Job != "clone" || !got.Result.Passed || got.SourceDurationMs != 4000 {
+				t.Fatalf("measurement=%s, err=%v", body, err)
+			}
+		}
+	}
+	if engine.calls != 1 {
+		t.Fatalf("calls = %d, want only the admitted request", engine.calls)
+	}
+}
+
+func TestQualificationDoesNotEchoWorkerDiagnostics(t *testing.T) {
+	engine := &stubEngine{err: fmt.Errorf("%w: private script", intclone.ErrEngineFailed)}
+	ts, _, _, source, raw := newHandlerServer(t, engine, &stubExtractor{})
+	resp := doMultipart(t, ts.URL+"/v1/voiceclone/synthesize", map[string][]byte{
+		"source": source, "consent": raw, "text": []byte("private script"), "qualify": []byte("true"),
+	})
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil || resp.StatusCode != http.StatusBadGateway || !bytes.Contains(body, []byte("engine_failed")) || bytes.Contains(body, []byte("private script")) {
+		t.Fatal("expected only the public worker failure class")
+	}
+}
+
+func TestVoiceClonePayloadDeclarationsMatchHTTP(t *testing.T) {
+	want := map[string][2]string{
+		"voiceclone.readiness":  {"none", "json"},
+		"voiceclone.extract":    {"multipart/form-data", "binary"},
+		"voiceclone.synthesize": {"multipart/form-data", "binary"},
+	}
+	for _, endpoint := range hc.Endpoints {
+		expected, ok := want[endpoint.ID]
+		if !ok || endpoint.RESTException == nil || endpoint.RESTException.ProtoPayloads == nil {
+			t.Errorf("%s must declare its request, response and error payloads", endpoint.ID)
+			continue
+		}
+		payloads := endpoint.RESTException.ProtoPayloads
+		if payloads.Request.Transport != expected[0] || payloads.Response.Transport != expected[1] || payloads.Error.Transport != "json" ||
+			payloads.Error.Conformance != "external_shape" || payloads.Response.Conformance != "external_shape" {
+			t.Errorf("%s has incompatible payload declarations: %+v", endpoint.ID, payloads)
+		}
+		delete(want, endpoint.ID)
+	}
+	if len(want) > 0 {
+		t.Errorf("missing endpoint declarations: %v", want)
 	}
 }

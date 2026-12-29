@@ -12,7 +12,7 @@ const recorderError = new Error("fixture recorder failure");
 let bytes = webm;
 let mime = "audio/webm;codecs=opus";
 let supported = mime;
-let recorder: FakeRecorder | undefined;
+const last: { recorder?: FakeRecorder } = {};
 let track: FakeTrack;
 let getUserMedia: ReturnType<typeof vi.fn>;
 let fail: "constructor" | "start" | "stop" | "no-stop-event" | undefined;
@@ -33,7 +33,7 @@ class FakeRecorder {
 
   constructor(_stream: MediaStream, readonly options?: MediaRecorderOptions) {
     if (fail === "constructor") throw recorderError;
-    recorder = this;
+    last.recorder = this;
   }
 
   start() {
@@ -55,7 +55,7 @@ class FakeRecorder {
 beforeEach(() => {
   vi.useFakeTimers();
   fail = undefined;
-  recorder = undefined;
+  delete last.recorder;
   mime = "audio/webm;codecs=opus";
   supported = mime;
   bytes = webm;
@@ -86,7 +86,10 @@ describe("admin enrollment recorder", () => {
     const wake = await recordWakeWordSample();
     wake.stop();
     expect(await wake.done).toEqual({ audio: mp4, format: AudioFormat.AAC, sampleRateHz: 44_100 });
-    expect(getUserMedia).toHaveBeenCalledWith({ audio: true });
+    expect(getUserMedia).toHaveBeenNthCalledWith(1, { audio: true });
+    expect(getUserMedia).toHaveBeenNthCalledWith(2, {
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
   });
 
   it.each([
@@ -97,18 +100,18 @@ describe("admin enrollment recorder", () => {
     mime = "audio/webm";
     supported = type;
     const speaker = await recordEnrollmentClip();
-    expect(recorder?.options?.mimeType).toBe(type);
+    expect(last.recorder?.options?.mimeType).toBe(type);
     await vi.advanceTimersByTimeAsync(MAX_ENROLL_CLIP_MS);
     expect(await speaker.done).toEqual({ audio: source, format });
     speaker.stop();
-    expect(recorder?.stop).toHaveBeenCalledTimes(1);
+    expect(last.recorder?.stop).toHaveBeenCalledTimes(1);
     expect(track.stop).toHaveBeenCalledTimes(1);
   });
 
   it("auto-stops wake-word samples at three seconds", async () => {
     const handle = await recordWakeWordSample();
     await vi.advanceTimersByTimeAsync(2999);
-    expect(recorder?.stop).not.toHaveBeenCalled();
+    expect(last.recorder?.stop).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(await handle.done).toEqual({ audio: webm, format: AudioFormat.WEBM, sampleRateHz: 44_100 });
     expect(track.stop).toHaveBeenCalledTimes(1);
@@ -166,7 +169,7 @@ describe("admin enrollment recorder", () => {
 
   it("releases the mic and discards audio after a recorder error or track ending", async () => {
     const failed = await recordWakeWordSample();
-    recorder?.onerror?.();
+    last.recorder?.onerror?.();
     await expect(failed.done).rejects.toThrow(/record/i);
     const ended = await recordWakeWordSample();
     endMicrophoneTrack(track, "wake-word-enrollment");
@@ -184,7 +187,7 @@ describe("admin enrollment recorder", () => {
     allow({ getTracks: () => [track] });
     await expect(pending).rejects.toHaveProperty("name", "AbortError");
     expect(track.stop).toHaveBeenCalledTimes(1);
-    expect(recorder).toBeUndefined();
+    expect(last.recorder).toBeUndefined();
   });
 
   it("discards an active capture after cancellation, even when native events arrive later", async () => {
@@ -193,7 +196,7 @@ describe("admin enrollment recorder", () => {
     const canceled = expect(handle.done).rejects.toHaveProperty("name", "AbortError");
     attempt.abort();
     await canceled;
-    expect(recorder?.stop).toHaveBeenCalledTimes(1);
+    expect(last.recorder?.stop).toHaveBeenCalledTimes(1);
     expect(track.stop).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
   });

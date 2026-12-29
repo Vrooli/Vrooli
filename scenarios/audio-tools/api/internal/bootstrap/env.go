@@ -76,6 +76,7 @@ type Env struct {
 	KyutaiURL                     string
 	SherpaURL                     string
 	SpeakerVerificationURL        string
+	managedSpeaker                bool
 	SpeechActivityURL             string
 	NemotronURL                   string
 	OllamaURL                     string
@@ -105,6 +106,7 @@ type Env struct {
 func Load() Env {
 	budgetMicros, _ := strconv.ParseUint(strings.TrimSpace(os.Getenv("AUDIO_GPT_LIVE_MAX_SESSION_BUDGET_MICROS")), 10, 64)
 	whisperURL := ResourceURL("AUDIO_WHISPER_URL", "WHISPER_URL")
+	speakerURL := ResourceURL("AUDIO_SPEAKER_VERIFICATION_URL", "SPEAKER_VERIFICATION_URL")
 	var whisperOwner *activityedge.WhisperInferenceClient
 	if whisperURL != "" && whisperURL == Optional("WHISPER_URL") {
 		whisperOwner = activityedge.NewWhisperInferenceClient(Optional(activityedge.WhisperOwnerDirectoryEnv))
@@ -118,7 +120,8 @@ func Load() Env {
 		TTSBackend:                    Or("AUDIO_TTS_BACKEND", "auto"),
 		KyutaiURL:                     ResourceURL("AUDIO_KYUTAI_URL", "KYUTAI_URL"),
 		SherpaURL:                     ResourceURL("AUDIO_SHERPA_URL", "SHERPA_ONNX_URL"),
-		SpeakerVerificationURL:        ResourceURL("AUDIO_SPEAKER_VERIFICATION_URL", "SPEAKER_VERIFICATION_URL"),
+		SpeakerVerificationURL:        speakerURL,
+		managedSpeaker:                speakerURL != "" && speakerURL == Optional("SPEAKER_VERIFICATION_URL"),
 		SpeechActivityURL:             ResourceURL("AUDIO_SPEECH_ACTIVITY_URL", "SPEECH_ACTIVITY_URL"),
 		NemotronURL:                   ResourceURL("AUDIO_NEMOTRON_URL", "NEMOTRON_STT_URL"),
 		OllamaURL:                     ResourceURL("AUDIO_OLLAMA_URL", "OLLAMA_URL"),

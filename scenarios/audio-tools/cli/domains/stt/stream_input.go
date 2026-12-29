@@ -20,7 +20,7 @@ const (
 	streamSampleBytes = 2
 )
 
-// readStreamPCM normalizes before opening the durable stream. Its ledger
+// readStreamPCM normalizes before sending chunks. The durable ledger
 // records the transmitted coordinates before the server's decoder runs.
 func (h *handlers) readStreamPCM(ctx context.Context, path, format string) ([]byte, error) {
 	format = strings.ToLower(strings.TrimSpace(format))

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { cleanupTestProviders } from "@vrooli/api-base/testing";
 import { renderWithProviders } from "../../test-utils";
 import { strings } from "../../consts/strings";
 import { makeApiError } from "../../api/client";
@@ -20,20 +21,19 @@ vi.mock("../../services/diagnostics", () => ({
 import { SummarizeTryIt } from "./SummarizeTryIt";
 import { summarize } from "../../services/diagnostics";
 
+const summary = {
+  text: "the summary",
+  promptTokens: 4,
+  outputTokens: 3,
+  trace: { providerTier: "local", providerId: "ollama", modelId: "llama3", latencyMs: 11 },
+};
+
 beforeEach(() => {
-  vi.mocked(summarize).mockResolvedValue({
-    ok: true,
-    data: {
-      text: "the summary",
-      promptTokens: 4,
-      outputTokens: 3,
-      trace: { providerTier: "local", providerId: "ollama", modelId: "llama3", latencyMs: 11 },
-    },
-  });
+  vi.mocked(summarize).mockResolvedValue({ ok: true, data: summary });
 });
 
 afterEach(() => {
-  cleanup();
+  cleanupTestProviders();
   vi.clearAllMocks();
 });
 
@@ -55,7 +55,7 @@ describe("SummarizeTryIt", () => {
     await user.type(screen.getByLabelText(strings.diagnostics.summarizeInputLabel), "text to summarize");
     await user.click(screen.getByRole("button", { name: new RegExp(strings.diagnostics.summarizeAction, "i") }));
     await waitFor(() => expect(vi.mocked(summarize)).toHaveBeenCalledWith("text to summarize", "heavy", "summarize.audio_tools.quality", expect.any(AbortSignal)));
-    expect(await screen.findByText(/^the summary$/)).toBeInTheDocument();
+    expect(await screen.findByText(summary.text)).toBeInTheDocument();
     expect(onTrace).toHaveBeenCalledWith(expect.objectContaining({ providerId: "ollama" }));
   });
 
@@ -69,9 +69,9 @@ describe("SummarizeTryIt", () => {
   });
 
   it("aborts a cancelled summary and ignores its response after a replacement starts", async () => {
-    const original = await vi.mocked(summarize).getMockImplementation()!("text");
     let resolveOriginal!: (response: Awaited<ReturnType<typeof summarize>>) => void;
-    vi.mocked(summarize).mockImplementationOnce(() => new Promise((resolve) => { resolveOriginal = resolve; }));
+    const original = new Promise<Awaited<ReturnType<typeof summarize>>>((resolve) => { resolveOriginal = resolve; });
+    vi.mocked(summarize).mockReturnValueOnce(original);
     const user = userEvent.setup();
     const onTrace = vi.fn();
     renderWithProviders(<SummarizeTryIt onTrace={onTrace} />);
@@ -85,8 +85,12 @@ describe("SummarizeTryIt", () => {
     expect(signal?.aborted).toBe(true);
     await user.click(action());
 
-    expect(await screen.findByText("the summary")).toBeInTheDocument();
-    await act(async () => resolveOriginal(original));
+    expect(await screen.findByText(summary.text)).toBeInTheDocument();
+    await act(async () => {
+      resolveOriginal({ ok: true, data: { ...summary, text: "stale summary" } });
+      await original;
+    });
+    expect(screen.getByText(summary.text)).toBeInTheDocument();
     expect(onTrace).toHaveBeenCalledOnce();
   });
 });

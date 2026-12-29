@@ -3,6 +3,13 @@
   "notes": "Executable route contracts for kept post-processor versions. The route id is the evidence-store route identity; base_model is the local STT model that produces raw text, and transforms run in declared order. No hidden weights or defaults; the checked selection rule chooses the route and this contract only maps it to an executable plan.",
   "routes": [
     {
+      "route_id": "dictation-cleanup-v1",
+      "version": "dictation-cleanup@v1",
+      "job": "dictate",
+      "base_model": "whisper-small",
+      "transforms": ["cleanup"]
+    },
+    {
       "route_id": "dictation-dictionary-v5",
       "version": "dictation-dictionary@v5",
       "job": "dictate",

@@ -92,13 +92,8 @@ func buildDuplex(ctx context.Context, env Env, chains Chains, logger logx.Logger
 			logger.Printf("duplex Ollama responder unavailable, using local dialog responder: %v", err)
 		}
 	}
-	vadConfig := duplex.DefaultVADConfig()
-	// A 600 ms silence window is the calibrated endpointing for the streaming
-	// chain: it gives the 1200 ms response budget ample room while avoiding
-	// clipping natural mid-sentence pauses.
-	vadConfig.EndSilenceMs = 600
 	local := duplex.NewLocalChain(duplex.LocalChainConfig{
-		VAD: vadConfig, Recognizer: localStt, Synthesizer: localTts,
+		VAD: duplex.DefaultVADConfig(), Recognizer: localStt, Synthesizer: localTts,
 		Responder: responder,
 	})
 	openai := duplex.NewOpenAIRealtimeAdapter("openai-realtime", "gpt-realtime-2.1",
@@ -118,20 +113,17 @@ func buildDuplex(ctx context.Context, env Env, chains Chains, logger logx.Logger
 		openai.Pricing = pricing
 		gemini.Pricing = pricing
 	}
+	localRoute := local.Route()
+	openaiRoute := openai.Route("OpenAI Realtime (ceiling)", env.GPTLiveMaxSessionBudgetMicros)
+	geminiRoute := gemini.Route("Gemini Live (ceiling)", env.GPTLiveMaxSessionBudgetMicros)
 	registry, err := duplex.NewProviderRegistry(
-		duplex.ProviderRegistration{ProviderID: "local-duplex", Provider: local, ModelID: "local-chain-v1"},
-		duplex.ProviderRegistration{ProviderID: "openai-realtime", Provider: openai, ModelID: "gpt-realtime-2.1"},
-		duplex.ProviderRegistration{ProviderID: "gemini-live", Provider: gemini, ModelID: "gemini-live-2.5-flash"},
+		localRoute.Registration(local), openaiRoute.Registration(openai), geminiRoute.Registration(gemini),
 	)
 	if err != nil {
 		logger.Printf("duplex registry failed: %v", err)
 		return nil
 	}
-	routes := []duplex.Route{
-		{ID: "local", ProviderID: "local-duplex", ModelID: "local-chain-v1", Kind: duplex.RouteLocal, Label: "Local chain", Default: true},
-		{ID: "openai-realtime", ProviderID: "openai-realtime", ModelID: "gpt-realtime-2.1", Kind: duplex.RouteHosted, Label: "OpenAI Realtime (ceiling)", Ceiling: true, MinBudgetMicros: 1000, MaxBudgetMicros: env.GPTLiveMaxSessionBudgetMicros},
-		{ID: "gemini-live", ProviderID: "gemini-live", ModelID: "gemini-live-2.5-flash", Kind: duplex.RouteHosted, Label: "Gemini Live (ceiling)", Ceiling: true, MinBudgetMicros: 1000, MaxBudgetMicros: env.GPTLiveMaxSessionBudgetMicros},
-	}
+	routes := []duplex.Route{localRoute, openaiRoute, geminiRoute}
 	var admission duplex.ReservingAdmission
 	if strings.TrimSpace(env.LPBSBaseURL) != "" && env.GPTLiveMaxSessionBudgetMicros > 0 {
 		tokens, tokenErr := duplex.NewAccountCreditServiceTokensWithResolver(duplexCredentialSource{}, func(callCtx context.Context) (string, error) {

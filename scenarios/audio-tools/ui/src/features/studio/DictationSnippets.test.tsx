@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { renderWithProviders as render } from "../../test-utils";
 import { afterEach, expect, it } from "vitest";
 import { strings } from "../../consts/strings";
 import { DictationSnippets } from "./DictationSnippets";
@@ -65,4 +66,69 @@ it("merges a delayed import with snippets added in another tab", async () => {
     await loading;
   });
   expect(JSON.parse(localStorage.getItem(SNIPPETS_KEY)!)).toEqual([original, imported]);
+});
+
+it("withholds a click on a snippet revoked before the storage notification", () => {
+  localStorage.setItem(SNIPPETS_KEY, JSON.stringify([original]));
+  const inserted: string[] = [];
+  function Library() {
+    return <DictationSnippets library={useSnippets()} insert={value => inserted.push(value)} />;
+  }
+  render(<Library />);
+  const insert = screen.getByText(s.insert);
+  fireEvent.click(insert);
+  expect(inserted).toEqual([original.text]);
+  localStorage.removeItem(SNIPPETS_KEY);
+  fireEvent.click(insert);
+  expect(inserted).toEqual([original.text]);
+  expect(screen.getByText(s.conflict)).toBeInTheDocument();
+});
+
+it.each([
+  ["{", s.invalid],
+  ["[]", s.invalid],
+  [JSON.stringify([{ name: "signature", text: "Sam" }]), s.invalid],
+  [JSON.stringify([imported, { phrase: "MY ADDRESS.", text: "Replacement" }]), s.duplicate],
+])("rejects an invalid or conflicting import without changing the library (%s)", async (content, message) => {
+  const saved = JSON.stringify([original]);
+  localStorage.setItem(SNIPPETS_KEY, saved);
+  render(<Editor />);
+  fireEvent.change(screen.getByLabelText(s.import), { target: { files: [{ text: () => Promise.resolve(content) }] } });
+  expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  expect(screen.queryByText(imported.phrase)).toBeNull();
+  expect(localStorage.getItem(SNIPPETS_KEY)).toBe(saved);
+});
+
+it("keeps a duplicate draft editable, allows cancellation and removes only the chosen snippet", async () => {
+  localStorage.setItem(SNIPPETS_KEY, JSON.stringify([original]));
+  render(<Editor />);
+  fireEvent.change(screen.getByLabelText(s.phrase), { target: { value: "My Address" } });
+  fireEvent.change(screen.getByLabelText(s.body), { target: { value: "Unsaved address" } });
+  fireEvent.click(screen.getByText(s.save));
+  expect(await screen.findByRole("alert")).toHaveTextContent(s.duplicate);
+  expect(screen.getByLabelText(s.body)).toHaveValue("Unsaved address");
+  fireEvent.click(screen.getByText(s.cancel));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByLabelText(s.body)).toHaveValue("");
+  fireEvent.click(screen.getByText(s.edit));
+  expect(screen.getByLabelText(s.body)).toHaveValue(original.text);
+  fireEvent.click(screen.getByText(s.remove));
+  await waitFor(() => expect(screen.queryByText(original.phrase)).toBeNull());
+  expect(localStorage.getItem(SNIPPETS_KEY)).toBeNull();
+  expect(screen.queryByLabelText(s.armed)).toBeNull();
+});
+
+it("preserves unreadable storage even if damaged while the writer was editing", async () => {
+  localStorage.setItem(SNIPPETS_KEY, JSON.stringify([original]));
+  const view = render(<Editor />);
+  fireEvent.change(screen.getByLabelText(s.phrase), { target: { value: imported.phrase } });
+  fireEvent.change(screen.getByLabelText(s.body), { target: { value: imported.text } });
+  localStorage.setItem(SNIPPETS_KEY, "{");
+  fireEvent.click(screen.getByText(s.save));
+  expect(await screen.findByRole("alert")).toHaveTextContent(s.storage);
+  expect(localStorage.getItem(SNIPPETS_KEY)).toBe("{");
+  view.unmount();
+  render(<Editor />);
+  expect(screen.getByRole("alert")).toHaveTextContent(s.storage);
+  expect(screen.queryByLabelText(s.armed)).toBeNull();
 });

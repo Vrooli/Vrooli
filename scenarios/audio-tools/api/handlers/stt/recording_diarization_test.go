@@ -193,6 +193,7 @@ func TestTranscribeOptInAttachesSpeakerTurnsAndWordIDs(t *testing.T) {
 	require.Len(t, got.Msg.GetDiarizationTurns(), 1)
 	require.Equal(t, "recording.wav", diarizer.filename)
 	require.Equal(t, wav, diarizer.payload, "without request-scoped denoise diarization must retain the original source")
+	require.NotContains(t, got.Msg.GetPolicyDetails(), "ingress_denoise")
 }
 
 func TestTranscribeDenoiseOptInUsesSameCanonicalAudioForASRAndDiarization(t *testing.T) {
@@ -221,5 +222,6 @@ func TestTranscribeDenoiseOptInUsesSameCanonicalAudioForASRAndDiarization(t *tes
 	require.NoError(t, err)
 	require.Equal(t, pcm, transcribed)
 	require.Equal(t, audioformat.WAVFromCanonicalPCM(transcribed), diarizer.payload)
+	require.Equal(t, "true", response.Msg.GetPolicyDetails()["ingress_denoise"])
 	require.Equal(t, "hello", response.Msg.GetText())
 }

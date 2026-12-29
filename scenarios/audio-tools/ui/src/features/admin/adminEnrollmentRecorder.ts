@@ -1,4 +1,4 @@
-import { acquireMicStream, type MicReleaseReason } from "@vrooli/audio-capture-browser";
+import { acquireMicStream, WAKE_WORD_AUDIO_CONSTRAINTS, type MicReleaseReason } from "@vrooli/audio-capture-browser";
 import { AudioFormat } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
 import { recordingContainerFormat } from "../../services/recordingInput";
 
@@ -24,12 +24,15 @@ export async function recordAdminEnrollment(
   const mimeType = typeof MediaRecorder !== "undefined" && typeof MediaRecorder.isTypeSupported === "function" &&
     sourceTypes.find((type) => MediaRecorder.isTypeSupported(type));
   if (!mimeType) throw new Error("This browser has no supported audio format for enrollment.");
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error("Microphone access is unavailable in this browser.");
+  if (!("mediaDevices" in navigator) || typeof navigator.mediaDevices.getUserMedia !== "function") throw new Error("Microphone access is unavailable in this browser.");
 
-  let onLeaseRelease: (() => void) | undefined;
-  const lease = await acquireMicStream(owner, { audio: true }, {
+  // During acquisition a release is reported by lease.released. Once recording
+  // starts it also needs to settle the pending clip.
+  let onLeaseRelease: () => void = () => undefined;
+  const audio = owner === "wake-word-enrollment" ? WAKE_WORD_AUDIO_CONSTRAINTS : true;
+  const lease = await acquireMicStream(owner, { audio }, {
     signal,
-    onRelease: () => onLeaseRelease?.(),
+    onRelease: () => onLeaseRelease(),
   });
 
   let recorder: MediaRecorder;
@@ -39,7 +42,8 @@ export async function recordAdminEnrollment(
     recorder = new MediaRecorder(lease.stream, { mimeType });
     // This is the microphone's reported capture rate. The container carries
     // the decoder metadata, and a browser may leave the capture rate unknown.
-    sampleRateHz = lease.stream.getAudioTracks()[0]?.getSettings?.().sampleRate ?? 0;
+    const track = lease.stream.getAudioTracks()[0];
+    sampleRateHz = typeof track?.getSettings === "function" ? track.getSettings().sampleRate ?? 0 : 0;
   } catch (error) {
     lease.release("setup-error");
     throw error;
@@ -121,12 +125,10 @@ export async function recordAdminEnrollment(
   };
   onLeaseRelease = () => fail(new Error("The microphone recording was interrupted."), "ended");
   try {
-    recorder.start();
-    if (!released) {
-      timer = setTimeout(stop, maxMs);
-      signal?.addEventListener("abort", onAbort, { once: true });
-      if (signal?.aborted) onAbort();
-    }
+    timer = setTimeout(stop, maxMs);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (signal?.aborted) onAbort();
+    else recorder.start();
   } catch (error) {
     cleanup("setup-error");
     throw error;

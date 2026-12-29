@@ -114,7 +114,7 @@ func (c *Claim) GPUUUID() string {
 }
 
 func admit(ctx, lifetime context.Context, admitter Admitter, route routes.Route, jobID string) (*Claim, error) {
-	return admitWork(ctx, lifetime, admitter, route.ID(), WorkFor(route, jobID))
+	return admitWork(ctx, lifetime, admitter, route.ID(), WorkFor(route, jobID), nil)
 }
 
 // RunOnce owns the broker connection for a bounded standalone dispatch.
@@ -125,22 +125,47 @@ func RunOnce(ctx context.Context, provider string, demand sharedcapacity.Demand,
 			err = errors.Join(err, closeErr)
 		}
 	}()
-	return runInteractive(ctx, broker, provider, demand, fn)
+	return runInteractive(ctx, broker, provider, demand, StandardInference, fn)
+}
+
+// InferencePhase sets the willingness to wait for the same CPU grant.
+// A speculative preview may use spare capacity. A final has no newer
+// recording coming to replace it.
+type InferencePhase uint8
+
+const (
+	StandardInference InferencePhase = iota
+	PreviewInference
+	FinalInference
+)
+
+// Only recheck CPU admission, never replay a dispatch. Final dictation
+// can wait up to 3.1s between checks, plus the broker calls themselves.
+func (phase InferencePhase) waits(demand sharedcapacity.Demand) []time.Duration {
+	if phase == PreviewInference || demand.CPUMilli <= 0 || demand.VRAMBytes != 0 || demand.RAMBytes != 0 {
+		return nil
+	}
+	const slow = 900 * time.Millisecond
+	delays := []time.Duration{100 * time.Millisecond, 300 * time.Millisecond, slow, slow, slow}
+	if phase == FinalInference {
+		return delays
+	}
+	return delays[:3]
 }
 
 // RunInference reserves execution capacity for an already hosted model.
 // The service owns resident memory, including any accelerator placement.
-func RunInference(ctx context.Context, admitter Admitter, provider string, fn func(context.Context) error) (err error) {
-	return runInteractive(ctx, admitter, provider, sharedcapacity.Demand{CPUMilli: routes.LocalCPUMilli}, fn)
+func RunInference(ctx context.Context, admitter Admitter, provider string, phase InferencePhase, fn func(context.Context) error) (err error) {
+	return runInteractive(ctx, admitter, provider, sharedcapacity.Demand{CPUMilli: routes.LocalCPUMilli}, phase, fn)
 }
 
-func runInteractive(ctx context.Context, admitter Admitter, provider string, demand sharedcapacity.Demand, fn func(context.Context) error) (err error) {
+func runInteractive(ctx context.Context, admitter Admitter, provider string, demand sharedcapacity.Demand, phase InferencePhase, fn func(context.Context) error) (err error) {
 	id, err := uuid.NewRandom()
 	if err != nil {
 		return err
 	}
-	work := sharedcapacity.Work{OwnerID: OwnerID(provider, id.String()), Tier: "interactive", Demand: demand}
-	claim, err := admitWork(ctx, ctx, admitter, provider, work)
+	work := sharedcapacity.Work{OwnerID: OwnerID(provider, id.String()), Tier: "interactive", Demand: demand, NoReclaim: phase == PreviewInference}
+	claim, err := admitWork(ctx, ctx, admitter, provider, work, phase.waits(demand))
 	if err != nil {
 		return err
 	}
@@ -156,7 +181,7 @@ func runInteractive(ctx context.Context, admitter Admitter, provider string, dem
 	return fn(claim.Context())
 }
 
-func admitWork(ctx, lifetime context.Context, admitter Admitter, id string, work sharedcapacity.Work) (*Claim, error) {
+func admitWork(ctx, lifetime context.Context, admitter Admitter, id string, work sharedcapacity.Work, waits []time.Duration) (*Claim, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -168,6 +193,18 @@ func admitWork(ctx, lifetime context.Context, admitter Admitter, id string, work
 		return nil, fmt.Errorf("%w: %s declares no local capacity demand", ErrRouteNotAdmissible, id)
 	}
 	lease, verdict, err := admitter.Admit(ctx, work)
+	for _, delay := range waits {
+		busy := verdict.Kind == "queue" || (verdict.Kind == "deny" && verdict.Refusal == "insufficient")
+		if err != nil || lease != nil || !busy {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(delay):
+		}
+		lease, verdict, err = admitter.Admit(ctx, work)
+	}
 	if err == nil && lease == nil && verdict.Refused() {
 		return nil, fmt.Errorf("%w: %s: %s", ErrCapacityRefused, id, verdict.Reason)
 	}

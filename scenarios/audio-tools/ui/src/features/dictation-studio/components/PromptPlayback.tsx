@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Play } from "lucide-react";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
@@ -23,10 +23,14 @@ export function PromptPlayback({ prompt, onChange, readOnly = false, audioUrl }:
   const { t } = useTranslation();
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const play = () => {
-    if (!audioUrl) return;
+  useEffect(() => () => {
+    audioRef.current?.pause();
+    audioRef.current = null;
+  }, [audioUrl]);
+
+  const play = (url: string) => {
     if (audioRef.current === null) {
-      audioRef.current = new Audio(audioUrl);
+      audioRef.current = new Audio(url);
     }
     // Some environments reject media playback (autoplay policy, jsdom). The
     // reference render is a convenience, never load-bearing, so swallow it.
@@ -46,7 +50,7 @@ export function PromptPlayback({ prompt, onChange, readOnly = false, audioUrl }:
         rows={3}
       />
       <div>
-        <Button type="button" variant="secondary" size="sm" onClick={play} disabled={!audioUrl}>
+        <Button type="button" variant="secondary" size="sm" onClick={audioUrl ? () => play(audioUrl) : undefined} disabled={!audioUrl}>
           <Play className="h-4 w-4" aria-hidden="true" />
           {t(strings.dictationStudio.playPrompt)}
         </Button>

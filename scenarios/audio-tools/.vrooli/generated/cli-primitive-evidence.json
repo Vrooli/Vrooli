@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "audio-tools",
   "generator": "v1.0.0",
-  "manifest_hash": "26c471e6504b2a911abab8b82e5888e122c5216681eabb1a25a064de86ed9dd2",
+  "manifest_hash": "6a2068418ef39bf3a667d8603ce2acad555bce6f2e587b2fde3ac9f7b5ebb193",
   "commands": [
     {
       "path": "audio extract-metadata",

@@ -9,7 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 )
@@ -30,6 +32,10 @@ type ServingRouteContract struct {
 	SourceDictionarySHA string            `json:"source_dictionary_sha256,omitempty"`
 	SourceVersionSHA256 string            `json:"source_version_sha256,omitempty"`
 	Deliverable         string            `json:"deliverable,omitempty"`
+
+	// Read-only after preparation. Keep order and replacements in Dictionary
+	// so edits to a resolved contract always use its current values.
+	patterns map[string]*regexp.Regexp
 }
 
 // DictionaryEntry is one ordered literal correction. Entries are stored in
@@ -49,8 +55,8 @@ type ServingRouteData struct {
 
 // ServingRoutes is the validated, indexed serving contract data.
 type ServingRoutes struct {
-	byID map[string]ServingRouteContract
-	raw  []byte
+	byID  map[string]ServingRouteContract
+	order []string
 }
 
 // ServingRoutesJSON returns a copy of the embedded serving route bytes.
@@ -147,42 +153,45 @@ func LoadServingRoutes() (ServingRoutes, error) {
 	if err != nil {
 		return ServingRoutes{}, err
 	}
-	byID := make(map[string]ServingRouteContract, len(data.Routes))
+	routes := ServingRoutes{byID: make(map[string]ServingRouteContract, len(data.Routes))}
 	for _, route := range data.Routes {
-		byID[route.RouteID] = route
+		routes.byID[route.RouteID] = route.prepared()
+		routes.order = append(routes.order, route.RouteID)
 	}
-	return ServingRoutes{byID: byID, raw: ServingRoutesJSON()}, nil
+	return routes, nil
 }
 
-// DefaultServingRoutes returns the embedded contracts and panics when the
-// checked-in data violates the serving contract (a build-time defect).
-func DefaultServingRoutes() ServingRoutes {
+var embeddedServingRoutes = sync.OnceValue(func() ServingRoutes {
 	routes, err := LoadServingRoutes()
 	if err != nil {
 		panic(err)
 	}
 	return routes
+})
+
+// DefaultServingRoutes shares the verified embedded index across requests.
+// Invalid checked-in data is a build-time defect and causes a panic.
+func DefaultServingRoutes() ServingRoutes { return embeddedServingRoutes() }
+
+func (c ServingRouteContract) clone() ServingRouteContract {
+	c.Transforms = slices.Clone(c.Transforms)
+	c.Dictionary = slices.Clone(c.Dictionary)
+	return c
 }
 
 // Resolve returns the executable contract for a measured route id.
 func (s ServingRoutes) Resolve(routeID string) (ServingRouteContract, bool) {
-	if s.byID == nil {
-		return ServingRouteContract{}, false
-	}
 	contract, ok := s.byID[strings.TrimSpace(routeID)]
-	return contract, ok
+	return contract.clone(), ok
 }
 
 // List returns the declared contracts in file order.
 func (s ServingRoutes) List() []ServingRouteContract {
-	if len(s.raw) == 0 {
-		return nil
+	var routes []ServingRouteContract
+	for _, id := range s.order {
+		routes = append(routes, s.byID[id].clone())
 	}
-	data, err := ParseServingRoutes(s.raw)
-	if err != nil {
-		return nil
-	}
-	return data.Routes
+	return routes
 }
 
 // ValidateForJob reports whether the contract may serve the requested job.
@@ -196,6 +205,25 @@ func (c ServingRouteContract) ValidateForJob(job Job) error {
 	return nil
 }
 
+func (c ServingRouteContract) prepared() ServingRouteContract {
+	if c.patterns == nil && slices.Contains(c.Transforms, "dictionary") {
+		c.patterns = make(map[string]*regexp.Regexp, len(c.Dictionary))
+		for _, entry := range c.Dictionary {
+			c.patterns[entry.From] = c.literalPattern(entry.From)
+		}
+	}
+	return c
+}
+
+// ApplyBatch transforms texts in place, compiling an experimental dictionary
+// once for the batch without retaining candidate data between experiments.
+func (c ServingRouteContract) ApplyBatch(texts []string) {
+	c = c.prepared()
+	for i, text := range texts {
+		texts[i] = c.Apply(text)
+	}
+}
+
 // Apply runs the contract's declared transforms in order over raw transcript
 // text. It mirrors the improve materializer semantics exactly so a take
 // measured offline is what the live request path serves.
@@ -207,7 +235,7 @@ func (c ServingRouteContract) Apply(text string) string {
 			value = applyCleanup(value)
 		case "dictionary":
 			for _, entry := range c.Dictionary {
-				value = replaceLiteral(value, entry.From, entry.To)
+				value = replaceLiteral(value, c.literalPattern(entry.From), entry.To)
 			}
 		}
 	}
@@ -228,12 +256,18 @@ func wordPart(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r) || r == '_'
 }
 
-func replaceLiteral(text, from, to string) string {
-	if from == "" {
-		return text
+func (c *ServingRouteContract) literalPattern(from string) *regexp.Regexp {
+	if pattern := c.patterns[from]; pattern != nil || from == "" {
+		return pattern
 	}
 	// Match on the original UTF-8 bytes. Case conversion can change offsets.
-	pattern := regexp.MustCompile("(?i)" + regexp.QuoteMeta(from))
+	return regexp.MustCompile("(?i)" + regexp.QuoteMeta(from))
+}
+
+func replaceLiteral(text string, pattern *regexp.Regexp, to string) string {
+	if pattern == nil {
+		return text
+	}
 	var out strings.Builder
 	last := 0
 	for _, match := range pattern.FindAllStringIndex(text, -1) {

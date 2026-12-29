@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"audio-tools/internal/stt/chain"
-	sttmocks "audio-tools/testsupport/stt/chain/mocks"
-	"audio-tools/internal/stt"
-	sttstrategy "audio-tools/internal/stt/strategy"
 	"audio-tools/internal/catalog"
+	"audio-tools/internal/stt"
+	"audio-tools/internal/stt/chain"
+	sttstrategy "audio-tools/internal/stt/strategy"
+	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 )
 
 // TestSelectorMatrix asserts every cell of the compatibility matrix
@@ -184,5 +184,27 @@ func TestSelectorHonorsCanceledContextDuringEngineResolution(t *testing.T) {
 	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("Select blocked on engine resolution after the session context was canceled")
+	}
+}
+
+func TestSelectorLocalOnlySkipsRemoteAndMislabeledTiers(t *testing.T) {
+	s := stt.NewSelector(&sttmocks.FakeBatchExecutor{})
+	provider := func(tier sttchain.ProviderTier) sttchain.Provider {
+		return sttmocks.NewFakeProvider(tier, sttchain.ProviderTraits{Batch: true})
+	}
+	bad := provider(sttchain.TierBYOK)
+	local := provider(sttchain.TierLocal)
+	candidates := []stt.ProviderEligibility{
+		{Provider: bad, Tier: sttchain.TierBYOK, Available: true},
+		{Provider: bad, Tier: sttchain.TierLocal, Available: true},
+	}
+	start := sttchain.StreamStart{LocalOnly: true}
+	if _, err := s.Select(t.Context(), stt.Defaults(), start, candidates); err != stt.ErrNoEligibleProvider {
+		t.Fatalf("remote candidate on local-only stream: %v", err)
+	}
+	candidates = append(candidates, stt.ProviderEligibility{Provider: local, Tier: sttchain.TierLocal, Available: true})
+	got, err := s.Select(t.Context(), stt.Defaults(), start, candidates)
+	if err != nil || got.Provider != local {
+		t.Fatalf("expected local provider: %v, %v", got, err)
 	}
 }

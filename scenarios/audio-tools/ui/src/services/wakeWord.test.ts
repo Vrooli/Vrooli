@@ -48,14 +48,21 @@ describe("getWakeWordConfig", () => {
   it("returns not-configured when the config is absent", async () => {
     getWakeWordConfigRpc.mockResolvedValue({});
     const out = await getWakeWordConfig();
-    expect(out).toEqual({ configured: false });
+    expect(out).toEqual({ configured: false, template: null });
   });
 
   it("tolerates a config with no template", async () => {
     getWakeWordConfigRpc.mockResolvedValue({ config: { configured: false } });
     const out = await getWakeWordConfig();
     expect(out.configured).toBe(false);
-    expect(out.template).toBeUndefined();
+    expect(out.template).toBeNull();
+  });
+
+  it("never exposes stale recordings from an unconfigured template", async () => {
+    getWakeWordConfigRpc.mockResolvedValue({
+      config: { configured: false, template: { samples: [{ audio: Uint8Array.of(7) }] } },
+    });
+    expect(await getWakeWordConfig()).toEqual({ configured: false, template: null });
   });
 
   it("defaults sample fields when partially populated", async () => {

@@ -17,23 +17,29 @@ import { strings } from "../../../consts/strings";
 import { selectors } from "../../../consts/selectors";
 import { useMicPermission } from "../../diagnostics/useMicPermission";
 import { extractPcm16FromWav, pcm16DurationMs, type ExtractedPcm } from "../audioWav";
+import type { ReplayHints } from "../localReplay";
 import {
   armIdleSuspend,
   installVoiceHistoryDeparture,
   installVoicePageLifecycle,
   joinTranscriptText,
   TranscriptBuffer,
+  type RevisionWarnings,
   loadWakeWordTemplate,
   PassiveListener,
   suspendSharedAudioContext,
   TurnJournal,
+  type SpeakerPolicyCause,
   type MicReleaseReason,
+  type QuietRetryPlan,
   type StreamTurnDiagnostic,
   type WakeWordCaptureHandoff,
 } from "@vrooli/audio-capture-browser";
 import { registerVoiceTransport } from "../../../audio-integration/registerVoiceTransport";
 import { voiceCoreServices } from "../../../audio-integration/voiceCoreServices";
 import { useDictationDictionary } from "../useDictationDictionary";
+import { SpeakerNotices } from "./SpeakerNotices";
+import { mergeWarnings, speakerWarning, type SpeakerWarnings } from "../speakerWarnings";
 import { DictationDictionary } from "./DictationDictionary";
 import { InterruptedRecordingRecovery } from "./InterruptedRecordingRecovery";
 
@@ -88,10 +94,9 @@ function createVirtualCapture(
   return { stop: () => { stopped = true; } };
 }
 
-export interface CapturedClip {
+export interface CapturedClip extends ReplayHints {
   manualNoSpeech?: boolean;
-  quietRetry?: Int16Array;
-  initialPrompt?: string;
+  quietRetry?: QuietRetryPlan;
   /** raw signed-16-bit little-endian PCM */
   audio: Uint8Array;
   durationMs: number;
@@ -100,14 +105,15 @@ export interface CapturedClip {
   transcript: string;
 }
 
-export type SpeakerWarnings = { unverified?: true; excluded?: true };
-export type ReviewHandler = (text: string, warnings?: SpeakerWarnings) => void;
+export type { SpeakerWarnings } from "../speakerWarnings";
+export type ReviewHandler = (text: string, warnings?: SpeakerWarnings & RevisionWarnings) => void;
 
 interface Props {
+  language?: string;
   onTurnStart?: (wake: boolean) => void;
   renderControl?: (controls: { recording: boolean; disabled: boolean; toggle: () => void }) => React.ReactNode;
   /** Return "recovering" when the parent owns the empty transcript status. */
-  onCaptured: (clip: CapturedClip) => void | "recovering";
+  onCaptured: ((clip: CapturedClip) => void) | ((clip: CapturedClip) => "recovering" | undefined);
   /** Receives streamed text even when the bounded replay copy is unavailable. */
   onTranscript?: (text: string) => void;
   onReview?: ReviewHandler;
@@ -124,7 +130,7 @@ export function DictationRecorder(props: Props) {
   return <DictionaryRecorder {...props} dictionary={dictionary} />;
 }
 
-export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onReview, onTurnStart, renderControl }:
+export function DictionaryRecorder({ dictionary, language = "en", onCaptured, onTranscript, onReview, onTurnStart, renderControl }:
   Props & { dictionary: ReturnType<typeof useDictationDictionary> }) {
   const callbacks = useRef({ onCaptured, onTranscript, onReview, onTurnStart });
   useLayoutEffect(() => { callbacks.current = { onCaptured, onTranscript, onReview, onTurnStart }; }, [onCaptured, onTranscript, onReview, onTurnStart]);
@@ -153,8 +159,8 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
   // Segment and terminal events can arrive before React renders the warning.
   const turnWarnings = useRef<SpeakerWarnings>({});
   const [visibleWarnings, showWarnings] = useState<SpeakerWarnings>({});
-  const warn = (reason: keyof SpeakerWarnings) => {
-    turnWarnings.current = { ...turnWarnings.current, [reason]: true };
+  const warn = (kind: "unverified" | "excluded", cause?: SpeakerPolicyCause) => {
+    turnWarnings.current = mergeWarnings(turnWarnings.current, speakerWarning(kind, cause));
     showWarnings(turnWarnings.current);
   };
   const [captureMissing, setCaptureMissing] = useState(false);
@@ -170,7 +176,7 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
   const manualCapture = useRef(false);
   const wakeTurn = useRef(false);
   const requestWakeRevocation = useRef(() => {});
-  const [wakeStatus, setWakeStatus] = useState<"off" | "starting" | "listening">("off");
+  const [wakeStatus, setWakeStatus] = useState<"off" | "starting" | "listening" | "retry">("off");
   const [wakeInterruption, setWakeInterruption] = useState<"permission" | "ended" | null>(null);
   const [interruptedAudio, setInterruptedAudio] = useState<{ blob: Blob; key?: string } | null>(null);
   const [departureStatus, setDepartureStatus] = useState<"saving" | "saved" | "failed" | null>(null);
@@ -355,7 +361,7 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
       setCaptureMissing(false);
       setState("captured");
       const disposition = callbacks.current.onCaptured({ audio: pcm, durationMs, sampleRateHz, transcript: text,
-        ...(empty && manualNoSpeech ? { manualNoSpeech: true, quietRetry: last.quietRetry, initialPrompt: last.initialPrompt } : {}),
+        ...(empty && manualNoSpeech ? { manualNoSpeech: true, quietRetry: last.quietRetry, initialPrompt: last.initialPrompt, language: provider.language } : {}),
       });
       setCapture({ seconds: Math.round(durationMs / 100) / 10, empty: empty && disposition !== "recovering" });
     } catch {
@@ -369,8 +375,9 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
 
   function ensureProvider(): PcmVoiceStreamProvider {
     const vocabulary = dictionary.prompt();
-    // A retry keeps the failed turn's provider. Only a new turn changes vocabulary.
-    if (providerRef.current && providerVocabulary.current !== vocabulary) {
+    // The socket fixes its decoder hints at handshake. Only a new turn can
+    // replace it. Retained retries keep the failed turn's original hints.
+    if (providerRef.current && (providerVocabulary.current !== vocabulary || providerRef.current.language !== language)) {
       const previous = providerRef.current;
       providerRef.current = null;
       readyCapture.current = null;
@@ -381,7 +388,7 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
       const virtual = virtualCapture;
       const sources = new WeakMap<MediaStream, ExtractedPcm>();
       const p = new PcmVoiceStreamProvider(virtual ? {
-        dictation: true, vocabulary,
+        dictation: true, vocabulary, language,
         fastFirstWireBatch: true,
         getUserMedia: async () => {
           const response = await fetch(virtual.url, { credentials: "same-origin" });
@@ -401,40 +408,37 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
         // overhead from 100 ms to 1 s wire batches. Real microphone and Device Control
         // fake-media runs use the audio-tools host's responsive 50 ms cadence.
         wireBatchSamples: 16_000,
-      } : { dictation: true, vocabulary, wireBatchSamples: 800, quietRetry: true });
-      const complete = (text: string, review?: string, policy?: "degraded") => {
+      } : { dictation: true, vocabulary, language, wireBatchSamples: 800, quietRetry: true });
+      const complete = (text: string, review?: string, policy?: "degraded", cause?: SpeakerPolicyCause) => {
         if (providerRef.current !== p) return;
-        const draft = transcriptBuffer.current.finishTurn(text);
+        const draft = transcriptBuffer.current.finishForReview(text, review);
         if (draft === null) return;
         acknowledgeStream();
-        if (policy === "degraded") warn("unverified");
+        if (policy === "degraded") warn("unverified", cause);
         readyCapture.current = null;
         const manualNoSpeech = manualCapture.current && p.getDiagnostic().noSpeechDetected === true;
         finishWakeTurn();
         setPartial("");
-        const transcript = review ? "" : draft;
         const { onReview, onTranscript } = callbacks.current;
-        // A final rewrite can span multiple segments. Keep their order intact
-        // and require confirmation before replacing a selection in Notes.
-        // A filtered final may omit a qualifier or negation even when every
-        // remaining word came from the enrolled speaker.
+        const { text: suggestion, revision } = draft;
+        // Speaker approval alone cannot establish that a rewritten or
+        // filtered final still means what the settled segments said.
         const warnings = turnWarnings.current;
-        const needsReview = warnings.unverified || warnings.excluded;
-        const committed = onReview && needsReview ? "" : transcript;
-        const suggestion = transcript || review;
+        const needsReview = warnings.unverified || warnings.excluded || revision !== null;
+        const committed = review || (onReview && needsReview) ? "" : suggestion;
         setFinalText(committed);
         stopLevelMonitor();
         if (!committed && suggestion && onReview) {
           if (needsReview) {
-            onReview(suggestion, warnings);
+            onReview(suggestion, { ...warnings, ...revision });
             showWarnings({}); // The review now owns the warning.
           } else onReview(suggestion);
         } else onTranscript?.(committed);
         void captureTurn(committed, !suggestion, manualNoSpeech);
       };
       p.onResult = (text) => complete(text);
-      if (callbacks.current.onReview) p.onReview = (text, policy?: "degraded") => {
-        complete("", text, policy);
+      if (callbacks.current.onReview) p.onReview = (text, policy?: "degraded", cause?: SpeakerPolicyCause) => {
+        complete("", text, policy, cause);
       };
       p.onError = (msg) => {
         if (providerRef.current !== p) return;
@@ -442,12 +446,18 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
         const stopped = readyCapture.current;
         const recoveryFailed = msg.code === "retained_route_unavailable" ||
           msg.code === "http_fallback_failed" || msg.code === "incomplete_coverage" || msg.code === "repetition_suppressed";
-        if (recoveryFailed && manualCapture.current && stopped?.provider === p && !stopped.recording) {
+        if (manualCapture.current && stopped?.provider === p &&
+            (msg.code === "microphone_access_lost" || (recoveryFailed && !stopped.recording))) {
           offerInterruptedAudio(p);
         }
         readyCapture.current = null;
         finishWakeTurn();
-        setError(msg.message);
+        if (msg.code === "speaker_rejected" && msg.speakerPolicyCause) {
+          warn("excluded", msg.speakerPolicyCause);
+          setError("");
+        } else {
+          setError(msg.message);
+        }
         setState("failed");
         stopLevelMonitor();
       };
@@ -455,14 +465,14 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
         if (providerRef.current !== p) return;
         setPartial(transcriptBuffer.current.partial(text, segmentLocal).interimText);
       };
-      p.onSegmentRejected = () => {
-        if (providerRef.current === p) warn("excluded");
+      p.onSegmentRejected = (_index, _score, _threshold, cause) => {
+        if (providerRef.current === p) warn("excluded", cause);
       };
-      p.onSegmentFinal = (text, segmentIndex, speakerPolicy) => {
+      p.onSegmentFinal = (text, segmentIndex, speakerPolicy, _endSample, cause) => {
         if (providerRef.current !== p) return;
         const transcript = transcriptBuffer.current.segmentFinal(text, segmentIndex);
         if (!transcript.accepted) return;
-        if (speakerPolicy === "degraded") warn("unverified");
+        if (speakerPolicy === "degraded") warn("unverified", cause);
         setFinalText(transcript.committedText);
         setPartial(transcript.interimText);
       };
@@ -509,7 +519,7 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
         if (pending && providerRef.current === pending) {
           pendingCapture.current = null;
           providerRef.current = null;
-          pending.dispose();
+          pending.dispose({ cancel: true });
           finishWakeTurn();
           stopLevelMonitor();
           setStreamStatus(null);
@@ -526,7 +536,7 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
         }
         readyCapture.current = null;
         finishWakeTurn();
-        providerRef.current?.dispose();
+        providerRef.current?.dispose({ cancel: true });
         providerRef.current = null;
         stopLevelMonitor();
         setPartial("");
@@ -563,7 +573,8 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
     // The first grant can arrive after start() has captured this turn's
     // vocabulary. Only a new recording may replace that provider or its retry.
     if (micPermission === "granted" && !virtualCaptureEnabled && !providerRef.current) {
-      ensureProviderRef.current().preConnect("en");
+      const provider = ensureProviderRef.current();
+      provider.preConnect(provider.language);
     }
   }, [micPermission, virtualCaptureEnabled]);
 
@@ -623,7 +634,7 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
     }
     let provider: PcmVoiceStreamProvider | undefined;
     try {
-      provider = ensureProvider();
+      provider = ensureProviderRef.current();
       pendingCapture.current = provider;
       // Permission may still be unknown on the first press, so the readiness
       // effect above cannot always warm the transport in time. Start the
@@ -631,7 +642,7 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
       // stream transport and does not transmit or reserve audio capacity.
       // A virtual turn validates its WAV during acquisition. Delay admission
       // until the validation succeeds so rejected fixtures occupy no slots.
-      if (!virtualCaptureEnabled) provider.preConnect("en");
+      if (!virtualCaptureEnabled) provider.preConnect(provider.language);
       // A permission-warmed socket may already be open before the button
       // press. Do not overwrite its connected status with the initial
       // connecting label; doing so made the voice button look stalled even
@@ -696,6 +707,9 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
         template,
         audioContext: context,
         captureCommand: true,
+        onUnmatchedSpeech: () => {
+          if (wakeAttempt.current === attempt) setWakeStatus("retry");
+        },
         onWakeWordDetected: (_stream, handoff) => {
           if (wakeAttempt.current !== attempt || !handoff) return;
           wakeAttempt.current = null;
@@ -735,7 +749,9 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
 
   const cancel = () => {
     if (state !== "transcribing") return;
-    providerRef.current?.dispose();
+    const provider = providerRef.current;
+    if (provider && manualCapture.current) offerInterruptedAudio(provider);
+    provider?.dispose({ cancel: true });
     providerRef.current = null;
     readyCapture.current = null;
     finishWakeTurn();
@@ -829,7 +845,11 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
         ) : null}
         <MicReadinessIndicator state={micPermission} />
       </div>
-      {wakeStatus === "listening" ? <p role="status" className="text-sm text-app-muted-foreground">{t(strings.dictationStudio.wakeListening)}</p> : null}
+      {wakeStatus === "listening" || wakeStatus === "retry" ? (
+        <p role="status" className="text-sm text-app-muted-foreground">
+          {t(wakeStatus === "retry" ? strings.dictationStudio.wakeRetry : strings.dictationStudio.wakeListening)}
+        </p>
+      ) : null}
       {departureMessage ? (
         <p role={departureStatus === "failed" ? "alert" : "status"} className="text-sm text-app-muted-foreground">{departureMessage}</p>
       ) : null}
@@ -859,12 +879,7 @@ export function DictionaryRecorder({ dictionary, onCaptured, onTranscript, onRev
       ) : null}
       {visibleError ? <p role="alert" className="text-sm text-app-danger" data-testid={selectors.dictationStudio.recordError}>{visibleError}</p> : null}
       {streamStatus?.message && !error ? <p className="text-sm text-app-muted-foreground" aria-live="polite" data-testid={selectors.dictationStudio.streamStatus}>{streamStatus.message}</p> : null}
-      {visibleWarnings.excluded && state !== "cancelled" ? (
-        <p role="status" className="text-sm text-app-warning">{t(strings.dictationStudio.speakerRejected)}</p>
-      ) : null}
-      {visibleWarnings.unverified && state !== "cancelled" ? (
-        <p role="status" className="text-sm text-app-warning">{t(strings.dictationStudio.unverifiedSpeech)}</p>
-      ) : null}
+      {state !== "cancelled" && <SpeakerNotices warnings={visibleWarnings} />}
       {captureMissing ? (
         <p className="text-sm text-app-warning">{t(strings.dictationStudio.captureMissing)}</p>
       ) : null}

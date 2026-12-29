@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -56,21 +57,28 @@ func generateSilentWAV() []byte {
 	return buf.Bytes()
 }
 
+const WhisperRetryLater = "whisper_retry_later"
+
 func (c *WhisperChecker) Check(ctx context.Context) (Status, string) {
+	result := c.CheckResult(ctx)
+	return result.Status, result.Message
+}
+
+func (c *WhisperChecker) CheckResult(ctx context.Context) CheckResult {
 	if c == nil || c.Doer == nil {
-		return StatusUnknown, "checker is not configured"
+		return CheckResult{Status: StatusUnknown, Message: "checker is not configured"}
 	}
 	liveReq, err := http.NewRequestWithContext(ctx, "GET", c.BaseURL+"/", nil)
 	if err != nil {
-		return StatusUnavailable, "failed to create request: " + err.Error()
+		return CheckResult{Status: StatusUnavailable, Message: "failed to create request: " + err.Error()}
 	}
 	liveResp, err := c.Doer.Do(liveReq)
 	if err != nil {
-		return StatusUnavailable, "resource is not responding"
+		return CheckResult{Status: StatusUnavailable, Message: "resource is not responding"}
 	}
 	liveResp.Body.Close()
 	if liveResp.StatusCode != http.StatusOK && liveResp.StatusCode != http.StatusTemporaryRedirect {
-		return StatusUnavailable, "resource returned unexpected status"
+		return CheckResult{Status: StatusUnavailable, Message: "resource returned unexpected status"}
 	}
 	// Select only a protocol option from this response. The Server header is
 	// not model identity or readiness evidence.
@@ -80,60 +88,61 @@ func (c *WhisperChecker) Check(ctx context.Context) (Status, string) {
 	writer := multipart.NewWriter(&body)
 	part, err := writer.CreateFormFile("audio_file", "health.wav")
 	if err != nil {
-		return StatusUnavailable, "failed to prepare transcription fixture: " + err.Error()
+		return CheckResult{Status: StatusUnavailable, Message: "failed to prepare transcription fixture: " + err.Error()}
 	}
 	if _, err := part.Write(generateSilentWAV()); err != nil {
-		return StatusUnavailable, "failed to write transcription fixture: " + err.Error()
+		return CheckResult{Status: StatusUnavailable, Message: "failed to write transcription fixture: " + err.Error()}
 	}
 	if nativeWhisper {
-		// Probe the live recognizer with a 200 ms clip, one decoding
-		// temperature, and a text-only response. Sixteen 20 ms context
-		// frames leave room for the whole fixture and encoder padding.
+		// Exercise the ordinary encoder context. Changing it on a shared
+		// whisper.cpp worker can change subsequent full-context results.
 		for _, field := range []struct{ name, value string }{
-			{"audio_ctx", "16"},
 			{"temperature_inc", "0"},
 			{"response_format", "json"},
 		} {
 			if err := writer.WriteField(field.name, field.value); err != nil {
-				return StatusUnavailable, "failed to configure transcription fixture: " + err.Error()
+				return CheckResult{Status: StatusUnavailable, Message: "failed to configure transcription fixture: " + err.Error()}
 			}
 		}
 	}
 	if err := writer.Close(); err != nil {
-		return StatusUnavailable, "failed to finalize transcription fixture: " + err.Error()
+		return CheckResult{Status: StatusUnavailable, Message: "failed to finalize transcription fixture: " + err.Error()}
 	}
 
 	asrURL := c.BaseURL + "/asr?output=json&language=en"
 	asrReq, err := http.NewRequestWithContext(ctx, "POST", asrURL, &body)
 	if err != nil {
-		return StatusUnavailable, "failed to create transcription request: " + err.Error()
+		return CheckResult{Status: StatusUnavailable, Message: "failed to create transcription request: " + err.Error()}
 	}
 	asrReq.Header.Set("Content-Type", writer.FormDataContentType())
 
 	asrResp, identity, err := c.Managed.Do(asrReq, c.Doer)
+	if errors.Is(err, activityedge.ErrWhisperRetryLater) {
+		return CheckResult{Status: StatusUnavailable, ReasonCode: WhisperRetryLater, Message: err.Error()}
+	}
 	if err != nil {
-		return StatusUnavailable, "transcription request failed: " + err.Error()
+		return CheckResult{Status: StatusUnavailable, Message: "transcription request failed: " + err.Error()}
 	}
 	defer asrResp.Body.Close()
 
 	if asrResp.StatusCode != http.StatusOK {
-		return StatusUnavailable, "transcription endpoint returned non-200 status"
+		return CheckResult{Status: StatusUnavailable, Message: "transcription endpoint returned non-200 status"}
 	}
 
 	var result struct {
 		Text *string `json:"text"`
 	}
 	if err := json.NewDecoder(asrResp.Body).Decode(&result); err != nil {
-		return StatusUnavailable, "transcription response is not valid JSON"
+		return CheckResult{Status: StatusUnavailable, Message: "transcription response is not valid JSON"}
 	}
 	if result.Text == nil {
-		return StatusUnavailable, "transcription response is missing text"
+		return CheckResult{Status: StatusUnavailable, Message: "transcription response is missing text"}
 	}
 	if identity != nil {
-		return StatusAvailable, fmt.Sprintf("fresh ASR verified, managed Whisper generation %s, selected model SHA-256 %s", identity.Generation, identity.SelectedModelSHA256)
+		return CheckResult{Status: StatusAvailable, Message: fmt.Sprintf("fresh ASR verified, managed Whisper generation %s, selected model SHA-256 %s", identity.Generation, identity.SelectedModelSHA256)}
 	}
 
-	return StatusAvailable, "resource is healthy and ASR readiness verified; transcript quality not assessed"
+	return CheckResult{Status: StatusAvailable, Message: "resource is healthy and ASR readiness verified; transcript quality not assessed"}
 }
 
 // KokoroChecker verifies that Kokoro can actually synthesize audio by

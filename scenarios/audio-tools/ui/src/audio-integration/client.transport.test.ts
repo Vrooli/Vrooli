@@ -1,4 +1,7 @@
+import { Blob as BinaryBlob } from "node:buffer";
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
+import { encodeEnvelopes } from "@connectrpc/connect/protocol";
+import { endStreamFlag } from "@connectrpc/connect/protocol-connect";
 import { AudioFormat, ProviderTier, ResponseFormat } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
 import { TranscribeRequestSchema, TranscribeResponseSchema } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 import {
@@ -7,22 +10,14 @@ import {
   SynthesizeRequestSchema,
   SynthesizeResponseSchema,
 } from "@vrooli/proto-types/audio-tools/v1/tts/tts_pb";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { createTtsApi } from "./api/tts";
 import { createVoiceApi } from "./api/voice";
 import { createAudioToolsClient } from "./client";
 
+beforeEach(() => { vi.stubGlobal("Blob", BinaryBlob); });
 afterEach(() => vi.unstubAllGlobals());
-
-function readAudio(blob: Blob): Promise<Uint8Array> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsArrayBuffer(blob);
-  });
-}
 
 it("uses binary for unary media and retains JSON for config, textual, and admin operations", async () => {
   const captured = Uint8Array.of(0x1a, 0x45, 0xdf, 0xa3, 0x00, 0x80, 0xff);
@@ -48,7 +43,6 @@ it("uses binary for unary media and retains JSON for config, textual, and admin 
   const voice = createVoiceApi(client);
   const tts = createTtsApi(client);
   const clip = new Blob([captured], { type: "audio/webm;codecs=opus" });
-  Object.defineProperty(clip, "arrayBuffer", { value: () => Promise.resolve(captured.buffer) });
   await expect(voice.transcribeAudioDetailed(clip, "en", {
     providerTier: "local", modelId: "small", providerId: "whisper-stt",
   })).resolves.toEqual({
@@ -60,15 +54,15 @@ it("uses binary for unary media and retains JSON for config, textual, and admin 
   expect(synthesis.type).toBe("audio/mpeg");
   expect(cacheEntry?.type).toBe("audio/mpeg");
   if (!cacheEntry) throw new Error("expected cached audio");
-  await expect(readAudio(synthesis)).resolves.toEqual(playback);
-  await expect(readAudio(cacheEntry)).resolves.toEqual(playback);
+  expect(new Uint8Array(await synthesis.arrayBuffer())).toEqual(playback);
+  expect(new Uint8Array(await cacheEntry.arrayBuffer())).toEqual(playback);
   await voice.getVoiceStreamConfig();
   await client.stt.listEngines({});
   await client.tts.listVoices({});
   await client.summarize.getSummarizeConfig({});
 
   const [scoped, bypass, synth, cache, ...textCalls] = fetchSpy.mock.calls.map(([url, options]) => ({
-    url,
+    method: new URL(url instanceof Request ? url.url : url).pathname.split("/").at(-1),
     headers: new Headers(options?.headers),
     body: options?.body,
   }));
@@ -87,12 +81,29 @@ it("uses binary for unary media and retains JSON for config, textual, and admin 
   });
   expect(fromBinary(SynthesizeRequestSchema, synth!.body as Uint8Array)).toMatchObject({ text: "Hello.", responseFormat: ResponseFormat.MP3 });
   expect(fromBinary(GetCacheRequestSchema, cache!.body as Uint8Array)).toMatchObject({ eventId: "event-1", version: "active" });
-  expect(textCalls.map(({ url, headers }) => [String(url).split("/").at(-1), headers.get("Content-Type")])).toEqual([
+  expect(textCalls.map(({ method, headers }) => [method, headers.get("Content-Type")])).toEqual([
     ["GetStreamConfig", "application/json"],
     ["ListEngines", "application/json"],
     ["ListVoices", "application/json"],
     ["GetSummarizeConfig", "application/json"],
   ]);
+});
+
+it("keeps server-streamed synthesis on Connect JSON and delivers the final audio frame", async () => {
+  const encoder = new TextEncoder();
+  const body = encodeEnvelopes(
+    { flags: 0, data: encoder.encode('{"audio":"AQI=","isFinal":true}') },
+    { flags: endStreamFlag, data: encoder.encode("{}") },
+  );
+  const contentType = "application/connect+json";
+  const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(new Response(body, { headers: { "content-type": contentType } }));
+  vi.stubGlobal("fetch", fetchSpy);
+  const client = createAudioToolsClient({ baseUrl: "https://audio.example" });
+
+  const frames = [];
+  for await (const frame of client.tts.synthesizeStream({ text: "Hello." })) frames.push(frame);
+  expect(frames).toMatchObject([{ audio: Uint8Array.of(1, 2), isFinal: true }]);
+  expect(new Headers(fetchSpy.mock.calls[0]?.[1]?.headers).get("Content-Type")).toBe(contentType);
 });
 
 it("cancels a superseded recording during encoding or in flight", async () => {
@@ -101,8 +112,7 @@ it("cancels a superseded recording during encoding or in flight", async () => {
   }));
   vi.stubGlobal("fetch", fetchSpy);
   const voice = createVoiceApi(createAudioToolsClient({ baseUrl: "https://audio.example" }));
-  const clip = new Blob([], { type: "audio/wav" });
-  Object.defineProperty(clip, "arrayBuffer", { value: async () => new ArrayBuffer(8) });
+  const clip = new Blob([new ArrayBuffer(8)], { type: "audio/wav" });
   const route = { providerTier: "local" as const, modelId: "small", providerId: "whisper-stt" };
   const first = new AbortController();
   const encoding = voice.transcribeAudioDetailed(clip, "en", route, first.signal);

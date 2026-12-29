@@ -21,6 +21,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"audio-tools/cli/domains/stt"
 
@@ -145,12 +146,13 @@ func (h *handlers) runSimulated(ctx cliapp.RunContext) error {
 	}
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(h.core)
 	client := experimentconnect.NewExperimentServiceClient(httpClient, baseURL)
-	if err := requireLabQualificationEvidenceAPI(context.Background(), client, "validation run-simulated"); err != nil {
+	out, err := prepareQualificationOutput(ctx.Flag("evidence-path"), "validation run-simulated", client)
+	if err != nil {
 		return err
 	}
-	build := strings.TrimSpace(h.getenv("AUDIO_TOOLS_SOURCE_IDENTITY"))
-	if build == "" {
-		build = "simulated-policy-v1"
+	build, err := audioToolsBuildIdentity(httpClient, baseURL)
+	if err != nil {
+		return err
 	}
 	deviceProfile := strings.TrimSpace(ctx.Flag("device-profile"))
 	if deviceProfile == "" {
@@ -162,24 +164,26 @@ func (h *handlers) runSimulated(ctx cliapp.RunContext) error {
 		// to the policy/adapter rows exercised by this command.
 		deviceProfile = "D1"
 	}
-	artifact := "audio-tools:simulated-qualification:" + h.Now().UTC().Format("20060102T150405.000000000Z")
+	observed := h.Now().UTC()
+	artifact := "audio-tools:simulated-qualification:" + observed.Format("20060102T150405.000000000Z")
 	machine, err := simulatedAcceptanceMachineJSON(result, deviceProfile, build, artifact)
 	if err != nil {
 		return fmt.Errorf("encode simulated qualification receipt: %w", err)
 	}
-	_, err = client.RecordQualificationEvidence(context.Background(), connect.NewRequest(&experimentv1.RecordQualificationEvidenceRequest{Evidence: &experimentv1.QualificationEvidence{
+	item := &experimentv1.QualificationEvidence{
+		ObservedAt:    timestamppb.New(observed),
 		EngineId:      "simulated-policy",
 		ModelId:       "simulation-v1",
 		Strategy:      "simulation",
-		PolicyProfile: "policy-v1",
+		PolicyProfile: acceptancePolicy,
 		Kind:          experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE,
 		Passed:        true,
 		ArtifactRef:   artifact,
 		Notes:         "local policy/adapter qualification; simulated lane only, not hosted inference, corpus quality, or wall-clock latency",
 		MachineJson:   string(machine),
-	}}))
-	if err != nil {
-		return cliapp.WrapAPIError("record simulated qualification", err, nil)
+	}
+	if err := out.finish(item); err != nil {
+		return err
 	}
 	if ctx.JSON() {
 		return json.NewEncoder(ctx.Stdout()).Encode(map[string]any{"passed": true, "target_acceptance": false, "supported_rows": result.Details["supported_rows"], "artifact_ref": artifact, "checks": result.Checks})
@@ -202,12 +206,12 @@ func simulatedAcceptanceMachineJSON(result simulatedQualification, deviceProfile
 		"simulated_as_native": false,
 		"supported_rows":      result.Details["supported_rows"],
 		"target_revision":     acceptanceTargetRevision,
-		"method":              "audio-tools-acceptance-v2",
-		"cohort":              "voice-pilot-en-v1",
+		"method":              acceptanceMethod,
+		"cohort":              acceptanceCohort,
 		"build":               build,
 		"device_profile":      deviceProfile,
-		"policy_revision":     "policy-v1",
-		"corpus_revision":     "voice-pilot-en-v1",
+		"policy_revision":     acceptancePolicy,
+		"corpus_revision":     acceptanceCohort,
 		"provider_cell": map[string]string{
 			"engine_id":      "simulated-policy",
 			"model_id":       "simulation-v1",

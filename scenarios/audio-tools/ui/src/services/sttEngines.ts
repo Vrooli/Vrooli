@@ -77,3 +77,7 @@ export async function setEngine(engineId: string): Promise<void> {
     config: { engineId },
   });
 }
+
+export function getRouteEvidence() {
+  return sttClient.getRouteEvidence({});
+}

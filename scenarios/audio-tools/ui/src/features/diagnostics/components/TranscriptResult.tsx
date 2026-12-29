@@ -4,7 +4,7 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import type { TranscribeResult } from "../../../services/diagnostics";
 import { useTranslation } from "../../../i18n";
 import { strings } from "../../../consts/strings";
-import { transcriptWebVtt } from "../captions";
+import { speakerLabel, speakerNumber, transcriptWebVtt, wordsMatchTranscript } from "../captions";
 
 const speakerExtractionCopy = {
   rejected: strings.diagnostics.speakerExtractionRejected,
@@ -32,18 +32,14 @@ export function TranscriptResult({ result, baseName, partial = false }: {
   const { t } = useTranslation();
   const { text, wordTimestamps, durationSeconds, diarizationTurns, speakerAttributionUnavailable, speakerAttributionPartial, speakerAttributionAvailable, wordTimingPartial, speakerExtraction } = result;
   const labeledText = useMemo(() => {
-    if (!speakerAttributionAvailable || !wordTimestamps?.length) return text;
-    const expected = text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
-    const actual = wordTimestamps.map(({ word }) => word).join("").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
-    if (!expected || actual !== expected) return text;
+    if (!speakerAttributionAvailable || !wordTimestamps?.length || !wordsMatchTranscript(text, wordTimestamps)) return text;
     let previous: string | undefined;
     let output = "";
     for (const word of wordTimestamps) {
       const speakerChanged = word.speakerId !== previous;
       if (speakerChanged) {
         if (output) output += "\n";
-        const speaker = /^speaker_(\d+)$/u.exec(word.speakerId)?.[1];
-        output += `${speaker ? `Speaker ${speaker}` : "Speaker unclear"}: `;
+        output += `${speakerLabel(word.speakerId)}: `;
         previous = word.speakerId;
       }
       output += speakerChanged ? word.word.replace(/^\s+/u, "") : word.word;
@@ -53,7 +49,7 @@ export function TranscriptResult({ result, baseName, partial = false }: {
   const speakerStatus = speakerExtraction && t(speakerExtractionCopy[speakerExtraction]);
   const captions = useMemo(() => speakerExtraction === "rejected" || wordTimingPartial ? null :
     transcriptWebVtt(text, wordTimestamps ?? [], durationSeconds ?? 0, speakerAttributionUnavailable, speakerAttributionAvailable, speakerAttributionPartial),
-  [text, wordTimestamps, durationSeconds, speakerAttributionUnavailable, speakerAttributionAvailable, speakerAttributionPartial, speakerExtraction]);
+  [text, wordTimestamps, durationSeconds, speakerAttributionUnavailable, speakerAttributionAvailable, speakerAttributionPartial, speakerExtraction, wordTimingPartial]);
   if (!result.text || result.speakerExtraction === "rejected") {
     return speakerStatus ? (
       <p role="status" className="rounded-control border border-app-border bg-app-surface-muted p-3 text-sm">
@@ -72,7 +68,7 @@ export function TranscriptResult({ result, baseName, partial = false }: {
           <p className="mb-1 text-xs font-semibold">{t(recordingCopy.speakerTurns)}</p>
           <ul className="space-y-0.5 text-xs text-app-muted-foreground">
             {diarizationTurns.map((turn, index) => {
-              const speaker = /^speaker_(\d+)$/u.exec(turn.speakerId)?.[1];
+              const speaker = speakerNumber(turn.speakerId);
               return <li key={`${turn.speakerId}-${turn.startSeconds}-${index}`}>
                 {t(recordingCopy.speakerTurn, {
                   speaker: speaker ? t(recordingCopy.speakerNamed, { number: speaker }) : t(recordingCopy.speakerUnclear),

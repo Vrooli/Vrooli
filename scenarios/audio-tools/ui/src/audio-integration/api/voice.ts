@@ -12,15 +12,17 @@ import { AudioFormat } from "@vrooli/proto-types/audio-tools/v1/common/common_pb
 import { TranscribeStreamEventSchema, TranscribeStreamRequestSchema, type TranscribeStreamEvent, type TranscribeStreamRequest } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 import { FieldMaskSchema } from "@bufbuild/protobuf/wkt";
 
+import { createWakeWordApi, type WakeWordTemplate, type WakeWordConfig } from "./wakeWord";
 import { recordingTranscriptionInput } from "../../services/recordingInput";
 import { getActiveAudioToolsClient, useAudioToolsClient, type AudioToolsClient } from "../client";
-import type { RetainedTranscription, RetainedTranscriptionRoute, WakeWordTemplate } from "@vrooli/audio-capture-browser";
+import type { RetainedTranscription, RetainedTranscriptionRoute } from "@vrooli/audio-capture-browser";
 import { openWebSocketVoiceStream, voiceProtobufEvent, type VoiceWebSocketCodec, type VoiceStreamConnection, type VoiceStreamHandlers, type VoiceStreamStart } from "@vrooli/audio-capture-browser";
 import {
   decodeSpeakerVerificationConfig,
   decodeVoiceStreamConfig,
   encodeSpeakerVerificationConfigPatch,
   encodeVoiceStreamConfigPatch,
+  directTranscript,
   readTranscriptionReply,
   retainedTranscriptionOptions,
   retryTranscription,
@@ -29,7 +31,7 @@ import {
   type VoiceStreamConfig as SharedVoiceStreamConfig,
 } from "@vrooli/audio-capture-browser";
 
-import type { SpeakerProfile, StreamConfig as StreamConfigMsg, WakeWordConfig as WakeWordConfigMsg, WakeWordTemplate as WakeWordTemplateMsg } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
+import type { SpeakerProfile, StreamConfig as StreamConfigMsg } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 
 const voiceWebSocketCodec: VoiceWebSocketCodec<TranscribeStreamRequest, TranscribeStreamEvent> = {
   start: (start) => {
@@ -74,11 +76,7 @@ export interface VoiceStreamConfig extends SharedVoiceStreamConfig {
   overlapMaxStallRejects: number;
 }
 
-export interface WakeWordConfig {
-  configured: boolean;
-  template: WakeWordTemplate | null;
-}
-
+export type { WakeWordConfig } from "./wakeWord";
 export type { SpeakerVerificationConfig } from "@vrooli/audio-capture-browser";
 
 export interface SpeakerVerificationProfile {
@@ -146,25 +144,6 @@ function decodeStreamConfig(c: StreamConfigMsg | undefined): VoiceStreamConfig {
   };
 }
 
-function decodeWakeWord(cfg: WakeWordConfigMsg | undefined): WakeWordConfig {
-  const configured = cfg?.configured ?? false;
-  const tmpl = cfg?.template;
-  let template: WakeWordTemplate | null = null;
-  if (configured && tmpl) {
-    template = {
-      label: tmpl.label,
-      threshold: tmpl.threshold,
-      samples: tmpl.samples.map((s) => ({
-        audio: s.audio,
-        format: s.format,
-        sampleRateHz: s.sampleRateHz,
-      })) as unknown as WakeWordTemplate["samples"],
-      updatedAt: timestampToISO(tmpl.updatedAt),
-    };
-  }
-  return { configured, template };
-}
-
 function decodeSpeakerProfile(p: SpeakerProfile): SpeakerVerificationProfile {
   return {
     id: p.id,
@@ -201,7 +180,7 @@ export function createVoiceApi(client: AudioToolsClient) {
     },
 
     async transcribeAudio(audioBlob: Blob, language?: string): Promise<string> {
-      return (await api.transcribeAudioDetailed(audioBlob, language)).text;
+      return directTranscript(await api.transcribeAudioDetailed(audioBlob, language));
     },
 
     async transcribeAudioBypassFilter(audioBlob: Blob, language?: string): Promise<string> {
@@ -211,11 +190,11 @@ export function createVoiceApi(client: AudioToolsClient) {
         skipSpeakerVerification: true,
         initialPrompt: "",
       });
-      return resp.text;
+      return directTranscript(readTranscriptionReply(resp));
     },
 
     async transcribeAudioWithRetry(audioBlob: Blob, maxAttempts = 2, language?: string, route?: RetainedTranscriptionRoute): Promise<string> {
-      return (await api.transcribeAudioWithRetryDetailed(audioBlob, maxAttempts, language, route)).text;
+      return directTranscript(await api.transcribeAudioWithRetryDetailed(audioBlob, maxAttempts, language, route));
     },
 
     async transcribeAudioWithRetryDetailed(audioBlob: Blob, maxAttempts = 2, language?: string, route?: RetainedTranscriptionRoute): Promise<VoiceTranscriptionResult> {
@@ -241,26 +220,7 @@ export function createVoiceApi(client: AudioToolsClient) {
       return decodeStreamConfig(resp.config);
     },
 
-    async getWakeWordConfig(): Promise<WakeWordConfig> {
-      const resp = await client.sttAdmin.getWakeWordConfig({});
-      return decodeWakeWord(resp.config);
-    },
-
-    async updateWakeWordConfig(template: WakeWordTemplate): Promise<WakeWordConfig> {
-      // The embed-side WakeWordTemplate domain shape carries an array
-      // of {audio, format, sampleRateHz} samples that are already
-      // compatible with the proto message; the proto generator
-      // accepts a plain object init.
-      const resp = await client.sttAdmin.updateWakeWordTemplate({
-        template: template as unknown as WakeWordTemplateMsg,
-      });
-      return decodeWakeWord(resp.config);
-    },
-
-    async deleteWakeWordConfig(): Promise<WakeWordConfig> {
-      const resp = await client.sttAdmin.deleteWakeWordTemplate({});
-      return decodeWakeWord(resp.config);
-    },
+    ...createWakeWordApi(client.sttAdmin),
 
     async getSpeakerVerificationConfig(): Promise<SpeakerVerificationConfig> {
       const resp = await client.sttAdmin.getSpeakerConfig({});

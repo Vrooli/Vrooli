@@ -36,7 +36,7 @@ func DefaultVADConfig() VADConfig {
 		AbsoluteEndDB:   -40,
 		NoiseMarginDB:   12,
 		MinSpeechMs:     100,
-		EndSilenceMs:    500,
+		EndSilenceMs:    600,
 		MaxTurnMs:       120000,
 		CalibrationMs:   160,
 		NoiseRiseAlpha:  0.002,

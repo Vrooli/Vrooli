@@ -16,6 +16,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/envkit-go"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	experimentv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/experiment"
 	experimentconnect "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/experiment/experiment_v1connect"
@@ -35,7 +36,8 @@ func (h *handlers) runHostPortability(ctx cliapp.RunContext) error {
 	sttClient := sttconnect.NewSTTServiceClient(httpClient, baseURL)
 	modelsClient := modelsconnect.NewModelRegistryServiceClient(httpClient, baseURL)
 	experimentClient := experimentconnect.NewExperimentServiceClient(httpClient, baseURL)
-	if err := requireLabQualificationEvidenceAPI(context.Background(), experimentClient, "validation run-host-portability"); err != nil {
+	out, err := prepareQualificationOutput(ctx.Flag("evidence-path"), "validation run-host-portability", experimentClient)
+	if err != nil {
 		return err
 	}
 	build, err := audioToolsBuildIdentity(httpClient, baseURL)
@@ -84,7 +86,8 @@ func (h *handlers) runHostPortability(ctx cliapp.RunContext) error {
 	} else {
 		d2["route_available"] = false
 	}
-	memoryReceipts, err := recordHostMemoryEvidence(context.Background(), experimentClient, models, d1CPU, d2, h.Now().UTC())
+	observed := h.Now().UTC()
+	memoryReceipts, err := recordHostMemoryEvidence(out, models, d1CPU, d2, observed)
 	if err != nil {
 		return cliapp.WrapAPIError("record model memory evidence", err, nil)
 	}
@@ -92,7 +95,7 @@ func (h *handlers) runHostPortability(ctx cliapp.RunContext) error {
 	details["model_memory_evidence"] = memoryReceipts
 	details["model_resolution_receipts"] = modelResolution
 	details["product_path_capture"] = hostPortabilityProductPathDiagnostic()
-	missing := []string{}
+	missing := []string{"browser_product_path_receipts_missing"}
 	if d1CPU["inference"] != "passed" {
 		missing = append(missing, "D1_CPU_inference_not_run")
 	}
@@ -101,29 +104,35 @@ func (h *handlers) runHostPortability(ctx cliapp.RunContext) error {
 	} else {
 		missing = append(missing, "D1_accelerator_inference_not_run")
 	}
+	if d2["inference"] != "passed" {
+		missing = append(missing, "D2_CPU_inference_not_run")
+	}
+	artifact := fmt.Sprintf("audio-tools:host-portability:%s:%s", observed.Format("20060102T150405.000000000Z"), strings.ToLower(runtime.GOARCH))
 	machine, err := json.Marshal(map[string]any{
-		"target_revision": acceptanceTargetRevision, "method": "audio-tools-acceptance-v2",
-		"cohort": "voice-pilot-en-v1", "build": build, "device_profile": "D1",
-		"policy_revision": "policy-v1", "corpus_revision": "voice-pilot-en-v1",
-		"execution_lane": "D1 host profile with bounded CPU container; D2 remains separately measured", "provider_cell": map[string]string{"engine_id": "whisper-local", "model_id": "whisper-small", "strategy": "vad_segment", "device_profile": "D1"},
-		"acceptance": map[string]any{"host-portability": map[string]any{"in_band": false, "negative_controls_passed": true, "required_unavailable": missing}},
-		"details":    details,
+		"target_revision": acceptanceTargetRevision, "method": acceptanceMethod,
+		"cohort": acceptanceCohort, "build": build, "device_profile": "D1",
+		"policy_revision": acceptancePolicy, "corpus_revision": acceptanceCohort,
+		"execution_lane": "native", "simulated_as_native": false, "provider_cell": map[string]string{"engine_id": "whisper-local", "model_id": "whisper-small", "strategy": "vad_segment", "device_profile": "D1"},
+		"acceptance": map[string]any{"host-portability": map[string]any{
+			"target_id": "host-portability", "target_revision": acceptanceTargetRevision, "method": acceptanceMethod,
+			"execution_lane": "native", "simulated_as_native": false, "receipt_reference": artifact,
+			"in_band": false, "negative_controls_passed": false, "required_unavailable": missing}},
+		"details": details,
 	})
 	if err != nil {
 		return fmt.Errorf("encode host portability receipt: %w", err)
 	}
-	artifact := fmt.Sprintf("audio-tools:host-portability:%s:%s", h.Now().UTC().Format("20060102T150405.000000000Z"), strings.ToLower(runtime.GOARCH))
-	if _, err := experimentClient.RecordQualificationEvidence(context.Background(), connect.NewRequest(&experimentv1.RecordQualificationEvidenceRequest{Evidence: &experimentv1.QualificationEvidence{
-		EngineId: "whisper-local", ModelId: "whisper-small", Strategy: "vad_segment", PolicyProfile: "policy-v1",
+	if err := out.finish(&experimentv1.QualificationEvidence{ObservedAt: timestamppb.New(observed),
+		EngineId: "whisper-local", ModelId: "whisper-small", Strategy: "vad_segment", PolicyProfile: acceptancePolicy,
 		Kind:   experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_BROWSER_PRODUCT_PATH,
 		Passed: false, ArtifactRef: artifact, Notes: "D1 CPU Whisper inference and D2 bounded Sherpa inference are attempted when prerequisites are present; D1 Kyutai remains unqualified without explicit device-assignment reason and same-artifact product-path fallback proof; whole row remains incomplete; D3-D6 not claimed", MachineJson: string(machine),
-	}})); err != nil {
-		return cliapp.WrapAPIError("record host portability evidence", err, nil)
+	}); err != nil {
+		return err
 	}
 	if ctx.JSON() {
-		return json.NewEncoder(ctx.Stdout()).Encode(map[string]any{"passed": false, "artifact_ref": artifact, "details": details})
+		return json.NewEncoder(ctx.Stdout()).Encode(map[string]any{"passed": false, "artifact_ref": artifact, "required_unavailable": missing, "details": details})
 	}
-	fmt.Fprintf(ctx.Stdout(), "host portability qualification incomplete (inference not run for required cells): %s\n", artifact)
+	fmt.Fprintf(ctx.Stdout(), "Host portability incomplete. See the missing product and inference checks in %s\n", artifact)
 	return nil
 }
 
@@ -340,7 +349,7 @@ func runD1WhisperCPUInference(parent context.Context, h *handlers) map[string]an
 		"peak_memory_bytes": peakMemory, "peak_memory_measured": peakErr == nil,
 		"peak_memory_source":       "cgroup-v2-memory.peak",
 		"memory_measurement_error": errorText(peakErr),
-		"host_serviceable":         false, "limitation": "inference is proven in the pinned CPU runner; the managed whisper HTTP service is currently unserviceable",
+		"limitation":               "The isolated CPU runner does not test the managed Whisper HTTP service.",
 	}
 }
 

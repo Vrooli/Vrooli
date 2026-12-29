@@ -7,10 +7,10 @@ import { DICTIONARY_KEY, useDictationDictionary } from "./useDictationDictionary
 
 const labels = strings.dictationStudio;
 const saved = JSON.stringify({ value: "Old", enabled: true });
-function Editor({ disabled = false }: { disabled?: boolean }) {
+function Editor({ disabled = false, download = () => {} }: { disabled?: boolean; download?: (blob: Blob, name: string) => void }) {
   const dictionary = useDictationDictionary();
   return <>
-    <DictationDictionary dictionary={dictionary} disabled={disabled} download={() => {}} />
+    <DictationDictionary dictionary={dictionary} disabled={disabled} download={download} />
     <output data-testid="hints">{dictionary.prompt()}</output>
   </>;
 }
@@ -29,7 +29,7 @@ function startImport() {
   const arrayBuffer = vi.fn(() => bytes);
   const picker = view.container.querySelector<HTMLInputElement>("input[type=file]")!;
   fireEvent.change(picker, { target: { files: [{ size: 7, arrayBuffer }] } });
-  const resolve = () => act(async () => { finish(new TextEncoder().encode("Private").buffer); });
+  const resolve = () => act(async () => { finish(new TextEncoder().encode("Private").buffer); await bytes; });
   return { arrayBuffer, resolve, view };
 }
 
@@ -47,7 +47,7 @@ it.each([null, JSON.stringify({ value: "Replacement", enabled: false })])(
     const file = startImport();
     if (next) localStorage.setItem(DICTIONARY_KEY, next);
     else localStorage.removeItem(DICTIONARY_KEY);
-    act(() => window.dispatchEvent(new StorageEvent("storage", { key: DICTIONARY_KEY })));
+    fireEvent(window, new StorageEvent("storage", { key: DICTIONARY_KEY }));
     await file.resolve();
     expect(screen.getByLabelText(labels.dictionaryHelp)).toHaveValue(next ? "Replacement" : "");
     expect(screen.getByTestId("hints")).toBeEmptyDOMElement();
@@ -73,4 +73,36 @@ it("does not activate a delayed import when recording starts and stops", async (
   await file.resolve();
   expect(screen.getByTestId("hints")).toHaveTextContent(/^Old\.$/);
   expect(file.arrayBuffer).toHaveBeenCalledOnce();
+});
+
+it("rejects damaged UTF-8 and leaves the saved vocabulary available for export", async () => {
+  const download = vi.fn<(blob: Blob, name: string) => void>();
+  localStorage.setItem(DICTIONARY_KEY, saved);
+  const view = renderWithProviders(<Editor download={download} />);
+  fireEvent.click(screen.getByText(labels.dictionaryActive));
+  const picker = view.container.querySelector<HTMLInputElement>("input[type=file]");
+  if (!picker) throw new Error("Missing dictionary picker");
+  const open = vi.fn();
+  picker.addEventListener("click", open);
+  fireEvent.click(screen.getByText(labels.dictionaryImport));
+  expect(open).toHaveBeenCalledOnce();
+  const file = { size: 1, arrayBuffer: () => Promise.resolve(Uint8Array.of(255).buffer) };
+  fireEvent.change(picker, { target: { files: [file] } });
+  expect(await screen.findByRole("alert")).toHaveTextContent(labels.dictionaryInvalid);
+  const list = screen.getByLabelText(labels.dictionaryHelp);
+  expect(list).toHaveValue("Old");
+  expect(list).toBeEnabled();
+  fireEvent.change(list, { target: { value: "New" } });
+  expect(screen.getByTestId("hints")).toHaveTextContent("New.");
+  fireEvent.click(screen.getByText(labels.dictionaryRevert));
+  expect(screen.getByTestId("hints")).toHaveTextContent("Old.");
+  fireEvent.click(screen.getByText(labels.dictionaryExport));
+  expect(download).toHaveBeenCalledWith(expect.any(Blob), "dictionary.txt");
+  const reader = new FileReader();
+  const result = new Promise(resolve => { reader.onload = () => resolve(reader.result); });
+  const blob = download.mock.calls[0]?.[0];
+  if (!blob) throw new Error("Missing dictionary download");
+  reader.readAsText(blob);
+  expect(await result).toBe("Old");
+  expect(localStorage.getItem(DICTIONARY_KEY)).toBe(saved);
 });

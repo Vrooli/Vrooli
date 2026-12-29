@@ -139,7 +139,7 @@ func TestKokoroStreamingSynthesizerFramesPCM(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream, err := syn.Start(context.Background(), Request{Voice: "voice.feminine.warm"}, "hello there")
+	stream, err := syn.Start(context.Background(), Request{Voice: "voice.masculine.warm"}, "hello there")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,8 +166,8 @@ func TestKokoroStreamingSynthesizerFramesPCM(t *testing.T) {
 	if gotBody["model"] != "kokoro" || gotBody["input"] != "hello there" || gotBody["response_format"] != "pcm" || gotBody["stream"] != true {
 		t.Fatalf("request body = %#v", gotBody)
 	}
-	if gotBody["voice"] != "af_bella" {
-		t.Fatalf("voice = %v, want default af_bella for preset voice", gotBody["voice"])
+	if gotBody["voice"] != "am_adam" {
+		t.Fatalf("voice = %v, want am_adam for the requested canonical voice", gotBody["voice"])
 	}
 	reporter, ok := stream.(interface{ SampleRate() int32 })
 	if !ok || reporter.SampleRate() != 24000 {

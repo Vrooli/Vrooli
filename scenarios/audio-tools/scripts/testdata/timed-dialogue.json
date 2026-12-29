@@ -1,0 +1,25 @@
+{
+  "id": "local-dialogue",
+  "lines": [
+    {
+      "id": "question",
+      "voice": "voice.feminine.warm",
+      "text": "Ready to begin?",
+      "emotion": "warm",
+      "energy": "low",
+      "target_start": 0,
+      "target_end": 1.4,
+      "expect": {"provider_id": "kokoro-tts", "model_id": "kokoro-82m-v1.0", "voice_used": "af_bella"}
+    },
+    {
+      "id": "reply",
+      "voice": "voice.masculine.warm",
+      "text": "Let's go.",
+      "emotion": "authoritative",
+      "energy": "high",
+      "target_start": 1.65,
+      "target_end": 2.75,
+      "expect": {"provider_id": "kokoro-tts", "model_id": "kokoro-82m-v1.0", "voice_used": "am_adam"}
+    }
+  ]
+}

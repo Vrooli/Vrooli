@@ -109,10 +109,16 @@ class CriticTests(unittest.TestCase):
 class MaterializeTests(unittest.TestCase):
     def test_writing_contract(self):
         root = Path(__file__).resolve().parents[1] / "api/internal/evidence"
-        for case in improve.read_json(root / "testdata/writing.json"):
-            with self.subTest(source=case["input"]):
-                self.assertEqual(improve.apply_transform(case["input"], ["cleanup", "dictionary"],
-                                                         {"Rulee": "Vrooli"}), case["want"])
+        cases = improve.read_json(root / "testdata/writing.json")
+        results = self.transform([case["input"] for case in cases], {"Rulee": "Vrooli"})
+        self.assertEqual(results, [case["want"] for case in cases])
+
+    def transform(self, texts, entries):
+        with tempfile.TemporaryDirectory() as d:
+            dictionary = Path(d) / "words.json"
+            improve.write_json(dictionary, entries)
+            candidate = {"id": "test@1", "route_id": "test", "transforms": ["cleanup", "dictionary"]}
+            return improve.transform(texts, candidate, "local", dictionary)["texts"]
 
     def test_layout_loss_requires_review_even_with_zero_word_errors(self):
         for reference in ["1. Check.\n2. Ship.", "Tasks\n- Call\n- Ship", "Hello.\n\nThanks."]:
@@ -126,10 +132,9 @@ class MaterializeTests(unittest.TestCase):
     def test_dictionary_and_cleanup_only_change_format_or_known_terms(self):
         dictionary = {"Rulee": "Vrooli", "Whisper Flow": "WhisperFlow"}
         text = " Rulee runs Whisper Flow on version 2.\n4.1.\n"
-        out = improve.apply_transform(text, ["cleanup", "dictionary"], dictionary)
-        self.assertEqual(out, "Vrooli runs WhisperFlow on version 2.4.1.")
-        cut = improve.apply_transform("first line\nbudget.", ["first_line_only"], {})
-        self.assertEqual(cut, "first line")
+        out = self.transform([text], dictionary)
+        self.assertEqual(out, ["Vrooli runs WhisperFlow on version 2.4.1."])
+        self.assertIn("tail_truncated", [d["code"] for d in improve.critique("first line\nbudget.", "first line")["defects"]])
 
 
 class ClimbTests(unittest.TestCase):
@@ -188,7 +193,7 @@ class ClimbTests(unittest.TestCase):
             with self.subTest(fault=fault), tempfile.TemporaryDirectory() as d:
                 root = Path(d)
                 db, cases, tier, lock = self.fixture(root, "Vrooli runs Kubernetes.")
-                args = ["climb", "--db", str(db), "--version", "v1", "--route", "cand",
+                args = ["climb", "--condition", "gpu", "--db", str(db), "--version", "v1", "--route", "cand",
                         "--tier", str(tier), "--frozen-cases", str(cases), "--lock", str(lock),
                         "--out-dir", str(root / "out"), "--min-comparisons", "1"]
                 with sqlite3.connect(db) as con:
@@ -215,7 +220,7 @@ class ClimbTests(unittest.TestCase):
             root = Path(d)
             db, cases, tier, lock = self.fixture(root, "vrooli runs Kubernetes.")
             out = root / "review"
-            status = improve.main(["climb", "--db", str(db), "--version", "dict@v2", "--route", "cand",
+            status = improve.main(["climb", "--condition", "gpu", "--db", str(db), "--version", "dict@v2", "--route", "cand",
                                    "--tier", str(tier), "--frozen-cases", str(cases), "--lock", str(lock),
                                    "--out-dir", str(out), "--min-comparisons", "1"])
             self.assertEqual(status, 2)
@@ -231,7 +236,7 @@ class ClimbTests(unittest.TestCase):
             root = Path(d)
             db, cases, tier, lock = self.fixture(root, "Vrooli runs Kubernetes.")
             out = root / "good"
-            code = improve.main(["climb", "--db", str(db), "--version", "dict@v2", "--route", "cand",
+            code = improve.main(["climb", "--condition", "gpu", "--db", str(db), "--version", "dict@v2", "--route", "cand",
                                  "--tier", str(tier), "--frozen-cases", str(cases), "--lock", str(lock),
                                  "--out-dir", str(out), "--min-comparisons", "1"])
             self.assertEqual(code, 0)
@@ -245,7 +250,7 @@ class ClimbTests(unittest.TestCase):
             root = Path(d)
             db, cases, tier, lock = self.fixture(root, "Rulee runs Kubernetes.")
             out = root / "bad"
-            code = improve.main(["climb", "--db", str(db), "--version", "bad@v3", "--route", "cand",
+            code = improve.main(["climb", "--condition", "gpu", "--db", str(db), "--version", "bad@v3", "--route", "cand",
                                  "--tier", str(tier), "--frozen-cases", str(cases), "--lock", str(lock),
                                  "--out-dir", str(out), "--min-comparisons", "1"])
             self.assertEqual(code, 2)
@@ -271,7 +276,7 @@ class ClimbTests(unittest.TestCase):
                     improve.write_json(lock, pins)
                 self.pin_db(lock, db)
                 with self.assertRaisesRegex(SystemExit, "cohort"):
-                    improve.main(["climb", "--db", str(db), "--version", "v1", "--route", "cand",
+                    improve.main(["climb", "--condition", "gpu", "--db", str(db), "--version", "v1", "--route", "cand",
                                   "--tier", str(tier), "--frozen-cases", str(cases), "--lock", str(lock),
                                   "--out-dir", str(root / "out"), "--min-comparisons", "1"])
 
@@ -281,7 +286,7 @@ class ClimbTests(unittest.TestCase):
             db, cases, tier, lock = self.fixture(root, "Vrooli runs Kubernetes.")
             cases.write_text(cases.read_text() + " ")
             with self.assertRaises(SystemExit) as err:
-                improve.main(["climb", "--db", str(db), "--version", "dict@v2", "--route", "cand",
+                improve.main(["climb", "--condition", "gpu", "--db", str(db), "--version", "dict@v2", "--route", "cand",
                               "--tier", str(tier), "--frozen-cases", str(cases), "--lock", str(lock),
                               "--out-dir", str(root / "out"), "--min-comparisons", "1"])
             self.assertIn("lock mismatch", str(err.exception))

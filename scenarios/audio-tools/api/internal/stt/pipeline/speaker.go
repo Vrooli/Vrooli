@@ -98,7 +98,9 @@ func EvaluateSpeaker(ctx context.Context, cfg SpeakerConfig, client *SpeakerClie
 			return decision
 		}
 	} else if lastErr != nil {
-		decision.ErrorMessage = lastErr.Error()
+		// This message can reach the speaker-rejection event and policy evidence.
+		// The backend response may contain private enrollment identifiers.
+		decision.ErrorMessage = "speaker verification unavailable"
 	}
 	if cfg.Mode == "advisory" {
 		decision.Allowed = true

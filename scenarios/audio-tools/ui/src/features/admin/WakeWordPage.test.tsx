@@ -1,8 +1,9 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { strings } from "../../consts/strings";
 import { selectors } from "../../consts/selectors";
 import { AudioFormat } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
 import { renderWithProviders as render } from "@vrooli/api-base/testing";
@@ -142,5 +143,157 @@ describe("WakeWordPage enrollment", () => {
 
     await userEvent.click(screen.getByTestId(selectors.wakeWord.delete));
     await waitFor(() => expect(deleteWakeWordTemplate).toHaveBeenCalledTimes(1));
+  });
+});
+
+const prepare = vi.fn();
+const start = vi.fn();
+const dispose = vi.fn();
+let options: import("@vrooli/audio-capture-browser").PassiveListenerOpts;
+vi.mock("@vrooli/audio-capture-browser", async (load) => ({
+  ...await load<typeof import("@vrooli/audio-capture-browser")>(),
+  prepareWakeWordTemplate: (...args: unknown[]) => prepare(...args),
+  PassiveListener: class {
+    constructor(opts: typeof options) { options = opts; }
+    start = start;
+    dispose = dispose;
+  },
+}));
+
+describe("testing the Pan wake phrase locally", () => {
+  const testButton = () => screen.getByTestId("wake-word-test");
+  const state = () => screen.getByTestId("wake-word-test-status").getAttribute("data-state");
+  const saved = { label: "Hey Pan", threshold: 0.65, samples: Array.from({ length: 3 }, () => ({ audio: Uint8Array.of(9) })) };
+  beforeEach(() => {
+    getWakeWordConfig.mockResolvedValue({ configured: true, template: saved });
+    prepare.mockResolvedValue({ label: "Hey Pan", threshold: 0.65, samples: [{}, {}, {}] });
+    start.mockResolvedValue(undefined);
+    dispose.mockImplementation(() => options.onMicReleased?.("manual-stop"));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it.each(["triggered", "ignored", "unheard"] as const)("reports a similar phrase as %s without opening a command", async result => {
+    renderPage();
+    const button = await screen.findByTestId("wake-word-test-similar");
+    vi.useFakeTimers();
+    await act(async () => { button.click(); await vi.advanceTimersByTimeAsync(0); });
+    expect(state()).toBe("listening");
+    expect(screen.getByTestId("wake-word-test-status")).toHaveAttribute("data-mode", "similar");
+    expect(testButton()).toBeDisabled();
+    expect(button).toBeEnabled();
+    const handoff = { claim: vi.fn(), cancel: vi.fn() };
+    act(() => {
+      if (result === "triggered") options.onWakeWordDetected({} as MediaStream, handoff);
+      if (result === "ignored") options.onUnmatchedSpeech?.();
+      vi.advanceTimersByTime(8_000);
+    });
+    expect(state()).toBe(result);
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(testButton()).toBeEnabled();
+    expect(handoff.claim).not.toHaveBeenCalled();
+    expect(saveWakeWordTemplate).not.toHaveBeenCalled();
+  });
+
+  it("can cancel a similar phrase check and ignores its late rejection during another test", async () => {
+    renderPage();
+    const button = await screen.findByTestId("wake-word-test-similar");
+    await userEvent.click(button);
+    const old = options;
+    await userEvent.click(button);
+    expect(state()).toBe("idle");
+    await userEvent.click(testButton());
+    expect(button).toBeDisabled();
+    act(() => { old.onUnmatchedSpeech?.(); options.onUnmatchedSpeech?.(); });
+    expect(state()).toBe("listening");
+  });
+
+  it("checks the saved phrase with the command listener and discards the handoff", async () => {
+    renderPage();
+    await userEvent.click(await screen.findByTestId("wake-word-test"));
+    await waitFor(() => expect(state()).toBe("listening"));
+    expect(prepare.mock.calls[0]![0].samples).toEqual(saved.samples);
+    expect(options.captureCommand).toBe(true);
+    expect(screen.getByTestId(selectors.wakeWord.record)).toBeDisabled();
+    expect(screen.getByTestId(selectors.wakeWord.delete)).toBeDisabled();
+    const handoff = { claim: vi.fn(), cancel: vi.fn() };
+    act(() => options.onWakeWordDetected({} as MediaStream, handoff));
+    expect(handoff.claim).not.toHaveBeenCalled();
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(state()).toBe("matched");
+    expect(screen.getByTestId(selectors.wakeWord.record)).toBeEnabled();
+    expect(saveWakeWordTemplate).not.toHaveBeenCalled();
+    expect(deleteWakeWordTemplate).not.toHaveBeenCalled();
+  });
+
+  it("only checks a complete draft and clears its result when a sample changes", async () => {
+    renderPage();
+    await screen.findByTestId(selectors.wakeWord.record);
+    await recordN(0, 2);
+    expect(testButton()).toBeDisabled();
+    await recordN(2, 1);
+    await userEvent.click(testButton());
+    await waitFor(() => expect(state()).toBe("listening"));
+    expect(prepare.mock.calls[0]![0].samples[0].audio).toEqual(Uint8Array.of(1, 2, 3));
+    expect(screen.getByTestId(selectors.wakeWord.save)).toBeDisabled();
+    act(() => options.onWakeWordDetected({} as MediaStream));
+    await userEvent.click(screen.getAllByText(strings.wakeWordAdmin.removeSample)[0]!);
+    expect(state()).toBe("idle");
+    expect(saveWakeWordTemplate).not.toHaveBeenCalled();
+  });
+
+  it("can stop a pending decode without ever acquiring the microphone", async () => {
+    let finish!: () => void;
+    prepare.mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(saved); }));
+    renderPage();
+    await userEvent.click(await screen.findByTestId("wake-word-test"));
+    expect(state()).toBe("starting");
+    await userEvent.click(testButton());
+    act(() => { finish(); });
+    await Promise.resolve();
+    expect(start).not.toHaveBeenCalled();
+    expect(state()).toBe("idle");
+  });
+
+  it("reports a timeout and ignores stale callbacks even on another test", async () => {
+    renderPage();
+    await screen.findByTestId("wake-word-test");
+    vi.useFakeTimers();
+    await act(async () => { testButton().click(); await Promise.resolve(); });
+    const old = options;
+    act(() => { vi.advanceTimersByTime(8_000); });
+    expect(state()).toBe("missed");
+    expect(dispose).toHaveBeenCalledOnce();
+    await act(async () => { testButton().click(); await Promise.resolve(); });
+    act(() => old.onWakeWordDetected({} as MediaStream));
+    expect(state()).toBe("listening");
+    act(() => options.onMicReleased?.("ended"));
+    expect(state()).toBe("error");
+  });
+
+  it("reports unreadable samples without acquiring the mic and releases on departure", async () => {
+    prepare.mockResolvedValueOnce(null);
+    const rendered = renderPage();
+    await userEvent.click(await screen.findByTestId("wake-word-test"));
+    expect(state()).toBe("error");
+    expect(start).not.toHaveBeenCalled();
+    await userEvent.click(testButton());
+    await waitFor(() => expect(state()).toBe("listening"));
+    rendered.unmount();
+    expect(dispose).toHaveBeenCalledOnce();
+  });
+
+  it("releases a pending microphone request and cannot reopen after navigation", async () => {
+    let ready!: () => void;
+    start.mockImplementationOnce(() => new Promise<void>(resolve => { ready = resolve; }));
+    renderPage();
+    await userEvent.click(await screen.findByTestId("wake-word-test"));
+    expect(start).toHaveBeenCalledOnce();
+    expect(state()).toBe("starting");
+    act(() => { window.dispatchEvent(new Event("pagehide")); });
+    expect(dispose).toHaveBeenCalledOnce();
+    act(() => { ready(); });
+    await Promise.resolve();
+    expect(state()).toBe("idle");
+    expect(start).toHaveBeenCalledOnce();
   });
 });

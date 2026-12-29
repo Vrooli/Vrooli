@@ -7,8 +7,13 @@ import (
 	"audio-tools/internal/stt"
 	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/egress"
+	"audio-tools/internal/stt/ingress"
 	sttmocks "audio-tools/testsupport/stt/chain/mocks"
 )
+
+func fixedSpeaker(isolation egress.SpeakerIsolation, extraction ingress.TargetExtractor) func(context.Context) (egress.SpeakerIsolation, ingress.TargetExtractor) {
+	return func(context.Context) (egress.SpeakerIsolation, ingress.TargetExtractor) { return isolation, extraction }
+}
 
 type utteranceProbe struct {
 	t               *testing.T
@@ -45,7 +50,7 @@ func TestBufferedExtraction(t *testing.T) {
 				recognized = string(req.Audio)
 				return &sttchain.Result{Text: "The invoice is ready."}, nil
 			}}
-			seg := New(Deps{Chain: sttchain.NewChain(sttchain.Options{}), Selector: stt.NewSelector(exec), SpeakerExtraction: probe, SpeakerIsolation: probe})
+			seg := New(Deps{Chain: sttchain.NewChain(sttchain.Options{}), Selector: stt.NewSelector(exec), PrepareSpeaker: fixedSpeaker(probe, probe)})
 			chunks := make(chan sttchain.AudioChunk, 2)
 			for _, s := range []string{"ab", "cd"} {
 				chunks <- sttchain.AudioChunk{Audio: []byte(s)}

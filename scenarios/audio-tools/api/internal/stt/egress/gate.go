@@ -65,7 +65,8 @@ type SegmentDecision struct {
 	Threshold float64
 	// SpeakerPolicy is the explicit per-segment verification outcome. It is
 	// empty when speaker policy was not requested.
-	SpeakerPolicy string
+	SpeakerPolicy      string
+	SpeakerPolicyCause sttchain.SpeakerPolicyCause
 }
 
 // Stage is one ordered post-recognition check. A stage is pure with respect
@@ -103,14 +104,15 @@ func (g *Gate) Stages() []string {
 	return names
 }
 
-// AllowsTextWithoutAudio reports whether the composed policy can emit text
-// which has no independently verifiable audio range, such as a preview.
-func (g *Gate) AllowsTextWithoutAudio() bool {
+// AllowsUnmarkedText reports whether a preview or provider final can be
+// published without a per-segment decision. Even a permitted fallback must
+// retain its speaker policy so direct consumers can withhold unverified words.
+func (g *Gate) AllowsUnmarkedText() bool {
 	if g == nil {
 		return true
 	}
 	for _, stage := range g.stages {
-		if policy, ok := stage.(interface{ allowsTextWithoutAudio() bool }); ok && !policy.allowsTextWithoutAudio() {
+		if policy, ok := stage.(interface{ allowsUnmarkedText() bool }); ok && !policy.allowsUnmarkedText() {
 			return false
 		}
 	}

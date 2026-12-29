@@ -1,12 +1,13 @@
-import type { SpeakerWarnings } from "../dictation-studio/components/DictationRecorder";
+import { parseSpeakerPolicyCause, type RevisionWarnings } from "@vrooli/audio-capture-browser";
+import { mergeWarnings, type SpeakerWarnings } from "../dictation-studio/speakerWarnings";
 import { DICTATE_NOTES_KEY, usePersistentText } from "./studioState";
 
 const legacyNotes = "audio-tools.studio.dictate.notes.v1";
 const legacyPending = legacyNotes + ".pending";
-export type ReviewWarnings = SpeakerWarnings & { amplified?: true };
+export type ReviewWarnings = SpeakerWarnings & RevisionWarnings & { amplified?: true };
 type Draft = { notes: string; pending: string } & ReviewWarnings;
 
-const warningKeys = ["amplified", "unverified", "excluded"] as const;
+const warningKeys = ["amplified", "unverified", "excluded", "changedNegation", "changedNumber"] as const;
 
 // Only present flags are copied. Combining drafts must never erase a warning.
 function warnings(draft: Draft): ReviewWarnings {
@@ -14,6 +15,7 @@ function warnings(draft: Draft): ReviewWarnings {
   for (const key of warningKeys) {
     if (draft[key]) flags[key] = true;
   }
+  if (draft.speakerCause) flags.speakerCause = draft.speakerCause;
   return flags;
 }
 
@@ -27,6 +29,10 @@ function parse(raw: string | null | undefined): Draft {
     if (!Object.prototype.hasOwnProperty.call(value, key)) continue;
     if (Reflect.get(value, key) !== true) throw new Error("Unreadable review flag");
     draft[key] = true;
+  }
+  if (draft.excluded !== draft.unverified && "speakerCause" in value) {
+    const cause = parseSpeakerPolicyCause(value.speakerCause);
+    if (cause) draft.speakerCause = cause;
   }
   return draft;
 }
@@ -76,7 +82,7 @@ export function useDictationDraft() {
       typeof change === "function"
         ? commit(previous => ({
             notes: previous.notes, pending: change(previous.pending),
-            ...(previous.pending ? warnings(previous) : {}), ...added,
+            ...mergeWarnings(previous.pending ? warnings(previous) : {}, added),
           }))
         : commit({ notes: draft.notes, pending: change, ...added }),
   };

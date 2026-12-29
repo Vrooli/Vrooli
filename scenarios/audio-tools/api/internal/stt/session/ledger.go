@@ -56,15 +56,16 @@ type Chunk struct {
 }
 
 type Segment struct {
-	ID               string
-	Text             string
-	StartSample      int64
-	EndSample        int64
-	SpeakerPolicy    string
-	Language         string  `json:",omitempty"`
-	ModelID          string  `json:",omitempty"`
-	AlignmentQuality string  `json:",omitempty"`
-	LatencyMS        float64 `json:",omitempty"`
+	ID                 string
+	Text               string
+	StartSample        int64
+	EndSample          int64
+	SpeakerPolicy      string
+	SpeakerPolicyCause string  `json:",omitempty"`
+	Language           string  `json:",omitempty"`
+	ModelID            string  `json:",omitempty"`
+	AlignmentQuality   string  `json:",omitempty"`
+	LatencyMS          float64 `json:",omitempty"`
 }
 
 type Snapshot struct {

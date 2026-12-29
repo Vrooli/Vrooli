@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { validateSnippets, type DictationSnippet } from "@vrooli/audio-capture-browser";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -7,17 +7,21 @@ import type { useSnippets } from "./useSnippets";
 interface Props {
   library: ReturnType<typeof useSnippets>;
   insert: (text: string) => void;
+  onEditing?: (editing: boolean) => void;
 }
 
-export function DictationSnippets({ library, insert }: Props) {
+export function DictationSnippets({ library, insert, onEditing }: Props) {
   const { t } = useTranslation();
   const s = strings.studio.snippets;
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<DictationSnippet | null>(null);
   const [phrase, setPhrase] = useState("");
   const [text, setText] = useState("");
-  const [error, setError] = useState<typeof s.duplicate | typeof s.invalid | typeof s.storage | null>(null);
+  const [error, setError] = useState<typeof s.duplicate | typeof s.invalid | typeof s.conflict | typeof s.storage | null>(null);
   const { entries, save, armed, setArmed } = library;
+
+  const dirty = saving || !!editing || !!phrase || !!text;
+  useLayoutEffect(() => { onEditing?.(dirty); }, [onEditing, dirty]);
 
   function edit(entry: DictationSnippet | null) {
     setEditing(entry);
@@ -73,7 +77,10 @@ export function DictationSnippets({ library, insert }: Props) {
               <strong dir="auto">{entry.phrase}</strong>
               <div dir="auto" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{entry.text}</div>
               <div className="st-row">
-                <button type="button" className="st-btn st-btn--secondary" onClick={() => insert(entry.text)}>{t(s.insert)}</button>
+                <button type="button" className="st-btn st-btn--secondary" onClick={() => {
+                  if (library.contains(entry)) insert(entry.text);
+                  else setError(s.conflict);
+                }}>{t(s.insert)}</button>
                 <button type="button" className="st-btn st-btn--secondary" disabled={saving} onClick={() => edit(entry)}>{t(s.edit)}</button>
               </div>
             </div>
@@ -89,10 +96,12 @@ export function DictationSnippets({ library, insert }: Props) {
               onClick={() => void commit([{ phrase, text }])}>
               {t(s.save)}
             </button>
-            {editing && <>
+            {dirty && (
               <button type="button" className="st-btn st-btn--secondary" disabled={saving} onClick={() => edit(null)}>{t(s.cancel)}</button>
+            )}
+            {editing && (
               <button type="button" className="st-btn st-btn--secondary" disabled={saving || !!stale} onClick={() => void commit([])}>{t(s.remove)}</button>
-            </>}
+            )}
           </div>
           {entries.length > 0 && <a download="pan-snippets.json"
             href={"data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(entries, null, 2))}>{t(s.export)}</a>}

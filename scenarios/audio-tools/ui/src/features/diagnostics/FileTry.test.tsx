@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -7,6 +7,7 @@ import { GetOptionsResponseSchema, HostedSpeechFeature } from "@vrooli/proto-typ
 import { ListRecordingJobsResponseSchema, RecordingJobSchema, RecordingJobStatus } from "@vrooli/proto-types/audio-tools/v1/stt/recording_jobs_pb";
 import { DiarizationTurnSchema, TranscribeResponseSchema, WordTimestampSchema } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 
+import { cleanupTestProviders } from "@vrooli/api-base/testing";
 import { renderWithProviders } from "../../test-utils";
 import { strings } from "../../consts/strings";
 import { makeApiError } from "../../api/client";
@@ -61,32 +62,35 @@ function largeFile(size: number) {
   return file;
 }
 
+const transcription = {
+  ok: true,
+  data: {
+    text: "hello world",
+    durationSeconds: 1,
+    wordTimestamps: [
+      create(WordTimestampSchema, { word: "hello", startSeconds: 0, endSeconds: .4 }),
+      create(WordTimestampSchema, { word: " world", startSeconds: .4, endSeconds: .8 }),
+    ],
+    trace: { providerTier: "local", providerId: "whisper", modelId: "v3", latencyMs: 7 },
+  },
+} satisfies Awaited<ReturnType<typeof transcribe>>;
+
 beforeEach(() => {
   vi.mocked(recordingJobs.listRecordingJobs).mockResolvedValue(history());
   vi.mocked(getHostedSpeechOptions).mockResolvedValue({ ok: true, data: create(GetOptionsResponseSchema) });
   vi.mocked(cancelHostedSpeech).mockResolvedValue({ ok: true, data: undefined });
-  vi.mocked(transcribe).mockResolvedValue({
-    ok: true,
-    data: {
-      text: "hello world",
-      durationSeconds: 1,
-      wordTimestamps: [
-        create(WordTimestampSchema, { word: "hello", startSeconds: 0, endSeconds: .4 }),
-        create(WordTimestampSchema, { word: " world", startSeconds: .4, endSeconds: .8 }),
-      ],
-      trace: { providerTier: "local", providerId: "whisper", modelId: "v3", latencyMs: 7 },
-    },
-  });
+  vi.mocked(transcribe).mockResolvedValue(transcription);
 });
 
 afterEach(() => {
-  cleanup();
+  cleanupTestProviders();
   vi.resetAllMocks();
 });
 
 describe("FileTry", () => {
   it("disables the transcribe action until a file is selected", async () => {
-    await act(async () => { renderWithProviders(<FileTry onTrace={() => {}} />); });
+    renderWithProviders(<FileTry onTrace={() => {}} />);
+    await screen.findByText(jobsCopy.empty);
     expect(screen.getByRole("button", { name: new RegExp(strings.diagnostics.transcribeAction, "i") })).toBeDisabled();
     expect(screen.queryByLabelText(strings.diagnostics.fileProcessingDestination)).not.toBeInTheDocument();
   });
@@ -125,7 +129,7 @@ describe("FileTry", () => {
     expect(screen.getByText(strings.apiError.loadFailedTitle)).toBeInTheDocument();
     expect(screen.queryByText(strings.diagnostics.hostedStillProcessing)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: strings.diagnostics.fileHostedRetry }));
-    expect(await screen.findByText("hello world")).toBeInTheDocument();
+    expect(await screen.findByText(transcription.data.text)).toBeInTheDocument();
     expect(transcribe).toHaveBeenLastCalledWith(file, expect.any(AbortSignal), key);
     expect(vi.mocked(transcribe).mock.calls[1]?.[0]).toBe(file);
     expect(submitRecording).not.toHaveBeenCalled();
@@ -152,12 +156,13 @@ describe("FileTry", () => {
   });
 
   it("sends explicit cancellation with the transcription feature and a separate signal", async () => {
-    const prepared = await transcribe(new File(["x"], "fixture.wav"));
-    vi.mocked(transcribe).mockClear();
-    let finishTranscribe!: (value: Awaited<ReturnType<typeof transcribe>>) => void;
-    let finishCancel!: (value: Awaited<ReturnType<typeof cancelHostedSpeech>>) => void;
-    vi.mocked(transcribe).mockImplementationOnce(() => new Promise((resolve) => { finishTranscribe = resolve; }));
-    vi.mocked(cancelHostedSpeech).mockImplementationOnce(() => new Promise((resolve) => { finishCancel = resolve; }));
+    let finishTranscribe!: () => void;
+    let finishCancel!: () => void;
+    const upload = new Promise<void>((resolve) => { finishTranscribe = resolve; }).then(() => transcription);
+    const cancellation = new Promise<void>((resolve) => { finishCancel = resolve; })
+      .then(() => ({ ok: true, data: undefined } as const));
+    vi.mocked(transcribe).mockReturnValueOnce(upload);
+    vi.mocked(cancelHostedSpeech).mockReturnValueOnce(cancellation);
     const { input, user } = await renderHostedFile();
     await user.click(screen.getByRole("button", { name: strings.diagnostics.transcribeAction }));
     const [, uploadSignal, key] = vi.mocked(transcribe).mock.calls[0]!;
@@ -166,10 +171,10 @@ describe("FileTry", () => {
     expect(cancelHostedSpeech).toHaveBeenCalledExactlyOnceWith(HostedSpeechFeature.TRANSCRIPTION, key, cancelSignal);
     expect(cancelSignal).not.toBe(uploadSignal);
     expect(uploadSignal?.aborted).toBe(false);
-    await act(async () => finishCancel({ ok: true, data: undefined }));
+    await act(async () => { finishCancel(); await cancellation; });
     expect(uploadSignal?.aborted).toBe(true);
-    await act(async () => finishTranscribe(prepared));
-    expect(screen.queryByText("hello world")).not.toBeInTheDocument();
+    await act(async () => { finishTranscribe(); await upload; });
+    expect(screen.queryByText(transcription.data.text)).not.toBeInTheDocument();
     expect(input).toBeEnabled();
   });
 
@@ -189,7 +194,7 @@ describe("FileTry", () => {
     vi.mocked(transcribe).mockImplementationOnce(() => new Promise(() => {}));
     const { user } = await renderHostedFile();
     await user.click(screen.getByRole("button", { name: strings.diagnostics.transcribeAction }));
-    await act(async () => { window.dispatchEvent(new Event("pagehide")); });
+    act(() => { window.dispatchEvent(new Event("pagehide")); });
     expect(vi.mocked(transcribe).mock.calls[0]?.[1]?.aborted).toBe(true);
     expect(cancelHostedSpeech).not.toHaveBeenCalled();
   });
@@ -212,7 +217,7 @@ describe("FileTry", () => {
     await user.upload(screen.getByLabelText(strings.diagnostics.audioFileLabel), file);
     await user.click(screen.getByRole("button", { name: new RegExp(strings.diagnostics.transcribeAction, "i") }));
     await waitFor(() => expect(vi.mocked(transcribe)).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText(/^hello world$/)).toBeInTheDocument();
+    expect(await screen.findByText(transcription.data.text)).toBeInTheDocument();
     expect(onTrace).toHaveBeenCalledWith(expect.objectContaining({ providerId: "whisper" }));
     expect(screen.getByRole("button", { name: strings.diagnostics.downloadTranscript })).toBeEnabled();
     expect(screen.getByRole("button", { name: strings.diagnostics.downloadCaptions })).toBeEnabled();
@@ -319,13 +324,13 @@ describe("FileTry", () => {
     const initialScope = "a".repeat(64);
     const updatedScope = "b".repeat(64);
     let currentScope = initialScope;
-    vi.mocked(recordingJobs.listRecordingJobs).mockImplementation(async (_request, options) => {
+    vi.mocked(recordingJobs.listRecordingJobs).mockImplementation((_request, options) => {
       options?.onHeader?.(new Headers({ "X-Audio-Recording-Scope": currentScope }));
-      return history();
+      return Promise.resolve(history());
     });
-    vi.mocked(submitRecording).mockImplementationOnce(async () => {
+    vi.mocked(submitRecording).mockImplementationOnce(() => {
       currentScope = updatedScope;
-      throw new ConnectError("recording owner changed", Code.PermissionDenied);
+      return Promise.reject(new ConnectError("recording owner changed", Code.PermissionDenied));
     });
 
     const user = userEvent.setup();
@@ -352,14 +357,13 @@ describe("FileTry", () => {
     await screen.findByText(jobsCopy.empty);
     await user.upload(screen.getByLabelText(strings.diagnostics.audioFileLabel), file);
     const queued = job(RecordingJobStatus.QUEUED);
-    vi.mocked(submitRecording).mockRejectedValueOnce(new ConnectError("response lost", Code.Unavailable));
-    vi.mocked(submitRecording).mockImplementationOnce(async () => {
-      vi.mocked(recordingJobs.listRecordingJobs).mockResolvedValue(history(queued));
-      return queued;
-    });
+    vi.mocked(submitRecording)
+      .mockRejectedValueOnce(new ConnectError("response lost", Code.Unavailable))
+      .mockResolvedValueOnce(queued);
     const submit = screen.getByRole("button", { name: jobsCopy.submit });
     await user.click(submit);
     expect(await screen.findByText(jobsCopy.submitError)).toBeInTheDocument();
+    vi.mocked(recordingJobs.listRecordingJobs).mockResolvedValue(history(queued));
     await user.click(submit);
     expect(await screen.findByText(jobsCopy.queued)).toBeInTheDocument();
     expect(submitRecording).toHaveBeenCalledTimes(2);
@@ -370,11 +374,12 @@ describe("FileTry", () => {
 
     mounted.unmount();
     const completed = job(RecordingJobStatus.COMPLETED);
+    const text = "durable transcript";
     vi.mocked(recordingJobs.listRecordingJobs).mockResolvedValue(history(completed));
     vi.mocked(recordingJobs.getRecordingJob).mockResolvedValue({
       ...completed,
       result: create(TranscribeResponseSchema, {
-        text: "durable transcript", durationSeconds: 1,
+        text, durationSeconds: 1,
         policyDetails: { speaker_extraction_disposition: "mixed", recording_speaker_attribution: "unavailable" },
         wordTimestamps: [
           create(WordTimestampSchema, { word: "durable", startSeconds: 0, endSeconds: .5 }),
@@ -387,7 +392,7 @@ describe("FileTry", () => {
     expect(await screen.findByText(jobsCopy.completed)).toBeInTheDocument();
     expect(recordingJobs.getRecordingJob).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: jobsCopy.viewResult }));
-    expect(await screen.findByText("durable transcript")).toBeInTheDocument();
+    expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.getByText(strings.diagnostics.speakerExtractionMixed)).toBeInTheDocument();
     expect(screen.getByText(jobsCopy.speakerAttributionUnavailable)).toBeInTheDocument();
     expect(recordingJobs.getRecordingJob).toHaveBeenCalledWith({ jobId: "job-42" }, expect.anything());
@@ -396,7 +401,7 @@ describe("FileTry", () => {
     await user.click(screen.getByRole("button", { name: jobsCopy.showTrace }));
     expect(onTrace).toHaveBeenCalledOnce();
     await user.click(screen.getByRole("button", { name: jobsCopy.hideResult }));
-    expect(screen.queryByText("durable transcript")).not.toBeInTheDocument();
+    expect(screen.queryByText(text)).not.toBeInTheDocument();
   });
 
   it.each([false, true])("reports a rejected saved recording when partial is %s", async (partial) => {
@@ -426,20 +431,18 @@ describe("FileTry", () => {
     const user = userEvent.setup();
     const failed = { ...job(RecordingJobStatus.FAILED), jobId: "failed-job", failureCode: "model_unavailable" };
     vi.mocked(recordingJobs.listRecordingJobs).mockResolvedValue(history(job(RecordingJobStatus.RUNNING), failed));
-    vi.mocked(recordingJobs.cancelRecordingJob).mockImplementationOnce(async () => {
-      const canceled = job(RecordingJobStatus.CANCELED);
-      vi.mocked(recordingJobs.listRecordingJobs).mockResolvedValue(history(canceled, failed));
-      return canceled;
-    });
-    vi.mocked(recordingJobs.retryRecordingJob).mockImplementationOnce(async () => {
-      const queued = { ...failed, status: RecordingJobStatus.QUEUED };
-      vi.mocked(recordingJobs.listRecordingJobs).mockResolvedValue(history(job(RecordingJobStatus.CANCELED), queued));
-      return queued;
-    });
     renderWithProviders(<FileTry onTrace={() => {}} />);
-    expect(await screen.findByText("model_unavailable")).toBeInTheDocument();
+    expect(await screen.findByText(failed.failureCode)).toBeInTheDocument();
+
+    const canceled = job(RecordingJobStatus.CANCELED);
+    vi.mocked(recordingJobs.cancelRecordingJob).mockResolvedValueOnce(canceled);
+    vi.mocked(recordingJobs.listRecordingJobs).mockResolvedValue(history(canceled, failed));
     await user.click(await screen.findByRole("button", { name: jobsCopy.cancel }));
     expect(await screen.findByText(jobsCopy.canceled)).toBeInTheDocument();
+
+    const queued = { ...failed, status: RecordingJobStatus.QUEUED };
+    vi.mocked(recordingJobs.retryRecordingJob).mockResolvedValueOnce(queued);
+    vi.mocked(recordingJobs.listRecordingJobs).mockResolvedValue(history(canceled, queued));
     await user.click(screen.getByRole("button", { name: jobsCopy.retry }));
     expect(await screen.findByText(jobsCopy.queued)).toBeInTheDocument();
     expect(recordingJobs.cancelRecordingJob).toHaveBeenCalledWith({ jobId: "job-42" }, { signal: undefined });
@@ -523,11 +526,12 @@ describe("FileTry", () => {
   ])("opens the saved prefix in job state %s", async (status) => {
     const user = userEvent.setup();
     const checkpoint = { ...job(status), checkpointed: true, committedSamples: 40_000n };
+    const text = "Saved prefix.";
     vi.mocked(recordingJobs.listRecordingJobs).mockResolvedValue(history(checkpoint));
     vi.mocked(recordingJobs.getRecordingJob).mockResolvedValue({
       ...checkpoint,
       partialResult: create(TranscribeResponseSchema, {
-        text: "Saved prefix.",
+        text,
         policyDetails: { recording_speaker_attribution: "unavailable" },
         wordTimestamps: [
           create(WordTimestampSchema, { word: "Saved", startSeconds: 0, endSeconds: 1 }),
@@ -539,7 +543,7 @@ describe("FileTry", () => {
     expect(await screen.findByText(jobsCopy.committedDuration)).toBeInTheDocument();
     expect(recordingJobs.getRecordingJob).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: jobsCopy.viewCheckpoint }));
-    expect(await screen.findByText("Saved prefix.")).toBeInTheDocument();
+    expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.getByText(jobsCopy.partialResult)).toBeInTheDocument();
     expect(screen.getByText(jobsCopy.speakerAttributionUnavailable)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: jobsCopy.downloadPartialTranscript })).toBeEnabled();
@@ -599,19 +603,18 @@ describe("FileTry", () => {
     const user = userEvent.setup();
     const pending = { ...job(RecordingJobStatus.RUNNING), checkpointed: true, committedSamples: 0n };
     const completed = { ...pending, status: RecordingJobStatus.COMPLETED, committedSamples: 32_000n };
+    const result = create(TranscribeResponseSchema, { text: "Complete saved result." });
     vi.mocked(recordingJobs.listRecordingJobs)
       .mockResolvedValueOnce(history(pending))
       .mockResolvedValue(history(completed));
     vi.mocked(recordingJobs.getRecordingJob)
       .mockResolvedValueOnce(pending)
-      .mockResolvedValue({
-        ...completed, result: create(TranscribeResponseSchema, { text: "Complete saved result." }),
-      });
+      .mockResolvedValue({ ...completed, result });
     renderWithProviders(<FileTry onTrace={() => {}} />);
     await user.click(await screen.findByRole("button", { name: jobsCopy.viewCheckpoint }));
     expect(await screen.findByText(jobsCopy.noCheckpointYet)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: jobsCopy.refresh }));
-    expect(await screen.findByText("Complete saved result.")).toBeInTheDocument();
+    expect(await screen.findByText(result.text)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: strings.diagnostics.downloadTranscript })).toBeEnabled();
     expect(screen.queryByRole("button", { name: jobsCopy.downloadPartialTranscript })).not.toBeInTheDocument();
   });

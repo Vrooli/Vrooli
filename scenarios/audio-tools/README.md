@@ -38,8 +38,10 @@ Use `prompt-manager skill read audio-tools` for operation selection and
 Run `program-runtime library run audio-tools.setpoint-read` without inputs to
 read the live automatic dictation choice, eligible route IDs, fallback status
 and engine and health inventory. Compare `signals.route_evidence` with
-`audio-tools stt route-evidence --json` on the same host. The v4 board keeps
-all 20 product targets visible. Collection success leaves acceptance unknown.
+`audio-tools stt route-evidence --json` on the same host. Inspect
+`signals.software_checks` for the commercial English model policy checks,
+artifact freshness and running build identity. All 20 product targets
+remain visible. Collection success leaves acceptance unknown.
 See the [measurement contract](.vrooli/program-runtime/setpoint-read.json).
 
 For the full development goal, start with the
@@ -69,21 +71,42 @@ for a focused change. Dependency installation follows
 
 ## Evidence store and selection loop
 
-`api/internal/evidence` owns the single evidence store (cases, takes, readings, operator picks,
-fallbacks, drift canaries, route profiles), data-held sensor thresholds (`sensors.json`) and the
-checked lexicographic selection rule (`rule.json`, no weights or hidden multiplication). The
-product schema inventory creates the store tables with the scenario database. Sensors compute
-dictation accuracy, the shared speech defect floor (naturalness is a floor only), clone spectral
-match and conversation turn-taking. A route with no readings or a failed defect floor can never
-become the default silently; degraded replies use a declared fallback marked `degraded` with its
-reason and are recorded. The rule is checked in CI (`make rule-check`) and the command surface is:
+Start with [local dictation trials](docs/reference/dictation-trials.md) to
+compare versions, resume at a recording boundary, reuse offline captures or
+exercise qualification and rollback without changing a live route.
+
+The SQLite store in `api/internal/evidence` owns measurements, software qualifications,
+vetoes, operator picks and fallback history. `sensors.json` sets defect thresholds and
+`rule.json` ranks eligible routes in order. Run `make rule-check` to validate the rule.
+
+An ingest or canary adds diagnostics. To admit an automatic local dictation route,
+run the fixed-reference check on a standalone source database and supply the trusted
+lock separately. Use a disposable destination when testing. Each invocation reads
+the latest committed state.
 
 ```bash
 cd scenarios/audio-tools/api
-go run ./cmd/evidence explain --db ../data/audio-tools.db --job dictate --platform linux/amd64 --condition gpu
-go run ./cmd/evidence verify-rule
-go run ./cmd/evidence canary --db ... --job dictate --platform linux/amd64 --device-class cpu
+go run ./cmd/evidence qualify --db "$TARGET" --lock "$LOCK" --result "$RESULT"
+go run ./cmd/evidence explain --db "$TARGET" --job dictate --platform linux/amd64 --condition cpu
+go run ./cmd/evidence rollback --db "$TARGET" --result-sha256 "$RESULT_SHA256" --reason "withdraw candidate"
+go run ./cmd/evidence snapshot --db "$TARGET"
 ```
+
+- Freeze a `software_regression` case file with at least four distinct `first_party_control`
+  inputs. Each case supplies `case_key`, `reference`, `audio_path`, `audio_sha256` and
+  `source_kind`. Pin the file, reference tier, source database, raw local captures and
+  any required dictionary in the lock. Each candidate must pass every case. Matched
+  candidates share the same frozen file, tier and per-case cold or warm phase.
+- Captures must identify the managed model, runtime, placement, generation and
+  inference sequence. Cold latency measures the first inference, excluding startup.
+  A probe can consume that sample. Missing phase evidence keeps the run diagnostic.
+  The rule currently expires measurements after 30 days.
+- The selector reports total edits over reference words, normalized exact matches
+  over positive attempts, target-absent controls separately and p95 by phase.
+  Fixed-reference results grant no formal product, corpus or commercial acceptance.
+- Rollback preserves the evidence. A mismatched worker loses its qualification
+  before retry on a permitted local route. A local draft without a measurement is
+  marked degraded. The operation reports unavailable if no safe worker remains.
 
 See the topic's `knowledge/LOOP.md` for the full loop contract and AU4 host proof.
 

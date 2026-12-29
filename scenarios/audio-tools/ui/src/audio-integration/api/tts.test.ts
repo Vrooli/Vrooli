@@ -3,6 +3,7 @@
 // Build a fake AudioToolsClient (same pattern as voice.test.ts / voice.more.test.ts)
 // and drive each exported function through success and error/edge paths.
 
+import { Blob as BinaryBlob } from "node:buffer";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 
 // jsdom does not implement AbortSignal.any (added in WHATWG Streams 1.0+)
@@ -71,7 +72,10 @@ function makeFakeClient(fns: FnMap = {}, baseUrl = "http://test"): AudioToolsCli
 // ---------------------------------------------------------------------------
 
 describe("synthesizeTTS", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it.each(["audio/mpeg", "audio/wav", "audio/ogg", "audio/flac"])("preserves response bytes and MIME type %s", async (contentType) => {
+    vi.stubGlobal("Blob", BinaryBlob);
     const audio = new Uint8Array([1, 2, 3]);
     const synthesize = vi.fn().mockResolvedValue({
       audio,
@@ -81,13 +85,7 @@ describe("synthesizeTTS", () => {
     const blob = await api.synthesizeTTS("hello");
     expect(blob).toBeInstanceOf(Blob);
     expect(blob.type).toBe(contentType);
-    const bytes = await new Promise<ArrayBuffer>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as ArrayBuffer);
-      reader.onerror = () => reject(reader.error);
-      reader.readAsArrayBuffer(blob);
-    });
-    expect(new Uint8Array(bytes)).toEqual(audio);
+    expect(new Uint8Array(await blob.arrayBuffer())).toEqual(audio);
   });
 
   it("defaults to audio/mpeg when contentType is absent", async () => {

@@ -103,10 +103,20 @@ func currentSpeakerPolicyConfig() sttpipeline.SpeakerConfig {
 	}
 }
 
-// Capture one policy for both sides of the recognition pipeline.
-func currentSpeakerStages(ctx context.Context, d Deps) (egress.SpeakerIsolation, ingress.TargetExtractor) {
+// Take one snapshot before starting either admission check.
+func currentSpeakerStages(d Deps, segmentSeparation bool) func(context.Context) (egress.SpeakerIsolation, ingress.TargetExtractor) {
 	cfg := currentSpeakerPolicyConfig()
-	return sttspeaker.NewStreamStages(ctx, cfg, d.SpeakerResource, d.Logger)
+	if !cfg.Enabled || cfg.Mode == "off" {
+		return nil
+	}
+	client, logger := d.SpeakerResource, d.Logger
+	prepare := sttspeaker.NewStreamStages
+	if segmentSeparation {
+		prepare = sttspeaker.NewSegmentStages
+	}
+	return func(ctx context.Context) (egress.SpeakerIsolation, ingress.TargetExtractor) {
+		return prepare(ctx, cfg, client, logger)
+	}
 }
 
 func (h *connectHandler) GetSpeakerConfig(_ context.Context, _ *connect.Request[sttv1.GetSpeakerConfigRequest]) (*connect.Response[sttv1.GetSpeakerConfigResponse], error) {

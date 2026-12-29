@@ -96,6 +96,10 @@ func RunCanary(ctx context.Context, store *Store, sensors SensorConfig, rule Sel
 	previous := ""
 	if latest != nil {
 		previous = latest.Condition
+		// A failed probe is auditable but cannot advance the measured baseline.
+		if latest.Status == "error" {
+			previous = latest.PreviousCondition
+		}
 	}
 	drift := previous != "" && previous != req.DeviceClass
 	run := CanaryRun{
@@ -132,29 +136,15 @@ func RunCanary(ctx context.Context, store *Store, sensors SensorConfig, rule Sel
 	}
 	before := beforeTable[previous]
 
-	if req.Probe != nil {
-		records, probeErr := req.Probe.Probe(ctx, CanaryProbeRequest{
-			Job: req.Job, Platform: req.Platform, Condition: req.DeviceClass,
-			DeviceClass: req.DeviceClass, Store: store, Sensors: sensors, Rule: rule,
-		})
-		if probeErr != nil {
-			run.Status = "error"
-			run.Changed = false
-			run.Table = map[string]any{"before": before, "after": nil}
-			run.Reason = fmt.Sprintf("drift %s->%s detected but canary probe failed: %v", previous, req.DeviceClass, probeErr)
-			_, _ = store.RecordCanaryRun(ctx, run)
-			return CanaryRun{}, fmt.Errorf("canary probe: %w", probeErr)
-		}
-		for _, rec := range records {
-			if _, err := IngestProducerRecord(ctx, store, sensors, rec); err != nil {
-				run.Status = "error"
-				run.Changed = false
-				run.Table = map[string]any{"before": before, "after": nil}
-				run.Reason = fmt.Sprintf("drift %s->%s detected but canary evaluation failed: %v", previous, req.DeviceClass, err)
-				_, _ = store.RecordCanaryRun(ctx, run)
-				return CanaryRun{}, fmt.Errorf("ingest canary probe: %w", err)
-			}
-		}
+	if err := measureDrift(ctx, req.Probe, CanaryProbeRequest{
+		Job: req.Job, Platform: req.Platform, Condition: req.DeviceClass,
+		DeviceClass: req.DeviceClass, Store: store, Sensors: sensors, Rule: rule,
+	}); err != nil {
+		run.Status = "error"
+		run.Table = map[string]any{"before": before, "after": nil}
+		run.Reason = fmt.Sprintf("drift %s->%s detected but canary probe failed: %v", previous, req.DeviceClass, err)
+		recorded, recordErr := store.RecordCanaryRun(ctx, run)
+		return recorded, errors.Join(fmt.Errorf("canary probe: %w", err), recordErr)
 	}
 	afterTable, err := SelectionTable(ctx, store, rule, req.Job, req.Platform, []string{req.DeviceClass})
 	if err != nil {
@@ -169,10 +159,34 @@ func RunCanary(ctx context.Context, store *Store, sensors SensorConfig, rule Sel
 		run.Reason = fmt.Sprintf("canary re-ran after device drift %s->%s: table changed from route=%v (degraded=%v) to route=%v (degraded=%v)",
 			previous, req.DeviceClass, before["route_id"], before["degraded"], after["route_id"], after["degraded"])
 	} else {
-		run.Reason = fmt.Sprintf("canary re-ran after device drift %s->%s: selection unchanged at route=%v because the same eligible route stayed lexicographically first with degraded=%v; %s",
+		run.Reason = fmt.Sprintf("canary re-ran after device drift %s->%s: selection unchanged at route=%v because the decision still has degraded=%v; %s",
 			previous, req.DeviceClass, after["route_id"], after["degraded"], after["reason"])
 	}
 	return store.RecordCanaryRun(ctx, run)
+}
+
+func measureDrift(ctx context.Context, probe CanaryProbe, req CanaryProbeRequest) error {
+	if probe == nil {
+		return errors.New("device drift requires a measurement probe")
+	}
+	records, err := probe.Probe(ctx, req)
+	if err != nil {
+		return err
+	}
+	if len(records) == 0 {
+		return errors.New("probe returned no measurements")
+	}
+	return req.Store.Record(ctx, func(batch Recorder) error {
+		for i, rec := range records {
+			if rec.Job != req.Job || rec.Platform != req.Platform || rec.Condition != req.Condition {
+				return fmt.Errorf("measurement %d does not match %s/%s/%s", i+1, req.Job, req.Platform, req.Condition)
+			}
+			if _, err := ingestProducer(ctx, batch, req.Sensors, rec); err != nil {
+				return fmt.Errorf("measurement %d: %w", i+1, err)
+			}
+		}
+		return nil
+	})
 }
 
 func tableRowDiffers(before, after map[string]any) bool {

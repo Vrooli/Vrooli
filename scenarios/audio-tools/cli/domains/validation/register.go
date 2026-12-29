@@ -53,9 +53,10 @@ func Register(core *cliapp.ScenarioApp, now func() time.Time, newTicker func(tim
 			},
 			{
 				Name:        "run-simulated",
-				Description: "Run local policy and adapter qualification and persist a labelled simulated receipt through the lab API; use --instance lab",
+				Description: "Run local policy fixtures and save a simulation to a new archive or the lab",
 				NeedsAPI:    true,
 				Args: cliapp.ArgSchema{Flags: []cliapp.Flag{
+					{Name: "evidence-path", Description: "Save a new private archive locally without a lab write"},
 					{Name: "device-profile", Description: "Observed host profile for the simulated receipt (for example D1 or D2)"},
 				}},
 				RunCtx: newHandlersWithDependencies(core, now, newTicker, getenv, getwd).runSimulated,
@@ -72,14 +73,16 @@ func Register(core *cliapp.ScenarioApp, now func() time.Time, newTicker func(tim
 			},
 			{
 				Name:        "run-host-portability",
-				Description: "Measure bounded D1 CPU and D2 native streaming inference and record model memory evidence through the lab API; use --instance lab",
+				Description: "Measure D1 CPU and D2 streaming inference and save observations to a new archive or the lab",
 				NeedsAPI:    true,
+				Args:        cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "evidence-path", Description: "Save a new private archive locally without a lab write"}}},
 				RunCtx:      newHandlersWithDependencies(core, now, newTicker, getenv, getwd).runHostPortability,
 			},
 			{
 				Name:        "run-acceptance-join",
-				Description: "Validate fresh owner receipts and persist one provenance-preserving acceptance join through the lab API; use --instance lab",
+				Description: "Inspect a local archive or assess fresh lab receipts for the running build",
 				NeedsAPI:    true,
+				Args:        cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "receipt-path", Description: "Inspect a local evidence archive without publishing or qualifying it"}}},
 				RunCtx:      newHandlersWithDependencies(core, now, newTicker, getenv, getwd).runAcceptanceJoin,
 			},
 		},

@@ -14,6 +14,7 @@ import (
 	"audio-tools/internal/byok/envelope"
 	"audio-tools/internal/logx"
 	"audio-tools/internal/protomap"
+	"audio-tools/internal/routejobs"
 	sttpkg "audio-tools/internal/stt"
 	"audio-tools/internal/stt/chain"
 	"audio-tools/internal/stt/segmenter"
@@ -74,6 +75,10 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 		logStreamHandlerFailure(h.deps.Logger, "park_native_replay", releaseAdmission())
 	}()
 	boundRoute := ledger.NativeRoute()
+	if startCfg.SegmentSeparation && (startCfg.SkipSpeakerVerification || streamStartEngineID(startCfg) != "whisper-local" ||
+		boundRoute != (session.NativeRoute{}) || (resumed && ledger.MetadataSnapshot().ReceivedSequence >= 0)) {
+		return connect.NewError(connect.CodeFailedPrecondition, segmenter.ErrSegmentSeparationUnavailable)
+	}
 	actor := nativeStreamActor(ctx)
 	if boundRoute.Actor != "" {
 		if !nativeStartMatches(boundRoute, startCfg) {
@@ -105,13 +110,14 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 	})
 	if boundRoute != (session.NativeRoute{}) {
 		state := ledger.MetadataSnapshot()
-		if resumed && state.TerminalReason == session.TerminalCompleted && (state.CommittedCount > 0 || boundRoute.Actor != "") {
+		finished := state.TerminalReason == session.TerminalCompleted && (state.CommittedCount > 0 || boundRoute.Actor != "")
+		failed := state.TerminalReason != session.TerminalNone && state.TerminalReason != session.TerminalCompleted
+		if resumed && (finished || failed) {
 			if err := stream.Send(accepted); err != nil {
 				return err
 			}
-			// Recover a lost final directly from its completed ledger. Opening
-			// another recognizer would make an already-finished turn depend on
-			// current provider availability.
+			// Replay the original outcome, including any uncovered tail.
+			// A terminal failure cannot be repaired by opening a new decoder.
 			done := &sttchain.DoneEvent{LockedTier: sttchain.TierLocal, ProviderID: boundRoute.EngineID, ModelID: boundRoute.ModelID}
 			return h.finishStream(ctx, stream, registry, ledger, start.Generation, make(map[string]struct{}), streamForwardResult{terminal: done}, nil)
 		}
@@ -121,6 +127,7 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 		return connect.NewError(connect.CodeUnavailable, err)
 	}
 	cfg.RequestEngineID = streamStartEngineID(startCfg)
+	cfg.SegmentSeparation = startCfg.SegmentSeparation
 	if boundRoute != (session.NativeRoute{}) {
 		// The durable ledger, rather than a reconnect's parameters or the
 		// current saved configuration, owns the native processing route.
@@ -133,8 +140,11 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 	}
 
 	admissionCtx, cancelAdmission := context.WithTimeout(ctx, streamAdmissionTimeout)
-	isolation, extraction := currentSpeakerStages(admissionCtx, h.deps)
-	seg := segmenter.New(segmenter.Deps{Chain: h.deps.Chain, Selector: h.deps.Selector, Engine: h.deps.Engine, Registry: h.deps.Registry, EngineResolver: h.deps.EngineResolver, SpeakerIsolation: isolation, SpeakerExtraction: extraction})
+	seg := segmenter.New(segmenter.Deps{
+		Chain: h.deps.Chain, Selector: h.deps.Selector, Engine: h.deps.Engine,
+		Registry: h.deps.Registry, EngineResolver: h.deps.EngineResolver,
+		PrepareSpeaker: currentSpeakerStages(h.deps, cfg.SegmentSeparation),
+	})
 	prepared, err := seg.Prepare(admissionCtx, start, cfg)
 	selectedRoute := prepared.NativeRoute
 	admissionErr := admissionCtx.Err()
@@ -152,12 +162,26 @@ func (h *connectHandler) transcribeStream(ctx context.Context, stream transcribe
 		}
 		return connect.NewError(connect.CodeFailedPrecondition, session.ErrRouteConflict)
 	}
+	// Availability probes return false when the bounded wait expires, even
+	// if a shared worker is still starting. Preserve that deadline so a
+	// client can resume the unopened stream without retrying policy errors.
+	if admissionErr != nil && (err == nil || errors.Is(err, sttpkg.ErrNoEligibleProvider) || errors.Is(err, catalog.ErrNoServiceableEngine) || errors.Is(err, segmenter.ErrSegmentSeparationUnavailable)) {
+		err = admissionErr
+	}
+	if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		// Only this pre-admission failure guarantees no PCM was accepted.
+		// Native clients must not replay on an unqualified deadline.
+		expired := connect.NewError(connect.CodeDeadlineExceeded, context.DeadlineExceeded)
+		expired.Meta().Set("Audio-Stream-Admission", "timed-out")
+		return expired
+	}
+	if errors.Is(err, segmenter.ErrSegmentSeparationUnavailable) {
+		return connect.NewError(connect.CodeFailedPrecondition, err)
+	}
 	if err != nil {
 		return mapChainError(err)
 	}
-	if admissionErr != nil {
-		return connect.NewError(connect.CodeUnavailable, sttpkg.ErrNoEligibleProvider)
-	}
+	accepted.GetSessionStatus().SegmentSeparation = cfg.SegmentSeparation
 	if selectedRoute != (session.NativeRoute{}) {
 		newBinding, err := ledger.BindNativeRoute(selectedRoute)
 		if errors.Is(err, session.ErrResourceExhausted) {
@@ -469,19 +493,20 @@ func protoNativeCommit(committed session.Segment, generation uint64) *sttv1.Tran
 		tier = sttchain.TierLocal
 	}
 	return protoSegment(&sttchain.SegmentEvent{
-		SegmentID:        committed.ID,
-		Generation:       generation,
-		Text:             committed.Text,
-		StartSample:      committed.StartSample,
-		EndSample:        committed.EndSample,
-		StartMs:          committed.StartSample * 1000 / int64(audioformat.CanonicalSampleRate),
-		EndMs:            committed.EndSample * 1000 / int64(audioformat.CanonicalSampleRate),
-		SpeakerPolicy:    committed.SpeakerPolicy,
-		DetectedLanguage: committed.Language,
-		ModelID:          committed.ModelID,
-		AlignmentQuality: committed.AlignmentQuality,
-		LatencyMs:        committed.LatencyMS,
-		ProviderTier:     tier,
+		SegmentID:          committed.ID,
+		Generation:         generation,
+		Text:               committed.Text,
+		StartSample:        committed.StartSample,
+		EndSample:          committed.EndSample,
+		StartMs:            committed.StartSample * 1000 / int64(audioformat.CanonicalSampleRate),
+		EndMs:              committed.EndSample * 1000 / int64(audioformat.CanonicalSampleRate),
+		SpeakerPolicy:      committed.SpeakerPolicy,
+		SpeakerPolicyCause: sttchain.SpeakerPolicyCause(committed.SpeakerPolicyCause),
+		DetectedLanguage:   committed.Language,
+		ModelID:            committed.ModelID,
+		AlignmentQuality:   committed.AlignmentQuality,
+		LatencyMs:          committed.LatencyMS,
+		ProviderTier:       tier,
 	})
 }
 
@@ -489,6 +514,11 @@ func logStreamHandlerFailure(lg logx.Logger, stage string, err error) {
 	if lg == nil || err == nil {
 		return
 	}
+	class, cause := streamFailureMetadata(err)
+	lg.Printf("event=stt_stream_handler_failure stage=%s code=%s error_class=%s error_type=%T cause_type=%T", stage, connect.CodeOf(err), class, err, cause)
+}
+
+func streamFailureMetadata(err error) (string, error) {
 	cause := err
 	for depth := 0; depth < 8; depth++ {
 		unwrapped := errors.Unwrap(cause)
@@ -505,8 +535,14 @@ func logStreamHandlerFailure(lg logx.Logger, stage string, err error) {
 		class = "terminal_ledger"
 	case errors.Is(err, session.ErrResourceExhausted):
 		class = "ledger_capacity"
+	case errors.Is(err, routejobs.ErrCapacityRefused):
+		class = "inference_capacity"
+	case errors.Is(err, sttchain.ErrUncommittedAudio):
+		class = "uncommitted_audio"
+	case errors.Is(err, sttchain.ErrAllProvidersFailed):
+		class = "providers_failed"
 	}
-	lg.Printf("event=stt_stream_handler_failure stage=%s code=%s error_class=%s error_type=%T cause_type=%T", stage, connect.CodeOf(err), class, err, cause)
+	return class, cause
 }
 
 func isStreamTransportInterruption(err error) bool {
@@ -596,7 +632,10 @@ func commitStreamSegment(ctx context.Context, registry *session.Registry, ledger
 		segment.SegmentID = fmt.Sprintf("%s:%d:%d:%d", start.SessionID, ordinal, segment.StartSample, segment.EndSample)
 	}
 	segment.Generation = start.Generation
-	committed := session.Segment{ID: segment.SegmentID, Text: segment.Text, StartSample: segment.StartSample, EndSample: segment.EndSample, SpeakerPolicy: segment.SpeakerPolicy}
+	committed := session.Segment{
+		ID: segment.SegmentID, Text: segment.Text, StartSample: segment.StartSample, EndSample: segment.EndSample,
+		SpeakerPolicy: segment.SpeakerPolicy, SpeakerPolicyCause: segment.SpeakerPolicyCause.Code(),
+	}
 	if ledger.NativeRoute().Actor != "" {
 		committed.Language = segment.DetectedLanguage
 		committed.ModelID = segment.ModelID
@@ -785,6 +824,7 @@ func logPostDoneStreamError(lg logx.Logger, language string, err error) {
 		return
 	}
 	mapped := mapChainError(err)
-	lg.Printf("event=stt_stream_post_done_error language=%q code=%s",
-		language, connect.CodeOf(mapped))
+	class, cause := streamFailureMetadata(err)
+	lg.Printf("event=stt_stream_post_done_error language=%q code=%s error_class=%s error_type=%T cause_type=%T",
+		language, connect.CodeOf(mapped), class, err, cause)
 }

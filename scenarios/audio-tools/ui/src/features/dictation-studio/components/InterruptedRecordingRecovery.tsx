@@ -69,18 +69,21 @@ export function InterruptedRecordingRecovery({ current, onDownload }: Props) {
 
   const available = turns.filter((turn) => turn.key !== current?.key && turn.expiresAt > Date.now());
   if (!current && available.length === 0 && !downloadError) return null;
-  const format = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
+  const format = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "medium" });
   const label = t(strings.dictationStudio.downloadInterruptedAudio);
   return (
     <div className="flex flex-col items-start gap-2">
       {current ? (
         <Button type="button" variant="secondary" onClick={() => save(current.blob)}>{label}</Button>
       ) : null}
-      {available.map((turn) => (
+      {available.map((turn, index) => (
         <Button key={turn.key} type="button" variant="secondary" disabled={pending === turn.key}
           onClick={() => void exportTurn(turn)}>
           {label}
-          {current || available.length > 1 ? " (" + format.format(turn.expiresAt - IndexedDBTurnJournalStore.RETENTION_MS) + ")" : ""}
+          {current || available.length > 1 ? (
+            <span> ({available.length > 1 && `${index + 1}/${available.length} · `}
+              {format.format(turn.expiresAt - IndexedDBTurnJournalStore.RETENTION_MS)})</span>
+          ) : null}
         </Button>
       ))}
       {downloadError ? (

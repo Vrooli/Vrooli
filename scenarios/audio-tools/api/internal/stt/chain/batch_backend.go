@@ -91,11 +91,11 @@ type inferenceGate struct{ broker routejobs.Admitter }
 // BindCapacity connects production inference calls to the process broker before use.
 func (g *inferenceGate) BindCapacity(broker routejobs.Admitter) { g.broker = broker }
 
-func (g *inferenceGate) runInference(ctx context.Context, provider string, fn func(context.Context) error) error {
+func (g *inferenceGate) runInference(ctx context.Context, provider string, phase routejobs.InferencePhase, fn func(context.Context) error) error {
 	if g.broker == nil {
 		return fn(ctx)
 	}
-	return routejobs.RunInference(ctx, g.broker, provider, fn)
+	return routejobs.RunInference(ctx, g.broker, provider, phase, fn)
 }
 
 func (p *BatchProvider) Transcribe(ctx context.Context, req Request) (*Result, error) {
@@ -109,7 +109,7 @@ func (p *BatchProvider) Transcribe(ctx context.Context, req Request) (*Result, e
 		got, err = p.backend.Transcribe(ctx, req)
 		return err
 	}
-	err := p.runInference(ctx, p.providerID, dispatch)
+	err := p.runInference(ctx, p.providerID, req.Phase, dispatch)
 	if err != nil {
 		return nil, err
 	}

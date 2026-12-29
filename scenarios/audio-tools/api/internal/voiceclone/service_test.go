@@ -158,7 +158,7 @@ func TestSynthesizePassesConsentAndRechecksRevocationAtEgress(t *testing.T) {
 	auth, now, _ := newTestAuthority(t)
 	rec := validConsent(t, auth, now, SHA256Hex(source))
 	raw, _ := json.Marshal(rec)
-	engine := &fakeEngine{res: CloneResult{WAV: synthWAV(24000, 1, 1.0, 0.2, 0), SampleRate: 24000, DurationMs: 1000, GenMs: 12, LoadMs: 3}}
+	engine := &fakeEngine{res: CloneResult{WAV: synthWAV(24000, 1, 1.0, 0.2, 0), GenMs: 12, LoadMs: 3}}
 	svc := NewServiceWithDeps(Config{}, auth, engine, nil, func() time.Time { return now }, nil)
 	out, err := svc.Synthesize(context.Background(), SynthesizeInput{
 		SourceWAV: source, ConsentJSON: raw, Text: "hello script", Language: "English",
@@ -280,4 +280,38 @@ func synthWAV(sampleRate, channels int, durationSec float64, amplitude float64, 
 		}
 	}
 	return buf
+}
+
+func TestCloneRefusesSilentAndCanceledOutputs(t *testing.T) {
+	engine := &fakeEngine{res: CloneResult{WAV: synthWAV(24000, 1, 1, 0, 0)}}
+	svc, _, _, source, raw := testService(t, engine, nil)
+	in := SynthesizeInput{SourceWAV: source, ConsentJSON: raw, Text: "fixture"}
+	out, err := svc.Synthesize(t.Context(), in)
+	if !errors.Is(err, ErrEngineFailed) || out.WAV != nil {
+		t.Fatalf("silent result released: %v", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	engine.onRun = cancel
+	engine.res.WAV = synthWAV(24000, 1, 1, .2, 0)
+	out, err = svc.Synthesize(ctx, in)
+	if !errors.Is(err, context.Canceled) || out.WAV != nil {
+		t.Fatalf("canceled result released: %v", err)
+	}
+}
+
+func TestCloneQualificationRechecksConsentBeforeReleasingScores(t *testing.T) {
+	engine := &fakeEngine{res: CloneResult{WAV: synthWAV(24000, 1, 1, .2, 0)}}
+	svc, _, now, source, raw := testService(t, engine, nil)
+	checks := 0
+	svc.now = func() time.Time {
+		checks++
+		if checks == 3 {
+			return now.Add(3 * time.Hour)
+		}
+		return now
+	}
+	out, err := svc.Synthesize(t.Context(), SynthesizeInput{SourceWAV: source, ConsentJSON: raw, Text: "fixture", Qualify: true})
+	if !errors.Is(err, ErrConsentExpired) || out.WAV != nil || out.Qualification != nil {
+		t.Fatalf("expired result released: %v", err)
+	}
 }

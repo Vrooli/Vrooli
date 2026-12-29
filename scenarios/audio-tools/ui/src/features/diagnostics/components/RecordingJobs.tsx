@@ -152,11 +152,11 @@ export function RecordingJobs({ file, disabled, onTrace }: {
   const errorCopy = recordingOwnerChanged(submit.error) ? copy.ownerChanged
     : signInRequired(submit.error) ? copy.signIn
     : uploadNeedsReplacement ? copy.uploadUnavailable : needsStaging ? copy.uploadInterrupted : copy.submitError;
-  const pendingDetail = detail.data && detail.data.status !== RecordingJobStatus.COMPLETED;
-  const partial = !!pendingDetail && detail.data?.checkpointed === true;
+  const recording = detail.data;
+  const partial = !!recording?.checkpointed && recording.status !== RecordingJobStatus.COMPLETED;
   const payload = partial
-    ? (detail.data && detail.data.committedSamples > 0n ? detail.data.partialResult : undefined)
-    : detail.data?.result;
+    ? (recording.committedSamples > 0n ? recording.partialResult : undefined)
+    : recording?.result;
   const transcript = payload && transcriptionResult(payload);
   const hasTranscriptDetail = transcript && (transcript.text || transcript.speakerExtraction);
 
@@ -206,7 +206,7 @@ export function RecordingJobs({ file, disabled, onTrace }: {
       {needsStaging && !tooLarge && (
         <p className="text-sm text-app-muted-foreground">{t(copy.uploadHelp)}</p>
       )}
-      {needsStaging && submit.variables?.recording === file && submit.isPending && (
+      {needsStaging && submit.isPending && submit.variables.recording === file && (
         <div className="space-y-1">
           <p role="status" className="text-sm text-app-muted-foreground">
             {t(uploaded === null ? copy.uploadPreparing : copy.uploadProgress, {
@@ -217,7 +217,7 @@ export function RecordingJobs({ file, disabled, onTrace }: {
           <progress className="w-full" aria-label={t(copy.uploadProgressLabel)} max={file.size} value={uploaded ?? undefined} />
         </div>
       )}
-      {submit.isError && submit.variables?.recording === file && (
+      {submit.isError && submit.variables.recording === file && (
         <div role="alert" className="text-sm text-app-muted-foreground">
           {t(errorCopy)}
           {uploadNeedsReplacement && (
@@ -289,7 +289,7 @@ export function RecordingJobs({ file, disabled, onTrace }: {
                     )}
                   </div>
                 </div>
-                {transition.isError && transition.variables?.jobId === job.jobId && (
+                {transition.isError && transition.variables.jobId === job.jobId && (
                   <p role="alert" className="text-sm text-app-muted-foreground">
                     {t(signInRequired(transition.error) ? copy.signIn : copy.actionError)}
                   </p>

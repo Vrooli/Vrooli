@@ -9,22 +9,24 @@ interface SavedDictionary { value: string; enabled: boolean }
 function parse(raw: string | null | undefined): SavedDictionary | null {
   if (!raw) return null;
   try {
-    const { value, enabled } = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || !("value" in parsed) || !("enabled" in parsed)) return null;
+    const { value, enabled } = parsed;
     if (typeof value !== "string" || typeof enabled !== "boolean" ||
         value.length > dictionaryLimit || /[^\P{Cc}\t\r\n]/u.test(value) || !dictionaryTerms(value).length) return null;
     return { value, enabled };
   } catch { return null; }
 }
 
-export function useDictationDictionary() {
-  const { raw, write, read } = useLocalSnapshot(DICTIONARY_KEY);
+export function useDictationDictionary(storageKey = DICTIONARY_KEY) {
+  const { raw, write, read } = useLocalSnapshot(storageKey);
   const saved = parse(raw);
   const [draft, setDraft] = useState<SavedDictionary | null>(null);
   const [failed, setFailed] = useState(false);
-  const [source, setSource] = useState(raw);
+  const [source, setSource] = useState({ raw, storageKey });
   // Never reapply an older draft when a saved list changes in another tab.
-  if (source !== raw) {
-    setSource(raw);
+  if (source.raw !== raw || source.storageKey !== storageKey) {
+    setSource({ raw, storageKey });
     setDraft(null);
     setFailed(false);
   }
@@ -49,7 +51,7 @@ export function useDictationDictionary() {
       const encoded = next && JSON.stringify(next);
       if (encoded && !parse(encoded)) throw new Error("invalid");
       write(encoded);
-      setSource(encoded);
+      setSource({ raw: encoded, storageKey });
       setDraft(temporary);
       setFailed(false);
       return true;
@@ -66,12 +68,13 @@ export function useDictationDictionary() {
   }
 
   return {
-    value, enabled, change, activeTerms, importFile,
+    value, enabled, change, activeTerms, importFile, storageKey,
     stored: Boolean(saved),
-    dirty: saved?.value !== value || saved.enabled !== enabled,
+    dirty: saved ? saved.value !== value || saved.enabled !== enabled : !!value,
     unavailable: invalid,
     failed,
     save: () => { persist({ value, enabled }); },
+    revert: () => { setDraft(null); setFailed(false); },
     // A single approval cannot persist other drafts or resurrect deleted
     // terms. Validate the new pair against both lists before offering it.
     spellingSaver(edit: DictationEdit) {

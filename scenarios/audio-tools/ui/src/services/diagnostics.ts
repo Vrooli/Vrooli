@@ -106,12 +106,7 @@ export async function summarize(
   });
 }
 
-export interface TranscribeResult {
-  text: string;
-  trace: ProviderTrace;
-  durationSeconds?: number;
-  wordTimestamps?: WordTimestamp[];
-  diarizationTurns?: { speakerId: string; startSeconds: number; endSeconds: number }[];
+interface TranscriptionPolicy {
   speakerExtraction?: "separated" | "original" | "rejected" | "mixed" | "incomplete";
   speakerAttributionUnavailable?: boolean;
   speakerAttributionPartial?: boolean;
@@ -119,22 +114,36 @@ export interface TranscribeResult {
   wordTimingPartial?: boolean;
 }
 
+function transcriptionPolicy(details: TranscribeResponse["policyDetails"] = {}): TranscriptionPolicy {
+  const disposition = details.speaker_extraction_disposition;
+  const attribution = details.recording_speaker_attribution;
+  return {
+    speakerAttributionUnavailable: attribution === "unavailable",
+    speakerAttributionPartial: attribution === "partial",
+    speakerAttributionAvailable: details.speaker_diarization === "available",
+    wordTimingPartial: details.word_timing === "partial" || details.recording_word_timing === "partial",
+    speakerExtraction: disposition === "separated" || disposition === "original" || disposition === "rejected"
+      || disposition === "mixed" || disposition === "incomplete"
+      ? disposition
+      : undefined,
+  };
+}
+
+export interface TranscribeResult extends TranscriptionPolicy {
+  text: string;
+  trace: ProviderTrace;
+  durationSeconds?: number;
+  wordTimestamps?: WordTimestamp[];
+  diarizationTurns?: { speakerId: string; startSeconds: number; endSeconds: number }[];
+}
+
 export function transcriptionResult(response: TranscribeResponse): TranscribeResult {
-  const disposition = response.policyDetails?.speaker_extraction_disposition;
   return {
     text: response.text,
     durationSeconds: response.durationSeconds,
     wordTimestamps: response.wordTimestamps,
     diarizationTurns: response.diarizationTurns,
-    speakerAttributionUnavailable: response.policyDetails?.recording_speaker_attribution === "unavailable",
-    speakerAttributionPartial: response.policyDetails?.recording_speaker_attribution === "partial",
-    speakerAttributionAvailable: response.policyDetails?.speaker_diarization === "available",
-    wordTimingPartial: response.policyDetails?.word_timing === "partial" ||
-      response.policyDetails?.recording_word_timing === "partial",
-    speakerExtraction: disposition === "separated" || disposition === "original" || disposition === "rejected"
-      || disposition === "mixed" || disposition === "incomplete"
-      ? disposition
-      : undefined,
+    ...transcriptionPolicy(response.policyDetails),
     trace: {
       providerTier: providerTierLabel(response.providerTier),
       providerId: response.providerId,
@@ -144,9 +153,6 @@ export function transcriptionResult(response: TranscribeResponse): TranscribeRes
   };
 }
 
-/**
- * Transcribe an uploaded audio file through the owner STT Connect service.
- */
 // -----------------------------------------------------------------------------
 // Suite runner — drives the server-side DiagnosticsService.
 // -----------------------------------------------------------------------------
@@ -374,6 +380,7 @@ export async function getLastSuiteRun(): Promise<Result<SuiteRun>> {
   });
 }
 
+/** Transcribe an uploaded audio file through the owner STT Connect service. */
 export async function transcribe(file: File, signal?: AbortSignal, hostedOperation?: string, denoiseEnabled = false): Promise<Result<TranscribeResult>> {
   return tryCall(async () => {
     const controller = new AbortController();

@@ -82,6 +82,14 @@ same admission, session ledger, and segmenter boundary. Scenario adapters
 provide auth and endpoint discovery; the shared browser package owns capture
 and replay policy. Provider selection stays on the server.
 
+The CLI can reopen a cold stream up to five times, matching the browser's
+retry count. The server must return a Connect deadline error with
+`Audio-Stream-Admission` set to `timed-out` before the first event on each
+attempt. A worker that stays cold can use six five-second admission windows.
+Reopening preserves the session and token. The CLI waits for explicit
+acceptance before sending samples again from sequence zero. Any delivered
+event or an unmarked timeout ends automatic recovery.
+
 ```text
 browser capture -> binary WebSocket v2 adapter -> shared STT handler
 compatible client -> generated Connect bidi client -> shared STT handler
@@ -416,7 +424,7 @@ IDs and remote error strings. Concurrent turns can interleave.
 
 | Session phase | Interpretation |
 |---|---|
-| `warmup` | Filter mode has less than `minimum` seconds of usable speech. A low score may reach review. |
+| `warmup` | Filter mode has less than `minimum` seconds of usable speech. Only the session score is warming up. The segment check still applies. |
 | `filter` | The session has enough evidence to compare its smoothed score to the threshold. |
 | `advisory` | A scored segment can pass even if it did not match. |
 | `insufficient` | The verifier found too little voiced audio. The segment does not advance the session clock. |
@@ -424,14 +432,68 @@ IDs and remote error strings. Concurrent turns can interleave.
 
 Read `matched` for the current segment and `allowed` for the session.
 A segment with `matched=false` and `allowed=true` still needs review.
+In filter mode a verified nonmatch blocks release even during warm-up
+or after a strong previous match. The explicit fallback option covers
+missing evidence, including insufficient voiced audio.
 `accrued` sums only sufficient, evaluated speech. Zero in the warm-up or
 smoothing configuration selects the server default. Negative times,
 nonfinite values and smoothing outside [0, 1] are rejected on update.
+
+The separator preserves duration. Uploads and stream windows shorter than
+the worker's minimum voiced duration skip separation. The original audio
+still goes through verification. The worker measures voiced time before
+encoding, and reports insufficient evidence without running ECAPA below
+the applicable minimum. The exact minimum is eligible. Speaker diagnostics
+report unrounded voiced seconds so 0.996 s stays distinguishable from 1 s.
+
+For multiple enrolled profiles, uploads and stream windows can share
+one separation. The worker reports `stream_extraction_batch` and its
+`extraction_batch_max_total_samples` budget. Count the whole recording
+once for every requested profile, including missing or duplicate IDs.
+The current 1,440,000-sample budget fits 22.5 seconds of 16 kHz mono
+audio across four profiles. The client also checks its JSON response
+limit. Older workers advertising only the streaming feature accept up
+to two seconds. Above either limit, the client keeps the original
+recording intact and queries profiles individually.
+
+Each candidate still needs a positive check against the same profile
+and configured threshold. Profile order, rejected uploads, advisory
+comparisons, and review requirements are unchanged. The worker does
+not retain separated audio for subsequent requests.
+
+Live separation gets 500 ms per window. The initial metadata lookup
+asks an idle CUDA worker to start loading the separator while the first
+window fills. Status checks and uploads omit this hint.
+
+On CPU, two misses within a minute without a timely response pause
+optional separation on that worker for 30 seconds. Further pairs after
+retry double the pause up to two minutes. A timely result, a minute idle
+after the pause or a new model revision resets the delay. Only new streams
+with fallback enabled skip separation buffering during the pause. They
+still verify every final span. A matching span needs review because
+the audio was unseparated. A nonmatch remains blocked in filter mode.
+Look for `speaker_extraction_fallback reason=cpu_cooldown`. Cancellation
+and shorter caller deadlines do not count. Uploads, strict streams and
+GPU workers keep their usual behavior.
 
 The adapter logs before downstream fallback handling. Trust the final
 segment policy for delivery. Missing audio can bypass the adapter, and
 failed extraction can degrade even a successful identity match. Browser
 review does not imply the verifier was offline.
+
+Keep the detailed transcription reply through each host adapter. The
+shared browser provider checks the speaker decision before exposing text.
+An omitted policy is normal with filtering off. Once verification is
+observed, a missing decision also requires review. A degraded segment
+holds subsequent segments and the full revised final for the mounted
+review handler. Text-only destinations get a typed failure instead.
+A rejected decision cannot go to review. A speaker exclusion event can
+still leave a filtered draft for the recorder to flag for approval.
+
+Use `directTranscript` at text-only RPC boundaries after the final
+transport attempt. A speaker decision must never trigger another upload.
+For retained audio, preserve the selected local route and use the detailed
+reply so that identity, repetition suppression and speaker policy survive.
 
 ## Event-durability contract
 

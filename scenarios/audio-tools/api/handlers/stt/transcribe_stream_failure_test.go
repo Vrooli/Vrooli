@@ -5,10 +5,12 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/api-core/schedule"
 
 	sttpkg "audio-tools/internal/stt"
 	"audio-tools/internal/stt/chain"
@@ -22,6 +24,40 @@ import (
 
 type captureStreamTransport struct {
 	events []*sttv1.TranscribeStreamEvent
+}
+
+type pendingAdmission struct {
+	*sttmocks.FakeProvider
+	captureStreamTransport
+}
+
+func (p *pendingAdmission) IsAvailable(ctx context.Context) bool {
+	<-ctx.Done()
+	return false
+}
+
+func (p *pendingAdmission) Receive() (*sttv1.TranscribeStreamRequest, error) {
+	frame := startMsg("cold-start", "token")
+	frame.GetStart().Config = &sttv1.StreamConfig{EngineId: "whisper-local"}
+	return frame, nil
+}
+
+func TestStreamAdmissionTimeoutSurvivesProviderSelection(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := &pendingAdmission{FakeProvider: sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Batch: true})}
+		chain := sttchain.NewChain(sttchain.Options{EnableLocal: true, LocalEngines: map[string]sttchain.Provider{"whisper-local": p}})
+		h := NewConnectHandler(Deps{Chain: chain, Selector: sttpkg.NewSelector(chain), Logger: mocks.NewFakeLogger(), Clock: schedule.System()})
+		begin := time.Now()
+		err := h.transcribeStream(context.Background(), p)
+		require.Equal(t, streamAdmissionTimeout, time.Since(begin))
+		require.Empty(t, p.events)
+		require.Zero(t, p.CallCount())
+		require.Equal(t, connect.CodeDeadlineExceeded, connect.CodeOf(err))
+		var rpcErr *connect.Error
+		require.ErrorAs(t, err, &rpcErr)
+		require.Equal(t, "timed-out", rpcErr.Meta().Get("Audio-Stream-Admission"))
+		require.Equal(t, "stream_deadline_exceeded", webSocketAdmissionFailure(err).GetError().GetCode())
+	})
 }
 
 func TestConnectStreamRequiresVerifiedTailAndProviderCompletion(t *testing.T) {
@@ -243,4 +279,32 @@ func TestStreamEmptyVoicedTailReportsIncompleteCoverage(t *testing.T) {
 	done := events[len(events)-1].GetDone()
 	require.Equal(t, "Only part", done.GetFinalText())
 	require.Equal(t, "incomplete_coverage", done.GetTerminalReason())
+}
+
+type resumeFailedNativeTurn struct{ captureStreamTransport }
+
+func (s *resumeFailedNativeTurn) Receive() (*sttv1.TranscribeStreamRequest, error) {
+	return startMsg("failed-native", "token"), nil
+}
+
+func TestNativeFailedReconnectDeliversSavedFailureWithoutDecodingAgain(t *testing.T) {
+	records := session.NewRegistry(0)
+	l, _, err := records.Open("failed-native", "token")
+	require.NoError(t, err)
+	_, err = l.BindNativeRoute(session.NativeRoute{EngineID: "sherpa-streaming", ModelID: "fixture"})
+	require.NoError(t, err)
+	_, err = l.Receive(session.Chunk{Sequence: 0, EndSample: 1, Audio: []byte{1, 2}})
+	require.NoError(t, err)
+	l.Fail("pipeline_failed")
+	before := l.Snapshot()
+	chain := sttchain.NewChain(sttchain.Options{})
+	h := NewConnectHandler(Deps{Chain: chain, Selector: sttpkg.NewSelector(chain), Sessions: records, Logger: mocks.NewFakeLogger(), Clock: schedule.System()})
+	s := &resumeFailedNativeTurn{}
+	require.NoError(t, h.transcribeStream(t.Context(), s))
+	require.Len(t, s.events, 3)
+	require.Equal(t, "accepted", s.events[0].GetSessionStatus().GetState())
+	require.Equal(t, int64(-1), s.events[1].GetAcknowledgement().GetProcessedSequence())
+	require.Equal(t, "pipeline_failed", s.events[2].GetDone().GetTerminalReason())
+	require.Empty(t, s.events[2].GetDone().GetFinalText())
+	require.Equal(t, before, l.Snapshot())
 }

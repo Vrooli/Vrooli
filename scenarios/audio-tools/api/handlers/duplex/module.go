@@ -18,6 +18,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	intduplex "audio-tools/internal/duplex"
+	"audio-tools/internal/evidence"
 	"audio-tools/internal/httporigin"
 	"audio-tools/internal/logx"
 	"audio-tools/internal/modulekit"
@@ -112,18 +113,17 @@ func (m *module) handleReadiness(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	routes := m.deps.Coordinator.Routes()
-	providerID, modelID := "local-duplex", "local-chain-v1"
+	var providerID, modelID string
+	budget := evidence.DefaultSensors().Jobs[string(evidence.JobConverse)]
 	var minBudget, maxBudget uint64
 	for _, route := range routes {
+		if route.Default {
+			providerID, modelID = route.ProviderID, route.ModelID
+		}
+		// Keep the top-level descriptor for legacy hosted-only clients.
 		if route.Kind == intduplex.RouteHosted && route.Configured {
 			providerID, modelID = route.ProviderID, route.ModelID
 			minBudget, maxBudget = route.MinBudgetMicros, route.MaxBudgetMicros
-			if minBudget == 0 {
-				minBudget = 1
-			}
-			if maxBudget < minBudget {
-				maxBudget = minBudget
-			}
 			break
 		}
 	}
@@ -135,7 +135,7 @@ func (m *module) handleReadiness(w http.ResponseWriter, req *http.Request) {
 		"routes":            routes,
 		"default_route":     defaultRouteID(routes),
 		"hosted_admission":  m.deps.Coordinator.HostedAdmissionConfigured(),
-		"budgets":           map[string]float64{"max_response_ms": 1200, "max_barge_in_ms": 600},
+		"budgets":           map[string]float64{"max_response_ms": budget.MaxResponseMs, "max_barge_in_ms": budget.MaxBargeInMs},
 		"transport":         "websocket",
 		"socket_url":        "/api/v1/duplex/sessions",
 	}
@@ -152,6 +152,7 @@ func defaultRouteID(routes []intduplex.Route) string {
 }
 
 type openMessage struct {
+	PlaybackRate   int32  `json:"playback_sample_rate,omitempty"`
 	Type           string `json:"type"`
 	SessionID      string `json:"session_id,omitempty"`
 	FromEventID    string `json:"from_event_id,omitempty"`
@@ -199,6 +200,10 @@ func (m *module) handleSessions(w http.ResponseWriter, req *http.Request) {
 		writeError(conn, "first message must be an open request")
 		return
 	}
+	if open.PlaybackRate != 0 && open.PlaybackRate != 24000 {
+		writeError(conn, "unsupported playback sample rate")
+		return
+	}
 	baseCtx := req.Context()
 	if baseCtx == nil {
 		baseCtx = context.Background()
@@ -221,6 +226,10 @@ func (m *module) handleSessions(w http.ResponseWriter, req *http.Request) {
 				return
 			}
 			baseCtx = authed
+		}
+		if !handle.CanResume(baseCtx) {
+			writeError(conn, "session not found or expired")
+			return
 		}
 	} else {
 		request := intduplex.Request{
@@ -280,7 +289,6 @@ func (m *module) handleSessions(w http.ResponseWriter, req *http.Request) {
 		events = ch
 	}
 	writeDone := make(chan struct{})
-	var writeMu sync.Mutex
 	go func() {
 		defer close(writeDone)
 		defer conn.Close()
@@ -292,10 +300,19 @@ func (m *module) handleSessions(w http.ResponseWriter, req *http.Request) {
 				if !ok {
 					return
 				}
-				writeMu.Lock()
+				// Normalize a copy for browser playback. The retained event and
+				// internal trace keep the provider's native format.
+				if audio := evt.AudioOutput; open.PlaybackRate == 24000 && audio != nil && audio.Format == "pcm16" {
+					out := *audio
+					if out.SampleRate != 24000 {
+						out.Bytes = intduplex.ResamplePCM16Mono(out.Bytes, int(out.SampleRate), 24000)
+						out.SampleRate = 24000
+					}
+					out.Format = "pcm_s16le"
+					evt.AudioOutput = &out
+				}
 				_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 				err := conn.WriteJSON(evt)
-				writeMu.Unlock()
 				if err != nil {
 					return
 				}
@@ -305,7 +322,7 @@ func (m *module) handleSessions(w http.ResponseWriter, req *http.Request) {
 			}
 		}
 	}()
-	m.readClient(ctx, conn, handle, &writeMu)
+	m.readClient(ctx, conn, handle)
 	cancel()
 	<-writeDone
 	// The read pump ended because the client dropped. The deferred detach
@@ -344,7 +361,7 @@ func (m *module) detachAfter(handle *intduplex.Handle) {
 	})
 }
 
-func (m *module) readClient(ctx context.Context, conn *websocket.Conn, handle *intduplex.Handle, writeMu *sync.Mutex) {
+func (m *module) readClient(ctx context.Context, conn *websocket.Conn, handle *intduplex.Handle) {
 	for {
 		kind, data, err := conn.ReadMessage()
 		if err != nil {

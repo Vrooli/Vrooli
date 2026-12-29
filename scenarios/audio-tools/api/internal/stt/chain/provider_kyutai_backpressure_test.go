@@ -34,6 +34,9 @@ func newStalledReaderServer() (*httptest.Server, <-chan struct{}) {
 		if _, _, err := conn.ReadMessage(); err != nil {
 			return
 		}
+		if err := conn.WriteJSON(map[string]any{"type": "ready"}); err != nil {
+			return
+		}
 		close(started)
 		<-r.Context().Done()
 	})

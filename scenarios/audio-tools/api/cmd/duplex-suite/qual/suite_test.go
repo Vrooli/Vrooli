@@ -28,3 +28,12 @@ func TestSimulatedCallerSuiteAllScenariosPass(t *testing.T) {
 		t.Fatalf("blind comparison empty: %+v", report.DirectComparison)
 	}
 }
+
+func TestCanceledQualificationCannotPass(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	report := RunSimulatedCallerSuite(ctx)
+	if report.Failed == 0 || report.Passed > 0 || len(report.Scenarios) != 1 || report.Scenarios[0].Name != "incomplete-suite" {
+		t.Fatal("missing failure record for canceled suite")
+	}
+}

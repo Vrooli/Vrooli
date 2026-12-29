@@ -36,6 +36,19 @@ EXPECTED_TARGET_BY_ROW = {
 
 ROUTE = {"job": "dictate", "platform": "linux/amd64", "condition": "gpu", "ruleSha256": "a"*64,
          "routeId": "whisper-small", "eligibleRouteIds": ["whisper-small", "whisper-medium"]}
+DEFAULTS = [{"id": capability + "-v1", "capability": capability, "commercialUse": "COMMERCIAL_USE_ALLOWED",
+             "languages": [language], "readiness": "READINESS_AVAILABLE", "isDefault": True, "defaultEligible": True,
+             "qualificationStatus": "unqualified", "notes": "private notes"}
+            for capability, language in zip(("stt", "tts", "summarize", "speaker"), ("en", "en-GB", "mul", "und"))]
+EXCLUSIONS = [dict(DEFAULTS[0], id="watch", readiness="READINESS_WATCH"),
+              dict(DEFAULTS[0], id="unknown", commercialUse="COMMERCIAL_USE_UNKNOWN"),
+              dict(DEFAULTS[0], id="restricted", commercialUse="COMMERCIAL_USE_DISALLOWED"),
+              dict(DEFAULTS[0], id="other", languages=["fr"])]
+FRESHNESS = {"scenario": "audio-tools", "success": True, "stale": True,
+             "checks": [{"target": "api/audio-tools-api-live", "stale": True, "file": "/private/changed"},
+                        {"target": "ui/dist-live/index.html"}]}
+RUNNING = {"status": "running", "buildIdentity": "sha256:" + "b"*64}
+STATUS = {"success": True, "scenario": dict(RUNNING, name="audio-tools"), "runtime": RUNNING}
 sys.path.insert(0, str(HELPER_SOURCE.parent.parent))
 try:
     from host import program_helper
@@ -54,7 +67,8 @@ class Handle:
         return self.value
 
 
-def run_board(inputs=None, engines=None, health=None, route=ROUTE, errors=None):
+def run_board(inputs=None, engines=None, health=None, route=ROUTE, errors=None, catalog=DEFAULTS + EXCLUSIONS,
+              ready=DEFAULTS, resolved=DEFAULTS, freshness=FRESHNESS, status=STATUS):
     calls = []
     errors = errors or {}
 
@@ -70,7 +84,12 @@ def run_board(inputs=None, engines=None, health=None, route=ROUTE, errors=None):
         stt=SimpleNamespace(route_evidence=binding("route", route),
                             engines=binding("engines", engines if engines is not None else [{"id": "local", "available": True}])),
         health=SimpleNamespace(show=binding("health", health if health is not None else [{"capability": "CAPABILITY_STT", "effectiveState": "PROVIDER_STATE_AVAILABLE"}])),
+        model=SimpleNamespace(
+            list=lambda **kw: binding("catalog", ready if kw else catalog)(**kw),
+            resolve=lambda capability, **kw: binding(capability, {"model": next(
+                (model for model in resolved if model["capability"] == capability), None)})(**kw)),
     )
+    lifecycle = SimpleNamespace(freshness=binding("freshness", freshness), status=binding("status", status))
     output = io.StringIO()
     with contextlib.redirect_stdout(output):
         exec(compile(SOURCE.read_text(), str(SOURCE), "exec"), {
@@ -83,6 +102,7 @@ def run_board(inputs=None, engines=None, health=None, route=ROUTE, errors=None):
                 report=lambda envelope: print(json.dumps(envelope)),
             ),
             "audio_tools": api,
+            "vrooli": SimpleNamespace(scenario=lifecycle),
             "gather": lambda *jobs: [job() for job in jobs],
         })
     lines = output.getvalue().splitlines()
@@ -116,7 +136,8 @@ class EvidenceBoardTests(unittest.TestCase):
         board, calls = run_board()
         self.assertEqual(board["status"], "ok")
         self.assertEqual(board["signals"]["acceptance"], "unknown")
-        self.assertEqual({c[0] for c in calls}, {"engines", "health", "route"})
+        self.assertEqual({c[0] for c in calls}, {"engines", "health", "route", "freshness", "status", "catalog",
+                                                 "stt", "tts", "summarize", "speaker"})
         self.assertEqual(board["signals"]["target_revision"], "portable-voice-v2")
         self.assertEqual(len(board["signals"]["rows"]), 20)
         for row in board["signals"]["rows"]:
@@ -179,10 +200,94 @@ class EvidenceBoardTests(unittest.TestCase):
         self.assertNotIn("secret-transcript", json.dumps(board))
 
     def test_all_failed_reads_are_unavailable_not_zero(self):
-        board, _ = run_board(errors={key: RuntimeError("connection refused") for key in ("engines", "health", "route")})
+        _, calls = run_board()
+        board, _ = run_board(errors={key: RuntimeError("connection refused") for key, _ in calls})
         self.assertEqual(board["status"], "unavailable")
         self.assertEqual(board["signals"]["readable"], 0)
         self.assertTrue(all(d["reading"] is None for d in board["signals"]["diagnostics"]))
+
+    def test_registry_checks_live_filter_and_each_scope_without_qualifying_a_route(self):
+        board, calls = run_board()
+        self.assertIn(("catalog", {"language": "en-US", "commercial_only": True, "only_ready": True}), calls)
+        result = board["signals"]["software_checks"]["model_registry"]
+        self.assertTrue(result["filter_matches"])
+        self.assertEqual((result["catalog_count"], result["expected_ready"], result["expected_excluded"]), (8, 4, 4))
+        for model in DEFAULTS:
+            self.assertIn((model["capability"], {"language": "en-US", "commercial": True}), calls)
+            self.assertEqual(result["defaults"][model["capability"]], {"model_id": model["id"], "matches": True})
+        self.assertEqual(board["signals"]["unavailable"], 18)
+        self.assertNotIn("private notes", json.dumps(board))
+
+    def test_policy_drift_is_a_failed_probe_and_never_product_acceptance(self):
+        for excluded in EXCLUSIONS:
+            with self.subTest(excluded=excluded["id"]):
+                board, _ = run_board(ready=[excluded] + DEFAULTS[1:], resolved=[excluded] + DEFAULTS[1:])
+                self.assertEqual(board["status"], "failed")
+                self.assertEqual(board["errors"][0]["class"], "model_policy_mismatch")
+                result = board["signals"]["software_checks"]["model_registry"]
+                self.assertFalse(result["filter_matches"])
+                self.assertFalse(result["defaults"]["stt"]["matches"])
+                self.assertEqual(board["signals"]["acceptance"], "unknown")
+        for change in ({"id": "elsewhere"}, {"isDefault": False}, {"defaultEligible": False},
+                       {"qualificationStatus": "qualified"}, {"commercialUse": "COMMERCIAL_USE_UNKNOWN"}):
+            board, _ = run_board(resolved=[dict(DEFAULTS[0], **change)] + DEFAULTS[1:])
+            self.assertEqual(board["status"], "failed", change)
+
+    def test_ambiguous_and_unbounded_controls_cannot_claim_exact_counts(self):
+        for cases in ([], DEFAULTS, DEFAULTS + EXCLUSIONS * 2, [dict(DEFAULTS[0], id=str(i)) for i in range(129)],
+                      [dict(DEFAULTS[0], languages="en")], [None]):
+            board, _ = run_board(catalog=cases)
+            self.assertEqual(board["status"], "partial")
+            self.assertIsNone(board["signals"]["software_checks"]["model_registry"])
+            self.assertIsNotNone(board["signals"]["route_evidence"])
+
+    def test_missing_resolution_retains_other_capabilities(self):
+        board, _ = run_board(errors={"speaker": RuntimeError("connection refused private")})
+        self.assertEqual(board["status"], "partial")
+        defaults = board["signals"]["software_checks"]["model_registry"]["defaults"]
+        self.assertIsNone(defaults["speaker"])
+        self.assertTrue(defaults["summarize"]["matches"])
+        self.assertNotIn("private notes", json.dumps(board))
+
+    def test_live_build_and_artifact_checks_stay_independent(self):
+        board, _ = run_board()
+        checks = board["signals"]["software_checks"]
+        self.assertEqual(checks["running_build"], RUNNING["buildIdentity"])
+        self.assertEqual(checks["artifacts"], {"api/audio-tools-api-live": "stale", "ui/dist-live/index.html": "fresh"})
+        self.assertNotIn("/private", json.dumps(board))
+        board, _ = run_board(freshness={"scenario": "audio-tools", "success": True,
+                                        "checks": [{"target": "api/audio-tools-api-live"}]})
+        self.assertEqual(board["signals"]["software_checks"]["artifacts"], {"api/audio-tools-api-live": "fresh"})
+        self.assertEqual(board["signals"]["acceptance"], "unknown")
+
+    def test_stale_inputs_are_bounded_and_do_not_change_product_eligibility(self):
+        api = "api/audio-tools-api-live"
+        for key in ("go_compiler_authority", "go_compiler_closure", "go_invocation", "embedded_source_identity",
+                    "/private/path", "private notes", None, ["untrusted"]):
+            check = {"target": api, "stale": True, "cause": "build input changed", "file": key}
+            board, _ = run_board(freshness=dict(FRESHNESS, checks=[check]))
+            checks = board["signals"]["software_checks"]
+            expected = key if isinstance(key, str) and key.startswith(("go_", "embedded_")) else "other"
+            self.assertEqual(checks["artifact_stale_inputs"], {api: expected})
+            self.assertNotIn("private", json.dumps(checks))
+            self.assertEqual(board["signals"]["acceptance"], "unknown")
+        board, _ = run_board(freshness=dict(FRESHNESS, stale=False, checks=[{"target": api}]))
+        self.assertEqual(board["signals"]["software_checks"]["artifact_stale_inputs"], {})
+        board, _ = run_board(freshness=None)
+        self.assertIsNone(board["signals"]["software_checks"]["artifact_stale_inputs"])
+
+    def test_failed_or_inconsistent_build_check_cannot_certify_current_code(self):
+        for freshness in (None, dict(FRESHNESS, scenario="other"), dict(FRESHNESS, stale=False),
+                          dict(FRESHNESS, checks=[]), dict(FRESHNESS, checks=FRESHNESS["checks"]*2),
+                          dict(FRESHNESS, checks=[{"target": "../private", "stale": True}])):
+            board, _ = run_board(freshness=freshness)
+            self.assertEqual(board["status"], "partial")
+            self.assertIsNone(board["signals"]["software_checks"]["artifacts"])
+            self.assertIsNotNone(board["signals"]["route_evidence"])
+        for runtime in (None, dict(RUNNING, status="stopped"), dict(RUNNING, buildIdentity="sha256:" + "c"*64)):
+            board, _ = run_board(status=dict(STATUS, runtime=runtime))
+            self.assertIsNone(board["signals"]["software_checks"]["running_build"])
+            self.assertIsNotNone(board["signals"]["software_checks"]["artifacts"])
 
     def test_empty_inventory_is_a_measured_zero_not_acceptance(self):
         board, _ = run_board(engines=[], health=[])

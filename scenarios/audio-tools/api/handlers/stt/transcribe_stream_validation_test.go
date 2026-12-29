@@ -166,7 +166,7 @@ func TestTranscribeStreamAcknowledgesAdmissionBeforeAudio(t *testing.T) {
 func TestTranscribeStream_RejectsUnknownEngineSelection(t *testing.T) {
 	registry, err := catalog.LoadEngines([]byte(`{
       "engines": [{"id": "kyutai", "displayName": "Kyutai", "kind": "local_resource", "resource": "kyutai-stt", "provides": {"nativeStreaming": true}, "strategies": ["passthrough"]}],
-      "speakerIsolation": {"active": "verification", "methods": {"verification": {"backendResource": "sherpa-onnx"}}}
+      "speakerIsolation": {"active": "verification", "methods": {"verification": {"backendResource": "speaker-verification"}}}
     }`))
 	require.NoError(t, err)
 	client := newBidiServiceClient(t, Deps{

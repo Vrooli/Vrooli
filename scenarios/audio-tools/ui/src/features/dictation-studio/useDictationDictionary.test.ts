@@ -163,3 +163,25 @@ it("respects pause and does not activate a failed spelling save", () => {
   expect(r.current.value).not.toContain(pair);
   expect(localStorage.getItem(DICTIONARY_KEY)).toBeNull();
 });
+
+it("does not duplicate a temporary spelling when saving only that correction", () => {
+  const r = setup();
+  act(() => r.current.change("Temporary\n" + pair));
+  act(() => { expect(r.current.spellingSaver(spelling)?.()).toBe(true); });
+  expect(r.current.value).toBe("Temporary\n" + pair);
+  expect(localStorage.getItem(DICTIONARY_KEY)).toBe(JSON.stringify({ value: pair, enabled: true }));
+  expect(r.current.dirty).toBe(true);
+});
+
+it("rejects a control character without losing the previous saved list", () => {
+  const r = setup();
+  act(() => r.current.save());
+  const previous = localStorage.getItem(DICTIONARY_KEY);
+  act(() => r.current.change("Pasted\u0000text"));
+  act(() => r.current.save());
+  expect(r.current.failed).toBe(true);
+  expect(localStorage.getItem(DICTIONARY_KEY)).toBe(previous);
+  act(() => r.current.revert());
+  expect(r.current.failed).toBe(false);
+  expect(r.current.prompt()).toBe("Vrooli, Pan Home.");
+});

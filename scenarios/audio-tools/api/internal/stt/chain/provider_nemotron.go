@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"audio-tools/internal/routejobs"
+
 	"github.com/gorilla/websocket"
 
 	"audio-tools/internal/audioformat"
@@ -344,7 +346,7 @@ func (p *NemotronProvider) stream(ctx context.Context, start StreamStart, chunks
 		}
 		first = chunk
 	}
-	return p.runInference(ctx, nemotronProviderID, func(work context.Context) error {
+	return p.runInference(ctx, nemotronProviderID, routejobs.StandardInference, func(work context.Context) error {
 		return p.streamAudio(work, start, first, chunks, emit, done)
 	})
 }

@@ -1,12 +1,15 @@
-import { structureDictation, shouldAutoRetryQuiet, encodeWavFromPcm16, tidyHesitation } from "@vrooli/audio-capture-browser";
+import { structureDictation, type QuietRetryPlan, encodeWavFromPcm16, tidyHesitation } from "@vrooli/audio-capture-browser";
 import { useLastDictation } from "./useLastDictation";
 import { QuietRetry } from "./QuietRetry";
-import { quietReviewSamples } from "./quietAudio";
 import { DictationSnippets } from "./DictationSnippets";
-import { useSnippets } from "./useSnippets";
-import { type RecordingMode, useDictationNotes } from "./useDictationNotes";
-import { useDictationDictionary } from "../dictation-studio/useDictationDictionary";
+import { WritingSettings } from "./WritingSettings";
+import { projectKey, useWritingSettings } from "./useWritingSettings";
+import { SNIPPETS_KEY, useSnippets } from "./useSnippets";
+import { useDictationNotes } from "./useDictationNotes";
+import { DICTIONARY_KEY, useDictationDictionary } from "../dictation-studio/useDictationDictionary";
+import { SpeakerNotices } from "../dictation-studio/components/SpeakerNotices";
 import { DictionaryRecorder, type CapturedClip } from "../dictation-studio/components/DictationRecorder";
+import type { ReplayHints } from "../dictation-studio/localReplay";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -30,6 +33,7 @@ import {
 import { transcribe } from "../../services/diagnostics";
 import { synthesize } from "../../services/tts";
 import { useTranslation } from "../../i18n";
+import { usePanInsertion } from "../dictation-studio/components/usePanInsertion";
 import { strings } from "../../consts/strings";
 import { getConversationAvailability } from "../conversation/api";
 import { deleteStudioFile, getStudioRecording, putStudioRecording, recordingSaved, type StudioRecording } from "./studioFileStore";
@@ -87,21 +91,26 @@ function useTemporaryRecording(recording: StudioRecording | null) {
 
 function DictateWorkspace() {
   const { t } = useTranslation();
-  const dictionary = useDictationDictionary();
-  const snippets = useSnippets();
-  const [mode, setMode] = useState<RecordingMode>("plain");
+  const settings = useWritingSettings();
+  const { mode, tidy, autoFormat, project, locale, language } = settings;
+  const english = language === "en";
+  const dictionary = useDictationDictionary(projectKey(project, DICTIONARY_KEY));
+  const snippets = useSnippets(projectKey(project, SNIPPETS_KEY));
+  const [editingSnippet, setEditingSnippet] = useState(false);
   const nextMode = snippets.armed ? "plain" : mode;
-  const [quiet, setQuiet] = useState<{ pcm: Int16Array; retryPcm?: Int16Array; initialPrompt?: string; automatic: boolean } | null>(null);
+  const [quiet, setQuiet] = useState<(QuietRetryPlan & ReplayHints) | null>(null);
   const lastAudio = useLastDictation();
   const [status, setStatus] = useState("");
-  const [tidy, setTidy] = useState(true);
   const recordingDictionary = {
     ...dictionary,
-    prompt: () => nextMode === "literal" ? undefined : dictionary.prompt(tidy && nextMode === "plain" && !snippets.armed),
+    prompt: () => nextMode === "literal" || snippets.armed ? undefined : dictionary.prompt(english && tidy && nextMode === "plain"),
   };
-  const [autoFormat, setAutoFormat] = useState(false);
-  const draft = useDictationNotes(dictionary.activeTerms, tidy && autoFormat && !snippets.armed);
-  const { notes } = draft;
+  const draft = useDictationNotes(dictionary.activeTerms, english && tidy && autoFormat && !snippets.armed, project, locale);
+  const { notes, spelling: { memory, toggle } } = draft;
+  const insertion = usePanInsertion(notes, () => setStatus(""));
+  useLayoutEffect(() => {
+    if (!tidy && memory) toggle(false);
+  }, [tidy, memory, toggle]);
   const { take, url: audioUrl, outcome } = lastAudio;
   const temporary = useTemporaryRecording(take?.recording ?? null);
   useLayoutEffect(() => {
@@ -112,14 +121,14 @@ function DictateWorkspace() {
     setQuiet(clip => clip && { ...clip, automatic: false });
   }, []);
 
-  const retainAudio = ({ audio, sampleRateHz, manualNoSpeech, quietRetry, initialPrompt }: CapturedClip) => {
+  const retainAudio = ({ audio, sampleRateHz, manualNoSpeech, quietRetry, initialPrompt, language }: CapturedClip) => {
     const pcm = new Int16Array(audio.buffer, audio.byteOffset, audio.byteLength / 2);
     // Only a fresh manual no-speech completion may initiate local recovery.
     // Do not queue an automatic job behind an unrelated pending edit.
-    const recover = manualNoSpeech && sampleRateHz === 16000 ? quietReviewSamples(pcm) : undefined;
+    const recover = manualNoSpeech ? quietRetry : undefined;
     setQuiet(recover ? {
-      pcm: recover, retryPcm: quietRetry, initialPrompt,
-      automatic: !draft.reviewOpen && !draft.proposal && shouldAutoRetryQuiet(recover),
+      ...recover, initialPrompt, language,
+      automatic: recover.automatic && !draft.reviewOpen && !draft.proposal,
     } : null);
     const blob = encodeWavFromPcm16(pcm, sampleRateHz);
     lastAudio.save(new File([blob], "dictation.wav", { type: blob.type }));
@@ -128,7 +137,7 @@ function DictateWorkspace() {
 
   const deliver = (text: string) => {
     setStatus("");
-    draft.deliver(text, tidy, snippets.expand(text));
+    draft.deliver(text, tidy, snippets.expand(text), settings.current());
   };
 
   const nameEdit = draft.spelling.nameEdit;
@@ -174,12 +183,12 @@ function DictateWorkspace() {
         <h2 className="st-section-title">{t(strings.studio.dictate.heading)}</h2>
         <span className="st-trust-line"><ShieldCheck size={14} aria-hidden="true" /> {t(strings.studio.dictate.trust)}</span>
       </div>
-      <DictionaryRecorder dictionary={recordingDictionary} onCaptured={retainAudio} onTranscript={deliver} onReview={(text, flags) => { snippets.cancel(); draft.review(text, flags); }}
+      <DictionaryRecorder language={language} dictionary={recordingDictionary} onCaptured={retainAudio} onTranscript={deliver} onReview={(text, flags) => { snippets.cancel(); draft.review(text, flags); }}
         onTurnStart={wake => {
           setQuiet(null);
           snippets.begin(wake);
-          draft.begin(wake, nextMode);
-          setMode("plain");
+          draft.begin(wake, nextMode, tidy && !snippets.armed);
+          settings.consume();
         }}
         renderControl={({ recording, disabled, toggle }) => (
           <div className="st-record-wrap">
@@ -215,7 +224,7 @@ function DictateWorkspace() {
       {outcome === "temporary" && <p role="status">{t(strings.studio.dictate.removedTemporary)}</p>}
       {outcome === "changed" && <p role="status">{t(strings.studio.dictate.recordingChanged)}</p>}
       {quiet && !draft.reviewOpen && !draft.proposal && (
-        <QuietRetry pcm={quiet.pcm} retryPcm={quiet.retryPcm} initialPrompt={quiet.initialPrompt}
+        <QuietRetry amplified={quiet.amplified} initialPrompt={quiet.initialPrompt} language={quiet.language}
           onAutoStart={quiet.automatic ? consumeAutoStart : undefined} onReview={(text, flags) => {
           setQuiet(null);
           snippets.cancel();
@@ -228,40 +237,30 @@ function DictateWorkspace() {
         <textarea
           {...draft.fieldProps}
           id="dictate-notes"
+          dir="auto"
           className="st-textarea"
           data-testid="dictate-notes"
+          readOnly={insertion.pending}
           value={notes}
           onChange={(event) => draft.replace(event.target.value)}
           placeholder={t(strings.studio.dictate.placeholder)}
         />
       </label>
-      <label className="st-label">
-        {t(strings.studio.dictate.nextTurn)}
-        <select className="st-input" value={nextMode} disabled={snippets.armed}
-          onChange={event => setMode(event.target.value as RecordingMode)}>
-          <option value="plain">{t(strings.studio.dictate.plain)}</option>
-          <option value="literal">{t(strings.studio.dictate.literal)}</option>
-          <option value="layout">{t(strings.studio.dictate.layout)}</option>
-          <option value="command">{t(strings.studio.dictate.command)}</option>
-          <option value="email">{t(strings.studio.dictate.emailLayout)}</option>
-        </select>
-      </label>
-      {nextMode !== "plain" && (
-        <p className="st-hint">{t(strings.studio.dictate[`${nextMode}Help`])}</p>
-      )}
+      <WritingSettings settings={settings} armed={snippets.armed} editing={dictionary.dirty || editingSnippet} />
       <Link className="st-link" to="/admin/speaker-verification" target="_blank" rel="noopener noreferrer">
         {t(strings.speakerAdmin.pageTitle)}
       </Link>
-      <DictationSnippets library={snippets} insert={draft.insertSnippet} />
+      <DictationSnippets key={project} library={snippets} insert={draft.insertSnippet} onEditing={setEditingSnippet} />
       {draft.proposal && (
         <div className="st-stack" data-testid="dictate-proposal">
-          <p role="status">{t(draft.proposal.rule === "recording" ? strings.studio.dictate.proposedRecording : strings.studio.dictate.proposedEdit)}</p>
+          <p role="status">{t(choices.length ? strings.studio.dictate.choosePath
+            : draft.proposal.rule === "recording" ? strings.studio.dictate.proposedRecording : strings.studio.dictate.proposedEdit)}</p>
           <div dir="auto" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
             <del>{draft.proposal.before}</del>{!choices.length && <> → <ins>{draft.proposal.after}</ins></>}
           </div>
           <div className="st-row">
             {choices.length ? choices.map(choice => (
-              <button key={choice} type="button" className="st-btn st-btn--secondary" dir="auto"
+              <button key={choice} type="button" data-testid="dictate-path-choice" className="st-btn st-btn--secondary" dir="auto"
                 style={{ whiteSpace: "normal", overflowWrap: "anywhere" }} onClick={() => draft.choosePath(choice)}>
                 {choice}
               </button>
@@ -291,11 +290,13 @@ function DictateWorkspace() {
           <label className="st-label">
             <span role="status">{t(strings.studio.dictate.pending)}</span>
             {draft.cancellationReview && <span role="status">{t(strings.studio.dictate.cancellationReview)}</span>}
-            {draft.flags.excluded && <span role="status">{t(strings.dictationStudio.speakerRejected)}</span>}
-            {draft.flags.unverified && <span role="status">{t(strings.dictationStudio.unverifiedSpeech)}</span>}
+            <SpeakerNotices warnings={draft.flags} inline />
             {draft.flags.amplified && <span role="status">{t(strings.studio.dictate.quietWarning)}</span>}
+            {draft.flags.changedNegation && <span role="status">{t(strings.studio.dictate.changedNegation)}</span>}
+            {draft.flags.changedNumber && <span role="status">{t(strings.studio.dictate.changedNumber)}</span>}
             <textarea
               className="st-textarea"
+              dir="auto"
               rows={3}
               value={draft.pending}
               onChange={event => draft.editPending(event.target.value)}
@@ -308,12 +309,12 @@ function DictateWorkspace() {
           )}
           <div className="st-row">
             {correction}
-            {(["layout", "email"] as const).map(mode => {
+            {english && (["layout", "email", "message"] as const).map(mode => {
               const edit = structureDictation(draft.pending, mode);
               return edit && (
                 <button key={mode} type="button" className="st-btn st-btn--secondary"
                   onClick={() => draft.formatReview(edit)}>
-                  {t(mode === "email" ? strings.studio.dictate.emailLayout : strings.studio.dictate.layout)}
+                  {t(mode === "email" ? strings.studio.dictate.emailLayout : strings.studio.dictate[mode])}
                 </button>
               );
             })}
@@ -338,38 +339,25 @@ function DictateWorkspace() {
           </button>
         )}
         {!draft.reviewOpen && correction}
+        {draft.restoreWords && (
+          <button type="button" className="st-btn st-btn--secondary" onClick={draft.restoreWords}>
+            {t(strings.studio.dictate.restoreWords)}
+          </button>
+        )}
         {draft.undo && (
           <button type="button" className="st-btn st-btn--secondary" onClick={() => { draft.undo?.(); setStatus(""); }}>
             {t(draft.undoFormat ? strings.studio.dictate.undoFormat : strings.studio.dictate.undo)}
           </button>
         )}
+        {insertion.controls}
         <button type="button" className="st-btn st-btn--secondary" onClick={() => void copy()} disabled={!notes.trim()}>
           <Clipboard size={16} aria-hidden="true" /> {t(strings.studio.dictate.copy)}
         </button>
-        <button type="button" className="st-btn st-btn--secondary" onClick={tidyText} disabled={!notes.trim() || !tidy}>
+        {english && <button type="button" className="st-btn st-btn--secondary" onClick={tidyText} disabled={!notes.trim() || !tidy}>
           {t(strings.studio.dictate.tidy)}
-        </button>
-        <label className="st-row st-check-inline" style={{ gap: 8 }}>
-          <input
-            type="checkbox"
-            checked={tidy}
-            onChange={(event) => {
-              if (!event.target.checked) draft.spelling.toggle(false);
-              setTidy(event.target.checked);
-            }}
-            style={{ width: 18, height: 18, accentColor: "var(--st-accent)" }}
-          />
-          <span className="st-hint">{t(strings.studio.dictate.keepTidy)}</span>
-        </label>
+        </button>}
       </div>
-      <p role="status" aria-live="polite" className="st-hint">{status}</p>
-      {tidy && (
-        <label className="st-row st-check-inline">
-          <input type="checkbox" checked={autoFormat} disabled={snippets.armed}
-            onChange={event => setAutoFormat(event.target.checked)} />
-          <span className="st-hint">{t(strings.studio.dictate.autoFormat)}</span>
-        </label>
-      )}
+      <p role="status" aria-live="polite" className="st-hint">{status || insertion.status}</p>
       {tidy && (
         <div className="st-stack">
           <label className="st-row st-check-inline">
@@ -388,14 +376,13 @@ function DictateWorkspace() {
               </button>
             </div>
           )}
-          {draft.spelling.remember && (
+          {draft.spelling.remember && (!nameEdit || saveName) && (
             <button type="button" className="st-btn st-btn--secondary" onClick={draft.spelling.remember}>
               {t(strings.studio.dictate.rememberSpelling)}
             </button>
           )}
         </div>
       )}
-      {tidy ? <p className="st-legal">{t(strings.studio.dictate.tidyNote)}</p> : null}
     </div>
   );
 }
@@ -407,16 +394,15 @@ const lastRecording = "transcribe-last";
 function TranscribeWorkspace() {
   const [params, setParams] = useSearchParams();
   const itemId = params.get("item");
-  const consume = () => {
-    if (!itemId) return;
+  const consume = useCallback(() => {
     const next = new URLSearchParams(params);
     next.delete("item");
     setParams(next, { replace: true });
-  };
-  return <RecordingEditor key={itemId} itemId={itemId} consume={consume} />;
+  }, [params, setParams]);
+  return <RecordingEditor key={itemId} itemId={itemId} consume={itemId ? consume : undefined} />;
 }
 
-function RecordingEditor({ itemId, consume }: { itemId: string | null; consume: () => void }) {
+function RecordingEditor({ itemId, consume }: { itemId: string | null; consume?: () => void }) {
   const { t } = useTranslation();
   const [recording, setRecording] = useState<StudioRecording | null>(null);
   const temporary = useTemporaryRecording(recording);
@@ -431,7 +417,7 @@ function RecordingEditor({ itemId, consume }: { itemId: string | null; consume: 
   const text = recording?.result?.text ?? legacy;
   const trace = recording?.result?.trace;
 
-  function persist(next: StudioRecording | null) {
+  const persist = useCallback((next: StudioRecording | null) => {
     setRecording(next);
     setLegacy(null);
     setRestored(false);
@@ -439,9 +425,9 @@ function RecordingEditor({ itemId, consume }: { itemId: string | null; consume: 
     else void deleteStudioFile(lastRecording);
     // A batch handoff is a one-time selection. Reload must not replay it
     // after the user transcribes, replaces or clears this recording.
-    consume();
+    consume?.();
     try { localStorage.removeItem(TRANSCRIBE_LAST_KEY); } catch { /* unavailable */ }
-  }
+  }, [consume]);
 
   useLayoutEffect(() => {
     const restore = new AbortController();
@@ -456,8 +442,8 @@ function RecordingEditor({ itemId, consume }: { itemId: string | null; consume: 
       // them as standalone text, even when the filenames happen to match.
       if (!found?.result) {
         try {
-          const saved = JSON.parse(localStorage.getItem(TRANSCRIBE_LAST_KEY) ?? "null");
-          if (typeof saved?.text === "string") {
+          const saved: unknown = JSON.parse(localStorage.getItem(TRANSCRIBE_LAST_KEY) ?? "null");
+          if (saved && typeof saved === "object" && "text" in saved && typeof saved.text === "string") {
             setLegacy(saved.text);
             setRestored(true);
             return;
@@ -468,7 +454,7 @@ function RecordingEditor({ itemId, consume }: { itemId: string | null; consume: 
       setRestored(!!found?.result);
     });
     return () => active.current?.abort();
-  }, [itemId]);
+  }, [itemId, persist]);
 
   const select = (next: File | null) => {
     active.current?.abort();

@@ -107,9 +107,9 @@ func TestServingRouteVerifyRejectsInvalidContracts(t *testing.T) {
 }
 
 func TestServingRoutesSourceHashesMatchContractData(t *testing.T) {
-	routes := DefaultServingRoutes().List()
-	if len(routes) != 1 {
-		t.Fatalf("route count = %d, want 1", len(routes))
+	route, ok := DefaultServingRoutes().Resolve("dictation-cleanup-v1")
+	if !ok || route.Apply("He hurt his wrist.") != "He hurt his wrist." {
+		t.Fatal("cleanup changed ordinary words")
 	}
 	var decoded map[string]any
 	if err := json.Unmarshal(ServingRoutesJSON(), &decoded); err != nil {

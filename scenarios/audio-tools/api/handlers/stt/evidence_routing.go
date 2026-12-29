@@ -2,6 +2,7 @@ package stt
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"runtime"
 	"strings"
@@ -34,6 +35,7 @@ type evidenceRouteDecision struct {
 	Reason         string
 	Summary        string
 	postPlan       *evidence.ServingRouteContract
+	qualification  *evidence.Qualification
 }
 
 // evidenceHostPlatform is the evidence platform key for this host.
@@ -51,101 +53,102 @@ func (h *connectHandler) dictationCondition() string {
 	return h.deps.EngineResolver.ObservedDeviceClass(model.EngineIDs[0])
 }
 
-// resolveEvidenceRoute consults the checked evidence store before automatic
-// dictation routing. It returns the decision and any model pin the chain
-// should use. A selection error fails closed when the fallback cannot be
-// recorded; a degraded or unservable choice keeps the declared fallback route
-// but is always marked degraded with its cause in the response.
-func (h *connectHandler) resolveEvidenceRoute(ctx context.Context, chainReq *sttchain.Request) (evidenceRouteDecision, error) {
+// Bind one immutable local model and optional transform before dispatch.
+// An unknown selection cannot prove that even the fallback is permitted.
+func (h *connectHandler) resolveEvidenceRoute(ctx context.Context, req *sttchain.Request) (evidenceRouteDecision, error) {
 	router := h.deps.EvidenceRouter
-	if router == nil {
-		return evidenceRouteDecision{}, nil
+	match := evidence.MatchRequest{Job: evidence.JobDictate, Platform: evidenceHostPlatform(), Condition: h.dictationCondition()}
+	explanation, err := router.Explain(ctx, match)
+	if err != nil {
+		return evidenceRouteDecision{}, fmt.Errorf("evidence selection unavailable: %w", err)
 	}
-	match := evidence.MatchRequest{
-		Job:       evidence.JobDictate,
-		Platform:  evidenceHostPlatform(),
-		Condition: h.dictationCondition(),
-	}
-	d := evidenceRouteDecision{
-		Present: true, Job: string(match.Job), Platform: match.Platform, Condition: match.Condition,
-	}
-	// Pin the declared local fallback too. Leaving Model empty executes the
-	// chain default, which may be a different model from the route in the trace.
-	fallback := func(route string) (evidenceRouteDecision, error) {
-		d.Degraded = true
-		d.ServedRoute = route
-		bound := h.deps.Chain.SupportsLocalBatchModel(route)
-		if !bound {
+	choice := explanation.Choice
+	d := evidenceRouteDecision{Present: true, Job: string(match.Job), Platform: match.Platform, Condition: match.Condition,
+		RuleID: choice.RuleID, RuleSHA256: choice.RuleSHA256, Summary: explanation.Summary, Reason: choice.Reason,
+		ChoiceRoute: choice.RouteID, ChoiceDegraded: choice.Degraded, ServedRoute: choice.RouteID, Degraded: choice.Degraded, qualification: choice.Qualification}
+	if choice.Degraded {
+		if !h.deps.Chain.SupportsLocalBatchModel(d.ServedRoute) {
 			d.ServedRoute = h.deps.Chain.DefaultLocalBatchModel()
-			bound = h.deps.Chain.SupportsLocalBatchModel(d.ServedRoute)
-			d.Reason += "; declared fallback unavailable, using local default"
+			if !choice.AllowsFallback(d.ServedRoute) || !h.deps.Chain.SupportsLocalBatchModel(d.ServedRoute) {
+				return d, errors.New("no permitted local fallback worker")
+			}
+			d.Reason += "; pinned replacement local worker " + d.ServedRoute
+			if _, err := router.RecordUnservable(ctx, match, d.ChoiceRoute, d.ServedRoute, d.Reason); err != nil {
+				return d, err
+			}
 		}
 		d.BaseModel = d.ServedRoute
-		if chainReq != nil && bound {
-			chainReq.Model = d.BaseModel
+	} else {
+		q := choice.Qualification
+		if q == nil {
+			return d, errors.New("missing dictation qualification")
 		}
-		return d, nil
-	}
-	explain, err := router.Explain(ctx, match)
-	if err != nil {
-		fb, recErr := router.RecordSelectionError(ctx, match, err.Error())
-		if recErr != nil {
-			return d, fmt.Errorf("evidence selection unavailable for %s on %s/%s: %v (recording degraded fallback failed: %v)",
-				match.Job, match.Platform, match.Condition, err, recErr)
-		}
-		d.RuleID = router.Rule.ID
-		d.RuleSHA256 = evidence.RuleSHA256()
-		d.ChoiceRoute = fb.FallbackRouteID
-		d.ChoiceDegraded = true
-		d.Reason = fb.Cause
-		d.Summary = "evidence selection failed; degraded fallback recorded"
-		return fallback(fb.FallbackRouteID)
-	}
-	d.RuleID = explain.Rule.ID
-	d.RuleSHA256 = explain.Rule.SHA256
-	d.Summary = explain.Summary
-	d.ChoiceRoute = explain.Choice.RouteID
-	d.ChoiceDegraded = explain.Choice.Degraded
-	d.Reason = explain.Choice.Reason
-	if explain.Choice.Degraded {
-		return fallback(explain.Choice.RouteID)
-	}
-	if chainReq != nil && h.deps.Chain != nil && h.deps.Chain.SupportsLocalBatchModel(explain.Choice.RouteID) {
-		chainReq.Model = explain.Choice.RouteID
+		d.BaseModel = q.BaseModel
 		d.Applied = true
-		d.ServedRoute = explain.Choice.RouteID
-		d.BaseModel = explain.Choice.RouteID
-		return d, nil
-	}
-	// A kept post-processor version (for example a curated dictionary) is a
-	// measured route of its own. Serve it by pinning its declared base model
-	// and applying the contract's transforms to the transcript; otherwise
-	// record why it cannot be served rather than silently using a default.
-	cause := "no local batch adapter or currently loaded model for this route id"
-	if contract, ok, planReason := router.ServingPlan(explain.Choice.RouteID, match.Job); ok {
-		if chainReq != nil && h.deps.Chain != nil && h.deps.Chain.SupportsLocalBatchModel(contract.BaseModel) {
-			plan := contract
-			chainReq.Model = contract.BaseModel
-			d.Applied = true
-			d.ServedRoute = explain.Choice.RouteID
-			d.BaseModel = contract.BaseModel
-			d.PostProcessor = contract.Version
-			d.Transforms = append([]string(nil), contract.Transforms...)
+		if q.ContractSHA256 != "" {
+			plan, ok, _ := router.ServingPlan(d.ServedRoute, match.Job)
+			if !ok || plan.SHA256() != q.ContractSHA256 {
+				return d, errors.New("serving contract changed")
+			}
 			d.postPlan = &plan
-			return d, nil
+			d.PostProcessor = plan.Version
+			d.Transforms = plan.Transforms
 		}
-		cause = fmt.Sprintf("post-processor %s requires base model %s which is not configured on this request path",
-			contract.Version, contract.BaseModel)
-	} else if planReason != "" {
-		cause = planReason
 	}
-	fb, recErr := router.RecordUnservable(ctx, match, explain.Choice.RouteID, cause)
-	if recErr != nil {
-		return d, fmt.Errorf("evidence selected route %s which cannot be served and recording the degraded fallback failed: %w",
-			explain.Choice.RouteID, recErr)
+	req.Model = d.BaseModel
+	return d, nil
+}
+
+// Verify the worker that actually processed the audio. A restart can change
+// its artifact between admission and inference. Never apply a stale transform.
+func (h *connectHandler) executeEvidenceRoute(ctx context.Context, req *sttchain.Request, d *evidenceRouteDecision) (*sttchain.Result, error) {
+	for attempt := 0; ; attempt++ {
+		res, err := h.deps.Chain.Execute(ctx, *req)
+		if !d.Present || ctx.Err() != nil {
+			return res, err
+		}
+		q := d.qualification
+		if err != nil && !errors.Is(err, sttchain.ErrUnaryModelUnconfigured) && !errors.Is(err, sttchain.ErrUnaryModelUnavailable) {
+			return nil, err
+		}
+		if err == nil {
+			if res == nil || res.Tier != sttchain.TierLocal || res.ModelID != d.BaseModel {
+				err = fmt.Errorf("%w: local model mismatch", sttchain.ErrUnaryModelUnavailable)
+			} else if q != nil {
+				id := res.ManagedWhisper
+				var class, mode string
+				if id != nil {
+					class, mode = h.deps.EngineResolver.WhisperPlacement(res.ProviderID, *id)
+				}
+				if id == nil || id.SelectedModelSHA256 != q.ModelSHA256 || id.RuntimeSHA256 != q.RuntimeSHA256 || class != q.Condition || mode != q.Mode {
+					err = fmt.Errorf("%w: measured runtime identity changed", sttchain.ErrUnaryModelUnavailable)
+				}
+			}
+		}
+		if err == nil || q == nil {
+			return res, err
+		}
+		router := h.deps.EvidenceRouter
+		cause := err.Error()
+		if revokeErr := router.Store.RevokeQualification(ctx, q.ResultSHA256, cause); revokeErr != nil {
+			return nil, fmt.Errorf("record failed qualification: %w", revokeErr)
+		}
+		if attempt > 0 {
+			return nil, err
+		}
+		next, selectErr := h.resolveEvidenceRoute(ctx, req)
+		match := evidence.MatchRequest{Job: evidence.JobDictate, Platform: d.Platform, Condition: d.Condition}
+		if _, recErr := router.RecordUnservable(ctx, match, d.ServedRoute, next.ServedRoute, cause); recErr != nil {
+			return nil, recErr
+		}
+		if selectErr != nil {
+			return nil, err
+		}
+		next.ChoiceRoute = d.ChoiceRoute
+		next.ChoiceDegraded = d.ChoiceDegraded
+		next.Reason = cause + "; " + next.Reason
+		*d = next
 	}
-	d.Reason = fb.Cause
-	return fallback(fb.FallbackRouteID)
 }
 
 // applyEvidencePostProcessor applies the selected contract's transforms to the
@@ -176,6 +179,11 @@ func (h *connectHandler) addEvidenceRoutePolicy(resp *sttv1.TranscribeResponse, 
 	}
 	if resp.PolicyDetails == nil {
 		resp.PolicyDetails = map[string]string{}
+	}
+	if q := d.qualification; q != nil {
+		resp.PolicyDetails["evidence_result_sha256"] = q.ResultSHA256
+		resp.PolicyDetails["evidence_scope"] = q.Scope
+		resp.PolicyDetails["evidence_cohort_sha256"] = q.CohortSHA256
 	}
 	resp.PolicyDetails["evidence_job"] = d.Job
 	resp.PolicyDetails["evidence_platform"] = d.Platform

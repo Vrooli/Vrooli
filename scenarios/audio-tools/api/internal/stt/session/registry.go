@@ -369,7 +369,8 @@ func (r *Registry) openStreamLocked(ctx context.Context, sessionID, resumeToken,
 				return nil, false, err
 			}
 			if coldResume {
-				if state.NativeRoute == nil || state.TerminalReason != TerminalNone {
+				if state.NativeRoute == nil || state.TerminalReason == TerminalCompleted ||
+					nativeReplayClosed(state.TerminalReason, state.ReceivedSequence, state.ProcessedSequence) {
 					return nil, false, ErrTerminal
 				}
 				if err := r.nativeReplay.finishResume(key, true); err != nil {
@@ -557,7 +558,7 @@ func (r *Registry) persistLocked(ctx context.Context, ledger *Ledger) error {
 		persistAfter = previous.ReceivedSequence
 	}
 	persisted := ledger.persistedStateAfter(persistAfter)
-	closedNative := nativeLimit > 0 && persisted.TerminalReason != TerminalNone && persisted.ProcessedSequence == persisted.ReceivedSequence
+	closedNative := nativeLimit > 0 && nativeReplayClosed(persisted.TerminalReason, persisted.ReceivedSequence, persisted.ProcessedSequence)
 	if ok {
 		deltas := persistenceDeltas(previous, persisted)
 		appendRoom := int64(-1)

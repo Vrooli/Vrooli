@@ -1,19 +1,23 @@
 import { Blob as NodeBlob, Buffer } from "node:buffer";
-import { Code, ConnectError } from "@connectrpc/connect";
+import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import { AudioFormat } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { RecordingJobsService } from "@vrooli/proto-types/audio-tools/v1/stt/recording_jobs_pb";
+import type { RecordingUploadsService } from "@vrooli/proto-types/audio-tools/v1/stt/recording_uploads_pb";
+import { assert, beforeEach, describe, expect, it, vi } from "vitest";
 import { SavedRecordingUploadUnavailable, submitStagedRecording } from "./recordingUploads";
 
+type UploadHandlers = ServiceImpl<typeof RecordingUploadsService>;
+
 const state = vi.hoisted(() => ({
-  begin: vi.fn(),
-  get: vi.fn(),
-  append: vi.fn(),
-  seal: vi.fn(),
-  submit: vi.fn(),
+  begin: vi.fn<UploadHandlers["beginRecordingUpload"]>(),
+  get: vi.fn<UploadHandlers["getRecordingUpload"]>(),
+  append: vi.fn<UploadHandlers["appendRecordingUploadChunk"]>(),
+  seal: vi.fn<UploadHandlers["sealRecordingUpload"]>(),
+  submit: vi.fn<ServiceImpl<typeof RecordingJobsService>["submitRecordingJob"]>(),
 }));
 vi.mock("@vrooli/audio-capture-browser", () => ({
-  digestAudioBlobInWorker: async () => new Uint8Array(32).fill(18).buffer,
-  digestAudio: async () => new Uint8Array(32).fill(42).buffer,
+  digestAudioBlobInWorker: () => Promise.resolve(new Uint8Array(32).fill(18).buffer),
+  digestAudio: () => Promise.resolve(new Uint8Array(32).fill(42).buffer),
 }));
 vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
@@ -62,6 +66,20 @@ beforeEach(() => {
 });
 
 describe("staged recording uploads", () => {
+  it.each(["{", "null", "[]", '{"requestKey":"  ","uploadId":"stale"}', '{"requestKey":42}'])(
+    "ignores an invalid recovery record %s and uses the new request and format", async (raw) => {
+      sessionStorage.setItem(slot, raw);
+      state.begin.mockReturnValue(upload(size, 3, true));
+      state.submit.mockReturnValue({ jobId: "new-job" });
+      await submitStagedRecording(fixtureFile("new.flac"), "fresh-key", options());
+      expect(state.get).not.toHaveBeenCalled();
+      expect(state.begin.mock.calls[0]?.[0].requestKey).toBe("fresh-key");
+      expect(state.submit.mock.calls[0]?.[0]).toMatchObject({
+        requestKey: "fresh-key", transcription: { format: AudioFormat.FLAC },
+      });
+    },
+  );
+
   it("replays a lost Begin per owner after a different owner completes the same file", async () => {
     const first = "a".repeat(64);
     const second = "b".repeat(64);
@@ -157,6 +175,8 @@ describe("staged recording uploads", () => {
     expect(state.get).toHaveBeenCalledOnce();
     expect(state.append).toHaveBeenCalledTimes(2);
     const [first, retry] = state.append.mock.calls.map(([request]) => request);
+    assert.isDefined(first);
+    assert.isDefined(retry);
     expect(retry).toMatchObject({ uploadId: first.uploadId, sequence: first.sequence, sha256: first.sha256 });
     expect(Buffer.compare(retry.data, first.data)).toBe(0);
     expect(state.submit).not.toHaveBeenCalled();
@@ -190,7 +210,9 @@ describe("staged recording uploads", () => {
     state.begin.mockReturnValue(upload(0, 0));
     state.append.mockReturnValue(upload(0, 0));
     await expect(submitStagedRecording(fixtureFile(), "new-key", options(true))).rejects.toThrow("did not acknowledge");
-    expect(JSON.parse(sessionStorage.getItem(slot)!)).toEqual({
+    const saved = sessionStorage.getItem(slot);
+    assert.isNotNull(saved);
+    expect(JSON.parse(saved)).toEqual({
       requestKey: "new-key", uploadId: "owned-upload", format: AudioFormat.WAV,
     });
     expect(state.seal).not.toHaveBeenCalled();

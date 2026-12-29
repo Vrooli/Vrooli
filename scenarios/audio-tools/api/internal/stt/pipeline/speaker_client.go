@@ -13,9 +13,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
+	"audio-tools/internal/audioformat"
 	"audio-tools/internal/httpc"
 )
 
@@ -75,15 +77,33 @@ type SpeakerClipDeleteResult struct {
 }
 
 type SpeakerResourceInfo struct {
-	StreamExtractionBatch  bool    `json:"stream_extraction_batch"`
-	Backend                string  `json:"backend"`
-	Model                  string  `json:"model"`
-	Device                 string  `json:"device"`
-	SampleRate             int     `json:"sample_rate"`
-	Version                string  `json:"version"`
-	EmbeddingDim           int     `json:"embedding_dim"`
-	ExtractionModel        string  `json:"extraction_model"`
-	MinVerifyVoicedSeconds float64 `json:"min_verify_voiced_seconds"`
+	ExtractionBatchMaxTotalSamples int     `json:"extraction_batch_max_total_samples"`
+	StreamExtractionBatch          bool    `json:"stream_extraction_batch"`
+	Backend                        string  `json:"backend"`
+	Model                          string  `json:"model"`
+	Device                         string  `json:"device"`
+	SampleRate                     int     `json:"sample_rate"`
+	Version                        string  `json:"version"`
+	EmbeddingDim                   int     `json:"embedding_dim"`
+	ExtractionModel                string  `json:"extraction_model"`
+	ExtractionModelRevision        string  `json:"extraction_model_revision"`
+	MinVerifyVoicedSeconds         float64 `json:"min_verify_voiced_seconds"`
+}
+
+// CanShareSeparation checks the largest possible response, including
+// duplicate IDs and a full source for every match. Older workers advertised
+// only the two-second window contract. Never split a recording to fit.
+func (i SpeakerResourceInfo) CanShareSeparation(samples, profiles int) bool {
+	if !i.StreamExtractionBatch || profiles < 2 || profiles > MaxSpeakerBatchProfiles || samples <= 0 {
+		return false
+	}
+	limit := i.ExtractionBatchMaxTotalSamples
+	if limit == 0 {
+		return samples <= 2*audioformat.CanonicalSampleRate
+	}
+	// Reserve 64 KiB for the bounded profile IDs, JSON and base64 padding.
+	const maxSamples = (maxSpeakerJSONResponseBytes - (64 << 10)) * 3 / 4 / audioformat.CanonicalBytesPerSample
+	return samples <= min(limit, maxSamples)/profiles
 }
 
 func (i SpeakerResourceInfo) SeparatesVocalStems() bool {
@@ -159,11 +179,56 @@ type SpeakerExtractionResult struct {
 
 // SpeakerClient is the HTTP client for the managed speaker verification resource.
 type SpeakerClient struct {
-	BaseURL string
-	Doer    httpc.Doer
+	// Bootstrap supplies the managed worker starter only when automatic
+	// recovery is enabled for this exact resource endpoint.
+	StartWorker func(context.Context) error
+	BaseURL     string
+	Doer        httpc.Doer
 
 	batchUnsupportedUntil atomic.Int64
 	verificationFailed    atomic.Bool
+	separation            struct {
+		sync.Mutex
+		worker               SpeakerResourceInfo
+		lastMiss, retryAfter time.Time
+		delay                time.Duration
+	}
+}
+
+// ObserveStreamSeparation allows one cold miss on every retry. Back off only
+// for repeated pairs on the same worker. A timely decision, including a
+// nonmatch, is evidence the separator can serve this workload again.
+func (c *SpeakerClient) ObserveStreamSeparation(worker SpeakerResourceInfo, overBudget bool) {
+	const recent = time.Minute
+	s := &c.separation
+	s.Lock()
+	defer s.Unlock()
+	now := time.Now()
+	switch {
+	case !overBudget:
+		if s.worker == worker {
+			s.lastMiss, s.retryAfter, s.delay = time.Time{}, time.Time{}, 0
+		}
+	case s.worker != worker:
+		s.worker, s.lastMiss, s.retryAfter, s.delay = worker, now, time.Time{}, 0
+	case now.Before(s.retryAfter):
+		return
+	case now.Sub(s.lastMiss) < recent:
+		s.delay = min(2*time.Minute, max(30*time.Second, 2*s.delay))
+		s.lastMiss, s.retryAfter = time.Time{}, now.Add(s.delay)
+	default:
+		if now.Sub(s.retryAfter) >= recent {
+			s.delay = 0
+		}
+		s.lastMiss = now
+	}
+}
+
+func (c *SpeakerClient) StreamSeparationCoolingDown(worker SpeakerResourceInfo) bool {
+	s := &c.separation
+	s.Lock()
+	defer s.Unlock()
+	return s.worker == worker && time.Now().Before(s.retryAfter)
 }
 
 // Speaker JSON metadata is small (even a profile with many enrollment clips).
@@ -348,6 +413,29 @@ func (c *SpeakerClient) Info(ctx context.Context) (SpeakerResourceInfo, error) {
 	return get[SpeakerResourceInfo](ctx, c, "/v1/info")
 }
 
+// SpeechInfo is the admission probe for a recording. Status and configuration
+// reads use Info or Ready directly. Only the metadata GET may be repeated.
+func (c *SpeakerClient) SpeechInfo(ctx context.Context, prepareExtraction bool) (SpeakerResourceInfo, error) {
+	if err := ctx.Err(); err != nil {
+		return SpeakerResourceInfo{}, err
+	}
+	path := "/v1/info"
+	if prepareExtraction {
+		path += "?prepare_extraction=true"
+	}
+	info, err := get[SpeakerResourceInfo](ctx, c, path)
+	if c.StartWorker == nil || !isBackendDown(err) || ctx.Err() != nil {
+		return info, err
+	}
+	if err := c.StartWorker(ctx); err != nil {
+		return SpeakerResourceInfo{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return SpeakerResourceInfo{}, err
+	}
+	return get[SpeakerResourceInfo](ctx, c, path)
+}
+
 func (c *SpeakerClient) ListProfiles(ctx context.Context) (SpeakerProfileList, error) {
 	return get[SpeakerProfileList](ctx, c, "/v1/profiles")
 }
@@ -406,10 +494,12 @@ func (c *SpeakerClient) DeleteClip(ctx context.Context, profileID, clipID string
 // requested profile. Never let a different profile's score enter session smoothing.
 var ErrInvalidSpeakerProof = errors.New("invalid speaker verification evidence")
 
-// Keep a missing or null score distinct from a valid zero at the wire boundary.
+// An explicit zero score is valid. An explicitly empty enrollment cannot
+// match. Older providers can omit the clip count.
 type speakerVerifyResponse struct {
 	SpeakerVerifyResult
-	Score *float64 `json:"score"`
+	Score  *float64 `json:"score"`
+	NClips *int     `json:"n_clips"`
 }
 
 func (wire speakerVerifyResponse) forRequest(profileID string, threshold float64) (SpeakerVerifyResult, error) {
@@ -418,6 +508,12 @@ func (wire speakerVerifyResponse) forRequest(profileID string, threshold float64
 	}
 	r := wire.SpeakerVerifyResult
 	r.Score = *wire.Score
+	if wire.NClips != nil {
+		r.NClips = *wire.NClips
+		if r.NClips < 0 || (r.NClips == 0 && r.Matched) {
+			return SpeakerVerifyResult{}, ErrInvalidSpeakerProof
+		}
+	}
 	if ValidateSpeakerThreshold(threshold) != nil || r.ProfileID == "" || r.ProfileID != strings.TrimSpace(profileID) || !(r.Score >= -1 && r.Score <= 1) {
 		return SpeakerVerifyResult{}, ErrInvalidSpeakerProof
 	}
@@ -502,6 +598,9 @@ func (c *SpeakerClient) verifyBatch(ctx context.Context, audio []byte, profileID
 	if len(out.Results) != len(profileIDs) {
 		return nil, fmt.Errorf("speaker verification returned %d results for %d profiles", len(out.Results), len(profileIDs))
 	}
+	// One embedding feeds every profile. Validate the whole batch before a
+	// first match or an insufficient span can settle the policy decision.
+	var first *SpeakerVerifyResult
 	outcomes := make([]speakerVerifyOutcome, len(out.Results))
 	for i, result := range out.Results {
 		if result == nil {
@@ -513,6 +612,11 @@ func (c *SpeakerClient) verifyBatch(ctx context.Context, audio []byte, profileID
 			return nil, fmt.Errorf("speaker verification result %d: %w", i, err)
 		}
 		outcomes[i].result = bound
+		if first == nil {
+			first = &outcomes[i].result
+		} else if first.Sufficient != bound.Sufficient || first.VoicedSeconds != bound.VoicedSeconds || first.AudioSeconds != bound.AudioSeconds {
+			return nil, fmt.Errorf("speaker verification result %d has conflicting audio evidence: %w", i, ErrInvalidSpeakerProof)
+		}
 	}
 	for i, issue := range out.Errors {
 		if i < 0 || i >= len(outcomes) || out.Results[i] != nil || issue.Status < 400 || issue.Status > 599 {
@@ -654,9 +758,9 @@ func (c *SpeakerClient) DeleteProfile(ctx context.Context, profileID string) err
 	return nil
 }
 
-// ExtractWindows shares separation across profiles for one short streaming window.
+// ExtractProfiles shares separation across profiles for one bounded recording.
 // A nil entry indicates an unavailable enrollment, distinct from an unmatched one.
-func (c *SpeakerClient) ExtractWindows(ctx context.Context, audio []byte, profiles []string) ([]*SpeakerExtractionResult, error) {
+func (c *SpeakerClient) ExtractProfiles(ctx context.Context, audio []byte, profiles []string) ([]*SpeakerExtractionResult, error) {
 	ids, err := json.Marshal(profiles)
 	if err != nil {
 		return nil, err

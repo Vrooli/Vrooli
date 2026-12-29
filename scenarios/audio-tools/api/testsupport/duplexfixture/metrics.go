@@ -1,21 +1,55 @@
 package duplexfixture
 
 import (
+	"fmt"
+	"math"
 	"sync"
 	"time"
 
+	"audio-tools/internal/evidence"
 	"audio-tools/internal/session"
 )
 
-// ConversationRecord is the producer's turn-taking record consumed by the
-// shared evidence store's converse sensor. Field names match the sensor
-// contract exactly.
-type ConversationRecord struct {
-	ResponseLatenciesMs  []float64 `json:"response_latencies_ms"`
-	BargeInLatenciesMs   []float64 `json:"barge_in_latencies_ms"`
-	MissedTurns          int       `json:"missed_turns"`
-	Interruptions        int       `json:"interruptions"`
-	IgnoredInterruptions int       `json:"ignored_interruptions"`
+type ConversationRecord = evidence.ConversationRecord
+
+// Keep the loopback suite, real engines and the evidence reader on one rule.
+var conversationSensors = evidence.DefaultSensors()
+
+func ConversationBudgets() evidence.ConverseConfig {
+	cfg := conversationSensors.Jobs[string(evidence.JobConverse)]
+	return evidence.ConverseConfig{
+		MaxResponseMs: cfg.MaxResponseMs, MaxBargeInMs: cfg.MaxBargeInMs,
+		MaxMissedTurns: cfg.MaxMissedTurns, MaxIgnoredInterruptions: cfg.MaxIgnoredInterruptions,
+	}
+}
+
+// Qualify verifies the measured route before running the same turn-taking
+// sensor used for stored takes. A fixture never writes to the serving store.
+func (trace ConversationTrace) Qualify(route string) error {
+	if route == "" || trace.RouteID != route || trace.ProviderID == "" || trace.ModelID == "" {
+		return fmt.Errorf("trace identity does not match route %q", route)
+	}
+	record := trace.Record
+	if record.Interruptions != len(record.BargeInLatenciesMs) {
+		return fmt.Errorf("missing interruption timing")
+	}
+	for _, timings := range [][]float64{record.ResponseLatenciesMs, record.BargeInLatenciesMs} {
+		for _, ms := range timings {
+			if ms <= 0 || math.IsNaN(ms) || math.IsInf(ms, 0) {
+				return fmt.Errorf("invalid conversation timing")
+			}
+		}
+	}
+	result, err := evidence.EvaluateTake(conversationSensors, evidence.EvaluateInput{Job: evidence.JobConverse, Conversation: &record})
+	if err != nil {
+		return err
+	}
+	for _, reading := range result.Readings {
+		if !reading.Passed {
+			return fmt.Errorf("conversation sensor rejected %s", reading.Metric)
+		}
+	}
+	return nil
 }
 
 // TimedEvent is one observed session event with a precise UTC timestamp.
@@ -388,8 +422,8 @@ func (c *TurnCollector) Snapshot() ConversationTrace {
 	}
 	// An interruption that was never cancelled within the grace window is an
 	// ignored interruption.
-	if !out.InterruptionExpectedAt.IsZero() && out.InterruptionHandledAt.IsZero() &&
-		time.Since(out.InterruptionExpectedAt) > 600*time.Millisecond {
+	if !c.pendingInterruptionAt.IsZero() &&
+		time.Since(c.pendingInterruptionAt) > time.Duration(ConversationBudgets().MaxBargeInMs*float64(time.Millisecond)) {
 		out.Record.IgnoredInterruptions++
 	}
 	return out

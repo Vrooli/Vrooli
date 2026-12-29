@@ -28,7 +28,8 @@ export function ConversationPage() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [receipt, setReceipt] = useState("");
   const [budget, setBudget] = useState("");
-  const [confirmed, setConfirmed] = useState(false);
+  const [selectedId, setSelectedId] = useState("");
+  const [approvedRoute, setApprovedRoute] = useState("");
   const [agreedMicros, setAgreedMicros] = useState(0);
   const [muted, setMuted] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -38,8 +39,13 @@ export function ConversationPage() {
   const receiptField = useRef<HTMLInputElement>(null);
   const active = phase === "connecting" || phase === "live";
   const ready = !availability.isError && availability.data?.status === "available" ? availability.data : undefined;
-  const budgetMicros = parseBudgetMicros(budget);
-  const withinLimit = ready && budgetMicros >= ready.minBudgetMicros && budgetMicros <= ready.maxBudgetMicros;
+  const route = ready?.routes?.find((item) => item.id === selectedId) ?? ready;
+  const local = route?.kind === "local";
+  const routeKey = JSON.stringify([route?.id, route?.provider, route?.model]);
+  const confirmed = approvedRoute === routeKey;
+  const budgetMicros = local ? 0 : parseBudgetMicros(budget);
+  const withinLimit = route && budgetMicros >= route.minBudgetMicros && budgetMicros <= route.maxBudgetMicros;
+  const canStart = !availability.isFetching && (local || (withinLimit && confirmed && !!receipt.trim()));
   const usd = new Intl.NumberFormat(i18n.language, {
     style: "currency", currency: "USD", maximumFractionDigits: 6,
   });
@@ -48,7 +54,7 @@ export function ConversationPage() {
   useEffect(() => {
     function stopForDeparture() {
       setReceipt("");
-      setConfirmed(false);
+      setApprovedRoute("");
       const current = session.current;
       if (!current) return;
       session.current = null;
@@ -87,7 +93,7 @@ export function ConversationPage() {
     current?.close();
     if (next === "contextUnconfirmed") {
       setReceipt("");
-      setConfirmed(false);
+      setApprovedRoute("");
     }
     setPhase(next);
   }
@@ -121,7 +127,7 @@ export function ConversationPage() {
 
   function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (session.current || !ready || availability.isFetching || !withinLimit || !confirmed || !receipt.trim()) return;
+    if (session.current || !ready || !route || !canStart) return;
 
     const client = new GPTLiveSessionClient({
       url: ready.socketUrl,
@@ -137,15 +143,16 @@ export function ConversationPage() {
     setTurns([]);
     setHandoff(null);
     setReceipt("");
-    setConfirmed(false);
+    setApprovedRoute("");
     void client.start({
-      provider_id: ready.provider,
-      model: ready.model,
+      ...(route.id ? { route_id: route.id } : {}),
+      provider_id: route.provider,
+      model: route.model,
       voice: "",
       language: "",
-      remote_allowed: true,
-      consent: true,
-      consent_receipt: receipt.trim(),
+      remote_allowed: !local,
+      consent: !local,
+      consent_receipt: local ? "" : receipt.trim(),
       budget_micros: budgetMicros,
     }).then(() => {
       if (session.current === client) setPhase("live");
@@ -173,7 +180,8 @@ export function ConversationPage() {
   }
 
   let status: typeof copy[keyof typeof copy] | typeof strings.common.loading = copy.unavailable;
-  if (active || (ready && phase !== "idle")) status = copy[phase];
+  if (phase === "disconnected" && agreedMicros === 0 && ready) status = copy.localDisconnected;
+  else if (active || (ready && phase !== "idle")) status = copy[phase];
   else if (availability.isError) status = copy.checkFailed;
   else if (availability.isPending) status = strings.common.loading;
   else if (ready) status = copy.available;
@@ -187,7 +195,7 @@ export function ConversationPage() {
         <p ref={statusLine} tabIndex={-1} role="status" className="text-sm text-app-muted-foreground">{t(status)}</p>
         {active ? (
           <div className="mt-4 grid gap-4">
-            <p className="text-sm">{t(copy.approvedBudget, { amount: money(agreedMicros) })}</p>
+            <p className="text-sm">{agreedMicros === 0 ? t(copy.localDestination) : t(copy.approvedBudget, { amount: money(agreedMicros) })}</p>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="secondary" aria-pressed={muted} disabled={phase !== "live"} onClick={toggleMute}>
                 {t(copy.mute)}
@@ -204,33 +212,53 @@ export function ConversationPage() {
               <p id="conversation-legacy-interrupt-help" className="text-sm text-app-muted-foreground">{t(copy.interruptEndsSession)}</p>
             )}
           </div>
-        ) : ready ? (
+        ) : ready && route ? (
           <form onSubmit={start} autoComplete="off" className="mt-4 grid gap-4">
-            <p className="text-sm">{t(copy.destination, { provider: ready.provider, model: ready.model })}</p>
-            <div className="grid gap-2">
-              <label className="text-sm font-medium" htmlFor="conversation-receipt">{t(copy.receipt)}</label>
-              <input id="conversation-receipt" ref={receiptField} className={fieldStyle} type="password" required
-                autoComplete="off" maxLength={4096} aria-describedby="conversation-receipt-help" value={receipt}
-                onChange={(event) => { setReceipt(event.target.value); setConfirmed(false); }} />
-              <p id="conversation-receipt-help" className="text-sm text-app-muted-foreground">{t(copy.receiptHelp)}</p>
-            </div>
-            <div className="grid gap-2 sm:max-w-64">
-              <label className="text-sm font-medium" htmlFor="conversation-budget">{t(copy.budget)}</label>
-              <input id="conversation-budget" className={fieldStyle} type="number" required min={(ready.minBudgetMicros / 1_000_000).toFixed(6)}
-                max={(ready.maxBudgetMicros / 1_000_000).toFixed(6)} step="0.000001" inputMode="decimal"
-                aria-describedby="conversation-budget-help" value={budget}
-                onChange={(event) => { setBudget(event.target.value); setConfirmed(false); }} />
-              <p id="conversation-budget-help" className="text-sm text-app-muted-foreground">
-                {t(copy.budgetHelp, { min: money(ready.minBudgetMicros), max: money(ready.maxBudgetMicros) })}
-              </p>
-            </div>
-            <label className="flex min-h-11 items-center gap-3 text-sm">
-              <input type="checkbox" className="size-4 shrink-0 accent-app-primary" required
-                disabled={!withinLimit || !receipt.trim()} checked={confirmed}
-                onChange={(event) => setConfirmed(event.target.checked)} />
-              {withinLimit ? t(copy.confirmAmount, { amount: money(budgetMicros) }) : t(copy.confirm)}
-            </label>
-            <Button className="justify-self-start" type="submit" disabled={!withinLimit || !receipt.trim() || !confirmed || availability.isFetching}>
+            {ready.routes && ready.routes.length > 1 && (
+              <div className="grid gap-2">
+                <label className="text-sm font-medium" htmlFor="conversation-route">{t(copy.route)}</label>
+                <select id="conversation-route" className={fieldStyle} value={route.id}
+                  onChange={(event) => {
+                    setSelectedId(event.target.value);
+                    setReceipt("");
+                    setBudget("");
+                    setApprovedRoute("");
+                  }}>
+                  {ready.routes.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.kind === "local" ? t(copy.local) : item.provider} · {item.model}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {local ? <p className="text-sm">{t(copy.localDestination)}</p> : <>
+              <p className="text-sm">{t(copy.destination, { provider: route.provider, model: route.model })}</p>
+              <div className="grid gap-2">
+                <label className="text-sm font-medium" htmlFor="conversation-receipt">{t(copy.receipt)}</label>
+                <input id="conversation-receipt" ref={receiptField} className={fieldStyle} type="password" required
+                  autoComplete="off" maxLength={4096} aria-describedby="conversation-receipt-help" value={receipt}
+                  onChange={(event) => { setReceipt(event.target.value); setApprovedRoute(""); }} />
+                <p id="conversation-receipt-help" className="text-sm text-app-muted-foreground">{t(copy.receiptHelp)}</p>
+              </div>
+              <div className="grid gap-2 sm:max-w-64">
+                <label className="text-sm font-medium" htmlFor="conversation-budget">{t(copy.budget)}</label>
+                <input id="conversation-budget" className={fieldStyle} type="number" required min={(route.minBudgetMicros / 1_000_000).toFixed(6)}
+                  max={(route.maxBudgetMicros / 1_000_000).toFixed(6)} step="0.000001" inputMode="decimal"
+                  aria-describedby="conversation-budget-help" value={budget}
+                  onChange={(event) => { setBudget(event.target.value); setApprovedRoute(""); }} />
+                <p id="conversation-budget-help" className="text-sm text-app-muted-foreground">
+                  {t(copy.budgetHelp, { min: money(route.minBudgetMicros), max: money(route.maxBudgetMicros) })}
+                </p>
+              </div>
+              <label className="flex min-h-11 items-center gap-3 text-sm">
+                <input type="checkbox" className="size-4 shrink-0 accent-app-primary" required
+                  disabled={!withinLimit || !receipt.trim()} checked={confirmed}
+                  onChange={(event) => setApprovedRoute(event.target.checked ? routeKey : "")} />
+                {withinLimit ? t(copy.confirmAmount, { amount: money(budgetMicros) }) : t(copy.confirm)}
+              </label>
+            </>}
+            <Button className="justify-self-start" type="submit" disabled={!canStart}>
               {t(phase === "contextUnconfirmed" ? copy.startFresh : phase === "disconnected" ? copy.reconnect : copy.start)}
             </Button>
           </form>

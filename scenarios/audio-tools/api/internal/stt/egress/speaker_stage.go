@@ -1,6 +1,10 @@
 package egress
 
-import "context"
+import (
+	"context"
+
+	"audio-tools/internal/stt/chain"
+)
 
 // SpeakerVerdict is the audio-domain outcome for one segment: did the active
 // speaker-isolation method allow it, and why. It is the seam's return shape so
@@ -20,6 +24,9 @@ type SpeakerVerdict struct {
 	// An allowed result can still be degraded when policy intentionally allows
 	// emission without a verification decision.
 	Applied bool
+	// InsufficientSpeech requires an explicit verdict on voiced duration.
+	// An unavailable verifier supplies no such evidence.
+	InsufficientSpeech bool
 	// Matched requires positive evidence for this segment. Advisory permission
 	// or a warm-up allowance alone cannot release a suppressed phrase.
 	Matched bool
@@ -41,6 +48,24 @@ func (v SpeakerVerdict) Policy() string {
 		return "applied"
 	}
 	return "degraded"
+}
+
+// PolicyCause explains the final decision without interpreting error text,
+// scores or permission to emit as proof of identity. A session veto still
+// counts as a mismatch even if this span alone matched.
+func (v SpeakerVerdict) PolicyCause() sttchain.SpeakerPolicyCause {
+	switch {
+	case v.InsufficientSpeech:
+		return sttchain.SpeakerInsufficientSpeech
+	case !v.Applied:
+		return sttchain.SpeakerVerificationUnavailable
+	case !v.Matched || !v.Allowed:
+		return sttchain.SpeakerMismatch
+	case v.FallbackUsed:
+		return sttchain.SpeakerSeparationUnavailable
+	default:
+		return ""
+	}
 }
 
 // SpeakerIsolation is the pluggable audio-domain identity check for the EGRESS
@@ -76,13 +101,14 @@ type MissingAudioPolicy interface {
 // SpeakerIsolation method against the segment's canonical-PCM audio and, when
 // the segment is not allowed (a non-enrolled voice under filter mode), assigns
 // a Reject outcome so the Segmenter emits a speaker-rejection event instead of
-// the text. Segments without audio bytes (non-PCM strategies like Passthrough)
-// pass through unverified — speaker isolation only applies to the PCM path.
+// the text. Missing audio requires either rejection or marked fallback.
 type SpeakerStage struct {
 	Isolation SpeakerIsolation
 }
 
 func (SpeakerStage) Name() string { return "speaker" }
+
+func (s SpeakerStage) allowsUnmarkedText() bool { return s.Isolation == nil }
 
 func (s SpeakerStage) allowsTextWithoutAudio() bool {
 	if s.Isolation == nil {
@@ -97,6 +123,7 @@ func (s SpeakerStage) Apply(ctx context.Context, in SegmentDecision) SegmentDeci
 		return in
 	}
 	if len(in.Audio) == 0 {
+		in.SpeakerPolicyCause = sttchain.SpeakerVerificationUnavailable
 		if s.allowsTextWithoutAudio() {
 			in.FallbackUsed = true
 			in.SpeakerPolicy = "degraded"
@@ -113,6 +140,7 @@ func (s SpeakerStage) Apply(ctx context.Context, in SegmentDecision) SegmentDeci
 	v.FallbackUsed = v.FallbackUsed || (v.Allowed && in.FallbackUsed)
 	in.FallbackUsed = v.FallbackUsed
 	in.SpeakerPolicy = v.Policy()
+	in.SpeakerPolicyCause = v.PolicyCause()
 	if !v.Allowed {
 		in.Outcome = Reject
 		in.Reason = v.Reason

@@ -42,7 +42,7 @@ func TestOverlapSpeakerRelease(t *testing.T) {
 				return &sttchain.Result{Text: text}, nil
 			}
 			chain := sttchain.NewChain(sttchain.Options{LocalEngines: map[string]sttchain.Provider{"whisper-local": provider}, EnableLocal: true, LocalFirst: true})
-			seg := New(Deps{Chain: chain, Selector: stt.NewSelector(&sttmocks.FakeBatchExecutor{}), SpeakerIsolation: p})
+			seg := New(Deps{Chain: chain, Selector: stt.NewSelector(&sttmocks.FakeBatchExecutor{}), PrepareSpeaker: fixedSpeaker(p, nil)})
 			cfg := stt.Defaults()
 			cfg.EngineID = "whisper-local"
 			cfg.StrategyPreference = stt.PreferenceOverlap

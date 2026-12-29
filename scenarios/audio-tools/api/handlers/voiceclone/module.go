@@ -9,6 +9,7 @@ import (
 	intclone "audio-tools/internal/voiceclone"
 
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/module"
 	"github.com/vrooli/api-core/schedule"
 )
 
@@ -40,32 +41,36 @@ func Module(d Deps) modulekit.Module {
 var Endpoints = []modulekit.EndpointDescriptor{
 	{
 		ID: "voiceclone.readiness", Path: "/v1/voiceclone/readiness", Method: "GET",
-		Summary:     "Report clone/extract readiness, consent authority state and small-sample guard",
-		Description: "Explicit local cloning route status; reports whether the local engine, consent authority and extraction enhancer are ready without loading model weights.",
-		Category:    "voiceclone",
-		RESTException: &modulekit.RESTException{
-			Reason: modulekit.RESTReasonOpsProbe,
-			Note:   "Local operator readiness probe for the explicit clone/extract route; consumed by curl and the UI without a Connect client.",
-		},
+		Summary:       "Report clone/extract readiness, consent authority state and small-sample guard",
+		Description:   "Explicit local cloning route status; reports whether the local engine, consent authority and extraction enhancer are ready without loading model weights.",
+		Category:      "voiceclone",
+		RESTException: module.OpsRESTException("The UI and local operators check clone and extraction readiness over HTTP."),
 	},
 	{
 		ID: "voiceclone.synthesize", Path: "/v1/voiceclone/synthesize", Method: "POST",
-		Summary:     "Clone a consented voice across a script (multipart source+consent+text; returns WAV)",
-		Description: "Requires a signed consent record bound to the exact source WAV digest; fails closed on missing, mismatched, expired or revoked consent and on samples outside the small-sample guard.",
-		Category:    "voiceclone",
-		RESTException: &modulekit.RESTException{
-			Reason: modulekit.RESTReasonMultipartUpload,
-			Note:   "Carries the consent-bound source WAV plus signed consent JSON as one multipart upload; returns WAV with consent/route headers and never caches audio.",
-		},
+		Summary:       "Generate or measure a consented voice with multipart source, consent and text",
+		Description:   "Requires signed, unexpired and unrevoked consent bound to the source WAV and checks the sample size and active speech. Set qualify=true to return JSON match and defect readings without audio.",
+		Category:      "voiceclone",
+		RESTException: wavUpload("Carries the consent-bound WAV and signed record as one upload. The response is uncached WAV or measurement JSON."),
 	},
 	{
 		ID: "voiceclone.extract", Path: "/v1/voiceclone/extract", Method: "POST",
-		Summary:     "Enhance noisy, far-field, whispered or mumbled audio and keep the target intelligible",
-		Description: "Noise-floor-aware Wiener denoise and bounded long-term speech-spectrum EQ; optional target clip reports clone-sensor match before and after.",
-		Category:    "voiceclone",
-		RESTException: &modulekit.RESTException{
-			Reason: modulekit.RESTReasonMultipartUpload,
-			Note:   "Carries the input WAV (and optional target WAV) as multipart; returns enhanced WAV with signal-processing telemetry headers.",
-		},
+		Summary:       "Enhance noisy, far-field, whispered or mumbled audio and keep the target intelligible",
+		Description:   "Noise-floor-aware Wiener denoise and bounded long-term speech-spectrum EQ; optional target clip reports clone-sensor match before and after.",
+		Category:      "voiceclone",
+		RESTException: wavUpload("Accepts a WAV and optional target WAV. Returns enhanced audio with processing metrics in the headers."),
 	},
+}
+
+// Both uploads return WAV by default. The synthesize qualifier returns
+// measurement JSON instead, as documented on that endpoint.
+func wavUpload(note string) *modulekit.RESTException {
+	return &modulekit.RESTException{
+		Reason: modulekit.RESTReasonMultipartUpload, Note: note,
+		ProtoPayloads: &modulekit.RESTProtoPayloads{
+			Request:  modulekit.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
+			Response: modulekit.RESTPayload{Transport: "binary", Conformance: "external_shape"},
+			Error:    modulekit.RESTPayload{Transport: "json", Conformance: "external_shape"},
+		},
+	}
 }

@@ -1,11 +1,11 @@
 import { AudioFormat } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { RecordingJobStatus } from "@vrooli/proto-types/audio-tools/v1/stt/recording_jobs_pb";
+import { RecordingJobStatus, type SubmitRecordingJobRequest } from "@vrooli/proto-types/audio-tools/v1/stt/recording_jobs_pb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { submitRecording } from "./recordingJobs";
 
-const submitted = vi.hoisted(() => vi.fn());
-const scopeHeader = vi.hoisted(() => vi.fn());
+const submitted = vi.hoisted(() => vi.fn<(request: SubmitRecordingJobRequest) => void>());
+const scopeHeader = vi.hoisted(() => vi.fn<(header: string | null) => void>());
 vi.mock("../api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/client")>();
   const { createRouterTransport } = await import("@connectrpc/connect");
@@ -30,7 +30,7 @@ beforeEach(() => {
 
 function fileWithBytes(bytes: Uint8Array<ArrayBuffer>, name: string, type = "") {
   return Object.assign(new File([bytes], name, { type }), {
-    arrayBuffer: async () => bytes.buffer,
+    arrayBuffer: () => Promise.resolve(bytes.buffer),
   });
 }
 

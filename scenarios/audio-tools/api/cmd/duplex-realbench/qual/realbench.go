@@ -11,27 +11,25 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	. "audio-tools/internal/duplex"
 	. "audio-tools/testsupport/duplexfixture"
 
+	"audio-tools/internal/evidence"
 	"audio-tools/internal/session"
 )
 
 const (
-	RealbenchResponseBudgetMs = 1200.0
-	RealbenchBargeInBudgetMs  = 600.0
-	realSampleRate            = 16000
-	realFrameMs               = 20
-	realFrameBytes            = realSampleRate / 1000 * realFrameMs * 2
+	realSampleRate = 16000
+	realFrameMs    = 20
+	realFrameBytes = realSampleRate / 1000 * realFrameMs * 2
 )
 
-// RealbenchBudgets are the shared conversation floors.
-type RealbenchBudgets struct {
-	MaxResponseMs float64 `json:"max_response_ms"`
-	MaxBargeInMs  float64 `json:"max_barge_in_ms"`
-}
+type RealbenchBudgets = evidence.ConverseConfig
+
+var budgets = ConversationBudgets()
 
 // RealbenchCheck is one verifiable assertion with its measured value.
 type RealbenchCheck struct {
@@ -126,12 +124,9 @@ func DefaultRealbenchConfig() RealbenchConfig {
 		SherpaURL: "http://127.0.0.1:8881", KokoroURL: "http://127.0.0.1:8880",
 		OllamaURL: "http://127.0.0.1:11434", OllamaModel: "qwen3.5:4b",
 		CallerVoice: "af_bella", AssistantVoice: "af_bella",
-		EndSilenceMs: 600, MaxTokens: 40, Prewarm: true, ResponderMode: "dialog",
+		EndSilenceMs: DefaultVADConfig().EndSilenceMs, MaxTokens: 40, Prewarm: true, ResponderMode: "dialog",
 		ResponderTimeoutMs: 100,
-		PlacementNote: "Real local engines on this host; no live vendor credential, paid spend, or network egress. " +
-			"TTS endpoint is the scenario's local Kokoro route (managed resource: CUDA GPU placement when capacity admits, 8-thread CPU fallback). " +
-			"STT is the CPU streaming Zipformer attach. Dialog responder is deterministic intent-aware conversation logic; " +
-			"OllamaResponder is selectable via --responder ollama (raw) or --responder ollama-bounded (deadline-bounded with local fallback).",
+		PlacementNote:      "Engine placement is unverified unless supplied by the caller.",
 	}
 }
 
@@ -164,6 +159,11 @@ func finishRealbench(name string, started time.Time, checks []RealbenchCheck, tr
 		if !c.Passed {
 			sc.Failures = append(sc.Failures, fmt.Sprintf("%s: %s (value=%v%s)", c.Name, c.Detail, c.Value, c.Unit))
 		}
+	}
+	if trace == nil {
+		sc.Failures = append(sc.Failures, "missing conversation trace")
+	} else if err := trace.Qualify(sc.Route); err != nil {
+		sc.Failures = append(sc.Failures, err.Error())
 	}
 	sc.Passed = len(sc.Failures) == 0
 	sc.Trace = trace
@@ -285,8 +285,20 @@ func RunRealbench(ctx context.Context, cfg RealbenchConfig) *RealbenchReport {
 			PlacementNote:     placementNote,
 			CallerVoice:       cfg.CallerVoice, AssistantVoice: cfg.AssistantVoice,
 		},
-		Budgets: RealbenchBudgets{MaxResponseMs: RealbenchResponseBudgetMs, MaxBargeInMs: RealbenchBargeInBudgetMs},
+		Budgets: budgets,
 		Cost:    map[string]any{"cash_usd": 0, "operator_min": 0, "quota_pct": 0, "note": "local engines only; no live credential or paid provider was called"},
+	}
+	defer func() {
+		// A setup failure cannot be reported as zero failures.
+		if report.Total == 0 {
+			report.Total, report.Failed = 1, 1
+			report.Scenarios = []RealbenchScenario{{Name: "setup", Route: "local", Failures: report.Limitations}}
+			report.EndedAt = time.Now().UTC()
+		}
+	}()
+	if responderMode != "dialog" && responderMode != "ollama" && responderMode != "ollama-bounded" {
+		report.Limitations = append(report.Limitations, "invalid responder mode")
+		return report
 	}
 	vadCfg := DefaultVADConfig()
 	if cfg.EndSilenceMs > 0 {
@@ -309,7 +321,7 @@ func RunRealbench(ctx context.Context, cfg RealbenchConfig) *RealbenchReport {
 		maxTokens = 40
 	}
 	var responder Responder
-	fallbackTimeouts := 0
+	var fallbackTimeouts atomic.Int32
 	if responderMode == "ollama" || responderMode == "ollama-bounded" {
 		timeout := time.Duration(cfg.ResponderTimeoutMs) * time.Millisecond
 		if timeout <= 0 {
@@ -323,7 +335,7 @@ func RunRealbench(ctx context.Context, cfg RealbenchConfig) *RealbenchReport {
 		if responderMode == "ollama-bounded" {
 			responder = BoundedResponder{
 				Primary: ollama, Fallback: LocalDialogResponder{}, Timeout: timeout,
-				OnTimeout: func() { fallbackTimeouts++ },
+				OnTimeout: func() { fallbackTimeouts.Add(1) },
 			}
 		} else {
 			responder = ollama
@@ -341,14 +353,14 @@ func RunRealbench(ctx context.Context, cfg RealbenchConfig) *RealbenchReport {
 	chain := NewLocalChain(LocalChainConfig{
 		VAD: vadCfg, Recognizer: stt, Synthesizer: tts, Responder: responder,
 	})
-	registry, err := NewProviderRegistry(ProviderRegistration{ProviderID: "local-duplex", Provider: chain, ModelID: "local-chain-v1"})
+	registry, err := NewProviderRegistry(chain.Route().Registration(chain))
 	if err != nil {
 		report.Limitations = append(report.Limitations, "realbench registry error: "+err.Error())
 		return report
 	}
 	coord, err := NewCoordinator(CoordinatorConfig{
 		NewTrace: newRealTrace, Registry: registry,
-		Routes: []Route{{ID: "local", ProviderID: "local-duplex", ModelID: "local-chain-v1", Kind: RouteLocal, Label: "Local chain", Default: true}},
+		Routes: []Route{chain.Route()},
 	})
 	if err != nil {
 		report.Limitations = append(report.Limitations, "realbench coordinator error: "+err.Error())
@@ -381,7 +393,7 @@ func RunRealbench(ctx context.Context, cfg RealbenchConfig) *RealbenchReport {
 		}
 		if i == 0 {
 			report.Aggregate.ColdTurnResponseMs = firstResponseLatency(sc.Trace)
-			report.Aggregate.ColdTurnWithinBudget = report.Aggregate.ColdTurnResponseMs > 0 && report.Aggregate.ColdTurnResponseMs <= RealbenchResponseBudgetMs
+			report.Aggregate.ColdTurnWithinBudget = report.Aggregate.ColdTurnResponseMs > 0 && report.Aggregate.ColdTurnResponseMs <= budgets.MaxResponseMs
 			continue
 		}
 		for _, t := range sc.Trace.Turns {
@@ -397,7 +409,7 @@ func RunRealbench(ctx context.Context, cfg RealbenchConfig) *RealbenchReport {
 		if v > report.Aggregate.MaxResponseMs {
 			report.Aggregate.MaxResponseMs = v
 		}
-		if v <= RealbenchResponseBudgetMs {
+		if v <= budgets.MaxResponseMs {
 			report.Aggregate.WarmTurnsWithinBudget++
 		} else {
 			report.Aggregate.WarmTurnsOverBudget++
@@ -419,24 +431,18 @@ func RunRealbench(ctx context.Context, cfg RealbenchConfig) *RealbenchReport {
 		}
 	}
 	report.Aggregate.Interruptions = interruptions
-	report.Aggregate.AllWarmWithinBudget = report.Aggregate.WarmTurns > 0 && report.Aggregate.WarmTurnsOverBudget == 0 && report.Aggregate.MaxBargeInMs <= RealbenchBargeInBudgetMs
-	report.ResponderFallbacks = fallbackTimeouts
+	report.Aggregate.AllWarmWithinBudget = report.Aggregate.WarmTurns > 0 && report.Aggregate.WarmTurnsOverBudget == 0 && report.Aggregate.MaxBargeInMs <= budgets.MaxBargeInMs
+	report.ResponderFallbacks = int(fallbackTimeouts.Load())
 	report.EndedAt = time.Now().UTC()
 	report.Limitations = append(report.Limitations,
-		"Hosted realtime vendors remain loopback-only; no live credential or paid spend was used. Live vendor latency/cost remains unknown.",
-		"Caller audio is synthetic speech synthesized by the same local Kokoro engine; no physical microphone or speaker is in the loop.",
-		"Engine model-load cold start is a service readiness boundary (Kokoro process ready ~16s; Sherpa ready ~1-2s); per-turn latency is measured after readiness, and the cold turn after caller-audio synthesis does not re-pay model load.",
-		"STT transcript accuracy is measured only as lexical presence against the synthetic caller script; it is not a WER quality evaluation (that is AU5/AU6).",
-		"Only one streaming STT session runs at a time on the sherpa-onnx attach; concurrent conversation capacity is covered by the simulated-caller suite, not this single-session benchmark.",
-		"The primary responder is deterministic non-echo LocalDialogResponder conversation logic; the local LLM OllamaResponder adapter is selectable with --responder ollama and is recorded separately in duplex-realbench-ollama-shared-host.json.",
+		"The benchmark exercises configured speech endpoints and measures one session at a time.",
+		"Kokoro supplies synthetic caller audio. Hardware capture, live vendor latency and provider costs are unmeasured.",
+		"Caller synthesis precedes the first response, so first-turn latency excludes model loading for caller synthesis.",
+		"Transcript checks look for words from the script. Use the dictation suite for word error rate.",
 	)
-	if responderMode == "ollama" {
-		report.Limitations = append(report.Limitations,
-			"Shared-host Ollama contention: the shared Ollama service adds ~300-600ms queue/load time per request, so some OllamaResponder warm or cold turns exceed the 1200ms budget; this report records those failures honestly rather than hiding them.")
-	}
 	if responderMode == "ollama-bounded" {
 		report.Limitations = append(report.Limitations,
-			"Bounded LLM mode: OllamaResponder gets a hard response deadline; turns that miss it fall back to LocalDialogResponder and are counted in responder_fallbacks rather than hidden. The bounded mode is a latency guarantee, not evidence that the LLM itself met budget.")
+			"Response times include any local dialog fallback. See responder_fallbacks for the count.")
 	}
 	return report
 }
@@ -603,7 +609,7 @@ func realColdTurn(ctx context.Context, coord *Coordinator, cfg RealbenchConfig, 
 		rbCheck(transcript != "" && lexicalOverlap(transcript, utterance) >= 1, "caller-transcript-real", "transcript="+transcript, float64(len(transcript)), "chars"),
 		rbCheck(resp != "", "assistant-response-real", "response="+resp, 0, ""),
 		rbCheck(completed, "cold-turn-complete", fmt.Sprintf("completed=%v", completed), 0, ""),
-		rbCheck(latency > 0 && latency <= RealbenchResponseBudgetMs, "cold-turn-inside-budget", fmt.Sprintf("last_voice_to_audio_start=%.1fms", latency), latency, "ms"),
+		rbCheck(latency > 0 && latency <= budgets.MaxResponseMs, "cold-turn-inside-budget", fmt.Sprintf("last_voice_to_audio_start=%.1fms", latency), latency, "ms"),
 		rbCheck(openMs < 500, "cold-session-open-bounded", fmt.Sprintf("open=%.1fms", openMs), openMs, "ms"),
 	}
 	_ = h.Close("realbench-done")
@@ -647,7 +653,7 @@ func realWarmMultiTurn(ctx context.Context, coord *Coordinator, cfg RealbenchCon
 			rbCheck(completed, fmt.Sprintf("turn-%d-complete", i+1), "", 0, ""),
 			rbCheck(transcript != "" && lexicalOverlap(transcript, utt) >= 1, fmt.Sprintf("turn-%d-transcript-real", i+1), "transcript="+transcript, float64(len(transcript)), "chars"),
 			rbCheck(resp != "", fmt.Sprintf("turn-%d-response-nonempty", i+1), "response="+resp, 0, ""),
-			rbCheck(latency > 0 && latency <= RealbenchResponseBudgetMs, fmt.Sprintf("turn-%d-response-inside-budget", i+1), fmt.Sprintf("%.1fms", latency), latency, "ms"),
+			rbCheck(latency > 0 && latency <= budgets.MaxResponseMs, fmt.Sprintf("turn-%d-response-inside-budget", i+1), fmt.Sprintf("%.1fms", latency), latency, "ms"),
 		)
 	}
 	trace := realTraceOf(h)
@@ -736,7 +742,7 @@ func realBargeIn(ctx context.Context, coord *Coordinator, cfg RealbenchConfig, c
 	checks = append(checks,
 		rbCheck(startedPlaying, "assistant-started-real-playback", "", 0, ""),
 		rbCheck(barged && sawInterrupted, "barge-in-cuts-real-playback", fmt.Sprintf("cancel=%v interrupted=%v", barged, sawInterrupted), 0, ""),
-		rbCheck(bargeLatency > 0 && bargeLatency <= RealbenchBargeInBudgetMs, "barge-in-inside-budget", fmt.Sprintf("%.1fms", bargeLatency), bargeLatency, "ms"),
+		rbCheck(bargeLatency > 0 && bargeLatency <= budgets.MaxBargeInMs, "barge-in-inside-budget", fmt.Sprintf("%.1fms", bargeLatency), bargeLatency, "ms"),
 		rbCheck(after == 0, "zero-frames-after-barge-cancel", fmt.Sprintf("frames_after=%d", after), float64(after), "count"),
 		rbCheck(secondComplete, "follow-up-real-response-completes", "", 0, ""),
 	)
@@ -778,7 +784,7 @@ func realNoiseTurn(ctx context.Context, coord *Coordinator, cfg RealbenchConfig,
 		rbCheck(noFalseStart, "noise-only-does-not-start-turn", fmt.Sprintf("speech_rms=%.1f noise=%.1f", speechRMS, noiseDB), 0, ""),
 		rbCheck(transcript != "" && lexicalOverlap(transcript, utterance) >= 2, "speech-over-noise-transcribed", "transcript="+transcript, float64(len(transcript)), "chars"),
 		rbCheck(completed, "noise-turn-complete", "", 0, ""),
-		rbCheck(latency > 0 && latency <= RealbenchResponseBudgetMs, "noise-response-inside-budget", fmt.Sprintf("%.1fms", latency), latency, "ms"),
+		rbCheck(latency > 0 && latency <= budgets.MaxResponseMs, "noise-response-inside-budget", fmt.Sprintf("%.1fms", latency), latency, "ms"),
 		rbCheck(trace.Record.Interruptions == 0, "noise-does-not-barge-in", fmt.Sprintf("interruptions=%d", trace.Record.Interruptions), float64(trace.Record.Interruptions), "count"),
 	}
 	_ = h.Close("realbench-done")
@@ -810,7 +816,7 @@ func realLongTurn(ctx context.Context, coord *Coordinator, cfg RealbenchConfig, 
 	checks := []RealbenchCheck{
 		rbCheck(len(strings.Fields(transcript)) >= 5 && lexicalOverlap(transcript, utterance) >= 4, "long-turn-not-cut-off", fmt.Sprintf("words=%d transcript=%s", len(strings.Fields(transcript)), transcript), float64(len(strings.Fields(transcript))), "words"),
 		rbCheck(completed && len(trace.Turns) == 1, "long-turn-single-response", fmt.Sprintf("complete=%v turns=%d", completed, len(trace.Turns)), float64(len(trace.Turns)), "count"),
-		rbCheck(latency > 0 && latency <= RealbenchResponseBudgetMs, "long-turn-response-inside-budget", fmt.Sprintf("%.1fms", latency), latency, "ms"),
+		rbCheck(latency > 0 && latency <= budgets.MaxResponseMs, "long-turn-response-inside-budget", fmt.Sprintf("%.1fms", latency), latency, "ms"),
 		rbCheck(trace.Record.Interruptions == 0, "no-spurious-interruption", "", 0, ""),
 	}
 	_ = h.Close("realbench-done")

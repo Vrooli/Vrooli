@@ -4,6 +4,7 @@
 The skill in `skills/audio-tools-improve/SKILL.md` points here.  This module is
 deliberately small and data-driven:
 
+* `run` and `status` schedule and inspect resumable paired local experiments.
 * `critique` applies the dictation rubric to one reference/hypothesis pair.
 * `calibrate` checks the critic against planted defects and clean controls.
 * `materialize` turns raw producer captures into candidate producer records.
@@ -24,6 +25,7 @@ import json
 import math
 import re
 import sqlite3
+import subprocess
 import sys
 import unicodedata
 from pathlib import Path
@@ -262,7 +264,13 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
     lexicon = set(fixture.get("lexicon", []))
     rows = []
     seeded = found = clean = clean_pass = 0
+    if fixture.get("critic", CRITIC_ID) != CRITIC_ID:
+        raise ValueError("control fixtures belong to a different critic")
+    seen = set()
     for case in fixture["cases"]:
+        if case["id"] in seen or case["kind"] not in ("planted", "clean"):
+            raise ValueError("duplicate or unknown critic control")
+        seen.add(case["id"])
         result = critique(case["reference"], case["hypothesis"], lexicon=lexicon)
         codes = [d["code"] for d in result["defects"]]
         if case["kind"] == "planted":
@@ -303,89 +311,101 @@ def cmd_calibrate(args: argparse.Namespace) -> int:
         "cases": rows,
     }
     write_json(args.out, out)
-    print(json.dumps(out, indent=2, sort_keys=True))
+    if not getattr(args, "quiet", False):
+        print(json.dumps(out, indent=2, sort_keys=True))
     return 0 if passed else 1
 
 
-def apply_transform(text: str, transforms: list[str], dictionary: dict[str, str]) -> str:
-    value = text or ""
-    for transform in transforms:
-        if transform == "cleanup":
-            value = re.sub(r"\bversion [0-9]+\. +[0-9]+\. ?[0-9]+\b",
-                           lambda m: m.group().replace(". ", "."), unwrap_prose(value), flags=re.I | re.ASCII)
-        elif transform == "dictionary":
-            def word_part(ch: str) -> bool:
-                return ch == "_" or ch.isalnum() or unicodedata.category(ch).startswith("M")
+def evidence(*args, request=None, binary=None):
+    """Build once per experiment, or use the source CLI for a single operation."""
+    cmd = [binary] if binary else ["go", "run", "./cmd/evidence"]
+    result = subprocess.run([*cmd, *args], input=json.dumps(request) if request else None,
+                            cwd=Path(__file__).resolve().parents[1] / "api", text=True,
+                            stdout=subprocess.PIPE, check=True)
+    return json.loads(result.stdout)
 
-            for source, target in dictionary.items():
-                def replace(match):
-                    start, end = match.span()
-                    if (start and word_part(value[start - 1])) or (end < len(value) and word_part(value[end])):
-                        return match.group()
-                    return target
-                value = re.sub(re.escape(source), replace, value, flags=re.IGNORECASE)
-        elif transform == "first_line_only":
-            value = value.strip().splitlines()[0] if value.strip() else ""
-        elif transform == "identity":
-            pass
-        else:
-            raise SystemExit(f"unknown transform: {transform}")
-    return value.strip()
+
+def transform(texts, candidate, model, dictionary_path=None, binary=None):
+    transforms = candidate.get("transforms", [])
+    if bool(dictionary_path) != ("dictionary" in transforms):
+        raise ValueError("dictionary input must match the declared transforms")
+    if transforms in ([], ["identity"]):
+        return {"texts": texts}
+    contract = {"route_id": candidate["route_id"], "version": candidate["id"], "job": "dictate",
+                "transforms": transforms, "base_model": model}
+    if dictionary_path:
+        entries = read_json(dictionary_path)
+        contract["source_dictionary_sha256"] = sha256_file(dictionary_path)
+        contract["dictionary"] = [{"from": k, "to": entries[k]} for k in sorted(entries, key=lambda k: -len(k))]
+    return evidence("apply-dictation", request={"contract": contract, "texts": texts}, binary=binary)
+
+
+def identifier(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._@-]{0,159}", value):
+        raise ValueError("invalid case or version identifier")
+    return value
+
+
+def produce(cases, paths, candidate, dictionary=None, binary=None, observed_at=None):
+    """Join independent case labels only after transforming completed local captures."""
+    raws = [read_json(p) for p in paths]
+    if not raws or len(raws) != len(cases):
+        raise ValueError("one capture per frozen case is required")
+    model = candidate.get("model") or raws[0]["model_id"]
+    for raw in raws:
+        if (not model or raw.get("model_id") != model or raw.get("provider_tier") != "PROVIDER_TIER_LOCAL"
+                or raw.get("error") or raw.get("completed") is False or not isinstance(raw.get("text", ""), str)
+                or not raw.get("provider_id") or not 0 < raw.get("latency_ms", 0) < math.inf):
+            raise ValueError("expected a successful timed local capture using the specified model")
+        if raw.get("policy_details", {}).get("evidence_post_processor_applied") == "true":
+            raise ValueError("capture already postprocessed")
+    transformed = transform([r.get("text", "") for r in raws], candidate, model, dictionary, binary)
+    for case, path, raw, draft in zip(cases, paths, raws, transformed["texts"], strict=True):
+        key = identifier(case["case_key"])
+        digest = sha256_file(path)
+        if case.get("raw_stt_sha256", digest) != digest or raw.get("audio_sha256", case["audio_sha256"]) != case["audio_sha256"]:
+            raise ValueError(f"capture digest mismatch for {key}")
+        policy = raw.get("policy_details", {})
+        if raw.get("filtered"):
+            draft = raw.get("text", "")
+        sequence = str(policy.get("managed_whisper_sequence", ""))
+        phase = "unknown"
+        if policy.get("managed_whisper_generation") and sequence.isdecimal() and int(sequence) > 0:
+            phase = "cold" if int(sequence) == 1 else "warm"
+        metadata = {
+            "candidate_version": identifier(candidate["id"]), "transforms": candidate.get("transforms", []),
+            "raw_capture": str(Path(path).resolve()), "raw_capture_sha256": digest, "raw_text": raw.get("text", ""),
+            "reference_text": case["reference"], "hypothesis_text": draft,
+            "phase": phase, "unidentified_speakers": raw.get("unidentified_speakers"),
+            "runtime": {k: v for k, v in policy.items() if k.startswith("managed_whisper_")},
+        }
+        if "serving_contract_sha256" in transformed:
+            metadata["serving_contract_sha256"] = transformed["serving_contract_sha256"]
+        yield {
+            "producer": "stt.transcribe", "record_id": f"{candidate['id']}-{key}-{digest}",
+            "job": "dictate", "completed": True, "no_target": case.get("no_target", False),
+            "case_key": key, "route_id": candidate["route_id"],
+            "platform": policy.get("evidence_platform") or "unobserved",
+            "condition": policy.get("evidence_condition") or "unobserved",
+            "latency_ms": raw["latency_ms"], "audio_path": str(Path(case["audio_path"]).resolve()),
+            "audio_sha256": case["audio_sha256"], "reference_text": case["reference"],
+            "hypothesis_text": draft, "metadata": metadata, "observed_at": raw.get("observed_at") or observed_at,
+        }
 
 
 def cmd_materialize(args: argparse.Namespace) -> int:
-    cases = read_json(args.cases)
+    cases = read_json(args.cases)["cases"]
     candidate = read_json(args.candidate)
-    dictionary = read_json(args.dictionary) if args.dictionary else {}
-    out_dir = Path(args.out_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
+    paths = [Path(args.raw_dir) / f"{identifier(c['case_key'])}.stt.json" for c in cases]
     emitted = []
-    for case in cases["cases"]:
-        key = case["case_key"]
-        raw_path = Path(args.raw_dir) / f"{key}.stt.json"
-        raw = read_json(raw_path)
-        raw_text = raw.get("text") or ""
-        hypothesis = apply_transform(raw_text, candidate["transforms"], dictionary)
-        record_id = f"{candidate['id']}-{key}"
-        record = {
-            "producer": "stt.transcribe",
-            "record_id": record_id,
-            "job": "dictate",
-            "case_key": key,
-            "route_id": candidate["route_id"],
-            "platform": candidate.get("platform", "linux/amd64"),
-            "condition": candidate.get("condition", "gpu"),
-            "latency_ms": raw.get("latency_ms", 0),
-            "audio_path": case["audio_path"],
-            "reference_text": case["reference"],
-            "hypothesis_text": hypothesis,
-            "metadata": {
-                "candidate_version": candidate["id"],
-                "transforms": candidate["transforms"],
-                "raw_capture": str(raw_path),
-                "raw_capture_sha256": sha256_file(raw_path),
-                "raw_text": raw_text,
-                "reference_text": case["reference"],
-                "hypothesis_text": hypothesis,
-            },
-            "observed_at": args.observed_at,
-        }
-        path = out_dir / f"{candidate['id']}-{key}.json"
+    for record in produce(cases, paths, candidate, args.dictionary, observed_at=args.observed_at):
+        key = record["case_key"]
+        path = Path(args.out_dir) / f"{candidate['id']}-{key}.json"
         write_json(path, record)
-        emitted.append({
-            "case_key": key,
-            "record": str(path),
-            "record_sha256": sha256_file(path),
-            "raw_text": raw_text,
-            "hypothesis_text": hypothesis,
-        })
-    summary = {
-        "schema": SCHEMA,
-        "candidate": candidate,
-        "cases_sha256": sha256_file(args.cases),
-        "dictionary_sha256": sha256_file(args.dictionary) if args.dictionary else None,
-        "records": emitted,
-    }
+        emitted.append({"case_key": key, "record": str(path), "record_sha256": sha256_file(path),
+                        "raw_text": record["metadata"]["raw_text"], "hypothesis_text": record["hypothesis_text"]})
+    summary = {"schema": SCHEMA, "candidate": candidate, "cases_sha256": sha256_file(args.cases),
+               "dictionary_sha256": sha256_file(args.dictionary) if args.dictionary else None, "records": emitted}
     write_json(Path(args.out_dir) / "materialized.json", summary)
     print(json.dumps(summary, indent=2, sort_keys=True))
     return 0
@@ -417,18 +437,19 @@ def load_store_candidate(db_path: str, job: str, route_id: str, platform: str, c
            FROM evidence_takes t JOIN evidence_cases c ON c.id=t.case_id
            WHERE t.job=? AND t.route_id=? AND t.platform=? AND t.condition=?
            ORDER BY c.case_key""", (job, route_id, platform, condition))]
-    readings: dict[str, list[dict]] = {}
-    for take in takes:
-        rows = [dict(r) for r in con.execute(
-            "SELECT sensor_id, metric, value, passed, kind, detail_json FROM evidence_readings WHERE take_id=?",
-            (take["id"],))]
-        readings[take["id"]] = rows
+    readings = {take["id"]: [] for take in takes}
+    for row in con.execute(
+        """SELECT r.take_id, r.sensor_id, r.metric, r.value, r.passed, r.kind, r.detail_json
+           FROM evidence_readings r JOIN evidence_takes t ON t.id=r.take_id
+           WHERE t.job=? AND t.route_id=? AND t.platform=? AND t.condition=?""",
+        (job, route_id, platform, condition)):
+        readings[row["take_id"]].append(dict(row))
     con.close()
     return takes, readings
 
 
-def cmd_climb(args: argparse.Namespace) -> int:
-    lock = verify_lock(args.lock)
+def cmd_climb(args: argparse.Namespace, *, verified=None) -> int:
+    lock = verified if verified is not None else verify_lock(args.lock)
     pinned = {Path(entry["path"]).resolve() for entry in lock["files"]}
     if not {Path(args.tier).resolve(), Path(args.frozen_cases).resolve()} <= pinned:
         raise SystemExit("lock must pin both the evaluated tier and frozen cases")
@@ -436,7 +457,7 @@ def cmd_climb(args: argparse.Namespace) -> int:
         raise SystemExit("lock must pin the database snapshot")
     tier = read_json(args.tier)
     cases_doc = read_json(args.frozen_cases)
-    case_by_key = {c["case_key"]: c for c in cases_doc["cases"]}
+    case_by_key = {identifier(c["case_key"]): c for c in cases_doc["cases"]}
     lexicon = set(cases_doc.get("lexicon", [])) | set(tier.get("lexicon", []))
     ref_ids = [item["id"] for item in tier["items"]]
     if not ref_ids:
@@ -570,13 +591,31 @@ def cmd_climb(args: argparse.Namespace) -> int:
         "critical_defects": critical_total,
         "result_sha256": sha256_file(out_dir / "result.json"),
     })
-    print(json.dumps(result, indent=2, sort_keys=True))
+    if not getattr(args, "quiet", False):
+        print(json.dumps(result, indent=2, sort_keys=True))
     return 0 if kept else 2
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
+
+    c = sub.add_parser("import-corpus")
+    c.add_argument("--source", required=True, type=Path)
+    c.add_argument("--out-dir", required=True)
+    c.set_defaults(func=cmd_experiment)
+
+    for name in ("run", "status"):
+        c = sub.add_parser(name)
+        c.add_argument("--out-dir", required=True)
+        if name == "run":
+            c.add_argument("--plan", required=True)
+            c.add_argument("--max-captures", type=int, help="stop at a durable capture boundary")
+            c.add_argument("--budget-seconds", type=float, help="stop launching inferences when exhausted")
+            c.add_argument("--retry-failed", action="store_true", help="retry an incomplete attempt after resolving its cause")
+            c.add_argument("--reuse-captures-from", type=Path, help="seed a new diagnostic with matching successful checkpoints")
+            c.add_argument("--evidence-bin", type=Path, help="use a pinned evidence command instead of compiling it")
+        c.set_defaults(func=cmd_experiment)
 
     c = sub.add_parser("critique")
     c.add_argument("--reference", required=True)
@@ -609,7 +648,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--db", required=True)
     c.add_argument("--job", default="dictate")
     c.add_argument("--platform", default="linux/amd64")
-    c.add_argument("--condition", default="gpu")
+    c.add_argument("--condition", required=True)
     c.add_argument("--version", required=True)
     c.add_argument("--route", required=True)
     c.add_argument("--tier", required=True)
@@ -620,6 +659,16 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--min-comparisons", type=int, default=DEFAULT_MIN_COMPARISONS)
     c.set_defaults(func=cmd_climb)
     return p
+
+
+def cmd_experiment(args):
+    import dictation_trials
+    try:
+        result = dictation_trials.execute(args)
+    except (ValueError, OSError, KeyError, subprocess.CalledProcessError) as error:
+        raise SystemExit(str(error)) from error
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result["state"] == "complete" else 2
 
 
 def main(argv: list[str] | None = None) -> int:

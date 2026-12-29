@@ -395,16 +395,16 @@ func TestWhisperChecker_HealthyAndTranscribes(t *testing.T) {
 	}
 }
 
-func TestWhisperCheckerBoundsNativeModelContextWithoutSkippingInference(t *testing.T) {
+func TestWhisperCheckerPreservesWorkerContextWithoutSkippingInference(t *testing.T) {
 	for _, tc := range []struct {
 		name, server, context, responseFormat, temperatureIncrement string
 		code                                                        int
 		want                                                        Status
 	}{
-		{"native succeeds", "whisper.cpp", "16", "json", "0", http.StatusOK, StatusAvailable},
+		{"native succeeds", "whisper.cpp", "", "json", "0", http.StatusOK, StatusAvailable},
 		{"legacy", "", "", "", "", http.StatusOK, StatusAvailable},
-		{"native rejects context hint", "whisper.cpp", "16", "json", "0", http.StatusUnprocessableEntity, StatusUnavailable},
-		{"native inference unavailable", "whisper.cpp", "16", "json", "0", http.StatusServiceUnavailable, StatusUnavailable},
+		{"native rejects request", "whisper.cpp", "", "json", "0", http.StatusUnprocessableEntity, StatusUnavailable},
+		{"native inference unavailable", "whisper.cpp", "", "json", "0", http.StatusServiceUnavailable, StatusUnavailable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			probe := make(chan struct{}, 1)

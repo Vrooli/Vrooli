@@ -66,6 +66,9 @@ func NewCoordinator(cfg CoordinatorConfig) (*Coordinator, error) {
 		if _, dup := byID[route.ID]; dup {
 			return nil, fmt.Errorf("audio-tools/duplex: duplicate route id %q", route.ID)
 		}
+		if route.Kind != RouteLocal && route.Kind != RouteHosted || route.Default && route.Kind != RouteLocal {
+			return nil, fmt.Errorf("audio-tools/duplex: invalid route kind or nonlocal default %q", route.ID)
+		}
 		if route.Default {
 			defaults++
 		}
@@ -84,7 +87,7 @@ func NewCoordinator(cfg CoordinatorConfig) (*Coordinator, error) {
 func (c *Coordinator) Routes() []Route {
 	out := make([]Route, 0, len(c.routes))
 	for _, route := range c.routes {
-		route.Configured = route.Kind == RouteLocal
+		route.Configured = false
 		if reg, ok := c.registry.Resolve(route.ProviderID); ok && reg.Provider != nil {
 			route.Configured = true
 			if route.ModelID == "" {
@@ -95,7 +98,7 @@ func (c *Coordinator) Routes() []Route {
 			route.RequiresConsent = true
 			route.RequiresWallet = true
 			route.RequiresCapacity = true
-			if c.admission == nil {
+			if c.admission == nil || route.MinBudgetMicros == 0 || route.MaxBudgetMicros < route.MinBudgetMicros {
 				route.Configured = false
 			}
 		}
@@ -178,6 +181,12 @@ func (c *Coordinator) Open(ctx context.Context, request Request) (*Handle, error
 	if route.Kind == RouteHosted {
 		if c.admission == nil {
 			return nil, ErrNilAdmission
+		}
+		if providerReq.BudgetMicros < route.MinBudgetMicros {
+			return nil, ErrSessionBudgetRequired
+		}
+		if route.MaxBudgetMicros != 0 && providerReq.BudgetMicros > route.MaxBudgetMicros {
+			return nil, ErrSessionBudgetTooLarge
 		}
 		if err := c.admission.Authorize(ctx, providerReq); err != nil {
 			return nil, err
@@ -388,6 +397,22 @@ func (h *Handle) Emit(event Event) {
 	h.session.EmitEvent(evt)
 }
 
+// CanResume checks the original owner before replaying a transcript or
+// attaching a microphone. Recheck hosted permission without reserving again.
+func (h *Handle) CanResume(ctx context.Context) bool {
+	owner := h.consentPrincipal
+	if !h.hasConsentPrincipal || !owner.Verified {
+		return h.route.Kind == RouteLocal && !h.hasConsentPrincipal
+	}
+	caller, ok := identity.PrincipalFromContext(ctx)
+	if !ok || !caller.Verified || caller.Subject == "" || owner.Subject != caller.Subject ||
+		owner.Kind != caller.Kind || owner.Source != caller.Source ||
+		owner.Realm != caller.Realm || owner.Issuer != caller.Issuer {
+		return false
+	}
+	return h.route.Kind == RouteLocal || h.coordinator.admission.Authorize(ctx, h.request) == nil
+}
+
 // RequestBargeIn implements BargeInSink.
 func (h *Handle) RequestBargeIn(reason session.BargeInReason) {
 	h.session.BargeIn(reason)
@@ -434,6 +459,14 @@ func (h *Handle) SendText(ctx context.Context, text string) error {
 }
 
 func (h *Handle) BargeIn(reason session.BargeInReason) {
+	// An explicit interruption can arrive before the first playable
+	// frame, while the session still has no inflight playback marker.
+	h.mu.Lock()
+	pending, ok := h.conn.(interface{ stopPending() })
+	h.mu.Unlock()
+	if ok {
+		pending.stopPending()
+	}
 	h.session.BargeIn(reason)
 }
 

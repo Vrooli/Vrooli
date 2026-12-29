@@ -71,8 +71,35 @@ func fakeExtractResource(t *testing.T, cleaned []byte, matched bool, proof sttpi
 	return &sttpipeline.SpeakerClient{BaseURL: srv.URL, Doer: http.DefaultClient}, got
 }
 
+func TestShortUploadSkipsSeparationButStillVerifiesOriginal(t *testing.T) {
+	cfg := sttpipeline.SpeakerConfig{Enabled: true, Mode: "filter", ExtractionEnabled: true, ProfileIDs: []string{"reader"}, Threshold: .4}
+	const rate = audioformat.CanonicalSampleRate
+	pcm := make([]byte, (rate-1)*audioformat.CanonicalBytesPerSample)
+	for _, fallback := range []bool{false, true} {
+		cfg.FallbackWithoutVerification = fallback
+		proof := sttpipeline.SpeakerVerifyResult{NClips: 1, ProfileID: "reader", Sufficient: false, VoicedSeconds: .996}
+		client, uploads := fakeExtractResource(t, pcm, true, proof, 1)
+		selected, verdict := sttspeaker.EvaluateBatch(t.Context(), cfg, client, pcm)
+		require.Zero(t, len(uploads.input), "an impossible separation must not run")
+		require.Equal(t, 1, uploads.verifyCalls)
+		require.Equal(t, audioformat.WAVFromCanonicalPCM(pcm), uploads.candidate)
+		require.Equal(t, pcm, selected)
+		require.Equal(t, fallback, verdict.Allowed)
+		require.Equal(t, fallback, verdict.FallbackUsed)
+		require.False(t, verdict.Matched)
+	}
+
+	exact := make([]byte, rate*audioformat.CanonicalBytesPerSample)
+	proof := sttpipeline.SpeakerVerifyResult{NClips: 1, ProfileID: "reader", Sufficient: true, Matched: true, Score: .86}
+	client, uploads := fakeExtractResource(t, exact, true, proof, 1)
+	_, verdict := sttspeaker.EvaluateBatch(t.Context(), cfg, client, exact)
+	require.NotEmpty(t, uploads.input)
+	require.Equal(t, 1, uploads.verifyCalls)
+	require.Equal(t, "applied", verdict.Policy())
+}
+
 func TestSpeakerExtractionDefaultWindowMeetsResourceMinimum(t *testing.T) {
-	proof := sttpipeline.SpeakerVerifyResult{ProfileID: "p1", Sufficient: true, Matched: true, Score: .88}
+	proof := sttpipeline.SpeakerVerifyResult{NClips: 1, ProfileID: "p1", Sufficient: true, Matched: true, Score: .88}
 	cleaned := make([]byte, ingress.DefaultExtractionWindowBytes)
 	client, uploads := fakeExtractResource(t, cleaned, true, proof, 1.0)
 	ext := sttspeaker.NewExtraction(t.Context(), sttpipeline.SpeakerConfig{
@@ -95,7 +122,11 @@ func TestSpeakerExtractionDefaultWindowMeetsResourceMinimum(t *testing.T) {
 // omitted unless extraction is explicitly enabled with a bound profile.
 func TestCurrentSpeakerExtraction_NilUnlessEnabled(t *testing.T) {
 	extractor := func(client *sttpipeline.SpeakerClient) ingress.TargetExtractor {
-		_, ext := currentSpeakerStages(t.Context(), Deps{SpeakerResource: client})
+		load := currentSpeakerStages(Deps{SpeakerResource: client}, false)
+		if load == nil {
+			return nil
+		}
+		_, ext := load(t.Context())
 		return ext
 	}
 	resetSpeakerCfg()
@@ -132,7 +163,7 @@ func TestCurrentSpeakerExtraction_NilUnlessEnabled(t *testing.T) {
 // PCM window for the resource and returns the cleaned canonical PCM on a match.
 func TestSpeakerExtraction_ReturnsCleanedOnMatch(t *testing.T) {
 	cleaned := []byte{9, 9, 9, 9}
-	client, uploads := fakeExtractResource(t, cleaned, true, sttpipeline.SpeakerVerifyResult{ProfileID: "p1", Sufficient: true, Matched: true, Score: 0.88})
+	client, uploads := fakeExtractResource(t, cleaned, true, sttpipeline.SpeakerVerifyResult{NClips: 1, ProfileID: "p1", Sufficient: true, Matched: true, Score: 0.88})
 	ext := sttspeaker.NewExtraction(t.Context(), sttpipeline.SpeakerConfig{Enabled: true, ExtractionEnabled: true, ProfileIDs: []string{"p1"}, Threshold: 0.35, Mode: "filter"}, client)
 	out, err := ext.Extract(context.Background(), []byte{1, 2, 3, 4})
 	require.NoError(t, err)
@@ -173,11 +204,11 @@ func TestSpeakerExtraction_RequiresSufficientIdentityProof(t *testing.T) {
 		name  string
 		proof sttpipeline.SpeakerVerifyResult
 	}{
-		{name: "candidate rejected", proof: sttpipeline.SpeakerVerifyResult{ProfileID: "p1", Sufficient: true, Score: .42}},
-		{name: "insufficient speech", proof: sttpipeline.SpeakerVerifyResult{ProfileID: "p1", Matched: true, Score: .9}},
-		{name: "verdict below policy threshold", proof: sttpipeline.SpeakerVerifyResult{ProfileID: "p1", Sufficient: true, Matched: true, Score: .42}},
+		{name: "candidate rejected", proof: sttpipeline.SpeakerVerifyResult{NClips: 1, ProfileID: "p1", Sufficient: true, Score: .42}},
+		{name: "insufficient speech", proof: sttpipeline.SpeakerVerifyResult{NClips: 1, ProfileID: "p1", Matched: true, Score: .9}},
+		{name: "verdict below policy threshold", proof: sttpipeline.SpeakerVerifyResult{NClips: 1, ProfileID: "p1", Sufficient: true, Matched: true, Score: .42}},
 		{name: "missing profile", proof: sttpipeline.SpeakerVerifyResult{Sufficient: true, Matched: true, Score: .9}},
-		{name: "different profile", proof: sttpipeline.SpeakerVerifyResult{ProfileID: "p2", Sufficient: true, Matched: true, Score: .9}},
+		{name: "different profile", proof: sttpipeline.SpeakerVerifyResult{NClips: 1, ProfileID: "p2", Sufficient: true, Matched: true, Score: .9}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client, _ := fakeExtractResource(t, []byte{9, 9, 9, 9}, true, tc.proof)
@@ -206,7 +237,7 @@ func TestUnavailableExtractionDoesNotBufferOptionalStream(t *testing.T) {
 		speakerCfgMu.Lock()
 		speakerCfg = speakerCfgDoc{Enabled: true, Mode: "filter", ExtractionEnabled: true, ProfileIDs: []string{"reader"}, FallbackWithoutVerification: fallback}
 		speakerCfgMu.Unlock()
-		isolation, ext := currentSpeakerStages(t.Context(), deps)
+		isolation, ext := currentSpeakerStages(deps, false)(t.Context())
 		require.NotNil(t, isolation)
 		if fallback {
 			require.Nil(t, ext, "unavailable optional separation must not buffer 1.5 s of speech")
@@ -226,7 +257,7 @@ func TestMissingSeparationCannotBeClearedByVoiceMatch(t *testing.T) {
 		cfg.ExtractionEnabled = requested
 		cfg.FallbackWithoutVerification = true
 		setBatchSpeakerConfig(t, cfg)
-		iso, extractor := currentSpeakerStages(t.Context(), deps)
+		iso, extractor := currentSpeakerStages(deps, false)(t.Context())
 		require.Nil(t, extractor)
 		verdict := iso.Evaluate(t.Context(), make([]byte, 64000))
 		require.True(t, verdict.Matched && verdict.Allowed)

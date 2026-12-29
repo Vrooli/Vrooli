@@ -61,3 +61,28 @@ func TestLocalSTTEngineAdapterCanBeAddedByDeclaration(t *testing.T) {
 		t.Fatalf("new declaration resolved to %v, want its registered adapter", got["new-streaming-engine"])
 	}
 }
+
+func TestSpeakerRecoveryOnlyTargetsTheManagedVerifier(t *testing.T) {
+	t.Setenv("AUDIO_TTS_BACKEND", "sherpa-onnx")
+	t.Setenv("VROOLI_VARIANT", "live")
+	r := catalog.DefaultEngines()
+	for _, tc := range []struct {
+		name, resource, override string
+		enabled                  bool
+		want                     string
+	}{
+		{"managed", "http://speaker:11452", "", true, "speaker-verification"},
+		{"custom", "http://speaker:11452", "http://other:11452", true, ""},
+		{"disabled", "http://speaker:11452", "", false, ""},
+		{"unconfigured", "", "", true, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("SPEAKER_VERIFICATION_URL", tc.resource)
+			t.Setenv("AUDIO_SPEAKER_VERIFICATION_URL", tc.override)
+			env := Load()
+			if got := env.speakerRecoveryResource(r, tc.enabled); got != tc.want {
+				t.Fatalf("recovery target %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

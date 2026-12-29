@@ -14,17 +14,25 @@ export function recordingFingerprint(digest: Uint8Array) {
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function readRecording(slot: string): SavedRecording {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(slot) ?? "null");
+    const raw = sessionStorage.getItem(slot);
+    if (!raw) return {};
+    const saved: unknown = JSON.parse(raw);
+    if (!isRecord(saved)) return {};
+    const { requestKey, format, uploadId, retiredLegacyKey } = saved;
     return {
-      pending: typeof saved?.requestKey === "string" ? {
-        requestKey: saved.requestKey,
+      pending: typeof requestKey === "string" && requestKey.trim() ? {
+        requestKey,
         // Older staged uploads used WAV for every file.
-        format: isRecordingAudioFormat(saved.format) ? saved.format : AudioFormat.WAV,
-        uploadId: typeof saved.uploadId === "string" ? saved.uploadId : undefined,
+        format: isRecordingAudioFormat(format) ? format : AudioFormat.WAV,
+        uploadId: typeof uploadId === "string" ? uploadId : undefined,
       } : undefined,
-      retiredLegacyKey: typeof saved?.retiredLegacyKey === "string" ? saved.retiredLegacyKey : undefined,
+      retiredLegacyKey: typeof retiredLegacyKey === "string" ? retiredLegacyKey : undefined,
     };
   } catch {
     // The current mounted view can still retry with its in-memory key.

@@ -9,8 +9,8 @@ import type { MicReleaseReason, WakeWordCaptureHandoff } from "@vrooli/audio-cap
 import type { MicPermission } from "../diagnostics/useMicPermission";
 
 interface FakeProvider {
-  onSegmentRejected?: () => void;
-  onReview?: (s: string, policy?: "degraded") => void;
+  onSegmentRejected?: (index?: number, score?: number, threshold?: number, cause?: string) => void;
+  onReview?: (s: string, policy?: "degraded", cause?: string) => void;
   readonly options?: FakeProviderOptions;
   onResult: ((s: string) => void) | null;
   onError: ((s: { message: string; code?: string }) => void) | null;
@@ -36,6 +36,7 @@ interface FakeProvider {
 }
 
 interface FakeProviderOptions {
+  language?: string;
   vocabulary?: string;
   getUserMedia?: () => Promise<MediaStream>;
   captureFactory?: (
@@ -52,7 +53,9 @@ const originalRequestAnimationFrame = window.requestAnimationFrame;
 const originalCancelAnimationFrame = window.cancelAnimationFrame;
 let micPermission: MicPermission = "granted";
 const wakeListeners: {
+  onUnmatchedSpeech: () => void;
   onMicReleased: (reason: MicReleaseReason) => void;
+  onError: () => void;
   onWakeWordDetected: (stream: MediaStream, handoff?: WakeWordCaptureHandoff) => void;
   dispose: ReturnType<typeof vi.fn>;
 }[] = [];
@@ -91,6 +94,7 @@ vi.mock("../../audio-integration", () => ({
     exportDiagnostic() {
       return JSON.stringify({ schemaVersion: 1, state: "failed" });
     }
+    get language() { return this.options?.language ?? "en"; }
     constructor(options?: FakeProviderOptions) {
       this.options = options;
       constructed.push(this);
@@ -113,8 +117,8 @@ vi.mock("@vrooli/audio-capture-browser", async (importOriginal) => ({
     start = vi.fn().mockResolvedValue(undefined);
     dispose = vi.fn();
 
-    constructor({ onMicReleased, onWakeWordDetected }: Pick<typeof wakeListeners[number], "onMicReleased" | "onWakeWordDetected">) {
-      wakeListeners.push({ onMicReleased, onWakeWordDetected, dispose: this.dispose });
+    constructor(opts: Omit<typeof wakeListeners[number], "dispose">) {
+      wakeListeners.push({ ...opts, dispose: this.dispose });
     }
   },
 }));
@@ -164,12 +168,14 @@ describe("DictationRecorder", () => {
   it.each([31999, 32000])("keeps the original local hints for a quiet retry at %i samples", async samples => {
     const user = userEvent.setup();
     const onCaptured = vi.fn();
-    renderWithProviders(<DictationRecorder onCaptured={onCaptured} />);
+    const view = renderWithProviders(<DictationRecorder language="fr" onCaptured={onCaptured} />);
     await user.click(screen.getByText(strings.dictationStudio.dictionary));
     await user.type(screen.getByLabelText(strings.dictationStudio.dictionaryHelp), "Vrooli\nAna -> Anna");
     await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
     const provider = constructed.at(-1)!;
-    expect(provider.options?.vocabulary).toBe("Vrooli.");
+    expect(provider.options).toMatchObject({ language: "fr", vocabulary: "Vrooli." });
+    view.rerender(<DictationRecorder language="es" onCaptured={onCaptured} />);
+    expect(provider.dispose).not.toHaveBeenCalled();
     await user.click(await screen.findByRole("button", { name: new RegExp(strings.dictationStudio.recordStop, "i") }));
     extractedWav = { pcm: new Uint8Array(samples * 2).fill(1), sampleRateHz: 16000 };
     provider.lastTurn = {
@@ -178,9 +184,25 @@ describe("DictationRecorder", () => {
       initialPrompt: samples >= 32000 ? provider.options?.vocabulary : undefined,
     };
     provider.getDiagnostic = () => ({ capturedSamples: samples, noSpeechDetected: true });
-    await act(async () => { provider.onResult?.(""); });
-    expect(onCaptured).toHaveBeenCalledOnce();
+    act(() => { provider.onResult?.(""); });
+    await waitFor(() => expect(onCaptured).toHaveBeenCalledOnce());
+    expect(onCaptured.mock.calls[0]?.[0].language).toBe("fr");
     expect(onCaptured.mock.calls[0]?.[0].initialPrompt).toBe(samples < 32000 ? undefined : "Vrooli.");
+  });
+
+  it("replaces a preconnected language only when the next recording begins", async () => {
+    const user = userEvent.setup();
+    const view = renderWithProviders(<DictationRecorder onCaptured={() => {}} language="ja" />);
+    const warmed = constructed[0]!;
+    expect(warmed.preConnect).toHaveBeenCalledWith("ja");
+    view.rerender(<DictationRecorder onCaptured={() => {}} language="es" />);
+    expect(warmed.dispose).not.toHaveBeenCalled();
+    await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
+    expect(warmed.dispose).toHaveBeenCalledOnce();
+    const active = constructed[1]!;
+    expect(active.options?.language).toBe("es");
+    expect(active.preConnect).toHaveBeenCalledWith("es");
+    expect(active.start).toHaveBeenCalledOnce();
   });
 
   it("replaces a warmed socket on the next manual turn with normalized vocabulary", async () => {
@@ -298,6 +320,22 @@ describe("DictationRecorder", () => {
     act(() => { window.dispatchEvent(event); });
     expect(event.defaultPrevented).toBe(false);
     expect(provider.retainForDeparture).not.toHaveBeenCalled();
+  });
+
+  it("offers a retry after an unmatched phrase without starting dictation or resurrecting an old attempt", async () => {
+    const user = userEvent.setup();
+    const onCaptured = vi.fn();
+    renderWithProviders(<DictationRecorder onCaptured={onCaptured} onTranscript={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: strings.dictationStudio.wakeArm }));
+    await screen.findByText(strings.dictationStudio.wakeListening);
+    const attempt = wakeListeners[0]!;
+    act(() => attempt.onUnmatchedSpeech());
+    expect(screen.getByText(strings.dictationStudio.wakeRetry)).toBeInTheDocument();
+    expect(onCaptured).not.toHaveBeenCalled();
+    expect(constructed.every(provider => provider.start.mock.calls.length === 0)).toBe(true);
+    await user.click(screen.getByRole("button", { name: strings.dictationStudio.wakeDisarm }));
+    act(() => attempt.onUnmatchedSpeech());
+    expect(screen.queryByText(strings.dictationStudio.wakeRetry)).not.toBeInTheDocument();
   });
 
   it("keeps the existing background cancellation for a wake-started turn", async () => {
@@ -490,7 +528,7 @@ describe("DictationRecorder", () => {
 
     await user.click(screen.getByTestId(selectors.dictationStudio.recordCancel));
 
-    expect(constructed[0]!.dispose).toHaveBeenCalledTimes(1);
+    expect(constructed[0]!.dispose).toHaveBeenCalledExactlyOnceWith({ cancel: true });
     expect(screen.getByText(strings.dictationStudio.cancelled)).toBeInTheDocument();
     expect(screen.getByTestId(selectors.dictationStudio.recordStart)).not.toBeDisabled();
   });
@@ -538,6 +576,58 @@ describe("DictationRecorder", () => {
     if (policy) expect(onReview).toHaveBeenCalledExactlyOnceWith("Thank you.", { unverified: true });
     else expect(onReview).toHaveBeenCalledExactlyOnceWith("Thank you.");
     expect(screen.queryByText(strings.dictationStudio.captureWithoutText)).toBeNull();
+  });
+
+  it.each([
+    ["Do not approve.", "Approve.", { changedNegation: true }],
+    ["Send 16.", "Send 60.", { changedNumber: true }],
+  ] as const)("holds the conflicting final for %j without saving it as delivered", async (segment, final, flags) => {
+    const onCaptured = vi.fn();
+    const onTranscript = vi.fn();
+    const onReview = vi.fn();
+    renderWithProviders(<DictationRecorder onCaptured={onCaptured} onReview={onReview} onTranscript={onTranscript} />);
+    await userEvent.setup().click(screen.getByTestId(selectors.dictationStudio.recordStart));
+    await waitFor(() => expect(constructed[0]?.onReview).toBeTruthy());
+    const provider = constructed[0]!;
+    provider.lastTurn = {
+      blob: { arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) } as unknown as Blob,
+      mimeType: "audio/wav", durationMs: 1_000, capturedAt: 0,
+    };
+    act(() => {
+      provider.onSegmentFinal?.("Order update.", 0, "applied");
+      provider.onSegmentFinal?.(segment, 1, "applied");
+      provider.onResult?.("Order update. " + final);
+      provider.onResult?.("Second final.");
+    });
+    await waitFor(() => expect(onCaptured).toHaveBeenCalledOnce());
+    expect(onTranscript).not.toHaveBeenCalled();
+    expect(onReview).toHaveBeenCalledExactlyOnceWith("Order update. " + final, flags);
+    expect(onCaptured).toHaveBeenCalledWith(expect.objectContaining({ transcript: "" }));
+  });
+
+  it("combines a revision with speaker review and ignores partial guesses on the next turn", async () => {
+    const onTranscript = vi.fn();
+    const onReview = vi.fn();
+    const user = userEvent.setup();
+    renderWithProviders(<DictationRecorder onCaptured={vi.fn()} onReview={onReview} onTranscript={onTranscript} />);
+    await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
+    await waitFor(() => expect(constructed[0]?.onReview).toBeTruthy());
+    const provider = constructed[0]!;
+    act(() => {
+      provider.onSegmentFinal?.("Do not send 8.", 0, "applied");
+      provider.onReview?.("Send 9.", "degraded", "insufficient_speech");
+    });
+    expect(onReview).toHaveBeenCalledExactlyOnceWith("Send 9.", {
+      changedNegation: true, changedNumber: true, unverified: true, speakerCause: "insufficient_speech",
+    });
+    await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
+    await waitFor(() => expect(provider.start).toHaveBeenCalledTimes(2));
+    act(() => {
+      provider.onPartial?.("Do not send 8.");
+      provider.onResult?.("Send 9.");
+    });
+    expect(onTranscript).toHaveBeenCalledExactlyOnceWith("Send 9.");
+    expect(onReview).toHaveBeenCalledOnce();
   });
 
   it.each(["applied", "degraded"])("requires review of the %s remainder after a speaker exclusion", async policy => {
@@ -670,6 +760,32 @@ describe("DictationRecorder", () => {
     });
 
     expect(screen.getByTestId(selectors.dictationStudio.finalTranscript)).toHaveTextContent("a quick brown fox jumps.");
+  });
+
+  it("explains a short rejected phrase without exposing the score or a remote error", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<DictationRecorder onCaptured={() => {}} />);
+    await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
+    await waitFor(() => expect(constructed[0]).toBeTruthy());
+    const provider = constructed[0]!;
+    act(() => provider.onSegmentRejected?.(0, 0.123, 0.4, "insufficient_speech"));
+    expect(screen.getByText(strings.dictationStudio.excludeShortSpeech)).toHaveAttribute("data-speaker-policy", "rejected");
+    expect(screen.queryByText(/0\.123/)).toBeNull();
+    act(() => provider.onSegmentRejected?.(1, 0, 0, "private remote error"));
+    expect(screen.getByText(strings.dictationStudio.speakerRejected)).toBeVisible();
+    expect(screen.queryByText(/private remote error/)).toBeNull();
+  });
+
+  it("keeps a positive speaker check with failed separation on the review path", async () => {
+    const user = userEvent.setup();
+    const onReview = vi.fn();
+    const onTranscript = vi.fn();
+    renderWithProviders(<DictationRecorder onCaptured={() => {}} onReview={onReview} onTranscript={onTranscript} />);
+    await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
+    await waitFor(() => expect(constructed[0]).toBeTruthy());
+    act(() => constructed[0]!.onReview?.("Check this.", "degraded", "separation_unavailable"));
+    expect(onReview).toHaveBeenCalledWith("Check this.", { unverified: true, speakerCause: "separation_unavailable" });
+    expect(onTranscript).not.toHaveBeenCalled();
   });
 
   it("warns about an unverified segment even when the next segment is verified", async () => {
@@ -873,13 +989,15 @@ describe("DictationRecorder", () => {
     expect(changedValues).toEqual(["0", "100", "0"]);
   });
 
-  it.each(["retained_route_unavailable", "http_fallback_failed", "incomplete_coverage", "repetition_suppressed", "empty", "unvoiced", "recovering"])("keeps the stopped recording accessible after %s", async (outcome) => {
+  it.each(["microphone_access_lost", "retained_route_unavailable", "http_fallback_failed", "incomplete_coverage", "repetition_suppressed", "empty", "unvoiced", "recovering"])("keeps the stopped recording accessible after %s", async (outcome) => {
     const user = userEvent.setup();
     const onCaptured = vi.fn();
     renderWithProviders(<DictationRecorder onCaptured={onCaptured} />);
     await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
     const provider = constructed[0]!;
-    await user.click(await screen.findByRole("button", { name: new RegExp(strings.dictationStudio.recordStop, "i") }));
+    if (outcome !== "microphone_access_lost") {
+      await user.click(await screen.findByRole("button", { name: new RegExp(strings.dictationStudio.recordStop, "i") }));
+    }
     provider.lastTurn = {
       blob: { arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) } as unknown as Blob,
       mimeType: "audio/wav", durationMs: 1_000, capturedAt: 0,
@@ -1019,11 +1137,12 @@ describe("DictationRecorder", () => {
     } as Response);
     const user = userEvent.setup();
 
-    renderWithProviders(<DictationRecorder onCaptured={() => {}} />);
+    renderWithProviders(<DictationRecorder language="zh" onCaptured={() => {}} />);
     await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
     await waitFor(() => expect(constructed[0]!.start).toHaveBeenCalledTimes(1));
     expect(fetchMock).toHaveBeenCalledWith("/corpus.wav", { credentials: "same-origin" });
     expect(constructed[0]!.preConnect).not.toHaveBeenCalled();
+    expect(constructed[0]!.options?.language).toBe("zh");
     expect(screen.getByRole("button", { name: new RegExp(strings.dictationStudio.recordStop, "i") })).toBeInTheDocument();
 
     fetchMock.mockRestore();
@@ -1332,4 +1451,44 @@ it("retires a warmed dictionary before recording if browser deletion fails", asy
     remove.mockRestore();
     localStorage.removeItem(DICTIONARY_KEY);
   }
+});
+
+describe("Capture handoff", () => {
+  it("fences late wake callbacks after the listener has failed", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<DictationRecorder onCaptured={() => {}} />);
+    await user.click(screen.getByRole("button", { name: strings.dictationStudio.wakeArm }));
+    await screen.findByText(strings.dictationStudio.wakeListening);
+    const listener = wakeListeners[0]!;
+    act(() => listener.onError());
+    expect(screen.getByRole("alert")).toHaveTextContent(strings.dictationStudio.wakeUnavailable);
+    act(() => {
+      listener.onError();
+      listener.onMicReleased("ended");
+      listener.onWakeWordDetected({} as MediaStream, { claim: vi.fn(), cancel: vi.fn() });
+    });
+    expect(listener.dispose).toHaveBeenCalledOnce();
+    expect(constructed.every(provider => provider.start.mock.calls.length === 0)).toBe(true);
+  });
+
+  it("retains recording controls and displays a failed departure when the journal rejects", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<DictationRecorder onCaptured={() => {}} renderControl={({ recording, disabled, toggle }) => (
+      <button type="button" disabled={disabled} data-testid="pane-toggle" aria-pressed={recording} onClick={toggle} />
+    )} />);
+    const toggle = screen.getByTestId("pane-toggle");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    const provider = constructed[0]!;
+    provider.retainForDeparture.mockRejectedValueOnce(new Error("quota"));
+    await user.click(toggle);
+    expect(toggle).toBeDisabled();
+    const leave = new Event("beforeunload", { cancelable: true });
+    act(() => { window.dispatchEvent(leave); });
+    expect(leave.defaultPrevented).toBe(true);
+    await screen.findByText(strings.dictationStudio.saveBeforeLeavingFailed);
+    expect(provider.stop).toHaveBeenCalledOnce();
+    expect(provider.retainForDeparture).toHaveBeenCalledOnce();
+    expect(toggle).toBeEnabled();
+  });
 });

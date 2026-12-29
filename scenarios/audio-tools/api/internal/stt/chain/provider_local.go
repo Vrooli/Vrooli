@@ -2,6 +2,7 @@ package sttchain
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"audio-tools/internal/catalog"
 	"github.com/vrooli/api-core/schedule"
+	"github.com/vrooli/vrooli/packages/capacity/activityedge"
 )
 
 // LocalProvider is the Whisper chain provider. The shared BatchProvider owns
@@ -79,10 +81,32 @@ func (b *whisperBatchBackend) Model() string {
 	if b == nil || b.info == nil {
 		return whisperinfo.ModelUnknown
 	}
-	if artifact, live := b.svc.LiveWhisperArtifact(); live {
-		return whisperArtifactModel(artifact)
+	if identity := b.svc.LiveWhisperIdentity(); identity != nil {
+		return whisperArtifactModel(identity.SelectedModelArtifact)
 	}
 	return b.info.CurrentModel().ModelID
+}
+
+// A managed worker may change between turns. Every preview and committed
+// segment within a turn must come from the same admitted launch.
+type managedWhisperTurn struct {
+	Provider
+	identity activityedge.WhisperInferenceIdentity
+}
+
+func (p managedWhisperTurn) Model() string {
+	return whisperArtifactModel(p.identity.SelectedModelArtifact)
+}
+
+func (p managedWhisperTurn) Transcribe(ctx context.Context, req Request) (*Result, error) {
+	res, err := p.Provider.Transcribe(activityedge.WithWhisperLaunch(ctx, p.identity), req)
+	if err != nil {
+		return nil, err
+	}
+	if res == nil || res.ManagedWhisper == nil || !res.ManagedWhisper.SameLaunch(p.identity) {
+		return nil, activityedge.ErrWhisperInferenceIdentity
+	}
+	return res, nil
 }
 
 func whisperArtifactModel(artifact string) string {
@@ -120,9 +144,16 @@ func (b *whisperBatchBackend) Transcribe(ctx context.Context, req Request) (Batc
 		return BatchResult{}, err
 	}
 	if base := req.PromptWithoutHistory; base != nil && *base != req.InitialPrompt && voice.NeedsContextRetry(transcription.Text) {
+		// A unary request may first learn its launch from this response.
+		if transcription.ManagedWhisper != nil {
+			ctx = activityedge.WithWhisperLaunch(ctx, *transcription.ManagedWhisper)
+		}
 		retry, retryErr := b.svc.Transcribe(ctx, req.Audio, req.Format, req.Language, *base, req.VADFilter)
 		if ctx.Err() != nil {
 			return BatchResult{}, ctx.Err()
+		}
+		if errors.Is(retryErr, activityedge.ErrWhisperInferenceIdentity) {
+			return BatchResult{}, retryErr
 		}
 		if retryErr == nil && voice.UsableContextRetry(retry.Text) {
 			transcription = retry

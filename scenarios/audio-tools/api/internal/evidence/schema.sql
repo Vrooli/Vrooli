@@ -119,3 +119,17 @@ INSERT INTO evidence_route_rejections(job,route_id,version,result_sha256,reason)
  ('dictate','dictation-dictionary-v5','dictation-dictionary@v5','28575549b850d1e88303a3f164cd15908de2167b3a2501db15cdb37837dbdf55','AU5 round 3: 8 critical defects in 19 cases'),
  ('dictate','dictation-safe-dictionary-v6','dictation-safe-dictionary@v6','1551da576ee6f650964b2da34bb5836da676ceebe4dac6e8e28304aa0f6c84b3','AU5 round 3: 7 critical defects in 19 cases')
 ON CONFLICT DO NOTHING;
+
+-- A verified fixed-reference comparison admits one exact version in one
+-- device cell. The immutable evidence and revoked entries remain queryable.
+CREATE TABLE IF NOT EXISTS evidence_dictation_qualifications (
+  result_sha256 TEXT PRIMARY KEY,
+  route_id TEXT NOT NULL,
+  platform TEXT NOT NULL,
+  condition TEXT NOT NULL,
+  receipt_json TEXT NOT NULL,
+  revoked TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_dictation_qualifications_cell
+  ON evidence_dictation_qualifications(platform, condition, route_id);

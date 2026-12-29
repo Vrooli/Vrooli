@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -142,12 +143,25 @@ func TranscribeBytes(
 // Transport errors can contain the full prompt-bearing request URL.
 // Keep cancellation and timeout inspection available to the recovery path.
 type whisperRequestError struct {
-	reason string
-	cause  error
+	reason    string
+	cause     error
+	retryDial bool
 }
 
 func (e *whisperRequestError) Error() string { return "whisper request failed (" + e.reason + ")" }
 func (e *whisperRequestError) Unwrap() error { return e.cause }
+
+// A redirect can fail to dial after the first server has received speech.
+// Once a transport starts reading the body, delivery is ambiguous.
+type whisperBody struct {
+	*io.PipeReader
+	started atomic.Bool
+}
+
+func (b *whisperBody) Read(p []byte) (int, error) {
+	b.started.Store(true)
+	return b.PipeReader.Read(p)
+}
 
 type whisperTransport struct {
 	managed          *activityedge.WhisperInferenceClient
@@ -211,7 +225,7 @@ func transcribeBytes(
 
 	endpoint, err := url.Parse(whisperURL)
 	if err != nil {
-		return TranscriptionResult{}, &whisperRequestError{"invalid_request", err}
+		return TranscriptionResult{}, &whisperRequestError{reason: "invalid_request", cause: err}
 	}
 	query := endpoint.Query()
 	if code := whisperLanguageCode(language); code != "" {
@@ -259,9 +273,10 @@ func transcribeBytes(
 		writer.Close()
 	}()
 
-	req, err := http.NewRequestWithContext(ctx, "POST", targetURL, pr)
+	body := &whisperBody{PipeReader: pr}
+	req, err := http.NewRequestWithContext(ctx, "POST", targetURL, body)
 	if err != nil {
-		return TranscriptionResult{}, &whisperRequestError{"invalid_request", err}
+		return TranscriptionResult{}, &whisperRequestError{reason: "invalid_request", cause: err}
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
 
@@ -272,15 +287,29 @@ func transcribeBytes(
 	resp, identity, err := transport.managed.Do(req, httpClient)
 	if err != nil {
 		latencyMS := time.Since(httpStart).Milliseconds()
-		reason := "transport"
-		if errors.Is(err, context.DeadlineExceeded) {
-			reason = "deadline_exceeded"
-		} else if errors.Is(err, context.Canceled) {
-			reason = "canceled"
+		_ = pr.Close()
+		failure := &whisperRequestError{reason: "transport", cause: err}
+		var op *net.OpError
+		switch {
+		case errors.Is(err, context.DeadlineExceeded):
+			failure.reason = "deadline_exceeded"
+		case errors.Is(err, context.Canceled):
+			failure.reason = "canceled"
+		case errors.Is(err, activityedge.ErrWhisperOwnerAbsent):
+			failure.reason = "managed_owner_absent"
+		case errors.Is(err, activityedge.ErrWhisperLaunchMismatch):
+			failure.reason = "managed_launch_mismatch"
+		case errors.Is(err, activityedge.ErrWhisperInferenceIdentity):
+			failure.reason = "managed_identity"
+		case errors.Is(err, activityedge.ErrWhisperRetryLater):
+			failure.reason = "managed_retry_later"
+		case errors.As(err, &op) && op.Op == "dial" && !body.started.Load():
+			failure.reason = "dial"
+			failure.retryDial = isBackendUnreachable(err)
 		}
-		packageLogger.Printf("event=whisper_error reason=%s latency_ms=%d whisper_url=%q error_type=%T",
-			reason, latencyMS, whisperURL, err)
-		return TranscriptionResult{}, &whisperRequestError{reason, err}
+		packageLogger.Printf("event=whisper_error reason=%s body_started=%t latency_ms=%d whisper_url=%q error_type=%T",
+			failure.reason, body.started.Load(), latencyMS, whisperURL, err)
+		return TranscriptionResult{}, failure
 	}
 	defer resp.Body.Close()
 

@@ -203,6 +203,7 @@ type Resolution struct {
 // and testable; control-plane probing belongs to the audio-tools integration
 // seam, not to this static manifest package.
 type EngineFacts struct {
+	worker                 observedWorker
 	PlatformSupported      bool   `json:"platformSupported"`
 	Installed              bool   `json:"installed"`
 	Running                bool   `json:"running"`

@@ -49,6 +49,7 @@ func TestApplyBatchSpeakerPolicyReportsAppliedVerification(t *testing.T) {
 	require.InDelta(t, 0.9, outcome.Score, 1e-6)
 	response := &sttv1.TranscribeResponse{}
 	h.addBatchSpeakerPolicy(response, outcome)
+	require.NotContains(t, response.GetPolicyDetails(), "speaker_policy_cause")
 	require.NotContains(t, response.GetPolicyDetails(), "speaker_extraction_disposition")
 }
 
@@ -84,7 +85,7 @@ func TestApplyBatchSpeakerPolicyReportsSeparatedInput(t *testing.T) {
 	separated := make([]byte, len(pcm))
 	separated[1] = 1
 	client, uploads := fakeExtractResource(t, separated, true, pipeline.SpeakerVerifyResult{
-		ProfileID: "profile-1", Sufficient: true, Matched: true, Score: 0.9,
+		NClips: 1, ProfileID: "profile-1", Sufficient: true, Matched: true, Score: 0.9,
 	})
 	h := &connectHandler{deps: Deps{SpeakerResource: client}}
 	got, outcome, err := h.applyBatchSpeakerPolicy(context.Background(), pcm, audioformat.CodecPCMS16LE)
@@ -116,6 +117,7 @@ func TestAddBatchSpeakerPolicyExposesDegradedState(t *testing.T) {
 	h := &connectHandler{}
 	h.addBatchSpeakerPolicy(response, &batchSpeakerOutcome{SpeakerVerdict: egress.SpeakerVerdict{Allowed: true, FallbackUsed: true, Reason: "resource unavailable"}})
 	require.Equal(t, "degraded", response.GetPolicyDetails()["speaker_policy"])
+	require.Equal(t, "verification_unavailable", response.GetPolicyDetails()["speaker_policy_cause"])
 	require.Equal(t, "true", response.GetPolicyDetails()["speaker_fallback_used"])
 }
 
@@ -153,7 +155,7 @@ func TestBatchRejectedCandidateStillVerifiesOriginal(t *testing.T) {
 	separated := make([]byte, len(original))
 	separated[1] = 1
 	client, uploads := fakeExtractResource(t, separated, true, pipeline.SpeakerVerifyResult{
-		ProfileID: "profile-1", Sufficient: true, Matched: true, Score: cfg.Threshold - .01,
+		NClips: 1, ProfileID: "profile-1", Sufficient: true, Matched: true, Score: cfg.Threshold - .01,
 	})
 	h := &connectHandler{deps: Deps{SpeakerResource: client}}
 	got, out, err := h.applyBatchSpeakerPolicy(t.Context(), original, audioformat.CodecPCMS16LE)

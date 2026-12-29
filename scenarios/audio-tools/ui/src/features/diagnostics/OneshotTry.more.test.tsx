@@ -7,8 +7,9 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { endMicrophoneTrack } from "../../test-utils/trackEnded";
-import { cleanup, screen, fireEvent, act, waitFor } from "@testing-library/react";
+import { screen, fireEvent, act, waitFor } from "@testing-library/react";
 
+import { cleanupTestProviders } from "@vrooli/api-base/testing";
 import { renderWithProviders } from "../../test-utils";
 import { makeApiError } from "../../api/client";
 import { strings } from "../../consts/strings";
@@ -61,6 +62,12 @@ const fakeTrack = Object.assign(new EventTarget(), {
   stop: vi.fn(() => { fakeTrack.readyState = "ended"; }),
 });
 const fakeStream = { getTracks: () => [fakeTrack] };
+const getUserMedia = vi.fn<() => Promise<typeof fakeStream>>();
+
+async function recordAndStop() {
+  fireEvent.click(screen.getByRole("button", { name: strings.diagnostics.oneshotRecord }));
+  fireEvent.click(await screen.findByRole("button", { name: strings.diagnostics.oneshotStopUpload }));
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -70,25 +77,21 @@ beforeEach(() => {
 
   vi.stubGlobal("MediaRecorder", FakeMediaRecorder);
 
-  Object.defineProperty(navigator, "mediaDevices", {
-    value: { getUserMedia: vi.fn().mockResolvedValue(fakeStream) },
-    configurable: true,
-    writable: true,
-  });
+  getUserMedia.mockResolvedValue(fakeStream);
+  vi.stubGlobal("navigator", Object.create(navigator, {
+    mediaDevices: { value: { getUserMedia } },
+  }));
 });
 
 afterEach(() => {
-  cleanup();
+  cleanupTestProviders();
   vi.unstubAllGlobals();
 });
 
 describe("OneshotTry — recording flow", () => {
   it("opens one permission request and stops a late grant after unmount", async () => {
     let grant!: (stream: typeof fakeStream) => void;
-    const getUserMedia = vi.mocked(navigator.mediaDevices.getUserMedia);
-    getUserMedia.mockReturnValue(new Promise((resolve) => {
-      grant = (stream) => resolve(stream as unknown as MediaStream);
-    }));
+    getUserMedia.mockReturnValueOnce(new Promise((resolve) => { grant = resolve; }));
     const { unmount } = renderWithProviders(<OneshotTry onTrace={() => {}} />);
     const button = screen.getByRole("button");
     act(() => {
@@ -99,9 +102,9 @@ describe("OneshotTry — recording flow", () => {
     expect(button).toBeDisabled();
 
     unmount();
-    await act(async () => { grant(fakeStream); });
+    grant(fakeStream);
 
-    expect(fakeTrack.stop).toHaveBeenCalledOnce();
+    await waitFor(() => expect(fakeTrack.stop).toHaveBeenCalledOnce());
     expect(recorders).toHaveLength(0);
     expect(transcribeMock).not.toHaveBeenCalled();
   });
@@ -142,7 +145,8 @@ describe("OneshotTry — recording flow", () => {
     fireEvent.click(stop);
     unmount();
 
-    await act(async () => { queuedStop?.(); });
+    expect(queuedStop).toBeTypeOf("function");
+    queuedStop?.();
 
     expect(fakeTrack.stop).toHaveBeenCalledOnce();
     expect(transcribeMock).not.toHaveBeenCalled();
@@ -153,23 +157,22 @@ describe("OneshotTry — recording flow", () => {
     fireEvent.click(screen.getByRole("button"));
     await screen.findByRole("button", { name: strings.diagnostics.oneshotStopUpload });
 
-    await act(async () => {
+    act(() => {
       if (reason === "track-ended") endMicrophoneTrack(fakeTrack, "diagnostics-oneshot");
       if (reason === "recorder-stop") recorders[0]!.stop();
       if (reason === "pagehide") window.dispatchEvent(new Event("pagehide"));
     });
 
+    expect(await screen.findByRole("button", { name: strings.diagnostics.oneshotRecord })).toBeEnabled();
     expect(fakeTrack.stop).toHaveBeenCalledOnce();
     expect(transcribeMock).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: strings.diagnostics.oneshotRecord })).toBeEnabled();
   });
 
   it("transitions to recording state (aria-pressed=true) when Start is clicked", async () => {
     renderWithProviders(<OneshotTry onTrace={() => {}} />);
     const btn = screen.getByRole("button");
-    await act(async () => { fireEvent.click(btn); await Promise.resolve(); });
-    // After getUserMedia resolves, button should show "stop" copy (recording=true)
-    expect(btn).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(btn);
+    await waitFor(() => expect(btn).toHaveAttribute("aria-pressed", "true"));
   });
 
   it("shows the uploading copy (busy state) while transcribe is in-flight", async () => {
@@ -177,24 +180,12 @@ describe("OneshotTry — recording flow", () => {
     transcribeMock.mockReturnValue(new Promise((res) => { resolveTranscribe = res; }));
 
     renderWithProviders(<OneshotTry onTrace={() => {}} />);
-    // Start recording
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button"));
-      await Promise.resolve();
-    });
-    // Stop recording → triggers onstop → upload starts
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button"));
-      await Promise.resolve();
-    });
-    // The busy state shows the uploading copy
+    await recordAndStop();
     expect(screen.getByText(strings.diagnostics.oneshotUploading)).toBeInTheDocument();
 
-    // Resolve inside act so the resulting state updates are flushed cleanly.
-    await act(async () => {
-      resolveTranscribe({ ok: true, data: { text: "hello", trace: {} } });
-      await Promise.resolve();
-    });
+    const text = "hello";
+    resolveTranscribe({ ok: true, data: { text, trace: {} } });
+    expect(await screen.findByText(text)).toBeInTheDocument();
   });
 
   it("shows result text after successful transcription", async () => {
@@ -205,14 +196,8 @@ describe("OneshotTry — recording flow", () => {
     });
 
     renderWithProviders(<OneshotTry onTrace={onTrace} />);
-    await act(async () => { fireEvent.click(screen.getByRole("button")); await Promise.resolve(); });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button"));
-      await Promise.resolve();
-    });
-    // Drain all microtasks
-    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-    expect(screen.getByText(/hello world/)).toBeInTheDocument();
+    await recordAndStop();
+    expect(await screen.findByText(/hello world/)).toBeInTheDocument();
     expect(transcribeMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       name: "oneshot.webm", type: "audio/webm", size: 7,
     }));
@@ -228,8 +213,7 @@ describe("OneshotTry — recording flow", () => {
       data: { text: "", speakerExtraction: "rejected", trace: { providerTier: "", providerId: "", modelId: "", latencyMs: 0 } },
     });
     renderWithProviders(<OneshotTry onTrace={() => {}} />);
-    await act(async () => { fireEvent.click(screen.getByRole("button")); });
-    await act(async () => { fireEvent.click(screen.getByRole("button")); });
+    await recordAndStop();
     expect(await screen.findByText(strings.diagnostics.speakerExtractionRejected)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: strings.diagnostics.downloadTranscript })).not.toBeInTheDocument();
   });
@@ -239,23 +223,14 @@ describe("OneshotTry — recording flow", () => {
     transcribeMock.mockResolvedValue({ ok: false, error: apiErr });
 
     renderWithProviders(<OneshotTry onTrace={() => {}} />);
-    await act(async () => { fireEvent.click(screen.getByRole("button")); await Promise.resolve(); });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button"));
-      await Promise.resolve();
-    });
-    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-    // ApiErrorState renders the error message
-    expect(screen.getByText(/server exploded/i)).toBeInTheDocument();
+    await recordAndStop();
+    expect(await screen.findByText(/server exploded/i)).toBeInTheDocument();
   });
 
   it("shows a string error message when getUserMedia is denied", async () => {
-    (navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>).mockRejectedValue(
-      new Error("Permission denied"),
-    );
+    getUserMedia.mockRejectedValueOnce(new Error("Permission denied"));
     renderWithProviders(<OneshotTry onTrace={() => {}} />);
-    await act(async () => { fireEvent.click(screen.getByRole("button")); await Promise.resolve(); });
-    await act(async () => { await Promise.resolve(); });
-    expect(screen.getByText(/Permission denied/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button"));
+    expect(await screen.findByText(/Permission denied/i)).toBeInTheDocument();
   });
 });

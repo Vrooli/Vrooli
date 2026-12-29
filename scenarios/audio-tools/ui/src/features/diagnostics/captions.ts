@@ -10,13 +10,27 @@ function lexicalText(text: string, normalization: "NFKC" | "NFKD" = "NFKC"): str
   return text.normalize(normalization).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
 }
 
+export function wordsMatchTranscript(text: string, words: readonly TimedWord[]): boolean {
+  const expected = lexicalText(text);
+  return !!expected && lexicalText(words.map(({ word }) => word).join("")) === expected;
+}
+
+export function speakerNumber(id: string) {
+  return /^speaker_(\d+)$/u.exec(id)?.[1];
+}
+
+export function speakerLabel(id: string) {
+  const number = speakerNumber(id);
+  return number ? "Speaker " + number : "Speaker unclear";
+}
+
 // Measure offsets in decomposed lexical text so a combining mark can share
 // a displayed grapheme even if the timestamp provider reports a separate token.
 function transcriptBoundaries(text: string) {
   const lexicalLength = lexicalText(text, "NFKD").length;
   const offsets = new Int32Array(lexicalLength + 1).fill(-1);
   const breaks = new Uint8Array(lexicalLength + 1);
-  const ascii = /^[\x00-\x7f]*$/u.test(text);
+  const ascii = /^\p{ASCII}*$/u.test(text);
   let consumed = 0;
   let lastEnd = 0;
   const record = (segment: string, index: number, length: number) => {
@@ -44,7 +58,7 @@ function transcriptBoundaries(text: string) {
     }
   } else {
     for (const match of text.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) {
-      record(match[0], match.index ?? 0, lexicalText(match[0], "NFKD").length);
+      record(match[0], match.index, lexicalText(match[0], "NFKD").length);
     }
   }
   offsets[0] = 0;
@@ -75,9 +89,7 @@ export function transcriptWebVtt(
   speakerAttributionAvailable = false,
   speakerAttributionPartial = false,
 ): string | null {
-  const expected = lexicalText(transcript);
-  if (!expected || lexicalText(words.map(({ word }) => word).join("")) !== expected ||
-      !Number.isFinite(durationSeconds) || durationSeconds < 0) return null;
+  if (!Number.isFinite(durationSeconds) || durationSeconds < 0 || !wordsMatchTranscript(transcript, words)) return null;
 
   // Blank lines delimit WebVTT cues, so keep source spacing on one cue line.
   const displayText = transcript.trim().replace(/[\r\n\u2028\u2029]+/gu, " ");
@@ -89,8 +101,7 @@ export function transcriptWebVtt(
   const cueAt = (cue: Cue, text: string) => {
     let body = cueText(text);
     if (speakerAttributionAvailable) {
-      const match = /^speaker_(\d+)$/u.exec(cue.speakerId);
-      body = `<v ${match ? `Speaker ${match[1]}` : "Speaker unclear"}>${body}`;
+      body = `<v ${speakerLabel(cue.speakerId)}>${body}`;
     }
     return cueTime(cue.start) + " --> " + cueTime(cue.end) + "\n" + body;
   };

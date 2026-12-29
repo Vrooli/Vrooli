@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { cleanup, screen, act, fireEvent } from "@testing-library/react";
 import { useEffect } from "react";
 import { MemoryRouter, Route, Routes, useOutletContext } from "react-router-dom";
@@ -18,18 +18,6 @@ vi.mock("../api/healthStatus", () => ({
 
 import { fetchHealth } from "../api/health";
 import { getProviderHealth } from "../api/healthStatus";
-
-// jsdom doesn't implement window.matchMedia — PreferencesProvider needs it
-beforeAll(() => {
-  Object.defineProperty(window, "matchMedia", {
-    writable: true,
-    value: vi.fn().mockReturnValue({
-      matches: false,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }),
-  });
-});
 
 const routerFuture = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
 
@@ -62,7 +50,7 @@ describe("AppShell", () => {
       const guard = useOutletContext<AppNavigationGuard>();
       useEffect(() => guard.registerBeforePageChange(block), [guard]);
       useEffect(() => guard.registerBeforePageChange(releasePreview), [guard]);
-      return <p>Recording page</p>;
+      return <p data-testid="recording-page" />;
     }
     renderWithProviders(
       <MemoryRouter future={routerFuture}>
@@ -70,7 +58,7 @@ describe("AppShell", () => {
           <Routes>
             <Route element={<AppShell />}>
               <Route index element={<RecordingPage />} />
-              <Route path="diagnostics" element={<p>Destination page</p>} />
+              <Route path="diagnostics" element={<p data-testid="destination-page" />} />
             </Route>
           </Routes>
         </PreferencesProvider>
@@ -84,12 +72,12 @@ describe("AppShell", () => {
     choose(strings.nav.overview);
     expect(block).not.toHaveBeenCalled();
     choose(strings.nav.diagnostics);
-    expect(screen.getByText("Recording page")).toBeInTheDocument();
+    expect(screen.getByTestId("recording-page")).toBeInTheDocument();
     expect(block).toHaveBeenCalledOnce();
     expect(releasePreview).toHaveBeenCalledOnce();
 
     choose(strings.nav.diagnostics);
-    expect(await screen.findByText("Destination page")).toBeInTheDocument();
+    expect(await screen.findByTestId("destination-page")).toBeInTheDocument();
     expect(releasePreview).toHaveBeenCalledTimes(2);
   });
 

@@ -59,6 +59,21 @@ type Route struct {
 	MaxBudgetMicros  uint64    `json:"max_budget_micros,omitempty"`
 }
 
+// Registration binds a route's exact identity to its adapter. Production and
+// qualification use the same route declarations and differ only in delivery.
+func (r Route) Registration(provider Provider) ProviderRegistration {
+	return ProviderRegistration{ProviderID: r.ProviderID, ModelID: r.ModelID, Provider: provider}
+}
+
+func (c *LocalChain) Route() Route {
+	return Route{ID: "local", ProviderID: c.ProviderID(), ModelID: c.ModelID(), Kind: RouteLocal, Label: "Local chain", Default: true}
+}
+
+func (a *RealtimeAdapter) Route(label string, maxBudgetMicros uint64) Route {
+	return Route{ID: a.ProviderID, ProviderID: a.ProviderID, ModelID: a.Model, Kind: RouteHosted,
+		Label: label, Ceiling: true, MinBudgetMicros: 1000, MaxBudgetMicros: maxBudgetMicros}
+}
+
 // Request describes one conversation request after route selection. The
 // local route ignores RemoteAllowed and BudgetMicros; hosted routes fail
 // closed unless every admission field is present.

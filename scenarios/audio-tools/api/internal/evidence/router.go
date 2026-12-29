@@ -3,7 +3,6 @@ package evidence
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 )
@@ -70,42 +69,13 @@ func (r *Router) FallbackRoute(job Job) string {
 	return strings.TrimSpace(r.Rule.Fallback.RouteByJob[string(job)])
 }
 
-// RecordUnservable records an explicit fallback when the measured winner is a
-// route this request path cannot serve (for example a post-processing version
-// with no adapter). The caller must surface the returned reason as degraded.
-func (r *Router) RecordUnservable(ctx context.Context, match MatchRequest, selectedRoute, cause string) (Fallback, error) {
-	if r == nil || r.Store == nil {
-		return Fallback{}, errors.New("evidence router: store is not configured")
-	}
-	fallbackRoute := r.FallbackRoute(match.Job)
-	if fallbackRoute == "" {
-		fallbackRoute = selectedRoute
-	}
-	reason := fmt.Sprintf("measured route %s was selected by rule %s for %s/%s but cannot be served by this request path: %s; degraded fallback route %s is not promoted by evidence",
-		selectedRoute, r.Rule.ID, match.Platform, match.Condition, cause, fallbackRoute)
+// RecordUnservable records the replacement actually chosen by a fresh
+// decision. It may be a qualified runner-up or a degraded local draft.
+func (r *Router) RecordUnservable(ctx context.Context, match MatchRequest, selected, replacement, cause string) (Fallback, error) {
 	return r.Store.RecordFallback(ctx, Fallback{
 		Job: match.Job, Platform: match.Platform, Condition: match.Condition,
-		RequestedRouteID: selectedRoute, FallbackRouteID: fallbackRoute,
-		Cause: reason, Source: "selection_route_unservable",
-		SourceRef: fmt.Sprintf("%s/%s/%s/%s", match.Job, match.Platform, match.Condition, selectedRoute),
-	})
-}
-
-// RecordSelectionError records the reason the evidence decision itself could
-// not be made, returning the stored fallback row or an error that callers must
-// fail closed on rather than silently using a default.
-func (r *Router) RecordSelectionError(ctx context.Context, match MatchRequest, cause string) (Fallback, error) {
-	if r == nil || r.Store == nil {
-		return Fallback{}, errors.New("evidence router: store is not configured")
-	}
-	fallbackRoute := r.FallbackRoute(match.Job)
-	reason := fmt.Sprintf("evidence selection failed for %s on %s/%s: %v; degraded fallback route %s is not promoted by evidence",
-		match.Job, match.Platform, match.Condition, cause, fallbackRoute)
-	return r.Store.RecordFallback(ctx, Fallback{
-		Job: match.Job, Platform: match.Platform, Condition: match.Condition,
-		RequestedRouteID: "", FallbackRouteID: fallbackRoute,
-		Cause: reason, Source: "selection_error",
-		SourceRef: fmt.Sprintf("%s/%s/%s/error", match.Job, match.Platform, match.Condition),
+		RequestedRouteID: selected, FallbackRouteID: replacement,
+		Cause: cause, Source: "selection_route_unservable",
 	})
 }
 

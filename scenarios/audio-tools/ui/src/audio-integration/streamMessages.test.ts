@@ -3,7 +3,7 @@ import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { TranscribeStreamEventSchema } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 import { dispatchStreamEvent, dispatchStreamMessage, voiceProtobufEvent, type StreamMessageHandlers } from "@vrooli/audio-capture-browser";
 
-function handlers(overrides: Partial<StreamMessageHandlers> = {}): StreamMessageHandlers {
+function handlers() {
   return {
     onStatus: vi.fn(),
     onPartial: vi.fn(),
@@ -14,40 +14,37 @@ function handlers(overrides: Partial<StreamMessageHandlers> = {}): StreamMessage
     onVadState: vi.fn(),
     onFinal: vi.fn(),
     onError: vi.fn(),
-    ...overrides,
-  };
+  } satisfies StreamMessageHandlers;
 }
 
 describe("dispatchStreamMessage", () => {
   it.each([false, true])("dispatches protobuf partials with segment-local scope %s", (segmentLocal) => {
-    const onPartial = vi.fn();
+    const target = handlers();
     const event = create(TranscribeStreamEventSchema, {
       event: { case: "partial", value: { text: "hello again", segmentLocal } },
     });
     const decoded = fromBinary(TranscribeStreamEventSchema, toBinary(TranscribeStreamEventSchema, event));
     const message = voiceProtobufEvent(decoded);
     expect(message).not.toBeNull();
-    dispatchStreamEvent(message!, handlers({ onPartial }), new Set());
-    if (segmentLocal) expect(onPartial).toHaveBeenCalledExactlyOnceWith("hello again", true);
-    else expect(onPartial).toHaveBeenCalledExactlyOnceWith("hello again");
+    dispatchStreamEvent(message!, target, new Set());
+    if (segmentLocal) expect(target.onPartial).toHaveBeenCalledExactlyOnceWith("hello again", true);
+    else expect(target.onPartial).toHaveBeenCalledExactlyOnceWith("hello again");
   });
 
   it("[REQ:ATD-P0-004] forwards processed acknowledgements as durable bigint cursors", () => {
-    const onStatus = vi.fn();
-    const target = handlers({ onStatus });
+    const target = handlers();
     dispatchStreamMessage(JSON.stringify({ type: "status", code: "processed_acknowledgement", processedSequence: 4 }), target, new Set());
-    expect(onStatus).toHaveBeenCalledWith("processed_acknowledgement", "", 4n);
+    expect(target.onStatus).toHaveBeenCalledWith("processed_acknowledgement", "", 4n);
   });
 
   it("forwards provider-cell identity only when the server supplies it", () => {
-    const onStatus = vi.fn();
-    const target = handlers({ onStatus });
+    const target = handlers();
     dispatchStreamMessage(
       JSON.stringify({ type: "status", code: "ready", providerId: "kyutai", modelId: "kyutai/stt-1b-en_fr" }),
       target,
       new Set(),
     );
-    expect(onStatus).toHaveBeenCalledWith(
+    expect(target.onStatus).toHaveBeenCalledWith(
       "ready",
       "",
       undefined,
@@ -56,41 +53,37 @@ describe("dispatchStreamMessage", () => {
   });
 
   it("forwards explicit native speaker policy on durable segments", () => {
-    const onSegmentFinal = vi.fn();
-    const target = handlers({ onSegmentFinal });
+    const target = handlers();
     dispatchStreamMessage(
       JSON.stringify({ type: "segment-final", text: "degraded text", segmentIndex: 1, speakerPolicy: "degraded" }),
       target,
       new Set(),
     );
-    expect(onSegmentFinal).toHaveBeenCalledWith("degraded text", 1, "degraded", undefined);
+    expect(target.onSegmentFinal).toHaveBeenCalledWith("degraded text", 1, "degraded", undefined);
   });
 
   it("[REQ:ATD-P0-001] de-duplicates a durable segment identity across replay", () => {
-    const onSegmentFinal = vi.fn();
-    const target = handlers({ onSegmentFinal });
+    const target = handlers();
     const delivered = new Set<string>();
     const frame = JSON.stringify({ type: "segment-final", text: "only once", segmentId: "segment-1", segmentIndex: 2 });
     dispatchStreamMessage(frame, target, delivered);
     dispatchStreamMessage(frame, target, delivered);
-    expect(onSegmentFinal).toHaveBeenCalledTimes(1);
-    expect(onSegmentFinal).toHaveBeenCalledWith("only once", 2, undefined, undefined);
+    expect(target.onSegmentFinal).toHaveBeenCalledTimes(1);
+    expect(target.onSegmentFinal).toHaveBeenCalledWith("only once", 2, undefined, undefined);
   });
 
   it("ignores malformed frames without changing delivery state", () => {
-    const onError = vi.fn();
-    const target = handlers({ onError });
+    const target = handlers();
     const delivered = new Set<string>();
     dispatchStreamMessage("not-json", target, delivered);
     expect(delivered).toEqual(new Set());
-    expect(onError).not.toHaveBeenCalled();
+    expect(target.onError).not.toHaveBeenCalled();
   });
 
   it("does not turn an invalid acknowledgement cursor into a handler exception", () => {
-    const onStatus = vi.fn();
-    const target = handlers({ onStatus });
+    const target = handlers();
     expect(() => dispatchStreamMessage(JSON.stringify({ type: "status", code: "processed_acknowledgement", processedSequence: 0.5 }), target, new Set())).not.toThrow();
-    expect(onStatus).toHaveBeenCalledWith("processed_acknowledgement", "", undefined);
+    expect(target.onStatus).toHaveBeenCalledWith("processed_acknowledgement", "", undefined);
   });
 });
 

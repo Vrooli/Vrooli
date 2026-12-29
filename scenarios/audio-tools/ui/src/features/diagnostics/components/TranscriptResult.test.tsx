@@ -9,8 +9,9 @@ import { TranscriptResult } from "./TranscriptResult";
 
 describe("TranscriptResult", () => {
   it("keeps the full transcript and withholds captions for partial timings", () => {
+    const text = "I have more";
     renderWithProviders(<TranscriptResult baseName="meeting" result={{
-      text: "I have more",
+      text,
       trace: { providerTier: "local", providerId: "whisper", modelId: "small", latencyMs: 15 },
       durationSeconds: 40,
       wordTimingPartial: true,
@@ -20,7 +21,7 @@ describe("TranscriptResult", () => {
       ],
     }} />);
 
-    expect(screen.getByText("I have more")).toBeInTheDocument();
+    expect(screen.getByText(text)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: strings.diagnostics.downloadTranscript })).toBeEnabled();
     expect(screen.queryByRole("button", { name: strings.diagnostics.downloadCaptions })).not.toBeInTheDocument();
     expect(screen.getByText(strings.diagnostics.captionTimingPartial)).toBeInTheDocument();
@@ -61,8 +62,8 @@ describe("TranscriptResult", () => {
     }} />);
 
     expect(screen.getByText((_, element) => element?.tagName === "P" && element.textContent === "Speaker 1: Hello\nSpeaker 2: there.")).toBeInTheDocument();
-    expect(screen.getByText("diagnostics.recordingJobs.speakerTurns")).toBeInTheDocument();
-    expect(screen.getAllByText("diagnostics.recordingJobs.speakerTurn")).toHaveLength(2);
+    expect(screen.getByText(strings.diagnostics.recordingJobs.speakerTurns)).toBeInTheDocument();
+    expect(screen.getAllByText(strings.diagnostics.recordingJobs.speakerTurn)).toHaveLength(2);
   });
 
   it("downloads the transcript and timed captions with distinct MIME types and filenames", async () => {

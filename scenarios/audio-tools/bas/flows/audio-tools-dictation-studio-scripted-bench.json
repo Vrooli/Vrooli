@@ -3,7 +3,7 @@
   "project_id": "0238b793-8b5e-42ff-a42a-7b495da99b7f",
   "name": "audio-tools-dictation-studio-scripted-bench",
   "folder_path": "/bas/flows",
-  "description": "Deterministic Dictation Studio browser flow: opens the record bench, switches to scripted mode, selects a built-in script, verifies prompt/tag prefill and recorder affordances, then checks Corpus and Eval tabs render their empty/loading surfaces. This intentionally does not synthesize microphone input or claim physical mic validation.",
+  "description": "Exercise scripted setup, verify prompt and tag prefill, open browser corpus storage and read the current dictation route without starting capture.",
   "tags": [
     "reset:none",
     "intent:functional"
@@ -138,51 +138,52 @@
         }
       },
       {
-        "id": "wait-scripted-state",
+        "id": "open-corpus",
         "action": {
-          "type": "ACTION_TYPE_WAIT",
-          "wait": {
-            "duration_ms": 1500
+          "type": "ACTION_TYPE_CLICK",
+          "click": {
+            "selector": "[data-testid=\"navigation.tabs.corpus\"]"
           },
           "metadata": {
-            "label": "Let scripted setup settle"
+            "label": "Open the corpus tab"
           }
         }
       },
       {
         "id": "assert-corpus-surface",
         "action": {
-          "type": "ACTION_TYPE_EVALUATE",
-          "evaluate": {
-            "expression": "(() => { const text = document.body.innerText; return Boolean(document.querySelector('[data-testid=\"dictation-corpus-list\"]') || text.includes('No clips yet') || text.includes('Could not load the corpus')); })()"
-          },
-          "metadata": {
-            "label": "Assert the Corpus tab renders a clear state"
-          }
-        }
-      },
-      {
-        "id": "assert-experiment-surface",
-        "action": {
           "type": "ACTION_TYPE_ASSERT",
           "assert": {
-            "selector": "@selector/dictationStudio.startExperiment",
+            "selector": "@selector/dictationStudio.corpusList",
             "timeout_ms": 5000
           },
           "metadata": {
-            "label": "Confirm the experiment surface is available"
+            "label": "Verify the local list opened"
           }
         }
       },
       {
-        "id": "assert-eval-empty",
+        "id": "open-lab",
         "action": {
-          "type": "ACTION_TYPE_EVALUATE",
-          "evaluate": {
-            "expression": "(() => { const text = document.body.innerText; return Boolean(document.querySelector('[data-testid=\"dictation-start-experiment\"]') && text.includes('Start experiment')); })()"
+          "type": "ACTION_TYPE_CLICK",
+          "click": {
+            "selector": "[data-testid=\"navigation.tabs.lab\"]"
           },
           "metadata": {
-            "label": "Assert the lab tab shows its experiment start control"
+            "label": "Open the lab tab"
+          }
+        }
+      },
+      {
+        "id": "assert-route-evidence",
+        "action": {
+          "type": "ACTION_TYPE_ASSERT",
+          "assert": {
+            "selector": "@selector/dictationStudio.routeEvidence",
+            "timeout_ms": 5000
+          },
+          "metadata": {
+            "label": "Check the current dictation route"
           }
         }
       },
@@ -245,30 +246,30 @@
       {
         "id": "e8",
         "source": "assert-recorder-still-ready",
-        "target": "wait-scripted-state",
+        "target": "open-corpus",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },
       {
         "id": "e9",
-        "source": "wait-scripted-state",
+        "source": "open-corpus",
         "target": "assert-corpus-surface",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },
       {
         "id": "e10",
         "source": "assert-corpus-surface",
-        "target": "assert-experiment-surface",
+        "target": "open-lab",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },
       {
         "id": "e11",
-        "source": "assert-experiment-surface",
-        "target": "assert-eval-empty",
+        "source": "open-lab",
+        "target": "assert-route-evidence",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       },
       {
         "id": "e12",
-        "source": "assert-eval-empty",
+        "source": "assert-route-evidence",
         "target": "capture-dictation-studio",
         "type": "WORKFLOW_EDGE_TYPE_DEFAULT"
       }

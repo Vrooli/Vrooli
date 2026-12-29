@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"time"
@@ -59,8 +60,16 @@ func buildSpeechSubsystem(env Env, plan ttsStartupPlan, logger logx.Logger, caps
 	// whisper backend, ensure it is running and retry once. Single-flight +
 	// cooldown + allowlist live in the Ensurer. STT_AUTO_ENSURE (default on)
 	// lets operators disable the auto-start.
-	whisperSvc.SetBackendEnsurer(sttbackend.NewCLIEnsurer(sttBackendResources(engineRegistry)), "whisper")
-	whisperSvc.SetAutoEnsure(sttpipeline.AutoEnsureEnabledFromEnv())
+	autoEnsure := sttpipeline.AutoEnsureEnabledFromEnv()
+	speakerResource := env.speakerRecoveryResource(engineRegistry, autoEnsure)
+	ensurer := sttbackend.NewCLIEnsurer(append(sttBackendResources(engineRegistry), speakerResource))
+	whisperSvc.SetBackendEnsurer(ensurer, "whisper")
+	whisperSvc.SetAutoEnsure(autoEnsure)
+	if speakerResource != "" {
+		speakerClient.StartWorker = func(ctx context.Context) error {
+			return ensurer.EnsureRunning(ctx, speakerResource)
+		}
+	}
 
 	cacheNamespace, err := storage.ScenarioNamespace("audio-tools")
 	if err != nil {
@@ -127,4 +136,22 @@ func sttBackendResources(registry *catalog.EngineRegistry) []string {
 		}
 	}
 	return resources
+}
+
+// Only the injected endpoint can wake the declared local speaker provider.
+// Ignore arbitrary resource names and providers for other capabilities.
+func (env Env) speakerRecoveryResource(registry *catalog.EngineRegistry, enabled bool) string {
+	if !enabled || !env.managedSpeaker || registry == nil {
+		return ""
+	}
+	_, method, ok := registry.ActiveSpeakerMethod()
+	if !ok || method.Status == "reserved" {
+		return ""
+	}
+	for _, p := range catalog.ByCapability(catalog.CapabilitySpeaker) {
+		if slug, ok := catalog.ResourceSlugForProviderID(p.ID); ok && slug == method.BackendResource {
+			return slug
+		}
+	}
+	return ""
 }

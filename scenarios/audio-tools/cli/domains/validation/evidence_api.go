@@ -20,6 +20,10 @@ func requireLabQualificationEvidenceAPI(ctx context.Context, client experimentco
 	_, err := client.ListQualificationEvidence(ctx, connect.NewRequest(&experimentv1.ListQualificationEvidenceRequest{
 		EngineId: "__audio_tools_evidence_api_preflight__",
 	}))
+	return qualificationEvidenceError(err, command)
+}
+
+func qualificationEvidenceError(err error, command string) error {
 	if err == nil {
 		return nil
 	}

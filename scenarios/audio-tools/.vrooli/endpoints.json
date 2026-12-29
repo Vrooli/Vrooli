@@ -898,19 +898,47 @@
       "category": "voiceclone",
       "rest_exception": {
         "reason": "ops_probe",
-        "note": "Local operator readiness probe for the explicit clone/extract route; consumed by curl and the UI without a Connect client."
+        "note": "The UI and local operators check clone and extraction readiness over HTTP.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
       "id": "voiceclone.synthesize",
       "path": "/v1/voiceclone/synthesize",
       "method": "POST",
-      "summary": "Clone a consented voice across a script (multipart source+consent+text; returns WAV)",
-      "description": "Requires a signed consent record bound to the exact source WAV digest; fails closed on missing, mismatched, expired or revoked consent and on samples outside the small-sample guard.",
+      "summary": "Generate or measure a consented voice with multipart source, consent and text",
+      "description": "Requires signed, unexpired and unrevoked consent bound to the source WAV and checks the sample size and active speech. Set qualify=true to return JSON match and defect readings without audio.",
       "category": "voiceclone",
       "rest_exception": {
         "reason": "multipart_upload",
-        "note": "Carries the consent-bound source WAV plus signed consent JSON as one multipart upload; returns WAV with consent/route headers and never caches audio."
+        "note": "Carries the consent-bound WAV and signed record as one upload. The response is uncached WAV or measurement JSON.",
+        "proto_payloads": {
+          "request": {
+            "transport": "multipart/form-data",
+            "conformance": "transport_only"
+          },
+          "response": {
+            "transport": "binary",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     },
     {
@@ -922,7 +950,21 @@
       "category": "voiceclone",
       "rest_exception": {
         "reason": "multipart_upload",
-        "note": "Carries the input WAV (and optional target WAV) as multipart; returns enhanced WAV with signal-processing telemetry headers."
+        "note": "Accepts a WAV and optional target WAV. Returns enhanced audio with processing metrics in the headers.",
+        "proto_payloads": {
+          "request": {
+            "transport": "multipart/form-data",
+            "conformance": "transport_only"
+          },
+          "response": {
+            "transport": "binary",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
       }
     }
   ]

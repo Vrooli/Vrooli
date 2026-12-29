@@ -1,9 +1,10 @@
 {
   "schema": "audio-evidence-selection-rule/v1",
-  "id": "audio-evidence-lexicographic-v2",
+  "id": "audio-evidence-lexicographic-v3",
   "description": "Lexicographic eligibility and ordering over stored readings. No weights, no multiplication, no combined score.",
   "arithmetic": "none",
   "aggregation": "median",
+  "dictation": {"min_comparisons": 4, "max_age_days": 30},
   "eligibility": [
     {"id": "platform", "kind": "platform_matches"},
     {"id": "measured", "kind": "has_readings", "min": 1},

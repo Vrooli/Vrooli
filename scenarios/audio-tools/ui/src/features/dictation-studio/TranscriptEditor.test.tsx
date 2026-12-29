@@ -96,4 +96,41 @@ describe("TranscriptEditor", () => {
     expect(screen.getByRole("status")).toHaveTextContent(strings.dictationStudio.insertTranscriptRefused);
     expect(writeText).not.toHaveBeenCalled();
   });
+
+  it("protects the full text beyond the advertised legacy limit", async () => {
+    const request = vi.fn();
+    vi.stubGlobal("panInsertion", { available: vi.fn().mockResolvedValue(true), request });
+    const value = "🙂".repeat(256) + "!";
+    renderWithProviders(<TranscriptEditor value={value} onChange={() => {}} />);
+    expect(await screen.findByRole("button", { name: strings.dictationStudio.insertTranscript })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent(strings.dictationStudio.insertionTooLong);
+    expect(screen.getByTestId(selectors.dictationStudio.transcriptEditor)).toHaveValue(value);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it.each(["inserted", "unconfirmed"])("locks a long draft after %s and limits undo to a positive receipt", async result => {
+    const user = userEvent.setup();
+    const request = vi.fn().mockResolvedValue(result);
+    const undo = vi.fn().mockResolvedValue("undone");
+    vi.stubGlobal("panInsertion", { available: vi.fn().mockResolvedValue(true), maxBytes: vi.fn().mockResolvedValue(16384), request, undo });
+    const value = "🙂".repeat(256) + "!";
+    renderWithProviders(<TranscriptEditor value={value} onChange={() => {}} />);
+    const button = await screen.findByRole("button", { name: strings.dictationStudio.insertTranscript });
+    await user.click(button);
+    expect(button).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: strings.dictationStudio.copyTranscript }));
+    expect(request).toHaveBeenCalledExactlyOnceWith(value);
+    expect(button).toBeDisabled();
+    const action = screen.queryByRole("button", { name: strings.dictationStudio.undoInsertion });
+    if (result === "unconfirmed") {
+      expect(action).toBeNull();
+      expect(screen.getByRole("status")).toHaveTextContent(strings.dictationStudio.insertTranscriptUnconfirmed);
+    } else {
+      if (!action) throw new Error("Undo unavailable");
+      await user.click(action);
+      expect(undo).toHaveBeenCalledOnce();
+      expect(button).toBeEnabled();
+      expect(screen.getByRole("status")).toHaveTextContent(strings.dictationStudio.insertionUndone);
+    }
+  });
 });

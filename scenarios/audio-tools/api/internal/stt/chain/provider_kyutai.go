@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"audio-tools/internal/routejobs"
+
 	"github.com/gorilla/websocket"
 
 	"audio-tools/internal/httpc"
@@ -452,28 +454,17 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 			}
 		}()
 
-		// Legacy backends can receive the first chunk once the start header is
-		// on the wire. The resource reads it from its bounded websocket receive
-		// buffer while it completes admission, removing a readiness round-trip
-		// from first-token latency. Hold all subsequent chunks until ready so a
-		// queued session never accumulates unbounded audio at the resource.
-		waitForReady := func() bool {
+		go func(ctx context.Context) {
+			// FIFO waiters can send End, but the resource rejects even the
+			// first PCM batch until the decoder has been assigned.
 			select {
 			case <-readyForAudio:
-				return true
 			case <-ctx.Done():
+				return
 			case <-streamDone:
-			}
-			return false
-		}
-		go func(ctx context.Context) {
-			if p.compositionSHA256 != "" && !waitForReady() {
 				return
 			}
 			if !send(websocket.BinaryMessage, first.Audio, &first) {
-				return
-			}
-			if !waitForReady() {
 				return
 			}
 			for {
@@ -665,7 +656,7 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 		defer close(events)
 		first, ok := awaitFirstAudioChunk(ctx, chunks)
 		if ok {
-			err := p.runInference(ctx, providerID, func(work context.Context) error {
+			err := p.runInference(ctx, providerID, routejobs.StandardInference, func(work context.Context) error {
 				run(work, first)
 				return nil
 			})

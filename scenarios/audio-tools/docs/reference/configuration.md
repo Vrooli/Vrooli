@@ -365,33 +365,35 @@ Dictation Studio experiment for corpus-grade analysis.
 
 ### Speaker isolation ("only my voice") — audio-domain stage
 
-The audio-domain egress stage rejects voices that are not the enrolled
-speaker (e.g. background music, a second person). It is configured via a
-**separate** admin surface (`SpeakerConfig`, `Get/UpdateSpeakerConfig` +
-`audio-tools` speaker commands), not the `StreamConfig` levers above,
-because it carries enrolled-profile bindings. It applies only to segments
-that carry audio (the Whisper PCM path); Passthrough engines bypass it.
-Enrollment + verification are backed by the native `sherpa-onnx` resource,
-which owns the embeddings. A profile is one
+Configure enrolled voices separately from StreamConfig with `SpeakerConfig`
+and the Audio Tools speaker commands. The local `speaker-verification`
+resource owns enrollment and verification. For an enabled recording with
+bound profiles, Audio Tools can start the declared local verifier on a
+connection failure. It retries the metadata probe once. A status check,
+a custom endpoint, or `STT_AUTO_ENSURE=false` leaves the worker alone.
+Recovery never replays a recording to start the worker.
+
+A profile is one
 identity holding **N labeled enrollment clips** (different devices / speaking
 styles); the resource trims each clip to its voiced span before embedding (Silero
 VAD by default, automatic fallback to energy VAD when the model load fails) and
 verifies via **max-cosine across all clips in the profile** (the v0.4 scoring
 model — centroid aggregation was dropped because spectrally divergent enrollment
-clips pulled the mean toward neutral and depressed genuine scores). The egress decision
-is **session-stateful**: it accumulates per-segment scores (EMA) and never
-rejects until `min_decision_seconds` of voiced audio has accrued (warm-up), so a
-short first utterance is not falsely dropped.
+clips pulled the mean toward neutral and depressed genuine scores). In filter mode the same identity check applies
+to uploads and streaming segments. A verified nonmatch is rejected even
+during warm-up and after a strong previous match. After warm-up the
+smoothed session score must also pass. Missing audio, too little voice or
+an unavailable verifier can reach review only with explicit fallback.
 
 | Lever | Type | Default | Audience | Trade-off |
 |---|---|---|---|---|
 | `speaker.enabled` | bool | `false` | operator | Master switch. Off omits the audio-domain stage entirely (zero overhead). |
 | `speaker.mode` | enum: `off`, `filter`, `advisory` | `filter` (when enabled) | operator | `filter` rejects non-matching segments; `advisory` scores only (never blocks); `off` skips the stage. |
-| `speaker.threshold` | double | `0.5` | operator | Match threshold on the smoothed session score. Higher = stricter (more false rejections); lower = more permissive (other voices leak through). **Calibrate against real voices — see below.** |
+| `speaker.threshold` | double | `0.5` | operator | Match threshold for segment verification and the smoothed session score. Higher = stricter (more false rejections); lower = more permissive (other voices leak through). **Calibrate against real voices — see below.** |
 | `speaker.profile_ids` | string[] | `[]` | operator | Enrolled profiles to match against. At least one required when enabled. |
 | `speaker.reject_behavior` | enum: `drop`, `show-muted` | `drop` | operator | What the consumer does with a rejected segment. |
-| `speaker.fallback_without_verification` | bool | `false` | operator | When the resource is down or no profile is bound: `true` lets segments through (flagged unverified on the rejection event), `false` rejects. |
-| `speaker.min_decision_seconds` | double | `3.0` | operator | Warm-up window: voiced seconds that must accrue before the session verifier may reject. `0` uses the default. |
+| `speaker.fallback_without_verification` | bool | `false` | operator | In filter mode, allow degraded drafts when identity cannot be established. Leave off to require a positive match for every segment. |
+| `speaker.min_decision_seconds` | double | `3.0` | operator | Voiced seconds required before applying the smoothed session threshold. `0` uses the default. |
 | `speaker.score_smoothing` | double | `0.4` | operator | EMA alpha `(0,1]` on per-segment scores so the session decision stops swinging mid-utterance. `0` uses the default. |
 
 **Canonical default threshold = 0.5** across all layers (engine manifest,
@@ -427,24 +429,22 @@ warning is `false`. The verify response surfaces `best_clip_id`,
 `best_clip_label`, `best_clip_score`, `n_clips`, and `vad_model` so an operator
 can see *which* enrollment matched and under *which* VAD.
 
-The active egress isolation **method** (`verification`) is selected by the
-engine manifest's `speakerIsolation.active` field — swapping it is a one-field
-manifest edit, not an operator lever. (The egress gate filters *text*; isolating
-the *audio* of the enrolled speaker is the separate ingress stage below.)
+The engine manifest's `speakerIsolation.active` field selects the verification
+method that controls which words can leave the server. Extraction changes
+the audio sent to recognition.
 
-### Target-speaker extraction ("pull my voice out") — ingress stage
+### Target-speaker extraction
 
 Extraction attempts to isolate an enrolled speaker's audio before recognition.
 The resource separates source candidates and scores their embeddings against
-the enrolled profile. The default `sherpa-onnx` adapter combines Spleeter
-vocal/accompaniment separation with a 3D-Speaker embedding model. The
-SpeechBrain resource implements the same contract with a SepFormer
-two-speaker separator and ECAPA embeddings. Verification separately scores
-speaker identity for transcript filtering.
+the enrolled profile. The SpeechBrain resource provides a SepFormer
+two-speaker separator and ECAPA embeddings. The `sherpa-onnx` adapter's
+Spleeter model separates vocals from accompaniment. Audio Tools treats it
+as unavailable for isolating one voice from other speakers.
 
 | Lever | Type | Default | Audience | Trade-off |
 |---|---|---|---|---|
-| `speaker.extraction_enabled` | bool | `false` | operator | Isolate the enrolled speaker's voice before recognition. Requires `speaker.enabled=true`, a bound profile, and the extraction-capable resource. Streaming uses 1.5 s canonical-PCM windows to satisfy the resource's default 1 s minimum verified voiced duration with 500 ms of pause headroom; expect the first extraction result after the first full window. GPU recommended. |
+| `speaker.extraction_enabled` | bool | `false` | operator | Requires `speaker.enabled=true`, a bound profile and a speaker separator. Default Whisper streaming uses 1.5 s PCM windows to allow 500 ms of pauses above the usual one second of voiced audio. |
 
 ```bash
 # Enable (after enrolling + binding a profile, as above):
@@ -466,12 +466,22 @@ the original must score at least 0.10 higher to win. This can preserve words
 but can also retain background voices. Filter mode skips this comparison.
 Streaming still verifies the final segment independently.
 
-For a Whisper stream, Audio Tools skips separation when the resource reports a
-minimum voiced duration longer than the entire PCM window. The original
-window reaches the recognizer, and speaker filtering still applies to
-completed segments. Strict filtering without fail-open also withholds live
-previews, whose text has no audio range the server can verify. Completed
-segments allowed by the configured filter still appear.
+Default Whisper streaming allows 500 ms per separation window. A timeout
+skips further separation for the turn. The server also skips a window
+shorter than the resource's minimum voiced duration. Failed extraction
+preserves the original audio and marks affected speech as degraded.
+With speaker verification active, previews have no verified audio span
+and stay hidden. The CLI withholds degraded text.
+
+The experimental [`--segment-separation` option](cli-commands.md) moves
+separation after voice activity detection for one new `whisper-local` VAD
+stream. The server checks that filtering and extraction are enabled and
+that the worker has clips for every configured profile. It confirms the
+option before the CLI sends audio. Each completed span gets up to six
+seconds for separation. A timeout skips further separation on this turn.
+The recognizer and verifier use the same span. This can recover longer
+utterances when short windows time out on CPU, at a cost of several seconds
+per span. It leaves the saved configuration and Pan's default unchanged.
 
 **Default posture: OFF.** Verification ships disabled (`speaker.enabled=false`,
 effectively `mode=off`) so the gate adds zero overhead until an operator opts
@@ -496,12 +506,9 @@ audio-tools stt speaker-config --mode advisory
 > After enrolling, re-confirm the threshold (`0.35` default) against your own
 > voice in `advisory` mode before committing to `filter`.
 
-> **Scope — Whisper VAD path only.** The gate runs over each segment's
-> canonical PCM, which only the VAD/overlap (Whisper) strategies produce.
-> Native-streaming engines (Kyutai and sherpa-onnx `passthrough`) emit no per-segment audio,
-> so verification cannot run on them and segments pass through unverified.
-> Audio-domain *target extraction* (isolating your voice before recognition)
-> is the engine-agnostic answer and is tracked separately.
+> **Missing audio.** When verification is active and a segment lacks
+> usable audio, strict filtering rejects the segment. Advisory mode or
+> an explicit fallback policy can allow a degraded draft for review.
 
 ### Streaming noise suppression
 

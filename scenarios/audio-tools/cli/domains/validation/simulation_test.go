@@ -103,19 +103,3 @@ func TestSimulatedSettlementRejectsDuplicateReservationAndOverSettlement(t *test
 	require.True(t, ledger.finalize("op", 2))
 	require.Equal(t, 2, ledger.debit)
 }
-
-func TestAcceptanceClaimPassesRequiresExplicitSimulationEnvelope(t *testing.T) {
-	claim := map[string]any{"in_band": true, "negative_controls_passed": true}
-	receipt := map[string]any{
-		"passed": true, "target_revision": "portable-voice-v2", "method": "audio-tools-acceptance-v2",
-		"execution_lane": "simulated", "simulated_as_native": false,
-		"acceptance": map[string]any{"explicit-routing": claim},
-	}
-	require.True(t, acceptanceClaimPasses(receipt))
-
-	delete(receipt, "execution_lane")
-	require.False(t, acceptanceClaimPasses(receipt), "missing lane must not pass")
-	receipt["execution_lane"] = "simulated"
-	receipt["simulated_as_native"] = true
-	require.False(t, acceptanceClaimPasses(receipt), "simulated-as-native must not pass")
-}

@@ -8,17 +8,15 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { Tabs, type TabsItem } from "@vrooli/react-component-library/Tabs/1";
 import { PageHeader } from "@vrooli/react-component-library/PageHeader/2";
 import { useToastActions } from "@vrooli/react-component-library/ToastManager/1";
-import { ApiErrorState } from "../../components/composites/ApiErrorState";
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
 import { selectors } from "../../consts/selectors";
-import { ClipSource, createClip } from "../../services/corpus";
+import { corpusKey, createClip } from "./clipStore";
 import { DictationRecorder, type CapturedClip } from "./DictationRecorder";
 import { TranscriptEditor } from "./TranscriptEditor";
 import { TagInput } from "./TagInput";
 import { PromptPlayback } from "./PromptPlayback";
-import { CorpusListView } from "./CorpusListView";
-import { ExperimentLabView } from "./ExperimentLabView";
+import { LocalCorpus } from "./LocalCorpus";
 import { CUSTOM_SCRIPT_ID, DICTATION_SCRIPTS, findDictationScript } from "./scripts";
 
 type Mode = "free" | "scripted";
@@ -30,6 +28,7 @@ export function DictationStudioPage() {
   const navigationGuard = useOutletContext<AppNavigationGuard | null>();
 
   const [tab, setTab] = useState("record");
+  const [clipId, selectClip] = useState("");
   const [mode, setMode] = useState<Mode>("free");
   const [selectedScriptId, setSelectedScriptId] = useState(CUSTOM_SCRIPT_ID);
   const [scriptedPrompt, setScriptedPrompt] = useState("");
@@ -41,16 +40,16 @@ export function DictationStudioPage() {
   const referenceText = catalogScriptLocked ? selectedScript.text : transcript;
 
   const save = useMutation({
+    gcTime: 0,
     mutationFn: () => {
       if (!captured) throw new Error("no captured audio");
       return createClip({
         audio: captured.audio,
         referenceText: referenceText.trim(),
         tags,
-        durationMs: captured.durationMs,
+        transcript: captured.transcript,
         sampleRateHz: captured.sampleRateHz,
-        format: "pcm_s16le",
-        source: mode === "scripted" ? ClipSource.SCRIPTED : ClipSource.FREE_FORM,
+        source: mode,
       });
     },
     onSuccess: () => {
@@ -58,7 +57,8 @@ export function DictationStudioPage() {
       setCaptured(null);
       setTranscript("");
       setTags([]);
-      void qc.invalidateQueries({ queryKey: ["corpus", "clips"] });
+      selectClip("");
+      void qc.invalidateQueries({ queryKey: corpusKey });
     },
   });
 
@@ -84,7 +84,7 @@ export function DictationStudioPage() {
     { id: "lab", label: t(strings.dictationStudio.tabLab) },
   ];
   const panelContent = tab === "record" ? (
-    <div className="flex flex-col gap-4">
+    <fieldset className="flex min-w-0 flex-col gap-4" disabled={save.isPending}>
       <Panel title={t(strings.dictationStudio.modeTitle)}>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -150,6 +150,7 @@ export function DictationStudioPage() {
 
       <Panel title={t(strings.dictationStudio.recordTitle)}>
         <DictationRecorder
+          onTurnStart={() => { setCaptured(null); save.reset(); }}
           onCaptured={onCaptured}
           onTranscript={(text) => setTranscript(mode === "scripted" ? scriptedPrompt : text)}
         />
@@ -176,14 +177,11 @@ export function DictationStudioPage() {
         {!canSave ? (
           <p className="text-xs text-app-muted-foreground">{t(strings.dictationStudio.saveDisabledHint)}</p>
         ) : null}
-        {save.isError ? <ApiErrorState error={save.error} onRetry={() => save.mutate()} /> : null}
+        <p className="text-xs text-app-muted-foreground">{t(strings.dictationStudio.localNotice)}</p>
+        {save.isError && <p role="alert">{t(strings.dictationStudio.storageError)}</p>}
       </div>
-    </div>
-  ) : tab === "corpus" ? (
-    <Panel title={t(strings.dictationStudio.corpusTitle)}>
-      <CorpusListView />
-    </Panel>
-  ) : <ExperimentLabView />;
+    </fieldset>
+  ) : <LocalCorpus lab={tab === "lab"} id={clipId} select={selectClip} onCompare={() => setTab("lab")} />;
   const panels = Object.fromEntries(tabs.map(({ id }) => [id, panelContent]));
 
   return (

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,10 +16,11 @@ func assertCoverageFloors(t *testing.T, floors map[string]int, extraArgs []strin
 	for pkg := range floors {
 		packages = append(packages, "./"+strings.TrimPrefix(pkg, "audio-tools/"))
 	}
-	// Serial package execution keeps this nested race+coverage sweep stable while
-	// the outer scenario suite is testing packages in parallel. The floor is
-	// about coverage, not maximum test-runner fan-out.
-	args := []string{"test", "-p=1"}
+	// Keep the independent race build bounded while the scenario suite runs.
+	// Serial linking and one post-exit sleep per package exhausted the suite's
+	// time budget on a busy host before it could report any floor violations.
+	slices.Sort(packages)
+	args := []string{"test", "-p=3"}
 	args = append(args, extraArgs...)
 	args = append(args, "-race", "-cover", "-timeout", "300s")
 	args = append(args, packages...)
@@ -36,9 +38,12 @@ func assertCoverageFloors(t *testing.T, floors map[string]int, extraArgs []strin
 		cmd.Env = append(cmd.Env, entry)
 	}
 	cmd.Env = append(cmd.Env, "TMPDIR="+tempRoot, "TMP="+tempRoot, "TEMP="+tempRoot)
+	if _, configured := os.LookupEnv("GORACE"); !configured {
+		cmd.Env = append(cmd.Env, "GORACE=atexit_sleep_ms=0")
+	}
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		t.Fatalf("run package coverage: %v\n%s", err, output)
+		t.Fatalf("run package coverage: %v\n%s\n%s", err, output, coverageFailures(output))
 	}
 
 	coverageLine := regexp.MustCompile(`(?m)^ok\s+(audio-tools/\S+).*coverage:\s+([0-9]+(?:\.[0-9]+)?)%`)
@@ -58,5 +63,20 @@ func assertCoverageFloors(t *testing.T, floors map[string]int, extraArgs []strin
 		if coverage < float64(floor) {
 			t.Errorf("%s: %.1f%% coverage is below the %d%% floor", pkg, coverage, floor)
 		}
+	}
+}
+
+// Test Genie keeps the tail of a failing test. Keep the first failing test
+// and package visible even if many successful packages follow it.
+func coverageFailures(output []byte) string {
+	failures := regexp.MustCompile(`(?m)^(?:--- FAIL: |FAIL[ \t]+|panic: |WARNING: DATA RACE).*$`)
+	return strings.Join(failures.FindAllString(string(output), 6), "\n")
+}
+
+func TestCoverageFailures(t *testing.T) {
+	report := "--- FAIL: TestAudio (0.03s)\n    audio_test.go:1: failed\nFAIL\taudio-tools/handlers/stt\t0.2s\n" +
+		strings.Repeat("ok  \taudio-tools/other\t1.0s\tcoverage: 95.0% of statements\n", 40) + "FAIL\n"
+	if got := coverageFailures([]byte(report)); got != "--- FAIL: TestAudio (0.03s)\nFAIL\taudio-tools/handlers/stt\t0.2s" {
+		t.Fatalf("missing coverage failure details: %q", got)
 	}
 }

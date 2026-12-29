@@ -1,4 +1,6 @@
-# Speaker-attributed corpus evaluation
+# Historical speaker-attributed corpus evaluation
+
+This page describes the retired server harness. The [current local corpus](eval-harness.md) holds plain references and tags. Its export has no timed annotations, authenticated reviewer receipt or speaker attribution score.
 
 Corpus timed references may include a `speaker_id` on each word. The labels are
 anonymous and local to one clip. Word intervals are ordered by start time and

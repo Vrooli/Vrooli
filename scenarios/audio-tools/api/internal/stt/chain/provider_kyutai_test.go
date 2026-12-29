@@ -693,7 +693,7 @@ func TestKyutaiProvider_MapsAdmissionLifecycleAndApproximateSpan(t *testing.T) {
 	require.Equal(t, "approximate", segment.AlignmentQuality)
 }
 
-func TestKyutaiProvider_SendsOnlyFirstPCMBeforeAdmissionReady(t *testing.T) {
+func TestKyutaiProvider_HoldsPCMUntilAdmissionReady(t *testing.T) {
 	up := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
 	preReadyAudio := make(chan bool, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -702,9 +702,6 @@ func TestKyutaiProvider_SendsOnlyFirstPCMBeforeAdmissionReady(t *testing.T) {
 			return
 		}
 		defer conn.Close()
-		// Start is allowed while queued. The adapter may send one bounded first
-		// batch so the resource can receive it while admission completes, but it
-		// must not stream the rest of the turn before ready.
 		type inbound struct {
 			mt  int
 			err error
@@ -722,17 +719,21 @@ func TestKyutaiProvider_SendsOnlyFirstPCMBeforeAdmissionReady(t *testing.T) {
 		if first := <-inboundFrames; first.err != nil {
 			return
 		}
+		if err = conn.WriteJSON(map[string]any{"type": "queued", "position": 2}); err != nil {
+			return
+		}
 		select {
-		case early := <-inboundFrames:
-			preReadyAudio <- early.err == nil && early.mt == websocket.BinaryMessage
+		case <-inboundFrames:
+			preReadyAudio <- true
+			return
 		case <-time.After(75 * time.Millisecond):
 			preReadyAudio <- false
 		}
-		_ = conn.WriteMessage(websocket.TextMessage, []byte(vendorws.EncodeJSON(map[string]any{"type": "ready"})))
-		// Drain the remaining terminal control before completing; the first PCM
-		// batch was consumed by the bounded pre-ready probe above.
-		for i := 0; i < 1; i++ {
-			if frame := <-inboundFrames; frame.err != nil {
+		if err = conn.WriteJSON(map[string]any{"type": "ready"}); err != nil {
+			return
+		}
+		for _, want := range []int{websocket.BinaryMessage, websocket.TextMessage} {
+			if frame := <-inboundFrames; frame.err != nil || frame.mt != want {
 				return
 			}
 		}
@@ -747,9 +748,10 @@ func TestKyutaiProvider_SendsOnlyFirstPCMBeforeAdmissionReady(t *testing.T) {
 	close(chunks)
 	events, err := p.TranscribeStreaming(context.Background(), sttchain.StreamStart{}, chunks)
 	require.NoError(t, err)
-	for range events {
+	for event := range events {
+		require.NoError(t, event.Error)
 	}
-	require.True(t, <-preReadyAudio, "the first bounded PCM batch should overlap backend admission")
+	require.False(t, <-preReadyAudio, "queued audio must remain local until the decoder sends ready")
 }
 
 func TestKyutaiProvider_SendsStartHeaderThenPCM(t *testing.T) {

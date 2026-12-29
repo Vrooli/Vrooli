@@ -10,8 +10,10 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"audio-tools/internal/audioformat"
+	"audio-tools/internal/stt/egress"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 )
 
@@ -39,7 +41,7 @@ func TestStreamExtractionSkipsWindowsThatCannotMeetVerificationFloor(t *testing.
 			_, _ = w.Write(make([]byte, audioformat.CanonicalSampleRate*audioformat.CanonicalBytesPerSample))
 		case "/v1/verify":
 			verifyCalls.Add(1)
-			_ = json.NewEncoder(w).Encode(sttpipeline.SpeakerVerifyResult{ProfileID: "reader", Score: .75, Matched: true, Sufficient: true})
+			_ = json.NewEncoder(w).Encode(sttpipeline.SpeakerVerifyResult{NClips: 1, ProfileID: "reader", Score: .75, Matched: true, Sufficient: true})
 		}
 	}))
 	defer server.Close()
@@ -90,10 +92,16 @@ func TestExtractionRefusesVocalsSeparatorAndRetriesUnavailableMetadata(t *testin
 
 		client := &sttpipeline.SpeakerClient{BaseURL: server.URL, Doer: server.Client()}
 		cfg := sttpipeline.SpeakerConfig{Enabled: true, Mode: "filter", ExtractionEnabled: true, ProfileIDs: []string{"reader"}}
-		extractor := newExtraction(cfg, client, streamWindow)
+		extractor := prepareSpeaker(t.Context(), cfg, client, streamWindow)
 		pcm := make([]byte, audioformat.CanonicalSampleRate*audioformat.CanonicalBytesPerSample)
-		if _, err := extractor.Extract(context.Background(), pcm); err == nil || errors.Is(err, errVocalsOnlySeparator) {
-			t.Fatalf("expected a transient metadata error, got %v", err)
+		if !streamWindow {
+			// Uploads defer the first metadata read until extraction.
+			if _, err := extractor.Extract(t.Context(), pcm); err == nil || errors.Is(err, errVocalsOnlySeparator) {
+				t.Fatalf("expected a transient metadata error, got %v", err)
+			}
+		}
+		if infoCalls.Load() != 1 {
+			t.Fatal("expected one failed probe before retry")
 		}
 		for range 2 {
 			if _, err := extractor.Extract(context.Background(), pcm); !errors.Is(err, errVocalsOnlySeparator) {
@@ -153,10 +161,10 @@ func TestExtractionKeepsOriginalOnlyWithStrongerSameProfileProof(t *testing.T) {
 					http.Error(w, "missing audio", http.StatusBadRequest)
 					return
 				}
-				proof := sttpipeline.SpeakerVerifyResult{ProfileID: "reader", Score: .55, Sufficient: true, Matched: true}
+				proof := sttpipeline.SpeakerVerifyResult{NClips: 1, ProfileID: "reader", Score: .55, Sufficient: true, Matched: true}
 				if bytes.Equal(audio[44:], original) {
 					proof = sttpipeline.SpeakerVerifyResult{
-						ProfileID: tc.originalProfile, Score: tc.originalScore, Sufficient: tc.sufficient, Matched: tc.matched,
+						NClips: 1, ProfileID: tc.originalProfile, Score: tc.originalScore, Sufficient: tc.sufficient, Matched: tc.matched,
 					}
 				} else if !bytes.Equal(audio[44:], separated) {
 					http.Error(w, "unexpected audio", http.StatusBadRequest)
@@ -190,25 +198,44 @@ func TestExtractionKeepsOriginalOnlyWithStrongerSameProfileProof(t *testing.T) {
 	}
 }
 
-func TestStreamSharedSeparationKeepsIndependentVerification(t *testing.T) {
+func TestSharedSeparationKeepsIndependentVerification(t *testing.T) {
+	t.Run("stream", func(t *testing.T) { testSharedSeparation(t, 16000, true) })
+	t.Run("upload", func(t *testing.T) { testSharedSeparation(t, 48000, false) })
+}
+
+func testSharedSeparation(t *testing.T, samples int, stream bool) {
 	var batches, checks atomic.Int64
+	original := bytes.Repeat([]byte{9, 9}, samples)
+	one, two := bytes.Repeat([]byte{1, 2}, samples), bytes.Repeat([]byte{3, 4}, samples)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/v1/info":
-			io.WriteString(w, `{"extraction_model":"sepformer","stream_extraction_batch":true}`)
+			io.WriteString(w, `{"extraction_model":"sepformer","stream_extraction_batch":true,"extraction_batch_max_total_samples":1440000}`)
 		case "/v1/extract-batch":
 			batches.Add(1)
 			if r.FormValue("profile_ids") != `["missing","one","two"]` {
 				t.Error("wrong profile order")
 			}
-			io.WriteString(w, `{"results":[null,{"profile_id":"one","matched":true,"audio":"AQI="},{"profile_id":"two","matched":true,"audio":"AwQ="}]}`)
+			file, _, err := r.FormFile("audio")
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer file.Close()
+			wav, _ := io.ReadAll(file)
+			if !bytes.Equal(wav, audioformat.WAVFromCanonicalPCM(original)) {
+				t.Error("separation did not receive the entire recording")
+			}
+			json.NewEncoder(w).Encode(map[string]any{"results": []any{nil,
+				map[string]any{"profile_id": "one", "matched": true, "audio": one},
+				map[string]any{"profile_id": "two", "matched": true, "audio": two}}})
 		case "/v1/verify":
 			checks.Add(1)
 			id := r.FormValue("profile_id")
-			expected := []byte{1, 2}
+			expected := one
 			score := .1
 			if id == "two" {
-				expected = []byte{3, 4}
+				expected = two
 				score = .8
 			}
 			file, _, err := r.FormFile("audio")
@@ -221,15 +248,56 @@ func TestStreamSharedSeparationKeepsIndependentVerification(t *testing.T) {
 			if !bytes.Equal(got, audioformat.WAVFromCanonicalPCM(expected)) {
 				t.Error("verified wrong source")
 			}
-			json.NewEncoder(w).Encode(sttpipeline.SpeakerVerifyResult{ProfileID: id, Score: score, Matched: score > .5, Sufficient: true})
+			json.NewEncoder(w).Encode(sttpipeline.SpeakerVerifyResult{NClips: 1, ProfileID: id, Score: score, Matched: score > .5, Sufficient: true})
 		default:
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
 	}))
 	defer server.Close()
-	ex := NewExtraction(t.Context(), sttpipeline.SpeakerConfig{Enabled: true, Mode: "filter", ExtractionEnabled: true, Threshold: .5, ProfileIDs: []string{"missing", "one", "two"}}, &sttpipeline.SpeakerClient{BaseURL: server.URL, Doer: server.Client()})
-	got, err := ex.Extract(t.Context(), []byte{9, 9})
-	if err != nil || !bytes.Equal(got, []byte{3, 4}) || batches.Load() != 1 || checks.Load() != 2 {
-		t.Fatalf("got %v err %v batches %d checks %d", got, err, batches.Load(), checks.Load())
+	cfg := sttpipeline.SpeakerConfig{Enabled: true, Mode: "filter", ExtractionEnabled: true, Threshold: .5, ProfileIDs: []string{"missing", "one", "two"}}
+	client := &sttpipeline.SpeakerClient{BaseURL: server.URL, Doer: server.Client()}
+	var got []byte
+	if stream {
+		var err error
+		got, err = NewExtraction(t.Context(), cfg, client).Extract(t.Context(), original)
+		if err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		var verdict egress.SpeakerVerdict
+		got, verdict = EvaluateBatch(t.Context(), cfg, client, original)
+		if !verdict.Matched || verdict.Policy() != "applied" || verdict.Score != .8 {
+			t.Fatalf("verdict %+v", verdict)
+		}
+	}
+	if !bytes.Equal(got, two) || batches.Load() != 1 || checks.Load() != 2 {
+		t.Fatalf("selected correct source=%t shared requests=%d candidate checks=%d", bytes.Equal(got, two), batches.Load(), checks.Load())
+	}
+}
+
+type coldVerifier struct{ deadline time.Time }
+
+func (v *coldVerifier) Do(req *http.Request) (*http.Response, error) {
+	v.deadline, _ = req.Context().Deadline()
+	return nil, context.DeadlineExceeded
+}
+
+func TestColdStreamVerifierFinishesWithinRecoveryWindowAndHonorsPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		fallback bool
+		policy   string
+	}{{false, "rejected"}, {true, "degraded"}} {
+		verifier := &coldVerifier{}
+		gate, _ := NewStreamStages(t.Context(), sttpipeline.SpeakerConfig{
+			Enabled: true, Mode: "filter", ProfileIDs: []string{"reader"}, Threshold: .5, FallbackWithoutVerification: tc.fallback,
+		}, &sttpipeline.SpeakerClient{BaseURL: "http://speaker.test", Doer: verifier}, nil)
+		before := time.Now()
+		verdict := gate.Evaluate(t.Context(), make([]byte, 32000))
+		if !verifier.deadline.After(before) || verifier.deadline.After(time.Now().Add(3*time.Second)) {
+			t.Fatalf("expected bounded final verification, got deadline %v", verifier.deadline)
+		}
+		if verdict.Policy() != tc.policy || verdict.Applied || verdict.Matched || verdict.Allowed != tc.fallback {
+			t.Fatalf("expected %s after timeout, got %+v", tc.policy, verdict)
+		}
 	}
 }

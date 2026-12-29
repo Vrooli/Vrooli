@@ -48,8 +48,8 @@ func TestEnergyVADCleanSpeechStartsAndSilenceEnds(t *testing.T) {
 		t.Fatal("silence never ended the turn")
 	}
 	gotSilenceMs := end.At.Sub(end.LastVoiceAt).Milliseconds()
-	if gotSilenceMs < 480 || gotSilenceMs > 540 {
-		t.Fatalf("silence before speech_end = %dms, want ~500ms", gotSilenceMs)
+	if want := int64(DefaultVADConfig().EndSilenceMs); gotSilenceMs != want {
+		t.Fatalf("silence before speech_end = %dms, want %dms", gotSilenceMs, want)
 	}
 }
 
