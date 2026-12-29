@@ -26,6 +26,137 @@ def _eq(got, want, ctx):
         raise AssertionError(f"{ctx}: got {got!r}, want {want!r}")
 
 
+def test_klein_trim_only_for_known_intermediate_states():
+    from types import SimpleNamespace
+
+    class Qwen3ForCausalLM:
+        def __init__(self):
+            self.model = SimpleNamespace(layers=list(range(36)), norm="normalize")
+            self.lm_head = "logits"
+
+    encoder = Qwen3ForCausalLM()
+    pipe = SimpleNamespace(text_encoder=encoder, encode_prompt=lambda text_encoder_out_layers=(9, 18, 36): None)
+    torch = SimpleNamespace(nn=SimpleNamespace(Identity=lambda: "identity"))
+    _diffusers._trim_klein_encoder(pipe, torch)
+    _eq((len(encoder.model.layers), encoder.model.norm, encoder.lm_head),
+        (36, "normalize", "logits"), "unknown tap contract retains full encoder")
+    pipe.encode_prompt = lambda text_encoder_out_layers=(9, 18, 27): None
+    _diffusers._trim_klein_encoder(pipe, torch)
+    _eq(encoder.model.layers, list(range(27)), "only blocks feeding selected hidden states")
+    _eq((encoder.model.norm, encoder.lm_head), ("identity", "identity"), "preserve raw final tap and skip logits")
+
+
+def test_runtime_freeze_is_scoped_to_one_shot_cli():
+    import __main__
+    from types import SimpleNamespace
+
+    with patch("gc.freeze") as freeze:
+        for module in (None, "image_tools_sidecar.worker", "image_tools_sidecar.test_diffusers_adapters"):
+            with patch.object(__main__, "__spec__", SimpleNamespace(name=module)):
+                _diffusers._freeze_cli_runtime()
+        freeze.assert_not_called()
+        with patch.object(__main__, "__spec__", SimpleNamespace(name="image_tools_sidecar.text_to_image")):
+            _diffusers._freeze_cli_runtime()
+        freeze.assert_called_once_with()
+
+
+def test_stream_layer_hooks():
+    from types import SimpleNamespace
+    from . import _stream_layers as layers
+
+    class Block:
+        def register_forward_pre_hook(self, hook):
+            self.before = hook
+
+        def parameters(self):
+            for address in (108, 100, 300):
+                yield SimpleNamespace(device=SimpleNamespace(type="cpu"), is_contiguous=lambda: True,
+                                      data_ptr=lambda: address, numel=lambda: 4, element_size=lambda: 2)
+
+    class Pipe:
+        num_timesteps = 2
+        transformer = SimpleNamespace(transformer_blocks=[Block()], single_transformer_blocks=[Block()])
+        text_encoder = SimpleNamespace(model=SimpleNamespace(layers=[Block()]))
+
+    pipe = Pipe()
+    events = []
+    with patch.object(layers, "_mappings", return_value=[(100, 200, 32, 1, "weights")]), \
+            patch.object(layers, "_prefetch", return_value=[]) as warm:
+        layers.observe(pipe, events.append, encoding=True)
+        layers.observe(pipe, events.append, encoding=False)
+        pipe.text_encoder.model.layers[0].before(None, ())
+        _eq(warm.call_count, 2, "only first blocks during setup")
+        for _ in range(2):
+            pipe.transformer.transformer_blocks[0].before(None, ())
+            _eq(warm.call_count, 3, "second block scheduled before first computes, on first pass only")
+            pipe.transformer.single_transformer_blocks[0].before(None, ())
+        _eq(events, ["encode-layer 1/1", "sample-layer 1/2 1/2", "sample-layer 1/2 2/2",
+                     "sample-layer 2/2 1/2", "sample-layer 2/2 2/2"], "actual layer order")
+        _eq(warm.call_count, 3, "no extra reads during repeat passes")
+        _eq(warm.call_args.args[1], [("weights", 1, 32, 48)], "merge adjacent mapped tensors")
+
+
+def test_resident_placement_reads_one_block_ahead_and_reports_real_transfers():
+    from types import SimpleNamespace
+    from . import _stream_layers as layers
+
+    events = []
+
+    class Block:
+        def __init__(self, name):
+            self.name = name
+
+        def to(self, device):
+            events.append((self.name, device))
+
+    def warm(pool, name):
+        events.append("read " + name)
+        return [SimpleNamespace(result=lambda: events.append("ready " + name))]
+
+    pipe = SimpleNamespace(transformer=SimpleNamespace(transformer_blocks=[Block("first")],
+                                                      single_transformer_blocks=[Block("last")]))
+    with patch.object(layers, "_mappings", return_value=[]), \
+            patch.object(layers, "_ranges", side_effect=lambda b,m: b.name), \
+            patch.object(layers, "_prefetch", side_effect=warm):
+        layers.resident(pipe, events.append, encoding=False)
+    _eq(events, ["read first", "denoiser-load 1/2", "ready first", "read last", ("first", "cuda"),
+                 "denoiser-load 2/2", "ready last", ("last", "cuda")], "single block lookahead")
+
+
+def test_prefetch_bounds_and_mapping_replacement():
+    from tempfile import NamedTemporaryFile
+    from . import _stream_layers as layers
+
+    with NamedTemporaryFile() as f, layers.ThreadPoolExecutor(max_workers=4) as pool:
+        inode = os.fstat(f.fileno()).st_ino
+        with patch.object(layers, "_CHUNK", 4), patch.object(os, "pread") as read:
+            tasks = layers._prefetch(pool, [(f.name, inode, 7, 34), (f.name, inode, 35, 36),
+                                           (f.name, inode + 1, 40, 45)])
+            for task in tasks:
+                task.result()
+            _eq(sorted((c.args[2], c.args[1]) for c in read.call_args_list),
+                [(7, 4), (11, 4), (15, 4), (19, 4), (23, 4), (27, 4), (31, 3)],
+                "each byte once, no gap, tiny range or replaced file")
+            read.side_effect = OSError("optional prefetch failed")
+            for task in layers._prefetch(pool, [(f.name, inode, 0, 4)]):
+                task.result()
+
+
+def test_sampling_progress_uses_real_steps_and_preserves_pipeline_inputs():
+    class Pipe:
+        num_timesteps = 4
+
+        def __call__(self, callback_on_step_end=None):
+            values = {"latents": object()}
+            assert callback_on_step_end(self, 1, 17, values) is values
+
+    pipe = Pipe()
+    with patch("sys.stderr", new_callable=io.StringIO) as stderr:
+        pipe(**_diffusers._sampling_progress(pipe))
+        _eq(stderr.getvalue().strip(), "IMAGE_TOOLS_PROGRESS step 2/4", "completed steps")
+    _eq(_diffusers._sampling_progress(lambda **kwargs: None), {}, "legacy call contract")
+
+
 def test_ip2p_defaults():
     k = build_call_kwargs("instruct-pix2pix", Params(prompt="make it winter"))
     _eq(k["prompt"], "make it winter", "ip2p prompt")
@@ -716,6 +847,10 @@ def test_staged_gpu_residency_floor_follows_the_largest_component():
         _sparse_component(small, "text_encoder", 8 * 10**9)
         _sparse_component(small, "transformer", 7_750_000_000)
         _eq(_diffusers.staged_min_free_bytes(small), 10 * gib, "4B floor")
+        _sparse_component(small, "text_encoder_2", 2 * gib)
+        _eq(_diffusers.staged_min_free_bytes(small), 8 * 10**9 + 4 * gib, "encoders coexist")
+        _sparse_component(small, "vae", 3 * gib)
+        _eq(_diffusers.staged_min_free_bytes(small), 7_750_000_000 + 5 * gib, "denoiser and VAE coexist")
         # klein 9B: an 18.2GB transformer needs more than any 16GB card holds.
         _sparse_component(large, "text_encoder", 16_400_000_000)
         _sparse_component(large, "transformer", 18_157_190_880)
@@ -900,6 +1035,46 @@ def test_gpu_placement_respects_admitted_budget_and_observed_free():
             pass
         else:
             raise AssertionError("invalid budget must fail closed")
+
+
+def test_only_admitted_staged_generation_caps_the_allocator_and_streams_when_required():
+    gib = 1024**3
+
+    class CUDA:
+        free = 16 * gib
+        limits = []
+
+        def mem_get_info(self):
+            return self.free, 16 * gib
+
+        def set_per_process_memory_fraction(self, fraction):
+            self.limits.append(fraction * 16 * gib)
+
+    class Torch:
+        cuda = CUDA()
+
+    torch = Torch()
+    with patch.dict(os.environ, {"IMAGE_TOOLS_GPU_BUDGET_BYTES": str(3584 << 20)}):
+        assert not _diffusers._staged_placement(torch, "/unused", "")[0]
+        _eq(torch.cuda.limits, [], "non-profiled placement keeps its process settings")
+        _eq(_diffusers._staged_placement(torch, "/unused", "streamed"),
+            (False, 3 * gib), "native generation reserves CUDA overhead")
+        _eq(torch.cuda.limits, [3 * gib], "cap leaves 512 MiB outside the allocator")
+
+    with patch.dict(os.environ, {"IMAGE_TOOLS_GPU_BUDGET_BYTES": str(12 * gib)}):
+        assert not _diffusers._staged_placement(torch, "/unused", "streamed")[0], "large streamed grants must never become resident"
+        assert _diffusers._staged_placement(torch, "/unused", "resident")[0]
+        torch.cuda.free = 9 * gib
+        assert not _diffusers._staged_placement(torch, "/unused", "resident")[0], "lost physical headroom"
+
+    for mode, budget in (("unknown", str(4 * gib)), ("resident", ""), ("streamed", "bad"),
+                         ("streamed", "1"), ("streamed", str(17 * gib))):
+        with patch.dict(os.environ, {"IMAGE_TOOLS_GPU_BUDGET_BYTES": budget}):
+            try:
+                _diffusers._staged_placement(torch, "/unused", mode)
+            except ValueError:
+                continue
+            raise AssertionError(f"accepted malformed grant {mode}/{budget}")
 
 
 def test_offload_accounts_for_large_component_and_unknown_footprint():

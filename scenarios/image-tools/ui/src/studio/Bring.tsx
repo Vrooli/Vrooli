@@ -14,8 +14,8 @@ export function Bring({editor:e}:{editor:Editor}) {
   const {tr,step,card}=e;
   const [photos,setPhotos]=useState(false);
   const [ref,choose]=useState("");
-  const {error,busy,attach,cancel}=useAttachment(choose);
-  const list=useStyles();
+  const {error,busy,attach,cancel,bind,dropping}=useAttachment(choose);
+  const list=useStyles(card?.engine==="ai");
   if(!step || !card)return null;
   const adapters=ingredients(step);
   const ready=list.data?.filter(a=>a.enabled && a.ready && a.install?.installed);
@@ -29,7 +29,7 @@ export function Bring({editor:e}:{editor:Editor}) {
   }
   if(photos) return <PhotoPicker choose={ids=>{choose("library:"+(ids[0]??""));setPhotos(false);}} onClose={()=>setPhotos(false)}/>;
   return <Sheet title={tr(ref?"What should it take?":"Bring in")} onClose={finish}>
-    <div className="ts-options">
+    <div className="ts-options" ref={bind} data-drop={dropping}>
       {busy ? <>
         <p role="status">{tr("Adding picture…")}</p>
         <button onClick={cancel}>{tr("Cancel")}</button>
@@ -64,6 +64,7 @@ export function Bring({editor:e}:{editor:Editor}) {
         {card===toolById.overlay && <p className="soft">{tr("Choose a small image or a logo.")}</p>}
       </>}
       {error && <p role="alert">{error}</p>}
+      {card.engine==="ai" && list.isPending && <p role="status">{tr("Loading…")}</p>}
       {list.isError && card.engine==="ai" && <p role="alert">{tr("Could not load styles.")} <button className="line" onClick={()=>void list.refetch()}>{tr("Try again")}</button></p>}
     </div>
   </Sheet>;

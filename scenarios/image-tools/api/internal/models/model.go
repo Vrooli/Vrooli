@@ -74,16 +74,13 @@ type Hardware struct {
 	CPUCapable  bool `json:"cpu_capable"`
 	GPURequired bool `json:"gpu_required"`
 	MinVRAMGB   int  `json:"min_vram_gb"`
-	// ResidentVRAMGB is the VRAM a run needs to keep every stage GPU-resident
-	// instead of streaming weights from host RAM. It is a preference above
-	// MinVRAMGB (the streamed floor), never a requirement: admission asks for it
-	// first, which lets the capacity broker reclaim idle resident models, and
-	// falls back to the floor when it is not granted. Zero means the model has
-	// no faster placement to ask for.
-	ResidentVRAMGB int      `json:"resident_vram_gb,omitempty"`
-	MinRAMGB       int      `json:"min_ram_gb"`
-	OSArch         []string `json:"os_arch"`
-	SpeedNote      string   `json:"speed_note"`
+	// ResidentVRAMGB is a faster staged placement using already free VRAM.
+	// GenerationVRAM qualifies a separate unconditioned text-to-image floor.
+	GenerationVRAM *GenerationVRAM `json:"generation_vram,omitempty"`
+	ResidentVRAMGB int             `json:"resident_vram_gb,omitempty"`
+	MinRAMGB       int             `json:"min_ram_gb"`
+	OSArch         []string        `json:"os_arch"`
+	SpeedNote      string          `json:"speed_note"`
 }
 
 // IO describes native input/output dimensions and constraints.

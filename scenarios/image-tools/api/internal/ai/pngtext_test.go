@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const testReceipt = `{"execution_device":"cuda","placement":"staged_text_encoder_then_denoiser:sequential_cpu_offload","gpu_peak_allocated_bytes":2106183680,"gpu_peak_reserved_bytes":2231369728}`
+const testReceipt = `{"execution_device":"cuda","placement":"staged_text_encoder_then_denoiser:sequential_cpu_offload","gpu_peak_allocated_bytes":2106183680,"gpu_peak_reserved_bytes":2231369728,"gpu_allocator_limit_bytes":3221225472}`
 
 // stampReceipt writes a PNG with the sidecar's receipt chunk, the way PIL does.
 func stampReceipt(t *testing.T, path, keyword, text string) {
@@ -25,7 +25,8 @@ func TestReceiptMetaReadsThePeakTheSidecarMeasured(t *testing.T) {
 	stampReceipt(t, path, "vrooli_masked_edit_provenance", testReceipt)
 	got := receiptMeta(path)
 	want := map[string]string{
-		"inference_device": "cuda", "inference_placement": "staged_text_encoder_then_denoiser:sequential_cpu_offload",
+		"inference_cuda_allocator_limit_bytes": "3221225472",
+		"inference_device":                     "cuda", "inference_placement": "staged_text_encoder_then_denoiser:sequential_cpu_offload",
 		"inference_cuda_peak_allocated_bytes": "2106183680", "inference_cuda_peak_reserved_bytes": "2231369728",
 	}
 	for key, value := range want {

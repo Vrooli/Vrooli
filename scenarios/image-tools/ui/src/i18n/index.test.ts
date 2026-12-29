@@ -125,7 +125,10 @@ describe("detectInitialLocale (fresh-import branches)", () => {
     vi.resetModules();
     window.localStorage.setItem(STORAGE_KEY, "ja");
     const mod = await import("./index");
+    await mod.localeReady;
     expect(mod.i18n.language).toBe("ja");
+    expect(mod.i18n.hasResourceBundle("ja","translation")).toBe(true);
+    expect(mod.i18n.hasResourceBundle("ar","translation")).toBe(false);
   });
 
   it("falls back to the navigator primary subtag when nothing is stored", async () => {
@@ -133,6 +136,7 @@ describe("detectInitialLocale (fresh-import branches)", () => {
     window.localStorage.clear();
     setNavigatorLanguage("ar-EG");
     const mod = await import("./index");
+    await mod.localeReady;
     expect(mod.i18n.language).toBe("ar");
   });
 
@@ -141,6 +145,7 @@ describe("detectInitialLocale (fresh-import branches)", () => {
     window.localStorage.clear();
     setNavigatorLanguage("fr-FR");
     const mod = await import("./index");
+    await mod.localeReady;
     expect(mod.i18n.language).toBe("en");
   });
 });

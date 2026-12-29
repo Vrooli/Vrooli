@@ -14,11 +14,12 @@ import (
 )
 
 type (
-	gpuDeviceContextKey  struct{}
-	gpuBudgetContextKey  struct{}
-	cpuThreadsContextKey struct{}
-	pythonRuntimeEnvKey  struct{}
-	headlessVulkanKey    struct{}
+	gpuDeviceContextKey    struct{}
+	gpuBudgetContextKey    struct{}
+	gpuPlacementContextKey struct{}
+	cpuThreadsContextKey   struct{}
+	pythonRuntimeEnvKey    struct{}
+	headlessVulkanKey      struct{}
 )
 
 // pythonRuntimeEnv binds probes and workers to the same managed environment.
@@ -42,7 +43,11 @@ func withPythonRuntime(ctx context.Context, python string) context.Context {
 
 func pythonProbeCommand(ctx context.Context, python string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, python, args...)
-	cmd.Env = inferenceEnvironment(pythonRuntimeEnv(python))
+	// Import-only probes do not have a job's CPU reservation. In particular,
+	// importing NumPy must not create one BLAS thread per logical CPU.
+	env := pythonRuntimeEnv(python)
+	limitThreadPools(env, 1)
+	cmd.Env = inferenceEnvironment(env)
 	return cmd
 }
 
@@ -85,8 +90,12 @@ func inferenceCommand(ctx context.Context, name string, args ...string) *exec.Cm
 	// Never inherit an unrelated process's budget. Only a live admission may
 	// tell a child how much GPU memory its placement is allowed to plan for.
 	overrides["IMAGE_TOOLS_GPU_BUDGET_BYTES"] = ""
+	overrides["IMAGE_TOOLS_GPU_PLACEMENT"] = ""
 	if budget, ok := ctx.Value(gpuBudgetContextKey{}).(int64); ok && budget > 0 {
 		overrides["IMAGE_TOOLS_GPU_BUDGET_BYTES"] = strconv.FormatInt(budget, 10)
+		if placement, ok := ctx.Value(gpuPlacementContextKey{}).(string); ok {
+			overrides["IMAGE_TOOLS_GPU_PLACEMENT"] = placement
+		}
 	}
 	for key, value := range pythonEnv {
 		overrides[key] = value
@@ -98,12 +107,7 @@ func inferenceCommand(ctx context.Context, name string, args ...string) *exec.Cm
 		overrides["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
 	}
 	if threads > 0 {
-		for _, key := range []string{"OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "IMAGE_TOOLS_CPU_THREADS"} {
-			overrides[key] = strconv.Itoa(threads)
-		}
-		// Software Vulkan (llvmpipe) sizes its own pool from this variable; a CPU
-		// job must stay inside the threads admission reserved.
-		overrides["LP_NUM_THREADS"] = strconv.Itoa(threads)
+		limitThreadPools(overrides, threads)
 	}
 	cmd.Env = inferenceEnvironment(overrides)
 	if headless, _ := ctx.Value(headlessVulkanKey{}).(bool); headless {
@@ -127,4 +131,13 @@ func inferenceEnvironment(overrides map[string]string) []string {
 		env = append(env, key+"="+value)
 	}
 	return modelenv.Apply(env, modelenv.ModeInference)
+}
+
+// Each backend reads a different variable. Rayon powers tokenizer batches
+// and llvmpipe has its own software Vulkan pool.
+func limitThreadPools(env map[string]string, threads int) {
+	value := strconv.Itoa(threads)
+	for _, key := range []string{"OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "IMAGE_TOOLS_CPU_THREADS", "LP_NUM_THREADS", "RAYON_NUM_THREADS", "NUMEXPR_NUM_THREADS"} {
+		env[key] = value
+	}
 }

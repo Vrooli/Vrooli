@@ -47,11 +47,12 @@ var Endpoints = []module.EndpointDescriptor{
 		ID:          "selection_segment",
 		Path:        "/api/v1/selection/segment",
 		Method:      "POST",
-		Summary:     "Smart-select a region from an uploaded image",
-		Description: "Turns a click point / box / auto-subject prompt into a mask that snaps to the region's silhouette (built-in region-grow, runs on any host), classifies the region, stores the mask as a blob, and returns SegmentResult (mask_ref + class + contextual edit menu). The `file` part carries the image; the `params` part carries SegmentParams (protojson).",
+		Summary:     "Smart-select a region from an image",
+		Description: "Turns a click point / box / auto-subject prompt into a mask that snaps to the region's silhouette (built-in region-grow, runs on any host), classifies the region, stores the mask as a blob, and returns SegmentResult (mask_ref + class + contextual edit menu). Supply an uploaded file or an owner-scoped Studio input_ref, plus params (SegmentParams protojson).",
 		Category:    "selection",
 		Errors: []module.ErrorDesc{
 			{Status: 400, Code: "invalid_request", Description: "Malformed multipart form, missing image part, or invalid params"},
+			{Status: 403, Code: "forbidden", Description: "Stored selection requires the owner"},
 			{Status: 413, Code: "invalid_request", Description: "Image exceeds the ingest byte limit"},
 			{Status: 422, Code: "invalid_request", Description: "Undecodable image or an invalid mode/seed (e.g. point mode without a point)"},
 		},
@@ -65,8 +66,8 @@ var Endpoints = []module.EndpointDescriptor{
 			ProtoPayloads: &module.RESTProtoPayloads{
 				Request: module.RESTPayload{
 					ProtoFullName: "vrooli.image_tools.v1.selection.SegmentParams",
-					Transport:   "multipart/form-data",
-					Conformance: "transport_only",
+					Transport:     "multipart/form-data",
+					Conformance:   "transport_only",
 				},
 				Response: module.RESTPayload{
 					ProtoFullName: "vrooli.image_tools.v1.selection.SegmentResult",

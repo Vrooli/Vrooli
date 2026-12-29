@@ -156,6 +156,10 @@ func (e *Engine) fetchToFile(ctx context.Context, dir, name, key string) (string
 }
 
 func (e *Engine) runOnce(ctx context.Context, op string, model models.Model, bsel backends.Selection, tmpDir string, in inputFiles, pl Payload, variation int, progress func(frac float64, message string)) (string, map[string]string, error) {
+	// A general editor cannot honour exact face picks, even after fallback.
+	if op == opid.FaceSwap && bsel.Provider.Name() != "onnxruntime" && (pl.Params["target_point"] != "" || pl.Params["source_point"] != "") {
+		return "", nil, fmt.Errorf("choose a dedicated face swap model to select faces")
+	}
 	rights, rightsErr := models.EvaluateCurrentModelRights(ctx, e.deps.RightsEvaluator, model, models.RightsUseLocalInference)
 	if rightsErr != nil || rights.Status != "allowed" {
 		return "", nil, fmt.Errorf("model %q rights are not allowed at execution: %s", model.ID, rights.Reason)

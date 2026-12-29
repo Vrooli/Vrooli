@@ -33,9 +33,12 @@ const evictedResidentsMetadataKey = "evicted_residents"
 // meta names the models that were unloaded.
 func (e *Engine) claimGPU(ctx context.Context, owner string, bytes int64, opts capacity.ClaimOptions, meta map[string]string) (capacity.Lease, error) {
 	lease, err := e.deps.Capacity.Claim(ctx, owner, bytes, opts)
-	if err != nil || !lease.DegradeToCPU {
+	if err != nil || !lease.DegradeToCPU || lease.ReclaimFailed {
 		return lease, err
 	}
+	// Retries for our own released workers only check whether their
+	// memory is free. They must not restart another service on each poll.
+	opts.AllowReclaim = false
 	var evicted []string
 	for _, idle := range e.idleGPUResidents(opts.GPUUUID) {
 		model, yielded, yieldErr := idle.runner.yieldIdleGPU(idle)

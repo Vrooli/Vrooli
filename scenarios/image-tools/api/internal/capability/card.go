@@ -55,6 +55,7 @@ type Suggestion struct {
 }
 
 type CardFields struct {
+	Aliases  []string  `json:"aliases,omitempty"`
 	Preview  string    `json:"preview,omitempty"`
 	Name     string    `json:"name"`
 	Line     string    `json:"line"`

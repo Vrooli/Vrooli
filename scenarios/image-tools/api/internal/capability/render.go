@@ -72,6 +72,7 @@ export interface Tool {
   id: string;
   name: string;
   line: string;
+  aliases?: string[];
   summary: string;
   group: string;
   icon: string;

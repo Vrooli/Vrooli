@@ -1,4 +1,5 @@
 """Exercise clip tools on a two-second synthetic colour pattern."""
+import os
 import subprocess
 import tempfile
 
@@ -24,7 +25,9 @@ def test_clip():
 
 def finish(page, asset, count, operation):
     page.locator(".ts-run").click()
-    deadline=time.monotonic()+15
+    # A qualified run decodes and reviews every frame twice on CPU.
+    budget = 90 if os.getenv("IMAGE_TOOLS_QUALIFICATION_PYTHON") else 15
+    deadline=time.monotonic()+budget
     doc = None
     while time.monotonic()<deadline:
         # The first click can return before the server publishes its revision.
@@ -39,28 +42,39 @@ def finish(page, asset, count, operation):
                 return doc
             if doc["status"]=="failed":
                 reason=doc["error"]
+                if os.getenv("IMAGE_TOOLS_QUALIFICATION_PYTHON"):
+                    raise AssertionError(f"Qualified {operation} was held: {reason}")
                 assert "needed for safety review" in reason or "reviewer_unavailable" in reason, reason
                 alert=page.get_by_role("alert")
-                alert.get_by_text("This computer needs the safety checker before it can finish the picture.").wait_for()
+                alert.get_by_text("This computer needs the safety checker before it can finish the clip.").wait_for()
                 assert alert.get_by_role("button",name="Manage models").is_visible()
                 assert not doc.get("result_ref") and not doc["steps"][-1].get("result_ref")
                 shot(page,operation+"-held")
+                if "selected model is not installed" in reason:
+                    previous = page.url
+                    press(alert, "Manage models")
+                    details = page.get_by_role("dialog")
+                    details.get_by_role("button", name="Download", exact=True).wait_for()
+                    shot(page, "review-setup")
+                    page.keyboard.press("Escape")
+                    details.wait_for(state="hidden")
+                    assert page.url == previous
                 return doc
         time.sleep(.16)
     # A queued frame has not rendered. Report which boundary held this check
     # so a capacity refusal does not get mistaken for an encoder error.
     if doc is None:
-        raise AssertionError(f"No revision published for {operation} after 15s")
+        raise AssertionError(f"No revision published for {operation} after {budget}s")
     state = doc.get("active_job") or {"state": doc["status"]}
-    raise AssertionError(f"No terminal result for {operation} after 15s, latest state {state}")
+    raise AssertionError(f"No terminal result for {operation} after {budget}s, latest state {state}")
 
 
 def run(page,asset):
     page.goto(URL+"/studio/"+asset)
     page.locator("video[controls]").wait_for()
     press(page,"Trim and tidy")
-    page.get_by_role("spinbutton",name="Start",exact=True).fill("250")
-    page.get_by_role("spinbutton",name="End",exact=True).fill("1250")
+    page.get_by_role("spinbutton",name="Start",exact=True).fill("0.25")
+    page.get_by_role("spinbutton",name="End",exact=True).fill("1.25")
     press(page,"A little warmer")
     shot(page,"clip")
     trim=finish(page,asset,1,"video_edit")

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -251,13 +252,20 @@ func (e *Engine) List(ctx context.Context, photo, kind string) ([]Picture, error
 // ListForJob resolves a job back to its pictures, including failed attempts.
 // Always read the current head so opening Activity cannot undo later changes.
 func (e *Engine) ListForJob(ctx context.Context, photo, kind, jobID string) ([]Picture, error) {
-	query := `SELECT id FROM step_picture WHERE owner_key=? AND NOT EXISTS (SELECT 1 FROM step_alias WHERE picture_id=step_picture.id AND archived=1)`
+	query := ` FROM step_picture WHERE owner_key=? AND NOT EXISTS (SELECT 1 FROM step_alias WHERE picture_id=step_picture.id AND archived=1)`
 	args := []any{access.Owner(ctx)}
 	if photo != "" {
 		query += " AND photo_id=?"
 		args = append(args, photo)
 	}
-	if kind != "" {
+	if kind == "creations" {
+		// Rendering promotes a draft to a library picture. Its first declaration
+		// still distinguishes a creation from edits to an existing photo.
+		query += ` AND (kind='draft' OR (kind='picture' AND EXISTS (
+			SELECT 1 FROM step_revision v WHERE v.picture_id=step_picture.id
+			AND v.parent_id='' AND json_extract(v.definition,'$.kind')='draft'
+		)))`
+	} else if kind != "" {
 		query += " AND kind=?"
 		args = append(args, kind)
 	}
@@ -266,7 +274,14 @@ func (e *Engine) ListForJob(ctx context.Context, photo, kind, jobID string) ([]P
 			JOIN step_revision v ON v.id=a.revision_id WHERE a.job_id=?)`
 		args = append(args, jobID)
 	}
-	rows, err := e.DB.QueryContext(ctx, query+" ORDER BY updated_at DESC", args...)
+	if kind == "creations" {
+		// Keep all recoverable drafts but bound the cost of loading histories
+		// for finished pictures. Photos owns the full collection.
+		query = ` FROM (
+			SELECT id,kind,updated_at,row_number() OVER (PARTITION BY kind ORDER BY updated_at DESC) AS position` +
+			query + `) WHERE kind='draft' OR position<=4`
+	}
+	rows, err := e.DB.QueryContext(ctx, "SELECT id"+query+" ORDER BY updated_at DESC", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -336,6 +351,10 @@ func (e *Engine) Get(ctx context.Context, id, revision string) (Picture, error) 
 		p.Kind = kind
 	}
 	if cursor < len(p.Steps) && cursor >= 0 {
+		if status == "running" && jobID == "" {
+			stage, _ := e.reviews.Load(p.Revision)
+			p.ReviewStage, _ = stage.(string)
+		}
 		if jobID != "" {
 			p.Steps[cursor].JobID = jobID
 			p.ActiveJob = e.activeJob(ctx, status, jobID)
@@ -369,6 +388,20 @@ func (e *Engine) Get(ctx context.Context, id, revision string) (Picture, error) 
 	return p, nil
 }
 
+// Job messages may include private diagnostics. Only expose complete, known
+// generation stages and numeric counters in the picture response.
+var publicStage = regexp.MustCompile(`^(Checking (source|result) safety policy|Checking (source|second|result) frames · [0-9]{1,5}|Staging source media|Rendering local video|Extracting video stills|Exporting animation|Publishing verified output|Loading (image engine|model)|Starting sampling|Finishing image|Releasing image model|(Loading (text encoder|image model)|Encoding prompt|Sampling step [0-9]{1,5} of [0-9]{1,5})( · layer [0-9]{1,5} of [0-9]{1,5})?)$`)
+
+func publicReviewStage(message string) string {
+	if message == safety.CheckingPicture {
+		return message
+	}
+	if strings.HasPrefix(message, safety.WaitingForCheck+". ") {
+		return safety.WaitingForCheck
+	}
+	return ""
+}
+
 // A revision can outlive its worker. Never replace a usable picture with
 // an error when a job has been removed or is no longer visible to its owner.
 func (e *Engine) activeJob(ctx context.Context, status, id string) *ActiveJob {
@@ -379,11 +412,20 @@ func (e *Engine) activeJob(ctx context.Context, status, id string) *ActiveJob {
 	if err != nil || job.State.Terminal() {
 		return nil
 	}
-	return &ActiveJob{
+	active := &ActiveJob{
 		ID: job.ID, State: job.State, Progress: job.Progress, StartAfter: job.Meta["start_after"],
-		CapacityWait: job.Meta["capacity_wait"] == "true" || job.Message == "waiting for capacity",
+		CapacityWait: job.Meta[jobs.MetaCapacityWait] == "true",
 		Retrying:     job.State == jobs.StateQueued && job.Meta[jobs.MetaCapacityRetries] != "",
 	}
+	active.Shortfall, active.WaitingSince = job.WaitDetails()
+	if job.State == jobs.StateRunning {
+		active.StartedAt = job.StartedAt
+		active.Stage = publicReviewStage(job.Message)
+		if active.Stage == "" {
+			active.Stage = publicStage.FindString(job.Message)
+		}
+	}
+	return active
 }
 
 func (e *Engine) cached(ctx context.Context, p *Picture) error {

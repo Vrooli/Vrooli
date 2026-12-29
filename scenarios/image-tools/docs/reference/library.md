@@ -172,13 +172,22 @@ observation that is already running can finish.
 
 ## Choose what to export
 
-For a finished picture, open **Send out**. Compare the preview, dimensions
-and format. Square posts and fixed paper sizes use a centre crop. Confirm
-the intended use, then save the picture. Copy and Share appear on devices
-that support them. Copy uses PNG. Downloads and shares use a neutral filename
-such as `picture.jpg` to keep the source name and prompt private. The server
-checks each export again at delivery. You can cancel preparation. Once the
-download starts, follow it in the browser's downloads list.
+Open **Send out** in the viewer or Studio to save a separate file. The
+default is a full-size PNG that keeps transparent pixels. **To share**
+limits the long edge to 2,048 pixels. **Custom size** lets you choose a
+shorter long edge and keeps the proportions. For square posts and fixed
+paper sizes, check the centre crop in the preview.
+
+Choose PNG, JPEG or WebP under **Format**. JPEG fills transparent areas
+with white. Check the dimensions and intended use, then save the picture.
+**Copy** uses PNG. **Share** opens your device’s share sheet. If preparation
+takes a while, tap **Share now** when the file is ready. These actions
+appear on devices that support them.
+
+Downloads and shares use a neutral filename such as `picture.png` to keep
+the source name and prompt private. The server checks each export again at
+delivery. You can cancel preparation. Once the download starts, follow it
+in the browser’s downloads list.
 
 Use a selection ZIP when you need the originals and their catalog notes.
 It can include camera metadata, source locations, names and detected regions.

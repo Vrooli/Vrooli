@@ -6,6 +6,10 @@ import "errors"
 // CPU-capable provider lost an admitted GPU to an allocation failure.
 var ErrRetryOnCPU = errors.New("retry on CPU after GPU allocation failure")
 
+// ErrRetryOnStreamedGPU requests a fresh lease for a staged GPU model.
+// The previous attempt must finish cleanup before the retry may run.
+var ErrRetryOnStreamedGPU = errors.New("retry on a streamed GPU lease after GPU allocation failure")
+
 // FailureKind says whose fault a failed job was. Verdicts and usage measures
 // count only FailureFault against a model: a request the service refused, a
 // phrase a parser cannot select or a restart that stopped the job say nothing
@@ -33,6 +37,15 @@ const (
 
 // MetaFailureKind is the job meta key that records the FailureKind of a failed job.
 const MetaFailureKind = "failure_kind"
+
+// MetaCapacityWait marks work deferred by a capacity refusal. Simply starting
+// an admission attempt does not mean the job is blocked.
+const MetaCapacityWait = "capacity_wait"
+
+// MetaReclaimFailed records that this job tried an owner handoff that
+// failed. Further checks may spend free memory but cannot repeatedly
+// restart a service that could not change placement.
+const MetaReclaimFailed = "capacity_reclaim_failed"
 
 // A run that fails with FailureCapacity did the model no wrong and can run again once
 // the host has the memory back, so the job returns to the queue once, after a backoff,

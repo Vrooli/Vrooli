@@ -72,3 +72,8 @@ it.each([
 ] as const)("explains %s without showing dependency traces",(issue,expected)=>{
   expect(explainFailure(errorText(issue))).toMatch(expected);
 });
+
+it("keeps descriptive prompts intact even when they mention tool names",()=>{
+  const prompt="a bright blue car, warm light, crop fields in the distance";
+  expect(planWords(prompt)).toMatchObject([{tool:"edit_instruct",params:{prompt}}]);
+});

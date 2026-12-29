@@ -9881,14 +9881,19 @@
       "id": "selection_segment",
       "path": "/api/v1/selection/segment",
       "method": "POST",
-      "summary": "Smart-select a region from an uploaded image",
-      "description": "Turns a click point / box / auto-subject prompt into a mask that snaps to the region's silhouette (built-in region-grow, runs on any host), classifies the region, stores the mask as a blob, and returns SegmentResult (mask_ref + class + contextual edit menu). The `file` part carries the image; the `params` part carries SegmentParams (protojson).",
+      "summary": "Smart-select a region from an image",
+      "description": "Turns a click point / box / auto-subject prompt into a mask that snaps to the region's silhouette (built-in region-grow, runs on any host), classifies the region, stores the mask as a blob, and returns SegmentResult (mask_ref + class + contextual edit menu). Supply an uploaded file or an owner-scoped Studio input_ref, plus params (SegmentParams protojson).",
       "category": "selection",
       "errors": [
         {
           "status": 400,
           "code": "invalid_request",
           "description": "Malformed multipart form, missing image part, or invalid params"
+        },
+        {
+          "status": 403,
+          "code": "forbidden",
+          "description": "Stored selection requires the owner"
         },
         {
           "status": 413,

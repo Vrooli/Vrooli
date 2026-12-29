@@ -6,6 +6,7 @@ import (
 	"errors"
 	"image-tools/internal/modelenv"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -1005,5 +1006,46 @@ func TestDeclaredProviderBindings(t *testing.T) {
 	}
 	for name := range pending {
 		t.Errorf("undeclared local provider %q", name)
+	}
+}
+
+func TestCanceledProbeWaiterReturnsWhileAnotherImportRuns(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		probe := cachedGPUProbe(func(context.Context, string) gpuResult { <-release; return gpuReady })
+		first := make(chan bool, 1)
+		go func() { first <- probe(t.Context(), "python") }()
+		synctest.Wait()
+		ctx, cancel := context.WithCancel(t.Context())
+		second := make(chan bool, 1)
+		go func() { second <- probe(ctx, "python") }()
+		synctest.Wait()
+		cancel()
+		synctest.Wait()
+		select {
+		case result := <-second:
+			if result {
+				t.Error("canceled waiter advertised a GPU")
+			}
+		default:
+			t.Error("canceled check blocked on the cold import")
+		}
+		close(release)
+		if !<-first {
+			t.Error("losing a waiter interrupted the import")
+		}
+	})
+}
+
+func TestProbeAndInferenceBoundNativePools(t *testing.T) {
+	t.Setenv("RAYON_NUM_THREADS", "64")
+	t.Setenv("OPENBLAS_NUM_THREADS", "64")
+	ctx := context.WithValue(t.Context(), cpuThreadsContextKey{}, 3)
+	for limit, cmd := range map[string]*exec.Cmd{"1": pythonProbeCommand(ctx, "python"), "3": inferenceCommand(ctx, "python")} {
+		for _, key := range []string{"OPENBLAS_NUM_THREADS", "RAYON_NUM_THREADS", "NUMEXPR_NUM_THREADS"} {
+			if !slices.Contains(cmd.Env, key+"="+limit) {
+				t.Errorf("%s did not follow %s-thread budget", key, limit)
+			}
+		}
 	}
 }

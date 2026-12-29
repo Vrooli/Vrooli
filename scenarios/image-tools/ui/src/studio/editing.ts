@@ -41,6 +41,7 @@ export class EditSession {
   private timer?: number;
   private work?: Promise<void>;
   private making = false;
+  private edits = 0;
 
   constructor(private readonly source: StepInput, picture?: Picture) {
     if (picture) {
@@ -65,6 +66,7 @@ export class EditSession {
     this.set({error:problem.kind==="unknown" ? errorText(reason) : problem.message, problem:problem.kind});
   }
   change(steps: Step[], affirmed?:string) {
+    this.edits++;
     this.stopAfterCurrent();
     this.future = [];
     const local=steps.map(step=>{
@@ -140,7 +142,7 @@ export class EditSession {
   }
   // One explicit request, one seed and revision per result. A new edit or
   // departure from this picture stops the next take from being submitted.
-  async make(id:string, count:number, model?:string) {
+  async make(id:string, count:number, model?:string, consent=false) {
     if (this.making || this.state.picture?.status==="running") return;
     this.making=true;
     const total=Math.max(1,Math.min(4,Math.floor(count)));
@@ -156,7 +158,7 @@ export class EditSession {
           this.change(this.state.steps.map(s=>s===step?{...step,params,seed,model:model || step.model,use_ref:undefined}:s));
         }
         this.set({remaining:total-i-1});
-        await this.play(true);
+        await this.play(true,consent && i===0 ? id : undefined);
         const {picture,remaining,error}=this.state;
         if (!picture || !remaining || error || held(picture.active_job)) return;
         const rendered=await waitForRender(picture,p=>{
@@ -187,13 +189,16 @@ export class EditSession {
       this.failed(reason);
     }
   }
-  async play(remake = false) {
+  async play(remake = false, consentStep?:string) {
     if (this.state.steps.some(step=>localStep(step,this.state.affirmed)!==step)) this.change(this.state.steps,this.state.affirmed);
+    const edits=this.edits;
     const picture = await this.flush(false);
+    if (consentStep && this.edits!==edits) return;
     if (!picture || this.state.dirty || this.state.saving || picture.status === "running") return;
     this.set({ saving: true, error: "", affirmed:undefined });
     try {
-      const next = await stepsApi.render(picture.id, picture.revision, remake);
+      const next = consentStep ? await stepsApi.render(picture.id,picture.revision,remake,consentStep) :
+        await stepsApi.render(picture.id, picture.revision, remake);
       this.refresh(next,true);
     } catch (error) {
       this.failed(error);

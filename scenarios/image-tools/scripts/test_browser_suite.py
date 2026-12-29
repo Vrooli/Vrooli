@@ -10,6 +10,8 @@ class BrowserSuiteTest(TestCase):
         cases = browser_cases()
         self.assertEqual(cases["journeys.py"], ["IMG-P0-021", "IMG-P0-023"])
         self.assertIn("IMG-P0-022", cases["studio_clip.py"])
+        self.assertIn("IMG-P0-022", cases["studio_tools.py"])
+        self.assertIn("IMG-P0-022", cases["studio_finish.py"])
         self.assertFalse({"tryout.py", "purchase.py", "tour.py"} & cases.keys())
 
     def test_a_stale_environment_cannot_change_the_selected_scenario(self):

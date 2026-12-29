@@ -54,6 +54,15 @@ func (r *executionRecord) record(bsel backends.Selection, meta map[string]string
 	if i == 0 {
 		maps.Copy(r.meta, meta)
 		delete(r.meta, aigateway.MetaExecutionAttempt)
+	} else {
+		// Sequential variations share one claim. The high-water mark for the
+		// job must include every successful worker, even if the first was cheap.
+		for _, key := range []string{"inference_cuda_peak_allocated_bytes", "inference_cuda_peak_reserved_bytes", "process_peak_rss_bytes"} {
+			peak, _ := strconv.ParseInt(r.meta[key], 10, 64)
+			if next, err := strconv.ParseInt(meta[key], 10, 64); err == nil && next > peak {
+				r.meta[key] = meta[key]
+			}
+		}
 	}
 	cost, ok := aigateway.ParseCostUSD(meta)
 	r.cost += cost

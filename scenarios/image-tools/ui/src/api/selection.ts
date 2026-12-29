@@ -36,8 +36,8 @@ export const suggestEdits = (regionClass: string): Promise<{ regionClass: string
   selectionClient.suggestEdits({ regionClass }).then((r) => ({ regionClass: r.regionClass, edits: r.edits }));
 
 /** Inputs to a smart-select segmentation (a subset the UI controls). */
-export interface SegmentInput {
-  image: File | Blob;
+export type SegmentInput = ({ image: Blob; inputRef?: never } | { inputRef: string; image?: never }) & {
+  signal?: AbortSignal;
   mode?: SegmentMode;
   /** Normalized point(s) (0..1) for POINT mode. */
   points?: { x: number; y: number; negative?: boolean }[];
@@ -51,7 +51,7 @@ export interface SegmentInput {
 
 /**
  * Run a smart-select segmentation against the image. Builds the multipart
- * request (file + SegmentParams protojson), posts to the sync segment edge, and
+ * request (file or Studio input_ref plus SegmentParams protojson), posts to the sync segment edge, and
  * parses the `SegmentResult`. A non-2xx becomes a typed `ApiError` the caller
  * branches on. The returned `maskRef` is a blob key (fetch via `blobUrl`/
  * `fetchBlob`) and feeds the AI submit edge's `mask` part for a masked edit.
@@ -66,10 +66,11 @@ export async function segment(input: SegmentInput): Promise<SegmentResult> {
   });
 
   const formData = new FormData();
-  formData.append("file", input.image, "input.png");
+  if (input.image) formData.append("file", input.image, "input.png");
+  else formData.append("input_ref",input.inputRef);
   formData.append("params", toJsonString(SegmentParamsSchema, params));
 
-  const res = await uploadFile(`/selection/segment`, formData);
+  const res = await uploadFile(`/selection/segment`, formData, {signal:input.signal});
   if (!res.ok) {
     throw await decodeApiError(res);
   }

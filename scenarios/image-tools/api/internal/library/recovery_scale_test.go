@@ -4,6 +4,7 @@ package library
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"encoding/binary"
 	"encoding/json"
@@ -96,8 +97,16 @@ func TestLibraryFolderRecovery(t *testing.T) {
 	var job libraryJob
 	f.call("POST", "/sources", `{"id":"`+sources.Sources[0].ID+`","kind":"folder","keep_copy":true}`, 202, &job)
 	t.Logf("Queued %d distinct on-disk JPEG files in %s", len(want), time.Since(started))
+	// Bound both workers to the test budget. A hard test timeout skips
+	// deferred cleanup and otherwise leaves a writer importing the fixture.
+	ctx := t.Context()
+	if deadline, ok := t.Deadline(); ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, deadline.Add(-min(5*time.Second, time.Until(deadline)/10)))
+		defer cancel()
+	}
 	worker := func() *exec.Cmd {
-		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestLibraryFolderWorker$")
+		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestLibraryFolderWorker$")
 		cmd.Env = append(os.Environ(), "IMAGE_TOOLS_RECOVERY_FIXTURE="+root)
 		cmd.Stderr, cmd.Stdout = os.Stderr, os.Stdout
 		return cmd

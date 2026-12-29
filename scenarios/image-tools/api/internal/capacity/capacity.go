@@ -68,10 +68,15 @@ func GPUCandidates(host capabilities.Host, bytes int64, bindable func(capabiliti
 // Only an explicit valid denial permits a CPU fallback; ledger and cleanup
 // failures are errors and must never start unadmitted GPU work.
 type Lease struct {
-	ClaimID      string
-	DegradeToCPU bool
-	Warnings     []string
-	native       sharedcapacity.RenewableLease
+	ClaimID       string
+	DegradeToCPU  bool
+	ReclaimFailed bool
+	Warnings      []string
+	Refusal       string
+	// Budget is the driver's measured occupancy and the ledger's promises
+	// immediately before this GPU decision. A sensing failure can omit it.
+	Budget *sharedcapacity.PoolBudget
+	native sharedcapacity.RenewableLease
 }
 
 type ClaimOptions struct {
@@ -188,6 +193,12 @@ func (b *LedgerBroker) Claim(ctx context.Context, ownerID string, preferredBytes
 	if err != nil {
 		return Lease{}, err
 	}
+	if opts.AllowReclaim {
+		report := jobs.AdmissionProgress(ctx)
+		ctx = sharedcapacity.WithReclaimProgress(ctx, func() {
+			report(0, "Requesting GPU memory from idle services")
+		})
+	}
 	lease, verdict, err := broker.Admit(ctx, sharedcapacity.Work{
 		OwnerID: ownerID, Tier: normalizeCapacityPriority(opts.Priority), NoReclaim: !opts.AllowReclaim,
 		Demand: sharedcapacity.Demand{VRAMBytes: preferredBytes, GPUUUID: opts.GPUUUID},
@@ -195,14 +206,26 @@ func (b *LedgerBroker) Claim(ctx context.Context, ownerID string, preferredBytes
 	if err != nil {
 		return Lease{}, err
 	}
+	result := Lease{native: lease, Refusal: verdict.Refusal}
+	if len(verdict.Budgets) == 1 {
+		result.Budget = &verdict.Budgets[0]
+	}
 	if lease == nil {
-		return Lease{DegradeToCPU: true, Warnings: []string{verdict.Reason}}, nil
+		result.DegradeToCPU = true
+		// A denied enforced handoff retains its required reclaim amount.
+		// The model's ordinary shortfall and queue verdicts do not.
+		result.ReclaimFailed = verdict.Kind == "deny" && verdict.ReclaimBytes > 0
+		result.Warnings = []string{verdict.Reason}
+		return result, nil
 	}
-	claimed, ok := lease.(sharedcapacity.ClaimedLease)
-	if !ok || len(claimed.Claims()) != 1 {
-		return Lease{}, errors.Join(fmt.Errorf("capacity: GPU admission for %s did not return exactly one claim", ownerID), lease.Release(context.WithoutCancel(ctx)))
+	if claimed, ok := lease.(sharedcapacity.ClaimedLease); ok {
+		claims := claimed.Claims()
+		if len(claims) == 1 && claims[0].ID != "" && claims[0].ResourceKind == "vram" && claims[0].AmountBytes == preferredBytes {
+			result.ClaimID = claims[0].ID
+			return result, nil
+		}
 	}
-	return Lease{ClaimID: claimed.Claims()[0].ID, native: lease}, nil
+	return Lease{}, errors.Join(fmt.Errorf("capacity: GPU admission for %s did not return exactly one matching claim", ownerID), lease.Release(context.WithoutCancel(ctx)))
 }
 
 func (b *LedgerBroker) Heartbeat(ctx context.Context, lease Lease) (Lease, error) {
@@ -375,11 +398,26 @@ func acquireLocalResources(ctx context.Context, owner string, bytes, cpuMilli in
 	if err != nil || lease == nil {
 		closeErr := broker.Close()
 		if err == nil && closeErr == nil && verdict.Kind != "grant" {
-			return nil, fmt.Errorf("%w: %s capacity admission: %s", jobs.ErrCapacityBusy, verdict.Kind, verdict.Reason)
+			return nil, localCapacityRefusal(verdict)
 		}
 		return nil, errors.Join(fmt.Errorf("local capacity admission %s: %s", verdict.Kind, verdict.Reason), err, closeErr)
 	}
 	return &localMemoryLease{RenewableLease: lease, broker: broker}, nil
+}
+
+func localCapacityRefusal(v sharedcapacity.Verdict) error {
+	if len(v.Budgets) == 1 && (v.Refusal == "insufficient" || v.Kind == "queue" && v.Refusal == "") {
+		b := v.Budgets[0]
+		if b.Free >= 0 && b.Requested > b.Free {
+			switch b.Pool {
+			case "cpu":
+				return jobs.CapacityWait{Shortfall: &jobs.Shortfall{Pool: "cpu", Requested: b.Requested, Available: b.Free}, Reason: fmt.Sprintf("Waiting for %.2f CPU cores. %.2f available after reservations.", float64(b.Requested)/1000, float64(b.Free)/1000)}
+			case "ram":
+				return jobs.CapacityWait{Shortfall: &jobs.Shortfall{Pool: "ram", Requested: b.Requested, Available: b.Free}, Reason: fmt.Sprintf("Waiting for %.2f GiB of system memory. %d MiB available after reservations.", float64(b.Requested)/(1<<30), b.Free>>20)}
+			}
+		}
+	}
+	return fmt.Errorf("%w: %s capacity admission: %s", jobs.ErrCapacityBusy, v.Kind, v.Reason)
 }
 
 // NewMemoryLease adapts a broker lease into the renewal surface the engine's

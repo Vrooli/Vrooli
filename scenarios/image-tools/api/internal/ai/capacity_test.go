@@ -384,15 +384,17 @@ func TestLocalCPUInferenceBindsProviderToAdmittedCPUBudget(t *testing.T) {
 type scriptedBroker struct {
 	denyAbove int64 // claims larger than this are denied
 	claims    []int64
+	options   []capacity.ClaimOptions
 	released  []string
 }
 
-func (b *scriptedBroker) Claim(_ context.Context, _ string, preferredBytes int64, _ capacity.ClaimOptions) (capacity.Lease, error) {
+func (b *scriptedBroker) Claim(_ context.Context, _ string, preferredBytes int64, opts capacity.ClaimOptions) (capacity.Lease, error) {
+	b.options = append(b.options, opts)
 	b.claims = append(b.claims, preferredBytes)
 	if preferredBytes > b.denyAbove {
 		return capacity.Lease{DegradeToCPU: true, Warnings: []string{"idle residents are still inside their grace window"}}, nil
 	}
-	return capacity.Lease{ClaimID: fmt.Sprintf("clm-%d", preferredBytes>>30)}, nil
+	return capacity.Lease{ClaimID: fmt.Sprintf("clm-%d", preferredBytes)}, nil
 }
 func (b *scriptedBroker) Release(_ context.Context, lease capacity.Lease) error {
 	b.released = append(b.released, lease.ClaimID)
@@ -417,7 +419,7 @@ func TestCapacity_StagedModelAsksForResidentFootprintThenFallsBackToStreamedFloo
 		wantClaims []int64
 		residency  string
 	}{
-		{"resident granted after reclaim", 16 << 30, []int64{12 << 30}, "resident"},
+		{"resident granted without reclaim", 16 << 30, []int64{12 << 30}, "resident"},
 		{"resident denied, streamed floor granted", 6 << 30, []int64{12 << 30, 6 << 30}, "streamed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -433,11 +435,17 @@ func TestCapacity_StagedModelAsksForResidentFootprintThenFallsBackToStreamedFloo
 			if err != nil {
 				t.Fatal(err)
 			}
+			if broker.options[0].AllowReclaim || len(broker.options) > 1 && !broker.options[1].AllowReclaim {
+				t.Fatalf("only the required floor may reclaim: %+v", broker.options)
+			}
 			if fmt.Sprint(broker.claims) != fmt.Sprint(tc.wantClaims) {
 				t.Fatalf("claims = %v, want %v", broker.claims, tc.wantClaims)
 			}
 			if got, _ := admission.Context.Value(gpuBudgetContextKey{}).(int64); got != tc.wantClaims[len(tc.wantClaims)-1] {
 				t.Fatalf("placement budget = %d, grants = %v", got, tc.wantClaims)
+			}
+			if placement, _ := admission.Context.Value(gpuPlacementContextKey{}).(string); placement != "" {
+				t.Fatalf("edit inherited text-to-image allocator policy %q", placement)
 			}
 			if admission.Meta["gpu_residency"] != tc.residency {
 				t.Fatalf("gpu_residency = %q, meta %v", admission.Meta["gpu_residency"], admission.Meta)
@@ -448,7 +456,7 @@ func TestCapacity_StagedModelAsksForResidentFootprintThenFallsBackToStreamedFloo
 			if err := admission.Release(context.Background()); err != nil {
 				t.Fatal(err)
 			}
-			if len(broker.released) != 1 || broker.released[0] != fmt.Sprintf("clm-%d", tc.wantClaims[len(tc.wantClaims)-1]>>30) {
+			if len(broker.released) != 1 || broker.released[0] != fmt.Sprintf("clm-%d", tc.wantClaims[len(tc.wantClaims)-1]) {
 				t.Fatalf("exactly the granted claim must be released, released %v", broker.released)
 			}
 		})

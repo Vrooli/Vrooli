@@ -55,6 +55,15 @@ func domainToProto(m internalmodels.Model, v modelView) *modelsv1.Model {
 	}
 }
 
+// The hardware wire field is integral GiB. Round up for display only.
+// Selection, admission and execution use the original byte count.
+func previewToProto(m internalmodels.Model, v modelView, operation string) *modelsv1.Model {
+	out := domainToProto(m, v)
+	minimum := m.GPUMemory(operation, internalmodels.Canvas{}, false).Minimum
+	out.Hardware.MinVramGb = int32((minimum + bytesPerGB - 1) / bytesPerGB)
+	return out
+}
+
 func geometryToProto(g internalmodels.Geometry) *modelsv1.Geometry {
 	return &modelsv1.Geometry{
 		NativeWidth:  int32(g.NativeWidth),

@@ -7,6 +7,6 @@ export default scenarioViteConfig([react(), stringsCodegen(), {
   name: "product-title",
   transformIndexHtml: (html:string) => html.split("__PRODUCT_NAME__").join(en.app.title),
 }], {
-  test: { server: { deps: { inline: [/@vrooli\/api-base/] } } },
+  test: { minWorkers: 1, maxWorkers: 4, server: { deps: { inline: [/@vrooli\/api-base/] } } },
   coverageExclude: ["src/**/mocks/**"],
 });

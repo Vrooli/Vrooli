@@ -157,9 +157,12 @@ func (p *execProvider) afterGPUError(ctx context.Context, req backends.Request, 
 			result.Meta[MetaExecutionTier] = backends.TierLocalCPU.String()
 			return result, nil
 		}
-		if isAttributedClipGPUOOM(err) {
+		if isAttributedGPUOOM(err) {
 			err = errors.Join(err, internaljobs.ErrRetryOnCPU)
 		}
+	}
+	if placement, _ := ctx.Value(gpuPlacementContextKey{}).(string); placement != "" && isAttributedGPUOOM(err) {
+		err = errors.Join(err, internaljobs.ErrRetryOnStreamedGPU)
 	}
 	if held := describeGPUHolders(p.holders(ctx)); held != "" {
 		err = fmt.Errorf("%w; %s", err, held)

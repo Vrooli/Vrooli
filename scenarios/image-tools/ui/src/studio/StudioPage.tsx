@@ -1,13 +1,15 @@
-import { useId, useState, useEffect } from "react";
+import { SendButton } from "./SendButton";
+import { useId, useRef, useState, useEffect } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Clock3, ChevronDown, ChevronLeft, Ellipsis, MessageSquare, ChevronRight, Redo2, Undo2, Upload } from "lucide-react";
+import { Clock3, ChevronDown, ChevronLeft, Ellipsis, MessageSquare, ChevronRight, Redo2, Undo2 } from "lucide-react";
 import { stepsApi } from "../api/steps";
 import { toolById } from "../api/tools.generated";
 import { useWorkspace } from "../app/workspace";
 import { IconButton, Problem } from "../app/controls";
-import { getPhoto } from "../photos/data";
-import { planWords, wordTool } from "./model";
+import { canCombine, getPhoto } from "../photos/data";
+import { useReturnPoint } from "../app/navigation";
+import { wordTool } from "./model";
 import { useEditor, type Editor, type Opening } from "./useEditor";
 import { useWords } from "../app/words";
 import { useTranslation } from "../i18n";
@@ -29,19 +31,32 @@ function OpenPicture({id}:{id:string}) {
   const tr = useWords();
   const location = useLocation();
   const [params] = useState(()=>new URLSearchParams(location.search));
+  const gallery = useReturnPoint();
+  const [referenceId] = useState(() => {
+    const state: unknown = location.state;
+    if (gallery && !gallery.guest && params.get("tool") === toolById.face_swap?.id &&
+      state && typeof state === "object" && "referenceId" in state && typeof state.referenceId === "string") {
+      return state.referenceId;
+    }
+  });
   const pictureId = params.get("picture");
   const savedId = params.get("saved");
   const input = params.get("input") || undefined;
   const loaded = useQuery({
-    queryKey:["studio",libraryId,id,params.toString()],
-    queryFn:async ():Promise<Opening>=>{
-      const [photo,picture,saved] = await Promise.all([
+    queryKey:["studio",libraryId,id,params.toString(),referenceId],
+    queryFn:async ({signal}):Promise<Opening>=>{
+      const [photo,picture,saved,second] = await Promise.all([
         id !== "new" ? getPhoto(libraryId,id) : undefined,
         pictureId ? stepsApi.load(pictureId) : id !== "new" ? stepsApi.list({photo_id:id,kind:"picture"}).then(items=>items[0]) : undefined,
         savedId ? stepsApi.load(savedId) : undefined,
+        referenceId ? getPhoto(libraryId,referenceId,signal) : undefined,
       ]);
       const tool = toolById[params.get("tool")??""] ?? (!photo && !picture && !saved && !input ? wordTool : undefined);
-      return {photo,picture,saved,tool,input};
+      // A cached selection may have moved to Private or gained a cover.
+      const reference = second && second.id===referenceId && second.library_id===libraryId &&
+        !second.cover && canCombine(second)
+        ? second.result_ref || "library:"+second.id : undefined;
+      return {photo,picture,saved,tool,input,reference};
     }, retry:false, gcTime:0, refetchOnWindowFocus:false,
   });
   if (loaded.error) return <Problem error={loaded.error} retry={()=>void loaded.refetch()}/>;
@@ -64,7 +79,7 @@ function Bar({editor:e}: {editor:Editor}) {
     <button className="ts-title" onClick={()=>e.setSheet("versions")} aria-label={[e.source.title,tr("Versions")].filter(Boolean).join(" · ")}
       aria-describedby={e.blank?undefined:countId} aria-haspopup="dialog">
       <span dir="auto">{e.source.title}</span>
-      {e.blank && <small role="status">{tr(e.dirty || e.saving ? e.failure ? "Changes not saved" : "Saving…" : "Draft")}</small>}
+      {e.blank && <small role="status">{tr(e.dirty || e.saving ? e.failure ? "Changes not saved" : "Saving…" : picture ? "Draft saved" : "Draft")}</small>}
       {!e.blank && <small>
         <bdi id={countId}>{t("studio.versionCount",{count:versions})}</bdi>
         <bdi aria-hidden="true">{versions}</bdi>
@@ -76,7 +91,7 @@ function Bar({editor:e}: {editor:Editor}) {
     <IconButton label={tr("Redo")} disabled={!e.canRedo || e.saving} onClick={()=>void e.undo(true)}><Redo2 size={19}/></IconButton>
     {!phone && <button className="line soft" onClick={()=>void e.leave("/activity")}><Clock3 size={16}/>{tr("Jobs")}</button>}
     <IconButton label={tr("More")} onClick={()=>e.setSheet("more")}><Ellipsis size={20}/></IconButton>
-    {!phone && !e.video && <button className="plain" disabled={e.blank || e.busy || !!e.old.length} onClick={()=>void e.send()}><Upload size={16}/>{tr("Send out")}</button>}
+    {!phone && <SendButton editor={e} className="plain"/>}
     <button className="solid" onClick={()=>void e.leave()}>{tr("Done")}</button>
   </header>;
 }
@@ -85,6 +100,7 @@ const groups=[["light","Light"],["cut","Crop"],["fix","Fix"],["change","Change"]
 
 function Studio({opening}:{opening:Opening}) {
   const e=useEditor(opening);
+  const command=useRef<HTMLInputElement>(null);
   const {tr} = e;
   const [shown,reveal]=useState<string[]>([]);
   const covered=[
@@ -98,12 +114,40 @@ function Studio({opening}:{opening:Opening}) {
   const hidden=covered.some(ref=>e.guest || !shown.includes(ref));
   useEffect(()=>{
     function key(event:KeyboardEvent) {
-      if (hidden || e.sheet || document.querySelector("dialog[open]") || !(event.target instanceof HTMLElement) || event.target.closest("input,textarea,select,dialog")) return;
+      if (event.defaultPrevented || hidden || e.sheet || document.querySelector("dialog[open]") ||
+          !(event.target instanceof HTMLElement) || event.altKey || event.isComposing) return;
+      const mod=event.ctrlKey || event.metaKey;
+      if (mod && event.key.toLowerCase()==="s" && !event.shiftKey && !e.paint) {
+        event.preventDefault();
+        if (event.repeat) return;
+        if (event.target instanceof HTMLInputElement && event.target.type==="number") {
+          if (event.target.getAttribute("aria-invalid")==="true") return;
+          event.target.blur();
+        }
+        void e.saveNow();
+        return;
+      }
+      if (event.key==="Escape" && event.target===command.current) {
+        event.preventDefault();
+        if (e.query) e.setQuery("");
+        else { command.current.blur(); e.closePanel(); }
+        return;
+      }
+      if (event.target.closest("input,textarea,select,dialog,[contenteditable]")) return;
       if (event.key==="Escape") {
         event.preventDefault();
+        if(e.compare) return e.setCompare(false);
+        if(e.takes) return e.setTakes(false);
+        if(e.board) return e.setBoard(false);
         return e.closePanel();
       }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==="z") {
+      if (!mod && event.key==="/" && command.current && !e.compare && !e.takes) {
+        event.preventDefault();
+        command.current.focus();
+        command.current.select();
+        return;
+      }
+      if (mod && event.key.toLowerCase()==="z") {
         event.preventDefault();
         if (e.paint) e.setPaint(changeStroke(e.paint,event.shiftKey));
         else if (!e.saving) void e.undo(event.shiftKey);
@@ -135,14 +179,13 @@ function Studio({opening}:{opening:Opening}) {
     {!e.blank && !e.paint && !e.board && <Frames editor={e}/>}
     {!e.blank && !e.paint && <form className="ts-command" onSubmit={event=>{
       event.preventDefault();
-      if (!e.query.trim()) {e.shelf("all");return;}
-      e.setPlan(planWords(e.query));e.setPanel("plan");
+      e.submitQuery();
     }}>
       <label className="find">
         <MessageSquare size={16}/>
-        <input value={e.query} aria-label={tr("Say what to change, or find a tool")} onFocus={()=>e.setPanel("search")}
+        <input ref={command} aria-keyshortcuts="/" value={e.query} aria-label={tr("Say what to change, or find a tool")} onFocus={()=>e.setPanel("search")}
           onChange={event=>{e.setQuery(event.target.value);e.setPanel("search");}} placeholder={tr(e.phone?"Say it, or find a tool":"Say what to change, or find a tool")}/>
-        <button aria-label={tr("Show the plan")} type="submit"><ChevronRight size={18}/></button>
+        <button aria-label={tr(e.search.direct?.name || (e.video || !e.query.trim() ? "Tools" : "Show the plan"))} type="submit"><ChevronRight size={18}/></button>
       </label>
     </form>}
     <StudioPanel editor={e}/>

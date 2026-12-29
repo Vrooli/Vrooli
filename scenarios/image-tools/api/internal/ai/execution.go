@@ -164,7 +164,7 @@ func (e *Engine) finish(ctx context.Context, p preparedExecution, op string, job
 	}
 	keys := r.keys
 	if required {
-		emit(92, "Checking the picture before release")
+		emit(92, safety.CheckingPicture)
 		ctx = safety.WithReviewJob(ctx, job.Priority.Tier(), func(message string) { emit(92, message) })
 		source := ReviewSource{NSFWCapable: p.model.CapabilityLabels.NSFWCapable, InstalledOnly: p.payload.InstalledOnly}
 		report, allowed, err := e.reviewOutputs(ctx, job.ID, keys, source, emit)

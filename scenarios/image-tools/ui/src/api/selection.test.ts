@@ -58,6 +58,17 @@ describe("api/selection", () => {
     expect(body.get("params")).toContain("SEGMENT_MODE_POINT");
   });
 
+  it("reuses a stored input without transmitting picture bytes", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(makeResponse({json:{mask_ref:"mask/a.png"}}));
+    const signal=new AbortController().signal;
+    await segment({inputRef:"library:pic",mode:SegmentMode.AUTO,signal});
+    const options=vi.mocked(fetch).mock.calls[0]?.[1];
+    const data=requireFormData(options?.body);
+    expect(data.get("input_ref")).toBe("library:pic");
+    expect(data.has("file")).toBe(false);
+    expect(options?.signal).toBe(signal);
+  });
+
   it("segment surfaces a non-2xx as a typed ApiError", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       makeResponse({ ok: false, status: 422, json: { code: "invalid_request", message: "bad seed" } }),

@@ -1,7 +1,8 @@
-import { useGo, useReturnPoint } from "../app/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useGo, useReturnPoint, type ReturnPoint } from "../app/navigation";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ArrowLeftRight,
   Check,
   Clock3,
   Ellipsis,
@@ -22,8 +23,18 @@ import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { photoLibraryClient as library } from "../api/photoLibrary";
 import { IconButton, Problem, Sheet } from "../app/controls";
 import { useWorkspace } from "../app/workspace";
+import { useTranslation } from "../i18n";
 import { useWords } from "../app/words";
-import { eachPhoto, favorite, readLibrary, setPrivate, useChange, useLibraryData, usePhotos } from "./data";
+import {
+  eachPhoto,
+  favorite,
+  canCombine,
+  readLibrary,
+  setPrivate,
+  useChange,
+  useLibraryData,
+  usePhotos,
+} from "./data";
 import { Timeline } from "./Timeline";
 import { AddTo, PersonSheet } from "./Collections";
 import type { Scale } from "./layout";
@@ -43,6 +54,8 @@ export function Photos() {
   const [query, setQuery] = useSearchParams();
   const nav = useGo();
   const w = useWords();
+  const { t } = useTranslation();
+  const scroller = useRef<HTMLDivElement>(null);
   const change = useChange();
   const trash = loc.pathname === "/trash",
     privateView = loc.pathname === "/private",
@@ -86,7 +99,27 @@ export function Photos() {
     setQuery(find ? { ...values, q: find } : values);
     show(undefined);
   };
-  const ids = [...selected];
+  const photoById = useMemo(
+    () => (picking ? new Map(photos.map((photo) => [photo.id, photo])) : undefined),
+    [photos, picking],
+  );
+  const picked = [...selected].flatMap((key) => photoById?.get(key) || []);
+  const ids = picked.map((photo) => photo.id);
+  function leaveGallery(to: string, focusId: string | undefined, launch?: Record<string, unknown>) {
+    const gallery: ReturnPoint = {
+      libraryId: id,
+      guest,
+      from: loc.pathname + loc.search,
+      filters,
+      scale,
+      focusId,
+      at: scroller.current?.scrollTop,
+    };
+    // Browser Back restores the entry we leave. The app's own Back and
+    // Done controls can also update the focus after browsing the filmstrip.
+    nav(gallery.from, { replace: true, state: { gallery } });
+    nav(to, { state: { gallery, ...launch } });
+  }
   function clear() {
     setSelected(new Set());
     choose(false);
@@ -100,22 +133,32 @@ export function Photos() {
       if (range && prev) {
         const a = photos.findIndex((p) => p.id === prev),
           b = photos.findIndex((p) => p.id === key);
-        if (a >= 0 && b >= 0) photos.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((p) => set.add(p.id));
+        if (a < 0 || b < 0) set.add(key);
+        else {
+          const range = photos.slice(Math.min(a, b), Math.max(a, b) + 1);
+          (a > b ? range.reverse() : range).forEach((p) => set.add(p.id));
+        }
       } else if (set.has(key)) set.delete(key);
       else set.add(key);
       return set;
     });
   }
-  useEffect(() => {
+  function clearSearch() {
+    search("");
+    if (!term) return;
+    const next = new URLSearchParams(query);
+    next.delete("q");
+    setQuery(next, { replace: true });
+  }
+  useLayoutEffect(() => {
     clear();
     search(term);
   }, [loc.pathname, loc.search, term]);
   useEffect(() => {
-    if (group || guest || term === find) return;
+    if (group || guest || !find || term === find) return;
     const timer = window.setTimeout(() => {
       const next = new URLSearchParams(query);
-      if (find) next.set("q", find);
-      else next.delete("q");
+      next.set("q", find);
       setQuery(next, { replace: true });
     }, 170);
     return () => clearTimeout(timer);
@@ -125,7 +168,7 @@ export function Photos() {
       if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
         if (picking) clear();
-        else if (!group && find) search("");
+        else if (!group && (find || term)) clearSearch();
         else if (filtered) apply({});
         else if (group) nav("/collections");
       }
@@ -159,9 +202,10 @@ export function Photos() {
     if (ok) finish();
   }
   const [savingHearts, pendingHearts] = useState(false);
+  const allFavourites = picked.length > 0 && picked.every((p) => p.favorite);
   async function hearts() {
     pendingHearts(true);
-    const next = photos.some((p) => selected.has(p.id) && !p.favorite);
+    const next = !allFavourites;
     if (await change(() => favorite(id, ids, next), w(next ? "Added to favourites" : "Removed from favourites")))
       finish();
     pendingHearts(false);
@@ -183,24 +227,70 @@ export function Photos() {
     </div>
   );
   const chooseButton = (
-    <IconButton
-      label={w("Choose photos")}
-      className="tz-choose"
+    <button
+      aria-label={w("Choose photos")}
+      title={w("Choose photos")}
+      className="plain tz-choose"
       onClick={() => {
         show(undefined);
         choose(true);
       }}
     >
-      <Check size={20} />
-    </IconButton>
+      <Check size={18} />
+      <span>{w("Choose")}</span>
+    </button>
   );
   const all = ids.length > 0 && !savingHearts;
-  const hints =
-    term && !group
-      ? Array.from(new Set(photos.flatMap((p) => p.things || [])))
-          .filter((h) => !term.toLowerCase().includes(h.toLowerCase()))
-          .slice(0, phone ? 3 : 6)
-      : [];
+  const multiple = ids.length > 1;
+  const separate = multiple && (privateView || !picked.every(canCombine));
+  const composable = multiple && !separate && ids.length <= 32;
+  const swap = composable && ids.length === 2 && picked.every((p) => !p.cover);
+  function edit(faceSwap = false) {
+    const first = ids[0];
+    if (!first) return;
+    leaveGallery(
+      "/studio/" + encodeURIComponent(first) + (faceSwap ? "?tool=face_swap" : ""),
+      first,
+      faceSwap ? { referenceId: ids[1] } : { assetIds: ids },
+    );
+  }
+  const edits = picking && !trash && all && (
+    <div className="photo-edits">
+      {swap && (
+        <button className="plain" onClick={() => edit(true)} title={t("photos.swapOrder")}>
+          <ArrowLeftRight size={18} />
+          {w("Swap a face")}
+        </button>
+      )}
+      {composable && (
+        <button className="plain" onClick={() => leaveGallery("/make", ids[0], { collageIds: ids })}>
+          <Grid2X2 size={18} />
+          {w("Collage")}
+        </button>
+      )}
+      {separate ? (
+        <span className="soft">{t("photos.editSeparately")}</span>
+      ) : (
+        <button className="solid" onClick={() => edit()}>
+          <Pencil size={17} />
+          {w(multiple ? "Edit together" : "Edit")}
+        </button>
+      )}
+    </div>
+  );
+  const hints = useMemo(() => {
+    if (!term || group) return [];
+    const words = term.toLowerCase();
+    const suggestions = new Set<string>();
+    for (const photo of photos) {
+      if (photo.cover || photo.private) continue;
+      for (const label of photo.things || []) {
+        if (!words.includes(label.toLowerCase())) suggestions.add(label);
+        if (suggestions.size === (phone ? 3 : 6)) return [...suggestions];
+      }
+    }
+    return [...suggestions];
+  }, [photos, term, group, phone]);
   const source =
     albumId && albums.error ? albums : personId && people.error ? people : savedId && saved.error ? saved : list;
   const error = source.error;
@@ -224,13 +314,14 @@ export function Photos() {
           <h1 aria-live="polite">
             {savingHearts ? (
               w("Saving…")
+            ) : !ids.length ? (
+              w("Choose photos")
             ) : (
               <>
                 {ids.length} {w("chosen")}
               </>
             )}
           </h1>
-          <span className="gap" />
           {(privateView || trash) && (
             <button className="line" disabled={!all} onClick={() => void restore()}>
               <RotateCcw size={18} />
@@ -241,7 +332,13 @@ export function Photos() {
             <>
               {!privateView && (
                 <>
-                  <IconButton label={w("Favourite")} disabled={!all} onClick={() => void hearts()}>
+                  <IconButton
+                    label={w("Favourite")}
+                    className={allFavourites ? "full" : ""}
+                    aria-pressed={allFavourites}
+                    disabled={!all}
+                    onClick={() => void hearts()}
+                  >
                     <Heart size={19} />
                   </IconButton>
                   <IconButton label={w("Add to")} disabled={!all} onClick={() => show("add")}>
@@ -252,26 +349,7 @@ export function Photos() {
               <IconButton label={w("Move to trash")} disabled={!all} onClick={() => void moveToTrash()}>
                 <Trash2 size={19} />
               </IconButton>
-              {!privateView && (
-                <button
-                  className="plain tz-wide-only"
-                  disabled={ids.length < 2 || ids.length > 32}
-                  title={w("Choose 2 to 32 photos")}
-                  onClick={() => nav("/make", { state: { collageIds: ids } })}
-                >
-                  <Grid2X2 size={18} />
-                  {w("Collage")}
-                </button>
-              )}
-              <button
-                className="solid"
-                disabled={!all}
-                aria-label={w(ids.length > 1 ? "Edit together" : "Edit")}
-                onClick={() => nav("/studio/" + (ids[0] || "new"), { state: { assetIds: ids } })}
-              >
-                <Pencil size={17} />
-                <span>{w(ids.length > 1 ? "Edit together" : "Edit")}</span>
-              </button>
+              {!phone && edits}
             </>
           )}
         </header>
@@ -293,13 +371,11 @@ export function Photos() {
                 placeholder={w("Search")}
                 value={find}
                 ref={input}
-                onChange={(e) => search(e.target.value)}
+                onChange={(e) => (e.target.value ? search(e.target.value) : clearSearch())}
               />
-              {!phone && (
-                <IconButton label={w("Filter")} aria-pressed={filtered} onClick={() => show("filters")}>
-                  <ListFilter size={18} />
-                </IconButton>
-              )}
+              <IconButton label={w("Filter")} aria-pressed={filtered} onClick={() => show("filters")}>
+                <ListFilter size={18} />
+              </IconButton>
             </div>
           )}
           <span className="gap" />
@@ -326,13 +402,21 @@ export function Photos() {
               ) : (
                 !privateView && (
                   <>
-                    <IconButton label={w("Bring photos in")} onClick={bringIn}>
-                      <Plus size={21} />
-                    </IconButton>
-                    <button className="solid" aria-label={w("New picture")} onClick={() => nav("/make")}>
-                      <Sparkles size={18} />
-                      <span>{w("New picture")}</span>
+                    <button
+                      className="plain tz-bring"
+                      aria-label={w("Bring photos in")}
+                      title={w("Bring photos in")}
+                      onClick={bringIn}
+                    >
+                      <Plus size={20} />
+                      <span>{w("Bring in")}</span>
                     </button>
+                    {(!phone || group) && (
+                      <button className="solid" aria-label={w("New picture")} onClick={() => nav("/make")}>
+                        <Sparkles size={18} />
+                        <span>{w("New picture")}</span>
+                      </button>
+                    )}
                   </>
                 )
               )}
@@ -418,7 +502,8 @@ export function Photos() {
           putBack={
             trash ? (key) => void change(() => library.restoreAssets(id, [key]), w("Back in Photos")) : undefined
           }
-          key={JSON.stringify(filters) + scale}
+          key={JSON.stringify(filters)}
+          scroller={scroller}
           photos={photos}
           flat={searching || group}
           scale={scale}
@@ -431,9 +516,7 @@ export function Photos() {
           more={
             !error && list.hasNextPage && !list.isFetchingNextPage ? () => void list.fetchNextPage() : undefined
           }
-          open={(photo, at) =>
-            nav("/photo/" + photo.id, { state: { from: loc.pathname + loc.search, at, filters, scale } })
-          }
+          open={(photo) => leaveGallery("/photo/" + encodeURIComponent(photo.id), photo.id)}
         />
       )}
       {!error && !photos.length && (
@@ -478,6 +561,7 @@ export function Photos() {
           )}
         </section>
       )}
+      {phone && edits}
       {overlay === "filters" && !guest && (
         <PhotoFilters query={query} apply={apply} close={() => show(undefined)} />
       )}
@@ -486,9 +570,9 @@ export function Photos() {
           <div className="tz-menu">
             {!group && zoom}
             {!group && (
-              <button className="line" onClick={() => show("filters")}>
-                <ListFilter size={18} />
-                {w("Filter")}
+              <button className="line" onClick={() => nav("/make")}>
+                <Sparkles size={18} />
+                {w("New picture")}
               </button>
             )}
             <button
@@ -554,7 +638,9 @@ export function Photos() {
           </button>
         </Sheet>
       )}
-      {overlay === "add" && <AddTo ids={ids} albumId={albumId} personId={personId} close={finish} />}
+      {overlay === "add" && (
+        <AddTo ids={ids} albumId={albumId} personId={personId} close={() => show(undefined)} added={finish} />
+      )}
       {overlay === "person" && person && (
         <PersonSheet
           correct={() => {

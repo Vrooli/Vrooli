@@ -203,6 +203,15 @@ download a released result. Analysis commands return structured data and
 record the finished job. Each tool's settings, accepted choices and local
 file arguments come from the [tool list](tools.md).
 
+With `--wait`, the CLI prints the job ID on stderr in human mode. Run
+`image-tools jobs watch "$job_id"` to follow admission and execution.
+`image-tools jobs get "$job_id"` reports why a capacity request is waiting.
+The final `--wait --json` receipt includes the execution tier and, when
+available, `gpu_claim_bytes`, `gpu_residency` and `inference_placement`.
+In Activity, expert mode shows the broker amounts and worker measurements
+under **Job details**. See [Klein 4B memory](model-registry.md#klein-4b-memory)
+for the difference between a GPU grant and the worker's measured peak.
+
 Inspect a proposed model choice before submitting a job.
 
 ```sh

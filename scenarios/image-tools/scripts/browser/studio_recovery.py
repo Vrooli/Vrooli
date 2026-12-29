@@ -53,20 +53,34 @@ def make(page, phone):
     page.wait_for_url("**/studio/new?picture=*")
     draft = page.url
     page.get_by_role("button", name="Change model", exact=True).wait_for()
-    assert page.locator(".ts-run").is_disabled()
+    assert not page.locator(".ts-run:enabled").count()
+    press(page, "Download")
+    page.get_by_role("dialog").wait_for()
+    shot(page, "setup")
+    page.keyboard.press("Escape")
+    assert page.url == draft and prompt.input_value() == words
     shot(page, "blocked")
+    before = picture(page, lambda p: len(p["steps"]) == 1)
     press(page, "Change model")
     page.get_by_role("dialog").wait_for()
     shot(page, "models")
-    page.keyboard.press("Escape")
-    press(page, "Manage models")
+    press(page.get_by_role("dialog"), "Manage models")
     page.wait_for_url("**/toolkit?*")
+    assert parse_qs(urlparse(page.url).query) == {"tab": ["models"], "operation": ["text_to_image"]}
+    # Manage models opens the filtered list. Only an explicit choice opens details.
+    assert page.get_by_role("combobox", name="Show models for").input_value() == "text_to_image"
+    page.locator(".ht-model .ht-open").first.click()
     page.get_by_role("dialog").wait_for()
     page.keyboard.press("Escape")
-    page.get_by_role("link", name="Back to Studio").click()
+    back = page.get_by_role("link", name="Back to Studio")
+    assert parse_qs(urlparse(back.get_attribute("href")).query) == {
+        "picture": [before["id"]], "step": [before["steps"][0]["id"]], "base": [before["revision"]],
+    }
+    back.click()
     page.wait_for_url(draft)
     assert prompt.input_value() == words
-    assert picture(page, lambda p: len(p["steps"]) == 1)["status"] == "draft"
+    after = picture(page, lambda p: len(p["steps"]) == 1)
+    assert after["status"] == "draft" and after["revision"] == before["revision"]
 
     press(page, "Square")
     sketch = page.locator(".ts-sketch")
@@ -87,7 +101,7 @@ def make(page, phone):
     assert saved["steps"][0]["params"]["prompt"] == words
     press(page, "Done")
     page.wait_for_url(URL + "/make")
-    page.get_by_role("heading", name="Unfinished").wait_for()
+    page.get_by_role("heading", name="Continue in Studio").wait_for()
     shot(page, "drafts")
 
 

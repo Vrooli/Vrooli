@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -206,6 +207,9 @@ func (h *handlers) submit(spec submitSpec) func(cliapp.RunContext) error {
 			// their JSON blob to a path that may have an image extension.
 			downloadPath = ""
 		}
+		if !ctx.JSON() {
+			fmt.Fprintf(ctx.Stderr(), "Waiting for job %s. Follow progress with image-tools jobs watch %s.\n", resp.JobId, resp.JobId)
+		}
 		job, written, werr := waitAndDownload(h.core, resp.JobId, downloadPath)
 		if werr != nil {
 			return werr
@@ -227,6 +231,10 @@ func (h *handlers) submit(spec submitSpec) func(cliapp.RunContext) error {
 				}
 			}
 		}
+		// A queued job may change route or device. Report the terminal job's
+		// binding before falling back to the original submission estimate.
+		model := cmp.Or(job.GetRequest().GetModelId(), resp.ModelId)
+		tier := cmp.Or(job.ResultMeta["execution_tier"], job.GetRequest().GetTier(), resp.Tier)
 		warnings := resp.Warnings
 		if written != "" && written != out {
 			warnings = append(append([]string(nil), warnings...),
@@ -234,30 +242,46 @@ func (h *handlers) submit(spec submitSpec) func(cliapp.RunContext) error {
 		}
 		if ctx.JSON() {
 			return cliapp.PrintJSON(ctx.Stdout(), struct {
-				JobId      string   `json:"job_id"`
-				State      string   `json:"state"`
-				OutputPath string   `json:"output_path,omitempty"`
-				ResultRefs []string `json:"result_refs,omitempty"`
-				Warnings   []string `json:"warnings,omitempty"`
-				Caption    string   `json:"caption,omitempty"`
-				Backend    string   `json:"backend,omitempty"`
-				Model      string   `json:"model,omitempty"`
+				JobId              string   `json:"job_id"`
+				State              string   `json:"state"`
+				OutputPath         string   `json:"output_path,omitempty"`
+				ResultRefs         []string `json:"result_refs,omitempty"`
+				Warnings           []string `json:"warnings,omitempty"`
+				Caption            string   `json:"caption,omitempty"`
+				Backend            string   `json:"backend,omitempty"`
+				Model              string   `json:"model,omitempty"`
+				ExecutionTier      string   `json:"execution_tier,omitempty"`
+				GPUClaimBytes      string   `json:"gpu_claim_bytes,omitempty"`
+				GPUResidency       string   `json:"gpu_residency,omitempty"`
+				InferencePlacement string   `json:"inference_placement,omitempty"`
 			}{
-				JobId:      job.GetId(),
-				State:      jobstate.DisplayName(job.GetState()),
-				OutputPath: written,
-				ResultRefs: job.GetResultRefs(),
-				Warnings:   warnings,
-				Caption:    captionValue(caption, func(c captionOutput) string { return c.Caption }),
-				Backend:    captionValue(caption, func(c captionOutput) string { return c.Backend }),
-				Model:      captionValue(caption, func(c captionOutput) string { return c.Model }),
+				JobId:              job.GetId(),
+				State:              jobstate.DisplayName(job.GetState()),
+				OutputPath:         written,
+				ResultRefs:         job.GetResultRefs(),
+				Warnings:           warnings,
+				Caption:            captionValue(caption, func(c captionOutput) string { return c.Caption }),
+				Backend:            captionValue(caption, func(c captionOutput) string { return c.Backend }),
+				Model:              cmp.Or(captionValue(caption, func(c captionOutput) string { return c.Model }), model),
+				ExecutionTier:      tier,
+				GPUClaimBytes:      job.ResultMeta["gpu_claim_bytes"],
+				GPUResidency:       job.ResultMeta["gpu_residency"],
+				InferencePlacement: job.ResultMeta["inference_placement"],
 			})
 		}
 		changes := warnLines(warnings)
 		if written != "" {
 			changes = append(changes, fmt.Sprintf("wrote %s (job=%s)", written, job.GetId()))
 		}
-		resultLines := []string{fmt.Sprintf("%s %s on %s/%s", operation, jobstate.DisplayName(job.GetState()), resp.ModelId, resp.Tier)}
+		resultLines := []string{fmt.Sprintf("%s %s on %s/%s", operation, jobstate.DisplayName(job.GetState()), model, tier)}
+		if grant := job.ResultMeta["gpu_residency"]; grant != "" {
+			if bytes, err := strconv.ParseInt(job.ResultMeta["gpu_claim_bytes"], 10, 64); err == nil && bytes > 0 {
+				changes = append(changes, fmt.Sprintf("GPU grant %.2f GiB (%s)", float64(bytes)/(1<<30), grant))
+			}
+		}
+		if actual := job.ResultMeta["inference_placement"]; actual != "" {
+			changes = append(changes, "Worker placement "+actual)
+		}
 		if caption != nil {
 			resultLines = append(resultLines, caption.Caption)
 		}

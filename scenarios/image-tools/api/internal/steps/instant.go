@@ -50,8 +50,9 @@ func StoreInput(ctx context.Context, blobs Blobs, data []byte) (string, error) {
 // Instant is also the single-step /ops request. Pixel attachments stay in
 // managed storage and never enter a job payload or a settings digest.
 type Instant struct {
+	previewEdge int
+	previews    *previewSourceCache
 	OperationID string
-	originals   [][]byte
 	PlateRefs   []string
 	Operation   string
 	Input       []byte
@@ -128,13 +129,14 @@ func (in Instant) payload(ctx context.Context, blobs Blobs, retain bool) ([]byte
 	return json.Marshal(p)
 }
 
+// Always ask about the original inputs, even when rendering a reduced preview.
 func (in Instant) pixels(ctx context.Context) (ops.RunResult, string, error) {
-	parts := in.originals
-	if len(parts) == 0 {
-		parts = [][]byte{in.Input}
-		if len(in.Mask) > 0 {
-			parts = append(parts, in.Mask)
-		}
+	if err := ctx.Err(); err != nil {
+		return ops.RunResult{}, "", err
+	}
+	parts := [][]byte{in.Input}
+	if len(in.Mask) > 0 {
+		parts = append(parts, in.Mask)
 	}
 	if len(in.Params.OverlayImage) > 0 {
 		parts = append(parts, in.Params.OverlayImage)
@@ -149,19 +151,17 @@ func (in Instant) pixels(ctx context.Context) (ops.RunResult, string, error) {
 	if err != nil {
 		return ops.RunResult{}, "", err
 	}
-	settings := *in.Params
-	if len(in.Mask) > 0 {
-		settings.Format = ops.FormatPNG
+	var result ops.RunResult
+	if in.previewEdge > 0 {
+		result, err = in.previewPixels(ctx)
+	} else {
+		result, err = in.render(ctx)
 	}
-	result, err := ops.ExecuteContext(ctx, in.Operation, in.Input, &settings)
 	if err != nil {
 		return ops.RunResult{}, "", err
 	}
-	if len(in.Mask) > 0 {
-		result, err = applyMask(in.Input, result, in.Mask)
-		if err != nil {
-			return ops.RunResult{}, "", err
-		}
+	if err := ctx.Err(); err != nil {
+		return ops.RunResult{}, "", err
 	}
 	var decision string
 	result.Bytes, decision, err = safety.FinishEdit(ctx, result.Bytes)
@@ -170,6 +170,24 @@ func (in Instant) pixels(ctx context.Context) (ops.RunResult, string, error) {
 		err = jobs.Kinded(jobs.FailureSafetyUnavailable, err)
 	}
 	return result, decision, err
+}
+
+func (in Instant) render(ctx context.Context) (ops.RunResult, error) {
+	settings := *in.Params
+	if len(in.Mask) > 0 {
+		settings.Format = ops.FormatPNG
+	}
+	result, err := ops.ExecuteContext(ctx, in.Operation, in.Input, &settings)
+	if err != nil {
+		return ops.RunResult{}, err
+	}
+	if len(in.Mask) > 0 {
+		result, err = applyMask(ctx, in.Input, result, in.Mask)
+		if err != nil {
+			return ops.RunResult{}, err
+		}
+	}
+	return result, nil
 }
 
 // Run uses the same verification, recording and publication order for a

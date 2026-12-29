@@ -31,9 +31,10 @@ func TestOperationReadinessDoesNotRunTheFullDoctor(t *testing.T) {
 		return p
 	}
 	scanner := provider("scanner", "ocr")
+	python := provider("diffusers", "ocr")
 	studio := provider("studio", "text_to_image")
-	status := registry.OperationReadiness(context.Background(), "ocr")
-	if len(status) != 1 || !status["scanner"].Available || status["scanner"].Detail != "loaded" {
+	status := registry.OperationReadiness(context.Background(), "ocr", true)
+	if python.software != 0 || status["diffusers"].Available || len(status) != 2 || !status["scanner"].Available || status["scanner"].Detail != "loaded" {
 		t.Fatalf("missing operation diagnostics: %+v", status)
 	}
 	if scanner.software != 1 || studio.software != 0 || scanner.hardware != 0 || studio.hardware != 0 {

@@ -76,6 +76,9 @@ func (r *clipRun) checkedOutput() (io.ReadCloser, string, string, error) {
 func (r *clipRun) recordTiming(finished time.Time) {
 	ms := func(d time.Duration) string { return strconv.FormatInt(d.Milliseconds(), 10) }
 	if !r.rendering.IsZero() {
+		if r.selecting.IsZero() {
+			r.selecting = r.rendering
+		}
 		r.meta["clip_preparation_ms"] = ms(r.selecting.Sub(r.started))
 		r.meta["clip_device_selection_ms"] = ms(r.rendering.Sub(r.selecting))
 		r.meta["clip_render_ms"] = ms(r.rendered.Sub(r.rendering))

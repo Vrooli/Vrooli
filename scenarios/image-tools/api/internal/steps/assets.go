@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
-	"image/color"
+	"image/draw"
 	"io"
 	"net/http"
 	"path"
@@ -63,13 +63,36 @@ func (e *Engine) resolve(ctx context.Context, ref string) (string, error) {
 	return ref, nil
 }
 
+// A superseded slider request can be canceled while streaming an original.
+type sourceReader struct {
+	ctx    context.Context
+	reader io.Reader
+}
+
+func (r sourceReader) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.reader.Read(p)
+}
+
+// ReadImage opens a Studio source through the same owner lookup, artifact
+// restrictions, release check and image guard as an instant edit.
+func (e *Engine) ReadImage(ctx context.Context, ref string) ([]byte, error) {
+	key, err := e.resolve(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	return e.readImage(ctx, key)
+}
+
 func (e *Engine) readImage(ctx context.Context, ref string) ([]byte, error) {
 	reader, _, err := e.Blobs.Get(ctx, ref)
 	if err != nil {
 		return nil, fmt.Errorf("image is missing. Reopen the original or choose another file")
 	}
 	defer reader.Close()
-	img, err := e.Guard.Inspect(reader)
+	img, err := e.Guard.Inspect(sourceReader{ctx, reader})
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +109,7 @@ func (e *Engine) check(ctx context.Context, key string) (string, error) {
 	}
 	defer r.Close()
 	h := sha256.New()
-	n, err := io.Copy(h, io.LimitReader(r, video.MaxInputBytes+1))
+	n, err := io.Copy(h, io.LimitReader(sourceReader{ctx, r}, video.MaxInputBytes+1))
 	if err != nil {
 		return "", err
 	}
@@ -102,7 +125,23 @@ func (e *Engine) check(ctx context.Context, key string) (string, error) {
 // Resolve external inputs once per edit. After import the definition refers
 // to content-bound originals, independent of moves or replacement on disk.
 func (e *Engine) sources(ctx context.Context, input *Input) (map[string]string, error) {
-	hashes := map[string]string{}
+	hashes, err := e.resolveSources(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	for key := range hashes {
+		hashes[key], err = e.check(ctx, key)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return hashes, nil
+}
+
+// Resolve every declared reference before loading it. Edits need hashes for
+// durable identity. A preview reads guarded image bytes directly.
+func (e *Engine) resolveSources(ctx context.Context, input *Input) (map[string]string, error) {
+	refs := map[string]string{}
 	bind := func(ref *string) error {
 		if *ref == "" {
 			return nil
@@ -112,13 +151,7 @@ func (e *Engine) sources(ctx context.Context, input *Input) (map[string]string, 
 			return err
 		}
 		*ref = key
-		if _, ok := hashes[key]; !ok {
-			h, err := e.check(ctx, key)
-			if err != nil {
-				return err
-			}
-			hashes[key] = h
-		}
+		refs[key] = ""
 		return nil
 	}
 	if input.PhotoID != "" {
@@ -170,7 +203,7 @@ func (e *Engine) sources(ctx context.Context, input *Input) (map[string]string, 
 			}
 		}
 	}
-	return hashes, nil
+	return refs, nil
 }
 
 func (e *Engine) Keep(ctx context.Context, ref string) error {
@@ -253,63 +286,59 @@ func (e *Engine) Preview(ctx context.Context, ref string, s Step, edge int) ([]b
 	if !ops.Has(s.Tool) || s.ReferenceStep != "" || edge < 1 || edge > 1024 {
 		return nil, errors.New("choose an instant tool and a preview size between 1 and 1024")
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	input := Input{InputRef: ref, Steps: []Step{s}}
-	if _, err := e.sources(ctx, &input); err != nil {
+	refs, err := e.resolveSources(ctx, &input)
+	if err != nil {
 		return nil, err
 	}
 	s = input.Steps[0]
 	if s.InputRef != "" {
 		input.InputRef = s.InputRef
 	}
+	// instant will open each consumed picture under the image guard. Check
+	// other references too, including a source overridden by the step.
+	if e.Guard.MaxBytes <= video.MaxInputBytes {
+		delete(refs, input.InputRef)
+		delete(refs, s.MaskRef)
+		delete(refs, s.ReferenceRef)
+		for _, plate := range s.Plates {
+			delete(refs, plate.Ref)
+		}
+	}
+	for key := range refs {
+		if _, err := e.check(ctx, key); err != nil {
+			return nil, err
+		}
+	}
 	in, err := e.instant(ctx, s, input.InputRef, s.ReferenceRef)
 	if err != nil {
 		return nil, err
 	}
-	// Resize the original and the mask together. Do not generate a full-size
-	// output to obtain a swatch.
-	in.originals = [][]byte{in.Input}
-	if len(in.Mask) > 0 {
-		in.originals = append(in.originals, in.Mask)
-	}
-	for i, data := range []*[]byte{&in.Input, &in.Mask} {
-		if len(*data) == 0 {
-			continue
-		}
-		src, _, err := ops.Decode(*data)
-		if err != nil {
-			return nil, err
-		}
-		bounds := src.Bounds().Size()
-		fit := bounds
-		if max(bounds.X, bounds.Y) > edge {
-			small := imaging.Fit(src, edge, edge, imaging.Linear)
-			fit = small.Bounds().Size()
-			*data, err = encodePNG(small)
-			if err != nil {
-				return nil, err
-			}
-		}
-		if i == 0 {
-			if err := previewSettings(s.Tool, in.Params, bounds, fit, edge); err != nil {
-				return nil, err
-			}
-		}
-	}
-	raw, err := in.Preview(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return fitPreview(raw, edge)
+	in.previews = &e.previews
+	in.previewEdge = edge
+	return in.Preview(ctx)
 }
 
 func (in Instant) Preview(ctx context.Context) ([]byte, error) {
-	in.Params.Format = ops.FormatPNG
+	edge := in.previewEdge
+	settings := *in.Params
+	settings.Format = ops.FormatPNG
+	in.Params = &settings
 	res, _, err := in.pixels(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if res.Format != ops.FormatPNG {
 		return nil, errors.New("this tool does not produce a preview image")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if edge > 0 {
+		return fitPreview(ctx, res.Bytes, edge)
 	}
 	return res.Bytes, nil
 }
@@ -321,7 +350,7 @@ func encodePNG(img image.Image) ([]byte, error) {
 // White edits, black preserves. Alpha multiplies coverage so transparent
 // canvas pixels and a black brush are equivalent. Encode losslessly, including
 // when the original was JPEG, so untouched decoded pixels remain identical.
-func applyMask(original []byte, edited ops.RunResult, mask []byte) (ops.RunResult, error) {
+func applyMask(ctx context.Context, original []byte, edited ops.RunResult, mask []byte) (ops.RunResult, error) {
 	src, _, err := ops.Decode(original)
 	if err != nil {
 		return ops.RunResult{}, err
@@ -334,17 +363,34 @@ func applyMask(original []byte, edited ops.RunResult, mask []byte) (ops.RunResul
 	if err != nil {
 		return ops.RunResult{}, err
 	}
+	base, err := blendMask(ctx, src, dst, area)
+	if err != nil {
+		return ops.RunResult{}, err
+	}
+	edited.Bytes, err = encodePNG(base)
+	edited.Format, edited.Mime = ops.FormatPNG, "image/png"
+	return edited, err
+}
+
+func blendMask(ctx context.Context, src, dst, area image.Image) (image.Image, error) {
 	if src.Bounds().Size() != dst.Bounds().Size() {
-		return ops.RunResult{}, fmt.Errorf("apply this size change to the whole photo")
+		return nil, fmt.Errorf("apply this size change to the whole photo")
 	}
 	base := imaging.Clone(src)
 	top := imaging.Clone(dst)
 	if base.Bounds().Size() != area.Bounds().Size() {
 		area = imaging.Resize(area, base.Bounds().Dx(), base.Bounds().Dy(), imaging.NearestNeighbor)
 	}
+	// Use the standard alpha-weighted Gray conversion without allocating
+	// an interface value for each pixel. Reuse one row for large masks.
+	row := image.NewGray(image.Rect(0, 0, base.Bounds().Dx(), 1))
 	for y := 0; y < base.Bounds().Dy(); y++ {
-		for x := 0; x < base.Bounds().Dx(); x++ {
-			m := int(color.GrayModel.Convert(area.At(x, y)).(color.Gray).Y)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		draw.Draw(row, row.Bounds(), area, image.Pt(0, y), draw.Src)
+		for x, v := range row.Pix {
+			m := int(v)
 			if m == 0 {
 				continue
 			}
@@ -354,7 +400,5 @@ func applyMask(original []byte, edited ops.RunResult, mask []byte) (ops.RunResul
 			}
 		}
 	}
-	edited.Bytes, err = encodePNG(base)
-	edited.Format, edited.Mime = ops.FormatPNG, "image/png"
-	return edited, err
+	return base, nil
 }

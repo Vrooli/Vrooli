@@ -87,8 +87,26 @@ func TestSchedulerOrdersByPriorityAndPersistsIt(t *testing.T) {
 
 func TestSchedulerRequeuesCapacityRefusalAfterPartialCleanup(t *testing.T) {
 	var attempts, releases, executions atomic.Int32
+	var waits, rechecks atomic.Int32
 	m := startManager(t, Config{
-		Admit: func(ctx context.Context, _ Job) (Admission, error) {
+		OnChange: func(job Job) {
+			if job.Meta[MetaCapacityWait] == "true" && job.State == StateQueued && job.Message == "host busy. Retrying automatically." {
+				waits.Add(1)
+			}
+			if job.State == StateAdmitting && job.Meta[MetaCapacityWait] == "true" && job.Message == "host busy. Retrying automatically." {
+				rechecks.Add(1)
+			}
+			if job.State == StateRunning && job.Meta[MetaCapacityWait] != "" {
+				t.Error("running job still appears blocked")
+			}
+		},
+		Admit: func(ctx context.Context, job Job) (Admission, error) {
+			if (job.Meta[MetaReclaimFailed] == "true") != (attempts.Load() > 0) {
+				t.Errorf("failed handoff lost across admission retries: %v", job.Meta)
+			}
+			if job.Meta[MetaCapacityWait] != "" || job.Message != "preparing" {
+				t.Errorf("active admission looks blocked: %q %+v", job.Message, job.Meta)
+			}
 			admission := Admission{Context: ctx, Release: func(cleanup context.Context) error {
 				if cleanup.Err() != nil {
 					t.Error("canceled cleanup")
@@ -97,7 +115,7 @@ func TestSchedulerRequeuesCapacityRefusalAfterPartialCleanup(t *testing.T) {
 				return nil
 			}}
 			if attempts.Add(1) == 1 {
-				return admission, fmt.Errorf("%w: host busy", ErrCapacityBusy)
+				return admission, fmt.Errorf("internal claim detail: %w", CapacityWait{Reason: "host busy.", ReclaimFailed: true})
 			}
 			return admission, nil
 		},
@@ -110,6 +128,12 @@ func TestSchedulerRequeuesCapacityRefusalAfterPartialCleanup(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	final, err := m.Wait(ctx, job.ID)
+	if rechecks.Load() != 1 || final.Meta[MetaCapacityWait] != "" {
+		t.Errorf("want the reason to survive exactly the recheck, got %d rechecks and final meta %v", rechecks.Load(), final.Meta)
+	}
+	if waits.Load() != 1 {
+		t.Errorf("capacity waits=%d, want one queued denial", waits.Load())
+	}
 	if err != nil || final.State != StateSucceeded || attempts.Load() != 2 || releases.Load() != 2 || executions.Load() != 1 {
 		t.Fatalf("retry did not preserve ownership: %+v err=%v attempts=%d releases=%d executions=%d", final, err, attempts.Load(), releases.Load(), executions.Load())
 	}
@@ -535,5 +559,28 @@ func TestOnlyTheJobsOwnTimeLimitIsReportedAsExecutionTimeLimit(t *testing.T) {
 				t.Fatalf("inner deadline mislabelled as the job time limit: %q", final.Error)
 			}
 		})
+	}
+}
+
+func TestWaitSnapshotReplacesShortageAndKeepsOriginalClock(t *testing.T) {
+	j := Job{State: StateQueued}
+	now := time.Now().UTC()
+	gpu := Shortfall{Pool: "vram", Requested: 7 << 29, Available: 1 << 30}
+	j.recordWait(&gpu, now)
+	before := j
+	j.recordWait(&Shortfall{Pool: "cpu", Requested: 4000, Available: 3400}, now.Add(time.Minute))
+	if s, since := j.WaitDetails(); s == nil || s.Pool != "cpu" || since == nil || !since.Equal(now) {
+		t.Fatalf("new refusal: %v %v", s, since)
+	}
+	j.recordWait(nil, now.Add(2*time.Minute))
+	if s, since := j.WaitDetails(); s != nil || since == nil || !since.Equal(now) {
+		t.Fatalf("generic refusal: %v %v", s, since)
+	}
+	j.clearCapacityWait()
+	if len(j.Meta) != 0 {
+		t.Fatalf("stale measurements %v", j.Meta)
+	}
+	if s, _ := before.WaitDetails(); s == nil || *s != gpu {
+		t.Fatalf("prior measurement changed %v", s)
 	}
 }

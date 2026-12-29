@@ -179,8 +179,14 @@ identify the execution device; `Job.lane` is a deprecated compatibility field.
 Jobs move through queued, admitting, running and a terminal state. Active
 cancellation reports canceling until worker cleanup and lease release finish.
 A temporary admission refusal returns the job to queued without executing it.
-Look for `result_meta.capacity_wait=true` during admission backoff and
-`capacity_retries` after a run lost its resources. `can_pause` indicates that
+A refused job carries `result_meta.capacity_wait=true` across admission
+rechecks. Its message describes the last measured shortfall until preparation
+advances. If the broker asks an idle service to release memory, the job reports
+that request while waiting for the service. A failed handoff sets
+`result_meta.capacity_reclaim_failed=true`. Further attempts by that job use
+free GPU capacity without requesting another service restart. A run that lost
+its resources during execution records `capacity_retries` separately.
+`can_pause` indicates that
 the scheduler can currently pause this job. A paused job has
 `result_meta.start_after=paused`. A scheduled job has an RFC 3339 start time
 there. During active pause cleanup, the previous state and a `pausing`

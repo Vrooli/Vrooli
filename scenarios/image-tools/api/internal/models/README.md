@@ -66,11 +66,19 @@ capability manifests (`api/internal/capability/manifests.seed.json`). Every entr
 carries: `id`, `name`, `operations`, `default_for`, `tier`, `backend` +
 `alt_backends`, `requires_comfyui` (always `false` — ComfyUI is an optional
 plug-in only), `size_mb_approx` + `quant_variants`, `hardware`
-(`cpu_capable`/`gpu_required`/`min_vram_gb`/`min_ram_gb`/`os_arch`/`speed_note`),
+(`cpu_capable`/`gpu_required`/`min_vram_gb`/`resident_vram_gb`/`generation_vram`/
+`min_ram_gb`/`os_arch`/`speed_note`),
 `io`, `capability_labels` (`nsfw_capable`/`license`/`commercial_use`/
 `commercial_use_notes`/`base_model_lineage`/`known_risks`), `source`
 (`download_url`/`source_repo`/`docs_url`/`update_source`/`assets[]`/`checksum`),
 and `enabled`.
+
+Use `Model.GPUMemory` for GPU sizing. `min_vram_gb` is the model floor and
+`resident_vram_gb` is an optional faster placement. A staged repository
+pipeline can declare `generation_vram` with its measured native generation
+minimum in MiB (`min_vram_mib`) and extra bytes per pixel. This also binds
+a profiled generation worker to the broker's grant. See [Klein 4B memory](../../../docs/reference/model-registry.md#klein-4b-memory)
+for the calibration, sizing and retry policy.
 
 ## ⚠️ Checksum policy — do NOT fabricate hashes
 

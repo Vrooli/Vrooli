@@ -34,9 +34,12 @@ def wait_picture(asset, count, extra=lambda picture: True):
         docs = request("GET", "/steps", params={"photo_id": asset, "kind":"picture"})["items"]
         if docs:
             doc = docs[0]
-            assert not doc.get("error"), doc["error"]
-            if len(doc["steps"]) == count and (not count or doc["status"] == "completed") and extra(doc):
-                return doc
+            # Undo can still be publishing the replacement revision. A held
+            # result on the previous stack belongs to that earlier action.
+            if len(doc["steps"]) == count:
+                assert not doc.get("error"), doc["error"]
+                if (not count or doc["status"] == "completed") and extra(doc):
+                    return doc
         time.sleep(.28)
     raise AssertionError(docs)
 

@@ -139,7 +139,10 @@ export function BatchSheet({editor:e}:{editor:Editor}) {
       <button className="line" onClick={close}>{tr("Keep editing this photo for free")}</button>
     </div>
   </Sheet>;
-  if(!batch) return <PhotoPicker title={tr("Do this to more")} omit={e.source.photo_id} restrict={e.assetIds && e.assetIds.length>1 ? e.assetIds : undefined} multiple choose={start} action={tr("Try 3 first")} onClose={close}/>;
+  const targets=e.assetIds && e.assetIds.length>1 ? e.assetIds : undefined;
+  if(!batch) return <PhotoPicker title={tr("Do this to more")} omit={e.source.photo_id}
+    restrict={targets} review={!!targets} multiple choose={start}
+    action={count=>tr(count>0 && count<=3 ? "Apply" : "Try 3 first")} onClose={close}/>;
   const failed=batch.rows.filter(row=>row.error && !row.undone);
   const done=batch.rows.filter(row=>row.ref && !row.undone).length;
   const restored=batch.rows.filter(row=>row.undone).length;

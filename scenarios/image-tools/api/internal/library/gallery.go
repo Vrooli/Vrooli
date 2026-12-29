@@ -179,13 +179,17 @@ func (r *SQLRepository) Summary(ctx context.Context, owner, library string) (Sum
 	if err := r.requireOwnedLibrary(ctx, owner, library); err != nil {
 		return s, err
 	}
+	// One SQLite snapshot, with each count free to use its own index. In
+	// particular, don't visit every original and join every review to count
+	// the few favorites. Storage includes private and trashed assets too.
 	err := r.read.QueryRowContext(ctx, `SELECT
-COUNT(*) FILTER(WHERE lifecycle_state='active' AND private=0),
-COUNT(*) FILTER(WHERE lifecycle_state='active' AND private=1),
-COUNT(*) FILTER(WHERE lifecycle_state='trashed'),
-COUNT(*) FILTER(WHERE lifecycle_state='active' AND private=0 AND media_kind='video'),
-COUNT(*) FILTER(WHERE lifecycle_state='active' AND private=0 AND favorite=1),COALESCE(SUM(size_bytes),0)
-FROM photo_asset a LEFT JOIN photo_asset_review rv ON rv.asset_id=a.id AND rv.library_id=a.library_id WHERE a.library_id=?`, library).Scan(&s.Active, &s.Private, &s.Trash, &s.Videos, &s.Favorites, &s.Bytes)
+  (SELECT COUNT(*) FROM photo_asset WHERE library_id=?1 AND lifecycle_state='active' AND private=0),
+  (SELECT COUNT(*) FROM photo_asset WHERE library_id=?1 AND lifecycle_state='active' AND private=1),
+  (SELECT COUNT(*) FROM photo_asset WHERE library_id=?1 AND lifecycle_state='trashed'),
+  (SELECT COUNT(*) FROM photo_asset WHERE library_id=?1 AND media_kind='video' AND lifecycle_state='active' AND private=0),
+  (SELECT COUNT(*) FROM photo_asset_review rv WHERE rv.library_id=?1 AND rv.favorite=1 AND EXISTS (
+    SELECT 1 FROM photo_asset a WHERE a.id=rv.asset_id AND a.library_id=rv.library_id AND a.lifecycle_state='active' AND a.private=0)),
+  (SELECT COALESCE(SUM(size_bytes),0) FROM photo_asset WHERE library_id=?1)`, library).Scan(&s.Active, &s.Private, &s.Trash, &s.Videos, &s.Favorites, &s.Bytes)
 	return s, err
 }
 

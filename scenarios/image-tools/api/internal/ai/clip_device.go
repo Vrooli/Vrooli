@@ -67,7 +67,7 @@ func RetryClipOnCPU(ctx context.Context, runErr error) (bool, error) {
 
 // A generic "out of memory" may come from the encoder or host RAM. Do not
 // repeat a potentially memory-starved job on CPU without device attribution.
-func isAttributedClipGPUOOM(err error) bool {
+func isAttributedGPUOOM(err error) bool {
 	if err == nil || !isGPUOutOfMemory(err) {
 		return false
 	}
@@ -85,7 +85,7 @@ func isAttributedClipGPUOOM(err error) bool {
 // replacement sidecar to CPU while preserving the job's RAM/CPU admissions.
 func RetryModeledClipOnCPU(ctx context.Context, runErr error) (context.Context, bool, error) {
 	admitted, ok := ctx.Value(clipModelKey{}).(admittedClipModel)
-	if !ok || !admitted.cpuCapable || !isAttributedClipGPUOOM(runErr) {
+	if !ok || !admitted.cpuCapable || !isAttributedGPUOOM(runErr) {
 		return ctx, false, runErr
 	}
 	retry, err := RetryClipOnCPU(ctx, runErr)

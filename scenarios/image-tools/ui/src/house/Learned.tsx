@@ -36,7 +36,8 @@ export function Learned({
     set("");
     if (adapterId) closeAdapter();
   };
-  const studio = studioReturn(useLocation().state);
+  const state: unknown = useLocation().state;
+  const studio = studioReturn(state);
   const folders = useQuery({
     queryKey: ["style-folders"],
     queryFn: () => jsonRequest<Record<string, string>>("/adapters/folders"),
@@ -55,7 +56,7 @@ export function Learned({
   return (
     <>
       {studio && (
-        <Link className="line" to={studio}>
+        <Link className="line" to={studio} state={state}>
           {w("Back to Studio")}
         </Link>
       )}
@@ -204,6 +205,7 @@ function AdapterSheet({
   moved: () => void;
 }) {
   const w = useWords();
+  const state: unknown = useLocation().state;
   const { notify } = useWorkspace();
   const client = useQueryClient();
   const [remove, set] = useState(false);
@@ -273,7 +275,7 @@ function AdapterSheet({
         {a.install?.installed ? (
           <>
             {studio && (
-              <Link className="line" to={studio}>
+              <Link className="line" to={studio} state={state}>
                 {w("Back to Studio")}
               </Link>
             )}

@@ -56,15 +56,23 @@ func (m *Manager) beginAttempt(entry *jobEntry, cancel context.CancelFunc) (Job,
 	}
 	defer entry.mu.Unlock()
 	entry.cancel = cancel
-	// A previous admission's capacity hold and expired defer time no
-	// longer describe this attempt.
-	if entry.job.Meta["capacity_wait"] != "" || entry.job.Meta[scheduleKey] != "" {
+	if entry.job.Meta[scheduleKey] != "" {
 		entry.job.Meta = maps.Clone(entry.job.Meta)
-		delete(entry.job.Meta, "capacity_wait")
 		delete(entry.job.Meta, scheduleKey)
 	}
-	err := m.transitionLocked(entry, StateAdmitting, "waiting for capacity")
-	return entry.job, true, err
+	// A recheck is part of the same wait. Keep the last measured reason
+	// visible until admission makes progress, changes route or ends.
+	message := "preparing"
+	if entry.job.Meta[MetaCapacityWait] == "true" {
+		message = entry.job.Message
+	}
+	err := m.transitionLocked(entry, StateAdmitting, message)
+	// A previous refusal is presentation state, never an input to the
+	// next admission or its runner.
+	attempt := entry.job
+	attempt.clearCapacityWait()
+	attempt.Message = "preparing"
+	return attempt, true, err
 }
 
 // Only a durable transition to running starts the execution clock. Request

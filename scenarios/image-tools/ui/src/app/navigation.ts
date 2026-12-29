@@ -1,9 +1,13 @@
 import { useCallback } from "react";
 import { useLocation, useNavigate, type NavigateOptions, type To } from "react-router-dom";
+import { useWorkspace } from "./workspace";
 import type { Scale } from "../photos/layout";
 
-interface ReturnPoint {
-  from?: string;
+export interface ReturnPoint {
+  libraryId: string;
+  guest: boolean;
+  from: string;
+  viewer?: boolean;
   at?: number;
   scale?: Scale;
   focusId?: string;
@@ -11,8 +15,11 @@ interface ReturnPoint {
 }
 
 export function useReturnPoint() {
-  const { state } = useLocation() as { state: ReturnPoint | null };
-  return state;
+  const { libraryId, guest } = useWorkspace();
+  const { state } = useLocation() as { state: { gallery?: ReturnPoint } | null };
+  const point = state?.gallery;
+  // History can outlive an owner change or a switch to guest view.
+  return point?.libraryId === libraryId && point.guest === guest ? point : undefined;
 }
 
 export function useGo() {

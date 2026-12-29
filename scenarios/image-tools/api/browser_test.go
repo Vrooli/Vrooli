@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -49,6 +50,9 @@ func TestImageToolsBrowser(t *testing.T) {
 		env = append(env, "IMAGE_TOOLS_CPU_THREADS=3", "UV_OFFLINE=1", "IMAGE_TOOLS_MODEL_AUTO_ACQUIRE=false",
 			"HTTP_PROXY=http://127.0.0.1:1", "HTTPS_PROXY=http://127.0.0.1:1", "NO_PROXY=localhost,127.0.0.1")
 		seed = func(ctx context.Context, root, namespace string) error {
+			if names := os.Getenv("IMAGE_TOOLS_QUALIFICATION_MODELS"); names != "" {
+				return seedLocalModels(t, ctx, root, namespace, weights, strings.Split(names, ","), os.Getenv("IMAGE_TOOLS_QUALIFICATION_PYTHON"))
+			}
 			return seedTryout(t, ctx, root, namespace, weights)
 		}
 	} else if os.Getenv("IMAGE_TOOLS_SCALE") == "1" {

@@ -22,6 +22,9 @@ func (j *Job) transition(next State, at time.Time, message string) error {
 	if !j.State.CanTransition(next) {
 		return fmt.Errorf("jobs: invalid lifecycle transition %q -> %q", j.State, next)
 	}
+	if next != StateAdmitting && next != StateQueued {
+		j.clearCapacityWait()
+	}
 	j.State = next
 	j.Message = message
 	if next == StateRunning && j.StartedAt == nil {

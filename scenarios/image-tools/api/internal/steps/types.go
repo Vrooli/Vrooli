@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"sync"
+	"time"
 
 	"image-tools/internal/jobs"
 	"image-tools/internal/storage"
@@ -90,17 +91,22 @@ type Version struct {
 // ActiveJob is read with the revision. It is never part of a user's
 // declaration or cache key. Job payloads and host diagnostics stay in Jobs.
 type ActiveJob struct {
-	ID           string     `json:"id"`
-	State        jobs.State `json:"state"`
-	Progress     int        `json:"progress"`
-	StartAfter   string     `json:"start_after,omitempty"`
-	CapacityWait bool       `json:"capacity_wait,omitempty"`
-	Retrying     bool       `json:"retrying,omitempty"`
+	Shortfall    *jobs.Shortfall `json:"shortfall,omitempty"`
+	WaitingSince *time.Time      `json:"waiting_since,omitempty"`
+	Stage        string          `json:"stage,omitempty"`
+	StartedAt    *time.Time      `json:"started_at,omitempty"`
+	ID           string          `json:"id"`
+	State        jobs.State      `json:"state"`
+	Progress     int             `json:"progress"`
+	StartAfter   string          `json:"start_after,omitempty"`
+	CapacityWait bool            `json:"capacity_wait,omitempty"`
+	Retrying     bool            `json:"retrying,omitempty"`
 }
 
 type Picture struct {
-	ActiveJob  *ActiveJob `json:"active_job,omitempty"`
-	InputCover bool       `json:"input_cover,omitempty"`
+	ReviewStage string     `json:"review_stage,omitempty"`
+	ActiveJob   *ActiveJob `json:"active_job,omitempty"`
+	InputCover  bool       `json:"input_cover,omitempty"`
 	ToolName
 	Builtin bool `json:"builtin,omitempty"`
 	Version
@@ -146,6 +152,8 @@ type Submission struct {
 type Submit func(context.Context, Submission) (string, error)
 
 type Engine struct {
+	previews      previewSourceCache
+	reviews       sync.Map // active instant checks, revision -> public stage
 	BatchAllowed  func(context.Context) bool
 	VideoModel    func(string) string
 	builtins      []Picture

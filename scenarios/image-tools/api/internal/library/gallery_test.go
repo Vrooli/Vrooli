@@ -348,3 +348,31 @@ func TestGalleryInlinePreviewOnlyForEligibleIndexedRows(t *testing.T) {
 		t.Fatal("inline private image")
 	}
 }
+
+func TestSummarySeparatesVisibleItemsFromStorage(t *testing.T) {
+	f := newGalleryFixture(t)
+	if got, err := f.repo.Summary(f.ctx, f.owner, f.library); err != nil || got != (Summary{}) {
+		t.Fatalf("empty library %+v: %v", got, err)
+	}
+	_, err := f.db.Exec(`INSERT INTO photo_asset
+(id,library_id,sha256,media_kind,media_type,format,width,height,size_bytes,blob_ref,imported_at,lifecycle_state,private)
+VALUES ('plain',?1,'one','image','image/png','png',2,2,10,'plain','','active',0),
+       ('clip',?1,'two','video','video/mp4','mp4',2,2,20,'clip','','active',0),
+       ('personal',?1,'three','video','video/mp4','mp4',2,2,30,'personal','','active',1),
+       ('removed',?1,'four','video','video/mp4','mp4',2,2,40,'removed','','trashed',1)`, f.library)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.db.Exec(`INSERT INTO photo_asset_review(library_id,asset_id,favorite,updated_at)
+SELECT library_id,id,1,'' FROM photo_asset WHERE media_kind='video'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Summary{Active: 2, Private: 1, Trash: 1, Videos: 1, Favorites: 1, Bytes: 100}
+	if got, err := f.repo.Summary(f.ctx, f.owner, f.library); err != nil || got != want {
+		t.Fatalf("got %+v, want %+v: %v", got, want, err)
+	}
+	if _, err := f.repo.Summary(f.ctx, "another owner", f.library); err == nil {
+		t.Fatal("summary crossed library ownership")
+	}
+}

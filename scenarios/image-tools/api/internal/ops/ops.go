@@ -43,23 +43,39 @@ type RunFunc func(in RunInput) (RunResult, error)
 // Op is one in-process operation. Discovery metadata (family, summary, ports)
 // comes from the operation's capability manifest; this table owns only execution.
 type Op struct {
-	Name           string
-	run            RunFunc
-	frameTransform PixelTransform
+	Name      string
+	run       RunFunc
+	transform PixelTransform
+	frameSafe bool
 }
 
 // PixelTransform applies an operation to already decoded pixels.
 type PixelTransform func(image.Image, *Settings) (image.Image, error)
 
+func pixelOp(name string, transform PixelTransform) Op {
+	return Op{Name: name, run: pixel(transform), transform: transform}
+}
+
 func frameOp(name string, transform PixelTransform) Op {
-	return Op{Name: name, run: pixel(transform), frameTransform: transform}
+	op := pixelOp(name, transform)
+	op.frameSafe = true
+	return op
+}
+
+// ImageTransform returns the same pixel function used by Execute for still
+// images. Operations requiring encoded bytes must go through Execute instead.
+func ImageTransform(name string) (PixelTransform, bool) {
+	transform := registry[name].transform
+	return transform, transform != nil
 }
 
 // FrameTransform returns the shared implementation for edits that can use
 // fixed parameters and maintain consistent geometry throughout a shot.
 func FrameTransform(name string) (PixelTransform, bool) {
-	transform := registry[name].frameTransform
-	return transform, transform != nil
+	if !registry[name].frameSafe {
+		return nil, false
+	}
+	return ImageTransform(name)
 }
 
 // registry is the canonical deterministic-op table. It is the single source of
@@ -71,7 +87,7 @@ var registry = func() map[string]Op {
 		frameOp(opid.Crop, Crop),
 		frameOp(opid.Rotate, Rotate),
 		frameOp(opid.Flip, Flip),
-		{Name: opid.Deskew, run: pixel(Deskew)},
+		pixelOp(opid.Deskew, Deskew),
 		frameOp(opid.Thumbnail, Thumbnail),
 		frameOp(opid.Canvas, Canvas),
 		frameOp(opid.Adjust, Adjust),
@@ -87,23 +103,23 @@ var registry = func() map[string]Op {
 		frameOp(opid.Stipple, tier2(opid.Stipple)),
 		frameOp(opid.Engraving, tier2(opid.Engraving)),
 		frameOp(opid.Aberration, tier2(opid.Aberration)),
-		{Name: opid.Bloom, run: pixel(tier2(opid.Bloom))},
+		pixelOp(opid.Bloom, tier2(opid.Bloom)),
 		frameOp(opid.Curve, tier2(opid.Curve)),
-		{Name: opid.Defocus, run: pixel(tier2(opid.Defocus))},
-		{Name: opid.MotionBlur, run: pixel(tier2(opid.MotionBlur))},
+		pixelOp(opid.Defocus, tier2(opid.Defocus)),
+		pixelOp(opid.MotionBlur, tier2(opid.MotionBlur)),
 		frameOp(opid.AsciiMosaic, tier2(opid.AsciiMosaic)),
 		frameOp(opid.PixelSort, tier2(opid.PixelSort)),
 		frameOp(opid.Displacement, tier2(opid.Displacement)),
 		frameOp(opid.Canny, Canny),
-		{Name: opid.ScreenshotCleanup, run: pixel(ScreenshotCleanup)},
-		{Name: opid.Convert, run: pixel(convertImage)},
+		pixelOp(opid.ScreenshotCleanup, ScreenshotCleanup),
+		pixelOp(opid.Convert, convertImage),
 		{Name: opid.Rasterize, run: Rasterize},
 		{Name: opid.Vectorize, run: Vectorize},
 		{Name: opid.IconContainer, run: IconContainer},
 		{Name: opid.Compress, run: compressRun},
 		frameOp(opid.Overlay, Overlay),
 		{Name: opid.Parallax, run: parallaxSequence},
-		{Name: opid.Composite, run: pixel(Composite)},
+		pixelOp(opid.Composite, Composite),
 		{Name: opid.Metadata, run: metadataRun},
 		{Name: opid.PrintPrep, run: printPrepRun},
 	}

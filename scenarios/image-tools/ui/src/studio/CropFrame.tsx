@@ -2,7 +2,7 @@ import { useRef, useState, type PointerEvent } from "react";
 import { Crop } from "lucide-react";
 import { Sheet } from "../app/controls";
 import { mediaUrl } from "./media";
-import { useImageFacts } from "./useImageFacts";
+import { useInputSize } from "./useImageFacts";
 import { centered, dragFrame, frameOf, type Handle, type Rectangle } from "./crop";
 import type { Size } from "./model";
 import type { Editor } from "./useEditor";
@@ -78,12 +78,10 @@ function Frame({editor:e,source,bounds,close}:{editor:Editor;source:string;bound
 
 export function CropControls({editor:e}:{editor:Editor}) {
   const source=mediaUrl(e.libraryId,e.prior);
-  const original=e.original===e.prior?e.opening.photo:undefined;
-  const prior=useImageFacts(original ? "" : source);
-  const bounds=original ?? prior.data?.size;
+  const {size:bounds,error,retry}=useInputSize(e);
   const [open,setOpen]=useState(false);
   if (!source) return <p className="soft">{e.tr("Choose a photo first.")}</p>;
-  if (prior.error) return <p role="alert">{e.tr("This photo could not be opened.")} <button className="line" onClick={()=>void prior.refetch()}>{e.tr("Try again")}</button></p>;
+  if (error) return <p role="alert">{e.tr("This photo could not be opened.")} <button className="line" onClick={retry}>{e.tr("Try again")}</button></p>;
   if (!bounds) return <p role="status">{e.tr("Loading…")}</p>;
   return <>
     <button className="ts-pick ts-frame-button" onClick={()=>setOpen(true)}><Crop size={17}/>{e.tr("Frame the crop")}</button>

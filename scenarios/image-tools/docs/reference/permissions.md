@@ -108,6 +108,10 @@ A send request can use the following shape.
 }
 ```
 
+An `ask` response lists pending owner confirmations in `confirmations`
+when applicable. Show the matching terms or likeness question once. Send
+only explicit answers in `ok` and check again if the destination changes.
+
 Use a retained result's `out/…` reference for an edit. An optional
 `library_id` provides client context. Ownership always comes from the
 resolved picture and authenticated request. Supported formats are `png`,

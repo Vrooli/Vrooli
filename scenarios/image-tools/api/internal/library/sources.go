@@ -232,14 +232,14 @@ func (h *HTTPHandler) importSelected(ctx context.Context, root *os.Root, job sou
 	}
 	in := AssetInput{LibraryID: job.library, SourceFolderID: job.folder, RelativePath: name, SourceModifiedAt: parseTime(item.Modified),
 		source: &sourceCheckpoint{job.id, item.Path, settings}}
-	var capture, linked string
+	var capture, linkedSource string
 	if job.kind == "takeout" {
 		in.Album, capture = takeoutMetadata(root, item.Path)
 	}
 	if !job.keep {
-		linked = "linked/" + job.source + "/" + digestOf(media.Bytes)
+		linkedSource = job.source
 	}
-	_, _, err = h.storeMedia(ctx, localOwnerKey, in, media, job.timezone, settings.MetadataPolicy, capture, linked)
+	_, _, err = h.storeMedia(ctx, localOwnerKey, in, media, job.timezone, settings.MetadataPolicy, capture, linkedSource)
 	return err == nil, err
 }
 

@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"image-tools/internal/access"
 	internaljobs "image-tools/internal/jobs"
 	internalselection "image-tools/internal/selection"
 	"image-tools/internal/storage"
@@ -152,5 +153,46 @@ func TestSegmentPointModeMissingSeed(t *testing.T) {
 	w := postSegment(t, r, rectPNG(t), `{"mode":"SEGMENT_MODE_POINT"}`)
 	if w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d, want 422; body=%s", w.Code, w.Body.String())
+	}
+}
+
+func TestStoredSelectionUsesOnlyTheCallingOwnersImage(t *testing.T) {
+	_, rec, store := newTestServer(t)
+	reads := 0
+	h := Deps{Service: internalselection.NewService(), Store: store, Jobs: rec, ReadImage: func(ctx context.Context, ref string) ([]byte, error) {
+		reads++
+		if access.Owner(ctx) != "owner1" || ref != "library:one" {
+			t.Fatal("wrong selection scope")
+		}
+		return rectPNG(t), nil
+	}}
+	ctx := access.WithOwner(t.Context(), "owner1")
+	for _, tc := range []struct {
+		ctx    context.Context
+		mixed  bool
+		status int
+	}{
+		{access.WithGuest(ctx), false, 403},
+		{access.WithCaller(ctx, access.Actor{Kind: "app"}), false, 403},
+		{ctx, true, 400}, {ctx, false, 200},
+	} {
+		var body bytes.Buffer
+		form := multipart.NewWriter(&body)
+		_ = form.WriteField("input_ref", "library:one")
+		_ = form.WriteField("params", `{"mode":"SEGMENT_MODE_POINT","points":[{"x":0.5,"y":0.5}]}`)
+		if tc.mixed {
+			_, _ = form.CreateFormFile("file", "also.png")
+		}
+		_ = form.Close()
+		req := httptest.NewRequestWithContext(tc.ctx, http.MethodPost, "/api/v1/selection/segment", &body)
+		req.Header.Set("Content-Type", form.FormDataContentType())
+		w := httptest.NewRecorder()
+		h.segmentHandler(w, req)
+		if w.Code != tc.status {
+			t.Fatalf("%d: %s", w.Code, w.Body.String())
+		}
+	}
+	if reads != 1 || len(rec.jobs) != 1 || rec.jobs[0].State != internaljobs.StateSucceeded {
+		t.Fatalf("reads=%d jobs=%v", reads, rec.jobs)
 	}
 }

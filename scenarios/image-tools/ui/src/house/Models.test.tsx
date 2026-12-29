@@ -339,7 +339,7 @@ function FromStudio() {
   return (
     <Link
       to={route + "&operation=object_removal&model=clay"}
-      state={{ studio: "/studio/new?picture=abc%2Bdef&step=2&base=101&model=old" }}
+      state={{ studioOperation: "object_removal", studio: "/studio/new?picture=abc%2Bdef&step=2&base=101&model=old" }}
     >
       {location.pathname}
     </Link>
@@ -354,6 +354,22 @@ it("returns to the same Studio project and step with just the newly chosen model
     "/studio/new?picture=abc%2Bdef&step=2&base=101&model=clay",
   );
   expect(api.setDefaultModel).not.toHaveBeenCalled();
+});
+
+it("keeps the return link without applying a different operation's model to the draft", async () => {
+  const { user, click } = page(<FromStudio />);
+  await user.click(screen.getByRole("link"));
+  await screen.findByRole("link", { name: "Use in Studio" });
+  await user.click(dialog().getByRole("button", { name: "Close" }));
+  await user.selectOptions(screen.getByRole("combobox"), "resize");
+  await click(/^Clay /);
+  expect(await dialog().findByRole("button", { name: "Choose automatically" })).toBeVisible();
+  expect(dialog().queryByRole("link", { name: "Use in Studio" })).toBeNull();
+  await user.click(dialog().getByRole("button", { name: "Close" }));
+  expect(screen.getByRole("link", { name: "Back to Studio" })).toHaveAttribute(
+    "href",
+    "/studio/new?picture=abc%2Bdef&step=2&base=101&model=old",
+  );
 });
 
 it("stays on the selected operation through a storage review and never submits a blank list", async () => {

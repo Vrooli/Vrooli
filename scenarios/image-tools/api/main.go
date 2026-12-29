@@ -875,7 +875,7 @@ func main() {
 			Health:       safetyGate.ReviewerHealth,
 			Logger:       log.Default(),
 		}),
-		selectionH.Module(blobStore, jobManager, log.Default()),
+		selectionH.Module(blobStore, jobManager, stepEngine.ReadImage, log.Default()),
 		straysH.Module(strayScanner, imageCapacity, log.Default()),
 	)
 

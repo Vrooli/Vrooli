@@ -101,3 +101,42 @@ func TestFitCapacityManagedMatchesTheSelectorRule(t *testing.T) {
 		t.Fatal("free VRAM does not cover the model; the unmanaged fit must not be viable")
 	}
 }
+
+// A GPU can fit native generation without fitting a reference edit using the
+// very same model. Neither operation can rewrite the registry for the other.
+func TestKleinNativeGPUPreviewUsesOperationDemand(t *testing.T) {
+	const id = "flux-2-klein-4b"
+	host := busyGPUHost
+	host.GPUs = []capabilities.GPU{{Name: "test-gpu", UUID: "GPU-small", VRAMBytes: 3584 << 20}}
+	h, reg := newTestHandler(t, host)
+	h.deps.CapacityManagedGPU = true
+	h.deps.Backends = internalbackends.New()
+	if err := h.deps.Backends.Register(gpuTestProvider{testProvider{name: internalmodels.BackendDiffusers, ops: []string{"text_to_image", "edit_instruct"}, available: true}}); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	selected, err := h.SelectModel(ctx, connect.NewRequest(&modelsv1.SelectModelRequest{Operation: "text_to_image", OverrideId: id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !selected.Msg.GetGpuViable() || selected.Msg.GetModel().GetHardware().GetMinVramGb() != 4 {
+		t.Fatalf("generation should fit in 3.5 GiB and display a rounded 4 GiB: %v", selected.Msg)
+	}
+	for _, tc := range []struct {
+		op   string
+		min  int32
+		fits bool
+	}{{"text_to_image", 4, true}, {"edit_instruct", 6, false}} {
+		list, err := h.ListOperationModels(ctx, connect.NewRequest(&modelsv1.ListOperationModelsRequest{Operation: tc.op}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		candidate := findCandidate(list.Msg, id)
+		if candidate.GetModel().GetHardware().GetMinVramGb() != tc.min || candidate.GetFit().GetGpuViable() != tc.fits {
+			t.Errorf("%s should require %d GiB (viable %t): %v", tc.op, tc.min, tc.fits, candidate)
+		}
+	}
+	if m, _ := reg.ByID(id); m.Hardware.MinVRAMGB != 6 {
+		t.Errorf("preview changed the model minimum to %d", m.Hardware.MinVRAMGB)
+	}
+}

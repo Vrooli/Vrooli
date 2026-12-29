@@ -51,6 +51,8 @@ type SelectRequest struct {
 	// CapacityManagedGPU defers transient free-memory admission to the host
 	// broker. Total hardware capacity must still fit; this never grants GPU use.
 	CapacityManagedGPU bool
+	Canvas             Canvas
+	Conditioned        bool
 	// ForceCPU excludes models without a CPU path and resolves CPU execution even
 	// when the host has a fitting GPU.
 	ForceCPU bool
@@ -91,7 +93,7 @@ type HardwareFit struct {
 // viable — selection falls back to a CPU-capable tier rather than risk an OOM on
 // an unmeasured or currently busy device.
 func Fit(m Model, h capabilities.Host) HardwareFit {
-	return fitGPU(m, h, false)
+	return FitCapacityManaged(m, h, false)
 }
 
 // FitCapacityManaged is Fit under the rule real jobs use. When the host capacity
@@ -101,11 +103,13 @@ func Fit(m Model, h capabilities.Host) HardwareFit {
 // previews (`models select`, `ai --explain`, the model picker) must pass the
 // same flag the submit path does, or they judge a different GPU than the job.
 func FitCapacityManaged(m Model, h capabilities.Host, capacityManaged bool) HardwareFit {
-	return fitGPU(m, h, capacityManaged)
+	return fitGPU(m, h, capacityManaged, m.GPUMemory("", Canvas{}, false).Minimum)
 }
 
-func (req SelectRequest) fit(m Model) HardwareFit {
-	fit := fitGPU(m, req.Host, req.CapacityManagedGPU)
+// Fit checks the exact byte demand for this operation on the requested canvas.
+func (req SelectRequest) Fit(m Model) HardwareFit {
+	minimum := m.GPUMemory(req.Operation, req.Canvas, req.Conditioned).Minimum
+	fit := fitGPU(m, req.Host, req.CapacityManagedGPU, minimum)
 	if req.ForceCPU {
 		fit.GPUViable = false
 		fit.Runnable = fit.Runnable && m.Hardware.CPUCapable
@@ -114,7 +118,7 @@ func (req SelectRequest) fit(m Model) HardwareFit {
 	return fit
 }
 
-func fitGPU(m Model, h capabilities.Host, capacityManaged bool) HardwareFit {
+func fitGPU(m Model, h capabilities.Host, capacityManaged bool, minimum int64) HardwareFit {
 	// A host whose installed RAM is below the model's declared floor can never
 	// run it (a staged 9B/12B diffusers model holds one ~18-24GB component in
 	// host RAM), whatever its VRAM. Total RAM, not currently-available RAM:
@@ -123,7 +127,7 @@ func fitGPU(m Model, h capabilities.Host, capacityManaged bool) HardwareFit {
 	if m.needsMoreRAM(h) {
 		return HardwareFit{}
 	}
-	needBytes := uint64(m.Hardware.MinVRAMGB) * bytesPerGB
+	needBytes := uint64(minimum)
 	bestVRAM, known := h.MaxFreeVRAMBytes()
 	if capacityManaged {
 		bestVRAM, known = h.MaxVRAMBytes()
@@ -276,7 +280,7 @@ func (req SelectRequest) assess(m Model) (candidate, error) {
 	}
 	c.hostSupported = m.SupportsHost(req.Host)
 	if c.hostSupported {
-		c.fit = req.fit(m)
+		c.fit = req.Fit(m)
 	}
 	return c, nil
 }
@@ -466,7 +470,8 @@ func (c candidate) selection(req SelectRequest, rejectedShortfall int) Selection
 		// describe a placement this scenario does not make.
 		sel.Reason = fmt.Sprintf("model %q is served by the AI Gateway on this machine (role %s)", m.ID, m.Runtime.GatewayRole)
 	case fit.GPUViable:
-		sel.Reason = fmt.Sprintf("model %q runs on GPU (needs >=%d GB VRAM)", m.ID, m.Hardware.MinVRAMGB)
+		minimum := m.GPUMemory(req.Operation, req.Canvas, req.Conditioned).Minimum
+		sel.Reason = fmt.Sprintf("model %q runs on GPU (needs >=%.2f GiB VRAM)", m.ID, float64(minimum)/bytesPerGB)
 		if req.CapacityManagedGPU {
 			// Standing information, not a caution: the clients say it in their own words
 			// from the model's hardware facts (a CPU path or none).

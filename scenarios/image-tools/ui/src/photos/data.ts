@@ -25,6 +25,10 @@ export function titleOf(photo: Photo) {
 export const taken = (photo: Photo) => photo.capture_time_utc || photo.imported_at;
 export const isVideo = (p: Photo) => p.media_kind === "video" || p.media_type.startsWith("video/");
 
+// Multi-photo tools can only reuse active stills. A cover is a separate
+// decision: the user must explicitly reveal it before it can be chosen.
+export const canCombine = (p: Photo) => !p.private && !isVideo(p) && p.lifecycle_state !== "trashed";
+
 export async function jsonRequest<T>(
   path: string,
   method = "GET",
@@ -57,8 +61,8 @@ export const readLibrary = <T>(
   signal?: AbortSignal,
 ) => jsonRequest<T>(libraryPath(libraryId) + path, method, data, signal);
 
-export async function getPhoto(libraryId: string, id: string): Promise<Photo> {
-  const value = await readLibrary<unknown>(libraryId, "/assets/" + encodeURIComponent(id) + "/details");
+export async function getPhoto(libraryId: string, id: string, signal?: AbortSignal): Promise<Photo> {
+  const value = await readLibrary<unknown>(libraryId, "/assets/" + encodeURIComponent(id) + "/details", "GET", undefined, signal);
   if (!isPhotoAsset(value)) throw new Error("The photo details are incomplete.");
   return value;
 }
@@ -127,11 +131,12 @@ export const favorite = (libraryId: string, ids: string[], value: boolean) =>
 export const setPrivate = (libraryId: string, id: string, value: boolean) =>
   readLibrary<Photo>(libraryId, "/assets/" + encodeURIComponent(id) + "/private", "PUT", { private: value });
 
-export async function eachPhoto(ids: string[], work: (id: string) => Promise<unknown>) {
+export async function eachPhoto(ids: string[], work: (id: string) => Promise<unknown>, signal?: AbortSignal) {
   const missed: string[] = [];
   let next = 0;
   async function worker() {
     while (next < ids.length) {
+      signal?.throwIfAborted();
       const id = ids[next++];
       if (id)
         try {

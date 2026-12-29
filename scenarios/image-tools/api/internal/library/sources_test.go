@@ -93,7 +93,7 @@ func TestGalleryRestartsJobAndChecksLinkedOriginal(t *testing.T) {
 		t.Fatal(job)
 	}
 	a := f.list("q=coral&year=2023&month=1", 1)[0]
-	if !strings.HasPrefix(a.BlobRef, "linked/") {
+	if a.BlobRef != "linked/"+available.Sources[0].ID+"/"+digestOf(solid(t, 1)) {
 		t.Fatal(a.BlobRef)
 	}
 	f.call("GET", "/assets/"+a.ID, "", 200, nil)

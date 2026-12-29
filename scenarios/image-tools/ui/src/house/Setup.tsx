@@ -102,7 +102,7 @@ export function SetupReceipt({
   );
 }
 
-export function SetupProgress({ id, onRetry }: { id: string; onRetry?: () => void }) {
+export function SetupProgress({ id, onRetry, inline = false }: { id: string; onRetry?: () => void; inline?: boolean }) {
   const w = useWords();
   const client = useQueryClient();
   const lookup = useJob(id);
@@ -125,21 +125,21 @@ export function SetupProgress({ id, onRetry }: { id: string; onRetry?: () => voi
       {!job && !lookup.error && <p role="status">{w("Checking progress…")}</p>}
       {job && (
         <>
-          {(running || success) && (
+          {!inline && (running || success) && (
             <Transfer done={success} moving={job.state === JobState.RUNNING && !heldUntil(job) && !lookup.error} />
           )}
           <div role={failed || unresolved ? "alert" : "status"}>
-            <JobProgress job={job} />
+            <JobProgress job={job} compact={inline} />
           </div>
-          {running && <small>{w("You can close this window. Follow setup in Activity.")}</small>}
+          {!inline && running && <small>{w("You can close this window. Follow setup in Activity.")}</small>}
         </>
       )}
       <div className="ht-actions">
-        <Link className="line" to={jobPath(id)}>
+        {(!inline || unresolved) && <Link className="line" to={jobPath(id)}>
           {w("Open in Activity")}
-        </Link>
-        {job && running && <TaskActions job={job} detailed />}
-        {done && onRetry && (
+        </Link>}
+        {job && running && <TaskActions job={job} detailed={!inline} />}
+        {(done || (inline && !!lookup.error && !job)) && onRetry && (
           <button className="line" type="button" onClick={onRetry}>
             {w(failed || stopped ? "Review setup" : "Continue")}
           </button>

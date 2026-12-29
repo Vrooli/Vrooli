@@ -8,7 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"hash/crc32"
+	"image"
+	"image/draw"
 	"maps"
+	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -34,7 +37,8 @@ type SendRequest struct {
 }
 type SendDecision struct {
 	Answer
-	Origin Origin `json:"origin"`
+	Origin        Origin   `json:"origin"`
+	Confirmations []string `json:"confirmations,omitempty"`
 }
 
 func (d *Decisions) Send(ctx context.Context, r SendRequest, checkOnly bool) (SendDecision, []byte, string, error) {
@@ -60,7 +64,7 @@ func (d *Decisions) Send(ctx context.Context, r SendRequest, checkOnly bool) (Se
 	if err != nil {
 		return out, nil, "", err
 	}
-	out = SendDecision{a, o}
+	out = SendDecision{Answer: a, Origin: o, Confirmations: sendConfirmations(a)}
 	if checkOnly || a.Verdict != "allow" {
 		return out, nil, "", nil
 	}
@@ -73,6 +77,26 @@ func (d *Decisions) Send(ctx context.Context, r SendRequest, checkOnly bool) (Se
 		return out, nil, "", err
 	}
 	return out, encoded, ops.MIMEFor(r.Format), nil
+}
+
+// Identify the owner's unanswered send questions from this exact decision.
+// This is presentation data only. The send endpoint still checks every use.
+func sendConfirmations(answer Answer) []string {
+	if answer.Verdict != "ask" {
+		return nil
+	}
+	var result []string
+	for _, row := range policyRows.Rules {
+		if row.Then != "ask" || !slices.ContainsFunc(answer.Because, func(reason Reason) bool { return reason.ID == row.ID }) {
+			continue
+		}
+		for _, key := range []string{"terms", "likeness"} {
+			if slices.Contains(row.When["ok."+key], "no") {
+				result = addUnique(result, key)
+			}
+		}
+	}
+	return result
 }
 
 func (r SendRequest) encode(raw []byte, decision SendDecision) ([]byte, error) {
@@ -172,10 +196,18 @@ func immutableDigest(key string) string {
 func render(raw []byte, r SendRequest) ([]byte, error) {
 	// Decode and encode from pixels so GPS, prompts, names, and unrelated
 	// metadata are excluded even for a full-size send of an unedited photo.
-	if _, err := storage.DefaultGuard().Inspect(bytes.NewReader(raw)); err != nil {
+	inspected, err := storage.DefaultGuard().Inspect(bytes.NewReader(raw))
+	if err != nil {
 		return nil, fmt.Errorf("inspect photo: %w", err)
 	}
-	img, _, err := ops.Decode(raw)
+	var img image.Image
+	if inspected.Format == ops.FormatJPEG {
+		// A phone JPEG can store the rotation solely in EXIF. Match display
+		// coordinates before cropping, resizing and dropping metadata.
+		img, err = imaging.Decode(bytes.NewReader(raw), imaging.AutoOrientation(true))
+	} else {
+		img, _, err = ops.Decode(raw)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -193,10 +225,33 @@ func render(raw []byte, r SendRequest) ([]byte, error) {
 		if r.Fit == "cover" {
 			img = imaging.Fill(img, w, h, imaging.Center, imaging.Lanczos)
 		} else {
-			img = imaging.Fit(img, w, h, imaging.Lanczos)
+			img = fitExport(img, w, h)
+		}
+	}
+	if r.Format == ops.FormatJPEG {
+		// JPEG has no alpha. Match the white paper in the export preview.
+		if opaque, ok := img.(interface{ Opaque() bool }); !ok || !opaque.Opaque() {
+			flat := image.NewRGBA(img.Bounds())
+			draw.Draw(flat, flat.Bounds(), image.White, image.Point{}, draw.Src)
+			draw.Draw(flat, flat.Bounds(), img, img.Bounds().Min, draw.Over)
+			img = flat
 		}
 	}
 	return ops.Encode(img, r.Format, ops.EncodeOptions{Quality: r.Quality})
+}
+
+func fitExport(img image.Image, w, h int) image.Image {
+	sw, sh := img.Bounds().Dx(), img.Bounds().Dy()
+	if sw <= w && sh <= h {
+		return img
+	}
+	// The preview rounds the short edge to a whole pixel. Fitting the
+	// rounded box a second time can cut pixels from the long edge.
+	scale := float64(max(w, h)) / float64(max(sw, sh))
+	if scale <= 1 && w == max(1, int(math.Round(float64(sw)*scale))) && h == max(1, int(math.Round(float64(sh)*scale))) {
+		return imaging.Resize(img, w, h, imaging.Lanczos)
+	}
+	return imaging.Fit(img, w, h, imaging.Lanczos)
 }
 
 const markName = "Tarazed AI"

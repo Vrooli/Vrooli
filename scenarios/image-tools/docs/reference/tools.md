@@ -14,7 +14,7 @@ Run `image-tools tools list --json` for the live input ports and JSON schemas. U
 | Remove (`object_removal`) | `ai object-removal` | image, mask → image | `grow_px`, `halo_threshold`, `background_repair` |
 | Cut out (`background_removal`) | `ai bg-removal` | image → image |  |
 | New background (`background_replace`) | `ai background-replace` | image, mask, prompt? → image | `negative`, `seed`, `width`, `height`, `steps`, `cfg_scale`, `variations` |
-| Swap a face (`face_swap`) | `ai face-swap` | image, reference → image | `source_face`, `target_face`, `all_faces`, `occlusion`, `color_match`, `prompt`, `seed`, `face_strength`, `extent`, `match`, `skin_target` |
+| Swap a face (`face_swap`) | `ai face-swap` | image, reference → image | `source_point`, `target_point`, `source_face`, `target_face`, `all_faces`, `occlusion`, `color_match`, `prompt`, `seed`, `face_strength`, `extent`, `match`, `skin_target` |
 | Change clothes or hair (`garment_replace`) | `ai garment-replace` | image, mask, prompt? → image | `inpaint_grow_px`, `inpaint_feather_px`, `negative`, `seed`, `width`, `height`, `steps`, `cfg_scale`, `variations` |
 | Match the colours (`color_transfer`) | `ai color-transfer` | image, mask, reference → image | `strength`, `luminance`, `flatten`, `feather_px` |
 | Split a pose sheet (`pose_chart_split`) | `ai pose-chart` | image → data | `grid`, `gap`, `padding` |

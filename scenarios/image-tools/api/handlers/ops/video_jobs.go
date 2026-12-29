@@ -182,6 +182,9 @@ func (h videoJobs) run(ctx context.Context, job jobs.Job, emit func(int, string)
 	if err = r.prepareSource(); err != nil {
 		return jobs.Result{}, err
 	}
+	if !requiresClipModel(p.operation) {
+		r.rendering = time.Now()
+	}
 	info, err := p.render(r)
 	if err != nil {
 		if cause := context.Cause(r.inference); cause != nil && !errors.Is(err, cause) {
@@ -243,11 +246,23 @@ func (r *clipRun) probeAndReview(path, label string) (video.Info, int, error) {
 }
 
 func (r *clipRun) reviewClip(path string) (int, error) {
-	return r.gate.ReviewClip(r.review, r.operation, func(visit func([]byte) error) error {
+	progress, stage := 10, "source"
+	if path == r.output {
+		progress, stage = 75, "result"
+	} else if path == r.next {
+		progress, stage = 40, "second"
+	}
+	var last time.Time
+	return r.gate.ReviewClipProgress(r.review, r.operation, func(visit func([]byte) error) error {
 		if path == r.output && r.format != "mp4" {
 			return r.tools.VisitAnimation(r.ctx, path, r.format, visit)
 		}
 		return r.tools.VisitFrames(r.ctx, path, visit)
+	}, func(n int) {
+		if time.Since(last) >= time.Second {
+			r.emit(progress, fmt.Sprintf("Checking %s frames · %d", stage, n))
+			last = time.Now()
+		}
 	})
 }
 

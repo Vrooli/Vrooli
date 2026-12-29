@@ -72,9 +72,27 @@ def left_to_right(element, first, second):
 
 def filter_photos(page, mobile):
     page.goto(URL)
+    # Selection order determines the starting photo. Closing the album
+    # sheet without choosing a destination must keep the selection intact.
+    button(page, "Choose photos").click()
+    for index, name in enumerate(("Hill", "Borough"), start=1):
+        target = tile(page, name)
+        if mobile:
+            target.tap()
+        else:
+            target.click()
+        expect(button(page, "Choose " + name)).to_have_text(str(index))
+    button(page, "Add to").click()
+    button(page.get_by_role("dialog"), "Close").click()
+    for label in ("Swap a face", "Collage", "Edit together"):
+        expect(button(page, label)).to_be_in_viewport(ratio=1)
+    capture(page, "selection")
+    button(page, "Choose none").click()
+    filters = button(page, "Filter")
     if mobile:
-        button(page, "More").tap()
-    button(page, "Filter").click()
+        filters.tap()
+    else:
+        filters.click()
     page.get_by_role("checkbox", name="Favourites").check()
     capture(page, "filter")
     button(page, "Apply").click()
@@ -105,6 +123,10 @@ def filter_photos(page, mobile):
     expect(save).to_be_enabled()
     page.locator(".tz-output-preview img").evaluate("img => img.decode()")
     capture(page, "export")
+    frame = page.locator(".tz-output-preview img").bounding_box()
+    assert abs(frame["width"] - frame["height"]) < 1, frame
+    # A click can silently scroll the dialog to an off-screen footer.
+    expect(save).to_be_in_viewport(ratio=1)
     with page.expect_response(lambda response: response.url.endswith("/safety/send")) as sent, page.expect_download() as saved:
         save.click()
     assert sent.value.headers.get("x-decision-id")
@@ -115,6 +137,16 @@ def filter_photos(page, mobile):
         assert img.getpixel((4, 150))[0] > 230
         assert img.getpixel((900, 150))[0] < 30
         assert not img.getexif()
+    button(page, "Send out").click()
+    expect(page.get_by_role("button", name="Full size")).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("button", name="Custom size").click()
+    page.get_by_role("spinbutton").fill("256")
+    expect(page.locator(".tz-output-preview")).to_contain_text("256 × 171 · PNG")
+    expect(save).to_be_enabled()
+    with page.expect_download() as custom:
+        save.click()
+    with Image.open(BytesIO(custom.value.path().read_bytes())) as img:
+        assert img.size == (256, 171) and img.format == "PNG"
     button(page, "Back").click()
     expect(tile(page, "Borough")).to_be_focused()
     expect(page.locator(".photo-open")).to_have_count(1)

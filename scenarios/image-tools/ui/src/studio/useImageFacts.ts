@@ -1,3 +1,5 @@
+import type { Editor } from "./useEditor";
+import { mediaUrl } from "./media";
 import { useQuery } from "@tanstack/react-query";
 import { loadImage, sample } from "./media";
 
@@ -11,4 +13,10 @@ export function useImageFacts(url:string) {
       return {size:{width:image.naturalWidth,height:image.naturalHeight},tone:sample(image)};
     },
   });
+}
+
+export function useInputSize(e:Editor) {
+  const original=e.original===e.prior ? e.opening.photo : undefined;
+  const prior=useImageFacts(original?"":mediaUrl(e.libraryId,e.prior));
+  return {size:original??prior.data?.size,error:prior.error,retry:()=>void prior.refetch()};
 }

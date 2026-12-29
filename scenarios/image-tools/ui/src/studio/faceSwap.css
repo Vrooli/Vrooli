@@ -1,0 +1,4 @@
+.ts-face-source {display:block;position:relative;width:fit-content;max-width:100%;padding:0;margin:8px auto;cursor:crosshair}
+.ts-face-source img {display:block;max-width:100%;max-height:164px;border-radius:8px}
+.ts-face-marker {position:absolute;width:28px;height:28px;pointer-events:none;border-radius:50%;border:2px solid white;box-shadow:0 0 0 2px #0009,inset 0 0 0 1px #0008;display:grid;place-items:center}
+.ts-face-marker::after {content:"";width:4px;height:4px;background:white;box-shadow:0 0 0 1px black;border-radius:50%}

@@ -20,17 +20,15 @@
  *   2. Append the code to `LOCALE_CODES` in `./locales.ts`.
  *   3. Add the matching entry to `LOCALE_CONFIG` below (TypeScript will fail
  *      the build if you forget — the Record is keyed by `Locale`).
- *   4. Import + register the JSON in the `resources` block below.
+ *   4. Add a local JSON import in `catalogs` below.
  *   5. The language switcher reads `LOCALE_CONFIG` directly — no UI changes.
  *      The locales-parity test (`./locales/locales.test.ts`) verifies that
  *      `LOCALE_CODES`, `LOCALE_CONFIG`, and the catalog files all agree.
  */
-import i18n from "i18next";
+import i18n, { type BackendModule } from "i18next";
 import { initReactI18next, useTranslation } from "react-i18next";
 import { LOCALE_CODES, type Locale } from "./locales";
-import ar from "./locales/ar.json";
 import en from "./locales/en.json";
-import ja from "./locales/ja.json";
 
 interface LocaleConfig {
   /** Native-language label shown in switchers; never translated. */
@@ -72,12 +70,31 @@ const applyDocumentLocale = (lng: string) => {
   document.documentElement.dir = config.dir;
 };
 
-void i18n.use(initReactI18next).init({
-  resources: {
-    en: { translation: en },
-    ja: { translation: ja },
-    ar: { translation: ar },
+// The English source is also the lookup vocabulary for tool manifests.
+// Fetch only the chosen translation, in parallel with the application.
+const catalogs = {
+  ja: () => import("./locales/ja.json"),
+  ar: () => import("./locales/ar.json"),
+} satisfies Record<Exclude<Locale,"en">, () => Promise<unknown>>;
+
+const translations: BackendModule = {
+  type: "backend",
+  init() {},
+  read(language, _namespace, done) {
+    if (!isSupported(language) || language === "en") {
+      done(null, {});
+      return;
+    }
+    void catalogs[language]().then(
+      catalog => done(null, catalog.default),
+      (error: unknown) => done(error instanceof Error ? error : new Error("Language unavailable"), false),
+    );
   },
+};
+
+export const localeReady = i18n.use(translations).use(initReactI18next).init({
+  resources: {en: {translation: en}},
+  partialBundledLanguages: true,
   lng: detectInitialLocale(),
   fallbackLng: "en",
   // React already escapes interpolated values; double-escaping mangles output.
@@ -92,7 +109,7 @@ i18n.on("languageChanged", (lng) => {
   applyDocumentLocale(lng);
 });
 
-applyDocumentLocale(i18n.language);
+applyDocumentLocale(i18n.language || detectInitialLocale());
 
 export const setLocale = (lng: Locale): Promise<void> =>
   i18n.changeLanguage(lng).then(() => undefined);

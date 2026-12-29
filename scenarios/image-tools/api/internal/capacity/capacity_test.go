@@ -2,10 +2,15 @@ package capacity
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
+
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 
 	"image-tools/internal/backends"
 	"image-tools/internal/capabilities"
+	"image-tools/internal/jobs"
 )
 
 type fakeProvider struct {
@@ -146,5 +151,28 @@ func TestAResidentGPUClaimReportsActivityThroughTheBrokerAndPlainBrokersAreSkipp
 	}
 	if err := ReportActivity(context.Background(), broker, Lease{}, true); err != nil || len(broker.reported) != 2 {
 		t.Fatalf("a denied (claimless) lease has nothing to report: %v %v", err, broker.reported)
+	}
+}
+
+func TestCapacityWaitOnlyDescribesTheMeasuredShortage(t *testing.T) {
+	for _, tc := range []struct {
+		pool            string
+		requested, free int64
+		want            string
+	}{
+		{"cpu", 4000, 3700, "4.00 CPU cores. 3.70 available"},
+		{"ram", 11 << 30, 324 << 20, "11.00 GiB of system memory. 324 MiB available"},
+	} {
+		v := sharedcapacity.Verdict{Kind: "deny", Refusal: "insufficient", Reason: "pressure detail",
+			Budgets: []sharedcapacity.PoolBudget{{Pool: tc.pool, Requested: tc.requested, Free: tc.free}}}
+		err := localCapacityRefusal(v)
+		var measured jobs.CapacityWait
+		if !errors.Is(err, jobs.ErrCapacityBusy) || !errors.As(err, &measured) || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("wrong wait: %v", err)
+		}
+		v.Refusal = "pressured"
+		if err := localCapacityRefusal(v); errors.As(err, &measured) || !strings.Contains(err.Error(), v.Reason) {
+			t.Errorf("masked pressure: %v", err)
+		}
 	}
 }

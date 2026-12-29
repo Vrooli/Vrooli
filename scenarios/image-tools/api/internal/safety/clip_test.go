@@ -20,14 +20,18 @@ func (lastFrameReviewer) Review(_ context.Context, images [][]byte) (MinorVerdic
 func TestReviewClipRefusesLastFrameAndIncompleteDecode(t *testing.T) {
 	gate := NewGate(TierPublic)
 	gate.SetMinorReviewer(lastFrameReviewer{})
-	count, err := gate.ReviewClip(context.Background(), "video_edit", func(visit func([]byte) error) error {
+	var progress []int
+	count, err := gate.ReviewClipProgress(context.Background(), "video_edit", func(visit func([]byte) error) error {
 		for range 16 {
 			if err := visit([]byte("allow")); err != nil {
 				return err
 			}
 		}
 		return visit([]byte("refuse"))
-	})
+	}, func(n int) { progress = append(progress, n) })
+	if len(progress) != 2 || progress[0] != 8 || progress[1] != 16 {
+		t.Fatalf("review progress %v", progress)
+	}
 	if count != 16 || err == nil {
 		t.Fatalf("last-frame refusal: reviewed %d, error %v", count, err)
 	}

@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/http"
 
+	"image-tools/internal/access"
 	"image-tools/internal/httpx"
 	internaljobs "image-tools/internal/jobs"
 	"image-tools/internal/opid"
@@ -35,11 +36,12 @@ type Recorder interface {
 
 // Deps wires the segment edge's seams.
 type Deps struct {
-	Service *internalselection.Service
-	Store   BlobStore
-	Jobs    Recorder
-	Guard   storage.Guard
-	Logger  *log.Logger
+	ReadImage func(context.Context, string) ([]byte, error)
+	Service   *internalselection.Service
+	Store     BlobStore
+	Jobs      Recorder
+	Guard     storage.Guard
+	Logger    *log.Logger
 }
 
 const (
@@ -48,7 +50,7 @@ const (
 )
 
 // segmentHandler is POST /api/v1/selection/segment: the multipart smart-select
-// edge. The `file` part carries the image; the `params` part carries
+// edge. Provide either a file or an owner-scoped Studio input_ref; the `params` part carries
 // SegmentParams (protojson). It runs the built-in region-grow synchronously,
 // stores the produced mask as a blob, classifies the region, attaches the
 // contextual edit menu, and returns SegmentResult.
@@ -114,6 +116,26 @@ func (h *Deps) parseParams(w http.ResponseWriter, raw string) (*selectionv1.Segm
 }
 
 func (h *Deps) readImage(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	if refs, given := r.MultipartForm.Value["input_ref"]; given {
+		if len(refs) != 1 || refs[0] == "" || len(r.MultipartForm.File) != 0 || h.ReadImage == nil {
+			httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "choose one stored picture or upload a file")
+			return nil, false
+		}
+		if access.Guest(r.Context()) || access.Caller(r.Context()).Kind != "owner" {
+			httpx.WriteError(w, http.StatusForbidden, httpx.CodeForbidden, "stored picture selection requires the owner")
+			return nil, false
+		}
+		data, err := h.ReadImage(r.Context(), refs[0])
+		if err != nil {
+			status := http.StatusUnprocessableEntity
+			if errors.Is(err, storage.ErrTooLarge) {
+				status = http.StatusRequestEntityTooLarge
+			}
+			httpx.WriteError(w, status, httpx.CodeInvalidRequest, "choose an available picture")
+			return nil, false
+		}
+		return data, true
+	}
 	file, _, err := r.FormFile("file")
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "missing \"file\" image part")

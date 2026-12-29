@@ -34,17 +34,17 @@ export function Compare({editor:e}:{editor:Editor}) {
   if(original) options.set(original,tr("The original"));
   e.picture?.versions.forEach((v,i)=>{if(v.result_ref && v.result_ref!==original)options.set(v.result_ref,tr("Version")+" "+String(i+1));});
   e.steps.forEach((s,i)=>{if(s.result_ref) options.set(s.result_ref,String(i+1)+" · "+tr(toolName(s)));});
-  step?.results?.forEach((r,i)=>options.set(r.ref,tr("Take")+" "+String(i+1)));
+  if (step?.results && step.results.length>1) step.results.forEach((r,i)=>options.set(r.ref,tr("Take")+" "+String(i+1)));
   if(current && !options.has(current))options.set(current,tr("This photo"));
   const choices=Array.from(options);
-  const [a,setA]=useState(choices.find(([ref])=>ref!==current)?.[0] ?? original);
+  const [a,setA]=useState(e.prior && e.prior!==current && options.has(e.prior) ? e.prior : choices.find(([ref])=>ref!==current)?.[0] ?? original);
   const [b,setB]=useState(current);
   const [wipe,setWipe]=useState(50);
   const [closer,setCloser]=useState(false);
   const [heat,setHeat]=useState(false);
   const srcA=mediaUrl(libraryId,a),srcB=mediaUrl(libraryId,b);
   const difference=useQuery({
-    queryKey:["pixel-difference",a,b], enabled:heat && !!a && !!b, retry:false,
+    queryKey:["pixel-difference",libraryId,a,b], enabled:heat && !!a && !!b, retry:false,
     queryFn:async()=>{
       const [base,other]=await Promise.all([mediaBytes(srcA),mediaBytes(srcB)]);
       return compare({base,compare:other,includeHeatmap:true});
@@ -59,7 +59,16 @@ export function Compare({editor:e}:{editor:Editor}) {
       {!overlay && <><i style={{left:String(wipe)+"%"}}/><input type="range" dir="ltr" aria-label={tr("Compare")} value={wipe} onChange={ev=>setWipe(ev.target.valueAsNumber)}/></>}
     </div>
     <div className="ts-actions">
-      {([a,b]).map((value,i)=><select aria-label={tr("Compare")+" "+String(i+1)} key={i} value={value} onChange={ev=>i===0 ? setA(ev.target.value):setB(ev.target.value)}>
+      {([a,b]).map((value,i)=><select aria-label={tr("Compare")+" "+String(i+1)} key={i} value={value} onChange={ev=>{
+        const next=ev.target.value;
+        if(i===0) {
+          if(next===b)setB(a);
+          setA(next);
+        } else {
+          if(next===a)setA(b);
+          setB(next);
+        }
+      }}>
         {choices.map(([ref,name])=><option key={ref} value={ref}>{name}</option>)}
       </select>)}
       {!e.phone && <button className="line" onClick={()=>{

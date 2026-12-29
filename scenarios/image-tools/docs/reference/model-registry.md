@@ -203,15 +203,16 @@ the rule and `derive_test.go` the table):
    review), `invalid_input` (a request the model cannot serve as given, such as a
    phrase a SegFormer parser has no label for; the sidecar signals it with
    `_common.InputError` and exit status 65), `interrupted` (a restart),
-   `capacity` (GPU memory another service took mid-run) or `safety_unavailable`
+   `capacity` (insufficient memory or a lost resource grant during execution) or `safety_unavailable`
    (the safety reviewer timed out, crashed, lacked weights or returned invalid
    output; the boundary fails closed but the model did nothing wrong). The last
-   five say nothing about the model and are left out of the history. A run that
-   ends in `capacity` (a model with no CPU path
-   whose GPU memory was taken) goes back to the queue once, after 16 s, and keeps
-   `capacity_retries` and `capacity_retry_reason` in its meta; a second loss fails the
-   job as `capacity`, and its error names the processes that held the GPU
-   (`GPU memory held when it failed: pid ...`, read from NVML at that moment).
+   five say nothing about the model and are left out of the history. A job
+   waiting for admission carries `capacity_wait` after a refusal. An eligible
+   run that loses capacity before returning a result goes back to the queue
+   once with a 16 s delay, keeping `capacity_retries` and `capacity_retry_reason`.
+   A second loss fails the job as `capacity`. GPU errors can include the
+   processes NVML observed at the failure. See [Klein 4B memory](#klein-4b-memory)
+   for the streamed retry policy.
 3. **Operator ratings** (below): from three ratings, a mean of 4.0 or more lifts to
    `recommended` and a mean of 2.0 or less drops to `not recommended`; in between,
    ratings lift an untested or experimental model to `works`. A rating never lifts a
@@ -599,7 +600,7 @@ Legend: **D**=default · **Q**=quality tier · **V**=size/CPU variant · **N**=n
 | text_to_image / image_to_image | 🔴 Q+ | FLUX.1 schnell | Apache-2.0 ✅ | ~6.8GB q4 | [HF](https://huggingface.co/black-forest-labs/FLUX.1-schnell) |
 | edit_instruct | 🟢 D | InstructPix2Pix | OpenRAIL-M ✅ | ~7.7GB safetensors | [direct safetensors](https://huggingface.co/timbrooks/instruct-pix2pix/resolve/main/instruct-pix2pix-00-22000.safetensors) |
 | edit_instruct | 🔴 Q (on-demand install) | Qwen-Image-Edit (2509) | Apache-2.0 ✅ | ~57.7GB repo (Q4 GGUF ~12-16GB) | [HF repo snapshot](https://huggingface.co/Qwen/Qwen-Image-Edit-2509) — `QwenImageEditPlusPipeline`; multi-ref + ControlNet; current selector requires 24GB VRAM (historical attended CPU-offload proof ran on a 16GB GPU) |
-| text_to_image / image_to_image / edit_instruct | 🔴 Q (enabled; GPU default via tier ranking) | FLUX.2 [klein] 4B | Apache-2.0 ✅ *(4B only; 9B/dev non-commercial)* | ~16GB installed diffusers tree (transformer 7.75GB + Qwen3 text encoder 8.05GB + VAE) | [HF repo snapshot](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) pinned `e7b7dc27`, weight digests pinned — `Flux2KleinPipeline` (released diffusers 0.37; lock pins 0.38.0). One unified model: generate, reference transform and instruction edit, 4 steps. Staged placement (text encoder, freed, then denoiser + VAE): measured peak host RSS 7.8–8.4 GiB (`min_ram_gb` 11), and ~2.5 GiB VRAM when streamed beside Ollama (`min_vram_gb` 6); 40–110 s per image on an RTX 4070 Ti SUPER, proven 2026-11-21 (showcase-20261121). CPU-only hosts keep SD 1.5 / InstructPix2Pix |
+| text_to_image / image_to_image / edit_instruct | 🔴 Q (enabled; GPU default via tier ranking) | FLUX.2 [klein] 4B | Apache-2.0 ✅ *(4B only; 9B/dev non-commercial)* | ~16GB installed diffusers tree (transformer 7.75GB + Qwen3 text encoder 8.05GB + VAE) | [HF repo snapshot](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) pinned `e7b7dc27`, weight digests pinned — `Flux2KleinPipeline` (released diffusers 0.37; lock pins 0.38.0). One unified model: generate, reference transform and instruction edit, 4 steps. [GPU placement](#klein-4b-memory) uses 11 GiB host RAM and streams native text generation with a 3.5 GiB GPU grant. Measured 40–110 s per image on an RTX 4070 Ti SUPER (showcase-20261121). CPU-only hosts keep SD 1.5 / InstructPix2Pix |
 | text_to_image / image_to_image / edit_instruct | 🟡 nice-to-have (enabled, never a default) | FLUX.2 [klein] 9B | FLUX Non-Commercial v2.1 (normal local use only) | ~32GB tree | [`unsloth/FLUX.2-klein-9B`](https://huggingface.co/unsloth/FLUX.2-klein-9B) pinned `455f1273` (unmodified mirror of the gated official repo). Proven 2026-11-21: 160-242 s/image streamed, peak RSS 11.5-17.1 GiB (`min_ram_gb` 22), CUDA 2.4-2.6 GiB (`min_vram_gb` 4); not better than 4B on identity-preserving edits, see DECISIONS.md |
 | edit_instruct | 🟡 nice-to-have (enabled, never a default; no live run yet) | FLUX.1 Kontext [dev] | FLUX.1 [dev] Non-Commercial (normal local use only) | ~33GB tree | [`unsloth/FLUX.1-Kontext-dev`](https://huggingface.co/unsloth/FLUX.1-Kontext-dev) pinned `ed585f92`; `flux-1-kontext` family. Installed and smoked; 28 GiB host-RAM floor was never admittable on the shared dev host |
 | edit_instruct | ⚪ Q (disabled, pending adapter) | LongCat-Image-Edit-Turbo | Apache-2.0 ✅ | ~34GB (DF11 quant smaller) | [HF](https://huggingface.co/meituan-longcat/LongCat-Image-Edit-Turbo) — `LongCatImageEditPipeline` needs recent diffusers; enable after an attended run |
@@ -615,6 +616,62 @@ Legend: **D**=default · **Q**=quality tier · **V**=size/CPU variant · **N**=n
 | background_replace | 🔴 Q | IC-Light V1 (relight) | Apache-2.0 ✅ | ~2GB | [repo](https://github.com/lllyasviel/IC-Light) — *V2 is non-commercial* |
 
 > background_replace **default** is non-AI: BiRefNet/u2net cutout → composite (see below).
+
+#### Klein 4B memory
+
+The installed files total about 16 GB. The worker frees the text encoder
+before loading the denoiser and VAE. It can stream each stage from host RAM
+or hold one stage on the GPU. Both placements reserve 11 GiB of host RAM.
+The capacity broker decides which GPU placement can start.
+
+| Text-to-image canvas, no adapters | Streamed minimum | Streamed retry | Optional resident |
+|---|---:|---:|---:|
+| Native 1024 × 1024 or smaller area | 3.5 GiB | 6 GiB | 12 GiB |
+| 1536 × 1536 | 7.25 GiB | 9.75 GiB | 15.75 GiB |
+
+The registry's `hardware.generation_vram` adds 3,072 bytes per pixel above
+native area after snapping each requested axis down to a 16-pixel stride.
+An omitted axis uses 1024. Generation with adapters starts at 6 GiB before
+the same adjustment. Edits keep the model's 6 GiB minimum. Operation previews
+use the native size. Submission and admission check the requested dimensions.
+The picker rounds the legacy whole-GiB minimum up to 4 for display. Selection
+and admission use the exact 3584 MiB minimum.
+
+The optional faster placement requests no reclamation. A streamed grant
+always streams, even if physical memory becomes available. After a CUDA
+allocation failure, the scheduler releases the job's claims before requesting
+the conservative streamed grant for one retry. A denied grant leaves the job
+queued. Multiple variations execute sequentially on the same grant.
+
+On the first forward pass of each streamed stage, the worker reads mapped
+checkpoint weights one block ahead. It overlaps up to four 4 MiB reads with
+the current block and reuses the file cache on later steps. Unmapped weights
+and failed prefetch reads follow the loader's normal path. The one-shot
+text-to-image process excludes imported Python objects from cyclic garbage
+collection before loading weights. The encoder and its hooks remain eligible
+for collection between stages. The “Releasing image model” progress message
+means the intermediate PNG has been written. The job still has to pass review.
+
+The streamed estimates use an observed PyTorch reserved peak of 2,736,783,360
+bytes (2.55 GiB) across 81 native or default requests. A 3 GiB allocator
+budget leaves 17.7% above that peak. The 13 requests at 1536 × 1536 peaked at
+5.67 GiB. Across 272 prior streamed requests at 27 canvas settings, the smallest
+margin between the allocator limit and the recorded peak was 15.76% at
+1280 × 960. Resident generation reached 11.08 GiB. These observations guide
+sizing on this model and runtime.
+
+CUDA contexts and other native allocations fall outside the PyTorch allocator.
+The profiled generation worker caps that allocator 512 MiB below the grant.
+Whole-process GPU usage can differ.
+
+Inspect `image-tools jobs get "$job_id" --json` for the granted
+`gpu_claim_bytes`, requested `gpu_residency`, actual `inference_placement`,
+`inference_cuda_allocator_limit_bytes` and `inference_cuda_peak_reserved_bytes`.
+The job records the largest observed peak across successful variations.
+The same receipt shows `gpu_observed_free_bytes` after driver overhead
+(`gpu_driver_reserved_bytes`) and `gpu_available_before_claim_bytes` after
+outstanding grants beyond measured usage (`gpu_unobserved_grants_bytes`).
+These values come from the broker's decision for the GPU in question.
 
 ### Enhancement & restoration
 | Op | Tier | Model | License (commercial) | Approx size | Source / updates |

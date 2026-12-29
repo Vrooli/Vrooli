@@ -61,8 +61,12 @@ func testLift(im image.Image, options *Settings) (image.Image, error) {
     return Adjust(im, &Settings{Brightness: options.Lift})
 }
 """)
-    go("api", "run", "./cmd/gen-capability")
-    for name in ("ui/src/api/tools.generated.ts", "docs/reference/tools.md", "cli/manifest.json"):
+    contract = json.loads((source.parents[1] / ".vrooli/repo-contract.json").read_text())
+    manifest = contract["scenario"]["well_known_paths"]["cli_manifest"]
+    if not (root / manifest).resolve().is_relative_to(root.resolve()):
+        raise ValueError("CLI manifest must stay inside the temporary scenario")
+    go("api", "run", "./cmd/gen-capability", "-manifest", str(root / manifest))
+    for name in ("ui/src/api/tools.generated.ts", "docs/reference/tools.md", manifest):
         if "test_lift" not in (root / name).read_text():
             raise RuntimeError(f"new tool missing from {name}")
 

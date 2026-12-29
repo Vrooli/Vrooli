@@ -8,6 +8,12 @@ import (
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
+// Host diagnostics stay on the job. Picture readers receive only the phase.
+const (
+	CheckingPicture = "Checking the picture before release"
+	WaitingForCheck = "Waiting for capacity to check the picture"
+)
+
 type reviewJobKey struct{}
 type reviewJob struct {
 	tier     string
@@ -55,11 +61,10 @@ func (d *Decisions) reviewImages(ctx context.Context, images [][]byte) (verdict 
 // Instant callers without progress get a retryable response immediately.
 func (d *Decisions) reviewLease(ctx context.Context, phase reviewJob, work sharedcapacity.Work) (*sharedcapacity.Scope, error) {
 	deadline := time.Now().Add(45 * time.Second)
-	waited := false
 	for delay := 500 * time.Millisecond; ; delay = min(2*delay, 4*time.Second) {
 		scope, err := d.AcquireReview(ctx, work)
-		if waited && scope != nil && err == nil {
-			phase.progress("Checking the picture before release")
+		if phase.progress != nil && scope != nil && err == nil {
+			phase.progress(CheckingPicture)
 		}
 		var busy *sharedcapacity.UnavailableError
 		if phase.progress == nil || !errors.As(err, &busy) || time.Until(deadline) < delay {
@@ -68,8 +73,7 @@ func (d *Decisions) reviewLease(ctx context.Context, phase reviewJob, work share
 		if busy.Verdict.Refusal != "pressured" && busy.Verdict.Refusal != "insufficient" {
 			return nil, err
 		}
-		phase.progress("Waiting for capacity to check the picture. " + busy.Verdict.Reason)
-		waited = true
+		phase.progress(WaitingForCheck + ". " + busy.Verdict.Reason)
 		select {
 		case <-ctx.Done():
 			return nil, context.Cause(ctx)

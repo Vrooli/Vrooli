@@ -82,6 +82,9 @@ func (m Model) validateResources() error {
 	if min(m.Hardware.MinVRAMGB, m.Hardware.MinRAMGB, m.SizeMBApprox) < 0 {
 		return fmt.Errorf("negative hardware/size figure")
 	}
+	if err := m.validateGPUMemory(); err != nil {
+		return err
+	}
 	if err := m.Source.Repo.ValidateSnapshotSize(); err != nil {
 		return err
 	}

@@ -11,7 +11,7 @@ import { StorageBar } from "./ComputerPage";
 import { bytes, refreshModels, useHost, useModels, useOperation, useStorage } from "./data";
 import { InlineError, Switch } from "./fields";
 import { useWords } from "../app/words";
-import { active, assetName, jobPath, jobStatus, useJobs } from "./jobs";
+import { jobPath, jobStatus, ongoingSetup, useJobs } from "./jobs";
 import {
   busy,
   kept,
@@ -58,6 +58,8 @@ export function Models({
   const [sheet, set] = useState<{ id: string; remove?: boolean }>();
   const state: unknown = useLocation().state;
   const studio = studioReturn(state);
+  // The filter can change independently of the step that opened Toolkit.
+  const studioOperation = state && typeof state === "object" && "studioOperation" in state ? state.studioOperation : undefined;
   const [params, navigate] = useSearchParams();
   const cleanup = params.get("manage") === "storage";
   function manage(show: boolean) {
@@ -131,10 +133,7 @@ export function Models({
     set(undefined);
     if (modelId) closeModel();
   };
-  const ongoing = (id: string) =>
-    jobs.jobs.find(
-      (j) => active(j) && (j.operation === "model_install" || j.operation === "model_provision") && assetName(j) === id,
-    );
+  const ongoing = (id: string) => ongoingSetup(jobs.jobs, id);
   const pin = useMutation({
     mutationFn: ({ id, keep }: { id: string; keep: boolean }) => modelsClient.setModelKeep({ id, keep }),
     onSuccess: (_, { keep }) => {
@@ -232,7 +231,7 @@ export function Models({
   return (
     <div className="ht-models">
       {studio && (
-        <Link className="line" to={studio}>
+        <Link className="line" to={studio} state={state}>
           <ArrowLeft size={17} />
           {w("Back to Studio")}
         </Link>
@@ -315,7 +314,7 @@ export function Models({
           close={close}
           freeSpace={() => manage(true)}
           currentJob={ongoing(selected.id)?.id}
-          studio={studio}
+          studio={studioOperation === operation ? studio : undefined}
         />
       )}
       {cleanup && storage.data && <FreeSpace models={all} storage={storage.data} close={() => manage(false)} />}

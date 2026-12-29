@@ -168,6 +168,9 @@ it("keeps search in the URL and returns focus after browsing a series", async ()
   await screen.findByRole("searchbox");
   fireEvent.keyDown(window, { key: "/" });
   expect(screen.getByRole("searchbox")).toHaveFocus();
+  field("Search your photos", "pending");
+  fireEvent.keyDown(window, { key: "Escape" });
+  expect(screen.getByRole("searchbox")).toHaveValue("");
   field("Search your photos", "Mei");
   await screen.findByRole("button", { name: "Keep as an album" });
   press(/water/);

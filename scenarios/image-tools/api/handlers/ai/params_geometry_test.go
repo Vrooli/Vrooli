@@ -215,3 +215,10 @@ func TestBackgroundRepairSchemaAndSemantics(t *testing.T) {
 		t.Fatal("out-of-frame removal region accepted")
 	}
 }
+
+func TestGenerationPlanKeepsRequestedCanvas(t *testing.T) {
+	p := planRequest("text_to_image", &sharedv1.AIParams{Width: 1536, Height: 1408}, "")
+	if p.Canvas.Width != 1536 || p.Canvas.Height != 1408 {
+		t.Fatalf("planner lost canvas before sizing GPU demand: %+v", p.Canvas)
+	}
+}

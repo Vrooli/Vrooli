@@ -1,40 +1,16 @@
-import { useGo } from "../app/navigation";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { SendOutSettings, type ExportSettings } from "./SendOutSettings";
 import { Check, Copy, Download, Info, Upload } from "lucide-react";
-import { dimensions, exportFile, useDecision, type Size } from "./export";
+import { dimensions, exportFile, useDecision, useExportQuestions } from "./export";
 import { Sheet, Problem } from "../app/controls";
 import { useWorkspace, type SendSource } from "../app/workspace";
 import { useWords } from "../app/words";
-import { jsonRequest } from "./data";
 import "./send.css";
 import "./delivery.css";
 
 type Delivery = "download" | "copy" | "share";
-const options = [
-  ["web", "To share"],
-  ["full", "Full size"],
-  ["print", "To print"],
-  ["square", "Square post"],
-  ["clear", "Clear background"],
-] as const;
-const formats = ["jpeg", "png", "webp"] as const;
-
 function supportsCopy(host: Partial<Navigator>) {
   return typeof ClipboardItem === "function" && typeof host.clipboard?.write === "function";
-}
-
-function isRule(value: unknown): value is { id: string; when: Record<string, unknown> } {
-  return (
-    !!value &&
-    typeof value === "object" &&
-    "id" in value &&
-    typeof value.id === "string" &&
-    "when" in value &&
-    !!value.when &&
-    typeof value.when === "object" &&
-    !Array.isArray(value.when)
-  );
 }
 
 function download(file: File) {
@@ -46,73 +22,56 @@ function download(file: File) {
 }
 
 export function SendOut({ source, close }: { source: SendSource; close: () => void }) {
-  const { phone, expert, notify } = useWorkspace();
+  const { phone, notify } = useWorkspace();
   const w = useWords();
-  const nav = useGo();
-  const [size, setSize] = useState<Size>("web");
-  const [format, setFormat] = useState<string>("jpeg");
-  const [paper, setPaper] = useState("");
-  const [quality, setQuality] = useState(92);
+  const [measured, measure] = useState<{ width: number; height: number }>();
+  const [broken, missing] = useState(false);
+  const picture = { ...source, ...measured };
+  const maxEdge = Math.max(picture.width, picture.height);
+  const [settings, select] = useState<ExportSettings>({
+    size: "full",
+    format: "png",
+    quality: 92,
+    paper: "",
+    edge: String(maxEdge),
+  });
+  const { size, format, quality, paper, edge } = settings;
+  const invalidEdge =
+    size === "custom" && (!Number.isInteger(Number(edge)) || Number(edge) < 1 || Number(edge) > maxEdge);
+  const [ready, prepare] = useState<File>();
   const [isPublic, publish] = useState(false);
   const [sell, selling] = useState(false);
   const [ok, agree] = useState<string[]>([]);
   const [busy, wait] = useState<Delivery>();
   const [error, fail] = useState<unknown>();
+  const permission = useRef<HTMLHeadingElement>(null);
+  const problems = useRef<HTMLDivElement>(null);
   const active = useRef<AbortController>();
   useEffect(() => () => active.current?.abort(), []);
-  const [checkedQuality, settled] = useState(quality);
+  // Wait for the last keystroke or slider movement before asking for a
+  // receipt. Never deliver a previous value during this interval.
+  const [settled, settle] = useState({ quality, edge });
+  const editing =
+    (format !== "png" && quality !== settled.quality) || (size === "custom" && edge !== settled.edge);
   useEffect(() => {
-    if (quality === checkedQuality) return;
-    const timer = window.setTimeout(() => settled(quality), 180);
+    if (!editing) return;
+    const timer = window.setTimeout(() => settle({ quality, edge }), 180);
     return () => clearTimeout(timer);
-  }, [checkedQuality, quality]);
+  }, [editing, quality, edge]);
   const [a = 0, b = 0] = paper.split("x").map(Number);
-  const geom = dimensions(source, size, a, b);
-  const request = { ref: source.ref, public: isPublic, sell, ok, format, quality: checkedQuality, ...geom };
-  const check = useDecision(request);
+  const geom = dimensions(picture, size, a, b, invalidEdge ? maxEdge : Number(edge));
+  const request = { ref: source.ref, public: isPublic, sell, ok, format, quality, ...geom };
+  const valid = !broken && !invalidEdge && picture.width > 0 && picture.height > 0;
+  const check = useDecision(request, valid && !editing);
   const decision = check.data;
-  const needs = decision?.verdict === "ask";
-  const rules = useQuery({
-    queryKey: ["send-questions"],
-    enabled: needs,
-    retry: false,
-    queryFn: async ({ signal }) => {
-      const response = await jsonRequest<{ rules: unknown[] } | null>("/safety/rules", "GET", undefined, signal);
-      if (!Array.isArray(response?.rules) || !response.rules.every(isRule))
-        throw new Error(w("Couldn’t verify this export."));
-      return response.rules;
-    },
-  });
-  const pending = new Set(decision?.because?.map((reason) => reason.id));
-  const questions =
-    (needs &&
-      rules.data
-        ?.filter((r) => pending.has(r.id))
-        .flatMap((r) =>
-          Object.keys(r.when)
-            .filter((k) => k === "ok.terms" || k === "ok.likeness")
-            .map((k) => k.slice(3)),
-        )) ||
-    [];
-  const checking = check.isFetching || checkedQuality !== quality;
-  const disabled = !!busy || checking || !!check.error || decision?.verdict !== "allow";
-  const tip: Record<Size, ReactNode> = {
-    web:
-      String(Math.min(Math.max(source.width, source.height), 2048)) +
-      " px · " +
-      (size === "web" ? format.toUpperCase() : "JPEG"),
-    full: [source.width, source.height].join(" × "),
-    print: (
-      <>
-        {w("Sharp up to")}{" "}
-        <bdi dir="ltr">
-          {(source.width / 300).toFixed(1)} × {(source.height / 300).toFixed(1)} {w("inches")}
-        </bdi>
-      </>
-    ),
-    square: "1080 × 1080",
-    clear: "PNG",
-  };
+  const { questions, lookup } = useExportQuestions(decision);
+  const checking = valid && (check.isFetching || editing);
+  const blocked = decision?.verdict === "ask" || decision?.verdict === "refuse";
+  const problem = broken || !!check.error || !!lookup?.error || !!error;
+  useEffect(() => {
+    if (problem) problems.current?.scrollIntoView({ block: "nearest" });
+  }, [problem]);
+  const disabled = !valid || !!busy || checking || !!check.error || decision?.verdict !== "allow";
   const deliver = async (method: Delivery) => {
     if (disabled || active.current) return;
     const abort = new AbortController();
@@ -125,15 +84,25 @@ export function SendOut({ source, close }: { source: SendSource; close: () => vo
         const content = exportFile({ ...request, format: "png" }, { signal: abort.signal });
         await Promise.all([
           content,
-          Promise.resolve().then(() => navigator.clipboard.write([new ClipboardItem({ "image/png": content })])),
+          Promise.resolve().then(() =>
+            navigator.clipboard.write([new ClipboardItem({ "image/png": content })]),
+          ),
         ]);
         if (!abort.signal.aborted) notify(w("Copied"));
       } else {
-        const file = await exportFile(request, { signal: abort.signal });
+        const file =
+          method === "share" && ready ? ready : await exportFile(request, { signal: abort.signal });
         abort.signal.throwIfAborted();
         if (method === "share") {
           if (!navigator.canShare({ files: [file] }))
             throw new Error(w("This device cannot share the file. Download it instead."));
+          // Rendering can outlast transient user activation. Keep only
+          // this released file until the next explicit tap or a change.
+          if (!ready && "userActivation" in navigator && !navigator.userActivation.isActive) {
+            prepare(file);
+            return;
+          }
+          prepare(undefined);
           await navigator.share({ files: [file] });
         } else {
           download(file);
@@ -161,7 +130,12 @@ export function SendOut({ source, close }: { source: SendSource; close: () => vo
     }
   };
   const aspect = geom.width / geom.height;
-  const cropped = geom.fit === "cover" && geom.width * source.height !== geom.height * source.width;
+  const reset = () => {
+    active.current?.abort();
+    fail(undefined);
+    prepare(undefined);
+  };
+  const cropped = geom.fit === "cover" && geom.width * picture.height !== geom.height * picture.width;
   return (
     <Sheet
       title={w("Send out")}
@@ -170,180 +144,148 @@ export function SendOut({ source, close }: { source: SendSource; close: () => vo
         close();
       }}
     >
-      <fieldset className="tz-export" disabled={!!busy} onChange={() => fail(undefined)}>
-        <figure className="tz-output-preview">
-          <img
-            alt={source.name}
-            src={source.url}
-            style={{ width: Math.min(108, 80 * aspect), height: Math.min(80, 108 / aspect) }}
-          />
-          <figcaption>
-            <bdi title={source.name}>{source.name}</bdi>
-            <small>
-              <bdi dir="ltr">
-                {geom.width} × {geom.height} · {format.toUpperCase()}
-              </bdi>
-            </small>
-            {cropped && <small>{w("Centre crop")}</small>}
-          </figcaption>
-        </figure>
-        <div className="tz-size" role="group" aria-label={w("Size")}>
-          {options.map(([value, label]) => (
-            <button
-              key={value}
-              aria-pressed={value === size}
-              onClick={() => {
-                setSize(value);
-                setFormat(value === "full" || value === "clear" ? "png" : "jpeg");
-                fail("");
+      <div className="tz-export-content">
+        <fieldset className="tz-export" disabled={!!busy} onChange={reset}>
+          <figure className="tz-output-preview">
+            <div className="tz-output-frame">
+              {!broken && (
+                <img
+                  alt={source.name}
+                  src={source.url}
+                  data-format={format}
+                  onError={() => {
+                    missing(true);
+                    reset();
+                  }}
+                  onLoad={({ currentTarget: img }) => {
+                    if (
+                      img.naturalWidth &&
+                      img.naturalHeight &&
+                      (img.naturalWidth !== picture.width || img.naturalHeight !== picture.height)
+                    ) {
+                      reset();
+                      measure({ width: img.naturalWidth, height: img.naturalHeight });
+                      if (size !== "custom")
+                        select({ ...settings, edge: String(Math.max(img.naturalWidth, img.naturalHeight)) });
+                    }
+                  }}
+                  style={{ width: "min(100cqw, " + String(100 * aspect) + "cqh)", aspectRatio: aspect }}
+                />
+              )}
+            </div>
+            <figcaption aria-live="polite">
+              <bdi title={source.name}>{source.name}</bdi>
+              {valid && (
+                <bdi dir="ltr">
+                  {geom.width} × {geom.height} · {format.toUpperCase()}
+                </bdi>
+              )}
+              {cropped && <strong>{w("Centre crop")}</strong>}
+              {format === "jpeg" && <small>{w("Transparent areas turn white in JPEG.")}</small>}
+            </figcaption>
+          </figure>
+          <div className="tz-output-settings">
+            <SendOutSettings
+              source={picture}
+              settings={settings}
+              invalidEdge={invalidEdge}
+              change={(next) => {
+                reset();
+                select(next);
               }}
-            >
-              <b>{w(label)}</b>
-              <small>{value === "print" ? tip[value] : <bdi dir="ltr">{tip[value]}</bdi>}</small>
-            </button>
-          ))}
-        </div>
-        {size === "print" && (
-          <label className="tz-check">
-            {w("Print size")}
-            <select value={paper} onChange={(e) => setPaper(e.target.value)}>
-              <option value="">{w("As taken")}</option>
-              {["4x6", "5x7", "8x10", "6x9", "8.5x11", "8.5x8.5"].map((p) => (
-                <option
-                  key={p}
-                  dir="ltr"
-                  value={source.width > source.height ? p.split("x").reverse().join("x") : p}
-                >
-                  {p} {w("inches")}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {size === "print" && paper && (
-          <p className="soft">
-            <bdi dir="ltr">
-              {Math.floor(Math.min(source.width / geom.width, source.height / geom.height) * 300)} {w("ppi")}
-            </bdi>
-          </p>
-        )}
-        {size === "clear" && (
-          <div className="tz-check">
-            <span>{w("Keeps any existing transparency.")}</span>
-            {source.ref.startsWith("library:") && (
-              <button
-                className="line"
-                onClick={() => {
-                  close();
-                  nav("/studio/" + source.ref.slice(8) + "?tool=background_removal");
-                }}
-              >
-                {w("Cut out")}
-              </button>
-            )}
-          </div>
-        )}
-        {expert && (
-          <>
+              close={close}
+            />
+            <h3 tabIndex={-1} ref={permission}>
+              {w("How will you use it?")}
+            </h3>
             <label className="tz-check">
-              {w("Format")}
-              <select disabled={size === "clear"} value={format} onChange={(e) => setFormat(e.target.value)}>
-                {formats
-                  .filter((f) => size !== "clear" || f === "png")
-                  .map((f) => (
-                    <option key={f} value={f}>
-                      {f.toUpperCase()}
-                    </option>
-                  ))}
-              </select>
+              <span>
+                {w("It will be public")}
+                <small>{w("Posted online, printed or shown")}</small>
+              </span>
+              <input
+                type="checkbox"
+                checked={isPublic}
+                onChange={(e) => {
+                  publish(e.target.checked);
+                  agree([]);
+                }}
+              />
             </label>
-            {format !== "png" && (
-              <label className="tz-check">
-                {w("Quality")} {quality}
+            <label className="tz-check">
+              <span>{w("I plan to sell it")}</span>
+              <input
+                type="checkbox"
+                checked={sell}
+                onChange={(e) => {
+                  selling(e.target.checked);
+                  agree([]);
+                }}
+              />
+            </label>
+            {decision?.must?.includes("mark") && (
+              <p className="tz-notice">
+                <Info size={16} />
+                {w("The file will say that AI was used. It never holds your words.")}
+              </p>
+            )}
+            {decision?.because
+              ?.filter((r) => r.level > 0 || decision.verdict !== "allow")
+              .map((r) => (
+                <p role="status" key={r.id} className="tz-notice">
+                  <Info size={16} />
+                  {w(r.why)}
+                </p>
+              ))}
+            {[...new Set([...ok, ...questions])].map((key) => (
+              <label className="tz-check" key={key}>
+                {w(
+                  key === "likeness"
+                    ? "I have permission to use their likeness"
+                    : key === "terms"
+                      ? "I have checked the terms and rights"
+                      : "I agree for this export",
+                )}
                 <input
-                  type="range"
-                  min={1}
-                  max={100}
-                  value={quality}
-                  onChange={(e) => setQuality(+e.target.value)}
+                  type="checkbox"
+                  checked={ok.includes(key)}
+                  onChange={(e) => agree(e.target.checked ? [...ok, key] : ok.filter((k) => k !== key))}
                 />
               </label>
-            )}
-          </>
-        )}
-        <div className="tz-check">
-          <span>
-            {w("Take out private details")}
-            <small>{w("Place, camera and names")}</small>
-          </span>
-          <Check size={21} />
-        </div>
-        <label className="tz-check">
-          <span>
-            {w("It will be public")}
-            <small>{w("Posted online, printed or shown")}</small>
-          </span>
-          <input
-            type="checkbox"
-            checked={isPublic}
-            onChange={(e) => {
-              publish(e.target.checked);
-              agree([]);
-            }}
-          />
-        </label>
-        <label className="tz-check">
-          <span>{w("I plan to sell it")}</span>
-          <input
-            type="checkbox"
-            checked={sell}
-            onChange={(e) => {
-              selling(e.target.checked);
-              agree([]);
-            }}
-          />
-        </label>
-        {decision?.must?.includes("mark") && (
-          <p className="tz-notice">
-            <Info size={16} />
-            {w("The file will say that AI was used. It never holds your words.")}
-          </p>
-        )}
-        {decision?.because
-          ?.filter((r) => r.level > 0)
-          .map((r) => (
-            <p role="status" key={r.id} className="tz-notice">
-              <Info size={16} />
-              {w(r.why)}
+            ))}
+            <p className="tz-notice">
+              <Check size={16} />
+              {w("Location, camera and original filename removed")}
             </p>
-          ))}
-        {[...new Set([...ok, ...questions])].map((key) => (
-          <label className="tz-check" key={key}>
-            {w(
-              key === "likeness"
-                ? "I have permission to use their likeness"
-                : key === "terms"
-                  ? "I have checked the terms and rights"
-                  : "I agree for this export",
-            )}
-            <input
-              type="checkbox"
-              checked={ok.includes(key)}
-              onChange={(e) => agree(e.target.checked ? [...ok, key] : ok.filter((k) => k !== key))}
-            />
-          </label>
-        ))}
-      </fieldset>
-      {needs && rules.isFetching && <p role="status">{w("Checking permissions…")}</p>}
-      {needs && rules.error && <Problem error={rules.error} retry={() => void rules.refetch()} />}
-      {checking && (
-        <p role="status" className="soft">
-          {w("Checking this export…")}
-        </p>
-      )}
-      {check.error && <Problem error={check.error} retry={() => void check.refetch()} />}
-      {!!error && <Problem error={error} />}
+          </div>
+        </fieldset>
+        <div ref={problems}>
+          {broken && <Problem error={w("The preview could not load. Reopen the photo and try again.")} />}
+          {lookup?.isFetching && <p role="status">{w("Checking permissions…")}</p>}
+          {lookup?.error && <Problem error={lookup.error} retry={() => void lookup.refetch()} />}
+
+          {check.error && <Problem error={check.error} retry={() => void check.refetch()} />}
+          {!!error && <Problem error={error} />}
+        </div>
+      </div>
       <div className="tz-deliver">
+        {blocked && !checking && !busy && (
+          <button
+            className="line tz-export-permissions"
+            onClick={() => {
+              permission.current?.focus();
+              permission.current?.scrollIntoView({ block: "start" });
+            }}
+          >
+            <Info size={16} />
+            {w("Review permissions")}
+          </button>
+        )}
+        {checking && (
+          <span role="status" className="soft">
+            {w("Checking this export…")}
+          </span>
+        )}
         {busy ? (
           <>
             <span role="status">
@@ -356,6 +298,16 @@ export function SendOut({ source, close }: { source: SendSource; close: () => vo
               )}
             </span>
             <button className="line" onClick={() => active.current?.abort()}>
+              {w("Cancel")}
+            </button>
+          </>
+        ) : ready ? (
+          <>
+            <span role="status">{w("Your file is ready. Tap Share now to choose an app.")}</span>
+            <button className="solid" disabled={disabled} onClick={() => void deliver("share")}>
+              {w("Share now")}
+            </button>
+            <button className="plain" onClick={() => prepare(undefined)}>
               {w("Cancel")}
             </button>
           </>
@@ -372,7 +324,12 @@ export function SendOut({ source, close }: { source: SendSource; close: () => vo
               </button>
             )}
             {supportsCopy(navigator) && (
-              <button className="plain" disabled={disabled} onClick={() => void deliver("copy")}>
+              <button
+                className="plain"
+                title={w("Copy as PNG")}
+                disabled={disabled}
+                onClick={() => void deliver("copy")}
+              >
                 <Copy size={17} />
                 {w("Copy")}
               </button>

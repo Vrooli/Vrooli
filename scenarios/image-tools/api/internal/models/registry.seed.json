@@ -21,7 +21,7 @@
     "requires_comfyui": "always false for seeded models (ComfyUI is an optional plug-in only)",
     "size_mb_approx": "approximate primary-artifact download size in MB",
     "quant_variants": "notable quantized/size variants and their approx sizes",
-    "hardware": "cpu_capable, gpu_required, min_vram_gb, min_ram_gb, os_arch, speed_note",
+    "hardware": "cpu_capable, gpu_required, min_vram_gb, resident_vram_gb, generation_vram, min_ram_gb, os_arch, speed_note",
     "runtime": "diffusers rows: family, pipeline_class, dtype, variant, min_runtime. Gateway-served vision rows (backend gateway-vision, or openrouter with a vision op): gateway_role names the AI Gateway role the model runs through (the gateway policy maps it to a concrete model); an object_detection row also sets box_order (xyxy or yxyx) and box_scale (the grid the model writes boxes on: 1000 for 0..1000, 0 for pixels)",
     "io": "supported/native input-output dimensions and constraints",
     "capability_labels": "nsfw_capable, license, commercial_use_notes, base_model_lineage, known_risks",
@@ -808,13 +808,17 @@
         "gpu_required": true,
         "min_vram_gb": 6,
         "resident_vram_gb": 12,
+        "generation_vram": {
+          "min_vram_mib": 3584,
+          "extra_bytes_per_pixel": 3072
+        },
         "min_ram_gb": 11,
         "os_arch": [
           "linux/amd64",
           "darwin/arm64",
           "windows/amd64"
         ],
-        "speed_note": "4B step-distilled rectified-flow transformer + Qwen3 text encoder via diffusers Flux2KleinPipeline (released in diffusers 0.37; lock pins 0.38.0). 4 steps. Staged placement: the prompt is encoded with only the text encoder loaded, then the denoiser + VAE run, so host RAM peaks at ~8.4 GiB; each stage is GPU-resident with >=10 GiB free VRAM, else streamed with sequential offload (~2.5 GiB VRAM, ~40-110 s per image on an RTX 4070 Ti SUPER beside Ollama)."
+        "speed_note": "4B step-distilled rectified-flow transformer + Qwen3 text encoder via diffusers Flux2KleinPipeline (released in diffusers 0.37; lock pins 0.38.0). 4 steps. Staged placement uses 11 GiB host RAM. Native text-to-image generation streams under a 3.5 GiB GPU lease. Adapters and edits use at least 6 GiB. A 12 GiB grant can keep one stage resident at a time. Larger generated canvases increase both budgets."
       },
       "io": {
         "native_resolution": "1024x1024",
@@ -823,7 +827,7 @@
       "capability_labels": {
         "nsfw_capable": false,
         "license": "Apache-2.0",
-        "commercial_use_notes": "ONLY the FLUX.2 [klein] 4B weights are Apache-2.0 (clean commercial use). The FLUX.2 [klein] 9B and FLUX.2 [dev] weights are FLUX.2 Non-Commercial \u2014 do NOT substitute them. Heavy GPU tier: opt-in (disabled) until the operator confirms the hardware fit.",
+        "commercial_use_notes": "ONLY the FLUX.2 [klein] 4B weights are Apache-2.0 (clean commercial use). The FLUX.2 [klein] 9B and FLUX.2 [dev] weights are FLUX.2 Non-Commercial \u2014 do NOT substitute them. GPU capacity is checked for each job.",
         "base_model_lineage": "FLUX.2 [klein] 4B (Black Forest Labs, size-distilled; released 2026-01-15)",
         "known_risks": "Sibling 9B/dev weights are a non-commercial trap \u2014 verify the exact repo at ingest; brand-new architecture needs current diffusers; NSFW unlikely but not guaranteed-safe. size_mb_approx is approximate (VLM text encoder adds to disk/VRAM) \u2014 verify at ingest."
       },

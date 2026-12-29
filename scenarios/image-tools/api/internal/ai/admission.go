@@ -20,6 +20,7 @@ import (
 	"image-tools/internal/capacity"
 	"image-tools/internal/jobs"
 	"image-tools/internal/models"
+	"image-tools/internal/opid"
 )
 
 type (
@@ -111,6 +112,8 @@ type workAdmission struct {
 	host   capabilities.Host
 	warm   *warmSidecarRunner
 	budget int64
+	memory models.GPUMemory
+	device capabilities.GPU
 }
 
 // Admit rechecks the pinned provider and acquires one set of claims, for
@@ -140,6 +143,9 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 	a.payload.GPU = a.selection.Tier == backends.TierLocalGPU
 	if a.payload.GPU && a.budget > 0 {
 		group.ctx = context.WithValue(group.ctx, gpuBudgetContextKey{}, a.budget)
+		if a.profiledGeneration() {
+			group.ctx = context.WithValue(group.ctx, gpuPlacementContextKey{}, a.meta["gpu_residency"])
+		}
 	}
 	a.meta[capacityActivityMetadataKey] = reportActivity(group.ctx, group, true)
 	ctx = context.WithValue(group.ctx, executionAdmissionKey{}, &a.preparedExecution)
@@ -218,7 +224,10 @@ func (a *workAdmission) bindGPU() error {
 	if a.engine.deps.Capacity == nil {
 		return a.fallbackCPU("GPU capacity manager unavailable")
 	}
-	floor := modelVRAMClaimBytes(a.model)
+	if err := a.sizeGPU(); err != nil {
+		return err
+	}
+	floor := a.memory.Minimum
 	if floor <= 0 {
 		if a.payload.RequireGPU {
 			return fmt.Errorf("%w: model %q has no declared GPU memory budget", ErrGPURequired, a.model.ID)
@@ -232,6 +241,7 @@ func (a *workAdmission) bindGPU() error {
 	if err != nil {
 		return err
 	}
+	a.device = gpu
 	a.payload.GPUUUID = gpu.UUID
 	return nil
 }
@@ -351,8 +361,17 @@ func (e *Engine) selectLocalCPUFallback(ctx context.Context, operation, provider
 	}, provider)
 }
 
+// A failed switch still permits the selected provider's declared CPU
+// fallback. GPU-only jobs must wait without disturbing the owner again.
+func (a *workAdmission) handoffWait(lease capacity.Lease) error {
+	if lease.ReclaimFailed && (a.payload.RequireGPU || !a.model.Hardware.CPUCapable) {
+		return jobs.CapacityWait{Reason: "An idle service could not release GPU memory. Waiting for free capacity.", ReclaimFailed: true}
+	}
+	return nil
+}
+
 func (a *workAdmission) gpuOptions() capacity.ClaimOptions {
-	return capacity.ClaimOptions{Priority: a.payload.CapacityPriority, AllowReclaim: a.payload.AllowReclaim, GPUUUID: a.payload.GPUUUID}
+	return capacity.ClaimOptions{Priority: a.payload.CapacityPriority, AllowReclaim: a.payload.AllowReclaim && a.job.Meta[jobs.MetaReclaimFailed] != "true", GPUUUID: a.payload.GPUUUID}
 }
 
 // A cached model holds RAM and its physical GPU through the same idle window.
@@ -392,13 +411,19 @@ func (a *workAdmission) claimResidency(ctx context.Context) (*leaseGroup, error)
 	if id == "" {
 		return resident, nil
 	}
-	floor := modelVRAMClaimBytes(a.model)
+	floor := a.memory.Minimum
 	lease, err := a.engine.claimGPU(resident.ctx, capacity.ResidentOwnerID(a.model.ID, id), floor, a.gpuOptions(), a.meta)
 	if err != nil {
 		return resident, fmt.Errorf("ai: GPU residency admission failed: %w", err)
 	}
 	if lease.DegradeToCPU {
+		if wait := a.handoffWait(lease); wait != nil {
+			return resident, wait
+		}
 		return resident, &warmGPUCapacityFallbackError{detail: "GPU capacity denied warm model residency: " + strings.Join(lease.Warnings, "; ")}
+	}
+	if lease.ClaimID == "" {
+		return resident, errors.New("ai: GPU residency admission returned no claim")
 	}
 	resident.renew("GPU residency", capacity.NewMemoryLease(a.engine.deps.Capacity, lease))
 	a.meta["gpu_capacity_claim_id"] = lease.ClaimID
@@ -408,25 +433,76 @@ func (a *workAdmission) claimResidency(ctx context.Context) (*leaseGroup, error)
 	return resident, nil
 }
 
-// Prefer a resident run if the model supports one. A capacity denial
-// can still allow execution on the smaller streamed floor.
+func (a *workAdmission) profiledGeneration() bool {
+	return a.job.Operation == opid.TextToImage && a.model.Hardware.GenerationVRAM != nil
+}
+
+// Always recompute the size from the pinned job. The same model profile
+// drives the picker, preflight on the actual canvas and each admission.
+func (a *workAdmission) sizeGPU() error {
+	var canvas models.Canvas
+	if a.profiledGeneration() {
+		for key, axis := range map[string]*int32{"width": &canvas.Width, "height": &canvas.Height} {
+			if raw := a.payload.Params[key]; raw != "" {
+				n, err := strconv.ParseInt(raw, 10, 32)
+				if err != nil || n <= 0 {
+					return fmt.Errorf("ai: invalid output %s for GPU admission", key)
+				}
+				*axis = int32(n)
+			}
+		}
+	}
+	a.memory = a.model.GPUMemory(a.job.Operation, canvas, len(a.payload.Adapters) != 0)
+	if a.profiledGeneration() && a.job.Meta[jobs.MetaCapacityRetryDevice] == "gpu" {
+		a.memory.Minimum = a.memory.Conservative
+	}
+	if a.memory.Resident > 0 {
+		a.meta["gpu_streamed_bytes"] = strconv.FormatInt(a.memory.Minimum, 10)
+		a.meta["gpu_resident_bytes"] = strconv.FormatInt(a.memory.Resident, 10)
+	}
+	return nil
+}
+
+// A faster placement is opportunistic. Never reclaim or evict for it.
+// The broker still has final say even if the physical device looks empty.
 func (a *workAdmission) claimDevice() (capacity.Lease, error) {
 	ctx, owner, opts := a.group.ctx, "image-tools:"+a.job.ID, a.gpuOptions()
-	a.budget = modelVRAMClaimBytes(a.model)
-	if resident := modelResidentVRAMClaimBytes(a.model); resident > a.budget {
-		lease, err := a.engine.deps.Capacity.Claim(ctx, owner, resident, opts)
-		if err != nil {
-			return lease, err
+	a.budget = a.memory.Minimum
+	if resident := a.memory.Resident; resident > 0 {
+		// The inventory's total-minus-used estimate omits driver reserves
+		// and can be stale. Only skip the broker for impossible placements.
+		var reason string
+		switch {
+		case a.job.Meta[jobs.MetaCapacityRetryDevice] == "gpu":
+			reason = "streaming after GPU allocation failure"
+		case a.device.VRAMBytes < uint64(resident):
+			reason = fmt.Sprintf("resident placement needs %.2f GiB, GPU has %.2f GiB total", float64(resident)/(1<<30), float64(a.device.VRAMBytes)/(1<<30))
+		default:
+			optional := opts
+			optional.AllowReclaim = false
+			lease, err := a.engine.deps.Capacity.Claim(ctx, owner, resident, optional)
+			if err != nil {
+				return lease, err
+			}
+			if !lease.DegradeToCPU {
+				a.budget = resident
+				a.meta["gpu_residency"] = "resident"
+				return lease, nil
+			}
+			if lease.ClaimID != "" {
+				if err := a.engine.deps.Capacity.Release(context.WithoutCancel(ctx), lease); err != nil {
+					return capacity.Lease{}, fmt.Errorf("release declined resident lease: %w", err)
+				}
+			}
+			reason = strings.Join(lease.Warnings, "; ")
 		}
-		if !lease.DegradeToCPU && lease.ClaimID != "" {
-			a.budget = resident
-			a.meta["gpu_residency"] = "resident"
-			return lease, nil
-		}
-		a.meta["gpu_residency"] = "streamed"
-		a.meta["gpu_residency_unavailable"] = strings.Join(lease.Warnings, "; ")
+		a.meta["gpu_residency_unavailable"] = reason
 	}
-	return a.engine.claimGPU(ctx, owner, a.budget, opts, a.meta)
+	lease, err := a.engine.claimGPU(ctx, owner, a.budget, opts, a.meta)
+	if err == nil && !lease.DegradeToCPU && a.memory.Resident > 0 {
+		a.meta["gpu_residency"] = "streamed"
+	}
+	return lease, err
 }
 
 func (a *workAdmission) reserveGPU() error {
@@ -434,16 +510,43 @@ func (a *workAdmission) reserveGPU() error {
 	if err != nil {
 		return fmt.Errorf("ai: GPU capacity admission failed: %w", busyIfTransient(err))
 	}
+	if b := lease.Budget; b != nil {
+		a.meta["gpu_driver_reserved_bytes"] = strconv.FormatInt(b.Reserve, 10)
+		a.meta["gpu_observed_free_bytes"] = strconv.FormatInt(max(0, b.Total-b.Reserve-b.Observed), 10)
+		a.meta["gpu_unobserved_grants_bytes"] = strconv.FormatInt(b.Unobserved, 10)
+		a.meta["gpu_available_before_claim_bytes"] = strconv.FormatInt(b.Free, 10)
+	}
 	group, broker := a.group, a.engine.deps.Capacity
-	a.meta["gpu_claim_bytes"] = strconv.FormatInt(a.budget, 10)
 	group.releases = append(group.releases, func(ctx context.Context) error { return broker.Release(ctx, lease) })
 	if lease.DegradeToCPU {
+		if wait := a.handoffWait(lease); wait != nil {
+			return wait
+		}
 		detail := strings.Join(lease.Warnings, "; ")
 		if detail == "" {
 			detail = "capacity admission denied or deferred GPU execution"
 		}
+		// Describe only measured shortages here. A refusal for policy,
+		// telemetry or another resource still needs its original reason.
+		if b := lease.Budget; b != nil && b.Requested == a.budget && b.Free < b.Requested && b.Free >= 0 &&
+			(lease.Refusal == "insufficient" || lease.Refusal == "") &&
+			(a.payload.RequireGPU || !a.model.Hardware.CPUCapable) {
+			mode := ""
+			if a.memory.Resident > 0 {
+				mode = "streamed "
+			}
+			return jobs.CapacityWait{Shortfall: &jobs.Shortfall{Pool: "vram", Requested: b.Requested, Available: b.Free}, Reason: fmt.Sprintf("Waiting for %.2f GiB of %sGPU memory. %d MiB available after reservations.",
+				float64(b.Requested)/(1<<30), mode, b.Free>>20)}
+		}
+		if a.memory.Resident > 0 {
+			detail = fmt.Sprintf("waiting for %.2f GiB streamed GPU memory on %s: %s", float64(a.memory.Minimum)/(1<<30), a.payload.GPUUUID, detail)
+		}
 		return a.fallbackCPU(detail)
 	}
+	if lease.ClaimID == "" {
+		return errors.New("ai: GPU admission returned no claim")
+	}
+	a.meta["gpu_claim_bytes"] = strconv.FormatInt(a.budget, 10)
 	group.activity = append(group.activity, activityFunc(func(ctx context.Context, active bool) error {
 		return capacity.ReportActivity(ctx, broker, lease, active)
 	}))
@@ -453,16 +556,6 @@ func (a *workAdmission) reserveGPU() error {
 	a.meta["gpu_capacity_claim_id"] = lease.ClaimID
 	a.meta["gpu_uuid"] = a.payload.GPUUUID
 	return nil
-}
-
-// modelResidentVRAMClaimBytes is the larger claim that keeps a staged model's
-// stages GPU-resident. It is zero unless the registry declares one above the
-// streamed floor.
-func modelResidentVRAMClaimBytes(model models.Model) int64 {
-	if model.Hardware.ResidentVRAMGB > model.Hardware.MinVRAMGB {
-		return int64(model.Hardware.ResidentVRAMGB) << 30
-	}
-	return 0
 }
 
 func modelVRAMClaimBytes(model models.Model) int64 {

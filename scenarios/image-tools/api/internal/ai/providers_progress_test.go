@@ -3,14 +3,52 @@ package ai
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"image-tools/internal/backends"
 	"image-tools/internal/models"
 	"image-tools/internal/storage"
 	"image-tools/internal/technique"
 )
+
+// A native library can write large diagnostics without line breaks. Exercise
+// actual process pipes, including a stage split across writes and a final error.
+func TestDiffusersDrainsLargeWorkerOutput(t *testing.T) {
+	if os.Getenv("IMAGE_TOOLS_TEST_NOISY_WORKER") == "1" {
+		fmt.Fprint(os.Stderr, "IMAGE_TOOLS_PROGRESS runtime\r")
+		fmt.Fprint(os.Stderr, strings.Repeat("x", 3<<20), "IMAGE_TOOLS_PROGRESS finish\n")
+		fmt.Fprint(os.Stderr, strings.Repeat("background output\n", 8192))
+		fmt.Fprint(os.Stderr, "IMAGE_TOOLS_PRO")
+		fmt.Fprint(os.Stderr, "GRESS step 1/4\nCUDA out of memory")
+		os.Exit(1)
+	}
+	t.Setenv("IMAGE_TOOLS_TEST_NOISY_WORKER", "1")
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	var messages []string
+	process := backendProcess{name: "diffusers", progressScan: scanDiffusersProgress}
+	runner, _, _, err := process.execute(ctx, binary,
+		[]string{"-test.run=^TestDiffusersDrainsLargeWorkerOutput$", "--", "private-prompt"},
+		func(_ float64, msg string) { messages = append(messages, msg) })
+	if ctx.Err() != nil || runner != "stream" || !slices.Equal(messages, []string{"Loading image engine", "Sampling step 1 of 4"}) {
+		t.Fatalf("worker did not drain, context=%v runner=%s messages=%q", ctx.Err(), runner, messages)
+	}
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 1 || len(err.Error()) > 65536 ||
+		!strings.Contains(err.Error(), "CUDA out of memory") || strings.Contains(err.Error(), "private-prompt") {
+		t.Fatal("expected a bounded diagnostic with the final failure and no request arguments")
+	}
+}
 
 // TestScanStableDiffusionProgress checks that only the sd-cli SAMPLING bar
 // (iteration-rate suffix) drives progress, while the model-load / vae-decode
@@ -279,5 +317,21 @@ func TestExecProviderGPUCapabilityIsRestrictedToGPUQualifiedOperations(t *testin
 	}, techniques: technique.Single("segment", technique.SAM2Sidecar)}
 	if !sam2.GPUCapableFor("segment") {
 		t.Fatal("qualified SAM2 segment operation should retain its CUDA path")
+	}
+}
+
+func TestDiffusersProgressOnlyReportsKnownStagesAndRealSteps(t *testing.T) {
+	for _, line := range []string{"step 1/3", "1/3 1.4s/it", "log IMAGE_TOOLS_PROGRESS sample", "IMAGE_TOOLS_PROGRESS model /path", "IMAGE_TOOLS_PROGRESS step 0/1", "IMAGE_TOOLS_PROGRESS step 1/0", "IMAGE_TOOLS_PROGRESS step 3/2", "IMAGE_TOOLS_PROGRESS step 2/3 more", "IMAGE_TOOLS_PROGRESS sample-layer 1/4 2/1", "IMAGE_TOOLS_PROGRESS encode-layer 1/36 prompt", "IMAGE_TOOLS_PROGRESS sample-layer 0/4 1/25", "IMAGE_TOOLS_PROGRESS encoder-load 2/1", "IMAGE_TOOLS_PROGRESS denoiser-load 2/25 /home/user", "IMAGE_TOOLS_PROGRESS step 1/999999"} {
+		if _, msg, ok := scanDiffusersProgress(line); ok || msg != "" {
+			t.Errorf("unexpected job message %q from %q", msg, line)
+		}
+	}
+	last := 0.0
+	for _, stage := range []string{"runtime", "encoder", "encoder-load 1/27", "encoder-load 27/27", "encode", "encode-layer 36/36", "denoiser", "denoiser-load 25/25", "sample", "sample-layer 1/4 25/25", "step 1/4", "sample-layer 2/4 3/25", "step 4/4", "finish", "saved"} {
+		frac, msg, ok := scanDiffusersProgress("IMAGE_TOOLS_PROGRESS " + stage)
+		if !ok || msg == "" || frac <= last || frac >= 1 || stage == "step 4/4" && msg != "Sampling step 4 of 4" {
+			t.Errorf("stage %q yielded %v %q %v", stage, frac, msg, ok)
+		}
+		last = frac
 	}
 }

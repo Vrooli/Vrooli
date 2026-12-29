@@ -38,13 +38,13 @@
 [dir=rtl] .tz-view :is(.lucide-chevron-left,.lucide-chevron-right){transform:scaleX(-1)}
 @media(max-width:759px) {
   .tz-view>header{min-height:56px;padding:6px 8px 6px 4px;gap:0}
-  .tz-view>header .solid{padding-inline:16px;margin-inline-start:4px}
+  .tz-view-actions{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 12px calc(8px + env(safe-area-inset-bottom))}
+  .tz-view-actions .solid{flex:1;max-width:12rem;padding-inline:8px;white-space:normal;overflow-wrap:anywhere}
+  .tz-view:has(.tz-view-actions) .tz-film{padding-bottom:6px}
   .tz-zoom img{width:min(100cqw,100cqh * var(--ratio,1));height:auto;max-height:100cqh}
   .tz-film{padding-inline:0}
 }
-@media(max-width:359px){
-  .tz-view-name{display:none}
-}
+
 .tz-review summary{min-height:44px;line-height:44px;cursor:pointer}
 .tz-review fieldset{border:0;margin:0;padding:0 0 16px;display:grid;gap:10px;min-width:0}
 .tz-review label{display:grid;gap:4px}

@@ -1,6 +1,8 @@
 package steps
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"maps"
 	"slices"
@@ -81,4 +83,17 @@ func declaresConsent(tool string) bool {
 		}
 	}
 	return false
+}
+
+func submissionParams(ctx context.Context, s Planned) (json.RawMessage, error) {
+	params := s.Params
+	if step, ok := ctx.Value(likenessKey{}).(string); ok && step != "" && s.ID == step {
+		params = make(map[string]any, len(s.Params)+1)
+		maps.Copy(params, s.Params)
+		params["consent_affirmed"] = true
+	}
+	if len(params) == 0 {
+		return json.RawMessage("{}"), nil
+	}
+	return json.Marshal(params)
 }

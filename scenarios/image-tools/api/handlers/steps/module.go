@@ -138,13 +138,14 @@ func batch(e *steps.Engine, w http.ResponseWriter, r *http.Request) {
 
 func render(e *steps.Engine, w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		Revision string `json:"revision"`
-		Remake   bool   `json:"remake"`
+		Revision    string `json:"revision"`
+		Remake      bool   `json:"remake"`
+		ConsentStep string `json:"consent_step"`
 	}
 	if !decode(w, r, &input) {
 		return
 	}
-	p, err := e.Render(r.Context(), mux.Vars(r)["id"], input.Revision, input.Remake)
+	p, err := e.RenderWithConsent(r.Context(), mux.Vars(r)["id"], input.Revision, input.Remake, input.ConsentStep)
 	send(w, 202, p, err)
 }
 

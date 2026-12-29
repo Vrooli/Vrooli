@@ -1,9 +1,12 @@
 package steps
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"image"
+	"image/png"
 	"math"
 
 	"github.com/disintegration/imaging"
@@ -31,6 +34,13 @@ func previewSettings(op string, p *ops.Settings, original, fit image.Point, edge
 		}
 		p.X, p.Width = crop(p.X, p.Width, original.X, fit.X)
 		p.Y, p.Height = crop(p.Y, p.Height, original.Y, fit.Y)
+	case opid.Thumbnail:
+		// Thumbnail dimensions are the desired output, independent of the
+		// input scale. Bound the allocation before the fill crop.
+		if longest := max(p.Width, p.Height); longest > edge && min(p.Width, p.Height) > 0 {
+			p.Width = max(1, int(int64(p.Width)*int64(edge)/int64(longest)))
+			p.Height = max(1, int(int64(p.Height)*int64(edge)/int64(longest)))
+		}
 	case opid.Canvas, opid.Resize, opid.Composite:
 		ratio = min(ratio, float64(edge)/float64(max(1, p.Width, p.Height)))
 		length := func(v int) int {
@@ -92,13 +102,108 @@ func previewSettings(op string, p *ops.Settings, original, fit image.Point, edge
 	return json.Unmarshal(raw, p)
 }
 
-func fitPreview(data []byte, edge int) ([]byte, error) {
-	img, _, err := ops.Decode(data)
+// Verify the released PNG itself. Most results need only a header read.
+func fitPreview(ctx context.Context, data []byte, edge int) ([]byte, error) {
+	cfg, err := png.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
-	if max(img.Bounds().Dx(), img.Bounds().Dy()) <= edge {
+	if max(cfg.Width, cfg.Height) <= edge {
 		return data, nil
 	}
-	return encodePNG(imaging.Fit(img, edge, edge, imaging.Linear))
+	img, _, err := previewSource(ctx, data, edge)
+	if err != nil {
+		return nil, err
+	}
+	return encodePNG(img)
+}
+
+// Fit the original and its mask independently before applying the operation.
+// Byte-oriented tools still receive a correctly encoded input. Pixel tools
+// keep both the source and the edit decoded until after mask compositing.
+func (in Instant) previewPixels(ctx context.Context) (ops.RunResult, error) {
+	edge := in.previewEdge
+	src, original, err := in.previews.source(ctx, in.Input, edge)
+	if err != nil {
+		return ops.RunResult{}, err
+	}
+	fit := src.Bounds().Size()
+	if err := previewSettings(in.Operation, in.Params, original, fit, edge); err != nil {
+		return ops.RunResult{}, err
+	}
+	var mask image.Image
+	var maskSize image.Point
+	if len(in.Mask) > 0 {
+		mask, maskSize, err = previewSource(ctx, in.Mask, edge)
+		if err != nil {
+			return ops.RunResult{}, err
+		}
+	}
+	transform, ok := ops.ImageTransform(in.Operation)
+	if !ok {
+		if original != fit {
+			in.Input, err = encodePNG(src)
+			if err != nil {
+				return ops.RunResult{}, err
+			}
+		}
+		if mask != nil && maskSize != mask.Bounds().Size() {
+			in.Mask, err = encodePNG(mask)
+			if err != nil {
+				return ops.RunResult{}, err
+			}
+		}
+		return in.render(ctx)
+	}
+	ops.ResolveSpatialParams(in.Params, fit.X, fit.Y)
+	out, err := transform(src, in.Params)
+	if err != nil {
+		return ops.RunResult{}, err
+	}
+	if mask != nil {
+		out, err = blendMask(ctx, src, out, mask)
+		if err != nil {
+			return ops.RunResult{}, err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return ops.RunResult{}, err
+	}
+	buf := previewBuffer{ctx: ctx}
+	enc := png.Encoder{CompressionLevel: png.BestSpeed}
+	if err := enc.Encode(&buf, out); err != nil {
+		return ops.RunResult{}, err
+	}
+	b := out.Bounds()
+	return ops.RunResult{Bytes: buf.Bytes(), Format: ops.FormatPNG, Mime: "image/png", Width: b.Dx(), Height: b.Dy()}, nil
+}
+
+type previewBuffer struct {
+	ctx context.Context
+	bytes.Buffer
+}
+
+func (b *previewBuffer) Write(data []byte) (int, error) {
+	if err := b.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return b.Buffer.Write(data)
+}
+
+func previewSource(ctx context.Context, data []byte, edge int) (image.Image, image.Point, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, image.Point{}, err
+	}
+	img, _, err := ops.Decode(data)
+	if err != nil {
+		return nil, image.Point{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, image.Point{}, err
+	}
+	original := img.Bounds().Size()
+	if max(original.X, original.Y) > edge {
+		img = imaging.Fit(img, edge, edge, imaging.Linear)
+	}
+	return img, original, ctx.Err()
 }

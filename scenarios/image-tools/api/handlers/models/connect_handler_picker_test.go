@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"image-tools/internal/backends"
 	"image-tools/internal/capabilities"
 	internalmodels "image-tools/internal/models"
 
@@ -234,5 +235,22 @@ func TestPickerRAMShortageCannotBeHiddenByCPUFallback(t *testing.T) {
 	item := findCandidate(resp.Msg, "isnet-general-use")
 	if item.GetReadyState() != "insufficient" || item.GetFit().GetRunnable() || item.GetFit().GetFitClass() != "insufficient_ram" {
 		t.Fatalf("1 GiB cannot run IS-Net even on CPU: %v (%s)", item.GetFit(), item.GetReadyState())
+	}
+}
+
+func TestReadyBackendNeverRunsHostInstallerProbe(t *testing.T) {
+	inspector := &fakeEnsurer{}
+	h := ensureHandler(t, inspector, nil)
+	m := internalmodels.Model{Backend: "onnxruntime"}
+	live := backends.Availability{Available: true}
+	br := h.backendReadiness(context.Background(), m, live, map[string]*toolTier{})
+	if !br.Ready || br.HostTool != "uv" || inspector.tool != "" {
+		t.Fatalf("backend=%v inspected=%q", br, inspector.tool)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	br = h.backendReadiness(ctx, m, backends.Availability{}, map[string]*toolTier{})
+	if br.Ready || br.InstallTier != "manual" || inspector.tool != "" {
+		t.Fatalf("expired hints should not initiate work or claim readiness: %v", br)
 	}
 }

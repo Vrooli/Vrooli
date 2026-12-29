@@ -471,7 +471,7 @@ func TestFitUsesBestGPUAndSeparatesCapacityAdmission(t *testing.T) {
 	if fit := Fit(model, host); fit.GPUViable || fit.Runnable || fit.VRAMShortfallGB != 1 {
 		t.Fatalf("free-memory fit = %+v, want 1 GB shortfall across GPUs", fit)
 	}
-	fit := (SelectRequest{RightsEvaluator: allowRightsForTest, Host: host, CapacityManagedGPU: true}).fit(model)
+	fit := (SelectRequest{RightsEvaluator: allowRightsForTest, Host: host, CapacityManagedGPU: true}).Fit(model)
 	if !fit.GPUViable || !fit.Runnable || fit.VRAMShortfallGB != 0 {
 		t.Fatalf("capacity-managed fit = %+v, want viable from the largest GPU total", fit)
 	}

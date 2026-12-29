@@ -413,6 +413,17 @@ func TestFailedStepCanRetryAndDraftBecomesPicture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err = e.Edit(ctx, "", Input{InputRef: src, Kind: "picture"}); err != nil {
+		t.Fatal(err)
+	}
+	checkCreation := func(kind string) {
+		t.Helper()
+		items, err := e.List(ctx, "", "creations")
+		if err != nil || len(items) != 1 || items[0].ID != p.ID || items[0].Kind != kind {
+			t.Fatalf("creations before or after promotion: %+v, %v", items, err)
+		}
+	}
+	checkCreation("draft")
 	run := e.AI
 	e.AI = func(context.Context, Submission) (string, error) { return "", errors.New("not enough space") }
 	if _, err = e.Render(ctx, p.ID, p.Revision, false); err != nil {
@@ -430,6 +441,7 @@ func TestFailedStepCanRetryAndDraftBecomesPicture(t *testing.T) {
 	if done.Kind != "picture" || done.PhotoID != "new-photo" || keeps.Load() != 1 {
 		t.Fatalf("made: %+v", done)
 	}
+	checkCreation("picture")
 	list, err := e.List(ctx, "new-photo", "picture")
 	if err != nil || len(list) != 1 {
 		t.Fatal(list, err)
@@ -470,6 +482,7 @@ func (q observedQueue) Get(ctx context.Context, id string) (jobs.Job, error) {
 }
 
 func TestActiveJobFollowsThisRevisionAndOwner(t *testing.T) {
+	start := time.Unix(0, 0).UTC()
 	e, m, stop := fixture(t, t.TempDir())
 	defer stop()
 	ctx := t.Context()
@@ -486,17 +499,24 @@ func TestActiveJobFollowsThisRevisionAndOwner(t *testing.T) {
 		want string
 	}{
 		{"queued", jobs.Job{State: jobs.StateQueued}, `{"id":"job","state":"queued","progress":0}`},
+		{"preparing", jobs.Job{State: jobs.StateAdmitting, Message: "waiting for capacity"}, `{"id":"job","state":"admitting","progress":0}`},
 		{"capacity wait", jobs.Job{State: jobs.StateQueued, Meta: map[string]string{"capacity_wait": "true"}}, `{"id":"job","state":"queued","progress":0,"capacity_wait":true}`},
 		{"retry", jobs.Job{State: jobs.StateQueued, Meta: map[string]string{"capacity_retries": "2", "capacity_wait": "true"}}, `{"id":"job","state":"queued","progress":0,"capacity_wait":true,"retrying":true}`},
 		{"paused", jobs.Job{State: jobs.StateQueued, Meta: map[string]string{"start_after": "paused", "other": "private"}}, `{"id":"job","state":"queued","progress":0,"start_after":"paused"}`},
 		{"working", jobs.Job{State: jobs.StateRunning, Progress: 42}, `{"id":"job","state":"running","progress":42}`},
+		{"layer", jobs.Job{State: jobs.StateRunning, StartedAt: &start, Message: "Sampling step 1 of 4 · layer 2 of 25", Progress: 42}, `{"stage":"Sampling step 1 of 4 · layer 2 of 25","started_at":"1970-01-01T00:00:00Z","id":"job","state":"running","progress":42}`},
+		{"review capacity", jobs.Job{State: jobs.StateRunning, Message: "Waiting for capacity to check the picture. private host info", Progress: 92}, `{"stage":"Waiting for capacity to check the picture","id":"job","state":"running","progress":92}`},
+		{"release", jobs.Job{State: jobs.StateRunning, Message: "Releasing image model", Progress: 90}, `{"stage":"Releasing image model","id":"job","state":"running","progress":90}`},
+		{"private suffix", jobs.Job{State: jobs.StateRunning, Message: "Encoding prompt · layer 1 of 36 /private"}, `{"id":"job","state":"running","progress":0}`},
 		{"other owner", jobs.Job{State: jobs.StateRunning, Owner: "different"}, ""},
 		{"finished", jobs.Job{State: jobs.StateFailed}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			job := tc.job
 			job.ID = "job"
-			job.Message = "private broker diagnostics"
+			if job.Message == "" {
+				job.Message = "private broker diagnostics"
+			}
 			if job.Owner == "" {
 				job.Owner = access.Owner(ctx)
 			}
@@ -516,5 +536,26 @@ func TestActiveJobFollowsThisRevisionAndOwner(t *testing.T) {
 				t.Errorf("active job %s err %v", wire.Active, err)
 			}
 		})
+	}
+}
+
+func TestInlineReviewStageBelongsOnlyToActiveRun(t *testing.T) {
+	e, _, stop := fixture(t, t.TempDir())
+	defer stop()
+	ctx := t.Context()
+	p, err := e.Edit(ctx, "", Input{InputRef: upload(t, e, false), Steps: []Step{{ID: "one", Tool: "adjust"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const stage = "Waiting for capacity to check the picture"
+	e.reviews.Store(p.Revision, publicReviewStage(stage+". host diagnostics"))
+	for _, tc := range []struct{ status, want string }{{"running", stage}, {"completed", ""}} {
+		if _, err = e.DB.ExecContext(ctx, "UPDATE step_run SET cursor=0,status=?,job_id='' WHERE revision_id=?", tc.status, p.Revision); err != nil {
+			t.Fatal(err)
+		}
+		got, err := e.Get(ctx, p.ID, p.Revision)
+		if err != nil || got.ActiveJob != nil || got.ReviewStage != tc.want {
+			t.Fatalf("%s: stage=%q job=%v err=%v", tc.status, got.ReviewStage, got.ActiveJob, err)
+		}
 	}
 }

@@ -7,6 +7,11 @@ CREATE INDEX IF NOT EXISTS photo_by_capture ON photo_asset(
 );
 CREATE INDEX IF NOT EXISTS photo_by_import ON photo_asset(library_id,lifecycle_state,private,imported_at,id);
 CREATE INDEX IF NOT EXISTS photo_by_size ON photo_asset(library_id,lifecycle_state,private,size_bytes,id);
+-- Summary reads visible videos and favorites separately from the byte total.
+-- Both sets are sparse. Neither needs an extra entry per ordinary photograph.
+CREATE INDEX IF NOT EXISTS photo_visible_videos ON photo_asset(library_id,lifecycle_state,private,media_kind)
+  WHERE media_kind='video' AND lifecycle_state='active' AND private=0;
+CREATE INDEX IF NOT EXISTS photo_favorites ON photo_asset_review(library_id,favorite,asset_id) WHERE favorite=1;
 CREATE INDEX IF NOT EXISTS photo_by_digest ON photo_asset(sha256);
 
 CREATE VIRTUAL TABLE IF NOT EXISTS photo_search USING fts5(body, tokenize='unicode61 remove_diacritics 2');

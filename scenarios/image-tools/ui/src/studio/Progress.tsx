@@ -4,9 +4,20 @@ import { jobsClient } from "../api/jobs";
 import { Sheet } from "../app/controls";
 import { explainError } from "../app/problems";
 import { jobPath } from "../house/jobs";
-import { formatTimestamp } from "../i18n/format";
+import { useTranslation } from "../i18n";
+import { formatNumber, formatTimestamp } from "../i18n/format";
 import { held, toolName } from "./model";
 import type { Editor } from "./useEditor";
+
+function Elapsed({start}:{start:string}) {
+  const [now,setNow]=useState(Date.now);
+  useEffect(()=>{
+    const timer=window.setInterval(()=>setNow(Date.now()),1000);
+    return ()=>window.clearInterval(timer);
+  },[]);
+  const seconds=Math.max(0,Math.floor((now-Date.parse(start))/1000));
+  return <span role="timer" aria-live="off">{Math.floor(seconds/60)}:{String(seconds%60).padStart(2,"0")}</span>;
+}
 
 export function RenderProgress({editor:e}:{editor:Editor}) {
   const {picture,tr}=e;
@@ -15,6 +26,16 @@ export function RenderProgress({editor:e}:{editor:Editor}) {
   const at=held(job);
   const paused=at==="paused";
   const scheduled=!!at && !paused;
+  const running=job?.state==="running" && !at ? job : undefined;
+  const {t}=useTranslation();
+  const waiting=!at && job?.capacity_wait && (job.state==="queued" || job.state==="admitting");
+  const shortage=waiting && job.shortfall;
+  const started=running?.started_at || (waiting && job.waiting_since);
+  const unit=shortage && shortage.pool==="cpu" ? 1000 : 2**30;
+  const amount=(n:number)=>formatNumber(n/unit,{maximumFractionDigits:2});
+  const stage=shortage ? t(`studio.${shortage.pool}`,{
+    available:amount(shortage.available),requested:amount(shortage.requested),
+  }) : tr(running?.stage || picture?.review_stage || "");
   const [show,setShow]=useState(false);
   useEffect(()=>{
     // Fast slider previews should feel immediate, but a stranded quick edit
@@ -26,11 +47,11 @@ export function RenderProgress({editor:e}:{editor:Editor}) {
   if (!e.busy || (!show && !job && !e.steps.some(s=>s.slow && !s.off && s.state!=="good"))) return null;
   return <section className="ts-job" aria-label={tr("Jobs")}>
     <div role="status">
-      <button title={tr("Jobs")} aria-label={e.progressLabel} onClick={()=>void e.leave(job?.id?jobPath(job.id):"/activity")}>
+      <button title={tr("Jobs")} aria-label={stage ? e.progressLabel+" · "+stage : e.progressLabel} onClick={()=>void e.leave(job?.id?jobPath(job.id):"/activity")}>
         <Clock3 size={17}/>
-        <span>{e.progressLabel}
+        <span>{e.progressLabel}{started && <> · <Elapsed start={started}/></>}
           {scheduled && <small>{formatTimestamp(at)}</small>}
-          {!scheduled && (paused || active) && <small>{paused ? tr("Resume in Activity") : active && tr(toolName(active))}</small>}
+          {stage ? <small>{stage}</small> : !scheduled && (paused || active) && <small>{paused ? tr("Resume in Activity") : active && tr(toolName(active))}</small>}
         </span>
       </button>
       {!paused && !scheduled && job?.state!=="canceling" && <progress aria-label={tr("Progress")} max={100}

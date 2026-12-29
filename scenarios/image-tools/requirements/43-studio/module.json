@@ -33,6 +33,18 @@
         },
         {
           "type": "test",
+          "ref": "scripts/browser/studio_tools.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
+          "ref": "scripts/browser/studio_finish.py",
+          "phase": "integration",
+          "status": "implemented"
+        },
+        {
+          "type": "test",
           "ref": "scripts/browser/studio_clip.py",
           "phase": "integration",
           "status": "implemented"

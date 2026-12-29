@@ -44,6 +44,7 @@ type PlanRequest struct {
 	QualityPolicy  string
 	FallbackPolicy string
 	Priority       string
+	Canvas         models.Canvas
 	AllowReclaim   bool
 	RequireGPU     bool
 	ForceCPU       bool
@@ -209,6 +210,7 @@ func (e *Engine) candidates(ctx context.Context, req PlanRequest) (candidates, e
 		QualityPolicy:      req.QualityPolicy,
 		PreferRemote:       strings.TrimSpace(req.Role) != "",
 		CapacityManagedGPU: e.deps.Capacity != nil,
+		Canvas:             req.Canvas,
 		ForceCPU:           req.ForceCPU,
 		IsEnabled:          registry.EnabledWithOverlay(enabledOverlay),
 		RightsEvaluator:    e.deps.RightsEvaluator,

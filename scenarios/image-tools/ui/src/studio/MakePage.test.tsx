@@ -77,14 +77,14 @@ it("makes one picture only after an explicit request, with the chosen local mode
   expect(sheet().getByRole("button",{name:/Swift.*125\.8 MB/})).toHaveAttribute("aria-pressed","true");
   inSheet(/Alternate/);
   tap(addIngredient);
-  inSheet(/Chalk/);
+  fireEvent.click(await sheet().findByRole("button",{name:/Chalk/}));
   expect(await screen.findByText(/These do not work together/)).toBeVisible();
   expect(screen.getByRole("button",{name:/^Make 1/})).toBeDisabled();
   tap("Remove the style");
   tap(/Alternate.*3 min/);
   inSheet(/Swift/);
   tap(addIngredient);
-  inSheet(/Chalk/);
+  fireEvent.click(await sheet().findByRole("button",{name:/Chalk/}));
   fireEvent.change(slider("How much · Chalk"),{target:{value:.65}});
   tap("More pictures");
   expect(screen.getByRole("button",{name:/^Make 2/})).toBeVisible();
@@ -189,13 +189,33 @@ it("rejects an oversized collage selection from Photos before loading any origin
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+it("keeps promoted pictures beside drafts with current status and hides covered previews",async()=>{
+  const made={...original,status:"completed" as const,result_ref:"out/ready",steps:[{id:"one",tool:"text_to_image",params:{prompt:"Blue sky"}}]};
+  db.picture=made;
+  vi.spyOn(stepsApi,"list").mockImplementation(filters=>Promise.resolve(filters?.kind==="creations"?[
+    made,{...made,id:"private",photo_id:"private",cover:true,title:"Private"},
+    {...made,id:"problem",kind:"draft",status:"stale",photo_id:undefined,title:"Old",steps:[{id:"edit",tool:"resize"}]},
+    {...original,id:"upload",kind:"draft",photo_id:undefined,input_ref:"out/device",title:"Upload"},
+  ]:[]));
+  show("/make");
+  const result=await screen.findByRole("button",{name:/Blue sky.*In the library/});
+  expect(result.querySelector("img")?.src).toContain("/hill/thumbnail");
+  expect(screen.getByRole("button",{name:/Covered photo/}).querySelector("img")).toBeNull();
+  expect(screen.getByRole("button",{name:/Old.*Needs attention/})).toBeVisible();
+  expect(screen.getByRole("button",{name:/Upload.*Draft saved/})).toBeVisible();
+  await user.click(result);
+  await waitFor(()=>expect(stepsApi.load).toHaveBeenCalledWith("p"));
+  expect(photos.getPhoto).toHaveBeenCalledWith("lib","hill");
+  expect(stepsApi.create).not.toHaveBeenCalled();
+});
+
 it("recovers an unfinished picture after the first library request failed",async()=>{
   db.picture={...original,kind:"draft",photo_id:undefined,title:"First snow",steps:[{id:"make",tool:"text_to_image",params:{prompt:"Snow"}}]};
-  vi.spyOn(stepsApi,"list").mockRejectedValueOnce(new Error("No library")).mockImplementation(filters=>Promise.resolve(filters?.kind==="draft"?[db.picture]:[]));
+  vi.spyOn(stepsApi,"list").mockRejectedValueOnce(new Error("No library")).mockImplementation(filters=>Promise.resolve(filters?.kind==="creations"?[db.picture]:[]));
   show("/make");
   expect(await screen.findByRole("alert")).toHaveTextContent("No library");
   tap("Try again");
-  await open(/First snow/);
+  await open(/Snow.*Draft saved/);
   await waitFor(()=>expect(stepsApi.load).toHaveBeenCalledWith("p"));
   expect(await screen.findByRole("textbox",{name:"What should it be?"})).toHaveValue("Snow");
   expect(stepsApi.create).not.toHaveBeenCalled();
@@ -206,6 +226,7 @@ it.each([
   [/A pose/,"pose_generate"],
 ] as const)("uses the selected photo to start %s",async(name,tool)=>{
   show("/make");
+  if(tool==="edit_instruct") fireEvent.change(screen.getByRole("textbox",{name:"What should it be?"}),{target:{value:"Make the sky blue"}});
   tap(name);
   inSheet("Close");
   tap(name);
@@ -272,5 +293,42 @@ it("asks for a missing input before making the second step, then keeps the first
   tap(/^Review before making · /);
   await waitFor(()=>expect(db.picture.steps[0]?.off).toBe(true));
   expect(screen.getByRole("button",{name:/^2 · /})).toHaveAttribute("aria-pressed","true");
+  expect(stepsApi.render).not.toHaveBeenCalled();
+});
+
+it("opens a chosen photo with no unsolicited pending model step",async()=>{
+  show("/make");
+  tap(/One of your photos/);
+  await open("Second");
+  await screen.findByRole("button",{name:"Light"});
+  expect(stepsApi.create).not.toHaveBeenCalled();
+  expect(stepsApi.update).not.toHaveBeenCalled();
+});
+
+it("asks for the subject of an edit command instead of creating a picture of its name",async()=>{
+  const upload=vi.spyOn(stepsApi,"upload");
+  show("/make");
+  const input=screen.getByRole("textbox",{name:"What should it be?"});
+  fireEvent.change(input,{target:{value:"unblur"}});
+  fireEvent.keyDown(input,{key:"Enter"});
+  expect(await screen.findByRole("dialog")).toHaveTextContent("Sharpen a blurry photo");
+  expect(stepsApi.create).not.toHaveBeenCalled();
+  fireEvent.paste(input,{clipboardData:{files:[new File(["pixels"],"paste.png",{type:"image/png"})]}});
+  expect(upload).not.toHaveBeenCalled();
+  await sheet().findByRole("button",{name:"the hill"});
+  inSheet("the hill");
+  await waitFor(()=>expect(db.picture.steps.at(-1)?.tool).toBe("deblur"));
+  expect(stepsApi.render).not.toHaveBeenCalled();
+});
+
+it("accepts a pasted image with the same intent and upload path as a file",async()=>{
+  const file=new File(["pixels"],"image.png",{type:"image/png"});
+  const upload=vi.spyOn(stepsApi,"upload").mockResolvedValue({ref:"out/paste",width:1200,height:800,mime:"image/png"});
+  show("/make");
+  const input=screen.getByRole("textbox",{name:"What should it be?"});
+  fireEvent.change(input,{target:{value:"unblur"}});
+  fireEvent.paste(input,{clipboardData:{files:[file]}});
+  expect(upload).toHaveBeenCalledWith(file,expect.any(AbortSignal));
+  await waitFor(()=>expect(db.picture.steps.at(-1)?.tool).toBe("deblur"));
   expect(stepsApi.render).not.toHaveBeenCalled();
 });

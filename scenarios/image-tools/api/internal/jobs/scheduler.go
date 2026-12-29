@@ -15,6 +15,18 @@ import (
 // It must never be returned for a transport error or failed claim rollback.
 var ErrCapacityBusy = errors.New("jobs: capacity is busy")
 
+// CapacityWait is a measured shortfall suitable for display. Outer layers
+// can wrap the error with operation context without exposing internal names
+// in the job stream. Only the scheduler can promise a retry.
+type CapacityWait struct {
+	Reason        string
+	ReclaimFailed bool
+	Shortfall     *Shortfall
+}
+
+func (w CapacityWait) Error() string { return w.Reason }
+func (w CapacityWait) Unwrap() error { return ErrCapacityBusy }
+
 // ErrPreparedAdmissionBusy means staging completed but inference could not
 // obtain its lease. It permits admission backoff from an already-running job.
 var ErrPreparedAdmissionBusy = errors.New("jobs: prepared inference is waiting for capacity")
@@ -210,6 +222,7 @@ func (m *Manager) rerouteEntry(entry *jobEntry, now time.Time) {
 func (move Reroute) apply(j Job) Job {
 	j.Payload, j.Lane, j.EstimatedSeconds, j.Message = move.Payload, normalizeLane(move.Lane), move.EstimatedSeconds, move.Message
 	j.Meta = mergeMeta(j.Meta, move.Meta)
+	j.clearCapacityWait()
 	return j
 }
 
@@ -370,13 +383,20 @@ func (m *Manager) moveLocked(entry *jobEntry, move Reroute) bool {
 	if entry.job.State != StateAdmitting {
 		return false
 	}
-	return m.waitForCapacityLocked(entry, "re-route could not be recorded; waiting locally")
+	return m.waitForCapacityLocked(entry, entry.job, "re-route could not be recorded; waiting locally", nil)
 }
 
 func (m *Manager) retryLocked(entry *jobEntry, err error) bool {
 	j := entry.job
 	if j.State == StateAdmitting && errors.Is(err, ErrCapacityBusy) || j.State == StateRunning && errors.Is(err, ErrPreparedAdmissionBusy) {
-		return m.waitForCapacityLocked(entry, err.Error())
+		var wait CapacityWait
+		if errors.As(err, &wait) {
+			if wait.ReclaimFailed {
+				j.Meta = mergeMeta(j.Meta, map[string]string{MetaReclaimFailed: "true"})
+			}
+			return m.waitForCapacityLocked(entry, j, wait.Error()+" Retrying automatically.", wait.Shortfall)
+		}
+		return m.waitForCapacityLocked(entry, j, err.Error(), nil)
 	}
 	// A run that lost promised capacity gets one retry, distinct from
 	// waiting for admission before computation starts.
@@ -387,16 +407,19 @@ func (m *Manager) retryLocked(entry *jobEntry, err error) bool {
 	reason := firstLine(err.Error())
 	j.Message = "retrying after the run lost capacity: " + reason
 	j.Meta = mergeMeta(j.Meta, map[string]string{MetaCapacityRetries: strconv.Itoa(count + 1), MetaCapacityRetryReason: reason})
-	if errors.Is(err, ErrRetryOnCPU) {
+	switch {
+	case errors.Is(err, ErrRetryOnCPU):
 		j.Meta[MetaCapacityRetryDevice] = "cpu"
+	case errors.Is(err, ErrRetryOnStreamedGPU):
+		j.Meta[MetaCapacityRetryDevice] = "gpu"
+		j.Message = "retrying with streamed GPU execution: " + reason
 	}
 	return m.queueLocked(entry, j, runCapacityBackoff, entry.capacityRefusals)
 }
 
-func (m *Manager) waitForCapacityLocked(entry *jobEntry, message string) bool {
-	j := entry.job
+func (m *Manager) waitForCapacityLocked(entry *jobEntry, j Job, message string, shortfall *Shortfall) bool {
 	j.Message = message
-	j.Meta = mergeMeta(j.Meta, map[string]string{"capacity_wait": "true"})
+	j.recordWait(shortfall, m.clock.Now())
 	return m.queueLocked(entry, j, capacityBackoff(entry.capacityRefusals), entry.capacityRefusals+1)
 }
 

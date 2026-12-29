@@ -200,6 +200,10 @@ type generationWait struct {
 
 func (generationWait) WaitJob(_ context.Context, r *connect.Request[jobs.WaitJobRequest]) (*connect.Response[jobs.WaitJobResponse], error) {
 	j := &jobs.Job{Id: r.Msg.Id, State: jobs.JobState_JOB_STATE_SUCCEEDED, ResultRef: "image/" + r.Msg.Id}
+	if r.Msg.Id == "kite" {
+		j.Request = &jobs.JobRequest{ModelId: "routed-model", Tier: "local-gpu"}
+		j.ResultMeta = map[string]string{"execution_tier": "local-gpu", "gpu_claim_bytes": "3758096384", "gpu_residency": "streamed", "inference_placement": "sequential_cpu_offload"}
+	}
 	if r.Msg.Id == "fail" {
 		j.State = jobs.JobState_JOB_STATE_FAILED
 		j.Error = "fixture refused"
@@ -244,6 +248,14 @@ func TestGeneratedOutputWaitAndFormat(t *testing.T) {
 		if strings.HasSuffix(tc.want, ".png") {
 			if err != nil || !strings.Contains(out, tc.want) {
 				t.Errorf("written path: %s %v", out, err)
+			}
+			if tc.json {
+				var receipt map[string]any
+				if json.Unmarshal([]byte(out), &receipt) != nil || receipt["gpu_claim_bytes"] != "3758096384" || receipt["gpu_residency"] != "streamed" || receipt["execution_tier"] != "local-gpu" || receipt["model"] != "routed-model" {
+					t.Errorf("missing terminal binding in JSON: %s", out)
+				}
+			} else if !strings.Contains(out, "routed-model/local-gpu") || !strings.Contains(out, "GPU grant 3.50 GiB (streamed)") || !strings.Contains(out, "sequential_cpu_offload") {
+				t.Errorf("missing terminal binding: %s", out)
 			}
 			data, err := os.ReadFile(filepath.Join(dir, tc.want))
 			if err != nil || !bytes.Equal(data, pixels) {

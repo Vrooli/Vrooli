@@ -116,10 +116,14 @@ func TestGeneration_InpaintRequiresMask(t *testing.T) {
 
 // TestGeneration_Variations produces N distinct outputs in one job.
 func TestGeneration_Variations(t *testing.T) {
-	fp := &fakeProvider{}
+	fp := &fakeProvider{metas: []map[string]string{
+		{"inference_cuda_peak_reserved_bytes": "2048", "process_peak_rss_bytes": "9000"},
+		{"inference_cuda_peak_reserved_bytes": "4096", "inference_cuda_peak_allocated_bytes": "3072"},
+		{"inference_cuda_peak_reserved_bytes": "600", "process_peak_rss_bytes": "10000"},
+	}}
 	eng, _, modelID := newTestEngine(t, "text_to_image", fp)
 
-	_, err := runJob(t, eng, "text_to_image", Payload{
+	result, err := runJobResult(t, eng, "text_to_image", Payload{
 		Operation:  "text_to_image",
 		ModelID:    modelID,
 		Variations: 3,
@@ -130,6 +134,9 @@ func TestGeneration_Variations(t *testing.T) {
 	}
 	if fp.execN != 3 {
 		t.Errorf("Execute calls = %d, want 3 (one per variation)", fp.execN)
+	}
+	if result.Meta["inference_cuda_peak_reserved_bytes"] != "4096" || result.Meta["inference_cuda_peak_allocated_bytes"] != "3072" || result.Meta["process_peak_rss_bytes"] != "10000" {
+		t.Errorf("job should report each peak across all variations: %v", result.Meta)
 	}
 	// The third variation's seed is base+2.
 	if got := fp.lastReq.Params["seed"]; got != "102" {

@@ -174,11 +174,13 @@ export function Collections() {
 export function AddTo({
   ids,
   close,
+  added,
   albumId,
   personId,
 }: {
   ids: string[];
   close: () => void;
+  added: () => void;
   albumId?: string;
   personId?: string;
 }) {
@@ -190,11 +192,10 @@ export function AddTo({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const change = useChange();
-  const nav = useGo();
   const w = useWords();
   const assign = async (op: () => Promise<unknown>) => {
     setBusy(true);
-    if (await change(op, w("Updated"))) close();
+    if (await change(op, w("Updated"))) added();
     else {
       setFailed(true);
       setBusy(false);
@@ -210,12 +211,6 @@ export function AddTo({
           <Lock size={18} />
           {w("Private")}
         </button>
-        {ids.length > 1 && ids.length <= 32 && (
-          <button className="line" onClick={() => nav("/make", { state: { collageIds: ids } })}>
-            <GalleryHorizontalEnd size={18} />
-            {w("Collage")}
-          </button>
-        )}
         {albumId && (
           <button className="line" onClick={() => void assign(() => library.removeAlbumAssets(id, albumId, ids))}>
             {w("Remove from this album")}
@@ -398,7 +393,8 @@ function Tidy() {
   const groups = useInfiniteQuery({
     queryKey: ["library", id, "tidy"],
     initialPageParam: "",
-    queryFn: ({ pageParam }) => readLibrary<TidyPage>(id, "/tidy?limit=25&cursor=" + encodeURIComponent(pageParam)),
+    queryFn: ({ pageParam }) =>
+      readLibrary<TidyPage>(id, "/tidy?limit=25&cursor=" + encodeURIComponent(pageParam)),
     getNextPageParam: (page) => page.next_cursor || undefined,
     enabled: !!id,
     retry: false,

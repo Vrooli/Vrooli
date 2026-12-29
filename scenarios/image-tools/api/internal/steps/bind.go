@@ -32,12 +32,9 @@ func (e *Engine) bind(ctx context.Context, p *Picture, i int, opID, src, other s
 	if _, err := e.Jobs.GetByClientOperation(ctx, opID); err == nil || !errors.Is(err, jobs.ErrNotFound) {
 		return err
 	}
-	raw, err := json.Marshal(s.Params)
+	raw, err := submissionParams(ctx, s)
 	if err != nil {
 		return err
-	}
-	if len(s.Params) == 0 {
-		raw = []byte("{}")
 	}
 	probe, cancel := context.WithTimeout(ctx, 90*time.Second)
 	model, err := e.SelectAI(probe, Submission{Operation: s.Tool, Params: raw, Seed: *s.Seed, InputRef: src, ReferenceRef: other, MaskRef: s.MaskRef})

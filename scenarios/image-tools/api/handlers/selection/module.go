@@ -1,6 +1,7 @@
 package selection
 
 import (
+	"context"
 	"log"
 	"net/http"
 
@@ -21,16 +22,17 @@ import (
 // multipart segment edge (POST /api/v1/selection/segment). Segmentation runs
 // synchronously (built-in region-grow) and is recorded as a terminal durable
 // job; the produced mask is stored via the blob store.
-func Module(blobs BlobStore, jobs *internaljobs.Manager, logger *log.Logger) module.Module {
+func Module(blobs BlobStore, jobs *internaljobs.Manager, readImage func(context.Context, string) ([]byte, error), logger *log.Logger) module.Module {
 	if logger == nil {
 		logger = log.Default()
 	}
 	rest := &Deps{
-		Service: internalselection.NewService(),
-		Store:   blobs,
-		Jobs:    jobs,
-		Guard:   storage.DefaultGuard(),
-		Logger:  logger,
+		Service:   internalselection.NewService(),
+		ReadImage: readImage,
+		Store:     blobs,
+		Jobs:      jobs,
+		Guard:     storage.DefaultGuard(),
+		Logger:    logger,
 	}
 	connectPath, connectHandler := selectionconnect.NewSelectionServiceHandler(NewConnectHandler())
 	return module.Module{

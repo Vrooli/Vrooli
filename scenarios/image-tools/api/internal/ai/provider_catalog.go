@@ -43,8 +43,8 @@ type providerSpec struct {
 	cpuRetryAfterOOM bool
 	// warmSidecar keeps a bounded persistent JSONL worker for this backend.
 	warmSidecar bool
-	// progressScan selects a stdout progress parser ("sd" for stable-diffusion.cpp).
-	progressScan string
+	// A nil parser selects ordinary one-shot execution.
+	progressScan func(string) (float64, string, bool)
 }
 
 // ops returns the operations this provider serves, in technique-declaration
@@ -152,10 +152,10 @@ var hostToolOnlyBindings = []HostToolBinding{
 func providerSpecs() []providerSpec {
 	specs := []providerSpec{
 		{
-			name: "stable-diffusion.cpp", program: "sd", programAliases: []string{"sd-gpu"}, gpuCapable: true, hostTool: "sd", gpuProbe: "sd", progressScan: "sd",
+			name: "stable-diffusion.cpp", program: "sd", programAliases: []string{"sd-gpu"}, gpuCapable: true, hostTool: "sd", gpuProbe: "sd", progressScan: scanStableDiffusionProgress,
 		},
 		{
-			name: "diffusers", program: pythonProgram, gpuCapable: true, hostTool: "uv", gpuProbe: "torch", imports: []string{"diffusers", "torch", "PIL"},
+			name: "diffusers", program: pythonProgram, progressScan: scanDiffusersProgress, gpuCapable: true, hostTool: "uv", gpuProbe: "torch", imports: []string{"diffusers", "torch", "PIL"},
 		},
 		{
 			name: "iopaint", program: "iopaint", gpuCapable: true, hostTool: "iopaint",
@@ -247,10 +247,8 @@ func RegisterProviders(reg *backends.Registry, lookPath lookPathFunc, run comman
 		if s.warmSidecar && run == nil {
 			p.warm = newWarmSidecarRunner()
 		}
-		if s.progressScan == "sd" {
-			// Parse the sampler bar so a long run shows live progress instead of a
-			// frozen percent.
-			p.progressScan = scanStableDiffusionProgress
+		if run == nil {
+			p.progressScan = s.progressScan
 		}
 		if err := reg.Register(p); err != nil {
 			return fmt.Errorf("ai: register provider %q: %w", s.name, err)

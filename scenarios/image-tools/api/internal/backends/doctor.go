@@ -241,13 +241,21 @@ func unavailableProviderDetails(ctx context.Context, providers []Provider) strin
 // OperationReadiness checks only the providers that could serve this request.
 // A picker needs software readiness. Hardware qualification and full-catalog
 // probes belong to the explicit doctor report.
-func (r *Registry) OperationReadiness(ctx context.Context, operation string) map[string]Availability {
+func (r *Registry) OperationReadiness(ctx context.Context, operation string, useSmoke bool) map[string]Availability {
 	statuses := map[string]Availability{}
 	if r == nil {
 		return statuses
 	}
 	for _, provider := range r.byOp[operation] {
 		if statuses[provider.Name()].Available {
+			continue
+		}
+		// These providers have model-specific, runtime-bound load evidence.
+		// Importing every competing Python stack on a menu read can take
+		// longer than the whole request deadline. Execution and Doctor still
+		// perform their own live checks.
+		if useSmoke && models.NeedsLoadSmokeContract(models.Model{Backend: provider.Name()}) {
+			statuses[provider.Name()] = Availability{Detail: "Model load check required"}
 			continue
 		}
 		statuses[provider.Name()] = providerAvailability(ctx, provider)

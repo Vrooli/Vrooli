@@ -65,7 +65,9 @@ type FaceSwapParams struct {
 	Seed         *int     `json:"seed,omitempty"`
 	SkinTarget   *string  `json:"skin_target,omitempty"`
 	SourceFace   *int     `json:"source_face,omitempty"`
+	SourcePoint  *string  `json:"source_point,omitempty"`
 	TargetFace   *int     `json:"target_face,omitempty"`
+	TargetPoint  *string  `json:"target_point,omitempty"`
 }
 
 // DecodeFaceSwapParams reads the persisted controls for face_swap.
@@ -82,7 +84,9 @@ func DecodeFaceSwapParams(m map[string]string) (FaceSwapParams, error) {
 	read(&d, "seed", &out.Seed, optional(strconv.Atoi))
 	read(&d, "skin_target", &out.SkinTarget, optional(parseText))
 	read(&d, "source_face", &out.SourceFace, optional(strconv.Atoi))
+	read(&d, "source_point", &out.SourcePoint, optional(parseText))
 	read(&d, "target_face", &out.TargetFace, optional(strconv.Atoi))
+	read(&d, "target_point", &out.TargetPoint, optional(parseText))
 	return out, d.err
 }
 

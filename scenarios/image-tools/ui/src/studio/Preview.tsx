@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { stepsApi, type Step } from "../api/steps";
 import { toolById } from "../api/tools.generated";
 import { useWorkspace } from "../app/workspace";
@@ -49,13 +49,27 @@ function Tone({source, step, size}: {source:string; step:Step; size:number}) {
 function Rendered({source, step, size}: {source: string; step: Step; size: number}) {
   const {libraryId} = useWorkspace();
   const preview = useQuery({
-    queryKey: ["studio-preview", source, {...editable(step), id: undefined}, size],
-    queryFn: () => stepsApi.preview(source, step, size),
+    queryKey: ["studio-preview", libraryId, source, {...editable(step), id: undefined}, size],
+    // A continuous gesture should cost one server preview once it settles.
+    // Keep the last pixels on screen for this same source and tool only.
+    placeholderData: keepPreviousData,
+    queryFn: async ({signal}) => {
+      if (size>256) {
+        await new Promise<void>((resolve,reject)=>{
+          const timer=window.setTimeout(resolve,90);
+          signal.addEventListener("abort",()=>{
+            window.clearTimeout(timer);
+            reject(new DOMException("Preview superseded","AbortError"));
+          },{once:true});
+        });
+      }
+      return stepsApi.preview(source,step,size,signal);
+    },
     staleTime: 60000, gcTime: 30000, retry: false,
   });
   const [url, setUrl] = useState("");
   useEffect(() => {
-    if (!preview.data) return;
+    if (!preview.data) {setUrl("");return;}
     const next = URL.createObjectURL(preview.data);
     setUrl(next);
     return () => URL.revokeObjectURL(next);
@@ -91,7 +105,9 @@ export function Preview({source, step, size = 256, alt=""}: Props) {
   const original = <img draggable={false} src={url} alt={alt}/>;
   if (!step || step.off) return original;
   const tool = toolById[step.tool];
-  if (tool?.engine !== "compute") return original;
+  // A made image needs its own release check. Avoid sending an extra
+  // render through the reviewers for each intermediate text or logo.
+  if (tool?.engine !== "compute" || tool.act!=="adjust") return original;
   if (tool === toolById.crop && size===1024 && !step.params?.gravity) return <CropPreview key={url} url={url} step={step}/>;
   if (tool === light) {
     const image = <Tone key={url+String(size)} source={url} size={Math.min(640,size)} step={step}/>;
@@ -104,5 +120,5 @@ export function Preview({source, step, size = 256, alt=""}: Props) {
       return <img draggable={false} src={url} alt={alt} style={{filter: name+"(1)"}}/>;
     }
   }
-  return <Rendered source={source} step={step} size={size}/>;
+  return <Rendered key={JSON.stringify([libraryId,source,step.tool,size])} source={source} step={step} size={size}/>;
 }

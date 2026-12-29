@@ -96,8 +96,8 @@ func originalKey(sha string) string { return "library/" + sha[:2] + "/" + sha }
 
 // Every import route resolves identity from inspected bytes. In-place roots
 // are the one exception to copying an original. Their keys are read only.
-func (h *HTTPHandler) storeMedia(ctx context.Context, owner string, input AssetInput, media storage.Inspected, timezone, policy, date, linked string) (Asset, bool, error) {
-	if err := input.describe(media, timezone, policy, date, linked); err != nil {
+func (h *HTTPHandler) storeMedia(ctx context.Context, owner string, input AssetInput, media storage.Inspected, timezone, policy, date, linkedSource string) (Asset, bool, error) {
+	if err := input.describe(media, timezone, policy, date, linkedSource); err != nil {
 		return Asset{}, false, err
 	}
 	if h.lookup != nil {
@@ -112,13 +112,13 @@ func (h *HTTPHandler) storeMedia(ctx context.Context, owner string, input AssetI
 	input.Facts = safety.ImportFacts(media.Bytes, input.Facts)
 	h.files.Lock()
 	defer h.files.Unlock()
-	if linked != "" {
+	if linkedSource != "" {
 		return h.repository.ImportAsset(ctx, owner, input)
 	}
 	return h.keepOriginal(ctx, owner, input, media.Bytes)
 }
 
-func (input *AssetInput) describe(media storage.Inspected, timezone, policy, date, linked string) error {
+func (input *AssetInput) describe(media storage.Inspected, timezone, policy, date, linkedSource string) error {
 	if media.Format == "" || media.Width <= 0 || media.Height <= 0 {
 		return ErrInvalid
 	}
@@ -130,8 +130,8 @@ func (input *AssetInput) describe(media storage.Inspected, timezone, policy, dat
 		return ErrInvalid
 	}
 	input.BlobRef = originalKey(input.SHA256)
-	if linked != "" {
-		input.BlobRef = linked
+	if linkedSource != "" {
+		input.BlobRef = "linked/" + linkedSource + "/" + input.SHA256
 	}
 	meta := extractedPhotoMetadata{BasicJSON: "{}", Orientation: 1}
 	if strings.HasPrefix(input.MediaType, "image/") {

@@ -20,9 +20,10 @@ A backend present but weights missing → `models install` hint. Weights present
 but backend program missing → "no available provider" / enable BYOK. Both must
 line up. The tier label (`local-gpu` / `local-cpu` / `byok-cloud`) reflects where
 the op *actually* ran — a CPU-only backend reports `local-cpu` even on a GPU host. A finished local job also carries `execution_tier` and `execution_device` (`gpu` or `cpu`) in its meta: the submit-time tier is the plan, and admission can still move a job to the CPU when the GPU lease is denied.
-GPU fit is based on live **free** VRAM from `vrooli host inventory --json`, not
-adapter total VRAM, so a busy shared GPU falls back to CPU instead of being
-optimistically scheduled into an OOM.
+For scheduled work, hardware selection checks the device’s total memory
+against the model and requested size. Admission checks the current GPU
+budget immediately before use. A busy device may lead to streaming, a wait
+or an allowed CPU fallback. A GPU-required job never silently switches to CPU.
 
 Run the backend doctor before an attended AI run:
 
@@ -107,7 +108,7 @@ regenerate. A test (`TestBackendsDocHostToolMatrixUpToDate`) fails the build if
 it drifts. Host tools are declared as data in `internal/tools/<name>/tool.json`
 and surfaced (never auto-fetched) via `image-tools` `service.json` `hostTools`.
 
-<!-- BEGIN GENERATED HOST TOOL MATRIX source=api/internal/ai source_sha256=c10fb099d765a47af4cdb5f30a20fcfe4c2085a49328565017387798c94d3e2d block_sha256=fef2621b954207a7f19de4b76b195e1359f7f5f31c19fd61207d431149a08e9a -->
+<!-- BEGIN GENERATED HOST TOOL MATRIX source=api/internal/ai source_sha256=9d68ead195edfbb17ef302490bd9242cf631790a58f7a179372bbe9e59de6531 block_sha256=fef2621b954207a7f19de4b76b195e1359f7f5f31c19fd61207d431149a08e9a -->
 | Backend (provider) | Host tool | Operations | Install / remediation |
 |---|---|---|---|
 | `diffusers` | `uv` | `text_to_image`, `image_to_image`, `inpaint`, `outpaint`, `background_replace`, `edit_instruct`, `face_swap`, `garment_replace` | `vrooli host install uv` |
@@ -249,23 +250,21 @@ to the private safety check. QR reading is retired. Neither is a public tool.
 > ref, and error detail. AI submit payloads carry the selected backend/tier so
 > traces and aggregate measures no longer need to infer those facts from logs.
 
-> Status (2026-06-20): Phase 6 GPU-selection hardening has started. Model
-> hardware fit now compares `min_vram_gb` to the best known **free** VRAM from
-> the shared host-inventory probe (`vram_bytes - vram_used_bytes`), not total
-> adapter VRAM. If another process is occupying the GPU, image-tools chooses a
-> CPU-capable tier and emits a free-VRAM shortfall warning instead of claiming
-> `local-gpu`. The ONNX sidecar decision is also now explicit: `backends doctor`
-> reports the actual ONNX Runtime execution providers from host Python. On this
-> host the probe reports `AzureExecutionProvider,CPUExecutionProvider`, not
-> `CUDAExecutionProvider`, so ONNX jobs are honestly labeled `local-cpu`. GPU E2E
-> should use the GPU-capable `diffusers`, `stable-diffusion.cpp`, `iopaint`, or
-> ncnn-vulkan rows after SDA-managed runtime provisioning is present; a future
-> ONNX GPU row should only be promoted once `CUDAExecutionProvider` is available
-> and tested. `make gpu-e2e` is the attended Phase 6 proof gate for the
-> `stable-diffusion.cpp` text-to-image path: it verifies free-VRAM fit and
-> backend readiness, installs the selected model if needed, then runs a small
-> `ai generate --wait` job. On unprovisioned hosts it exits as a documented skip
-> with the missing backend detail rather than claiming a green GPU run.
+### Verify local GPU generation
+
+The model picker checks hardware and provider support. The broker decides
+whether this job can run now. It accounts for driver reservations, other
+processes and grants beyond measured use. The final job records the selected
+placement and the budget available before its claim. A faster placement can
+fail while the streamed placement still fits.
+
+Run `make gpu-e2e` with the intended default model already installed. It checks
+the public generation preview, requires a local GPU and forbids reclaim,
+downloads and cloud fallback. It then decodes the delivered PNG and checks the
+job against the admission and release receipts. Missing prerequisites fail
+this check. `make gpu-backend-check` separately tests the stable-diffusion.cpp
+build. See [GPU verification](../internal/TESTING.md#attended-gpu-end-to-end-conditioning--import)
+for the evidence paths and optional adapter checks.
 
 > Status (2026-06-20): A no-download headless AI E2E gate now complements the
 > attended GPU gate. `make headless-ai-e2e` generates a local PNG fixture and

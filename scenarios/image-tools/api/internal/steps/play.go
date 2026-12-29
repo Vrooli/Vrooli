@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -13,12 +12,25 @@ import (
 	"image-tools/internal/access"
 	"image-tools/internal/capability"
 	"image-tools/internal/jobs"
+	"image-tools/internal/safety"
 )
 
 // Render accepts work durably before returning. The cursor and selected result
 // move in a single transaction. Replaying after a crash reuses completed
 // recipes and rejoins an admitted child by its operation ID.
 func (e *Engine) Render(ctx context.Context, id, revision string, remake bool) (Picture, error) {
+	return e.RenderWithConsent(ctx, id, revision, remake, "")
+}
+
+// Consent is specific to one accepted render and one immutable step. It
+// never enters the recipe. Recovery can join an admitted job, but a crash
+// before admission requires a fresh decision from the user.
+type likenessKey struct{}
+
+func (e *Engine) RenderWithConsent(ctx context.Context, id, revision string, remake bool, consentStep string) (Picture, error) {
+	if consentStep != "" && revision == "" {
+		return Picture{}, ErrApproval
+	}
 	p, err := e.Get(ctx, id, revision)
 	if err != nil {
 		return Picture{}, err
@@ -36,6 +48,21 @@ func (e *Engine) Render(ctx context.Context, id, revision string, remake bool) (
 		if _, granted := withoutApprovals(s.Step, p.Status == "draft"); granted {
 			return Picture{}, ErrApproval
 		}
+	}
+	if consentStep != "" {
+		approved := false
+		for _, s := range p.Steps {
+			if s.ID != consentStep || s.Off || s.UseRef != "" {
+				continue
+			}
+			m, ok := capability.Get(s.Tool)
+			approved = ok && m.Engine == capability.EngineAI && m.Likeness == "yes"
+			break
+		}
+		if !approved {
+			return Picture{}, ErrApproval
+		}
+		ctx = context.WithValue(ctx, likenessKey{}, consentStep)
 	}
 	actor := access.Caller(ctx)
 	res, err := e.DB.ExecContext(ctx, `UPDATE step_run SET status='running',cursor=CASE status WHEN 'failed' THEN cursor ELSE 0 END,remake=?,job_id='',error_text='',attempt=attempt+1,actor=?,app=?
@@ -168,7 +195,14 @@ func (e *Engine) perform(ctx context.Context, rev string, index int, opID string
 			in, err = e.instant(ctx, s.Step, input, other)
 			if err == nil {
 				in.Recipe, in.OperationID = s.Recipe, opID
-				_, job, err = in.Run(ctx, e.Blobs, e.Jobs)
+				// A Studio edit has a durable cursor even when the pixel
+				// operation is instant. Wait for a busy reviewer with the
+				// result still held, without launching another edit.
+				check := safety.WithReviewJob(ctx, "interactive", func(message string) {
+					e.reviews.Store(rev, publicReviewStage(message))
+				})
+				defer e.reviews.Delete(rev)
+				_, job, err = in.Run(check, e.Blobs, e.Jobs)
 			}
 		}
 		if err != nil {
@@ -228,10 +262,7 @@ func (e *Engine) submitAndWait(ctx context.Context, rev string, index int, opID,
 		if submit == nil {
 			return jobs.Job{}, errors.New("this tool is unavailable on this computer")
 		}
-		raw, err := json.Marshal(s.Params)
-		if len(s.Params) == 0 {
-			raw = []byte("{}")
-		}
+		raw, err := submissionParams(ctx, s)
 		if err != nil {
 			return jobs.Job{}, err
 		}

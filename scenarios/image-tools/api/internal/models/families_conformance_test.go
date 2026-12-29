@@ -183,6 +183,7 @@ func TestDiffusersFamilyAdaptersMirrorPython(t *testing.T) {
 		PipelineClass string `json:"pipeline_class"`
 		Ready         bool   `json:"ready"`
 		Generates     bool   `json:"generates"`
+		Staged        bool   `json:"staged"`
 	}
 	if err := json.Unmarshal(out, &pyFams); err != nil {
 		t.Fatalf("decode python FAMILIES %q: %v", out, err)
@@ -199,6 +200,9 @@ func TestDiffusersFamilyAdaptersMirrorPython(t *testing.T) {
 		}
 		if p.Ready != g.Ready {
 			t.Errorf("family %q is ready=%v in Go but ready=%v in Python: flip both together once an attended run proves it", name, g.Ready, p.Ready)
+		}
+		if p.Staged != g.Staged {
+			t.Errorf("family %q staged placement mismatch: Go=%v Python=%v", name, g.Staged, p.Staged)
 		}
 		servesGeneration := false
 		for _, op := range g.Operations {

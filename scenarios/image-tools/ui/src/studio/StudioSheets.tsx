@@ -1,7 +1,8 @@
-import { Check, Circle, Clock3, Copy, Gauge, Layers, Lightbulb, Pen, Plus, RectangleHorizontal, Trash2, Upload, Workflow } from "lucide-react";
+import { SendButton } from "./SendButton";
+import { Check, Circle, Clock3, Copy, Gauge, Layers, Lightbulb, Pen, Plus, RectangleHorizontal, Trash2, Workflow } from "lucide-react";
 import { Sheet } from "../app/controls";
 import { formatTimestamp } from "../i18n/format";
-import { bestOrder, duplicate, remove, reorder, toolName } from "./model";
+import { canMask, bestOrder, duplicate, remove, reorder, toolName } from "./model";
 import { ModelPicker } from "./Makers";
 import { Preview } from "./Preview";
 import { ApplyTool, BatchSheet, SaveTool } from "./Saved";
@@ -20,7 +21,7 @@ function StepMenu({editor:e}:{editor:Editor}) {
   }
   return <Sheet title={tr(toolName(step))} onClose={()=>e.setSheet(undefined)}>
     <div className="ts-options">
-      <button onClick={()=>e.findArea(true)}><Pen size={17}/>{tr("Choose an area")}</button>
+      {e.prior && !e.video && (canMask(e.card) || step.mask_ref) && <button onClick={()=>e.findArea(true)}><Pen size={17}/>{tr("Choose an area")}</button>}
       <button onClick={()=>e.setSheet("source")}><Workflow size={17}/>{tr("Use an earlier step")}</button>
       <button onClick={()=>e.shelf("all",selected+1)}><Plus size={17}/>{tr("Insert step")}</button>
       <button disabled={reorder(steps,selected,selected-1)===steps} onClick={()=>move(selected-1)}>{tr("Move earlier")}</button>
@@ -89,7 +90,7 @@ function More({editor:e}:{editor:Editor}) {
   const {tr}=e;
   return <Sheet title={tr("More")} onClose={()=>e.setSheet(undefined)}>
     <div className="ts-options">
-      {!e.video && <button disabled={e.blank || e.busy || !!e.old.length} onClick={()=>void e.send()}><Upload size={17}/>{tr("Send out")}</button>}
+      <SendButton editor={e}/>
       <button onClick={()=>e.setSheet("versions")}><Copy size={17}/>{tr("Versions")}</button>
       <button disabled={e.blank} onClick={()=>{e.setBoard(!e.board);e.setSheet(undefined);}}><Workflow size={17}/>{tr(e.board?"Strip":"Board")}</button>
       <button disabled={!e.steps.length || e.blank} onClick={()=>{e.setBoard(false);e.setCompare(true);e.setSheet(undefined);}}><Circle size={17}/>{tr("Compare two")}</button>

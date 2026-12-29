@@ -129,3 +129,12 @@ export function visible(rows: Strip[], scroll: number, height: number) {
 export function tileWidth(photo: Photo, height: number, trash = false) {
   return (trash ? trashRatio : ratio(photo)) * height;
 }
+
+// Keep the previous viewport when possible. A filmstrip jump, rotation or
+// density change can put the target entirely outside the mounted row window.
+export function returnScroll(rows: Strip[], id: string | undefined, at: number, height: number) {
+  if (!id) return at;
+  const row = rows.find((r) => r.groups.some((g) => g.photos.some((p) => p.id === id)));
+  if (!row || (row.top >= at && row.top + row.size <= at + height)) return at;
+  return Math.max(0, row.top - Math.max(0, (height - row.size) / 2));
+}

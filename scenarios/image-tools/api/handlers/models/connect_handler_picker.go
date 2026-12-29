@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sort"
 	"strings"
+	"time"
 
 	internaladapters "image-tools/internal/adapters"
 	internalai "image-tools/internal/ai"
@@ -58,7 +59,8 @@ func (h *connectHandler) ListOperationModels(ctx context.Context, req *connect.R
 	}
 	host, registry, customIDs := preview.Host, preview.Registry, preview.CustomIDs
 
-	providerStatus := h.deps.Backends.OperationReadiness(ctx, op)
+	useSmoke := h.deps.Installer != nil && h.deps.Installer.Smoke != nil
+	providerStatus := h.deps.Backends.OperationReadiness(ctx, op, useSmoke)
 
 	// Candidate models: the FULL menu for the op — every model whose effective op
 	// set contains it, native OR architecture-derived (proven or not), so a base
@@ -75,6 +77,10 @@ func (h *connectHandler) ListOperationModels(ctx context.Context, req *connect.R
 		selectedID, selectedReason = sel.Model.ID, sel.Reason
 	}
 
+	// Installer hints are optional. Share one deadline across missing tools so a
+	// slow host inspection cannot starve the picker or the lifecycle checks.
+	hints, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
 	toolCache := map[string]*toolTier{}
 	out := &modelsv1.ListOperationModelsResponse{
 		Operation:      op,
@@ -83,9 +89,11 @@ func (h *connectHandler) ListOperationModels(ctx context.Context, req *connect.R
 		SelectedReason: selectedReason,
 		Candidates:     make([]*modelsv1.CandidateModel, 0, len(candidates)),
 	}
+	// The picker previews the native canvas without adapters.
+	selection := internalmodels.SelectRequest{Operation: op, Host: host, CapacityManagedGPU: h.deps.CapacityManagedGPU}
 	for _, cand := range candidates {
 		m := cand.Model
-		fit := internalmodels.FitCapacityManaged(m, host, h.deps.CapacityManagedGPU)
+		fit := selection.Fit(m)
 		// Fit's CPU/GPU calculation is separate from the registry's declared
 		// OS/architecture support. ModelFit.runnable is host-level, so don't let a
 		// CPU-capable entry advertise runnable when its declared build excludes
@@ -97,7 +105,6 @@ func (h *connectHandler) ListOperationModels(ctx context.Context, req *connect.R
 		view := h.viewFor(m, customIDs[m.ID], st)
 		enabled := view.enabled
 		installed := !m.RequiresWeights() || view.install != nil && view.install.Installed
-		backend := h.backendReadiness(ctx, m, providerStatus, toolCache)
 		lifecycle := internalmodels.ModelLifecycle{State: internalmodels.ModelReady, Reason: "ready"}
 		if h.deps.Installer != nil {
 			record, found := st.installs[m.ID]
@@ -107,11 +114,22 @@ func (h *connectHandler) ListOperationModels(ctx context.Context, req *connect.R
 				return nil, connect.NewError(connect.CodeInternal, err)
 			}
 		}
+		status, registered := providerStatus[m.Backend]
+		if useSmoke && registered && internalmodels.NeedsLoadSmokeContract(m) {
+			// Keep the verdict local to this model. A passing load check for
+			// a sibling model cannot establish readiness for these weights.
+			status.Available = installed && lifecycle.Ready()
+			status.Detail = lifecycle.Reason
+		}
+		backend := h.backendReadiness(hints, m, status, toolCache)
 		eo := cand.Effective
 		// A derived op whose technique is not yet proven is honestly un-offerable
 		// (derived_pipeline_unproven) regardless of weights/backend/hardware — it is
 		// shown so the user understands the capability exists, never run.
 		ready := readyState(installed, enabled, fitClass, backend, lifecycle)
+		if useSmoke && registered && installed && enabled && fit.Runnable && internalmodels.NeedsLoadSmokeContract(m) && lifecycle.Reason != "needs_backend" {
+			ready = lifecycle.Reason
+		}
 		if enabled && !installed && m.Source.Manual && ready != "unsupported" && ready != "insufficient" {
 			ready = "manual_install"
 		}
@@ -122,7 +140,7 @@ func (h *connectHandler) ListOperationModels(ctx context.Context, req *connect.R
 			ready = "commercial_rights_review_required"
 		}
 		out.Candidates = append(out.Candidates, &modelsv1.CandidateModel{
-			Model:      domainToProto(m, view),
+			Model:      previewToProto(m, view, op),
 			Fit:        fitToProto(fit, fitClass),
 			Backend:    backend,
 			ReadyState: ready,
@@ -290,12 +308,10 @@ type toolTier struct {
 
 // backendReadiness resolves the provisioning posture of the host program model m
 // needs to execute, separate from whether its weights are downloaded.
-func (h *connectHandler) backendReadiness(ctx context.Context, m internalmodels.Model, providerStatus map[string]internalbackends.Availability, cache map[string]*toolTier) *modelsv1.BackendReadiness {
+func (h *connectHandler) backendReadiness(ctx context.Context, m internalmodels.Model, status internalbackends.Availability, cache map[string]*toolTier) *modelsv1.BackendReadiness {
 	br := &modelsv1.BackendReadiness{Backend: m.Backend}
-	if st, ok := providerStatus[m.Backend]; ok {
-		br.Ready = st.Available
-		br.Detail = st.Detail
-	}
+	br.Ready = status.Available
+	br.Detail = status.Detail
 	tool, hasTool := internalai.HostToolForProvider(m.Backend)
 	if !hasTool {
 		// In-process (builtin/computed/library-go) or cloud provider: nothing to
@@ -309,6 +325,12 @@ func (h *connectHandler) backendReadiness(ctx context.Context, m internalmodels.
 		return br
 	}
 	br.HostTool = tool
+	if br.Ready {
+		// The live provider already proved it can run. Its provisioning tool
+		// (for example uv) may not even be installed on this host.
+		br.InstallTier = "not_applicable"
+		return br
+	}
 	tt := h.toolTierFor(ctx, tool, cache)
 	br.InstallTier = tt.tier
 	br.Remediation = tt.remediation
@@ -323,7 +345,7 @@ func (h *connectHandler) toolTierFor(ctx context.Context, tool string, cache map
 		return t
 	}
 	t := &toolTier{tier: "manual"} // safe default if we cannot probe
-	if h.deps.Ensurer != nil {
+	if h.deps.Ensurer != nil && ctx.Err() == nil {
 		if st, err := h.deps.Ensurer.Inspect(ctx, tool); err == nil {
 			t = classifyTier(tool, st)
 		} else {

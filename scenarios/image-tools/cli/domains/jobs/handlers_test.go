@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"strings"
 
 	"connectrpc.com/connect"
 	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
@@ -9,6 +10,18 @@ import (
 
 	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
 )
+
+func TestJobWaitReasonAndGrantedPlacement(t *testing.T) {
+	j := &jobsv1.Job{Id: "generation", State: jobsv1.JobState_JOB_STATE_QUEUED, Message: "waiting for 3.50 GiB streamed GPU memory\n3 GiB free", ResultMeta: map[string]string{"capacity_wait": "true"}}
+	if got := formatJob(j); !strings.Contains(got, "3.50 GiB streamed GPU memory 3 GiB free") {
+		t.Fatal(got)
+	}
+	j.State = jobsv1.JobState_JOB_STATE_SUCCEEDED
+	j.ResultMeta = map[string]string{"execution_tier": "local-gpu", "gpu_claim_bytes": "3758096384", "gpu_residency": "streamed", "inference_placement": "sequential_cpu_offload"}
+	if got := formatJob(j); strings.Contains(got, "waiting") || !strings.Contains(got, "gpu_claim_bytes=3758096384 gpu_residency=streamed inference_placement=sequential_cpu_offload") {
+		t.Fatal(got)
+	}
+}
 
 func TestJobQueueLabel(t *testing.T) {
 	tests := []struct {

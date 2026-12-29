@@ -11,7 +11,13 @@ import (
 // ReviewClip applies the deployment's image reviewer to bounded batches of
 // frames. The producer must visit every displayed frame and report decode
 // failures; an incomplete producer run can never yield approval.
-func (g *Gate) ReviewClip(ctx context.Context, op string, frames func(func([]byte) error) error) (countResult int, resultErr error) {
+func (g *Gate) ReviewClip(ctx context.Context, op string, frames func(func([]byte) error) error) (int, error) {
+	return g.ReviewClipProgress(ctx, op, frames, nil)
+}
+
+// ReviewClipProgress reports only successfully checked batches. Publication
+// still depends on the entire decode, review and session close succeeding.
+func (g *Gate) ReviewClipProgress(ctx context.Context, op string, frames func(func([]byte) error) error, progress func(int)) (countResult int, resultErr error) {
 	if !g.policy.RequiresMinorReview(op) {
 		return 0, nil
 	}
@@ -20,6 +26,7 @@ func (g *Gate) ReviewClip(ctx context.Context, op string, frames func(func([]byt
 		return 0, fmt.Errorf("start clip reviewer: %w", err)
 	}
 	defer func() { resultErr = errors.Join(resultErr, closer.Close()) }()
+	checked := 0
 	return checkFrames(ctx, frames, func(batch [][]byte) error {
 		d := g.reviewMinorWith(ctx, batch, reviewer)
 		if err := ctx.Err(); err != nil {
@@ -27,6 +34,10 @@ func (g *Gate) ReviewClip(ctx context.Context, op string, frames func(func([]byt
 		}
 		if !d.Allowed {
 			return errors.New(d.Reason)
+		}
+		checked += len(batch)
+		if progress != nil {
+			progress(checked)
 		}
 		return nil
 	})

@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, Heart, RotateCcw, EyeOff, ImageOff, Play, SlidersHorizontal } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Heart, RotateCcw, EyeOff, ImageOff, Play, SlidersHorizontal } from "lucide-react";
 import { useWorkspace } from "../app/workspace";
 import { useWords } from "../app/words";
 import { blobUrl } from "../api/client";
 import { getCurrentLocale } from "../i18n";
-import { layout, tileWidth, visible, type Scale } from "./layout";
+import { layout, returnScroll, tileWidth, visible, type Scale, type Strip } from "./layout";
 import { isVideo, photoUrl, titleOf, type Photo } from "./data";
 
 export function Thumb({ photo }: { photo: Photo }) {
@@ -56,7 +56,8 @@ interface Props {
   selected: Set<string>;
   picking: boolean;
   toggle: (id: string, range?: boolean) => void;
-  open: (photo: Photo, at: number) => void;
+  open: (photo: Photo) => void;
+  scroller: RefObject<HTMLDivElement>;
   more?: () => void;
   restore: number;
   focusId?: string;
@@ -79,6 +80,7 @@ export function Timeline({
   picking,
   toggle,
   open,
+  scroller,
   more,
   restore,
   focusId,
@@ -86,7 +88,7 @@ export function Timeline({
 }: Props) {
   const { phone, guest } = useWorkspace();
   const w = useWords();
-  const scroller = useRef<HTMLDivElement>(null);
+  const order = useMemo(() => new Map([...selected].map((id, i) => [id, i + 1])), [selected]);
   const grid = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [at, move] = useState(restore);
@@ -112,15 +114,29 @@ export function Timeline({
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
+    if (scroller.current) observer.observe(scroller.current);
     return () => observer.disconnect();
-  }, []);
-  const mounted = useRef(false);
+  }, [scroller]);
+  const previous = useRef<{ width: number; scale: Scale; font: number; rows: Strip[] }>();
+  const focusPending = useRef(!!focusId);
   useLayoutEffect(() => {
-    if (!width || mounted.current || !photos.length || !scroller.current) return;
-    mounted.current = true;
-    scroller.current.scrollTop = restore;
-    if (focusId) grid.current?.querySelector<HTMLButtonElement>("[data-return]")?.focus({ preventScroll: true });
-  }, [width, restore, focusId, photos.length]);
+    const node = scroller.current;
+    if (!width || !node || !result.rows.length) return;
+    const last = previous.current;
+    previous.current = { width, scale, font, rows: result.rows };
+    if (!last || last.width !== width || last.scale !== scale || last.font !== font) {
+      const anchor = last?.rows.find((row) => row.top + row.size > at)?.groups[0]?.photos[0]?.id;
+      node.scrollTop = returnScroll(result.rows, last ? anchor : focusId, last ? at : restore, height);
+      move(node.scrollTop);
+    }
+    if (focusPending.current) {
+      const target = grid.current?.querySelector<HTMLButtonElement>("[data-return]");
+      if (target) {
+        focusPending.current = false;
+        target.focus({ preventScroll: true });
+      }
+    }
+  }, [width, scale, font, result.rows, at, height, restore, focusId, scroller]);
   useEffect(() => {
     if (more && width && result.height < at + height * 4.5) more();
   }, [more, at, height, width, result.height]);
@@ -138,7 +154,7 @@ export function Timeline({
     };
     node?.addEventListener("wheel", wheel, { passive: false });
     return () => node?.removeEventListener("wheel", wheel);
-  }, [scale, changeScale]);
+  }, [scale, changeScale, scroller]);
   useEffect(() => {
     const end = () => {
       window.clearTimeout(hold.current);
@@ -175,7 +191,7 @@ export function Timeline({
   return (
     <>
       <div className="scroll photo-scroll" ref={scroller} onScroll={(e) => move(e.currentTarget.scrollTop)}>
-        <div className="photo-grid" ref={grid} style={{ height: result.height }}>
+        <div className="photo-grid" ref={grid} data-picking={picking} style={{ height: result.height }}>
           {width > 0 &&
             rows.map((row) => (
               <section key={row.groups[0]?.photos[0]?.id} className="photo-strip" style={{ top: row.top }}>
@@ -193,7 +209,7 @@ export function Timeline({
                         {group.photos.map((p) => {
                           const on = selected.has(p.id);
                           const video = isVideo(p);
-                          const label = guest ? w("Photo") : titleOf(p);
+                          const label = guest || p.cover ? w("Photo") : titleOf(p);
                           return (
                             <div
                               key={p.id}
@@ -212,6 +228,7 @@ export function Timeline({
                                 className="photo-open"
                                 type="button"
                                 aria-label={label}
+                                aria-pressed={picking ? on : undefined}
                                 data-return={p.id === focusId || undefined}
                                 onContextMenu={(e) => {
                                   if (held.current) e.preventDefault();
@@ -240,11 +257,11 @@ export function Timeline({
                                   }
                                   if (!guest && (picking || e.ctrlKey || e.metaKey || e.shiftKey))
                                     toggle(p.id, e.shiftKey);
-                                  else open(p, at);
+                                  else open(p);
                                 }}
                               >
                                 <Thumb photo={p} />
-                                {playing === p.id && (
+                                {playing === p.id && !p.cover && (
                                   <video src={photoUrl(p.library_id, p.id)} muted loop playsInline autoPlay />
                                 )}
                               </button>
@@ -259,7 +276,7 @@ export function Timeline({
                                   aria-pressed={on}
                                   aria-label={w("Choose") + " " + label}
                                 >
-                                  <Check size={17} />
+                                  {on && <b>{order.get(p.id)}</b>}
                                 </button>
                               )}
                               {putBack && (

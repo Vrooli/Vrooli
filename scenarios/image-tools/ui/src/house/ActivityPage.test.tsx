@@ -96,6 +96,15 @@ it("separates empty, active, scheduled and paused work from older history", asyn
   );
 });
 
+it("distinguishes an active capacity check from a job waiting on a refused claim", async () => {
+  activity(
+    { ...work, id: "starting", state: JobState.ADMITTING, message: "preparing" },
+    { ...work, id: "waiting", message: "waiting for 3.50 GiB streamed GPU memory", resultMeta: { capacity_wait: "true" } },
+  );
+  expect(await screen.findByText(/^Preparing$/)).toBeInTheDocument();
+  expect(screen.getByText(/^Waiting for capacity$/)).toBeInTheDocument();
+});
+
 it("offers pause or tonight for queued work and resume on paused downloads", async () => {
   const { click, unmount } = activity(work);
   await click(/Start at 11 PM/);
@@ -125,7 +134,17 @@ it("asks before stopping a running edit, with no unsupported pause action", asyn
 });
 
 it("withholds thumbnails until requested and sends the exact output to Studio", async () => {
-  api.listJobs.mockResolvedValue({ jobs: [done] });
+  const resultMeta = {
+    tier: "local-cpu",
+    execution_tier: "local-gpu",
+    gpu_claim_bytes: "12884901888",
+    gpu_residency: "resident",
+    gpu_driver_reserved_bytes: "462422016",
+    gpu_observed_free_bytes: "14889779200",
+    gpu_available_before_claim_bytes: "13958643712",
+    inference_placement: "sequential_cpu_offload",
+  };
+  api.listJobs.mockResolvedValue({ jobs: [{ ...done, resultMeta }] });
   const { click } = page(
     <>
       <ActivityPage />
@@ -136,6 +155,14 @@ it("withholds thumbnails until requested and sends the exact output to Studio", 
   );
   await click(/Saved/);
   expect(sheet().getByText(/Job details/)).toBeInTheDocument();
+  const receipt = sheet().getByText(/gpu_claim_bytes/);
+  expect(receipt).toHaveTextContent('"tier": "local-gpu"');
+  expect(receipt).toHaveTextContent('"gpu_claim_bytes": "12884901888"');
+  expect(receipt).toHaveTextContent('"gpu_residency": "resident"');
+  expect(receipt).toHaveTextContent('"gpu_driver_reserved_bytes": "462422016"');
+  expect(receipt).toHaveTextContent('"gpu_observed_free_bytes": "14889779200"');
+  expect(receipt).toHaveTextContent('"gpu_available_before_claim_bytes": "13958643712"');
+  expect(receipt).toHaveTextContent('"inference_placement": "sequential_cpu_offload"');
   expect(sheet().queryByRole("img")).toBeNull();
   await click(/^Show result$/);
   expect(sheet().getByRole("img").getAttribute("src")).toMatch(/finished\.png$/);

@@ -384,8 +384,9 @@ func (h *connectHandler) SelectModel(ctx context.Context, req *connect.Request[m
 		return nil, selectError(err)
 	}
 
+	model := previewToProto(sel.Model, h.viewFor(sel.Model, preview.CustomIDs[sel.Model.ID], st), selectOp)
 	return connect.NewResponse(&modelsv1.SelectModelResponse{
-		Model:     domainToProto(sel.Model, h.viewFor(sel.Model, preview.CustomIDs[sel.Model.ID], st)),
+		Model:     model,
 		GpuViable: sel.GPUViable,
 		Reason:    sel.Reason,
 		Warnings:  sel.Warnings,

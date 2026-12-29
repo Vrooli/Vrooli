@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { layout, visible } from "./layout";
+import { layout, returnScroll, visible } from "./layout";
 import type { Photo } from "./data";
 export function photo(i: number, date = "2026-12-20"): Photo {
   return {
@@ -58,4 +58,20 @@ it("keeps trash actions in the virtual row even with tall sources and enlarged t
   expect(rows).toHaveLength(5);
   expect(rows[0]?.height).toBe(126.75);
   expect(rows[1]?.top).toBeGreaterThan(126.75 + 94);
+});
+
+it("keeps a visible return tile still and brings a distant filmstrip choice into the mounted rows", () => {
+  const { rows } = layout(
+    Array.from({ length: 500 }, (_, i) => photo(i)),
+    390,
+    "days",
+    true,
+  );
+  const top = returnScroll(rows, "455", 0, 720);
+  expect(top).toBeGreaterThan(10000);
+  expect(
+    visible(rows, top, 720).flatMap((row) => row.groups.flatMap((group) => group.photos.map((p) => p.id))),
+  ).toContain("455");
+  expect(returnScroll(rows, "455", top + 4, 720)).toBe(top + 4);
+  expect(returnScroll(rows, "gone", top, 720)).toBe(top);
 });

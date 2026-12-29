@@ -11,6 +11,7 @@ import (
 	"github.com/vrooli/cli-core/cliapp"
 	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
 	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
+	"google.golang.org/protobuf/encoding/protojson"
 
 	"image-tools/cli/internal/actor"
 	"image-tools/cli/internal/jobstate"
@@ -225,10 +226,10 @@ func (h *handlers) watch(ctx cliapp.RunContext) error {
 	defer stream.Close()
 	for stream.Receive() {
 		ev := stream.Msg()
-		if err := cliapp.RenderProtoList(ctx, ev, cliapp.ListReport{
+		if err := cliapp.RenderProtoListWithJSONOptions(ctx, ev, cliapp.ListReport{
 			ResultsHeading: "Progress",
 			Results:        []string{formatProgress(ev)},
-		}); err != nil {
+		}, protojson.MarshalOptions{UseProtoNames: true}); err != nil {
 			return err
 		}
 	}
@@ -261,6 +262,9 @@ func formatJob(j *jobsv1.Job) string {
 		created = j.CreatedAt.AsTime().Format(time.RFC3339)
 	}
 	detail := fmt.Sprintf("%s — op=%s queue=%s state=%s progress=%d%%", j.Id, j.Operation, jobQueueLabel(j.SchedulingQueue, j.Lane), jobStateLabel(j.State), j.Progress)
+	if !jobstate.Terminal(j) && (j.ResultMeta["capacity_wait"] == "true" || j.ResultMeta["capacity_retries"] != "") && j.Message != "" {
+		detail += " " + strings.Join(strings.Fields(j.Message), " ")
+	}
 	if j.ResultRef != "" {
 		detail += " result=" + j.ResultRef
 	}
@@ -273,7 +277,7 @@ func formatJob(j *jobsv1.Job) string {
 	if j.Rating != nil {
 		detail += fmt.Sprintf(" rating=%d/5", j.Rating.Score)
 	}
-	for _, key := range []string{"failure_kind", "safety_review", "safety_action", "safety_reason", "safety_review_detail", "safety_refused_refs", "safety_shadow_refs"} {
+	for _, key := range []string{"execution_tier", "gpu_claim_bytes", "gpu_residency", "inference_placement", "inference_cuda_peak_reserved_bytes", "capacity_retries", "failure_kind", "safety_review", "safety_action", "safety_reason", "safety_review_detail", "safety_refused_refs", "safety_shadow_refs"} {
 		if value := strings.TrimSpace(j.ResultMeta[key]); value != "" {
 			detail += " " + key + "=" + value
 		}

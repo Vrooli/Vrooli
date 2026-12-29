@@ -34,12 +34,13 @@ interface DetailProps {
   operation: string;
   close: () => void;
   currentJob?: string;
+  onStudioStart?: (jobId: string) => void;
   studio?: string;
   remove?: boolean;
   freeSpace: () => void;
 }
 
-export function ModelDetail({ model: m, operation, close, currentJob, studio, remove, freeSpace }: DetailProps) {
+export function ModelDetail({ model: m, operation, close, currentJob, onStudioStart, studio, remove, freeSpace }: DetailProps) {
   const w = useWords();
   const { notify, expert } = useWorkspace();
   const client = useQueryClient();
@@ -70,6 +71,7 @@ export function ModelDetail({ model: m, operation, close, currentJob, studio, re
   const action = checking && approved ? "prepare" : candidate && setupAction(candidate);
   const defaults = useQuery({
     queryKey: ["models", "defaults"],
+    enabled: !onStudioStart,
     queryFn: () => modelsClient.listDefaults({}),
     retry: false,
   });
@@ -104,7 +106,8 @@ export function ModelDetail({ model: m, operation, close, currentJob, studio, re
     onSuccess: (job, mode) => {
       if (job) {
         set(undefined);
-        track(job);
+        if (onStudioStart) onStudioStart(job);
+        else track(job);
         void client.invalidateQueries({ queryKey: ["jobs"] });
         return;
       }
@@ -223,7 +226,7 @@ export function ModelDetail({ model: m, operation, close, currentJob, studio, re
           </>
         ) : (
           <>
-            {options.length > 1 ? (
+            {!onStudioStart && options.length > 1 ? (
               <label className="tz-form">
                 {w("For tool")}
                 <select
@@ -294,7 +297,7 @@ export function ModelDetail({ model: m, operation, close, currentJob, studio, re
                     )}
                   </p>
                 )}
-                <UseModel operation={op} id={id} studio={relevant} />
+                {onStudioStart ? <button type="button" className="solid" onClick={close}>{w("Continue")}</button> : <UseModel operation={op} id={id} studio={relevant} />}
               </>
             )}
             {checking && <p>{w("Check the files and try loading this model. Setup can download missing files.")}</p>}
@@ -447,7 +450,7 @@ export function ModelDetail({ model: m, operation, close, currentJob, studio, re
                   </p>
                 ))}
             </details>
-            {!checking && (
+            {!checking && !onStudioStart && (
               <>
                 <Switch
                   name="Available for work"
@@ -492,7 +495,7 @@ export function ModelDetail({ model: m, operation, close, currentJob, studio, re
                 <button
                   type="button"
                   className="solid"
-                  disabled={paused || blocked || checkingFit || !note}
+                  disabled={paused || blocked || checkingFit || note?.model_id !== id}
                   onClick={() => change.mutate(action)}
                 >
                   {action === "get" ? <Download size={18} /> : <RefreshCw size={18} />}
@@ -502,7 +505,7 @@ export function ModelDetail({ model: m, operation, close, currentJob, studio, re
                       : checking
                         ? "Run check"
                         : action === "get" && !note?.local_file
-                          ? "Get"
+                          ? onStudioStart ? "Download" : "Get"
                           : "Set up",
                   )}
                 </button>
@@ -522,13 +525,14 @@ function UseModel({ operation, id, studio }: { operation: string; id: string; st
   const [choose, select] = useState(false);
   const tool = toolById[operation];
   const query = new URLSearchParams({ tool: operation, model: id });
+  const state: unknown = useLocation().state;
   const location = (asset: string) => "/studio/" + encodeURIComponent(asset) + "?" + query.toString();
   if (studio) {
     const [path = "", search] = studio.split("?");
     const next = new URLSearchParams(search);
     next.set("model", id);
     return (
-      <Link to={path + "?" + next.toString()} className="solid">
+      <Link to={path + "?" + next.toString()} state={state} className="solid">
         {w("Use in Studio")}
       </Link>
     );

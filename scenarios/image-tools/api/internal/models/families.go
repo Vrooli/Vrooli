@@ -23,6 +23,8 @@ type DiffusersFamily struct {
 	// registered with Ready=false so its models stay honestly disabled until an
 	// attended run flips them — never a faked-green provider (no-vaporware tenet).
 	Ready bool
+	// Staged families can load and unload the text encoder before the denoiser.
+	Staged bool
 	// Pending explains, for a not-Ready family, what blocks proving it.
 	Pending string
 	// Operations is what a model of this family serves by default: the ops its
@@ -68,6 +70,7 @@ var diffusersFamilies = map[string]DiffusersFamily{
 	"flux-2-klein": {
 		Name:          "flux-2-klein",
 		PipelineClass: "Flux2KleinPipeline",
+		Staged:        true,
 		Ready:         true,
 		Operations:    []string{opid.EditInstruct, opid.ImageToImage, opid.TextToImage},
 		MinRuntime:    "diffusers>=0.37.0",
@@ -75,6 +78,7 @@ var diffusersFamilies = map[string]DiffusersFamily{
 	"flux-1-kontext": {
 		Name:          "flux-1-kontext",
 		PipelineClass: "FluxKontextPipeline",
+		Staged:        true,
 		Ready:         true,
 		Operations:    []string{opid.EditInstruct},
 		MinRuntime:    "diffusers>=0.34.0",

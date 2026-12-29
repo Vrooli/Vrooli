@@ -413,6 +413,7 @@ func (m *Manager) updateProgress(entry *jobEntry, state State, progress int, mes
 			return
 		}
 	}
+	entry.job.clearCapacityWait()
 	entry.job.Progress = progress
 	entry.job.Message = message
 	_ = m.persistLocked(entry)

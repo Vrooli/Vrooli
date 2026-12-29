@@ -21,6 +21,10 @@ function unrelated(node, source) {
     return (node.text === "canvas" && method === "document.createElement") ||
       (node.text === "overlay" && method === "asksFor" && parent.arguments[1] === node);
   }
+  // Manifest actions and operation IDs are independent vocabularies.
+  if (node.text === "adjust" && ts.isBinaryExpression(parent)) {
+    return ts.isPropertyAccessExpression(parent.left) && parent.left.name.text === "act";
+  }
   if (node.text === "overlay" && ts.isBinaryExpression(parent)) {
     return ts.isPropertyAccessExpression(parent.left) && parent.left.name.text === "name";
   }

@@ -1,12 +1,11 @@
 package ai
 
 import (
-	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -310,8 +309,7 @@ func (p *backendProcess) execute(ctx context.Context, program string, args []str
 }
 
 func defaultRun(ctx context.Context, name string, args []string) error {
-	_, err := defaultRunOutput(ctx, name, args)
-	return err
+	return defaultStreamRun(ctx, name, args, nil)
 }
 
 // sidecarExitInvalidInput is the exit status a sidecar module uses (sysexits
@@ -336,7 +334,7 @@ func defaultRunOutput(ctx context.Context, name string, args []string) ([]byte, 
 		collector.record(cmd)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s %v: %w (%s)", name, args, err, string(out))
+		return nil, fmt.Errorf("%s: %w (%s)", name, err, string(out))
 	}
 	return out, nil
 }
@@ -347,75 +345,83 @@ func defaultRunOutput(ctx context.Context, name string, args []string) ([]byte, 
 // defaultRun's error shape.
 type streamRunner func(ctx context.Context, name string, args []string, onLine func(line string)) error
 
-// defaultStreamRun is the real streamRunner. It merges stdout+stderr, scans
-// fragments live (so per-step progress surfaces immediately rather than buffering
-// until a newline), and accumulates everything for the failure message.
+// Writers keep draining both pipes even if a library prints an unbounded
+// diagnostic. A stopped scanner can block the child while it holds a GPU grant.
+// Keep fragments separate between streams and deliver callbacks serially.
 func defaultStreamRun(ctx context.Context, name string, args []string, onLine func(line string)) error {
 	cmd := inferenceCommand(ctx, name, args...)
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return fmt.Errorf("%s: stdout pipe: %w", name, err)
-	}
-	stderr, err := cmd.StderrPipe()
-	if err != nil {
-		return fmt.Errorf("%s: stderr pipe: %w", name, err)
-	}
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("%s: start: %w", name, err)
-	}
-
-	var (
-		mu  sync.Mutex
-		buf strings.Builder
-		wg  sync.WaitGroup
-	)
-	scan := func(r io.Reader) {
-		defer wg.Done()
-		sc := bufio.NewScanner(r)
-		sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-		sc.Split(scanLinesOrCR)
-		for sc.Scan() {
-			frag := sc.Text()
-			mu.Lock()
-			buf.WriteString(frag)
-			buf.WriteByte('\n')
-			mu.Unlock()
-			if onLine != nil {
-				onLine(frag)
-			}
+	var mu sync.Mutex
+	var tail bytes.Buffer
+	collect := func(chunk []byte) {
+		const maxDiagnostic = 32 << 10
+		mu.Lock()
+		defer mu.Unlock()
+		tail.Write(chunk)
+		if excess := tail.Len() - maxDiagnostic; excess > 0 {
+			tail.Next(excess)
 		}
 	}
-	wg.Add(2)
-	go scan(stdout)
-	go scan(stderr)
-	wg.Wait()
-
-	waitErr := cmd.Wait()
+	var emit func(string)
+	if onLine != nil {
+		emit = func(line string) {
+			mu.Lock()
+			defer mu.Unlock()
+			onLine(line)
+		}
+	}
+	stdout, stderr := &workerOutput{collect: collect, emit: emit}, &workerOutput{collect: collect, emit: emit}
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	cmd.WaitDelay = 2 * time.Second
+	err := cmd.Run()
+	stdout.flush()
+	stderr.flush()
 	if collector, ok := ctx.Value(childPeakRSSKey{}).(*childPeakRSSCollector); ok {
 		collector.record(cmd)
 	}
-	if waitErr != nil {
-		return fmt.Errorf("%s %v: %w (%s)", name, args, waitErr, buf.String())
+	if err != nil {
+		// Arguments may contain the user's prompt.
+		return fmt.Errorf("%s: %w (%s)", name, err, tail.String())
 	}
 	return nil
 }
 
-// scanLinesOrCR is a bufio.SplitFunc that breaks on either \n or \r, so a
-// carriage-return-redrawn progress bar (e.g. "|====| 3/20\r") yields a fragment
-// per redraw instead of buffering the whole line until the next \n.
-func scanLinesOrCR(data []byte, atEOF bool) (advance int, token []byte, err error) {
-	if atEOF && len(data) == 0 {
-		return 0, nil, nil
-	}
-	for i, b := range data {
-		if b == '\n' || b == '\r' {
-			return i + 1, data[:i], nil
+type workerOutput struct {
+	collect  func([]byte)
+	emit     func(string)
+	line     []byte
+	oversize bool
+}
+
+func (w *workerOutput) Write(p []byte) (int, error) {
+	const maxFragment = 16 << 10
+	n := len(p)
+	w.collect(p)
+	for w.emit != nil && len(p) > 0 {
+		i := bytes.IndexAny(p, "\r\n")
+		if i < 0 {
+			i = len(p)
 		}
+		// Discard the whole oversized line so its suffix cannot pass as a stage.
+		if len(w.line)+i > maxFragment {
+			w.oversize = true
+		}
+		if !w.oversize {
+			w.line = append(w.line, p[:i]...)
+		}
+		if i == len(p) {
+			break
+		}
+		w.flush()
+		p = p[i+1:]
 	}
-	if atEOF {
-		return len(data), data, nil
+	return n, nil
+}
+
+func (w *workerOutput) flush() {
+	if !w.oversize && len(w.line) > 0 {
+		w.emit(string(w.line))
 	}
-	return 0, nil, nil
+	w.line, w.oversize = w.line[:0], false
 }
 
 // scanStableDiffusionProgress parses one sd-cli output fragment into sampling

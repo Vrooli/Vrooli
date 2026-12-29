@@ -153,6 +153,7 @@ func parseReceipt(data []byte) map[string]string {
 		Placement string `json:"placement"`
 		Allocated *int64 `json:"gpu_peak_allocated_bytes"`
 		Reserved  *int64 `json:"gpu_peak_reserved_bytes"`
+		Limit     *int64 `json:"gpu_allocator_limit_bytes"`
 	}
 	if json.Unmarshal(text, &receipt) != nil {
 		return nil
@@ -166,6 +167,9 @@ func parseReceipt(data []byte) map[string]string {
 	}
 	if receipt.Allocated != nil {
 		meta["inference_cuda_peak_allocated_bytes"] = strconv.FormatInt(*receipt.Allocated, 10)
+	}
+	if receipt.Limit != nil {
+		meta["inference_cuda_allocator_limit_bytes"] = strconv.FormatInt(*receipt.Limit, 10)
 	}
 	if receipt.Reserved != nil {
 		meta["inference_cuda_peak_reserved_bytes"] = strconv.FormatInt(*receipt.Reserved, 10)

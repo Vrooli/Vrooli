@@ -45,12 +45,17 @@ export interface StepInput {
   base_revision?: string;
 }
 export interface Picture extends StepInput {
+  review_stage?: string;
   active_job?: {
     id?: string;
     state: "queued" | "admitting" | "running" | "canceling";
     progress: number;
+    stage?: string;
+    started_at?: string;
     start_after?: string;
     capacity_wait?: boolean;
+    waiting_since?: string;
+    shortfall?: {pool:"cpu"|"ram"|"vram";available:number;requested:number};
     retrying?: boolean;
   };
   builtin?: boolean;
@@ -83,13 +88,20 @@ function isPicture(value: unknown): value is Picture {
     typeof v.id === "string" && !!v.id && typeof v.state === "string" &&
     ["queued", "admitting", "running", "canceling"].includes(v.state) &&
     typeof v.progress === "number" && v.progress >= 0 && v.progress <= 100 &&
+    (v.stage === undefined || typeof v.stage === "string") &&
+    (v.started_at === undefined || typeof v.started_at === "string" && Number.isFinite(Date.parse(v.started_at))) &&
     (v.capacity_wait === undefined || typeof v.capacity_wait === "boolean") &&
+    (v.waiting_since===undefined || typeof v.waiting_since==="string" && Number.isFinite(Date.parse(v.waiting_since))) &&
+    (v.shortfall===undefined || record(v.shortfall) && typeof v.shortfall.pool==="string" &&
+      ["cpu","ram","vram"].includes(v.shortfall.pool) && typeof v.shortfall.available==="number" &&
+      Number.isSafeInteger(v.shortfall.available) && v.shortfall.available>=0 && typeof v.shortfall.requested==="number" &&
+      Number.isSafeInteger(v.shortfall.requested) && v.shortfall.requested>v.shortfall.available) &&
     (v.retrying === undefined || typeof v.retrying === "boolean") &&
     (v.start_after === undefined || typeof v.start_after === "string");
   return record(value) && covered(value) && (value.input_cover === undefined || typeof value.input_cover === "boolean") && typeof value.id === "string" && typeof value.title === "string" &&
     typeof value.created_at === "string" && typeof value.revision === "string" &&
     typeof value.kind === "string" && ["picture", "draft", "tool"].includes(value.kind) &&
-    typeof value.status === "string" && ["draft", "running", "completed", "failed", "stale"].includes(value.status) && active(value.active_job) &&
+    typeof value.status === "string" && ["draft", "running", "completed", "failed", "stale"].includes(value.status) && (value.review_stage===undefined || typeof value.review_stage==="string") && active(value.active_job) &&
     Array.isArray(value.steps) && value.steps.every((s: unknown) =>
       record(s) && covered(s) && typeof s.id === "string" && typeof s.tool === "string" &&
       (s.results === undefined || Array.isArray(s.results) && s.results.every((r: unknown) =>
@@ -124,7 +136,7 @@ function editBody({ photo_id, input_ref, title, kind, asks, steps, base_revision
 }
 const item = (id: string) => `/${encodeURIComponent(id)}`;
 export const stepsApi = {
-  async list(filters: { photo_id?: string; kind?: PictureKind; job_id?: string } = {}): Promise<Picture[]> {
+  async list(filters: { photo_id?: string; kind?: PictureKind | "creations"; job_id?: string } = {}): Promise<Picture[]> {
     const query = new URLSearchParams();
     if (filters.kind) query.set("kind", filters.kind);
     if (filters.photo_id) query.set("photo_id", filters.photo_id);
@@ -147,12 +159,12 @@ export const stepsApi = {
   create: (input: StepInput) => request("", "POST", editBody(input)),
   update: (id: string, input: StepInput) => request(item(id), "PUT", editBody(input)),
   restore: (id: string, revision: string, base_revision?: string) => request(`${item(id)}/restore`, "POST", { revision, base_revision }),
-  render: (id: string, revision: string, remake = false) =>
-    request(`${item(id)}/render`, "POST", { revision, remake }),
-  async preview(input_ref: string, step: Step, max_edge = 256): Promise<Blob> {
+  render: (id: string, revision: string, remake = false, consent_step?:string) =>
+    request(`${item(id)}/render`, "POST", { revision, remake, consent_step }),
+  async preview(input_ref: string, step: Step, max_edge = 256, signal?: AbortSignal): Promise<Blob> {
     const response = await fetch(restApiUrl("/steps/preview"), {
       method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
-      body: JSON.stringify({ input_ref, step: editBody({ steps: [step] }).steps[0], max_edge }),
+      signal, body: JSON.stringify({ input_ref, step: editBody({ steps: [step] }).steps[0], max_edge }),
     });
     if (!response.ok) throw await decodeApiError(response);
     return response.blob();

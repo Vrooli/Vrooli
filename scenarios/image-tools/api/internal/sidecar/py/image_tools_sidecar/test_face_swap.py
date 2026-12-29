@@ -244,6 +244,26 @@ class SwapImageContracts(unittest.TestCase):
         off = face_swap.swap_image(np, Image, ImageFilter, graphs, self.target(), self.reference(), {"color_match": 0, "occlusion": False})[0]
         self.assertTrue(np.allclose(np.asarray(off)[255, 298], [128, 128, 128], atol=6))
 
+    def test_points_pick_one_of_four_faces_and_preserve_the_other_three(self):
+        faces = []
+        for i, x in enumerate([80, 240, 400, 560]):
+            marks = [(px - 320 + x, py) for px, py in MARKS]
+            faces.append((15, x // 16, 110 - 10 * i, marks))
+        graphs = graphs_with(detector=detector_with(faces))
+        options = {"source_point": "0.375,0.52", "target_point": "0.875,0.52", "color_match": 0}
+        with mock.patch.object(face_swap, "embed_face", wraps=face_swap.embed_face) as embed:
+            out, summary = face_swap.swap_image(np, Image, ImageFilter, graphs, self.target(), self.reference(), options)
+        self.assertAlmostEqual(embed.call_args.args[-1][2][0], 240, delta=2)
+        self.assertEqual((summary["faces_swapped"], summary["target_faces"]), (1, 4))
+        self.assertTrue(np.allclose(np.asarray(out)[250, 560], [128]*3, atol=3))
+        np.testing.assert_array_equal(np.asarray(out)[:, :460], np.asarray(self.target())[:, :460])
+
+    def test_missed_ambiguous_or_invalid_tap_never_falls_back_to_largest(self):
+        faces = [{"box": (20, 20, 120, 120)}, {"box": (70, 30, 160, 120)}]
+        for point in ("0.8,0.8", "0.15,0.15", "nan,0.3", "bad"):
+            with self.assertRaises(SystemExit):
+                face_swap.face_index(faces, self.target(), {"target_point": point}, "target")
+
     def test_target_face_index_orders_by_size_and_all_faces_swaps_every_face(self):
         big, small = (15, 19, 80, MARKS), (30, 8, 40, [(130, 470), (150, 470), (140, 480), (132, 490), (148, 490)])
         graphs = graphs_with(detector=detector_with([big, small]))

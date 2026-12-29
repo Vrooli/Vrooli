@@ -1,5 +1,6 @@
 import type { Picture, Step } from "../api/steps";
 import { tools, toolById, type Tool, type ToolSetting } from "../api/tools.generated";
+import { findTools } from "./toolSearch";
 import { explainError } from "../app/problems";
 
 export type Values = Record<string, unknown>;
@@ -10,6 +11,13 @@ export const cardTools = tools.filter(t => t.where === "card" || t.where === "pr
 export const wordTool = toolById.text_to_image;
 export const light = toolById.adjust;
 export const crop = toolById.crop;
+export const needsBounds=(tool?:Tool)=>!!tool && (tool===crop || tool===toolById.resize || tool===toolById.canvas);
+// Instant masks blend same-size frames. Model masks must be declared inputs.
+export function canMask(tool?:Tool) {
+  return !!tool && (tool.engine==="compute"
+    ? !needsBounds(tool) && tool!==toolById.rotate && tool!==toolById.deskew
+    : tool.takes.some(port=>port.kind==="mask"));
+}
 export const pose = toolById.pose_generate;
 export const edit = toolById.edit_instruct;
 export const sketch = toolById.image_to_image;
@@ -46,10 +54,18 @@ export function canvasSize(step?:Step):Size|undefined {
 export function newStep(tool: Tool, values: Values = {}, size?: Size, id=uid()): Step {
   const params: Values = {};
   for (const item of tool.settings) {
-    if (item.id === "frame_operations" || item.id === "variations" || item.id === "seed" || item.more || item.default === "") continue;
+    if (item.id === "frame_operations" || item.id === "variations" || item.id === "seed" || (item.more && tool.engine!=="video") || item.default === "") continue;
     params[item.id] = item.id==="timestamps_ms" ? [0] : item.default;
   }
   if (tool === crop && size) Object.assign(params, { x: 0, y: 0 }, size);
+  if (tool===toolById.resize && size) Object.assign(params,size);
+  if (tool===toolById.canvas && size) {
+    // Border starts outside the source, never at a fixed thumbnail size.
+    const gap=Math.max(0,Math.min(Math.round(Math.min(size.width,size.height)*.05),
+      Math.floor((16384-Math.max(size.width,size.height))/2)));
+    const width=size.width+2*gap,height=size.height+2*gap;
+    Object.assign(params,width*height<=128_000_000?{width,height}:size);
+  }
   if (tool === wordTool) {
     for (const setting of tool.settings) {
       if (setting.id==="width" || setting.id==="height") params[setting.id]=setting.default;
@@ -171,24 +187,32 @@ export function bandValues(setting: ToolSetting, count: number) {
     Number(Math.min(max, min + Math.round(index * (max - min) / (count - 1) / step) * step).toFixed(5)));
 }
 
-export function planWords(request: string) {
-  const normal = (text: string) => text.toLowerCase().replace(/_/g, " ");
-  const parts = request.split(/\s*(?:,|;|\bthen\b|\n)\s*/i).filter(part => part.trim());
-  return parts.flatMap(part => {
-    const text = normal(part).trim();
-    const idea = ideas.find(i => text.includes(normal(i.name))) ??
-      ideas.find(i => /warm|warmer/.test(text) && /warm/.test(normal(i.name))) ??
-      ideas.find(i => /lighten|bright/.test(text) && /light/.test(normal(i.name)));
-    if (idea) return [newStep(idea.tool, idea.settings)];
-    const tool = cardTools.find(t => text.includes(normal(t.name)) || text === normal(t.id));
-    const candidate = tool ?? edit;
-    return candidate ? [newStep(candidate, asksFor(candidate, "prompt") ? {prompt: part.trim()} : {})] : [];
+export function planWords(request: string, tr?:(text:string)=>string) {
+  function command(part:string) {
+    const direct=findTools(cardTools,part,tr).direct;
+    if (direct) return newStep(direct);
+    const text=part.trim().toLowerCase();
+    const idea = ideas.find(i=>text===i.name.toLowerCase() || text===tr?.(i.name).toLowerCase()) ??
+      ideas.find(i=>/^(?:a bit )?warm(?:er)?$/.test(text) && /warm/i.test(i.name)) ??
+      ideas.find(i=>/^(?:a bit )?(?:lighten|brighten|brighter)$/.test(text) && /light/i.test(i.name));
+    if (idea) return newStep(idea.tool,idea.settings);
+  }
+  // A descriptive prompt often contains commas. Only expand a comma list
+  // when every item names a command, so prose stays a single model request.
+  return request.split(/\s*(?:;|,?\s*\bthen\b|\n)\s*/i).flatMap(chunk=>{
+    const prompt=chunk.trim();
+    if (!prompt) return [];
+    const commands=prompt.split(",").map(command);
+    if (commands.every((step):step is Step=>!!step)) return commands;
+    return edit ? [newStep(edit,{prompt})] : [];
   });
 }
 
 export function missing(step: Step, hasInput: boolean) {
   const tool = toolById[step.tool];
   if (!tool) return "Unavailable tool";
+  if (tool.engine==="video" && Number(step.params?.end_ms)>0 &&
+      Number(step.params?.end_ms)<=Number(step.params?.start_ms??0)) return "Choose an end after the start.";
   if ((tool===wordTool || tool===sketch) && !canvasSize(step)) return "The image dimensions exceed the limit.";
   if ((tool===wordTool || tool.takes.some(p=>p.name==="prompt" && p.required)) && !promptOf(step).trim()) return "Describe the picture first.";
   if (tool.takes.some(p => p.kind === "mask" && p.required) && !step.mask_ref) return "Choose an area first.";
@@ -217,18 +241,26 @@ export function collageStep(images:(Size & {id:string})[], columns:number, gap:n
 // once so the explanation and offered action agree, even on older pictures.
 export function stepProblem(error:string, kind?:ReturnType<typeof explainError>["kind"]) {
   if (!error) return {kind:"none", message:""};
+  if (/ask \(likeness\)/i.test(error))
+    return {kind:"likeness",message:"Confirm that everyone shown has agreed to this edit and where it will run."};
   if (kind==="refused" || kind==="access" || /refused|review blocked|forbidden|permission|not allowed/i.test(error)) {
     return {kind:"blocked", message:/refused|review blocked/i.test(error) ?
       "The required safety check refused this result. It cannot be released." : "This change is not allowed under your rules."};
   }
   if (kind==="limit" || /spend_limit|spending limit|out of credits|insufficient credits/i.test(error))
     return {kind:"limit",message:"Check the spending limit or choose a local tool."};
+  if (/capacity admission deny|waiting for capacity|insufficient cpu/i.test(error))
+    return {kind:"busy",message:"This computer is busy. Your changes are saved. Try again shortly."};
   if (/reviewer_unavailable|reviewer failed|checker unavailable|needed (?:for|by the) safety review|safety review.*not installed/i.test(error))
-    return {kind:"checker",message:"This computer needs the safety checker before it can finish the picture."};
+    return {kind:"checker",reviewer:/selected model is not installed: "([a-z0-9._-]+)" \(needed (?:for|by the) safety review\)/i.exec(error)?.[1],message:"This computer needs the safety checker before it can finish the picture."};
   if (/model.*not installed|choose an available model/i.test(error))
     return {kind:"model",message:"Open Models to check what still needs to be installed."};
   if (/cancelled|canceled/i.test(error))
     return {kind:"stopped",message:"Stopped. Your edits and earlier results are still here."};
+  if (/one target face at this position|no face detected in the target/i.test(error))
+    return {kind:"face",message:"Tap closer to the centre of the face in the main photo."};
+  if (/one source face at this position|no face detected in the reference/i.test(error))
+    return {kind:"face",message:"Tap closer to the centre of the face in the second photo."};
   if (/crop.*(?:larger|outside|bounds)/i.test(error))
     return {kind:"bounds",message:"The crop is larger than this photo. Choose a smaller area."};
   if (kind==="space" || /disk|no space|ENOSPC/i.test(error))

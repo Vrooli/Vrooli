@@ -138,6 +138,7 @@ it("keeps the changed slider and blocks leaving or export until a failed save ca
 });
 
 it.each([
+  ["reviewer_unavailable: capacity admission deny: insufficient cpu","This computer","computer is busy","/computer"],
   ["reviewer_unavailable","Manage models","safety checker", "/toolkit?tab=models"],
   ["ai: selected model is not installed","Manage models","Open Models", "/toolkit?tab=models"],
   ["spend_limit","Spending","spending limit", "/computer#spending"],
@@ -148,7 +149,10 @@ it.each([
   db.picture={...original,steps:[{id:"a",tool:"crop"}],status:"failed",error};
   const workspace=show();
   expect(await screen.findByRole("alert")).toHaveTextContent(message);
-  if(!["reviewer_unavailable","GPU out of memory"].includes(error)) {
+  if(error.includes("capacity admission deny")) {
+    expect(button("Try again")).toBeEnabled();
+    expect(screen.queryByRole("button",{name:"Manage models"})).toBeNull();
+  } else if(!["reviewer_unavailable","GPU out of memory"].includes(error)) {
     expect(screen.queryByRole("button",{name:"Try again"})).toBeNull();
   }
   tap("Send out");
@@ -247,5 +251,68 @@ it.each([
   show();
   await open(label);
   await screen.findByText(/^\/activity$/);
+  expect(stepsApi.render).not.toHaveBeenCalled();
+});
+
+it("shows the generation layer and elapsed time even while the percentage stays fixed",async()=>{
+  const stage="Encoding prompt · layer 1 of 36";
+  const now=vi.spyOn(Date,"now").mockReturnValue(Date.parse("2026-01-01T00:01:05Z"));
+  try {
+    db.picture={...original,status:"running",active_job:{id:"job",state:"running",progress:20,stage,started_at:"2026-01-01T00:00:00Z"}};
+    show();
+    expect(await screen.findByText(stage)).toBeVisible();
+    expect(screen.getByRole("timer")).toHaveTextContent("1:05");
+    now.mockReturnValue(Date.parse("2026-01-01T00:01:06Z"));
+    await waitFor(()=>expect(screen.getByRole("timer")).toHaveTextContent("1:06"),{timeout:2500});
+  } finally {
+    now.mockRestore();
+  }
+});
+
+it("offers comparison and a direct phone export after a one-result repair",async()=>{
+  db.picture={...original,status:"completed",result_ref:"out/fixed",steps:[
+    {id:"fix",tool:"deblur",state:"good",result_ref:"out/fixed",results:[{ref:"out/fixed",recipe:"fix"}]}]};
+  const workspace=show("/studio/hill?picture=p&step=fix",true);
+  await open("Compare");
+  expect(document.querySelector(".ts-compare")).toBeVisible();
+  tap("Keep working");
+  expect(screen.queryByRole("button",{name:"Make more"})).toBeNull();
+  tap("Send out");
+  await waitFor(()=>expect(workspace.sendOut).toHaveBeenCalledWith(expect.objectContaining({ref:"out/fixed"})));
+});
+
+it("drops a delayed export when the editor closes",async()=>{
+  const workspace=show();
+  await screen.findByRole("button",{name:"Send out"});
+  await waitFor(()=>expect(media.loadImage).toHaveBeenCalled());
+  let release!:(image:HTMLImageElement)=>void;
+  vi.mocked(media.loadImage).mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  tap("Send out");
+  expect(await screen.findByRole("button",{name:"Preparing files…"})).toBeDisabled();
+  await waitFor(()=>expect(release).toBeDefined());
+  tap("Done");
+  await screen.findByText(/^\/$/);
+  release(new Image(1200,800));
+  await Promise.resolve();
+  expect(workspace.sendOut).not.toHaveBeenCalled();
+});
+
+it("explains capacity waits on quick edits without inventing a cancellable job", async()=>{
+  db.picture={...original,status:"running",review_stage:"Waiting for capacity to check the picture",
+    steps:[{id:"title",tool:"overlay",params:{text:"Coast"}}]};
+  show();
+  expect(await screen.findByRole("button",{name:/Waiting for capacity to check/})).toBeVisible();
+  expect(screen.queryByRole("button",{name:"Cancel job"})).toBeNull();
+});
+
+it("explains the last measured refusal while the scheduler rechecks it",async()=>{
+  await i18n.changeLanguage("en");
+  db.picture={...original,status:"running",active_job:{state:"admitting",progress:0,capacity_wait:true,
+    waiting_since:new Date(Date.now()-65000).toISOString(),
+    shortfall:{pool:"vram",available:1024**3,requested:3.5*1024**3}},
+    steps:[{id:"step",tool:"deblur",state:"waiting"}]};
+  show();
+  expect(await screen.findByText(/GPU memory · 1 of 3.5 GiB · Retrying automatically/)).toBeVisible();
+  expect(screen.getByRole("timer")).toHaveTextContent(/^1:0/);
   expect(stepsApi.render).not.toHaveBeenCalled();
 });

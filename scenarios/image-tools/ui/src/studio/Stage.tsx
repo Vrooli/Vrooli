@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Columns2, Layers, Minus, Plus, X } from "lucide-react";
 import { toolById } from "../api/tools.generated";
 import { IconButton } from "../app/controls";
-import type { Size } from "./model";
+import { useZoom } from "./useZoom";
+import { SendButton } from "./SendButton";
+import { FaceMarker } from "./FaceSwap";
+import { moveFace, pickFace } from "./faceSelection";
 import { BrushSurface } from "./Brush";
 import { Preview } from "./Preview";
 import { Compare, Results } from "./Compare";
@@ -50,59 +53,15 @@ function Blank({editor:e}:{editor:Editor}) {
   </div>;
 }
 
-const fit = {z:1,x:0,y:0};
-function useZoom(size:Size, disabled:boolean) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pan,setPan] = useState(fit);
-  const pointers = useRef(new Map<number,[number,number]>());
-  const drag = useRef(false);
-  const pixels = ()=>Math.max(1, size.width/(ref.current?.clientWidth || size.width));
-  const more = (delta:number)=>setPan(p=>delta===0 ? fit : {...p,z:Math.max(1,Math.min(12,p.z*delta))});
-  function toggle(){setPan(p=>p.z===1 ? {x:0,y:0,z:Math.max(2,pixels())}:fit);}
-  function start(e: PointerEvent<HTMLButtonElement>){
-    if(disabled) return;
-    drag.current=pointers.current.size>0;
-    pointers.current.set(e.pointerId,[e.clientX,e.clientY]);
-    e.currentTarget.setPointerCapture(e.pointerId);
-  }
-  function move(e: PointerEvent<HTMLButtonElement>){
-    const last=pointers.current.get(e.pointerId);
-    if(!last) return;
-    const [x,y]=last;
-    const deltaX=e.clientX-x,deltaY=e.clientY-y;
-    const other=Array.from(pointers.current.entries()).find(([id])=>id!==e.pointerId)?.[1];
-    if(other){
-      const [a,b]=other;
-      more(Math.hypot(a-e.clientX,b-e.clientY)/Math.max(1,Math.hypot(a-x,b-y)));
-    } else if(pan.z>1) {
-      setPan(p=>({...p,x:p.x+deltaX,y:p.y+deltaY}));
-    }
-    if(Math.abs(deltaX)+Math.abs(deltaY)>2) drag.current=true;
-    pointers.current.set(e.pointerId,[e.clientX,e.clientY]);
-  }
-  function end(e:PointerEvent<HTMLButtonElement>) {pointers.current.delete(e.pointerId);}
-  useEffect(()=>{
-    function key(event:KeyboardEvent){
-      if(disabled || document.querySelector("dialog[open]") || !(event.target instanceof HTMLElement) || event.target.closest("input,textarea,dialog,select") || event.ctrlKey || event.metaKey) return;
-      if(event.key==="+" || event.key==="=") more(1.3);
-      if(event.key==="-") more(.77);
-      if(event.key==="0") more(0);
-      if(event.key==="1") setPan({x:0,y:0,z:pixels()});
-    }
-    document.addEventListener("keydown",key);
-    return ()=>document.removeEventListener("keydown",key);
-  });
-  return {ref,pan,more,toggle,start,move,end,drag};
-}
-
 export function Stage({editor:e}:{editor:Editor}) {
   const {tr,phone,video,size,current,prior,step,original,test,paint}=e;
   const [held,setHeld] = useState(false);
   const [time,setTime]=useState(0);
-  const zoom = useZoom(size,!!paint||!!e.sheet);
-  const {x,y,z}=zoom.pan;
+  const zoom = useZoom(size,!!paint || !!e.sheet || e.compare || e.takes);
+  const {x,y,k:z}=zoom.pan;
   const delay=useRef<number>();
-  useEffect(()=>()=>window.clearTimeout(delay.current),[]);
+  useEffect(()=>()=>window.clearTimeout(delay.current),[current,step?.id,e.panel,e.sheet]);
+  const swapping=!!e.card && e.card===toolById.face_swap && !step?.off && !held;
   const cropping=!held && !step?.off && step?.tool===toolById.crop?.id;
   const bounds=held && e.opening.photo ? e.opening.photo : size;
   const ratio=cropping ? (Number(step?.params?.width)||bounds.width)/(Number(step?.params?.height)||bounds.height) : bounds.width/bounds.height;
@@ -118,21 +77,29 @@ export function Stage({editor:e}:{editor:Editor}) {
     <div className="ts-bounds">
       <div className="ts-figure" ref={zoom.ref} aria-busy={e.busy || e.pendingArea || e.sizing}
         style={{...dimensions,transform:["translate(",x,"px,",y,"px) scale(",z,")"].join("")}}
-        onWheel={event=>{if(!paint) zoom.more(event.deltaY<0?1.1:.91);}}>
+        onWheel={zoom.wheel}>
         {clip ? <video src={currentURL} controls playsInline onTimeUpdate={event=>setTime(Math.round(event.currentTarget.currentTime*1000))}><track kind="captions"/></video> :
         <Bands editor={e}>
-          {e.blank ? <Blank editor={e}/> : <button className="ts-picture" disabled={!!paint} aria-label={tr("Tap a thing")}
-            onPointerDown={zoom.start} onPointerMove={zoom.move} onPointerUp={zoom.end} onPointerCancel={zoom.end}
-            onDoubleClick={()=>{window.clearTimeout(delay.current);zoom.toggle();}}
+          {e.blank ? <Blank editor={e}/> : <button className="ts-picture" disabled={!!paint} aria-label={tr(swapping?"Tap the face to replace":"Tap a thing")}
+            aria-describedby={swapping?"ts-face-keys":undefined}
+            onKeyDown={event=>{if(swapping)moveFace(event,e,"target");}}
+            onPointerDown={zoom.start} onPointerMove={zoom.move} onPointerUp={zoom.end} onPointerCancel={zoom.end} onLostPointerCapture={zoom.end}
+            onDoubleClick={event=>{window.clearTimeout(delay.current);zoom.toggle(event);}}
             onClick={event=>{
-              if(zoom.drag.current || video) return;
-              if(event.detail===0) {e.findArea();return;}
+              if((event.detail!==0 && zoom.drag.current) || video) return;
+              if(event.detail===0) {
+                if(!swapping)e.findArea();
+                else if (!step?.params?.target_point) pickFace(e,"target",.5,.5);
+                return;
+              }
               const rect=event.currentTarget.getBoundingClientRect();
               const dx=(event.clientX-rect.left)/rect.width,dy=(event.clientY-rect.top)/rect.height;
+              if(swapping) {if(!e.sizing && event.detail===1)pickFace(e,"target",dx,dy);return;}
               window.clearTimeout(delay.current);
               delay.current=window.setTimeout(()=>void e.tap(dx,dy),250);
             }}>
               <Preview source={media} step={draft && !held ? step : undefined} size={1024} alt={e.source.title}/>
+              {swapping && media===prior && <FaceMarker point={step?.params?.target_point} zoom={z}/>}
               {mask && !paint && <span className="ts-masked" style={{maskImage:"url("+mediaUrl(e.libraryId,mask)+")"}}/>}
             </button>}
           {paint && <BrushSurface paint={paint} change={e.setPaint} size={size}/>}
@@ -159,7 +126,10 @@ export function Stage({editor:e}:{editor:Editor}) {
           onKeyDown={ev=>{if(ev.key===" " || ev.key==="Enter")setHeld(true);}} onKeyUp={()=>setHeld(false)}>
           <Columns2 size={15}/>{!phone && tr("Before")}</button>}
         {phone && <span className="gap"/>}
-        <button className="chip" aria-label={tr("Take apart")} onClick={()=>e.findArea()}><Layers size={16}/>{!phone && tr("Take apart")}</button>
+        {phone && !swapping && !e.busy && !e.old.length && !e.sheet && <>
+          <SendButton editor={e} className="chip ts-export"/><span className="gap"/>
+        </>}
+        {swapping ? <span>{tr("Tap the face to replace")}</span> : <button className="chip" aria-label={tr("Take apart")} onClick={()=>e.findArea()}><Layers size={16}/>{!phone && tr("Take apart")}</button>}
         {!phone && <><span className="gap"/><div className="ts-zoom">
           <IconButton label={tr("Zoom out")} onClick={()=>zoom.more(.8)}><Minus size={17}/></IconButton>
           <button onClick={()=>zoom.more(0)}>{z===1?tr("Fit"):String(Math.round(z*100))+"%"}</button>
@@ -168,7 +138,7 @@ export function Stage({editor:e}:{editor:Editor}) {
       </>}
     </div>}
     {e.target && !e.pendingArea && <button className="ts-progress" onClick={()=>e.locate("")}>{tr("Tap in the photo")} · {e.target} <X size={16}/></button>}
-    {e.pendingArea && <div role="status" className="ts-progress">{tr("Finding the edge…")}</div>}
+    {e.pendingArea && <div role="status" className="ts-progress">{tr("Finding the edge…")} <button className="line" onClick={e.cancelArea}>{tr("Cancel")}</button></div>}
     {e.imageError ? <div role="alert" className="ts-progress">{tr("This photo could not be opened.")} <button className="line" onClick={()=>void e.reloadImage()}>{tr("Try again")}</button></div> :
       e.sizing && !e.busy && <div role="status" className="ts-progress">{tr("Loading…")}</div>}
   </div>;

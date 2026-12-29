@@ -184,17 +184,17 @@ it("sends typed settings with defaults, units and exact wire values",()=>{
       {id:"raw",name:"Words",type:"text",default:""},
       {id:"amount",name:"Level",type:"slider",min:0,max:10,default:4},
     ]}/>);
-  const number=screen.getByRole("spinbutton");
+  const number=screen.getByRole("spinbutton",{name:"Number"});
   fireEvent.change(number,{target:{value:"42"}});
   fireEvent.blur(number);
   fireEvent.click(screen.getByRole("checkbox"));
-  fireEvent.change(screen.getByRole("combobox"),{target:{value:"top-right"}});
+  fireEvent.click(screen.getByRole("radio",{name:"Top-right"}));
   const tint=screen.getByLabelText(/Tint/);
   expect(tint).toHaveValue("#000000");
   fireEvent.change(tint,{target:{value:"#ff22ee"}});
   fireEvent.change(screen.getByRole("textbox"),{target:{value:"hello"}});
   fireEvent.doubleClick(screen.getByRole("slider"));
-  expect(change.mock.calls).toEqual([["n",42],["n",8],["toggle",false],["anchor","top-right"],["colour","#ff22ee"],["raw","hello"],["amount",4]]);
+  expect(change.mock.calls).toEqual([["n",42],["toggle",false],["anchor","top-right"],["colour","#ff22ee"],["raw","hello"],["amount",4]]);
 });
 
 function pick(multiple=true) {
@@ -257,4 +257,20 @@ it("lets an owner bring in missing photos, or choose a single image",async()=>{
   fireEvent.change(screen.getByRole("searchbox"),{target:{value:"mountain"}});
   fireEvent.click(await screen.findByRole("button",{name:"one"}));
   expect(choose).toHaveBeenCalledWith(["one"]);
+});
+
+it("coalesces a burst of full-size edits and cancels obsolete server work",async()=>{
+  const send=vi.spyOn(stepsApi,"preview").mockImplementation(()=>new Promise<Blob>(()=>{}));
+  const tile=(width:number)=><Preview source="library:pic" size={1024} step={{id:"r",tool:"resize",params:{width}}}/>;
+  const {rerender,unmount}=show(tile(100));
+  for(let width=101;width<=120;width++) rerender(tile(width));
+  await waitFor(()=>expect(send).toHaveBeenCalledOnce());
+  expect(send.mock.calls[0]?.[1].params).toMatchObject({width:120});
+  const signal=send.mock.calls[0]?.[3];
+  expect(signal?.aborted).toBe(false);
+  rerender(tile(130));
+  expect(signal?.aborted).toBe(true);
+  await waitFor(()=>expect(send).toHaveBeenCalledTimes(2));
+  unmount();
+  expect(send.mock.calls[1]?.[3]?.aborted).toBe(true);
 });

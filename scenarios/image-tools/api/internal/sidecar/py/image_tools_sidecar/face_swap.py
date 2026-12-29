@@ -402,6 +402,28 @@ def sorted_faces(faces):
     return sorted(faces, key=face_area, reverse=True)
 
 
+def face_index(faces, image, options, role):
+    """Resolve a tap against the exact detections used for this swap."""
+    point = options.get(role + "_point")
+    if not point:
+        return int(options.get(role + "_face", 0))
+    try:
+        x, y = map(float, point.split(","))
+        if not (0 <= x <= 1 and 0 <= y <= 1):
+            raise ValueError
+    except (ValueError, AttributeError):
+        _common.fail(f"invalid {role} face position", code=2)
+    x, y = x * image.width, y * image.height
+    matches = []
+    for index, face in enumerate(faces):
+        left, top, right, bottom = face["box"]
+        if left <= x <= right and top <= y <= bottom:
+            matches.append(index)
+    if len(matches) != 1:
+        _common.fail(f"could not identify one {role} face at this position", code=9)
+    return matches[0]
+
+
 def select_targets(faces, index, every):
     if every:
         return faces
@@ -428,7 +450,7 @@ def prepare_swap(np, Image, ImageFilter, graphs, reference, options):
     ref_faces = sorted_faces(detect_faces(np, Image, graphs.detector, reference, threshold))
     if not ref_faces:
         _common.fail("no face detected in the reference image; nothing to take the identity from", code=9)
-    source_index = int(options.get("source_face", 0))
+    source_index = face_index(ref_faces, reference, options, "source")
     if source_index >= len(ref_faces):
         _common.fail(f"source_face {source_index} is out of range: the reference image has {len(ref_faces)} detected face(s)", code=2)
     source_id = embed_face(np, Image, graphs, reference, ref_faces[source_index]["landmarks"])
@@ -494,7 +516,9 @@ def swap_image(np, Image, ImageFilter, graphs, target, reference, options):
     faces = sorted_faces(detect_faces(np, Image, graphs.detector, target, threshold))
     if not faces:
         _common.fail("no face detected in the target image; nothing to swap", code=9)
-    chosen = select_targets(faces, int(options.get("target_face", 0)), bool(options.get("all_faces", False)))
+    if options.get("target_point") and options.get("all_faces"):
+        _common.fail("choose one face or all faces", code=2)
+    chosen = select_targets(faces, face_index(faces, target, options, "target"), bool(options.get("all_faces", False)))
     return swap_targets(np, Image, ImageFilter, graphs, target, chosen, len(faces), prepared)
 
 

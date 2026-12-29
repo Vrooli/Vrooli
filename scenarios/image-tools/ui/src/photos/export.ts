@@ -8,20 +8,23 @@ interface Answer {
   verdict: "allow" | "ask" | "refuse";
   because?: { id: string; why: string; ways: string[]; level: number }[];
   must?: string[];
+  confirmations?: string[];
   origin: { steps?: string[]; models?: string[]; sell: string; made: string };
 }
 
-export type Size = "web" | "full" | "print" | "square" | "clear";
+export type Size = "web" | "full" | "print" | "square" | "clear" | "custom";
 export function dimensions(
   source: Pick<SendSource, "width" | "height">,
   size: Size,
   printWidth: number,
   printHeight: number,
+  longEdge = 2048,
 ) {
   if (size === "square") return { width: 1080, height: 1080, fit: "cover" };
   if (size === "print" && printWidth && printHeight)
     return { width: Math.round(printWidth * 300), height: Math.round(printHeight * 300), fit: "cover" };
-  const ratio = size === "web" ? Math.min(1, 2048 / Math.max(1, source.width, source.height)) : 1;
+  const limit = size === "custom" ? longEdge : size === "web" ? 2048 : Infinity;
+  const ratio = Math.min(1, limit / Math.max(1, source.width, source.height));
   return {
     width: Math.max(1, Math.round(source.width * ratio)),
     height: Math.max(1, Math.round(source.height * ratio)),
@@ -43,8 +46,13 @@ export function useDecision(input: { ref: string; sell?: boolean }, enabled = tr
           (!Array.isArray(answer.because) ||
             !answer.because.every(
               (reason: NonNullable<Answer["because"]>[number] | null) =>
-                typeof reason?.id === "string" && typeof reason.why === "string" && Number.isFinite(reason.level),
+                typeof reason?.id === "string" &&
+                typeof reason.why === "string" &&
+                Number.isFinite(reason.level),
             ))) ||
+        (answer.confirmations != null &&
+          (!Array.isArray(answer.confirmations) ||
+            !answer.confirmations.every((key) => key === "terms" || key === "likeness"))) ||
         (answer.must != null && !Array.isArray(answer.must)) ||
         (answer.verdict !== "allow" && !answer.because?.some((reason) => reason.why))
       ) {
@@ -55,6 +63,53 @@ export function useDecision(input: { ref: string; sell?: boolean }, enabled = tr
     retry: false,
     gcTime: 0,
   });
+}
+
+function isRule(value: unknown): value is { id: string; when: Record<string, unknown> } {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    "id" in value &&
+    typeof value.id === "string" &&
+    "when" in value &&
+    !!value.when &&
+    typeof value.when === "object" &&
+    !Array.isArray(value.when)
+  );
+}
+
+// Current servers return the confirmations alongside the decision. Only
+// older hosts need a separate rules request to identify the question.
+export function useExportQuestions(decision?: Answer) {
+  const needs = decision?.verdict === "ask";
+  const legacy = needs && !decision.confirmations;
+  const rules = useQuery({
+    queryKey: ["send-questions"],
+    enabled: legacy,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const response = await jsonRequest<{ rules: unknown[] } | null>(
+        "/safety/rules",
+        "GET",
+        undefined,
+        signal,
+      );
+      if (!Array.isArray(response?.rules) || !response.rules.every(isRule))
+        throw new Error("Couldn’t verify this export.");
+      return response.rules;
+    },
+  });
+  if (!legacy) return { questions: needs ? (decision.confirmations ?? []) : [] };
+  const pending = new Set(decision.because?.map((reason) => reason.id));
+  const questions =
+    rules.data
+      ?.filter((r) => pending.has(r.id))
+      .flatMap((r) =>
+        Object.keys(r.when)
+          .filter((k) => k === "ok.terms" || k === "ok.likeness")
+          .map((k) => k.slice(3)),
+      ) ?? [];
+  return { questions, lookup: rules };
 }
 
 export async function exportFile(
@@ -69,7 +124,10 @@ export async function exportFile(
     signal,
   });
   if (res.status === 409) {
-    const answer = (await res.json().catch(() => null)) as { because?: { why: string }[]; message?: string } | null;
+    const answer = (await res.json().catch(() => null)) as {
+      because?: { why: string }[];
+      message?: string;
+    } | null;
     throw new Error(answer?.because?.[0]?.why || answer?.message || res.statusText);
   }
   if (!res.ok) throw await decodeApiError(res);
@@ -83,5 +141,7 @@ export async function exportFile(
   if (!blob.size) throw new Error("The exported file is empty.");
   // The local title can be a prompt or private camera filename. Deliver the
   // same neutral name as the server on disk, the clipboard and the share sheet.
-  return new File([blob], "picture." + (request.format === "jpeg" ? "jpg" : request.format), { type: blob.type });
+  return new File([blob], "picture." + (request.format === "jpeg" ? "jpg" : request.format), {
+    type: blob.type,
+  });
 }

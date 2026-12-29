@@ -88,6 +88,7 @@ type Request struct {
 	Host               capabilities.Host
 	AllowBYOK          bool
 	CapacityManagedGPU bool
+	Canvas             models.Canvas
 	// ForceCPU selects only models with a declared CPU path and resolves their
 	// local CPU backend even when the host has a fitting GPU.
 	ForceCPU bool
@@ -161,9 +162,10 @@ func (r *Resolver) Resolve(ctx context.Context, req Request) (Resolution, error)
 		AllowBYOK:          allowBYOK,
 		PreferRemote:       req.PreferRemote,
 		CapacityManagedGPU: req.CapacityManagedGPU,
-		ForceCPU:           req.ForceCPU,
-		RightsEvaluator:    req.RightsEvaluator,
-		Context:            ctx,
+		Canvas:             req.Canvas, Conditioned: len(req.Adapters) > 0,
+		ForceCPU:        req.ForceCPU,
+		RightsEvaluator: req.RightsEvaluator,
+		Context:         ctx,
 	}, req.IsEnabled)
 	if err != nil {
 		return Resolution{}, err

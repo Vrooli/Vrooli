@@ -18,6 +18,12 @@ export function assetName(job: Job) {
   return job.request?.modelId || metadata(job).model_id;
 }
 
+export function ongoingSetup(jobs: Job[], id: string) {
+  return jobs.find(
+    (job) => active(job) && (job.operation === "model_install" || job.operation === "model_provision") && assetName(job) === id,
+  );
+}
+
 export function taskName(job: Job) {
   if (download(job)) return "Download";
   if (job.operation === "model_provision") return "Model setup";
@@ -87,7 +93,7 @@ export function jobStatus(job: Job) {
     case JobState.SUCCEEDED:
       return "Done";
     case JobState.ADMITTING:
-      return job.message === "waiting for capacity" ? "Waiting for capacity" : "Preparing";
+      return metadata(job).capacity_wait === "true" ? "Waiting for capacity" : "Preparing";
     case JobState.RUNNING:
       return download(job) ? "Downloading" : "Running";
     case JobState.QUEUED:
@@ -138,9 +144,11 @@ export function useJobs(enabled = true) {
 export function useJob(id?: string) {
   const activity = useJobs(!!id);
   const found = activity.jobs.find((job) => job.id === id);
-  const direct = useQuery({
+  const direct = useQuery<Job>({
     queryKey: ["jobs", "detail", id],
     enabled: !!id && !found && !activity.isLoading,
+    // A long download can roll off the first page before it finishes.
+    refetchInterval: (q) => q.state.data && active(q.state.data) ? 2_000 : false,
     queryFn: async ({ signal }) => {
       const { job } = await jobsClient.getJob({ id }, { signal });
       if (!job || job.id !== id) throw new Error("This job is no longer available.");

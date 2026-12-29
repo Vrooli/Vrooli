@@ -1,7 +1,6 @@
 import { useCallback } from "react";
 import { useTranslation } from "../i18n";
 import en from "../i18n/locales/en.json";
-import { strings } from "../consts/strings";
 
 export const brand = en.app.title;
 type Key = keyof typeof en.ui;
@@ -16,7 +15,7 @@ export function useWords() {
     (text: string): string => {
       const key = keys.get(text);
       if (!key || language === "en") return text;
-      const value: unknown = i18n.getResource(language, "translation", strings.ui[key]);
+      const value: unknown = i18n.getResource(language, "translation", "ui."+key);
       return typeof value === "string" ? value : text;
     },
     [i18n, language],

@@ -44,7 +44,8 @@ help: ## Show the supported scenario entrypoints
 	@printf "  make library-benchmark           Measure 200,000-item photo catalog paging and search\n"
 	@printf "  make gpu-capability-check       Fail unless the installed SD and ONNX paths expose their qualified GPU operations\n"
 	@printf "  make gpu-capability-test-genie  Run Test Genie's unit phase, including the live GPU doctor regression on NVIDIA hosts\n"
-	@printf "  make gpu-backend-check          Fail if text_to_image has no GPU-capable backend\n"
+	@printf "  make gpu-e2e                    Generate locally, decode the PNG and verify GPU claims and release\n"
+	@printf "  make gpu-backend-check          Require a GPU-capable stable-diffusion.cpp backend\n"
 	@printf "  make onnx-gpu-backend-check     Fail if ONNX CUDA is unavailable for background removal or segmentation\n"
 	@printf "  make onnx-bg-removal-speedup-e2e Require a rights-qualified model and measure admitted CPU/CUDA removal\n"
 	@printf "  make sam2-segment-cpu-e2e        Capture SAM2 CPU segmentation baseline\n"
@@ -177,7 +178,7 @@ headless-ai-e2e: ## Run no-download AI/analyze CLI E2E checks
 	test -s "$$normal" || { printf "headless-ai-e2e failed: normal-map output is empty\n"; exit 1; }; \
 	printf "Headless AI E2E passed: probe, quality, duplicate, naturalize, normal-map\n"
 
-gpu-backend-check: ## Fail when the installed text-to-image backend is CPU-only
+gpu-backend-check: ## Require the GPU build of stable-diffusion.cpp
 	@set -eu; \
 	if ! command -v jq >/dev/null 2>&1; then printf "gpu-backend-check failed: jq is required to inspect doctor JSON.\n" >&2; exit 1; fi; \
 	backends_json=$$(image-tools backends doctor --json 2>/dev/null || true); \
@@ -254,50 +255,14 @@ sam2-segment-gpu-e2e: ## Run SAM2 segmentation on the same fixed fixture with a 
 sam2-residency-profile: ## Compare cold and warm CPU/CUDA SAM2 service inference on three fixed-fixture requests per tier
 	@bash scripts/sam2-residency-profile.sh
 
-gpu-e2e: gpu-backend-check ## Attended GPU text-to-image E2E when backend + model are provisioned
-	@set -eu; \
-	if ! command -v jq >/dev/null 2>&1; then \
-		printf "SKIP gpu-e2e: jq is required to inspect doctor/select JSON.\n"; \
-		exit 0; \
-	fi; \
-	selection=$$(image-tools models select text_to_image --json); \
-	model=$$(printf "%s" "$$selection" | jq -r '.model.id'); \
-	if ! printf "%s" "$$selection" | jq -e '.gpu_viable == true' >/dev/null; then \
-		reason=$$(printf "%s" "$$selection" | jq -r '.reason // "not GPU viable"'); \
-		warnings=$$(printf "%s" "$$selection" | jq -r '(.warnings // []) | join("; ")'); \
-		printf "SKIP gpu-e2e: text_to_image is not GPU-viable on this host. %s %s\n" "$$reason" "$$warnings"; \
-		exit 0; \
-	fi; \
-	resolution=$$(image-tools models explain text_to_image --model "$$model" --json); \
-	if ! printf "%s" "$$resolution" | jq -e '.resolution.gpu_viable == true and .resolution.tier == "local-gpu"' >/dev/null; then \
-		tier=$$(printf "%s" "$$resolution" | jq -r '.resolution.tier // "unknown"'); \
-		printf "gpu-e2e failed: GPU-viable text_to_image resolved to %s; a CPU-only backend must not serve this GPU-capable operation.\n" "$$tier"; \
-		exit 1; \
-	fi; \
-	backends_json=$$(image-tools backends doctor --json 2>/dev/null || true); \
-	if ! printf "%s" "$$backends_json" | jq -e '.backends[] | select(.name == "stable-diffusion.cpp") | select((.operations // []) | index("text_to_image")) | .available == true' >/dev/null; then \
-		detail=$$(printf "%s" "$$backends_json" | jq -r '.backends[] | select(.name == "stable-diffusion.cpp") | .detail' | head -1); \
-		provision=$$(printf "%s" "$$backends_json" | jq -r '.backends[] | select(.name == "stable-diffusion.cpp") | .provision' | head -1); \
-		printf "SKIP gpu-e2e: stable-diffusion.cpp is not provisioned for text_to_image. %s. %s\n" "$$detail" "$$provision"; \
-		exit 0; \
-	fi; \
-	if ! image-tools models get "$$model" --json | jq -e '.model.install.installed == true' >/dev/null; then \
-		printf "Model %s is not installed; submitting governed install job...\n" "$$model"; \
-		image-tools models install "$$model" --wait; \
-	fi; \
-	out=$${GPU_E2E_OUT:-$$(mktemp --suffix=.png)}; \
-	mkdir -p "$$(dirname "$$out")"; \
-	printf "Running GPU E2E: model=%s output=%s\n" "$$model" "$$out"; \
-	image-tools ai generate --model "$$model" --require-gpu --prompt "a small red cube on a neutral tabletop" --negative "text, watermark, logo" --width 256 --height 256 --steps 8 --cfg-scale 5 --seed 42 --wait --out "$$out"; \
-	test -s "$$out" || { printf "gpu-e2e failed: %s is empty\n" "$$out"; exit 1; }; \
-	printf "GPU E2E produced %s\n" "$$out"
+gpu-e2e: ## Prove generation on the installed default GPU model with no acquisition or reclaim
+	@python3 scripts/gpu_e2e.py
 
 # =============================================================================
 # Conditioning-adapter attended GPU E2E (plan Phase 7). Each target proves one
 # adapter kind on SD1.5 @ 512 with sequential offload (fits ~7-8 GB). They are
-# NOT part of `make test` / the default `vrooli scenario test` run. They mirror
-# gpu-e2e's skip-gracefully discipline: a missing prerequisite SKIPs (exit 0)
-# with a precise reason rather than failing.
+# NOT part of `make test` / the default `vrooli scenario test` run. Conditioning checks
+# report a missing optional adapter as a skip.
 #
 # Bootstrap note: an adapter ships Ready=false (no vaporware). The resolver
 # refuses a conditioned submit until Ready=true, so these targets SKIP with the

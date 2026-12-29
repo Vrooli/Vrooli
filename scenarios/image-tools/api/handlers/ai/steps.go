@@ -13,6 +13,7 @@ import (
 
 	internalai "image-tools/internal/ai"
 	"image-tools/internal/capability"
+	"image-tools/internal/models"
 	"image-tools/internal/steps"
 )
 
@@ -102,5 +103,6 @@ func planRequest(op string, params *sharedv1.AIParams, modelOverride string) int
 		ForceCPU: params.GetForceCpu(), Role: params.GetOpenrouterRole(), Adapters: adapterRequests(params),
 		AutoAcquire: autoAcquireForParams(params), Prompt: params.GetPrompt(), Variations: int(params.GetVariations()),
 		EditStyle: params.GetEditStyle(), MaxWaitSeconds: maxWaitForParams(params), MaxCostUSD: maxCostForParams(params),
+		Canvas:          models.Canvas{Width: params.GetWidth(), Height: params.GetHeight()},
 		ConsentAffirmed: params.GetConsentAffirmed()}
 }

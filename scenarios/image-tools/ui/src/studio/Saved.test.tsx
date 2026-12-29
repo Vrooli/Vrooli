@@ -13,7 +13,7 @@ it("selects nothing for a batch, even when editing an existing picture",async()=
   await press("Do this to more");
   expect(await screen.findByRole("button",{name:"Try 3 first"})).toBeDisabled();
   await user.click(await screen.findByRole("button",{name:"Second"}));
-  expect(button("Try 3 first")).toBeEnabled();
+  expect(button("Apply")).toBeEnabled();
   await press("None");
   expect(button("Try 3 first")).toBeDisabled();
 });
@@ -152,9 +152,9 @@ it("restricts the batch to the original Photos selection and offers undo after c
   const apply=batchPhotos();
   const workspace=show("/studio/hill",false,{state:{assetIds:["hill","two",null]}});
   await open("Do this to more (1)");
-  await open("two");
+  expect(await screen.findByRole("button",{name:"two"})).toHaveAttribute("aria-pressed","true");
   expect(sheet().queryByRole("button",{name:"three"})).toBeNull();
-  inSheet("Try 3 first");
+  inSheet("Apply");
   await sheet().findByRole("button",{name:"Done"});
   expect(sheet().getByRole("status")).toHaveTextContent("1 / 1 photo done");
   inSheet("Done");

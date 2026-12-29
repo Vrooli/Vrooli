@@ -8,7 +8,6 @@ import { requireElement } from "../test-utils";
 import { original, photo, user, button, slider, press, show, setupStudio, tap, open, sheet, inSheet, menu, more, drawing } from "../test-utils/studio";
 import * as selection from "../api/selection";
 import * as photos from "../photos/data";
-import * as media from "./media";
 
 const db=setupStudio();
 
@@ -70,8 +69,6 @@ it("shows the stored names in this photo without starting face or pet detection"
 const selectionResult=()=>create(SegmentResultSchema,{maskRef:"out/region",areaFraction:.1,regionClass:"Sky",
   suggestedEdits:[{operation:"adjust",label:"Lighten sky",requiresPrompt:false}]});
 function selectArea() {
-  const bytes=new Blob(["input"]);
-  vi.spyOn(media,"mediaBytes").mockResolvedValue(bytes);
   return vi.spyOn(selection,"segment").mockResolvedValue(selectionResult());
 }
 
@@ -82,16 +79,16 @@ it("turns a named detection into a targeted change and keeps the mask on the ste
     label:"dog",model_id:"test",model_version:"1",source_job_id:"sample",created_at:"",subject_label:"Moss"}],
     imported_evidence:[],imported_evidence_truncated:false});
   show();
-  await open("Moss");
+  await user.click(await screen.findByRole("button",{name:"Moss"}));
   await open("Lighten sky");
-  expect(select).toHaveBeenCalledWith(expect.objectContaining({points:[{x:.5,y:.375}]}));
+  expect(select).toHaveBeenCalledWith(expect.objectContaining({inputRef:"library:hill",signal:expect.any(AbortSignal),points:[{x:.5,y:.375}]}));
   expect(button("Selected area")).toBeEnabled();
   await waitFor(()=>expect(db.picture.steps[0]?.mask_ref).toBe("out/region"));
   tap("Selected area");
   inSheet("Whole photo");
   expect(button("Whole photo")).toBeEnabled();
   tap("Whole photo");
-  inSheet("Subject");
+  await press("Subject");
   await screen.findByRole("button",{name:"Selected area"});
   expect(select).toHaveBeenLastCalledWith(expect.objectContaining({mode:selection.SegmentMode.AUTO,points:[]}));
 });
@@ -102,7 +99,7 @@ it("offers removal only on the detected stranger and waits for confirmation",asy
     index:0,x:.125,y:0,width:.25,height:.5,confidence:.94,detector_id:"test",detector_revision:"1",created_at:""}],
     imported_evidence:[],imported_evidence_truncated:false});
   show();
-  await open("Remove someone");
+  await user.click(await screen.findByRole("button",{name:"Remove someone"}));
   await waitFor(()=>expect(db.picture.steps[0]).toMatchObject({tool:"object_removal",mask_ref:"out/region"}));
   expect(select).toHaveBeenCalledWith(expect.objectContaining({points:[{x:.25,y:.25}]}));
   expect(stepsApi.render).not.toHaveBeenCalled();
@@ -231,10 +228,12 @@ it("writes trim marks from playback, adjusts the look and saves a list of frames
   tap("Start here");
   fireEvent.timeUpdate(movie,{target:{currentTime:1.1}});
   tap("End here");
+  expect(screen.getByRole("spinbutton",{name:"Start"})).toHaveValue(0.2);
+  expect(screen.getByRole("spinbutton",{name:"End"})).toHaveValue(1.1);
   tap("A little warmer");
   fireEvent.change(slider("Brightness"),{target:{value:17}});
   await waitFor(()=>expect(db.picture.steps[0]?.params).toMatchObject({
-    start_ms:200,end_ms:1100,frame_operations:[{operation:"adjust",params:{brightness:17,hue:-6}}]}));
+    start_ms:200,end_ms:1100,fps:24,frame_operations:[{operation:"adjust",params:{brightness:17,hue:-6}}]}));
   tap("Close");
   tap("Save this frame");
   fireEvent.timeUpdate(movie,{target:{currentTime:.5}});
@@ -320,4 +319,67 @@ it("paints an area on one step, adjusts it and reuses it on the next one",async(
   await open("Selected area");
   inSheet("Area 1");
   await waitFor(()=>expect(db.picture.steps.map(s=>s.mask_ref)).toEqual(["out/paint","out/paint"]));
+});
+
+it("opens unblur from search without irrelevant inputs and resumes its pending edit",async()=>{
+  show();
+  const search=await screen.findByRole("textbox",{name:"Say what to change, or find a tool"});
+  for (const query of ["unblur","fix blur"]) {
+    fireEvent.focus(search);
+    fireEvent.change(search,{target:{value:query}});
+    fireEvent.submit(search.closest("form")!);
+    expect(await screen.findByRole("heading",{name:"Sharpen a blurry photo"})).toBeVisible();
+    expect(screen.queryByRole("button",{name:"A photo, a style, a sketch"})).toBeNull();
+    expect(screen.queryByRole("button",{name:"Whole photo"})).toBeNull();
+    tap("Close");
+  }
+  await waitFor(()=>expect(db.picture.steps.map(s=>s.tool)).toEqual(["deblur"]));
+  expect(stepsApi.render).not.toHaveBeenCalled();
+});
+
+it("bases resize presets and locked edits on the source instead of a previous preview",async()=>{
+  show("/studio/hill?tool=resize");
+  const width=await screen.findByRole("spinbutton",{name:"Width"});
+  const height=screen.getByRole("spinbutton",{name:"Height"});
+  expect(width).toHaveValue(1200);
+  expect(height).toHaveValue(800);
+  tap("50%");
+  expect(width).toHaveValue(600);
+  expect(height).toHaveValue(400);
+  tap("75%");
+  expect(width).toHaveValue(900);
+  height.focus();
+  fireEvent.change(height,{target:{value:"320"}});
+  await user.keyboard("{Control>}s{/Control}");
+  expect(width).toHaveValue(480);
+  await waitFor(()=>expect(db.picture.steps[0]?.params).toMatchObject({width:480,height:320}));
+  expect(screen.queryByRole("button",{name:"Whole photo"})).toBeNull();
+});
+
+it("cancels a selection and ignores its late mask after switching tools",async()=>{
+  let resolve!:(value:ReturnType<typeof selectionResult>)=>void;
+  const select=vi.spyOn(selection,"segment").mockImplementation(()=>new Promise(done=>{resolve=done;}));
+  show();
+  await open("Take apart");
+  inSheet("Subject");
+  const signal=select.mock.calls[0]?.[0].signal;
+  expect(signal?.aborted).toBe(false);
+  tap("Light");
+  expect(signal?.aborted).toBe(true);
+  resolve(selectionResult());
+  await screen.findByRole("slider",{name:"Brightness"});
+  expect(screen.queryByRole("button",{name:"Fix the edge"})).toBeNull();
+});
+
+it("opens the command field by keyboard and clears it before leaving search",async()=>{
+  show();
+  const command=await screen.findByRole("textbox",{name:"Say what to change, or find a tool"});
+  await user.keyboard("/");
+  expect(command).toHaveFocus();
+  await user.keyboard("resize{Escape}");
+  expect(command).toHaveValue("");
+  expect(command).toHaveFocus();
+  await user.keyboard("{Escape}");
+  expect(command).not.toHaveFocus();
+  expect(fireEvent.keyDown(document.body,{ctrlKey:true,key:"s"})).toBe(false);
 });

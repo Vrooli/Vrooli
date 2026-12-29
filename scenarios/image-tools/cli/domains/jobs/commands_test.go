@@ -2,10 +2,12 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -43,6 +45,17 @@ func TestJobProgressStream(t *testing.T) {
 		return stream.Send(&j.ProgressEvent{JobId: "one", State: j.JobState_JOB_STATE_SUCCEEDED, Progress: 100, Message: "done"})
 	}))
 	clitest.Check(t, Register, mux, "watch one", "", "admitting 8%", "succeeded 100% done")
+	out := clitest.Check(t, Register, mux, "watch one --json", "")
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("expected one complete JSON record per update, got %q", out)
+	}
+	for i, state := range []string{"JOB_STATE_ADMITTING", "JOB_STATE_SUCCEEDED"} {
+		var event map[string]any
+		if err := json.Unmarshal([]byte(lines[i]), &event); err != nil || event["job_id"] != "one" || event["state"] != state {
+			t.Fatalf("watch record %d: %q, err=%v", i, lines[i], err)
+		}
+	}
 }
 func TestJobDownloadResolvesManagedRefs(t *testing.T) {
 	for _, tc := range []struct {

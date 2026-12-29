@@ -20,9 +20,11 @@ Two seams keep this honest:
 
 from __future__ import annotations
 
-import os
+import inspect
 import json
+import os
 import resource
+import sys
 import time
 from typing import Any, Callable, NamedTuple, Optional, Sequence
 
@@ -216,7 +218,7 @@ _ADAPTERS = {
 # imports this and asserts name/pipeline_class/ready parity, so the registry, the
 # Go doctor, and this runner cannot drift.
 FAMILIES = {
-    name: {"pipeline_class": a.pipeline_class, "ready": a.ready, "generates": a.generates}
+    name: {"pipeline_class": a.pipeline_class, "ready": a.ready, "generates": a.generates, "staged": a.staged}
     for name, a in _ADAPTERS.items()
 }
 
@@ -509,8 +511,33 @@ def run(
         info = PngInfo()
         info.add_text("vrooli_diffusers_provenance", public_receipt(receipt))
         result.save(out_path, format="PNG", pnginfo=info)
+        _progress("saved")
     except Exception as exc:  # noqa: BLE001
         _common.fail(f"failed to write output {out_path!r}: {exc}", code=7)
+
+
+def _progress(stage: str) -> None:
+    # The leading newline also terminates an in-flight library progress bar.
+    print(f"\nIMAGE_TOOLS_PROGRESS {stage}", file=sys.stderr, flush=True)
+
+
+def _sampling_progress(pipe):
+    """Only opt in on pipelines that declare the callback contract."""
+    try:
+        parameters = inspect.signature(pipe.__call__).parameters
+    except (TypeError, ValueError):
+        return {}
+    if "callback_on_step_end" not in parameters:
+        return {}
+
+    def on_step_end(pipeline, step_index, timestep, callback_kwargs):
+        # The scheduler may have changed the number of requested steps.
+        total = getattr(pipeline, "num_timesteps", None)
+        if isinstance(total, int) and 0 <= step_index < total:
+            _progress(f"step {step_index + 1}/{total}")
+        return callback_kwargs
+
+    return {"callback_on_step_end": on_step_end}
 
 
 def run_family_images(
@@ -541,6 +568,7 @@ def run_family_images(
     if not images and not adapter.generates:
         _common.fail(f"{op} on family {family!r} requires at least one input image", code=2)
 
+    _progress("runtime")
     diffusers, torch, _Image = _import_diffusers_backend()
 
     use_cuda = _common.use_cuda(torch)
@@ -559,13 +587,18 @@ def run_family_images(
         ).manual_seed(params.seed)
 
     repo_index = os.path.isfile(os.path.join(model_dir, "model_index.json"))
+    placement_request = os.environ.get("IMAGE_TOOLS_GPU_PLACEMENT", "")
+    if placement_request and not (op == "text_to_image" and adapter.staged and use_cuda and repo_index):
+        raise ValueError("staged GPU admission requires the CUDA text-to-image repository pipeline")
+    allocator_limit = None
     if adapter.staged and use_cuda and repo_index:
-        on_gpu = _free_vram(torch) >= staged_min_free_bytes(model_dir)
+        on_gpu, allocator_limit = _staged_placement(torch, model_dir, placement_request)
         pipe, placement = _load_staged(
             diffusers, torch, adapter, model_dir, load_kwargs, kwargs, on_gpu=on_gpu,
             lora_specs=lora_specs,
         )
     else:
+        _progress("model")
         pipe = _load_family_pipe(diffusers, adapter, family, model_dir, load_kwargs)
         names = _adapters.apply_loras(pipe, lora_specs)
         placement = _place_family_pipe(pipe, torch, use_cuda, adapter.offload)
@@ -573,8 +606,10 @@ def run_family_images(
             placement = f"{placement}+lora"
     loaded_s = time.perf_counter() - started
 
+    _progress("sample")
     try:
-        result = pipe(**kwargs).images[0]
+        result = pipe(**kwargs, **_sampling_progress(pipe)).images[0]
+        _progress("finish")
     except Exception as exc:  # noqa: BLE001
         _common.fail(f"{family!r} {op} failed: {exc}", code=8)
         raise
@@ -592,6 +627,7 @@ def run_family_images(
         "output_size": list(result.size),
         "placement": placement,
         "lora_count": len(lora_specs),
+        "gpu_allocator_limit_bytes": allocator_limit,
         "load_s": round(loaded_s, 3),
         "elapsed_ms": round((time.perf_counter() - started) * 1000, 3),
         "process_peak_rss_bytes": int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * 1024),
@@ -601,49 +637,70 @@ def run_family_images(
     return result, receipt
 
 
-# A staged stage runs GPU-resident when this much VRAM is free (one ~8GB
-# component plus activations); below it each stage streams its weights with
-# sequential CPU offload (a few GB of VRAM, slower). Host RAM peaks at one
-# component either way. A larger model raises the bar to its largest staged
-# component plus headroom (the 9B's 18GB transformer never fits a 16GB card
-# resident), so the floor below only applies to the ~8GB 4B components.
+# Each stage must fit together with its activations to run GPU-resident.
+# The default threshold covers Klein 4B. Larger pipelines raise it based on
+# installed weights. A streamed grant always uses sequential CPU offload.
 _STAGED_MIN_FREE_BYTES = 10 * 1024**3
 _STAGED_HEADROOM_BYTES = 2 * 1024**3
 
 
 def staged_min_free_bytes(model_dir: str) -> int:
-    """Free VRAM needed to keep one staged stage GPU-resident for this install."""
-    largest = 0
-    for component in ("text_encoder", "text_encoder_2", "transformer"):
+    """Estimate the largest simultaneous group loaded by _load_staged."""
+    def weights(component):
         root = os.path.join(model_dir, component)
-        total = 0
-        if os.path.isdir(root):
-            for name in os.listdir(root):
-                path = os.path.join(root, name)
-                if name.endswith(".safetensors") and os.path.isfile(path):
-                    total += os.path.getsize(path)
-        largest = max(largest, total)
-    return max(_STAGED_MIN_FREE_BYTES, largest + _STAGED_HEADROOM_BYTES)
+        if not os.path.isdir(root):
+            return 0
+        with os.scandir(root) as files:
+            return sum(f.stat().st_size for f in files if f.name.endswith(".safetensors") and f.is_file())
+
+    encode = weights("text_encoder") + weights("text_encoder_2")
+    denoise = weights("transformer") + weights("vae")
+    return max(_STAGED_MIN_FREE_BYTES, max(encode, denoise) + _STAGED_HEADROOM_BYTES)
+
+
+def _gpu_budget():
+    raw = os.environ.get("IMAGE_TOOLS_GPU_BUDGET_BYTES", "")
+    if not raw:
+        return None
+    try:
+        budget = int(raw)
+    except ValueError as exc:
+        raise ValueError("invalid admitted GPU memory budget") from exc
+    if not 0 < budget < 2**63:
+        raise ValueError("invalid admitted GPU memory budget")
+    return budget
 
 
 def _free_vram(torch) -> int:
-    """Bound placement by both live free VRAM and the broker's grant.
-
-    This is a planning bound, not a hard CUDA allocation limit. A missing
-    budget keeps standalone tools compatible; job subprocesses clear any
-    inherited value and carry their own admission when one was granted.
-    """
+    """Bound automatic placement by observed free VRAM and any broker grant."""
     free_bytes, _ = torch.cuda.mem_get_info()
-    budget = os.environ.get("IMAGE_TOOLS_GPU_BUDGET_BYTES", "")
-    if budget:
-        try:
-            admitted = int(budget)
-        except ValueError as exc:
-            raise ValueError("invalid admitted GPU memory budget") from exc
-        if admitted <= 0:
-            raise ValueError("admitted GPU memory budget must be positive")
-        free_bytes = min(int(free_bytes), admitted)
-    return int(free_bytes)
+    return min(int(free_bytes), _gpu_budget() or int(free_bytes))
+
+
+# PyTorch's allocator excludes the CUDA context and other native allocations.
+# Leave room for them inside the grant. This is not a whole-process VRAM cap.
+_CUDA_RUNTIME_ALLOWANCE = 512 * 1024**2
+
+
+def _staged_placement(torch, model_dir: str, requested: str):
+    """Set a one-shot generation worker's allocator limit before either stage.
+
+    A streamed grant can exceed the residency threshold on large canvases.
+    Never switch it to resident. A resident grant may still need streaming
+    if another process took physical memory after admission.
+    """
+    if not requested:
+        return _free_vram(torch) >= staged_min_free_bytes(model_dir), None
+    budget = _gpu_budget()
+    if requested not in ("streamed", "resident") or not budget or budget <= _CUDA_RUNTIME_ALLOWANCE:
+        raise ValueError("invalid staged GPU placement or memory budget")
+    free, total = map(int, torch.cuda.mem_get_info())
+    if budget > total:
+        raise ValueError("admitted GPU budget exceeds physical device capacity")
+    limit = budget - _CUDA_RUNTIME_ALLOWANCE
+    torch.cuda.set_per_process_memory_fraction(limit / total)
+    resident = requested == "resident" and free >= limit and limit >= staged_min_free_bytes(model_dir)
+    return resident, limit
 
 
 def _load_family_pipe(diffusers, adapter: "Adapter", family: str, model_dir: str, load_kwargs: dict):
@@ -688,6 +745,36 @@ def _assert_pipeline_class(pipe, adapter: "Adapter", model_dir: str) -> None:
         )
 
 
+def _trim_klein_encoder(pipe, torch):
+    """Drop unused work before moving this one-shot prompt encoder to CUDA."""
+    encoder = getattr(pipe, "text_encoder", None)
+    if encoder is None or type(encoder).__name__ != "Qwen3ForCausalLM":
+        return
+    model = encoder.model
+    taps = inspect.signature(pipe.encode_prompt).parameters.get("text_encoder_out_layers")
+    if taps is None or taps.default != (9, 18, 27) or len(model.layers) <= 27:
+        return
+
+    # Hidden state 27 is the input to block 28. Transformers replaces the
+    # final hidden state with RMSNorm's output, so preserve the raw residual
+    # when making block 27 the last block. Klein never consumes LM logits.
+    del model.layers[27:]
+    model.norm = torch.nn.Identity()
+    encoder.lm_head = torch.nn.Identity()
+
+
+def _freeze_cli_runtime():
+    # CPython's full collections at the stage boundary and shutdown can
+    # fault the entire imported framework back in on a swapping host.
+    # Exclude only the pre-model object graph in the one-shot CLI. All
+    # weights, hooks and per-job cycles created afterwards remain collectable.
+    import gc
+
+    spec = getattr(sys.modules.get("__main__"), "__spec__", None)
+    if getattr(spec, "name", "") == f"{__package__}.text_to_image":
+        gc.freeze()
+
+
 def _load_staged(diffusers, torch, adapter: "Adapter", model_dir: str, load_kwargs: dict, kwargs: dict, on_gpu: bool = True, lora_specs=()):
     """Encode the prompt with only the text encoder loaded, free it, then load
     the denoiser + VAE. Each stage is GPU-resident when on_gpu, else streamed
@@ -700,6 +787,10 @@ def _load_staged(diffusers, torch, adapter: "Adapter", model_dir: str, load_kwar
     import gc
 
     def place(stage_pipe, modules):
+        if adapter.family == "flux-2-klein":
+            from . import _stream_layers
+            prepare = _stream_layers.resident if on_gpu else _stream_layers.observe
+            prepare(stage_pipe, _progress, encoding=getattr(stage_pipe, "transformer", None) is None)
         if on_gpu:
             for module in modules:
                 module.to("cuda")
@@ -710,14 +801,20 @@ def _load_staged(diffusers, torch, adapter: "Adapter", model_dir: str, load_kwar
     if cls is None:
         _common.fail(f"diffusers has no pipeline class {adapter.pipeline_class!r} (runtime too old?)", code=5)
     try:
+        _freeze_cli_runtime()
+        _progress("encoder")
         encoder = cls.from_pretrained(model_dir, transformer=None, vae=None, **load_kwargs)
+        if adapter.family == "flux-2-klein":
+            _trim_klein_encoder(encoder, torch)
         place(encoder, [getattr(encoder, name) for name in adapter.text_components if name.startswith("text_encoder")])
+        _progress("encode")
         with torch.no_grad():
             encoded = encoder.encode_prompt(prompt=kwargs.pop("prompt"), device="cuda")
         embeds = adapter.embed_kwargs(encoded)
         del encoder, encoded
         gc.collect()
         torch.cuda.empty_cache()
+        _progress("denoiser")
         pipe = cls.from_pretrained(model_dir, **{name: None for name in adapter.text_components}, **load_kwargs)
         _adapters.apply_loras(pipe, lora_specs)
         place(pipe, [pipe])
@@ -1266,7 +1363,7 @@ def public_receipt(receipt):
     """Keep user text, model paths and hardware identifiers off the PNG."""
     fields = ("op", "family", "seed", "reference_images", "source_rasters", "output_size",
               "placement", "load_s", "elapsed_ms", "execution_device", "process_peak_rss_bytes",
-              "gpu_peak_allocated_bytes", "gpu_peak_reserved_bytes", "lora_count")
+              "gpu_peak_allocated_bytes", "gpu_peak_reserved_bytes", "gpu_allocator_limit_bytes", "lora_count")
     return json.dumps({k: receipt[k] for k in fields if k in receipt}, sort_keys=True, separators=(",", ":"))
 
 

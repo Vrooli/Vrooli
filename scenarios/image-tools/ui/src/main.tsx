@@ -1,5 +1,5 @@
 import { Providers } from "./app/providers";
-import { i18n } from "./i18n";
+import { i18n, localeReady } from "./i18n";
 import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import { LibraryStringsProvider } from "@vrooli/react-component-library/useLocale/1";
 import { SpatialNavProvider } from "@vrooli/iframe-bridge/react";
@@ -43,6 +43,7 @@ async function bootstrap() {
     import("./App"),
     import("./components/AppErrorBoundary"),
     import("./lib/profiler"),
+    localeReady,
   ]);
 
   root.render(

@@ -3,7 +3,6 @@ package ai
 import (
 	"context"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -19,13 +18,19 @@ const (
 // or broken environment is inconclusive. Coalesce retries during provisioning
 // without treating a timeout as a verified CPU-only installation.
 func cachedGPUProbe(probe func(context.Context, string) gpuResult) func(context.Context, string) bool {
-	var mu sync.Mutex
+	// A cold import holds the slot for up to 30 seconds. A closed tab
+	// can abandon the wait without canceling a different caller's import.
+	slot := make(chan struct{}, 1)
 	var path string
 	var result gpuResult
 	var until time.Time
 	return func(ctx context.Context, program string) bool {
-		mu.Lock()
-		defer mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return false
+		case slot <- struct{}{}:
+			defer func() { <-slot }()
+		}
 		if ctx.Err() != nil || program == "" {
 			return false
 		}

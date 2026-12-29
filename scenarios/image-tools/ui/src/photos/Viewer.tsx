@@ -57,14 +57,17 @@ export function Viewer() {
   const url = result ? blobUrl(result) : photoUrl(libraryId, id);
   const inTrash = photo?.lifecycle_state === "trashed";
   const clip = photo && isVideo(photo) && !guest;
-  const name = guest ? w("Photo") : photo ? titleOf(photo) : "";
+  const name = guest || covered ? w("Photo") : photo ? titleOf(photo) : "";
   const direction = document.dir === "rtl" ? -1 : 1;
-  const back = () =>
-    nav(state?.from || "/", { replace: true, state: { at: state?.at, scale: state?.scale, focusId: id } });
+  const gallery = { libraryId, guest, from: "/", ...state, focusId: id };
+  const back = () => nav(gallery.from, { replace: true, state: { gallery } });
   const go = (other?: Photo) => {
-    if (other) nav("/photo/" + other.id, { replace: true, state });
+    if (!other || other.id === id) return;
+    reveal("");
+    nav("/photo/" + encodeURIComponent(other.id), { replace: true, state: { gallery } });
   };
-  const edit = () => nav("/studio/" + id, { state });
+  const edit = () =>
+    nav("/studio/" + encodeURIComponent(id), { state: { gallery: { ...gallery, viewer: true } } });
   const [savingHeart, pendingHeart] = useState(false);
   const heart = async () => {
     if (savingHeart) return;
@@ -150,6 +153,48 @@ export function Viewer() {
       height: size?.id === reference ? size.height : photo.height,
     });
   const panel = <Details photo={photo} key={id} reference={reference} onPrivate={() => void privacy()} />;
+  const actions =
+    !guest &&
+    !covered &&
+    (inTrash ? (
+      <button className="solid" onClick={() => void remove()}>
+        <RotateCcw size={16} />
+        {w("Restore")}
+      </button>
+    ) : (
+      <>
+        <IconButton
+          className={photo.favorite ? "full" : ""}
+          label={w("Favourite")}
+          aria-pressed={!!photo.favorite}
+          aria-busy={savingHeart}
+          disabled={savingHeart}
+          onClick={() => void heart()}
+        >
+          <Heart size={18} />
+        </IconButton>
+        <IconButton
+          label={w("Details")}
+          className={open ? "on" : ""}
+          aria-pressed={open}
+          onClick={() => info(!open)}
+        >
+          <Info size={19} />
+        </IconButton>
+        {!clip && (
+          <IconButton label={w("Send out")} onClick={send}>
+            <Upload size={18} />
+          </IconButton>
+        )}
+        <IconButton label={w("Move to trash")} onClick={() => void remove()}>
+          <Trash2 size={17} />
+        </IconButton>
+        <button className="solid" onClick={edit}>
+          {!phone && <Pencil size={16} />}
+          {w("Edit")}
+        </button>
+      </>
+    ));
   return (
     <main className="tz-view" data-info={open && !phone}>
       <header>
@@ -159,48 +204,8 @@ export function Viewer() {
           <span>{dateOf(photo, phone)}</span>
         </div>
         <div className="gap" />
-        {!guest &&
-          !covered &&
-          (inTrash ? (
-            <button className="solid" onClick={() => void remove()}>
-              <RotateCcw size={16} />
-              {w("Restore")}
-            </button>
-          ) : (
-            <>
-              {!phone && photo.private && <Lock size={18} aria-label={w("Private")} />}
-              <IconButton
-                className={photo.favorite ? "full" : ""}
-                label={w("Favourite")}
-                aria-pressed={!!photo.favorite}
-                aria-busy={savingHeart}
-                disabled={savingHeart}
-                onClick={() => void heart()}
-              >
-                <Heart size={18} />
-              </IconButton>
-              <IconButton
-                label={w("Details")}
-                className={open ? "on" : ""}
-                aria-pressed={open}
-                onClick={() => info(!open)}
-              >
-                <Info size={19} />
-              </IconButton>
-              {!clip && (
-                <IconButton label={w("Send out")} onClick={send}>
-                  <Upload size={18} />
-                </IconButton>
-              )}
-              <IconButton label={w("Move to trash")} onClick={() => void remove()}>
-                <Trash2 size={17} />
-              </IconButton>
-              <button className="solid" onClick={edit}>
-                {!phone && <Pencil size={16} />}
-                {w("Edit")}
-              </button>
-            </>
-          ))}
+        {!guest && photo.private && <Lock size={18} aria-label={w("Private")} />}
+        {!phone && actions}
       </header>
       <section className="tz-view-stage" aria-label={name}>
         {covered ? (
@@ -243,7 +248,7 @@ export function Viewer() {
             type="button"
             key={p.id}
             aria-current={p.id === id ? "true" : undefined}
-            aria-label={guest ? w("Photo") : titleOf(p)}
+            aria-label={guest || p.cover ? w("Photo") : titleOf(p)}
             ref={p.id === id ? active : undefined}
             onClick={() => go(p)}
           >
@@ -261,6 +266,7 @@ export function Viewer() {
           </button>
         )}
       </nav>
+      {phone && actions && <footer className="tz-view-actions">{actions}</footer>}
       {open &&
         !guest &&
         !covered &&
