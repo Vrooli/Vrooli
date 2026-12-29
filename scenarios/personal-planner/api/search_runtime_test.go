@@ -1,10 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/json"
 	"net/http"
-	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -48,8 +48,11 @@ func TestWorkspaceSearchTitlesAndVisibility(t *testing.T) {
 
 	run := func(token, query string, status int) search.Results {
 		t.Helper()
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+searchapi.Path+"?"+url.Values{"q": {query}}.Encode(), nil)
+		body, err := json.Marshal(map[string]string{"q": query})
 		require.NoError(t, err)
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+searchapi.Path, bytes.NewReader(body))
+		require.NoError(t, err)
+		req.Header.Set("Content-Type", "application/json; charset=utf-8")
 		if token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
@@ -82,6 +85,26 @@ func TestWorkspaceSearchTitlesAndVisibility(t *testing.T) {
 	require.Empty(t, run(other, "Promise", http.StatusOK).Items)
 	run("", "search", http.StatusUnauthorized)
 	run(owner, strings.Repeat("🪴", search.MaxQueryRunes+1), http.StatusBadRequest)
+	for _, tc := range []struct {
+		method, suffix, media, body string
+		status                      int
+	}{
+		{http.MethodGet, "?q=private", "", "", http.StatusMethodNotAllowed},
+		{http.MethodPost, "?q=private", "application/json", `{"q":"safe"}`, http.StatusBadRequest},
+		{http.MethodPost, "", "text/plain", `{"q":"private"}`, http.StatusUnsupportedMediaType},
+		{http.MethodPost, "", "application/json", `{"q":null}`, http.StatusBadRequest},
+		{http.MethodPost, "", "application/json", `{"q":"private"}{}`, http.StatusBadRequest},
+		{http.MethodPost, "", "application/json", strings.Repeat(" ", 4096) + `{"q":"private"}`, http.StatusBadRequest},
+	} {
+		req, err := http.NewRequestWithContext(t.Context(), tc.method, server.URL+searchapi.Path+tc.suffix, strings.NewReader(tc.body))
+		require.NoError(t, err)
+		req.Header.Set("Authorization", "Bearer "+owner)
+		req.Header.Set("Content-Type", tc.media)
+		res, err := server.Client().Do(req)
+		require.NoError(t, err)
+		res.Body.Close()
+		require.Equal(t, tc.status, res.StatusCode)
+	}
 }
 
 func seedSearchTitles(t *testing.T, root string) {

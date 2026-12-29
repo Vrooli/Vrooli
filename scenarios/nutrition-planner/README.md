@@ -24,10 +24,7 @@ Week, Meals, Groceries, Kitchen), photorealistic food, an editorial serif, and
 Light and Evening appearances composed separately for desktop and phone. The
 approved concept mockups are in [`docs/reference/mockups/`](docs/reference/mockups/README.md).
 
-The [shared read-only demo](https://nutrition-planner.itsagitime.com/) shows the
-plan-to-cook journey; it is separate from your local data and does not accept
-edits. See the
-[progress log](docs/internal/PROGRESS.md) for the verified serving build and
+See the [progress log](docs/internal/PROGRESS.md) for the verified serving build and
 journey evidence, and the [problems log](docs/internal/PROBLEMS.md) for open
 issues. The [redesign plan](docs/internal/REDESIGN_PLAN.md) and
 [delivery archive](docs/internal/REDESIGN_LEDGER.md#retired-delivery-records)
@@ -98,12 +95,9 @@ make orient
 
 The local install opens the one personal dataset and does not seed demo plans,
 intake, stock, or targets. It includes bundled starter recipes for exploration.
-To inspect a populated example plan, use the
-[shared read-only demo](https://nutrition-planner.itsagitime.com/). Changes made
-there are not part of your local dataset. Ingredient composition in the bundled
-starter recipes uses the [USDA FoodData Central SR Legacy
-release](https://fdc.nal.usda.gov/download-datasets/); example targets in the
-shared demo are illustrative.
+There is no shared or public example of the app. Ingredient composition in the
+bundled starter recipes uses the [USDA FoodData Central SR Legacy
+release](https://fdc.nal.usda.gov/download-datasets/).
 
 Run tests with `make test` (which wraps `vrooli scenario test`), or use
 `vrooli scenario test nutrition-planner --phases <relevant-phases>` for scoped
@@ -111,7 +105,8 @@ validation. Requirements are validated with
 `vrooli scenario requirements validate nutrition-planner --json`.
 
 Nooch opens without sign-in. Anyone who can reach the local instance can read
-and change its single local dataset. See [deployment guidance](docs/operations/DEPLOYMENT.md).
+and change its single local dataset. An address that Tunnel Manager publishes for
+it always asks for Cloudflare's sign-in first. See [deployment guidance](docs/operations/DEPLOYMENT.md).
 The Transfer page's JSON file is a structured data export with declared
 omissions, not a complete backup of generated or retained image bytes and
 operator prompt edits. Use the stopped-service full backup in the

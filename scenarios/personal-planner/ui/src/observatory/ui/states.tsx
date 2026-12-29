@@ -1,10 +1,10 @@
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
+import { PageSkeleton } from "./Skeleton";
 
-/** Quiet placeholder while a page's code or first data loads. */
+/** A card-shaped skeleton while a page's code or first data loads. */
 export function PageLoading() {
-  const { t } = useTranslation();
-  return <p className="muted" role="status" style={{ padding: "40px 0" }}>{t(strings.observatory.common.loading)}</p>;
+  return <PageSkeleton />;
 }
 
 /** A failed read, with the server's reason and a retry. */

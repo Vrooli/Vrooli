@@ -128,10 +128,11 @@ function SlippedActions({ slipped, revisionOf, now }: { slipped: TodayEntry[]; r
       const moves: { from: Reservation; to: { date: string; start: number } }[] = [];
       for (const [i, e] of slipped.entries()) {
         const slot = slots[i];
-        const from = reservationOf(e.placement);
-        if (!slot || !from) continue;
+        // A miss is history, not a live reservation: place it anew instead of moving it.
+        const from = e.placement && !e.placement.missed ? reservationOf(e.placement) : null;
+        if (!slot) continue;
         const to = { date: actions.today, start: slot.startMinutes };
-        if (from.start !== undefined) moves.push({ from, to });
+        if (from && from.start !== undefined) moves.push({ from, to });
         else undos.push(await actions.placement.placeAt(ref(e), to, from));
       }
       const moved = moves.length + undos.length;

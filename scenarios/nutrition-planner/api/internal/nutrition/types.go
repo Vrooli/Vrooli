@@ -56,6 +56,7 @@ type Target struct {
 
 type TargetRepository interface {
 	Create(context.Context, Target) (Target, error)
+	EnsurePlannedTargets(context.Context, string, []Target) (int64, error)
 	List(context.Context, string) ([]Target, error)
 	Get(context.Context, string, string, int64) (Target, error)
 }

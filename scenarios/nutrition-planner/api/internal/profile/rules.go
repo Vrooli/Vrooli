@@ -23,3 +23,13 @@ func CanonicalPreset(preset string) string {
 func ExpandPreset(preset string) []string {
 	return append([]string(nil), presetRules[CanonicalPreset(preset)]...)
 }
+
+// Default is the kitchen used before the first saved profile. Reading it
+// doesn't create a profile or advance its revision.
+func Default(id string) Profile {
+	return Profile{
+		WorkspaceID: id, Preset: DefaultPreset, PresetVersion: CurrentPresetVersion,
+		ActiveRules: ExpandPreset(DefaultPreset), HouseholdServings: 1,
+		CostWeight: .34, EffortWeight: .33, VarietyWeight: .33,
+	}
+}

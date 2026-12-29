@@ -8,7 +8,7 @@ import { normalizeQuantity } from "../offline/actualDrafts";
 import { MealMediaFrame } from "../media/mealMedia";
 import { PurchaseFields, type PurchaseEdit } from "./ShoppingList";
 import { ShoppingPreparations } from "./ShoppingPreparations";
-import { checkoutEstimate, purchaseQuantityImpact } from "./shoppingLine";
+import { checkoutEstimate, formatShoppingQuantity, purchaseQuantityImpact } from "./shoppingLine";
 import "./purchaseReview.css";
 
 type Meal = { id: string; name: string; revision: bigint };
@@ -137,12 +137,12 @@ export function PurchaseRecovery({ rows, stockBefore, stored, receiptCheck, work
         <dl>
           {rows.map((row) => <div key={row.key}>
             <dt>{row.label}</dt>
-            <dd>{row.omitted ? t(copy.omitted) : `${row.amount} ${row.unit}`}</dd>
+            <dd>{row.omitted ? t(copy.omitted) : formatShoppingQuantity(`${row.amount} ${row.unit}`)}</dd>
             <dd>{t(copy.actualPriceValue, { price: row.price && !row.omitted ? row.price : t(copy.notRecorded) })}</dd>
           </div>)}
           {savedStock.map((row) => <div key={`stock:${row.key}`}>
             <dt>{t(savedStock.length === 1 ? recovery.stockBefore : recovery.itemStockBefore, { item: row.label })}</dt>
-            <dd>{stockBefore?.[row.key]}</dd>
+            <dd>{formatShoppingQuantity(stockBefore?.[row.key] ?? "")}</dd>
             <dd>{t(recovery.asReviewed)}</dd>
           </div>)}
           <div>
@@ -260,7 +260,7 @@ export function PurchaseReview({ rows, draftText, requiresLiveReview, draftConfl
     </label>;
     return <article className="groceries-purchase-entry purchase-review-entry" data-reviewed-pickup={pickup ? "" : undefined} key={row.key}>
       <h2 tabIndex={-1}>{row.label}</h2>
-      {line && !needsMeasurement && (pickup ? <p>{t(preview.reviewedPickup)}</p> : <p>{line.missing === "unknown" || !line.missing ? t(copy.unknownRemaining) : t(copy.needBeforeConfirmation, { quantity: line.missing })}</p>)}
+      {line && !needsMeasurement && (pickup ? <p>{t(preview.reviewedPickup)}</p> : <p>{line.missing === "unknown" || !line.missing ? t(copy.unknownRemaining) : t(copy.needBeforeConfirmation, { quantity: formatShoppingQuantity(line.missing) })}</p>)}
       {line && needsMeasurement && <>
         <p className="purchase-review-unit-note">{t(line.pickupUnit && onResolvePickup ? preview.missingMeasurement : preview.incompatible)}</p>
         {line.pickupUnit && onResolvePickup && <PickupUnitCorrection line={line} working={working || !online} onSave={onResolvePickup} />}
@@ -270,20 +270,20 @@ export function PurchaseReview({ rows, draftText, requiresLiveReview, draftConfl
         quantityLocked={Boolean(row.pickupId)} onEdit={(patch) => onEdit(line, patch)} />}
       {!needsMeasurement && purchaseOnly}
       {row.omitted && <p>{t(pickup ? preview.omittedPickup : copy.omitted)}</p>}
-      {!line && !row.omitted && <p>{row.amount} {row.unit}</p>}
+      {!line && !row.omitted && <p>{formatShoppingQuantity(`${row.amount} ${row.unit}`)}</p>}
       {impact?.differentUnit && <p>{t(copy.differentUnit)}</p>}
       {impact && !impact.differentUnit && <dl className="purchase-review-line-impact">
-        {pickup ? <div><dt>{t(preview.acquiredQuantity)}</dt><dd>{impact.acquired}</dd></div> :
-          impact.after && <div><dt>{t(copy.estimatedStock)}</dt><dd>{impact.after}</dd></div>}
+        {pickup ? <div><dt>{t(preview.acquiredQuantity)}</dt><dd>{formatShoppingQuantity(impact.acquired)}</dd></div> :
+          impact.after && <div><dt>{t(copy.estimatedStock)}</dt><dd>{formatShoppingQuantity(impact.after)}</dd></div>}
         <div className={pickup && impact.remaining ? "purchase-review-desktop-shortage" : undefined}>
-          <dt>{t(copy.stillToAcquire)}{pickup && impact.remaining && line && <small>{t(preview.shortageMath, { shortage: line.missing, acquired: impact.acquired })}</small>}</dt>
-          <dd>{impact.remaining ?? t(copy.unknown)}</dd>
+          <dt>{t(copy.stillToAcquire)}{pickup && impact.remaining && line && <small>{t(preview.shortageMath, { shortage: formatShoppingQuantity(line.missing), acquired: formatShoppingQuantity(impact.acquired) })}</small>}</dt>
+          <dd>{impact.remaining ? formatShoppingQuantity(impact.remaining) : t(copy.unknown)}</dd>
         </div>
       </dl>}
       {pickup && !row.omitted && !impact && <dl className="purchase-review-line-impact">
-        <div><dt>{t(preview.acquiredQuantity)}</dt><dd>{pickup.amount} {pickup.unit}</dd></div>
+        <div><dt>{t(preview.acquiredQuantity)}</dt><dd>{formatShoppingQuantity(`${pickup.amount} ${pickup.unit}`)}</dd></div>
         {line && !line.manual && row.purchaseOnly && <div>
-          <dt>{t(preview.stockShortage)}</dt><dd>{line.missing === "unknown" || !line.missing ? t(copy.unknown) : line.missing}</dd>
+          <dt>{t(preview.stockShortage)}</dt><dd>{line.missing === "unknown" || !line.missing ? t(copy.unknown) : formatShoppingQuantity(line.missing)}</dd>
         </div>}
       </dl>}
       {!pickup && (row.amount || row.price || row.omitted) && <small>{priceNote}</small>}
@@ -313,11 +313,11 @@ export function PurchaseReview({ rows, draftText, requiresLiveReview, draftConfl
         return <div className="purchase-review-projection" key={row.key}>
           {stockRows.length > 1 && <h3>{row.label}</h3>}
           <dl aria-label={row.label}>
-            <div><dt>{t(preview.onHandNow)}</dt><dd>{impact.before ?? t(copy.unknown)}</dd></div>
-            <div><dt>{t(preview.acquired)}</dt><dd>{impact.acquired}</dd></div>
-            <div><dt>{t(preview.onHandAfter)}</dt><dd>{impact.after ?? t(copy.unknown)}</dd></div>
+            <div><dt>{t(preview.onHandNow)}</dt><dd>{impact.before ? formatShoppingQuantity(impact.before) : t(copy.unknown)}</dd></div>
+            <div><dt>{t(preview.acquired)}</dt><dd>{formatShoppingQuantity(impact.acquired)}</dd></div>
+            <div><dt>{t(preview.onHandAfter)}</dt><dd>{impact.after ? formatShoppingQuantity(impact.after) : t(copy.unknown)}</dd></div>
           </dl>
-          {row.pickupId && impact.remaining && <p className="purchase-review-compact-shortage">{t(preview.remainingQuantity, { quantity: impact.remaining })}</p>}
+          {row.pickupId && impact.remaining && <p className="purchase-review-compact-shortage">{t(preview.remainingQuantity, { quantity: formatShoppingQuantity(impact.remaining) })}</p>}
         </div>;
       })}
       {typedReview && stockRows.length > 0 && <div className="groceries-context purchase-review-inventory">

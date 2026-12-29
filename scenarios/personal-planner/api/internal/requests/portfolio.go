@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/schedule"
 
+	"personal-planner/internal/goals"
 	"personal-planner/internal/placement"
 	"personal-planner/internal/placement/autoplace"
 	"personal-planner/internal/portfolioread"
@@ -55,13 +56,14 @@ func (p PortfolioSource) Sync(ctx context.Context, pass *autoplace.Pass) error {
 	if feed == nil || !portfolioread.ScheduleAvailable(feed) {
 		return nil
 	}
+	plan := portfolioread.PlanFrom(feed)
 	location, err := workspace.ReadTimezone(ctx, pass.Tx, pass.Owner)
 	if err != nil {
 		return err
 	}
 	want := map[string]map[string]Input{portfolioApp: {}, contentDeskApp: {}}
 	contentDesk := portfolioread.ContentDeskOwnerWork(feed)
-	events := portfolioread.ActionableEvents(feed)
+	events := plan.Actions
 	lineTitles := map[string]string{}
 	for _, event := range events {
 		if event.Line != "" && event.Title != "" {
@@ -84,13 +86,22 @@ func (p PortfolioSource) Sync(ctx context.Context, pass *autoplace.Pass) error {
 		in := actionInput(event)
 		want[portfolioApp][in.ExternalID] = in
 	}
-	for _, recurring := range portfolioread.PlanFrom(feed).Recurring {
+	for _, recurring := range plan.Recurring {
 		// A held or parked line asks for no time until it is active again.
 		if recurring.LineStatus != "" && recurring.LineStatus != "active" {
 			continue
 		}
 		for _, in := range recurringInputs(recurring, pass.Now.In(location)) {
 			want[portfolioApp][in.ExternalID] = in
+		}
+	}
+	// Portfolio's lines become this workspace's goals, and its milestones their
+	// milestones. The owner is unknown on the first pass of a fresh workspace, so
+	// the projection simply waits for it; otherwise Portfolio stays the source of
+	// the framing while the owner stays the source of completion.
+	if pass.Owner != "" {
+		if err := goals.SyncPortfolio(ctx, pass.Tx, pass.Owner, pass.Now.Unix(), PortfolioGoalLines(plan.Milestones)); err != nil {
+			return err
 		}
 	}
 	for app, inputs := range want {
@@ -121,6 +132,34 @@ func (p PortfolioSource) Sync(ctx context.Context, pass *autoplace.Pass) error {
 		}
 	}
 	return nil
+}
+
+// PortfolioGoalLines groups Portfolio's dated milestones into the lines the
+// goals projection turns into goals. Order follows Portfolio's own.
+func PortfolioGoalLines(milestones []portfolioread.Milestone) []goals.PortfolioLine {
+	byLine := map[string]*goals.PortfolioLine{}
+	var order []string
+	for _, m := range milestones {
+		if m.Line == "" || m.ID == "" {
+			continue
+		}
+		line, ok := byLine[m.Line]
+		if !ok {
+			title := m.LineTitle
+			if title == "" {
+				title = m.Line
+			}
+			line = &goals.PortfolioLine{Ref: m.Line, Title: title}
+			byLine[m.Line] = line
+			order = append(order, m.Line)
+		}
+		line.Milestones = append(line.Milestones, goals.PortfolioMilestone{Ref: m.Ref, Title: m.Title, DueDate: m.Date})
+	}
+	out := make([]goals.PortfolioLine, 0, len(order))
+	for _, ref := range order {
+		out = append(out, *byLine[ref])
+	}
+	return out
 }
 
 func (PortfolioSource) Shapes(context.Context, *autoplace.Pass) (map[string]autoplace.Shape, error) {

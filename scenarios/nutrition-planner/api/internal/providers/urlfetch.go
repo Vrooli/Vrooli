@@ -24,8 +24,9 @@ var (
 // "Go-http-client" agent is rejected by common bot-protection services (for
 // example Cloudflare), which turns an otherwise readable recipe page into a
 // fetch_failed import. An explicit descriptive agent keeps the client honest
-// while remaining fetchable.
-const requestUserAgent = "Nooch/1.0 (+https://nutrition-planner.itsagitime.com; recipe import)"
+// while remaining fetchable. It names no address: every recipe site keeps it,
+// and an install's own address is nobody else's business.
+const requestUserAgent = "Nooch/1.0 (recipe import)"
 
 // requestAccept lists the recipe-source media types the importer understands.
 const requestAccept = "text/html,application/xhtml+xml,application/ld+json,application/json;q=0.9,text/plain;q=0.8,*/*;q=0.5"

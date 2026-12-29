@@ -20,10 +20,10 @@ import {
   type RoutineTemplate,
 } from "../../api/routine";
 import { ensureWorkspace } from "../../api/workspace";
-import { getProfile } from "../../api/profile";
+import { readSetupProfile } from "../onboarding/setupProfile";
 import { ensureReferenceTargets } from "../onboarding/referenceTargets";
 import { parsePersonalNutritionProfile } from "../../lib/energyRequirement";
-import { readSetup } from "../onboarding/setupDraft";
+import { activeAnswers, readSetup } from "../onboarding/setupDraft";
 import { localDateString } from "../../lib/dates";
 import { strings } from "../../consts/strings";
 import { lowerTargetLabel } from "./targetLabels";
@@ -119,21 +119,17 @@ export function NutritionPage() {
         listTargets(workspace.id),
         listIntakes(workspace.id),
         listRoutineTemplates(workspace.id),
-        getProfile(workspace.id),
+        readSetupProfile(workspace),
       ]);
       if (!mounted) return;
       setWorkspaceId(workspace.id);
       let loadedTargets = initialTargets;
       try {
-        const setup = profile?.draftJson ? JSON.parse(profile.draftJson) as { personalNutritionProfile?: { heightCm?: number | string } } : undefined;
-        const height = setup?.personalNutritionProfile?.heightCm;
-        setHeightMissing(!(typeof height === "number" && height > 0) && !(typeof height === "string" && Number(height) > 0));
-        if (profile) {
-          const personal = parsePersonalNutritionProfile(readSetup(profile).answers);
-          if (personal) {
-            await ensureReferenceTargets(workspace.id, personal);
-            loadedTargets = await listTargets(workspace.id);
-          }
+        // A setup draft may differ from the profile the user has applied.
+        const personal = parsePersonalNutritionProfile(activeAnswers(profile, readSetup(profile).saved));
+        setHeightMissing(personal?.heightCm === undefined);
+        if (personal && await ensureReferenceTargets(workspace.id, personal, initialTargets)) {
+          loadedTargets = await listTargets(workspace.id);
         }
       } catch {
         if (!profile?.draftJson) setHeightMissing(true);

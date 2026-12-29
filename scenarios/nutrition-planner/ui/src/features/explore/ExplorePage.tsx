@@ -1,3 +1,4 @@
+import { isOnline } from "../../api/connectivity";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { strings } from "../../consts/strings";
@@ -148,7 +149,7 @@ function ExploreCandidateSection({ id, title, recipes, workspaceId, showTiming, 
         : undefined);
       return <li key={recipe.recipeId}>
         <button type="button" className="explore-more-card plate-tile" aria-label={recipe.name} onClick={() => onSelect(recipe.recipeId)}>
-          <MealMediaFrame workspaceId={workspaceId} className="plate-photo" decorative recipeId={recipe.recipeId} recipeRevision={Number(recipe.recipeRevision)} label={recipe.name} fallbackText={t(strings.explore.noPhoto)} thumbnailOnly />
+          <MealMediaFrame workspaceId={workspaceId} className="plate-photo" decorative recipeId={recipe.recipeId} recipeRevision={Number(recipe.recipeRevision)} label={recipe.name} ingredients={recipe.ingredientNames?.map((name) => ({ name }))} fallbackText={t(strings.explore.noPhoto)} thumbnailOnly />
           <span>{recipe.name}{recipe.curatedSource && <small>{t(strings.explore.starter.label)}</small>}{timing && <small>{timing}</small>}{reason && <small>{reason}</small>}</span>
         </button>
       </li>;
@@ -276,7 +277,7 @@ export function ExplorePage() {
       }
     }).catch((reason: unknown) => {
       if (mounted) {
-        const offline = typeof navigator !== "undefined" && !navigator.onLine;
+        const offline = typeof navigator !== "undefined" && !isOnline();
         setError(offline ? t(strings.explore.offline) : reason instanceof Error ? reason.message : t(strings.explore.loadFailed));
         setState(offline ? "offline" : "error");
       }

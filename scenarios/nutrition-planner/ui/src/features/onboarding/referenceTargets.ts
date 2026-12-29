@@ -1,7 +1,6 @@
-import { createTarget, listTargets } from "../../api/nutrition";
+import { ensurePlannedTargets, type NutritionTarget } from "../../api/nutrition";
 import type { PersonalNutritionProfile } from "../../lib/energyRequirement";
 import { estimateEnergyRequirement } from "../../lib/energyRequirement";
-import { localDateString } from "../../lib/dates";
 
 type ReferenceTarget = { nutrientId: string; lower: string; upper: string; enforcement: "preferred" | "informational"; provenance: string };
 
@@ -53,16 +52,16 @@ export function referenceTargets(profile: PersonalNutritionProfile): ReferenceTa
   ];
 }
 
-export async function ensureReferenceTargets(workspaceId: string, profile: PersonalNutritionProfile) {
-  const existing = await listTargets(workspaceId);
-  const current = new Set(existing.filter((target) => target.active && target.scope === "planned_day").map((target) => target.nutrientId));
-  const effectiveFrom = `${localDateString()}T00:00:00Z`;
-  const additions = referenceTargets(profile).filter((target) => !current.has(target.nutrientId));
-  const results = await Promise.allSettled(additions.map((target) => createTarget({
-    workspaceId, ...target, period: "local_day", scope: "planned_day",
-    provenance: target.provenance,
-    effectiveFrom,
-  })));
-  const failures = results.filter((result) => result.status === "rejected");
-  if (failures.length) throw new Error(`${failures.length} nutrition reference targets could not be saved.`);
+export async function ensureReferenceTargets(
+  workspaceId: string, profile: PersonalNutritionProfile, existing?: readonly NutritionTarget[],
+) {
+  const defaults = referenceTargets(profile);
+  // Nutrition already has a snapshot for display. Skip a write when it is
+  // complete, but let the owner decide which rows to insert on every write.
+  if (existing) {
+    const active = new Set(existing.filter((t) => t.active && t.scope === "planned_day").map((t) => t.nutrientId));
+    if (defaults.every((t) => active.has(t.nutrientId))) return false;
+  }
+  await ensurePlannedTargets(workspaceId, defaults);
+  return true;
 }

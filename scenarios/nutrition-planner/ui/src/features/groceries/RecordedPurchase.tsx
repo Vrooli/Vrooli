@@ -12,6 +12,7 @@ import { strings } from "../../consts/strings";
 import { selectors } from "../../consts/selectors";
 import { useTranslation } from "../../i18n";
 import { PurchaseFields, type PurchaseEdit } from "./ShoppingList";
+import { formatShoppingQuantity } from "./shoppingLine";
 import "./recorded-purchase.css";
 
 type Props = {
@@ -199,7 +200,7 @@ export function RecordedPurchase({ review, labels, workspaceId, online, onRecove
   const title = t(historical ? copy.earlierTitle : copy.title);
   const primaryAction = refreshOnly ? copy.refresh : pending ? copy.retry : mode === "undo" ? copy.confirmUndo : preview ? copy.save : copy.preview;
   const busyAction = mode === "correct" && !pending && !refreshOnly ? copy.previewing : strings.groceries.saving;
-  const quantity = (amount: string, unit: string) => `${amount} ${unit}`;
+  const quantity = (amount: string, unit: string) => formatShoppingQuantity(`${amount} ${unit}`);
 
   return <details className="groceries-recorded" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary ref={summaryRef}>{title} {timestamp && <time dateTime={review.createdAt}>{timestamp}</time>}</summary>
@@ -208,7 +209,7 @@ export function RecordedPurchase({ review, labels, workspaceId, online, onRecove
       <ul data-testid={selectors.groceriesActions.purchaseReceipt} className="groceries-recorded-lines" aria-label={title}>
         {review.lines.map((line) => <li key={line.lineKey}>
           <strong>{label(line)}</strong>
-          <span>{line.omitted ? t(strings.groceries.omitted) : `${line.amount} ${line.unit}`}</span>
+          <span>{line.omitted ? t(strings.groceries.omitted) : quantity(line.amount, line.unit)}</span>
           {!line.omitted && line.price && <span>{t(strings.groceries.actualPriceValue, { price: line.price })}</span>}
           {!line.omitted && line.purchaseOnly && <span className="groceries-recorded-note">{t(strings.kitchenAcquisitions.purchaseOnly)}</span>}
         </li>)}

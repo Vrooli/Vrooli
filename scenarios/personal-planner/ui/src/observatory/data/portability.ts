@@ -8,6 +8,7 @@ import {
   archiveTask, findLifecycleTasks, permanentlyDeleteTask, previewTaskDeletion, undoTaskArchive, type ArchiveTask, type WorkDeletionPreview,
 } from "../../api/workLifecycle";
 import type { IsoDate } from "../model/time";
+import { workKeys } from "./queryKeys";
 
 /** Your data: downloads, background backups and restores, archived and deleted work (Settings → Data, About). */
 
@@ -89,7 +90,7 @@ export function useRefreshAll() {
 }
 
 export function useLifecycleTasks(archived: boolean, search: string, enabled: boolean) {
-  return useQuery({ queryKey: ["work", "lifecycle", archived, search], queryFn: () => findLifecycleTasks(archived, search), enabled });
+  return useQuery({ queryKey: [...workKeys.lifecycle, archived, search], queryFn: () => findLifecycleTasks(archived, search), enabled });
 }
 
 export function usePreviewDeletion() {

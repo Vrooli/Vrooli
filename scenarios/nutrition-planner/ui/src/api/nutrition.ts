@@ -1,5 +1,5 @@
 import { createClient } from "@connectrpc/connect";
-import { NutritionService } from "@vrooli/proto-types/nutrition-planner/v1/nutrition/nutrition_pb";
+import { NutritionService, type PlannedTargetDefault } from "@vrooli/proto-types/nutrition-planner/v1/nutrition/nutrition_pb";
 import { freshTransport, transport, type ReadOptions } from "./client";
 import { localDateString, localTimeString, nextSevenDates } from "../lib/dates";
 
@@ -12,6 +12,13 @@ export type NutritionEvaluation = { nutrientId: string; known: string; complete:
 export async function listTargets(workspaceId: string): Promise<NutritionTarget[]> {
   const response = await client.listTargets({ workspaceId });
   return response.targets.map((target) => ({ id: target.id, revision: target.revision, nutrientId: target.nutrientId, lower: target.lower, upper: target.upper, period: target.period, scope: target.scope, enforcement: target.enforcement, provenance: target.provenance, effectiveFrom: target.effectiveFrom, effectiveTo: target.effectiveTo, active: target.active }));
+}
+
+export async function ensurePlannedTargets(
+  workspaceId: string,
+  defaults: Pick<PlannedTargetDefault, "nutrientId" | "lower" | "upper" | "enforcement" | "provenance">[],
+) {
+  await client.ensurePlannedTargets({ workspaceId, effectiveFrom: `${localDateString()}T00:00:00Z`, defaults });
 }
 
 export async function createTarget(input: { workspaceId: string; nutrientId: string; lower: string; upper: string; period: string; scope: string; enforcement: string; provenance: string; effectiveFrom: string }): Promise<NutritionTarget> {

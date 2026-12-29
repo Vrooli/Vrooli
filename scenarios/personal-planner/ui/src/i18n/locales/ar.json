@@ -4,7 +4,6 @@
     "workspaceUnavailable": "يمكن الوصول إلى المخطّط، لكن هذا الاتصال لا يحدد مساحة العمل التي يجب فتحها.",
     "account": "مساحة العمل",
     "signedInAs": "مساحة عمل {{email}}",
-    "sessionActive": "مساحة العمل مفتوحة.",
     "sessionExpired": "انتهى الاتصال بمساحة العمل.",
     "statusUnavailable": "الوصول إلى مساحة العمل غير متاح الآن.",
     "retryStatus": "إعادة المحاولة",
@@ -181,7 +180,8 @@
       "you": "أنت",
       "captureLabel": "تدوين",
       "capturePlaceholder": "دوّن أو ابحث… «غداء مع ليا الثلاثاء 1م لمدة ساعة»",
-      "shortcut": "⌘K"
+      "shortcutCommand": "⌘K",
+      "shortcutControl": "Ctrl+K"
     },
     "you": {
       "reviewHint": "إغلاق اليوم · هذا الأسبوع · التقديرات",
@@ -221,6 +221,7 @@
       "markDone": "وضع علامة منجز",
       "markNotDone": "إلغاء علامة منجز",
       "slippedFrom": "من {{date}}",
+    "movedTo": "نُقل إلى {{when}}",
       "promiseTo": "وعد · {{to}}",
       "due": "الموعد {{date}}"
     },
@@ -244,7 +245,10 @@
       "done": "تم",
       "minimise": "تصغير",
       "minimiseTip": "تصغير إلى الشريط",
+      "details": "التفاصيل",
+      "detailsHide": "إخفاء التفاصيل",
       "steps": "الخطوات · {{done}}/{{total}}",
+      "noSteps": "لا توجد خطوات لهذه المهمة.",
       "interruptions": "المقاطعات · {{n}}",
       "logOne": "+ تسجيل واحدة",
       "interruptionLogged": "سُجّلت المقاطعة. الساعة مستمرة.",
@@ -383,7 +387,11 @@
         "locationSet": "الوضع التلقائي يتبع الآن الشمس حيث أنت.",
         "locationFailed": "تعذّر على Planner قراءة موقعك، لذا يواصل الوضع التلقائي استخدام منطقتك الزمنية.",
         "language": "اللغة",
-        "languageHint": "كلمات Planner وتواريخه وأرقامه."
+        "languageHint": "كلمات Planner وتواريخه وأرقامه.",
+        "clock": "تنسيق الوقت",
+        "clockHint": "كيف يُكتب كل وقت في اليوم.",
+        "clock24": "٢٤ ساعة",
+        "clock12": "١٢ ساعة"
       },
       "hours": {
         "label": "متى يمكن لـ Planner جدولة العمل",
@@ -688,7 +696,6 @@
       },
       "now": {
         "upNext": "التالي",
-        "next": "التالي",
         "startNow": "ابدأ الآن",
         "startsIn": "{{d}} · يبدأ بعد {{in}}",
         "focusing": "تركيز الآن",
@@ -723,7 +730,8 @@
         "openCalendar": "افتح التقويم",
         "free": "{{d}} متاح",
         "fill": "+ املأ",
-        "inFocus": " · قيد التركيز"
+        "inFocus": " · قيد التركيز",
+    "missed": " · فائت"
       },
       "phone": {
         "label": "عرض اليوم",
@@ -782,7 +790,7 @@
     "inbox": {
       "kicker": "قرّر",
       "title": "الوارد",
-      "sub": "لا شيء هنا يأخذ وقتًا من التقويم حتى تحدد مكانه.",
+      "sub": "ما ينتظر قرارًا قبل أن يأخذ وقتك.",
       "tabs": {
         "label": "عرض",
         "all": "الكل",
@@ -1127,6 +1135,7 @@
         "just_so_i_know": "للعلم فقط"
       },
       "free": "{{d}} متاح",
+      "missed": "فائت",
       "overBy": "زيادة {{d}}",
       "overnight": "{{n}} خلال الليل",
       "tonight": "{{n}} الليلة",
@@ -1627,6 +1636,8 @@
       "generic": "حدث خطأ من جهة Planner. حاول مرة أخرى."
     },
     "portfolioSync": {
+      "label": "Portfolio",
+      "current": "محدّث",
       "stale": "آخر تحديث من Portfolio في {{when}} — نعرض تلك العناصر.",
       "staleUnknown": "لم يتحدث Portfolio مؤخرًا — نعرض آخر العناصر التي أرسلها.",
       "unavailable": "لا يمكن الوصول إلى Portfolio الآن."

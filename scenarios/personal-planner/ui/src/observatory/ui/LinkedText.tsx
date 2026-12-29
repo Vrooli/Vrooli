@@ -15,7 +15,7 @@ export function linkParts(text: string): TextPart[] {
   const parts: TextPart[] = [];
   let last = 0;
   for (const match of text.matchAll(ADDRESS)) {
-    const start = match.index ?? 0;
+    const start = match.index;
     // An e-mail address is not a web link: skip hosts that follow "@".
     if (start > 0 && text[start - 1] === "@") continue;
     const raw = match[0];

@@ -1,6 +1,7 @@
 import { create, fromJsonString, toJsonString } from "@bufbuild/protobuf";
 import { GetSessionRequestSchema, SaveSessionRequestSchema, SessionResponseSchema } from "@vrooli/proto-types/nutrition-planner/v1/cooking/cooking_pb";
 import { isRecord } from "./json";
+import { fetchLive } from "./connectivity";
 
 const snapshots = "nooch-read-snapshots-v1";
 const getSessionProcedure = "cooking.CookingService/GetSession";
@@ -141,14 +142,14 @@ async function fetchRetainedRead(input: RequestInfo | URL, init: RequestInit | u
   const body = init?.body;
   if (init?.method !== "POST" || typeof input !== "string" || !(typeof body === "string" || ArrayBuffer.isView(body)) ||
     typeof caches === "undefined" || typeof window === "undefined") {
-    return fetch(input, init);
+    return fetchLive(input, init);
   }
   const url = new URL(input, window.location.href);
   const procedure = url.pathname.split("/vrooli.nutrition_planner.v1.").at(-1);
   const isRead = procedure !== undefined && retained.has(procedure);
   const retainsSession = procedure === getSessionProcedure || procedure === saveSessionProcedure || procedure === syncTimersProcedure;
   if ((!isRead && !retainsSession) || url.origin !== window.location.origin) {
-    return fetch(input, init);
+    return fetchLive(input, init);
   }
 
   const bytes = typeof body === "string" ? new TextEncoder().encode(body) : new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
@@ -156,7 +157,7 @@ async function fetchRetainedRead(input: RequestInfo | URL, init: RequestInit | u
   const startedAt = time();
   let response: Response;
   try {
-    response = await fetch(input, init);
+    response = await fetchLive(input, init);
   } catch (error) {
     if (!isRead || !allowSnapshot || init.signal?.aborted) throw error;
     // Browsers can report an active network interface while this API is

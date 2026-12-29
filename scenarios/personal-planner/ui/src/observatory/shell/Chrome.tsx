@@ -132,12 +132,13 @@ export function Topbar() {
       </header>
     );
   }
+  const usesCommand = /\b(Macintosh|iPhone|iPad|iPod)\b/i.test(navigator.userAgent);
   return (
     <header className="topbar">
-      <button type="button" className="cap-bar" onClick={() => openPalette()} aria-label={t(strings.observatory.topbar.captureLabel)}>
+      <button type="button" className="cap-bar" onClick={() => openPalette()} aria-label={t(strings.observatory.topbar.captureLabel)} aria-keyshortcuts="Control+K Meta+K">
         <span className="plusi"><Icon name="plus" /></span>
         <span className="ph">{t(strings.observatory.topbar.capturePlaceholder)}</span>
-        <kbd>{t(strings.observatory.topbar.shortcut)}</kbd>
+        <kbd dir="ltr">{t(usesCommand ? strings.observatory.topbar.shortcutCommand : strings.observatory.topbar.shortcutControl)}</kbd>
       </button>
       <span className="spacer" />
       <SkySegment />

@@ -3,7 +3,7 @@
  * landmarks. Page content is exercised in the per-page tests.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { renderWithProviders } from "../test-utils";
@@ -106,6 +106,26 @@ describe("Locale switching through the shell (real locales)", () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["Windows NT 10.0; Win64; x64", "Ctrl+K", "ctrlKey"],
+    ["X11; Linux x86_64", "Ctrl+K", "ctrlKey"],
+    ["Macintosh; Intel Mac OS X 10_15_7", "⌘K", "metaKey"],
+  ])("shows the working capture shortcut on %s", async (platform, hint, modifier) => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(`Mozilla/5.0 (${platform}) AppleWebKit/537.36`);
+    renderShell();
+    const capture = screen.getByTestId(selectors.layout.quickCapture);
+    expect(capture).toHaveTextContent(hint);
+    expect(capture).toHaveAttribute("aria-keyshortcuts", "Control+K Meta+K");
+    // jsdom does not implement showModal. Restrict the shim to this dialog.
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    Object.assign(dialog, { showModal: () => dialog.setAttribute("open", "") });
+    fireEvent.keyDown(document, { key: "k" });
+    expect(dialog).not.toHaveAttribute("open");
+    fireEvent.keyDown(document, { key: "k", [modifier]: true });
+    expect(await screen.findByRole("dialog", { name: en.layout.captureHint })).toBeVisible();
   });
 
   it("renders English copy by default and reflects it on <html>", async () => {

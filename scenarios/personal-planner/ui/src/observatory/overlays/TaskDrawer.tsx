@@ -74,7 +74,7 @@ function Body({ record, steps }: { record: WorkRecord; steps: WorkStep[] }) {
   const history = useWorkHistory(record.id);
   const ref = refOf(record);
   const locked = record.readOnly;
-  const mine = view.placements.filter((p) => p.workItemId === record.id).sort((a, b) => a.date.localeCompare(b.date) || (a.start ?? 0) - (b.start ?? 0));
+  const mine = view.placements.filter((p) => p.workItemId === record.id && !p.missed).sort((a, b) => a.date.localeCompare(b.date) || (a.start ?? 0) - (b.start ?? 0));
   const next = mine.find((p) => p.date >= view.today) ?? mine[mine.length - 1];
   const slipped = view.groups.slipped.some((e) => e.row.id === record.id);
   const source = useSource(record);

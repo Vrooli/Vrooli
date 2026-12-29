@@ -118,7 +118,10 @@ explicitly visible, asks only about material differences, and always
 allows Skip. Unfinished work does not become an endless overdue queue;
 selective carry-forward preserves the original placement as history, creates
 one new accepted placement after a target-day capacity preview, and is
-idempotent on retry. Learning begins as descriptive
+idempotent on retry. The same rule governs automatic placement: a flexible
+block whose time passed un-finished is kept as non-counting "missed" history
+on its original day and re-placed as a new accepted block, so the owner can
+always see what slipped and where it moved. Learning begins as descriptive
 history; a recommendation changes a setting only on explicit acceptance,
 which is recorded as an auditable setting command (INV-14).
 

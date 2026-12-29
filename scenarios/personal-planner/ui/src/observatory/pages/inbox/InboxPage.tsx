@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
-import { useInbox, useInboxPortfolio } from "../../data/inbox";
+import { useInbox } from "../../data/inbox";
 import { useDayCapacity, useWorkspaceNow } from "../../data/today";
 import { monthDay } from "../../model/format";
 import { groupInbox, type InboxEntry, type InboxTab, type TriageKey } from "../../model/inbox";
@@ -15,7 +15,6 @@ import { ISeg } from "../../ui/ISeg";
 import { LoadError, PageLoading } from "../../ui/states";
 import { HandoffCard } from "./Handoff";
 import { OneAtATime } from "./OneAtATime";
-import { PortfolioLine } from "../../ui/PortfolioLine";
 import { InboxRow, Zero } from "./pieces";
 
 const copy = strings.observatory.inbox;
@@ -46,7 +45,6 @@ function InboxList({ entries, tab, today }: { entries: InboxEntry[]; tab: InboxT
   const { still } = useAppearance();
   const { togglePop } = useOverlays();
   const decide = useDecide();
-  const portfolio = useInboxPortfolio();
   const [leaving, setLeaving] = useState<Record<string, "collapse" | "gone">>({});
   const [showSomeday, setShowSomeday] = useState(false);
   const someday = useInbox("someday");
@@ -76,7 +74,6 @@ function InboxList({ entries, tab, today }: { entries: InboxEntry[]; tab: InboxT
           <div className="kicker">{t(copy.kicker)}</div>
           <h1 className="h-page">{t(copy.title)} <span className="faint" style={{ fontSize: ".55em" }}>{entries.length}</span></h1>
           <div className="sub">{t(copy.sub)}</div>
-          <PortfolioLine notice={portfolio} />
         </div>
         <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
           <ISeg<InboxTab>

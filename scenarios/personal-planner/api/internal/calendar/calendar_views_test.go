@@ -126,6 +126,25 @@ func TestCalendarFeedJoinsOvernightSlicesAndShowsOwnerTitles(t *testing.T) {
 	require.ErrorAs(t, err, new(ErrInvalidAllocation))
 }
 
+func TestFeedShowsMissedBlocksAsNonCountingHistory(t *testing.T) {
+	db, svc, ctx := viewsFixture(t)
+	_, err := db.Exec(`INSERT INTO calendar_allocations(id,work_item_id,local_date,start_minutes,duration_minutes,state,created_at)
+		VALUES('missed-1','work-1','2026-11-28',600,90,'missed','2026-11-27T12:00:00Z')`)
+	require.NoError(t, err)
+	feed, err := svc.ListFeed(ctx, "2026-11-28", "2026-11-28")
+	require.NoError(t, err)
+	var found *FeedItem
+	for i := range feed.Items {
+		if feed.Items[i].RefID == "missed-1" {
+			found = &feed.Items[i]
+		}
+	}
+	require.NotNil(t, found, "the missed block stays in the feed on its original day")
+	require.Equal(t, "missed", found.Status)
+	require.False(t, found.Counts, "a miss never takes the owner's time")
+	require.Equal(t, [2]any{600, 690}, [2]any{found.StartMinute, found.EndMinute})
+}
+
 func TestSuggestSlotsRanksExplainsAndPlacesABatchWithoutOverlap(t *testing.T) {
 	_, svc, ctx := viewsFixture(t)
 	result, err := svc.SuggestSlots(ctx, SuggestSlotsInput{FromDate: "2026-12-01", Items: []SlotRequest{

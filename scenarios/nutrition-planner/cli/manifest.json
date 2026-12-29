@@ -575,6 +575,11 @@
     },
     {
       "service": "NutritionService",
+      "method": "EnsurePlannedTargets",
+      "reason": "Setup applies the user's reviewed daily references. Nutrition target CLI parity is scheduled with the nutrition analysis surface."
+    },
+    {
+      "service": "NutritionService",
       "method": "GetTarget",
       "reason": "Nutrition target CLI parity is scheduled with the nutrition analysis surface."
     },

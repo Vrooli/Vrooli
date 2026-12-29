@@ -24,9 +24,7 @@ const allAppliances = equipmentCatalog.appliances.map(({ id }) => id);
 const defaults: SetupAnswers = {
   preset: "vegan", allergies: "", excludedGroups: [], appliances: allAppliances, cookware: [], mealSlots: ["breakfast", "lunch", "dinner"],
   householdServings: "1", cost: .34, effort: .33, variety: .33,
-  // Start with the operator-provided baseline. Height remains required because
-  // the NASEM energy estimate uses it and it has not been provided yet.
-  ageYears: "30", energySex: "male", heightCm: "", weightKg: "81.6", activityLevel: "active",
+  ageYears: "", energySex: "", heightCm: "", weightKg: "", activityLevel: "",
 };
 
 export type SetupDocument = Record<string, unknown>;
@@ -76,14 +74,14 @@ export function readSetup(profile?: Profile) {
 
 export function activeAnswers(profile?: Profile, saved: SetupDocument = {}): SetupAnswers {
   const personal = isRecord(saved.personalNutritionProfile) ? saved.personalNutritionProfile : undefined;
-  if (!profile) return {
-    ...defaults,
-    ageYears: stringValue(personal?.ageYears) || defaults.ageYears,
-    energySex: stringValue(personal?.energySex ?? personal?.sex) || defaults.energySex,
-    heightCm: stringValue(personal?.heightCm) || defaults.heightCm,
-    weightKg: stringValue(personal?.weightKg) || defaults.weightKg,
-    activityLevel: stringValue(personal?.activityLevel) || defaults.activityLevel,
+  const nutrition = {
+    ageYears: stringValue(personal?.ageYears),
+    energySex: stringValue(personal?.sex ?? personal?.energySex),
+    heightCm: stringValue(personal?.heightCm),
+    weightKg: stringValue(personal?.weightKg),
+    activityLevel: stringValue(personal?.activityLevel),
   };
+  if (!profile) return { ...defaults, ...nutrition };
   return {
     preset: profile.preset || defaults.preset,
     allergies: profile.allergies.join(", "),
@@ -95,11 +93,7 @@ export function activeAnswers(profile?: Profile, saved: SetupDocument = {}): Set
     cost: profile.costWeight,
     effort: profile.effortWeight,
     variety: profile.varietyWeight,
-    ageYears: stringValue(personal?.ageYears),
-    energySex: stringValue(personal?.sex),
-    heightCm: stringValue(personal?.heightCm),
-    weightKg: stringValue(personal?.weightKg),
-    activityLevel: stringValue(personal?.activityLevel),
+    ...nutrition,
   };
 }
 

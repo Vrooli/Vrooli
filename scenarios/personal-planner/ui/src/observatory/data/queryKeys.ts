@@ -1,4 +1,4 @@
-import type { QueryKey } from "@tanstack/react-query";
+import type { Query, QueryKey } from "@tanstack/react-query";
 import type { IsoDate } from "../model/time";
 import type { WhatIfChange } from "./calendar";
 
@@ -37,6 +37,7 @@ export const inboxKeys = {
 
 export const reviewKeys = {
   root: ["review"] as const,
+  reminderSettings: ["review", "reminder-settings"] as const,
   week: (start: IsoDate) => ["review", "week", start] as const,
   estimates: ["review", "estimates"] as const,
   capacity: (from: IsoDate, to: IsoDate) => ["review", "capacity", from, to] as const,
@@ -44,20 +45,34 @@ export const reviewKeys = {
   focusToday: (date: IsoDate) => ["review", "focus", date] as const,
 };
 
+const detailKeys = ["work", "detail"] as const;
 export const workKeys = {
   root: ["work"] as const,
   active: ["work", "active"] as const,
   finished: ["work", "finished"] as const,
-  detail: (id: string) => ["work", "detail", id] as const,
+  details: detailKeys,
+  lifecycle: ["work", "lifecycle"] as const,
+  detail: (id: string) => [...detailKeys, id] as const,
   history: (id: string) => ["work", "history", id] as const,
   rules: (id: string) => ["work", "rules", id] as const,
   promises: ["work", "promises"] as const,
   padding: ["work", "padding"] as const,
 };
 
+const captureRoot = ["observatory", "capture"] as const;
 export const captureKeys = {
-  root: ["observatory", "capture"] as const,
+  root: captureRoot,
+  fit: [...captureRoot, "fit"] as const,
+  search: [...captureRoot, "search"] as const,
 };
+
+// A palette or drawer opening over the current page can use its live read.
+// Keep first mounts, explicit invalidations, focus and reconnect fresh. Even
+// overlapping views refresh once the answer is older than the day-fit check.
+export const PLAN_FRESH_MS = 30_000;
+export function refetchSharedOnMount(query: Pick<Query, "getObserversCount" | "isStaleByTime" | "state">) {
+  return query.getObserversCount() <= 1 || query.state.status === "error" || query.isStaleByTime(PLAN_FRESH_MS);
+}
 
 /**
  * Reads whose answer depends on which day it is in the workspace zone. The

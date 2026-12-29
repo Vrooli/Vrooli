@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { dur, monthDay } from "../model/format";
+import { dayShort, dur, monthDay } from "../model/format";
 import type { WorkRow } from "../model/items";
 import { hm } from "../model/time";
+import { PAGES } from "../shell/nav";
 import { Chk } from "./bits";
 import { Icon } from "./Icon";
 
@@ -29,7 +31,10 @@ export type ItemRowProps = {
  */
 export function ItemRow({ row, time, slipped, index = 0, rise, popping, onOpen, onToggle, actions }: ItemRowProps) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const sourceLabel = row.source ? (row.sourceLine ? `${row.source.name} · ${row.sourceLine}` : row.source.name) : null;
+  const movedTo = row.slippedTo;
+  const movedWhen = movedTo ? `${dayShort(movedTo.date)}${movedTo.start !== undefined ? ` · ${hm(movedTo.start)}` : ""}` : "";
   return (
     <div className="wrapc" data-row={row.id}>
       <div>
@@ -46,6 +51,12 @@ export function ItemRow({ row, time, slipped, index = 0, rise, popping, onOpen, 
             <span className="ti"><span className="strike">{row.title}</span></span>
             <div className="meta">
               {slipped && row.slippedFrom ? <span className="chip warn">{t(strings.observatory.item.slippedFrom, { date: monthDay(row.slippedFrom) })}</span> : null}
+              {slipped && movedTo ? (
+                <button type="button" className="chip warn chipbtn" title={t(strings.observatory.item.movedTo, { when: movedWhen })}
+                  onClick={(e) => { e.stopPropagation(); void navigate(`${PAGES.calendar.path}?day=${movedTo.date}`); }}>
+                  {t(strings.observatory.item.movedTo, { when: movedWhen })} <Icon name="arrowr" size={11} />
+                </button>
+              ) : null}
               {row.estimateMinutes ? <span className="chip">{dur(row.estimateMinutes)}</span> : null}
               {row.source && sourceLabel ? (
                 <span className="chip"><span className="dot" style={{ background: row.source.color, color: row.source.color }} />{sourceLabel}</span>

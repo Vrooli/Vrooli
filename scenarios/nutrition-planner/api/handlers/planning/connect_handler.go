@@ -105,33 +105,21 @@ func (h *connectHandler) GeneratePlan(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	active := defaultEligibilityProfile()
-	profileRevision := int64(0)
-	householdServings := int32(1)
-	var devices []profile.KitchenDevice
+	kitchen, _, err := h.planningProfile(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	active := profile.EligibilityProfile(kitchen)
+	profileRevision := kitchen.Revision
+	householdServings := kitchen.HouseholdServings
+	devices := kitchen.KitchenDevices
 	var temporary *profile.TemporaryPriorities
 	weights := internal.ObjectiveWeights{Cost: req.Msg.CostWeight, Effort: req.Msg.EffortWeight, Variety: req.Msg.RepetitionWeight}
 	if req.Msg.UseProfilePriorities {
-		weights = internal.ObjectiveWeights{Cost: .34, Effort: .33, Variety: .33}
+		weights = internal.ObjectiveWeights{Cost: kitchen.CostWeight, Effort: kitchen.EffortWeight, Variety: kitchen.VarietyWeight}
+		temporary = kitchen.TemporaryPriorities
 	} else if weights.Cost+weights.Effort+weights.Variety <= 0 {
 		weights = internal.ObjectiveWeights{Cost: 1, Effort: 1, Variety: 1}
-	}
-	if h.profiles != nil {
-		if saved, profileErr := h.profiles.Get(ctx, req.Msg.WorkspaceId); profileErr == nil {
-			active = eligibilityProfile(saved)
-			profileRevision = saved.Revision
-			devices = saved.KitchenDevices
-			householdServings = saved.HouseholdServings
-			if req.Msg.UseProfilePriorities {
-				weights = internal.ObjectiveWeights{Cost: saved.CostWeight, Effort: saved.EffortWeight, Variety: saved.VarietyWeight}
-				temporary = saved.TemporaryPriorities
-			}
-		} else {
-			var notFound profile.ErrNotFound
-			if !errors.As(profileErr, &notFound) {
-				return nil, connect.NewError(connect.CodeInternal, profileErr)
-			}
-		}
 	}
 	preferences, err := h.preferenceState(ctx, req.Msg.WorkspaceId)
 	if err != nil {
@@ -319,31 +307,17 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	profileState := defaultEligibilityProfile()
-	profileConfigured := false
-	profileRevision := int64(0)
-	householdServings := int32(1)
-	varietyPreference := false
-	costPreference := false
-	var temporary *profile.TemporaryPriorities
-	var kitchenDevices []profile.KitchenDevice
-	if h.profiles != nil {
-		if saved, profileErr := h.profiles.Get(ctx, req.Msg.WorkspaceId); profileErr == nil {
-			profileConfigured = true
-			profileRevision = saved.Revision
-			profileState = eligibilityProfile(saved)
-			householdServings = max(1, saved.HouseholdServings)
-			varietyPreference = saved.VarietyWeight > 0
-			costPreference = saved.CostWeight > 0
-			temporary = saved.TemporaryPriorities
-			kitchenDevices = saved.KitchenDevices
-		} else {
-			var notFound profile.ErrNotFound
-			if !errors.As(profileErr, &notFound) {
-				return nil, connect.NewError(connect.CodeInternal, profileErr)
-			}
-		}
+	kitchen, profileConfigured, err := h.planningProfile(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	profileState := profile.EligibilityProfile(kitchen)
+	profileRevision := kitchen.Revision
+	householdServings := max(1, kitchen.HouseholdServings)
+	varietyPreference := profileConfigured && kitchen.VarietyWeight > 0
+	costPreference := profileConfigured && kitchen.CostWeight > 0
+	temporary := kitchen.TemporaryPriorities
+	kitchenDevices := kitchen.KitchenDevices
 	planRevision, savedRaw, err := h.plans.Get(ctx, req.Msg.WorkspaceId)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -615,12 +589,17 @@ func exploreMethodAssessments(decision eligibility.Decision, item recipe.Recipe,
 	return out
 }
 
-func eligibilityProfile(saved profile.Profile) eligibility.Profile {
-	return profile.EligibilityProfile(saved)
-}
-
-func defaultEligibilityProfile() eligibility.Profile {
-	return profile.EligibilityProfile(profile.Profile{Preset: profile.DefaultPreset, ActiveRules: profile.ExpandPreset(profile.DefaultPreset)})
+// Use the same rules when generating, reviewing and saving a proposal.
+// An absent profile is distinct from an explicitly unrestricted kitchen.
+func (h *connectHandler) planningProfile(ctx context.Context, workspaceID string) (profile.Profile, bool, error) {
+	if h.profiles != nil {
+		saved, err := h.profiles.Get(ctx, workspaceID)
+		var missing profile.ErrNotFound
+		if !errors.As(err, &missing) {
+			return saved, err == nil, err
+		}
+	}
+	return profile.Default(workspaceID), false, nil
 }
 
 func eligibilityMethods(methods []recipe.Method) []eligibility.Method {
@@ -1529,14 +1508,9 @@ func (h *connectHandler) UndoFeedback(ctx context.Context, req *connect.Request[
 
 func (h *connectHandler) validateDraftInputs(ctx context.Context, workspaceID string, draft internal.Draft, savedOccurrences []internal.Occurrence) error {
 	now := h.planningNow()
-	var saved profile.Profile
-	if h.profiles != nil {
-		var err error
-		saved, err = h.profiles.Get(ctx, workspaceID)
-		var nf profile.ErrNotFound
-		if err != nil && !errors.As(err, &nf) {
-			return err
-		}
+	saved, _, err := h.planningProfile(ctx, workspaceID)
+	if err != nil {
+		return err
 	}
 	for _, ref := range draft.InputReferences {
 		if date, ok := strings.CutPrefix(ref, "temporary-priorities-impact:"); ok && date < saved.TemporaryPriorities.LocalDate(now) {
@@ -1565,7 +1539,7 @@ func (h *connectHandler) validateDraftInputs(ctx context.Context, workspaceID st
 	}
 	for _, ref := range draft.InputReferences {
 		if strings.HasPrefix(ref, planningPriceImpact) {
-			active := eligibilityProfile(saved)
+			active := profile.EligibilityProfile(saved)
 			candidates := make([]internal.Candidate, 0, len(items))
 			for _, item := range items {
 				if item.Revision == 0 || item.Archived {

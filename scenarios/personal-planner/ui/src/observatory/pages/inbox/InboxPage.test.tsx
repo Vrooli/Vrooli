@@ -8,6 +8,7 @@ import { civilNow } from "../../model/today";
 import { hm } from "../../model/time";
 import { emptyReplies, makeRpc, renderWithShell, today, tx, ZONE, type Rpc } from "../../testing/rig";
 import { InboxDrawer } from "../../overlays/InboxDrawer";
+import { PortfolioStatusRow } from "../../ui/PortfolioStatus";
 import InboxPage from "./InboxPage";
 
 const rpc: Rpc = vi.hoisted(() => Object.create(null) as Rpc);
@@ -202,6 +203,7 @@ describe("booked time whose request changed", () => {
 });
 
 describe("a Portfolio change the plan follows", () => {
+  afterEach(() => { vi.useRealTimers(); });
   beforeEach(() => {
     rpc.listInbox.mockImplementation(({ view }: { view: number }) => Promise.resolve({ items: view ? [] : [changeItem()] }));
   });
@@ -220,6 +222,10 @@ describe("a Portfolio change the plan follows", () => {
   });
 
   it("moves a booked block only after the server checks the destination", async () => {
+    // This fixture moves a deadline to December 23. That date must still
+    // be in the future for the planner to use it as a scheduling bound.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-18T12:00:00Z"));
     rpc.suggestSlots.mockResolvedValue({ suggestions: [{ slots: [{ localDate: "2026-12-21", startMinutes: 540 }] }] });
     rpc.previewInboxMove.mockResolvedValue({
       proposalId: "mp1", expectedScheduleRevision: 7n, feasible: true, reason: "", localDate: "2026-12-21", startMinutes: 540, durationMinutes: 90,
@@ -237,32 +243,31 @@ describe("a Portfolio change the plan follows", () => {
   });
 
   it("does not offer a move the server reports as not fitting", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-29T12:00:00Z"));
     rpc.suggestSlots.mockResolvedValue({ suggestions: [{ slots: [] }] });
     rpc.previewInboxMove.mockResolvedValue({ proposalId: "", expectedScheduleRevision: 7n, feasible: false, reason: "Outside your hours", localDate: "2026-12-28", startMinutes: 600, durationMinutes: 90 });
     renderWithShell(<InboxDrawer id="change:seo|m1" closing={false} />);
     fireEvent.click(await screen.findByRole("button", { name: tx(c.action.move) }));
     expect(await screen.findByText(tx(c.move.blocked, { reason: "Outside your hours" }))).toBeTruthy();
+    expect(rpc.suggestSlots).toHaveBeenCalledWith(expect.objectContaining({ items: [{ durationMinutes: 90, notAfterDate: "" }] }));
     expect(screen.getByRole<HTMLButtonElement>("button", { name: tx(c.move.confirm) }).disabled).toBe(true);
   });
 });
 
-describe("Portfolio's status", () => {
+describe("Portfolio's status (Settings > About)", () => {
   const sync = strings.observatory.portfolioSync;
   it("says when Portfolio's rows are from, in the workspace's time", async () => {
     const at = new Date("2026-12-11T14:39:00Z");
-    rpc.listInbox.mockImplementation(({ view }: { view: number }) => Promise.resolve({ items: view ? [] : items(), portfolio: { state: 2, observedAt: timestampFromDate(at) } }));
-    renderWithShell(<InboxPage />, { inboxTab: "all" });
+    rpc.listInbox.mockImplementation(() => Promise.resolve({ items: [], portfolio: { state: 2, observedAt: timestampFromDate(at) } }));
+    renderWithShell(<PortfolioStatusRow />);
     const local = civilNow(at, ZONE);
     expect(await screen.findByText(tx(sync.stale, { when: `${monthDay(local.date)}, ${hm(local.minute)}` }))).toBeTruthy();
   });
 
-  it("stays silent when Portfolio is current or absent", async () => {
-    rpc.listInbox.mockImplementation(({ view }: { view: number }) => Promise.resolve({ items: view ? [] : items(), portfolio: view ? undefined : { state: 1 } }));
-    renderWithShell(<InboxPage />, { inboxTab: "all" });
-    await screen.findByText(LUNCH);
-    expect(screen.queryByText(tx(sync.unavailable))).toBeNull();
-    const stalePrefix = tx(sync.stale, { when: "|" }).split("|")[0] ?? "";
-    expect(screen.queryByText((text) => text.startsWith(stalePrefix))).toBeNull();
-    expect(screen.queryByText(tx(sync.staleUnknown))).toBeNull();
+  it("says it is up to date when Portfolio is current", async () => {
+    rpc.listInbox.mockImplementation(() => Promise.resolve({ items: [], portfolio: { state: 1 } }));
+    renderWithShell(<PortfolioStatusRow />);
+    expect(await screen.findByText(tx(sync.current))).toBeTruthy();
   });
 });

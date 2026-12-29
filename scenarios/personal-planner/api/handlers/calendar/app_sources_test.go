@@ -29,7 +29,7 @@ func TestMachineActivityFeedItemsOpenInTheOwningApp(t *testing.T) {
 	clock := schedule.NewFake(now)
 	started := now.Add(-time.Hour)
 	for _, job := range []struct{ source, id, route string }{
-		{"image-tools", "job-1", "/jobs/job-1"},
+		{"image-tools", "job-1", "/activity"},
 		{"storage-manager", "cleanup-1", "/"},
 	} {
 		delivery, err := sourceintake.ActivityDelivery(job.source, "evt-"+job.id, machineactivity.Activity{
@@ -58,7 +58,7 @@ func TestMachineActivityFeedItemsOpenInTheOwningApp(t *testing.T) {
 	for _, item := range items {
 		byRef[item.Title] = [2]string{item.Link, item.OpenURL}
 	}
-	require.Equal(t, [2]string{"/jobs/job-1", "https://image-tools.example.net/jobs/job-1"}, byRef["Job job-1"])
+	require.Equal(t, [2]string{"/activity", "https://image-tools.example.net/activity"}, byRef["Job job-1"])
 	require.Equal(t, [2]string{"/", ""}, byRef["Job cleanup-1"], "an app that cannot be resolved leaves the address empty")
 	require.Equal(t, []string{"planner.example.net", "planner.example.net"}, hosts)
 }

@@ -65,10 +65,13 @@ A request that needs the owner becomes the owner's flexible work (origin
 `<app>:<external_id>`) and is placed like their own: inside working hours,
 never over events that count or blocks the owner placed by hand, before its
 due day, preferring its windows. Placed work stays put while its slot stays
-valid. If it cannot fit by its due day it is placed at the earliest fit after
-and flagged ("Won't fit by Dec 22."). The owner can move it (it is then
-pinned), hand it back to the planner, finish it, drop it or put it off; the
-app sees each as the request's state.
+valid. A slot whose time passes un-finished is never erased: Planner keeps it
+as non-counting "missed" history on that day (visible on Today and the
+Calendar) and re-places the work in the next free time, so the owner can see
+what slipped and where it moved. If it cannot fit by its due day it is placed
+at the earliest fit after and flagged ("Won't fit by Dec 22."). The owner can
+move it (it is then pinned), hand it back to the planner, finish it, drop it
+or put it off; the app sees each as the request's state.
 
 A request that does not need the owner (`needs_me: false`, e.g. "thaw the
 stock") is shown beside the owner's time without taking any of it, and
@@ -105,10 +108,34 @@ principal name, never from the body, and files the request in the
 installation owner's workspace. An app reads only its own requests and
 cannot choose policies; the owner cannot file or withdraw requests.
 
-Issuing these principals needs scenario-authenticator to map the resource
-`personal-planner-time-requests` to that audience, and cross-scenario service
-principals are currently revoked (Track BS, R1/R2). Until they are restored,
-apps get `ErrPlannerUnavailable`-class failures and keep their own reminders.
+Declare the principal in the calling scenario’s `.vrooli/service-principals.json`.
+Preview it with `scenario-authenticator service-principals sync --only <app>-time-requests`.
+Application uses the operator’s service-principal administration policy. The CLI supports delegated reconciliation unless the operator has disabled it.
+
+## Studio reviews
+
+Web, Book, Video and Prose Studio request `studio_review` time. Each studio
+uses the shared api-core/studioreview worker to check its own queue at
+startup, after settings changes and every five minutes. Each starts with
+one session capped at 30 minutes. Web budgets five minutes per review,
+Prose eight, Book and Video ten. The studio settings allow one to three
+sessions per day and independent estimates and limits. Sessions use the
+installation’s local date. Keep the host timezone aligned with the owner’s
+Planner timezone.
+
+Each visit has a stable date and slot ID. Empty queues and disabled scheduling
+withdraw outstanding requests. Queue read failures preserve them. A completed
+or declined visit stays closed. The link goes to the studio review queue.
+When Planner does not cover reminders, the studio can send one daily
+Notification Hub reminder between 8 am and 6 pm host time. Disable that
+fallback in studio settings. Planner has separate phone reminder settings.
+
+The registered default is 30 minutes with automatic placement. For a dated review Planner tries the
+full duration first. If no continuous slot fits by the due date, Planner tries
+successively shorter five-minute increments down to half the request rounded
+up to five minutes, with a ten-minute floor. Smaller requests keep their
+original length. The request retains its estimate and the returned placements
+show the scheduled duration.
 
 ## Portfolio and Content Desk
 

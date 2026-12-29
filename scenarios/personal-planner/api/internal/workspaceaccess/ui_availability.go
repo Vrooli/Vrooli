@@ -29,6 +29,14 @@ var explicitCredentials = []string{"Authorization", "Cf-Access-Jwt-Assertion", "
 // their own boundaries. Exempt paths (the recipient-bound shared viewer and
 // machine webhooks) see the caller as it arrived. Cross-site browser requests
 // are still refused by BrowserBoundary.
+//
+// The access-protected tunnel injects a Cloudflare assertion this installation
+// has no provider for, so the shared layer records FailureUnavailable for it.
+// When that assertion is the only credential offered it is inert: the tunnel
+// delivers a request that is this machine's owner, so the local operator path
+// stands (device-control's operator.Open makes the same distinction). A
+// resolved rejection, a credential this service does understand, and every
+// cross-site caller are still refused.
 func OwnerUIAvailability(bindings []authn.OwnerBinding, exempt []string, next http.Handler) http.Handler {
 	key := InstallationOwnerKey(bindings)
 	owner := localOwner(bindings)
@@ -45,8 +53,12 @@ func OwnerUIAvailability(bindings []authn.OwnerBinding, exempt []string, next ht
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		principal, _ := identity.PrincipalFromContext(ctx)
+		status, _ := identity.StatusFromContext(ctx)
+		inertTunnelAssertion := status.FailureClass == identity.FailureUnavailable &&
+			offered(r, "Cf-Access-Jwt-Assertion") &&
+			!offered(r, "Authorization", "X-Vrooli-Local-Session", "X-Vrooli-Local-HTTP-Role")
 		if principal.IsVerified() || slices.Contains(exempt, r.URL.Path) || provenance.FromContext(ctx).IsAgent() ||
-			offered(r, TestLeaseHeader) || offered(r, explicitCredentials...) {
+			offered(r, TestLeaseHeader) || (offered(r, explicitCredentials...) && !inertTunnelAssertion) {
 			next.ServeHTTP(w, r)
 			return
 		}

@@ -210,3 +210,19 @@ it("[REQ:MEDIA-002] uses the active scene for the exact recipe and appearance, t
   expect(image().getAttribute("src")).toBe(approved.src);
   expect(listActiveArtwork).toHaveBeenCalledOnce();
 });
+
+describe("drawn fallback detail", () => {
+  it("draws the meal from its ingredients, not just its name", () => {
+    // The detail page's default fallback must pass ingredients through, or the
+    // dish loses its details (a chocolate cookie would render as a plain one).
+    const ingredients = [
+      { name: "All-purpose flour" }, { name: "Dutch-processed cocoa powder" },
+      { name: "Non-dairy chocolate chips" }, { name: "Crushed candy cane pieces" },
+    ];
+    const { container } = renderWithProviders(<MealMediaFrame className="recipe-hero-media" recipeId="cookie-1"
+      recipeRevision={2} label="Vegan Chocolate Peppermint Cookies" ingredients={ingredients} fallbackText={fallbackText} records={[]} />);
+    const svg = container.querySelector("svg");
+    expect(svg?.getAttribute("class")).toContain("form-cookie");
+    expect(container.innerHTML).toContain("#D23B34"); // crushed candy cane
+  });
+});

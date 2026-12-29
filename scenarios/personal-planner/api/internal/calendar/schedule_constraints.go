@@ -457,7 +457,15 @@ func loadAllocation(ctx context.Context, db database.SQLExecutor, id string) (Al
 }
 
 func listAllocations(ctx context.Context, db database.SQLExecutor, start, end string) ([]Allocation, error) {
-	rows, err := db.QueryContext(ctx, `SELECT `+allocationColumns+allocationJoins+`WHERE a.local_date>=? AND a.local_date<=? AND a.state='accepted' ORDER BY a.local_date,a.start_minutes,a.id`, start, end)
+	return listAllocationsInState(ctx, db, start, end, "accepted")
+}
+
+// listAllocationsInState lists every allocation in one state over an
+// inclusive civil-date range. The Calendar feed also reads "missed" rows —
+// blocks whose time passed with their work still open — as history; capacity
+// and the placer read only "accepted", so a miss never counts or moves again.
+func listAllocationsInState(ctx context.Context, db database.SQLExecutor, start, end, state string) ([]Allocation, error) {
+	rows, err := db.QueryContext(ctx, `SELECT `+allocationColumns+allocationJoins+`WHERE a.local_date>=? AND a.local_date<=? AND a.state=? ORDER BY a.local_date,a.start_minutes,a.id`, start, end, state)
 	if err != nil {
 		return nil, err
 	}

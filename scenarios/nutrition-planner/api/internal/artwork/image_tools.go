@@ -26,6 +26,7 @@ import (
 	jobs "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
 	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models"
 	models "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models/models_v1connect"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
 const operation = "text_to_image"
@@ -85,11 +86,13 @@ func (t *ImageTools) Submit(ctx context.Context, j Job) (RemoteJob, error) {
 	}
 	noAcquire := false
 	client := ai.NewAIServiceClient(t.http, j.providerURL)
-	res, err := client.SubmitStoredAI(ctx, connect.NewRequest(&aiv1.SubmitStoredAIRequest{
+	req := connect.NewRequest(&aiv1.SubmitStoredAIRequest{
 		Operation: operation, OperationId: j.ID,
-		Params: &aiv1.AIParams{Prompt: j.Prompt, ModelOverride: j.ModelID, Variations: 1,
+		Params: &sharedv1.AIParams{Prompt: j.Prompt, ModelOverride: j.ModelID, Variations: 1,
 			FallbackPolicy: "local_only", AllowByok: false, AutoAcquire: &noAcquire},
-	}))
+	})
+	req.Header().Set("X-Image-Tools-App", "nutrition-planner")
+	res, err := client.SubmitStoredAI(ctx, req)
 	if err != nil || res.Msg.GetJobId() == "" || res.Msg.GetModelId() != j.ModelID || !localTier(res.Msg.GetTier()) {
 		return RemoteJob{}, ErrRemote
 	}

@@ -6,10 +6,27 @@
 export type IsoDate = string;
 export const MINUTES_PER_DAY = 1440;
 
-/** "09:05" from 545. Values past midnight wrap. */
+/**
+ * How times of day are written. The workspace prefers 24-hour ("17:05"); a
+ * device may choose 12-hour ("5:05 PM") in Settings · Appearance. The module
+ * value is the one place `hm` reads it, so every surface agrees.
+ */
+export type HourCycle = "24" | "12";
+let hourCycle: HourCycle = "24";
+/** Every `hm` caller updates with this when the setting changes. */
+export function setHourCycle(cycle: HourCycle): void { hourCycle = cycle; }
+export function currentHourCycle(): HourCycle { return hourCycle; }
+
+/** "09:05" from 545; "9:05 AM" in 12-hour mode. Values past midnight wrap. */
 export function hm(minutes: number): string {
   const m = ((Math.round(minutes) % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
-  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const h = Math.floor(m / 60);
+  const mm = String(m % 60).padStart(2, "0");
+  if (hourCycle === "12") {
+    const date = new Date(2000, 0, 1, h, m % 60);
+    return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", hour12: true }).format(date);
+  }
+  return `${String(h).padStart(2, "0")}:${mm}`;
 }
 
 /** Countdown text: "52:00", "1:05:09". Sign is the caller's to show. */

@@ -41,15 +41,17 @@ func (h *connectHandler) prepRecipes(ctx context.Context, workspaceID string, oc
 	if len(occurrences) == 0 {
 		return items, saved, nil
 	}
+	saved.Profile = profile.Default(workspaceID)
 	if h.profiles != nil {
-		var err error
-		saved, err = h.profiles.GetSnapshot(ctx, workspaceID)
+		snapshot, err := h.profiles.GetSnapshot(ctx, workspaceID)
 		var notFound profile.ErrNotFound
-		if err != nil && !errors.As(err, &notFound) {
+		if err == nil {
+			saved = snapshot
+		} else if !errors.As(err, &notFound) {
 			return nil, saved, err
 		}
 	}
-	active := eligibilityProfile(saved.Profile)
+	active := profile.EligibilityProfile(saved.Profile)
 	for _, meal := range occurrences {
 		if meal.Date < from || meal.Date > to || meal.RecipeID == "" || meal.RecipeRevision <= 0 {
 			continue

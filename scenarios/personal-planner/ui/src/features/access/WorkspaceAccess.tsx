@@ -6,6 +6,7 @@ import { bindWorkspace, WORKSPACE_RECHECK_EVENT } from "../../api/client";
 import { StandaloneScreen } from "../../components/StandaloneScreen";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
+import { AccessSkeleton } from "../../observatory/ui/Skeleton";
 import { SessionContext, useWorkspaceSession } from "./workspaceSession";
 
 type AccessMessage = (typeof strings.workspaceAccess)[keyof typeof strings.workspaceAccess];
@@ -70,19 +71,17 @@ export function WorkspaceAccess({ children }: { children: ReactNode }) {
     return <Workspace key={session.workspace} session={session}>{children}</Workspace>;
   }
 
-  // Before admission the gate stands alone over the sky, in the app's own dress.
+  // No workspace verified yet: paint the app frame as a skeleton so the first
+  // moment already looks like Planner. There is no sign-in step.
+  if (checking || session === undefined) return <AccessSkeleton />;
+
+  // Only a real failure reaches the standalone card.
   return (
     <StandaloneScreen labelledBy="planner-access-heading">
       <img src="public/icon-192.png" alt="" width={44} height={44} />
       <h1 id="planner-access-heading" className="serif">{t(strings.app.title)}</h1>
-      {checking || session === undefined ? (
-        <p className="muted" role="status">{t(strings.workspaceAccess.checking)}</p>
-      ) : (
-        <>
-          <p className="muted" role="status">{t(message ?? strings.workspaceAccess.workspaceUnavailable)}</p>
-          <button type="button" className="btn" onClick={() => checkSession(true)}>{t(strings.workspaceAccess.retryStatus)}</button>
-        </>
-      )}
+      <p className="muted" role="status">{t(message ?? strings.workspaceAccess.workspaceUnavailable)}</p>
+      <button type="button" className="btn" onClick={() => checkSession(true)}>{t(strings.workspaceAccess.retryStatus)}</button>
     </StandaloneScreen>
   );
 }
@@ -98,12 +97,13 @@ function Workspace({ session, children }: { session: WorkspaceSession; children:
 export function WorkspaceAccount() {
   const session = useWorkspaceSession();
   const { t } = useTranslation();
-  if (!session || session.local) return null;
+  // Only show this when the workspace is tied to a signed-in account. Planner
+  // authenticates no one, so normally there is nothing here.
+  if (!session || session.local || !session.email) return null;
   return (
     <div className="set-row" role="group" aria-label={t(strings.workspaceAccess.account)}>
       <span className="lab">{t(strings.workspaceAccess.account)}
-        <small>{session.email ? t(strings.workspaceAccess.signedInAs, { email: session.email }) : t(strings.workspaceAccess.sessionActive)}</small>
-      </span>
+        <small>{t(strings.workspaceAccess.signedInAs, { email: session.email })}</small></span>
     </div>
   );
 }

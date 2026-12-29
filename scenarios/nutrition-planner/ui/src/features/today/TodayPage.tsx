@@ -25,7 +25,7 @@ import { listCatalogRevisions, type CatalogRevision } from "../../api/catalog";
 import { mealCoverageQuery } from "./useMealCoverage";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { getRecipe, getRecipeRevision } from "../../api/recipes";
-import { getProfile } from "../../api/profile";
+import { readSetupProfile } from "../onboarding/setupProfile";
 import { ensureWorkspace } from "../../api/workspace";
 import { getMealTiming, type TimingWindow } from "../../api/timing";
 import { listFastSchedules, type FastSchedule } from "../../api/fasting";
@@ -388,23 +388,19 @@ export function TodayPage() {
     let mounted = true;
     void ensureWorkspace().then(async (workspace) => {
       if (!mounted) return;
-      setWorkspaceId(workspace.id);
       const range = { workspaceId: workspace.id, fromDate: todayLocal, toDate: todayLocal };
-      const [result, profile] = await Promise.all([
-        dayRetry ? getPlan(range, { fresh: true }) : getPlan(range),
-        getProfile(workspace.id).catch((reason: unknown) => {
-          if (reason instanceof ConnectError && reason.code === Code.NotFound) return undefined;
-          throw reason;
-        }),
-      ]);
-      return { result, profile };
+      const result = await (dayRetry ? getPlan(range, { fresh: true }) : getPlan(range));
+      const needsSetup = !result.hasPlan && !(workspace.hasProfile ?? Boolean(await readSetupProfile(workspace)));
+      return { result, needsSetup, workspaceId: workspace.id };
     }).then((loaded) => {
       if (!mounted || !loaded) return;
-      const { result, profile } = loaded;
-      if (!result.hasPlan && !profile) {
+      const { result, needsSetup } = loaded;
+      if (needsSetup) {
         void navigate("/setup", { replace: true });
         return;
       }
+      // Start Today's secondary reads only for someone staying on Today.
+      setWorkspaceId(loaded.workspaceId);
       setDraft(result.draft);
       setSavedDraft(result.draft);
       setLatestSwapUndoId(result.latestUndo?.id);

@@ -3,6 +3,18 @@ import { searchTitles } from "./search";
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
+it("keeps private search text out of request URLs", async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json({ items: [], has_more: false }));
+  vi.stubGlobal("fetch", fetch);
+  const q = "private / 李 & Élodie?";
+  const { signal } = new AbortController();
+  await searchTitles(q, signal);
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\/api\/v1\/search$/), {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ q }), signal, cache: "no-store",
+  });
+});
+
 it("accepts every result kind with the fields it needs", async () => {
   const items = [
     { kind: "work", id: "work", title: "Task", source: "planner" },

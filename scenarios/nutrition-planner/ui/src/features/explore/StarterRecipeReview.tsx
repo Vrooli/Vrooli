@@ -33,7 +33,7 @@ export function StarterRecipeReview({ open, title, state, trigger, onClose, onSa
     {state.loading && <p role="status">{t(copy.loading)}</p>}
     {state.error && <p className="explore-starter-error" role="alert">{state.error} {!recipe && <button type="button" onClick={onRetry}>{t(strings.explore.retry)}</button>}</p>}
     {recipe && source && <div className="explore-starter-review">
-      <MealMediaFrame className="explore-card-art" recipeId={recipe.id} recipeRevision={Number(recipe.revision)} label={title} fallbackText={t(strings.explore.noPhoto)} thumbnailOnly />
+      <MealMediaFrame className="explore-card-art" recipeId={recipe.id} recipeRevision={Number(recipe.revision)} label={title} ingredients={recipe.ingredients} fallbackText={t(strings.explore.noPhoto)} thumbnailOnly />
       <div className="explore-starter-provenance">
         <p><strong>{t(copy.original)}</strong> · {t(strings.recipe.revision, { revision: source.revision.toString() })}</p>
         <p>{t(copy.copyRights)}</p>

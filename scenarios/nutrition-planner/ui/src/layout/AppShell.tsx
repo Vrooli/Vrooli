@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 
 import { NoochIcon } from "../nooch/icons";
 
+import { useOnline } from "../api/connectivity";
 import { hasCachedReads, subscribeCachedReads } from "../api/offlineReads";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
@@ -17,16 +18,6 @@ import { PageTopbar } from "./PageTopbar";
 
 const primaryNavigation = NAV_ITEMS.filter((item) => item.key !== "settings");
 const settingsItem = NAV_ITEMS.find((item) => item.key === "settings");
-
-function subscribeConnection(listener: () => void) {
-  window.addEventListener("online", listener);
-  window.addEventListener("offline", listener);
-  return () => {
-    window.removeEventListener("online", listener);
-    window.removeEventListener("offline", listener);
-  };
-}
-const isOnline = () => navigator.onLine;
 
 /**
  * The Nooch shell (Web Studio redesign v3): a warm-kitchen rail on desktop and
@@ -47,7 +38,7 @@ export function AppShell() {
   const compact = useCompactRail();
   const { demoActive, groceryCount, fasting } = useShellSummary(!isCooking);
   const badge = groceryCount > 0 && <span className="badge">{groceryCount}</span>;
-  const online = useSyncExternalStore(subscribeConnection, isOnline);
+  const online = useOnline();
   const usingCachedReads = useSyncExternalStore(subscribeCachedReads, hasCachedReads);
   const [railChoice, setRailChoice] = useState(() => {
     try { return window.localStorage.getItem("nooch.railMini"); } catch { return null; }

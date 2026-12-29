@@ -55,13 +55,11 @@ vrooli scenario port nutrition-planner UI_PORT
 The index route opens **Today** without sign-in. The five destinations are Today, Week, Meals, Groceries, and Kitchen, with Settings
 in the header (see [`concepts/EXPERIENCE.md`](concepts/EXPERIENCE.md)).
 
-## 4 — Inspect the example plan
+## 4 — Look through your plan
 
-The local install uses one personal dataset and does not seed demo records.
-Open the [shared read-only demo](https://nutrition-planner.itsagitime.com/) to
-inspect the populated example plan. It is separate from your local data and
-does not accept edits. There is no local demo seed command or workspace
-switcher.
+The local install uses one personal dataset and does not seed demo records, so
+these steps need a week you have planned. There is no shared example, no local
+demo seed command and no workspace switcher.
 
 1. Open **Today** and expand **Your whole day** to compare Planned, Recorded,
    and Expected nutrition. Select a meal to inspect its actions.
@@ -72,15 +70,12 @@ switcher.
 4. Open a pinned recipe and switch between **Reading** and **Recipe map**.
    Inspect cooking mode and its step controls without recording progress.
 5. Inspect a prepared batch and a later linked meal to see how planned portions
-   are represented. The shared demo does not record a measured yield.
+   are represented.
 6. In **Week → Meals**, inspect the proposed dinner swap and its nutrition,
    shopping, and prep changes.
 7. Print the selected week from Week, or choose A4 or US Letter from Groceries
    or **Settings → Open backup and restore**. The latter also offers native JSON
    backups and restore review.
-
-The shared demo is for inspection. To save changes, return to your local install
-and enter your own meal or plan data in its one personal dataset.
 
 To bring in an earlier prototype export, open the same Transfer page and choose
 **Import from the earlier prototype**. Review the saved recipe values before

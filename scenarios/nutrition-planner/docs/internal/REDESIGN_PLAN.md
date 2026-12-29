@@ -6,7 +6,7 @@
 
 Use the [product specification](../reference/product-specification.md) and [selected visual acceptance](../reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md) for the product obligations. The [progress log](PROGRESS.md) records the latest serving and browser results. The inventory in §3 describes the September audit and names the later fixes recorded there. The build spine and convergence instructions capture the original delivery plan.
 
-The October 3 amendments select core30 and Today v02 over the historical fifteen concepts. Offline stock and intake drafts require online review and confirmation. In-app artwork generation starts Off. NF-010 requires timer access in the first phone viewport. The later [access decision](SECURITY.md) establishes anonymous access to the serving instance.
+The October 3 amendments select core30 and Today v02 over the historical fifteen concepts. Offline stock and intake drafts require online review and confirmation. In-app artwork generation starts Off. NF-010 requires timer access in the first phone viewport. The app has no sign-in of its own; its published address asks for Cloudflare's ([D-048](DECISIONS.md#d-048--the-published-address-asks-for-a-sign-in)).
 
 
 **Scenario:** `nutrition-planner` (display name **Nooch**) · **Written:** 2026-09-22 ·

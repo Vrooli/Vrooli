@@ -1,6 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 
+import { isOnline, useOnline } from "../../api/connectivity";
 import type { InventoryAmountMode } from "../../api/inventory";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -126,20 +127,7 @@ function readDrafts(workspaceId: string, kind: ActualDraft["kind"]) {
   return output;
 }
 
-function subscribeOnline(notify: () => void) {
-  window.addEventListener("online", notify);
-  window.addEventListener("offline", notify);
-  return () => {
-    window.removeEventListener("online", notify);
-    window.removeEventListener("offline", notify);
-  };
-}
-
-export const isOnline = () => navigator.onLine;
-
-export function useOnline() {
-  return useSyncExternalStore(subscribeOnline, isOnline, () => true);
-}
+export { isOnline, useOnline };
 
 export function connectionFailed(error: unknown) {
   return !isOnline() || error instanceof TypeError || error instanceof ConnectError &&

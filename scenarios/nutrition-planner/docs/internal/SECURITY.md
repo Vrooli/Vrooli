@@ -4,6 +4,8 @@
 
 Nooch is a single-person local install with one implicit local dataset (decision [D-046](DECISIONS.md#d-046--single-person-local-install)). It has no login, account system, household sharing, tenant model, or cross-user privacy boundary. A caller who can reach the API can access the active local dataset. Do not expose the unauthenticated service to an untrusted network; the app does not provide remote-user authentication or authorization.
 
+From outside it is reached only through Tunnel Manager, and Cloudflare asks for the operator's sign-in before a request arrives here ([D-048](DECISIONS.md#d-048--the-published-address-asks-for-a-sign-in)). Only `/public` is exempt. Never give this app an exception there: whoever gets past Cloudflare can read and change everything.
+
 The API's internal workspace-shaped key is a compatibility partition, not an identity. The running server exposes one non-demo dataset and rejects other IDs. Existing extra datasets are not deleted or merged; older non-demo rows may remain inactive. Preserve the complete database before any migration or cleanup. The separate demo dataset is not returned by normal local-dataset operations.
 
 ## Sensitive data and storage

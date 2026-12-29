@@ -1,17 +1,18 @@
 import { createClient } from "@connectrpc/connect";
 import { timestampMs } from "@bufbuild/protobuf/wkt";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { matchQuery, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarService } from "@vrooli/proto-types/personal-planner/v1/calendar/calendar_pb";
 import { GoalsService } from "@vrooli/proto-types/personal-planner/v1/goals/goals_pb";
-import { WorkItemListScope, WorkKind, WorkTriageState } from "@vrooli/proto-types/personal-planner/v1/work/work_pb";
+import { WorkKind, WorkTriageState, type WorkItem } from "@vrooli/proto-types/personal-planner/v1/work/work_pb";
 import { transport } from "../../api/client";
 import { workClient } from "../../api/work";
 import { searchTitles, type SearchResult } from "../../api/search";
 import type { BusyInterval, CaptureCommand } from "../model/capture";
 import type { IsoDate } from "../model/time";
 import { commandKey } from "./commandKey";
-import { captureKeys } from "./queryKeys";
+import { activeWorkQuery } from "./activeWork";
+import { calendarKeys, captureKeys, goalKeys, inboxKeys, PLAN_FRESH_MS, reviewKeys, workKeys } from "./queryKeys";
 
 /**
  * Capture palette data: the goal list for `#goal`, the target day's capacity
@@ -51,10 +52,10 @@ export type DayFit = { free: number; busy: BusyInterval[] };
  */
 export function useDayFit(date: IsoDate | null) {
   return useQuery({
-    queryKey: [...ROOT, "fit", date],
+    queryKey: [...captureKeys.fit, date],
     enabled: !!date,
     retry: false,
-    staleTime: 30_000,
+    staleTime: PLAN_FRESH_MS,
     queryFn: async (): Promise<DayFit | null> => {
       if (!date) return null;
       const range = { startLocalDate: date, endLocalDate: date };
@@ -110,7 +111,7 @@ function useDebounced<T>(value: T, ms: number): T {
 export function useCaptureSearch(query: string): CaptureHit[] {
   const q = useDebounced(query.trim(), SEARCH_DEBOUNCE_MS);
   const { data } = useQuery({
-    queryKey: [...ROOT, "search", q],
+    queryKey: [...captureKeys.search, q],
     enabled: q.length > 0,
     queryFn: async ({ signal }) => toHits((await searchTitles(q, signal)).items),
     placeholderData: (previous) => previous,
@@ -125,19 +126,17 @@ const RECENT_SCAN = 100;
 
 export type RecentCapture = { id: string; title: string; capturedAtMs: number };
 
+function recentCaptures(items: WorkItem[]): RecentCapture[] {
+  return items.slice(0, RECENT_SCAN)
+    .filter((w) => !w.originRef && !w.readOnly && w.triageState === WorkTriageState.INBOX)
+    .map((w) => ({ id: w.id, title: w.title, capturedAtMs: w.createdAt ? timestampMs(w.createdAt) : 0 }))
+    .sort((a, b) => b.capturedAtMs - a.capturedAtMs)
+    .slice(0, RECENT_COUNT);
+}
+
 /** The newest things captured here that still wait in the Inbox. */
 export function useRecentCaptures(): RecentCapture[] {
-  const { data } = useQuery({
-    queryKey: [...ROOT, "recent"],
-    queryFn: async () => {
-      const { workItems } = await workClient.listWorkItems({ scope: WorkItemListScope.ACTIVE, limit: RECENT_SCAN });
-      return workItems
-        .filter((w) => !w.originRef && !w.readOnly && w.triageState === WorkTriageState.INBOX)
-        .map((w): RecentCapture => ({ id: w.id, title: w.title, capturedAtMs: w.createdAt ? timestampMs(w.createdAt) : 0 }))
-        .sort((a, b) => b.capturedAtMs - a.capturedAtMs)
-        .slice(0, RECENT_COUNT);
-    },
-  });
+  const { data } = useQuery({ ...activeWorkQuery, select: recentCaptures });
   return data ?? [];
 }
 
@@ -181,18 +180,34 @@ async function commit(command: CaptureCommand): Promise<Captured> {
   };
 }
 
+// A capture changes open work and its projections. Settings, finished work,
+// sources and the running focus session remain independent. An accepted
+// capture closes the palette, so refresh its fit and search on next use.
+async function refreshCapture(client: QueryClient, closing: boolean) {
+  await Promise.all([
+    ...[calendarKeys.root, goalKeys.root, inboxKeys.root, workKeys.active, workKeys.details, workKeys.lifecycle]
+      .map((queryKey) => client.invalidateQueries({ queryKey })),
+    client.invalidateQueries({ queryKey: reviewKeys.root, predicate: (query) => !matchQuery({ queryKey: reviewKeys.reminderSettings }, query) }),
+    ...[captureKeys.fit, captureKeys.search].map(async (queryKey) => {
+      // A reply sent before CaptureWork must not refill the cache after it.
+      if (closing) await client.cancelQueries({ queryKey });
+      await client.invalidateQueries({ queryKey, refetchType: closing ? "none" : "active" });
+    }),
+  ]);
+}
+
 /** Commits a capture; every view that shows work refreshes afterwards. */
 export function useCommitCapture() {
   const client = useQueryClient();
   return useCallback(async (command: CaptureCommand): Promise<Captured> => {
     const done = await commit(command);
-    void client.invalidateQueries();
+    void refreshCapture(client, true);
     const { undo } = done;
     return {
       ...done,
       undo: undo ? async () => {
         await undo();
-        await client.invalidateQueries();
+        await refreshCapture(client, false);
       } : undefined,
     };
   }, [client]);

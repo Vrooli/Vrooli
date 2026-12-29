@@ -36,7 +36,8 @@ if (!rootEl) {
 }
 const appRoot = rootEl;
 
-const queryClient = new QueryClient();
+// Give the local API and retained reads a first attempt when the network drops.
+const queryClient = new QueryClient({ defaultOptions: { queries: { networkMode: "offlineFirst" } } });
 
 async function bootstrap() {
   const [{ default: App }, { AppErrorBoundary }, { onProfilerRender }, { localeReady }] = await Promise.all([

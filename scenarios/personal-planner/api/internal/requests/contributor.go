@@ -125,6 +125,10 @@ func (Contributor) Shapes(ctx context.Context, pass *autoplace.Pass) (map[string
 
 func (r row) shape() autoplace.Shape {
 	shape := autoplace.Shape{Earliest: r.earliest, NotBefore: r.notBefore, NotAfter: r.notAfter}
+	if r.kind == "studio_review" {
+		// Keep at least half the requested review, rounded up to five minutes.
+		shape.MinMinutes = max(10, (r.lengthMinutes()+9)/10*5)
+	}
 	for _, w := range r.preferred {
 		shape.Preferred = append(shape.Preferred, w.placement())
 	}

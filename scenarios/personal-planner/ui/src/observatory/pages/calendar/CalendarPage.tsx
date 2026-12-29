@@ -1,4 +1,3 @@
-import { PortfolioLine } from "../../ui/PortfolioLine";
 import { useHandoffDrawer } from "./handoff";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
@@ -50,8 +49,6 @@ export default function CalendarPage() {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="kicker">{t(copy.kicker)}</div>
           <div className="cal-title">{title}<small>{sub}</small></div>
-          {/* Says so only when Portfolio's date tags are old or unreadable; otherwise renders nothing (v4's header). */}
-          <PortfolioLine notice={feed.data?.portfolio ?? null} />
         </div>
       </div>
       <Toolbar view={view} phone={phone} today={today} onStep={(dir) => go({ day: step(view, anchor, dir) })} onToday={onDay} onView={(v) => go({ view: v })} />

@@ -29,7 +29,7 @@ const LOCATION_TIMEOUT_MS = 15_000;
 export function AppearancePane() {
   const { t } = useTranslation();
   const { prefs, update } = usePreferences();
-  const { skyMode, setSkyMode, theme, sky, place, calm, setCalm } = useAppearance();
+  const { skyMode, setSkyMode, theme, sky, place, calm, setCalm, clock, setClock } = useAppearance();
   const toast = useToast();
   const [locating, setLocating] = useState(false);
   const scenery: ReadonlyArray<readonly [Preferences["scenery"], string]> = [["full", t(copy.full)], ["reduced", t(copy.reduced)], ["off", t(copy.off)]];
@@ -109,6 +109,15 @@ export function AppearancePane() {
             options={SUPPORTED_LOCALES.map((l) => [l, getLocaleConfig(l).nativeLabel] as const)}
             onChange={(l) => void setLocale(l)}
             label={t(copy.language)}
+          />
+        </div>
+        <div className="set-row">
+          <div className="lab">{t(copy.clock)}<small>{t(copy.clockHint)}</small></div>
+          <MiniSeg
+            value={clock}
+            options={[["24", t(copy.clock24)], ["12", t(copy.clock12)]] as const}
+            onChange={setClock}
+            label={t(copy.clock)}
           />
         </div>
       </div>

@@ -22,13 +22,14 @@ const APPEARANCE: readonly { key: ThemeChoice; icon: NoochIconName }[] = [
 export function PageTopbar({ open }: { open: (tool: Tool) => void }) {
   const { t } = useTranslation();
   const { choice, setTheme } = useTheme();
+  const usesCommand = /\b(Macintosh|iPhone|iPad|iPod)\b/i.test(navigator.userAgent);
   return (
     <div className="topbar">
       <span className="nooch-topbar-brand"><NoochMark /> {t(strings.layout.brand)}</span>
-      <button className="cap" onClick={() => open("capture")} data-testid={selectors.layout.quickCapture}>
+      <button className="cap" onClick={() => open("capture")} data-testid={selectors.layout.quickCapture} aria-keyshortcuts="Control+K Meta+K">
         <span className="plus" aria-hidden="true"><NoochIcon name="plus" size={18} /></span>
         <span className="grow clip">{t(strings.layout.captureHint)}</span>
-        <span className="kbd">{t(strings.layout.shortcut)}</span>
+        <span className="kbd" dir="ltr">{t(usesCommand ? strings.layout.shortcutCommand : strings.layout.shortcutControl)}</span>
       </button>
       <span className="grow" />
       <button className="btn line prep-trigger" onClick={() => open("prep")}><NoochIcon name="timer" size={18} />{t(strings.layout.prepWindow)}</button>

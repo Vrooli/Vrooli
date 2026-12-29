@@ -716,7 +716,8 @@
       "span": "{{start}}–{{end}} min",
       "week": "View week"
     },
-    "shortcut": "⌘K"
+    "shortcutCommand": "⌘K",
+    "shortcutControl": "Ctrl+K"
   },
   "theme": {
     "switcherLabel": "Theme",
@@ -2089,9 +2090,9 @@
     "allergyExample": "e.g. peanut, soy",
     "allergyHelp": "Separate items with commas. Missing evidence stays unknown.",
     "personalNutrition": "Your nutrition profile",
-    "personalNutritionHelp": "Used to estimate daily energy needs. This is a planning estimate, not a medical prescription.",
+    "personalNutritionHelp": "You can plan meals without these details. For personal targets, enter your age, sex, weight and activity level. Add height for an energy estimate.",
     "personalNutritionMissing": "Add your details to see an estimate",
-    "energyEstimatePending": "This saved week has no nutrition estimate yet. Replan it to check your meals against your height-based energy target and configured meal slots.",
+    "energyEstimatePending": "Add height for energy and fat targets. You can plan meals without them.",
     "ageYears": "Age (years)",
     "energySex": "Sex used for the energy estimate",
     "heightCm": "Height (cm)",

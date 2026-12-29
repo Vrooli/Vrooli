@@ -6,18 +6,20 @@ import { CalendarService } from "@vrooli/proto-types/personal-planner/v1/calenda
 import { CommitmentsService } from "@vrooli/proto-types/personal-planner/v1/commitments/commitments_pb";
 import { ReviewService } from "@vrooli/proto-types/personal-planner/v1/review/review_pb";
 import {
-  WorkHistoryKind, WorkItemListScope, WorkItemStatus, WorkKind as WireKind, WorkService, WorkTriageState,
+  WorkHistoryKind, WorkItemListScope, WorkItemStatus, WorkKind as WireKind, WorkTriageState,
   type SessionPolicy, type WorkHistoryEntry, type WorkItem,
 } from "@vrooli/proto-types/personal-planner/v1/work/work_pb";
 
 import { transport } from "../../api/client";
+import { workClient as work } from "../../api/work";
 import { recordManualActual } from "../../api/focus";
 import type { WorkKind, WorkRow } from "../model/items";
 import { isoOf, type IsoDate } from "../model/time";
 import { useCaptureGoals } from "./capture";
 import { commandKey } from "./commandKey";
 import { useSourceRefs } from "./sources";
-import { workKeys } from "./queryKeys";
+import { refetchSharedOnMount, workKeys } from "./queryKeys";
+import { activeWorkQuery, WORK_LIST_LIMIT } from "./activeWork";
 
 /**
  * Work items: the reads every page shares and every command that changes a
@@ -25,7 +27,6 @@ import { workKeys } from "./queryKeys";
  * that reverses exactly that command on the server.
  */
 
-const work = createClient(WorkService, transport);
 const calendar = createClient(CalendarService, transport);
 const commitments = createClient(CommitmentsService, transport);
 const review = createClient(ReviewService, transport);
@@ -100,22 +101,19 @@ export function refreshPlan(client: QueryClient) {
 
 /* ------------------------------------------------------------------ reads */
 
-/** The most work one list read returns; more than this is not a personal plan. */
-const LIST_LIMIT = 1000;
+const activeById = (items: WorkItem[]) => new Map(items.map((w) => [w.id, workRecordOf(w)]));
 
 /** Open work (inbox, planned), keyed by id. */
 export function useActiveWork() {
-  return useQuery({
-    queryKey: workKeys.active,
-    queryFn: async () => new Map((await work.listWorkItems({ scope: WorkItemListScope.ACTIVE, limit: LIST_LIMIT })).workItems.map((w) => [w.id, workRecordOf(w)])),
-  });
+  return useQuery({ ...activeWorkQuery, select: activeById });
 }
 
 /** Finished work, newest first, for "Done today". */
 export function useFinishedWork() {
   return useQuery({
     queryKey: workKeys.finished,
-    queryFn: async () => (await work.listWorkItems({ scope: WorkItemListScope.COMPLETED, limit: LIST_LIMIT })).workItems.map(workRecordOf),
+    queryFn: async () => (await work.listWorkItems({ scope: WorkItemListScope.COMPLETED, limit: WORK_LIST_LIMIT })).workItems.map(workRecordOf),
+    refetchOnMount: refetchSharedOnMount,
   });
 }
 

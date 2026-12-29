@@ -55,7 +55,7 @@ export function NowCard({ next, now }: { next: TodayEntry | null; now: number })
   };
   return (
     <div className="glass nowcard rise" style={{ ["--i" as string]: 2 }} role="presentation" onClick={() => openDrawer({ kind: "task", id: next.row.id })}>
-      <div className="ringw"><Ring progress={0} size={RING}>{hm(start)}<small>{t(copy.next)}</small></Ring></div>
+      <div className="ringw"><Ring progress={0} size={RING}>{hm(start)}</Ring></div>
       <div>
         <div className="kicker">{t(copy.upNext)}</div>
         <div className="t">{next.row.title}</div>

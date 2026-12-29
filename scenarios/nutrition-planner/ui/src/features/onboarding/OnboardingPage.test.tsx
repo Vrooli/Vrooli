@@ -78,7 +78,7 @@ describe("OnboardingPage", () => {
       setupDraft: {
         preset: "vegan", allergies: "soy", excludedGroups: ["fish"], appliances: equipmentCatalog.appliances.map(({ id }) => id), cookware: [], mealSlots: ["breakfast", "lunch", "dinner"],
         householdServings: "1", cost: .34, effort: .33, variety: .33,
-        ageYears: "30", energySex: "male", heightCm: "", weightKg: "81.6", activityLevel: "active", step: 1,
+        ageYears: "", energySex: "", heightCm: "", weightKg: "", activityLevel: "", step: 1,
       },
     }), 0n);
     await user.click(screen.getByRole("button", { name: copy.back }));
@@ -133,11 +133,51 @@ describe("OnboardingPage", () => {
       workspaceId: "w1", expectedRevision: 3n, completeSetup: true, householdServings: 2, allergies: ["soy"], excludedGroups: ["fish"],
       setupDraftJson: JSON.stringify({
         step: 3, mealSlots: ["breakfast", "lunch"],
-        personalNutritionProfile: { ageYears: 30, sex: "male", weightKg: 81.6, activityLevel: "active" },
       }),
     }));
     expect(saveProfileDraft).toHaveBeenCalledTimes(3);
+    expect(ensureReferenceTargets).not.toHaveBeenCalled();
     expect(buildFirstWeek).toHaveBeenCalledWith("w1", ["breakfast", "lunch"]);
+  });
+
+  it("plans without personal measurements but validates a started profile before applying it", async () => {
+    const user = await begin();
+    expect(screen.getByLabelText(copy.ageYears)).toHaveValue(null);
+    expect(screen.getByLabelText(copy.weightKg)).toHaveValue(null);
+    expect(screen.getByLabelText(copy.energySex)).toHaveValue("");
+    expect(screen.getByLabelText(copy.activityLevel)).toHaveValue("");
+    await user.type(screen.getByLabelText(copy.ageYears), "46");
+    expect(screen.getByRole("button", { name: copy.nextKitchen })).toBeDisabled();
+    await user.selectOptions(screen.getByLabelText(copy.energySex), "female");
+    await user.type(screen.getByLabelText(copy.weightKg), "64");
+    await user.selectOptions(screen.getByLabelText(copy.activityLevel), "low_active");
+    expect(screen.getByRole("button", { name: copy.nextKitchen })).toBeEnabled();
+    await reachRhythm(user);
+    await user.click(screen.getByRole("button", { name: copy.reviewChoices }));
+    const apply = await screen.findByRole("button", { name: copy.apply });
+    await waitFor(() => expect(apply).toBeEnabled());
+    await user.click(apply);
+    const personalNutritionProfile = { ageYears: 46, sex: "female", weightKg: 64, activityLevel: "low_active" };
+    expect(ensureReferenceTargets).toHaveBeenCalledTimes(1);
+    expect(ensureReferenceTargets).toHaveBeenCalledWith("w1", personalNutritionProfile);
+    expect(buildFirstWeek).toHaveBeenCalledTimes(1);
+  });
+
+  it("retains saved details when meals are edited and blocks an accidental clear", async () => {
+    getProfile.mockResolvedValue(create(ProfileSchema, {
+      revision: 2n, draftJson: JSON.stringify({ personalNutritionProfile: {
+        ageYears: 46, sex: "female", weightKg: 64, heightCm: 163, activityLevel: "low_active",
+      } }),
+    }));
+    const user = await begin();
+    expect(screen.getByLabelText(copy.heightCm)).toHaveValue(163);
+    expect(screen.getByLabelText(copy.weightKg)).toHaveValue(64);
+    await user.clear(screen.getByLabelText(copy.ageYears));
+    await user.clear(screen.getByLabelText(copy.heightCm));
+    await user.clear(screen.getByLabelText(copy.weightKg));
+    await user.selectOptions(screen.getByLabelText(copy.energySex), "");
+    await user.selectOptions(screen.getByLabelText(copy.activityLevel), "");
+    expect(screen.getByRole("button", { name: copy.nextKitchen })).toBeDisabled();
   });
 
     // [REQ:WS-004]

@@ -11,6 +11,7 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "nutrition_delete_activity", Path: connect.NutritionServiceDeleteActivityProcedure, Method: "POST", Summary: "Delete an activity", Category: "nutrition"},
 	{ID: "nutrition_list_targets", Path: connect.NutritionServiceListTargetsProcedure, Method: "POST", Summary: "List nutrition targets", Category: "nutrition"},
 	{ID: "nutrition_create_target", Path: connect.NutritionServiceCreateTargetProcedure, Method: "POST", Summary: "Create a nutrition target", Category: "nutrition"},
+	{ID: "nutrition_ensure_planned_targets", Path: connect.NutritionServiceEnsurePlannedTargetsProcedure, Method: "POST", Summary: "Fill missing daily reference targets", Category: "nutrition"},
 	{ID: "nutrition_get_target", Path: connect.NutritionServiceGetTargetProcedure, Method: "POST", Summary: "Get a nutrition target revision", Category: "nutrition"},
 	{ID: "nutrition_evaluate_scope", Path: connect.NutritionServiceEvaluateScopeProcedure, Method: "POST", Summary: "Evaluate an explicit intake scope", Category: "nutrition"},
 	{ID: "nutrition_list_intakes", Path: connect.NutritionServiceListIntakesProcedure, Method: "POST", Summary: "List recorded intake events", Category: "nutrition"},

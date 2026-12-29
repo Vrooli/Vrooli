@@ -28,6 +28,8 @@ export type WorkRow = {
   start?: number;
   /** For slipped work: the day it was planned for. */
   slippedFrom?: IsoDate;
+  /** For slipped work that was moved: where its work now sits, if known. */
+  slippedTo?: { date: IsoDate; start?: number };
   /** Where it came from when not captured in Planner, plus the app's own line ("SEO: vrooli.com"). */
   source?: SourceRef;
   sourceLine?: string;

@@ -253,6 +253,37 @@ func (r *sqliteRepository) allocationFeed(ctx context.Context, start, end string
 		}
 		items = append(items, item)
 	}
+	// Missed blocks stay on their original day as non-counting history so the
+	// owner can see what slipped and where it moved. Capacity never reads them.
+	missed, err := listAllocationsInState(ctx, r.db, start, end, "missed")
+	if err != nil {
+		return nil, err
+	}
+	if len(missed) > 0 {
+		missedIDs := make([]string, 0, len(missed))
+		for _, a := range missed {
+			missedIDs = append(missedIDs, a.WorkItemID)
+		}
+		missedSources, err := WorkSourceIDs(ctx, r.db, missedIDs)
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range missed {
+			item := FeedItem{
+				ID: "missed:" + a.ID, Kind: FeedAllocation, SourceID: missedSources[a.WorkItemID], Title: a.Title,
+				StartDate: a.LocalDate, EndDate: a.LocalDate, Counts: false, Completed: a.WorkCompleted,
+				RefID: a.ID, WorkItemID: a.WorkItemID, Status: "missed", Revision: a.Revision, AnyTime: a.Dated,
+			}
+			if !a.Dated {
+				item.StartMinute = a.StartMinutes
+				item.EndMinute = a.StartMinutes + a.SetupMinutes + a.DurationMinutes
+				if item.EndMinute >= 1440 {
+					item.EndDate, item.EndMinute = nextCivilDate(a.LocalDate), item.EndMinute-1440
+				}
+			}
+			items = append(items, item)
+		}
+	}
 	return items, nil
 }
 

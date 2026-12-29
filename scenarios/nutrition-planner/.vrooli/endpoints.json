@@ -576,6 +576,14 @@
       "category": "nutrition"
     },
     {
+      "id": "nutrition_ensure_planned_targets",
+      "path": "/vrooli.nutrition_planner.v1.nutrition.NutritionService/EnsurePlannedTargets",
+      "method": "POST",
+      "summary": "Fill missing daily reference targets",
+      "description": "",
+      "category": "nutrition"
+    },
+    {
       "id": "nutrition_get_target",
       "path": "/vrooli.nutrition_planner.v1.nutrition.NutritionService/GetTarget",
       "method": "POST",

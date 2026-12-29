@@ -380,3 +380,17 @@ func TestPlannerRemindsFollowsTheReminderRule(t *testing.T) {
 	require.True(t, now.PlannerReminds)
 	require.Greater(t, now.Revision, view.Revision, "the app's next List sees the change")
 }
+
+func TestStudioReviewShortensInsideAvailableHours(t *testing.T) {
+	for _, app := range []string{"web-studio", "book-studio", "video-studio", "prose-studio"} {
+		t.Run(app, func(t *testing.T) {
+			f := newFixture(t)
+			view := f.upsert(t, app, requests.Input{ExternalID: "review", Title: "Review", Kind: "studio_review",
+				DueDate: "2026-12-18", NotBefore: 17*60 + 40, NotAfter: 1440})
+			require.Equal(t, requests.StatePlaced, view.State)
+			require.Equal(t, 30, view.Minutes)
+			require.Equal(t, []requests.Block{{LocalDate: "2026-12-18", StartMinute: 17*60 + 40, Minutes: 20}}, view.Blocks)
+			require.True(t, view.NeedsMe)
+		})
+	}
+}

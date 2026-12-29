@@ -66,12 +66,8 @@ type Store struct {
 }
 
 func PrepareRoot(root string) error {
-	if err := storage.EnsureDirectory(root, 0700); err != nil {
-		return err
-	}
-	info, err := os.Lstat(root)
-	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
-		return errors.New("planner workspace directory must be a private directory")
+	if err := storage.EnsurePrivateDirectory(root); err != nil {
+		return fmt.Errorf("planner workspace directory must be a private directory: %w", err)
 	}
 	return nil
 }
@@ -218,13 +214,8 @@ func (s *Store) acquire(ctx context.Context, key string, write, create bool) (*h
 // SQLite opens databases by pathname. Check that its directory still names
 // the same private directory used for the rooted file inspection.
 func (s *Store) checkRoot() error {
-	parent, name := filepath.Split(s.root.Name())
-	info, err := fs.Lstat(os.DirFS(parent), name)
-	if err != nil {
-		return err
-	}
-	if !info.IsDir() || info.Mode().Perm()&0077 != 0 || !os.SameFile(s.rootInfo, info) {
-		return errors.New("planner workspace directory changed or is no longer private")
+	if err := storage.VerifyPrivateDirectory(s.root.Name(), s.rootInfo); err != nil {
+		return fmt.Errorf("planner workspace directory changed or is no longer private: %w", err)
 	}
 	return nil
 }

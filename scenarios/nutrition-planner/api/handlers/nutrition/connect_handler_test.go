@@ -324,3 +324,105 @@ func TestActivityLogThroughConnect(t *testing.T) {
 	require.True(t, proto.Equal(items[0], deleted.Msg.Activity))
 	require.Empty(t, list(home, testDate))
 }
+
+func TestEnsurePlannedTargetsPreservesUserChoicesOnRetryAndConcurrentSetup(t *testing.T) {
+	ctx := t.Context()
+	client, db, _, home, other := newNutritionClient(t)
+	const from = "2026-11-30T00:00:00Z"
+	create := func(workspace, nutrient, scope string) *v1.Target {
+		res, err := client.CreateTarget(ctx, connect.NewRequest(&v1.CreateTargetRequest{
+			WorkspaceId: workspace, NutrientId: nutrient, Lower: "6", Upper: "9",
+			Scope: scope, Period: "local_day", Enforcement: "required", Provenance: "Edited goal", EffectiveFrom: from,
+		}))
+		require.NoError(t, err)
+		return res.Msg.Target
+	}
+	edited := create(home, "protein", "planned_day")
+	create(home, "fiber", "expected_day")
+	create(other, "fiber", "planned_day")
+	inactive := create(home, "iron", "planned_day")
+	_, err := db.ExecContext(ctx, "UPDATE nutrition_targets SET active=0 WHERE id=?", inactive.Id)
+	require.NoError(t, err)
+	input := &v1.EnsurePlannedTargetsRequest{WorkspaceId: home, EffectiveFrom: from}
+	for _, nutrient := range []string{"protein", "fiber", "iron"} {
+		input.Defaults = append(input.Defaults, &v1.PlannedTargetDefault{
+			NutrientId: nutrient, Lower: "3.5", Upper: "unknown", Enforcement: "preferred", Provenance: "Reference",
+		})
+	}
+	type result struct {
+		created int64
+		err     error
+	}
+	results := make(chan result, 3)
+	for i := 0; i < cap(results); i++ {
+		go func() {
+			response, err := client.EnsurePlannedTargets(ctx, connect.NewRequest(proto.CloneOf(input)))
+			if err != nil {
+				results <- result{err: err}
+				return
+			}
+			results <- result{created: response.Msg.Created}
+		}()
+	}
+	var created []int64
+	for i := 0; i < cap(results); i++ {
+		res := <-results
+		require.NoError(t, res.err)
+		created = append(created, res.created)
+	}
+	require.ElementsMatch(t, []int64{2, 0, 0}, created)
+	list, err := client.ListTargets(ctx, connect.NewRequest(&v1.ListTargetsRequest{WorkspaceId: home}))
+	require.NoError(t, err)
+	require.Len(t, list.Msg.Targets, 5)
+	var refs []string
+	for _, target := range list.Msg.Targets {
+		if target.NutrientId == "protein" {
+			require.True(t, proto.Equal(edited, target))
+		}
+		if target.Provenance == "Reference" {
+			require.True(t, target.Active)
+			require.Equal(t, "planned_day", target.Scope)
+			require.Equal(t, "local_day", target.Period)
+			require.Equal(t, "3.5", target.Lower)
+			require.Equal(t, from, target.EffectiveFrom)
+			refs = append(refs, target.NutrientId)
+		}
+	}
+	require.ElementsMatch(t, []string{"fiber", "iron"}, refs)
+}
+
+func TestEnsurePlannedTargetsRejectsIncompleteSetsAtomically(t *testing.T) {
+	ctx := t.Context()
+	client, db, _, home, _ := newNutritionClient(t)
+	input := &v1.EnsurePlannedTargetsRequest{
+		WorkspaceId: home, EffectiveFrom: "2026-11-30T00:00:00Z",
+		Defaults: []*v1.PlannedTargetDefault{
+			{NutrientId: "protein", Lower: "3", Upper: "unknown", Enforcement: "preferred", Provenance: "Reference"},
+			{NutrientId: "fiber", Lower: "4", Upper: "9", Enforcement: "preferred", Provenance: "Reference"},
+		},
+	}
+	for _, mutate := range []func(*v1.EnsurePlannedTargetsRequest){
+		func(in *v1.EnsurePlannedTargetsRequest) { in.Defaults = nil },
+		func(in *v1.EnsurePlannedTargetsRequest) { in.Defaults[1].Lower = "typo" },
+		func(in *v1.EnsurePlannedTargetsRequest) { in.Defaults[1].Lower = "15" },
+		func(in *v1.EnsurePlannedTargetsRequest) { in.Defaults[1].NutrientId = "protein" },
+		func(in *v1.EnsurePlannedTargetsRequest) { in.Defaults[1].Provenance = "" },
+	} {
+		invalid := proto.CloneOf(input)
+		mutate(invalid)
+		_, err := client.EnsurePlannedTargets(ctx, connect.NewRequest(invalid))
+		require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	}
+	missing := proto.CloneOf(input)
+	missing.WorkspaceId = "missing-workspace"
+	_, err := client.EnsurePlannedTargets(ctx, connect.NewRequest(missing))
+	require.Equal(t, connect.CodeNotFound, connect.CodeOf(err))
+	_, err = db.ExecContext(ctx, `CREATE TRIGGER fail_second BEFORE INSERT ON nutrition_targets
+		WHEN NEW.nutrient_id='fiber' BEGIN SELECT RAISE(ABORT, 'injected failure'); END`)
+	require.NoError(t, err)
+	_, err = client.EnsurePlannedTargets(ctx, connect.NewRequest(input))
+	require.Equal(t, connect.CodeInternal, connect.CodeOf(err))
+	list, err := client.ListTargets(ctx, connect.NewRequest(&v1.ListTargetsRequest{WorkspaceId: home}))
+	require.NoError(t, err)
+	require.Empty(t, list.Msg.Targets)
+}

@@ -4,7 +4,6 @@
     "workspaceUnavailable": "プランナーには接続できましたが、この接続では開くワークスペースを特定できません。",
     "account": "ワークスペース",
     "signedInAs": "{{email}} のワークスペース",
-    "sessionActive": "ワークスペースを利用できます。",
     "sessionExpired": "ワークスペースへの接続が終了しました。",
     "statusUnavailable": "現在ワークスペースを開けません。",
     "retryStatus": "再試行",
@@ -181,7 +180,8 @@
       "you": "あなた",
       "captureLabel": "記録",
       "capturePlaceholder": "記録または検索…「火曜 13時 1時間 リアとランチ」",
-      "shortcut": "⌘K"
+      "shortcutCommand": "⌘K",
+      "shortcutControl": "Ctrl+K"
     },
     "you": {
       "reviewHint": "一日を締める · 今週 · 見積もり",
@@ -221,6 +221,7 @@
       "markDone": "完了にする",
       "markNotDone": "未完了に戻す",
       "slippedFrom": "{{date}}から",
+    "movedTo": "{{when}}に移動",
       "promiseTo": "約束 · {{to}}",
       "due": "期限 {{date}}"
     },
@@ -244,7 +245,10 @@
       "done": "完了",
       "minimise": "最小化",
       "minimiseTip": "バーに最小化",
+      "details": "詳細",
+      "detailsHide": "詳細を隠す",
       "steps": "ステップ · {{done}}/{{total}}",
+      "noSteps": "このタスクにステップはありません。",
       "interruptions": "中断 · {{n}}",
       "logOne": "+ 記録する",
       "interruptionLogged": "中断を記録しました。時計は動き続けます。",
@@ -383,7 +387,11 @@
         "locationSet": "自動は現在地の太陽に合わせます。",
         "locationFailed": "位置情報を取得できなかったため、自動はタイムゾーンを使い続けます。",
         "language": "言語",
-        "languageHint": "Planner の言葉、日付、数字。"
+        "languageHint": "Planner の言葉、日付、数字。",
+        "clock": "時刻の表示",
+        "clockHint": "すべての時刻の書き方。",
+        "clock24": "24時間",
+        "clock12": "12時間"
       },
       "hours": {
         "label": "Planner が作業を入れてよい時間",
@@ -688,7 +696,6 @@
       },
       "now": {
         "upNext": "次",
-        "next": "次",
         "startNow": "今すぐ開始",
         "startsIn": "{{d}} · {{in}} 後に開始",
         "focusing": "集中中",
@@ -723,7 +730,8 @@
         "openCalendar": "カレンダーを開く",
         "free": "{{d}} 空き",
         "fill": "+ 埋める",
-        "inFocus": " · 集中中"
+        "inFocus": " · 集中中",
+    "missed": " · 未達"
       },
       "phone": {
         "label": "今日の表示",
@@ -782,7 +790,7 @@
     "inbox": {
       "kicker": "決める",
       "title": "受信箱",
-      "sub": "行き先を決めるまで、ここにあるものはカレンダーの時間を使いません。",
+      "sub": "あなたの時間を取る前に決めるべきこと。",
       "tabs": {
         "label": "表示",
         "all": "すべて",
@@ -1127,6 +1135,7 @@
         "just_so_i_know": "参考のみ"
       },
       "free": "空き {{d}}",
+      "missed": "未達",
       "overBy": "{{d}} 超過",
       "overnight": "夜間 {{n}} 件",
       "tonight": "今夜 {{n}} 件",
@@ -1627,6 +1636,8 @@
       "generic": "Planner 側で問題が発生しました。もう一度お試しください。"
     },
     "portfolioSync": {
+      "label": "Portfolio",
+      "current": "最新です",
       "stale": "Portfolio の最終更新は {{when}} です。その時点の項目を表示しています。",
       "staleUnknown": "Portfolio はしばらく更新されていません。最後に届いた項目を表示しています。",
       "unavailable": "現在 Portfolio に接続できません。"

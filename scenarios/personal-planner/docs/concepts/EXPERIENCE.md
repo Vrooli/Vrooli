@@ -30,7 +30,11 @@ product".
   far over it is) and the day's parts (meetings, planned, buffer, free), then the work in
   groups: slipped, scheduled, any time today, done. Checking a row off sends
   the revision it saw and offers Undo.
-- Slipped work offers the gaps the engine says it fits.
+- Slipped work offers the gaps the engine says it fits. A block whose time
+  passed un-finished is kept as history, never erased: it stays visible on its
+  day (Today and Calendar) as **missed**, and when the planner re-placed it,
+  the row says where it moved and links to that day. A miss never counts
+  against capacity.
 - The Now card while a focus session runs; "Close the day" in the evening.
 - **Your day**: an agenda with a true time scale and a now line, beside the
   list on desktop; a List/Agenda switch on phone.

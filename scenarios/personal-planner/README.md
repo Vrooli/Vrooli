@@ -20,7 +20,9 @@ generated Connect contracts (`packages/proto`), lifecycle wiring
   suggestions, goal forecasts, estimate ratios, the composed Inbox, undo tokens.
 - Automatic placement: flexible work (the owner's own, app time requests,
   Portfolio actions and operator time) is placed into free time by one
-  server-owned placer; the owner's hand moves pin a block.
+  server-owned placer; the owner's hand moves pin a block. A block whose time
+  passes un-finished is kept as honest "missed" history (shown on Today and
+  the Calendar with a link to where it moved) and re-placed, never erased.
 - Sync with other apps: Nutrition Planner meal blocks, app time requests
   through one Time Requests contract, Portfolio changes, machine activity from
   Vrooli Events, connected Google calendars, and server-resolved "open in app"

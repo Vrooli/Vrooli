@@ -5,7 +5,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import type { TFunction } from "i18next";
 import type { Profile } from "@vrooli/proto-types/nutrition-planner/v1/profile/profile_pb";
 
-import { applyProfile, getProfile, previewProfile, saveProfileDraft, type ProfileEdit } from "../../api/profile";
+import { applyProfile, previewProfile, saveProfileDraft, type ProfileEdit } from "../../api/profile";
 import { ensureWorkspace } from "../../api/workspace";
 import { strings } from "../../consts/strings";
 import { i18n, useTranslation } from "../../i18n";
@@ -14,6 +14,7 @@ import { equipmentCatalog } from "../kitchen/equipmentCatalog";
 import { SavedPlanImpact } from "./SavedPlanImpact";
 import { activeAnswers, activeDocument, enteredAllergies, mealSlots, readSetup, type SetupAnswers, type SetupDocument } from "./setupDraft";
 import { estimateEnergyRequirement, parseEnergyProfile, parsePersonalNutritionProfile } from "../../lib/energyRequirement";
+import { readSetupProfile } from "./setupProfile";
 import { buildFirstWeek } from "./firstWeek";
 import { ensureReferenceTargets } from "./referenceTargets";
 
@@ -154,11 +155,11 @@ export function OnboardingPage() {
   const validServings = /^[1-9]\d*$/.test(answers.householdServings) && servings <= 2147483647;
   const energyProfile = parseEnergyProfile(answers);
   const personalNutritionProfile = parsePersonalNutritionProfile(answers);
-  // A resumed review may predate nutrition setup. Keep its saved-plan checks
-  // available without inventing personal data or accepting a partial entry.
-  const legacyReview = step > 0 && profile !== undefined && !savedDocument.personalNutritionProfile &&
+  // Meals do not need personal measurements. Once entered, a profile must
+  // be valid and cannot be silently discarded while editing meal choices.
+  const skippedNutrition = !savedDocument.personalNutritionProfile &&
     !answers.ageYears && !answers.energySex && !answers.heightCm && !answers.weightKg && !answers.activityLevel;
-  const validNutrition = personalNutritionProfile !== undefined || legacyReview;
+  const validNutrition = personalNutritionProfile !== undefined || skippedNutrition;
   const requiresImpact = savedDocument.setupCompleted === true && profile !== undefined && (
     (profile.preset || "vegan") !== edit.preset ||
     !sameRestrictions(profile.allergies, edit.allergies) ||
@@ -174,10 +175,7 @@ export function OnboardingPage() {
   useEffect(() => {
     let mounted = true;
     void ensureWorkspace().then(async (workspace) => {
-      const existing = await getProfile(workspace.id).catch((reason: unknown) => {
-        if (reason instanceof ConnectError && reason.code === Code.NotFound) return undefined;
-        throw reason;
-      });
+      const existing = await readSetupProfile(workspace);
       if (!mounted) return;
       setWorkspaceId(workspace.id);
       setProfile(existing);
@@ -300,10 +298,9 @@ export function OnboardingPage() {
         savedPlanEligibility: impact,
       });
       setStatus("saved");
-      if (!personalNutritionProfile) return;
       setWeekState("building");
       try {
-        await ensureReferenceTargets(workspaceId, personalNutritionProfile);
+        if (personalNutritionProfile) await ensureReferenceTargets(workspaceId, personalNutritionProfile);
         const result = await buildFirstWeek(workspaceId, answers.mealSlots.length ? answers.mealSlots : ["dinner"]);
         if (result.created || result.reason === "existing") {
           void navigate("/week", { replace: true });

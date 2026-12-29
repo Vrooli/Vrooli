@@ -4,6 +4,7 @@ import { getProxyInfo } from "@vrooli/api-base";
 import { ArtworkAppearance, ArtworkKind } from "@vrooli/proto-types/nutrition-planner/v1/artwork/artwork_pb";
 import { activeArtworkKey, artworkImageUrl, listActiveArtwork } from "../../api/artwork";
 import { Plate } from "../../nooch/Plate";
+import type { PlateIngredient } from "../../nooch/plate";
 import { useTheme } from "../../theme/themeContext";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -19,6 +20,8 @@ type MealMediaFrameProps = {
   className: string;
   fallbackText: string;
   fallbackContent?: ReactNode;
+  /** Ingredients for the drawn fallback, so the fallback shows the real dish. */
+  ingredients?: readonly PlateIngredient[];
   decorative?: boolean;
   showThumbnailAttribution?: boolean;
   showOnlyWhenAvailable?: boolean;
@@ -28,7 +31,7 @@ type MealMediaFrameProps = {
   records?: readonly MealMediaRecord[];
 };
 
-export function MealMediaFrame({ workspaceId = "", recipeId, recipeRevision, label, appearance, className, fallbackText, fallbackContent, decorative, showThumbnailAttribution, showOnlyWhenAvailable, thumbnailOnly, priority, preferScene, records = mealMediaInventory }: MealMediaFrameProps) {
+export function MealMediaFrame({ workspaceId = "", recipeId, recipeRevision, label, appearance, className, fallbackText, fallbackContent, ingredients, decorative, showThumbnailAttribution, showOnlyWhenAvailable, thumbnailOnly, priority, preferScene, records = mealMediaInventory }: MealMediaFrameProps) {
   const { resolved } = useTheme();
   const { t } = useTranslation();
   const activeAppearance = appearance ?? (resolved === "dark" ? "evening" : "light");
@@ -81,7 +84,7 @@ export function MealMediaFrame({ workspaceId = "", recipeId, recipeRevision, lab
       alt=""
       style={selected || !record ? undefined : { objectPosition: `${record.crop.focalPoint.x * 100}% ${record.crop.focalPoint.y * 100}%` }}
       onError={() => setFailedSources((previous) => new Set([...previous, source]))}
-    /> : fallbackContent ?? <><Plate seed={recipeId || label} name={label} className="meal-media-plate" />{!decorative && <span className="meal-media-fallback">{fallbackText}</span>}</>}
+    /> : fallbackContent ?? <><Plate seed={recipeId || label} name={label} ingredients={ingredients} className="meal-media-plate" />{!decorative && <span className="meal-media-fallback">{fallbackText}</span>}</>}
     {showImage && caption && !compactDecorativeThumbnail && <span className="meal-media-caption">{caption}</span>}
     {showImage && attribution && !compactDecorativeThumbnail && <span className="meal-media-credit">
       <a href={attribution.sourceUrl} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>{attribution.creator}</a>

@@ -18,13 +18,17 @@ import (
 	repocontract "github.com/vrooli/repo-contract-go"
 
 	"personal-planner/internal/calendar"
+	"personal-planner/internal/goals"
 	"personal-planner/internal/middleware"
 	"personal-planner/internal/module"
 	"personal-planner/internal/modules"
 	"personal-planner/internal/portability"
+	"personal-planner/internal/portfolioread"
 	"personal-planner/internal/portfoliosync"
+	"personal-planner/internal/requests"
 	"personal-planner/internal/review"
 	"personal-planner/internal/server"
+	"personal-planner/internal/workspace"
 	"personal-planner/internal/workspaceaccess"
 
 	"github.com/vrooli/api-core/schedule"
@@ -89,17 +93,10 @@ func main() {
 		return
 	}
 
-	mode, authConfig, err := plannerAccessConfiguration(os.Getenv)
+	install, err := plannerInstallation(os.Getenv)
 	if err != nil {
-		log.Fatalf("authentication configuration failed: %v", err)
+		log.Fatalf("Planner configuration failed: %v", err)
 	}
-	portfolioReader, err := plannerPortfolioReader(os.Getenv("PERSONAL_PLANNER_PORTFOLIO_READER"))
-	if err != nil {
-		log.Fatalf("Portfolio reader configuration failed: %v", err)
-	}
-	// Portfolio describes this installation's owner; only their workspace
-	// reads it, in every access mode.
-	portfolio := plannerPortfolio{Reader: portfolioReader, OwnerKey: workspaceaccess.InstallationOwnerKey(authConfig.OwnerBindings)}
 	// Resolve the historical database path without opening it. Only an explicit
 	// offline adoption can place legacy records in a private workspace.
 	legacyPath, err := workspaceaccess.LegacyDatabasePath()
@@ -111,19 +108,47 @@ func main() {
 		log.Fatalf("file storage configuration failed: %v", err)
 	}
 	handler, cleanup, err := plannerRuntimeWithOptions(context.Background(), workspaceaccess.WorkspaceDirectory(legacyPath), primaryFileRoots, log.Default(),
-		runtimeOptions{Portfolio: portfolio, Placement: true},
-		accessH.ModuleForMode(workspaceaccess.OwnerKey, mode))
+		install.options, accessH.ModuleForMode(workspaceaccess.OwnerKey, install.mode))
 	if err != nil {
 		log.Fatalf("workspace runtime failed: %v", err)
 	}
-	serverConfig := plannerServerConfiguration(mode, authConfig, handler)
+	serverConfig := plannerServerConfiguration(install.mode, install.auth, handler)
 	serverConfig.Cleanup = func(context.Context) error { return cleanup() }
-	if localhttp.Supported {
-		serverConfig.LocalOwnerSocket = localhttp.ScenarioNamespace(workspaceaccess.Resource)
-	}
+	serverConfig.LocalOwnerSocket = install.ownerSocket
 	if err := apiserver.Run(serverConfig); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}
+}
+
+type installation struct {
+	mode        string
+	auth        authn.Config
+	ownerSocket string
+	options     runtimeOptions
+}
+
+// The supervisor supplies one private listener and a separate data directory
+// per OS account. A private app has no host Portfolio, account bindings, peer
+// services or owner socket. api-core verifies the proof before serving traffic.
+func plannerInstallation(getenv func(string) string) (installation, error) {
+	if getenv(apiserver.DesktopAppTokenFile) != "" {
+		return installation{mode: personalLocalMode, options: runtimeOptions{Placement: true, PrivateDesktop: true}}, nil
+	}
+	mode, auth, err := plannerAccessConfiguration(getenv)
+	if err != nil {
+		return installation{}, fmt.Errorf("authentication: %w", err)
+	}
+	reader, err := plannerPortfolioReader(getenv("PERSONAL_PLANNER_PORTFOLIO_READER"))
+	if err != nil {
+		return installation{}, fmt.Errorf("Portfolio reader: %w", err)
+	}
+	// Only the installation owner's workspace reads Portfolio.
+	portfolio := plannerPortfolio{Reader: reader, OwnerKey: workspaceaccess.InstallationOwnerKey(auth.OwnerBindings)}
+	out := installation{mode: mode, auth: auth, options: runtimeOptions{Portfolio: portfolio, Placement: true}}
+	if localhttp.Supported {
+		out.ownerSocket = localhttp.ScenarioNamespace(workspaceaccess.Resource)
+	}
+	return out, nil
 }
 
 const (
@@ -225,10 +250,23 @@ func plannerAccessConfiguration(getenv func(string) string) (string, authn.Confi
 		// identity providers in local mode.
 		config, err := authn.FromEnvironment(ownerBindingEnvironment(getenv))
 		return mode, config, err
-	case "", remoteVrooliMode, localMultiUserMode:
+	case "", remoteVrooliMode:
 		if mode == "" {
 			mode = remoteVrooliMode
 		}
+		// An installation that declares no identity provider trusts its machine:
+		// build no providers, so no caller is ever a "verified identity" and the
+		// UI opens the installation owner's workspace for everyone. This keeps the
+		// ordinary UI route (which personal_local's private-request gate can refuse
+		// behind a managed or tunnel host) while still authenticating no one.
+		// local_multi_user is the explicit opt-in to restrictive access below.
+		if strings.TrimSpace(getenv("VROOLI_AUTH_PROVIDERS")) == "" {
+			config, err := authn.FromEnvironment(ownerBindingEnvironment(getenv))
+			return mode, config, err
+		}
+		config, err := plannerAuthentication(getenv)
+		return mode, config, err
+	case localMultiUserMode:
 		config, err := plannerAuthentication(getenv)
 		return mode, config, err
 	default:
@@ -243,7 +281,8 @@ func plannerRuntime(ctx context.Context, root string, primaryFileRoots storage.P
 // runtimeOptions are the installation facts and background work a runtime
 // starts with. An embedded runtime (plannerRuntime) has neither.
 type runtimeOptions struct {
-	Portfolio plannerPortfolio
+	Portfolio      plannerPortfolio
+	PrivateDesktop bool
 	// Placement starts the background placer; PlacementTick paces it
 	// (0: autoplace's default).
 	Placement     bool
@@ -269,15 +308,31 @@ func plannerRuntimeWithOptions(ctx context.Context, root string, primaryFileRoot
 		return database.EnsureSchemas(ctx, testDB, schemas...)
 	})
 	clock := schedule.System()
-	noticeSender := plannerNoticeSender(os.Getenv("PERSONAL_PLANNER_NOTIFICATION_URL"), logger)
+	host := os.Getenv
+	if options.PrivateDesktop {
+		host = func(string) string { return "" }
+	}
+	noticeSender := plannerNoticeSender(host("PERSONAL_PLANNER_NOTIFICATION_URL"), logger)
 	var noticeSetup func() review.DeliverySetup
 	if noticeSender != nil {
 		noticeSetup = plannerNoticeSetup(credentialauthority.Default)
 	}
 	reminderSources := plannerReminderSources(noticeSetup)
 	reminds := timeRequestReminds(noticeSetup)
-	googleCalendar := integrationsH.LoadGoogleCalendar(os.Getenv)
+	googleCalendar := integrationsH.LoadGoogleCalendar(host)
 	portfolioSync := portfoliosync.New(portfolio.Reader, clock, portfoliosync.OwnedBy(portfolio.OwnerKey))
+	// Portfolio's lines become this workspace's goals. Project on each
+	// observation so a fresh goal appears as soon as Portfolio is read, not only
+	// on the placer's slow sweep. A failure is never the sync's.
+	portfolioSync.OnObserved(func(ctx context.Context, db database.SQLTxExecutor, view portfolioread.ScheduleView, now time.Time) {
+		owner, err := workspace.ReadOwnerSubject(ctx, db)
+		if err != nil || owner == "" {
+			return
+		}
+		if err := goals.SyncPortfolio(ctx, db, owner, now.Unix(), requests.PortfolioGoalLines(view.Plan().Milestones)); err != nil {
+			logger.Printf("portfolio goals projection: %v", err)
+		}
+	})
 	var portfolioReader portfolioReadH.Reader
 	if reader := portfolioSync.Reader(); reader != nil {
 		portfolioReader = reader
@@ -316,7 +371,7 @@ func plannerRuntimeWithOptions(ctx context.Context, root string, primaryFileRoot
 	stopReminders := startPlannerReminders(ctx, private, clock, noticeSender, reminderSources, logger)
 	stopPortfolioSync := startPortfolioSync(ctx, private, portfolioSync, portfolio.OwnerKey, logger)
 	stopCalendarRefresh := startCalendarRefresh(ctx, private, clock, logger, googleCalendar)
-	activityEvents, stopMachineActivity := startMachineActivity(ctx, private, clock, logger, os.Getenv, resolveEventsWebhookSecret(os.Getenv))
+	activityEvents, stopMachineActivity := startMachineActivity(ctx, private, clock, logger, host, resolveEventsWebhookSecret(host))
 	stopPlacement := func() {}
 	if options.Placement {
 		stopPlacement = startFlexiblePlacement(ctx, private, clock, reminds, logger, options.PlacementTick)

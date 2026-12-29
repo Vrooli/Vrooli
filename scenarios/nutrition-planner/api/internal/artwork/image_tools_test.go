@@ -25,6 +25,7 @@ import (
 	jobs "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
 	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models"
 	models "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models/models_v1connect"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 
 	"nutrition-planner/internal/recipe"
 	"nutrition-planner/internal/workspace"
@@ -62,7 +63,7 @@ func (f *imageToolsFixture) ListOperationModels(_ context.Context, req *connect.
 	return connect.NewResponse(resp), nil
 }
 
-func (f *imageToolsFixture) SubmitStoredAI(_ context.Context, req *connect.Request[aiv1.SubmitStoredAIRequest]) (*connect.Response[aiv1.SubmitAIResponse], error) {
+func (f *imageToolsFixture) SubmitStoredAI(_ context.Context, req *connect.Request[aiv1.SubmitStoredAIRequest]) (*connect.Response[sharedv1.SubmitAIResponse], error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.submits = append(f.submits, req.Msg)
@@ -74,7 +75,7 @@ func (f *imageToolsFixture) SubmitStoredAI(_ context.Context, req *connect.Reque
 	if f.loseFirstReceipt && len(f.submits) == 1 {
 		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("lost response for %s", id))
 	}
-	return connect.NewResponse(&aiv1.SubmitAIResponse{JobId: id, Tier: "local-cpu", ModelId: "test-diffusion"}), nil
+	return connect.NewResponse(&sharedv1.SubmitAIResponse{JobId: id, Tier: "local-cpu", ModelId: "test-diffusion"}), nil
 }
 
 func (f *imageToolsFixture) GetJob(_ context.Context, req *connect.Request[jobsv1.GetJobRequest]) (*connect.Response[jobsv1.GetJobResponse], error) {

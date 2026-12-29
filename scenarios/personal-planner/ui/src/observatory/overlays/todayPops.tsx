@@ -119,6 +119,8 @@ export function SnoozePop({ id: workId, onClose: closePop }: PopProps) {
   const actions = useWorkActions();
   const { scheduled, anyTime, slipped } = view.groups;
   const booked = [...scheduled, ...anyTime, ...slipped].find((e) => e.row.id === workId)?.placement ?? null;
+  // A miss is history, not a live reservation: snoozing must place it anew.
+  const reservation = booked && !booked.missed ? reservationOf(booked) : null;
   const record = data?.record ?? view.records.get(workId);
   return (
     <>
@@ -126,7 +128,7 @@ export function SnoozePop({ id: workId, onClose: closePop }: PopProps) {
       {SNOOZE_CHOICES.map((c) => (
         <MenuItem key={c} onSelect={() => {
           closePop();
-          if (record) void actions.snooze({ id: record.id, title: record.title, revision: record.revision, estimate: record.estimate }, c, reservationOf(booked));
+          if (record) void actions.snooze({ id: record.id, title: record.title, revision: record.revision, estimate: record.estimate }, c, reservation);
         }}>
           <Icon name="later" size={15} />{t(today.snooze[c])}
         </MenuItem>

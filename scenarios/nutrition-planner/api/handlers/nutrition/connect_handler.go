@@ -79,6 +79,33 @@ func (h *connectHandler) CreateTarget(ctx context.Context, req *connect.Request[
 	return connect.NewResponse(&v1.CreateTargetResponse{Target: toProto(created)}), nil
 }
 
+func (h *connectHandler) EnsurePlannedTargets(ctx context.Context, req *connect.Request[v1.EnsurePlannedTargetsRequest]) (*connect.Response[v1.EnsurePlannedTargetsResponse], error) {
+	input := req.Msg
+	if err := h.scope(ctx, input.WorkspaceId); err != nil {
+		return nil, err
+	}
+	defaults := make([]internal.Target, 0, len(input.Defaults))
+	for _, ref := range input.Defaults {
+		t, err := fromProto(&v1.CreateTargetRequest{
+			WorkspaceId: input.WorkspaceId, EffectiveFrom: input.EffectiveFrom,
+			Scope: "planned_day", Period: "local_day", NutrientId: ref.GetNutrientId(),
+			Lower: ref.GetLower(), Upper: ref.GetUpper(), Enforcement: ref.GetEnforcement(), Provenance: ref.GetProvenance(),
+		})
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+		defaults = append(defaults, t)
+	}
+	created, err := h.repo.EnsurePlannedTargets(ctx, input.WorkspaceId, defaults)
+	if errors.Is(err, internal.ErrInvalidDefaults) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&v1.EnsurePlannedTargetsResponse{Created: created}), nil
+}
+
 func (h *connectHandler) GetTarget(ctx context.Context, req *connect.Request[v1.GetTargetRequest]) (*connect.Response[v1.GetTargetResponse], error) {
 	if err := h.scope(ctx, req.Msg.WorkspaceId); err != nil {
 		return nil, err

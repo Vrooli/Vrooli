@@ -68,6 +68,10 @@ type Sync struct {
 	// onRefresh is called after each read of Portfolio with the read or
 	// follow-up error a refresh records but does not fail on.
 	onRefresh func(error)
+	// onObserved is called after each successful observation with the saved
+	// view, so a projection (Portfolio's lines and milestones as goals) can
+	// follow what Portfolio published. Its error is not the sync's.
+	onObserved func(context.Context, database.SQLTxExecutor, portfolioread.ScheduleView, time.Time)
 }
 
 // New serves reader to the workspaces owns accepts.
@@ -77,6 +81,13 @@ func New(reader Reader, clock schedule.Clock, owns Owns) *Sync {
 
 // OnRefresh registers the hook called after each read of Portfolio.
 func (s *Sync) OnRefresh(hook func(error)) { s.onRefresh = hook }
+
+// OnObserved registers the hook called after each successful observation, with
+// the saved view and the observation time. Use it to project Portfolio into
+// other domains without making this package depend on them.
+func (s *Sync) OnObserved(hook func(context.Context, database.SQLTxExecutor, portfolioread.ScheduleView, time.Time)) {
+	s.onObserved = hook
+}
 
 // Configured reports whether this host has a Portfolio to read.
 func (s *Sync) Configured() bool { return s != nil && s.reader != nil }
@@ -135,9 +146,13 @@ func (s *Sync) refresh(ctx context.Context, db database.SQLTxExecutor, due time.
 	readCtx, cancel := context.WithTimeout(ctx, readTimeout)
 	raw, readErr := s.reader.ReadSchedule(readCtx)
 	cancel()
-	_, err = portfolioread.ObserveSchedule(ctx, db, s.clock.Now(), raw, readErr)
+	now := s.clock.Now()
+	observed, err := portfolioread.ObserveSchedule(ctx, db, now, raw, readErr)
 	if s.onRefresh != nil {
 		s.onRefresh(readErr)
+	}
+	if s.onObserved != nil && err == nil {
+		s.onObserved(ctx, db, observed, now)
 	}
 	return err
 }

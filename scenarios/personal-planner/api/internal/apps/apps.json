@@ -26,6 +26,50 @@
       ]
     },
     {
+      "id": "web-studio",
+      "displayName": "Web Studio",
+      "scenario": "web-studio",
+      "colorToken": "content",
+      "placement": "auto",
+      "needsMe": true,
+      "kinds": [
+        {"id": "studio_review", "label": "Studio review", "defaultMinutes": 30}
+      ]
+    },
+    {
+      "id": "book-studio",
+      "displayName": "Book Studio",
+      "scenario": "book-studio",
+      "colorToken": "content",
+      "placement": "auto",
+      "needsMe": true,
+      "kinds": [
+        {"id": "studio_review", "label": "Studio review", "defaultMinutes": 30}
+      ]
+    },
+    {
+      "id": "video-studio",
+      "displayName": "Video Studio",
+      "scenario": "video-studio",
+      "colorToken": "content",
+      "placement": "auto",
+      "needsMe": true,
+      "kinds": [
+        {"id": "studio_review", "label": "Studio review", "defaultMinutes": 30}
+      ]
+    },
+    {
+      "id": "prose-studio",
+      "displayName": "Prose Studio",
+      "scenario": "prose-studio",
+      "colorToken": "content",
+      "placement": "auto",
+      "needsMe": true,
+      "kinds": [
+        {"id": "studio_review", "label": "Studio review", "defaultMinutes": 30}
+      ]
+    },
+    {
       "id": "content-desk",
       "displayName": "Content Desk",
       "scenario": "content-desk",

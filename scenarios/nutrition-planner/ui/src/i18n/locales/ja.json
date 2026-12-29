@@ -714,7 +714,8 @@
       "span": "{{start}}～{{end}}分",
       "week": "今週を見る"
     },
-    "shortcut": "⌘K"
+    "shortcutCommand": "⌘K",
+    "shortcutControl": "Ctrl+K"
   },
   "theme": {
     "switcherLabel": "テーマ",
@@ -2075,7 +2076,7 @@
     "allergyExample": "例 ピーナッツ、大豆",
     "allergyHelp": "項目をコンマで区切ってください。情報がない項目は不明のままです。",
     "personalNutrition": "あなたの栄養プロフィール",
-    "personalNutritionHelp": "1日のエネルギー必要量の推定に使います。医療上の処方ではなく、献立作成の目安です。",
+    "personalNutritionHelp": "これらの項目を空欄にしても献立を作れます。栄養目標を設定するには年齢、性別、体重、活動量を入力してください。身長を追加すると必要なエネルギー量も推定できます。",
     "personalNutritionMissing": "詳細を入力すると推定値が表示されます",
     "energyEstimatePending": "身長を入力すると、カロリーを推定し、エネルギーと脂質の目標を設定できます。食事スケジュールとその他の基準値は今すぐ作成できます。",
     "ageYears": "年齢（歳）",

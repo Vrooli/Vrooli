@@ -216,3 +216,21 @@ func TestIntervalAlgebra(t *testing.T) {
 		t.Fatalf("Intersect = %v", got)
 	}
 }
+
+func TestShortenOnlyToMeetDueDate(t *testing.T) {
+	const due = "2026-12-21"
+	for _, tc := range []struct {
+		free, minimum, want int
+		outcome             Outcome
+	}{
+		{40, 15, 30, Placed}, {22, 15, 20, Placed}, {14, 15, 30, Late}, {22, 0, 30, Late},
+	} {
+		days := week(nil)
+		days[0].Budget = tc.free
+		item := Item{ID: "review", Due: due, NeedsMe: true, Minutes: 30, MinMinutes: tc.minimum}
+		got := Place(days, []Item{item}, Settings{})[0]
+		if got.Outcome != tc.outcome || len(got.Blocks) != 1 || got.Blocks[0].Minutes != tc.want {
+			t.Errorf("%+v got %+v", tc, got)
+		}
+	}
+}

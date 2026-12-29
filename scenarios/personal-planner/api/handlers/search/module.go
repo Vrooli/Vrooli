@@ -1,7 +1,10 @@
 package search
 
 import (
+	"encoding/json"
+	"io"
 	"log"
+	"mime"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -20,11 +23,11 @@ import (
 const Path = "/api/v1/search"
 
 var Endpoints = []module.EndpointDescriptor{{
-	ID: "search_workspace_titles", Method: http.MethodGet, Path: Path,
+	ID: "search_workspace_titles", Method: http.MethodPost, Path: Path,
 	Summary: "Search the current private workspace's visible titles", Category: "search",
 	RESTException: &module.RESTException{
 		Reason: endpoints.RESTReasonBrowserSurface,
-		Note:   "Same-origin Planner navigation projection with no agent or shared-view entry point.",
+		Note:   "Same-origin, read-only Planner navigation. Search text stays in the request body, out of URLs.",
 	},
 }}
 
@@ -39,7 +42,21 @@ func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger) mod
 				httpx.WriteError(w, http.StatusUnauthorized, httpx.CodeUnauthenticated, "open your private workspace to search")
 				return
 			}
-			query := request.URL.Query().Get("q")
+			media, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
+			if err != nil || media != "application/json" {
+				httpx.WriteError(w, http.StatusUnsupportedMediaType, httpx.CodeInvalidRequest, "use application/json")
+				return
+			}
+			var body struct {
+				Query *string `json:"q"`
+			}
+			decoder := json.NewDecoder(http.MaxBytesReader(w, request.Body, 4096))
+			decoder.DisallowUnknownFields()
+			if request.URL.RawQuery != "" || decoder.Decode(&body) != nil || body.Query == nil || decoder.Decode(new(any)) != io.EOF {
+				httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "send a title search in the request body")
+				return
+			}
+			query := *body.Query
 			if !search.ValidQuery(query) {
 				httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "enter a shorter title search")
 				return
@@ -51,6 +68,6 @@ func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger) mod
 				return
 			}
 			apihttp.WriteJSONResponse(w, http.StatusOK, results)
-		}).Methods(http.MethodGet)
+		}).Methods(http.MethodPost)
 	}}
 }

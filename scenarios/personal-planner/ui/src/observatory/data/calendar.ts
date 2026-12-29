@@ -1,5 +1,5 @@
 import { createClient } from "@connectrpc/connect";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { matchQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
   CalendarFeedItemKind, CalendarService, SlotReason as WireReason,
@@ -18,7 +18,7 @@ import { addDays, daysBetween, MINUTES_PER_DAY, type IsoDate } from "../model/ti
 import { commandKey } from "./commandKey";
 import { portfolioNoticeOf, type PortfolioNotice } from "./portfolioSync";
 import { refreshPlan, useActiveWork, type Undo, type WorkRecord } from "./work";
-import { calendarKeys } from "./queryKeys";
+import { calendarKeys, refetchSharedOnMount } from "./queryKeys";
 
 /**
  * Calendar reads and commands. Items come from the calendar feed, day figures
@@ -69,6 +69,7 @@ export function calItemOf(i: CalendarFeedItem): CalItem {
     openUrl: i.openUrl,
     status: i.status,
     revision: i.revision,
+    missed: i.status === "missed",
   };
 }
 
@@ -79,6 +80,7 @@ export type CalendarFeed = { items: CalItem[]; timezone: string; freshness: stri
 export function useCalendarFeed(from: IsoDate, through: IsoDate) {
   return useQuery({
     queryKey: calendarKeys.feed(from, through),
+    refetchOnMount: refetchSharedOnMount,
     queryFn: async (): Promise<CalendarFeed> => {
       const r = await calendar.listCalendarFeed({ startLocalDate: from, endLocalDate: through });
       return { items: r.items.map(calItemOf), timezone: r.timezone, freshness: r.externalFreshness, portfolio: portfolioNoticeOf(r.portfolio) };
@@ -97,7 +99,7 @@ export function useCalendarItem(id: string | null): { item: CalItem; timezone: s
   // Only a feed's new data can change the answer; other cache traffic (queries
   // created while rendering) must not re-render the drawer mid-render.
   const subscribe = useCallback((notify: () => void) => cache.subscribe((e) => {
-    if (e.type === "updated" && e.query.queryKey[0] === calendarKeys.feedAll[0] && e.query.queryKey[1] === calendarKeys.feedAll[1]) notify();
+    if (e.type === "updated" && matchQuery({ queryKey: calendarKeys.feedAll }, e.query)) notify();
   }), [cache]);
   const find = useCallback(() => {
     if (!id) return null;
@@ -138,6 +140,7 @@ export function dayLoadOf(d: DayCapacity): DayLoad {
 export function useDayLoads(from: IsoDate, through: IsoDate) {
   return useQuery({
     queryKey: calendarKeys.capacity(from, through),
+    refetchOnMount: refetchSharedOnMount,
     queryFn: async () => new Map((await calendar.listDayCapacity({ startLocalDate: from, endLocalDate: through })).days.map((d) => [d.localDate, dayLoadOf(d)] as const)),
     placeholderData: (previous) => previous,
   });

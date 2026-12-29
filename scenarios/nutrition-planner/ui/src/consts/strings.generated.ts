@@ -728,7 +728,8 @@ export const strings = {
       span: "layout.prep.span",
       week: "layout.prep.week",
     },
-    shortcut: "layout.shortcut",
+    shortcutCommand: "layout.shortcutCommand",
+    shortcutControl: "layout.shortcutControl",
   },
   theme: {
     switcherLabel: "theme.switcherLabel",

@@ -17,7 +17,7 @@ import (
 
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/discovery"
-	analysis "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/analysis"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -121,7 +121,7 @@ func (reader imageToolsOCR) ReadText(ctx context.Context, name string, data []by
 	}
 	const maxOCRResponse = 256 << 10
 	raw, err := io.ReadAll(io.LimitReader(response.Body, maxOCRResponse+1))
-	parsed := &analysis.AnalyzeResponse{}
+	parsed := &sharedv1.AnalyzeResponse{}
 	if err != nil || len(raw) > maxOCRResponse || protojson.Unmarshal(raw, parsed) != nil ||
 		parsed.GetJobId() == "" || parsed.GetOcr() == nil {
 		return "", unavailable

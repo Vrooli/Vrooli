@@ -21,9 +21,15 @@ const bridgeReady: Promise<void> = window.parent !== window
 
 // INTEROP-CRITICAL: Spatial navigation is initialized at startup for embedded
 // keyboard/gamepad control flows.
-// The installed Hisense launcher predates the native Portal TV marker.
+// The installed Hisense launcher predates the native Portal TV marker, and a
+// Portal viewer embeds this app on its own origin, so the user agent is not a
+// dependable TV signal on its own. The host forwards `display=tv` (the launcher
+// and Portal both append it), so treat that shared signal as authoritative and
+// keep the user-agent match as a fallback for the standalone launcher path.
 const portalTVVersion = Number(/\bVrooliPortalTV\/(\d+)/.exec(navigator.userAgent)?.[1] ?? 0);
-const isPortalTV = portalTVVersion > 0 || /\bAndroid [^;]+; SmartTV 4K Build\/[^;]+; wv\b/.test(navigator.userAgent);
+const tvByUserAgent = portalTVVersion > 0 || /\bAndroid [^;]+; SmartTV 4K Build\/[^;]+; wv\b/.test(navigator.userAgent);
+const tvByDisplay = new URLSearchParams(window.location.search).get("display") === "tv";
+const isPortalTV = tvByUserAgent || tvByDisplay;
 if (isPortalTV) document.documentElement.setAttribute("data-planner-tv", "");
 const spatialNav = initSpatialNav({
   directionalKeys: isPortalTV,

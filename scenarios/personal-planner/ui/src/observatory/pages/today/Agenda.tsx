@@ -22,7 +22,7 @@ export function Agenda({ startHour, endHour, blocks, freeIntervals, now }: {
     <div className="agenda">
       <div style={{ position: "relative", height: layout.height }}>
         {layout.hours.map((h) => (
-          <div key={h.hour} className="hl" style={{ top: h.top }}><span>{`${String(h.hour).padStart(2, "0")}:00`}</span></div>
+          <div key={h.hour} className="hl" style={{ top: h.top }}><span>{hm(h.hour * 60)}</span></div>
         ))}
         {layout.gaps.map((g) => (
           <div key={g.start} className="gap" style={{ top: g.top, height: g.height }}>
@@ -47,12 +47,12 @@ export function Agenda({ startHour, endHour, blocks, freeIntervals, now }: {
             key={b.key}
             role="button"
             tabIndex={0}
-            className={`blk pl${b.done ? " done" : ""}${b.inFocus ? " infocus" : ""}${b.oneLine ? " one" : ""}`}
+            className={`blk pl${b.done ? " done" : ""}${b.missed ? " missed" : ""}${b.inFocus ? " infocus" : ""}${b.oneLine ? " one" : ""}`}
             style={{ top: b.top, height: b.height }}
             onClick={() => openDrawer({ kind: "task", id: b.ref })}
             onKeyDown={(e) => { if (e.key === "Enter") openDrawer({ kind: "task", id: b.ref }); }}
           >
-            <span className="bt">{b.title}</span><small>{hm(b.start)}–{hm(b.end)}{b.inFocus ? t(copy.inFocus) : ""}</small>
+            <span className="bt">{b.title}</span><small>{hm(b.start)}–{hm(b.end)}{b.missed ? t(copy.missed) : b.inFocus ? t(copy.inFocus) : ""}</small>
           </div>
         )))}
         {layout.now ? <div className="nowline" style={{ top: layout.now.top }}><span>{hm(layout.now.minute)}</span></div> : null}

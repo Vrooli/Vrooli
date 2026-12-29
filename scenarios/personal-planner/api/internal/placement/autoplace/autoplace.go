@@ -28,6 +28,7 @@ const HorizonDays = 28
 // Shape is what a contributor knows about one of its work items beyond the
 // work item itself.
 type Shape struct {
+	MinMinutes int
 	// Earliest is YYYY-MM-DD; the work is not placed before it.
 	Earliest            string
 	NotBefore, NotAfter int
@@ -229,7 +230,7 @@ func (p Placer) items(ctx context.Context, pass *Pass) ([]placement.Item, error)
 			continue
 		}
 		shape := shapes[r.id]
-		item := placement.Item{ID: r.id, Minutes: minutes, Due: r.due, NeedsMe: true, Earliest: shape.Earliest,
+		item := placement.Item{ID: r.id, Minutes: minutes, MinMinutes: shape.MinMinutes, Due: r.due, NeedsMe: true, Earliest: shape.Earliest,
 			NotBefore: shape.NotBefore, NotAfter: shape.NotAfter, Preferred: shape.Preferred}
 		if r.snoozed > item.Earliest {
 			item.Earliest = r.snoozed

@@ -45,6 +45,8 @@ type Item struct {
 	// ID is stable across runs; it orders equal-priority items.
 	ID      string
 	Minutes int
+	// MinMinutes allows shortening in five-minute steps to meet a due date.
+	MinMinutes int
 	// Earliest and Due are YYYY-MM-DD; empty means unbounded.
 	Earliest, Due string
 	// NotBefore and NotAfter bound the time of day; both 0 means none.
@@ -280,6 +282,14 @@ func (h *horizon) find(item Item, settings Settings) ([]Block, Outcome) {
 		if slot, ok := h.bestSlot(item, settings, span[0], span[1]); ok {
 			blocks := []Block{{Date: h.days[slot.day].Date, Start: slot.start, Minutes: item.Minutes}}
 			return blocks, h.outcome(item, blocks)
+		}
+		if span[1] == dueIndex && item.Due != "" && item.MinMinutes > 0 {
+			short := item
+			for short.Minutes = (item.Minutes - 1) / 5 * 5; short.Minutes >= item.MinMinutes; short.Minutes -= 5 {
+				if slot, ok := h.bestSlot(short, settings, span[0], span[1]); ok {
+					return []Block{{Date: h.days[slot.day].Date, Start: slot.start, Minutes: short.Minutes}}, Placed
+				}
+			}
 		}
 		if blocks, ok := h.split(item, settings, span[0], span[1]); ok {
 			return blocks, h.outcome(item, blocks)

@@ -29,6 +29,9 @@ function isSearchResponse(value: unknown): value is SearchResponse {
 
 /** Title search over the workspace (tasks, goals, promises, milestones, app requests, events). */
 export async function searchTitles(query: string, signal: AbortSignal): Promise<SearchResponse> {
-  const response = await plannerFetch(`${API_BASE}/api/v1/search?${new URLSearchParams({ q: query })}`, { signal, cache: "no-store" });
+  const response = await plannerFetch(`${API_BASE}/api/v1/search`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ q: query }), signal, cache: "no-store",
+  });
   return readPrivateResponse(response, isSearchResponse);
 }

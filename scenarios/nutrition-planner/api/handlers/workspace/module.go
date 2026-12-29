@@ -4,6 +4,7 @@ import (
 	"log"
 
 	"nutrition-planner/internal/module"
+	"nutrition-planner/internal/profile"
 	internal "nutrition-planner/internal/workspace"
 
 	"github.com/gorilla/mux"
@@ -15,11 +16,13 @@ import (
 
 func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger) module.Module {
 	svc := internal.NewService(internal.NewSQLiteRepository(db, clock))
-	return ModuleWithService(svc, logger)
+	return ModuleWithService(svc, nil, logger)
 }
 
-func ModuleWithService(svc internal.Service, logger *log.Logger) module.Module {
-	path, h := workspaceconnect.NewWorkspaceServiceHandler(NewConnectHandler(svc, logger))
+func ModuleWithService(svc internal.Service, profiles profile.Service, logger *log.Logger) module.Module {
+	handler := NewConnectHandler(svc, logger)
+	handler.profiles = profiles
+	path, h := workspaceconnect.NewWorkspaceServiceHandler(handler)
 	return module.Module{Name: "workspace", Mount: func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: h}) }, Endpoints: Endpoints}
 }
 func Schema() string { return internal.Schema() }

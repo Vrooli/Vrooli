@@ -61,7 +61,7 @@ export function CapturePalette({ seed }: { seed: string }) {
     return matchingPages(text, all);
   }, [text, t]);
 
-  // The field takes the keyboard as soon as the palette opens, as ⌘K promises.
+  // The field takes the keyboard as soon as the palette opens.
   useEffect(() => { input.current?.focus(); }, []);
 
   // The highlighted copy scrolls with the field so the marks stay under the words.

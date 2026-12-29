@@ -107,6 +107,20 @@ function renderPlanWeek() {
 
 function CurrentPath() { return <output data-testid="current-path">{useLocation().pathname}{useLocation().search}</output>; }
 const renderToday = (path = "/today") => renderWithProviders(<><TodayPage /><CurrentPath /></>, { routerEntries: [path] });
+
+it("defers meal, fasting and supplement reads when the first visit opens setup", async () => {
+  getPlan.mockResolvedValue({ draft: { occurrences: [], unresolved: [] }, hasPlan: false });
+  getProfile.mockResolvedValue(undefined);
+  renderWithProviders(<Routes>
+    <Route path="/today" element={<TodayPage />} />
+    <Route path="/setup" element={<CurrentPath />} />
+  </Routes>, { routerEntries: ["/today"] });
+  expect(await screen.findByTestId("current-path")).toHaveTextContent("/setup");
+  expect(getPlan).toHaveBeenCalledTimes(1);
+  expect(getMealTiming).not.toHaveBeenCalled();
+  expect(listFastSchedules).not.toHaveBeenCalled();
+  expect(listSupplementSchedules).not.toHaveBeenCalled();
+});
 async function startDayReview() {
   await userEvent.click(await screen.findByText(i18n.t(strings.today.wholeDay)));
   await userEvent.click(await screen.findByRole("button", { name: i18n.t(strings.today.replanDay) }));

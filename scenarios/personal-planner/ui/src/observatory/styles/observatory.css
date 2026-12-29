@@ -170,6 +170,8 @@ body.day .btn.primary{background:linear-gradient(180deg,#c96638,var(--primary))}
 .chip.ok{color:var(--success);border-color:color-mix(in srgb,var(--success) 45%,var(--border))}
 .chip.pri{color:var(--primary);border-color:color-mix(in srgb,var(--primary) 50%,var(--border))}
 .chip.fyi{border-style:dashed}
+.chipbtn{font:inherit;cursor:pointer}
+.chipbtn:hover{border-color:var(--warning);color:var(--warning)}
 .muted{color:var(--muted)} .faint{color:var(--faint)}
 .row{display:flex;align-items:center;gap:10px}
 .spacer{flex:1}
@@ -278,6 +280,8 @@ body.phone .item .acts{display:none}
 .blk.pl{background:linear-gradient(90deg,color-mix(in srgb,var(--primary) 20%,var(--surface)),color-mix(in srgb,var(--primary) 8%,var(--surface)));border:1px solid color-mix(in srgb,var(--primary) 40%,transparent);box-shadow:inset 3px 0 0 var(--primary)}
 .blk.infocus{box-shadow:inset 3px 0 0 var(--primary),0 0 0 1px var(--primary),0 0 22px -6px var(--primary)}
 .blk.done{opacity:.55}
+.blk.pl.missed{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--warning) 12%,var(--surface)),color-mix(in srgb,var(--warning) 12%,var(--surface)) 8px,var(--surface) 8px,var(--surface) 16px);border:1px solid color-mix(in srgb,var(--warning) 45%,transparent);box-shadow:inset 3px 0 0 var(--warning)}
+.blk.pl.missed small{color:var(--warning)}
 .blk .bt{font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .blk small{color:var(--muted)}
 .blk.one{display:flex;gap:8px;align-items:center;white-space:nowrap}
@@ -388,7 +392,7 @@ body.phone .group-h .label{white-space:nowrap;overflow:hidden;text-overflow:elli
 .wb{position:absolute;left:3px;border-radius:8px;padding:4px 7px;font-size:11.5px;line-height:1.22;overflow:hidden;cursor:pointer;transition:transform .2s var(--out),box-shadow .2s,filter .2s}
 .wb:hover{z-index:5;box-shadow:var(--shadow-lg);filter:brightness(1.06)}
 .wb.ev{background:color-mix(in srgb,var(--c) 17%,var(--surface));border:1px solid color-mix(in srgb,var(--c) 38%,transparent);box-shadow:inset 3px 0 0 var(--c)}
-.wb.pl{background:linear-gradient(180deg,color-mix(in srgb,var(--primary) 22%,var(--surface)),color-mix(in srgb,var(--primary) 12%,var(--surface)));border:1px solid color-mix(in srgb,var(--primary) 45%,transparent);box-shadow:inset 3px 0 0 var(--primary)}
+.wb.pl{background:linear-gradient(180deg,color-mix(in srgb,var(--c) 24%,var(--surface)),color-mix(in srgb,var(--c) 12%,var(--surface)));border:1px solid color-mix(in srgb,var(--c) 46%,transparent);box-shadow:inset 3px 0 0 var(--c)}
 .wb.rt{background:color-mix(in srgb,var(--c) 10%,transparent);border:1px dashed color-mix(in srgb,var(--c) 60%,transparent)}
 .wb.ghost{background:color-mix(in srgb,var(--primary) 20%,transparent);border:2px dashed var(--primary);z-index:6;animation:ghost 1.6s ease-in-out infinite}
 @keyframes ghost{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--primary) 14%,transparent)}}
@@ -396,6 +400,8 @@ body.phone .group-h .label{white-space:nowrap;overflow:hidden;text-overflow:elli
 .wb small{color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wb.done{opacity:.5}
 .wb.done b{text-decoration:line-through}
+.wb.missed{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--warning) 14%,var(--surface)),color-mix(in srgb,var(--warning) 14%,var(--surface)) 7px,var(--surface) 7px,var(--surface) 14px);border:1px dashed color-mix(in srgb,var(--warning) 60%,transparent);box-shadow:inset 3px 0 0 var(--warning)}
+.wb.missed b{color:var(--warning)}
 .fyi{position:absolute;right:2px;width:7px;border-radius:4px;cursor:pointer;background:repeating-linear-gradient(135deg,var(--c) 0 3px,color-mix(in srgb,var(--c) 35%,transparent) 3px 6px);opacity:.85;transition:width .25s var(--out),opacity .2s;overflow:hidden;font-size:11px;color:var(--fg);white-space:nowrap}
 .fyi:hover{width:calc(100% - 4px);opacity:1;z-index:7;padding:3px 7px;background:color-mix(in srgb,var(--c) 22%,var(--surface));border:1px dashed var(--c)}
 .fyi span{opacity:0;transition:opacity .2s .1s}
@@ -800,6 +806,15 @@ body.day .scrim{background:rgba(40,36,30,.25)}
 .focus .close{position:absolute;top:16px;right:16px;z-index:3;background:rgba(20,19,33,.7)!important;border-color:#555068!important;color:#f5eedf!important}
 .focus .side{position:absolute;left:22px;bottom:22px;width:290px;color:#d9d3e4;font-size:13px;z-index:3;padding:14px 16px;background:rgba(20,19,33,.72);border:1px solid #3c3850;border-radius:16px;backdrop-filter:blur(12px)}
 .focus .side .btn{background:transparent;border-color:#555068;color:#f5eedf}
+.focus .side-sec{display:flex;flex-direction:column;gap:6px}
+.focus .side-sec + .side-sec{margin-top:14px;padding-top:14px;border-top:1px solid #3c3850}
+.focus .side-h{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#a49cb5}
+.focus .side-step{line-height:1.3}
+.focus .side-step.done{text-decoration:line-through;color:#8e879f}
+.focus .side-empty{color:#8e879f;font-style:italic}
+.focus .details-tab{position:absolute;right:22px;bottom:22px;z-index:3}
+.focus button.ft{background:none;border:0;color:inherit;padding:0;cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:4px;transition:text-decoration-color .2s}
+.focus button.ft:hover,.focus button.ft:focus-visible{text-decoration-color:rgba(245,238,223,.55)}
 .focus .fhead{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#c0b9cb}
 .focus .fsub{color:#c0b9cb;font-size:13px;margin-top:6px}
 .toast{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:60;padding:10px 10px 10px 14px;display:flex;align-items:center;gap:12px;min-width:380px;max-width:calc(100% - 30px);border-radius:16px;animation:toastin .5s var(--spring)}
@@ -979,6 +994,22 @@ body.phone .drawer{max-height:calc(100% - env(safe-area-inset-top) - 8px)}
 .access-card{position:relative;z-index:2;width:min(100%,400px);display:grid;gap:12px;justify-items:start;padding:26px}
 .access-card h1{margin:0;font-size:30px}
 .access-card p{margin:0}
+
+/* ---------- loading skeletons (no sign-in; the frame fills in) ---------- */
+.sk-bar{display:block;position:relative;overflow:hidden;background:color-mix(in srgb,var(--fg) 9%,transparent)}
+.sk-bar::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--fg) 7%,transparent),transparent);animation:sksweep 1.5s ease-in-out infinite}
+@keyframes sksweep{to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.sk-bar::after{animation:none}}
+.sk-card{display:flex;flex-direction:column;gap:12px;padding:20px;min-height:148px}
+.sk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;margin-top:22px}
+.page-skeleton{padding-top:6px}
+.sk-rail{width:206px;flex:none;padding:22px 16px;display:flex;flex-direction:column;gap:14px;border-right:1px solid var(--border-soft);background:color-mix(in srgb,var(--bg) 72%,transparent)}
+.sk-brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.sk-nav{display:flex;align-items:center;gap:10px}
+.sk-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.sk-topbar{display:flex;align-items:center;gap:12px;padding:22px 30px 0}
+.sk-content{padding:26px 30px;display:flex;flex-direction:column}
+body.phone .sk-rail{display:none}
 
 /* Handoff card (not in v4): an app's link confirmed above the Inbox. Built from the one-at-a-time card's title and suggestion styles, laid out in the page flow. */
 .handoff{padding:22px 24px;border-radius:22px;margin:0 0 18px}

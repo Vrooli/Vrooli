@@ -72,6 +72,7 @@ export function placementOf(i: CalItem): Placement {
     start: i.anyTime ? undefined : i.start,
     minutes: i.anyTime ? 0 : endOnStartDay(i) - i.start,
     completed: i.completed, sourceId: i.sourceId, link: i.link,
+    missed: i.status === "missed",
   };
 }
 
@@ -150,11 +151,11 @@ export function useTodayView(focusWorkId?: string): TodayView {
       ...meetings.map((m): AgendaBlock => ({ key: m.id, kind: "event", title: m.title, start: m.start, end: m.end, color: m.source?.color, ref: m.id })),
       ...todays.filter((i) => i.kind === "allocation").map((i): AgendaBlock => ({
         key: i.id, kind: "work", title: i.title, start: i.start, end: endOnStartDay(i),
-        done: i.completed, inFocus: !!focusWorkId && i.workItemId === focusWorkId, ref: i.workItemId,
+        done: i.completed, missed: i.status === "missed", inFocus: !!focusWorkId && i.workItemId === focusWorkId, ref: i.workItemId,
       })),
     ];
     const soonItem = todays.filter((i) => !i.counts && i.start >= now - SOON_WINDOW).sort((a, b) => a.start - b.start)[0];
-    const bookedToday = new Map(placements.filter((p) => p.date === today && !p.completed).map((p) => [p.workItemId, p]));
+    const bookedToday = new Map(placements.filter((p) => p.date === today && !p.completed && !p.missed).map((p) => [p.workItemId, p]));
     const fillable = [...(active.data?.values() ?? [])]
       .filter((r) => !r.done && !r.readOnly && r.triage === "planned")
       .map((r) => ({ record: r, anyTime: bookedToday.get(r.id) ?? null }))

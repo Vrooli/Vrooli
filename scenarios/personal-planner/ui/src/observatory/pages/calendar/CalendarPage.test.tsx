@@ -14,6 +14,7 @@ const rpc = vi.hoisted(() => ({
   listCalendarSources: vi.fn(),
   listCalendarFeed: vi.fn(),
   listDayCapacity: vi.fn(),
+  listWorkItems: vi.fn(),
   getProfile: vi.fn(),
 }));
 // Reads the page makes that these checks do not care about answer empty.
@@ -35,6 +36,7 @@ beforeEach(async () => {
   rpc.listCalendarSources.mockResolvedValue({ sources: SOURCES, colorTokens: [] });
   rpc.listCalendarFeed.mockResolvedValue({ items: [], timezone: AHEAD });
   rpc.listDayCapacity.mockResolvedValue({ days: [] });
+  rpc.listWorkItems.mockResolvedValue({ workItems: [] });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
@@ -53,15 +55,11 @@ describe("CalendarPage follows the workspace profile", () => {
     expect(rpc.listCalendarFeed).toHaveBeenCalledWith(expect.objectContaining({ startLocalDate: "2026-11-29", endLocalDate: "2027-01-02" }));
   });
 
-  it("says when Portfolio's dates are old, and nothing while they are current", async () => {
+  it("keeps Portfolio's status off the calendar; Settings > About owns it", async () => {
     rpc.getProfile.mockResolvedValue({ profile: { timezone: "UTC", weekStart: "monday" } });
     rpc.listCalendarFeed.mockResolvedValue({ items: [], timezone: "UTC", portfolio: { state: PortfolioSyncState.UNAVAILABLE } });
     renderCalendar(<CalendarPage />, { path: "/calendar?day=2026-12-18" });
-    expect(await screen.findByText(tx(strings.observatory.portfolioSync.unavailable))).toBeInTheDocument();
-    cleanup();
-    rpc.listCalendarFeed.mockResolvedValue({ items: [], timezone: "UTC", portfolio: { state: PortfolioSyncState.CURRENT } });
-    renderCalendar(<CalendarPage />, { path: "/calendar?day=2026-12-18" });
-    await waitFor(() => expect(rpc.listCalendarFeed).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(rpc.listCalendarFeed).toHaveBeenCalled());
     expect(screen.queryByText(tx(strings.observatory.portfolioSync.unavailable))).toBeNull();
   });
 

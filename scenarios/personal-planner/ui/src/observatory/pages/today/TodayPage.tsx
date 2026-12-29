@@ -16,7 +16,6 @@ import { Icon } from "../../ui/Icon";
 import { ISeg } from "../../ui/ISeg";
 import { LoadError, PageLoading } from "../../ui/states";
 import { Agenda } from "./Agenda";
-import { PortfolioLine } from "../../ui/PortfolioLine";
 import { FitCard } from "./FitCard";
 import { NowCard } from "./NowCard";
 import { TodayList } from "./TodayList";
@@ -42,7 +41,6 @@ function Head({ view, phone }: { view: TodayView; phone: boolean }) {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="kicker">{t(copy.kicker, { greeting: t(copy.greeting[greetingOf(view.now)]), time: hm(view.now) })}</div>
         <h1 className="h-date">{dayLong(view.today)}</h1>
-        <PortfolioLine notice={view.portfolio} />
       </div>
       {phone ? null : (
         <div className="row" style={{ gap: 8 }}>
@@ -58,7 +56,7 @@ function Head({ view, phone }: { view: TodayView; phone: boolean }) {
 }
 
 function DayAgenda({ view }: { view: TodayView }) {
-  const [startHour, endHour] = view.fit ? agendaHours(view.fit) : [8, 19];
+  const [startHour, endHour] = view.fit ? agendaHours(view.fit, view.now) : [8, 19];
   return <Agenda startHour={startHour} endHour={endHour} blocks={view.agenda} freeIntervals={view.day?.freeIntervals ?? []} now={view.now} />;
 }
 

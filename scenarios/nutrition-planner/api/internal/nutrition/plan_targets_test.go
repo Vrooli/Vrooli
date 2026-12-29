@@ -78,6 +78,9 @@ type planTargetRepoStub []Target
 func (r planTargetRepoStub) Create(context.Context, Target) (Target, error) {
 	panic("unexpected Create")
 }
+func (r planTargetRepoStub) EnsurePlannedTargets(context.Context, string, []Target) (int64, error) {
+	panic("unexpected EnsurePlannedTargets")
+}
 func (r planTargetRepoStub) List(context.Context, string) ([]Target, error) { return []Target(r), nil }
 func (r planTargetRepoStub) Get(context.Context, string, string, int64) (Target, error) {
 	panic("unexpected Get")
@@ -236,7 +239,7 @@ func TestTargetSearchFitsCaloriesAndProteinTogether(t *testing.T) {
 	choice := func(id string, kcal, protein int64) targetChoice {
 		facts := []contributor{{label: id, values: map[string]measuredNutrient{
 			"energy_kcal": {unit: "kcal", amount: decimalx.KnownInt(kcal), source: CoverageSource{Kind: string(catalog.EvidenceSource)}},
-			"protein": {unit: "g", amount: decimalx.KnownInt(protein), source: CoverageSource{Kind: string(catalog.EvidenceSource)}},
+			"protein":     {unit: "g", amount: decimalx.KnownInt(protein), source: CoverageSource{Kind: string(catalog.EvidenceSource)}},
 		}}}
 		return targetChoice{PlanMealChoice: PlanMealChoice{Meal: planning.Occurrence{RecipeID: id}}, facts: facts, vector: targetVector(facts, targets)}
 	}

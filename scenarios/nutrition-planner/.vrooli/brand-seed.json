@@ -1,0 +1,8 @@
+{
+  "logo_sha256": "8de5666a2ed8e020aea6f746c3e45703d8ecaced2aecbe213a0df1ffbd09fee2",
+  "tile": "<rect width=\"512\" height=\"512\" rx=\"112\" fill=\"#19372a\"/>",
+  "ground": "#19372a",
+  "accent": "#df8158",
+  "ink": "#f7f4ee",
+  "mark_scale": 0.54
+}

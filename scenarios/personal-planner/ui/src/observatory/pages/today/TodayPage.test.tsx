@@ -54,7 +54,6 @@ beforeEach(async () => {
 afterEach(cleanup);
 
 /** PortfolioSyncState on the wire. */
-const CURRENT = 1;
 const UNAVAILABLE = 3;
 
 describe("Today", () => {
@@ -80,6 +79,19 @@ describe("Today", () => {
     await waitFor(() => expect(rpc.undoWorkCommand).toHaveBeenCalledWith({ undoToken: "u1" }));
   });
 
+  it("shows a missed block with a link to where its work moved", async () => {
+    const d = today();
+    rpc.listCalendarFeed.mockResolvedValue({ items: [
+      block("m1", "w5", "Send the invoice", addDays(d, -3), 600, { status: "missed", counts: false }),
+      block("a5", "w5", "Send the invoice", d, 900),
+    ] });
+    rpc.listWorkItems.mockImplementation(({ scope }: { scope: number }) => Promise.resolve({ workItems: scope === 2 ? [] : [work("w5", "Send the invoice", 9n)] }));
+    const { container } = renderWithShell(<TodayPage />);
+    expect(await screen.findByText(tx(c.group.slipped, { n: 1 }))).toBeTruthy();
+    const moved = container.querySelector("button.chipbtn");
+    expect(moved?.textContent).toContain(tx(strings.observatory.item.movedTo, { when: "" }).trim());
+  });
+
   it("puts slipped work into today's gaps where the engine says it fits", async () => {
     rpc.suggestSlots.mockResolvedValue({ suggestions: [{ slots: [{ localDate: today(), startMinutes: 720, durationMinutes: 30 }] }] });
     rpc.changeAllocation.mockResolvedValue({ allocations: [{ id: "a3", revision: 3n }] });
@@ -95,13 +107,8 @@ describe("Today", () => {
 
 describe("Portfolio's status", () => {
   const sync = strings.observatory.portfolioSync;
-  it("says quietly when Portfolio cannot be read, and nothing when it is current", async () => {
-    const feed = (state: number) => rpc.listCalendarFeed.mockResolvedValue({ items: [], portfolio: { state } });
-    feed(UNAVAILABLE);
-    renderWithShell(<TodayPage />);
-    expect(await screen.findByText(tx(sync.unavailable))).toBeTruthy();
-    cleanup();
-    feed(CURRENT);
+  it("stays off Today; Settings > About owns it", async () => {
+    rpc.listCalendarFeed.mockResolvedValue({ items: [], portfolio: { state: UNAVAILABLE } });
     renderWithShell(<TodayPage />);
     await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByText(tx(sync.unavailable))).toBeNull();

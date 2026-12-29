@@ -1,5 +1,23 @@
 import type { ShoppingLine } from "../../api/planning";
 import { strings } from "../../consts/strings";
+import { getCurrentLocale } from "../../i18n";
+
+// Unit names are free text and also identify quantities in the pantry. Inflect
+// familiar count nouns only for display. Never guess at abbreviations or custom units.
+const countPlurals = new Map([
+  ["bag", "bags"], ["bottle", "bottles"], ["box", "boxes"], ["bunch", "bunches"],
+  ["can", "cans"], ["carton", "cartons"], ["item", "items"], ["jar", "jars"],
+  ["loaf", "loaves"], ["pack", "packs"], ["packet", "packets"], ["piece", "pieces"],
+  ["roll", "rolls"], ["slice", "slices"], ["tube", "tubes"],
+]);
+
+export function formatShoppingQuantity(value: string, locale = getCurrentLocale()): string {
+  if (locale !== "en") return value;
+  const [, amount, unit] = /^(\d+(?:\.\d+)?) ([a-z]+)$/.exec(value) ?? [];
+  if (!amount || !unit || /^0*1(?:\.0+)?$/.test(amount)) return value;
+  const plural = countPlurals.get(unit);
+  return plural ? `${amount} ${plural}` : value;
+}
 
 export const otherAisle = "other";
 const aisles = new Map([

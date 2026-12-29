@@ -2513,3 +2513,34 @@ The earlier populated capture missed the actual first-run problem. TodayPage gat
 The full UI run passed 888 tests. Test Genie performance run 20261220-073946-a0f05f46 passed. After removing a second workspace request, 92 targeted tests passed. Three new desktop contexts with service workers blocked measured local empty-day LCP of 276, 196 and 124 ms with 15 service reads each, one workspace lookup and no long tasks. This replaces the earlier 11-read figure for the smaller empty view. Three sample recipes issued three coverage reads total across the dashboard.
 
 Both declared service principals were verified issued. Personal Planner's old runtime returned 401 on ListTimeRequests. Lifecycle restart rebuilt stale artifacts and the normal Nutrition Planner retry succeeded with 200. Settings remained connected after reload. No test notification was published and no personal plan was saved.
+
+### 2026-12-20 — Meal fallback art gains dish forms
+
+The no-photo meal fallback had one renderer — a top-down bowl — so a cookie recipe drew a bare brown-rice bowl. Replaced that with a dish-*form* layer. The generator now splits into a data table (`plateData.ts`), a drawing canvas (`plateCanvas.ts`), a form registry (`plateForms.ts`), and a thin public entry (`plate.ts`); `Plate.tsx` and every caller are unchanged.
+
+Seventeen forms each compose their own face: `bowl`, `plate`, `skillet`, `soup`, `cookie`, `bar`, `muffin`, `cake`, `toast`, `stack`, `wrap`, `sandwich`, `taco`, `pizza`, `salad`, `glass`, `mug`. `deriveForm` picks one deterministically from the recipe name, its ingredients, or an explicit `art.form`; an unrecognized dish still falls back to the bowl, so nothing regresses. The vocabulary gained baking, dessert, handheld, and drink foods, and ingredient lookup is now case- and whitespace-insensitive so imported names resolve. Each drawing reports its form through a `form-<key>` class, which makes the choice queryable and testable.
+
+The cookie recipe now renders as a dark chocolate cookie with a cracked top, embedded chips, and crushed candy cane with pink dust, matched to the recipe's own photograph. Each form is drawn with a shared art kit — three-stop and radial gradients, Catmull-Rom silhouettes, soft contact shadows, and surface texture — so it reads as food rather than flat clip-art; an initial flat pass was rejected as childish and rebuilt. New primitives include `crackle` (lit fissure networks), `candyShard` (striped glass), `dust` (powder), and `speckle`; the brownie gained a glossy cracked top, the muffin a cracked dome, the taco a filled shell, and the wrap grill char. `plate.test.ts` (35 tests) covers determinism and clean rendering of every form in every state, the inference table, vocabulary integrity, and the real recipe. The full UI suite passed 918 tests; type-check, lint, and the production build passed. A rendered gallery of all forms was reviewed; the live Meals page confirms the imported cookie renders as `form-cookie` at 594 elements, fewer than a bowl (678), so the richer art adds no DOM weight.
+
+A follow-up fixed a surface bug the operator spotted: `MealMediaFrame`'s built-in fallback passed only the recipe name to the drawn plate, so the recipe *detail* page showed a generic plain cookie while the Meals list (which passed its own ingredients) looked right. The frame now takes an `ingredients` prop and feeds its fallback; the detail page, Explore card, and starter review pass theirs. The detail-page Reading hero was confirmed live to render the full chocolate peppermint cookie.
+
+The operator then rejected the *object* forms (everything but the bowl and cookie) as flat, mis-shaped clip-art: a cake stood on its pointy end, a taco was a brown box, a burrito had the wrong silhouette. Every object form was rebuilt against a real reference in a consistent 3/4 view, so each reads as the dish rather than a symbol of it:
+
+- **Cake** — a wedge in 3/4 with visible sponge/jam layers on the cut face, a frosted top surface, a frosted outer rim, an icing drip, and a cherry.
+- **Bar (brownie)** — a chunky 3D block: crackled glossy top, cakey speckled front, dark side.
+- **Muffin** — a fluted paper liner with a domed, cracked top overhanging it, with berries/chips.
+- **Toast** — a golden crust edge with real thickness, a crumb interior, and an irregular spread blob with toppings.
+- **Stack (pancakes)** — four discs stacked with visible edges and tops, syrup pooled on top with drips down the sides, butter and berries.
+- **Wrap (burrito)** — a tilted rolled tortilla with fold seams, grill char, a gathered folded end, and an open end packed with mixed filling.
+- **Taco** — a U-shaped shell in 3/4: a shadowed interior, a filling mound with beans/corn/lettuce poking above the rim, and a near wall with a rim highlight.
+- **Pizza** — a wavy golden crust, sauce ring, melted-cheese blotches, and scattered toppings.
+
+A second real bug surfaced while checking the live Meals page: the name rule for `cakes?` also matched savoury cakes, so "Spinach lentil potato cakes" and "Rice cakes" drew as dessert layer cakes. Savoury cake names now derive the `plate` form. `plate.test.ts` grew to 37 tests (the two savoury-cake cases). Full UI suite passed 921 tests; type-check, lint, and the production build passed. Rendered galleries of every form and state were reviewed (`/tmp/opencode/plate-v7.png`, `/tmp/opencode/object-v3.png`), and the live Meals page was confirmed to serve the new art across every form (`form-cake`, `form-wrap`, `form-taco`, `form-toast`, `form-stack`, `form-sandwich`, `form-pizza`, and more).
+
+
+### 2026-12-25 — The address from outside asks for a sign-in
+
+The published address let everybody in, through an exception at Cloudflare made around 30 November, when this log called it "anonymous instance access". The operator asked for the sign-in on 25 December ([D-048](DECISIONS.md#d-048--the-published-address-asks-for-a-sign-in)). The address was switched off that evening; it comes back once `tunnel-manager access audit` proves the sign-in.
+
+- README, QUICKSTART, DEPLOYMENT, RUNBOOK, SECURITY, REDESIGN_PLAN, DATA, the PRD and requirement text no longer describe a "shared read-only demo". That was the operator's live data.
+- Requests to recipe sites no longer carry the install's address in their `User-Agent`. In the source; live after the next restart.

@@ -11,6 +11,7 @@ import { isoOf, type IsoDate } from "../model/time";
 import { usePreferences } from "../state/preferences";
 import { useToast } from "../state/toast";
 import { commandKey } from "./commandKey";
+import { refetchSharedOnMount } from "./queryKeys";
 import { undoLapsed } from "./undo";
 
 /**
@@ -69,6 +70,7 @@ const today = (): IsoDate => isoOf(new Date());
 function useCurrentReply() {
   return useQuery({
     queryKey: CURRENT,
+    refetchOnMount: refetchSharedOnMount,
     queryFn: async (): Promise<Reply | null> => {
       const session = await fetchCurrentFocus();
       return session && session.state !== "ended" ? { session, receivedAtMs: Date.now() } : null;

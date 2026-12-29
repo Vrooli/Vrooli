@@ -1,6 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { createClient } from "@connectrpc/connect";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import {
   ReminderDeliveryState as ReminderDeliveryStatePb, ReminderGroup as ReminderGroupPb, ReminderTiming as ReminderTimingPb,
   ReviewService, type ReminderSettingsView,
@@ -19,6 +20,7 @@ import type { WorkKind } from "../model/items";
 import type { IsoDate } from "../model/time";
 import { isUnimplemented } from "./rpcErrors";
 import { WORK_KINDS } from "./work";
+import { refetchSharedOnMount, reviewKeys } from "./queryKeys";
 
 /**
  * Workspace preferences: the planning profile, working hours, estimate
@@ -32,7 +34,7 @@ import { WORK_KINDS } from "./work";
 export const settingsKeys = {
   profile: ["workspace", "profile"],
   availability: ["workspace", "availability"],
-  reminders: ["review", "reminder-settings"],
+  reminders: reviewKeys.reminderSettings,
   padding: ["review", "estimate-padding"],
 } as const;
 
@@ -49,14 +51,40 @@ function refreshWorkspace(client: QueryClient) {
 // ---------------------------------------------------------------- profile
 
 export type WeekStart = "monday" | "sunday";
-export type PlanningSettings = { timezone: string; weekStart: WeekStart; bufferMinutes: number; focusMinutes: number };
+export type PlanningSettings = { timezone: string; weekStart: WeekStart; bufferMinutes: number; focusMinutes: number; revision: bigint };
 
 function planningOf(p: PlanningProfile): PlanningSettings {
-  return { timezone: p.timezone, weekStart: p.weekStart === "sunday" ? "sunday" : "monday", bufferMinutes: p.reserveMinutes, focusMinutes: p.focusSessionMinutes };
+  return { timezone: p.timezone, weekStart: p.weekStart === "sunday" ? "sunday" : "monday", bufferMinutes: p.reserveMinutes, focusMinutes: p.focusSessionMinutes, revision: p.revision };
 }
 
 export function useWorkspaceProfile() {
-  return useQuery({ queryKey: settingsKeys.profile, queryFn: fetchPlanningProfile, select: planningOf });
+  return useQuery({ queryKey: settingsKeys.profile, queryFn: fetchPlanningProfile, select: planningOf, refetchOnMount: refetchSharedOnMount });
+}
+
+/**
+ * A personal planner should follow the device it is opened on. Until the owner
+ * has ever saved the profile (revision 1) and while it still carries the
+ * server's unset "UTC", adopt the browser's zone once. After that the owner's
+ * explicit choice (Settings > Planning) always wins.
+ */
+export function useAdoptDeviceTimezone() {
+  const { data } = useWorkspaceProfile();
+  const update = useUpdatePlanning();
+  const { mutate, isPending } = update;
+  useEffect(() => {
+    if (!data || isPending) return;
+    const device = browserZone();
+    if (data.revision === 1n && data.timezone === "UTC" && device !== "UTC") mutate({ timezone: device });
+  }, [data, isPending, mutate]);
+}
+
+/** The device's IANA zone, or "UTC" when the browser will not say. */
+function browserZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
 }
 
 export function useUpdatePlanning() {

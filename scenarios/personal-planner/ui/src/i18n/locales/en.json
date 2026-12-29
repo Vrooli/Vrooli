@@ -4,7 +4,6 @@
     "workspaceUnavailable": "Planner is reachable, but this connection does not identify which workspace to open.",
     "account": "Workspace",
     "signedInAs": "Workspace for {{email}}",
-    "sessionActive": "Workspace is open.",
     "sessionExpired": "Your workspace connection ended.",
     "statusUnavailable": "Workspace access is unavailable right now.",
     "retryStatus": "Try again",
@@ -181,7 +180,8 @@
       "you": "You",
       "captureLabel": "Capture",
       "capturePlaceholder": "Capture or search… “lunch with Lia tue 1pm 1h”",
-      "shortcut": "⌘K"
+      "shortcutCommand": "⌘K",
+      "shortcutControl": "Ctrl+K"
     },
     "you": {
       "reviewHint": "Close the day · This week · Estimates",
@@ -221,6 +221,7 @@
       "markDone": "Mark done",
       "markNotDone": "Mark not done",
       "slippedFrom": "from {{date}}",
+    "movedTo": "moved to {{when}}",
       "promiseTo": "promise · {{to}}",
       "due": "due {{date}}"
     },
@@ -244,7 +245,10 @@
       "done": "Done",
       "minimise": "Minimise",
       "minimiseTip": "Minimise to the bar",
+      "details": "Details",
+      "detailsHide": "Hide details",
       "steps": "Steps · {{done}}/{{total}}",
+      "noSteps": "No steps for this task.",
       "interruptions": "Interruptions · {{n}}",
       "logOne": "+ Log one",
       "interruptionLogged": "Interruption logged. The clock keeps running.",
@@ -383,7 +387,11 @@
         "locationSet": "Auto now follows the sun where you are.",
         "locationFailed": "Planner couldn’t read your location, so Auto keeps using your time zone.",
         "language": "Language",
-        "languageHint": "Planner’s words, dates and numbers."
+        "languageHint": "Planner’s words, dates and numbers.",
+        "clock": "Time format",
+        "clockHint": "How every time of day is written.",
+        "clock24": "24-hour",
+        "clock12": "12-hour"
       },
       "hours": {
         "label": "When Planner may place work",
@@ -688,7 +696,6 @@
       },
       "now": {
         "upNext": "Up next",
-        "next": "next",
         "startNow": "Start now",
         "startsIn": "{{d}} · starts in {{in}}",
         "focusing": "Focusing now",
@@ -723,7 +730,8 @@
         "openCalendar": "Open calendar",
         "free": "{{d}} free",
         "fill": "+ Fill",
-        "inFocus": " · in focus"
+        "inFocus": " · in focus",
+    "missed": " · missed"
       },
       "phone": {
         "label": "Today view",
@@ -782,7 +790,7 @@
     "inbox": {
       "kicker": "Decide",
       "title": "Inbox",
-      "sub": "Nothing here takes calendar time until you say where it goes.",
+      "sub": "What needs a decision before it takes your time.",
       "tabs": {
         "label": "Show",
         "all": "All",
@@ -1127,6 +1135,7 @@
         "just_so_i_know": "Just so I know"
       },
       "free": "{{d}} free",
+      "missed": "missed",
       "overBy": "over by {{d}}",
       "overnight": "{{n}} overnight",
       "tonight": "{{n}} tonight",
@@ -1627,6 +1636,8 @@
       "generic": "Something went wrong on Planner’s side. Try again."
     },
     "portfolioSync": {
+      "label": "Portfolio",
+      "current": "Up to date",
       "stale": "Portfolio last updated {{when}} — showing those items.",
       "staleUnknown": "Portfolio hasn’t updated lately — showing the last items it gave.",
       "unavailable": "Portfolio can’t be reached right now."

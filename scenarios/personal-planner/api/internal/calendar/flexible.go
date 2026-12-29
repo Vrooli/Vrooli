@@ -50,6 +50,9 @@ func unmarkFlexible(ctx context.Context, db database.SQLExecutor, allocationID s
 type FlexibleBlock struct {
 	AllocationID, WorkItemID, LocalDate string
 	StartMinutes, DurationMinutes       int
+	// WorkOpen is true while the block's work is still open, so a block whose
+	// time has passed is a miss worth keeping, not a demand to re-place.
+	WorkOpen bool
 }
 
 func (b FlexibleBlock) end() int { return b.StartMinutes + b.DurationMinutes }
@@ -62,6 +65,10 @@ type Horizon struct {
 	Days      []placement.Day
 	// Blocks are the flexible blocks still owned by the placer, by work item.
 	Blocks map[string][]FlexibleBlock
+	// Missed are flexible blocks whose time has passed with their work still
+	// open, by work item. They are kept as history (state "missed") instead
+	// of being moved forward, so Today and the Calendar can show what slipped.
+	Missed map[string][]FlexibleBlock
 	// Committed is, per work item, the minutes on blocks that stay where
 	// they are from now on: blocks the owner placed (pinned) and flexible
 	// blocks already under way.
@@ -71,6 +78,12 @@ type Horizon struct {
 // UnderWay reports whether a block has started and not ended at the horizon's now.
 func (h Horizon) UnderWay(b FlexibleBlock) bool {
 	return b.LocalDate == h.Today && b.StartMinutes < h.NowMinute && b.end() > h.NowMinute
+}
+
+// passed reports whether a block's time is entirely in the past at the
+// horizon's now: an earlier day, or a block that ended by now today.
+func (h Horizon) passed(b FlexibleBlock) bool {
+	return b.LocalDate < h.Today || (b.LocalDate == h.Today && b.end() <= h.NowMinute)
 }
 
 // startStep keeps placed starts on the quarter hour after now.
@@ -87,21 +100,25 @@ func ReadHorizon(ctx context.Context, db database.SQLExecutor, owner string, now
 	}
 	local := now.In(location)
 	out := Horizon{Today: local.Format(time.DateOnly), NowMinute: local.Hour()*60 + local.Minute(),
-		Blocks: map[string][]FlexibleBlock{}, Committed: map[string]int{}}
+		Blocks: map[string][]FlexibleBlock{}, Missed: map[string][]FlexibleBlock{}, Committed: map[string]int{}}
 	blocks, err := flexibleBlocks(ctx, db)
 	if err != nil {
 		return Horizon{}, err
 	}
-	// Blocks under way stay where they are; every other flexible block,
-	// including one whose time has passed, is the placer's to place again.
+	// Blocks under way stay where they are. A block whose time has passed
+	// while its work is still open is a miss: it is kept as history rather
+	// than placed again. Every other flexible block is the placer's to place.
 	owned := map[string]bool{}
 	for _, block := range blocks {
-		if out.UnderWay(block) {
+		switch {
+		case out.UnderWay(block):
 			out.Committed[block.WorkItemID] += block.DurationMinutes
-			continue
+		case block.WorkOpen && out.passed(block):
+			out.Missed[block.WorkItemID] = append(out.Missed[block.WorkItemID], block)
+		default:
+			owned[block.AllocationID] = true
+			out.Blocks[block.WorkItemID] = append(out.Blocks[block.WorkItemID], block)
 		}
-		owned[block.AllocationID] = true
-		out.Blocks[block.WorkItemID] = append(out.Blocks[block.WorkItemID], block)
 	}
 	// The day reads judge freshness and "now" at the pass's instant.
 	r := &sqliteRepository{db: db, clock: passClock{Clock: schedule.System(), now: now}}
@@ -131,8 +148,10 @@ func ReadHorizon(ctx context.Context, db database.SQLExecutor, owner string, now
 }
 
 func flexibleBlocks(ctx context.Context, db database.SQLExecutor) ([]FlexibleBlock, error) {
-	rows, err := db.QueryContext(ctx, `SELECT f.allocation_id,f.work_item_id,f.local_date,f.start_minutes,f.duration_minutes
+	rows, err := db.QueryContext(ctx, `SELECT f.allocation_id,f.work_item_id,f.local_date,f.start_minutes,f.duration_minutes,
+		w.status IN ('open','in_progress')
 		FROM calendar_flexible_blocks f JOIN calendar_allocations a ON a.id=f.allocation_id
+		JOIN work_items w ON w.id=f.work_item_id
 		WHERE a.state='accepted' AND a.local_date=f.local_date AND a.start_minutes=f.start_minutes AND a.duration_minutes=f.duration_minutes
 		AND NOT EXISTS(SELECT 1 FROM calendar_allocation_locks l WHERE l.allocation_id=a.id)
 		ORDER BY f.work_item_id,f.local_date,f.start_minutes,f.allocation_id`)
@@ -143,7 +162,7 @@ func flexibleBlocks(ctx context.Context, db database.SQLExecutor) ([]FlexibleBlo
 	var out []FlexibleBlock
 	for rows.Next() {
 		var b FlexibleBlock
-		if err := rows.Scan(&b.AllocationID, &b.WorkItemID, &b.LocalDate, &b.StartMinutes, &b.DurationMinutes); err != nil {
+		if err := rows.Scan(&b.AllocationID, &b.WorkItemID, &b.LocalDate, &b.StartMinutes, &b.DurationMinutes, &b.WorkOpen); err != nil {
 			return nil, err
 		}
 		out = append(out, b)
@@ -224,6 +243,20 @@ func applyFlexiblePlan(ctx context.Context, tx *sql.Tx, now time.Time, plan Flex
 	for _, id := range stale {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM calendar_flexible_work WHERE work_item_id=?`, id); err != nil {
 			return false, err
+		}
+	}
+	// Blocks whose time has passed with their work still open are kept as
+	// honest history: they stop counting and stop being placed, but they stay
+	// on their original day so Today and the Calendar can show the miss.
+	for _, blocks := range plan.Horizon.Missed {
+		for _, block := range blocks {
+			result, err := tx.ExecContext(ctx, `UPDATE calendar_allocations SET state='missed' WHERE id=? AND state='accepted'`, block.AllocationID)
+			if err != nil {
+				return false, err
+			}
+			if n, err := result.RowsAffected(); err == nil && n > 0 {
+				changed = true
+			}
 		}
 	}
 	// Rows for blocks the owner moved, or that ended or were canceled, are

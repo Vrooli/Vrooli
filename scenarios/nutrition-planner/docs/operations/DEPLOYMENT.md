@@ -28,7 +28,8 @@ The core local flows must continue to work without optional providers, image gen
 | Transfer | `daily.recipes` and `daily.workspace` are versioned compatibility formats. The latter represents the one local dataset, not user-selectable workspaces. Its manifest must state omissions. |
 | Complete backup | Current full backup is a manual, coordinated copy of SQLite, scenario DataDir, and ConfigDir. There is no automated backup target. See [RUNBOOK.md](RUNBOOK.md#backup-and-restore). |
 | Curated artwork | Public, optimized UI assets ship with the application and have a manifest. Historical provenance gaps are recorded in [MEDIA.md](../concepts/MEDIA.md). |
-| Example plan | Inspect the separately operated [shared read-only demo](https://nutrition-planner.itsagitime.com/). The local install has no demo mode or demo seed command. Test fixtures are seeded only into isolated Test Genie databases. |
+| Address from outside | Tunnel Manager may publish the app. The address asks for Cloudflare's sign-in on every path except `/public`; the app itself has no sign-in ([D-048](../internal/DECISIONS.md#d-048--the-published-address-asks-for-a-sign-in)). `tunnel-manager access audit` shows it. |
+| Example plan | None. The local install has no demo mode or demo seed command. Test fixtures are seeded only into isolated Test Genie databases. |
 
 ## Release checks
 

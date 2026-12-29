@@ -41,12 +41,24 @@ describe("fitOf projects the engine's figures", () => {
     expect(agendaHours(fitOf(day(), 600))).toEqual([8, 19]);
     expect(agendaHours(fitOf(day({ windows: [[450, 1020]] }), 600))).toEqual([6, 18]);
   });
+
+  it("keeps now inside the agenda even before your hours begin", () => {
+    // 06:30 with 09:00–18:00 hours: the now line must not sit above the card.
+    const fit = fitOf(day({ windows: [[540, 1080]] }), 390);
+    expect(agendaHours(fit, 390)).toEqual([6, 19]);
+    expect(agendaHours(fit, 390)[0]).toBeLessThanOrEqual(Math.floor(390 / 60));
+  });
+
+  it("clamps the now line to the agenda when it falls outside the range", () => {
+    const layout = layoutAgenda({ startHour: 12, endHour: 13, blocks: [], freeIntervals: [], now: 60 });
+    expect(layout.now?.top).toBe(0);
+  });
 });
 
 describe("groupToday", () => {
   const rows = new Map([
     ["s1", row("s1")], ["s2", row("s2")], ["t1", row("t1")], ["t2", row("t2")], ["a1", row("a1")], ["d1", row("d1")],
-    ["later", row("later")], ["dropped", row("dropped")],
+    ["later", row("later")], ["dropped", row("dropped")], ["m1", row("m1")],
   ]);
   const rowOf = (id: string) => (id === "dropped" ? undefined : rows.get(id));
 
@@ -75,6 +87,29 @@ describe("groupToday", () => {
   it("uses the server's latest reserved day for bookings past the read range", () => {
     const g = groupToday({ today: TODAY, rowOf, finishedToday: [], placements: [place("s1", "2026-12-10", 600)], latestReserved: () => "2027-02-01" });
     expect(g.slipped).toEqual([]);
+  });
+
+  it("keeps a server-missed block even when its work was booked again, and says where it moved", () => {
+    const g = groupToday({
+      today: TODAY,
+      rowOf,
+      finishedToday: [],
+      placements: [place("m1", "2026-12-16", 600, { missed: true }), place("m1", TODAY, 900)],
+    });
+    expect(g.slipped.map((e) => [e.row.id, e.row.slippedFrom, e.row.slippedTo?.date, e.row.slippedTo?.start]))
+      .toEqual([["m1", "2026-12-16", TODAY, 900]]);
+    expect(g.scheduled.map((e) => e.row.id)).toEqual(["m1"]);
+  });
+
+  it("derives where a miss moved from the server's latest reserved day when no block is in range", () => {
+    const g = groupToday({
+      today: TODAY,
+      rowOf,
+      finishedToday: [],
+      placements: [place("m1", "2026-12-16", 600, { missed: true })],
+      latestReserved: () => "2027-01-04",
+    });
+    expect(g.slipped.map((e) => e.row.slippedTo)).toEqual([{ date: "2027-01-04" }]);
   });
 });
 

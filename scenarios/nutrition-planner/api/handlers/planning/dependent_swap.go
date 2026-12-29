@@ -101,16 +101,14 @@ func newRequiredSwapConflict(changes []dayNutritionImpact) bool {
 }
 
 func (h *connectHandler) activeSwapProfile(ctx context.Context, workspaceID string) (eligibility.Profile, error) {
-	if h.profiles == nil {
-		return eligibility.Profile{}, nil
-	}
-	saved, err := h.profiles.Get(ctx, workspaceID)
-	var missing profile.ErrNotFound
-	if errors.As(err, &missing) {
-		return eligibility.Profile{}, nil
-	}
+	saved, configured, err := h.planningProfile(ctx, workspaceID)
 	if err != nil {
 		return eligibility.Profile{}, connect.NewError(connect.CodeInternal, err)
 	}
-	return eligibilityProfile(saved), nil
+	// Swapping a locked meal can turn leftovers into fresh cooking.
+	// A default kitchen cannot attest to a required appliance.
+	if !configured {
+		return eligibility.Profile{}, nil
+	}
+	return profile.EligibilityProfile(saved), nil
 }

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ShoppingLine } from "../../api/planning";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { aisleLabel, otherAisle } from "./shoppingLine";
+import { aisleLabel, formatShoppingQuantity, otherAisle } from "./shoppingLine";
 import { manualQuantity, type useManualShoppingOutbox } from "./useManualShoppingOutbox";
 import "./manual-outbox.css";
 
@@ -140,7 +140,7 @@ export function ManualGroceries({ aisles, online, orderDisabled, outbox, onOrder
           }}>{t(copy.outboxRetry)}</button>}
       </header>
       <ul>{outbox.entries.map(({ item, status }) => <li key={item.lineKey}>
-        <div><strong>{item.label}</strong><span>{t(strings.kitchen.quantityWithUnit, item)} · {t(aisleLabel(item.aisle))}</span></div>
+        <div><strong>{item.label}</strong><span>{formatShoppingQuantity(t(strings.kitchen.quantityWithUnit, item))} · {t(aisleLabel(item.aisle))}</span></div>
         <div>
           <span>{t(status === "rejected" ? copy.outboxRejected : status === "acknowledged" ? copy.outboxAcknowledged : copy.outboxSaved)}</span>
           {status === "rejected" && panel !== "add" && <button type="button" className="groceries-text-button" onClick={() => {
@@ -169,7 +169,7 @@ export function ManualHistory({ lines, disabled, onRestore }: {
     <ul>{lines.map((line) => <li key={line.key}>
       <div>
         <strong>{line.label}</strong>
-        {line.manualFulfilled && <p>{t(copy.fulfilled, { quantity: line.manualFulfilled })}</p>}
+        {line.manualFulfilled && <p>{t(copy.fulfilled, { quantity: formatShoppingQuantity(line.manualFulfilled) })}</p>}
         {line.manualRemoved && <p>{t(copy.removed)}</p>}
       </div>
       {line.manualRemoved && <button type="button" className="groceries-quiet-button" disabled={disabled} onClick={() => onRestore(line)}>{t(copy.restore, { item: line.label })}</button>}

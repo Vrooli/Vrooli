@@ -118,10 +118,12 @@ func TestPlannerDeclaredLocalModeAndProtectedAlternatives(t *testing.T) {
 	require.NoError(t, err)
 	var manifest struct {
 		Authentication struct {
+			Profile     string `json:"profile"`
 			DefaultMode string `json:"default_mode"`
 		} `json:"authentication"`
 	}
 	require.NoError(t, json.Unmarshal(configBytes, &manifest))
+	require.Equal(t, "none", manifest.Authentication.Profile)
 	require.Equal(t, "remote_vrooli", manifest.Authentication.DefaultMode)
 	for _, mode := range []string{"", "remote_vrooli", "local_multi_user"} {
 		selected, config, err := plannerAccessConfiguration(func(key string) string {
@@ -132,7 +134,6 @@ func TestPlannerDeclaredLocalModeAndProtectedAlternatives(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.NotEqual(t, personalLocalMode, selected)
-		require.NotEmpty(t, config.Providers)
 		handler := plannerServerConfiguration(selected, config, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			key, err := workspaceaccess.OwnerKey(r.Context())
 			if err != nil {
@@ -154,13 +155,17 @@ func TestPlannerDeclaredLocalModeAndProtectedAlternatives(t *testing.T) {
 		}
 		// A forged local-socket role is an explicit claim, never the owner.
 		require.Equal(t, http.StatusUnauthorized, serve(map[string]string{"X-Vrooli-Local-HTTP-Role": "personal-browser"}), mode)
-		// An unidentified caller opens the owner's workspace by default;
-		// multi-user mode is the opt-in to restrictive access.
-		want := http.StatusNoContent
 		if selected == localMultiUserMode {
-			want = http.StatusUnauthorized
+			// The explicit opt-in to restrictive access keeps its providers and
+			// refuses an unidentified caller.
+			require.NotEmpty(t, config.Providers)
+			require.Equal(t, http.StatusUnauthorized, serve(nil), mode)
+		} else {
+			// An installation with no declared provider trusts the machine: no
+			// providers are built and an unidentified caller opens the owner.
+			require.Empty(t, config.Providers)
+			require.Equal(t, http.StatusNoContent, serve(nil), mode)
 		}
-		require.Equal(t, want, serve(nil), mode)
 	}
 }
 

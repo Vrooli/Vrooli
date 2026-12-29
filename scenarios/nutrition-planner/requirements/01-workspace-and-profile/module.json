@@ -71,7 +71,7 @@
       "prd_ref": "OT-P0-001",
       "category": "policy",
       "criticality": "P0",
-      "description": "The local install shall not seed demo plans, intake, stock, or targets into the person's one local dataset and shall not expose a demo-mode or dataset switch. Example data is viewed through the separately operated shared read-only demo. Synthetic test fixtures may be seeded only into an isolated Test Genie database.",
+      "description": "The local install shall not seed demo plans, intake, stock, or targets into the person's one local dataset and shall not expose a demo-mode or dataset switch. Synthetic test fixtures may be seeded only into an isolated Test Genie database.",
       "tags": [
         "fixtures",
         "honesty",

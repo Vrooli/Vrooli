@@ -87,6 +87,9 @@ describe("focus", () => {
     expect(await screen.findByText(pair(tx(f.paused), tx(f.countingDown, { m: 90 })))).toBeInTheDocument();
     expect(document.querySelector(".focus .big")).toHaveTextContent("52:00");
     expect(screen.getByText(pair(tx(f.soFar, { m: 38 }), tx(f.blockEnds, { time: "11:00" })))).toBeInTheDocument();
+    // The side details are tucked away until asked for.
+    expect(screen.queryByText(tx(f.steps, { done: 1, total: 2 }))).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: tx(f.details) }));
     expect(screen.getByText(tx(f.steps, { done: 1, total: 2 }))).toBeInTheDocument();
     expect(await screen.findByText(tx(f.interruptions, { n: 1 }))).toBeInTheDocument();
     // The scope replaces the bar while it is open.

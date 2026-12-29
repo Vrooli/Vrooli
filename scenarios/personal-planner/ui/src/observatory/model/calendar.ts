@@ -39,6 +39,8 @@ export type CalItem = {
   openUrl: string;
   status: string;
   revision: bigint;
+  /** An allocation whose time passed with its work still open: kept as history. */
+  missed?: boolean;
 };
 
 /** What the calendar needs to know about an item's source. */
@@ -72,6 +74,9 @@ export function isFyi(item: CalItem, sourceOf: SourceOf): boolean {
 
 /** Planned work and routines take the owner's time, whatever their source's kind. */
 const isPlanned = (item: CalItem) => item.kind === "allocation" || item.kind === "routine";
+
+/** A block whose time passed with its work still open, kept as non-counting history. */
+export const isMissed = (item: CalItem) => item.missed === true;
 
 /** Shown unless its source is hidden; locked sources are always shown. */
 export function isVisible(item: CalItem, hidden: ReadonlySet<string>, sourceOf: SourceOf): boolean {

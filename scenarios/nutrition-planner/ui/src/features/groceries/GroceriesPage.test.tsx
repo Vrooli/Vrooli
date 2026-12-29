@@ -98,11 +98,14 @@ describe("GroceriesPage", () => {
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Aisle" }), "household");
     await userEvent.click(screen.getByRole("button", { name: "Save item" }));
     await screen.findByRole("heading", { name: "Dish soap" });
+    expect(screen.getByText(i18n.t(strings.groceries.buyQuantity, { quantity: "2 bottles" }))).toBeVisible();
+    expect(screen.getByText(i18n.t(strings.manualGroceries.requested, { quantity: "2 bottles" }))).toBeInTheDocument();
     expect(addManualShoppingItem).toHaveBeenCalledWith("w1", { lineKey: expect.stringMatching(/^manual:/), label: "Dish soap", amount: "2", unit: "bottle", aisle: "household" });
     await userEvent.click(screen.getByRole("button", { name: "Aisle order" }));
     await userEvent.click(screen.getByRole("button", { name: "Move Household up" }));
     await userEvent.click(screen.getByRole("button", { name: "Save aisle order" }));
     await userEvent.click(screen.getByRole("button", { name: "Shop" }));
+    expect(screen.getByText(i18n.t(strings.groceries.buyQuantity, { quantity: "2 bottles" }))).toBeVisible();
     const household = screen.getByRole("heading", { name: "Household" });
     expect(household.compareDocumentPosition(screen.getByRole("heading", { name: "Pantry" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(screen.getByRole("checkbox", { name: "Check Dish soap" }));

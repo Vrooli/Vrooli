@@ -7,6 +7,7 @@ import { ToastProvider } from "../state/toast";
 import { SvgDefs } from "../ui/bits";
 import { World } from "../world/World";
 import { useWorkspaceDayRollover } from "../data/dayRollover";
+import { useAdoptDeviceTimezone } from "../data/settings";
 import { WorkspacePreferencesSync } from "../data/preferences";
 import { OverlayHost } from "../overlays/OverlayHost";
 import { ReminderToasts } from "../overlays/ReminderToasts";
@@ -19,7 +20,7 @@ function isTyping(target: EventTarget | null): boolean {
   return target instanceof Element && !!target.closest("input,textarea,select,[contenteditable]");
 }
 
-/** Global keys: ⌘K capture, Esc closes the top layer, [ collapses the rail. */
+/** Ctrl+K or Command+K opens capture, Esc closes the top layer, [ collapses the rail. */
 function useShellKeys(toggleRail: () => void) {
   const overlays = useOverlays();
   const { device } = useAppearance();
@@ -73,6 +74,7 @@ function ShellFrame() {
   useEffect(() => { document.body.dataset.scene = PAGES[page].scene; }, [page]);
   useFocusDeepLink();
   useWorkspaceDayRollover();
+  useAdoptDeviceTimezone();
 
   const phone = device === "phone";
   return (

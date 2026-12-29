@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 
+	"nutrition-planner/internal/profile"
 	internal "nutrition-planner/internal/workspace"
 
 	"connectrpc.com/connect"
@@ -13,15 +14,16 @@ import (
 )
 
 type connectHandler struct {
-	service internal.Service
-	logger  *log.Logger
+	service  internal.Service
+	profiles profile.Service
+	logger   *log.Logger
 }
 
 func NewConnectHandler(service internal.Service, logger *log.Logger) *connectHandler {
 	if logger == nil {
 		logger = log.Default()
 	}
-	return &connectHandler{service, logger}
+	return &connectHandler{service: service, logger: logger}
 }
 
 func owner(context.Context) (string, error) {
@@ -40,7 +42,17 @@ func (h *connectHandler) ListWorkspaces(ctx context.Context, _ *connect.Request[
 	}
 	out := &v1.ListWorkspacesResponse{Workspaces: make([]*v1.Workspace, 0, len(items))}
 	for _, w := range items {
-		out.Workspaces = append(out.Workspaces, toProto(w))
+		item := toProto(w)
+		if h.profiles != nil {
+			_, err := h.profiles.Get(ctx, w.ID)
+			var missing profile.ErrNotFound
+			if err != nil && !errors.As(err, &missing) {
+				return nil, connect.NewError(connect.CodeInternal, err)
+			}
+			exists := err == nil
+			item.HasProfile = &exists
+		}
+		out.Workspaces = append(out.Workspaces, item)
 	}
 	return connect.NewResponse(out), nil
 }

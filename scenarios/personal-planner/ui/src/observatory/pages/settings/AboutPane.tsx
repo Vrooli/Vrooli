@@ -8,6 +8,7 @@ import { useServiceHealth } from "../../data/health";
 import { useAddSampleCalendar, useConnections, useDisconnectConnection } from "../../data/integrations";
 import { backgroundExportUrl, isExportRunning, useBackgroundExport, useBackgroundExportCommand } from "../../data/portability";
 import { reasonOf } from "../../data/rpcErrors";
+import { PortfolioStatusRow } from "../../ui/PortfolioStatus";
 import { useToast } from "../../state/toast";
 import type { PaneProps } from "./SettingsPage";
 
@@ -25,6 +26,7 @@ export function AboutPane({ open }: PaneProps) {
         <div className="lab">{h?.version ? t(copy.versionOf, { version: h.version }) : t(copy.version)}<small>{state}</small></div>
       </div>
       <WorkspaceAccount />
+      <PortfolioStatusRow />
       <div className="set-row">
         <div className="lab">{t(copy.diagnostics)}<small>{t(copy.diagnosticsHint)}</small></div>
         <button type="button" className="btn sm" onClick={() => open("diagnostics")}>{t(copy.open)}</button>

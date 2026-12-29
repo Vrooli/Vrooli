@@ -327,3 +327,59 @@ The repository's `implementation-plan-execution` skill requires Plan Manager rea
 **Owner:** nutrition-planner.
 
 **Refs:** `api/internal/recipe/sqlite.go`, `api/internal/recipe/recipe_test.go`, `cli/manifest.json`.
+
+### RESOLVED 2026-12-20 — Meal fallback art drew a bowl for every food
+
+**Symptom:** Every meal without an approved photo rendered as a top-down bowl of food. A cookie recipe (for example the imported Nora Cooks chocolate peppermint cookies) drew a bare brown-rice bowl, because none of its baking ingredients mapped to a drawable food. The fallback silently misrepresented the dish instead of honestly showing its shape.
+
+**Root cause:** `renderPlate` had a single bowl-family renderer; `art.vessel` only swapped the rim, ceramic, and base. There was no notion of a dish *form*, and the ingredient vocabulary had no baking, dessert, handheld, or drink entries, so unrecognized ingredients fell through to an empty `brownrice` bowl.
+
+**Resolution:** Split the generator into a data table, a drawing canvas, and a form registry. Seventeen dish forms now have their own composition (`bowl`, `plate`, `skillet`, `soup`, `cookie`, `bar`, `muffin`, `cake`, `toast`, `stack`, `wrap`, `sandwich`, `taco`, `pizza`, `salad`, `glass`, `mug`). `deriveForm` picks one deterministically from the recipe name, ingredients, meal signals, or an explicit `art.form`, so real meals need no extra data; unknown dishes still fall back to the bowl. Added baking/dessert/handheld/drink vocabulary and case- and whitespace-insensitive ingredient lookup for imported names. Each drawing self-describes its form through a `form-<key>` class, so the choice is queryable.
+
+**Verification:** `plate.test.ts` covers determinism and clean rendering of every form in every state, the name/ingredient inference table, food-vocabulary integrity, and the real cookie recipe (renders `form-cookie` with chocolate dough and candy flecks, never `form-bowl`). The full UI suite (918 tests), type-check, lint, and production build pass; the live Meals page shows the new varied forms.
+
+**Owner:** nutrition-planner.
+
+**Refs:** `ui/src/nooch/plate.ts`, `ui/src/nooch/plateForms.ts`, `ui/src/nooch/plateCanvas.ts`, `ui/src/nooch/plateData.ts`, `ui/src/nooch/plate.test.ts`.
+
+### RESOLVED 2026-12-20 — Recipe detail fallback drew the dish without its ingredients
+
+**Symptom:** The same recipe looked complete in the Meals list but lost most of its detail on the recipe detail page. The imported chocolate peppermint cookie appeared as a plain golden cookie with no chocolate, chips, or candy cane in the detail hero.
+
+**Root cause:** `MealMediaFrame`'s built-in fallback passed only `seed` and `name` to the drawn `Plate`; the ingredient list was dropped. The Meals card happened to pass its own `fallbackContent` with `ingredients`, so the bug was invisible there. Without ingredients, the form still inferred "cookie" from the name, but the dough colour and every topping come from the ingredients, so the drawing fell back to a generic plain cookie.
+
+**Resolution:** `MealMediaFrame` now accepts an optional `ingredients` prop and feeds it to its drawn fallback. The recipe detail page passes the pinned revision's ingredients, and the Explore card and starter review pass theirs; the default fallback is now honest on every surface, not only where a caller happened to override it.
+
+**Verification:** New `mealMedia` test renders the frame with the cookie's ingredients and asserts the `form-cookie` class and the candy-cane colour. Live check of the detail page (Reading view) confirms `plate st-full form-cookie` with dark dough, chips, and candy. The full UI suite passed 919 tests; type-check, lint, and the production build pass.
+
+**Owner:** nutrition-planner.
+
+**Refs:** `ui/src/features/media/mealMedia.tsx`, `ui/src/features/recipe/RecipeDetailPage.tsx`, `ui/src/features/explore/ExplorePage.tsx`, `ui/src/features/explore/StarterRecipeReview.tsx`, `ui/src/features/media/mealMedia.test.tsx`.
+
+### RESOLVED 2026-12-20 — Savoury cakes drew as dessert layer cakes
+
+**Symptom:** "Spinach lentil potato cakes" and "Rice cakes" rendered as a frosted dessert cake slice on the Meals page.
+
+**Root cause:** The form-inference name rule `/\b(cakes?|cheesecakes?|g[âa]teaus?)\b/` matched any name containing "cake", including savoury patties like potato, fish, rice, or bean cakes.
+
+**Resolution:** A rule now runs before the cake rule that maps savoury cake names (`potato`, `fish`, `crab`, `rice`, `corn`, `oat`, `bean`, `lentil`, `chickpea`, `quinoa`, `veggie`, `vegetable`, `zucchini`, `cod`, `salmon`, `tuna` + "cake(s)") to the `plate` form. Real dessert cakes and cheesecakes are unaffected.
+
+**Verification:** Two `deriveForm` cases added to `plate.test.ts` (`Spinach lentil potato cakes`, `Rice cakes` → `plate`). Full UI suite passed 921 tests; type-check, lint, and the production build pass.
+
+**Owner:** nutrition-planner.
+
+**Refs:** `ui/src/nooch/plateForms.ts`, `ui/src/nooch/plate.test.ts`.
+
+### RESOLVED 2026-12-20 — Object dish forms read as flat clip-art
+
+**Symptom:** Only the bowl and cookie forms read as food. The cake stood on its pointy end, the taco was a brown box, the burrito had the wrong silhouette and a face-like open end, and the brownie, muffin, toast, and pancakes were flat shapes. The operator rejected them as "really bad".
+
+**Root cause:** The object forms were drawn as flat front-on shapes with little volume, so they read as symbols of the dish rather than the dish.
+
+**Resolution:** Every object form was rebuilt in a consistent 3/4 view against a real reference: the cake as a wedge with visible sponge/jam layers, a frosted top and rim, and a cherry; the brownie as a chunky block with a crackled glossy top; the muffin as a fluted liner with a domed, cracked top; toast as a crust edge with real thickness and a spread blob; pancakes as four stacked discs with pooled syrup; the burrito as a tilted roll with fold seams, grill char, and a filled open end; the taco as a U-shell with a shadowed interior, a filling mound, and a rim highlight; and the pizza with a wavy crust and melted cheese.
+
+**Verification:** Rendered galleries of every form and state were reviewed (`/tmp/opencode/plate-v7.png`, `/tmp/opencode/object-v3.png`); the live Meals page was confirmed to serve the new art across every form. Full UI suite passed 921 tests; type-check, lint, and the production build pass.
+
+**Owner:** nutrition-planner.
+
+**Refs:** `ui/src/nooch/plateForms.ts`, `ui/src/nooch/plateCanvas.ts`.

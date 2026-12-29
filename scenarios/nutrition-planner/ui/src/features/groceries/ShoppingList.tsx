@@ -5,7 +5,7 @@ import { Check, Info, Search } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { ShoppingLine, ShoppingPurchaseActual } from "../../api/planning";
 import { AisleSelect } from "./ManualGroceries";
-import { aisleLabel, isOnHand, otherAisle, pickupGroup, stillToPickUp } from "./shoppingLine";
+import { aisleLabel, formatShoppingQuantity, isOnHand, otherAisle, pickupGroup, stillToPickUp } from "./shoppingLine";
 import { PickupEditor } from "./PickupEditor";
 
 const groupIcons = new Map([
@@ -100,34 +100,34 @@ export function ShoppingList(props: ShoppingListProps) {
             </label>}
             <div><h4>{line.label}</h4>
               {line.manual
-                ? <p>{t(strings.manualGroceries.manual)}{line.manualFulfilled && <> · {t(strings.manualGroceries.fulfilled, { quantity: line.manualFulfilled })}</>}</p>
+                ? <p>{t(strings.manualGroceries.manual)}{line.manualFulfilled && <> · {t(strings.manualGroceries.fulfilled, { quantity: formatShoppingQuantity(line.manualFulfilled) })}</>}</p>
                 : <>
-                  <p>{line.need === "unknown" || !line.need ? t(strings.groceries.needUnknown) : t(strings.groceries.need, { quantity: line.need })} · {line.stock === "unknown" || !line.stock ? t(strings.groceries.stockUnknown) : t(strings.groceries.stock, { quantity: line.stock })}</p>
+                  <p>{line.need === "unknown" || !line.need ? t(strings.groceries.needUnknown) : t(strings.groceries.need, { quantity: formatShoppingQuantity(line.need) })} · {line.stock === "unknown" || !line.stock ? t(strings.groceries.stockUnknown) : t(strings.groceries.stock, { quantity: formatShoppingQuantity(line.stock) })}</p>
                   {line.availableStock && line.availableStock !== line.stock && <p>{line.availableStock === "unknown"
                     ? t(strings.groceries.availableStockUnknown)
-                    : t(strings.groceries.availableStock, { quantity: line.availableStock })}</p>}
+                    : t(strings.groceries.availableStock, { quantity: formatShoppingQuantity(line.availableStock) })}</p>}
                 </>}
             </div>
           </div>
           <div className="groceries-line-quantity">
             {showPantryCheck && pantryCheck}
             {!showPantryCheck && <strong>{!reviewing && partial && line.remainingToPickUp && line.remainingToPickUp !== "unknown"
-              ? t(strings.pickup.remaining, { quantity: line.remainingToPickUp })
-              : isOnHand(line) ? t(strings.groceries.stockCovers) : !line.missing || line.missing === "unknown" ? t(strings.groceries.checkPantry) : t(strings.groceries.buyQuantity, { quantity: line.missing })}</strong>}
-            {!reviewing && partial && line.missing !== "unknown" && line.missing && <small>{t(strings.pickup.stockShortage, { quantity: line.missing })}</small>}
+              ? t(strings.pickup.remaining, { quantity: formatShoppingQuantity(line.remainingToPickUp) })
+              : isOnHand(line) ? t(strings.groceries.stockCovers) : !line.missing || line.missing === "unknown" ? t(strings.groceries.checkPantry) : t(strings.groceries.buyQuantity, { quantity: formatShoppingQuantity(line.missing) })}</strong>}
+            {!reviewing && partial && line.missing !== "unknown" && line.missing && <small>{t(strings.pickup.stockShortage, { quantity: formatShoppingQuantity(line.missing) })}</small>}
             {line.pickupMismatch && <small className="groceries-pickup-mismatch">{t(strings.pickup.planChanged)}</small>}
             {line.packageCount && line.packageCount !== "unknown" && !isOnHand(line) && <small>{t(line.packageCount === "1" ? strings.groceries.onePack : strings.groceries.packs, { countText: line.packageCount })}</small>}
-            {purchaseOnly && <small>{t(strings.purchasePreview.recordedWithoutStock, { quantity: `${purchaseOnly.amount} ${purchaseOnly.unit}` })}</small>}
+            {purchaseOnly && <small>{t(strings.purchasePreview.recordedWithoutStock, { quantity: formatShoppingQuantity(`${purchaseOnly.amount} ${purchaseOnly.unit}`) })}</small>}
           </div>
           <details className="groceries-details">
             <summary aria-label={t(reviewing ? strings.groceries.reviewDetailLabel : strings.groceries.detailLabel, { item: line.label })}>
               <span className="sr-only">{reviewing ? t(strings.groceries.reviewDetail) : t(strings.groceries.details)}</span><span aria-hidden="true">{t(strings.groceries.details)}</span>
             </summary>
             <div className="groceries-detail-body">
-              {line.manual ? <p>{t(strings.manualGroceries.requested, { quantity: line.need })}</p> : <>
-              <p>{t(strings.groceries.packageEvidence, { need: evidence(line.missing), countText: evidence(line.packageCount), price: evidence(line.price) })}</p>
+              {line.manual ? <p>{t(strings.manualGroceries.requested, { quantity: formatShoppingQuantity(line.need) })}</p> : <>
+              <p>{t(strings.groceries.packageEvidence, { need: evidence(formatShoppingQuantity(line.missing)), countText: evidence(line.packageCount), price: evidence(line.price) })}</p>
               <p>{t(strings.groceries.costEvidence, { portion: evidence(line.portionCost), checkout: evidence(line.checkoutTotal), actual: evidence(line.actualSpend) })}</p></>}
-              {(line.actualQuantity || line.purchaseOmitted) && <p>{t(strings.groceries.lastTrip, { amount: line.purchaseOmitted ? t(strings.groceries.omitted) : `${line.actualQuantity} ${line.actualUnit}`, price: evidence(line.actualPrice) })}</p>}
+              {(line.actualQuantity || line.purchaseOmitted) && <p>{t(strings.groceries.lastTrip, { amount: line.purchaseOmitted ? t(strings.groceries.omitted) : formatShoppingQuantity(`${line.actualQuantity} ${line.actualUnit}`), price: evidence(line.actualPrice) })}</p>}
               {aisleOrder.length > 0 && <AisleSelect order={aisleOrder} value={line.aisle || otherAisle} label={t(strings.manualGroceries.aisleForItem, { item: line.label })}
                 disabled={!online || manualSaving} onChange={(aisle) => onAisle(line, aisle)} />}
               {line.manual && reviewing && <button className="groceries-text-button" disabled={!online || manualSaving} type="button"
@@ -171,12 +171,12 @@ export function ShoppingList(props: ShoppingListProps) {
       <ul>{picked.map((line) => <li key={line.key}>
         <span className="groceries-picked-icon"><Check size={16} aria-hidden="true" /></span>
         <div><strong>{line.label}</strong>
-          {line.pickup && <p><strong>{t(strings.pickup.queuedAmount, { quantity: `${line.pickup.amount} ${line.pickup.unit}` })}</strong></p>}
-          {line.pickup && stillToPickUp(line) && line.remainingToPickUp && <p>{t(strings.pickup.remaining, { quantity: line.remainingToPickUp })}</p>}
-          {line.pickup && line.missing && line.missing !== "unknown" && line.missing !== "0" && <p>{t(strings.pickup.stockShortage, { quantity: line.missing })}</p>}
+          {line.pickup && <p><strong>{t(strings.pickup.queuedAmount, { quantity: formatShoppingQuantity(`${line.pickup.amount} ${line.pickup.unit}`) })}</strong></p>}
+          {line.pickup && stillToPickUp(line) && line.remainingToPickUp && <p>{t(strings.pickup.remaining, { quantity: formatShoppingQuantity(line.remainingToPickUp) })}</p>}
+          {line.pickup && line.missing && line.missing !== "unknown" && line.missing !== "0" && <p>{t(strings.pickup.stockShortage, { quantity: formatShoppingQuantity(line.missing) })}</p>}
           {line.pickupMismatch && <p className="groceries-pickup-mismatch">{t(strings.pickup.planChanged)}</p>}
           <p>{line.pickup ? t(strings.pickup.stockUnchanged) : line.actualQuantity && !isOnHand(line)
-            ? line.missing === "unknown" ? t(strings.groceries.checkRemaining) : t(strings.groceries.stillNeeded, { quantity: line.missing })
+            ? line.missing === "unknown" ? t(strings.groceries.checkRemaining) : t(strings.groceries.stillNeeded, { quantity: formatShoppingQuantity(line.missing) })
             : t(strings.groceries.pickupStock)}</p></div>
         {quickPickupKey !== line.key && <button data-groceries-focus="undo" data-line-key={line.key} type="button" aria-label={t(strings.groceries.undoLabel, { item: line.label })} aria-disabled={saving.has(line.key)} onClick={(event) => onCheck(line, event.currentTarget, true)}>{t(strings.groceries.undo)}</button>}
         {!stillToPickUp(line) && measurePickup(line)}

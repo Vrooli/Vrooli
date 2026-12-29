@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
-import { colorOf, loadBars, type CalItem, type DayLoad, type SourceOf } from "../../model/calendar";
+import { colorOf, isMissed, loadBars, type CalItem, type DayLoad, type SourceOf } from "../../model/calendar";
 import { dur } from "../../model/format";
 import { hm, type IsoDate } from "../../model/time";
 import { useOverlays, type GhostBlock } from "../../state/overlays";
@@ -62,8 +62,10 @@ export function TimeBlock({ item, kind, top, height, place, color, from, showTim
   timeText: string;
 }) {
   const open = useOpenItem();
+  const missed = isMissed(item);
+  const { t } = useTranslation();
   return (
-    <div className={`wb ${kind}${item.completed ? " done" : ""}`} style={{ top, height, ...place, ...cssVar("--c", color) }} {...pressable(() => open(item))}>
+    <div className={`wb ${kind}${item.completed ? " done" : ""}${missed ? " missed" : ""}`} title={missed ? t(copy.missed) : undefined} style={{ top, height, ...place, ...cssVar("--c", color) }} {...pressable(() => open(item))}>
       <b>{from ? "↳ " : ""}{item.title}</b>
       {showTime ? <small>{timeText}</small> : null}
     </div>

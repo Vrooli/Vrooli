@@ -8,7 +8,7 @@ import { strings } from "../../consts/strings";
 import { i18n, setLocale } from "../../i18n";
 import { readCapture } from "../model/capture";
 import { dayName, dayShort } from "../model/format";
-import { hm, isoOf } from "../model/time";
+import { hm, isoOf, addDays } from "../model/time";
 import { OverlayProvider, useOverlays } from "../state/overlays";
 import { ToastProvider } from "../state/toast";
 import { CaptureLayer } from "./layers";
@@ -41,6 +41,8 @@ const tx = (key: string, values: Record<string, string | number> = {}) => lookup
 /** The sentence as rendered: markup dropped, values filled in. */
 const plain = (key: string, values?: Record<string, string | number>) => tx(key, values).replace(/<\/?b>/g, "");
 const today = isoOf(new Date());
+/** "Today", "Tomorrow" or "Tue, Dec 22" — the palette's own day wording. */
+const dayPhrase = (date: string) => (date === today ? tx(s.today) : date === addDays(today, 1) ? tx(s.tomorrow) : dayShort(date));
 const label = () => tx(s.inputLabel);
 const changeDay = () => tx(s.change, { what: tx(s.chip.day).toLowerCase() });
 const undoButton = () => screen.getByRole("button", { name: tx(strings.observatory.common.undo) });
@@ -93,7 +95,7 @@ describe("capture palette", () => {
 
     // The parsed phrases become chips and the destination line says where it goes.
     expect(screen.getByTitle(changeDay())).toBeInTheDocument();
-    expect(document.querySelector(".pdest")).toHaveTextContent(plain(s.dest.atFor, { day: dayShort(tuesday), time: hm(780), len: "1 h" }));
+    expect(document.querySelector(".pdest")).toHaveTextContent(plain(s.dest.atFor, { day: dayPhrase(tuesday), time: hm(780), len: "1 h" }));
 
     fireEvent.keyDown(field(), { key: "Enter" });
     await waitFor(() => expect(rpc.captureWork).toHaveBeenCalledTimes(1));
@@ -104,7 +106,7 @@ describe("capture palette", () => {
     expect(rpc.captureWork.mock.calls[0]?.[0].idempotencyKey).toMatch(/^capture:[0-9a-f]{32}$/);
 
     const toast = await screen.findByRole("status");
-    expect(toast).toHaveTextContent(plain(s.addedAt, { title: "Lunch with Lia", day: dayShort(tuesday), time: hm(780) }));
+    expect(toast).toHaveTextContent(plain(s.addedAt, { title: "Lunch with Lia", day: dayPhrase(tuesday), time: hm(780) }));
     expect(screen.queryByRole("textbox", { name: label() })).not.toBeInTheDocument();
 
     act(() => { fireEvent.click(undoButton()); });

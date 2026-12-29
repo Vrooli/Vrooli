@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	_ "embed"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
 	"os"
@@ -80,12 +81,8 @@ func NewTransferJobs(ctx context.Context, db *sql.DB, workspaces workspaceTransf
 		return nil, err
 	}
 	dir := filepath.Join(cacheDir, "workspace-exports")
-	if err := storage.EnsureDirectory(dir, 0700); err != nil {
-		return nil, err
-	}
-	info, err := os.Lstat(dir)
-	if err != nil || !info.IsDir() || info.Mode().Perm()&0077 != 0 {
-		return nil, errors.New("Planner export directory must be a private directory")
+	if err := storage.EnsurePrivateDirectory(dir); err != nil {
+		return nil, fmt.Errorf("Planner export directory must be a private directory: %w", err)
 	}
 	files, err := os.OpenRoot(dir)
 	if err != nil {
