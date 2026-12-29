@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -15,8 +16,10 @@ import (
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/eventbus"
 	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/api-core/provenance"
 
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/agentmanager"
@@ -55,6 +58,7 @@ func Run(cfg *config.Config) error {
 	alertSvc := services.NewAlertService(cfg, repo,
 		services.WithAlertLogger(apiLog.With("service", "alerts")),
 		services.WithAlertEventPublisher(eventbus.NewDiscoveredClient(context.Background())))
+	alertSvc.StartNotificationOutbox(context.Background())
 	monitorSvc := services.NewMonitorService(cfg, repo, infrastructure.NewMeasuredProvider(),
 		services.WithMonitorLogger(apiLog.With("service", "monitor")))
 
@@ -184,9 +188,27 @@ func Run(cfg *config.Config) error {
 
 	deviceGraphHandler := handlers.NewDeviceGraphHandler(monitorSvc.DeviceGraphs(), apiLog.With("handler", "device-graph"), cfg)
 
-	computeHandler := handlers.NewComputeHandler(apiLog.With("handler", "compute"))
-	router := buildRouter(cfg, healthHandler, metricsHandler, investigationHandler, reportHandler, settingsHandler, maintenanceHandler, capacityHandler, forensicsHandler, logsHandler, diskPressureHandler, deviceGraphHandler, alertsHandler, ownerAlertsHandler, computeHandler)
+	authPolicy := newAPIAuthPolicy(cfg, apiLog.With("component", "auth"))
+	resolveApp := discovery.ResolveScenarioURLDefaultNoCLI
+	// Only the owner's own proof is passed on to where money is spent.
+	owner := authPolicy.signIn
+	var tasksHandler *handlers.TasksHandler
+	if routedDB != nil {
+		taskService := newTaskService(cfg, routedDB, capacityHandler, owner, resolveApp)
+		tasksCtx, stopTasks := context.WithCancel(context.Background())
+		defer stopTasks()
+		go taskService.Run(tasksCtx)
+		tasksHandler = handlers.NewTasksHandler(taskService)
+	}
+	router := buildRouter(cfg, healthHandler, metricsHandler, investigationHandler, reportHandler, settingsHandler, maintenanceHandler, capacityHandler, forensicsHandler, logsHandler, diskPressureHandler, deviceGraphHandler, alertsHandler, ownerAlertsHandler, tasksHandler, handlers.NewAppRelay(owner, resolveApp, seesAsThePersonHere))
 	rootMux := http.NewServeMux()
+	if outbox, ok := repo.(repository.AlertNotificationOutboxRepository); ok {
+		registerAlertNotificationOutboxRoute(rootMux, outbox)
+	} else {
+		rootMux.HandleFunc(alertNotificationOutboxPath, func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "notification outbox unavailable", http.StatusServiceUnavailable)
+		})
+	}
 	// This operator-invoked diagnostic runs a bounded historical replay without
 	// writing alert rows or invoking notification, escalation, or remediation.
 	rootMux.Handle("GET /api/v1/forensics/process-cpu-replay", handlers.NewProcessCPUReplayHandler(monitorSvc))
@@ -195,16 +217,11 @@ func Run(cfg *config.Config) error {
 	}
 	remoteRelay := handlers.NewRemoteConnectRelay(cfg, apiLog.With("handler", "remote-connect"))
 	rootMux.Handle("/", remoteRelay.Wrap(router))
-	authPolicy := newAPIAuthPolicy(cfg, apiLog.With("component", "auth"))
-	handler := apihttp.TestModeMiddleware(buildMiddleware(cfg, rootMux, apiLog, authPolicy))
+	// An agent is only an agent the policy can admit once its token is checked.
+	verified := provenance.Middleware(provenance.CLIUtilVerifier{})
+	handler := apihttp.TestModeMiddleware(verified(buildMiddleware(cfg, rootMux, apiLog, authPolicy)))
 
-	srv := &http.Server{
-		Addr:         ":" + cfg.Server.APIPort,
-		Handler:      handler,
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: serverWriteTimeout(cfg),
-		IdleTimeout:  60 * time.Second,
-	}
+	srv := newHTTPServer(cfg, handler, authPolicy.opensToHome())
 
 	go func() {
 		apiLog.Info("System Monitor API starting",
@@ -219,8 +236,25 @@ func Run(cfg *config.Config) error {
 		}
 	}()
 
-	waitForShutdown(monitorSvc, investigationSvc, retentionScheduler, thresholdScheduler, weeklyReportScheduler, alertEvaluator, srv, closer, apiLog)
+	waitForShutdown(monitorSvc, investigationSvc, retentionScheduler, thresholdScheduler, weeklyReportScheduler, alertEvaluator, alertSvc, srv, closer, apiLog)
 	return nil
+}
+
+// newHTTPServer listens on this computer. Pages, tunnel and Bridge's agent all
+// come from here. The network reaches it too only where a device at home may ask
+// without signing in; the policy then decides about every call.
+func newHTTPServer(cfg *config.Config, handler http.Handler, home bool) *http.Server {
+	address := "127.0.0.1"
+	if home {
+		address = "0.0.0.0"
+	}
+	return &http.Server{
+		Addr:         net.JoinHostPort(address, cfg.Server.APIPort),
+		Handler:      handler,
+		ReadTimeout:  15 * time.Second,
+		WriteTimeout: serverWriteTimeout(cfg),
+		IdleTimeout:  60 * time.Second,
+	}
 }
 
 func defaultWriterSampler(cfg *config.Config) *services.WriterSampler {

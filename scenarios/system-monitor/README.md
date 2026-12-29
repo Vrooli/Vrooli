@@ -14,10 +14,12 @@ local session. Multi-user and remote deployments configure the
 `scenario-authenticator` provider and require verified principals with
 `system-monitor:read`, `system-monitor:write` or
 `system-monitor:destructive` capability. `/health` and `/api/v1/health` stay
-public for supervisors. A production process with no authentication configured
-fails closed for protected routes. Metrics and investigation records use the
-scenario-owned SQLite store by default. In-memory storage is a development
-mode and is not accepted for production.
+public for supervisors. Looking and planning on your own computers work without signing in at this
+computer. A phone in the home network sees and changes everything else too, and signs in to plan. Renting needs [the owner's
+sign-in](../scenario-authenticator/docs/internal/SECURITY.md#the-installations-owner). A production
+process with no authentication configured fails closed for protected routes. Metrics and
+investigation records use the scenario-owned SQLite store by default. In-memory storage is a
+development mode and is not accepted for production.
 
 ## Open the app
 
@@ -32,8 +34,19 @@ system-monitor --help
 
 The lifecycle assigns the API and UI ports. The CLI is manifest-backed and
 offers `overview`, `metrics`, `investigations`, `reports`, `settings`,
-`maintenance` and `capacity` command groups. Use `system-monitor <group>
+`maintenance`, `capacity`, `tasks`, `logs` and `forensics` command groups. Use `system-monitor <group>
 --help` for the current command contract.
+
+## Use Vega from a local assistant
+
+From the repository root on Linux, run
+`make -C scenarios/system-monitor plugin-client`. Choose **Agent plugin**
+for System Monitor in [Deployment Manager](../deployment-manager/docs/guides/shops.md#ai-directories)
+to check and download a private archive. Follow the
+[installation guide](plugin/INSTALL.md) to connect your assistant to a
+personal local Vega API. The read-only tool returns aggregate utilization
+and observation times. It has no remote access, task control, logs or
+process details.
 
 ## Start with this machine
 
@@ -46,7 +59,7 @@ See [the first-run guide](docs/QUICKSTART.md) for setup and privacy details.
 | Question | Open |
 |---|---|
 | Where is the pressure? | **Overview** (`/`) shows CPU, memory and GPU readings over time. |
-| When can my jobs run? | **Plan** (`/plan`) builds a live schedule preview for one or more jobs, handles repeats, and copies a prompt that queues them with your agent. |
+| What runs where, and when? | **Plan** (`/plan`) shows every computer's tasks on one timeline. Plan, repeat or move a task, send its folder along, or rent a computer for it, with the price first. A running task whose computer stops answering can be moved by a person: it starts over, and the old run is ended when that computer answers. |
 | What is using resources now? | **Workloads** (`/workloads`) identifies current consumers. |
 | When was it busy? | **History** (`/history`) shows recorded usage and admission decisions. |
 | What triggered an alert? | **Incidents** (`/incidents`) shows alerts and their timeline. |
@@ -77,7 +90,9 @@ Alert delivery and channel routing belong to Notification Hub.
 - **Storage:** scenario-owned SQLite by default; development memory mode is
   non-durable.
 - **CLI:** Go, generated from `cli/manifest.json` and backed by Connect clients.
-- **Related scenario:** agent-manager for configured investigation work.
+- **Other scenarios:** agent-manager for configured investigations, Bridge to reach
+  other computers, and Compute Manager for the list of computers and renting. The
+  browser only calls this app, which [passes those calls on](docs/reference/api-endpoints.md#scenario-links-and-other-apps).
 
 The dashboard is undergoing an operator-directed first-principles redesign;
 visual target and preservation boundaries are recorded in

@@ -1,4 +1,5 @@
 import { Alert } from '@vrooli/react-component-library/Alert/1';
+import { writeClipboardText } from '@vrooli/react-component-library/CopyIconButton/1';
 import { PageHeader } from '@vrooli/react-component-library/PageHeader/2';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { fetchBoots, fetchUnits } from '../api';
@@ -12,7 +13,9 @@ import { initialState, type LogQueryState } from '../hooks/logQueryReducer';
 import { filtersFromLogUrl, logUrlWithFilters } from '../urlState';
 import { useLogStream } from '../hooks/useLogStream';
 import { emptyFilters, type BootRecord, type LogEntry } from '../types';
+import { CopyByHand } from '../../../shared/components/CopyByHand';
 import { SurfaceCard } from '../../../shared/components/SurfaceCard';
+import { useSignIn } from '../../../shared/signIn/useSignIn';
 import { useTimeRange } from '../../../shared/time/TimeRangeContext';
 import { appShellMain, appShellScrollTop, setAppShellScrollTop } from '../../../shared/dom/appShellScroll';
 import { useMediaQuery } from '@vrooli/react-component-library/useMediaQuery/1';
@@ -67,6 +70,7 @@ export const LogsPage = () => {
   const [rawOpen, setRawOpen] = useState(false);
   const [resuming, setResuming] = useState(false);
   const phone = useMediaQuery('(max-width: 48rem)');
+  const { waiting } = useSignIn();
   const { cancel, cancelBackground } = query;
   const wasGlobalPaused = useRef(globalPaused);
   const listScroll = useRef(restored?.readerListScroll ?? 0);
@@ -121,20 +125,18 @@ export const LogsPage = () => {
   };
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     void (async () => {
       try {
-        const [u, b] = await Promise.all([fetchUnits(), fetchBoots()]);
-        if (cancelled) return;
+        const [u, b] = await Promise.all([fetchUnits(controller.signal), fetchBoots(controller.signal)]);
+        if (controller.signal.aborted) return;
         if (u.available && u.units) setUnits(u.units.sort());
         if (b.available && b.boots) setBoots(b.boots);
       } catch {
         /* picker autocomplete is best-effort; logs page still works without it */
       }
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => { controller.abort(); };
   }, []);
 
   const stream = useLogStream({
@@ -211,7 +213,7 @@ export const LogsPage = () => {
             stream.setPaused(!stream.paused);
           }}
           onRefresh={() => void query.refresh()}
-          isLoading={query.isLoading}
+          isLoading={query.isLoading && !waiting}
           atTop={stream.atTop}
         />
       )} />
@@ -296,7 +298,8 @@ export const LogsPage = () => {
         {!phone && selected && <div>{selectedOffPage && <p className="text-xs text-muted">Selected entry is from a previously loaded page.</p>}<LogDetail entry={selected} onRaw={openRaw} /></div>}
       </div>
 
-      <div className="logs-pagination flex-row-center">
+      {/* How many there are isn't known before the sign-in. */}
+      {(!waiting || query.loadedPage) && <div className="logs-pagination flex-row-center">
         <ActionButton
           type="button"
           onClick={onPageBack}
@@ -316,7 +319,7 @@ export const LogsPage = () => {
         <span className="text-xs text-muted">
           {query.entries.length} entries · page {(query.loadedPage?.cursorStack.length ?? 0) + 1}
         </span>
-      </div>
+      </div>}
       </div>
       {phone && readerOpen && !rawOpen && selected && <LogDetail entry={selected} onBack={closeReader} onRaw={openRaw} />}
       {rawOpen && selected?.raw && <Suspense fallback={<p role="status">Loading JSON reader…</p>}>
@@ -330,19 +333,18 @@ function LogDetail({ entry, onBack, onRaw }: { entry: LogEntry; onBack?: () => v
   const heading = useRef<HTMLHeadingElement>(null);
   const copyRequest = useRef(0);
   const [copyStatus, setCopyStatus] = useState('');
+  const [byHand, setByHand] = useState(false);
   const validTime = !!entry.timestamp && Number.isFinite(new Date(entry.timestamp).getTime());
   useEffect(() => { if (onBack) heading.current?.focus(); }, [onBack]);
-  useEffect(() => { setCopyStatus(''); return () => { copyRequest.current += 1; }; }, [entry]);
+  useEffect(() => { setCopyStatus(''); setByHand(false); return () => { copyRequest.current += 1; }; }, [entry]);
   const copyMessage = async () => {
     if (!entry.message) return;
     const request = ++copyRequest.current;
     setCopyStatus('Copying message…');
-    try {
-      await navigator.clipboard.writeText(entry.message);
-      if (copyRequest.current === request) setCopyStatus('Message copied');
-    } catch {
-      if (copyRequest.current === request) setCopyStatus('Could not copy message');
-    }
+    const copied = await writeClipboardText(entry.message);
+    if (copyRequest.current !== request) return;
+    setCopyStatus(copied ? 'Message copied' : '');
+    setByHand(!copied);
   };
   const fields: Array<[string, string]> = [
     ['Machine', entry.hostname || 'Not reported'], ['Unit', entry.unit || entry.userUnit || entry.identifier || 'Not reported'],
@@ -363,6 +365,7 @@ function LogDetail({ entry, onBack, onRaw }: { entry: LogEntry; onBack?: () => v
       {entry.message && <ActionButton type="button" onClick={() => { void copyMessage(); }} variant="secondary">Copy message</ActionButton>}
       {entry.raw?.trimStart().startsWith('{') && <ActionButton type="button" className="log-detail__raw" onClick={onRaw} variant="secondary">Raw metadata</ActionButton>}
       <span role="status" className="text-xs text-muted">{copyStatus}</span>
+      {byHand && entry.message && <CopyByHand text={entry.message} label="Message to copy" />}
     </div>
     <h3>Entry details</h3>
     <dl>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>

@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -33,6 +34,7 @@ type failingListsRepo struct {
 type rankingTrackingRepository struct {
 	*memory.MemoryRepository
 	ranks []string
+	top   int
 }
 
 func (r *rankingTrackingRepository) QueryProcessTimeline(ctx context.Context, query repository.ProcessTimelineQuery) ([]repository.ProcessTimelineEntry, error) {
@@ -42,6 +44,7 @@ func (r *rankingTrackingRepository) QueryProcessTimeline(ctx context.Context, qu
 
 func (r *rankingTrackingRepository) QueryProcessTimelineRanks(ctx context.Context, query repository.ProcessTimelineQuery, ranks []string) (map[string][]repository.ProcessTimelineEntry, error) {
 	r.ranks = append(r.ranks, ranks...)
+	r.top = query.Top
 	return r.MemoryRepository.QueryProcessTimelineRanks(ctx, query, ranks)
 }
 
@@ -612,18 +615,18 @@ func TestOwnerResourceReportBuildsIndependentRankingsAndUnknownAges(t *testing.T
 	if got.UnknownOwnerBreakdown.RecentGroups != 1 || got.UnknownOwnerBreakdown.OlderGroups != 1 || got.UnknownOwnerBreakdown.RecentRSSGiB != 1 || got.UnknownOwnerBreakdown.OlderRSSGiB != 2 {
 		t.Fatalf("unknown age split: %+v", got.UnknownOwnerBreakdown)
 	}
-	if strings.Join(repo.ranks, ",") != "cpu_seconds,rss,swap" || got.Rankings.CoreHoursProcessGroups != 5 || got.Rankings.RSSProcessGroups != 5 || got.Rankings.SwapProcessGroups != 5 || got.Rankings.SelectedProcessGroups != 3 || got.Rankings.CoreHoursCapped || got.Rankings.RSSCapped || got.Rankings.SwapCapped || got.OwnerCount != 3 || got.OwnersTruncated {
+	if strings.Join(repo.ranks, ",") != "cpu_seconds,rss,swap" || repo.top != repository.AllProcessTimelineGroups || got.Rankings.CoreHoursProcessGroups != 5 || got.Rankings.RSSProcessGroups != 5 || got.Rankings.SwapProcessGroups != 5 || got.Rankings.SelectedProcessGroups != 5 || got.Rankings.CoreHoursCapped || got.Rankings.RSSCapped || got.Rankings.SwapCapped || got.OwnerCount != 3 || got.OwnersTruncated {
 		t.Fatalf("rank query coverage ranks=%v report=%+v", repo.ranks, got.Rankings)
 	}
 	if len(got.Owners) != 3 || got.Owners[0].Owner == "unknown" {
-		t.Fatalf("concise owner view must omit unknown inventory rows: %+v", got.Owners)
+		t.Fatalf("full owner inventory must omit the separate unknown bucket: %+v", got.Owners)
 	}
 	if strings.Contains(fmt.Sprint(got.Rankings), "unknown") {
 		t.Fatalf("unknown owner was ranked: %+v", got.Rankings)
 	}
 }
 
-func TestOwnerResourceReportKeepsOneUnionCohortAndCompactOwnerView(t *testing.T) {
+func TestOwnerResourceReportReturnsAllOwnersAndKeepsCompactRankings(t *testing.T) {
 	repo := memory.NewRepository()
 	end := time.Date(2026, 12, 4, 15, 0, 0, 0, time.UTC)
 	start := end.Add(-time.Hour)
@@ -639,7 +642,7 @@ func TestOwnerResourceReportKeepsOneUnionCohortAndCompactOwnerView(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.OwnerCount != 12 || !got.OwnersTruncated || len(got.Owners) != 10 || len(got.Rankings.CoreHours) != 10 || got.ReturnedProcessGroups != 13 {
+	if got.OwnerCount != 12 || got.OwnersTruncated || len(got.Owners) != 12 || len(got.Rankings.CoreHours) != 10 || got.ReturnedProcessGroups != 13 {
 		t.Fatalf("owner view/cohort: %+v", got)
 	}
 	if got.Rankings.CoreHours[0].Owner != "owner-00" {
@@ -651,6 +654,46 @@ func TestOwnerResourceReportKeepsOneUnionCohortAndCompactOwnerView(t *testing.T)
 				t.Fatalf("unknown owner leaked into concise ranking: %+v", owners)
 			}
 		}
+	}
+}
+
+func TestLM16OwnerResourceReportRetainsAllTimelineGroups(t *testing.T) {
+	repo := memory.NewRepository()
+	end := time.Date(2026, 12, 21, 14, 0, 0, 0, time.UTC)
+	start := end.Add(-7 * 24 * time.Hour)
+	rows := make([]repository.ProcessSample, 0, 6270)
+	for i := 0; i < 6270; i++ {
+		owner := fmt.Sprintf("owner-%04d", i%1721)
+		if i < 13 {
+			owner = "unknown"
+		}
+		rows = append(rows, repository.ProcessSample{
+			Timestamp: end.Add(-time.Minute), Owner: owner, Comm: fmt.Sprintf("worker-%04d", i), PID: 10000 + i,
+			CPUSeconds: float64(i + 1), RSSKB: int64((i + 1) * 1024), SwapKB: int64(i * 512), SwapStatus: "measured",
+		})
+	}
+	if err := repo.SaveProcessSamples(context.Background(), rows); err != nil {
+		t.Fatal(err)
+	}
+	got, err := NewReportService(&config.Config{}, repo).ownerResourceReport(context.Background(), repository.TimeRange{StartTime: start, EndTime: end})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ReturnedProcessGroups != 6270 || got.OwnerCount != 1721 || len(got.Owners) != 1721 || got.OwnersTruncated {
+		t.Fatalf("full retained inventory: groups=%d owner_count=%d returned_owners=%d truncated=%t", got.ReturnedProcessGroups, got.OwnerCount, len(got.Owners), got.OwnersTruncated)
+	}
+	if got.Rankings.CoreHoursProcessGroups != 6270 || got.Rankings.RSSProcessGroups != 6270 || got.Rankings.SwapProcessGroups != 6270 || got.Rankings.SelectedProcessGroups != 6270 || got.Rankings.CoreHoursCapped || got.Rankings.RSSCapped || got.Rankings.SwapCapped {
+		t.Fatalf("rankings do not describe the full retained cohort: %+v", got.Rankings)
+	}
+	if got.UnknownOwnerBreakdown.RecentGroups != 13 || got.AttributionComplete || got.Complete {
+		t.Fatalf("unknown attribution or edge gap was hidden: %+v", got)
+	}
+	encoded, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(encoded) > 1<<20 {
+		t.Fatalf("1,721-owner projection is too large: %d bytes", len(encoded))
 	}
 }
 

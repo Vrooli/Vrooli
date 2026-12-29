@@ -1,5 +1,3 @@
-import { cleanupState, linkedTerms, providerLabel, useRentalClock } from './rentalDeadlines';
-import { RentalSummary, RentalTerms } from './RentalTerms';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarClock, Monitor, RefreshCw, Server, ShieldCheck } from 'lucide-react';
@@ -17,7 +15,7 @@ import './FleetPage.css';
 
 interface Props {
   machines: Machine[];
-  discovery: 'loading' | 'ready' | 'error';
+  discovery: 'loading' | 'ready' | 'error' | 'signed-out';
   refresh: () => void;
   link?: () => void;
   pendingRequests?: number;
@@ -33,16 +31,7 @@ export default function FleetPage({ machines, discovery, refresh, link, pendingR
   const [actionError, setActionError] = useState<string | null>(null);
   const pages = Math.ceil(machines.length / pageSize);
   const page = Math.max(0, Math.min(index, pages - 1));
-  const now = useRentalClock(machines);
   const ordered = sortMachinesForPicker(machines);
-  const elsewhere = ordered.flatMap((machine, i) => {
-    const target = Math.floor(i / pageSize);
-    if (target === page) return [];
-    const due = linkedTerms(machine)?.cleanup_due_at;
-    const state = cleanupState(due, now);
-    return due && (state === 'soon' || state === 'overdue')
-      ? [{ name: machine.name, target, deadline: Date.parse(due), state }] : [];
-  }).sort((a, b) => a.deadline - b.deadline)[0];
   const visible = ordered.slice(page * pageSize, (page + 1) * pageSize);
   const localBridgeOffline = machines.some(machine => !machine.id && machine.bridge && !(machine.bridge.online && machine.bridge.heartbeat_fresh));
   const key = JSON.stringify(visible.map(m => [m.id, readingBinding(m)]));
@@ -63,7 +52,7 @@ export default function FleetPage({ machines, discovery, refresh, link, pendingR
     <div className="fleet-kicker">Vega / Machines</div>
     <div className="fleet-title">
       <h1>Your fleet</h1>
-      <ActionButton variant="secondary" type="button" onClick={refresh} disabled={discovery === 'loading'}><span className="fleet-label"><RefreshCw size={15} />Refresh</span></ActionButton>
+      <ActionButton variant="secondary" type="button" onClick={refresh} disabled={discovery === 'loading' || discovery === 'signed-out'}><span className="fleet-label"><RefreshCw size={15} />Refresh</span></ActionButton>
     </div>
     <p>10-minute RAM trends · Local time</p>
     <div className="fleet-actions fleet-tools">
@@ -80,15 +69,10 @@ export default function FleetPage({ machines, discovery, refresh, link, pendingR
     </div>
     {actionError && <p role="alert" className="fleet-error">{actionError}</p>}
     {localBridgeOffline && <p role="status" className="fleet-warning">Vrooli Bridge is offline. Linked machines and approvals return when it reconnects. Refresh to check again.</p>}
-    {discovery === 'ready' && <RentalSummary machines={machines} />}
-    {discovery === 'ready' && elsewhere && <div className="fleet-actions">
-      <span role="status">{elsewhere.state === 'overdue' ? 'Cleanup overdue' : 'Cleanup within 30 minutes'} · {elsewhere.name}</span>
-      <ActionButton type="button" onClick={() => { setIndex(elsewhere.target); }}>View rental</ActionButton>
-    </div>}
-    {discovery === 'error' && visible[0]?.remote_unavailable && <p role="status">Showing this machine only. Refresh to check linked machines and rentals.</p>}
+    {discovery === 'error' && visible[0]?.remote_unavailable && <p role="status">Showing this machine only. Refresh to check linked machines.</p>}
     {(discovery === 'ready' || (discovery === 'error' && visible[0]?.remote_unavailable)) && visible.length ? <FleetSnapshot
       key={key} machines={visible} refresh={refresh} grantingID={grantingID} onGrant={grant} /> :
-      <p role="status">{discovery === 'loading' ? 'Checking machines…' : 'Machine list unavailable. Refresh to try again.'}</p>}
+      discovery !== 'signed-out' && <p role="status">{discovery === 'loading' ? 'Checking machines…' : 'Machine list unavailable. Refresh to try again.'}</p>}
     {pages > 1 && <div className="fleet-actions">
       <ActionButton type="button" disabled={!page} onClick={() => { setIndex(page - 1); }}>Previous</ActionButton>
       <span>Page {page + 1} of {pages}</span>
@@ -140,7 +124,6 @@ function FleetCard({ machine, sample, failed, now, refresh, granting, onGrant }:
   const blocked = access.kind !== 'local' && access.kind !== 'ready';
   const needsAccess = access.kind === 'grant';
   const unreachable = access.kind === 'offline' || access.kind === 'revoked';
-  const rental = linkedTerms(machine);
   const ram = sample?.ram?.value;
   const cpu = sample?.cpu?.value;
   const oldest = Math.min(...(sample?.times ?? []));
@@ -172,7 +155,7 @@ function FleetCard({ machine, sample, failed, now, refresh, granting, onGrant }:
   const localBridge = !machine.id && machine.bridge
     ? (machine.bridge.online && machine.bridge.heartbeat_fresh ? ' · Bridge connected' : ' · Bridge offline')
     : '';
-  const subtitle = `${rental?.region || presence.platform} · ${rental ? providerLabel[rental.provider] : machine.id ? 'Linked' : 'Local'}${localBridge}`;
+  const subtitle = `${presence.platform} · ${machine.id ? 'Linked' : 'Local'}${localBridge}`;
   const statusTone = status === 'Memory high' || status === 'CPU high' || needsAccess || access.kind === 'unverified' ? 'warn' : status === 'Healthy' ? 'ok' : 'muted';
   return <article className="fleet-card" data-muted={stale || blocked || failed} data-health={statusTone}>
     <header><h2>{machine.name}</h2><span>{status}</span></header>
@@ -193,7 +176,6 @@ function FleetCard({ machine, sample, failed, now, refresh, granting, onGrant }:
         {segments?.length ? <TrendLine segments={segments} summary={machine.name + ' RAM usage over 10 minutes'} /> : <div className="fleet-empty" />}
       </div>
     </div>
-    {rental && <RentalTerms rental={rental} now={Date.now()} />}
     <footer>
       <small title={observationTimes || unreachableText || undefined}>{readable ? (trend ?? observationTimes) :
         unreachable ? unreachableText :

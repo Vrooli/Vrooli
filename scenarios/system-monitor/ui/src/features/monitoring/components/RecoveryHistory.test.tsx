@@ -49,7 +49,7 @@ describe('Recovery history', () => {
     render(<RecoveryHistory />);
     const refresh = screen.getByRole('button', {name: 'Refresh history'});
     fireEvent.click(refresh);
-    expect(vi.mocked(fetchResolvedAlerts).mock.calls[0]![0].aborted).toBe(true);
+    expect(vi.mocked(fetchResolvedAlerts).mock.calls[0]?.[0].aborted).toBe(true);
     expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load');
     fireEvent.click(refresh);
     expect(await screen.findByText(/No resolved alerts/)).toBeVisible();

@@ -1,7 +1,7 @@
 {
   "$schema": "../../../../.vrooli/schemas/cli-manifest.schema.json",
   "name": "system-monitor",
-  "description": "System Monitor CLI surface. Single source of truth for the proto-backed CLI verbs across the metrics, investigations, reports, settings, maintenance and capacity domains. Schema-validated against cli-manifest/v1 and cross-validated against the system-monitor v1 proto descriptors at test time. The CLI calls generated Connect clients for the bound service methods.",
+  "description": "System Monitor CLI surface. Single source of truth for the proto-backed CLI verbs across the metrics, investigations, reports, settings, maintenance, capacity and tasks domains. Schema-validated against cli-manifest/v1 and cross-validated against the system-monitor v1 proto descriptors at test time. The CLI calls generated Connect clients for the bound service methods.",
   "groups": [
     {
       "name": "space",
@@ -1049,6 +1049,54 @@
           }
         },
         {
+          "name": "queue-kind",
+          "description": "Queue a ready-made kind of work on this computer; it makes the command itself",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CapacityService",
+            "method": "QueueKindJob"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "queue-control",
+          "description": "Cancel, move, start now or extend one queued job",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CapacityService",
+            "method": "ControlJob"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "queue-command",
+          "description": "Queue a typed command on this computer. It can do anything its user can, so it needs full control",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "CapacityService",
+            "method": "QueueJob"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
           "name": "footprints",
           "description": "Show measured workload footprints behind capacity sizing",
           "flags": [
@@ -1132,6 +1180,172 @@
           },
           "governance": {
             "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "tasks",
+      "description": "Plan and follow tasks on any of the person's computers",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List tasks on every computer, and name what could not be read",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "TaskService",
+            "method": "ListTasks"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "get",
+          "description": "Show one task",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "TaskService",
+            "method": "GetTask"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "kinds",
+          "description": "List what can be run, and what each needs",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "TaskService",
+            "method": "ListKinds"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "estimate",
+          "description": "Say what a task would need, and how that is known",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "TaskService",
+            "method": "Estimate"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "places",
+          "description": "Find where a task would fit, or exactly what is short",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "TaskService",
+            "method": "FindPlaces"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "rental-change",
+          "description": "Show the rental change that a wish would need",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "TaskService",
+            "method": "FindRentalChange"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "trial-result",
+          "description": "Show what a trial measured",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "TaskService",
+            "method": "GetTrial"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "plan",
+          "description": "Plan a task. It can run a typed command on any of the person's computers, so it needs full control",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "TaskService",
+            "method": "PlanTask"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "update",
+          "description": "Move, reschedule, start now, stop, cancel, skip, restore, stop repeating, keep going or retry one task",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "TaskService",
+            "method": "UpdateTask"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "trial",
+          "description": "Run a task for up to five minutes to measure what it uses",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "TaskService",
+            "method": "StartTrial"
+          },
+          "governance": {
+            "effect": "destructive",
             "run_eligible": false,
             "permissions": [
               "network:internal"
@@ -1266,6 +1480,11 @@
     }
   ],
   "omitted": [
+    {
+      "service": "TaskService",
+      "method": "RestTasks",
+      "reason": "Only Compute Manager, before it parks a rented computer. A person parks the computer there."
+    },
     {
       "service": "CapacityService",
       "method": "CheckRemoteJobFit",

@@ -37,6 +37,12 @@ func TestRemoteFailurePreservesPlatformAndContractDistinctions(t *testing.T) {
 	if got := remoteFailure(errors.New("connection refused")); got.Category != apierrors.CategoryUnavailable || got.Recovery != apierrors.RecoveryWait {
 		t.Fatalf("transport = %+v", got)
 	}
+	// Signing in here does not help Bridge, so neither may ask for it.
+	for _, unproven := range []error{connect.NewError(connect.CodeUnauthenticated, errors.New("who")), &nodereach.Error{Kind: nodereach.ErrUnauthenticated}} {
+		if got := remoteFailure(unproven); got.Category != apierrors.CategoryUnavailable || !strings.Contains(got.UserMessage, "could not authenticate") {
+			t.Fatalf("Bridge does not know this app = %+v", got)
+		}
+	}
 	if got := remoteFailure(nil); got.Category != apierrors.CategoryUnavailable {
 		t.Fatalf("nil = %+v", got)
 	}

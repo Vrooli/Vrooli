@@ -85,3 +85,8 @@ lint-ui: ## Lint UI code (eslint + tsc type-check)
 quality: check-format-go lint ## Run formatting, lint, and type-check gates
 
 check: quality test ## Run full quality gates
+
+.PHONY: plugin-client
+plugin-client: ## Build Vega’s local, read-only MCP tool for Scenario to Plugin
+	@mkdir -p plugin/bin
+	cd cli && CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags="-s -w" -o ../plugin/bin/vega-snapshot ./cmd/vega-snapshot

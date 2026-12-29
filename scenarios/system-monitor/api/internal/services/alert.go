@@ -31,6 +31,9 @@ type AlertService struct {
 	mu             sync.RWMutex
 	cooldowns      map[string]time.Time
 	notificationWG sync.WaitGroup
+	outboxMu       sync.Mutex
+	outboxCancel   context.CancelFunc
+	outboxWG       sync.WaitGroup
 }
 
 // AlertOption configures an AlertService.
@@ -121,16 +124,13 @@ func (s *AlertService) CreateAlert(ctx context.Context, alert *models.Alert) err
 		return nil
 	}
 
-	// Save to repository
-	if err := s.repo.CreateAlert(ctx, alert); err != nil {
-		return fmt.Errorf("failed to create alert: %w", err)
-	}
-
 	transition := AlertTransitionOpened
 	if alert.ResolvedAt != nil {
 		transition = AlertTransitionOccurred
 	}
-	s.NotifyTransition(ctx, alert, transition)
+	if err := s.persistTransition(ctx, alert, transition, true); err != nil {
+		return fmt.Errorf("failed to create alert: %w", err)
+	}
 	// Update cooldown
 	s.updateCooldown(alert.MetricName)
 
@@ -142,42 +142,60 @@ func (s *AlertService) CreateAlert(ctx context.Context, alert *models.Alert) err
 // evaluator already guarantees one open alert per rule/key, and a cooldown
 // here would silently drop the record the evaluator then believes is open.
 func (s *AlertService) OpenConditionAlert(ctx context.Context, alert *models.Alert) error {
-	if err := s.repo.CreateAlert(ctx, alert); err != nil {
-		return fmt.Errorf("failed to create alert: %w", err)
+	return s.persistTransition(ctx, alert, AlertTransitionOpened, true)
+}
+
+// UpdateAlertTransition commits a condition alert update and its notification
+// intent in the same repository transaction when the repository supports the
+// durable outbox.
+func (s *AlertService) UpdateAlertTransition(ctx context.Context, alert *models.Alert, transition AlertTransition) error {
+	return s.persistTransition(ctx, alert, transition, false)
+}
+
+func (s *AlertService) persistTransition(ctx context.Context, alert *models.Alert, transition AlertTransition, create bool) error {
+	var intent *repository.AlertNotificationIntent
+	if s.events != nil {
+		intent = s.notificationIntent(alert, transition)
 	}
-	s.NotifyTransition(ctx, alert, AlertTransitionOpened)
+	if outbox, ok := s.repo.(repository.AlertNotificationOutboxRepository); ok && intent != nil {
+		var err error
+		if create {
+			err = outbox.CreateAlertWithNotification(ctx, alert, *intent)
+		} else {
+			err = outbox.UpdateAlertWithNotification(ctx, alert, *intent)
+		}
+		if err != nil {
+			return err
+		}
+		// This first attempt preserves current latency. The durable worker below
+		// handles failures and process restarts without changing event semantics.
+		s.sendLegacyNotifications(alert, transition)
+		s.DispatchNotificationOutbox(ctx, 50)
+		return nil
+	}
+	var err error
+	if create {
+		err = s.repo.CreateAlert(ctx, alert)
+	} else {
+		err = s.repo.UpdateAlert(ctx, alert)
+	}
+	if err != nil {
+		return err
+	}
+	s.NotifyTransition(ctx, alert, transition)
 	return nil
 }
 
-// NotifyTransition publishes a persisted alert lifecycle transition to
-// Notification Hub. Alert state remains authoritative here; delivery
-// preferences and channels belong to Notification Hub.
-func (s *AlertService) NotifyTransition(ctx context.Context, alert *models.Alert, transition AlertTransition) {
+func (s *AlertService) notificationIntent(alert *models.Alert, transition AlertTransition) *repository.AlertNotificationIntent {
 	if alert == nil {
-		return
+		return nil
 	}
 	category := alertNotificationCategory(alert)
 	if transition == AlertTransitionEscalated {
 		category = "alert.investigation"
 	}
-	if (transition == AlertTransitionOpened || transition == AlertTransitionOccurred) && s.shouldNotify(alert) {
-		// Snapshot only the external contract before the evaluator resumes.
-		// Never share mutable evidence or send operator notes and command lines.
-		snapshot := models.Alert{ID: alert.ID, Type: alert.Type, Severity: alert.Severity,
-			MetricName: alert.MetricName, MetricValue: alert.MetricValue, Timestamp: alert.Timestamp,
-			Message: alert.MetricName + " alert " + string(transition)}
-		if alert.ResolvedAt != nil {
-			resolved := *alert.ResolvedAt
-			snapshot.ResolvedAt = &resolved
-		}
-		s.notificationWG.Add(1)
-		go func() {
-			defer s.notificationWG.Done()
-			s.sendNotifications(&snapshot)
-		}()
-	}
 	if category == "" {
-		return
+		return nil
 	}
 	urgency := "normal"
 	if alert.Severity == SeverityCritical || alert.Severity == "high" {
@@ -200,8 +218,6 @@ func (s *AlertService) NotifyTransition(ctx context.Context, alert *models.Alert
 	if ruleID, ok := alert.Details["rule_id"].(string); ok && ruleID != "" {
 		correlation["rule_id"] = ruleID
 	}
-	// Preserve the attributed workload identity in Notification Hub so the
-	// operator can route a finding to its owner without reverse-parsing prose.
 	if owner := alert.OwnerID(); owner != "" {
 		correlation["owner_id"] = owner
 	}
@@ -210,7 +226,150 @@ func (s *AlertService) NotifyTransition(ctx context.Context, alert *models.Alert
 			correlation[field] = value
 		}
 	}
-	s.publishNotification(ctx, title, body, category, urgency, alert.ID+":"+string(transition), correlation)
+	dedupeKey := alert.ID + ":" + string(transition)
+	payload := map[string]any{"title": title, "body": body, "category": category, "urgency": urgency, "sensitivity": "private", "dedupe_key": dedupeKey, "correlation": correlation}
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		return nil
+	}
+	return &repository.AlertNotificationIntent{ID: dedupeKey, EventType: "system_monitor.alert.notification.v1", OccurredAt: s.clock.Now().UTC(), PayloadJSON: string(encoded)}
+}
+
+// DispatchNotificationOutbox attempts due events in order. Retries replay the
+// exact persisted domain event, whose Vrooli Events ID is deterministic.
+func (s *AlertService) DispatchNotificationOutbox(ctx context.Context, limit int) {
+	outbox, ok := s.repo.(repository.AlertNotificationOutboxRepository)
+	if !ok || s.events == nil {
+		return
+	}
+	s.outboxMu.Lock()
+	defer s.outboxMu.Unlock()
+	items, err := outbox.PendingAlertNotifications(ctx, s.clock.Now().UTC(), limit)
+	if err != nil {
+		s.logger.Warn("load alert notification outbox failed", "error", err)
+		return
+	}
+	for _, item := range items {
+		var payload map[string]any
+		if err := json.Unmarshal([]byte(item.PayloadJSON), &payload); err != nil {
+			_ = outbox.RecordAlertNotificationAttempt(ctx, item.ID, s.clock.Now(), false, true, err.Error(), nil)
+			continue
+		}
+		err := s.events.PublishDomainEvent(ctx, eventbus.DomainEvent{Source: "system-monitor", EventType: item.EventType, Occurred: item.OccurredAt, Payload: payload})
+		now := s.clock.Now().UTC()
+		if err == nil {
+			_ = outbox.RecordAlertNotificationAttempt(ctx, item.ID, now, true, false, "", nil)
+			continue
+		}
+		terminal := item.Attempts+1 >= 10
+		next := now.Add(outboxRetryDelay(item.Attempts + 1))
+		var nextPtr *time.Time
+		if !terminal {
+			nextPtr = &next
+		}
+		_ = outbox.RecordAlertNotificationAttempt(ctx, item.ID, now, false, terminal, err.Error(), nextPtr)
+		s.logger.Warn("alert notification outbox publish failed", "dedupe_key", item.ID, "terminal", terminal, "error", err)
+	}
+}
+
+func outboxRetryDelay(attempt int) time.Duration {
+	if attempt < 1 {
+		attempt = 1
+	}
+	if attempt > 9 {
+		attempt = 9
+	}
+	d := time.Second * time.Duration(1<<(attempt-1))
+	if d > 5*time.Minute {
+		return 5 * time.Minute
+	}
+	return d
+}
+
+func (s *AlertService) StartNotificationOutbox(parent context.Context) {
+	if _, ok := s.repo.(repository.AlertNotificationOutboxRepository); !ok || s.events == nil {
+		return
+	}
+	s.outboxMu.Lock()
+	defer s.outboxMu.Unlock()
+	if s.outboxCancel != nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(parent)
+	s.outboxCancel = cancel
+	s.outboxWG.Add(1)
+	go func() {
+		defer s.outboxWG.Done()
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+		s.DispatchNotificationOutbox(ctx, 50)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				s.DispatchNotificationOutbox(ctx, 50)
+			}
+		}
+	}()
+}
+
+func (s *AlertService) StopNotificationOutbox() {
+	s.outboxMu.Lock()
+	cancel := s.outboxCancel
+	s.outboxCancel = nil
+	s.outboxMu.Unlock()
+	if cancel != nil {
+		cancel()
+		s.outboxWG.Wait()
+	}
+}
+
+// NotifyTransition publishes a persisted alert lifecycle transition to
+// Notification Hub. Alert state remains authoritative here; delivery
+// preferences and channels belong to Notification Hub.
+func (s *AlertService) NotifyTransition(ctx context.Context, alert *models.Alert, transition AlertTransition) {
+	if alert == nil {
+		return
+	}
+	s.sendLegacyNotifications(alert, transition)
+	intent := s.notificationIntent(alert, transition)
+	if intent == nil || s.events == nil {
+		return
+	}
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(intent.PayloadJSON), &payload); err != nil {
+		return
+	}
+	if raw, ok := payload["correlation"].(map[string]any); ok {
+		correlation := make(map[string]string, len(raw))
+		for key, value := range raw {
+			if text, ok := value.(string); ok {
+				correlation[key] = text
+			}
+		}
+		payload["correlation"] = correlation
+	}
+	if err := s.events.PublishDomainEvent(ctx, eventbus.DomainEvent{Source: "system-monitor", EventType: intent.EventType, Occurred: intent.OccurredAt, Payload: payload}); err != nil {
+		s.logger.Warn("failed to publish notification event", "dedupe_key", intent.ID, "error", err)
+	}
+}
+
+func (s *AlertService) sendLegacyNotifications(alert *models.Alert, transition AlertTransition) {
+	if alert == nil || (transition != AlertTransitionOpened && transition != AlertTransitionOccurred) || !s.shouldNotify(alert) {
+		return
+	}
+	// Snapshot only the external contract before the evaluator resumes.
+	// Never share mutable evidence or send operator notes and command lines.
+	snapshot := models.Alert{ID: alert.ID, Type: alert.Type, Severity: alert.Severity,
+		MetricName: alert.MetricName, MetricValue: alert.MetricValue, Timestamp: alert.Timestamp,
+		Message: alert.MetricName + " alert " + string(transition)}
+	if alert.ResolvedAt != nil {
+		resolved := *alert.ResolvedAt
+		snapshot.ResolvedAt = &resolved
+	}
+	s.notificationWG.Add(1)
+	go func() { defer s.notificationWG.Done(); s.sendNotifications(&snapshot) }()
 }
 
 // WaitNotifications joins webhook delivery workers that were admitted before

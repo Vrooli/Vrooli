@@ -15,7 +15,7 @@
   },
   "priorities": [
     {
-      "statement": "Unavailable machines retain their identity. Unknown usage and prices stay unknown."
+      "statement": "Unavailable machines retain their identity. Unknown usage stays unknown."
     }
   ],
   "states": [

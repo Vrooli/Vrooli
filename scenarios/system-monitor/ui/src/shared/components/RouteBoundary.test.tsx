@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { lazy, type ReactElement } from 'react';
 import { act, screen } from '@testing-library/react';
 import { renderWithProviders as render } from '../../test-utils/renderWithProviders';
 import { describe, expect, it, vi } from 'vitest';
@@ -6,14 +6,14 @@ import { RouteContentBoundary } from './RouteBoundary';
 
 describe('RouteContentBoundary', () => {
   it('keeps a stable route slot while a cold route chunk is pending', async () => {
-    let resolveChunk: ((module: { default: () => JSX.Element }) => void) | undefined;
-    const PendingPage = lazy(() => new Promise<{ default: () => JSX.Element }>(resolve => { resolveChunk = resolve; }));
+    let resolveChunk: ((module: { default: () => ReactElement }) => void) | undefined;
+    const PendingPage = lazy(() => new Promise<{ default: () => ReactElement }>(resolve => { resolveChunk = resolve; }));
     const { container } = render(<RouteContentBoundary routeKey="/pending"><PendingPage /></RouteContentBoundary>);
     const slot = container.querySelector('.async-content-region');
 
     expect(slot).not.toBeNull();
     expect(slot).toContainElement(container.querySelector('.async-progress'));
-    await act(async () => { resolveChunk?.({ default: () => <h1>Loaded view</h1> }); });
+    await act(async () => { resolveChunk?.({ default: () => <h1>Loaded view</h1> }); await Promise.resolve(); });
 
     expect(await screen.findByRole('heading', { name: 'Loaded view' })).toBeInTheDocument();
     expect(container.querySelector('.async-content-region')).toBe(slot);

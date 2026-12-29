@@ -1,7 +1,7 @@
 import { create, type JsonObject } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { describe, expect, it } from 'vitest';
-import { AlertSchema, ListAlertsResponseSchema, RuleStateSchema } from '@vrooli/proto-types/system-monitor/v1/alerts/alerts_pb';
+import { AlertSchema, ListAlertsResponseSchema, RuleStateSchema, type Alert } from '@vrooli/proto-types/system-monitor/v1/alerts/alerts_pb';
 import { toAlertFeed, warningBoundary } from './serverAlerts';
 
 const evaluatedAt = timestampFromDate(new Date('2026-10-07T12:00:00Z'));
@@ -48,7 +48,7 @@ describe('toAlertFeed', () => {
 
   it('limits operator acknowledgments to open, unacknowledged conditions outside agent scopes', () => {
     const base = { type: 'condition', ruleId: 'cpu_usage', openedAt: evaluatedAt };
-    const rows = [
+    const rows: Pick<Partial<Alert>, 'details' | 'ruleId' | 'ackedAt' | 'resolvedAt' | 'type'>[] = [
       { details: { owner_id: 'agent-scope:private' } },
       { details: { owner: 'agent-scope:private' } },
       { ruleId: 'owner_action_age' }, { ackedAt: evaluatedAt }, { resolvedAt: evaluatedAt }, { type: 'event' },
@@ -124,19 +124,19 @@ it('keeps sampled group evidence distinct from live host CPU and omits raw comma
     details: {owner: 'image-tools', command: 'sd-cli', first_seen: '2026-10-07T11:46:00Z', last_seen: '2026-10-07T11:59:50Z',
       cpu_percent: 509, sample_count: 161, possibly_truncated: true, cmdline: 'private arguments'},
   });
-  const project = () => toAlertFeed(create(ListAlertsResponseSchema, {alerts:[alert]})).alerts[0]!;
-  expect(project().message).toContain('image-tools · sd-cli · 509.0%');
-  expect(project().details).toContain('161 samples');
-  expect(project().details).toContain('Other groups may be missing');
+  const project = () => toAlertFeed(create(ListAlertsResponseSchema, {alerts:[alert]})).alerts[0];
+  expect(project()?.message).toContain('image-tools · sd-cli · 509.0%');
+  expect(project()?.details).toContain('161 samples');
+  expect(project()?.details).toContain('Other groups may be missing');
   expect(JSON.stringify(project())).not.toContain('private');
   alert.details = {...alert.details, owner: 'desktop-app:chrome'};
-  expect(project().message).toContain('chrome · sd-cli');
+  expect(project()?.message).toContain('chrome · sd-cli');
   alert.details = {...alert.details, owner: 'agent-scope:private-session'};
-  expect(project().message).toContain('Coding agent');
+  expect(project()?.message).toContain('Coding agent');
   expect(JSON.stringify(project())).not.toContain('private');
   alert.details = {...alert.details, owner: 'unknown', command: 'private --password', last_seen: '2026-10-07T12:01:00Z'};
-  expect(project().message).toContain('Unattributed');
-  expect(project().details).toContain('unavailable');
+  expect(project()?.message).toContain('Unattributed');
+  expect(project()?.details).toContain('unavailable');
   expect(JSON.stringify(project())).not.toContain('private');
 });
 

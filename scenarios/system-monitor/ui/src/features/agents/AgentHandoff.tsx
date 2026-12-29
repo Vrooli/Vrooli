@@ -1,10 +1,12 @@
 import type { MetricsResponse } from '../../types';
 import { snapshotPrompt } from './snapshotPrompt';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Copy, MessageSquareCode } from 'lucide-react';
+import { writeClipboardText } from '@vrooli/react-component-library/CopyIconButton/1';
 import { DialogBody, DialogContent, DialogFooter, DialogHeader, DialogRoot, DialogTitle } from '@vrooli/react-component-library/Dialog/1';
 import { ActionButton } from '../../shared/components/ActionButton';
+import { COPY_BY_HAND } from '../../shared/components/CopyByHand';
 import './AgentHandoff.css';
 
 const scope = `Use read-only commands. First verify that system-monitor and vrooli target this local machine. Stop if a CLI is missing or the target is uncertain.`;
@@ -48,15 +50,13 @@ function HandoffText({ text: original, task, contextual, readings }: {
   const text = snapshot ?? original;
   const skill = task === 'skill';
   const [status, setStatus] = useState<'idle' | 'pending' | 'copied' | 'manual'>('idle');
+  const area = useRef<HTMLTextAreaElement>(null);
   async function copy() {
     setStatus('pending');
-    try {
-      await navigator.clipboard.writeText(text);
-      setStatus('copied');
-    } catch {
-      setStatus('manual');
-    }
+    setStatus(await writeClipboardText(text) ? 'copied' : 'manual');
   }
+  // Focus selects the text, ready to be copied by hand.
+  useLayoutEffect(() => { if (status === 'manual') area.current?.focus(); }, [status]);
   return <>
     <DialogBody className="handoff-body">
       {task === 'diagnosis' && (snapshot || readings) && <label className="handoff-snapshot">
@@ -75,10 +75,10 @@ function HandoffText({ text: original, task, contextual, readings }: {
           ? 'Paste this into your coding agent on this machine to recheck the same job. No machine names or logs are included.'
           : 'Paste into a local coding agent with the Vrooli and system-monitor CLIs installed.'}</p>
       {skill && <a className="handoff-download" download="SKILL.md" href={'data:text/markdown;charset=utf-8,' + encodeURIComponent(text)}>Download SKILL.md</a>}
-      <textarea className="handoff-text" aria-label={skill ? 'Skill text' : 'Prompt text'} readOnly value={text} onFocus={event => { event.currentTarget.select(); }} />
+      <textarea ref={area} className="handoff-text" aria-label={skill ? 'Skill text' : 'Prompt text'} readOnly value={text} onFocus={event => { event.currentTarget.select(); }} />
     </DialogBody>
     <DialogFooter className="handoff-footer">
-      <span role="status" className="handoff-status">{status === 'manual' ? 'Select the text above and copy it manually.' : status === 'copied' ? 'Copied' : ''}</span>
+      <span role="status" className="handoff-status">{status === 'manual' ? COPY_BY_HAND : status === 'copied' ? 'Copied' : ''}</span>
       <ActionButton variant="primary" icon={<Copy size={16} />} disabled={status === 'pending'} onClick={() => { void copy(); }}>
         {skill ? 'Copy skill' : 'Copy prompt'}
       </ActionButton>

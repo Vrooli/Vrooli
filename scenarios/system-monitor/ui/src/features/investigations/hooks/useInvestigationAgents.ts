@@ -1,6 +1,8 @@
 // DOC: docs/internal/SEAMS.md#ui-lifecycle-and-shared-utility-seams
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { newKey } from '@vrooli/compute-ui/press';
 import { extractErrorMessage, isApiError, protoFetch } from '../../../shared/api/apiFetch';
+import { SignInFirst } from '../../../shared/signIn/SignInFirst';
 import { protoToAgentState } from '../../../shared/api/proto-converters';
 import { usePolling } from '../../../shared/hooks/usePolling';
 import type { InvestigationAgentState } from '../../../types';
@@ -157,7 +159,7 @@ export const useInvestigationAgents = (options?: { enabled?: boolean; onReceipt?
     } catch (spawnError) {
       const message = extractErrorMessage(spawnError, 'Unknown error spawning investigation agent');
       setSpawnAgentError(message);
-      const knownRejection = isApiError(spawnError) && spawnError.detail?.code === 'validation';
+      const knownRejection = spawnError instanceof SignInFirst || (isApiError(spawnError) && spawnError.detail?.code === 'validation');
       if (knownRejection) {
         pendingRequestRef.current = null;
         persistPendingInvestigationRequest(null);
@@ -197,7 +199,7 @@ export const useInvestigationAgents = (options?: { enabled?: boolean; onReceipt?
   const spawnInvestigationAgent = useCallback(async ({ autoFix, note }: { autoFix: boolean; note?: string }) => {
     if (isSpawningRef.current || unknownSpawnRef.current) return undefined;
     const pending = {
-      requestKey: crypto.randomUUID(),
+      requestKey: newKey(),
       autoFix,
       note: note ?? '',
     };

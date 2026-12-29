@@ -30,6 +30,8 @@ Requirements are linked to PRD operational targets using the `prd_ref` field.
 | P0 | system-monitor-must-have-investigation-script-execution-30-scripts-in-investigationsactive-api-script-endpoints-are-placeholders | Typed investigation script execution | 1 |
 | P0 | system-monitor-must-have-process-monitoring-and-management-zombie-detection-process-kill | Process monitoring and management (zo... | 1 |
 | P0 | system-monitor-must-have-infrastructure-monitoring-database-pools-http-pools-message-queues-storage-io | Infrastructure monitoring (database p... | 1 |
+| P0 | one-list-of-tasks | One list of tasks | 7 |
+| P0 | will-it-fit | Will it fit? | 2 |
 | P1 | system-monitor-should-have-historical-trend-analysis-no-timeline-endpoint-exists-trend-analysis-implemented-only-within-report-generation | Historical trend analysis (no timelin... | 1 |
 | P1 | system-monitor-should-have-alert-webhook-support-configured-cooldown-based | Alert webhook support (configured, co... | 1 |
 | P1 | system-monitor-should-have-investigation-cooldown-management-configurable-period-reset-capability | Investigation cooldown management (co... | 1 |

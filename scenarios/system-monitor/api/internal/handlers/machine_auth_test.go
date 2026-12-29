@@ -1,13 +1,21 @@
 package handlers
 
 import (
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
 	"log/slog"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/config"
 )
@@ -38,6 +46,40 @@ func TestMachineMutationOperatorGuard(t *testing.T) {
 	rec = httptest.NewRecorder()
 	if !h.requireMachineMutationOperator(rec, authenticated) {
 		t.Fatalf("valid local session was refused: status=%d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+// Where a sign-in is demanded, the owner's is one, and somebody else's is not.
+func TestMachinesObeyTheSignedInOwner(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encode := base64.RawURLEncoding.EncodeToString
+	keys := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []map[string]string{{"kty": "RSA", "use": "sig", "alg": "RS256", "kid": "test", "n": encode(key.N.Bytes()), "e": encode(big.NewInt(int64(key.E)).Bytes())}}})
+	}))
+	t.Cleanup(keys.Close)
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("VROOLI_AUTH_PROVIDERS", "scenario_authenticator")
+	t.Setenv("VROOLI_AUTH_SCENARIO_AUDIENCE", "scenario-authenticator:system-monitor")
+	t.Setenv("VROOLI_AUTH_SCENARIO_JWKS_URL", keys.URL)
+	for role, want := range map[string]bool{"owner": true, "user": false} {
+		claims, _ := json.Marshal(map[string]any{"sub": "o", "iss": "scenario-authenticator", "aud": "scenario-authenticator:default", "exp": time.Now().Add(time.Hour).Unix(), "roles": []string{role}, "amr": []string{"pwd"}})
+		signed := encode([]byte(`{"alg":"RS256","typ":"JWT","kid":"test"}`)) + "." + encode(claims)
+		sum := sha256.Sum256([]byte(signed))
+		signature, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, sum[:])
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/machines/m1/rename", nil)
+		req.AddCookie(&http.Cookie{Name: "vrooli_access_token", Value: signed + "." + encode(signature)})
+		rec := httptest.NewRecorder()
+		if got := (&MetricsHandler{log: slog.Default()}).requireMachineMutationOperator(rec, req); got != want {
+			t.Errorf("signed in as %s: %t, %d %s", role, got, rec.Code, rec.Body)
+		} else if !got && rec.Code != http.StatusForbidden {
+			t.Errorf("signed in as %s: %d, want 403", role, rec.Code)
+		}
 	}
 }
 

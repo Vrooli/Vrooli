@@ -574,6 +574,140 @@ func (r *Repository) UpdateAlert(ctx context.Context, alert *models.Alert) error
 	return err
 }
 
+func (r *Repository) CreateAlertWithNotification(ctx context.Context, alert *models.Alert, notification repository.AlertNotificationIntent) error {
+	threshold, _ := json.Marshal(alert.Threshold)
+	details, _ := json.Marshal(alert.Details)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	_, err = tx.ExecContext(ctx,
+		`INSERT INTO alerts (id, type, severity, message, metric_name, metric_value, threshold, details, timestamp, acked_at, resolved_at, acked_by)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		alert.ID, alert.Type, alert.Severity, alert.Message, alert.MetricName, alert.MetricValue,
+		string(threshold), string(details), alert.Timestamp.UTC(), nullTime(alert.AckedAt), nullTime(alert.ResolvedAt), alert.AckedBy)
+	if err != nil {
+		return err
+	}
+	if err := insertAlertNotificationIntent(ctx, tx, notification); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (r *Repository) UpdateAlertWithNotification(ctx context.Context, alert *models.Alert, notification repository.AlertNotificationIntent) error {
+	threshold, _ := json.Marshal(alert.Threshold)
+	details, _ := json.Marshal(alert.Details)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	result, err := tx.ExecContext(ctx,
+		`UPDATE alerts SET type=?, severity=?, message=?, metric_name=?, metric_value=?, threshold=?, details=?, timestamp=?, acked_at=COALESCE(acked_at,?), resolved_at=?, acked_by=CASE WHEN acked_at IS NULL THEN ? ELSE acked_by END WHERE id=?`,
+		alert.Type, alert.Severity, alert.Message, alert.MetricName, alert.MetricValue,
+		string(threshold), string(details), alert.Timestamp.UTC(), nullTime(alert.AckedAt), nullTime(alert.ResolvedAt), alert.AckedBy, alert.ID)
+	if err != nil {
+		return err
+	}
+	if n, err := result.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return repository.ErrNotFound
+	}
+	if err := insertAlertNotificationIntent(ctx, tx, notification); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func insertAlertNotificationIntent(ctx context.Context, tx *sql.Tx, intent repository.AlertNotificationIntent) error {
+	if intent.ID == "" || intent.EventType == "" || intent.PayloadJSON == "" || intent.OccurredAt.IsZero() {
+		return fmt.Errorf("alert notification intent is incomplete")
+	}
+	now := intent.OccurredAt.UTC()
+	_, err := tx.ExecContext(ctx,
+		`INSERT INTO alert_notification_outbox (id,event_type,occurred_at,payload_json,state,attempts,last_error,next_attempt_at,created_at,updated_at)
+		 VALUES (?,?,?,?,'queued',0,'',NULL,?,?) ON CONFLICT(id) DO NOTHING`,
+		intent.ID, intent.EventType, intent.OccurredAt.UTC(), intent.PayloadJSON, now, now)
+	return err
+}
+
+func (r *Repository) PendingAlertNotifications(ctx context.Context, now time.Time, limit int) ([]repository.AlertNotificationOutboxRecord, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id,state,attempts,last_error,next_attempt_at,updated_at,event_type,occurred_at,payload_json FROM alert_notification_outbox
+		 WHERE state IN ('queued','retryable_failure') AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+		 ORDER BY created_at ASC LIMIT ?`, now.UTC(), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var result []repository.AlertNotificationOutboxRecord
+	for rows.Next() {
+		var item repository.AlertNotificationOutboxRecord
+		var next sql.NullTime
+		if err := rows.Scan(&item.ID, &item.State, &item.Attempts, &item.LastError, &next, &item.UpdatedAt, &item.EventType, &item.OccurredAt, &item.PayloadJSON); err != nil {
+			return nil, err
+		}
+		if next.Valid {
+			value := next.Time
+			item.NextAttempt = &value
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
+}
+
+func (r *Repository) RecordAlertNotificationAttempt(ctx context.Context, id string, now time.Time, accepted bool, terminal bool, errText string, nextAttempt *time.Time) error {
+	state := "retryable_failure"
+	if accepted {
+		state = "accepted"
+	} else if terminal {
+		state = "terminal_failure"
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE alert_notification_outbox SET state=?,attempts=attempts+1,last_error=?,next_attempt_at=?,updated_at=? WHERE id=?`,
+		state, errText, nullTime(nextAttempt), now.UTC(), id)
+	return err
+}
+
+func (r *Repository) AlertNotificationOutbox(ctx context.Context, alertID string) ([]repository.AlertNotificationOutboxRecord, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT id,state,attempts,last_error,next_attempt_at,updated_at,event_type FROM alert_notification_outbox WHERE substr(id,1,length(?)+1)=?||':' ORDER BY created_at`, alertID, alertID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var result []repository.AlertNotificationOutboxRecord
+	for rows.Next() {
+		var item repository.AlertNotificationOutboxRecord
+		var next sql.NullTime
+		if err := rows.Scan(&item.ID, &item.State, &item.Attempts, &item.LastError, &next, &item.UpdatedAt, &item.EventType); err != nil {
+			return nil, err
+		}
+		if next.Valid {
+			value := next.Time
+			item.NextAttempt = &value
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
+}
+
 func (r *Repository) ListAlerts(ctx context.Context, filter repository.AlertFilter) ([]*models.Alert, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()

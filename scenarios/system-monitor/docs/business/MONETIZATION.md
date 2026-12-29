@@ -1,27 +1,20 @@
 # Monetization
 
 Vega belongs to the business suite. Users can monitor a machine, inspect
-history, diagnose pressure, compare existing machines, plan jobs and copy
-agent instructions without purchasing compute. Linking an existing machine
+history, diagnose pressure, compare their computers, plan tasks on them and copy
+agent instructions without paying for compute. Linking an existing machine
 requires its owner's permission. Vega has no local usage meter.
 
 ## When a job needs more capacity
 
-Plan first checks the local machine and any trusted alternatives. Keep the
-option to adjust the job or run it later visible. If capacity falls short,
-a user can open Compute Manager to review a rental. Opening that review
-must never reserve funds, provision a machine or transmit the job contents.
+Plan looks at the person's own computers first and never suggests paying while one of
+them fits. When nothing does, it shows what to change, when there is room, and computers
+to rent with the price and the most it can cost. Looking and reviewing cost nothing.
+Renting needs the owner's sign-in and their own provider account or credit.
 
-| Route | Who handles payment | Release condition |
-| --- | --- | --- |
-| Existing machine | No Vega charge | Confirm the target and trust scope before access. |
-| Provider account | The provider bills the customer directly | Verify the configured account, quote and authority. Require explicit confirmation and retain the receipt. |
-| Vrooli-managed capacity | Proposed Vrooli billing | Keep unavailable until supplier and channel eligibility, prices, enforceable limits and settlement are approved and verified. |
-
-Provider charges do not establish Vrooli revenue. Account disconnect does
-not cancel a rental. Keep unresolved costs visible until the owner can
-verify shutdown and reconcile the invoice. [Compute Manager](../../../compute-manager/docs/business/MONETIZATION.md)
-owns the purchase terms. The bundle catalog controls distribution.
+Vega charges nothing for this and never holds the money or the right to spend.
+[Compute Manager](../../../compute-manager/docs/business/MONETIZATION.md) owns the prices,
+the monthly limit, the receipts and who bills whom.
 
 ## Local capabilities
 

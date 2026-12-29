@@ -1,0 +1,44 @@
+{
+  "_metadata": {
+    "description": "Requirements for estimates and places.",
+    "module": "will-it-fit",
+    "priority": "P0",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "SM-P0-121",
+      "title": "Estimates say where they come from",
+      "prd_ref": "OT-P0-012",
+      "status": "in_progress",
+      "criticality": "P0",
+      "description": "An estimate MUST come from past runs, then the model's size, then a guess, and MUST state its basis and number of runs.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/tasks/tasks_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "First guess, learned estimate, and the next size after running out of memory"
+        }
+      ]
+    },
+    {
+      "id": "SM-P0-122",
+      "title": "Places never guess",
+      "prd_ref": "OT-P0-012",
+      "status": "in_progress",
+      "criticality": "P0",
+      "description": "A place that could not be checked MUST NOT be shown as free, a shortage MUST say how much, and a paid place MUST NOT be suggested while a free one fits.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/tasks/tasks_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Shortages, ranking, and rentals made together with their task"
+        }
+      ]
+    }
+  ]
+}

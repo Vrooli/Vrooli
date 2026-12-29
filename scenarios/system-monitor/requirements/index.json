@@ -28,7 +28,9 @@
     "20-distributed-tracing-integration/module.json",
     "21-custom-dashboard-builder/module.json",
     "22-mobile-monitoring-app/module.json",
-    "23-websocket-real-time-updates/module.json"
+    "23-websocket-real-time-updates/module.json",
+    "24-one-list-of-tasks/module.json",
+    "25-will-it-fit/module.json"
   ],
   "modules": [
     {
@@ -162,6 +164,18 @@
       "path": "23-websocket-real-time-updates",
       "priority": "P2",
       "title": "WebSocket real-time updates (planned)"
+    },
+    {
+      "id": "MOD-P0-011",
+      "path": "24-one-list-of-tasks",
+      "priority": "P0",
+      "title": "One list of tasks"
+    },
+    {
+      "id": "MOD-P0-012",
+      "path": "25-will-it-fit",
+      "priority": "P0",
+      "title": "Will it fit?"
     }
   ]
 }

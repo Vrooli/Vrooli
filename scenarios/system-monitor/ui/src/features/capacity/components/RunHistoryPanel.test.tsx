@@ -6,9 +6,7 @@ import { RunHistoryPanel } from './RunHistoryPanel';
 
 describe('RunHistoryPanel', () => {
   it('compares planned and actual durations and keeps unplanned runs separate', () => {
-    const onShowWindow = vi.fn();
     render(<RunHistoryPanel
-      onShowWindow={onShowWindow}
       queue={queueResponse({
         finished: [
           finishedJob({ id: 'eval', owner: 'model-forge', series: 'Model evaluation', state: 'completed', ran: true, estimatedSeconds: 3600, actualSeconds: 4440, completedAt: '2026-12-15T11:00:00Z' }),
@@ -27,8 +25,6 @@ describe('RunHistoryPanel', () => {
     expect(screen.getByRole('img', { name: /Model evaluation: planned 1h, took 1h 14m/ })).toBeInTheDocument();
     expect(screen.getByText('Deferred work')).toBeInTheDocument();
     expect(screen.getByText(/Waiting for a quiet stretch/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Show window/ }));
-    expect(onShowWindow).toHaveBeenCalledOnce();
   });
 
   it('states queue failure and lets the reader retry', () => {

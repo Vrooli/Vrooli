@@ -47,7 +47,6 @@ interface CapacityOperationsProps {
   onRefreshFindings: () => void;
   onRefreshPolicy: () => void;
   onRefreshInsights: () => void;
-  onShowHistoryWindow: () => void;
   onSavePolicy: (key: string, value: string) => void;
   onAcknowledgePolicyReadback: () => void;
 }
@@ -61,7 +60,7 @@ export const CapacityOperations = ({
   overview, reconciliation, reconciliationError, sensingAvailable,
   queue, queueError, footprints, footprintsError,
   policy, isPolicyLoading, policyError, policyOutcomeUnknown, isSavingPolicy,
-  isLoading, clock, onRefreshFindings, onRefreshPolicy, onRefreshInsights, onShowHistoryWindow,
+  isLoading, clock, onRefreshFindings, onRefreshPolicy, onRefreshInsights,
   onSavePolicy, onAcknowledgePolicyReadback,
 }: CapacityOperationsProps) => {
   const [tab, setTab] = useState<OpsTab>('reservations');
@@ -177,7 +176,6 @@ export const CapacityOperations = ({
             clock={clock}
             loading={isLoading && !queue}
             onRetry={onRefreshInsights}
-            onShowWindow={onShowHistoryWindow}
           />
         )}
       </div>

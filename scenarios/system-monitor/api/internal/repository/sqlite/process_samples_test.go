@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -109,6 +110,37 @@ func TestProcessTimelineRanksSharesOneSelectedUnion(t *testing.T) {
 	}
 	if len(got["cpu_seconds"]) != 3 || len(got["rss"]) != 3 || len(got["swap"]) != 3 {
 		t.Fatalf("rankings do not share the expected selected union: %+v", got)
+	}
+}
+
+func TestLM16ProcessTimelineReportsAllAccumulatedGroups(t *testing.T) {
+	repo, err := NewInMemoryRepository()
+	if err != nil {
+		t.Fatalf("repo: %v", err)
+	}
+	defer repo.Close()
+	ctx := context.Background()
+	base := time.Now().UTC().Truncate(time.Second)
+	samples := make([]repository.ProcessSample, 0, 12)
+	for i := 0; i < 12; i++ {
+		samples = append(samples, repository.ProcessSample{
+			Timestamp: base, PID: 100 + i, Comm: fmt.Sprintf("worker-%02d", i), Owner: fmt.Sprintf("owner-%02d", i),
+			CPUSeconds: float64(i + 1), RSSKB: int64(i + 1), SwapKB: int64(i + 1), SwapStatus: "measured",
+		})
+	}
+	if err := repo.SaveProcessSamples(ctx, samples); err != nil {
+		t.Fatalf("save samples: %v", err)
+	}
+	got, err := repo.QueryProcessTimelineRanks(ctx, repository.ProcessTimelineQuery{
+		Start: base.Add(-time.Second), End: base.Add(time.Second), Top: repository.AllProcessTimelineGroups,
+	}, []string{"cpu_seconds", "rss", "swap"})
+	if err != nil {
+		t.Fatalf("query all groups: %v", err)
+	}
+	for _, rank := range []string{"cpu_seconds", "rss", "swap"} {
+		if len(got[rank]) != 12 {
+			t.Errorf("%s returned %d groups, want all 12: %+v", rank, len(got[rank]), got[rank])
+		}
 	}
 }
 

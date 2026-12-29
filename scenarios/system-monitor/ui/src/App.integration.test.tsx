@@ -50,6 +50,8 @@ vi.mock('./features/investigations/hooks/useScriptExecution', () => ({
 vi.mock('./shared/api/apiFetch', () => ({
   protoFetch: mocks.protoFetch,
   apiFetch: mocks.apiFetch,
+  // The Plan page asks for its own data, and nothing answers it here.
+  authorizedFetch: () => Promise.reject(new TypeError('no server in this test')),
   extractErrorMessage: (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback,
   isApiError: () => false,
   toApiError: (error: unknown) => ({ error: error instanceof Error ? error.message : 'request failed' }),
@@ -961,6 +963,19 @@ describe('App production surfaces', () => {
     expect(screen.getByRole('button', { name: 'Generate daily' })).toBeDisabled();
   }, 15000);
 
+  it('has one computer picker on Plan, and leaves the other pages on the last computer when all are shown', async () => {
+    window.history.replaceState({}, '', '/plan?machine=minimouse-id');
+    render(<App />);
+    const picker = await screen.findByRole('combobox', { name: 'Computer' }, { timeout: 5000 });
+    expect(screen.queryByTestId('machine-picker')).not.toBeInTheDocument();
+    fireEvent.change(picker, { target: { value: '' } });
+    await waitFor(() => { expect(window.location.search).toBe(''); });
+    expect(new URL(screen.getByTestId<HTMLAnchorElement>('nav-plan').href).search).toBe('');
+    fireEvent.click(screen.getByTestId('nav-history'));
+    await waitFor(() => { expect(window.location.pathname + window.location.search).toBe('/history?machine=minimouse-id'); });
+    expect(await screen.findByTestId('machine-picker')).toHaveTextContent('minimouse');
+  }, 15000);
+
   it.each([
     ['/logs', 'Logs'], ['/forensics', 'Crash Forensics'],
   ])('opens %s for a remote subject and fetches its node-scoped data', async (path, heading) => {
@@ -1132,7 +1147,7 @@ describe('App production surfaces', () => {
   it('loads every governed route and returns to the dashboard', async () => {
     render(<App />);
     const routes: Array<[string, RegExp]> = [
-      ['/forensics', /Crash Forensics/], ['/logs', /Logs/], ['/capacity', /^Capacity plan$/], ['/workloads', /^Workloads$/], ['/history', /^History$/], ['/incidents', /^Incidents$/], ['/scripts', /^Scripts$/],
+      ['/forensics', /Crash Forensics/], ['/logs', /Logs/], ['/capacity', /^Plan$/], ['/workloads', /^Workloads$/], ['/history', /^History$/], ['/incidents', /^Incidents$/], ['/scripts', /^Scripts$/],
       ['/metrics/cpu', /^CPU$/], ['/metrics/memory', /^Memory$/], ['/metrics/network', /^Network$/],
       ['/metrics/gpu', /^GPU$/], ['/metrics/disk', /^Storage$/],
     ];
@@ -1141,7 +1156,7 @@ describe('App production surfaces', () => {
       await waitFor(() => {
         const landmark = route.startsWith('/metrics/')
           ? screen.getByRole('heading', { level: 1, name: title })
-          : screen.getByText(title, { selector: 'h1, h2, h3' });
+          : screen.getAllByText(title, { selector: 'h1, h2, h3' })[0];
         expect(landmark).toBeInTheDocument();
       }, { timeout: 5000 });
       expect(document.querySelector('main')).toBeTruthy();
@@ -1179,20 +1194,20 @@ describe('App production surfaces', () => {
     await openPath('/metrics/network');
     const title = 'Packet rate by interface';
     await screen.findByText(title);
-    const requested = (enabled: boolean) => expect(mocks.useSystemMonitor).toHaveBeenLastCalledWith(
-      expect.any(Number), expect.objectContaining({ interfaceHistory: enabled }),
-    );
+    const requested = (enabled: boolean) => {
+      expect(mocks.useSystemMonitor).toHaveBeenLastCalledWith(expect.any(Number), expect.objectContaining({ interfaceHistory: enabled }));
+    };
     requested(false);
     await openDetailSection(title);
-    await waitFor(() => requested(true));
+    await waitFor(() => { requested(true); });
     expect(new URLSearchParams(window.location.search).get('packets')).toBe('1');
     fireEvent.click(screen.getByText(title));
-    await waitFor(() => requested(false));
+    await waitFor(() => { requested(false); });
     await openPath('/metrics/network?packets=1');
-    await waitFor(() => requested(true));
+    await waitFor(() => { requested(true); });
     expect(screen.getByText(title).closest('details')).toHaveAttribute('open');
     await openPath('/metrics/cpu?packets=1');
-    await waitFor(() => requested(false));
+    await waitFor(() => { requested(false); });
   });
 
   it('opens disk diagnosis with history, switches mounted volumes, and shares its time range', async () => {

@@ -8,6 +8,7 @@ import (
 	"system-monitor/cli/domains/overview"
 	"system-monitor/cli/domains/reports"
 	"system-monitor/cli/domains/settings"
+	"system-monitor/cli/domains/tasks"
 
 	"github.com/vrooli/api-core/spacecli"
 	"github.com/vrooli/api-core/spacedoc"
@@ -29,5 +30,6 @@ func SubcommandGroups(core *cliapp.ScenarioApp) []cliapp.SubcommandGroup {
 		settings.Register(core),
 		maintenance.Register(core),
 		capacity.Register(core),
+		tasks.Register(core),
 	}
 }

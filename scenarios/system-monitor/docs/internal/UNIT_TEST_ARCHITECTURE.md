@@ -21,7 +21,7 @@
 
 ## Infrastructure Status
 - [ ] Testcontainers configured for database tests
-- [x] UI unit test setup/config files added (`ui/vitest.config.ts`, `ui/src/test-utils/setup.ts`)
+- [x] UI unit test setup/config files added (`ui/vite.config.ts`, `ui/src/test-setup.ts`). `test`, `test:watch` and `test:coverage` all use it, and so does Vitest without a `--config`
 - [ ] CI runs full UI+API unit tests successfully (UI test runtime dependencies are not fully wired yet)
 
 ## Issues Found
@@ -41,7 +41,7 @@
    - `scenarios/system-monitor/api/internal/services/investigation_test.go`
    - `scenarios/system-monitor/api/internal/handlers/metrics_test.go`
 4. Added UI unit-testing skeleton for greenfield growth under `src/`:
-   - `scenarios/system-monitor/ui/vitest.config.ts`
+   - `scenarios/system-monitor/ui/vite.config.ts`
    - `scenarios/system-monitor/ui/src/test-utils/setup.ts`
    - `scenarios/system-monitor/ui/src/test-utils/index.ts`
    - `scenarios/system-monitor/ui/src/test-utils/factories/uiFactory.ts`

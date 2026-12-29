@@ -4,7 +4,7 @@
       "session": "codex-84e54d6e9b10aa832f7701e0366c17ef",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-d85daa536821f77451551162582216e0",
       "pid": 1692706,
       "age": "51m37s",
@@ -23,8 +23,8 @@
         "evidence": {
           "read_from_pid": 1692727,
           "web_console_session_id": "99fcb07e-d0d3-4ba8-932d-efdb898e5087",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "ui"
         }
       },
@@ -41,7 +41,7 @@
       "session": "codex-9be5af665a1658c380d1cf825621f25f",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-4e844247d66e99863b96a37d3f561ce7",
       "pid": 718706,
       "age": "2h58m55s",
@@ -60,8 +60,8 @@
         "evidence": {
           "read_from_pid": 718892,
           "web_console_session_id": "3ff7bead-f380-4b17-b156-7b426cfce240",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "ui"
         }
       },
@@ -78,7 +78,7 @@
       "session": "claude-code-5a5bf98241082ee1c948cb2d52292523",
       "harness": "claude-code",
       "agent": "claude-code",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-claude-code-06038644784b5c0ed90ab3c0aa3060de",
       "pid": 254679,
       "age": "3h47m14s",
@@ -97,8 +97,8 @@
         "evidence": {
           "read_from_pid": 254679,
           "web_console_session_id": "45029794-0213-4ee4-8e23-c1e3ce29abf7",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "ui"
         }
       },
@@ -115,7 +115,7 @@
       "session": "claude-code-202e5f7ec88c78084b002ee94d438bd3",
       "harness": "claude-code",
       "agent": "claude",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-claude-code-5a28a0ef950875e2ff271546a1791e8b",
       "pid": 2943512,
       "age": "32h46m43s",
@@ -134,8 +134,8 @@
         "evidence": {
           "read_from_pid": 2943512,
           "web_console_session_id": "fb558147-68da-4cfa-a177-3023ec563b81",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "ui"
         }
       },
@@ -152,7 +152,7 @@
       "session": "codex-c25afb6b2573afde18b94e227e03cd7d",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-eb2b4b4b55a8503d0967562ccc98371f",
       "pid": 1700922,
       "age": "273h46m23s",
@@ -171,8 +171,8 @@
         "evidence": {
           "read_from_pid": 1700943,
           "web_console_session_id": "fc101d39-5c8d-4ba1-a365-df31e3074838",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "ui"
         }
       },
@@ -189,7 +189,7 @@
       "session": "codex-c2d4d2fb88ec6afec7aa71fd60b76725",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-a861a5c6bad41b269c72bbf0a80843d8",
       "pid": 2484837,
       "age": "285h2m47s",
@@ -208,8 +208,8 @@
         "evidence": {
           "read_from_pid": 2484857,
           "web_console_session_id": "d410b062-227d-4884-bc08-bae9ad0be19e",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "ui"
         }
       },
@@ -226,7 +226,7 @@
       "session": "claude-code-916dd91351c1fac345bb4ab96e4d795c",
       "harness": "claude-code",
       "agent": "claude",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-claude-code-05a944bae717a0788fd27ac9dd637bd7",
       "pid": 1642380,
       "age": "366h53m57s",
@@ -245,8 +245,8 @@
         "evidence": {
           "read_from_pid": 1642380,
           "web_console_session_id": "b92b9b12-7615-4dc0-a3a5-565dcf28de11",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "ui"
         }
       },
@@ -263,7 +263,7 @@
       "session": "codex-78a68cbed72b9eff4b4f68bbbfbcde76",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-e143fc0a4738aef7288657b947f2cfe9",
       "pid": 4165807,
       "age": "384h12m36s",
@@ -282,8 +282,8 @@
         "evidence": {
           "read_from_pid": 4165807,
           "web_console_session_id": "3df7e216-b0b0-4a41-922d-1a5ef784f4b1",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "ui"
         }
       },
@@ -300,7 +300,7 @@
       "session": "codex-b84d0e4b5ce7e7812497d842af4ee029",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-2feabf1b36de98cf1e2af81e88d5e280",
       "pid": 2351949,
       "age": "464h52m40s",
@@ -319,8 +319,8 @@
         "evidence": {
           "read_from_pid": 2351949,
           "web_console_session_id": "06672faf-b2a4-4bb9-b291-58080c1f6305",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "ui"
         }
       },
@@ -337,7 +337,7 @@
       "session": "codex-4c302f39b08253d6ef38feb9b09d3a0b",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-8724d5ef42d393c008382bc926ab9314",
       "pid": 1223774,
       "age": "467h32m59s",
@@ -356,8 +356,8 @@
         "evidence": {
           "read_from_pid": 1223774,
           "web_console_session_id": "2711f63c-861f-49fd-a376-d5608674cb10",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "ui"
         }
       },
@@ -374,7 +374,7 @@
       "session": "claude-code-82953ae2c8da1740c449429119d9aae7",
       "harness": "claude-code",
       "agent": "claude",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-claude-code-3239dc944fccb746a63b7fe920ce8e1c",
       "pid": 3889154,
       "age": "489h59m9s",
@@ -393,8 +393,8 @@
         "evidence": {
           "read_from_pid": 3889154,
           "web_console_session_id": "50b660ad-2656-43d3-a98b-b18820745d9e",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "ui"
         }
       },
@@ -411,7 +411,7 @@
       "session": "codex-0ba4456ccaab7014997a030efe60f33f",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-3324194a297cbc181a434d27c0ea31e8",
       "pid": 3134311,
       "age": "510h10m34s",
@@ -430,8 +430,8 @@
         "evidence": {
           "read_from_pid": 3134663,
           "web_console_session_id": "eff56e8c-da65-4840-a601-51374f5dba6b",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "ui"
         }
       },
@@ -448,7 +448,7 @@
       "session": "claude-code-3a14481d6a79495865be9129f9dd3ecb",
       "harness": "claude-code",
       "agent": "claude",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-claude-code-b6df710fcebbff7156face5d26fd9287",
       "pid": 753397,
       "age": "514h53m27s",
@@ -467,8 +467,8 @@
         "evidence": {
           "read_from_pid": 753397,
           "web_console_session_id": "39b4b97f-55a5-4f68-af7c-f6c533ef15a9",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -485,7 +485,7 @@
       "session": "codex-253d676abcf54431b55cf27aa7a9c675",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-5322732585c0394ddb19b72e9066da1a",
       "pid": 2568746,
       "age": "522h17m11s",
@@ -504,8 +504,8 @@
         "evidence": {
           "read_from_pid": 2568794,
           "web_console_session_id": "684b9319-f453-4671-b8d7-faeaf4b7cbef",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -522,7 +522,7 @@
       "session": "codex-b6db8d36ac5d22730ba0fb1382526483",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-e7337a36d959470ae32e6322706767d0",
       "pid": 2121115,
       "age": "523h10m38s",
@@ -541,8 +541,8 @@
         "evidence": {
           "read_from_pid": 2121136,
           "web_console_session_id": "e0796658-998e-4eb5-b176-8d78545dca46",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "ui"
         }
       },
@@ -559,7 +559,7 @@
       "session": "claude-code-f6f72d9195f8d08f4e6914d31a824e4f",
       "harness": "claude-code",
       "agent": "claude",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-claude-code-52006fc63cc0edf3cea556e1b43105f8",
       "pid": 1489615,
       "age": "524h19m49s",
@@ -578,8 +578,8 @@
         "evidence": {
           "read_from_pid": 1489615,
           "web_console_session_id": "bbc87142-87b9-4abe-9ac6-627427490655",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "ui"
         }
       },
@@ -596,7 +596,7 @@
       "session": "codex-01043cd534593ad7471fd9d8aa7ab05f",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-05927995e4e7ac0c82bf30f0f1ea2608",
       "pid": 3388747,
       "age": "539h57m56s",
@@ -615,8 +615,8 @@
         "evidence": {
           "read_from_pid": 3388768,
           "web_console_session_id": "8904a2e3-ded3-4050-9629-6f98d3d8d8f6",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -633,7 +633,7 @@
       "session": "claude-code-31d835cb5e81f21978433319d8e09c71",
       "harness": "claude-code",
       "agent": "claude",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-claude-code-c579d6d400f90bbe08667b02dc1ae040",
       "pid": 3273166,
       "age": "547h41m12s",
@@ -652,8 +652,8 @@
         "evidence": {
           "read_from_pid": 3273166,
           "web_console_session_id": "4996eefa-d7c1-45f1-bfa4-fba2941a7aed",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -670,7 +670,7 @@
       "session": "codex-a42e26fa1482ba5cdeac279ae3df0098",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-a4908de58cda33fed203bc5842e74e58",
       "pid": 752718,
       "age": "552h5m57s",
@@ -689,8 +689,8 @@
         "evidence": {
           "read_from_pid": 752758,
           "web_console_session_id": "a0871fe6-f62b-464a-a242-70624058263f",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -707,7 +707,7 @@
       "session": "codex-a5036c33f24f42f616c637333cbd0bd3",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-981d55d81f7cdb871394ab005681b81e",
       "pid": 4141484,
       "age": "559h5m53s",
@@ -726,8 +726,8 @@
         "evidence": {
           "read_from_pid": 4142333,
           "web_console_session_id": "6902aae6-42fd-4bc8-83dd-a5d967f84640",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -744,7 +744,7 @@
       "session": "codex-a02b8ea49857049ecdbdef4622b13324",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-2979c02014172905f6c345f939bdc3dd",
       "pid": 1427242,
       "age": "565h0m49s",
@@ -763,8 +763,8 @@
         "evidence": {
           "read_from_pid": 1427267,
           "web_console_session_id": "91c51ae5-e82d-4a3d-9309-f1735689e941",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -781,7 +781,7 @@
       "session": "codex-7b1bf2d4d8884959817341035dee18c5",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-26cfb083bb2411d61280f89c6568be8d",
       "pid": 3193648,
       "age": "658h41m46s",
@@ -800,8 +800,8 @@
         "evidence": {
           "read_from_pid": 3193687,
           "web_console_session_id": "448da51e-fe3a-4080-8acf-fe3851c6f84c",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -818,7 +818,7 @@
       "session": "codex-7c5dcc060daaf7f867f2bddad7f9fdc5",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-aeb2f96d4281bb26f73c3c2cedfdcf98",
       "pid": 2812009,
       "age": "659h28m52s",
@@ -837,8 +837,8 @@
         "evidence": {
           "read_from_pid": 2812029,
           "web_console_session_id": "d92d5d18-221e-4f32-a9a3-e993c6ff758c",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -855,7 +855,7 @@
       "session": "codex-bfbffd262756ed65db739a2a4a422451",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-3e04dc5d3aa23dae2daaa7ebfab3975a",
       "pid": 2385637,
       "age": "667h44m10s",
@@ -874,8 +874,8 @@
         "evidence": {
           "read_from_pid": 2385658,
           "web_console_session_id": "d8bede5a-0708-4cf8-8dc1-562cad7f5264",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -892,7 +892,7 @@
       "session": "codex-3a5688ce8b1fcb823613aac911365860",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-380396dd933f512f475f9b69ed94cdfd",
       "pid": 1735608,
       "age": "679h17m22s",
@@ -911,8 +911,8 @@
         "evidence": {
           "read_from_pid": 1735628,
           "web_console_session_id": "69aa2c78-a71f-48cb-9a25-9d1ea9835011",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -929,7 +929,7 @@
       "session": "codex-823cf2706cf3173a0c07ca1c5b184a1f",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-af30ebddffee16d4325f5f55bde24e11",
       "pid": 1727762,
       "age": "679h18m23s",
@@ -948,8 +948,8 @@
         "evidence": {
           "read_from_pid": 1727784,
           "web_console_session_id": "b8a3d698-ebae-45b3-b5b7-1b8677778973",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -966,7 +966,7 @@
       "session": "codex-267ed8ed782f81ff97d860634ff1f582",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-4100fc97ece349ab6cdf5246b2dc28af",
       "pid": 3527858,
       "age": "706h9m33s",
@@ -985,8 +985,8 @@
         "evidence": {
           "read_from_pid": 3527896,
           "web_console_session_id": "9502801d-b97c-4ada-a18f-ec56038d4b4d",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -1003,7 +1003,7 @@
       "session": "codex-8461fe3ba54451652dd046c6d0cc63af",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-1f3f42842ad2c23700631a1b1685e75c",
       "pid": 3208493,
       "age": "724h18m32s",
@@ -1022,8 +1022,8 @@
         "evidence": {
           "read_from_pid": 3208514,
           "web_console_session_id": "ea40fffd-7bc7-483f-8d4f-9bb5fad00c24",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -1040,7 +1040,7 @@
       "session": "codex-69a7afbd370ddc1f004888676c9b5a36",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-3bcdfd3ba98cb5f487690c7652bbd1dc",
       "pid": 3202250,
       "age": "724h18m51s",
@@ -1059,8 +1059,8 @@
         "evidence": {
           "read_from_pid": 3202285,
           "web_console_session_id": "56f4d1c4-654e-4aff-93a6-2e05f50e0895",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -1077,7 +1077,7 @@
       "session": "codex-98e02def73b3cefff5a2cb2c610118cb",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-cb42b8558673ee21aa566f84bb564e46",
       "pid": 3183226,
       "age": "724h19m40s",
@@ -1096,8 +1096,8 @@
         "evidence": {
           "read_from_pid": 3183259,
           "web_console_session_id": "d5952955-72f2-4333-8310-3b3e11045e9a",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -1114,7 +1114,7 @@
       "session": "codex-57de82aa2e0ecfddd4a47f8dfacdd1d4",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-36ff40e40a1abaafe82c81043f0a2b74",
       "pid": 3168134,
       "age": "724h20m9s",
@@ -1133,8 +1133,8 @@
         "evidence": {
           "read_from_pid": 3168178,
           "web_console_session_id": "15e52843-7995-41be-a1da-033c2c02088e",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -1151,7 +1151,7 @@
       "session": "codex-966408d83c1036f0401ec930c8288441",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-b9023dd117d5e78113962f3be2d21e73",
       "pid": 3157741,
       "age": "724h20m31s",
@@ -1170,8 +1170,8 @@
         "evidence": {
           "read_from_pid": 3157782,
           "web_console_session_id": "a486ed15-429c-4513-8052-ecceae92dbee",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -1188,7 +1188,7 @@
       "session": "codex-b8e65da51690538ad47b0e439606cb64",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-ba5db0ecb0751ba8133de9fec410df2b",
       "pid": 3146327,
       "age": "724h21m0s",
@@ -1207,8 +1207,8 @@
         "evidence": {
           "read_from_pid": 3146388,
           "web_console_session_id": "86bbbbeb-8f95-4c6f-b0e9-21b150427101",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -1225,7 +1225,7 @@
       "session": "codex-929b5d8b5cc57cb672bfb9255629e738",
       "harness": "codex",
       "agent": "codex",
-      "tree": "/home/matthalloran8/Vrooli",
+      "tree": "/home/operator/Vrooli",
       "scope": "vrooli-agent-codex-3aa3184fe68b4f033e8a891ce58682c5",
       "pid": 3100996,
       "age": "724h22m29s",
@@ -1244,8 +1244,8 @@
         "evidence": {
           "read_from_pid": 3101082,
           "web_console_session_id": "5ea247b6-da93-48d7-8e61-2befe643cc1e",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock",
           "web_console_origin": "unspecified"
         }
       },
@@ -1281,8 +1281,8 @@
         "evidence": {
           "read_from_pid": 3406204,
           "web_console_session_id": "6e9bb7e9-bf70-4cf4-85b9-f6c302656f10",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock"
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock"
         }
       },
       "tasks": 8,
@@ -1316,8 +1316,8 @@
         "evidence": {
           "read_from_pid": 2502017,
           "web_console_session_id": "e05772a3-0da8-4cfb-87e2-713fda52bc46",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock"
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock"
         }
       },
       "tasks": 10,
@@ -1351,8 +1351,8 @@
         "evidence": {
           "read_from_pid": 3648106,
           "web_console_session_id": "9662cff6-cc3a-49d8-9ac5-b6f991d314b6",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock"
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock"
         }
       },
       "tasks": 3,
@@ -1419,8 +1419,8 @@
         "evidence": {
           "read_from_pid": 3267881,
           "web_console_session_id": "a6fab887-16d4-43ce-b7d2-2c7c7b9f8e91",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock"
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock"
         }
       },
       "tasks": 4,
@@ -1487,8 +1487,8 @@
         "evidence": {
           "read_from_pid": 1360391,
           "web_console_session_id": "ad56cad6-7153-4599-9515-9b80a48edd06",
-          "web_console_state_root": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions",
-          "tmux_socket": "/home/matthalloran8/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock"
+          "web_console_state_root": "/home/operator/.vrooli/state/vrooli/web-console/sessions",
+          "tmux_socket": "/home/operator/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock"
         }
       },
       "tasks": 125,

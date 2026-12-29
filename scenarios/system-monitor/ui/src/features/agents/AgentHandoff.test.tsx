@@ -1,7 +1,7 @@
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import type { MetricsResponse } from '../../types';
 import { describe, expect, it, vi } from 'vitest';
-import { screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithProviders as render } from '../../test-utils/renderWithProviders';
 import { AgentHandoff } from './AgentHandoff';
 
@@ -73,12 +73,16 @@ describe('Agent handoff', () => {
       render(<AgentHandoff />);
       const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
       click('Ask a coding agent');
+      await waitFor(() => { expect(screen.getByRole('button', { name: 'Close dialog' })).toHaveFocus(); });
       click('Copy prompt');
-      expect(await screen.findByText(/copy it manually/)).toBeVisible();
-      expect(screen.getByRole('textbox')).toHaveValue(writeText.mock.calls[0]?.[0]);
+      expect(await screen.findByText(/press Ctrl\+C/)).toBeVisible();
+      const text = screen.getByRole<HTMLTextAreaElement>('textbox');
+      expect(text).toHaveValue(writeText.mock.calls[0]?.[0]);
+      expect(text).toHaveFocus();
+      expect([text.selectionStart, text.selectionEnd]).toEqual([0, text.value.length]);
       expect(writeText).toHaveBeenCalledWith(expect.stringContaining('system-monitor metrics process-timeline'));
       click('Job fit');
-      expect(screen.queryByText(/copy it manually/)).toBeNull();
+      expect(screen.queryByText(/press Ctrl\+C/)).toBeNull();
       click('Copy prompt');
       expect(await screen.findByText('Copied')).toBeVisible();
       expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining('vrooli capacity usage --json'));

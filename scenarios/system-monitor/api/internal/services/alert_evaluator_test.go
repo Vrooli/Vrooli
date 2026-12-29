@@ -1005,7 +1005,8 @@ func (r *faultingAlertRepo) UpdateAlert(ctx context.Context, alert *models.Alert
 func TestAlertPersistenceFailureDoesNotLoseOpenIdentity(t *testing.T) {
 	h := newEvaluatorHarness(t, cpuUsageRule{})
 	repo := &faultingAlertRepo{AlertRepository: h.repo, failLoad: true}
-	h.eval.repo = repo
+	// Alerts are read by the evaluator and written by the alert service.
+	h.eval.repo, h.alerts.repo = repo, repo
 	h.source.setCPU(90, h.clock.Now())
 	h.pass(t, 0)
 	h.pass(t, 5*time.Minute)

@@ -81,6 +81,30 @@ export function formatPoolAmount(pool: string, amount: bigint | number | undefin
   return value === 0 ? '0 B' : formatBytes(value);
 }
 
+const PLAIN_NAME: Record<PoolKind, string> = { cpu: 'Processor', ram: 'Memory', vram: 'Graphics memory', other: 'Other' };
+
+/** What a person calls a pool, told apart only when there are several of its kind: "Processor", "Graphics 1". */
+export function poolName(pool: PoolUsage, among: readonly PoolUsage[]): string {
+  const kind = poolKind(pool.resourceKind || pool.pool);
+  const alike = among.filter(other => poolKind(other.resourceKind || other.pool) === kind);
+  if (alike.length < 2) return kind === 'other' ? pool.pool : PLAIN_NAME[kind];
+  return `${kind === 'vram' ? 'Graphics' : PLAIN_NAME[kind]} ${String(alike.indexOf(pool) + 1)}`;
+}
+
+/** A pool's figure and its unit apart, so the figure can stand large: 12 and "cores", 7.6 and "GB". */
+export function amountIn(pool: string, amount: bigint | number): { number: string; unit: string; text: string } {
+  const isCpu = poolKind(pool) === 'cpu';
+  const value = Math.max(0, toNumber(amount)) / (isCpu ? MILLI_PER_CORE : 1024 ** 3);
+  const number = String(value < 10 ? Math.round(value * 10) / 10 : Math.round(value));
+  const unit = isCpu ? (number === '1' ? 'core' : 'cores') : 'GB';
+  return { number, unit, text: `${number} ${unit}` };
+}
+
+const hourOfDay = new Intl.DateTimeFormat(undefined, { hour: 'numeric', timeZone: 'UTC' });
+
+/** An hour of any day as the reader writes it: "2 AM". */
+export const hourName = (hour: number): string => hourOfDay.format(new Date(Date.UTC(2026, 0, 1, hour % 24)));
+
 export function formatAmountBytes(amount: bigint | number | undefined): string {
   return formatPoolAmount('ram', amount);
 }
@@ -259,13 +283,6 @@ export function tierLabel(tier: string): string {
   return TIER_LABEL[tier] ?? (tier || 'No tier');
 }
 
-/** Six steps of one hue for the heat map; "none" is an hour with no history (never zero). */
-export function heatLevel(pct: number): string {
-  if (!Number.isFinite(pct) || pct < 0) return 'none';
-  if (pct === 0) return '0';
-  return String(1 + Math.min(4, Math.floor(pct / 20)));
-}
-
 /** What a deferred job needs while it runs: "9.00 GiB GPU memory · 16.0 GiB memory · 2.0 cores". */
 export function describeNeeds(job: DeferredJob): string {
   if (job.selfAdmits) return 'sizes itself (the queue only decides when it starts)';
@@ -298,24 +315,9 @@ const CLAIM_IDLE_WORDS: Record<string, string> = {
   cold_idle: 'idle, can be reclaimed',
 };
 
-/** What an app or job has asked Vega to keep free, in plain words. */
-export function claimPurposeLabel(claim: CapacityClaim): string {
-  const tier = tierLabel(claim.priorityTier);
-  if (claim.protected) return `${tier} · kept while active`;
-  if (claim.yieldWhenIdle) return `${tier} · gives way when idle`;
-  return tier;
-}
-
 /** What the owner is doing now, without exposing internal state names. */
 export function claimStateLabel(claim: CapacityClaim): string {
   return CLAIM_IDLE_WORDS[claim.idleReclaimState] ?? (claim.activityState || 'no activity reported');
-}
-
-/** Current accounted-for percentage of a pool, or null when it could not be read. */
-export function poolNowPct(pool: PoolUsage): number | null {
-  if (!pool.now) return null;
-  const total = toNumber(pool.total);
-  return total > 0 ? percentOf(toNumber(pool.now.used), total) : null;
 }
 
 export interface WeekWindowInsight {
@@ -349,31 +351,6 @@ export function poolWeekWindows(pool: PoolUsage): { quiet: WeekWindowInsight; bu
     label: `${pad(window.start)}:00–${pad((window.start + 6) % 24)}:00`,
   });
   return { quiet: describe(quiet), busy: describe(busy) };
-}
-
-export interface ForecastRoomInsight {
-  hour: string;
-  room: number;
-}
-
-export function bestForecastRoom(pool: PoolUsage): ForecastRoomInsight | null {
-  let best: ForecastRoomInsight | null = null;
-  for (const hour of pool.ahead) {
-    if (!hour.known) continue;
-    const room = toNumber(hour.room);
-    if (!best || room > best.room) best = { hour: hour.hour, room };
-  }
-  return best;
-}
-
-export function lowestForecastRoom(pool: PoolUsage): ForecastRoomInsight | null {
-  let lowest: ForecastRoomInsight | null = null;
-  for (const hour of pool.ahead) {
-    if (!hour.known) continue;
-    const room = toNumber(hour.room);
-    if (!lowest || room < lowest.room) lowest = { hour: hour.hour, room };
-  }
-  return lowest;
 }
 
 /** What a figure the host did not expose reads as: the engine marks it -1, and it is never shown as zero. */

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/vrooli/api-core/authn"
-	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/scopecatalog"
 
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/apierrors"
@@ -34,12 +33,12 @@ func (h *MetricsHandler) requireMachineMutationOperator(w http.ResponseWriter, r
 		}
 		return true
 	}
-	principal, authErr := cfg.Authenticate(r.Context(), r)
+	principal, authErr := cfg.WithOwnerSignIn("system-monitor").Authenticate(r.Context(), r)
 	if authErr != nil || !principal.IsVerified() || !principal.IsHuman() {
 		httputil.HandleError(w, h.log, r, apierrors.Unauthorized("Sign in with a verified local operator session to manage machines."))
 		return false
 	}
-	if principal.Source != identity.SourcePersonalLocal && len(principal.Scopes) > 0 && !scopecatalog.Resolve(principal.Scopes, machineWriteCapability) {
+	if !authn.ProvenOwner(principal, machineWriteCapability) && !scopecatalog.Resolve(principal.Scopes, machineWriteCapability) {
 		httputil.HandleError(w, h.log, r, apierrors.Forbidden("This session cannot change machine links or permissions."))
 		return false
 	}

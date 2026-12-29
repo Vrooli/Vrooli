@@ -510,7 +510,7 @@ func (e *AlertEvaluator) updateSeverity(ctx context.Context, st *conditionState,
 	updated.Message = condition.Message
 	updated.MetricValue = condition.Value
 	e.mu.Unlock()
-	if err := e.repo.UpdateAlert(ctx, &updated); err != nil {
+	if err := e.alerts.UpdateAlertTransition(ctx, &updated, AlertTransitionSeverityChange); err != nil {
 		e.log.Error("update condition alert failed", "alert_id", updated.ID, "error", err)
 		return
 	}
@@ -518,7 +518,6 @@ func (e *AlertEvaluator) updateSeverity(ctx context.Context, st *conditionState,
 	st.open = &updated
 	st.phase = phaseForSeverity(updated.Severity)
 	e.mu.Unlock()
-	e.alerts.NotifyTransition(ctx, &updated, AlertTransitionSeverityChange)
 }
 
 func (e *AlertEvaluator) escalate(ctx context.Context, st *conditionState, now time.Time) {
@@ -549,11 +548,10 @@ func (e *AlertEvaluator) escalate(ctx context.Context, st *conditionState, now t
 	updated.Details = details
 	st.open = &updated
 	e.mu.Unlock()
-	if err := e.repo.UpdateAlert(ctx, &updated); err != nil {
+	if err := e.alerts.UpdateAlertTransition(ctx, &updated, AlertTransitionEscalated); err != nil {
 		e.log.Error("record alert escalation failed", "alert_id", updated.ID, "error", err)
 		return
 	}
-	e.alerts.NotifyTransition(ctx, &updated, AlertTransitionEscalated)
 }
 
 func (e *AlertEvaluator) resolve(ctx context.Context, id string, st *conditionState, now time.Time) {
@@ -566,7 +564,7 @@ func (e *AlertEvaluator) resolve(ctx context.Context, id string, st *conditionSt
 	}
 	resolved.Details["lifecycle_phase"] = conditionResolved.String()
 	resolved.Details["clear_since"] = st.clearSince.UTC().Format(time.RFC3339Nano)
-	if err := e.repo.UpdateAlert(ctx, &resolved); err != nil {
+	if err := e.alerts.UpdateAlertTransition(ctx, &resolved, AlertTransitionResolved); err != nil {
 		e.log.Error("resolve condition alert failed", "alert_id", resolved.ID, "error", err)
 		return
 	}
@@ -575,7 +573,6 @@ func (e *AlertEvaluator) resolve(ctx context.Context, id string, st *conditionSt
 	e.mu.Lock()
 	delete(e.states, id)
 	e.mu.Unlock()
-	e.alerts.NotifyTransition(ctx, &resolved, AlertTransitionResolved)
 	e.log.Info("alert resolved", "alert_id", resolved.ID)
 }
 

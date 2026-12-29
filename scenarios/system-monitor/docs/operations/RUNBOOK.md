@@ -67,12 +67,12 @@ system-monitor maintenance retention preview --days 90
 
 ## Vega desktop update and recovery
 
-1. Record the installed artifact digest, the selected machine and a known history interval privately. Record open incident IDs and any pending Compute Manager request references. Keep the previous installer. Verify the replacement against the checksum from the trusted distribution channel.
+1. Record the installed artifact digest, the selected machine and a known history interval privately. Record open incident IDs. Keep the previous installer. Verify the replacement against the checksum from the trusted distribution channel.
 2. Use the normal Quit action and wait for Vega to exit. Forcing the process to stop can lose recent preferences even when the database survives. Pause retention and compaction work during the backup. Copy the stopped profile to private storage, including database sidecars and preferences. The bundled Linux profile stores the database under `runtime/storage/data/vrooli/system-monitor/system-monitor.db`. A managed scenario uses its routed data root. Keep a separate SQLite backup if the database must be copied while open.
 3. Verify the backup independently. With the SQLite CLI available, run `sqlite3 -readonly "$BACKUP_DB" 'PRAGMA quick_check;'` on the copy and require `ok`. Keep historical observations intact until recovery checks pass. Pruning and vacuuming are separate maintenance operations.
-4. Launch the replacement against the same profile. Verify the selected machine, monitoring state, a known observation interval, an open incident and a saved preference. Confirm that the expected build loaded. Check pending rentals through Compute Manager using the existing reference. Never resubmit an order to test recovery.
-5. If the update is interrupted or these checks fail, quit Vega and preserve a second copy of the affected profile for diagnosis. Test the previous binary on a private copy before reverting. If the schema is incompatible, use the verified pre-update backup with the prior binary and separately reconcile newer evidence. Restoring local history cannot undo provider activity.
-6. After recovery, check current provider receipts and the original observations again. Keep rollout on hold for a missing incident, a changed machine, a duplicate order or an unresolved provider result.
+4. Launch the replacement against the same profile. Verify the selected machine, monitoring state, a known observation interval, an open incident and a saved preference. Confirm that the expected build loaded. Never rent again to test recovery: rentals are in Compute Manager's record, not in this profile.
+5. If the update is interrupted or these checks fail, quit Vega and preserve a second copy of the affected profile for diagnosis. Test the previous binary on a private copy before reverting. If the schema is incompatible, use the verified pre-update backup with the prior binary and separately reconcile newer evidence. Restoring local history doesn't undo a rental.
+6. Check the original observations again. Keep rollout on hold for a missing incident or a changed machine.
 
 ## Support diagnostics
 
@@ -246,21 +246,21 @@ writer snapshots. The storage-manager recovery controller owns deletion.
 ## Recover an interrupted Vega session
 
 1. Confirm the selected machine and account before acting. Reopen Incidents and check the alert time, resource, severity and acknowledgement. Acknowledgement leaves the alert active until the condition clears.
-2. For a rental, open Account → Rental requests → Find a previous request. Use the original reference. A lost response can follow a successful order. Keep new orders and destructive retries on hold until the provider and receipt agree.
-3. In an authorized local session, the equivalent read-only lookups are `compute-manager instance spend-receipt <original-request-key>` and `compute-manager instance release-receipt <original-release-key>`. Keep keys private. A pending or ambiguous response, a missing local record, a disconnected account or an unreachable machine leaves the charge unresolved. Check the provider's resource list and billing record for the same target. Escalate conflicting records to the account owner.
-4. Preserve the latest databases and journals before recovery. Use the owning service's consistent snapshot procedure. Keep restored copies isolated from real credentials and workers until the last known transactions and later provider activity have been reconciled. Rolling back local storage cannot undo an external order.
+2. A task keeps its state on the computer that runs it, so `system-monitor tasks list` is right again once that computer answers. It names what it could not read. Send a change again with the same key.
+3. A rental whose answer was lost is found or closed by Compute Manager within a minute. Follow [its runbook](../../../compute-manager/docs/operations/RUNBOOK.md#respond-to-a-provider-outage-rate-limit-or-timeout) and don't rent again meanwhile.
+4. Preserve the latest databases and journals before recovery. Use the owning service's snapshot procedure, and keep a restored copy away from real credentials and running workers.
 5. For support, send only the app version, operating system, UTC time range, affected screen, visible status category and reproduction steps. Remove account and machine identifiers, reference keys, command lines, paths, access tokens, provider URLs and notification contents. Keep raw databases, screenshots and logs local.
 
 ### Local recovery drill
 
-Run these commands from the repository root. They create temporary databases and use a simulated provider and Bridge.
+Run these commands from the repository root. They create temporary databases and pretend providers.
 
 ```sh
 (cd scenarios/system-monitor/api && go test ./internal/repository/sqlite -count=1 -run 'TestAlertCheckpoint|TestEnsureProcessRollupColumnsMigratesExistingStore')
-(cd scenarios/compute-manager/api && go test ./handlers/instance -count=1 -run 'TestManaged(Acquire|Enrollment)|TestReleaseRestart|TestRequestToDestroy|TestReviewTracksExactOwner')
+(cd scenarios/compute-manager/api && go test ./internal/rental -count=1 -run 'TestLostCreateReplyIsNeverBoughtTwice|TestSamePressTwiceRentsOnce')
 ```
 
-Expect the restored alert to retain its acknowledgement, the existing spend receipt to identify the same instance, and recovery to issue no duplicate create, enrollment or destroy. The lost release response should remain ambiguous. These checks do not verify an external invoice or a packaged application downgrade.
+Expect the restored alert to retain its acknowledgement, and a lost answer or a second press to rent nothing more. These checks say nothing about a packaged application downgrade.
 
 ### Trace an optional webhook
 

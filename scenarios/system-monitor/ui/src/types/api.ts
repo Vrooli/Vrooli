@@ -133,16 +133,6 @@ export interface APIResponse<T> {
   status: number;
 }
 
-export interface FleetRental {
-  provider: 'hetzner' | 'digitalocean' | 'adopted-vps';
-  region?: string;
-  monthly_minor: number;
-  currency: string;
-  tax_basis: 'pre-tax' | 'tax-inclusive';
-  price_observed_at: string;
-  cleanup_due_at?: string;
-}
-
 export interface MachineBridge {
   id: string;
   name: string;
@@ -160,8 +150,6 @@ export interface MachineBridge {
 
 export interface Machine {
   remote_unavailable?: boolean;
-  rental?: FleetRental;
-  rental_unavailable?: boolean;
   bridge?: MachineBridge;
   read_access?: boolean;
   comparison_binding?: string;

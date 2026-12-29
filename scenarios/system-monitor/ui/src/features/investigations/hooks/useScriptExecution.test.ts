@@ -5,6 +5,7 @@ import { create } from '@bufbuild/protobuf';
 import { ScriptExecutionStatus } from '../../../types';
 import { useScriptExecution } from './useScriptExecution';
 import { REQUEST_DEADLINE_MS } from '../../../shared/asyncRequest';
+import { SignInFirst } from '../../../shared/signIn/SignInFirst';
 import { InvestigationScriptSchema } from '@vrooli/proto-types/system-monitor/v1/scripts/scripts_pb';
 import { SCRIPT_EXECUTION_DEADLINE_MS } from './useScriptExecution';
 
@@ -57,7 +58,22 @@ describe('useScriptExecution', () => {
     expect(result.current.modalState.scriptResults).toMatchObject({ isOpen: true, scriptId: 'disk-check' });
     expect(result.current.modalState.scriptResults.execution?.executionId).toBe('exec-1');
     expect(result.current.modalState.scriptEditor.isOpen).toBe(false);
-    expect(mocks.protoFetch).toHaveBeenCalledWith('/investigations/scripts/disk-check/execute', expect.anything(), expect.objectContaining({ method: 'POST', body: JSON.stringify({ content: 'echo ok' }) }));
+    expect(mocks.protoFetch).toHaveBeenCalledWith('/investigations/scripts/disk-check/execute', expect.anything(), expect.objectContaining({ method: 'POST', body: '{}' }));
+  });
+
+  it('sends the text of a script only when the person changed it, also after a sign-in', async () => {
+    mocks.protoFetch.mockRejectedValueOnce(new SignInFirst()).mockResolvedValue({ execution: { status: ScriptExecutionStatus.COMPLETED } });
+    const sent = () => (mocks.protoFetch.mock.lastCall?.[2] as { body: string }).body;
+    const { result } = renderHook(() => useScriptExecution());
+    act(() => { result.current.openScriptEditor(script, 'echo ok', 'edit'); });
+    await act(async () => { await result.current.executeScript('disk-check', 'echo mine'); });
+    expect(sent()).toBe(JSON.stringify({ content: 'echo mine' }));
+    expect(result.current.modalState.scriptEditor).toMatchObject({ isOpen: true, scriptContent: 'echo mine' });
+    await act(async () => { await result.current.executeScript('disk-check', 'echo mine'); });
+    expect(sent()).toBe(JSON.stringify({ content: 'echo mine' }));
+    act(() => { result.current.openScriptEditor(script, 'echo ok', 'view'); });
+    await act(async () => { await result.current.executeScript('disk-check', 'echo ok'); });
+    expect(sent()).toBe('{}');
   });
 
   it.each([new Error('script unavailable'), 'offline'])('holds an unconfirmed execution until its outcome is checked (%s)', async error => {

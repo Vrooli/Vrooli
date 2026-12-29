@@ -54,32 +54,14 @@ describe('Vega account', () => {
   });
 });
 
-it('rechecks scoped rental evidence for disconnect and never presents an incomplete list as free', async () => {
-  const machine = {
-    id: 'build', name: 'Build server', status: 'ready', online: true, heartbeat_fresh: true,
-    grant_level: 'read', dispatchable: true, comparison_binding: 'current',
-    rental: { provider: 'digitalocean', region: 'nyc3', monthly_minor: 599, currency: 'USD', tax_basis: 'pre-tax',
-      price_observed_at: '2025-01-01T00:00:00Z', cleanup_due_at: '2025-01-02T00:00:00Z' },
-  };
-  const fetch = vi.fn<typeof globalThis.fetch>()
-    .mockResolvedValueOnce(Response.json(connected))
-    .mockResolvedValueOnce(Response.json([machine, { ...machine, id: 'old', name: 'Stale link', heartbeat_fresh: false }]))
-    .mockResolvedValueOnce(Response.json([]));
+it('points to the rentals that go on costing money before it disconnects', async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(Response.json(connected));
   vi.stubGlobal('fetch', fetch);
-  render(<VegaAccount billing={{ manage: '/manage-rentals', receipts: '/rent-compute' }} />);
-  expect(await screen.findByText('Build server')).toBeVisible();
-  expect(screen.getByText('DigitalOcean · nyc3')).toBeVisible();
-  expect(screen.getByText(/Approved estimate/)).toBeVisible();
-  expect(screen.queryByText('Stale link')).toBeNull();
-  expect(screen.getByText(/Cleanup overdue/)).toBeVisible();
-  fireEvent.click(screen.getByText('Disconnect'));
-  expect(await screen.findByText(/No linked rental terms/)).toBeVisible();
+  render(<VegaAccount billing={{ manage: '/manage-rentals' }} />);
+  fireEvent.click(await screen.findByText('Disconnect'));
   expect(screen.getByRole('heading', { name: 'Provider billing' })).toHaveFocus();
-  expect(screen.queryByText('Build server')).toBeNull();
-  expect(screen.getByText(/Offline or unlinked/)).toBeVisible();
+  expect(screen.getByText(/may still incur charges/)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Open Compute Manager' })).toHaveAttribute('href', '/manage-rentals');
-  expect(screen.getByRole('link', { name: 'Rental request lookup' })).toHaveAttribute('href', '/rent-compute');
-  expect(fetch.mock.calls.filter(([url]) => String(url).endsWith('/machines?view=fleet'))).toHaveLength(2);
   const posts = fetch.mock.calls.filter(([, init]) => init?.method === 'POST');
-  expect(posts.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ workspace: 'vega', action: 'resume' }]);
+  expect(posts.map(([, init]) => init?.body)).toEqual([JSON.stringify({ workspace: 'vega', action: 'resume' })]);
 });

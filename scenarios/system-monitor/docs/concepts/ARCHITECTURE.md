@@ -48,7 +48,8 @@ The fixed-order detail composition is a candidate refinement, not an accepted fe
 
 ## Machine selection and remote presence
 
-The header selects one machine for the whole view. Fleet, the machine drawer
+The header selects one machine for the whole view. On Plan the page's own picker
+does, because it can also show every computer. Fleet, the machine picker
 and the identity strip derive access from discovery. A remote read waits for
 a fresh, dispatchable enrollment with read access and a verified binding.
 The binding pins the node, enrollment generation and owner revision. A deep
@@ -129,6 +130,23 @@ Router setup, middleware wiring, graceful shutdown, database initialization, and
 
 ### Clock and ConfigStore
 `Clock` interface abstracts time operations for deterministic testing. `ConfigStore` interface abstracts configuration file I/O. Both are injected via functional options.
+
+### Tasks on every computer
+
+`api/internal/tasks` keeps what a person asked for, in its own tables
+(`schema.sql`, `files.sql`). It never decides when work starts: it sends a run to
+the queue of the computer it is for, and reads that queue for its state. A run's
+id is stable and every queue remembers ids for good, so a send whose answer was
+lost is safe to repeat.
+
+| Part | Role |
+|------|------|
+| `Fleet` | Calls a computer: this one in process, others through Bridge |
+| `Compute` | Asks Compute Manager for computers, offers and reviewed rentals, with the caller's own proof |
+| `Source` | Read-only rows of work another app owns. A source that cannot be read is named, never shown as empty |
+| `Run` | The loop that sends waiting runs, follows running ones and starts the next round |
+
+The list never asks Compute Manager, which itself reads this list.
 
 ## Memory pressure
 

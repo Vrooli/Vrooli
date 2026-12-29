@@ -112,7 +112,7 @@ func hasOwnerActionAlert(t *testing.T, repo *memory.MemoryRepository) bool {
 	return false
 }
 
-type failingAlertRepository struct{ memory.MemoryRepository }
+type failingAlertRepository struct{ *memory.MemoryRepository }
 
 func (failingAlertRepository) GetActiveAlerts(context.Context) ([]*models.Alert, error) {
 	return nil, context.DeadlineExceeded

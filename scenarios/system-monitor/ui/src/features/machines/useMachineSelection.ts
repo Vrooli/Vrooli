@@ -12,9 +12,8 @@ export function useMachineSelection() {
   const location = useLocation();
   const navigate = useNavigate();
   const selectedMachineID = new URLSearchParams(location.search).get('machine') ?? '';
-  const fleet = location.pathname === '/fleet';
   const { machines, discovery: state, retryDiscovery } = useMachineInventory(
-    selectedMachineID, fleet, Boolean(selectedMachineID) || location.pathname === '/plan' || fleet,
+    selectedMachineID, Boolean(selectedMachineID) || location.pathname === '/plan' || location.pathname === '/fleet',
   );
   const selectMachine = useCallback((machineID: string) => {
     if (machineID === selectedMachineID) return;
@@ -43,20 +42,18 @@ export function useMachineSelection() {
   };
 }
 
-/** Only Fleet and the billing panel request owner-scoped rental terms. */
-export function useMachineInventory(selectedMachineID: string, fleet: boolean, watchInventory: boolean) {
+function useMachineInventory(selectedMachineID: string, watchInventory: boolean) {
   const [machines, setMachines] = useState<Machine[]>([]);
   const [discovery, setDiscovery] = useState<DiscoveryState>('loading');
-  const scope = JSON.stringify([selectedMachineID, fleet]);
+  const scope = selectedMachineID;
   const [verifiedScope, setVerifiedScope] = useState(scope);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (fleet && document.visibilityState !== 'visible') return;
     let current = true;
     const controller = new AbortController();
-    void requestWithDeadline(controller, signal => fetchMachines(signal, fleet)).then(result => {
-      if (!current || result.kind === 'aborted' || (fleet && document.visibilityState !== 'visible')) return;
+    void requestWithDeadline(controller, signal => fetchMachines(signal)).then(result => {
+      if (!current || result.kind === 'aborted') return;
       setVerifiedScope(scope);
       if (result.kind === 'timeout') {
         setDiscovery('error');
@@ -69,7 +66,7 @@ export function useMachineInventory(selectedMachineID: string, fleet: boolean, w
       if (current) { setVerifiedScope(scope); setDiscovery('error'); }
     });
     return () => { current = false; controller.abort(); };
-  }, [attempt, scope, fleet]);
+  }, [attempt, scope]);
 
   // Revalidate the shared inventory, never poll each machine. Background
   // reads preserve the current selection until discovery settles.
@@ -79,19 +76,12 @@ export function useMachineInventory(selectedMachineID: string, fleet: boolean, w
       if (document.visibilityState === 'visible') setAttempt(value => value + 1);
     };
     const timer = window.setInterval(recheck, 60_000);
-    // Invalidate the request as well as its result. A late response from
-    // the previous owner must never repopulate a hidden or restored page.
-    const visibility = () => {
-      if (!fleet) { recheck(); return; }
-      setMachines(rows => rows.map(({ rental: _rental, ...machine }) => machine));
-      setAttempt(value => value + 1);
-    };
-    document.addEventListener('visibilitychange', visibility);
+    document.addEventListener('visibilitychange', recheck);
     return () => {
       window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', visibility);
+      document.removeEventListener('visibilitychange', recheck);
     };
-  }, [watchInventory, fleet]);
+  }, [watchInventory]);
 
   const retryDiscovery = useCallback(() => {
     setDiscovery('loading');

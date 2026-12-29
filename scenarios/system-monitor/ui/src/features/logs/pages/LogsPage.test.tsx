@@ -91,9 +91,9 @@ describe('LogsPage', () => {
     previous.unmount();
     const since = '2026-05-07T09:00:00.000Z';
     const until = '2026-05-07T09:15:00.000Z';
-    window.history.replaceState({}, '', '/logs?' + new URLSearchParams({ since, until }));
+    window.history.replaceState({}, '', '/logs?' + new URLSearchParams({ since, until }).toString());
     const next = render(<LogsPage />);
-    await waitFor(() => expect(fetchLogs).toHaveBeenCalledTimes(2));
+    await waitFor(() => { expect(fetchLogs).toHaveBeenCalledTimes(2); });
     expect(vi.mocked(fetchLogs).mock.calls[1]?.[0].filters).toMatchObject({ since, until });
     next.unmount();
     window.history.replaceState({}, '', '/');
@@ -216,7 +216,7 @@ describe('LogsPage', () => {
     expect(screen.getByRole('article', { name: 'Selected log entry' })).toBeInTheDocument();
   });
 
-  it('copies the complete message and reports clipboard failure honestly', async () => {
+  it('copies the complete message, or shows it selected where the browser copies nothing', async () => {
     const previous = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
     const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'));
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
@@ -227,7 +227,11 @@ describe('LogsPage', () => {
       await screen.findByText('Message copied');
       expect(writeText).toHaveBeenCalledWith('first');
       fireEvent.click(screen.getByRole('button', { name: 'Copy message' }));
-      await screen.findByText('Could not copy message');
+      const text = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Message to copy' });
+      expect(text).toHaveValue('first');
+      expect(text).toHaveFocus();
+      expect([text.selectionStart, text.selectionEnd]).toEqual([0, 5]);
+      expect(screen.getByText(/press Ctrl\+C/)).toBeInTheDocument();
     } finally {
       if (previous) Object.defineProperty(navigator, 'clipboard', previous);
       else Reflect.deleteProperty(navigator, 'clipboard');

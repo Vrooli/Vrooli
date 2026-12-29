@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { Copy, Check, RefreshCw } from 'lucide-react';
 import { ErrorBoundary as RclErrorBoundary } from '@vrooli/react-component-library/ErrorBoundary/1';
+import { writeClipboardText } from '@vrooli/react-component-library/CopyIconButton/1';
 import { Button } from '@vrooli/react-component-library/Button/2';
 import { ActionButton } from './ActionButton';
+import { CopyByHand } from './CopyByHand';
 
 interface Props {
   children: ReactNode;
@@ -19,6 +21,7 @@ interface Failure {
 export function SystemMonitorErrorBoundary({ children, fallback, onError }: Props) {
   const [failure, setFailure] = useState<Failure | null>(null);
   const [copied, setCopied] = useState(false);
+  const [byHand, setByHand] = useState<string>();
   const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
@@ -43,12 +46,8 @@ export function SystemMonitorErrorBoundary({ children, fallback, onError }: Prop
       `Component Stack:\n${failure.info.componentStack}`,
       `Browser Info:\n- User Agent: ${navigator.userAgent}\n- URL: ${window.location.href}\n- Timestamp: ${Date.now()}`,
     ].join('\n\n');
-    try {
-      await navigator.clipboard.writeText(details);
-      setCopied(true);
-    } catch (error) {
-      console.error('Failed to copy to clipboard:', error);
-    }
+    if (await writeClipboardText(details)) setCopied(true);
+    else setByHand(details);
   };
 
   return (
@@ -58,6 +57,7 @@ export function SystemMonitorErrorBoundary({ children, fallback, onError }: Prop
         onRetry={() => {
           setFailure(null);
           setCopied(false);
+          setByHand(undefined);
           setRetryCount(count => count + 1);
         }}
         fallback={fallback}
@@ -82,6 +82,7 @@ export function SystemMonitorErrorBoundary({ children, fallback, onError }: Prop
           <Button type="button" variant="secondary" size="sm" shape="square" onClick={() => { window.location.reload(); }}>
             <RefreshCw size={16} /> Reload page
           </Button>
+          {byHand && <CopyByHand text={byHand} label="Error report to copy" />}
         </div>
       )}
     </>

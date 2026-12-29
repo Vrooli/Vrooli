@@ -89,7 +89,20 @@ const mountApp = () => {
     .catch((error: unknown) => { console.error('App notifications could not initialize', error); });
 };
 
-void initBridge().finally(mountApp);
+/** In development, one named state of the Plan page over an invented world: `/?scene=sm`. */
+const mountScene = async (): Promise<boolean> => {
+  if (!import.meta.env.DEV) return false;
+  const options = new URLSearchParams(window.location.search);
+  const scene = options.get('scene');
+  if (!scene) return false;
+  const { startScene } = await import('./features/plan/scene');
+  const ready = await startScene(scene, options);
+  mountApp();
+  ready();
+  return true;
+};
+
+void initBridge().finally(() => { void mountScene().then(isScene => { if (!isScene) mountApp(); }); });
 
 let spatialNav: import("@vrooli/iframe-bridge/spatial").SpatialNavController | undefined;
 let disposed = false;

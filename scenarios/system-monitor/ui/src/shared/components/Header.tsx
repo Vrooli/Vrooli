@@ -34,7 +34,7 @@ interface HeaderProps {
   onSelectMachine?: (machineID: string) => void;
   onFleet?: () => void;
   onAddMachine?: () => void;
-  machineDiscovery?: 'loading' | 'ready' | 'error';
+  machineDiscovery?: 'loading' | 'ready' | 'error' | 'signed-out';
   onRetryMachines?: () => void;
   terminalDisabledReason?: string;
 }
@@ -158,10 +158,10 @@ export const Header = ({
                 onAddMachine={onAddMachine}
               />
             ) : (
-              <ActionButton type="button" className="machine-discovery-fallback" variant="secondary" onClick={() => { retryFocusPending.current = true; onRetryMachines?.(); }} disabled={machineDiscovery === 'loading'}
-                aria-label={`${selectedMachineID || 'This machine'}; ${machineDiscovery === 'loading' ? 'checking machine list' : machineDiscovery === 'error' ? 'machine list unavailable; retry' : 'machine list empty; retry'}`}>
+              <ActionButton type="button" className="machine-discovery-fallback" data-state={machineDiscovery} variant="secondary" onClick={() => { retryFocusPending.current = true; onRetryMachines?.(); }} disabled={machineDiscovery === 'loading'}
+                aria-label={`${selectedMachineID || 'This machine'}; ${machineDiscovery === 'signed-out' ? 'sign in to see the others' : machineDiscovery === 'loading' ? 'checking machine list' : machineDiscovery === 'error' ? 'machine list unavailable; retry' : 'machine list empty; retry'}`}>
                 <span className="machine-discovery-fallback__subject">{selectedMachineID || 'This machine'}</span>
-                <span>{machineDiscovery === 'loading' ? 'Checking' : 'Retry'}</span>
+                <span>{machineDiscovery === 'signed-out' ? 'Sign in' : machineDiscovery === 'loading' ? 'Checking' : 'Retry'}</span>
               </ActionButton>
             )}
           </div>

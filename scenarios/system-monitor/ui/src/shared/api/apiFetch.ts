@@ -3,27 +3,15 @@ import { buildRootUrl, buildUrl as buildApiUrl } from '../../lib/api-client';
 import type { APIError, ErrorCode, ErrorDetail, RecoveryAction } from '../../types';
 import { isAbortError } from '../utils/errors';
 import { isRecord } from '../utils/typeGuards';
+import { gate } from '../signIn/gate';
+import { SignInFirst } from '../signIn/SignInFirst';
+import { ApiErrorException } from './ApiErrorException';
 import { applyRemoteSubject, remoteSubjectQuery } from './remoteSubject';
 
-/**
- * Error subclass that also carries the normalized APIError fields.
- *
- * Thrown by the fetch helpers so that callers can `throw` a real `Error`
- * (satisfying lint/runtime expectations) while still reading `.error`,
- * `.detail`, and `.timestamp` exactly as before via `isApiError`/`toApiError`.
- */
-export class ApiErrorException extends Error implements APIError {
-  error: string;
-  detail?: ErrorDetail;
-  timestamp?: string;
-
-  constructor(payload: APIError) {
-    super(payload.error);
-    this.name = 'ApiErrorException';
-    this.error = payload.error;
-    this.detail = payload.detail;
-    this.timestamp = payload.timestamp;
-  }
+/** What a call may say besides the browser's own options. */
+export interface ApiRequest extends RequestInit {
+  /** The app asks for this by itself on every page, so it never opens the sign-in. */
+  background?: boolean;
 }
 
 /** Merge a base header record with an optional `HeadersInit` into a plain object. */
@@ -182,15 +170,33 @@ async function withDesktopAuth(url: string, options?: RequestInit): Promise<Requ
   return { ...options, headers };
 }
 
+/** `fetch` with this app's own proof of who is asking, for a client that makes its own requests. */
+export const authorizedFetch: typeof fetch = async (input, init) => {
+  const url = input instanceof Request ? input.url : String(input);
+  return fetch(input, await withDesktopAuth(url, init));
+};
+
+function sentOptions(options?: ApiRequest): RequestInit | undefined {
+  if (options?.background === undefined) return options;
+  const { background: _, ...sent } = options;
+  return sent;
+}
+
 /** Execute the transport phase shared by both JSON and protobuf requests. */
-async function fetchSuccessfulResponse(url: string, options?: RequestInit): Promise<Response> {
-  let response: Response;
+async function fetchSuccessfulResponse(url: string, asked: ApiRequest | undefined, options: RequestInit | undefined): Promise<Response> {
+  let response: Response | undefined;
   try {
-    response = await fetch(url, options);
+    response = await gate.pass({
+      send: async () => fetch(url, await withDesktopAuth(url, options)),
+      changes: !['GET', 'HEAD'].includes((asked?.method ?? 'GET').toUpperCase()),
+      background: asked?.background,
+      signal: asked?.signal,
+    });
   } catch (err) {
     if (isAbortError(err)) throw err;
     throw new ApiErrorException(networkError());
   }
+  if (!response) throw new SignInFirst();
   if (!response.ok) throw new ApiErrorException(await parseErrorResponse(response));
   return response;
 }
@@ -227,17 +233,17 @@ function invalidResponseFormat(): ApiErrorException {
  * Supply a parser when the caller needs a typed response. Without one, the
  * JSON body remains unknown and must be validated by its consumer.
  */
-export function apiFetch(path: string, options?: RequestInit): Promise<unknown>;
-export function apiFetch<T>(path: string, parser: (data: unknown) => T, options?: RequestInit): Promise<T>;
+export function apiFetch(path: string, options?: ApiRequest): Promise<unknown>;
+export function apiFetch<T>(path: string, parser: (data: unknown) => T, options?: ApiRequest): Promise<T>;
 export async function apiFetch<T>(
   path: string,
-  parserOrOptions?: ((data: unknown) => T) | RequestInit,
-  options?: RequestInit,
+  parserOrOptions?: ((data: unknown) => T) | ApiRequest,
+  options?: ApiRequest,
 ): Promise<T | unknown> {
   const parser = typeof parserOrOptions === 'function' ? parserOrOptions : undefined;
   const requestOptions = typeof parserOrOptions === 'function' ? options : parserOrOptions;
   const url = buildApiUrl(applyRemoteSubject(path));
-  const response = await fetchSuccessfulResponse(url, await withDesktopAuth(url, requestOptions));
+  const response = await fetchSuccessfulResponse(url, requestOptions, sentOptions(requestOptions));
   const json = await readJsonResponse(response);
   if (!parser) return json;
   try {
@@ -260,19 +266,19 @@ interface ProtoParser<T> {
 export async function protoFetch<T>(
   path: string,
   parser: ProtoParser<T>,
-  options?: RequestInit,
+  options?: ApiRequest,
 ): Promise<T> {
   const connectCall = buildConnectCall(path, options);
   const binary = connectCall && parser.binary;
   const url = connectCall ? buildRootUrl(connectCall.procedure + remoteSubjectQuery(path)) : buildApiUrl(applyRemoteSubject(path));
   const requestOptions: RequestInit = {
-    ...options,
+    ...sentOptions(options),
     method: connectCall ? 'POST' : options?.method,
     body: connectCall && binary ? new Uint8Array(binary.encode(connectCall.body))
       : connectCall ? JSON.stringify(connectCall.body) : options?.body,
     headers: mergeHeaders({ 'Content-Type': binary ? 'application/proto' : 'application/json' }, options?.headers),
   };
-  const response = await fetchSuccessfulResponse(url, await withDesktopAuth(url, requestOptions));
+  const response = await fetchSuccessfulResponse(url, options, requestOptions);
   if (binary) {
     const bytes = await response.arrayBuffer();
     try {
@@ -465,10 +471,6 @@ function buildConnectCall(rawPath: string, options?: RequestInit): ConnectCall |
         },
         unwrap: identity,
       };
-    case '/capacity/check-remote-job-fit':
-      return { procedure: `${capacity}/CheckRemoteJobFit`, body, unwrap: identity };
-    case '/capacity/check-job-fit':
-      return { procedure: `${capacity}/CheckJobFit`, body, unwrap: identity };
     case '/capacity/policy':
       if (method === 'POST' || method === 'PUT') {
         return { procedure: `${capacity}/SetCapacityPolicy`, body, unwrap: identity };

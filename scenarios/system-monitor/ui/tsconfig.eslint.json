@@ -5,8 +5,7 @@
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
     "src/test-utils/**/*",
-    "vite.config.ts",
-    "vitest.config.ts"
+    "vite.config.ts"
   ],
   "exclude": []
 }

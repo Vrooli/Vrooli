@@ -160,7 +160,7 @@ describe('useInvestigationAgents', () => {
     let spawnError: unknown;
 
     await act(async () => {
-      spawn = result.current.spawnAgent({ autoFix: false, note: 'inspect the incident' }).catch(error => { spawnError = error; });
+      spawn = result.current.spawnAgent({ autoFix: false, note: 'inspect the incident' }).catch((error: unknown) => { spawnError = error; });
       await vi.advanceTimersByTimeAsync(15_000);
       await spawn;
     });

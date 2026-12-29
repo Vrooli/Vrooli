@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/pprof"
 
+	"github.com/vrooli/api-core/authn"
+	"github.com/vrooli/api-core/browsersession"
 	alertsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/alerts/alertsconnect"
 	capacityconnect "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/capacity/capacityconnect"
 	devicegraphconnect "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/devicegraph/devicegraphconnect"
@@ -23,7 +25,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/handlers"
 )
 
-func buildRouter(cfg *config.Config, health *handlers.HealthHandler, metrics *handlers.MetricsHandler, investigation *handlers.InvestigationHandler, report *handlers.ReportHandler, settings *handlers.SettingsHandler, maintenance *handlers.MaintenanceHandler, capacity *handlers.CapacityHandler, forensicsH *handlers.ForensicsHandler, logsH *handlers.LogsHandler, diskPressure *handlers.DiskPressureHandler, deviceGraph *handlers.DeviceGraphHandler, alerts *handlers.AlertsHandler, ownerAlerts *handlers.OwnerAlertsHandler, compute *handlers.ComputeHandler) http.Handler {
+func buildRouter(cfg *config.Config, health *handlers.HealthHandler, metrics *handlers.MetricsHandler, investigation *handlers.InvestigationHandler, report *handlers.ReportHandler, settings *handlers.SettingsHandler, maintenance *handlers.MaintenanceHandler, capacity *handlers.CapacityHandler, forensicsH *handlers.ForensicsHandler, logsH *handlers.LogsHandler, diskPressure *handlers.DiskPressureHandler, deviceGraph *handlers.DeviceGraphHandler, alerts *handlers.AlertsHandler, ownerAlerts *handlers.OwnerAlertsHandler, tasks *handlers.TasksHandler, compute *authn.Relay) http.Handler {
 	r := http.NewServeMux()
 	mountHostedAccount(r)
 	mountDebugRoutes(cfg, r)
@@ -39,24 +41,20 @@ func buildRouter(cfg *config.Config, health *handlers.HealthHandler, metrics *ha
 	r.HandleFunc("GET /api/v1/reports/schedule-runs", report.HandleListWeeklyScheduleRuns)
 	r.HandleFunc("GET /api/v1/machines", metrics.HandleGetMachines)
 	r.HandleFunc("GET /api/v1/machines/connect", metrics.HandleMachineConnect)
-	r.HandleFunc("POST /api/v1/machines/connect/pairing-code", metrics.HandleIssueMachinePairingCode)
-	r.HandleFunc("POST /api/v1/machines/connect/requests/{id}/decision", metrics.HandleDecideMachinePairing)
 	r.HandleFunc("POST /api/v1/machines/{id}/monitor-access", metrics.HandleGrantMachineMonitorAccess)
 	r.HandleFunc("POST /api/v1/machines/{id}/rename", metrics.HandleRenameMachine)
 	r.HandleFunc("POST /api/v1/machines/{id}/permissions", metrics.HandleApplyMachinePermissions)
 	r.HandleFunc("POST /api/v1/machines/{id}/forget", metrics.HandleForgetMachine)
 	r.HandleFunc("GET /api/v1/scenario-links", handlers.HandleScenarioLink)
+	if tasks != nil {
+		r.Handle(tasks.Mount())
+	}
 	if compute != nil {
-		r.HandleFunc("GET /api/v1/compute/providers", compute.HandleCatalogue)
-		r.HandleFunc("POST /api/v1/compute/preview", compute.HandlePreview)
-		r.HandleFunc("GET /api/v1/compute/instances", compute.HandleListInstances)
-		r.HandleFunc("POST /api/v1/compute/instances", compute.HandleRequest)
-		r.HandleFunc("GET /api/v1/compute/instances/{id}", compute.HandleGetInstance)
-		r.HandleFunc("POST /api/v1/compute/instances/{id}/release", compute.HandleRelease)
-		r.HandleFunc("POST /api/v1/compute/instances/{id}/renewal", compute.HandleRenewal)
-		r.HandleFunc("GET /api/v1/compute/receipts/spend/{key}", compute.HandleSpendReceipt)
-		r.HandleFunc("GET /api/v1/compute/receipts/release/{key}", compute.HandleDestroyReceipt)
-		r.HandleFunc("GET /api/v1/compute/receipts/renewal/{key}", compute.HandleRenewalReceipt)
+		for _, path := range compute.Paths() {
+			r.Handle(path, compute)
+		}
+		// One sign-in on this computer covers this app and Compute Manager.
+		r.Handle(browsersession.DoorPath, browsersession.NewDoor(compute.Auth, "compute-manager:write"))
 	}
 	r.HandleFunc("GET /api/v1/metrics/devices", deviceGraph.HandleGetDeviceGraph)
 	// Remote machine selection uses the REST query form so the node id can

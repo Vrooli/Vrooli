@@ -21,8 +21,6 @@ import (
 
 var errBridgeUnavailable = errors.New("bridge is unavailable")
 
-const pairingCodeTTLSeconds = 600
-
 type machineConnectView struct {
 	BridgeAvailable     bool                 `json:"bridge_available"`
 	EnrollmentAvailable bool                 `json:"enrollment_available"`
@@ -50,30 +48,6 @@ type pairingPresetView struct {
 	GrantLevel  string   `json:"grant_level,omitempty"`
 	Elevated    bool     `json:"elevated,omitempty"`
 	Withholds   []string `json:"withholds,omitempty"`
-}
-
-type pairingCodeRequest struct {
-	Name   string `json:"name"`
-	Preset string `json:"preset"`
-}
-
-type pairingCodeResponse struct {
-	Code                  string   `json:"code"`
-	ControlPlanePublicKey string   `json:"control_plane_public_key"`
-	ExpiresAt             string   `json:"expires_at,omitempty"`
-	Preset                string   `json:"preset"`
-	Scopes                []string `json:"scopes"`
-}
-
-type pairingDecisionRequest struct {
-	Approve           bool     `json:"approve"`
-	Preset            string   `json:"preset"`
-	ConfirmationWords []string `json:"confirmation_words"`
-}
-
-type pairingDecisionResponse struct {
-	NodeID   string `json:"node_id,omitempty"`
-	Approved bool   `json:"approved"`
 }
 
 type grantAccessResponse struct {
@@ -190,102 +164,6 @@ func (h *MetricsHandler) HandleMachineConnect(w http.ResponseWriter, r *http.Req
 		view.PendingRequests = append(view.PendingRequests, row)
 	}
 	_ = httputil.JSON(w, view)
-}
-
-// HandleIssueMachinePairingCode mints a one-time join code with a scope set
-// resolved from Bridge's own presets. The browser never submits arbitrary
-// grants, so a malformed request cannot widen the permission ceiling.
-func (h *MetricsHandler) HandleIssueMachinePairingCode(w http.ResponseWriter, r *http.Request) {
-	if !h.requireMachineMutationOperator(w, r) {
-		return
-	}
-	if h.bridge == nil {
-		httputil.HandleError(w, h.log, r, apierrors.Unavailable("Vrooli Bridge"))
-		return
-	}
-	var input pairingCodeRequest
-	if err := decodeJSONBody(r, &input); err != nil {
-		httputil.HandleError(w, h.log, r, apierrors.Validation("body", err.Error()))
-		return
-	}
-	input.Name = strings.TrimSpace(input.Name)
-	if input.Name == "" || len(input.Name) > 128 || strings.ContainsAny(input.Name, "\r\n\t") {
-		httputil.HandleError(w, h.log, r, apierrors.Validation("name", "provide a machine name up to 128 characters"))
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
-	defer cancel()
-	preset, presetErr := h.resolvePreset(ctx, input.Preset)
-	if presetErr != nil {
-		httputil.HandleError(w, h.log, r, presetErr)
-		return
-	}
-	issued, err := h.bridge.IssueCode(ctx, nodereach.CodeRequest{
-		Name: input.Name, Scopes: preset.Scopes, TTLSeconds: pairingCodeTTLSeconds,
-	}, 5*time.Second)
-	if err != nil {
-		h.writeBridgeError(w, r, err, "issue a pairing code")
-		return
-	}
-	response := pairingCodeResponse{
-		Code: issued.GetCode(), ControlPlanePublicKey: issued.GetControlPlanePublicKey(),
-		Preset: preset.Name, Scopes: append([]string(nil), preset.Scopes...),
-	}
-	if issued.GetExpiresAt().IsValid() {
-		response.ExpiresAt = issued.GetExpiresAt().AsTime().UTC().Format(time.RFC3339)
-	}
-	_ = httputil.JSON(w, response)
-}
-
-// HandleDecideMachinePairing approves or rejects one pending join request.
-// Approval requires both a server-resolved preset and the confirmation words
-// the joining machine displayed; Bridge validates those words again.
-func (h *MetricsHandler) HandleDecideMachinePairing(w http.ResponseWriter, r *http.Request) {
-	if !h.requireMachineMutationOperator(w, r) {
-		return
-	}
-	if h.bridge == nil {
-		httputil.HandleError(w, h.log, r, apierrors.Unavailable("Vrooli Bridge"))
-		return
-	}
-	requestID := strings.TrimSpace(r.PathValue("id"))
-	if requestID == "" || len(requestID) > 256 {
-		httputil.HandleError(w, h.log, r, apierrors.Validation("id", "provide a pairing request id"))
-		return
-	}
-	var input pairingDecisionRequest
-	if err := decodeJSONBody(r, &input); err != nil {
-		httputil.HandleError(w, h.log, r, apierrors.Validation("body", err.Error()))
-		return
-	}
-	decision := nodereach.DecideRequest{RequestID: requestID, Approve: input.Approve}
-	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
-	defer cancel()
-	if input.Approve {
-		words := make([]string, 0, len(input.ConfirmationWords))
-		for _, word := range input.ConfirmationWords {
-			if trimmed := strings.TrimSpace(word); trimmed != "" {
-				words = append(words, trimmed)
-			}
-		}
-		if len(words) == 0 {
-			httputil.HandleError(w, h.log, r, apierrors.Validation("confirmation_words", "confirm the words shown on the joining machine"))
-			return
-		}
-		preset, err := h.resolvePreset(ctx, input.Preset)
-		if err != nil {
-			httputil.HandleError(w, h.log, r, err)
-			return
-		}
-		decision.Scopes = preset.Scopes
-		decision.ConfirmationWords = words
-	}
-	nodeID, err := h.bridge.Decide(ctx, decision, 5*time.Second)
-	if err != nil {
-		h.writeBridgeError(w, r, err, "decide the pairing request")
-		return
-	}
-	_ = httputil.JSON(w, pairingDecisionResponse{NodeID: nodeID, Approved: input.Approve})
 }
 
 // HandleGrantMachineMonitorAccess adds the minimum read scopes Vega needs to a

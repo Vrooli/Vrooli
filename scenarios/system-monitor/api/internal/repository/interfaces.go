@@ -91,7 +91,7 @@ type ProcessTimelineQuery struct {
 	Start time.Time
 	End   time.Time
 	Owner string // optional scenario filter; "" means all owners
-	Top   int    // optional cap on ranked rows returned; <=0 means a default
+	Top   int    // ranked-row cap; <=0 means a default, AllProcessTimelineGroups returns all accumulated groups
 	Rank  string // "cpu" (default), "cpu_seconds", "rss", "swap", or "gpu"
 }
 
@@ -253,6 +253,42 @@ type AlertRepository interface {
 
 	// GetActiveAlerts retrieves all unresolved alerts
 	GetActiveAlerts(ctx context.Context) ([]*models.Alert, error)
+}
+
+// AlertNotificationOutboxRepository atomically records alert state changes
+// with their Notification Hub event intents. The outbox belongs to System
+// Monitor; it does not change the shared Vrooli Events event contract.
+type AlertNotificationOutboxRepository interface {
+	CreateAlertWithNotification(ctx context.Context, alert *models.Alert, notification AlertNotificationIntent) error
+	UpdateAlertWithNotification(ctx context.Context, alert *models.Alert, notification AlertNotificationIntent) error
+	PendingAlertNotifications(ctx context.Context, now time.Time, limit int) ([]AlertNotificationOutboxRecord, error)
+	RecordAlertNotificationAttempt(ctx context.Context, id string, now time.Time, accepted bool, terminal bool, errText string, nextAttempt *time.Time) error
+	AlertNotificationOutbox(ctx context.Context, alertID string) ([]AlertNotificationOutboxRecord, error)
+}
+
+// AlertNotificationIntent is an immutable payload snapshot, captured in the
+// same transaction as the alert row change. ID is alertID:transition and must
+// remain stable for retries.
+type AlertNotificationIntent struct {
+	ID          string
+	EventType   string
+	OccurredAt  time.Time
+	PayloadJSON string
+}
+
+// AlertNotificationOutboxRecord is the operator-visible delivery state. An
+// accepted record means Vrooli Events accepted or deduplicated the event; its
+// downstream Notification Hub delivery has its own receipt lifecycle.
+type AlertNotificationOutboxRecord struct {
+	ID          string     `json:"id"`
+	State       string     `json:"state"`
+	Attempts    int        `json:"attempts"`
+	LastError   string     `json:"last_error,omitempty"`
+	NextAttempt *time.Time `json:"next_attempt_at,omitempty"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	EventType   string     `json:"event_type"`
+	OccurredAt  time.Time  `json:"-"`
+	PayloadJSON string     `json:"-"`
 }
 
 // AnomalyRepository handles anomaly data persistence

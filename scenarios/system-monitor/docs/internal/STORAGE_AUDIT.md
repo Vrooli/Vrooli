@@ -13,6 +13,9 @@
   does not ship a migration runner or a permanent compatibility layer.
 - In-memory storage is an explicit non-production test mode only.
 
+- Tasks own their tables in `api/internal/tasks/schema.sql` and `files.sql`,
+  applied with the others at startup.
+
 ## Architecture Status
 
 - Repository interfaces hide the storage engine from services.

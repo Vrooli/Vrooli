@@ -9,7 +9,7 @@
   .json-evidence-reader { height: calc(100dvh - 9rem); min-height: 26rem; padding-bottom: env(safe-area-inset-bottom); }
   .json-evidence-reader__header, .json-evidence-reader__tools { padding: .4rem .6rem; }
   .json-evidence-reader__header h2 { font-size: 1.1rem; }
-  .json-evidence-reader__header span { display: none; }
+  .json-evidence-reader__header > span { display: none; }
   .json-evidence-reader__context { font-size: .8rem; }
   .json-evidence-reader__mobile-status { display: inline; }
 }

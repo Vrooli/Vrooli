@@ -5,6 +5,8 @@ import (
 
 	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
 	engine "github.com/vrooli/vrooli/internal/capacity"
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
+	"github.com/vrooli/vrooli/packages/capacity/schedule"
 	capacitypb "github.com/vrooli/vrooli/packages/proto/gen/go/system-monitor/v1/capacity"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/services"
 )
@@ -284,13 +286,32 @@ func deferredJobToProto(j capacityapp.QueueJob) *capacitypb.DeferredJob {
 		Id: j.ID, Owner: j.Owner, Series: j.Series, Kind: j.Kind, Tier: j.Tier, State: j.State,
 		Hold: j.Hold, Reason: j.Reason, Due: rfc3339(j.Due), Deadline: rfc3339Ptr(j.Deadline),
 		Attempts: int32(j.Attempts), MaxAttempts: int32(j.MaxAttempts),
-		Demand: &capacitypb.DeferredDemand{
-			RamBytes: j.Demand.RAMBytes, CpuMilli: j.Demand.CPUMilli,
-			VramBytes: j.Demand.VRAMBytes, GpuUuid: j.Demand.GPUUUID,
-		},
+		Demand:     deferredDemand(j.Demand),
 		SelfAdmits: j.SelfAdmits, RunSeconds: j.RunSeconds, Measured: j.Measured,
 		Command: j.Command, StartedAt: rfc3339Ptr(j.StartedAt),
 	}
+}
+
+func deferredDemand(d sharedcapacity.Demand) *capacitypb.DeferredDemand {
+	return &capacitypb.DeferredDemand{RamBytes: d.RAMBytes, CpuMilli: d.CPUMilli, VramBytes: d.VRAMBytes, GpuUuid: d.GPUUUID}
+}
+
+// QueuedJobToProto converts one job's record. The environment and the command
+// stay behind: who asks about a job by its id already knows what it sent.
+func QueuedJobToProto(j schedule.Job, created bool) *capacitypb.QueuedJob {
+	out := &capacitypb.QueuedJob{
+		Id: j.ID, Owner: j.Owner, Series: j.Series, State: string(j.State), Hold: j.Hold, Reason: j.LastReason,
+		Demand: deferredDemand(j.Demand), RunSeconds: j.Estimate.Seconds,
+		Due: rfc3339(j.NotBefore), StartedAt: rfc3339Ptr(j.AttemptStartedAt), CompletedAt: rfc3339Ptr(j.FinishedAt),
+		LimitSeconds: j.LimitSeconds, FailureKind: string(j.FailureKind), Created: created,
+	}
+	if j.ExitCode != nil {
+		out.ExitCode = int32(*j.ExitCode)
+	}
+	if j.Peak != (sharedcapacity.Demand{}) {
+		out.Peak = deferredDemand(j.Peak)
+	}
+	return out
 }
 
 // CapacityQueueToProto converts the deferred-work queue to the API message.

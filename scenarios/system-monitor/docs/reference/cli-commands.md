@@ -43,6 +43,16 @@ The control plane installs the CLI from the Go module declared in `.vrooli/servi
 | `maintenance retention apply --days <n> --confirm` | Prune metrics older than the window (destructive) | `POST /api/v1/maintenance/metrics/retention/apply` |
 | `maintenance compact preview` | Preview reclaimable database space (read-only) | `GET /api/v1/maintenance/metrics/compaction/preview` |
 | `maintenance compact apply --confirm` | Compact the database to reclaim space (destructive) | `POST /api/v1/maintenance/metrics/compaction/apply` |
+| `tasks list` | Tasks on every computer, and what could not be read | `TaskService.ListTasks` |
+| `tasks get <id>` | One task | `TaskService.GetTask` |
+| `tasks kinds` | What can be run, and what each needs | `TaskService.ListKinds` |
+| `tasks estimate` | What a task would need, and how that is known | `TaskService.Estimate` |
+| `tasks places` | Where a task fits, or what is short. `--offers` adds computers to rent | `TaskService.FindPlaces` |
+| `tasks plan` | Plan a task from `--kind`, or a command after `--` | `TaskService.PlanTask` |
+| `tasks move <id> <computer>` | Move a task that has not started | `TaskService.UpdateTask` |
+| `tasks reschedule`, `now`, `stop`, `cancel`, `skip`, `restore`, `stop-repeating`, `keep-going`, `retry` | Change one task | `TaskService.UpdateTask` |
+| `tasks rental-change <id>` | The rental change a wish would need: `--longer`, `--when`, `--restore`, `--now` or `--go-on` | `TaskService.FindRentalChange` |
+| `tasks trial`, `tasks trial-result <id>` | Measure a task in up to five minutes | `TaskService.StartTrial`, `GetTrial` |
 
 ## Global Flags
 
@@ -72,6 +82,11 @@ system-monitor investigations trigger --note "CPU stayed above threshold for 10m
 
 # Generate a weekly report
 system-monitor reports generate weekly
+
+# Plan a nightly build on another computer
+system-monitor tasks places --memory 8GB --takes 45m -- make build
+system-monitor tasks plan --computer node:<id> --title "Nightly build" \
+  --when "2027-01-31 02:30" --every day --memory 8GB --takes 45m --dir /srv/app -- make build
 
 # Put the monitor into maintenance mode
 system-monitor settings maintenance --state active

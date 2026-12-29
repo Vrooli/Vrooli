@@ -143,7 +143,7 @@ describe('useSystemMonitor', () => {
       return Promise.resolve(url === '/metrics/current' ? payloads.metrics : {});
     });
     const { result } = renderHook(() => useSystemMonitor(300));
-    await waitFor(() => expect(result.current.detailedMetrics).toBeTruthy());
+    await waitFor(() => { expect(result.current.detailedMetrics).toBeTruthy(); });
     expect(reads).toBe(1);
     const tick = mocks.usePolling.mock.calls.filter(([, interval]) => interval === 5000).at(-1)?.[0] as () => Promise<unknown>;
     await act(async () => { await tick(); });
@@ -401,7 +401,8 @@ describe('useSystemMonitor', () => {
 
   it('refreshes empty local history once when CPU collection warms up', async () => {
     let ready = false;
-    const original = mocks.protoFetch.getMockImplementation()!;
+    const original = mocks.protoFetch.getMockImplementation();
+    if (!original) throw new Error('The usual answers are missing.');
     mocks.protoFetch.mockImplementation((url: string, ...args: unknown[]) => {
       if (url !== '/metrics/current') return original(url, ...args);
       const observedAt = new Date().toISOString();
@@ -412,7 +413,7 @@ describe('useSystemMonitor', () => {
       }));
     });
     const { result } = renderHook(() => useSystemMonitor(60));
-    await waitFor(() => expect(result.current.metrics?.cpu?.state.case).toBe('notYetSampledReason'));
+    await waitFor(() => { expect(result.current.metrics?.cpu?.state.case).toBe('notYetSampledReason'); });
     expect(mocks.fetchMetricsTimeline).toHaveBeenCalledTimes(1);
     ready = true;
     await act(async () => { await result.current.refreshMetrics(); });

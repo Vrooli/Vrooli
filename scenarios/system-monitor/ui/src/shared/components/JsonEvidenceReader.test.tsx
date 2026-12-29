@@ -138,4 +138,13 @@ describe('JsonEvidenceReader', () => {
     expect(await screen.findByText('Copied metadata')).toBeInTheDocument();
     expect(writeText).toHaveBeenCalledWith(raw);
   });
+
+  it('shows the whole record to copy by hand where the browser copies nothing', async () => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+    const raw = '{"n":9007199254740993,"n":1}';
+    render(<JsonEvidenceReader title="Journal metadata" value={raw} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy metadata' }));
+    expect(await screen.findByRole('textbox', { name: 'Metadata to copy' })).toHaveValue(raw);
+    expect(screen.queryByText('Copied metadata')).toBeNull();
+  });
 });

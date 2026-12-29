@@ -41,7 +41,7 @@ describe('SystemMonitorErrorBoundary', () => {
     consoleError.mockRestore();
   });
 
-  it('renders development diagnostics and tolerates clipboard failure', async () => {
+  it('renders development diagnostics and shows the report to copy by hand', async () => {
     vi.stubEnv('NODE_ENV', 'development');
     const writeText = vi.fn().mockRejectedValue(new Error('clipboard blocked'));
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
@@ -50,7 +50,7 @@ describe('SystemMonitorErrorBoundary', () => {
     fireEvent.click(screen.getByText('Development details'));
     expect(screen.getByText(/Component stack:/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Copy error' }));
-    await waitFor(() => { expect(writeText).toHaveBeenCalled(); });
+    expect(await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Error report to copy' })).toHaveValue(writeText.mock.calls[0]?.[0]);
     expect(screen.getByRole('button', { name: 'Copy error' })).toBeInTheDocument();
     consoleError.mockRestore();
     vi.unstubAllEnvs();

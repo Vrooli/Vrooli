@@ -1,6 +1,5 @@
 import { protoFetch } from '../../shared/api/apiFetch';
 import {
-  parseCheckJobFitResponse,
   parseGetCapacityOverviewResponse,
   parseReconcileCapacityResponse,
   parseGetCapacityUsageResponse,
@@ -78,23 +77,4 @@ export async function setCapacityPolicy(key: string, value: string, signal?: Abo
     signal,
   });
   return resp.levers;
-}
-
-export function checkJobFit(
-  demand: { durationMinutes?: number; cpuMillis: number; memoryMib: number; gpuIndex?: number; gpuMemoryMib?: number },
-  signal: AbortSignal,
-) {
-  return protoFetch('/api/v1/capacity/check-job-fit', parseCheckJobFitResponse, {
-    method: 'POST', body: JSON.stringify(demand), signal,
-  });
-}
-
-export async function checkRemoteJobFit(
-  nodeId: string, binding: string, demand: Parameters<typeof checkJobFit>[0], signal: AbortSignal,
-) {
-  const result = await protoFetch('/api/v1/capacity/check-remote-job-fit', parseCheckJobFitResponse, {
-    method: 'POST', body: JSON.stringify({ nodeId, binding, demand }), signal,
-  });
-  if (result.nodeId !== nodeId) throw new Error('Machine identity changed');
-  return result;
 }

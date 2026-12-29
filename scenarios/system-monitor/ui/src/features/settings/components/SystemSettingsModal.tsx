@@ -11,6 +11,9 @@ import { Switch as RclSwitch } from '@vrooli/react-component-library/Switch/1';
 import { DialogBody, DialogContent, DialogFooter, DialogHeader, DialogRoot, DialogTitle } from '@vrooli/react-component-library/Dialog/1';
 import { AlertDialog } from '@vrooli/react-component-library/AlertDialog/2';
 import { extractErrorMessage, protoFetch } from '../../../shared/api/apiFetch';
+import { SignInFirst } from '../../../shared/signIn/SignInFirst';
+import { SignInNotice } from '../../../shared/signIn/SignInNotice';
+import { useSignIn } from '../../../shared/signIn/useSignIn';
 import { settleRequestWithDeadline } from '../../../shared/asyncRequest';
 import {
   parseGetSettingsResponse,
@@ -309,6 +312,7 @@ export const SystemSettingsModal = ({ isOpen, onClose, billing }: SystemSettings
     } catch (err) {
       console.error(`Failed to ${operation} settings:`, err);
       setError(err instanceof Error ? err.message : `Failed to ${operation} settings`);
+      if (err instanceof SignInFirst) return;
       setSettingsAvailable(false);
       setUnknownWriteOutcome(true);
     } finally {
@@ -350,13 +354,14 @@ export const SystemSettingsModal = ({ isOpen, onClose, billing }: SystemSettings
   const cancelResetConfirmation = () => { setResetConfirmationOpen(false); };
   const cancelCloseConfirmation = () => { setCloseConfirmationOpen(false); };
 
+  const { waiting } = useSignIn();
   const monitorPanel = (
     <div className="vega-settings-panel">
-      {loading && (
+      {loading && (waiting ? <SignInNotice /> : (
         <div className="settings-loading">
           Loading settings...
         </div>
-      )}
+      ))}
 
       {error && (
         <div className="error-banner mb-lg">

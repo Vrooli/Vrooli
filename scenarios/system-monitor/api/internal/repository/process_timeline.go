@@ -10,6 +10,11 @@ import (
 // omitted tail is clear.
 const MaxProcessTimelineGroups = 5000
 
+// AllProcessTimelineGroups asks a timeline query to return every group it
+// accumulated from the retained raw and rollup rows. It does not expand the
+// input window or bypass repository retention; callers must report coverage.
+const AllProcessTimelineGroups = -1
+
 // CompleteProcessRollupRange returns the minute-aligned subrange whose
 // rollups are fully contained in q's half-open interval. A rollup summarizes
 // its whole minute, so including a partial leading or trailing minute would
@@ -118,6 +123,9 @@ func (a *ProcessTimelineAccumulator) Entries(top int, rank string) []ProcessTime
 		return entries[i].RSSKB > entries[j].RSSKB
 	})
 
+	if top == AllProcessTimelineGroups {
+		return entries
+	}
 	if top <= 0 {
 		top = 20
 	}

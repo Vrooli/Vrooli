@@ -302,18 +302,20 @@ than trusting caller-supplied identity.
 
 | Mode | Identity source | API behavior |
 |---|---|---|
-| `personal_local` (default) | No provider in evaluation; bundled desktop supplies the loopback local session file | Local loopback evaluation stays open for development; desktop requires its private local session token on protected routes |
+| `personal_local` (default) | No provider in evaluation; bundled desktop supplies the loopback local session file | Without a provider the plain readings are open, and the rest needs this computer, a device at home or a sign-in; desktop requires its private local session token on protected routes |
 | `local_multi_user` | `scenario-authenticator` with audience `scenario-authenticator:system-monitor` | Every protected route requires a verified principal and capability |
 | `remote_vrooli` | Hosted ingress/provider chain (for example Cloudflare Access or `scenario-authenticator`) with explicit owner bindings | Every protected route requires a verified principal and capability; production without configuration fails closed |
 
 Capabilities declared by the manifest are `system-monitor:read` (read routes
 and Connect methods; agent-eligible), `system-monitor:write` (settings,
 investigations/scripts mutations, capacity policy, machine lifecycle,
-acknowledgements), and `system-monitor:destructive` (`MetricsRetentionApply`
-and `MetricsCompactionApply`). A desktop `personal_local` session is the owner
+acknowledgements), and `system-monitor:destructive` (`MetricsRetentionApply`,
+`MetricsCompactionApply`, a typed command in the queue, and planning or changing a
+task, which can be one). The owner's sign-in counts for all three in every mode. A caller
+without proof has [its own rule](#without-signing-in). A desktop `personal_local` session is the owner
 of this machine and is allowed all three without coarse scopes. Machine
 lifecycle mutations require a verified human operator in every configured
-mode. The public surface is limited to `/health` and `/api/v1/health`;
+mode. The public surface is `/health`, `/api/v1/health` and the sign-in at `/api/v1/auth/`;
 `/api/v1/auth/hosted/account` remains behind its verified-owner flow, and
 `/api/v1/owner/` alerts authenticate a per-session Agent Manager identity
 token inside the handler.
@@ -326,6 +328,117 @@ verified sessions without the needed capability receive `403`, and missing
 provider configuration or invalid provider configuration fails closed. Offline
 personal use continues with local SQLite storage; hosted account linking is
 independent and remains optional.
+
+### Without signing in
+
+Whoever asks without proof counts as the person at this computer when all of this
+holds:
+
+- The connection, and the address that was asked for, are this computer's.
+- No forwarding header names an address elsewhere.
+- Vrooli Bridge did not bring the call from another computer.
+- If a browser asks, the page that asks is one of ours.
+
+A device in the home network, such as a phone, counts as at home when all of this
+holds:
+
+- Its address is private, and it is the only one that the page server names.
+- It asked for a private number, or for this computer's own name: `<hostname>` or
+  `<hostname>.local`. A website can point any other name here.
+- No header shows a tunnel or another proxy.
+- Vrooli Bridge did not bring the call.
+- The page that asks is this app's own. Only a `GET` may come without a page.
+
+Everybody else signs in, such as a visitor of the tunnel.
+
+| Without proof | At this computer | At home | From elsewhere |
+|---|---|---|---|
+| Planning, tasks, renting, joining computers, and what the pages read from other apps | Yes, in every mode; money needs the owner's sign-in | No | No |
+| Changing the queue: `QueueJob`, `QueueKindJob`, `ControlJob` | Only where no sign-in is set up | No | No |
+| Everything else: logs, processes, machines and their permissions, alerts, reports, settings, investigations, scripts | Only where no sign-in is set up | Only where no sign-in is set up | No |
+| Plain readings: processor, memory, disks, network and health | Only where no sign-in is set up | Only where no sign-in is set up | Only where no sign-in is set up |
+
+`reads.go` names every read and which of the two it is. One that is not named
+there needs a sign-in from elsewhere.
+
+**What this means at home.** Everyone in the network counts, guests too. A script
+can carry its own text, so a device at home can run any command here as the user
+of this app, and such a command counts as asked at this computer. Set up a
+sign-in (`local_multi_user`) where the network is shared with people who may not.
+
+**A program on another device.** It names no page, so without proof it can only
+`GET`. The typed procedures are all `POST`. To use them, send the owner's sign-in
+as `Authorization: Bearer <token>`, or ask through Vrooli Bridge from a joined
+computer.
+
+**Where the API listens.** On this computer only, wherever a sign-in is demanded
+or `production` is set. Otherwise the home network reaches its port too, under
+the same rule: a private caller, this computer's private number or name, and no
+forwarding header.
+
+A refusal that the owner's sign-in would lift is a `401` with the header
+`X-Vrooli-Sign-In: owner`. Nothing was done yet, so the same request can be sent
+again after signing in. Someone who is signed in and still may not gets `403`.
+
+Planning a free task at this computer asks for no password. The person wants to
+use their own computer without signing in, and a program of the same user can run
+commands anyway.
+
+An agent that leaves its token out looks like the person here. One user account
+cannot tell them apart. The record therefore says "Someone at this computer", and
+never a person's name.
+
+What the pages read from other apps goes on with the person's own proof. Without
+one it reaches the other app from this computer's own address, as if the person
+here had asked. So it goes on that way only for the person here and for the owner,
+whose proof from a tunnel is good for this app only. Anybody else gets `401`.
+
+`[CODE: api/internal/server/auth_policy.go, api/internal/server/reads.go]`
+
+### Calls from another computer
+
+Vrooli Bridge marks each call it brings from the computer that this one joined.
+Such a call arrives from this computer's own address, but it never counts as
+local, and no sign-in of this computer counts for it. It needs the control
+plane's signature, which names who asks and is good once, for this computer, this
+app, this call and this content. Without it the answer is `401`, in every mode.
+
+Joining gives the other computer full control. A person at this computer can limit
+that, and only here can the limit be lifted. The other side cannot state what it
+may do.
+
+| Level | Allows |
+|---|---|
+| `look-only` | Looking: room, queue, results, tasks, readings, logs and reports |
+| `operate` | Also `QueueKindJob` and `ControlJob`: run ready-made kinds, and stop or move them |
+| `full-control`, without a limit | Also typed commands, scripts, settings, planning, and prices, which are read with the owner's session |
+
+System Monitor on the other computer also asks when nobody is there. It signs
+as an app, not as a person, and reaches only `ListKinds`, `CheckJobFit`,
+`GetCapacityQueue`, `QueueJob`, `QueueKindJob` and `ControlJob`, at the same
+levels. No other app may ask that way. Signing in, the owner's alerts, health
+probes and the apps behind this one cannot be reached from another computer.
+
+`[CODE: api/internal/server/carried.go]`
+
+### Emptying the queue of a computer that is parked
+
+Compute Manager calls `RestTasks` before it saves the image of a rented computer.
+It brings no key. The right comes from the state that Compute Manager itself
+holds: for every call this app asks it whether that computer is being parked, and
+only the owner's yes leads there. Any other state, or no answer, is a no. The call
+is also refused from the network, from another computer, from a page that is not
+ours, and to anything that shows an agent identity.
+
+What remains: a program of the same user, or an agent that leaves its token out,
+can make the call while a computer is being parked. All it achieves is a step of
+the parking that the owner has already approved.
+
+`[CODE: api/internal/tasks/rest.go, api/internal/server/auth_policy.go]`
+
+A parked computer is no longer entered at Vrooli Bridge, and gets another id there
+when it is back. Its tasks and files wait meanwhile, also while its new server is
+on and has not joined yet, and are given the new id once Compute Manager names it.
 
 ## Optional account connection
 

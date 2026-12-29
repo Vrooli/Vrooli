@@ -1,4 +1,5 @@
 import { SurfaceCard } from '../../../shared/components/SurfaceCard';
+import { useSignIn } from '../../../shared/signIn/useSignIn';
 import { useForensicsSummary } from '../hooks/useForensicsSummary';
 import { AutohealChecksPanel } from '../components/AutohealChecksPanel';
 import { BootHistoryTimeline } from '../components/BootHistoryTimeline';
@@ -12,7 +13,9 @@ import './ForensicsPage.css';
 
 
 export const ForensicsPage = () => {
-  const { summary, isLoading, error, lastReceivedAt, refresh } = useForensicsSummary();
+  const { summary, isLoading: isAsking, error, lastReceivedAt, refresh } = useForensicsSummary();
+  const { waiting } = useSignIn();
+  const isLoading = isAsking && !waiting;
 
   return (
     <section className="forensics-page">

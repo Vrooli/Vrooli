@@ -6,6 +6,26 @@
       "source": "skills/system-monitor/SKILL.md"
     }
   },
+  "plugin": {
+    "slug": "vega-snapshot",
+    "skills": [
+      {
+        "name": "vega-snapshot",
+        "source": "skills/vega-snapshot/SKILL.md",
+        "command_groups": ["metrics"]
+      }
+    ],
+    "mcp": {
+      "name": "vega-snapshot",
+      "command": "./plugin/bin/vega-snapshot",
+      "authentication": "user_config"
+    },
+    "standalone": {
+      "install_script": "plugin/install.sh",
+      "runtime_binaries": ["plugin/bin/vega-snapshot"],
+      "resources": []
+    }
+  },
   "branding": {
     "brand": "vega",
     "targets": [

@@ -21,7 +21,7 @@ interface Props {
 }
 
 export function VegaShell({ subjectSearch, prepare, header, children, pendingJoinRequests = 0 }: Props) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const page = shellPageMeta(pathname);
   const active = pathname.startsWith('/metrics/') ? '/'
     : ['/logs', '/forensics', '/scripts', '/reports'].includes(pathname) ? '/incidents' : pathname;
@@ -36,7 +36,7 @@ export function VegaShell({ subjectSearch, prepare, header, children, pendingJoi
       </div>
       <nav className="vega-nav" aria-label="Primary" data-testid="app-shell-tabs">
         {destinations.map(({ id, label, path, icon: Icon }) => (
-          <Link key={id} to={{ pathname: path, search: subjectSearch }} data-testid={'nav-' + id}
+          <Link key={id} to={{ pathname: path, search: path === '/plan' && pathname === path ? search : subjectSearch }} data-testid={'nav-' + id}
             aria-current={active === path ? 'page' : undefined}
             onFocus={() => { prepare(id); }} onPointerEnter={() => { prepare(id); }} onPointerDown={() => { prepare(id); }}>
             <Icon size={18} aria-hidden="true" />{label}

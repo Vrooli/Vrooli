@@ -2,7 +2,8 @@ import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import { GetMetricsTimelineRequestSchema, GetMetricsTimelineResponseSchema } from '@vrooli/proto-types/system-monitor/v1/metrics/metrics_pb';
 import { parseMetricsTimelineResponse } from './proto-contracts/metrics-snapshot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiErrorException, apiFetch, extractErrorMessage, isApiError, protoFetch, toApiError } from './apiFetch';
+import { apiFetch, extractErrorMessage, isApiError, protoFetch, toApiError } from './apiFetch';
+import { ApiErrorException } from './ApiErrorException';
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -201,8 +202,8 @@ describe('apiFetch and protoFetch', () => {
     const desktop = (window as Window & { desktop?: { auth?: { getAccessToken?: () => Promise<string | null>; getLocalSessionToken?: () => Promise<string | null> } } }).desktop;
     (window as Window & { desktop?: unknown }).desktop = {
       auth: {
-        getAccessToken: async () => 'account-token',
-        getLocalSessionToken: async () => 'local-session-token',
+        getAccessToken: () => Promise.resolve('account-token'),
+        getLocalSessionToken: () => Promise.resolve('local-session-token'),
       },
     };
     try {

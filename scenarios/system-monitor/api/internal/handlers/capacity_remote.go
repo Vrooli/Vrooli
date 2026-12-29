@@ -59,7 +59,7 @@ func completePreview(out *capacitypb.CheckJobFitResponse) bool {
 		return false
 	}
 	pending := map[string]bool{"cpu": true, "ram": true}
-	if out.Demand.GpuIndex != nil {
+	if out.Demand.GpuMemoryMib > 0 {
 		pending["vram"] = true
 	}
 	for _, d := range out.Decisions {

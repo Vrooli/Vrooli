@@ -46,7 +46,7 @@ func remoteFailure(err error) *apierrors.APIError {
 			}
 			return apierrors.Forbidden("Bridge denied the read. Check Vega read access in Machines.")
 		case connect.CodeUnauthenticated:
-			return apierrors.Unauthorized("Vrooli Bridge could not authenticate this machine read.")
+			return remoteUnproven()
 		case connect.CodeInvalidArgument:
 			return apierrors.Validation("remote request", connectErr.Message())
 		case connect.CodeNotFound:
@@ -71,7 +71,7 @@ func remoteFailure(err error) *apierrors.APIError {
 	case nodereach.IsKind(err, nodereach.ErrBridgeUnavailable):
 		return apierrors.Unavailable("Vrooli Bridge")
 	case nodereach.IsKind(err, nodereach.ErrUnauthenticated):
-		return apierrors.Unauthorized("Vrooli Bridge could not authenticate this machine read.")
+		return remoteUnproven()
 	case nodereach.IsKind(err, nodereach.ErrInvalidRequest):
 		return apierrors.Validation("remote request", "the selected machine request was invalid")
 	}
@@ -106,6 +106,12 @@ func remoteFailure(err error) *apierrors.APIError {
 		return apierrors.Conflict(remoteStaleAccessMessage)
 	}
 	return &apierrors.APIError{Category: apierrors.CategoryUnavailable, UserMessage: "The selected machine is not available; check its Bridge connection and retry.", Recovery: apierrors.RecoveryWait}
+}
+
+// remoteUnproven is Bridge not knowing this app. No sign-in here lifts that, so
+// it must not look like the refusal that asks for one.
+func remoteUnproven() *apierrors.APIError {
+	return &apierrors.APIError{Category: apierrors.CategoryUnavailable, UserMessage: "Vrooli Bridge could not authenticate this machine read.", Recovery: apierrors.RecoveryCheckConfig}
 }
 
 func appendRemoteDetail(base, detail string) string {

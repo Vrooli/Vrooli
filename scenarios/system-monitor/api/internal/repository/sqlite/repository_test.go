@@ -33,6 +33,100 @@ func TestFileRepositoryUsesBoundedReadPoolForLongQueries(t *testing.T) {
 	}
 }
 
+func TestAlertNotificationOutboxAtomicAndRetryState(t *testing.T) {
+	ctx := context.Background()
+	repo, err := NewRepository(filepath.Join(t.TempDir(), "system-monitor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repo.Close()
+	now := time.Date(2026, 12, 21, 21, 0, 0, 0, time.UTC)
+	alert := &models.Alert{ID: "alert-outbox", Type: "condition", Severity: "critical", Message: "pressure", MetricName: "cpu", Timestamp: now}
+	intent := repository.AlertNotificationIntent{ID: "alert-outbox:opened", EventType: "system_monitor.alert.notification.v1", OccurredAt: now, PayloadJSON: `{"dedupe_key":"alert-outbox:opened"}`}
+	if err := repo.CreateAlertWithNotification(ctx, alert, intent); err != nil {
+		t.Fatalf("create with outbox: %v", err)
+	}
+	rows, err := repo.PendingAlertNotifications(ctx, now.Add(time.Second), 10)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("pending = %d, err=%v", len(rows), err)
+	}
+	if rows[0].PayloadJSON != intent.PayloadJSON || rows[0].OccurredAt != now {
+		t.Fatalf("persisted event changed: %+v", rows[0])
+	}
+	updated := *alert
+	updated.Severity = "warning"
+	updated.Timestamp = now.Add(time.Minute)
+	if err := repo.UpdateAlertWithNotification(ctx, &updated, intent); err != nil {
+		t.Fatalf("idempotent update with duplicate intent: %v", err)
+	}
+	rows, err = repo.AlertNotificationOutbox(ctx, alert.ID)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("deduped outbox rows = %d, err=%v", len(rows), err)
+	}
+	next := now.Add(time.Minute)
+	if err := repo.RecordAlertNotificationAttempt(ctx, intent.ID, now.Add(time.Second), false, false, "temporary", &next); err != nil {
+		t.Fatal(err)
+	}
+	rows, err = repo.AlertNotificationOutbox(ctx, alert.ID)
+	if err != nil || len(rows) != 1 || rows[0].State != "retryable_failure" || rows[0].Attempts != 1 || rows[0].LastError != "temporary" {
+		t.Fatalf("retry state = %+v, err=%v", rows, err)
+	}
+	pending, err := repo.PendingAlertNotifications(ctx, now.Add(30*time.Second), 10)
+	if err != nil || len(pending) != 0 {
+		t.Fatalf("not-yet-due retries = %d, err=%v", len(pending), err)
+	}
+	if err := repo.RecordAlertNotificationAttempt(ctx, intent.ID, now.Add(time.Minute), true, false, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	rows, err = repo.AlertNotificationOutbox(ctx, alert.ID)
+	if err != nil || len(rows) != 1 || rows[0].State != "accepted" || rows[0].Attempts != 2 {
+		t.Fatalf("accepted state = %+v, err=%v", rows, err)
+	}
+}
+
+func TestAlertNotificationOutboxPersistsAcrossRepositoryRestart(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "system-monitor.db")
+	repo, err := NewRepository(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 21, 21, 0, 0, 0, time.UTC)
+	alert := &models.Alert{ID: "outbox-restart", Type: "condition", Severity: "critical", Message: "pressure", MetricName: "cpu", Timestamp: now}
+	intent := repository.AlertNotificationIntent{ID: alert.ID + ":opened", EventType: "system_monitor.alert.notification.v1", OccurredAt: now, PayloadJSON: `{"dedupe_key":"outbox-restart:opened"}`}
+	if err := repo.CreateAlertWithNotification(ctx, alert, intent); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Close(); err != nil {
+		t.Fatal(err)
+	}
+	repo, err = NewRepository(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repo.Close()
+	rows, err := repo.PendingAlertNotifications(ctx, now.Add(time.Second), 10)
+	if err != nil || len(rows) != 1 || rows[0].ID != intent.ID || rows[0].PayloadJSON != intent.PayloadJSON {
+		t.Fatalf("restart pending = %+v, err=%v", rows, err)
+	}
+}
+
+func TestAlertNotificationOutboxIntentFailureRollsBackAlertCreate(t *testing.T) {
+	ctx := context.Background()
+	repo, err := NewRepository(filepath.Join(t.TempDir(), "system-monitor.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repo.Close()
+	alert := &models.Alert{ID: "outbox-rollback", Type: "condition", Severity: "critical", Message: "pressure", MetricName: "cpu", Timestamp: time.Now().UTC()}
+	if err := repo.CreateAlertWithNotification(ctx, alert, repository.AlertNotificationIntent{}); err == nil {
+		t.Fatal("expected invalid intent error")
+	}
+	if _, err := repo.GetAlert(ctx, alert.ID); err == nil {
+		t.Fatal("alert row survived failed atomic outbox transaction")
+	}
+}
+
 func TestScheduleRunReceiptSurvivesRepositoryRestart(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "system-monitor.db")

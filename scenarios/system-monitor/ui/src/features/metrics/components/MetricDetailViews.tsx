@@ -1,6 +1,6 @@
 import { TimeRangeSelect } from '../../../shared/time/TimeRangeSelect';
 import { SignalArea } from '../../../shared/components/SignalArea';
-import { useId, createContext, useContext, useState, useMemo, useCallback } from 'react';
+import { useId, createContext, startTransition, useContext, useOptimistic, useState, useMemo, useCallback } from 'react';
 import type { ReactNode, CSSProperties } from 'react';
 import { Activity, ArrowLeft, ChartNoAxesCombined, Layers, ListTree, ChevronDown, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '@vrooli/react-component-library/Button/2';
@@ -103,11 +103,18 @@ function DetailDisclosure({
   onOpenChange?: (open: boolean) => void;
 }) {
   const [hasOpened, setHasOpened] = useState(initiallyOpen);
+  // What the person last asked for, until the page has drawn it. The page can be
+  // slower than the next press, and that press must be compared with this one.
+  const [open, setAsked] = useOptimistic(initiallyOpen);
   return (
-    <details open={initiallyOpen} onToggle={event => {
-      const open = event.currentTarget.open;
-      if (open) setHasOpened(true);
-      if (open !== initiallyOpen) onOpenChange?.(open);
+    <details open={open} onToggle={event => {
+      const next = event.currentTarget.open;
+      if (next) setHasOpened(true);
+      if (!onOpenChange || next === open) return;
+      startTransition(() => {
+        setAsked(next);
+        onOpenChange(next);
+      });
     }}>
       <summary className="metric-detail-section__summary flex-row-between gap-md text-sm text-bright">
         <span>{icon}{title}</span>

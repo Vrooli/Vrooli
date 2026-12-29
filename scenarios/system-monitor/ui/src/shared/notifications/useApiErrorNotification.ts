@@ -2,10 +2,13 @@ import { useCallback } from 'react';
 import { useToastActions } from '@vrooli/react-component-library/ToastManager/1';
 import type { ErrorDetail } from '../../types/api';
 import { isApiError } from '../api/apiFetch';
+import { SignInFirst } from '../signIn/SignInFirst';
 
 export function useApiErrorNotification() {
   const actions = useToastActions();
   return useCallback((err: unknown, retryFn?: () => void) => {
+    // The sign-in is already open over the page, and says why.
+    if (err instanceof SignInFirst) return '';
     if (!isApiError(err)) {
       return actions.push({ tone: 'error', title: err instanceof Error ? err.message : 'An unknown error occurred' });
     }

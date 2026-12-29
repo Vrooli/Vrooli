@@ -13,7 +13,7 @@ export function SignalMotion({ percent, elevated }: { percent: number; elevated:
     if (!element || !window.IntersectionObserver || !window.ResizeObserver || !window.crypto?.subtle) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
     let onscreen = false;
-    const sync = () => setVisible(onscreen && !document.hidden && !reduced.matches);
+    const sync = () => { setVisible(onscreen && !document.hidden && !reduced.matches); };
     const observer = new IntersectionObserver(entries => {
       onscreen = entries.at(-1)?.isIntersecting ?? false;
       sync();

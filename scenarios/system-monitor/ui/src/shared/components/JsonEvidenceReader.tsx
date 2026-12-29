@@ -1,10 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Copy, MoreHorizontal, Search, WrapText } from 'lucide-react';
 import { Button } from '@vrooli/react-component-library/Button/2';
+import { writeClipboardText } from '@vrooli/react-component-library/CopyIconButton/1';
 import { IconButton } from '@vrooli/react-component-library/IconButton/3';
 import { Input } from '@vrooli/react-component-library/Input/1';
 import { Textarea as RclTextarea } from '@vrooli/react-component-library/Textarea/1';
 import { ActionButton } from './ActionButton';
+import { CopyByHand } from './CopyByHand';
 import { EVIDENCE_TEXT_PART_SIZE, formatJsonEvidence } from './jsonEvidenceText';
 import './JsonEvidenceReader.css';
 export interface JsonEvidenceReaderProps {
@@ -32,7 +34,7 @@ export function JsonEvidenceReader({ title, value, description, onClose }: JsonE
   const partText = useRef<HTMLTextAreaElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const [wrap, setWrap] = useState(true);
-  const [copyStatus, setCopyStatus] = useState('');
+  const [copyStatus, setCopyStatus] = useState<'' | 'copied' | 'by-hand'>('');
   const [moreOpen, setMoreOpen] = useState(false);
   const moreId = useId();
   const [fontSize, setFontSize] = useState(14);
@@ -51,10 +53,9 @@ export function JsonEvidenceReader({ title, value, description, onClose }: JsonE
   }, []);
 
   const copy = async () => {
-    try { await navigator.clipboard.writeText(value); setCopyStatus('Copied metadata'); }
-    catch { setCopyStatus('Could not copy metadata'); }
+    setCopyStatus(await writeClipboardText(value) ? 'copied' : 'by-hand');
   };
-  useEffect(() => { setTextMode(false); setPart(0); setSearch(''); setSearchFrom(0); setSearchStatus(''); setMatchSelection(null); }, [value]);
+  useEffect(() => { setCopyStatus(''); setTextMode(false); setPart(0); setSearch(''); setSearchFrom(0); setSearchStatus(''); setMatchSelection(null); }, [value]);
 
   useEffect(() => {
     if (!showTextParts || !focusSearchWhenTextOpens) return;
@@ -106,7 +107,8 @@ export function JsonEvidenceReader({ title, value, description, onClose }: JsonE
         <p>Read only · Complete document</p>
       </div>}
       </>}
-      <span role="status">{copyStatus}</span>
+      <span role="status">{copyStatus === 'copied' ? 'Copied metadata' : ''}</span>
+      {copyStatus === 'by-hand' && <CopyByHand text={value} label="Metadata to copy" />}
     </div>
     {showTextParts ? <div className="json-evidence-reader__parts">
       <p>Read the complete original document in parts. Copy metadata copies the entire document.</p>

@@ -34,12 +34,8 @@ describe('remote subject API routing', () => {
     expect(applyRemoteSubject('/metrics/current?node=node-1&binding=b')).toBe('/metrics/current?node=node-1&binding=b');
   });
 
-  it('keeps fleet and host-coordination calls local', () => {
+  it('keeps fleet and health calls local', () => {
     setRemoteSubject({ node: 'node-1', binding: 'b' });
-    expect(applyRemoteSubject('/capacity/check-remote-job-fit')).toBe('/capacity/check-remote-job-fit');
-    expect(applyRemoteSubject('/api/v1/capacity/check-remote-job-fit')).toBe('/api/v1/capacity/check-remote-job-fit');
-    expect(remoteSubjectQuery('/api/v1/capacity/check-remote-job-fit')).toBe('');
-    expect(remoteSubjectQuery('/capacity/check-remote-job-fit')).toBe('');
     expect(remoteSubjectQuery('/metrics/disk/read-activity')).toBe('?node=node-1&binding=b');
     expect(remoteSubjectQuery('/machines')).toBe('');
     expect(applyRemoteSubject('/health')).toBe('/health');

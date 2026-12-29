@@ -293,8 +293,6 @@ func healthBasis(health string, metrics []*models.MetricsResponse, alerts int, r
 	return fmt.Sprintf("Health label %q for window ending %s: %s; observed averages were CPU %.1f%% (%d/%d measured), memory %.1f%% (%d/%d measured) (%d alerts in the report window). This report-level label summarizes these thresholds and does not set individual alert severity.", health, r.EndTime.Format(time.RFC3339), cause, cpu, nc, len(metrics), mem, nm, len(metrics), alerts)
 }
 
-const ownerResourceReportTop = repository.MaxProcessTimelineGroups
-
 // Process sampling is configured at 20 seconds by default. Two minutes allows
 // a few delayed cycles while still exposing a truncated weekly history.
 const ownerResourceCoverageEdgeTolerance = 2 * time.Minute
@@ -302,13 +300,13 @@ const ownerResourceCoverageEdgeTolerance = 2 * time.Minute
 func (s *ReportService) ownerResourceReport(ctx context.Context, timeRange repository.TimeRange) (models.OwnerResourceReport, error) {
 	report := models.OwnerResourceReport{
 		WindowStart: timeRange.StartTime, WindowEnd: timeRange.EndTime, Owners: []models.OwnerResourceSummary{},
-		SelectionMethod:          "union of the report window's top-5,000 CPU-seconds, RSS, and swap process-group queries",
+		SelectionMethod:          "all process groups accumulated from retained raw samples and per-minute rollups in the report window",
 		RankingAttributionPolicy: "unknown-owner groups are excluded from named-owner rankings and are reported separately in unknown_owner_breakdown",
-		InventoryHint:            "Full per-owner process timeline is queryable with `system-monitor metrics process-timeline --window 168h --owner <owner> --rank <cpu_seconds|rss|swap> --top 5000`; each query remains capped.",
+		InventoryHint:            "Owners contains every named owner represented by the retained process timeline in this window; per-metric rankings show the top ten owners.",
 	}
 	queryRows := make(map[string][]repository.ProcessTimelineEntry, 3)
 	ranks := []string{"cpu_seconds", "rss", "swap"}
-	queryRows, err := s.repo.QueryProcessTimelineRanks(ctx, repository.ProcessTimelineQuery{Start: timeRange.StartTime, End: timeRange.EndTime.Add(time.Nanosecond), Top: ownerResourceReportTop}, ranks)
+	queryRows, err := s.repo.QueryProcessTimelineRanks(ctx, repository.ProcessTimelineQuery{Start: timeRange.StartTime, End: timeRange.EndTime.Add(time.Nanosecond), Top: repository.AllProcessTimelineGroups}, ranks)
 	if err != nil {
 		return report, fmt.Errorf("query owner ranking union: %w", err)
 	}
@@ -358,7 +356,7 @@ func (s *ReportService) ownerResourceReport(ctx context.Context, timeRange repos
 	coverageComplete := !report.SampleCoverageStart.IsZero() && !report.SampleCoverageEnd.IsZero() &&
 		!report.SampleCoverageStart.After(timeRange.StartTime.Add(ownerResourceCoverageEdgeTolerance)) &&
 		!report.SampleCoverageEnd.Before(timeRange.EndTime.Add(-ownerResourceCoverageEdgeTolerance))
-	report.Complete = len(entries) > 0 && len(queryRows["cpu_seconds"]) < ownerResourceReportTop && len(queryRows["rss"]) < ownerResourceReportTop && len(queryRows["swap"]) < ownerResourceReportTop && coverageComplete
+	report.Complete = len(entries) > 0 && coverageComplete
 	report.AttributionComplete = len(entries) > 0
 	report.SwapCoverageComplete = len(entries) > 0
 	byOwner := make(map[string]*models.OwnerResourceSummary)
@@ -447,11 +445,10 @@ func (s *ReportService) ownerResourceReport(ctx context.Context, timeRange repos
 	report.Rankings = models.OwnerResourceRankings{
 		CoreHours: rankOwnerSummaries(ownerRows, "cpu"), RSSGiB: rankOwnerSummaries(ownerRows, "rss"), SwapGiB: rankOwnerSummaries(ownerRows, "swap"),
 		CoreHoursProcessGroups: len(queryRows["cpu_seconds"]), RSSProcessGroups: len(queryRows["rss"]), SwapProcessGroups: len(queryRows["swap"]),
-		SelectedProcessGroups: len(ownerRows),
-		CoreHoursCapped:       len(queryRows["cpu_seconds"]) >= ownerResourceReportTop, RSSCapped: len(queryRows["rss"]) >= ownerResourceReportTop, SwapCapped: len(queryRows["swap"]) >= ownerResourceReportTop,
+		SelectedProcessGroups: len(entries),
 	}
 	report.OwnerCount = len(ownerRows)
-	report.Owners = rankOwnerSummaries(ownerRows, "cpu")
+	report.Owners = sortedOwnerSummaries(ownerRows, "cpu")
 	report.OwnersTruncated = report.OwnerCount > len(report.Owners)
 	return report, nil
 }
@@ -553,6 +550,14 @@ func hostResourceRecommendations(host models.HostResourceWindow) []string {
 }
 
 func rankOwnerSummaries(owners []models.OwnerResourceSummary, metric string) []models.OwnerResourceSummary {
+	out := sortedOwnerSummaries(owners, metric)
+	if len(out) > 10 {
+		out = out[:10]
+	}
+	return out
+}
+
+func sortedOwnerSummaries(owners []models.OwnerResourceSummary, metric string) []models.OwnerResourceSummary {
 	out := append([]models.OwnerResourceSummary(nil), owners...)
 	sort.Slice(out, func(i, j int) bool {
 		var a, b float64
@@ -569,9 +574,6 @@ func rankOwnerSummaries(owners []models.OwnerResourceSummary, metric string) []m
 		}
 		return out[i].Owner < out[j].Owner
 	})
-	if len(out) > 10 {
-		out = out[:10]
-	}
 	return out
 }
 

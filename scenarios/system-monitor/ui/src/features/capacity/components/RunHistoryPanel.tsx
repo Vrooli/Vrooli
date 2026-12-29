@@ -1,4 +1,4 @@
-import { ArrowRight, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { Alert } from '@vrooli/react-component-library/Alert/1';
 import { StatusBadge, type StatusTone } from '@vrooli/react-component-library/StatusBadge/1';
 import { SurfaceCard } from '../../../shared/components/SurfaceCard';
@@ -19,7 +19,6 @@ interface RunHistoryPanelProps {
   clock?: HostClock;
   loading?: boolean;
   onRetry?: () => void;
-  onShowWindow?: () => void;
 }
 
 const stateTone: Record<string, StatusTone> = { completed: 'success', failed: 'danger', canceled: 'neutral' };
@@ -52,7 +51,7 @@ function durationMinutes(seconds: number): string {
  * duration. Early finishes and late ones are both shown; a job with no plan is
  * called unplanned rather than counted as an accurate estimate.
  */
-export function RunHistoryPanel({ queue, error, clock, loading, onRetry, onShowWindow }: RunHistoryPanelProps) {
+export function RunHistoryPanel({ queue, error, clock, loading, onRetry }: RunHistoryPanelProps) {
   if (error && !queue) {
     return <Alert
       tone="danger"
@@ -158,16 +157,10 @@ export function RunHistoryPanel({ queue, error, clock, loading, onRetry, onShowW
         <p className="run-history__note">
           Needs {describeNeeds(firstWaiting)}. The broker sets the start time from the forecast; nothing is reserved until admission.
         </p>
-        {onShowWindow && <ActionButton type="button" variant="secondary" onClick={onShowWindow}>
-          Show window <ArrowRight size={15} aria-hidden="true" />
-        </ActionButton>}
       </> : <>
         <p className="run-history__empty">
           Nothing is waiting. Heavy work that is not urgent lands here and starts when the machine is quiet.
         </p>
-        {onShowWindow && <ActionButton type="button" variant="secondary" onClick={onShowWindow}>
-          Plan a job <ArrowRight size={15} aria-hidden="true" />
-        </ActionButton>}
       </>}
     </SurfaceCard>
   </>;

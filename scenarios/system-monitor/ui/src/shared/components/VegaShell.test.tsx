@@ -14,17 +14,16 @@ describe('shell page title and context help', () => {
   it('places the destination title in the header and opens its help sheet', () => {
     const { container } = renderShell('/plan');
     const title = screen.getByTestId('shell-page-title');
-    expect(title).toHaveTextContent('Capacity plan');
+    expect(title).toHaveTextContent('Plan');
     expect(title).toHaveClass('vega-page');
     expect(container.querySelector('.vega-header')).toContainElement(title);
-    expect(screen.getByRole('link', { name: 'Vega home' })).toHaveTextContent('Capacity plan');
+    expect(screen.getByRole('link', { name: 'Vega home' })).toHaveTextContent('Plan');
 
-    fireEvent.click(screen.getByRole('button', { name: 'About Capacity plan' }));
-    const dialog = screen.getByRole('dialog', { name: 'About Capacity plan' });
-    expect(dialog).toHaveTextContent('How do I schedule work around capacity?');
-    expect(dialog).toHaveTextContent('Capacity timeline · all series together');
-    expect(dialog).toHaveTextContent('Copy agent prompt');
-    expect(dialog).toHaveTextContent('Nothing is reserved by the preview');
+    fireEvent.click(screen.getByRole('button', { name: 'About Plan' }));
+    const dialog = screen.getByRole('dialog', { name: 'About Plan' });
+    expect(dialog).toHaveTextContent('What runs where, and when?');
+    expect(dialog).toHaveTextContent('Plan a task');
+    expect(dialog).toHaveTextContent('Move a task');
   });
 
   it('keeps the overview quiet and labels governed destinations', () => {

@@ -9,6 +9,7 @@ import { SearchInput } from '@vrooli/react-component-library/SearchInput/1';
 import { Stat } from '@vrooli/react-component-library/Stat/1';
 import { StatCard } from '@vrooli/react-component-library/StatCard/1';
 import { extractErrorMessage, protoFetch } from '../../../shared/api/apiFetch';
+import { SignInFirst } from '../../../shared/signIn/SignInFirst';
 import { isAbortError } from '../../../shared/utils/errors';
 import { parseListReportsResponse, parseGenerateReportResponse, parseGetReportResponse } from '../../../shared/api/proto-contracts/reports';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
@@ -139,6 +140,7 @@ export const ReportsPanel = () => {
       // Reload the full list to get consistent data
       await loadReports(true);
     } catch (error) {
+      if (error instanceof SignInFirst) return;
       if (!isAbortError(error) && mountedRef.current) {
         outcomeUnknown = true;
         setGenerationState({ kind: 'unknown', reportType: type });

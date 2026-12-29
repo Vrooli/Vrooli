@@ -18,17 +18,19 @@ import (
 )
 
 // CapacityHandler exposes the platform capacity ledger + policy levers as the
-// system-monitor governance surface. Reads are advisory observability; the only
-// mutation is policy (claim mutation flows through the broker, not here).
+// system-monitor governance surface, and this computer's own queue to whoever
+// may use it. Claims change through the broker, never here.
 type CapacityHandler struct {
 	bridge   comparisonBridge
 	log      logx.Logger
 	capacity CapacityProvider
+	queue    JobQueue
+	home     string
 }
 
 // NewCapacityHandler creates a capacity handler.
 func NewCapacityHandler(capacity CapacityProvider, log logx.Logger) *CapacityHandler {
-	return &CapacityHandler{log: log, capacity: capacity}
+	return &CapacityHandler{log: log, capacity: capacity, queue: capacityapp.Service{}}
 }
 
 // WithMachineAccess shares the same registry and authenticated transport as machine discovery.
@@ -98,15 +100,6 @@ func (h *CapacityHandler) GetCapacityUsage(ctx context.Context, req *connect.Req
 		return nil, connectError(apierrors.Internal("failed to read capacity usage", err))
 	}
 	return connect.NewResponse(convert.CapacityUsageToProto(usage, req.Msg.IncludeRecent)), nil
-}
-
-// GetCapacityQueue handles the typed Connect-RPC deferred-queue contract.
-func (h *CapacityHandler) GetCapacityQueue(ctx context.Context, _ *connect.Request[capacitypb.GetCapacityQueueRequest]) (*connect.Response[capacitypb.GetCapacityQueueResponse], error) {
-	queue, err := h.capacity.Queue(ctx)
-	if err != nil {
-		return nil, connectError(apierrors.Internal("failed to read the deferred-work queue", err))
-	}
-	return connect.NewResponse(convert.CapacityQueueToProto(queue)), nil
 }
 
 // GetCapacityFootprints handles the typed Connect-RPC sizing-evidence contract.
@@ -197,7 +190,7 @@ func (h *CapacityHandler) CheckJobFit(ctx context.Context, req *connect.Request[
 	}
 	for _, part := range fit.Decisions {
 		v := part.Verdict
-		result.Decisions = append(result.Decisions, &capacitypb.JobPoolDecision{ResourceKind: part.ResourceKind, Verdict: v.Kind, Refusal: v.Refusal, Reason: v.Reason, Warnings: v.Warnings})
+		result.Decisions = append(result.Decisions, &capacitypb.JobPoolDecision{ResourceKind: part.ResourceKind, Verdict: v.Kind, Refusal: v.Refusal, Reason: v.Reason, Warnings: v.Warnings, Needs: part.Needs, Free: part.Free, Total: part.Total})
 	}
 	return connect.NewResponse(result), nil
 }

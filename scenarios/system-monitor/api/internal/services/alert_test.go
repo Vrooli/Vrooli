@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -17,6 +18,7 @@ import (
 	"github.com/vrooli/api-core/eventbus"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/config"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository/memory"
 	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository/sqlite"
 )
@@ -24,6 +26,133 @@ import (
 type recordingDomainPublisher struct {
 	events []eventbus.DomainEvent
 	err    error
+}
+
+type channelDomainPublisher struct {
+	events chan eventbus.DomainEvent
+	calls  atomic.Int32
+}
+
+func (p *channelDomainPublisher) PublishDomainEvent(ctx context.Context, event eventbus.DomainEvent) error {
+	p.calls.Add(1)
+	select {
+	case p.events <- event:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func TestAlertNotificationOutboxRetriesSameEventAndExposesTerminalState(t *testing.T) {
+	ctx := context.Background()
+	clk := NewStubClock(time.Date(2026, 12, 21, 21, 30, 0, 0, time.UTC))
+	repo, err := sqlite.NewRepository(filepath.Join(t.TempDir(), "outbox.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repo.Close()
+	alert := &models.Alert{ID: "outbox-retry", Type: "condition", Severity: "critical", Message: "pressure", MetricName: RuleCPUUsage, Timestamp: clk.Now()}
+	intent := repository.AlertNotificationIntent{ID: alert.ID + ":opened", EventType: "system_monitor.alert.notification.v1", OccurredAt: clk.Now(), PayloadJSON: `{"title":"System Monitor alert","dedupe_key":"outbox-retry:opened"}`}
+	if err := repo.CreateAlertWithNotification(ctx, alert, intent); err != nil {
+		t.Fatal(err)
+	}
+	publisher := &recordingDomainPublisher{err: errors.New("events unavailable")}
+	svc := NewAlertService(&config.Config{}, repo, WithAlertClock(clk), WithAlertEventPublisher(publisher))
+	svc.DispatchNotificationOutbox(ctx, 10)
+	rows, err := repo.AlertNotificationOutbox(ctx, alert.ID)
+	if err != nil || len(rows) != 1 || rows[0].State != "retryable_failure" || rows[0].Attempts != 1 {
+		t.Fatalf("retry state = %+v, err=%v", rows, err)
+	}
+	first := publisher.events[0]
+	publisher.err = nil
+	clk.Advance(time.Second)
+	svc.DispatchNotificationOutbox(ctx, 10)
+	rows, err = repo.AlertNotificationOutbox(ctx, alert.ID)
+	if err != nil || len(rows) != 1 || rows[0].State != "accepted" || rows[0].Attempts != 2 {
+		t.Fatalf("accepted state = %+v, err=%v", rows, err)
+	}
+	if len(publisher.events) != 2 || !reflect.DeepEqual(first, publisher.events[1]) {
+		t.Fatalf("retry changed event: %#v vs %#v", first, publisher.events)
+	}
+
+	terminalAlert := &models.Alert{ID: "outbox-terminal", Type: "condition", Severity: "critical", Message: "pressure", MetricName: RuleCPUUsage, Timestamp: clk.Now()}
+	terminalIntent := repository.AlertNotificationIntent{ID: terminalAlert.ID + ":opened", EventType: intent.EventType, OccurredAt: clk.Now(), PayloadJSON: `{"dedupe_key":"outbox-terminal:opened"}`}
+	if err := repo.CreateAlertWithNotification(ctx, terminalAlert, terminalIntent); err != nil {
+		t.Fatal(err)
+	}
+	publisher.err = errors.New("permanent unavailable")
+	for attempt := 1; attempt <= 10; attempt++ {
+		svc.DispatchNotificationOutbox(ctx, 10)
+		clk.Advance(outboxRetryDelay(attempt))
+	}
+	rows, err = repo.AlertNotificationOutbox(ctx, terminalAlert.ID)
+	if err != nil || len(rows) != 1 || rows[0].State != "terminal_failure" || rows[0].Attempts != 10 {
+		t.Fatalf("terminal state = %+v, err=%v", rows, err)
+	}
+}
+
+func TestAlertNotificationOutboxLifecycleReplaysAfterRestartAndStops(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "outbox-lifecycle.db")
+	repo, err := sqlite.NewRepository(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 21, 21, 45, 0, 0, time.UTC)
+	alert := &models.Alert{ID: "outbox-lifecycle", Type: ConditionAlertType, Severity: SeverityCritical, Message: "source owner pressure", MetricName: RuleSustainedProcessCPU, Timestamp: now, Details: map[string]interface{}{"owner": "source-ledger", "rule_id": RuleSustainedProcessCPU}}
+	intent := repository.AlertNotificationIntent{ID: alert.ID + ":opened", EventType: "system_monitor.alert.notification.v1", OccurredAt: now, PayloadJSON: `{"title":"System Monitor alert","body":"source owner pressure","category":"alert.sustained_process_cpu","urgency":"high","sensitivity":"private","dedupe_key":"outbox-lifecycle:opened","correlation":{"alert_id":"outbox-lifecycle","transition":"opened","owner_id":"source-ledger","rule_id":"sustained_process_cpu"}}`}
+	if err := repo.CreateAlertWithNotification(ctx, alert, intent); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Close(); err != nil {
+		t.Fatal(err)
+	}
+	repo, err = sqlite.NewRepository(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer repo.Close()
+	publisher := &channelDomainPublisher{events: make(chan eventbus.DomainEvent, 2)}
+	service := NewAlertService(&config.Config{}, repo, WithAlertClock(NewStubClock(now)), WithAlertEventPublisher(publisher))
+	service.StartNotificationOutbox(ctx)
+	event := eventbus.DomainEvent{}
+	select {
+	case event = <-publisher.events:
+	case <-time.After(time.Second):
+		service.StopNotificationOutbox()
+		t.Fatal("started dispatcher did not replay queued event")
+	}
+	if event.EventType != intent.EventType || event.Source != "system-monitor" || !event.Occurred.Equal(now) {
+		t.Fatalf("replayed event identity/time = %+v", event)
+	}
+	if event.Payload["dedupe_key"] != intent.ID {
+		t.Fatalf("replayed dedupe key = %v", event.Payload["dedupe_key"])
+	}
+	deadline := time.Now().Add(time.Second)
+	for {
+		rows, err := repo.AlertNotificationOutbox(ctx, alert.ID)
+		if err != nil {
+			service.StopNotificationOutbox()
+			t.Fatal(err)
+		}
+		if len(rows) == 1 && rows[0].State == "accepted" {
+			break
+		}
+		if time.Now().After(deadline) {
+			service.StopNotificationOutbox()
+			t.Fatalf("replayed outbox state did not become accepted: %+v", rows)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	service.StopNotificationOutbox()
+	calls := publisher.calls.Load()
+	time.Sleep(20 * time.Millisecond)
+	if publisher.calls.Load() != calls {
+		t.Fatalf("publisher called after worker stop: before=%d after=%d", calls, publisher.calls.Load())
+	}
+	if calls != 1 {
+		t.Fatalf("dispatcher published %d times, want exactly 1", calls)
+	}
 }
 
 type blockingAlertHTTPClient struct {
@@ -214,6 +343,42 @@ func TestNotifyTransitionCarriesOwnerIdentityForOwnerRoutedAlerts(t *testing.T) 
 	}
 	correlation, ok := payload["correlation"].(map[string]string)
 	if !ok || correlation["owner_id"] != "image-tools" || correlation["command"] != "sd-cli" {
+		t.Fatalf("owner routing correlation = %#v", payload["correlation"])
+	}
+}
+
+func TestNotifyTransitionPublishesSustainedProcessCPUOwnerEvent(t *testing.T) {
+	publisher := &recordingDomainPublisher{}
+	svc := NewAlertService(&config.Config{}, memory.NewRepository(), WithAlertEventPublisher(publisher))
+	alert := &models.Alert{
+		ID:   "cond_sustained_process_cpu_source-ledger:source-ledger-a_1797492200831789251",
+		Type: ConditionAlertType, Severity: SeverityCritical,
+		MetricName: RuleSustainedProcessCPU,
+		Message:    "source-ledger process group source-ledger-a averaged 161.9% CPU for at least 8m0s.",
+		Details: map[string]interface{}{
+			"rule_id": RuleSustainedProcessCPU,
+			"owner":   "source-ledger",
+			"command": "source-ledger-a",
+		},
+	}
+
+	svc.NotifyTransition(context.Background(), alert, AlertTransitionOpened)
+	if len(publisher.events) != 1 {
+		t.Fatalf("published events = %d, want 1", len(publisher.events))
+	}
+	event := publisher.events[0]
+	if event.Source != "system-monitor" || event.EventType != "system_monitor.alert.notification.v1" {
+		t.Fatalf("event identity = %s/%s", event.Source, event.EventType)
+	}
+	payload := event.Payload
+	if payload["category"] != "alert.sustained_process_cpu" || payload["urgency"] != "high" || payload["sensitivity"] != "private" {
+		t.Fatalf("alert notification fields = %#v", payload)
+	}
+	if payload["dedupe_key"] != alert.ID+":opened" {
+		t.Fatalf("dedupe key = %v", payload["dedupe_key"])
+	}
+	correlation, ok := payload["correlation"].(map[string]string)
+	if !ok || correlation["alert_id"] != alert.ID || correlation["owner_id"] != "source-ledger" || correlation["rule_id"] != RuleSustainedProcessCPU || correlation["command"] != "source-ledger-a" {
 		t.Fatalf("owner routing correlation = %#v", payload["correlation"])
 	}
 }

@@ -10,7 +10,10 @@ export default scenarioViteConfig([react()], ({ mode }) => ({
     passWithNoTests: true,
     clearMocks: true,
     restoreMocks: true,
+    // Leave room for the monitored host.
     maxWorkers: 4,
+    // The panels import styles and TypeScript contracts, which Node can't load by itself.
+    server: { deps: { inline: [/@vrooli\/compute-ui/] } },
   },
   build: { outDir: "dist", assetsDir: "assets", sourcemap: mode === "profile", rollupOptions: { output: { manualChunks: { "react-vendor": ["react", "react-dom", "react-dom/client", "react-router-dom"], icons: ["lucide-react"] } } } },
 }));

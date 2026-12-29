@@ -7,7 +7,7 @@
   },
   "schemaVersion": "1.0.0",
   "scenario": "system-monitor",
-  "description": "Vega machine health, incident review and capacity planning. Route ownership and retained links are documented in docs/internal/VEGA-ROUTES.md.",
+  "description": "Vega machine health, incident review, and tasks on every computer. Route ownership and retained links are documented in docs/internal/VEGA-ROUTES.md.",
   "pages": [
     {
       "id": "dashboard",

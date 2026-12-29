@@ -38,8 +38,9 @@ describe('AgentDropdown', () => {
     expect(screen.getByText('Disk agent')).toBeInTheDocument();
     const detailDisclosure = screen.getAllByText('Details')[0];
     expect(detailDisclosure?.closest('details')).not.toHaveAttribute('open');
-    fireEvent.click(detailDisclosure!);
-    expect(detailDisclosure?.closest('details')).toHaveAttribute('open');
+    if (!detailDisclosure) throw new Error('No details to open.');
+    fireEvent.click(detailDisclosure);
+    expect(detailDisclosure.closest('details')).toHaveAttribute('open');
     expect(screen.getByText('Auto-fix: enabled')).toBeInTheDocument();
     expect(screen.getByText('Model: model-x')).toBeInTheDocument();
     expect(screen.getByText('check disk')).toBeInTheDocument();
@@ -56,7 +57,8 @@ describe('AgentDropdown', () => {
     await waitFor(() => expect(screen.queryByText('Disk agent')).not.toBeInTheDocument());
 
     const second = renderDropdown([active]);
-    const secondTrigger = screen.getAllByRole('button', { name: 'Investigation agents: 1 active' }).at(-1)!;
+    const secondTrigger = screen.getAllByRole('button', { name: 'Investigation agents: 1 active' }).at(-1);
+    if (!secondTrigger) throw new Error('The second list has no button.');
     fireEvent.click(secondTrigger);
     expect(screen.getByRole('button', { name: 'STOP' })).toHaveAttribute('data-control-variant', 'danger');
     fireEvent.click(screen.getByRole('button', { name: 'STOP' }));

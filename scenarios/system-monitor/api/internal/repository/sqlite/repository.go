@@ -84,6 +84,21 @@ CREATE TABLE IF NOT EXISTS alerts (
 );
 CREATE INDEX IF NOT EXISTS idx_alerts_resolved ON alerts(resolved_at);
 
+CREATE TABLE IF NOT EXISTS alert_notification_outbox (
+	id TEXT PRIMARY KEY,
+	event_type TEXT NOT NULL,
+	occurred_at DATETIME NOT NULL,
+	payload_json TEXT NOT NULL,
+	state TEXT NOT NULL DEFAULT 'queued',
+	attempts INTEGER NOT NULL DEFAULT 0,
+	last_error TEXT NOT NULL DEFAULT '',
+	next_attempt_at DATETIME,
+	created_at DATETIME NOT NULL,
+	updated_at DATETIME NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_alert_notification_outbox_pending
+	ON alert_notification_outbox(state, next_attempt_at, created_at);
+
 CREATE TABLE IF NOT EXISTS anomalies (
 	id TEXT PRIMARY KEY,
 	type TEXT NOT NULL,

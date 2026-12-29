@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import assert from 'node:assert/strict';
-import type { ReactNode } from 'react';
+import { startTransition, Suspense, use, useState, type ReactNode } from 'react';
 import { renderWithProviders as render } from '../../../test-utils/renderWithProviders';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DetailSection, MetricDetailLayout, MetricLineChart, type MetricDetailLayoutProps } from './MetricDetailViews';
@@ -56,6 +56,35 @@ describe('MetricDetailViews', () => {
     expect(screen.getByTestId('metric-series-value').getAttribute('d'))
       .toMatch(/^M200\.00,[\d.]+ L800\.00,[\d.]+$/);
     expect(container.querySelectorAll('.metric-chart-axis-label--time')).toHaveLength(5);
+  });
+
+  it('stays closed when it is closed before the page has drawn that it opened', async () => {
+    let drawn!: () => void;
+    const drawing = new Promise<void>(resolve => { drawn = resolve; });
+    const SlowPart = ({ open }: { open: boolean }) => { if (open) use(drawing); return null; };
+    const kept: boolean[] = [];
+    const Page = () => {
+      const [open, setOpen] = useState(false);
+      return <Suspense>
+        <DetailSection id="history" title="History" initiallyOpen={open}
+          onOpenChange={next => { kept.push(next); startTransition(() => { setOpen(next); }); }}>dated samples</DetailSection>
+        <SlowPart open={open} />
+      </Suspense>;
+    };
+    render(<Page />);
+    const details = () => screen.getByText('History').closest('details');
+
+    fireEvent.click(screen.getByText('History'));
+    await waitFor(() => { expect(kept).toEqual([true]); });
+    expect(details()).toHaveAttribute('open');
+    fireEvent.click(screen.getByText('History'));
+    await waitFor(() => { expect(kept).toEqual([true, false]); });
+    await act(async () => { drawn(); await drawing; });
+    expect(details()).not.toHaveAttribute('open');
+
+    fireEvent.click(screen.getByText('History'));
+    await waitFor(() => { expect(kept).toEqual([true, false, true]); });
+    expect(details()).toHaveAttribute('open');
   });
 
   it('keeps desktop detail routes focused and reveals secondary evidence on demand', async () => {

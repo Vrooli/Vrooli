@@ -87,7 +87,7 @@ export function mountSignal(canvas: HTMLCanvasElement, art: ArrayBuffer, initial
       observer.observe(canvas);
       window.addEventListener('resize', resize);
       player.play('Motion');
-      activity = motionActivity(() => player.startRendering(), () => player.stopRendering());
+      activity = motionActivity(() => { player.startRendering(); }, () => { player.stopRendering(); });
     },
     onAdvance: () => {
       if (ready && !disposed && !canvas.dataset.playing) canvas.dataset.playing = 'true';

@@ -94,7 +94,7 @@ wide layouts align identity, value, and action. Shared row separators provide
 grouping. This is a source-level composition candidate; diagnosis speed, phone
 and desktop balance, and both appearances still require exact-build review.
 
-VegaShell owns a single five-link navigation bar for desktop and phone. BrowserRouter supplies the hosted base path. Each destination preserves machine identity. Plan, Workloads, History and Incidents currently require the local host. Incident diagnostics link to the retained log, forensics, report and script routes. Time controls belong only on pages that consume them.
+VegaShell owns a single five-link navigation bar for desktop and phone. BrowserRouter supplies the hosted base path. Each destination preserves machine identity. Plan covers every computer. Workloads, History and Incidents read the selected machine. Incident diagnostics link to the retained log, forensics, report and script routes. Time controls belong only on pages that consume them.
 
 Remote machine identity, reachability, reading freshness, and retry used to be
 split between the persistent shell strip and a second Overview card. The
@@ -117,18 +117,9 @@ widths and stacking only in narrower panes. Rollback is the single container
 threshold in `MetricCard.css`; exact viewport fit and trace legibility remain
 unverified under the hold.
 
-Plan combines scheduling and capacity into one view rather than separate Schedule and Capacity tabs. Order is deliberately sparse: a compact snapshot/action bar, a one-line verdict, the adaptive Memory / CPU / GPU memory tiles (Pool Atlas, aggregating multi-GPU or multi-CPU pools into per-pool rows, honest unknown states, no GPU sections when none exist), then the live multi-series capacity timeline with actual queue work (Scheduled work) and local Planned runs beneath it. Long hero copy, example templates and the timeline fold are gone; planned rows keep draggable 15-minute time tracks and the Undo/Confirm bar outside the form, and the composer stays compact. The planner is useful without the reservation model: plain-language cards explain **Reserved space** (apps/jobs that asked Vega to keep room free), **GPU use to review** (unreserved or over-reserved GPU activity; no CPU/memory noise), and **Good times for heavy work** (tightest pool, most headroom, quietest weekly window, best and tightest next-24h forecast hours). The Monday–Sunday weekly rhythm and next-24-hour forecast room follow, and one Details card switches between Reservations (plain wording over the claims table, sizing evidence and GPU reconciliation), Queue, Policy and Run history; "claims" jargon stays in deeper diagnostics rather than leading. This is a reversible source change (`SchedulePlanner.tsx`, `ScheduleBoard.tsx`, `JobComposerDialog.tsx`, `SchedulePlanner.css`, `CapacityTimeline.tsx`, `scheduleModel.ts`, `CapacityPage.tsx`, `PoolAtlas.tsx`, `CapacityOperations.tsx`, `CapacityInsights.tsx`, `ScheduledWorkList.tsx`, `UsageHeatmap.tsx`); forecasts never reserve capacity.
+Plan follows the compute design (`.vrooli/work/compute-manager-redesign/SCREENS.md`, "System Monitor, Plan"). It uses `@vrooli/compute-ui` for the panels, the timeline bars and the words, and RCL for this app's own shell and for the detail dialog behind the free-room tiles. `ui/src/features/plan/look.css` gives the shared parts Vega's own colours in both appearances, and puts the panels above the header and the phone navigation.
 
-Capacity's weekly usage grid and 24-hour forecast preserve their pointer
-readout and now share it with keyboard users: one grid stop moves by weekday
-and hour, and one horizontal listbox stop moves through the forecast. The live
-readout and selected evidence stay the same for both inputs. The interaction
-can be rolled back in `UsageHeatmap.tsx`; focused component and page tests cover
-both paths. The visible focus ring remains in the feature stylesheet because
-BaseStyles 1.3.6 scopes its ring to RCL-marked controls and surfaces; attempts
-to open a governed BaseStyles draft by either library or catalog ID returned
-`not_found`. Move this rule to the shared owner once its draft route is
-available.
+The weekly grid and the day-ahead forecast read out by pointer and by keyboard: one stop for the grid, moved by weekday and hour, and one slider for the forecast. An hour with no record is hatched and read out as unknown, never as idle.
 
 Route, metric-detail, and deferred Overview code loading now share one delayed,
 absolute RCL progress rail instead of generic card skeletons. It does not claim a

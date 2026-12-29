@@ -35,7 +35,6 @@ type MetricsHandler struct {
 	config     *config.Config
 	monitorSvc MonitorQuerier
 	bridge     *nodereach.Client
-	rentals    *fleetRentalReader
 }
 
 // NewMetricsHandler creates a new metrics handler
@@ -44,7 +43,6 @@ func NewMetricsHandler(cfg *config.Config, monitorSvc MonitorQuerier, log logx.L
 		log:        log,
 		config:     cfg,
 		monitorSvc: monitorSvc,
-		rentals:    newFleetRentalReader(),
 		bridge: nodereach.New(nodereach.Config{
 			Token:         cfg.Server.BridgeToken,
 			TokenProvider: operatorsession.LocalOwnerTokenProvider(),
@@ -348,12 +346,6 @@ func (h *MetricsHandler) HandleGetMachines(w http.ResponseWriter, r *http.Reques
 		_ = httputil.JSON(w, []machineView{local})
 		return
 	}
-	var rentals map[string]*fleetRental
-	fleet := r.URL.Query().Get("view") == "fleet"
-	rentalsKnown := false
-	if fleet && len(nodes) > 0 && h.rentals != nil {
-		rentals, rentalsKnown = h.rentals.readTerms(r, nodes)
-	}
 	result := make([]machineView, 1, len(nodes)+1)
 	result[0] = local
 	for _, node := range nodes {
@@ -362,9 +354,8 @@ func (h *MetricsHandler) HandleGetMachines(w http.ResponseWriter, r *http.Reques
 		}
 		level, summary := grantSummary(node.GetScopes())
 		binding := comparisonBinding(node)
-		term, unavailable := rentalView(rentals, node.Id, binding, fleet && rentalsKnown)
 		result = append(result, machineView{
-			Rental: term, RentalUnavailable: unavailable, ID: node.GetId(), Name: firstNonEmpty(node.GetName(), node.GetId()), OS: node.GetOs(), Arch: node.GetArch(),
+			ID: node.GetId(), Name: firstNonEmpty(node.GetName(), node.GetId()), OS: node.GetOs(), Arch: node.GetArch(),
 			Online: node.GetOnline(), HeartbeatFresh: node.GetHeartbeatFresh(), HeartbeatAgeSeconds: heartbeatAge(node),
 			Dispatchable: node.GetDispatchable(), Status: node.GetStatus().String(), ComparisonBinding: binding, ReadAccess: hasMachineScope(node.GetScopes(), "read"),
 			GrantLevel: level, Grant: summary, Scopes: append([]string(nil), node.GetScopes()...), Readiness: nodeReadiness(node),
@@ -375,8 +366,6 @@ func (h *MetricsHandler) HandleGetMachines(w http.ResponseWriter, r *http.Reques
 
 type machineView struct {
 	RemoteUnavailable bool               `json:"remote_unavailable,omitempty"`
-	RentalUnavailable bool               `json:"rental_unavailable,omitempty"`
-	Rental            *fleetRental       `json:"rental,omitempty"`
 	Bridge            *machineBridgeView `json:"bridge,omitempty"`
 	ReadAccess        bool               `json:"read_access"`
 	GrantLevel        string             `json:"grant_level,omitempty"`

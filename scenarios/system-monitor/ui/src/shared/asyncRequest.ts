@@ -1,4 +1,5 @@
-import type { APIError } from '../types';
+import { ApiErrorException } from './api/ApiErrorException';
+import { gate } from './signIn/gate';
 
 export const REQUEST_DEADLINE_MS = 15_000;
 
@@ -28,11 +29,20 @@ export async function requestWithDeadline<T>(
     controller.signal.addEventListener('abort', onAbort, { once: true });
   });
   const timeout = new Promise<BoundedRequestResult<T>>(resolve => {
-    timeoutId = setTimeout(() => {
-      deadlineReached = true;
-      controller.abort();
-      resolve({ kind: 'timeout' });
-    }, deadlineMs);
+    const start = () => {
+      timeoutId = setTimeout(() => {
+        // The time a person takes to sign in isn't the server's.
+        const signIn = gate.waitOf(controller.signal);
+        if (signIn) {
+          void signIn.then(() => { if (!controller.signal.aborted) start(); });
+          return;
+        }
+        deadlineReached = true;
+        controller.abort();
+        resolve({ kind: 'timeout' });
+      }, deadlineMs);
+    };
+    start();
   });
 
   try {
@@ -77,8 +87,8 @@ export async function settleRequestWithDeadline<T>(
   }
 }
 
-export function requestTimeoutError(deadlineMs = REQUEST_DEADLINE_MS): APIError {
-  return {
+export function requestTimeoutError(deadlineMs = REQUEST_DEADLINE_MS): ApiErrorException {
+  return new ApiErrorException({
     error: 'Request timed out',
     detail: {
       code: 'network',
@@ -87,5 +97,5 @@ export function requestTimeoutError(deadlineMs = REQUEST_DEADLINE_MS): APIError 
       recovery: 'wait',
     },
     timestamp: new Date().toISOString(),
-  };
+  });
 }

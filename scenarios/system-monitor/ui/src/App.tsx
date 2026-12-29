@@ -5,7 +5,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from
 import { getProxyInfo } from '@vrooli/api-base/client/detect';
 import { Spinner } from '@vrooli/react-component-library/Spinner/1';
 import { VegaShell } from './shared/components/VegaShell';
-import { describeMachine, readingBinding } from './features/machines/presence';
+import { readingBinding } from './features/machines/presence';
 import { resetRemoteSubject, setRemoteSubject } from './shared/api/remoteSubject';
 import { RemoteReadOnlyContext } from './features/machines/subjectContext';
 import { useMachineSelection } from './features/machines/useMachineSelection';
@@ -28,11 +28,8 @@ import type { TimelineEntry } from './features/monitoring/components/IncidentTim
 import { incidentLogsSearch } from './features/monitoring/incidentSources';
 import { TimeRangeProvider, useTimeRange } from './shared/time/TimeRangeContext';
 import { MachineIdentityStrip } from './features/machines/components/MachineIdentityStrip';
-import { MachinesDrawer, type MachineEntry, type MachinesView, type RentalDemand } from '@vrooli/compute-ui';
-import '@vrooli/compute-ui/styles.css';
-import { fetchMachineConnect, grantMachineMonitorAccess } from './features/machines/api';
-import { createComputeClient, fetchScenarioLink } from './features/machines/compute';
-import { machineConnectClient } from './features/machines/connectClient';
+import type { PanelRequest } from '@vrooli/compute-ui';
+import { fetchMachineConnect, fetchScenarioLink, grantMachineMonitorAccess } from './features/machines/api';
 import type { Alert, CardType, PanelType } from './types';
 import './styles/tokens.css';
 import './styles/base.css';
@@ -43,6 +40,9 @@ import { revealWorkspace } from './shared/dom/revealWorkspace';
 import { appShellScrollTop, setAppShellScrollTop } from './shared/dom/appShellScroll';
 import { LOADING_INDICATOR_DELAY_MS } from './shared/asyncPresentation';
 import { usePendingIndicator } from './shared/hooks/usePendingIndicator';
+import { gate } from './shared/signIn/gate';
+import { SignInNotice } from './shared/signIn/SignInNotice';
+import { useSignIn, useSignedInElsewhere } from './shared/signIn/useSignIn';
 
 
 // ── Lazy-loaded, off-initial-paint subtrees ─────────────────────────────────
@@ -63,11 +63,14 @@ const loadMetricDetailRoutes = () => import('./features/metrics/pages/MetricDeta
 const loadInvestigationScriptsPage = () => import('./features/investigations/pages/InvestigationScriptsPage').then(m => ({ default: m.InvestigationScriptsPage }));
 const loadForensicsPage = () => import('./features/forensics/pages/ForensicsPage').then(m => ({ default: m.ForensicsPage }));
 const loadLogsPage = () => import('./features/logs/pages/LogsPage').then(m => ({ default: m.LogsPage }));
-const loadCapacityPage = () => import('./features/capacity/pages/CapacityPage').then(m => ({ default: m.CapacityPage }));
+const loadCapacityPage = () => import('./features/capacity/pages/CapacityPage');
+const loadPlanPage = () => import('./features/plan/PlanPage').then(m => ({ default: m.PlanPage }));
+// The shared computer and task panels, with everything they need to ask and rent.
+const loadComputeRoot = () => import('./features/plan/ComputeRoot').then(m => ({ default: m.ComputeRoot }));
 const loadIncidentsPage = () => import('./features/monitoring/pages/IncidentsPage').then(m => ({ default: m.IncidentsPage }));
 const IncidentsPage = lazy(loadIncidentsPage);
-const WorkloadsPage = lazy(() => import('./features/capacity/pages/CapacityPage').then(m => ({ default: m.WorkloadsPage })));
-const HistoryPage = lazy(() => import('./features/capacity/pages/CapacityPage').then(m => ({ default: m.HistoryPage })));
+const WorkloadsPage = lazy(() => loadCapacityPage().then(m => ({ default: m.WorkloadsPage })));
+const HistoryPage = lazy(() => loadCapacityPage().then(m => ({ default: m.HistoryPage })));
 const ReportsPanel = lazy(loadReportsPanel);
 const OverviewPage = lazy(loadOverviewPage);
 const MetricDetailRoutes = lazy(() => loadMetricDetailRoutes().then(module => ({ default: module.MetricDetailRoutes })));
@@ -76,7 +79,8 @@ const InvestigationScriptsPage = lazy(loadInvestigationScriptsPage);
 const ForensicsPage = lazy(loadForensicsPage);
 const LogsPage = lazy(loadLogsPage);
 const FleetPage = lazy(() => import('./features/machines/FleetPage'));
-const CapacityPage = lazy(loadCapacityPage);
+const PlanPage = lazy(loadPlanPage);
+const ComputeRoot = lazy(loadComputeRoot);
 const ModalsContainer = lazy(() => import('./features/investigations/modals/ModalsContainer').then(m => ({ default: m.ModalsContainer })));
 const SystemSettingsModal = lazy(() => import('./features/settings/components/SystemSettingsModal').then(m => ({ default: m.SystemSettingsModal })));
 
@@ -85,7 +89,7 @@ const navigationChunks: Record<string, () => Promise<unknown>> = {
   metrics: loadMetricDetailRoutes,
   forensics: loadForensicsPage,
   logs: loadLogsPage,
-  plan: loadCapacityPage,
+  plan: () => Promise.all([loadComputeRoot(), loadPlanPage()]),
   history: loadCapacityPage,
   workloads: loadCapacityPage,
   incidents: loadIncidentsPage,
@@ -162,8 +166,9 @@ function AppContent() {
   const [terminalVisible, setTerminalVisible] = useState(false);
 
   const [systemSettingsModalOpen, setSystemSettingsModalOpen] = useState(false);
-  const [machineDrawer, setMachineDrawer] = useState<{ open: boolean; view: MachinesView; instanceId?: string; demand?: RentalDemand }>({ open: false, view: 'list' });
-  const [scenarioLinks, setScenarioLinks] = useState<Record<string, string>>({});
+  const [computeManagerURL, setComputeManagerURL] = useState('');
+  // Asked for on one page and shown there. Leaving the page drops it.
+  const [ask, setAsk] = useState<{ id: number; path: string; panel: PanelRequest }>();
   const [pendingJoinCount, setPendingJoinCount] = useState(0);
   const [pendingJoinCheck, setPendingJoinCheck] = useState(0);
   // The machine lives in the URL, not in component state. It is the subject of
@@ -200,8 +205,12 @@ function AppContent() {
   const deferredWorkspace = useDeferredWorkspace(location.pathname, location.hash, selectedMachineID);
   const { state: deferredWorkspaceState, announcement: workspaceAnnouncement, open: openDeferredWorkspace,
     mounted: workspaceMounted, failed: workspaceFailed } = deferredWorkspace;
-  const subjectSearch = selectedMachineID ? `?${new URLSearchParams({ machine: selectedMachineID }).toString()}` : '';
   const path = location.pathname;
+  // The Plan page can show every computer at once. The other pages can't, so they stay on the last one looked at.
+  const place = `${path === '/plan' ? 'plan' : 'other'}:${selectedMachineID}`;
+  const [last, setLast] = useState({ place, machineID: selectedMachineID });
+  if (last.place !== place) setLast({ place, machineID: path === '/plan' && !selectedMachineID ? last.machineID : selectedMachineID });
+  const subjectSearch = last.machineID ? `?${new URLSearchParams({ machine: last.machineID }).toString()}` : '';
   useEffect(() => () => { resetRemoteSubject(); }, []);
   useEffect(() => {
     const context = inspectionReturn.current;
@@ -228,6 +237,7 @@ function AppContent() {
   }, [location.hash, location.pathname]);
   const { range, paused } = useTimeRange();
   const viewingRemote = Boolean(selectedMachineID);
+  const linkedIds = useMemo(() => new Set(machines.flatMap(machine => (machine.id ? [machine.id] : []))), [machines]);
   const binding = readingBinding(selectedMachine);
   const noReadingsPossible = viewingRemote && !binding;
   const readsAlerts = path === '/' || path === '/incidents';
@@ -236,7 +246,11 @@ function AppContent() {
   // Alerts are evaluated and persisted by each host's API. When another
   // machine is selected the same read is relayed to that node.
   const alertSubjectKey = viewingRemote ? `${selectedMachineID}:${binding ?? ''}` : 'local';
-  const serverAlerts = useServerAlerts(!paused && readsAlerts && !noReadingsPossible, alertSubjectKey);
+  const alertState = useServerAlerts(!paused && readsAlerts && !noReadingsPossible, alertSubjectKey);
+  const { waiting, anyWaiting, offer } = useSignIn();
+  // Alerts that wait for a sign-in are unknown, not on their way.
+  const serverAlerts = waiting && alertState.feed.status === 'loading'
+    ? { ...alertState, feed: { ...alertState.feed, status: 'error' as const, error: 'Sign in to see the alerts.' } } : alertState;
 
   const revealOverviewWorkspace = (id: WorkspaceId, event: ReactMouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -251,50 +265,33 @@ function AppContent() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const scenarios = ['compute-manager', 'vrooli-bridge', 'web-console'];
-    void Promise.all(scenarios.map(async scenario => [scenario, await fetchScenarioLink(scenario, controller.signal).catch(() => '')] as const))
-      .then(entries => { if (!controller.signal.aborted) setScenarioLinks(Object.fromEntries(entries)); });
+    void fetchScenarioLink('compute-manager', controller.signal)
+      .then(url => { if (!controller.signal.aborted) setComputeManagerURL(url); })
+      .catch(() => undefined);
     return () => { controller.abort(); };
   }, []);
-  const computeClient = useMemo(() => createComputeClient(), []);
-  const computeManagerURL = scenarioLinks['compute-manager'] ?? '';
-  const billing = computeManagerURL
-    ? { manage: computeManagerURL, receipts: computeManagerURL.replace(/\/+$/, '') + '/request' }
-    : undefined;
-  const bridgeLink = scenarioLinks['vrooli-bridge'] ? { label: 'Open in Bridge', url: scenarioLinks['vrooli-bridge'] } : undefined;
-  const externalLinks = [
-    scenarioLinks['web-console'] ? { label: 'Open in Web Console', url: scenarioLinks['web-console'] } : undefined,
-    computeManagerURL ? { label: 'Open Compute Manager', url: computeManagerURL } : undefined,
-  ].filter((link): link is { label: string; url: string } => Boolean(link));
-  const openMachines = (view: MachinesView = 'list', demand?: RentalDemand) => { setMachineDrawer({ open: true, view, demand }); };
-  const openAddMachine = () => { openMachines('link'); };
-  const openRentForDemand = (demand?: RentalDemand) => { openMachines('rent', demand); };
-  const machineEntries: MachineEntry[] = machines.map(machine => {
-    const presence = describeMachine(machine);
-    const { kind, label: status } = presence.access;
-    const revoked = kind === 'revoked';
-    const tone = revoked || kind === 'offline' ? 'muted' : kind === 'local' || kind === 'ready' ? 'ok' : 'warn';
-    const bridgeState = !machine.id && machine.bridge
-      ? (machine.bridge.online && machine.bridge.heartbeat_fresh ? 'Bridge connected' : 'Bridge offline')
-      : undefined;
-    return {
-      id: machine.id, name: machine.name, kind: machine.id ? 'linked' : 'local', status, tone,
-      ownership: machine.id ? 'Linked' : 'Local',
-      detail: [machine.os, machine.arch].filter(Boolean).join('/') || presence.platform,
-      meta: bridgeState,
-      os: machine.os, arch: machine.arch, online: machine.online, heartbeat_fresh: machine.heartbeat_fresh,
-      heartbeat_age_seconds: machine.heartbeat_age_seconds, dispatchable: machine.dispatchable,
-      read_access: machine.read_access, grant_level: machine.grant_level, grant: machine.grant,
-      scopes: machine.scopes, readiness: machine.readiness, revoked,
-    };
+  const billing = computeManagerURL ? { manage: computeManagerURL } : undefined;
+  useEffect(() => () => { setAsk(undefined); }, [path]);
+  const asked = ask?.path === path ? ask : undefined;
+  const openPanel = (panel: PanelRequest) => { setAsk(last => ({ id: (last?.id ?? 0) + 1, path, panel })); };
+  const offered = useRef(offer?.id);
+  useSignedInElsewhere();
+  useEffect(() => {
+    if (!offer || offered.current === offer.id) return;
+    offered.current = offer.id;
+    openPanel({ kind: 'sign-in', reason: offer.purpose });
   });
-  const selectFromDrawer = (id: string) => {
-    setMachineDrawer(current => ({ ...current, open: false }));
-    if (location.pathname === '/fleet') {
-      void navigate({ pathname: '/', search: id ? '?' + new URLSearchParams({ machine: id }).toString() : '' });
-      return;
-    }
-    setSelectedMachineID(id);
+  const listState = anyWaiting && machineDiscovery === 'loading' ? 'signed-out' : machineDiscovery;
+  // The list of computers is asked for on every page, but only here is it what the person came for.
+  const pageWaits = waiting || (path === '/fleet' && anyWaiting);
+  // The plain figures are there for anyone, so the panel doesn't cover them until something else is opened.
+  const showsFigures = path === '/' || path.startsWith('/metrics/');
+  const opened = !showsFigures || systemSettingsModalOpen || deferredWorkspaceState.kind !== 'closed';
+  useEffect(() => { if (pageWaits && opened) gate.offerOnce(); }, [pageWaits, opened]);
+  const openConnect = () => { openPanel({ kind: 'connect' }); };
+  const computeRoot = {
+    ask: asked,
+    computeManagerURL,
   };
 
   setRemoteSubject(viewingRemote ? { node: selectedMachineID, binding } : undefined);
@@ -453,12 +450,13 @@ function AppContent() {
           onRefreshHealth={refreshHealth}
           isLoadingHealth={isCheckingHealth}
           machines={machines}
-          machineDiscovery={machineDiscovery}
-          onRetryMachines={refreshMachineData}
+          machineDiscovery={listState}
+          onRetryMachines={anyWaiting ? () => { gate.offer('see'); } : refreshMachineData}
           selectedMachineID={selectedMachineID}
-          onSelectMachine={path === '/fleet' ? id => { void navigate({ pathname: '/', search: id ? '?' + new URLSearchParams({ machine: id }).toString() : '' }); } : setSelectedMachineID}
+          // The Plan page has its own, which can also show every computer.
+          onSelectMachine={path === '/plan' ? undefined : path === '/fleet' ? id => { void navigate({ pathname: '/', search: id ? '?' + new URLSearchParams({ machine: id }).toString() : '' }); } : setSelectedMachineID}
           onFleet={() => { void navigate('/fleet'); }}
-          onAddMachine={openAddMachine}
+          onAddMachine={openConnect}
           terminalDisabledReason={selectedMachineID ? 'System output is local to this computer; remote terminal actions are not granted by system-monitor.' : undefined}
         />}
       >
@@ -497,9 +495,13 @@ function AppContent() {
           />
         )}
 
+        {pageWaits ? <SignInNotice partly={showsFigures} /> : null}
+
         {/* A machine switch must discard remote-scoped UI immediately, even
-            when the newly local route is still loading its code chunk. */}
-        <RouteContentBoundary routeKey={`${selectedMachineID}:${location.pathname}`}>
+            when the newly local route is still loading its code chunk. Plan
+            shows every computer, so it stays and only its one-computer part
+            starts again. */}
+        <RouteContentBoundary routeKey={path === '/plan' ? path : `${selectedMachineID}:${path}`}>
           <RemoteReadOnlyContext.Provider value={viewingRemote}>
           <MetricNavigationContext state={navigationState} subject={selectedMachineID} pathname={location.pathname} />
           <Routes>
@@ -633,8 +635,20 @@ function AppContent() {
               pathname: location.hash === '#capacity-consumers' ? '/workloads' : location.hash === '#capacity-answers' ? '/history' : '/plan',
               search: location.search, hash: location.hash,
             }} />} />
-            <Route path="/fleet" element={<FleetPage onRent={() => { openMachines('rent'); }} machines={machines} discovery={machineDiscovery} refresh={refreshMachineData} link={() => { openMachines('list'); }} pendingRequests={pendingJoinCount} />} />
-            <Route path="/plan"  element={<CapacityPage onRentCompute={demand => { openRentForDemand({ cores: demand.cpuMillis / 1000, memoryGb: demand.memoryMib / 1024, minutes: demand.durationMinutes }); }} discovery={machineDiscovery} linkMachine={openAddMachine} machines={machines} refreshMachines={refreshMachineData} />} />
+            <Route path="/fleet" element={<FleetPage onRent={() => { openPanel({ kind: 'plan', rent: true }); }} machines={machines} discovery={listState} refresh={refreshMachineData} link={openConnect} pendingRequests={pendingJoinCount} />} />
+            <Route path="/plan" element={(
+              <RouteBoundary message="Plan failed to render.">
+                <ComputeRoot {...computeRoot}>
+                  <PlanPage
+                    machineId={selectedMachineID}
+                    machineName={selectedMachine?.name ?? selectedMachineID}
+                    machineReady={binding !== undefined}
+                    linkedIds={linkedIds}
+                    onThisComputer={() => { setLast(old => ({ ...old, machineID: '' })); }}
+                  />
+                </ComputeRoot>
+              </RouteBoundary>
+            )} />
             <Route path="/workloads" element={<WorkloadsPage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/incidents" element={(
@@ -657,29 +671,14 @@ function AppContent() {
           </RemoteReadOnlyContext.Provider>
         </RouteContentBoundary>
 
-        <MachinesDrawer
-          open={machineDrawer.open}
-          onClose={() => { setMachineDrawer(current => ({ ...current, open: false })); }}
-          initialView={machineDrawer.view}
-          initialInstanceId={machineDrawer.instanceId}
-          machines={machineEntries}
-          selectedMachineId={selectedMachineID}
-          onSelectMachine={selectFromDrawer}
-          connect={machineConnectClient}
-          pendingConnectRequests={pendingJoinCount}
-          compute={computeClient}
-          pendingOrderStorageKey="vega.compute.pending-order"
-          rentalDemand={machineDrawer.demand}
-          onCompareStart={() => { setMachineDrawer(current => ({ ...current, open: false })); void navigate({ pathname: '/plan', search: subjectSearch }); }}
-          onInspectMachine={machineID => {
-            const match = machines.find(machine => machine.id === machineID);
-            if (match) selectFromDrawer(match.id);
-            else void navigate('/fleet');
-          }}
-          externalLinks={externalLinks}
-          bridgeLink={bridgeLink}
-          onRefresh={refreshMachineData}
-        />
+        {/* On any other page the panels arrive when one is asked for. */}
+        {asked && path !== '/plan' ? (
+          <SystemMonitorErrorBoundary fallback={null}>
+            <Suspense fallback={<LazyActionFallback label="panel" />}>
+              <ComputeRoot {...computeRoot} />
+            </Suspense>
+          </SystemMonitorErrorBoundary>
+        ) : null}
 
         {terminalVisible ? (
           <SystemMonitorErrorBoundary fallback={null}>

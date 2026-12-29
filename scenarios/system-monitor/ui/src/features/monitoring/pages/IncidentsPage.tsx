@@ -1,5 +1,6 @@
 import { useState, type ComponentProps } from 'react';
 import { ActionButton } from '../../../shared/components/ActionButton';
+import { SignInFirst } from '../../../shared/signIn/SignInFirst';
 import { requestValueWithDeadline } from '../../../shared/asyncRequest';
 import { acknowledgeCondition, type AlertFeed } from '../serverAlerts';
 import { Link } from 'react-router-dom';
@@ -84,17 +85,22 @@ function Acknowledge({ alert, refresh, feed }: { alert: Alert; refresh: () => vo
     try {
       await requestValueWithDeadline(new AbortController(), signal => acknowledgeCondition(alert, signal));
       set('saved');
-    } catch {
+    } catch (error) {
+      // Nothing was recorded, so the same press is there again after the sign-in.
+      if (error instanceof SignInFirst) {
+        set('confirm');
+        return;
+      }
       set('unknown');
     }
     refresh();
   }
-  if (state === 'idle') return <ActionButton type="button" onClick={() => set('confirm')}>Acknowledge</ActionButton>;
+  if (state === 'idle') return <ActionButton type="button" onClick={() => { set('confirm'); }}>Acknowledge</ActionButton>;
   return <div className="incident-ack">
     {state === 'confirm' ? <>
       <p>Record that you’ve seen this alert? It stays active until the condition clears.</p>
       <ActionButton type="button" variant="secondary" onClick={() => { void submit(); }}>Confirm acknowledgment</ActionButton>
-      <ActionButton type="button" onClick={() => set('idle')}>Cancel</ActionButton>
+      <ActionButton type="button" onClick={() => { set('idle'); }}>Cancel</ActionButton>
     </> : <span role="status">{state === 'pending' ? 'Recording…' : state === 'saved' ?
       'Acknowledged. Checking current status…' : 'Acknowledgment unconfirmed. Check the latest status before retrying.'}</span>}
     {state === 'unknown' && <ActionButton type="button" onClick={refresh}>Refresh status</ActionButton>}

@@ -15,21 +15,21 @@ export interface ShellPageMeta {
 }
 
 const planHelp: PageHelpContent = {
-  question: 'How do I schedule work around capacity?',
+  question: 'What runs where, and when?',
   description:
-    'Add a job to preview when it can run against this machine’s forecast, then copy a prompt for your agent to queue it. Nothing is reserved by the preview.',
+    'Every computer’s tasks on one timeline. Pick one computer to see its free room, its next 24 hours and when it’s usually busy.',
   lessons: [
     {
-      title: 'Capacity timeline · all series together',
-      body: 'Reserved, cannot yield, accounted for and the forecast lines share one clock. Scheduled jobs add a striped load block on top of the forecast so you can see their effect. Hatched hours have no forecast and stay unknown, never zero.',
+      title: 'The timeline',
+      body: 'A filled bar is running. An outlined bar is planned. A striped stretch comes after a rented computer ends.',
     },
     {
-      title: 'Drag a job to reschedule',
-      body: 'Each row has a time track. Drag the block or use the arrow keys on the track to move its start in 15-minute steps; Undo or Confirm appears outside the form. Click the row to edit resources, start rule and repeat in the composer.',
+      title: 'Plan a task',
+      body: 'You see which computers have room, when it would start and what it would cost. Nothing starts until you say yes.',
     },
     {
-      title: 'Copy agent prompt',
-      body: 'Only ready jobs enter the prompt: each command, resource request, timing and repeat cadence queues with vrooli capacity defer after checking capacity. Preview prompt shows it first. Plan combines current capacity and scheduling: Memory, CPU and GPU memory tiles, the live capacity timeline with scheduled work and planned runs, plain-language insights about reserved space, extra GPU use and good times for heavy work, then the weekly rhythm and details.',
+      title: 'Move a task',
+      body: 'Open a task to change its computer or its time. You see any change in price first.',
     },
   ],
 };
@@ -121,7 +121,7 @@ const metricTitles: Record<string, string> = {
 /** Title and context help for each shell destination. */
 export function shellPageMeta(pathname: string): ShellPageMeta {
   if (pathname === '/') return { title: 'Overview' };
-  if (pathname === '/plan' || pathname === '/capacity') return { title: 'Capacity plan', help: planHelp };
+  if (pathname === '/plan' || pathname === '/capacity') return { title: 'Plan', help: planHelp };
   if (pathname === '/workloads') return { title: 'Workloads', help: workloadsHelp };
   if (pathname === '/history') return { title: 'History', help: historyHelp };
   if (pathname === '/incidents') return { title: 'Incidents', help: incidentsHelp };

@@ -1,4 +1,5 @@
 import { FileText } from 'lucide-react';
+import { newKey } from '@vrooli/compute-ui/press';
 import { EmptyState } from '@vrooli/react-component-library/EmptyState/1';
 import { Progress } from '@vrooli/react-component-library/Progress/1';
 import { StatusBadge, type StatusTone } from '@vrooli/react-component-library/StatusBadge/1';
@@ -47,7 +48,7 @@ export const InvestigationsPanel = ({ investigations, embedded = false, isFilter
     if (triggerInFlight.current) return;
     triggerInFlight.current = true;
     setTriggering(true);
-    const key = requestKey.current ?? crypto.randomUUID();
+    const key = requestKey.current ?? newKey();
     requestKey.current = key;
     const controller = new AbortController();
     try {

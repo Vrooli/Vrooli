@@ -8,7 +8,7 @@
 routes require a verified principal with `system-monitor:read` (reads),
 `system-monitor:write` (ordinary mutations) or `system-monitor:destructive`
 (retention/compaction apply). Local evaluation with no configured providers
-stays open on loopback. Production with no authorization configuration fails
+stays open on loopback, except for changing tasks, which always needs proof. Production with no authorization configuration fails
 closed with `503` on protected routes. `/api/v1/auth/hosted/account` is owned
 by its verified-owner flow; `/api/v1/owner/` routes verify an attached Agent
 Manager session token themselves.
@@ -59,10 +59,8 @@ process read activity, and attached-session owner alert actions.
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/api/v1/machines` | Local machine plus one reconciled current Bridge node per active machine. The local control-plane node is projected as `bridge` on the local row. `?view=fleet` joins verified owner rental terms. |
+| GET | `/api/v1/machines` | Local machine plus one reconciled current Bridge node per active machine. The local control-plane node is projected as `bridge` on the local row. |
 | GET | `/api/v1/machines/connect` | Local Bridge enrollment, pending pairing requests, and permission presets with their resolved grant level and whether they require explicit write/destructive confirmation. Bridge or pairing failure is reported without hiding local monitoring. |
-| POST | `/api/v1/machines/connect/pairing-code` | Mints a one-time pairing code for a named machine using a server-resolved permission preset. |
-| POST | `/api/v1/machines/connect/requests/{id}/decision` | Approves or rejects one pending join request. Approval requires the confirmation words and a server-resolved preset scopes; Bridge validates both. |
 | POST | `/api/v1/machines/{id}/monitor-access` | Adds the minimum `system-monitor:read` and transport read scopes to an active node, preserving existing grants and never granting write or destructive authority. Revoked nodes must be relinked first. |
 | POST | `/api/v1/machines/{id}/rename` | Renames one linked remote node through Bridge's revision-guarded update, preserving its scopes and transport fields. The local control-plane enrollment is managed in Bridge. |
 | POST | `/api/v1/machines/{id}/permissions` | Replaces one linked node's grant with a server-resolved Bridge preset. Presets that add write or destructive authority require `confirm: true`. The local control-plane node is not managed here. |
@@ -75,26 +73,20 @@ These REST routes are the explicit machine-connection exceptions beside the
 Connect metrics/capacity APIs. They use the same owner-authenticated Bridge
 client as remote reads; pairing credentials and approval stay in Bridge.
 
-### Scenario links and compute
+### Scenario links and other apps
 
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/api/v1/scenario-links?scenario=<slug>` | Resolves the browser-openable URL of another scenario relative to the request origin (LAN/tunnel host or loopback port). Returns an empty `url` when the scenario is unavailable; callers omit dead links. `[CODE: api/internal/handlers/scenario_links.go]` |
-| GET | `/api/v1/compute/providers` | Public Compute Manager provider catalogue with per-provider readiness and fresh prices when the caller can read them. `provider_actions` reports whether the verified session may perform operator-scoped price actions. |
-| POST | `/api/v1/compute/preview` | Reviews a provider-account selection through Compute Manager without reserving capacity. Requires a verified human proof and returns the quote digest, cap decision, expiry and source evidence. |
-| GET | `/api/v1/compute/instances` | Lists the verified owner's compute instances. |
-| POST | `/api/v1/compute/instances` | Orders a reviewed provider selection using the exact quote digest and idempotency key. Compute Manager remains authoritative for admission and provider effects. |
-| GET | `/api/v1/compute/instances/{id}` | Returns one owned instance plus its release review/receipt when available. |
-| POST | `/api/v1/compute/instances/{id}/release` | Starts or reads back a reviewed release using a stable 16-128 character idempotency key. |
-| POST | `/api/v1/compute/instances/{id}/renewal` | Submits a quote-bound renewal request to Compute Manager; unsupported providers are durably refused by the owner. |
-| GET | `/api/v1/compute/receipts/{spend,release,renewal}/{key}` | Reads the durable owner receipt for an order, release or renewal by its original key. |
 
-`[CODE: api/internal/handlers/compute.go]`
+This app's pages call Compute Manager (`ComputersService`, `RentalService`, and
+the reads they need of `WatchService`, `CostsService`, `AccountsService` and
+`ActivityService`) and Bridge's `PairingService` at this app's own address. Each
+listed call goes on to its owner with the caller's own proof. System Monitor adds
+none, never passes on an agent's call, and keeps no price or provider detail. A
+change without proof is refused.
 
-The compute routes forward only the caller's verified proof to Compute Manager
-on loopback. Vega never stores provider credentials, owner IDs or prices from
-browser input, and a missing Compute Manager installation leaves monitoring and
-linked-machine views available.
+`[CODE: api/internal/handlers/tasks.go]` (`relayed`, `NewAppRelay`)
 
 ### GET /api/v1/metrics/current
 
@@ -142,6 +134,7 @@ the remote read-activity relay.
 | Connect procedure | HTTP annotation | Description |
 |-------------------|-----------------|-------------|
 | `AlertsService/ListAlerts` | `GET /api/v1/alerts` | Persisted alerts plus per-rule evaluation state. `status`: `active` (default), `resolved`, `all`; `include_events` adds point-in-time `threshold_violation` and `anomaly` records; `limit` (default 100, max 1000). The response carries `evaluated_at`, `evaluation_interval_seconds`, `sustain_seconds`, and `monitoring_active`. A client can use the configured cadence to withdraw an all-clear when the last evaluation becomes stale. |
+| `GET` | `/api/v1/alerts/{id}/notification-outbox` | Read-only System Monitor-owned publication status for the alert's lifecycle notifications. `queued`, `retryable_failure`, `accepted` (Vrooli Events accepted or deduplicated), and `terminal_failure` are durable outbox states; retries back off from 1 second to 5 minutes and stop after 10 failed attempts. Downstream Notification Hub delivery remains separately tracked by Vrooli Events. |
 | `AlertsService/AcknowledgeAlert` | `POST /api/v1/alerts/{id}/acknowledge` | Records the first acknowledgment for an active alert outside agent scopes. Agent scopes require the verified owner endpoint. The agent-run prefix is reserved. Overdue notices are read-only. |
 | `GET` | `/api/v1/owner/alerts` | Lists active condition alerts for the caller's exact attached Agent Manager session. Requires one `X-Agent-Identity-Token`; Agent Manager verifies the token and persisted Web Console session binding. `complete=false` means the 1000-row global bound was reached before owner filtering. |
 | `POST` | `/api/v1/owner/alerts/{id}/acknowledge` | Acknowledges only an active condition alert whose owner matches the verified attached session. Identical retries preserve the first timestamp. Competing runs receive 409. The server records `agent-run:<run-id>`. acknowledging does not resolve the alert or count as an owner fix receipt. |
@@ -351,6 +344,108 @@ is mounted at them.
 all retained history. Other values return `invalid_argument`.
 
 `[CODE: api/internal/handlers/capacity.go]`
+
+The queue is changed with three procedures. Other computers reach them through
+Bridge, at the level each needs there.
+
+| Procedure | Level | Does |
+|-----------|-------|------|
+| `QueueKindJob` | `operate` | Queues a ready-made kind. This computer makes the command |
+| `ControlJob` | `operate` | `cancel`, `withdraw` (only while it waits), `reschedule`, `start_now`, `extend` or `get` |
+| `QueueJob` | `full-control` | Queues a typed command |
+
+The other computer has every level, unless a person at this one set a limit:
+[Calls from another computer](configuration.md#calls-from-another-computer).
+This computer's own programs need [no proof while no sign-in is set
+up](configuration.md#without-signing-in). Anyone else without proof is refused,
+a device at home too.
+
+An id is remembered for good: sending it again returns the first record.
+`GetCapacityQueue` takes `ids` and returns those records in `jobs`, also after
+they finished.
+
+---
+
+## Tasks
+
+`/vrooli.system_monitor.v1.tasks.TaskService/<Procedure>` keeps one list of tasks
+for every computer. This app stores what was asked. Each computer's own queue
+decides when a task starts, and is the only source of its state.
+
+| Procedure | Does |
+|-----------|------|
+| `ListTasks` | Every task, read from all computers at once within 2.5 seconds. `read_computer_ids` are the computers whose queue answered, `unread_computer_ids` and `unread_apps` name what did not; an app that is not installed is left out. Defaults to the last 7 days and everything still open |
+| `GetTask` | One task of any age |
+| `ListKinds` | What can be run, what each needs and what to install |
+| `Estimate` | What a task needs, from its last runs, then the model's size, then a guess. `basis` and `runs` say which |
+| `FindPlaces` | Every computer, and offers when asked, with its first start or exactly what is short. The task may still be missing its command, its choices or its time (now is assumed), so a page can ask while a person chooses. `PlanTask` refuses such a task. What could not be checked is `unknown`, never free. `memory_pressure` means enough is free, but programs there are held up waiting for memory. A paid place is never suggested while a free one fits. `leaving_computer_id` leaves out a computer that is about to end or park |
+| `PlanTask` | Makes a task. With `rental_digest` the task and its computer are made together or not at all. `Aborted` (409) means the price or the plan moved since the review: nothing was done, review again |
+| `UpdateTask` | Reschedule, move, start now, stop, cancel, skip or restore a round, stop repeating, keep going, retry |
+| `FindRentalChange` | The rental change that a wish would need, to review first: more time, another time, a round back, starting now, or going on next month |
+| `StartTrial`, `GetTrial` | Runs it for up to five minutes and returns the most it used |
+| `RestTasks` | For Compute Manager, before it saves the image of a rented computer that it is parking. Takes the tasks sent from here out of that computer's queue and reads the queue back. Repeat it until `resting`: `ending` are not out yet, `starts_over` ran and start again in their folder, `staying` were planned on that computer itself, are in the image and may run twice. `ListTasks` shows those before, with the same id, which starts with `queue:`. The tasks wait here until Compute Manager lists the computer as back, or as not parked after all. A computer that does not answer is `unavailable`. Refused unless Compute Manager says the computer is being parked, to agents, and from anywhere but this computer |
+
+`PlanTask`, `UpdateTask` and `StartTrial` take an idempotency key: sending it again
+returns the first answer. Someone [at this
+computer](configuration.md#without-signing-in) plans without signing in; from
+elsewhere every call here needs a sign-in. A verified agent stays an agent, and a caller with an agent
+identity that cannot be verified is refused. What a task may do on another
+computer is what the person allowed that computer in Bridge.
+
+Money needs the owner's own proof. Planning with `rental_digest`, and every change
+that touches a rental, answers `unauthenticated` without it and
+`permission_denied` for someone else, and changes nothing. `/api/v1/auth/` is the
+sign-in, shared with Compute Manager.
+
+A repeating task on a rented computer gets a new computer each round. Compute
+Manager holds the person's yes for the rounds they reviewed, this month only, and
+rents each one itself. This app finds a round's computer by looking, and never
+rents. Skipping, moving, stopping and removing change that yes first: when
+Compute Manager does not answer they fail with `unavailable` and change nothing.
+A task that nobody agreed to for next month waits with `hold` = `needs_yes`.
+
+A task for a computer that is off is `WAITING_FOR_COMPUTER`. It is sent once, with
+the same id, when that computer returns. With `hold` set the computer did answer,
+and `hold_detail` says what is in the way (`permission` or `error`). A task whose computer went away keeps its
+last known state with `stale` and `observed_at`.
+
+When a rented computer is replaced by another one, what is planned on it goes there
+and keeps its time. What runs goes on until the old computer ends, and then starts
+over on the new one. When a rental ends without a successor, its tasks wait for a
+person to choose a computer (`NEEDS_COMPUTER`).
+
+A task may name a folder to send and one for what comes back
+(`files.send_path`, `files.return_path`). The task starts once its folder has
+arrived, and runs inside it. Afterwards the folder comes home, beside anything
+already there. On a rented computer the return is prepared while the task runs, so
+the files also leave in time when this computer is off, and wait on the watcher.
+`files.state` and `files.place` say where they are. A failed return never turns a
+finished task into a failed one. On this computer a folder is used where it is.
+
+The folder made on that computer is removed 7 days after its files are home and
+checked (`files.copy_goes_at`), if it is still the one that was sent. Of a
+repeating task the newest round that came home always stays. Once the
+task stops repeating it goes too; if its 7 days are over by then, it gets 7 more,
+so nobody is surprised. A folder whose
+files did not come home stays, and so does one that only sends. A run that is
+moved or called off before it starts leaves nothing behind.
+
+Compute Manager keeps what a person set for each other computer, and this app asks
+for it: "It can run tasks", for everyone, and "Agents can use it". It counts when a
+task is placed, when it is sent, and while it waits in that computer's queue. When
+"It can run tasks" goes off, a waiting task leaves the queue within about half a
+minute and waits here with `hold` = `permission` and the reason in `hold_detail`. It goes back when the
+setting is on again. If it is still off at its time, that run fails with `refused`.
+What already runs goes on. When Compute Manager does not answer, what it last said
+counts, and otherwise a person's task goes on.
+
+An agent may plan on this computer only. Whether it may is this computer's own
+`agent_tasks` policy ("Tasks from agents"), which is off until a person turns it on.
+Its queue reads it when a task comes in and again at the start, so work queued with
+`vrooli capacity defer` keeps to it too. Compute Manager is not asked. An agent can
+read the list, change only the tasks it asked for, and rent nothing.
+
+`[CODE: api/internal/handlers/tasks.go]`
 
 ---
 

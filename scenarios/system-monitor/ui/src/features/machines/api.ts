@@ -87,35 +87,16 @@ function parseBridge(value: unknown): MachineBridge {
   return bridge;
 }
 
-// A missing or malformed financial projection must not disable monitoring.
-function rental(value: unknown): Machine['rental'] {
-  if (!isRecord(value)) return;
-  const { provider, region, monthly_minor, currency, tax_basis, price_observed_at, cleanup_due_at } = value;
-  if ((provider !== 'hetzner' && provider !== 'digitalocean' && provider !== 'adopted-vps') ||
-    typeof monthly_minor !== 'number' || !Number.isSafeInteger(monthly_minor) || monthly_minor <= 0 ||
-    typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency) ||
-    (tax_basis !== 'pre-tax' && tax_basis !== 'tax-inclusive') ||
-    typeof price_observed_at !== 'string' || !Number.isFinite(Date.parse(price_observed_at)) ||
-    Date.parse(price_observed_at) > Date.now()) return;
-  const terms = { monthly_minor, currency, price_observed_at };
-  if (provider === 'adopted-vps') return { ...terms, provider, tax_basis };
-  if (typeof cleanup_due_at !== 'string' || !Number.isFinite(Date.parse(cleanup_due_at))) return;
-  return { ...terms, provider, tax_basis, cleanup_due_at, region: typeof region === 'string' ? region : undefined };
-}
-
 function parseMachine(value: unknown): Machine {
   if (!isRecord(value)) throw new TypeError('machine must be an object');
   const level = parseGrantLevel(value['grant_level']);
   const heartbeatAge = parseHeartbeatAge(value['heartbeat_age_seconds']);
   const scopes = parseScopes(value['scopes']);
   const readiness = parseReadiness(value['readiness']);
-  const terms = value.rental_unavailable === true ? undefined : rental(value.rental);
 
   const machine: Machine = {
     id: requiredString(value, 'id'),
     remote_unavailable: value.remote_unavailable === true || undefined,
-    rental: terms,
-    rental_unavailable: value.rental_unavailable === true || (value.rental != null && !terms) || undefined,
     name: requiredString(value, 'name'),
     os: optionalString(value, 'os'),
     arch: optionalString(value, 'arch'),
@@ -150,8 +131,8 @@ export function parseMachineList(value: unknown): Machine[] {
   return machines;
 }
 
-export function fetchMachines(signal?: AbortSignal, fleet = false): Promise<Machine[]> {
-  return apiFetch(fleet ? '/machines?view=fleet' : '/machines', parseMachineList, { signal, cache: 'no-store' });
+export function fetchMachines(signal?: AbortSignal): Promise<Machine[]> {
+  return apiFetch('/machines', parseMachineList, { signal, cache: 'no-store', background: true });
 }
 
 export interface PairingRequestSummary {
@@ -183,34 +164,12 @@ export interface MachineConnectState {
   presets: PairingPreset[];
 }
 
-export interface PairingCode {
-  code: string;
-  control_plane_public_key: string;
-  expires_at?: string;
-  preset: string;
-  scopes: string[];
-}
-
-export interface PairingDecisionResult {
-  node_id?: string;
-  approved: boolean;
-}
-
 export interface GrantAccessResult {
   id: string;
   read_access: boolean;
   grant_level: string;
   grant: string;
   scopes: string[];
-}
-
-export interface MachineUpdateResult extends GrantAccessResult {
-  name: string;
-}
-
-export interface MachineForgetResult {
-  id: string;
-  removed: boolean;
 }
 
 function parsePreset(value: unknown): PairingPreset {
@@ -270,29 +229,6 @@ function parseConnectState(value: unknown): MachineConnectState {
   };
 }
 
-function parsePairingCode(value: unknown): PairingCode {
-  if (!isRecord(value) || typeof value['code'] !== 'string' || typeof value['control_plane_public_key'] !== 'string' || typeof value['preset'] !== 'string') {
-    throw new TypeError('pairing code response is malformed');
-  }
-  const scopes = value['scopes'];
-  if (!Array.isArray(scopes) || !scopes.every(scope => typeof scope === 'string')) throw new TypeError('pairing code scopes are malformed');
-  return {
-    code: value['code'],
-    control_plane_public_key: value['control_plane_public_key'],
-    expires_at: typeof value['expires_at'] === 'string' ? value['expires_at'] : undefined,
-    preset: value['preset'],
-    scopes,
-  };
-}
-
-function parseDecision(value: unknown): PairingDecisionResult {
-  if (!isRecord(value) || typeof value['approved'] !== 'boolean') throw new TypeError('pairing decision response is malformed');
-  return {
-    node_id: typeof value['node_id'] === 'string' ? value['node_id'] : undefined,
-    approved: value['approved'],
-  };
-}
-
 function parseGrantAccess(value: unknown): GrantAccessResult {
   if (!isRecord(value) || typeof value['id'] !== 'string' || typeof value['read_access'] !== 'boolean' ||
       typeof value['grant_level'] !== 'string' || typeof value['grant'] !== 'string') {
@@ -307,61 +243,16 @@ function parseGrantAccess(value: unknown): GrantAccessResult {
 }
 
 export function fetchMachineConnect(signal?: AbortSignal): Promise<MachineConnectState> {
-  return apiFetch('/machines/connect', parseConnectState, { signal, cache: 'no-store' });
-}
-
-export function issueMachinePairingCode(input: { name: string; preset: string }): Promise<PairingCode> {
-  return apiFetch('/machines/connect/pairing-code', parsePairingCode, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-}
-
-export function decideMachinePairingRequest(id: string, input: { approve: boolean; preset?: string; confirmation_words?: string[] }): Promise<PairingDecisionResult> {
-  return apiFetch(`/machines/connect/requests/${encodeURIComponent(id)}/decision`, parseDecision, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-}
-
-function parseMachineUpdate(value: unknown): MachineUpdateResult {
-  if (!isRecord(value) || typeof value['name'] !== 'string') throw new TypeError('machine update response is malformed');
-  return { ...parseGrantAccess(value), name: value['name'] };
-}
-
-function parseForgetMachine(value: unknown): MachineForgetResult {
-  if (!isRecord(value) || typeof value['id'] !== 'string' || typeof value['removed'] !== 'boolean') {
-    throw new TypeError('machine removal response is malformed');
-  }
-  return { id: value['id'], removed: value['removed'] };
+  return apiFetch('/machines/connect', parseConnectState, { signal, cache: 'no-store', background: true });
 }
 
 export function grantMachineMonitorAccess(id: string): Promise<GrantAccessResult> {
   return apiFetch(`/machines/${encodeURIComponent(id)}/monitor-access`, parseGrantAccess, { method: 'POST' });
 }
 
-export function renameMachine(id: string, name: string): Promise<MachineUpdateResult> {
-  return apiFetch(`/machines/${encodeURIComponent(id)}/rename`, parseMachineUpdate, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name }),
-  });
-}
-
-export function applyMachinePermissions(id: string, input: { preset: string; confirm?: boolean }): Promise<MachineUpdateResult> {
-  return apiFetch(`/machines/${encodeURIComponent(id)}/permissions`, parseMachineUpdate, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-}
-
-export function forgetMachine(id: string, confirmName: string): Promise<MachineForgetResult> {
-  return apiFetch(`/machines/${encodeURIComponent(id)}/forget`, parseForgetMachine, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ confirm_name: confirmName }),
-  });
+/** Where another app opens in the browser, or empty when it isn't running. */
+export function fetchScenarioLink(scenario: string, signal?: AbortSignal): Promise<string> {
+  return apiFetch(`/scenario-links?scenario=${encodeURIComponent(scenario)}`,
+    value => (isRecord(value) && typeof value['url'] === 'string' ? value['url'] : ''),
+    { signal, cache: 'no-store', background: true });
 }

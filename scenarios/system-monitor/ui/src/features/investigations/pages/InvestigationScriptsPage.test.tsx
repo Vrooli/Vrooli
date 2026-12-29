@@ -45,13 +45,13 @@ describe('InvestigationScriptsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
 
     fireEvent.click(screen.getByRole('button', { name: /Disk check/ }));
-    await waitFor(() => expect(onOpen).toHaveBeenCalledWith(script, '#!/bin/sh\necho disk', 'view'));
+    await waitFor(() => { expect(onOpen).toHaveBeenCalledWith(script, '#!/bin/sh\necho disk', 'view'); });
     fireEvent.click(screen.getByRole('button', { name: /New script/ }));
     expect(onOpen).toHaveBeenLastCalledWith(undefined, '', 'create');
     fireEvent.click(screen.getByRole('button', { name: /Refresh/ }));
     expect(screen.getByRole('button', { name: /Disk check/ })).toBeInTheDocument();
     expect(screen.queryByText('Loading scripts')).not.toBeInTheDocument();
-    await waitFor(() => expect(mocks.protoFetch).toHaveBeenCalledTimes(3));
+    await waitFor(() => { expect(mocks.protoFetch).toHaveBeenCalledTimes(3); });
   });
 
   it('ends a stalled inventory read with a retryable error', async () => {
@@ -78,10 +78,10 @@ describe('InvestigationScriptsPage', () => {
     expect(pending).toHaveLength(2);
     expect(screen.getByRole('button', { name: /Network check/ })).toHaveAttribute('aria-busy', 'true');
     pending[1]?.resolve({ script: secondScript, content: 'network source' });
-    await waitFor(() => expect(onOpen).toHaveBeenCalledWith(secondScript, 'network source', 'view'));
+    await waitFor(() => { expect(onOpen).toHaveBeenCalledWith(secondScript, 'network source', 'view'); });
     await waitFor(() => expect(screen.getByRole('button', { name: /Network check/ })).not.toHaveAttribute('aria-busy', 'true'));
     pending[0]?.resolve({ script, content: 'stale disk source' });
-    await waitFor(() => expect(pending[0]?.url).toContain('/disk-check'));
+    await waitFor(() => { expect(pending[0]?.url).toContain('/disk-check'); });
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
@@ -96,6 +96,6 @@ describe('InvestigationScriptsPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Disk check/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load script source');
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() => expect(onOpen).toHaveBeenCalledWith(script, 'recovered source', 'view'));
+    await waitFor(() => { expect(onOpen).toHaveBeenCalledWith(script, 'recovered source', 'view'); });
   });
 });

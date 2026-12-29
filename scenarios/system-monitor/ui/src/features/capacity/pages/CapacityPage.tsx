@@ -1,181 +1,18 @@
-import { useState } from 'react';
-import { SavedForecast } from '../components/SavedForecast';
 import { useSearchParams } from 'react-router-dom';
 import { HourlyHistory } from '../components/HourlyHistory';
-import { SchedulePlanner, type MachineOptions } from '../components/SchedulePlanner';
 import { SurfaceCard } from '../../../shared/components/SurfaceCard';
 import { Alert } from '@vrooli/react-component-library/Alert/1';
 import { ButtonGroup } from '@vrooli/react-component-library/ButtonGroup/1';
 import { Button } from '@vrooli/react-component-library/Button/2';
-import { ChevronRight, Layers, RefreshCw } from 'lucide-react';
-import { useCapacity } from '../hooks/useCapacity';
-import { useCapacityInsights, useWorkloads, useUsageRecord } from '../hooks/useCapacityInsights';
-import { PoolAtlas } from '../components/PoolAtlas';
+import { ChevronRight, RefreshCw } from 'lucide-react';
+import { useWorkloads, useUsageRecord } from '../hooks/useCapacityInsights';
 import { ConsumersPanel } from '../components/ConsumersPanel';
-import { UsageHeatmap } from '../components/UsageHeatmap';
-import { CapacityOperations } from '../components/CapacityOperations';
 import { AdmissionsPanel } from '../components/AdmissionsPanel';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { LoadingSkeleton } from '../../../shared/components/LoadingSkeleton';
 import type { PoolUsage } from '../types';
-import { type HostClock, formatPoolAmount, poolShortLabel, formatWhen, formatClock, hostClockNote, hostClockOf, orderPools, parseInstant } from '../capacityFormat';
+import { type HostClock, formatPoolAmount, poolShortLabel, formatWhen, hostClockNote, hostClockOf, orderPools, parseInstant } from '../capacityFormat';
 import './CapacityPage.css';
-
-export const CapacityPage = (options: MachineOptions) => {
-  const {
-    overview,
-    reconciliation,
-    policy,
-    isLoading,
-    isPolicyLoading,
-    error,
-    reconciliationError,
-    policyLoadError,
-    policyError,
-    policyOutcomeUnknown,
-    isSavingPolicy,
-    refresh,
-    refreshPolicy,
-    savePolicy,
-    acknowledgePolicyReadback,
-  } = useCapacity();
-  const insights = useCapacityInsights();
-
-  const sensingAvailable = overview?.sensingAvailable ?? false;
-  const usage = insights.usage;
-  const pools = usage ? orderPools(usage.pools) : [];
-  const busy = isLoading || isPolicyLoading || insights.isLoading;
-  // Every time on the page is the machine's: the week grid and quiet hours
-  // are its local hours, so the queue and the readings follow the same clock.
-  const clock = hostClockOf(usage);
-  const readAt = usage?.observedAt ? formatClock(usage.observedAt, clock) : '';
-  const clockNote = hostClockNote(clock, (usage && parseInstant(usage.observedAt)) ?? new Date());
-  const [compareRequested, setCompareRequested] = useState(0);
-  const [refreshRequested, setRefreshRequested] = useState(0);
-
-  function refreshAll() {
-    setRefreshRequested(value => value + 1);
-    void refresh();
-    void refreshPolicy();
-    void insights.refresh();
-  }
-
-  const usageErrorAlert = insights.usageError ? <Alert
-    tone="danger"
-    title="Usage record unavailable"
-    description={`${insights.usageError} ${usage ? 'The last successful reading remains visible; the forecast may be out of date.' : 'Free capacity cannot be confirmed.'}`}
-  /> : null;
-
-  return (
-    <section className="capacity-page capacity-page--plan">
-      <h1 className="rcl-visually-hidden" data-testid="system-monitor-capacity">Capacity plan</h1>
-      <div className="capacity-page__plan-bar capacity-page__plan-bar--unified">
-        <p className="text-xs text-muted capacity-page__plan-context">
-          {readAt && <>Usage snapshot · {readAt}</>}
-          {clockNote && <> <span className="capacity-page__clock-note">{clockNote}</span></>}
-        </p>
-        <div className="capacity-page__plan-actions">
-          <ActionButton type="button" variant="secondary" icon={<Layers size={15} aria-hidden="true" />}
-            onClick={() => { setCompareRequested(count => count + 1); }}>Compare machines</ActionButton>
-          <ActionButton
-            type="button"
-            onClick={refreshAll}
-            disabled={busy}
-            variant="secondary"
-          >
-            {busy ? 'Refreshing…' : 'Refresh'}
-          </ActionButton>
-        </div>
-      </div>
-
-      {error && (
-        <Alert
-          tone="danger"
-          title="Capacity request failed"
-          description={`${error} ${overview ? 'Showing the last successful capacity snapshot.' : 'No successful capacity snapshot is available yet.'}`}
-        />
-      )}
-
-      {policyLoadError && !policyOutcomeUnknown && (
-        <Alert
-          tone="danger"
-          title="Policy refresh failed"
-          description={`${policyLoadError}${policy ? ' The last received policy values remain visible.' : ' No successful policy read is available.'}`}
-          actions={<ActionButton type="button" onClick={() => { void refreshPolicy(); }} disabled={isPolicyLoading}>Retry policy read</ActionButton>}
-        />
-      )}
-      {overview && sensingAvailable && overview.warnings.length > 0 && (
-        <Alert tone="warning" title="Sensing warnings" descriptionAs="div" description={(
-          <ul className="capacity-page__warning-list">
-            {overview.warnings.map((warning) => (
-              <li key={warning}>{warning}</li>
-            ))}
-          </ul>
-        )} />
-      )}
-      {usageErrorAlert}
-      {!usage && insights.isLoading && <LoadingSkeleton variant="list" count={1} label="Loading GPU usage" />}
-
-      <PoolAtlas
-        pools={pools}
-        gpus={overview?.gpus ?? []}
-        sensingAvailable={sensingAvailable}
-        overviewLoaded={overview !== null}
-        usageAvailable={usage !== null}
-        usageLoading={insights.isLoading}
-        usageError={insights.usageError}
-        warnings={overview?.warnings ?? []}
-      />
-
-      <SchedulePlanner
-        gpus={overview?.gpus ?? []}
-        pools={pools}
-        observedAt={usage?.observedAt}
-        clock={clock}
-        queue={insights.queue}
-        queueError={insights.queueError}
-        queueLoading={insights.isLoading}
-        overview={overview}
-        reconciliation={reconciliation}
-        reconciliationError={reconciliationError}
-        sensingAvailable={sensingAvailable}
-        compareRequested={compareRequested}
-        refreshRequested={refreshRequested}
-        {...options}
-      />
-
-      {usage && (
-        <UsageHeatmap pools={pools} quietHours={usage.quietHours} observedAt={usage.observedAt} clock={{ zone: usage.zone, offsetSeconds: usage.utcOffsetSeconds }} />
-      )}
-
-      <CapacityOperations
-        overview={overview}
-        reconciliation={reconciliation}
-        reconciliationError={reconciliationError}
-        sensingAvailable={sensingAvailable}
-        queue={insights.queue}
-        queueError={insights.queueError}
-        footprints={insights.footprints}
-        footprintsError={insights.footprintsError}
-        policy={policy}
-        isPolicyLoading={isPolicyLoading}
-        policyError={policyError}
-        policyOutcomeUnknown={policyOutcomeUnknown}
-        isSavingPolicy={isSavingPolicy}
-        isLoading={insights.isLoading}
-        clock={clock}
-        onRefreshFindings={() => { void refresh(); }}
-        onRefreshPolicy={() => { void refresh(); }}
-        onRefreshInsights={() => { void insights.refresh(); }}
-        onShowHistoryWindow={() => {
-          window.requestAnimationFrame(() => { document.getElementById('schedule-plan')?.scrollIntoView({ block: 'start' }); });
-        }}
-        onSavePolicy={(key, value) => { void savePolicy(key, value); }}
-        onAcknowledgePolicyReadback={acknowledgePolicyReadback}
-      />
-    </section>
-  );
-};
 
 function RefreshReading({ refresh, loading }: { refresh: () => Promise<void>; loading: boolean }) {
   return <ActionButton variant="ghost" aria-label="Refresh" title="Refresh" onClick={() => { void refresh(); }} disabled={loading}>
@@ -238,7 +75,6 @@ export function HistoryPage() {
         description={error + (usage ? ' Showing the last successful reading.' : '')} />}
       {loading && !usage && <LoadingSkeleton variant="list" count={2} label="Loading usage history" />}
       {usage && <>
-        <SavedForecast pool={usage.pools.find(p => p.resourceKind === 'ram')} observedAt={usage.observedAt} />
         {period === 'day' ? <HourlyHistory pools={usage.pools} observedAt={usage.observedAt} /> : (
         <SurfaceCard className="record-card record-card--lead">
           <div className="record-heading">

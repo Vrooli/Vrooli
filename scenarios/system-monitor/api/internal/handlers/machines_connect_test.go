@@ -263,65 +263,6 @@ func TestHandleMachineConnectKeepsLocalStatusWhenPairingFails(t *testing.T) {
 	}
 }
 
-func TestHandleIssueMachinePairingCodeUsesServerPreset(t *testing.T) {
-	state := baseConnectState()
-	handler := newConnectTestBridge(t, state)
-	body := bytes.NewBufferString(`{"name":"cedar-01","preset":"read-only"}`)
-	w := httptest.NewRecorder()
-	handler.HandleIssueMachinePairingCode(w, httptest.NewRequest(http.MethodPost, "/api/v1/machines/connect/pairing-code", body))
-	if w.Code != http.StatusOK {
-		t.Fatalf("status %d body %s", w.Code, w.Body.String())
-	}
-	if state.issueCalls != 1 || state.lastIssue.GetName() != "cedar-01" {
-		t.Fatalf("issue call = %+v", state.lastIssue)
-	}
-	if got := state.lastIssue.GetScopes(); len(got) != 2 || got[0] != "system-monitor:read" || got[1] != "vrooli-bridge:read" {
-		t.Fatalf("issued scopes = %v", got)
-	}
-	if !strings.Contains(w.Body.String(), `"code":"pair-code-xyz"`) {
-		t.Fatalf("response = %s", w.Body.String())
-	}
-
-	bad := httptest.NewRecorder()
-	handler.HandleIssueMachinePairingCode(bad, httptest.NewRequest(http.MethodPost, "/api/v1/machines/connect/pairing-code", bytes.NewBufferString(`{"name":"x","preset":"superuser"}`)))
-	if bad.Code != http.StatusBadRequest || state.issueCalls != 1 {
-		t.Fatalf("invalid preset status=%d calls=%d body=%s", bad.Code, state.issueCalls, bad.Body.String())
-	}
-}
-
-func TestHandleDecideMachinePairingRequiresWordsAndResolvesPreset(t *testing.T) {
-	state := baseConnectState()
-	state.rejectWords = true
-	handler := newConnectTestBridge(t, state)
-
-	missing := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/machines/connect/requests/req-1/decision", bytes.NewBufferString(`{"approve":true,"preset":"read-only"}`))
-	req.SetPathValue("id", "req-1")
-	handler.HandleDecideMachinePairing(missing, req)
-	if missing.Code != http.StatusBadRequest || state.approveCalls != 0 {
-		t.Fatalf("missing words status=%d calls=%d body=%s", missing.Code, state.approveCalls, missing.Body.String())
-	}
-
-	mismatch := httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/api/v1/machines/connect/requests/req-1/decision", bytes.NewBufferString(`{"approve":true,"preset":"read-only","confirmation_words":["wrong","words","here"]}`))
-	req.SetPathValue("id", "req-1")
-	handler.HandleDecideMachinePairing(mismatch, req)
-	if mismatch.Code != http.StatusBadRequest || state.approveCalls != 1 {
-		t.Fatalf("mismatch status=%d calls=%d body=%s", mismatch.Code, state.approveCalls, mismatch.Body.String())
-	}
-
-	ok := httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/api/v1/machines/connect/requests/req-1/decision", bytes.NewBufferString(`{"approve":true,"preset":"read-only","confirmation_words":["amber","cedar","harbor"]}`))
-	req.SetPathValue("id", "req-1")
-	handler.HandleDecideMachinePairing(ok, req)
-	if ok.Code != http.StatusOK || !strings.Contains(ok.Body.String(), `"node_id":"node-new"`) {
-		t.Fatalf("approve status=%d body=%s", ok.Code, ok.Body.String())
-	}
-	if got := state.lastApprove.GetScopes(); len(got) != 2 || got[0] != "system-monitor:read" {
-		t.Fatalf("approval scopes = %v", got)
-	}
-}
-
 func TestHandleGrantMachineMonitorAccessPreservesExistingScopes(t *testing.T) {
 	state := baseConnectState()
 	handler := newConnectTestBridge(t, state)

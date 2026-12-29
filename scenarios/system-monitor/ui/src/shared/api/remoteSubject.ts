@@ -16,10 +16,6 @@ export function resetRemoteSubject(): void {
   activeSubject = undefined;
 }
 
-export function activeRemoteSubject(): RemoteSubject | undefined {
-  return activeSubject ? { ...activeSubject } : undefined;
-}
-
 // Reads that describe the selected host. Fleet, machine lifecycle, local
 // settings, and maintenance stay local to the control plane.
 const REMOTE_SCOPED_PREFIXES = [
@@ -32,18 +28,11 @@ const REMOTE_SCOPED_PREFIXES = [
   '/forensics',
 ];
 
-// These calls coordinate multiple machines or sample the control plane host,
-// so they must not be redirected to the selected remote machine.
-const LOCAL_ONLY_PATHS = [
-  '/capacity/check-remote-job-fit',
-];
-
 function isRemoteScoped(path: string): boolean {
   const rawPathname = path.split(/[?#]/, 1)[0] ?? '';
   // Build/test helpers use both API-relative (/capacity/usage) and full
   // /api/v1/capacity/usage paths for the same identifier.
   const pathname = rawPathname.startsWith('/api/v1/') ? rawPathname.slice('/api/v1'.length) : rawPathname;
-  if (LOCAL_ONLY_PATHS.some(prefix => pathname === prefix || pathname.startsWith(prefix + '/'))) return false;
   return REMOTE_SCOPED_PREFIXES.some(prefix => pathname === prefix.replace(/\/$/, '') || pathname.startsWith(prefix));
 }
 

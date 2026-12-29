@@ -79,9 +79,11 @@ describe('System Monitor theme contract', () => {
     expect(html).toContain("root.dataset.resolvedTheme = theme");
     expect(html).toContain("root.style.colorScheme = theme");
     expect(html).not.toContain("matchMedia('(prefers-color-scheme: light)')");
-    expect(html).toContain('background: #090f18');
-    expect(html).toContain('color: #e2edff');
-    expect(html).toContain('[data-theme="light"] body { background: #f6f7f8; color: #35464a; }');
+    const dark = themeTokens('dark');
+    const light = themeTokens('light');
+    expect(html).toContain(`        background: ${dark['color-background'] ?? 'missing'};`);
+    expect(html).toContain(`        color: ${dark['color-foreground'] ?? 'missing'};`);
+    expect(html).toContain(`[data-theme="light"] body { background: ${light['color-background'] ?? 'missing'}; color: ${light['color-foreground'] ?? 'missing'}; }`);
     expect(html).not.toMatch(/fonts\.(?:googleapis|gstatic)\.com/);
     expect(tokensCss).toContain("font-family: Archivo;");
     expect(tokensCss).toContain("url('../assets/fonts/Archivo-latin.woff2')");

@@ -13,7 +13,7 @@ afterEach(() => vi.unstubAllGlobals());
 it('rejects damaged exports before startup, then retries with the actual pinned assets only once', async () => {
   const art = await readFile('src/features/monitoring/motion/signal.riv');
   const wasm = await readFile('node_modules/@rive-app/canvas/rive.wasm');
-  const fetch = vi.fn(async (url: string) => new Response(new Uint8Array(url.endsWith('.wasm') ? wasm : art)));
+  const fetch = vi.fn((url: string) => Promise.resolve(new Response(new Uint8Array(url.endsWith('.wasm') ? wasm : art))));
   vi.stubGlobal('fetch', fetch);
   fetch.mockResolvedValueOnce(new Response(new Uint8Array(wasm))).mockResolvedValueOnce(new Response(new Uint8Array(art.length)));
   await expect(loadSignal()).rejects.toThrow('Unknown motion revision');

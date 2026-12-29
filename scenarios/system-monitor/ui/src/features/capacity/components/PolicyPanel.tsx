@@ -37,6 +37,7 @@ const POLICY_LABELS: Record<string, string> = {
   sizing_settle_samples: 'Samples before a measurement settles',
   swap_pressure_threshold: 'Swap-pressure fallback threshold',
   accel_reprobe: 'Action when accelerator readiness changes',
+  agent_tasks: 'Tasks from agents',
   disk_floor: 'Minimum free disk after a disk job',
 };
 
@@ -56,10 +57,12 @@ const LEVER_HELP: Record<string, string> = {
   sizing_settle_samples: 'Measured samples a footprint needs before it may lower a reservation below the declared amount; fewer samples can only raise it. Whole number, 1 or more.',
   swap_pressure_threshold: 'Swap-occupancy fallback for memory admission when fresh pressure data is unavailable; 0–100 percent, 0 disables the fallback.',
   accel_reprobe: 'When an accelerator appears: off does nothing, report records drift, restart restarts idle affected resources.',
+  agent_tasks: 'Whether this computer runs queued work an agent asked for: off or on. Off also holds agents\' tasks that already wait. Tasks a person planned are not affected.',
   disk_floor: 'Free space in bytes every ordinary disk job must leave after its peak and all other active reservations; above the 8 GiB metadata floor.',
 };
 
 const POLICY_OPTIONS: Record<string, string[]> = {
+  agent_tasks: ['off', 'on'],
   enforce: ENFORCE_OPTIONS,
   idle_yield_floor: ['interactive', 'service', 'batch'],
   accel_reprobe: ['off', 'report', 'restart'],

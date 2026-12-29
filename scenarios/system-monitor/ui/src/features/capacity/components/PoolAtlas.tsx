@@ -8,9 +8,9 @@ import {
   DialogTitle,
 } from '@vrooli/react-component-library/Dialog/1';
 import {
+  amountIn,
   formatAmountBytes,
   formatPoolAmount,
-  heatLevel,
   percentOf,
   poolGpuIndex,
   poolKind,
@@ -19,6 +19,7 @@ import {
   toNumber,
 } from '../capacityFormat';
 import type { GpuCapacity, PoolUsage } from '../types';
+import { WeekGrid } from './UsageHeatmap';
 import './capacityMeaning.css';
 import './PoolAtlas.css';
 
@@ -31,10 +32,10 @@ interface FamilyMeta {
 }
 
 const FAMILY_META: Record<FamilyKind, FamilyMeta> = {
-  memory: { kind: 'memory', label: 'Memory', rank: 0 },
-  cpu: { kind: 'cpu', label: 'CPU', rank: 1 },
-  gpu: { kind: 'gpu', label: 'GPU memory', rank: 2 },
-  other: { kind: 'other', label: 'Other pools', rank: 3 },
+  cpu: { kind: 'cpu', label: 'Processor', rank: 0 },
+  memory: { kind: 'memory', label: 'Memory', rank: 1 },
+  gpu: { kind: 'gpu', label: 'Graphics memory', rank: 2 },
+  other: { kind: 'other', label: 'Other', rank: 3 },
 };
 
 interface AtlasEntry {
@@ -83,9 +84,6 @@ interface PoolAtlasProps {
   gpus: GpuCapacity[];
   sensingAvailable: boolean;
   overviewLoaded: boolean;
-  usageAvailable: boolean;
-  usageLoading: boolean;
-  usageError?: string | null;
   warnings?: string[];
 }
 
@@ -223,32 +221,6 @@ const entryBar = (entry: AtlasEntry, label: string) => {
   );
 };
 
-const familyBar = (group: FamilyGroup) => {
-  if (group.stats.unknown) return <div className="pool-atlas__unknown-track" aria-hidden="true" />;
-  const unitEntry = group.entries[0];
-  if (!unitEntry) return null;
-  const firmPct = percentOf(group.stats.firm, group.stats.total);
-  const yieldsPct = Math.min(percentOf(group.stats.yields, group.stats.total), 100 - firmPct);
-  const label = group.entries.length === 1 ? unitEntry.title : group.label;
-  const summary = `${label}: ${amountFor(unitEntry, group.stats.firm)} cannot yield, ${amountFor(unitEntry, group.stats.yields)} can yield, ${amountFor(unitEntry, group.stats.free)} free, of ${amountFor(unitEntry, group.stats.total)}.`;
-  return (
-    <div className="cap-bar" role="img" aria-label={summary}>
-      <span data-meaning="firm" style={{ width: `${String(firmPct)}%` }} />
-      <span data-meaning="yields" style={{ width: `${String(yieldsPct)}%` }} />
-    </div>
-  );
-};
-
-function familyCountLabel(group: FamilyGroup): string {
-  if (group.entries.length > 1) return `${String(group.entries.length)} ${group.kind === 'gpu' ? 'devices' : 'pools'}`;
-  const only = group.entries[0];
-  if (only && group.kind === 'gpu') {
-    const index = only.gpu?.index ?? poolGpuIndex(only.poolName);
-    return index === undefined ? '' : `GPU ${String(index)}`;
-  }
-  return '';
-}
-
 function deviceName(entry: AtlasEntry): string {
   return (entry.gpu?.name ?? '').trim();
 }
@@ -259,51 +231,6 @@ function detailSubtitle(entry: AtlasEntry): string {
   if (entry.family === 'memory') return entry.poolName === 'ram' ? 'System memory' : `Memory pool · ${entry.poolName}`;
   if (entry.family === 'cpu') return entry.poolName === 'cpu' ? 'Logical CPU cores' : `CPU pool · ${entry.poolName}`;
   return entry.poolName;
-}
-
-const DAYS = [
-  { weekday: 1, short: 'Mon', long: 'Monday' },
-  { weekday: 2, short: 'Tue', long: 'Tuesday' },
-  { weekday: 3, short: 'Wed', long: 'Wednesday' },
-  { weekday: 4, short: 'Thu', long: 'Thursday' },
-  { weekday: 5, short: 'Fri', long: 'Friday' },
-  { weekday: 6, short: 'Sat', long: 'Saturday' },
-  { weekday: 0, short: 'Sun', long: 'Sunday' },
-] as const;
-const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
-const pad = (hour: number) => String(hour).padStart(2, '0');
-
-function MiniWeekGrid({ pool, label }: { pool: PoolUsage; label: string }) {
-  const weekCell = (weekday: number, hour: number) => pool.week.find(day => day.weekday === weekday)?.firmPct[hour] ?? -1;
-  return (
-    <div className="usage-heatmap pool-atlas__heat">
-      <table className="usage-heatmap__grid usage-heatmap__grid--readonly" aria-label={`Hourly firm use of ${label}, Monday through Sunday`}>
-        <caption className="cap-visually-hidden">Highest firm use of {label} in each local hour of the week, as a percent of the pool.</caption>
-        <thead>
-          <tr>
-            <th scope="col"><span className="cap-visually-hidden">Day</span></th>
-            {HOURS.map(hour => <th key={hour} scope="col"><span aria-hidden="true">{hour % 6 === 0 ? pad(hour) : ''}</span></th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {DAYS.map(day => (
-            <tr key={day.weekday}>
-              <th scope="row"><abbr title={day.long}>{day.short}</abbr></th>
-              {HOURS.map(hour => {
-                const pct = weekCell(day.weekday, hour);
-                const text = pct < 0 ? 'no history' : `${String(pct)}%`;
-                return (
-                  <td key={hour} data-level={heatLevel(pct)} title={`${day.short} ${pad(hour)}:00 · ${text}`}>
-                    <span className="cap-visually-hidden">{day.short} {pad(hour)}:00: {text}</span>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
 }
 
 function StatsList({ entry }: { entry: AtlasEntry }) {
@@ -365,8 +292,8 @@ function PoolDetail({ entry }: { entry: AtlasEntry }) {
       {entry.pool && (
         hasHistory ? (
           <details className="pool-atlas__week">
-            <summary>Week rhythm &amp; full grid for {entry.short}</summary>
-            <MiniWeekGrid pool={entry.pool} label={entry.short} />
+            <summary>Its usual week</summary>
+            <WeekGrid pool={entry.pool} name={entry.short} />
           </details>
         ) : (
           <p className="pool-atlas__note">No recorded week history for {entry.short} yet.</p>
@@ -403,14 +330,24 @@ function FamilyDetail({ group, onPick }: { group: FamilyGroup; onPick: (key: str
   );
 }
 
+/** One entry's own row, for a computer with several of the same kind. */
+function EntryRow({ entry, onOpen }: { entry: AtlasEntry; onOpen: () => void }) {
+  const name = deviceName(entry).split('·')[0]?.trim();
+  const free = entry.now && amountIn(entry.poolName, entry.now.free);
+  const measured = entry.gpu?.usedBytes;
+  return (
+    <button type="button" className="pool-atlas__subrow" onClick={onOpen}>
+      <b>{entry.short}{name ? ` · ${name}` : ''}</b>
+      <span>{free ? `${free.text} free` : measured !== undefined ? `No reading, ${formatAmountBytes(measured)} measured on the card` : 'No reading'}</span>
+    </button>
+  );
+}
+
 /**
- * The Capacity tab's right-now view: adaptive family tiles for any machine shape
- * (no GPU, several GPUs, several CPU/memory pools, unknown sensing), with a
- * per-pool or whole-family detail drawer.
+ * What is free on one computer right now, one tile for each kind of part,
+ * whatever it is made of. A tile opens the full breakdown.
  */
-export const PoolAtlas = ({
-  pools, gpus, sensingAvailable, overviewLoaded, usageAvailable, usageLoading, usageError, warnings = [],
-}: PoolAtlasProps) => {
+export const PoolAtlas = ({ pools, gpus, sensingAvailable, overviewLoaded, warnings = [] }: PoolAtlasProps) => {
   const entries = useMemo(() => buildEntries(pools, gpus), [pools, gpus]);
   const families = useMemo(() => groupFamilies(entries), [entries]);
   const [selected, setSelected] = useState<SelectedDetail>(null);
@@ -421,129 +358,19 @@ export const PoolAtlas = ({
     if (selected.kind === 'family' && !families.some(family => family.kind === selected.family)) setSelected(null);
   }, [entries, families, selected]);
 
-  const knownFamilies = families.filter(family => family.stats.knownCount > 0);
-  const partialFamily = families.find(family => family.stats.unknown || family.stats.partialUnknown);
-  const gpuEntries = entries.filter(entry => entry.family === 'gpu');
-  const memoryFamily = families.find(family => family.kind === 'memory');
-  const cpuFamily = families.find(family => family.kind === 'cpu');
-
-  let verdict = 'Checking current capacity';
-  let subtitle = 'Reading the machine’s current pools.';
-  let tone: 'good' | 'warn' | 'bad' | 'neutral' = 'neutral';
-  let statusLabel = usageLoading ? 'Reading' : 'Live';
-  let statusTone: 'good' | 'warn' | 'neutral' = 'neutral';
-
-  if (!usageAvailable) {
-    if (usageError) {
-      verdict = 'Capacity unavailable';
-      subtitle = 'The usage record could not be read; available capacity cannot be confirmed.';
-      tone = 'warn';
-      statusLabel = 'Unavailable';
-      statusTone = 'warn';
-    } else if (usageLoading) {
-      verdict = 'Checking current capacity';
-      subtitle = 'Reading the machine’s current pools.';
-      statusLabel = 'Reading';
-    }
-  } else if (families.length === 0) {
-    verdict = 'No pools reported';
-    subtitle = 'The broker returned no memory, CPU, or GPU pools for this machine.';
-    tone = 'neutral';
-  } else if (partialFamily) {
-    const allUnknown = families.every(family => family.stats.unknown);
-    verdict = allUnknown
-      ? 'Capacity is unknown'
-      : partialFamily.stats.unknown
-        ? `${partialFamily.label} capacity is unknown`
-        : `${partialFamily.label} is partly unknown`;
-    const knownNames = knownFamilies.map(family => family.label.toLowerCase());
-    subtitle = knownNames.length > 0
-      ? `${knownNames.join(' and ')} readings are current; ${partialFamily.label.toLowerCase()} free capacity cannot be confirmed.`
-      : 'No pool answered with a current reading.';
-    tone = 'warn';
-    statusLabel = 'Partial reading';
-    statusTone = 'warn';
-  } else {
-    const fullest = knownFamilies.reduce<FamilyGroup | undefined>(
-      (best, family) => (!best || (family.stats.pct ?? 0) > (best.stats.pct ?? 0) ? family : best),
-      undefined,
-    );
-    const pct = Math.round(fullest?.stats.pct ?? 0);
-    const fullestEntry = fullest?.entries[0];
-    let freeText = '0 B';
-    if (fullest && fullestEntry) freeText = amountFor(fullestEntry, fullest.stats.free);
-    if (pct >= 88) {
-      verdict = 'Machine is nearly full';
-      tone = 'bad';
-      statusTone = 'warn';
-    } else if (pct >= 72) {
-      verdict = 'Machine is getting full';
-      tone = 'warn';
-      statusTone = 'warn';
-    } else {
-      verdict = 'Machine has room';
-      tone = 'good';
-      statusTone = 'good';
-    }
-    subtitle = `${fullest?.label ?? 'Capacity'} is ${String(pct)}% accounted for · ${freeText} free`;
-    if (!sensingAvailable && overviewLoaded) {
-      statusLabel = 'Partial reading';
-      statusTone = 'warn';
-    } else {
-      statusLabel = 'Live';
-    }
-  }
-
-  if (!usageAvailable && !usageError && !usageLoading) {
-    statusLabel = 'Unavailable';
-    statusTone = 'warn';
-  }
-  if (overviewLoaded && !sensingAvailable && usageAvailable && !partialFamily) {
-    statusLabel = 'Partial reading';
-    statusTone = 'warn';
-  }
-
-  const deviceParts: string[] = [];
-  if (gpuEntries.length > 0) deviceParts.push(`${String(gpuEntries.length)} GPU${gpuEntries.length === 1 ? '' : 's'}`);
-  else if (overviewLoaded && sensingAvailable) deviceParts.push('No GPU');
-  if (memoryFamily && memoryFamily.entries[0] && memoryFamily.stats.total > 0) {
-    deviceParts.push(`${amountFor(memoryFamily.entries[0], memoryFamily.stats.total)} RAM`);
-  }
-  if (cpuFamily && cpuFamily.entries[0] && cpuFamily.stats.total > 0) {
-    deviceParts.push(amountFor(cpuFamily.entries[0], cpuFamily.stats.total));
-  }
-  const deviceSummary = deviceParts.join(' · ');
-
   const selectedEntry = selected?.kind === 'pool' ? entries.find(entry => entry.key === selected.key) : undefined;
   const selectedFamily = selected?.kind === 'family' ? families.find(family => family.kind === selected.family) : undefined;
 
   return (
     <div className="pool-atlas cap-meaning">
-      <div className="pool-atlas__head" data-tone={tone}>
-        <div className="pool-atlas__headline">
-          <h2 title={subtitle}>{verdict}</h2>
-        </div>
-        <div className="pool-atlas__head-meta">
-          <span className="pool-atlas__status" data-tone={statusTone}>
-            <span className="pool-atlas__status-dot" aria-hidden="true" />
-            {statusLabel}
-          </span>
-          {deviceSummary && <span className="pool-atlas__device-chip">{deviceSummary}</span>}
-        </div>
-      </div>
-
       {overviewLoaded && gpus.length === 0 && !sensingAvailable && (
         <Alert
           tone="info"
-          title="GPU contention unreadable"
+          title="Graphics can’t be read here"
           descriptionAs="div"
           description={(
             <>
-              <p>
-                No GPU probe answered on this host, so this page cannot say whether a
-                GPU is present. This is a gap in what can be measured here — not a
-                report that the machine has none.
-              </p>
+              <p>So this page can’t say whether this computer has a graphics card.</p>
               {warnings.length > 0 && (
                 <ul className="pool-atlas__warning-list">
                   {warnings.map(warning => <li key={warning}>{warning}</li>)}
@@ -555,90 +382,38 @@ export const PoolAtlas = ({
       )}
 
       {families.length > 0 && (
-        <div className="pool-atlas__grid">
-          {families.map(group => {
-            const stats = group.stats;
-            const only = group.entries[0];
-            const countLabel = familyCountLabel(group);
-            const freeLabel = stats.unknown || !only ? 'Unknown' : amountFor(only, stats.free);
-            const pctLabel = stats.pct === null ? '—' : `${String(Math.round(stats.pct))}% accounted`;
-            const device = only ? deviceName(only) : '';
-            const sub = group.entries.length === 1 && only
-              ? only.now
-                ? `${amountFor(only, only.now.used)} accounted of ${amountFor(only, only.total)}`
-                : unavailableText(only)
-              : `${only ? amountFor(only, stats.used) : '0 B'} accounted of ${only ? amountFor(only, stats.total) : '0 B'} across ${String(group.entries.length)} ${group.kind === 'gpu' ? 'GPUs' : 'pools'}${stats.partialUnknown ? ` · ${String(stats.unknownCount)} unknown` : ''}`;
+        <ul className="pool-atlas__grid">
+          {families.map(({ kind, label, entries: parts, stats }) => {
+            const [only] = parts;
+            if (!only) return null;
+            const total = amountIn(only.poolName, stats.total);
+            const free = amountIn(only.poolName, stats.free);
+            const missing = stats.partialUnknown ? `, ${String(stats.unknownCount)} with no reading` : '';
             return (
-              <article key={group.kind} className={`pool-atlas__tile pool-atlas__accent--${group.kind}`}>
-                <div className="pool-atlas__tile-head">
-                  <h3 className="pool-atlas__family"><span className="pool-atlas__dot" aria-hidden="true" />{group.label}</h3>
-                  {countLabel && <span className="pool-atlas__count">{countLabel}</span>}
-                </div>
-                <div className="pool-atlas__tile-hero">
-                  <strong>{freeLabel}</strong>
-                  {!stats.unknown && <span>free</span>}
-                  <span className="pool-atlas__pct">{pctLabel}</span>
-                </div>
-                {familyBar(group)}
-                <div className="pool-atlas__tile-sub">
-                  {device && group.entries.length === 1 && <span className="pool-atlas__device" title={device}>{device}</span>}
-                  <span>{sub}</span>
-                </div>
-                {group.entries.length > 1 && (
-                  <div className="pool-atlas__subrows">
-                    {group.entries.map(entry => {
-                      const pct = entry.now && entry.total > 0 ? Math.round(percentOf(toNumber(entry.now.used), entry.total)) : null;
-                      const name = deviceName(entry);
-                      const shortName = name ? name.split('·')[0]?.trim() ?? name : '';
-                      return (
-                        <button
-                          key={entry.key}
-                          type="button"
-                          className="pool-atlas__subrow"
-                          title={`${entry.title}${shortName ? ` · ${shortName}` : ''}`}
-                          onClick={() => { setSelected({ kind: 'pool', key: entry.key }); }}
-                        >
-                          <span className="pool-atlas__subrow-name">
-                            {entry.short}{shortName ? ` · ${shortName}` : ''}
-                          </span>
-                          <span className="pool-atlas__subrow-amt">
-                            {entry.now
-                              ? `${amountFor(entry, entry.now.free)} free · ${String(pct ?? 0)}%`
-                              : entry.gpu?.usedBytes !== undefined
-                                ? `Unknown · ${formatAmountBytes(entry.gpu.usedBytes)} measured`
-                                : 'Sensing unknown'}
-                          </span>
-                          {entryBar(entry, entry.title)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-                {only && (
+              <li key={kind} className="pool-atlas__tile">
+                <h2>
                   <button
                     type="button"
-                    className="pool-atlas__inspect"
-                    onClick={() => {
-                      if (group.entries.length === 1) setSelected({ kind: 'pool', key: only.key });
-                      else setSelected({ kind: 'family', family: group.kind });
-                    }}
+                    className="pool-atlas__open"
+                    onClick={() => { setSelected(parts.length === 1 ? { kind: 'pool', key: only.key } : { kind: 'family', family: kind }); }}
                   >
-                    {group.entries.length === 1 ? `Inspect ${group.kind === 'gpu' ? only.short : group.label.toLowerCase()}` : `Inspect ${group.label.toLowerCase()}`}
-                    {' '}<span aria-hidden="true">→</span>
+                    {label}
                   </button>
+                </h2>
+                <p>
+                  <b>{stats.unknown ? '–' : free.number}</b>
+                  <span>{stats.unknown ? 'No reading' : `${free.unit} free of ${total.number}${missing}`}</span>
+                </p>
+                <u aria-hidden="true">{stats.pct !== null && <i style={{ width: `${String(stats.pct)}%` }} />}</u>
+                {parts.length > 1 && (
+                  <div className="pool-atlas__subrows">
+                    {parts.map(entry => <EntryRow key={entry.key} entry={entry} onOpen={() => { setSelected({ kind: 'pool', key: entry.key }); }} />)}
+                  </div>
                 )}
-              </article>
+              </li>
             );
           })}
-        </div>
-      )}
-
-      {entries.length > 0 && (
-        <p className="pool-atlas__key" aria-hidden="true">
-          <span><span className="cap-swatch" data-meaning="firm" /> Cannot yield</span>
-          <span><span className="cap-swatch" data-meaning="yields" /> Gives way when idle</span>
-          <span><span className="cap-swatch" data-meaning="free" /> Free / unknown</span>
-        </p>
+        </ul>
       )}
 
       <DialogRoot

@@ -8,19 +8,19 @@
       "surface": "experience-capacity"
     },
     "name": "experience-capacity-spec-smoke",
-    "requirement": "OT-P0-005",
+    "requirement": "OT-P0-011",
     "version": "1"
   },
   "nodes": [
     {
       "action": {
         "metadata": {
-          "label": "Open Capacity"
+          "label": "Open Plan"
         },
         "navigate": {
           "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO",
           "scenario": "system-monitor",
-          "scenario_path": "/capacity",
+          "scenario_path": "/plan",
           "timeout_ms": 30000,
           "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE"
         },

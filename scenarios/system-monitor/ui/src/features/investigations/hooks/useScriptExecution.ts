@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { protoFetch } from '../../../shared/api/apiFetch';
+import { SignInFirst } from '../../../shared/signIn/SignInFirst';
 import { isAbortError } from '../../../shared/utils/errors';
 import { requestValueWithDeadline } from '../../../shared/asyncRequest';
 import type { ModalState, InvestigationScript } from '../../../types';
@@ -34,8 +35,10 @@ export const useScriptExecution = (): UseScriptExecutionReturn => {
   });
   const [executionOutcomeUnknown, setExecutionOutcomeUnknown] = useState(false);
   const executionOutcomeUnknownRef = useRef(false);
+  const openedContent = useRef<string | undefined>(undefined);
 
   const openScriptEditor = useCallback((script?: InvestigationScript, content?: string, mode: 'create' | 'edit' | 'view' = 'view') => {
+    openedContent.current = content;
     setModalState(prev => ({
       ...prev,
       scriptEditor: {
@@ -98,7 +101,10 @@ export const useScriptExecution = (): UseScriptExecutionReturn => {
       }
     }));
 
-    const requestBody = scriptContent ? JSON.stringify({ content: scriptContent }) : '{}';
+    // Only a changed text goes along: a text of one's own may ask for more
+    // rights than running a script that is already there.
+    const changed = scriptContent && scriptContent !== openedContent.current;
+    const requestBody = changed ? JSON.stringify({ content: scriptContent }) : '{}';
 
     try {
       const { parseExecuteScriptResponse } = await import('../../../shared/api/proto-contracts/scripts');
@@ -127,6 +133,15 @@ export const useScriptExecution = (): UseScriptExecutionReturn => {
         throw new Error('The service returned no execution result.');
       }
     } catch (error) {
+      if (error instanceof SignInFirst) {
+        // It never ran, so the person is back where they can press Run again.
+        setModalState(prev => ({
+          ...prev,
+          scriptResults: { ...prev.scriptResults, isOpen: false },
+          scriptEditor: { ...prev.scriptEditor, ...(scriptContent ? { scriptContent } : {}), isOpen: true },
+        }));
+        return;
+      }
       console.warn('Script execution outcome was not confirmed:', error);
       if (!isAbortError(error)) {
         executionOutcomeUnknownRef.current = true;

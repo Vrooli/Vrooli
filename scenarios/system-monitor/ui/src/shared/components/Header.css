@@ -36,8 +36,10 @@
 .machine-discovery-fallback__subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 @media (max-width: 56.25rem) {
+  .machine-discovery-fallback[data-state='signed-out'] .machine-discovery-fallback__subject { display: none; }
   .app-header-inner { min-height: 4rem; gap: .25rem; padding: max(.4rem, env(safe-area-inset-top)) max(.45rem, env(safe-area-inset-right)) .4rem .45rem; }
   .app-header-machine { flex: 0 1 auto; margin-left: auto; min-width: 0; }
   .app-header-inner > .flex-row-center:last-child { margin-left: 0; }
+  .app-header-inner > .flex-row-center:only-child { margin-left: auto; }
   .header-more-trigger { display: grid; place-items: center; width: 44px; padding: 0; }
 }
