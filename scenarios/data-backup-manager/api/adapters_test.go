@@ -3,8 +3,9 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	destmocks "data-backup-manager/internal/destinations/mocks"
 	"data-backup-manager/internal/drills"
 	"data-backup-manager/internal/engine"
+	"data-backup-manager/internal/failures"
 	plans "data-backup-manager/internal/plans"
 	planmocks "data-backup-manager/internal/plans/mocks"
 	"data-backup-manager/internal/restores"
@@ -22,7 +24,6 @@ import (
 	runsmocks "data-backup-manager/internal/runs/mocks"
 	"data-backup-manager/internal/targets"
 	targetmocks "data-backup-manager/internal/targets/mocks"
-	backupmocks "data-backup-manager/internal/testutil/mocks"
 
 	"github.com/stretchr/testify/require"
 )
@@ -267,115 +268,168 @@ func TestPlanCriticalDestinationPolicyRejectsKnownUnreadableDestination(t *testi
 	require.Contains(t, invalid.Reason, "destination_missing")
 }
 
-func TestBackupPostureDetectsDisconnectedRepositoryForEnabledPlan(t *testing.T) {
-	destSvc := &destmocks.FakeService{GetOut: destinations.Destination{ID: "d1", Name: "elements-local"}}
-	planSvc := &planmocks.FakeService{ListOut: []plans.Plan{{ID: "p1", Enabled: true, DestinationIDs: []string{"d1"}}}}
-	engine := &backupmocks.FakeKopiaEngine{
-		RepoStatusFn: func(context.Context, string) (engine.RepoStatus, error) {
-			return engine.RepoStatus{}, errors.New("repository unavailable")
-		},
+var postureNow = time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+
+// postureOf is health's answer for targets in one enabled plan on d1.
+func postureOf(t *testing.T, statuses map[string]runsint.TargetStatus, dests *destmocks.FakeService) (bool, string) {
+	t.Helper()
+	var list []targets.Target
+	var out []runsint.TargetStatus
+	covered := []string{}
+	for _, id := range slices.Sorted(maps.Keys(statuses)) {
+		app, name, _ := strings.Cut(id, "/")
+		status := statuses[id]
+		list = append(list, targets.Target{ID: "id-" + id, Owner: app, Name: name, CreatedAt: postureNow.AddDate(0, -1, 0)})
+		covered = append(covered, "id-"+id)
+		if status != (runsint.TargetStatus{}) {
+			status.TargetID = "id-" + id
+			out = append(out, status)
+		}
 	}
-	posture := backupPosture{plans: planSvc, destinations: destSvc, engine: engine}
-
-	degraded, detail, err := posture.OverdueOrFailed(context.Background())
+	dests.ListOut = []destinations.Destination{{ID: "d1", Name: "elements-local"}, {ID: "d2", Name: "unused"}}
+	degraded, detail, err := (backupPosture{
+		runs:    &runsmocks.FakeService{StatusOut: out},
+		plans:   &planmocks.FakeService{ListOut: []plans.Plan{{ID: "p1", Enabled: true, TargetIDs: covered, DestinationIDs: []string{"d1"}}, {ID: "off", TargetIDs: []string{"other"}, DestinationIDs: []string{"d2"}}}},
+		targets: &targetmocks.FakeService{ListOut: append(list, targets.Target{ID: "other", Owner: "switched-off"})}, destinations: dests,
+		now: func() time.Time { return postureNow },
+	}).OverdueOrFailed(t.Context())
 	require.NoError(t, err)
-	require.True(t, degraded)
-	require.Contains(t, detail, "repository elements-local unavailable")
-	require.NotContains(t, detail, "repository unavailable", "raw engine errors should not escape into health output")
+	return degraded, detail
 }
 
-func TestBackupPostureBoundsRepositoryProbe(t *testing.T) {
-	called := make(chan struct{})
-	destSvc := &destmocks.FakeService{GetOut: destinations.Destination{ID: "d1", Name: "elements-local"}}
-	planSvc := &planmocks.FakeService{ListOut: []plans.Plan{{ID: "p1", Enabled: true, DestinationIDs: []string{"d1"}}}}
-	engine := &backupmocks.FakeKopiaEngine{RepoStatusFn: func(ctx context.Context, _ string) (engine.RepoStatus, error) {
-		close(called)
-		<-ctx.Done()
-		return engine.RepoStatus{}, ctx.Err()
-	}}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
-	defer cancel()
-	started := time.Now()
-	degraded, detail, err := (backupPosture{plans: planSvc, destinations: destSvc, engine: engine}).OverdueOrFailed(ctx)
-	require.NoError(t, err)
+func TestHealthNamesTheAppsWhoseBackupsAreOldWithTheirAge(t *testing.T) {
+	busy := func(days int) runsint.TargetStatus {
+		return runsint.TargetStatus{LastRunStatus: runsint.RunFailed, LastFailureCategory: "destination", LastFailureCode: "destination_busy", Overdue: true, LastSuccessAt: postureNow.AddDate(0, 0, -days)}
+	}
+	degraded, detail := postureOf(t, map[string]runsint.TargetStatus{
+		"mail/inbox": busy(8), "mail/drafts": busy(12), "notes/data": busy(7),
+		"wallet/keys": {}, // Planned a month ago and never reached by a run.
+		"clock/state": {LastRunStatus: runsint.RunCompleted, LastSuccessAt: postureNow.Add(-time.Hour)},
+	}, &destmocks.FakeService{})
 	require.True(t, degraded)
-	require.Contains(t, detail, "repository elements-local unavailable")
-	require.Less(t, time.Since(started), time.Second)
-	select {
-	case <-called:
-	default:
-		t.Fatal("repository health probe was not called")
+	require.Contains(t, detail, "3 apps without a recent good backup (age of the last one: wallet: never; mail: 12 days; notes: 7 days)")
+	require.Contains(t, detail, "3 items last run failed (destination/destination_busy)")
+	require.NotContains(t, detail, "clock")
+	require.NotContains(t, detail, "switched-off", "a target no enabled plan covers has nothing to be late for")
+	require.NotContains(t, detail, "id-", "opaque target ids tell the reader nothing")
+}
+
+func TestHealthDoesNotDegradeForAFileAnAppDoesNotHave(t *testing.T) {
+	missing := runsint.TargetStatus{LastRunStatus: runsint.RunFailed, LastFailureCategory: "source", LastFailureCode: failures.SourceMissing}
+	gone := missing
+	gone.Overdue, gone.LastSuccessAt = true, postureNow.AddDate(0, 0, -23)
+	fine := runsint.TargetStatus{LastRunStatus: runsint.RunCompleted, LastSuccessAt: postureNow.Add(-time.Hour)}
+
+	degraded, detail := postureOf(t, map[string]runsint.TargetStatus{"mail/report": missing, "notes/report": gone, "notes/data": fine}, &destmocks.FakeService{})
+	require.False(t, degraded, detail)
+
+	late := fine
+	late.Overdue, late.LastSuccessAt = true, postureNow.AddDate(0, 0, -9)
+	degraded, detail = postureOf(t, map[string]runsint.TargetStatus{"notes/report": gone, "notes/data": late}, &destmocks.FakeService{})
+	require.True(t, degraded)
+	require.Contains(t, detail, "notes: 9 days")
+	require.Contains(t, detail, "1 item is empty or no longer there")
+}
+
+func TestHealthTellsAnAbsentOrDamagedStoreFromASlowOne(t *testing.T) {
+	fine := map[string]runsint.TargetStatus{"notes/data": {LastRunStatus: runsint.RunCompleted, LastSuccessAt: postureNow}}
+	degraded, detail := postureOf(t, fine, &destmocks.FakeService{ResolveErr: context.DeadlineExceeded})
+	require.False(t, degraded, detail)
+
+	degraded, detail = postureOf(t, fine, &destmocks.FakeService{ResolveErr: errors.New("not mounted: /media/secret-path")})
+	require.True(t, degraded)
+	require.Equal(t, "destination elements-local is not available", detail)
+
+	degraded, detail = postureOf(t, fine, &destmocks.FakeService{MeasurementOut: destinations.Measurement{Damage: "1 pack file cannot be read", DamageAt: postureNow}})
+	require.True(t, degraded)
+	require.Equal(t, "repository elements-local has unreadable data since at least 26 Dec", detail)
+}
+
+// A rebuild waits for a quiet host. Only one that stays undone is worth telling.
+func TestAnOldBackupProgramIsToldAfterSomeHours(t *testing.T) {
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	for name, tc := range map[string]struct {
+		old  *engine.Outdated
+		told bool
+	}{
+		"up to date":          {},
+		"just changed":        {old: &engine.Outdated{File: "repo.go", Changed: now.Add(-time.Hour)}},
+		"old for a day":       {old: &engine.Outdated{File: "repo.go", Changed: now.Add(-24 * time.Hour)}, told: true},
+		"source file is gone": {old: &engine.Outdated{File: "repo.go"}, told: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			told, detail, err := backupProgram{find: func() (*engine.Outdated, error) { return tc.old, nil }, now: func() time.Time { return now }}.OverdueOrFailed(t.Context())
+			if err != nil || told != tc.told || told && !strings.Contains(detail, "repo.go") {
+				t.Fatalf("told %v %q, %v", told, detail, err)
+			}
+		})
 	}
 }
 
-func TestBackupPostureDoesNotProbeStaleRepositoryWhenDestinationCannotResolve(t *testing.T) {
-	repoStatusCalls := 0
-	destSvc := &destmocks.FakeService{GetOut: destinations.Destination{ID: "d1", Name: "elements-local"}, ResolveErr: errors.New("filesystem readiness unknown")}
-	planSvc := &planmocks.FakeService{ListOut: []plans.Plan{{ID: "p1", Enabled: true, DestinationIDs: []string{"d1"}}}}
-	engine := &backupmocks.FakeKopiaEngine{RepoStatusFn: func(context.Context, string) (engine.RepoStatus, error) {
-		repoStatusCalls++
-		return engine.RepoStatus{Connected: true}, nil
-	}}
-	posture := backupPosture{plans: planSvc, destinations: destSvc, engine: engine}
-	degraded, detail, err := posture.OverdueOrFailed(context.Background())
-	require.NoError(t, err)
-	require.True(t, degraded)
-	require.Contains(t, detail, "destination d1 unavailable")
-	require.Equal(t, 0, repoStatusCalls, "a stale engine connection cannot make unknown destination readiness look healthy")
+type listedRuns struct {
+	runsint.Service
+	newestFirst []runsint.Run
 }
 
-func TestBackupPostureGroupsTargetFailuresByRedactedCause(t *testing.T) {
-	runs := &runsmocks.FakeService{StatusOut: []runsint.TargetStatus{
-		{TargetID: "secret-target-id-1", LastRunStatus: runsint.RunFailed, LastFailureCategory: "destination", LastFailureCode: "destination_inaccessible", Overdue: true},
-		{TargetID: "secret-target-id-2", LastRunStatus: runsint.RunFailed, LastFailureCategory: "destination", LastFailureCode: "destination_inaccessible", Overdue: true},
-		{TargetID: "secret-target-id-3", Overdue: true},
-	}}
-	degraded, detail, err := (backupPosture{runs: runs}).OverdueOrFailed(context.Background())
-	require.NoError(t, err)
-	require.True(t, degraded)
-	require.Contains(t, detail, "2 target(s) last run failed (destination/destination_inaccessible)")
-	require.Contains(t, detail, "1 target(s) never backed up")
-	require.NotContains(t, detail, "secret-target-id", "health should group by cause instead of exposing opaque target IDs")
+func (l listedRuns) ListRuns(context.Context, string, int) ([]runsint.Run, error) {
+	return l.newestFirst, nil
 }
 
-func TestBackupPostureIgnoresFailuresOutsideEnabledPlans(t *testing.T) {
-	runService := &runsmocks.FakeService{StatusOut: []runsint.TargetStatus{
-		{TargetID: "planned", LastRunStatus: runsint.RunCompleted, Overdue: false},
-		{TargetID: "excluded-after-failure", LastRunStatus: runsint.RunFailed, LastFailureCategory: "source", LastFailureCode: "source_missing", Overdue: true},
-	}}
-	planService := &planmocks.FakeService{ListOut: []plans.Plan{
-		{ID: "enabled", Enabled: true, TargetIDs: []string{"planned"}},
-		{ID: "disabled", Enabled: false, TargetIDs: []string{"excluded-after-failure"}},
-	}}
-
-	degraded, detail, err := (backupPosture{runs: runService, plans: planService}).OverdueOrFailed(context.Background())
-	require.NoError(t, err)
-	require.False(t, degraded, "a target no enabled plan covers must not keep health degraded: %s", detail)
-}
-
-func TestBackupPostureMoreCountCountsIssuesNotSummaryRows(t *testing.T) {
-	statuses := make([]runsint.TargetStatus, 0, 30)
-	covered := make([]string, 0, 30)
-	for i := 0; i < 21; i++ {
-		id := fmt.Sprintf("missing-%d", i)
-		covered = append(covered, id)
-		statuses = append(statuses, runsint.TargetStatus{TargetID: id, LastRunStatus: runsint.RunFailed, LastFailureCategory: "destination", LastFailureCode: "destination_missing", Overdue: true})
+// A retry backs up only what was missing, so it alone is not the last safety
+// copy of an app.
+func TestTheLastSafetyCopyIsThePlannedRunAndItsRetries(t *testing.T) {
+	run := func(id string, trigger runsint.TriggerSource, status runsint.RunStatus, copies map[string]string) runsint.Run {
+		r := runsint.Run{ID: id, PlanID: "plan", Trigger: trigger, Status: status}
+		for target, snapshot := range copies {
+			o := runsint.TargetOutcome{TargetID: target, DestinationID: "safe", SnapshotID: snapshot, Status: runsint.OutcomeSucceeded}
+			if snapshot == "" {
+				o.Status = runsint.OutcomeFailed
+			}
+			r.Outcomes = append(r.Outcomes, o)
+		}
+		return r
 	}
-	for i := 0; i < 9; i++ {
-		id := fmt.Sprintf("unknown-%d", i)
-		covered = append(covered, id)
-		statuses = append(statuses, runsint.TargetStatus{TargetID: id, LastRunStatus: runsint.RunFailed, LastFailureCategory: "destination", LastFailureCode: "destination_inaccessible", Overdue: true})
+	planned := run("planned", runsint.TriggerManual, runsint.RunPartialFailed, map[string]string{"db": "db-1", "files": "", "keys": ""})
+	older := run("older", runsint.TriggerManual, runsint.RunCompleted, map[string]string{"db": "db-0", "files": "files-0", "keys": "keys-0"})
+	retry := run("retry", runsint.TriggerRetry, runsint.RunPartialFailed, map[string]string{"files": "files-2", "keys": ""})
+	running := run("running", runsint.TriggerRetry, runsint.RunCapturing, nil)
+
+	for name, c := range map[string]struct {
+		runs []runsint.Run
+		id   string
+		want map[string]string
+	}{
+		"retried":                {[]runsint.Run{running, retry, planned, older}, "retry", map[string]string{"db": "db-1", "files": "files-2"}},
+		"not retried":            {[]runsint.Run{planned, older}, "planned", map[string]string{"db": "db-1"}},
+		"planned one still runs": {[]runsint.Run{run("now", runsint.TriggerManual, runsint.RunCapturing, nil), older}, "older", map[string]string{"db": "db-0", "files": "files-0", "keys": "keys-0"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, ok, err := safetyRuns{svc: listedRuns{newestFirst: c.runs}}.LatestTerminalRun(t.Context(), "plan")
+			require.NoError(t, err)
+			require.True(t, ok)
+			copies := map[string]string{}
+			for _, o := range got.Outcomes {
+				if o.Succeeded {
+					copies[o.TargetID] = o.SnapshotID
+				}
+			}
+			require.Equal(t, c.id, got.ID)
+			require.Equal(t, c.want, copies)
+		})
 	}
-	runService := &runsmocks.FakeService{StatusOut: statuses}
-	planService := &planmocks.FakeService{ListOut: []plans.Plan{{ID: "plan", Enabled: true, TargetIDs: covered, DestinationIDs: []string{"d1", "d2", "d3"}}}}
-	destinationService := &destmocks.FakeService{ResolveErr: errors.New("filesystem readiness unknown")}
-	engine := &backupmocks.FakeKopiaEngine{}
-	degraded, detail, err := (backupPosture{runs: runService, plans: planService, destinations: destinationService, engine: engine}).OverdueOrFailed(context.Background())
+}
+
+func TestHealthNamesWhatSuddenlyBecameMuchSmaller(t *testing.T) {
+	unit := func(target, destination string) runsint.Shrunk {
+		return runsint.Shrunk{Unit: runsint.Unit{TargetID: target, DestinationID: destination}, Since: postureNow, Before: 1 << 20, Now: 1 << 10}
+	}
+	degraded, detail, err := (backupPosture{
+		runs:         &runsmocks.FakeService{ShrunkOut: []runsint.Shrunk{unit("t1", "d1"), unit("t1", "d2"), unit("withdrawn", "d1")}, StatusOut: []runsint.TargetStatus{{TargetID: "t1", LastSuccessAt: postureNow}}},
+		plans:        &planmocks.FakeService{ListOut: []plans.Plan{{ID: "p1", Enabled: true, TargetIDs: []string{"t1"}}}},
+		targets:      &targetmocks.FakeService{GetOut: targets.Target{ID: "t1", Owner: "ledger", Name: "data"}, ListOut: []targets.Target{{ID: "t1", Owner: "ledger", Name: "data"}}},
+		destinations: &destmocks.FakeService{}, now: func() time.Time { return postureNow },
+	}).OverdueOrFailed(t.Context())
 	require.NoError(t, err)
 	require.True(t, degraded)
-	require.Contains(t, detail, "33 backup posture issue(s)")
-	require.Contains(t, detail, "21 target(s)")
-	require.Contains(t, detail, "9 target(s)")
-	require.Contains(t, detail, "destination d1 unavailable")
-	require.NotContains(t, detail, "+28 more", "rendered summary rows are fewer than actual represented issues")
+	require.Equal(t, "1 item is suddenly much smaller, look whether data was lost. No earlier backup of it is removed meanwhile: ledger/data since 26 Dec, 1024 KB before and 1 KB now", detail)
 }

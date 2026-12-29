@@ -5,6 +5,8 @@ package mocks
 
 import (
 	"context"
+	"os"
+	"slices"
 
 	"data-backup-manager/internal/sources"
 )
@@ -30,6 +32,8 @@ type CommandCall struct {
 type CommandResult struct {
 	Stdout []byte
 	Err    error
+	// Output is written to the file that the call names after --output.
+	Output []byte
 }
 
 // Compile-time guarantee.
@@ -41,7 +45,13 @@ func (f *FakeCommandRunner) Run(_ context.Context, name string, args ...string) 
 	idx := len(f.Calls)
 	f.Calls = append(f.Calls, CommandCall{Name: name, Args: args})
 	if idx < len(f.Results) {
-		return f.Results[idx].Stdout, f.Results[idx].Err
+		result := f.Results[idx]
+		if at := slices.Index(args, "--output") + 1; result.Output != nil && at > 0 && at < len(args) {
+			if err := os.WriteFile(args[at], result.Output, 0o600); err != nil {
+				return nil, err
+			}
+		}
+		return result.Stdout, result.Err
 	}
 	return nil, nil
 }

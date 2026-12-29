@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/vrooli/api-core/lifecycle"
+
+	"data-backup-manager/internal/makeway"
 )
 
 func TestAbortBeforeQuiescenceReopensWithoutInterruptingWorker(t *testing.T) {
@@ -43,4 +45,49 @@ func TestAbortBeforeQuiescenceReopensWithoutInterruptingWorker(t *testing.T) {
 	}
 	next.Abort()
 	work.Done()
+}
+
+// Reading a store on a slow disk takes hours and is repeated by itself. A restart
+// that waited for it would run out of time.
+func TestARestartWaitsForBackupsButNotForReadingThatIsRepeated(t *testing.T) {
+	disks := makeway.New()
+	gate := Gate{Pause: disks.Pause}
+	backup, err := gate.Admit(t.Context(), "backup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	backingUp := backup.Start(t.Context())
+	measurement, err := gate.Admit(t.Context(), "repository_upkeep")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reading, end := disks.Background(measurement.Start(t.Context()), "usb")
+	go func() {
+		<-reading.Done()
+		end()
+		measurement.Done()
+		if backingUp.Err() == nil {
+			backup.Done()
+		}
+	}()
+
+	nothing := func(context.Context) error { return nil }
+	hooks := gate.Hooks(lifecycle.Hooks{Quiesce: nothing, Resume: nothing})
+	if err := hooks.Quiesce(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !makeway.GaveWay(reading) || backingUp.Err() != nil {
+		t.Fatalf("measurement: %v, backup: %v", context.Cause(reading), backingUp.Err())
+	}
+	if err := hooks.Quiesce(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := hooks.Resume(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	again, end := disks.Background(t.Context(), "usb")
+	defer end()
+	if again.Err() != nil {
+		t.Fatalf("after a restart that was called off: %v", again.Err())
+	}
 }

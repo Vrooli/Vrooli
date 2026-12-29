@@ -88,7 +88,12 @@ func TestScanProjectExcludesOwnerPolicyAndCatalogSurfaces(t *testing.T) {
 	root := t.TempDir()
 	writePolicyFixture(t, root, "resources/orcarouter/model-policy.json", `{"model":"openai/gpt-4o"}`)
 	writePolicyFixture(t, root, "resources/claude-code/model-policy.json", `{"model":"anthropic/claude-3.5-sonnet"}`)
-	writePolicyFixture(t, root, "scenarios/image-tools/api/internal/models/registry.seed.json", `{"id":"qwen2.5-vl-3b"}`)
+	const catalog = "scenarios/image-tools/api/internal/models/registry.seed.json"
+	seed, err := os.ReadFile(filepath.Join("../../../../..", catalog))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writePolicyFixture(t, root, catalog, string(seed))
 	writePolicyFixture(t, root, "scenarios/vrooli-autoheal/api/vrooli-autoheal-api.freshness.json", `{"size":768}`)
 	report, err := NewScanner().ScanProject(t.Context(), root)
 	if err != nil {

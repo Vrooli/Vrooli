@@ -168,3 +168,24 @@ func TestScheduler_EmptyScheduleSkipped(t *testing.T) {
 		t.Fatalf("empty-schedule plan auto-triggered: %v", trigger.triggered)
 	}
 }
+
+func TestScheduler_DueNamesWhatTheNextTickFires(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	trigger := &fakeRunTrigger{}
+	sched := scheduler.New(scheduletest.New(now), &fakePlanSource{plans: []scheduler.DuePlan{
+		{ID: "overdue", Schedule: "1h", Enabled: true, LastRunAt: now.Add(-2 * time.Hour)},
+		{ID: "fresh", Schedule: "1h", Enabled: true, LastRunAt: now.Add(-time.Minute)},
+		{ID: "off", Schedule: "1h"},
+		{ID: "manual", Enabled: true},
+	}}, trigger)
+	due, err := sched.Due(t.Context())
+	if err != nil || len(due) != 1 || due[0] != "overdue" || len(trigger.triggered) != 0 {
+		t.Fatalf("due = %v, %v; asking fired %v", due, err, trigger.triggered)
+	}
+	if err := sched.Tick(t.Context()); err != nil || len(trigger.triggered) != 1 || trigger.triggered[0] != "overdue" {
+		t.Fatalf("the tick fired %v, %v", trigger.triggered, err)
+	}
+	if due, err := sched.Due(t.Context()); err != nil || len(due) != 0 {
+		t.Fatalf("still due after the tick: %v, %v", due, err)
+	}
+}

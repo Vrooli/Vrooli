@@ -38,7 +38,8 @@ func (r *sqliteRepository) LaunchAssets(ctx context.Context, scenarioName string
 		        WHERE ds.campaign_id = c.id AND ds.channel = s.channel AND ds.format = s.format
 		          AND d.status IN ('requested','drafting','blocked'))
 		FROM campaigns c JOIN campaign_slots s ON s.campaign_id = c.id
-		WHERE EXISTS (SELECT 1 FROM json_each(c.scenario_names) WHERE value = ?)
+		JOIN campaign_work_scopes w ON w.campaign_id=c.id AND w.work_scope='production'
+ WHERE EXISTS (SELECT 1 FROM json_each(c.scenario_names) WHERE value = ?)
 		ORDER BY c.name, s.channel, s.format`, scenarioName)
 	if err != nil {
 		return nil, err
@@ -93,6 +94,9 @@ func (r *sqliteRepository) Create(ctx context.Context, campaign Campaign, refs [
 			return Campaign{}, err
 		}
 	}
+	if err = tx.QueryRowContext(ctx, `SELECT work_scope FROM campaign_work_scopes WHERE campaign_id=?`, campaign.ID).Scan(&campaign.WorkScope); err != nil {
+		return Campaign{}, err
+	}
 	if campaign.Status == StatusActive {
 		if err = activationAllowed(ctx, tx, campaign.ID); err != nil {
 			return Campaign{}, err
@@ -139,7 +143,7 @@ func activationAllowed(ctx context.Context, tx *sql.Tx, id string) error {
 }
 
 func (r *sqliteRepository) List(ctx context.Context) ([]Campaign, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT id, name, status, scenario_names FROM campaigns ORDER BY created_at DESC, id DESC`)
+	rows, err := r.db.QueryContext(ctx, `SELECT id, name, status, scenario_names, work_scope FROM campaigns JOIN campaign_work_scopes ON campaign_id=id ORDER BY created_at DESC, id DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +152,7 @@ func (r *sqliteRepository) List(ctx context.Context) ([]Campaign, error) {
 	for rows.Next() {
 		var campaign Campaign
 		var scenarios string
-		if err := rows.Scan(&campaign.ID, &campaign.Name, &campaign.Status, &scenarios); err != nil {
+		if err := rows.Scan(&campaign.ID, &campaign.Name, &campaign.Status, &scenarios, &campaign.WorkScope); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(scenarios), &campaign.ScenarioNames); err != nil {

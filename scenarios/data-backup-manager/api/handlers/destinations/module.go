@@ -11,6 +11,7 @@ import (
 
 	"data-backup-manager/internal/destinationreadiness"
 	"data-backup-manager/internal/engine"
+	"data-backup-manager/internal/makeway"
 	"data-backup-manager/internal/modulecontract"
 	"data-backup-manager/internal/repohealth"
 	"data-backup-manager/internal/sysmounts"
@@ -64,6 +65,7 @@ type BackupFailureConfig struct {
 	Work           *workgate.Gate
 	History        BackupHistory
 	Usage          *repohealth.UsageEngine
+	Disks          *makeway.Disks
 	Exceptions     repohealth.ExceptionStore
 	RepoRepair     engine.RepoDamageRepair
 	DecisionEffect operatordecision.DomainEffect
@@ -146,7 +148,7 @@ func ModuleWithBackupRecoveryLifecycle(lifecycle context.Context, db *database.R
 		})
 		workers.BackupFailure = newBackupFailureWorker(BackupFailureWorkerDeps{
 			History: failureCfg.History, Dests: svc, Readiness: readinessSvc, Flow: backupFlow, Volume: recoveryWorker,
-			Usage: failureCfg.Usage, Exceptions: failureCfg.Exceptions, Incidents: incidents,
+			Usage: failureCfg.Usage, Disks: failureCfg.Disks, Exceptions: failureCfg.Exceptions, Incidents: incidents,
 			Notices:   &repohealth.NoticeStateStore{Path: filepath.Join(recoveryStateRoot, "backup-notices", "state.json")},
 			Publisher: publisher, Recoveries: recoveryStore, Logger: logger,
 		})

@@ -83,24 +83,7 @@ func (s *Scheduler) Tick(ctx context.Context) error {
 	defer s.mu.Unlock()
 
 	for _, p := range plans {
-		if !p.Enabled {
-			continue
-		}
-		if p.Schedule == "" {
-			continue
-		}
-		interval, err := time.ParseDuration(p.Schedule)
-		if err != nil {
-			// Unparseable schedule: skip silently; callers validate on write.
-			continue
-		}
-
-		last, fired := s.lastFire[p.ID]
-		if !fired && !p.LastRunAt.IsZero() {
-			last, fired = p.LastRunAt, true
-			s.lastFire[p.ID] = last
-		}
-		if !fired || now.Sub(last) >= interval {
+		if s.due(p, now) {
 			if trigErr := s.trigger.TriggerRun(ctx, p.ID); trigErr != nil {
 				// Best-effort: continue to next plan even if one trigger fails.
 				continue
@@ -109,6 +92,42 @@ func (s *Scheduler) Tick(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// Due lists the plans the next Tick fires.
+func (s *Scheduler) Due(ctx context.Context) ([]string, error) {
+	plans, err := s.source.SchedulablePlans(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("scheduler: list schedulable plans: %w", err)
+	}
+	now := s.clk.Now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var due []string
+	for _, p := range plans {
+		if s.due(p, now) {
+			due = append(due, p.ID)
+		}
+	}
+	return due, nil
+}
+
+// due needs s.mu. It remembers a plan's durable last run on the way.
+func (s *Scheduler) due(p DuePlan, now time.Time) bool {
+	if !p.Enabled || p.Schedule == "" {
+		return false
+	}
+	interval, err := time.ParseDuration(p.Schedule)
+	if err != nil {
+		// Unparseable schedule: skip silently; callers validate on write.
+		return false
+	}
+	last, fired := s.lastFire[p.ID]
+	if !fired && !p.LastRunAt.IsZero() {
+		last, fired = p.LastRunAt, true
+		s.lastFire[p.ID] = last
+	}
+	return !fired || now.Sub(last) >= interval
 }
 
 // NextFire reports the next scheduled fire time for planID, computed as its

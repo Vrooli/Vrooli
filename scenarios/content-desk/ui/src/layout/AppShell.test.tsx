@@ -19,6 +19,7 @@ import { Providers } from "../app/providers";
 import { AppShell } from "./AppShell";
 import { strings } from "../consts/strings";
 
+vi.mock("../api/board", () => ({ readBoard: () => Promise.resolve({ signals: { current_work: [] } }) }));
 const mocks = vi.hoisted(() => ({ listDrafts: vi.fn() }));
 vi.mock("../api/artifacts", () => ({ artifactsClient: { listDrafts: mocks.listDrafts } }));
 
@@ -64,7 +65,7 @@ describe("AppShell structure (cimode)", () => {
       expect(screen.getByTestId(`${selectors.layout.sidebarLink({ key })}-tab`)).toBeInTheDocument();
     }
     expect(screen.getByTestId(selectors.layout.sidebarLink({ key: "today" }))).toHaveAttribute("aria-current", "page");
-    expect(screen.queryByTestId(selectors.layout.sidebarLink({ key: "board" }))).not.toBeInTheDocument();
+    expect(screen.getByTestId(selectors.layout.sidebarLink({ key: "board" }))).toBeInTheDocument();
   });
 
   it("keeps the Today navigation link client-routed from the root landing", async () => {

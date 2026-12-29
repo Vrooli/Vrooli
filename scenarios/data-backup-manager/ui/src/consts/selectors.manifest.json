@@ -101,6 +101,18 @@
       "testId": "overview-posture-headline",
       "selector": "[data-testid=\"overview-posture-headline\"]"
     },
+    "overview.backupProgram": {
+      "testId": "overview-backup-program",
+      "selector": "[data-testid=\"overview-backup-program\"]"
+    },
+    "overview.liveDatabases": {
+      "testId": "overview-live-databases",
+      "selector": "[data-testid=\"overview-live-databases\"]"
+    },
+    "overview.notTested": {
+      "testId": "overview-not-tested",
+      "selector": "[data-testid=\"overview-not-tested\"]"
+    },
     "overview.storage": {
       "testId": "overview-storage",
       "selector": "[data-testid=\"overview-storage\"]"
@@ -622,7 +634,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "b59c9936b32366ad576ac2f7b9f9690194df4834f034ef71efa4836e71883eda",
-    "ui/src/consts/selectors.ts": "da5631e2b1b8c895a008dbab6b4e963f26ddb9175ca424f044a38b3a76744db6",
+    "ui/src/consts/selectors.ts": "a43b875c612c9c3cdea648ac41de703796fbd00b091ec314b4defe0a701ee718",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

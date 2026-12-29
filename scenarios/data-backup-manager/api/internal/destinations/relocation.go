@@ -28,7 +28,7 @@ func (s *service) RelocateFilesystemDestination(ctx context.Context, id, locatio
 		return Destination{}, err
 	}
 	defer release()
-	releaseReads, err := acquireDestinationLock(ctx, destinationLockKey{id: id, readBinding: true})
+	releaseReads, err := acquireDestinationLock(ctx, destinationLockKey{id: id, purpose: readBinding})
 	if err != nil {
 		return Destination{}, err
 	}

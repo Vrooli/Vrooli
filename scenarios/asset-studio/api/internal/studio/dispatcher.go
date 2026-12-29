@@ -61,7 +61,7 @@ type RenderDispatchRequest struct {
 	ConditioningReferences []ConditioningReference
 }
 
-// BrowserCaptureDispatcher calls Browser Automation Studio's single-location
+// BrowserCaptureDispatcher calls Device Control's single-location
 // CaptureService. It asks for a screenshot and records BAS's opaque artifact
 // reference, never the remote server's filesystem path.
 type BrowserCaptureDispatcher struct {
@@ -71,10 +71,10 @@ type BrowserCaptureDispatcher struct {
 
 func (d *BrowserCaptureDispatcher) Dispatch(ctx context.Context, req RenderDispatchRequest) (RenderDispatchResult, error) {
 	if d == nil || strings.TrimSpace(d.BaseURL) == "" {
-		return RenderDispatchResult{}, errors.New("Browser Automation Studio capture dispatcher URL is not configured")
+		return RenderDispatchResult{}, errors.New("Device Control capture dispatcher URL is not configured")
 	}
 	if req.Producer != ProducerCapture {
-		return RenderDispatchResult{}, fmt.Errorf("Browser Automation Studio dispatcher does not support %s producer", req.Producer)
+		return RenderDispatchResult{}, fmt.Errorf("Device Control dispatcher does not support %s producer", req.Producer)
 	}
 	if strings.TrimSpace(req.CaptureURL) == "" {
 		return RenderDispatchResult{}, errors.New("capture URL is required")
@@ -111,7 +111,7 @@ func (d *BrowserCaptureDispatcher) Dispatch(ctx context.Context, req RenderDispa
 		}
 		width, _ := strconv.Atoi(artifact.Metadata["width"])
 		height, _ := strconv.Atoi(artifact.Metadata["height"])
-		return RenderDispatchResult{Backend: "browser-automation-studio", Model: "browser-capture", Parameters: "capture=screenshot", RouteReceipt: captured.ExecutionID, ActualCost: 0, CostRecorded: true, Outputs: []RenderOutput{{Reference: artifact.Reference, MediaType: "image/png", Width: width, Height: height}}}, nil
+		return RenderDispatchResult{Backend: "device-control", Model: "browser-capture", Parameters: "capture=screenshot", RouteReceipt: captured.ExecutionID, ActualCost: 0, CostRecorded: true, Outputs: []RenderOutput{{Reference: artifact.Reference, MediaType: "image/png", Width: width, Height: height}}}, nil
 	}
 	return RenderDispatchResult{}, errors.New("BAS capture receipt did not include a screenshot artifact reference")
 }
@@ -212,6 +212,7 @@ func (a *ImageToolsAdvisoryAnalyzer) Analyze(ctx context.Context, reference stri
 		return AdvisoryResult{}, err
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
+	req.Header.Set("X-Image-Tools-App", "asset-studio")
 	resp, err := client.Do(req)
 	if err != nil {
 		return AdvisoryResult{}, fmt.Errorf("request Image Tools advisory analysis: %w", err)
@@ -226,7 +227,7 @@ func (a *ImageToolsAdvisoryAnalyzer) Analyze(ctx context.Context, reference stri
 	}
 	var payload struct {
 		Quality struct {
-			OverallScore float64  `json:"overallScore"`
+			OverallScore float64  `json:"overall_score"`
 			Notes        []string `json:"notes"`
 		} `json:"quality"`
 	}
@@ -479,6 +480,7 @@ func (d *ImageToolsDispatcher) submit(ctx context.Context, client *http.Client, 
 		return imageToolsSubmitResponse{}, err
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
+	req.Header.Set("X-Image-Tools-App", "asset-studio")
 	resp, err := client.Do(req)
 	if err != nil {
 		return imageToolsSubmitResponse{}, fmt.Errorf("submit Image Tools render: %w", err)

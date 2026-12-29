@@ -1796,6 +1796,219 @@
       ]
     },
     {
+      "name": "kept",
+      "description": "Keep one folder for some days, checked file by file, and bring it back",
+      "commands": [
+        {
+          "name": "check",
+          "description": "Say whether a folder of this size could be kept now",
+          "positionals": [
+            {
+              "name": "bytes",
+              "required": true,
+              "description": "Size in bytes"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "KeptService",
+            "method": "CheckKeptRoom"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "keep",
+          "description": "Copy a folder to a backup destination and read it back",
+          "positionals": [
+            {
+              "name": "folder",
+              "required": true,
+              "description": "Folder on this computer"
+            }
+          ],
+          "flags": [
+            {
+              "name": "name",
+              "description": "What to call it"
+            },
+            {
+              "name": "days",
+              "description": "Days to keep it, 30 when left out"
+            },
+            {
+              "name": "key",
+              "description": "Asking twice with one key does it once",
+              "bind": {
+                "field": "idempotency_key"
+              }
+            },
+            {
+              "name": "wait",
+              "bool": true,
+              "description": "Wait until it is settled, and fail if it failed",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "KeptService",
+            "method": "KeepFolder"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "get",
+          "description": "Show one kept copy",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Copy id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "KeptService",
+            "method": "GetKeptCopy"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "list",
+          "description": "List kept copies, newest first",
+          "flags": [
+            {
+              "name": "all",
+              "bool": true,
+              "description": "Also those that failed or are gone"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "KeptService",
+            "method": "ListKeptCopies"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "restore",
+          "description": "Put a kept copy into an empty or new folder on this computer",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Copy id"
+            },
+            {
+              "name": "folder",
+              "required": true,
+              "description": "Folder on this computer",
+              "bind": {
+                "field": "to"
+              }
+            }
+          ],
+          "flags": [
+            {
+              "name": "key",
+              "description": "Asking twice with one key does it once",
+              "bind": {
+                "field": "idempotency_key"
+              }
+            },
+            {
+              "name": "wait",
+              "bool": true,
+              "description": "Wait until it is settled, and fail if it failed",
+              "local_only": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "KeptService",
+            "method": "RestoreKeptCopy"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "get-restore",
+          "description": "Show one restore of a kept copy",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Restore id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "KeptService",
+            "method": "GetKeptRestore"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "let-go",
+          "description": "Delete a kept copy before its day",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Copy id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "KeptService",
+            "method": "LetGoKeptCopy"
+          },
+          "governance": {
+            "effect": "destructive",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "safety",
       "description": "Baseline Modes data substrate: ensure the safety destination and take pre-promote scenario snapshots",
       "commands": [
@@ -2194,5 +2407,26 @@
       ]
     }
   ],
-  "omitted": []
+  "omitted": [
+    {
+      "service": "HeldCopyService",
+      "method": "DescribeCopy",
+      "reason": "The owner identifies a mounted backup in Onboarding before deciding whether to attach it."
+    },
+    {
+      "service": "HeldCopyService",
+      "method": "ListCopy",
+      "reason": "Onboarding presents a private preview of an unregistered backup for the owner to select from."
+    },
+    {
+      "service": "HeldCopyService",
+      "method": "StartRecovery",
+      "reason": "Recovery requires the owner's approval of the selected items and the attachment on this computer."
+    },
+    {
+      "service": "HeldCopyService",
+      "method": "GetRecovery",
+      "reason": "The owner's private recovery receipt stays with the approval flow in Onboarding."
+    }
+  ]
 }

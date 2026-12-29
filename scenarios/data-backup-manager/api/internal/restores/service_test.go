@@ -21,7 +21,7 @@ import (
 // buildRestoreService wires the restore service against a real sqlite repo plus
 // fakes for every other seam. It registers a FakeCapturer for each of the six
 // source kinds and returns the service, the engine mock, and the capturer map.
-func buildRestoreService(t *testing.T) (restores.Service, *mocks.FakeKopiaEngine, map[sources.SourceKind]*sourcesmocks.FakeCapturer) {
+func buildRestoreService(t *testing.T, changes ...func(*restores.Deps)) (restores.Service, *mocks.FakeKopiaEngine, map[sources.SourceKind]*sourcesmocks.FakeCapturer) {
 	t.Helper()
 
 	allKinds := []sources.SourceKind{
@@ -54,7 +54,7 @@ func buildRestoreService(t *testing.T) (restores.Service, *mocks.FakeKopiaEngine
 		}
 	}
 
-	svc := restores.NewService(restores.Deps{
+	deps := restores.Deps{
 		Repo: restores.NewSQLiteRepository(newRestoresDB(t), clk),
 		Targets: &restoresmocks.FakeTargetLookup{
 			Targets: targets,
@@ -69,8 +69,11 @@ func buildRestoreService(t *testing.T) (restores.Service, *mocks.FakeKopiaEngine
 		Clock:       clk,
 		ScratchRoot: t.TempDir(),
 		Executor:    restoresmocks.NewSyncExecutor(),
-	})
-	return svc, eng, capturers
+	}
+	for _, change := range changes {
+		change(&deps)
+	}
+	return restores.NewService(deps), eng, capturers
 }
 
 // TestRestore_PerSourceKind verifies that for each of the six source kinds,
@@ -269,7 +272,7 @@ func TestVerifyTarget_CleanupFailureIsRecorded(t *testing.T) {
 		Clock:       clk,
 		ScratchRoot: t.TempDir(),
 		Executor:    restoresmocks.NewSyncExecutor(),
-		RemoveAll: func(string) error {
+		RemoveAll: func(string, func() error) error {
 			return cleanupErr
 		},
 	})

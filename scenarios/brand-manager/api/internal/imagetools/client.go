@@ -37,11 +37,11 @@ import (
 	"github.com/vrooli/api-core/discovery"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
 	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
 	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
 	modelsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models"
 	modelsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models/models_v1connect"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 )
 
 // scenarioName is the image-tools scenario id used for service discovery.
@@ -91,12 +91,12 @@ func NewClientWithResolver(resolve func(ctx context.Context) (string, error), ht
 
 // Generate runs text_to_image.
 func (c *Client) Generate(ctx context.Context, req generation.ImageGenerateRequest) (generation.ImageOutput, error) {
-	params := &aiv1.AIParams{
+	params := &sharedv1.AIParams{
 		Prompt:         req.Prompt,
 		NegativePrompt: req.NegativePrompt,
 		Width:          int32(req.Width),
 		Height:         int32(req.Height),
-		Seed:           req.Seed,
+		Seed:           &req.Seed,
 		OpenrouterRole: req.OpenRouterRole,
 		ModelOverride:  req.ModelOverride,
 		AllowByok:      req.AllowBYOK,
@@ -110,9 +110,9 @@ func (c *Client) Generate(ctx context.Context, req generation.ImageGenerateReque
 
 // Edit runs edit_instruct over the source image.
 func (c *Client) Edit(ctx context.Context, req generation.ImageEditRequest) (generation.ImageOutput, error) {
-	params := &aiv1.AIParams{
+	params := &sharedv1.AIParams{
 		Prompt:         req.Instruction,
-		Seed:           req.Seed,
+		Seed:           &req.Seed,
 		OpenrouterRole: req.OpenRouterRole,
 		ModelOverride:  req.ModelOverride,
 		AllowByok:      req.AllowBYOK,
@@ -126,7 +126,7 @@ func (c *Client) Edit(ctx context.Context, req generation.ImageEditRequest) (gen
 
 // RemoveBackground runs background_removal over the source image.
 func (c *Client) RemoveBackground(ctx context.Context, req generation.ImageRemoveBackgroundRequest) (generation.ImageOutput, error) {
-	params := &aiv1.AIParams{
+	params := &sharedv1.AIParams{
 		ModelOverride: req.ModelOverride,
 		AllowByok:     req.AllowBYOK,
 	}
@@ -182,7 +182,7 @@ func (c *Client) Status(ctx context.Context) generation.ImageBackendStatus {
 
 // submitAndWait posts the multipart AI op, blocks once on the durable job, and
 // downloads the result blob. file may be nil (text_to_image needs no input).
-func (c *Client) submitAndWait(ctx context.Context, operation string, file []byte, params *aiv1.AIParams) (generation.ImageOutput, error) {
+func (c *Client) submitAndWait(ctx context.Context, operation string, file []byte, params *sharedv1.AIParams) (generation.ImageOutput, error) {
 	baseURL, err := c.resolve(ctx)
 	if err != nil {
 		return generation.ImageOutput{}, generation.ErrImageBackendUnavailable{Detail: err.Error()}
@@ -232,7 +232,7 @@ func (c *Client) submitAndWait(ctx context.Context, operation string, file []byt
 
 // submitAI posts the multipart submit edge and parses SubmitAIResponse, mapping
 // image-tools' status codes onto the typed brand-level readiness errors.
-func (c *Client) submitAI(ctx context.Context, baseURL, operation string, file []byte, params *aiv1.AIParams) (*aiv1.SubmitAIResponse, error) {
+func (c *Client) submitAI(ctx context.Context, baseURL, operation string, file []byte, params *sharedv1.AIParams) (*sharedv1.SubmitAIResponse, error) {
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	if len(file) > 0 {
@@ -263,6 +263,7 @@ func (c *Client) submitAI(ctx context.Context, baseURL, operation string, file [
 		return nil, generation.ErrImageJobFailed{Operation: operation, Detail: err.Error()}
 	}
 	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("X-Image-Tools-App", "brand-manager")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
@@ -274,7 +275,7 @@ func (c *Client) submitAI(ctx context.Context, baseURL, operation string, file [
 	if resp.StatusCode != http.StatusAccepted {
 		return nil, submitStatusError(operation, resp.StatusCode, strings.TrimSpace(string(out)))
 	}
-	parsed := &aiv1.SubmitAIResponse{}
+	parsed := &sharedv1.SubmitAIResponse{}
 	if err := protojson.Unmarshal(out, parsed); err != nil {
 		return nil, generation.ErrImageJobFailed{Operation: operation, Detail: "decode submit response: " + err.Error()}
 	}
@@ -325,6 +326,7 @@ func (c *Client) runOp(ctx context.Context, operation string, src []byte, params
 		return nil, generation.ErrImageJobFailed{Operation: operation, Detail: err.Error()}
 	}
 	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("X-Image-Tools-App", "brand-manager")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {

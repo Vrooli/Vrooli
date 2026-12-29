@@ -36,8 +36,8 @@ const targetTimeFormat = time.RFC3339Nano
 
 const (
 	insertTargetSQL = `
-INSERT INTO targets (id, owner, name, source_kind, locator, critical, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO targets (id, owner, name, source_kind, locator, critical, part_of, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 	updateTargetSQL = `
 UPDATE targets
@@ -45,27 +45,38 @@ SET source_kind = ?, locator = ?, critical = ?, updated_at = ?
 WHERE id = ?
 `
 	selectTargetByOwnerNameSQL = `
-SELECT id, owner, name, source_kind, locator, critical, created_at, updated_at
+SELECT id, owner, name, source_kind, locator, critical, part_of, created_at, updated_at
 FROM targets WHERE owner = ? AND name = ?
 `
 	selectTargetByIDSQL = `
-SELECT id, owner, name, source_kind, locator, critical, created_at, updated_at
+SELECT id, owner, name, source_kind, locator, critical, part_of, created_at, updated_at
 FROM targets WHERE id = ?
 `
 	listTargetsSQL = `
-SELECT id, owner, name, source_kind, locator, critical, created_at, updated_at
+SELECT id, owner, name, source_kind, locator, critical, part_of, created_at, updated_at
 FROM targets
 ORDER BY owner ASC, name ASC
 LIMIT ?
 `
 	listTargetsByOwnerSQL = `
-SELECT id, owner, name, source_kind, locator, critical, created_at, updated_at
+SELECT id, owner, name, source_kind, locator, critical, part_of, created_at, updated_at
 FROM targets
 WHERE owner = ?
 ORDER BY name ASC
 LIMIT ?
 `
-	deleteTargetSQL = `DELETE FROM targets WHERE owner = ? AND name = ?`
+	// Parts go with the target they belong to: alone they belong to nothing.
+	deleteTargetSQL = `
+DELETE FROM targets WHERE (owner = ?1 AND name = ?2)
+   OR part_of IN (SELECT id FROM targets WHERE owner = ?1 AND name = ?2)
+`
+	refusePartSQL = `
+INSERT INTO refused_parts (owner, locator, refused_at)
+SELECT owner, locator, ? FROM targets WHERE owner = ? AND name = ? AND part_of <> ''
+ON CONFLICT (owner, locator) DO NOTHING
+`
+	acceptPartSQL = `DELETE FROM refused_parts WHERE owner = ? AND locator = ?`
+	refusedSQL    = `SELECT EXISTS (SELECT 1 FROM refused_parts WHERE owner = ? AND locator = ?)`
 )
 
 func (s *sqliteRepository) Create(ctx context.Context, t Target) (Target, error) {
@@ -80,11 +91,14 @@ func (s *sqliteRepository) Create(ctx context.Context, t Target) (Target, error)
 		t.UpdatedAt = t.CreatedAt
 	}
 	_, err := s.db.ExecContext(ctx, insertTargetSQL,
-		t.ID, t.Owner, t.Name, string(t.SourceKind), t.Locator, t.Critical,
+		t.ID, t.Owner, t.Name, string(t.SourceKind), t.Locator, t.Critical, t.PartOf,
 		t.CreatedAt.Format(targetTimeFormat), t.UpdatedAt.Format(targetTimeFormat),
 	)
 	if err != nil {
 		return Target{}, fmt.Errorf("insert target %s/%s: %w", t.Owner, t.Name, err)
+	}
+	if _, err := s.db.ExecContext(ctx, acceptPartSQL, t.Owner, t.Locator); err != nil {
+		return Target{}, fmt.Errorf("accept %s/%s again: %w", t.Owner, t.Name, err)
 	}
 	return t, nil
 }
@@ -161,10 +175,10 @@ func (s *sqliteRepository) ListPage(ctx context.Context, owner string, limit, of
 	if limit <= 0 || offset < 0 {
 		return nil, nil
 	}
-	query := `SELECT id, owner, name, source_kind, locator, critical, created_at, updated_at FROM targets ORDER BY owner ASC, name ASC LIMIT ? OFFSET ?`
+	query := `SELECT id, owner, name, source_kind, locator, critical, part_of, created_at, updated_at FROM targets ORDER BY owner ASC, name ASC LIMIT ? OFFSET ?`
 	args := []any{limit, offset}
 	if owner != "" {
-		query = `SELECT id, owner, name, source_kind, locator, critical, created_at, updated_at FROM targets WHERE owner = ? ORDER BY name ASC LIMIT ? OFFSET ?`
+		query = `SELECT id, owner, name, source_kind, locator, critical, part_of, created_at, updated_at FROM targets WHERE owner = ? ORDER BY name ASC LIMIT ? OFFSET ?`
 		args = []any{owner, limit, offset}
 	}
 	rows, err := s.db.QueryContext(ctx, query, args...)
@@ -187,6 +201,10 @@ func (s *sqliteRepository) ListPage(ctx context.Context, owner string, limit, of
 }
 
 func (s *sqliteRepository) DeleteByOwnerName(ctx context.Context, owner, name string) (bool, error) {
+	// Remembered first: a part removed without it would be back in minutes.
+	if _, err := s.db.ExecContext(ctx, refusePartSQL, s.clock.Now().UTC().Format(targetTimeFormat), owner, name); err != nil {
+		return false, fmt.Errorf("remember that %s/%s was taken out: %w", owner, name, err)
+	}
 	res, err := s.db.ExecContext(ctx, deleteTargetSQL, owner, name)
 	if err != nil {
 		return false, fmt.Errorf("delete target %s/%s: %w", owner, name, err)
@@ -196,6 +214,14 @@ func (s *sqliteRepository) DeleteByOwnerName(ctx context.Context, owner, name st
 		return false, fmt.Errorf("delete target %s/%s rows: %w", owner, name, err)
 	}
 	return n > 0, nil
+}
+
+func (s *sqliteRepository) Refused(ctx context.Context, owner, locator string) (bool, error) {
+	var refused bool
+	if err := s.db.QueryRowContext(ctx, refusedSQL, owner, locator).Scan(&refused); err != nil {
+		return false, fmt.Errorf("read whether %s of %s was taken out: %w", locator, owner, err)
+	}
+	return refused, nil
 }
 
 type rowScanner interface {
@@ -210,7 +236,7 @@ func scanTarget(sc rowScanner) (Target, error) {
 		createdRaw string
 		updatedRaw string
 	)
-	if err := sc.Scan(&t.ID, &t.Owner, &t.Name, &kindRaw, &t.Locator, &critical, &createdRaw, &updatedRaw); err != nil {
+	if err := sc.Scan(&t.ID, &t.Owner, &t.Name, &kindRaw, &t.Locator, &critical, &t.PartOf, &createdRaw, &updatedRaw); err != nil {
 		return Target{}, err
 	}
 	t.SourceKind = sources.SourceKind(kindRaw)

@@ -44,11 +44,10 @@ func TestMain(m *testing.M) {
 	if err := os.MkdirAll(paths.StateDir, 0o755); err != nil {
 		panic(err)
 	}
-	authority := map[string]any{"core": map[string][]string{
-		"seed":         {"agent-manager", "git-control-tower", "test-genie"},
-		"trusted_base": {"git-control-tower", "test-genie"},
-	}}
-	raw, err := json.Marshal(authority)
+	alwaysOn := map[string]string{"mode": "always_on"}
+	raw, err := json.Marshal(map[string]any{"scenarios": map[string]any{
+		"agent-manager": alwaysOn, "git-control-tower": alwaysOn, "test-genie": alwaysOn,
+	}})
 	if err != nil {
 		panic(err)
 	}

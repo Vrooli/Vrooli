@@ -66,6 +66,10 @@ func compareSQLite(live, snapshot []SqliteInventory) []string {
 			out = append(out, fmt.Sprintf("sqlite %s: present in snapshot, absent in live", path))
 			continue
 		}
+		if s.IntegrityStatus == notChecked || l.IntegrityStatus == notChecked {
+			out = append(out, fmt.Sprintf("sqlite %s: not checked, because reading it took too long", path))
+			continue
+		}
 		if l.SchemaSHA256 != s.SchemaSHA256 {
 			out = append(out, fmt.Sprintf("sqlite %s: schema hash differs", path))
 		}

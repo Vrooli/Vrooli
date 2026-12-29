@@ -302,7 +302,7 @@ func kindToProto(k sources.SourceKind) sourcesv1.SourceKind {
 		return sourcesv1.SourceKind_SOURCE_KIND_FILESYSTEM
 	case sources.KindSQLite:
 		return sourcesv1.SourceKind_SOURCE_KIND_SQLITE
-	case sources.KindPostgres:
+	case sources.KindPostgres, sources.KindPostgresUsers:
 		return sourcesv1.SourceKind_SOURCE_KIND_POSTGRES
 	case sources.KindRedis:
 		return sourcesv1.SourceKind_SOURCE_KIND_REDIS

@@ -208,6 +208,11 @@ Two default plans use it (created 2026-11-15):
 | `declared-targets` | every registered target | `elements-local` (external drive) | disabled until the Elements drive passes readiness (DB5); enable it with `plans update --id <id> --enabled true` |
 | `declared-targets-local` | every registered target except the left-out list below | `baseline-safety` (this machine's home disk) | enabled, every 24h, keeps the latest 3 snapshots |
 
+A plan's numbers are the least that it keeps. Of a database (SQLite or Postgres) that is
+or ever was under 1 GiB, every plan also keeps the last backup of each of the last seven
+days that had one, because damage is often noticed only days later. Databases are stored
+compressed.
+
 Why two: the home disk cannot hold everything. The local plan is sized so its
 first copy keeps the home disk under 92% used (budget = headroom to 92% minus a
 15 GiB margin, measured 2026-11-15 at 89.5% used; secrets and the AI tool homes
@@ -664,6 +669,28 @@ privileged operation (see `../internal/SECURITY.md`):
 ```bash
 data-backup-manager restores restore --target "target-id" --destination "destination-id" --snapshot "snapshot-id" --location "/tmp/restore-check"
 ```
+
+#### A Postgres database
+
+`--location` is the name of the new database. A name that is in use is refused, so
+restore beside the old one, look at it, and then change the names:
+
+```bash
+data-backup-manager restores restore --target "target-id" --destination "destination-id" --snapshot "snapshot-id" --location "wikijs_back"
+```
+
+On a new server the users come first, or a database whose tables belong to one of them
+is refused: restore the target `postgres/databases` with `--location users`. Existing
+users stay as they are.
+
+**Not in the backup:** the users' passwords, and their hashes. Whether to save the
+hashes is an open question for the owner of this computer. Until it is answered, no
+restored user can sign in before you give it a new password, also in the settings of
+its app: `ALTER ROLE <name> PASSWORD ...`. Also missing are the
+database's own owner, who may connect to it, and settings made with `ALTER DATABASE`.
+
+A folder as the location is refused for both: a database or a user can only be restored
+to the running server.
 
 ### Standalone restore (Vrooli down)
 

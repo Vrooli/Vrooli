@@ -41,7 +41,6 @@ type DBMEffects struct {
 	Runs         MigrationRuns
 	Drills       MigrationDrills
 	Now          func() time.Time
-	DrillTimeout time.Duration
 	PollInterval time.Duration
 }
 
@@ -276,22 +275,18 @@ func (e *DBMEffects) Drill(ctx context.Context, planID, targetID, destinationID,
 	if drill.Status == drills.StatusVerified {
 		return migrationDrillReceipt(drill), nil
 	}
-	if e.DrillTimeout <= 0 {
-		e.DrillTimeout = 30 * time.Minute
-	}
+	// The drill ends itself, and its restore, within its own limit. One this
+	// caller leaves early stays in the drill owner's hands, and a repeated
+	// request with the same key finds it again.
 	if e.PollInterval <= 0 {
 		e.PollInterval = time.Second
 	}
-	deadline := time.NewTimer(e.DrillTimeout)
-	defer deadline.Stop()
 	tick := time.NewTicker(e.PollInterval)
 	defer tick.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return DrillReceipt{}, ctx.Err()
-		case <-deadline.C:
-			return DrillReceipt{}, errors.New("DBM migration scratch drill timed out")
 		case <-tick.C:
 			drill, err = e.Drills.Get(ctx, drill.ID)
 			if err != nil {
@@ -300,8 +295,8 @@ func (e *DBMEffects) Drill(ctx context.Context, planID, targetID, destinationID,
 			if drill.Status == drills.StatusVerified {
 				return migrationDrillReceipt(drill), nil
 			}
-			if drill.Status == drills.StatusFailed {
-				return DrillReceipt{}, fmt.Errorf("DBM migration scratch drill failed: %s", drill.Error)
+			if drills.IsTerminal(drill.Status) {
+				return DrillReceipt{}, fmt.Errorf("DBM migration scratch drill ended %s: %s", drill.Status, drill.Error)
 			}
 		}
 	}

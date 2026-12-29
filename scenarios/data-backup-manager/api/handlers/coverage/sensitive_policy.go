@@ -369,7 +369,8 @@ func (f *SensitiveDecisionFlow) sweepLocked(ctx context.Context) (SweepResult, e
 	}
 	// The same answer covers what owners declare without secrets in it: a target
 	// an owner declares as durable storage is registered, never left for someone
-	// to remember to accept. Undeclared discoveries are not in this list.
+	// to remember to accept. Live data that no owner declares is not in this list:
+	// it is proposed as sensitive, and registered above.
 	declared := map[string]PolicyAddition{}
 	for _, c := range report.Recommended {
 		declared[c.ID] = PolicyAddition{Owner: c.Owner, Name: c.Name, Group: declaredGroup, Bytes: c.ApproxBytes, At: now}

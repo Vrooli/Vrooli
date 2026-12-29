@@ -15,7 +15,6 @@ import (
 
 	"data-backup-manager/internal/capacity"
 	"data-backup-manager/internal/destinationreadiness"
-	"data-backup-manager/internal/engine"
 	"data-backup-manager/internal/failures"
 	"data-backup-manager/internal/sources"
 	"data-backup-manager/internal/sysmounts"
@@ -29,9 +28,9 @@ type (
 		// RetainedSnapshots is the maximum snapshots the plan's retention policy
 		// can keep. It is a count, never a byte multiplier.
 		RetainedSnapshots int
-		// FirstCopy is true when at least one selected target has no successful
-		// snapshot on the destination. The first copy pays the full logical cost.
-		FirstCopy bool
+		// Copied holds the pairs that have a successful snapshot. A target without
+		// one at a destination is written there in full.
+		Copied map[Copy]bool
 		// MeasuredIncrementalBytes is the last successful run's physical repo
 		// growth. Zero means no usable history and the estimate is forecast-only.
 		MeasuredIncrementalBytes int64
@@ -40,6 +39,8 @@ type (
 		CapacityPolicy           capacity.Policy
 		AllowWriteProbe          bool
 	}
+	// Copy is one target at one destination.
+	Copy   struct{ TargetID, DestinationID string }
 	Target struct {
 		ID      string
 		Kind    sources.SourceKind
@@ -62,17 +63,16 @@ type (
 
 type DestinationLookup interface {
 	DestinationForRun(context.Context, string) (Destination, error)
-	// WithResolvedDestinationForRead resolves a destination for repository
-	// probes. Preflight is read-only: it must not demand write-ready filesystem
-	// state, or a mounted-but-unknown volume can never be inspected.
-	WithResolvedDestinationForRead(context.Context, string, func(Destination) error) error
+	// ProveStore resolves a destination for reading and shows that its
+	// repository opens. It takes as long as the disk needs while it answers.
+	// Damage is a failures.StoreUnreadable.
+	ProveStore(context.Context, string) (Destination, error)
 }
 
 type Input struct {
 	Plan             Plan
 	Targets          TargetLookup
 	Destinations     DestinationLookup
-	Engine           engine.KopiaEngine
 	Sources          *sources.Registry
 	Clock            schedule.Clock
 	CheckSourcePaths bool
@@ -94,11 +94,6 @@ type Result struct {
 	BlockedDestinations map[string]failures.Cause
 	BlockedTargets      map[string]failures.Cause
 }
-
-// RepositoryProbeTimeout bounds the read-only Kopia work required before a
-// backup can safely start. A repository may be large, so this is deliberately
-// generous; the bound prevents blocked media from pinning a run indefinitely.
-const RepositoryProbeTimeout = 2 * time.Minute
 
 func (r Result) Summary() string {
 	if len(r.Incidents) == 0 {
@@ -134,52 +129,37 @@ func Check(ctx context.Context, in Input) Result {
 		r.add(failures.Cause{Code: failures.SourceMissing, Category: failures.CategorySource, Scope: failures.ScopePlan, Message: "plan has no target", NextAction: "configure at least one approved target"})
 	}
 
-	// Estimate every selected local source before destination readiness so its
-	// capacity check uses the full source set and plan retention. If any source
-	// cannot be enumerated (or has no local estimator), capacity remains unknown
-	// rather than passing on a partial sum.
+	// Add up the local sources before the destinations are checked. A source that
+	// can't be read adds nothing: it is blocked on its own below and won't be
+	// written. The sum is what this run needs at least, so it can show that there
+	// is too little room, and a source of unknown size stops nobody else.
 	resolvedTargets := make(map[string]Target, len(in.Plan.TargetIDs))
 	sourceEstimateErrors := make(map[string]error)
 	selectedTargetBytes := int64(0)
-	capacityEstimateComplete := in.CheckSourcePaths
+	targetBytes := make(map[string]int64, len(in.Plan.TargetIDs))
 	for _, id := range unique(in.Plan.TargetIDs) {
 		if in.Targets == nil {
-			capacityEstimateComplete = false
 			continue
 		}
 		target, err := in.Targets.TargetForRun(ctx, id)
 		if err != nil {
-			capacityEstimateComplete = false
 			continue
 		}
 		resolvedTargets[id] = target
 		if !in.CheckSourcePaths || !filepath.IsAbs(target.Locator) ||
 			(target.Kind != sources.KindFilesystem && target.Kind != sources.KindSQLite) {
-			capacityEstimateComplete = false
 			continue
 		}
-		bytes, supported, estimateErr := sources.EstimateLocalSourceBytes(target.Kind, target.Locator)
-		if estimateErr != nil {
-			// A source that cannot be enumerated is blocked on its own below
-			// (source_missing, scope target) and will not be captured, so it adds
-			// nothing to what this run writes. It must not make the destination's
-			// capacity unknown: that read as "destination filesystem readiness is
-			// unknown" and stopped every other target of the plan.
-			sourceEstimateErrors[id] = estimateErr
-			continue
+		bytes, supported, err := sources.EstimateLocalSourceBytes(target.Kind, target.Locator)
+		if err != nil {
+			sourceEstimateErrors[id] = err
+		} else if supported {
+			selectedTargetBytes += bytes
+			targetBytes[id] = bytes
 		}
-		if !supported {
-			capacityEstimateComplete = false
-			continue
-		}
-		selectedTargetBytes += bytes
-	}
-	if !capacityEstimateComplete {
-		selectedTargetBytes = 0
 	}
 
-	// Resolve each destination, revalidate at the repository-probe boundary,
-	// then attach shared causes to affected targets in grouped incidents.
+	// Resolve each destination, show that its repository opens, then attach shared causes to affected targets in grouped incidents.
 	for _, id := range unique(in.Plan.DestinationIDs) {
 		dest, err := in.Destinations.DestinationForRun(ctx, id)
 		if err != nil {
@@ -191,7 +171,7 @@ func Check(ctx context.Context, in Input) Result {
 			if cause.Code == failures.DestinationInaccessible {
 				cause.Message = "destination identity, writable state, or filesystem health could not be proven"
 				cause.NextAction = "inspect destination identity and filesystem readiness before retrying"
-			} else {
+			} else if !failures.NothingLearned(cause.Code) {
 				cause.Message = "destination could not be resolved"
 				cause.NextAction = "inspect the destination catalog and readiness before retrying"
 			}
@@ -202,84 +182,39 @@ func Check(ctx context.Context, in Input) Result {
 			r.add(failures.Cause{Code: "destination_ephemeral", Category: failures.CategoryDestination, Scope: failures.ScopeDestination, DestinationID: id, TargetIDs: append([]string(nil), in.Plan.TargetIDs...), Message: "backup destination uses temporary storage; durable protection is unavailable", NextAction: "select a permanent destination; preserve existing repository bytes and credentials"})
 			continue
 		}
-		probeCtx, cancelProbe := context.WithTimeout(ctx, RepositoryProbeTimeout)
-		gateErr := in.Destinations.WithResolvedDestinationForRead(probeCtx, id, func(current Destination) error {
-			if current.ID != dest.ID || current.Name != dest.Name || current.BackendKind != dest.BackendKind {
-				return fmt.Errorf("destination identity changed during preflight")
-			}
-			dest = current
-			if in.Engine == nil {
-				r.add(failures.Cause{Code: failures.RepositoryInvalid, Category: failures.CategoryRepository, Scope: failures.ScopeDestination, DestinationID: id, Message: "backup engine is unavailable", NextAction: "restore resource-kopia availability before retrying"})
-				return nil
-			}
-			if _, err := in.Engine.RepoStatus(probeCtx, current.Name); err != nil {
-				cause := failures.Classify(err)
-				cause.DestinationID, cause.Scope = id, failures.ScopeDestination
-				if cause.Code == failures.Unknown {
-					cause.Code, cause.Category = failures.RepositoryInvalid, failures.CategoryRepository
-				}
-				cause.TargetIDs = append([]string(nil), in.Plan.TargetIDs...)
-				r.add(cause)
-			} else if _, err := in.Engine.RepoStats(probeCtx, current.Name); err != nil {
-				// Capacity and retention safety depend on a complete repository usage
-				// read. A passing status and snapshot list do not prove that Kopia can
-				// enumerate the content/index shards used by stats; do not start source
-				// capture when the destination's current footprint cannot be measured.
-				message := "repository usage could not be measured"
-				next := "preserve repository bytes and credentials; resolve the repository usage error before writing backups"
-				if owner, ok := in.Engine.(engine.RepoDamageScanner); ok && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled) {
-					if scan, scanErr := owner.RepoDamageScan(probeCtx, current.Name); scanErr == nil && len(scan.Unreadable) > 0 {
-						message = summarizeRepositoryDamage(scan)
-						next = "preserve repository bytes and credentials; use Kopia's typed damage evidence to select a verified recovery path before writing backups"
-					}
-				}
-				if errors.Is(err, context.DeadlineExceeded) {
-					message = "repository usage probe exceeded its time limit"
-					next = "check destination media responsiveness and retry readiness before writing backups"
-				}
-				r.add(failures.Cause{
-					Code: failures.RepositoryInvalid, Category: failures.CategoryRepository,
-					Scope: failures.ScopeDestination, DestinationID: id,
-					TargetIDs:  append([]string(nil), in.Plan.TargetIDs...),
-					Message:    message,
-					NextAction: next,
-				})
-			} else if _, err := in.Engine.SnapshotList(probeCtx, current.Name, ""); err != nil {
-				// A repository status proves Kopia can open the repository and its
-				// credential. Enumerating manifests catches missing or unreadable
-				// snapshot metadata before we capture sources or attempt a new write
-				// into a damaged repository. The engine bounds the inventory by
-				// bytes, not by an arbitrary manifest count, so a repository with
-				// hundreds of legitimate snapshots remains enumerable.
-				r.add(failures.Cause{
-					Code: failures.RepositoryInvalid, Category: failures.CategoryRepository,
-					Scope: failures.ScopeDestination, DestinationID: id,
-					TargetIDs:  append([]string(nil), in.Plan.TargetIDs...),
-					Message:    "repository snapshot metadata could not be enumerated",
-					NextAction: "preserve repository bytes and credentials; inspect repository integrity before retrying",
-				})
-			}
-			return nil
-		})
-		cancelProbe()
-		if gateErr != nil {
-			cause := failures.Classify(gateErr)
+		current, err := in.Destinations.ProveStore(ctx, id)
+		if err == nil && (current.ID != dest.ID || current.Name != dest.Name || current.BackendKind != dest.BackendKind) {
+			err = errors.New("destination identity changed during preflight")
+		}
+		if err != nil {
+			cause := failures.Classify(err)
 			cause.DestinationID, cause.Scope = id, failures.ScopeDestination
 			cause.TargetIDs = append([]string(nil), in.Plan.TargetIDs...)
-			cause.Message = "destination changed or readiness failed during repository preflight"
-			cause.NextAction = "recheck destination identity and filesystem readiness before retrying"
+			if cause.Code == failures.Unknown {
+				cause.Code, cause.Category = failures.DestinationInaccessible, failures.CategoryDestination
+				cause.Message = "destination could not be opened: " + failures.BoundedDetail(err)
+				cause.NextAction = "recheck destination identity and filesystem readiness before retrying"
+			}
 			r.add(cause)
+			continue
 		}
+		dest = current
 		if in.Readiness != nil && dest.BackendKind == "filesystem" && strings.TrimSpace(dest.Location) != "" {
 			readinessInput := destinationreadiness.AnalyzeInput{DestinationID: dest.ID, Location: dest.Location}
 			if dest.DeviceIdentity != nil {
 				readinessInput.ExpectedDevice = *dest.DeviceIdentity
 			}
-			if capacityEstimateComplete {
+			if selectedTargetBytes > 0 {
+				uncopied := int64(0)
+				for targetID, bytes := range targetBytes {
+					if !in.Plan.Copied[Copy{TargetID: targetID, DestinationID: id}] {
+						uncopied += bytes
+					}
+				}
 				readinessInput.Capacity = capacity.Input{
 					LogicalSourceBytes:       selectedTargetBytes,
 					RetainedSnapshots:        in.Plan.RetainedSnapshots,
-					FirstCopy:                in.Plan.FirstCopy,
+					UncopiedBytes:            uncopied,
 					MeasuredIncrementalBytes: in.Plan.MeasuredIncrementalBytes,
 					MeasuredDedupRatio:       in.Plan.MeasuredDedupRatio,
 					ReserveBytes:             in.Plan.ReserveBytes,
@@ -296,7 +231,7 @@ func Check(ctx context.Context, in Input) Result {
 				}
 				cause.TargetIDs = append([]string(nil), in.Plan.TargetIDs...)
 				r.add(cause)
-			} else if report.OverallSeverity == destinationreadiness.SeverityFail || report.OverallSeverity == destinationreadiness.SeverityUnknown {
+			} else if notReady(report) {
 				cause := readinessFailure(report)
 				cause.DestinationID = id
 				cause.TargetIDs = append([]string(nil), in.Plan.TargetIDs...)
@@ -343,17 +278,19 @@ func Check(ctx context.Context, in Input) Result {
 	return r
 }
 
-func summarizeRepositoryDamage(scan engine.RepoDamageScan) string {
-	counts := map[string]int{}
-	for _, entry := range scan.Unreadable {
-		counts[entry.Class+"/"+entry.Problem]++
+// notReady reports whether a destination failed a check, or one about the disk
+// itself could not be made. Not knowing how much this run will write is not
+// about the disk: free space is measured, and the write gate probes it again.
+func notReady(report destinationreadiness.Report) bool {
+	if report.OverallSeverity != destinationreadiness.SeverityUnknown {
+		return report.OverallSeverity == destinationreadiness.SeverityFail
 	}
-	parts := make([]string, 0, len(counts))
-	for kind, count := range counts {
-		parts = append(parts, fmt.Sprintf("%d %s", count, strings.ReplaceAll(kind, "/", " ")))
+	for _, check := range report.Checks {
+		if check.Severity == destinationreadiness.SeverityUnknown && check.Code != "capacity" {
+			return true
+		}
 	}
-	sort.Strings(parts)
-	return "Kopia classified unreadable repository entries: " + strings.Join(parts, ", ")
+	return len(report.Checks) == 0
 }
 
 func temporaryDestination(path string) bool {

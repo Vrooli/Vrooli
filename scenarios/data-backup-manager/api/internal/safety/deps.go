@@ -38,9 +38,11 @@ type DestinationRef struct {
 
 // TargetRef is the slice of a target the safety orchestration needs.
 type TargetRef struct {
-	ID    string
-	Owner string
-	Name  string
+	ID      string
+	Owner   string
+	Name    string
+	Kind    sources.SourceKind
+	Locator string
 }
 
 // PlanRef is the slice of a plan the safety orchestration needs.
@@ -101,6 +103,9 @@ type Targets interface {
 	// Register idempotently upserts a target keyed by (owner, name). An identical
 	// re-register is a no-op in the targets domain.
 	Register(ctx context.Context, owner, name string, kind sources.SourceKind, locator string) error
+	// DatabaseKeptOut reports whether somebody decided against backing up this
+	// Postgres database.
+	DatabaseKeptOut(ctx context.Context, owner, name, database string) (bool, error)
 }
 
 // ScenarioInspector is the seam that resolves a scenario's derivable storage
@@ -138,7 +143,8 @@ type Runs interface {
 	// GetRun returns a single run plus its per-target snapshot outcomes.
 	GetRun(ctx context.Context, runID string) (RunDetail, error)
 	// LatestTerminalRun returns the newest terminal run for the plan (the most
-	// recent finished safety backup). ok is false when the plan has no terminal
+	// recent finished safety backup). After a retry its outcomes include what the
+	// runs before it, back to the planned one, had already backed up. ok is false when the plan has no terminal
 	// run yet.
 	LatestTerminalRun(ctx context.Context, planID string) (RunDetail, bool, error)
 }

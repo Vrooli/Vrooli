@@ -95,10 +95,10 @@ command-center integration-action swarm-manager scenario_restart --confirm --jso
 Standard `cli-core` globals apply and are placed before the command:
 
 ```
-command-center [--api-base <url>] [--instance <name>] [--node <name>] [--auto-start] [--no-color] <command>
+command-center [--api-base <url>] [--instance <name>] [--auto-start] [--no-color] <command>
 ```
 
-Note that `--node` is advertised by every scenario CLI and is not honoured by all of them; for cross-node reads prefer an explicit relay call.
+A global `--node` is refused: this command answers for this computer only. For cross-node reads use an explicit relay call.
 
 ## Output contract
 

@@ -325,7 +325,26 @@ func (t *webSocketTab) closeWithTab(closeTab bool) error {
 func (t *webSocketTab) Done() <-chan struct{} { return t.done }
 func (t *webSocketTab) Revoked() bool         { return t.revoked.Load() }
 
+// ArticleObservation contains visible, attributed text only. No surrounding
+// page, form data, hidden markup, session credentials or image is needed.
+type ArticleObservation struct {
+	Author    string `json:"author,omitempty"`
+	Published string `json:"published_at,omitempty"`
+	Body      string `json:"body,omitempty"`
+	Omitted   int    `json:"omitted,omitempty"`
+	Issue     string `json:"issue,omitempty"`
+}
+
+func (t *webSocketTab) ObserveArticle(ctx context.Context, expected string) (TabObservation, error) {
+	msg, err := t.request(ctx, map[string]any{"type": "observe_article", "article_url": expected}, "observed")
+	if err != nil {
+		return TabObservation{}, err
+	}
+	return msg.SelectedTab, nil
+}
+
 type TabObservation struct {
+	Article       *ArticleObservation               `json:"article,omitempty"`
 	PreviewSource string                            `json:"preview_source,omitempty"`
 	URL           string                            `json:"url"`
 	Title         string                            `json:"title"`

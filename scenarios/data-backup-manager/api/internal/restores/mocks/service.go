@@ -81,6 +81,10 @@ func (f *FakeService) Reconcile(_ context.Context) error { return nil }
 
 func (f *FakeService) Shutdown(_ context.Context) error { return nil }
 
-func (f *FakeService) CancelStaleVerify(_ context.Context, _ string, _ time.Time, _ string) (restores.CancelResult, error) {
-	return restores.CancelResult{}, nil
+func (f *FakeService) CancelVerify(context.Context, string, string) (restores.Restore, error) {
+	return f.GetOut, f.GetErr
 }
+
+func (f *FakeService) LongestVerify() time.Duration { return time.Hour }
+
+func (f *FakeService) Reading(context.Context, string) (bool, error) { return false, nil }

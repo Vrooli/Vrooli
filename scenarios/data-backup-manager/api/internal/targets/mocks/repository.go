@@ -155,6 +155,8 @@ func (f *FakeRepository) DeleteByOwnerName(_ context.Context, owner, name string
 	return true, nil
 }
 
+func (f *FakeRepository) Refused(context.Context, string, string) (bool, error) { return false, nil }
+
 // Compile-time guarantee.
 var _ targets.Repository = (*FakeRepository)(nil)
 

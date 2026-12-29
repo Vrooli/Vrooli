@@ -40,14 +40,18 @@ type PostureEventSink interface {
 
 // Deps wires the seams the health handler needs. Service and Version are
 // reported in the response envelope; Pinger backs the "database" dependency
-// check. Posture and Events are optional — when Posture is nil the handler
-// reports liveness only (the template behavior).
+// check. Posture, Program and Events are optional — without the first two the
+// handler reports liveness only (the template behavior). Program answers the
+// same question for the installed backup program as Posture does for backups,
+// and Databases for the databases that running apps work with.
 type Deps struct {
-	Pinger  database.Pinger
-	Service string
-	Version string
-	Posture BackupPosture
-	Events  PostureEventSink
+	Pinger    database.Pinger
+	Service   string
+	Version   string
+	Posture   BackupPosture
+	Program   BackupPosture
+	Databases BackupPosture
+	Events    PostureEventSink
 }
 
 // NewHandler returns a handler that reports overall health, service metadata,
@@ -76,6 +80,21 @@ func NewHandler(d Deps) http.HandlerFunc {
 			return nil
 		}), apihealth.Optional)
 	}
+
+	check := func(name string, posture BackupPosture) {
+		if posture == nil {
+			return
+		}
+		b = b.Check(apihealth.Func(name, func(ctx context.Context) error {
+			degraded, detail, err := posture.OverdueOrFailed(ctx)
+			if err == nil && degraded {
+				err = errors.New(detail)
+			}
+			return err
+		}), apihealth.Optional)
+	}
+	check("backup_program", d.Program)
+	check("live_databases", d.Databases)
 
 	return b.Handler()
 }

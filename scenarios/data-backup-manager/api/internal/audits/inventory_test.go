@@ -34,7 +34,7 @@ func TestWalkTree_CountsFilesDirsSymlinks(t *testing.T) {
 		}
 	}
 
-	res, err := walkTree(root, walkOptions{includeContentHash: true}, time.Unix(0, 0))
+	res, err := walkTree(t.Context(), root, walkOptions{includeContentHash: true}, time.Unix(0, 0))
 	if err != nil {
 		t.Fatalf("walkTree: %v", err)
 	}
@@ -73,11 +73,11 @@ func TestWalkTree_PathHashIndependentOfCreationOrder(t *testing.T) {
 	writeFile(t, filepath.Join(rootB, "m/n.txt"), "n")
 	writeFile(t, filepath.Join(rootB, "z.txt"), "z")
 
-	a, err := walkTree(rootA, walkOptions{includeContentHash: true}, time.Unix(0, 0))
+	a, err := walkTree(t.Context(), rootA, walkOptions{includeContentHash: true}, time.Unix(0, 0))
 	if err != nil {
 		t.Fatalf("walk A: %v", err)
 	}
-	b, err := walkTree(rootB, walkOptions{includeContentHash: true}, time.Unix(0, 0))
+	b, err := walkTree(t.Context(), rootB, walkOptions{includeContentHash: true}, time.Unix(0, 0))
 	if err != nil {
 		t.Fatalf("walk B: %v", err)
 	}
@@ -96,10 +96,10 @@ func TestWalkTree_ContentHashChangesOnContentChange(t *testing.T) {
 		t.Fatalf("test precondition: lengths must differ")
 	}
 	writeFile(t, filepath.Join(root, "a.txt"), orig)
-	before, _ := walkTree(root, walkOptions{includeContentHash: true}, time.Unix(0, 0))
+	before, _ := walkTree(t.Context(), root, walkOptions{includeContentHash: true}, time.Unix(0, 0))
 
 	writeFile(t, filepath.Join(root, "a.txt"), changed)
-	after, _ := walkTree(root, walkOptions{includeContentHash: true}, time.Unix(0, 0))
+	after, _ := walkTree(t.Context(), root, walkOptions{includeContentHash: true}, time.Unix(0, 0))
 
 	if before.summary.TreeContentSHA == after.summary.TreeContentSHA {
 		t.Errorf("content hash unchanged after editing a file")
@@ -113,7 +113,7 @@ func TestWalkTree_ContentHashChangesOnContentChange(t *testing.T) {
 func TestWalkTree_ContentHashOmittedWhenDisabled(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, "a.txt"), "alpha")
-	res, _ := walkTree(root, walkOptions{includeContentHash: false}, time.Unix(0, 0))
+	res, _ := walkTree(t.Context(), root, walkOptions{includeContentHash: false}, time.Unix(0, 0))
 	if res.summary.TreeContentSHA != "" {
 		t.Errorf("expected empty content hash when disabled, got %q", res.summary.TreeContentSHA)
 	}
@@ -130,7 +130,7 @@ func TestWalkTree_DetectsSQLiteByMagic(t *testing.T) {
 	// A non-SQLite file named .db (no magic) must NOT be detected.
 	writeFile(t, filepath.Join(root, "decoy.db"), "not a database")
 
-	res, err := walkTree(root, walkOptions{detectSQLite: true}, time.Unix(0, 0))
+	res, err := walkTree(t.Context(), root, walkOptions{detectSQLite: true}, time.Unix(0, 0))
 	if err != nil {
 		t.Fatalf("walk: %v", err)
 	}
@@ -158,7 +158,7 @@ func TestWalkTree_MaxModTimeTracked(t *testing.T) {
 		t.Fatalf("chtimes recent: %v", err)
 	}
 
-	res, _ := walkTree(root, walkOptions{}, time.Unix(0, 0))
+	res, _ := walkTree(t.Context(), root, walkOptions{}, time.Unix(0, 0))
 	if res.summary.MaxModTime.Before(future.Add(-time.Second)) {
 		t.Errorf("MaxModTime = %v, want >= %v", res.summary.MaxModTime, future)
 	}

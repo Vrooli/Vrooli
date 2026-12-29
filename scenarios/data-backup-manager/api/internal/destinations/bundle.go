@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -272,7 +273,7 @@ func (w *FSBundleWriter) WriteMetadata(_ context.Context, meta BundleMetadata) e
 // rather than guessing which files are safe to overwrite.
 func (w *FSBundleWriter) RefreshMetadata(_ context.Context, meta BundleMetadata) error {
 	manifestPath := filepath.Join(meta.BundleRoot, BundleManifestFile)
-	manifestBytes, err := os.ReadFile(manifestPath)
+	manifestBytes, err := readDescription(manifestPath)
 	if err != nil {
 		return fmt.Errorf("read destination manifest for metadata refresh: %w", err)
 	}
@@ -344,7 +345,7 @@ func relocationManifest(meta BundleMetadata) (bundleManifest, string, error) {
 	if err := ensureBundleAdoptable(meta.BundleRoot); err != nil {
 		return bundleManifest{}, "", err
 	}
-	manifestBytes, err := os.ReadFile(filepath.Join(meta.BundleRoot, BundleManifestFile))
+	manifestBytes, err := readDescription(filepath.Join(meta.BundleRoot, BundleManifestFile))
 	if err != nil {
 		return bundleManifest{}, "", fmt.Errorf("read destination manifest for path validation: %w", err)
 	}
@@ -392,7 +393,7 @@ func (w *FSBundleWriter) ValidatePendingCreate(_ context.Context, meta BundleMet
 	if !manifestInfo.Mode().IsRegular() {
 		return fmt.Errorf("pending destination manifest is not a regular file")
 	}
-	manifestBytes, err := os.ReadFile(manifestPath)
+	manifestBytes, err := readDescription(manifestPath)
 	if err != nil {
 		return fmt.Errorf("read destination manifest for pending-create validation: %w", err)
 	}
@@ -473,7 +474,7 @@ func (w *FSBundleWriter) ReadExisting(_ context.Context, bundleRoot string) (Exi
 	if !manifestInfo.Mode().IsRegular() {
 		return ExistingBundle{}, fmt.Errorf("existing destination manifest must be a regular file")
 	}
-	manifestBytes, err := os.ReadFile(manifestPath)
+	manifestBytes, err := readDescription(manifestPath)
 	if err != nil {
 		return ExistingBundle{}, fmt.Errorf("read existing destination manifest: %w", err)
 	}
@@ -482,6 +483,9 @@ func (w *FSBundleWriter) ReadExisting(_ context.Context, bundleRoot string) (Exi
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&manifest); err != nil {
 		return ExistingBundle{}, fmt.Errorf("decode existing destination manifest: %w", err)
+	}
+	if decoder.Decode(new(any)) != io.EOF {
+		return ExistingBundle{}, errors.New("unexpected data after existing destination manifest")
 	}
 	if manifest.SchemaVersion != BundleSchemaVersion || manifest.Kind != "vrooli.data-backup-manager.destination" || manifest.Producer != "data-backup-manager" || manifest.Backend != string(BackendFilesystem) {
 		return ExistingBundle{}, fmt.Errorf("existing destination bundle is not a supported DBM filesystem bundle")
@@ -511,6 +515,22 @@ func (w *FSBundleWriter) ReadExisting(_ context.Context, bundleRoot string) (Exi
 	return ExistingBundle{Metadata: meta, RepositoryUniqueID: uniqueID}, nil
 }
 
+// Bundle metadata is a small description on a drive chosen by the user.
+// Keep a malformed drive from making an inventory read an entire data file.
+func readDescription(path string) ([]byte, error) {
+	const limit = 1 << 20
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, limit+1))
+	if len(data) > limit {
+		return nil, errors.New("backup description exceeds 1 MiB")
+	}
+	return data, err
+}
+
 func repositoryUniqueID(repositoryPath string) (string, error) {
 	markers := []string{filepath.Join(repositoryPath, "kopia.repository.f"), filepath.Join(repositoryPath, "kopia.repository")}
 	var marker string
@@ -530,7 +550,7 @@ func repositoryUniqueID(repositoryPath string) (string, error) {
 	if marker == "" {
 		return "", fmt.Errorf("repository marker is missing")
 	}
-	contents, err := os.ReadFile(marker)
+	contents, err := readDescription(marker)
 	if err != nil {
 		return "", fmt.Errorf("read %q: %w", marker, err)
 	}

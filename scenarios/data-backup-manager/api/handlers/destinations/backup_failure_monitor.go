@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"data-backup-manager/internal/destinationreadiness"
 	"data-backup-manager/internal/destinations"
 	"data-backup-manager/internal/engine"
+	"data-backup-manager/internal/makeway"
 	"data-backup-manager/internal/repohealth"
 
 	"github.com/vrooli/api-core/lifecycle"
@@ -29,8 +31,6 @@ const (
 	backupMinDiagnosisGap = 30 * time.Minute
 	// backupNoticeStartupGrace delays operator notices after a monitor start.
 	backupNoticeStartupGrace = 10 * time.Minute
-	repoEvidenceTTL          = 6 * time.Hour
-	repoEvidenceFailedTTL    = 30 * time.Minute
 )
 
 // BackupFailureWorker watches enabled plans. When a run is stopped by a
@@ -45,6 +45,7 @@ type BackupFailureWorker struct {
 	flow       *BackupFailureFlow
 	volume     *VolumeRecoveryWorker
 	usage      *repohealth.UsageEngine
+	disks      *makeway.Disks
 	exceptions repohealth.ExceptionStore
 	incidents  repohealth.IncidentStore
 	notices    *repohealth.NoticeStateStore
@@ -62,13 +63,6 @@ type BackupFailureWorker struct {
 	// monitor starts, so a restart (and any plan change made around it) settles
 	// before anything is reported.
 	noticesNotBefore time.Time
-	evidence         map[string]repoEvidence
-}
-
-type repoEvidence struct {
-	at       time.Time
-	ok       bool
-	latestBy map[string]time.Time
 }
 
 // BackupFailureWorkerDeps wires the worker. Every field is a seam.
@@ -79,6 +73,7 @@ type BackupFailureWorkerDeps struct {
 	Flow       *BackupFailureFlow
 	Volume     *VolumeRecoveryWorker
 	Usage      *repohealth.UsageEngine
+	Disks      *makeway.Disks
 	Exceptions repohealth.ExceptionStore
 	Incidents  repohealth.IncidentStore
 	Notices    *repohealth.NoticeStateStore
@@ -98,9 +93,9 @@ func newBackupFailureWorker(d BackupFailureWorkerDeps) *BackupFailureWorker {
 	}
 	return &BackupFailureWorker{
 		history: d.History, dests: d.Dests, readiness: d.Readiness, flow: d.Flow, volume: d.Volume,
-		usage: d.Usage, exceptions: d.Exceptions, incidents: d.Incidents, notices: d.Notices,
+		usage: d.Usage, disks: d.Disks, exceptions: d.Exceptions, incidents: d.Incidents, notices: d.Notices,
 		publisher: d.Publisher, recoveries: d.Recoveries, now: now, logger: logger, interval: backupMonitorInterval,
-		lastDiagnosed: map[string]time.Time{}, evidence: map[string]repoEvidence{},
+		lastDiagnosed: map[string]time.Time{},
 	}
 }
 
@@ -181,8 +176,13 @@ func (w *BackupFailureWorker) reconcileFailures(ctx context.Context, plans []Pla
 			continue
 		}
 		for _, destID := range p.DestinationIDs {
-			if run.FailsDestination(destID) {
+			switch {
+			case run.FailsDestination(destID):
 				failing[destID] = append(failing[destID], failingRun{plan: p, run: run})
+			case run.LearnedNothing(destID):
+				// There is nothing to examine or ask, and examining it would be
+				// more work for the same drive. The run service spaces these out.
+				w.retry(ctx, []string{p.ID})
 			}
 		}
 	}
@@ -226,14 +226,23 @@ func (w *BackupFailureWorker) handleFailing(ctx context.Context, dest destinatio
 	if (open != nil || onlyRetries) && w.now().Sub(w.lastDiagnosed[dest.ID]) < backupMinDiagnosisGap {
 		return nil
 	}
+	// A backup needs the disk more than this does, and may answer the question by
+	// itself. One that begins meanwhile ends the diagnosis; a later tick repeats it.
+	disk := destinationreadiness.DiskKey(dest.DeviceIdentity, dest.ID)
+	if w.disks.InBackup(disk) {
+		return nil
+	}
+	reading, end := w.disks.Background(ctx, disk)
+	defer end()
+	lastDiagnosed := w.lastDiagnosed[dest.ID]
 	w.lastDiagnosed[dest.ID] = w.now()
 	var diag repohealth.Diagnosis
-	volume, _ := w.volumeState(ctx, dest)
+	volume, _ := w.volumeState(reading, dest)
 	if volume.Known && (!volume.Mounted || volume.ReadOnly) {
 		// Diagnose can return this device-owned state before touching Kopia.
 		// Preserve the existing volume-recovery handoff even though the normal
 		// repository-use gate correctly refuses an unavailable destination.
-		diag = w.diagnose(ctx, dest, plans)
+		diag = w.diagnose(reading, dest, plans)
 	} else {
 		// Repository evidence can trigger retry, repair planning, or a decision.
 		// Do not classify it using resource-kopia's potentially stale connection
@@ -241,19 +250,24 @@ func (w *BackupFailureWorker) handleFailing(ctx context.Context, dest destinatio
 		// Diagnosis is read-only. Requiring write-ready filesystem state here
 		// deferred diagnosis for every mounted-but-unknown volume, so failures
 		// on those drives were never classified.
-		err := w.dests.WithResolvedDestinationForRead(ctx, dest.ID, func(current destinations.Destination) error {
+		err := w.dests.WithResolvedDestinationForRead(reading, dest.ID, func(current destinations.Destination) error {
 			if current.ID != dest.ID || current.Name != dest.Name || current.BackendKind != dest.BackendKind {
 				return fmt.Errorf("destination identity changed before backup-failure diagnosis")
 			}
 			dest = current
-			diag = w.diagnose(ctx, dest, plans)
+			diag = w.diagnose(reading, dest, plans)
 			return nil
 		})
-		if err != nil {
+		if err != nil && !makeway.GaveWay(reading) {
 			w.logger.Printf("backup failure diagnosis for destination %s deferred: destination readiness/identity not proven: %v", dest.ID, err)
 			return nil
 		}
 	}
+	if makeway.GaveWay(reading) {
+		w.lastDiagnosed[dest.ID] = lastDiagnosed
+		return nil
+	}
+	end()
 	if diag.Cause == repohealth.CauseSnapshotsUnlistable && diag.MissingBlobID != "" {
 		if recovered, err := w.restoreStandingOrphanBlob(ctx, dest, diag, planIDs, latest.ID); err != nil {
 			w.logger.Printf("standing orphan-blob recovery for destination %s deferred: %v", dest.ID, err)
@@ -443,6 +457,10 @@ func (w *BackupFailureWorker) act(ctx context.Context, dest destinations.Destina
 		if open != nil {
 			w.resolve(ctx, *open, resolvedCleared)
 		}
+		w.retry(ctx, planIDs)
+		return nil
+	case repohealth.CauseTooBusy:
+		// Nothing was found out, so an open question stays as it is.
 		w.retry(ctx, planIDs)
 		return nil
 	case repohealth.CauseVolumeUnmounted:
@@ -650,7 +668,7 @@ func (w *BackupFailureWorker) plansOf(inc repohealth.Incident, plans []PlanRecor
 func (w *BackupFailureWorker) recovered(ctx context.Context, inc repohealth.Incident, plans []PlanRecord) bool {
 	for _, p := range w.plansOf(inc, plans) {
 		run, ok, err := w.history.LatestRun(ctx, p.ID)
-		if err == nil && ok && run.Terminal && run.FinishedAt.After(inc.CreatedAt) && !run.FailsDestination(inc.DestinationID) &&
+		if err == nil && ok && run.Terminal && run.FinishedAt.After(inc.CreatedAt) && !run.FailsDestination(inc.DestinationID) && !run.LearnedNothing(inc.DestinationID) &&
 			(run.Status == "completed" || run.Status == "partial_failed") {
 			return true
 		}
@@ -957,54 +975,6 @@ func latestSnapshotFor(snaps []engine.Snapshot, targets map[string]bool, labels 
 	return latest
 }
 
-// repoSuccess returns the newest repository snapshot time for the given
-// targets on a destination, cached because it lists every snapshot.
-func (w *BackupFailureWorker) repoSuccess(ctx context.Context, dest destinations.Destination, targets map[string]bool, labels map[string]TargetLabel) time.Time {
-	var latest time.Time
-	err := w.dests.WithResolvedDestinationForRead(ctx, dest.ID, func(current destinations.Destination) error {
-		if current.ID != dest.ID || current.Name != dest.Name || current.BackendKind != dest.BackendKind {
-			return fmt.Errorf("destination identity changed before repository success lookup")
-		}
-		dest = current
-		ev, ok := w.evidence[dest.ID]
-		ttl := repoEvidenceTTL
-		if ok && !ev.ok {
-			ttl = repoEvidenceFailedTTL
-		}
-		if !ok || w.now().Sub(ev.at) >= ttl {
-			ev = repoEvidence{at: w.now()}
-			snaps, err := w.usage.SnapshotList(ctx, dest.Name, "")
-			if err == nil {
-				ev.ok, ev.latestBy = true, map[string]time.Time{}
-				for _, s := range snaps {
-					started, perr := time.Parse(time.RFC3339Nano, s.StartTime)
-					if perr != nil {
-						continue
-					}
-					for _, l := range labels {
-						if repohealth.SnapshotSourceMatches(s.Source, l.Owner, l.Name) && started.After(ev.latestBy[l.String()]) {
-							ev.latestBy[l.String()] = started
-						}
-					}
-				}
-			}
-			w.evidence[dest.ID] = ev
-		}
-		for t := range targets {
-			if l, ok := labels[t]; ok && ev.latestBy[l.String()].After(latest) {
-				latest = ev.latestBy[l.String()]
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		delete(w.evidence, dest.ID)
-		w.logger.Printf("backup notice repository evidence for destination %s deferred: %v", dest.ID, err)
-		return time.Time{}
-	}
-	return latest
-}
-
 // reconcileNotices sends the stalled-backup, switched-off-plan and standing
 // exception notices that are due.
 func (w *BackupFailureWorker) reconcileNotices(ctx context.Context, plans []PlanRecord, dests map[string]destinations.Destination) {
@@ -1016,10 +986,16 @@ func (w *BackupFailureWorker) reconcileNotices(ctx context.Context, plans []Plan
 		w.logger.Printf("backup notice state unreadable: %v", err)
 		return
 	}
-	statuses := w.planStatuses(ctx, plans, dests)
+	statuses, err := w.planStatuses(ctx, plans)
+	if err != nil {
+		// Without the whole record every age would be a guess. The next check
+		// is a quarter of an hour away.
+		w.logger.Printf("backup notices put off: %v", err)
+		return
+	}
 	now := w.now().UTC()
 	var due []repohealth.Notice
-	due = append(due, repohealth.BundleStalled(repohealth.EvaluateStalled(now, statuses, state), now)...)
+	due = append(due, repohealth.EvaluateStalled(now, statuses, state)...)
 	if n, ok := repohealth.EvaluateDisabledUnprotected(statuses, state); ok {
 		due = append(due, n)
 	}
@@ -1033,61 +1009,85 @@ func (w *BackupFailureWorker) reconcileNotices(ctx context.Context, plans []Plan
 			w.logger.Printf("backup notice %s not delivered: %v", n.Kind, err)
 			continue
 		}
-		for _, key := range n.CoveredKeys() {
-			if err := w.notices.Mark(key, now); err != nil {
-				w.logger.Printf("backup notice %s could not be recorded: %v", n.Kind, err)
-			}
+		if err := w.notices.Mark(n.Key, now); err != nil {
+			w.logger.Printf("backup notice %s could not be recorded: %v", n.Kind, err)
 		}
 	}
 }
 
-func (w *BackupFailureWorker) planStatuses(ctx context.Context, plans []PlanRecord, dests map[string]destinations.Destination) []repohealth.PlanStatus {
-	successes := w.loadSuccesses(ctx, plans)
-	labels := w.labelsFor(ctx, plans)
-	open, _ := w.incidents.List(ctx)
+// planStatuses reads what the notices need from the record. It opens no
+// repository: that would take the disk from the backups it reports on.
+func (w *BackupFailureWorker) planStatuses(ctx context.Context, plans []PlanRecord) ([]repohealth.PlanStatus, error) {
+	successes := make(map[string]PlanSuccess, len(plans))
+	var ids []string
+	for _, p := range plans {
+		s, err := w.history.PlanSuccess(ctx, p.ID)
+		if err != nil {
+			return nil, fmt.Errorf("success history of plan %s: %w", p.ID, err)
+		}
+		successes[p.ID] = s
+		ids = append(ids, p.TargetIDs...)
+	}
+	slices.Sort(ids)
+	labels, err := w.history.TargetLabels(ctx, slices.Compact(ids))
+	if err != nil {
+		return nil, fmt.Errorf("backup target labels: %w", err)
+	}
+	missing, err := w.history.MissingSources(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("missing backup sources: %w", err)
+	}
+	open, err := w.incidents.List(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("open backup questions: %w", err)
+	}
 	out := make([]repohealth.PlanStatus, 0, len(plans))
 	for _, p := range plans {
-		st := repohealth.PlanStatus{PlanID: p.ID, Name: p.Name, Enabled: p.Enabled, Schedule: p.Schedule, CreatedAt: p.CreatedAt, TargetCount: len(p.TargetIDs)}
-		if s := successes[p.ID]; !s.At.IsZero() {
-			st.LastSuccessAt, st.LastSuccessSource = s.At, "recorded run"
+		st := repohealth.PlanStatus{
+			PlanID: p.ID, Name: p.Name, Enabled: p.Enabled, Schedule: p.Schedule, TargetCount: len(p.TargetIDs),
+			Unprotected: len(w.unprotectedTargets(p, plans, successes)),
 		}
-		if p.Enabled && (st.LastSuccessAt.IsZero() || w.now().Sub(st.LastSuccessAt) > repohealth.StallThreshold(p.Schedule)) {
-			// Possibly stalled: the repository may hold newer proof than the run log.
-			targets := map[string]bool{}
-			for _, t := range p.TargetIDs {
-				targets[t] = true
+		for _, id := range p.TargetIDs {
+			label, registered := labels[id]
+			if !registered {
+				continue // Its app withdrew it.
 			}
-			for _, destID := range p.DestinationIDs {
-				if dest, ok := dests[destID]; ok && dest.BackendKind == destinations.BackendFilesystem && w.usage != nil {
-					if at := w.repoSuccess(ctx, dest, targets, labels); at.After(st.LastSuccessAt) {
-						st.LastSuccessAt, st.LastSuccessSource = at, "repository snapshot"
-					}
+			item := repohealth.ItemStatus{Target: id, App: label.Owner, Gone: missing[id], PlannedSince: later(p.CreatedAt, label.Since)}
+			for _, q := range plans {
+				at := successes[q.ID].ByTarget[id]
+				item.Anywhere = later(item.Anywhere, at)
+				if coversDestinations(q, p) {
+					item.LastGood = later(item.LastGood, at)
 				}
 			}
-		}
-		for _, t := range w.unprotectedTargets(p, plans, successes) {
-			st.Unprotected++
-			if l, ok := labels[t]; ok {
-				st.UnprotectedTargets = append(st.UnprotectedTargets, l.String())
-			}
+			st.Items = append(st.Items, item)
 		}
 		for _, inc := range open {
-			if inc.State == repohealth.IncidentAwaiting && contains(p.DestinationIDs, inc.DestinationID) {
-				st.OpenDecision = inc.Subject
+			if inc.State == repohealth.IncidentAwaiting && slices.Contains(p.DestinationIDs, inc.DestinationID) {
+				st.Waiting = append(st.Waiting, repohealth.Question{ID: inc.ID, Subject: inc.Subject})
 			}
 		}
 		out = append(out, st)
 	}
-	return out
+	return out, nil
 }
 
-func contains(list []string, s string) bool {
-	for _, v := range list {
-		if v == s {
-			return true
+// coversDestinations reports whether a backup by q is also one everywhere p
+// asks for it.
+func coversDestinations(q, p PlanRecord) bool {
+	for _, id := range p.DestinationIDs {
+		if !slices.Contains(q.DestinationIDs, id) {
+			return false
 		}
 	}
-	return false
+	return true
+}
+
+func later(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
 }
 
 // exceptionNotices builds the daily standing warning for each destination whose

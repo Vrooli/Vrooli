@@ -4,13 +4,20 @@
  * exercised in per-page tests; this file's job is to assert the router config.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 
 import { renderWithProviders } from "../test-utils";
 import { selectors } from "../consts/selectors";
-import { TestAppRouter } from "./routes";
+import { MemoryRouter, useRoutes } from "react-router-dom";
+import { routes, TestAppRouter } from "./routes";
 import { Providers } from "./providers";
 
+const productionId = "live-draft";
+vi.mock("../api/board", () => ({ readBoard: () => Promise.resolve({ signals: {
+  current_work: [{ draft_id: productionId, campaign_id: "live", campaign_name: "Launch", status: "reviewed", channel: "linkedin" }],
+  draft_snapshot: { [productionId]: "reviewed" }, campaign_snapshot: { live: "active" },
+} }) }));
+vi.mock("../api/capabilities", () => ({ capabilitiesClient: { listCapabilities: () => Promise.resolve({ capabilities: [] }) } }));
 const mocks = vi.hoisted(() => ({ listDrafts: vi.fn(), listDraftAttachments: vi.fn(), listPostTypes: vi.fn(), listProjects: vi.fn(), createProject: vi.fn(), listCampaigns: vi.fn(), listClaims: vi.fn(), listDraftClaims: vi.fn(), listClaimProposals: vi.fn(), getClaimCoverage: vi.fn(), listReviewRuns: vi.fn(), listPublishRecords: vi.fn(), getDraftMetrics: vi.fn(), listRemediations: vi.fn(), getOutreachOverview: vi.fn(), listOutreachCampaigns: vi.fn(), listOutreachPackets: vi.fn(), listOutreachProofAssets: vi.fn(), listOutreachExperiments: vi.fn() }));
 vi.mock("../api/artifacts", () => ({ artifactsClient: { listDrafts: mocks.listDrafts, listDraftAttachments: mocks.listDraftAttachments } }));
 vi.mock("../api/posttypes", () => ({ posttypesClient: { listPostTypes: mocks.listPostTypes } }));
@@ -53,9 +60,14 @@ describe("AppRouter", () => {
     expect(await screen.findByTestId(selectors.pages.today)).toBeInTheDocument();
   });
 
-  it("redirects saved Board links into the 0.3 Today workspace", async () => {
-    renderWithProviders(<Providers><TestAppRouter initialEntries={["/board"]} /></Providers>, { withoutRouter: true });
-    expect(await screen.findByTestId(selectors.pages.today)).toBeInTheDocument();
+  it("opens the Board from Today and displays the same production draft", async () => {
+    function AppRoutes() { return useRoutes(routes); }
+    renderWithProviders(<Providers><MemoryRouter initialEntries={["/today"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><AppRoutes /></MemoryRouter></Providers>, { withoutRouter: true });
+    await screen.findByText(productionId);
+    fireEvent.click(screen.getByTestId(selectors.layout.sidebarLink({ key: "board" })));
+    expect(await screen.findByTestId(selectors.pages.board)).toBeInTheDocument();
+    expect(await screen.findByText(productionId)).toBeVisible();
+    expect(screen.getByTestId(selectors.layout.sidebarLink({ key: "board" }))).toHaveAttribute("aria-current", "page");
   });
 
   it("renders the settings page at /settings", () => {

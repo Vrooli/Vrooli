@@ -46,6 +46,7 @@ describe("AppShell accessibility", () => {
     vi.mocked(healthApi.fetchHealth).mockResolvedValue({
       status: "ok",
       service: "data-backup-manager",
+      dependencies: {},
       readiness: "ready",
     } as never);
     vi.mocked(runsApi.listTargetStatus).mockResolvedValue([]);

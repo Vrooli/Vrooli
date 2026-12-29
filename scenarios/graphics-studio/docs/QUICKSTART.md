@@ -123,3 +123,16 @@ common first-time issues are:
   modules under `requirements/`.
 - Append a one-line entry to [`internal/PROGRESS.md`](internal/PROGRESS.md)
   whenever you land work, so future agents can replay the lifecycle.
+
+## Render listing pictures
+
+Use a private [Deployment Manager listing export](../../deployment-manager/docs/guides/listing.md) with uploaded PNG or JPEG captures and a version on each picture. Inspect the current catalog first.
+
+```sh
+graphics-studio surfaces list
+graphics-studio listing-set saved.json 1.2.0 de app-store-6.9-screenshot,play.phone-screenshot ./release-de
+```
+
+Choose a fresh directory for each export. The command takes the listing path, capture version, language, comma-separated surface IDs and destination in that order. It processes each visible capture in listing order, excludes preview art, uses the catalog's dimensions, and checks the rendered dimensions before making the set visible. Choose a portrait surface for tall pictures and a landscape surface for wide ones.
+
+The renderer fits the whole capture inside the frame. It lays out captions in the shared Archivo font and fails when a glyph is missing. Choose Plain for a centered device without a caption. Microsoft Store requires undecorated screens, so use the source captures there. The Google Play feature graphic belongs to Brand Manager's store profile. Review the output before any store submission.

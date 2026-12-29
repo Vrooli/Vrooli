@@ -384,7 +384,7 @@ func (s *Server) Router() http.Handler {
 		devrouting.RegisterWithFileRootsService(rootMux, s.db, s.fileRoots, routing)
 		application = routing.PinnedTestModeMiddleware(application)
 	}
-	rootMux.Handle("/", authn.UIAvailabilityFallback(application))
+	rootMux.Handle("/", policygate.KeepWebsitesOut(authn.UIAvailabilityFallback(application)))
 	return gorillahandlers.RecoveryHandler()(securityHeadersMiddleware(apihttp.TestModeMiddleware(rootMux)))
 }
 

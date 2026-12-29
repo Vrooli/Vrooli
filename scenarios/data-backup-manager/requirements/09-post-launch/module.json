@@ -352,6 +352,24 @@
           "notes": "Live proof on the real blocked Elements backup: diagnosis ran, exactly one decision reached Notification Hub. The operator's answer is not yet given."
         }
       ]
+    },
+    {
+      "id": "DBM-KEPT-001",
+      "title": "A kept copy was read back",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-008",
+      "category": "core",
+      "criticality": "P1",
+      "description": "DBM MUST call a folder kept only after its copy was restored and compared, MUST say what is short before copying anything, MUST delete the copy after its last day, and MUST NOT restore over files that are there.",
+      "validation": [
+        {
+          "type": "test",
+          "ref": "api/internal/kept/kept_test.go",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Against a real Kopia repository: thirty days, a restart, an unplugged destination and a copy that reads back wrong"
+        }
+      ]
     }
   ]
 }

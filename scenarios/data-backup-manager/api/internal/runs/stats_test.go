@@ -87,19 +87,6 @@ func TestComputeRunStatsPhysicalAndDedup(t *testing.T) {
 	}
 }
 
-func TestRepoGrowth(t *testing.T) {
-	pre := map[string]int64{"d1": 1000, "d2": 5000, "d3": 200}
-	post := map[string]int64{
-		"d1": 1300, // +300 growth
-		"d2": 4800, // -200 (compaction) → clamped to 0
-		"d3": 200,  // unchanged
-		"d4": 999,  // no baseline → ignored (must not count full repo)
-	}
-	if got := repoGrowth(pre, post); got != 300 {
-		t.Fatalf("repoGrowth = %d, want 300", got)
-	}
-}
-
 func TestComputeRunStatsDedupRatioZeroWhenNoPhysical(t *testing.T) {
 	// No run reported physical bytes (e.g. repo-stats unavailable): ratio must be
 	// 0 (unknown), never a divide-by-zero or a misleading number.

@@ -12,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/provenance"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/program-runtime/v1/library"
 	libraryconnect "github.com/vrooli/vrooli/packages/proto/gen/go/program-runtime/v1/library/library_v1connect"
 	programsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/program-runtime/v1/programs"
@@ -53,7 +54,19 @@ type Client struct {
 }
 
 func NewClient() *Client {
-	return &Client{resolver: discovery.NewResolver(discovery.ResolverConfig{}), http: &http.Client{Timeout: requestTimeout}}
+	return &Client{resolver: discovery.NewResolver(discovery.ResolverConfig{}), http: &http.Client{Timeout: requestTimeout, Transport: provenance.ForwardingTransport{Base: http.DefaultTransport}}}
+}
+
+// Board reads originate either in the operator UI or in an agent request.
+// Match API Core's verified attribution. Never downgrade an invalid credential.
+func boardOrigin(actor provenance.Provenance) (programsv1.Provenance, error) {
+	if actor.IsVerifiedAgent() {
+		return programsv1.Provenance_PROVENANCE_AGENT, nil
+	}
+	if actor.Actor == provenance.ActorOperator && actor.VerificationStatus == provenance.VerificationAbsent {
+		return programsv1.Provenance_PROVENANCE_OPERATOR, nil
+	}
+	return programsv1.Provenance_PROVENANCE_UNSPECIFIED, fmt.Errorf("unverified caller for board read")
 }
 
 // RunDeclared executes name with the given declared inputs and returns the
@@ -65,6 +78,10 @@ func (c *Client) RunDeclared(ctx context.Context, name string, inputs map[string
 	}
 	if c == nil || c.resolver == nil || c.http == nil {
 		return Result{}, fmt.Errorf("program runtime integration is not configured")
+	}
+	origin, err := boardOrigin(provenance.FromContext(ctx))
+	if err != nil {
+		return Result{}, err
 	}
 	structured, err := structpb.NewStruct(inputs)
 	if err != nil {
@@ -80,7 +97,7 @@ func (c *Client) RunDeclared(ctx context.Context, name string, inputs map[string
 	response, err := client.RunDeclaredProgram(callCtx, connect.NewRequest(&libraryv1.RunDeclaredProgramRequest{
 		Name:       name,
 		Inputs:     structured,
-		Provenance: programsv1.Provenance_PROVENANCE_AGENT,
+		Provenance: origin,
 		Caller:     &programsv1.Caller{Harness: "content-desk-api"},
 	}))
 	if err != nil {

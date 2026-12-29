@@ -266,7 +266,7 @@ func TestImageToolsAdvisoryAnalyzerUsesOwnedReference(t *testing.T) { // [REQ:AS
 		if got := r.FormValue("input_ref"); got != "outputs/asset.png" {
 			t.Fatalf("input_ref=%q", got)
 		}
-		_, _ = io.WriteString(w, `{"quality":{"overallScore":0.8,"notes":["low contrast"]}}`)
+		_, _ = io.WriteString(w, `{"quality":{"overall_score":0.8,"notes":["low contrast"]}}`)
 	}))
 	defer server.Close()
 	got, err := (&ImageToolsAdvisoryAnalyzer{BaseURL: server.URL, Client: server.Client()}).Analyze(context.Background(), "image-tools://outputs/asset.png")

@@ -49,6 +49,8 @@ describe("evaluateWeeklyProof", () => {
       finishedAt: timestampFromDate(new Date("2026-11-13T10:05:00Z")),
     });
     const failed = receipt("failed", DrillStatus.FAILED, "2026-11-14T11:00:00Z");
+    const notTested = receipt("not-tested", DrillStatus.NOT_TESTED, "2026-11-14T11:15:00Z");
+    expect(evaluateWeeklyProof(plan(), "target-1", "dest-1", [notTested, verified], now).state).toBe("not_tested");
     const pending = receipt("pending", DrillStatus.RUNNING, "2026-11-14T11:30:00Z");
     expect(evaluateWeeklyProof(plan(), "target-1", "dest-1", [verified, failed], now).state).toBe("failed");
     expect(evaluateWeeklyProof(plan(), "target-1", "dest-1", [verified, pending], now).state).toBe("pending");

@@ -93,6 +93,8 @@ func statusLabel(s drillsv1.DrillStatus) string {
 		return "verified"
 	case drillsv1.DrillStatus_DRILL_STATUS_FAILED:
 		return "failed"
+	case drillsv1.DrillStatus_DRILL_STATUS_NOT_TESTED:
+		return "not tested"
 	default:
 		return "unspecified"
 	}

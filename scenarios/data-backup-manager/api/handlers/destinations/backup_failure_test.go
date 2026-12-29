@@ -17,6 +17,7 @@ import (
 	destdomain "data-backup-manager/internal/destinations"
 	destmocks "data-backup-manager/internal/destinations/mocks"
 	"data-backup-manager/internal/engine"
+	"data-backup-manager/internal/makeway"
 	"data-backup-manager/internal/repohealth"
 
 	"github.com/vrooli/api-core/eventbus"
@@ -86,6 +87,7 @@ type backupKopia struct {
 	fs              *faultFS
 	statusErr       error
 	listErr         error
+	onList          func(context.Context) error
 	snaps           []engine.Snapshot
 	statusCalls     int
 	listCalls       int
@@ -104,8 +106,13 @@ func (k *backupKopia) RepoStatus(context.Context, string) (engine.RepoStatus, er
 	return engine.RepoStatus{Connected: true}, k.statusErr
 }
 
-func (k *backupKopia) SnapshotList(context.Context, string, string) ([]engine.Snapshot, error) {
+func (k *backupKopia) SnapshotList(ctx context.Context, _, _ string) ([]engine.Snapshot, error) {
 	k.listCalls++
+	if k.onList != nil {
+		if err := k.onList(ctx); err != nil {
+			return nil, err
+		}
+	}
 	return k.snaps, k.listErr
 }
 
@@ -187,6 +194,9 @@ type fakeHistory struct {
 	labels    map[string]TargetLabel
 	active    bool
 	triggered []string
+
+	missing    map[string]bool
+	missingErr error
 }
 
 func (h *fakeHistory) Plans(context.Context) ([]PlanRecord, error) { return h.plans, nil }
@@ -203,6 +213,11 @@ func (h *fakeHistory) PlanSuccess(_ context.Context, id string) (PlanSuccess, er
 func (h *fakeHistory) TargetLabels(context.Context, []string) (map[string]TargetLabel, error) {
 	return h.labels, nil
 }
+
+func (h *fakeHistory) MissingSources(context.Context) (map[string]bool, error) {
+	return h.missing, h.missingErr
+}
+
 func (h *fakeHistory) ActiveRun(context.Context, string) (bool, error) { return h.active, nil }
 
 func (h *fakeHistory) TriggerRun(_ context.Context, id string) error {
@@ -457,46 +472,6 @@ func TestBackupFailureDefersDiagnosisWhenDestinationReadinessCannotBeProven(t *t
 	}
 	if h.kopia.statusCalls != 0 || h.kopia.listCalls != 0 || h.kopia.statsCalls != 0 {
 		t.Fatalf("Kopia probed after destination readiness failed: status=%d list=%d stats=%d", h.kopia.statusCalls, h.kopia.listCalls, h.kopia.statsCalls)
-	}
-}
-
-func TestStalledNoticeDoesNotUseCachedRepositoryEvidenceWhenDestinationCannotResolve(t *testing.T) {
-	h := newBackupHarness(t)
-	dests := h.worker.dests.(*destmocks.FakeService)
-	dests.ResolveErr = fmt.Errorf("filesystem readiness is unknown")
-	got := h.worker.repoSuccess(context.Background(), h.dest, map[string]bool{"t-sessions": true}, map[string]TargetLabel{
-		"t-sessions": {Owner: "codex", Name: "sessions"},
-	})
-	if !got.IsZero() {
-		t.Fatalf("repository evidence = %s, want unknown while destination cannot resolve", got)
-	}
-	if h.kopia.listCalls != 0 {
-		t.Fatalf("snapshot listing occurred after destination resolution failed: %d calls", h.kopia.listCalls)
-	}
-}
-
-type destinationWithBusyWriteLease struct{ destdomain.Service }
-
-func (destinationWithBusyWriteLease) WithResolvedDestination(context.Context, string, func(destdomain.Destination) error) error {
-	return fmt.Errorf("destination write lease is busy")
-}
-
-func (destinationWithBusyWriteLease) WithResolvedDestinationForWrite(context.Context, string, func(destdomain.Destination) error) error {
-	return fmt.Errorf("destination write lease is busy")
-}
-
-func TestStalledNoticeReadsRepositoryEvidenceWhileWriteLeaseIsBusy(t *testing.T) {
-	h := newBackupHarness(t)
-	h.worker.dests = destinationWithBusyWriteLease{Service: h.worker.dests}
-	want, err := time.Parse(time.RFC3339Nano, h.kopia.snaps[0].StartTime)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := h.worker.repoSuccess(context.Background(), h.dest, map[string]bool{"t-sessions": true}, map[string]TargetLabel{
-		"t-sessions": {Owner: "codex", Name: "sessions"},
-	})
-	if !got.Equal(want) || h.kopia.listCalls != 1 {
-		t.Fatalf("repository evidence = %s, want %s from one snapshot listing, got %d calls", got, want, h.kopia.listCalls)
 	}
 }
 
@@ -1058,6 +1033,17 @@ func TestBackupFailureDoesNotDiagnoseOrRetryItsOwnFailedRetryEveryTick(t *testin
 	}
 }
 
+func TestABusyDriveIsTriedAgainWithoutAQuestion(t *testing.T) {
+	h := newBackupHarness(t, "p/leftover.f")
+	run := h.history.runs["plan-elements"]
+	run.Failures = []DestinationFailure{{DestinationID: h.dest.ID, Code: "destination_busy"}}
+	h.history.runs["plan-elements"] = run
+	h.reconcile()
+	if len(h.history.triggered) != 1 || len(h.decisions()) != 0 {
+		t.Fatalf("retries = %v, questions = %d; want one retry and no question", h.history.triggered, len(h.decisions()))
+	}
+}
+
 func TestBackupFailureRetriesAFreshFailureAtOnce(t *testing.T) {
 	h := newBackupHarness(t)
 	h.reconcile()
@@ -1308,7 +1294,7 @@ func TestBackupFailureTellsTheOperatorOncePerDayWhileBackupsAreStalled(t *testin
 		t.Fatalf("stalled notices = %d on the first sweep, want 1", len(stalled))
 	}
 	body := stalled[0].Payload["body"].(string)
-	for _, want := range []string{"elements-daily-runtime", "82 days", "2 of its 3", "still waiting for your answer"} {
+	for _, want := range []string{"elements-daily-runtime", "- codex: never", "still waiting for your answer"} {
 		if !strings.Contains(stalled[0].Payload["title"].(string)+" "+body, want) {
 			t.Errorf("stalled notice omits %q: %s", want, body)
 		}
@@ -1431,32 +1417,78 @@ func TestBackupFailureHoldsNoticesBackForAGraceAfterStartButNotTheQuestion(t *te
 	}
 }
 
-func TestBackupFailureBundlesLongIdlePlansIntoOneDigest(t *testing.T) {
-	h := newBackupHarness(t, tempA)
-	for _, name := range []string{"manual-a", "manual-b"} {
-		id := "plan-" + name
-		h.history.plans = append(h.history.plans, PlanRecord{
-			ID: id, Name: name, Enabled: true, TargetIDs: []string{"t-" + name}, DestinationIDs: []string{"dest-other"}, CreatedAt: backupTestNow.Add(-90 * 24 * time.Hour),
-		})
-		h.history.success[id] = PlanSuccess{At: backupTestNow.Add(-10 * 24 * time.Hour), ByTarget: map[string]time.Time{"t-" + name: backupTestNow.Add(-10 * 24 * time.Hour)}}
-		h.history.labels["t-"+name] = TargetLabel{Owner: "o", Name: name}
-	}
+func TestStalledNoticesComeFromTheRecordAndOpenNoRepository(t *testing.T) {
+	h := newBackupHarness(t)
+	delete(h.history.runs, "plan-elements") // Nothing to diagnose.
+	h.history.success["plan-elements"] = PlanSuccess{ByTarget: map[string]time.Time{
+		"t-state": backupTestNow.AddDate(0, 0, -9), "t-domain": backupTestNow.AddDate(0, 0, -12),
+	}}
+	h.history.missing = map[string]bool{"t-sessions": true}
 	h.reconcile()
-	notices := h.notices(repohealth.CategoryStalled)
-	if len(notices) != 2 {
-		t.Fatalf("stalled notices = %d, want one for the plan with a question and one digest", len(notices))
+	got := h.notices(repohealth.CategoryStalled)
+	if len(got) != 1 {
+		t.Fatalf("stalled notices = %d, want 1", len(got))
 	}
-	var digest string
-	for _, n := range notices {
-		if strings.Contains(n.Payload["title"].(string), "2 backup plans") {
-			digest = n.Payload["body"].(string)
+	body := got[0].Payload["body"].(string)
+	// Another plan backed swarm-manager up two hours ago, on another disk.
+	for _, want := range []string{"Age of the last good backup:\n- codex: 9 days", "not to every place the plan names (age there):\n- swarm-manager: 12 days"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("notice omits %q: %s", want, body)
 		}
 	}
-	if !strings.Contains(digest, "manual-a: 10 days") || !strings.Contains(digest, "manual-b: 10 days") {
-		t.Fatalf("digest = %q", digest)
+	if h.kopia.statusCalls+h.kopia.listCalls+h.kopia.statsCalls != 0 {
+		t.Fatal("a notice about late backups took the disk from them")
 	}
 }
 
+func TestStalledNoticeWaitsForTheWholeRecord(t *testing.T) {
+	h := newBackupHarness(t, tempA)
+	h.history.missingErr = fmt.Errorf("database is locked")
+	h.reconcile()
+	if len(h.notices(repohealth.CategoryStalled)) != 0 {
+		t.Fatal("a notice was sent from half a record")
+	}
+	h.history.missingErr = nil
+	h.now = h.now.Add(backupNoticeCheckEvery)
+	h.reconcile()
+	if len(h.notices(repohealth.CategoryStalled)) != 1 {
+		t.Fatal("the notice was lost")
+	}
+}
+
+func TestDiagnosisLeavesTheDiskToARunningBackup(t *testing.T) {
+	h := newBackupHarness(t, tempA)
+	h.worker.disks = makeway.New()
+	release := h.worker.disks.Backup(destinationreadiness.DiskKey(h.dest.DeviceIdentity, h.dest.ID))
+	h.reconcile()
+	if h.kopia.statusCalls+h.kopia.listCalls+h.kopia.statsCalls != 0 || len(h.decisions()) != 0 {
+		t.Fatal("a diagnosis read the repository during a backup")
+	}
+	release()
+	h.now = h.now.Add(time.Minute)
+	h.reconcile()
+	if len(h.decisions()) != 1 {
+		t.Fatal("the diagnosis was not made up for after the backup")
+	}
+
+	h = newBackupHarness(t, tempA)
+	h.worker.disks = makeway.New()
+	h.kopia.onList = func(ctx context.Context) error {
+		h.kopia.onList = nil
+		release = h.worker.disks.Backup(destinationreadiness.DiskKey(h.dest.DeviceIdentity, h.dest.ID))
+		return ctx.Err()
+	}
+	h.reconcile()
+	if len(h.decisions()) != 0 || h.kopia.statsCalls != 0 {
+		t.Fatal("a diagnosis that a backup cut short was acted on")
+	}
+	release()
+	h.now = h.now.Add(time.Minute)
+	h.reconcile()
+	if len(h.decisions()) != 1 {
+		t.Fatal("the diagnosis was not repeated after the backup")
+	}
+}
 func TestBackupFailureHoldsTheQuestionOpenForTheWholeWindowWithAStableDeadline(t *testing.T) {
 	h := newBackupHarness(t, tempA)
 	h.publisher.failNext = 2

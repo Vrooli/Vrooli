@@ -44,6 +44,8 @@ type TargetForRun struct {
 	Name    string
 	Kind    sources.SourceKind
 	Locator string
+	// LeavesOut tells what in a folder is not part of the target.
+	LeavesOut func(path string, dir bool) bool
 }
 
 // TargetLookup resolves a target id to its capture spec.
@@ -69,6 +71,8 @@ type DestinationForRun struct {
 	BackendKind    string
 	Location       string
 	DeviceIdentity *destinationreadiness.DeviceIdentity
+	// LastOpening is how long its repository last took to open; zero is unknown.
+	LastOpening time.Duration
 }
 
 // DestinationLookup resolves a destination and enforces its storage cap.
@@ -80,15 +84,16 @@ type DestinationLookup interface {
 	// fresh destination identity/path resolution. It is strict: an unobservable
 	// native filesystem state blocks the write.
 	WithResolvedDestination(ctx context.Context, destinationID string, use func(DestinationForRun) error) error
-	// WithResolvedDestinationForRead resolves a destination for preflight's
-	// read-only repository probes without requiring write-ready state.
-	WithResolvedDestinationForRead(ctx context.Context, destinationID string, use func(DestinationForRun) error) error
+	// ProveStore resolves a destination for reading and shows that its
+	// repository opens and lists its snapshots.
+	ProveStore(ctx context.Context, destinationID string) (DestinationForRun, error)
 	// WithResolvedDestinationForWrite is the write gate. It proves mount,
 	// device identity and a bounded write probe. Copy count never gates a write,
 	// so the caller supplies no redundancy policy.
 	WithResolvedDestinationForWrite(ctx context.Context, destinationID string, use func(DestinationForRun) error) error
 	// WouldBlock reports whether writing pendingBytes to the destination would
-	// exceed its cap under an alert+block policy (never evicts).
+	// exceed its cap under an alert+block policy (never evicts). A reason
+	// without a block says why the cap could not be checked.
 	WouldBlock(ctx context.Context, destinationID string, pendingBytes int64) (blocked bool, reason string, err error)
 }
 

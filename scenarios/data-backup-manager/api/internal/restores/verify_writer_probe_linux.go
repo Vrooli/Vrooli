@@ -13,14 +13,17 @@ import (
 	platform "github.com/vrooli/platform-go"
 )
 
-func defaultVerifyWriterActive(ctx context.Context, restoreID string) (bool, error) {
+// verifyWriters finds the repository processes that fill the scratch folder of
+// one verification. They outlive an API that was killed.
+func verifyWriters(ctx context.Context, restoreID string) ([]int, error) {
+	var found []int
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
-		return false, fmt.Errorf("list host processes: %w", err)
+		return nil, fmt.Errorf("list host processes: %w", err)
 	}
 	for _, entry := range entries {
 		if err := ctx.Err(); err != nil {
-			return false, err
+			return nil, err
 		}
 		pid, err := strconv.Atoi(entry.Name())
 		if err != nil || pid <= 0 {
@@ -31,7 +34,7 @@ func defaultVerifyWriterActive(ctx context.Context, restoreID string) (bool, err
 			continue
 		}
 		if err != nil {
-			return false, fmt.Errorf("observe process %d name: %w", pid, err)
+			return nil, fmt.Errorf("observe process %d name: %w", pid, err)
 		}
 		if name != "resource-kopia" && name != "kopia" {
 			continue
@@ -41,13 +44,13 @@ func defaultVerifyWriterActive(ctx context.Context, restoreID string) (bool, err
 			continue
 		}
 		if err != nil {
-			return false, fmt.Errorf("observe repository process %d command: %w", pid, err)
+			return nil, fmt.Errorf("observe repository process %d command: %w", pid, err)
 		}
 		if verifyWriterCommandMatches(name, command, restoreID) {
-			return true, nil
+			found = append(found, pid)
 		}
 	}
-	return false, nil
+	return found, nil
 }
 
 func verifyWriterCommandMatches(processName, command, restoreID string) bool {

@@ -47,6 +47,11 @@ const (
 // (may be nil) is used when the target allows and needs a simplified mark.
 // edge is the square edge in px; for social_card the output is 1200x630.
 func Compose(markSVG []byte, smallSVG []byte, style Style, variant Variant, edge int, useSmall bool) ([]byte, error) {
+	return ComposeSized(markSVG, smallSVG, style, variant, edge, 0, useSmall)
+}
+
+// ComposeSized fits the mark to the requested card aspect ratio before rasterization.
+func ComposeSized(markSVG, smallSVG []byte, style Style, variant Variant, edge, cardHeight int, useSmall bool) ([]byte, error) {
 	mark := markSVG
 	if useSmall && len(smallSVG) > 0 {
 		mark = smallSVG
@@ -67,9 +72,12 @@ func Compose(markSVG []byte, smallSVG []byte, style Style, variant Variant, edge
 
 	width, height := edge, edge
 	clipRadius := style.CornerRatio * float64(edge)
-	opaque := variant == FullBleed || variant == Maskable
+
 	if variant == SocialCard {
 		width, height = 1200, 630
+		if cardHeight > 0 {
+			width, height = edge, cardHeight
+		}
 		clipRadius = 0
 	}
 	if variant == FullBleed || variant == Maskable {
@@ -111,11 +119,13 @@ func Compose(markSVG []byte, smallSVG []byte, style Style, variant Variant, edge
 
 	var b strings.Builder
 	b.WriteString(fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">`, width, height, width, height))
-	if style.BackgroundTop != "" {
-		b.WriteString(fmt.Sprintf(`<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient></defs>`, style.BackgroundTop, style.BackgroundBottom))
-	} else {
+	if style.BackgroundTop == "" {
 		style.BackgroundTop = "#000000"
 	}
+	if style.BackgroundBottom == "" {
+		style.BackgroundBottom = style.BackgroundTop
+	}
+	b.WriteString(fmt.Sprintf(`<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient></defs>`, style.BackgroundTop, style.BackgroundBottom))
 	rx := ""
 	if clipRadius > 0 {
 		rx = fmt.Sprintf(` rx="%.2f"`, clipRadius)
@@ -151,11 +161,7 @@ func Compose(markSVG []byte, smallSVG []byte, style Style, variant Variant, edge
 
 	b.WriteString(fmt.Sprintf(`<g transform="%s">%s</g>`, place, inner))
 	b.WriteString(`</svg>`)
-	out := []byte(b.String())
-	if !opaque && variant != FullBleed {
-		// rounded variant keeps transparency outside the tile
-	}
-	return out, nil
+	return []byte(b.String()), nil
 }
 
 var (

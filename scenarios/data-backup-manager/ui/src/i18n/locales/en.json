@@ -47,8 +47,8 @@
     "run": "Run drill",
     "neverRun": "No drill recorded",
     "noUnits": "No target and destination units are configured.",
-    "notificationPending": "Failure notice pending",
-    "notificationSent": "Failure notice accepted",
+    "notificationPending": "Notice pending",
+    "notificationSent": "Notice accepted",
     "notificationUntracked": "Historical failure; notice not replayed",
     "weeklyTitle": "Weekly restore proof",
     "weeklyAllGreen": "Full rolling week is green",
@@ -59,6 +59,7 @@
     "weeklyMissing": "No scheduled proof",
     "weeklyPending": "Scheduled drill pending",
     "weeklyFailed": "Latest scheduled drill failed",
+    "weeklyNotTested": "Latest scheduled drill has no result",
     "weeklyStale": "Last proof is older than seven days",
     "weeklyRetired": "Latest proof is retired",
     "weeklyManual": "Manual only · excluded from weekly total",
@@ -94,7 +95,8 @@
       "requested": "Requested",
       "running": "Running",
       "verified": "Verified",
-      "failed": "Failed"
+      "failed": "Failed",
+      "notTested": "Not tested"
     },
     "usage": {
       "unknown": "Unknown",
@@ -142,6 +144,7 @@
     }
   },
   "posture": {
+    "notTested": "Copies without a test result",
     "title": "Backup posture",
     "loading": "Checking posture…",
     "error": "Couldn't read backup posture.",
@@ -170,11 +173,11 @@
     "setupCtaPlans": "Create a plan",
     "usageOfCap": "{{used}} of {{cap}}",
     "usageUncapped": "{{used}} used",
-    "usageUnavailable": "Repository usage is unavailable — the drive or repository could not be read.",
+    "usageUnavailable": "The space used is not known. It has not been measured yet, or the drive could not be read.",
     "metricsHeading": "Backup economics",
     "metricsDedup": "{{physical}} on disk · {{ratio}}× dedup",
     "metricsDedupApprox": "approximate",
-    "metricsDedupEmpty": "On-disk cost not measured yet — run a backup to see dedup.",
+    "metricsDedupEmpty": "No growth on disk was measured in this period.",
     "metricsWindow": "over {{count}} run(s)",
     "nextBackupLabel": "Next backup"
   },

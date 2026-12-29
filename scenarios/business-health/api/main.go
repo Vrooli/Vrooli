@@ -19,6 +19,7 @@ import (
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
+	"github.com/vrooli/api-core/storage"
 	_ "modernc.org/sqlite"
 
 	fleetH "business-health/handlers/fleet"
@@ -159,7 +160,7 @@ func main() {
 		server.Deps{Clock: schedule.System(), Logger: logger},
 		healthH.Module(db, "business-health-api", "1.0.0"),
 		validationH.Module(logger, root, scenarioDir, engine),
-		wizardH.Module(logger, root, filepath.Join(scenarioDir, "data"), engine, hinter),
+		wizardH.Module(logger, root, storage.AppDataDir("business-health", filepath.Join(scenarioDir, "data")), engine, hinter),
 		fleetH.Module(logger, root, engine),
 		searchH.Module(logger, aiService, root),
 		searchcontrolH.Module(logger, searchcontrolH.Deps{

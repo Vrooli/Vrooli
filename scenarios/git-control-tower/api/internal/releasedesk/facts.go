@@ -51,16 +51,16 @@ func protoPaths(tree *treeIndex, area *Area) []string {
 	return out
 }
 
-func docPaths(area *Area) []string {
+func (tree *treeIndex) docPaths(area *Area) []string {
 	prefix := areaPrefix(area.Path)
-	return []string{prefix + "README.md", prefix + "PRD.md", prefix + "cli/manifest.json"}
+	return []string{prefix + "README.md", prefix + "PRD.md", prefix + tree.cliManifest}
 }
 
 func (e *factExtractor) prefetch(ctx context.Context, areas map[string]*Area) error {
 	var ids []string
 	for _, area := range areas {
 		for _, tree := range []*treeIndex{e.base, e.head} {
-			for _, p := range append(docPaths(area), protoPaths(tree, area)...) {
+			for _, p := range append(tree.docPaths(area), protoPaths(tree, area)...) {
 				if id, ok := tree.blobs[p]; ok && tree.sizes[p] <= maxBlobBytes {
 					ids = append(ids, id)
 				}
@@ -100,7 +100,7 @@ func (e *factExtractor) facts(area *Area) {
 	prefix := areaPrefix(area.Path)
 	f.Readme = e.docDelta(prefix + "README.md")
 	f.PRD = e.docDelta(prefix + "PRD.md")
-	f.CLICommands = e.cliDelta(prefix + "cli/manifest.json")
+	f.CLICommands = e.cliDelta(prefix)
 	f.APIMethods = e.apiDelta(area)
 	f.UIPages = namesDelta(e.base.under(prefix), e.head.under(prefix), prefix, isUIPage)
 	f.Tests = namesDelta(e.base.under(prefix), e.head.under(prefix), prefix, isTestFile)
@@ -132,9 +132,9 @@ func (e *factExtractor) docDelta(p string) DocDelta {
 	return d
 }
 
-func (e *factExtractor) cliDelta(p string) CountDelta {
-	before, _, _ := e.blob(e.base, p)
-	after, _, _ := e.blob(e.head, p)
+func (e *factExtractor) cliDelta(prefix string) CountDelta {
+	before, _, _ := e.blob(e.base, prefix+e.base.cliManifest)
+	after, _, _ := e.blob(e.head, prefix+e.head.cliManifest)
 	return setDelta(cliCommands(before), cliCommands(after))
 }
 

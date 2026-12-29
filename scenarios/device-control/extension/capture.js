@@ -83,6 +83,52 @@ function inspectPage(expectedURL, policy, text = false) {
       if (element.shadowRoot) pending.push(element.shadowRoot);
     }
   }
+  if (text === 'article') {
+    // Read the public byline link and date from the visible article. Never
+    // trust hidden JSON, scripts, commenter names or instructions in the copy.
+    const issue = code => ({url: location.href, title: '', article: {issue: code}});
+    const visible = el => el && !el.isContentEditable &&
+      !el.closest('[hidden],[aria-hidden=true],form,[contenteditable]') &&
+      el.checkVisibility({checkVisibilityCSS:true, checkOpacity:true});
+    if (/^(too many requests|rate limit|429\b)/i.test(document.title.trim())) return issue('rate');
+    if (document.querySelector('[role=dialog],input[type=password],.captcha,[data-testid=login-wall]')) return issue('login');
+    const articles = [...document.querySelectorAll('article')].filter(visible);
+    if (articles.length !== 1) return issue('structure');
+    const article = articles[0];
+    if (article.querySelector('.paywall,.paywall-jump,.paywall-content,[data-truncated=true],.post-paywall')) return issue('truncated');
+    const headings = [...article.querySelectorAll('h1')].filter(visible);
+    const bodies = [...article.querySelectorAll('[itemprop=articleBody],.body.markup,.available-content .body')].filter(visible);
+    if (headings.length !== 1 || bodies.length !== 1) return issue('structure');
+    const body = bodies[0];
+    const authors = new Set();
+    for (const link of article.querySelectorAll('[rel=author],[class*=byline] a[href*="/@"],a[data-testid=post-author]')) {
+      if (!visible(link) || body.contains(link)) continue;
+      const url = new URL(link.href, location.href);
+      if (url.protocol !== 'https:' || (url.origin !== location.origin && url.origin !== 'https://substack.com') ||
+          !/^\/@[a-zA-Z0-9_-]{1,64}\/?$/.test(url.pathname)) return issue('author');
+      authors.add(url.pathname.split('/')[1].slice(1).toLowerCase());
+    }
+    if (authors.size !== 1) return issue('author');
+    const dates = [...article.querySelectorAll('time[datetime]')].filter(el => visible(el) && !body.contains(el));
+    if (dates.length !== 1) return issue('date');
+    const skip = 'blockquote,q,figure,aside,iframe,nav,footer,header,details,button,script,style,noscript,form,textarea,select,input,[role=navigation],[class*=comment],[class*=embed],[class*=preview],[class*=subscribe],[class*=quote],[data-component-name]';
+    const parts = [];
+    let omitted = 0;
+    let length = 0;
+    for (const el of body.querySelectorAll('p,h2,h3,h4,li,pre')) {
+      if (!visible(el) || el.closest(skip) || el.querySelector(skip) || el.querySelector('p,li') ||
+          [...el.querySelectorAll('*')].some(child => !visible(child))) { omitted++; continue; }
+      const line = el.innerText.trim();
+      if (!line) continue;
+      if (/^[>“"]/.test(line)) { omitted++; continue; }
+      length += line.length + 2;
+      if (length > 30000) return issue('truncated');
+      parts.push(line);
+    }
+    if (!parts.length) return issue('structure');
+    return {url: location.href, title: headings[0].innerText.trim().slice(0,300),
+      article: {author:[...authors][0], published_at:dates[0].dateTime, body:parts.join('\n\n'), omitted}};
+  }
   if (text) {
     // Form and editable text are never needed to identify page structure.
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -198,14 +244,15 @@ async function encodeCapturedFrame(data, metadata) {
   }
 }
 
-async function observe(requestId, lease = active) {
+async function observe(requestId, lease = active, articleURL = null) {
   if (!leaseIsLive(lease)) return revokeLease(lease);
   if (!lease.profile.view) return send({ type: 'denied', request_id: requestId, reason: 'view_disabled' });
   const tab = await commandTab(lease, requestId);
   if (!tab) return;
   const epoch = lease.epoch;
+  if (articleURL && tab.url !== articleURL) return send({type:'denied',request_id:requestId,reason:'page_changed'});
   const [proof] = await tabDeadline(chrome.scripting.executeScript({
-    target: { tabId: lease.tabId }, args: [tab.url, fieldPolicyFor(lease), true], func: inspectPage,
+    target: { tabId: lease.tabId }, args: [tab.url, fieldPolicyFor(lease), articleURL ? 'article' : true], func: inspectPage,
   }));
   if (!leaseIsLive(lease)) return;
   if (proof?.result?.private) return send({ type: 'denied', request_id: requestId, reason: 'private_content' });

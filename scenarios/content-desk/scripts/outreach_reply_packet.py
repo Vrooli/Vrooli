@@ -141,6 +141,17 @@ def generate_reply_packet(
                 f"- **{asset.get('name','proof')}** ({asset.get('status','')}): `{asset.get('path','')}`"
             )
     pending_lines = "\n".join(f"- `{p}`" for p in evaluation["pending"]) or "- none"
+    rule_sources = []
+    seen_sources = set()
+    for check in evaluation["checks"]:
+        for source in check.get("sources", []):
+            if source.get("url") and source["url"] not in seen_sources:
+                seen_sources.add(source["url"])
+                label = source.get("label") or "Rule source"
+                clause = f" — {source['clause']}" if source.get("clause") else ""
+                checked = f" ({source['checked_on']})" if source.get("checked_on") else ""
+                rule_sources.append(f"- [{label}]({source['url']}){checked}{clause}")
+    rule_source_lines = "\n".join(rule_sources) or "- none recorded"
     packet_md = f"""# Reply approval packet — {campaign['title']} — {lead_id} — draft {did}
 
 **Status:** prepared_not_submitted · no send credential · no external effect
@@ -149,6 +160,9 @@ def generate_reply_packet(
 **Reply class / branch:** `{cls}` · branch node `{draft_row['branch_node_id']}` · next state `{draft_row['branch_state']}`
 **Sequence:** `{seq_row['id']}` — full branch script under `scenarios/content-desk/outreach/sequences/`
 **Rule verdict:** `{evaluation['status']}` · pending: {', '.join(evaluation['pending']) or 'none'}
+
+**Rule sources:**
+{rule_source_lines}
 
 ## Exact reply message (draft)
 

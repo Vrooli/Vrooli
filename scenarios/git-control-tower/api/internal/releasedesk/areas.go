@@ -2,9 +2,12 @@ package releasedesk
 
 import (
 	"encoding/json"
+	"io/fs"
 	"path"
 	"sort"
 	"strings"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 // AreaRule maps repository paths to release areas. Rules come from the
@@ -30,8 +33,9 @@ func DefaultAreaRules() AreaRules {
 	}
 }
 
-type repoContractTargets struct {
-	Targets struct {
+type pinnedContract struct {
+	Scenario repocontract.ScenarioSpec `json:"scenario"`
+	Targets  struct {
 		Kinds map[string]struct {
 			Roots   []string `json:"roots"`
 			Exclude []string `json:"exclude"`
@@ -40,14 +44,28 @@ type repoContractTargets struct {
 	} `json:"targets"`
 }
 
+func (c pinnedContract) cliManifest() string {
+	rel := c.Scenario.WellKnownPaths[string(repocontract.ScenarioPathCLIManifest)]
+	if rel != "." && fs.ValidPath(rel) && !strings.ContainsRune(rel, '\\') {
+		return rel
+	}
+	// Older trees predate well_known_paths. Use the shared default.
+	fallback, _ := repocontract.ScenarioCLIManifestRel("")
+	return fallback
+}
+
 // ParseAreaRules reads target kinds from a repository contract. The project
 // root "." is never an area rule; unmatched paths fall back to their first
 // segment.
 func ParseAreaRules(contract []byte) (AreaRules, bool) {
-	var parsed repoContractTargets
+	var parsed pinnedContract
 	if json.Unmarshal(contract, &parsed) != nil {
 		return nil, false
 	}
+	return parsed.areaRules()
+}
+
+func (parsed pinnedContract) areaRules() (AreaRules, bool) {
 	var rules AreaRules
 	for kind, spec := range parsed.Targets.Kinds {
 		for _, root := range spec.Roots {

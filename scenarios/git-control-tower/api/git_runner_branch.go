@@ -117,7 +117,8 @@ func (r *ExecGitRunner) SetUpstream(ctx context.Context, repoDir string, branch 
 }
 
 func (r *ExecGitRunner) ListStagedFiles(ctx context.Context, repoDir string) ([]string, error) {
-	args := readArgs(repoDir, "diff", "--cached", "--name-only")
+	// A private index needs both the deletion and addition of a rename.
+	args := readArgs(repoDir, "diff", "--cached", "--name-only", "--no-renames", "-z", "--")
 	cmd := exec.CommandContext(ctx, r.gitPath(), args...)
 	r.bindIndex(cmd)
 	out, err := cmd.Output()
@@ -129,11 +130,10 @@ func (r *ExecGitRunner) ListStagedFiles(ctx context.Context, repoDir string) ([]
 		return nil, fmt.Errorf("git diff --cached --name-only failed: %w", err)
 	}
 
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	if len(lines) == 1 && lines[0] == "" {
+	if len(out) == 0 {
 		return []string{}, nil
 	}
-	return lines, nil
+	return strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00"), nil
 }
 
 func (r *ExecGitRunner) ListTrackedFiles(ctx context.Context, repoDir string) ([]string, error) {

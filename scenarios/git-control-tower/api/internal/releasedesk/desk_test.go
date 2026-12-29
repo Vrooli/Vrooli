@@ -1011,3 +1011,25 @@ func TestRemoveUnsourcedFindingOnlyRemovesReviewedText(t *testing.T) {
 		t.Fatalf("still locked: %v", preview.Privacy)
 	}
 }
+
+func TestSnapshotReadsCLIManifestAtEachPinnedRevision(t *testing.T) {
+	h := newHarness(t)
+	h.repo.git("checkout", "-q", "agi")
+	h.repo.write(".vrooli/repo-contract.json", `{"scenario":{"well_known_paths":{"cli_manifest":"commands/export.json"}}}`)
+	h.repo.write("scenarios/alpha/commands/export.json", `{"commands":[{"name":"status"},{"name":"export"}]}`)
+	h.repo.commit("Move manifest and replace release with export")
+	h.repo.git("checkout", "-q", "master")
+	// The working copy contains a third, unrelated declaration.
+	h.repo.write(".vrooli/repo-contract.json", `{"scenario":{"well_known_paths":{"cli_manifest":"local.json"}}}`)
+	h.repo.write("scenarios/alpha/local.json", `{"commands":[{"name":"uncommitted"}]}`)
+	desk := h.open()
+	_, snap := h.desk(desk.ID)
+	area, ok := snap.AreaByKey("scenarios/alpha")
+	if !ok {
+		t.Fatal("missing alpha")
+	}
+	d := area.Facts.CLICommands
+	if d.Before != 1 || d.After != 2 || strings.Join(d.Added, ",") != "export" || len(d.Removed) != 0 {
+		t.Fatalf("expected only export to be added, got %+v", d)
+	}
+}

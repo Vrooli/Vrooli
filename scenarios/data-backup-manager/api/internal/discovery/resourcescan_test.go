@@ -138,7 +138,7 @@ func TestResourceDataScannerSkipsNonApplicableEntries(t *testing.T) {
 func TestResourceDataScannerFindsScenarioLifecycleDataAlias(t *testing.T) {
 	repo := t.TempDir()
 	storageRoot := filepath.Join(t.TempDir(), "storage")
-	lifecycleData := filepath.Join(repo, "scenarios", "integration-hub", storage.LifecycleDataDirName)
+	lifecycleData := filepath.Join(repo, "scenarios", "integration-hub", "data")
 	database := filepath.Join(lifecycleData, "integration-hub.db")
 	writeFile(t, database, "sqlite database")
 	t.Setenv("VROOLI_STORAGE_ROOT", storageRoot)

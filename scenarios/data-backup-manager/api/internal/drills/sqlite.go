@@ -20,6 +20,23 @@ func NewSQLiteRepository(db database.SQLTxExecutor) Repository { return &sqliteR
 
 const drillTime = time.RFC3339Nano
 
+// storedStatus and readStatus are the only place that knows how StatusNotTested
+// is kept: as failed, with not_tested set. An older build refuses a status it
+// does not know, and with it the whole list, so it must never meet one.
+func storedStatus(status Status) (word string, notTested bool) {
+	if status == StatusNotTested {
+		return string(StatusFailed), true
+	}
+	return string(status), false
+}
+
+func readStatus(word string, notTested bool) Status {
+	if notTested && Status(word) == StatusFailed {
+		return StatusNotTested
+	}
+	return Status(word)
+}
+
 func (s *sqliteRepository) Create(ctx context.Context, d Drill) (Drill, error) {
 	if d.Status != StatusRequested && d.Status != StatusFailed {
 		return Drill{}, fmt.Errorf("new drill must begin requested or failed, got %q", d.Status)
@@ -67,10 +84,11 @@ func (s *sqliteRepository) AttachRestore(ctx context.Context, id, restoreID stri
 func (s *sqliteRepository) Finish(ctx context.Context, id string, event Event, errMsg, nextAction string, finishedAt time.Time) error {
 	return s.persistTransition(ctx, id, event, func(from, next Status) (sql.Result, error) {
 		notificationState := string(NotificationNone)
-		if next == StatusFailed {
+		if event == EventFail || event == EventCutOff {
 			notificationState = string(NotificationPending)
 		}
-		return s.db.ExecContext(ctx, `UPDATE recovery_drills SET status=?, error=?, next_action=?, finished_at=?, notification_state=?, notification_sent_at='' WHERE id=? AND status=?`, string(next), errMsg, nextAction, formatTime(finishedAt), notificationState, id, string(from))
+		word, notTested := storedStatus(next)
+		return s.db.ExecContext(ctx, `UPDATE recovery_drills SET status=?, not_tested=?, error=?, next_action=?, finished_at=?, notification_state=?, notification_sent_at='' WHERE id=? AND status=?`, word, boolInt(notTested), errMsg, nextAction, formatTime(finishedAt), notificationState, id, string(from))
 	})
 }
 
@@ -221,13 +239,13 @@ func (s *sqliteRepository) LatestForUnit(ctx context.Context, planID, targetID, 
 	return d, true, nil
 }
 
-const drillSelect = `SELECT id,plan_id,target_id,destination_id,snapshot_id,restore_id,status,scheduled,idempotency_key,error,next_action,requested_at,started_at,finished_at,notification_state,notification_sent_at,retired_at,retirement_reason FROM recovery_drills`
+const drillSelect = `SELECT id,plan_id,target_id,destination_id,snapshot_id,restore_id,status,scheduled,idempotency_key,error,next_action,requested_at,started_at,finished_at,notification_state,notification_sent_at,retired_at,retirement_reason,not_tested FROM recovery_drills`
 
 func (s *sqliteRepository) ListPendingNotifications(ctx context.Context, limit int) ([]Drill, error) {
 	if limit <= 0 {
 		limit = 100
 	}
-	rows, err := s.db.QueryContext(ctx, drillSelect+` WHERE notification_state=? AND status=? ORDER BY requested_at LIMIT ?`, string(NotificationPending), string(StatusFailed), limit)
+	rows, err := s.db.QueryContext(ctx, drillSelect+` WHERE notification_state=? ORDER BY requested_at LIMIT ?`, string(NotificationPending), limit)
 	if err != nil {
 		return nil, fmt.Errorf("list pending recovery drill notifications: %w", err)
 	}
@@ -263,7 +281,7 @@ func (s *sqliteRepository) MarkNotificationsSent(ctx context.Context, ids []stri
 		return cause
 	}
 	for _, id := range ids {
-		result, err := tx.ExecContext(ctx, `UPDATE recovery_drills SET notification_state=?, notification_sent_at=? WHERE id=? AND status=? AND notification_state=?`, string(NotificationSent), formatTime(sentAt), id, string(StatusFailed), string(NotificationPending))
+		result, err := tx.ExecContext(ctx, `UPDATE recovery_drills SET notification_state=?, notification_sent_at=? WHERE id=? AND notification_state=?`, string(NotificationSent), formatTime(sentAt), id, string(NotificationPending))
 		if err != nil {
 			return rollback(fmt.Errorf("mark failure notification for drill %q delivered: %w", id, err))
 		}
@@ -307,12 +325,12 @@ type scanner interface{ Scan(...any) error }
 
 func scanDrill(sc scanner) (Drill, error) {
 	var d Drill
-	var scheduled int
+	var scheduled, notTested int
 	var status, requested, started, finished, notificationState, notificationSent, retiredAt string
-	if err := sc.Scan(&d.ID, &d.PlanID, &d.TargetID, &d.DestinationID, &d.SnapshotID, &d.RestoreID, &status, &scheduled, &d.IdempotencyKey, &d.Error, &d.NextAction, &requested, &started, &finished, &notificationState, &notificationSent, &retiredAt, &d.RetirementReason); err != nil {
+	if err := sc.Scan(&d.ID, &d.PlanID, &d.TargetID, &d.DestinationID, &d.SnapshotID, &d.RestoreID, &status, &scheduled, &d.IdempotencyKey, &d.Error, &d.NextAction, &requested, &started, &finished, &notificationState, &notificationSent, &retiredAt, &d.RetirementReason, &notTested); err != nil {
 		return Drill{}, err
 	}
-	d.Status = Status(status)
+	d.Status = readStatus(status, notTested != 0)
 	if !ValidStatus(d.Status) {
 		return Drill{}, fmt.Errorf("recovery drill %q has unknown status %q", d.ID, d.Status)
 	}

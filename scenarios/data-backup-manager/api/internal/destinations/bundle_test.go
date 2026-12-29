@@ -83,6 +83,38 @@ func TestFSBundleWriter_WritesSelfDescribingBundle(t *testing.T) {
 	}
 }
 
+func TestMountedBackupRefusesOversizeAndAmbiguousDescriptions(t *testing.T) {
+	root := t.TempDir()
+	repoPath := destinations.RepositoryPathFor(root, "elements-local")
+	w := &destinations.FSBundleWriter{}
+	if err := w.PrepareRepository(t.Context(), root, repoPath); err != nil {
+		t.Fatal(err)
+	}
+	writeRepoMarker(t, repoPath)
+	if err := w.WriteMetadata(t.Context(), newMeta(root, repoPath)); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ path, extra string }{
+		{filepath.Join(root, destinations.BundleManifestFile), "\n{}"},
+		{filepath.Join(root, destinations.BundleManifestFile), strings.Repeat(" ", 1<<20)},
+		{filepath.Join(repoPath, "kopia.repository.f"), strings.Repeat(" ", 1<<20)},
+	} {
+		before, err := os.ReadFile(tc.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(tc.path, append(before, tc.extra...), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.ReadExisting(t.Context(), root); err == nil {
+			t.Fatalf("accepted malformed %s", tc.path)
+		}
+		if err := os.WriteFile(tc.path, before, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestFSBundleWriterRefusesNonemptyRepositoryPathBeforeCreate(t *testing.T) {
 	root := t.TempDir()
 	repoPath := destinations.RepositoryPathFor(root, "elements-local")

@@ -1,10 +1,13 @@
 package clianatomy
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/vrooli/repo-contract-go/repocontracttest"
 )
 
 func TestSearchReportsScenarioAppCompositionAndNegativeDegradation(t *testing.T) {
@@ -36,6 +39,30 @@ func Register(){ cliapp.LoadFromManifest(manifest, "validate", nil) }`,
 	}
 	if !strings.Contains(got.Results[0].Text, "all declared handler keys match") || !strings.Contains(got.Results[0].Text, "default search → query (manifest command exists)") || !strings.Contains(got.Results[0].Text, "NOT REGISTERED") {
 		t.Fatalf("group/leaf compatibility matrix missing: %+v", got.Results[0])
+	}
+	repocontracttest.WriteRepoContract(t, root, "scenarios")
+	contract := filepath.Join(root, ".vrooli", "repo-contract.json")
+	data, err := os.ReadFile(contract)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	const moved = "cli/commands.json"
+	doc["scenario"].(map[string]any)["well_known_paths"].(map[string]any)["cli_manifest"] = moved
+	repocontracttest.WriteJSON(t, contract, doc)
+	if err := os.Rename(filepath.Join(base, "manifest.json"), filepath.Join(base, "commands.json")); err != nil {
+		t.Fatal(err)
+	}
+	got = Search(root, "sample-cli", "ScenarioApp command groups subcommand composition")
+	if len(got.Results) != 1 || !strings.Contains(got.Scope, moved) {
+		t.Fatalf("contract path absent from search scope: %+v", got)
+	}
+	evidence := got.Results[0].Evidence
+	if len(evidence) == 0 || evidence[len(evidence)-1].Path != moved {
+		t.Fatalf("missing source evidence at contract path: %+v", evidence)
 	}
 
 	registerPath := filepath.Join(base, "domains/search/register.go")
@@ -88,5 +115,20 @@ func Register(){ cliapp.LoadFromManifest(manifest, "validate", nil) }`,
 	negative := Search(root, "sample-cli", "underwater penguin invoice")
 	if len(negative.Results) != 0 || len(negative.Degradations) == 0 {
 		t.Fatalf("negative query should degrade without a strong hit: %+v", negative)
+	}
+}
+
+func TestSearchSourceBounds(t *testing.T) {
+	root := t.TempDir()
+	repocontracttest.WriteFile(t, filepath.Join(root, "cli", "source"), "12345")
+	if _, err := readScenarioFile(root, "cli/source", 4); err == nil {
+		t.Fatal("read oversized evidence")
+	}
+	if err := os.Symlink("../private", filepath.Join(root, "cli", "commands")); err != nil {
+		t.Skip(err)
+	}
+	repocontracttest.WriteFile(t, filepath.Join(root, "private"), "{}")
+	if _, err := readScenarioFile(root, "cli/commands", 4); err == nil {
+		t.Fatal("read symlink outside the declared manifest directory")
 	}
 }

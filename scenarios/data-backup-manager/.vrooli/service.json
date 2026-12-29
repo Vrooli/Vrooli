@@ -324,6 +324,9 @@
         "argv": [
           "{{bin.api}}"
         ],
+        "env": {
+          "DBM_CLEAN_UP": "false"
+        },
         "port": "api",
         "cwd": "api"
       }

@@ -30,6 +30,31 @@ export interface BoardEnvelope {
   status: string;
   phase: string;
   signals: {
+    campaign_snapshot?: Record<string, string>;
+    draft_snapshot?: Record<string, string>;
+    current_work?: Array<{ draft_id: string; campaign_id: string; campaign_name: string; channel: string; status: string }>;
+    active_campaigns?: Array<{ id: string }>;
+    excluded_campaign_count?: number;
+    excluded_draft_count?: number;
+    blockers?: string[];
+    truncated?: boolean;
+    outreach_read_status?: "read" | "unavailable";
+    outreach?: Partial<{
+      campaign_count: number;
+      lead_count: number;
+      qualified_lead_count: number;
+      held_lead_count: number;
+      failed_lead_count: number;
+      prepared_packet_count: number;
+      submitted_count: number;
+      approved_count: number;
+      declined_count: number;
+      delivered_count: number;
+      uncertain_delivery_count: number;
+      failed_delivery_count: number;
+      approval_boundary: string;
+      next_actions: string[];
+    }> | null;
     offer_read_status?: string;
     offer_readiness?: BoardOfferReadiness;
     [key: string]: unknown;

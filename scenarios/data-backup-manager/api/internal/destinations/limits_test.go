@@ -12,6 +12,14 @@ import (
 	enginemocks "data-backup-manager/internal/testutil/mocks"
 )
 
+// measured keeps the size of a repository, as the upkeep does in the background.
+func measured(t *testing.T, svc destinations.Service, id string) {
+	t.Helper()
+	if _, err := svc.MeasureUsage(t.Context(), id); err != nil {
+		t.Fatalf("MeasureUsage: %v", err)
+	}
+}
+
 // TestLimits_UsageState drives GetDestinationUsage with seeded RepoStats and
 // asserts the WITHIN / NEAR / OVER thresholds behave correctly.
 func TestLimits_UsageState(t *testing.T) {
@@ -53,6 +61,7 @@ func TestLimits_UsageState(t *testing.T) {
 				t.Fatalf("create: %v", err)
 			}
 
+			measured(t, svc, d.ID)
 			report, err := svc.GetDestinationUsage(ctx, d.ID)
 			if err != nil {
 				t.Fatalf("GetDestinationUsage: %v", err)
@@ -85,6 +94,7 @@ func TestLimits_UsageState(t *testing.T) {
 		if err != nil {
 			t.Fatalf("create: %v", err)
 		}
+		measured(t, svc, d.ID)
 		report, err := svc.GetDestinationUsage(ctx, d.ID)
 		if err != nil {
 			t.Fatalf("GetDestinationUsage: %v", err)
@@ -98,8 +108,7 @@ func TestLimits_UsageState(t *testing.T) {
 // TestLimits_DefaultAlertBlock drives WouldBlock and proves:
 //  1. With default ALERT_BLOCK policy and cap_bytes > 0, WouldBlock returns
 //     blocked=true when usage + pending exceeds the cap.
-//  2. The engine fake's Calls log contains NO delete call; WouldBlock only
-//     inspects RepoStats.
+//  2. Nothing is ever deleted to make room.
 //  3. ALERT_ONLY policy never blocks even when over cap.
 func TestLimits_DefaultAlertBlock(t *testing.T) {
 	ctx := context.Background()
@@ -126,6 +135,8 @@ func TestLimits_DefaultAlertBlock(t *testing.T) {
 			t.Fatalf("create: %v", err)
 		}
 
+		measured(t, svc, d.ID)
+
 		// pending = 200; usage(900) + pending(200) = 1100 > cap(1000) → block.
 		blocked, reason, err := svc.WouldBlock(ctx, d.ID, 200)
 		if err != nil {
@@ -138,21 +149,10 @@ func TestLimits_DefaultAlertBlock(t *testing.T) {
 			t.Fatal("expected non-empty reason when blocked")
 		}
 
-		// Assert the call log contains RepoStats but no delete-like call.
 		for _, call := range eng.Calls {
 			if strings.HasPrefix(call, "RepoDelete") || strings.HasPrefix(call, "SnapshotDelete") {
 				t.Fatalf("unexpected delete call in engine log: %q", call)
 			}
-		}
-		hasStats := false
-		for _, call := range eng.Calls {
-			if len(call) >= 9 && call[:9] == "RepoStats" {
-				hasStats = true
-				break
-			}
-		}
-		if !hasStats {
-			t.Fatalf("expected RepoStats in engine calls; calls = %v", eng.Calls)
 		}
 	})
 
@@ -175,6 +175,7 @@ func TestLimits_DefaultAlertBlock(t *testing.T) {
 		if err != nil {
 			t.Fatalf("create: %v", err)
 		}
+		measured(t, svc, d.ID)
 		blocked, _, err := svc.WouldBlock(ctx, d.ID, 50)
 		if err != nil {
 			t.Fatalf("WouldBlock: %v", err)
@@ -204,6 +205,7 @@ func TestLimits_DefaultAlertBlock(t *testing.T) {
 		if err != nil {
 			t.Fatalf("create: %v", err)
 		}
+		measured(t, svc, d.ID)
 		blocked, _, err := svc.WouldBlock(ctx, d.ID, 9999)
 		if err != nil {
 			t.Fatalf("WouldBlock: %v", err)

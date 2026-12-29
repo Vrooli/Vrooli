@@ -27,6 +27,13 @@ func TestRecoveryDrillMapsNotificationDeliveryState(t *testing.T) {
 	}
 }
 
+func TestADrillWithoutAResultIsNeitherVerifiedNorFailed(t *testing.T) {
+	got := toProto(d.Drill{ID: "drill-1", Status: d.StatusNotTested, Error: "Never tested, because it is too big."})
+	if got.Status != drillsv1.DrillStatus_DRILL_STATUS_NOT_TESTED || got.Error != "Never tested, because it is too big." {
+		t.Fatalf("drill = %+v", got)
+	}
+}
+
 func (f *fakeService) Preview(context.Context, string, string, string) (d.Preview, error) {
 	return f.preview, f.err
 }

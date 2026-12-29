@@ -134,3 +134,36 @@ func TestCheckoutURLRejectsDirectExternalTransactionLinks(t *testing.T) {
 	require.Error(t, CheckoutURL("//pay.example/checkout"))
 	require.Error(t, CheckoutURL("/services/company-market-scan"))
 }
+
+func TestWebsiteVerificationV1ImmutableRetrievalTerms(t *testing.T) {
+	record, samples, err := Staged("website-verification", 1)
+	require.NoError(t, err)
+	surfaces, err := Project(record, samples)
+	require.NoError(t, err)
+	require.Equal(t, 24, record.Delivery.RetrievalHours)
+	require.Equal(t, 24, surfaces.Page.RetrievalHours)
+	require.Equal(t, 24, surfaces.Checkout.RetrievalHours)
+	for _, hours := range []int{0, -1, 1, 25, 168} {
+		changed := record
+		changed.Delivery.RetrievalHours = hours
+		_, err = Project(changed, samples)
+		require.ErrorContains(t, err, "retrieval window")
+	}
+}
+
+func TestWebsiteVerificationProductionReviewIsSeparateFromPreview(t *testing.T) {
+	record, files, err := Staged("website-verification", 1)
+	require.NoError(t, err)
+	record.CheckoutMode = "production"
+	require.Error(t, Validate(record))
+	record.Legal.Status, record.OperatorApproval = "pass", ApprovalApproved
+	record.Legal.Evidence = nil
+	require.Error(t, Validate(record))
+	record.Legal.ReviewedAt = "2026-01-01T00:00:00Z"
+	record.Legal.Evidence = []string{"fixture-only"}
+	require.NoError(t, Validate(record))
+	_, err = Project(record, files)
+	require.Error(t, err)
+	record.Version = 2
+	require.Error(t, Validate(record))
+}

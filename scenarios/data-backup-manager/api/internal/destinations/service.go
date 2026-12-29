@@ -53,6 +53,25 @@ type Service interface {
 	// repository readability, but does not require a clean/writable filesystem.
 	// Reading snapshots or usage from a dirty volume is safe; writing is not.
 	WithResolvedDestinationForRead(ctx context.Context, id string, use func(Destination) error) error
+	// ProveStore resolves a destination for reading and shows that its
+	// repository opens with its key and lists its snapshots. Damage is an
+	// failures.StoreUnreadable.
+	ProveStore(ctx context.Context, id string) (Destination, error)
+	// Reachable checks that a destination's drive and repository are there,
+	// without opening the repository.
+	Reachable(ctx context.Context, id string) error
+	// MeasureUsage measures a repository now and keeps the result. It reads for
+	// minutes, so it belongs into the background.
+	MeasureUsage(ctx context.Context, id string) (Measurement, error)
+	// LastMeasurement is what MeasureUsage kept; false when it never did.
+	LastMeasurement(ctx context.Context, id string) (Measurement, bool, error)
+	// Maintain cleans a repository up now if it may, and keeps the result. Like
+	// MeasureUsage it belongs to Upkeep and not in front of a backup.
+	Maintain(ctx context.Context, id string) (Maintenance, error)
+	// LastMaintenance is what Maintain kept.
+	LastMaintenance(ctx context.Context, id string) (Maintenance, error)
+	// LastOpening is how long a repository last took to open; zero is unknown.
+	LastOpening(ctx context.Context, id string) (time.Duration, error)
 	// WithResolvedDestinationForWrite is the write gate. It runs the bounded
 	// write/read/fsync probe, so an unobservable filesystem state is admitted
 	// with a warning on physical evidence rather than being blocked for lack of
@@ -87,7 +106,8 @@ type Service interface {
 	// would be blocked by the cap policy. With CAP_POLICY_ALERT_BLOCK and
 	// cap_bytes > 0, returns blocked=true when current usage + pendingBytes
 	// exceeds cap_bytes. CAP_POLICY_ALERT_ONLY never blocks; cap_bytes == 0
-	// (no cap) never blocks. WouldBlock never deletes anything.
+	// (no cap) never blocks. WouldBlock never deletes anything. A reason without
+	// a block says why the cap could not be checked.
 	WouldBlock(ctx context.Context, destinationID string, pendingBytes int64) (blocked bool, reason string, err error)
 
 	// ReconcileCredentialReferences upgrades legacy destination references and
@@ -103,6 +123,8 @@ type UsageReport struct {
 	CapBytes   int64
 	UsageState UsageState
 	CapPolicy  CapPolicy
+	MeasuredAt time.Time
+	Cleaned    Maintenance
 }
 
 // ReadinessGate is the narrow readiness surface CreateDestination consults
@@ -128,6 +150,7 @@ type service struct {
 	readiness     ReadinessGate
 	volumeLease   VolumeOperationLease
 	writeVolume   *RequiredVolumePolicy
+	proofs        proofs
 }
 
 var destinationLockTable = struct {
@@ -136,9 +159,12 @@ var destinationLockTable = struct {
 }{locks: map[destinationLockKey]*destinationLock{}}
 
 type destinationLockKey struct {
-	id          string
-	readBinding bool
+	id      string
+	purpose string
 }
+
+// readBinding is the purpose of a lock that doesn't wait for a write.
+const readBinding = "read binding"
 
 type destinationLock struct {
 	permit chan struct{}
@@ -273,7 +299,12 @@ func (s *service) WithResolvedDestinationForWrite(ctx context.Context, id string
 		if err := s.writeVolume.validatePaths(ctx, d.Location, d.RepositoryLocation); err != nil {
 			return err
 		}
-		return use(d)
+		if err := use(d); err != nil {
+			s.proofs.drop(id) // Whatever failed, the next write looks again.
+			return err
+		}
+		s.proofs.renew(id)
+		return nil
 	})
 }
 
@@ -284,7 +315,7 @@ func (s *service) WithResolvedDestinationForRead(ctx context.Context, id string,
 	// Resolve the read binding without taking the backup write lock or host
 	// volume lease. An explicit relocation holds this lock while changing the
 	// registered repository so a reader cannot restore its previous path.
-	release, err := acquireDestinationLock(ctx, destinationLockKey{id: id, readBinding: true})
+	release, err := acquireDestinationLock(ctx, destinationLockKey{id: id, purpose: readBinding})
 	if err != nil {
 		return err
 	}
@@ -332,48 +363,61 @@ func (s *service) withVolumeOperationLease(ctx context.Context, id string, use f
 	return use()
 }
 
-// resolveForRead proves everything a read needs — stable identity, mount,
-// bundle ownership, contained repository path, and a working repository
-// connection — without demanding a clean or writable filesystem. A dirty NTFS
+// resolveForRead proves everything a read needs before it opens the repository
+// itself — stable identity, mount, bundle ownership, contained repository path,
+// and that resource-kopia is connected to that path — without demanding a clean or writable filesystem. A dirty NTFS
 // volume cannot safely accept writes, but its snapshots are still readable.
 func (s *service) resolveForRead(ctx context.Context, id string) (Destination, error) {
 	d, err := s.repo.GetByID(ctx, id)
 	if err != nil {
 		return Destination{}, err
 	}
+	d, bound, err := s.locateForRead(ctx, d)
+	if err != nil || !bound {
+		return d, err
+	}
+	if err := s.connect(ctx, d.Name, d.RepositoryLocation); err != nil {
+		return Destination{}, fmt.Errorf("rebind resource-kopia repository path for read: %w", err)
+	}
+	return d, nil
+}
+
+// locateForRead finds a destination on its volume again. bound is false for
+// explicit paths and for S3, which are used as they are registered.
+func (s *service) locateForRead(ctx context.Context, d Destination) (located Destination, bound bool, err error) {
 	if d.BackendKind != BackendFilesystem || d.DeviceIdentity == nil || !d.DeviceIdentity.StrongIdentity() || strings.TrimSpace(d.RelativePath) == "" {
-		return d, nil // Explicit legacy filesystem paths and S3 keep their established behavior.
+		return d, false, nil
 	}
 	if s.readiness == nil || s.bundle == nil {
-		return Destination{}, ErrInvalidDestination{Field: "identity", Reason: "filesystem destination recovery is unavailable"}
+		return Destination{}, false, ErrInvalidDestination{Field: "identity", Reason: "filesystem destination recovery is unavailable"}
 	}
 	inspector, ok := s.readiness.(recoveryIdentityInspector)
 	if !ok {
-		return Destination{}, ErrInvalidDestination{Field: "identity", Reason: "stable device inspection is unavailable"}
+		return Destination{}, false, ErrInvalidDestination{Field: "identity", Reason: "stable device inspection is unavailable"}
 	}
 	observed, err := inspector.InspectDevice(ctx, *d.DeviceIdentity)
 	if err != nil {
-		return Destination{}, fmt.Errorf("re-observe destination volume: %w", err)
+		return Destination{}, false, fmt.Errorf("re-observe destination volume: %w", err)
 	}
 	if !d.DeviceIdentity.MatchesDevice(observed.Identity) || !observed.Identity.StrongIdentity() || !observed.Mounted {
-		return Destination{}, ErrInvalidDestination{Field: "identity", Reason: "destination volume identity or mount is not proven for read access"}
+		return Destination{}, false, ErrInvalidDestination{Field: "identity", Reason: "destination volume identity or mount is not proven for read access"}
 	}
 	mountRoot := filepath.Clean(observed.Identity.Mountpoint)
 	if !filepath.IsAbs(mountRoot) || mountRoot == string(filepath.Separator) {
-		return Destination{}, ErrInvalidDestination{Field: "mountpoint", Reason: "verified volume has no safe non-root mountpoint"}
+		return Destination{}, false, ErrInvalidDestination{Field: "mountpoint", Reason: "verified volume has no safe non-root mountpoint"}
 	}
 	bundleRoot, err := destinationreadiness.ResolveRelativePath(mountRoot, d.RelativePath)
 	if err != nil {
-		return Destination{}, ErrInvalidDestination{Field: "relative_path", Reason: err.Error()}
+		return Destination{}, false, ErrInvalidDestination{Field: "relative_path", Reason: err.Error()}
 	}
 	_, resolvedBundle, err := resolveContainedPath(mountRoot, bundleRoot)
 	if err != nil {
-		return Destination{}, ErrInvalidDestination{Field: "relative_path", Reason: "destination bundle resolves outside its mounted volume: " + err.Error()}
+		return Destination{}, false, ErrInvalidDestination{Field: "relative_path", Reason: "destination bundle resolves outside its mounted volume: " + err.Error()}
 	}
 	repoPath := RepositoryPathFor(bundleRoot, d.Name)
 	_, resolvedRepo, err := resolveContainedPath(bundleRoot, repoPath)
 	if err != nil {
-		return Destination{}, ErrInvalidDestination{Field: "repository_path", Reason: "repository resolves outside its destination bundle: " + err.Error()}
+		return Destination{}, false, ErrInvalidDestination{Field: "repository_path", Reason: "repository resolves outside its destination bundle: " + err.Error()}
 	}
 	meta := BundleMetadata{
 		DestinationID: d.ID, Name: d.Name, Backend: string(d.BackendKind),
@@ -381,25 +425,15 @@ func (s *service) resolveForRead(ctx context.Context, id string) (Destination, e
 		EncryptionAlgorithm: d.EncryptionAlgorithm, SecretRef: d.SecretRef, CreatedAt: d.CreatedAt,
 	}
 	if err := s.bundle.ValidateRelocation(ctx, meta); err != nil {
-		return Destination{}, fmt.Errorf("validate read-only destination bundle: %w", err)
+		return Destination{}, false, fmt.Errorf("validate read-only destination bundle: %w", err)
 	}
 	if _, err := repositoryUniqueID(resolvedRepo); err != nil {
-		return Destination{}, fmt.Errorf("existing repository marker is unavailable: %w", err)
-	}
-	if err := s.eng.RepoRebind(ctx, d.Name, resolvedRepo); err != nil {
-		return Destination{}, fmt.Errorf("rebind resource-kopia repository path for read: %w", err)
-	}
-	status, err := s.eng.RepoStatus(ctx, d.Name)
-	if err != nil {
-		return Destination{}, fmt.Errorf("verify read-only repository connection: %w", err)
-	}
-	if !status.Connected || strings.TrimSpace(status.EncryptionAlgorithm) == "" {
-		return Destination{}, ErrInvalidDestination{Field: "repository", Reason: "read-only repository connection or encryption was not verified"}
+		return Destination{}, false, fmt.Errorf("existing repository marker is unavailable: %w", err)
 	}
 	d.Location, d.RepositoryLocation = resolvedBundle, resolvedRepo
 	d.DeviceIdentity = &observed.Identity
 	d.DeviceIdentityObservedAt = time.Now().UTC()
-	return d, nil
+	return d, true, nil
 }
 
 func (s *service) resolveForUse(ctx context.Context, id string) (Destination, error) {
@@ -511,18 +545,11 @@ func (s *service) resolveForUse(ctx context.Context, id string) (Destination, er
 	if err := s.writeVolume.validatePaths(ctx, bundleRoot, repoPath); err != nil {
 		return Destination{}, err
 	}
-	if err := s.eng.RepoRebind(ctx, d.Name, repoPath); err != nil {
+	if err := s.connect(ctx, d.Name, repoPath); err != nil {
 		return Destination{}, fmt.Errorf("rebind resource-kopia repository path: %w", err)
 	}
-	status, err := s.eng.RepoStatus(ctx, d.Name)
-	if err != nil {
-		return Destination{}, fmt.Errorf("verify rebound repository connection: %w", err)
-	}
-	if !status.Connected || status.EncryptionAlgorithm == "" {
-		return Destination{}, ErrInvalidDestination{Field: "repository", Reason: "rebound repository connection or encryption was not verified"}
-	}
-	if _, err := s.eng.SnapshotList(ctx, d.Name, ""); err != nil {
-		return Destination{}, fmt.Errorf("enumerate snapshots in rebound repository: %w", err)
+	if err := s.proveOpen(ctx, d, resolvedRepo); err != nil {
+		return Destination{}, fmt.Errorf("open repository before writing: %w", err)
 	}
 	if err := s.writeVolume.validatePaths(ctx, bundleRoot, repoPath); err != nil {
 		return Destination{}, err
@@ -976,6 +1003,9 @@ func (s *service) ImportExistingDestination(ctx context.Context, in ImportExisti
 			return Destination{}, ErrInvalidDestination{Field: "bundle", Reason: err.Error()}
 		}
 		meta = existing.Metadata
+		if in.ExpectedRepositoryID != "" && in.ExpectedRepositoryID != meta.RepositoryUniqueID {
+			return Destination{}, ErrInvalidDestination{Field: "repository", Reason: "the repository changed after the preview"}
+		}
 		if meta.DestinationID != in.ID || meta.Name != in.Name || meta.Backend != string(in.Backend) || meta.SecretRef != secretRef {
 			return Destination{}, ErrInvalidDestination{Field: "descriptor", Reason: "filesystem bundle identity differs from the supplied non-secret descriptor"}
 		}
@@ -1052,7 +1082,9 @@ func (s *service) ImportExistingDestination(ctx context.Context, in ImportExisti
 	if !status.Connected || strings.TrimSpace(status.EncryptionAlgorithm) == "" {
 		return Destination{}, ErrInvalidDestination{Field: "repository", Reason: "existing repository did not prove encrypted connected status"}
 	}
-	snapshots, err := s.eng.SnapshotList(ctx, in.Name, "")
+	// An imported repository usually belongs to another computer. Kopia's
+	// default list only includes the current user and host.
+	snapshots, err := s.eng.SnapshotListByTags(ctx, in.Name, nil)
 	if err != nil {
 		return Destination{}, fmt.Errorf("enumerate existing repository history %q: %w", in.Name, err)
 	}
@@ -1532,50 +1564,6 @@ func (s *service) DeleteDestination(ctx context.Context, id string, deleteReposi
 		return false, ErrInvalidDestination{Field: "provisioning", Reason: "destination creation is incomplete; automatic deletion is unsafe, reconcile it first"}
 	}
 	return s.repo.Delete(ctx, id)
-}
-
-func (s *service) GetDestinationUsage(ctx context.Context, id string) (UsageReport, error) {
-	var d Destination
-	var stats engine.RepoStats
-	err := s.WithResolvedDestinationForRead(ctx, id, func(current Destination) error {
-		d = current
-		var statsErr error
-		stats, statsErr = s.eng.RepoStats(ctx, current.Name)
-		return statsErr
-	})
-	if err != nil {
-		return UsageReport{}, err
-	}
-	state := computeUsageState(stats.SizeBytes, d.CapBytes)
-	return UsageReport{
-		UsageBytes: stats.SizeBytes,
-		CapBytes:   d.CapBytes,
-		UsageState: state,
-		CapPolicy:  d.CapPolicy,
-	}, nil
-}
-
-func (s *service) WouldBlock(ctx context.Context, destinationID string, pendingBytes int64) (bool, string, error) {
-	var blocked bool
-	var reason string
-	err := s.WithResolvedDestinationForRead(ctx, destinationID, func(d Destination) error {
-		if d.CapBytes == 0 || d.CapPolicy == CapPolicyAlertOnly {
-			return nil
-		}
-		stats, err := s.eng.RepoStats(ctx, d.Name)
-		if err != nil {
-			return err
-		}
-		if stats.SizeBytes+pendingBytes > d.CapBytes {
-			blocked = true
-			reason = "storage cap exceeded; write blocked by alert+block policy"
-		}
-		return nil
-	})
-	if err != nil {
-		return false, "", err
-	}
-	return blocked, reason, nil
 }
 
 // computeUsageState classifies usage against cap. cap == 0 means no cap → always WITHIN.

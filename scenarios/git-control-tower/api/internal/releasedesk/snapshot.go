@@ -2,6 +2,7 @@ package releasedesk
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strconv"
@@ -11,7 +12,7 @@ import (
 
 // SnapshotFormat versions the stored snapshot shape and fact rules. A change
 // in fact extraction bumps it so cached snapshots are rebuilt, never misread.
-const SnapshotFormat = 1
+const SnapshotFormat = 2
 
 const (
 	maxDiffBytes = 256 << 20
@@ -203,7 +204,7 @@ func (b Builder) Build(ctx context.Context, repoID, dir string, base, head Pin) 
 	if err != nil {
 		return nil, err
 	}
-	rules := b.areaRules(ctx, dir, headTree)
+	rules := b.readContracts(ctx, dir, baseTree, headTree)
 	snap.Rules = rules
 	snap.Style = learnStyle(ctx, b.Git, dir, headTree)
 	resolver := NewResolver(rules, func(p string) bool { return baseTree.has(p) || headTree.has(p) })
@@ -280,17 +281,30 @@ func (b Builder) netChanges(ctx context.Context, dir string, snap *Snapshot) ([]
 	return changes, nil
 }
 
-func (b Builder) areaRules(ctx context.Context, dir string, headTree *treeIndex) AreaRules {
-	rules := DefaultAreaRules()
-	if blob, ok := headTree.blobs[".vrooli/repo-contract.json"]; ok {
-		if data, readErr := readBlobs(ctx, b.Git, dir, []string{blob}); readErr == nil && headTree.sizes[".vrooli/repo-contract.json"] <= maxBlobBytes {
-			if parsed, ok := ParseAreaRules(data[blob]); ok {
-				rules = parsed
+// Classify areas by the head revision, but read each revision's manifests
+// where its own contract puts them. The worktree can be on another branch.
+func (b Builder) readContracts(ctx context.Context, dir string, base, head *treeIndex) AreaRules {
+	const file = ".vrooli/repo-contract.json"
+	var ids []string
+	for _, tree := range []*treeIndex{base, head} {
+		if id, ok := tree.blobs[file]; ok && tree.sizes[file] <= maxBlobBytes {
+			ids = append(ids, id)
+		}
+	}
+	data, _ := readBlobs(ctx, b.Git, dir, ids)
+	for _, tree := range []*treeIndex{base, head} {
+		var contract pinnedContract
+		if json.Unmarshal(data[tree.blobs[file]], &contract) != nil {
+			contract = pinnedContract{}
+		}
+		tree.cliManifest = contract.cliManifest()
+		if tree == head {
+			if rules, ok := contract.areaRules(); ok {
+				return rules
 			}
 		}
 	}
-
-	return rules
+	return DefaultAreaRules()
 }
 
 func indexChangedAreas(changes []FileChange, resolver *Resolver, commits []Commit) (map[string]*Area, []string) {

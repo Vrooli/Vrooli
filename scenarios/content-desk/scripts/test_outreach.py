@@ -211,6 +211,40 @@ class StoreAndRulesTest(TempStoreCase):
         self.assertEqual(suppressed["status"], "blocked")
         self.assertIn("suppressed", suppressed["blocks"])
 
+    def test_oe1_send_gate_exact_approval_is_required_before_send_readiness(self):
+        """Known-fault replay: a stale approval revision cannot release the exact card."""
+        self._insert_ready_fixture()
+        setup = {
+            "status": "ready", "display_name": "Sam", "business_name": "Sam Co",
+            "postal_address": "1 Main St", "sending_address": "sam@example.com",
+            "mail_account_id": "acct", "operator_confirmed_at": store.utcnow(),
+            "footer": "Sam · Sam Co · 1 Main St\nReply stop to opt out.",
+        }
+        held = rules_mod.evaluate(self.conn, "c1", "L1", stage="send", setup=setup)
+        self.assertEqual(held["status"], "not_ready")
+        self.assertIn("operator_approval_not_obtained", held["pending"])
+        store.apply_mail_receipt(self.conn, {
+            "source": "vrooli-mail", "kind": "review_submitted", "campaign_id": "c1", "lead_id": "L1",
+            "proposal_id": "p1", "draft_id": "d1", "draft_revision": "3",
+            "submitted_at": store.utcnow(), "receipt_ref": "mail:review:oe1",
+        })
+        with self.assertRaises(store.StateTransitionError):
+            store.apply_mail_receipt(self.conn, {
+                "source": "notification-hub", "kind": "approval_decision", "proposal_id": "p1",
+                "draft_revision": "4", "decision": "approved", "decided_at": store.utcnow(),
+                "decision_ref": "hub:wrong-revision", "decided_by": "operator",
+            })
+        still_held = rules_mod.evaluate(self.conn, "c1", "L1", stage="send", setup=setup)
+        self.assertEqual(still_held["status"], "not_ready")
+        store.apply_mail_receipt(self.conn, {
+            "source": "notification-hub", "kind": "approval_decision", "proposal_id": "p1",
+            "draft_revision": "3", "decision": "approved", "decided_at": store.utcnow(),
+            "decision_ref": "hub:exact-revision", "decided_by": "operator",
+        })
+        exact = rules_mod.evaluate(self.conn, "c1", "L1", stage="send", setup=setup)
+        self.assertEqual(exact["status"], "ready_for_vrooli_mail_delivery")
+        self.assertEqual(exact["external_effects"], "disabled")
+
     def _insert_ready_fixture(self):
         now = store.utcnow()
         seq = {
@@ -236,7 +270,10 @@ class StoreAndRulesTest(TempStoreCase):
                    origin, source_family, source_date, public_contact, notes, imported_at, updated_at)
                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             ("c1", "L1", "l1", "Acme", "Acme", "Camden", "[]", "A", 90, "{}", "fixture",
-             "A", json.dumps({"fence": "pass", "real": "pass"}), "qualified", "public_business",
+            "A", json.dumps({"fence": "pass", "real": "pass", "audience_profile_json": json.dumps({
+                               "recipient_language": "en", "recipient_type": "business",
+                               "audience_evidence_ref": "https://evidence.invalid/oe1-fixture"})}),
+             "qualified", "public_business",
              "public website", store.today().isoformat(), "", "fixture", now, now),
         )
         self.conn.execute(
@@ -922,6 +959,9 @@ class ReplyApprovalLoopTest(TempStoreCase):
         self.assertTrue(packet_path.exists())
         self.assertIn("Reply approval packet", packet_path.read_text())
         self.assertIn("Reply class / branch", packet_path.read_text())
+        self.assertIn("Rule sources:", packet_path.read_text())
+        self.assertIn("https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business",
+                      packet_path.read_text())
         self.assertTrue(result["subject"].startswith("Re: "))
         approval = self.conn.execute("SELECT * FROM approvals WHERE proposal_id=?", (result["proposal_id"],)).fetchone()
         self.assertEqual(approval["state"], "prepared_not_submitted")

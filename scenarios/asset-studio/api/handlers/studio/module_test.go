@@ -25,8 +25,8 @@ func TestGatewayVideoDispatcherFromEnvironmentValidatesOrigin(t *testing.T) {
 }
 
 func TestBrowserCaptureDispatcherFromEnvironmentValidatesOrigin(t *testing.T) {
-	lookup := func(string) (string, bool) { return "http://browser-automation-studio.example.test", true }
+	lookup := func(string) (string, bool) { return "http://device-control.example.test", true }
 	if _, ok := browserCaptureDispatcherFromEnvironment(lookup).(*core.BrowserCaptureDispatcher); !ok {
-		t.Fatal("valid Browser Automation Studio origin did not configure capture dispatcher")
+		t.Fatal("valid Device Control origin did not configure capture dispatcher")
 	}
 }

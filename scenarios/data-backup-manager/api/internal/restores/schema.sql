@@ -18,7 +18,15 @@ CREATE TABLE IF NOT EXISTS restores (
   -- wedged restore is observable and startup reconciliation can age it
   updated_at       TEXT NOT NULL DEFAULT '',
   cancel_requested_at TEXT NOT NULL DEFAULT '',
-  cancel_reason    TEXT NOT NULL DEFAULT ''
+  cancel_reason    TEXT NOT NULL DEFAULT '',
+  -- when its turn came, the size of its copy and how long it may run: together
+  -- they measure how fast a destination is
+  started_at       TEXT NOT NULL DEFAULT '',
+  bytes            INTEGER NOT NULL DEFAULT 0,
+  limit_seconds    INTEGER NOT NULL DEFAULT 0,
+  -- why a verification was ended without a result: no_progress,
+  -- time_limit or interrupted
+  cut_off          TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_restores_target ON restores(target_id, requested_at DESC);

@@ -12,17 +12,110 @@ import outreach_store as store
 TOKEN_RE = re.compile(r"\{\{([a-z_]+)\}\}")
 OPT_OUT_RE = re.compile(r"\b(stop|unsubscribe|opt[\s-]?out|remove)\b", re.I)
 ALLOWED_FINAL_SEQUENCE_STATUSES = {"active", "approved", "final"}
+PLATFORM_RULE_TARGETS = {
+    "Upwork", "Freelancer.com", "Fiverr", "Contra", "LinkedIn", "HN",
+    "Reddit", "n8n forum", "Make forum", "Wellfound", "CAN-SPAM", "TCPA",
+}
+ROUTE_GATED_PLATFORMS = PLATFORM_RULE_TARGETS - {"CAN-SPAM", "TCPA"}
 
 
 def load_register(path: Path | None = None) -> dict:
     path = path or store.RULES_PATH
     if not path.exists():
         raise FileNotFoundError(f"rule register not found: {path}")
-    return json.loads(path.read_text())
+    register = json.loads(path.read_text())
+    problems = register_problems(register)
+    if problems:
+        raise ValueError("invalid outreach rule register: " + "; ".join(problems))
+    return register
 
 
-def _add(checks: list[dict], check_id: str, status: str, detail: str) -> None:
-    checks.append({"id": check_id, "status": status, "detail": detail})
+def register_problems(register: dict, *, today: dt.date | None = None) -> list[str]:
+    """Reject incomplete or malformed source rules before the data can open an outreach route."""
+    today = today or dt.date.today()
+    if not isinstance(register, dict) or register.get("workstream") != "OE1":
+        return ["workstream must be OE1"]
+    audience_gate = register.get("audience_gate")
+    if (not isinstance(audience_gate, dict) or audience_gate.get("enabled") is not True
+            or set(audience_gate.get("allowed_languages") or []) != {"en", "en-US"}
+            or set(audience_gate.get("allowed_recipient_types") or []) != {"business"}):
+        return ["audience_gate must allow only evidenced English and business recipients"]
+    rows = register.get("platform_clauses") if isinstance(register, dict) else None
+    if not isinstance(rows, list):
+        return ["platform_clauses must be a list"]
+    by_platform: dict[str, list[dict]] = {}
+    problems: list[str] = []
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            problems.append(f"platform clause {index} must be an object")
+            continue
+        platform = row.get("platform")
+        by_platform.setdefault(platform, []).append(row)
+        try:
+            checked = dt.date.fromisoformat(row.get("checked_on", ""))
+        except (TypeError, ValueError):
+            checked = None
+        if not isinstance(row.get("id"), str) or not row["id"].strip():
+            problems.append(f"platform clause {index} has no id")
+        if not isinstance(row.get("source"), str) or not row["source"].startswith("https://"):
+            problems.append(f"platform clause {platform!r} has no HTTPS source")
+        if not checked or checked > today:
+            problems.append(f"platform clause {platform!r} has an invalid checked_on date")
+        if not isinstance(row.get("clause"), str) or len(row["clause"].strip()) < 12:
+            problems.append(f"platform clause {platform!r} has no actual clause text")
+        if platform in ROUTE_GATED_PLATFORMS:
+            gate = row.get("route_gate")
+            if (not isinstance(gate, dict) or not gate.get("source_markers")
+                    or not isinstance(gate.get("allowed_channels"), list)):
+                problems.append(f"platform clause {platform!r} has no route gate data")
+    missing = sorted(PLATFORM_RULE_TARGETS - set(by_platform))
+    duplicate = sorted(name for name, entries in by_platform.items() if name in PLATFORM_RULE_TARGETS and len(entries) != 1)
+    if missing:
+        problems.append("missing platform clauses: " + ", ".join(missing))
+    if duplicate:
+        problems.append("duplicate platform clauses: " + ", ".join(duplicate))
+    return problems
+
+
+def _add(checks: list[dict], check_id: str, status: str, detail: str,
+         sources: list[dict] | None = None) -> None:
+    row = {"id": check_id, "status": status, "detail": detail}
+    if sources:
+        row["sources"] = sources
+    checks.append(row)
+
+
+def _clause_source(row: dict | None) -> dict | None:
+    if not row:
+        return None
+    return {"label": row.get("source_title") or row.get("platform") or "Rule source",
+            "url": row.get("source"), "checked_on": row.get("checked_on"),
+            "clause_id": row.get("id"), "clause": row.get("clause")}
+
+
+def _platform_clause(register: dict, platform: str) -> dict | None:
+    return next((row for row in register.get("platform_clauses") or []
+                 if row.get("platform") == platform), None)
+
+
+def _source_marker_matches(source_family: str, marker: str) -> bool:
+    source = str(source_family or "").strip().lower()
+    marker = str(marker or "").strip().lower()
+    if not source or not marker:
+        return False
+    if "." in marker:
+        return marker in source
+    return marker in re.findall(r"[a-z0-9]+", source)
+
+
+def _audience_profile(lead: object) -> dict:
+    """Read explicit, source-backed recipient attributes stored with the lead gates."""
+    try:
+        gates = json.loads(lead["gates_json"] or "{}")
+        value = json.loads(gates.get("audience_profile_json") or "{}") if isinstance(gates, dict) else {}
+    except (KeyError, TypeError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
 
 
 def _first_outbound_tokens(conn, campaign_id: str, lead_id: str) -> tuple[list[str], str | None, str | None]:
@@ -66,12 +159,17 @@ def evaluate(
                                        Vrooli Mail still checks the current send grant
     """
     store.ensure_db(conn)
-    register = register or load_register()
     today_date = today_date or store.today()
-    setup = setup if setup is not None else store.load_operator_setup()
     checks: list[dict] = []
     blocks: list[str] = []
     pending: list[str] = []
+    register = register or load_register()
+    register_errors = register_problems(register, today=today_date)
+    if register_errors:
+        _add(checks, "platform_rule_register", "blocked", "; ".join(register_errors))
+        blocks.append("platform_rule_register_invalid")
+        return _result(campaign_id, lead_id, channel, jurisdiction, stage, checks, blocks, pending, "blocked")
+    setup = setup if setup is not None else store.load_operator_setup()
 
     campaign = store.get_campaign(conn, campaign_id)
     lead = store.get_lead(conn, campaign_id, lead_id)
@@ -84,26 +182,63 @@ def evaluate(
     _add(checks, "campaign_exists", "pass", f"{campaign_id} ({campaign['status']})")
     _add(checks, "lead_exists", "pass", f"{lead_id} ({lead['status']})")
 
+    # Do not infer English or B2B from a campaign's general audience description.
+    audience_gate = register.get("audience_gate") or {}
+    if audience_gate.get("enabled"):
+        profile = _audience_profile(lead)
+        language = str(profile.get("recipient_language") or "").strip().lower()
+        recipient_type = str(profile.get("recipient_type") or "").strip().lower()
+        evidence_ref = str(profile.get("audience_evidence_ref") or "").strip()
+        allowed_languages = {str(v).lower() for v in audience_gate.get("allowed_languages", [])}
+        allowed_types = {str(v).lower() for v in audience_gate.get("allowed_recipient_types", [])}
+        if (language not in allowed_languages or recipient_type not in allowed_types
+                or not evidence_ref.startswith("https://")):
+            check_status = "blocked" if stage == "send" else "pending"
+            profile_source = ([{"label": "Recipient audience evidence", "url": evidence_ref}]
+                              if evidence_ref.startswith("https://") else None)
+            _add(checks, "audience_eligibility", check_status,
+                 "recipient language, B2B type and source evidence are all required", profile_source)
+            if stage == "send":
+                blocks.append("audience_ineligible_or_unverified")
+            else:
+                pending.append("audience_profile_unverified")
+        else:
+            _add(checks, "audience_eligibility", "pass",
+                 f"recipient language={language}; type={recipient_type}; source evidence present",
+                 [{"label": "Recipient audience evidence", "url": evidence_ref}])
+
     # 1. Jurisdiction and channel fail closed.
     j = (register.get("jurisdictions") or {}).get(jurisdiction)
     if not j:
         j = (register.get("jurisdictions") or {}).get("default") or {"status": "blocked", "conditions": ["unregistered"]}
+    jurisdiction_sources = [
+        {"label": ref.get("label", "Jurisdiction source"), "url": ref.get("url")}
+        for ref in j.get("references", []) if ref.get("url")
+    ]
     if j.get("status") == "blocked":
         _add(checks, "jurisdiction", "blocked",
-             f"{jurisdiction} is blocked: {'; '.join(j.get('conditions', [])) or j.get('reason', 'not allowed')}")
+             f"{jurisdiction} is blocked: {'; '.join(j.get('conditions', [])) or j.get('reason', 'not allowed')}",
+             jurisdiction_sources)
         blocks.append("jurisdiction_blocked")
     else:
-        _add(checks, "jurisdiction", "pass", f"{jurisdiction}: {j.get('status')}")
+        _add(checks, "jurisdiction", "pass", f"{jurisdiction}: {j.get('status')}", jurisdiction_sources)
 
     ch = (register.get("channels") or {}).get(channel)
     if not ch:
         _add(checks, "channel", "blocked", f"channel {channel} is not in the register")
         blocks.append("channel_unregistered")
     elif ch.get("status") == "blocked":
-        _add(checks, "channel", "blocked", f"{channel} is blocked: {ch.get('reason', 'not allowed')}")
+        source = _clause_source(_platform_clause(register, "TCPA")) if channel in {"call", "sms"} else None
+        _add(checks, "channel", "blocked", f"{channel} is blocked: {ch.get('reason', 'not allowed')}",
+             [source] if source else None)
         blocks.append("channel_blocked")
     else:
-        _add(checks, "channel", "pass", f"{channel}: {ch.get('status')}")
+        channel_sources = []
+        if channel == "email":
+            source = _clause_source(_platform_clause(register, "CAN-SPAM"))
+            if source:
+                channel_sources.append(source)
+        _add(checks, "channel", "pass", f"{channel}: {ch.get('status')}", channel_sources or None)
         if jurisdiction in (register.get("jurisdictions") or {}) and j.get("status") != "blocked":
             allowed_channels = j.get("channels") or []
             if channel not in allowed_channels:
@@ -121,6 +256,22 @@ def evaluate(
         blocks.append("origin_not_allowed")
     else:
         _add(checks, "origin", "pass", f"origin={origin}")
+
+    source_family = lead["source_family"] or ""
+    for row in register.get("platform_clauses") or []:
+        gate = row.get("route_gate") or {}
+        if any(_source_marker_matches(source_family, marker) for marker in gate.get("source_markers") or []):
+            allowed = gate.get("allowed_channels") or []
+            source = _clause_source(row)
+            source_list = [source] if source else None
+            if channel not in allowed:
+                detail = f"{row['platform']} source family requires channel {', '.join(allowed) or '(none)'}; {channel} is held"
+                _add(checks, "platform_origin_channel", "blocked", detail, source_list)
+                blocks.append("marketplace_origin_channel_mismatch")
+            else:
+                _add(checks, "platform_origin_channel", "pass",
+                     f"{row['platform']} is using an allowed channel", source_list)
+            break
 
     email = lead["public_contact"] if lead["public_contact"] and "@" in lead["public_contact"] else None
     hits = store.suppression_matches(
@@ -298,4 +449,5 @@ def register_summary(register: dict | None = None) -> dict:
         "rules": [{"id": r.get("id"), "name": r.get("name"), "status": r.get("status")}
                   for r in register.get("rules") or []],
         "allowed_origins": register.get("allowed_origins") or [],
+        "platform_clause_count": len(register.get("platform_clauses") or []),
     }

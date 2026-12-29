@@ -19,6 +19,8 @@ type TargetForAudit struct {
 	ID      string
 	Kind    sources.SourceKind
 	Locator string
+	// LeavesOut tells what in a folder is not part of the target.
+	LeavesOut func(path string, dir bool) bool
 }
 
 // TargetLookup resolves a target id to its audit spec.
@@ -33,6 +35,8 @@ type TargetLookup interface {
 type DestinationForAudit struct {
 	ID   string
 	Name string
+	// Disk names the disk it lies on; see destinationreadiness.DiskKey.
+	Disk string
 }
 
 // DestinationLookup resolves a destination id to its audit spec.

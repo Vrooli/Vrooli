@@ -18,6 +18,7 @@ type FakeService struct {
 	ListErr    error
 	StatusOut  []runs.TargetStatus
 	StatusErr  error
+	ShrunkOut  []runs.Shrunk
 	BrowseOut  []engine.SnapshotEntry
 	BrowseErr  error
 	StatsOut2  runs.RunStats
@@ -45,6 +46,8 @@ func (f *FakeService) CaptureMigrationTarget(context.Context, string, string, st
 func (f *FakeService) Preflight(context.Context, string) (preflight.Result, error) {
 	return preflight.Result{Ready: true}, nil
 }
+
+func (f *FakeService) ListShrunk(context.Context) ([]runs.Shrunk, error) { return f.ShrunkOut, nil }
 
 func (f *FakeService) GetRun(_ context.Context, _ string) (runs.Run, error) {
 	if f.GetErr != nil {

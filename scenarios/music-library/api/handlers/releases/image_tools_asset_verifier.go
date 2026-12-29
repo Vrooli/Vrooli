@@ -64,8 +64,8 @@ func imageToolsBaseURL(ctx context.Context) (string, error) {
 }
 
 func (v *imageToolsAssetVerifier) VerifyAsset(ctx context.Context, asset domain.Asset) (bool, error) {
-	if asset.OwnerScenario != "image-tools" || !strings.HasPrefix(asset.Ref, "outputs/") ||
-		path.Clean(asset.Ref) != asset.Ref || strings.ContainsAny(asset.Ref, "?#") || strings.ContainsRune(asset.Ref, rune(92)) ||
+	if asset.OwnerScenario != "image-tools" || path.Dir(asset.Ref) != "out" ||
+		path.Clean(asset.Ref) != asset.Ref || strings.ContainsAny(asset.Ref, "?#%") || strings.ContainsRune(asset.Ref, rune(92)) ||
 		asset.OperationID == "" || asset.ModelID == "" || asset.LicenseLane == "" ||
 		asset.ProvenanceRef != "image-tools:"+asset.OperationID {
 		return false, nil

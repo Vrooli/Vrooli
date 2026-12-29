@@ -3,6 +3,7 @@ package restores
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -12,9 +13,11 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"data-backup-manager/internal/engine"
+	"data-backup-manager/internal/makeway"
 	"data-backup-manager/internal/platformreceipts"
 	"data-backup-manager/internal/sources"
 	"data-backup-manager/internal/workgate"
@@ -40,6 +43,7 @@ type Service interface {
 	// a 100% byte-verify, and a checksum; it records last_verified_at on success
 	// and ALWAYS cleans up the scratch dir. Returns the record (non-terminal in
 	// production). A verify failure NEVER yields status=verified (OT-P0-006).
+	// A copy too big to test in time returns ErrTooBigToTest and starts nothing.
 	VerifyTarget(ctx context.Context, targetID, destinationID, snapshotID string) (Restore, error)
 	// GetRestore returns a single restore record by id.
 	GetRestore(ctx context.Context, id string) (Restore, error)
@@ -54,8 +58,17 @@ type Service interface {
 	Reconcile(ctx context.Context) error
 	// Shutdown drains the background executor, bounded by ctx.
 	Shutdown(ctx context.Context) error
-	// CancelStaleVerify requests cancellation of a stale in-process scratch verify.
-	CancelStaleVerify(ctx context.Context, id string, expectedRequestedAt time.Time, reason string) (CancelResult, error)
+	// CancelVerify ends a scratch verification and returns its final record once
+	// its processes are gone and its scratch folder is removed. One that waits
+	// for its turn ends at once. Whoever starts a verification and stops
+	// waiting for it calls this, or it keeps the disk busy for nobody.
+	CancelVerify(ctx context.Context, id, reason string) (Restore, error)
+	// LongestVerify is the longest any verification may run once its turn has
+	// come. Restore.Limit is how long that one may.
+	LongestVerify() time.Duration
+	// Reading reports whether a restore or verification reads from the disk of
+	// the destination now, or is about to, or what one left is being removed.
+	Reading(ctx context.Context, destinationID string) (bool, error)
 }
 
 // Deps bundles the seams the restores service orchestrates.
@@ -88,25 +101,36 @@ type Deps struct {
 	Logger *log.Logger
 	// RemoveAll is the cleanup seam for restore scratch directories. It is
 	// injectable so cleanup failures remain testable evidence rather than an
-	// ignored filesystem side effect.
-	RemoveAll func(string) error
+	// ignored filesystem side effect. It calls free before every step that
+	// loads the disk, and stops with its error.
+	RemoveAll func(dir string, free func() error) error
+	// Disks lets backups go before verifications: one starts when no backup
+	// uses its disk, and ends without a result when one begins. A restore that
+	// a person asked for makes way for nothing.
+	Disks *makeway.Disks
 	// PlatformReceipts records successful scratch verifies as native-runtime
 	// evidence. Nil preserves isolation for narrow tests and fixtures.
 	PlatformReceipts platformreceipts.Sink
-	// OperationTimeout is the age threshold before a scratch verification may be cancelled.
-	OperationTimeout time.Duration
-	// CancellationWaitTimeout bounds how long cancellation waits for worker cleanup.
-	CancellationWaitTimeout time.Duration
+	// Patience ends a verification that takes too long or gets nowhere. A
+	// restore a person asked for has no limit.
+	Patience Patience
+	// Sizes gives each verification a limit that fits its copy. Without it
+	// every one gets the longest.
+	Sizes SnapshotSizes
 }
 
 const defaultRestoreListLimit = 100
-const defaultRestoreOperationTimeout = 6 * time.Hour
 
 type service struct {
 	deps     Deps
 	executor Executor
 	activeMu sync.Mutex
 	active   map[string]*workerControl
+	turns    *turns
+	// verifyWriters finds processes that still fill a scratch folder.
+	verifyWriters func(context.Context, string) ([]int, error)
+	// cleanup counts removals of scratch folders that go on beside the workers.
+	cleanup sync.WaitGroup
 }
 
 // NewService constructs the production restore service and starts its background
@@ -116,7 +140,8 @@ func NewService(d Deps) Service {
 	if d.RemoveAll == nil {
 		d.RemoveAll = removeScratchTree
 	}
-	s := &service{deps: d, active: make(map[string]*workerControl)}
+	d.Patience = d.Patience.orDefault()
+	s := &service{deps: d, active: make(map[string]*workerControl), turns: newTurns(), verifyWriters: verifyWriters}
 	exec := d.Executor
 	if exec == nil {
 		exec = NewAsyncExecutor(d.Workers)
@@ -132,7 +157,7 @@ func NewService(d Deps) Service {
 // leave restored data in the temp directory. This helper never follows
 // symlinks and only operates on an exact directory created by DBM's scratch
 // restore path.
-func removeScratchTree(root string) error {
+func removeScratchTree(root string, free func() error) error {
 	root = strings.TrimSpace(root)
 	if root == "" {
 		return fmt.Errorf("scratch path is required")
@@ -151,41 +176,50 @@ func removeScratchTree(root string) error {
 	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
 		return fmt.Errorf("scratch cleanup root must be a real directory")
 	}
-	if err := os.Chmod(root, info.Mode().Perm()|0o700); err != nil {
-		return fmt.Errorf("make scratch root removable: %w", err)
+	return removeTree(root, free)
+}
+
+// removeTree removes one real directory. A restored copy can hold millions of
+// files, and removing them takes a hard disk hours, so it makes way for backups
+// between any two of them.
+func removeTree(dir string, free func() error) error {
+	if err := free(); err != nil {
+		return err
 	}
-	if err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return fmt.Errorf("make scratch folder removable: %w", err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		path := filepath.Join(dir, entry.Name())
+		if entry.IsDir() {
+			if err := removeTree(path, free); err != nil {
+				return err
+			}
+			continue
 		}
-		if entry.Type()&os.ModeSymlink != 0 {
-			return nil
-		}
-		entryInfo, err := entry.Info()
-		if err != nil {
+		if err := free(); err != nil {
 			return err
 		}
-		mode := entryInfo.Mode().Perm()
-		if entry.IsDir() {
-			mode |= 0o700
-		} else {
-			if runtime.GOOS != "windows" {
-				// Unix unlink does not need write permission on the file.
-				// Avoid changing the mode of any other name for a hard link.
-				return nil
+		// Unix unlink needs no write permission on the file, and changing the
+		// mode would change it for every hard link. Not even looking the file up
+		// matters: for two million files that alone takes most of a day.
+		if runtime.GOOS == "windows" && entry.Type().IsRegular() {
+			if err := os.Chmod(path, 0o600); err != nil {
+				return fmt.Errorf("make scratch entry removable %q: %w", path, err)
 			}
-			// Also clear read-only file attributes on platforms where those
-			// attributes prevent unlinking a restored file.
-			mode |= 0o600
 		}
-		if err := os.Chmod(path, mode); err != nil {
-			return fmt.Errorf("make scratch entry removable %q: %w", path, err)
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
 		}
-		return nil
-	}); err != nil {
-		return fmt.Errorf("prepare scratch tree for removal: %w", err)
 	}
-	return os.RemoveAll(root)
+	if err := os.Remove(dir); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // Compile-time guarantee.
@@ -259,7 +293,7 @@ func (s *service) RestoreTarget(ctx context.Context, targetID, destinationID, sn
 		return Restore{}, fmt.Errorf("create restore: %w", err)
 	}
 	work.Queue(created.ID)
-	s.executor.Submit(RestoreJob{work: work, Restore: created, Target: target, DestinationID: dest.ID, DestName: dest.Name})
+	s.submit(RestoreJob{work: work, Restore: created, Target: target, DestinationID: dest.ID, DestName: dest.Name, disk: dest.disk()})
 	return s.deps.Repo.GetRestore(ctx, created.ID)
 }
 
@@ -305,12 +339,15 @@ func (s *service) VerifyTarget(ctx context.Context, targetID, destinationID, sna
 	if err != nil {
 		return s.failRestore(ctx, rec, fmt.Sprintf("resolve target: %v", err))
 	}
+	if err := s.allow(ctx, &rec); err != nil {
+		return Restore{}, err
+	}
 	created, err := s.deps.Repo.CreateRestore(ctx, rec)
 	if err != nil {
 		return Restore{}, fmt.Errorf("create restore: %w", err)
 	}
 	work.Queue(created.ID)
-	s.executor.Submit(RestoreJob{work: work, Restore: created, Target: target, DestinationID: dest.ID, DestName: dest.Name})
+	s.submit(RestoreJob{work: work, Restore: created, Target: target, DestinationID: dest.ID, DestName: dest.Name, disk: dest.disk()})
 	return s.deps.Repo.GetRestore(ctx, created.ID)
 }
 
@@ -321,21 +358,26 @@ func (s *service) VerifyTarget(ctx context.Context, targetID, destinationID, sna
 // never returns an error — failures are persisted onto the record.
 func (s *service) executeJob(ctx context.Context, job RestoreJob) {
 	defer job.work.Done()
-	ctx = job.work.Start(ctx)
-	control := newWorkerControl(ctx)
-	job.control = control
-	s.registerWorker(job.Restore.ID, control)
-	defer s.completeWorker(job.Restore.ID, control)
-	ctx = control.ctx
+	defer func() {
+		if next, ok := s.turns.leave(job.disk); ok {
+			// Not from this worker: a full queue would wait for the workers.
+			go s.hand(next)
+		}
+	}()
+	ctx, mine := job.control.start(job.work.Start(ctx), job.Restore.Limit)
+	if !mine {
+		return
+	}
+	defer s.completeWorker(job.Restore.ID, job.control)
 	// Resolve again in the worker immediately before repository use. Requests
 	// may sit in the queue while a removable volume is unplugged or remounted.
 	dest, err := s.deps.Destinations.DestinationForRestore(ctx, job.DestinationID)
 	if err != nil {
-		s.finishFailed(ctx, job.Restore.ID, fmt.Sprintf("re-resolve destination before repository use: %v", err))
+		s.finishFailedJob(ctx, job, fmt.Errorf("re-resolve destination before repository use: %w", err))
 		return
 	}
 	if dest.Name != job.DestName {
-		s.finishFailed(ctx, job.Restore.ID, "destination identity changed while restore was queued")
+		s.finishFailedJob(ctx, job, errors.New("destination identity changed while restore was queued"))
 		return
 	}
 	switch job.Restore.Mode {
@@ -391,7 +433,7 @@ func (s *service) runRestore(ctx context.Context, job RestoreJob) {
 		}
 		return nil
 	}()
-	cleanupErr := s.deps.RemoveAll(artifactDir)
+	cleanupErr := s.deps.RemoveAll(artifactDir, ctx.Err)
 	if workErr != nil {
 		if cleanupErr != nil {
 			workErr = fmt.Errorf("%w; scratch cleanup: %v", workErr, cleanupErr)
@@ -413,26 +455,36 @@ func (s *service) runVerify(ctx context.Context, job RestoreJob) {
 	id := job.Restore.ID
 	if err := s.deps.Repo.UpdateRestoreStatus(ctx, id, EventStartVerify); err != nil {
 		s.logf("restore %s -> verifying: %v", id, err)
-		s.finishFailedJob(ctx, job, fmt.Sprintf("could not persist verifying transition: %v", err))
+		s.finishFailedJob(ctx, job, fmt.Errorf("could not persist verifying transition: %w", err))
 		return
 	}
 
 	scratch, err := s.newVerifyScratch(ctx, id)
 	if err != nil {
-		s.finishFailedJob(ctx, job, fmt.Sprintf("scratch dir: %v", err))
+		s.finishFailedJob(ctx, job, fmt.Errorf("scratch dir: %w", err))
 		return
 	}
-	defer scratch.release()
+	leaves := false
+	defer func() {
+		if !leaves {
+			scratch.release()
+		}
+	}()
 	scratchDir := scratch.payload
-	workErr, checksum := func() (error, string) {
+	reading, over := s.deps.Disks.Background(ctx, job.disk)
+	workErr, checksum := func(ctx context.Context) (error, string) {
 		if err := s.withResolvedDestination(ctx, job, func(name string) error {
-			if err := s.deps.Engine.SnapshotRestore(ctx, name, job.Restore.SnapshotID, scratchDir); err != nil {
-				return fmt.Errorf("snapshot restore: %w", err)
-			}
-			if job.Target.Kind != sources.KindWorkspace {
+			stopWatch := s.watchProgress(ctx, job, arrivedIn(scratchDir))
+			restoreErr := s.deps.Engine.SnapshotRestore(ctx, name, job.Restore.SnapshotID, scratchDir)
+			stopWatch()
+			// A workspace is written once more below, but not after a failure.
+			if restoreErr != nil || job.Target.Kind != sources.KindWorkspace {
 				if err := scratch.markCleanupReady(id); err != nil {
 					s.logf("verify scratch %s cleanup proof unavailable: %v", id, err)
 				}
+			}
+			if restoreErr != nil {
+				return fmt.Errorf("snapshot restore: %w", restoreErr)
 			}
 			// Full 100% byte-verify. CRITICAL INVARIANT (OT-P0-006): a verify
 			// failure must NEVER set status=verified or last_verified_at.
@@ -458,7 +510,7 @@ func (s *service) runVerify(ctx context.Context, job RestoreJob) {
 					s.logf("verify scratch %s cleanup proof unavailable: %v", id, err)
 				}
 			}
-			cleanupErr := s.deps.RemoveAll(materialized)
+			cleanupErr := s.deps.RemoveAll(materialized, ctx.Err)
 			if restoreErr != nil {
 				return fmt.Errorf("workspace materialization: %w; cleanup: %v", restoreErr, cleanupErr), ""
 			}
@@ -467,22 +519,43 @@ func (s *service) runVerify(ctx context.Context, job RestoreJob) {
 			}
 		}
 
-		checksum, err := checksumDir(scratchDir)
+		var hashed atomic.Int64
+		stopWatch := s.watchProgress(ctx, job, func(context.Context) (int64, error) { return hashed.Load(), nil })
+		checksum, err := checksumDir(ctx, scratchDir, &hashed)
+		stopWatch()
 		if err != nil {
 			return fmt.Errorf("checksum: %w", err), ""
 		}
 		return nil, checksum
-	}()
-	cleanupErr := s.removeVerifyScratch(scratch.dir)
+	}(reading)
+	if workErr != nil && makeway.GaveWay(reading) {
+		over()
+		s.finishFailedJob(ctx, job, fmt.Errorf("%w: %w", context.Cause(reading), workErr))
+		// Removing a large copy between backups can take a day. That is no work
+		// a restart waits for: the next server removes the rest. Scheduled tests
+		// wait for it, so that such copies don't pile up; see Reading.
+		leaves = true
+		cleared := s.turns.clear(job.disk)
+		s.cleanup.Go(func() {
+			defer cleared()
+			defer scratch.release()
+			if err := s.removeVerifyScratch(s.baseContext(), scratch.dir, job.disk); err != nil {
+				s.logf("verify scratch %s retained: %v", id, err)
+			}
+		})
+		return
+	}
+	over() // From here on a backup takes nothing away from the result.
+	cleanupErr := s.removeVerifyScratch(context.WithoutCancel(ctx), scratch.dir, job.disk)
 	if workErr != nil {
 		if cleanupErr != nil {
 			workErr = fmt.Errorf("%w; scratch cleanup: %v", workErr, cleanupErr)
 		}
-		s.finishFailedJob(ctx, job, workErr.Error())
+		s.finishFailedJob(ctx, job, workErr)
 		return
 	}
 	if cleanupErr != nil {
-		s.finishFailedJob(ctx, job, fmt.Sprintf("scratch cleanup: %v", cleanupErr))
+		s.finishFailedJob(ctx, job, fmt.Errorf("scratch cleanup: %w", cleanupErr))
 		return
 	}
 
@@ -490,7 +563,8 @@ func (s *service) runVerify(ctx context.Context, job RestoreJob) {
 }
 
 // withResolvedDestination makes the repository locator current immediately
-// before a Kopia read and holds DBM's destination lock through that operation.
+// before a Kopia read. A read takes no lock that a backup waits for; see turns
+// and makeway.
 func (s *service) withResolvedDestination(ctx context.Context, job RestoreJob, use func(string) error) error {
 	return s.deps.Destinations.WithResolvedDestinationForRead(ctx, job.DestinationID, func(current DestinationForRestore) error {
 		if current.ID != job.DestinationID || current.Name != job.DestName {
@@ -514,7 +588,7 @@ func (s *service) finishFailed(ctx context.Context, id, errMsg string) {
 			s.logf("failed restore %s platform receipt read: %v", id, err)
 			return
 		}
-		if restore.Mode == ModeVerify {
+		if restore.Mode == ModeVerify && restore.CutOff == "" {
 			if err := s.deps.PlatformReceipts.Record(ctx, platformreceipts.Input{
 				Capability: "scratch_restore", Outcome: "failed", Operation: restore.ID,
 				TargetID: restore.TargetID, DestinationID: restore.DestinationID,
@@ -549,12 +623,18 @@ func (s *service) Reconcile(ctx context.Context) error {
 	if scratchErr != nil {
 		s.logf("verify scratch reconciliation deferred: %v", scratchErr)
 	}
-	const reason = "reconciled: process restarted while restore was in-flight"
 	now := s.deps.Clock.Now().UTC()
 	failed := 0
 	for _, r := range orphans {
 		if active[r.ID] || (scratchErr != nil && r.Mode == ModeVerify) {
 			continue
+		}
+		reason := "reconciled: process restarted while restore was in-flight"
+		if r.Mode == ModeVerify {
+			reason = interrupted
+			if err := s.deps.Repo.RecordCutOff(ctx, r.ID, CutOffInterrupted); err != nil {
+				s.logf("reconcile verify %s: %v", r.ID, err)
+			}
 		}
 		if err := s.deps.Repo.FinishRestore(ctx, r.ID, EventFail, "", time.Time{}, now, reason); err != nil {
 			s.logf("reconcile restore %s: %v", r.ID, err)
@@ -635,10 +715,14 @@ func isNonEmptyDir(path string) (bool, error) {
 // link target (never followed) — a restored tree can contain links to
 // directories (e.g. ~/.vrooli/state's codex session trees), which os.Open would
 // choke on, and following them would reach outside the snapshot entirely.
-func checksumDir(dir string) (string, error) {
+// hashed counts the bytes read so far.
+func checksumDir(ctx context.Context, dir string, hashed *atomic.Int64) (string, error) {
 	h := sha256.New()
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
 			return err
 		}
 		if d.IsDir() {
@@ -660,7 +744,7 @@ func checksumDir(dir string) (string, error) {
 			return err
 		}
 		defer f.Close()
-		if _, err := io.Copy(h, f); err != nil {
+		if _, err := io.Copy(h, untilDone{ctx, f, hashed}); err != nil {
 			return err
 		}
 		return nil
@@ -674,7 +758,9 @@ func checksumDir(dir string) (string, error) {
 // ChecksumDirectory returns the same deterministic content digest persisted by
 // DBM's terminal verify lifecycle. Callers use it only on bounded private
 // materializations whose extraction limits were checked before restore.
-func ChecksumDirectory(dir string) (string, error) { return checksumDir(dir) }
+func ChecksumDirectory(dir string) (string, error) {
+	return checksumDir(context.Background(), dir, new(atomic.Int64))
+}
 
 // sanitize keeps path fragments filesystem-safe.
 func sanitize(s string) string {
@@ -686,4 +772,21 @@ func sanitize(s string) string {
 			return '_'
 		}
 	}, s)
+}
+
+// untilDone counts what is read, and ends with ctx in the middle of a large
+// file too.
+type untilDone struct {
+	ctx  context.Context
+	r    io.Reader
+	read *atomic.Int64
+}
+
+func (u untilDone) Read(p []byte) (int, error) {
+	if err := u.ctx.Err(); err != nil {
+		return 0, err
+	}
+	n, err := u.r.Read(p)
+	u.read.Add(int64(n))
+	return n, err
 }

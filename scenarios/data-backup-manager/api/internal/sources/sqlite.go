@@ -3,10 +3,13 @@ package sources
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/folders"
 	_ "modernc.org/sqlite" // register "sqlite" driver
 )
 
@@ -43,6 +46,9 @@ func (c *sqliteCapturer) Capture(ctx context.Context, spec CaptureSpec) (Artifac
 		return Artifact{}, fmt.Errorf("sqlite capture: mkdir stage: %w", err)
 	}
 	dst := filepath.Join(dir, sqliteSnapshotFile)
+	if err := roomForCopy(spec.Locator, dir); err != nil {
+		return Artifact{}, fmt.Errorf("sqlite capture: %w", err)
+	}
 
 	// Open arbitrary target DBs through api-core/database so this external
 	// capture path gets the same retry/backoff behavior as scenario DB opens.
@@ -59,7 +65,7 @@ func (c *sqliteCapturer) Capture(ctx context.Context, spec CaptureSpec) (Artifac
 
 	// VACUUM INTO writes a consistent, compacted copy at the given path.
 	// The destination must not exist (SQLite refuses to overwrite).
-	if _, err := db.Exec(fmt.Sprintf("VACUUM INTO '%s'", dst)); err != nil {
+	if _, err := db.ExecContext(ctx, fmt.Sprintf("VACUUM INTO '%s'", dst)); err != nil {
 		return Artifact{}, fmt.Errorf("sqlite capture: VACUUM INTO %q: %w", dst, err)
 	}
 
@@ -68,6 +74,55 @@ func (c *sqliteCapturer) Capture(ctx context.Context, spec CaptureSpec) (Artifac
 		bytes = info.Size()
 	}
 	return Artifact{Path: dir, Bytes: bytes}, nil
+}
+
+// sqliteHeader begins every SQLite database.
+const sqliteHeader = "SQLite format 3\x00"
+
+// sqliteCompanions are the files SQLite keeps beside an open database.
+var sqliteCompanions = []string{"-wal", "-shm", "-journal"}
+
+// IsSQLite reports whether the file at path is a SQLite database. One that was
+// never written to is empty, and is none.
+func IsSQLite(path string) bool {
+	file, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	head := make([]byte, len(sqliteHeader))
+	_, err = io.ReadFull(file, head)
+	return err == nil && string(head) == sqliteHeader
+}
+
+// BelongsToSQLite reports whether path is a SQLite database or one of the files
+// SQLite keeps beside one.
+func BelongsToSQLite(path string) bool {
+	for _, suffix := range sqliteCompanions {
+		if database, ok := strings.CutSuffix(path, suffix); ok && IsSQLite(database) {
+			return true
+		}
+	}
+	return IsSQLite(path)
+}
+
+// roomForCopy refuses a copy that would fill the disk it goes to. The copy is
+// at most as large as the database and what waits to be written into it.
+func roomForCopy(database, dir string) error {
+	var bytes int64
+	for _, path := range []string{database, database + "-wal"} {
+		if info, err := os.Stat(path); err == nil {
+			bytes += info.Size()
+		}
+	}
+	room, err := new(folders.Rooms).Check(dir, bytes)
+	if err != nil {
+		return fmt.Errorf("look for room for a copy of %q: %w", database, err)
+	}
+	if !room.Enough() {
+		return fmt.Errorf("no room for a copy of %q: it needs %d MB beside %q, and %d MB can be used there", database, room.Needs>>20, dir, room.Has>>20)
+	}
+	return nil
 }
 
 // Restore copies the captured snapshot.db out of the artifact directory at

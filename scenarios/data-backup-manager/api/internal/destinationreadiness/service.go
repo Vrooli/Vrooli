@@ -845,7 +845,7 @@ func capacityInputFor(in AnalyzeInput) capacity.Input {
 	return capacity.Input{
 		LogicalSourceBytes: in.SelectedTargetBytes,
 		RetainedSnapshots:  max(in.RetentionCopies, 1),
-		FirstCopy:          true,
+		UncopiedBytes:      in.SelectedTargetBytes,
 		Policy:             capacity.PolicyStrict,
 		ReserveBytes:       -1,
 	}

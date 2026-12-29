@@ -242,20 +242,20 @@ wire replay — promoting both flows to Level 5.
 
 ### 2026-05-26 — Source resource-CLI surfaces are assumed, not yet reconciled
 
-**Symptom:** The postgres/redis/qdrant/object source capturers shell out to
-`resource-postgres|redis|qdrant|minio` with an assumed subcommand/flag surface
-(e.g. `resource-postgres dump --database <n> --output <f>`). The real resource
-CLIs may differ.
+**Symptom:** The redis/qdrant/object source capturers shell out to
+`resource-redis|qdrant|minio` with an assumed subcommand/flag surface. The real
+resource CLIs may differ. Postgres is reconciled: `resource-postgres` has the commands
+that `api/internal/sources/postgres.go` calls.
 
 **Root cause:** The capturers were built to the design ideal before each source
 resource CLI's exact surface was verified. Their unit tests assert the argv we
 build; the round-trip integration tests are gated behind `DBM_SOURCE_INTEGRATION=1`.
 
-**Workaround:** Filesystem + SQLite kinds need no resource and round-trip in
-default tests. The other four are integration-gated and inert until enabled.
+**Workaround:** Filesystem, SQLite and Postgres are proven. The other three are
+integration-gated and inert until enabled.
 
 **Real fix:** Run each gated integration test against the real resource, then
-reconcile the argv in `api/internal/sources/{postgres,redis,qdrant,object}.go`
+reconcile the argv in `api/internal/sources/{redis,qdrant,object}.go`
 with the actual CLI (fix-substrate the resource CLI if a needed verb is
 missing). Update the assumed-surface table in the source files.
 
@@ -1558,11 +1558,9 @@ about 46 GB. The restore process kept running after the drill record failed.
 large snapshot on this spinning USB drive takes roughly an hour to restore and
 hash, so the bound was shorter than the work it was bounding.
 
-**Fix:** the default is now three hours, because the verified restore also does
-a 100% byte-verify and a tree checksum after the restore itself. The drill still
-fails closed on a genuinely stuck restore. A timed-out drill does not cancel the
-linked restore; the restore record remains the authority for whether the bytes
-verified.
+**Fix:** the limit is three hours, because the verified restore also does a 100%
+byte-verify and a tree checksum after the restore itself. It belongs to the
+restore, and the drill's patience follows from it; see the entry of 2026-12-25.
 
 **Refs:** `api/internal/drills/service.go` `NewService`,
 `api/internal/drills/service.go` `execute`.
@@ -1596,3 +1594,137 @@ verified.
 **Owner:** Data Backup Manager health posture, preflight and Vrooli provider lifecycle.
 
 **Refs:** `api/adapters.go`, `api/internal/preflight/preflight.go`.
+
+**Superseded:** these limits stopped healthy backups on a slow disk. See the entry
+of 2026-12-26.
+
+### 2026-12-25 — a restore nobody waited for stopped nearly all backups (fixed in source)
+
+**Symptom:** a recovery drill gave up after three hours, and its restore ran on
+for more than fifteen. The backup disk was 99.8% busy, and nearly every backup
+and drill failed with `repository_invalid` or `process_interrupted`.
+
+**Root cause:** the drill only recorded its own failure. Nothing limited the
+restore, and the one way to cancel it had no caller. Restores take no lock that
+a backup waits for, on purpose, so that reading stays possible during a backup;
+nothing else kept the two apart. A repository check that ran out of time was
+reported as an invalid repository, because a killed command names only its
+signal.
+
+**Fix:** the restore owns its limit, and whoever stops waiting ends it. One
+verification per destination; scheduled drills wait for other work there. A
+check without an answer in time is `destination_busy`. The entry below removes
+the time limit itself.
+
+A verification's limit follows from its copy's size and the speed measured at
+that destination, and one into which too little arrives is stopped. A copy too
+big to test within 24 hours is shown as not tested, with the reason.
+
+**Still open:** kopia's own check after the restore (`snapshot verify`) reads the
+copy a second time without telling how far it is, so only the time limit ends one
+that hangs there. Watching it takes the I/O counters of its processes, which each
+system keeps elsewhere. The restore before it and the hashing after it are
+watched, but a single read that the local disk never answers can't be ended.
+The numbers behind the limits are estimates until enough verifications finished.
+
+**Refs:** `api/internal/restores/{worker_control,turns,verify_scratch}.go`,
+`api/internal/drills/service.go`, `api/drill_traffic_test.go`.
+
+### 2026-12-26 — two weeks without backups on a slow disk (fixed in source)
+
+**Symptom:** from 14 December about 16 runs a day failed and one or two finished.
+Healthy repositories were called invalid, and many apps' last good backup was a
+week old. The daily notice named plans, and a plan with one fresh item looked fresh.
+
+**Root cause:** the check before each run opened the repository five times and
+measured it, all within two minutes. On the USB disk one opening takes from ten
+seconds to more than 90, and measuring took 97 seconds for 9,097 files. Runs that got
+through opened it again for every app. Verifications read from the same disk all
+the while, and health opened every repository again and again.
+
+Two more causes hid behind it. `resource-kopia` refused to start while it could not
+rebuild itself for lack of memory, which was recorded as `destination_capacity`
+although the disk had room. And a
+plan whose only app lacked its file got "readiness is unknown" for the whole disk,
+because without a size its capacity check had no answer.
+
+One opening is that slow because of kopia's cache. The storage policy of the host
+keeps it on the USB disk too, and kopia looks up every cached file before any
+command begins: 11,455 of them for one repository, which took up to 14 minutes.
+Most commands were ended during that. Three other repositories never had kopia's
+maintenance; the largest of them has 19,480 index files to read.
+
+**Fix:** see "Scheduled backup run" and "Storage-limit block" in
+`docs/concepts/FLOWS.md`. One listing proves the repository, measuring happens
+apart, no total time limit remains, and everything else on the disk makes way.
+`resource-kopia` keeps almost no contents in a cache on the repository's own disk,
+and begins with an empty folder for it, so nothing looks through the old one.
+Maintenance is built as part of upkeep, before measuring and before tests of
+backups, and is off until the operator has agreed (`DBM_CLEAN_UP` in
+`.vrooli/service.json`). Kopia's own at the end of a backup is off for good.
+
+**Still open:** the first command per repository reads its index files once into the
+new cache; the old cache folders (`<cache root>/repos`) stay until somebody deletes
+them. A repository that was never maintained stays slow until a person starts its
+first maintenance, and two of the three accept it only from `root`. Every
+connect that was ended left a `.connect-*` entry in the repository's config folder,
+thousands by now. `resource-kopia repo status` ends itself after 90 seconds
+(`resources/kopia/cli/internal/repo/repo.go`); backups no longer ask for it. How
+much a run adds on disk is no longer measured, so the dedup figure on the overview
+ends with the older runs.
+
+**Refs:** `api/slow_disk_test.go`, `api/internal/makeway`,
+`api/internal/destinations/{proof,usage,upkeep,maintenance}.go`,
+`api/internal/engine/{attention,outdated}.go`, `api/internal/backupage`.
+
+### 2026-12-26 — nobody can say yet that a much smaller backup is right
+
+**Symptom:** Health goes on naming an item that became much smaller on purpose, and
+its older snapshots all stay.
+
+**Root cause:** `shrunk_units` is only cleared when at least half of the size
+is back. There is no
+call for a person to confirm the new size.
+
+**Workaround:** None. It costs little room, because the new snapshots are small.
+
+**Real fix:** A call and a button on the overview, see the second release.
+
+**Owner:** unassigned
+
+**Refs:** `api/internal/runs/shrink.go`
+
+### 2026-12-26 — a snapshot audit gives each SQLite database two seconds
+
+**Symptom:** An audit of a large database, or of one on a slow disk, says "not
+checked, because reading it took too long", and the audit doesn't match.
+
+**Root cause:** `api/internal/audits/dbcheck.go` limits opening the file and its
+integrity check together to two seconds, whatever the size.
+
+**Workaround:** None needed. The message says nothing about damage.
+
+**Real fix:** A limit that follows progress, as for reading a repository.
+
+**Owner:** unassigned
+
+**Refs:** `api/internal/audits/dbcheck.go`, `comparator.go`
+
+### 2026-12-28 — the readiness check of a large plan loses its answer
+
+**Symptom:** `runs preflight` on a plan with hundreds of sources ends in a timeout or an
+empty reply, although the log shows that the check finished.
+
+**Root cause:** The check adds up every file of the plan, which takes about three minutes on
+`declared-targets-local`. The server allows two minutes for an answer (`WriteTimeout` in
+`api/main.go`) and the command waits three. A run is not affected, because it checks in the
+background.
+
+**Workaround:** Start the plan. The run says within minutes whether it was accepted.
+
+**Real fix:** The check starts in the background and is asked for its result, as runs and
+restores are.
+
+**Owner:** unassigned
+
+**Refs:** `api/handlers/runs/connect_handler.go`, `api/main.go`

@@ -71,6 +71,7 @@ export const strings = {
     weeklyMissing: "drills.weeklyMissing",
     weeklyPending: "drills.weeklyPending",
     weeklyFailed: "drills.weeklyFailed",
+    weeklyNotTested: "drills.weeklyNotTested",
     weeklyStale: "drills.weeklyStale",
     weeklyRetired: "drills.weeklyRetired",
     weeklyManual: "drills.weeklyManual",
@@ -107,6 +108,7 @@ export const strings = {
       running: "status.drill.running",
       verified: "status.drill.verified",
       failed: "status.drill.failed",
+      notTested: "status.drill.notTested",
     },
     usage: {
       unknown: "status.usage.unknown",
@@ -154,6 +156,7 @@ export const strings = {
     },
   },
   posture: {
+    notTested: "posture.notTested",
     title: "posture.title",
     loading: "posture.loading",
     error: "posture.error",

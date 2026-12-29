@@ -2,6 +2,7 @@ package drills
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"sort"
@@ -37,13 +38,17 @@ type Deps struct {
 	Snapshots     SnapshotLookup
 	Readiness     DestinationReadiness
 	Restores      RestoreRunner
+	Traffic       DestinationTraffic
 	Notifications NotificationPublisher
 	Clock         Clock
 	BaseContext   context.Context
 	Workers       int
 	PollInterval  time.Duration
-	PollTimeout   time.Duration
-	Logger        *log.Logger
+	// Grace is what a drill waits beyond the restore's own limit, for the
+	// restore to remove its scratch folder and record its result on a slow
+	// disk. Zero uses an hour.
+	Grace  time.Duration
+	Logger *log.Logger
 }
 
 // DestinationReadiness supplies the same read-only destination gate used by
@@ -70,6 +75,8 @@ type service struct {
 	notificationTimerMu     sync.Mutex
 	notificationTimer       *time.Timer
 	notificationTimerClosed bool
+	// waiting is why scheduled drills wait, by destination. Only RunDue uses it.
+	waiting map[string]string
 }
 
 const (
@@ -90,19 +97,14 @@ func NewService(d Deps) Service {
 	if d.PollInterval <= 0 {
 		d.PollInterval = time.Second
 	}
-	if d.PollTimeout <= 0 {
-		// A large research snapshot takes about an hour just to restore on
-		// this host, and the verified restore then does a 100% byte-verify and
-		// a tree checksum. A 30-minute poll bound marked it failed while the
-		// restore was still making progress. Keep a bound, but one sized for
-		// the whole restore + verify + checksum path.
-		d.PollTimeout = 3 * time.Hour
+	if d.Grace <= 0 {
+		d.Grace = time.Hour
 	}
 	if d.Logger == nil {
 		d.Logger = log.Default()
 	}
 	ctx, cancel := context.WithCancel(d.BaseContext)
-	s := &service{deps: d, queue: make(chan drillJob, 128), ctx: ctx, cancel: cancel}
+	s := &service{deps: d, queue: make(chan drillJob, 128), ctx: ctx, cancel: cancel, waiting: map[string]string{}}
 	for i := 0; i < d.Workers; i++ {
 		s.wg.Add(1)
 		go s.worker(ctx)
@@ -302,43 +304,42 @@ func (s *service) execute(ctx context.Context, d Drill) {
 		return
 	}
 	r, err := s.deps.Restores.VerifyTarget(ctx, d.TargetID, d.DestinationID, d.SnapshotID)
+	var untestable ErrNotTestable
+	if errors.As(err, &untestable) {
+		s.finish(ctx, d.ID, EventSkip, untestable.Why, tooBigAction)
+		return
+	}
 	if err != nil {
 		s.fail(ctx, d.ID, fmt.Sprintf("start verified restore: %v", err))
 		return
 	}
 	if err := s.deps.Repo.AttachRestore(ctx, d.ID, r.ID); err != nil {
 		s.deps.Logger.Printf("drills: record restore %s: %v", d.ID, err)
-		s.failWithAction(ctx, d.ID, fmt.Sprintf("verified restore started but drill linkage could not be persisted: %v", err), "inspect the linked restore and catalog storage before retrying the drill")
+		s.giveUp(ctx, d, r.ID, EventFail, fmt.Sprintf("verified restore started but drill linkage could not be persisted: %v", err), "check catalog storage before retrying the drill")
 		return
 	}
-	deadline := time.Now().Add(s.deps.PollTimeout)
+	// A restore waits for its turn at the destination first, behind one that may
+	// take the longest there is. Its own limit counts from its turn.
+	patience, waitsForTurn := s.deps.Restores.LongestVerify()+s.deps.Grace, true
+	deadline := time.Now().Add(patience)
 	for {
 		current, err := s.deps.Restores.GetRestore(ctx, r.ID)
 		if err != nil {
-			s.fail(ctx, d.ID, fmt.Sprintf("get verified restore: %v", err))
+			if ctx.Err() != nil {
+				return
+			}
+			s.giveUp(ctx, d, r.ID, EventFail, fmt.Sprintf("get verified restore: %v", err), "")
 			return
 		}
-		switch strings.ToLower(current.Status) {
-		case "verified":
-			if err := s.deps.Repo.Finish(ctx, d.ID, EventVerify, "", "", s.deps.Clock.Now().UTC()); err != nil {
-				// A successful restore without durable drill evidence is not a
-				// successful drill. Try to leave an explicit failed record rather
-				// than silently abandoning the requested/running row.
-				reason := fmt.Sprintf("verified restore succeeded but drill evidence could not be committed: %v", err)
-				s.deps.Logger.Printf("drills: finish verified %s: %v", d.ID, err)
-				s.failWithAction(ctx, d.ID, reason, "retry the drill after confirming catalog storage is healthy; the linked restore was verified but drill evidence was not committed")
-			}
+		if s.conclude(ctx, d, current) {
 			return
-		case "failed":
-			reason := current.Error
-			if reason == "" {
-				reason = "verified restore failed"
-			}
-			s.fail(ctx, d.ID, reason)
-			return
+		}
+		if waitsForTurn && !strings.EqualFold(current.Status, "requested") {
+			patience, waitsForTurn = r.Limit+s.deps.Grace, false
+			deadline = time.Now().Add(patience)
 		}
 		if time.Now().After(deadline) {
-			s.fail(ctx, d.ID, "verified restore did not reach a terminal state before the drill timeout")
+			s.giveUp(ctx, d, r.ID, EventCutOff, fmt.Sprintf("The test did not end within %s. That says nothing about whether the backup is good", patience), "")
 			return
 		}
 		t := time.NewTimer(s.deps.PollInterval)
@@ -351,13 +352,82 @@ func (s *service) execute(ctx context.Context, d Drill) {
 	}
 }
 
+// conclude records the drill's result if its restore has one.
+func (s *service) conclude(ctx context.Context, d Drill, restore Restore) bool {
+	switch strings.ToLower(restore.Status) {
+	case "verified":
+		if err := s.deps.Repo.Finish(ctx, d.ID, EventVerify, "", "", s.deps.Clock.Now().UTC()); err != nil {
+			// A successful restore without durable drill evidence is not a
+			// successful drill. Try to leave an explicit failed record rather
+			// than silently abandoning the requested/running row.
+			reason := fmt.Sprintf("verified restore succeeded but drill evidence could not be committed: %v", err)
+			s.deps.Logger.Printf("drills: finish verified %s: %v", d.ID, err)
+			s.failWithAction(ctx, d.ID, reason, "retry the drill after confirming catalog storage is healthy; the linked restore was verified but drill evidence was not committed")
+		}
+		return true
+	case "failed":
+		reason := restore.Error
+		if reason == "" {
+			reason = "verified restore failed"
+		}
+		if restore.NoRoom {
+			s.finish(ctx, d.ID, EventSkip, reason, tooBigAction)
+		} else if restore.Interrupted {
+			s.finish(ctx, d.ID, EventSkip, reason, interruptedAction)
+		} else if restore.CutOff {
+			s.finish(ctx, d.ID, EventCutOff, reason, cutOffAction)
+		} else {
+			s.fail(ctx, d.ID, reason)
+		}
+		return true
+	}
+	return false
+}
+
+// giveUp ends the restore this drill stops waiting for, and ends the drill
+// only when the restore's processes are gone. Until then the drill counts as
+// running, so no other one starts on that destination.
+func (s *service) giveUp(ctx context.Context, d Drill, restoreID string, event Event, reason, nextAction string) {
+	restore, err := s.deps.Restores.CancelVerify(ctx, restoreID, "its recovery drill stopped waiting")
+	switch {
+	case ctx.Err() != nil:
+		return // The server stops, and its restores stop with it.
+	case err != nil:
+		reason += fmt.Sprintf("; its restore could not be stopped: %v", err)
+	case strings.EqualFold(restore.Status, "verified") && nextAction == "":
+		s.conclude(ctx, d, restore)
+		return
+	default:
+		reason += "; its restore was stopped"
+	}
+	if nextAction == "" {
+		nextAction = drillFailureAction
+		if event == EventCutOff {
+			nextAction = cutOffAction
+		}
+	}
+	s.finish(ctx, d.ID, event, reason, nextAction)
+}
+
+const drillFailureAction = "inspect the linked restore record and repair the backup destination or source before retrying"
+
+const interruptedAction = "nothing to do where drills are scheduled: the next one starts as soon as the destination is free"
+
+const tooBigAction = "to have it tested, make the backup smaller or keep a copy at a faster destination"
+
+const cutOffAction = "check the connection to the backup destination, then run the drill again"
+
 func (s *service) fail(ctx context.Context, id, reason string) {
-	s.failWithAction(ctx, id, reason, "inspect the linked restore record and repair the backup destination or source before retrying")
+	s.failWithAction(ctx, id, reason, drillFailureAction)
 }
 
 func (s *service) failWithAction(ctx context.Context, id, reason, nextAction string) {
+	s.finish(ctx, id, EventFail, reason, nextAction)
+}
+
+func (s *service) finish(ctx context.Context, id string, event Event, reason, nextAction string) {
 	s.failureStateMu.Lock()
-	err := s.deps.Repo.Finish(ctx, id, EventFail, reason, nextAction, s.deps.Clock.Now().UTC())
+	err := s.deps.Repo.Finish(ctx, id, event, reason, nextAction, s.deps.Clock.Now().UTC())
 	s.failureStateMu.Unlock()
 	if err != nil {
 		s.deps.Logger.Printf("drills: finish %s: %v", id, err)
@@ -415,7 +485,10 @@ func (s *service) RunDue(ctx context.Context) error {
 		return err
 	}
 	now := s.deps.Clock.Now().UTC()
-	prefetch := min(s.deps.Workers, cap(s.queue))
+	inUse, active, err := s.drilledDestinations(ctx)
+	if err != nil {
+		return err
+	}
 	for _, p := range plans {
 		if !p.Enabled || p.DrillSchedule == "" || p.DrillSchedule == "manual" {
 			continue
@@ -429,37 +502,100 @@ func (s *service) RunDue(ctx context.Context) error {
 		}
 		for _, tid := range p.TargetIDs {
 			for _, did := range p.DestinationIDs {
-				// The scheduler runs serially. Leave any excess due units for the
-				// next tick so the lifecycle fence only has a small backlog to drain.
-				if len(s.queue) >= prefetch {
+				// Leave any excess due units for the next tick. A drill that waits
+				// for a worker would start long after its destination was free.
+				if active >= s.deps.Workers {
 					return nil
 				}
 				last, ok, e := s.deps.Repo.LatestForUnit(ctx, p.ID, tid, did)
 				if e != nil {
 					return e
 				}
+				key := fmt.Sprintf("scheduled:%s:%s:%s:%d", p.ID, tid, did, now.Truncate(interval).UnixNano())
+				again := false
 				if ok {
 					if IsActive(last.Status) {
 						continue
+					}
+					if again = s.wasInterrupted(ctx, last); again {
+						key += ":after:" + last.ID
 					}
 					at := last.FinishedAt
 					if at.IsZero() {
 						at = last.RequestedAt
 					}
-					if !at.IsZero() && now.Sub(at) < interval {
+					if !again && !at.IsZero() && now.Sub(at) < interval {
 						continue
 					}
 				}
-				key := fmt.Sprintf("scheduled:%s:%s:%s:%d", p.ID, tid, did, now.Truncate(interval).UnixNano())
-				if _, e = s.Run(ctx, p.ID, tid, did, key, true); e != nil {
+				if !s.mayRead(ctx, inUse, did) {
+					continue
+				}
+				started, e := s.Run(ctx, p.ID, tid, did, key, true)
+				if e != nil {
 					if _, active := e.(ErrAlreadyActive); !active {
 						return e
 					}
+				}
+				if e != nil || IsActive(started.Status) {
+					inUse[did] = true
+					active++
 				}
 			}
 		}
 	}
 	return nil
+}
+
+// wasInterrupted reports whether a drill ended without a result only because
+// the server stopped or a backup came first.
+func (s *service) wasInterrupted(ctx context.Context, d Drill) bool {
+	if d.Status != StatusNotTested {
+		return false
+	}
+	if d.RestoreID == "" {
+		// It never began, unless its restore was refused.
+		return d.StartedAt.IsZero()
+	}
+	restore, err := s.deps.Restores.GetRestore(ctx, d.RestoreID)
+	return err == nil && restore.Interrupted
+}
+
+// drilledDestinations lists where drills are active, and how many there are.
+func (s *service) drilledDestinations(ctx context.Context) (map[string]bool, int, error) {
+	recent, err := s.deps.Repo.List(ctx, "", "", 1000)
+	if err != nil {
+		return nil, 0, err
+	}
+	inUse, active := map[string]bool{}, 0
+	for _, d := range recent {
+		if IsActive(d.Status) {
+			inUse[d.DestinationID] = true
+			active++
+		}
+	}
+	return inUse, active, nil
+}
+
+// mayRead reports whether a scheduled drill may read from the destination now.
+// inUse keeps the answers of this round.
+func (s *service) mayRead(ctx context.Context, inUse map[string]bool, id string) bool {
+	if known, ok := inUse[id]; ok {
+		return !known
+	}
+	why := ""
+	if s.deps.Traffic != nil {
+		var err error
+		if why, err = s.deps.Traffic.InUse(ctx, id); err != nil {
+			why = fmt.Sprintf("its other work is unknown: %v", err)
+		}
+	}
+	if why != "" && s.waiting[id] != why {
+		s.deps.Logger.Printf("drills: due drills on destination %s wait: %s", id, why)
+	}
+	s.waiting[id] = why
+	inUse[id] = why != ""
+	return !inUse[id]
 }
 
 func (s *service) Reconcile(ctx context.Context) error {
@@ -471,7 +607,7 @@ func (s *service) Reconcile(ctx context.Context) error {
 	for _, d := range list {
 		if IsActive(d.Status) {
 			s.failureStateMu.Lock()
-			err := s.deps.Repo.Finish(ctx, d.ID, EventFail, "reconciled: process restarted while recovery drill was in-flight", "retry the recovery drill after verifying service health", now)
+			err := s.deps.Repo.Finish(ctx, d.ID, EventSkip, "The test was interrupted because Data Backup Manager was restarted. That says nothing about whether the backup is good.", interruptedAction, now)
 			s.failureStateMu.Unlock()
 			if err != nil {
 				return err
@@ -554,13 +690,33 @@ func drillFailureTime(drill Drill) time.Time {
 	return drill.RequestedAt.UTC()
 }
 
+// drillOutcome keeps a drill that was cut off from being told as a failed one.
+func drillOutcome(batch []Drill) string {
+	failed, unfinished := false, false
+	for _, drill := range batch {
+		if drill.Status == StatusNotTested {
+			unfinished = true
+		} else {
+			failed = true
+		}
+	}
+	switch {
+	case failed && unfinished:
+		return "failed or did not finish"
+	case unfinished:
+		return "did not finish"
+	}
+	return "failed"
+}
+
 func drillFailureNotification(first Drill, batch []Drill, occurred, batchThrough time.Time) eventbus.DomainEvent {
-	title := "Recovery drill failed"
-	body := fmt.Sprintf("Recovery drill %s failed for plan %s, target %s and destination %s. %s. Next action: %s.", first.ID, first.PlanID, first.TargetID, first.DestinationID, strings.TrimSpace(first.Error), strings.TrimSpace(first.NextAction))
+	outcome := drillOutcome(batch)
+	title := "Recovery drill " + outcome
+	body := fmt.Sprintf("Recovery drill %s %s for plan %s, target %s and destination %s. %s. Next action: %s.", first.ID, outcome, first.PlanID, first.TargetID, first.DestinationID, strings.TrimSuffix(strings.TrimSpace(first.Error), "."), strings.TrimSpace(first.NextAction))
 	dedupeKey := "recovery-drill-failed:" + first.ID
 	correlation := map[string]any{"drill_id": first.ID, "plan_id": first.PlanID, "target_id": first.TargetID, "destination_id": first.DestinationID}
 	if first.Scheduled {
-		title = "Scheduled recovery drill failed"
+		title = "Scheduled recovery drill " + outcome
 	}
 	if len(batch) > 1 {
 		allScheduled := true
@@ -576,11 +732,11 @@ func drillFailureNotification(first Drill, batch []Drill, occurred, batchThrough
 			causeCounts[cause]++
 		}
 		if allScheduled {
-			title = "Scheduled recovery drills failed"
+			title = "Scheduled recovery drills " + outcome
 		} else {
-			title = "Recovery drills failed"
+			title = "Recovery drills " + outcome
 		}
-		body = fmt.Sprintf("%d recovery drills failed across %d plans.", len(batch), len(planCounts))
+		body = fmt.Sprintf("%d recovery drills %s across %d plans.", len(batch), outcome, len(planCounts))
 		causes := make([]string, 0, len(causeCounts))
 		for cause := range causeCounts {
 			causes = append(causes, cause)
@@ -588,17 +744,17 @@ func drillFailureNotification(first Drill, batch []Drill, occurred, batchThrough
 		sort.Strings(causes)
 		for i, cause := range causes {
 			if i == 8 {
-				body += fmt.Sprintf("\n- %d additional failure causes are in Data Backup Manager.", len(causes)-i)
+				body += fmt.Sprintf("\n- %d additional causes are in Data Backup Manager.", len(causes)-i)
 				break
 			}
 			body += fmt.Sprintf("\n- %d: %s", causeCounts[cause], cause)
 		}
 		if len(planCounts) == 1 {
 			for planID, count := range planCounts {
-				body += fmt.Sprintf("\nPlan %s has %d failed target/destination unit(s).", planID, count)
+				body += fmt.Sprintf("\nPlan %s has %d of these target/destination unit(s).", planID, count)
 			}
 		} else {
-			body += "\nThe failures span multiple plans."
+			body += "\nThey span multiple plans."
 		}
 		body += "\nOpen Data Backup Manager's Drills page for each target, destination, and next action."
 		dedupeKey = fmt.Sprintf("recovery-drill-failure-batch:%s:%s", first.ID, batchThrough.Format(time.RFC3339Nano))

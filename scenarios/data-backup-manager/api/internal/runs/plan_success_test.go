@@ -38,7 +38,7 @@ func TestPlanSuccessCountsOnlySucceededOutcomesOfThatPlan(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := repo.FinishRun(ctx, run.ID, runs.EventFail, "failed", at, 0); err != nil {
+		if err := repo.FinishRun(ctx, run.ID, runs.EventFail, "failed", at); err != nil {
 			t.Fatal(err)
 		}
 	}

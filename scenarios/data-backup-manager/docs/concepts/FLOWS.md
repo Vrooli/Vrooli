@@ -29,6 +29,7 @@ formal-model work.
 | Default coverage acceptance | coverage | Operator runs `coverage accept-defaults` (or the UI "Register recommended"). | All non-sensitive discovered durable targets registered; sensitive ones skipped unless opted in. | Idempotent bulk upsert; per-item success/skip/fail. | Coverage service tests (split, dry-run, idempotency, partial failure). |
 | Scheduled backup run | runs | In-process scheduler fires a plan, or operator/scenario triggers on-demand. | One snapshot per target per destination, run + per-target outcomes recorded. | Stateful job with per-target fan-out and partial failure. | Implemented: typed transition owner, SQLite compare-and-swap status updates, outcome-aware terminal invariant checks and event matrix tests; declarative Level 4 contract remains open. |
 | Verified restore | restores | Operator/scenario requests restore or verify of a target. | Target restored to a location, or test-restored to scratch + checksummed (last-verified recorded). | Stateful job with verify gate. | Implemented: domain transition owner, persisted compare-and-swap enforcement, invalid-transition regressions; declarative Level 4 contract remains open. |
+| Keeping a folder | kept | An app asks to keep a folder. | A copy that was read back, until its last day. | copying → checking → kept → gone; failed. Continues after a restart. | `api/internal/kept/kept_test.go`, against a real Kopia repository. |
 | Scheduled recovery drill | drills | Operator requests a drill, or a configured plan schedule becomes due. | A successful snapshot is restored through the verify path and terminal drill evidence records the result. | Stateful queued job linked to a verified restore; startup reconciliation fails orphaned active drills. | Implemented: typed start/verify/fail events, SQLite compare-and-swap transitions, restore-link guard, invalid-state matrix and persistence regressions. |
 | Destination volume recovery | destinationreadiness | Operator confirms or resumes recovery after a volume becomes unavailable. | An identity-bound sequence is completed, paused for inspection, or left pending after a successful dry run. | Crash-resumable journal and ordered host-remediation steps; an ambiguous in-flight repair is never replayed automatically. | Implemented: journal/step transition owners, persisted-state validation, invalid-event matrix and resume/refusal regressions. |
 | Backup-failure recovery | destinations (`repohealth`) | An enabled plan's latest run is stopped by a destination-level reason (blocked preflight or failed run) on a mounted volume. | Read-only diagnosis, safe steps, ONE plain Notification Hub question per destination (subject key `backup-failure:<destination-id>`) kept outstanding until answered, updated in place while the problem changes and withdrawn when it clears; a verified-human answer is applied (record exceptions, repair, or request an agent); a result notice follows. | Durable incident journal per condition and generation; ask ledger; exception records. | Implemented: `backup_failure_test.go`, `decision_subjects_test.go`, `repohealth_test.go`. Live operator answer and live withdrawal unverified. |
@@ -54,6 +55,20 @@ formal-model work.
 - Idempotency: re-registration on boot is the normal path. The catalog
   is a cache; the registration model is reconstructable.
 - Requirements: OT-P0-001.
+
+### Keeping a folder
+
+- Owner domain: kept.
+- Steps:
+  1. Choose a destination with room for the folder, and room here to read it
+     back. Without either, nothing starts and the answer says what is short.
+  2. Read the folder, copy it, restore the copy to scratch, and compare file by
+     file. Only then is it `kept`.
+  3. On its last day its snapshot is deleted. A destination that is unplugged
+     that day is cleared when it is back.
+- A restore goes to a folder that does not exist yet, or is empty. It is
+  compared before it is in place.
+- Idempotency: the same key returns the first copy.
 
 ### Default coverage acceptance
 
@@ -81,6 +96,68 @@ formal-model work.
 - Idempotency: discovery excludes registered targets, so re-running accepts
   nothing new.
 
+### Live data becomes part of the backups
+
+- Owner domain: `api/internal/livedata`, with the targets it registers.
+- Trigger: the start of this app, then every 15 minutes.
+- Why: an app's data can be in the folder of its storage class or in the one it is
+  started with (`scenarios/<app>/data`). Discovery proposes the first of them that
+  has anything in it, which can be a folder the app left long ago.
+- Steps:
+  1. Look through the folder each app is started with, and at the databases that
+     running programs have open (Linux; elsewhere the `-shm` file beside a database
+     says that it is in use).
+  2. Each SQLite database becomes a target of its own, and the other files of the
+     folder one more (`live-files`, staged without the databases). They are parts
+     (`targets.part_of`) of the target whose storage entry covers them.
+  3. Plans take a part wherever they take its target, and leave it out where they
+     exclude that. So the data goes only where its owner agreed to. What an entry
+     calls regenerable is left out.
+  4. The other files of a folder are divided by entry. `live-files` has those of one
+     entry only: what belongs to an entry without a target, such as a sensitive one
+     nobody agreed to, isn't copied with the folder around it.
+  5. The data of an app without a registered target is proposed as sensitive. The
+     standing rule, where the operator has turned it on, registers it within 6
+     hours; otherwise it waits for a person. Step 2 then adds its databases.
+- Saying no: a part somebody deregisters stays out (`refused_parts`) until somebody
+  registers it by hand. Taking a target out of a plan takes its parts out too.
+- Existing targets and their snapshots stay as they are.
+- Guard: health's `live_databases`, also shown on the overview, compares the databases
+  the running apps have open with what a scheduled plan has saved. An app whose
+  database is not saved is not backed up, whatever else of it is.
+- When it can't look: health is degraded if the first look hasn't ended after 10
+  minutes, and names a folder that couldn't be read. The other apps are still handled.
+- Limits: programs of other users don't show their files. A database outside both
+  folders isn't found.
+
+### Postgres databases become part of the backups
+
+- Owner domain: `api/internal/livedata/postgres.go`, with the targets it registers.
+- Trigger: the start of this app, then every 15 minutes.
+- Steps:
+  1. Ask the server for its databases (`resource-postgres content list`).
+  2. Propose one target for the whole server, `postgres/databases`, as sensitive. The
+     standing rule registers it within 6 hours; otherwise it waits for a person. By
+     itself it saves the server's users without their passwords.
+  3. Each database becomes a part of it, leftovers of tests included. The one of a
+     scenario (`vrooli_<scenario>`) is `<scenario>/postgres`, any other
+     `postgres/<database>`. As with live data, plans take or leave them together with
+     the whole, and one of them can be excluded from a plan by itself.
+- A plan by rule (`--target-selector registered`) takes the server and its databases only
+  if it writes to `baseline-safety` and nowhere else. A plan that names the target may
+  take it anywhere.
+- Saying no: `coverage exclude-sensitive` with the owner and name, or deregistering it.
+- A database that no longer exists counts as a missing source. Its backups stay.
+- A server that doesn't answer fails only its own targets, and nothing older is
+  removed. Only a computer where somebody agreed to step 2 has to have a server.
+- Guard: health's `live_databases` names the databases that no scheduled plan has saved.
+- Neither the users' passwords nor their hashes are saved. Whether the hashes should
+  be is an open question for the owner of this computer. Until then every restored
+  user needs a new password (docs/operations/RUNBOOK.md, "A Postgres database").
+- A safety backup of one scenario has its database in it, but not the whole server.
+- The raw folders of the server stay excluded: a copy of a running server's files is no
+  sound backup.
+
 ### Scheduled backup run
 
 - Owner domain: runs (capture via sources, artifacts via kopia).
@@ -89,8 +166,17 @@ formal-model work.
 - Inputs: plan (its member targets and destinations, schedule,
   retention).
 - Steps:
-  1. Open the run; record plan, trigger source, start time.
-  2. For each member target × destination:
+  1. Open the run; record plan, trigger source, start time. From its trigger to
+     its end, verifications, drills, audits, measurements and diagnoses on the same
+     disk end or don't begin (`api/internal/makeway`).
+  2. Establish what must be known before writing: the right drive, mounted and
+     writable; the right repository; its key; room for the backup. One listing of
+     the snapshots proves the repository. How long that takes doesn't matter while
+     the engine still gets on. It is ended when it does nothing for 10 minutes, as
+     when it waits for a lock, or when the disk answers nothing for an hour
+     (`api/internal/engine/attention.go`). Nothing here
+     measures the repository.
+  3. For each member target × destination:
      a. (P1) run the pre-quiesce hook if declared.
      b. Capture the source via its source-kind handler (filesystem tar,
         SQLite `VACUUM INTO`, `pg_dump`, Redis prefix dump, Qdrant
@@ -102,14 +188,26 @@ formal-model work.
         repository; record the snapshot reference.
      e. Apply the plan's newest-count floor and GFS time buckets via kopia policy, then expire according to that explicit policy.
      f. (P1) run the post-quiesce hook.
-  3. Record per-target outcomes and update last-success-per-target.
-  4. Close the run (success / partial-failure / failure) and emit a
+  4. Record per-target outcomes and update last-success-per-target.
+  5. Close the run (success / partial-failure / failure) and emit a
      backup-outcome event for platform monitoring.
 - Outputs: a run record with per-target outcomes; events.
 - Failure modes: source resource unreachable, credential authority unavailable
   (fail closed — never run unencrypted), kopia unreachable, cap
   exceeded. A single target's failure does not abort the others; the
   run is partial-failed.
+- A slow disk is no failure mode of its own. A command is given up only when it
+  has read nothing for ten minutes; the run then ends with `destination_busy`,
+  is retried, and nothing is said about the repository.
+- A source that has become empty gets no snapshot (`source_empty`), because that
+  would push out the last one with something in it. One that suddenly has less than a
+  tenth of its last size is backed up, and nothing older of it is removed until its
+  size is back (`shrunk_units`, `api/internal/runs/shrink.go`). Health names it.
+- A database is copied to the staging folder on the backup disk first, in one piece
+  while its app writes. Without room for it there, only that target fails.
+- A source that is not there blocks its own target only (`source_missing`). A
+  target that never had a backup is then not overdue: the app has no such file.
+  One that had a backup stays visible with the age of that backup.
 - Requirements: OT-P0-002, OT-P0-005, OT-P0-009, OT-P0-010.
 
 ### Verified restore
@@ -130,6 +228,39 @@ formal-model work.
      last-verified-per-target.
 - Outputs: a restore record; in verify mode, a pass/fail with checksum
   evidence.
+- Limits: a verification may run for its size / measured speed x 1.5, plus 30
+  minutes, never under 1 hour or over 24, counted from its turn. The speed is
+  that of the slowest of the last three finished verifications of at least 1 GB
+  at that destination, or 10 MB/s without any. A copy of unknown size gets 24
+  hours. While the copy is restored, and while the restored files are hashed, at
+  least 1 GB must be read in every 30 minutes, unless less than that is left.
+  Kopia's own check in between has the time limit only. **The 1.5, 10 MB/s, 1 GB, 30 minutes and 24 hours are
+  estimates, not measurements**; they are the constants in
+  `api/internal/restores/patience.go`.
+- Without a result: a copy that would need more than 24 hours is refused with
+  `ErrTooBigToTest` and nothing starts. One that is stopped by a limit, or by a
+  restart of this app, ends `failed` with `cut_off` set. Neither says anything about whether the backup
+  is good, and neither is recorded as a failed platform receipt.
+- Turns: a destination has one verification at a time. A restore a person asked
+  for has no limit and waits for no verification.
+- Stopping: `CancelVerify` returns when the repository processes have ended,
+  the scratch folder is gone and the record is final. A caller that stops
+  waiting for a verification calls it. A recovery drill does, and waits for the
+  verification's limit plus one hour.
+- Making way: a backup ends the verification on its disk at once, with `cut_off`
+  set to `gave_way`. No process is paused. Its scratch files are removed between
+  backups, and until they are gone no other verification starts there. The drill
+  counts as not tested and is due again as soon as the disk is free, as is one that
+  a restart of this app interrupted. When the third verification of a copy in a row
+  gives way, `cut_off` is `no_room_between_backups`: the overview says that the copy
+  is too big to be tested between backups, and the drill waits for its next date.
+- Order: scheduled drills wait while a backup runs or is due at the
+  destination, or a restore, kept copy or snapshot audit uses it. They also wait
+  while the copy of a verification that gave way is removed. A restart doesn't:
+  the next server removes the rest.
+- Restarts: a restart of this app waits for backups and restores, never for reading
+  that is repeated by itself. Verifications, audits and measurements of a store end
+  at once (`workgate.Gate.Pause`, `makeway.Disks.Pause`).
 - Gate property: a verified restore is the precondition for removing a
   target's committed runtime data from git. No verify, no git removal.
 - Requirements: OT-P0-006; OT-P1-004 (granularity) extends step 1.
@@ -160,14 +291,28 @@ formal-model work.
 - Trigger: an enabled plan's newest run failed with a destination-level code
   (`repository_invalid`, `destination_inaccessible`, `destination_dirty`,
   `destination_read_only`, `destination_unmounted`).
+- A run that ended with `destination_busy` got no answer in time. It says nothing
+  about the backups, so it is retried with growing gaps, without a diagnosis or
+  a question. The gaps grow as well when a retry helped only a part of the plan.
+- A retry backs up only what the last scheduled or manual run, and the retries
+  since, left without a backup (`retry_scope.go`). A second snapshot of the rest
+  would push one of an earlier day out of the plan's retention. Where an earlier
+  try may have written a snapshot unseen, the retry keeps one more for each; the
+  next planned run applies the plan's own numbers again. The retry sets the
+  wider numbers before its snapshot, because kopia removes old snapshots while
+  it makes a new one.
+- The last safety copy of an app is the last scheduled or manual run together
+  with the retries since, as a retry alone holds only a part.
 - Diagnosis (read-only, at most once per new failed run and every 30 minutes):
-  volume mounted/writable, repository opens, snapshots list, usage measurable;
+  volume mounted/writable, snapshots list (if not: whether the repository opens),
+  usage measurable;
   if usage fails, a bounded walk of the repository directory classifies each
   unreadable entry as a leftover temporary upload (`<blob>.f.tmp` with an
   optional hexadecimal suffix) or
   repository content; days since the last success (run log or newest repository
   snapshot); stable device identity; items that no other enabled, recently
-  successful plan protects.
+  successful plan protects. It waits for a running backup, and one that starts
+  meanwhile ends it.
 - Safe steps without asking: re-read, retry the plan when every check passes, and
   hand an unmounted drive to the existing clean-check remount.
 - The question: one lettered repair-decision class with each bounded action's
@@ -182,7 +327,8 @@ formal-model work.
   through the control plane; refused while a backup runs). D: request a fresh
   backup set (an agent sets it up; nothing is changed automatically). E: leave
   backups blocked. Decline, dismissal, `Other`, or no answer does not run a
-  repair. The daily stalled notice names the open question. The question is held
+  repair. The daily stalled notice names the open question, once for all plans it
+  holds up. The question is held
   for a week; if the hub expires it unanswered, nothing is changed and the
   monitor asks again at once, so one question is outstanding while backups are
   blocked.
@@ -224,8 +370,12 @@ formal-model work.
   is still an unreadable leftover temporary file of the recorded kind. Any other
   unreadable entry, or an excepted path that changes shape, blocks again and asks
   again. Nothing is deleted, renamed, or written in the repository.
-- Notices (`.vrooli/notifications.json`): `backup-stalled` (no success for twice
-  the schedule, at least 48 h; 48 h without a schedule; daily), `backup-plan-disabled`
+- Notices (`.vrooli/notifications.json`): `backup-stalled` lists each app whose
+  last good backup is older than twice the schedule (at least 48 h) with its age,
+  never backed up and oldest first. An app is as old as its oldest item, so one
+  fresh item hides nothing. Daily for scheduled plans, weekly for plans that only
+  run by hand. The ages come from the run record; no repository is opened.
+  Others: `backup-plan-disabled`
   (switched-off plan with unprotected items; once per distinct set),
   `backup-exception-active` (daily standing warning), `backup-recovery-completed`,
   `backup-recovery-needs-attention`.
@@ -265,15 +415,42 @@ formal-model work.
   belongs to future scenario-owned hooks, not DBM core.
 - Requirements: DBM-RST-003 (OT-P0-006).
 
+### Repository upkeep
+
+- Owner domain: destinations (`api/internal/destinations/{upkeep,maintenance}.go`).
+- Trigger: every 10 minutes, for each repository whose disk nothing uses and where
+  no backup is due.
+- Steps:
+  1. Kopia's full maintenance, once a day, where `Upkeep.Cleans` allows it. It is
+     off until the operator has agreed (`api/main.go`). It merges index files, which every
+     command has to read, and deletes what no snapshot has needed for a day.
+  2. Measure the repository, once a day (see Storage-limit block).
+- A backup ends either one at any moment. Maintenance goes on where it can the next
+  time. After three interruptions in a row it rests for two hours.
+- Recovery drills wait while upkeep is at work or due, except while it rests.
+- It never runs the first maintenance of a repository: that deletes what has
+  gathered since the beginning and can take hours, so a person starts it. It
+  deletes nothing from a repository with damage on record. Kopia accepts
+  maintenance only from the `user@host` that owns it. Each of these is kept as the
+  reason in `destination_measurements.clean_held`.
+
 ### Storage-limit block
 
 - Owner domain: destinations (enforced inside a run).
 - Trigger: a run's write to a destination would push usage past the
   configured cap.
-- Inputs: destination cap, current usage from kopia repository stats,
-  the pending write.
+- Inputs: destination cap, last measured repository size, free space of the
+  volume, the pending write.
+- Measuring looks up every file of the repository and takes minutes on a slow
+  disk. It is done apart from the runs, once a day while nothing else uses the
+  disk (`api/internal/destinations/upkeep.go`), and kept with its time in
+  `destination_measurements`.
 - Steps:
-  1. Read current usage (kopia repo stats) before writing.
+  1. Take the last measured size, plus what the volume has lost in free space
+     since. Measure now only if that would block and others may have used the
+     space. A disk too slow for that leaves the last known size in charge. While
+     nothing was ever measured, only the free space limits a backup, and the run
+     carries a note that says so.
   2. If `usage + pending > cap`: raise an alert, refuse the write, mark
      the target failed for this run. **No eviction occurs.**
   3. Otherwise proceed with the snapshot write.
@@ -290,7 +467,7 @@ These state sets describe the current domain models and their enforcement.
 |---|---|---|---|
 | runs / backup run | pending, capturing, snapshotting, completed, partial_failed, failed | snapshotting before capturing, terminal-state escape, success after a recorded target failure | `Run.TransitionStatus` owns state changes; SQLite updates compare the stored source state, and `CheckInvariants` prevents terminal status from contradicting outcomes, warnings, or persistence errors. `*.flow.json` and generated replay remain future work. |
 | restores / verified restore | requested, restoring, verifying, verified, restored, failed | verifying without a completed restore-to-scratch, marking verified after a checksum mismatch, any transition out of a terminal state | `Transition` owns state changes; the SQLite repository applies events with a state compare-and-swap; invalid event/method combinations are rejected without mutating the record. `*.flow.json` and generated replay remain future work. |
-| drills / scheduled recovery drill | requested, running, verified, failed | verify before running, terminal-state escape, arbitrary status writes | `Drill.TransitionStatus` owns state changes; SQLite repository calls accept events and compare the stored source state. Restore linkage is only accepted while running and once. |
+| drills / scheduled recovery drill | requested, running, verified, failed, not_tested | verify before running, terminal-state escape, arbitrary status writes | `Drill.TransitionStatus` owns state changes; SQLite repository calls accept events and compare the stored source state. Restore linkage is only accepted while running and once. |
 | audits / generic snapshot audit | requested, running, completed, failed | completing before running, terminal-state escape, arbitrary status write | `Audit.TransitionStatus` owns state changes; repository APIs accept events and SQLite compares the stored source state. Invalid event/status pairs fail without mutation. |
 | destinationreadiness / recovery journal | pending, running, paused, completed, failed | completing before all steps finish, resuming an ambiguous in-flight step without inspection, concurrent stale-copy replay | `RecoveryJournal.Transition` owns state; `validateJournal` rejects unknown states and cursor mismatches. The shared service serializes resume execution and reloads persisted state before honoring a request. |
 | destinationreadiness / recovery step | pending, in_flight, blocked, validated, completed | completion before execution, automatic retry of an in-flight action, non-current blocked or in-flight steps | `RecoveryStep.Transition` owns status; `validateJournal` rejects unknown statuses and illegal cursor placement. |

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestSQLiteChecker_ValidDB(t *testing.T) {
@@ -38,9 +39,13 @@ func TestSQLiteChecker_CorruptFileReportsFailedWithoutPanic(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 
+	began := time.Now()
 	inv := NewSQLiteChecker().Check(context.Background(), path, "corrupt.db")
 	if inv.IntegrityStatus != "failed" {
 		t.Errorf("integrity = %q, want failed", inv.IntegrityStatus)
+	}
+	if took := time.Since(began); took > time.Second {
+		t.Errorf("tried again for %v, although nothing can change the answer", took)
 	}
 }
 
@@ -70,5 +75,16 @@ func TestSQLiteChecker_DifferentSchemaDifferentHash(t *testing.T) {
 	ib := checker.Check(context.Background(), b, "b.db")
 	if ia.SchemaSHA256 == ib.SchemaSHA256 {
 		t.Errorf("expected different schema hashes for different DDL")
+	}
+}
+
+// Time that ran out says nothing about the database.
+func TestSQLiteChecker_InterruptedIsNotDamage(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "good.db")
+	makeSQLiteDB(t, path, "CREATE TABLE users (id INTEGER PRIMARY KEY);")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if got := NewSQLiteChecker().Check(ctx, path, "good.db"); got.IntegrityStatus != "not_checked" {
+		t.Fatalf("integrity = %q, want not_checked", got.IntegrityStatus)
 	}
 }

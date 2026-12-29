@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "graphics-studio",
   "generator": "v1.0.0",
-  "manifest_hash": "024c55be8a0cdc056a93212789ef0ecd7dff2b64d7d6a18128870aa357644296",
+  "manifest_hash": "e222aaa60ecd3bf8a4ef3ad9a76b500b5eeed002572bbba1b5b758bc7beca03a",
   "commands": [
     {
       "path": "catalog list",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"time"
 
 	"data-backup-manager/internal/engine"
 )
@@ -26,16 +27,20 @@ type FakeKopiaEngine struct {
 	RepoCreateFn         func(ctx context.Context, spec engine.RepoSpec) error
 	RepoConnectFn        func(ctx context.Context, spec engine.RepoSpec) error
 	RepoRebindFn         func(ctx context.Context, repo, absolutePath string) error
+	RepoRegisteredPathFn func(ctx context.Context, repo string) (string, error)
 	RepoInventoryAtFn    func(ctx context.Context, repo, absolutePath string) ([]engine.Snapshot, error)
 	RepoStatusFn         func(ctx context.Context, repo string) (engine.RepoStatus, error)
 	PassphraseRefFn      func(repo string) string
 	RepoStatsFn          func(ctx context.Context, repo string) (engine.RepoStats, error)
+	RepoMaintenanceFn    func(ctx context.Context, repo string) (engine.Maintenance, error)
+	RepoMaintainFn       func(ctx context.Context, repo string) error
 	RepoDeleteFn         func(ctx context.Context, repo string) error
 	SnapshotCreateFn     func(ctx context.Context, repo, path string, meta engine.SnapshotMetadata) (engine.Snapshot, error)
 	SnapshotListFn       func(ctx context.Context, repo, path string) ([]engine.Snapshot, error)
 	SnapshotListByTagsFn func(ctx context.Context, repo string, tags []string) ([]engine.Snapshot, error)
 	SnapshotRestoreFn    func(ctx context.Context, repo, snapshotID, target string) error
 	SnapshotVerifyFn     func(ctx context.Context, repo, snapshotID string, verifyPercent int) error
+	SnapshotDeleteFn     func(ctx context.Context, repo, snapshotID string) error
 	BrowseSnapshotFn     func(ctx context.Context, repo, snapshotID, path string) ([]engine.SnapshotEntry, error)
 	ApplyRetentionFn     func(ctx context.Context, repo, source string, policy engine.RetentionPolicy) (int, error)
 
@@ -44,6 +49,7 @@ type FakeKopiaEngine struct {
 	Repos         []engine.RepoSpec
 	SnapshotMetas []engine.SnapshotMetadata
 	snapshotSeq   int
+	connected     map[string]string
 }
 
 // Compile-time guarantee.
@@ -79,9 +85,24 @@ func (f *FakeKopiaEngine) RepoRebind(ctx context.Context, repo, absolutePath str
 	defer f.mu.Unlock()
 	f.record("RepoRebind(%s,%s)", repo, absolutePath)
 	if f.RepoRebindFn != nil {
-		return f.RepoRebindFn(ctx, repo, absolutePath)
+		if err := f.RepoRebindFn(ctx, repo, absolutePath); err != nil {
+			return err
+		}
 	}
+	if f.connected == nil {
+		f.connected = map[string]string{}
+	}
+	f.connected[repo] = absolutePath
 	return nil
+}
+
+func (f *FakeKopiaEngine) RepoRegisteredPath(ctx context.Context, repo string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.RepoRegisteredPathFn != nil {
+		return f.RepoRegisteredPathFn(ctx, repo)
+	}
+	return f.connected[repo], nil
 }
 
 func (f *FakeKopiaEngine) RepoStatus(ctx context.Context, repo string) (engine.RepoStatus, error) {
@@ -113,6 +134,26 @@ func (f *FakeKopiaEngine) RepoStats(ctx context.Context, repo string) (engine.Re
 		return f.RepoStatsFn(ctx, repo)
 	}
 	return engine.RepoStats{}, nil
+}
+
+func (f *FakeKopiaEngine) RepoMaintenance(ctx context.Context, repo string) (engine.Maintenance, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record("RepoMaintenance(%s)", repo)
+	if f.RepoMaintenanceFn != nil {
+		return f.RepoMaintenanceFn(ctx, repo)
+	}
+	return engine.Maintenance{Owner: "me@here", LastFull: time.Now()}, nil
+}
+
+func (f *FakeKopiaEngine) RepoMaintain(ctx context.Context, repo string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record("RepoMaintain(%s)", repo)
+	if f.RepoMaintainFn != nil {
+		return f.RepoMaintainFn(ctx, repo)
+	}
+	return nil
 }
 
 func (f *FakeKopiaEngine) RepoDelete(ctx context.Context, repo string) error {
@@ -174,6 +215,16 @@ func (f *FakeKopiaEngine) SnapshotRestore(ctx context.Context, repo, snapshotID,
 	f.record("SnapshotRestore(%s,%s,%s)", repo, snapshotID, target)
 	if f.SnapshotRestoreFn != nil {
 		return f.SnapshotRestoreFn(ctx, repo, snapshotID, target)
+	}
+	return nil
+}
+
+func (f *FakeKopiaEngine) SnapshotDelete(ctx context.Context, repo, snapshotID string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record("SnapshotDelete(%s,%s)", repo, snapshotID)
+	if f.SnapshotDeleteFn != nil {
+		return f.SnapshotDeleteFn(ctx, repo, snapshotID)
 	}
 	return nil
 }

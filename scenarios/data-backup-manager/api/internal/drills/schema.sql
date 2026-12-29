@@ -16,7 +16,10 @@ CREATE TABLE IF NOT EXISTS recovery_drills (
   notification_state TEXT NOT NULL DEFAULT '',
   notification_sent_at TEXT NOT NULL DEFAULT '',
   retired_at      TEXT NOT NULL DEFAULT '',
-  retirement_reason TEXT NOT NULL DEFAULT ''
+  retirement_reason TEXT NOT NULL DEFAULT '',
+  -- 1 on a drill that ended without a result. Its status is stored as failed, a
+  -- word that every build of this app can read
+  not_tested      INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX IF NOT EXISTS idx_recovery_drills_unit

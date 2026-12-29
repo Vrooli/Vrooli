@@ -30,12 +30,12 @@ func resourceCommandCases() []resourceCommandCase {
 	return []resourceCommandCase{
 		{
 			name: "postgres", kind: sources.KindPostgres, command: "resource-postgres",
-			locator: "mydb", restoreTarget: "mydb_restored", artifactPath: "/tmp/dump.pgdump",
+			locator: "mydb", restoreTarget: "mydb_restored", artifactPath: "/tmp/postgres",
 			captureArgs: func(stageDir string) []string {
-				return []string{"dump", "--database", "mydb", "--output", filepath.Join(stageDir, "dump.pgdump")}
+				return []string{"dump", "--database", "mydb", "--output", filepath.Join(stageDir, "postgres", "dump.pgdump")}
 			},
 			restoreArgs: func(artifactPath string) []string {
-				return []string{"restore", "--database", "mydb_restored", "--input", artifactPath}
+				return []string{"restore", "--database", "mydb_restored", "--input", filepath.Join(artifactPath, "dump.pgdump")}
 			},
 		},
 		{
@@ -77,7 +77,7 @@ func TestResourceSourceCaptureCommandContract(t *testing.T) {
 	for _, test := range resourceCommandCases() {
 		t.Run(test.name, func(t *testing.T) {
 			applyResourceCommandEnv(t, test.env)
-			runner, capturer := newResourceCommandCapturer(t, test.kind)
+			runner, capturer := newResourceCommandCapturer(t, test.kind, mocks.CommandResult{Output: []byte("dump")})
 			stageDir := t.TempDir()
 			_, err := capturer.Capture(context.Background(), sources.CaptureSpec{Locator: test.locator, StageDir: stageDir})
 			require.NoError(t, err)
@@ -123,7 +123,7 @@ func assertResourceSourceCommandFailure(t *testing.T, invoke func(context.Contex
 			applyResourceCommandEnv(t, test.env)
 			runner, capturer := newResourceCommandCapturer(t, test.kind, mocks.CommandResult{Err: runnerErr})
 			require.ErrorIs(t, invoke(context.Background(), capturer, test), runnerErr)
-			require.Len(t, runner.Calls, 1)
+			assert.Equal(t, test.command, runner.Calls[0].Name)
 		})
 	}
 }

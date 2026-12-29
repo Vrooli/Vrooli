@@ -1,7 +1,6 @@
 import {
   createScenarioProxyHost,
   createScenarioServer,
-  createProxyMiddleware,
   injectBaseTag,
   refuseUpgrade,
   SAME_ORIGIN_POLICY,
@@ -104,17 +103,6 @@ const proxyHost = createScenarioProxyHost({
   },
 })
 
-const additionalProxyRoutes = [
-  '/scenarios',
-  '/metadata',
-  '/logs',
-  '/health-aggregate',
-  '/orchestrator',
-  '/docker',
-  '/timeline',
-  '/resources',
-]
-
 const app = createScenarioServer({
   uiPort: PORT,
   apiPort: API_PORT,
@@ -148,15 +136,6 @@ const app = createScenarioServer({
       }
 
       next()
-    })
-
-    additionalProxyRoutes.forEach((route) => {
-      expressApp.use(route, createProxyMiddleware({
-        apiPort: API_PORT,
-        apiHost: LOOPBACK_HOST,
-        timeout: API_PROXY_TIMEOUT_MS,
-        verbose: true,
-      }))
     })
 
     expressApp.post('/__debug/client-event', (req, res) => {

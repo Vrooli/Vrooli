@@ -17,11 +17,11 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/apihttp"
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
 	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
 	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
 	preparationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/preparation"
 	preparationconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/preparation/preparation_v1connect"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
@@ -97,7 +97,7 @@ func (c *Client) Submit(ctx context.Context, operationID, prompt string, width, 
 	if err != nil {
 		return Operation{}, 0, err
 	}
-	params, err := protojson.Marshal(&aiv1.AIParams{Prompt: prompt, ModelOverride: "sd-1.5", Variations: 1, Width: int32(width), Height: int32(height), AllowByok: false, FallbackPolicy: "local_only", AllowReclaim: proto.Bool(false)})
+	params, err := protojson.Marshal(&sharedv1.AIParams{Prompt: prompt, ModelOverride: "sd-1.5", Variations: 1, Width: int32(width), Height: int32(height), AllowByok: false, FallbackPolicy: "local_only", AllowReclaim: proto.Bool(false)})
 	if err != nil {
 		return Operation{}, 0, err
 	}
@@ -114,6 +114,7 @@ func (c *Client) Submit(ctx context.Context, operationID, prompt string, width, 
 		return Operation{}, 0, err
 	}
 	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("X-Image-Tools-App", "device-studio")
 	req.Header.Set("Idempotency-Key", operationID)
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -123,7 +124,7 @@ func (c *Client) Submit(ctx context.Context, operationID, prompt string, width, 
 	if resp.StatusCode != http.StatusAccepted {
 		return Operation{}, resp.StatusCode, fmt.Errorf("Image Tools rejected local generation (%s)", resp.Status)
 	}
-	var result aiv1.SubmitAIResponse
+	var result sharedv1.SubmitAIResponse
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	if err != nil {
 		return Operation{}, 0, err

@@ -33,6 +33,18 @@ export interface CoverageResult {
   refetch: () => void;
 }
 
+/**
+ * Sorts what needs a look first: overdue targets, never backed up before the
+ * oldest backup, then the rest by age. The overview shows only the first rows.
+ */
+export function longestWaitingFirst(a: CoverageRow, b: CoverageRow): number {
+  if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
+  // Without a backup and not overdue, the app has nothing there to back up.
+  const never = a.overdue ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY;
+  const [left, right] = [a.lastSuccessAt?.getTime() ?? never, b.lastSuccessAt?.getTime() ?? never];
+  return left === right ? 0 : left - right;
+}
+
 export function useCoverage(owner = ""): CoverageResult {
   const targets = useTargets(owner);
   const statuses = useTargetStatus(owner);

@@ -22,10 +22,19 @@ func (o *featureOutput) Header() http.Header { return o.header }
 func (o *featureOutput) WriteHeader(int)     {}
 func (o *featureOutput) content(rawSchema json.RawMessage) (string, error) {
 	var content strings.Builder
+	done := false
 	scanner := bufio.NewScanner(bytes.NewReader(o.Bytes()))
 	scanner.Buffer(make([]byte, 4096), 1<<20)
 	for scanner.Scan() {
-		if !strings.HasPrefix(scanner.Text(), "data:") {
+		payload, ok := streamData(scanner.Text())
+		if !ok {
+			continue
+		}
+		if done {
+			return "", errors.New("unexpected data after feature stream completion")
+		}
+		if payload == streamDone {
+			done = true
 			continue
 		}
 		var event struct {
@@ -36,7 +45,7 @@ func (o *featureOutput) content(rawSchema json.RawMessage) (string, error) {
 				} `json:"delta"`
 			} `json:"choices"`
 		}
-		if json.Unmarshal([]byte(strings.TrimSpace(strings.TrimPrefix(scanner.Text(), "data:"))), &event) != nil {
+		if json.Unmarshal([]byte(payload), &event) != nil {
 			return "", errors.New("invalid feature output event")
 		}
 		for _, choice := range event.Choices {
@@ -48,6 +57,9 @@ func (o *featureOutput) content(rawSchema json.RawMessage) (string, error) {
 	}
 	if err := scanner.Err(); err != nil {
 		return "", err
+	}
+	if !done {
+		return "", errors.New("incomplete feature stream")
 	}
 	schema, err := (schemagate.SchemaGate{}).Parse(string(rawSchema))
 	if err != nil {

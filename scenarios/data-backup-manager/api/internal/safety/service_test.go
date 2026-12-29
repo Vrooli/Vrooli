@@ -38,6 +38,11 @@ type fakeTargets struct {
 	err         error
 	registered  []registeredCall
 	registerErr error
+	keptOut     string // A database.
+}
+
+func (f *fakeTargets) DatabaseKeptOut(_ context.Context, _, _, database string) (bool, error) {
+	return database == f.keptOut, nil
 }
 
 type registeredCall struct {
@@ -408,6 +413,25 @@ func TestRegisterScenarioTargets_PostgresOnly(t *testing.T) {
 	}
 	if !hasSkip(res.Skipped, string(sources.KindFilesystem)) {
 		t.Fatalf("expected filesystem skip note, got %+v", res.Skipped)
+	}
+}
+
+// Registering anew would undo what a person decided, or save a database twice.
+func TestRegisterScenarioTargetsLeavesADecidedDatabaseAlone(t *testing.T) {
+	for name, targets := range map[string]*fakeTargets{
+		"taken out":     {keptOut: "vrooli_my_app"},
+		"saved already": {byOwner: map[string][]TargetRef{"my-app": {{ID: "t", Owner: "my-app", Name: "main", Kind: sources.KindPostgres, Locator: "vrooli_my_app"}}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc := NewService(Deps{Targets: targets, Inspector: &fakeInspector{facts: ScenarioFacts{UsesPostgres: true}}})
+			res, err := svc.RegisterScenarioTargets(t.Context(), "my-app")
+			if err != nil || len(targets.registered) != 0 {
+				t.Fatalf("registered %+v, %v", targets.registered, err)
+			}
+			if out := hasSkip(res.Skipped, string(sources.KindPostgres)); out != (targets.keptOut != "") {
+				t.Fatalf("result = %+v", res)
+			}
+		})
 	}
 }
 

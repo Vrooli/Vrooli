@@ -10,6 +10,7 @@ export interface NavItem {
   /** Selector parameter; stable across locales. */
   key:
     | "today"
+    | "board"
     | "plan"
     | "create"
     | "review"
@@ -27,6 +28,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: "today", path: "/today", labelKey: strings.layout.nav.today },
+  { key: "board", path: "/board", labelKey: strings.layout.nav.board },
   { key: "plan", path: "/plan", labelKey: strings.layout.nav.plan },
   { key: "create", path: "/create", labelKey: strings.layout.nav.create },
   { key: "review", path: "/review", labelKey: strings.layout.nav.review },

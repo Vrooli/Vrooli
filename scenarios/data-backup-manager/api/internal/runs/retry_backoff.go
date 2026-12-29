@@ -9,9 +9,10 @@ import (
 // An automatic retry exists for a failure that looks transient. When the retry
 // itself ends the same way, trying again a minute later cannot change the
 // answer, so each further retry of the same plan waits longer: 5 minutes, then
-// 15, 45, 2h15m, and never more than 6 hours between retries. A run that
-// succeeds, a different failure, or any scheduled or manual run starts the
-// count again, and an operator's own trigger is never held back.
+// 15, 45, 2h15m, and never more than 6 hours between retries. A retry that left
+// a part of the plan without a backup counts as well. A run that succeeds, a
+// different failure, or any scheduled or manual run starts the count again, and
+// an operator's own trigger is never held back.
 const (
 	retryBackoffBase = 5 * time.Minute
 	retryBackoffCap  = 6 * time.Hour
@@ -34,6 +35,14 @@ func (e ErrRetryBackoff) Error() string {
 		e.PlanID, e.Until.Format(time.RFC3339), e.Failed)
 }
 
+// ErrNothingToRetry is returned instead of starting an automatic retry when
+// everything the plan backs up has succeeded since its last planned run.
+type ErrNothingToRetry struct{ PlanID string }
+
+func (e ErrNothingToRetry) Error() string {
+	return fmt.Sprintf("plan %q has nothing left to retry", e.PlanID)
+}
+
 // retryDelay is how long to wait after the nth consecutive failed retry.
 func retryDelay(failedRetries int) time.Duration {
 	delay := retryBackoffBase
@@ -51,7 +60,7 @@ func retryDelay(failedRetries int) time.Duration {
 func retryHeldUntil(newestFirst []Run) (until time.Time, failed int) {
 	var code string
 	for i, r := range newestFirst {
-		if r.Trigger != TriggerRetry || r.Status != RunFailed {
+		if r.Trigger != TriggerRetry || (r.Status != RunFailed && r.Status != RunPartialFailed) {
 			break
 		}
 		if i == 0 {

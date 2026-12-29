@@ -13,8 +13,8 @@ import (
 
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
 	preparationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/preparation"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
@@ -30,7 +30,7 @@ func TestSubmitPinsLocalOneImageRequestAndOperationIdentity(t *testing.T) {
 		if err := r.ParseMultipartForm(16 << 10); err != nil {
 			t.Fatal(err)
 		}
-		var params aiv1.AIParams
+		var params sharedv1.AIParams
 		if err := protojson.Unmarshal([]byte(r.FormValue("params")), &params); err != nil {
 			t.Fatal(err)
 		}

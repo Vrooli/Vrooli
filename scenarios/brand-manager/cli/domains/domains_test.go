@@ -10,13 +10,10 @@ import (
 	"github.com/vrooli/cli-core/cliapp"
 )
 
-// TestCommandGroups exercises the flat-commands aggregator. The
-// template ships zero flat commands, so the contract is "returns nil";
-// the test exists so a future scenario that adds CommandGroups gets
-// caller-side wiring for free (the call goes through unchanged).
 func TestCommandGroups(t *testing.T) {
 	got := CommandGroups(&cliapp.ScenarioApp{})
-	require.Nil(t, got, "CommandGroups should return nil until a domain registers a flat group")
+	require.Len(t, got, 1)
+	require.Equal(t, "reconcile", got[0].Commands[0].Name)
 }
 
 // TestSubcommandGroups proves the aggregator returns whatever domains

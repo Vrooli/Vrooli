@@ -1,6 +1,9 @@
 package destinations
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // Repository is the persistence seam the destinations service depends on.
 // Production wires the sqlite-backed implementation from sqlite.go; service
@@ -33,4 +36,15 @@ type Repository interface {
 	// Delete removes the destination by id. Returns true when a row was removed,
 	// false when none matched.
 	Delete(ctx context.Context, id string) (bool, error)
+
+	// Measurement returns what SaveMeasurement last kept for a destination, and
+	// false when it never did.
+	Measurement(ctx context.Context, id string) (Measurement, bool, error)
+	SaveMeasurement(ctx context.Context, id string, m Measurement) error
+	// Maintenance is zero while SaveMaintenance never kept one, and so is
+	// Opening, how long the repository last took to open.
+	Maintenance(ctx context.Context, id string) (Maintenance, error)
+	SaveMaintenance(ctx context.Context, id string, m Maintenance) error
+	Opening(ctx context.Context, id string) (time.Duration, error)
+	SaveOpening(ctx context.Context, id string, took time.Duration) error
 }

@@ -120,6 +120,8 @@ func statusToProto(status d.Status) drillsv1.DrillStatus {
 		return drillsv1.DrillStatus_DRILL_STATUS_VERIFIED
 	case d.StatusFailed:
 		return drillsv1.DrillStatus_DRILL_STATUS_FAILED
+	case d.StatusNotTested:
+		return drillsv1.DrillStatus_DRILL_STATUS_NOT_TESTED
 	default:
 		return drillsv1.DrillStatus_DRILL_STATUS_UNSPECIFIED
 	}

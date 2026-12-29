@@ -31,8 +31,7 @@ export function DestinationUsageMeter({ destination }: { destination: Destinatio
   if (isPending) {
     return <p className="text-xs text-app-muted-foreground">{t(strings.common.loading)}</p>;
   }
-  // A failed usage read is real evidence that the repository could not be
-  // measured. Showing the stale catalog bytes (often 0) would falsely suggest
+  // The repository was not measured yet, or its drive is not there. Showing the stale catalog bytes (often 0) would falsely suggest
   // the drive is empty or healthy.
   if (isError) {
     return (

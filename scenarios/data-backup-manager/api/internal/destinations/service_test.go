@@ -353,7 +353,9 @@ func TestImportFilesystemDestinationAttachesAnchoredRepositoryWithoutCreating(t 
 	probe := fixedDestinationProbe{inspection: destinationreadiness.Inspection{Identity: identity, Mounted: true, FilesystemState: sysmounts.FilesystemStateClean}}
 	repo := mocks.NewFakeRepository()
 	lease := &testVolumeOperationLease{}
-	eng := &enginemocks.FakeKopiaEngine{SnapshotListFn: func(context.Context, string, string) ([]engine.Snapshot, error) {
+	// A new computer will only see the original author's snapshots when
+	// inventory spans all hosts. A default host-scoped listing returns none.
+	eng := &enginemocks.FakeKopiaEngine{SnapshotListByTagsFn: func(context.Context, string, []string) ([]engine.Snapshot, error) {
 		return []engine.Snapshot{{ID: "snapshot-from-existing-repo"}}, nil
 	}}
 	eng.RepoRebindFn = func(context.Context, string, string) error {
@@ -363,14 +365,20 @@ func TestImportFilesystemDestinationAttachesAnchoredRepositoryWithoutCreating(t 
 		return nil
 	}
 	svc := destinations.NewService(repo, eng, writer, filepath.Join(t.TempDir(), "protected"), destinations.WithReadinessGate(probe), destinations.WithVolumeOperationLease(lease))
-	imported, err := svc.ImportExistingDestination(ctx, destinations.ImportExistingInput{
+	choice := destinations.ImportExistingInput{
 		ID: meta.DestinationID, Name: meta.Name, Backend: destinations.BackendFilesystem,
 		Location: bundleRoot, CreatedAt: meta.CreatedAt, ExpectedSnapshotIDs: []string{"snapshot-from-existing-repo"},
-	})
+		ExpectedRepositoryID: "different-repository",
+	}
+	if _, err := svc.ImportExistingDestination(ctx, choice); err == nil || len(eng.Calls) != 0 {
+		t.Fatalf("a changed repository must stop before reconnecting: %v, %v", err, eng.Calls)
+	}
+	choice.ExpectedRepositoryID = "existing-repository"
+	imported, err := svc.ImportExistingDestination(ctx, choice)
 	if err != nil {
 		t.Fatalf("import existing bundle: %v", err)
 	}
-	if imported.ID != meta.DestinationID || imported.Name != meta.Name || imported.RepositoryLocation != repositoryPath || imported.ProvisioningState != destinations.ProvisioningReady {
+	if imported.ID != meta.DestinationID || imported.Name != meta.Name || !imported.CreatedAt.Equal(meta.CreatedAt) || imported.RepositoryLocation != repositoryPath || imported.ProvisioningState != destinations.ProvisioningReady {
 		t.Fatalf("imported destination = %+v", imported)
 	}
 	if lease.active || lease.acquisitions != 1 {

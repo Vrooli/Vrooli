@@ -121,13 +121,15 @@ type AttachRequest struct {
 }
 
 type ObserveRequest struct {
-	PageID    string `json:"page_id,omitempty"`
-	TestID    string `json:"test_id,omitempty"`
-	WaitUntil string `json:"wait_until,omitempty"`
-	SettleMs  int    `json:"settle_ms,omitempty"`
+	ArticleURL string `json:"article_url,omitempty"`
+	PageID     string `json:"page_id,omitempty"`
+	TestID     string `json:"test_id,omitempty"`
+	WaitUntil  string `json:"wait_until,omitempty"`
+	SettleMs   int    `json:"settle_ms,omitempty"`
 }
 
 type Observation struct {
+	Article         *ArticleObservation               `json:"article,omitempty"`
 	SessionID       string                            `json:"session_id"`
 	ObservedAt      time.Time                         `json:"observed_at"`
 	URL             string                            `json:"url"`
@@ -1509,6 +1511,12 @@ func (b *Broker) Observe(ctx context.Context, sessionID string, req ObserveReque
 		return Observation{}, err
 	}
 	defer e.opMu.Unlock()
+	if req.ArticleURL != "" {
+		u, err := url.Parse(req.ArticleURL)
+		if err != nil || len(req.ArticleURL) > 2048 || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || e.session != nil || req.PageID != "" || req.TestID != "" {
+			return Observation{}, errors.New("article observation requires the exact HTTPS URL of a shared tab without credentials, query or fragment")
+		}
+	}
 	if e.session == nil {
 		if req.TestID != "" {
 			return Observation{}, errors.New("target screenshots require a managed browser session")
@@ -1529,7 +1537,22 @@ func (b *Broker) Observe(ctx context.Context, sessionID string, req ObserveReque
 		if err := ensureAttachedTabActive(e); err != nil {
 			return Observation{}, err
 		}
-		tab, err := e.attachedTab.Observe(ctx)
+		var tab TabObservation
+		if req.ArticleURL != "" {
+			reader, ok := e.attachedTab.(interface {
+				ObserveArticle(context.Context, string) (TabObservation, error)
+			})
+			if !ok || req.ArticleURL != currentURL {
+				return Observation{}, sessionpermission.ErrDenied
+			}
+			tab, err = reader.ObserveArticle(ctx, currentURL)
+			if err == nil && (tab.Article == nil || tab.URL != currentURL || tab.Text != "" || tab.Screenshot != nil || len(tab.Article.Body) > 128000) {
+				return Observation{}, sessionpermission.ErrDenied
+			}
+		} else {
+			tab, err = e.attachedTab.Observe(ctx)
+			tab.Article = nil
+		}
 		if err != nil {
 			return Observation{}, err
 		}
@@ -1540,8 +1563,12 @@ func (b *Broker) Observe(ctx context.Context, sessionID string, req ObserveReque
 			return Observation{}, err
 		}
 		e.tabURL, e.tabTitle = tab.URL, tab.Title
-		b.record(e, TraceEvent{Kind: "observation", OccurredAt: time.Now().UTC(), URL: safeOrigin(tab.URL), Title: tab.Title})
-		observation := Observation{SessionID: sessionID, ObservedAt: time.Now().UTC(), URL: tab.URL, Title: tab.Title, Text: tab.Text, Screenshot: tab.Screenshot}
+		event := TraceEvent{Kind: "observation", OccurredAt: time.Now().UTC(), URL: safeOrigin(tab.URL)}
+		if req.ArticleURL == "" {
+			event.Title = tab.Title
+		}
+		b.record(e, event)
+		observation := Observation{SessionID: sessionID, ObservedAt: time.Now().UTC(), URL: tab.URL, Title: tab.Title, Text: tab.Text, Screenshot: tab.Screenshot, Article: tab.Article}
 		b.addEvidenceBytes(e, evidencePayloadSize(req)+evidencePayloadSize(observation))
 		if evidenceErr := b.recordActionEvidence(ctx, e, "observe", "completed"); evidenceErr != nil {
 			observation.EvidenceWarning = evidenceErr.Error()

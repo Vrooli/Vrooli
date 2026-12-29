@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,14 +16,19 @@ import (
 	runsH "data-backup-manager/handlers/runs"
 
 	auditsint "data-backup-manager/internal/audits"
+	"data-backup-manager/internal/backupage"
 	coverageint "data-backup-manager/internal/coverage"
 	readinessint "data-backup-manager/internal/destinationreadiness"
 	destint "data-backup-manager/internal/destinations"
 	topology "data-backup-manager/internal/destinationtopology"
 	discoveryint "data-backup-manager/internal/discovery"
 	drillsint "data-backup-manager/internal/drills"
-	engineint "data-backup-manager/internal/engine"
+	"data-backup-manager/internal/engine"
+	"data-backup-manager/internal/failures"
+	keptint "data-backup-manager/internal/kept"
+	"data-backup-manager/internal/livedata"
 	plansint "data-backup-manager/internal/plans"
+	"data-backup-manager/internal/repohealth"
 	restoresint "data-backup-manager/internal/restores"
 	runsint "data-backup-manager/internal/runs"
 	safetyint "data-backup-manager/internal/safety"
@@ -29,6 +37,8 @@ import (
 	sourcesint "data-backup-manager/internal/sources"
 	sysmounts "data-backup-manager/internal/sysmounts"
 	targetsint "data-backup-manager/internal/targets"
+
+	"github.com/vrooli/api-core/operatordecision"
 )
 
 func derefDeviceIdentity(identity *readinessint.DeviceIdentity) readinessint.DeviceIdentity {
@@ -62,7 +72,10 @@ func (a planLookup) PlanForRun(ctx context.Context, planID string) (runsint.Plan
 }
 
 // targetLookup adapts targets.Service to runs.TargetLookup.
-type targetLookup struct{ svc targetsint.Service }
+type targetLookup struct {
+	svc  targetsint.Service
+	live liveFiles
+}
 
 // planCriticalTargetPolicy adapts the target classification owned by the
 // targets catalog to the plans service. Critical plans must not be created
@@ -130,7 +143,118 @@ func (a drillSnapshotLookup) LatestSuccessfulSnapshot(ctx context.Context, planI
 	return best, best.ID != "", nil
 }
 
+// snapshotSizes reads a copy's size from the run that made it.
+type snapshotSizes struct{ repo runsint.Repository }
+
+func (a snapshotSizes) SnapshotBytes(ctx context.Context, destinationID, snapshotID string) (int64, error) {
+	reader, ok := a.repo.(runsint.SnapshotSizeReader)
+	if !ok {
+		return 0, errors.New("run history cannot report snapshot sizes")
+	}
+	return reader.SnapshotBytes(ctx, destinationID, snapshotID)
+}
+
 type drillRestoreRunner struct{ svc restoresint.Service }
+
+func (a drillRestoreRunner) LongestVerify() time.Duration { return a.svc.LongestVerify() }
+
+func drillRestore(r restoresint.Restore, err error) (drillsint.Restore, error) {
+	var tooBig restoresint.ErrTooBigToTest
+	if errors.As(err, &tooBig) {
+		return drillsint.Restore{}, drillsint.ErrNotTestable{Why: tooBig.Error()}
+	}
+	if err != nil {
+		return drillsint.Restore{}, err
+	}
+	return drillsint.Restore{ID: r.ID, Status: string(r.Status), Error: r.Error, Limit: r.Limit, CutOff: r.CutOff != "",
+		Interrupted: r.CutOff == restoresint.CutOffInterrupted || r.CutOff == restoresint.CutOffGaveWay, NoRoom: r.CutOff == restoresint.CutOffNoRoom}, nil
+}
+
+func (a drillRestoreRunner) CancelVerify(ctx context.Context, id, reason string) (drillsint.Restore, error) {
+	return drillRestore(a.svc.CancelVerify(ctx, id, reason))
+}
+
+// destinationTraffic answers for everything of DBM that moves whole copies to
+// or from the disk of a destination. Other destinations can lie on it too.
+type destinationTraffic struct {
+	destinations destint.Service
+	history      backupHistory
+	scheduler    *schedint.Scheduler
+	restores     restoresint.Service
+	kept         *keptint.Service
+	audits       auditsint.Service
+	// upkeep goes before what asks here, unless it is nil.
+	upkeep *destint.Upkeep
+}
+
+func (t destinationTraffic) InUse(ctx context.Context, destinationID string) (string, error) {
+	list, err := t.destinations.ListDestinations(ctx, 0)
+	if err != nil {
+		return "", err
+	}
+	disk := ""
+	for _, d := range list {
+		if d.ID == destinationID {
+			disk = readinessint.DiskKey(d.DeviceIdentity, d.ID)
+		}
+	}
+	due, err := t.scheduler.Due(ctx)
+	if err != nil {
+		return "", err
+	}
+	audits, err := t.audits.ListAudits(ctx, "", 100)
+	if err != nil {
+		return "", err
+	}
+	for _, d := range list {
+		if readinessint.DiskKey(d.DeviceIdentity, d.ID) != disk {
+			continue
+		}
+		if why, err := t.uses(ctx, d, due, audits); err != nil || why != "" {
+			return why, err
+		}
+	}
+	return "", nil
+}
+
+func (t destinationTraffic) uses(ctx context.Context, d destint.Destination, due []string, audits []auditsint.Audit) (string, error) {
+	destinationID := d.ID
+	if running, err := t.history.ActiveRun(ctx, destinationID); err != nil {
+		return "", err
+	} else if running {
+		return "a backup runs there", nil
+	}
+	if len(due) > 0 {
+		writes, err := t.history.writesTo(ctx, destinationID)
+		if err != nil {
+			return "", err
+		}
+		for _, planID := range due {
+			if writes[planID] {
+				return "a backup is due there", nil
+			}
+		}
+	}
+	if reading, err := t.restores.Reading(ctx, destinationID); err != nil {
+		return "", err
+	} else if reading {
+		return "a restore reads from it", nil
+	}
+	if busy, err := t.kept.InUse(ctx, destinationID); err != nil {
+		return "", err
+	} else if busy {
+		return "a kept copy is made or read there", nil
+	}
+	for _, a := range audits {
+		if a.DestinationID == destinationID && (a.Status == auditsint.AuditRequested || a.Status == auditsint.AuditRunning) {
+			return "a snapshot audit reads from it", nil
+		}
+	}
+	if t.upkeep != nil {
+		return t.upkeep.Claims(ctx, d)
+	}
+	return "", nil
+}
 
 type drillDestinationReadiness struct {
 	destinations destint.Service
@@ -170,19 +294,11 @@ func (a drillDestinationReadiness) ReadyForDrill(ctx context.Context, destinatio
 }
 
 func (a drillRestoreRunner) VerifyTarget(ctx context.Context, targetID, destinationID, snapshotID string) (drillsint.Restore, error) {
-	r, err := a.svc.VerifyTarget(ctx, targetID, destinationID, snapshotID)
-	if err != nil {
-		return drillsint.Restore{}, err
-	}
-	return drillsint.Restore{ID: r.ID, Status: string(r.Status), Error: r.Error}, nil
+	return drillRestore(a.svc.VerifyTarget(ctx, targetID, destinationID, snapshotID))
 }
 
 func (a drillRestoreRunner) GetRestore(ctx context.Context, id string) (drillsint.Restore, error) {
-	r, err := a.svc.GetRestore(ctx, id)
-	if err != nil {
-		return drillsint.Restore{}, err
-	}
-	return drillsint.Restore{ID: r.ID, Status: string(r.Status), Error: r.Error}, nil
+	return drillRestore(a.svc.GetRestore(ctx, id))
 }
 
 func (a planCriticalDestinationPolicy) Validate(ctx context.Context, tier plansint.ProtectionTier, targetIDs, destinationIDs []string) error {
@@ -413,7 +529,11 @@ func (a targetLookup) TargetForRun(ctx context.Context, targetID string) (runsin
 	if err != nil {
 		return runsint.TargetForRun{}, err
 	}
-	return runsint.TargetForRun{ID: t.ID, Owner: t.Owner, Name: t.Name, Kind: t.SourceKind, Locator: t.Locator}, nil
+	leavesOut, err := a.live.leavesOut(ctx, t)
+	if err != nil {
+		return runsint.TargetForRun{}, err
+	}
+	return runsint.TargetForRun{ID: t.ID, Owner: t.Owner, Name: t.Name, Kind: t.SourceKind, Locator: t.Locator, LeavesOut: leavesOut}, nil
 }
 
 func (a targetLookup) ActiveTargetIDs(ctx context.Context) ([]string, error) {
@@ -439,7 +559,12 @@ func (a destinationLookup) DestinationForRun(ctx context.Context, destID string)
 	if err != nil {
 		return runsint.DestinationForRun{}, err
 	}
+	opening, err := a.svc.LastOpening(ctx, destID)
+	if err != nil {
+		return runsint.DestinationForRun{}, err
+	}
 	return runsint.DestinationForRun{
+		LastOpening:    opening,
 		ID:             d.ID,
 		Name:           d.Name,
 		BackendKind:    string(d.BackendKind),
@@ -452,13 +577,12 @@ func (a destinationLookup) WithResolvedDestination(ctx context.Context, destID s
 	return a.WithResolvedDestinationForWrite(ctx, destID, use)
 }
 
-func (a destinationLookup) WithResolvedDestinationForRead(ctx context.Context, destID string, use func(runsint.DestinationForRun) error) error {
-	if use == nil {
-		return nil
+func (a destinationLookup) ProveStore(ctx context.Context, destID string) (runsint.DestinationForRun, error) {
+	d, err := a.svc.ProveStore(ctx, destID)
+	if err != nil {
+		return runsint.DestinationForRun{}, err
 	}
-	return a.svc.WithResolvedDestinationForRead(ctx, destID, func(d destint.Destination) error {
-		return use(runsint.DestinationForRun{ID: d.ID, Name: d.Name, BackendKind: string(d.BackendKind), Location: d.Location, DeviceIdentity: d.DeviceIdentity})
-	})
+	return runsint.DestinationForRun{ID: d.ID, Name: d.Name, BackendKind: string(d.BackendKind), Location: d.Location, DeviceIdentity: d.DeviceIdentity}, nil
 }
 
 func (a destinationLookup) WithResolvedDestinationForWrite(ctx context.Context, destID string, use func(runsint.DestinationForRun) error) error {
@@ -496,11 +620,15 @@ func (a restoreDestinationLookup) DestinationForRestore(ctx context.Context, des
 	if err != nil {
 		return restoresint.DestinationForRestore{}, err
 	}
-	return restoresint.DestinationForRestore{ID: d.ID, Name: d.Name}, nil
+	return destinationForRestore(d), nil
 }
 
 func (a restoreDestinationLookup) WithResolvedDestination(ctx context.Context, destID string, use func(restoresint.DestinationForRestore) error) error {
 	return a.WithResolvedDestinationForRead(ctx, destID, use)
+}
+
+func destinationForRestore(d destint.Destination) restoresint.DestinationForRestore {
+	return restoresint.DestinationForRestore{ID: d.ID, Name: d.Name, Disk: readinessint.DiskKey(d.DeviceIdentity, d.ID)}
 }
 
 func (a restoreDestinationLookup) WithResolvedDestinationForRead(ctx context.Context, destID string, use func(restoresint.DestinationForRestore) error) error {
@@ -508,19 +636,26 @@ func (a restoreDestinationLookup) WithResolvedDestinationForRead(ctx context.Con
 		return nil
 	}
 	return a.svc.WithResolvedDestinationForRead(ctx, destID, func(d destint.Destination) error {
-		return use(restoresint.DestinationForRestore{ID: d.ID, Name: d.Name})
+		return use(destinationForRestore(d))
 	})
 }
 
 // auditTargetLookup adapts targets.Service to audits.TargetLookup.
-type auditTargetLookup struct{ svc targetsint.Service }
+type auditTargetLookup struct {
+	svc  targetsint.Service
+	live liveFiles
+}
 
 func (a auditTargetLookup) TargetForAudit(ctx context.Context, targetID string) (auditsint.TargetForAudit, error) {
 	t, err := a.svc.Get(ctx, targetID)
 	if err != nil {
 		return auditsint.TargetForAudit{}, err
 	}
-	return auditsint.TargetForAudit{ID: t.ID, Kind: t.SourceKind, Locator: t.Locator}, nil
+	leavesOut, err := a.live.leavesOut(ctx, t)
+	if err != nil {
+		return auditsint.TargetForAudit{}, err
+	}
+	return auditsint.TargetForAudit{ID: t.ID, Kind: t.SourceKind, Locator: t.Locator, LeavesOut: leavesOut}, nil
 }
 
 // auditDestinationLookup adapts destinations.Service to audits.DestinationLookup.
@@ -531,7 +666,7 @@ func (a auditDestinationLookup) DestinationForAudit(ctx context.Context, destID 
 	if err != nil {
 		return auditsint.DestinationForAudit{}, err
 	}
-	return auditsint.DestinationForAudit{ID: d.ID, Name: d.Name}, nil
+	return auditsint.DestinationForAudit{ID: d.ID, Name: d.Name, Disk: readinessint.DiskKey(d.DeviceIdentity, d.ID)}, nil
 }
 
 func (a auditDestinationLookup) WithResolvedDestination(ctx context.Context, destID string, use func(auditsint.DestinationForAudit) error) error {
@@ -543,7 +678,7 @@ func (a auditDestinationLookup) WithResolvedDestinationForRead(ctx context.Conte
 		return nil
 	}
 	return a.svc.WithResolvedDestinationForRead(ctx, destID, func(d destint.Destination) error {
-		return use(auditsint.DestinationForAudit{ID: d.ID, Name: d.Name})
+		return use(auditsint.DestinationForAudit{ID: d.ID, Name: d.Name, Disk: readinessint.DiskKey(d.DeviceIdentity, d.ID)})
 	})
 }
 
@@ -661,7 +796,14 @@ func safetyDestRef(d destint.Destination) safetyint.DestinationRef {
 }
 
 // safetyTargets adapts targets.Service to safety.Targets.
-type safetyTargets struct{ svc targetsint.Service }
+type safetyTargets struct {
+	svc      targetsint.Service
+	postgres *livedata.Postgres
+}
+
+func (a safetyTargets) DatabaseKeptOut(ctx context.Context, owner, name, database string) (bool, error) {
+	return a.postgres.KeptOut(ctx, livedata.Piece{App: owner, Name: name, Kind: sourcesint.KindPostgres, Path: database})
+}
 
 func (a safetyTargets) ListByOwner(ctx context.Context, owner string) ([]safetyint.TargetRef, error) {
 	ts, err := a.svc.List(ctx, owner, catalogScanLimit)
@@ -670,7 +812,7 @@ func (a safetyTargets) ListByOwner(ctx context.Context, owner string) ([]safetyi
 	}
 	out := make([]safetyint.TargetRef, 0, len(ts))
 	for _, t := range ts {
-		out = append(out, safetyint.TargetRef{ID: t.ID, Owner: t.Owner, Name: t.Name})
+		out = append(out, safetyint.TargetRef{ID: t.ID, Owner: t.Owner, Name: t.Name, Kind: t.SourceKind, Locator: t.Locator})
 	}
 	return out, nil
 }
@@ -724,6 +866,7 @@ func (a safetyPlans) Create(ctx context.Context, name string, targetIDs, destina
 		KeepLatest:              keepLatest,
 		Enabled:                 true,
 		AllowIncompleteCoverage: true,
+		PartsAlone:              true,
 	})
 	if err != nil {
 		return safetyint.PlanRef{}, err
@@ -741,6 +884,7 @@ func (a safetyPlans) Update(ctx context.Context, id, name string, targetIDs, des
 		KeepLatest:              keepLatest,
 		Enabled:                 true,
 		AllowIncompleteCoverage: true,
+		PartsAlone:              true,
 	})
 	if err != nil {
 		return safetyint.PlanRef{}, err
@@ -778,12 +922,37 @@ func (a safetyRuns) LatestTerminalRun(ctx context.Context, planID string) (safet
 	if err != nil {
 		return safetyint.RunDetail{}, false, err
 	}
-	for _, r := range rs {
+	for i, r := range rs {
 		if isTerminalRunStatus(r.Status) {
+			r.Outcomes = outcomesSincePlanned(rs[i:])
 			return safetyRunDetail(r), true, nil
 		}
 	}
 	return safetyint.RunDetail{}, false, nil
+}
+
+// outcomesSincePlanned joins the outcomes of a run to those of the runs before
+// it, back to the planned one: a retry backs up only what they left open. Runs
+// are newest first; the newest backup of a target counts, or else its newest
+// failure.
+func outcomesSincePlanned(rs []runsint.Run) []runsint.TargetOutcome {
+	var out []runsint.TargetOutcome
+	at := map[runsint.Unit]int{}
+	for _, r := range rs {
+		for _, o := range r.Outcomes {
+			unit := runsint.Unit{TargetID: o.TargetID, DestinationID: o.DestinationID}
+			if i, seen := at[unit]; !seen {
+				at[unit] = len(out)
+				out = append(out, o)
+			} else if out[i].Status != runsint.OutcomeSucceeded && o.Status == runsint.OutcomeSucceeded {
+				out[i] = o
+			}
+		}
+		if r.Trigger != runsint.TriggerRetry {
+			break
+		}
+	}
+	return out
 }
 
 func safetyRunDetail(r runsint.Run) safetyint.RunDetail {
@@ -850,9 +1019,17 @@ func (a discoveryTargetCatalog) ListAll(ctx context.Context) ([]discoveryint.Exi
 // plansTargetCatalog lets a selector plan name every registered target. It reads
 // the catalog in full: a silent cap would leave targets out of a plan whose
 // promise is that registered means backed up.
-type plansTargetCatalog struct{ svc targetsint.Service }
+//
+// Postgres databases and the users of their server go by rule only to the safety
+// destination. That holds from the moment they are registered, so no run can
+// start before somebody has kept them out of the other plans.
+type plansTargetCatalog struct {
+	svc targetsint.Service
+	// safety returns the id of the safety destination, or "" without one.
+	safety func(context.Context) (string, error)
+}
 
-func (a plansTargetCatalog) RegisteredTargetIDs(ctx context.Context) ([]string, error) {
+func (a plansTargetCatalog) RegisteredTargetIDs(ctx context.Context, destinationIDs []string) ([]string, error) {
 	ts, err := a.svc.List(ctx, "", catalogScanLimit)
 	if err != nil {
 		return nil, err
@@ -860,11 +1037,49 @@ func (a plansTargetCatalog) RegisteredTargetIDs(ctx context.Context) ([]string, 
 	if len(ts) >= catalogScanLimit {
 		return nil, fmt.Errorf("the target catalog has %d or more targets, which is more than a selector plan reads; raise catalogScanLimit", catalogScanLimit)
 	}
+	safety, err := a.safety(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("find the safety destination: %w", err)
+	}
+	elsewhere := slices.ContainsFunc(destinationIDs, func(id string) bool { return id != safety })
 	ids := make([]string, 0, len(ts))
 	for _, t := range ts {
+		if elsewhere && (t.SourceKind == sourcesint.KindPostgres || t.SourceKind == sourcesint.KindPostgresUsers) {
+			continue
+		}
 		ids = append(ids, t.ID)
 	}
 	return ids, nil
+}
+
+// safetyDestinationID is "" while the safety destination was never set up.
+func safetyDestinationID(svc destint.Service) func(context.Context) (string, error) {
+	return func(ctx context.Context) (string, error) {
+		all, err := svc.ListDestinations(ctx, catalogScanLimit)
+		if err != nil {
+			return "", err
+		}
+		for _, d := range all {
+			if d.Name == safetyint.SafetyDestinationName {
+				return d.ID, nil
+			}
+		}
+		return "", nil
+	}
+}
+
+func (a plansTargetCatalog) PartsByTarget(ctx context.Context) (map[string][]string, error) {
+	ts, err := a.svc.List(ctx, "", catalogScanLimit)
+	if err != nil {
+		return nil, err
+	}
+	parts := map[string][]string{}
+	for _, t := range ts {
+		if t.PartOf != "" {
+			parts[t.PartOf] = append(parts[t.PartOf], t.ID)
+		}
+	}
+	return parts, nil
 }
 
 // discoveryDestCatalog adapts destinations.Service to discovery.DestinationCatalog
@@ -1369,6 +1584,20 @@ func runConcurrency() (int, error) {
 	return n, nil
 }
 
+// cleansUp reports whether backup stores are cleaned up while their disk is
+// quiet. That deletes data for good, so it waits for DBM_CLEAN_UP=true.
+func cleansUp() (bool, error) {
+	raw, ok := lookupEnvTrimmed("DBM_CLEAN_UP")
+	if !ok {
+		return false, nil
+	}
+	on, err := strconv.ParseBool(raw)
+	if err != nil {
+		return false, fmt.Errorf("DBM_CLEAN_UP must be true or false, got %q", raw)
+	}
+	return on, nil
+}
+
 // overdueAfter returns the age past which a target's last success counts as
 // overdue. Configurable via DBM_OVERDUE_AFTER (a Go duration); default 36h.
 func overdueAfter() (time.Duration, error) {
@@ -1383,134 +1612,199 @@ func overdueAfter() (time.Duration, error) {
 	return def, nil
 }
 
-// backupPosture adapts backup freshness and enabled-plan repository connection
-// checks to health.BackupPosture. It counts the per-target Overdue flag the
-// runs service computes so health and `runs status` share one freshness rule.
+// backupPosture answers health's question whether the backups the user intends
+// to take are healthy. It reads what is on record and looks whether the drives
+// are there. It never opens a repository: on a slow disk that takes minutes,
+// and it would take them from the backups.
 type backupPosture struct {
 	runs         runsint.Service
 	plans        plansint.Service
+	targets      targetsint.Service
 	destinations destint.Service
-	engine       repositoryPostureEngine
+	now          func() time.Time
 }
 
-type repositoryPostureEngine interface {
-	RepoStatus(context.Context, string) (engineint.RepoStatus, error)
-}
-
-const repositoryPostureProbeTimeout = 30 * time.Second
+// maxAppsInPosture keeps the health answer readable; the overview has them all.
+const maxAppsInPosture = 10
 
 func (a backupPosture) OverdueOrFailed(ctx context.Context) (bool, string, error) {
-	const maxNamed = 10
-	var named []string
-	bad := 0
-	represented := 0
-	targetReasons := map[string]int{}
-	var enabledPlans []plansint.Plan
-	coveredTargets := map[string]bool{}
-	coverageKnown := false
-	// Health answers "are the backups we intend to take healthy?". A target
-	// that no enabled plan covers has no schedule to be overdue against, so its
-	// last historical failure must not keep the service degraded. Load the
-	// resolved plans once here and reuse them for the destination checks below.
-	if a.plans != nil {
-		list, err := a.plans.List(ctx, 100)
-		if err != nil {
-			return false, "", fmt.Errorf("load backup plans for health: %w", err)
+	plans, err := a.plans.List(ctx, 500)
+	if err != nil {
+		return false, "", fmt.Errorf("load backup plans for health: %w", err)
+	}
+	// A target that no enabled plan covers has nothing to be late for.
+	covered, used := map[string]bool{}, map[string]bool{}
+	for _, plan := range plans {
+		if !plan.Enabled {
+			continue
 		}
-		coverageKnown = true
-		for _, plan := range list {
-			if !plan.Enabled {
-				continue
-			}
-			enabledPlans = append(enabledPlans, plan)
-			for _, targetID := range plan.TargetIDs {
-				coveredTargets[targetID] = true
-			}
+		for _, id := range plan.TargetIDs {
+			covered[id] = true
+		}
+		for _, id := range plan.DestinationIDs {
+			used[id] = true
 		}
 	}
-	if a.runs != nil {
-		statuses, err := a.runs.ListTargetStatus(ctx, nil)
-		if err != nil {
-			return false, "", err
-		}
-		for _, s := range statuses {
-			if !s.Overdue {
-				continue
-			}
-			if coverageKnown && !coveredTargets[s.TargetID] {
-				continue
-			}
-			bad++
-			targetReasons[overdueReason(s)]++
-		}
+	late, gone, reasons, err := a.lateItems(ctx, covered)
+	if err != nil {
+		return false, "", err
 	}
-	reasons := make([]string, 0, len(targetReasons))
-	for reason := range targetReasons {
-		reasons = append(reasons, reason)
+	var parts []string
+	if len(late) > 0 {
+		apps := backupage.ByApp(late)
+		parts = append(parts, fmt.Sprintf("%d %s without a recent good backup (age of the last one: %s)",
+			len(apps), operatordecision.Plural(len(apps), "app", "apps"), backupage.List(apps, a.now(), maxAppsInPosture, "; ")))
+		parts = append(parts, "reasons: "+countedReasons(reasons))
 	}
-	sort.Strings(reasons)
-	for _, reason := range reasons {
-		count := targetReasons[reason]
-		if len(named) >= maxNamed {
-			break
-		}
-		named = append(named, fmt.Sprintf("%d target(s) %s", count, reason))
-		represented += count
+	stores, err := a.storeProblems(ctx, used)
+	if err != nil {
+		return false, "", err
 	}
-
-	// Check repository connections used by enabled plans as well as target
-	// freshness. Manifest enumeration is intentionally left to the per-run
-	// preflight: it can exceed the health probe's short timeout on large repos.
-	if a.plans != nil && a.destinations != nil && a.engine != nil {
-		checked := map[string]bool{}
-		for _, plan := range enabledPlans {
-			for _, id := range plan.DestinationIDs {
-				if checked[id] {
-					continue
-				}
-				checked[id] = true
-				destinationName := id
-				resolved := false
-				probeCtx, cancelProbe := context.WithTimeout(ctx, repositoryPostureProbeTimeout)
-				// Health proves repository *connectivity*, which is a read. Using
-				// the write gate here reported a mounted destination with an
-				// unobservable native filesystem state as "unavailable" even though
-				// its snapshots were readable.
-				err := a.destinations.WithResolvedDestinationForRead(probeCtx, id, func(destination destint.Destination) error {
-					if destination.ID != id {
-						return fmt.Errorf("destination identity changed")
-					}
-					destinationName, resolved = destination.Name, true
-					_, statusErr := a.engine.RepoStatus(probeCtx, destination.Name)
-					return statusErr
-				})
-				cancelProbe()
-				if err != nil {
-					bad++
-					if len(named) < maxNamed {
-						if resolved {
-							named = append(named, fmt.Sprintf("repository %s unavailable", destinationName))
-						} else {
-							named = append(named, fmt.Sprintf("destination %s unavailable", id))
-						}
-						represented++
-					}
-				}
-			}
-		}
+	parts = append(parts, stores...)
+	shrunk, err := a.shrunkItems(ctx, covered)
+	if err != nil {
+		return false, "", err
 	}
-	if bad == 0 {
+	parts = append(parts, shrunk...)
+	if len(parts) == 0 {
 		return false, "", nil
 	}
-	detail := fmt.Sprintf("%d backup posture issue(s): %s", bad, strings.Join(named, ", "))
-	if bad > represented {
-		detail += fmt.Sprintf(", +%d more", bad-represented)
+	if gone > 0 {
+		parts = append(parts, fmt.Sprintf("%d %s empty or no longer there, earlier backups are kept", gone, operatordecision.Plural(gone, "item is", "items are")))
 	}
-	return true, detail, nil
+	return true, strings.Join(parts, ". "), nil
 }
 
-// overdueReason classifies why a target is overdue, for the /health detail
-// enumeration. Mirrors runs.isOverdue's branches.
+// lateItems lists the covered items that are overdue, how many overdue ones are
+// only gone from their app, and why the others are late.
+func (a backupPosture) lateItems(ctx context.Context, covered map[string]bool) (late []backupage.Item, gone int, reasons map[string]int, err error) {
+	statuses, err := a.runs.ListTargetStatus(ctx, nil)
+	if err != nil {
+		return nil, 0, nil, err
+	}
+	targets, err := a.targets.List(ctx, "", 10000)
+	if err != nil {
+		return nil, 0, nil, fmt.Errorf("load backup targets for health: %w", err)
+	}
+	byID := make(map[string]runsint.TargetStatus, len(statuses))
+	for _, s := range statuses {
+		byID[s.TargetID] = s
+	}
+	reasons = map[string]int{}
+	for _, target := range targets {
+		if !covered[target.ID] {
+			continue
+		}
+		status, ran := byID[target.ID]
+		switch {
+		case !ran:
+			// No run has reached it yet. A new one gets the time of two daily runs.
+			if a.now().Sub(target.CreatedAt) <= repohealth.MinStallThreshold {
+				continue
+			}
+		case !status.Overdue:
+			continue
+		case status.SourceMissing():
+			gone++
+			continue
+		}
+		late = append(late, backupage.Item{App: target.Owner, LastGood: status.LastSuccessAt})
+		reasons[overdueReason(status)]++
+	}
+	return late, gone, reasons, nil
+}
+
+// shrunkItems names what suddenly became much smaller. Its app may have lost
+// data, and only a person can tell.
+func (a backupPosture) shrunkItems(ctx context.Context, covered map[string]bool) ([]string, error) {
+	shrunk, err := a.runs.ListShrunk(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var items []string
+	for _, unit := range shrunk {
+		if !covered[unit.TargetID] {
+			continue
+		}
+		target, err := a.targets.Get(ctx, unit.TargetID)
+		if err != nil {
+			return nil, fmt.Errorf("name what became much smaller: %w", err)
+		}
+		item := fmt.Sprintf("%s/%s since %s, %d KB before and %d KB now", target.Owner, target.Name, unit.Since.Format("2 Jan"), unit.Before>>10, unit.Now>>10)
+		if !slices.Contains(items, item) {
+			items = append(items, item)
+		}
+	}
+	if len(items) == 0 {
+		return nil, nil
+	}
+	return []string{fmt.Sprintf("%d %s suddenly much smaller, look whether data was lost. No earlier backup of it is removed meanwhile: %s",
+		len(items), operatordecision.Plural(len(items), "item is", "items are"), strings.Join(items, "; "))}, nil
+}
+
+// storeProblems names the destinations in use whose drive is not there, and the
+// repositories with damage on record. A drive that is slow to answer is neither.
+func (a backupPosture) storeProblems(ctx context.Context, used map[string]bool) ([]string, error) {
+	list, err := a.destinations.ListDestinations(ctx, 0)
+	if err != nil {
+		return nil, fmt.Errorf("load backup destinations for health: %w", err)
+	}
+	var out []string
+	for _, d := range list {
+		if !used[d.ID] {
+			continue
+		}
+		if err := a.destinations.Reachable(ctx, d.ID); err != nil && !failures.TooSlow(err) {
+			out = append(out, fmt.Sprintf("destination %s is not available", d.Name))
+			continue
+		}
+		last, _, err := a.destinations.LastMeasurement(ctx, d.ID)
+		if err != nil {
+			return nil, fmt.Errorf("read the last measurement of %s: %w", d.Name, err)
+		}
+		if last.Damage != "" {
+			out = append(out, fmt.Sprintf("repository %s has unreadable data since at least %s", d.Name, last.DamageAt.Format("2 Jan")))
+		}
+	}
+	return out, nil
+}
+
+// backupProgram answers health's question whether the installed backup program
+// is the one its source describes.
+type backupProgram struct {
+	find func() (*engine.Outdated, error)
+	now  func() time.Time
+}
+
+// rebuildTime is how long a rebuild may wait for a quiet host before it is
+// worth telling. While somebody works on the source it is behind all the time.
+const rebuildTime = 6 * time.Hour
+
+func (p backupProgram) OverdueOrFailed(context.Context) (bool, string, error) {
+	old, err := p.find()
+	if err != nil {
+		return false, "", fmt.Errorf("compare the installed backup program with its source: %w", err)
+	}
+	if old == nil || p.now().Sub(old.Changed) < rebuildTime {
+		return false, "", nil
+	}
+	since := ""
+	if !old.Changed.IsZero() {
+		since = " since " + old.Changed.Format("2 Jan 15:04")
+	}
+	return true, fmt.Sprintf("The installed backup program is older than its source%s (%s). Backups go on with the installed one. It is rebuilt when the computer has memory to spare, and that has not worked yet", since, old.File), nil
+}
+
+func countedReasons(reasons map[string]int) string {
+	names := slices.Sorted(maps.Keys(reasons))
+	for i, name := range names {
+		names[i] = fmt.Sprintf("%d %s %s", reasons[name], operatordecision.Plural(reasons[name], "item", "items"), name)
+	}
+	return strings.Join(names, ", ")
+}
+
+// overdueReason classifies why a target is overdue, for the /health detail.
+// Mirrors runs.isOverdue's branches.
 func overdueReason(s runsint.TargetStatus) string {
 	switch s.LastRunStatus {
 	case runsint.RunFailed:

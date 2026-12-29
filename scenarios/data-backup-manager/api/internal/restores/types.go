@@ -61,6 +61,14 @@ type Restore struct {
 	CancelRequestedAt time.Time
 	CancelReason      string
 	Error             string
+	// StartedAt is when its turn came. RequestedAt is earlier when it waited.
+	StartedAt time.Time
+	// Bytes is the size of the copy, for a verification. Zero is unknown.
+	Bytes int64
+	// Limit is how long it may run from StartedAt. Zero is without limit.
+	Limit time.Duration
+	// CutOff is set on a failed verification that was ended without a result.
+	CutOff CutOff
 }
 
 // VerifiedStatus is the latest successful verify for one target, derived from

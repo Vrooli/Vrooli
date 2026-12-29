@@ -46,6 +46,8 @@ func (f *FakeService) Deregister(_ context.Context, owner, name string) (bool, e
 	return f.DeregisterOut, nil
 }
 
+func (f *FakeService) Refused(context.Context, string, string) (bool, error) { return false, nil }
+
 func (f *FakeService) Get(_ context.Context, id string) (targets.Target, error) {
 	f.GetByID = id
 	if f.GetErr != nil {

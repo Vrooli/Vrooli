@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 
+	"data-backup-manager/internal/livedata"
 	"data-backup-manager/internal/sources"
 	"data-backup-manager/internal/targets"
 
@@ -33,10 +34,15 @@ func NewConnectHandler(d Deps) *connectHandler {
 }
 
 func (h *connectHandler) RegisterTarget(ctx context.Context, req *connect.Request[targetsv1.RegisterTargetRequest]) (*connect.Response[targetsv1.RegisterTargetResponse], error) {
+	kind := protoToKind(req.Msg.SourceKind)
+	// The API has no kind of its own for the target that stands for the server.
+	if kind == sources.KindPostgres && req.Msg.Owner == livedata.PostgresOwner && req.Msg.Name == livedata.PostgresAll && req.Msg.Locator == sources.PostgresUsers {
+		kind = sources.KindPostgresUsers
+	}
 	t, err := h.deps.Service.Register(ctx, targets.RegisterInput{
 		Owner:      req.Msg.Owner,
 		Name:       req.Msg.Name,
-		SourceKind: protoToKind(req.Msg.SourceKind),
+		SourceKind: kind,
 		Locator:    req.Msg.Locator,
 		Critical:   req.Msg.Critical,
 	})
@@ -141,7 +147,7 @@ func kindToProto(k sources.SourceKind) sourcesv1.SourceKind {
 		return sourcesv1.SourceKind_SOURCE_KIND_FILESYSTEM
 	case sources.KindSQLite:
 		return sourcesv1.SourceKind_SOURCE_KIND_SQLITE
-	case sources.KindPostgres:
+	case sources.KindPostgres, sources.KindPostgresUsers:
 		return sourcesv1.SourceKind_SOURCE_KIND_POSTGRES
 	case sources.KindRedis:
 		return sourcesv1.SourceKind_SOURCE_KIND_REDIS

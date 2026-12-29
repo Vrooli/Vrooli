@@ -12,6 +12,7 @@ import (
 	"data-backup-manager/internal/audits"
 	auditsmocks "data-backup-manager/internal/audits/mocks"
 	"data-backup-manager/internal/engine"
+	"data-backup-manager/internal/makeway"
 	"data-backup-manager/internal/sources"
 	sourcesmocks "data-backup-manager/internal/sources/mocks"
 	"data-backup-manager/internal/testutil/mocks"
@@ -51,6 +52,21 @@ type auditHarness struct {
 	liveFiles map[string]string
 	snapTime  string // RFC3339; empty leaves snapshot time unknown
 	liveMtime time.Time
+	disks     *makeway.Disks
+	// whileChecking happens during the look at each database.
+	whileChecking func()
+}
+
+// Check stands in for a check that whileChecking interrupts.
+func (h *auditHarness) Check(ctx context.Context, abs, rel string) audits.SqliteInventory {
+	if h.whileChecking == nil {
+		return audits.NewSQLiteChecker().Check(ctx, abs, rel)
+	}
+	h.whileChecking()
+	if ctx.Err() != nil {
+		return audits.SqliteInventory{Path: rel, IntegrityStatus: "failed"}
+	}
+	return audits.SqliteInventory{Path: rel, IntegrityStatus: "ok"}
 }
 
 func newAuditHarness(t *testing.T) *auditHarness {
@@ -62,6 +78,7 @@ func newAuditHarnessWithRemoveAll(t *testing.T, removeAll func(string) error) *a
 	h := &auditHarness{
 		repo:    auditsmocks.NewInMemoryRepository(),
 		scratch: t.TempDir(),
+		disks:   makeway.New(),
 	}
 	h.capturer = &sourcesmocks.FakeCapturer{
 		SourceKind: sources.KindFilesystem,
@@ -87,7 +104,7 @@ func newAuditHarnessWithRemoveAll(t *testing.T, removeAll func(string) error) *a
 		},
 	}
 	h.dest = &auditsmocks.FakeDestinationLookup{Destinations: map[string]audits.DestinationForAudit{
-		auditDestID: {ID: auditDestID, Name: "nightly"},
+		auditDestID: {ID: auditDestID, Name: "nightly", Disk: "usb"},
 	}}
 	h.svc = audits.NewService(audits.Deps{
 		Repo: h.repo,
@@ -101,6 +118,8 @@ func newAuditHarnessWithRemoveAll(t *testing.T, removeAll func(string) error) *a
 		ScratchRoot:  h.scratch,
 		Executor:     auditsmocks.NewSyncExecutor(),
 		RemoveAll:    removeAll,
+		Disks:        h.disks,
+		SQLite:       h,
 	})
 	return h
 }
@@ -307,5 +326,36 @@ func TestReconcile_FailsOrphanedAudits(t *testing.T) {
 	}
 	if !strings.Contains(got.Error, "reconciled") {
 		t.Errorf("expected reconciliation reason, got %q", got.Error)
+	}
+}
+
+func TestAnAuditEndsForABackupWithoutBlamingTheSnapshot(t *testing.T) {
+	h := newAuditHarness(t)
+	h.engine.SnapshotRestoreFn = func(ctx context.Context, _, _, _ string) error {
+		defer h.disks.Backup("usb")()
+		<-ctx.Done()
+		return errors.New("resource-kopia: signal: killed")
+	}
+	got := h.run(t, false, false)
+	if got.Status != audits.AuditFailed || !strings.Contains(got.Error, "a backup needed the drive") || strings.Contains(got.Error, "killed") {
+		t.Fatalf("audit = %+v", got)
+	}
+}
+
+// The backup begins during the very last step, the look at the live databases. An
+// interrupted look at a database finds nothing wrong with it.
+func TestAnAuditInterruptedWhileItChecksDatabasesReportsNoDamage(t *testing.T) {
+	h := newAuditHarness(t)
+	h.snapFiles = map[string]string{"a.db": "SQLite format 3\x00"}
+	h.liveFiles = h.snapFiles
+	looks := 0
+	h.whileChecking = func() {
+		if looks++; looks == 2 { // The snapshot's own was the first.
+			h.disks.Backup("usb")()
+		}
+	}
+	got := h.run(t, false, true)
+	if got.Status != audits.AuditFailed || !strings.Contains(got.Error, "a backup needed the drive") || got.Comparison != nil {
+		t.Fatalf("audit = %+v", got)
 	}
 }

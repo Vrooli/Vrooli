@@ -171,6 +171,10 @@ Files are under `ui/public/public/` and served at `/public/*`. Head links refere
 | og-image | og-image.png | PNG 1200×630, opaque | social card: background, mark centred at 0.8 of height | `og:image` and `twitter:image` content `/public/og-image.png` |
 | manifest | site.webmanifest | JSON | — | `<link rel="manifest" href="public/site.webmanifest" crossorigin="use-credentials">`; icon srcs relative (`icon-192.png`) |
 
+### `store-v1`
+
+Declare this optional profile to stage PNG artwork under `platforms/store/assets` from the same selected mark. Each icon apply regenerates the App Store square (1024), Google Play square (512), Android mask preview (512), Windows tile (300), Chrome icon (128) and Google Play feature graphic (1024 × 500). The mask preview is a single image. Android foreground and background resources still belong to the app package. The feature graphic uses its own aspect ratio. Review artwork before submission. Applying the profile never contacts a shop.
+
 ### `electron-v1`
 
 Files are under `platforms/electron/assets/`, and the profile applies only when
@@ -231,9 +235,24 @@ target. Severities are WARNING except where noted; only `has-display-name`
 | Candidates | built | `candidates` domain: explore, import, refine with lineage, pick, reject, restore; one picked per brand enforced by a partial unique index. |
 | Concept, mark and container | built | Explore renders finished concepts with the illustration roles, in parallel, optionally conditioned on a sibling brand's approved mark (`style_reference_brand`); pick vectorizes; `styles` domain holds `ContainerStyle` and `ProductLine` records, seeded with `constellation-midnight` and the Star line. |
 | Vector source of truth | built | A raster pick is vectorized through image-tools; render composes the SVG and every raster derives from it. |
-| Target profiles | built | `internal/profiles` defines `web-public-v1` and `electron-v1`; declared in `service.json` `branding.targets`. |
+| Target profiles | built | `internal/profiles` defines `web-public-v1`, `electron-v1` and `store-v1`; declared in `service.json` `branding.targets`. |
 | Apply | built | `/public/*` layout, marked `index.html` block, relative-src `site.webmanifest`, og/twitter meta, electron PNGs + ICO/ICNS; the old root-layout writer and `derive-icons` are deleted. |
 | Vectorize / rasterize / icon pack | built | image-tools deterministic ops with golden and Aquila-parity tests. |
 | Object removal | built | builtin `mask_fill` always available; iopaint remains the quality path (manual provisioning). |
 | Validation | built | `declared-icon-targets` checks existence, format, exact dimensions, opacity, maskable safe-zone containment, placeholder hashes, the marker block and relative manifest srcs; dimension checks cover `<link sizes>`, apple-touch and og:image. Detection only — the fixer set is filesystem-deterministic, so remediation is `apply run --elements icons`. |
 | Component-scoped restart | pending | `vrooli scenario restart --component` is not yet implemented; publish currently uses a full restart. |
+
+## Reconcile a declared brand
+
+From the repository root, inspect the scenario's declared slug, matching record and current assignment.
+
+```sh
+brand-manager reconcile scenarios/web-console
+brand-manager reconcile scenarios/nutrition-planner
+```
+
+Both commands preview the plan and make no writes. The JSON report lists the scenario, declared slug, matched brand ID, previous brand ID and any proposed changes. Inspect the existing records and back up the target store before a separately authorized repair. Use the target instance's normal identity. Add `--apply` to make the proposed changes. A different existing assignment requires `--apply --from <previous-brand-id>`. This leaves the old brand, its marks and its history intact. The operation cannot merge or delete brands. Two matches for the same slug stop the operation.
+
+A missing brand or mark needs a reviewed `.vrooli/brand-seed.json` alongside the scenario's declaration. Nooch's seed identifies its existing sprout and bowl SVG by SHA-256 and specifies which tile to remove before composing the mark at other sizes. A changed source stops import. Brand Manager creates the matching container style, imports the mark and pins the assignment. A retry after an interrupted import reuses the matching style and brand. Updating an existing mark is a separate, explicit candidate selection.
+
+Reconciliation uses the existing style, brand, asset and assignment operations. Each has its own commit. Run the preview again after an interruption. A repair changes the selected Brand Manager instance only. It does not write app files, apply a store profile, migrate storage or publish a listing.

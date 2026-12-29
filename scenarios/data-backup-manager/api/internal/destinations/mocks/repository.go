@@ -22,6 +22,9 @@ type FakeRepository struct {
 
 	byName map[string]destinations.Destination
 	byID   map[string]destinations.Destination
+	sizes  map[string]destinations.Measurement
+	upkeep map[string]destinations.Maintenance
+	opened map[string]time.Duration
 
 	// Monotonic clock for deterministic CreatedAt/UpdatedAt. Defaults to a
 	// fixed base advanced by one second per write.
@@ -45,6 +48,9 @@ func NewFakeRepository() *FakeRepository {
 	return &FakeRepository{
 		byName: map[string]destinations.Destination{},
 		byID:   map[string]destinations.Destination{},
+		sizes:  map[string]destinations.Measurement{},
+		upkeep: map[string]destinations.Maintenance{},
+		opened: map[string]time.Duration{},
 		now:    time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
 	}
 }
@@ -65,9 +71,13 @@ func (f *FakeRepository) Create(_ context.Context, d destinations.Destination) (
 		f.ider++
 		d.ID = "dst-" + itoa(f.ider)
 	}
-	ts := f.tick()
-	d.CreatedAt = ts
-	d.UpdatedAt = ts
+	// Imports preserve the original backup's identity, just like SQLite.
+	if d.CreatedAt.IsZero() {
+		d.CreatedAt = f.tick()
+	}
+	if d.UpdatedAt.IsZero() {
+		d.UpdatedAt = d.CreatedAt
+	}
 	f.byName[d.Name] = d
 	f.byID[d.ID] = d
 	return d, nil
@@ -145,7 +155,48 @@ func (f *FakeRepository) Delete(_ context.Context, id string) (bool, error) {
 	}
 	delete(f.byName, d.Name)
 	delete(f.byID, id)
+	delete(f.sizes, id)
 	return true, nil
+}
+
+func (f *FakeRepository) Measurement(_ context.Context, id string) (destinations.Measurement, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	m, ok := f.sizes[id]
+	return m, ok, nil
+}
+
+func (f *FakeRepository) SaveMeasurement(_ context.Context, id string, m destinations.Measurement) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sizes[id] = m
+	return nil
+}
+
+func (f *FakeRepository) Maintenance(_ context.Context, id string) (destinations.Maintenance, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.upkeep[id], nil
+}
+
+func (f *FakeRepository) SaveMaintenance(_ context.Context, id string, m destinations.Maintenance) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.upkeep[id] = m
+	return nil
+}
+
+func (f *FakeRepository) Opening(_ context.Context, id string) (time.Duration, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.opened[id], nil
+}
+
+func (f *FakeRepository) SaveOpening(_ context.Context, id string, took time.Duration) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.opened[id] = took
+	return nil
 }
 
 // Compile-time guarantee.

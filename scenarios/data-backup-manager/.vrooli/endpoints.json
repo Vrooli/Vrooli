@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -657,13 +657,14 @@
       "path": "/vrooli.data_backup_manager.v1.destinations.DestinationsService/BindDestinationRecoveryIdentity",
       "method": "POST",
       "summary": "Bind a destination to an observed recovery volume",
-      "description": "Re-observes a stable UUID or serial through the host inventory, validates the intended mount root against the destination path, and persists the stable identity plus relative path. It performs no host-volume mutation.",
+      "description": "Re-observes a stable UUID or serial through the host inventory and persists the stable identity and relative path. An optional location relocates the existing catalog entry to a pre-copied filesystem bundle after verifying the repository identity and encrypted snapshot history.",
       "category": "destinations",
       "request": {
         "type": "object",
         "properties": {
           "id": "string (required)",
-          "identity": "DestinationDeviceIdentity (stable UUID or serial and intended mountpoint required)"
+          "identity": "DestinationDeviceIdentity (stable UUID or serial and intended mountpoint required)",
+          "location": "string (optional pre-copied bundle root)"
         }
       },
       "response": {
@@ -1156,6 +1157,447 @@
         {
           "name": "Dismiss a suggestion",
           "curl": "curl http://localhost:${API_PORT}/vrooli.data_backup_manager.v1.discovery.DiscoveryService/DismissSuggestion -H 'Content-Type: application/json' -d '{\"id\":\"b0e3a8fa79aefd10\"}'"
+        }
+      ]
+    },
+    {
+      "id": "heldcopy_describe",
+      "path": "/vrooli.data_backup_manager.v1.heldcopy.HeldCopyService/DescribeCopy",
+      "method": "POST",
+      "summary": "Identify a backup folder",
+      "description": "Check the bundle and repository identity without opening the backup.",
+      "category": "heldcopy",
+      "request": {
+        "type": "object",
+        "properties": {
+          "folder": "string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "backup": "Backup"
+        }
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Sign in as the owner"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Only an independently verified owner may inspect or recover a backup"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "The drive or recovery record could not be read"
+        }
+      ]
+    },
+    {
+      "id": "heldcopy_list",
+      "path": "/vrooli.data_backup_manager.v1.heldcopy.HeldCopyService/ListCopy",
+      "method": "POST",
+      "summary": "See what a backup holds",
+      "description": "Read the newest complete saved item per app and name. The preview identifies whether this backup will need attaching.",
+      "category": "heldcopy",
+      "request": {
+        "type": "object",
+        "properties": {
+          "folder": "string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "backup": "Backup",
+          "items": "[]SavedItem",
+          "needs_attachment": "bool",
+          "output_root": "string",
+          "plan_digest": "string",
+          "unread": "int64"
+        }
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Sign in as the owner"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Only an independently verified owner may inspect or recover a backup"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "The drive or recovery record could not be read"
+        }
+      ]
+    },
+    {
+      "id": "heldcopy_recover",
+      "path": "/vrooli.data_backup_manager.v1.heldcopy.HeldCopyService/StartRecovery",
+      "method": "POST",
+      "summary": "Recover selected files",
+      "description": "Confirm a preview. Attach the backup if necessary and restore each selection to a new private directory. Existing app files stay in place.",
+      "category": "heldcopy",
+      "request": {
+        "type": "object",
+        "properties": {
+          "folder": "string (required)",
+          "idempotency_key": "string (required)",
+          "plan_digest": "string (required)",
+          "snapshot_ids": "[]string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "recovery": "Recovery"
+        }
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Sign in as the owner"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Only an independently verified owner may inspect or recover a backup"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "The drive or recovery record could not be read"
+        }
+      ]
+    },
+    {
+      "id": "heldcopy_status",
+      "path": "/vrooli.data_backup_manager.v1.heldcopy.HeldCopyService/GetRecovery",
+      "method": "POST",
+      "summary": "Follow a recovery",
+      "description": "Read one recovery or the latest one. Each item reports its verified location or its own failure.",
+      "category": "heldcopy",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "recovery": "Recovery"
+        }
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthenticated",
+          "description": "Sign in as the owner"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Only an independently verified owner may inspect or recover a backup"
+        },
+        {
+          "status": 503,
+          "code": "unavailable",
+          "description": "The drive or recovery record could not be read"
+        }
+      ]
+    },
+    {
+      "id": "kept_check_room",
+      "path": "/vrooli.data_backup_manager.v1.kept.KeptService/CheckKeptRoom",
+      "method": "POST",
+      "summary": "Say whether a folder would fit",
+      "description": "Looks for a reachable backup destination with room for this many bytes, and room to read the copy back. Starts nothing.",
+      "category": "kept",
+      "request": {
+        "type": "object",
+        "properties": {
+          "bytes": "int64 (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "destination_id": "string",
+          "has_bytes": "int64",
+          "needs_bytes": "int64",
+          "reason": "string",
+          "usable": "bool"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A field is missing or not valid"
+        },
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "The engine or the database failed"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Say whether a folder would fit",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.data_backup_manager.v1.kept.KeptService/CheckKeptRoom -H 'Content-Type: application/json' -d '{\"bytes\":\"2147483648\"}'"
+        }
+      ]
+    },
+    {
+      "id": "kept_keep_folder",
+      "path": "/vrooli.data_backup_manager.v1.kept.KeptService/KeepFolder",
+      "method": "POST",
+      "summary": "Keep a folder for some days",
+      "description": "Copies a folder on this computer to a backup destination and reads it back. Answers at once. The same key returns the same copy, and tries again after a failure.",
+      "category": "kept",
+      "request": {
+        "type": "object",
+        "properties": {
+          "days": "int32 (30 when zero)",
+          "folder": "string (required)",
+          "idempotency_key": "string (required)",
+          "name": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "copy": "KeptCopy"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A field is missing or not valid"
+        },
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "The engine or the database failed"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Keep a folder for some days",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.data_backup_manager.v1.kept.KeptService/KeepFolder -H 'Content-Type: application/json' -d '{\"idempotencyKey\":\"k-1\",\"folder\":\"/srv/work\"}'"
+        }
+      ]
+    },
+    {
+      "id": "kept_get_copy",
+      "path": "/vrooli.data_backup_manager.v1.kept.KeptService/GetKeptCopy",
+      "method": "POST",
+      "summary": "Read one kept copy",
+      "description": "Returns the copy with its state, its day and what it holds.",
+      "category": "kept",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "copy": "KeptCopy"
+        }
+      },
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No such copy or restore"
+        },
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "The engine or the database failed"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Read one kept copy",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.data_backup_manager.v1.kept.KeptService/GetKeptCopy -H 'Content-Type: application/json' -d '{\"id\":\"<id>\"}'"
+        }
+      ]
+    },
+    {
+      "id": "kept_list_copies",
+      "path": "/vrooli.data_backup_manager.v1.kept.KeptService/ListKeptCopies",
+      "method": "POST",
+      "summary": "List kept copies",
+      "description": "Newest first. Failed copies and those that are gone only appear when asked for.",
+      "category": "kept",
+      "request": {
+        "type": "object",
+        "properties": {
+          "all": "bool"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "copies": "[]KeptCopy"
+        }
+      },
+      "errors": [
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "The engine or the database failed"
+        }
+      ],
+      "examples": [
+        {
+          "name": "List kept copies",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.data_backup_manager.v1.kept.KeptService/ListKeptCopies -H 'Content-Type: application/json' -d '{}'"
+        }
+      ]
+    },
+    {
+      "id": "kept_restore_copy",
+      "path": "/vrooli.data_backup_manager.v1.kept.KeptService/RestoreKeptCopy",
+      "method": "POST",
+      "summary": "Put a kept copy into a folder",
+      "description": "Restores beside the folder, compares every file and then places it. The folder must be empty or not exist. Answers at once.",
+      "category": "kept",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "string (required)",
+          "idempotency_key": "string (required)",
+          "to": "string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "restore": "KeptRestore"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A field is missing or not valid"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No such copy or restore"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "The copy is not kept, or is being restored"
+        },
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "The engine or the database failed"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Put a kept copy into a folder",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.data_backup_manager.v1.kept.KeptService/RestoreKeptCopy -H 'Content-Type: application/json' -d '{\"idempotencyKey\":\"r-1\",\"id\":\"<id>\",\"to\":\"/srv/back\"}'"
+        }
+      ]
+    },
+    {
+      "id": "kept_get_restore",
+      "path": "/vrooli.data_backup_manager.v1.kept.KeptService/GetKeptRestore",
+      "method": "POST",
+      "summary": "Read one restore",
+      "description": "Returns the restore with its state.",
+      "category": "kept",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "restore": "KeptRestore"
+        }
+      },
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No such copy or restore"
+        },
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "The engine or the database failed"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Read one restore",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.data_backup_manager.v1.kept.KeptService/GetKeptRestore -H 'Content-Type: application/json' -d '{\"id\":\"<id>\"}'"
+        }
+      ]
+    },
+    {
+      "id": "kept_let_go",
+      "path": "/vrooli.data_backup_manager.v1.kept.KeptService/LetGoKeptCopy",
+      "method": "POST",
+      "summary": "Delete a kept copy before its day",
+      "description": "Deletes only what carries this copy's own mark. A copy that is being restored is refused.",
+      "category": "kept",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "string (required)"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "copy": "KeptCopy"
+        }
+      },
+      "errors": [
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "No such copy or restore"
+        },
+        {
+          "status": 412,
+          "code": "failed_precondition",
+          "description": "The copy is not kept, or is being restored"
+        },
+        {
+          "status": 500,
+          "code": "internal",
+          "description": "The engine or the database failed"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Delete a kept copy before its day",
+          "curl": "curl http://localhost:${API_PORT}/vrooli.data_backup_manager.v1.kept.KeptService/LetGoKeptCopy -H 'Content-Type: application/json' -d '{\"id\":\"<id>\"}'"
         }
       ]
     },

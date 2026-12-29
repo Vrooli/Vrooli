@@ -19,7 +19,6 @@ with `vrooli scenario start knowledge-observatory`. Use
 ```
 --api-base <url>   Override API base URL (default: auto-detected from lifecycle)
 --instance <name>  Target a scenario variant (default: live)
---node <name>      Target a connected node; address prefix wins, never implicit
 --auto-start       Auto-start the scenario if not running
 --dry-run          Request dry-run only for commands that declare support
 --no-color         Disable ANSI color output (or set NO_COLOR env var)
@@ -65,6 +64,9 @@ knowledge-observatory status [--json]
 knowledge-observatory search query "agent workflows" --limit 5 --json
 knowledge-observatory search status
 ```
+
+`search query` accepts `--json` as an explicit output-format flag; output is JSON
+by default. Status takes no positional arguments.
 
 For governed agent workflows, prefer `knowledge-base search`. Repository documents
 are discovered by indexing; there is no `ingest`, `ingest-job`, `job-status`,

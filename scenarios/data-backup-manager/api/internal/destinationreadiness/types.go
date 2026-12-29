@@ -221,6 +221,20 @@ func equalOptional(a, b string, fold bool) bool {
 	return strings.TrimSpace(a) == strings.TrimSpace(b)
 }
 
+// DiskKey names the disk a destination lies on. Destinations on one disk share
+// it, and with it the disk's speed. One without a known device has a key alone.
+func DiskKey(identity *DeviceIdentity, destinationID string) string {
+	if identity != nil {
+		if serial := strings.TrimSpace(identity.Serial); serial != "" {
+			return "serial:" + serial
+		}
+		if uuid := strings.TrimSpace(identity.UUID); uuid != "" {
+			return "volume:" + uuid
+		}
+	}
+	return "destination:" + destinationID
+}
+
 // Inspection is a read-only snapshot of a mounted destination candidate.
 type Inspection struct {
 	// LocationExists and LocationIsDirectory describe the requested candidate,

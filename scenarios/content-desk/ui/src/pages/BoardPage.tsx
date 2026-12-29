@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
@@ -9,20 +10,16 @@ import {
 } from "@vrooli/react-component-library/DataTable/1";
 import { StatusBadge, type StatusTone } from "@vrooli/react-component-library/StatusBadge/1";
 import type { Capability } from "@vrooli/proto-types/content-desk/v1/capabilities/capabilities_pb";
-import type { Campaign } from "@vrooli/proto-types/content-desk/v1/campaigns/campaigns_pb";
-import type { Draft } from "@vrooli/proto-types/content-desk/v1/artifacts/artifacts_pb";
 
-import { artifactsClient } from "../api/artifacts";
-import { readBoard, type BoardLaunchTarget } from "../api/board";
-import { campaignsClient } from "../api/campaigns";
+import { readBoard, type BoardEnvelope, type BoardLaunchTarget } from "../api/board";
 import { capabilitiesClient } from "../api/capabilities";
 import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
-import { capabilityGaps, draftNextActionKey, isTerminalDraft, type CapabilityGap, type NextActionKey } from "../features/board/boardModel";
+import { capabilityGaps, draftNextActionKey, type CapabilityGap, type NextActionKey } from "../features/board/boardModel";
 import { useTranslation } from "../i18n";
 
-type BoardState = "loading" | "ready" | "error";
+type BoardState = "loading" | "ready";
 
 interface WorkRow {
   id: string;
@@ -51,70 +48,41 @@ function statusTone(status: string): StatusTone {
 
 export function BoardPage() {
   const { t } = useTranslation();
-  const [state, setState] = useState<BoardState>(() => (import.meta.env.MODE === "test" ? "ready" : "loading"));
-  const [error, setError] = useState("");
-  const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
-  const [capabilities, setCapabilities] = useState<Capability[]>([]);
-  const [offerReadStatus, setOfferReadStatus] = useState("unavailable");
-  const [offerTargets, setOfferTargets] = useState<BoardLaunchTarget[]>([]);
-  const [offerError, setOfferError] = useState("");
+  const [state, setState] = useState<BoardState>("loading");
+  const [capabilities, setCapabilities] = useState<Capability[] | null>(null);
+  const [signals, setSignals] = useState<BoardEnvelope["signals"]>();
+  const [boardError, setBoardError] = useState("");
 
   const refresh = useCallback(async () => {
     setState("loading");
-    try {
-      const [draftResponse, campaignResponse, capabilityResponse] = await Promise.all([
-        artifactsClient.listDrafts({}),
-        campaignsClient.listCampaigns({}),
-        capabilitiesClient.listCapabilities({}),
-      ]);
-      setDrafts(draftResponse.drafts);
-      setCampaigns(campaignResponse.campaigns);
-      setCapabilities(capabilityResponse.capabilities);
-      setState("ready");
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t(strings.board.error));
-      setState("error");
-    }
-    try {
-      const envelope = await readBoard();
-      setOfferReadStatus(envelope.signals.offer_read_status ?? "unavailable");
-      setOfferTargets(envelope.signals.offer_readiness?.launch_targets ?? []);
-      setOfferError("");
-    } catch (caught) {
-      setOfferReadStatus("unavailable");
-      setOfferTargets([]);
-      setOfferError(caught instanceof Error ? caught.message : t(strings.board.offerUnavailable));
-    }
-  }, [t]);
+    const [board, capability] = await Promise.allSettled([
+      readBoard(),
+      capabilitiesClient.listCapabilities({}),
+    ]);
+    setSignals(board.status === "fulfilled" ? board.value.signals : undefined);
+    setBoardError(board.status === "rejected" && board.reason instanceof Error ? board.reason.message : "");
+    setCapabilities(capability.status === "fulfilled" ? capability.value.capabilities : null);
+    setState("ready");
+  }, []);
 
   useEffect(() => {
-    if (import.meta.env.MODE !== "test") void refresh();
+    void refresh();
   }, [refresh]);
 
-  const campaignNames = useMemo(() => {
-    const names = new Map<string, string>();
-    for (const campaign of campaigns) names.set(campaign.id, campaign.name || campaign.id);
-    return names;
-  }, [campaigns]);
+  const workRows = useMemo<WorkRow[]>(() => (signals?.current_work ?? []).map((draft) => ({
+    id: draft.draft_id,
+    campaignId: draft.campaign_id,
+    campaignName: draft.campaign_name || draft.campaign_id,
+    channel: draft.channel,
+    status: draft.status,
+    nextActionKey: draftNextActionKey(draft.status),
+  })), [signals]);
 
-  const workRows = useMemo<WorkRow[]>(
-    () =>
-      drafts
-        .filter((draft) => !isTerminalDraft(draft.status))
-        .map((draft) => ({
-          id: draft.id,
-          campaignId: draft.campaignId,
-          campaignName: campaignNames.get(draft.campaignId) ?? draft.campaignId,
-          channel: draft.channel,
-          status: draft.status,
-          nextActionKey: draftNextActionKey(draft.status),
-        })),
-    [campaignNames, drafts],
-  );
-
-  const gaps = useMemo<CapabilityGap[]>(() => capabilityGaps(capabilities), [capabilities]);
-  const activeCampaigns = useMemo(() => campaigns.filter((campaign) => campaign.status === "active").length, [campaigns]);
+  const gaps = useMemo<CapabilityGap[]>(() => capabilityGaps(capabilities ?? []), [capabilities]);
+  const activeCampaigns = signals?.active_campaigns?.length;
+  const offerTargets = signals?.offer_read_status === "read" ? signals.offer_readiness?.launch_targets : undefined;
+  const outreach = signals?.outreach_read_status === "read" ? signals.outreach : null;
+  const labels = strings.board.outreach;
 
   const workColumns = useMemo<Array<DataTableColumn<WorkRow>>>(
     () => [
@@ -239,15 +207,17 @@ export function BoardPage() {
     [t],
   );
 
-  const workStatus: DataTableStatus = state === "loading" ? "loading" : state === "error" ? "request-error" : workRows.length === 0 ? "empty" : "success";
-  const gapStatus: DataTableStatus = state === "loading" ? "loading" : state === "error" ? "request-error" : gaps.length === 0 ? "empty" : "success";
-  const offerStatus: DataTableStatus = state === "loading" ? "loading" : offerError ? "request-error" : offerTargets.length === 0 ? "empty" : "success";
+  function tableStatus(count?: number): DataTableStatus {
+    if (state === "loading") return "loading";
+    if (count == null) return "request-error";
+    return count === 0 ? "empty" : "success";
+  }
 
   return (
-    <section data-testid={selectors.pages.board} aria-labelledby="board-heading" className="flex flex-col gap-4">
+    <section data-testid={selectors.pages.board} aria-labelledby="board-heading" className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="board-heading" className="text-2xl font-semibold">{t(strings.board.title)}</h2>
+          <h1 id="board-heading" className="font-serif text-4xl font-medium tracking-tight">{t(strings.board.title)}</h1>
           <p className="text-app-muted-foreground">{t(strings.board.subtitle)}</p>
         </div>
         <Button variant="secondary" data-testid={selectors.pages.boardRefresh} onClick={() => void refresh()} disabled={state === "loading"}>
@@ -256,11 +226,50 @@ export function BoardPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card><CardHeader><CardTitle>{t(strings.board.summary.currentWork)}</CardTitle></CardHeader><CardContent><p className="text-3xl font-semibold">{workRows.length}</p></CardContent></Card>
-        <Card><CardHeader><CardTitle>{t(strings.board.summary.activeCampaigns)}</CardTitle></CardHeader><CardContent><p className="text-3xl font-semibold">{activeCampaigns}</p></CardContent></Card>
-        <Card><CardHeader><CardTitle>{t(strings.board.summary.capabilities)}</CardTitle></CardHeader><CardContent><p className="text-3xl font-semibold">{capabilities.length}</p></CardContent></Card>
-        <Card><CardHeader><CardTitle>{t(strings.board.summary.gaps)}</CardTitle></CardHeader><CardContent><p className="text-3xl font-semibold">{gaps.length}</p></CardContent></Card>
+        <Card><CardHeader><CardTitle>{t(strings.board.summary.currentWork)}</CardTitle></CardHeader><CardContent><p className="text-3xl font-semibold">{signals?.current_work?.length ?? "—"}</p></CardContent></Card>
+        <Card><CardHeader><CardTitle>{t(strings.board.summary.activeCampaigns)}</CardTitle></CardHeader><CardContent><p className="text-3xl font-semibold">{activeCampaigns ?? "—"}</p></CardContent></Card>
+        <Card><CardHeader><CardTitle>{t(strings.board.summary.capabilities)}</CardTitle></CardHeader><CardContent><p className="text-3xl font-semibold">{capabilities?.length ?? "—"}</p></CardContent></Card>
+        <Card><CardHeader><CardTitle>{t(strings.board.summary.gaps)}</CardTitle></CardHeader><CardContent><p className="text-3xl font-semibold">{capabilities ? gaps.length : "—"}</p></CardContent></Card>
       </div>
+
+      {state === "ready" && (
+        <div className="space-y-1 text-sm">
+          <p className="text-app-muted-foreground">
+            {t(strings.board.excludedCampaigns)} {signals?.excluded_campaign_count ?? "—"} · {t(strings.board.excludedDrafts)} {signals?.excluded_draft_count ?? "—"}
+          </p>
+          {signals?.truncated && <p role="alert">{t(strings.board.truncated)}</p>}
+          {signals?.blockers?.map((blocker) => <p key={blocker}>{blocker}</p>)}
+        </div>
+      )}
+
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle>{t(labels.title)}</CardTitle>
+            <Link className="text-sm underline" to="/outreach">{t(labels.open)}</Link>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {state === "loading" ? <p>{t(strings.board.loading)}</p> : outreach ? (
+            <>
+              <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+                {(Object.keys(labels.metrics) as Array<keyof typeof labels.metrics>).map((metric) => (
+                  <div key={metric}>
+                    <dt className="text-sm text-app-muted-foreground">{t(labels.metrics[metric])}</dt>
+                    <dd className="text-xl font-semibold">{outreach[metric] ?? "—"}</dd>
+                  </div>
+                ))}
+              </dl>
+              {outreach.next_actions && outreach.next_actions.length > 0 && (
+                <ul className="list-disc space-y-1 ps-5">
+                  {outreach.next_actions.map((action) => <li key={action}>{action}</li>)}
+                </ul>
+              )}
+              <p className="text-sm text-app-muted-foreground">{outreach.approval_boundary}</p>
+            </>
+          ) : <p role="status">{t(labels.unavailable)}</p>}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader><CardTitle>{t(strings.board.currentWorkTitle)}</CardTitle></CardHeader>
@@ -272,9 +281,9 @@ export function BoardPage() {
             caption={t(strings.board.currentWorkCaption)}
             filters={workFilters}
             filterLabel={t(strings.board.filterLabel)}
-            status={workStatus}
+            status={tableStatus(signals?.current_work?.length)}
             statusMessage={t(strings.board.loading)}
-            errorMessage={error || t(strings.board.error)}
+            errorMessage={boardError || t(strings.board.error)}
             emptyMessage={t(strings.board.emptyTitle)}
             emptyDetail={t(strings.board.emptyDetail)}
             onRetry={() => void refresh()}
@@ -291,11 +300,11 @@ export function BoardPage() {
             columns={gapColumns}
             getRowKey={(row) => row.id}
             caption={t(strings.board.capabilityCaption)}
-            status={gapStatus}
+            status={tableStatus(capabilities ? gaps.length : undefined)}
             statusMessage={t(strings.board.loading)}
-            errorMessage={error || t(strings.board.error)}
+            errorMessage={t(strings.board.error)}
             emptyMessage={t(strings.board.emptyTitle)}
-            emptyDetail={t(strings.board.emptyDetail)}
+            emptyDetail={t(strings.board.capabilityCaption)}
             onRetry={() => void refresh()}
             defaultDensity="compact"
           />
@@ -306,14 +315,14 @@ export function BoardPage() {
         <CardHeader><CardTitle>{t(strings.board.offerTitle)}</CardTitle></CardHeader>
         <CardContent>
           <DataTable
-            rows={offerTargets}
+            rows={offerTargets ?? []}
             columns={offerColumns}
             getRowKey={(row) => row.node_id || row.scenario}
             caption={t(strings.board.offerCaption)}
-            status={offerStatus}
+            status={tableStatus(offerTargets?.length)}
             statusMessage={t(strings.board.loading)}
-            errorMessage={offerError || t(strings.board.offerUnavailable)}
-            emptyMessage={offerReadStatus === "read" ? t(strings.board.offerEmpty) : t(strings.board.offerUnavailable)}
+            errorMessage={t(strings.board.offerUnavailable)}
+            emptyMessage={t(strings.board.offerEmpty)}
             emptyDetail={t(strings.board.offerCaption)}
             onRetry={() => void refresh()}
             defaultDensity="compact"

@@ -113,7 +113,7 @@ func (s *service) renderTarget(ctx context.Context, style render.Style, mark, sm
 	case "svg":
 		return render.Compose(mark, small, style, variant, edge, useSmall)
 	case "png":
-		svg, err := render.Compose(mark, small, style, variant, edge, useSmall)
+		svg, err := render.ComposeSized(mark, small, style, variant, edge, target.Height, useSmall)
 		if err != nil {
 			return nil, err
 		}

@@ -7,9 +7,9 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { TodayPage } from "./TodayPage";
 
-const mocks = vi.hoisted(() => ({ listDrafts: vi.fn() }));
+const mocks = vi.hoisted(() => ({ readBoard: vi.fn() }));
 
-vi.mock("../api/artifacts", () => ({ artifactsClient: { listDrafts: mocks.listDrafts } }));
+vi.mock("../api/board", () => ({ readBoard: mocks.readBoard }));
 
 function SelectedDraft() {
   const location = useLocation();
@@ -34,7 +34,7 @@ function renderToday() {
 describe("TodayPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.listDrafts.mockResolvedValue({ drafts: [] });
+    mocks.readBoard.mockResolvedValue({ signals: { current_work: [] } });
   });
 
   it("shows a quiet workspace without inventing a schedule", async () => {
@@ -46,7 +46,7 @@ describe("TodayPage", () => {
   });
 
   it("resumes the exact native draft identity", async () => {
-    mocks.listDrafts.mockResolvedValue({ drafts: [{ id: "draft-native-12", status: "drafted", campaignId: "", channel: "LinkedIn", body: "" }] });
+    mocks.readBoard.mockResolvedValue({ signals: { current_work: [{ draft_id: "draft-native-12", status: "drafted", campaign_id: "", channel: "LinkedIn", body: "" }] } });
     renderToday();
 
     fireEvent.click(await screen.findByRole("button", { name: strings.today.resumeButton }));
@@ -54,7 +54,7 @@ describe("TodayPage", () => {
   });
 
   it("opens the exact reviewed draft for the operator decision", async () => {
-    mocks.listDrafts.mockResolvedValue({ drafts: [{ id: "draft-awaiting-operator", status: "reviewed", campaignId: "campaign-2", channel: "LinkedIn", body: "" }] });
+    mocks.readBoard.mockResolvedValue({ signals: { current_work: [{ draft_id: "draft-awaiting-operator", status: "reviewed", campaign_id: "campaign-2", channel: "LinkedIn", body: "" }] } });
     renderToday();
 
     expect(await screen.findByText(strings.today.reviewDescription)).toBeInTheDocument();
@@ -63,7 +63,7 @@ describe("TodayPage", () => {
   });
 
   it("keeps approved drafts out of the waiting list and marks them release-ready", async () => {
-    mocks.listDrafts.mockResolvedValue({ drafts: [{ id: "draft-approved", status: "approved", campaignId: "", channel: "x-twitter", body: "Ready" }] });
+    mocks.readBoard.mockResolvedValue({ signals: { current_work: [{ draft_id: "draft-approved", status: "approved", campaign_id: "", channel: "x-twitter", body: "Ready" }] } });
     renderToday();
 
     expect(await screen.findByText(strings.today.releaseReadyTitle)).toBeInTheDocument();
@@ -72,7 +72,7 @@ describe("TodayPage", () => {
   });
 
   it("distinguishes an unavailable native draft read from an empty workspace", async () => {
-    mocks.listDrafts.mockRejectedValue(new Error("backend unavailable"));
+    mocks.readBoard.mockRejectedValue(new Error("backend unavailable"));
     renderToday();
 
     expect(await screen.findByText(strings.today.unavailableTitle)).toBeInTheDocument();
@@ -83,8 +83,8 @@ describe("TodayPage", () => {
   });
 
   it("hides stale release-ready records after a failed refresh", async () => {
-    mocks.listDrafts
-      .mockResolvedValueOnce({ drafts: [{ id: "stale-approved", status: "approved", campaignId: "", channel: "x-twitter", body: "Ready" }] })
+    mocks.readBoard
+      .mockResolvedValueOnce({ signals: { current_work: [{ draft_id: "stale-approved", status: "approved", campaign_id: "", channel: "x-twitter", body: "Ready" }] } })
       .mockRejectedValueOnce(new Error("refresh failed"));
     renderToday();
 
@@ -92,6 +92,6 @@ describe("TodayPage", () => {
     fireEvent.click(screen.getByRole("button", { name: strings.today.refresh }));
     expect(await screen.findByText(strings.today.unavailableTitle)).toBeInTheDocument();
     expect(screen.queryByText(strings.today.releaseReadyTitle)).not.toBeInTheDocument();
-    expect(screen.getByText(strings.today.openItems)).toBeInTheDocument();
+    expect(screen.queryByText(strings.today.openItems)).not.toBeInTheDocument();
   });
 });

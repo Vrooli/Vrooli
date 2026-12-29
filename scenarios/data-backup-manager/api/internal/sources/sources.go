@@ -28,6 +28,7 @@ const (
 	KindFilesystem    SourceKind = "filesystem"
 	KindSQLite        SourceKind = "sqlite"
 	KindPostgres      SourceKind = "postgres"
+	KindPostgresUsers SourceKind = "postgres-users"
 	KindRedis         SourceKind = "redis"
 	KindQdrant        SourceKind = "qdrant"
 	KindObjectStorage SourceKind = "object-storage"
@@ -58,10 +59,10 @@ func EstimateLocalSourceBytes(kind SourceKind, locator string) (bytes int64, sup
 	}
 }
 
-// Valid reports whether k is one of the six supported source kinds.
+// Valid reports whether k is a supported source kind.
 func (k SourceKind) Valid() bool {
 	switch k {
-	case KindWorkspace, KindFilesystem, KindSQLite, KindPostgres, KindRedis, KindQdrant, KindObjectStorage:
+	case KindWorkspace, KindFilesystem, KindSQLite, KindPostgres, KindPostgresUsers, KindRedis, KindQdrant, KindObjectStorage:
 		return true
 	default:
 		return false
@@ -77,6 +78,9 @@ type CaptureSpec struct {
 	// StageDir is a scratch directory the capturer writes its artifact into;
 	// the returned Artifact.Path lives under it. The caller owns cleanup.
 	StageDir string
+	// LeavesOut tells what below a folder is not to be captured, such as a
+	// database that is a source of its own. Nil means everything is.
+	LeavesOut func(path string, dir bool) bool
 }
 
 // Artifact is the result of a capture: a filesystem path handed to

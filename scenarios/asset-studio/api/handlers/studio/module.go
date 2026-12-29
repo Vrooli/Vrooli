@@ -1,6 +1,10 @@
 package studio
 
 import (
+	"time"
+
+	"github.com/vrooli/api-core/browsercapture"
+
 	"context"
 	"fmt"
 	"log"
@@ -69,7 +73,11 @@ func imageToolsAdvisoryAnalyzerFromEnvironment(lookup func(string) (string, bool
 }
 
 func browserCaptureDispatcherFromEnvironment(lookup func(string) (string, bool)) core.RenderDispatcher {
-	origin, err := configuredOrigin(lookup, "BROWSER_AUTOMATION_STUDIO_API_URL")
+	if raw, _ := lookup("DEVICE_CONTROL_API_URL"); strings.TrimSpace(raw) == "" {
+		owner := browsercapture.Owner(10 * time.Minute)
+		return &core.BrowserCaptureDispatcher{BaseURL: owner.BaseURL, Client: owner.HTTP}
+	}
+	origin, err := configuredOrigin(lookup, "DEVICE_CONTROL_API_URL")
 	if err != nil {
 		return core.UnavailableRenderDispatcher{Reason: err.Error()}
 	}

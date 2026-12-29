@@ -14,7 +14,8 @@ from markdown_table import replace_marked_section
 BEGIN = "<!-- BEGIN GENERATED CLI COMMAND TABLE -->"
 END = "<!-- END GENERATED CLI COMMAND TABLE -->"
 SCENARIO_ROOT = Path(__file__).resolve().parent.parent
-MANIFEST = SCENARIO_ROOT / "cli/manifest.json"
+CONTRACT = json.loads((SCENARIO_ROOT.parents[1] / ".vrooli/repo-contract.json").read_text())
+MANIFEST = SCENARIO_ROOT / CONTRACT["scenario"]["well_known_paths"]["cli_manifest"]
 REFERENCE = SCENARIO_ROOT / "docs/reference/cli-commands.md"
 
 

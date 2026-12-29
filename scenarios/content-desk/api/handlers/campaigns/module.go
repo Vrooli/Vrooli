@@ -118,7 +118,7 @@ func launchAssetReadiness(scenario string, slots, approved, readyForReview, inPr
 }
 
 func campaignMessage(campaign internalcampaigns.Campaign) *campaignsv1.Campaign {
-	return &campaignsv1.Campaign{Id: campaign.ID, Name: campaign.Name, Status: campaign.Status, ScenarioNames: campaign.ScenarioNames}
+	return &campaignsv1.Campaign{Id: campaign.ID, Name: campaign.Name, Status: campaign.Status, ScenarioNames: campaign.ScenarioNames, WorkScope: campaign.WorkScope}
 }
 
 func Module(db *database.RoutedDB) module.Module {

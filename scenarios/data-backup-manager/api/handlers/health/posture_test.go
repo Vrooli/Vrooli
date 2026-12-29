@@ -64,6 +64,16 @@ func TestHealth_DegradedOnOverdue(t *testing.T) {
 	require.Len(t, sink.details, 1, "a posture-degraded event must be emitted")
 }
 
+func TestHealthTellsOfADatabaseNobodySaves(t *testing.T) {
+	resp := serve(t, health.NewHandler(health.Deps{
+		Pinger: &databasetest.FakePinger{}, Service: "data-backup-manager-api", Version: "1.0.0",
+		Databases: fakePosture{degraded: true, detail: "1 app is not backed up"},
+	}))
+	require.Equal(t, "degraded", resp.Status)
+	require.True(t, resp.Readiness)
+	require.Equal(t, "1 app is not backed up", resp.Dependencies["live_databases"].GetError())
+}
+
 // TestHealth_HealthyWhenBackupsOK confirms the posture check stays quiet when
 // nothing is overdue.
 func TestHealth_HealthyWhenBackupsOK(t *testing.T) {
@@ -89,4 +99,16 @@ func TestHealth_PostureErrorDegrades(t *testing.T) {
 		Posture: fakePosture{err: errors.New("runs unavailable")},
 	}))
 	require.Equal(t, "degraded", resp.Status)
+}
+
+// An old backup program does not stop backups, so health is where it shows.
+func TestHealth_NamesAnOldBackupProgram(t *testing.T) {
+	resp := serve(t, health.NewHandler(health.Deps{
+		Pinger:  &databasetest.FakePinger{},
+		Service: "s",
+		Version: "1",
+		Program: fakePosture{degraded: true, detail: "older than its source"},
+	}))
+	require.Equal(t, "degraded", resp.Status)
+	require.Equal(t, "older than its source", resp.Dependencies["backup_program"].Error)
 }

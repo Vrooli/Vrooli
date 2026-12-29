@@ -15,6 +15,7 @@ type AuditJob struct {
 	Audit    Audit
 	Target   TargetForAudit
 	DestName string
+	disk     string
 }
 
 // AuditFunc executes one audit job to a terminal state.

@@ -77,13 +77,56 @@ def step_validate():
     return 'collect'
 
 
+def _outreach_summary(handle):
+    rows = handle.head(1)
+    overview = rows[0].get('overview') if rows else None
+    if not isinstance(overview, dict) or not _field(overview, 'approvalBoundary', 'approval_boundary'):
+        raise ValueError('Missing outreach overview or approval boundary')
+    summary = {
+        'approval_boundary': _field(overview, 'approvalBoundary', 'approval_boundary'),
+        'store_status': _str(_field(overview, 'storeStatus', 'store_status')),
+        'next_actions': _dedupe(_field(overview, 'nextActions', 'next_actions') or [], 16),
+    }
+    # ProtoJSON omits zero counts on a successful overview.
+    for key in ('campaign_count', 'lead_count', 'qualified_lead_count', 'held_lead_count',
+                'failed_lead_count', 'prepared_packet_count', 'submitted_count', 'approved_count',
+                'declined_count', 'delivered_count', 'uncertain_delivery_count', 'failed_delivery_count'):
+        camel = ''.join(part.title() for part in key.split('_'))
+        value = _field(overview, camel[0].lower() + camel[1:], key)
+        summary[key] = 0 if value is None else int(value)
+    return summary
+
+
+def _campaign_scope(row):
+    if not _str(row.get('id')).strip():
+        return 'unknown'
+    scope = _field(row, 'workScope', 'work_scope')
+    if scope in ('fixture', 'evaluation'):
+        return 'excluded'
+    return 'production' if scope == 'production' else 'unknown'
+
+
+def _draft_scope(row):
+    if not _str(row.get('id')).strip():
+        return 'unknown'
+    campaign_id = _str(_field(row, 'campaignId', 'campaign_id')).strip()
+    if campaign_id in state['production_campaigns'] or (not campaign_id and _field(row, 'oneOff', 'one_off')):
+        return 'production'
+    return 'excluded' if campaign_id in state['excluded_campaigns'] else 'unknown'
+
+
+def _ids(handle):
+    return handle.map(lambda row: {'id': _str(row.get('id')).strip()}).group_by('id')
+
+
 def step_collect():
-    # phase: collect — three governed reads; the board is the single address for team state.
+    # phase: collect — governed reads; the board is the single address for team state.
     envelope['phase'] = 'collect'
     reads = {
         'campaigns': guarded(lambda: content_desk.campaigns.list()),
         'drafts': guarded(lambda: content_desk.artifacts.list()),
         'capabilities': guarded(lambda: content_desk.capabilities.list()),
+        'outreach': guarded(lambda: content_desk.outreach.summary()),
         'offer_ladder': guarded(lambda: offer_desk.offers.release_ladder(rows='entries')),
     }
     names = list(reads.keys())
@@ -92,19 +135,40 @@ def step_collect():
 
     # The campaign and draft reads are the board's required spine: if either
     # fails, the board cannot report current work and the program fails.
-    for name, binding in (('campaigns', 'content-desk/campaigns/list'),
-                          ('drafts', 'content-desk/artifacts/list')):
+    state['unknown_scope'] = []
+    for name, binding, scope in (('campaigns', 'content-desk/campaigns/list', _campaign_scope),
+                                 ('drafts', 'content-desk/artifacts/list', _draft_scope)):
         result = by_name[name]
         if isinstance(result, Exception):
             status, klass = program.classify(result)
             return fail(status, klass, result, 'collect')
         try:
-            state[name] = result.head(ROW_CAP)
-            state[name + '_total'] = result.count()
+            # Scope the full handles before materializing. Fixtures must never
+            # crowd production work out of either side of the campaign join.
+            production = result.filter(lambda row: scope(row) == 'production')
+            state['excluded_' + name] = _ids(result.filter(lambda row: scope(row) == 'excluded'))
+            state['unknown_scope'].extend(_ids(result.filter(lambda row: scope(row) == 'unknown')))
+            if name == 'campaigns':
+                state['production_campaigns'] = _ids(production)
+            state[name] = production.head(ROW_CAP)
+            state[name + '_total'] = production.count()
+            state[name + '_excluded_count'] = result.count() - production.count()
         except Exception as exc:
             status, klass = program.classify(exc)
             return fail(status, klass, exc, 'collect')
         envelope['evidence'].append(binding)
+
+    outreach = by_name['outreach']
+    if not isinstance(outreach, Exception):
+        outreach = guarded(lambda: _outreach_summary(outreach))()
+    if isinstance(outreach, Exception):
+        state['outreach'] = None
+        envelope['errors'].append({'class': 'outreach_unavailable',
+                                   'detail': 'Outreach summary unavailable: %s' % outreach,
+                                   'where': 'collect'})
+    else:
+        state['outreach'] = outreach
+        envelope['evidence'].append('content-desk/outreach/summary')
 
     # The capability catalog is optional: an unavailable catalog degrades the
     # board to partial with an explicit error rather than failing it.
@@ -161,6 +225,8 @@ def step_classify():
     draft_rows = state.get('drafts') or []
     capability_rows = state.get('capabilities') or []
 
+    blockers = []
+    unknown_scope = state['unknown_scope']
     campaign_counts = {}
     campaign_snapshot = {}
     active_campaigns = []
@@ -168,8 +234,6 @@ def step_classify():
     campaign_title = {}
     for row in campaign_rows:
         campaign_id = _str(_field(row, 'id', 'id')).strip()
-        if not campaign_id:
-            continue
         status = _str(_field(row, 'status', 'status'))
         campaign_snapshot[campaign_id] = status
         campaign_title[campaign_id] = _str(_field(row, 'name', 'name'))
@@ -198,10 +262,12 @@ def step_classify():
         draft_snapshot[draft_id] = status
         draft_counts[status] = draft_counts.get(status, 0) + 1
         drafts_by_campaign[campaign_id] = drafts_by_campaign.get(campaign_id, 0) + 1
-        if status and status not in KNOWN_DRAFT_STATUS:
-            unknown_draft_status.append({'draft_id': draft_id, 'status': status})
-            continue
         action = NEXT_ACTION.get(status)
+        if status not in KNOWN_DRAFT_STATUS:
+            unknown_draft_status.append({'draft_id': draft_id, 'status': status})
+            action = 'Verify unrecognized draft status in Content Desk'
+        if status in ('blocked', 'reviewed') or status not in KNOWN_DRAFT_STATUS:
+            blockers.append('%s (%s): %s' % (campaign_title.get(campaign_id) or campaign_id or 'One-off', draft_id, action))
         if action:
             current_work.append({
                 'draft_id': draft_id,
@@ -212,6 +278,14 @@ def step_classify():
                 'campaign_name': campaign_title.get(campaign_id, ''),
             })
             next_actions.append('%s: %s (%s)' % (action, draft_id, campaign_id or 'no campaign'))
+
+    if unknown_scope:
+        blockers.append('Verify campaign scope or draft linkage for %d unclassified records in Content Desk.' % len(unknown_scope))
+        envelope['errors'].append({'class': 'unknown_work_scope', 'where': 'classify',
+                                   'detail': 'Excluded records without confirmed scope: %s' % ', '.join(unknown_scope[:SAMPLE_CAP])})
+    for campaign in active_campaigns:
+        if campaign['id'] not in drafts_by_campaign and state['drafts_total'] <= ROW_CAP:
+            blockers.append('Create a first draft for %s.' % (campaign['name'] or campaign['id']))
 
     readiness = {dim: {} for dim in READINESS_DIMENSIONS}
     unknown_qualification = 0
@@ -280,6 +354,8 @@ def step_classify():
             next_action = 'Record the offer readiness goal.'
         else:
             next_action = 'Offer readiness goal is closed; ready for release.'
+        if status not in shipped and (not reported or blocked_by or not goal_exists or not goal_closed):
+            blockers.append('%s: %s' % (name, next_action))
         launch_targets.append({
             'scenario': name,
             'node_id': _str(deliverable.get('id')),
@@ -293,21 +369,40 @@ def step_classify():
             'next_action': next_action,
         })
 
+    if state['offer_read_status'] == 'unavailable':
+        blockers.append('Restore the Offer Desk release ladder to check launch readiness.')
+    elif state['offer_ladder_total'] <= ROW_CAP:
+        matched = [target['scenario'] for target in launch_targets]
+        for scenario in launch_scenarios:
+            if scenario not in matched:
+                blockers.append('Verify the missing release target for %s in Offer Desk.' % scenario)
+
     baseline = state['baseline']
     changes = None
-    if baseline.get('campaigns') or baseline.get('drafts'):
+    has_baseline = bool(baseline.get('campaigns') or baseline.get('drafts'))
+    if has_baseline and not unknown_scope and max(state['campaigns_total'], state['drafts_total']) <= ROW_CAP:
+        # Old snapshots can include evaluation and fixture IDs. Hiding them is not a removal.
+        baseline = {
+            'campaigns': {k: v for k, v in baseline['campaigns'].items() if k not in state['excluded_campaigns']},
+            'drafts': {k: v for k, v in baseline['drafts'].items() if k not in state['excluded_drafts']},
+        }
         changes = {
             'campaigns': _diff(campaign_snapshot, baseline.get('campaigns') or {}, campaign_title),
             'drafts': _diff(draft_snapshot, baseline.get('drafts') or {}, {}),
         }
 
     envelope['signals'] = {
-        'campaign_total': state.get('campaigns_total', len(campaign_snapshot)),
+        'campaign_total': len(campaign_snapshot),
+        'excluded_campaign_count': state['campaigns_excluded_count'],
+        'excluded_draft_count': state['drafts_excluded_count'],
+        'blockers': _dedupe(blockers, 16),
+        'outreach_read_status': 'read' if state['outreach'] is not None else 'unavailable',
+        'outreach': state['outreach'],
         'campaign_status_counts': campaign_counts,
         'campaign_snapshot': campaign_snapshot,
         'active_campaigns': active_campaigns,
         'unknown_campaign_status': unknown_campaign_status,
-        'draft_total': state.get('drafts_total', len(draft_snapshot)),
+        'draft_total': len(draft_snapshot),
         'draft_status_counts': draft_counts,
         'draft_snapshot': draft_snapshot,
         'drafts_by_campaign': drafts_by_campaign,
@@ -328,7 +423,7 @@ def step_classify():
             'launch_targets': launch_targets,
             'unknown_goal_state': unknown_goal_state,
         },
-        'changes_status': 'compared' if changes is not None else 'no_baseline',
+        'changes_status': 'compared' if changes is not None else ('incomplete' if has_baseline else 'no_baseline'),
         'changes': changes,
         'truncated': bool(state.get('truncated')),
         'capability_read_status': state.get('capability_read_status', 'unavailable'),
@@ -337,8 +432,7 @@ def step_classify():
         envelope['errors'].append({'class': 'row_cap_reached',
                                    'detail': 'an owner returned more rows than the materialize cap; report covers the first %d' % ROW_CAP,
                                    'where': 'classify'})
-    if (state.get('truncated') or state.get('capability_read_status') == 'unavailable'
-            or state.get('offer_read_status') == 'unavailable'):
+    if envelope['errors']:
         envelope['status'] = 'partial'
     else:
         envelope['status'] = 'ok'

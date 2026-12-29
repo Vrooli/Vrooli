@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
@@ -18,8 +20,11 @@ import (
 
 	"data-backup-manager/internal/effectguard"
 
+	"data-backup-manager/internal/capacity"
 	"data-backup-manager/internal/destinationreadiness"
 	"data-backup-manager/internal/engine"
+	"data-backup-manager/internal/livedata"
+	"data-backup-manager/internal/makeway"
 	"data-backup-manager/internal/modulecatalog"
 	"data-backup-manager/internal/repohealth"
 	repomigration "data-backup-manager/internal/repositorymigration"
@@ -28,10 +33,12 @@ import (
 	"github.com/vrooli/api-core/schedule"
 
 	"github.com/vrooli/api-core/apihttp"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/eventbus"
 	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/api-core/folders"
 	"github.com/vrooli/api-core/preflight"
 	apireceiptsigning "github.com/vrooli/api-core/receiptsigning"
 	apiserver "github.com/vrooli/api-core/server"
@@ -46,6 +53,8 @@ import (
 	discoveryH "data-backup-manager/handlers/discovery"
 	drillsH "data-backup-manager/handlers/drills"
 	healthH "data-backup-manager/handlers/health"
+	heldcopyH "data-backup-manager/handlers/heldcopy"
+	keptH "data-backup-manager/handlers/kept"
 	plansH "data-backup-manager/handlers/plans"
 	restoresH "data-backup-manager/handlers/restores"
 	runsH "data-backup-manager/handlers/runs"
@@ -57,6 +66,8 @@ import (
 	destint "data-backup-manager/internal/destinations"
 	discoveryint "data-backup-manager/internal/discovery"
 	drillsint "data-backup-manager/internal/drills"
+	"data-backup-manager/internal/heldcopy"
+	keptint "data-backup-manager/internal/kept"
 	plansint "data-backup-manager/internal/plans"
 	platformreceipts "data-backup-manager/internal/platformreceipts"
 	restoresint "data-backup-manager/internal/restores"
@@ -96,6 +107,20 @@ func shutdownDBMWorkers(ctx context.Context, steps []shutdownStep, closeDB func(
 		return err
 	}
 	return closeDB()
+}
+
+func waitFor(ctx context.Context, work *sync.WaitGroup) error {
+	done := make(chan struct{})
+	go func() {
+		work.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // sqlitePath resolves this scenario's own database path. The path is needed
@@ -331,10 +356,28 @@ func run(ctx context.Context) error {
 	// (runtime root + registered destinations + registered target locators) —
 	// wider than the destinations service's own protectedRoot (D4). Built before
 	// plans because the plan coverage guard reads its recommendations.
+	repoRoot, _ := repocontract.FindRepoRootFromEnvOrCWD() // Finder says so when there is none.
+	liveData := &livedata.Keeper{
+		Finder:  livedata.Finder{RepoRoot: repoRoot, Inventory: storage.LoadOwnerInventory, OpenFiles: livedata.OpenFiles},
+		Catalog: liveDataCatalog{svc: targetsSvc},
+		Logger:  logger,
+	}
+	postgresServer := &livedata.Postgres{
+		Databases: func(ctx context.Context) ([]string, error) {
+			ctx, cancel := context.WithTimeout(ctx, time.Minute)
+			defer cancel()
+			return sources.PostgresDatabases(ctx, sources.ExecRunner{})
+		},
+		Apps:    func() ([]string, error) { return scenarioNames(repoRoot) },
+		Catalog: liveDataCatalog{svc: targetsSvc},
+		Logger:  logger,
+	}
 	sourceScanner := discoveryint.NewCachedTargetSourceScanner(
 		discoveryint.NewCompositeScanner(
 			discoveryint.NewWellKnownScanner(),
 			discoveryint.NewResourceDataScanner(),
+			liveDataScanner{keeper: liveData, targets: targetsSvc},
+			postgresScanner{server: postgresServer, targets: targetsSvc},
 		),
 		30*time.Second,
 	)
@@ -372,7 +415,7 @@ func run(ctx context.Context) error {
 		planCriticalTargetPolicy{svc: targetsSvc},
 		criticalDestinationPolicy,
 	)
-	plansSvc = plansint.WithTargetCatalog(plansSvc, plansTargetCatalog{svc: targetsSvc})
+	plansSvc = plansint.WithTargetCatalog(plansSvc, plansTargetCatalog{svc: targetsSvc, safety: safetyDestinationID(destSvc)})
 
 	// The run orchestration: capture (sources) + snapshot/retention (engine),
 	// cap-block via destinations, reading plans/targets through adapters. Runs
@@ -397,7 +440,8 @@ func run(ctx context.Context) error {
 	// Late-bound: the scheduler is constructed below (it needs runsSvc as its
 	// trigger), then assigned into this adapter before any request runs.
 	nextSched := &nextScheduleAdapter{plans: plansSvc}
-	work := &workgate.Gate{}
+	disks := makeway.New()
+	work := &workgate.Gate{Pause: disks.Pause}
 	runsRepo := runsint.NewSQLiteRepository(db, clk)
 	walletReservations := walletrecovery.SQLiteReservations{DB: db.Primary()}
 	if err := walletReservations.EnsureSchema(ctx); err != nil {
@@ -410,7 +454,7 @@ func run(ctx context.Context) error {
 		Work:                 work,
 		Repo:                 runsRepo,
 		Plans:                planLookup{svc: plansSvc},
-		Targets:              targetLookup{svc: targetsSvc},
+		Targets:              targetLookup{svc: targetsSvc, live: liveFiles{keeper: liveData, targets: targetsSvc}},
 		ActiveTargets:        targetLookup{svc: targetsSvc},
 		Destinations:         destinationLookup{svc: destSvc},
 		Engine:               kopia,
@@ -428,6 +472,7 @@ func run(ctx context.Context) error {
 		OpenScratch:          openScratch,
 		PlatformReceipts:     platformReceiptSink,
 		WalletRecoveryGate:   walletReservations,
+		Disks:                disks,
 	})
 
 	// Startup reconciliation: close any run left non-terminal by a prior
@@ -461,6 +506,8 @@ func run(ctx context.Context) error {
 		Logger:            logger,
 		PlatformReceipts:  platformReceiptSink,
 		VerifyScratchRoot: filepath.Join(filePaths.CacheDir, "restore-scratch"),
+		Sizes:             snapshotSizes{repo: runsRepo},
+		Disks:             disks,
 		OpenScratch:       openScratch,
 	})
 
@@ -479,7 +526,7 @@ func run(ctx context.Context) error {
 	auditsSvc := auditsint.NewService(auditsint.Deps{
 		Work:         work,
 		Repo:         auditsint.NewSQLiteRepository(db, clk),
-		Targets:      auditTargetLookup{svc: targetsSvc},
+		Targets:      auditTargetLookup{svc: targetsSvc, live: liveFiles{keeper: liveData, targets: targetsSvc}},
 		Destinations: auditDestinationLookup{svc: destSvc},
 		Engine:       kopia,
 		Sources:      sourceRegistry,
@@ -488,6 +535,7 @@ func run(ctx context.Context) error {
 		Workers:      concurrency,
 		Logger:       logger,
 		OpenScratch:  openScratch,
+		Disks:        disks,
 	})
 
 	// Startup reconciliation: close any audit left non-terminal by a prior
@@ -496,32 +544,6 @@ func run(ctx context.Context) error {
 		cancelExec()
 		_ = db.Close()
 		return fmt.Errorf("audit reconciliation failed: %w", err)
-	}
-
-	// Recovery drills reuse the verified-restore gate but add durable policy,
-	// idempotency, latest-successful-snapshot selection, and scheduled operator
-	// evidence. They never write to a live target.
-	drillsSvc := drillsint.NewService(drillsint.Deps{
-		Work:          work,
-		Repo:          drillsint.NewSQLiteRepository(db),
-		Plans:         drillPlanLookup{svc: plansSvc},
-		Snapshots:     drillSnapshotLookup{svc: runsSvc},
-		Readiness:     drillDestinationReadiness{destinations: destSvc, readiness: planReadiness},
-		Restores:      drillRestoreRunner{svc: restoresSvc},
-		Notifications: eventbus.NewDiscoveredClient(ctx),
-		Clock:         clk,
-		BaseContext:   execCtx,
-		Workers:       concurrency,
-		Logger:        logger,
-	})
-	if err := drillsSvc.Reconcile(ctx); err != nil {
-		cancelExec()
-		_ = db.Close()
-		return fmt.Errorf("recovery-drill reconciliation failed: %w", err)
-	}
-	if err := startDrillScheduler(ctx, drillsSvc, logger); err != nil {
-		_ = db.Close()
-		return err
 	}
 
 	// Coverage: the first-real-backup readiness surface. Composes discovery
@@ -539,6 +561,7 @@ func run(ctx context.Context) error {
 	// In-process scheduler: fires due plans on their cadence (OT-P0-005).
 	scheduler := schedint.New(clk, planSource{svc: plansSvc, runs: runsSvc}, runTrigger{svc: runsSvc})
 	nextSched.sched = scheduler // late bind: see nextScheduleAdapter
+	go liveData.Run(execCtx)
 	if err := startScheduler(ctx, scheduler, logger); err != nil {
 		_ = db.Close()
 		return err
@@ -549,9 +572,9 @@ func run(ctx context.Context) error {
 	// reads the same per-target Overdue the runs service computes from
 	// overdueAfterDur, so /health and `runs status` never disagree.
 	// The probe is answered from the last posture result (see
-	// health.NewCachedPosture): computing it takes seconds while a large backup is
-	// writing, and a probe that times out gets the service restarted mid-run.
-	posture := healthH.NewCachedPosture(backupPosture{runs: runsSvc, plans: plansSvc, destinations: destSvc, engine: kopia}, 15*time.Second, 10*time.Minute)
+	// health.NewCachedPosture): a busy drive can hold up even the look whether it is
+	// there, and a probe that times out gets the service restarted mid-run.
+	posture := healthH.NewCachedPosture(backupPosture{runs: runsSvc, plans: plansSvc, targets: targetsSvc, destinations: destSvc, now: time.Now}, 15*time.Second, 10*time.Minute)
 
 	// Recovery decisions and ordinary drive notices use the shared Vrooli Events
 	// rail. A signing-secret failure disables decision approvals, while the
@@ -570,6 +593,11 @@ func run(ctx context.Context) error {
 	)
 	coverageDecisions.WithAskReader(hubidentity.NewAskReader("data-backup-manager"))
 	go runSensitiveSweep(ctx, coverageDecisions, logger)
+	postgresServer.Excluded = func(ctx context.Context, owner, name string) (bool, error) {
+		policy, err := coverageDecisions.Policy(ctx)
+		return slices.ContainsFunc(policy.Excluded, func(e coverageH.PolicyExclusion) bool { return e.Owner == owner && e.Name == name }), err
+	}
+	go postgresServer.Run(execCtx)
 
 	// Baseline Modes safety substrate: pure orchestration over the
 	// destinations/targets/plans/runs services (no tables of its own) that the
@@ -577,7 +605,7 @@ func run(ctx context.Context) error {
 	safetyDeps := safetyint.Deps{
 		Work:         work,
 		Destinations: safetyDestinations{svc: destSvc},
-		Targets:      safetyTargets{svc: targetsSvc},
+		Targets:      safetyTargets{svc: targetsSvc, postgres: postgresServer},
 		Plans:        safetyPlans{svc: plansSvc},
 		Runs:         safetyRuns{svc: runsSvc},
 		Restores:     safetyRestores{svc: restoresSvc},
@@ -592,6 +620,84 @@ func run(ctx context.Context) error {
 		}
 	}
 	safetySvc := safetyint.NewService(safetyDeps)
+
+	// The same disk reserve covers both kinds of restored copies.
+	rooms := &folders.Rooms{Keep: capacity.DefaultReserveBytes}
+	held := &heldcopy.RecoveryService{
+		Service: heldcopy.Service{Bundle: &destint.FSBundleWriter{}, Engine: kopiaCLI},
+		Catalog: destSvc, Restorer: kopia, Work: work, Rooms: rooms, Base: execCtx,
+		Root: filepath.Join(filePaths.StateDir, "recovered"),
+	}
+	recoveryAuth, authErr := authn.WithDesktopSessionFromEnvironment(os.Getenv)
+	if authErr != nil {
+		logger.Print("Owner authentication is not configured correctly. Personal recovery is disabled.")
+		recoveryAuth = authn.Config{}
+	} else {
+		recoveryAuth = recoveryAuth.WithOwnerSignIn("vrooli-onboarding")
+	}
+	keptSvc := keptint.NewService(keptint.Deps{
+		DB:           db,
+		Destinations: destSvc,
+		Engine:       kopia,
+		Work:         work,
+		Clock:        clk,
+		Logger:       logger,
+		BaseContext:  execCtx,
+		IndexDir:     filepath.Join(filePaths.StateDir, "kept"),
+		Scratch:      filepath.Join(filePaths.CacheDir, "kept-scratch"),
+		OpenScratch:  openScratch,
+		Rooms:        rooms,
+	})
+	if err := keptSvc.Resume(ctx); err != nil {
+		cancelExec()
+		_ = db.Close()
+		return fmt.Errorf("kept copies could not resume: %w", err)
+	}
+
+	// Recovery drills reuse the verified-restore gate but add durable policy,
+	// idempotency, latest-successful-snapshot selection, and scheduled operator
+	// evidence. They never write to a live target.
+	traffic := destinationTraffic{
+		destinations: destSvc,
+		history:      backupHistory{plans: plansSvc, runs: runsSvc, repo: runsRepo, targets: targetsSvc},
+		scheduler:    scheduler, restores: restoresSvc, kept: keptSvc, audits: auditsSvc,
+	}
+	// Nothing else deletes what no snapshot needs: resource-kopia keeps kopia
+	// from doing it at the end of a backup.
+	cleans, err := cleansUp()
+	if err != nil {
+		cancelExec()
+		_ = db.Close()
+		return err
+	}
+	upkeep := &destint.Upkeep{Destinations: destSvc, Disks: disks, Work: work, InUse: traffic.InUse, Cleans: cleans, Logger: logger}
+	traffic.upkeep = upkeep // From here on: upkeep must not wait for itself.
+	drillsSvc := drillsint.NewService(drillsint.Deps{
+		Work:          work,
+		Repo:          drillsint.NewSQLiteRepository(db),
+		Plans:         drillPlanLookup{svc: plansSvc},
+		Snapshots:     drillSnapshotLookup{svc: runsSvc},
+		Readiness:     drillDestinationReadiness{destinations: destSvc, readiness: planReadiness},
+		Restores:      drillRestoreRunner{svc: restoresSvc},
+		Traffic:       traffic,
+		Notifications: eventbus.NewDiscoveredClient(ctx),
+		Clock:         clk,
+		BaseContext:   execCtx,
+		Workers:       concurrency,
+		Logger:        logger,
+	})
+	if err := drillsSvc.Reconcile(ctx); err != nil {
+		cancelExec()
+		_ = db.Close()
+		return fmt.Errorf("recovery-drill reconciliation failed: %w", err)
+	}
+	if err := startDrillScheduler(ctx, drillsSvc, logger); err != nil {
+		_ = db.Close()
+		return err
+	}
+
+	var upkeepDone sync.WaitGroup
+	upkeepDone.Go(func() { upkeep.Run(execCtx) })
 
 	migrationEffects := &repomigration.DBMEffects{
 		Plans: plansSvc, Destinations: destSvc, Targets: targetsSvc, Readiness: planReadiness,
@@ -609,6 +715,7 @@ func run(ctx context.Context) error {
 			Work:           work,
 			History:        backupHistory{plans: plansSvc, runs: runsSvc, repo: runsRepo, targets: targetsSvc},
 			Usage:          kopia,
+			Disks:          disks,
 			Exceptions:     backupExceptions,
 			RepoRepair:     kopiaCLI,
 			DecisionEffect: coverageDecisions,
@@ -623,11 +730,17 @@ func run(ctx context.Context) error {
 
 	srv := server.New(
 		server.Deps{Clock: clk, Logger: logger},
-		healthH.ModuleWithPosture(db, "data-backup-manager-api", "1.0.0", posture, logEventSink{logger: logger}),
+		healthH.ModuleWithPosture(healthH.Deps{
+			Pinger: db, Service: "data-backup-manager-api", Version: "1.0.0", Posture: posture, Events: logEventSink{logger: logger},
+			Program:   healthH.NewCachedPosture(backupProgram{find: engine.FindOutdated, now: time.Now}, 10*time.Minute, time.Hour),
+			Databases: healthH.NewCachedPosture(liveDatabases{keeper: liveData, postgres: postgresServer, plans: plansSvc, runs: runsSvc, targets: targetsSvc, now: time.Now}, 15*time.Second, 10*time.Minute),
+		}),
 		auditsH.Module(auditsSvc, logger),
 		coverageH.ModuleWithSensitiveReview(coverageSvc, coverageDecisions, logger),
 		destinationsModule,
 		discoveryH.Module(discoverySvc, logger),
+		heldcopyH.Module(held, recoveryAuth),
+		keptH.Module(keptSvc, logger),
 		plansH.Module(plansSvc, logger),
 		restoresH.Module(restoresSvc, logger),
 		drillsH.Module(drillsSvc, logger),
@@ -734,8 +847,11 @@ func run(ctx context.Context) error {
 				{name: "destination recovery workers", run: recoveryWorkers.Stop},
 				{name: "runs", run: runsSvc.Shutdown},
 				{name: "restores", run: restoresSvc.Shutdown},
+				{name: "kept copies", run: keptSvc.Shutdown},
+				{name: "personal recovery", run: held.Shutdown},
 				{name: "audits", run: auditsSvc.Shutdown},
 				{name: "drills", run: drillsSvc.Shutdown},
+				{name: "upkeep", run: func(ctx context.Context) error { return waitFor(ctx, &upkeepDone) }},
 			}, db.Close)
 		},
 		LifecycleHooks: work.Hooks(recoveryWorkers.LifecycleHooks()),

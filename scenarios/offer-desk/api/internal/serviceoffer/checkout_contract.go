@@ -23,6 +23,7 @@ const (
 	DoorBrowserAgent = "browsing_agent"
 	DoorMCP          = "mcp"
 	DoorAgentManager = "agent_manager_x402"
+	DoorX402         = "x402"
 )
 
 const (
@@ -130,7 +131,7 @@ func NewSandboxOrder(orderID, jobID string, offer Record, door string) (SandboxO
 	if strings.TrimSpace(door) == "" {
 		return SandboxOrder{}, errors.New("purchase door is required")
 	}
-	if !supportedSandboxDoor(door) {
+	if !supportedSandboxDoor(offer, door) {
 		return SandboxOrder{}, fmt.Errorf("unsupported sandbox purchase door %q", door)
 	}
 	order := SandboxOrder{
@@ -142,8 +143,10 @@ func NewSandboxOrder(orderID, jobID string, offer Record, door string) (SandboxO
 	return order, nil
 }
 
-func supportedSandboxDoor(door string) bool {
+func supportedSandboxDoor(offer Record, door string) bool {
 	switch door {
+	case DoorX402:
+		return offer.ID == "website-verification" && offer.Version == 1 && offer.X402PriceID != ""
 	case DoorBrowser, DoorBrowserAgent, DoorMCP, DoorAgentManager:
 		return true
 	default:

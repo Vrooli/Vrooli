@@ -264,12 +264,10 @@ func decideMode(scenario, requested string, sig modeSignals, cs coreSet) modeDec
 	}
 }
 
-// loadCoreSet seeds the reflexive set from api-core's current operator-granted
-// authority when it can be loaded, then best-effort augments it with the live
-// closure from scenario-dependency-analyzer. The operator authority is read
-// once so seed and trusted-base membership come from the same snapshot. If the
-// authority cannot be read, no code-owned grants are inferred. Analyzer results
-// only add members; they never shrink the operator-granted trusted base.
+// loadCoreSet starts from what is kept up on this computer: the apps a person
+// keeps always on, and the locked ones Vrooli cannot run without, which are the
+// trusted base. The live closure from scenario-dependency-analyzer only adds
+// members. When neither can be read the set is empty; nothing is inferred.
 func loadCoreSet(ctx context.Context) coreSet {
 	cs := coreSet{members: map[string]bool{}, trustedBase: map[string]bool{}, source: "fallback"}
 	authority, _ := coreset.Load("")

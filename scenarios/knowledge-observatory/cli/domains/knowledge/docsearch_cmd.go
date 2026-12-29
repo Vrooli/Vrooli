@@ -9,6 +9,7 @@ package knowledge
 import (
 	"flag"
 	"fmt"
+	"io"
 	"strings"
 
 	"knowledge-observatory/cli/internal/support"
@@ -51,7 +52,22 @@ func searchDispatch(deps support.Dependencies, args []string) error {
 }
 
 func searchQuery(deps support.Dependencies, args []string) error {
+	req, err := parseSearchQuery(args)
+	if err != nil {
+		return err
+	}
+	body, err := deps.ScenarioApp().Request("POST", "/search/query", nil, req)
+	if err != nil {
+		return err
+	}
+	cliutil.PrintJSON(body)
+	return nil
+}
+
+func parseSearchQuery(args []string) (docSearchQueryRequest, error) {
 	fs := flag.NewFlagSet("search query", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	fs.Bool("json", false, "Emit JSON output")
 	mode := fs.String("mode", "", "Retrieval mode: auto|hybrid|dense|text")
 	scope := fs.String("scope", "", "Scope: global|scenario|path")
 	target := fs.String("target", "", "Scenario name (scope=scenario) or path prefix (scope=path)")
@@ -61,12 +77,12 @@ func searchQuery(deps support.Dependencies, args []string) error {
 	maturity := fs.String("maturity", "", "Comma-separated maturity facet filter")
 	canonicalFor := fs.String("canonical-for", "", "Comma-separated canonicalFor facet filter")
 	if err := cliutil.ParseInterspersed(fs, args); err != nil {
-		return err
+		return docSearchQueryRequest{}, err
 	}
 
 	query := strings.TrimSpace(strings.Join(fs.Args(), " "))
 	if query == "" {
-		return fmt.Errorf("usage: search query <text> [--scope=global|scenario|path] [--target=...] [--mode=auto|hybrid|dense|text] [--limit=N] [--doc-type=...] [--audience=...] [--maturity=...] [--canonical-for=...]")
+		return docSearchQueryRequest{}, fmt.Errorf("usage: search query <text> [--scope=global|scenario|path] [--target=...] [--mode=auto|hybrid|dense|text] [--limit=N] [--doc-type=...] [--audience=...] [--maturity=...] [--canonical-for=...] [--json]")
 	}
 
 	req := docSearchQueryRequest{
@@ -85,15 +101,13 @@ func searchQuery(deps support.Dependencies, args []string) error {
 		req.Limit = *limit
 	}
 
-	body, err := deps.ScenarioApp().Request("POST", "/search/query", nil, req)
-	if err != nil {
-		return err
-	}
-	cliutil.PrintJSON(body)
-	return nil
+	return req, nil
 }
 
-func searchStatus(deps support.Dependencies, _ []string) error {
+func searchStatus(deps support.Dependencies, args []string) error {
+	if len(args) != 0 {
+		return fmt.Errorf("usage: search status")
+	}
 	body, err := deps.ScenarioApp().Request("GET", "/search/status", nil, nil)
 	if err != nil {
 		return err
@@ -125,6 +139,9 @@ func reindexRun(deps support.Dependencies, args []string) error {
 	if err := cliutil.ParseInterspersed(fs, args); err != nil {
 		return err
 	}
+	if len(fs.Args()) != 0 {
+		return fmt.Errorf("usage: reindex run [--dry-run]")
+	}
 	req := map[string]bool{"dry_run": *dryRun}
 	body, err := deps.ScenarioApp().Request("POST", "/reindex/run", nil, req)
 	if err != nil {
@@ -134,7 +151,10 @@ func reindexRun(deps support.Dependencies, args []string) error {
 	return nil
 }
 
-func reindexStatus(deps support.Dependencies, _ []string) error {
+func reindexStatus(deps support.Dependencies, args []string) error {
+	if len(args) != 0 {
+		return fmt.Errorf("usage: reindex status")
+	}
 	body, err := deps.ScenarioApp().Request("GET", "/reindex/status", nil, nil)
 	if err != nil {
 		return err
@@ -143,7 +163,10 @@ func reindexStatus(deps support.Dependencies, _ []string) error {
 	return nil
 }
 
-func reindexCancel(deps support.Dependencies, _ []string) error {
+func reindexCancel(deps support.Dependencies, args []string) error {
+	if len(args) != 0 {
+		return fmt.Errorf("usage: reindex cancel")
+	}
 	body, err := deps.ScenarioApp().Request("POST", "/reindex/cancel", nil, nil)
 	if err != nil {
 		return err

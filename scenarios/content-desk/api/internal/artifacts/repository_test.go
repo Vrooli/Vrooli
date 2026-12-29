@@ -894,3 +894,31 @@ func TestUpdateBodyInvalidatesStaleReviewOnBlockedDraft(t *testing.T) {
 		t.Fatal("stale review satisfied approval after a blocked-draft revision")
 	}
 }
+
+func TestNonProductionScopeBlocksApprovalAndRelease(t *testing.T) {
+	ctx := context.Background()
+	repo := newRepository(t)
+	db := repo.(*sqliteRepository).db
+	draft, err := repo.Create(ctx, Draft{ID: "test-only", CampaignID: "campaign-1", PostTypeID: "dev-log", Channel: "x-twitter", Format: "thread"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.ExecContext(ctx, `INSERT INTO campaign_slots(campaign_id, channel, format,capacity) VALUES ('campaign-1','fixture','thread',1)`); err != nil {
+		t.Fatal(err)
+	}
+	check := func(err error) {
+		t.Helper()
+		if err == nil || !strings.Contains(err.Error(), "fixture campaign") {
+			t.Fatalf("expected fixture block, got %v", err)
+		}
+	}
+	_, err = repo.Approve(ctx, draft.ID)
+	check(err)
+	if _, err = db.ExecContext(ctx, `UPDATE drafts SET status='approved' WHERE id=?`, draft.ID); err != nil {
+		t.Fatal(err)
+	}
+	_, err = repo.RevalidateForRelease(ctx, draft.ID)
+	check(err)
+	_, err = repo.Transition(ctx, draft.ID, DraftPublish)
+	check(err)
+}

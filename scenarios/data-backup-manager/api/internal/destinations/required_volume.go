@@ -184,7 +184,7 @@ func (p *RequiredVolumePolicy) mountedRoot(ctx context.Context) (string, error) 
 // operations can overlap without nesting the exclusive host operation lease.
 func (p *RequiredVolumePolicy) OpenScratch(ctx context.Context, purpose string, create bool) (string, func(), error) {
 	switch purpose {
-	case "staging", "restore", "verify", "audit", "wallet":
+	case "staging", "restore", "verify", "audit", "wallet", "kept":
 	default:
 		return "", nil, p.refuse("unknown managed scratch purpose")
 	}

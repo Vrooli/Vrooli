@@ -142,3 +142,20 @@ func TestLaunchAssetsDistinguishesReadinessTiers(t *testing.T) {
 	require.Equal(t, campaigns.LaunchAssetReadinessEmpty, bySlot["youtube/script"].Readiness)
 	require.Equal(t, 0, bySlot["youtube/script"].ApprovedCount+bySlot["youtube/script"].ReadyForReviewCount+bySlot["youtube/script"].InProgressCount)
 }
+
+func TestWorkScopeFollowsProvenanceAndProtectsLaunchAssets(t *testing.T) {
+	ctx := context.Background()
+	repo := campaignRepo(t)
+	for _, tc := range []struct{ channel, scope string }{{"eval", "evaluation"}, {"fixture", "fixture"}, {"blog", "production"}} {
+		c, err := repo.Create(ctx, campaigns.Campaign{Name: "Prose Studio eval fixture", ScenarioNames: []string{"app"}}, nil, []campaigns.Slot{{Channel: tc.channel, Format: "essay", Capacity: 1}})
+		require.NoError(t, err)
+		require.Equal(t, tc.scope, c.WorkScope)
+	}
+	rows, err := repo.List(ctx)
+	require.NoError(t, err)
+	require.Len(t, rows, 3)
+	slots, err := repo.LaunchAssets(ctx, "app")
+	require.NoError(t, err)
+	require.Len(t, slots, 1)
+	require.Equal(t, "blog", slots[0].Channel)
+}

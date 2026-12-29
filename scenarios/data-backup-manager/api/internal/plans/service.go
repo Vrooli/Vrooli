@@ -3,6 +3,7 @@ package plans
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -68,7 +69,11 @@ type service struct {
 // TargetCatalog lists every registered target id. A plan with a target selector
 // reads its membership from it on every read.
 type TargetCatalog interface {
-	RegisteredTargetIDs(ctx context.Context) ([]string, error)
+	// RegisteredTargetIDs leaves out what a rule may not take to one of these
+	// destinations. A plan that names such a target may.
+	RegisteredTargetIDs(ctx context.Context, destinationIDs []string) ([]string, error)
+	// PartsByTarget lists the targets that belong to another one, by its id.
+	PartsByTarget(ctx context.Context) (map[string][]string, error)
 }
 
 // WithTargetCatalog lets svc resolve selector plans. The composition root wires
@@ -129,6 +134,9 @@ func (s *service) Create(ctx context.Context, in CreateInput) (Plan, error) {
 	}
 	if selector != SelectNone {
 		in.TargetIDs = nil
+	}
+	if in.TargetIDs, err = s.withoutParts(ctx, in.TargetIDs, nil, in.PartsAlone); err != nil {
+		return Plan{}, err
 	}
 	if selector == SelectNone && len(in.TargetIDs) == 0 {
 		return Plan{}, ErrInvalidPlan{Field: "target_ids", Reason: "at least one required (or a target selector)"}
@@ -270,6 +278,18 @@ func (s *service) Update(ctx context.Context, in UpdateInput) (Plan, error) {
 	if selector != SelectNone {
 		in.TargetIDs = nil
 	}
+	if selector == SelectNone {
+		before, err := s.repo.GetByID(ctx, in.ID)
+		if err != nil {
+			return Plan{}, err
+		}
+		if before, err = s.resolve(ctx, before); err != nil {
+			return Plan{}, err
+		}
+		if in.TargetIDs, err = s.withoutParts(ctx, in.TargetIDs, before.TargetIDs, in.PartsAlone); err != nil {
+			return Plan{}, err
+		}
+	}
 	if selector == SelectNone && len(in.TargetIDs) == 0 {
 		return Plan{}, ErrInvalidPlan{Field: "target_ids", Reason: "at least one required (or a target selector)"}
 	}
@@ -353,22 +373,32 @@ func (s *service) expose(ctx context.Context, p Plan) (Plan, error) {
 	return s.decorateTopology(ctx, p), nil
 }
 
-// resolve turns a selector into the targets it names right now: the catalog's
-// registered targets minus the plan's exclusions. An explicit plan is unchanged.
+// resolve turns a plan into the targets it means right now. A selector names the
+// catalog's registered targets minus the plan's exclusions. A part goes with the
+// target it belongs to, in both lists: whoever chose an app's data for a plan,
+// or kept it out of one, decided about its live database as well.
 func (s *service) resolve(ctx context.Context, p Plan) (Plan, error) {
+	if s.catalog == nil {
+		if p.TargetSelector == SelectRegistered {
+			p.TargetIDs = nil
+		}
+		return p, nil
+	}
+	parts, err := s.catalog.PartsByTarget(ctx)
+	if err != nil {
+		return Plan{}, fmt.Errorf("resolve parts of plan %q: %w", p.Name, err)
+	}
 	if p.TargetSelector != SelectRegistered {
+		p.TargetIDs = withParts(p.TargetIDs, parts)
 		return p, nil
 	}
 	p.TargetIDs = nil
-	if s.catalog == nil {
-		return p, nil
-	}
-	ids, err := s.catalog.RegisteredTargetIDs(ctx)
+	ids, err := s.catalog.RegisteredTargetIDs(ctx, p.DestinationIDs)
 	if err != nil {
 		return Plan{}, fmt.Errorf("resolve targets of plan %q: %w", p.Name, err)
 	}
 	skip := make(map[string]bool, len(p.ExcludedTargetIDs))
-	for _, id := range p.ExcludedTargetIDs {
+	for _, id := range withParts(p.ExcludedTargetIDs, parts) {
 		skip[id] = true
 	}
 	for _, id := range ids {
@@ -378,6 +408,53 @@ func (s *service) resolve(ctx context.Context, p Plan) (Plan, error) {
 	}
 	sort.Strings(p.TargetIDs)
 	return p, nil
+}
+
+// withoutParts drops the parts from a list to be stored. They follow the target
+// they belong to; stored, they would stay in the plan when that is taken out.
+// Before is what the plan had: a part of something that was just taken out is
+// no choice, but one of something never chosen is a mistake to be told, unless the
+// caller means it (alone) or the plan has it that way.
+func (s *service) withoutParts(ctx context.Context, ids, before []string, alone bool) ([]string, error) {
+	if s.catalog == nil || len(ids) == 0 {
+		return ids, nil
+	}
+	parts, err := s.catalog.PartsByTarget(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("tell parts from targets: %w", err)
+	}
+	var out []string
+	for _, id := range ids {
+		whole := ""
+		for of, list := range parts {
+			if slices.Contains(list, id) {
+				whole = of
+			}
+		}
+		switch {
+		case whole == "":
+			out = append(out, id)
+		case slices.Contains(ids, whole) || slices.Contains(before, whole):
+			// It follows.
+		case alone || slices.Contains(before, id):
+			out = append(out, id)
+		default:
+			return nil, ErrInvalidPlan{Field: "target_ids", Reason: fmt.Sprintf("%s is a part of %s and follows it; choose that one", id, whole)}
+		}
+	}
+	return out, nil
+}
+
+func withParts(ids []string, parts map[string][]string) []string {
+	out := slices.Clone(ids)
+	for _, id := range ids {
+		for _, part := range parts[id] {
+			if !slices.Contains(out, part) {
+				out = append(out, part)
+			}
+		}
+	}
+	return out
 }
 
 func (s *service) decorateTopology(ctx context.Context, p Plan) Plan {

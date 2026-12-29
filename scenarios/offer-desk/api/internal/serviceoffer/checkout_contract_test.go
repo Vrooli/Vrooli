@@ -32,7 +32,7 @@ func TestSandboxOrderFreezesStableIdentityAndDoorBeforeProviderCalls(t *testing.
 	require.Empty(t, order.LedgerPostingID)
 }
 
-func TestSandboxOrderAcceptsOnlyTheFourDeclaredPurchaseDoors(t *testing.T) {
+func TestMarketScanAcceptsOnlyTheFourDeclaredPurchaseDoors(t *testing.T) {
 	offer := sandboxTestOffer(t)
 	for _, door := range []string{DoorBrowser, DoorBrowserAgent, DoorMCP, DoorAgentManager} {
 		_, err := NewSandboxOrder("ord-test-01", "job-test-01", offer, door)
@@ -197,4 +197,14 @@ func apply(t *testing.T, order SandboxOrder, event OrderEvent) SandboxOrder {
 	next, err := ApplyOrderEvent(order, event)
 	require.NoError(t, err)
 	return next
+}
+
+func TestDirectX402OnlyForStagedWebsiteVerification(t *testing.T) {
+	offer, _, err := Staged("website-verification", 1)
+	require.NoError(t, err)
+	order, err := NewSandboxOrder("order", "job", offer, DoorX402)
+	require.NoError(t, err)
+	require.Equal(t, DoorX402, order.Door)
+	require.Equal(t, CheckoutModeSandbox, order.Mode)
+	require.Equal(t, offer.ProposedPrice.AmountMinor, order.AmountMinor)
 }

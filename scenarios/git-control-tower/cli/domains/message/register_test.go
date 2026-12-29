@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -20,15 +21,16 @@ import (
 
 type recordingOwner struct {
 	advisory_v1connect.UnimplementedAdvisoryServiceHandler
-	calls    []string
-	start    *v1.StartStagedMessageRequest
-	retry    *v1.RetryStagedMessageRequest
-	worktree *v1.StartWorktreeStagedMessageRequest
-	job      *v1.StagedMessageJobRequest
-	evidence *v1.ReadStagedMessageEvidenceRequest
-	metrics  bool
-	timeline *v1.GetWorktreeSelectionTimelineRequest
-	caller   string
+	calls       []string
+	start       *v1.StartStagedMessageRequest
+	retry       *v1.RetryStagedMessageRequest
+	worktree    *v1.StartWorktreeStagedMessageRequest
+	job         *v1.StagedMessageJobRequest
+	evidence    *v1.ReadStagedMessageEvidenceRequest
+	metrics     bool
+	timeline    *v1.GetWorktreeSelectionTimelineRequest
+	caller      string
+	evidenceErr error
 }
 
 func (o *recordingOwner) CollectStagedMessage(_ context.Context, r *connect.Request[v1.CollectStagedMessageRequest]) (*connect.Response[v1.StagedMessageCollection], error) {
@@ -87,6 +89,9 @@ func (o *recordingOwner) ReadStagedMessageEvidence(_ context.Context, r *connect
 	o.calls = append(o.calls, "evidence")
 	o.evidence = r.Msg
 	o.caller = r.Header().Get("X-Vrooli-Caller")
+	if o.evidenceErr != nil {
+		return nil, o.evidenceErr
+	}
 	return connect.NewResponse(&v1.ReadStagedMessageEvidenceResponse{SnapshotDigest: r.Msg.GetSnapshotDigest(), NextCursor: 128, TotalFiles: 285, Receipt: "page-receipt", Files: []*v1.StagedMessageEvidenceFile{{FileId: 65, Path: "source.go", Patch: "@@ -1 +1 @@\n-old\n+staged\n", CompletePatch: true}}}), nil
 }
 
@@ -341,6 +346,15 @@ func TestMessageEvidenceReturnsOneTypedPageWithoutStartingOrFollowing(t *testing
 	}
 	if strings.Join(owner.calls, ",") != "evidence" {
 		t.Fatalf("invalid evidence read reached owner: %v", owner.calls)
+	}
+}
+
+func TestMessageEvidencePermissionFailureExplainsRequiredCaller(t *testing.T) {
+	owner, group := fixture(t)
+	owner.evidenceErr = connect.NewError(connect.CodePermissionDenied, errors.New("evidence requires a verified workflow-bound child identity"))
+	_, err := invoke(group, "evidence", "job-1", "--snapshot", "snapshot-1")
+	if err == nil || !strings.Contains(err.Error(), "verified workflow-bound child with git-control-tower:read") || !strings.Contains(err.Error(), "ask its owner to read it") {
+		t.Fatalf("permission failure did not explain the authorized route: %v", err)
 	}
 }
 func TestMessageManifestCoversTypedAdvisorySurface(t *testing.T) {

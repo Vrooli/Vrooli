@@ -12,16 +12,18 @@ import { useDestinations } from "../hooks/useDestinations";
 import { DrillStatus } from "../api/drills";
 import { tsToDate } from "../lib/proto";
 import { formatAge } from "../lib/format";
+import { latestDrill } from "../features/drills/latest";
 import { weeklyProofUnits, type WeeklyProofState } from "../features/drills/weeklyProof";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import type { StringKey } from "../consts/strings";
 import { useTranslation } from "../i18n";
 
-function drillStatus(status: DrillStatus): { labelKey: StringKey; tone: "neutral" | "info" | "success" | "danger" } {
+function drillStatus(status: DrillStatus): { labelKey: StringKey; tone: "neutral" | "info" | "success" | "warning" | "danger" } {
   switch (status) {
     case DrillStatus.VERIFIED: return { labelKey: strings.status.drill.verified, tone: "success" };
     case DrillStatus.FAILED: return { labelKey: strings.status.drill.failed, tone: "danger" };
+    case DrillStatus.NOT_TESTED: return { labelKey: strings.status.drill.notTested, tone: "warning" };
     case DrillStatus.RUNNING: return { labelKey: strings.status.drill.running, tone: "info" };
     default: return { labelKey: strings.status.drill.requested, tone: "neutral" };
   }
@@ -32,6 +34,7 @@ const WEEKLY_PROOF_LABELS: Record<WeeklyProofState, StringKey> = {
   missing: strings.drills.weeklyMissing,
   pending: strings.drills.weeklyPending,
   failed: strings.drills.weeklyFailed,
+  not_tested: strings.drills.weeklyNotTested,
   stale: strings.drills.weeklyStale,
   retired: strings.drills.weeklyRetired,
   manual: strings.drills.weeklyManual,
@@ -43,6 +46,7 @@ const WEEKLY_PROOF_STYLES: Record<WeeklyProofState, string> = {
   missing: "border-app-border bg-app-muted/30 text-app-muted-foreground",
   pending: "border-app-info/40 bg-app-info/10 text-app-info",
   failed: "border-app-danger/40 bg-app-danger/10 text-app-danger",
+  not_tested: "border-app-warning/40 bg-app-warning/10 text-app-warning",
   stale: "border-app-warning/40 bg-app-warning/10 text-app-warning",
   retired: "border-app-border bg-app-muted/30 text-app-muted-foreground",
   manual: "border-app-border bg-app-muted/30 text-app-muted-foreground",
@@ -89,7 +93,7 @@ export function DrillsPage() {
                 </div>
                 <div className="flex flex-col gap-2">
                   {units.map(({ targetId, destinationId }) => {
-                    const latest = records.find((record) => record.planId === plan.id && record.targetId === targetId && record.destinationId === destinationId);
+                    const latest = latestDrill(records, plan.id, targetId, destinationId);
                     const meta = latest ? drillStatus(latest.status) : undefined;
                     const proof = proofUnits.find((unit) => unit.planId === plan.id && unit.targetId === targetId && unit.destinationId === destinationId);
                     const target = (targets.data ?? []).find((candidate) => candidate.id === targetId);
@@ -101,6 +105,7 @@ export function DrillsPage() {
                         {meta && <StatusChip labelKey={meta.labelKey} tone={meta.tone} />}
                         {latest?.notificationState && <span className="text-xs text-app-muted-foreground">{t(latest.notificationState === "pending" ? strings.drills.notificationPending : latest.notificationState === "sent" ? strings.drills.notificationSent : strings.drills.notificationUntracked)}</span>}
                         <Button size="sm" variant="outline" disabled={run.isPending} onClick={() => run.mutate({ planId: plan.id, targetId, destinationId })}>{t(strings.drills.run)}</Button>
+                        {latest?.status === DrillStatus.NOT_TESTED && <p className="w-full break-words text-xs text-app-foreground">{latest.error}</p>}
                       </div>
                     );
                   })}

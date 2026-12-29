@@ -348,6 +348,19 @@ data-backup-manager restores restore --target target-id --destination destinatio
 data-backup-manager restores list
 ```
 
+### `data-backup-manager kept ...`
+
+One copy of one folder for some days. Apps use it for files of a computer that
+goes away.
+
+| Command | Does |
+|---|---|
+| `kept check` | Say whether a folder of a size could be kept now |
+| `kept keep` | Keep a folder, 30 days unless told otherwise |
+| `kept get`, `kept list` | State, last day and digest |
+| `kept restore`, `kept get-restore` | Put a copy into a new folder, and see how it goes |
+| `kept let-go` | Delete a copy before its day |
+
 ### Audit a snapshot (generic inventory proof)
 
 ```bash

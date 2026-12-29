@@ -32,3 +32,20 @@ CREATE TABLE IF NOT EXISTS destinations (
 );
 
 CREATE INDEX IF NOT EXISTS idx_destinations_name ON destinations(name);
+
+-- What was last seen of each repository: its size, what could not be read, when
+-- it was cleaned up and how long it took to open. Finding that out takes
+-- minutes, so backups and the UI use this row and its times.
+CREATE TABLE IF NOT EXISTS destination_measurements (
+  destination_id TEXT PRIMARY KEY,
+  size_bytes     INTEGER NOT NULL DEFAULT 0,
+  blob_count     INTEGER NOT NULL DEFAULT 0,
+  free_bytes     INTEGER NOT NULL DEFAULT 0,
+  measured_at    TEXT NOT NULL DEFAULT '',
+  damage         TEXT NOT NULL DEFAULT '',
+  damage_at      TEXT NOT NULL DEFAULT '',
+  cleaned_at     TEXT NOT NULL DEFAULT '',
+  clean_seen_at  TEXT NOT NULL DEFAULT '',
+  clean_held     TEXT NOT NULL DEFAULT '',
+  opening_ms     INTEGER NOT NULL DEFAULT 0
+);

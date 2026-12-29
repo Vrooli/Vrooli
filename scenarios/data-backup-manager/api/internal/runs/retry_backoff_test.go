@@ -186,7 +186,7 @@ func TestTargetStatusFollowsTheTargetsOwnOutcomeNotTheRuns(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := repo.FinishRun(ctx, run.ID, runs.EventPartialFail, "", start.Add(time.Minute), 0); err != nil {
+	if err := repo.FinishRun(ctx, run.ID, runs.EventPartialFail, "", start.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	got := map[string]runs.RunStatus{}

@@ -4,12 +4,16 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"errors"
 	"fmt"
 	"sort"
 	"time"
 
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/retry"
 	"github.com/vrooli/api-core/storage"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 // SQLiteChecker inspects a SQLite database file with generic, read-only checks:
@@ -25,7 +29,8 @@ type SQLiteChecker interface {
 	// Check inspects the SQLite file at abs and returns its generic facts. rel
 	// is the tree-relative path recorded on the result. A file that is not a
 	// usable SQLite database yields IntegrityStatus="failed" and no error — a
-	// corrupt DB is a finding, not an audit failure.
+	// corrupt DB is a finding, not an audit failure. One that could not be read
+	// in time yields "not_checked".
 	Check(ctx context.Context, abs, rel string) SqliteInventory
 }
 
@@ -44,8 +49,30 @@ func NewSQLiteChecker() SQLiteChecker { return pragmaChecker{} }
 
 var _ SQLiteChecker = pragmaChecker{}
 
+// notChecked is the status of a database whose check did not end.
+const notChecked = "not_checked"
+
+// failedStatus tells a database that can't be read as one from a check that was
+// ended, by its time limit or by whoever asked for it.
+func failedStatus(ctx context.Context, err error) string {
+	if ctx.Err() != nil && !damaged(err) {
+		return notChecked
+	}
+	return "failed"
+}
+
+// damaged reports whether SQLite itself says that the file is no good.
+func damaged(err error) bool {
+	var said *sqlite.Error
+	if !errors.As(err, &said) {
+		return false
+	}
+	code := said.Code() & 0xff // The rest only says more about the same.
+	return code == sqlite3.SQLITE_CORRUPT || code == sqlite3.SQLITE_NOTADB
+}
+
 func (pragmaChecker) Check(ctx context.Context, abs, rel string) SqliteInventory {
-	inv := SqliteInventory{Path: rel, IntegrityStatus: "not_checked"}
+	inv := SqliteInventory{Path: rel, IntegrityStatus: notChecked}
 
 	// immutable=1 + mode=ro: never write-lock, never create, never modify. This
 	// is the read-only-by-construction open that lets us inspect even a live DB
@@ -60,14 +87,17 @@ func (pragmaChecker) Check(ctx context.Context, abs, rel string) SqliteInventory
 	}
 	checkCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
+	retries := retry.DefaultConfig()
+	retries.Retryable = func(err error) bool { return !damaged(err) }
 	db, err := database.Connect(checkCtx, database.Config{
 		Driver:       database.DriverSQLite,
 		DSN:          dsn,
 		MaxOpenConns: 1,
 		MaxIdleConns: 1,
+		Retry:        &retries,
 	})
 	if err != nil {
-		inv.IntegrityStatus = "failed"
+		inv.IntegrityStatus = failedStatus(checkCtx, err)
 		return inv
 	}
 	defer db.Close()
@@ -76,7 +106,7 @@ func (pragmaChecker) Check(ctx context.Context, abs, rel string) SqliteInventory
 	// row per problem otherwise.
 	var integrity string
 	if err := db.QueryRowContext(checkCtx, "PRAGMA integrity_check(1)").Scan(&integrity); err != nil {
-		inv.IntegrityStatus = "failed"
+		inv.IntegrityStatus = failedStatus(checkCtx, err)
 		return inv
 	}
 	if integrity == "ok" {
@@ -87,15 +117,15 @@ func (pragmaChecker) Check(ctx context.Context, abs, rel string) SqliteInventory
 
 	var queryErr error
 	if inv.PageCount, queryErr = scalarInt(checkCtx, db, "PRAGMA page_count"); queryErr != nil {
-		inv.IntegrityStatus = "failed"
+		inv.IntegrityStatus = failedStatus(checkCtx, queryErr)
 		return inv
 	}
 	if inv.PageSize, queryErr = scalarInt(checkCtx, db, "PRAGMA page_size"); queryErr != nil {
-		inv.IntegrityStatus = "failed"
+		inv.IntegrityStatus = failedStatus(checkCtx, queryErr)
 		return inv
 	}
 	if inv.SchemaSHA256, inv.TableCount, queryErr = schemaFingerprint(checkCtx, db); queryErr != nil {
-		inv.IntegrityStatus = "failed"
+		inv.IntegrityStatus = failedStatus(checkCtx, queryErr)
 		return inv
 	}
 	return inv

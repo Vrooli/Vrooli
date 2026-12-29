@@ -160,3 +160,23 @@ func TestSQLiteRepository_UniqueNameConstraint(t *testing.T) {
 		t.Fatal("expected unique-constraint failure on duplicate name")
 	}
 }
+
+// Each of them is found out at its own time.
+func TestWhatIsKnownOfARepositoryIsKeptSideBySide(t *testing.T) {
+	repo := destinations.NewSQLiteRepository(newDestSchemaDB(t), scheduletest.New(time.Time{}))
+	at := time.Date(2026, 12, 26, 5, 0, 0, 0, time.UTC)
+	cleaned := destinations.Maintenance{DoneAt: at, LookedAt: at.Add(time.Hour), Held: "why"}
+	size := destinations.Measurement{SizeBytes: 7, BlobCount: 2, FreeBytes: 9, MeasuredAt: at}
+	if none, err := repo.Maintenance(t.Context(), "d"); err != nil || none != (destinations.Maintenance{}) {
+		t.Fatalf("before: %+v, %v", none, err)
+	}
+	if err := errors.Join(repo.SaveOpening(t.Context(), "d", 31*time.Minute), repo.SaveMaintenance(t.Context(), "d", cleaned), repo.SaveMeasurement(t.Context(), "d", size)); err != nil {
+		t.Fatal(err)
+	}
+	gotSize, _, sizeErr := repo.Measurement(t.Context(), "d")
+	gotCleaned, cleanedErr := repo.Maintenance(t.Context(), "d")
+	took, tookErr := repo.Opening(t.Context(), "d")
+	if err := errors.Join(sizeErr, cleanedErr, tookErr); err != nil || gotSize != size || gotCleaned != cleaned || took != 31*time.Minute {
+		t.Fatalf("%+v, %+v, %s, %v", gotSize, gotCleaned, took, err)
+	}
+}

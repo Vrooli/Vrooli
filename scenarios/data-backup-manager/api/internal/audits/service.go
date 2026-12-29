@@ -2,6 +2,7 @@ package audits
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"data-backup-manager/internal/engine"
+	"data-backup-manager/internal/makeway"
 	"data-backup-manager/internal/sources"
 	"data-backup-manager/internal/workgate"
 
@@ -70,9 +72,17 @@ type Deps struct {
 	// injectable so cleanup failures remain testable evidence rather than an
 	// ignored filesystem side effect.
 	RemoveAll func(string) error
+	// Disks lets backups go first: an audit starts when no backup uses the disk
+	// of its snapshot, and ends without a result when one begins.
+	Disks *makeway.Disks
 }
 
 const defaultAuditListLimit = 100
+
+var (
+	errGaveWay  = errors.New("stopped because a backup needed the drive; that says nothing about the backup, so run the audit again when the drive is free")
+	errStopping = errors.New("stopped because Data Backup Manager was restarted; that says nothing about the backup, so run the audit again")
+)
 
 type service struct {
 	deps     Deps
@@ -155,7 +165,7 @@ func (s *service) RunSnapshotAudit(ctx context.Context, targetID, destinationID,
 		return Audit{}, fmt.Errorf("create audit: %w", err)
 	}
 	work.Queue(created.ID)
-	s.executor.Submit(AuditJob{work: work, Audit: created, Target: target, DestName: dest.Name})
+	s.executor.Submit(AuditJob{work: work, Audit: created, Target: target, DestName: dest.Name, disk: dest.Disk})
 	return s.deps.Repo.GetAudit(ctx, created.ID)
 }
 
@@ -166,6 +176,9 @@ func (s *service) RunSnapshotAudit(ctx context.Context, targetID, destinationID,
 func (s *service) executeJob(ctx context.Context, job AuditJob) {
 	defer job.work.Done()
 	ctx = job.work.Start(ctx)
+	if err := s.deps.Disks.Wait(ctx, job.disk); err != nil {
+		return // The server stops, and its next start closes the audit.
+	}
 	id := job.Audit.ID
 	rec := job.Audit
 	if err := s.deps.Repo.UpdateAuditStatus(ctx, id, AuditStart); err != nil {
@@ -210,7 +223,8 @@ func (s *service) executeJob(ctx context.Context, job AuditJob) {
 		return
 	}
 
-	workErr := func() error {
+	reading, end := s.deps.Disks.Background(ctx, job.disk)
+	workErr := func(ctx context.Context) error {
 		// 1. Restore the snapshot to scratch — this proves recoverability.
 		err := s.withResolvedDestination(ctx, job, func(name string) error {
 			if err := s.deps.Engine.SnapshotRestore(ctx, name, job.Audit.SnapshotID, restoreDir); err != nil {
@@ -231,7 +245,7 @@ func (s *service) executeJob(ctx context.Context, job AuditJob) {
 		now := s.deps.Clock.Now().UTC()
 
 		// 2. Walk the restored snapshot artifact.
-		snapWalk, err := walkTree(restoreDir, opts, now)
+		snapWalk, err := walkTree(ctx, restoreDir, opts, now)
 		if err != nil {
 			return fmt.Errorf("walk snapshot: %w", err)
 		}
@@ -246,13 +260,13 @@ func (s *service) executeJob(ctx context.Context, job AuditJob) {
 		if err != nil {
 			return fmt.Errorf("source capturer: %w", err)
 		}
-		artifact, err := capturer.Capture(ctx, sources.CaptureSpec{Locator: job.Target.Locator, StageDir: captureDir})
+		artifact, err := capturer.Capture(ctx, sources.CaptureSpec{Locator: job.Target.Locator, StageDir: captureDir, LeavesOut: job.Target.LeavesOut})
 		if err != nil {
 			return fmt.Errorf("capture live: %w", err)
 		}
 
 		// 4. Walk the freshly captured live artifact.
-		liveWalk, err := walkTree(artifact.Path, opts, s.deps.Clock.Now().UTC())
+		liveWalk, err := walkTree(ctx, artifact.Path, opts, s.deps.Clock.Now().UTC())
 		if err != nil {
 			return fmt.Errorf("walk live: %w", err)
 		}
@@ -265,9 +279,21 @@ func (s *service) executeJob(ctx context.Context, job AuditJob) {
 		// 5. Compare by generic signals only. Publication waits until scratch
 		// cleanup also succeeds so a cleanup failure cannot be hidden by a pass.
 		comparison := compareInventories(liveInv, snapInv, rec.SnapshotTime)
+		// The checks of the databases end early with ctx, and an answer they
+		// could not give is no difference.
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		rec.Comparison = &comparison
 		return nil
-	}()
+	}(reading)
+	if workErr != nil && makeway.GaveWay(reading) {
+		workErr = errGaveWay
+		if errors.Is(context.Cause(reading), makeway.ErrStopping) {
+			workErr = errStopping
+		}
+	}
+	end()
 
 	cleanupErr := joinCleanupErrors(s.deps.RemoveAll(restoreDir), s.deps.RemoveAll(captureDir))
 	if workErr != nil {

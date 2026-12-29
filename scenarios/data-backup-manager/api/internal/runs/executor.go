@@ -14,6 +14,8 @@ type RunJob struct {
 	RunID   string
 	PlanID  string
 	Trigger TriggerSource
+	// release gives the run's disks back.
+	release func()
 }
 
 // RunFunc executes one run to a terminal state.

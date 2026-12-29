@@ -117,3 +117,14 @@ func TestCompareSQLite_PresentOnOneSideOnly(t *testing.T) {
 		t.Errorf("expected one-sided sqlite flagged: %v", c.Mismatches)
 	}
 }
+
+func TestADatabaseThatWasNotCheckedIsNeitherDamagedNorProven(t *testing.T) {
+	checked := SqliteInventory{Path: "a.db", IntegrityStatus: "ok", SchemaSHA256: "s"}
+	unchecked := SqliteInventory{Path: "a.db", IntegrityStatus: "not_checked"}
+	for _, sides := range [][2]SqliteInventory{{checked, unchecked}, {unchecked, checked}, {unchecked, unchecked}} {
+		got := compareSQLite(sides[:1], sides[1:])
+		if len(got) != 1 || got[0] != "sqlite a.db: not checked, because reading it took too long" {
+			t.Errorf("%+v: %v", sides, got)
+		}
+	}
+}

@@ -17,6 +17,7 @@ async function handleCommand(command, lease) {
   if (command.type === 'observation_stop') return stopObservationStream(command, lease);
   if (command.type === 'preview') return preview(command.request_id, lease);
   if (command.type === 'accessibility_tree') return observeControls(command.request_id, lease);
+  if (command.type === 'observe_article' && typeof command.article_url === 'string' && command.article_url) return observe(command.request_id, lease, command.article_url);
   if (command.type === 'observe') return observe(command.request_id, lease);
   if (command.type === 'act') return act(command, lease);
   send({ type: 'error', request_id: command.request_id, error: 'unsupported_operation' });

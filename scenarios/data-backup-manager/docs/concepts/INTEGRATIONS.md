@@ -58,6 +58,7 @@ The target **locator** is deliberately excluded from tags/description/override
 | Scenario | Status | Reason | Contract |
 |---|---|---|---|
 | prompt-manager | first customer (planned) | First real registration customer: registers `store/teams/**` as a filesystem target and stops committing it to git once a verified restore is proven (OT-P1-005). | prompt-manager self-registers via this scenario's CLI at its lifecycle; this scenario does not depend on prompt-manager to run. |
+| compute-manager | consumer | Keeps the files of a rented computer that ended. The files reach this computer through Bridge first. | `KeptService`, with an idempotency key for each copy. |
 
 This scenario stays agnostic of which scenarios use it — owning
 scenarios register themselves. No scenario is required for this one to

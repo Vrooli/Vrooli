@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/storage"
@@ -67,7 +68,7 @@ func (s *service) newVerifyScratch(ctx context.Context, id string) (verifyScratc
 	payload := filepath.Join(dir, verifyScratchPayload)
 	if err := os.Mkdir(payload, 0o700); err != nil {
 		release()
-		_ = s.removeVerifyScratch(dir)
+		_ = os.RemoveAll(dir)
 		return verifyScratch{}, err
 	}
 	ready = true
@@ -88,7 +89,7 @@ func (s *service) verificationScratchRoot(ctx context.Context, create bool) (str
 }
 
 // markCleanupReady is a one-way transition. The worker only calls it after
-// the last subprocess that can access scratch has returned. A crashed API
+// the last subprocess that can write to scratch has ended. A crashed API
 // process releases its lock, but an unfinished child can outlive that API.
 func (s verifyScratch) markCleanupReady(id string) error {
 	return storage.WriteFileAtomic(filepath.Join(s.dir, verifyScratchReady), []byte(id+"\n"), 0o600)
@@ -131,15 +132,27 @@ func lockVerifyScratch(dir string) (func(), error) {
 }
 
 // reconcileVerifyScratch scans only the injected scenario-owned root. A
-// persisted verify record, an exclusive lease, and a cleanup-ready marker
-// from the original worker are all required before removing any contents.
+// persisted verify record, an exclusive lease, and proof that nothing writes
+// there any more are all required before removing any contents. It returns the
+// verifications another process still runs.
+//
+// The removals run after it returns: a scratch folder can hold hundreds of
+// gigabytes, and a server that starts late for it is restarted by its watchdog.
 func (s *service) reconcileVerifyScratch(ctx context.Context) (map[string]bool, error) {
 	active := make(map[string]bool)
-	base, release, err := s.verificationScratchRoot(ctx, false)
+	base, releaseBase, err := s.verificationScratchRoot(ctx, false)
 	if err != nil {
 		return nil, err
 	}
-	defer release()
+	var removals []func()
+	defer func() {
+		s.cleanup.Go(func() {
+			defer releaseBase()
+			for _, remove := range removals {
+				remove()
+			}
+		})
+	}()
 	if base == "" {
 		return active, nil
 	}
@@ -179,45 +192,92 @@ func (s *service) reconcileVerifyScratch(ctx context.Context) (map[string]bool, 
 			}
 			continue
 		}
-		err = s.cleanReadyVerifyScratch(dir, id)
-		release()
-		if err != nil {
-			s.logf("verify scratch %s retained: %v", id, err)
-		}
+		removals = append(removals, func() {
+			defer release()
+			if err := s.removeLeftVerifyScratch(s.baseContext(), dir, id, s.diskOf(rec.DestinationID)); err != nil {
+				s.logf("verify scratch %s retained: %v", id, err)
+			}
+		})
 	}
 	return active, nil
 }
 
-func (s *service) cleanReadyVerifyScratch(dir, id string) error {
+func (s *service) diskOf(destinationID string) string {
+	dest, err := s.deps.Destinations.DestinationForRestore(s.baseContext(), destinationID)
+	if err != nil {
+		dest = DestinationForRestore{ID: destinationID}
+	}
+	return dest.disk()
+}
+
+// removeLeftVerifyScratch removes what an earlier process left. The marker of
+// its worker proves that writing had ended. Without one, the process that still
+// restores for nobody is ended first; where processes can't be observed, the
+// folder stays.
+func (s *service) removeLeftVerifyScratch(ctx context.Context, dir, id, disk string) error {
+	ready, err := verifyScratchReadyFor(dir, id)
+	if err != nil {
+		return err
+	}
+	if !ready {
+		if err := s.endVerifyWriters(ctx, id); err != nil {
+			return fmt.Errorf("no proof that the scratch writer ended: %w", err)
+		}
+	}
+	return s.removeVerifyScratch(ctx, dir, disk)
+}
+
+func (s *service) endVerifyWriters(ctx context.Context, id string) error {
+	for {
+		writers, err := s.verifyWriters(ctx, id)
+		if err != nil || len(writers) == 0 {
+			return err
+		}
+		for _, pid := range writers {
+			if err := platform.SignalPID(pid, true); err != nil {
+				s.logf("end scratch writer %d of %s: %v", pid, id, err)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
+}
+
+func verifyScratchReadyFor(dir, id string) (bool, error) {
 	marker := filepath.Join(dir, verifyScratchReady)
 	info, err := os.Lstat(marker)
 	if errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("no durable proof that the scratch writer completed")
+		return false, nil
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	want := id + "\n"
 	if !info.Mode().IsRegular() || info.Size() != int64(len(want)) {
-		return fmt.Errorf("invalid scratch cleanup proof")
+		return false, fmt.Errorf("invalid scratch cleanup proof")
 	}
 	body, err := os.ReadFile(marker)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if string(body) != want {
-		return fmt.Errorf("scratch cleanup proof does not match the restore ID")
+		return false, fmt.Errorf("scratch cleanup proof does not match the restore ID")
 	}
-	return s.removeVerifyScratch(dir)
+	return true, nil
 }
 
-func (s *service) removeVerifyScratch(dir string) error {
+// removeVerifyScratch goes on only while no backup uses the disk.
+func (s *service) removeVerifyScratch(ctx context.Context, dir, disk string) error {
+	free := func() error { return s.deps.Disks.Wait(ctx, disk) }
 	// Remove the large payloads before their ownership evidence. On a partial
 	// failure the next startup can still prove which files belong to this job.
 	for _, name := range []string{verifyScratchPayload, verifyScratchMaterialized} {
-		if err := s.deps.RemoveAll(filepath.Join(dir, name)); err != nil {
+		if err := s.deps.RemoveAll(filepath.Join(dir, name), free); err != nil {
 			return err
 		}
 	}
-	return s.deps.RemoveAll(dir)
+	return s.deps.RemoveAll(dir, free)
 }

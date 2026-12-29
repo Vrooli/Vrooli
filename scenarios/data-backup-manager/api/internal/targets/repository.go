@@ -34,4 +34,7 @@ type Repository interface {
 	// DeleteByOwnerName removes the target keyed by (owner, name). Returns true
 	// when a row was removed, false when none matched.
 	DeleteByOwnerName(ctx context.Context, owner, name string) (bool, error)
+
+	// Refused reports whether somebody removed a part with this locator.
+	Refused(ctx context.Context, owner, locator string) (bool, error)
 }

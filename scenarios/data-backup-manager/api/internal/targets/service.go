@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,6 +31,10 @@ type Service interface {
 	// Deregister removes a target by (owner, name). Returns whether a row was
 	// removed.
 	Deregister(ctx context.Context, owner, name string) (bool, error)
+
+	// Refused reports whether somebody deregistered a part with this locator and
+	// has not registered it again.
+	Refused(ctx context.Context, owner, locator string) (bool, error)
 
 	// Get returns a target by id. ErrTargetNotFound propagates verbatim.
 	Get(ctx context.Context, id string) (Target, error)
@@ -85,6 +90,13 @@ func (s *service) Register(ctx context.Context, in RegisterInput) (Target, error
 	if err != nil {
 		var notFound ErrTargetNotFound
 		if errors.As(err, &notFound) {
+			if in.PartOf != "" {
+				whole, err := s.repo.GetByID(ctx, in.PartOf)
+				if err != nil {
+					return Target{}, fmt.Errorf("find what %s/%s is a part of: %w", owner, name, err)
+				}
+				desired.PartOf, desired.Critical = whole.ID, whole.Critical
+			}
 			return s.repo.Create(ctx, desired)
 		}
 		return Target{}, err
@@ -100,6 +112,10 @@ func (s *service) Register(ctx context.Context, in RegisterInput) (Target, error
 	existing.SourceKind = desired.SourceKind
 	existing.Locator = desired.Locator
 	return s.repo.Update(ctx, existing)
+}
+
+func (s *service) Refused(ctx context.Context, owner, locator string) (bool, error) {
+	return s.repo.Refused(ctx, owner, locator)
 }
 
 var recoveryReceiptPath = recordedRecoveryReceiptPath

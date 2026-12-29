@@ -32,6 +32,7 @@ func TestRetryHeldUntilReadsOnlyTheNewestUnbrokenStreak(t *testing.T) {
 		{"one failed retry", []Run{failedRetry("a"), {Trigger: TriggerScheduler, Status: RunFailed}}, 1},
 		{"three in a row", []Run{failedRetry("a"), failedRetry("a"), failedRetry("a")}, 3},
 		{"a different failure ends the streak", []Run{failedRetry("a"), failedRetry("b"), failedRetry("b")}, 1},
+		{"a partly failed retry counts", []Run{{Trigger: TriggerRetry, Status: RunPartialFailed, FailureCode: "a", FinishedAt: end}, failedRetry("a")}, 2},
 		{"a completed run in between ends the streak", []Run{failedRetry("a"), {Trigger: TriggerManual, Status: RunCompleted}, failedRetry("a")}, 1},
 	}
 	for _, c := range cases {

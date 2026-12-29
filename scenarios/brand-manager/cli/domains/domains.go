@@ -10,6 +10,7 @@ import (
 	"brand-manager/cli/domains/discovery"
 	"brand-manager/cli/domains/generation"
 	"brand-manager/cli/domains/provider"
+	"brand-manager/cli/domains/reconcile"
 	"brand-manager/cli/domains/styles"
 
 	"github.com/vrooli/cli-core/cliapp"
@@ -22,8 +23,7 @@ import (
 // registrations here. For greenfield scenarios, domain packages are the
 // default architecture; do not treat flat command files as the long-term plan.
 func CommandGroups(core *cliapp.ScenarioApp) []cliapp.CommandGroup {
-	_ = core
-	return nil
+	return []cliapp.CommandGroup{{Title: "Brand records", Commands: []cliapp.Command{reconcile.Command(core)}}}
 }
 
 // SubcommandGroups aggregates hierarchical command groups from domain packages.

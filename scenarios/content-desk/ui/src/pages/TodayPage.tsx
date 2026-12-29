@@ -1,11 +1,12 @@
+import type { TFunction } from "i18next";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
-import type { Draft } from "@vrooli/proto-types/content-desk/v1/artifacts/artifacts_pb";
+type Draft = { id: string; campaignId: string; status: string; channel: string };
 
-import { artifactsClient } from "../api/artifacts";
+import { readBoard } from "../api/board";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
@@ -13,7 +14,7 @@ import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 type LoadState = "loading" | "ready" | "error";
 const ACTION_STATUSES = new Set(["requested", "drafting", "drafted", "checking", "blocked", "reviewed", "approved"]);
 
-function draftDescription(draft: Draft, t: ReturnType<typeof useTranslation>["t"]): string {
+function draftDescription(draft: Draft, t: TFunction): string {
   const scope = draft.campaignId ? t(strings.today.campaign, { id: draft.campaignId }) : t(strings.today.noCampaign);
   const channel = draft.channel ? ` · ${draft.channel}` : "";
   return `${draft.status} · ${scope}${channel}`;
@@ -29,15 +30,18 @@ export function TodayPage() {
   const refresh = useCallback(async () => {
     setState("loading");
     try {
-      const response = await artifactsClient.listDrafts({});
-      setDrafts(response.drafts);
+      const { signals } = await readBoard();
+      if (!signals.current_work || signals.truncated) throw new Error(t(signals.truncated ? strings.board.truncated : strings.board.error));
+      setDrafts(signals.current_work.map((item) => ({
+        id: item.draft_id, campaignId: item.campaign_id, status: item.status, channel: item.channel,
+      })));
       setError("");
       setState("ready");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Content Desk could not load saved drafts.");
       setState("error");
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void refresh();
@@ -51,7 +55,7 @@ export function TodayPage() {
   const releaseReadyDrafts = state === "ready" ? drafts.filter((draft) => draft.status.toLowerCase() === "approved") : [];
 
   function openDraft(draft: Draft) {
-    navigate(`/?draft=${encodeURIComponent(draft.id)}`);
+    navigate(`/review?draft=${encodeURIComponent(draft.id)}`);
   }
 
   function openForReview(draft: Draft) {
@@ -67,7 +71,7 @@ export function TodayPage() {
           <p className="mt-2 max-w-2xl text-sm text-app-muted-foreground">{t(strings.today.subtitle)}</p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-full border border-app-border bg-app-surface px-3 py-1 text-sm">{t(strings.today.openItems, { count: state === "ready" ? activeDrafts.length : 0 })}</span>
+          {state === "ready" && <span className="rounded-full border border-app-border bg-app-surface px-3 py-1 text-sm">{t(strings.today.openItems, { count: activeDrafts.length })}</span>}
           <Button variant="secondary" size="sm" disabled={state === "loading"} onClick={() => void refresh()}>{t(strings.today.refresh)}</Button>
         </div>
       </header>

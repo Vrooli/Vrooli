@@ -43,6 +43,12 @@ func (f fakeRestores) VerifyTarget(context.Context, string, string, string) (dri
 	return drills.Restore{ID: "restore-1", Status: "requested"}, nil
 }
 
+func (fakeRestores) LongestVerify() time.Duration { return time.Hour }
+
+func (fakeRestores) CancelVerify(context.Context, string, string) (drills.Restore, error) {
+	return drills.Restore{}, errors.New("not expected")
+}
+
 func (f fakeRestores) GetRestore(context.Context, string) (drills.Restore, error) {
 	select {
 	case <-f.done:
@@ -60,6 +66,12 @@ type blockedRestores struct {
 func (f blockedRestores) VerifyTarget(_ context.Context, targetID, _, _ string) (drills.Restore, error) {
 	f.started <- targetID
 	return drills.Restore{ID: "restore-" + targetID, Status: "requested"}, nil
+}
+
+func (blockedRestores) LongestVerify() time.Duration { return time.Hour }
+
+func (blockedRestores) CancelVerify(context.Context, string, string) (drills.Restore, error) {
+	return drills.Restore{}, errors.New("not expected")
 }
 
 func (f blockedRestores) GetRestore(ctx context.Context, id string) (drills.Restore, error) {
@@ -403,8 +415,8 @@ func TestRunDueLimitsBacklogWhileRestoreWorkerIsBusy(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(rows) != 2 || rows[0].TargetID == "third" || rows[1].TargetID == "third" {
-			t.Fatalf("while one restore was running, expected only the second target to be admitted: %+v", rows)
+		if len(rows) != 1 || rows[0].TargetID != "first" {
+			t.Fatalf("a second drill was admitted while one was reading from the destination: %+v", rows)
 		}
 	}
 

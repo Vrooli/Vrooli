@@ -28,6 +28,8 @@ import (
 	discoveryH "data-backup-manager/handlers/discovery"
 	drillsH "data-backup-manager/handlers/drills"
 	healthH "data-backup-manager/handlers/health"
+	heldcopyH "data-backup-manager/handlers/heldcopy"
+	keptH "data-backup-manager/handlers/kept"
 	plansH "data-backup-manager/handlers/plans"
 	restoresH "data-backup-manager/handlers/restores"
 	runsH "data-backup-manager/handlers/runs"
@@ -40,6 +42,8 @@ import (
 	destinationsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/destinations"
 	discoveryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/discovery"
 	drillsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/drills"
+	heldcopyv1 "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/heldcopy"
+	keptv1 "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/kept"
 	plansv1 "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/plans"
 	restoresv1 "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/restores"
 	runsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/runs"
@@ -59,6 +63,8 @@ func AllEndpoints() []modulecontract.EndpointDescriptor {
 	out = append(out, destinationsH.Endpoints...)
 	out = append(out, drillsH.Endpoints...)
 	out = append(out, discoveryH.Endpoints...)
+	out = append(out, heldcopyH.Endpoints...)
+	out = append(out, keptH.Endpoints...)
 	out = append(out, plansH.Endpoints...)
 	out = append(out, restoresH.Endpoints...)
 	out = append(out, runsH.Endpoints...)
@@ -95,6 +101,8 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "destinations", File: destinationsv1.File_data_backup_manager_v1_destinations_destinations_proto},
 		{Module: "drills", File: drillsv1.File_data_backup_manager_v1_drills_drills_proto},
 		{Module: "discovery", File: discoveryv1.File_data_backup_manager_v1_discovery_discovery_proto},
+		{Module: "heldcopy", File: heldcopyv1.File_data_backup_manager_v1_heldcopy_heldcopy_proto},
+		{Module: "kept", File: keptv1.File_data_backup_manager_v1_kept_kept_proto},
 		{Module: "plans", File: plansv1.File_data_backup_manager_v1_plans_plans_proto},
 		{Module: "restores", File: restoresv1.File_data_backup_manager_v1_restores_restores_proto},
 		{Module: "runs", File: runsv1.File_data_backup_manager_v1_runs_runs_proto},
@@ -118,6 +126,7 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(destinationsH.Schema),
 		apidb.SchemaProviderFunc(drillsH.Schema),
 		apidb.SchemaProviderFunc(discoveryH.Schema),
+		apidb.SchemaProviderFunc(keptH.Schema),
 		apidb.SchemaProviderFunc(plansH.Schema),
 		apidb.SchemaProviderFunc(restoresH.Schema),
 		apidb.SchemaProviderFunc(runsH.Schema),

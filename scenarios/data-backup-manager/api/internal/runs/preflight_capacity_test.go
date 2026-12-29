@@ -1,10 +1,12 @@
 package runs
 
 import (
+	"maps"
 	"testing"
 	"time"
 
 	"data-backup-manager/internal/capacity"
+	"data-backup-manager/internal/preflight"
 )
 
 // The redundancy policy that used to live here (degraded writes only when a
@@ -27,8 +29,8 @@ func TestBuildPreflightPlanUsesMeasuredIncrementAndRetentionCount(t *testing.T) 
 	if got.RetainedSnapshots != 45 {
 		t.Fatalf("retained snapshots = %d, want the GFS snapshot count", got.RetainedSnapshots)
 	}
-	if got.FirstCopy {
-		t.Fatal("first copy = true, want false when the target already succeeded on the destination")
+	if !got.Copied[preflight.Copy{TargetID: "t1", DestinationID: "d1"}] {
+		t.Fatal("t1 succeeded on d1 and must count as copied there")
 	}
 	if got.CapacityPolicy != capacity.PolicyAdvisory {
 		t.Fatalf("policy = %q, want advisory", got.CapacityPolicy)
@@ -38,13 +40,15 @@ func TestBuildPreflightPlanUsesMeasuredIncrementAndRetentionCount(t *testing.T) 
 	}
 }
 
-func TestBuildPreflightPlanIsFirstCopyWhenAnyPairIsMissing(t *testing.T) {
+func TestBuildPreflightPlanKeepsEachPairApart(t *testing.T) {
 	plan := PlanForRun{ID: "plan", TargetIDs: []string{"t1", "t2"}, DestinationIDs: []string{"d1"}}
-	got := buildPreflightPlan(plan, 0, false, []TargetDestinationStatus{{
-		TargetID: "t1", DestinationID: "d1", LastSuccessAt: time.Now(),
-	}})
-	if !got.FirstCopy {
-		t.Fatal("first copy = false, want true when t2 has no copy on d1")
+	got := buildPreflightPlan(plan, 0, false, []TargetDestinationStatus{
+		{TargetID: "t1", DestinationID: "d1", LastSuccessAt: time.Now()},
+		{TargetID: "t2", DestinationID: "d1"},
+	})
+	want := map[preflight.Copy]bool{{TargetID: "t1", DestinationID: "d1"}: true}
+	if !maps.Equal(got.Copied, want) {
+		t.Fatalf("copied = %v, want only t1 on d1: t2 was tried and never succeeded", got.Copied)
 	}
 }
 
@@ -53,7 +57,7 @@ func TestBuildPreflightPlanDoesNotInventHistory(t *testing.T) {
 	if got.MeasuredIncrementalBytes != 0 {
 		t.Fatalf("measured increment = %d, want zero without history", got.MeasuredIncrementalBytes)
 	}
-	if !got.FirstCopy {
-		t.Fatal("first copy = false, want true without any target×destination success")
+	if len(got.Copied) != 0 {
+		t.Fatalf("copied = %v, want nothing without a success", got.Copied)
 	}
 }

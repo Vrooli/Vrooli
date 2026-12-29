@@ -88,12 +88,16 @@ type Run struct {
 	// UpdatedAt is the heartbeat: the last time the run's status or an outcome
 	// was persisted. It makes a long-running or wedged run observable.
 	UpdatedAt time.Time
-	// PhysicalBytes is the deduped+compressed repo growth attributable to this
-	// run, summed across the destinations it wrote (a repo-size delta measured
-	// around the run). Compared against the logical bytes on Outcomes it yields a
-	// dedup ratio. Approximate when runs to the same repo overlap; clamped >= 0.
+	// PhysicalBytes is how much the repositories grew during the run, where that
+	// is on record; zero is unknown. Runs don't measure it: that would read every
+	// file of a repository twice for each run.
 	PhysicalBytes int64
-	Outcomes      []TargetOutcome
+	// Doing says what a running run is busy with, where that can take long.
+	// Only the process that runs it knows.
+	Doing string
+	// Notes are what a person should know although nothing failed.
+	Notes    []string
+	Outcomes []TargetOutcome
 }
 
 // TargetStatus is the last-success / last-run rollup for one target, derived
@@ -119,6 +123,11 @@ type TargetStatus struct {
 	// when the target is manual-only, on a disabled plan, or its schedule has
 	// not fired since startup — surfaces decide how to render "not scheduled".
 	NextScheduledAt time.Time
+}
+
+// SourceMissing reports that the newest backup found nothing to back up.
+func (s TargetStatus) SourceMissing() bool {
+	return s.LastFailureCode == failures.SourceMissing || s.LastFailureCode == failures.SourceEmpty
 }
 
 // TargetDestinationStatus reports the latest successful capture for one

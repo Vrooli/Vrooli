@@ -161,8 +161,10 @@ type ImportExistingInput struct {
 	Location            string
 	CreatedAt           time.Time
 	ExpectedSnapshotIDs []string
-	CapBytes            int64
-	CapPolicy           CapPolicy
+	// Set when the owner previewed a specific filesystem repository.
+	ExpectedRepositoryID string
+	CapBytes             int64
+	CapPolicy            CapPolicy
 }
 
 // UpdateInput carries the mutable fields Service.UpdateDestination accepts.

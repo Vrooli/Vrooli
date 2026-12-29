@@ -66,6 +66,16 @@ func (h handler) CreateDraft(ctx context.Context, request *connect.Request[artif
 }
 
 func (h handler) UpdateDraftBody(ctx context.Context, request *connect.Request[artifactsv1.UpdateDraftBodyRequest]) (*connect.Response[artifactsv1.UpdateDraftBodyResponse], error) {
+	if g := request.Msg.Guard; g != nil {
+		if request.Msg.Id != "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("provide the guarded draft identifier only"))
+		}
+		draft, revision, err := h.repo.UpdateBodyExact(ctx, g.DraftId, request.Msg.Body, internalartifacts.RevisionGuard{RevisionID: g.RevisionId, BodySHA256: g.BodySha256, Key: g.IdempotencyKey})
+		if err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
+		return connect.NewResponse(&artifactsv1.UpdateDraftBodyResponse{Draft: &artifactsv1.Draft{Id: draft.ID, Body: draft.Body}, RevisionId: revision}), nil
+	}
 	draft, err := h.repo.UpdateBody(ctx, request.Msg.Id, request.Msg.Body)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)

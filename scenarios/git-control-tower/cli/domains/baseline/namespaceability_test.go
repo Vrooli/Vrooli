@@ -241,9 +241,8 @@ func TestStartTrustedBaseSkipsNamespaceDetection(t *testing.T) {
 	called, restore := withFakeDetector(true, "x", nil)
 	defer restore()
 
-	// The test-only operator authority fixture trusts git-control-tower, so it is
-	// hard-routed to live and the namespaceability gate is moot.
-	if _, err := startEngagement(nil, startParams{scenario: "git-control-tower", mode: modeAuto, slug: "wip", signals: modeSignals{operatorConfirm: true}}); err != nil {
+	// A locked app is hard-routed to live, so the namespaceability gate is moot.
+	if _, err := startEngagement(nil, startParams{scenario: lockedApp(t), mode: modeAuto, slug: "wip", signals: modeSignals{operatorConfirm: true}}); err != nil {
 		t.Fatalf("startEngagement: %v", err)
 	}
 	if *called {

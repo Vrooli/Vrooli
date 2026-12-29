@@ -30,8 +30,11 @@ type Target struct {
 	SourceKind sources.SourceKind
 	Locator    string
 	Critical   bool
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// PartOf is the id of the target this one belongs to. Plans take a part
+	// wherever they take that target, and leave it out where they leave that out.
+	PartOf    string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // sameSpec reports whether two targets carry the same registerable spec
@@ -50,6 +53,9 @@ type RegisterInput struct {
 	SourceKind sources.SourceKind
 	Locator    string
 	Critical   bool
+	// PartOf makes a new target a part of another one, whose importance it takes
+	// over. A target that exists keeps what it belongs to.
+	PartOf string
 }
 
 // ErrTargetNotFound is the typed sentinel returned by Repository.GetByID /

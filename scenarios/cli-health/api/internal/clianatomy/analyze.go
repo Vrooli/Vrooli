@@ -10,12 +10,15 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 var scenarioSlug = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
@@ -97,14 +100,18 @@ func Search(repoRoot, scenario, query string) Response {
 		return out
 	}
 	out.Scenario = scenario
-	out.Scope = fmt.Sprintf("scenario:%s; one scenario cli/app.go, cli/domains/domains.go, at most eight registered group constructors, and cli/manifest.json; source declarations only", scenario)
-	base := filepath.Join(scenarioRoot, "cli")
-	app, err := readScenarioFile(base, "app.go", 1<<20)
+	manifestRel, err := repocontract.ScenarioCLIManifestRel(repoRoot)
+	if err != nil {
+		degrade(&out, "manifest_unavailable", "CLI command manifest path is unavailable.")
+		return out
+	}
+	out.Scope = fmt.Sprintf("scenario:%s; one scenario cli/app.go, cli/domains/domains.go, at most eight registered group constructors, and %s; source declarations only", scenario, manifestRel)
+	app, err := readScenarioFile(scenarioRoot, "cli/app.go", 1<<20)
 	if err != nil {
 		degrade(&out, "source_unavailable", "CLI app source is unavailable.")
 		return out
 	}
-	domains, err := readScenarioFile(base, "domains/domains.go", 1<<20)
+	domains, err := readScenarioFile(scenarioRoot, "cli/domains/domains.go", 1<<20)
 	if err != nil {
 		degrade(&out, "source_unavailable", "CLI domain aggregator is unavailable.")
 		return out
@@ -123,7 +130,7 @@ func Search(repoRoot, scenario, query string) Response {
 		degrade(&out, "group_scope_limit", "More than eight group constructors exceed the bounded source scope.")
 		return out
 	}
-	manifestBytes, err := readScenarioFile(base, "manifest.json", 1<<20)
+	manifestBytes, err := readScenarioFile(scenarioRoot, filepath.FromSlash(manifestRel), 1<<20)
 	if err != nil {
 		degrade(&out, "manifest_unavailable", "CLI command manifest is unavailable.")
 		return out
@@ -151,7 +158,7 @@ func Search(repoRoot, scenario, query string) Response {
 	registrationMembershipUnknown := false
 	for _, reg := range regs {
 		rel := filepath.ToSlash(filepath.Join("domains", reg.Package, "register.go"))
-		src, readErr := readScenarioFile(base, rel, 1<<20)
+		src, readErr := readScenarioFile(scenarioRoot, filepath.Join("cli", rel), 1<<20)
 		if readErr != nil {
 			partial = true
 			registrationMembershipUnknown = true
@@ -219,7 +226,7 @@ func Search(repoRoot, scenario, query string) Response {
 	}
 	evidence := []Evidence{{Path: "cli/app.go", Line: appLine, SHA256: digest(app)}, {Path: "cli/domains/domains.go", Line: domainLine, SHA256: digest(domains)}}
 	evidence = append(evidence, groupEvidence...)
-	evidence = append(evidence, Evidence{Path: "cli/manifest.json", Line: jsonKeyLine(manifestBytes, "groups"), SHA256: digest(manifestBytes)})
+	evidence = append(evidence, Evidence{Path: manifestRel, Line: jsonKeyLine(manifestBytes, "groups"), SHA256: digest(manifestBytes)})
 	attestation := "DERIVED"
 	if partial {
 		attestation = "PARTIAL"
@@ -233,27 +240,36 @@ func degrade(out *Response, code, message string) {
 	out.Degradations = append(out.Degradations, Degradation{code, message})
 }
 func readScenarioFile(base, relative string, max int64) ([]byte, error) {
-	realBase, err := filepath.EvalSymlinks(base)
+	root, err := os.OpenRoot(base)
 	if err != nil {
 		return nil, err
 	}
-	candidate := filepath.Join(realBase, filepath.Clean(relative))
-	realPath, err := filepath.EvalSymlinks(candidate)
+	defer root.Close()
+	// Keep the directory under the scenario, and the file under its
+	// declared directory, including when either is a symbolic link.
+	dir, err := root.OpenRoot(filepath.Dir(relative))
 	if err != nil {
 		return nil, err
 	}
-	rel, err := filepath.Rel(realBase, realPath)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return nil, fmt.Errorf("source escapes scenario CLI root")
-	}
-	info, err := os.Stat(realPath)
+	defer dir.Close()
+	name := filepath.Base(relative)
+	info, err := dir.Stat(name)
 	if err != nil {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() || info.Size() > max {
 		return nil, fmt.Errorf("source exceeds bound")
 	}
-	return os.ReadFile(realPath)
+	file, err := dir.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	body, err := io.ReadAll(io.LimitReader(file, max+1))
+	if int64(len(body)) > max {
+		return nil, fmt.Errorf("source exceeds bound")
+	}
+	return body, err
 }
 func digest(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
 func parseApp(src []byte) (string, int, bool) {

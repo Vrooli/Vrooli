@@ -97,7 +97,9 @@ func (r *ExecGitRunner) CaptureCandidateIndexPaths(ctx context.Context, repoDir 
 	if err != nil {
 		return CandidateIndex{}, err
 	}
-	candidate, err := createEmptyCandidateIndex(indexPath)
+	// Preserve cached stat data for unchanged files. Starting from an empty
+	// index forces git commit to reread the entire worktree during refresh.
+	candidate, err := snapshotCandidateIndexFile(indexPath)
 	if err != nil {
 		return CandidateIndex{}, err
 	}
@@ -107,7 +109,9 @@ func (r *ExecGitRunner) CaptureCandidateIndexPaths(ctx context.Context, repoDir 
 	}
 	candidateRunner := r.withIndexFile(candidate.Path)
 	base := strings.TrimSpace(baseHead)
-	readTreeArgs := []string{"read-tree", base}
+	// Reset only the private copy, without -u, so unrelated staged changes
+	// cannot enter the candidate and the worktree remains untouched.
+	readTreeArgs := []string{"read-tree", "--reset", base}
 	if base == "" {
 		readTreeArgs = []string{"read-tree", "--empty"}
 	}
@@ -267,19 +271,6 @@ func (r *ExecGitRunner) objectIDWidth(ctx context.Context, repoDir string) int {
 		return 64
 	}
 	return 40
-}
-
-func createEmptyCandidateIndex(sourceIndex string) (CandidateIndex, error) {
-	file, err := os.CreateTemp(filepath.Dir(sourceIndex), "gct-candidate-index-")
-	if err != nil {
-		return CandidateIndex{}, fmt.Errorf("create private candidate index: %w", err)
-	}
-	path := file.Name()
-	if err := file.Close(); err != nil {
-		_ = os.Remove(path)
-		return CandidateIndex{}, fmt.Errorf("close private candidate index: %w", err)
-	}
-	return CandidateIndex{Path: path}, nil
 }
 
 func indexInfoUpdates(output []byte, paths []string, objectIDWidth int) ([]byte, error) {

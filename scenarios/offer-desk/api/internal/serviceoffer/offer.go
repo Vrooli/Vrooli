@@ -16,6 +16,7 @@ import (
 	pathpkg "path"
 	"regexp"
 	"strings"
+	"time"
 )
 
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
@@ -55,8 +56,9 @@ type Price struct {
 }
 
 type Delivery struct {
-	TargetMinutes int    `json:"target_minutes"`
-	Format        string `json:"format"`
+	RetrievalHours int    `json:"retrieval_hours,omitempty"`
+	TargetMinutes  int    `json:"target_minutes"`
+	Format         string `json:"format"`
 }
 
 type Sample struct {
@@ -84,6 +86,7 @@ const (
 // Page is the staged human/browsing-agent landing surface. It never contains a
 // direct transactional URL: a browser agent must use the approved checkout.
 type Page struct {
+	RetrievalHours        int             `json:"retrieval_hours,omitempty"`
 	Slug                  string          `json:"slug"`
 	Title                 string          `json:"title"`
 	Description           string          `json:"description"`
@@ -105,6 +108,7 @@ type Page struct {
 // GuestCheckout is a test-mode-only description of a person or browsing
 // agent's order. Capture is explicitly deferred until delivery verifies.
 type GuestCheckout struct {
+	RetrievalHours        int    `json:"retrieval_hours,omitempty"`
 	OfferID               string `json:"offer_id"`
 	Mode                  string `json:"mode"`
 	PaymentMode           string `json:"payment_mode"`
@@ -170,6 +174,9 @@ func Validate(record Record) error {
 	if record.ProposedPrice.AmountMinor <= 0 || !validCurrency(record.ProposedPrice.Currency) {
 		problems = append(problems, "proposed_price requires a positive amount and ISO-style currency")
 	}
+	if record.ID == "website-verification" && record.Version == 1 && record.Delivery.RetrievalHours != 24 {
+		problems = append(problems, "website verification v1 requires its 24-hour retrieval window from reconciliation")
+	}
 	if record.Delivery.TargetMinutes <= 0 || strings.TrimSpace(record.Delivery.Format) == "" {
 		problems = append(problems, "delivery target and format are required")
 	}
@@ -194,7 +201,11 @@ func Validate(record Record) error {
 	if record.OperatorApproval != ApprovalPending && record.OperatorApproval != ApprovalApproved && record.OperatorApproval != ApprovalDeclined {
 		problems = append(problems, "operator approval must be pending, approved or declined")
 	}
-	if record.CheckoutMode != "test" {
+	reviewed, err := time.Parse(time.RFC3339, record.Legal.ReviewedAt)
+	approved := record.ID == "website-verification" && record.Version == 1 && record.CheckoutMode == "production" &&
+		record.OperatorApproval == ApprovalApproved && record.Legal.Status == "pass" && err == nil && !reviewed.IsZero() &&
+		!reviewed.After(time.Now()) && len(record.Legal.Evidence) != 0 && strings.TrimSpace(record.Legal.Evidence[0]) != ""
+	if record.CheckoutMode != "test" && !approved {
 		problems = append(problems, "checkout_mode must be test until a separate exact live approval")
 	}
 	if !slugPattern.MatchString(record.MCPToolName) {
@@ -216,6 +227,9 @@ func Validate(record Record) error {
 }
 
 func Project(record Record, sampleFiles fs.FS) (Surfaces, error) {
+	if record.CheckoutMode != "test" {
+		return Surfaces{}, errors.New("preview projections require staged terms")
+	}
 	if err := Validate(record); err != nil {
 		return Surfaces{}, err
 	}
@@ -231,13 +245,13 @@ func Project(record Record, sampleFiles fs.FS) (Surfaces, error) {
 		Slug: record.ID, Title: record.Name, Description: record.Summary, Audience: record.Audience,
 		InputSchema: cloneJSON(record.IntakeSchema), Limits: append([]string(nil), record.Limits...),
 		PrivacyTerms: record.PrivacyTerms, LegalStatus: record.Legal.Status, OperatorApproval: record.OperatorApproval,
-		ProposedPrice: record.ProposedPrice, DeliveryTargetMinutes: record.Delivery.TargetMinutes,
+		ProposedPrice: record.ProposedPrice, DeliveryTargetMinutes: record.Delivery.TargetMinutes, RetrievalHours: record.Delivery.RetrievalHours,
 		VerificationPromise: record.VerificationPromise, RefundRule: record.RefundRule,
 		FreeSamplePath: "/samples/" + record.Sample.Path, CheckoutPath: checkoutPath, PublicationState: "staged",
 	}
 	checkout := GuestCheckout{
 		OfferID: record.ID, Mode: "test", PaymentMode: "authorize-then-capture",
-		CaptureWhen: "after-delivery-verification", DeliveryTargetMinutes: record.Delivery.TargetMinutes,
+		CaptureWhen: "after-delivery-verification", DeliveryTargetMinutes: record.Delivery.TargetMinutes, RetrievalHours: record.Delivery.RetrievalHours,
 		RefundRule: record.RefundRule,
 	}
 	mcp := MCPTool{Name: record.MCPToolName, Description: record.Summary, InputSchema: cloneJSON(record.IntakeSchema), PaymentPath: "checkout:" + record.ID}
@@ -250,7 +264,23 @@ func Project(record Record, sampleFiles fs.FS) (Surfaces, error) {
 			"x-vrooli-payment-mode": "test", "requestBody": map[string]any{"required": true, "content": map[string]any{"application/json": map[string]any{"schema": record.IntakeSchema}}},
 		}}, checkoutPath: map[string]any{"post": map[string]any{"operationId": "checkout_" + record.ID, "x-vrooli-offer-id": record.ID, "x-vrooli-payment-mode": "test"}}},
 	}
-	llms := fmt.Sprintf("# Services\n\n- [%s](%s): %s\n  - Sample: /samples/%s\n  - Tool: %s\n", record.Name, pagePath, record.Summary, record.Sample.Path, record.MCPToolName)
+	if record.Version == 1 && (record.ID == "company-market-scan" || record.ID == "website-verification") {
+		openapi["paths"] = orderPaths(record)
+		if record.ID == "website-verification" {
+			openapi["components"] = map[string]any{"securitySchemes": map[string]any{
+				"buyer": map[string]any{"type": "http", "scheme": "bearer", "description": "A fresh buyer-generated 32-byte random value encoded as lowercase hexadecimal. Keep it for this order only."},
+			}}
+			openapi["security"] = []any{map[string]any{"buyer": []string{}}}
+		}
+	}
+	if record.ID == "website-verification" && record.Version == 1 {
+		// This storefront is a directory with a free public sample. Its
+		// service section describes a proposal and private test checkout.
+		pagePath += "/"
+		page.FreeSamplePath = pagePath + "sample/" + record.Sample.Path
+		page.CheckoutPath = pagePath + "#service"
+	}
+	llms := fmt.Sprintf("# Services\n\n- [%s](%s): %s\n  - Sample: %s\n  - Tool: %s\n", record.Name, pagePath, record.Summary, page.FreeSamplePath, record.MCPToolName)
 	plugin := PluginDiscovery{Disposition: record.PluginDisposition, LandingPath: pagePath}
 	return Surfaces{Page: page, Checkout: checkout, MCP: mcp, MPP: mpp, Plugin: plugin, LLMSTxt: llms, OpenAPI: openapi}, nil
 }
@@ -323,13 +353,25 @@ func VerifySample(sampleFiles fs.FS, sample Sample) error {
 // sample. It exists only to rehearse the proposed offer contract locally; it
 // is not a live offer or a publication authorization.
 func Prototype() (Record, fs.FS, error) {
+	return Staged("company-market-scan", 1)
+}
+
+// Staged selects an exact embedded record. The preview and checkout clients
+// share this identity. An unknown version never falls back to another offer.
+func Staged(id string, version int) (Record, fs.FS, error) {
+	if !slugPattern.MatchString(id) || version < 1 {
+		return Record{}, nil, fs.ErrNotExist
+	}
 	var record Record
-	data, err := prototypeFiles.ReadFile("testdata/company-market-scan-offer.json")
+	data, err := prototypeFiles.ReadFile("testdata/" + id + "-offer.json")
 	if err != nil {
 		return Record{}, nil, fmt.Errorf("read prototype offer: %w", err)
 	}
 	if err := json.Unmarshal(data, &record); err != nil {
 		return Record{}, nil, fmt.Errorf("decode prototype offer: %w", err)
+	}
+	if record.ID != id || record.Version != version {
+		return Record{}, nil, fs.ErrNotExist
 	}
 	sampleFiles, err := fs.Sub(prototypeFiles, "testdata")
 	if err != nil {

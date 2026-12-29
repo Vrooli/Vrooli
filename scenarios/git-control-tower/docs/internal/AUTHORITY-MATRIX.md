@@ -3,12 +3,17 @@
 This is the current transport inventory for the advisory maturity work. A
 request header is never evidence of identity or human intent.
 
-**Availability override (2026-11-10):** the API applies
+**Who gets through:** `policygate.KeepWebsitesOut` stands in front of every route
+except `/health` and refuses the page of another website, also one whose name
+points at this computer. This computer, devices at home, and whoever Cloudflare
+let into the tunnel get through without a further sign-in.
+
+**Availability override (2026-11-10):** behind that, the API applies
 `authn.UIAvailabilityFallback` to every request. The fallback replaces the
 principal with a synthetic operator and wildcard scopes, including for missing
 or invalid credentials and verified agent callers. The rows below describe
 domain validation and exact-intent checks; they do not provide a human-only
-boundary while the fallback is enabled. Any caller that can reach the API can
+boundary while the fallback is enabled. Any caller that gets through can
 prepare, confirm, and perform repository operations. This is an explicit
 operator availability tradeoff, not proof of a human decision.
 

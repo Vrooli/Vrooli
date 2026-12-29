@@ -31,16 +31,17 @@ type Repository interface {
 	SaveOutcome(ctx context.Context, runID string, o TargetOutcome) error
 
 	// FinishRun applies a terminal event and records the optional run-level error
-	// reason, FinishedAt, and the physical (deduped) repo-growth bytes attributed
-	// to the run. It is the single terminal-write the executor and startup
-	// reconciliation share (reconciliation passes 0 — an orphan wrote nothing
-	// measurable).
-	FinishRun(ctx context.Context, runID string, event RunEvent, errMsg string, finishedAt time.Time, physicalBytes int64) error
+	// reason and FinishedAt. It is the single terminal write that the executor
+	// and startup reconciliation share.
+	FinishRun(ctx context.Context, runID string, event RunEvent, errMsg string, finishedAt time.Time) error
 
 	// ListNonTerminalRuns returns runs left in a non-terminal status
 	// (pending/capturing/snapshotting) — the orphans startup reconciliation
 	// closes. Outcomes are not attached (reconciliation does not need them).
 	ListNonTerminalRuns(ctx context.Context) ([]Run, error)
+
+	// SaveNotes replaces what a run says beside its result.
+	SaveNotes(ctx context.Context, runID string, notes []string) error
 
 	// GetRun returns the run with its outcomes, or ErrRunNotFound.
 	GetRun(ctx context.Context, id string) (Run, error)
@@ -48,6 +49,10 @@ type Repository interface {
 	// ListRuns returns runs newest-first, optionally filtered by plan id.
 	// limit <= 0 returns no rows.
 	ListRuns(ctx context.Context, planID string, limit int) ([]Run, error)
+
+	// AttemptsSincePlanned reports on the plan's newest scheduled or manual run
+	// and the retries after it, leaving out the run exceptRunID.
+	AttemptsSincePlanned(ctx context.Context, planID, exceptRunID string) (Attempts, error)
 
 	// TargetStatuses returns the last-success / last-run rollup per target,
 	// optionally filtered to targets owned by a given owner (empty = all).
@@ -58,6 +63,14 @@ type Repository interface {
 	// TargetDestinationStatuses returns the latest successful capture for each
 	// target × destination pair, optionally filtered by target ids.
 	TargetDestinationStatuses(ctx context.Context, targetIDs []string) ([]TargetDestinationStatus, error)
+
+	// LastSize is the size of the unit's newest backup that was not empty.
+	LastSize(ctx context.Context, unit Unit) (Size, error)
+	// ShrunkUnits lists the units that nothing older is removed of.
+	ShrunkUnits(ctx context.Context) ([]Shrunk, error)
+	// SaveShrunk adds a unit, or updates its present size.
+	SaveShrunk(ctx context.Context, unit Shrunk) error
+	ForgetShrunk(ctx context.Context, unit Unit) error
 }
 
 // FailureUpdater is an optional additive persistence seam. Keeping it
@@ -86,8 +99,16 @@ type PlanSuccessReader interface {
 	PlanSuccess(ctx context.Context, planID string) (PlanSuccess, error)
 }
 
+// SnapshotSizeReader is an optional additive read seam, kept separate so narrow
+// test repositories stay compatible.
+type SnapshotSizeReader interface {
+	// SnapshotBytes is how many bytes the run that made a snapshot captured, or
+	// 0 when no run on record made it.
+	SnapshotBytes(ctx context.Context, destinationID, snapshotID string) (int64, error)
+}
+
 // PhysicalHistoryReader is an optional additive read seam. Preflight uses the
-// last successful run's measured physical growth as the capacity model's
+// last measured growth of a run, where one is on record, as the capacity model's
 // incremental estimate; a repository without the seam stays conservative.
 type PhysicalHistoryReader interface {
 	LastSuccessfulPhysicalBytes(ctx context.Context, planID string) (int64, bool, error)

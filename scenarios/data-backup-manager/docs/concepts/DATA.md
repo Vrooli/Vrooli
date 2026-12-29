@@ -55,6 +55,7 @@ before editing `.vrooli/service.json`.
 | Plan bindings | plans | SQLite | `api/internal/plans/schema.sql` | Until the plan is deleted | Many-to-many plan↔target and plan↔destination membership plus schedule and retention. |
 | Run history | runs | SQLite | `api/internal/runs/schema.sql` | Bounded retention (see Retention And Deletion) | Per-run outcomes plus redacted grouped preflight incidents; carries stable root-cause codes, next actions, last-success-per-target, and snapshot references. |
 | Restore records | restores | SQLite | `api/internal/restores/schema.sql` | Bounded retention | Includes verify outcomes and last-verified-per-target (the git-removal gate). |
+| Kept copies and their restores | kept | SQLite | `api/internal/kept/schema.sql` | The row stays as history. The copy goes on its last day | The files are snapshots under the source `dbm@kept:/folders`, each tagged with its own id. |
 | Audit records | audits | SQLite | `api/internal/audits/schema.sql` | Bounded retention | Generic snapshot-audit proofs: status, restorability, live + snapshot inventories and the comparison, stored as JSON blobs. **Only relative paths, counts, and hashes — never file contents or secrets.** |
 | Backup artifacts (snapshots) | destinations / kopia | kopia repository (filesystem, SFTP, or S3-compatible) | The kopia repository per destination | Per-plan retention policy, applied by kopia; **alert+block, never silent eviction** | Encrypted by default; reached only via `resource-kopia`; never under the scenario source tree. |
 | Repository passphrases | (referenced by) destinations | credential authority | `vrooli/kopia/<repository>` | Lives with the destination | Catalog and bundles store only the identity/field reference; the `kopia` resource resolves the value at call time. |
@@ -82,10 +83,11 @@ overlapping roots and source overlap.
 | Table/File/Object | Owner | Defined In | Used By |
 |---|---|---|---|
 | targets tables | targets | `api/internal/targets/schema.sql` | targets repository/service/handlers |
-| destinations tables | destinations | `api/internal/destinations/schema.sql` | destinations repository/service/handlers |
+| destinations tables (+ last measurement of each repository) | destinations | `api/internal/destinations/schema.sql` | destinations repository/service/handlers, health rollup |
 | plans tables (+ membership) | plans | `api/internal/plans/schema.sql` | plans repository/service/handlers |
 | runs tables (+ per-target outcomes + grouped incidents) | runs | `api/internal/runs/schema.sql` | runs repository/service/handlers, health rollup |
 | restores tables | restores | `api/internal/restores/schema.sql` | restores repository/service/handlers |
+| kept_copies, kept_restores | kept | `api/internal/kept/schema.sql` | kept repository/service/handlers |
 | audits table | audits | `api/internal/audits/schema.sql` | audits repository/service/handlers |
 | kopia repositories (per destination) | kopia resource | created via `resource-kopia repo create` | runs (snapshot create), restores (snapshot restore/verify), audits (snapshot restore-to-scratch), destinations (stats/usage) |
 | system schema | infrastructure | `api/internal/database/system.sql` | API boot and cross-cutting DB setup |
@@ -114,6 +116,7 @@ backfills, add a scenario-specific migration plan here and update
 | Targets | Owning scenario deregisters (or owner is decommissioned) | Live while registered; re-registration re-creates | Deregistration semantics for orphaned owners to be defined in requirements. |
 | Destinations | Operator removes the destination | Removal must not delete the underlying repository implicitly | Destination removal vs repository deletion separation to be defined in requirements. |
 | Backup artifacts (snapshots) | Per-plan Kopia policy keeps an unconditional newest floor plus hourly, daily, weekly, monthly, and annual samples | **Alert + block by default at the storage cap** — never silent eviction; expiry occurs only through explicit retention policy | Existing plans migrate with zero GFS counts and keep their current latest count; an operator must edit a plan to opt it into time buckets. |
+| Kept copies | Their last day (30 days unless asked otherwise), or `kept let-go` | Exactly that snapshot is deleted, found by its own tag. Maintenance then frees the space | None known. |
 | Run / restore history | Bounded history retention in the catalog | Keep enough to show last-success and last-verified per target | Exact history-trim policy to be defined in requirements. |
 
 The single most important deletion rule: the manager never deletes a

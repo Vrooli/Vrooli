@@ -11,6 +11,7 @@ import (
 
 	"data-backup-manager/internal/destinationreadiness"
 	"data-backup-manager/internal/engine"
+	"data-backup-manager/internal/failures"
 
 	"github.com/vrooli/vrooli/packages/driveprofile"
 )
@@ -39,6 +40,8 @@ const (
 	// CauseUsageUnexplained: usage cannot be measured and no unreadable entry
 	// explains it.
 	CauseUsageUnexplained Cause = "usage_unexplained"
+	// CauseTooBusy: the drive did not answer in time, so nothing was found out.
+	CauseTooBusy Cause = "too_busy"
 )
 
 // VolumeState is what the host reports about the drive holding a destination.
@@ -231,19 +234,29 @@ func Diagnose(ctx context.Context, in DiagnoseInput) (d Diagnosis) {
 		d.Cause = CauseVolumeReadOnly
 		return d
 	}
-	if _, err := in.Engine.RepoStatus(ctx, in.DestinationName); err != nil {
-		d.OpenError = err.Error()
-		d.Cause = CauseRepositoryUnopenable
-		return d
-	}
-	d.RepositoryOpens = true
+	// Listing the snapshots opens the repository, so the slow look at its status
+	// is only needed to tell why listing failed.
 	snaps, err := in.Engine.SnapshotList(ctx, in.DestinationName, "")
 	if err != nil {
+		if learnedNothing(err) {
+			d.SnapshotError, d.Cause = err.Error(), CauseTooBusy
+			return d
+		}
+		if _, openErr := in.Engine.RepoStatus(ctx, in.DestinationName); openErr != nil {
+			d.OpenError = openErr.Error()
+			d.Cause = CauseRepositoryUnopenable
+			if learnedNothing(openErr) {
+				d.Cause = CauseTooBusy
+			}
+			return d
+		}
+		d.RepositoryOpens = true
 		d.SnapshotError = err.Error()
 		d.MissingBlobID = exactMissingQBlobID(d.SnapshotError)
 		d.Cause = CauseSnapshotsUnlistable
 		return d
 	}
+	d.RepositoryOpens = true
 	snapshots = snaps
 	d.SnapshotsListed, d.SnapshotCount = true, len(snaps)
 	for _, s := range snaps {
@@ -257,6 +270,10 @@ func Diagnose(ctx context.Context, in DiagnoseInput) (d Diagnosis) {
 		return d
 	} else {
 		d.UsageError = err.Error()
+		if learnedNothing(err) {
+			d.Cause = CauseTooBusy
+			return d
+		}
 	}
 
 	if strings.TrimSpace(in.RepositoryRoot) == "" {
@@ -292,6 +309,12 @@ func Diagnose(ctx context.Context, in DiagnoseInput) (d Diagnosis) {
 		d.Cause = CauseContentUnreadable
 	}
 	return d
+}
+
+// learnedNothing reports that a command failed without saying anything about
+// the repository.
+func learnedNothing(err error) bool {
+	return failures.TooSlow(err) || failures.NothingLearned(failures.Classify(err).Code)
 }
 
 func exactMissingQBlobID(message string) string {

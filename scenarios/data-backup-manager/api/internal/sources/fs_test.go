@@ -3,6 +3,7 @@ package sources_test
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"fmt"
 	"io"
 	"io/fs"
@@ -241,4 +242,19 @@ func checksumTree(t *testing.T, root string) map[string]string {
 	})
 	require.NoError(t, err)
 	return out
+}
+
+func TestADatabaseCopyStopsWithItsRun(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "app.db")
+	db, err := sql.Open("sqlite", path)
+	require.NoError(t, err)
+	_, err = db.Exec(`CREATE TABLE items (id INTEGER)`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+	capturer, err := sources.NewProductionRegistry(sources.ExecRunner{}).Capturer(sources.KindSQLite)
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err = capturer.Capture(ctx, sources.CaptureSpec{Locator: path, StageDir: t.TempDir()})
+	require.ErrorIs(t, err, context.Canceled)
 }

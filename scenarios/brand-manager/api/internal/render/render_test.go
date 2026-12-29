@@ -227,3 +227,9 @@ func parseGroupScale(t *testing.T, svg string) float64 {
 	}
 	return v
 }
+func TestStoreBannerIsComposedAtFinalAspect(t *testing.T) {
+	out, err := ComposeSized([]byte(markSVG), nil, testStyle(), SocialCard, 1024, 500, false)
+	if err != nil || !strings.Contains(string(out), `viewBox="0 0 1024 500"`) {
+		t.Fatal(err, string(out))
+	}
+}

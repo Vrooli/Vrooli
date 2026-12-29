@@ -158,6 +158,9 @@ func evidence(ctx cliapp.OperationContext) (*v1.ReadStagedMessageEvidenceRespons
 	}
 	r, err := clientFactory(ctx.Core()).ReadStagedMessageEvidence(context.Background(), connect.NewRequest(&v1.ReadStagedMessageEvidenceRequest{RepositoryId: ctx.Flag("repo-id"), JobId: id, SnapshotDigest: digest, Cursor: uint32(cursor), MaxBytes: uint32(limit), InventoryOnly: inventory, FileIds: ids}))
 	if err != nil {
+		if connect.CodeOf(err) == connect.CodePermissionDenied {
+			return nil, fmt.Errorf("staged evidence is limited to a verified workflow-bound child with git-control-tower:read; run this command from that workflow or ask its owner to read it: %w", err)
+		}
 		return nil, err
 	}
 	return r.Msg, nil

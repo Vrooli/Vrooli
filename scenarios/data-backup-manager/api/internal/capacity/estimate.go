@@ -59,9 +59,9 @@ type Input struct {
 	// RetainedSnapshots is the maximum number of snapshots the retention policy
 	// can keep for a source. It is a snapshot count, not a byte multiplier.
 	RetainedSnapshots int
-	// FirstCopy is true when the selected target has no successful snapshot on
-	// this destination. The first copy pays the full logical cost.
-	FirstCopy bool
+	// UncopiedBytes is the part of the source that has no successful snapshot on
+	// this destination. It is written in full; the rest only adds what changed.
+	UncopiedBytes int64
 	// MeasuredIncrementalBytes is the observed physical repository growth of a
 	// representative previous run. Zero means no usable history.
 	MeasuredIncrementalBytes int64
@@ -136,12 +136,10 @@ func EstimateRequired(in Input) Estimate {
 		dedup = 1
 	}
 
-	first := int64(0)
-	if in.FirstCopy {
-		first = in.LogicalSourceBytes
-		if dedup > 1 {
-			first = int64(float64(in.LogicalSourceBytes) / dedup)
-		}
+	uncopied := min(max(in.UncopiedBytes, 0), in.LogicalSourceBytes)
+	first := uncopied
+	if dedup > 1 {
+		first = int64(float64(uncopied) / dedup)
 	}
 
 	incremental := in.MeasuredIncrementalBytes
@@ -163,13 +161,15 @@ func EstimateRequired(in Input) Estimate {
 
 	est.FirstCopyBytes = first
 	est.IncrementalBytes = incremental
-	if in.FirstCopy {
-		est.AdmissionBytes = add(first, est.ReserveBytes)
-		est.ForecastBytes = add(add(first, mul(incremental, int64(est.RetainedSnapshots-1))), est.ReserveBytes)
-	} else {
-		est.AdmissionBytes = add(incremental, est.ReserveBytes)
-		est.ForecastBytes = add(mul(incremental, int64(est.RetainedSnapshots)), est.ReserveBytes)
+	// A run that has nothing to add to yet grows from the second snapshot on.
+	growing := est.RetainedSnapshots
+	now := incremental
+	if uncopied == in.LogicalSourceBytes {
+		growing--
+		now = 0
 	}
+	est.AdmissionBytes = add(add(first, now), est.ReserveBytes)
+	est.ForecastBytes = add(add(first, mul(incremental, int64(growing))), est.ReserveBytes)
 	retention := fmt.Sprintf("snapshots=%d", est.RetainedSnapshots)
 	if est.UnboundedRetention {
 		retention = "retention=unbounded"
@@ -278,11 +278,4 @@ func mul(a, b int64) int64 {
 		return math.MaxInt64
 	}
 	return a * b
-}
-
-func max(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
 }

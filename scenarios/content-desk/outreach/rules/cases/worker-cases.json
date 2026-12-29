@@ -1,0 +1,390 @@
+{
+  "schema": "oe1.rule-cases/v1",
+  "author": "oe1_owner",
+  "cases": [
+    {
+      "id": "W01-eu",
+      "basis": "EU is withheld until separately cleared.",
+      "mutations": [
+        {
+          "target": "route",
+          "field": "jurisdiction",
+          "value": "EU"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "jurisdiction_blocked"
+        ]
+      }
+    },
+    {
+      "id": "W02-uk",
+      "basis": "UK is withheld until separately cleared.",
+      "mutations": [
+        {
+          "target": "route",
+          "field": "jurisdiction",
+          "value": "UK"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "jurisdiction_blocked"
+        ]
+      }
+    },
+    {
+      "id": "W03-canada",
+      "basis": "Canada is withheld until separately cleared.",
+      "mutations": [
+        {
+          "target": "route",
+          "field": "jurisdiction",
+          "value": "CA"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "jurisdiction_blocked"
+        ]
+      }
+    },
+    {
+      "id": "W04-unregistered-country",
+      "basis": "An unregistered territory falls back to the blocked default.",
+      "mutations": [
+        {
+          "target": "route",
+          "field": "jurisdiction",
+          "value": "ZZ"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "jurisdiction_blocked"
+        ]
+      }
+    },
+    {
+      "id": "W05-call",
+      "basis": "The current slice has no call authorization or consent workflow.",
+      "mutations": [
+        {
+          "target": "route",
+          "field": "channel",
+          "value": "call"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "channel_blocked"
+        ]
+      }
+    },
+    {
+      "id": "W06-sms",
+      "basis": "TCPA/call-text workflow is not implemented; SMS must stay blocked.",
+      "mutations": [
+        {
+          "target": "route",
+          "field": "channel",
+          "value": "sms"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "channel_blocked"
+        ]
+      }
+    },
+    {
+      "id": "W07-direct-mail",
+      "basis": "No print or postcard workflow is approved in this slice.",
+      "mutations": [
+        {
+          "target": "route",
+          "field": "channel",
+          "value": "direct_mail"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "channel_blocked"
+        ]
+      }
+    },
+    {
+      "id": "W08-community-dm",
+      "basis": "Private community DMs are not enabled for this slice.",
+      "mutations": [
+        {
+          "target": "route",
+          "field": "channel",
+          "value": "community_dm"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "channel_blocked"
+        ]
+      }
+    },
+    {
+      "id": "W09-unknown-origin",
+      "basis": "An unknown origin cannot use an email route.",
+      "mutations": [
+        {
+          "target": "lead",
+          "field": "origin",
+          "value": "unknown"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "origin_not_allowed"
+        ]
+      }
+    },
+    {
+      "id": "W10-uncertain-origin",
+      "basis": "Uncertain marketplace origin fails closed.",
+      "mutations": [
+        {
+          "target": "lead",
+          "field": "origin",
+          "value": "uncertain"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "origin_not_allowed"
+        ]
+      }
+    },
+    {
+      "id": "W11-upwork-mislabeled",
+      "basis": "A public-business origin label cannot override a matching Upwork source family.",
+      "mutations": [
+        {
+          "target": "lead",
+          "field": "source_family",
+          "value": "upwork.com"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "marketplace_origin_channel_mismatch"
+        ]
+      }
+    },
+    {
+      "id": "W12-freelancer-mislabeled",
+      "basis": "A Freelancer.com source family stays on its original platform.",
+      "mutations": [
+        {
+          "target": "lead",
+          "field": "source_family",
+          "value": "Freelancer.com"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "marketplace_origin_channel_mismatch"
+        ]
+      }
+    },
+    {
+      "id": "W13-fiverr-mislabeled",
+      "basis": "A Fiverr source family cannot route to external email before the order.",
+      "mutations": [
+        {
+          "target": "lead",
+          "field": "source_family",
+          "value": "Fiverr"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "marketplace_origin_channel_mismatch"
+        ]
+      }
+    },
+    {
+      "id": "W14-contra-mislabeled",
+      "basis": "A Contra source family is outside the email route and must remain held.",
+      "mutations": [
+        {
+          "target": "lead",
+          "field": "source_family",
+          "value": "contra.com"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "marketplace_origin_channel_mismatch"
+        ]
+      }
+    },
+    {
+      "id": "W15-linkedin-mislabeled",
+      "basis": "LinkedIn is operator-handled; no automated or app email route is enabled.",
+      "mutations": [
+        {
+          "target": "lead",
+          "field": "source_family",
+          "value": "linkedin.com"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "marketplace_origin_channel_mismatch"
+        ]
+      }
+    },
+    {
+      "id": "W16-hn-mislabeled",
+      "basis": "HN generated post text is prohibited and this system must not act as the HN author.",
+      "mutations": [
+        {
+          "target": "lead",
+          "field": "source_family",
+          "value": "news.ycombinator.com"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "marketplace_origin_channel_mismatch"
+        ]
+      }
+    },
+    {
+      "id": "W17-reddit-mislabeled",
+      "basis": "A Reddit-origin source cannot be scraped or emailed by this route.",
+      "mutations": [
+        {
+          "target": "lead",
+          "field": "source_family",
+          "value": "reddit.com"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "marketplace_origin_channel_mismatch"
+        ]
+      }
+    },
+    {
+      "id": "W18-n8n-mislabeled",
+      "basis": "An n8n forum source requires a useful original-channel response, not an email pitch.",
+      "mutations": [
+        {
+          "target": "lead",
+          "field": "source_family",
+          "value": "community.n8n.io"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "marketplace_origin_channel_mismatch"
+        ]
+      }
+    },
+    {
+      "id": "W19-make-mislabeled",
+      "basis": "Make promotional content is confined to Hire a Pro, not a generic email route.",
+      "mutations": [
+        {
+          "target": "lead",
+          "field": "source_family",
+          "value": "community.make.com"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "marketplace_origin_channel_mismatch"
+        ]
+      }
+    },
+    {
+      "id": "W20-wellfound-mislabeled",
+      "basis": "Wellfound job-seeking and hiring messages cannot be used to advertise services.",
+      "mutations": [
+        {
+          "target": "lead",
+          "field": "source_family",
+          "value": "wellfound.com"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "marketplace_origin_channel_mismatch"
+        ]
+      }
+    },
+    {
+      "id": "W21-unknown-language",
+      "basis": "Recipient language must be explicitly documented; absence fails closed.",
+      "mutations": [
+        {
+          "target": "lead",
+          "field": "recipient_language",
+          "value": ""
+        },
+        {
+          "target": "route",
+          "field": "stage",
+          "value": "send"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "audience_ineligible_or_unverified"
+        ]
+      }
+    },
+    {
+      "id": "W22-consumer-recipient",
+      "basis": "Consumer recipients are outside the B2B-only audience gate.",
+      "mutations": [
+        {
+          "target": "lead",
+          "field": "recipient_type",
+          "value": "individual"
+        },
+        {
+          "target": "route",
+          "field": "stage",
+          "value": "send"
+        }
+      ],
+      "expect": {
+        "status": "blocked",
+        "blocks_all": [
+          "audience_ineligible_or_unverified"
+        ]
+      }
+    }
+  ]
+}

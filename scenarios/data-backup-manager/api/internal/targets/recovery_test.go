@@ -35,7 +35,7 @@ func TestRegisterRefusesRecordedRecoveryBundle(t *testing.T) {
 	}
 }
 
-type recoveryTestRepository struct{}
+type recoveryTestRepository struct{ Repository }
 
 func (recoveryTestRepository) Create(context.Context, Target) (Target, error) {
 	return Target{}, errors.New("unexpected create")

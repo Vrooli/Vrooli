@@ -2,6 +2,7 @@ package restores
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,6 +109,17 @@ func TestRestoresService_Contract(t *testing.T) {
 		}
 		if got.LastVerifiedAt != nil {
 			t.Errorf("last_verified_at must be nil for failed verify, got %v", got.LastVerifiedAt)
+		}
+	})
+
+	t.Run("a copy too big to test is refused with its reason", func(t *testing.T) {
+		tooBig := internalrestores.ErrTooBigToTest{Bytes: 900_000_000_000, Needs: 38 * time.Hour, Longest: 24 * time.Hour}
+		h := NewConnectHandler(Deps{Service: &mocks.FakeService{VerifyErr: tooBig}})
+		_, err := h.VerifyTarget(ctx, connect.NewRequest(&restoresv1.VerifyTargetRequest{
+			TargetId: "t1", DestinationId: "dst-1", SnapshotId: "snap-1",
+		}))
+		if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), tooBig.Error()) {
+			t.Fatalf("err = %v, want failed_precondition with the reason", err)
 		}
 	})
 

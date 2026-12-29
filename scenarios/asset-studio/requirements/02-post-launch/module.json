@@ -69,7 +69,7 @@
       "prd_ref": "OT-P1-003",
       "category": "specs",
       "criticality": "P1",
-      "description": "A capture spec's source is a scripted browser or desktop session executed through browser-automation-studio, producing an artifact on the same asset model as a generated one. Capture and generation are different sources with an identical downstream — same job, same provenance, same library — which is why capture is a spec kind rather than a separate scenario. This is also the home for the work the orphaned video-studio skill described.",
+      "description": "A capture spec's source is a scripted browser or desktop session executed through device-control, producing an artifact on the same asset model as a generated one. Capture and generation are different sources with an identical downstream — same job, same provenance, same library — which is why capture is a spec kind rather than a separate scenario. This is also the home for the work the orphaned video-studio skill described.",
       "tags": [
         "specs",
         "capture",
@@ -92,7 +92,7 @@
           "type": "test",
           "phase": "integration",
           "status": "planned",
-          "notes": "Capture execution is dispatched through the browser-automation-studio seam and never drives a browser directly."
+          "notes": "Capture execution is dispatched through the device-control seam and never drives a browser directly."
         }
       ]
     },

@@ -7,6 +7,10 @@ operators create encrypted kopia destinations, bind targets and
 destinations through plans, trigger or schedule runs, and verify that a
 snapshot can restore before treating the backup as recovery-grade.
 
+If the old computer is unavailable, [recover selected files from a mounted
+backup](docs/mounted-recovery.md) in Vrooli Onboarding. Each item goes into
+a new private folder after verification. Existing apps keep their data.
+
 ## What You Get
 
 This scenario packages the standard full-stack Vrooli shape:
@@ -18,7 +22,7 @@ This scenario packages the standard full-stack Vrooli shape:
 - Requirements registry + progress log (`requirements/`, `docs/internal/PROGRESS.md`)
 
 The implemented product domains are targets, destinations, discovery,
-plans, runs, restores, and health/posture. The scenario is ready for
+plans, runs, restores, [kept copies](docs/concepts/DOMAINS.md#kept), and health/posture. The scenario is ready for
 implementation validation and first real backup validation; it does not
 back up anything until at least one destination and one plan exist.
 

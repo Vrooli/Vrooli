@@ -3,10 +3,14 @@
 package engine
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
 	"syscall"
+	"time"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 func configureKopiaConnectProcess(cmd *exec.Cmd) {
@@ -20,6 +24,10 @@ func configureKopiaConnectProcess(cmd *exec.Cmd) {
 		}
 		return err
 	}
+}
+
+func awaitKopiaProcesses(ctx context.Context, group int) {
+	_ = platform.WaitProcessGroupContext(ctx, group, 50*time.Millisecond)
 }
 
 // ProcessTreeCancellationSupported reports whether command cancellation also

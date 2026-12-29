@@ -34,5 +34,10 @@ func EnsureColumns(ctx context.Context, db database.SQLExecutor) error {
 			return fmt.Errorf("add targets critical column: %w", err)
 		}
 	}
+	if !seen["part_of"] {
+		if _, err := db.ExecContext(ctx, "ALTER TABLE targets ADD COLUMN part_of TEXT NOT NULL DEFAULT ''"); err != nil {
+			return fmt.Errorf("add targets part_of column: %w", err)
+		}
+	}
 	return nil
 }

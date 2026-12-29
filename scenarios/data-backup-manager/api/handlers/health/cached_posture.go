@@ -7,10 +7,9 @@ import (
 )
 
 // cachedPosture answers the health probe from the last backup-posture result so
-// a probe never waits on the work behind it. Posture reads every target's last
-// run and every enabled plan's repository; while a large backup is writing, that
-// took 5 seconds or more, the probe timed out, and the watchdog restarted the
-// service in the middle of the run (twice in ten minutes on 2026-11-15).
+// a probe never waits on the work behind it. Posture looks whether each drive is
+// there, which a drive that is busy with a large backup can hold up. A probe that
+// times out makes the watchdog restart the service in the middle of the run.
 //
 // A result younger than fresh is served as is. An older one is still served at
 // once, and one background refresh brings it up to date. A result older than
@@ -35,8 +34,8 @@ type cachedPosture struct {
 }
 
 // postureProbeBudget bounds how long a probe waits for a first or too-old
-// answer. Posture reads every target's last run and every enabled repository;
-// while a large backup writes that can exceed the watchdog's health timeout, and
+// answer. Posture looks at every drive in use; while a large backup writes that
+// can exceed the watchdog's health timeout, and
 // a cold cache after a restart would then time out, get restarted, and start
 // cold again — a restart loop that aborted runs every few minutes. Past this
 // budget the probe answers optimistically and the refresh lands on the next one.

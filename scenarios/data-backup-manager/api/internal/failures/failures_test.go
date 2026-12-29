@@ -59,3 +59,22 @@ func TestClassify_ReadOnlySecretNamedSourceIsDestinationFailure(t *testing.T) {
 	require.Equal(t, failures.CategoryDestination, cause.Category)
 	require.NotEqual(t, failures.CredentialUnreadable, cause.Code)
 }
+
+func TestClassify_TellsSlowAndStoppedApartFromBroken(t *testing.T) {
+	for text, want := range map[string]failures.Code{
+		"repo status elements: resource-kopia [repo status]: signal: killed (context deadline exceeded)":                                                                 failures.DestinationBusy,
+		"acquire host volume operation lease: context deadline exceeded":                                                                                                 failures.DestinationBusy,
+		"snapshot create: resource-kopia [snapshot create]: signal: killed (context canceled)":                                                                           failures.ProcessInterrupted,
+		"snapshot create: resource-kopia [snapshot create]: signal: killed":                                                                                              failures.ProcessInterrupted,
+		"dump database: context deadline exceeded":                                                                                                                       failures.ProcessInterrupted,
+		"read repository passphrase: context deadline exceeded":                                                                                                          failures.CredentialUnreadable,
+		"repo status elements: resource-kopia [repo status]: exit status 1: invalid repository format":                                                                   failures.RepositoryInvalid,
+		"repo rebind: exit status 1: CLI build admission deny (memory is under pressure; capacity guard)\nError: kopia CLI refresh was not admitted or did not complete": failures.EngineUnavailable,
+		"resource-kopia [snapshot list --newer]: exit status 1: flag provided but not defined: -newer":                                                                   failures.EngineUnavailable,
+		"resource-kopia [repo new]: exit status 1: Unknown command: repo new":                                                                                            failures.EngineUnavailable,
+		"resource-kopia [snapshot list]: exit status 1: error: This version of Kopia does not support feature 'index-v3'":                                                failures.EngineUnavailable,
+		"repo list: exec: \"resource-kopia\": executable file not found in $PATH":                                                                                        failures.EngineUnavailable,
+	} {
+		require.Equal(t, want, failures.Classify(errors.New(text)).Code, text)
+	}
+}

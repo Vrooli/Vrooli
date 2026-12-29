@@ -1,6 +1,7 @@
 package audits
 
 import (
+	"context"
 	"crypto/sha256"
 	"fmt"
 	"io"
@@ -49,7 +50,7 @@ type walkResult struct {
 // Permission/IO errors on individual entries are recorded in UnreadablePaths
 // rather than aborting the whole walk, so a single bad file still yields a
 // usable (if flagged) proof.
-func walkTree(dir string, opts walkOptions, now time.Time) (walkResult, error) {
+func walkTree(ctx context.Context, dir string, opts walkOptions, now time.Time) (walkResult, error) {
 	pathHash := sha256.New()
 	contentHash := sha256.New()
 	var (
@@ -60,6 +61,9 @@ func walkTree(dir string, opts walkOptions, now time.Time) (walkResult, error) {
 
 	root := filepath.Clean(dir)
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if walkErr != nil {
 			// Record the unreadable entry and keep going (skip a directory we
 			// cannot read rather than abort the audit).

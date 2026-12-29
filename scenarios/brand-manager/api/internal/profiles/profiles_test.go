@@ -85,3 +85,19 @@ func targetByID(p Profile, id string) (Target, bool) {
 	}
 	return Target{}, false
 }
+func TestStoreProfileKeepsShopArtOutsidePublicAssets(t *testing.T) {
+	profile, ok := ByID("store-v1")
+	if !ok || profile.Root != "platforms/store/assets" {
+		t.Fatal(profile)
+	}
+	want := map[string][2]int{"app-store": {1024, 1024}, "play": {512, 512}, "play-feature": {1024, 500}, "android-maskable": {512, 512}, "windows-tile": {300, 300}, "chrome": {128, 128}}
+	for _, target := range profile.Targets {
+		if target.Format != "png" || target.Wiring != WiringNone || want[target.ID] != [2]int{target.Width, target.Height} {
+			t.Fatal(target)
+		}
+		delete(want, target.ID)
+	}
+	if len(want) != 0 {
+		t.Fatal(want)
+	}
+}

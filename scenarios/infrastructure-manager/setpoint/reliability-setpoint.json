@@ -571,14 +571,14 @@
       "cell_ref": "substrate/SB20",
       "projection": "substrate",
       "target_kind": "memory-stall",
-      "deadband": "memory PSI some.avg10 remains below 20%; the runtime supervisor refuses to start a recovery while the host is at or above the bar",
+      "deadband": "Memory PSI some.avg10 stays below 95%. At or above 95%, the capacity broker denies RAM admission and the runtime supervisor defers recovery.",
       "sustain": "one read",
       "actuator": "runtime-recovery-gate",
-      "decision_ref": "reliability-target-update:2026-11-02-host-build-admission",
+      "decision_ref": "reliability-target-update:2026-12-27-concurrent-build-pressure",
       "unit": "percent",
-      "max": 20.0,
+      "max": 95.0,
       "gradeable": true,
-      "ratification_note": "Raised by operator instruction after repeated real RAM-admission denials at 13.95% and 17.80% memory PSI during concurrent build activity. The 20% ceiling clears those observed build windows while retaining the shared runtime-recovery and RAM-admission stop above the ceiling; ordinary fit, ledger, and reclaim checks still apply. The gate remains instantaneous because recovery attempted into a stalling host makes the stall worse."
+      "ratification_note": "The operator reports that sustained pressure is normal during concurrent workloads and asked for a higher threshold. Earlier ceilings of 20% and 45% blocked ordinary builds. The 90% ceiling still denied a 1 GiB admission at 91.42% on 2026-12-27 with over 15 GiB available. A separate agent exceeded its 8 GiB memory.high and reported 93.17% pressure while the requester saw 1.91%. The host aggregate reached 94.01%. The 95% ceiling admits this observed window. RAM fit, reservation and reclaim checks remain in force, and this does not change any agent limit."
     },
     {
       "id": "substrate-containment-ceiling-occupancy",

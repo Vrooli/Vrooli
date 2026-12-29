@@ -8,11 +8,16 @@ const (
 	EventStart  Event = "start"
 	EventVerify Event = "verify"
 	EventFail   Event = "fail"
+	// EventCutOff ends a drill whose restore was stopped without a result.
+	EventCutOff Event = "cut_off"
+	// EventSkip ends a drill that has no result for a reason nobody has to act
+	// on: its copy is too big, or the server stopped.
+	EventSkip Event = "skip"
 )
 
 func Transition(from Status, event Event) (Status, bool) {
 	switch from {
-	case StatusRequested, StatusRunning, StatusVerified, StatusFailed:
+	case StatusRequested, StatusRunning, StatusVerified, StatusFailed, StatusNotTested:
 	default:
 		return from, false
 	}
@@ -28,6 +33,14 @@ func Transition(from Status, event Event) (Status, bool) {
 	case EventFail:
 		if from == StatusRequested || from == StatusRunning {
 			return StatusFailed, true
+		}
+	case EventCutOff:
+		if from == StatusRunning {
+			return StatusNotTested, true
+		}
+	case EventSkip:
+		if from == StatusRequested || from == StatusRunning {
+			return StatusNotTested, true
 		}
 	}
 	return from, false
@@ -51,12 +64,12 @@ func IsActive(status Status) bool {
 }
 
 func IsTerminal(status Status) bool {
-	return status == StatusVerified || status == StatusFailed
+	return status == StatusVerified || status == StatusFailed || status == StatusNotTested
 }
 
 func ValidStatus(status Status) bool {
 	switch status {
-	case StatusRequested, StatusRunning, StatusVerified, StatusFailed:
+	case StatusRequested, StatusRunning, StatusVerified, StatusFailed, StatusNotTested:
 		return true
 	default:
 		return false

@@ -113,3 +113,10 @@ CREATE TABLE IF NOT EXISTS draft_attachments (
   UNIQUE(draft_id, position)
 );
 CREATE INDEX IF NOT EXISTS draft_attachments_draft_idx ON draft_attachments(draft_id, position);
+
+-- Guarded handbacks retain only the fingerprint and immutable revision reference.
+CREATE TABLE IF NOT EXISTS draft_body_operations (
+  operation_key TEXT PRIMARY KEY,
+  fingerprint TEXT NOT NULL,
+  revision_id TEXT NOT NULL REFERENCES draft_revisions(id)
+);

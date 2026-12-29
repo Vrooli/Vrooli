@@ -2,6 +2,7 @@ package runs
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -21,32 +22,31 @@ func (a preflightTargets) TargetForRun(ctx context.Context, id string) (prefligh
 	return preflight.Target{ID: t.ID, Kind: t.Kind, Locator: t.Locator}, nil
 }
 
-type preflightDestinations struct{ lookup DestinationLookup }
+type preflightDestinations struct {
+	lookup DestinationLookup
+	// opens is told before a repository is opened.
+	opens func(DestinationForRun)
+}
 
 func (a preflightDestinations) DestinationForRun(ctx context.Context, id string) (preflight.Destination, error) {
 	d, err := a.lookup.DestinationForRun(ctx, id)
-	if err != nil {
-		return preflight.Destination{}, err
-	}
-	return preflight.Destination{
-		ID:             d.ID,
-		Name:           d.Name,
-		BackendKind:    d.BackendKind,
-		Location:       d.Location,
-		DeviceIdentity: d.DeviceIdentity,
-	}, nil
+	return preflightDestination(d), err
 }
 
-func (a preflightDestinations) WithResolvedDestinationForRead(ctx context.Context, id string, use func(preflight.Destination) error) error {
-	if use == nil {
-		return nil
+func (a preflightDestinations) ProveStore(ctx context.Context, id string) (preflight.Destination, error) {
+	if known, err := a.lookup.DestinationForRun(ctx, id); err == nil {
+		a.opens(known)
 	}
-	return a.lookup.WithResolvedDestinationForRead(ctx, id, func(d DestinationForRun) error {
-		return use(preflight.Destination{ID: d.ID, Name: d.Name, BackendKind: d.BackendKind, Location: d.Location, DeviceIdentity: d.DeviceIdentity})
-	})
+	d, err := a.lookup.ProveStore(ctx, id)
+	return preflightDestination(d), err
 }
 
-func (s *service) runPreflight(ctx context.Context, plan PlanForRun) preflight.Result {
+func preflightDestination(d DestinationForRun) preflight.Destination {
+	return preflight.Destination{ID: d.ID, Name: d.Name, BackendKind: d.BackendKind, Location: d.Location, DeviceIdentity: d.DeviceIdentity}
+}
+
+// runPreflight checks a plan. A run that it is for says what it waits for.
+func (s *service) runPreflight(ctx context.Context, plan PlanForRun, runID string) preflight.Result {
 	history, hasHistory := s.lastSuccessfulPhysicalBytes(ctx, plan.ID)
 	var statuses []TargetDestinationStatus
 	if list, err := s.deps.Repo.TargetDestinationStatuses(ctx, plan.TargetIDs); err == nil {
@@ -54,10 +54,13 @@ func (s *service) runPreflight(ctx context.Context, plan PlanForRun) preflight.R
 	}
 	var clk schedule.Clock = s.deps.Clock
 	result := preflight.Check(ctx, preflight.Input{
-		Plan:             buildPreflightPlan(plan, history, hasHistory, statuses),
-		Targets:          preflightTargets{lookup: s.deps.Targets},
-		Destinations:     preflightDestinations{lookup: s.deps.Destinations},
-		Engine:           s.deps.Engine,
+		Plan:    buildPreflightPlan(plan, history, hasHistory, statuses),
+		Targets: preflightTargets{lookup: s.deps.Targets},
+		Destinations: preflightDestinations{lookup: s.deps.Destinations, opens: func(d DestinationForRun) {
+			if runID != "" {
+				s.telling.says(runID, fmt.Sprintf("Opening the backup store %q.%s", d.Name, openingTakes(d.LastOpening)))
+			}
+		}},
 		Sources:          s.deps.Sources,
 		Clock:            clk,
 		CheckSourcePaths: s.deps.PreflightSourcePaths,
@@ -97,14 +100,14 @@ func retentionSnapshotCount(plan PlanForRun) int {
 }
 
 // buildPreflightPlan is the one translation from run history to the capacity
-// model. Keeping it pure makes the first-copy and degraded-readiness rules
+// model. Keeping it pure makes the copied-pair and degraded-readiness rules
 // testable without a live repository.
 func buildPreflightPlan(plan PlanForRun, physicalBytes int64, hasPhysicalHistory bool, statuses []TargetDestinationStatus) preflight.Plan {
 	out := preflight.Plan{
 		TargetIDs:         append([]string(nil), plan.TargetIDs...),
 		DestinationIDs:    append([]string(nil), plan.DestinationIDs...),
 		RetainedSnapshots: retentionSnapshotCount(plan),
-		FirstCopy:         true,
+		Copied:            make(map[preflight.Copy]bool, len(statuses)),
 		ReserveBytes:      capacity.DefaultReserveBytes,
 		CapacityPolicy:    capacity.PolicyAdvisory,
 		AllowWriteProbe:   true,
@@ -116,23 +119,11 @@ func buildPreflightPlan(plan PlanForRun, physicalBytes int64, hasPhysicalHistory
 	// A target×destination success is the only proof that the destination has a
 	// copy. A target-level success elsewhere does not prove this destination is
 	// covered, so the pair is the key.
-	success := make(map[string]bool, len(statuses))
 	for _, status := range statuses {
 		if !status.LastSuccessAt.IsZero() {
-			success[status.TargetID+"\x00"+status.DestinationID] = true
+			out.Copied[preflight.Copy{TargetID: status.TargetID, DestinationID: status.DestinationID}] = true
 		}
 	}
-	if len(statuses) > 0 {
-		out.FirstCopy = false
-		for _, targetID := range plan.TargetIDs {
-			for _, destinationID := range plan.DestinationIDs {
-				if !success[targetID+"\x00"+destinationID] {
-					out.FirstCopy = true
-				}
-			}
-		}
-	}
-
 	return out
 }
 

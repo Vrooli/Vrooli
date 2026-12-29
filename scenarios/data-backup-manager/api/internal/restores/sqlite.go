@@ -30,6 +30,11 @@ var _ Repository = (*sqliteRepository)(nil)
 
 const restoreTimeFormat = time.RFC3339Nano
 
+// restoreColumns are the columns scanRestore reads, in its order.
+const restoreColumns = `id, target_id, destination_id, snapshot_id, mode, status, location, checksum,
+	last_verified_at, requested_at, finished_at, error, updated_at, cancel_requested_at, cancel_reason,
+	started_at, bytes, limit_seconds, cut_off`
+
 func (s *sqliteRepository) CreateRestore(ctx context.Context, r Restore) (Restore, error) {
 	if r.ID == "" {
 		r.ID = uuid.NewString()
@@ -46,13 +51,15 @@ func (s *sqliteRepository) CreateRestore(ctx context.Context, r Restore) (Restor
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO restores
 			(id, target_id, destination_id, snapshot_id, mode, status, location, checksum,
-			 last_verified_at, requested_at, finished_at, error, updated_at, cancel_requested_at, cancel_reason)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			 last_verified_at, requested_at, finished_at, error, updated_at, cancel_requested_at, cancel_reason,
+			 started_at, bytes, limit_seconds, cut_off)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		r.ID, r.TargetID, r.DestinationID, r.SnapshotID,
 		string(r.Mode), string(r.Status),
 		r.Location, r.Checksum,
 		formatTime(r.LastVerifiedAt), r.RequestedAt.UTC().Format(restoreTimeFormat),
 		formatTime(r.FinishedAt), r.Error, formatTime(r.UpdatedAt), formatTime(r.CancelRequestedAt), r.CancelReason,
+		formatTime(r.StartedAt), r.Bytes, wholeSeconds(r.Limit), string(r.CutOff),
 	)
 	if err != nil {
 		return Restore{}, fmt.Errorf("insert restore: %w", err)
@@ -92,9 +99,10 @@ func (s *sqliteRepository) UpdateRestoreStatus(ctx context.Context, id string, e
 		if terminal(next) {
 			return fmt.Errorf("non-terminal restore update cannot persist terminal state %q", next)
 		}
+		now := formatTime(s.clock.Now().UTC())
 		result, err := s.db.ExecContext(ctx,
-			`UPDATE restores SET status = ?, updated_at = ? WHERE id = ? AND status = ?`,
-			string(next), formatTime(s.clock.Now().UTC()), id, string(current),
+			`UPDATE restores SET status = ?, started_at = ?, updated_at = ? WHERE id = ? AND status = ?`,
+			string(next), now, now, id, string(current),
 		)
 		return requireRestoreTransitionWrite(result, err, id, current, event)
 	})
@@ -151,64 +159,23 @@ func requireRestoreTransitionWrite(result sql.Result, err error, id string, from
 	return nil
 }
 
-func (s *sqliteRepository) ListNonTerminalRestores(ctx context.Context) ([]Restore, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, target_id, destination_id, snapshot_id, mode, status, location, checksum,
-		        last_verified_at, requested_at, finished_at, error, updated_at, cancel_requested_at, cancel_reason
-		 FROM restores WHERE status IN (?, ?, ?) ORDER BY requested_at ASC, id ASC`,
-		string(RestoreRequested), string(RestoreRestoring), string(RestoreVerifying))
-	if err != nil {
-		return nil, fmt.Errorf("list non-terminal restores: %w", err)
+func (s *sqliteRepository) RecordCutOff(ctx context.Context, id string, why CutOff) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE restores SET cut_off = ? WHERE id = ? AND mode = ? AND status IN (?, ?)`,
+		string(why), id, string(ModeVerify), string(RestoreRequested), string(RestoreVerifying)); err != nil {
+		return fmt.Errorf("record why restore %q was cut off: %w", id, err)
 	}
-	defer rows.Close()
-	var out []Restore
-	for rows.Next() {
-		r, err := scanRestore(rows)
-		if err != nil {
-			return nil, fmt.Errorf("scan non-terminal restore: %w", err)
-		}
-		out = append(out, r)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate non-terminal restores: %w", err)
-	}
-	return out, nil
+	return nil
 }
 
-func (s *sqliteRepository) GetRestore(ctx context.Context, id string) (Restore, error) {
-	row := s.db.QueryRowContext(ctx,
-		`SELECT id, target_id, destination_id, snapshot_id, mode, status, location, checksum,
-		        last_verified_at, requested_at, finished_at, error, updated_at, cancel_requested_at, cancel_reason
-		 FROM restores WHERE id = ?`, id)
-	r, err := scanRestore(row)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Restore{}, ErrRestoreNotFound{ID: id}
-	}
-	if err != nil {
-		return Restore{}, fmt.Errorf("get restore %q: %w", id, err)
-	}
-	return r, nil
+func (s *sqliteRepository) LastMeasured(ctx context.Context, destinationID string, atLeast int64, limit int) ([]Restore, error) {
+	return s.queryRestores(ctx, `SELECT `+restoreColumns+` FROM restores
+		WHERE destination_id = ? AND mode = ? AND status = ? AND started_at <> '' AND bytes >= ?
+		ORDER BY finished_at DESC, id DESC LIMIT ?`,
+		destinationID, string(ModeVerify), string(RestoreVerified), atLeast, limit)
 }
 
-func (s *sqliteRepository) ListRestores(ctx context.Context, targetID string, limit int) ([]Restore, error) {
-	if limit <= 0 {
-		return nil, nil
-	}
-	var (
-		rows *sql.Rows
-		err  error
-	)
-	cols := `id, target_id, destination_id, snapshot_id, mode, status, location, checksum,
-	         last_verified_at, requested_at, finished_at, error, updated_at, cancel_requested_at, cancel_reason`
-	if targetID != "" {
-		rows, err = s.db.QueryContext(ctx,
-			`SELECT `+cols+` FROM restores WHERE target_id = ? ORDER BY requested_at DESC, id DESC LIMIT ?`,
-			targetID, limit)
-	} else {
-		rows, err = s.db.QueryContext(ctx,
-			`SELECT `+cols+` FROM restores ORDER BY requested_at DESC, id DESC LIMIT ?`,
-			limit)
-	}
+func (s *sqliteRepository) queryRestores(ctx context.Context, query string, args ...any) ([]Restore, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list restores: %w", err)
 	}
@@ -225,6 +192,35 @@ func (s *sqliteRepository) ListRestores(ctx context.Context, targetID string, li
 		return nil, fmt.Errorf("iterate restores: %w", err)
 	}
 	return out, nil
+}
+
+func (s *sqliteRepository) ListNonTerminalRestores(ctx context.Context) ([]Restore, error) {
+	return s.queryRestores(ctx,
+		`SELECT `+restoreColumns+` FROM restores WHERE status IN (?, ?, ?) ORDER BY requested_at ASC, id ASC`,
+		string(RestoreRequested), string(RestoreRestoring), string(RestoreVerifying))
+}
+
+func (s *sqliteRepository) GetRestore(ctx context.Context, id string) (Restore, error) {
+	row := s.db.QueryRowContext(ctx,
+		`SELECT `+restoreColumns+`
+		 FROM restores WHERE id = ?`, id)
+	r, err := scanRestore(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Restore{}, ErrRestoreNotFound{ID: id}
+	}
+	if err != nil {
+		return Restore{}, fmt.Errorf("get restore %q: %w", id, err)
+	}
+	return r, nil
+}
+
+func (s *sqliteRepository) ListRestores(ctx context.Context, targetID string, limit int) ([]Restore, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	return s.queryRestores(ctx,
+		`SELECT `+restoreColumns+` FROM restores WHERE ? = '' OR target_id = ? ORDER BY requested_at DESC, id DESC LIMIT ?`,
+		targetID, targetID, limit)
 }
 
 func (s *sqliteRepository) LastVerifiedByTarget(ctx context.Context, targetIDs []string) ([]VerifiedStatus, error) {
@@ -327,12 +323,15 @@ func scanRestore(sc rowScanner) (Restore, error) {
 		r                                                                          Restore
 		mode, status                                                               string
 		lastVerifiedRaw, requestedRaw, finishedRaw, updatedRaw, cancelRequestedRaw string
+		startedRaw, cutOff                                                         string
+		limitSeconds                                                               int64
 	)
 	if err := sc.Scan(
 		&r.ID, &r.TargetID, &r.DestinationID, &r.SnapshotID,
 		&mode, &status,
 		&r.Location, &r.Checksum,
 		&lastVerifiedRaw, &requestedRaw, &finishedRaw, &r.Error, &updatedRaw, &cancelRequestedRaw, &r.CancelReason,
+		&startedRaw, &r.Bytes, &limitSeconds, &cutOff,
 	); err != nil {
 		return Restore{}, err
 	}
@@ -343,8 +342,14 @@ func scanRestore(sc rowScanner) (Restore, error) {
 	r.FinishedAt = parseTime(finishedRaw)
 	r.UpdatedAt = parseTime(updatedRaw)
 	r.CancelRequestedAt = parseTime(cancelRequestedRaw)
+	r.StartedAt = parseTime(startedRaw)
+	r.Limit = time.Duration(limitSeconds) * time.Second
+	r.CutOff = CutOff(cutOff)
 	return r, nil
 }
+
+// wholeSeconds rounds up, so that a short limit is not read back as none.
+func wholeSeconds(d time.Duration) int64 { return int64((d + time.Second - 1) / time.Second) }
 
 func formatTime(t time.Time) string {
 	if t.IsZero() {

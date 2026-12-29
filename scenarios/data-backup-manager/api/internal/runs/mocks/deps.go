@@ -70,6 +70,9 @@ type FakeDestinationLookup struct {
 	BlockFn        func(destID string, pendingBytes int64) (bool, string, error)
 	DestinationFn  func(destID string) (runs.DestinationForRun, error)
 	WithResolvedFn func(context.Context, string, func(runs.DestinationForRun) error) error
+	ProveErr       error
+	// OnProve is called while a repository is opened.
+	OnProve func()
 }
 
 func (f *FakeDestinationLookup) DestinationForRun(_ context.Context, destID string) (runs.DestinationForRun, error) {
@@ -100,10 +103,16 @@ func (f *FakeDestinationLookup) WithResolvedDestination(ctx context.Context, des
 	return use(d)
 }
 
-// WithResolvedDestinationForRead shares the write fake's resolution: tests care
-// about the callback contract, not the filesystem state.
-func (f *FakeDestinationLookup) WithResolvedDestinationForRead(ctx context.Context, destID string, use func(runs.DestinationForRun) error) error {
-	return f.WithResolvedDestination(ctx, destID, use)
+// ProveStore resolves like the write gate does. ProveErr is a repository that
+// does not open.
+func (f *FakeDestinationLookup) ProveStore(ctx context.Context, destID string) (runs.DestinationForRun, error) {
+	if f.OnProve != nil {
+		f.OnProve()
+	}
+	if f.ProveErr != nil {
+		return runs.DestinationForRun{}, f.ProveErr
+	}
+	return f.DestinationForRun(ctx, destID)
 }
 
 func (f *FakeDestinationLookup) WithResolvedDestinationForWrite(ctx context.Context, destID string, use func(runs.DestinationForRun) error) error {

@@ -59,6 +59,7 @@ describe("PostureBanner", () => {
     vi.mocked(healthApi.fetchHealth).mockResolvedValue({
       status: "degraded",
       service: "data-backup-manager",
+      dependencies: { backup_program: { connected: false, error: "older than its source" } },
     } as never);
     vi.mocked(useTargetStatus).mockReturnValue({
       data: [status({ overdue: true, lastVerifiedAt: old })],
@@ -69,5 +70,28 @@ describe("PostureBanner", () => {
 
     const headline = await screen.findByTestId(selectors.overview.postureHeadline);
     expect(headline).toHaveTextContent("posture.attention");
+    // Backups go on with an old program, so this is the only place that tells.
+    expect(await screen.findByTestId(selectors.overview.backupProgram)).toHaveTextContent("older than its source");
+  });
+
+  it("is not all clear while an app works with a database nobody saves", async () => {
+    vi.mocked(healthApi.fetchHealth).mockResolvedValue({
+      status: "degraded",
+      service: "data-backup-manager",
+      dependencies: { live_databases: { connected: false, error: "1 app is not backed up" } },
+    } as never);
+    vi.mocked(useTargetStatus).mockReturnValue({
+      data: [status({ lastVerifiedAt: timestampFromDate(new Date()) })],
+      isLoading: false,
+    } as never);
+
+    renderWithProviders(<PostureBanner />);
+
+    expect(await screen.findByText("1 app is not backed up")).toBe(screen.getByTestId(selectors.overview.postureHeadline));
+
+    cleanup();
+    vi.mocked(useTargetStatus).mockReturnValue({ data: [status({ overdue: true })], isLoading: false } as never);
+    renderWithProviders(<PostureBanner />);
+    expect(await screen.findByTestId(selectors.overview.liveDatabases)).toHaveTextContent("1 app is not backed up");
   });
 });

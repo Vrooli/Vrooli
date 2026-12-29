@@ -18,13 +18,13 @@ import (
 
 	gorillaHandlers "github.com/gorilla/handlers"
 	"github.com/gorilla/mux"
-	_ "github.com/mattn/go-sqlite3"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/health"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/retry"
 	"github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
+	_ "modernc.org/sqlite"
 
 	"lifestyle-dashboard/handlers"
 	"lifestyle-dashboard/repository"

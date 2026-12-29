@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -211,5 +212,69 @@ func TestCandidateIndexReconciliationPreservesTailAndRejectsDrift(t *testing.T) 
 	}
 	if _, err := candidateIndexReconciliationUpdates(expected, []byte("tail changed the head entry"), committed, paths, 40); err == nil {
 		t.Fatal("changed committed path was allowed to overwrite newer shared-index content")
+	}
+}
+
+func TestCandidateSelectionRetainsCachedStatsAndResetsPrivateCopy(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fixture uses a POSIX shell")
+	}
+	dir := t.TempDir()
+	index := filepath.Join(dir, "index")
+	if err := os.WriteFile(index, []byte("cached stats and unrelated staging"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FIXTURE_INDEX", index)
+	script := filepath.Join(dir, "fixture-git")
+	const fixture = `#!/bin/sh
+set -eu
+case "$*" in
+  *"rev-parse --path-format=absolute --git-path index") echo "$FIXTURE_INDEX" ;;
+  *"rev-parse --show-object-format") echo sha1 ;;
+  *"read-tree --reset base")
+    test "$GIT_INDEX_FILE" != "$FIXTURE_INDEX"
+    cmp "$FIXTURE_INDEX" "$GIT_INDEX_FILE"
+    printf base > "$GIT_INDEX_FILE" ;;
+  *"ls-files --stage -z -- removed") ;;
+  *"update-index -z --index-info")
+    test "$(cat "$GIT_INDEX_FILE")" = base
+    cat > "$GIT_INDEX_FILE" ;;
+  *) exit 1 ;;
+esac
+`
+	if err := os.WriteFile(script, []byte(fixture), 0700); err != nil {
+		t.Fatal(err)
+	}
+	runner := &ExecGitRunner{GitPath: script}
+	candidate, err := runner.CaptureCandidateIndexPaths(t.Context(), dir, []string{"removed"}, "base")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer candidate.Close()
+	got, err := os.ReadFile(candidate.Path)
+	if err != nil || string(got) != "0 0000000000000000000000000000000000000000\tremoved\x00" {
+		t.Fatalf("unexpected private update %q, error %v", got, err)
+	}
+}
+
+func TestStagedPathsIncludeRenameSourceAndPreserveWhitespace(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fixture uses a POSIX shell")
+	}
+	dir := t.TempDir()
+	script := filepath.Join(dir, "fixture-git")
+	const fixture = `#!/bin/sh
+case "$*" in
+  *"diff --cached --name-only --no-renames -z --") printf ' old\000new\nfile\000' ;;
+  *) exit 1 ;;
+esac
+`
+	if err := os.WriteFile(script, []byte(fixture), 0700); err != nil {
+		t.Fatal(err)
+	}
+	runner := &ExecGitRunner{GitPath: script}
+	got, err := runner.ListStagedFiles(t.Context(), dir)
+	if err != nil || len(got) != 2 || got[0] != " old" || got[1] != "new\nfile" {
+		t.Fatalf("staged paths = %q, error %v", got, err)
 	}
 }

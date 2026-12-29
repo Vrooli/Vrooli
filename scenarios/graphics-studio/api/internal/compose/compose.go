@@ -3,9 +3,15 @@ package compose
 import (
 	"bytes"
 	"fmt"
+	designfonts "github.com/vrooli/design-fonts"
+	xdraw "golang.org/x/image/draw"
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/math/fixed"
 	"image"
 	"image/color"
 	"image/draw"
+	_ "image/jpeg"
 	"image/png"
 	"strings"
 
@@ -44,21 +50,36 @@ func ComposeDeviceFrame(backdropPNG, screenshotPNG []byte, arrangement DeviceArr
 	}
 	out := image.NewRGBA(backdrop.Bounds())
 	draw.Draw(out, out.Bounds(), backdrop, image.Point{}, draw.Src)
-	region := Region{X: .28, Y: .16, Width: .44, Height: .68, Kind: "occlusion"}
-	if arrangement == CaptionOnly {
-		region = Region{X: .08, Y: .18, Width: .84, Height: .24, Kind: "overlay"}
-		drawCaption(out, caption, normalizedRect(out.Bounds(), region))
-	} else {
-		if arrangement == CaptionAbove {
-			region = Region{X: .28, Y: .27, Width: .44, Height: .57, Kind: "occlusion"}
-			drawCaption(out, caption, normalizedRect(out.Bounds(), Region{X: .08, Y: .07, Width: .84, Height: .13, Kind: "overlay"}))
-		} else if arrangement == CaptionBelow {
-			region = Region{X: .28, Y: .12, Width: .44, Height: .57, Kind: "occlusion"}
-			drawCaption(out, caption, normalizedRect(out.Bounds(), Region{X: .08, Y: .78, Width: .84, Height: .13, Kind: "overlay"}))
+	bounds := out.Bounds()
+	region := Region{X: .08, Y: .09, Width: .84, Height: .82, Kind: "occlusion"}
+	captionBox := Region{X: .06, Y: .04, Width: .88, Height: .17, Kind: "overlay"}
+	switch arrangement {
+	case CaptionOnly:
+		region = Region{X: .08, Y: .18, Width: .84, Height: .64, Kind: "overlay"}
+		captionBox = region
+	case CaptionAbove:
+		region.Y = .25
+		region.Height = .7
+	case CaptionBelow:
+		region.Y = .05
+		region.Height = .7
+		captionBox.Y = .79
+	}
+	if arrangement != DeviceCenter {
+		if err := drawCaption(out, caption, normalizedRect(bounds, captionBox)); err != nil {
+			return nil, Region{}, err
 		}
-		deviceRect := normalizedRect(out.Bounds(), region)
-		draw.Draw(out, inflate(deviceRect, 8), &image.Uniform{C: color.RGBA{A: 220}}, image.Point{}, draw.Over)
-		drawScaled(out, deviceRect, screenshot)
+	}
+	if arrangement != CaptionOnly {
+		target := normalizedRect(bounds, region)
+		deviceRect := fit(target, screenshot.Bounds())
+		if deviceRect.Empty() {
+			return nil, Region{}, fmt.Errorf("compose: target too small for device")
+		}
+		border := max(1, min(bounds.Dx(), bounds.Dy())/100)
+		draw.Draw(out, inflate(deviceRect, border), image.NewUniform(color.RGBA{12, 14, 24, 255}), image.Point{}, draw.Src)
+		xdraw.CatmullRom.Scale(out, deviceRect, screenshot, screenshot.Bounds(), draw.Over, nil)
+		region = Region{float64(deviceRect.Min.X) / float64(bounds.Dx()), float64(deviceRect.Min.Y) / float64(bounds.Dy()), float64(deviceRect.Dx()) / float64(bounds.Dx()), float64(deviceRect.Dy()) / float64(bounds.Dy()), "occlusion"}
 	}
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, out); err != nil {
@@ -80,44 +101,78 @@ func inflate(rect image.Rectangle, pixels int) image.Rectangle {
 	return image.Rect(rect.Min.X-pixels, rect.Min.Y-pixels, rect.Max.X+pixels, rect.Max.Y+pixels)
 }
 
-func drawScaled(dst draw.Image, target image.Rectangle, src image.Image) {
-	if target.Empty() {
-		return
+func fit(box, src image.Rectangle) image.Rectangle {
+	scale := min(float64(box.Dx())/float64(src.Dx()), float64(box.Dy())/float64(src.Dy()))
+	w, h := int(float64(src.Dx())*scale+.5), int(float64(src.Dy())*scale+.5)
+	minPt := box.Min.Add(image.Pt((box.Dx()-w)/2, (box.Dy()-h)/2))
+	return image.Rectangle{Min: minPt, Max: minPt.Add(image.Pt(w, h))}
+}
+
+// Fit one or two centered lines without silently dropping a glyph or clipping the text.
+func drawCaption(dst *image.RGBA, caption string, rect image.Rectangle) error {
+	words := strings.Fields(caption)
+	if len(words) == 0 {
+		return nil
 	}
-	for y := target.Min.Y; y < target.Max.Y; y++ {
-		for x := target.Min.X; x < target.Max.X; x++ {
-			sx := src.Bounds().Min.X + (x-target.Min.X)*src.Bounds().Dx()/target.Dx()
-			sy := src.Bounds().Min.Y + (y-target.Min.Y)*src.Bounds().Dy()/target.Dy()
-			dst.Set(x, y, src.At(sx, sy))
+	if len(caption) > 512 || rect.Empty() {
+		return fmt.Errorf("compose: caption does not fit")
+	}
+	registry, err := designfonts.Default()
+	if err != nil {
+		return err
+	}
+	resolved, err := registry.Resolve("archivo")
+	if err != nil {
+		return err
+	}
+	parsed, err := opentype.Parse(resolved.Bytes)
+	if err != nil {
+		return err
+	}
+	for size := max(1, rect.Dy()*2/3); size >= 1; size -= max(1, size/12) {
+		face, err := opentype.NewFace(parsed, &opentype.FaceOptions{Size: float64(size), DPI: 72, Hinting: font.HintingNone})
+		if err != nil {
+			return err
 		}
+		for _, r := range caption {
+			if _, ok := face.GlyphAdvance(r); !ok {
+				face.Close()
+				return fmt.Errorf("compose: unsupported caption glyph %q", r)
+			}
+		}
+		lineHeight := face.Metrics().Height.Ceil()
+		lines := []string{words[0]}
+		for _, word := range words[1:] {
+			last := len(lines) - 1
+			next := lines[last] + " " + word
+			if font.MeasureString(face, next).Ceil() <= rect.Dx() {
+				lines[last] = next
+			} else {
+				lines = append(lines, word)
+			}
+		}
+		fits := len(lines) <= 2 && len(lines)*lineHeight <= rect.Dy()
+		for _, line := range lines {
+			if font.MeasureString(face, line).Ceil() > rect.Dx() {
+				fits = false
+			}
+		}
+		if !fits {
+			face.Close()
+			continue
+		}
+		draw.Draw(dst, rect, image.NewUniform(color.RGBA{A: 200}), image.Point{}, draw.Over)
+		y := rect.Min.Y + (rect.Dy()-len(lines)*lineHeight)/2 + face.Metrics().Ascent.Ceil()
+		drawer := font.Drawer{Dst: dst, Src: image.White, Face: face}
+		for _, line := range lines {
+			drawer.Dot = fixed.P(rect.Min.X+(rect.Dx()-font.MeasureString(face, line).Ceil())/2, y)
+			drawer.DrawString(line)
+			y += lineHeight
+		}
+		face.Close()
+		return nil
 	}
-}
-
-// drawCaption keeps the composition deterministic without coupling this domain
-// to a font renderer. The real caption remains consumer-owned; these neutral
-// bars reserve and preview its footprint in the store mockup.
-func drawCaption(dst draw.Image, caption string, rect image.Rectangle) {
-	if rect.Empty() || strings.TrimSpace(caption) == "" {
-		return
-	}
-	draw.Draw(dst, rect, &image.Uniform{C: color.RGBA{A: 190}}, image.Point{}, draw.Over)
-	line := rect.Inset(max(4, rect.Dy()/5))
-	width := min(line.Dx(), max(8, len([]rune(caption))*3))
-	draw.Draw(dst, image.Rect(line.Min.X, line.Min.Y, line.Min.X+width, line.Min.Y+max(2, line.Dy()/3)), &image.Uniform{C: color.RGBA{R: 245, G: 245, B: 245, A: 220}}, image.Point{}, draw.Over)
-}
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
-func max(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
+	return fmt.Errorf("compose: caption does not fit")
 }
 
 type Brief struct {

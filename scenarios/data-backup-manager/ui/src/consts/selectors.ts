@@ -48,6 +48,9 @@ const literalSelectors = {
   overview: {
     posture: "overview-posture",
     postureHeadline: "overview-posture-headline",
+    backupProgram: "overview-backup-program",
+    liveDatabases: "overview-live-databases",
+    notTested: "overview-not-tested",
     storage: "overview-storage",
     storageEmpty: "overview-storage-empty",
     coverage: "overview-coverage",

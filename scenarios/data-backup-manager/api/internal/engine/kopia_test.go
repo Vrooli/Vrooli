@@ -3,10 +3,12 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 type captureRunner struct{ args []string }
@@ -189,6 +191,26 @@ func TestSnapshotListParsesKopiaObjectTags(t *testing.T) {
 	}
 }
 
+func TestSnapshotListMarksCheckpointsAndReportedErrors(t *testing.T) {
+	runner := &damageRunner{out: []byte(`[
+		{"id":"checkpoint","incomplete":"checkpoint"},
+		{"id":"interrupted","incompleteReason":"interrupted"},
+		{"id":"bad-files","stats":{"errorCount":1}},
+		{"id":"bad-folder","rootEntry":{"summ":{"errors":1}}},
+		{"id":"ok","stats":{"errorCount":0}}
+	]`)}
+	cli := &KopiaCLI{Runner: runner}
+	rows, err := cli.SnapshotList(context.Background(), "repo", "/p")
+	if err != nil || len(rows) != 5 {
+		t.Fatalf("expected five snapshots: %v %v", rows, err)
+	}
+	for _, row := range rows {
+		if row.Incomplete != (row.ID != "ok") {
+			t.Errorf("unexpected incomplete state for %s: %t", row.ID, row.Incomplete)
+		}
+	}
+}
+
 func TestSnapshotListParsesAggregateEntryCounts(t *testing.T) {
 	runner := &damageRunner{out: []byte(`[{"id":"snap","source":{"host":"h","userName":"u","path":"/p"},"stats":{"totalSize":8,"fileCount":2,"dirCount":3},"rootEntry":{"summ":{"symlinks":4}}}]`)}
 	cli := &KopiaCLI{Runner: runner}
@@ -355,5 +377,34 @@ func TestRepoRestoreTempRejectsUnsafePathsBeforeOwnerCall(t *testing.T) {
 	}
 	if len(runner.args) != 0 {
 		t.Fatalf("unsafe path reached resource-kopia: %#v", runner.args)
+	}
+}
+
+// A full maintenance that was cut off has begun to delete, and must be taken up
+// again instead of counting as done.
+func TestRepoMaintenanceCountsOnlyCompleteOnes(t *testing.T) {
+	at := func(hour int) string {
+		return time.Date(2026, 12, 25, hour, 0, 0, 0, time.UTC).Format(time.RFC3339Nano)
+	}
+	run := func(step string, hour int, success bool) string {
+		return fmt.Sprintf(`%q:[{"start":%q,"end":%q,"success":%t}]`, step, at(hour), at(hour), success)
+	}
+	for name, tc := range map[string]struct {
+		runs string
+		hour int
+	}{
+		"never":        {runs: run("advance-epoch", 9, true)},
+		"complete":     {runs: run("snapshot-gc", 3, true) + "," + run("cleanup-logs", 4, true), hour: 3},
+		"cut off":      {runs: run("snapshot-gc", 9, true) + "," + run("cleanup-logs", 4, true), hour: 4},
+		"never ended":  {runs: run("snapshot-gc", 9, true)},
+		"did not work": {runs: run("snapshot-gc", 9, false) + "," + run("cleanup-logs", 9, true)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cli := &KopiaCLI{Runner: &damageRunner{out: []byte(`{"owner":"root@here","schedule":{"runs":{` + tc.runs + `}}}`)}}
+			got, err := cli.RepoMaintenance(t.Context(), "usb")
+			if err != nil || got.Owner != "root@here" || got.LastFull.IsZero() != (tc.hour == 0) || tc.hour != 0 && got.LastFull.Hour() != tc.hour {
+				t.Fatalf("%+v, %v", got, err)
+			}
+		})
 	}
 }

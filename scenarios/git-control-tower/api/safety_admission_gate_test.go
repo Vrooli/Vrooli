@@ -218,6 +218,10 @@ func TestSafetyAdmissionGate(t *testing.T) {
 // adapter protocol without invoking a real Git binary or touching a real repo.
 func approvedFakeGitAdapterTest(sourcePath string, function *ast.FuncDecl) bool {
 	allowed := map[string]map[string]string{
+		"api/git_index_snapshot_test.go": {
+			"TestCandidateSelectionRetainsCachedStatsAndResetsPrivateCopy": "script",
+			"TestStagedPathsIncludeRenameSourceAndPreserveWhitespace":      "script",
+		},
 		"api/git_queue_stage_index_test.go": {
 			"TestApplyCapturedWorktreeToIndexWithFakeGit": "script",
 		},

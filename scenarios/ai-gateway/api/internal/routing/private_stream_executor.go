@@ -90,12 +90,19 @@ func streamUpstreamResponse(resp *http.Response, receipt PrivateReceipt, multipl
 	return receipt
 }
 
+const streamDone = "[DONE]"
+
+func streamData(line string) (string, bool) {
+	payload, ok := strings.CutPrefix(line, "data:")
+	return strings.TrimSpace(payload), ok
+}
+
 func recordStreamEvent(line string, receipt *PrivateReceipt, multiplier int64) bool {
-	if !strings.HasPrefix(line, "data:") {
+	payload, ok := streamData(line)
+	if !ok {
 		return false
 	}
-	payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-	if payload == "[DONE]" {
+	if payload == streamDone {
 		return true
 	}
 	var event struct {

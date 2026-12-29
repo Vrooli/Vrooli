@@ -2,6 +2,7 @@ package mocks
 
 import (
 	"context"
+	"time"
 
 	"data-backup-manager/internal/destinationreadiness"
 	"data-backup-manager/internal/destinations"
@@ -46,6 +47,9 @@ type FakeService struct {
 	DeleteIDs []string
 	DeleteOut bool
 	DeleteErr error
+
+	MeasurementOut destinations.Measurement
+	MaintenanceOut destinations.Maintenance
 
 	// GetDestinationUsage
 	UsageID  string
@@ -113,6 +117,35 @@ func (f *FakeService) WithResolvedDestination(ctx context.Context, id string, us
 
 func (f *FakeService) WithResolvedDestinationForRead(ctx context.Context, id string, use func(destinations.Destination) error) error {
 	return f.WithResolvedDestination(ctx, id, use)
+}
+
+func (f *FakeService) ProveStore(ctx context.Context, id string) (destinations.Destination, error) {
+	return f.ResolveForUse(ctx, id)
+}
+
+func (f *FakeService) Reachable(ctx context.Context, id string) error {
+	_, err := f.ResolveForUse(ctx, id)
+	return err
+}
+
+func (f *FakeService) MeasureUsage(context.Context, string) (destinations.Measurement, error) {
+	return f.MeasurementOut, f.UsageErr
+}
+
+func (f *FakeService) Maintain(context.Context, string) (destinations.Maintenance, error) {
+	return f.MaintenanceOut, nil
+}
+
+func (f *FakeService) LastMaintenance(context.Context, string) (destinations.Maintenance, error) {
+	return f.MaintenanceOut, nil
+}
+
+func (f *FakeService) LastOpening(context.Context, string) (time.Duration, error) {
+	return 0, nil
+}
+
+func (f *FakeService) LastMeasurement(context.Context, string) (destinations.Measurement, bool, error) {
+	return f.MeasurementOut, !f.MeasurementOut.MeasuredAt.IsZero(), nil
 }
 
 func (f *FakeService) WithResolvedDestinationForWrite(ctx context.Context, id string, use func(destinations.Destination) error) error {

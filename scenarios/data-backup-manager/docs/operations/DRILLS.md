@@ -7,8 +7,8 @@ temporary scratch directory, checks the repository, computes evidence, and
 cleans the scratch directory.
 
 Drills are durable records. A record remains `requested`, `running`,
-`verified`, or `failed` across API restarts and links to the restore record
-that produced the evidence. Retry requests should carry a stable
+`verified`, `failed`, or `not_tested` across API restarts and links to the
+restore record that produced the evidence. Retry requests should carry a stable
 `idempotency_key`; a repeated key returns the original record. An in-flight
 drill is never started twice.
 
@@ -24,6 +24,26 @@ unit alongside its cadence and latest receipt, including units with no receipt.
 Failed-drill notifications collect for up to 15 seconds. Multiple failures in
 that window produce one summary message; each drill remains available as an
 individual record on the Drills page.
+
+A drill ends `not_tested` when it has no result, which says nothing about
+whether the backup is good. Its error says why:
+
+- The copy is too big to be read back within 24 hours. No restore was started
+  and no notification is sent. A scheduled drill looks again at its next due
+  time, with the speed measured by then.
+- Too little of the copy was read, or the time limit ran out. The restore was
+  stopped, and a notification says that the drill did not finish.
+- Data Backup Manager was restarted meanwhile. No notification is sent, and the
+  next scheduled drill comes at its usual time.
+
+The database keeps such a drill as `failed` with the column `not_tested` set, so
+that an older version of the app can still list it. Everything that reads drills
+through the app gets `not_tested`.
+
+Records from before this status existed stay `failed`, also those that only ran
+out of time.
+
+The limits are in [FLOWS.md](../concepts/FLOWS.md) under "Verified restore".
 
 Before starting a drill, use:
 

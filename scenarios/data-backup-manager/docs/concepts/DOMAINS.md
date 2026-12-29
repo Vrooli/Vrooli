@@ -39,6 +39,7 @@ domain is the template-provided readiness surface and is retained.
 | plans | Many-to-many bindings of targets to destinations with schedule and retention. | Orchestration / entity | Plan records, plan↔target and plan↔destination membership, schedule, retention policy. | API, CLI, UI | OT-P0-004, OT-P0-005, OT-P1-002 | `api/internal/plans/`, `api/handlers/plans/`, `cli/domains/plans/`, `ui/src/features/plans/`, `packages/proto/schemas/data-backup-manager/v1/plans/` |
 | runs | Executions of plans; run history and last-success-per-target. | Workflow / job | Run records, per-target run outcomes, snapshot references. | API, CLI, UI | OT-P0-005, OT-P0-009, OT-P0-010 | `api/internal/runs/`, `api/handlers/runs/`, `cli/domains/runs/`, `ui/src/features/runs/`, `packages/proto/schemas/data-backup-manager/v1/runs/` |
 | restores | Restore a target to a location; verify mode test-restores to scratch and checksums. | Workflow / job | Restore records, verify outcomes, last-verified-per-target. | API, CLI, UI | OT-P0-006, OT-P1-004 | `api/internal/restores/`, `api/handlers/restores/`, `cli/domains/restores/`, `ui/src/features/restores/`, `packages/proto/schemas/data-backup-manager/v1/restores/` |
+| kept | Keep a copy of one folder for some days, read back, for another app. | Workflow / job | Kept copies and their restores. | API, CLI | Compute Manager redesign, "Files kept 30 days" | `api/internal/kept/`, `api/handlers/kept/`, `cli/domains/kept/`, `packages/proto/schemas/data-backup-manager/v1/kept/` |
 | sources | Source-kind handlers that turn a registered source into snapshottable bytes. | Strategy / adapter | No durable product data; owns the per-kind capture/restore behavior. | API (internal), CLI (diagnostics) | OT-P0-002, OT-P1-001 | `api/internal/sources/`, `packages/proto/schemas/data-backup-manager/v1/sources/` |
 | health | Report runtime readiness, dependency reachability, and overdue/failed backup posture. | Reporting / query | No product data. | API, UI | OT-P0-010 | `api/handlers/health/`, `ui/src/features/health/`, `packages/proto/schemas/data-backup-manager/v1/health/` |
 | discovery | Read-only onboarding suggestions: well-known targets worth protecting and mounted-volume destinations to back up to. | Reporting / query | Only dismissals (suggestions are derived, never stored). | API, CLI, UI | OT-P0-001, OT-P1-005 | `api/internal/discovery/`, `api/internal/sysmounts/`, `api/handlers/discovery/`, `cli/domains/discovery/`, `ui/src/features/discovery/`, `packages/proto/schemas/data-backup-manager/v1/discovery/` |
@@ -177,6 +178,18 @@ domain is the template-provided readiness surface and is retained.
   `api/internal/restores/schema.sql`.
 - Requirements: OT-P0-006 (verified restore); OT-P1-004 (restore
   granularity) and OT-P2-004 (automated restore drills) extend it.
+- Related docs: [`FLOWS.md`](FLOWS.md).
+
+### kept
+
+- Purpose: hold a folder that would otherwise be gone, such as the files of a
+  rented computer that ended, and give it back within its days.
+- Differs from targets and plans: it is one copy with a last day, not a source
+  with a schedule. It uses the same destinations, repositories and maintenance.
+- Owns: kept copies, their restores and their expiry. Only the state `kept`
+  means that the copy was read back from the destination and compared.
+- Does not own: carrying files between computers (Vrooli Bridge).
+- Storage: `api/internal/kept/schema.sql`.
 - Related docs: [`FLOWS.md`](FLOWS.md).
 
 ### sources

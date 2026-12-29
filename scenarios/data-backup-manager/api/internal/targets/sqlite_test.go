@@ -34,6 +34,33 @@ func newSchemaDB(t *testing.T) *sql.DB {
 	return d
 }
 
+func TestAnOlderCatalogKeepsItsTargetsAndCanHaveParts(t *testing.T) {
+	d := db.NewSQLite(t)
+	ctx := context.Background()
+	if _, err := d.Exec(`CREATE TABLE targets (id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, source_kind TEXT NOT NULL,
+		locator TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE (owner, name));
+		INSERT INTO targets VALUES ('old', 'ledger', 'data', 'filesystem', '/data', '2026-08-01T00:00:00Z', '2026-08-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // Every start does it.
+		if err := errors.Join(apidb.EnsureSchemas(ctx, d, apidb.SchemaProviderFunc(targets.Schema)), targets.EnsureColumns(ctx, d)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := targets.NewService(targets.NewSQLiteRepository(d, scheduletest.New(time.Time{})))
+	part, err := svc.Register(ctx, targets.RegisterInput{Owner: "ledger", Name: "live", SourceKind: sources.KindSQLite, Locator: "/live.db", PartOf: "old"})
+	if err != nil || part.PartOf != "old" {
+		t.Fatalf("part = %+v, %v", part, err)
+	}
+	old, err := svc.Get(ctx, "old")
+	if err != nil || old.Locator != "/data" || old.PartOf != "" {
+		t.Fatalf("old target = %+v, %v", old, err)
+	}
+	if _, err := svc.Register(ctx, targets.RegisterInput{Owner: "ledger", Name: "lost", SourceKind: sources.KindSQLite, Locator: "/x.db", PartOf: "gone"}); err == nil {
+		t.Fatal("a part of nothing was registered")
+	}
+}
+
 // TestSQLiteRepository_UpsertRoundTrip pins the SQL-level semantics the service
 // relies on: insert, lookup by owner+name and by id, the (owner, name) unique
 // constraint, update-in-place, list ordering, and delete.

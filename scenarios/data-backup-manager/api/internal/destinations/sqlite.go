@@ -60,7 +60,27 @@ FROM destinations
 ORDER BY name ASC
 LIMIT ?
 `
-	deleteDestSQL = `DELETE FROM destinations WHERE id = ?`
+	deleteDestSQL        = `DELETE FROM destinations WHERE id = ?`
+	deleteMeasurementSQL = `DELETE FROM destination_measurements WHERE destination_id = ?`
+	saveMeasurementSQL   = `
+INSERT INTO destination_measurements (destination_id, size_bytes, blob_count, free_bytes, measured_at, damage, damage_at)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(destination_id) DO UPDATE SET size_bytes = excluded.size_bytes, blob_count = excluded.blob_count,
+  free_bytes = excluded.free_bytes, measured_at = excluded.measured_at, damage = excluded.damage, damage_at = excluded.damage_at
+`
+	selectMeasurementSQL = `
+SELECT size_bytes, blob_count, free_bytes, measured_at, damage, damage_at FROM destination_measurements WHERE destination_id = ?
+`
+	saveMaintenanceSQL = `
+INSERT INTO destination_measurements (destination_id, cleaned_at, clean_seen_at, clean_held) VALUES (?, ?, ?, ?)
+ON CONFLICT(destination_id) DO UPDATE SET cleaned_at = excluded.cleaned_at, clean_seen_at = excluded.clean_seen_at, clean_held = excluded.clean_held
+`
+	selectMaintenanceSQL = `SELECT cleaned_at, clean_seen_at, clean_held FROM destination_measurements WHERE destination_id = ?`
+	saveOpeningSQL       = `
+INSERT INTO destination_measurements (destination_id, opening_ms) VALUES (?, ?)
+ON CONFLICT(destination_id) DO UPDATE SET opening_ms = excluded.opening_ms
+`
+	selectOpeningSQL = `SELECT opening_ms FROM destination_measurements WHERE destination_id = ?`
 )
 
 func (s *sqliteRepository) Create(ctx context.Context, d Destination) (Destination, error) {
@@ -162,7 +182,66 @@ func (s *sqliteRepository) Delete(ctx context.Context, id string) (bool, error) 
 	if err != nil {
 		return false, fmt.Errorf("delete destination %q rows: %w", id, err)
 	}
+	if _, err := s.db.ExecContext(ctx, deleteMeasurementSQL, id); err != nil {
+		return n > 0, fmt.Errorf("delete measurement of destination %q: %w", id, err)
+	}
 	return n > 0, nil
+}
+
+func (s *sqliteRepository) Measurement(ctx context.Context, id string) (Measurement, bool, error) {
+	var m Measurement
+	var measuredAt, damageAt string
+	err := s.db.QueryRowContext(ctx, selectMeasurementSQL, id).Scan(&m.SizeBytes, &m.BlobCount, &m.FreeBytes, &measuredAt, &m.Damage, &damageAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Measurement{}, false, nil
+	}
+	if err != nil {
+		return Measurement{}, false, fmt.Errorf("measurement of destination %q: %w", id, err)
+	}
+	m.MeasuredAt, _ = time.Parse(destTimeFormat, measuredAt)
+	m.DamageAt, _ = time.Parse(destTimeFormat, damageAt)
+	return m, true, nil
+}
+
+func (s *sqliteRepository) SaveMeasurement(ctx context.Context, id string, m Measurement) error {
+	if _, err := s.db.ExecContext(ctx, saveMeasurementSQL, id, m.SizeBytes, m.BlobCount, m.FreeBytes, formatTime(m.MeasuredAt), m.Damage, formatTime(m.DamageAt)); err != nil {
+		return fmt.Errorf("save measurement of destination %q: %w", id, err)
+	}
+	return nil
+}
+
+func (s *sqliteRepository) Maintenance(ctx context.Context, id string) (Maintenance, error) {
+	var m Maintenance
+	var done, looked string
+	err := s.db.QueryRowContext(ctx, selectMaintenanceSQL, id).Scan(&done, &looked, &m.Held)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return Maintenance{}, fmt.Errorf("maintenance of destination %q: %w", id, err)
+	}
+	m.DoneAt, _ = time.Parse(destTimeFormat, done)
+	m.LookedAt, _ = time.Parse(destTimeFormat, looked)
+	return m, nil
+}
+
+func (s *sqliteRepository) SaveMaintenance(ctx context.Context, id string, m Maintenance) error {
+	if _, err := s.db.ExecContext(ctx, saveMaintenanceSQL, id, formatTime(m.DoneAt), formatTime(m.LookedAt), m.Held); err != nil {
+		return fmt.Errorf("save maintenance of destination %q: %w", id, err)
+	}
+	return nil
+}
+
+func (s *sqliteRepository) Opening(ctx context.Context, id string) (time.Duration, error) {
+	var ms int64
+	if err := s.db.QueryRowContext(ctx, selectOpeningSQL, id).Scan(&ms); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 0, fmt.Errorf("opening time of destination %q: %w", id, err)
+	}
+	return time.Duration(ms) * time.Millisecond, nil
+}
+
+func (s *sqliteRepository) SaveOpening(ctx context.Context, id string, took time.Duration) error {
+	if _, err := s.db.ExecContext(ctx, saveOpeningSQL, id, took.Milliseconds()); err != nil {
+		return fmt.Errorf("save opening time of destination %q: %w", id, err)
+	}
+	return nil
 }
 
 type rowScanner interface {

@@ -83,7 +83,21 @@ func (a backupHistory) TargetLabels(ctx context.Context, ids []string) (map[stri
 			}
 			return nil, err
 		}
-		out[id] = destinationsH.TargetLabel{Owner: t.Owner, Name: t.Name}
+		out[id] = destinationsH.TargetLabel{Owner: t.Owner, Name: t.Name, Since: t.CreatedAt}
+	}
+	return out, nil
+}
+
+func (a backupHistory) MissingSources(ctx context.Context) (map[string]bool, error) {
+	statuses, err := a.runs.ListTargetStatus(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, s := range statuses {
+		if s.SourceMissing() {
+			out[s.TargetID] = true
+		}
 	}
 	return out, nil
 }
@@ -93,9 +107,22 @@ func (a backupHistory) ActiveRun(ctx context.Context, destinationID string) (boo
 	if err != nil || len(active) == 0 {
 		return false, err
 	}
-	plans, err := a.plans.List(ctx, 500)
+	writes, err := a.writesTo(ctx, destinationID)
 	if err != nil {
 		return false, err
+	}
+	for _, r := range active {
+		if writes[r.PlanID] {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (a backupHistory) writesTo(ctx context.Context, destinationID string) (map[string]bool, error) {
+	plans, err := a.plans.List(ctx, 500)
+	if err != nil {
+		return nil, err
 	}
 	writes := map[string]bool{}
 	for _, p := range plans {
@@ -105,12 +132,7 @@ func (a backupHistory) ActiveRun(ctx context.Context, destinationID string) (boo
 			}
 		}
 	}
-	for _, r := range active {
-		if writes[r.PlanID] {
-			return true, nil
-		}
-	}
-	return false, nil
+	return writes, nil
 }
 
 // TriggerRun asks for an automatic retry. It is recorded as a retry, not a

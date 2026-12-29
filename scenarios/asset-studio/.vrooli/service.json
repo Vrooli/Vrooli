@@ -145,7 +145,7 @@
         "degraded_behavior": "Derived variants are not produced and their absence is reported; the parent asset is still releasable. Automated conformance scoring degrades to operator-only judgement, which is the P0 behaviour regardless.",
         "supervision_precedence": "required"
       },
-      "browser-automation-studio": {
+      "device-control": {
         "enabled": false,
         "required": false,
         "startup_policy": "ignore",

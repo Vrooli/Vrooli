@@ -49,6 +49,18 @@ func TestTargetsService_Contract(t *testing.T) {
 		}
 	})
 
+	t.Run("RegisterTarget knows the target for the whole Postgres server", func(t *testing.T) {
+		for locator, want := range map[string]sources.SourceKind{"users": sources.KindPostgresUsers, "notes": sources.KindPostgres} {
+			svc := &mocks.FakeService{}
+			_, err := NewConnectHandler(Deps{Service: svc}).RegisterTarget(ctx, connect.NewRequest(&targetsv1.RegisterTargetRequest{
+				Owner: "postgres", Name: "databases", SourceKind: sourcesv1.SourceKind_SOURCE_KIND_POSTGRES, Locator: locator,
+			}))
+			if err != nil || svc.RegisterInputs[0].SourceKind != want {
+				t.Fatalf("%s was registered as %+v, %v", locator, svc.RegisterInputs, err)
+			}
+		}
+	})
+
 	t.Run("RegisterTarget surfaces invalid-argument", func(t *testing.T) {
 		svc := &mocks.FakeService{RegisterErr: targets.ErrInvalidTarget{Field: "owner", Reason: "required"}}
 		h := NewConnectHandler(Deps{Service: svc})

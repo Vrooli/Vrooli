@@ -11,10 +11,10 @@ import (
 	"brand-manager/internal/generation"
 
 	"connectrpc.com/connect"
-	aiv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai"
 	jobsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs"
 	jobsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs/jobs_v1connect"
 	opsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ops"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/shared"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -108,6 +108,7 @@ func (c *Client) RemoveObject(ctx context.Context, src, mask []byte) (generation
 		return generation.ImageOutput{}, generation.ErrImageJobFailed{Operation: "object_removal", Detail: err.Error()}
 	}
 	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("X-Image-Tools-App", "brand-manager")
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return generation.ImageOutput{}, generation.ErrImageBackendUnavailable{Detail: err.Error()}
@@ -117,7 +118,7 @@ func (c *Client) RemoveObject(ctx context.Context, src, mask []byte) (generation
 	if resp.StatusCode != http.StatusAccepted {
 		return generation.ImageOutput{}, submitStatusError("object_removal", resp.StatusCode, strings.TrimSpace(string(out)))
 	}
-	submit := &aiv1.SubmitAIResponse{}
+	submit := &sharedv1.SubmitAIResponse{}
 	if err := protojson.Unmarshal(out, submit); err != nil {
 		return generation.ImageOutput{}, generation.ErrImageJobFailed{Operation: "object_removal", Detail: "decode submit response: " + err.Error()}
 	}
@@ -125,7 +126,7 @@ func (c *Client) RemoveObject(ctx context.Context, src, mask []byte) (generation
 }
 
 // waitAndDownload blocks once on a submitted AI job and downloads its result.
-func (c *Client) waitAndDownload(ctx context.Context, baseURL string, submit *aiv1.SubmitAIResponse) (generation.ImageOutput, error) {
+func (c *Client) waitAndDownload(ctx context.Context, baseURL string, submit *sharedv1.SubmitAIResponse) (generation.ImageOutput, error) {
 	jobsClient := jobsconnect.NewJobsServiceClient(c.httpClient, baseURL)
 	waitResp, err := jobsClient.WaitJob(ctx, connect.NewRequest(&jobsv1.WaitJobRequest{Id: submit.GetJobId()}))
 	if err != nil {

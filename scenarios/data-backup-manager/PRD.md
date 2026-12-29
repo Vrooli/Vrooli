@@ -37,6 +37,7 @@
 - [ ] OT-P1-005 | First-customer migration | prompt-manager registers `store/teams/**` and stops committing it to git
 - [ ] OT-P1-006 | Alerting integration | Stale and failed backups surface through platform monitoring/notifications
 - [ ] OT-P1-007 | Supervised drive recovery | DBM remounts a positively checked, identity-bound backup volume through the control plane; when a risky repair is needed, it requests an exact Notification Hub decision, runs only after verified approval and fresh checks, and reports the terminal result
+- [ ] OT-P1-008 | Kept copies | Another app can keep one folder for some days, 30 unless it says otherwise, as a copy that was read back, and get it back whole
 
 ### 🟢 P2 – Future / expansion
 - [ ] OT-P2-001 | Additional backends | B2, GCS, Azure, and SFTP destinations via kopia

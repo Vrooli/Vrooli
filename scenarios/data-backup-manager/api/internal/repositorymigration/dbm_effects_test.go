@@ -5,11 +5,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"data-backup-manager/internal/destinationreadiness"
 	"data-backup-manager/internal/destinations"
 	destmocks "data-backup-manager/internal/destinations/mocks"
+	"data-backup-manager/internal/drills"
 	"data-backup-manager/internal/plans"
 	planmocks "data-backup-manager/internal/plans/mocks"
 	"data-backup-manager/internal/sources"
@@ -150,5 +153,25 @@ func TestDBMEffectsSwitchBindingsIsIdempotentAndPreservesOtherDestinations(t *te
 	}
 	if len(planSvc.UpdateInputs) != 1 {
 		t.Fatal("idempotent switch replay wrote plan a second time")
+	}
+}
+
+type slowDrills struct{ looks int }
+
+func (d *slowDrills) RunMigrationSnapshot(context.Context, string, string, string, string, string) (drills.Drill, error) {
+	return drills.Drill{ID: "drill", Status: drills.StatusRequested}, nil
+}
+
+func (d *slowDrills) Get(context.Context, string) (drills.Drill, error) {
+	if d.looks++; d.looks < 3 {
+		return drills.Drill{ID: "drill", Status: drills.StatusRunning}, nil
+	}
+	return drills.Drill{ID: "drill", Status: drills.StatusFailed, Error: "verification stopped after its limit"}, nil
+}
+
+func TestDBMEffectsWaitsForTheDrillsOwnEnd(t *testing.T) {
+	_, err := (&DBMEffects{Drills: &slowDrills{}, PollInterval: time.Millisecond}).Drill(t.Context(), "plan", "target", "dest", "snapshot", "key")
+	if err == nil || !strings.Contains(err.Error(), "stopped after its limit") {
+		t.Fatalf("error = %v, want the drill's own", err)
 	}
 }

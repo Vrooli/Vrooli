@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"data-backup-manager/internal/sources"
@@ -195,13 +196,13 @@ func (s *service) safetyLocation(ctx context.Context) (string, error) {
 // Target names RegisterScenarioTargets registers under owner=scenario. Kept
 // stable so a re-run upserts the same rows rather than creating duplicates.
 const (
-	postgresTargetName = "postgres"
-	dataDirTargetName  = "data"
-	nonDerivableKinds  = "redis, qdrant, sqlite"
-	nonDerivableReason = "not derivable from service.json (per-scenario prefix/collection/path); register explicitly via `targets register`"
-	postgresSkipReason = "scenario does not declare an enabled Postgres resource"
-	dataDirSkipReason  = "no durable data found at the conventional data directory"
-	postgresLocatorPfx = "vrooli_"
+	postgresTargetName    = "postgres"
+	dataDirTargetName     = "data"
+	nonDerivableKinds     = "redis, qdrant, sqlite"
+	nonDerivableReason    = "not derivable from service.json (per-scenario prefix/collection/path); register explicitly via `targets register`"
+	postgresKeptOutReason = "somebody keeps this database out of the backups"
+	postgresSkipReason    = "scenario does not declare an enabled Postgres resource"
+	dataDirSkipReason     = "no durable data found at the conventional data directory"
 )
 
 func (s *service) RegisterScenarioTargets(ctx context.Context, scenario string) (RegisterTargetsResult, error) {
@@ -217,15 +218,29 @@ func (s *service) RegisterScenarioTargets(ctx context.Context, scenario string) 
 
 	res := RegisterTargetsResult{Scenario: scenario}
 
-	// Postgres — the universal, override-free lifecycle convention: a scenario's
-	// database is always named vrooli_<scenario>. Registered when the scenario
-	// declares an enabled Postgres resource.
+	// Registered when the scenario declares an enabled Postgres resource.
 	if facts.UsesPostgres {
-		spec := ScenarioTargetSpec{Name: postgresTargetName, Kind: sources.KindPostgres, Locator: postgresLocatorPfx + scenario}
-		if err := s.deps.Targets.Register(ctx, scenario, spec.Name, spec.Kind, spec.Locator); err != nil {
-			return RegisterTargetsResult{}, fmt.Errorf("register postgres target: %w", err)
+		spec := ScenarioTargetSpec{Name: postgresTargetName, Kind: sources.KindPostgres, Locator: sources.PostgresDatabaseOf(scenario)}
+		known, err := s.deps.Targets.ListByOwner(ctx, scenario)
+		if err != nil {
+			return RegisterTargetsResult{}, fmt.Errorf("list targets for %q: %w", scenario, err)
 		}
-		res.Registered = append(res.Registered, spec)
+		has := slices.IndexFunc(known, func(t TargetRef) bool { return t.Kind == spec.Kind && t.Locator == spec.Locator })
+		keptOut := false
+		if has >= 0 {
+			spec.Name = known[has].Name
+		} else if keptOut, err = s.deps.Targets.DatabaseKeptOut(ctx, scenario, spec.Name, spec.Locator); err != nil {
+			return RegisterTargetsResult{}, fmt.Errorf("find out whether the database may be backed up: %w", err)
+		} else if !keptOut {
+			if err := s.deps.Targets.Register(ctx, scenario, spec.Name, spec.Kind, spec.Locator); err != nil {
+				return RegisterTargetsResult{}, fmt.Errorf("register postgres target: %w", err)
+			}
+		}
+		if keptOut {
+			res.Skipped = append(res.Skipped, SkippedNote{Kind: string(spec.Kind), Reason: postgresKeptOutReason})
+		} else {
+			res.Registered = append(res.Registered, spec)
+		}
 	} else {
 		res.Skipped = append(res.Skipped, SkippedNote{Kind: string(sources.KindPostgres), Reason: postgresSkipReason})
 	}

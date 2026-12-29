@@ -36,12 +36,24 @@ def build_preview(
     if not campaign or not lead:
         raise ValueError(f"unknown campaign/lead {campaign_id}/{lead_id}")
     state = store.get_state(conn, campaign_id, lead_id)
-    packet = packet_mod.generate_packet(
-        conn, campaign_id, lead_id, setup=setup, dry_run=True, register=register
-    )
     evaluation = rules_mod.evaluate(
         conn, campaign_id, lead_id, channel="email", stage="prepare", setup=setup, register=register
     )
+    hold_card = evaluation["status"] == "blocked"
+    if hold_card:
+        # A blocked/legal-doubt case must still reach a human as a hold card, without
+        # generating or exposing a contact route or message draft.
+        packet = {
+            "recipient_display": "Withheld while the route is blocked",
+            "subject": "No message prepared",
+            "body": "No message was prepared because a rule blocks this route.",
+            "missing_tokens": [],
+            "required_tokens": [],
+        }
+    else:
+        packet = packet_mod.generate_packet(
+            conn, campaign_id, lead_id, setup=setup, dry_run=True, register=register
+        )
     qual = store.lead_qualification(conn, campaign_id, lead_id)
     approvals = conn.execute(
         "SELECT * FROM approvals WHERE campaign_id=? AND lead_id=? ORDER BY updated_at DESC",
@@ -75,6 +87,7 @@ def build_preview(
         "approval_state": approval_state,
         "packet": packet,
         "rules": evaluation,
+        "hold_card": hold_card,
         "qualification": qual,
         "proof_assets": proof_assets,
         "evidence_refs": evidence_refs,
@@ -89,9 +102,22 @@ def render_preview_html(preview: dict) -> str:
     pkt = preview["packet"]
     rules = preview["rules"]
     qual = preview["qualification"]
+
+    def sources_html(check: dict) -> str:
+        parts = []
+        for source in check.get("sources", []):
+            url = source.get("url")
+            if not url:
+                continue
+            label = _esc(source.get("label") or "Rule source")
+            extra = (" · " + _esc(source["checked_on"]) if source.get("checked_on") else "")
+            clause = (" — " + _esc(source["clause"]) if source.get("clause") else "")
+            parts.append(f'<br><a rel="noreferrer" target="_blank" href="{_esc(url)}">{label}</a>{extra}{clause}')
+        return "".join(parts)
+
     check_rows = "".join(
         f"<tr><td><span class='pill {c['status']}'>{_esc(c['status'])}</span></td>"
-        f"<td><code>{_esc(c['id'])}</code></td><td>{_esc(c['detail'])}</td></tr>"
+        f"<td><code>{_esc(c['id'])}</code></td><td>{_esc(c['detail'])}{sources_html(c)}</td></tr>"
         for c in rules["checks"]
     )
     proof_items = "".join(
@@ -104,6 +130,35 @@ def render_preview_html(preview: dict) -> str:
     blocks = ", ".join(rules["blocks"]) or "none"
     missing = ", ".join(pkt["missing_tokens"]) or "none"
     q = qual
+    is_hold = preview.get("hold_card", False)
+    choices_html = (
+        "<aside><strong>Route blocked.</strong> This is a hold card for human review. It has no recipient address or message, cannot approve anything, and authorizes no contact or send.</aside>"
+        if is_hold else """<h2>Operator choices (in real Vrooli Mail / Notification Hub)</h2>
+  <div class="option"><strong>Approve exact revision</strong> — records approval bound to the current draft revision. An authorized caller may then deliver only with a current send grant; delivery is mirrored by receipt.</div>
+  <div class="option"><strong>Edit and resubmit</strong> — changes create a new draft revision; previous approval never carries forward. A new review is required.</div>
+  <div class="option"><strong>Decline</strong> — no send; close this packet for this strategy unless the operator reopens it with reasons.</div>
+  <div class="option"><strong>Do nothing</strong> — nothing is sent; the request waits. Silence is not approval and triggers no automatic follow-up.</div>"""
+    )
+    what_approving = (
+        "<p>No contact or message is prepared for approval while this route is blocked.</p>"
+        if is_hold else """<ol>
+    <li>The exact recipient route shown above (SCRYR identity verified from the private store, never printed here).</li>
+    <li>The exact subject and message body plus the operator-approved sender identity, business name, postal address and working opt-out footer.</li>
+    <li>The dated rule-register verdict, qualification evidence and linked proof asset(s).</li>
+    <li>A one-to-one outreach message — not a publication, bulk campaign, call, SMS or postcard; no automatic follow-up is authorized.</li>
+  </ol>"""
+    )
+    card_intro = (
+        "A static hold card for a blocked route. It cannot approve, edit, send or record anything. No message or contact details are prepared."
+        if is_hold else
+        "A static preview of the exact-revision decision the operator would see. It cannot approve, edit, send or record anything. Real approval happens only in Vrooli Mail / Notification Hub; delivery additionally requires a current send grant and an authorized caller. This preview does not mean a draft was submitted."
+    )
+    content_heading = "Held route" if is_hold else "Exact recipient and message"
+    footer_consequence = (
+        "The route stays blocked; no contact, message approval or send occurs."
+        if is_hold else
+        "The packet remains prepared_not_submitted; no send, no follow-up, no record of approval."
+    )
     return f"""<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
@@ -136,9 +191,9 @@ def render_preview_html(preview: dict) -> str:
   <h1>{_esc(preview['campaign_title'])} — {_esc(preview['lead_id'])}</h1>
   <p class="meta">Campaign <code>{_esc(preview['campaign'])}</code> · Line {_esc(preview['line'])} · Project {_esc(preview['project'])} · Campaign status <code>{_esc(preview['campaign_status'])}</code> · Conversation phase <code>{_esc(preview['state_phase'])}</code> · Approval mirror <code>{_esc(preview['approval_state'])}</code></p>
 
-  <aside><strong>What this page is.</strong> A static preview of the exact-revision decision the operator would see. It cannot approve, edit, send or record anything. Real approval happens only in Vrooli Mail / Notification Hub; delivery additionally requires a current send grant and an authorized caller. This preview does <strong>not</strong> mean a draft was submitted.</aside>
+  <aside><strong>What this page is.</strong> {_esc(card_intro)}</aside>
 
-  <h2>Exact recipient and message</h2>
+  <h2>{_esc(content_heading)}</h2>
   <p><strong>To:</strong> {_esc(pkt['recipient_display'])}<br>
   <span class="meta">{_esc(preview['recipient_note'])}</span></p>
   <p><strong>Subject:</strong> {_esc(pkt['subject'])}</p>
@@ -162,23 +217,14 @@ __APPROVED_FOOTER_SENDER_IDENTITY_AND_OPT_OUT__</div>
   <p><strong>Campaign evidence refs:</strong></p><ul>{evidence_items}</ul>
   <p><strong>Complete branch script:</strong> <code>scenarios/content-desk/outreach/sequences/</code> — every reply class, exits and suppression are defined; reply routing stages drafts only.</p>
 
-  <h2>Operator choices (in real Vrooli Mail / Notification Hub)</h2>
-  <div class="option"><strong>Approve exact revision</strong> — records approval bound to the current draft revision. An authorized caller may then deliver only with a current send grant; delivery is mirrored by receipt.</div>
-  <div class="option"><strong>Edit and resubmit</strong> — changes create a new draft revision; previous approval never carries forward. A new review is required.</div>
-  <div class="option"><strong>Decline</strong> — no send; close this packet for this strategy unless the operator reopens it with reasons.</div>
-  <div class="option"><strong>Do nothing</strong> — nothing is sent; the request waits. Silence is not approval and triggers no automatic follow-up.</div>
+  {choices_html}
 
-  <h2>What the operator is approving (when they approve)</h2>
-  <ol>
-    <li>The exact recipient route shown above (SCRYR identity verified from the private store, never printed here).</li>
-    <li>The exact subject and message body plus the operator-approved sender identity, business name, postal address and working opt-out footer.</li>
-    <li>The dated rule-register verdict, qualification evidence and linked proof asset(s).</li>
-    <li>A one-to-one outreach message — not a publication, bulk campaign, call, SMS or postcard; no automatic follow-up is authorized.</li>
-  </ol>
+  <h2>{'Next action' if is_hold else 'What the operator is approving (when they approve)'}</h2>
+  {what_approving}
 
   <div class="footer">
     <p><strong>Hard boundary.</strong> Agents never approve and never hold a send credential. Approval is bound to the exact draft revision in Vrooli Mail; a revision mismatch is refused by the receipt state machine. No recipient was contacted in creating this preview.</p>
-    <p><strong>Consequence of silence:</strong> the packet remains prepared_not_submitted; no send, no follow-up, no record of approval. <strong>Consequence of decline:</strong> no send and no further contact on this strategy unless operator-reopened.</p>
+    <p><strong>Consequence of silence:</strong> {_esc(footer_consequence)} <strong>Consequence of decline:</strong> no send and no further contact on this strategy unless operator-reopened.</p>
   </div>
 </main>
 </html>

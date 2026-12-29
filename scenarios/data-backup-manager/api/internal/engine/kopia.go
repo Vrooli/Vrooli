@@ -20,6 +20,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os/exec"
@@ -29,6 +30,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"data-backup-manager/internal/effectguard"
 
@@ -206,11 +208,25 @@ type SnapshotMetadata struct {
 	OverrideSource string
 	// Tags are key:value pairs passed through to kopia (repeatable --tags).
 	Tags []string
+	// Everything takes files that kopia would leave out by its own rules: those
+	// a .kopiaignore names, and folders marked as caches. It is set on the
+	// source, so it needs an OverrideSource in kopia's user@host:/path form.
+	Everything bool
+	// Compress stores the data compressed; kopia does not do so by itself. What
+	// the store has already is not stored again. It needs an OverrideSource.
+	Compress bool
+	// Keep replaces the source's retention numbers before the snapshot is made,
+	// because kopia removes old snapshots by them while it makes a new one. The
+	// zero value leaves them. It needs an OverrideSource.
+	Keep RetentionPolicy
 }
 
 // Snapshot is a kopia snapshot reference produced/listed by the engine.
 type Snapshot struct {
 	ID             string
+	// Incomplete marks a checkpoint or capture that reported unreadable data.
+	// Such snapshots can appear in listings alongside completed snapshots.
+	Incomplete     bool
 	Path           string
 	FileCount      int64
 	DirCount       int64
@@ -253,6 +269,11 @@ type KopiaEngine interface {
 	// validated absolute path. It must not create a repository or change its
 	// credential identity.
 	RepoRebind(ctx context.Context, repo, absolutePath string) error
+	// RepoRegisteredPath is the filesystem path a repository name is connected
+	// to. It is empty when it has none, and when resource-kopia wants the
+	// repository connected anew. It does not touch the repository, so a caller
+	// can leave out a RepoRebind that would change nothing.
+	RepoRegisteredPath(ctx context.Context, repo string) (string, error)
 	// RepoInventoryAt enumerates an explicit filesystem repository read-only
 	// without rebinding the registered name or changing repository contents.
 	RepoInventoryAt(ctx context.Context, repo, absolutePath string) ([]Snapshot, error)
@@ -266,6 +287,13 @@ type KopiaEngine interface {
 	PassphraseRef(repo string) string
 	// RepoStats reports current repository usage in bytes (for storage caps).
 	RepoStats(ctx context.Context, repo string) (RepoStats, error)
+	// RepoMaintenance reads who may clean a repository up and when that was
+	// last done.
+	RepoMaintenance(ctx context.Context, repo string) (Maintenance, error)
+	// RepoMaintain cleans a repository up: kopia merges its indexes and deletes
+	// what no snapshot has needed for a day. It may be cut off at any moment
+	// and goes on the next time, and backups may run beside it.
+	RepoMaintain(ctx context.Context, repo string) error
 	// RepoDelete removes local resource-kopia metadata and credential refs for
 	// a destination repository.
 	RepoDelete(ctx context.Context, repo string) error
@@ -286,6 +314,9 @@ type KopiaEngine interface {
 	// SnapshotVerify verifies a snapshot's restorability; verifyPercent in
 	// [0,100] controls how many files are byte-verified (100 = full).
 	SnapshotVerify(ctx context.Context, repo, snapshotID string, verifyPercent int) error
+	// SnapshotDelete removes one snapshot, for copies that end on a day of
+	// their own. A source that repeats uses ApplyRetention.
+	SnapshotDelete(ctx context.Context, repo, snapshotID string) error
 	// BrowseSnapshot lists entries within a snapshot, optionally under path.
 	BrowseSnapshot(ctx context.Context, repo, snapshotID, path string) ([]SnapshotEntry, error)
 	// ApplyRetention applies the count and time-bucket policy and enforces it now. source must be the exact identity
@@ -322,11 +353,18 @@ func (r ExecRunner) command(ctx context.Context, args ...string) *exec.Cmd {
 	if ctx.Done() != nil {
 		configureKopiaConnectProcess(cmd)
 	}
+	// Otherwise resource-kopia first rebuilds itself after any change to its
+	// sources, and refuses the command when the host has no room for that.
+	cmd.Env = append(cmd.Environ(), latencyBound+"=1")
 	if r.RequiredFilesystemUUID != "" {
-		cmd.Env = append(cmd.Environ(), "KOPIA_REQUIRE_FILESYSTEM_UUID="+r.RequiredFilesystemUUID)
+		cmd.Env = append(cmd.Env, "KOPIA_REQUIRE_FILESYSTEM_UUID="+r.RequiredFilesystemUUID)
 	}
 	return cmd
 }
+
+// latencyBound makes a Vrooli CLI run as it is installed and leave a refresh
+// to the background. cli-core's cliutil.LatencyBoundEnvVar declares it.
+const latencyBound = "VROOLI_CLI_LATENCY_BOUND"
 
 // Run executes Binary with args and returns combined stdout. A non-zero exit
 // surfaces as an error wrapping stderr so callers can record a failed run.
@@ -334,17 +372,80 @@ func (r ExecRunner) Run(ctx context.Context, args ...string) ([]byte, error) {
 	if err := effectguard.Check(ctx); err != nil {
 		return nil, err
 	}
+	return r.run(ctx, args)
+}
+
+func (r ExecRunner) run(ctx context.Context, args []string) ([]byte, error) {
+	ctx, attention := attend(ctx)
+	defer attention.end()
 	cmd := r.command(ctx, args...)
 	bin := cmd.Args[0]
-	out, err := cmd.Output()
-	if err != nil {
-		var exitErr *exec.ExitError
-		if ok := asExitError(err, &exitErr); ok {
-			return nil, fmt.Errorf("%s %v: %w: %s", bin, args, err, string(exitErr.Stderr))
-		}
+	var stdout bytes.Buffer
+	var stderr edges
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("%s %v: %w", bin, args, err)
 	}
-	return out, nil
+	attention.to(cmd.Process.Pid)
+	if err := cmd.Wait(); err != nil {
+		return nil, fmt.Errorf("%s %v: %w: %s", bin, args, stoppedBy(ctx, cmd, args, err), stderr.String())
+	}
+	return stdout.Bytes(), nil
+}
+
+// edges keeps the beginning and the end of what a command says about itself.
+// Its reason for failing is at the end, after any amount of progress.
+type edges struct{ head, tail []byte }
+
+const edgeBytes = 16 << 10
+
+func (e *edges) Write(p []byte) (int, error) {
+	n := len(p)
+	if room := edgeBytes - len(e.head); room > 0 {
+		room = min(room, len(p))
+		e.head, p = append(e.head, p[:room]...), p[room:]
+	}
+	e.tail = append(e.tail, p...)
+	if extra := len(e.tail) - edgeBytes; extra > 0 {
+		e.tail = append(e.tail[:0], e.tail[extra:]...)
+	}
+	return n, nil
+}
+
+func (e *edges) String() string { return string(e.head) + string(e.tail) }
+
+// stoppedBy names ctx as the cause of a command that ctx ended: a killed command
+// reports only its signal, which reads like a broken repository. It also waits
+// for the command's native child, which outlives it for as long as the disk
+// holds it.
+func stoppedBy(ctx context.Context, cmd *exec.Cmd, args []string, err error) error {
+	if ctx.Err() == nil {
+		return err
+	}
+	if cmd.Process != nil {
+		wait, cancel := context.WithTimeout(context.Background(), probeChildWait)
+		if readsWholeCopy(args) {
+			wait, cancel = context.WithCancel(context.Background())
+		}
+		awaitKopiaProcesses(wait, cmd.Process.Pid)
+		cancel()
+	}
+	cause := context.Cause(ctx)
+	if errors.Is(err, cause) {
+		return err
+	}
+	return fmt.Errorf("%w (%w)", err, cause)
+}
+
+// probeChildWait keeps the time limits of short checks: a disk that hangs must
+// not hold the run or the health answer that asked.
+const probeChildWait = 5 * time.Second
+
+// readsWholeCopy names the commands that are over only when nothing of them
+// runs any more: they load the disk for hours, and a restore still writes into
+// the folder its caller is about to remove.
+func readsWholeCopy(args []string) bool {
+	return len(args) > 1 && args[0] == "snapshot" && (args[1] == "restore" || args[1] == "verify")
 }
 
 // RunLimited bounds stdout for commands whose JSON can be attacker-controlled
@@ -353,6 +454,8 @@ func (r ExecRunner) RunLimited(ctx context.Context, limit int64, args ...string)
 	if err := effectguard.Check(ctx); err != nil {
 		return nil, err
 	}
+	ctx, attention := attend(ctx)
+	defer attention.end()
 	cmd := r.command(ctx, args...)
 	bin := cmd.Args[0]
 	stdout, err := cmd.StdoutPipe()
@@ -365,6 +468,7 @@ func (r ExecRunner) RunLimited(ctx context.Context, limit int64, args ...string)
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
+	attention.to(cmd.Process.Pid)
 	out, readErr := io.ReadAll(io.LimitReader(stdout, limit+1))
 	if readErr != nil {
 		_ = cmd.Process.Kill()
@@ -377,7 +481,7 @@ func (r ExecRunner) RunLimited(ctx context.Context, limit int64, args ...string)
 		return nil, fmt.Errorf("%s output exceeded %d-byte limit", bin, limit)
 	}
 	if err := cmd.Wait(); err != nil {
-		return nil, fmt.Errorf("%s %v: %w: %s", bin, args, err, stderr.String())
+		return nil, fmt.Errorf("%s %v: %w: %s", bin, args, stoppedBy(ctx, cmd, args, err), stderr.String())
 	}
 	return out, nil
 }
@@ -397,16 +501,6 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 		_, _ = b.Buffer.Write(p)
 	}
 	return original, nil
-}
-
-// asExitError is a tiny errors.As shim kept local so kopia.go's import block
-// stays minimal and the ExecRunner reads top-to-bottom.
-func asExitError(err error, target **exec.ExitError) bool {
-	if ee, ok := err.(*exec.ExitError); ok {
-		*target = ee
-		return true
-	}
-	return false
 }
 
 // KopiaCLI is the production KopiaEngine. It builds resource-kopia argv and
@@ -504,6 +598,29 @@ func (k *KopiaCLI) RepoRebind(ctx context.Context, repo, absolutePath string) er
 	return nil
 }
 
+// RepoRegisteredPath reads resource-kopia's own list, not the repository.
+func (k *KopiaCLI) RepoRegisteredPath(ctx context.Context, repo string) (string, error) {
+	out, err := k.Runner.Run(ctx, "repo", "list", "--json")
+	if err != nil {
+		return "", fmt.Errorf("repo list: %w", err)
+	}
+	var entries []struct {
+		Name      string `json:"name"`
+		Backend   string `json:"backend"`
+		Path      string `json:"path"`
+		Reconnect bool   `json:"reconnect"`
+	}
+	if err := json.Unmarshal(out, &entries); err != nil {
+		return "", fmt.Errorf("repo list: parse json: %w", err)
+	}
+	for _, entry := range entries {
+		if entry.Name == repo && entry.Backend == BackendFilesystem && !entry.Reconnect {
+			return entry.Path, nil
+		}
+	}
+	return "", nil
+}
+
 // PassphraseRef derives the credential-authority reference for a repository's
 // passphrase. It deliberately performs no credential I/O and never risks
 // touching a secret.
@@ -518,6 +635,11 @@ func (k *KopiaCLI) PassphraseRef(repo string) string {
 func (k *KopiaCLI) RepoStatus(ctx context.Context, repo string) (RepoStatus, error) {
 	out, err := k.Runner.Run(ctx, "repo", "status", "--name", repo, "--json")
 	if err != nil {
+		if ctx.Err() == nil && strings.Contains(err.Error(), "signal: killed") {
+			// resource-kopia ends this command itself after 90 seconds. A large
+			// repository on a slow disk takes longer to open than that.
+			err = fmt.Errorf("%w (%w)", err, context.DeadlineExceeded)
+		}
 		return RepoStatus{}, fmt.Errorf("repo status %q: %w", repo, err)
 	}
 	// kopia `repository status --json` is passed through verbatim; probe the
@@ -545,6 +667,55 @@ func (k *KopiaCLI) RepoStats(ctx context.Context, repo string) (RepoStats, error
 		SizeBytes: firstInt(raw, "physicalBytes", "sizeBytes", "Size", "totalSize", "TotalPackedSize"),
 		BlobCount: firstInt(raw, "blobCount"),
 	}, nil
+}
+
+// Maintenance is what a repository keeps about its own upkeep.
+type Maintenance struct {
+	// Owner is the one user@host that kopia lets clean the repository up.
+	Owner string
+	// LastFull is when it was last cleaned up completely; zero is never.
+	LastFull time.Time
+}
+
+func (k *KopiaCLI) RepoMaintenance(ctx context.Context, repo string) (Maintenance, error) {
+	out, err := k.Runner.Run(ctx, "maintenance", "info", "--repo", repo, "--json")
+	if err != nil {
+		return Maintenance{}, fmt.Errorf("maintenance info %q: %w", repo, err)
+	}
+	var info struct {
+		Owner    string `json:"owner"`
+		Schedule struct {
+			Runs map[string][]struct {
+				End     time.Time `json:"end"`
+				Success bool      `json:"success"`
+			} `json:"runs"`
+		} `json:"schedule"`
+	}
+	if err := json.Unmarshal(out, &info); err != nil {
+		return Maintenance{}, fmt.Errorf("maintenance info %q: parse json: %w", repo, err)
+	}
+	// The first and the last step of a full run. One that was cut off between
+	// them is not complete.
+	full := Maintenance{Owner: info.Owner}
+	for i, step := range []string{"snapshot-gc", "cleanup-logs"} {
+		var last time.Time
+		for _, run := range info.Schedule.Runs[step] {
+			if run.Success && run.End.After(last) {
+				last = run.End
+			}
+		}
+		if i == 0 || last.Before(full.LastFull) {
+			full.LastFull = last
+		}
+	}
+	return full, nil
+}
+
+func (k *KopiaCLI) RepoMaintain(ctx context.Context, repo string) error {
+	if _, err := k.Runner.Run(ctx, "maintenance", "run", "--repo", repo, "--full"); err != nil {
+		return fmt.Errorf("maintenance run %q: %w", repo, err)
+	}
+	return nil
 }
 
 var (
@@ -841,6 +1012,24 @@ func (k *KopiaCLI) RepoDelete(ctx context.Context, repo string) error {
 }
 
 func (k *KopiaCLI) SnapshotCreate(ctx context.Context, repo, path string, meta SnapshotMetadata) (Snapshot, error) {
+	var settings []string
+	if meta.Everything {
+		settings = append(settings, "--everything")
+	}
+	if meta.Everything || meta.Compress {
+		settings = append(settings, "--compression", "zstd")
+	}
+	if meta.Keep != (RetentionPolicy{}) {
+		settings = append(settings, meta.Keep.args()...)
+	}
+	if len(settings) > 0 {
+		if meta.OverrideSource == "" {
+			return Snapshot{}, fmt.Errorf("snapshot create repo=%q path=%q: settings for a snapshot need a source of its own", repo, path)
+		}
+		if err := k.setPolicy(ctx, repo, meta.OverrideSource, settings...); err != nil {
+			return Snapshot{}, err
+		}
+	}
 	args := []string{"snapshot", "create", "--repo", repo, "--path", path}
 	if meta.Description != "" {
 		args = append(args, "--description", meta.Description)
@@ -924,6 +1113,7 @@ func (k *KopiaCLI) snapshotList(ctx context.Context, repo string, args []string)
 		tags := snapshotTags(m)
 		snaps = append(snaps, Snapshot{
 			ID:             firstString(m, "id", "ID"),
+			Incomplete:     firstString(m, "incomplete", "incompleteReason") != "" || snapshotCount(m, "errorCount") > 0 || snapshotRootCount(m, "errors") > 0,
 			Source:         snapshotSource(m),
 			StartTime:      firstString(m, "startTime", "StartTime"),
 			SizeBytes:      snapshotSize(m),
@@ -940,6 +1130,16 @@ func (k *KopiaCLI) snapshotList(ctx context.Context, repo string, args []string)
 func (k *KopiaCLI) SnapshotRestore(ctx context.Context, repo, snapshotID, target string) error {
 	if _, err := k.Runner.Run(ctx, "snapshot", "restore", "--repo", repo, "--snapshot", snapshotID, "--target", target); err != nil {
 		return fmt.Errorf("snapshot restore repo=%q snapshot=%q: %w", repo, snapshotID, err)
+	}
+	return nil
+}
+
+func (k *KopiaCLI) SnapshotDelete(ctx context.Context, repo, snapshotID string) error {
+	if strings.TrimSpace(snapshotID) == "" {
+		return fmt.Errorf("snapshot delete repo=%q: which snapshot is required", repo)
+	}
+	if _, err := k.Runner.Run(ctx, "snapshot", "delete", "--repo", repo, "--snapshot", snapshotID); err != nil {
+		return fmt.Errorf("snapshot delete repo=%q snapshot=%q: %w", repo, snapshotID, err)
 	}
 	return nil
 }
@@ -999,8 +1199,19 @@ func (k *KopiaCLI) BrowseSnapshot(ctx context.Context, repo, snapshotID, path st
 	return out2, nil
 }
 
-// gfsBuckets are kopia's time-bucketed retention counts.
-var gfsBuckets = []string{"--keep-hourly", "--keep-daily", "--keep-weekly", "--keep-monthly", "--keep-annual"}
+func (p RetentionPolicy) args() []string {
+	return []string{
+		"--keep-latest", strconv.Itoa(p.KeepLatest), "--keep-hourly", strconv.Itoa(p.KeepHourly), "--keep-daily", strconv.Itoa(p.KeepDaily),
+		"--keep-weekly", strconv.Itoa(p.KeepWeekly), "--keep-monthly", strconv.Itoa(p.KeepMonthly), "--keep-annual", strconv.Itoa(p.KeepAnnual),
+	}
+}
+
+func (k *KopiaCLI) setPolicy(ctx context.Context, repo, source string, settings ...string) error {
+	if _, err := k.Runner.Run(ctx, append([]string{"policy", "set", "--repo", repo, "--path", source}, settings...)...); err != nil {
+		return fmt.Errorf("policy set repo=%q source=%q: %w", repo, source, err)
+	}
+	return nil
+}
 
 func (k *KopiaCLI) ApplyRetention(ctx context.Context, repo, source string, policy RetentionPolicy) (int, error) {
 	if strings.TrimSpace(source) == "" {
@@ -1012,13 +1223,8 @@ func (k *KopiaCLI) ApplyRetention(ctx context.Context, repo, source string, poli
 	if policy.KeepLatest+policy.KeepHourly+policy.KeepDaily+policy.KeepWeekly+policy.KeepMonthly+policy.KeepAnnual == 0 {
 		return 0, fmt.Errorf("apply retention repo=%q source=%q: at least one retention tier must be positive", repo, source)
 	}
-	args := []string{"policy", "set", "--repo", repo, "--path", source, "--keep-latest", strconv.Itoa(policy.KeepLatest)}
-	values := []int{policy.KeepHourly, policy.KeepDaily, policy.KeepWeekly, policy.KeepMonthly, policy.KeepAnnual}
-	for i, bucket := range gfsBuckets {
-		args = append(args, bucket, strconv.Itoa(values[i]))
-	}
-	if _, err := k.Runner.Run(ctx, args...); err != nil {
-		return 0, fmt.Errorf("policy set repo=%q source=%q: %w", repo, source, err)
+	if err := k.setPolicy(ctx, repo, source, policy.args()...); err != nil {
+		return 0, err
 	}
 	// kopia expires only while creating the next snapshot of a source, so a
 	// policy set after this run's snapshot would not bound anything until the

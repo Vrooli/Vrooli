@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,8 +13,10 @@ import (
 	apidb "github.com/vrooli/api-core/database"
 
 	localdb "data-backup-manager/internal/database"
+	"data-backup-manager/internal/destinationreadiness"
 	"data-backup-manager/internal/engine"
 	"data-backup-manager/internal/failures"
+	"data-backup-manager/internal/makeway"
 	"data-backup-manager/internal/runs"
 	runsmocks "data-backup-manager/internal/runs/mocks"
 	"data-backup-manager/internal/sources"
@@ -40,18 +44,28 @@ func newRunsDB(t *testing.T) *sql.DB {
 // every other seam. Returns the service and the fakes the test asserts on.
 func buildService(t *testing.T, plan runs.PlanForRun, targets map[string]runs.TargetForRun, blockFn func(string, int64) (bool, string, error)) (runs.Service, *mocks.FakeKopiaEngine, *runsmocks.FakeEventSink, *sourcesmocks.FakeCapturer) {
 	t.Helper()
+	return buildServiceOn(t, plan, targets, &runsmocks.FakeDestinationLookup{BlockFn: blockFn}, nil)
+}
+
+// buildServiceOn is buildService with these destinations, and with disks that
+// others read in the background.
+func buildServiceOn(t *testing.T, plan runs.PlanForRun, targets map[string]runs.TargetForRun, dests *runsmocks.FakeDestinationLookup, disks *makeway.Disks) (runs.Service, *mocks.FakeKopiaEngine, *runsmocks.FakeEventSink, *sourcesmocks.FakeCapturer) {
+	t.Helper()
 	repo := runs.NewSQLiteRepository(newRunsDB(t), scheduletest.New(time.Time{}))
 	eng := &mocks.FakeKopiaEngine{}
 	capt := &sourcesmocks.FakeCapturer{SourceKind: sources.KindFilesystem}
 	registry := sources.NewRegistry(capt)
 	events := &runsmocks.FakeEventSink{}
 
-	dests := map[string]runs.DestinationForRun{"dst-1": {ID: "dst-1", Name: "nightly"}}
+	if dests.Destinations == nil {
+		dests.Destinations = map[string]runs.DestinationForRun{"dst-1": {ID: "dst-1", Name: "nightly"}}
+	}
 	svc := runs.NewService(runs.Deps{
 		Repo:         repo,
 		Plans:        &runsmocks.FakePlanLookup{Plans: map[string]runs.PlanForRun{plan.ID: plan}},
 		Targets:      &runsmocks.FakeTargetLookup{Targets: targets},
-		Destinations: &runsmocks.FakeDestinationLookup{Destinations: dests, BlockFn: blockFn},
+		Destinations: dests,
+		Disks:        disks,
 		Engine:       eng,
 		Sources:      registry,
 		Events:       events,
@@ -86,7 +100,7 @@ func finishSeededRun(t *testing.T, ctx context.Context, repo runs.Repository, id
 	if err := repo.UpdateRunStatus(ctx, id, runs.EventStartSnapshot); err != nil {
 		t.Fatalf("start seeded run snapshot: %v", err)
 	}
-	if err := repo.FinishRun(ctx, id, runs.EventComplete, "", at, 0); err != nil {
+	if err := repo.FinishRun(ctx, id, runs.EventComplete, "", at); err != nil {
 		t.Fatalf("finish seeded run: %v", err)
 	}
 }
@@ -110,7 +124,7 @@ func TestSQLiteTargetStatusesExposeStableFailureCause(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("save failed outcome: %v", err)
 	}
-	if err := repo.FinishRun(ctx, run.ID, runs.EventFail, "", run.StartedAt.Add(time.Minute), 0); err != nil {
+	if err := repo.FinishRun(ctx, run.ID, runs.EventFail, "", run.StartedAt.Add(time.Minute)); err != nil {
 		t.Fatalf("finish run: %v", err)
 	}
 	statuses, err := repo.TargetStatuses(ctx, []string{"target"})
@@ -144,7 +158,7 @@ func TestTargetDestinationStatusesTrackEachSuccessfulCopy(t *testing.T) {
 		if status != runs.OutcomeSucceeded {
 			event = runs.EventFail
 		}
-		if err := repo.FinishRun(ctx, run.ID, event, "", finished, 0); err != nil {
+		if err := repo.FinishRun(ctx, run.ID, event, "", finished); err != nil {
 			t.Fatalf("FinishRun: %v", err)
 		}
 	}
@@ -168,7 +182,7 @@ func TestRunRepositoryRejectsInvalidEventsAndOutcomeMismatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateRun: %v", err)
 	}
-	if err := repo.FinishRun(ctx, created.ID, runs.EventComplete, "", time.Now().UTC(), 0); err == nil {
+	if err := repo.FinishRun(ctx, created.ID, runs.EventComplete, "", time.Now().UTC()); err == nil {
 		t.Fatal("cannot complete a run before capture and snapshot")
 	}
 	got, err := repo.GetRun(ctx, created.ID)
@@ -178,7 +192,7 @@ func TestRunRepositoryRejectsInvalidEventsAndOutcomeMismatch(t *testing.T) {
 	if err := repo.UpdateRunStatus(ctx, created.ID, runs.EventStartCapture); err != nil {
 		t.Fatalf("start capture: %v", err)
 	}
-	if err := repo.FinishRun(ctx, created.ID, runs.EventComplete, "", time.Now().UTC(), 0); err == nil {
+	if err := repo.FinishRun(ctx, created.ID, runs.EventComplete, "", time.Now().UTC()); err == nil {
 		t.Fatal("cannot complete a run before snapshot")
 	}
 	if err := repo.UpdateRunStatus(ctx, created.ID, runs.EventStartSnapshot); err != nil {
@@ -187,17 +201,17 @@ func TestRunRepositoryRejectsInvalidEventsAndOutcomeMismatch(t *testing.T) {
 	if err := repo.SaveOutcome(ctx, created.ID, runs.TargetOutcome{TargetID: "target", DestinationID: "dest", Status: runs.OutcomeFailed}); err != nil {
 		t.Fatalf("save failed target outcome: %v", err)
 	}
-	if err := repo.FinishRun(ctx, created.ID, runs.EventComplete, "", time.Now().UTC(), 0); err == nil {
+	if err := repo.FinishRun(ctx, created.ID, runs.EventComplete, "", time.Now().UTC()); err == nil {
 		t.Fatal("terminal success must agree with the persisted target outcomes")
 	}
 	got, err = repo.GetRun(ctx, created.ID)
 	if err != nil || got.Status != runs.RunSnapshotting || !got.FinishedAt.IsZero() {
 		t.Fatalf("mismatched terminal result mutated run: status=%s finished=%v err=%v", got.Status, got.FinishedAt, err)
 	}
-	if err := repo.FinishRun(ctx, created.ID, runs.EventFail, "target failed", time.Now().UTC(), 0); err != nil {
+	if err := repo.FinishRun(ctx, created.ID, runs.EventFail, "target failed", time.Now().UTC()); err != nil {
 		t.Fatalf("finish failed run: %v", err)
 	}
-	if err := repo.FinishRun(ctx, created.ID, runs.EventFail, "again", time.Now().UTC(), 0); err == nil {
+	if err := repo.FinishRun(ctx, created.ID, runs.EventFail, "again", time.Now().UTC()); err == nil {
 		t.Fatal("terminal state must reject a second finish event")
 	}
 }
@@ -289,14 +303,12 @@ func TestRun_RechecksDestinationAtSerializedSnapshotBoundary(t *testing.T) {
 	repo := runs.NewSQLiteRepository(newRunsDB(t), scheduletest.New(time.Time{}))
 	eng := &mocks.FakeKopiaEngine{}
 	capt := &sourcesmocks.FakeCapturer{SourceKind: sources.KindFilesystem}
-	lookupCalls := 0
-	dests := &runsmocks.FakeDestinationLookup{DestinationFn: func(id string) (runs.DestinationForRun, error) {
-		lookupCalls++
-		if lookupCalls == 5 {
-			return runs.DestinationForRun{}, errors.New("volume became unready before snapshot")
-		}
-		return runs.DestinationForRun{ID: id, Name: "nightly", BackendKind: "filesystem"}, nil
-	}}
+	dests := &runsmocks.FakeDestinationLookup{
+		Destinations: map[string]runs.DestinationForRun{"dst-1": {ID: "dst-1", Name: "nightly", BackendKind: "filesystem"}},
+		WithResolvedFn: func(context.Context, string, func(runs.DestinationForRun) error) error {
+			return errors.New("volume became unready before snapshot")
+		},
+	}
 	svc := runs.NewService(runs.Deps{
 		Repo: repo,
 		Plans: &runsmocks.FakePlanLookup{Plans: map[string]runs.PlanForRun{
@@ -323,9 +335,6 @@ func TestRun_RechecksDestinationAtSerializedSnapshotBoundary(t *testing.T) {
 		if strings.HasPrefix(call, "SnapshotCreate(") {
 			t.Fatalf("snapshot was created after final destination resolution failed: %v", eng.Calls)
 		}
-	}
-	if lookupCalls != 6 {
-		t.Fatalf("destination lookup calls = %d, want preflight topology, baseline, unit, final write gate, post-run measurement", lookupCalls)
 	}
 }
 
@@ -407,10 +416,9 @@ func TestPreflightBlocksSharedDestinationBeforeFanout(t *testing.T) {
 		"t1": {ID: "t1", Kind: sources.KindFilesystem, Locator: "a"},
 		"t2": {ID: "t2", Kind: sources.KindFilesystem, Locator: "b"},
 	}
-	svc, eng, _, _ := buildService(t, plan, targets, nil)
-	eng.RepoStatusFn = func(context.Context, string) (engine.RepoStatus, error) {
-		return engine.RepoStatus{}, errors.New("read repository passphrase: credential is not configured")
-	}
+	svc, eng, _, _ := buildServiceOn(t, plan, targets, &runsmocks.FakeDestinationLookup{
+		ProveErr: errors.New("read repository passphrase: credential is not configured"),
+	}, nil)
 	run, err := svc.TriggerRun(ctx, "plan-1", runs.TriggerManual)
 	if err != nil {
 		t.Fatalf("TriggerRun: %v", err)
@@ -434,6 +442,39 @@ func TestPreflightBlocksSharedDestinationBeforeFanout(t *testing.T) {
 		if strings.HasPrefix(call, "SnapshotCreate") {
 			t.Fatalf("snapshot was attempted after blocked preflight: %v", eng.Calls)
 		}
+	}
+}
+
+// A run has the disk to itself from its first look at the store to its last
+// write, and never reads a whole store to measure it.
+func TestARunGoesBeforeBackgroundReadsOfItsDisk(t *testing.T) {
+	disks := makeway.New()
+	disk := destinationreadiness.DeviceIdentity{Serial: "usb-1"}
+	dests := &runsmocks.FakeDestinationLookup{Destinations: map[string]runs.DestinationForRun{"dst-1": {ID: "dst-1", Name: "nightly", DeviceIdentity: &disk}}}
+	plan := runs.PlanForRun{ID: "plan-1", TargetIDs: []string{"t1"}, DestinationIDs: []string{"dst-1"}, KeepLatest: 1}
+	svc, eng, _, _ := buildServiceOn(t, plan, map[string]runs.TargetForRun{"t1": {ID: "t1", Kind: sources.KindFilesystem, Locator: "a"}}, dests, disks)
+	sameDisk, endSame := disks.Background(t.Context(), destinationreadiness.DiskKey(&disk, "another-destination"))
+	defer endSame()
+	otherDisk, endOther := disks.Background(t.Context(), "serial:usb-2")
+	defer endOther()
+	eng.ApplyRetentionFn = func(context.Context, string, string, engine.RetentionPolicy) (int, error) {
+		if !makeway.GaveWay(sameDisk) || otherDisk.Err() != nil || !disks.InBackup("serial:usb-1") {
+			t.Errorf("same disk: %v, other disk: %v", context.Cause(sameDisk), context.Cause(otherDisk))
+		}
+		return 1, nil
+	}
+	created, err := svc.TriggerRun(t.Context(), "plan-1", runs.TriggerScheduler)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run, err := svc.GetRun(t.Context(), created.ID); err != nil || run.Status != runs.RunCompleted {
+		t.Fatalf("run = %+v, %v", run, err)
+	}
+	if disks.InBackup("serial:usb-1") {
+		t.Fatal("the disk stays taken after the run")
+	}
+	if calls := strings.Join(eng.Calls, " "); strings.Contains(calls, "RepoStats") || !strings.Contains(calls, "ApplyRetention") {
+		t.Fatalf("engine calls = %s", calls)
 	}
 }
 
@@ -614,6 +655,58 @@ func TestListTargetStatus_NextScheduledAt(t *testing.T) {
 	}
 }
 
+func TestAFileAnAppDoesNotHaveIsNotALateBackupUntilItHasDisappeared(t *testing.T) {
+	ctx := t.Context()
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	repo := runs.NewSQLiteRepository(newRunsDB(t), scheduletest.New(now))
+	seed := func(id string, at time.Time, outcomes ...runs.TargetOutcome) {
+		if _, err := repo.CreateRun(ctx, runs.Run{ID: id, PlanID: "p1", Status: runs.RunPending, StartedAt: at}); err != nil {
+			t.Fatal(err)
+		}
+		for _, o := range outcomes {
+			o.FinishedAt = at
+			if err := repo.SaveOutcome(ctx, id, o); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, event := range []runs.RunEvent{runs.EventStartCapture, runs.EventStartSnapshot} {
+			if err := repo.UpdateRunStatus(ctx, id, event); err != nil {
+				t.Fatal(err)
+			}
+		}
+		end := runs.EventComplete
+		if len(outcomes) > 1 {
+			end = runs.EventPartialFail
+		}
+		if err := repo.FinishRun(ctx, id, end, "", at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	good := func(id string) runs.TargetOutcome {
+		return runs.TargetOutcome{TargetID: id, Status: runs.OutcomeSucceeded}
+	}
+	missing := func(id string) runs.TargetOutcome {
+		return runs.TargetOutcome{TargetID: id, Status: runs.OutcomeBlocked, FailureCode: failures.SourceMissing, FailureCategory: failures.CategorySource}
+	}
+	seed("r1", now.AddDate(0, 0, -9), good("disappeared"))
+	seed("r2", now.Add(-20*time.Hour), good("just-deleted"))
+	seed("r3", now.Add(-time.Hour), good("rest"), missing("never-there"), missing("disappeared"), missing("just-deleted"),
+		runs.TargetOutcome{TargetID: "unreadable", Status: runs.OutcomeBlocked, FailureCode: failures.SourceUnreadable, FailureCategory: failures.CategorySource})
+	svc := runs.NewService(runs.Deps{Repo: repo, Clock: scheduletest.New(now), OverdueAfter: 48 * time.Hour, Executor: runsmocks.NewSyncExecutor()})
+	statuses, err := svc.ListTargetStatus(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	overdue := map[string]bool{}
+	for _, s := range statuses {
+		overdue[s.TargetID] = s.Overdue
+	}
+	want := map[string]bool{"rest": false, "never-there": false, "disappeared": true, "just-deleted": false, "unreadable": true}
+	if !maps.Equal(overdue, want) {
+		t.Fatalf("overdue = %v, want %v", overdue, want)
+	}
+}
+
 func TestListTargetStatus_ManualOnlyTargetDoesNotBecomeOverdueByAge(t *testing.T) {
 	ctx := context.Background()
 	repo := runsmocks.NewFakeRepository()
@@ -729,6 +822,45 @@ func TestRun_CapBlock(t *testing.T) {
 	}
 }
 
+// Opening a large repository on a slow disk takes half an hour. Without a word
+// about it a run looks stuck.
+func TestARunSaysWhatItIsBusyWithAndWhatIsNotChecked(t *testing.T) {
+	plan := runs.PlanForRun{ID: "plan-1", TargetIDs: []string{"t1", "t2"}, DestinationIDs: []string{"dst-1"}}
+	targets := map[string]runs.TargetForRun{"t1": {ID: "t1", Kind: sources.KindFilesystem, Locator: "a"}, "t2": {ID: "t2", Kind: sources.KindFilesystem, Locator: "b"}}
+	const unchecked = "The storage limit isn't checked yet."
+	dests := &runsmocks.FakeDestinationLookup{
+		Destinations: map[string]runs.DestinationForRun{"dst-1": {ID: "dst-1", Name: "nightly", LastOpening: 31 * time.Minute}},
+		BlockFn:      func(string, int64) (bool, string, error) { return false, unchecked, nil },
+	}
+	svc, eng, _, _ := buildServiceOn(t, plan, targets, dests, nil)
+	doing := func() string {
+		list, err := svc.ListRuns(t.Context(), "plan-1", 1)
+		if err != nil || len(list) != 1 {
+			t.Fatalf("runs = %v, %v", list, err)
+		}
+		return list[0].Doing
+	}
+	var opening, writing string
+	dests.OnProve = func() { opening = doing() }
+	eng.SnapshotCreateFn = func(context.Context, string, string, engine.SnapshotMetadata) (engine.Snapshot, error) {
+		writing = doing()
+		return engine.Snapshot{ID: "s"}, nil
+	}
+	pending, err := svc.TriggerRun(t.Context(), "plan-1", runs.TriggerManual)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, said := range []string{opening, writing} {
+		if !strings.Contains(said, "nightly") || !strings.Contains(said, "31 minutes") {
+			t.Errorf("while the repository is opened the run says %q", said)
+		}
+	}
+	run, err := svc.GetRun(t.Context(), pending.ID)
+	if err != nil || run.Status != runs.RunCompleted || run.Doing != "" || !slices.Equal(run.Notes, []string{unchecked}) {
+		t.Fatalf("afterwards: %+v, %v", run, err)
+	}
+}
+
 // TestPreflightBlocksOnlyTheAffectedTargets proves a stale target registration
 // does not stop the rest of the plan.
 //
@@ -799,10 +931,9 @@ func TestPreflightStillBlocksEveryUnitWhenTheDestinationIsUnusable(t *testing.T)
 		"t1": {ID: "t1", Kind: sources.KindFilesystem, Locator: "a"},
 		"t2": {ID: "t2", Kind: sources.KindFilesystem, Locator: "b"},
 	}
-	svc, eng, _, _ := buildService(t, plan, targets, nil)
-	eng.RepoStatusFn = func(context.Context, string) (engine.RepoStatus, error) {
-		return engine.RepoStatus{}, errors.New("read repository passphrase: credential is not configured")
-	}
+	svc, eng, _, _ := buildServiceOn(t, plan, targets, &runsmocks.FakeDestinationLookup{
+		ProveErr: errors.New("read repository passphrase: credential is not configured"),
+	}, nil)
 
 	run, err := svc.TriggerRun(ctx, "plan-1", runs.TriggerManual)
 	if err != nil {
@@ -870,7 +1001,7 @@ func TestRetentionRechecksDestinationBeforeApplyingPolicy(t *testing.T) {
 	resolvedCalls := 0
 	dest.WithResolvedFn = func(ctx context.Context, id string, use func(runs.DestinationForRun) error) error {
 		resolvedCalls++
-		if resolvedCalls == 4 {
+		if resolvedCalls == 2 { // The snapshot was the first write.
 			return errors.New("volume readiness changed")
 		}
 		return (&runsmocks.FakeDestinationLookup{Destinations: dest.Destinations}).WithResolvedDestination(ctx, id, use)

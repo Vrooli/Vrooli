@@ -4,7 +4,7 @@ import { tsToDate } from "../../lib/proto";
 
 export const WEEKLY_PROOF_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
-export type WeeklyProofState = "verified" | "missing" | "pending" | "failed" | "stale" | "retired" | "manual" | "disabled";
+export type WeeklyProofState = "verified" | "missing" | "pending" | "failed" | "not_tested" | "stale" | "retired" | "manual" | "disabled";
 
 export interface WeeklyProofUnit {
   planId: string;
@@ -34,6 +34,7 @@ export function evaluateWeeklyProof(plan: Plan, targetId: string, destinationId:
   if (latest.retiredAt) return { ...base, state: "retired", receipt: latest };
   if (latest.status === DrillStatus.REQUESTED || latest.status === DrillStatus.RUNNING) return { ...base, state: "pending", receipt: latest };
   if (latest.status === DrillStatus.FAILED) return { ...base, state: "failed", receipt: latest };
+  if (latest.status === DrillStatus.NOT_TESTED) return { ...base, state: "not_tested", receipt: latest };
   if (latest.status !== DrillStatus.VERIFIED) return { ...base, state: "missing", receipt: latest };
 
   const completedAt = tsToDate(latest.finishedAt)?.getTime();

@@ -7,6 +7,6 @@ import (
 	"fmt"
 )
 
-func defaultVerifyWriterActive(context.Context, string) (bool, error) {
-	return false, fmt.Errorf("host process observation for legacy scratch writers is unsupported on this platform")
+func verifyWriters(context.Context, string) ([]int, error) {
+	return nil, fmt.Errorf("host process observation for scratch writers is unsupported on this platform")
 }

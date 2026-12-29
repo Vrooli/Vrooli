@@ -483,6 +483,7 @@ func (c *Client) Generate(ctx context.Context, req GenerationRequest) (Generatio
 		return GenerationResult{}, err
 	}
 	request.Header.Set("Content-Type", mw.FormDataContentType())
+	request.Header.Set("X-Image-Tools-App", "graphics-studio")
 	response, err := client.Do(request)
 	if err != nil {
 		return GenerationResult{}, fmt.Errorf("image-tools inference %s: %w", operation, err)
@@ -651,6 +652,7 @@ func run(ctx context.Context, client *http.Client, baseURL, operation string, in
 		return nil, fmt.Errorf("image-tools: create request: %w", err)
 	}
 	req.Header.Set("Content-Type", writer.FormDataContentType())
+	req.Header.Set("X-Image-Tools-App", "graphics-studio")
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("image-tools: execute %s: %w", operation, err)
@@ -923,6 +925,7 @@ func (c *Client) Composite(ctx context.Context, plates []PlateSource, width, hei
 		return nil, fmt.Errorf("image-tools: create composite request: %w", err)
 	}
 	request.Header.Set("Content-Type", writer.FormDataContentType())
+	request.Header.Set("X-Image-Tools-App", "graphics-studio")
 	resp, err := httpClient.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("image-tools: execute composite: %w", err)

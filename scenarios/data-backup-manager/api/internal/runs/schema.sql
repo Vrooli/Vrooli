@@ -22,7 +22,9 @@ CREATE TABLE IF NOT EXISTS runs (
   -- across the destinations it wrote — the on-disk cost vs the logical bytes on
   -- run_outcomes. A repo-size delta measured around the run; approximate when
   -- runs to the same repo overlap (see internal/runs/stats.go).
-  physical_bytes INTEGER NOT NULL DEFAULT 0
+  physical_bytes INTEGER NOT NULL DEFAULT 0,
+  -- what a person should know about the run although nothing failed, one per line
+  notes TEXT NOT NULL DEFAULT ''
 );
 
 -- Close the check-then-insert race in TriggerRun. The service-level check
@@ -70,4 +72,15 @@ CREATE TABLE IF NOT EXISTS run_incidents (
   retry_after_seconds INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (run_id, code, scope, destination_id, target_ids),
   FOREIGN KEY (run_id) REFERENCES runs(id) ON DELETE CASCADE
+);
+
+-- A unit whose backup suddenly became much smaller than the one before. While
+-- it is listed, nothing older of it is removed.
+CREATE TABLE IF NOT EXISTS shrunk_units (
+  target_id      TEXT NOT NULL,
+  destination_id TEXT NOT NULL,
+  since          TEXT NOT NULL,
+  bytes_before   INTEGER NOT NULL,
+  bytes_now      INTEGER NOT NULL,
+  PRIMARY KEY (target_id, destination_id)
 );

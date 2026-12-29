@@ -448,7 +448,13 @@ func TestDiagnoseNamesTheCauseInOrderOfCost(t *testing.T) {
 				return VolumeState{Known: true, Mounted: true, ReadOnly: true}, nil
 			}
 		}, CauseVolumeReadOnly},
-		{"repository cannot be opened", func(_ *fakeFS, e *fakeEngine, _ *DiagnoseInput) { e.statusErr = errors.New("bad config") }, CauseRepositoryUnopenable},
+		{"repository cannot be opened", func(_ *fakeFS, e *fakeEngine, _ *DiagnoseInput) {
+			e.listErr, e.statusErr = errors.New("bad config"), errors.New("bad config")
+		}, CauseRepositoryUnopenable},
+		{"the disk is too slow to list", func(_ *fakeFS, e *fakeEngine, _ *DiagnoseInput) { e.listErr = context.DeadlineExceeded }, CauseTooBusy},
+		{"the disk is too slow to say why listing failed", func(_ *fakeFS, e *fakeEngine, _ *DiagnoseInput) {
+			e.listErr, e.statusErr = errors.New("missing manifest"), context.DeadlineExceeded
+		}, CauseTooBusy},
 		{"snapshots cannot be listed", func(_ *fakeFS, e *fakeEngine, _ *DiagnoseInput) { e.listErr = errors.New("missing manifest") }, CauseSnapshotsUnlistable},
 		{"everything works now", func(_ *fakeFS, e *fakeEngine, _ *DiagnoseInput) { e.statsErr = nil }, CauseNone},
 		{"only leftover temporary files unreadable", func(f *fakeFS, _ *fakeEngine, _ *DiagnoseInput) {
@@ -711,50 +717,6 @@ func TestStallThresholdIsTwiceTheScheduleButNeverUnderFortyEightHours(t *testing
 	}
 }
 
-func TestStalledNoticeRepeatsOncePerDayWhileItLastsAndNamesTheOpenQuestion(t *testing.T) {
-	plan := PlanStatus{
-		PlanID: "p1", Name: "elements-daily-runtime", Enabled: true, Schedule: "24h",
-		LastSuccessAt: fixedNow.Add(-82 * 24 * time.Hour), TargetCount: 14, Unprotected: 13,
-		OpenDecision: "Backups to the Elements drive have been stopped for 82 days",
-	}
-	state := NoticeState{}
-	first := EvaluateStalled(fixedNow, []PlanStatus{plan}, state)
-	if len(first) != 1 {
-		t.Fatalf("notices = %d, want 1", len(first))
-	}
-	n := first[0]
-	if n.Category != CategoryStalled || n.Urgency != "high" {
-		t.Fatalf("category/urgency = %s/%s", n.Category, n.Urgency)
-	}
-	for _, want := range []string{"elements-daily-runtime", "82 days", "13 of its 14", "still waiting for your answer"} {
-		if !strings.Contains(n.Title+" "+n.Body, want) {
-			t.Errorf("notice omits %q: %s / %s", want, n.Title, n.Body)
-		}
-	}
-	state[n.Key] = fixedNow
-	if again := EvaluateStalled(fixedNow.Add(23*time.Hour), []PlanStatus{plan}, state); len(again) != 0 {
-		t.Fatal("repeated inside a day")
-	}
-	if next := EvaluateStalled(fixedNow.Add(24*time.Hour), []PlanStatus{plan}, state); len(next) != 1 {
-		t.Fatal("not repeated after a day while the condition lasts")
-	}
-}
-
-func TestStalledNoticeIgnoresHealthyDisabledAndYoungPlans(t *testing.T) {
-	recent := PlanStatus{PlanID: "a", Name: "a", Enabled: true, Schedule: "24h", LastSuccessAt: fixedNow.Add(-47 * time.Hour)}
-	disabled := PlanStatus{PlanID: "b", Name: "b", Enabled: false, LastSuccessAt: fixedNow.Add(-90 * 24 * time.Hour)}
-	young := PlanStatus{PlanID: "c", Name: "c", Enabled: true, CreatedAt: fixedNow.Add(-time.Hour)}
-	old := PlanStatus{PlanID: "d", Name: "d", Enabled: true, CreatedAt: fixedNow.Add(-5 * 24 * time.Hour)}
-	got := EvaluateStalled(fixedNow, []PlanStatus{recent, disabled, young, old}, NoticeState{})
-	if len(got) != 1 || !strings.Contains(got[0].Key, "d") || !strings.Contains(got[0].Body, "no successful backup on record") {
-		t.Fatalf("notices = %+v, want only the plan that never succeeded and is older than the threshold", got)
-	}
-	slow := PlanStatus{PlanID: "e", Name: "e", Enabled: true, Schedule: "168h", LastSuccessAt: fixedNow.Add(-10 * 24 * time.Hour)}
-	if got := EvaluateStalled(fixedNow, []PlanStatus{slow}, NoticeState{}); len(got) != 0 {
-		t.Fatal("a weekly plan 10 days after success is within twice its schedule")
-	}
-}
-
 func TestDisabledUnprotectedPlansAreReportedOnceUntilTheSetChanges(t *testing.T) {
 	off := PlanStatus{PlanID: "p-off", Name: "credential-store-escrow", Enabled: false, TargetCount: 1, Unprotected: 1}
 	covered := PlanStatus{PlanID: "p-covered", Name: "covered", Enabled: false, TargetCount: 2, Unprotected: 0}
@@ -953,61 +915,6 @@ func TestPendingNoticeOutboxSurvivesRestartAndDeliveryMarkPreservesCadence(t *te
 	state, stateErr := store.Load()
 	if err != nil || stateErr != nil || len(rows) != 0 || !state["stalled:p1"].Equal(fixedNow) || !state[queued.Key].Equal(fixedNow.Add(time.Minute)) {
 		t.Fatalf("pending=%+v state=%+v errors=%v/%v", rows, state, err, stateErr)
-	}
-}
-
-func TestSeveralIdlePlansAreOneDigestWhilePlansWithAQuestionKeepTheirOwnNotice(t *testing.T) {
-	idle := func(id string, days int) PlanStatus {
-		return PlanStatus{PlanID: id, Name: "plan-" + id, Enabled: true, LastSuccessAt: fixedNow.Add(-time.Duration(days) * 24 * time.Hour), TargetCount: 2, Unprotected: 1}
-	}
-	asked := idle("elements", 82)
-	asked.OpenDecision = "Backups to the Elements drive have been stopped for 82 days"
-	state := NoticeState{}
-	notices := BundleStalled(EvaluateStalled(fixedNow, []PlanStatus{idle("a", 5), idle("b", 32), asked}, state), fixedNow)
-	if len(notices) != 2 {
-		t.Fatalf("notices = %d, want the plan with a question plus one digest", len(notices))
-	}
-	var digest, own Notice
-	for _, n := range notices {
-		if len(n.Keys) > 0 {
-			digest = n
-		} else {
-			own = n
-		}
-	}
-	if !strings.Contains(own.Body, "still waiting for your answer") || strings.Contains(own.Title, "plan-a") {
-		t.Fatalf("the plan with a question must keep its own notice: %+v", own)
-	}
-	if len(digest.Keys) != 2 || !strings.Contains(digest.Body, "plan-a: 5 days") || !strings.Contains(digest.Body, "plan-b: 32 days") {
-		t.Fatalf("digest = %+v", digest)
-	}
-	if strings.Index(digest.Body, "plan-b") > strings.Index(digest.Body, "plan-a") {
-		t.Fatal("the longest-idle plan must come first")
-	}
-	// Each plan's own daily cadence is tracked even though they were bundled.
-	for _, key := range digest.CoveredKeys() {
-		state[key] = fixedNow
-	}
-	if again := EvaluateStalled(fixedNow.Add(time.Hour), []PlanStatus{idle("a", 5), idle("b", 32)}, state); len(again) != 0 {
-		t.Fatalf("bundled plans were notified again within a day: %+v", again)
-	}
-	if single := BundleStalled(EvaluateStalled(fixedNow, []PlanStatus{idle("a", 5)}, NoticeState{}), fixedNow); len(single) != 1 || len(single[0].Keys) != 0 {
-		t.Fatal("a single idle plan is not bundled")
-	}
-}
-
-func TestUnprotectedWordingIsGrammaticalForOneAllAndSomeItems(t *testing.T) {
-	for _, tc := range []struct {
-		unprotected, total int
-		want               string
-	}{
-		{1, 1, "its only item has no other copy"},
-		{2, 2, "all 2 of its items have no other copy"},
-		{13, 14, "13 of its 14 items have no other copy"},
-	} {
-		if got := unprotectedPhrase(tc.unprotected, tc.total, "copy"); got != tc.want {
-			t.Errorf("unprotectedPhrase(%d, %d) = %q, want %q", tc.unprotected, tc.total, got, tc.want)
-		}
 	}
 }
 

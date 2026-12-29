@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -20,7 +21,7 @@ func TestRemoveScratchTreeRejectsPathOutsideDBMContract(t *testing.T) {
 	if err := os.WriteFile(keep, []byte("preserve"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := removeScratchTree(root); err == nil {
+	if err := removeScratchTree(root, t.Context().Err); err == nil {
 		t.Fatal("removeScratchTree accepted an arbitrary directory")
 	}
 	if data, err := os.ReadFile(keep); err != nil || string(data) != "preserve" {
@@ -42,7 +43,7 @@ func TestRemoveScratchTreeUnlinksButDoesNotFollowSymlinks(t *testing.T) {
 	if err := os.Symlink(outside, link); err != nil {
 		t.Skipf("symlink creation unavailable: %v", err)
 	}
-	if err := removeScratchTree(scratch); err != nil {
+	if err := removeScratchTree(scratch, t.Context().Err); err != nil {
 		t.Fatalf("removeScratchTree: %v", err)
 	}
 	if _, err := os.Lstat(scratch); !os.IsNotExist(err) {
@@ -65,9 +66,16 @@ func TestReconcileVerifyScratchRequiresOwnerProofAndExclusiveLease(t *testing.T)
 	}
 	clock := scheduletest.New(time.Time{})
 	repo := NewSQLiteRepository(db, clock)
-	svc := &service{deps: Deps{
+	svc := &service{deps: Deps{Destinations: anywhere{},
 		Repo: repo, Clock: clock, VerifyScratchRoot: t.TempDir(), RemoveAll: removeScratchTree,
 	}}
+	reconcile := func() {
+		t.Helper()
+		if err := svc.Reconcile(ctx); err != nil {
+			t.Fatal(err)
+		}
+		svc.cleanup.Wait()
+	}
 
 	type candidate struct {
 		id      string
@@ -116,32 +124,62 @@ func TestReconcileVerifyScratchRequiresOwnerProofAndExclusiveLease(t *testing.T)
 	active := create(true, true, true)
 	t.Cleanup(active.scratch.release)
 	incomplete := create(true, false, false)
+	orphaned := create(true, false, false)
+	writer := exec.Command("sleep", "60")
+	if err := writer.Start(); err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan struct{})
+	go func() { _ = writer.Wait(); close(ended) }()
+	t.Cleanup(func() { _ = writer.Process.Kill() })
+	svc.verifyWriters = func(_ context.Context, id string) ([]int, error) {
+		switch id {
+		case incomplete.id:
+			return nil, errors.New("processes can't be observed here")
+		case orphaned.id:
+			select {
+			case <-ended:
+			default:
+				return []int{writer.Process.Pid}, nil
+			}
+		}
+		return nil, nil
+	}
 	unowned := create(false, true, false)
 	retry := create(true, true, false)
-	svc.deps.RemoveAll = func(path string) error {
+	svc.deps.RemoveAll = func(path string, free func() error) error {
 		if path == retry.scratch.payload {
 			return errors.New("planted cleanup failure")
 		}
-		return removeScratchTree(path)
+		return removeScratchTree(path, free)
 	}
 
-	if err := svc.Reconcile(ctx); err != nil {
-		t.Fatal(err)
-	}
+	reconcile()
 	assertScratch(stale, false)
 	assertStatus(stale, RestoreFailed)
 	assertScratch(active, true)
 	assertStatus(active, RestoreVerifying)
 	assertScratch(incomplete, true)
 	assertStatus(incomplete, RestoreFailed)
+	assertScratch(orphaned, false)
+	assertStatus(orphaned, RestoreFailed)
+	select {
+	case <-ended:
+	default:
+		t.Fatal("the process of an earlier server still restores")
+	}
 	assertScratch(unowned, true)
 	assertScratch(retry, true)
 	assertStatus(retry, RestoreFailed)
 
 	svc.deps.RemoveAll = removeScratchTree
-	if err := svc.Reconcile(ctx); err != nil {
-		t.Fatal(err)
-	}
+	reconcile()
 	assertScratch(retry, false)
 	assertScratch(active, true)
+}
+
+type anywhere struct{ DestinationLookup }
+
+func (anywhere) DestinationForRestore(_ context.Context, id string) (DestinationForRestore, error) {
+	return DestinationForRestore{ID: id}, nil
 }

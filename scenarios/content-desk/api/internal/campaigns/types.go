@@ -28,6 +28,7 @@ type Campaign struct {
 	Name          string
 	Status        string
 	ScenarioNames []string
+	WorkScope     string
 }
 
 type Slot struct {

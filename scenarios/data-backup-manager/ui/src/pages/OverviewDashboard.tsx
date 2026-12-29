@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ShieldCheck } from "lucide-react";
 
 import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
+import { NotTested } from "../features/posture/NotTested";
 import { PostureBanner } from "../features/posture/PostureBanner";
 import { StorageStrip } from "../features/overview/StorageStrip";
 import { MetricsStrip } from "../features/overview/MetricsStrip";
@@ -35,6 +36,7 @@ export function OverviewDashboard() {
   return (
     <>
       <PostureBanner />
+      <NotTested />
       {nothingConfigured ? (
         hasSuggestions ? (
           <SuggestionsPanel onboarding />

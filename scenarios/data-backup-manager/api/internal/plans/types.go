@@ -93,6 +93,8 @@ type CreateInput struct {
 	// the service rejects the plan if any non-sensitive discovered durable
 	// target is still unregistered.
 	AllowIncompleteCoverage bool
+	// PartsAlone lets TargetIDs name a part without the target it belongs to.
+	PartsAlone bool
 }
 
 // UpdateInput is the DTO for full-replace updates.
@@ -117,6 +119,8 @@ type UpdateInput struct {
 	ExcludedTargetIDs []string
 	// AllowIncompleteCoverage — see CreateInput.
 	AllowIncompleteCoverage bool
+	// PartsAlone lets TargetIDs name a part without the target it belongs to.
+	PartsAlone bool
 }
 
 // CoverageGuard is the seam the plans service consults before persisting a

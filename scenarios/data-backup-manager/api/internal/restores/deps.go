@@ -3,6 +3,7 @@ package restores
 import (
 	"context"
 
+	"data-backup-manager/internal/destinationreadiness"
 	"data-backup-manager/internal/sources"
 )
 
@@ -32,6 +33,16 @@ type TargetLookup interface {
 type DestinationForRestore struct {
 	ID   string
 	Name string
+	// Disk names the disk it lies on; see destinationreadiness.DiskKey. Empty
+	// is a disk of its own.
+	Disk string
+}
+
+func (d DestinationForRestore) disk() string {
+	if d.Disk != "" {
+		return d.Disk
+	}
+	return destinationreadiness.DiskKey(nil, d.ID)
 }
 
 // DestinationLookup resolves a destination id to its restore spec.

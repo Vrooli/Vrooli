@@ -25,8 +25,8 @@
   when a legacy snapshot's source path ends in `:/<owner>/<name>`. Unrelated
   snapshots are filtered, never treated as an integrity failure.
 - Capacity admission and retention forecasting are separate. The immediate
-  write uses a first-copy estimate or measured incremental growth plus a
-  reserve; the number of GFS tiers is a snapshot count, never a byte
+  write counts sources without a copy at that destination in full, the others
+  by their (measured) growth, plus a reserve; the number of GFS tiers is a snapshot count, never a byte
   multiplier. Advisory policy warns on the forecast; strict policy gates on it.
 - A read-only repository operation (snapshot listing, usage, browse) proves
   device identity, mount, bundle identity, path containment, and repository
@@ -51,8 +51,15 @@
 - Two destinations may not share one bundle root or overlapping repository
   paths. A bundle nested inside another destination's bundle root is allowed
   because the manifests and repository directories remain distinct.
-- Repository probes in preflight, health, usage, and snapshot listing use the
+- Repository probes in preflight, usage, and snapshot listing use the
   read path. Only an actual snapshot write uses the write gate.
+- Health and the notices about late backups open no repository. They read the run
+  record and look whether the drive is there.
+- Slowness is never evidence. Only `failures.StoreUnreadable` calls a repository
+  invalid; an answer that did not come is `destination_busy`.
+- Background work that reads from a backup disk runs under a `makeway` context,
+  which ends when a backup takes the disk. Its result is recorded under the context
+  it came from.
 - The host-volume lease handshake is bounded, and releasing or cancelling the
   lease kills the whole lease process group. A lease holder must never outlive
   the operation that acquired it; an orphan holds an exclusive flock that

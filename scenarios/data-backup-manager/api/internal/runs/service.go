@@ -14,6 +14,7 @@ import (
 	"data-backup-manager/internal/destinationreadiness"
 	"data-backup-manager/internal/engine"
 	"data-backup-manager/internal/failures"
+	"data-backup-manager/internal/makeway"
 	"data-backup-manager/internal/platformreceipts"
 	"data-backup-manager/internal/preflight"
 	"data-backup-manager/internal/sources"
@@ -50,6 +51,8 @@ type Service interface {
 	// ListTargetDestinationStatus reports successful capture time for each
 	// target × destination pair, optionally filtered by target ids.
 	ListTargetDestinationStatus(ctx context.Context, targetIDs []string) ([]TargetDestinationStatus, error)
+	// ListShrunk lists what became much smaller from one backup to the next.
+	ListShrunk(ctx context.Context) ([]Shrunk, error)
 	// BrowseSnapshot lists entries within a snapshot in a destination.
 	BrowseSnapshot(ctx context.Context, destinationID, snapshotID, path string) ([]engine.SnapshotEntry, error)
 	// GetRunStats aggregates run performance over the recent history window,
@@ -122,6 +125,9 @@ type Deps struct {
 	// PlatformReceipts persists native runtime outcomes for the receipt-backed
 	// support matrix. Nil keeps narrow tests independent of host state.
 	PlatformReceipts platformreceipts.Sink
+	// Disks lets a run go before the background reads of the disks it writes to.
+	// Nil lets them go on.
+	Disks *makeway.Disks
 	// WalletRecoveryGate fences every target×destination capture through the
 	// snapshot commit while DBM has issued a wallet-recovery receipt.
 	WalletRecoveryGate SnapshotMutationGate
@@ -156,6 +162,7 @@ const (
 type service struct {
 	deps     Deps
 	executor Executor
+	telling  telling
 }
 
 // NewService constructs the production run service and starts its background
@@ -193,7 +200,8 @@ func (s *service) TriggerRun(ctx context.Context, planID string, trigger Trigger
 	}
 	// Validate the plan exists up-front so the caller gets a synchronous 404
 	// instead of a run that fails in the background.
-	if _, err := s.deps.Plans.PlanForRun(ctx, planID); err != nil {
+	plan, err := s.deps.Plans.PlanForRun(ctx, planID)
+	if err != nil {
 		return Run{}, err
 	}
 	if active, err := s.deps.Repo.ListNonTerminalRuns(ctx); err != nil {
@@ -211,6 +219,13 @@ func (s *service) TriggerRun(ctx context.Context, planID string, trigger Trigger
 		if err := s.checkRetryAllowed(ctx, planID, now); err != nil {
 			return Run{}, err
 		}
+		earlier, err := s.earlierAttempts(ctx, planID, "", trigger)
+		if err != nil {
+			return Run{}, err
+		}
+		if len(plan.units(earlier)) == 0 {
+			return Run{}, ErrNothingToRetry{PlanID: planID}
+		}
 	}
 	run, err := s.deps.Repo.CreateRun(ctx, Run{
 		PlanID:    planID,
@@ -224,7 +239,10 @@ func (s *service) TriggerRun(ctx context.Context, planID string, trigger Trigger
 	}
 
 	work.Queue(run.ID)
-	s.executor.Submit(RunJob{work: work, RunID: run.ID, PlanID: planID, Trigger: trigger})
+	// Taken while the run still waits for a worker: between two runs that follow
+	// each other nothing long may begin.
+	release := s.deps.Disks.Backup(s.diskKeys(ctx, plan.DestinationIDs)...)
+	s.executor.Submit(RunJob{work: work, RunID: run.ID, PlanID: planID, Trigger: trigger, release: release})
 	return run, nil
 }
 
@@ -246,6 +264,11 @@ func (s *service) CaptureMigrationTarget(ctx context.Context, planID, targetID, 
 	if !containsID(plan.TargetIDs, targetID) {
 		return TargetOutcome{}, ErrInvalidRun{Field: "target_id", Reason: "target is not a member of the source plan"}
 	}
+	target, err := s.deps.Targets.TargetForRun(ctx, targetID)
+	if err != nil {
+		return TargetOutcome{}, fmt.Errorf("resolve migration target: %w", err)
+	}
+	defer s.deps.Disks.Backup(s.diskKeys(ctx, []string{destinationID})...)()
 	// Reconcile the effect window: if Kopia committed the snapshot but DBM
 	// stopped before the migration journal recorded its receipt, return that
 	// exact tagged snapshot without taking another copy.
@@ -253,21 +276,16 @@ func (s *service) CaptureMigrationTarget(ctx context.Context, planID, targetID, 
 	if err != nil {
 		return TargetOutcome{}, err
 	}
-	if listed, listErr := s.deps.Engine.SnapshotList(ctx, dest.Name, ""); listErr == nil {
-		want := "dbm.migration_key:" + migrationKey
-		for _, snap := range listed {
-			if snap.ID != "" && containsID(snap.Tags, want) {
-				return TargetOutcome{TargetID: targetID, DestinationID: destinationID, Status: OutcomeSucceeded, SnapshotID: snap.ID, Bytes: snap.SizeBytes}, nil
-			}
-		}
-	} else {
-		return TargetOutcome{}, fmt.Errorf("reconcile migration snapshots: %w", listErr)
+	committed, found, err := s.committedMigrationSnapshot(ctx, dest, target, migrationKey)
+	if err != nil {
+		return TargetOutcome{}, err
 	}
-	plan.TargetIDs, plan.DestinationIDs = []string{targetID}, []string{destinationID}
+	if found {
+		return TargetOutcome{TargetID: targetID, DestinationID: destinationID, Status: OutcomeSucceeded, SnapshotID: committed.ID, Bytes: committed.SizeBytes}, nil
+	}
 	// Migration capture does not apply retention: existing snapshots at the
 	// operator-selected destination remain untouched until normal plan policy
 	// governs them after the verified binding switch.
-	plan.KeepLatest, plan.KeepHourly, plan.KeepDaily, plan.KeepWeekly, plan.KeepMonthly, plan.KeepAnnual = 0, 0, 0, 0, 0, 0
 	base, release, err := s.stagingBase(ctx, true)
 	if err != nil {
 		return TargetOutcome{}, err
@@ -283,11 +301,57 @@ func (s *service) CaptureMigrationTarget(ctx context.Context, planID, targetID, 
 		return TargetOutcome{}, fmt.Errorf("create migration staging root: %w", err)
 	}
 	defer os.RemoveAll(stage)
-	out := s.runOne(ctx, plan, "db4-"+migrationKey, targetID, destinationID, stage, nil, preflight.Result{})
+	out := s.runOne(ctx, "db4-"+migrationKey, Unit{TargetID: targetID, DestinationID: destinationID}, retention{}, stage, nil, preflight.Result{})
 	if out.Status != OutcomeSucceeded || out.SnapshotID == "" {
 		return out, fmt.Errorf("migration capture failed for target %s: %s", targetID, out.Error)
 	}
 	return out, nil
+}
+
+// committedMigrationSnapshot finds the one snapshot an earlier try with this
+// key took. A binding switches to what it returns, so a snapshot that carries
+// the key but not exactly this target, destination and kind is an error: it is
+// neither the wanted copy nor a reason to take another one.
+func (s *service) committedMigrationSnapshot(ctx context.Context, dest DestinationForRun, target TargetForRun, migrationKey string) (engine.Snapshot, bool, error) {
+	key := "dbm.migration_key:" + migrationKey
+	listed, err := s.deps.Engine.SnapshotListByTags(ctx, dest.Name, []string{key})
+	if err != nil {
+		return engine.Snapshot{}, false, fmt.Errorf("reconcile migration snapshots: %w", err)
+	}
+	var found []engine.Snapshot
+	for _, snap := range listed {
+		if !containsID(snap.Tags, key) {
+			continue
+		}
+		if strings.TrimSpace(snap.ID) == "" ||
+			!taggedOnly(snap.Tags, "dbm.target_id:", target.ID) ||
+			!taggedOnly(snap.Tags, "dbm.destination_id:", dest.ID) ||
+			!taggedOnly(snap.Tags, "dbm.kind:", string(target.Kind)) {
+			return engine.Snapshot{}, false, fmt.Errorf("migration key %q has a conflicting snapshot scope in %s: snapshot %q", migrationKey, dest.Name, snap.ID)
+		}
+		found = append(found, snap)
+	}
+	if len(found) > 1 {
+		return engine.Snapshot{}, false, fmt.Errorf("migration key %q has multiple committed snapshots in %s", migrationKey, dest.Name)
+	}
+	if len(found) == 0 {
+		return engine.Snapshot{}, false, nil
+	}
+	return found[0], true, nil
+}
+
+// taggedOnly reports whether the tags give this name the value, and no other.
+func taggedOnly(tags []string, name, value string) bool {
+	seen := false
+	for _, tag := range tags {
+		if got, ok := strings.CutPrefix(tag, name); ok {
+			if got != value {
+				return false
+			}
+			seen = true
+		}
+	}
+	return seen
 }
 
 func containsID(ids []string, want string) bool {
@@ -310,7 +374,7 @@ func (s *service) Preflight(ctx context.Context, planID string) (preflight.Resul
 	if err != nil {
 		return preflight.Result{}, err
 	}
-	return s.runPreflight(ctx, plan), nil
+	return s.runPreflight(ctx, plan, ""), nil
 }
 
 // preflightAllowsProgress reports whether any planned target×destination unit
@@ -320,20 +384,17 @@ func (s *service) Preflight(ctx context.Context, planID string) (preflight.Resul
 // A plan-scope incident (no targets, no destinations) is never survivable: it
 // describes the plan itself rather than any unit, so there is nothing to
 // attempt.
-func preflightAllowsProgress(plan PlanForRun, result preflight.Result) bool {
+func preflightAllowsProgress(units []Unit, result preflight.Result) bool {
 	for _, incident := range result.Incidents {
 		if incident.Scope == failures.ScopePlan {
 			return false
 		}
 	}
-	for _, targetID := range plan.TargetIDs {
-		if _, blocked := result.BlockedTargets[targetID]; blocked {
-			continue
-		}
-		for _, destinationID := range plan.DestinationIDs {
-			if _, blocked := result.BlockedDestinations[destinationID]; !blocked {
-				return true
-			}
+	for _, u := range units {
+		_, targetBlocked := result.BlockedTargets[u.TargetID]
+		_, destinationBlocked := result.BlockedDestinations[u.DestinationID]
+		if !targetBlocked && !destinationBlocked {
+			return true
 		}
 	}
 	return false
@@ -346,13 +407,22 @@ func preflightAllowsProgress(plan PlanForRun, result preflight.Result) bool {
 // it. It never returns an error — failures are persisted onto the run/outcomes.
 func (s *service) executeRun(ctx context.Context, job RunJob) {
 	defer job.work.Done()
+	defer job.release()
+	defer s.telling.over(job.RunID)
 	ctx = job.work.Start(ctx)
 	plan, err := s.deps.Plans.PlanForRun(ctx, job.PlanID)
 	if err != nil {
-		s.finishRun(ctx, job, RunFailed, fmt.Sprintf("resolve plan: %v", err), failures.Unknown, failures.CategoryExecution, "inspect the plan catalog and retry", 0, 0, 0, 0)
+		s.finishRun(ctx, job, RunFailed, fmt.Sprintf("resolve plan: %v", err), failures.Unknown, failures.CategoryExecution, "inspect the plan catalog and retry", 0, 0, 0)
 		return
 	}
-	preflightResult := s.runPreflight(ctx, plan)
+	earlier, err := s.earlierAttempts(ctx, job.PlanID, job.RunID, job.Trigger)
+	if err != nil {
+		s.finishRun(ctx, job, RunFailed, err.Error(), failures.Unknown, failures.CategoryExecution, "repair catalog storage and retry the backup", 0, 0, 0)
+		return
+	}
+	units := plan.units(earlier)
+	plan = plan.narrowed(units)
+	preflightResult := s.runPreflight(ctx, plan, job.RunID)
 	if len(preflightResult.Incidents) > 0 {
 		first := preflightResult.Incidents[0]
 		var evidenceErrs []string
@@ -376,37 +446,33 @@ func (s *service) executeRun(ctx context.Context, job RunJob) {
 		// the single failure that triggered it. When work remains, fall through
 		// to the normal fan-out, where runOne blocks exactly the affected units
 		// and the rest are backed up as usual.
-		if !preflightAllowsProgress(plan, preflightResult) {
-			blocked := 0
-			for _, targetID := range plan.TargetIDs {
-				for _, destinationID := range plan.DestinationIDs {
-					cause, targetBlocked := preflightResult.BlockedTargets[targetID]
-					if !targetBlocked {
-						cause = preflightResult.BlockedDestinations[destinationID]
-					}
-					if cause.Code == "" {
-						// Backstop for a plan-scope incident, which has no
-						// per-unit attribution to report.
-						cause = first
-					}
-					o := TargetOutcome{
-						TargetID: targetID, DestinationID: destinationID, Status: OutcomeBlocked,
-						Error:       cause.Message + "; " + cause.NextAction,
-						FailureCode: cause.Code, FailureCategory: cause.Category,
-						StartedAt: preflightResult.CheckedAt, FinishedAt: s.deps.Clock.Now().UTC(),
-					}
-					if err := s.deps.Repo.SaveOutcome(ctx, job.RunID, o); err != nil {
-						s.logf("run %s save preflight outcome %s/%s: %v", job.RunID, targetID, destinationID, err)
-						evidenceErrs = append(evidenceErrs, fmt.Sprintf("outcome %s/%s: %v", targetID, destinationID, err))
-					}
-					blocked++
+		if !preflightAllowsProgress(units, preflightResult) {
+			for _, u := range units {
+				cause, targetBlocked := preflightResult.BlockedTargets[u.TargetID]
+				if !targetBlocked {
+					cause = preflightResult.BlockedDestinations[u.DestinationID]
+				}
+				if cause.Code == "" {
+					// Backstop for a plan-scope incident, which has no
+					// per-unit attribution to report.
+					cause = first
+				}
+				o := TargetOutcome{
+					TargetID: u.TargetID, DestinationID: u.DestinationID, Status: OutcomeBlocked,
+					Error:       cause.Message + "; " + cause.NextAction,
+					FailureCode: cause.Code, FailureCategory: cause.Category,
+					StartedAt: preflightResult.CheckedAt, FinishedAt: s.deps.Clock.Now().UTC(),
+				}
+				if err := s.deps.Repo.SaveOutcome(ctx, job.RunID, o); err != nil {
+					s.logf("run %s save preflight outcome %s/%s: %v", job.RunID, u.TargetID, u.DestinationID, err)
+					evidenceErrs = append(evidenceErrs, fmt.Sprintf("outcome %s/%s: %v", u.TargetID, u.DestinationID, err))
 				}
 			}
 			errMsg := preflightResult.Summary()
 			if len(evidenceErrs) > 0 {
 				errMsg += "; evidence_persistence_failed: " + strings.Join(evidenceErrs, " | ")
 			}
-			s.finishRun(ctx, job, RunFailed, errMsg, first.Code, first.Category, first.NextAction, 0, 0, blocked, 0)
+			s.finishRun(ctx, job, RunFailed, errMsg, first.Code, first.Category, first.NextAction, 0, 0, len(units))
 			return
 		}
 		if len(evidenceErrs) > 0 {
@@ -416,21 +482,15 @@ func (s *service) executeRun(ctx context.Context, job RunJob) {
 
 	if err := s.deps.Repo.UpdateRunStatus(ctx, job.RunID, EventStartCapture); err != nil {
 		s.logf("run %s -> capturing: %v", job.RunID, err)
-		s.finishRun(ctx, job, RunFailed, fmt.Sprintf("could not persist capturing transition: %v", err), failures.Unknown, failures.CategoryExecution, "repair catalog storage and retry the backup", 0, 0, 0, 0)
+		s.finishRun(ctx, job, RunFailed, fmt.Sprintf("could not persist capturing transition: %v", err), failures.Unknown, failures.CategoryExecution, "repair catalog storage and retry the backup", 0, 0, 0)
 		return
 	}
 
 	stageBase, cleanup, err := s.stagingDir(ctx, job.RunID)
 	if err != nil {
-		s.finishRun(ctx, job, RunFailed, err.Error(), failures.Unknown, failures.CategoryExecution, "inspect staging storage and retry", 0, 0, 0, 0)
+		s.finishRun(ctx, job, RunFailed, err.Error(), failures.Unknown, failures.CategoryExecution, "inspect staging storage and retry", 0, 0, 0)
 		return
 	}
-
-	// Physical-bytes baseline: snapshot each destination repo's on-disk size
-	// before fan-out, so the post-run delta is the deduped growth this run
-	// caused. Best-effort observability — a measurement failure just omits that
-	// destination from the metric and never blocks the backup.
-	preSizes := s.measureRepoSizes(ctx, plan.DestinationIDs)
 
 	// The run transitions to snapshotting once the first target begins its
 	// snapshot — guarded so the persisted transition happens exactly once even
@@ -455,14 +515,6 @@ func (s *service) executeRun(ctx context.Context, job RunJob) {
 	// independent; outcomes persist as each completes (SaveOutcome). The tally
 	// and the run-level snapshotting transition are guarded so partial-failure
 	// isolation and cap-block-before-write hold unchanged under concurrency.
-	type unit struct{ targetID, destID string }
-	units := make([]unit, 0, len(plan.TargetIDs)*len(plan.DestinationIDs))
-	for _, targetID := range plan.TargetIDs {
-		for _, destID := range plan.DestinationIDs {
-			units = append(units, unit{targetID, destID})
-		}
-	}
-
 	var (
 		mu                                   sync.Mutex
 		succeeded, failed, blocked, warnings int
@@ -473,14 +525,14 @@ func (s *service) executeRun(ctx context.Context, job RunJob) {
 	for _, u := range units {
 		wg.Add(1)
 		sem <- struct{}{}
-		go func(u unit) {
+		go func(u Unit) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			o := s.runOne(ctx, plan, job.RunID, u.targetID, u.destID, stageBase, onSnapshotStart, preflightResult)
+			o := s.runOne(ctx, job.RunID, u, plan.retention(u, earlier), stageBase, onSnapshotStart, preflightResult)
 			if err := s.deps.Repo.SaveOutcome(ctx, job.RunID, o); err != nil {
-				s.logf("run %s save outcome %s/%s: %v", job.RunID, u.targetID, u.destID, err)
+				s.logf("run %s save outcome %s/%s: %v", job.RunID, u.TargetID, u.DestinationID, err)
 				mu.Lock()
-				evidenceErrs = append(evidenceErrs, fmt.Sprintf("outcome %s/%s: %v", u.targetID, u.destID, err))
+				evidenceErrs = append(evidenceErrs, fmt.Sprintf("outcome %s/%s: %v", u.TargetID, u.DestinationID, err))
 				mu.Unlock()
 			}
 			mu.Lock()
@@ -501,11 +553,6 @@ func (s *service) executeRun(ctx context.Context, job RunJob) {
 	wg.Wait()
 	cleanupErr := cleanup()
 
-	// Measure again and attribute the deduped repo growth to this run. Only
-	// destinations with a baseline count (a missing baseline would make the
-	// whole repo look like this run's delta); negative deltas (maintenance or a
-	// concurrent run's compaction) are clamped to 0.
-	physicalBytes := repoGrowth(preSizes, s.measureRepoSizes(ctx, plan.DestinationIDs))
 	lifecycleMu.Lock()
 	evidenceErrs = append(evidenceErrs, lifecycleErrs...)
 	lifecycleMu.Unlock()
@@ -550,50 +597,18 @@ func (s *service) executeRun(ctx context.Context, job RunJob) {
 	if len(preflightResult.Incidents) > 0 {
 		code, category, next = preflightResult.Incidents[0].Code, preflightResult.Incidents[0].Category, preflightResult.Incidents[0].NextAction
 	}
-	s.finishRun(ctx, job, status, errMsg, code, category, next, succeeded, failed, blocked, physicalBytes)
+	s.finishRun(ctx, job, status, errMsg, code, category, next, succeeded, failed, blocked)
 }
 
-// measureRepoSizes returns the current physical (on-disk, deduped) size of each
-// destination repo keyed by destination id. It is best-effort: a resolve or
-// repo-stats failure logs and omits that destination rather than failing the
-// run, because the physical-bytes metric is observability, never a gate.
-func (s *service) measureRepoSizes(ctx context.Context, destIDs []string) map[string]int64 {
-	sizes := make(map[string]int64, len(destIDs))
-	for _, destID := range destIDs {
-		var destinationName string
-		var stats engine.RepoStats
-		err := s.deps.Destinations.WithResolvedDestinationForRead(ctx, destID, func(dest DestinationForRun) error {
-			if dest.ID != destID {
-				return errors.New("destination identity changed")
-			}
-			destinationName = dest.Name
-			var statsErr error
-			stats, statsErr = s.deps.Engine.RepoStats(ctx, dest.Name)
-			return statsErr
-		})
-		if err != nil {
-			s.logf("physical-bytes: repo stats %s: %v", destinationName, err)
-			continue
-		}
-		sizes[destID] = stats.SizeBytes
-	}
-	return sizes
-}
-
-// repoGrowth sums the post-minus-pre repo-size delta across destinations that
-// were measured both before and after the run, clamping negative deltas to 0.
-func repoGrowth(pre, post map[string]int64) int64 {
-	var total int64
-	for destID, after := range post {
-		before, ok := pre[destID]
-		if !ok {
-			continue // no baseline — don't mistake the whole repo for this run
-		}
-		if d := after - before; d > 0 {
-			total += d
+// diskKeys names the disks these destinations lie on.
+func (s *service) diskKeys(ctx context.Context, destinationIDs []string) []string {
+	keys := make([]string, 0, len(destinationIDs))
+	for _, id := range destinationIDs {
+		if destination, err := s.deps.Destinations.DestinationForRun(ctx, id); err == nil {
+			keys = append(keys, destinationreadiness.DiskKey(destination.DeviceIdentity, destination.ID))
 		}
 	}
-	return total
+	return keys
 }
 
 // targetConcurrencyFor keeps parallelism, except where the destination takes an
@@ -638,13 +653,13 @@ func (s *service) targetConcurrency() int {
 }
 
 // finishRun persists the terminal state and emits the backup-outcome event.
-func (s *service) finishRun(ctx context.Context, job RunJob, status RunStatus, errMsg string, code failures.Code, category failures.Category, nextAction string, succeeded, failed, blocked int, physicalBytes int64) {
+func (s *service) finishRun(ctx context.Context, job RunJob, status RunStatus, errMsg string, code failures.Code, category failures.Category, nextAction string, succeeded, failed, blocked int) {
 	event, err := terminalEvent(status)
 	if err != nil {
 		s.logf("run %s finish (%s): %v", job.RunID, status, err)
 		return
 	}
-	if err := s.deps.Repo.FinishRun(ctx, job.RunID, event, errMsg, s.deps.Clock.Now().UTC(), physicalBytes); err != nil {
+	if err := s.deps.Repo.FinishRun(ctx, job.RunID, event, errMsg, s.deps.Clock.Now().UTC()); err != nil {
 		s.logf("run %s finish (%s): %v", job.RunID, status, err)
 	} else {
 		s.recordPlatformReceipts(ctx, job.RunID)
@@ -729,7 +744,7 @@ func (s *service) Reconcile(ctx context.Context) error {
 				break
 			}
 		}
-		if err := s.deps.Repo.FinishRun(ctx, r.ID, event, reason, s.deps.Clock.Now().UTC(), 0); err != nil {
+		if err := s.deps.Repo.FinishRun(ctx, r.ID, event, reason, s.deps.Clock.Now().UTC()); err != nil {
 			s.logf("reconcile run %s: %v", r.ID, err)
 			continue
 		}
@@ -800,7 +815,8 @@ func (s *service) Shutdown(ctx context.Context) error {
 // failure here never aborts the run — the caller aggregates. onSnapshotStart is
 // invoked once the capture succeeds and the snapshot is about to begin, so the
 // run can record its capturing→snapshotting transition.
-func (s *service) runOne(ctx context.Context, plan PlanForRun, runID, targetID, destID, stageBase string, onSnapshotStart func(), pf preflight.Result) TargetOutcome {
+func (s *service) runOne(ctx context.Context, runID string, unit Unit, keep retention, stageBase string, onSnapshotStart func(), pf preflight.Result) TargetOutcome {
+	targetID, destID := unit.TargetID, unit.DestinationID
 	out := TargetOutcome{TargetID: targetID, DestinationID: destID, StartedAt: s.deps.Clock.Now().UTC()}
 	finish := func(status OutcomeStatus, errMsg string) TargetOutcome {
 		out.Status = status
@@ -856,13 +872,34 @@ func (s *service) runOne(ctx context.Context, plan PlanForRun, runID, targetID, 
 		return finish(OutcomeFailed, "staging directory could not be created")
 	}
 
-	artifact, err := capturer.Capture(ctx, sources.CaptureSpec{Locator: target.Locator, StageDir: stageDir})
+	artifact, err := capturer.Capture(ctx, sources.CaptureSpec{Locator: target.Locator, StageDir: stageDir, LeavesOut: target.LeavesOut})
 	if err != nil {
 		cause := failures.ClassifyCapture(err)
 		out.FailureCode, out.FailureCategory = cause.Code, cause.Category
 		return finish(OutcomeFailed, cause.Message)
 	}
 	out.Bytes = artifact.Bytes
+	size, err := s.checkSize(ctx, unit, artifact.Bytes)
+	if err != nil {
+		out.FailureCode, out.FailureCategory = failures.PersistenceFailed, failures.CategoryExecution
+		return finish(OutcomeFailed, "the size of the earlier backups could not be read, so nothing was written that could replace them")
+	}
+	if size.empty {
+		cause := emptyCause(size.last)
+		out.FailureCode, out.FailureCategory = cause.Code, cause.Category
+		return finish(OutcomeBlocked, cause.Message+"; "+cause.NextAction)
+	}
+	database := target.Kind == sources.KindSQLite || target.Kind == sources.KindPostgres || target.Kind == sources.KindPostgresUsers
+	if database && size.small {
+		keep = keep.atLeastDays(databaseDays)
+	}
+	if size.shrunk != nil {
+		if err := s.deps.Repo.SaveShrunk(ctx, *size.shrunk); err != nil {
+			out.FailureCode, out.FailureCategory = failures.PersistenceFailed, failures.CategoryExecution
+			return finish(OutcomeFailed, "it became much smaller, and that could not be written down, so nothing was written that could replace the earlier backups")
+		}
+		keep = keep.keepingAll()
+	}
 
 	// Storage-limit block: check BEFORE writing. Never evicts.
 	blocked, reason, err := s.deps.Destinations.WouldBlock(ctx, destID, artifact.Bytes)
@@ -874,6 +911,7 @@ func (s *service) runOne(ctx context.Context, plan PlanForRun, runID, targetID, 
 		out.FailureCode, out.FailureCategory = failures.DestinationCapacity, failures.CategoryCapacity
 		return finish(OutcomeBlocked, "storage cap reached: "+reason)
 	}
+	s.note(ctx, runID, reason)
 
 	var snap engine.Snapshot
 	enteredWrite := false
@@ -886,9 +924,15 @@ func (s *service) runOne(ctx context.Context, plan PlanForRun, runID, targetID, 
 		}
 		if onSnapshotStart != nil {
 			onSnapshotStart()
+			s.telling.says(runID, fmt.Sprintf("Writing to the backup store %q.%s", current.Name, openingTakes(dest.LastOpening)))
 		}
 		var createErr error
-		snap, createErr = s.deps.Engine.SnapshotCreate(ctx, current.Name, artifact.Path, snapshotMetadata(runID, destID, target))
+		meta := snapshotMetadata(runID, destID, target)
+		meta.Compress = database
+		if keep.wider {
+			meta.Keep = keep.RetentionPolicy
+		}
+		snap, createErr = s.deps.Engine.SnapshotCreate(ctx, current.Name, artifact.Path, meta)
 		return createErr
 	})
 	if err != nil {
@@ -914,12 +958,16 @@ func (s *service) runOne(ctx context.Context, plan PlanForRun, runID, targetID, 
 		return finish(OutcomeFailed, cause.Message)
 	}
 	out.SnapshotID = snap.ID
+	if size.recovered {
+		if err := s.deps.Repo.ForgetShrunk(ctx, unit); err != nil {
+			s.logf("run %s: %v", runID, err) // The next run tries again.
+		}
+	}
 
 	// Retention never undoes a good snapshot, but a source left above its bound
 	// is a loud outcome warning (and a partial_failed run), never silent.
-	policy := engine.RetentionPolicy{KeepLatest: plan.KeepLatest, KeepHourly: plan.KeepHourly, KeepDaily: plan.KeepDaily, KeepWeekly: plan.KeepWeekly, KeepMonthly: plan.KeepMonthly, KeepAnnual: plan.KeepAnnual}
-	if policy.KeepLatest+policy.KeepHourly+policy.KeepDaily+policy.KeepWeekly+policy.KeepMonthly+policy.KeepAnnual > 0 {
-		out.Warning = s.enforceRetention(ctx, runID, dest, snap.Source, policy)
+	if keep.RetentionPolicy != (engine.RetentionPolicy{}) {
+		out.Warning = s.enforceRetention(ctx, runID, dest, snap.Source, keep.RetentionPolicy)
 	}
 	return finish(OutcomeSucceeded, "")
 }
@@ -971,14 +1019,19 @@ func (s *service) enforceRetention(ctx context.Context, runID string, destinatio
 }
 
 func (s *service) GetRun(ctx context.Context, id string) (Run, error) {
-	return s.deps.Repo.GetRun(ctx, id)
+	run, err := s.deps.Repo.GetRun(ctx, id)
+	return s.telling.on(run), err
 }
 
 func (s *service) ListRuns(ctx context.Context, planID string, limit int) ([]Run, error) {
 	if limit <= 0 {
 		limit = defaultRunListLimit
 	}
-	return s.deps.Repo.ListRuns(ctx, strings.TrimSpace(planID), limit)
+	list, err := s.deps.Repo.ListRuns(ctx, strings.TrimSpace(planID), limit)
+	for i := range list {
+		list[i] = s.telling.on(list[i])
+	}
+	return list, err
 }
 
 func (s *service) ListTargetStatus(ctx context.Context, targetIDs []string) ([]TargetStatus, error) {
@@ -1034,12 +1087,16 @@ func (s *service) ListTargetDestinationStatus(ctx context.Context, targetIDs []s
 // overdue threshold. Manual-only targets do not accrue age-based overdue state.
 // If schedule lookup fails, retain the age check so an outage does not mask
 // stale protection. A non-positive threshold disables only the age component.
+//
+// A source that is not there is no failed backup: an app may never write an
+// optional file. Such a target is overdue only by the age of the good backup it
+// once had, because then something has disappeared.
 func isOverdue(s TargetStatus, now time.Time, after time.Duration, scheduled, scheduleKnown bool) bool {
-	switch s.LastRunStatus {
-	case RunFailed, RunPartialFailed:
-		return true
-	}
-	if s.LastSuccessAt.IsZero() {
+	if s.SourceMissing() {
+		if s.LastSuccessAt.IsZero() {
+			return false
+		}
+	} else if s.LastRunStatus == RunFailed || s.LastRunStatus == RunPartialFailed || s.LastSuccessAt.IsZero() {
 		return true
 	}
 	return after > 0 && (!scheduleKnown || scheduled) && now.Sub(s.LastSuccessAt) > after

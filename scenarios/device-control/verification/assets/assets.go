@@ -20,6 +20,7 @@ var compiler string
 func Toolchain() string { return strings.TrimSpace(compiler) }
 
 const (
+	OwnerScenario  = "device-control"
 	Browser        = "chrome-headless-shell-linux64"
 	Executable     = "chrome-headless-shell"
 	BrowserVersion = "159.0.8154.107"
@@ -58,7 +59,12 @@ func CacheRoot() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(cache, "vrooli/device-control/verification", Pin), nil
+	return CacheRootAt(cache), nil
+}
+
+// CacheRootAt locates the pinned verification assets in an isolated user cache.
+func CacheRootAt(cache string) string {
+	return filepath.Join(cache, "vrooli", OwnerScenario, "verification", Pin)
 }
 
 func Packaged(dir string) Paths {

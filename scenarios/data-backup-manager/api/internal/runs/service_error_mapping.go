@@ -29,6 +29,10 @@ func ToConnectError(err error) error {
 	if errors.As(err, &held) {
 		return connect.NewError(connect.CodeFailedPrecondition, held)
 	}
+	var nothing ErrNothingToRetry
+	if errors.As(err, &nothing) {
+		return connect.NewError(connect.CodeFailedPrecondition, nothing)
+	}
 	if errors.Is(err, workgate.ErrClosed) {
 		return connect.NewError(connect.CodeUnavailable, err)
 	}

@@ -22,6 +22,7 @@ var addedColumns = []struct {
 	{name: "failure_code", ddl: "ALTER TABLE runs ADD COLUMN failure_code TEXT NOT NULL DEFAULT ''"},
 	{name: "failure_category", ddl: "ALTER TABLE runs ADD COLUMN failure_category TEXT NOT NULL DEFAULT ''"},
 	{name: "next_action", ddl: "ALTER TABLE runs ADD COLUMN next_action TEXT NOT NULL DEFAULT ''"},
+	{name: "notes", ddl: "ALTER TABLE runs ADD COLUMN notes TEXT NOT NULL DEFAULT ''"},
 }
 
 var addedOutcomeColumns = []struct{ name, ddl string }{

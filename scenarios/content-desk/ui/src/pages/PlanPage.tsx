@@ -128,10 +128,21 @@ export function PlanPage() {
   const refresh = useCallback(async () => {
     setState("loading");
     try {
-      const [drafts, campaigns, projects, intents] = await Promise.all([
-        artifactsClient.listDrafts({}), campaignsClient.listCampaigns({}), projectsClient.listProjects({}), intentsClient.listPublicationIntents({ draftId: "", destination: "" }),
+      const [drafts, campaigns, projects, intents, { signals }] = await Promise.all([
+        artifactsClient.listDrafts({}), campaignsClient.listCampaigns({}), projectsClient.listProjects({}), intentsClient.listPublicationIntents({ draftId: "", destination: "" }), readBoard(),
       ]);
-      setData({ drafts: drafts.drafts, campaigns: campaigns.campaigns, projects: projects.projects, intents: intents.intents });
+      const { draft_snapshot: productionDrafts, campaign_snapshot: productionCampaigns } = signals;
+      if (!productionDrafts || !productionCampaigns || signals.truncated) {
+        throw new Error(t(signals.truncated ? strings.board.truncated : strings.board.error));
+      }
+      setOfferTargets(signals.offer_readiness?.launch_targets ?? []);
+      setOfferState(signals.offer_read_status === "read" && signals.offer_readiness ? "ready" : "error");
+      setData({
+        drafts: drafts.drafts.filter(({ id }) => Object.prototype.hasOwnProperty.call(productionDrafts, id)),
+        campaigns: campaigns.campaigns.filter(({ id }) => Object.prototype.hasOwnProperty.call(productionCampaigns, id)),
+        projects: projects.projects,
+        intents: intents.intents,
+      });
       setError("");
       setState("ready");
     } catch (caught) {
@@ -141,18 +152,6 @@ export function PlanPage() {
   }, [t]);
 
   useEffect(() => { void refresh(); }, [refresh]);
-
-  useEffect(() => {
-    let active = true;
-    void readBoard().then((envelope) => {
-      if (!active) return;
-      setOfferTargets(envelope.signals.offer_readiness?.launch_targets ?? []);
-      setOfferState("ready");
-    }).catch(() => {
-      if (active) setOfferState("error");
-    });
-    return () => { active = false; };
-  }, []);
 
   const channels = useMemo(() => groupCount(data.drafts.map((draft) => draft.channel)), [data.drafts]);
   const mixes = useMemo(() => groupCount(data.drafts.map((draft) => draft.format)), [data.drafts]);

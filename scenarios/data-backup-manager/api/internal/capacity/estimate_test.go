@@ -6,7 +6,7 @@ func TestFirstCopyAdmitsTheCopyNotTheRetentionSum(t *testing.T) {
 	est := EstimateRequired(Input{
 		LogicalSourceBytes: 100 << 30,
 		RetainedSnapshots:  46,
-		FirstCopy:          true,
+		UncopiedBytes:      100 << 30,
 		ReserveBytes:       20 << 30,
 	})
 	if est.Confidence != Estimated {
@@ -28,7 +28,7 @@ func TestStrictPolicyRequiresTheRetentionForecast(t *testing.T) {
 	est := EstimateRequired(Input{
 		LogicalSourceBytes: 100 << 30,
 		RetainedSnapshots:  46,
-		FirstCopy:          true,
+		UncopiedBytes:      100 << 30,
 		ReserveBytes:       20 << 30,
 		Policy:             PolicyStrict,
 	})
@@ -54,11 +54,28 @@ func TestIncrementalAdmissionUsesMeasuredGrowth(t *testing.T) {
 	}
 }
 
+// One new source among many must not make the whole plan count as new.
+func TestOnlyWhatHasNoCopyIsCountedInFull(t *testing.T) {
+	est := EstimateRequired(Input{
+		LogicalSourceBytes:       500 << 30,
+		UncopiedBytes:            5 << 30,
+		RetainedSnapshots:        2,
+		MeasuredIncrementalBytes: 3 << 30,
+		ReserveBytes:             20 << 30,
+	})
+	if est.AdmissionBytes != 28<<30 {
+		t.Fatalf("admission = %d, want the new part + growth + reserve (28 GiB)", est.AdmissionBytes)
+	}
+	if est.ForecastBytes != 31<<30 {
+		t.Fatalf("forecast = %d, want the new part + growth of both snapshots + reserve (31 GiB)", est.ForecastBytes)
+	}
+}
+
 func TestEstimatedDedupLowersFirstCopy(t *testing.T) {
 	est := EstimateRequired(Input{
 		LogicalSourceBytes: 100 << 30,
 		RetainedSnapshots:  2,
-		FirstCopy:          true,
+		UncopiedBytes:      100 << 30,
 		MeasuredDedupRatio: 5,
 		ReserveBytes:       20 << 30,
 	})
@@ -84,7 +101,7 @@ func TestAdmissionSaturatesInsteadOfOverflowing(t *testing.T) {
 	est := EstimateRequired(Input{
 		LogicalSourceBytes:       1<<63 - 1,
 		RetainedSnapshots:        1000,
-		FirstCopy:                true,
+		UncopiedBytes:            1<<63 - 1,
 		MeasuredIncrementalBytes: 1<<63 - 1,
 		ReserveBytes:             1 << 30,
 	})

@@ -129,6 +129,19 @@ Connect service:
 | `GetRestore` | Fetch a restore/verify record by id. | `restores get` |
 | `ListRestores` | List restore/verify records, optionally by target. | `restores list` |
 
+## Kept copies
+
+Connect service:
+`/vrooli.data_backup_manager.v1.kept.KeptService/<method>`
+
+| Method | Purpose | CLI |
+|---|---|---|
+| `CheckKeptRoom` | Whether a folder of this size could be kept now, or what is short. | `kept check` |
+| `KeepFolder` | Keep a folder. Async, and the same key returns the first copy. | `kept keep` |
+| `GetKeptCopy`, `ListKeptCopies` | State, destination, last day and digest. | `kept get`, `kept list` |
+| `RestoreKeptCopy`, `GetKeptRestore` | Put a copy into a folder. Async. | `kept restore`, `kept get-restore` |
+| `LetGoKeptCopy` | Delete a copy before its day. | `kept let-go` |
+
 ## Audits
 
 Connect service:

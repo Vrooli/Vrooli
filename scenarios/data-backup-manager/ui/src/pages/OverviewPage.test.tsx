@@ -53,6 +53,7 @@ beforeEach(() => {
   vi.mocked(healthApi.fetchHealth).mockResolvedValue({
     status: "healthy",
     service: "data-backup-manager",
+    dependencies: {},
     readiness: true,
   } as never);
   vi.mocked(destinationsApi.getDestinationUsage).mockResolvedValue({

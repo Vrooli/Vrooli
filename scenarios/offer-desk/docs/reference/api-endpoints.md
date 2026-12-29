@@ -11,6 +11,20 @@ the generated Connect clients are used by the UI and CLI.
 | GET | `/health` | Lifecycle/readiness health response. |
 | GET | `/api/v1/capabilities/describe` | Typed capability metadata. |
 
+## Staged service offers
+
+Use `GET /api/v1/proposal-preview/service-offer?offer_id=website-verification&offer_version=1` to read the staged website check and its derived OpenAPI, MCP descriptor, checkout terms and sample. Insert `/sample` before the query to read just the reviewed sample bytes. Supplying no query selects the original company market scan. An unknown pair returns 404. Repeated fields and malformed versions return 400.
+
+[The embedded record](../../api/internal/serviceoffer/testdata/website-verification-offer.json) is the single proposed price and input contract used by LPBS and Treasury. Review remains open. The staged surfaces describe [local sandbox checkout and availability](../../../landing-page-business-suite/docs/reference/WEBSITE_VERIFICATION.md). No published offer or live price is implied.
+
+For local consumers, export the same validated projection without starting the API. From `scenarios/offer-desk/api`, run the following command.
+
+```sh
+GOWORK=off go run -mod=readonly ./cmd/project-service-offer -id website-verification -version 1
+```
+
+The [LPBS discovery check](../../../landing-page-business-suite/docs/reference/WEBSITE_VERIFICATION.md#keep-the-public-documents-aligned) consumes these bytes for its service page, guide, sample and machine-readable descriptions. The plugin advertises free discovery only. Signed artifact review is independent of offer approval and checkout authority.
+
 ## Catalog
 
 All RPCs use `POST /vrooli.offer_desk.v1.offers.CatalogService/<Method>`.

@@ -228,6 +228,11 @@ def sync_registry(conn: sqlite3.Connection, outreach_dir: Path = OUTREACH) -> di
             source_family = lead.get("source_family") or lead.get("route_type") or lead.get("organization_type") or ""
             score = lead.get("score", lead.get("fit_score"))
             gates = lead.get("gates") or {}
+            audience_profile = lead.get("audience_profile")
+            if isinstance(audience_profile, dict):
+                # Keep recipient audience facts separate from qualification gate statuses.
+                gates = dict(gates)
+                gates["audience_profile_json"] = _json_dump(audience_profile)
             conn.execute(
                 """INSERT INTO leads(campaign_id, lead_id, identity_ref, display_label, organization,
                        county, towns_json, tier, score, score_components_json, score_basis, strategy,
@@ -612,6 +617,7 @@ def _qualification_from_legacy(lead: sqlite3.Row) -> dict:
         gates = json.loads(lead["gates_json"] or "{}")
     except Exception:
         gates = {}
+    gates = {g: v for g, v in gates.items() if g != "audience_profile_json"}
     passed = [g for g, v in gates.items() if v == "pass"]
     failed = [g for g, v in gates.items() if v == "fail"]
     other = [g for g, v in gates.items() if v not in {"pass", "fail"}]

@@ -15,6 +15,10 @@ import (
 var ErrClosed = errors.New("backup and restore admission is closed for maintenance")
 
 type Gate struct {
+	// Pause ends work that is repeated by itself later, until resume is called.
+	// A restart would otherwise wait for hours of reading.
+	Pause  func() (resume func())
+	resume func()
 	mu     sync.Mutex
 	closed bool
 	next   uint64
@@ -112,6 +116,9 @@ func (g *Gate) drain(ctx context.Context) error {
 	g.mu.Lock()
 	g.closed = true
 	empty, idle := g.empty, len(g.active) == 0
+	if g.Pause != nil && g.resume == nil {
+		g.resume = g.Pause()
+	}
 	g.mu.Unlock()
 	if idle {
 		return ctx.Err()
@@ -157,6 +164,10 @@ func (g *Gate) Hooks(monitors lifecycle.Hooks) lifecycle.Hooks {
 			}
 			g.mu.Lock()
 			g.closed = false
+			if g.resume != nil {
+				g.resume()
+				g.resume = nil
+			}
 			g.mu.Unlock()
 			return nil
 		},

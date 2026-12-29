@@ -26,11 +26,16 @@ export function PostureBanner() {
   const status = useTargetStatus();
 
   const statuses = status.data ?? [];
-  const { attention, overdue, unverified, allClear } = summarizePosture(statuses);
+  const { attention, overdue, unverified, allClear: allTargetsClear } = summarizePosture(statuses);
+  // An app that writes to a database nobody saves has no target to be late.
+  const databases = health.data?.dependencies["live_databases"];
+  const unsavedDatabases = databases && !databases.connected ? databases.error : undefined;
+  const allClear = allTargetsClear && !unsavedDatabases;
   const Icon = allClear ? CheckCircle2 : ShieldAlert;
   const tone = allClear ? "text-app-success" : "text-app-warning";
 
   const loading = status.isLoading;
+  const program = health.data?.dependencies["backup_program"];
 
   return (
     <section
@@ -44,14 +49,24 @@ export function PostureBanner() {
           <p data-testid={selectors.overview.postureHeadline} className="text-sm font-semibold text-app-foreground">
             {loading
               ? t(strings.posture.loading)
-              : allClear
-                ? t(strings.posture.allClear)
+              : allTargetsClear
+                ? (unsavedDatabases ?? t(strings.posture.allClear))
                 : t(strings.posture.attention, { count: attention })}
           </p>
           {!loading && attention > 0 && (
             <p className="flex flex-wrap gap-x-3 text-xs text-app-muted-foreground">
               <span>{t(strings.posture.overdue, { count: overdue })}</span>
               <span>{t(strings.posture.unverified, { count: unverified })}</span>
+            </p>
+          )}
+          {unsavedDatabases && !allTargetsClear && (
+            <p data-testid={selectors.overview.liveDatabases} className="mt-1 text-xs text-app-warning">
+              {unsavedDatabases}
+            </p>
+          )}
+          {program && !program.connected && (
+            <p data-testid={selectors.overview.backupProgram} className="mt-1 text-xs text-app-warning">
+              {program.error}
             </p>
           )}
         </div>

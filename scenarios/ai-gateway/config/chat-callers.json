@@ -344,6 +344,11 @@
       "rationale": "Resolves the published provider catalog (reference)."
     },
     {
+      "path": "scenarios/ai-gateway/api/internal/identity/lpbs_provider.go",
+      "class": "infrastructure",
+      "rationale": "Verifies signed LPBS identities and binds them to Gateway RPCs."
+    },
+    {
       "path": "scenarios/ai-gateway/api/internal/inference/authorize.go",
       "class": "infrastructure",
       "rationale": "Implements admission, execution or evidence for inference requests (authorize)."
@@ -629,6 +634,11 @@
       "rationale": "Submits bounded media operations and tracks Gateway execution receipts; R24 treats image/media generation as bounded on operation/output limits, without a pinned text instruction."
     },
     {
+      "path": "scenarios/audio-tools/api/cmd/route-ops/main.go",
+      "class": "infrastructure",
+      "rationale": "Sends a fixed probe to the configured Ollama endpoint for route measurement."
+    },
+    {
       "path": "scenarios/audio-tools/api/integrations/lpbs/clients/stt_client.go",
       "class": "in_app",
       "rationale": "Calls an authenticated LPBS speech batch endpoint. It does not invoke an independently published text instruction."
@@ -642,11 +652,6 @@
       "path": "scenarios/audio-tools/api/integrations/lpbs/clients/tts_client.go",
       "class": "in_app",
       "rationale": "Calls an authenticated LPBS speech batch endpoint. It does not invoke an independently published text instruction."
-    },
-    {
-      "path": "scenarios/audio-tools/api/internal/ai/sttchain/provider_rumble_vllm.go",
-      "class": "in_app",
-      "rationale": "Runs speech recognition using the configured Rumble vLLM compatible endpoint."
     },
     {
       "path": "scenarios/audio-tools/api/internal/ai/summarizechain/gateway_runner.go",
@@ -669,19 +674,19 @@
       "rationale": "Checks provider/model availability; no inference request is made."
     },
     {
-      "path": "scenarios/audio-tools/api/internal/modelcatalog/footprint.go",
+      "path": "scenarios/audio-tools/api/internal/catalog/model_footprint.go",
       "class": "infrastructure",
-      "rationale": "References the Ollama resource in audio-tools footprint configuration or service wiring."
+      "rationale": "Describes the memory budget for the Ollama summary model."
+    },
+    {
+      "path": "scenarios/audio-tools/api/internal/duplex/real_adapters.go",
+      "class": "in_app",
+      "rationale": "Sends the transcript and recent voice turns to the configured Ollama chat endpoint."
     },
     {
       "path": "scenarios/audio-tools/api/internal/summarize/doc.go",
       "class": "infrastructure",
       "rationale": "Package documentation about provider routing, not an inference call."
-    },
-    {
-      "path": "scenarios/audio-tools/api/internal/summarize/evaluation.go",
-      "class": "infrastructure",
-      "rationale": "References the Ollama resource in audio-tools evaluation configuration or service wiring."
     },
     {
       "path": "scenarios/audio-tools/api/internal/summarize/model_policy.go",
@@ -729,9 +734,29 @@
       "rationale": "Requests a local-only Gateway profile for source embeddings."
     },
     {
+      "path": "scenarios/device-control/api/internal/benchmarks/catalog.go",
+      "class": "infrastructure",
+      "rationale": "Describes benchmark options for Ollama and OpenAI-compatible model backends."
+    },
+    {
+      "path": "scenarios/device-control/api/internal/benchmarks/live_session.go",
+      "class": "infrastructure",
+      "rationale": "Checks the Gateway privacy class of a live benchmark session."
+    },
+    {
+      "path": "scenarios/device-control/api/internal/benchmarks/model_controller.go",
+      "class": "in_app",
+      "rationale": "Requests browser actions from the configured Ollama or OpenAI-compatible benchmark endpoint."
+    },
+    {
       "path": "scenarios/device-control/api/internal/flows/agent_planner.go",
       "class": "in_app",
       "rationale": "Request-driven device planning/resolution through generic inference with no published feature digest."
+    },
+    {
+      "path": "scenarios/device-control/api/internal/flows/inference_profile.go",
+      "class": "infrastructure",
+      "rationale": "Maps flow settings to Gateway inference profile values."
     },
     {
       "path": "scenarios/device-control/api/internal/flows/inference_routing.go",
@@ -1187,11 +1212,6 @@
       "path": "scenarios/ui-health/api/internal/uiruntime/vision.go",
       "class": "local_only",
       "rationale": "Requests a local-only Gateway profile for visual assessment."
-    },
-    {
-      "path": "scenarios/vrooli-autoheal/api/internal/checks/registry_autoheal.go",
-      "class": "infrastructure",
-      "rationale": "Resource name in host check registry, not an inference invocation."
     },
     {
       "path": "scenarios/vrooli-autoheal/api/internal/userconfig/defaults.go",

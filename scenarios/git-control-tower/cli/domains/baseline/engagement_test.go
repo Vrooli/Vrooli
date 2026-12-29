@@ -5,11 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/vrooli/api-core/coreset"
 	"github.com/vrooli/cli-core/cliapp"
 	"google.golang.org/protobuf/encoding/protojson"
 
@@ -212,36 +214,44 @@ func TestDecideModeLiveOnNonReflexiveNoNod(t *testing.T) {
 
 // ---- loadCoreSet ---------------------------------------------------------
 
+// lockedApp is any app whose own file says Vrooli cannot run without it.
+func lockedApp(t *testing.T) string {
+	t.Helper()
+	locked := coreset.TrustedBaseScenarios()
+	if len(locked) == 0 {
+		t.Fatal("no app is locked")
+	}
+	return locked[0]
+}
+
 func TestLoadCoreSetFallbackWhenAnalyzerDown(t *testing.T) {
 	f := newFakeRunner(t)
 	f.failOn["scenario-dependency-analyzer core-set"] = fmt.Errorf("analyzer down")
 	defer f.install()()
 
 	cs := loadCoreSet(context.Background())
-	// The test-only operator authority fixture must still seat the trusted base
-	// when the analyzer is unavailable.
-	if !cs.isTrustedBase("git-control-tower") {
-		t.Errorf("git-control-tower from the operator authority fixture must remain trusted when the analyzer is down")
+	// What is locked comes from the apps' own files, so it needs no analyzer.
+	if !cs.isTrustedBase(lockedApp(t)) {
+		t.Errorf("a locked app must stay trusted when the analyzer is down")
 	}
 	if cs.source != "fallback" {
 		t.Errorf("source = %q, want fallback", cs.source)
 	}
 	if !cs.isMember("test-genie") {
-		t.Errorf("test-genie from the operator authority fixture must remain a core member")
+		t.Errorf("test-genie is always on in the fixture and must remain a core member")
 	}
 }
 
-func TestLoadCoreSetDoesNotInventAuthorityWhenOperatorStateIsMissing(t *testing.T) {
-	// The api-core contract treats absent operator state as no explicit grants.
-	// Keep this case isolated from TestMain's populated authority fixture.
+func TestLoadCoreSetWithoutChoicesIsOnlyTheLockedApps(t *testing.T) {
+	// Nobody chose anything yet, so only what Vrooli cannot run without counts.
 	t.Setenv("VROOLI_STORAGE_ROOT", t.TempDir())
 	f := newFakeRunner(t)
 	f.failOn["scenario-dependency-analyzer core-set"] = fmt.Errorf("analyzer down")
 	defer f.install()()
 
 	cs := loadCoreSet(context.Background())
-	if len(cs.members) != 0 || len(cs.trustedBase) != 0 {
-		t.Fatalf("missing operator state must not synthesize code-owned grants: members=%v trusted=%v", cs.members, cs.trustedBase)
+	if len(cs.trustedBase) == 0 || !maps.Equal(cs.members, cs.trustedBase) {
+		t.Fatalf("members=%v trusted=%v, want only the locked apps in both", cs.members, cs.trustedBase)
 	}
 	if cs.source != "fallback" {
 		t.Fatalf("source = %q, want fallback", cs.source)
@@ -263,9 +273,9 @@ func TestLoadCoreSetAugmentsFromAnalyzer(t *testing.T) {
 	if !cs.isMember("audio-tools") {
 		t.Errorf("closure member from the analyzer must be unioned in")
 	}
-	// An empty analyzer trusted_base does not shrink the operator authority fixture.
-	if !cs.isTrustedBase("git-control-tower") {
-		t.Errorf("fixture trusted base must survive an empty analyzer trusted_base")
+	// An empty analyzer trusted_base does not unlock an app.
+	if !cs.isTrustedBase(lockedApp(t)) {
+		t.Errorf("locked apps must survive an empty analyzer trusted_base")
 	}
 	if cs.source != "analyzer:computed" {
 		t.Errorf("source = %q", cs.source)
@@ -424,7 +434,7 @@ func TestStartLiveDoesNotStandUpShadow(t *testing.T) {
 
 func TestStartReflexiveLiveRequiresOperatorConfirm(t *testing.T) {
 	f := newFakeRunner(t)
-	// Analyzer down → constant seeds the reflexive set incl. agent-manager.
+	// The analyzer is down. agent-manager is always on in the fixture.
 	f.failOn["scenario-dependency-analyzer"] = fmt.Errorf("down")
 	defer f.install()()
 	defer withFakeAnchors(t, "", "clean")()

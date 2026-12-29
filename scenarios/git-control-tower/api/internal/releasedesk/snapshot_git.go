@@ -124,9 +124,10 @@ func fingerprint(files []FileChange) string {
 }
 
 type treeIndex struct {
-	blobs map[string]string
-	sizes map[string]int
-	paths []string // sorted
+	cliManifest string
+	blobs       map[string]string
+	sizes       map[string]int
+	paths       []string // sorted
 }
 
 func (t *treeIndex) has(p string) bool { _, ok := t.blobs[p]; return ok }

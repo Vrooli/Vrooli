@@ -24,7 +24,7 @@ export function AppShell() {
   const { choice, setTheme } = useTheme();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const todayIsCurrent = pathname === "/" || pathname === "/today" || pathname === "/board";
+  const todayIsCurrent = pathname === "/" || pathname === "/today";
   return (
     <LibraryAppShell
       density="sidebar"

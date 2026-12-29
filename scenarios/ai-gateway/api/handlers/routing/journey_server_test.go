@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sort"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,6 +22,7 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/vrooli/ai-provider-go/policy"
 	"github.com/vrooli/api-core/consumeridentity"
+	"github.com/vrooli/api-core/servicetoken"
 	_ "modernc.org/sqlite"
 )
 
@@ -43,9 +46,12 @@ func TestJourneyGatewayServer(t *testing.T) {
 		serveJourneyMultiSupplierFixture(t, db, upstream)
 		return
 	}
-	// J12 must cross the production Hub boundary. A missing human decision
-	// remains a refusal; this mode never constructs an approval fixture.
+	// A real supplier must have a real Hub decision. Never overlay fixture
+	// approvals on the operator's catalog.
 	if os.Getenv("VROOLI_JOURNEY_REAL_DECISIONS") == "1" {
+		if os.Getenv("VROOLI_JOURNEY_FIXTURE_HUB") == "1" {
+			t.Fatal("real supplier decisions cannot be combined with the isolated fixture Hub")
+		}
 		root, err := filepath.Abs("../../../../..")
 		if err != nil {
 			t.Fatal(err)
@@ -190,7 +196,62 @@ func TestJourneyGatewayServer(t *testing.T) {
 		expected := policy.ProviderDecisionReceipt{Source: "ai-gateway", EventType: policy.ProviderDecisionEventType, Requester: ref, CanonicalTermsSHA256: digest, Scope: scope}
 		return policy.VerifyProviderDecisionReceipt(expected, decisions[scope+"|"+ref+"|"+digest], time.Now()) == nil
 	}}
+	if os.Getenv("VROOLI_JOURNEY_FIXTURE_HUB") == "1" {
+		source = internalrouting.ResourcePolicySource{Root: root, Hub: journeyDecisionHub(t, decisions)}
+	}
 	serveJourneyGateway(t, db, source)
+}
+
+// Exercise the production authenticated Hub lookup using only the temporary
+// catalog's immutable fixture receipts. Missing decisions remain refusals.
+func journeyDecisionHub(t *testing.T, decisions map[string]policy.ProviderDecisionReceipt) *internalrouting.ProviderDecisionHubClient {
+	t.Helper()
+	var lookedUp atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/internal/provider-decisions/lookup" ||
+			r.Header.Get("Authorization") != "Bearer fixture-hub-token" {
+			http.Error(w, "invalid fixture Hub request", http.StatusForbidden)
+			return
+		}
+		var query map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&query); err != nil {
+			http.Error(w, "invalid query", http.StatusBadRequest)
+			return
+		}
+		lookedUp.Store(true)
+		receipt, ok := decisions[query["scope"]+"|"+query["requester_ref"]+"|"+query["canonical_terms_sha256"]]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(receipt)
+	}))
+	t.Cleanup(func() {
+		server.Close()
+		if !lookedUp.Load() {
+			t.Error("gateway did not consult the authenticated fixture Hub")
+		}
+	})
+	home := t.TempDir()
+	t.Setenv("VROOLI_HOME", home)
+	if err := os.Mkdir(filepath.Join(home, "peers"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	peer := fmt.Sprintf(`{"schema_version":1,"scenario":"notification-hub","owner_pid":%d,"ports":{"api":%d}}`, os.Getpid(), server.Listener.Addr().(*net.TCPAddr).Port)
+	if err := os.WriteFile(filepath.Join(home, "peers", "notification-hub.json"), []byte(peer), 0600); err != nil {
+		t.Fatal(err)
+	}
+	identity := internalrouting.NewProviderDecisionIdentity(
+		func(context.Context) (string, error) { return "fixture-hub-credential", nil },
+		servicetoken.WithExchanger(func(context.Context, string) (servicetoken.Exchanged, error) {
+			return servicetoken.Exchanged{
+				AccessToken: "fixture-hub-token", ExpiresAt: time.Now().Add(time.Hour),
+				Subject: "ai-gateway", Audience: "scenario-authenticator:notification-hub-provider-decision",
+				Scopes: []string{"notification-hub:provider-decision"},
+			}, nil
+		}),
+	)
+	return internalrouting.NewProviderDecisionHubClient(identity, server.Client())
 }
 
 // serveJourneyMultiSupplierFixture adds the current AC2 candidate identities

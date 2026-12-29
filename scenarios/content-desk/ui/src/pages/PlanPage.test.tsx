@@ -39,7 +39,7 @@ describe("PlanPage", () => {
     mocks.listPublicationIntents.mockResolvedValue({ intents: [] });
     mocks.getDraftCurrentRevision.mockResolvedValue({ currentRevision: { body: "A useful post", revisionId: "rev-1" } });
     mocks.setPublicationIntent.mockResolvedValue({ intent: {} });
-    mocks.readBoard.mockResolvedValue({ signals: { offer_readiness: { launch_targets: [{ scenario: "offer-desk", node_id: "o14", status: "ready", next_action: "Review offer", blocked_by: [] }] } } });
+    mocks.readBoard.mockResolvedValue({ signals: { draft_snapshot: { d1: "drafted", d2: "requested" }, campaign_snapshot: { launch: "active" }, offer_read_status: "read", offer_readiness: { launch_targets: [{ scenario: "offer-desk", node_id: "o14", status: "ready", next_action: "Review offer", blocked_by: [] }] } } });
   });
 
   it("summarizes editorial mix and keeps time reservation and publication authority distinct", async () => {
@@ -59,6 +59,16 @@ describe("PlanPage", () => {
     expect(mocks.listPublicationIntents).toHaveBeenCalledOnce();
   });
 
+  it("excludes nonproduction campaigns and drafts from editorial planning", async () => {
+    mocks.readBoard.mockResolvedValueOnce({ signals: { draft_snapshot: { d1: "drafted" }, campaign_snapshot: {} } });
+    renderPlan();
+    await screen.findByText(strings.pages.plan.noCampaigns);
+    expect(screen.getByTestId("draft-intent-d1")).toBeInTheDocument();
+    expect(screen.queryByTestId("draft-intent-d2")).not.toBeInTheDocument();
+    expect(renderedPlanText()).not.toContain("Launch story");
+    expect(renderedPlanText()).not.toContain("article");
+  });
+
   it("shows a clear error and retries the reads", async () => {
     mocks.listCampaigns.mockRejectedValueOnce(new Error("campaign service offline"));
     renderPlan();
@@ -69,7 +79,7 @@ describe("PlanPage", () => {
   });
 
   it("keeps editorial planning available when Offer Desk readiness is unavailable", async () => {
-    mocks.readBoard.mockRejectedValueOnce(new Error("offer service offline"));
+    mocks.readBoard.mockResolvedValueOnce({ signals: { draft_snapshot: {}, campaign_snapshot: { launch: "active" }, offer_read_status: "unavailable" } });
     renderPlan();
     expect(await screen.findByText(strings.board.offerUnavailable)).toBeInTheDocument();
     expect(renderedPlanText()).toContain("Launch story");

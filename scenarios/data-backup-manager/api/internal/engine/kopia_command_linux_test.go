@@ -26,10 +26,10 @@ func TestCancelledRepoConnectStopsNativeChild(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	cmd := (ExecRunner{Binary: binary}).command(ctx, "repo", "connect", "--name", "test")
+	cmd := (ExecRunner{Binary: binary}).command(ctx, "snapshot", "restore", "--repo", "test")
 	result := make(chan error, 1)
 	go func() {
-		result <- cmd.Run()
+		result <- stoppedBy(ctx, cmd, cmd.Args[1:], cmd.Run())
 	}()
 	var child int
 	deadline := time.Now().Add(3 * time.Second)
@@ -66,17 +66,13 @@ func TestCancelledRepoConnectStopsNativeChild(t *testing.T) {
 	cancel()
 	select {
 	case err := <-result:
-		if err == nil {
-			t.Fatal("cancelled repository connection succeeded")
+		if childRunning() {
+			t.Fatalf("the command returned while its native child %d still ran", child)
+		}
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("error = %v, want it to name the cancellation", err)
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("cancelled repository connection did not return")
-	}
-	deadline = time.Now().Add(time.Second)
-	for childRunning() && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if childRunning() {
-		t.Fatalf("cancelled repository connection left native child %d running", child)
 	}
 }

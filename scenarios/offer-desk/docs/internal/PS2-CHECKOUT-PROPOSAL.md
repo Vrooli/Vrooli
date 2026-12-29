@@ -1,6 +1,8 @@
 # PS2 checkout and Money Ledger proposal
 
-Status: **running test-only prototype; cross-owner technical review remains**.
+This document records the original market scan proposal. The [current website verification order contract](../../../landing-page-business-suite/docs/reference/WEBSITE_VERIFICATION.md) covers the later Device Control offer, staged quote, capacity and buyer-bound delivery. See [the Offer Desk preview](../reference/api-endpoints.md#staged-service-offers) for the authority and exact routes.
+
+## Original proposal
 This increment is a local journey harness with a sandbox-provider fake, the
 LPBS service-order store, and the real Money Ledger SQLite journey fixture. It
 does not authorize promotion, publication, provider calls, live payment,

@@ -47,8 +47,8 @@
     "run": "تشغيل الاختبار",
     "neverRun": "لا يوجد اختبار مسجل",
     "noUnits": "لم يتم إعداد أزواج الهدف والوجهة.",
-    "notificationPending": "إشعار الفشل قيد الانتظار",
-    "notificationSent": "تم قبول إشعار الفشل",
+    "notificationPending": "الإشعار قيد الانتظار",
+    "notificationSent": "تم قبول الإشعار",
     "notificationUntracked": "فشل قديم؛ لم تتم إعادة إرسال الإشعار",
     "weeklyTitle": "إثبات الاستعادة الأسبوعي",
     "weeklyAllGreen": "الأسبوع المتحرك كاملًا باللون الأخضر",
@@ -59,6 +59,7 @@
     "weeklyMissing": "لا يوجد إثبات مجدول",
     "weeklyPending": "اختبار الاستعادة المجدول قيد التنفيذ",
     "weeklyFailed": "فشل أحدث اختبار مجدول",
+    "weeklyNotTested": "أحدث اختبار مجدول بلا نتيجة",
     "weeklyStale": "الإثبات الأخير أقدم من سبعة أيام",
     "weeklyRetired": "الإثبات الأخير متقاعد",
     "weeklyManual": "يدوي فقط · مستبعد من الإجمالي الأسبوعي",
@@ -94,7 +95,8 @@
       "requested": "مطلوب",
       "running": "جارٍ التشغيل",
       "verified": "تم التحقق",
-      "failed": "فشل"
+      "failed": "فشل",
+      "notTested": "لم يُختبر"
     },
     "usage": {
       "unknown": "غير معروف",
@@ -142,6 +144,7 @@
     }
   },
   "posture": {
+    "notTested": "نسخ بلا نتيجة اختبار",
     "title": "حالة النسخ الاحتياطي",
     "loading": "جارٍ فحص الحالة…",
     "error": "تعذّرت قراءة حالة النسخ الاحتياطي.",
@@ -174,11 +177,11 @@
     "setupCtaPlans": "إنشاء خطة",
     "usageOfCap": "{{used}} من {{cap}}",
     "usageUncapped": "{{used}} مستخدَمة",
-    "usageUnavailable": "استخدام المستودع غير متاح — تعذّرت قراءة القرص أو المستودع.",
+    "usageUnavailable": "المساحة المستخدمة غير معروفة. لم تُقَس بعد، أو تعذّرت قراءة القرص.",
     "metricsHeading": "اقتصاديات النسخ الاحتياطي",
     "metricsDedup": "{{physical}} على القرص · إزالة تكرار {{ratio}}×",
     "metricsDedupApprox": "تقريبي",
-    "metricsDedupEmpty": "لم يُقَس حجم القرص بعد — شغّل نسخة احتياطية لرؤية إزالة التكرار.",
+    "metricsDedupEmpty": "لم يُقَس أي نمو على القرص في هذه الفترة.",
     "metricsWindow": "عبر {{count}} عملية",
     "nextBackupLabel": "النسخة الاحتياطية القادمة"
   },

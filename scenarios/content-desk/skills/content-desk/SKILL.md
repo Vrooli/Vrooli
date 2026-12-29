@@ -57,6 +57,14 @@ program-runtime library run content-desk.board-read
 program-runtime library run content-desk.board-read --input 'baseline=<prior snapshot>'
 ```
 
+Use the production counts and separate outreach overview independently. The raw
+campaign list retains evidence for excluded work. Reserve channels `eval` and
+`fixture` for isolated checks. Either marks the whole campaign as nonproduction
+and blocks approval and release. Use the private claims evaluator for prose
+experiments. Never classify by title. Inspect partial reads and scope or linkage
+errors before planning from a count. A prepared packet requires eligibility,
+exact approval and a separate send grant.
+
 Store the returned `campaign_snapshot` and `draft_snapshot` as the next run's
 `baseline`. An absent baseline reads `changes_status=no_baseline`; it is never
 an unchanged board. `content-desk.capabilities-read` stays the focused read when

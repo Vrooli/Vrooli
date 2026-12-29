@@ -47,8 +47,8 @@
     "run": "ドリルを実行",
     "neverRun": "ドリル記録なし",
     "noUnits": "対象と保存先の組み合わせがありません。",
-    "notificationPending": "失敗通知を送信中",
-    "notificationSent": "失敗通知を受け付けました",
+    "notificationPending": "通知を送信中",
+    "notificationSent": "通知を受け付けました",
     "notificationUntracked": "過去の失敗。通知は再送していません",
     "weeklyTitle": "週次復元証明",
     "weeklyAllGreen": "直近 7 日間の証明がすべて正常",
@@ -59,6 +59,7 @@
     "weeklyMissing": "スケジュール済み証明なし",
     "weeklyPending": "スケジュール済みドリル実行中",
     "weeklyFailed": "最新のスケジュール済みドリルに失敗",
+    "weeklyNotTested": "最新のスケジュール済みドリルは結果なし",
     "weeklyStale": "前回の証明は 7 日より古い",
     "weeklyRetired": "最新の証明は退役済み",
     "weeklyManual": "手動のみ · 週次合計から除外",
@@ -94,7 +95,8 @@
       "requested": "要求済み",
       "running": "実行中",
       "verified": "検証済み",
-      "failed": "失敗"
+      "failed": "失敗",
+      "notTested": "未テスト"
     },
     "usage": {
       "unknown": "不明",
@@ -142,6 +144,7 @@
     }
   },
   "posture": {
+    "notTested": "テスト結果のないコピー",
     "title": "バックアップ状態",
     "loading": "状態を確認中…",
     "error": "バックアップ状態を取得できませんでした。",
@@ -169,11 +172,11 @@
     "setupCtaPlans": "プランを作成",
     "usageOfCap": "{{cap}} 中 {{used}}",
     "usageUncapped": "{{used}} 使用中",
-    "usageUnavailable": "リポジトリの使用量を取得できません — ドライブまたはリポジトリを読み取れませんでした。",
+    "usageUnavailable": "使用量は不明です。まだ測定されていないか、ドライブを読み取れませんでした。",
     "metricsHeading": "バックアップ効率",
     "metricsDedup": "ディスク上 {{physical}} · {{ratio}}× 重複排除",
     "metricsDedupApprox": "概算",
-    "metricsDedupEmpty": "ディスク使用量は未計測です — バックアップを実行すると重複排除が表示されます。",
+    "metricsDedupEmpty": "この期間にディスク上の増加量は測定されていません。",
     "metricsWindow": "{{count}} 件の実行",
     "nextBackupLabel": "次回のバックアップ"
   },

@@ -10,7 +10,7 @@ func TestCheckCapacityDoesNotTreatEveryGFSBucketAsAFullCopy(t *testing.T) {
 	estimate := capacity.EstimateRequired(capacity.Input{
 		LogicalSourceBytes: 100 << 30,
 		RetainedSnapshots:  46, // latest + hourly + daily + weekly + monthly + annual
-		FirstCopy:          true,
+		UncopiedBytes:      100 << 30,
 		ReserveBytes:       20 << 30,
 		Policy:             capacity.PolicyAdvisory,
 	})
@@ -24,7 +24,7 @@ func TestCheckCapacityBlocksWhenTheImmediateWriteDoesNotFit(t *testing.T) {
 	estimate := capacity.EstimateRequired(capacity.Input{
 		LogicalSourceBytes: 200 << 30,
 		RetainedSnapshots:  2,
-		FirstCopy:          true,
+		UncopiedBytes:      200 << 30,
 		ReserveBytes:       20 << 30,
 		Policy:             capacity.PolicyAdvisory,
 	})

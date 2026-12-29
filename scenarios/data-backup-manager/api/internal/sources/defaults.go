@@ -1,8 +1,8 @@
 package sources
 
-// NewProductionRegistry wires all six capturers into a Registry using the
+// NewProductionRegistry wires all capturers into a Registry using the
 // real resource CLIs. The filesystem and sqlite capturers perform pure file
-// I/O and ignore runner; the remaining four shell out through runner.
+// I/O and ignore runner; the others shell out through runner.
 //
 // Call this once at process start and share the resulting *Registry.
 func NewProductionRegistry(runner CommandRunner) *Registry {
@@ -11,6 +11,7 @@ func NewProductionRegistry(runner CommandRunner) *Registry {
 		newFilesystemCapturer(),
 		newSQLiteCapturer(),
 		newPostgresCapturer(runner),
+		&postgresUsersCapturer{runner: runner},
 		newRedisCapturer(runner),
 		newQdrantCapturer(runner),
 		newObjectStorageCapturer(runner),

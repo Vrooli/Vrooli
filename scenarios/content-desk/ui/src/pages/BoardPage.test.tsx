@@ -7,8 +7,12 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { BoardPage } from "./BoardPage";
 
+const launchBlocker = "No active launch target";
+const deliveryAction = "Verify the uncertain delivery";
+const approvalBoundary = "Operator approval required";
+const refreshFailure = "report unavailable";
+const boardFailure = "board read unavailable";
 const activeDraftId = "draft-active";
-const terminalDraftId = "draft-done";
 const campaignName = "Aquila";
 const gapCapabilityName = "Generated video";
 const healthyCapabilityName = "Copy writing";
@@ -16,52 +20,66 @@ const offerScenario = "web-console";
 const offerNextAction = "Shipped; verify the release record.";
 
 const mocks = vi.hoisted(() => ({
-  listDrafts: vi.fn(),
-  listCampaigns: vi.fn(),
   listCapabilities: vi.fn(),
   readBoard: vi.fn(),
 }));
 
-vi.mock("../api/artifacts", () => ({ artifactsClient: { listDrafts: mocks.listDrafts } }));
-vi.mock("../api/campaigns", () => ({ campaignsClient: { listCampaigns: mocks.listCampaigns } }));
 vi.mock("../api/capabilities", () => ({ capabilitiesClient: { listCapabilities: mocks.listCapabilities } }));
 vi.mock("../api/board", () => ({ readBoard: mocks.readBoard }));
 
 describe("BoardPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.listDrafts.mockResolvedValue({ drafts: [] });
-    mocks.listCampaigns.mockResolvedValue({ campaigns: [] });
     mocks.listCapabilities.mockResolvedValue({ capabilities: [] });
     mocks.readBoard.mockResolvedValue({
       program: "content-desk.board-read",
       version: "1",
       status: "ok",
       phase: "report",
-      signals: {},
+      signals: { current_work: [], active_campaigns: [] },
       evidence: [],
       errors: [],
     });
   });
 
-  it("shows non-terminal work with its next action and hides terminal drafts", async () => {
-    mocks.listDrafts.mockResolvedValue({
-      drafts: [
-        { id: activeDraftId, status: "reviewed", campaignId: "campaign-1", channel: "x" },
-        { id: terminalDraftId, status: "published", campaignId: "campaign-1", channel: "x" },
+  it("uses the governed production queue and reports exclusions alongside outreach actions", async () => {
+    mocks.readBoard.mockResolvedValue({ signals: {
+      active_campaigns: [{ id: "campaign-1" }],
+      current_work: [
+        { draft_id: activeDraftId, status: "reviewed", campaign_id: "campaign-1", campaign_name: campaignName, channel: "x" },
       ],
-    });
-    mocks.listCampaigns.mockResolvedValue({
-      campaigns: [{ id: "campaign-1", name: campaignName, status: "active" }],
-    });
+      excluded_campaign_count: 17,
+      excluded_draft_count: 22,
+      blockers: [launchBlocker],
+      outreach_read_status: "read",
+      outreach: {
+        campaign_count: 1, lead_count: 33, qualified_lead_count: 4, held_lead_count: 6, failed_lead_count: 1,
+        prepared_packet_count: 3, submitted_count: 2, approved_count: 1, delivered_count: 0,
+        uncertain_delivery_count: 1, failed_delivery_count: 0,
+        next_actions: [deliveryAction],
+        approval_boundary: approvalBoundary,
+      },
+    } });
 
     renderWithProviders(<BoardPage />);
-    fireEvent.click(screen.getByTestId(selectors.pages.boardRefresh));
 
     await screen.findByText(activeDraftId);
-    expect(screen.queryByText(terminalDraftId)).not.toBeInTheDocument();
+    expect(screen.getByText(/board.excludedCampaigns 17 .*board.excludedDrafts 22/)).toBeVisible();
+    expect(screen.getByText(launchBlocker)).toBeVisible();
+    expect(screen.getByText(deliveryAction)).toBeVisible();
+    expect(screen.getByText(approvalBoundary)).toBeVisible();
+    expect(screen.getByText(strings.board.outreach.metrics.lead_count).nextElementSibling).toHaveTextContent("33");
+    expect(screen.getByText(strings.board.outreach.metrics.delivered_count).nextElementSibling).toHaveTextContent("0");
+    expect(screen.getByRole("link", { name: strings.board.outreach.open })).toHaveAttribute("href", "/outreach");
     expect(screen.getByText(strings.board.nextAction.reviewed)).toBeInTheDocument();
     expect(screen.getAllByText(campaignName).length).toBeGreaterThan(0);
+
+    mocks.readBoard.mockRejectedValue(new Error(refreshFailure));
+    fireEvent.click(screen.getByTestId(selectors.pages.boardRefresh));
+    await screen.findByText(refreshFailure);
+    expect(screen.queryByText(activeDraftId)).not.toBeInTheDocument();
+    expect(screen.queryByText("33")).not.toBeInTheDocument();
+    expect(screen.getByText(strings.board.outreach.unavailable)).toBeVisible();
   });
 
   it("lists capability readiness gaps and omits healthy capabilities", async () => {
@@ -93,7 +111,6 @@ describe("BoardPage", () => {
     });
 
     renderWithProviders(<BoardPage />);
-    fireEvent.click(screen.getByTestId(selectors.pages.boardRefresh));
 
     await screen.findByText(gapCapabilityName);
     expect(screen.queryByText(healthyCapabilityName)).not.toBeInTheDocument();
@@ -102,9 +119,10 @@ describe("BoardPage", () => {
 
   it("shows the empty state when no work or gaps remain", async () => {
     renderWithProviders(<BoardPage />);
-    fireEvent.click(screen.getByTestId(selectors.pages.boardRefresh));
 
     await screen.findAllByText(strings.board.emptyTitle);
+    expect(screen.getByText(strings.board.outreach.unavailable)).toBeVisible();
+    expect(screen.queryByText(strings.board.outreach.metrics.delivered_count)).not.toBeInTheDocument();
     expect(screen.getByTestId(selectors.pages.board)).toBeInTheDocument();
   });
 
@@ -141,7 +159,6 @@ describe("BoardPage", () => {
     });
 
     renderWithProviders(<BoardPage />);
-    fireEvent.click(screen.getByTestId(selectors.pages.boardRefresh));
 
     await screen.findByText(offerScenario);
     expect(screen.getByText(offerNextAction)).toBeInTheDocument();
@@ -149,12 +166,12 @@ describe("BoardPage", () => {
   });
 
   it("keeps the owner board visible when the board read is unavailable", async () => {
-    mocks.readBoard.mockRejectedValue(new Error("board read unavailable"));
+    mocks.readBoard.mockRejectedValue(new Error(boardFailure));
 
     renderWithProviders(<BoardPage />);
-    fireEvent.click(screen.getByTestId(selectors.pages.boardRefresh));
 
-    await screen.findByText(strings.board.offerUnavailable);
+    await screen.findByText(boardFailure);
+    expect(screen.getByText(strings.board.offerUnavailable)).toBeVisible();
     expect(screen.getByTestId(selectors.pages.board)).toBeInTheDocument();
   });
 });

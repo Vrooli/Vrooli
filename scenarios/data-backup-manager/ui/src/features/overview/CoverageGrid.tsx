@@ -4,7 +4,7 @@ import { StatusChip } from "../../components/ui/status-chip";
 import { VerifiedChip } from "../../components/ui/verified-chip";
 import { AsyncSection } from "../../components/AsyncSection";
 import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
-import { useCoverage, type CoverageRow } from "../../hooks/useCoverage";
+import { longestWaitingFirst, useCoverage, type CoverageRow } from "../../hooks/useCoverage";
 import { RunStatus } from "../../api/runs";
 import { runStatusMeta, sourceKindSlug } from "../../lib/status";
 import { RUN_STATUS_STRINGS, SOURCE_KIND_STRINGS } from "../../consts/statusStrings";
@@ -18,7 +18,7 @@ import { useTranslation } from "../../i18n";
  * target shows when it was last backed up and, co-equally, when it was last
  * *verified*. The verified chip is what an operator scans for: a green
  * "Verified" vs. an amber "Unverified" makes the backed-up / proven-restorable
- * distinction impossible to miss.
+ * distinction impossible to miss. What has waited longest for a backup comes first.
  */
 function groupByOwner(rows: CoverageRow[], fallback: string): Map<string, CoverageRow[]> {
   const groups = new Map<string, CoverageRow[]>();
@@ -39,7 +39,7 @@ export function CoverageGrid({
   const { t } = useTranslation();
   const { rows, isLoading, isError, refetch } = useCoverage();
   const never = t(strings.common.never);
-  const visibleRows = maxRows ? rows.slice(0, maxRows) : rows;
+  const visibleRows = [...rows].sort(longestWaitingFirst).slice(0, maxRows);
   const visibleGroups = groupByOwner(visibleRows, t(strings.overview.ownerFallback));
 
   return (

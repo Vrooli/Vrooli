@@ -13,9 +13,16 @@ import (
 	"github.com/vrooli/api-core/scheduletest"
 )
 
-type catalogOf struct{ ids []string }
+type catalogOf struct {
+	ids   []string
+	parts map[string][]string // By the target they belong to.
+}
 
-func (c *catalogOf) RegisteredTargetIDs(context.Context) ([]string, error) {
+func (c *catalogOf) PartsByTarget(context.Context) (map[string][]string, error) {
+	return c.parts, nil
+}
+
+func (c *catalogOf) RegisteredTargetIDs(context.Context, []string) ([]string, error) {
 	return append([]string(nil), c.ids...), nil
 }
 
@@ -145,5 +152,48 @@ func TestSQLiteKeepsASelectorAndItsExclusions(t *testing.T) {
 	}
 	if err := plans.EnsureColumns(ctx, db); err != nil {
 		t.Fatalf("EnsureColumns on a catalog that already has the column: %v", err)
+	}
+}
+
+// The list a caller sends back has the parts of the targets in it, because every
+// read shows them.
+func TestTakingATargetOutOfAPlanTakesItsPartsOut(t *testing.T) {
+	ctx := t.Context()
+	svc, repo := selectorService(&catalogOf{ids: []string{"app", "app-live", "notes"}, parts: map[string][]string{"app": {"app-live"}}})
+	p, err := svc.Create(ctx, plans.CreateInput{Name: "p", TargetIDs: []string{"app", "app-live", "notes"}, DestinationIDs: []string{"d"}})
+	if err != nil || len(p.TargetIDs) != 3 {
+		t.Fatalf("created %+v, %v", p, err)
+	}
+	if stored, _ := repo.GetByID(ctx, p.ID); !reflect.DeepEqual(stored.TargetIDs, []string{"app", "notes"}) {
+		t.Fatalf("stored %v, want what somebody chose", stored.TargetIDs)
+	}
+	p, err = svc.Update(ctx, plans.UpdateInput{ID: p.ID, Name: "p", TargetIDs: []string{"app-live", "notes"}, DestinationIDs: []string{"d"}})
+	if err != nil || !reflect.DeepEqual(p.TargetIDs, []string{"notes"}) {
+		t.Fatalf("without the app: %+v, %v", p, err)
+	}
+	var invalid plans.ErrInvalidPlan
+	if _, err = svc.Create(ctx, plans.CreateInput{Name: "q", TargetIDs: []string{"app-live", "notes"}, DestinationIDs: []string{"d"}}); !errors.As(err, &invalid) {
+		t.Fatalf("a part alone: %v, want to be told", err)
+	}
+}
+
+// Something that saves one app wants its database, not all those of the server.
+func TestAPartCanBeInAPlanAloneWhenThatIsMeant(t *testing.T) {
+	ctx := t.Context()
+	svc, repo := selectorService(&catalogOf{ids: []string{"server", "app-db", "app", "app-live"}, parts: map[string][]string{"server": {"app-db"}, "app": {"app-live"}}})
+	want := []string{"app-db", "app"}
+	p, err := svc.Create(ctx, plans.CreateInput{Name: "p", TargetIDs: []string{"app-db", "app", "app-live"}, DestinationIDs: []string{"d"}, PartsAlone: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored, _ := repo.GetByID(ctx, p.ID); !reflect.DeepEqual(stored.TargetIDs, want) {
+		t.Fatalf("stored %v, want %v", stored.TargetIDs, want)
+	}
+	// Somebody edits the plan's name later.
+	if _, err = svc.Update(ctx, plans.UpdateInput{ID: p.ID, Name: "q", TargetIDs: p.TargetIDs, DestinationIDs: []string{"d"}}); err != nil {
+		t.Fatal(err)
+	}
+	if stored, _ := repo.GetByID(ctx, p.ID); !reflect.DeepEqual(stored.TargetIDs, want) {
+		t.Fatalf("stored %v after an edit, want %v", stored.TargetIDs, want)
 	}
 }

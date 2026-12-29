@@ -8,6 +8,7 @@ import {
 import { AppShell } from "../layout/AppShell";
 import { CreatePage } from "../pages/CreatePage";
 import { SettingsPage } from "../pages/SettingsPage";
+import { BoardPage } from "../pages/BoardPage";
 import { TodayPage } from "../pages/TodayPage";
 import { ReviewPage } from "../pages/ReviewPage";
 import { ContentPage } from "../pages/ContentPage";
@@ -28,7 +29,7 @@ export const routes: RouteObject[] = [
     element: <AppShell />,
     children: [
       { index: true, element: <TodayPage /> },
-      { path: "board", element: <TodayPage /> },
+      { path: "board", element: <BoardPage /> },
       { path: "today", element: <TodayPage /> },
       { path: "plan", element: <PlanPage /> },
       { path: "create", element: <CreatePage /> },

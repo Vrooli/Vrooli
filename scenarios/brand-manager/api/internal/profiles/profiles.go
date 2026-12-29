@@ -108,11 +108,26 @@ var ElectronV1 = Profile{
 	},
 }
 
+// StoreV1 stages artwork outside public assets. Nothing here submits a listing.
+var StoreV1 = Profile{
+	ID: "store-v1", Version: 1, Root: "platforms/store/assets",
+	Targets: []Target{
+		{ID: "app-store", Path: "app-store.png", Format: "png", Width: 1024, Height: 1024, Variant: VariantFullBleed, Wiring: WiringNone},
+		{ID: "play", Path: "play.png", Format: "png", Width: 512, Height: 512, Variant: VariantFullBleed, Wiring: WiringNone},
+		{ID: "play-feature", Path: "play-feature.png", Format: "png", Width: 1024, Height: 500, Variant: VariantSocialCard, Wiring: WiringNone},
+		{ID: "android-maskable", Path: "android-maskable.png", Format: "png", Width: 512, Height: 512, Variant: VariantMaskable, Wiring: WiringNone},
+		{ID: "windows-tile", Path: "windows-tile.png", Format: "png", Width: 300, Height: 300, Variant: VariantFullBleed, Wiring: WiringNone},
+		{ID: "chrome", Path: "chrome.png", Format: "png", Width: 128, Height: 128, Variant: VariantRounded, Wiring: WiringNone},
+	},
+}
+
 // ByID returns the profile with the given id.
 func ByID(id string) (Profile, bool) {
 	switch id {
 	case WebPublicV1.ID:
 		return WebPublicV1, true
+	case StoreV1.ID:
+		return StoreV1, true
 	case ElectronV1.ID:
 		return ElectronV1, true
 	default:

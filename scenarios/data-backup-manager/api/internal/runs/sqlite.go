@@ -91,7 +91,7 @@ func (s *sqliteRepository) SaveOutcome(ctx context.Context, runID string, o Targ
 	return nil
 }
 
-func (s *sqliteRepository) FinishRun(ctx context.Context, runID string, event RunEvent, errMsg string, finishedAt time.Time, physicalBytes int64) error {
+func (s *sqliteRepository) FinishRun(ctx context.Context, runID string, event RunEvent, errMsg string, finishedAt time.Time) error {
 	run, err := s.GetRun(ctx, runID)
 	if err != nil {
 		return err
@@ -108,12 +108,9 @@ func (s *sqliteRepository) FinishRun(ctx context.Context, runID string, event Ru
 		return err
 	}
 	now := formatTime(s.clock.Now().UTC())
-	if physicalBytes < 0 {
-		physicalBytes = 0
-	}
 	result, err := s.db.ExecContext(ctx,
-		`UPDATE runs SET status = ?, error = ?, finished_at = ?, updated_at = ?, physical_bytes = ? WHERE id = ? AND status = ?`,
-		string(run.Status), errMsg, formatTime(finishedAt), now, physicalBytes, runID, string(current),
+		`UPDATE runs SET status = ?, error = ?, finished_at = ?, updated_at = ? WHERE id = ? AND status = ?`,
+		string(run.Status), errMsg, formatTime(finishedAt), now, runID, string(current),
 	)
 	if err := requireRunTransitionWrite(result, err, runID, current, event); err != nil {
 		return fmt.Errorf("finish run %q: %w", runID, err)
@@ -174,6 +171,13 @@ func (s *sqliteRepository) UpdateRunFailure(ctx context.Context, runID string, c
 	return nil
 }
 
+func (s *sqliteRepository) SaveNotes(ctx context.Context, runID string, notes []string) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE runs SET notes = ? WHERE id = ?`, strings.Join(notes, "\n"), runID); err != nil {
+		return fmt.Errorf("save notes of run %q: %w", runID, err)
+	}
+	return nil
+}
+
 func (s *sqliteRepository) SavePreflightIncidents(ctx context.Context, runID string, incidents []failures.Cause) error {
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM run_incidents WHERE run_id = ?`, runID); err != nil {
 		return fmt.Errorf("clear run incidents %q: %w", runID, err)
@@ -222,7 +226,7 @@ func (s *sqliteRepository) IncidentsForRun(ctx context.Context, runID string) ([
 
 func (s *sqliteRepository) ListNonTerminalRuns(ctx context.Context) ([]Run, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, plan_id, trigger, status, started_at, finished_at, error, failure_code, failure_category, next_action, updated_at, physical_bytes
+		`SELECT id, plan_id, trigger, status, started_at, finished_at, error, failure_code, failure_category, next_action, updated_at, physical_bytes, notes
 		 FROM runs WHERE status IN (?, ?, ?) ORDER BY started_at ASC, id ASC`,
 		string(RunPending), string(RunCapturing), string(RunSnapshotting))
 	if err != nil {
@@ -245,7 +249,7 @@ func (s *sqliteRepository) ListNonTerminalRuns(ctx context.Context) ([]Run, erro
 
 func (s *sqliteRepository) GetRun(ctx context.Context, id string) (Run, error) {
 	row := s.db.QueryRowContext(ctx,
-		`SELECT id, plan_id, trigger, status, started_at, finished_at, error, failure_code, failure_category, next_action, updated_at, physical_bytes FROM runs WHERE id = ?`, id)
+		`SELECT id, plan_id, trigger, status, started_at, finished_at, error, failure_code, failure_category, next_action, updated_at, physical_bytes, notes FROM runs WHERE id = ?`, id)
 	r, err := scanRun(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Run{}, ErrRunNotFound{ID: id}
@@ -294,7 +298,7 @@ func (s *sqliteRepository) listRunsWhere(ctx context.Context, planID, cond strin
 	if limit <= 0 {
 		return nil, nil
 	}
-	query := `SELECT id, plan_id, trigger, status, started_at, finished_at, error, failure_code, failure_category, next_action, updated_at, physical_bytes FROM runs WHERE ` + cond
+	query := `SELECT id, plan_id, trigger, status, started_at, finished_at, error, failure_code, failure_category, next_action, updated_at, physical_bytes, notes FROM runs WHERE ` + cond
 	args := append([]any(nil), condArgs...)
 	if planID != "" {
 		query += ` AND plan_id = ?`
@@ -452,7 +456,8 @@ func (s *sqliteRepository) TargetDestinationStatuses(ctx context.Context, target
 }
 
 // LastSuccessfulPhysicalBytes returns the newest terminal run that both
-// succeeded (fully or partially) and measured positive physical growth. It is
+// succeeded (fully or partially) and measured positive physical growth. Retries
+// don't count, because they back up only a part of the plan. It is
 // the empirical increment for the capacity model; a zero result with ok=false
 // means there is no usable history, not that the next run writes zero bytes.
 func (s *sqliteRepository) LastSuccessfulPhysicalBytes(ctx context.Context, planID string) (int64, bool, error) {
@@ -462,9 +467,9 @@ func (s *sqliteRepository) LastSuccessfulPhysicalBytes(ctx context.Context, plan
 	var physical int64
 	err := s.db.QueryRowContext(ctx,
 		`SELECT physical_bytes FROM runs
-		 WHERE plan_id = ? AND status IN (?, ?) AND physical_bytes > 0
+		 WHERE plan_id = ? AND status IN (?, ?) AND physical_bytes > 0 AND trigger <> ?
 		 ORDER BY finished_at DESC, id DESC LIMIT 1`,
-		planID, string(RunCompleted), string(RunPartialFailed),
+		planID, string(RunCompleted), string(RunPartialFailed), string(TriggerRetry),
 	).Scan(&physical)
 	if err == sql.ErrNoRows {
 		return 0, false, nil
@@ -473,6 +478,34 @@ func (s *sqliteRepository) LastSuccessfulPhysicalBytes(ctx context.Context, plan
 		return 0, false, fmt.Errorf("last successful physical bytes for plan %q: %w", planID, err)
 	}
 	return physical, true, nil
+}
+
+func (s *sqliteRepository) AttemptsSincePlanned(ctx context.Context, planID, exceptRunID string) (Attempts, error) {
+	const since = ` FROM runs r WHERE r.plan_id = ? AND r.id <> ? AND r.started_at >= COALESCE((SELECT MAX(started_at) FROM runs WHERE plan_id = ? AND trigger <> ?), '')`
+	args := []any{planID, exceptRunID, planID, string(TriggerRetry)}
+	out := Attempts{Done: map[Unit]bool{}, Blocked: map[Unit]int{}}
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*)`+since, args...).Scan(&out.Runs); err != nil {
+		return Attempts{}, fmt.Errorf("count runs of plan %q since its planned one: %w", planID, err)
+	}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT target_id, destination_id, SUM(status = ?), SUM(status = ?) FROM run_outcomes WHERE run_id IN (SELECT r.id`+since+`) GROUP BY target_id, destination_id`,
+		append([]any{string(OutcomeSucceeded), string(OutcomeBlocked)}, args...)...)
+	if err != nil {
+		return Attempts{}, fmt.Errorf("outcomes of plan %q since its planned run: %w", planID, err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var u Unit
+		var succeeded, blocked int
+		if err := rows.Scan(&u.TargetID, &u.DestinationID, &succeeded, &blocked); err != nil {
+			return Attempts{}, fmt.Errorf("scan outcomes of plan %q: %w", planID, err)
+		}
+		out.Done[u], out.Blocked[u] = succeeded > 0, blocked
+	}
+	if err := rows.Err(); err != nil {
+		return Attempts{}, fmt.Errorf("iterate outcomes of plan %q: %w", planID, err)
+	}
+	return out, nil
 }
 
 func (s *sqliteRepository) outcomesFor(ctx context.Context, runID string) ([]TargetOutcome, error) {
@@ -514,10 +547,10 @@ func scanRun(sc rowScanner) (Run, error) {
 	var (
 		r                                             Run
 		trigger, status, failureCode, failureCategory string
-		nextAction                                    string
+		nextAction, notes                             string
 		startedRaw, finishRaw, updedRaw               string
 	)
-	if err := sc.Scan(&r.ID, &r.PlanID, &trigger, &status, &startedRaw, &finishRaw, &r.Error, &failureCode, &failureCategory, &nextAction, &updedRaw, &r.PhysicalBytes); err != nil {
+	if err := sc.Scan(&r.ID, &r.PlanID, &trigger, &status, &startedRaw, &finishRaw, &r.Error, &failureCode, &failureCategory, &nextAction, &updedRaw, &r.PhysicalBytes, &notes); err != nil {
 		return Run{}, err
 	}
 	r.Trigger = TriggerSource(trigger)
@@ -525,6 +558,9 @@ func scanRun(sc rowScanner) (Run, error) {
 	r.FailureCode = failures.Code(failureCode)
 	r.FailureCategory = failures.Category(failureCategory)
 	r.NextAction = nextAction
+	if notes != "" {
+		r.Notes = strings.Split(notes, "\n")
+	}
 	r.StartedAt = parseTime(startedRaw)
 	r.FinishedAt = parseTime(finishRaw)
 	r.UpdatedAt = parseTime(updedRaw)
@@ -584,6 +620,16 @@ func (s *sqliteRepository) PlanSuccess(ctx context.Context, planID string) (Plan
 		return PlanSuccess{}, fmt.Errorf("iterate plan success: %w", err)
 	}
 	return out, nil
+}
+
+func (s *sqliteRepository) SnapshotBytes(ctx context.Context, destinationID, snapshotID string) (int64, error) {
+	var bytes int64
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE(MAX(bytes), 0) FROM run_outcomes WHERE destination_id = ? AND snapshot_id = ?`,
+		destinationID, snapshotID).Scan(&bytes); err != nil {
+		return 0, fmt.Errorf("size of snapshot %q: %w", snapshotID, err)
+	}
+	return bytes, nil
 }
 
 // targetRunStatus is a target's status in its latest run: its own outcome when

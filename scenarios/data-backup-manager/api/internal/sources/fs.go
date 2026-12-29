@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -33,21 +34,25 @@ func (c *filesystemCapturer) Kind() SourceKind { return KindFilesystem }
 //     deliberately-excluded credential. On restore, kopia restores the
 //     snapshot-root's children into the scratch dir, the exact shape a staged
 //     copy produced, so the restore path is unchanged.
+//
 //   - Single-file / single-symlink locator → STAGE under <StageDir>/fs/<basename>.
 //     A bare single-file kopia snapshot does not restore cleanly into a
 //     directory, so wrapping it in a directory preserves the original filename
 //     across the capture→snapshot→restore round trip. These locators are tiny
 //     (config.toml, history.jsonl, secrets.json), so the staging copy is cheap.
 //
-// In both cases symlinks are preserved, never followed: copyTree (staging) and
+//   - Directory locator with LeavesOut → STAGE what is left. Kopia has no way
+//     to leave single files out of a tree it reads in place.
+//
+// In all cases symlinks are preserved, never followed: copyTree (staging) and
 // kopia (in-place) each treat a symlink as a link, so the excluded-credential
-// guarantee holds on both paths.
-func (c *filesystemCapturer) Capture(_ context.Context, spec CaptureSpec) (Artifact, error) {
+// guarantee holds on all paths.
+func (c *filesystemCapturer) Capture(ctx context.Context, spec CaptureSpec) (Artifact, error) {
 	info, err := os.Lstat(spec.Locator)
 	if err != nil {
 		return Artifact{}, fmt.Errorf("filesystem capture: stat %q: %w", spec.Locator, err)
 	}
-	if info.IsDir() {
+	if info.IsDir() && spec.LeavesOut == nil {
 		total, sizeErr := treeSize(spec.Locator)
 		if sizeErr != nil {
 			return Artifact{}, fmt.Errorf("filesystem capture: size %q: %w", spec.Locator, sizeErr)
@@ -59,7 +64,7 @@ func (c *filesystemCapturer) Capture(_ context.Context, spec CaptureSpec) (Artif
 	if err := os.MkdirAll(dst, 0o750); err != nil {
 		return Artifact{}, fmt.Errorf("filesystem capture: mkdir stage: %w", err)
 	}
-	total, err := copyTree(spec.Locator, dst)
+	total, err := copyInUse(ctx, spec.Locator, dst, spec.LeavesOut)
 	if err != nil {
 		return Artifact{}, fmt.Errorf("filesystem capture: stage %q: %w", spec.Locator, err)
 	}
@@ -129,13 +134,40 @@ func (c *filesystemCapturer) Restore(ctx context.Context, spec RestoreSpec) erro
 	return nil
 }
 
-// copyTree recursively copies src into dst, preserving directories, regular
+// copyTreeContext recursively copies src into dst, preserving directories, regular
 // files, and symlinks (as symlinks). When src is a single file or symlink, it is
 // placed under dst as dst/<basename>. Returns total bytes of copied regular-file
 // content.
-func copyTree(src, dst string) (int64, error) { return copyTreeContext(context.Background(), src, dst) }
-
 func copyTreeContext(ctx context.Context, src, dst string) (int64, error) {
+	return copyTreeExcept(ctx, src, dst, nil)
+}
+
+// copyInUse copies all of src, or what leavesOut does not name. Then its app is
+// using it: a file that goes away meanwhile was not to be kept, and sockets and
+// pipes hold no data.
+func copyInUse(ctx context.Context, src, dst string, leavesOut func(path string, dir bool) bool) (int64, error) {
+	if leavesOut == nil {
+		return copyTreeContext(ctx, src, dst)
+	}
+	return copyTreeExcept(ctx, src, dst, func(path string, info fs.FileInfo, err error) bool {
+		switch {
+		case path == ".":
+			return false
+		case err != nil:
+			return errors.Is(err, fs.ErrNotExist)
+		case info.IsDir(), info.Mode().IsRegular(), info.Mode()&fs.ModeSymlink != 0:
+			return leavesOut(filepath.Join(src, path), info.IsDir())
+		}
+		return true
+	})
+}
+
+// copyTreeExcept asks leaveOut about every entry, and about every one it could
+// not read, with a path below src.
+func copyTreeExcept(ctx context.Context, src, dst string, leaveOut func(path string, info fs.FileInfo, err error) bool) (int64, error) {
+	if leaveOut == nil {
+		leaveOut = func(string, fs.FileInfo, error) bool { return false }
+	}
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
@@ -168,12 +200,21 @@ func copyTreeContext(ctx context.Context, src, dst string) (int64, error) {
 	var dirs []dirMeta
 	err = fs.WalkDir(in.FS(), start, func(path string, d fs.DirEntry, e error) error {
 		if e != nil {
+			if leaveOut(path, nil, e) {
+				return nil
+			}
 			return e
 		}
 		if e = ctx.Err(); e != nil {
 			return e
 		}
 		meta, e := in.Lstat(path)
+		if leaveOut(path, meta, e) {
+			if e == nil && meta.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
 		if e != nil {
 			return e
 		}
@@ -195,6 +236,9 @@ func copyTreeContext(ctx context.Context, src, dst string) (int64, error) {
 		case meta.Mode().IsRegular():
 			f, e := in.Open(path)
 			if e != nil {
+				if leaveOut(path, nil, e) {
+					return nil
+				}
 				return e
 			}
 			opened, e := f.Stat()

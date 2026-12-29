@@ -3,6 +3,8 @@ package mocks
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -16,9 +18,10 @@ import (
 // (TargetStatuses) mirrors the sqlite logic so the fake stays behaviorally
 // faithful.
 type FakeRepository struct {
-	mu   sync.Mutex
-	runs []runs.Run
-	seq  int
+	mu     sync.Mutex
+	runs   []runs.Run
+	shrunk map[runs.Unit]runs.Shrunk
+	seq    int
 
 	CreateErr error
 	SaveErr   error
@@ -79,7 +82,7 @@ func (f *FakeRepository) SaveOutcome(_ context.Context, runID string, o runs.Tar
 	return runs.ErrRunNotFound{ID: runID}
 }
 
-func (f *FakeRepository) FinishRun(_ context.Context, runID string, event runs.RunEvent, errMsg string, finishedAt time.Time, physicalBytes int64) error {
+func (f *FakeRepository) FinishRun(_ context.Context, runID string, event runs.RunEvent, errMsg string, finishedAt time.Time) error {
 	if f.SaveErr != nil {
 		return f.SaveErr
 	}
@@ -99,7 +102,6 @@ func (f *FakeRepository) FinishRun(_ context.Context, runID string, event runs.R
 				return err
 			}
 			candidate.FinishedAt = finishedAt
-			candidate.PhysicalBytes = physicalBytes
 			f.runs[i] = candidate
 			return nil
 		}
@@ -113,6 +115,18 @@ func (f *FakeRepository) UpdateRunFailure(_ context.Context, runID string, code 
 	for i := range f.runs {
 		if f.runs[i].ID == runID {
 			f.runs[i].FailureCode, f.runs[i].FailureCategory, f.runs[i].NextAction = code, category, nextAction
+			return nil
+		}
+	}
+	return runs.ErrRunNotFound{ID: runID}
+}
+
+func (f *FakeRepository) SaveNotes(_ context.Context, runID string, notes []string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.runs {
+		if f.runs[i].ID == runID {
+			f.runs[i].Notes = notes
 			return nil
 		}
 	}
@@ -231,6 +245,30 @@ func (f *FakeRepository) TargetStatuses(_ context.Context, targetIDs []string) (
 	return out, nil
 }
 
+func (f *FakeRepository) AttemptsSincePlanned(_ context.Context, planID, exceptRunID string) (runs.Attempts, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := runs.Attempts{Done: map[runs.Unit]bool{}, Blocked: map[runs.Unit]int{}}
+	for i := len(f.runs) - 1; i >= 0; i-- {
+		run := f.runs[i]
+		if run.PlanID != planID || run.ID == exceptRunID {
+			continue
+		}
+		out.Runs++
+		for _, o := range run.Outcomes {
+			u := runs.Unit{TargetID: o.TargetID, DestinationID: o.DestinationID}
+			out.Done[u] = out.Done[u] || o.Status == runs.OutcomeSucceeded
+			if o.Status == runs.OutcomeBlocked {
+				out.Blocked[u]++
+			}
+		}
+		if run.Trigger != runs.TriggerRetry {
+			break
+		}
+	}
+	return out, nil
+}
+
 func (f *FakeRepository) TargetDestinationStatuses(_ context.Context, targetIDs []string) ([]runs.TargetDestinationStatus, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -265,6 +303,46 @@ func (f *FakeRepository) TargetDestinationStatuses(_ context.Context, targetIDs 
 }
 
 var _ runs.Repository = (*FakeRepository)(nil)
+
+func (f *FakeRepository) LastSize(_ context.Context, unit runs.Unit) (runs.Size, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var last runs.Size
+	for _, r := range f.runs {
+		for _, o := range r.Outcomes {
+			if o.TargetID == unit.TargetID && o.DestinationID == unit.DestinationID && o.Status == runs.OutcomeSucceeded && o.Bytes > 0 && !o.StartedAt.Before(last.At) {
+				last.Bytes, last.At = o.Bytes, o.StartedAt
+			}
+			if o.TargetID == unit.TargetID && o.DestinationID == unit.DestinationID && o.Status == runs.OutcomeSucceeded && o.Bytes > 0 && (last.Least == 0 || o.Bytes < last.Least) {
+				last.Least = o.Bytes
+			}
+		}
+	}
+	return last, nil
+}
+
+func (f *FakeRepository) ShrunkUnits(context.Context) ([]runs.Shrunk, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Collect(maps.Values(f.shrunk)), nil
+}
+
+func (f *FakeRepository) SaveShrunk(_ context.Context, unit runs.Shrunk) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.shrunk == nil {
+		f.shrunk = map[runs.Unit]runs.Shrunk{}
+	}
+	f.shrunk[unit.Unit] = unit
+	return nil
+}
+
+func (f *FakeRepository) ForgetShrunk(_ context.Context, unit runs.Unit) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.shrunk, unit)
+	return nil
+}
 
 func itoa(n int) string {
 	if n == 0 {
