@@ -83,9 +83,10 @@ describe("DataTransferPage", () => {
     expect(screen.getByText(t(copy.page.intro))).toBeInTheDocument();
     expect(screen.getByRole("button", { name: t(copy.export.recipes) })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: t(copy.export.workspace) })).toBeInTheDocument();
-    expect(t(copy.export.workspace)).toBe("Download structured data JSON");
+    expect(t(copy.export.workspace)).toBe("Download Nooch data (JSON)");
     expect(t(copy.export.workspace)).not.toMatch(/backup/i);
-    expect(t(copy.page.intro)).toMatch(/not a full install backup/i);
+    expect(t(copy.page.intro)).toMatch(/leaves out prices, routines, sign-in details/i);
+    expect(t(copy.export.workspaceDescription)).toMatch(/personal nutrition data/i);
     expect(screen.getByRole("button", { name: t(copy.export.week) })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: t(copy.export.groceries) })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: t(copy.export.recipe) })).toBeInTheDocument();

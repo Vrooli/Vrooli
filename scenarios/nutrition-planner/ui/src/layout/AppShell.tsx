@@ -11,10 +11,12 @@ import { useTranslation } from "../i18n";
 import { useCompactRail, useIsPhone } from "../lib/useBreakpoint";
 import { useCaptureRevision } from "./capture";
 import { ShellTools, type Tool } from "./ShellTools";
+import { useWorkspaceAccess } from "./useLiveChanges";
 import { useShellSummary } from "./useShellSummary";
 import { NAV_ITEMS, isNavItemActive, type NavItem } from "./navItems";
 import { NoochLeaf, NoochMark } from "./NoochMark";
 import { PageTopbar } from "./PageTopbar";
+import { errorMessage } from "../lib/errorMessage";
 
 const primaryNavigation = NAV_ITEMS.filter((item) => item.key !== "settings");
 const settingsItem = NAV_ITEMS.find((item) => item.key === "settings");
@@ -36,7 +38,9 @@ export function AppShell() {
   const [minutes, setMinutes] = useState<number>();
   const [tool, setTool] = useState<Tool>();
   const compact = useCompactRail();
-  const { demoActive, groceryCount, fasting } = useShellSummary(!isCooking);
+  const access = useWorkspaceAccess();
+  const liveState = access.state;
+  const { demoActive, groceryCount, fasting } = useShellSummary(!isCooking && !access.accessLost);
   const badge = groceryCount > 0 && <span className="badge">{groceryCount}</span>;
   const online = useOnline();
   const usingCachedReads = useSyncExternalStore(subscribeCachedReads, hasCachedReads);
@@ -50,7 +54,13 @@ export function AppShell() {
     try { window.localStorage.setItem("nooch.railMini", next); } catch { /* Session only. */ }
   };
   useEffect(() => {
-    if (isCooking || tool) return;
+    if (access.accessLost) {
+      setTool(undefined);
+      setMinutes(undefined);
+    }
+  }, [access.accessLost]);
+  useEffect(() => {
+    if (access.accessLost || isCooking || tool) return;
     function shortcut(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -75,6 +85,29 @@ export function AppShell() {
     </NavLink>;
   };
   const moreActive = NAV_ITEMS.some(item => !["today", "week", "groceries"].includes(item.key) && isNavItemActive(item, pathname));
+  if (access.accessLost) {
+    return (
+      <div className={`nooch nooch-shell${isPhone ? " phone" : ""}`} data-testid={selectors.layout.shell}>
+        <div className="nooch-app">
+          <div className="main">
+            <main className="content" id={selectors.layout.main} data-testid={selectors.layout.main}>
+              <div className="app-page-frame fresh">
+                <section className="app-route-error" aria-labelledby="access-lost-title">
+                  <h1 id="access-lost-title" data-testid="live-update-notice">{t(strings.layout.livePermissionLost)}</h1>
+                  {access.retryError !== null && access.retryError !== undefined && (
+                    <p role="alert">{errorMessage(access.retryError, t)}</p>
+                  )}
+                  <button type="button" onClick={() => void access.retry()} disabled={access.retrying}>
+                    {t(strings.errorBoundary.retry)}
+                  </button>
+                </section>
+              </div>
+            </main>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       className={`nooch nooch-shell${isPhone ? " phone" : ""}${isCooking ? " nooch-shell-cooking is-cooking" : ""}`}
@@ -142,6 +175,7 @@ export function AppShell() {
             <div className="app-page-frame fresh">
               {!isCooking && <PageTopbar open={setTool} />}
               {(!online || usingCachedReads) && <p role="status" className="app-offline-notice">{t(online ? strings.layout.cachedReadNotice : strings.layout.offlineNotice)}</p>}
+              {liveState === "offline" && <p role="status" data-testid="live-update-notice" className="app-offline-notice">{t(strings.layout.liveDisconnected)}</p>}
               <Outlet key={revision} context={{ openCapture: () => setTool("capture"), openMovement: () => setTool("movement"), openPrep: (value: number) => {
                 setMinutes(value);
                 setTool("prep");

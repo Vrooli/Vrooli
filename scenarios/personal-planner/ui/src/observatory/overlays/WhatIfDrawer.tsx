@@ -34,7 +34,7 @@ export function WhatIfDrawer({ closing, onClose }: { closing: boolean; onClose: 
   const { t } = useTranslation();
   const toast = useToast();
   const navigate = useNavigate();
-  const { today } = useWorkspaceNow();
+  const { today, timeZone } = useWorkspaceNow();
   const days = Array.from({ length: HORIZON_DAYS }, (_, i) => addDays(today, i + 1));
   const [kind, setKind] = useState<WhatIfKind>("dayOff");
   const [addMinutes, setAddMinutes] = useState(60);
@@ -55,7 +55,7 @@ export function WhatIfDrawer({ closing, onClose }: { closing: boolean; onClose: 
     : kind === "hours" ? { kind, date: day, start: hours[0], end: hours[1] }
     : kind === "moveDate" ? (promise ? { kind, promiseId: promise.id, date: moveTo || addDays(promise.due || today, 7) } : null)
     : task ? { kind, workItemId: task.id, minutes: Math.max(5, Math.round(task.estimate / 2 / 5) * 5) } : null;
-  const answer = useWhatIf(change, today);
+  const answer = useWhatIf(change, today, timeZone);
 
   const heading = !change ? "" :
     change.kind === "add" ? t(copy.heads.add, { d: dur(change.minutes) })

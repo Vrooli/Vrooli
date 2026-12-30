@@ -16,7 +16,6 @@ import (
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/discovery"
-	"github.com/vrooli/api-core/endpoints"
 	"github.com/vrooli/api-core/schedule"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/requests/requests_v1connect"
 
@@ -32,16 +31,19 @@ const Root = "/api/v1/source-intake"
 // maxActivityRange bounds one activity read to a month view with margins.
 const maxActivityRange = 62 * 24 * time.Hour
 
-var sourceDocument = &module.RESTException{
-	Reason: endpoints.RESTReasonThirdPartyShape,
-	Note:   "Machine activity observations from registered apps, read by the owner.",
+func nativeRESTException(request, response, errorPayload module.RESTPayload) *module.RESTException {
+	return module.NewRESTException(
+		module.RESTReasonThirdPartyShape,
+		"Machine activity observations from registered apps, read by the owner.",
+		request, response, errorPayload,
+	)
 }
 
 var Endpoints = []module.EndpointDescriptor{
-	{ID: "source_intake_retired", Method: http.MethodPost, Path: Root + "/intents", Summary: "Retired: apps ask for time through Time Requests", Category: "source-intake", RESTException: sourceDocument},
-	{ID: "source_intake_activity_list", Method: http.MethodGet, Path: Root + "/activity", Summary: "List machine activity (FYI, never counted) overlapping a time range", Category: "source-intake", RESTException: sourceDocument},
-	{ID: "source_intake_activity_get", Method: http.MethodGet, Path: Root + "/activity/{id}", Summary: "Open one machine activity job", Category: "source-intake", RESTException: sourceDocument},
-	{ID: "source_intake_activity_watch", Method: http.MethodPut, Path: Root + "/activity/{id}/watch", Summary: "Choose whether Planner tells you when a machine job ends", Category: "source-intake", RESTException: sourceDocument},
+	{ID: "source_intake_retired", Method: http.MethodPost, Path: Root + "/intents", Summary: "Retired: apps ask for time through Time Requests", Category: "source-intake", RESTException: nativeRESTException(module.BodylessPayload(), module.ManualJSONPayload(), module.ManualJSONPayload())},
+	{ID: "source_intake_activity_list", Method: http.MethodGet, Path: Root + "/activity", Summary: "List machine activity (FYI, never counted) overlapping a time range", Category: "source-intake", RESTException: nativeRESTException(module.BodylessPayload(), module.ManualJSONPayload(), module.ErrorEnvelopePayload())},
+	{ID: "source_intake_activity_get", Method: http.MethodGet, Path: Root + "/activity/{id}", Summary: "Open one machine activity job", Category: "source-intake", RESTException: nativeRESTException(module.BodylessPayload(), module.ManualJSONPayload(), module.ErrorEnvelopePayload())},
+	{ID: "source_intake_activity_watch", Method: http.MethodPut, Path: Root + "/activity/{id}/watch", Summary: "Choose whether Planner tells you when a machine job ends", Category: "source-intake", RESTException: nativeRESTException(module.ManualJSONPayload(), module.ManualJSONPayload(), module.ErrorEnvelopePayload())},
 }
 
 func Schema() string { return d.Schema() }

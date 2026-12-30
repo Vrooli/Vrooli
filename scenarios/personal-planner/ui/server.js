@@ -1,6 +1,5 @@
-import { proxyToApi, startScenarioServer } from '@vrooli/api-base/server'
+import { startScenarioServer } from '@vrooli/api-base/server'
 
-const connectRpcPath = /^\/vrooli\.personal_planner\.v1\./
 const loopbackPeers = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
 
 function sameOriginRoutedHost(req) {
@@ -67,18 +66,6 @@ startScenarioServer({
         req.headers['x-forwarded-for'] = peer ?? 'unknown'
       }
       next()
-    })
-  },
-  setupRoutes(app) {
-    app.use((req, res, next) => {
-      if (!connectRpcPath.test(req.path)) {
-        next()
-        return
-      }
-
-      proxyToApi(req, res, req.originalUrl || req.url, {
-        apiPort,
-      }).catch(next)
     })
   },
 })

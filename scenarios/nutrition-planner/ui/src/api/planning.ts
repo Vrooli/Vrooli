@@ -226,7 +226,7 @@ export type SavedMealEligibility = NonNullable<GetPlanResponse["savedMealEligibi
 export type PlanUndo = NonNullable<GetPlanResponse["latestSwapUndo"]>;
 
 export async function getPlan(input: { workspaceId: string; fromDate: string; toDate: string }, options?: ReadOptions): Promise<{ draft: PlanDraft; hasPlan: boolean; savedMealEligibility?: SavedMealEligibility; latestUndo?: PlanUndo }> {
-  const response = await (options?.fresh ? freshClient : client).getPlan(input);
+  const response = await (options?.fresh ? freshClient : client).getPlan(input, options?.signal ? { signal: options.signal } : undefined);
   try {
     const draft = decodeDraft(parseJson(response.draftJson, isWireDraft), response.currentRevision);
     return { draft, hasPlan: response.hasPlan, savedMealEligibility: response.savedMealEligibility, ...(response.latestSwapUndo && { latestUndo: response.latestSwapUndo }) };
@@ -372,7 +372,7 @@ export async function getShoppingPreview(input: { workspaceId: string; expectedR
   const response = await (input.purchaseReviewId || options?.fresh ? freshClient : client).getShoppingPreview({
     ...input, fromDate: input.fromDate ?? "", toDate: input.toDate ?? "",
     ...(input.fromDate && { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
-  });
+  }, options?.signal ? { signal: options.signal } : undefined);
   const mapLine = ({ key, label, need, stock, availableStock, missing, packageCount, price, portionCost, checkoutTotal, actualSpend, sourceRecipeIds, checked, haveThis, pickupMismatch,
     actualQuantity, actualUnit, actualPrice, purchaseOmitted, manual, aisle, manualFulfilled, manualRemoved, pickup, pickupAmount, pickupUnit, remainingToPickUp }: ShoppingLine): ShoppingLine =>
     ({ key, label, need, stock, availableStock, missing, packageCount, price, portionCost: portionCost || "unknown", checkoutTotal: checkoutTotal || "unknown",

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -186,6 +187,39 @@ func encodePreferences(p Preferences) (string, error) {
 func ValidPreferencesDocument(document string) bool {
 	p, err := decodePreferences(document)
 	return err == nil && validatePreferences(p) == nil
+}
+
+// FreshPreferencesDocument reports whether a stored document is
+// semantically the default preferences. Only the incidental settings pane
+// selection made by navigating to Settings may differ from the defaults.
+func FreshPreferencesDocument(document string) bool {
+	p, err := decodePreferences(document)
+	if err != nil || validatePreferences(p) != nil {
+		return false
+	}
+	strict := preferencesDocument{Preferences: DefaultPreferences()}
+	decoder := json.NewDecoder(strings.NewReader(document))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&strict); err != nil {
+		return false
+	}
+	d := DefaultPreferences()
+	p.Revision, p.UpdatedAt = 0, time.Time{}
+	d.Revision, d.UpdatedAt = 0, time.Time{}
+	p.Navigation.SettingsPane = d.Navigation.SettingsPane
+	return reflect.DeepEqual(canonicalPreferences(p), canonicalPreferences(d))
+}
+
+func canonicalPreferences(p Preferences) Preferences {
+	if len(p.Calendar.HiddenSourceIDs) == 0 {
+		p.Calendar.HiddenSourceIDs = []string{}
+	}
+	for i := range p.Calendar.SavedViews {
+		if len(p.Calendar.SavedViews[i].HiddenSourceIDs) == 0 {
+			p.Calendar.SavedViews[i].HiddenSourceIDs = []string{}
+		}
+	}
+	return p
 }
 
 func oneOf(field, value string, options []string) error {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { useInbox, useMovePreview, useMoveSuggestion, useSetSourceEstimate } from "../data/inbox";
+import { useDraftGuard } from "../data/liveChanges";
 import { useDayCapacity, useWorkspaceNow } from "../data/today";
 import { DEFAULT_ESTIMATE, ESTIMATE_RANGE, estimateTick } from "../model/estimate";
 import { dayShort, dur, monthDay } from "../model/format";
@@ -172,6 +173,7 @@ function MoveForm({ e, block, notAfter, onDone }: { e: InboxEntry; block: PlanBl
   const suggestion = useMoveSuggestion(block, notAfter);
   const [chosen, setChosen] = useState<{ date: IsoDate; start: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  useDraftGuard(chosen !== null || busy);
   const to = chosen ?? (suggestion.isFetched ? suggestion.data ?? { date: block.date, start: block.start } : null);
   const preview = useMovePreview(e, block, to);
   const result = preview.data;
@@ -219,6 +221,7 @@ function SourceEstimate({ e }: { e: InboxEntry }) {
   const toast = useToast();
   const save = useSetSourceEstimate();
   const [minutes, setMinutes] = useState(DEFAULT_ESTIMATE);
+  useDraftGuard(minutes !== DEFAULT_ESTIMATE || save.isPending);
   const commit = () => save.mutate({ e, minutes }, {
     onSuccess: ({ undo }) => toast(<Rich k={copy.estimate.saved} values={{ title: e.title, d: dur(minutes) }} />, {
       undo: undo ? () => { undo().catch(() => toast(t(copy.estimate.failed))); } : undefined,

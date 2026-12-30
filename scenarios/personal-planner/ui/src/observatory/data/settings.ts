@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { createClient } from "@connectrpc/connect";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
   ReminderDeliveryState as ReminderDeliveryStatePb, ReminderGroup as ReminderGroupPb, ReminderTiming as ReminderTimingPb,
   ReviewService, type ReminderSettingsView,
@@ -16,11 +16,12 @@ import { changedDays, dayAt, weekFromSpans, type DaySpan, type WeekHours } from 
 import type {
   DeliveryState, ReminderCategory, ReminderChoice, ReminderGroup, ReminderSettings, RemindersView, ReminderTiming,
 } from "../model/reminders";
+import { browserZone, isFreshUtc, workspaceZone } from "../model/clock";
 import type { WorkKind } from "../model/items";
 import type { IsoDate } from "../model/time";
 import { isUnimplemented } from "./rpcErrors";
 import { WORK_KINDS } from "./work";
-import { refetchSharedOnMount, reviewKeys } from "./queryKeys";
+import { refetchSharedOnMount, reviewKeys, workspaceKeys } from "./queryKeys";
 
 /**
  * Workspace preferences: the planning profile, working hours, estimate
@@ -32,8 +33,8 @@ import { refetchSharedOnMount, reviewKeys } from "./queryKeys";
  */
 
 export const settingsKeys = {
-  profile: ["workspace", "profile"],
-  availability: ["workspace", "availability"],
+  profile: workspaceKeys.profile,
+  availability: workspaceKeys.availability,
   reminders: reviewKeys.reminderSettings,
   padding: ["review", "estimate-padding"],
 } as const;
@@ -65,26 +66,21 @@ export function useWorkspaceProfile() {
  * A personal planner should follow the device it is opened on. Until the owner
  * has ever saved the profile (revision 1) and while it still carries the
  * server's unset "UTC", adopt the browser's zone once. After that the owner's
- * explicit choice (Settings > Planning) always wins.
+ * explicit choice (Settings > Planning) always wins, including an explicit UTC.
+ * A failed adoption is not retried on every profile refresh.
  */
 export function useAdoptDeviceTimezone() {
   const { data } = useWorkspaceProfile();
   const update = useUpdatePlanning();
-  const { mutate, isPending } = update;
+  const { mutate } = update;
+  const attempted = useRef(false);
   useEffect(() => {
-    if (!data || isPending) return;
+    if (attempted.current || !data || !isFreshUtc(data)) return;
     const device = browserZone();
-    if (data.revision === 1n && data.timezone === "UTC" && device !== "UTC") mutate({ timezone: device });
-  }, [data, isPending, mutate]);
-}
-
-/** The device's IANA zone, or "UTC" when the browser will not say. */
-function browserZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  } catch {
-    return "UTC";
-  }
+    if (device === "UTC") return;
+    attempted.current = true;
+    mutate({ timezone: device });
+  }, [data, mutate]);
 }
 
 export function useUpdatePlanning() {
@@ -134,13 +130,7 @@ export function useWorkingHours() {
 }
 
 function defaultTimeZone(client: QueryClient): string {
-  const profile = client.getQueryData<PlanningProfile>(settingsKeys.profile);
-  if (profile?.timezone) return profile.timezone;
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  } catch {
-    return "UTC";
-  }
+  return workspaceZone(client.getQueryData<PlanningProfile>(settingsKeys.profile));
 }
 
 /**

@@ -16,6 +16,8 @@ import (
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/storage"
+
+	"personal-planner/internal/livechanges"
 )
 
 const maxOpenWorkspaces = 32
@@ -204,6 +206,10 @@ func (s *Store) acquire(ctx context.Context, key string, write, create bool) (*h
 		if err := database.EnsureSchemas(ctx, db.Primary(), s.schemas...); err != nil {
 			_ = db.Close()
 			return nil, fmt.Errorf("initialize planner workspace: %w", err)
+		}
+		if err := livechanges.Install(ctx, db.Primary()); err != nil {
+			_ = db.Close()
+			return nil, fmt.Errorf("initialize planner live changes: %w", err)
 		}
 		item.Handler = s.mount(db)
 	}

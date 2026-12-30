@@ -10,7 +10,8 @@ import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
  * memory-router wrapper inside `renderWithProviders`.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import { renderWithProviders } from "./test-utils";
 import { Providers } from "./app/providers";
@@ -51,13 +52,12 @@ it("changes the Settings theme with spatial navigation active", async () => {
     { withoutRouter: true },
   );
   try {
-    controller.enterSpatialMode();
+    // Entering spatial mode moves focus and updates the shell's clock.
+    act(() => { controller.enterSpatialMode(); });
     expect(controller.isActive()).toBe(true);
     const dark = await screen.findByTestId(selectors.settingsPage.themeSelect);
-    await import("@testing-library/user-event").then(async ({ default: userEvent }) => {
-      const user = userEvent.setup();
-      await user.selectOptions(dark, screen.getByRole("option", { name: "theme.choice.dark" }));
-    });
+    const user = userEvent.setup();
+    await user.selectOptions(dark, screen.getByRole("option", { name: "theme.choice.dark" }));
     await waitFor(() => expect(document.documentElement).toHaveAttribute("data-resolved-theme", "dark"));
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
   } finally {

@@ -2,11 +2,15 @@
 
 ## Supported trust boundary
 
-Nooch is a single-person local install with one implicit local dataset (decision [D-046](DECISIONS.md#d-046--single-person-local-install)). It has no login, account system, household sharing, tenant model, or cross-user privacy boundary. A caller who can reach the API can access the active local dataset. Do not expose the unauthenticated service to an untrusted network; the app does not provide remote-user authentication or authorization.
+Nooch has one local kitchen ([D-046](DECISIONS.md#d-046--single-person-local-install)). The owner can use that same kitchen remotely through a verified connection. Nooch has no separate family accounts or read-only guest view.
 
-From outside it is reached only through Tunnel Manager, and Cloudflare asks for the operator's sign-in before a request arrives here ([D-048](DECISIONS.md#d-048--the-published-address-asks-for-a-sign-in)). Only `/public` is exempt. Never give this app an exception there: whoever gets past Cloudflare can read and change everything.
+- A person on the trusted computer can open the kitchen without signing in. Browser requests must come from the same origin. A local agent presenting a verified identity needs kitchen write access. Failed credentials never become anonymous local access.
+- Remote access requires the installation owner. The shared sign-in verifies an owner who typed a password. Cloudflare Access requires an explicit owner binding with `nutrition-planner:write`. A Bridge connection, read grant or forwarded host alone grants no kitchen access.
+- Only the local Test Genie control client can set up or change test storage. A same-origin local browser can use that lease. The health endpoints remain available to probes. Refused kitchen requests return typed Connect errors.
 
-The API's internal workspace-shaped key is a compatibility partition, not an identity. The running server exposes one non-demo dataset and rejects other IDs. Existing extra datasets are not deleted or merged; older non-demo rows may remain inactive. Preserve the complete database before any migration or cleanup. The separate demo dataset is not returned by normal local-dataset operations.
+From outside it is reached only through Tunnel Manager, and Cloudflare asks for the operator's sign-in before a request arrives here ([D-048](DECISIONS.md#d-048--the-published-address-asks-for-a-sign-in)). The app independently enforces the owner boundary above rather than trusting tunnel reachability. Only `/public` is exempt from the tunnel sign-in. Never give this app an exception there.
+
+The API's internal workspace-shaped key is a compatibility partition, not an identity. The running server exposes one non-demo dataset and rejects other IDs. Existing extra datasets are not deleted or merged; older non-demo rows may remain inactive. Preserve the complete database before any migration or cleanup. The separate demo dataset is not returned by normal local-dataset operations. Local domain controls, including explicit locked meals and their planning rules, are unchanged by this access boundary.
 
 ## Sensitive data and storage
 
@@ -36,4 +40,4 @@ SQLite stores structured records and artwork job metadata. Generated artwork byt
 
 ## Explicitly out of scope
 
-Do not add account authentication, workspace privacy controls, cross-user data isolation, household collaboration, subscription identity, or commercial tenant controls unless the operator changes the product direction. If remote access is commissioned, define a new trust boundary and approve a platform-owned access layer before exposing the current API.
+Do not add an account system, workspace privacy controls, cross-user data isolation, household collaboration, subscription identity, per-user shared-write semantics, or commercial tenant controls unless the operator changes the product direction. Remote access uses the existing platform owner identity and does not add a new token, provider, or trust relationship.

@@ -18,6 +18,7 @@ package modules
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 
 	artworkH "nutrition-planner/handlers/artwork"
@@ -50,8 +51,10 @@ import (
 	timingH "nutrition-planner/handlers/timing"
 	workspaceH "nutrition-planner/handlers/workspace"
 	entitlementsDomain "nutrition-planner/internal/entitlements"
+	"nutrition-planner/internal/liveupdates"
 
 	apidb "github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/livechange"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	healthH "nutrition-planner/handlers/health"
@@ -114,6 +117,29 @@ func InitializeDatabase(ctx context.Context, db apidb.SQLTxExecutor) error {
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit native schema version: %w", err)
 	}
+	return installLiveChanges(ctx, db)
+}
+
+// installLiveChanges attaches the shared change triggers to the real SQLite
+// pool behind a bootstrap handle. RoutedDB pools are unwrapped to their
+// primary connection; leased test pools run this same bootstrap through their
+// own initializer or an explicit InitializeDatabase call.
+func installLiveChanges(ctx context.Context, db apidb.SQLTxExecutor) error {
+	var pool *sql.DB
+	switch handle := db.(type) {
+	case *sql.DB:
+		pool = handle
+	case interface{ Primary() *sql.DB }:
+		pool = handle.Primary()
+	default:
+		return fmt.Errorf("install live changes: unsupported database handle %T", db)
+	}
+	if pool == nil {
+		return fmt.Errorf("install live changes: database pool is unavailable")
+	}
+	if err := liveupdates.Install(ctx, pool); err != nil {
+		return fmt.Errorf("install live changes: %w", err)
+	}
 	return nil
 }
 
@@ -141,6 +167,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, profileH.Endpoints...)
 	out = append(out, eligibilityH.Endpoints...)
 	out = append(out, jobsH.Endpoints...)
+	out = append(out, livechange.Endpoints()...)
 	out = append(out, planningH.Endpoints...)
 	out = append(out, fastingH.Endpoints...)
 	out = append(out, timingH.Endpoints...)

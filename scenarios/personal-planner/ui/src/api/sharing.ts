@@ -1,6 +1,6 @@
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import {
-  SharingService, SharedViewerService, type ShareDraft, type ShareGrant,
+  SharingService, SharedViewerService, type ShareDraft, type ShareGrant, type ViewerProjection,
 } from "@vrooli/proto-types/personal-planner/v1/sharing/sharing_pb";
 
 import { transport } from "./client";
@@ -49,8 +49,30 @@ export async function revokeShare(grantId: string) {
   return result;
 }
 
-export async function viewShare(ownerCode: string, grantId: string, signal?: AbortSignal) {
-  const { projection } = await viewer.viewGrantedRecords({ ownerCode, grantId }, { signal });
+export type SharedView = {
+  projection: ViewerProjection;
+  cursor?: string;
+};
+
+/**
+ * One viewer request on the grant's live cursor protocol. Omitting `after`
+ * asks for the current projection immediately; older controllers return no
+ * cursor and stay on the caller's slow fallback.
+ */
+export async function viewShareLive(
+  ownerCode: string,
+  grantId: string,
+  after: string | null,
+  signal?: AbortSignal,
+): Promise<SharedView> {
+  const { projection, cursor } = await viewer.viewGrantedRecords(
+    { ownerCode, grantId, after: after ?? "" }, { signal },
+  );
   if (!projection) throw invalidShareResponse();
+  return { projection, cursor: cursor || undefined };
+}
+
+export async function viewShare(ownerCode: string, grantId: string, signal?: AbortSignal) {
+  const { projection } = await viewShareLive(ownerCode, grantId, null, signal);
   return projection;
 }

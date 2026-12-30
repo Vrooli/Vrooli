@@ -3,7 +3,7 @@ import { Code } from "@connectrpc/connect";
 import { ShareDraftSchema, SharedField } from "@vrooli/proto-types/personal-planner/v1/sharing/sharing_pb";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { createShare, listShares, previewShare, revokeShare, viewShare } from "./sharing";
+import { createShare, listShares, previewShare, revokeShare, viewShare, viewShareLive } from "./sharing";
 
 const code = "a".repeat(64);
 const recipientCode = "c".repeat(64);
@@ -46,4 +46,16 @@ it("distinguishes a deliberately empty viewer projection from a missing one", as
     .mockResolvedValueOnce(Response.json({ projection: { commitments: [] } })));
   await expect(viewShare(code, grant.grantId)).rejects.toMatchObject({ code: Code.DataLoss });
   await expect(viewShare(code, grant.grantId)).resolves.toMatchObject({ commitments: [] });
+});
+
+it("sends the recipient cursor and reads its replacement alongside the projection", async () => {
+  const fetch = vi.fn().mockResolvedValue(Response.json({
+    projection: { commitments: [{ result: "Updated" }] }, cursor: "next",
+  }));
+  vi.stubGlobal("fetch", fetch);
+  await expect(viewShareLive(code, grant.grantId, "previous")).resolves.toMatchObject({
+    projection: { commitments: [{ result: "Updated" }] }, cursor: "next",
+  });
+  const [input, init] = fetch.mock.calls[0]!;
+  expect(await new Request(input, init).json()).toMatchObject({ after: "previous", ownerCode: code, grantId: grant.grantId });
 });

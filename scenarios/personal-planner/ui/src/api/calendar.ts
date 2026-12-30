@@ -1,15 +1,23 @@
-import { createClient } from "@connectrpc/connect";
-import { CalendarService, type ListTodayAllocationsResponse } from "@vrooli/proto-types/personal-planner/v1/calendar/calendar_pb";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import {
+  CalendarService,
+  type CalendarEvent as ProtoCalendarEvent,
+  type ListTodayAllocationsResponse,
+  type MealOrigin as ProtoMealOrigin,
+  type NutritionOrigin as ProtoNutritionOrigin,
+} from "@vrooli/proto-types/personal-planner/v1/calendar/calendar_pb";
 
 import { NUTRITION_KINDS, type MealOrigin, type NutritionKind, type NutritionOrigin } from "../observatory/model/nutritionOrigin";
-import { API_BASE, plannerFetch, transport } from "./client";
-import { isCount, isRecord, readResponseJson } from "./privateResponse";
+import { transport } from "./client";
+import { invalidResponse, isCount, isRecord } from "./privateResponse";
 
 export type CalendarEvent = {
   id: string;
   title: string;
   subject: string;
   notes: string;
+  location?: string;
   event_kind?: "personal" | NutritionKind;
   meal_origin?: MealOrigin;
   nutrition_origin?: NutritionOrigin;
@@ -36,6 +44,34 @@ export class CalendarEventRequestError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) {
     super(message);
     this.name = "CalendarEventRequestError";
+  }
+}
+
+const calendarClient = createClient(CalendarService, transport);
+
+const CONNECT_EVENT_ERRORS: Partial<Record<Code, { status: number; code: string }>> = {
+  [Code.InvalidArgument]: { status: 400, code: "invalid_request" },
+  [Code.Unauthenticated]: { status: 401, code: "unauthenticated" },
+  [Code.PermissionDenied]: { status: 403, code: "permission_denied" },
+  [Code.NotFound]: { status: 404, code: "not_found" },
+  [Code.Aborted]: { status: 409, code: "aborted" },
+  [Code.AlreadyExists]: { status: 409, code: "already_exists" },
+  [Code.Internal]: { status: 500, code: "internal" },
+  [Code.Unavailable]: { status: 503, code: "unavailable" },
+  [Code.DeadlineExceeded]: { status: 504, code: "deadline_exceeded" },
+};
+
+function throwCalendarEventError(error: unknown): never {
+  if (!(error instanceof ConnectError)) throw error;
+  const mapped = CONNECT_EVENT_ERRORS[error.code] ?? { status: 500, code: "internal" };
+  throw new CalendarEventRequestError(error.rawMessage, mapped.status, mapped.code);
+}
+
+async function eventRpc<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (error) {
+    throwCalendarEventError(error);
   }
 }
 
@@ -73,47 +109,167 @@ function isNutritionOrigin(value: unknown): value is NutritionOrigin {
     && (value.recipe_revision === undefined || typeof value.recipe_revision === "string");
 }
 
-async function eventRequest<T>(path: string, accepts: (value: unknown) => value is T, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers);
-  if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  const response = await plannerFetch(`${API_BASE}${path}`, { ...init, headers });
-  if (!response.ok) {
-    const detail = (await response.text()).trim();
-    let message = detail || `Calendar event request failed (${response.status})`;
-    let code: string | undefined;
-    try {
-      const envelope: unknown = JSON.parse(detail);
-      if (isRecord(envelope)) {
-        if (typeof envelope.code === "string") code = envelope.code;
-        if (typeof envelope.message === "string" && envelope.message) message = envelope.message;
-      }
-    } catch {
-      // Existing plain-text REST failures remain readable at the API boundary.
-    }
-    throw new CalendarEventRequestError(message, response.status, code);
-  }
-  return readResponseJson(response, accepts);
+/** Format a protobuf Timestamp as the canonical RFC3339 instant the REST event used to return. */
+function timestampString(value: Timestamp | undefined): string {
+  if (!value) return "";
+  const date = new Date(Number(value.seconds) * 1000);
+  if (Number.isNaN(date.getTime())) return "";
+  const base = date.toISOString().replace(/\.\d{3}Z$/, "Z");
+  if (!value.nanos) return base;
+  const fraction = String(value.nanos).padStart(9, "0").replace(/0+$/, "");
+  return base.replace(/Z$/, `.${fraction}Z`);
+}
+
+function mealOriginOf(value: ProtoMealOrigin): MealOrigin {
+  return {
+    workspace_id: value.workspaceId,
+    planned_date: value.plannedDate,
+    slot: value.slot,
+    purpose: value.purpose as MealOrigin["purpose"],
+    plan_revision: value.planRevision,
+    recipe_id: value.recipeId,
+    recipe_revision: value.recipeRevision,
+    ...(value.methodId ? { method_id: value.methodId } : {}),
+    timezone: value.timezone,
+  };
+}
+
+function nutritionOriginOf(value: ProtoNutritionOrigin): NutritionOrigin {
+  return {
+    contract_version: value.contractVersion as 1,
+    workspace_id: value.workspaceId,
+    source_event_id: value.sourceEventId,
+    event_kind: value.eventKind as NutritionKind,
+    plan_revision: value.planRevision,
+    ...(value.recipeId ? { recipe_id: value.recipeId } : {}),
+    ...(value.recipeRevision ? { recipe_revision: value.recipeRevision } : {}),
+  };
+}
+
+function calendarEventOf(value: ProtoCalendarEvent | undefined): CalendarEvent {
+  if (!value) throw invalidResponse();
+  const created_at = timestampString(value.createdAt);
+  const updated_at = timestampString(value.updatedAt);
+  if (!created_at || !updated_at) throw invalidResponse();
+  const event: CalendarEvent = {
+    id: value.id,
+    title: value.title,
+    subject: value.subject,
+    notes: value.notes,
+    ...(value.location ? { location: value.location } : {}),
+    ...(value.eventKind ? { event_kind: value.eventKind as CalendarEvent["event_kind"] } : {}),
+    ...(value.mealOrigin ? { meal_origin: mealOriginOf(value.mealOrigin) } : {}),
+    ...(value.nutritionOrigin ? { nutrition_origin: nutritionOriginOf(value.nutritionOrigin) } : {}),
+    availability: value.availability as CalendarEvent["availability"],
+    timezone: value.timezone,
+    all_day: value.allDay,
+    start_date: value.startDate,
+    end_date_exclusive: value.endDateExclusive,
+    start_at: value.startAt,
+    end_at: value.endAt,
+    provider: value.provider,
+    provider_calendar_id: value.providerCalendarId,
+    provider_event_id: value.providerEventId,
+    occurrence_id: value.occurrenceId,
+    revision: Number(value.revision),
+    ...(value.canceled ? { canceled: true } : {}),
+    created_at,
+    updated_at,
+  };
+  if (!isCalendarEvent(event)) throw invalidResponse();
+  return event;
+}
+
+function mealOriginMessage(origin: MealOrigin) {
+  return {
+    workspaceId: origin.workspace_id,
+    plannedDate: origin.planned_date,
+    slot: origin.slot,
+    purpose: origin.purpose,
+    planRevision: origin.plan_revision,
+    recipeId: origin.recipe_id,
+    recipeRevision: origin.recipe_revision,
+    ...(origin.method_id ? { methodId: origin.method_id } : {}),
+    timezone: origin.timezone,
+  };
+}
+
+function nutritionOriginMessage(origin: NutritionOrigin) {
+  return {
+    contractVersion: origin.contract_version,
+    workspaceId: origin.workspace_id,
+    sourceEventId: origin.source_event_id,
+    eventKind: origin.event_kind,
+    planRevision: origin.plan_revision,
+    ...(origin.recipe_id ? { recipeId: origin.recipe_id } : {}),
+    ...(origin.recipe_revision ? { recipeRevision: origin.recipe_revision } : {}),
+  };
+}
+
+function eventMessage(event: CalendarEventInput, id: string, origins: { mealOrigin?: MealOrigin; nutritionOrigin?: NutritionOrigin } = {}) {
+  return {
+    id,
+    title: event.title,
+    subject: event.subject,
+    notes: event.notes,
+    location: event.location ?? "",
+    eventKind: event.event_kind ?? "",
+    ...(origins.mealOrigin ? { mealOrigin: mealOriginMessage(origins.mealOrigin) } : {}),
+    ...(origins.nutritionOrigin ? { nutritionOrigin: nutritionOriginMessage(origins.nutritionOrigin) } : {}),
+    availability: event.availability,
+    timezone: event.timezone,
+    allDay: event.all_day,
+    startDate: event.start_date,
+    endDateExclusive: event.end_date_exclusive,
+    startAt: event.start_at,
+    endAt: event.end_at,
+  };
 }
 
 export async function lookupCalendarEventByIdempotencyKey(key: string): Promise<CalendarEvent | null> {
   try {
-    return await eventRequest(`/api/v1/calendar/event-commands/${encodeURIComponent(key)}`, isCalendarEvent, { cache: "no-store" });
+    const response = await calendarClient.getEventCommandStatus({ idempotencyKey: key });
+    return calendarEventOf(response.event);
   } catch (error) {
-    if (error instanceof CalendarEventRequestError && error.status === 404) return null;
-    throw error;
+    if (error instanceof ConnectError && error.code === Code.NotFound) return null;
+    throwCalendarEventError(error);
   }
 }
 
 export async function createCalendarEvent(event: CalendarEventInput, idempotencyKey: string, mealOrigin?: MealOrigin, nutritionOrigin?: NutritionOrigin): Promise<CalendarEvent> {
-  return eventRequest("/api/v1/calendar/events", isCalendarEvent, { method: "POST", body: JSON.stringify({ ...event, idempotency_key: idempotencyKey, meal_origin: mealOrigin, nutrition_origin: nutritionOrigin }) });
+  const response = await eventRpc(() => calendarClient.createEvent({
+    event: eventMessage(event, "", { mealOrigin, nutritionOrigin }),
+    idempotencyKey,
+  }));
+  return calendarEventOf(response.event);
+}
+
+export async function getCalendarEvent(id: string): Promise<CalendarEvent> {
+  const response = await eventRpc(() => calendarClient.getEvent({ eventId: id }));
+  return calendarEventOf(response.event);
+}
+
+export async function listCalendarEvents(startLocalDate: string, endLocalDate: string): Promise<CalendarEvent[]> {
+  const response = await eventRpc(() => calendarClient.listEvents({ startLocalDate, endLocalDate }));
+  if (!Array.isArray(response.events)) throw invalidResponse();
+  return response.events.map(calendarEventOf);
 }
 
 export async function updateCalendarEvent(id: string, event: CalendarEventInput, expectedRevision: number): Promise<CalendarEvent> {
-  return eventRequest(`/api/v1/calendar/events/${encodeURIComponent(id)}`, isCalendarEvent, { method: "PUT", body: JSON.stringify({ ...event, expected_revision: expectedRevision }) });
+  const response = await eventRpc(() => calendarClient.updateEvent({
+    event: eventMessage(event, id, { nutritionOrigin: event.nutrition_origin }),
+    expectedRevision: BigInt(expectedRevision),
+  }));
+  return calendarEventOf(response.event);
 }
 
-const calendarClient = createClient(CalendarService, transport);
 export async function setCalendarEventCanceled(event: CalendarEvent, canceled: boolean): Promise<void> {
-  await eventRequest(`/api/v1/calendar/events/${encodeURIComponent(event.id)}/cancel`, isCalendarEvent, { method: "POST", body: JSON.stringify({ expected_revision: event.revision, canceled }) });
+  const response = await eventRpc(() => calendarClient.setEventCanceled({
+    eventId: event.id,
+    expectedRevision: BigInt(event.revision),
+    canceled,
+  }));
+  calendarEventOf(response.event);
 }
+
 export async function fetchTodayAllocations(localDate = ""): Promise<ListTodayAllocationsResponse> { return calendarClient.listTodayAllocations({ localDate }); }

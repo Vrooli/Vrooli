@@ -6,7 +6,8 @@ import { addDays, type IsoDate } from "../model/time";
 import {
   civilNow, fitOf, groupToday, type AgendaBlock, type DayFigures, type FitView, type Placement, type Span, type TodayGroups,
 } from "../model/today";
-import { browserZone, useCalendarFeed, useDayLoads } from "./calendar";
+import { workspaceZone } from "../model/clock";
+import { useCalendarFeed, useDayLoads } from "./calendar";
 import type { PortfolioNotice } from "./portfolioSync";
 import { useWorkspaceProfile } from "./settings";
 import { useSourceRefs } from "./sources";
@@ -27,7 +28,7 @@ const CLOCK_TICK_MS = 30_000;
 /** The workspace's current date and minute; re-renders every 30 s. */
 export function useWorkspaceNow(): { today: IsoDate; now: number; timeZone: string } {
   const { data: profile } = useWorkspaceProfile();
-  const timeZone = profile?.timezone || browserZone();
+  const timeZone = workspaceZone(profile);
   const [at, setAt] = useState(() => new Date());
   useEffect(() => {
     const timer = window.setInterval(() => setAt(new Date()), CLOCK_TICK_MS);

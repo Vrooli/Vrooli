@@ -58,9 +58,26 @@ const STORAGE_KEY = "vrooli.locale";
 const isSupported = (lng: string | null | undefined): lng is Locale =>
   SUPPORTED_LOCALES.some((locale) => locale === lng);
 
+const readStoredLocale = (): string | null => {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    // Opaque sandboxes and privacy-restricted windows deny the storage getter itself.
+    return null;
+  }
+};
+
+const persistLocale = (lng: string) => {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, lng);
+  } catch {
+    // Blocked storage: keep the chosen locale for this visit.
+  }
+};
+
 const detectInitialLocale = (): Locale => {
   if (typeof window === "undefined") return "en";
-  const stored = window.localStorage.getItem(STORAGE_KEY);
+  const stored = readStoredLocale();
   if (isSupported(stored)) return stored;
   const primary = window.navigator.language.split("-")[0]?.toLowerCase();
   return isSupported(primary) ? primary : "en";
@@ -104,7 +121,7 @@ export const i18nReady: Promise<unknown> = i18n.use(lazyCatalogs).use(initReactI
 
 i18n.on("languageChanged", (lng) => {
   if (typeof window !== "undefined" && isSupported(lng)) {
-    window.localStorage.setItem(STORAGE_KEY, lng);
+    persistLocale(lng);
   }
   applyDocumentLocale(lng);
 });

@@ -1,6 +1,6 @@
 # Deployment — Nutrition Planner
 
-Nooch is a single-person local install with one local dataset (D-046). This is the only supported deployment target. The API and UI do not provide login or remote-user authentication: any caller who can reach them can read and change the local data. Keep the service on a trusted local host/network and do not expose it publicly.
+Nooch is a single-person local install with one local dataset (D-046). Local use on the machine keeps the anonymous single-person experience, including local agents and Test Genie test mode. A caller forwarded from elsewhere, including through the UI proxy or tunnel, must be the verified installation owner; there is no per-user or shared-write kitchen, and a remote owner uses the same single dataset. Do not expose the API beyond the supported local and Tunnel Manager boundary.
 
 ## Local runtime
 
@@ -10,7 +10,7 @@ Nooch is a single-person local install with one local dataset (D-046). This is t
 | API | Go service; port and health endpoint are declared by `.vrooli/service.json`. |
 | UI | Vite/React bundle served by `ui/server.js`; proxies API and Connect RPC requests. |
 | Storage | One SQLite database resolved by scenario ID through `api-core/storage`; generated artwork uses the scenario DataDir. |
-| Access | No sign-in. Keep the listener and registered hostname reachable only by the local operator and trusted devices. No workspace/account authorization boundary exists. |
+| Access | Local use on this computer is anonymous and single-person. Forwarded/remote access requires the verified installation owner; Cloudflare Access also needs an explicit owner binding with `nutrition-planner:write` (read-only/watcher scope is insufficient). Local session proof and dev/test routing are local-only. `/health` stays public. |
 | External services | None required for core use. Image Tools, assisted capture providers, USDA lookup, and Personal Planner links are optional integrations. |
 | Network | Local UI/API communication is required. Outbound network is needed only for explicitly used URL/provider integrations. |
 | Provider credentials | Owned by the provider scenario/platform; never store them in Nooch config, database, exports, logs, or client bundle. |
@@ -28,7 +28,7 @@ The core local flows must continue to work without optional providers, image gen
 | Transfer | `daily.recipes` and `daily.workspace` are versioned compatibility formats. The latter represents the one local dataset, not user-selectable workspaces. Its manifest must state omissions. |
 | Complete backup | Current full backup is a manual, coordinated copy of SQLite, scenario DataDir, and ConfigDir. There is no automated backup target. See [RUNBOOK.md](RUNBOOK.md#backup-and-restore). |
 | Curated artwork | Public, optimized UI assets ship with the application and have a manifest. Historical provenance gaps are recorded in [MEDIA.md](../concepts/MEDIA.md). |
-| Address from outside | Tunnel Manager may publish the app. The address asks for Cloudflare's sign-in on every path except `/public`; the app itself has no sign-in ([D-048](../internal/DECISIONS.md#d-048--the-published-address-asks-for-a-sign-in)). `tunnel-manager access audit` shows it. |
+| Address from outside | Tunnel Manager may publish the app. The address asks for Cloudflare's sign-in on every path except `/public`, and the API additionally requires the verified installation owner for forwarded kitchen requests ([D-048](../internal/DECISIONS.md#d-048--the-published-address-asks-for-a-sign-in)). `tunnel-manager access audit` shows the tunnel policy. |
 | Example plan | None. The local install has no demo mode or demo seed command. Test fixtures are seeded only into isolated Test Genie databases. |
 
 ## Release checks
@@ -36,6 +36,8 @@ The core local flows must continue to work without optional providers, image gen
 - [ ] Scenario setup and relevant release checks pass.
 - [ ] A fresh install has one implicit local dataset, no sign-in or dataset chooser, and no demo plan, intake, stock, or target fixtures.
 - [ ] A request from the local UI and CLI reaches the same preserved dataset on the release build.
+- [ ] A forwarded anonymous request and a read-only Cloudflare binding are refused with a typed authorization error, while a verified owner reaches the same single kitchen and `/health` stays available.
+- [ ] Dev/test routing is refused on forwarded/remote requests and remains available on the local machine.
 - [ ] Core flows remain usable with optional providers and network unavailable.
 - [ ] Database upgrades have been exercised against populated data and preserve existing records.
 - [ ] Structured export reports included data and omissions. Full backup and restore of SQLite, DataDir, and ConfigDir has been verified for one local install; invalid restore preserves the prior usable data.

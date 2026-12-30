@@ -14,6 +14,22 @@ export const WORKSPACE_RECHECK_EVENT = "personal-planner:workspace-recheck";
 
 let workspaceBinding: string | null | undefined;
 let workspaceRequests: AbortController | undefined;
+let activeWrites = 0;
+
+/** Whether an HTTP write is in flight; live refreshes wait for it to settle. */
+export function hasActiveWrites(): boolean {
+  return activeWrites > 0;
+}
+
+/** The workspace requests are currently bound to (null locked, undefined standalone). */
+export function activeWorkspace(): string | null | undefined {
+  return workspaceBinding;
+}
+
+function isWriteRequest(input: RequestInfo | URL, init?: RequestInit): boolean {
+  const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+  return method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
+}
 
 /** Bind requests to the workspace currently displayed by the browser gate. */
 export function bindWorkspace(workspace: string | null): void {
@@ -26,21 +42,27 @@ export function bindWorkspace(workspace: string | null): void {
 export async function plannerFetch(...args: Parameters<typeof fetch>): Promise<Response> {
   const workspace = workspaceBinding;
   if (workspace === null) throw makeApiError("unauthenticated", "workspace is locked", 401);
-  // Standalone callers set their own credentials. Production App always
-  // installs the binding before it mounts any private routes.
-  if (!workspace) return fetch(...args);
-
   const [input, init] = args;
-  const original = input instanceof Request ? input : undefined;
-  const headers = new Headers(init?.headers ?? original?.headers);
-  headers.set("X-Personal-Planner-Workspace", workspace);
-  const response = await fetch(input, { ...init, headers, cache: "no-store", credentials: "same-origin",
-    signal: combineAbortSignals(workspaceRequests?.signal, init?.signal ?? original?.signal),
-  });
-  if (response.status === 401 && workspaceBinding === workspace) {
-    window.dispatchEvent(new Event(WORKSPACE_RECHECK_EVENT));
+  const write = isWriteRequest(input, init);
+  if (write) activeWrites += 1;
+  try {
+    // Standalone callers set their own credentials. Production App always
+    // installs the binding before it mounts any private routes.
+    if (!workspace) return await fetch(...args);
+
+    const original = input instanceof Request ? input : undefined;
+    const headers = new Headers(init?.headers ?? original?.headers);
+    headers.set("X-Personal-Planner-Workspace", workspace);
+    const response = await fetch(input, { ...init, headers, cache: "no-store", credentials: "same-origin",
+      signal: combineAbortSignals(workspaceRequests?.signal, init?.signal ?? original?.signal),
+    });
+    if (response.status === 401 && workspaceBinding === workspace) {
+      window.dispatchEvent(new Event(WORKSPACE_RECHECK_EVENT));
+    }
+    return response;
+  } finally {
+    if (write) activeWrites -= 1;
   }
-  return response;
 }
 
 export const transport = createScenarioConnectTransport({ baseUrl: API_BASE, fetch: plannerFetch });

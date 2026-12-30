@@ -1,6 +1,4 @@
-import { proxyToApi, startScenarioServer } from '@vrooli/api-base/server'
-
-const connectRpcPath = /^\/vrooli\.nutrition_planner\.v1\./
+import { startScenarioServer } from '@vrooli/api-base/server'
 
 // Both ports come from the scenario lifecycle. createScenarioServer already
 // rejects either one when it is missing or unparseable, so these guards change
@@ -26,16 +24,4 @@ startScenarioServer({
   apiPort,
   distDir: './dist',
   serviceName: 'nutrition-planner',
-  setupRoutes(app) {
-    app.use((req, res, next) => {
-      if (!connectRpcPath.test(req.path)) {
-        next()
-        return
-      }
-
-      proxyToApi(req, res, req.originalUrl || req.url, {
-        apiPort,
-      }).catch(next)
-    })
-  },
 })

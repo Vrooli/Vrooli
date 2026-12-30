@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { QueryClient, useQueryClient } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { strings } from "../../consts/strings";
 import { setLocale } from "../../i18n";
@@ -59,6 +60,27 @@ describe("task drawer", () => {
 
     fireEvent.click(screen.getByRole("button", { name: tx(c.markDone) }));
     await waitFor(() => expect(rpc.completeWork).toHaveBeenCalledWith({ id: "w1", expectedRevision: 7n }));
+  });
+
+  it("keeps unsaved notes when a remote copy of the task arrives", async () => {
+    let client: QueryClient | undefined;
+    function Capture() {
+      client = useQueryClient();
+      return null;
+    }
+    renderWithShell(<><TaskDrawer id="w1" closing={false} /><Capture /></>);
+    const notes = await screen.findByPlaceholderText(tx(c.notesPlaceholder));
+    fireEvent.change(notes, { target: { value: "Unsaved local notes" } });
+    expect(notes).toHaveValue("Unsaved local notes");
+    rpc.getWorkItem.mockResolvedValueOnce({
+      workItem: { id: "w1", title: TITLE, description: "Remote notes", remainingMinutes: 90, originalEstimateMinutes: 60, kind: DEEP, revision: 8n, triageState: 2, status: 1, originRef: "" },
+      steps: [{ id: "s1", title: "Walk through Today", done: true }, { id: "s2", title: STEP_2, done: false }],
+    });
+    if (!client) throw new Error("missing query client");
+    await act(async () => {
+      await client?.invalidateQueries({ queryKey: ["work", "detail", "w1"] });
+    });
+    expect(notes).toHaveValue("Unsaved local notes");
   });
 
   it("checks off and adds steps", async () => {

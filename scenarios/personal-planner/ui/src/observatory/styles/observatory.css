@@ -1076,3 +1076,7 @@ body.phone .step-in{padding:10px 0;margin:-10px 0}
 body.phone input[type=file]{min-height:var(--tap)}
 /* Action rows (a primary and a secondary button) wrap instead of running off a narrow screen. */
 body.phone .row:has(> .btn){flex-wrap:wrap}
+
+/* Live change stream: quiet, non-blocking status only when disconnected or denied. */
+.live-status{position:fixed;right:14px;top:14px;z-index:60;max-width:min(92vw,360px);padding:7px 12px;border-radius:999px;border:1px solid var(--border);background:var(--glass-strong);color:var(--muted);box-shadow:var(--shadow);font-size:12.5px;line-height:1.35;pointer-events:none}
+body.phone .live-status{top:auto;right:12px;bottom:calc(150px + env(safe-area-inset-bottom))}

@@ -1,3 +1,4 @@
+import { createWorkspaceOutbox } from "@vrooli/api-base";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { addManualShoppingItem, type ManualShoppingInput } from "../../api/planning";
@@ -6,7 +7,6 @@ import { isOnline, normalizeQuantity } from "../offline/actualDrafts";
 
 const copy = strings.manualGroceries;
 const limit = 40;
-const prefix = (workspaceId: string) => `nooch.manual-shopping.v1:${encodeURIComponent(workspaceId)}:`;
 
 type Status = "queued" | "sent" | "acknowledged" | "rejected";
 type Entry = { item: ManualShoppingInput; status: Status; createdAt: number };
@@ -25,60 +25,72 @@ function isEntry(value: unknown): value is Entry {
     && "aisle" in item && typeof item.aisle === "string";
 }
 
-function readEntry(workspaceId: string, lineKey: string) {
-  const raw = localStorage.getItem(prefix(workspaceId) + lineKey);
-  if (!raw) return;
-  try {
-    const value: unknown = JSON.parse(raw);
-    if (isEntry(value) && value.item.lineKey === lineKey) return value;
-  } catch { /* Ignore an unreadable record without dropping other pending items. */ }
+const outbox = createWorkspaceOutbox<Entry>({
+  namespace: "nooch.manual-shopping.v1",
+  key: (entry) => entry.item.lineKey,
+  accept: isEntry,
+  compare: (a, b) => a.createdAt - b.createdAt || a.item.lineKey.localeCompare(b.item.lineKey),
+});
+
+function sameItem(a: ManualShoppingInput, b: ManualShoppingInput) {
+  return a.lineKey === b.lineKey && a.label === b.label && a.amount === b.amount
+    && a.unit === b.unit && a.aisle === b.aisle;
 }
 
-function readOutbox(workspaceId: string) {
-  const start = prefix(workspaceId);
-  const entries: Entry[] = [];
-  for (let index = 0; index < localStorage.length; index += 1) {
-    const key = localStorage.key(index);
-    if (!key?.startsWith(start)) continue;
-    const entry = readEntry(workspaceId, key.slice(start.length));
-    if (entry) entries.push(entry);
+function sameEntry(a: Entry, b: Entry) {
+  return a.createdAt === b.createdAt && a.status === b.status && sameItem(a.item, b.item);
+}
+
+// Only change a record that still holds the exact snapshot we acted on. A stale
+// response must not resurrect a removed item or overwrite a newer pending value.
+function transition(workspaceId: string, expected: Entry, allowed: Status[], status: Status) {
+  const current = outbox.get(workspaceId, expected.item.lineKey);
+  if (!current || current.createdAt !== expected.createdAt || !sameItem(current.item, expected.item) || !allowed.includes(current.status)) {
+    return false;
   }
-  return entries.sort((a, b) => a.createdAt - b.createdAt || a.item.lineKey.localeCompare(b.item.lineKey));
+  outbox.put(workspaceId, { ...current, status });
+  return true;
 }
 
-function writeEntry(workspaceId: string, entry: Entry) {
-  localStorage.setItem(prefix(workspaceId) + entry.item.lineKey, JSON.stringify(entry));
-}
+type ReconcileResult = { error: ErrorKey; aborted: boolean };
 
-async function reconcileOutbox(workspaceId: string, refresh: () => Promise<unknown>) {
+async function reconcileOutbox(workspaceId: string, refresh: () => Promise<unknown>, isActive: () => boolean): Promise<ReconcileResult> {
   let error: ErrorKey = "";
-  let entry: Entry | undefined;
-  while (isOnline() && (entry = readOutbox(workspaceId).find(({ status }) => status === "queued" || status === "sent"))) {
+  while (isActive() && isOnline()) {
+    const entry = outbox.list(workspaceId).find(({ status }) => status === "queued" || status === "sent");
+    if (!entry) break;
     const { item } = entry;
-    writeEntry(workspaceId, { ...entry, status: "sent" });
+    if (!transition(workspaceId, entry, ["queued", "sent"], "sent")) continue;
     try {
       await addManualShoppingItem(workspaceId, item);
     } catch (failure) {
+      if (!isActive()) return { error: "", aborted: true };
       if (failure instanceof ConnectError && (failure.code === Code.InvalidArgument || failure.code === Code.Aborted)) {
-        writeEntry(workspaceId, { ...entry, status: "rejected" });
+        transition(workspaceId, entry, ["sent"], "rejected");
         continue;
       }
       error = copy.outboxRetryFailed;
       break;
     }
-    writeEntry(workspaceId, { ...entry, status: "acknowledged" });
+    if (!isActive()) return { error: "", aborted: true };
+    transition(workspaceId, entry, ["sent"], "acknowledged");
   }
-  const acknowledged = readOutbox(workspaceId).filter(({ status }) => status === "acknowledged");
+  if (!isActive()) return { error: "", aborted: true };
+  const acknowledged = outbox.list(workspaceId).filter(({ status }) => status === "acknowledged");
   if (acknowledged.length && isOnline()) {
     try { await refresh(); }
-    catch { return copy.outboxRetryFailed; }
-    for (const { item } of acknowledged) {
-      if (readEntry(workspaceId, item.lineKey)?.status === "acknowledged") {
-        localStorage.removeItem(prefix(workspaceId) + item.lineKey);
+    catch {
+      return isActive() ? { error: copy.outboxRetryFailed, aborted: false } : { error: "", aborted: true };
+    }
+    if (!isActive()) return { error: "", aborted: true };
+    for (const entry of acknowledged) {
+      const current = outbox.get(workspaceId, entry.item.lineKey);
+      if (current?.status === "acknowledged" && sameEntry(current, entry)) {
+        outbox.remove(workspaceId, entry.item.lineKey);
       }
     }
   }
-  return error;
+  return { error, aborted: false };
 }
 
 export function manualQuantity(amount: string) {
@@ -86,83 +98,138 @@ export function manualQuantity(amount: string) {
   return value !== "0" ? value : "";
 }
 
+type View = { workspace: string; entries: Entry[]; error: ErrorKey; syncing: boolean };
+const emptyView = (workspace: string): View => ({ workspace, entries: [], error: "", syncing: false });
+
 export function useManualShoppingOutbox(workspaceId: string, online: boolean, enabled: boolean, refresh: () => Promise<unknown>) {
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [error, setError] = useState<ErrorKey>("");
-  const [syncing, setSyncing] = useState(false);
-  const busy = useRef(false);
-  const syncVersion = useRef(0);
+  const [view, setView] = useState<View>(() => emptyView(workspaceId));
+  const mounted = useRef(false);
+  const workspaceRef = useRef(workspaceId);
+  const enabledRef = useRef(enabled);
+  const refreshRef = useRef(refresh);
+  const runToken = useRef(0);
+  const activeRun = useRef<{ token: number; workspace: string; rerun: boolean } | null>(null);
+  workspaceRef.current = workspaceId;
+  enabledRef.current = enabled;
+  refreshRef.current = refresh;
+
+  const patch = useCallback((workspace: string, changes: (current: View) => Partial<View>) => {
+    setView((previous) => {
+      const base = previous.workspace === workspace ? previous : emptyView(workspace);
+      return { ...base, ...changes(base), workspace };
+    });
+  }, []);
+
+  const cancelRun = useCallback(() => {
+    runToken.current += 1;
+    activeRun.current = null;
+  }, []);
 
   const sync = useCallback(async () => {
-    if (!workspaceId || !enabled || !isOnline()) return;
-    if (busy.current) { syncVersion.current += 1; return; }
-    busy.current = true;
-    setSyncing(true);
-    setError("");
-    try {
-      let failure: ErrorKey;
-      let pass: number;
-      do {
-        pass = syncVersion.current;
-        failure = await reconcileOutbox(workspaceId, refresh);
-      } while (!failure && isOnline() && pass !== syncVersion.current);
-      setError(failure);
-      setEntries(readOutbox(workspaceId));
-    } catch {
-      setError(copy.outboxStorage);
-    } finally {
-      busy.current = false;
-      setSyncing(false);
+    const workspace = workspaceId;
+    if (!workspace || !enabled || !isOnline() || !mounted.current) return;
+    const current = activeRun.current;
+    if (current && current.token === runToken.current && current.workspace === workspace) {
+      current.rerun = true;
+      return;
     }
-  }, [workspaceId, enabled, refresh]);
+    const token = ++runToken.current;
+    const run = { token, workspace, rerun: false };
+    activeRun.current = run;
+    const isActive = () => mounted.current && enabledRef.current && workspaceRef.current === workspace && runToken.current === token;
+    patch(workspace, () => ({ syncing: true, error: "" }));
+    try {
+      let failure: ErrorKey = "";
+      let aborted = false;
+      do {
+        run.rerun = false;
+        const result = await reconcileOutbox(workspace, refreshRef.current, isActive);
+        failure = result.error;
+        aborted = result.aborted;
+      } while (!aborted && !failure && isOnline() && isActive() && run.rerun);
+      if (!isActive()) return;
+      const entries = outbox.list(workspace);
+      patch(workspace, () => ({ error: failure, entries }));
+    } catch {
+      if (isActive()) patch(workspace, () => ({ error: copy.outboxStorage }));
+    } finally {
+      if (activeRun.current === run) {
+        activeRun.current = null;
+        if (isActive()) patch(workspace, () => ({ syncing: false }));
+      }
+    }
+  }, [workspaceId, enabled, patch]);
 
   useEffect(() => {
-    if (!workspaceId) return;
+    mounted.current = true;
+    if (!workspaceId) return () => { mounted.current = false; cancelRun(); };
+    let active = true;
     function loadEntries() {
-      try { setEntries(readOutbox(workspaceId)); }
-      catch { setError(copy.outboxStorage); }
+      if (!active) return;
+      try {
+        const entries = outbox.list(workspaceId);
+        if (active) patch(workspaceId, () => ({ entries }));
+      } catch {
+        if (active) patch(workspaceId, () => ({ error: copy.outboxStorage }));
+      }
     }
     loadEntries();
-    function stored(event: StorageEvent) {
-      if (event.key === null || event.key.startsWith(prefix(workspaceId))) loadEntries();
+    let unsubscribe: (() => void) | undefined;
+    try {
+      unsubscribe = outbox.subscribe(workspaceId, loadEntries);
+    } catch {
+      if (active) patch(workspaceId, () => ({ error: copy.outboxStorage }));
     }
-    window.addEventListener("storage", stored);
-    return () => window.removeEventListener("storage", stored);
-  }, [workspaceId]);
+    return () => {
+      active = false;
+      unsubscribe?.();
+      cancelRun();
+      mounted.current = false;
+    };
+  }, [workspaceId, patch, cancelRun]);
+
+  useEffect(() => {
+    if (enabled || !workspaceId) return;
+    cancelRun();
+    patch(workspaceId, () => ({ syncing: false }));
+  }, [enabled, workspaceId, patch, cancelRun]);
 
   useEffect(() => { if (online) void sync(); }, [online, sync]);
 
   function add(item: ManualShoppingInput, replacement?: string) {
     if (!workspaceId) return false;
     try {
-      const stored = readOutbox(workspaceId);
+      const stored = outbox.list(workspaceId);
       if (stored.some((entry) => entry.item.lineKey === item.lineKey)) return true;
       if (stored.length >= limit && !replacement) {
-        setError(copy.outboxFull);
+        patch(workspaceId, () => ({ error: copy.outboxFull }));
         return false;
       }
-      const prior = replacement ? readEntry(workspaceId, replacement) : undefined;
+      const prior = replacement ? outbox.get(workspaceId, replacement) : undefined;
       if (replacement && prior?.status !== "rejected") return false;
-      writeEntry(workspaceId, { item, status: "queued", createdAt: prior?.createdAt ?? Date.now() });
-      if (replacement) localStorage.removeItem(prefix(workspaceId) + replacement);
-      setEntries(readOutbox(workspaceId));
-      setError("");
+      outbox.put(workspaceId, { item, status: "queued", createdAt: prior?.createdAt ?? Date.now() });
+      if (replacement) outbox.remove(workspaceId, replacement);
+      const entries = outbox.list(workspaceId);
+      patch(workspaceId, () => ({ entries, error: "" }));
       if (isOnline()) void sync();
       return true;
     } catch {
-      setError(copy.outboxStorage);
+      patch(workspaceId, () => ({ error: copy.outboxStorage }));
       return false;
     }
   }
 
   function discard(lineKey: string) {
+    if (!workspaceId) return;
     try {
-      const entry = readEntry(workspaceId, lineKey);
+      const entry = outbox.get(workspaceId, lineKey);
       if (entry?.status !== "queued" && entry?.status !== "rejected") return;
-      localStorage.removeItem(prefix(workspaceId) + lineKey);
-      setEntries(readOutbox(workspaceId));
-    } catch { setError(copy.outboxStorage); }
+      outbox.remove(workspaceId, lineKey);
+      const entries = outbox.list(workspaceId);
+      patch(workspaceId, () => ({ entries }));
+    } catch { patch(workspaceId, () => ({ error: copy.outboxStorage })); }
   }
 
-  return { entries, error, syncing, add, discard, sync };
+  const current = view.workspace === workspaceId ? view : emptyView(workspaceId);
+  return { entries: current.entries, error: current.error, syncing: current.syncing, add, discard, sync };
 }

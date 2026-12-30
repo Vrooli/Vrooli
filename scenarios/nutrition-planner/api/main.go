@@ -2,15 +2,16 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"log"
 	"log/slog"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"nutrition-planner/internal/access"
 	internalAssistance "nutrition-planner/internal/assistance"
 	"nutrition-planner/internal/capabilities"
 	"nutrition-planner/internal/modules"
@@ -20,7 +21,6 @@ import (
 	"github.com/vrooli/api-core/schedule"
 
 	"github.com/vrooli/api-core/database"
-	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/eventbus"
 	"github.com/vrooli/api-core/eventpublisher"
@@ -44,6 +44,7 @@ import (
 	healthH "nutrition-planner/handlers/health"
 	inventoryH "nutrition-planner/handlers/inventory"
 	jobsH "nutrition-planner/handlers/jobs"
+	liveH "nutrition-planner/handlers/live"
 	nutritionH "nutrition-planner/handlers/nutrition"
 	planningH "nutrition-planner/handlers/planning"
 	portabilityH "nutrition-planner/handlers/portability"
@@ -111,6 +112,11 @@ func main() {
 	if err := modules.InitializeDatabase(context.Background(), db); err != nil {
 		log.Fatalf("database initialization failed: %v", err)
 	}
+	// Every leased test workspace runs the same migrations and livechange
+	// trigger installation before it becomes visible to routed requests.
+	db.SetTestPoolInitializer(func(ctx context.Context, pool *sql.DB) error {
+		return modules.InitializeDatabase(ctx, pool)
+	})
 	if err := starter.EnsureDefault(context.Background(), db, schedule.System()); err != nil {
 		log.Fatalf("starter library initialization failed: %v", err)
 	}
@@ -185,7 +191,9 @@ func main() {
 		AIGatewayURL:     strings.TrimSpace(os.Getenv("AI_GATEWAY_URL")),
 		ImportImageBlobs: importImageBlobs,
 	}
-	srv := server.New(
+	handler := server.NewHTTPHandler(
+		db,
+		fileRoots,
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
 		healthH.Module(db, "nutrition-planner-api", "1.0.0"),
 		capsH.Module(capabilities.NewRegistry()),
@@ -208,21 +216,19 @@ func main() {
 		portabilityH.ModuleWithSchedules(recipeService, workspaceService, planRepo, shoppingRepo, coverageService.Targets, profileService, coverageService.Intakes, coverageService.Supplements, internalPortability.NewSQLiteRestorer(db, schedule.System()), log.Default(), coverageService, db, costRepo, planningHandler.ProjectPreparation),
 		profileH.ModuleWithServices(profileService, workspaceService, recipeService, log.Default(), planReviews),
 		eligibilityH.ModuleWithWorkspace(workspaceService, log.Default()),
+		liveH.Module(db, workspaceService),
 		jobHandler.ModuleWithWeekly(weeklyDrafts, clock),
 		planningHandler.ModuleWithCoverage(coverageService),
 		timingH.Module(timingService, workspaceService),
 	)
 
-	// Top-level mux mounts the API and the development-only routing service.
-	// The same owner pins marked requests to the paired SQL/file lease before
-	// any handler or asynchronous work can capture their context.
-	rootMux := http.NewServeMux()
-	testRouting := devrouting.NewService(db, fileRoots)
-	devrouting.RegisterWithFileRootsService(rootMux, db, fileRoots, testRouting)
-
-	rootMux.Handle("/", srv.Handler())
-
-	handler := testRouting.PinnedTestModeMiddleware(rootMux)
+	// The routing control plane and test-mode markers are host-local only. The
+	// kitchen API keeps local anonymous use on this computer, while forwarded
+	// callers must present the verified installation owner.
+	authConfig, err := access.AuthConfig(os.Getenv)
+	if err != nil {
+		log.Fatalf("authentication configuration failed: %v", err)
+	}
 
 	ctx, stopWeekly := context.WithCancel(context.Background())
 	defer stopWeekly()
@@ -258,7 +264,8 @@ func main() {
 	}()
 
 	if err := apiserver.Run(apiserver.Config{
-		Handler: handler,
+		Handler:        handler,
+		Authentication: &authConfig,
 		Cleanup: func(ctx context.Context) error {
 			stopWeekly()
 			for _, done := range []chan struct{}{weeklyDone, timingDone} {

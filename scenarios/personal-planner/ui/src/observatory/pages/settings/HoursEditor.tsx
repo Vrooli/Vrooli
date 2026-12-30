@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties, type Keyboar
 import { Trans } from "react-i18next";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
+import { useDraftGuard } from "../../data/liveChanges";
 import { dur } from "../../model/format";
 import {
   HOURS_TRACK, anchorOf, copyMondayToWeekdays, dayAt, defaultWeekHours, editDay, keyDirection, openDayAt, pullNearestEnd,
@@ -54,6 +55,7 @@ export function HoursEditor({ week: saved, bufferMinutes, todayIndex, now, sunri
   const live = useRef(week);
   live.current = week;
   const [drag, setDrag] = useState<Drag | null>(null);
+  useDraftGuard(drag !== null);
   const [bubble, setBubble] = useState<Bubble | null>(null);
   const [grown, setGrown] = useState<ReadonlySet<number>>(new Set());
   const [shrinking, setShrinking] = useState<ReadonlySet<number>>(new Set());

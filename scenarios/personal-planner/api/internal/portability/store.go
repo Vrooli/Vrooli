@@ -104,7 +104,7 @@ func (s *Store) restoreReader(ctx context.Context, owner string, raw io.ReadSeek
 	if err != nil || preview.AlreadyRestored {
 		return preview, err
 	}
-	empty, err := emptyWorkspace(ctx, tx)
+	empty, err := destinationFresh(ctx, tx, owner, preview.Timezone)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -149,33 +149,6 @@ func (s *Store) restoreReader(ctx context.Context, owner string, raw io.ReadSeek
 	}
 	preview.CanRestore = false
 	return preview, nil
-}
-
-func emptyWorkspace(ctx context.Context, tx *sql.Tx) (bool, error) {
-	// An existing grant could expose newly restored records with matching IDs.
-	// The destination must be empty of grants as well as portable facts.
-	tables := []string{"provider_connections", "imported_events", "provider_calendar_events", "workspace_restore_receipts", "time_requests", "planning_profiles", "availability_rules", "availability_exceptions", "share_grants"}
-	for _, table := range catalog {
-		if table.name != "calendar_schedule_state" && table.name != "actor_planning_profiles" && table.name != "reminder_preferences" {
-			tables = append(tables, table.name)
-		}
-	}
-	for _, table := range tables {
-		var occupied bool
-		if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM "+quotedIdentifier(table)+")").Scan(&occupied); err != nil {
-			return false, err
-		}
-		if occupied {
-			return false, nil
-		}
-	}
-	var changed bool
-	err := tx.QueryRowContext(ctx, `SELECT
-		EXISTS(SELECT 1 FROM calendar_schedule_state WHERE id!='default' OR revision!=1)
-		OR EXISTS(SELECT 1 FROM actor_planning_profiles WHERE id!='default' OR revision!=1
-			OR timezone!='UTC' OR week_start!='monday' OR reserve_minutes!=60 OR focus_session_minutes!=45)
-		OR EXISTS(SELECT 1 FROM reminder_preferences WHERE id!='workspace' OR enabled!=1 OR quiet_start_minutes!=1320 OR quiet_end_minutes!=420 OR lead_minutes!=60)`).Scan(&changed)
-	return !changed, err
 }
 
 func invalidRecord(table string, index int, problem string) InvalidSnapshot {
@@ -242,8 +215,9 @@ func zeroValue(col field) any {
 
 func insertRows(ctx context.Context, tx *sql.Tx, owner string, table collection, rows *json.Decoder, oneInserted func() error) error {
 	query, valueCount := table.insertStatement()
-	if table.name == "actor_planning_profiles" {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM actor_planning_profiles WHERE owner_subject=? AND id='default'`, owner); err != nil {
+	// Only replace a verified initial row if the backup supplies this collection.
+	if table.name == "actor_planning_profiles" || table.name == "workspace_preferences" {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+quotedIdentifier(table.name)+" WHERE owner_subject=? AND id='default'", owner); err != nil {
 			return err
 		}
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/vrooli/api-core/storage"
 	_ "modernc.org/sqlite"
 
+	"personal-planner/internal/livechanges"
 	"personal-planner/internal/modules"
 	"personal-planner/internal/workspaceaccess"
 )
@@ -263,6 +264,9 @@ func assignSnapshot(ctx context.Context, snapshot, subject string) (_ map[string
 	}
 	if err := database.EnsureSchemas(ctx, db, modules.AllSchemas()...); err != nil {
 		return nil, fmt.Errorf("initialize staged Planner schemas: %w", err)
+	}
+	if err := livechanges.Install(ctx, db); err != nil {
+		return nil, fmt.Errorf("initialize staged Planner live changes: %w", err)
 	}
 	assigned, err := assignOwners(ctx, db, subject)
 	if err != nil {

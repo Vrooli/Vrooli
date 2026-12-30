@@ -46,6 +46,7 @@ func TestPrivateDesktopInstallationUsesOneOwnerAndNoHostServices(t *testing.T) {
 func TestHostInstallationRetainsExplicitProvidersAndSocket(t *testing.T) {
 	env := map[string]string{
 		"VROOLI_AUTH_MODE":                  localMultiUserMode,
+		"VROOLI_VARIANT":                    "shadow",
 		"PERSONAL_PLANNER_PORTFOLIO_READER": `["python3","/deployment/steward.py"]`,
 	}
 	install, err := plannerInstallation(func(key string) string { return env[key] })

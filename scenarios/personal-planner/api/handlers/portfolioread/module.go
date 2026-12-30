@@ -19,7 +19,6 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
-	"github.com/vrooli/api-core/endpoints"
 	"github.com/vrooli/api-core/schedule"
 
 	"personal-planner/internal/httpx"
@@ -192,18 +191,21 @@ func refreshSchedule(db database.SQLTxExecutor, reader ScheduleReader, store *d.
 	}
 }
 
-var restException = &module.RESTException{
-	Reason: endpoints.RESTReasonThirdPartyShape,
-	Note:   "Versioned read-only Portfolio projection imported into the owner's private Planner workspace.",
+func restException(request, response module.RESTPayload) *module.RESTException {
+	return module.NewRESTException(
+		module.RESTReasonThirdPartyShape,
+		"Versioned read-only Portfolio projection imported into the owner's private Planner workspace.",
+		request, response, module.ErrorEnvelopePayload(),
+	)
 }
 
 var Endpoints = []module.EndpointDescriptor{
-	{ID: "portfolio_read_schedule", Method: http.MethodGet, Path: ScheduleRoot, Summary: "Read Planner's saved Portfolio schedule observation and last-good copy", Category: "portfolio-read", RESTException: restException},
-	{ID: "portfolio_read_schedule_refresh", Method: http.MethodPost, Path: ScheduleRefreshRoot, Summary: "Refresh and save the versioned Portfolio schedule observation", Category: "portfolio-read", RESTException: restException},
-	{ID: "portfolio_read_current", Method: http.MethodGet, Path: Root, Summary: "Read the latest Portfolio observation and local acceptance state", Category: "portfolio-read", RESTException: restException},
-	{ID: "portfolio_read_refresh", Method: http.MethodPost, Path: Root, Summary: "Reconcile a complete versioned Portfolio projection into this private workspace", Category: "portfolio-read", RESTException: restException},
-	{ID: "portfolio_read_refresh_source", Method: http.MethodPost, Path: RefreshRoot + "{line}", Summary: "Read the independent Portfolio CLI and reconcile its versioned projection", Category: "portfolio-read", RESTException: restException},
-	{ID: "portfolio_read_set_acceptance", Method: http.MethodPost, Path: Root + "/{ref}/acceptance", Summary: "Accept or undo a local planning baseline for a Portfolio item", Category: "portfolio-read", RESTException: restException},
+	{ID: "portfolio_read_schedule", Method: http.MethodGet, Path: ScheduleRoot, Summary: "Read Planner's saved Portfolio schedule observation and last-good copy", Category: "portfolio-read", RESTException: restException(module.BodylessPayload(), module.ManualJSONPayload())},
+	{ID: "portfolio_read_schedule_refresh", Method: http.MethodPost, Path: ScheduleRefreshRoot, Summary: "Refresh and save the versioned Portfolio schedule observation", Category: "portfolio-read", RESTException: restException(module.BodylessPayload(), module.ManualJSONPayload())},
+	{ID: "portfolio_read_current", Method: http.MethodGet, Path: Root, Summary: "Read the latest Portfolio observation and local acceptance state", Category: "portfolio-read", RESTException: restException(module.BodylessPayload(), module.ManualJSONPayload())},
+	{ID: "portfolio_read_refresh", Method: http.MethodPost, Path: Root, Summary: "Reconcile a complete versioned Portfolio projection into this private workspace", Category: "portfolio-read", RESTException: restException(module.ManualJSONPayload(), module.ManualJSONPayload())},
+	{ID: "portfolio_read_refresh_source", Method: http.MethodPost, Path: RefreshRoot + "{line}", Summary: "Read the independent Portfolio CLI and reconcile its versioned projection", Category: "portfolio-read", RESTException: restException(module.BodylessPayload(), module.ManualJSONPayload())},
+	{ID: "portfolio_read_set_acceptance", Method: http.MethodPost, Path: Root + "/{ref}/acceptance", Summary: "Accept or undo a local planning baseline for a Portfolio item", Category: "portfolio-read", RESTException: restException(module.ManualJSONPayload(), module.ManualJSONPayload())},
 }
 
 func Schema() string { return d.Schema() }

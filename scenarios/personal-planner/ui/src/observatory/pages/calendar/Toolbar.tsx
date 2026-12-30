@@ -6,6 +6,7 @@ import { useOverlays } from "../../state/overlays";
 import { usePreferences, type SavedView } from "../../state/preferences";
 import { Icon } from "../../ui/Icon";
 import { ISeg } from "../../ui/ISeg";
+import { PendingEventNotice } from "./PendingEventNotice";
 import { useSources } from "./useCalendar";
 
 const copy = strings.observatory.calendar;
@@ -56,7 +57,11 @@ export function Toolbar({ view, phone, today, onStep, onToday, onView }: {
           <Icon name="chev" size={12} style={{ transform: "rotate(90deg)", opacity: 0.6 }} />
         </button>
       )}
+      <PendingEventNotice />
       <span className="spacer" />
+      <button type="button" className="btn sm" onClick={() => openDrawer({ kind: "eventEditor" })}>
+        <Icon name="plus" size={14} />{t(copy.eventEditor.new)}
+      </button>
       <ISeg
         name="calv"
         label={t(copy.viewsLabel)}

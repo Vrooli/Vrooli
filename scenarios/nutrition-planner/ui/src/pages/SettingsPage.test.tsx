@@ -1,6 +1,10 @@
 import userEvent from "@testing-library/user-event";
+import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { ProfileSchema } from "@vrooli/proto-types/nutrition-planner/v1/profile/profile_pb";
+import { WorkspaceSchema } from "@vrooli/proto-types/nutrition-planner/v1/workspace/workspace_pb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 
 import { strings } from "../consts/strings";
 import { i18n } from "../i18n";
@@ -10,17 +14,26 @@ const ensureWorkspace = vi.hoisted(() => vi.fn());
 const fetchDiagnostics = vi.hoisted(() => vi.fn());
 const getArtworkSettings = vi.hoisted(() => vi.fn());
 const getMealPreferences = vi.hoisted(() => vi.fn());
+const getProfile = vi.hoisted(() => vi.fn());
 vi.mock("../api/workspace", () => ({ ensureWorkspace }));
 vi.mock("../api/diagnostics", () => ({ fetchDiagnostics }));
 vi.mock("../api/preferences", () => ({ getMealPreferences }));
 vi.mock("../api/artwork", async (load) => ({ ...await load<typeof import("../api/artwork")>(), getArtworkSettings }));
+vi.mock("../api/profile", () => ({ getProfile }));
 
 import { SettingsPage } from "./SettingsPage";
+
+const workspace = (hasProfile?: boolean) => create(WorkspaceSchema, { id: "w1", hasProfile });
+const profile = (allergies: string[]) => create(ProfileSchema, { workspaceId: "w1", revision: 1n, preset: "vegan", allergies });
+const diagnostics = { workspaceId: "w1", generatedAt: "", schemaVersion: 0, databaseOk: true, providers: [], findings: [] };
 
 describe("Settings data health", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     ensureWorkspace.mockResolvedValue({ id: "w1" });
+    getProfile.mockReset();
+    getProfile.mockResolvedValue(undefined);
+    fetchDiagnostics.mockResolvedValue(diagnostics);
     getMealPreferences.mockResolvedValue({ cooldownDays: 14, meals: [] });
     getArtworkSettings.mockResolvedValue({ localGenerationEnabled: false, localModelReady: false, capabilityDetail: "Image Tools readiness could not be checked.", jobs: [] });
   });
@@ -70,5 +83,67 @@ describe("Settings data health", () => {
     expect(meal).toHaveTextContent(i18n.t(copy.lessOften));
     expect(meal).toHaveTextContent(i18n.t(copy.backOn, { date: "Dec 3, 2026" }));
     expect(getMealPreferences.mock.calls).toEqual([["w1"]]);
+  });
+
+  it("does not request a profile when the workspace is known to have none", async () => {
+    ensureWorkspace.mockResolvedValue(workspace(false));
+    const view = renderWithProviders(<SettingsPage />);
+    await waitFor(() => expect(view.queryClient.getQueryState(["profile", "w1"])?.status).toBe("success"));
+    expect(view.queryClient.getQueryData(["profile", "w1"])).toBeNull();
+    expect(getProfile).not.toHaveBeenCalled();
+  });
+
+  it("refreshes an open no-profile view after external creation, edits and deletion", async () => {
+    ensureWorkspace.mockResolvedValue(workspace(false));
+    const view = renderWithProviders(<SettingsPage />);
+    await waitFor(() => expect(view.queryClient.getQueryState(["profile", "w1"])?.status).toBe("success"));
+    expect(getProfile).not.toHaveBeenCalled();
+
+    const createdAllergy = "peanuts";
+    const updatedAllergy = "dairy";
+    ensureWorkspace.mockResolvedValue(workspace(true));
+    getProfile.mockResolvedValueOnce(profile([createdAllergy]));
+    await act(async () => { await view.queryClient.invalidateQueries({ queryKey: ["profile", "w1"] }); });
+    expect(getProfile).toHaveBeenCalledWith("w1");
+    expect(await screen.findByText(createdAllergy)).toBeInTheDocument();
+
+    getProfile.mockResolvedValueOnce(profile([updatedAllergy]));
+    await act(async () => { await view.queryClient.invalidateQueries({ queryKey: ["profile", "w1"] }); });
+    expect(await screen.findByText(updatedAllergy)).toBeInTheDocument();
+    expect(screen.queryByText(createdAllergy)).not.toBeInTheDocument();
+
+    ensureWorkspace.mockResolvedValue(workspace(false));
+    await act(async () => { await view.queryClient.invalidateQueries({ queryKey: ["profile", "w1"] }); });
+    await waitFor(() => expect(screen.queryByText(updatedAllergy)).not.toBeInTheDocument());
+    expect(view.queryClient.getQueryData(["profile", "w1"])).toBeNull();
+    expect(getProfile).toHaveBeenCalledTimes(2);
+  });
+
+  it("never stores a different workspace's profile under the mounted workspace", async () => {
+    ensureWorkspace.mockResolvedValue(workspace(true));
+    const initialAllergy = "dairy";
+    getProfile.mockResolvedValue(profile([initialAllergy]));
+    const view = renderWithProviders(<SettingsPage />);
+    expect(await screen.findByText(initialAllergy)).toBeInTheDocument();
+    ensureWorkspace.mockResolvedValue(create(WorkspaceSchema, { id: "other", hasProfile: true }));
+    await act(async () => { await view.queryClient.invalidateQueries({ queryKey: ["profile", "w1"] }); });
+    await waitFor(() => expect(screen.queryByText(initialAllergy)).not.toBeInTheDocument());
+    expect(view.queryClient.getQueryState(["profile", "w1"])?.status).toBe("error");
+    expect(getProfile).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves legacy absence classification without swallowing other errors", async () => {
+    ensureWorkspace.mockResolvedValue(workspace());
+    getProfile.mockRejectedValueOnce(new ConnectError("missing", Code.NotFound));
+    const legacy = renderWithProviders(<SettingsPage />);
+    await waitFor(() => expect(legacy.queryClient.getQueryState(["profile", "w1"])?.status).toBe("success"));
+    expect(legacy.queryClient.getQueryData(["profile", "w1"])).toBeNull();
+    legacy.unmount();
+
+    const denied = new ConnectError("denied", Code.PermissionDenied);
+    getProfile.mockRejectedValueOnce(denied);
+    const host = renderWithProviders(<SettingsPage />);
+    await waitFor(() => expect(host.queryClient.getQueryState(["profile", "w1"])?.status).toBe("error"));
+    expect(host.queryClient.getQueryState(["profile", "w1"])?.error).toBe(denied);
   });
 });

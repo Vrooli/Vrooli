@@ -13,6 +13,7 @@ import { Presence } from "../ui/Presence";
 
 const MODULES = {
   event: () => import("./EventDrawer"),
+  eventEditor: () => import("./EventEditorDrawer"),
   place: () => import("./PlaceDrawer"),
   routines: () => import("./RoutinesDrawer"),
   whatif: () => import("./WhatIfDrawer"),
@@ -32,6 +33,7 @@ function lazyView<M, K extends keyof M>(load: () => Promise<M>, name: K): LazyEx
 }
 
 const EventDrawer = lazyView(MODULES.event, "EventDrawer");
+const EventEditorDrawer = lazyView(MODULES.eventEditor, "EventEditorDrawer");
 const PlaceDrawer = lazyView(MODULES.place, "PlaceDrawer");
 const RoutinesDrawer = lazyView(MODULES.routines, "RoutinesDrawer");
 const WhatIfDrawer = lazyView(MODULES.whatif, "WhatIfDrawer");
@@ -45,6 +47,7 @@ type DrawerViews = { [K in DrawerState["kind"]]?: ComponentType<DrawerProps<K>> 
 
 export const DRAWER_VIEWS: DrawerViews = {
   event: ({ drawer, closing, onClose }) => <EventDrawer id={drawer.id} closing={closing} onClose={onClose} />,
+  eventEditor: ({ drawer, closing, onClose }) => <EventEditorDrawer id={drawer.id} closing={closing} onClose={onClose} />,
   place: ({ drawer, closing, onClose }) => <PlaceDrawer id={drawer.id} inbox={drawer.inbox} closing={closing} onClose={onClose} />,
   routines: ({ closing, onClose }) => <RoutinesDrawer closing={closing} onClose={onClose} />,
   whatif: ({ closing, onClose }) => <WhatIfDrawer closing={closing} onClose={onClose} />,

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net"
 	"net/http"
 	"os"
 	"os/user"
@@ -14,12 +13,13 @@ import (
 	"slices"
 	"strings"
 	"time"
+	_ "time/tzdata" // Desktop hosts may have neither an IANA database nor a Go installation.
 
 	repocontract "github.com/vrooli/repo-contract-go"
 
 	"personal-planner/internal/calendar"
 	"personal-planner/internal/goals"
-	"personal-planner/internal/middleware"
+	"personal-planner/internal/livechanges"
 	"personal-planner/internal/module"
 	"personal-planner/internal/modules"
 	"personal-planner/internal/portability"
@@ -32,6 +32,7 @@ import (
 	"personal-planner/internal/workspaceaccess"
 
 	"github.com/vrooli/api-core/schedule"
+	"github.com/vrooli/cli-core/cliutil"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 
 	"github.com/vrooli/api-core/apihttp"
@@ -138,7 +139,7 @@ func plannerInstallation(getenv func(string) string) (installation, error) {
 	if err != nil {
 		return installation{}, fmt.Errorf("authentication: %w", err)
 	}
-	reader, err := plannerPortfolioReader(getenv("PERSONAL_PLANNER_PORTFOLIO_READER"))
+	reader, err := plannerPortfolioReader(getenv)
 	if err != nil {
 		return installation{}, fmt.Errorf("Portfolio reader: %w", err)
 	}
@@ -179,6 +180,9 @@ func plannerServerConfiguration(mode string, authConfig authn.Config, handler ht
 	}
 	// Apps' time requests carry their own service token in every mode.
 	out.Handler = appCallsBypass(handler, out.Handler, timeRequestVerifier(os.Getenv))
+	// The composed API boundary stamps the baseline policy once, outside
+	// workspace gates and app-call bypasses, so every response carries it.
+	out.Handler = apihttp.SecurityHeaders(out.Handler)
 	return out
 }
 
@@ -189,9 +193,20 @@ type plannerPortfolio struct {
 	OwnerKey string
 }
 
-// plannerPortfolioReader is Portfolio's CLI in every access mode: the
-// configured argv when set, else the current account's local install.
-func plannerPortfolioReader(configured string) (portfoliosync.Reader, error) {
+// plannerPortfolioReader is Portfolio's CLI for this installation: the
+// configured argv when set, else the current account's local install only for
+// the canonical live variant. A named variant must not silently read the host
+// account's real Portfolio; deployments may still provide explicit argv.
+func plannerPortfolioReader(getenv func(string) string) (portfoliosync.Reader, error) {
+	accountHome := ""
+	if account, err := user.Current(); err == nil {
+		accountHome = account.HomeDir
+	}
+	return plannerPortfolioReaderFor(getenv, accountHome)
+}
+
+func plannerPortfolioReaderFor(getenv func(string) string, accountHome string) (portfoliosync.Reader, error) {
+	configured := getenv("PERSONAL_PLANNER_PORTFOLIO_READER")
 	if strings.TrimSpace(configured) != "" {
 		reader, err := portfolioReadH.ReaderFromEnvironment(configured)
 		if err != nil {
@@ -200,11 +215,10 @@ func plannerPortfolioReader(configured string) (portfoliosync.Reader, error) {
 		exec, _ := reader.(portfolioReadH.ExecReader)
 		return exec, nil
 	}
-	account, err := user.Current()
-	if err != nil {
+	if cliutil.InstanceSlug(workspaceaccess.Resource, getenv(cliutil.EnvInstanceVariant)) != workspaceaccess.Resource {
 		return nil, nil
 	}
-	return plannerPortfolioReaderAtHome(os.Getenv("HOME"), account.HomeDir)
+	return plannerPortfolioReaderAtHome(getenv("HOME"), accountHome)
 }
 
 // plannerPortfolioReaderAtHome discovers only the current account's local
@@ -254,15 +268,18 @@ func plannerAccessConfiguration(getenv func(string) string) (string, authn.Confi
 		if mode == "" {
 			mode = remoteVrooliMode
 		}
-		// An installation that declares no identity provider trusts its machine:
-		// build no providers, so no caller is ever a "verified identity" and the
-		// UI opens the installation owner's workspace for everyone. This keeps the
-		// ordinary UI route (which personal_local's private-request gate can refuse
-		// behind a managed or tunnel host) while still authenticating no one.
-		// local_multi_user is the explicit opt-in to restrictive access below.
+		// An installation that declares no identity provider still trusts requests
+		// from this computer: its own UI and routed CLI open the owner's workspace
+		// without a sign-in. Explicit remote callers still verify through the
+		// installation's one owner sign-in or managed binding; an anonymous caller
+		// from elsewhere receives no workspace. local_multi_user is the explicit
+		// opt-in to restrictive access for every caller below.
 		if strings.TrimSpace(getenv("VROOLI_AUTH_PROVIDERS")) == "" {
-			config, err := authn.FromEnvironment(ownerBindingEnvironment(getenv))
-			return mode, config, err
+			config, err := plannerAuthentication(getenv)
+			if err != nil {
+				return "", authn.Config{}, err
+			}
+			return mode, config.WithOwnerSignIn(workspaceaccess.Resource), nil
 		}
 		config, err := plannerAuthentication(getenv)
 		return mode, config, err
@@ -305,7 +322,10 @@ func plannerRuntimeWithOptions(ctx context.Context, root string, primaryFileRoot
 	schemas := modules.AllSchemas()
 	// Test Genie installs a fresh SQLite database through the normal lease.
 	db.SetTestPoolInitializer(func(ctx context.Context, testDB *sql.DB) error {
-		return database.EnsureSchemas(ctx, testDB, schemas...)
+		if err := database.EnsureSchemas(ctx, testDB, schemas...); err != nil {
+			return err
+		}
+		return livechanges.Install(ctx, testDB)
 	})
 	clock := schedule.System()
 	host := os.Getenv
@@ -342,6 +362,7 @@ func plannerRuntimeWithOptions(ctx context.Context, root string, primaryFileRoot
 	var previews *calendar.SchedulePreviewJobs
 	mountDomains := func(workspaceDB *database.RoutedDB) http.Handler {
 		return server.New(deps,
+			livechanges.Module(workspaceDB),
 			focusH.Module(workspaceDB, clock, logger), calendarH.Module(workspaceDB, clock, logger, previews, portfolioSync),
 			commitmentsH.Module(workspaceDB, clock, logger), forecastsH.Module(workspaceDB, clock, logger),
 			goalsH.Module(workspaceDB, clock, logger), integrationsH.Module(workspaceDB, clock, logger, googleCalendar),
@@ -380,7 +401,7 @@ func plannerRuntimeWithOptions(ctx context.Context, root string, primaryFileRoot
 
 	// The routing control plane is host-local. It accepts SQL storage leases
 	// from Test Genie directly, never through a browser or the UI proxy.
-	rootMux := localRoutingMux{http.NewServeMux()}
+	rootMux := devrouting.LocalMux{ServeMux: http.NewServeMux()}
 	fileRoots := filerouting.New(primaryFileRoots)
 	routing := devrouting.NewService(db, fileRoots)
 	devrouting.RegisterWithFileRootsService(rootMux, db, fileRoots, routing)
@@ -398,7 +419,7 @@ func plannerRuntimeWithOptions(ctx context.Context, root string, primaryFileRoot
 		}
 	})
 	rootMux.ServeMux.Handle("/", workspaceaccess.BrowserBoundary(routing.PinnedTestModeMiddleware(workspaceaccess.TestWorkspace(db, app))))
-	return middleware.NewSecurityHeadersMiddleware()(rootMux), func() error {
+	return devrouting.LocalTestMode(rootMux), func() error {
 		stopPlacement()
 		stopMachineActivity()
 		stopCalendarRefresh()
@@ -413,20 +434,6 @@ func plannerRuntimeWithOptions(ctx context.Context, root string, primaryFileRoot
 		}
 		return errors.Join(transferErr, private.Close(), db.Close())
 	}, nil
-}
-
-type localRoutingMux struct{ *http.ServeMux }
-
-func (m localRoutingMux) Handle(pattern string, handler http.Handler) {
-	m.ServeMux.Handle(pattern, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		host, _, _ := net.SplitHostPort(r.RemoteAddr)
-		if !net.ParseIP(host).IsLoopback() || r.Header.Get("Forwarded") != "" || r.Header.Get("X-Forwarded-Host") != "" ||
-			r.Header.Get("Origin") != "" || r.Header.Get("Sec-Fetch-Site") != "" {
-			http.NotFound(w, r)
-			return
-		}
-		handler.ServeHTTP(w, r)
-	}))
 }
 
 func plannerAuthentication(getenv func(string) string) (authn.Config, error) {

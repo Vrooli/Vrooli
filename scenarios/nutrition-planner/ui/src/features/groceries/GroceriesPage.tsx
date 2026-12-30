@@ -21,7 +21,9 @@ import { RecordedPurchase } from "./RecordedPurchase";
 import { ShoppingList, type PurchaseEdit, type ShoppingMode } from "./ShoppingList";
 import { ShoppingPlanChange } from "./ShoppingPlanChange";
 import { PurchaseRecovery, PurchaseReview, ShoppingSummary, TripActions } from "./ShoppingTrip";
-import { weeklyShoppingQuery } from "./shoppingQuery";
+import { shoppingListQueryKey } from "../../api/queryKeys";
+import { useLiveBusy } from "../../lib/useLiveBusy";
+import { useLiveRefresh } from "../../lib/useLiveRefresh";
 import { outstandingCount, purchaseQuantityImpact, stillToPickUp } from "./shoppingLine";
 import { useMeasuredPickup } from "./useMeasuredPickup";
 import { useShoppingChecks } from "./useShoppingChecks";
@@ -208,6 +210,23 @@ function ShoppingWorkspace() {
     applyShoppingPreview(preview);
   }, [workspaceId, fromDate, toDate, applyShoppingPreview]);
   const manualOutbox = useManualShoppingOutbox(workspaceId, checks.online, state === "ready" && !purchasePreviewOpen, refreshManualList);
+  const liveBusy = batchAction === "working" || exporting || savingManual
+    || checks.saving.size > 0 || measuredPickups.saving.size > 0 || manualOutbox.syncing || pantrySaving.size > 0;
+  useLiveBusy(liveBusy);
+  useLiveRefresh(async (signal) => {
+    if (!workspaceId || state !== "ready" || liveBusy) return;
+    const previousRevision = planRevision;
+    const preview = await getShoppingPreview({ workspaceId, expectedRevision: -1n, fromDate, toDate }, { fresh: true, signal });
+    if (signal.aborted || !isOnline()) return;
+    if (purchaseDraft && preview.revision !== previousRevision) {
+      // Keep the draft intact, but require a fresh review before it can be written.
+      setRequiresLiveReview(true);
+      setReviewedPurchaseContext("");
+      setPurchaseReviewNotice(strings.groceries.purchaseListUpdated);
+    }
+    applyShoppingPreview(preview);
+    setTripConfirmed((confirmed) => confirmed && hasRecordedPurchase(preview));
+  }, state === "ready" && Boolean(workspaceId));
 
   function changeShoppingMode(mode: ShoppingMode) {
     setShoppingMode(mode);
@@ -727,10 +746,10 @@ function ShoppingWorkspace() {
   const remaining = outstandingCount(displayedLines);
   const cache = useQueryClient();
   useEffect(() => {
-    if (!linkedWeek && workspaceId && state === "ready") {
-      cache.setQueryData(weeklyShoppingQuery(workspaceId, fromDate).queryKey, displayedLines);
+    if (workspaceId && state === "ready") {
+      cache.setQueryData(shoppingListQueryKey(workspaceId, fromDate, toDate), displayedLines);
     }
-  }, [cache, linkedWeek, workspaceId, state, fromDate, displayedLines]);
+  }, [cache, workspaceId, state, fromDate, toDate, displayedLines]);
   const pickupConflict = hasPickupConflict(purchaseDraft?.rows ?? [], lines);
   const missingDraftRows = purchaseDraft?.rows.filter(({ key }) => !lines.some((line) => line.key === key)) ?? [];
   const purchaseRows = pendingPurchase

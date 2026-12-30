@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { vi, type Mock } from "vitest";
 import { i18n } from "../../i18n";
+import { browserZone } from "../model/clock";
 import { civilNow } from "../model/today";
 import { AppearanceProvider } from "../state/appearance";
 import { OverlayProvider } from "../state/overlays";
@@ -33,7 +34,7 @@ export type Rpc = Record<(typeof READS)[number] | (typeof COMMANDS)[number], Moc
 
 export const makeRpc = (): Rpc => Object.fromEntries([...READS, ...COMMANDS].map((k) => [k, vi.fn()])) as Rpc;
 
-export const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+export const ZONE = browserZone();
 export const today = () => civilNow(new Date(), ZONE).date;
 
 /** Empty, well-formed replies for every read. */

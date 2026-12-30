@@ -9,10 +9,11 @@ import { transport } from "../../api/client";
 import { workClient } from "../../api/work";
 import { searchTitles, type SearchResult } from "../../api/search";
 import type { BusyInterval, CaptureCommand } from "../model/capture";
+import { workspaceZone } from "../model/clock";
 import type { IsoDate } from "../model/time";
 import { commandKey } from "./commandKey";
 import { activeWorkQuery } from "./activeWork";
-import { calendarKeys, captureKeys, goalKeys, inboxKeys, PLAN_FRESH_MS, reviewKeys, workKeys } from "./queryKeys";
+import { calendarKeys, captureKeys, goalKeys, inboxKeys, PLAN_FRESH_MS, reviewKeys, workKeys, workspaceKeys } from "./queryKeys";
 
 /**
  * Capture palette data: the goal list for `#goal`, the target day's capacity
@@ -147,15 +148,11 @@ export type Captured =
   | { kind: "inbox" | "placed"; title: string; placement?: CaptureCommand["placement"]; undo?: () => Promise<void> }
   | { kind: "routine"; title: string; undo?: () => Promise<void> };
 
-function workspaceTimezone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-}
-
-async function commit(command: CaptureCommand): Promise<Captured> {
+async function commit(command: CaptureCommand, timeZone: string): Promise<Captured> {
   if (command.repeat) {
     const { repeat } = command;
     const { routine } = await calendar.createRoutine({
-      title: command.title, kind: "fixed", timezone: workspaceTimezone(), startDate: repeat.startDate, endDate: "",
+      title: command.title, kind: "fixed", timezone: timeZone, startDate: repeat.startDate, endDate: "",
       weekdays: repeat.weekdays, startMinute: repeat.start, durationMinutes: command.minutes, frequencyPerWeek: repeat.weekdays.length,
     });
     if (!routine) throw new Error("routine was not returned");
@@ -200,7 +197,8 @@ async function refreshCapture(client: QueryClient, closing: boolean) {
 export function useCommitCapture() {
   const client = useQueryClient();
   return useCallback(async (command: CaptureCommand): Promise<Captured> => {
-    const done = await commit(command);
+    const profile = client.getQueryData<{ timezone?: string; revision?: bigint }>(workspaceKeys.profile);
+    const done = await commit(command, workspaceZone(profile));
     void refreshCapture(client, true);
     const { undo } = done;
     return {

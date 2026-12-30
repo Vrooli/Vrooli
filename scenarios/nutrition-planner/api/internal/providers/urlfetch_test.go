@@ -66,7 +66,7 @@ func TestURLFetcherRejectsPrivateAndCredentialedDestinations(t *testing.T) {
 // fetch_failed.
 func TestURLFetcherSendsDescriptiveRequestHeaders(t *testing.T) {
 	var got http.Header
-	client := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+	client := &http.Client{Timeout: time.Second, Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		got = req.Header.Clone()
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/html"}}, Body: io.NopCloser(strings.NewReader("<html></html>")), Request: req}, nil
 	})}
@@ -83,7 +83,7 @@ func TestURLFetcherSendsDescriptiveRequestHeaders(t *testing.T) {
 
 // [REQ:AI-003] Redirects are revalidated and response size is bounded.
 func TestURLFetcherValidatesRedirectsAndResponseSize(t *testing.T) {
-	client := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+	client := &http.Client{Timeout: time.Second, Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": []string{"http://127.0.0.1/private"}}, Body: io.NopCloser(strings.NewReader("")), Request: req}, nil
 	})}
 	fetcher := newURLFetcher(client, testLookup, 4, 2, time.Second)
@@ -91,7 +91,7 @@ func TestURLFetcherValidatesRedirectsAndResponseSize(t *testing.T) {
 		t.Fatalf("redirect to private address was allowed: %v", err)
 	}
 
-	largeClient := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+	largeClient := &http.Client{Timeout: time.Second, Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"text/plain"}}, Body: io.NopCloser(strings.NewReader("12345")), Request: req}, nil
 	})}
 	if _, err := newURLFetcher(largeClient, testLookup, 4, 2, time.Second).Fetch(context.Background(), "https://example.test/large"); !errors.Is(err, ErrResponseTooLarge) {

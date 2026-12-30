@@ -3,6 +3,7 @@ package work
 import (
 	"errors"
 
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/shared"
 	workv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -107,12 +108,12 @@ func historyToProto(entries []work.HistoryEntry) (*workv1.ListWorkHistoryRespons
 }
 
 // ReservationToProto is shared with the Inbox handler.
-func ReservationToProto(r work.Reservation) (*workv1.WorkReservation, error) {
+func ReservationToProto(r work.Reservation) (*sharedv1.WorkReservation, error) {
 	duration, err := httpx.Int32(r.DurationMinutes, "reservation minutes")
 	if err != nil {
 		return nil, err
 	}
-	out := &workv1.WorkReservation{AllocationId: r.AllocationID, LocalDate: r.LocalDate, DurationMinutes: duration}
+	out := &sharedv1.WorkReservation{AllocationId: r.AllocationID, LocalDate: r.LocalDate, DurationMinutes: duration}
 	if r.StartMinutes != nil {
 		start, err := httpx.Int32(*r.StartMinutes, "reservation start")
 		if err != nil {

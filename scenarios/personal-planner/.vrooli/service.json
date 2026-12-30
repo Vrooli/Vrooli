@@ -10,7 +10,7 @@
     "human_sign_in": "disabled",
     "requires_authenticator": false,
     "public_routes": ["/health", "/api/v1/health", "/api/v1/access/status", "/api/v1/source-intake/activity-events"],
-    "protected_routes": ["/api/v1/", "/vrooli.personal_planner.v1."]
+    "protected_routes": ["/api/v1/", "/vrooli.personal_planner.v1.", "/vrooli.live_change.v1."]
   },
   "branding": {
     "brand": "personal-planner",
@@ -83,7 +83,7 @@
     "name": "personal-planner",
     "displayName": "Personal Planner",
     "description": "A personal planning and focus application that helps people make realistic commitments, follow through, and plan better from what actually happens.",
-    "version": "0.0.1",
+    "version": "0.0.8",
     "type": "business-application",
     "category": "ai_tools",
     "tags": [

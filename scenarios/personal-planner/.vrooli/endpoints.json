@@ -53,8 +53,30 @@
       "category": "access",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Same-origin status facade for browser bootstrapping through Vrooli."
+        "note": "Same-origin status facade for browser bootstrapping through Vrooli.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "none"
+          }
+        }
       }
+    },
+    {
+      "id": "live_changes",
+      "path": "/vrooli.live_change.v1.ChangeFeedService/WatchChanges",
+      "method": "POST",
+      "summary": "Watch for the next committed dataset change",
+      "description": "Long-polls the authenticated scope's opaque dataset cursor and returns the changed cursor or the same cursor after the hold window.",
+      "category": "operations"
     },
     {
       "id": "focus_current",
@@ -145,7 +167,22 @@
       "category": "calendar",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -157,7 +194,22 @@
       "category": "calendar",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -169,7 +221,22 @@
       "category": "calendar",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -181,7 +248,22 @@
       "category": "calendar",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -193,7 +275,22 @@
       "category": "calendar",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -205,7 +302,22 @@
       "category": "calendar",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -217,7 +329,22 @@
       "category": "calendar",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -229,7 +356,22 @@
       "category": "calendar",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -241,7 +383,22 @@
       "category": "calendar",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract."
+        "note": "The calendar recovery client and browser acceptance runner consume this JSON HTTP method/status contract.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -749,7 +906,22 @@
       "category": "portability",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -761,7 +933,22 @@
       "category": "portability",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "text/csv",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -773,7 +960,22 @@
       "category": "portability",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "text/calendar",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -785,7 +987,22 @@
       "category": "portability",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -797,7 +1014,22 @@
       "category": "portability",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -809,7 +1041,22 @@
       "category": "portability",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -821,7 +1068,22 @@
       "category": "portability",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -833,7 +1095,22 @@
       "category": "portability",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -845,7 +1122,22 @@
       "category": "portability",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -857,7 +1149,22 @@
       "category": "portability",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -869,7 +1176,22 @@
       "category": "portability",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -881,7 +1203,22 @@
       "category": "portability",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -893,7 +1230,22 @@
       "category": "portability",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -905,7 +1257,22 @@
       "category": "portability",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -917,7 +1284,22 @@
       "category": "portability",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types."
+        "note": "Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -929,7 +1311,22 @@
       "category": "portfolio-read",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace."
+        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -941,7 +1338,22 @@
       "category": "portfolio-read",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace."
+        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -953,7 +1365,22 @@
       "category": "portfolio-read",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace."
+        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -965,7 +1392,22 @@
       "category": "portfolio-read",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace."
+        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -977,7 +1419,22 @@
       "category": "portfolio-read",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace."
+        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -989,7 +1446,22 @@
       "category": "portfolio-read",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace."
+        "note": "Versioned read-only Portfolio projection imported into the owner's private Planner workspace.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -1001,7 +1473,21 @@
       "category": "source-intake",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Machine activity observations from registered apps, read by the owner."
+        "note": "Machine activity observations from registered apps, read by the owner.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "none"
+          }
+        }
       }
     },
     {
@@ -1013,7 +1499,22 @@
       "category": "source-intake",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Machine activity observations from registered apps, read by the owner."
+        "note": "Machine activity observations from registered apps, read by the owner.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -1025,7 +1526,22 @@
       "category": "source-intake",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Machine activity observations from registered apps, read by the owner."
+        "note": "Machine activity observations from registered apps, read by the owner.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -1037,7 +1553,22 @@
       "category": "source-intake",
       "rest_exception": {
         "reason": "third_party_shape",
-        "note": "Machine activity observations from registered apps, read by the owner."
+        "note": "Machine activity observations from registered apps, read by the owner.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -1219,13 +1750,28 @@
     {
       "id": "search_workspace_titles",
       "path": "/api/v1/search",
-      "method": "GET",
+      "method": "POST",
       "summary": "Search the current private workspace's visible titles",
       "description": "",
       "category": "search",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Same-origin Planner navigation projection with no agent or shared-view entry point."
+        "note": "Same-origin, read-only Planner navigation. Search text stays in the request body, out of URLs.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -1461,7 +2007,22 @@
       "category": "work",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Private Settings archive and explicit deletion confirmation."
+        "note": "Private Settings archive and explicit deletion confirmation.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -1473,7 +2034,22 @@
       "category": "work",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Private Settings archive and explicit deletion confirmation."
+        "note": "Private Settings archive and explicit deletion confirmation.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -1485,7 +2061,22 @@
       "category": "work",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Private Settings archive and explicit deletion confirmation."
+        "note": "Private Settings archive and explicit deletion confirmation.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -1497,7 +2088,22 @@
       "category": "work",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Private Settings archive and explicit deletion confirmation."
+        "note": "Private Settings archive and explicit deletion confirmation.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {
@@ -1509,7 +2115,22 @@
       "category": "work",
       "rest_exception": {
         "reason": "browser_surface",
-        "note": "Private Settings archive and explicit deletion confirmation."
+        "note": "Private Settings archive and explicit deletion confirmation.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "error": {
+            "proto_full_name": "vrooli.personal_planner.v1.shared.ErrorEnvelope",
+            "transport": "json",
+            "conformance": "protojson"
+          }
+        }
       }
     },
     {

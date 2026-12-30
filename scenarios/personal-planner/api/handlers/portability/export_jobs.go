@@ -22,11 +22,11 @@ const (
 )
 
 var exportJobEndpoints = []module.EndpointDescriptor{
-	{ID: "portability_export_start", Method: http.MethodPost, Path: ExportJobsPath, Summary: "Prepare one private workspace backup in the background", Category: "portability", RESTException: document},
-	{ID: "portability_export_latest", Method: http.MethodGet, Path: ExportJobsPath, Summary: "Read the latest private workspace backup job", Category: "portability", RESTException: document},
-	{ID: "portability_export_status", Method: http.MethodGet, Path: ExportJobPath, Summary: "Read progress for an owned backup job", Category: "portability", RESTException: document},
-	{ID: "portability_export_cancel", Method: http.MethodDelete, Path: ExportJobPath, Summary: "Cancel preparation or discard an owned backup artifact", Category: "portability", RESTException: document},
-	{ID: "portability_export_download", Method: http.MethodGet, Path: ExportDownloadPath, Summary: "Stream a completed private workspace backup", Category: "portability", RESTException: document},
+	{ID: "portability_export_start", Method: http.MethodPost, Path: ExportJobsPath, Summary: "Prepare one private workspace backup in the background", Category: "portability", RESTException: nativeRESTException(module.BodylessPayload(), module.ManualJSONPayload())},
+	{ID: "portability_export_latest", Method: http.MethodGet, Path: ExportJobsPath, Summary: "Read the latest private workspace backup job", Category: "portability", RESTException: nativeRESTException(module.BodylessPayload(), module.ManualJSONPayload())},
+	{ID: "portability_export_status", Method: http.MethodGet, Path: ExportJobPath, Summary: "Read progress for an owned backup job", Category: "portability", RESTException: nativeRESTException(module.BodylessPayload(), module.ManualJSONPayload())},
+	{ID: "portability_export_cancel", Method: http.MethodDelete, Path: ExportJobPath, Summary: "Cancel preparation or discard an owned backup artifact", Category: "portability", RESTException: nativeRESTException(module.BodylessPayload(), module.ManualJSONPayload())},
+	{ID: "portability_export_download", Method: http.MethodGet, Path: ExportDownloadPath, Summary: "Stream a completed private workspace backup", Category: "portability", RESTException: nativeRESTException(module.BodylessPayload(), module.ManualJSONPayload())},
 }
 
 func mountExportJobs(router *mux.Router, jobs *d.TransferJobs) {

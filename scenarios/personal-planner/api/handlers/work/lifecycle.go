@@ -10,7 +10,6 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
-	"github.com/vrooli/api-core/endpoints"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/schedule"
 
@@ -31,17 +30,20 @@ const (
 	DeletionDigestHeader  = "X-Planner-Deletion-Digest"
 )
 
-var lifecycleBrowser = &module.RESTException{
-	Reason: endpoints.RESTReasonBrowserSurface,
-	Note:   "Private Settings archive and explicit deletion confirmation.",
+func lifecycleRESTException(request, response module.RESTPayload) *module.RESTException {
+	return module.NewRESTException(
+		module.RESTReasonBrowserSurface,
+		"Private Settings archive and explicit deletion confirmation.",
+		request, response, module.ErrorEnvelopePayload(),
+	)
 }
 
 var lifecycleEndpoints = []module.EndpointDescriptor{
-	{ID: "work_lifecycle_list", Method: http.MethodGet, Path: LifecycleListPath, Summary: "Find tasks in the private work archive or active workspace", Category: "work", RESTException: lifecycleBrowser},
-	{ID: "work_archive", Method: http.MethodPost, Path: ArchivePath, Summary: "Archive work while retaining history and releasing future slots", Category: "work", RESTException: lifecycleBrowser},
-	{ID: "work_archive_undo", Method: http.MethodPost, Path: ArchiveUndoPath, Summary: "Restore an archived task after rechecking its time slots", Category: "work", RESTException: lifecycleBrowser},
-	{ID: "work_permanent_delete_preview", Method: http.MethodGet, Path: DeletionPreviewPath, Summary: "Preview the consequences of permanent deletion", Category: "work", RESTException: lifecycleBrowser},
-	{ID: "work_permanent_delete", Method: http.MethodDelete, Path: DeletePath, Summary: "Confirm permanent removal of an archived task and linked data", Category: "work", RESTException: lifecycleBrowser},
+	{ID: "work_lifecycle_list", Method: http.MethodGet, Path: LifecycleListPath, Summary: "Find tasks in the private work archive or active workspace", Category: "work", RESTException: lifecycleRESTException(module.BodylessPayload(), module.ManualJSONPayload())},
+	{ID: "work_archive", Method: http.MethodPost, Path: ArchivePath, Summary: "Archive work while retaining history and releasing future slots", Category: "work", RESTException: lifecycleRESTException(module.BodylessPayload(), module.ManualJSONPayload())},
+	{ID: "work_archive_undo", Method: http.MethodPost, Path: ArchiveUndoPath, Summary: "Restore an archived task after rechecking its time slots", Category: "work", RESTException: lifecycleRESTException(module.BodylessPayload(), module.BodylessPayload())},
+	{ID: "work_permanent_delete_preview", Method: http.MethodGet, Path: DeletionPreviewPath, Summary: "Preview the consequences of permanent deletion", Category: "work", RESTException: lifecycleRESTException(module.BodylessPayload(), module.ManualJSONPayload())},
+	{ID: "work_permanent_delete", Method: http.MethodDelete, Path: DeletePath, Summary: "Confirm permanent removal of an archived task and linked data", Category: "work", RESTException: lifecycleRESTException(module.BodylessPayload(), module.BodylessPayload())},
 }
 
 func mountLifecycle(r *mux.Router, db *database.RoutedDB, clock schedule.Clock) {

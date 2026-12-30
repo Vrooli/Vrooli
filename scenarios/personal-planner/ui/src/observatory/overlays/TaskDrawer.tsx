@@ -1,7 +1,8 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { useCaptureGoals } from "../data/capture";
+import { useDraftGuard } from "../data/liveChanges";
 import { useFocusClock, useFocusSession } from "../data/focus";
 import { useTodayView } from "../data/today";
 import {
@@ -81,11 +82,26 @@ function Body({ record, steps }: { record: WorkRecord; steps: WorkStep[] }) {
   const goal = goals.find((g) => g.id === record.goalId);
   const promise = promises?.get(record.id);
   const [estimate, setEstimate] = useState(record.estimate);
-  useEffect(() => setEstimate(record.estimate), [record.estimate]);
+  const [titleDirty, setTitleDirty] = useState(false);
+  const [notes, setNotes] = useState(record.notes);
+  const [notesDirty, setNotesDirty] = useState(false);
+  const titleRef = useRef<HTMLDivElement>(null);
+  const estimateDirty = estimate !== record.estimate;
+  useDraftGuard(titleDirty || notesDirty || estimateDirty);
+  useEffect(() => { if (!estimateDirty) setEstimate(record.estimate); }, [record.estimate, estimateDirty]);
+  useEffect(() => { if (!notesDirty) setNotes(record.notes); }, [record.notes, notesDirty]);
+  useLayoutEffect(() => {
+    const el = titleRef.current;
+    if (el && !titleDirty && el.textContent !== record.title) el.textContent = record.title;
+  }, [record.title, titleDirty]);
   const multiplier = record.kind ? padding?.get(record.kind) : undefined;
   const fail = actions.failed;
 
-  const save = (patch: Parameters<typeof actions.commands.update>[1]) => { actions.commands.update(ref, patch).catch(fail); };
+  const save = (patch: Parameters<typeof actions.commands.update>[1]) => {
+    const done = actions.commands.update(ref, patch);
+    done.catch(fail);
+    return done;
+  };
   const when = next
     ? `${next.date === view.today ? t(copy.today) : dayShort(next.date)} · ${next.start !== undefined ? `${hm(next.start)}–${hm(next.start + next.minutes)}` : t(copy.anyTime)}`
     : t(copy.notScheduled);
@@ -94,6 +110,7 @@ function Body({ record, steps }: { record: WorkRecord; steps: WorkStep[] }) {
   return (
     <>
       <div
+        ref={titleRef}
         className="dt"
         contentEditable={!locked}
         tabIndex={0}
@@ -101,9 +118,19 @@ function Body({ record, steps }: { record: WorkRecord; steps: WorkStep[] }) {
         spellCheck={false}
         role="textbox"
         aria-label={t(copy.title)}
+        onInput={(e) => setTitleDirty(e.currentTarget.textContent !== record.title)}
         onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }}
-        onBlur={(e) => { const title = e.currentTarget.textContent.trim(); if (title && title !== record.title) save({ title }); else e.currentTarget.textContent = record.title; }}
-      >{record.title}</div>
+        onBlur={(e) => {
+          const title = e.currentTarget.textContent.trim();
+          if (title && title !== record.title) {
+            setTitleDirty(true);
+            void save({ title }).then(() => setTitleDirty(false), () => undefined);
+          } else {
+            e.currentTarget.textContent = record.title;
+            setTitleDirty(false);
+          }
+        }}
+      />
       {locked ? <div className="faint" style={{ fontSize: 12.5 }}>{t(copy.readOnly, { name: source.name })}</div> : null}
       {isFocus ? <FocusBox /> : (
         <div className="dacts">
@@ -150,7 +177,7 @@ function Body({ record, steps }: { record: WorkRecord; steps: WorkStep[] }) {
           label={t(copy.kind)}
           value={record.kind ?? ""}
           options={WORK_KINDS.map((k) => [k, t(copy.kinds[k])] as const)}
-          onChange={(k) => { if (k && !locked) save({ kind: k }); }}
+          onChange={(k) => { if (k && !locked) void save({ kind: k }); }}
         />
       </div>
       <div className="field-row">
@@ -176,10 +203,18 @@ function Body({ record, steps }: { record: WorkRecord; steps: WorkStep[] }) {
       <textarea
         className="notes-in"
         placeholder={t(copy.notesPlaceholder)}
-        defaultValue={record.notes}
-        key={`${record.id}:${record.revision}`}
+        value={notes}
         readOnly={locked}
-        onBlur={(e) => { if (e.currentTarget.value !== record.notes) save({ notes: e.currentTarget.value }); }}
+        onChange={(e) => { const value = e.target.value; setNotes(value); setNotesDirty(value !== record.notes); }}
+        onBlur={(e) => {
+          const value = e.currentTarget.value;
+          if (value !== record.notes) {
+            setNotesDirty(true);
+            void save({ notes: value }).then(() => setNotesDirty(false), () => undefined);
+          } else {
+            setNotesDirty(false);
+          }
+        }}
       />
       <Rules record={record} />
       <div className="sect-h"><span className="label">{t(copy.history.title)}</span></div>
@@ -225,6 +260,7 @@ function Steps({ record, steps }: { record: WorkRecord; steps: WorkStep[] }) {
   const actions = useWorkActions();
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [draft, setDraft] = useState("");
+  useDraftGuard(draft.trim().length > 0);
   const shown = steps.map((s) => ({ ...s, done: pending[s.id] ?? s.done }));
   const toggle = (s: WorkStep) => {
     const done = !(pending[s.id] ?? s.done);

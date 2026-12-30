@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
 import { useEstimatePaddingSetting, useSetEstimatePadding, useUpdatePlanning, useWorkspaceProfile, type PlanningSettings } from "../../data/settings";
+import { useDraftGuard } from "../../data/liveChanges";
 import { reasonOf } from "../../data/rpcErrors";
 import { formatNumber } from "../../../i18n/format";
 import { dur } from "../../model/format";
@@ -42,10 +43,21 @@ function PlanningForm({ saved }: { saved: PlanningSettings }) {
   const toast = useToast();
   const update = useUpdatePlanning();
   const { prefs, update: updatePrefs } = usePreferences();
-  const [buffer, setBuffer] = useState(saved.bufferMinutes);
-  const [focus, setFocus] = useState(clamp(saved.focusMinutes, FOCUS.min, FOCUS.max));
-  useEffect(() => setBuffer(saved.bufferMinutes), [saved.bufferMinutes]);
-  useEffect(() => setFocus(clamp(saved.focusMinutes, FOCUS.min, FOCUS.max)), [saved.focusMinutes]);
+  const savedBuffer = saved.bufferMinutes;
+  const savedFocus = clamp(saved.focusMinutes, FOCUS.min, FOCUS.max);
+  const [buffer, setBuffer] = useState(savedBuffer);
+  const [focus, setFocus] = useState(savedFocus);
+  const lastSaved = useRef({ buffer: savedBuffer, focus: savedFocus });
+  const latest = useRef({ buffer, focus });
+  latest.current = { buffer, focus };
+  useDraftGuard(buffer !== savedBuffer || focus !== savedFocus);
+  // Remote updates reach the form only where the owner has no unsaved value.
+  useEffect(() => {
+    const previous = lastSaved.current;
+    if (latest.current.buffer === previous.buffer) setBuffer(savedBuffer);
+    if (latest.current.focus === previous.focus) setFocus(savedFocus);
+    lastSaved.current = { buffer: savedBuffer, focus: savedFocus };
+  }, [savedBuffer, savedFocus]);
   const zones = useMemo(() => timeZones(saved.timezone), [saved.timezone]);
 
   const save = (patch: Partial<PlanningSettings>) => update.mutate(patch, { onError: (error) => toast(t(copy.saveFailed, { message: reasonOf(error) })) });

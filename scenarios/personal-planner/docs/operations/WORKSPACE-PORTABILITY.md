@@ -9,10 +9,13 @@ any unfinished focus sessions, then choose **Restore this backup**.
 Restore preserves the source record IDs and reassigns the stored owner fields
 to the active destination workspace. It refuses a destination with existing planner
 data or a calendar connection. Opening a new workspace can initialize its
-default settings. Those defaults still qualify as empty. Existing share
-grants make a workspace ineligible for restore, even if its planning
-records were removed. Restore applies
-the reviewed bytes in one transaction. Repeating the same restore returns
+default settings. Opening Settings and selecting Your Data still counts as
+empty. A device time zone different from UTC must match the backup. The
+review checks the active owner, capacity, reminders and other preferences.
+Customized settings, ownership links and existing share grants make a
+workspace ineligible, even when the planning records are gone. Keep that
+workspace intact and choose a new destination. Apply checks the destination
+again under the same write lock used to restore the reviewed bytes. Repeating the same restore returns
 its saved result. A different file requires a fresh preview.
 
 ## Large workspace backups

@@ -17,7 +17,7 @@ const PROTO_READ_OPTIONS = { ignoreUnknownFields: true } as const;
 
 export const transport = createScenarioConnectTransport({ baseUrl: API_BASE, fetch: fetchWithOfflineReads });
 export const freshTransport = createScenarioConnectTransport({ baseUrl: API_BASE, fetch: fetchWithFreshReads });
-export type ReadOptions = { fresh?: boolean };
+export type ReadOptions = { fresh?: boolean; signal?: AbortSignal };
 
 /**
  * Typed error thrown when the API returns a non-2xx response. The

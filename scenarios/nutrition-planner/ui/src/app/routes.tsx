@@ -1,4 +1,4 @@
-import { getProxyInfo } from "@vrooli/api-base";
+import { resolveRouterBasename } from "@vrooli/api-base";
 import {
   createBrowserRouter,
   createMemoryRouter,
@@ -81,7 +81,7 @@ export function AppRouter() {
   const router = createBrowserRouter(routes, {
     // The same routes serve direct URLs and a host gateway. Asset base tags
     // alone do not give React Router the application mount path.
-    basename: getProxyInfo()?.primary.path || "/",
+    basename: resolveRouterBasename(),
   });
   return <RouterProvider router={router} />;
 }

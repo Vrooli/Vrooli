@@ -5,6 +5,9 @@ import (
 	"context"
 	"errors"
 	"log"
+	"net/http"
+	"strconv"
+	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -12,9 +15,11 @@ import (
 	"github.com/vrooli/api-core/connectx"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/livechange"
 	"github.com/vrooli/api-core/schedule"
 	v "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/sharing"
 	c "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/sharing/sharing_v1connect"
+	"google.golang.org/protobuf/proto"
 
 	"personal-planner/internal/module"
 	"personal-planner/internal/sharing"
@@ -46,18 +51,49 @@ func OwnerModule(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger
 	}}
 }
 
+type grantedProjectionReader interface {
+	ViewGranted(ctx context.Context, ownerCode, recipient, grantID string) (*v.ViewerProjection, error)
+}
+
+type workspaceGrantedProjectionReader struct {
+	store *workspaceaccess.Store
+	clock schedule.Clock
+}
+
+func (r workspaceGrantedProjectionReader) ViewGranted(ctx context.Context, ownerCode, recipient, grantID string) (*v.ViewerProjection, error) {
+	var projection *v.ViewerProjection
+	err := r.store.WithExistingWorkspace(ctx, ownerCode, func(db *database.RoutedDB) error {
+		var viewErr error
+		projection, viewErr = sharing.NewRepository(db, r.clock).View(ctx, recipient, grantID)
+		return viewErr
+	})
+	return projection, err
+}
+
 type viewerHandler struct {
-	store  *workspaceaccess.Store
+	reader grantedProjectionReader
 	clock  schedule.Clock
 	logger *log.Logger
+	wait   livechange.WaitOptions
 }
 
 func ViewerModule(store *workspaceaccess.Store, clock schedule.Clock, logger *log.Logger) module.Module {
-	path, handler := c.NewSharedViewerServiceHandler(viewerHandler{store: store, clock: clock, logger: logger},
-		connect.WithReadMaxBytes(4*1024))
+	path, handler := c.NewSharedViewerServiceHandler(viewerHandler{
+		reader: workspaceGrantedProjectionReader{store: store, clock: clock},
+		clock:  clock,
+		logger: logger,
+	}, connect.WithReadMaxBytes(4*1024))
 	return module.Module{Name: "shared-viewer", Mount: func(r *mux.Router) {
-		connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler})
+		connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: viewerHeaders(handler)})
 	}}
+}
+
+func viewerHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "private, no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (h ownerHandler) PreviewProjection(ctx context.Context, req *connect.Request[v.PreviewProjectionRequest]) (*connect.Response[v.PreviewProjectionResponse], error) {
@@ -113,33 +149,130 @@ func (h ownerHandler) RevokeGrant(ctx context.Context, req *connect.Request[v.Re
 	return connect.NewResponse(&v.RevokeGrantResponse{Grant: grant}), nil
 }
 
+// ViewGrantedRecords returns only the explicit recipient projection. When
+// after names the current projection cursor it holds for the bounded livechange
+// window, re-running the same recipient, workspace, grant, expiry, revocation
+// and field projection read on every poll. The cursor hashes only the verified
+// scope and deterministic granted projection, never the workspace revision.
 func (h viewerHandler) ViewGrantedRecords(ctx context.Context, req *connect.Request[v.ViewGrantedRecordsRequest]) (*connect.Response[v.ViewGrantedRecordsResponse], error) {
 	// The opaque URL data locates a grant. The passive verifier's principal
 	// and this private workspace pin determine who can use it.
-	recipient, err := workspaceaccess.RequestKey(ctx, req.Header())
+	var headers http.Header
+	if req != nil {
+		headers = req.Header()
+	}
+	recipient, err := workspaceaccess.RequestKey(ctx, headers)
 	if err != nil {
 		return nil, admissionError(err)
 	}
-	if !sharing.IsCode(req.Msg.OwnerCode) || !validGrantID(req.Msg.GrantId) {
-		return nil, connect.NewError(connect.CodeNotFound, sharing.ErrUnavailable)
+	var ownerCode, grantID, after string
+	if req != nil && req.Msg != nil {
+		ownerCode = req.Msg.GetOwnerCode()
+		grantID = req.Msg.GetGrantId()
+		after = req.Msg.GetAfter()
 	}
-	var projection *v.ViewerProjection
-	err = h.store.WithExistingWorkspace(ctx, req.Msg.OwnerCode, func(db *database.RoutedDB) error {
-		var viewErr error
-		projection, viewErr = sharing.NewRepository(db, h.clock).View(ctx, recipient, req.Msg.GrantId)
-		return viewErr
-	})
-	if err != nil {
-		// A missing workspace, wrong recipient, absent grant, revoked grant,
-		// stale grant and storage failures reveal the same viewer response.
-		if !errors.Is(err, sharing.ErrUnavailable) && !errors.Is(err, workspaceaccess.ErrWorkspaceMissing) {
-			h.logger.Printf("planner sharing: could not read recipient projection (%T)", err)
+	if !sharing.IsCode(ownerCode) || !validGrantID(grantID) {
+		return nil, viewerNotFound()
+	}
+	if err := livechange.ValidateAfter(after); err != nil {
+		return nil, err
+	}
+	principal, _ := identity.PrincipalFromContext(ctx)
+	type snapshot struct {
+		projection *v.ViewerProjection
+		cursor     string
+	}
+	var current snapshot
+	read := func(readCtx context.Context) (string, error) {
+		if !principal.ExpiresAt.IsZero() && !h.clock.Now().Before(principal.ExpiresAt) {
+			return "", errViewerCredentialExpired
 		}
-		return nil, connect.NewError(connect.CodeNotFound, sharing.ErrUnavailable)
+		readRecipient, err := workspaceaccess.RequestKey(readCtx, headers)
+		if err != nil {
+			return "", err
+		}
+		if readRecipient != recipient {
+			return "", errViewerCredentialExpired
+		}
+		projection, err := h.reader.ViewGranted(readCtx, ownerCode, recipient, grantID)
+		if err != nil {
+			return "", err
+		}
+		cursor, err := projectionCursor(recipient, ownerCode, grantID, projection)
+		if err != nil {
+			return "", err
+		}
+		current = snapshot{projection: projection, cursor: cursor}
+		return cursor, nil
 	}
-	res := connect.NewResponse(&v.ViewGrantedRecordsResponse{Projection: projection})
+	result, err := livechange.WaitForChange(ctx, after, read, h.wait)
+	if err != nil {
+		return nil, h.viewerError(ctx, err)
+	}
+	if result.TimedOut {
+		// Returning the last in-flight projection without a fresh validation
+		// could turn a revoke or expiry at the hold boundary into stale data.
+		if _, err := read(ctx); err != nil {
+			return nil, h.viewerError(ctx, err)
+		}
+	}
+	if current.projection == nil {
+		return nil, viewerNotFound()
+	}
+	res := connect.NewResponse(&v.ViewGrantedRecordsResponse{Projection: current.projection, Cursor: current.cursor})
+	res.Header().Set("Cache-Control", "private, no-store")
 	res.Header().Set("Referrer-Policy", "no-referrer")
 	return res, nil
+}
+
+var (
+	errViewerCredentialExpired = errors.New("shared viewer credential expired")
+	errViewerCanceled          = errors.New("shared viewer request canceled")
+	errViewerDeadline          = errors.New("shared viewer request deadline exceeded")
+)
+
+func (h viewerHandler) viewerError(ctx context.Context, err error) error {
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		if errors.Is(ctxErr, context.DeadlineExceeded) {
+			return connect.NewError(connect.CodeDeadlineExceeded, errViewerDeadline)
+		}
+		return connect.NewError(connect.CodeCanceled, errViewerCanceled)
+	}
+	switch {
+	case errors.Is(err, context.Canceled):
+		return connect.NewError(connect.CodeCanceled, errViewerCanceled)
+	case errors.Is(err, context.DeadlineExceeded):
+		return connect.NewError(connect.CodeDeadlineExceeded, errViewerDeadline)
+	case errors.Is(err, errViewerCredentialExpired):
+		return admissionError(workspaceaccess.ErrUnauthenticated)
+	case errors.Is(err, workspaceaccess.ErrUnauthenticated), errors.Is(err, workspaceaccess.ErrPermissionDenied), errors.Is(err, workspaceaccess.ErrWorkspaceChanged):
+		return admissionError(err)
+	}
+	// A missing workspace, wrong recipient, absent grant, revoked grant,
+	// stale grant and storage failures reveal the same viewer response.
+	if !errors.Is(err, sharing.ErrUnavailable) && !errors.Is(err, workspaceaccess.ErrWorkspaceMissing) && h.logger != nil {
+		h.logger.Printf("planner sharing: could not read recipient projection (%T)", err)
+	}
+	return viewerNotFound()
+}
+
+func viewerNotFound() error {
+	return connect.NewError(connect.CodeNotFound, sharing.ErrUnavailable)
+}
+
+func projectionCursor(recipient, ownerCode, grantID string, projection *v.ViewerProjection) (string, error) {
+	payload, err := proto.MarshalOptions{Deterministic: true}.Marshal(projection)
+	if err != nil {
+		return "", err
+	}
+	const domain = "personal-planner/shared-viewer/projection/v1"
+	var scope strings.Builder
+	for _, part := range []string{domain, recipient, ownerCode, grantID} {
+		scope.WriteString(strconv.Itoa(len(part)))
+		scope.WriteByte(':')
+		scope.WriteString(part)
+	}
+	return livechange.ScopedCursor(scope.String(), string(payload)), nil
 }
 
 func validGrantID(value string) bool {

@@ -15,6 +15,20 @@ const request = (workspaceId: string) => ({
   body: Uint8Array.from(new TextEncoder().encode(JSON.stringify({ workspaceId }))),
 });
 const saved = () => new Response('{"revision":"8"}', { headers: { "content-type": "application/json" } });
+async function snapshotCacheKey(url: string, body: Uint8Array) {
+  const digest = await webcrypto.subtle.digest("SHA-256", new Uint8Array(body));
+  const key = new URL(url);
+  key.searchParams.set("nooch-snapshot", Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(""));
+  return key.href;
+}
+function browserAt(location: string) {
+  const url = new URL(location);
+  vi.stubGlobal("window", { location: url });
+  return {
+    location: url,
+    endpoint: (procedure: string) => new URL(`/vrooli.nutrition_planner.v1.${procedure}`, url.href).href,
+  };
+}
 const cooking = createClient(CookingService, createScenarioConnectTransport({ baseUrl: new URL("/proxy/nooch", window.location.href).href, fetch: fetchWithOfflineReads }));
 const session = { workspaceId: "work-a", sessionId: "cook-a" };
 const saveInput = { ...session, eventId: "pause-1", expectedVersion: 1n };
@@ -120,7 +134,7 @@ describe("Nooch offline snapshots", () => {
     network.mockRejectedValueOnce(new TypeError("disconnected"));
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     await expect(fetchWithOfflineReads(apply, request("work-a"))).rejects.toThrow("disconnected");
-    expect(stored.size).toBe(1);
+    expect(stored.size).toBe(0);
   });
 
   it("[REQ:SYS-006] retains a confirmed timer save under the exact canonical session read key", async () => {
@@ -197,5 +211,140 @@ describe("Nooch offline snapshots", () => {
     await expect(cooking.saveSession(saveInput)).rejects.toThrow("stale version");
     network.mockRejectedValueOnce(new TypeError("disconnected"));
     expect((await cooking.getSession(session)).session?.version).toBe(1n);
+  });
+
+  it("keeps packaged local snapshots but never persists or reuses them on a published origin", async () => {
+    const desktop = browserAt("vrooli-desktop://local/");
+    const desktopPlan = desktop.endpoint("planning.PlanningService/GetPlan");
+    network.mockResolvedValueOnce(saved());
+    await fetchWithOfflineReads(desktopPlan, request("work-a"));
+    await vi.waitFor(() => expect(stored.size).toBe(1));
+    network.mockRejectedValueOnce(new TypeError("closed"));
+    expect(await (await fetchWithOfflineReads(desktopPlan, request("work-a"))).text()).toBe('{"revision":"8"}');
+    network.mockResolvedValueOnce(saved());
+    await fetchWithOfflineReads(desktop.endpoint("planning.PlanningService/GetPlan").replace("vrooli-desktop://local/", "vrooli-desktop://other/"), request("work-a"));
+    expect(stored.size).toBe(1);
+
+    stored.clear();
+    const published = browserAt("https://localhost.example.test/");
+    const publishedPlan = published.endpoint("planning.PlanningService/GetPlan");
+    network.mockResolvedValueOnce(saved());
+    await fetchWithOfflineReads(publishedPlan, request("work-a"));
+    expect(stored.size).toBe(0);
+
+    const body = request("work-a");
+    stored.set(await snapshotCacheKey(publishedPlan, body.body as Uint8Array), saved());
+    network.mockRejectedValueOnce(new TypeError("unreachable"));
+    await expect(fetchWithOfflineReads(publishedPlan, body)).rejects.toThrow("unreachable");
+  });
+
+  it.each([401, 403])("purges retained snapshots and blocks fallback after an explicit %i", async (status) => {
+    network.mockResolvedValueOnce(saved());
+    await fetchWithOfflineReads(plan, request("work-a"));
+    await waitFor(() => expect(stored.size).toBe(1));
+    network.mockRejectedValueOnce(new TypeError("offline"));
+    expect((await fetchWithOfflineReads(plan, request("work-a"))).ok).toBe(true);
+    expect(hasCachedReads()).toBe(true);
+
+    network.mockResolvedValueOnce(new Response(null, { status }));
+    expect((await fetchWithOfflineReads(plan, request("work-a"))).status).toBe(status);
+    expect(stored.size).toBe(0);
+    expect(hasCachedReads()).toBe(false);
+    network.mockRejectedValueOnce(new TypeError("offline"));
+    await expect(fetchWithOfflineReads(plan, request("work-a"))).rejects.toThrow("offline");
+  });
+
+  it("does not retain a read that started before an explicit access denial", async () => {
+    const delayed = delayedResponse();
+    network.mockReturnValueOnce(delayed.promise);
+    const olderRead = fetchWithOfflineReads(plan, request("work-a"));
+    await waitFor(() => expect(network).toHaveBeenCalledTimes(1));
+    network.mockResolvedValueOnce(new Response(null, { status: 403 }));
+    await fetchWithOfflineReads(plan, request("work-b"));
+    delayed.resolve(saved());
+    await olderRead;
+    expect(stored.size).toBe(0);
+    network.mockRejectedValueOnce(new TypeError("unreachable"));
+    await expect(fetchWithOfflineReads(plan, request("work-a"))).rejects.toThrow("unreachable");
+  });
+
+  it("rejects an in-flight snapshot fallback when an access denial lands during lookup", async () => {
+    network.mockResolvedValueOnce(saved());
+    await fetchWithOfflineReads(plan, request("work-a"));
+    await waitFor(() => expect(stored.size).toBe(1));
+    let releaseMatch!: () => void;
+    let matchStarted!: () => void;
+    const started = new Promise<void>((resolve) => { matchStarted = resolve; });
+    const gate = new Promise<void>((resolve) => { releaseMatch = resolve; });
+    vi.stubGlobal("caches", {
+      open: () => Promise.resolve({
+        put: (key: string, response: Response) => stored.set(key, response),
+        match: async (key: string) => {
+          const response = stored.get(key)?.clone();
+          matchStarted();
+          await gate;
+          return response;
+        },
+        keys: () => [...stored.keys()],
+        delete: (key: string) => stored.delete(key),
+      }),
+    });
+    network.mockRejectedValueOnce(new TypeError("unreachable"));
+    const fallback = fetchWithOfflineReads(plan, request("work-a"));
+    await started;
+    network.mockResolvedValueOnce(new Response(null, { status: 403 }));
+    await fetchWithOfflineReads(plan, request("work-b"));
+    const rejected = expect(fallback).rejects.toThrow("unreachable");
+    releaseMatch();
+    await rejected;
+    expect(stored.size).toBe(0);
+    expect(hasCachedReads()).toBe(false);
+  });
+
+  it("does not serve a snapshot when the request aborts during lookup", async () => {
+    network.mockResolvedValueOnce(saved());
+    await fetchWithOfflineReads(plan, request("work-a"));
+    await waitFor(() => expect(stored.size).toBe(1));
+    let releaseMatch!: () => void;
+    let matchStarted!: () => void;
+    const started = new Promise<void>((resolve) => { matchStarted = resolve; });
+    const gate = new Promise<void>((resolve) => { releaseMatch = resolve; });
+    vi.stubGlobal("caches", {
+      open: () => Promise.resolve({
+        put: (key: string, response: Response) => stored.set(key, response),
+        match: async (key: string) => {
+          const response = stored.get(key)?.clone();
+          matchStarted();
+          await gate;
+          return response;
+        },
+        keys: () => [...stored.keys()],
+        delete: (key: string) => stored.delete(key),
+      }),
+    });
+    const controller = new AbortController();
+    network.mockRejectedValueOnce(new TypeError("unreachable"));
+    const fallback = fetchWithOfflineReads(plan, { ...request("work-a"), signal: controller.signal });
+    await started;
+    controller.abort();
+    const rejected = expect(fallback).rejects.toBe(controller.signal.reason);
+    releaseMatch();
+    await rejected;
+    expect(hasCachedReads()).toBe(false);
+  });
+
+  it("keeps live reads and access denial handling working when reading Cache Storage throws", async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, "caches");
+    Object.defineProperty(globalThis, "caches", { configurable: true, get() { throw new DOMException("storage denied", "SecurityError"); } });
+    try {
+      network.mockResolvedValueOnce(saved());
+      expect(await (await fetchWithOfflineReads(plan, request("work-a"))).text()).toBe('{"revision":"8"}');
+      network.mockResolvedValueOnce(new Response(null, { status: 403 }));
+      expect((await fetchWithOfflineReads(plan, request("work-b"))).status).toBe(403);
+      expect(hasCachedReads()).toBe(false);
+    } finally {
+      if (descriptor) Object.defineProperty(globalThis, "caches", descriptor);
+      else delete (globalThis as { caches?: unknown }).caches;
+    }
   });
 });

@@ -3,7 +3,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { formatDate } from "../../i18n/format";
-import { hm, minuteOfDay } from "../model/time";
+import { useWorkspaceNow } from "../data/today";
+import { hm, toDate } from "../model/time";
 import { useAppearance } from "../state/appearance";
 import { useOverlays } from "../state/overlays";
 import { usePreferences } from "../state/preferences";
@@ -13,15 +14,6 @@ import { ISeg } from "../ui/ISeg";
 import { PAGES, RAIL_AUTO_MINI_WIDTH, RAIL_PAGES, RAIL_ROW, TAB_PAGES, pageOfPath, type PageKey } from "./nav";
 
 const BRAND_ICON = "public/icon-192.png";
-
-function useNow(intervalMs = 30_000): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), intervalMs);
-    return () => window.clearInterval(id);
-  }, [intervalMs]);
-  return now;
-}
 
 export function useRailMini(): [boolean, () => void] {
   const { prefs, update } = usePreferences();
@@ -46,7 +38,7 @@ export function Rail({ inboxCount }: { inboxCount: number }) {
   const navigate = useNavigate();
   const current = pageOfPath(useLocation().pathname);
   const [mini, toggleMini] = useRailMini();
-  const now = useNow();
+  const { today, now } = useWorkspaceNow();
   const index = RAIL_PAGES.indexOf(current);
   const tip = mini ? t(strings.observatory.rail.expand) : t(strings.observatory.rail.collapse);
   return (
@@ -88,7 +80,7 @@ export function Rail({ inboxCount }: { inboxCount: number }) {
         <Icon name="settings" />
         <span className="nl">{navLabel(t as Translate, "settings")}</span>
       </button>
-      <div className="foot"><span className="nl">{formatDate(now, { weekday: "short", day: "numeric", month: "short" })} · {hm(minuteOfDay(now))}</span></div>
+      <div className="foot"><span className="nl">{formatDate(toDate(today), { weekday: "short", day: "numeric", month: "short" })} · {hm(now)}</span></div>
     </nav>
   );
 }

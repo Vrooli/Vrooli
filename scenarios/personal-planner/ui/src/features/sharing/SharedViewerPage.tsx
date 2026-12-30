@@ -1,13 +1,53 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { watchLiveChanges } from "@vrooli/api-base";
 import type { ViewerProjection } from "@vrooli/proto-types/personal-planner/v1/sharing/sharing_pb";
 
-import { viewShare } from "../../api/sharing";
+import { viewShare, viewShareLive } from "../../api/sharing";
 import { StandaloneScreen } from "../../components/StandaloneScreen";
 import { useTranslation } from "../../i18n";
 import { Projection } from "./Projection";
 import { copy } from "./shareLabels";
+
+type ViewerStatus = "loading" | "available" | "unavailable" | "retry";
+
+const SLOW_REFRESH_MS = 15_000;
+
+function isUnavailableError(error: unknown) {
+  const code = ConnectError.from(error).code;
+  return code === Code.NotFound || code === Code.PermissionDenied || code === Code.Unauthenticated;
+}
+
+// Servers predating projection cursors return immediately. Keep one bounded
+// refresh running only while the old server's view is on screen.
+function watchLegacyShare(
+  read: (signal: AbortSignal) => Promise<ViewerProjection>,
+  show: (projection: ViewerProjection) => void,
+  fail: (denied: boolean) => void,
+) {
+  let pending: AbortController | undefined;
+  const refresh = async () => {
+    if (pending || document.visibilityState !== "visible") return;
+    const request = new AbortController();
+    pending = request;
+    try {
+      const next = await read(request.signal);
+      if (!request.signal.aborted) show(next);
+    } catch (error) {
+      if (!request.signal.aborted) fail(isUnavailableError(error));
+    } finally {
+      pending = undefined;
+    }
+  };
+  const timer = window.setInterval(refresh, SLOW_REFRESH_MS);
+  window.addEventListener("focus", refresh);
+  return () => {
+    window.clearInterval(timer);
+    window.removeEventListener("focus", refresh);
+    pending?.abort();
+  };
+}
 
 export function SharedViewerPage() {
   const { hash } = useLocation();
@@ -17,58 +57,92 @@ export function SharedViewerPage() {
 function SharedViewer({ hash }: { hash: string }) {
   const { t } = useTranslation();
   const [projection, setProjection] = useState<ViewerProjection>();
-  const [status, setStatus] = useState<"loading" | "available" | "unavailable" | "retry">("loading");
+  const [status, setStatus] = useState<ViewerStatus>("loading");
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const [ownerCode = "", grantId = "", extra] = hash.slice(1).split(".");
     if (!/^[0-9a-f]{64}$/.test(ownerCode) || !grantId || extra !== undefined) {
+      setProjection(undefined);
       setStatus("unavailable");
       return;
     }
 
-    const lifetime = new AbortController();
-    let pending = false;
-    let unavailable = false;
-    const isDisplayable = () => !lifetime.signal.aborted && document.visibilityState === "visible";
-    async function refresh() {
-      if (pending || unavailable || !isDisplayable()) return;
-      pending = true;
-      try {
-        const next = await viewShare(ownerCode, grantId, lifetime.signal);
-        if (!isDisplayable()) return;
-        setProjection(next);
-        unavailable = next.commitments.length === 0;
-        setStatus(unavailable ? "unavailable" : "available");
-      } catch (error) {
-        if (!isDisplayable()) return;
-        setProjection(undefined);
-        unavailable = ConnectError.from(error).code === Code.NotFound;
-        setStatus(unavailable ? "unavailable" : "retry");
-      } finally {
-        pending = false;
-      }
-    }
+    setProjection(undefined);
+    setStatus("loading");
+    let terminal = false;
+    let unsubscribe: (() => void) | undefined;
 
-    void refresh();
-    const refreshAfterVisibility = () => {
-      if (unavailable) return;
+    const stop = () => {
+      unsubscribe?.();
+      unsubscribe = undefined;
+    };
+
+    const fail = (denied: boolean) => {
+      setProjection(undefined);
+      setStatus(denied ? "unavailable" : "retry");
+      if (denied) {
+        terminal = true;
+        stop();
+      }
+    };
+
+    const show = (next: ViewerProjection) => {
+      if (next.commitments.length === 0) return fail(true);
+      setProjection(next);
+      setStatus("available");
+    };
+
+    const syncVisibility = () => {
+      if (terminal) return;
       if (document.visibilityState !== "visible") {
+        stop();
         setProjection(undefined);
         setStatus("loading");
         return;
       }
-      void refresh();
+      if (unsubscribe) return;
+
+      // Apply exactly the projection from the accepted cursor, avoiding
+      // a second fetch and a race with subsequent edits or revocation.
+      let staged: ViewerProjection;
+      unsubscribe = watchLiveChanges({
+        request: async (after, signal) => {
+          try {
+            const { projection, cursor } = await viewShareLive(ownerCode, grantId, after, signal);
+            signal.throwIfAborted();
+            if (cursor) {
+              staged = projection;
+              return { cursor };
+            }
+            stop();
+            show(projection);
+            if (!terminal) {
+              unsubscribe = watchLegacyShare(
+                (signal) => viewShare(ownerCode, grantId, signal), show, fail,
+              );
+            }
+            return { cursor: "" };
+          } catch (error) {
+            // Revoked, expired and absent grants all return NotFound.
+            if (isUnavailableError(error)) {
+              throw new ConnectError("Share is unavailable", Code.PermissionDenied);
+            }
+            throw error;
+          }
+        },
+        refresh: async () => show(staged),
+        onState: (state) => {
+          if (state === "offline" || state === "denied") fail(state === "denied");
+        },
+      });
     };
-    const onFocus = () => void refresh();
-    const timer = window.setInterval(onFocus, 15_000);
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", refreshAfterVisibility);
+
+    document.addEventListener("visibilitychange", syncVisibility);
+    syncVisibility();
     return () => {
-      lifetime.abort();
-      window.clearInterval(timer);
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", refreshAfterVisibility);
+      document.removeEventListener("visibilitychange", syncVisibility);
+      stop();
     };
   }, [attempt, hash]);
 

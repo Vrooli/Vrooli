@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { strings } from "../../../consts/strings";
 import { useTranslation } from "../../../i18n";
+import { useDraftGuard } from "../../data/liveChanges";
 import { useChangeTimeOff, useSaveWeek, useWorkingHours, useWorkspaceProfile, type TimeOff, type TimeOffKind } from "../../data/settings";
+import { useWorkspaceNow } from "../../data/today";
 import { isConflict, reasonOf } from "../../data/rpcErrors";
 import { dayShort } from "../../model/format";
 import type { WeekHours } from "../../model/hours";
-import { hm, isoOf, minuteOfDay, weekdayIndex } from "../../model/time";
+import { hm, isoOf, weekdayIndex } from "../../model/time";
 import { useAppearance } from "../../state/appearance";
 import { useToast } from "../../state/toast";
 import { Icon } from "../../ui/Icon";
@@ -24,8 +26,10 @@ export function HoursPane({ open }: PaneProps) {
   const save = useSaveWeek();
   const removeTimeOff = useChangeTimeOff();
   const { device, sky, still } = useAppearance();
+  const { today, now } = useWorkspaceNow();
   // The week as last committed here, shown until the server has caught up.
   const [draft, setDraft] = useState<WeekHours | null>(null);
+  useDraftGuard(draft !== null);
   useEffect(() => { if (!save.isPending) setDraft(null); }, [save.isPending]);
 
   if (hours.isPending) return <PageLoading />;
@@ -37,15 +41,13 @@ export function HoursPane({ open }: PaneProps) {
       onError: (error) => toast(isConflict(error) ? t(copy.changedElsewhere) : t(copy.saveFailed, { message: reasonOf(error) })),
     });
   };
-  const now = new Date();
-
   return (
     <>
       <HoursEditor
         week={draft ?? hours.data.week}
         bufferMinutes={profile.data?.bufferMinutes ?? 0}
-        todayIndex={weekdayIndex(isoOf(now))}
-        now={minuteOfDay(now)}
+        todayIndex={weekdayIndex(today)}
+        now={now}
         sunrise={sky.rise}
         sunset={sky.set}
         phone={device === "phone"}

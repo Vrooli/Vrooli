@@ -11,7 +11,7 @@
     "name": "nutrition-planner",
     "displayName": "Nooch",
     "description": "Nooch — plan what to eat, shop, and cook around your diet, kitchen, effort, budget, and nutrition goals, with honest unknowns and grocery lists.",
-    "version": "0.0.1",
+    "version": "0.0.7",
     "type": "business-application",
     "category": "ai_tools",
     "tags": [

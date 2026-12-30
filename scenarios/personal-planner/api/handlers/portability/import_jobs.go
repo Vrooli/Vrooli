@@ -21,11 +21,11 @@ const (
 )
 
 var importJobEndpoints = []module.EndpointDescriptor{
-	{ID: "portability_import_start", Method: http.MethodPost, Path: ImportJobsPath, Summary: "Upload a native backup for private background validation", Category: "portability", RESTException: document},
-	{ID: "portability_import_latest", Method: http.MethodGet, Path: ImportJobsPath, Summary: "Read the latest private workspace restore job", Category: "portability", RESTException: document},
-	{ID: "portability_import_status", Method: http.MethodGet, Path: ImportJobPath, Summary: "Read progress and preview for an owned restore job", Category: "portability", RESTException: document},
-	{ID: "portability_import_cancel", Method: http.MethodDelete, Path: ImportJobPath, Summary: "Cancel an owned workspace restore job", Category: "portability", RESTException: document},
-	{ID: "portability_import_apply", Method: http.MethodPost, Path: ImportApplyPath, Summary: "Confirm and queue the reviewed workspace restore", Category: "portability", RESTException: document},
+	{ID: "portability_import_start", Method: http.MethodPost, Path: ImportJobsPath, Summary: "Upload a native backup for private background validation", Category: "portability", RESTException: nativeRESTException(module.ManualJSONPayload(), module.ManualJSONPayload())},
+	{ID: "portability_import_latest", Method: http.MethodGet, Path: ImportJobsPath, Summary: "Read the latest private workspace restore job", Category: "portability", RESTException: nativeRESTException(module.BodylessPayload(), module.ManualJSONPayload())},
+	{ID: "portability_import_status", Method: http.MethodGet, Path: ImportJobPath, Summary: "Read progress and preview for an owned restore job", Category: "portability", RESTException: nativeRESTException(module.BodylessPayload(), module.ManualJSONPayload())},
+	{ID: "portability_import_cancel", Method: http.MethodDelete, Path: ImportJobPath, Summary: "Cancel an owned workspace restore job", Category: "portability", RESTException: nativeRESTException(module.BodylessPayload(), module.ManualJSONPayload())},
+	{ID: "portability_import_apply", Method: http.MethodPost, Path: ImportApplyPath, Summary: "Confirm and queue the reviewed workspace restore", Category: "portability", RESTException: nativeRESTException(module.BodylessPayload(), module.ManualJSONPayload())},
 }
 
 func mountImportJobs(router *mux.Router, jobs *d.TransferJobs) {

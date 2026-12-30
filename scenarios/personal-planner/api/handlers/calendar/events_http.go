@@ -3,7 +3,6 @@ package calendar
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 
 	"github.com/gorilla/mux"
@@ -18,11 +17,6 @@ type eventListResponse struct {
 
 func mountEventRoutes(r *mux.Router, service d.EventService) {
 	r.HandleFunc("/api/v1/calendar/event-commands/{idempotencyKey}", func(w http.ResponseWriter, req *http.Request) {
-		if req.Method != http.MethodGet {
-			w.Header().Set("Allow", http.MethodGet)
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
 		event, err := service.GetByIdempotencyKey(req.Context(), mux.Vars(req)["idempotencyKey"])
 		if err != nil {
 			writeEventError(w, err)
@@ -44,8 +38,7 @@ func mountEventRoutes(r *mux.Router, service d.EventService) {
 			writeJSON(w, http.StatusOK, eventListResponse{Events: events})
 		case http.MethodPost:
 			var input d.CreateEventInput
-			if err := decodeEventRequest(req, &input); err != nil {
-				http.Error(w, "invalid event request", http.StatusBadRequest)
+			if !decodeCommand(w, req, &input, 1<<20) {
 				return
 			}
 			event, err := service.Create(req.Context(), input)
@@ -54,9 +47,6 @@ func mountEventRoutes(r *mux.Router, service d.EventService) {
 				return
 			}
 			writeJSON(w, http.StatusCreated, event)
-		default:
-			w.Header().Set("Allow", "GET, POST")
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
 	}).Methods(http.MethodGet, http.MethodPost)
 	r.HandleFunc("/api/v1/calendar/events/{eventID}", func(w http.ResponseWriter, req *http.Request) {
@@ -71,8 +61,7 @@ func mountEventRoutes(r *mux.Router, service d.EventService) {
 			writeJSON(w, http.StatusOK, event)
 		case http.MethodPut:
 			var input d.UpdateEventInput
-			if err := decodeEventRequest(req, &input); err != nil {
-				http.Error(w, "invalid event update", http.StatusBadRequest)
+			if !decodeCommand(w, req, &input, 1<<20) {
 				return
 			}
 			input.ID = id
@@ -82,23 +71,14 @@ func mountEventRoutes(r *mux.Router, service d.EventService) {
 				return
 			}
 			writeJSON(w, http.StatusOK, event)
-		default:
-			w.Header().Set("Allow", "GET, PUT")
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}
 	}).Methods(http.MethodGet, http.MethodPut)
 	r.HandleFunc("/api/v1/calendar/events/{eventID}/cancel", func(w http.ResponseWriter, req *http.Request) {
-		if req.Method != http.MethodPost {
-			w.Header().Set("Allow", http.MethodPost)
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
 		var input struct {
 			ExpectedRevision int64 `json:"expected_revision"`
 			Canceled         bool  `json:"canceled"`
 		}
-		if err := decodeEventRequest(req, &input); err != nil {
-			http.Error(w, "invalid event cancellation", http.StatusBadRequest)
+		if !decodeCommand(w, req, &input, 1<<20) {
 			return
 		}
 		event, err := service.SetCanceled(req.Context(), mux.Vars(req)["eventID"], input.ExpectedRevision, input.Canceled)
@@ -108,20 +88,6 @@ func mountEventRoutes(r *mux.Router, service d.EventService) {
 		}
 		writeJSON(w, http.StatusOK, event)
 	}).Methods(http.MethodPost)
-}
-
-func decodeEventRequest(req *http.Request, out any) error {
-	defer req.Body.Close()
-	decoder := json.NewDecoder(io.LimitReader(req.Body, 1<<20))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(out); err != nil {
-		return err
-	}
-	var trailing any
-	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
-		return errors.New("event request must contain one JSON value")
-	}
-	return nil
 }
 
 func writeEventError(w http.ResponseWriter, err error) {

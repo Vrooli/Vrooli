@@ -20,7 +20,7 @@ describe.skipIf(!apiBase || !eventId || !cliBinary || !actorToken)("Planner UI a
   let calendar: typeof import("./calendar");
   let workspace: typeof import("./workspace");
   let connect: Client<typeof CalendarService>;
-  /** The UI's REST read of one event, as the event drawer's owner sees it. */
+  /** The UI's typed read of one event, as the event drawer's owner sees it. */
   let readEvent: (id: string) => Promise<CalendarEvent>;
 
   beforeAll(async () => {
@@ -45,16 +45,12 @@ describe.skipIf(!apiBase || !eventId || !cliBinary || !actorToken)("Planner UI a
     workspace = await import("./workspace");
     const client = await import("./client");
     connect = createClient(CalendarService, client.transport);
-    readEvent = async (id) => {
-      const response = await client.plannerFetch(`${client.API_BASE}/api/v1/calendar/events/${encodeURIComponent(id)}`);
-      expect(response.ok).toBe(true);
-      return await response.json() as CalendarEvent;
-    };
+    readEvent = (id) => calendar.getCalendarEvent(id);
   });
 
   afterAll(() => vi.unstubAllGlobals());
 
-  it("shares event and profile identity/revisions through UI REST, UI Connect and the real CLI", async () => {
+  it("shares event and profile identity/revisions through UI Connect and the real CLI", async () => {
     const { eventId } = requireParityConfig();
     const initialEvent = await readEvent(eventId);
     expect(initialEvent).toMatchObject({ id: eventId, title: "CLI updated routed event", revision: 3 });

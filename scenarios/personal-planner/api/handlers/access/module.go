@@ -18,10 +18,15 @@ var Endpoints = []module.EndpointDescriptor{
 	{
 		ID: "access_status", Method: http.MethodPost, Path: StatusPath,
 		Summary: "Resolve the private workspace for the existing Vrooli session", Category: "access",
-		RESTException: &module.RESTException{
-			Reason: module.RESTReasonThirdPartyShape,
-			Note:   "Same-origin status facade for browser bootstrapping through Vrooli.",
-		},
+		RESTException: module.NewRESTException(
+			module.RESTReasonThirdPartyShape,
+			"Same-origin status facade for browser bootstrapping through Vrooli.",
+			module.BodylessPayload(),
+			// The handler writes the mode/session envelope and the 503
+			// {code:"unavailable"} body directly with encoding/json.
+			module.ManualJSONPayload(),
+			module.ManualJSONPayload(),
+		),
 	},
 }
 

@@ -37,7 +37,8 @@ func workspaceOwner(ctx context.Context) (string, error) {
 	return owner, nil
 }
 
-func defaultPlanningProfile() Profile {
+// DefaultPlanningProfile describes the initial schedule before the device sets its time zone.
+func DefaultPlanningProfile() Profile {
 	p := Profile{ID: profileID, Timezone: "UTC", WeekStart: "monday", ReserveMinutes: 60, FocusSessionMinutes: 45, DefaultFlexibleMinutes: DefaultFlexibleMinutes, Revision: 1}
 	p.DailyCapacityMinutes = LongestDayMinutes(DefaultWeeklyHours(p.Timezone))
 	return p
@@ -98,7 +99,7 @@ func InspectPlanningProfile(ctx context.Context, db database.SQLExecutor) (Profi
 	}
 	p, err := readPlanningProfile(ctx, db, owner)
 	if errors.Is(err, sql.ErrNoRows) {
-		return defaultPlanningProfile(), nil
+		return DefaultPlanningProfile(), nil
 	}
 	return p, err
 }
@@ -112,7 +113,7 @@ func (r *sqliteRepository) Get(ctx context.Context) (Profile, error) {
 	if !errors.Is(err, sql.ErrNoRows) {
 		return p, err
 	}
-	p = defaultPlanningProfile()
+	p = DefaultPlanningProfile()
 	p.UpdatedAt = r.clock.Now().UTC()
 	_, err = r.db.ExecContext(ctx, `INSERT OR IGNORE INTO actor_planning_profiles (owner_subject,id,timezone,week_start,daily_capacity_minutes,reserve_minutes,focus_session_minutes,revision,updated_at) VALUES (?,?,?,?,?,?,?,?,?)`,
 		owner, p.ID, p.Timezone, p.WeekStart, p.DailyCapacityMinutes, p.ReserveMinutes, p.FocusSessionMinutes, p.Revision, p.UpdatedAt.Unix())

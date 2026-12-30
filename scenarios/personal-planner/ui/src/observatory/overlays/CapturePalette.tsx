@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useNavigate } from "react-router-dom";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
+import { useDraftGuard } from "../data/liveChanges";
 import { undoLapsed } from "../data/undo";
 import { useCaptureGoals, useCaptureSearch, useCommitCapture, useDayFit, useRecentCaptures, type CaptureHit, type Captured } from "../data/capture";
 import {
@@ -46,6 +47,7 @@ export function CapturePalette({ seed }: { seed: string }) {
   const [overrides, setOverrides] = useState<ChipOverrides>({});
   const [editing, setEditing] = useState<ChipKind | null>(null);
   const [saving, setSaving] = useState(false);
+  useDraftGuard(text.trim().length > 0 || Object.keys(overrides).length > 0 || saving);
   const input = useRef<HTMLInputElement>(null);
   const mirror = useRef<HTMLDivElement>(null);
 

@@ -61,6 +61,11 @@ through a share.
   reports the current workspace and issues no credentials. A workspace pin
   prevents stale tabs from crossing owners. Browser requests from sibling
   Portal apps and anonymous LAN clients cannot open a private workspace.
+- **Default-mode local owner fallback.** With no provider configured, a
+  caller at this computer without credentials opens the installation owner's
+  workspace through the UI availability fallback. Forwarded, tunnel, or
+  non-loopback callers are never given that fallback; remote reads, writes,
+  and live feeds require verified owner identity.
 - **Development leases.** The host-local routing service installs isolated
   Test Genie leases. Synthetic requests must present the exact active
   lease and are pinned to it. A missing or ended lease cannot fall through
@@ -76,8 +81,13 @@ through a share.
   public wording supplied for that grant. The forecast contributes only
   a coarse current date. Promise history contributes only revised
   boundaries and dates. Viewer fetches are non-cacheable and recheck
-  expiry and revocation. Invalid, expired, revoked and mismatched grants
-  produce the same unavailable response.
+  expiry and revocation. Each held read rechecks the recipient and grant.
+  The cursor covers the recipient, owner, grant and permitted fields only.
+  An edit to an unshared field leaves the cursor unchanged. Invalid, expired,
+  revoked and mismatched grants produce the same unavailable response.
+  Hiding the tab cancels the read and clears the projection. Returning
+  requires a fresh check. Older servers without cursors use a 15-second
+  refresh while visible.
 - **Bounded requests.** Import, recurrence expansion, and request sizes
   are bounded so a single caller cannot exhaust the process (see
   "Threat Model").

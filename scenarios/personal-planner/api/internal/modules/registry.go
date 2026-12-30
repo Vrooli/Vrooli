@@ -41,7 +41,10 @@ import (
 	workH "personal-planner/handlers/work"
 	workspaceH "personal-planner/handlers/workspace"
 	localdb "personal-planner/internal/database"
+	"personal-planner/internal/livechanges"
 	portfolioread "personal-planner/internal/portfolioread"
+
+	livechangev1 "github.com/vrooli/vrooli/packages/proto/gen/go/live-change/v1"
 
 	calendarv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/calendar"
 	commitmentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/commitments"
@@ -65,6 +68,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out := make([]module.EndpointDescriptor, 0)
 	out = append(out, healthH.Endpoints...)
 	out = append(out, accessH.Endpoints...)
+	out = append(out, livechanges.Endpoints()...)
 	out = append(out, focusH.Endpoints...)
 	out = append(out, calendarH.Endpoints...)
 	out = append(out, commitmentsH.Endpoints...)
@@ -119,6 +123,7 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "inbox", File: inboxv1.File_personal_planner_v1_inbox_inbox_proto},
 		{Module: "work", File: workv1.File_personal_planner_v1_work_work_proto},
 		{Module: "workspace", File: workspacev1.File_personal_planner_v1_workspace_workspace_proto},
+		{Module: "live-changes", File: livechangev1.File_live_change_v1_change_feed_proto},
 	}
 }
 

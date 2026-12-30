@@ -144,8 +144,11 @@ func TestPlannerDeclaredLocalModeAndProtectedAlternatives(t *testing.T) {
 			require.Equal(t, workspaceaccess.InstallationOwnerKey(nil), key)
 			w.WriteHeader(http.StatusNoContent)
 		}))
-		serve := func(headers map[string]string) int {
+		serve := func(remoteAddr string, headers map[string]string) int {
 			req := httptest.NewRequest(http.MethodPost, "http://localhost/", nil)
+			if remoteAddr != "" {
+				req.RemoteAddr = remoteAddr
+			}
 			for name, value := range headers {
 				req.Header.Set(name, value)
 			}
@@ -154,17 +157,20 @@ func TestPlannerDeclaredLocalModeAndProtectedAlternatives(t *testing.T) {
 			return response.Code
 		}
 		// A forged local-socket role is an explicit claim, never the owner.
-		require.Equal(t, http.StatusUnauthorized, serve(map[string]string{"X-Vrooli-Local-HTTP-Role": "personal-browser"}), mode)
+		require.Equal(t, http.StatusUnauthorized, serve("127.0.0.1:43210", map[string]string{"X-Vrooli-Local-HTTP-Role": "personal-browser"}), mode)
 		if selected == localMultiUserMode {
 			// The explicit opt-in to restrictive access keeps its providers and
-			// refuses an unidentified caller.
+			// refuses an unidentified caller even at this computer.
 			require.NotEmpty(t, config.Providers)
-			require.Equal(t, http.StatusUnauthorized, serve(nil), mode)
+			require.Equal(t, http.StatusUnauthorized, serve("127.0.0.1:43210", nil), mode)
 		} else {
-			// An installation with no declared provider trusts the machine: no
-			// providers are built and an unidentified caller opens the owner.
-			require.Empty(t, config.Providers)
-			require.Equal(t, http.StatusNoContent, serve(nil), mode)
+			// An installation with no declared provider trusts this computer: its
+			// owner interface opens without friction, while a nonlocal anonymous
+			// caller receives no workspace. The owner sign-in provider remains
+			// available for explicit verified access.
+			require.NotEmpty(t, config.Providers)
+			require.Equal(t, http.StatusNoContent, serve("127.0.0.1:43210", nil), mode)
+			require.Equal(t, http.StatusUnauthorized, serve("203.0.113.10:43210", nil), mode)
 		}
 	}
 }

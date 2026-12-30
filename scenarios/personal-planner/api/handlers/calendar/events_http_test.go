@@ -197,3 +197,28 @@ func TestCalendarEventHTTPRejectsStaleRevision(t *testing.T) {
 		t.Fatalf("stale edit status=%d body=%s", response.Code, response.Body.String())
 	}
 }
+
+func TestCalendarInvalidCommandsReturnOnlyTheDeclaredEnvelope(t *testing.T) {
+	repository := &httpEventRepository{events: map[string]d.Event{}, eventKeys: map[string]string{}}
+	router := mux.NewRouter()
+	mountEventRoutes(router, d.NewEventService(repository))
+	for _, route := range []struct{ method, path string }{
+		{http.MethodPost, "/api/v1/calendar/events"},
+		{http.MethodPut, "/api/v1/calendar/events/synthetic"},
+		{http.MethodPost, "/api/v1/calendar/events/synthetic/cancel"},
+	} {
+		t.Run(route.method+route.path, func(t *testing.T) {
+			for _, body := range []string{"null", "{", `{"unexpected":"private-detail"}`, "{} {}", "{}" + strings.Repeat(" ", 1<<20) + "{}"} {
+				w := httptest.NewRecorder()
+				router.ServeHTTP(w, httptest.NewRequest(route.method, route.path, strings.NewReader(body)))
+				var envelope struct{ Code, Message string }
+				if w.Code != http.StatusBadRequest || w.Header().Get("Content-Type") != "application/json" || json.Unmarshal(w.Body.Bytes(), &envelope) != nil || envelope.Code != "invalid_request" || envelope.Message == "" || strings.Contains(w.Body.String(), "private-detail") {
+					t.Fatalf("invalid command produced %d %q", w.Code, w.Body.String())
+				}
+			}
+		})
+	}
+	if len(repository.events) != 0 {
+		t.Fatal("an invalid command persisted an event")
+	}
+}

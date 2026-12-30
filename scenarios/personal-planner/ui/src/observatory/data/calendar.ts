@@ -14,11 +14,12 @@ import {
 import { fetchCommitments } from "../../api/commitments";
 import { isRecord, readPrivateResponse } from "../../api/privateResponse";
 import { civilInstant, type CalItem, type CalItemKind, type DayLoad } from "../model/calendar";
+import { workspaceZone } from "../model/clock";
 import { addDays, daysBetween, MINUTES_PER_DAY, type IsoDate } from "../model/time";
 import { commandKey } from "./commandKey";
 import { portfolioNoticeOf, type PortfolioNotice } from "./portfolioSync";
 import { refreshPlan, useActiveWork, type Undo, type WorkRecord } from "./work";
-import { calendarKeys, refetchSharedOnMount } from "./queryKeys";
+import { calendarKeys, refetchSharedOnMount, workspaceKeys } from "./queryKeys";
 
 /**
  * Calendar reads and commands. Items come from the calendar feed, day figures
@@ -28,9 +29,6 @@ import { calendarKeys, refetchSharedOnMount } from "./queryKeys";
 
 const calendar = createClient(CalendarService, transport);
 const forecasts = createClient(ForecastsService, transport);
-
-/** The browser's zone; the feed reports the workspace's own once read. */
-export const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 /* ------------------------------------------------------------------- feed */
 
@@ -251,7 +249,7 @@ export function useScheduleWork() {
 export function useAddPrep() {
   const client = useQueryClient();
   return useCallback(async (item: CalItem, timezone: string, minutes: number, title: string): Promise<Undo> => {
-    const zone = timezone || browserZone();
+    const zone = timezone || workspaceZone(client.getQueryData(workspaceKeys.profile));
     const start = item.start - minutes;
     const day = start < 0 ? addDays(item.date, -1) : item.date;
     const from = start < 0 ? start + MINUTES_PER_DAY : start;
@@ -373,13 +371,13 @@ function wireChange(c: WhatIfChange) {
 const finishOf = (f: Forecast | undefined) => f?.centralFinish.slice(0, 10) ?? "";
 
 /** The forecast engine's answer to one hypothetical change. Nothing is saved. */
-export function useWhatIf(change: WhatIfChange | null, today: IsoDate) {
+export function useWhatIf(change: WhatIfChange | null, today: IsoDate, timeZone: string) {
   return useQuery({
-    queryKey: [...calendarKeys.whatIf(change), today],
+    queryKey: [...calendarKeys.whatIf(change), today, timeZone],
     enabled: !!change,
     queryFn: async (): Promise<WhatIfAnswer> => {
       if (!change) return { overall: null, lines: [], risk: "" };
-      const r = await forecasts.previewWhatIf({ localDate: today, timezone: browserZone(), horizonDays: 0, change: wireChange(change) });
+      const r = await forecasts.previewWhatIf({ localDate: today, timezone: timeZone, horizonDays: 0, change: wireChange(change) });
       const from = finishOf(r.baseline);
       const to = finishOf(r.scenario);
       const lines: WhatIfLine[] = [];

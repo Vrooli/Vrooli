@@ -130,8 +130,7 @@ func BrowserBoundary(next http.Handler) http.Handler {
 			return
 		}
 		site := r.Header.Get("Sec-Fetch-Site")
-		if (site != "" && site != "same-origin" && site != "none") ||
-			(len(r.Header.Values("Origin")) > 0 && !apihttp.MatchesWebSocketOrigin(r)) {
+		if !apihttp.SameOriginOrNonBrowser(r) {
 			refuse(w, r, connect.CodePermissionDenied, errors.New("open Personal Planner to use its private workspace"))
 			return
 		}

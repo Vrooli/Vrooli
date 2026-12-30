@@ -8,17 +8,19 @@ the computer and through Portal on the home network. Find current acceptance and
 
 Current access and evidence navigation:
 
-- **No sign-in by default.** In the default `remote_vrooli` mode, opening
-  Planner in any browser opens the installation owner's workspace: a caller
-  with no verified identity gets the owner through api-core's UI availability
-  fallback (`workspaceaccess.OwnerUIAvailability`, source `ui_fail_open`; see
-  [Authorization](../../../../docs/concepts/AUTHORIZATION.md)). A verified
-  Vrooli sign-in keeps its own workspace, explicit credentials (a CLI or
-  service token, an Access assertion) stay with their verifier, delegated
+- **No sign-in by default on this computer.** In the default `remote_vrooli`
+  mode, a caller at this computer with no verified identity opens the
+  installation owner's workspace through api-core's UI availability fallback
+  (`workspaceaccess.OwnerUIAvailability`, source `ui_fail_open`; see
+  [Authorization](../../../../docs/concepts/AUTHORIZATION.md)). Local UI and
+  routed CLI callers keep that frictionless path. A nonlocal anonymous caller
+  never receives the owner fallback; access from another computer requires an
+  explicit owner sign-in or managed provider identity verified by the API. A
+  verified Vrooli sign-in keeps its own workspace, explicit credentials (a CLI
+  or service token, an Access assertion) stay with their verifier, delegated
   agents and Test Genie leases keep their boundaries, and the `/shared` viewer
   still resolves its recipient from the caller. Cross-site browser requests are
-  refused. Remote reach is protected by the access-protected tunnel, not by a
-  Planner sign-in.
+  refused.
 - **Restrictive access is opt-in.** `local_multi_user` requires every caller to
   identify itself and opens each person's own workspace. `personal_local`
   restricts Planner to the same OS user on the local machine; do not expose it

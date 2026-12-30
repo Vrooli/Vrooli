@@ -7,7 +7,9 @@
     "sessionExpired": "Your workspace connection ended.",
     "statusUnavailable": "Workspace access is unavailable right now.",
     "retryStatus": "Try again",
-    "calendarWorkspace": "Open Planner from your calendar workspace before creating this event."
+    "calendarWorkspace": "Open Planner from your calendar workspace before creating this event.",
+    "liveOffline": "Live updates paused. Reconnecting automatically — check your connection if this persists.",
+    "liveDenied": "Planner hid your workspace because access changed. Try again to check your access."
   },
   "_comment": "Two interpolation surfaces live in this file. (1) Generator-time: tokens like Personal Planner are uppercase-snake-case placeholders replaced by `template-manager generate` before the scenario is built — they appear as literal display values at runtime. (2) Runtime: tokens like {{count}} are i18next interpolation, replaced by `t(key, { count })` at render time. Keys that start with an underscore (like this one) are sentinels — skipped by the codegen, parity test, and unused-key audit.",
   "app": {
@@ -1229,6 +1231,79 @@
           "done": "Done",
           "failed": "Failed",
           "canceled": "Canceled"
+        }
+      },
+      "eventEditor": {
+        "new": "New event",
+        "edit": "Edit event",
+        "label": "Event editor",
+        "kicker": "Manual event",
+        "title": "Title",
+        "date": "Date",
+        "endDate": "Ends before",
+        "allDay": "All day",
+        "starts": "Starts",
+        "length": "Length in minutes",
+        "minutes": "minutes",
+        "zone": "Time zone",
+        "which": "Which {{time}}",
+        "fold": {
+          "earlier": "The earlier one",
+          "later": "The later one"
+        },
+        "notes": "Notes",
+        "availability": "Availability",
+        "busy": "Busy",
+        "free": "Free",
+        "review": "Review event",
+        "reviewHead": "Review before saving",
+        "reviewNote": "Nothing is written until you save this reviewed event.",
+        "back": "Back to edit",
+        "save": "Save event",
+        "saveChanges": "Save changes",
+        "reload": "Reload latest",
+        "reloadNote": "Reloading replaces this draft with the current event.",
+        "working": "Saving…",
+        "created": "Created “{{title}}”.",
+        "saved": "Saved “{{title}}”.",
+        "timedSummary": "{{day}} · {{time}}",
+        "allDaySummary": "{{day}} · All day",
+        "changedElsewhere": "This event changed elsewhere. Your draft is kept; saving will not overwrite the newer version.",
+        "uncertainEdit": "Couldn't confirm this change. Your draft is kept; reload the event to compare before trying again.",
+        "problems": {
+          "title": "Enter a title.",
+          "date": "Choose a valid date.",
+          "time": "Choose a start time that exists on that day.",
+          "fold": "That time happens twice that day; choose which one.",
+          "length": "Choose a length from 1 to 1440 minutes.",
+          "zone": "Choose a valid time zone.",
+          "end": "Choose an end date after the start date."
+        },
+        "failure": {
+          "access": "Your workspace access was lost. Nothing was saved.",
+          "conflict": "This event changed or its request key was already used. Review the latest state before trying again.",
+          "invalid": "Planner could not accept these event details. Check the fields and try again.",
+          "uncertain": "Planner couldn't confirm that it saved. Your draft is kept; check again before retrying.",
+          "storage": "This browser could not store the pending draft because storage is unavailable or full. Nothing was sent; your editable draft is kept."
+        },
+        "pending": {
+          "title": "Waiting to connect",
+          "count": "Pending events: {{count}}",
+          "note": "Reviewed offline. Nothing is sent twice; Planner checks the exact request first.",
+          "checkNow": "Check now",
+          "checking": "Checking…",
+          "discard": "Discard",
+          "discardName": "Discard pending event “{{title}}”",
+          "kept": "Reviewed event kept safely. It will be checked when the connection returns.",
+          "queued": "Kept safely. Planner will check this exact request after reconnecting.",
+          "created": "Created “{{title}}”.",
+          "failed": {
+            "access": "Workspace access was lost. The pending event is kept.",
+            "conflict": "The request key belongs to a different event. The pending draft is kept.",
+            "invalid": "Planner refused the pending event. Review it before saving again.",
+            "uncertain": "Still offline or not confirmed. The reviewed draft is kept; check again.",
+            "storage": "This browser could not store the pending event because storage is unavailable or full."
+          }
         }
       },
       "place": {

@@ -13,7 +13,7 @@ if [[ "$test_root" == / || "$test_db" != "$test_root/"* ]]; then
 fi
 export PLAYBOOKS_SQLITE_PATH="$test_db"
 cd -- "${TEST_GENIE_SCENARIO_DIR:?}/api"
-go run ./cmd/seed-test-demo --db-path "$test_db"
+go run ./tools/seed-test-demo --db-path "$test_db"
 
 # A browser routed to the personal database must fail this fixture assertion.
 fixture_date="$(sqlite3 -batch -bail "$test_db" "SELECT min(date) FROM plan_occurrences WHERE workspace_id='nooch-daily' AND slot_name='dinner';")"

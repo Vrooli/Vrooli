@@ -10,7 +10,6 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
-	"github.com/vrooli/api-core/endpoints"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/schedule"
 
@@ -25,10 +24,15 @@ const Path = "/api/v1/search"
 var Endpoints = []module.EndpointDescriptor{{
 	ID: "search_workspace_titles", Method: http.MethodPost, Path: Path,
 	Summary: "Search the current private workspace's visible titles", Category: "search",
-	RESTException: &module.RESTException{
-		Reason: endpoints.RESTReasonBrowserSurface,
-		Note:   "Same-origin, read-only Planner navigation. Search text stays in the request body, out of URLs.",
-	},
+	// The {q} body and Results response are native encoding/json shapes;
+	// non-2xx responses use httpx.WriteError's proto ErrorEnvelope.
+	RESTException: module.NewRESTException(
+		module.RESTReasonBrowserSurface,
+		"Same-origin, read-only Planner navigation. Search text stays in the request body, out of URLs.",
+		module.ManualJSONPayload(),
+		module.ManualJSONPayload(),
+		module.ErrorEnvelopePayload(),
+	),
 }}
 
 func Module(db *database.RoutedDB, clock schedule.Clock, logger *log.Logger) module.Module {

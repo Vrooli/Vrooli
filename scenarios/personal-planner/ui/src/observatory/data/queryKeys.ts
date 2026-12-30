@@ -8,6 +8,11 @@ import type { WhatIfChange } from "./calendar";
  * does not load that area's clients and protos with it.
  */
 
+export const workspaceKeys = {
+  profile: ["workspace", "profile"] as const,
+  availability: ["workspace", "availability"] as const,
+};
+
 export const calendarKeys = {
   root: ["calendar"] as const,
   feed: (from: IsoDate, through: IsoDate) => ["calendar", "feed", from, through] as const,
@@ -19,6 +24,8 @@ export const calendarKeys = {
   whatIf: (change: WhatIfChange | null) => ["calendar", "what-if", change] as const,
   promises: ["calendar", "what-if", "promises"] as const,
   activity: (id: string) => ["calendar", "activity", id] as const,
+  event: (id: string) => ["calendar", "event", id] as const,
+  eventCommand: (key: string) => ["calendar", "event-command", key] as const,
   nutrition: (key: string) => ["calendar", "nutrition", key] as const,
 };
 
@@ -69,6 +76,11 @@ export const captureKeys = {
 // A palette or drawer opening over the current page can use its live read.
 // Keep first mounts, explicit invalidations, focus and reconnect fresh. Even
 // overlapping views refresh once the answer is older than the day-fit check.
+/** Workspace-owned queries a live change may make stale. Health polls itself. */
+export function isLiveWorkspaceQuery(query: Pick<Query, "queryKey">): boolean {
+  return query.queryKey[0] !== "health";
+}
+
 export const PLAN_FRESH_MS = 30_000;
 export function refetchSharedOnMount(query: Pick<Query, "getObserversCount" | "isStaleByTime" | "state">) {
   return query.getObserversCount() <= 1 || query.state.status === "error" || query.isStaleByTime(PLAN_FRESH_MS);

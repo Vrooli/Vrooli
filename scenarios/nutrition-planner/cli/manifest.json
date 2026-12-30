@@ -224,6 +224,12 @@
   "exceptions": [],
   "omitted": [
     {
+      "service": "ChangeFeedService",
+      "method": "WatchChanges",
+      "effect": "read",
+      "reason": "Open clients use this workspace cursor to refresh their views. Read the current records with the corresponding domain command."
+    },
+    {
       "service": "NutritionService",
       "method": "ListActivities",
       "reason": "The movement journal is managed from the date selected in the Nooch UI."

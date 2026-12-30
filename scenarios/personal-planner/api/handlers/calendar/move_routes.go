@@ -1,9 +1,7 @@
 package calendar
 
 import (
-	"encoding/json"
 	"errors"
-	"io"
 	"mime"
 	"net/http"
 
@@ -69,24 +67,13 @@ func mountMoveRoutes(r *mux.Router, service d.Service) {
 	}).Methods(http.MethodPost)
 }
 
-func decodeMoveBody(w http.ResponseWriter, req *http.Request, target any) bool {
+func decodeMoveBody[T any](w http.ResponseWriter, req *http.Request, target *T) bool {
 	mediaType, _, mediaErr := mime.ParseMediaType(req.Header.Get("Content-Type"))
 	if mediaErr != nil || mediaType != "application/json" {
 		httpx.WriteError(w, http.StatusUnsupportedMediaType, httpx.CodeInvalidRequest, "use application/json")
 		return false
 	}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, req.Body, 4096))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(target); err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "move proposal request is invalid")
-		return false
-	}
-	var extra any
-	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
-		httpx.WriteError(w, http.StatusBadRequest, httpx.CodeInvalidRequest, "move proposal request must contain one JSON value")
-		return false
-	}
-	return true
+	return decodeCommand(w, req, target, 4096)
 }
 
 func writeMoveError(w http.ResponseWriter, err error) {

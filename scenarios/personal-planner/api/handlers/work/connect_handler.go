@@ -7,6 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/shared"
 	workv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work"
 
 	"personal-planner/internal/work"
@@ -63,7 +64,7 @@ func (h *connectHandler) ListWorkItems(ctx context.Context, req *connect.Request
 			return nil, err
 		}
 		if restriction, ok := readiness[item.ID]; ok {
-			entry.Readiness = &workv1.WorkReadiness{Blocked: restriction.Blocked}
+			entry.Readiness = &sharedv1.WorkReadiness{Blocked: restriction.Blocked}
 			if !restriction.ReadyAfter.IsZero() {
 				entry.Readiness.ReadyAfter = restriction.ReadyAfter.Format(time.RFC3339Nano)
 			}

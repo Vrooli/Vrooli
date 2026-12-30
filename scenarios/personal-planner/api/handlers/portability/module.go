@@ -10,7 +10,6 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
-	"github.com/vrooli/api-core/endpoints"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/schedule"
 
@@ -29,17 +28,20 @@ const (
 	DigestHeader = "X-Planner-Backup-Digest"
 )
 
-var document = &module.RESTException{
-	Reason: endpoints.RESTReasonBrowserSurface,
-	Note:   "Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+func nativeRESTException(request, response module.RESTPayload) *module.RESTException {
+	return module.NewRESTException(
+		module.RESTReasonBrowserSurface,
+		"Owner-scoped browser downloads and raw JSON backup uploads use native file content types.",
+		request, response, module.ErrorEnvelopePayload(),
+	)
 }
 
 var Endpoints = append(append([]module.EndpointDescriptor{
-	{ID: "portability_export", Method: http.MethodGet, Path: ExportPath, Summary: "Download a versioned private workspace backup", Category: "portability", RESTException: document},
-	{ID: "portability_actuals", Method: http.MethodGet, Path: ActualsPath, Summary: "Download effective actuals as CSV", Category: "portability", RESTException: document},
-	{ID: "portability_calendar", Method: http.MethodGet, Path: CalendarPath, Summary: "Download a selected calendar date range as iCalendar", Category: "portability", RESTException: document},
-	{ID: "portability_preview", Method: http.MethodPost, Path: PreviewPath, Summary: "Validate and preview a native backup without saving changes", Category: "portability", RESTException: document},
-	{ID: "portability_restore", Method: http.MethodPost, Path: RestorePath, Summary: "Restore the previewed backup into an empty private workspace", Category: "portability", RESTException: document},
+	{ID: "portability_export", Method: http.MethodGet, Path: ExportPath, Summary: "Download a versioned private workspace backup", Category: "portability", RESTException: nativeRESTException(module.BodylessPayload(), module.ManualJSONPayload())},
+	{ID: "portability_actuals", Method: http.MethodGet, Path: ActualsPath, Summary: "Download effective actuals as CSV", Category: "portability", RESTException: nativeRESTException(module.BodylessPayload(), module.FilePayload("text/csv"))},
+	{ID: "portability_calendar", Method: http.MethodGet, Path: CalendarPath, Summary: "Download a selected calendar date range as iCalendar", Category: "portability", RESTException: nativeRESTException(module.BodylessPayload(), module.FilePayload("text/calendar"))},
+	{ID: "portability_preview", Method: http.MethodPost, Path: PreviewPath, Summary: "Validate and preview a native backup without saving changes", Category: "portability", RESTException: nativeRESTException(module.ManualJSONPayload(), module.ManualJSONPayload())},
+	{ID: "portability_restore", Method: http.MethodPost, Path: RestorePath, Summary: "Restore the previewed backup into an empty private workspace", Category: "portability", RESTException: nativeRESTException(module.ManualJSONPayload(), module.ManualJSONPayload())},
 }, exportJobEndpoints...), importJobEndpoints...)
 
 func Schema() string { return d.Schema() }

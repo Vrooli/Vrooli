@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -136,7 +137,13 @@ func TestSharingHTTPRecipientT24(t *testing.T) {
 	require.Equal(t, http.StatusOK, resp.StatusCode, payload)
 	require.Equal(t, "private, no-store", resp.Header.Get("Cache-Control"))
 	require.Equal(t, "no-referrer", resp.Header.Get("Referrer-Policy"))
-	require.JSONEq(t, fmt.Sprintf(`{"projection":{"commitments":[{"result":%q,"promisedBoundary":{"value":%q,"timezone":"UTC"},"forecastDate":%q}]}}`, publicResult, revised, record.GetForecastDate()), payload)
+	var viewed struct {
+		Projection json.RawMessage `json:"projection"`
+		Cursor     string          `json:"cursor"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(payload), &viewed))
+	require.NotEmpty(t, viewed.Cursor)
+	require.JSONEq(t, fmt.Sprintf(`{"commitments":[{"result":%q,"promisedBoundary":{"value":%q,"timezone":"UTC"},"forecastDate":%q}]}`, publicResult, revised, record.GetForecastDate()), string(viewed.Projection))
 	require.NotContains(t, payload, privateID)
 	require.NotContains(t, payload, "Private")
 

@@ -5,6 +5,7 @@ import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { useScheduleWork, useSlotSuggestions, type Slot, type SlotChoice } from "../data/calendar";
 import { DEFAULT_MINUTES, needsEstimate, useInboxEntry, useSetSourceEstimate } from "../data/inbox";
+import { useDraftGuard } from "../data/liveChanges";
 import { reasonOf } from "../data/rpcErrors";
 import { useWorkspaceNow } from "../data/today";
 import type { Undo } from "../data/work";
@@ -101,6 +102,7 @@ function PlaceBody({ target: work, onClose }: { target: PlaceTarget; onClose: ()
   const [length, setLength] = useState(work.estimate);
   const estimate = work.needsLength ? length : work.estimate;
   const [busy, setBusy] = useState(false);
+  useDraftGuard((work.needsLength && length !== work.estimate) || busy);
   const { today, now } = useWorkspaceNow();
   const slots = useSlotSuggestions({ key: work.id, workItemId: work.workItemId, estimate, dueDate: work.dueDate }, sessions, today, now);
   const choices = slots.data?.choices ?? [];

@@ -10,7 +10,7 @@ import (
 
 	"github.com/vrooli/api-core/schedule"
 	v "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/calendar"
-	workv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/shared"
 
 	d "personal-planner/internal/calendar"
 	"personal-planner/internal/portfoliosync"
@@ -62,9 +62,9 @@ func (h *connectHandler) ListTodayAllocations(ctx context.Context, req *connect.
 		out.Allocations = append(out.Allocations, projection.allocation(a))
 	}
 	if len(today.WorkReadiness) > 0 {
-		out.WorkReadiness = make(map[string]*workv1.WorkReadiness, len(today.WorkReadiness))
+		out.WorkReadiness = make(map[string]*sharedv1.WorkReadiness, len(today.WorkReadiness))
 		for id, restriction := range today.WorkReadiness {
-			entry := &workv1.WorkReadiness{Blocked: restriction.Blocked}
+			entry := &sharedv1.WorkReadiness{Blocked: restriction.Blocked}
 			if !restriction.ReadyAfter.IsZero() {
 				entry.ReadyAfter = restriction.ReadyAfter.Format(time.RFC3339Nano)
 			}
@@ -411,14 +411,64 @@ func (projection *wireProjection) routine(r d.Routine) *v.Routine {
 }
 
 func eventToProto(event d.Event) *v.CalendarEvent {
-	return &v.CalendarEvent{Id: event.ID, Title: event.Title, Subject: event.Subject, Notes: event.Notes, Location: event.Location, Availability: event.Availability, Timezone: event.Timezone, AllDay: event.AllDay, StartDate: event.StartDate, EndDateExclusive: event.EndDateExclusive, StartAt: event.StartAt, EndAt: event.EndAt, Provider: event.Provider, ProviderCalendarId: event.ProviderCalendarID, ProviderEventId: event.ProviderEventID, OccurrenceId: event.OccurrenceID, Revision: event.Revision, Canceled: event.Canceled, CreatedAt: timestamppb.New(event.CreatedAt), UpdatedAt: timestamppb.New(event.UpdatedAt)}
+	out := &v.CalendarEvent{
+		Id: event.ID, Title: event.Title, Subject: event.Subject, Notes: event.Notes, Location: event.Location,
+		Availability: event.Availability, Timezone: event.Timezone, AllDay: event.AllDay,
+		StartDate: event.StartDate, EndDateExclusive: event.EndDateExclusive, StartAt: event.StartAt, EndAt: event.EndAt,
+		Provider: event.Provider, ProviderCalendarId: event.ProviderCalendarID, ProviderEventId: event.ProviderEventID,
+		OccurrenceId: event.OccurrenceID, Revision: event.Revision, Canceled: event.Canceled,
+		CreatedAt: timestamppb.New(event.CreatedAt), UpdatedAt: timestamppb.New(event.UpdatedAt),
+		EventKind: event.EventKind,
+	}
+	if event.MealOrigin != nil {
+		out.MealOrigin = &v.MealOrigin{
+			WorkspaceId: event.MealOrigin.WorkspaceID, PlannedDate: event.MealOrigin.PlannedDate,
+			Slot: event.MealOrigin.Slot, Purpose: event.MealOrigin.Purpose,
+			PlanRevision: event.MealOrigin.PlanRevision, RecipeId: event.MealOrigin.RecipeID,
+			RecipeRevision: event.MealOrigin.RecipeRevision, MethodId: event.MealOrigin.MethodID,
+			Timezone: event.MealOrigin.Timezone,
+		}
+	}
+	if event.NutritionOrigin != nil {
+		out.NutritionOrigin = &v.NutritionOrigin{
+			ContractVersion: int32(event.NutritionOrigin.ContractVersion),
+			WorkspaceId:     event.NutritionOrigin.WorkspaceID, SourceEventId: event.NutritionOrigin.SourceEventID,
+			EventKind: event.NutritionOrigin.EventKind, PlanRevision: event.NutritionOrigin.PlanRevision,
+			RecipeId: event.NutritionOrigin.RecipeID, RecipeRevision: event.NutritionOrigin.RecipeRevision,
+		}
+	}
+	return out
 }
 
 func eventFromProto(event *v.CalendarEvent) d.Event {
 	if event == nil {
 		return d.Event{}
 	}
-	return d.Event{ID: event.Id, Title: event.Title, Subject: event.Subject, Notes: event.Notes, Location: event.Location, Availability: event.Availability, Timezone: event.Timezone, AllDay: event.AllDay, StartDate: event.StartDate, EndDateExclusive: event.EndDateExclusive, StartAt: event.StartAt, EndAt: event.EndAt, Provider: event.Provider, ProviderCalendarID: event.ProviderCalendarId, ProviderEventID: event.ProviderEventId, OccurrenceID: event.OccurrenceId}
+	out := d.Event{
+		ID: event.Id, Title: event.Title, Subject: event.Subject, Notes: event.Notes, Location: event.Location,
+		Availability: event.Availability, Timezone: event.Timezone, AllDay: event.AllDay,
+		StartDate: event.StartDate, EndDateExclusive: event.EndDateExclusive, StartAt: event.StartAt, EndAt: event.EndAt,
+		Provider: event.Provider, ProviderCalendarID: event.ProviderCalendarId, ProviderEventID: event.ProviderEventId,
+		OccurrenceID: event.OccurrenceId, EventKind: event.EventKind,
+	}
+	if event.MealOrigin != nil {
+		out.MealOrigin = &d.MealOrigin{
+			WorkspaceID: event.MealOrigin.WorkspaceId, PlannedDate: event.MealOrigin.PlannedDate,
+			Slot: event.MealOrigin.Slot, Purpose: event.MealOrigin.Purpose,
+			PlanRevision: event.MealOrigin.PlanRevision, RecipeID: event.MealOrigin.RecipeId,
+			RecipeRevision: event.MealOrigin.RecipeRevision, MethodID: event.MealOrigin.MethodId,
+			Timezone: event.MealOrigin.Timezone,
+		}
+	}
+	if event.NutritionOrigin != nil {
+		out.NutritionOrigin = &d.NutritionOrigin{
+			ContractVersion: int(event.NutritionOrigin.ContractVersion),
+			WorkspaceID:     event.NutritionOrigin.WorkspaceId, SourceEventID: event.NutritionOrigin.SourceEventId,
+			EventKind: event.NutritionOrigin.EventKind, PlanRevision: event.NutritionOrigin.PlanRevision,
+			RecipeID: event.NutritionOrigin.RecipeId, RecipeRevision: event.NutritionOrigin.RecipeRevision,
+		}
+	}
+	return out
 }
 
 // optionalMinutes keeps an unset optional minute unset.

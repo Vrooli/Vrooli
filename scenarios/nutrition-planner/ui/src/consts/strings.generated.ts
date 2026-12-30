@@ -699,6 +699,8 @@ export const strings = {
     brand: "layout.brand",
     cachedReadNotice: "layout.cachedReadNotice",
     offlineNotice: "layout.offlineNotice",
+    liveDisconnected: "layout.liveDisconnected",
+    livePermissionLost: "layout.livePermissionLost",
     demo: "layout.demo",
     capture: {
       multiple: "layout.capture.multiple",

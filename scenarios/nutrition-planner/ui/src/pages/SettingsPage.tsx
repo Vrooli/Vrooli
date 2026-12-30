@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { getProfile } from "../api/profile";
 import { WeeklyDraftControls } from "../features/week/WeeklyDraftControls";
+import { readSetupProfile } from "../features/onboarding/setupProfile";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
 import { Bell, Camera, Database, Paintbrush, UserRound, CalendarClock } from "lucide-react";
 import "./SettingsPage.css";
@@ -55,12 +55,19 @@ export function SettingsPage() {
   const [localeError, setLocaleError] = useState(false);
   const localeRequest = useRef(0);
   const [workspaceId, setWorkspaceId] = useState("");
-  const { data: profile } = useQuery({
+  const profileQuery = useQuery({
     queryKey: ["profile", workspaceId],
-    queryFn: async () => await getProfile(workspaceId) ?? null,
+    // Recheck presence on invalidation. Another open view can create or
+    // remove the profile while Settings is mounted.
+    queryFn: async () => {
+      const workspace = await ensureWorkspace();
+      if (workspace.id !== workspaceId) throw new Error("The selected workspace changed.");
+      return await readSetupProfile(workspace) ?? null;
+    },
     enabled: Boolean(workspaceId) && activePane === "you",
     retry: false,
   });
+  const profile = profileQuery.isError ? undefined : profileQuery.data;
   const diets = strings.setupWizard.diets;
   const dietKey = profile && Object.entries(diets).find(([id]) => id === profile.preset)?.[1];
   const rules = profile ? [

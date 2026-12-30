@@ -18,6 +18,7 @@ import { changeFilter, toggleHidden } from "../model/calendar";
 import { useInboxEntry } from "../data/inbox";
 
 const copy = strings.observatory.calendar.event;
+const editorCopy = strings.observatory.calendar.eventEditor;
 const groupCopy = strings.observatory.settings.calendars;
 const GROUP_LABEL = { planner: groupCopy.planner, app: groupCopy.apps, machine: groupCopy.machine } as const;
 /** v4's "Add prep time" block length. */
@@ -125,6 +126,7 @@ function EventBody({ item, timezone, source, closing, onClose }: { item: CalItem
     actions = (
       <div className="dacts">
         <button type="button" className="btn primary" onClick={() => void startFocus()}><Icon name="play" size={14} />{t(copy.startFocus)}</button>
+        {item.kind === "event" && item.sourceId === "planner.tasks" ? <button type="button" className="btn" onClick={() => openDrawer({ kind: "eventEditor", id: item.refId })}><Icon name="cal" size={14} />{t(editorCopy.edit)}</button> : null}
         {item.kind === "routine" ? <button type="button" className="btn" onClick={() => openDrawer({ kind: "routines" })}><Icon name="repeat" size={14} />{t(copy.editRoutine)}</button> : null}
       </div>
     );

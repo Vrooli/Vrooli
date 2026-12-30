@@ -13,9 +13,14 @@ import (
 	"log"
 	"net/http"
 
+	"nutrition-planner/internal/access"
 	"nutrition-planner/internal/middleware"
 	"nutrition-planner/internal/module"
 
+	"github.com/vrooli/api-core/apihttp"
+	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/devrouting"
+	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/schedule"
 
 	"github.com/gorilla/handlers"
@@ -60,7 +65,6 @@ func New(d Deps, modules ...module.Module) *Server {
 		panic("server.New requires Deps.Clock")
 	}
 	s := &Server{deps: d, router: mux.NewRouter()}
-	s.router.Use(middleware.NewSecurityHeadersMiddleware())
 	s.router.Use(middleware.NewLoggingMiddleware(d.Clock, d.Logger))
 	for _, m := range modules {
 		m.Mount(s.router)
@@ -73,4 +77,20 @@ func New(d Deps, modules ...module.Module) *Server {
 // internal/testutil/httpx.NewLiveServer wraps for handler tests.
 func (s *Server) Handler() http.Handler {
 	return handlers.RecoveryHandler()(s.router)
+}
+
+// NewHTTPHandler composes the complete production HTTP handler: the shared
+// baseline security policy wraps the development test-routing boundary, the
+// host-local routing control plane, the access boundary, and the module
+// router in the same order main serves. Security headers are applied exactly
+// once here so every response — including routing, access, and unmatched-route
+// refusals — carries the same policy without per-module duplication.
+func NewHTTPHandler(db *database.RoutedDB, fileRoots *filerouting.RoutedRoots, deps Deps, modules ...module.Module) http.Handler {
+	srv := New(deps, modules...)
+	rootMux := devrouting.LocalMux{ServeMux: http.NewServeMux()}
+	testRouting := devrouting.NewService(db, fileRoots)
+	devrouting.RegisterWithFileRootsService(rootMux, db, fileRoots, testRouting)
+	rootMux.ServeMux.Handle("/", access.Boundary(srv.Handler()))
+	handler := devrouting.LocalTestMode(testRouting.PinnedTestModeMiddleware(rootMux))
+	return apihttp.SecurityHeaders(handler)
 }

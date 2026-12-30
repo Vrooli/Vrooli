@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocation } from "react-router-dom";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test-utils";
+import { refreshLiveData } from "../../api/live";
 import { strings } from "../../consts/strings";
 import { i18n, setLocale } from "../../i18n";
 import { localDateString } from "../../lib/dates";
@@ -1582,4 +1583,61 @@ it.each(["fresh", "replacement", "unresolved"] as const)("reports the reviewed t
   if (disposition === "unresolved") expect(screen.getByText(/Meal needed for 2 portions/)).toBeVisible();
   expect(receipt).toHaveTextContent("Overnight oats Locked");
   expect(within(receipt).getByRole("link", { name: i18n.t(strings.week.reviewGroceries) })).toHaveAttribute("href", expect.stringContaining("workspace=w1"));
+});
+
+describe("WeekPage live refresh", () => {
+  it("applies a clean remote plan change using the standard fresh read", async () => {
+    const date = localDateString();
+    const oldName = "Old bowl";
+    const newName = "New bowl";
+    const saved: PlanDraft = { occurrences: [{ date, slotName: "dinner", recipeId: "old", recipeName: oldName, locked: false, reason: "Saved" }], unresolved: [], inputReferences: [], runId: "saved", seed: 1, currentRevision: 1n };
+    const latest: PlanDraft = { ...saved, occurrences: [{ ...requireArrayItem(saved.occurrences, 0, "saved dinner"), recipeId: "new", recipeName: newName }], currentRevision: 2n };
+    getPlan.mockResolvedValueOnce({ draft: saved, hasPlan: true }).mockResolvedValue({ draft: latest, hasPlan: true });
+    renderWithProviders(<WeekPage />);
+    expect(await screen.findByText(oldName)).toBeInTheDocument();
+    const controller = new AbortController();
+    await act(async () => { await refreshLiveData(controller.signal); });
+    expect(await screen.findByText(newName)).toBeInTheDocument();
+    expect(screen.queryByText(oldName)).not.toBeInTheDocument();
+    expect(getPlan).toHaveBeenLastCalledWith(
+      expect.objectContaining({ workspaceId: "w1", fromDate: date, toDate: expect.any(String) }),
+      expect.objectContaining({ fresh: true, signal: controller.signal }),
+    );
+  });
+
+  it("keeps unsaved local edits and requires review when a remote revision arrives", async () => {
+    const date = localDateString();
+    const savedName = "Saved bowl";
+    const remoteName = "Remote bowl";
+    const saved: PlanDraft = { occurrences: [{ date, slotName: "dinner", recipeId: "saved", recipeName: savedName, locked: false, reason: "Saved" }], unresolved: [], inputReferences: [], runId: "saved", seed: 1, currentRevision: 4n };
+    const latest: PlanDraft = { ...saved, occurrences: [{ ...requireArrayItem(saved.occurrences, 0, "saved dinner"), recipeId: "remote", recipeName: remoteName }], currentRevision: 5n };
+    getPlan.mockResolvedValueOnce({ draft: saved, hasPlan: true }).mockResolvedValue({ draft: latest, hasPlan: true });
+    const user = userEvent.setup();
+    renderWithProviders(<WeekPage />);
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.week.lock) }));
+    expect(screen.getByRole("button", { name: i18n.t(strings.week.save) })).toBeEnabled();
+    const controller = new AbortController();
+    await act(async () => { await refreshLiveData(controller.signal); });
+    const review = await screen.findByRole("region", { name: i18n.t(strings.week.staleRegion) });
+    expect(review).toHaveTextContent(`${savedName} → ${remoteName}`);
+    expect(screen.getByText(savedName)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: i18n.t(strings.week.save) })).toBeDisabled();
+    expect(applyPlan).not.toHaveBeenCalled();
+  });
+
+  it("keeps the saved receipt when live refresh observes the same revision", async () => {
+    const date = localDateString();
+    const saved: PlanDraft = { occurrences: [{ date, slotName: "dinner", recipeId: "dinner", recipeName: "Dinner", locked: false, reason: "Saved" }], unresolved: [], inputReferences: [], runId: "saved", seed: 1, currentRevision: 4n };
+    const latest: PlanDraft = { ...saved, currentRevision: 5n, occurrences: [{ ...requireArrayItem(saved.occurrences, 0, "saved dinner"), locked: true }] };
+    getPlan.mockResolvedValueOnce({ draft: saved, hasPlan: true }).mockResolvedValue({ draft: latest, hasPlan: true });
+    applyPlan.mockResolvedValue({ revision: 5n });
+    const user = userEvent.setup();
+    renderWithProviders(<WeekPage />);
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.week.lock) }));
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.week.save) }));
+    expect(await screen.findByRole("region", { name: i18n.t(strings.week.savedChangesRegion) })).toBeInTheDocument();
+    await act(async () => { await refreshLiveData(new AbortController().signal); });
+    expect(screen.getByRole("region", { name: i18n.t(strings.week.savedChangesRegion) })).toBeInTheDocument();
+    expect(applyPlan).toHaveBeenCalledTimes(1);
+  });
 });

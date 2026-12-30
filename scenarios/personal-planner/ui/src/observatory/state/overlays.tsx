@@ -11,6 +11,7 @@ import type { IsoDate } from "../model/time";
 export type DrawerState =
   | { kind: "task"; id: string }
   | { kind: "event"; id: string }
+  | { kind: "eventEditor"; id?: string }
   | { kind: "inbox"; id: string }
   /** Give work a time; `inbox` marks `id` as an Inbox item of that kind (an app's request), decided by triage. */
   | { kind: "place"; id: string; inbox?: InboxItemKind }

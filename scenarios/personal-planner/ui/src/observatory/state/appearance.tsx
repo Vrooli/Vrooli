@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { placeFromTimeZone, resolveTheme, skyAt, type SkyMode, type SkyNow, type SkyPlace, type Theme } from "../sky/sun";
+import { browserZone } from "../model/clock";
 import { setHourCycle, type HourCycle } from "../model/time";
 import { usePreferences } from "./preferences";
 
@@ -51,14 +52,6 @@ function useMinuteClock(): Date {
   return now;
 }
 
-function currentTimeZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone;
-  } catch {
-    return "";
-  }
-}
-
 /**
  * Browser and phone chrome (status bar, Safari toolbar tint) take the top of
  * the current sky. The colour is read from the stylesheet's `--sky-top`, so
@@ -86,7 +79,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   const phone = useMediaQuery(`(max-width: ${PHONE_MAX_WIDTH}px)`);
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const now = useMinuteClock();
-  const place = useMemo<SkyPlace>(() => prefs.skyPlace ?? placeFromTimeZone(currentTimeZone(), now), [prefs.skyPlace, now]);
+  const place = useMemo<SkyPlace>(() => prefs.skyPlace ?? placeFromTimeZone(browserZone(), now), [prefs.skyPlace, now]);
   const sky = useMemo(() => skyAt(now, place), [now, place]);
   const target = resolveTheme(prefs.sky, sky);
   const [theme, setTheme] = useState<Theme>(target);

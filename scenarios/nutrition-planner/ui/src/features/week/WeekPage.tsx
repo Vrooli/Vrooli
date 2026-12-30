@@ -9,6 +9,9 @@ import { strings } from "../../consts/strings";
 import { NoochIcon } from "../../nooch/icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { dismissWeeklyDraft, weeklyDraftQueryKey, type WeeklyDraftProposal } from "../../api/weeklyDrafts";
+import { mealPlanQueryKey } from "../../api/queryKeys";
+import { useLiveBusy } from "../../lib/useLiveBusy";
+import { useLiveRefresh } from "../../lib/useLiveRefresh";
 import { WeekDayEnergy } from "./WeekDayEnergy";
 import { WeekPlanTools } from "./WeekPlanTools";
 import { SavedWeekNutrition } from "./SavedWeekNutrition";
@@ -400,6 +403,7 @@ export function WeekPage() {
         }
       }
       if (mounted) {
+        cache.setQueryData(mealPlanQueryKey(workspace.id, dates[0] ?? "", dates[6] ?? ""), saved);
         setDraft(proposal ?? saved.draft);
         if (generationError) setError(generationError);
         if (proposal?.checkoutBudget) setBudgetDraft(proposal);
@@ -412,7 +416,7 @@ export function WeekPage() {
       }
     }).catch((err: unknown) => { if (mounted) { setError(operationError(err, copy.loadFailed)); setLoad({ dates, reload, status: "error" }); } });
     return () => { mounted = false; };
-  }, [dates, loadScheduledDraft, reload]);
+  }, [cache, dates, loadScheduledDraft, reload]);
 
   function reviewScheduledDraft(proposal: WeeklyDraftProposal) {
     if (proposal.fromDate === dates[0] && savedDraft) {
@@ -774,6 +778,41 @@ export function WeekPage() {
   const openMealMove = hasPlan && !draftNeedsSave && !reviewingDraft && !staleConflict && !staleSwapIntent && moveDates.length
     ? (source: PrepSlot, destination?: PrepSlot) => { setMealMoveSaved(false); setMealMove({ source, destination }); }
     : undefined;
+  const liveBusy = saving || generating || savingSwap || Boolean(swapDate) || Boolean(mealMove) || staleConflict;
+  useLiveBusy(liveBusy);
+  useLiveRefresh(async (signal) => {
+    if (!workspaceId || state !== "ready" || !draft || liveBusy) return;
+    const latest = await getPlan({ workspaceId, fromDate: dates[0] ?? "", toDate: dates[6] ?? "" }, { fresh: true, signal });
+    if (signal.aborted) return;
+    cache.setQueryData(mealPlanQueryKey(workspaceId, dates[0] ?? "", dates[6] ?? ""), latest);
+    if (latest.draft.currentRevision === draft.currentRevision && latest.hasPlan === hasPlan) {
+      // A local save produces its own cursor advance; keep the saved receipt
+      // and any open editor untouched when the plan is already current.
+      setSavedMealEligibility(latest.savedMealEligibility);
+      setLatestSwapUndoId(latest.latestUndo?.id);
+      return;
+    }
+    const dirty = Boolean(savedDraft && (draft.occurrences !== savedDraft.occurrences || draft.unresolved !== savedDraft.unresolved
+      || draftNeedsSave || draft.checkoutBudget));
+    if (dirty) {
+      setRemoteDraft(latest.draft);
+      setRemoteHasPlan(latest.hasPlan);
+      setRemoteMealEligibility(latest.savedMealEligibility);
+      const result = mergeWeekDraft(savedDraft ?? draft, draft, latest.draft);
+      setMergeCandidate(result.conflicts.length === 0 ? result.draft : undefined);
+      setMergeConflicts(result.conflicts);
+      setStaleConflict(true);
+      return;
+    }
+    setDraft(latest.draft);
+    setSavedDraft(latest.draft);
+    setHasPlan(latest.hasPlan);
+    setSavedMealEligibility(latest.savedMealEligibility);
+    setLatestSwapUndoId(latest.latestUndo?.id);
+    setPrepNeedsRefresh(false);
+    setAppliedReview(undefined);
+    setError("");
+  }, state === "ready" && Boolean(workspaceId));
 
   function applyMealMove(moved: PlanDraft, destination: PrepSlot, undoId?: string) {
     const visible = new Set(dates);

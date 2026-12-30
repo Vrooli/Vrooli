@@ -6,6 +6,7 @@ import { bindWorkspace, WORKSPACE_RECHECK_EVENT } from "../../api/client";
 import { StandaloneScreen } from "../../components/StandaloneScreen";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
+import { WorkspaceLiveChanges } from "../../observatory/data/liveChanges";
 import { AccessSkeleton } from "../../observatory/ui/Skeleton";
 import { SessionContext, useWorkspaceSession } from "./workspaceSession";
 
@@ -18,6 +19,9 @@ export function WorkspaceAccess({ children }: { children: ReactNode }) {
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState<AccessMessage | null>(null);
   const sessionRef = useRef<WorkspaceSession | null>();
+  const hadSession = useRef(false);
+  const locked = useRef(false);
+  const requestSeq = useRef(0);
   const inFlight = useRef<Promise<void>>();
 
   const updateSession = useCallback((next: WorkspaceSession | null) => {
@@ -26,24 +30,47 @@ export function WorkspaceAccess({ children }: { children: ReactNode }) {
     setSession(next);
   }, []);
 
-  const checkSession = useCallback((lockWorkspace = false) => {
+  const checkSession = useCallback((lockWorkspace = false, userRetry = false) => {
+    if (locked.current && !userRetry) return;
     if (lockWorkspace) {
       bindWorkspace(null);
       setChecking(true);
     }
-    if (inFlight.current) return;
+    if (inFlight.current && !userRetry) return;
+    const seq = ++requestSeq.current;
     inFlight.current = getWorkspaceSession().then((next) => {
-      if (sessionRef.current && !next) setMessage(strings.workspaceAccess.sessionExpired);
-      else setMessage(null);
+      if (seq !== requestSeq.current) return;
+      if (locked.current && !userRetry) return;
+      if (next) {
+        locked.current = false;
+        hadSession.current = true;
+        setMessage(null);
+      } else {
+        setMessage(hadSession.current ? strings.workspaceAccess.sessionExpired : null);
+      }
       updateSession(next);
     }).catch(() => {
+      if (seq !== requestSeq.current) return;
+      if (locked.current && !userRetry) return;
       updateSession(null);
       setMessage(strings.workspaceAccess.statusUnavailable);
     }).finally(() => {
+      if (seq !== requestSeq.current) return;
       inFlight.current = undefined;
       setChecking(false);
     });
   }, [updateSession]);
+
+  // A denied live feed hides the whole workspace until the owner explicitly
+  // asks to verify the session and access again. Background focus/timer checks
+  // must not silently re-enter the workspace while this lock is held.
+  const denyAccess = useCallback(() => {
+    locked.current = true;
+    updateSession(null);
+    setMessage(strings.workspaceAccess.liveDenied);
+  }, [updateSession]);
+
+  const retry = useCallback(() => checkSession(true, true), [checkSession]);
 
   useEffect(() => {
     checkSession();
@@ -68,7 +95,7 @@ export function WorkspaceAccess({ children }: { children: ReactNode }) {
   }, [checkSession]);
 
   if (session && !checking) {
-    return <Workspace key={session.workspace} session={session}>{children}</Workspace>;
+    return <Workspace key={session.workspace} session={session} onDenied={denyAccess}>{children}</Workspace>;
   }
 
   // No workspace verified yet: paint the app frame as a skeleton so the first
@@ -81,16 +108,19 @@ export function WorkspaceAccess({ children }: { children: ReactNode }) {
       <img src="public/icon-192.png" alt="" width={44} height={44} />
       <h1 id="planner-access-heading" className="serif">{t(strings.app.title)}</h1>
       <p className="muted" role="status">{t(message ?? strings.workspaceAccess.workspaceUnavailable)}</p>
-      <button type="button" className="btn" onClick={() => checkSession(true)}>{t(strings.workspaceAccess.retryStatus)}</button>
+      <button type="button" className="btn" onClick={retry}>{t(strings.workspaceAccess.retryStatus)}</button>
     </StandaloneScreen>
   );
 }
 
-function Workspace({ session, children }: { session: WorkspaceSession; children: ReactNode }) {
+function Workspace({ session, children, onDenied }: { session: WorkspaceSession; children: ReactNode; onDenied: () => void }) {
   const [client] = useState(() => new QueryClient());
   useEffect(() => () => client.clear(), [client]);
   return <QueryClientProvider client={client}>
-    <SessionContext.Provider value={session}>{children}</SessionContext.Provider>
+    <SessionContext.Provider value={session}>
+      <WorkspaceLiveChanges workspace={session.workspace} onDenied={onDenied} />
+      {children}
+    </SessionContext.Provider>
   </QueryClientProvider>;
 }
 
