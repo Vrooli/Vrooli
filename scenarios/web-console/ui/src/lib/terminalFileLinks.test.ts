@@ -186,11 +186,11 @@ describe("linkAtCell inside a TUI quote gutter", () => {
   // row. The rule is chrome: the path continues after it, and a tap on a
   // continuation row must skip the gutter rather than treat it as content.
   const ROWS = [
-    "  ┃  backdrop to close, and stop propagation /home/matthalloran8/.vrooli/",
+    "  ┃  backdrop to close, and stop propagation /home/operator/.vrooli/",
     "  ┃  cache/vrooli/web-console/uploads/8f70374f-c348-4dab-93da-",
     "  ┃  3f2cb61d1ce9/IMG_2730.jpeg",
   ];
-  const PATH = "/home/matthalloran8/.vrooli/cache/vrooli/web-console/uploads/8f70374f-c348-4dab-93da-3f2cb61d1ce9/IMG_2730.jpeg";
+  const PATH = "/home/operator/.vrooli/cache/vrooli/web-console/uploads/8f70374f-c348-4dab-93da-3f2cb61d1ce9/IMG_2730.jpeg";
 
   it.each([
     [0, 50],
@@ -221,13 +221,13 @@ describe("linkAtCell inside a TUI quote gutter", () => {
 
   it("keeps two quoted paths on one row separate while stitching each wrap", () => {
     const rows = [
-      "  ┃  Wrong again /home/matthalloran8/.vrooli/cache/vrooli/web-console/",
+      "  ┃  Wrong again /home/operator/.vrooli/cache/vrooli/web-console/",
       "  ┃  uploads/8f70374f-c348-4dab-93da-3f2cb61d1ce9/IMG_2739.jpeg /home/",
-      "  ┃  matthalloran8/.vrooli/cache/vrooli/web-console/uploads/8f70374f-",
+      "  ┃  operator/.vrooli/cache/vrooli/web-console/uploads/8f70374f-",
       "  ┃  c348-4dab-93da-3f2cb61d1ce9/IMG_2741.jpeg",
     ];
-    const first = "/home/matthalloran8/.vrooli/cache/vrooli/web-console/uploads/8f70374f-c348-4dab-93da-3f2cb61d1ce9/IMG_2739.jpeg";
-    const second = "/home/matthalloran8/.vrooli/cache/vrooli/web-console/uploads/8f70374f-c348-4dab-93da-3f2cb61d1ce9/IMG_2741.jpeg";
+    const first = "/home/operator/.vrooli/cache/vrooli/web-console/uploads/8f70374f-c348-4dab-93da-3f2cb61d1ce9/IMG_2739.jpeg";
+    const second = "/home/operator/.vrooli/cache/vrooli/web-console/uploads/8f70374f-c348-4dab-93da-3f2cb61d1ce9/IMG_2741.jpeg";
     expect(linkAtCell(fakeTerminal(rows, 77), 1, 10)?.value).toBe(first);
     expect(linkAtCell(fakeTerminal(rows, 77), 1, 68)?.value).toBe(second);
     expect(linkAtCell(fakeTerminal(rows, 77), 3, 10)?.value).toBe(second);
@@ -239,11 +239,11 @@ describe("linkAtCell across unindented prose wrapping", () => {
   // rows are flush left (no hanging indent), and the renderer breaks at path
   // separators, so line lengths differ from row to row.
   const ROWS = [
-    "backdrop to close, and stop propagation /home/matthalloran8/.vrooli/",
+    "backdrop to close, and stop propagation /home/operator/.vrooli/",
     "cache/vrooli/web-console/uploads/8f70374f-c348-4dab-93da-",
     "3f2cb61d1ce9/IMG_2730.jpeg",
   ];
-  const PATH = "/home/matthalloran8/.vrooli/cache/vrooli/web-console/uploads/8f70374f-c348-4dab-93da-3f2cb61d1ce9/IMG_2730.jpeg";
+  const PATH = "/home/operator/.vrooli/cache/vrooli/web-console/uploads/8f70374f-c348-4dab-93da-3f2cb61d1ce9/IMG_2730.jpeg";
 
   it.each([
     [0, 45],
@@ -271,9 +271,9 @@ describe("linkAtCell across a short content width with an unremarkable seam", ()
 describe("linkAtCell does not over-join", () => {
   it.each([30, 59, 60, 62, 75, 76, 78, 80])("selects only a printed report path between shell prompts at %i columns", async (cols) => {
     const term = new Terminal({ cols, rows: 12, allowProposedApi: true });
-    const prompt = "matthalloran8@swarminator:~/Vrooli$ ";
+    const prompt = "operator@swarminator:~/Vrooli$ ";
     const command = "~/.vrooli/portfolio/steward/run.sh show";
-    const path = "/home/matthalloran8/.vrooli/portfolio/pages/2026-11-17.html";
+    const path = "/home/operator/.vrooli/portfolio/pages/2026-11-17.html";
     try {
       await new Promise<void>((resolve) => { term.write(`${prompt}${command}\r\n${path}\r\n${prompt}`, resolve); });
       const firstOutputRow = Math.ceil((prompt.length + command.length) / cols);
@@ -305,7 +305,7 @@ describe("linkAtCell does not over-join", () => {
   });
 
   it("does not fuse a command that ended on a separator into the next shell prompt", () => {
-    const term = fakeTerminal(["cd /tmp/", "matthalloran8@swarminator:~/Vrooli$ ls"], 80);
+    const term = fakeTerminal(["cd /tmp/", "operator@swarminator:~/Vrooli$ ls"], 80);
     expect(linkAtCell(term, 0, 4)).toEqual({ kind: "file", value: "/tmp/", text: "/tmp/" });
   });
 

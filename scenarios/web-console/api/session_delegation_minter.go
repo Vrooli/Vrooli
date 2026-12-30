@@ -13,14 +13,15 @@ import (
 	accountsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-authenticator/v1/accounts/accounts_v1connect"
 )
 
-// sessionDelegationResource is the resource the delegation is audience-scoped
-// to. It is deliberately EMPTY: scenario-authenticator resolves an empty
-// resource to the realm DEFAULT audience (scenario-authenticator:default),
-// which is exactly what agent-manager's owner-identity verifier accepts out of
-// the box (it defaults to scenario-authenticator:default when
-// VROOLI_AUTH_SCENARIO_AUDIENCE is unset). A named resource would be refused
-// unless that resource audience is registered in the deployment.
-const sessionDelegationResource = ""
+// The attached run is verified by Agent Manager. The realm default
+// audience cannot establish ownership for this specific recipient.
+func sessionDelegationRequest(sessionID, rawCredential string) *accountsv1.MintSessionDelegationRequest {
+	return &accountsv1.MintSessionDelegationRequest{
+		AccessToken: bearerTokenValue(rawCredential),
+		WcSessionId: sessionID,
+		Resource:    "agent-manager",
+	}
+}
 
 // mintSessionDelegation authenticates to scenario-authenticator with the
 // operator's own verified credential and mints a short-lived, session-scoped
@@ -43,14 +44,8 @@ func mintSessionDelegation(ctx context.Context, sessionID, rawCredential string)
 		return false
 	}
 	client := accountsconnect.NewAccountsServiceClient(&http.Client{Timeout: 5 * time.Second}, base)
-	resp, err := client.MintSessionDelegation(ctx, connect.NewRequest(&accountsv1.MintSessionDelegationRequest{
-		AccessToken: bearerTokenValue(rawCredential),
-		WcSessionId: sessionID,
-		Resource:    sessionDelegationResource,
-	}))
+	resp, err := client.MintSessionDelegation(ctx, connect.NewRequest(sessionDelegationRequest(sessionID, rawCredential)))
 	if err != nil {
-		// A refusal (non-human caller, unverifiable credential) is expected and
-		// benign: the session simply attaches unattributed. Do not surface it.
 		// A refusal (non-human caller, unverifiable credential) is expected and
 		// benign: the session simply attaches unattributed.
 		log.Printf("session-delegation: mint declined for session %s (attaches unattributed)", sessionID)

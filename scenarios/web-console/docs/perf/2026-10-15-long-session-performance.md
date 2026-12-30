@@ -144,12 +144,12 @@ cold-load/measurement and pre-existing fixture debt is explicitly retained above
 ## Durable capture artifacts
 
 Desktop baseline: Performance Health audit trace:
-`/home/matthalloran8/.vrooli/data/vrooli/browser-automation-studio_shadow/captures/e8149728-a899-4434-ae05-f83d6d5c635a/e92a354c-3e2d-4ea4-9296-968e19f971ae/performance/performance.json`.
+`/home/operator/.vrooli/data/vrooli/browser-automation-studio_shadow/captures/e8149728-a899-4434-ae05-f83d6d5c635a/e92a354c-3e2d-4ea4-9296-968e19f971ae/performance/performance.json`.
 
-- `baseline-mobile`: execution `ff3ccb32-854a-4247-bc95-5f504588df5e`; trace `/home/matthalloran8/.vrooli/data/vrooli/browser-automation-studio/captures/853e45c7-a409-487a-95b2-c51d04e795fd/ff3ccb32-854a-4247-bc95-5f504588df5e/performance/performance.json`.
-- `final2-mobile`: execution `80527e58-bd4d-4314-8809-c13892956d3b`; trace `/home/matthalloran8/.vrooli/data/vrooli/browser-automation-studio/captures/9a00f8fb-4a9e-46ef-9e87-6cbcf58a7419/80527e58-bd4d-4314-8809-c13892956d3b/performance/performance.json`.
-- `final3-mobile`: execution `afa04801-ee72-40f1-b3da-469730e4c5d4`; trace `/home/matthalloran8/.vrooli/data/vrooli/browser-automation-studio/captures/3bfc1e39-f247-43ff-9ccc-089087445e8b/afa04801-ee72-40f1-b3da-469730e4c5d4/performance/performance.json`.
-- `final2-desktop`: execution `85b9a410-3771-4604-ad68-481a79c26261`; trace `/home/matthalloran8/.vrooli/data/vrooli/browser-automation-studio/captures/cb1cf3d2-1bd4-48e5-a275-26b8335897cf/85b9a410-3771-4604-ad68-481a79c26261/performance/performance.json`.
+- `baseline-mobile`: execution `ff3ccb32-854a-4247-bc95-5f504588df5e`; trace `/home/operator/.vrooli/data/vrooli/browser-automation-studio/captures/853e45c7-a409-487a-95b2-c51d04e795fd/ff3ccb32-854a-4247-bc95-5f504588df5e/performance/performance.json`.
+- `final2-mobile`: execution `80527e58-bd4d-4314-8809-c13892956d3b`; trace `/home/operator/.vrooli/data/vrooli/browser-automation-studio/captures/9a00f8fb-4a9e-46ef-9e87-6cbcf58a7419/80527e58-bd4d-4314-8809-c13892956d3b/performance/performance.json`.
+- `final3-mobile`: execution `afa04801-ee72-40f1-b3da-469730e4c5d4`; trace `/home/operator/.vrooli/data/vrooli/browser-automation-studio/captures/3bfc1e39-f247-43ff-9ccc-089087445e8b/afa04801-ee72-40f1-b3da-469730e4c5d4/performance/performance.json`.
+- `final2-desktop`: execution `85b9a410-3771-4604-ad68-481a79c26261`; trace `/home/operator/.vrooli/data/vrooli/browser-automation-studio/captures/cb1cf3d2-1bd4-48e5-a275-26b8335897cf/85b9a410-3771-4604-ad68-481a79c26261/performance/performance.json`.
 
 Analyses and comparison: `/tmp/wc-perf-*-analysis.json` and `/tmp/wc-perf-mobile-comparison.json`. Full traces remain in the BAS-owned capture locations above.
 
@@ -205,7 +205,7 @@ for five sessions (including duplicate foreground loading). The repaired focused
 cohort passed 119 tests across 15 files before final scenario validation.
 
 Successful baseline startup trace:
-`/home/matthalloran8/.vrooli/data/vrooli/browser-automation-studio_shadow/captures/70996ff6-5f37-451c-9723-ac77574cd07f/4a78aa65-22be-4b7d-b63c-e13cd67d41e4/performance/performance.json`.
+`/home/operator/.vrooli/data/vrooli/browser-automation-studio_shadow/captures/70996ff6-5f37-451c-9723-ac77574cd07f/4a78aa65-22be-4b7d-b63c-e13cd67d41e4/performance/performance.json`.
 Performance Health analysis: `/tmp/wc-followup-startup-before-analysis.json`.
 It waits for the actual existing heartbeat Messages view, rather than measuring
 only the launch screen. The assertion-free flow uses the supported session deep
@@ -257,7 +257,7 @@ so its total script bytes must not be compared with startup-only bytes.
 The real transcript grew naturally from 574 to **588** events during the audit.
 The final profile is a successful real-data capture, but is not a controlled
 comparison of identical message content. Trace:
-`/home/matthalloran8/.vrooli/data/vrooli/browser-automation-studio_shadow/captures/093fb811-764a-4fb4-95f6-19eb19b4b87f/6e83b5cb-5961-451f-adcd-d22c398ea48d/performance/performance.json`.
+`/home/operator/.vrooli/data/vrooli/browser-automation-studio_shadow/captures/093fb811-764a-4fb4-95f6-19eb19b4b87f/6e83b5cb-5961-451f-adcd-d22c398ea48d/performance/performance.json`.
 Analysis: `/tmp/wc-followup-startup-final-analysis.json`. LCP was 2,988 → 2,508ms,
 while long-task time was 2,332 → 3,880ms and Workspace average subtree commit
 5.0 → 5.8ms. These mixed results, changed live content and host swap-pressure

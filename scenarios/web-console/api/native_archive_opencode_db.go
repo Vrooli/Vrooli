@@ -109,6 +109,7 @@ func refreshOpenCodeDatabaseSnapshots(ctx context.Context, databasePath, cacheRo
 	}
 	defer rows.Close()
 	writer := openCodeSessionSnapshotWriter{root: cacheRoot, active: map[string]struct{}{}}
+	defer writer.discard()
 	var sessionID, messageID string
 	var info []byte
 	var parts []json.RawMessage
@@ -218,9 +219,8 @@ type openCodeSessionSnapshotWriter struct {
 	root     string
 	active   map[string]struct{}
 	session  string
-	file     *os.File
+	file     *agenttranscript.OpenCodeSnapshot
 	buffered *bufio.Writer
-	tempPath string
 }
 
 func (w *openCodeSessionSnapshotWriter) beginSession(sessionID string) error {
@@ -230,11 +230,11 @@ func (w *openCodeSessionSnapshotWriter) beginSession(sessionID string) error {
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		return err
 	}
-	file, err := os.CreateTemp(directory, ".opencode-snapshot-*.tmp")
+	file, err := agenttranscript.NewOpenCodeSnapshot(filepath.Join(directory, "messages.json"), ".opencode-snapshot-*.tmp")
 	if err != nil {
 		return err
 	}
-	w.file, w.tempPath = file, file.Name()
+	w.file = file
 	w.buffered = bufio.NewWriterSize(file, 64*1024)
 	return nil
 }
@@ -247,73 +247,59 @@ func (w *openCodeSessionSnapshotWriter) write(_ string, line []byte) error {
 	return err
 }
 
+func (w *openCodeSessionSnapshotWriter) discard() {
+	if w.file != nil {
+		w.file.Close()
+	}
+	w.file, w.buffered = nil, nil
+}
+
 func (w *openCodeSessionSnapshotWriter) finishSession() error {
 	if w.file == nil {
 		return nil
 	}
+	defer w.discard()
 	if err := w.buffered.Flush(); err != nil {
-		_ = w.file.Close()
-		w.file = nil
 		return err
 	}
-	if err := w.file.Sync(); err != nil {
-		_ = w.file.Close()
-		w.file = nil
-		return err
-	}
-	if err := w.file.Close(); err != nil {
-		w.file = nil
+	staged, _, err := w.file.Finish()
+	if err != nil || staged == "" {
 		return err
 	}
 	destination := filepath.Join(w.root, w.session, "messages.json")
-	if existing, err := os.Open(destination); err == nil {
-		defer existing.Close()
-		currentHash, newHash := sha256.New(), sha256.New()
-		if _, err := io.Copy(currentHash, existing); err != nil {
-			return err
-		}
-		temporary, err := os.Open(w.tempPath)
-		if err != nil {
-			return err
-		}
-		if _, err := io.Copy(newHash, temporary); err != nil {
-			temporary.Close()
-			return err
-		}
-		if _, err := temporary.Seek(0, io.SeekStart); err != nil {
-			temporary.Close()
-			return err
-		}
-		if string(currentHash.Sum(nil)) == string(newHash.Sum(nil)) {
-			temporary.Close()
-			_ = os.Remove(w.tempPath)
-		} else {
-			destinationFile, err := os.OpenFile(destination, os.O_WRONLY|os.O_TRUNC, 0o600)
-			if err == nil {
-				_, err = io.Copy(destinationFile, temporary)
-				if err == nil {
-					err = destinationFile.Sync()
-				}
-				closeErr := destinationFile.Close()
-				if err == nil {
-					err = closeErr
-				}
-			}
-			temporary.Close()
-			if err != nil {
-				return fmt.Errorf("update OpenCode native session snapshot: %w", err)
-			}
-			_ = os.Remove(w.tempPath)
-		}
-	} else if errors.Is(err, os.ErrNotExist) {
-		if err := os.Rename(w.tempPath, destination); err != nil {
-			return fmt.Errorf("commit OpenCode native session snapshot: %w", err)
-		}
-	} else {
+	info, err := os.Lstat(destination)
+	if os.IsNotExist(err) {
+		return os.Rename(staged, destination)
+	}
+	if err != nil {
 		return err
 	}
-	w.file, w.buffered, w.tempPath = nil, nil, ""
-	return nil
+	if !info.Mode().IsRegular() {
+		return errors.New("invalid OpenCode session cache")
+	}
+	// Preserve the inode associated with the existing tail checkpoint.
+	src, err := os.Open(staged)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	dst, err := os.OpenFile(destination, os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	opened, err := dst.Stat()
+	if err != nil || !os.SameFile(opened, info) {
+		dst.Close()
+		return errors.New("OpenCode snapshot replaced during commit")
+	}
+	size, err := io.Copy(dst, src)
+	if err == nil {
+		err = dst.Truncate(size)
+	}
+	if err == nil {
+		err = dst.Sync()
+	}
+	return errors.Join(err, dst.Close())
 }
 
 func (w *openCodeSessionSnapshotWriter) removeMissingSessions() error {

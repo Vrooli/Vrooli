@@ -423,7 +423,7 @@ func (j *backupJourney) browserRestart(t *testing.T, old string) string {
 	t.Helper()
 	evidence := os.Getenv("CODING_BACKUP_EVIDENCE")
 	if evidence == "" {
-		evidence = "/home/matthalloran8/.vrooli/evidence/agent-connect/t2-backup-browser"
+		evidence = filepath.Join(os.Getenv("HOME"), ".vrooli/evidence/agent-connect/t2-backup-browser")
 	}
 	if err := os.MkdirAll(evidence, 0700); err != nil {
 		t.Fatal(err)
@@ -451,7 +451,7 @@ func (j *backupJourney) browserRestart(t *testing.T, old string) string {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("python3", script, served.URL, old, evidence)
-	cmd.Env = append(os.Environ(), "BACKUP_LOCAL_TOKEN="+j.token, "PYTHONPATH=/home/matthalloran8/.local/lib/python3.12/site-packages")
+	cmd.Env = append(os.Environ(), "BACKUP_LOCAL_TOKEN="+j.token, "PYTHONPATH="+filepath.Join(os.Getenv("HOME"), ".local/lib/python3.12/site-packages"))
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("operated backup UI: %v\n%s", err, output)

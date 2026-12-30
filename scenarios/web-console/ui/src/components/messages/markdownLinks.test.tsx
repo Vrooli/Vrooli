@@ -70,7 +70,7 @@ it("offers the tunnel first for a local scenario link when reading from a remote
 });
 
 it.each(["natural", "demonstration"])("previews the %s recording from a file URL", async (mode) => {
-  const path = `/home/matthalloran8/Videos/Aquila/device-control-${mode}.mp4`;
+  const path = `/home/operator/Videos/Aquila/device-control-${mode}.mp4`;
   const preview = vi.fn();
   function Recording() {
     const open = useMarkdownLinkClick();

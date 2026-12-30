@@ -4,8 +4,8 @@ scenario: web-console
 interactions:
   - workspace-steady-state-hold
 traces:
-  before: /home/matthalloran8/.vrooli/data/vrooli/browser-automation-studio/captures/9687ee12-f2a4-4635-9d38-f8045cf008b8/19e5b001-84b7-4f13-920e-f96e39c8d1f2/performance/performance.json
-  after: /home/matthalloran8/.vrooli/data/vrooli/browser-automation-studio/captures/3833bfd5-1702-435b-a74a-c2b64e98f2e6/46c76bce-c073-4d52-acc7-7a548572e46e/performance/performance.json
+  before: /home/operator/.vrooli/data/vrooli/browser-automation-studio/captures/9687ee12-f2a4-4635-9d38-f8045cf008b8/19e5b001-84b7-4f13-920e-f96e39c8d1f2/performance/performance.json
+  after: /home/operator/.vrooli/data/vrooli/browser-automation-studio/captures/3833bfd5-1702-435b-a74a-c2b64e98f2e6/46c76bce-c073-4d52-acc7-7a548572e46e/performance/performance.json
   flow: scenarios/web-console/bas/flows/perf-terminal-stream.json
 status: fixed
 related_skill_run: performance
