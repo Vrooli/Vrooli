@@ -4,10 +4,90 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	repocontract "github.com/vrooli/repo-contract-go"
 )
+
+func TestWailsGeneratorConcurrentSameBuildIDKeepsSnapshotsIsolated(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	foreign := filepath.Join(os.TempDir(), "desktop-wails-template-shared-id")
+	if err := os.MkdirAll(foreign, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sentinel := filepath.Join(foreign, "sentinel")
+	if err := os.WriteFile(sentinel, []byte("foreign-owned"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(foreign) })
+
+	names := []string{"alpha-desktop", "beta-desktop"}
+	roots := make([]string, len(names))
+	uiDirs := make([]string, len(names))
+	outputs := make([]string, len(names))
+	for i, name := range names {
+		root := t.TempDir()
+		roots[i] = root
+		scenarioRoot := filepath.Join(root, "scenarios", name)
+		apiRoot := filepath.Join(scenarioRoot, "api")
+		if err := os.MkdirAll(filepath.Join(apiRoot, "desktop"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(apiRoot, "go.mod"), []byte("module example.test/"+name+"/api\n\ngo 1.25.0\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(apiRoot, "desktop", "embed.go"), []byte("package desktop\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		uiDirs[i] = filepath.Join(scenarioRoot, "ui", "dist")
+		if err := os.MkdirAll(uiDirs[i], 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(uiDirs[i], "index.html"), []byte("<main>"+name+"</main>"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		outputs[i] = filepath.Join(scenarioRoot, "platforms", WailsStrategyID)
+	}
+
+	var wg sync.WaitGroup
+	statuses := make([]*BuildStatus, len(names))
+	for i := range names {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			store := newMockBuildStore()
+			store.Create("shared-id")
+			service := &DefaultService{vrooliRoot: roots[i], templateDir: filepath.Join("..", "..", "templates"), builds: store}
+			service.runWailsProjectGenerator("shared-id", &DesktopConfig{
+				ScenarioName: names[i], AppName: names[i], AppDisplayName: names[i], AppDescription: "fixture",
+				ScenarioPath: uiDirs[i], OutputPath: outputs[i],
+			})
+			statuses[i], _ = store.Get("shared-id")
+		}()
+	}
+	wg.Wait()
+	for i, status := range statuses {
+		if status == nil || status.Status != "ready" || status.Artifacts["template_snapshot_hash"] == "" {
+			t.Fatalf("concurrent Wails generation %d status = %#v", i, status)
+		}
+		if _, err := os.Stat(filepath.Join(outputs[i], "main.go")); err != nil {
+			t.Fatalf("concurrent Wails output %d missing: %v", i, err)
+		}
+	}
+	if data, err := os.ReadFile(sentinel); err != nil || string(data) != "foreign-owned" {
+		t.Fatalf("foreign Wails snapshot path changed: %q, %v", data, err)
+	}
+	entries, err := os.ReadDir(os.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if entry.Name() != filepath.Base(foreign) && strings.HasPrefix(entry.Name(), "desktop-wails-template-") {
+			t.Fatalf("Wails snapshot retained: %s", entry.Name())
+		}
+	}
+}
 
 func TestWailsGeneratorCreatesInProcessProjectAndCopiesAssets(t *testing.T) {
 	root := t.TempDir()

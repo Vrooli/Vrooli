@@ -146,6 +146,8 @@ func (e *Engine) create(ctx context.Context, r *Rental) error {
 		switch {
 		case errors.Is(err, provider.ErrSoldOut):
 			why, next = whySoldOut, e.nextBest(ctx, r)
+		case errors.Is(err, provider.ErrOnboardingKey):
+			why = whyOnboardingKey
 		case errors.Is(err, provider.ErrKeyRefused):
 			why = whyKeyTurnedDown
 		}
@@ -226,7 +228,14 @@ func (e *Engine) order(ctx context.Context, r *Rental, from provider.Provider) (
 		if err != nil {
 			return spec, fmt.Errorf("prepare first start: %w", err)
 		}
-		spec.UserData = script
+		// The provider is told Bridge's onboarding key, so the server accepts
+		// Bridge from its first boot. The script is still sent for providers
+		// that only run user data, but it is no longer what the join relies on.
+		key, err := e.Bridge.OnboardingKey(ctx)
+		if err != nil {
+			return spec, fmt.Errorf("read the onboarding key: %w", err)
+		}
+		spec.UserData, spec.SSHAuthorizedKey = script, key
 	}
 	return spec, nil
 }
@@ -293,6 +302,16 @@ func (e *Engine) marked(ctx context.Context, r *Rental, from provider.Provider) 
 // started writes down the server the provider gave.
 func (e *Engine) started(ctx context.Context, r *Rental, j journal, server provider.Instance) error {
 	now := e.now()
+	if server.Address == "" {
+		// Some clouds answer a create before the address is known, and the join
+		// needs a host to reach. Read it back at once, and until it arrives the
+		// next looks come at retryEvery rather than at seenEvery (see tend).
+		if from, err := e.provider(r.Provider); err == nil {
+			if got, err := from.Describe(ctx, server.ID); err == nil && got.Address != "" {
+				server.Address = got.Address
+			}
+		}
+	}
 	r.ServerID, r.Address, r.SeenAt = server.ID, server.Address, now
 	r.ToldEnd = r.EndsAt
 	if server.SSHUser != "" {

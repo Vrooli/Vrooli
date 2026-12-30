@@ -3,6 +3,7 @@ package commerce
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -20,6 +21,12 @@ const (
 	checkoutSessionContribution = "supporter_contribution"
 	checkoutSessionHousehold    = "household_license"
 )
+
+// ErrIncludedCreditsRequireAccount marks a checkout for a plan that grants
+// included credits but carries no authenticated business account. Such a plan
+// cannot be sold account-less, so the caller must sign in and select an account
+// rather than see the request reported as an internal server failure.
+var ErrIncludedCreditsRequireAccount = errors.New("select an authenticated account for included credits")
 
 // CheckoutService owns normalized checkout construction, customer identity
 // reuse, coupon selection, provider session creation, and durable local
@@ -118,7 +125,7 @@ func (s *CheckoutService) create(ctx context.Context, item CheckoutItem, success
 		}
 	}
 	if plan.GetMonthlyIncludedCredits() > 0 && businessAccountID == "" {
-		return nil, fmt.Errorf("select an authenticated account for included credits")
+		return nil, ErrIncludedCreditsRequireAccount
 	}
 	amount, err := ResolveCheckoutAmount(plan, item.AmountCents)
 	if err != nil {

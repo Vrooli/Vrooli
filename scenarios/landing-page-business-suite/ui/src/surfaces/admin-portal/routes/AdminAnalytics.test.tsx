@@ -256,6 +256,56 @@ describe('AdminAnalytics [REQ:METRIC-SUMMARY,METRIC-DETAIL,METRIC-FILTER]', () =
     }
   });
 
+  it('distinguishes first recorded visitors from daily traffic', async () => {
+    await renderWithAuth(<AdminAnalytics />);
+    await screen.findByTestId('traffic-series');
+    vi.mocked(api.getTrafficSeries).mockImplementation(async (metric) => ({
+      points: [{ bucket_start: '2026-01-01T00:00:00Z', value: metric === 'first_paid_suite_accounts' ? 2 : 8 }], unit: 'count',
+    }));
+    vi.mocked(api.getTrafficBreakdown).mockResolvedValueOnce({ rows: [
+      { key: '/apps/vega', label: '/apps/vega', visitors: 5, conversions: 2, revenue_minor: 2900, share: 0.625, first_paid_suite_accounts: 1 },
+      { key: '/apps/worlds', label: '/apps/worlds', visitors: 3, conversions: 1, revenue_minor: 0, share: 0.375, first_paid_suite_accounts: 0 },
+    ], total_visitors: 8, exhaustive: true, currency: 'usd' });
+    const toggle = screen.getByRole('checkbox', { name: 'First visits' });
+    await userEvent.click(toggle);
+    expect(await screen.findByText('1 new paid Suite account matched')).toBeInTheDocument();
+    expect(screen.getByText('0 new paid Suite accounts matched')).toBeInTheDocument();
+    expect(await screen.findByText('8 first recorded visitors in this period')).toBeInTheDocument();
+    expect(vi.mocked(api.getTrafficSeries).mock.calls.at(-2)?.[0]).toBe('first_visitors');
+    expect(vi.mocked(api.getTrafficSeries).mock.calls.at(-1)?.[0]).toBe('first_paid_suite_accounts');
+    expect(await screen.findByText(/2 Business Suite accounts with a first paid checkout/)).toBeInTheDocument();
+    expect(vi.mocked(api.getTrafficBreakdown).mock.calls.at(-1)?.[4]).toBe(true);
+    expect(screen.getByTestId('traffic-count-semantics')).toHaveTextContent(/earliest recorded page view/);
+    await userEvent.click(toggle);
+    expect(screen.queryByText(/Business Suite accounts with a first paid checkout/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/first recorded visitors in this period/)).not.toBeInTheDocument();
+    expect(vi.mocked(api.getTrafficSeries).mock.calls.at(-1)?.[0]).toBe('visitors');
+    expect(vi.mocked(api.getTrafficBreakdown).mock.calls.at(-1)?.[4]).toBe(false);
+  });
+
+  it('keeps missing paid account data distinct from zero', async () => {
+    await renderWithAuth(<AdminAnalytics />);
+    await screen.findByTestId('traffic-series');
+    vi.mocked(api.getTrafficSeries).mockImplementation(async (metric) => {
+      if (metric === 'first_paid_suite_accounts') throw new Error('unsupported');
+      return { points: [{ bucket_start: '2026-01-01T00:00:00Z', value: 3 }], unit: 'count' };
+    });
+    await userEvent.click(screen.getByRole('checkbox', { name: 'First visits' }));
+    expect(await screen.findByText('First payment matches unavailable')).toBeInTheDocument();
+    expect(await screen.findByText('First payments unavailable.')).toBeInTheDocument();
+    expect(screen.getByText('3 first recorded visitors in this period')).toBeInTheDocument();
+  });
+
+  it('keeps attribution visible if the first-visit series is unavailable', async () => {
+    await renderWithAuth(<AdminAnalytics />);
+    await screen.findByTestId('traffic-series');
+    vi.mocked(api.getTrafficSeries).mockRejectedValueOnce(new Error('metric unavailable'));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'First visits' }));
+    expect(await screen.findByText(/Traffic observations are temporarily unavailable/)).toBeInTheDocument();
+    expect(screen.getByTestId('traffic-breakdown-rows')).toBeInTheDocument();
+    expect(screen.queryByTestId('traffic-series')).not.toBeInTheDocument();
+  });
+
   it('states when the selected traffic window predates enrichment', async () => {
     vi.mocked(api.getTrafficBreakdown).mockResolvedValue({ rows: [], total_visitors: 0, exhaustive: true, currency: 'usd' });
     vi.mocked(api.getTrafficSeries).mockResolvedValue({ points: [], unit: 'count' });

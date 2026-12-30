@@ -27,8 +27,14 @@ const (
 
 // RequireRead admits any verified principal with the read capability. It is
 // used for release evidence and review retrieval; mutation helpers below keep
-// the stronger actor-specific rules.
+// the stronger actor-specific rules. An undelegated local agent is the
+// operator's own agent and reads the workspace by default (see
+// authn.LocalAgentBaseline and docs/concepts/AUTHORIZATION.md); a delegated
+// agent keeps the grant's limits.
 func RequireRead(ctx context.Context) error {
+	if authn.LocalAgentBaseline(ctx) {
+		return nil
+	}
 	if _, ok := identity.PrincipalFromContext(ctx); !ok {
 		return errors.New("verified deployment-manager principal required")
 	}
@@ -38,9 +44,14 @@ func RequireRead(ctx context.Context) error {
 	return nil
 }
 
-// RequireWrite admits ordinary operations through reviewed owner delegation. Domain handlers still apply their exact identity and
-// approval checks after this boundary.
+// RequireWrite admits ordinary operations through reviewed owner delegation. A
+// local agent is admitted by default; a delegated agent still needs its
+// reviewed operation grant. Domain handlers still apply their exact identity
+// and approval checks after this boundary.
 func RequireWrite(ctx context.Context) error {
+	if authn.LocalAgentBaseline(ctx) {
+		return nil
+	}
 	_, err := authn.RequireOperation(ctx, WriteCapability, "deployment.manage", "deployment-manager:*")
 	return err
 }
@@ -134,11 +145,15 @@ func RequireReadinessEvidencePrincipal(ctx context.Context) (identity.Principal,
 
 // RequireDestructive admits a verified principal carrying the stronger recovery
 // capability through a reviewed deployment operation grant (an agent so
-// delegated is admitted, same as RequireWrite — it is NOT human-only). Recovery
-// handlers still validate the exact release, review, candidate, destination, and
-// owner receipt binding. This boundary is unchanged by the ask-don't-block work;
-// only the release DECISION moved onto the operator-decision rail.
+// delegated is admitted, same as RequireWrite — it is NOT human-only). A local
+// agent is admitted by default, like the local operator. Recovery handlers still
+// validate the exact release, review, candidate, destination, and owner receipt
+// binding. This boundary is unchanged by the ask-don't-block work; only the
+// release DECISION moved onto the operator-decision rail.
 func RequireDestructive(ctx context.Context) error {
+	if authn.LocalAgentBaseline(ctx) {
+		return nil
+	}
 	_, err := authn.RequireOperation(ctx, DestructiveCapability, "deployment.manage", "deployment-manager:*")
 	return err
 }

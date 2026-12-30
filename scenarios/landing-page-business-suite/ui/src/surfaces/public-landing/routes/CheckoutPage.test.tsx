@@ -6,6 +6,8 @@ import { listBusinessAccounts } from '../../../shared/api/auth';
 vi.mock('../../../shared/api/auth', async importOriginal => ({
   ...await importOriginal<typeof import('../../../shared/api/auth')>(), listBusinessAccounts: vi.fn(),
 }));
+const auth = vi.hoisted(() => ({ isAuthenticated: false }));
+vi.mock('../../../app/providers/useUserAuth', () => ({ useUserAuth: () => auth }));
 import { CheckoutPage } from './CheckoutPage';
 import * as api from '../../../shared/api';
 import type { PricingOverview } from '../../../shared/api';
@@ -78,15 +80,21 @@ function renderCheckout(path = '/checkout?price_id=price_solo') {
 describe('CheckoutPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    auth.isAuthenticated = false;
     getPlans.mockResolvedValue(pricing);
     createCheckoutSession.mockImplementation(() => new Promise(() => undefined));
   });
 
   it('reviews monthly credits and binds the selected wallet before contacting Stripe', async () => {
     getPlans.mockResolvedValue({ ...pricing, bundle: { ...pricing.bundle, metadata: { subscription_credits: true } } });
+    auth.isAuthenticated = true;
     vi.mocked(listBusinessAccounts).mockResolvedValue([{ id: 'acct_test', display_name: 'Studio', role: 'owner' }]);
     renderCheckout();
     const confirm = await screen.findByRole('button', { name: 'Continue to Stripe for Studio' });
+    for (const link of screen.getAllByRole('link', { name: 'Account' })) {
+      expect(link).toHaveAttribute('href', '/account');
+    }
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
     expect(screen.getByText(/100 credits with each monthly payment/)).toBeVisible();
     expect(createCheckoutSession).not.toHaveBeenCalled();
     fireEvent.click(confirm);
@@ -354,10 +362,13 @@ describe('CheckoutPage', () => {
     await waitFor(() => { expect(createCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ price_id: 'price_pro' })); });
   });
 
-  it('keeps the free plan outside Stripe checkout', async () => {
+  it('routes legacy free links to current availability without promising a free installer or starting checkout', async () => {
     renderCheckout('/checkout?plan=free');
 
-    expect(await screen.findByRole('heading', { name: 'Start with the free edition' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Check download availability' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View downloads' })).toHaveAttribute('href', '/download');
+    expect(screen.getByText(/may require a plan or trial/)).toBeInTheDocument();
+    expect(screen.queryByText(/free edition|free downloads/i)).not.toBeInTheDocument();
     expect(getPlans).not.toHaveBeenCalled();
     expect(createCheckoutSession).not.toHaveBeenCalled();
   });

@@ -109,6 +109,8 @@ beforeEach(() => {
     vi.mocked(adminHome.useAdminHome).mockReturnValue(homeState());
     render(<BillingDashboard />);
     await waitFor(() => expect(screen.getByText('Launch campaign')).toBeInTheDocument());
+    expect(screen.getByText('Gross payments by campaign')).toBeInTheDocument();
+    expect(screen.getByText(/Verified live USD payments before fees and refunds/)).toHaveTextContent('Test checkouts are excluded.');
     expect(screen.getByText('USD 45.00')).toBeInTheDocument();
   });
 

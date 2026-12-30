@@ -33,6 +33,7 @@ export interface UseTierLimitsFormReturn {
   /** Limits data grouped by tier ID */
   limits: Record<string, TierLimit[]>;
   /** Whether limits are loading */
+  creditWarnings: Record<string, string> | undefined;
   loading: boolean;
   /** Currently saving edit key (tier:limit_key) */
   saving: string | null;
@@ -82,6 +83,7 @@ export interface UseTierLimitsFormReturn {
  */
 export function useTierLimitsForm(): UseTierLimitsFormReturn {
   const [limits, setLimits] = useState<Record<string, TierLimit[]>>({});
+  const [creditWarnings, setCreditWarnings] = useState<Record<string, string>>();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
   const [editedValues, setEditedValues] = useState<Record<string, string>>({});
@@ -115,9 +117,11 @@ export function useTierLimitsForm(): UseTierLimitsFormReturn {
   const fetchLimits = useCallback(async () => {
     try {
       setLoading(true);
+      setCreditWarnings(undefined);
       const data = await fetchAllTierLimits();
       if (!mountedRef.current) return;
-      setLimits(data);
+      setLimits(data.limits);
+      setCreditWarnings(data.warnings);
     } catch (error) {
       if (!mountedRef.current) return;
       addToast({
@@ -215,6 +219,7 @@ export function useTierLimitsForm(): UseTierLimitsFormReturn {
 
   return {
     limits,
+    creditWarnings,
     loading,
     saving,
     editedValues,

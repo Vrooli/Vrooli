@@ -72,6 +72,7 @@ cat >"$output_dir/suite.json" <<'JSON'
     "existingSpecializedTag": "journey"
   },
   "rootJourneySelection": [
+    "TestAquilaPlusBrowserJourney",
     "TestScopedSubscriptionBrowserJourney",
     "TestScopedSubscriptionBundleUpgradeBrowserJourney",
     "TestScopedSubscriptionSecondAppBrowserJourney",

@@ -172,6 +172,16 @@ function nsisString(value: string): string {
         .split('\n').join('$\\r$\\n');
 }
 
+function sanitizeWindowsFileStem(value: string): string {
+    const sanitized = value
+        .replace(/[\/?<>\\:*|"]/g, '')
+        .replace(/[\u0000-\u001f\u0080-\u009f]/g, '')
+        .replace(/^\.+$/, '')
+        .replace(/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i, '')
+        .replace(/[. ]+$/g, '');
+    return sanitized || 'app';
+}
+
 class DesktopTemplateGenerator {
     private config: DesktopConfig;
     private templateBasePath: string;
@@ -233,6 +243,18 @@ class DesktopTemplateGenerator {
 
     private hasCustomerDisplayName(): boolean {
         return typeof this.config.customer_display_name === 'string' && this.config.customer_display_name.trim() !== '';
+    }
+
+    private targetsWindows(): boolean {
+        const platforms = this.config.platforms;
+        if (!platforms || platforms.length === 0) return true;
+        return platforms.some(platform => /^(?:win|windows)(?:32|64)?(?:[-_]|$)/i.test(platform));
+    }
+
+    private resolveWindowsCustomerBrand(): { productName: string; fileStem: string } | null {
+        if (!this.hasCustomerDisplayName() || !this.targetsWindows()) return null;
+        const productName = this.resolveCustomerDisplayName();
+        return { productName, fileStem: sanitizeWindowsFileStem(productName) };
     }
 
     private resolveCustomerDisplayName(): string {
@@ -575,6 +597,11 @@ class DesktopTemplateGenerator {
         const artwork = this.config.styling?.splashArtwork === true;
         const customerDisplayName = this.resolveCustomerDisplayName();
         const hasCustomerDisplayName = this.hasCustomerDisplayName();
+        const windowsBrand = this.resolveWindowsCustomerBrand();
+        const snapshotBeforePack = this.config.optimization_profile?.v8_snapshot_code_cache === true
+            ? 'scripts/build-v8-snapshot.js'
+            : null;
+        const beforePackHook = windowsBrand ? 'scripts/windows-branding.cjs' : snapshotBeforePack;
         const nsisCustomerDisplayName = customerDisplayName && String(customerDisplayName).trim() !== ''
             ? String(customerDisplayName)
             : String(this.config.app_name || 'this app');
@@ -614,6 +641,9 @@ class DesktopTemplateGenerator {
             NSIS_DISPLAY_NAME_DEFINE: nsisDisplayNameDefine,
             NSIS_DISPLAY_PROPERTIES: hasCustomerDisplayName
                 ? `,\n      "shortcutName": ${JSON.stringify(customerDisplayName)},\n      "uninstallDisplayName": ${JSON.stringify(customerDisplayName)}`
+                : '',
+            NSIS_ARTIFACT_PROPERTY: windowsBrand
+                ? `,\n      "artifactName": ${JSON.stringify(`${windowsBrand.fileStem} Setup \${version}.\${ext}`)}`
                 : '',
             APP_DESCRIPTION: this.config.app_description,
             VERSION: this.config.version,
@@ -690,7 +720,7 @@ class DesktopTemplateGenerator {
             ELECTRON_MKSNAPSHOT_DEPENDENCY: this.config.optimization_profile?.v8_snapshot_code_cache === true
                 ? '"electron-mksnapshot": "44.7.2",'
                 : '',
-            V8_SNAPSHOT_BEFORE_PACK: this.config.optimization_profile?.v8_snapshot_code_cache === true ? '"scripts/build-v8-snapshot.js"' : 'null',
+            BEFORE_PACK_HOOK: JSON.stringify(beforePackHook),
             EXTRA_RESOURCES: JSON.stringify([
                 { from: this.config.scenario_dist_path || '../ui/dist', to: this.config.scenario_dist_path || '../ui/dist', filter: ['**/*'] },
                 ...(this.config.optimization_profile?.v8_snapshot_code_cache === true ? [{ from: 'snapshot-output/browser_v8_context_snapshot.bin', to: 'browser_v8_context_snapshot.bin' }] : []),
@@ -1081,6 +1111,43 @@ exports.default = async function notarizing(context) {
 
         await fs.writeFile(path.join(scriptsDir, 'notarize.js'), notarizeScript);
         console.log('📄 Generated: scripts/notarize.js');
+
+        const windowsBrand = this.resolveWindowsCustomerBrand();
+        const brandingHookPath = path.join(scriptsDir, 'windows-branding.cjs');
+        if (windowsBrand) {
+            await fs.writeFile(brandingHookPath, this.windowsBrandingHook(windowsBrand));
+            console.log('📄 Generated: scripts/windows-branding.cjs');
+        } else {
+            await fs.rm(brandingHookPath, { force: true });
+        }
+    }
+
+    private windowsBrandingHook(brand: { productName: string; fileStem: string }): string {
+        return `'use strict';
+
+// electron-builder has one global productName. Apply the validated customer
+// brand only to the Windows packager so executable ProductName/FileDescription,
+// installer ProductName and the NSIS installer filename use it. productFilename
+// stays the legacy value, preserving the installed executable, install root,
+// uninstaller name, appId, NSIS GUID, app data profile and upgrade path.
+const CUSTOMER_PRODUCT_NAME = ${JSON.stringify(brand.productName)};
+const CUSTOMER_FILE_STEM = ${JSON.stringify(brand.fileStem)};
+
+exports.default = async function beforePack(context) {
+    ${this.config.optimization_profile?.v8_snapshot_code_cache === true
+        ? "await require('./build-v8-snapshot.js').default(context);"
+        : ''}
+    if (!context || context.electronPlatformName !== 'win32') return;
+    const appInfo = context.packager && context.packager.appInfo;
+    if (!appInfo || typeof appInfo !== 'object') {
+        throw new Error('Windows customer branding requires an electron-builder packager appInfo');
+    }
+    appInfo.productName = CUSTOMER_PRODUCT_NAME;
+    // NSIS takes FileDescription from description, the app executable from productName.
+    appInfo.description = CUSTOMER_PRODUCT_NAME;
+    appInfo.sanitizedProductName = CUSTOMER_FILE_STEM;
+};
+`;
     }
     
     private async createSourceStructure(): Promise<void> {

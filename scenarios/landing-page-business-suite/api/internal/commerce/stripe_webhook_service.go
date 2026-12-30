@@ -422,6 +422,9 @@ func (s *StripeWebhookService) processEventPayload(ctx context.Context, body []b
 		if handlerErr == nil {
 			handlerErr = s.grantInvoiceCredits(ctx, obj, eventLiveMode, hasMode)
 		}
+		if handlerErr == nil && hasMode {
+			handlerErr = s.recordCyclePaymentEvidence(ctx, eventID, obj)
+		}
 	case "invoice.payment_failed":
 		handlerErr = s.handleInvoicePaymentFailed(ctx, obj)
 	default:

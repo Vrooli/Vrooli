@@ -15,7 +15,7 @@ import './styles/aquila.css';
 import './styles/vega.css';
 import './styles/worlds.css';
 
-export interface AppPageProps { presentation: Presentation; model: NightModel; product: NightProduct }
+export interface AppPageProps { presentation: Presentation; model: NightModel; product: NightProduct; onArtifactSelect?: (blockId: string, artifactId: string) => void }
 
 /** A page's content by the part each block plays. */
 function parts({ blocks }: Presentation['page'], product: NightProduct) {
@@ -85,9 +85,9 @@ function Bubble({ children }: { children: string }) {
   return <h2 ref={node} className="you">{children}</h2>;
 }
 
-function Turn({ block, note }: { block: LiveBlock; note?: string }) {
+function Turn({ block, note, onArtifactSelect }: { block: LiveBlock; note?: string } & Pick<AppPageProps, 'onArtifactSelect'>) {
   const { exhibit } = exhibitOf(block), narrow = useNarrow(), heights = TURN_HEIGHTS[exhibit.piece];
-  const props = useMemo(() => ({ ...(heights ? { height: heights[narrow ? 0 : 1] } : {}), ...(exhibit.piece === 'files' ? { file: 'release-notes.md' } : {}) }), [heights, narrow, exhibit.piece]);
+  const props = useMemo(() => ({ ...(heights ? { height: heights[narrow ? 0 : 1] } : {}), ...(exhibit.piece === 'files' ? { file: 'release-notes.md', onCodeSelect: () => onArtifactSelect?.(block.id, 'code') } : {}) }), [heights, narrow, exhibit.piece, block.id, onArtifactSelect]);
   return <section className="turn" id={block.id} data-block={block.kind}><Bubble>{block.content.heading}</Bubble><p className="say">{block.content.description}</p>
     <Rise className={`window p-${exhibit.piece}`}><Piece product="aquila" name={exhibit.piece} label={block.content.alt_text} props={props} /></Rise>{note && <p className="note">{note}</p>}</section>;
 }
@@ -107,7 +107,7 @@ function useReading(ids: readonly string[]) {
   return { at, read };
 }
 
-export function AquilaPage({ presentation, model, product }: AppPageProps) {
+export function AquilaPage({ presentation, model, product, onArtifactSelect }: AppPageProps) {
   const { hero, opening, sections, closing } = parts(presentation.page, product);
   const live = sections.filter((block): block is LiveBlock => block.kind === 'product-demo');
   const screens = live.filter(block => exhibitOf(block).exhibit.piece === 'browser'), turns = live.filter(block => !screens.includes(block));
@@ -128,7 +128,7 @@ export function AquilaPage({ presentation, model, product }: AppPageProps) {
     <div className="work">
       <nav className="list" aria-label="On this page"><h2>This page</h2><ol ref={list}>{turns.map((block, index) =>
         <li key={block.id} style={{ '--c': TURN_COLOURS[index % TURN_COLOURS.length] } as CSSProperties}><a href={`#${block.id}`} className={read.has(block.id) ? 'read' : undefined} aria-current={at === block.id ? 'true' : undefined}><b>{model.display(block.id).eyebrow ?? block.content.heading}</b></a></li>)}</ol></nav>
-      <div className="thread">{turns.map(block => <Turn key={block.id} block={block} note={model.display(block.id).note} />)}</div>
+      <div className="thread">{turns.map(block => <Turn key={block.id} onArtifactSelect={onArtifactSelect} block={block} note={model.display(block.id).note} />)}</div>
     </div>
     {closing && <section className="last" id={closing.id} data-block={closing.kind}><SetHeading text={closing.content.heading} /><Fare product={product} model={model} />{closing.content.description && <p>{closing.content.description}</p>}</section>}
   </NightFrame>;

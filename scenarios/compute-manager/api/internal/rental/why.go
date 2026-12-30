@@ -134,6 +134,7 @@ var (
 	whyNoneLeft        = Why{Code: "sold_out", Reason: "The provider has none left."}
 	whyStillAttached   = Why{Code: "still_attached", Reason: "The provider says a server still uses it."}
 	whyKeyTurnedDown   = Why{Code: "key_refused", Reason: "The provider refuses the key."}
+	whyOnboardingKey   = Why{Code: "onboarding_key_refused", Reason: "The provider account did not take the key that lets Bridge reach a rented computer. Its API token may not register SSH keys."}
 	whyMarkGone        = Why{Code: "mark_gone", Reason: "The server no longer carries our mark, so it was left alone. End it on the provider's own site."}
 	whyStillEnding     = Why{Code: "still_ending", Reason: "The provider has not finished ending it."}
 	whyWaitsForWatcher = Why{Code: "waits_for_watcher", Reason: "It is gone. We wait for the watcher to say when."}
@@ -161,6 +162,8 @@ func because(err error) Why {
 		return whyNoneLeft
 	case errors.Is(err, provider.ErrStillAttached):
 		return whyStillAttached
+	case errors.Is(err, provider.ErrOnboardingKey):
+		return whyOnboardingKey
 	case errors.Is(err, provider.ErrKeyRefused):
 		return whyKeyTurnedDown
 	case errors.Is(err, provider.ErrNotOurs):

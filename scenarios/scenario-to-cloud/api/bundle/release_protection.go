@@ -7,6 +7,8 @@ import (
 	"sort"
 	"time"
 
+	"scenario-to-cloud/domain"
+
 	"github.com/vrooli/vrooli/packages/artifactlease"
 	"github.com/vrooli/vrooli/packages/cloudrelease"
 )
@@ -38,12 +40,8 @@ func ReleaseProtectedBundleSHA256s(releasesDir string, now time.Time) ([]string,
 			continue
 		}
 		releaseDir := filepath.Join(releasesDir, entry.Name())
-		lease, found, err := artifactlease.Load(releaseDir)
-		if err != nil || !found {
-			continue
-		}
-		expires, err := time.Parse(time.RFC3339Nano, lease.ExpiresAt)
-		if err != nil || !expires.After(now) {
+		expires, ok := localLeaseExpiry(releaseDir)
+		if !ok || !expires.After(now) {
 			continue
 		}
 		raw, err := os.ReadFile(filepath.Join(releaseDir, cloudrelease.ManifestFileName))
@@ -68,4 +66,75 @@ var releaseProtectionFn = func(now time.Time) ([]string, error) {
 		return nil, err
 	}
 	return ReleaseProtectedBundleSHA256s(filepath.Join(dir, ReleasesDirName), now)
+}
+
+// localReleaseStats counts logical file bytes including provenance, lease
+// sidecars and partial builds. It never follows links or consults a target.
+// A lease is only one protection signal. No result grants deletion authority.
+func localReleaseStats(bundlesDir string, now time.Time) (domain.ReleaseStorageStats, error) {
+	var stats domain.ReleaseStorageStats
+	root := filepath.Join(bundlesDir, ReleasesDirName)
+	var next time.Time
+	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		// A missing store or a concurrent promotion can remove a path.
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if path == root {
+			if !entry.IsDir() {
+				return errors.New("local release store is not a directory")
+			}
+			return nil
+		}
+		if entry.IsDir() {
+			if filepath.Dir(path) == root && cloudrelease.IsDigest(entry.Name()) {
+				stats.Count++
+				expiry, ok := localLeaseExpiry(path)
+				switch {
+				case !ok:
+					stats.UnknownLeases++
+				case !expiry.After(now):
+					stats.ExpiredLeases++
+				default:
+					stats.ActiveLeases++
+					if next.IsZero() || expiry.Before(next) {
+						next = expiry
+					}
+				}
+			}
+			return nil
+		}
+		if !entry.Type().IsRegular() {
+			return nil
+		}
+		info, err := entry.Info()
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		stats.SizeBytes += info.Size()
+		return nil
+	})
+	if !next.IsZero() {
+		stats.NextExpiry = next.UTC().Format(time.RFC3339Nano)
+	}
+	return stats, err
+}
+
+func localLeaseExpiry(dir string) (time.Time, bool) {
+	info, err := os.Lstat(artifactlease.Path(dir))
+	if err != nil || !info.Mode().IsRegular() {
+		return time.Time{}, false
+	}
+	lease, found, err := artifactlease.Load(dir)
+	if err != nil || !found || lease.Artifact != dir {
+		return time.Time{}, false
+	}
+	expiry, err := time.Parse(time.RFC3339Nano, lease.ExpiresAt)
+	return expiry, err == nil
 }

@@ -116,7 +116,8 @@ func TargetLabel(target identity.TargetRef) string {
 
 // NewReachCredentialClient builds the remote credential-authority client over
 // the bound reach. Metadata reads and stdin-only provisioning are the whole
-// surface; Resolve is never called by the cloud side.
+// surface; Resolve is never called by the cloud side, and the SSH transport
+// refuses it with ErrRemoteResolveUnsupported rather than shelling out.
 func NewReachCredentialClient(rr reach.Reach, target identity.TargetRef) (credentialclient.Client, error) {
 	return credentialclient.NewClient(credentialclient.ClientOptions{RemoteTarget: TargetLabel(target), RemoteRunner: ReachArgvRunner{Reach: rr, Target: target}})
 }

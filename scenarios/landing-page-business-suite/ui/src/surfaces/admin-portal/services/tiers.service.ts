@@ -68,9 +68,9 @@ export function calculateDoubledLimits(
 /**
  * Fetch all tier limits
  */
-export async function fetchAllTierLimits(): Promise<Record<string, TierLimit[]>> {
+export async function fetchAllTierLimits() {
   const response = await apiGetAllTierLimits();
-  return limitsForScope(response.limits);
+  return { limits: limitsForScope(response.limits), warnings: response.paid_credit_warnings };
 }
 
 /**

@@ -1,12 +1,12 @@
 // provider-free-exception: covers the pure catalog-to-offers projection and prop-fed pricing render, with no commerce/API/provider effects.
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { PlanOption, PricingOverview } from '../../../shared/api/types';
 import type { Block } from '../presentation/types';
-import type { NightModel } from './nightModel';
+import { releasedApps, type NightModel } from './nightModel';
 import type { NightProduct } from './nightModel';
 import { readOffers } from './offers';
-import { Prices } from './Prices';
+import { Fare, Prices } from './Prices';
 
 afterEach(cleanup);
 
@@ -83,7 +83,7 @@ function pricingModel(pricing: PricingOverview): NightModel {
     ],
     offers: readOffers(pricing, link),
     locale: 'en-US', downloadHref: '/download', pricesHref: '/#plans',
-    released: new Set(['web-console']),
+    released: new Map([['web-console', 'open'], ['system-monitor', 'open'], ['prompt-manager', 'open']]),
     display: () => ({}),
     link,
   };
@@ -95,6 +95,56 @@ const pricingBlock: Block<'pricing'> = {
 };
 
 describe('Prices', () => {
+  it('shows only the selected billing period’s benefits and covered downloads', () => {
+    const yearly = livePricing.yearly.map(row => ({ ...row, metadata: {
+      ...row.metadata, features: ['Annual support'], app_entitlements: { 'web-console': {}, 'prompt-manager': {} },
+    } }));
+    const model = pricingModel({ ...livePricing, yearly });
+    model.released = new Map([['web-console', 'plan']]);
+    render(<Prices block={pricingBlock} model={model} />);
+    const card = within(screen.getByRole('heading', { name: 'Business Suite' }).closest('article')!);
+    fireEvent.click(screen.getByRole('button', { name: /Yearly/ }));
+    expect(card.getByText('Annual support')).toBeVisible();
+    expect(card.queryByText('Every app')).toBeNull();
+    expect(card.getByText('Installer listed · Aquila')).toBeVisible();
+    expect(card.getByText('Download waitlist · Worlds')).toBeVisible();
+    expect(card.queryByText(/Vega/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Monthly' }));
+    expect(card.queryByText('Annual support')).toBeNull();
+    expect(card.getByText('Download waitlist · Vega, Worlds')).toBeVisible();
+  });
+
+  it('shows the actual annual charge for the selected checkout before the monthly equivalent', () => {
+    render(<Prices block={pricingBlock} model={pricingModel(livePricing)} />);
+    const card = within(screen.getByRole('heading', { name: 'All three' }).closest('article')!);
+    fireEvent.click(screen.getByRole('button', { name: /Yearly/ }));
+    expect(card.getByText('$239')).toBeInTheDocument();
+    expect(card.getByText('billed yearly · about $19.92 per month')).toBeVisible();
+    expect(card.getByRole('link')).toHaveAttribute('href', '/checkout?price_id=price_solo_year');
+    fireEvent.click(card.getByRole('radio', { name: 'Every day' }));
+    expect(card.getByText('$648')).toBeInTheDocument();
+    expect(card.getByText('billed yearly · $54 per month')).toBeVisible();
+    expect(card.getByRole('link')).toHaveAttribute('href', '/checkout?price_id=price_pro_year');
+    fireEvent.click(screen.getByRole('button', { name: 'Monthly' }));
+    expect(card.getByText('$79')).toBeInTheDocument();
+    expect(card.getByRole('link')).toHaveAttribute('href', '/checkout?price_id=price_pro_month');
+  });
+
+  it('distinguishes a plan-only preview and waitlisted apps from free downloads', () => {
+    const model = pricingModel(livePricing);
+    model.released = new Map([['web-console', 'plan']]);
+    render(<><Prices block={pricingBlock} model={model} /><Fare model={model} product={model.products[0]!} /></>);
+    expect(screen.getByText('Aquila · Plan or trial')).toBeVisible();
+    expect(screen.getByText('Plan or trial required')).toBeVisible();
+    expect(screen.getByText('Worlds · Waitlist')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Business Suite' })).toBeVisible();
+    expect(screen.getByText('Download waitlist · Vega, Worlds')).toBeVisible();
+    expect(screen.queryByText('All three apps')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Get Solo' })).toHaveAttribute('href', '/checkout?price_id=price_solo_month');
+    expect(screen.queryByText('No sign-up')).toBeNull();
+    expect(screen.queryByText('$0')).toBeNull();
+  });
+
   it('renders the every-app bundle beside the app-specific price', () => {
     render(<Prices block={pricingBlock} model={pricingModel(livePricing)} />);
 
@@ -113,4 +163,14 @@ describe('Prices', () => {
     // Free card stays.
     expect(screen.getByRole('heading', { name: 'Free' })).toBeInTheDocument();
   });
+});
+
+it('uses only deliverable releases when describing access', () => {
+  const app = { app_key: 'web-console', bundle_key: 'suite', name: 'Aquila' };
+  const gated = { ...app, id: 1, release_version: '0.0.3', platform: 'linux', artifact_url: '', requires_entitlement: true };
+  const open = { ...gated, id: 2, platform: 'mac', requires_entitlement: false };
+  expect(releasedApps([{ ...app, platforms: [gated, { ...open, id: 0 }] }]).get(app.app_key)).toBe('plan');
+  expect(releasedApps([{ ...app, platforms: [gated, open] }]).get(app.app_key)).toBe('mixed');
+  expect(releasedApps([{ ...app, platforms: [open] }]).get(app.app_key)).toBe('open');
+  expect(releasedApps([{ ...app, platforms: [] }]).has(app.app_key)).toBe(false);
 });

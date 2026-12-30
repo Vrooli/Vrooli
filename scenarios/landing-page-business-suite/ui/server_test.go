@@ -172,6 +172,30 @@ func TestUIHandlerForwardsCrawlerDocumentsToAPI(t *testing.T) {
 	}
 }
 
+func TestUIHandlerForwardsConsumerKeySetToAPI(t *testing.T) {
+	// Bundled consumers (Aquila) verify signed leases against the public
+	// origin, so the exact JWKS path must reach the API. Any other well-known
+	// path must stay with the UI server rather than be forwarded wholesale.
+	var proxied []string
+	h := newUIHandler(t.TempDir(), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		proxied = append(proxied, r.URL.Path)
+		_, _ = w.Write([]byte("jwks"))
+	}))
+	response := httptest.NewRecorder()
+	h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/.well-known/jwks.json", nil))
+	if response.Code != http.StatusOK || response.Body.String() != "jwks" {
+		t.Fatalf("jwks response = %d %q", response.Code, response.Body.String())
+	}
+	other := httptest.NewRecorder()
+	h.ServeHTTP(other, httptest.NewRequest(http.MethodGet, "/.well-known/other.json", nil))
+	if other.Code != http.StatusNotFound {
+		t.Fatalf("non-jwks well-known status = %d, want %d", other.Code, http.StatusNotFound)
+	}
+	if strings.Join(proxied, ",") != "/.well-known/jwks.json" {
+		t.Fatalf("proxied = %v", proxied)
+	}
+}
+
 func TestUIHandlerMakesSocialImagesAbsoluteFromConfiguredBase(t *testing.T) {
 	root := t.TempDir()
 	index := `<html><head><meta property="og:image" content="/public/og-image.jpg" /><meta name="twitter:image" content="./public/og-image.jpg" /><link rel="icon" href="/public/favicon.ico" /></head><body>ui</body></html>`
@@ -261,6 +285,49 @@ func TestWebsiteVerificationPreviewCanonicalAndIndexing(t *testing.T) {
 			}
 			if c.origin != configured && strings.Contains(res.Body.String(), `rel="canonical"`) {
 				t.Fatal("unconfigured service exposed a canonical URL")
+			}
+		})
+	}
+}
+
+func TestPublishedDocumentHead(t *testing.T) {
+	const route = "/apps/aquila"
+	const valid = `{"presentation":{"mode":"app_detail","page":{"title":"Aquila $1 </title>","description":"Agents & \"files\"","locale":"en","blocks":[{}]},"diagnostics":{"locale":"en","requestedRoute":"/apps/aquila","resolvedRoute":"/apps/aquila","resolvedRevision":"revision","resolvedVariant":"control","blockDigest":"digest"}}}`
+	for _, tc := range []struct {
+		name, path, data string
+		want             bool
+	}{
+		{"published", route, valid, true},
+		{"wrong route", route, strings.ReplaceAll(valid, route, "/apps/vega"), false},
+		{"preview", route, strings.Replace(valid, `"diagnostics":{`, `"diagnostics":{"preview":true,`, 1), false},
+		{"fallback", route, strings.Replace(valid, `{"presentation"`, `{"fallback":true,"presentation"`, 1), false},
+		{"variant", route + "?variant=demo", valid, false},
+		{"unavailable", route, "{}", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var input map[string]string
+				if json.NewDecoder(r.Body).Decode(&input) != nil || input["route"] != route || r.Header.Get("Cookie") != "" {
+					t.Error("incorrect public request")
+				}
+				_, _ = w.Write([]byte(tc.data))
+			}))
+			defer api.Close()
+			h := newUIHandlerWithDocuments(".", http.NotFoundHandler(), nil, func() string { return "https://configured.test" }, api.URL)
+			w := httptest.NewRecorder()
+			r := httptest.NewRequest("GET", tc.path, nil)
+			r.Header.Set("Cookie", "private=example")
+			h.ServeHTTP(w, r)
+			body := w.Body.String()
+			if w.Code != 200 || strings.Count(body, "<title>") != 1 || !strings.Contains(body, `rel="canonical" href="https://configured.test/apps/aquila"`) {
+				t.Fatal("missing document or canonical")
+			}
+			if tc.want {
+				if strings.Count(body, "Aquila $1 &lt;/title&gt;") != 3 || strings.Count(body, "Agents &amp; &#34;files&#34;") != 3 {
+					t.Fatal("expected escaped document, Open Graph and Twitter metadata")
+				}
+			} else if !strings.Contains(body, "<title>Vrooli</title>") {
+				t.Fatal("unqualified metadata")
 			}
 		})
 	}

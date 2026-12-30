@@ -108,7 +108,7 @@ const mockLimits: Record<string, TierLimit[]> = {
 describe('useTierLimitsForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    fetchAllTierLimitsMock.mockResolvedValue(mockLimits);
+    fetchAllTierLimitsMock.mockResolvedValue({ limits: mockLimits, warnings: {} });
   });
 
   describe('initial state', () => {
@@ -669,7 +669,7 @@ describe('useTierLimitsForm', () => {
       const firstSolo = soloArr[0];
       assertDefined(firstSolo, 'newLimits.solo[0]');
       soloArr[0] = { ...firstSolo, display_dollars: 10 };
-      fetchAllTierLimitsMock.mockResolvedValue(newLimits);
+      fetchAllTierLimitsMock.mockResolvedValue({ limits: newLimits, warnings: {} });
 
       await act(async () => {
         await result.current.fetchLimits();

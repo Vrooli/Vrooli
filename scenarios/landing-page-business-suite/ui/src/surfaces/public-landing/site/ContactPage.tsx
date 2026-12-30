@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { AlertCircle, Bug, Clock, Lightbulb, Mail, MapPin, MessageCircle, RefreshCcw, Send } from 'lucide-react';
+import { AlertCircle, Bug, Lightbulb, Mail, MapPin, MessageCircle, RefreshCcw, Send } from 'lucide-react';
 import { createFeedback } from '../../../shared/api/feedback';
 import { SiteShell } from './SiteShell';
 import { useSiteIdentity } from './useSiteIdentity';
@@ -62,8 +62,13 @@ export function ContactPage() {
     const controller = new AbortController();
     const timer = setTimeout(() => { controller.abort(); }, SUBMIT_TIMEOUT_MS);
     try {
-      await createFeedback({ type: topic, email: values.email.trim(), subject: values.subject.trim(), message: values.message.trim(), ...(topic === 'refund' && values.orderId.trim() ? { orderId: values.orderId.trim() } : {}) }, controller.signal);
-      navigate(`/thank-you?type=${topic === 'refund' ? 'refund' : 'message'}`);
+      const receipt = await createFeedback({ type: topic, email: values.email.trim(), subject: values.subject.trim(), message: values.message.trim(), ...(topic === 'refund' && values.orderId.trim() ? { orderId: values.orderId.trim() } : {}) }, controller.signal);
+      if (!receipt.success || !Number.isSafeInteger(receipt.id) || receipt.id <= 0) {
+        setSubmitError(copy.errors.unconfirmed);
+        return;
+      }
+      const kind = topic === 'refund' ? 'refund' : 'message';
+      navigate(`/thank-you?type=${kind}`, { state: { kind, feedbackId: receipt.id } });
     } catch (error) {
       const connectError = error instanceof ConnectError ? error : undefined;
       if (controller.signal.aborted || (error instanceof Error && error.name === 'AbortError')) setSubmitError(copy.errors.timeout);
@@ -86,10 +91,9 @@ export function ContactPage() {
         <h1 id={`${id}-heading`}>{copy.heading}</h1>
         <p className="site-lede">{copy.lede}</p>
         <ul className="site-contact-facts">
-          <li><Clock aria-hidden="true" /><span>{copy.responseTime}</span></li>
           {identity.contactEmail && <li><Mail aria-hidden="true" /><span><strong>{copy.emailHeading}</strong><a href={`mailto:${identity.contactEmail}`}>{identity.contactEmail}</a></span></li>}
           {identity.addressLines.length > 0 && <li><MapPin aria-hidden="true" /><span><strong>{copy.addressHeading}</strong><address>{identity.addressLines.map((line, index) => <span key={index}>{line}</span>)}</address></span></li>}
-          <li><RefreshCcw aria-hidden="true" /><span><strong>{copy.refundHeading}</strong>{copy.refundBody}</span></li>
+          <li><RefreshCcw aria-hidden="true" /><span><strong>{copy.refundHeading}</strong><Link to="/terms">{copy.refundBody}</Link></span></li>
         </ul>
       </section>
 

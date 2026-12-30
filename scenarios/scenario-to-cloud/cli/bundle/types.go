@@ -40,11 +40,24 @@ type StatsResponse struct {
 }
 
 type BundleStats struct {
+	StoreSizeBytes  int64                   `json:"store_size_bytes"`
+	Releases        ReleaseStorageStats     `json:"releases"`
 	TotalCount      int                     `json:"total_count"`
 	TotalSizeBytes  int64                   `json:"total_size_bytes"`
 	OldestCreatedAt string                  `json:"oldest_created_at,omitempty"`
 	NewestCreatedAt string                  `json:"newest_created_at,omitempty"`
 	ByScenario      map[string]ScenarioStat `json:"by_scenario"`
+}
+
+// ReleaseStorageStats measures the whole local releases tree. An expired
+// lease does not establish that deployment and recovery references are gone.
+type ReleaseStorageStats struct {
+	Count         int    `json:"count"`
+	SizeBytes     int64  `json:"size_bytes"`
+	ActiveLeases  int    `json:"active_leases"`
+	ExpiredLeases int    `json:"expired_leases"`
+	UnknownLeases int    `json:"unknown_leases"`
+	NextExpiry    string `json:"next_expiry,omitempty"`
 }
 
 type ScenarioStat struct {
@@ -74,14 +87,15 @@ type CleanupRequest struct {
 
 // CleanupResponse represents the response from bundle cleanup.
 type CleanupResponse struct {
-	OK              bool         `json:"ok"`
-	LocalDeleted    []BundleInfo `json:"local_deleted,omitempty"`
-	LocalFreedBytes int64        `json:"local_freed_bytes"`
-	VPSDeleted      int          `json:"vps_deleted,omitempty"`
-	VPSFreedBytes   int64        `json:"vps_freed_bytes,omitempty"`
-	VPSError        string       `json:"vps_error,omitempty"`
-	Message         string       `json:"message"`
-	Timestamp       string       `json:"timestamp"`
+	OK               bool                `json:"ok"`
+	RetainedReleases ReleaseStorageStats `json:"retained_releases"`
+	LocalDeleted     []BundleInfo        `json:"local_deleted,omitempty"`
+	LocalFreedBytes  int64               `json:"local_freed_bytes"`
+	VPSDeleted       int                 `json:"vps_deleted,omitempty"`
+	VPSFreedBytes    int64               `json:"vps_freed_bytes,omitempty"`
+	VPSError         string              `json:"vps_error,omitempty"`
+	Message          string              `json:"message"`
+	Timestamp        string              `json:"timestamp"`
 }
 
 // VPSBundleInfo represents a bundle stored on the target VPS.

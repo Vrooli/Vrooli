@@ -310,3 +310,33 @@ func TestWebhookCheckoutAmountUsesProviderTotal(t *testing.T) {
 		}
 	}
 }
+
+func TestPaidCycleInvoiceEvidence(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err = db.Exec(stripeWebhookReceiptsSchema); err != nil {
+		t.Fatal(err)
+	}
+	svc := &StripeWebhookService{db: db}
+	obj := map[string]any{"id": "in_cycle", "billing_reason": "subscription_cycle", "status": "paid", "parent": map[string]any{"subscription_details": map[string]any{"subscription": "sub_cycle"}}, "status_transitions": map[string]any{"paid_at": float64(1798560000)}, "amount_paid": float64(2900), "currency": "USD"}
+	for k, v := range map[string]any{"id": "", "billing_reason": "subscription_create", "status": "open", "amount_paid": float64(0), "currency": "!", "parent": nil, "status_transitions": nil} {
+		old := obj[k]
+		obj[k] = v
+		if err := svc.recordCyclePaymentEvidence(t.Context(), "invalid-"+k, obj); err != nil {
+			t.Fatal(err)
+		}
+		obj[k] = old
+	}
+	for range 2 {
+		if err := svc.recordCyclePaymentEvidence(t.Context(), "valid", obj); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var total, valid int
+	if err := db.QueryRow("SELECT COUNT(*), SUM(CASE WHEN subscription_id='sub_cycle' AND stripe_event_id='valid' AND currency='usd' AND amount_minor=2900 THEN 1 ELSE 0 END) FROM stripe_cycle_payment_evidence").Scan(&total, &valid); err != nil || total != 1 || valid != 1 {
+		t.Fatalf("count=%d valid=%d err=%v", total, valid, err)
+	}
+}

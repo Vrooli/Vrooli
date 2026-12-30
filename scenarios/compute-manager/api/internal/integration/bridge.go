@@ -75,13 +75,33 @@ func (c *BridgeClient) FirstBoot(ctx context.Context) (string, error) {
 	return enroll.FirstBoot(resp.Msg.GetPublicKey(), resp.Msg.GetFingerprint())
 }
 
+// OnboardingKey is the canonical authorized-key line for the key Bridge uses to
+// first-touch a rented server. A provider can be handed this key at create time
+// so the server accepts Bridge the moment it boots, without any user-data
+// script. It is the same key FirstBoot installs.
+func (c *BridgeClient) OnboardingKey(ctx context.Context) (string, error) {
+	onboard, _, err := c.clients(ctx)
+	if err != nil {
+		return "", err
+	}
+	req := connect.NewRequest(&onboardv1.GetOnboardingPublicKeyRequest{})
+	if err := c.authorize(ctx, req.Header()); err != nil {
+		return "", err
+	}
+	resp, err := onboard.GetOnboardingPublicKey(ctx, req)
+	if err != nil {
+		return "", fmt.Errorf("get bridge onboarding public key: %w", err)
+	}
+	return enroll.PublicKey(resp.Msg.GetPublicKey(), resp.Msg.GetFingerprint())
+}
+
 // RegisterRental checks the actual returned Machine. Bridge deduplicates
 // active locator claims, so a successful CreateMachine may describe another
 // customer's previous rental of the same address.
 func (c *BridgeClient) RegisterRental(ctx context.Context, host string, port int, since time.Time) (string, error) {
 	ip, err := netip.ParseAddr(host)
 	if err != nil || !ip.Is4() || !ip.IsGlobalUnicast() || ip.IsPrivate() || netip.MustParsePrefix("100.64.0.0/10").Contains(ip) || since.IsZero() {
-		return "", fmt.Errorf("public rental IPv4 and creation time are required")
+		return "", rental.ErrRegistrationInput
 	}
 	// Several servers can share one address and answer on different ports. The
 	// port is part of what Bridge claims; its Machine keeps the plain address.
@@ -96,7 +116,7 @@ func (c *BridgeClient) RegisterRental(ctx context.Context, host string, port int
 	if machine.GetId() == "" || machine.GetLifecycle() != "active" || !machine.GetCreatedAt().IsValid() || machine.GetCreatedAt().AsTime().Before(since) ||
 		len(machine.GetLocators()) != 1 || machine.Locators[0].GetKind() != "ip" || machine.Locators[0].GetValue() != host ||
 		machine.GetEnrollmentGeneration() != 0 || len(machine.NodeLineage) != 0 {
-		return "", fmt.Errorf("no fresh unclaimed Bridge machine matches the rental")
+		return "", rental.ErrRegistrationMismatch
 	}
 	return machine.Id, nil
 }
@@ -104,18 +124,27 @@ func (c *BridgeClient) RegisterRental(ctx context.Context, host string, port int
 func (c *BridgeClient) createMachine(ctx context.Context, host string) (*machinesv1.Machine, error) {
 	_, machines, err := c.clients(ctx)
 	if err != nil {
-		return nil, err
+		return nil, rental.ErrRegistrationUnavailable
 	}
 	req := connect.NewRequest(&machinesv1.CreateMachineRequest{Locators: []*machinesv1.ConnectionLocator{{Kind: "ip", Value: host}}})
 	if err := c.authorize(ctx, req.Header()); err != nil {
-		return nil, err
+		return nil, rental.ErrRegistrationOwner
 	}
 	resp, err := machines.CreateMachine(ctx, req)
 	if err != nil {
-		return nil, fmt.Errorf("create bridge machine: %w", err)
+		switch connect.CodeOf(err) {
+		case connect.CodePermissionDenied, connect.CodeUnauthenticated:
+			return nil, rental.ErrRegistrationOwner
+		case connect.CodeUnavailable, connect.CodeDeadlineExceeded:
+			return nil, rental.ErrRegistrationUnavailable
+		case connect.CodeInvalidArgument:
+			return nil, rental.ErrRegistrationRejected
+		default:
+			return nil, fmt.Errorf("create bridge machine: %w", err)
+		}
 	}
 	if resp.Msg.GetMachine() == nil {
-		return nil, fmt.Errorf("bridge returned no machine")
+		return nil, rental.ErrRegistrationMismatch
 	}
 	return resp.Msg.GetMachine(), nil
 }

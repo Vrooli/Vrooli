@@ -17,18 +17,26 @@ export function ThankYouPage() {
   useCheckoutReturn(params.get('session_id'));
   const requested = params.get('type') ?? (params.get('checkout') === 'success' ? 'checkout' : 'message');
   const kind: ThankYouKind = (['message', 'refund', 'checkout', 'household', 'waitlist', 'credits'] as const).find(value => value === requested) ?? 'message';
-  // A purchase started in one of our apps returns here; the app notices the
-  // new balance on its own, so the visitor only needs to go back to it.
+  // Query parameters select the destination. They cannot confirm a payment or support request.
+  const { state } = useLocation();
+  const contact = kind === 'refund' || kind === 'message';
+  const received = contact && state?.kind === kind && Number.isSafeInteger(state.feedbackId) && state.feedbackId > 0;
   const fromApp = kind === 'credits' && params.get('origin') === 'app';
   const copy = siteCopy.thankYou;
-  const message = fromApp ? copy.creditsFromApp : copy[kind];
+  const message = contact && !received
+    ? { heading: 'Check your request.', body: 'This link cannot confirm receipt. If you need help, contact support.' }
+    : fromApp ? copy.creditsFromApp : copy[kind];
   const identity = useSiteIdentity();
   const id = useId();
   return <SiteShell meta={{ title: copy.title, description: copy.description, noindex: true }} width="narrow" identity={identity}>
     <section className="site-card site-status-card" aria-labelledby={`${id}-heading`} data-thank-you={kind}>
-      <span className="site-status-mark site-status-success" aria-hidden="true"><Check /></span>
+      {received || kind === 'waitlist'
+        ? <span className="site-status-mark site-status-success" aria-hidden="true"><Check /></span>
+        : <span className="site-status-mark" aria-hidden="true"><Compass /></span>}
       <h1 id={`${id}-heading`}>{message.heading}</h1>
       <p className="site-lede">{message.body}</p>
+      {received && <p>Reference #{state.feedbackId}</p>}
+      {(kind === 'credits' || (contact && !received)) && <Link to="/contact">Contact support</Link>}
       {!fromApp && <div className="site-actions">
         {kind === 'household'
           ? <Link className="button button-primary" to={accountFor(householdApp(params.get('app')))}>Find my license<ArrowRight aria-hidden="true" /></Link>

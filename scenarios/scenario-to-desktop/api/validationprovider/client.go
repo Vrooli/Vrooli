@@ -58,24 +58,61 @@ type Result struct {
 	Evidence      []*domainv1.LayeredEvidence
 }
 
+const (
+	// Preserve the existing ten-minute workflow wait. Allow one additional
+	// minute of bounded transport headroom. Prompt operations (discovery,
+	// start, and readback) stay bounded without shortening a legitimate wait.
+	defaultValidationWaitTimeout = 10 * time.Minute
+	validationResponseGrace      = time.Minute
+	validationPromptTimeout      = time.Minute
+)
+
 type Client struct {
-	resolver URLResolver
-	http     *http.Client
+	resolver      URLResolver
+	http          *http.Client
+	promptTimeout time.Duration
+	responseGrace time.Duration
 }
 
 func NewWorkflowHealthClient() *Client {
-	return NewClient(discoveryResolver{}, &http.Client{})
+	return NewClient(discoveryResolver{}, nil)
 }
 
 func NewClient(resolver URLResolver, httpClient *http.Client) *Client {
-	if httpClient == nil {
-		httpClient = &http.Client{}
+	return &Client{
+		resolver:      resolver,
+		http:          httpClient,
+		promptTimeout: validationPromptTimeout,
+		responseGrace: validationResponseGrace,
 	}
-	return &Client{resolver: resolver, http: httpClient}
+}
+
+// clientForOperation returns the caller-injected client unchanged. Without an
+// injected client, a fresh bounded client is created for the operation so
+// concurrent Execute calls never share mutable timeout state.
+func (c *Client) clientForOperation(timeout time.Duration) *http.Client {
+	if c.http != nil {
+		return c.http
+	}
+	return &http.Client{Timeout: timeout}
+}
+
+func (c *Client) promptOperationTimeout() time.Duration {
+	if c.promptTimeout > 0 {
+		return c.promptTimeout
+	}
+	return validationPromptTimeout
+}
+
+func (c *Client) waitResponseGrace() time.Duration {
+	if c.responseGrace > 0 {
+		return c.responseGrace
+	}
+	return validationResponseGrace
 }
 
 func (c *Client) Execute(ctx context.Context, request Request) Result {
-	if c == nil || c.resolver == nil || c.http == nil {
+	if c == nil || c.resolver == nil {
 		return Result{Reason: "validation provider client is unavailable"}
 	}
 	if request.Target == nil {
@@ -90,14 +127,18 @@ func (c *Client) Execute(ctx context.Context, request Request) Result {
 	if (request.PrepareIsolationRestart || request.ResumeIsolationRestart) && strings.TrimSpace(request.IsolationLeaseID) == "" {
 		return Result{Reason: "provider restart handoff requires a stable isolation lease identity"}
 	}
-	baseURL, err := c.resolver.ResolveScenarioURLDefault(ctx, "workflow-health")
+	resolveCtx, cancelResolve := context.WithTimeout(ctx, c.promptOperationTimeout())
+	baseURL, err := c.resolver.ResolveScenarioURLDefault(resolveCtx, "workflow-health")
+	cancelResolve()
 	if err != nil {
 		return Result{Reason: fmt.Sprintf("resolve validation provider: %v", err)}
 	}
-	client := scenariovalidationconnect.NewDurableValidationRunServiceClient(c.http, strings.TrimRight(baseURL, "/"))
+	baseURL = strings.TrimRight(baseURL, "/")
+	promptClient := scenariovalidationconnect.NewDurableValidationRunServiceClient(c.clientForOperation(c.promptOperationTimeout()), baseURL)
 	key := fmt.Sprintf("scenario-to-desktop:%s:%s", request.MatrixRunID, request.CellID)
 	workflowPath := catalogWorkflowPath(request.ScenarioPath, request.WorkflowPath)
-	start, err := client.StartValidationRun(ctx, connect.NewRequest(&scenariovalidationv1.StartValidationRunRequest{
+	startCtx, cancelStart := context.WithTimeout(ctx, c.promptOperationTimeout())
+	start, err := promptClient.StartValidationRun(startCtx, connect.NewRequest(&scenariovalidationv1.StartValidationRunRequest{
 		Scenario:       request.ScenarioName,
 		Path:           request.ScenarioPath,
 		IdempotencyKey: key,
@@ -128,6 +169,7 @@ func (c *Client) Execute(ctx context.Context, request Request) Result {
 			ResumeIsolationRestart:         request.ResumeIsolationRestart,
 		},
 	}))
+	cancelStart()
 	if err != nil {
 		return Result{Reason: fmt.Sprintf("start provider validation: %v", err)}
 	}
@@ -137,12 +179,19 @@ func (c *Client) Execute(ctx context.Context, request Request) Result {
 	providerRunID := start.Msg.GetRun().GetRunId()
 	timeout := request.Timeout
 	if timeout <= 0 {
-		timeout = 10 * time.Minute
+		timeout = defaultValidationWaitTimeout
 	}
-	wait, err := client.WaitValidationRun(ctx, connect.NewRequest(&scenariovalidationv1.WaitValidationRunRequest{
+	waitBudget := timeout + c.waitResponseGrace()
+	if waitBudget < timeout {
+		waitBudget = timeout
+	}
+	waitCtx, cancelWait := context.WithTimeout(ctx, waitBudget)
+	waitClient := scenariovalidationconnect.NewDurableValidationRunServiceClient(c.clientForOperation(waitBudget), baseURL)
+	wait, err := waitClient.WaitValidationRun(waitCtx, connect.NewRequest(&scenariovalidationv1.WaitValidationRunRequest{
 		RunId:   providerRunID,
 		Timeout: durationpb.New(timeout),
 	}))
+	cancelWait()
 	if err != nil {
 		return Result{ProviderRunID: providerRunID, Reason: fmt.Sprintf("wait provider validation: %v", err)}
 	}
@@ -154,7 +203,9 @@ func (c *Client) Execute(ctx context.Context, request Request) Result {
 	}
 	// An interrupted readback is not durable evidence. Never substitute the
 	// transient wait response or discover a different run after a failed read.
-	latest, getErr := client.GetValidationRun(ctx, connect.NewRequest(&scenariovalidationv1.GetValidationRunRequest{RunId: providerRunID}))
+	getCtx, cancelGet := context.WithTimeout(ctx, c.promptOperationTimeout())
+	latest, getErr := promptClient.GetValidationRun(getCtx, connect.NewRequest(&scenariovalidationv1.GetValidationRunRequest{RunId: providerRunID}))
+	cancelGet()
 	if getErr != nil || latest == nil || latest.Msg.GetRun().GetRunId() != providerRunID {
 		return Result{ProviderRunID: providerRunID, Reason: "could not read back the same durable provider run"}
 	}

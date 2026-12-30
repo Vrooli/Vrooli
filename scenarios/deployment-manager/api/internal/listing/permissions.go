@@ -45,9 +45,11 @@ func editActions(previous, input ramp.Listing) ([]string, error) {
 		return nil, ErrHumanAnswers
 	}
 	var actions []string
-	if input.Price != previous.Price {
-		actions = append(actions, "price")
-	}
+	// A price change is a DRAFT. The public/live price is set only by the
+	// operator's release decision, so an agent may prepare a draft price
+	// without waiting on the Office `price` rule; the rule still governs the
+	// live offer wherever the operator publishes it. Words and pictures remain
+	// rule-gated because the saved draft is their effective change.
 	if !reflect.DeepEqual(input.Pictures, previous.Pictures) {
 		actions = append(actions, "pictures")
 	}

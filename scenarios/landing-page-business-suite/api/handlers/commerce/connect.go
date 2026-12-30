@@ -152,6 +152,12 @@ func (h *ConnectHandler) CreateCheckoutSession(ctx context.Context, request *con
 	if errors.Is(err, commerce.ErrInvalidPurchaseAmount) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
+	if errors.Is(err, commerce.ErrIncludedCreditsRequireAccount) {
+		// A credits-bearing plan cannot be sold account-less. Report a
+		// precondition the client can act on (sign in, pick an account) rather
+		// than a misleading internal failure.
+		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+	}
 	if err != nil {
 		return nil, internal("create checkout session", err)
 	}

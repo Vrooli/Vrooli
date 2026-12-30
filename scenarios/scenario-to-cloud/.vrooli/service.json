@@ -8,12 +8,12 @@
         "kind": "dir",
         "class": "cache",
         "subpath": "bundles",
-        "regenerable": true,
-        "rationale": "Deployment bundles are reproducible build products; 690979788 bytes were measured on 2026-08-27.",
+        "regenerable": false,
+        "agent_removal": "deny",
+        "rationale": "The bundle store includes immutable releases/<digest> sets and their sibling leases. Signed bytes, deployment references and rollback generations cannot be reconstructed from the current checkout. Only the owner can prune standalone archives.",
         "budget": {
-          "max_age": "7d",
           "max_bytes": "2GiB",
-          "rationale": "The bundle cache measured 690979788 bytes on 2026-08-27; seven days and 2 GiB retain recent deploy candidates."
+          "rationale": "Keep the 2 GiB alert threshold. On 2026-12-30 the store held 7349693209 bytes across 24 leased releases. Check scenario-to-cloud bundle stats before acting. A 30-day lease can be renewed and expiry alone does not release deployment or recovery references."
         }
       },
       "bundle_database": {

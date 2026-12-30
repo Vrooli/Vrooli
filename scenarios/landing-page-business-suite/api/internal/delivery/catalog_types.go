@@ -32,6 +32,7 @@ type AssetScanTargets struct {
 	asset          Asset
 	artifactURL    sql.NullString
 	artifactSource sql.NullString
+	releaseNotes   sql.NullString
 	artifactID     sql.NullInt64
 	metadataBytes  []byte
 }
@@ -49,7 +50,7 @@ func (t *AssetScanTargets) ScanDest() []interface{} {
 		&t.artifactSource,
 		&t.artifactID,
 		&t.asset.ReleaseVersion,
-		&t.asset.ReleaseNotes,
+		&t.releaseNotes,
 		&t.asset.Checksum,
 		&t.asset.RequiresEntitlement,
 		&t.metadataBytes,
@@ -59,6 +60,7 @@ func (t *AssetScanTargets) ScanDest() []interface{} {
 // Hydrate populates the asset struct from the scanned nullable values.
 func (t *AssetScanTargets) Hydrate() Asset {
 	t.asset.ArtifactURL = t.artifactURL.String
+	t.asset.ReleaseNotes = t.releaseNotes.String
 	if t.artifactSource.Valid && strings.TrimSpace(t.artifactSource.String) != "" {
 		t.asset.ArtifactSource = t.artifactSource.String
 	} else {

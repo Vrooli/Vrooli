@@ -21,7 +21,7 @@ While you wait, the shop still requires the paper but counts zero minutes of sel
 
 ## Agent rules and reminders
 
-**Ask me** blocks a delegated write until a human performs it or changes the rule. **Go ahead** still requires normal operation authority. These controls cover build preparation, listing pictures, words and draft prices. Only a human can change Office, attest answers or approve opening. Draft prices have no effect on billing.
+**Ask me** blocks a delegated write until a human performs it or changes the rule. **Go ahead** still requires normal operation authority. These controls cover build preparation, listing pictures, words and draft prices. Only a human can change Office, attest answers or approve opening. Draft prices have no effect on billing. When a rule says **Ask me**, an agent proposes the change instead of applying it; the operator approves or rejects it with `office approve`/`office reject`.
 
 **Alerts** schedules reminders shown in Office while the app is open. Daytime runs from 08:00 through 21:59 on the device clock. Weekly reminders appear on Mondays during that window. Paper warnings remain visible on the Street even outside these hours. There is no background push delivery. The Diary combines up to 100 recent office edits, shop receipts and shopper results. An unavailable source produces an error.
 
@@ -29,12 +29,18 @@ While you wait, the shop still requires the paper but counts zero minutes of sel
 
 ```bash
 deployment-manager office get
-deployment-manager office edit change.json
+deployment-manager office edit change.json      # operator: applies the change
+deployment-manager office propose change.json   # agent: proposes it for operator approval
+deployment-manager office proposals             # list proposals and their decision
+deployment-manager office approve 7             # operator: apply proposal 7
+deployment-manager office reject 7              # operator: close proposal 7 unchanged
 deployment-manager shops list "$SCENARIO"
 deployment-manager listing get "$SCENARIO"
 ```
 
 The CLI calls `GET /api/v1/office` and `PUT /api/v1/office`. Use the revision from the latest read. An edit changes one field group. If another device has saved a change, the server returns 409. Read again and review the change before retrying.
+
+An operator's write applies at once. Any other admitted writer — the operator's own agent or a delegated agent — **proposes** instead: the edit is stored as a pending proposal and changes nothing until an operator approves it. A proposal names the revision it was written against; if Office has moved on, approving it returns 409 and the agent must propose again. An agent cannot approve or reject its own proposal. Read proposals with `office proposals`, `office get` (its `proposals` array) or `GET /api/v1/office/proposals`, and decide one with `POST /api/v1/office/proposals/{id}/approve` or `.../reject`. A newer proposal for the same subject supersedes the earlier one.
 
 ```json
 {"revision":3,"kind":"rule","id":"price","value":"ask"}

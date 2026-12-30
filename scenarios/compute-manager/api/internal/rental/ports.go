@@ -272,6 +272,10 @@ type Bridge interface {
 	JoinsRented(ctx context.Context) bool
 	// FirstBoot is the start-up script that lets Bridge in.
 	FirstBoot(ctx context.Context) (string, error)
+	// OnboardingKey is the canonical authorized-key line for the key Bridge uses
+	// to first-touch a rented server. It is handed to a provider at create time,
+	// so the server accepts Bridge from its first boot.
+	OnboardingKey(ctx context.Context) (string, error)
 	// RegisterRental finds or makes Bridge's entry for this address, and
 	// refuses one that belonged to an earlier computer there.
 	RegisterRental(ctx context.Context, host string, port int, since time.Time) (string, error)

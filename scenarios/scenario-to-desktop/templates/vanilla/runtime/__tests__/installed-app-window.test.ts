@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { EventEmitter } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -10,7 +10,7 @@ import { SECURE_DESKTOP_SCHEME, SECURE_DESKTOP_URL } from "../secure-custom-sche
 const desktop = vi.hoisted(() => ({
     contents: { on: vi.fn(), setWindowOpenHandler: vi.fn(), getURL: () => "vrooli-desktop://desktop/",
         isDestroyed: () => false, mainFrame: { url: "vrooli-desktop://desktop/" } },
-    showSaveDialogSync: vi.fn(),
+    showSaveDialog: vi.fn(), getPath: vi.fn(),
     partition: {
         setPermissionRequestHandler: vi.fn(), setPermissionCheckHandler: vi.fn(), on: vi.fn(),
         protocol: { handle: vi.fn(), unhandle: vi.fn() }, webRequest: { onBeforeRequest: vi.fn() },
@@ -38,7 +38,8 @@ vi.mock("electron", async () => {
         isDestroyed = () => false;
         destroy = () => this.emit("closed");
     },
-    dialog: { showSaveDialogSync: desktop.showSaveDialogSync },
+    app: { getPath: desktop.getPath },
+    dialog: { showSaveDialog: desktop.showSaveDialog },
     session: { fromPartition: () => desktop.partition },
     };
 });
@@ -272,7 +273,7 @@ describe("installed desktop applications", () => {
         }
     });
 
-    it("routes an export download through a native Save As picker bound to its window", async () => {
+    it.each(["focused", "refocused", "closed"])("saves only when the original window has focus after Save As (%s)", async state => {
         const apps = new InstalledAppWindows();
         const request = vi.fn().mockResolvedValue(active);
         await apps.open({ request }, app);
@@ -285,20 +286,58 @@ describe("installed desktop applications", () => {
         const dir = mkdtempSync(join(tmpdir(), "installed-export-"));
         try {
             const destination = join(dir, "workspace.json");
-            desktop.showSaveDialogSync.mockReturnValueOnce(destination);
-            const setSavePath = vi.fn();
+            desktop.getPath.mockReturnValue(dir);
+            let staging = "";
+            const setSavePath = vi.fn((path: string) => { staging = path; });
+            const bytes = Buffer.alloc(128, "a");
+            const download = new EventEmitter();
+            let finished = false;
+            desktop.showSaveDialog.mockImplementationOnce(async () => {
+                // A picker inside will-download races Chromium's own chooser.
+                expect(existsSync(staging)).toBe(false);
+                expect(existsSync(destination)).toBe(false);
+                if (state !== "focused") {
+                    let focused = false;
+                    Object.assign(instance, { isFocused: () => focused });
+                    setImmediate(() => {
+                        expect(existsSync(destination)).toBe(false);
+                        focused = state === "refocused";
+                        instance.emit(focused ? "focus" : "closed");
+                    });
+                }
+                return { canceled: false, filePath: destination };
+            });
             const event = { preventDefault: vi.fn() };
             const item = {
                 getURL: () => "blob:vrooli-desktop://desktop/123e4567-e89b-12d3-a456-426614174000",
                 getURLChain: () => ["blob:vrooli-desktop://desktop/123e4567-e89b-12d3-a456-426614174000"],
                 getFilename: () => "workspace.json", getMimeType: () => "application/json",
-                getTotalBytes: () => 128, getReceivedBytes: () => 0, getState: () => "progressing",
-                hasUserGesture: () => true, setSavePath,
+                getTotalBytes: () => 128, getReceivedBytes: () => finished ? 128 : 0,
+                getState: () => finished ? "completed" : "progressing",
+                hasUserGesture: () => true, setSavePath, once: download.once.bind(download),
             };
             listener(event, item, (instance as unknown as { webContents: unknown }).webContents);
             expect(event.preventDefault).not.toHaveBeenCalled();
-            expect(setSavePath).toHaveBeenCalledWith(destination);
+            expect(setSavePath).toHaveBeenCalledOnce();
+            expect(staging).not.toBe(destination);
+            expect(desktop.showSaveDialog).not.toHaveBeenCalled();
+            writeFileSync(staging, bytes, { flag: "wx", mode: 0o600 });
+            finished = true;
+            download.emit("done", {}, "completed");
+            if (state === "closed") {
+                await vi.waitFor(() => expect(request).toHaveBeenCalledWith("/apps/stop", expect.anything()));
+                expect(existsSync(destination)).toBe(false);
+            } else {
+                await vi.waitFor(() => expect(readFileSync(destination)).toEqual(bytes));
+            }
+            expect(instance.listenerCount("focus")).toBe(0);
+            expect(desktop.showSaveDialog).toHaveBeenCalledOnce();
+            expect(desktop.showSaveDialog).toHaveBeenCalledWith(instance, expect.objectContaining({
+                defaultPath: "workspace.json",
+            }));
+            expect(readdirSync(dir)).toEqual(state === "closed" ? [] : ["workspace.json"]);
         } finally {
+            desktop.showSaveDialog.mockClear();
             rmSync(dir, { recursive: true, force: true });
         }
     });

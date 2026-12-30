@@ -93,6 +93,34 @@ vanilla/
 
 ## Core Modules
 
+### Saving data from installed apps
+
+Installed apps use ordinary Blob downloads with a user gesture. The window
+accepts matching JSON, CSV, calendar and PDF exports up to 64 MiB. The
+renderer has no access to native paths or the main window's IPC.
+
+During `will-download`, give Chromium a fresh file inside a private
+directory in the current desktop profile. Opening a synchronous dialog here
+can let Chromium start a second chooser. On completion, verify the item and
+length, read the file into memory and clear its temporary directory. Only
+then open the window's native Save dialog. Canceling creates no user file.
+A confirmed export creates a new file exclusively. Choose a new name if a
+file already exists. The shell rechecks the window, origin and destination
+before writing. Interrupted exports from exited processes are cleaned at
+startup. Windows relies on the profile's per-user access permissions.
+
+To qualify generated shells, cancel one real download and save a second.
+Check for exactly one dialog per gesture, no default download or stale
+temporary copy, and a successful preview and restore in a separate
+workspace. Verify that unrelated files and the original work survive.
+
+Include a Linux run with the ordinary 0022 umask. Chromium may write a 0644
+file inside the private 0700 staging directory. The shell checks ownership,
+link count, size and file identity and narrows access on the verified open
+descriptor before reading. Reject an exposed directory or an aliased file.
+Run the original installation under the same umask when testing upgrades
+so legacy lock permissions are part of the test.
+
 ### auth/ - Authentication
 
 Secure authentication with magic links, explicit LPBS desktop linking, and
@@ -596,19 +624,21 @@ TelemetryRecorder.record('app_ready')
 
 ### Running Tests
 
+Run the template tests from this directory in a complete checkout. The
+update contract uses the landing page delivery producer. The generator
+excludes these development dependencies and the root lockfile when it
+renders an app. Each generated app has a separate dependency lock.
+
 ```bash
-# Run all tests
-npm test
-
-# Run with coverage
-npm run test:coverage
-
-# Run specific module tests
-npm test -- --filter auth
-npm test -- --filter splash
+npm ci --ignore-scripts
+npx --no-install vitest run
+npx --no-install vitest run runtime/__tests__/installed-app-export.test.ts
+npx --no-install vitest run --coverage
 ```
 
 ### Building
+
+Use the following commands from the generated Electron project.
 
 ```bash
 # Development build

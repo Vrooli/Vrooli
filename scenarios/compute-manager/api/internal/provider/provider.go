@@ -19,6 +19,10 @@ import (
 var (
 	ErrCreateResponseLost  = errors.New("provider create response lost")
 	ErrProviderUnavailable = errors.New("provider unavailable")
+	// ErrOnboardingKey means the provider account would not take the SSH key
+	// that lets Bridge reach a rented server. Nothing can join that server, so
+	// nothing is rented.
+	ErrOnboardingKey = errors.New("provider account refused the onboarding key")
 )
 
 type BillingFacts struct {

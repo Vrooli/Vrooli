@@ -48,9 +48,10 @@ API Core attaches the verified principal. Street routes require read access. An 
 
 | Operation | Authority and additional checks |
 |---|---|
-| Ordinary delegated edits | The write operation must cover the target. Office preferences can narrow this grant. |
-| Listing edit | An independent human with write capability can edit directly. A delegated edit must pass every applicable price, picture and words rule. Only a human can change answers or papers. |
-| Office configuration and publication decisions | Require an independent human with write capability. A preference cannot grant this authority. |
+| Ordinary delegated edits | The write operation must cover the target. An undelegated local agent writes by default; a delegated agent keeps its grant's limits. Office preferences can narrow this grant. |
+| Listing edit | An independent human with write capability edits directly. A local agent or delegated edit must pass every applicable picture and words rule; a **price draft is always allowed**, because the live offer is set only by the operator's release decision. Only a human can change answers or papers. |
+| Office change | An independent human with write capability applies directly. Any other admitted writer **proposes**: the change lands only when an operator approves it, an operator cannot be bypassed by the proposer, and a proposal overtaken by a later change is refused rather than applied. |
+| Release decision and publication | Require an independent human with write capability. A preference cannot grant this authority. |
 | Recovery | Recheck the release identity, destination owner and destructive capability where required. |
 | Evidence submission | Verify the producer identity and its binding to the ramp or evidence source. |
 

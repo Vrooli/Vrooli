@@ -22,3 +22,57 @@ WITH mode_evidence AS (
 )`
 
 const stripeCheckoutEvidence = stripefacts.CheckoutEvidence
+
+// Keep the checkout identity until after selecting the earliest payment.
+// The traffic breakdown and account series use the same buyer population.
+const paidSubscriptions = stripeCheckoutEvidence + `, modes AS (
+    ` + stripeSubscriptionModes + ` SELECT * FROM stripe_subscription_modes
+), paid_subscriptions AS (
+    SELECT c.subscription_id, c.visitor_id, c.completed_at, e.paid_at
+    FROM checkout_sessions c JOIN stripe_checkout_evidence e USING (session_id)
+    WHERE c.session_type = 'subscription' AND e.livemode IS TRUE AND e.amount_minor > 0
+)`
+
+const firstSubscriptionPayments = paidSubscriptions + `, first_paid AS (
+    SELECT subscription_id, MIN(paid_at) AS paid_at FROM paid_subscriptions GROUP BY subscription_id
+)`
+
+// Never attribute a later purchase when the first visit is missing. If two
+// simultaneous first payments disagree on visitor, count the account only
+// in the overall series. A canceled subscription still records a first sale.
+const suiteBuyers = paidSubscriptions + `, ranked_payments AS (
+    SELECT s.business_account_id, p.*,
+        MIN(p.paid_at) OVER (PARTITION BY s.business_account_id) AS first_at
+    FROM subscriptions s
+    JOIN modes m ON m.subscription_id = s.subscription_id AND m.livemode IS TRUE
+    JOIN paid_subscriptions p ON p.subscription_id = s.subscription_id
+    WHERE NULLIF(BTRIM(s.business_account_id), '') IS NOT NULL
+      AND s.bundle_key IN ('business_suite', 'business-suite')
+), buyers AS (
+    SELECT business_account_id, first_at, MIN(completed_at) AS completed_at,
+        CASE WHEN COUNT(DISTINCT visitor_id) = 1 AND COUNT(visitor_id) = COUNT(*)
+             THEN MIN(NULLIF(BTRIM(visitor_id), '')) END AS visitor_id
+    FROM ranked_payments WHERE paid_at = first_at
+    GROUP BY business_account_id, first_at
+)`
+
+const firstPaidSuiteAccounts = suiteBuyers + `
+SELECT date_trunc('day', first_at), COUNT(*)
+FROM buyers WHERE first_at >= $1 AND first_at <= $2 GROUP BY 1 ORDER BY 1`
+
+const subscriptionCohortQuery = firstSubscriptionPayments + `, paid_cycles AS (
+	SELECT MIN(i.subscription_id) AS subscription_id, MIN(i.paid_at) AS paid_at
+	FROM stripe_cycle_payment_evidence i JOIN stripe_webhook_events e USING(stripe_event_id)
+	WHERE e.status = 'processed' AND e.event_type = 'invoice.paid' AND e.stripe_object_id <> ''
+	GROUP BY e.stripe_object_id
+	HAVING bool_and(e.livemode) AND COUNT(DISTINCT (i.subscription_id, i.amount_minor, i.currency, i.paid_at)) = 1
+)
+SELECT COUNT(*) FILTER (WHERE p.paid_at BETWEEN $1 AND $2),
+		COUNT(*) FILTER (WHERE s.status = 'trialing' AND s.created_at BETWEEN $1 AND $2),
+		COUNT(*) FILTER (WHERE p.paid_at >= $3 AND p.paid_at < $4),
+		COUNT(*) FILTER (WHERE p.paid_at >= $3 AND p.paid_at < $4 AND s.status = 'active'),
+	COUNT(*) FILTER (WHERE p.paid_at >= $3 AND p.paid_at < $4 AND EXISTS (
+		SELECT 1 FROM paid_cycles i WHERE i.subscription_id = s.subscription_id AND i.paid_at > p.paid_at AND i.paid_at <= $2))
+FROM subscriptions s
+	JOIN modes m ON m.subscription_id = s.subscription_id AND m.livemode IS TRUE
+	LEFT JOIN first_paid p ON p.subscription_id = s.subscription_id`

@@ -115,7 +115,7 @@ func TestDelegatedEditUsesReviewedRevision(t *testing.T) {
 	_, err = s.SaveDelegated(ctx, proposal, nil)
 	require.ErrorIs(t, err, ErrRulesUnavailable)
 	_, err = s.SaveDelegated(ctx, proposal, func(_ context.Context, actions ...string) error {
-		require.Equal(t, []string{"price", "words"}, actions)
+		require.Equal(t, []string{"words"}, actions)
 		_, saveErr := s.Save(ctx, ramp.Listing{App: proposal.App, ListingWords: ramp.ListingWords{Short: "Concurrent edit"}})
 		require.NoError(t, saveErr)
 		return nil

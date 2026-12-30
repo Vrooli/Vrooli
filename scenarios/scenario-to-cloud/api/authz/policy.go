@@ -155,6 +155,13 @@ func (p *Policy) grantForAt(principal identity.Principal, now time.Time) (Grant,
 	if principal.Source == identity.SourcePersonalLocal {
 		return Grant{Environments: []string{"*"}, Machines: []string{"*"}}, true, nil
 	}
+	// The operator's own undelegated local agent addresses targets like the
+	// local operator by default, so ordinary deployment actions are not gated
+	// behind a per-target grant. Explicit principals/revocations above still
+	// win, and a delegated agent keeps its grant's target scope.
+	if principal.Kind == identity.ActorAgent && principal.Verified && principal.Grant == nil {
+		return Grant{Environments: []string{"*"}, Machines: []string{"*"}}, true, nil
+	}
 	return Grant{}, false, nil
 }
 

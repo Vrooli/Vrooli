@@ -96,9 +96,13 @@ func (r *StripeRepository) linkedSubscriptionRevision(ctx context.Context, subsc
 
 func (r *StripeRepository) updateSubscriptionAtRevision(ctx context.Context, rec *SubscriptionRecord, revision string) error {
 	// PostgreSQL rechecks the revision predicate after a concurrent update.
-	// Retain the existing account binding when provider metadata omits it.
+	// A subscription snapshot may omit the checkout email. Preserve it only
+	// for the same customer and account so a paid invoice can fund its wallet.
 	result, err := r.db.ExecContext(ctx, `UPDATE subscriptions SET
-		customer_id=$2, customer_email=$3, business_account_id=COALESCE(NULLIF($4,''),business_account_id),
+		customer_id=$2,
+		customer_email=CASE WHEN customer_id=$2::varchar AND $2::varchar<>'' AND (NULLIF($4::varchar,'') IS NULL OR business_account_id=$4::varchar)
+			AND BTRIM($3::varchar)='' THEN customer_email ELSE $3::varchar END,
+		business_account_id=COALESCE(NULLIF($4,''),business_account_id),
 		status=$5, plan_tier=COALESCE(NULLIF($6,''),plan_tier), price_id=COALESCE(NULLIF($7,''),price_id),
 		bundle_key=COALESCE(NULLIF($8,''),bundle_key), billing_cycle_start=$9, canceled_at=$10, updated_at=NOW()
 		WHERE subscription_id=$1 AND xmin::text=$11`, rec.SubscriptionID, rec.CustomerID, rec.CustomerEmail,
@@ -158,7 +162,10 @@ func (r *StripeRepository) UpsertSubscriptionContext(ctx context.Context, rec *S
 			VALUES ($1::varchar,$2::varchar,$3::varchar,$4::varchar,$5::varchar,$6::varchar,$7::varchar,$8::varchar,$9::int,$10::timestamp,COALESCE((SELECT created_at FROM subscriptions WHERE subscription_id = $1::varchar), NOW()), NOW())
 			ON CONFLICT (subscription_id) DO UPDATE SET
 				customer_id = EXCLUDED.customer_id,
-				customer_email = EXCLUDED.customer_email,
+				customer_email = CASE WHEN subscriptions.customer_id = EXCLUDED.customer_id
+				AND EXCLUDED.customer_id <> '' AND BTRIM(EXCLUDED.customer_email) = ''
+				AND (NULLIF(EXCLUDED.business_account_id,'') IS NULL OR subscriptions.business_account_id = EXCLUDED.business_account_id)
+				THEN subscriptions.customer_email ELSE EXCLUDED.customer_email END,
 				business_account_id = EXCLUDED.business_account_id,
 				status = EXCLUDED.status,
 				plan_tier = COALESCE(NULLIF(EXCLUDED.plan_tier,''), subscriptions.plan_tier),
@@ -176,7 +183,10 @@ func (r *StripeRepository) UpsertSubscriptionContext(ctx context.Context, rec *S
 		VALUES ($1::varchar,$2::varchar,$3::varchar,$4::varchar,$5::varchar,$6::varchar,$7::varchar,$8::int,$9::timestamp,COALESCE((SELECT created_at FROM subscriptions WHERE subscription_id = $1::varchar), NOW()), NOW())
 		ON CONFLICT (subscription_id) DO UPDATE SET
 			customer_id = EXCLUDED.customer_id,
-			customer_email = EXCLUDED.customer_email,
+			customer_email = CASE WHEN subscriptions.customer_id = EXCLUDED.customer_id
+				AND EXCLUDED.customer_id <> '' AND BTRIM(EXCLUDED.customer_email) = ''
+				AND (NULLIF(EXCLUDED.business_account_id,'') IS NULL OR subscriptions.business_account_id = EXCLUDED.business_account_id)
+				THEN subscriptions.customer_email ELSE EXCLUDED.customer_email END,
 			status = EXCLUDED.status,
 			plan_tier = COALESCE(NULLIF(EXCLUDED.plan_tier,''), subscriptions.plan_tier),
 			price_id = COALESCE(NULLIF(EXCLUDED.price_id,''), subscriptions.price_id),

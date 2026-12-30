@@ -435,6 +435,29 @@ func TestPlatformsSetParsesCSV(t *testing.T) {
 
 // --- platforms get ---
 
+func TestPlatformsSetEncodesPlatformsThroughTypedClient(t *testing.T) {
+	cmdutil.SetGlobalFormat("text")
+	defer cmdutil.SetGlobalFormat("json")
+
+	fake := &fakeApprovalsClient{}
+	cmd := NewWithConnectClient(nil, fake)
+	captureOutput(t, func() {
+		if err := cmd.Run([]string{"platforms", "set", "prof-1", "--platforms", "win,mac,linux"}); err != nil {
+			t.Fatalf("platforms set must encode through the typed client, got: %v", err)
+		}
+	})
+	if fake.lastMethod != "SetRequiredPlatforms" {
+		t.Fatalf("expected SetRequiredPlatforms, got %q", fake.lastMethod)
+	}
+	platforms := fake.lastRequest.GetStructValue().GetFields()["platforms"].GetListValue()
+	if platforms == nil || len(platforms.Values) != 3 {
+		t.Fatalf("expected 3 encoded platforms, got %v", fake.lastRequest)
+	}
+	if got := platforms.Values[0].GetStringValue(); got != "win" {
+		t.Fatalf("expected first encoded platform win, got %q", got)
+	}
+}
+
 func TestPlatformsGetRequiresProfileID(t *testing.T) {
 	cmd := New(nil)
 	if err := cmd.Run([]string{"platforms", "get"}); err == nil || !strings.Contains(err.Error(), "profile ID is required") {

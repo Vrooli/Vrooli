@@ -33,7 +33,7 @@ func (e *Engine) tend(ctx context.Context, r *Rental) error {
 	if err := e.refreshCredit(ctx, r); err != nil {
 		slog.Warn("a credit hold was not renewed", "rental", r.ID, "error", err)
 	}
-	if now.Sub(r.SeenAt) >= seenEvery {
+	if due(r, now) {
 		if done, err := e.look(ctx, r); done || err != nil {
 			return err
 		}
@@ -129,6 +129,17 @@ func (r *Rental) keepTaskFacts(tasks []Task) {
 
 func rank(filesState string) int {
 	return slices.Index([]string{"", "none", "copied", "waiting", "lost"}, filesState)
+}
+
+// due says whether it is time to read the server's own record again. A rental
+// whose provider did not give its address with the create is read back soon and
+// often, because the join cannot happen without a host to reach; a settled one
+// is read rarely, only to notice a server ended elsewhere.
+func due(r *Rental, now time.Time) bool {
+	if r.Address == "" {
+		return !now.Before(r.SeenAt.Add(retryEvery))
+	}
+	return now.Sub(r.SeenAt) >= seenEvery
 }
 
 // look checks that the server still exists. Someone may have ended it on the

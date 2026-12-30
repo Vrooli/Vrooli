@@ -138,6 +138,7 @@ import { createSmokeTestProtocol } from "./runtime/smoke-probe";
 import { isOwnedValidationURL, readDesktopValidationContext, resolveValidationLpbsURL, validationHeaders, validationOrigins } from "./runtime/validation-context";
 import { v8CacheOptionsForProfile } from "./runtime/v8-cache-options";
 import { InstalledAppWindows } from "./runtime/installed-app-window";
+import { reapExportSpools } from "./runtime/installed-export-files";
 import { DeviceControlRenderer } from "./runtime/device-control-renderer";
 import { signalBundledRuntimeGroup } from "./runtime/process-lifetime";
 import { createSecureDesktopSchemeHandler, registerSecureDesktopScheme, SECURE_DESKTOP_URL } from "./runtime/secure-custom-scheme";
@@ -1507,8 +1508,14 @@ app.whenReady().then(async () => {
             getAppIcon, openRuntimeDiagnostics: showRuntimeDiagnostics, checkForUpdatesManually,
         });
 
-        // Initialize modules
+        // Recover interrupted exports only after taking ownership of this profile.
         const userData = app.getPath("userData");
+        if (installedAppWindows) {
+            await reapExportSpools(userData).catch(() => {
+                console.warn("[Desktop App] A temporary export could not be cleared.");
+            });
+        }
+
         const telemetryPath = path.join(userData, "deployment-telemetry.jsonl");
         telemetryRecorder = createTelemetryRecorder(createTelemetryFileSystem(fs.promises), { filePath: telemetryPath, sessionId, sessionKind, deploymentMode: APP_CONFIG.DEPLOYMENT_MODE, serverType: APP_CONFIG.SERVER_TYPE });
         await telemetryRecorder.initialize();

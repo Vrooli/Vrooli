@@ -103,12 +103,23 @@ func (h *Handler) RegisterRoutes(router *mux.Router) {
 	bind := func(path string, action http.HandlerFunc) *mux.Route {
 		return router.Handle(path, h.boundary(action))
 	}
-	bind("/api/v1/service-orders/offer", h.offer).Methods(http.MethodGet)
+	// The rehearsal OpenAPI client checks the advertised methods before
+	// creating an order. Discovery must use the same loopback guard.
+	bindOffer := func(path, method string, action http.HandlerFunc) {
+		bind(path, action).Methods(method)
+		if h.deps.TestMode {
+			bind(path, func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Allow", method+", OPTIONS")
+				w.WriteHeader(http.StatusNoContent)
+			}).Methods(http.MethodOptions)
+		}
+	}
+	bindOffer("/api/v1/service-orders/offer", http.MethodGet, h.offer)
 	bind("/api/v1/service-orders/availability", h.availability).Methods(http.MethodGet)
 	bind("/api/v1/service-orders/recover", h.recoverVerification).Methods(http.MethodPost)
 	bind("/api/v1/service-orders/site-challenge", h.siteAction(true)).Methods(http.MethodPost)
 	bind("/api/v1/service-orders/preflight", h.siteAction(false)).Methods(http.MethodPost)
-	bind("/api/v1/service-orders", h.begin).Methods(http.MethodPost)
+	bindOffer("/api/v1/service-orders", http.MethodPost, h.begin)
 	bind("/api/v1/service-orders/{order_id}", h.get).Methods(http.MethodGet)
 	bind("/api/v1/service-orders/{order_id}/result", h.result).Methods(http.MethodGet)
 	bind("/api/v1/service-orders/{order_id}/result", h.eraseVerification).Methods(http.MethodDelete)

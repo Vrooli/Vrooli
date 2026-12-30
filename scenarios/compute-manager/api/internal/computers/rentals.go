@@ -43,8 +43,9 @@ func (a Rented) Rentals(ctx context.Context) ([]Rental, error) {
 	}
 	out := make([]Rental, 0, len(all))
 	for _, r := range all {
-		if r.State == rental.NeverStarted && r.Failure == "" {
-			// A person took it back before it began. There is nothing to tell.
+		if r.State == rental.NeverStarted && (r.Failure == "" || r.Dismissed) {
+			// A person took it back before it began, or dismissed a rental the
+			// provider refused. Either way there is nothing to tell.
 			continue
 		}
 		total, _, err := a.From.SoFar(ctx, r)

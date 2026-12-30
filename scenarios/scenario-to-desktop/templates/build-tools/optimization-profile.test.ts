@@ -82,7 +82,7 @@ describe("Electron optimization profile projection", () => {
                     grantFileProtocolExtraPrivileges: false,
                     loadBrowserProcessSpecificV8Snapshot: true,
                 });
-                expect(variables.V8_SNAPSHOT_BEFORE_PACK).toBe('"scripts/build-v8-snapshot.js"');
+                expect(variables.BEFORE_PACK_HOOK).toBe('"scripts/build-v8-snapshot.js"');
                 expect(JSON.parse(variables.EXTRA_RESOURCES)).toContainEqual({
                     from: "snapshot-output/browser_v8_context_snapshot.bin",
                     to: "browser_v8_context_snapshot.bin",

@@ -81,6 +81,14 @@ func (e *Enforcer) recheckAgentGrant(fresh identity.Principal, decision Decision
 	if fresh.Kind != identity.ActorAgent || !decision.Route.Effectful() {
 		return nil
 	}
+	// An undelegated local agent is the operator's own agent and holds the
+	// local capability by default; it has no grant to re-verify. A delegated
+	// agent still re-proves its exact operation/target grant. Credential
+	// material and any route that requires an independent human were already
+	// refused at admission and are re-checked by their own boundaries.
+	if fresh.Grant == nil {
+		return nil
+	}
 	target := "scenario-to-cloud:*"
 	if decision.Target != nil {
 		target = "scenario-to-cloud:deployment/" + decision.Target.DeploymentID

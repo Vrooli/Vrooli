@@ -4,7 +4,7 @@ import { useUserAuth } from '../../app/providers/useUserAuth';
 import { accountFor, householdApp, householdName } from '../../shared/lib/household';
 import { getEntitlements } from '../../shared/api/account';
 import { createBillingPortalSession } from '../../shared/api/billing';
-import type { EntitlementPayload } from '../../shared/api/types';
+import type { EntitlementPayload, LandingConfigResponse } from '../../shared/api/types';
 import { decodeProductPresentation } from '../public-landing/presentation/decode';
 import type { Spotlight } from '../public-landing/presentation/types';
 import { nightApp } from '../public-landing/night/apps';
@@ -33,6 +33,7 @@ const copy = {
   creditsImageTools: 'Image Tools does not use Vrooli credits.',
   buyCredits: 'Manage credits',
   apps: 'Your apps',
+  explore: 'Explore apps',
   downloadApp: 'Download',
   security: 'Security',
   securityName: 'No password',
@@ -66,6 +67,7 @@ export function AccountHub() {
   const [planRead, setPlanRead] = useState<PlanRead | null>(null);
   const [portalBusy, setPortalBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [pricing, setPricing] = useState<LandingConfigResponse['pricing']>();
   const [spotlights, setSpotlights] = useState<Spotlight[]>([]);
 
   // The suite's public app list is the one the front page shows.
@@ -75,6 +77,7 @@ export function AccountHub() {
     void loadFrontPage()
       .then(config => {
         if (!live || !config) return;
+        setPricing(config.pricing);
         try { setSpotlights((decodeProductPresentation(config.presentation).spotlights ?? []).filter(app => app.slug && app.detail_route)); } catch { /* apps list stays empty */ }
       });
     return () => { live = false; };
@@ -102,11 +105,22 @@ export function AccountHub() {
   const imageTools = requested === 'image-tools' || purchases.some(item => item.app_key === 'image-tools');
   const subscription = entitlements?.subscription;
   const hasPlan = subscription && ['active', 'trialing', 'past_due'].includes(subscription.status);
+  // An app subscription and the suite may share a tier. Match the purchased price.
+  const price = subscription?.price_id || entitlements?.price_id;
+  const matches = price ? [...(pricing?.monthly ?? []), ...(pricing?.yearly ?? [])].filter(plan =>
+    plan.stripe_price_id === price && (!subscription?.bundle_key || plan.bundle_key === subscription.bundle_key)
+  ) : [];
+  const planName = price
+    ? (matches.length === 1 && matches[0]?.plan_name?.trim()) || 'Subscription'
+    : tierName(subscription?.plan_tier) || 'Subscription';
   const sources = new Set(entitlements?.billing_sources);
   const webBilling = sources.has('stripe');
   const unknownBilling = !sources.size || [...sources].some(source => !['stripe', 'apple', 'google'].includes(source));
   const billingCycleStart = entitlements?.billing_cycle_start ?? 0;
   const includedAppKeys = new Set(entitlements?.app_access?.map(grant => grant.app_key));
+  const ownedKeys = new Set([...includedAppKeys, ...purchases.map(item => item.app_key)]);
+  const ownedApps = spotlights.filter(app => ownedKeys.has(app.app_key));
+  const apps = ownedApps.length ? ownedApps : spotlights;
   const includedAppNames = Array.from(includedAppKeys, key => (
     spotlights.find(app => app.app_key === key)?.name ?? key.split('-').map(tierName).join(' ')
   ));
@@ -152,7 +166,7 @@ export function AccountHub() {
         {entitlementsState === 'error' && <p role="status">{copy.planError}</p>}
         {entitlementsState === 'ready' && (hasPlan
           ? <>
-            <p className="account-value">{tierName(subscription.plan_tier) || 'Subscription'}
+            <p className="account-value">{planName}
               <span className="account-chip" data-status={subscription.status}>{copy.statuses[subscription.status] ?? subscription.status}</span></p>
             {includedAppNames.length > 0 && <p className="account-fine">Includes {includedAppNames.join(', ')}.</p>}
             {webBilling && sources.size === 1 && billingCycleStart > 0 && <p className="account-fine">{copy.billingCycle(billingCycleStart)}</p>}
@@ -183,9 +197,9 @@ export function AccountHub() {
         </div>
       </section>
       <section className="account-card" aria-labelledby="account-apps-title">
-        <h2 id="account-apps-title">{copy.apps}</h2>
+        <h2 id="account-apps-title">{ownedApps.length ? copy.apps : copy.explore}</h2>
         <ul className="account-apps">
-          {spotlights.map(app => { const icon = nightApp(app.app_key)?.icon; return <li key={app.app_key}><Link to={app.detail_route}>{icon ? <img src={icon} alt="" width={32} height={32} /> : <span />}{app.name}</Link></li>; })}
+          {apps.map(app => { const icon = nightApp(app.app_key)?.icon; return <li key={app.app_key}><Link to={app.detail_route}>{icon ? <img src={icon} alt="" width={32} height={32} /> : <span />}{app.name}</Link></li>; })}
         </ul>
         <div className="account-actions"><Link className="button button-secondary" to="/download">{copy.downloadApp}</Link></div>
       </section>

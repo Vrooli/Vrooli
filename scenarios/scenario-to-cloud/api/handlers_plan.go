@@ -79,7 +79,17 @@ func (s *Server) compileCandidateUpdate(ctx context.Context, in *deploymentsv1.P
 	if dep.BundleSHA256 == nil || strings.TrimSpace(*dep.BundleSHA256) == "" {
 		return nil, apierrors.New(apierrors.CodeReceiptInvalid, "Current serving bundle identity is unavailable")
 	}
-	if dep.Status != domain.StatusDeployed || dep.LastDeployedAt == nil {
+	if dep.LastDeployedAt == nil {
+		return nil, apierrors.New(apierrors.CodeReceiptInvalid, "Current deployment serving observation is unavailable")
+	}
+	// A reviewed candidate update is how a serving target changes release. A
+	// deployment whose last update failed still serves its previous release, so
+	// it must be recoverable by re-running the reviewed update; the review is
+	// bound to the target-observed active release below, not to the record's
+	// transient status. A target that never deployed has no serving baseline and
+	// must use the initial install path; in-flight and stopped records are
+	// refused so a concurrent operation is never raced.
+	if dep.Status != domain.StatusDeployed && dep.Status != domain.StatusFailed {
 		return nil, apierrors.New(apierrors.CodeReceiptInvalid, "Current deployment serving observation is unavailable")
 	}
 	// Bind the review to the target owner's active pointer and its release

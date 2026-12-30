@@ -18,6 +18,7 @@ export function TierLimitsSettings() {
 
   const {
     limits,
+    creditWarnings,
     loading,
     saving,
     editedValues,
@@ -63,6 +64,13 @@ export function TierLimitsSettings() {
           message='Credits are shared across all Vrooli apps. Enter the monthly dollar value of AI usage each tier should receive. The system converts this to internal units for precise tracking. Set to "unlimited" for business tier or during promotions.'
         />
 
+        {!loading && !creditWarnings && (
+          <AdminCallout type="warning" title="Paid credit checks unavailable"
+            message="Verify account and app limits before offering paid credits." />
+        )}
+        {!loading && Object.entries(creditWarnings ?? {}).map(([tier, message]) => (
+          <AdminCallout key={tier} type="warning" title={getTierLabel(tier) + ' credit limits'} message={message} />
+        ))}
         {loading ? (
           <div className="text-center py-8 text-app-muted-foreground">Loading tier limits...</div>
         ) : Object.keys(limits).length === 0 ? (

@@ -14,6 +14,7 @@ import (
 	"scenario-to-cloud/apierrors"
 
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/provenance"
 	"github.com/vrooli/api-core/scopecatalog"
@@ -251,6 +252,14 @@ func (e *Enforcer) admit(r *http.Request, route Route, principal identity.Princi
 	if route.Effect == EffectSecret && (provenance.FromContext(r.Context()).IsAgent() || r.Header.Get(cliutil.HeaderAgentIdentityToken) != "") {
 		return apierrors.New(apierrors.CodeForbiddenScope, "Credential authority requires an independent human operator")
 	}
+	// The operator's own undelegated local agent holds the local operator
+	// capability by default, so an ordinary deployment action does not first
+	// require a per-run grant. Protection is opt-in and specific: credential
+	// material refuses every agent above, target binding still applies below,
+	// and any route that requires a reviewed operation grant keeps it. A
+	// delegated agent (principal.Grant != nil) keeps the grant's narrower
+	// operation/target limits and is never treated as baseline.
+	localAgent := authn.LocalAgentBaselinePrincipal(principal, provenance.FromContext(r.Context()))
 	delegatedAgent := false
 	if principal.Kind == identity.ActorAgent && principal.Grant != nil {
 		target := "scenario-to-cloud:*"
@@ -259,10 +268,10 @@ func (e *Enforcer) admit(r *http.Request, route Route, principal identity.Princi
 		}
 		delegatedAgent = route.Effect != EffectSecret && principal.Grant.Allows("deployment.manage", target, e.cfg.now()) && scopecatalog.Resolve(principal.Scopes, route.Scope)
 	}
-	if principal.Kind != identity.ActorHuman && !route.ServiceAllowed && !delegatedAgent {
+	if principal.Kind != identity.ActorHuman && !route.ServiceAllowed && !delegatedAgent && !localAgent {
 		return apierrors.New(apierrors.CodeForbiddenScope, "This operation requires a human operator session").WithDetail("actor_kind", string(principal.Kind)).WithDetail("required_scope", route.Scope).WithDetail("agent_eligible", false).WithNextAction(apierrors.NextAction{Owner: "operator", Kind: "approval", Reference: "docs/reference/configuration.md#authentication", Label: "Run this deployment change from an authenticated human operator session"})
 	}
-	if !scopecatalog.Resolve(principal.Scopes, route.Scope) {
+	if !scopecatalog.Resolve(principal.Scopes, route.Scope) && !localAgent {
 		message := "This human operator session lacks the required capability"
 		label := "Rerun this deployment command from your local Vrooli terminal; operator access is automatic"
 		kind := "grant_scope"

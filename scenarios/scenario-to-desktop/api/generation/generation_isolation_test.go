@@ -6,8 +6,98 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
+
+func TestWriteConfigFileIsolatesConcurrentCallsSharingBuildID(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	builds := newMockBuildStore()
+	builds.Create("shared-id")
+	service := NewService(WithBuildStore(builds))
+
+	foreign := filepath.Join(os.TempDir(), "desktop-config-shared-id.json")
+	if err := os.WriteFile(foreign, []byte("foreign-owned"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Remove(foreign) })
+
+	configs := []*DesktopConfig{
+		{AppName: "first", Features: map[string]interface{}{"call": "first"}},
+		{AppName: "second", Features: map[string]interface{}{"call": "second"}},
+	}
+	paths := make([]string, len(configs))
+	errs := make([]error, len(configs))
+	var wg sync.WaitGroup
+	for i := range configs {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			paths[i], errs[i] = service.writeConfigFile("shared-id", configs[i])
+		}(i)
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("write config %d: %v", i, err)
+		}
+		t.Cleanup(func() { _ = os.Remove(paths[i]) })
+	}
+	if paths[0] == paths[1] {
+		t.Fatalf("concurrent calls reused config path %q", paths[0])
+	}
+	for i, path := range paths {
+		if filepath.Dir(path) != os.TempDir() || !filepath.IsLocal(filepath.Base(path)) || strings.Contains(filepath.Base(path), "shared-id") {
+			t.Fatalf("config %d escaped isolated temporary naming: %q", i, path)
+		}
+		info, err := os.Stat(path)
+		if err != nil || info.Mode().Perm() != 0o600 {
+			t.Fatalf("config %d mode = %v, %v; want 0600", i, info, err)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var decoded DesktopConfig
+		if err := json.Unmarshal(data, &decoded); err != nil || decoded.AppName != configs[i].AppName {
+			t.Fatalf("config %d content = %s, %v", i, data, err)
+		}
+	}
+	if err := os.Remove(paths[0]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(paths[1]); err != nil {
+		t.Fatalf("removing one config affected the other: %v", err)
+	}
+	if err := os.Remove(paths[1]); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(foreign); err != nil || string(data) != "foreign-owned" {
+		t.Fatalf("foreign predictable config path changed: %q, %v", data, err)
+	}
+}
+
+func TestWriteConfigFileMarshalFailureLeavesNoPartialFile(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	builds := newMockBuildStore()
+	builds.Create("broken")
+	service := NewService(WithBuildStore(builds))
+	_, err := service.writeConfigFile("broken", &DesktopConfig{Features: map[string]interface{}{"bad": make(chan int)}})
+	if err == nil {
+		t.Fatal("expected marshal failure")
+	}
+	entries, err := os.ReadDir(os.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("marshal failure left partial files: %v", entries)
+	}
+	status, _ := builds.Get("broken")
+	if status.Status != "failed" || !strings.Contains(strings.Join(status.ErrorLog, "\n"), "Failed to marshal config") {
+		t.Fatalf("marshal failure not preserved in build status: %#v", status)
+	}
+}
 
 func TestGenerateReusedConfigDoesNotLeakScenarioPresentation(t *testing.T) {
 	root, output := t.TempDir(), t.TempDir()

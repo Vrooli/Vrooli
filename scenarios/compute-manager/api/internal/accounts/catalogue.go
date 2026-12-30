@@ -96,7 +96,7 @@ var catalogue = []Provider{
 		},
 		Rent: Key{
 			Field: "digitalocean-api-token", How: "Generate a second token with custom scopes and tick these.",
-			Scopes: []string{"account:read", "actions:read", "billing:read", "block_storage:delete", "block_storage:read", "droplet:create", "droplet:delete", "droplet:read", "droplet:update", "image:create", "image:delete", "image:read", "regions:read", "reserved_ip:delete", "reserved_ip:read", "sizes:read", "snapshot:delete", "snapshot:read", "ssh_key:read", "tag:create", "tag:read", "vpc:read"},
+			Scopes: []string{"account:read", "actions:read", "billing:read", "block_storage:delete", "block_storage:read", "droplet:create", "droplet:delete", "droplet:read", "droplet:update", "image:create", "image:delete", "image:read", "regions:read", "reserved_ip:delete", "reserved_ip:read", "sizes:read", "snapshot:delete", "snapshot:read", "ssh_key:create", "ssh_key:read", "tag:create", "tag:read", "vpc:read"},
 		},
 		Watch: Key{
 			Field: "digitalocean-watch-token", How: "Generate a token that can look and delete, and cannot create.",

@@ -18,6 +18,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/provenance"
 	computersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/compute-manager/v1/computers"
 	devicesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/devices"
 	devicesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/devices/devices_v1connect"
@@ -254,6 +255,13 @@ func taskOf(t *tasksv1.Task) Task {
 // Screens lists the computer screens Device Control can show. This computer's
 // is asked for by itself, since only that answer says it can be opened.
 func (r *Remote) Screens(ctx context.Context) ([]Screen, error) {
+	// Device Control keeps the device list for this machine's operator. A
+	// verified agent drives a device only through its own target grant, so
+	// Device Control refuses the operator's list to an agent. Compute Manager
+	// assembles that list for this machine, so it asks as this machine instead
+	// of forwarding an agent identity into a read an agent may not make. The
+	// owner's own proof, if any, is still carried by Do.
+	ctx = provenance.WithoutCallerIdentity(ctx)
 	base, err := r.base(ctx, "device-control")
 	if err != nil {
 		return nil, err

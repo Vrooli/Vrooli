@@ -1,3 +1,4 @@
+import { ListOperationsResponseSchema } from "@vrooli/proto-types/compute-manager/v1/rental/rental_pb";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -715,4 +716,19 @@ describe("an agent's ask, with offers named by what they are", () => {
     expect(row).toHaveTextContent("· cpx41");
     expect(row).not.toHaveTextContent("GB memory");
   });
+});
+
+it("shows only the pending registration problem for this rental", async () => {
+  await openApp("home", { path: "/computers/graphics", adjust: ({ clients }) => {
+    vi.spyOn(clients.rental, "listOperations").mockResolvedValue(create(ListOperationsResponseSchema, {
+      operations: [
+        { computerId: "other", steps: [{ kind: "join", state: "working", detail: "Other rental" }] },
+        { computerId: "graphics", steps: [{ kind: "join", state: "done", detail: "Old problem" }] },
+        { computerId: "graphics", steps: [{ kind: "join", state: "working", detail: "Bridge could not verify owner access to register this computer." }] },
+      ],
+    }));
+  } });
+  expect(await screen.findByText("Bridge could not verify owner access to register this computer.")).toBeInTheDocument();
+  expect(screen.queryByText("Other rental")).toBeNull();
+  expect(screen.queryByText("Old problem")).toBeNull();
 });

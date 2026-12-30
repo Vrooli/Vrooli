@@ -23,11 +23,14 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/consumeridentity"
+	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/api-core/storage"
 	entitlementclient "github.com/vrooli/vrooli/packages/entitlementclient-go"
 	monetization "github.com/vrooli/vrooli/packages/monetization-go"
 	"golang.org/x/crypto/bcrypt"
 	adminhttp "landing-page-business-suite-api/handlers/administration"
 	businesshttp "landing-page-business-suite-api/handlers/businessaccount"
+	landinghttp "landing-page-business-suite-api/handlers/config"
 	varianthttp "landing-page-business-suite-api/handlers/experimentation"
 	pricinghttp "landing-page-business-suite-api/handlers/pricing"
 	"landing-page-business-suite-api/internal/accountsecurity"
@@ -61,6 +64,10 @@ func TestJourneyBrowserServer(t *testing.T) {
 		dist = "../ui/dist"
 	}
 	runJourneyBrowserFixture(t, db, dist, "")
+}
+
+func TestAquilaPlusBrowserJourney(t *testing.T) {
+	runScopedSubscriptionBrowserJourney(t, "aquila-plus")
 }
 
 func TestScopedSubscriptionBrowserJourney(t *testing.T) {
@@ -195,7 +202,7 @@ func runJourneyBrowserFixture(t *testing.T, db *sql.DB, uiDist, journey string) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if scopedOffer {
+	if scopedOffer && journey != "aquila-plus" {
 		source = []byte(`{
 		  "bundle":{"bundle_key":"business_suite","name":"Business Suite","stripe_product_id":"prod_at7_browser_fixture","credits_per_usd":1000000,"display_credits_multiplier":0.001,"display_credits_label":"credits","environment":"test"},
 		  "plans":[{"stripe_price_id":"price_at7_browser_audio","plan_name":"Audio Tools","plan_tier":"pro","billing_interval":"month","amount_cents":1000,"currency":"usd","kind":"subscription","display_enabled":true,"plan_rank":2,"metadata":{"app_entitlements":{"audio-tools":{"features":["transcribe"]}}}},
@@ -237,6 +244,20 @@ func runJourneyBrowserFixture(t *testing.T, db *sql.DB, uiDist, journey string) 
 		t.Fatal(err)
 	}
 	plans := commerce.NewPlanServiceWithOptions(commerce.PlanServiceOptions{PlanStore: store, DefaultBundle: "business_suite", DisplayEnv: "test"})
+	if journey == "aquila-plus" {
+		checkoutPrice = ""
+		for _, plan := range store.GetPlans() {
+			if plan.PlanName == "Aquila Plus" && plan.DisplayEnabled {
+				if checkoutPrice != "" || plan.AmountCents != 1000 || plan.MonthlyIncludedCredits != 7000000 {
+					t.Fatal("expected one $10 Aquila Plus plan with 7,000 display credits")
+				}
+				checkoutPrice = plan.StripePriceId
+			}
+		}
+		if checkoutPrice == "" {
+			t.Fatal("Aquila Plus absent from maintained catalog")
+		}
+	}
 	var topup *commerce.PlanOption
 	for _, plan := range store.GetPlans() {
 		if plan.GetKind().String() == "PLAN_KIND_CREDITS_TOPUP" && plan.GetDisplayEnabled() && !plan.GetIsVariableAmount() && plan.GetAmountCents() == 1000 {
@@ -289,7 +310,7 @@ func runJourneyBrowserFixture(t *testing.T, db *sql.DB, uiDist, journey string) 
 		code := regexp.MustCompile(`\b[0-9]{6}\b`).FindString(body)
 		json.NewEncoder(w).Encode(map[string]string{"code": code})
 	})
-	if switchAccounts || bundleUpgrade {
+	if switchAccounts || bundleUpgrade || journey == "aquila-plus" {
 		registerFixtureLeaseVerifier(s.router, auth)
 	}
 	if workspaceSwitch {
@@ -299,6 +320,19 @@ func runJourneyBrowserFixture(t *testing.T, db *sql.DB, uiDist, journey string) 
 	var upgrade *browserUpgradeProvider
 	if bundleUpgrade {
 		upgrade = newBrowserUpgradeProvider(t, db, fixtureOrigin, plans, checkoutPrice)
+	}
+	// Every delivery below represents the same billing period, even after a refund.
+	start := time.Now().UTC().Add(-time.Minute)
+	aquilaInvoice := func() map[string]any {
+		return map[string]any{
+			"id": "in_aquila_browser", "customer": browserCustomer, "subscription": browserSubscription,
+			"payment_intent": "pi_j15_mock", "currency": "usd", "amount_paid": int64(1000),
+			"status": "paid", "billing_reason": "subscription_create",
+			"lines": map[string]any{"data": []any{map[string]any{
+				"amount": int64(1000), "pricing": map[string]any{"price_details": map[string]any{"price": checkoutPrice}},
+				"period": map[string]any{"start": start.Unix(), "end": start.AddDate(0, 1, 0).Unix()},
+			}}},
+		}
 	}
 	var stripe *httptest.Server
 	var checkoutMu sync.Mutex
@@ -396,6 +430,27 @@ func runJourneyBrowserFixture(t *testing.T, db *sql.DB, uiDist, journey string) 
 				http.Error(w, err.Error(), 500)
 				return
 			}
+			if journey == "aquila-plus" {
+				var count int
+				if err := db.QueryRow("SELECT count(*) FROM credit_funding_lots").Scan(&count); err != nil || count != 0 {
+					http.Error(w, "checkout alone must not grant credits", 500)
+					return
+				}
+				for _, event := range []string{"evt_aquila_invoice", "evt_aquila_invoice", "evt_aquila_invoice_again"} {
+					if err := deliverFixtureStripeEvent(r.Context(), fixtureOrigin, event, "invoice.paid", aquilaInvoice()); err != nil {
+						t.Errorf("Aquila invoice: %v", err)
+						http.Error(w, err.Error(), 500)
+						return
+					}
+				}
+				var grants, matching int
+				err := db.QueryRow(`SELECT count(*),count(*) FILTER (WHERE business_account_id=$1 AND granted=7000000 AND remaining=granted AND NOT livemode AND paid_amount_minor=1000) FROM credit_funding_lots`, values.Get("metadata[business_account_id]")).Scan(&grants, &matching)
+				if err != nil || grants != 1 || matching != 1 {
+					t.Errorf("Aquila grants after invoice replay: total=%d matching=%d err=%v", grants, matching, err)
+					http.Error(w, "invoice replay changed account funding", 500)
+					return
+				}
+			}
 			if workspaceSwitch {
 				if err := deliverFixtureStripeEvent(r.Context(), fixtureOrigin, "evt_j15_paid", "checkout.session.completed", paid); err != nil {
 					http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -403,10 +458,18 @@ func runJourneyBrowserFixture(t *testing.T, db *sql.DB, uiDist, journey string) 
 				}
 			}
 			http.Redirect(w, r, values.Get("success_url"), http.StatusSeeOther)
+		case journey == "aquila-plus" && r.URL.Path == "/v1/subscriptions/"+browserSubscription:
+			json.NewEncoder(w).Encode(map[string]any{
+				"id": browserSubscription, "customer": browserCustomer, "status": "active",
+				"items": map[string]any{"data": []any{map[string]any{"id": "si_aquila_browser", "price": map[string]any{"id": checkoutPrice}}}},
+			})
 		case strings.HasPrefix(r.URL.Path, "/v1/payment_intents/"):
 			json.NewEncoder(w).Encode(map[string]any{"id": "pi_j15_mock", "latest_charge": "ch_j15_mock"})
 		case strings.HasPrefix(r.URL.Path, "/v1/charges/"):
-			json.NewEncoder(w).Encode(map[string]any{"id": "ch_j15_mock", "payment_intent": "pi_j15_mock", "amount": topup.GetAmountCents(), "currency": "usd", "livemode": false})
+			checkoutMu.Lock()
+			amount := checkoutAmount
+			checkoutMu.Unlock()
+			json.NewEncoder(w).Encode(map[string]any{"id": "ch_j15_mock", "payment_intent": "pi_j15_mock", "amount": amount, "currency": "usd", "livemode": false})
 		default:
 			http.NotFound(w, r)
 		}
@@ -436,6 +499,33 @@ func runJourneyBrowserFixture(t *testing.T, db *sql.DB, uiDist, journey string) 
 	if err := os.MkdirAll(variantsDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
+	if journey == "aquila-plus" {
+		s.router.HandleFunc("/__j15/refund-aquila", s.requireUserAuth(func(w http.ResponseWriter, r *http.Request) {
+			refund := map[string]any{"id": "ch_j15_mock", "payment_intent": "pi_j15_mock", "amount_refunded": 1000}
+			for range 2 {
+				if err := deliverFixtureStripeEvent(r.Context(), fixtureOrigin, "evt_aquila_refund", "charge.refunded", refund); err != nil {
+					http.Error(w, err.Error(), 500)
+					return
+				}
+			}
+			if err := deliverFixtureStripeEvent(r.Context(), fixtureOrigin, "evt_aquila_delayed", "invoice.paid", aquilaInvoice()); err != nil {
+				http.Error(w, err.Error(), 500)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})).Methods(http.MethodPost)
+		// Keep the account page's app names tied to the storefront revision a buyer sees.
+		control, err := os.ReadFile("../config/variants/control.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(variantsDir, "control.json"), control, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.CopyFS(filepath.Join(brandingRoot, "presentations", "control"), os.DirFS("../config/presentations/control")); err != nil {
+			t.Fatal(err)
+		}
+	}
 	branding, err := os.ReadFile("../config/branding.json")
 	if err != nil {
 		t.Fatal(err)
@@ -453,6 +543,10 @@ func runJourneyBrowserFixture(t *testing.T, db *sql.DB, uiDist, journey string) 
 	s.configStore = experimentation.NewConfigStoreWithOptions(experimentation.ConfigStoreOptions{VariantsDir: variantsDir, BrandingPath: brandingPath})
 	if err := s.configStore.LoadAll(); err != nil {
 		t.Fatal(err)
+	}
+	if journey == "aquila-plus" {
+		s.configStore.SetPresentationStorage(filerouting.New(storage.Paths{ConfigDir: brandingRoot}), nil)
+		landinghttp.RegisterLandingConfigConnectRoutes(s.router, newLandingConfigService(s.configStore, plans, nil))
 	}
 	varianthttp.RegisterBrandingConnectRoutes(s.router, s.configStore, s.requireAdminStepUp)
 	pricinghttp.RegisterRoutes(s.router, plans.GetPricingOverview)
@@ -499,7 +593,7 @@ func runJourneyBrowserFixture(t *testing.T, db *sql.DB, uiDist, journey string) 
 	})
 	server.Start()
 	if scopedOffer {
-		testScopedSubscriptionBrowser(t, db, server.URL, journey, sessionID)
+		testScopedSubscriptionBrowser(t, db, server.URL, journey, sessionID, checkoutPrice)
 		if upgrade != nil {
 			upgrade.assertReceipts(t, db)
 		}
@@ -514,11 +608,11 @@ func runJourneyBrowserFixture(t *testing.T, db *sql.DB, uiDist, journey string) 
 	<-done
 }
 
-func testScopedSubscriptionBrowser(t *testing.T, db *sql.DB, base, journey, sessionID string) {
+func testScopedSubscriptionBrowser(t *testing.T, db *sql.DB, base, journey, sessionID, checkoutPrice string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, "python3", "../test/scoped_subscription_journey.py", base, journey)
+	command := exec.CommandContext(ctx, "python3", "../test/scoped_subscription_journey.py", base, journey, checkoutPrice)
 	output, err := command.CombinedOutput()
 	t.Log(string(output))
 	if err != nil {
@@ -530,12 +624,18 @@ func testScopedSubscriptionBrowser(t *testing.T, db *sql.DB, base, journey, sess
 		WHERE s.subscription_id='sub_at7_browser_audio' AND c.session_id=$1`, sessionID).Scan(&status, &account, &price, &checkoutAccount); err != nil {
 		t.Fatal(err)
 	}
-	finalPrice := "price_at7_browser_audio"
+	finalPrice := checkoutPrice
 	if journey == "bundle-upgrade" || journey == "bundle-first" || journey == "same-identity-workspace" || journey == "second-app-upgrade" {
 		finalPrice = "price_at7_browser_bundle"
 	}
 	if status != "active" || !strings.HasPrefix(account, "personal:") || account != checkoutAccount || price != finalPrice {
 		t.Fatalf("unexpected subscription projection: %s %s %s", status, account, price)
+	}
+	if journey == "aquila-plus" {
+		var remaining, lots int64
+		if err := db.QueryRow("SELECT sum(remaining),count(*) FROM credit_funding_lots WHERE business_account_id=$1 AND NOT livemode", account).Scan(&remaining, &lots); err != nil || remaining != 0 || lots != 1 {
+			t.Fatalf("Aquila remaining credits after duplicate refund: %d err=%v", remaining, err)
+		}
 	}
 	if strings.HasPrefix(journey, "account-switch-") || journey == "second-app-upgrade" {
 		var owner, alternate string

@@ -560,8 +560,11 @@ func TestWriteConfigFileProducesInspectableJSON(t *testing.T) {
 	if err != nil || !strings.Contains(string(data), `"app_name": "demo"`) {
 		t.Fatalf("config content = %s, %v", data, err)
 	}
-	if filepath.Base(path) != "desktop-config-build.json" {
-		t.Fatalf("config path = %q", path)
+	if filepath.Dir(path) != os.TempDir() || !strings.HasPrefix(filepath.Base(path), "desktop-config-") || strings.Contains(filepath.Base(path), "build") {
+		t.Fatalf("config path is not a confined opaque temporary file: %q", path)
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("config file mode = %v, %v; want owner-only 0600", info, err)
 	}
 	status, ok := builds.Get("build")
 	if !ok {
@@ -621,7 +624,7 @@ func TestGenerateRecordsTemplateGeneratorSuccessAndFailure(t *testing.T) {
 		t.Fatalf("derived input evidence missing: %#v", status.Artifacts)
 	}
 	if _, err := os.Stat(filepath.Join(os.TempDir(), "desktop-config-success.json")); !os.IsNotExist(err) {
-		t.Fatalf("temporary input was not retired: %v", err)
+		t.Fatalf("predictable temporary input path exists: %v", err)
 	}
 	if !strings.Contains(strings.Join(status.BuildLog, "\n"), "generated") {
 		t.Fatalf("generator output was not retained: %#v", status.BuildLog)

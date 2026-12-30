@@ -54,7 +54,7 @@ type AnalyticsReader interface {
 }
 
 type TrafficReader interface {
-	GetTrafficBreakdown(string, time.Time, time.Time, int) (*metrics.TrafficBreakdown, error)
+	GetTrafficBreakdown(string, time.Time, time.Time, int, bool) (*metrics.TrafficBreakdown, error)
 	GetTrafficSeries(string, time.Time, time.Time, string) (*metrics.TrafficSeries, error)
 }
 
@@ -174,15 +174,15 @@ func (h *ConnectHandler) GetTrafficBreakdown(_ context.Context, request *connect
 	if h.deps.Traffic == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("traffic reader is unavailable"))
 	}
-	result, err := h.deps.Traffic.GetTrafficBreakdown(strings.ToLower(request.Msg.GetDimension().String()), start, end, int(request.Msg.GetLimit()))
+	result, err := h.deps.Traffic.GetTrafficBreakdown(strings.ToLower(request.Msg.GetDimension().String()), start, end, int(request.Msg.GetLimit()), request.Msg.GetFirstVisitsOnly())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("get traffic breakdown: %w", err))
 	}
 	rows := make([]*lpbsv1.TrafficBreakdownRow, 0, len(result.Rows))
 	for _, row := range result.Rows {
-		rows = append(rows, &lpbsv1.TrafficBreakdownRow{Key: row.Key, Label: row.Label, Visitors: row.Sessions, Conversions: row.Conversions, RevenueMinor: row.RevenueMinor, Share: row.Share})
+		rows = append(rows, &lpbsv1.TrafficBreakdownRow{Key: row.Key, Label: row.Label, Visitors: row.Sessions, Conversions: row.Conversions, RevenueMinor: row.RevenueMinor, Share: row.Share, FirstPaidSuiteAccounts: row.FirstPaidSuiteAccounts})
 	}
-	return connect.NewResponse(&lpbsv1.GetTrafficBreakdownResponse{Rows: rows, TotalVisitors: result.TotalSessions, OtherVisitors: result.OtherVisitors, Exhaustive: result.Exhaustive, Currency: result.Currency, ObservedAt: timestamppb.New(result.ObservedAt)}), nil
+	return connect.NewResponse(&lpbsv1.GetTrafficBreakdownResponse{FirstVisitsOnly: result.FirstVisitsOnly, Rows: rows, TotalVisitors: result.TotalSessions, OtherVisitors: result.OtherVisitors, Exhaustive: result.Exhaustive, Currency: result.Currency, ObservedAt: timestamppb.New(result.ObservedAt)}), nil
 }
 
 func (h *ConnectHandler) GetTrafficSeries(_ context.Context, request *connect.Request[lpbsv1.GetTrafficSeriesRequest]) (*connect.Response[lpbsv1.GetTrafficSeriesResponse], error) {
@@ -256,7 +256,7 @@ func dates(start, end string) (time.Time, time.Time) {
 	if parsed, err := time.Parse("2006-01-02", end); err == nil {
 		// Date-only requests include the complete end date. Without this,
 		// `end_date=YYYY-MM-DD` silently excludes every event after midnight.
-		now = parsed.AddDate(0, 0, 1).Add(-time.Nanosecond)
+		now = parsed.AddDate(0, 0, 1).Add(-time.Microsecond)
 	}
 	return from, now
 }
@@ -309,7 +309,16 @@ func RegisterConnectRoutes(router *mux.Router, deps ConnectDependencies, require
 		}
 		start, end := dates(r.URL.Query().Get("start_date"), r.URL.Query().Get("end_date"))
 		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-		breakdown, err := deps.Traffic.GetTrafficBreakdown(r.URL.Query().Get("dimension"), start, end, limit)
+		firstOnly := false
+		if value := r.URL.Query().Get("first_visits_only"); value != "" {
+			parsed, err := strconv.ParseBool(value)
+			if err != nil {
+				http.Error(w, "invalid first_visits_only", http.StatusBadRequest)
+				return
+			}
+			firstOnly = parsed
+		}
+		breakdown, err := deps.Traffic.GetTrafficBreakdown(r.URL.Query().Get("dimension"), start, end, limit, firstOnly)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return

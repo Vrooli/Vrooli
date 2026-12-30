@@ -989,13 +989,16 @@
       },
       "put": {
         "operationId": "office_edit",
-        "summary": "Edit one office record at the specified revision",
+        "summary": "Edit one office record at the specified revision; a non-operator writer proposes it for operator approval",
         "tags": [
           "office"
         ],
         "responses": {
           "200": {
-            "description": "Operation result"
+            "description": "The operator's edit was applied to Office."
+          },
+          "202": {
+            "description": "A non-operator writer proposed the edit; it changes Office only after an operator approves it."
           },
           "default": {
             "description": "Check authentication, input and current shop state"
@@ -1014,6 +1017,116 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/office/proposals": {
+      "get": {
+        "operationId": "office_proposals",
+        "summary": "List proposed office changes and their decision",
+        "tags": [
+          "office"
+        ],
+        "responses": {
+          "200": {
+            "description": "Proposed office changes, newest first, including decided ones."
+          },
+          "default": {
+            "description": "Check authentication and current shop state"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-050"
+        ]
+      }
+    },
+    "/api/v1/office/proposals/{id}": {
+      "get": {
+        "operationId": "office_proposal",
+        "summary": "Read one proposed office change",
+        "tags": [
+          "office"
+        ],
+        "responses": {
+          "200": {
+            "description": "The proposed change and its decision state."
+          },
+          "default": {
+            "description": "Check authentication and the proposal id"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-050"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/office/proposals/{id}/approve": {
+      "post": {
+        "operationId": "office_proposal_approve",
+        "summary": "Approve one proposed office change as the operator",
+        "tags": [
+          "office"
+        ],
+        "responses": {
+          "200": {
+            "description": "The approved proposal; Office now records the change."
+          },
+          "default": {
+            "description": "Check operator authority, the proposal id and the current revision"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-050"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/office/proposals/{id}/reject": {
+      "post": {
+        "operationId": "office_proposal_reject",
+        "summary": "Reject one proposed office change as the operator",
+        "tags": [
+          "office"
+        ],
+        "responses": {
+          "200": {
+            "description": "The rejected proposal; Office is unchanged."
+          },
+          "default": {
+            "description": "Check operator authority and the proposal id"
+          }
+        },
+        "x-vrooli-requirements": [
+          "DM-P0-050"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/api/v1/business/money": {

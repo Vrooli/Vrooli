@@ -12,10 +12,12 @@ import (
 	"testing"
 
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/cliapptest"
 	"github.com/vrooli/cli-core/cliutil"
 )
 
 func TestStreetCommands(t *testing.T) {
+	cliapptest.IsolateAgentEnvironment(t)
 	const document = `{"revision":9007199254740993}`
 	file := filepath.Join(t.TempDir(), "request.json")
 	if err := os.WriteFile(file, []byte(document), 0600); err != nil {
@@ -32,6 +34,9 @@ func TestStreetCommands(t *testing.T) {
 		expected := document
 		if r.URL.Path == "/api/v1/shopper/repair" {
 			expected = `{"walk_id":"walk1"}`
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/v1/office/proposals/") {
+			expected = ""
 		}
 		if err != nil || r.Method != "GET" && string(body) != expected {
 			t.Errorf("unexpected document %s: %v", body, err)
@@ -88,6 +93,10 @@ func TestStreetCommands(t *testing.T) {
 		"office get":                                         "GET office",
 		"office calendar a":                                  "GET shops?app=a",
 		"office edit FILE":                                   "PUT office",
+		"office propose FILE":                                "PUT office",
+		"office proposals":                                   "GET office/proposals",
+		"office approve 7":                                   "POST office/proposals/7/approve",
+		"office reject 7":                                    "POST office/proposals/7/reject",
 		"shops list":                                         "GET shops",
 		"shops list a two":                                   "GET shops?app=a&profile=two",
 		"shops trial linux a two 1.5.0":                      "GET shops/linux/trial?app=a&candidate_version=1.5.0&profile=two",
@@ -142,7 +151,8 @@ func TestStreetGovernance(t *testing.T) {
 		t.Fatal(err)
 	}
 	writes := map[string]string{
-		"office edit": "write", "listing save": "write", "people add": "write", "people save": "write",
+		"office edit": "write", "office propose": "write", "office approve": "write", "office reject": "write",
+		"listing save": "write", "people add": "write", "people save": "write",
 		"shops download-installer": "write", "shops download-plugin": "write", "shops prepare-plugin": "write", "shops repair": "write", "shops packages": "write", "shops record-submission": "write", "shops call": "destructive",
 	}
 	for _, name := range []string{"office", "listing", "people", "shops", "secrets", "business"} {

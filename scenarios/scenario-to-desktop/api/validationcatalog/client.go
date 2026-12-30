@@ -23,20 +23,37 @@ func (discoveryResolver) ResolveScenarioURLDefault(ctx context.Context, scenario
 	return discovery.ResolveScenarioURLDefault(ctx, scenario)
 }
 
+const defaultCatalogRequestTimeout = 10 * time.Second
+
 type Client struct {
-	resolver URLResolver
-	http     *http.Client
+	resolver       URLResolver
+	http           *http.Client
+	requestTimeout time.Duration
 }
 
 func NewWorkflowHealthResolver() *Client {
-	return NewClient(discoveryResolver{}, &http.Client{Timeout: 10 * time.Second})
+	return NewClient(discoveryResolver{}, nil)
 }
 
 func NewClient(resolver URLResolver, httpClient *http.Client) *Client {
-	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 10 * time.Second}
+	return &Client{resolver: resolver, http: httpClient, requestTimeout: defaultCatalogRequestTimeout}
+}
+
+// httpForOperation returns the caller-injected client unchanged. Without an
+// injected client, a fresh bounded client is created for the operation so
+// concurrent calls never share mutable timeout state.
+func (c *Client) httpForOperation(timeout time.Duration) *http.Client {
+	if c.http != nil {
+		return c.http
 	}
-	return &Client{resolver: resolver, http: httpClient}
+	return &http.Client{Timeout: timeout}
+}
+
+func (c *Client) operationTimeout() time.Duration {
+	if c.requestTimeout > 0 {
+		return c.requestTimeout
+	}
+	return defaultCatalogRequestTimeout
 }
 
 type response struct {
@@ -101,23 +118,25 @@ func withPackagedWebConsoleMonetizationJourney(scenario string, journeys []valid
 }
 
 func (c *Client) Resolve(ctx context.Context, scenario string) (validationmatrix.CatalogSnapshot, error) {
-	if c == nil || c.resolver == nil || c.http == nil {
+	if c == nil || c.resolver == nil {
 		return validationmatrix.CatalogSnapshot{}, fmt.Errorf("workflow validation catalog client is unavailable")
 	}
 	scenario = strings.TrimSpace(scenario)
 	if scenario == "" {
 		return validationmatrix.CatalogSnapshot{}, fmt.Errorf("scenario is required")
 	}
-	base, err := c.resolver.ResolveScenarioURLDefault(ctx, "workflow-health")
+	requestCtx, cancel := context.WithTimeout(ctx, c.operationTimeout())
+	defer cancel()
+	base, err := c.resolver.ResolveScenarioURLDefault(requestCtx, "workflow-health")
 	if err != nil {
 		return validationmatrix.CatalogSnapshot{}, fmt.Errorf("resolve workflow-health URL: %w", err)
 	}
 	endpoint := strings.TrimRight(base, "/") + "/api/v1/validation/catalog?scenario=" + url.QueryEscape(scenario)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	req, err := http.NewRequestWithContext(requestCtx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return validationmatrix.CatalogSnapshot{}, fmt.Errorf("build catalog request: %w", err)
 	}
-	resp, err := c.http.Do(req)
+	resp, err := c.httpForOperation(c.operationTimeout()).Do(req)
 	if err != nil {
 		return validationmatrix.CatalogSnapshot{}, fmt.Errorf("read workflow-health catalog: %w", err)
 	}

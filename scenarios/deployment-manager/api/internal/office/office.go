@@ -73,9 +73,10 @@ func sellerPlanning() SellerPlanning {
 type View struct {
 	Planning SellerPlanning `json:"planning"`
 	State
-	Papers    []Paper `json:"papers"`
-	Diary     []Entry `json:"diary"`
-	Reminders []Entry `json:"reminders"`
+	Papers    []Paper    `json:"papers"`
+	Diary     []Entry    `json:"diary"`
+	Reminders []Entry    `json:"reminders"`
+	Proposals []Proposal `json:"proposals"`
 }
 
 var ErrConflict = errors.New("Office changed on another device. Reload before saving.")
@@ -101,7 +102,11 @@ func (s *Service) View(ctx context.Context) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	v := View{State: d, Planning: sellerPlanning(), Papers: s.papers(d), Diary: []Entry{}, Reminders: []Entry{}}
+	open, err := s.Proposals(ctx)
+	if err != nil {
+		return View{}, err
+	}
+	v := View{State: d, Planning: sellerPlanning(), Papers: s.papers(d), Diary: []Entry{}, Reminders: []Entry{}, Proposals: open}
 	err = s.readActivity(ctx, &v)
 	return v, err
 }

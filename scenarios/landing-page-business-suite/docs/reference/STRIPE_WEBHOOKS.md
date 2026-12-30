@@ -50,28 +50,38 @@ credits per USD (`1,000` displayed credits per USD). A top-up is accepted only
 when its Stripe price is imported through the LPBS catalog path and its signed
 checkout event is applied once to the account wallet.
 
-Stripe refund events are not an automatic credit reversal path yet. LPBS does
-not claim that `charge.refunded` or `refund.created` reverses a top-up. Until a
-provider-backed refund workflow is enabled, an operator must review the Stripe
-refund, the account's credit transaction history, and consumed balance before
-applying an audited administrative adjustment. This limitation prevents a
-duplicate or out-of-order refund event from silently driving a wallet below
-its authoritative ledger state.
+## Refunds and disputes
+
+A support request starts a review. It does not issue a refund or cancel a
+subscription. For a signed `charge.refunded` notification the service checks
+one-time purchases first, then matches funding by payment or charge in the
+same mode. For a matched credit purchase, reconcile the cumulative refunded
+amount, the remaining credit lot, any consumption and the Money Ledger
+posting before considering a manual adjustment. Check for a pending outbox
+delivery if the posting is missing. Replaying a partial refund must preserve
+the original posting ID. Do not debit the buyer twice. A standalone
+`refund.created` notification does not run this handler.
+
+See [the event dispatcher](../../api/internal/commerce/stripe_webhook_service.go),
+[funding reversals](../../api/internal/commerce/funding_reversal.go) and
+[the posting replay test](../../api/journeytest/funding_ledger_test.go).
 
 ## Required events
 
-Add these events to the endpoint:
-- `checkout.session.completed` (activate subscriptions, credit top-ups)
-- `customer.subscription.created`
-- `customer.subscription.updated`
-- `customer.subscription.deleted`
-- `invoice.paid`
-- `invoice.payment_failed`
+For the complete checkout, subscription and funding flows, compare the
+endpoint in each mode with these events handled by the service.
 
-Other valid, signed event types are recorded and acknowledged without running a
-domain handler. A repeat delivery of the same event ID remains a no-op. Adding
-an event to Stripe's endpoint does not enable business behavior; implement and
-test its handler before relying on it.
+- `checkout.session.completed`, `checkout.session.async_payment_succeeded`
+- `customer.updated`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`
+- `customer.subscription.pending_update_applied`, `customer.subscription.pending_update_expired`
+- `invoice.paid`, `invoice.payment_failed`
+- `charge.refunded`
+- `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`, `charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`
+- `radar.early_fraud_warning.created`, `radar.early_fraud_warning.updated`
+
+Other valid signed events can be acknowledged without a domain handler.
+Verify the actual wallet, entitlement and posting in the intended environment.
+An HTTP acknowledgement alone cannot prove a reversal.
 
 ## When a webhook does not come
 

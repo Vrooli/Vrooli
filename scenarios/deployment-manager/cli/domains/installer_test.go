@@ -12,10 +12,12 @@ import (
 	"testing"
 
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/cliapptest"
 	"github.com/vrooli/cli-core/cliutil"
 )
 
 func TestDownloadInstaller(t *testing.T) {
+	cliapptest.IsolateAgentEnvironment(t)
 	body := []byte("private-linux-installer")
 	digest := fmt.Sprintf("%x", sha256.Sum256(body))
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

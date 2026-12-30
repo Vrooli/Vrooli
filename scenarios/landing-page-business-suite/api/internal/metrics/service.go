@@ -137,21 +137,23 @@ type AnalyticsSummary struct {
 }
 
 type TrafficBreakdownRow struct {
-	Key          string  `json:"key"`
-	Label        string  `json:"label"`
-	Sessions     int64   `json:"sessions"`
-	Conversions  int64   `json:"conversions"`
-	RevenueMinor int64   `json:"revenue_minor"`
-	Share        float64 `json:"share"`
+	FirstPaidSuiteAccounts *int64  `json:"first_paid_suite_accounts,omitempty"`
+	Key                    string  `json:"key"`
+	Label                  string  `json:"label"`
+	Sessions               int64   `json:"sessions"`
+	Conversions            int64   `json:"conversions"`
+	RevenueMinor           int64   `json:"revenue_minor"`
+	Share                  float64 `json:"share"`
 }
 
 type TrafficBreakdown struct {
-	Rows          []TrafficBreakdownRow `json:"rows"`
-	TotalSessions int64                 `json:"total_sessions"`
-	OtherVisitors int64                 `json:"other_visitors"`
-	Exhaustive    bool                  `json:"exhaustive"`
-	Currency      string                `json:"currency"`
-	ObservedAt    time.Time             `json:"observed_at"`
+	FirstVisitsOnly bool                  `json:"first_visits_only"`
+	Rows            []TrafficBreakdownRow `json:"rows"`
+	TotalSessions   int64                 `json:"total_sessions"`
+	OtherVisitors   int64                 `json:"other_visitors"`
+	Exhaustive      bool                  `json:"exhaustive"`
+	Currency        string                `json:"currency"`
+	ObservedAt      time.Time             `json:"observed_at"`
 }
 
 type TrafficSeriesPoint struct {
@@ -256,20 +258,15 @@ func (s *Service) GetBusinessDigest(ctx context.Context, days int32) (*lpbsv1.Bu
 	if err = s.db.QueryRow(`SELECT COUNT(*) FROM waitlist_emails WHERE created_at >= $1 AND created_at <= $2`, start, end).Scan(&waitlist); err != nil {
 		return nil, err
 	}
-	if err = s.db.QueryRow(`SELECT COUNT(*) FROM subscriptions WHERE created_at >= $1 AND created_at <= $2 AND status IN ('active','trialing')`, start, end).Scan(&paidSubs); err != nil {
-		return nil, err
-	}
-	if err = s.db.QueryRow(`SELECT COUNT(*) FROM subscriptions WHERE created_at >= $1 AND created_at <= $2 AND status = 'trialing'`, start, end).Scan(&trials); err != nil {
-		return nil, err
-	}
-	// Retention is a paid-subscription cohort, not a signup cohort. The
-	// subscriptions table's created_at is the first-paid timestamp recorded by
-	// the current producer; status is evaluated at read time.
+	// Date cohorts by the first verified live payment. A canceled subscription
+	// still belongs to its original cohort. Current activity is not proof of
+	// a renewal invoice, especially on an annual plan.
 	cohortStart := end.AddDate(0, 0, -60)
 	cohortEnd := end.AddDate(0, 0, -30)
-	var cohortSize, retained int64
-	if err = s.db.QueryRow(`SELECT COUNT(*), COALESCE(SUM(CASE WHEN status = 'active' OR (status = 'trialing' AND customer_id IS NOT NULL) THEN 1 ELSE 0 END), 0) FROM subscriptions WHERE created_at >= $1 AND created_at < $2`, cohortStart, cohortEnd).Scan(&cohortSize, &retained); err != nil {
-		return nil, err
+	var cohortSize, retained, paidCycle int64
+	if err = s.db.QueryRow(subscriptionCohortQuery,
+		start, end, cohortStart, cohortEnd).Scan(&paidSubs, &trials, &cohortSize, &retained, &paidCycle); err != nil {
+		return nil, fmt.Errorf("compute live subscription cohorts: %w", err)
 	}
 	apps := make([]*lpbsv1.AppActivity, 0)
 	appRows, err := s.db.Query(`SELECT app_key, COUNT(*) FILTER (WHERE event_type='download_authorized'), COUNT(*) FILTER (WHERE event_type='update_check'), COUNT(*) FILTER (WHERE event_type='update_download') FROM delivery_events WHERE created_at >= $1 AND created_at <= $2 GROUP BY app_key ORDER BY app_key`, start, end)
@@ -390,7 +387,7 @@ func (s *Service) GetBusinessDigest(ctx context.Context, days int32) (*lpbsv1.Bu
 		return nil, fmt.Errorf("read credit checkout refunds: %w", err)
 	}
 	commerceFunnels = append(commerceFunnels, creditCheckouts...)
-	return &lpbsv1.BusinessDigest{CommerceFunnels: commerceFunnels, ContractVersion: "business-digest.v1", ObservedAt: timestamppb.New(end), Window: &lpbsv1.DigestWindow{Start: timestamppb.New(start), End: timestamppb.New(end), Days: days}, Funnel: &lpbsv1.Funnel{Steps: steps, UnattributedCheckoutsStarted: unattributedCheckouts, UnattributedPaid: unattributedPaid, PaidCheckoutsTotal: paidCheckoutTotal, PaidRevenueMinor: digestRevenue, Currency: revenue.Currency}, Apps: apps, Credits: &lpbsv1.CreditEconomy{CreditsBurned: digestCredits, CreditsPurchased: digestPurchased, DistinctConsumers: digestConsumers, Operations: digestOperations, ByApp: byApp, ByModel: byModel, CostMicros: digestCostMicros}, Growth: &lpbsv1.Growth{Signups: signups, WaitlistJoins: waitlist, NewPaidSubscriptions: paidSubs, TrialsStarted: trials}, Experiment: &lpbsv1.Experiment{Arms: arms, ControlSlug: control, MinimumTrials: 100, MinimumSuccesses: 5}, Retention: &lpbsv1.Retention{CohortStart: timestamppb.New(cohortStart), CohortEnd: timestamppb.New(cohortEnd), CohortSize: cohortSize, StillActive: retained}, Exclusions: &lpbsv1.TrafficExclusions{BotEvents: summary.BotEvents, InternalEvents: summary.InternalEvents}, CtaClicks: cta}, nil
+	return &lpbsv1.BusinessDigest{CommerceFunnels: commerceFunnels, ContractVersion: "business-digest.v1", ObservedAt: timestamppb.New(end), Window: &lpbsv1.DigestWindow{Start: timestamppb.New(start), End: timestamppb.New(end), Days: days}, Funnel: &lpbsv1.Funnel{Steps: steps, UnattributedCheckoutsStarted: unattributedCheckouts, UnattributedPaid: unattributedPaid, PaidCheckoutsTotal: paidCheckoutTotal, PaidRevenueMinor: digestRevenue, Currency: revenue.Currency}, Apps: apps, Credits: &lpbsv1.CreditEconomy{CreditsBurned: digestCredits, CreditsPurchased: digestPurchased, DistinctConsumers: digestConsumers, Operations: digestOperations, ByApp: byApp, ByModel: byModel, CostMicros: digestCostMicros}, Growth: &lpbsv1.Growth{Signups: signups, WaitlistJoins: waitlist, NewPaidSubscriptions: paidSubs, TrialsStarted: trials}, Experiment: &lpbsv1.Experiment{Arms: arms, ControlSlug: control, MinimumTrials: 100, MinimumSuccesses: 5}, Retention: &lpbsv1.Retention{CohortStart: timestamppb.New(cohortStart), CohortEnd: timestamppb.New(cohortEnd), CohortSize: cohortSize, StillActive: retained, WithPaidCycleInvoice: paidCycle}, Exclusions: &lpbsv1.TrafficExclusions{BotEvents: summary.BotEvents, InternalEvents: summary.InternalEvents}, CtaClicks: cta}, nil
 }
 
 func percent(successes, trials int64) float64 {
@@ -656,10 +653,17 @@ func (s *Service) TrackEvent(event Event) error {
 	return nil
 }
 
+// Select one human page view per stable ID across retained history before
+// applying the window start. The row ID breaks ties at the same timestamp.
+const firstRecordedViews = `SELECT DISTINCT ON (visitor_id) id, visitor_id, created_at
+ FROM metrics_events WHERE traffic_class = 'human' AND event_type = 'page_view'
+ AND NULLIF(btrim(visitor_id), '') IS NOT NULL AND created_at <= $2
+ ORDER BY visitor_id, created_at, id`
+
 // GetTrafficBreakdown returns one safe, parameterised projection for all
 // supported traffic dimensions. The identifier is selected from a fixed map;
 // callers cannot inject SQL through the dimension.
-func (s *Service) GetTrafficBreakdown(dimension string, startDate, endDate time.Time, limit int) (*TrafficBreakdown, error) {
+func (s *Service) GetTrafficBreakdown(dimension string, startDate, endDate time.Time, limit int, firstOnly bool) (*TrafficBreakdown, error) {
 	columns := map[string]string{
 		"country": "country_code", "referrer_kind": "referrer_kind", "utm_source": "utm_source",
 		"utm_medium": "utm_medium", "utm_campaign": "utm_campaign", "device_class": "device_class", "landing_path": "landing_path", "variant": "variant_slug",
@@ -671,42 +675,64 @@ func (s *Service) GetTrafficBreakdown(dimension string, startDate, endDate time.
 	if limit <= 0 || limit > 100 {
 		limit = 10
 	}
-	query := fmt.Sprintf(`WITH first_touch AS (
-		SELECT DISTINCT ON (COALESCE(NULLIF(visitor_id, ''), session_id))
-			COALESCE(NULLIF(visitor_id, ''), session_id) AS visitor_key,
+	// Keep browser sessions separate from stable IDs even when their text matches.
+	firstTouch := fmt.Sprintf(`
+		SELECT DISTINCT ON (COALESCE('v:' || NULLIF(visitor_id, ''), 's:' || NULLIF(session_id, '')))
+			COALESCE('v:' || NULLIF(visitor_id, ''), 's:' || NULLIF(session_id, '')) AS visitor_key, created_at AS viewed_at,
 			COALESCE(NULLIF(%s, ''), 'unknown') AS dimension_key
 		FROM metrics_events
-		WHERE traffic_class = 'human' AND event_type = 'page_view' AND created_at >= $1 AND created_at <= $2
-		ORDER BY COALESCE(NULLIF(visitor_id, ''), session_id), created_at, event_id
-	), conversions AS (
-		SELECT DISTINCT COALESCE(NULLIF(visitor_id, ''), session_id) AS visitor_key
+		WHERE traffic_class = 'human' AND event_type = 'page_view'
+			AND COALESCE(NULLIF(visitor_id, ''), NULLIF(session_id, '')) IS NOT NULL AND created_at >= $1 AND created_at <= $2
+		ORDER BY COALESCE('v:' || NULLIF(visitor_id, ''), 's:' || NULLIF(session_id, '')), created_at, event_id`, column)
+	if firstOnly {
+		firstTouch = fmt.Sprintf(`SELECT 'v:' || v.visitor_id AS visitor_key, v.created_at AS viewed_at,
+    COALESCE(NULLIF(e.%s, ''), 'unknown') AS dimension_key
+   FROM (`+firstRecordedViews+`) v JOIN metrics_events e ON e.id = v.id
+   WHERE v.created_at >= $1`, column)
+	}
+	evidence := stripeCheckoutEvidence
+	paidCount := "NULL::bigint"
+	if firstOnly {
+		evidence = suiteBuyers
+		paidCount = `(SELECT COUNT(*) FROM first_touch t JOIN buyers b ON 'v:' || b.visitor_id = t.visitor_key
+    WHERE t.dimension_key = g.dimension_key AND b.first_at BETWEEN t.viewed_at AND $2
+    AND (b.completed_at IS NULL OR b.completed_at >= t.viewed_at))`
+	}
+	query := evidence + `, first_touch AS (` + firstTouch + `), conversions AS (
+		SELECT COALESCE('v:' || NULLIF(visitor_id, ''), 's:' || NULLIF(session_id, '')) AS visitor_key, MAX(created_at) AS last_conversion
 		FROM metrics_events
 		WHERE traffic_class = 'human' AND event_type = 'conversion' AND created_at >= $1 AND created_at <= $2
+		GROUP BY COALESCE('v:' || NULLIF(visitor_id, ''), 's:' || NULLIF(session_id, ''))
 	), grouped AS (
 		SELECT f.dimension_key, COUNT(*) AS visitors, COUNT(c.visitor_key) AS conversions
-		FROM first_touch f LEFT JOIN conversions c USING (visitor_key)
+		FROM first_touch f LEFT JOIN conversions c ON c.visitor_key = f.visitor_key AND c.last_conversion >= f.viewed_at
 		GROUP BY f.dimension_key
 	), revenue AS (
-		SELECT f.dimension_key, COALESCE(SUM(c.amount_cents), 0) AS revenue_minor
+		SELECT f.dimension_key, SUM(e.amount_minor) AS revenue_minor
 		FROM first_touch f JOIN checkout_sessions c
-			ON COALESCE(NULLIF(c.visitor_id, ''), c.session_id) = f.visitor_key
-		WHERE c.status IN ('paid', 'complete') AND COALESCE(c.completed_at, c.created_at) >= $1 AND COALESCE(c.completed_at, c.created_at) <= $2
+			ON COALESCE('v:' || NULLIF(c.visitor_id, ''), 's:' || NULLIF(c.attribution_session_id, '')) = f.visitor_key
+		JOIN stripe_checkout_evidence e ON e.session_id = c.session_id
+		WHERE e.livemode IS TRUE AND e.amount_minor IS NOT NULL AND e.currency = $4
+			AND e.paid_at >= f.viewed_at AND e.paid_at <= $2
+			AND (c.completed_at IS NULL OR c.completed_at >= f.viewed_at)
 		GROUP BY f.dimension_key
 	)
 	SELECT g.dimension_key, g.visitors, g.conversions, COALESCE(r.revenue_minor, 0),
-		SUM(g.visitors) OVER () AS total_visitors, COUNT(*) OVER () AS total_groups
+		SUM(g.visitors) OVER () AS total_visitors, COUNT(*) OVER () AS total_groups, ` + paidCount + `
 	FROM grouped g LEFT JOIN revenue r USING (dimension_key)
-	ORDER BY g.visitors DESC, g.dimension_key LIMIT $3`, column)
-	rows, err := s.db.Query(query, startDate, endDate, limit)
+	ORDER BY g.visitors DESC, g.dimension_key LIMIT $3`
+	// Match the business digest's processed live receipts, before fees or refunds.
+	const currency = "usd"
+	rows, err := s.db.Query(query, startDate, endDate, limit, currency)
 	if err != nil {
 		return nil, fmt.Errorf("query traffic breakdown: %w", err)
 	}
 	defer rows.Close()
-	out := &TrafficBreakdown{Currency: "usd", ObservedAt: s.clock.Now().UTC()}
+	out := &TrafficBreakdown{FirstVisitsOnly: firstOnly, Currency: currency, ObservedAt: s.clock.Now().UTC()}
 	for rows.Next() {
 		var row TrafficBreakdownRow
 		var totalGroups int64
-		if err := rows.Scan(&row.Key, &row.Sessions, &row.Conversions, &row.RevenueMinor, &out.TotalSessions, &totalGroups); err != nil {
+		if err := rows.Scan(&row.Key, &row.Sessions, &row.Conversions, &row.RevenueMinor, &out.TotalSessions, &totalGroups, &row.FirstPaidSuiteAccounts); err != nil {
 			return nil, fmt.Errorf("scan traffic breakdown: %w", err)
 		}
 		row.Label = row.Key
@@ -734,18 +760,30 @@ func (s *Service) GetTrafficBreakdown(dimension string, startDate, endDate time.
 }
 
 func (s *Service) GetTrafficSeries(metric string, startDate, endDate time.Time, bucket string) (*TrafficSeries, error) {
-	metricSQL := map[string]string{"visitors": "COUNT(DISTINCT COALESCE(NULLIF(visitor_id, ''), session_id))", "sessions": "COUNT(DISTINCT session_id)", "conversions": "COUNT(*) FILTER (WHERE event_type = 'conversion')", "cta_clicks": "COUNT(*) FILTER (WHERE event_type = 'click' AND event_data->>'element_type' = 'cta')"}
-	expr, ok := metricSQL[strings.ToLower(metric)]
-	if !ok {
-		return nil, fmt.Errorf("unsupported traffic metric %q", metric)
-	}
 	if bucket == "" {
 		bucket = "day"
 	}
 	if bucket != "day" {
 		return nil, fmt.Errorf("unsupported traffic bucket %q", bucket)
 	}
-	query := fmt.Sprintf("SELECT date_trunc('day', created_at), %s FROM metrics_events WHERE traffic_class = 'human' AND created_at >= $1 AND created_at <= $2 GROUP BY 1 ORDER BY 1", expr)
+	if endDate.Before(startDate) {
+		return nil, fmt.Errorf("traffic window ends before it starts")
+	}
+	var query string
+	if strings.EqualFold(metric, "first_paid_suite_accounts") {
+		query = firstPaidSuiteAccounts
+	} else if strings.EqualFold(metric, "first_visitors") {
+		query = `SELECT date_trunc('day', created_at), COUNT(*)
+			FROM (` + firstRecordedViews + `) AS first_views
+			WHERE created_at >= $1 GROUP BY 1 ORDER BY 1`
+	} else {
+		metricSQL := map[string]string{"visitors": "COUNT(DISTINCT COALESCE(NULLIF(visitor_id, ''), session_id))", "sessions": "COUNT(DISTINCT session_id)", "conversions": "COUNT(*) FILTER (WHERE event_type = 'conversion')", "cta_clicks": "COUNT(*) FILTER (WHERE event_type = 'click' AND event_data->>'element_type' = 'cta')"}
+		expr, ok := metricSQL[strings.ToLower(metric)]
+		if !ok {
+			return nil, fmt.Errorf("unsupported traffic metric %q", metric)
+		}
+		query = fmt.Sprintf("SELECT date_trunc('day', created_at), %s FROM metrics_events WHERE traffic_class = 'human' AND created_at >= $1 AND created_at <= $2 GROUP BY 1 ORDER BY 1", expr)
+	}
 	rows, err := s.db.Query(query, startDate, endDate)
 	if err != nil {
 		return nil, fmt.Errorf("query traffic series: %w", err)

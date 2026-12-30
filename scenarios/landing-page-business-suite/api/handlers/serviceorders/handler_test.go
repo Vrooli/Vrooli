@@ -410,3 +410,20 @@ func TestServiceOrderErrorsDoNotExposeProviderOrStoreDiagnostics(t *testing.T) {
 		}
 	}
 }
+
+func TestRehearsalOfferDiscovery(t *testing.T) {
+	h := newTestHandler(t, &runtimeStub{})
+	for path, method := range map[string]string{
+		"/api/v1/service-orders/offer": http.MethodGet,
+		"/api/v1/service-orders":       http.MethodPost,
+	} {
+		rec := request(t, h, http.MethodOptions, path, "", "127.0.0.1:45000")
+		if rec.Code != http.StatusNoContent || rec.Header().Get("Allow") != method+", OPTIONS" || rec.Body.Len() != 0 || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s: got %d %v %s", path, rec.Code, rec.Header(), rec.Body.String())
+		}
+		remote := request(t, h, http.MethodOptions, path, "", "192.0.2.1:45000")
+		if remote.Code != http.StatusForbidden || remote.Header().Get("Allow") != "" {
+			t.Errorf("nonlocal discovery for %s: %d", path, remote.Code)
+		}
+	}
+}

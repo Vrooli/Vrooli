@@ -816,6 +816,9 @@ type Runtime struct {
 	Ffprobe     string
 	StateDir    string
 	EvidenceDir string
+	// StorageSampleInterval overrides the default 1s drive free-space cadence;
+	// non-positive values use the default. Observation is bounded aggregate only.
+	StorageSampleInterval time.Duration
 	// OwnedWindowOnly restricts capture to verified application windows listed
 	// in WindowIdentityPath; the recorder never runs desktop gdigrab in this mode.
 	OwnedWindowOnly    bool

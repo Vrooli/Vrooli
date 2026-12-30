@@ -12,6 +12,7 @@ import (
 
 	corestorage "github.com/vrooli/api-core/storage"
 	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/vrooli/packages/cloudrelease"
 )
 
 // GetLocalBundlesDir returns the path to the local bundles directory.
@@ -57,6 +58,11 @@ func ListBundles(bundlesDir string) ([]domain.BundleInfo, error) {
 		}
 
 		scenarioID, sha256Hash := ParseBundleFilename(name)
+		// The builder also stages mini-vrooli_<random>.tar.gz here. Only
+		// published, content-addressed archives belong in inventory or cleanup.
+		if scenarioID == "" || !cloudrelease.IsDigest(sha256Hash) || !info.Mode().IsRegular() {
+			continue
+		}
 		bundles = append(bundles, domain.BundleInfo{
 			Path:       filepath.Join(bundlesDir, name),
 			Filename:   name,
@@ -118,6 +124,11 @@ func GetBundleStats(bundlesDir string) (domain.BundleStats, error) {
 		stats.OldestCreatedAt = b.CreatedAt
 	}
 
+	stats.Releases, err = localReleaseStats(bundlesDir, time.Now())
+	if err != nil {
+		return domain.BundleStats{}, err
+	}
+	stats.StoreSizeBytes = stats.TotalSizeBytes + stats.Releases.SizeBytes
 	return stats, nil
 }
 

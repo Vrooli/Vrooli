@@ -25,6 +25,7 @@ import (
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 
 	"scenario-to-cloud/apierrors"
+	"scenario-to-cloud/bundle"
 	"scenario-to-cloud/domain"
 	"scenario-to-cloud/internal/filedigest"
 
@@ -700,5 +701,56 @@ func TestResolveTrustModeFromConfiguration(t *testing.T) {
 	env[TrustModeEnv] = "trust-me"
 	if _, err := ResolveTrustMode(lookup); !apierrors.Is(err, apierrors.CodeInvalidRequest) {
 		t.Fatalf("unknown mode must be refused: %v", err)
+	}
+}
+
+func TestReleaseBundleIgnoresHostBuildsButKeepsDeclaredTargetBinaries(t *testing.T) {
+	root := fixtureRepo(t)
+	manifest := fixtureManifest()
+	manifest.Bundle.Scenarios = append(manifest.Bundle.Scenarios, "vrooli-bridge", "ai-gateway")
+	for _, id := range []string{"vrooli-bridge", "ai-gateway"} {
+		writeFile(t, root, "scenarios/"+id+"/.vrooli/service.json", []byte(`{"version":"2.0.0"}`))
+	}
+	for _, name := range []string{
+		"scenarios/vrooli-bridge/agent/main.go",
+		"scenarios/ai-gateway/api/main.go",
+		"cmd/vrooli-policy-runner/main.go",
+		"resources/store/cli/main.go",
+	} {
+		writeFile(t, root, name, []byte("package main"))
+	}
+	makeArchive := func(target string) string {
+		spec, err := bundle.MiniVrooliBundleSpec(root, manifest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		spec.ExtraFiles["scenarios/ai-gateway/api/ai-gateway-api"] = []byte(target)
+		var archive bytes.Buffer
+		if _, err := bundle.WriteDeterministicTarGz(&archive, root, spec); err != nil {
+			t.Fatal(err)
+		}
+		return archive.String()
+	}
+	baseline := makeArchive("linux target")
+	for _, name := range []string{
+		"scenarios/vrooli-bridge/agent/agent.exe",
+		"scenarios/vrooli-bridge/agent/agent",
+		"scenarios/vrooli-bridge/agent/bin/vrooli-bridge-agent",
+		"scenarios/vrooli-bridge/agent/dist/vrooli-bridge-agent-darwin-arm64",
+		"scenarios/ai-gateway/api/ai-gateway",
+		"cmd/vrooli-policy-runner/vrooli-policy-runner",
+		"resources/store/cli/cli",
+	} {
+		writeFile(t, root, name, []byte("local build"))
+	}
+	if makeArchive("linux target") != baseline {
+		t.Fatal("host binaries changed the release archive")
+	}
+	if makeArchive("new target") == baseline {
+		t.Fatal("explicitly built target binary missing from archive")
+	}
+	writeFile(t, root, "scenarios/vrooli-bridge/agent/main.go", []byte("changed"))
+	if makeArchive("linux target") == baseline {
+		t.Fatal("bridge agent source missing from archive")
 	}
 }

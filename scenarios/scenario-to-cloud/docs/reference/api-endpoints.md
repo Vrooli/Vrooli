@@ -342,20 +342,34 @@ List all locally cached bundles.
 
 ### GET /bundles/stats
 
-Get aggregate bundle statistics.
+Use `scenario-to-cloud bundle stats` to inspect local storage. The legacy
+`total_count`, `total_size_bytes` and scenario breakdown cover standalone
+archives. `store_size_bytes` adds the logical file bytes under `releases/`,
+including partial builds, manifests, native executables and lease records.
+These figures do not estimate reclaimable disk blocks.
 
-**Response:**
+Release counts are per digest directory. Leases normally last 30 days and
+can be renewed. Missing, unreadable or mismatched leases count as unknown.
+Expiry alone cannot establish that deployment, rollback or recovery
+references have ended.
+
 ```json
 {
   "stats": {
-    "total_bundles": 5,
-    "total_size_bytes": 75000000,
-    "total_size_kb": 73242,
-    "by_scenario": {
-      "my-scenario": { "count": 3, "total_size_bytes": 45000000 }
+    "total_count": 0,
+    "total_size_bytes": 0,
+    "by_scenario": {},
+    "store_size_bytes": 7349693209,
+    "releases": {
+      "count": 24,
+      "size_bytes": 7349693209,
+      "active_leases": 24,
+      "expired_leases": 0,
+      "unknown_leases": 0,
+      "next_expiry": "2027-01-22T15:40:58.495700045Z"
     }
   },
-  "timestamp": "2024-01-15T10:30:00Z"
+  "timestamp": "2026-12-30T06:45:00Z"
 }
 ```
 
@@ -375,32 +389,35 @@ Delete a specific local bundle by its SHA256 hash.
 
 ### POST /bundles/cleanup
 
-Clean up old bundles locally and optionally on VPS.
+Prune old standalone local archives. Cleanup keeps the newest three per
+scenario by default, skips build staging files, and preserves every local
+release set. The response reports `retained_releases` for the whole local
+store, including when a scenario filter limits standalone archive removal.
+A `clean_vps` request is refused. Target retention belongs to the separate
+deployment-scoped operation.
 
-**Request Body:**
+**Request body**
 ```json
 {
   "scenario_id": "optional-filter",
-  "keep_latest": 3,
-  "clean_vps": false,
-  "host": "example.com",
-  "port": 22,
-  "user": "root",
-  "workdir": "~/Vrooli"
+  "keep_latest": 3
 }
 ```
 
-**Response:**
+**Response**
 ```json
 {
   "ok": true,
-  "local_deleted": ["..."],
-  "local_freed_bytes": 30000000,
-  "vps_deleted": 0,
-  "vps_freed_bytes": 0,
-  "vps_error": "",
-  "message": "Cleaned up 2 bundles",
-  "timestamp": "2024-01-15T10:30:00Z"
+  "local_freed_bytes": 0,
+  "retained_releases": {
+    "count": 1,
+    "size_bytes": 300000000,
+    "active_leases": 0,
+    "expired_leases": 1,
+    "unknown_leases": 0
+  },
+  "message": "No standalone bundles needed cleanup",
+  "timestamp": "2026-12-30T06:45:00Z"
 }
 ```
 

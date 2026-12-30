@@ -514,6 +514,11 @@ func (e *Engine) approved(ctx context.Context, everything bool, op *Operation, o
 // Cancel takes back what has not started. The provider never hears of it.
 func (e *Engine) Cancel(ctx context.Context, actor Actor, id string) (*Operation, error) {
 	op, err := e.owned(ctx, actor, id)
+	if errors.Is(err, ErrNotFound) {
+		// A rental is named to a person by the id of the rental, not the inner
+		// operation. A rental that never started can be taken back by that name.
+		op, err = e.rentOperation(ctx, actor, id)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -528,6 +533,12 @@ func (e *Engine) Cancel(ctx context.Context, actor Actor, id string) (*Operation
 			return e.cancelRound(ctx, op)
 		}
 	default:
+		// A rent that never started — the provider refused it, or it never ran —
+		// can be taken back, so its record stops asking for attention. Nothing
+		// was made and nothing was charged.
+		if op.Kind == "rent" {
+			return e.dismiss(ctx, op)
+		}
 		return nil, invalid("it already started. End the computer instead")
 	}
 	r, err := e.load(ctx, e.DB, op.RentalID)
@@ -546,6 +557,48 @@ func (e *Engine) Cancel(ctx context.Context, actor Actor, id string) (*Operation
 		if errors.Is(err, errChanged) {
 			return nil, invalid("it just started. End the computer instead")
 		}
+		return nil, err
+	}
+	return op, nil
+}
+
+// rentOperation finds the latest "rent" operation of a rental named by its own
+// id or by its computer id. What it does is still checked against the caller.
+func (e *Engine) rentOperation(ctx context.Context, actor Actor, id string) (*Operation, error) {
+	rentalID := strings.TrimPrefix(strings.TrimSpace(id), computerPrefix)
+	if rentalID == "" {
+		return nil, ErrNotFound
+	}
+	op, err := e.operation(ctx, e.DB, `WHERE rental_id=? AND kind='rent' ORDER BY created_at DESC LIMIT 1`, rentalID)
+	if err == nil && !actor.may(op.Owner) {
+		return nil, ErrNotFound
+	}
+	return op, err
+}
+
+// dismiss takes back a rent that never started. It keeps what happened on the
+// record and stops the rental being shown as something a person must decide.
+// Nothing was made at the provider and nothing was charged, so nothing is
+// released but a hold that is already zero.
+func (e *Engine) dismiss(ctx context.Context, op *Operation) (*Operation, error) {
+	if op.RentalID == "" {
+		return nil, invalid("there is nothing to take back")
+	}
+	r, err := e.load(ctx, e.DB, op.RentalID)
+	if errors.Is(err, ErrNotFound) {
+		return nil, invalid("there is nothing to take back")
+	}
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case r.State != NeverStarted, r.ServerID != "", r.MachineID != "":
+		return nil, invalid("it already started. End the computer instead")
+	case r.Dismissed:
+		return op, nil
+	}
+	r.Dismissed = true
+	if err := e.commit(ctx, r, change{edit: limit.Edit{Drop: []string{r.runID()}}, listed: true}); err != nil {
 		return nil, err
 	}
 	return op, nil

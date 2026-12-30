@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	validationmatrix "github.com/vrooli/vrooli/packages/delivery-ramp-go/validationmatrix"
 )
@@ -118,3 +119,142 @@ func TestResolveFailsClosedOnProviderError(t *testing.T) {
 }
 
 var _ validationmatrix.CatalogResolver = (*Client)(nil)
+
+func stallCatalogRequest(ctx context.Context, delay time.Duration) {
+	select {
+	case <-ctx.Done():
+	case <-time.After(delay):
+	}
+}
+
+func TestResolveBoundsStalledHTTPUnderBackground(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		stallCatalogRequest(r.Context(), 500*time.Millisecond)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"journeys":[]}`))
+	}))
+	defer server.Close()
+	client := NewClient(staticResolver(server.URL), server.Client())
+	client.requestTimeout = 30 * time.Millisecond
+	started := time.Now()
+	if _, err := client.Resolve(context.Background(), "sample"); err == nil {
+		t.Fatal("expected stalled catalog request to fail")
+	}
+	if elapsed := time.Since(started); elapsed > 250*time.Millisecond {
+		t.Fatalf("stalled catalog request blocked for %s, want bounded operation timeout", elapsed)
+	}
+}
+
+type blockingResolver struct{}
+
+func (blockingResolver) ResolveScenarioURLDefault(ctx context.Context, _ string) (string, error) {
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case <-time.After(500 * time.Millisecond):
+		return "http://127.0.0.1:1", nil
+	}
+}
+
+func TestResolveBoundsStalledDiscoveryUnderBackground(t *testing.T) {
+	client := NewClient(blockingResolver{}, nil)
+	client.requestTimeout = 30 * time.Millisecond
+	started := time.Now()
+	if _, err := client.Resolve(context.Background(), "sample"); err == nil {
+		t.Fatal("expected stalled discovery to fail")
+	}
+	if elapsed := time.Since(started); elapsed > 250*time.Millisecond {
+		t.Fatalf("stalled discovery blocked for %s, want bounded operation timeout", elapsed)
+	}
+}
+
+func TestResolveHonorsCallerCancellation(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		stallCatalogRequest(r.Context(), 500*time.Millisecond)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"journeys":[]}`))
+	}))
+	defer server.Close()
+	client := NewClient(staticResolver(server.URL), server.Client())
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(30*time.Millisecond, cancel)
+	started := time.Now()
+	if _, err := client.Resolve(ctx, "sample"); err == nil {
+		t.Fatal("expected cancelled catalog request to fail")
+	}
+	if elapsed := time.Since(started); elapsed > 250*time.Millisecond {
+		t.Fatalf("caller cancellation took %s, want prompt return", elapsed)
+	}
+}
+
+func TestResolveAcceptsSlowLegitimateCatalogResponse(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		stallCatalogRequest(r.Context(), 60*time.Millisecond)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"journeys":[]}`))
+	}))
+	defer server.Close()
+	client := NewClient(staticResolver(server.URL), server.Client())
+	client.requestTimeout = time.Second
+	catalog, err := client.Resolve(context.Background(), "sample")
+	if err != nil {
+		t.Fatalf("slow legitimate catalog response failed: %v", err)
+	}
+	if len(catalog.Journeys) != 1 || catalog.Journeys[0].JourneyID != "desktop-smoke" {
+		t.Fatalf("catalog = %+v, want desktop smoke journey", catalog.Journeys)
+	}
+}
+
+type countingTransport struct {
+	base  http.RoundTripper
+	calls int
+}
+
+func (t *countingTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	t.calls++
+	return t.base.RoundTrip(request)
+}
+
+func TestResolveUsesInjectedClientAndHonorsItsTimeout(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		stallCatalogRequest(r.Context(), 500*time.Millisecond)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"journeys":[]}`))
+	}))
+	defer server.Close()
+	base := server.Client().Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	transport := &countingTransport{base: base}
+	injected := &http.Client{Transport: transport, Timeout: 30 * time.Millisecond}
+	client := NewClient(staticResolver(server.URL), injected)
+	started := time.Now()
+	if _, err := client.Resolve(context.Background(), "sample"); err == nil {
+		t.Fatal("expected injected client timeout to fail stalled request")
+	}
+	if elapsed := time.Since(started); elapsed > 250*time.Millisecond {
+		t.Fatalf("injected client timeout took %s, want prompt return", elapsed)
+	}
+	if transport.calls != 1 {
+		t.Fatalf("injected client calls = %d, want 1", transport.calls)
+	}
+}
+
+func TestResolveOwnedTransportBoundsStalledHTTPUnderBackground(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		stallCatalogRequest(r.Context(), 500*time.Millisecond)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"journeys":[]}`))
+	}))
+	defer server.Close()
+	client := NewClient(staticResolver(server.URL), nil)
+	client.requestTimeout = 30 * time.Millisecond
+	started := time.Now()
+	if _, err := client.Resolve(context.Background(), "sample"); err == nil {
+		t.Fatal("expected stalled catalog request on owned transport to fail")
+	}
+	if elapsed := time.Since(started); elapsed > 250*time.Millisecond {
+		t.Fatalf("owned catalog request blocked for %s, want bounded operation timeout", elapsed)
+	}
+}

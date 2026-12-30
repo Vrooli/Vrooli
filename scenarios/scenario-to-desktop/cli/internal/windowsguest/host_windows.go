@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,7 +17,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unsafe"
 
 	"github.com/vrooli/api-core/windowsevidence"
 	"golang.org/x/sys/windows"
@@ -225,6 +225,9 @@ func (WindowsHost) PersonalInstallPresent(path string) (bool, error) {
 }
 
 func (WindowsHost) DirectoryFootprint(root string) (int64, error) {
+	if _, err := localStorageRoot(root); err != nil {
+		return 0, err
+	}
 	var total int64
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -256,24 +259,38 @@ func (WindowsHost) DirectoryFootprint(root string) (int64, error) {
 	return total, err
 }
 
-var procGetDiskFreeSpaceExW = windows.NewLazySystemDLL("kernel32.dll").NewProc("GetDiskFreeSpaceExW")
+// A local-looking drive letter may have been mapped to a network share.
+// Check the current mapping before each sample, including after a reconnect.
+func localStorageRoot(path string) (*uint16, error) {
+	letter, ok := windowsDriveLetter(path)
+	if !ok {
+		return nil, errors.New("storage observation requires a local drive")
+	}
+	root, err := windows.UTF16PtrFromString(letter + "\\")
+	if err != nil {
+		return nil, err
+	}
+	switch windows.GetDriveType(root) {
+	case windows.DRIVE_FIXED, windows.DRIVE_REMOVABLE, windows.DRIVE_RAMDISK:
+		return root, nil
+	default:
+		return nil, errors.New("storage observation requires a local drive")
+	}
+}
 
-func (WindowsHost) DiskFree(root string) (int64, error) {
-	dir, err := windows.UTF16PtrFromString(root)
+func (WindowsHost) DiskFree(path string) (int64, error) {
+	root, err := localStorageRoot(path)
 	if err != nil {
 		return 0, err
 	}
-	var freeAvailable, total, totalFree uint64
-	r1, _, callErr := procGetDiskFreeSpaceExW.Call(
-		uintptr(unsafe.Pointer(dir)),
-		uintptr(unsafe.Pointer(&freeAvailable)),
-		uintptr(unsafe.Pointer(&total)),
-		uintptr(unsafe.Pointer(&totalFree)),
-	)
-	if r1 == 0 {
-		return 0, callErr
+	var available uint64
+	if err := windows.GetDiskFreeSpaceEx(root, &available, nil, nil); err != nil {
+		return 0, err
 	}
-	return int64(freeAvailable), nil
+	if available > math.MaxInt64 {
+		return 0, errors.New("drive capacity exceeds measurement range")
+	}
+	return int64(available), nil
 }
 
 func (WindowsHost) Associations(probes []string) (string, error) {

@@ -64,11 +64,15 @@ func (r *Repository) AdmitCandidateUpdate(ctx context.Context, op *domain.CloudO
 		return nil, false, fmt.Errorf("read candidate operation key: %w", err)
 	}
 
+	// A candidate update stages against a serving baseline bound by fence,
+	// target, bundle and updated_at. A record whose previous candidate failed is
+	// still serving its predecessor, so it is recoverable here as well as from
+	// the normal deployed state; the baseline binding is unchanged.
 	const update = `UPDATE deployments SET
 		manifest = $2, bundle_path = $3, bundle_sha256 = $4, bundle_size_bytes = $5,
 		status = $6, desired_state = $7, error_message = NULL, error_step = NULL,
 		progress_step = NULL, progress_percent = 0, updated_at = $8
-		WHERE id = $1 AND fence = $9 AND status = $10 AND target_key = $11
+		WHERE id = $1 AND fence = $9 AND status IN ($10, 'failed') AND target_key = $11
 		AND bundle_sha256 = $12 AND updated_at = $13`
 	result, err := tx.ExecContext(ctx, update, op.DeploymentID, stage.Manifest, stage.BundlePath, stage.BundleSHA256,
 		stage.BundleSizeBytes, domain.StatusSetupRunning, domain.DesiredRunning, op.CreatedAt,

@@ -272,6 +272,9 @@ func (mine) Convert(_ context.Context, m *sharedv1.Money, currency string) (*sha
 }
 func (mine) AllowsMutation(string) bool                { return true }
 func (mine) FirstBoot(context.Context) (string, error) { return "#!/bin/sh\n", nil }
+func (mine) OnboardingKey(context.Context) (string, error) {
+	return "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBRIDGEFIRSTBOOTKEY", nil
+}
 func (mine) Delivery(context.Context, string, string) (rental.Delivery, error) {
 	return rental.Delivery{}, nil
 }

@@ -37,7 +37,7 @@ export function DownloadPage() {
   useEffect(() => {
     if (!ready) return;
     const canonical = canonicalPresentationHref(canonicalBaseUrl ?? document.querySelector<HTMLMetaElement>('meta[name="presentation-canonical-base"]')?.content, '/download');
-    updateMetaTags({ title: `Download ${ready.model.products.map(app => app.name).join(', ').replace(/, ([^,]*)$/, ' and $1')}`, description: 'Free for Windows, macOS and Linux. No account needed.', canonical, twitterCard: 'summary' });
+    updateMetaTags({ title: `Download ${ready.model.products.map(app => app.name).join(', ').replace(/, ([^,]*)$/, ' and $1')}`, description: 'Check availability and access for Windows, macOS and Linux.', canonical, twitterCard: 'summary' });
     Object.assign(document.documentElement.dataset, { experienceState: 'ready', captureReady: 'true' });
     return () => {
       document.querySelector('link[rel="canonical"]')?.remove();
@@ -132,7 +132,7 @@ function Chooser({ presentation, model, downloads, first, base }: { presentation
           <button key={app.key} type="button" role="radio" aria-checked={app.key === product.key} tabIndex={app.key === product.key ? 0 : -1} onClick={() => { choose(app); }}><img src={app.icon} alt="" width={44} height={44} /><span>{app.name}</span></button>)}</div>
         <h1>{product.tagline}</h1>
         {!out ? <Waitlist key={product.key} product={product} /> : visitor === '' ? <div className="panel">
-          <button type="button" className="go" onClick={() => { void pass(); }}>{shared ? 'Link copied' : 'Send to my computer'}</button><p className="under">Free. It runs on your computer.</p></div>
+          <button type="button" className="go" onClick={() => { void pass(); }}>{shared ? 'Link copied' : 'Send to my computer'}</button><p className="under">Open this link on your computer to check access.</p></div>
           : <div className="panel">
             <div className="sys" role="radiogroup" aria-label="Your system" onKeyDown={radioKeys}>{SYSTEMS.map(option =>
               <button key={option} type="button" role="radio" aria-checked={option === system} tabIndex={option === system ? 0 : -1} onClick={() => { setSystem(option); }}><SystemMark system={option} />{option}</button>)}</div>
@@ -141,7 +141,7 @@ function Chooser({ presentation, model, downloads, first, base }: { presentation
                 : <button type="button" className="go" data-busy={state.status === 'busy' ? '' : undefined} disabled={state.status === 'busy'} onClick={() => { void download(); }}>
                   <span className="gi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path className="arrow" d="M12 3.5v12m-5.5-5.5 5.5 5.5 5.5-5.5" /><path d="M4.5 20.5h15" /></svg></span>
                   <span>Download {product.name} for {system}</span></button>}
-              <p className="under"><span role="status">{state.status === 'failed' ? state.message : gated ? 'Included with your plan.' : 'Free. No account needed.'}</span>
+              <p className="under"><span role="status">{state.status === 'failed' ? state.message : gated ? 'Requires an active plan or trial.' : 'Free. No account needed.'}</span>
                 {state.status === 'failed' && state.signIn && <a href={signIn}>Sign in</a>}
                 {other && other !== asset && <button type="button" onClick={() => { setKind(kind + 1); }}>Get the .{fileKind(other)} instead</button>}</p>
             </> : <Waitlist key={`${product.key}-${system}`} product={product} system={system} />}
@@ -155,7 +155,7 @@ function Chooser({ presentation, model, downloads, first, base }: { presentation
       <p className="again">Nothing happened? <button type="button" onClick={() => { void download(); }}>Download it again</button></p>
       {rest.length > 0 && <div className="rest"><h3>Take the others too</h3><div>{rest.map(app => <button key={app.key} type="button" onClick={() => { choose(app); }}><img src={app.icon} alt="" width={38} height={38} />{app.name}</button>)}</div></div>}</>}</section>
     {asset && <section className="fine">
-      <details><summary>File details</summary><dl><dt>Version</dt><dd>{asset.release_version}</dd><dt>File</dt><dd>{fileName(asset)}</dd>
+      <details><summary>File details</summary><dl><dt>Version</dt><dd>{asset.release_version}</dd>{fileName(asset) !== 'the file' && <><dt>File</dt><dd>{fileName(asset)}</dd></>}
         {size(asset.artifact_size_bytes) && <><dt>Size</dt><dd>{size(asset.artifact_size_bytes)}</dd></>}
         {asset.checksum && <><dt>SHA-256</dt><dd><code>{asset.checksum}</code><CopyButton text={asset.checksum} /></dd></>}</dl></details>
       {asset.release_notes && <details><summary>What’s new</summary><p>{asset.release_notes}</p></details>}

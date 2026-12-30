@@ -161,6 +161,14 @@ func (w defaultJourneyWaiter) Settle(ctx context.Context, policy deliveryramp.Se
 type loopbackJourneyAPI struct {
 	target         JourneyTarget
 	expectedAppKey string
+	requestTimeout time.Duration
+}
+
+func (api loopbackJourneyAPI) effectiveRequestTimeout() time.Duration {
+	if api.requestTimeout > 0 {
+		return api.requestTimeout
+	}
+	return controlPlanePromptTimeout
 }
 
 // isLoopbackHTTP accepts the resolver's canonical localhost form as well as
@@ -314,7 +322,9 @@ func (api loopbackJourneyAPI) Probe(ctx context.Context, operation string) (Jour
 		query.Set("operation", operation)
 		parsed.RawQuery = query.Encode()
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, parsed.String(), nil) // #nosec G704 -- URL is restricted to loopback above.
+	probeCtx, cancel := context.WithTimeout(ctx, api.effectiveRequestTimeout())
+	defer cancel()
+	request, err := http.NewRequestWithContext(probeCtx, http.MethodGet, parsed.String(), nil) // #nosec G704 -- URL is restricted to loopback above.
 	if err != nil {
 		return JourneyOperationResult{}, err
 	}

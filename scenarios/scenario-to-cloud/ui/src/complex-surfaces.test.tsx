@@ -103,7 +103,10 @@ describe("deployment operator surfaces", () => {
         { scenario_id: "demo", path: "/tmp/new.tgz", sha256: "new-hash", size_bytes: 2048, created_at: "2026-02-01T00:00:00Z" },
       ],
     });
-    mocks.getBundleStats.mockResolvedValue({ stats: { total_count: 2, total_size_bytes: 3072 } });
+    mocks.getBundleStats.mockResolvedValue({ stats: {
+      total_count: 2, total_size_bytes: 3072, store_size_bytes: 7168,
+      releases: { count: 3, size_bytes: 4096, active_leases: 2, expired_leases: 1, unknown_leases: 0 },
+    } });
     mocks.cleanupBundles.mockResolvedValue({ local_deleted: ["old"], local_freed_bytes: 1024 });
 
     const { container } = renderWithProviders(<FilesTab deploymentId="deployment-1" />);
@@ -119,6 +122,7 @@ describe("deployment operator surfaces", () => {
     fireEvent.click(screen.getByRole("button", { name: "Bundles" }));
     expect(await screen.findByText("Bundle Inventory")).toBeInTheDocument();
     expect(await screen.findByText("new-hash")).toBeInTheDocument();
+    expect(await screen.findByText(/2 of 3 releases have active leases/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Cleanup Old/ }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(screen.getByText(/Cleaned up 1 bundles/)).toBeInTheDocument());

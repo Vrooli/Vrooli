@@ -24,28 +24,29 @@ const (
 )
 
 type Receipt struct {
-	Kind                    string `json:"kind"`
-	HostKind                string `json:"host_kind,omitempty"`
-	RecordingID             string `json:"recording_id,omitempty"`
-	Action                  string `json:"action,omitempty"`
-	Scope                   string `json:"scope,omitempty"`
-	CaseSHA256              string `json:"case_sha256,omitempty"`
-	SHA256                  string `json:"sha256,omitempty"`
-	Bytes                   int64  `json:"bytes,omitempty"`
-	DurationMs              int64  `json:"duration_ms,omitempty"`
-	Width                   int    `json:"width,omitempty"`
-	Height                  int    `json:"height,omitempty"`
-	AssociationsDigest      string `json:"associations_digest,omitempty"`
-	PreservedDigest         string `json:"preserved_digest,omitempty"`
-	OwnedTargetsDigest      string `json:"owned_targets_digest,omitempty"`
-	OwnedRegistrationDigest string `json:"owned_registration_digest,omitempty"`
-	SourceAppSHA256         string `json:"source_app_sha256,omitempty"`
-	BaselineSHA256          string `json:"baseline_sha256,omitempty"`
-	PriorInstallerSHA256    string `json:"prior_installer_sha256,omitempty"`
-	DiskFreeBeforeBytes     int64  `json:"disk_free_before_bytes,omitempty"`
-	DiskFreeAfterBytes      int64  `json:"disk_free_after_bytes,omitempty"`
-	FootprintBeforeBytes    int64  `json:"footprint_before_bytes,omitempty"`
-	FootprintAfterBytes     int64  `json:"footprint_after_bytes,omitempty"`
+	Kind                    string                `json:"kind"`
+	HostKind                string                `json:"host_kind,omitempty"`
+	RecordingID             string                `json:"recording_id,omitempty"`
+	Action                  string                `json:"action,omitempty"`
+	Scope                   string                `json:"scope,omitempty"`
+	CaseSHA256              string                `json:"case_sha256,omitempty"`
+	SHA256                  string                `json:"sha256,omitempty"`
+	Bytes                   int64                 `json:"bytes,omitempty"`
+	DurationMs              int64                 `json:"duration_ms,omitempty"`
+	Width                   int                   `json:"width,omitempty"`
+	Height                  int                   `json:"height,omitempty"`
+	AssociationsDigest      string                `json:"associations_digest,omitempty"`
+	PreservedDigest         string                `json:"preserved_digest,omitempty"`
+	OwnedTargetsDigest      string                `json:"owned_targets_digest,omitempty"`
+	OwnedRegistrationDigest string                `json:"owned_registration_digest,omitempty"`
+	SourceAppSHA256         string                `json:"source_app_sha256,omitempty"`
+	BaselineSHA256          string                `json:"baseline_sha256,omitempty"`
+	PriorInstallerSHA256    string                `json:"prior_installer_sha256,omitempty"`
+	DiskFreeBeforeBytes     int64                 `json:"disk_free_before_bytes,omitempty"`
+	DiskFreeAfterBytes      int64                 `json:"disk_free_after_bytes,omitempty"`
+	StorageDrives           []StorageDriveReceipt `json:"storage_drives,omitempty"`
+	FootprintBeforeBytes    int64                 `json:"footprint_before_bytes,omitempty"`
+	FootprintAfterBytes     int64                 `json:"footprint_after_bytes,omitempty"`
 }
 
 type Event struct {
@@ -126,13 +127,13 @@ func ReadEvents(path string, c ApprovedCase, caseSHA string) ([]Event, []byte, e
 	if len(events) == 0 {
 		return nil, nil, fmt.Errorf("event log is empty")
 	}
-	if err := verifyEventReceipts(events, c, caseSHA); err != nil {
+	if err := verifyEventReceipts(events, c, caseSHA, filepath.Join(filepath.Dir(path), "evidence")); err != nil {
 		return nil, nil, err
 	}
 	return events, raw, nil
 }
 
-func verifyEventReceipts(events []Event, c ApprovedCase, caseSHA string) error {
+func verifyEventReceipts(events []Event, c ApprovedCase, caseSHA, evidenceDir string) error {
 	actionIndex := map[string]int{}
 	for i, action := range c.Actions {
 		actionIndex[action.Kind] = i
@@ -160,7 +161,7 @@ func verifyEventReceipts(events []Event, c ApprovedCase, caseSHA string) error {
 				r.DiskFreeBeforeBytes < 0 || r.FootprintBeforeBytes < 0 ||
 				r.Action != "" || r.Scope != "" || r.RecordingID != "" ||
 				r.SHA256 != "" || r.Bytes != 0 || r.DurationMs != 0 ||
-				r.Width != 0 || r.Height != 0 ||
+				r.Width != 0 || r.Height != 0 || r.StorageDrives != nil ||
 				r.DiskFreeAfterBytes != 0 || r.FootprintAfterBytes != 0 {
 				return fmt.Errorf("preflight event lacks a precise bound receipt")
 			}
@@ -189,7 +190,7 @@ func verifyEventReceipts(events []Event, c ApprovedCase, caseSHA string) error {
 				event.Receipt.Scope != event.Scope || event.Receipt.CaseSHA256 != caseSHA || event.Receipt.HostKind != c.HostKind ||
 				event.Receipt.RecordingID != "" || event.Receipt.SHA256 != "" || event.Receipt.Bytes != 0 ||
 				event.Receipt.PreservedDigest != "" || event.Receipt.OwnedTargetsDigest != "" ||
-				event.Receipt.OwnedRegistrationDigest != "" {
+				event.Receipt.OwnedRegistrationDigest != "" || event.Receipt.StorageDrives != nil {
 				return fmt.Errorf("consent event lacks a precise bound receipt")
 			}
 			if consents[event.Action] == nil {
@@ -237,6 +238,11 @@ func verifyEventReceipts(events []Event, c ApprovedCase, caseSHA string) error {
 			} else if receipt.PreservedDigest != "" || receipt.OwnedTargetsDigest != "" || receipt.OwnedRegistrationDigest != "" {
 				return fmt.Errorf("disposable lab action receipt cannot carry owner-host fields")
 			}
+			if receipt.StorageDrives != nil {
+				if err := validateStorageDrives(receipt, c, evidenceDir); err != nil {
+					return fmt.Errorf("action_completed storage receipt rejected: %w", err)
+				}
+			}
 			completed[event.Action] = true
 		case EventRefused:
 			if event.Action != "" || event.Reason == "" || event.Receipt != nil {
@@ -252,7 +258,7 @@ func verifyEventReceipts(events []Event, c ApprovedCase, caseSHA string) error {
 			r := event.Receipt
 			if completeSeen || event.Action != "" || event.Reason == "" || r == nil ||
 				r.Kind != "case" || r.CaseSHA256 != caseSHA || r.HostKind != c.HostKind ||
-				r.RecordingID != "" || r.Action != "" || r.Scope != "" ||
+				r.RecordingID != "" || r.Action != "" || r.Scope != "" || r.StorageDrives != nil ||
 				r.SHA256 != "" || r.Bytes != 0 || !preflightSeen || failedOrRefused ||
 				len(completed) != len(c.Actions) {
 				return fmt.Errorf("complete event lacks a precise bound receipt or complete action coverage")

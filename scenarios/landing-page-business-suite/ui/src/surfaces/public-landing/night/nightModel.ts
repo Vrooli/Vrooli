@@ -25,7 +25,7 @@ export interface NightModel {
   products: NightProduct[]; offers: Offers;
   locale: string; downloadHref: string; pricesHref: string; accountHref?: string;
   /** Products with at least one installer to give out. */
-  released: ReadonlySet<string>;
+  released: ReadonlyMap<string, InstallerAccess>;
   display: (id: string) => BlockDisplay;
   link: (path: string) => string;
 }
@@ -39,9 +39,18 @@ export function installersOf(app: DownloadApp | undefined): DownloadAsset[] {
   return rows.filter(asset => asset.platform && asset.release_version && Number.isSafeInteger(asset.id) && (asset.id ?? 0) > 0 && rows.filter(other => other.id === asset.id).length === 1);
 }
 
-/** An app is out when its owner lists a release that can be fetched. */
-export function releasedApps(downloads: readonly DownloadApp[]): ReadonlySet<string> {
-  return new Set(downloads.filter(app => installersOf(app).length > 0).map(app => app.app_key));
+type InstallerAccess = 'open' | 'plan' | 'mixed';
+
+/** Use the same deliverable rows as the chooser. A price alone cannot establish access. */
+export function releasedApps(downloads: readonly DownloadApp[]): ReadonlyMap<string, InstallerAccess> {
+  const released = new Map<string, InstallerAccess>();
+  for (const app of downloads) {
+    const rows = installersOf(app);
+    if (!rows.length) continue;
+    const gated = rows.filter(row => row.requires_entitlement).length;
+    released.set(app.app_key, gated === 0 ? 'open' : gated === rows.length ? 'plan' : 'mixed');
+  }
+  return released;
 }
 
 export function exhibitOf(block: LiveBlock): { name: ExhibitName; exhibit: Exhibit } {

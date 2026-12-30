@@ -82,6 +82,14 @@ describe('account hub', () => {
     expect(mocks.portal).not.toHaveBeenCalled();
   });
 
+  it('does not present a shared tier as a purchase when the price is absent from the catalog', async () => {
+    mocks.getEntitlements.mockResolvedValue({ status: 'active', subscription: { status: 'active', plan_tier: 'solo', price_id: 'unknown' } });
+    mount();
+    expect(await screen.findByText('Subscription')).toBeVisible();
+    expect(screen.queryByText('Solo')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Explore apps' })).toBeVisible();
+  });
+
   it('shows the plan, credit management, billing entry, security and profile for a subscriber', async () => {
     mount();
     expect(await screen.findByText('Pro')).toBeInTheDocument();

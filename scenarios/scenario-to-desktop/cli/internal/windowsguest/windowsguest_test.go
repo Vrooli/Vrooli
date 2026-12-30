@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +26,7 @@ type fakeHost struct {
 	recorder     func(RecorderRequest) error
 	calls        []string
 	disk         int64
+	diskFn       func(root string) (int64, error)
 	footprint    int64
 	hostErr      error
 	checkHosts   []string
@@ -89,8 +91,13 @@ func (f *fakeHost) PersonalInstallPresent(path string) (bool, error) {
 	return f.personal[path], nil
 }
 func (f *fakeHost) DirectoryFootprint(string) (int64, error) { return f.footprint, nil }
-func (f *fakeHost) DiskFree(string) (int64, error)           { return f.disk, nil }
-func (f *fakeHost) Associations([]string) (string, error)    { return f.associations, nil }
+func (f *fakeHost) DiskFree(root string) (int64, error) {
+	if f.diskFn != nil {
+		return f.diskFn(root)
+	}
+	return f.disk, nil
+}
+func (f *fakeHost) Associations([]string) (string, error) { return f.associations, nil }
 func (f *fakeHost) RunRecorder(req RecorderRequest) error {
 	f.calls = append(f.calls, req.Kind)
 	if f.recorder != nil {
@@ -202,16 +209,24 @@ func recorderPack(t *testing.T, req RecorderRequest, output, instSHA, rollSHA st
 	}
 }
 
+// bindTempCaseRoots keeps the synthetic Windows case shape on Linux while
+// binding the approved lab/data roots to the case-owned temporary directory on
+// native Windows. Windows state and evidence are children of the approved data
+// root, and all filesystem writes stay under the temporary directory.
+func bindTempCaseRoots(dir string, c *ApprovedCase) string {
+	if runtime.GOOS == "windows" {
+		c.LabRoot = filepath.Join(dir, "lab")
+		c.DataRoot = filepath.Join(c.LabRoot, "data")
+		return filepath.Join(c.DataRoot, "state")
+	}
+	return filepath.Join(dir, "state")
+}
+
 func fixture(t *testing.T, actions []ApprovedAction) (string, string, *fakeHost) {
 	t.Helper()
 	dir := t.TempDir()
 	inst, rollback := []byte("installer-bytes"), []byte("rollback-bytes")
 	instSHA, rollSHA := sha(inst), sha(rollback)
-	stateDir := filepath.Join(dir, "state")
-	output := filepath.Join(stateDir, "evidence")
-	if err := os.MkdirAll(filepath.Join(output, "recordings"), 0o700); err != nil {
-		t.Fatal(err)
-	}
 	caseValue := ApprovedCase{
 		SchemaVersion: CaseSchema, HostKind: HostKindDisposableLab, Scenario: "hello-desktop", RunID: "win-run-1", SyntheticProfile: "evidence-guest",
 		Target: GuestTarget, ReleaseID: "hello-desktop-1.0.0", ReleaseVersion: "1.0.0",
@@ -222,6 +237,11 @@ func fixture(t *testing.T, actions []ApprovedAction) (string, string, *fakeHost)
 		PersonalInstallPath: []string{`C:\Users\guest\AppData\Local\Programs\Hello\Hello.exe`},
 		AssociationProbes:   []string{`HKCU\Software\Classes\.hello`},
 		Actions:             actions,
+	}
+	stateDir := bindTempCaseRoots(dir, &caseValue)
+	output := filepath.Join(stateDir, "evidence")
+	if err := os.MkdirAll(filepath.Join(output, "recordings"), 0o700); err != nil {
+		t.Fatal(err)
 	}
 	raw, err := json.Marshal(caseValue)
 	if err != nil {

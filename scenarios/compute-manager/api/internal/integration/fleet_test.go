@@ -1,7 +1,9 @@
 package integration
 
 import (
+	"compute-manager/internal/rental"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -71,5 +73,26 @@ func TestRegisterRentalRequiresFreshUnclaimedMachine(t *testing.T) {
 				t.Fatalf("asked Bridge %d times", creates.Load())
 			}
 		})
+	}
+}
+
+func TestRentalRegistrationErrors(t *testing.T) {
+	for code, want := range map[connect.Code]error{
+		connect.CodePermissionDenied: rental.ErrRegistrationOwner,
+		connect.CodeUnauthenticated:  rental.ErrRegistrationOwner,
+		connect.CodeUnavailable:      rental.ErrRegistrationUnavailable,
+		connect.CodeInvalidArgument:  rental.ErrRegistrationRejected,
+	} {
+		mux := http.NewServeMux()
+		mux.Handle(rpc.MachineServiceCreateMachineProcedure, connect.NewUnaryHandler(rpc.MachineServiceCreateMachineProcedure, func(context.Context, *connect.Request[v1.CreateMachineRequest]) (*connect.Response[v1.CreateMachineResponse], error) {
+			return nil, connect.NewError(code, errors.New("private details"))
+		}))
+		srv := httptest.NewServer(mux)
+		c := &BridgeClient{Address: func(context.Context) (string, error) { return srv.URL, nil }, Authorization: func(context.Context) (string, error) { return "Bearer fixture", nil }}
+		id, err := c.RegisterRental(t.Context(), "192.0.2.90", 22, time.Now())
+		srv.Close()
+		if id != "" || err != want {
+			t.Fatalf("%v: id %q error %v", code, id, err)
+		}
 	}
 }

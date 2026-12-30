@@ -60,7 +60,8 @@ func GetTierLimits(svc *commerce.LimitsService, deps LimitsDependencies) http.Ha
 			}
 
 			w.Header().Set("Content-Type", "application/json")
-			if err := json.NewEncoder(w).Encode(map[string]any{"limits": limits, "app_keys": limitAppKeys(registry, limits)}); err != nil {
+			apps := limitAppKeys(registry, limits)
+			if err := json.NewEncoder(w).Encode(map[string]any{"limits": limits, "app_keys": apps, "paid_credit_warnings": commerce.PaidCreditWarnings(limits, apps)}); err != nil {
 				deps.Log("encode_response_failed", map[string]any{"error": err.Error()})
 			}
 			return

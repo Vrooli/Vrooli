@@ -42,7 +42,4 @@ const (
 		SET metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{enabled}', 'false'::jsonb, true), updated_at = NOW()
 		WHERE bundle_key = $1 AND app_key <> 'web-console' AND NOT (COALESCE(metadata, '{}'::jsonb) ? 'enabled')`
 	seedTierLimitCountSQL = `SELECT COUNT(*) FROM subscription_tier_limits`
-	seedTierLimitSQL      = `INSERT INTO subscription_tier_limits (tier_id, limit_type, limit_key, limit_value, app_bundle_key)
-		VALUES ($1, $2, $3, $4, $5)
-		ON CONFLICT (tier_id, limit_type, limit_key, app_bundle_key) DO NOTHING`
 )

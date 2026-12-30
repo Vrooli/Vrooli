@@ -14,5 +14,5 @@ export function NightPage(props: NightPageProps) {
   const product = model.products.find(app => app.key === presentation.app_key);
   if (!product) throw new Error(`No night page is drawn for ${presentation.app_key ?? 'this app'}`);
   const Page = APP_PAGES[product.world];
-  return <Page presentation={presentation} model={model} product={product} />;
+  return <Page presentation={presentation} model={model} product={product} onArtifactSelect={props.onArtifactSelect} />;
 }

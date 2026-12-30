@@ -184,22 +184,7 @@ func (o *Orchestrator) ensureSecretsAvailable(
 		// Merge explicit handoff plans retained from the cloud manifest into
 		// the declaration-derived plans. They are scenario-owned credentials,
 		// so deployment-manager cannot discover them from resource rows.
-		if manifest.Secrets != nil && len(manifest.Secrets.BundleSecrets) > 0 {
-			seen := make(map[string]struct{}, len(hydrated.BundleSecrets))
-			for _, plan := range hydrated.BundleSecrets {
-				seen[strings.TrimSpace(plan.ID)] = struct{}{}
-			}
-			for _, plan := range manifest.Secrets.BundleSecrets {
-				id := strings.TrimSpace(plan.ID)
-				if id != "" {
-					if _, ok := seen[id]; ok {
-						continue
-					}
-					seen[id] = struct{}{}
-				}
-				hydrated.BundleSecrets = append(hydrated.BundleSecrets, plan)
-			}
-		}
+		hydrated.BundleSecrets = mergeBundleSecrets(hydrated.BundleSecrets, manifest.Secrets)
 		manifest.Secrets = hydrated
 		o.log("fetched secrets manifest", map[string]interface{}{
 			"scenario_id":   manifest.Scenario.ID,
@@ -304,6 +289,65 @@ func (o *Orchestrator) ensureBundleBuilt(
 		o.log("failed to update bundle info", map[string]interface{}{"error": err.Error()})
 	}
 	return bundlePath, nil
+}
+
+// mergeBundleSecrets folds retained (manifest-declared) bundle secret plans
+// into the declaration-derived base list without ever declaring one credential
+// descriptor twice. Deduplication is by id AND by canonical
+// credential-authority address: a resource-declared plan and a manifest-declared
+// plan can carry different ids for the same descriptor (for example a generated
+// id versus `postgres_postgres_password`), and declaring both collides at
+// binding time ("the same credential descriptor is declared twice").
+func mergeBundleSecrets(base []domain.BundleSecretPlan, retained *domain.ManifestSecrets) []domain.BundleSecretPlan {
+	merged := append([]domain.BundleSecretPlan(nil), base...)
+	if retained == nil || len(retained.BundleSecrets) == 0 {
+		return merged
+	}
+	seenID := make(map[string]struct{}, len(merged))
+	seenAddress := make(map[string]struct{}, len(merged))
+	for _, plan := range merged {
+		if id := strings.TrimSpace(plan.ID); id != "" {
+			seenID[id] = struct{}{}
+		}
+		if address := bundleSecretAddress(plan); address != "" {
+			seenAddress[address] = struct{}{}
+		}
+	}
+	for _, plan := range retained.BundleSecrets {
+		id := strings.TrimSpace(plan.ID)
+		if id != "" {
+			if _, ok := seenID[id]; ok {
+				continue
+			}
+		}
+		if address := bundleSecretAddress(plan); address != "" {
+			if _, ok := seenAddress[address]; ok {
+				continue
+			}
+			seenAddress[address] = struct{}{}
+		}
+		if id != "" {
+			seenID[id] = struct{}{}
+		}
+		merged = append(merged, plan)
+	}
+	return merged
+}
+
+// bundleSecretAddress returns the canonical credential-authority address a
+// bundle secret plan declares, or "" when the plan declares no descriptor. Two
+// plans with the same address must never both be declared: the credential
+// authority refuses the collision before any effect.
+func bundleSecretAddress(plan domain.BundleSecretPlan) string {
+	if plan.Descriptor == nil {
+		return ""
+	}
+	logicalID := strings.TrimSpace(plan.Descriptor.LogicalID)
+	field := strings.TrimSpace(plan.Descriptor.Field)
+	if logicalID == "" || field == "" {
+		return ""
+	}
+	return logicalID + ":" + field
 }
 
 // cleanupOldBundles removes old bundles for a scenario, keeping the newest N.

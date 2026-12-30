@@ -108,7 +108,7 @@ describe('useAppLimitsForm', () => {
       act(() => { result.current.setEditedValue('solo:workflow_exports', '25'); });
       expect((await result.current.handleSave('solo', desktop)).success).toBe(false);
       expect(mockSaveTierLimit).not.toHaveBeenCalled();
-      expect((await fetchAllTierLimits()).solo).toEqual([global]);
+      expect((await fetchAllTierLimits()).limits.solo).toEqual([global]);
     });
 
     it('keeps the newest catalog if an earlier refresh arrives late', async () => {

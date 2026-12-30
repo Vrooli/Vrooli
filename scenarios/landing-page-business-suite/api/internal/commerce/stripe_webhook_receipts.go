@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 const stripeWebhookProcessingLeaseSeconds = int64(300)
@@ -352,4 +353,24 @@ func (s *StripeWebhookService) loadTestOutcomeWebhookReceipt(ctx context.Context
 // associated with a PY1 test outcome. It exposes only safe identifiers.
 func (s *StripeWebhookService) LoadTestOutcomeWebhookReceipt(ctx context.Context, runID, outcome string) (*StripeWebhookReceipt, error) {
 	return s.loadTestOutcomeWebhookReceipt(ctx, runID, outcome)
+}
+
+// Preserve verified payment facts independently of later subscription status.
+// Missing facts leave the cycle unmeasured without changing access or funding.
+func (s *StripeWebhookService) recordCyclePaymentEvidence(ctx context.Context, eventID string, obj map[string]any) error {
+	if obj["billing_reason"] != "subscription_cycle" || obj["status"] != "paid" || stripeObjectID(obj) == "" {
+		return nil
+	}
+	subscription := stripeInvoiceSubscription(obj)
+	transitions, _ := obj["status_transitions"].(map[string]any)
+	paid, _ := transitions["paid_at"].(float64)
+	amount, _ := obj["amount_paid"].(float64)
+	currency, _ := obj["currency"].(string)
+	currency = strings.ToLower(strings.TrimSpace(currency))
+	if subscription == "" || paid <= 0 || paid > 253402300799 || paid != float64(int64(paid)) || amount <= 0 || amount != float64(int64(amount)) || len(currency) != 3 || strings.IndexFunc(currency, func(r rune) bool { return r < 'a' || r > 'z' }) >= 0 {
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO stripe_cycle_payment_evidence(stripe_event_id,subscription_id,amount_minor,currency,paid_at)
+ VALUES($1,$2,$3,$4,$5) ON CONFLICT(stripe_event_id) DO NOTHING`, eventID, subscription, int64(amount), currency, time.Unix(int64(paid), 0).UTC())
+	return err
 }

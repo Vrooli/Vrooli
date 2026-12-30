@@ -58,11 +58,15 @@ const FILES = [
 ] as const;
 const files = createManifestPreviewSource({ scope: "sample", files: FILES.map(f => ({ path: f.path, url: "sample:" + f.path, kind: f.kind, mimeType: f.mimeType, sizeBytes: f.text.length })), fetch: (async (u: string) => new Response(FILES.find(f => "sample:" + f.path === String(u))?.text ?? "")) as never });
 /** The file viewer beside a conversation. */
-export function Files({ file = "release-notes.md", height = 460 }: { file?: string; height?: number }) {
+export function Files({ file = "release-notes.md", height = 460, onCodeSelect }: { file?: string; height?: number; onCodeSelect?: () => void }) {
   const [open, setOpen] = useState(file), controller = useFilePreviewController(files);
   useEffect(() => { void controller.openPreview(open); }, [open]);
   return <div className="flex flex-col overflow-hidden bg-wc-surface-base text-wc-text-primary md:flex-row" style={{ height }}>
-    <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-wc-default bg-wc-surface-raised p-2 md:w-56 md:flex-col md:border-b-0 md:border-e" role="group" aria-label="Files">{FILES.map(f => <button key={f.path} type="button" aria-pressed={open === f.path} onClick={() => setOpen(f.path)} className={`min-h-11 shrink-0 rounded-lg px-3 text-start font-mono text-[13px] ${open === f.path ? "bg-wc-accent/15 text-wc-accent" : "text-wc-text-secondary hover:text-wc-text-primary"}`}>{f.path}</button>)}</div>
+    <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-wc-default bg-wc-surface-raised p-2 md:w-56 md:flex-col md:border-b-0 md:border-e" role="group" aria-label="Files">{FILES.map(f => <button key={f.path} type="button" aria-pressed={open === f.path} onClick={() => {
+      if (open === f.path) return;
+      setOpen(f.path);
+      if (f.kind === "diff") onCodeSelect?.();
+    }} className={`min-h-11 shrink-0 rounded-lg px-3 text-start font-mono text-[13px] ${open === f.path ? "bg-wc-accent/15 text-wc-accent" : "text-wc-text-secondary hover:text-wc-text-primary"}`}>{f.path}</button>)}</div>
     <div className="relative min-h-0 min-w-0 flex-1 [&>*]:!w-full [&>*]:h-full"><FileViewer source={files} controller={controller} onClose={none} presentation="dock" showFocusToggle={false} showPath={false} /></div>
   </div>;
 }

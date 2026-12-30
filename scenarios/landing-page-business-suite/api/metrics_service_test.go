@@ -93,15 +93,34 @@ func (digestVariantReader) ListVariants() []*experimentation.VariantSnapshot {
 func TestBusinessDigestRetentionUsesPaidSubscriptionCohort(t *testing.T) {
 	db, service := setupMetricsTestDB(t)
 	service.SetVariantConfigReader(digestVariantReader{})
-	defer func() {
-		_, _ = db.Exec("DELETE FROM subscriptions WHERE subscription_id IN ($1, $2)", "digest-retained", "digest-churned")
-	}()
-
+	t.Cleanup(func() {
+		_, _ = db.Exec(`DELETE FROM stripe_cycle_payment_evidence WHERE stripe_event_id LIKE 'evt-digest-%';
+ DELETE FROM stripe_checkout_payment_evidence WHERE stripe_event_id LIKE 'evt-digest-%';
+ DELETE FROM stripe_webhook_events WHERE stripe_event_id LIKE 'evt-digest-%';
+ DELETE FROM checkout_sessions WHERE session_id LIKE 'cs-digest-%';
+ DELETE FROM subscriptions WHERE subscription_id LIKE 'digest-retention-%'`)
+	})
 	if _, err := db.Exec(`
-		INSERT INTO subscriptions (subscription_id, customer_id, customer_email, status, created_at, updated_at)
-		VALUES ($1, $2, $3, 'active', NOW() - INTERVAL '45 days', NOW()),
-		       ($4, $5, $6, 'canceled', NOW() - INTERVAL '45 days', NOW())
-	`, "digest-retained", "cus-retained", "retained@example.com", "digest-churned", "cus-churned", "churned@example.com"); err != nil {
+ INSERT INTO subscriptions(subscription_id, customer_id, customer_email, status, created_at, updated_at)
+ SELECT 'digest-retention-'||id,'cus-'||id,id||'@example.invalid',state,NOW()-days*interval '1 day',NOW()
+ FROM (VALUES ('retained','active',75),('churned','canceled',45),('test','active',45),
+ ('unknown','active',45),('mixed','active',45),('trial','trialing',45),('recent','canceled',45),
+ ('conflict','active',45),('unpaid','active',45),('testtrial','trialing',2)) x(id,state,days);
+ INSERT INTO checkout_sessions(session_id,subscription_id,session_type,status,completed_at)
+ SELECT 'cs-digest-'||id,'digest-retention-'||id,'subscription','complete',NOW()-interval '45 days'
+ FROM unnest(ARRAY['retained','churned','test','mixed','trial','recent','conflict','unpaid','testtrial']) id;
+ INSERT INTO stripe_webhook_events(stripe_event_id,stripe_object_id,livemode,status,event_type,payload_sha256,processed_at)
+ SELECT 'evt-digest-'||id,'cs-digest-'||id,id NOT IN ('test','testtrial'),'processed','checkout.session.completed',repeat('a',64),
+ NOW()-(CASE WHEN id='recent' THEN 2 ELSE 45 END)*interval '1 day'
+ FROM unnest(ARRAY['retained','churned','test','mixed','trial','recent','conflict','unpaid','testtrial']) id;
+ INSERT INTO stripe_webhook_events(stripe_event_id,stripe_object_id,livemode,status,event_type,payload_sha256,processed_at) VALUES
+ ('evt-digest-mixed2','digest-retention-mixed',false,'processed','customer.subscription.updated',repeat('a',64),NOW()),
+ ('evt-digest-conflict2','cs-digest-conflict',true,'processed','checkout.session.async_payment_succeeded',repeat('b',64),NOW()),
+ ('evt-digest-duplicate','cs-digest-retained',true,'processed','checkout.session.async_payment_succeeded',repeat('b',64),NOW());
+ INSERT INTO stripe_checkout_payment_evidence(stripe_event_id,amount_minor,currency)
+ SELECT stripe_event_id,CASE WHEN stripe_event_id='evt-digest-conflict2' THEN 7900 ELSE 2900 END,'usd'
+ FROM stripe_webhook_events WHERE stripe_event_id LIKE 'evt-digest-%'
+ AND stripe_event_id NOT IN ('evt-digest-unpaid','evt-digest-trial','evt-digest-testtrial','evt-digest-mixed2')`); err != nil {
 		t.Fatalf("seed retention cohort: %v", err)
 	}
 	for _, event := range []domainmetrics.Event{
@@ -121,6 +140,31 @@ func TestBusinessDigestRetentionUsesPaidSubscriptionCohort(t *testing.T) {
 	digest, err := service.GetBusinessDigest(context.Background(), 30)
 	if err != nil {
 		t.Fatalf("GetBusinessDigest() returned error: %v", err)
+	}
+	if g := digest.GetGrowth(); g.GetNewPaidSubscriptions() != 1 || g.GetTrialsStarted() != 0 {
+		t.Errorf("expected one recent paid start and no live trials, got %v", g)
+	}
+	if digest.GetRetention().GetWithPaidCycleInvoice() != 0 {
+		t.Fatal("activity alone counted as payment")
+	}
+	if _, err := db.Exec(`
+ INSERT INTO stripe_webhook_events(stripe_event_id,stripe_object_id,livemode,status,event_type,payload_sha256,processed_at)
+ SELECT 'evt-digest-cycle-'||id,'in-'||invoice,live,'processed','invoice.paid',repeat('a',64),NOW()
+ FROM (VALUES ('valid','valid',true),('duplicate','valid',true),('test','test',false),
+ ('early','early',true),('future','future',true),('conflict','conflict',true),('conflict2','conflict',true)) v(id,invoice,live);
+ INSERT INTO stripe_cycle_payment_evidence(stripe_event_id,subscription_id,amount_minor,currency,paid_at)
+ SELECT stripe_event_id, CASE WHEN stripe_object_id='in-valid' THEN 'digest-retention-churned' ELSE 'digest-retention-retained' END,
+ CASE WHEN stripe_event_id='evt-digest-cycle-conflict2' THEN 7900 ELSE 2900 END,'usd',
+ NOW()-CASE stripe_object_id WHEN 'in-early' THEN 65 WHEN 'in-future' THEN -2 ELSE 14 END * interval '1 day'
+ FROM stripe_webhook_events WHERE stripe_event_id LIKE 'evt-digest-cycle-%'`); err != nil {
+		t.Fatal(err)
+	}
+	digest, err = service.GetBusinessDigest(t.Context(), 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := digest.GetRetention().GetWithPaidCycleInvoice(); got != 1 {
+		t.Fatalf("expected only the canceled subscriber's paid cycle, got %d", got)
 	}
 	if digest.GetRetention().GetCohortSize() != 2 {
 		t.Fatalf("expected two paid subscriptions in the 60-30 day cohort, got %d", digest.GetRetention().GetCohortSize())
@@ -556,7 +600,7 @@ func TestGetTrafficBreakdownKeepsFullShareDenominatorWhenLimited(t *testing.T) {
 		}
 	}
 
-	breakdown, err := service.GetTrafficBreakdown("utm_campaign", time.Now().AddDate(0, 0, -1), time.Now().AddDate(0, 0, 1), 2)
+	breakdown, err := service.GetTrafficBreakdown("utm_campaign", time.Now().AddDate(0, 0, -1), time.Now().AddDate(0, 0, 1), 2, false)
 	if err != nil {
 		t.Fatalf("GetTrafficBreakdown failed: %v", err)
 	}

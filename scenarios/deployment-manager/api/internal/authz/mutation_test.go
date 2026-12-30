@@ -7,6 +7,7 @@ import (
 
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/provenance"
 )
 
 func TestApprovedAgentCanPrepareDeploymentButCannotApproveReleaseOrAttestEvidence(t *testing.T) {
@@ -131,4 +132,51 @@ func TestRequireDestructiveDoesNotAcceptWriteAlone(t *testing.T) {
 	if err := RequireDestructive(identity.WithPrincipal(context.Background(), principal)); err != nil {
 		t.Fatalf("destructive authorization rejected the declared capability: %v", err)
 	}
+}
+
+// The operator's own undelegated local agent reads and writes the deployment
+// workspace by default. The release decision and producer evidence stay
+// protected, and a delegated agent keeps its grant's narrower limits.
+func TestLocalAgentBaselineAdmitsWorkspaceReadWriteButNotProtectedDecisions(t *testing.T) {
+	ctx := localAgentContext(identity.Principal{Kind: identity.ActorAgent, Subject: "run-1", Verified: true, Source: identity.SourceAgentProvenance})
+	if err := RequireRead(ctx); err != nil {
+		t.Fatalf("local agent read the workspace: %v", err)
+	}
+	if err := RequireWrite(ctx); err != nil {
+		t.Fatalf("local agent wrote the workspace: %v", err)
+	}
+	if err := RequireDestructive(ctx); err != nil {
+		t.Fatalf("local agent performed a destructive operation: %v", err)
+	}
+	if err := RequireReleaseDecision(ctx); err == nil {
+		t.Fatal("local agent approved a release")
+	}
+	if err := RequireReadinessEvidence(ctx); err == nil {
+		t.Fatal("local agent attested producer evidence")
+	}
+	if err := RequireProductionReleasePreparation(ctx); err == nil {
+		t.Fatal("local agent prepared a production release")
+	}
+}
+
+func TestDelegatedAgentIsNotLocalAgentBaseline(t *testing.T) {
+	grant := &identity.OperationGrant{ID: "grant", Approver: "owner", Operations: []string{"deployment.manage"}, Targets: []string{"deployment-manager:*"}, ExpiresAt: time.Now().Add(time.Hour)}
+	ctx := localAgentContext(identity.Principal{Kind: identity.ActorAgent, Subject: "run-2", Owner: "owner", Verified: true, Source: identity.SourceAgentProvenance, Grant: grant})
+	if err := RequireRead(ctx); err == nil {
+		t.Fatal("delegated agent without the read capability read the workspace")
+	}
+	if err := RequireWrite(ctx); err == nil {
+		t.Fatal("delegated agent without the write capability wrote the workspace")
+	}
+	// With the reviewed grant's scopes the delegated agent is admitted.
+	ctx = localAgentContext(identity.Principal{Kind: identity.ActorAgent, Subject: "run-3", Owner: "owner", Verified: true, Source: identity.SourceAgentProvenance, Scopes: []string{WriteCapability}, Grant: grant})
+	if err := RequireWrite(ctx); err != nil {
+		t.Fatalf("delegated agent with its grant was rejected: %v", err)
+	}
+}
+
+func localAgentContext(p identity.Principal) context.Context {
+	return provenance.NewContext(identity.WithPrincipal(context.Background(), p), provenance.Provenance{
+		Actor: provenance.ActorAgent, VerificationStatus: provenance.VerificationVerified, RunID: p.Subject,
+	})
 }

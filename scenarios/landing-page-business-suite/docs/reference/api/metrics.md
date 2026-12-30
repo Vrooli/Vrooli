@@ -277,6 +277,27 @@ scoped `metrics:read` reader token. They return aggregate data only: no email,
 visitor id, IP address, or other identity is exposed. Supported digest windows
 are 7, 30, and 90 days, defaulting to 30.
 
+The digest counts a new paid subscription once, when the first verified
+positive live subscription checkout payment was processed. Test events,
+conflicting payment amounts or currencies on a checkout, conflicting modes
+on a subscription and missing payment records cannot qualify. A later
+cancellation leaves that first purchase in its original group. A subscription
+paid only by invoice after a free trial has no qualifying checkout payment.
+
+Retention covers first qualifying payments from 60 days before the window
+end up to, but excluding, 30 days before it. The active count reflects the
+status when the digest runs. An annual plan can still be active before any
+renewal comes due. The separate
+`with_paid_cycle_invoice` count requires a positive live paid subscription
+cycle invoice after that first checkout and through the end of the window.
+Each subscription counts once even after cancellation. Duplicate events
+must agree on invoice details. Initial invoices, plan changes and failed
+attempts do not qualify. This measures payments before later refunds.
+It cannot supply a renewal rate without knowing which plans were due.
+Historical events without retained payment facts remain unmeasured.
+The trials field counts live subscriptions created during the window that
+are still in trial when read.
+
 `GetAnalyticsSummary` accepts `window_days` values 7, 30, or 90. When omitted,
 it preserves the historical seven-day default. Explicit `start_date` and
 `end_date` take precedence over `window_days`.

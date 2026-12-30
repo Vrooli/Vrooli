@@ -522,8 +522,8 @@ func (s *DefaultService) writeConfigFile(buildID string, config *DesktopConfig) 
 		return "", err
 	}
 
-	configPath := filepath.Join(os.TempDir(), fmt.Sprintf("desktop-config-%s.json", buildID))
-	if err := os.WriteFile(configPath, configJSON, 0o644); err != nil {
+	configPath, err := writePrivateConfigFile(configJSON)
+	if err != nil {
 		s.updateBuildStatus(buildID, func(status *BuildStatus) {
 			status.Status = "failed"
 			status.ErrorLog = append(status.ErrorLog, fmt.Sprintf("Failed to write config file: %v", err))
@@ -541,6 +541,26 @@ func (s *DefaultService) writeConfigFile(buildID string, config *DesktopConfig) 
 		status.Artifacts["derived_config_sha256"] = fmt.Sprintf("%x", digest)
 		status.Artifacts["derived_config_status"] = "ephemeral-not-retained"
 	})
+	return configPath, nil
+}
+
+// writePrivateConfigFile creates an exclusive owner-only temporary file and
+// removes it if any part of the write fails.
+func writePrivateConfigFile(configJSON []byte) (string, error) {
+	file, err := os.CreateTemp("", "desktop-config-*.json")
+	if err != nil {
+		return "", err
+	}
+	configPath := file.Name()
+	if _, err := file.Write(configJSON); err != nil {
+		_ = file.Close()
+		_ = os.Remove(configPath)
+		return "", err
+	}
+	if err := file.Close(); err != nil {
+		_ = os.Remove(configPath)
+		return "", err
+	}
 	return configPath, nil
 }
 

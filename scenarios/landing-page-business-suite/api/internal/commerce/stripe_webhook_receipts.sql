@@ -55,3 +55,12 @@ CREATE TABLE IF NOT EXISTS stripe_checkout_fee_checks (
   next_check TIMESTAMPTZ NOT NULL,
   PRIMARY KEY (session_id, livemode)
 );
+
+-- A paid cycle invoice is distinct from an initial checkout or a plan change.
+CREATE TABLE IF NOT EXISTS stripe_cycle_payment_evidence (
+  stripe_event_id TEXT PRIMARY KEY REFERENCES stripe_webhook_events(stripe_event_id),
+  subscription_id TEXT NOT NULL,
+  amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
+  currency CHAR(3) NOT NULL,
+  paid_at TIMESTAMP NOT NULL
+);

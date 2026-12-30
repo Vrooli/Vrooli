@@ -530,9 +530,9 @@
           "pruner": "custom"
         },
         "budget": {
-          "max_bytes": "10GiB",
+          "max_bytes": "4GiB",
           "max_age": "3d",
-          "rationale": "Retain recent reproducible evidence within an explicit capacity ceiling; the owner protects live work and removes oldest eligible entries when either bound is exceeded."
+          "rationale": "One large completed Web Console stage occupied 2.5 GiB. Allow 1.5 GiB for smaller attempts alongside it. The owner keeps the latest and live work even when those exceed the ceiling. Published packages have separate custody."
         },
         "rationale": "Owner-managed reproducible artifacts; configurable age and byte bounds with live-work protection."
       }

@@ -98,6 +98,7 @@ export async function getVariantMetrics(variantSlug?: string, startDate?: string
 export type TrafficDimensionKey = 'country' | 'referrer_kind' | 'utm_source' | 'utm_campaign' | 'device_class' | 'landing_path' | 'variant';
 
 export interface TrafficBreakdownRow {
+  first_paid_suite_accounts?: number;
   key: string;
   label: string;
   visitors: number;
@@ -140,13 +141,18 @@ export async function getTrafficBreakdown(
   startDate?: string,
   endDate?: string,
   limit = 10,
+  firstVisitsOnly = false,
 ): Promise<TrafficBreakdown> {
   const response = await metricsClient.getTrafficBreakdown({
     dimension: TRAFFIC_DIMENSIONS[dimension],
     startDate: startDate ?? '',
     endDate: endDate ?? '',
     limit,
+    ...(firstVisitsOnly ? { firstVisitsOnly } : {}),
   });
+  if (Boolean(response.firstVisitsOnly) !== firstVisitsOnly) {
+    throw new Error('The requested visitor filter was not applied');
+  }
   return {
     rows: response.rows.map((row) => ({
       key: row.key,
@@ -154,6 +160,7 @@ export async function getTrafficBreakdown(
       visitors: Number(row.visitors),
       conversions: Number(row.conversions),
       revenue_minor: Number(row.revenueMinor),
+      ...(firstVisitsOnly && row.firstPaidSuiteAccounts !== undefined ? { first_paid_suite_accounts: Number(row.firstPaidSuiteAccounts) } : {}),
       share: row.share,
     })),
     total_visitors: Number(response.totalVisitors),
@@ -164,7 +171,7 @@ export async function getTrafficBreakdown(
 }
 
 export async function getTrafficSeries(
-  metric: 'visitors' | 'sessions' | 'conversions',
+  metric: 'visitors' | 'first_visitors' | 'first_paid_suite_accounts' | 'sessions' | 'conversions',
   startDate?: string,
   endDate?: string,
   bucket = 'day',

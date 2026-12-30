@@ -1,6 +1,7 @@
 # Dependencies - templates should never include node_modules
 node_modules/
-package-lock.json
+# The template's development lock is separate from generated app locks.
+!/package-lock.json
 
 # Build outputs
 dist/

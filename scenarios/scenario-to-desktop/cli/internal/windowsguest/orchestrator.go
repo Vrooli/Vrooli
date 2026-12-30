@@ -3,6 +3,7 @@ package windowsguest
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -373,8 +374,14 @@ func runAction(c ApprovedCase, action ApprovedAction, rt Runtime, writer *EventW
 			return refuse(writer, action.Kind, "preservation_unreadable", err)
 		}
 	}
-	footprintBefore, _ := rt.Host.DirectoryFootprint(c.DataRoot)
-	diskBefore, _ := rt.Host.DiskFree(c.DataRoot)
+	footprintBefore, err := rt.Host.DirectoryFootprint(c.DataRoot)
+	if err != nil {
+		return refuse(writer, action.Kind, "footprint_unreadable", errors.New("could not measure the approved data directory"))
+	}
+	observer, err := newStorageObserver(c, rt.EvidenceDir, rt.Host, rt.StorageSampleInterval)
+	if err != nil {
+		return refuse(writer, action.Kind, "disk_unreadable", err)
+	}
 	if err := writer.Append(EventActionStarted, action.Kind, "", "recorder handoff to operator", nil); err != nil {
 		return err
 	}
@@ -395,7 +402,10 @@ func runAction(c ApprovedCase, action ApprovedAction, rt Runtime, writer *EventW
 		Witnesses:       append([]string(nil), action.Witnesses...),
 		OwnedWindowOnly: rt.OwnedWindowOnly, WindowIdentityPath: rt.WindowIdentityPath,
 	}
+	observer.start()
+	defer observer.stop()
 	runErr := rt.Host.RunRecorder(request)
+	observer.stop()
 	if prompt, err := rt.Host.SecurityPromptVisible(); err != nil || prompt {
 		_ = writer.Append(EventActionFailed, action.Kind, "", "security_prompt", nil)
 		return fmt.Errorf("unexpected security prompt appeared during %s; recording was stopped without interacting with the prompt", action.Kind)
@@ -464,13 +474,28 @@ func runAction(c ApprovedCase, action ApprovedAction, rt Runtime, writer *EventW
 			return fmt.Errorf("owned-target outcome was not recorded for %s", action.Kind)
 		}
 	}
-	footprintAfter, _ := rt.Host.DirectoryFootprint(c.DataRoot)
-	diskAfter, _ := rt.Host.DiskFree(c.DataRoot)
+	footprintAfter, err := rt.Host.DirectoryFootprint(c.DataRoot)
+	if err != nil {
+		_ = writer.Append(EventActionFailed, action.Kind, "", "footprint_unreadable", nil)
+		return errors.New("could not measure the approved data directory after recording")
+	}
+	storageDrives, err := observer.finish()
+	if err != nil {
+		_ = writer.Append(EventActionFailed, action.Kind, "", "disk_unreadable", nil)
+		return fmt.Errorf("storage observation failed for %s: %w", action.Kind, err)
+	}
+	dataDrive, _ := windowsDriveLetter(c.DataRoot)
+	for _, drive := range storageDrives {
+		if drive.Drive == dataDrive {
+			receipt.DiskFreeBeforeBytes = *drive.BaselineFreeBytes
+			receipt.DiskFreeAfterBytes = *drive.FinalFreeBytes
+			break
+		}
+	}
 	receipt.AssociationsDigest = assocAfter
 	receipt.FootprintBeforeBytes = footprintBefore
 	receipt.FootprintAfterBytes = footprintAfter
-	receipt.DiskFreeBeforeBytes = diskBefore
-	receipt.DiskFreeAfterBytes = diskAfter
+	receipt.StorageDrives = storageDrives
 	receipt.Action = action.Kind
 	if err := writer.Append(EventActionCompleted, action.Kind, "", "", receipt); err != nil {
 		return err

@@ -150,9 +150,16 @@ func (c *Commands) platformsSet(args []string) error {
 	for i := range platList {
 		platList[i] = strings.TrimSpace(platList[i])
 	}
+	// The typed Connect request is built from a structpb.Value, which accepts
+	// []interface{} but rejects a typed []string ("proto: invalid type:
+	// []string"). Convert once so the legacy --platforms form encodes.
+	platformValues := make([]any, len(platList))
+	for i, platform := range platList {
+		platformValues[i] = platform
+	}
 
 	payload := map[string]interface{}{
-		"platforms": platList,
+		"platforms": platformValues,
 	}
 
 	var body []byte

@@ -83,6 +83,7 @@ export function BundleInventory({ deploymentId }: BundleInventoryProps) {
 
   const bundles = bundlesData?.bundles || [];
   const stats = statsData?.stats;
+  const releases = stats?.releases;
 
   // Group bundles by scenario
   const bundlesByScenario: Record<string, BundleInfo[]> = {};
@@ -106,13 +107,13 @@ export function BundleInventory({ deploymentId }: BundleInventoryProps) {
       {/* Stats summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard
-          label="Total Bundles"
+          label="Standalone bundles"
           value={stats?.total_count?.toString() || bundles.length.toString()}
           icon={Package}
         />
         <StatCard
-          label="Total Size"
-          value={stats?.total_size_bytes ? formatBytes(stats.total_size_bytes) : formatBytes(bundles.reduce((acc, b) => acc + b.size_bytes, 0))}
+          label="Local store"
+          value={formatBytes(stats?.store_size_bytes ?? stats?.total_size_bytes ?? bundles.reduce((acc, b) => acc + b.size_bytes, 0))}
           icon={HardDrive}
         />
         <StatCard
@@ -139,6 +140,13 @@ export function BundleInventory({ deploymentId }: BundleInventoryProps) {
           </RclButton>
         </div>
       </div>
+
+      {releases && (releases.count > 0 || releases.size_bytes > 0) && (
+        <p className="text-sm text-[color:var(--color-neutral-slate-400)]">
+          Local releases use {formatBytes(releases.size_bytes)}. {releases.active_leases} of {releases.count} releases have active leases.
+          {" "}Cleanup keeps all release files for deployment and recovery.
+        </p>
+      )}
 
       {/* Bundle list by scenario */}
       <div className="border border-[color:var(--color-contrast-light)]/10 rounded-lg bg-[color:var(--color-neutral-slate-900)]/50">
@@ -190,7 +198,7 @@ export function BundleInventory({ deploymentId }: BundleInventoryProps) {
         {bundles.length === 0 ? (
           <div className="p-8 text-center text-[color:var(--color-neutral-slate-500)]">
             <Package className="h-12 w-12 mx-auto mb-2 opacity-50" />
-            <p>No bundles found</p>
+            <p>No standalone bundles found</p>
           </div>
         ) : (
           <div className="divide-y divide-[color:var(--color-contrast-light)]/10">

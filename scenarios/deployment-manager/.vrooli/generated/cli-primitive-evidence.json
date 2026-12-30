@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "deployment-manager",
   "generator": "v1.0.0",
-  "manifest_hash": "07074d2ded1332505b2bef4f9b75248c149318296c520f339ec642259a395ba3",
+  "manifest_hash": "24a6089f77a0633cddf945287ec19bc6525529acc58756bcf287425053dd0cf7",
   "commands": [
     {
       "path": "evidence list",
@@ -40,6 +40,12 @@
       "binding": "."
     },
     {
+      "path": "office approve",
+      "group": "office",
+      "command": "approve",
+      "binding": "."
+    },
+    {
       "path": "office calendar",
       "group": "office",
       "command": "calendar",
@@ -55,6 +61,24 @@
       "path": "office get",
       "group": "office",
       "command": "get",
+      "binding": "."
+    },
+    {
+      "path": "office proposals",
+      "group": "office",
+      "command": "proposals",
+      "binding": "."
+    },
+    {
+      "path": "office propose",
+      "group": "office",
+      "command": "propose",
+      "binding": "."
+    },
+    {
+      "path": "office reject",
+      "group": "office",
+      "command": "reject",
       "binding": "."
     },
     {

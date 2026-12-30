@@ -256,6 +256,42 @@ func ResolveMeterLimits(ctx context.Context, authority LimitsServicer, tier, key
 	if err != nil {
 		return result, err
 	}
+	return resolveMeterRows(rows, key, app)
+}
+
+// PaidCreditWarnings checks saved policy without changing caps or wallet balances.
+func PaidCreditWarnings(limits map[string][]TierLimit, apps []string) map[string]string {
+	warnings := map[string]string{}
+	for _, tier := range []string{"solo", "pro", "studio", "business"} {
+		rows := limits[tier]
+		scope, err := resolveMeterRows(rows, "ai_credits", "")
+		switch {
+		case err != nil:
+			warnings[tier] = "Check the account-wide AI credit limit. " + err.Error()
+		case scope.Global == nil || scope.Kind != "cost_based":
+			warnings[tier] = "A cost-based account-wide AI credit limit is required."
+		case scope.Global.LimitValue == 0:
+			warnings[tier] = "The account-wide limit blocks credit spending."
+		default:
+			var issues []string
+			for _, app := range apps {
+				m, e := resolveMeterRows(rows, "ai_credits", app)
+				if e != nil {
+					issues = append(issues, app+" ("+e.Error()+")")
+				} else if m.App != nil && m.App.LimitValue == 0 {
+					issues = append(issues, app+" (zero limit)")
+				}
+			}
+			if len(issues) > 0 {
+				warnings[tier] = "Check app limits for " + strings.Join(issues, ", ")
+			}
+		}
+	}
+	return warnings
+}
+
+func resolveMeterRows(rows []TierLimit, key, app string) (MeterLimits, error) {
+	var result MeterLimits
 	for _, row := range rows {
 		if row.LimitKey != key {
 			continue

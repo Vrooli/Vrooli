@@ -1,13 +1,21 @@
 import { lstatSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, resolve } from "node:path";
-import { dialog, type BrowserWindow, type SaveDialogSyncOptions, type WebContents } from "electron";
+import {
+    app,
+    dialog,
+    type BrowserWindow,
+    type MessageBoxOptions,
+    type SaveDialogOptions,
+    type WebContents,
+} from "electron";
 import { isOwnedRendererURL } from "../ipc/renderer-authority";
 import { SECURE_DESKTOP_URL } from "./secure-custom-scheme";
+import { createExportSpool, MAX_EXPORT_SPOOL_BYTES, writeNewExport, type ExportSpool } from "./installed-export-files";
 
 // Downloads from an installed application are limited to the ordinary,
 // non-executable data formats those applications generate as Blob exports.
 // The policy is format-only: no application names, URLs or paths.
-export const MAX_INSTALLED_EXPORT_BYTES = 64 * 1024 * 1024;
+export const MAX_INSTALLED_EXPORT_BYTES = MAX_EXPORT_SPOOL_BYTES;
 
 export interface InstalledExportFormat {
     readonly extension: string;
@@ -36,6 +44,7 @@ export interface ExportDownloadItem {
     getState(): string;
     hasUserGesture(): boolean;
     setSavePath(path: string): void;
+    once(event: "done", listener: (...args: unknown[]) => void): unknown;
 }
 
 export interface ExportEvent {
@@ -48,7 +57,11 @@ export interface ExportFilesystem {
 }
 
 export interface ExportSaveDialog {
-    showSaveDialogSync(window: BrowserWindow, options: SaveDialogSyncOptions): string | undefined;
+    showSaveDialog(
+        window: BrowserWindow,
+        options: SaveDialogOptions,
+    ): Promise<{ canceled?: boolean; filePath?: string }>;
+    showMessageBox?(window: BrowserWindow, options: MessageBoxOptions): Promise<unknown>;
 }
 
 export interface InstalledAppExportOwner {
@@ -192,8 +205,55 @@ function assertActiveWindow(owner: InstalledAppExportOwner, sender: WebContents 
     }
 }
 
+function isCompletedExport(item: ExportDownloadItem, pinned: ValidatedExport): boolean {
+    try {
+        if (item.getState() !== "completed") return false;
+        if (item.getTotalBytes() !== pinned.totalBytes) return false;
+        if (item.getReceivedBytes() !== pinned.totalBytes) return false;
+        if (item.getURL() !== pinned.url) return false;
+        if (normalizeExportMimeType(item.getMimeType()) !== pinned.mimeType) return false;
+        if (item.getFilename() !== pinned.filename) return false;
+        const chain = item.getURLChain();
+        if (!Array.isArray(chain) || chain.length !== 1 || chain[0] !== pinned.url) return false;
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+// GTK may resolve the native dialog one event before the parent receives
+// focus. Wait only for that window, never steal focus. A timeout or close
+// leaves the ordinary active-window check in charge of refusing the write.
+async function awaitPickerReturn(window: BrowserWindow): Promise<void> {
+    if (window.isDestroyed() || window.isFocused()) return;
+    await new Promise<void>(resolve => {
+        const finish = () => {
+            clearTimeout(timeout);
+            window.removeListener("focus", finish);
+            window.removeListener("closed", finish);
+            resolve();
+        };
+        const timeout = setTimeout(finish, 750);
+        window.once("focus", finish);
+        window.once("closed", finish);
+    });
+}
+
 const defaultDialog: ExportSaveDialog = {
-    showSaveDialogSync: (window, options) => dialog.showSaveDialogSync(window, options) || undefined,
+    showSaveDialog: async (window, options) => {
+        const result = await dialog.showSaveDialog(window, options);
+        if (!result.canceled && result.filePath) await awaitPickerReturn(window);
+        return { canceled: result.canceled, filePath: result.filePath };
+    },
+    showMessageBox: (window, options) => dialog.showMessageBox(window, options),
+};
+
+const GENERIC_EXPORT_ERROR: MessageBoxOptions = {
+    type: "error",
+    title: "Export failed",
+    message: "The export could not be saved.",
+    buttons: ["OK"],
+    noLink: true,
 };
 
 export function createInstalledAppExportHandler(
@@ -201,37 +261,71 @@ export function createInstalledAppExportHandler(
 ): (event: ExportEvent, item: ExportDownloadItem, sender?: WebContents) => void {
     const fs = owner.fs ?? { lstatSync, realpathSync };
     const saveDialog = owner.dialog ?? defaultDialog;
-    let handling = false;
+    let busy = false;
+
+    async function completeExport(
+        spool: ExportSpool,
+        pinned: ValidatedExport,
+        item: ExportDownloadItem,
+        sender: WebContents | undefined,
+    ): Promise<void> {
+        const active = () => {
+            try { assertActiveWindow(owner, sender); return true; } catch { return false; }
+        };
+        if (!isCompletedExport(item, pinned) || !active()) {
+            await spool.discard();
+            return;
+        }
+
+        try {
+            // take verifies the completed file and removes it before the chooser.
+            const bytes = await spool.take(pinned.totalBytes);
+            if (!active()) return;
+            if (!Buffer.isBuffer(bytes) || bytes.length !== pinned.totalBytes || !isCompletedExport(item, pinned)) {
+                throw new Error("Incomplete export.");
+            }
+            const choice = await saveDialog.showSaveDialog(owner.window, {
+                title: "Save export",
+                defaultPath: pinned.filename,
+                filters: [{ name: pinned.format.label, extensions: [pinned.format.extension] }],
+            });
+            if (choice?.canceled !== false || !choice.filePath || !active()) return;
+            const destination = validateExportDestination(choice.filePath, pinned.format, fs);
+            if (!isCompletedExport(item, pinned)) throw new Error("Changed export.");
+            assertActiveWindow(owner, sender);
+            await writeNewExport(destination, bytes);
+        } catch {
+            if (active()) {
+                await (saveDialog.showMessageBox ?? defaultDialog.showMessageBox!)(owner.window, { ...GENERIC_EXPORT_ERROR });
+            }
+        }
+    }
 
     return (event, item, sender) => {
-        if (handling) {
+        if (busy) {
             event.preventDefault();
             return;
         }
-        handling = true;
+        busy = true;
+        let pending: ExportSpool | undefined;
         try {
             assertActiveWindow(owner, sender);
-            const before = validateInstalledAppExportItem(item);
-            const chosen = saveDialog.showSaveDialogSync(owner.window, {
-                title: "Save export",
-                defaultPath: before.filename,
-                filters: [{ name: before.format.label, extensions: [before.format.extension] }],
-                properties: ["showOverwriteConfirmation", "createDirectory"],
+            const pinned = validateInstalledAppExportItem(item);
+            const spool = createExportSpool(app.getPath("userData"));
+            pending = spool;
+            // A synchronous picker here pumps a nested event loop. Chromium
+            // can open its own dialog before setSavePath runs. Give it only
+            // our private destination, then choose a file after completion.
+            item.setSavePath(spool.path);
+            item.once("done", () => {
+                void completeExport(spool, pinned, item, sender)
+                    .catch(() => console.warn("[Desktop App] Could not finish export."))
+                    .finally(() => { busy = false; });
             });
-            if (typeof chosen !== "string" || chosen.length === 0) throw new Error("Export save dialog canceled.");
-            assertActiveWindow(owner, sender);
-            const after = validateInstalledAppExportItem(item);
-            if (after.url !== before.url || after.filename !== before.filename
-                || after.mimeType !== before.mimeType || after.totalBytes !== before.totalBytes) {
-                throw new Error("Export identity changed while choosing a destination.");
-            }
-            const destination = validateExportDestination(chosen, after.format, fs);
-            assertActiveWindow(owner, sender);
-            item.setSavePath(destination);
         } catch {
             event.preventDefault();
-        } finally {
-            handling = false;
+            if (pending) void pending.discard().catch(() => console.warn("[Desktop App] Could not clear export."));
+            busy = false;
         }
     };
 }

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -41,6 +42,23 @@ func (*Provider) Facts() provider.BillingFacts {
 }
 
 func (*Provider) SupportsExactAbsence() {}
+
+// dottedUbuntu matches the provider-neutral default image name, "ubuntu-24.04".
+var dottedUbuntu = regexp.MustCompile(`^ubuntu-(\d+)\.(\d+)$`)
+
+// imageSlug translates the shared default image name to DigitalOcean's slug
+// form. The rental default is the conventional "ubuntu-24.04", but
+// DigitalOcean names the same image "ubuntu-24-04-x64" and refuses the dotted
+// form with HTTP 422 (unprocessable_entity), so every create would fail. A
+// numeric saved-snapshot id or an already-correct DigitalOcean slug is left
+// untouched.
+func imageSlug(image string) string {
+	image = strings.TrimSpace(image)
+	if match := dottedUbuntu.FindStringSubmatch(image); match != nil {
+		return "ubuntu-" + match[1] + "-" + match[2] + "-x64"
+	}
+	return image
+}
 
 func (p *Provider) api() provider.API {
 	base := p.BaseURL
@@ -105,6 +123,59 @@ type region struct {
 	Available bool   `json:"available"`
 }
 
+// accountKey is one SSH public key registered on the DigitalOcean account.
+type accountKey struct {
+	ID          int    `json:"id"`
+	Fingerprint string `json:"fingerprint"`
+	PublicKey   string `json:"public_key"`
+	Name        string `json:"name"`
+}
+
+// keyBlob is the base64 key material of an authorized-key line, without the
+// type, options or comment. Two keys are the same exactly when their blobs are.
+func keyBlob(line string) string {
+	fields := strings.Fields(strings.TrimSpace(line))
+	if len(fields) < 2 {
+		return ""
+	}
+	return fields[1]
+}
+
+// ensureSSHKey registers Bridge's onboarding public key on the account once and
+// returns its id. It is idempotent: a key already registered under any name is
+// found by its material and reused, so nothing is added twice. This is the pure
+// topology — the provider injects the key at create, so the server accepts
+// Bridge from its first boot without any user-data script.
+func (p *Provider) ensureSSHKey(ctx context.Context, publicKey string) (string, error) {
+	blob := keyBlob(publicKey)
+	if blob == "" {
+		return "", errors.Join(provider.ErrOnboardingKey, errors.New("the key is not an authorized-key line"))
+	}
+	keys, err := list(ctx, p.api(), "/account/keys", "ssh_keys", func(k accountKey) string { return strconv.Itoa(k.ID) })
+	if err != nil {
+		return "", err
+	}
+	for _, k := range keys {
+		if keyBlob(k.PublicKey) == blob {
+			return strconv.Itoa(k.ID), nil
+		}
+	}
+	var out struct {
+		Key accountKey `json:"ssh_key"`
+	}
+	body := struct {
+		Name      string `json:"name"`
+		PublicKey string `json:"public_key"`
+	}{Name: "vrooli-compute-onboarding", PublicKey: publicKey}
+	if err := p.api().Do(ctx, http.MethodPost, "/account/keys", nil, body, &out); err != nil {
+		return "", errors.Join(provider.ErrOnboardingKey, err)
+	}
+	if out.Key.ID <= 0 {
+		return "", errors.Join(provider.ErrOnboardingKey, errors.New("the provider returned no key id"))
+	}
+	return strconv.Itoa(out.Key.ID), nil
+}
+
 func (p *Provider) Create(ctx context.Context, spec provider.Spec) (provider.Instance, error) {
 	body := struct {
 		Name     string   `json:"name"`
@@ -112,18 +183,29 @@ func (p *Provider) Create(ctx context.Context, spec provider.Spec) (provider.Ins
 		Size     string   `json:"size"`
 		Image    any      `json:"image"`
 		UserData string   `json:"user_data,omitempty"`
+		SSHKeys  []any    `json:"ssh_keys,omitempty"`
 		Tags     []string `json:"tags,omitempty"`
 	}{
 		Name:     "vrooli-compute-" + strconv.FormatInt(p.now().UnixNano(), 10),
 		Region:   spec.Region,
 		Size:     spec.Size,
-		Image:    spec.Image,
+		Image:    imageSlug(spec.Image),
 		UserData: spec.UserData,
 		Tags:     tagList(provider.Marks(spec.Tags)),
 	}
 	// A public image goes by its slug, a saved one by its number.
 	if provider.NumericID(spec.Image) {
 		body.Image = json.Number(spec.Image)
+	}
+	// The server is reachable the moment it boots: the account holds Bridge's
+	// onboarding key and the droplet is made with it. No user-data script is
+	// needed for Bridge to get in.
+	if key := strings.TrimSpace(spec.SSHAuthorizedKey); key != "" {
+		id, err := p.ensureSSHKey(ctx, key)
+		if err != nil {
+			return provider.Instance{}, err
+		}
+		body.SSHKeys = []any{id}
 	}
 	var out struct {
 		Droplet droplet `json:"droplet"`

@@ -196,6 +196,21 @@ func (h *harness) do(method, path string, headers map[string]string) *httptest.R
 	return rec
 }
 
+// doVerifiedAgent presents an Agent Manager-verified identity token, so the
+// request context carries verified agent provenance exactly as the real
+// provenance middleware installs it.
+func (h *harness) doVerifiedAgent(method, path, token string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, "http://example.com"+path, strings.NewReader(`{"canary":"canary-secret-9f3a"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(cliutil.HeaderAgentIdentityToken, token)
+	ctx := provenance.NewContext(req.Context(), provenance.Provenance{
+		Actor: provenance.ActorAgent, VerificationStatus: provenance.VerificationVerified, RunID: "run-1",
+	})
+	rec := httptest.NewRecorder()
+	h.router.ServeHTTP(rec, req.WithContext(ctx))
+	return rec
+}
+
 func codeOf(t *testing.T, rec *httptest.ResponseRecorder) string {
 	t.Helper()
 	if rec.Code < 400 {
@@ -797,8 +812,40 @@ func TestFromEnvironmentPersonalLocalUsesRuntimeTokenFile(t *testing.T) {
 	}
 }
 
-// Personal-local owners are unrestricted by default; every other unnamed
-// principal has no target grant.
+// An undelegated local agent is the operator's own agent. It is admitted the
+// local operator capability by default: it can run an ordinary deployment
+// action without a per-run grant, but credential material and target binding
+// stay protected. A delegated agent (with a grant) is never the baseline.
+func TestUndelegatedLocalAgentRunsDeploymentByDefaultButNotSecrets(t *testing.T) {
+	h := newHarness(t, NewStaticPolicy(PolicyDocument{Principals: map[string]Grant{}}), nil)
+	h.enforcer.cfg.AgentVerifier = provenance.VerifierFunc(func(token string) (*cliutil.VerifyResult, error) {
+		if token != "local-agent-proof" {
+			return nil, identity.NewFailure(identity.FailureInvalid, identity.SourceAgentProvenance)
+		}
+		return &cliutil.VerifyResult{Valid: true, Claims: &cliutil.VerifiedClaims{RunID: "run-1", Scopes: []string{}, ExpiresAt: time.Now().Add(time.Hour).Unix()}}, nil
+	})
+	h.provider.set(agent("run-1"), nil)
+
+	if rec := h.doVerifiedAgent("POST", "/api/v1/deployments/dep-prod/execute", "local-agent-proof"); rec.Code != http.StatusOK {
+		t.Fatalf("undelegated local agent was blocked: %d %s", rec.Code, rec.Body.String())
+	}
+	// Credential material stays human-only even for the baseline agent.
+	if rec := h.doVerifiedAgent("GET", "/api/v1/deployments/dep-prod/secrets", "local-agent-proof"); rec.Code != http.StatusForbidden || codeOf(t, rec) != apierrors.CodeForbiddenScope {
+		t.Fatalf("local agent reached credential material: %d %s", rec.Code, rec.Body.String())
+	}
+	// A delegated agent with no matching scope is not the baseline and is
+	// still refused (its grant is the limit, not the default).
+	delegated := agent("run-2")
+	delegated.Owner = "owner"
+	delegated.Grant = &identity.OperationGrant{ID: "grant", Approver: "owner", Operations: []string{"deployment.manage"}, Targets: []string{"scenario-to-cloud:*"}, ExpiresAt: time.Now().Add(time.Hour)}
+	h.provider.set(delegated, nil)
+	if rec := h.doVerifiedAgent("POST", "/api/v1/deployments/dep-prod/execute", "local-agent-proof"); rec.Code != http.StatusForbidden {
+		t.Fatalf("delegated agent without the route scope was admitted: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// Personal-local owners and undelegated local agents are unrestricted by
+// default; every other unnamed principal has no target grant.
 func TestPolicyDefaults(t *testing.T) {
 	policy := NewPolicy(filepath.Join(t.TempDir(), "missing.json"))
 	owner := identity.Principal{Kind: identity.ActorHuman, Subject: "osuser:1000", Verified: true, Source: identity.SourcePersonalLocal}
@@ -819,5 +866,16 @@ func TestPolicyDefaults(t *testing.T) {
 	}
 	if ok, _ := NewStaticPolicy(PolicyDocument{Principals: map[string]Grant{"zed": {Machines: []string{"host:h"}}}}).Allows(other, target); !ok {
 		t.Fatalf("machine grant must cover its key")
+	}
+	// An undelegated verified local agent addresses targets like the local
+	// operator; a delegated agent does not borrow that default.
+	localAgent := identity.Principal{Kind: identity.ActorAgent, Subject: "run-1", Verified: true, Source: identity.SourceAgentProvenance}
+	if ok, _ := policy.Allows(localAgent, target); !ok {
+		t.Fatalf("undelegated local agent must be unrestricted by default")
+	}
+	delegated := localAgent
+	delegated.Grant = &identity.OperationGrant{ID: "grant", Approver: "owner", Operations: []string{"deployment.manage"}, Targets: []string{"scenario-to-cloud:*"}, ExpiresAt: time.Now().Add(time.Hour)}
+	if ok, _ := policy.Allows(delegated, target); ok {
+		t.Fatalf("delegated agent must not borrow the local-agent target default")
 	}
 }

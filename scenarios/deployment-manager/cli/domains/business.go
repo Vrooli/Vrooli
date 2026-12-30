@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/vrooli/cli-core/cliapp"
@@ -59,6 +60,23 @@ func (api streetAPI) document(method, path, key string) func(cliapp.RunContext) 
 	return func(ctx cliapp.RunContext) error { return api.send(ctx, method, path, nil, ctx.Positional(key)) }
 }
 
+// action issues a bodyless request to a path, substituting {name} segments
+// from positionals. It is used for propose -> approve decisions that carry no
+// document.
+func (api streetAPI) action(method, path string, keys ...string) func(cliapp.RunContext) error {
+	return func(ctx cliapp.RunContext) error {
+		for _, key := range keys {
+			path = strings.ReplaceAll(path, "{"+key+"}", ctx.Positional(key))
+		}
+		data, err := api.app.APIClient.Request(method, path, nil, nil)
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintln(ctx.Stdout(), string(data))
+		return err
+	}
+}
+
 func (api streetAPI) money(ctx cliapp.RunContext) error {
 	month := ctx.Positional("month")
 	if month == "" {
@@ -104,9 +122,13 @@ func (api streetAPI) groups(m *cliapp.Manifest) []cliapp.SubcommandGroup {
 			"save": api.document("PUT", listing, "draft"),
 		}),
 		bindStreet(m, "office", handlers{
-			"get":      api.read(office),
-			"calendar": api.calendar,
-			"edit":     api.document("PUT", office, "change"),
+			"get":       api.read(office),
+			"calendar":  api.calendar,
+			"edit":      api.document("PUT", office, "change"),
+			"propose":   api.document("PUT", office, "change"),
+			"proposals": api.read(office + "/proposals"),
+			"approve":   api.action("POST", office+"/proposals/{id}/approve", "id"),
+			"reject":    api.action("POST", office+"/proposals/{id}/reject", "id"),
 		}),
 		bindStreet(m, "shops", api.shops()),
 	}

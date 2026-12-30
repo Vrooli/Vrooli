@@ -251,44 +251,6 @@ func seedDownloadDefaults(db StartupStore, downloads []delivery.App) error {
 	return nil
 }
 
-// seedTierLimitsDefaults seeds default subscription tier limits for the cost-based credit system.
 func seedTierLimitsDefaults(db StartupStore) error {
-	const bundleKey = "business_suite"
-	tierLimits := []struct {
-		tierID       string
-		limitType    string
-		limitKey     string
-		limitValue   int64
-		appBundleKey *string
-	}{
-		{"free", "cost_based", "ai_credits", 0, stringPointer(bundleKey)},
-		{"solo", "cost_based", "ai_credits", 500000000, stringPointer(bundleKey)},
-		{"pro", "cost_based", "ai_credits", 2000000000, stringPointer(bundleKey)},
-		{"studio", "cost_based", "ai_credits", 10000000000, stringPointer(bundleKey)},
-		{"business", "cost_based", "ai_credits", -1, stringPointer(bundleKey)},
-		{"free", "count_based", "workflow_executions", 0, stringPointer(bundleKey)},
-		{"solo", "count_based", "workflow_executions", 100, stringPointer(bundleKey)},
-		{"pro", "count_based", "workflow_executions", 1000, stringPointer(bundleKey)},
-		{"studio", "count_based", "workflow_executions", 5000, stringPointer(bundleKey)},
-		{"business", "count_based", "workflow_executions", -1, stringPointer(bundleKey)},
-		{"free", "count_based", "voice_minutes", 0, stringPointer(bundleKey)},
-		{"solo", "count_based", "voice_minutes", 60, stringPointer(bundleKey)},
-		{"pro", "count_based", "voice_minutes", 600, stringPointer(bundleKey)},
-		{"studio", "count_based", "voice_minutes", 3000, stringPointer(bundleKey)},
-		{"business", "count_based", "voice_minutes", -1, stringPointer(bundleKey)},
-		{"free", "count_based", "compute_minutes", 0, stringPointer(bundleKey)},
-		{"solo", "count_based", "compute_minutes", 60, stringPointer(bundleKey)},
-		{"pro", "count_based", "compute_minutes", 600, stringPointer(bundleKey)},
-		{"studio", "count_based", "compute_minutes", 3000, stringPointer(bundleKey)},
-		{"business", "count_based", "compute_minutes", -1, stringPointer(bundleKey)},
-	}
-	for _, limit := range tierLimits {
-		if _, err := db.Exec(seedTierLimitSQL, limit.tierID, limit.limitType, limit.limitKey, limit.limitValue, limit.appBundleKey); err != nil {
-			return fmt.Errorf("seed tier limit %s/%s: %w", limit.tierID, limit.limitKey, err)
-		}
-	}
-	logx.Info("tier_limits_seeded", map[string]interface{}{"level": "info", "count": len(tierLimits), "bundle_key": bundleKey})
-	return nil
+	return commerce.SeedTierLimitsDefaults(db)
 }
-
-func stringPointer(value string) *string { return &value }

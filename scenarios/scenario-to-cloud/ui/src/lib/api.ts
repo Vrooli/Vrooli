@@ -70,6 +70,15 @@ export type ScenarioStats = {
 };
 
 export type BundleStats = {
+  store_size_bytes?: number;
+  releases?: {
+    count: number;
+    size_bytes: number;
+    active_leases: number;
+    expired_leases: number;
+    unknown_leases: number;
+    next_expiry?: string;
+  };
   total_count: number;
   total_size_bytes: number;
   oldest_created_at?: string;

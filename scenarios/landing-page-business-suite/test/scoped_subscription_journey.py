@@ -18,12 +18,13 @@ base = sys.argv[1]
 assert urlsplit(base).hostname == "127.0.0.1"
 journey = sys.argv[2] if len(sys.argv) > 2 else "default-account"
 bundle_first = journey == "bundle-first"
+aquila = journey == "aquila-plus"
 second_app = journey == "second-app-upgrade"
-standalone_key = "web-console" if second_app else "audio-tools"
-standalone_name = "Web Console" if second_app else "Audio Tools"
-standalone_feature = "agents" if second_app else "transcribe"
+standalone_key = "web-console" if second_app or aquila else "audio-tools"
+standalone_name = "Aquila" if aquila else "Web Console" if second_app else "Audio Tools"
+standalone_features = {"agent.session", "web-console.command-generation"} if aquila else {"agents" if second_app else "transcribe"}
 standalone_minor = 1200 if second_app else 1000
-standalone_price = "price_at7_web" if second_app else "price_at7_browser_audio"
+standalone_price = sys.argv[3] if aquila else "price_at7_web" if second_app else "price_at7_browser_audio"
 switch_accounts = journey.startswith("account-switch-")
 switch_workspace = journey == "same-identity-workspace"
 pay_after_switch_back = journey == "account-switch-payment-after-signin"
@@ -39,17 +40,32 @@ def screenshot(page, name):
     if evidence:
         if switch_workspace:
             name = "same-identity-" + name
+        elif aquila:
+            name = "aquila-" + name
         elif second_app:
             name = "second-app-" + name
         page.screenshot(path=str(Path(evidence) / f"at7-{name}.png"), full_page=True)
+
+
+def check_phone(page, name, control):
+    page.set_viewport_size({"width": 390, "height": 844})
+    try:
+        expect(control).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        bounds = control.bounding_box()
+        assert bounds and 0 <= bounds["x"] and bounds["x"] + bounds["width"] <= 390
+        screenshot(page, name + "-phone")
+    finally:
+        page.set_viewport_size(viewport)
 
 
 def elapsed(start):
     return round((time.monotonic() - start) * 1000)
 
 
-def sign_in(page, context, email):
-    page.goto(base + "/account")
+def sign_in(page, context, email, checkout=False):
+    if not checkout:
+        page.goto(base + "/account")
     page.get_by_test_id("email-input").fill(email)
     page.get_by_test_id("submit-button").click()
     expect(page.get_by_test_id("code-input")).to_be_visible()
@@ -59,12 +75,13 @@ def sign_in(page, context, email):
     assert re.fullmatch(r"\d{6}", code)
     page.get_by_test_id("code-input").fill(code)
     dismiss = page.get_by_role("button", name="Not now", exact=True)
-    account_heading = page.get_by_role("heading", name="Your account", exact=True)
+    account_heading = page.get_by_role("heading", name="Review your subscription" if checkout else "Your account", exact=True)
     expect(dismiss.or_(account_heading)).to_be_visible()
     if dismiss.is_visible():
         dismiss.click()
     expect(account_heading).to_be_visible()
-    expect(page.get_by_text(email, exact=False)).to_be_visible()
+    if not checkout:
+        expect(page.get_by_text(email, exact=False)).to_be_visible()
     accounts = context.request.get(base + "/api/v1/business-accounts")
     assert accounts.ok, accounts.status
     accounts = accounts.json()["accounts"]
@@ -105,7 +122,7 @@ def read_scope(context, email, expect_access, bundle=False):
     snapshot = signed.json()
     assert snapshot["user_identity"] == email and snapshot["lease"], "missing account-bound lease"
     effective_features = {grant["app_key"]: set(grant["features"]) for grant in snapshot.get("app_entitlements", [])}
-    wanted_features = {standalone_key: {standalone_feature}} if expect_access else {}
+    wanted_features = {standalone_key: standalone_features} if expect_access else {}
     if bundle:
         wanted_features = {"audio-tools": {"transcribe", "enhanced_export"}, "web-console": {"agents"}}
     assert effective_features == wanted_features, effective_features
@@ -119,8 +136,8 @@ def read_scope(context, email, expect_access, bundle=False):
 def check_lease(context, lease, account, allowed, bundle=False):
     response = context.request.post(base + "/__j15/verify-entitlement", data={"lease": lease, "account": account})
     assert response.ok, f"no valid lease for the authenticated account ({response.status})"
-    assert response.json() == {"audio_tools": allowed and (bundle or not second_app),
-                               "web_console": allowed and (bundle or second_app)}
+    assert response.json() == {"audio_tools": allowed and (bundle or standalone_key == "audio-tools"),
+                               "web_console": allowed and (bundle or standalone_key == "web-console")}
 
 
 def verify_alternate_return(page, context, other_account):
@@ -246,7 +263,7 @@ with sync_playwright() as pw, video_options(video_output, viewport) as video:
     context = browser.new_context(viewport=viewport, service_workers="block", **video)
     context.route("**/*", lambda route: route.continue_() if urlsplit(route.request.url).hostname == "127.0.0.1" else route.abort())
     page = context.new_page()
-    if bundle_first:
+    if bundle_first or aquila:
         page.on("console", lambda message: print(f"browser {message.type}: {message.text}") if message.type in ("error", "warning") else None)
         page.on("response", lambda response: print(f"browser {response.status} {urlsplit(response.url).path}") if response.status >= 400 else None)
     storefront = os.getenv("VROOLI_J15_BUNDLE_STOREFRONT", "") if bundle_first else ""
@@ -281,6 +298,30 @@ with sync_playwright() as pw, video_options(video_output, viewport) as video:
     times["sign_in_ms"] = elapsed(start)
     hold(page, video_output, page.get_by_text("No subscription yet", exact=True))
 
+    if aquila:
+        # These URLs can be opened without completing any transaction.
+        support = context.new_page()
+        support.set_viewport_size({"width": 390, "height": 844})
+        for suffix, heading in (("credits", "Check your credit balance."),
+                                ("credits&origin=app", "Check your balance in the app."),
+                                ("refund", "Check your request.")):
+            support.goto(base + "/thank-you?type=" + suffix)
+            expect(support.get_by_role("heading", name=heading, exact=True)).to_be_visible()
+            expect(support.locator(".site-status-success")).to_have_count(0)
+        screenshot(support, "unconfirmed-refund-phone")
+        # Keep notifications out of the test. Emulate only the feedback receipt.
+        support.route("**/CreateFeedback", lambda route: route.fulfill(json={"success": True, "id": "42"}))
+        support.goto(base + "/contact?topic=refund")
+        expect(support.get_by_role("link", name="Check refund eligibility in the terms")).to_be_visible()
+        for field, value in (("email", buyer), ("subject", "Refund request"), ("message", "Please review my invoice.")):
+            support.locator(f'[name="{field}"]').fill(value)
+        support.get_by_role("button", name="Send message", exact=True).click()
+        expect(support.get_by_text("Reference #42", exact=True)).to_be_visible()
+        expect(support.get_by_text("pending review", exact=False)).to_be_visible()
+        assert support.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        screenshot(support, "request-received-phone")
+        support.close()
+
     page.goto(base + "/thank-you?type=checkout")
     show_account_from_return(page)
     expect(page.get_by_text("No subscription yet", exact=True)).to_be_visible()
@@ -303,18 +344,38 @@ with sync_playwright() as pw, video_options(video_output, viewport) as video:
     checkout_results = []
     payment.on("response", lambda response: checkout_results.append(response.status)
                if response.url.endswith("/CreateCheckoutSession") else None)
-    payment.goto(checkout_url)
+    if aquila:
+        sign_out(page, context)
+        payment.goto(base + "/checkout?" + urlencode({"price_id": standalone_price}))
+        expect(payment.get_by_role("button", name=re.compile("Continue to Stripe"))).to_have_count(0)
+        login = payment.get_by_role("link", name="Sign in to continue", exact=True)
+        check_phone(payment, "sign-in", login)
+        login.click()
+        assert sign_in(payment, context, buyer, checkout=True) == account
+        assert parse_qs(urlsplit(payment.url).query)["price_id"] == [standalone_price]
+        expect(payment.get_by_role("link", name="Account", exact=True).first).to_be_visible()
+        expect(payment.get_by_role("link", name="Sign in", exact=True)).to_have_count(0)
+        entry["signed_out_return_to_offer"] = True
+    else:
+        payment.goto(checkout_url)
     offer = payment.get_by_role("region", name="Plan details")
-    expect(offer.get_by_role("heading", name="Business Suite" if bundle_first else standalone_name, exact=True)).to_be_visible()
+    plan_name = "Aquila Plus" if aquila else "Business Suite" if bundle_first else standalone_name
+    expect(offer.get_by_role("heading", name=plan_name, exact=True)).to_be_visible()
     expected_minor = 2900 if bundle_first else standalone_minor
     dollars, cents = divmod(expected_minor, 100)
     expect(offer.get_by_text(f"${dollars}.{cents:02d} / month", exact=True)).to_be_visible()
     if not bundle_first:
-        expect(payment.get_by_text(re.compile(f"this subscription is for {standalone_name}"))).to_be_visible()
+        expect(payment.get_by_text(re.compile(f"this subscription is for {plan_name}"))).to_be_visible()
     times["offer_details_ms"] = elapsed(start)
     if not switch_accounts:
         screenshot(payment, "scoped-offer")
     hold(payment, video_output, offer)
+    if aquila:
+        expect(offer.get_by_text("7,000 AI credits a month", exact=True)).to_be_visible()
+        assert not checkout_results
+        confirm = payment.get_by_role("button", name="Continue to Stripe for Personal account", exact=True)
+        check_phone(payment, "offer", confirm)
+        confirm.click()
     assert context.request.post(base + "/__j15/checkout-proceed").status == 204
 
     try:
@@ -396,6 +457,27 @@ with sync_playwright() as pw, video_options(video_output, viewport) as video:
     times["entitlement_visible_ms"] = elapsed(start)
     screenshot(page, journey + "-buyer-return" if switch_accounts else "scoped-account")
     scoped, buyer_lease = read_scope(context, buyer, expect_access=True, bundle=bundle_first)
+    if aquila:
+        check_lease(context, buyer_lease, account, allowed=True)
+        plan = page.get_by_role("region", name="Plan", exact=True)
+        expect(plan).to_contain_text("Aquila Plus")
+        expect(plan).not_to_contain_text("Solo")
+        apps = page.get_by_role("region", name="Your apps", exact=True)
+        expect(apps.get_by_role("listitem")).to_have_count(1)
+        expect(apps.get_by_role("link", name="Aquila", exact=True)).to_be_visible()
+        check_phone(page, "account", page.get_by_text("Includes Aquila.", exact=True))
+        page.get_by_role("link", name="Manage credits", exact=True).click()
+        balance = page.get_by_test_id("credits-available")
+        expect(balance).to_have_text(re.compile(r"^7,000\s+"))
+        expect(page.get_by_text("Test mode", exact=True)).to_be_visible()
+        check_phone(page, "invoice", balance)
+        refund = context.request.post(base + "/__j15/refund-aquila")
+        assert refund.status == 204, refund.text()
+        page.get_by_role("button", name="Refresh balance", exact=True).click()
+        expect(balance).to_have_text(re.compile(r"^0\s+"))
+        check_phone(page, "refunded", balance)
+        entry.update(phone_width=390, signed_aquila_only=True, display_credits=7000,
+                     invoice_deliveries=3, delayed_invoice_after_refund=True, refund_deliveries=2, refunded_balance=0)
     upgrade_steps = exercise_bundle_upgrade(page, context, account) if journey == "bundle-upgrade" or switch_workspace or second_app else []
     if second_app:
         _, upgraded_lease = read_scope(context, buyer, expect_access=True, bundle=True)

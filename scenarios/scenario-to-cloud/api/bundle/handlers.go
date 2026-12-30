@@ -110,6 +110,13 @@ func HandleBundleCleanup() http.HandlerFunc {
 			return
 		}
 
+		// Report retained release storage separately. Neither a flat archive
+		// count nor an expired local lease authorizes removing a release set.
+		retained, err := localReleaseStats(bundlesDir, time.Now())
+		if err != nil {
+			WriteBundlesDirError(w, "inspect local releases", err)
+			return
+		}
 		deleted, freedBytes, err := CleanupLocalBundles(bundlesDir, req.ScenarioID, req.KeepLatest)
 		if err != nil {
 			WriteBundlesDirError(w, "clean up local bundles", err)
@@ -117,11 +124,12 @@ func HandleBundleCleanup() http.HandlerFunc {
 		}
 
 		httputil.WriteJSON(w, http.StatusOK, domain.BundleCleanupResponse{
-			OK:              true,
-			LocalDeleted:    deleted,
-			LocalFreedBytes: freedBytes,
-			Message:         BuildCleanupMessage(deleted, freedBytes),
-			Timestamp:       time.Now().UTC().Format(time.RFC3339),
+			OK:               true,
+			LocalDeleted:     deleted,
+			RetainedReleases: retained,
+			LocalFreedBytes:  freedBytes,
+			Message:          BuildCleanupMessage(deleted, freedBytes),
+			Timestamp:        time.Now().UTC().Format(time.RFC3339),
 		})
 	}
 }
@@ -166,7 +174,7 @@ func CleanupLocalBundles(bundlesDir, scenarioID string, keepLatest int) ([]domai
 // BuildCleanupMessage creates a human-readable summary of the local cleanup.
 func BuildCleanupMessage(localDeleted []domain.BundleInfo, localFreed int64) string {
 	if len(localDeleted) == 0 {
-		return "No bundles needed cleanup"
+		return "No standalone bundles needed cleanup"
 	}
 	return fmt.Sprintf("Deleted %d local bundles (%s)", len(localDeleted), FormatBytes(localFreed/1024))
 }

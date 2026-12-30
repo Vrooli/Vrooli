@@ -64,7 +64,7 @@ func ownerFixture(t *testing.T, overrides ...[]ApprovedAction) (string, string, 
 		c.Actions = overrides[0]
 	}
 	dir := t.TempDir()
-	stateDir := filepath.Join(dir, "state")
+	stateDir := bindTempCaseRoots(dir, &c)
 	output := filepath.Join(stateDir, "evidence")
 	if err := os.MkdirAll(filepath.Join(output, "recordings"), 0o700); err != nil {
 		t.Fatal(err)
@@ -254,7 +254,7 @@ func TestOwnerLaptopRefusesOutsideScopeMutationAndReparseHost(t *testing.T) {
 	}
 }
 
-func mutateOwnerManifest(t *testing.T, stateDir string, mutate func(*windowsevidence.Pack, ApprovedCase)) {
+func mutateOwnerManifest(t *testing.T, casePath, stateDir string, mutate func(*windowsevidence.Pack, ApprovedCase)) {
 	t.Helper()
 	path := filepath.Join(stateDir, "evidence", "evidence.json")
 	raw, err := os.ReadFile(path)
@@ -265,7 +265,7 @@ func mutateOwnerManifest(t *testing.T, stateDir string, mutate func(*windowsevid
 	if err := json.Unmarshal(raw, &pack); err != nil {
 		t.Fatal(err)
 	}
-	caseValue, _, _, err := LoadCase(filepath.Join(filepath.Dir(stateDir), "case.json"))
+	caseValue, _, _, err := LoadCase(casePath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,7 +342,7 @@ func TestOwnerLaptopRejectsGenericDesktopUnboundClipsAndDigests(t *testing.T) {
 				if err := original(req); err != nil {
 					return err
 				}
-				mutateOwnerManifest(t, stateDir, func(pack *windowsevidence.Pack, c ApprovedCase) {
+				mutateOwnerManifest(t, casePath, stateDir, func(pack *windowsevidence.Pack, c ApprovedCase) {
 					tc.mutate(&pack.Recordings[0], c)
 				})
 				return nil
@@ -357,7 +357,7 @@ func TestOwnerLaptopRejectsGenericDesktopUnboundClipsAndDigests(t *testing.T) {
 	if _, err := Run(casePath, Runtime{Host: host, Prompter: &fakePrompter{}, StateDir: stateDir}, false); err != nil {
 		t.Fatal(err)
 	}
-	mutateOwnerManifest(t, stateDir, func(pack *windowsevidence.Pack, _ ApprovedCase) {
+	mutateOwnerManifest(t, casePath, stateDir, func(pack *windowsevidence.Pack, _ ApprovedCase) {
 		rec := &pack.Recordings[0]
 		rec.CaptureMode = ""
 		rec.ClipCount = 0

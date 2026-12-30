@@ -243,7 +243,14 @@ type fakeBridge struct {
 
 func (b *fakeBridge) JoinsRented(context.Context) bool        { return !b.old }
 func (*fakeBridge) FirstBoot(context.Context) (string, error) { return "#!/bin/sh\n", nil }
-func (*fakeBridge) RegisterRental(_ context.Context, host string, _ int, _ time.Time) (string, error) {
+
+func (*fakeBridge) OnboardingKey(context.Context) (string, error) {
+	return "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBRIDGEFIRSTBOOTKEY", nil
+}
+func (*fakeBridge) RegisterRental(_ context.Context, host string, _ int, since time.Time) (string, error) {
+	if host == "" || since.IsZero() {
+		return "", ErrRegistrationInput
+	}
 	return "machine-" + host, nil
 }
 func (b *fakeBridge) FindOnboarding(_ context.Context, host, machine string) (Onboarding, bool, error) {

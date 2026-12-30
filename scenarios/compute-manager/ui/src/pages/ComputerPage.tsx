@@ -1,6 +1,6 @@
 import {
   Button, ComputerProblems, DayTicks, DayTrack, HardwarePicture, Locked, Note, ReadingTile, Switch, TaskRow, TextButton, canTakeTasks, cx, dayItems, explain, isDown, isLocked, isMissing, isOver, isRented, looksOnly, partsOf, pill,
-  seen, sliceItems, specs, trackStart, useCompute, useComputer, useRefresh, useSay, useTasks, useProblem,
+  seen, sliceItems, specs, trackStart, useCompute, useComputer, useOperations, useRefresh, useSay, useTasks, useProblem,
 } from "@vrooli/compute-ui";
 import type { Computer } from "@vrooli/proto-types/compute-manager/v1/computers/computers_pb";
 import { ComputerState, Tenure } from "@vrooli/proto-types/compute-manager/v1/computers/computers_pb";
@@ -57,6 +57,7 @@ export default function ComputerPage() {
       <StaleNote query={query} />
       <Hero computer={computer} />
       <ComputerProblems computer={computer} data-testid={selectors.computer.problems} />
+      {isRented(computer) && <RegistrationNotice computer={computer} />}
       <MayBe computer={computer} />
       <ul className="cm-tiles" aria-label={t(strings.one.readings)} data-testid={selectors.computer.readings}>
         {partsOf(computer.hardware).map((part) => <ReadingTile key={part} computer={computer} part={part} history={query.data?.history ?? []} />)}
@@ -97,6 +98,15 @@ function Hero({ computer }: { computer: Computer }) {
 }
 
 /** It says it's one that was here before. Only the person can know, so nothing happens by itself. */
+function RegistrationNotice({ computer }: { computer: Computer }) {
+  const { data } = useOperations();
+  const step = data?.operations
+    .filter((operation) => operation.computerId === computer.id)
+    .flatMap((operation) => operation.steps)
+    .find((item) => item.kind === "join" && item.state === "working" && item.detail);
+  return step ? <Note>{step.detail}</Note> : null;
+}
+
 function MayBe({ computer }: { computer: Computer }) {
   const { t } = useTranslation();
   const { f, open } = useCompute();

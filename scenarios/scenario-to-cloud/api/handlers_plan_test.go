@@ -293,6 +293,95 @@ func TestPreviewDeploymentUpdateIsReadOnlyAndBindsExactTarget(t *testing.T) {
 	}
 }
 
+// A candidate update that fails before activation leaves the record `failed`
+// while the previous release keeps serving. The reviewed update must be
+// re-runnable to recover that target; a deployment that never deployed must not.
+func TestPreviewDeploymentUpdateRecoversFailedRecordWithServingBaseline(t *testing.T) {
+	srv, repo, db, _ := planTestServer(t, "candidate-recover")
+	seedPlanDeployment(t, repo, "dep-recover", nil)
+	dep, err := repo.GetDeployment(context.Background(), "dep-recover")
+	if err != nil {
+		t.Fatal(err)
+	}
+	currentSHA := strings.Repeat("a", 64)
+	observedAt := time.Now().UTC().Add(-time.Minute)
+	dep.BundleSHA256 = &currentSHA
+	dep.LastDeployedAt = &observedAt
+	if err := repo.UpdateDeployment(context.Background(), dep); err != nil {
+		t.Fatal(err)
+	}
+	// The failed candidate update's outcome, through valid lifecycle edges.
+	ctx := context.Background()
+	if err := repo.UpdateDeploymentStatus(ctx, dep.ID, domain.StatusDeploying, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.UpdateDeploymentStatus(ctx, dep.ID, domain.StatusFailed, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	srv.publicationDeps = &publicationDeps{releaseFor: func(string) domain.ReceiptRelease {
+		return domain.ReceiptRelease{ReleaseDigest: "sha256:" + strings.Repeat("b", 64)}
+	}}
+	var proposed domain.CloudManifest
+	if err := json.Unmarshal(dep.Manifest, &proposed); err != nil {
+		t.Fatal(err)
+	}
+	proposed.Bundle.IncludeAutoheal = true
+	proposed.Bundle.IncludePackages = true
+	manifestJSON, _ := json.Marshal(proposed)
+	candidateBytes := []byte("recovery candidate bundle")
+	candidatePath := filepath.Join(t.TempDir(), "candidate.tar.gz")
+	if err := os.WriteFile(candidatePath, candidateBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	candidateSum := sha256.Sum256(candidateBytes)
+	request := &deploymentsv1.PreviewDeploymentUpdateRequest{
+		DeploymentId: dep.ID, TargetId: dep.Target.Key(), CandidateId: "recover-1",
+		ManifestJson: string(manifestJSON), CandidateBundleSha256: hex.EncodeToString(candidateSum[:]),
+		CandidateBundleSizeBytes: int64(len(candidateBytes)), CandidateBundlePath: candidatePath, DataCompatibility: "compatible",
+	}
+	client := candidateUpdateClient(t, srv, repo)
+	previewResponse, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(request))
+	if err != nil {
+		t.Fatalf("a failed record with a serving baseline must be recoverable by a reviewed update: %v", err)
+	}
+	preview := previewResponse.Msg
+
+	// A deployment that never reached a serving target has no baseline.
+	seedPlanDeployment(t, repo, "dep-never", func(m *domain.CloudManifest) {
+		m.Target.VPS.Host = "198.51.100.9"
+	})
+	never, err := repo.GetDeployment(context.Background(), "dep-never")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.UpdateDeploymentStatus(ctx, never.ID, domain.StatusPending, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	neverReq := proto.CloneOf(request)
+	neverReq.DeploymentId = never.ID
+	neverReq.TargetId = never.Target.Key()
+	if _, err := client.PreviewDeploymentUpdate(context.Background(), connect.NewRequest(neverReq)); err == nil {
+		t.Fatal("a record with no serving baseline was accepted as a candidate update")
+	}
+	if n := countOperations(t, db); n != 0 {
+		t.Fatalf("preview admitted %d operations", n)
+	}
+
+	// The reviewed update must also ADMIT on the failed record: the atomic
+	// staging predicate must accept the serving baseline, not only `deployed`.
+	admission, err := client.ApplyDeploymentUpdate(context.Background(), connect.NewRequest(&deploymentsv1.ApplyDeploymentUpdateRequest{
+		Candidate: request, ReviewedPlanDigest: preview.GetPlanDigest(), RequestKey: "ws35c-recover-1",
+		ExpectedTargetFingerprint: preview.GetTargetFingerprint(), ExpectedDeploymentFence: preview.GetDeploymentFence(),
+		ExpectedCurrentBundleSha256: preview.GetCurrentBundleSha256(), ExpectedCurrentReleaseDigest: preview.GetCurrentReleaseDigest(),
+	}))
+	if err != nil {
+		t.Fatalf("a failed record with a serving baseline must admit the reviewed update: %v", err)
+	}
+	if admission.Msg.GetOperationId() == "" || admission.Msg.GetState() != string(domain.OperationAdmitted) {
+		t.Fatalf("recovery admission = %+v", admission.Msg)
+	}
+}
+
 func TestApplyDeploymentUpdateAtomicallyStagesAndReplaysExactCandidate(t *testing.T) {
 	srv, repo, db, _ := planTestServer(t, "candidate-apply")
 	seedPlanDeployment(t, repo, "dep-update", nil)

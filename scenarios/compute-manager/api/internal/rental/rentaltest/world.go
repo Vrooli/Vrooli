@@ -81,6 +81,9 @@ type Bridge struct {
 // JoinsRented is yes unless Old says the running Bridge is from before.
 func (b *Bridge) JoinsRented(context.Context) bool        { return !b.Old }
 func (*Bridge) FirstBoot(context.Context) (string, error) { return "#!/bin/sh\n", nil }
+func (*Bridge) OnboardingKey(context.Context) (string, error) {
+	return "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBRIDGEFIRSTBOOTKEY", nil
+}
 func (*Bridge) RegisterRental(_ context.Context, host string, _ int, _ time.Time) (string, error) {
 	return "machine-" + host, nil
 }

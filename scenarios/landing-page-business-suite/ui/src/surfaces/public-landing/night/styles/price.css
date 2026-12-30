@@ -108,6 +108,12 @@
   line-height:1.35;
   font-weight:560;
 }
+:where(.nx) .offer .download-waitlist {
+  margin:0 0 20px;
+  font-size:17px;
+  line-height:1.35;
+  font-weight:600;
+}
 :where(.nx) .offer li {
   display:grid;
   grid-template-columns:20px 1fr;
@@ -445,4 +451,13 @@
     width:calc((100% - 10px)/2);
     transform:translate(calc(var(--ax,0)*100%),calc(var(--ay,0)*100%));
   }
+}
+
+/* Keep the full annual charge on one line, including the thousands separator. */
+:where(.nx) .all .amount[data-yearly] {
+  container-type:inline-size;
+}
+:where(.nx) .all .amount[data-yearly] b {
+  font-size:min(26cqi, 122px);
+  white-space:nowrap;
 }

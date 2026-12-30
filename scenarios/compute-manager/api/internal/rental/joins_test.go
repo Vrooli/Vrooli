@@ -1,6 +1,9 @@
 package rental
 
 import (
+	"context"
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,4 +23,32 @@ func TestNothingIsBoughtThatBridgeCannotJoin(t *testing.T) { // [REQ:COMPUTEM-P0
 	// What is rented already is not touched by it.
 	w.pass(0)
 	w.want(before, On)
+}
+
+type registrationFailure struct {
+	Bridge
+	err error
+}
+
+func (b registrationFailure) RegisterRental(context.Context, string, int, time.Time) (string, error) {
+	return "", b.err
+}
+
+func TestRegistrationProblemIsVisibleUntilRecovery(t *testing.T) {
+	for _, problem := range []error{ErrRegistrationOwner, ErrRegistrationUnavailable, ErrRegistrationInput, ErrRegistrationRejected, ErrRegistrationMismatch, errors.New("private RPC details")} {
+		w := newWorld(t)
+		w.Bridge = registrationFailure{w.Bridge, problem}
+		id := w.rent(smallOffer, 6)
+		w.pass(time.Minute)
+		ops, err := w.Operations(t.Context(), person, true, id)
+		if err != nil || len(ops) != 1 || !ops[0].shows(stepJoin, stepWorking, Why{Reason: registrationReason(problem)}) || len(w.bridge.ops) != 0 || strings.Contains(registrationReason(problem), "private") {
+			t.Fatalf("registration %v: operations %+v, err %v, onboarding %d", problem, ops, err, len(w.bridge.ops))
+		}
+		w.Bridge = w.bridge
+		w.pass(3 * time.Minute)
+		ops, err = w.Operations(t.Context(), person, false, id)
+		if err != nil || len(ops) == 0 || !ops[0].shows(stepJoin, stepDone, Why{}) {
+			t.Fatalf("recovery: %+v %v", ops, err)
+		}
+	}
 }

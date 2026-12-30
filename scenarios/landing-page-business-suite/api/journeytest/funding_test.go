@@ -328,8 +328,9 @@ func loadPaymentContract(t *testing.T) paymentContract {
 // Only the Stripe edge is fake. Reject unexpected network intent instead of
 // passing an unknown path to a live SDK or credential-bearing client.
 type paymentSpecStripe struct {
-	session string
-	amount  int64
+	subscriptionPrice string
+	session           string
+	amount            int64
 }
 
 func (p paymentSpecStripe) Request(_ context.Context, method, path string, body io.Reader, _ string) ([]byte, error) {
@@ -341,7 +342,14 @@ func (p paymentSpecStripe) Request(_ context.Context, method, path string, body 
 		return nil, err
 	}
 	values, err := url.ParseQuery(string(data))
-	if err != nil || values.Get("metadata[business_account_id]") != "account" || values.Get("mode") != "payment" {
+	mode := "payment"
+	if p.subscriptionPrice != "" {
+		mode = "subscription"
+		if values.Get("subscription_data[metadata][business_account_id]") != "account" || values.Get("line_items[0][price]") != p.subscriptionPrice {
+			return nil, fmt.Errorf("subscription missing account or expected price")
+		}
+	}
+	if err != nil || values.Get("metadata[business_account_id]") != "account" || values.Get("mode") != mode {
 		return nil, fmt.Errorf("checkout lost account/payment binding: %s", data)
 	}
 	return json.Marshal(map[string]any{"id": p.session, "status": "open", "url": "https://stripe.example.invalid/checkout/" + p.session, "customer_email": "actor@example.invalid", "amount_total": p.amount})

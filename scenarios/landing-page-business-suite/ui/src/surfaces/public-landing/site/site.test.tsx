@@ -134,6 +134,8 @@ describe('contact page', () => {
 
     await act(async () => { resolve({ success: true, id: 9 }); await Promise.resolve(); });
     expect(await screen.findByRole('heading', { name: 'Refund request received.' })).toBeInTheDocument();
+    expect(screen.getByText('Reference #9')).toBeVisible();
+    expect(screen.getByText(/pending review/)).toBeVisible();
   });
 
   it.each([
@@ -149,6 +151,18 @@ describe('contact page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
     expect(screen.getByLabelText('Message')).toHaveValue('A question about plans.');
     expect(screen.getByRole('button', { name: /send message/i })).toBeEnabled();
+  });
+
+  it.each([{ success: false, id: 9 }, { success: true, id: 0 }])('keeps an unconfirmed refund request editable', async receipt => {
+    vi.mocked(createFeedback).mockResolvedValue(receipt);
+    renderAt('/contact?topic=refund');
+    await settle();
+    expect(screen.getByRole('link', { name: /refund eligibility/ })).toHaveAttribute('href', '/terms');
+    expect(screen.queryByText(/30 days/i)).toBeNull();
+    fill({ email: 'buyer@example.com', subject: 'Refund', message: 'Please review my charge.' });
+    fireEvent.click(screen.getByRole('button', { name: /send message/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/could not confirm receipt/);
+    expect(screen.getByLabelText('Message')).toHaveValue('Please review my charge.');
   });
 
   it('validates independently of the rendered form', () => {
@@ -167,14 +181,16 @@ describe('thank-you page', () => {
   });
   it.each([
     ['/thank-you?type=checkout', 'Connect your payment.'],
-    ['/thank-you?type=credits', 'Your credits are on the way.'],
-    ['/thank-you?type=credits&origin=app', 'Your credits are added.'],
-    ['/thank-you?type=message', 'Message received.'],
-    ['/thank-you?type=unknown', 'Message received.'],
+    ['/thank-you?type=credits', 'Check your credit balance.'],
+    ['/thank-you?type=credits&origin=app', 'Check your balance in the app.'],
+    ['/thank-you?type=message', 'Check your request.'],
+    ['/thank-you?type=refund', 'Check your request.'],
+    ['/thank-you?type=unknown', 'Check your request.'],
   ])('confirms %s', async (path, heading) => {
     renderAt(path);
     await settle();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(heading);
+    expect(screen.queryByText(/payment went through|credits are added|request received/i)).toBeNull();
     const links = await screen.findAllByRole('link', { name: 'hello@northwind.test' });
     for (const link of links) expect(link).toHaveAttribute('href', 'mailto:hello@northwind.test');
   });

@@ -37,6 +37,16 @@ describe('TierLimitsSettings', () => {
     expect(screen.getByText('No tier limits configured')).toBeInTheDocument();
   });
 
+  it('shows a paid tier warning even when no global row can be edited', () => {
+    vi.mocked(tierLimitsHook.useTierLimitsForm).mockReturnValue(formState({
+      limits: { solo: undefined }, creditWarnings: { solo: 'Missing account limit' },
+    }));
+    render(<TierLimitsSettings />);
+    expect(screen.getByText('Solo credit limits')).toBeInTheDocument();
+    expect(screen.getByText('Missing account limit')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
   it('edits finite and unlimited tiers, forwards toast feedback, and exposes bulk operations', () => {
     const soloLimit = { limit_value: 2500000, cost_multiplier: 1000000, display_dollars: 2.5 };
     const businessLimit = { limit_value: -1, cost_multiplier: 1000000, display_dollars: 0 };

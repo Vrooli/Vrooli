@@ -74,7 +74,7 @@ func TestWaitlistConnectCreatesNormalizedPublicEntry(t *testing.T) {
 }
 
 func TestWaitlistConnectListsDeletesAndExportsTypedEntries(t *testing.T) {
-	fake := &waitlistConnectFake{entries: []metrics.WaitlistEmail{{ID: 8, Email: "reader@example.com", Source: "campaign", CreatedAt: time.Date(2026, 2, 3, 4, 5, 6, 0, time.UTC)}}}
+	fake := &waitlistConnectFake{entries: []metrics.WaitlistEmail{{ID: 8, DownloadRequests: []string{"download-vega", "download-worlds"}, Email: "reader@example.com", Source: "campaign", CreatedAt: time.Date(2026, 2, 3, 4, 5, 6, 0, time.UTC)}}}
 	handler := &waitlistConnectHandler{deps: WaitlistConnectDependencies{Service: fake, ValidateEmail: func(value string) (string, error) { return value, nil }}}
 
 	list, err := handler.ListWaitlistEntries(context.Background(), connect.NewRequest(&lpbsv1.ListWaitlistEntriesRequest{}))
@@ -82,7 +82,7 @@ func TestWaitlistConnectListsDeletesAndExportsTypedEntries(t *testing.T) {
 		t.Fatalf("list response = %+v, err=%v", list, err)
 	}
 	export, err := handler.ExportWaitlistEntries(context.Background(), connect.NewRequest(&lpbsv1.ExportWaitlistEntriesRequest{}))
-	if err != nil || export.Msg.GetFilename() != "waitlist.csv" || !strings.Contains(export.Msg.GetCsv(), "8,reader@example.com,campaign") {
+	if err != nil || export.Msg.GetFilename() != "waitlist.csv" || !strings.Contains(export.Msg.GetCsv(), "download-vega | download-worlds") || !strings.Contains(export.Msg.GetCsv(), "8,reader@example.com,campaign") {
 		t.Fatalf("export response = %+v, err=%v", export, err)
 	}
 	deleted, err := handler.DeleteWaitlistEntry(context.Background(), connect.NewRequest(&lpbsv1.DeleteWaitlistEntryRequest{Id: 8}))

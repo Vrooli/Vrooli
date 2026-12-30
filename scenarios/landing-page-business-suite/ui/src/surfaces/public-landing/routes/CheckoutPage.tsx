@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Code, ConnectError } from '@connectrpc/connect';
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Lock, RefreshCw, SearchX, Sparkles, WifiOff } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Lock, RefreshCw, SearchX, Download, WifiOff } from 'lucide-react';
 import { listBusinessAccounts, type BusinessAccount } from '../../../shared/api/auth';
+import { useUserAuth } from '../../../app/providers/useUserAuth';
 import { SiteShell } from '../site/SiteShell';
 import { formatOwnerPrice, planAppKeys } from '../presentation/commerce';
 import { createCheckoutSession, getPlans, isApiError, type PlanOption, type PricingOverview } from '../../../shared/api';
@@ -94,6 +95,7 @@ function classifyErrorState(err: unknown): ErrorState {
 }
 
 export function CheckoutPage() {
+  const { isAuthenticated } = useUserAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const priceParam = params.get('price_id') || '';
@@ -266,7 +268,7 @@ export function CheckoutPage() {
 
   const back = <button type="button" className="button button-secondary" onClick={() => { navigate('/'); }}><ArrowLeft aria-hidden="true" />Back to home</button>;
   const status = (props: { icon: ReactNode; tone?: 'warning' | 'danger' | 'success'; title: string; body: ReactNode; actions: ReactNode }) => (
-    <SiteShell meta={SHELL_META} width="narrow">
+    <SiteShell signedIn={isAuthenticated} meta={SHELL_META} width="narrow">
       <section className="site-card site-status-card" data-tone={props.tone}>
         <span className="site-status-mark" aria-hidden="true">{props.icon}</span>
         <h1>{props.title}</h1>
@@ -278,7 +280,7 @@ export function CheckoutPage() {
 
   if (loading) {
     return (
-      <SiteShell meta={SHELL_META} width="narrow">
+      <SiteShell signedIn={isAuthenticated} meta={SHELL_META} width="narrow">
         <section className="site-card site-status-card" aria-busy="true">
           <span className="site-status-mark" aria-hidden="true"><span className="site-spinner" /></span>
           <h1>Loading pricing…</h1>
@@ -290,9 +292,9 @@ export function CheckoutPage() {
 
   if (freeRequested) {
     return status({
-      icon: <Sparkles />, tone: 'success', title: 'Start with the free edition',
-      body: 'Free access does not require payment. Continue to the landing page to choose a download.',
-      actions: <><button type="button" className="button button-primary" onClick={() => { navigate('/download'); }}>View free downloads<ArrowRight aria-hidden="true" /></button>{back}</>,
+      icon: <Download />, title: 'Check download availability',
+      body: 'Choose an app and your operating system to see what’s available. Some downloads may require a plan or trial.',
+      actions: <><Link className="button button-primary" to="/download">View downloads<ArrowRight aria-hidden="true" /></Link>{back}</>,
     });
   }
 
@@ -316,7 +318,7 @@ export function CheckoutPage() {
   }
 
   return (
-    <SiteShell meta={SHELL_META}>
+    <SiteShell signedIn={isAuthenticated} meta={SHELL_META}>
       <div className="site-checkout">
         <header className="site-hero">
           <h1>{reviewing ? (params.get('cancelled') === '1' ? 'Checkout cancelled' : 'Review your household license') : needsWallet ? 'Review your subscription' : <>You&apos;re almost there.</>}</h1>

@@ -70,7 +70,7 @@ In Office or **Listing → Price**, tap the amount to enter US dollars and cents
 
 **Free to try** sets a seven-day trial, a fourteen-day trial or no trial. The six-shop comparison models App Store and Google Play purchases at 15%. The other four rows assume web checkout at 2.9% plus 30¢ and optionally 4.2% for the tax service. These illustrations cannot establish actual store or payment provider rates. Verify the account and checkout route before publishing.
 
-Changing the price asks who would pay it. **Leave it** restores the saved amount and audience while retaining edits to trial length, tax estimates and the rest of the listing. Saving records the draft. Billing, provider enrollment, subscriber notices and required consent remain separate operations.
+Changing the price asks who would pay it. **Leave it** restores the saved amount and audience while retaining edits to trial length, tax estimates and the rest of the listing. Saving records the draft. A draft price is never the live price: an agent may prepare the draft even when the Office rule for price says **Ask me**, because the public offer is set only by the operator's release decision. Billing, provider enrollment, subscriber notices and required consent remain separate operations.
 
 ## Work from the command line
 
@@ -83,7 +83,7 @@ deployment-manager listing get nutrition-planner > listing.json
 deployment-manager listing save listing.json > saved.json
 ```
 
-The equivalent route is `GET /api/v1/shops/listing?app=nutrition-planner`. Adding `view=editor` includes the artwork preview beside the listing. Send the full listing to `PUT /api/v1/shops/listing`. The response carries the new revision. HTTP 409 means someone else saved first. Read the current copy and reapply your edits. An agent’s write also respects Office policy. Only a person can confirm answers and papers.
+The equivalent route is `GET /api/v1/shops/listing?app=nutrition-planner`. Adding `view=editor` includes the artwork preview beside the listing. Send the full listing to `PUT /api/v1/shops/listing`. The response carries the new revision. HTTP 409 means someone else saved first. Read the current copy and reapply your edits. An agent’s write also respects Office policy. Only a person can confirm answers and papers; a price draft is an exception an agent may always prepare, since the live offer stays operator-gated.
 
 Use English in the top-level `short`, `description` and `keywords` fields. Use `translations.es` and `translations.de` for other versions. The story allows 4,000 characters, the line 80, and the App Store keyword field 100 UTF-8 bytes. The editor counts Unicode code points in the one-line summary. When it exceeds a shop’s limit, the preview suggests the last whole word that fits. For an unbroken word, it uses as many characters as fit.
 

@@ -125,6 +125,25 @@ func (e *Engine) joinWait(r *Rental, j Join) time.Duration {
 	return joinRarely
 }
 
+// Only these fixed registration messages may reach a receipt. RPC errors can
+// include private addresses and authorization details.
+var (
+	ErrRegistrationInput       = errors.New("Bridge needs a public IPv4 address and a rental start time.")
+	ErrRegistrationOwner       = errors.New("Bridge could not verify owner access to register this computer.")
+	ErrRegistrationUnavailable = errors.New("Compute Manager could not reach Bridge to register this computer.")
+	ErrRegistrationMismatch    = errors.New("Bridge did not confirm a new unclaimed entry for this computer.")
+	ErrRegistrationRejected    = errors.New("Bridge rejected the registration details for this computer.")
+)
+
+func registrationReason(err error) string {
+	for _, reason := range []error{ErrRegistrationInput, ErrRegistrationOwner, ErrRegistrationUnavailable, ErrRegistrationMismatch, ErrRegistrationRejected} {
+		if errors.Is(err, reason) {
+			return reason.Error()
+		}
+	}
+	return "Bridge did not confirm registration of this computer."
+}
+
 // advanceJoin asks Bridge once and from then on only reads. A lost answer is
 // looked up, because a second onboarding could take over someone's session.
 // What it finds is saved by finishJoin.
@@ -139,7 +158,7 @@ func (e *Engine) advanceJoin(ctx context.Context, r *Rental, j *Join) error {
 	if j.MachineID == "" {
 		machine, err := e.Bridge.RegisterRental(ctx, r.Address, r.Spec.SSHPort, r.StartedAt)
 		if err != nil || machine == "" {
-			return unclear("Bridge has no fresh entry for this computer yet.")
+			return unclear(registrationReason(err))
 		}
 		j.MachineID = machine
 		if err := e.putJoin(ctx, j); err != nil {
@@ -220,7 +239,28 @@ func (e *Engine) finishJoin(ctx context.Context, r *Rental, j *Join) error {
 	default:
 		// Past the time a server usually needs, the person is told, once.
 		late := j.State == JoinWorking && j.knockFailed() && !e.stillStarting(r)
-		if !late || slices.ContainsFunc(ops, func(op *Operation) bool { return op.shows(stepJoin, stepFailed, whyJoinFailed) }) {
+		if !late {
+			// Keep the join in progress. Show the current registration problem once
+			// and clear it when registration succeeds, even if onboarding is pending.
+			detail := ""
+			if j.State == JoinUnclear && j.MachineID == "" {
+				detail = j.Reason
+			}
+			changed := false
+			for _, op := range ops {
+				for _, step := range op.Steps {
+					if step.Kind == stepJoin && step.State == stepWorking && step.Detail != detail {
+						op.mark(stepJoin, stepWorking, Why{Reason: detail}, now)
+						changed = true
+					}
+				}
+			}
+			if changed {
+				return e.commit(ctx, r, change{ops: ops, join: j})
+			}
+			return e.putJoin(ctx, j)
+		}
+		if slices.ContainsFunc(ops, func(op *Operation) bool { return op.shows(stepJoin, stepFailed, whyJoinFailed) }) {
 			return e.putJoin(ctx, j)
 		}
 		ops.mark(stepJoin, stepFailed, whyJoinFailed, now)

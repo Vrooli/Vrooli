@@ -20,7 +20,13 @@ import (
 const (
 	isolatedSmokeVariant             = "desktop-smoke"
 	isolatedSmokeStartTimeoutSeconds = 300
+	controlPlaneResponseGrace        = time.Minute
+	controlPlanePromptTimeout        = 30 * time.Second
 )
+
+func isolatedSmokeStartOperationTimeout() time.Duration {
+	return time.Duration(isolatedSmokeStartTimeoutSeconds)*time.Second + controlPlaneResponseGrace
+}
 
 // resolveSmokeTarget performs an exact-instance lookup for proxy smoke runs.
 // LookupScenarioPort intentionally receives the explicit variant and never
@@ -54,16 +60,22 @@ func resolveHealthyIsolatedTarget(ctx context.Context, scenarioName, target stri
 	if err != nil {
 		return JourneyTarget{}, false
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, resolved.APIURL+"/health", nil)
+	return resolved, controlPlaneHealth(ctx, resolved.APIURL, controlPlanePromptTimeout)
+}
+
+func controlPlaneHealth(ctx context.Context, apiURL string, timeout time.Duration) bool {
+	healthCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	request, err := http.NewRequestWithContext(healthCtx, http.MethodGet, apiURL+"/health", nil)
 	if err != nil {
-		return JourneyTarget{}, false
+		return false
 	}
 	response, err := newControlPlaneHTTPClient().Do(request)
 	if err != nil {
-		return JourneyTarget{}, false
+		return false
 	}
 	defer response.Body.Close()
-	return resolved, response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices
+	return response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices
 }
 
 func resolveIsolatedTarget(ctx context.Context, scenarioName, target string) (JourneyTarget, error) {
@@ -93,11 +105,17 @@ func startIsolatedSmokeInstance(ctx context.Context, target string) error {
 	if baseURL == "" {
 		baseURL = "http://127.0.0.1:8092"
 	}
-	// The lifecycle request owns its timeout. A shorter HTTP-client timeout
-	// makes healthy but setup-heavy variants look unavailable before the
-	// control-plane operation can return its typed lifecycle response.
-	client := cliv1connect.NewScenarioControlPlaneServiceClient(newControlPlaneHTTPClient(), baseURL)
-	_, err := client.StartScenario(ctx, connect.NewRequest(&cliv1.StartScenarioRequest{
+	// The lifecycle request owns its timeout. The caller context plus the
+	// five-minute lifecycle budget and response grace bound the transport
+	// without making healthy but setup-heavy variants look unavailable.
+	return startIsolatedSmokeInstanceWithTimeout(ctx, newControlPlaneHTTPClient(), baseURL, target, isolatedSmokeStartOperationTimeout())
+}
+
+func startIsolatedSmokeInstanceWithTimeout(ctx context.Context, httpClient *http.Client, baseURL, target string, timeout time.Duration) error {
+	startCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	client := cliv1connect.NewScenarioControlPlaneServiceClient(httpClient, baseURL)
+	_, err := client.StartScenario(startCtx, connect.NewRequest(&cliv1.StartScenarioRequest{
 		Name:           target,
 		TimeoutSeconds: isolatedSmokeStartTimeoutSeconds,
 		BestEffort:     false,
@@ -106,8 +124,11 @@ func startIsolatedSmokeInstance(ctx context.Context, target string) error {
 	return err
 }
 
+// The owned transport carries an explicit finite timeout equal to the longest
+// control-plane operation budget. Each request context still applies its own
+// shorter operation budget and caller cancellation.
 func newControlPlaneHTTPClient() *http.Client {
-	return &http.Client{}
+	return &http.Client{Timeout: isolatedSmokeStartOperationTimeout()}
 }
 
 type bundledTargetFile struct {

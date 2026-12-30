@@ -22,19 +22,49 @@ import (
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 )
 
+type invocationMode int
+
+const (
+	invocationSupervisor invocationMode = iota
+	invocationCLI
+	invocationSandboxHelper
+)
+
+func classifyInvocation(args []string) invocationMode {
+	if len(args) >= 1 && args[0] == "cli" {
+		return invocationCLI
+	}
+	if len(args) == 1 && args[0] == "--browser-sandbox-helper" {
+		return invocationSandboxHelper
+	}
+	return invocationSupervisor
+}
+
 func main() {
-	if len(os.Args) >= 2 && os.Args[1] == "cli" {
-		desktopcli.Run(os.Args[2:])
+	// This standalone binary never rebuilds from a nearby checkout. Only the
+	// supervisor starts services. Both utility commands exit before it runs.
+	if preflight.Run(preflight.Config{
+		ScenarioName:          "scenario-to-desktop",
+		DisableStaleness:      true,
+		DisableLifecycleGuard: classifyInvocation(os.Args[1:]) != invocationSupervisor,
+	}) {
 		return
 	}
-	// The AppImage has to select a trusted host sandbox before Electron
-	// starts. No supervisor, manifest, data directory or API is opened.
-	if len(os.Args) == 2 && os.Args[1] == "--browser-sandbox-helper" {
+	args := os.Args[1:]
+	switch classifyInvocation(args) {
+	case invocationCLI:
+		desktopcli.Run(args[1:])
+		return
+	case invocationSandboxHelper:
+		// The AppImage has to select a trusted host sandbox before Electron
+		// starts. No supervisor, manifest, data directory or API is opened.
 		fmt.Println(chromesandbox.Helper())
 		return
-	}
-	if preflight.Run(preflight.Config{ScenarioName: "scenario-to-desktop"}) {
-		return
+	case invocationSupervisor:
+		// The lifecycle guard has already admitted this invocation.
+	default:
+		fmt.Fprintln(os.Stderr, "unknown runtime mode")
+		os.Exit(1)
 	}
 
 	var manifestPath string

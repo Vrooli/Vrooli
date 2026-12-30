@@ -48,10 +48,10 @@ func printUsage() error {
 
 Commands:
   build <manifest.json>       Build a mini-Vrooli tarball for deployment
-  list                        List all stored bundles
+  list                        List standalone local archives
   stats                       Show bundle storage statistics
   delete <sha256>             Delete a bundle by SHA256
-  cleanup                     Remove old or orphaned bundles
+  cleanup                     Remove old standalone archives and retain releases
   vps-list <selector>         List bundles retained on the deployment's target
   vps-gc                      Garbage-collect VPS bundle cache by deployment selector
 
@@ -103,7 +103,7 @@ Flags:
 
 	// Pretty print
 	if len(resp.Bundles) == 0 {
-		fmt.Println("No bundles found.")
+		fmt.Println("No standalone bundles found. Use bundle stats for local releases.")
 		return nil
 	}
 
@@ -151,8 +151,11 @@ Flags:
 	// Pretty print
 	fmt.Println("Bundle Storage Statistics")
 	fmt.Println(strings.Repeat("-", 40))
-	fmt.Printf("Total Bundles:    %d\n", resp.Stats.TotalCount)
-	fmt.Printf("Total Size:       %s\n", sizefmt.FormatBytes(resp.Stats.TotalSizeBytes))
+	fmt.Printf("Standalone bundles: %d (%s)\n", resp.Stats.TotalCount, sizefmt.FormatBytes(resp.Stats.TotalSizeBytes))
+	printReleaseStats(resp.Stats.Releases)
+	if resp.Stats.StoreSizeBytes > 0 {
+		fmt.Printf("Local store: %s\n", sizefmt.FormatBytes(resp.Stats.StoreSizeBytes))
+	}
 	if resp.Stats.OldestCreatedAt != "" {
 		fmt.Printf("Oldest Created:   %s\n", resp.Stats.OldestCreatedAt)
 	}
@@ -164,6 +167,18 @@ Flags:
 	}
 
 	return nil
+}
+
+func printReleaseStats(stats ReleaseStorageStats) {
+	if stats.Count == 0 && stats.SizeBytes == 0 {
+		return
+	}
+	fmt.Printf("Retained local releases: %d (%s)\n", stats.Count, sizefmt.FormatBytes(stats.SizeBytes))
+	fmt.Printf("Leases: %d active, %d expired, %d unknown\n", stats.ActiveLeases, stats.ExpiredLeases, stats.UnknownLeases)
+	if stats.NextExpiry != "" {
+		fmt.Printf("Next lease expiry: %s\n", stats.NextExpiry)
+	}
+	fmt.Println("Cleanup preserves release sets even after lease expiry.")
 }
 
 func runDelete(client *Client, args []string) error {
@@ -220,24 +235,30 @@ func runCleanup(client *Client, args []string) error {
 			fmt.Println(`Usage: scenario-to-cloud bundle cleanup [flags]
 
 Flags:
-  --scenario <id>     Only clean bundles for one scenario
+  --scenario <id>     Only clean standalone archives for one scenario
   --keep <n>          Keep N newest bundles (default: 3)
   --json              Output raw JSON`)
 			return nil
 		case "--scenario":
-			if i+1 < len(args) {
-				i++
-				req.ScenarioID = strings.TrimSpace(args[i])
+			i++
+			if i >= len(args) || strings.TrimSpace(args[i]) == "" || strings.HasPrefix(strings.TrimSpace(args[i]), "-") {
+				return fmt.Errorf("--scenario requires a scenario ID")
 			}
+			req.ScenarioID = strings.TrimSpace(args[i])
 		case "--keep":
-			if i+1 < len(args) {
-				i++
-				if n, err := strconv.Atoi(args[i]); err == nil {
-					req.KeepLatest = n
-				}
+			i++
+			if i >= len(args) {
+				return fmt.Errorf("--keep requires a positive integer")
 			}
+			n, err := strconv.Atoi(args[i])
+			if err != nil || n < 1 {
+				return fmt.Errorf("--keep requires a positive integer")
+			}
+			req.KeepLatest = n
 		case "--json":
 			jsonOutput = true
+		default:
+			return fmt.Errorf("unsupported bundle cleanup option %q, use bundle stats to inspect storage", args[i])
 		}
 	}
 
@@ -253,6 +274,7 @@ Flags:
 
 	if resp.OK {
 		fmt.Printf("Deleted %d local bundle(s) (%s)\n", len(resp.LocalDeleted), sizefmt.FormatBytes(resp.LocalFreedBytes))
+		printReleaseStats(resp.RetainedReleases)
 		if len(resp.LocalDeleted) > 0 && len(resp.LocalDeleted) <= 10 {
 			fmt.Println("Deleted:")
 			for _, b := range resp.LocalDeleted {

@@ -2,9 +2,9 @@ import type { PlanOption, PricingOverview } from '../../../shared/api/types';
 import { formatOwnerPrice, planAppKeys } from '../presentation/commerce';
 
 /** One amount a visitor can buy. `href` opens the owner's checkout for exactly this price. */
-export interface Rate { cents: number; currency: string; href: string }
+export interface Rate { cents: number; currency: string; href: string; apps: string[]; features: string[]; name: string }
 /** A plan as the visitor thinks of it: one name, up to two ways to pay. */
-export interface Plan { tier: string; name: string; audience: string; features: string[]; month?: Rate; year?: Rate }
+export interface Plan { tier: string; name: string; audience: string; month?: Rate; year?: Rate }
 export interface Offers {
   /** Plans that cover every app, smallest first. */
   suite: Plan[];
@@ -30,15 +30,15 @@ export function readOffers(pricing: PricingOverview | undefined, link: (path: st
   if (!pricing) return { suite: [], single };
   for (const plan of [...pricing.monthly, ...pricing.yearly].filter(entry => sellable(entry, pricing.bundle.bundle_key))) {
     const apps = planAppKeys(plan), metadata = plan.metadata ?? {};
-    const rate: Rate = { cents: plan.amount_cents, currency: plan.currency, href: link(checkoutPath(plan.stripe_price_id)) };
     const features = Array.isArray(metadata.features) ? metadata.features.map(text).filter(Boolean).slice(0, 4) : [];
+    const rate: Rate = { apps, features, name: plan.plan_name, cents: plan.amount_cents, currency: plan.currency, href: link(checkoutPath(plan.stripe_price_id)) };
     // Exactly one app key scopes a plan to that app; a suite plan lists every
     // app it covers, so counting keys would misfile it as neither single nor
     // suite and drop it from the page.
     const singleApp = apps.length === 1;
     const key = singleApp ? apps.join() : plan.plan_tier;
     const known = singleApp ? single[key] : suite.get(key);
-    const next: Plan & { rank?: number } = known ?? { tier: plan.plan_tier, name: plan.plan_name, audience: text(metadata.audience) || plan.plan_name, features, rank: plan.plan_rank };
+    const next: Plan & { rank?: number } = known ?? { tier: plan.plan_tier, name: plan.plan_name, audience: text(metadata.audience) || plan.plan_name, rank: plan.plan_rank };
     next[plan.billing_interval === 'year' ? 'year' : 'month'] = rate;
     if (singleApp) single[key] = next;
     else suite.set(key, next);
@@ -53,6 +53,8 @@ export function shortPrice(cents: number, currency: string, locale: string): str
 
 /** What paying yearly saves on every plan offered, as a whole percent. */
 export function yearlySaving(plans: readonly Plan[]): number {
+  if (plans.some(({ month, year }) => month && year && (month.currency !== year.currency ||
+    JSON.stringify(month.apps) !== JSON.stringify(year.apps)))) return 0;
   const savings = plans.flatMap(({ month, year }) => month && year ? [Math.floor((1 - year.cents / (12 * month.cents)) * 100 + 1e-9)] : []);
   return savings.length ? Math.max(0, Math.min(...savings)) : 0;
 }

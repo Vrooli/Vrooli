@@ -44,12 +44,27 @@ func (s *DefaultService) runWailsProjectGenerator(buildID string, config *Deskto
 		fail(fmt.Errorf("hash Wails template tree: %w", err))
 		return
 	}
-	snapshotDir := filepath.Join(os.TempDir(), "desktop-wails-template-"+buildID)
-	if err := os.RemoveAll(snapshotDir); err != nil {
-		fail(fmt.Errorf("clear Wails template snapshot: %w", err))
+	snapshotDir, err := os.MkdirTemp("", "desktop-wails-template-")
+	if err != nil {
+		fail(fmt.Errorf("create Wails template snapshot: %w", err))
 		return
 	}
-	defer os.RemoveAll(snapshotDir)
+	snapshotRetired := false
+	cleanupSnapshot := func() error {
+		if snapshotRetired {
+			return nil
+		}
+		snapshotRetired = true
+		if err := os.RemoveAll(snapshotDir); err != nil {
+			return fmt.Errorf("Wails template snapshot cleanup failed: %w", err)
+		}
+		return nil
+	}
+	defer func() {
+		if err := cleanupSnapshot(); err != nil {
+			fail(err)
+		}
+	}()
 	if err := copyTemplateTree(s.templateDir, snapshotDir); err != nil {
 		fail(fmt.Errorf("snapshot Wails template tree: %w", err))
 		return
@@ -163,6 +178,10 @@ func (s *DefaultService) runWailsProjectGenerator(buildID string, config *Deskto
 		return
 	}
 
+	if err := cleanupSnapshot(); err != nil {
+		fail(err)
+		return
+	}
 	s.updateBuildStatus(buildID, func(status *BuildStatus) {
 		status.Status = "ready"
 		status.Artifacts["output_path"] = outputPath

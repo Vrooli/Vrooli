@@ -74,11 +74,11 @@ func (h *waitlistConnectHandler) ExportWaitlistEntries(ctx context.Context, _ *c
 	}
 	var output strings.Builder
 	writer := csv.NewWriter(&output)
-	if err := writer.Write([]string{"ID", "Email", "Source", "Created At"}); err != nil {
+	if err := writer.Write([]string{"ID", "Email", "Source", "Created At", "Download requests"}); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("write waitlist CSV header: %w", err))
 	}
 	for _, entry := range entries {
-		if err := writer.Write([]string{fmt.Sprintf("%d", entry.ID), entry.Email, entry.Source, entry.CreatedAt.Format("2006-01-02 15:04:05")}); err != nil {
+		if err := writer.Write([]string{fmt.Sprintf("%d", entry.ID), entry.Email, entry.Source, entry.CreatedAt.Format("2006-01-02 15:04:05"), strings.Join(entry.DownloadRequests, " | ")}); err != nil {
 			return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("write waitlist CSV row: %w", err))
 		}
 	}

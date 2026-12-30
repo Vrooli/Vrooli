@@ -1,3 +1,5 @@
+import { fromBinary } from '@bufbuild/protobuf';
+import { TrafficBreakdownRowSchema } from '@vrooli/proto-types/landing-page-business-suite/v1/metrics_pb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const metricsClient = vi.hoisted(() => ({ trackEvent: vi.fn(), getAnalyticsSummary: vi.fn(), getVariantStats: vi.fn(), getTrafficBreakdown: vi.fn(), getTrafficSeries: vi.fn() }));
@@ -56,6 +58,29 @@ describe('metrics API', () => {
       total_visitors: 8, exhaustive: true, currency: 'usd',
     });
     expect(metricsClient.getTrafficBreakdown).toHaveBeenCalledWith({ dimension: 1, startDate: '2026-01-01', endDate: '2026-01-31', limit: 10 });
+  });
+
+  it('requires a confirmed first-visit filter before showing acquisition counts', async () => {
+    const result = { rows: [], totalVisitors: 0n, exhaustive: true, currency: 'usd' };
+    metricsClient.getTrafficBreakdown.mockResolvedValueOnce(result);
+    await expect(getTrafficBreakdown('utm_campaign', '', '', 10, true)).rejects.toThrow(/filter/);
+    metricsClient.getTrafficBreakdown.mockResolvedValueOnce({ ...result, firstVisitsOnly: true });
+    await expect(getTrafficBreakdown('utm_campaign', '', '', 10, true)).resolves.toMatchObject({ total_visitors: 0 });
+    expect(metricsClient.getTrafficBreakdown).toHaveBeenLastCalledWith(expect.objectContaining({ firstVisitsOnly: true }));
+  });
+
+  it('decodes field seven from the installed traffic contract, including an explicit zero', () => {
+    expect(fromBinary(TrafficBreakdownRowSchema, new Uint8Array()).firstPaidSuiteAccounts).toBeUndefined();
+    expect(fromBinary(TrafficBreakdownRowSchema, Uint8Array.of(56, 0)).firstPaidSuiteAccounts).toBe(0n);
+    expect(fromBinary(TrafficBreakdownRowSchema, Uint8Array.of(56, 2)).firstPaidSuiteAccounts).toBe(2n);
+  });
+
+  it('preserves missing and zero first payment matches separately', async () => {
+    const row = { key: 'x', label: 'x', visitors: 1n, conversions: 0n, revenueMinor: 0n, share: 0.5 };
+    metricsClient.getTrafficBreakdown.mockResolvedValueOnce({ rows: [row, { ...row, key: 'y', firstPaidSuiteAccounts: 0n }], totalVisitors: 2n, exhaustive: true, currency: 'usd', firstVisitsOnly: true });
+    const result = await getTrafficBreakdown('landing_path', '', '', 10, true);
+    expect(result.rows[0]).not.toHaveProperty('first_paid_suite_accounts');
+    expect(result.rows[1]?.first_paid_suite_accounts).toBe(0);
   });
 
   it('maps real series points without inventing client-side samples', async () => {

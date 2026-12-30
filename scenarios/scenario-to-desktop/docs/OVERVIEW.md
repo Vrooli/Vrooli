@@ -91,6 +91,18 @@ evidence. Missing isolation, target identity, artifact binding, or required
 evidence cannot be represented as a pass. The durable wire contract is
 `scenario-to-desktop/v1/domain/validation.proto`.
 
+Caller context cancellation is honored by every validation provider, catalog,
+and control-plane call. Prompt discovery, start, readback, catalog, health, and
+probe operations have bounded operation budgets; the provider wait preserves
+the existing ten-minute default plus one minute of response
+grace, and isolated smoke start preserves its 300-second lifecycle budget plus
+response grace. Internally owned HTTP transports carry explicit finite local
+timeouts equal to each operation's budget (with the provider wait deriving its
+budget per `Execute` call and the control-plane transport covering the longest
+six-minute lifecycle operation). Caller-injected clients retain their own
+timeout semantics. A legitimate long-running validation is therefore not cut
+off while every operation remains bounded even under `context.Background`.
+
 The producer-side journey sidecar and manifest use a provider-neutral
 `WorkflowExecutionReference` for semantic workflow evidence. It records the
 provider's asset/execution and checksummed artifact references, then requires
@@ -197,7 +209,7 @@ For project-level context, read the [Deployment Hub](../../../docs/deployment/RE
 
 ## Packaging staging retention
 
-Temporary generation and pipeline builds share the canonical storage resolver's cache `staging/<application>/<build>` directory. The owner enforces the `.vrooli/service.json` staging budget using api-core retention: default **10GiB and 3 days**, oldest eligible complete builds first. It removes at most 20 builds per cycle and preserves the newest build plus active pipelines, direct builds, smoke tests, live desktop sessions and `.building` markers. Unknown legacy builds receive a two-hour grace period. Failed and cancelled builds become eligible; a resumable record does not pin its cache forever.
+Temporary generation and pipeline builds share the canonical storage resolver's cache `staging/<application>/<build>` directory. The owner enforces the `.vrooli/service.json` staging budget using api-core retention: default **4 GiB and 3 days**, oldest eligible complete builds first. It removes at most 20 builds per cycle and preserves the newest build plus active pipelines, direct builds, smoke tests, live desktop sessions and `.building` markers. Unknown legacy builds receive a two-hour grace period. Failed and cancelled builds become eligible; a resumable record does not pin its cache forever.
 
 Staging and temporary runs MUST write no files under the scenario source tree.
 The retained bundle manifest is at `<outputRoot>/manifest/bundle.json`. The

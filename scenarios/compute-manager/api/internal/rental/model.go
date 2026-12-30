@@ -142,6 +142,10 @@ type Detail struct {
 	FoundGoneAt time.Time `json:"found_gone_at,omitzero"`
 	Failure     string    `json:"failure,omitempty"`
 	FailureCode string    `json:"failure_code,omitempty"`
+	// Dismissed is set when a rental that never started was taken back, so its
+	// record stops asking for a person's attention. Nothing was made and nothing
+	// was charged.
+	Dismissed bool `json:"dismissed,omitempty"`
 	// CopyFirst holds the end back until a copy was read back.
 	CopyFirst bool   `json:"copy_first,omitempty"`
 	Saved     *Image `json:"saved,omitempty"`

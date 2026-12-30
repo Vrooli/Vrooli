@@ -848,6 +848,9 @@ describe('DesktopTemplateGenerator update configuration', () => {
             expect(pkg.build.nsis.guid).toBeUndefined();
             expect(pkg.build.nsis.shortcutName).toBeUndefined();
             expect(pkg.build.nsis.uninstallDisplayName).toBeUndefined();
+            expect(pkg.build.nsis.artifactName).toBeUndefined();
+            expect(pkg.build.beforePack).toBeNull();
+            expect(await fs.pathExists(path.join(tempDir, 'scripts', 'windows-branding.cjs'))).toBe(false);
             const installer = await fs.readFile(path.join(tempDir, 'scripts', 'installer.nsh'), 'utf8');
             expect(installer).not.toContain('!undef PRODUCT_NAME');
             expect(installer).toContain('!define APP_CUSTOMER_NAME "Test App"');
@@ -880,6 +883,10 @@ describe('DesktopTemplateGenerator update configuration', () => {
             expect(pkg.build.executableName).toBeUndefined();
             expect(pkg.build.artifactName).toBeUndefined();
             expect(pkg.build.nsis.guid).toBeUndefined();
+            expect(pkg.build.beforePack).toBe('scripts/windows-branding.cjs');
+            expect(pkg.build.nsis.artifactName).toBe('Cepheus Setup ${version}.${ext}');
+            expect(pkg.scripts['dist:win']).toBe('npm run build && electron-builder --win');
+            expect(pkg.build.win.executableName).toBeUndefined();
             expect(pkg.build.nsis).toMatchObject({
                 shortcutName: 'Cepheus',
                 uninstallDisplayName: 'Cepheus',
@@ -909,6 +916,94 @@ describe('DesktopTemplateGenerator update configuration', () => {
             expect(main).toContain('WINDOW_TITLE: "Cepheus"');
             const splash = await fs.readFile(path.join(tempDir, 'src', 'splash.html'), 'utf8');
             expect(splash).toContain('<title>Cepheus</title>');
+        });
+
+        it('keeps legacy identity continuous while branding Windows product metadata and installer filename', async () => {
+            const identity = (pkg: any) => ({
+                name: pkg.name,
+                appId: pkg.build.appId,
+                productName: pkg.build.productName,
+                productFilename: pkg.build.productName,
+                nsisGuid: pkg.build.nsis.guid,
+                executableName: pkg.build.win.executableName,
+                installRoot: pkg.build.productName,
+                userDataProfile: pkg.name,
+                updateProvider: pkg.build.publish,
+            });
+            await generateWith({
+                app_name: 'vrooli-onboarding',
+                app_display_name: 'Vrooli Onboarding',
+                app_id: 'com.vrooli.vrooli-onboarding',
+                scenario_name: 'vrooli-onboarding',
+            });
+            const legacyPkg = await fs.readJSON(path.join(tempDir, 'package.json'));
+            const legacyIdentity = identity(legacyPkg);
+            expect(legacyIdentity.nsisGuid).toBeUndefined();
+            expect(await fs.pathExists(path.join(tempDir, 'scripts', 'windows-branding.cjs'))).toBe(false);
+
+            await generateWith({
+                app_name: 'vrooli-onboarding',
+                app_display_name: 'Vrooli Onboarding',
+                customer_display_name: 'Cepheus',
+                app_id: 'com.vrooli.vrooli-onboarding',
+                scenario_name: 'vrooli-onboarding',
+            });
+            const brandedPkg = await fs.readJSON(path.join(tempDir, 'package.json'));
+            expect(identity(brandedPkg)).toEqual(legacyIdentity);
+            expect(brandedPkg.build.nsis.guid).toBeUndefined();
+            expect(brandedPkg.build.nsis.artifactName).toBe('Cepheus Setup ${version}.${ext}');
+
+            const appInfo = {
+                id: 'com.vrooli.vrooli-onboarding',
+                name: 'vrooli-onboarding-desktop',
+                productName: 'Vrooli Onboarding',
+                sanitizedProductName: 'Vrooli Onboarding',
+                productFilename: 'Vrooli Onboarding',
+                updaterCacheDirName: 'vrooli-onboarding-desktop-updater',
+            };
+            const hook = require(path.join(tempDir, 'scripts', 'windows-branding.cjs'));
+            const context = { electronPlatformName: 'win32', packager: { appInfo } };
+            await hook.default(context);
+            expect(appInfo).toEqual({
+                id: 'com.vrooli.vrooli-onboarding',
+                name: 'vrooli-onboarding-desktop',
+                productName: 'Cepheus',
+                description: 'Cepheus',
+                sanitizedProductName: 'Cepheus',
+                productFilename: 'Vrooli Onboarding',
+                updaterCacheDirName: 'vrooli-onboarding-desktop-updater',
+            });
+
+            const linuxAppInfo = { ...appInfo, productName: 'Vrooli Onboarding', sanitizedProductName: 'Vrooli Onboarding' };
+            await hook.default({ electronPlatformName: 'linux', packager: { appInfo: linuxAppInfo } });
+            expect(linuxAppInfo).toEqual({ ...appInfo, productName: 'Vrooli Onboarding', sanitizedProductName: 'Vrooli Onboarding' });
+        });
+
+        it('leaves Linux and macOS generation untouched by the Windows branding hook', async () => {
+            for (const platform of ['linux', 'darwin-arm64']) {
+                await generateWith({ customer_display_name: 'Cepheus', platforms: [platform] });
+                const pkg = await fs.readJSON(path.join(tempDir, 'package.json'));
+                expect(pkg.build.beforePack).toBeNull();
+                expect(pkg.build.nsis.artifactName).toBeUndefined();
+                expect(pkg.build.win.executableName).toBeUndefined();
+                expect(await fs.pathExists(path.join(tempDir, 'scripts', 'windows-branding.cjs'))).toBe(false);
+            }
+        });
+
+        it('sanitizes the Windows installer filename without changing the version resource name', async () => {
+            await generateWith({ customer_display_name: 'Cepheus: Beta' });
+            const pkg = await fs.readJSON(path.join(tempDir, 'package.json'));
+            expect(pkg.build.productName).toBe('Test App');
+            expect(pkg.build.nsis.artifactName).toBe('Cepheus Beta Setup ${version}.${ext}');
+            const hook = require(path.join(tempDir, 'scripts', 'windows-branding.cjs'));
+            const appInfo = { productName: 'Test App', sanitizedProductName: 'Test App', productFilename: 'Test App' };
+            await hook.default({ electronPlatformName: 'win32', packager: { appInfo } });
+            expect(appInfo).toEqual({
+                productName: 'Cepheus: Beta',
+                description: 'Cepheus: Beta',
+                sanitizedProductName: 'Cepheus Beta',
+                productFilename: 'Test App',
+            });
         });
 
         it('uses the generated customer label in the license heading as well', async () => {

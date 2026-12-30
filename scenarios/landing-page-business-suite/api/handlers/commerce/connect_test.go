@@ -129,6 +129,22 @@ func TestCreateCheckoutRequiresEmailForCreditTopup(t *testing.T) {
 	}
 }
 
+// A credits-bearing plan cannot be sold account-less. The refusal must be a
+// precondition the client can act on (sign in, choose an account), never a
+// misleading internal failure that a retry loop cannot resolve.
+func TestCreateCheckoutMapsIncludedCreditsPrecondition(t *testing.T) {
+	deps := testConnectDependencies(fakePayments{checkout: func(_, _, _, _ string) (*lpbsv1.CheckoutSession, error) {
+		return nil, commerce.ErrIncludedCreditsRequireAccount
+	}})
+	_, err := NewConnectHandler(deps).CreateCheckoutSession(context.Background(), connect.NewRequest(&lpbsv1.CreateCheckoutSessionRequest{PriceId: "price_aquila_plus"}))
+	if got := connect.CodeOf(err); got != connect.CodeFailedPrecondition {
+		t.Fatalf("code = %v, want %v", got, connect.CodeFailedPrecondition)
+	}
+	if !strings.Contains(err.Error(), "authenticated account") {
+		t.Fatalf("refusal must explain the precondition: %v", err)
+	}
+}
+
 func TestCreateCheckoutCarriesChosenAmountAndMapsAmountRejections(t *testing.T) {
 	var got commerce.CheckoutItem
 	payments := fakePayments{

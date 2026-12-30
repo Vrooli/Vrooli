@@ -113,6 +113,7 @@ export async function toggleAPIKey(provider: string, active: boolean): Promise<v
 // Tier Limits Management
 
 export interface LimitCatalog {
+  paid_credit_warnings?: Record<string, string>;
   app_keys: string[];
   limits: Record<string, TierLimit[]>;
 }

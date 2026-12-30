@@ -216,6 +216,35 @@ changed protected sentinel data; explicit consent cancellation remains
 terminal and cannot become verified proof. Evidence packs bind `host_kind`,
 `subject`, `case_sha256` and `target`.
 
+### Drive free-space observation
+
+The recorder samples the drives used by the approved installer and backup
+inputs (`install`), data and profile paths (`data`), lab directory (`staging`)
+and recording output (`evidence`). Each local drive has one entry with its
+drive letter and sorted roles. Before each reading the Windows host checks
+the current drive type and refuses network or unknown mappings. It measures
+free space at the drive root. Paths, volume identifiers, other drive letters
+and user names stay out of these entries.
+
+For each drive the recorder takes a baseline, samples once per second during
+capture and takes a final reading. The action receipt contains
+`storage_drives` with `baseline_free_bytes`, `min_free_bytes`,
+`final_free_bytes`, `max_observed_drop_from_baseline_bytes`,
+`sample_count`, `sample_failures` and `status`. The drop is the baseline
+minus the lowest observed free space. It includes video output and any
+concurrent writes on that drive. Spikes shorter than the sample interval
+can be missed. Measure the retained app footprint separately.
+
+A missing baseline or final reading fails the action with `disk_unreadable`.
+An unreadable data directory fails it with `footprint_unreadable`.
+Mid-run transient failures increment `sample_failures` and mark the drive
+`partial` explicitly. Historical event logs without `storage_drives` remain
+readable with their legacy `disk_free_before_bytes`/`disk_free_after_bytes`
+fields. New receipts must match the approved drive/role plan, required bounds,
+drop arithmetic and status, and legacy data-drive fields must match the new
+data-drive observation. Preflight, consent and completion receipts must not
+carry `storage_drives`.
+
 The recorder flags are not proof by themselves. Every recorded phase of an
 `owner_laptop` case must carry real `capture_mode: "owned_window_only"` with
 `marker_time_basis: "operator_marker_from_app_clip_timeline"`, a bounded
