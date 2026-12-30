@@ -44,8 +44,8 @@ func makePrivateFixture(t *testing.T) *privateFixture {
 	key := releasetest.NewKey(t)
 	fixed := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
 	f := &privateFixture{root: root, key: key, digests: map[string]string{}, archives: map[string][]byte{}}
-	layout := privateDesktopLayout{Version: 1, OS: "windows", Arch: "amd64", Scenarios: "scenarios", Resources: "resources",
-		Runtime: json.RawMessage(privateRuntimeSnapshot), Anchor: opaqueDigest(string(key.PublicPEM)), Packages: map[string]privateStagedPackage{}, Private: true}
+	layout := applist.DesktopLayout{Version: 1, OS: "windows", Arch: "amd64", Scenarios: "scenarios", Resources: "resources",
+		Runtime: json.RawMessage(privateRuntimeSnapshot), Anchor: opaqueDigest(string(key.PublicPEM)), Packages: map[string]applist.StagedPackage{}, Private: true}
 	list := &listv1.AppList{Sequence: 1, PublishedAt: timestamppb.New(fixed)}
 	for _, name := range []string{"alpha", "beta"} {
 		tree := filepath.Join(t.TempDir(), name)
@@ -74,7 +74,7 @@ func makePrivateFixture(t *testing.T) *privateFixture {
 		putFixtureFile(t, filepath.Join(root, base+".tar.gz"), archive)
 		f.digests[name] = entry.SHA256
 		f.archives[entry.SHA256] = archive
-		layout.Packages[entry.SHA256] = privateStagedPackage{Entry: opaqueDigest(string(encoded))}
+		layout.Packages[entry.SHA256] = applist.StagedPackage{Entry: opaqueDigest(string(encoded))}
 		released, err := entry.Released()
 		if err != nil {
 			t.Fatal(err)
@@ -84,6 +84,13 @@ func makePrivateFixture(t *testing.T) *privateFixture {
 				ReleasedAt: timestamppb.New(released), DownloadBytes: uint64(entry.Size), Sha256: entry.SHA256,
 				EntryUrl: "https://private-catalog.invalid/api/v1/apps/" + name + "/releases/" + entry.SHA256}}})
 	}
+	list.Apps = append(list.Apps,
+		&listv1.ListedApp{Id: "delta", Name: "The delta", Tagline: "Unmaterialized fixture.", Publisher: "Vrooli",
+			Price: listv1.AppPrice_APP_PRICE_INCLUDED},
+		&listv1.ListedApp{Id: "gamma", Name: "The gamma", Tagline: "Unsupported fixture.", Publisher: "Vrooli",
+			Price: listv1.AppPrice_APP_PRICE_INCLUDED, Packages: []*listv1.AppPackage{{Os: "linux", Arch: "amd64", Version: "0.0.1",
+				ReleasedAt: timestamppb.New(fixed), DownloadBytes: 1, Sha256: strings.Repeat("a", 64),
+				EntryUrl: "https://private-catalog.invalid/api/v1/apps/gamma/releases/" + strings.Repeat("a", 64)}}})
 	listBytes, err := proto.MarshalOptions{Deterministic: true}.Marshal(key.List(t, list))
 	if err != nil {
 		t.Fatal(err)
@@ -240,7 +247,7 @@ func TestPrivateCatalogRejectsMalformedAndMismatchedInputs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var layout privateDesktopLayout
+	var layout applist.DesktopLayout
 	if err := json.Unmarshal(raw, &layout); err != nil {
 		t.Fatal(err)
 	}
@@ -341,15 +348,23 @@ func TestPrivateCatalogReassemblePinsAcceptedProof(t *testing.T) {
 		t.Fatal(err)
 	}
 	if assembled.Catalog != out || assembled.SourceLayoutSHA256 != f.pin || assembled.LayoutSHA256 == f.pin ||
-		assembled.Included != 2 || assembled.Started != 2 || !assembled.Private || assembled.OS != "windows" || assembled.Arch != "amd64" {
+		assembled.Listed != 4 || assembled.Included != 2 || assembled.Started != 2 || !assembled.Private || assembled.OS != "windows" || assembled.Arch != "amd64" {
 		t.Fatalf("reassemble result = %+v", assembled)
+	}
+	metadata, err := json.Marshal(assembled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var encoded map[string]any
+	if err := json.Unmarshal(metadata, &encoded); err != nil || encoded["listed"] != float64(4) {
+		t.Fatalf("reassemble JSON metadata = %s, %v", metadata, err)
 	}
 	if after := fixtureSnapshot(t, f.root); !mapsEqual(before, after) {
 		t.Fatal("reassemble modified the original private catalog")
 	}
 	checked, err := applist.CheckDesktop(ctx, out, assembled.LayoutSHA256, "windows", "amd64")
-	if err != nil || !checked.Private {
-		t.Fatalf("reassembled catalog check = %v", err)
+	if err != nil || !checked.Private || len(checked.List.GetApps()) != assembled.Listed {
+		t.Fatalf("reassembled catalog check = %v, listed = %d", err, len(checked.List.GetApps()))
 	}
 	for name, digest := range f.digests {
 		if !checked.Qualified(digest) {
@@ -382,7 +397,7 @@ func TestPrivateCatalogReassemblePinsAcceptedProof(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var layout privateDesktopLayout
+		var layout applist.DesktopLayout
 		if err := json.Unmarshal(layoutRaw, &layout); err != nil {
 			t.Fatal(err)
 		}
@@ -426,4 +441,82 @@ func TestPrivateCatalogReassemblePinsAcceptedProof(t *testing.T) {
 	if _, err := reassemble(t, filepath.Join(base, "tampered-started"), []string{tamperedStarted, stages[1]}, resultSHA); err == nil {
 		t.Fatal("reassemble accepted changed startup evidence")
 	}
+}
+
+func TestPrivateCatalogAcceptsPinnedLiveScopesAndRejectsMalformedOrTampered(t *testing.T) {
+	ctx := t.Context()
+	f := makePrivateFixture(t)
+	path := filepath.Join(f.root, "desktop.v1.json")
+	readLayout := func(t *testing.T) applist.DesktopLayout {
+		t.Helper()
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var layout applist.DesktopLayout
+		if err := json.Unmarshal(raw, &layout); err != nil {
+			t.Fatal(err)
+		}
+		return layout
+	}
+	writeLayout := func(t *testing.T, layout applist.DesktopLayout) string {
+		t.Helper()
+		encoded, err := json.Marshal(layout)
+		if err != nil {
+			t.Fatal(err)
+		}
+		putFixtureFile(t, path, encoded)
+		return opaqueDigest(string(encoded))
+	}
+
+	layout := readLayout(t)
+	layout.LiveReadScopes = map[string]string{"alpha": "alpha:read"}
+	goodPin := writeLayout(t, layout)
+	out := filepath.Join(t.TempDir(), "stages")
+	result, err := PreparePrivateDesktopCatalog(ctx, f.root, goodPin, out)
+	if err != nil {
+		t.Fatalf("pinned live scopes rejected: %v", err)
+	}
+	checked, err := applist.CheckDesktop(ctx, f.root, goodPin, "windows", "amd64")
+	if err != nil {
+		t.Fatalf("new pin check: %v", err)
+	}
+	scope, ok := checked.LiveReadScope("alpha")
+	if result.LayoutSHA256 != goodPin || !ok || scope != "alpha:read" {
+		t.Fatalf("new pin result = %+v, scope = %q, %v", result, scope, ok)
+	}
+
+	for name, scopes := range map[string]map[string]string{
+		"write":    {"alpha": "alpha:write"},
+		"wildcard": {"alpha": "*:read"},
+		"mismatch": {"alpha": "beta:read"},
+		"slug":     {"Alpha_Bad": "Alpha_Bad:read"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			layout := readLayout(t)
+			layout.LiveReadScopes = scopes
+			pin := writeLayout(t, layout)
+			if _, err := PreparePrivateDesktopCatalog(ctx, f.root, pin, filepath.Join(t.TempDir(), "out")); err == nil {
+				t.Fatalf("malformed live scopes %v accepted", scopes)
+			}
+		})
+	}
+
+	layout = readLayout(t)
+	layout.LiveReadScopes = map[string]string{"alpha": "alpha:read"}
+	tamperedPin := writeLayout(t, layout)
+	layout.LiveReadScopes = map[string]string{"alpha": "beta:read"}
+	putFixtureFile(t, path, mustMarshal(t, layout))
+	if _, err := PreparePrivateDesktopCatalog(ctx, f.root, tamperedPin, filepath.Join(t.TempDir(), "out")); err == nil {
+		t.Fatal("tampered live scopes accepted under the old pin")
+	}
+}
+
+func mustMarshal(t *testing.T, value any) []byte {
+	t.Helper()
+	raw, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
 }

@@ -114,7 +114,11 @@ func createNativePrivateTemp(parent string, _ PrivatePathPolicy) (privateFileTem
 			return err
 		}
 		return directory.Sync()
-	}, Cleanup: func() { file.Close(); unix.Unlinkat(int(directory.Fd()), name, 0); directory.Close() }}, nil
+	}, Cleanup: func() error {
+		defer directory.Close()
+		_ = file.Close()
+		return unix.Unlinkat(int(directory.Fd()), name, 0)
+	}}, nil
 }
 
 func openNativePrivateLock(path string, p PrivatePathPolicy) (*os.File, func(), error) {
@@ -141,6 +145,24 @@ func openNativePrivateLock(path string, p PrivatePathPolicy) (*os.File, func(), 
 	if created {
 		if err = configurePrivateWriterAccess(file, p); err == nil {
 			err = assignPrivateWriterOwner(file, p)
+		}
+		if err != nil {
+			closeAll()
+			return nil, nil, err
+		}
+	}
+	// Keep broker and service ACLs under their explicit principal policy.
+	// A local user's legacy lock also needs a valid native ACL before chmod.
+	if !created && p.OwnerPrincipal == "" && p.RuntimePrincipal == "" && st.Mode&0o077 != 0 {
+		info, err := file.Stat()
+		if err == nil {
+			err = verifyNativePrivateLockParent(path)
+		}
+		if err == nil {
+			err = VerifyNativePathAccess(path, info, p)
+		}
+		if err == nil {
+			err = narrowNativePrivateLock(file, path)
 		}
 		if err != nil {
 			closeAll()

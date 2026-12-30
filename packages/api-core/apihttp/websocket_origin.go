@@ -7,6 +7,20 @@ import (
 	"strings"
 )
 
+// SameOriginOrNonBrowser accepts a same-origin browser request or a client
+// without browser metadata, such as a CLI. It only checks the request origin.
+// Callers must separately verify identity and any trusted-device requirement.
+func SameOriginOrNonBrowser(req *http.Request) bool {
+	if req == nil || req.URL == nil {
+		return false
+	}
+	sites := req.Header.Values("Sec-Fetch-Site")
+	if len(sites) > 1 || len(sites) == 1 && sites[0] != "same-origin" && sites[0] != "none" {
+		return false
+	}
+	return len(req.Header.Values("Origin")) == 0 || MatchesWebSocketOrigin(req)
+}
+
 // MatchesWebSocketOrigin verifies a browser Origin against the direct host
 // or the authority preserved by a loopback scenario UI proxy.
 func MatchesWebSocketOrigin(req *http.Request) bool {

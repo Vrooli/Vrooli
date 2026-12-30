@@ -2,8 +2,6 @@ package buildinfo
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -18,6 +16,13 @@ type stagedDistributionFile struct {
 	backup      string
 	backedUp    bool
 	attempted   bool
+}
+
+func acquireBundlePublicationLock(ctx context.Context, destination string) (func(), error) {
+	key := bundleDestinationKey(destination)
+	return artifactlock.AcquireWithPathContext(ctx, "executable-bundle:"+key, func(string) (string, error) {
+		return filepath.Join(filepath.Dir(destination), ".vrooli-bundle-"+key+".lock"), nil
+	})
 }
 
 // PublishExecutableBuildBundle publishes a staged executable and its legacy
@@ -54,11 +59,7 @@ func publishExecutableBundleFilesContext(ctx context.Context, destination string
 	if err != nil {
 		return fmt.Errorf("resolve executable bundle lock destination: %w", err)
 	}
-	destinationKey := sha256.Sum256([]byte(lockDestination))
-	lockKey := "executable-bundle:" + hex.EncodeToString(destinationKey[:])
-	release, err := artifactlock.AcquireWithPathContext(ctx, lockKey, func(string) (string, error) {
-		return filepath.Join(filepath.Dir(lockDestination), ".vrooli-bundle-"+hex.EncodeToString(destinationKey[:])+".lock"), nil
-	})
+	release, err := acquireBundlePublicationLock(ctx, lockDestination)
 	if err != nil {
 		return fmt.Errorf("lock executable bundle destination: %w", err)
 	}
@@ -82,11 +83,7 @@ func RecoverExecutableBuildBundleContext(ctx context.Context, destination string
 	if err != nil {
 		return false, fmt.Errorf("resolve executable bundle recovery lock destination: %w", err)
 	}
-	destinationKey := sha256.Sum256([]byte(canonical))
-	lockKey := "executable-bundle:" + hex.EncodeToString(destinationKey[:])
-	release, err := artifactlock.AcquireWithPathContext(ctx, lockKey, func(string) (string, error) {
-		return filepath.Join(filepath.Dir(canonical), ".vrooli-bundle-"+hex.EncodeToString(destinationKey[:])+".lock"), nil
-	})
+	release, err := acquireBundlePublicationLock(ctx, canonical)
 	if err != nil {
 		return false, fmt.Errorf("lock executable bundle recovery: %w", err)
 	}

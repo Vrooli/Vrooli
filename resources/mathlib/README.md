@@ -12,7 +12,10 @@ vrooli resource install mathlib
 resource-mathlib profile inspect --json
 ```
 
-Install the second profile on demand with `resource-mathlib profile install --profile v4.36.0`. Pass `--profile v4.36.0` to `profile inspect` or `health` to check it. Each profile has its own workspace and download cache.
+Install the second profile on demand with `resource-mathlib profile install --profile v4.36.0`. Pass `--profile v4.36.0` to `profile inspect` or `health` to check it. Each profile has its own workspace. The installer discards compressed downloads
+after Lake unpacks them, including on a failed install. If a profile already
+has a populated download cache, the installer continues using it for offline
+repairs and leaves it in place.
 
 Installation uses Elan, Git, and Lake's Mathlib cache. The first install needs
 network access, Git, curl, and about 16 GiB of free space per profile for the

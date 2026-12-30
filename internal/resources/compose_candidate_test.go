@@ -538,3 +538,105 @@ func TestComposeCacheReusesUnchangedPartsForOfflineWrapperChange(t *testing.T) {
 		t.Fatalf("lost cancellation: %v", err)
 	}
 }
+
+func TestWheelCacheCompressionIsOptInAndWorksOffline(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("compose-candidate is Linux-only")
+	}
+	root := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(root, "cache"))
+	paths, err := resourceStoragePaths("voice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cache := composeStepCache{resource: "voice", root: filepath.Join(paths.CacheDir, "compose"), lockRoot: filepath.Join(root, "locks")}
+	step := binaryfetch.ComposeStep{Kind: "python-wheels", Role: "packages", Lockfile: "requirements.lock"}
+	if err := os.WriteFile(filepath.Join(root, step.Lockfile), []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	key, err := cache.key(step, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	body := strings.Repeat("wheels", 10000)
+	build := func(dest string) error {
+		calls++
+		if err := os.Mkdir(dest, 0755); err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(dest, "runtime.py"), []byte(body), 0644)
+	}
+	for _, run := range []struct {
+		name                 string
+		compress, wantPacked bool
+	}{
+		{"initial", false, false}, {"pack", true, true}, {"offline", false, true},
+	} {
+		ctx := t.Context()
+		if run.compress {
+			ctx = WithCompressedComposeCache(ctx)
+		}
+		dest := filepath.Join(root, run.name)
+		if err := cache.stage(ctx, step, root, dest, build); err != nil {
+			t.Fatal(run.name, err)
+		}
+		parts, ok, err := resourcedeployment.InspectCachedArtifacts(ctx, cache.root, key)
+		if err != nil || !ok || len(parts) != 1 || (parts[0].ArchiveSHA256 != "") != run.wantPacked {
+			t.Fatal(run.name, parts, err)
+		}
+		preview, err := PreviewComposeCache(ctx, cache.resource, binaryfetch.AcquisitionTarget{Compose: []binaryfetch.ComposeStep{step}}, root)
+		wantFormat := "expanded-v1"
+		if run.wantPacked {
+			wantFormat = "zip-v2"
+		}
+		if err != nil || len(preview) != 1 || preview[0].CacheFormat != wantFormat || preview[0].NetworkBytes == nil || *preview[0].NetworkBytes != 0 {
+			t.Fatal("invalid offline preview", preview, err)
+		}
+		data, err := os.ReadFile(filepath.Join(dest, "runtime.py"))
+		if err != nil || string(data) != body || calls != 1 {
+			t.Fatal(run.name, err, calls)
+		}
+		cache.offline = true
+	}
+}
+
+func TestComposeCompressionKeepsSharedWheelBlocks(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("compose-candidate is Linux-only")
+	}
+	root := t.TempDir()
+	cache := composeStepCache{resource: "shared", root: filepath.Join(root, "cache"), lockRoot: filepath.Join(root, "locks")}
+	step := binaryfetch.ComposeStep{Kind: "python-wheels", Role: "packages", Lockfile: "requirements.lock"}
+	if err := os.WriteFile(filepath.Join(root, step.Lockfile), []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	data := strings.Repeat("shared", 65536)
+	external := filepath.Join(root, "external")
+	if err := os.WriteFile(external, []byte(data), 0644); err != nil {
+		t.Fatal(err)
+	}
+	err := cache.stage(WithCompressedComposeCache(t.Context()), step, root, filepath.Join(root, "result"), func(dest string) error {
+		if err := os.Mkdir(dest, 0755); err != nil {
+			return err
+		}
+		if err := os.Link(external, filepath.Join(dest, "wheel")); err != nil {
+			t.Skip(err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := cache.key(step, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts, ok, err := resourcedeployment.InspectCachedArtifacts(t.Context(), cache.root, key)
+	if err != nil || !ok || len(parts) != 1 || parts[0].ArchiveSHA256 != "" {
+		t.Fatal("unexpected compression of shared cache", parts, err)
+	}
+	if got, err := os.ReadFile(external); err != nil || string(got) != data {
+		t.Fatal("external bytes changed", err)
+	}
+}

@@ -10,6 +10,7 @@ package nodejoin
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strings"
@@ -101,6 +102,39 @@ func (r Resolved) Command(target Target) string {
 		return r.Commands.Windows
 	}
 	return r.Commands.Unix
+}
+
+// PrivateLANTLSPort is the Bridge LAN listener port whose private HTTPS
+// identity is bound to the approved controller key.
+const PrivateLANTLSPort = "18767"
+
+// PrivateLANTLSEndpoint reports whether raw is the direct private-listener
+// endpoint shape that requires Bridge LAN TLS: https on port 18767 with a
+// literal private or loopback IP, no credentials, path, query or fragment.
+// Ordinary links (plain HTTP, hostnames, other ports, public addresses) are
+// left on their existing transport and are never upgraded.
+func PrivateLANTLSEndpoint(raw string) bool {
+	value := strings.TrimRight(strings.TrimSpace(raw), "/")
+	parsed, err := url.Parse(value)
+	if err != nil || strings.ToLower(parsed.Scheme) != "https" || parsed.User != nil ||
+		parsed.Port() != PrivateLANTLSPort || parsed.Path != "" || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
+		return false
+	}
+	addr, err := netip.ParseAddr(parsed.Hostname())
+	return err == nil && addr.Zone() == "" && (addr.IsPrivate() || addr.IsLoopback())
+}
+
+// PrivateInvitationURL upgrades only the scheme of a direct LAN address.
+// Callers must confirm that the issuing controller serves private HTTPS.
+func PrivateInvitationURL(endpoint string) (string, bool) {
+	candidate := strings.TrimSpace(endpoint)
+	if rest, http := strings.CutPrefix(candidate, "http://"); http {
+		candidate = "https://" + rest
+	}
+	if !PrivateLANTLSEndpoint(candidate) {
+		return "", false
+	}
+	return candidate, true
 }
 
 // NormalizeControlPlaneURL requires an absolute HTTP(S) base URL without

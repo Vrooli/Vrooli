@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/vrooli/internal/applist"
 	component "github.com/vrooli/vrooli/packages/desktop-component"
 	"github.com/vrooli/vrooli/packages/desktop-component/releasetest"
 	listv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
@@ -44,7 +45,7 @@ type compareBuilt struct {
 	root    string
 	pin     string
 	key     releasetest.Key
-	layout  privateDesktopLayout
+	layout  applist.DesktopLayout
 	digests map[string]string
 	entries map[string]component.SignedEntry
 }
@@ -72,10 +73,10 @@ func buildCompareCatalog(t *testing.T, spec compareCatalogSpec) compareBuilt {
 		seed = "base"
 	}
 	built := compareBuilt{root: root, key: spec.Key, digests: map[string]string{}, entries: map[string]component.SignedEntry{}}
-	layout := privateDesktopLayout{
+	layout := applist.DesktopLayout{
 		Version: 1, OS: spec.OS, Arch: spec.Arch, Scenarios: "scenarios", Resources: "resources",
 		Runtime: json.RawMessage(privateRuntimeSnapshot), Anchor: opaqueDigest(string(publicPEM)),
-		Packages: map[string]privateStagedPackage{}, Private: spec.Private,
+		Packages: map[string]applist.StagedPackage{}, Private: spec.Private,
 	}
 	list := &listv1.AppList{Sequence: 1, PublishedAt: timestamppb.New(fixed)}
 	apps := append([]compareAppSpec(nil), spec.Apps...)
@@ -141,7 +142,7 @@ func buildCompareCatalog(t *testing.T, spec compareCatalogSpec) compareBuilt {
 		base := filepath.Join("packages", entry.SHA256)
 		putFixtureFile(t, filepath.Join(root, base+".entry.json"), encoded)
 		putFixtureFile(t, filepath.Join(root, base+".tar.gz"), archive)
-		part := privateStagedPackage{Entry: opaqueDigest(string(encoded))}
+		part := applist.StagedPackage{Entry: opaqueDigest(string(encoded))}
 		if !spec.Unqualified {
 			started, err := json.MarshalIndent(check, "", "  ")
 			if err != nil {
@@ -361,14 +362,14 @@ func TestCompareDesktopCatalogsRefusesTargetQualificationAndInputChanges(t *test
 	})
 }
 
-func rewriteCatalogLayout(t *testing.T, root string, mutate func(*privateDesktopLayout)) string {
+func rewriteCatalogLayout(t *testing.T, root string, mutate func(*applist.DesktopLayout)) string {
 	t.Helper()
 	path := filepath.Join(root, privateDesktopLayoutFile)
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var layout privateDesktopLayout
+	var layout applist.DesktopLayout
 	if err := json.Unmarshal(raw, &layout); err != nil {
 		t.Fatal(err)
 	}
@@ -443,7 +444,7 @@ func TestCompareDesktopCatalogsRefusesChangedSameReleaseDowngradeAndPublisher(t 
 			t.Fatal(err)
 		}
 		putFixtureFile(t, filepath.Join(root, "packages", digest+".entry.json"), encoded)
-		pin := rewriteCatalogLayout(t, root, func(layout *privateDesktopLayout) {
+		pin := rewriteCatalogLayout(t, root, func(layout *applist.DesktopLayout) {
 			part := layout.Packages[digest]
 			part.Entry = opaqueDigest(string(encoded))
 			layout.Packages[digest] = part
@@ -472,7 +473,7 @@ func TestCompareDesktopCatalogsRefusesChangedSameReleaseDowngradeAndPublisher(t 
 			t.Fatal(err)
 		}
 		putFixtureFile(t, filepath.Join(root, "packages", digest+".entry.json"), encoded)
-		pin := rewriteCatalogLayout(t, root, func(layout *privateDesktopLayout) {
+		pin := rewriteCatalogLayout(t, root, func(layout *applist.DesktopLayout) {
 			part := layout.Packages[digest]
 			part.Entry = opaqueDigest(string(encoded))
 			layout.Packages[digest] = part
@@ -504,7 +505,7 @@ func TestCompareDesktopCatalogsRefusesChangedSameReleaseDowngradeAndPublisher(t 
 		}
 		changedStarted = append(changedStarted, '\n')
 		putFixtureFile(t, startedPath, changedStarted)
-		pin := rewriteCatalogLayout(t, root, func(layout *privateDesktopLayout) {
+		pin := rewriteCatalogLayout(t, root, func(layout *applist.DesktopLayout) {
 			part := layout.Packages[digest]
 			part.Started = opaqueDigest(string(changedStarted))
 			layout.Packages[digest] = part
@@ -536,7 +537,7 @@ func TestCompareDesktopCatalogsRefusesChangedSameReleaseDowngradeAndPublisher(t 
 		}
 		changedStarted = append(changedStarted, '\n')
 		putFixtureFile(t, startedPath, changedStarted)
-		pin := rewriteCatalogLayout(t, root, func(layout *privateDesktopLayout) {
+		pin := rewriteCatalogLayout(t, root, func(layout *applist.DesktopLayout) {
 			part := layout.Packages[digest]
 			part.Started = opaqueDigest(string(changedStarted))
 			layout.Packages[digest] = part

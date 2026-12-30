@@ -119,6 +119,9 @@ func (s storeScan) cutoff(now time.Time, policy Policy) (time.Time, int64, int, 
 	if excess <= 0 {
 		return time.Time{}, 0, 0, false
 	}
+	if policy.TrimToBytes > 0 {
+		excess = s.bytes - policy.TrimToBytes
+	}
 	floor := int((policy.MinIdle + bucketWidth - 1) / bucketWidth)
 	var bytes int64
 	entries, chosen := 0, -1

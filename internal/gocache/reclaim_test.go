@@ -601,3 +601,23 @@ func TestReclaimReauditsShortProbeBeforeDeleting(t *testing.T) {
 		t.Fatalf("%+v", receipt)
 	}
 }
+
+func TestSharedCacheTrimUsesHeadroomOnlyWhenAboveBudget(t *testing.T) {
+	p := Policy{BudgetBytes: 100, TrimToBytes: 80, MinIdle: DefaultMinIdle}
+	floor := int(DefaultMinIdle / bucketWidth)
+	s := storeScan{bytes: 100, buckets: make([]bucket, floor+3)}
+	s.buckets[floor+2] = bucket{bytes: 10, entries: 1}
+	s.buckets[floor+1] = bucket{bytes: 12, entries: 1}
+	s.buckets[floor-1] = bucket{bytes: 78, entries: 2}
+	if _, _, _, ok := s.cutoff(time.Now(), p); ok {
+		t.Fatal("swept at threshold")
+	}
+	s.bytes = 101
+	if _, n, count, ok := s.cutoff(time.Now(), p); !ok || n != 22 || count != 2 {
+		t.Fatalf("trimmed %d bytes, %d entries", n, count)
+	}
+	s.bytes = 150
+	if _, n, _, ok := s.cutoff(time.Now(), p); !ok || n != 22 {
+		t.Fatalf("ignored recency floor: %d", n)
+	}
+}

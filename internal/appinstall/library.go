@@ -15,6 +15,7 @@ import (
 
 	"github.com/vrooli/api-core/retention"
 	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/vrooli/internal/appdata"
 	"github.com/vrooli/vrooli/internal/applist"
 	"github.com/vrooli/vrooli/internal/releaseinstall"
 	"github.com/vrooli/vrooli/internal/scenario"
@@ -162,7 +163,7 @@ func (a *Apps) Library(ctx context.Context) (Library, error) {
 	if err != nil {
 		return Library{}, err
 	}
-	library := Library{Site: siteStatus(kept), Unreadable: map[string]string{}}
+	library := Library{Site: siteStatus(kept), Unreadable: map[string]string{}, Verification: map[string]Verification{}}
 	for _, gone := range kept.List.GetWithdrawn() {
 		library.Withdrawn = append(library.Withdrawn, gone.GetId())
 	}
@@ -173,6 +174,11 @@ func (a *Apps) Library(ctx context.Context) (Library, error) {
 		}
 		if err != nil {
 			library.Unreadable[id] = err.Error()
+			// A failed signature alone cannot distinguish damaged files from
+			// a different installation. Only the owner survey can do that.
+			if a.bundled {
+				library.Verification[id] = VerificationUnreadable
+			}
 			continue
 		}
 		if view.Origin != "" || view.listed != nil {
@@ -207,26 +213,32 @@ func (a *Apps) keptData(ctx context.Context, library *Library) error {
 			continue
 		}
 		data := a.dataOf(id)
-		if a.bundled && !installed[id] {
-			if _, bad := library.Unreadable[id]; bad {
-				continue
-			}
+		if a.bundled {
 			_, owned, err := data.Ownership()
 			if err != nil {
-				library.Unreadable[id] = "The saved app data could not be verified for this installation."
+				class := verificationFromOwner(err)
+				library.Verification[id] = class
+				if _, bad := library.Unreadable[id]; !bad {
+					library.Unreadable[id] = class.Reason()
+				}
 				continue
 			}
 			if !owned {
 				continue
 			}
-			current, err := data.Look(ctx)
-			if err != nil {
-				library.Unreadable[id] = "The saved app data cannot be measured. Check access before adding this app again."
-			} else if !current.Nothing {
-				if library.RetainedBytes == nil {
-					library.RetainedBytes = map[string]uint64{}
+			if !installed[id] {
+				if _, bad := library.Unreadable[id]; bad {
+					continue
 				}
-				library.RetainedBytes[id] = current.Bytes
+				current, err := data.Look(ctx)
+				if err != nil {
+					library.Unreadable[id] = "The saved app data cannot be measured. Check access before adding this app again."
+				} else if !current.Nothing {
+					if library.RetainedBytes == nil {
+						library.RetainedBytes = map[string]uint64{}
+					}
+					library.RetainedBytes[id] = current.Bytes
+				}
 			}
 		}
 		copies, err := data.Copies()
@@ -455,6 +467,21 @@ func priceOf(price listv1.AppPrice) Price {
 		return PriceBuy
 	}
 	return ""
+}
+
+func verificationFromOwner(err error) Verification {
+	class, ok := appdata.OwnerClassOf(err)
+	if !ok {
+		return VerificationUnreadable
+	}
+	switch class {
+	case appdata.OwnerDifferentPublisher:
+		return VerificationOtherPublisher
+	case appdata.OwnerOtherInstallation:
+		return VerificationOtherInstallation
+	default:
+		return VerificationUnreadable
+	}
 }
 
 var errNoRuntime = errors.New("this program can look at apps but not change them")

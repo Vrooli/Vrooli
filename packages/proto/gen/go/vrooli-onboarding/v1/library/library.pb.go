@@ -1759,8 +1759,11 @@ type AppDetail struct {
 	KeptData []*KeptData `protobuf:"bytes,17,rep,name=kept_data,json=keptData,proto3" json:"kept_data,omitempty"`
 	// Current app data left by a removal. This is separate from older copies.
 	RetainedBytes *uint64 `protobuf:"varint,18,opt,name=retained_bytes,json=retainedBytes,proto3,oneof" json:"retained_bytes,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Computed by the requesting computer for the current caller and target.
+	// This hint is never a grant. OpenApp checks access again at use time.
+	CanOpenSharedDataset bool `protobuf:"varint,19,opt,name=can_open_shared_dataset,json=canOpenSharedDataset,proto3" json:"can_open_shared_dataset,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *AppDetail) Reset() {
@@ -1917,6 +1920,13 @@ func (x *AppDetail) GetRetainedBytes() uint64 {
 		return *x.RetainedBytes
 	}
 	return 0
+}
+
+func (x *AppDetail) GetCanOpenSharedDataset() bool {
+	if x != nil {
+		return x.CanOpenSharedDataset
+	}
+	return false
 }
 
 // Part is an engine: a program that runs in the background for several apps.
@@ -6354,7 +6364,7 @@ const file_vrooli_onboarding_v1_library_library_proto_rawDesc = "" +
 	"\x04Link\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
-	"\brequired\x18\x03 \x01(\bR\brequired\"\xe2\x06\n" +
+	"\brequired\x18\x03 \x01(\bR\brequired\"\x99\a\n" +
 	"\tAppDetail\x12:\n" +
 	"\x03app\x18\x01 \x01(\v2(.vrooli.vrooli_onboarding.v1.library.AppR\x03app\x12H\n" +
 	"\n" +
@@ -6376,7 +6386,8 @@ const file_vrooli_onboarding_v1_library_library_proto_rawDesc = "" +
 	"newVersion\x12\x19\n" +
 	"\blogs_url\x18\x10 \x01(\tR\alogsUrl\x12J\n" +
 	"\tkept_data\x18\x11 \x03(\v2-.vrooli.vrooli_onboarding.v1.library.KeptDataR\bkeptData\x12*\n" +
-	"\x0eretained_bytes\x18\x12 \x01(\x04H\x00R\rretainedBytes\x88\x01\x01B\x11\n" +
+	"\x0eretained_bytes\x18\x12 \x01(\x04H\x00R\rretainedBytes\x88\x01\x01\x125\n" +
+	"\x17can_open_shared_dataset\x18\x13 \x01(\bR\x14canOpenSharedDatasetB\x11\n" +
 	"\x0f_retained_bytes\"\xbe\x03\n" +
 	"\x04Part\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +

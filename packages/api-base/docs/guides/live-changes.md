@@ -35,6 +35,51 @@ const stop = watchLiveChanges({
 stop()
 ```
 
+## Shared React Query integration
+
+`createLiveQueryWatch(queryKey)` builds a framework-neutral subscription over
+`watchLiveChanges` for one React Query key. Call the returned subscribe function
+from each active, visible consumer and call its cleanup when that consumer hides
+or unmounts. Concurrent consumers of the same query client share one sequential
+watch; the watch stops when the last consumer leaves and resumes on reattach.
+
+```typescript
+import { createLiveQueryWatch } from '@vrooli/api-base'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
+
+const watchComputers = createLiveQueryWatch(['computers', 'list'])
+
+function useComputersLive(visible: boolean, generation: object) {
+  const client = useQueryClient()
+  useEffect(() => {
+    if (!visible) return
+    return watchComputers(client, {
+      request: (after, signal) => live.watchChanges(after, signal),
+      generation,
+      onDenied: () => resetToSignIn(),
+      onUnsupported: () => { /* keep the existing poll */ },
+    })
+  }, [client, visible, generation])
+}
+```
+
+- Refreshing cancels in-flight reads for the exact key before
+  `invalidateQueries(..., { throwOnError: true })`. A failed refresh does not
+  advance the cursor.
+- The subscription owns no cache state and never resets queries. A denial or an
+  unsupported feed (`Unimplemented` / `NotFound`) stops that generation's watch
+  and calls the optional `onDenied` / `onUnsupported` callback once. The latch
+  survives unmount and reacquire so a successful list refetch cannot re-arm an
+  unauthorized loop.
+- Replacing `generation` stops the previous watch immediately. Cleanups and
+  late callbacks from the old generation are ignored, and denial/unsupported
+  latches reset for the new generation.
+- A returning view can set `refreshIfUnavailable` for one normal read when
+  the feed is blocked. Concurrent observers share this read.
+- State is held in a `WeakMap` per watcher instance keyed by query client, with
+  no React imports, hooks, browser globals, or global mutation.
+
 ## RPC contract
 
 The request callback uses the application's generated Connect client for

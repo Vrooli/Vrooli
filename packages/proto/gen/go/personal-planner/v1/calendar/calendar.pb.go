@@ -8,7 +8,6 @@ package calendar_v1
 
 import (
 	shared "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/shared"
-	work "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -306,9 +305,13 @@ type CalendarEvent struct {
 	UpdatedAt          *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	Canceled           bool                   `protobuf:"varint,19,opt,name=canceled,proto3" json:"canceled,omitempty"`
 	// Free-text place ("Café Lune", "Phone", a meeting link).
-	Location      string `protobuf:"bytes,20,opt,name=location,proto3" json:"location,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Location  string `protobuf:"bytes,20,opt,name=location,proto3" json:"location,omitempty"`
+	EventKind string `protobuf:"bytes,21,opt,name=event_kind,json=eventKind,proto3" json:"event_kind,omitempty"`
+	// The original meal and nutrition references remain fixed across edits.
+	MealOrigin      *MealOrigin      `protobuf:"bytes,22,opt,name=meal_origin,json=mealOrigin,proto3" json:"meal_origin,omitempty"`
+	NutritionOrigin *NutritionOrigin `protobuf:"bytes,23,opt,name=nutrition_origin,json=nutritionOrigin,proto3" json:"nutrition_origin,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *CalendarEvent) Reset() {
@@ -481,6 +484,229 @@ func (x *CalendarEvent) GetLocation() string {
 	return ""
 }
 
+func (x *CalendarEvent) GetEventKind() string {
+	if x != nil {
+		return x.EventKind
+	}
+	return ""
+}
+
+func (x *CalendarEvent) GetMealOrigin() *MealOrigin {
+	if x != nil {
+		return x.MealOrigin
+	}
+	return nil
+}
+
+func (x *CalendarEvent) GetNutritionOrigin() *NutritionOrigin {
+	if x != nil {
+		return x.NutritionOrigin
+	}
+	return nil
+}
+
+// Captures the proposal selected when scheduling a meal.
+type MealOrigin struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId    string                 `protobuf:"bytes,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	PlannedDate    string                 `protobuf:"bytes,2,opt,name=planned_date,json=plannedDate,proto3" json:"planned_date,omitempty"`
+	Slot           string                 `protobuf:"bytes,3,opt,name=slot,proto3" json:"slot,omitempty"`
+	Purpose        string                 `protobuf:"bytes,4,opt,name=purpose,proto3" json:"purpose,omitempty"`
+	PlanRevision   string                 `protobuf:"bytes,5,opt,name=plan_revision,json=planRevision,proto3" json:"plan_revision,omitempty"`
+	RecipeId       string                 `protobuf:"bytes,6,opt,name=recipe_id,json=recipeId,proto3" json:"recipe_id,omitempty"`
+	RecipeRevision string                 `protobuf:"bytes,7,opt,name=recipe_revision,json=recipeRevision,proto3" json:"recipe_revision,omitempty"`
+	MethodId       string                 `protobuf:"bytes,8,opt,name=method_id,json=methodId,proto3" json:"method_id,omitempty"`
+	Timezone       string                 `protobuf:"bytes,9,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *MealOrigin) Reset() {
+	*x = MealOrigin{}
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MealOrigin) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MealOrigin) ProtoMessage() {}
+
+func (x *MealOrigin) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MealOrigin.ProtoReflect.Descriptor instead.
+func (*MealOrigin) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *MealOrigin) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *MealOrigin) GetPlannedDate() string {
+	if x != nil {
+		return x.PlannedDate
+	}
+	return ""
+}
+
+func (x *MealOrigin) GetSlot() string {
+	if x != nil {
+		return x.Slot
+	}
+	return ""
+}
+
+func (x *MealOrigin) GetPurpose() string {
+	if x != nil {
+		return x.Purpose
+	}
+	return ""
+}
+
+func (x *MealOrigin) GetPlanRevision() string {
+	if x != nil {
+		return x.PlanRevision
+	}
+	return ""
+}
+
+func (x *MealOrigin) GetRecipeId() string {
+	if x != nil {
+		return x.RecipeId
+	}
+	return ""
+}
+
+func (x *MealOrigin) GetRecipeRevision() string {
+	if x != nil {
+		return x.RecipeRevision
+	}
+	return ""
+}
+
+func (x *MealOrigin) GetMethodId() string {
+	if x != nil {
+		return x.MethodId
+	}
+	return ""
+}
+
+func (x *MealOrigin) GetTimezone() string {
+	if x != nil {
+		return x.Timezone
+	}
+	return ""
+}
+
+// Identifies the exact source event and plan used for the appointment.
+type NutritionOrigin struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	ContractVersion int32                  `protobuf:"varint,1,opt,name=contract_version,json=contractVersion,proto3" json:"contract_version,omitempty"`
+	WorkspaceId     string                 `protobuf:"bytes,2,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	SourceEventId   string                 `protobuf:"bytes,3,opt,name=source_event_id,json=sourceEventId,proto3" json:"source_event_id,omitempty"`
+	EventKind       string                 `protobuf:"bytes,4,opt,name=event_kind,json=eventKind,proto3" json:"event_kind,omitempty"`
+	PlanRevision    string                 `protobuf:"bytes,5,opt,name=plan_revision,json=planRevision,proto3" json:"plan_revision,omitempty"`
+	RecipeId        string                 `protobuf:"bytes,6,opt,name=recipe_id,json=recipeId,proto3" json:"recipe_id,omitempty"`
+	RecipeRevision  string                 `protobuf:"bytes,7,opt,name=recipe_revision,json=recipeRevision,proto3" json:"recipe_revision,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *NutritionOrigin) Reset() {
+	*x = NutritionOrigin{}
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NutritionOrigin) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NutritionOrigin) ProtoMessage() {}
+
+func (x *NutritionOrigin) ProtoReflect() protoreflect.Message {
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NutritionOrigin.ProtoReflect.Descriptor instead.
+func (*NutritionOrigin) Descriptor() ([]byte, []int) {
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *NutritionOrigin) GetContractVersion() int32 {
+	if x != nil {
+		return x.ContractVersion
+	}
+	return 0
+}
+
+func (x *NutritionOrigin) GetWorkspaceId() string {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return ""
+}
+
+func (x *NutritionOrigin) GetSourceEventId() string {
+	if x != nil {
+		return x.SourceEventId
+	}
+	return ""
+}
+
+func (x *NutritionOrigin) GetEventKind() string {
+	if x != nil {
+		return x.EventKind
+	}
+	return ""
+}
+
+func (x *NutritionOrigin) GetPlanRevision() string {
+	if x != nil {
+		return x.PlanRevision
+	}
+	return ""
+}
+
+func (x *NutritionOrigin) GetRecipeId() string {
+	if x != nil {
+		return x.RecipeId
+	}
+	return ""
+}
+
+func (x *NutritionOrigin) GetRecipeRevision() string {
+	if x != nil {
+		return x.RecipeRevision
+	}
+	return ""
+}
+
 type ListEventsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Inclusive local civil-date range in the planner timezone.
@@ -492,7 +718,7 @@ type ListEventsRequest struct {
 
 func (x *ListEventsRequest) Reset() {
 	*x = ListEventsRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[1]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -504,7 +730,7 @@ func (x *ListEventsRequest) String() string {
 func (*ListEventsRequest) ProtoMessage() {}
 
 func (x *ListEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[1]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -517,7 +743,7 @@ func (x *ListEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListEventsRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{1}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ListEventsRequest) GetStartLocalDate() string {
@@ -543,7 +769,7 @@ type ListEventsResponse struct {
 
 func (x *ListEventsResponse) Reset() {
 	*x = ListEventsResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[2]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -555,7 +781,7 @@ func (x *ListEventsResponse) String() string {
 func (*ListEventsResponse) ProtoMessage() {}
 
 func (x *ListEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[2]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -568,7 +794,7 @@ func (x *ListEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListEventsResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{2}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListEventsResponse) GetEvents() []*CalendarEvent {
@@ -587,7 +813,7 @@ type GetEventRequest struct {
 
 func (x *GetEventRequest) Reset() {
 	*x = GetEventRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[3]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -599,7 +825,7 @@ func (x *GetEventRequest) String() string {
 func (*GetEventRequest) ProtoMessage() {}
 
 func (x *GetEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[3]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -612,7 +838,7 @@ func (x *GetEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEventRequest.ProtoReflect.Descriptor instead.
 func (*GetEventRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{3}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetEventRequest) GetEventId() string {
@@ -631,7 +857,7 @@ type GetEventResponse struct {
 
 func (x *GetEventResponse) Reset() {
 	*x = GetEventResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[4]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -643,7 +869,7 @@ func (x *GetEventResponse) String() string {
 func (*GetEventResponse) ProtoMessage() {}
 
 func (x *GetEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[4]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -656,7 +882,7 @@ func (x *GetEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEventResponse.ProtoReflect.Descriptor instead.
 func (*GetEventResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{4}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetEventResponse) GetEvent() *CalendarEvent {
@@ -675,7 +901,7 @@ type GetEventCommandStatusRequest struct {
 
 func (x *GetEventCommandStatusRequest) Reset() {
 	*x = GetEventCommandStatusRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[5]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -687,7 +913,7 @@ func (x *GetEventCommandStatusRequest) String() string {
 func (*GetEventCommandStatusRequest) ProtoMessage() {}
 
 func (x *GetEventCommandStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[5]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -700,7 +926,7 @@ func (x *GetEventCommandStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEventCommandStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetEventCommandStatusRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{5}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetEventCommandStatusRequest) GetIdempotencyKey() string {
@@ -719,7 +945,7 @@ type GetEventCommandStatusResponse struct {
 
 func (x *GetEventCommandStatusResponse) Reset() {
 	*x = GetEventCommandStatusResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[6]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -731,7 +957,7 @@ func (x *GetEventCommandStatusResponse) String() string {
 func (*GetEventCommandStatusResponse) ProtoMessage() {}
 
 func (x *GetEventCommandStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[6]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -744,7 +970,7 @@ func (x *GetEventCommandStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEventCommandStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetEventCommandStatusResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{6}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetEventCommandStatusResponse) GetEvent() *CalendarEvent {
@@ -765,7 +991,7 @@ type CreateEventRequest struct {
 
 func (x *CreateEventRequest) Reset() {
 	*x = CreateEventRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[7]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -777,7 +1003,7 @@ func (x *CreateEventRequest) String() string {
 func (*CreateEventRequest) ProtoMessage() {}
 
 func (x *CreateEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[7]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -790,7 +1016,7 @@ func (x *CreateEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateEventRequest.ProtoReflect.Descriptor instead.
 func (*CreateEventRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{7}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CreateEventRequest) GetEvent() *CalendarEvent {
@@ -816,7 +1042,7 @@ type CreateEventResponse struct {
 
 func (x *CreateEventResponse) Reset() {
 	*x = CreateEventResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[8]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -828,7 +1054,7 @@ func (x *CreateEventResponse) String() string {
 func (*CreateEventResponse) ProtoMessage() {}
 
 func (x *CreateEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[8]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -841,7 +1067,7 @@ func (x *CreateEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateEventResponse.ProtoReflect.Descriptor instead.
 func (*CreateEventResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{8}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CreateEventResponse) GetEvent() *CalendarEvent {
@@ -861,7 +1087,7 @@ type UpdateEventRequest struct {
 
 func (x *UpdateEventRequest) Reset() {
 	*x = UpdateEventRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[9]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -873,7 +1099,7 @@ func (x *UpdateEventRequest) String() string {
 func (*UpdateEventRequest) ProtoMessage() {}
 
 func (x *UpdateEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[9]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -886,7 +1112,7 @@ func (x *UpdateEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateEventRequest.ProtoReflect.Descriptor instead.
 func (*UpdateEventRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{9}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UpdateEventRequest) GetEvent() *CalendarEvent {
@@ -912,7 +1138,7 @@ type UpdateEventResponse struct {
 
 func (x *UpdateEventResponse) Reset() {
 	*x = UpdateEventResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[10]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -924,7 +1150,7 @@ func (x *UpdateEventResponse) String() string {
 func (*UpdateEventResponse) ProtoMessage() {}
 
 func (x *UpdateEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[10]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -937,7 +1163,7 @@ func (x *UpdateEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateEventResponse.ProtoReflect.Descriptor instead.
 func (*UpdateEventResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{10}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UpdateEventResponse) GetEvent() *CalendarEvent {
@@ -958,7 +1184,7 @@ type SetEventCanceledRequest struct {
 
 func (x *SetEventCanceledRequest) Reset() {
 	*x = SetEventCanceledRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[11]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -970,7 +1196,7 @@ func (x *SetEventCanceledRequest) String() string {
 func (*SetEventCanceledRequest) ProtoMessage() {}
 
 func (x *SetEventCanceledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[11]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -983,7 +1209,7 @@ func (x *SetEventCanceledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetEventCanceledRequest.ProtoReflect.Descriptor instead.
 func (*SetEventCanceledRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{11}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SetEventCanceledRequest) GetEventId() string {
@@ -1016,7 +1242,7 @@ type SetEventCanceledResponse struct {
 
 func (x *SetEventCanceledResponse) Reset() {
 	*x = SetEventCanceledResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[12]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1028,7 +1254,7 @@ func (x *SetEventCanceledResponse) String() string {
 func (*SetEventCanceledResponse) ProtoMessage() {}
 
 func (x *SetEventCanceledResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[12]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1041,7 +1267,7 @@ func (x *SetEventCanceledResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetEventCanceledResponse.ProtoReflect.Descriptor instead.
 func (*SetEventCanceledResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{12}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SetEventCanceledResponse) GetEvent() *CalendarEvent {
@@ -1080,7 +1306,7 @@ type Allocation struct {
 
 func (x *Allocation) Reset() {
 	*x = Allocation{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[13]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1092,7 +1318,7 @@ func (x *Allocation) String() string {
 func (*Allocation) ProtoMessage() {}
 
 func (x *Allocation) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[13]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1105,7 +1331,7 @@ func (x *Allocation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Allocation.ProtoReflect.Descriptor instead.
 func (*Allocation) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{13}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Allocation) GetId() string {
@@ -1237,7 +1463,7 @@ type ListTodayAllocationsRequest struct {
 
 func (x *ListTodayAllocationsRequest) Reset() {
 	*x = ListTodayAllocationsRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[14]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1249,7 +1475,7 @@ func (x *ListTodayAllocationsRequest) String() string {
 func (*ListTodayAllocationsRequest) ProtoMessage() {}
 
 func (x *ListTodayAllocationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[14]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1262,7 +1488,7 @@ func (x *ListTodayAllocationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTodayAllocationsRequest.ProtoReflect.Descriptor instead.
 func (*ListTodayAllocationsRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{14}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListTodayAllocationsRequest) GetLocalDate() string {
@@ -1294,14 +1520,14 @@ type ListTodayAllocationsResponse struct {
 	Timezone  string     `protobuf:"bytes,14,opt,name=timezone,proto3" json:"timezone,omitempty"`
 	// Start restrictions keyed by work item ID. Allocations remain visible
 	// and continue to account for accepted time while work is blocked.
-	WorkReadiness map[string]*work.WorkReadiness `protobuf:"bytes,15,rep,name=work_readiness,json=workReadiness,proto3" json:"work_readiness,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	WorkReadiness map[string]*shared.WorkReadiness `protobuf:"bytes,15,rep,name=work_readiness,json=workReadiness,proto3" json:"work_readiness,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListTodayAllocationsResponse) Reset() {
 	*x = ListTodayAllocationsResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[15]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1313,7 +1539,7 @@ func (x *ListTodayAllocationsResponse) String() string {
 func (*ListTodayAllocationsResponse) ProtoMessage() {}
 
 func (x *ListTodayAllocationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[15]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1326,7 +1552,7 @@ func (x *ListTodayAllocationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTodayAllocationsResponse.ProtoReflect.Descriptor instead.
 func (*ListTodayAllocationsResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{15}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListTodayAllocationsResponse) GetAllocations() []*Allocation {
@@ -1427,7 +1653,7 @@ func (x *ListTodayAllocationsResponse) GetTimezone() string {
 	return ""
 }
 
-func (x *ListTodayAllocationsResponse) GetWorkReadiness() map[string]*work.WorkReadiness {
+func (x *ListTodayAllocationsResponse) GetWorkReadiness() map[string]*shared.WorkReadiness {
 	if x != nil {
 		return x.WorkReadiness
 	}
@@ -1462,7 +1688,7 @@ type CapacityTotals struct {
 
 func (x *CapacityTotals) Reset() {
 	*x = CapacityTotals{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[16]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1474,7 +1700,7 @@ func (x *CapacityTotals) String() string {
 func (*CapacityTotals) ProtoMessage() {}
 
 func (x *CapacityTotals) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[16]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1487,7 +1713,7 @@ func (x *CapacityTotals) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapacityTotals.ProtoReflect.Descriptor instead.
 func (*CapacityTotals) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{16}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CapacityTotals) GetAvailabilityMinutes() int32 {
@@ -1596,7 +1822,7 @@ type DayHold struct {
 
 func (x *DayHold) Reset() {
 	*x = DayHold{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[17]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1608,7 +1834,7 @@ func (x *DayHold) String() string {
 func (*DayHold) ProtoMessage() {}
 
 func (x *DayHold) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[17]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1621,7 +1847,7 @@ func (x *DayHold) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DayHold.ProtoReflect.Descriptor instead.
 func (*DayHold) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{17}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DayHold) GetId() string {
@@ -1677,7 +1903,7 @@ type ListAllocationsRequest struct {
 
 func (x *ListAllocationsRequest) Reset() {
 	*x = ListAllocationsRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[18]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1689,7 +1915,7 @@ func (x *ListAllocationsRequest) String() string {
 func (*ListAllocationsRequest) ProtoMessage() {}
 
 func (x *ListAllocationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[18]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1702,7 +1928,7 @@ func (x *ListAllocationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAllocationsRequest.ProtoReflect.Descriptor instead.
 func (*ListAllocationsRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{18}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListAllocationsRequest) GetStartLocalDate() string {
@@ -1728,7 +1954,7 @@ type ListAllocationsResponse struct {
 
 func (x *ListAllocationsResponse) Reset() {
 	*x = ListAllocationsResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[19]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1740,7 +1966,7 @@ func (x *ListAllocationsResponse) String() string {
 func (*ListAllocationsResponse) ProtoMessage() {}
 
 func (x *ListAllocationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[19]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1753,7 +1979,7 @@ func (x *ListAllocationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAllocationsResponse.ProtoReflect.Descriptor instead.
 func (*ListAllocationsResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{19}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListAllocationsResponse) GetAllocations() []*Allocation {
@@ -1777,7 +2003,7 @@ type CreateAllocationRequest struct {
 
 func (x *CreateAllocationRequest) Reset() {
 	*x = CreateAllocationRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[20]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1789,7 +2015,7 @@ func (x *CreateAllocationRequest) String() string {
 func (*CreateAllocationRequest) ProtoMessage() {}
 
 func (x *CreateAllocationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[20]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1802,7 +2028,7 @@ func (x *CreateAllocationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAllocationRequest.ProtoReflect.Descriptor instead.
 func (*CreateAllocationRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{20}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CreateAllocationRequest) GetWorkItemId() string {
@@ -1856,7 +2082,7 @@ type CreateAllocationResponse struct {
 
 func (x *CreateAllocationResponse) Reset() {
 	*x = CreateAllocationResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[21]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1868,7 +2094,7 @@ func (x *CreateAllocationResponse) String() string {
 func (*CreateAllocationResponse) ProtoMessage() {}
 
 func (x *CreateAllocationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[21]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1881,7 +2107,7 @@ func (x *CreateAllocationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAllocationResponse.ProtoReflect.Descriptor instead.
 func (*CreateAllocationResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{21}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CreateAllocationResponse) GetAllocation() *Allocation {
@@ -1903,7 +2129,7 @@ type PreviewAllocationRequest struct {
 
 func (x *PreviewAllocationRequest) Reset() {
 	*x = PreviewAllocationRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[22]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1915,7 +2141,7 @@ func (x *PreviewAllocationRequest) String() string {
 func (*PreviewAllocationRequest) ProtoMessage() {}
 
 func (x *PreviewAllocationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[22]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1928,7 +2154,7 @@ func (x *PreviewAllocationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewAllocationRequest.ProtoReflect.Descriptor instead.
 func (*PreviewAllocationRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{22}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *PreviewAllocationRequest) GetWorkItemId() string {
@@ -1976,7 +2202,7 @@ type PlacementProposal struct {
 
 func (x *PlacementProposal) Reset() {
 	*x = PlacementProposal{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[23]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1988,7 +2214,7 @@ func (x *PlacementProposal) String() string {
 func (*PlacementProposal) ProtoMessage() {}
 
 func (x *PlacementProposal) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[23]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2001,7 +2227,7 @@ func (x *PlacementProposal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlacementProposal.ProtoReflect.Descriptor instead.
 func (*PlacementProposal) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{23}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *PlacementProposal) GetId() string {
@@ -2076,7 +2302,7 @@ type PreviewAllocationResponse struct {
 
 func (x *PreviewAllocationResponse) Reset() {
 	*x = PreviewAllocationResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[24]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2088,7 +2314,7 @@ func (x *PreviewAllocationResponse) String() string {
 func (*PreviewAllocationResponse) ProtoMessage() {}
 
 func (x *PreviewAllocationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[24]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2101,7 +2327,7 @@ func (x *PreviewAllocationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewAllocationResponse.ProtoReflect.Descriptor instead.
 func (*PreviewAllocationResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{24}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *PreviewAllocationResponse) GetProposal() *PlacementProposal {
@@ -2122,7 +2348,7 @@ type ApplyAllocationProposalRequest struct {
 
 func (x *ApplyAllocationProposalRequest) Reset() {
 	*x = ApplyAllocationProposalRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[25]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2134,7 +2360,7 @@ func (x *ApplyAllocationProposalRequest) String() string {
 func (*ApplyAllocationProposalRequest) ProtoMessage() {}
 
 func (x *ApplyAllocationProposalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[25]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2147,7 +2373,7 @@ func (x *ApplyAllocationProposalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyAllocationProposalRequest.ProtoReflect.Descriptor instead.
 func (*ApplyAllocationProposalRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{25}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ApplyAllocationProposalRequest) GetProposalId() string {
@@ -2180,7 +2406,7 @@ type ApplyAllocationProposalResponse struct {
 
 func (x *ApplyAllocationProposalResponse) Reset() {
 	*x = ApplyAllocationProposalResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[26]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2192,7 +2418,7 @@ func (x *ApplyAllocationProposalResponse) String() string {
 func (*ApplyAllocationProposalResponse) ProtoMessage() {}
 
 func (x *ApplyAllocationProposalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[26]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2205,7 +2431,7 @@ func (x *ApplyAllocationProposalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyAllocationProposalResponse.ProtoReflect.Descriptor instead.
 func (*ApplyAllocationProposalResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{26}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ApplyAllocationProposalResponse) GetAllocation() *Allocation {
@@ -2228,7 +2454,7 @@ type ScheduleWorkPolicy struct {
 
 func (x *ScheduleWorkPolicy) Reset() {
 	*x = ScheduleWorkPolicy{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[27]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2240,7 +2466,7 @@ func (x *ScheduleWorkPolicy) String() string {
 func (*ScheduleWorkPolicy) ProtoMessage() {}
 
 func (x *ScheduleWorkPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[27]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2253,7 +2479,7 @@ func (x *ScheduleWorkPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScheduleWorkPolicy.ProtoReflect.Descriptor instead.
 func (*ScheduleWorkPolicy) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{27}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ScheduleWorkPolicy) GetWorkItemId() string {
@@ -2293,7 +2519,7 @@ type PreviewScheduleRequest struct {
 
 func (x *PreviewScheduleRequest) Reset() {
 	*x = PreviewScheduleRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[28]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2305,7 +2531,7 @@ func (x *PreviewScheduleRequest) String() string {
 func (*PreviewScheduleRequest) ProtoMessage() {}
 
 func (x *PreviewScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[28]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2318,7 +2544,7 @@ func (x *PreviewScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewScheduleRequest.ProtoReflect.Descriptor instead.
 func (*PreviewScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{28}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *PreviewScheduleRequest) GetLocalDate() string {
@@ -2372,7 +2598,7 @@ type ProposedPlacement struct {
 
 func (x *ProposedPlacement) Reset() {
 	*x = ProposedPlacement{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[29]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2384,7 +2610,7 @@ func (x *ProposedPlacement) String() string {
 func (*ProposedPlacement) ProtoMessage() {}
 
 func (x *ProposedPlacement) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[29]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2397,7 +2623,7 @@ func (x *ProposedPlacement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProposedPlacement.ProtoReflect.Descriptor instead.
 func (*ProposedPlacement) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{29}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ProposedPlacement) GetWorkItemId() string {
@@ -2471,7 +2697,7 @@ type ScheduleProposal struct {
 
 func (x *ScheduleProposal) Reset() {
 	*x = ScheduleProposal{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[30]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2483,7 +2709,7 @@ func (x *ScheduleProposal) String() string {
 func (*ScheduleProposal) ProtoMessage() {}
 
 func (x *ScheduleProposal) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[30]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2496,7 +2722,7 @@ func (x *ScheduleProposal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScheduleProposal.ProtoReflect.Descriptor instead.
 func (*ScheduleProposal) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{30}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ScheduleProposal) GetId() string {
@@ -2557,7 +2783,7 @@ type PreviewScheduleResponse struct {
 
 func (x *PreviewScheduleResponse) Reset() {
 	*x = PreviewScheduleResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[31]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2569,7 +2795,7 @@ func (x *PreviewScheduleResponse) String() string {
 func (*PreviewScheduleResponse) ProtoMessage() {}
 
 func (x *PreviewScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[31]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2582,7 +2808,7 @@ func (x *PreviewScheduleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewScheduleResponse.ProtoReflect.Descriptor instead.
 func (*PreviewScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{31}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *PreviewScheduleResponse) GetProposal() *ScheduleProposal {
@@ -2609,7 +2835,7 @@ type StartSchedulePreviewRequest struct {
 
 func (x *StartSchedulePreviewRequest) Reset() {
 	*x = StartSchedulePreviewRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[32]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2621,7 +2847,7 @@ func (x *StartSchedulePreviewRequest) String() string {
 func (*StartSchedulePreviewRequest) ProtoMessage() {}
 
 func (x *StartSchedulePreviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[32]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2634,7 +2860,7 @@ func (x *StartSchedulePreviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartSchedulePreviewRequest.ProtoReflect.Descriptor instead.
 func (*StartSchedulePreviewRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{32}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *StartSchedulePreviewRequest) GetRequestKey() string {
@@ -2689,7 +2915,7 @@ type GetSchedulePreviewJobRequest struct {
 
 func (x *GetSchedulePreviewJobRequest) Reset() {
 	*x = GetSchedulePreviewJobRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[33]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2701,7 +2927,7 @@ func (x *GetSchedulePreviewJobRequest) String() string {
 func (*GetSchedulePreviewJobRequest) ProtoMessage() {}
 
 func (x *GetSchedulePreviewJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[33]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2714,7 +2940,7 @@ func (x *GetSchedulePreviewJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSchedulePreviewJobRequest.ProtoReflect.Descriptor instead.
 func (*GetSchedulePreviewJobRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{33}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *GetSchedulePreviewJobRequest) GetJobId() string {
@@ -2733,7 +2959,7 @@ type CancelSchedulePreviewJobRequest struct {
 
 func (x *CancelSchedulePreviewJobRequest) Reset() {
 	*x = CancelSchedulePreviewJobRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[34]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2745,7 +2971,7 @@ func (x *CancelSchedulePreviewJobRequest) String() string {
 func (*CancelSchedulePreviewJobRequest) ProtoMessage() {}
 
 func (x *CancelSchedulePreviewJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[34]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2758,7 +2984,7 @@ func (x *CancelSchedulePreviewJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelSchedulePreviewJobRequest.ProtoReflect.Descriptor instead.
 func (*CancelSchedulePreviewJobRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{34}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *CancelSchedulePreviewJobRequest) GetJobId() string {
@@ -2786,7 +3012,7 @@ type SchedulePreviewJob struct {
 
 func (x *SchedulePreviewJob) Reset() {
 	*x = SchedulePreviewJob{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[35]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2798,7 +3024,7 @@ func (x *SchedulePreviewJob) String() string {
 func (*SchedulePreviewJob) ProtoMessage() {}
 
 func (x *SchedulePreviewJob) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[35]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2811,7 +3037,7 @@ func (x *SchedulePreviewJob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SchedulePreviewJob.ProtoReflect.Descriptor instead.
 func (*SchedulePreviewJob) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{35}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *SchedulePreviewJob) GetId() string {
@@ -2872,7 +3098,7 @@ type SchedulePreviewJobResponse struct {
 
 func (x *SchedulePreviewJobResponse) Reset() {
 	*x = SchedulePreviewJobResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[36]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2884,7 +3110,7 @@ func (x *SchedulePreviewJobResponse) String() string {
 func (*SchedulePreviewJobResponse) ProtoMessage() {}
 
 func (x *SchedulePreviewJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[36]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2897,7 +3123,7 @@ func (x *SchedulePreviewJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SchedulePreviewJobResponse.ProtoReflect.Descriptor instead.
 func (*SchedulePreviewJobResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{36}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SchedulePreviewJobResponse) GetJob() *SchedulePreviewJob {
@@ -2920,7 +3146,7 @@ type ApplyScheduleProposalRequest struct {
 
 func (x *ApplyScheduleProposalRequest) Reset() {
 	*x = ApplyScheduleProposalRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[37]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2932,7 +3158,7 @@ func (x *ApplyScheduleProposalRequest) String() string {
 func (*ApplyScheduleProposalRequest) ProtoMessage() {}
 
 func (x *ApplyScheduleProposalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[37]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2945,7 +3171,7 @@ func (x *ApplyScheduleProposalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyScheduleProposalRequest.ProtoReflect.Descriptor instead.
 func (*ApplyScheduleProposalRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{37}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ApplyScheduleProposalRequest) GetProposalId() string {
@@ -2985,7 +3211,7 @@ type ApplyScheduleProposalResponse struct {
 
 func (x *ApplyScheduleProposalResponse) Reset() {
 	*x = ApplyScheduleProposalResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[38]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2997,7 +3223,7 @@ func (x *ApplyScheduleProposalResponse) String() string {
 func (*ApplyScheduleProposalResponse) ProtoMessage() {}
 
 func (x *ApplyScheduleProposalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[38]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3010,7 +3236,7 @@ func (x *ApplyScheduleProposalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyScheduleProposalResponse.ProtoReflect.Descriptor instead.
 func (*ApplyScheduleProposalResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{38}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ApplyScheduleProposalResponse) GetAllocations() []*Allocation {
@@ -3030,7 +3256,7 @@ type MoveAllocation struct {
 
 func (x *MoveAllocation) Reset() {
 	*x = MoveAllocation{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[39]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3042,7 +3268,7 @@ func (x *MoveAllocation) String() string {
 func (*MoveAllocation) ProtoMessage() {}
 
 func (x *MoveAllocation) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[39]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3055,7 +3281,7 @@ func (x *MoveAllocation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveAllocation.ProtoReflect.Descriptor instead.
 func (*MoveAllocation) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{39}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *MoveAllocation) GetLocalDate() string {
@@ -3084,7 +3310,7 @@ type SplitAllocation struct {
 
 func (x *SplitAllocation) Reset() {
 	*x = SplitAllocation{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[40]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3096,7 +3322,7 @@ func (x *SplitAllocation) String() string {
 func (*SplitAllocation) ProtoMessage() {}
 
 func (x *SplitAllocation) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[40]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3109,7 +3335,7 @@ func (x *SplitAllocation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SplitAllocation.ProtoReflect.Descriptor instead.
 func (*SplitAllocation) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{40}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *SplitAllocation) GetLocalDate() string {
@@ -3148,7 +3374,7 @@ type CancelAllocation struct {
 
 func (x *CancelAllocation) Reset() {
 	*x = CancelAllocation{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[41]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3160,7 +3386,7 @@ func (x *CancelAllocation) String() string {
 func (*CancelAllocation) ProtoMessage() {}
 
 func (x *CancelAllocation) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[41]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3173,7 +3399,7 @@ func (x *CancelAllocation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelAllocation.ProtoReflect.Descriptor instead.
 func (*CancelAllocation) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{41}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{43}
 }
 
 type SetAllocationLock struct {
@@ -3185,7 +3411,7 @@ type SetAllocationLock struct {
 
 func (x *SetAllocationLock) Reset() {
 	*x = SetAllocationLock{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[42]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3197,7 +3423,7 @@ func (x *SetAllocationLock) String() string {
 func (*SetAllocationLock) ProtoMessage() {}
 
 func (x *SetAllocationLock) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[42]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3210,7 +3436,7 @@ func (x *SetAllocationLock) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAllocationLock.ProtoReflect.Descriptor instead.
 func (*SetAllocationLock) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{42}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *SetAllocationLock) GetLocked() bool {
@@ -3230,7 +3456,7 @@ type UnpinAllocation struct {
 
 func (x *UnpinAllocation) Reset() {
 	*x = UnpinAllocation{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[43]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3242,7 +3468,7 @@ func (x *UnpinAllocation) String() string {
 func (*UnpinAllocation) ProtoMessage() {}
 
 func (x *UnpinAllocation) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[43]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3255,7 +3481,7 @@ func (x *UnpinAllocation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpinAllocation.ProtoReflect.Descriptor instead.
 func (*UnpinAllocation) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{43}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{45}
 }
 
 type ChangeAllocationRequest struct {
@@ -3277,7 +3503,7 @@ type ChangeAllocationRequest struct {
 
 func (x *ChangeAllocationRequest) Reset() {
 	*x = ChangeAllocationRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[44]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3289,7 +3515,7 @@ func (x *ChangeAllocationRequest) String() string {
 func (*ChangeAllocationRequest) ProtoMessage() {}
 
 func (x *ChangeAllocationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[44]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3302,7 +3528,7 @@ func (x *ChangeAllocationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeAllocationRequest.ProtoReflect.Descriptor instead.
 func (*ChangeAllocationRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{44}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ChangeAllocationRequest) GetAllocationId() string {
@@ -3421,7 +3647,7 @@ type ChangeAllocationResponse struct {
 
 func (x *ChangeAllocationResponse) Reset() {
 	*x = ChangeAllocationResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[45]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3433,7 +3659,7 @@ func (x *ChangeAllocationResponse) String() string {
 func (*ChangeAllocationResponse) ProtoMessage() {}
 
 func (x *ChangeAllocationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[45]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3446,7 +3672,7 @@ func (x *ChangeAllocationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeAllocationResponse.ProtoReflect.Descriptor instead.
 func (*ChangeAllocationResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{45}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ChangeAllocationResponse) GetAllocations() []*Allocation {
@@ -3466,7 +3692,7 @@ type UndoProposalRequest struct {
 
 func (x *UndoProposalRequest) Reset() {
 	*x = UndoProposalRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[46]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3478,7 +3704,7 @@ func (x *UndoProposalRequest) String() string {
 func (*UndoProposalRequest) ProtoMessage() {}
 
 func (x *UndoProposalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[46]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3491,7 +3717,7 @@ func (x *UndoProposalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoProposalRequest.ProtoReflect.Descriptor instead.
 func (*UndoProposalRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{46}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *UndoProposalRequest) GetProposalId() string {
@@ -3519,7 +3745,7 @@ type UndoProposalResponse struct {
 
 func (x *UndoProposalResponse) Reset() {
 	*x = UndoProposalResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[47]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3531,7 +3757,7 @@ func (x *UndoProposalResponse) String() string {
 func (*UndoProposalResponse) ProtoMessage() {}
 
 func (x *UndoProposalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[47]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3544,7 +3770,7 @@ func (x *UndoProposalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoProposalResponse.ProtoReflect.Descriptor instead.
 func (*UndoProposalResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{47}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *UndoProposalResponse) GetAllocations() []*Allocation {
@@ -3577,7 +3803,7 @@ type CarryForwardAllocationRequest struct {
 
 func (x *CarryForwardAllocationRequest) Reset() {
 	*x = CarryForwardAllocationRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[48]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3589,7 +3815,7 @@ func (x *CarryForwardAllocationRequest) String() string {
 func (*CarryForwardAllocationRequest) ProtoMessage() {}
 
 func (x *CarryForwardAllocationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[48]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3602,7 +3828,7 @@ func (x *CarryForwardAllocationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CarryForwardAllocationRequest.ProtoReflect.Descriptor instead.
 func (*CarryForwardAllocationRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{48}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *CarryForwardAllocationRequest) GetAllocationId() string {
@@ -3642,7 +3868,7 @@ type CarryForwardAllocationResponse struct {
 
 func (x *CarryForwardAllocationResponse) Reset() {
 	*x = CarryForwardAllocationResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[49]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3654,7 +3880,7 @@ func (x *CarryForwardAllocationResponse) String() string {
 func (*CarryForwardAllocationResponse) ProtoMessage() {}
 
 func (x *CarryForwardAllocationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[49]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3667,7 +3893,7 @@ func (x *CarryForwardAllocationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CarryForwardAllocationResponse.ProtoReflect.Descriptor instead.
 func (*CarryForwardAllocationResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{49}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *CarryForwardAllocationResponse) GetAllocation() *Allocation {
@@ -3697,7 +3923,7 @@ type Routine struct {
 
 func (x *Routine) Reset() {
 	*x = Routine{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[50]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3709,7 +3935,7 @@ func (x *Routine) String() string {
 func (*Routine) ProtoMessage() {}
 
 func (x *Routine) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[50]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3722,7 +3948,7 @@ func (x *Routine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Routine.ProtoReflect.Descriptor instead.
 func (*Routine) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{50}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *Routine) GetId() string {
@@ -3827,7 +4053,7 @@ type RoutineOccurrence struct {
 
 func (x *RoutineOccurrence) Reset() {
 	*x = RoutineOccurrence{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[51]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3839,7 +4065,7 @@ func (x *RoutineOccurrence) String() string {
 func (*RoutineOccurrence) ProtoMessage() {}
 
 func (x *RoutineOccurrence) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[51]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3852,7 +4078,7 @@ func (x *RoutineOccurrence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoutineOccurrence.ProtoReflect.Descriptor instead.
 func (*RoutineOccurrence) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{51}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *RoutineOccurrence) GetRoutineId() string {
@@ -3926,7 +4152,7 @@ type ListRoutinesRequest struct {
 
 func (x *ListRoutinesRequest) Reset() {
 	*x = ListRoutinesRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[52]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3938,7 +4164,7 @@ func (x *ListRoutinesRequest) String() string {
 func (*ListRoutinesRequest) ProtoMessage() {}
 
 func (x *ListRoutinesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[52]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3951,7 +4177,7 @@ func (x *ListRoutinesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRoutinesRequest.ProtoReflect.Descriptor instead.
 func (*ListRoutinesRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{52}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{54}
 }
 
 type ListRoutinesResponse struct {
@@ -3963,7 +4189,7 @@ type ListRoutinesResponse struct {
 
 func (x *ListRoutinesResponse) Reset() {
 	*x = ListRoutinesResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[53]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3975,7 +4201,7 @@ func (x *ListRoutinesResponse) String() string {
 func (*ListRoutinesResponse) ProtoMessage() {}
 
 func (x *ListRoutinesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[53]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3988,7 +4214,7 @@ func (x *ListRoutinesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRoutinesResponse.ProtoReflect.Descriptor instead.
 func (*ListRoutinesResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{53}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ListRoutinesResponse) GetRoutines() []*Routine {
@@ -4015,7 +4241,7 @@ type CreateRoutineRequest struct {
 
 func (x *CreateRoutineRequest) Reset() {
 	*x = CreateRoutineRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[54]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4027,7 +4253,7 @@ func (x *CreateRoutineRequest) String() string {
 func (*CreateRoutineRequest) ProtoMessage() {}
 
 func (x *CreateRoutineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[54]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4040,7 +4266,7 @@ func (x *CreateRoutineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRoutineRequest.ProtoReflect.Descriptor instead.
 func (*CreateRoutineRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{54}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *CreateRoutineRequest) GetTitle() string {
@@ -4115,7 +4341,7 @@ type CreateRoutineResponse struct {
 
 func (x *CreateRoutineResponse) Reset() {
 	*x = CreateRoutineResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[55]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4127,7 +4353,7 @@ func (x *CreateRoutineResponse) String() string {
 func (*CreateRoutineResponse) ProtoMessage() {}
 
 func (x *CreateRoutineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[55]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4140,7 +4366,7 @@ func (x *CreateRoutineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateRoutineResponse.ProtoReflect.Descriptor instead.
 func (*CreateRoutineResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{55}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *CreateRoutineResponse) GetRoutine() *Routine {
@@ -4160,7 +4386,7 @@ type ListRoutineOccurrencesRequest struct {
 
 func (x *ListRoutineOccurrencesRequest) Reset() {
 	*x = ListRoutineOccurrencesRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[56]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4172,7 +4398,7 @@ func (x *ListRoutineOccurrencesRequest) String() string {
 func (*ListRoutineOccurrencesRequest) ProtoMessage() {}
 
 func (x *ListRoutineOccurrencesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[56]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4185,7 +4411,7 @@ func (x *ListRoutineOccurrencesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRoutineOccurrencesRequest.ProtoReflect.Descriptor instead.
 func (*ListRoutineOccurrencesRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{56}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ListRoutineOccurrencesRequest) GetStartLocalDate() string {
@@ -4211,7 +4437,7 @@ type ListRoutineOccurrencesResponse struct {
 
 func (x *ListRoutineOccurrencesResponse) Reset() {
 	*x = ListRoutineOccurrencesResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[57]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4223,7 +4449,7 @@ func (x *ListRoutineOccurrencesResponse) String() string {
 func (*ListRoutineOccurrencesResponse) ProtoMessage() {}
 
 func (x *ListRoutineOccurrencesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[57]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4236,7 +4462,7 @@ func (x *ListRoutineOccurrencesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRoutineOccurrencesResponse.ProtoReflect.Descriptor instead.
 func (*ListRoutineOccurrencesResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{57}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ListRoutineOccurrencesResponse) GetOccurrences() []*RoutineOccurrence {
@@ -4257,7 +4483,7 @@ type SkipRoutineOccurrenceRequest struct {
 
 func (x *SkipRoutineOccurrenceRequest) Reset() {
 	*x = SkipRoutineOccurrenceRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[58]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4269,7 +4495,7 @@ func (x *SkipRoutineOccurrenceRequest) String() string {
 func (*SkipRoutineOccurrenceRequest) ProtoMessage() {}
 
 func (x *SkipRoutineOccurrenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[58]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4282,7 +4508,7 @@ func (x *SkipRoutineOccurrenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkipRoutineOccurrenceRequest.ProtoReflect.Descriptor instead.
 func (*SkipRoutineOccurrenceRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{58}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *SkipRoutineOccurrenceRequest) GetRoutineId() string {
@@ -4315,7 +4541,7 @@ type SkipRoutineOccurrenceResponse struct {
 
 func (x *SkipRoutineOccurrenceResponse) Reset() {
 	*x = SkipRoutineOccurrenceResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[59]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4327,7 +4553,7 @@ func (x *SkipRoutineOccurrenceResponse) String() string {
 func (*SkipRoutineOccurrenceResponse) ProtoMessage() {}
 
 func (x *SkipRoutineOccurrenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[59]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4340,7 +4566,7 @@ func (x *SkipRoutineOccurrenceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkipRoutineOccurrenceResponse.ProtoReflect.Descriptor instead.
 func (*SkipRoutineOccurrenceResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{59}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *SkipRoutineOccurrenceResponse) GetSkipped() bool {
@@ -4362,7 +4588,7 @@ type RescheduleRoutineOccurrenceRequest struct {
 
 func (x *RescheduleRoutineOccurrenceRequest) Reset() {
 	*x = RescheduleRoutineOccurrenceRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[60]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4374,7 +4600,7 @@ func (x *RescheduleRoutineOccurrenceRequest) String() string {
 func (*RescheduleRoutineOccurrenceRequest) ProtoMessage() {}
 
 func (x *RescheduleRoutineOccurrenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[60]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4387,7 +4613,7 @@ func (x *RescheduleRoutineOccurrenceRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use RescheduleRoutineOccurrenceRequest.ProtoReflect.Descriptor instead.
 func (*RescheduleRoutineOccurrenceRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{60}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *RescheduleRoutineOccurrenceRequest) GetRoutineId() string {
@@ -4427,7 +4653,7 @@ type RescheduleRoutineOccurrenceResponse struct {
 
 func (x *RescheduleRoutineOccurrenceResponse) Reset() {
 	*x = RescheduleRoutineOccurrenceResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[61]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4439,7 +4665,7 @@ func (x *RescheduleRoutineOccurrenceResponse) String() string {
 func (*RescheduleRoutineOccurrenceResponse) ProtoMessage() {}
 
 func (x *RescheduleRoutineOccurrenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[61]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4452,7 +4678,7 @@ func (x *RescheduleRoutineOccurrenceResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use RescheduleRoutineOccurrenceResponse.ProtoReflect.Descriptor instead.
 func (*RescheduleRoutineOccurrenceResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{61}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *RescheduleRoutineOccurrenceResponse) GetRescheduled() bool {
@@ -4483,7 +4709,7 @@ type UpdateRoutineRequest struct {
 
 func (x *UpdateRoutineRequest) Reset() {
 	*x = UpdateRoutineRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[62]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4495,7 +4721,7 @@ func (x *UpdateRoutineRequest) String() string {
 func (*UpdateRoutineRequest) ProtoMessage() {}
 
 func (x *UpdateRoutineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[62]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4508,7 +4734,7 @@ func (x *UpdateRoutineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRoutineRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRoutineRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{62}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *UpdateRoutineRequest) GetRoutineId() string {
@@ -4597,7 +4823,7 @@ type UpdateRoutineResponse struct {
 
 func (x *UpdateRoutineResponse) Reset() {
 	*x = UpdateRoutineResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[63]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4609,7 +4835,7 @@ func (x *UpdateRoutineResponse) String() string {
 func (*UpdateRoutineResponse) ProtoMessage() {}
 
 func (x *UpdateRoutineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[63]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4622,7 +4848,7 @@ func (x *UpdateRoutineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRoutineResponse.ProtoReflect.Descriptor instead.
 func (*UpdateRoutineResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{63}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *UpdateRoutineResponse) GetRoutine() *Routine {
@@ -4645,7 +4871,7 @@ type EndRoutineRequest struct {
 
 func (x *EndRoutineRequest) Reset() {
 	*x = EndRoutineRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[64]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4657,7 +4883,7 @@ func (x *EndRoutineRequest) String() string {
 func (*EndRoutineRequest) ProtoMessage() {}
 
 func (x *EndRoutineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[64]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4670,7 +4896,7 @@ func (x *EndRoutineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndRoutineRequest.ProtoReflect.Descriptor instead.
 func (*EndRoutineRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{64}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *EndRoutineRequest) GetRoutineId() string {
@@ -4703,7 +4929,7 @@ type EndRoutineResponse struct {
 
 func (x *EndRoutineResponse) Reset() {
 	*x = EndRoutineResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[65]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4715,7 +4941,7 @@ func (x *EndRoutineResponse) String() string {
 func (*EndRoutineResponse) ProtoMessage() {}
 
 func (x *EndRoutineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[65]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4728,7 +4954,7 @@ func (x *EndRoutineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndRoutineResponse.ProtoReflect.Descriptor instead.
 func (*EndRoutineResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{65}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *EndRoutineResponse) GetRoutine() *Routine {
@@ -4749,7 +4975,7 @@ type DeleteRoutineRequest struct {
 
 func (x *DeleteRoutineRequest) Reset() {
 	*x = DeleteRoutineRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[66]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4761,7 +4987,7 @@ func (x *DeleteRoutineRequest) String() string {
 func (*DeleteRoutineRequest) ProtoMessage() {}
 
 func (x *DeleteRoutineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[66]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4774,7 +5000,7 @@ func (x *DeleteRoutineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRoutineRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRoutineRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{66}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *DeleteRoutineRequest) GetRoutineId() string {
@@ -4802,7 +5028,7 @@ type DeleteRoutineResponse struct {
 
 func (x *DeleteRoutineResponse) Reset() {
 	*x = DeleteRoutineResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[67]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4814,7 +5040,7 @@ func (x *DeleteRoutineResponse) String() string {
 func (*DeleteRoutineResponse) ProtoMessage() {}
 
 func (x *DeleteRoutineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[67]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4827,7 +5053,7 @@ func (x *DeleteRoutineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRoutineResponse.ProtoReflect.Descriptor instead.
 func (*DeleteRoutineResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{67}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *DeleteRoutineResponse) GetUndoToken() string {
@@ -4846,7 +5072,7 @@ type UndoDeleteRoutineRequest struct {
 
 func (x *UndoDeleteRoutineRequest) Reset() {
 	*x = UndoDeleteRoutineRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[68]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4858,7 +5084,7 @@ func (x *UndoDeleteRoutineRequest) String() string {
 func (*UndoDeleteRoutineRequest) ProtoMessage() {}
 
 func (x *UndoDeleteRoutineRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[68]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4871,7 +5097,7 @@ func (x *UndoDeleteRoutineRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoDeleteRoutineRequest.ProtoReflect.Descriptor instead.
 func (*UndoDeleteRoutineRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{68}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *UndoDeleteRoutineRequest) GetUndoToken() string {
@@ -4892,7 +5118,7 @@ type UndoDeleteRoutineResponse struct {
 
 func (x *UndoDeleteRoutineResponse) Reset() {
 	*x = UndoDeleteRoutineResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[69]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4904,7 +5130,7 @@ func (x *UndoDeleteRoutineResponse) String() string {
 func (*UndoDeleteRoutineResponse) ProtoMessage() {}
 
 func (x *UndoDeleteRoutineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[69]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4917,7 +5143,7 @@ func (x *UndoDeleteRoutineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoDeleteRoutineResponse.ProtoReflect.Descriptor instead.
 func (*UndoDeleteRoutineResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{69}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *UndoDeleteRoutineResponse) GetRoutine() *Routine {
@@ -4963,7 +5189,7 @@ type CalendarSource struct {
 
 func (x *CalendarSource) Reset() {
 	*x = CalendarSource{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[70]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4975,7 +5201,7 @@ func (x *CalendarSource) String() string {
 func (*CalendarSource) ProtoMessage() {}
 
 func (x *CalendarSource) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[70]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4988,7 +5214,7 @@ func (x *CalendarSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalendarSource.ProtoReflect.Descriptor instead.
 func (*CalendarSource) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{70}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *CalendarSource) GetId() string {
@@ -5104,7 +5330,7 @@ type ListCalendarSourcesRequest struct {
 
 func (x *ListCalendarSourcesRequest) Reset() {
 	*x = ListCalendarSourcesRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[71]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5116,7 +5342,7 @@ func (x *ListCalendarSourcesRequest) String() string {
 func (*ListCalendarSourcesRequest) ProtoMessage() {}
 
 func (x *ListCalendarSourcesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[71]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5129,7 +5355,7 @@ func (x *ListCalendarSourcesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCalendarSourcesRequest.ProtoReflect.Descriptor instead.
 func (*ListCalendarSourcesRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{71}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{73}
 }
 
 type ListCalendarSourcesResponse struct {
@@ -5143,7 +5369,7 @@ type ListCalendarSourcesResponse struct {
 
 func (x *ListCalendarSourcesResponse) Reset() {
 	*x = ListCalendarSourcesResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[72]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5155,7 +5381,7 @@ func (x *ListCalendarSourcesResponse) String() string {
 func (*ListCalendarSourcesResponse) ProtoMessage() {}
 
 func (x *ListCalendarSourcesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[72]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5168,7 +5394,7 @@ func (x *ListCalendarSourcesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCalendarSourcesResponse.ProtoReflect.Descriptor instead.
 func (*ListCalendarSourcesResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{72}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *ListCalendarSourcesResponse) GetSources() []*CalendarSource {
@@ -5199,7 +5425,7 @@ type UpdateCalendarSourceRequest struct {
 
 func (x *UpdateCalendarSourceRequest) Reset() {
 	*x = UpdateCalendarSourceRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[73]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5211,7 +5437,7 @@ func (x *UpdateCalendarSourceRequest) String() string {
 func (*UpdateCalendarSourceRequest) ProtoMessage() {}
 
 func (x *UpdateCalendarSourceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[73]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5224,7 +5450,7 @@ func (x *UpdateCalendarSourceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCalendarSourceRequest.ProtoReflect.Descriptor instead.
 func (*UpdateCalendarSourceRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{73}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *UpdateCalendarSourceRequest) GetId() string {
@@ -5271,7 +5497,7 @@ type UpdateCalendarSourceResponse struct {
 
 func (x *UpdateCalendarSourceResponse) Reset() {
 	*x = UpdateCalendarSourceResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[74]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5283,7 +5509,7 @@ func (x *UpdateCalendarSourceResponse) String() string {
 func (*UpdateCalendarSourceResponse) ProtoMessage() {}
 
 func (x *UpdateCalendarSourceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[74]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5296,7 +5522,7 @@ func (x *UpdateCalendarSourceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCalendarSourceResponse.ProtoReflect.Descriptor instead.
 func (*UpdateCalendarSourceResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{74}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *UpdateCalendarSourceResponse) GetSource() *CalendarSource {
@@ -5357,7 +5583,7 @@ type CalendarFeedItem struct {
 
 func (x *CalendarFeedItem) Reset() {
 	*x = CalendarFeedItem{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[75]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5369,7 +5595,7 @@ func (x *CalendarFeedItem) String() string {
 func (*CalendarFeedItem) ProtoMessage() {}
 
 func (x *CalendarFeedItem) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[75]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5382,7 +5608,7 @@ func (x *CalendarFeedItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CalendarFeedItem.ProtoReflect.Descriptor instead.
 func (*CalendarFeedItem) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{75}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *CalendarFeedItem) GetId() string {
@@ -5557,7 +5783,7 @@ type ListCalendarFeedRequest struct {
 
 func (x *ListCalendarFeedRequest) Reset() {
 	*x = ListCalendarFeedRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[76]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5569,7 +5795,7 @@ func (x *ListCalendarFeedRequest) String() string {
 func (*ListCalendarFeedRequest) ProtoMessage() {}
 
 func (x *ListCalendarFeedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[76]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5582,7 +5808,7 @@ func (x *ListCalendarFeedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCalendarFeedRequest.ProtoReflect.Descriptor instead.
 func (*ListCalendarFeedRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{76}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *ListCalendarFeedRequest) GetStartLocalDate() string {
@@ -5613,7 +5839,7 @@ type ListCalendarFeedResponse struct {
 
 func (x *ListCalendarFeedResponse) Reset() {
 	*x = ListCalendarFeedResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[77]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5625,7 +5851,7 @@ func (x *ListCalendarFeedResponse) String() string {
 func (*ListCalendarFeedResponse) ProtoMessage() {}
 
 func (x *ListCalendarFeedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[77]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5638,7 +5864,7 @@ func (x *ListCalendarFeedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCalendarFeedResponse.ProtoReflect.Descriptor instead.
 func (*ListCalendarFeedResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{77}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *ListCalendarFeedResponse) GetItems() []*CalendarFeedItem {
@@ -5679,7 +5905,7 @@ type MinuteInterval struct {
 
 func (x *MinuteInterval) Reset() {
 	*x = MinuteInterval{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[78]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5691,7 +5917,7 @@ func (x *MinuteInterval) String() string {
 func (*MinuteInterval) ProtoMessage() {}
 
 func (x *MinuteInterval) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[78]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5704,7 +5930,7 @@ func (x *MinuteInterval) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MinuteInterval.ProtoReflect.Descriptor instead.
 func (*MinuteInterval) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{78}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *MinuteInterval) GetStartMinute() int32 {
@@ -5745,7 +5971,7 @@ type DayCapacity struct {
 
 func (x *DayCapacity) Reset() {
 	*x = DayCapacity{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[79]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5757,7 +5983,7 @@ func (x *DayCapacity) String() string {
 func (*DayCapacity) ProtoMessage() {}
 
 func (x *DayCapacity) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[79]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5770,7 +5996,7 @@ func (x *DayCapacity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DayCapacity.ProtoReflect.Descriptor instead.
 func (*DayCapacity) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{79}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *DayCapacity) GetLocalDate() string {
@@ -5847,7 +6073,7 @@ type ListDayCapacityRequest struct {
 
 func (x *ListDayCapacityRequest) Reset() {
 	*x = ListDayCapacityRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[80]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5859,7 +6085,7 @@ func (x *ListDayCapacityRequest) String() string {
 func (*ListDayCapacityRequest) ProtoMessage() {}
 
 func (x *ListDayCapacityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[80]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5872,7 +6098,7 @@ func (x *ListDayCapacityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDayCapacityRequest.ProtoReflect.Descriptor instead.
 func (*ListDayCapacityRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{80}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *ListDayCapacityRequest) GetStartLocalDate() string {
@@ -5900,7 +6126,7 @@ type ListDayCapacityResponse struct {
 
 func (x *ListDayCapacityResponse) Reset() {
 	*x = ListDayCapacityResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[81]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5912,7 +6138,7 @@ func (x *ListDayCapacityResponse) String() string {
 func (*ListDayCapacityResponse) ProtoMessage() {}
 
 func (x *ListDayCapacityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[81]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5925,7 +6151,7 @@ func (x *ListDayCapacityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDayCapacityResponse.ProtoReflect.Descriptor instead.
 func (*ListDayCapacityResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{81}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *ListDayCapacityResponse) GetDays() []*DayCapacity {
@@ -5969,7 +6195,7 @@ type SuggestedSlot struct {
 
 func (x *SuggestedSlot) Reset() {
 	*x = SuggestedSlot{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[82]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5981,7 +6207,7 @@ func (x *SuggestedSlot) String() string {
 func (*SuggestedSlot) ProtoMessage() {}
 
 func (x *SuggestedSlot) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[82]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5994,7 +6220,7 @@ func (x *SuggestedSlot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuggestedSlot.ProtoReflect.Descriptor instead.
 func (*SuggestedSlot) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{82}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *SuggestedSlot) GetLocalDate() string {
@@ -6067,7 +6293,7 @@ type SlotRequest struct {
 
 func (x *SlotRequest) Reset() {
 	*x = SlotRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[83]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6079,7 +6305,7 @@ func (x *SlotRequest) String() string {
 func (*SlotRequest) ProtoMessage() {}
 
 func (x *SlotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[83]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6092,7 +6318,7 @@ func (x *SlotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SlotRequest.ProtoReflect.Descriptor instead.
 func (*SlotRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{83}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *SlotRequest) GetWorkItemId() string {
@@ -6130,7 +6356,7 @@ type SlotSuggestions struct {
 
 func (x *SlotSuggestions) Reset() {
 	*x = SlotSuggestions{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[84]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6142,7 +6368,7 @@ func (x *SlotSuggestions) String() string {
 func (*SlotSuggestions) ProtoMessage() {}
 
 func (x *SlotSuggestions) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[84]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6155,7 +6381,7 @@ func (x *SlotSuggestions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SlotSuggestions.ProtoReflect.Descriptor instead.
 func (*SlotSuggestions) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{84}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *SlotSuggestions) GetWorkItemId() string {
@@ -6204,7 +6430,7 @@ type SuggestSlotsRequest struct {
 
 func (x *SuggestSlotsRequest) Reset() {
 	*x = SuggestSlotsRequest{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[85]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6216,7 +6442,7 @@ func (x *SuggestSlotsRequest) String() string {
 func (*SuggestSlotsRequest) ProtoMessage() {}
 
 func (x *SuggestSlotsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[85]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6229,7 +6455,7 @@ func (x *SuggestSlotsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuggestSlotsRequest.ProtoReflect.Descriptor instead.
 func (*SuggestSlotsRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{85}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *SuggestSlotsRequest) GetItems() []*SlotRequest {
@@ -6277,7 +6503,7 @@ type SuggestSlotsResponse struct {
 
 func (x *SuggestSlotsResponse) Reset() {
 	*x = SuggestSlotsResponse{}
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[86]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6289,7 +6515,7 @@ func (x *SuggestSlotsResponse) String() string {
 func (*SuggestSlotsResponse) ProtoMessage() {}
 
 func (x *SuggestSlotsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[86]
+	mi := &file_personal_planner_v1_calendar_calendar_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6302,7 +6528,7 @@ func (x *SuggestSlotsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuggestSlotsResponse.ProtoReflect.Descriptor instead.
 func (*SuggestSlotsResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{86}
+	return file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *SuggestSlotsResponse) GetSuggestions() []*SlotSuggestions {
@@ -6323,7 +6549,7 @@ var File_personal_planner_v1_calendar_calendar_proto protoreflect.FileDescriptor
 
 const file_personal_planner_v1_calendar_calendar_proto_rawDesc = "" +
 	"\n" +
-	"+personal-planner/v1/calendar/calendar.proto\x12#vrooli.personal_planner.v1.calendar\x1a\x1fgoogle/protobuf/timestamp.proto\x1a*personal-planner/v1/shared/portfolio.proto\x1a#personal-planner/v1/work/work.proto\"\xa6\x05\n" +
+	"+personal-planner/v1/calendar/calendar.proto\x12#vrooli.personal_planner.v1.calendar\x1a\x1fgoogle/protobuf/timestamp.proto\x1a*personal-planner/v1/shared/portfolio.proto\x1a+personal-planner/v1/shared/scheduling.proto\"\xf8\x06\n" +
 	"\rCalendarEvent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
@@ -6348,7 +6574,32 @@ const file_personal_planner_v1_calendar_calendar_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1a\n" +
 	"\bcanceled\x18\x13 \x01(\bR\bcanceled\x12\x1a\n" +
-	"\blocation\x18\x14 \x01(\tR\blocation\"c\n" +
+	"\blocation\x18\x14 \x01(\tR\blocation\x12\x1d\n" +
+	"\n" +
+	"event_kind\x18\x15 \x01(\tR\teventKind\x12P\n" +
+	"\vmeal_origin\x18\x16 \x01(\v2/.vrooli.personal_planner.v1.calendar.MealOriginR\n" +
+	"mealOrigin\x12_\n" +
+	"\x10nutrition_origin\x18\x17 \x01(\v24.vrooli.personal_planner.v1.calendar.NutritionOriginR\x0fnutritionOrigin\"\xa4\x02\n" +
+	"\n" +
+	"MealOrigin\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\tR\vworkspaceId\x12!\n" +
+	"\fplanned_date\x18\x02 \x01(\tR\vplannedDate\x12\x12\n" +
+	"\x04slot\x18\x03 \x01(\tR\x04slot\x12\x18\n" +
+	"\apurpose\x18\x04 \x01(\tR\apurpose\x12#\n" +
+	"\rplan_revision\x18\x05 \x01(\tR\fplanRevision\x12\x1b\n" +
+	"\trecipe_id\x18\x06 \x01(\tR\brecipeId\x12'\n" +
+	"\x0frecipe_revision\x18\a \x01(\tR\x0erecipeRevision\x12\x1b\n" +
+	"\tmethod_id\x18\b \x01(\tR\bmethodId\x12\x1a\n" +
+	"\btimezone\x18\t \x01(\tR\btimezone\"\x91\x02\n" +
+	"\x0fNutritionOrigin\x12)\n" +
+	"\x10contract_version\x18\x01 \x01(\x05R\x0fcontractVersion\x12!\n" +
+	"\fworkspace_id\x18\x02 \x01(\tR\vworkspaceId\x12&\n" +
+	"\x0fsource_event_id\x18\x03 \x01(\tR\rsourceEventId\x12\x1d\n" +
+	"\n" +
+	"event_kind\x18\x04 \x01(\tR\teventKind\x12#\n" +
+	"\rplan_revision\x18\x05 \x01(\tR\fplanRevision\x12\x1b\n" +
+	"\trecipe_id\x18\x06 \x01(\tR\brecipeId\x12'\n" +
+	"\x0frecipe_revision\x18\a \x01(\tR\x0erecipeRevision\"c\n" +
 	"\x11ListEventsRequest\x12(\n" +
 	"\x10start_local_date\x18\x01 \x01(\tR\x0estartLocalDate\x12$\n" +
 	"\x0eend_local_date\x18\x02 \x01(\tR\fendLocalDate\"`\n" +
@@ -6403,7 +6654,7 @@ const file_personal_planner_v1_calendar_calendar_proto_rawDesc = "" +
 	"\bflexible\x18\x11 \x01(\bR\bflexible\"<\n" +
 	"\x1bListTodayAllocationsRequest\x12\x1d\n" +
 	"\n" +
-	"local_date\x18\x01 \x01(\tR\tlocalDate\"\x9a\b\n" +
+	"local_date\x18\x01 \x01(\tR\tlocalDate\"\x9c\b\n" +
 	"\x1cListTodayAllocationsResponse\x12Q\n" +
 	"\vallocations\x18\x01 \x03(\v2/.vrooli.personal_planner.v1.calendar.AllocationR\vallocations\x12'\n" +
 	"\x0fplanned_minutes\x18\x02 \x01(\x05R\x0eplannedMinutes\x12+\n" +
@@ -6421,10 +6672,10 @@ const file_personal_planner_v1_calendar_calendar_proto_rawDesc = "" +
 	"\n" +
 	"local_date\x18\r \x01(\tR\tlocalDate\x12\x1a\n" +
 	"\btimezone\x18\x0e \x01(\tR\btimezone\x12{\n" +
-	"\x0ework_readiness\x18\x0f \x03(\v2T.vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.WorkReadinessEntryR\rworkReadiness\x1ap\n" +
+	"\x0ework_readiness\x18\x0f \x03(\v2T.vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.WorkReadinessEntryR\rworkReadiness\x1ar\n" +
 	"\x12WorkReadinessEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12D\n" +
-	"\x05value\x18\x02 \x01(\v2..vrooli.personal_planner.v1.work.WorkReadinessR\x05value:\x028\x01\"\xb9\x05\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12F\n" +
+	"\x05value\x18\x02 \x01(\v20.vrooli.personal_planner.v1.shared.WorkReadinessR\x05value:\x028\x01\"\xb9\x05\n" +
 	"\x0eCapacityTotals\x121\n" +
 	"\x14availability_minutes\x18\x01 \x01(\x05R\x13availabilityMinutes\x12+\n" +
 	"\x11protected_minutes\x18\x02 \x01(\x05R\x10protectedMinutes\x12,\n" +
@@ -6912,239 +7163,243 @@ func file_personal_planner_v1_calendar_calendar_proto_rawDescGZIP() []byte {
 }
 
 var file_personal_planner_v1_calendar_calendar_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_personal_planner_v1_calendar_calendar_proto_msgTypes = make([]protoimpl.MessageInfo, 88)
+var file_personal_planner_v1_calendar_calendar_proto_msgTypes = make([]protoimpl.MessageInfo, 90)
 var file_personal_planner_v1_calendar_calendar_proto_goTypes = []any{
 	(CalendarSourceGroup)(0),                    // 0: vrooli.personal_planner.v1.calendar.CalendarSourceGroup
 	(CalendarSourceKind)(0),                     // 1: vrooli.personal_planner.v1.calendar.CalendarSourceKind
 	(CalendarFeedItemKind)(0),                   // 2: vrooli.personal_planner.v1.calendar.CalendarFeedItemKind
 	(SlotReason)(0),                             // 3: vrooli.personal_planner.v1.calendar.SlotReason
 	(*CalendarEvent)(nil),                       // 4: vrooli.personal_planner.v1.calendar.CalendarEvent
-	(*ListEventsRequest)(nil),                   // 5: vrooli.personal_planner.v1.calendar.ListEventsRequest
-	(*ListEventsResponse)(nil),                  // 6: vrooli.personal_planner.v1.calendar.ListEventsResponse
-	(*GetEventRequest)(nil),                     // 7: vrooli.personal_planner.v1.calendar.GetEventRequest
-	(*GetEventResponse)(nil),                    // 8: vrooli.personal_planner.v1.calendar.GetEventResponse
-	(*GetEventCommandStatusRequest)(nil),        // 9: vrooli.personal_planner.v1.calendar.GetEventCommandStatusRequest
-	(*GetEventCommandStatusResponse)(nil),       // 10: vrooli.personal_planner.v1.calendar.GetEventCommandStatusResponse
-	(*CreateEventRequest)(nil),                  // 11: vrooli.personal_planner.v1.calendar.CreateEventRequest
-	(*CreateEventResponse)(nil),                 // 12: vrooli.personal_planner.v1.calendar.CreateEventResponse
-	(*UpdateEventRequest)(nil),                  // 13: vrooli.personal_planner.v1.calendar.UpdateEventRequest
-	(*UpdateEventResponse)(nil),                 // 14: vrooli.personal_planner.v1.calendar.UpdateEventResponse
-	(*SetEventCanceledRequest)(nil),             // 15: vrooli.personal_planner.v1.calendar.SetEventCanceledRequest
-	(*SetEventCanceledResponse)(nil),            // 16: vrooli.personal_planner.v1.calendar.SetEventCanceledResponse
-	(*Allocation)(nil),                          // 17: vrooli.personal_planner.v1.calendar.Allocation
-	(*ListTodayAllocationsRequest)(nil),         // 18: vrooli.personal_planner.v1.calendar.ListTodayAllocationsRequest
-	(*ListTodayAllocationsResponse)(nil),        // 19: vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse
-	(*CapacityTotals)(nil),                      // 20: vrooli.personal_planner.v1.calendar.CapacityTotals
-	(*DayHold)(nil),                             // 21: vrooli.personal_planner.v1.calendar.DayHold
-	(*ListAllocationsRequest)(nil),              // 22: vrooli.personal_planner.v1.calendar.ListAllocationsRequest
-	(*ListAllocationsResponse)(nil),             // 23: vrooli.personal_planner.v1.calendar.ListAllocationsResponse
-	(*CreateAllocationRequest)(nil),             // 24: vrooli.personal_planner.v1.calendar.CreateAllocationRequest
-	(*CreateAllocationResponse)(nil),            // 25: vrooli.personal_planner.v1.calendar.CreateAllocationResponse
-	(*PreviewAllocationRequest)(nil),            // 26: vrooli.personal_planner.v1.calendar.PreviewAllocationRequest
-	(*PlacementProposal)(nil),                   // 27: vrooli.personal_planner.v1.calendar.PlacementProposal
-	(*PreviewAllocationResponse)(nil),           // 28: vrooli.personal_planner.v1.calendar.PreviewAllocationResponse
-	(*ApplyAllocationProposalRequest)(nil),      // 29: vrooli.personal_planner.v1.calendar.ApplyAllocationProposalRequest
-	(*ApplyAllocationProposalResponse)(nil),     // 30: vrooli.personal_planner.v1.calendar.ApplyAllocationProposalResponse
-	(*ScheduleWorkPolicy)(nil),                  // 31: vrooli.personal_planner.v1.calendar.ScheduleWorkPolicy
-	(*PreviewScheduleRequest)(nil),              // 32: vrooli.personal_planner.v1.calendar.PreviewScheduleRequest
-	(*ProposedPlacement)(nil),                   // 33: vrooli.personal_planner.v1.calendar.ProposedPlacement
-	(*ScheduleProposal)(nil),                    // 34: vrooli.personal_planner.v1.calendar.ScheduleProposal
-	(*PreviewScheduleResponse)(nil),             // 35: vrooli.personal_planner.v1.calendar.PreviewScheduleResponse
-	(*StartSchedulePreviewRequest)(nil),         // 36: vrooli.personal_planner.v1.calendar.StartSchedulePreviewRequest
-	(*GetSchedulePreviewJobRequest)(nil),        // 37: vrooli.personal_planner.v1.calendar.GetSchedulePreviewJobRequest
-	(*CancelSchedulePreviewJobRequest)(nil),     // 38: vrooli.personal_planner.v1.calendar.CancelSchedulePreviewJobRequest
-	(*SchedulePreviewJob)(nil),                  // 39: vrooli.personal_planner.v1.calendar.SchedulePreviewJob
-	(*SchedulePreviewJobResponse)(nil),          // 40: vrooli.personal_planner.v1.calendar.SchedulePreviewJobResponse
-	(*ApplyScheduleProposalRequest)(nil),        // 41: vrooli.personal_planner.v1.calendar.ApplyScheduleProposalRequest
-	(*ApplyScheduleProposalResponse)(nil),       // 42: vrooli.personal_planner.v1.calendar.ApplyScheduleProposalResponse
-	(*MoveAllocation)(nil),                      // 43: vrooli.personal_planner.v1.calendar.MoveAllocation
-	(*SplitAllocation)(nil),                     // 44: vrooli.personal_planner.v1.calendar.SplitAllocation
-	(*CancelAllocation)(nil),                    // 45: vrooli.personal_planner.v1.calendar.CancelAllocation
-	(*SetAllocationLock)(nil),                   // 46: vrooli.personal_planner.v1.calendar.SetAllocationLock
-	(*UnpinAllocation)(nil),                     // 47: vrooli.personal_planner.v1.calendar.UnpinAllocation
-	(*ChangeAllocationRequest)(nil),             // 48: vrooli.personal_planner.v1.calendar.ChangeAllocationRequest
-	(*ChangeAllocationResponse)(nil),            // 49: vrooli.personal_planner.v1.calendar.ChangeAllocationResponse
-	(*UndoProposalRequest)(nil),                 // 50: vrooli.personal_planner.v1.calendar.UndoProposalRequest
-	(*UndoProposalResponse)(nil),                // 51: vrooli.personal_planner.v1.calendar.UndoProposalResponse
-	(*CarryForwardAllocationRequest)(nil),       // 52: vrooli.personal_planner.v1.calendar.CarryForwardAllocationRequest
-	(*CarryForwardAllocationResponse)(nil),      // 53: vrooli.personal_planner.v1.calendar.CarryForwardAllocationResponse
-	(*Routine)(nil),                             // 54: vrooli.personal_planner.v1.calendar.Routine
-	(*RoutineOccurrence)(nil),                   // 55: vrooli.personal_planner.v1.calendar.RoutineOccurrence
-	(*ListRoutinesRequest)(nil),                 // 56: vrooli.personal_planner.v1.calendar.ListRoutinesRequest
-	(*ListRoutinesResponse)(nil),                // 57: vrooli.personal_planner.v1.calendar.ListRoutinesResponse
-	(*CreateRoutineRequest)(nil),                // 58: vrooli.personal_planner.v1.calendar.CreateRoutineRequest
-	(*CreateRoutineResponse)(nil),               // 59: vrooli.personal_planner.v1.calendar.CreateRoutineResponse
-	(*ListRoutineOccurrencesRequest)(nil),       // 60: vrooli.personal_planner.v1.calendar.ListRoutineOccurrencesRequest
-	(*ListRoutineOccurrencesResponse)(nil),      // 61: vrooli.personal_planner.v1.calendar.ListRoutineOccurrencesResponse
-	(*SkipRoutineOccurrenceRequest)(nil),        // 62: vrooli.personal_planner.v1.calendar.SkipRoutineOccurrenceRequest
-	(*SkipRoutineOccurrenceResponse)(nil),       // 63: vrooli.personal_planner.v1.calendar.SkipRoutineOccurrenceResponse
-	(*RescheduleRoutineOccurrenceRequest)(nil),  // 64: vrooli.personal_planner.v1.calendar.RescheduleRoutineOccurrenceRequest
-	(*RescheduleRoutineOccurrenceResponse)(nil), // 65: vrooli.personal_planner.v1.calendar.RescheduleRoutineOccurrenceResponse
-	(*UpdateRoutineRequest)(nil),                // 66: vrooli.personal_planner.v1.calendar.UpdateRoutineRequest
-	(*UpdateRoutineResponse)(nil),               // 67: vrooli.personal_planner.v1.calendar.UpdateRoutineResponse
-	(*EndRoutineRequest)(nil),                   // 68: vrooli.personal_planner.v1.calendar.EndRoutineRequest
-	(*EndRoutineResponse)(nil),                  // 69: vrooli.personal_planner.v1.calendar.EndRoutineResponse
-	(*DeleteRoutineRequest)(nil),                // 70: vrooli.personal_planner.v1.calendar.DeleteRoutineRequest
-	(*DeleteRoutineResponse)(nil),               // 71: vrooli.personal_planner.v1.calendar.DeleteRoutineResponse
-	(*UndoDeleteRoutineRequest)(nil),            // 72: vrooli.personal_planner.v1.calendar.UndoDeleteRoutineRequest
-	(*UndoDeleteRoutineResponse)(nil),           // 73: vrooli.personal_planner.v1.calendar.UndoDeleteRoutineResponse
-	(*CalendarSource)(nil),                      // 74: vrooli.personal_planner.v1.calendar.CalendarSource
-	(*ListCalendarSourcesRequest)(nil),          // 75: vrooli.personal_planner.v1.calendar.ListCalendarSourcesRequest
-	(*ListCalendarSourcesResponse)(nil),         // 76: vrooli.personal_planner.v1.calendar.ListCalendarSourcesResponse
-	(*UpdateCalendarSourceRequest)(nil),         // 77: vrooli.personal_planner.v1.calendar.UpdateCalendarSourceRequest
-	(*UpdateCalendarSourceResponse)(nil),        // 78: vrooli.personal_planner.v1.calendar.UpdateCalendarSourceResponse
-	(*CalendarFeedItem)(nil),                    // 79: vrooli.personal_planner.v1.calendar.CalendarFeedItem
-	(*ListCalendarFeedRequest)(nil),             // 80: vrooli.personal_planner.v1.calendar.ListCalendarFeedRequest
-	(*ListCalendarFeedResponse)(nil),            // 81: vrooli.personal_planner.v1.calendar.ListCalendarFeedResponse
-	(*MinuteInterval)(nil),                      // 82: vrooli.personal_planner.v1.calendar.MinuteInterval
-	(*DayCapacity)(nil),                         // 83: vrooli.personal_planner.v1.calendar.DayCapacity
-	(*ListDayCapacityRequest)(nil),              // 84: vrooli.personal_planner.v1.calendar.ListDayCapacityRequest
-	(*ListDayCapacityResponse)(nil),             // 85: vrooli.personal_planner.v1.calendar.ListDayCapacityResponse
-	(*SuggestedSlot)(nil),                       // 86: vrooli.personal_planner.v1.calendar.SuggestedSlot
-	(*SlotRequest)(nil),                         // 87: vrooli.personal_planner.v1.calendar.SlotRequest
-	(*SlotSuggestions)(nil),                     // 88: vrooli.personal_planner.v1.calendar.SlotSuggestions
-	(*SuggestSlotsRequest)(nil),                 // 89: vrooli.personal_planner.v1.calendar.SuggestSlotsRequest
-	(*SuggestSlotsResponse)(nil),                // 90: vrooli.personal_planner.v1.calendar.SuggestSlotsResponse
-	nil,                                         // 91: vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.WorkReadinessEntry
-	(*timestamppb.Timestamp)(nil),               // 92: google.protobuf.Timestamp
-	(*shared.PortfolioSync)(nil),                // 93: vrooli.personal_planner.v1.shared.PortfolioSync
-	(*work.WorkReadiness)(nil),                  // 94: vrooli.personal_planner.v1.work.WorkReadiness
+	(*MealOrigin)(nil),                          // 5: vrooli.personal_planner.v1.calendar.MealOrigin
+	(*NutritionOrigin)(nil),                     // 6: vrooli.personal_planner.v1.calendar.NutritionOrigin
+	(*ListEventsRequest)(nil),                   // 7: vrooli.personal_planner.v1.calendar.ListEventsRequest
+	(*ListEventsResponse)(nil),                  // 8: vrooli.personal_planner.v1.calendar.ListEventsResponse
+	(*GetEventRequest)(nil),                     // 9: vrooli.personal_planner.v1.calendar.GetEventRequest
+	(*GetEventResponse)(nil),                    // 10: vrooli.personal_planner.v1.calendar.GetEventResponse
+	(*GetEventCommandStatusRequest)(nil),        // 11: vrooli.personal_planner.v1.calendar.GetEventCommandStatusRequest
+	(*GetEventCommandStatusResponse)(nil),       // 12: vrooli.personal_planner.v1.calendar.GetEventCommandStatusResponse
+	(*CreateEventRequest)(nil),                  // 13: vrooli.personal_planner.v1.calendar.CreateEventRequest
+	(*CreateEventResponse)(nil),                 // 14: vrooli.personal_planner.v1.calendar.CreateEventResponse
+	(*UpdateEventRequest)(nil),                  // 15: vrooli.personal_planner.v1.calendar.UpdateEventRequest
+	(*UpdateEventResponse)(nil),                 // 16: vrooli.personal_planner.v1.calendar.UpdateEventResponse
+	(*SetEventCanceledRequest)(nil),             // 17: vrooli.personal_planner.v1.calendar.SetEventCanceledRequest
+	(*SetEventCanceledResponse)(nil),            // 18: vrooli.personal_planner.v1.calendar.SetEventCanceledResponse
+	(*Allocation)(nil),                          // 19: vrooli.personal_planner.v1.calendar.Allocation
+	(*ListTodayAllocationsRequest)(nil),         // 20: vrooli.personal_planner.v1.calendar.ListTodayAllocationsRequest
+	(*ListTodayAllocationsResponse)(nil),        // 21: vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse
+	(*CapacityTotals)(nil),                      // 22: vrooli.personal_planner.v1.calendar.CapacityTotals
+	(*DayHold)(nil),                             // 23: vrooli.personal_planner.v1.calendar.DayHold
+	(*ListAllocationsRequest)(nil),              // 24: vrooli.personal_planner.v1.calendar.ListAllocationsRequest
+	(*ListAllocationsResponse)(nil),             // 25: vrooli.personal_planner.v1.calendar.ListAllocationsResponse
+	(*CreateAllocationRequest)(nil),             // 26: vrooli.personal_planner.v1.calendar.CreateAllocationRequest
+	(*CreateAllocationResponse)(nil),            // 27: vrooli.personal_planner.v1.calendar.CreateAllocationResponse
+	(*PreviewAllocationRequest)(nil),            // 28: vrooli.personal_planner.v1.calendar.PreviewAllocationRequest
+	(*PlacementProposal)(nil),                   // 29: vrooli.personal_planner.v1.calendar.PlacementProposal
+	(*PreviewAllocationResponse)(nil),           // 30: vrooli.personal_planner.v1.calendar.PreviewAllocationResponse
+	(*ApplyAllocationProposalRequest)(nil),      // 31: vrooli.personal_planner.v1.calendar.ApplyAllocationProposalRequest
+	(*ApplyAllocationProposalResponse)(nil),     // 32: vrooli.personal_planner.v1.calendar.ApplyAllocationProposalResponse
+	(*ScheduleWorkPolicy)(nil),                  // 33: vrooli.personal_planner.v1.calendar.ScheduleWorkPolicy
+	(*PreviewScheduleRequest)(nil),              // 34: vrooli.personal_planner.v1.calendar.PreviewScheduleRequest
+	(*ProposedPlacement)(nil),                   // 35: vrooli.personal_planner.v1.calendar.ProposedPlacement
+	(*ScheduleProposal)(nil),                    // 36: vrooli.personal_planner.v1.calendar.ScheduleProposal
+	(*PreviewScheduleResponse)(nil),             // 37: vrooli.personal_planner.v1.calendar.PreviewScheduleResponse
+	(*StartSchedulePreviewRequest)(nil),         // 38: vrooli.personal_planner.v1.calendar.StartSchedulePreviewRequest
+	(*GetSchedulePreviewJobRequest)(nil),        // 39: vrooli.personal_planner.v1.calendar.GetSchedulePreviewJobRequest
+	(*CancelSchedulePreviewJobRequest)(nil),     // 40: vrooli.personal_planner.v1.calendar.CancelSchedulePreviewJobRequest
+	(*SchedulePreviewJob)(nil),                  // 41: vrooli.personal_planner.v1.calendar.SchedulePreviewJob
+	(*SchedulePreviewJobResponse)(nil),          // 42: vrooli.personal_planner.v1.calendar.SchedulePreviewJobResponse
+	(*ApplyScheduleProposalRequest)(nil),        // 43: vrooli.personal_planner.v1.calendar.ApplyScheduleProposalRequest
+	(*ApplyScheduleProposalResponse)(nil),       // 44: vrooli.personal_planner.v1.calendar.ApplyScheduleProposalResponse
+	(*MoveAllocation)(nil),                      // 45: vrooli.personal_planner.v1.calendar.MoveAllocation
+	(*SplitAllocation)(nil),                     // 46: vrooli.personal_planner.v1.calendar.SplitAllocation
+	(*CancelAllocation)(nil),                    // 47: vrooli.personal_planner.v1.calendar.CancelAllocation
+	(*SetAllocationLock)(nil),                   // 48: vrooli.personal_planner.v1.calendar.SetAllocationLock
+	(*UnpinAllocation)(nil),                     // 49: vrooli.personal_planner.v1.calendar.UnpinAllocation
+	(*ChangeAllocationRequest)(nil),             // 50: vrooli.personal_planner.v1.calendar.ChangeAllocationRequest
+	(*ChangeAllocationResponse)(nil),            // 51: vrooli.personal_planner.v1.calendar.ChangeAllocationResponse
+	(*UndoProposalRequest)(nil),                 // 52: vrooli.personal_planner.v1.calendar.UndoProposalRequest
+	(*UndoProposalResponse)(nil),                // 53: vrooli.personal_planner.v1.calendar.UndoProposalResponse
+	(*CarryForwardAllocationRequest)(nil),       // 54: vrooli.personal_planner.v1.calendar.CarryForwardAllocationRequest
+	(*CarryForwardAllocationResponse)(nil),      // 55: vrooli.personal_planner.v1.calendar.CarryForwardAllocationResponse
+	(*Routine)(nil),                             // 56: vrooli.personal_planner.v1.calendar.Routine
+	(*RoutineOccurrence)(nil),                   // 57: vrooli.personal_planner.v1.calendar.RoutineOccurrence
+	(*ListRoutinesRequest)(nil),                 // 58: vrooli.personal_planner.v1.calendar.ListRoutinesRequest
+	(*ListRoutinesResponse)(nil),                // 59: vrooli.personal_planner.v1.calendar.ListRoutinesResponse
+	(*CreateRoutineRequest)(nil),                // 60: vrooli.personal_planner.v1.calendar.CreateRoutineRequest
+	(*CreateRoutineResponse)(nil),               // 61: vrooli.personal_planner.v1.calendar.CreateRoutineResponse
+	(*ListRoutineOccurrencesRequest)(nil),       // 62: vrooli.personal_planner.v1.calendar.ListRoutineOccurrencesRequest
+	(*ListRoutineOccurrencesResponse)(nil),      // 63: vrooli.personal_planner.v1.calendar.ListRoutineOccurrencesResponse
+	(*SkipRoutineOccurrenceRequest)(nil),        // 64: vrooli.personal_planner.v1.calendar.SkipRoutineOccurrenceRequest
+	(*SkipRoutineOccurrenceResponse)(nil),       // 65: vrooli.personal_planner.v1.calendar.SkipRoutineOccurrenceResponse
+	(*RescheduleRoutineOccurrenceRequest)(nil),  // 66: vrooli.personal_planner.v1.calendar.RescheduleRoutineOccurrenceRequest
+	(*RescheduleRoutineOccurrenceResponse)(nil), // 67: vrooli.personal_planner.v1.calendar.RescheduleRoutineOccurrenceResponse
+	(*UpdateRoutineRequest)(nil),                // 68: vrooli.personal_planner.v1.calendar.UpdateRoutineRequest
+	(*UpdateRoutineResponse)(nil),               // 69: vrooli.personal_planner.v1.calendar.UpdateRoutineResponse
+	(*EndRoutineRequest)(nil),                   // 70: vrooli.personal_planner.v1.calendar.EndRoutineRequest
+	(*EndRoutineResponse)(nil),                  // 71: vrooli.personal_planner.v1.calendar.EndRoutineResponse
+	(*DeleteRoutineRequest)(nil),                // 72: vrooli.personal_planner.v1.calendar.DeleteRoutineRequest
+	(*DeleteRoutineResponse)(nil),               // 73: vrooli.personal_planner.v1.calendar.DeleteRoutineResponse
+	(*UndoDeleteRoutineRequest)(nil),            // 74: vrooli.personal_planner.v1.calendar.UndoDeleteRoutineRequest
+	(*UndoDeleteRoutineResponse)(nil),           // 75: vrooli.personal_planner.v1.calendar.UndoDeleteRoutineResponse
+	(*CalendarSource)(nil),                      // 76: vrooli.personal_planner.v1.calendar.CalendarSource
+	(*ListCalendarSourcesRequest)(nil),          // 77: vrooli.personal_planner.v1.calendar.ListCalendarSourcesRequest
+	(*ListCalendarSourcesResponse)(nil),         // 78: vrooli.personal_planner.v1.calendar.ListCalendarSourcesResponse
+	(*UpdateCalendarSourceRequest)(nil),         // 79: vrooli.personal_planner.v1.calendar.UpdateCalendarSourceRequest
+	(*UpdateCalendarSourceResponse)(nil),        // 80: vrooli.personal_planner.v1.calendar.UpdateCalendarSourceResponse
+	(*CalendarFeedItem)(nil),                    // 81: vrooli.personal_planner.v1.calendar.CalendarFeedItem
+	(*ListCalendarFeedRequest)(nil),             // 82: vrooli.personal_planner.v1.calendar.ListCalendarFeedRequest
+	(*ListCalendarFeedResponse)(nil),            // 83: vrooli.personal_planner.v1.calendar.ListCalendarFeedResponse
+	(*MinuteInterval)(nil),                      // 84: vrooli.personal_planner.v1.calendar.MinuteInterval
+	(*DayCapacity)(nil),                         // 85: vrooli.personal_planner.v1.calendar.DayCapacity
+	(*ListDayCapacityRequest)(nil),              // 86: vrooli.personal_planner.v1.calendar.ListDayCapacityRequest
+	(*ListDayCapacityResponse)(nil),             // 87: vrooli.personal_planner.v1.calendar.ListDayCapacityResponse
+	(*SuggestedSlot)(nil),                       // 88: vrooli.personal_planner.v1.calendar.SuggestedSlot
+	(*SlotRequest)(nil),                         // 89: vrooli.personal_planner.v1.calendar.SlotRequest
+	(*SlotSuggestions)(nil),                     // 90: vrooli.personal_planner.v1.calendar.SlotSuggestions
+	(*SuggestSlotsRequest)(nil),                 // 91: vrooli.personal_planner.v1.calendar.SuggestSlotsRequest
+	(*SuggestSlotsResponse)(nil),                // 92: vrooli.personal_planner.v1.calendar.SuggestSlotsResponse
+	nil,                                         // 93: vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.WorkReadinessEntry
+	(*timestamppb.Timestamp)(nil),               // 94: google.protobuf.Timestamp
+	(*shared.PortfolioSync)(nil),                // 95: vrooli.personal_planner.v1.shared.PortfolioSync
+	(*shared.WorkReadiness)(nil),                // 96: vrooli.personal_planner.v1.shared.WorkReadiness
 }
 var file_personal_planner_v1_calendar_calendar_proto_depIdxs = []int32{
-	92, // 0: vrooli.personal_planner.v1.calendar.CalendarEvent.created_at:type_name -> google.protobuf.Timestamp
-	92, // 1: vrooli.personal_planner.v1.calendar.CalendarEvent.updated_at:type_name -> google.protobuf.Timestamp
-	4,  // 2: vrooli.personal_planner.v1.calendar.ListEventsResponse.events:type_name -> vrooli.personal_planner.v1.calendar.CalendarEvent
-	4,  // 3: vrooli.personal_planner.v1.calendar.GetEventResponse.event:type_name -> vrooli.personal_planner.v1.calendar.CalendarEvent
-	4,  // 4: vrooli.personal_planner.v1.calendar.GetEventCommandStatusResponse.event:type_name -> vrooli.personal_planner.v1.calendar.CalendarEvent
-	4,  // 5: vrooli.personal_planner.v1.calendar.CreateEventRequest.event:type_name -> vrooli.personal_planner.v1.calendar.CalendarEvent
-	4,  // 6: vrooli.personal_planner.v1.calendar.CreateEventResponse.event:type_name -> vrooli.personal_planner.v1.calendar.CalendarEvent
-	4,  // 7: vrooli.personal_planner.v1.calendar.UpdateEventRequest.event:type_name -> vrooli.personal_planner.v1.calendar.CalendarEvent
-	4,  // 8: vrooli.personal_planner.v1.calendar.UpdateEventResponse.event:type_name -> vrooli.personal_planner.v1.calendar.CalendarEvent
-	4,  // 9: vrooli.personal_planner.v1.calendar.SetEventCanceledResponse.event:type_name -> vrooli.personal_planner.v1.calendar.CalendarEvent
-	92, // 10: vrooli.personal_planner.v1.calendar.Allocation.created_at:type_name -> google.protobuf.Timestamp
-	17, // 11: vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.allocations:type_name -> vrooli.personal_planner.v1.calendar.Allocation
-	20, // 12: vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.whole_day:type_name -> vrooli.personal_planner.v1.calendar.CapacityTotals
-	20, // 13: vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.remaining_today:type_name -> vrooli.personal_planner.v1.calendar.CapacityTotals
-	21, // 14: vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.holds:type_name -> vrooli.personal_planner.v1.calendar.DayHold
-	91, // 15: vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.work_readiness:type_name -> vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.WorkReadinessEntry
-	17, // 16: vrooli.personal_planner.v1.calendar.ListAllocationsResponse.allocations:type_name -> vrooli.personal_planner.v1.calendar.Allocation
-	17, // 17: vrooli.personal_planner.v1.calendar.CreateAllocationResponse.allocation:type_name -> vrooli.personal_planner.v1.calendar.Allocation
-	27, // 18: vrooli.personal_planner.v1.calendar.PreviewAllocationResponse.proposal:type_name -> vrooli.personal_planner.v1.calendar.PlacementProposal
-	17, // 19: vrooli.personal_planner.v1.calendar.ApplyAllocationProposalResponse.allocation:type_name -> vrooli.personal_planner.v1.calendar.Allocation
-	31, // 20: vrooli.personal_planner.v1.calendar.PreviewScheduleRequest.work_policies:type_name -> vrooli.personal_planner.v1.calendar.ScheduleWorkPolicy
-	33, // 21: vrooli.personal_planner.v1.calendar.ScheduleProposal.placements:type_name -> vrooli.personal_planner.v1.calendar.ProposedPlacement
-	34, // 22: vrooli.personal_planner.v1.calendar.PreviewScheduleResponse.proposal:type_name -> vrooli.personal_planner.v1.calendar.ScheduleProposal
-	31, // 23: vrooli.personal_planner.v1.calendar.StartSchedulePreviewRequest.work_policies:type_name -> vrooli.personal_planner.v1.calendar.ScheduleWorkPolicy
-	34, // 24: vrooli.personal_planner.v1.calendar.SchedulePreviewJob.proposal:type_name -> vrooli.personal_planner.v1.calendar.ScheduleProposal
-	32, // 25: vrooli.personal_planner.v1.calendar.SchedulePreviewJob.input:type_name -> vrooli.personal_planner.v1.calendar.PreviewScheduleRequest
-	39, // 26: vrooli.personal_planner.v1.calendar.SchedulePreviewJobResponse.job:type_name -> vrooli.personal_planner.v1.calendar.SchedulePreviewJob
-	17, // 27: vrooli.personal_planner.v1.calendar.ApplyScheduleProposalResponse.allocations:type_name -> vrooli.personal_planner.v1.calendar.Allocation
-	43, // 28: vrooli.personal_planner.v1.calendar.ChangeAllocationRequest.move:type_name -> vrooli.personal_planner.v1.calendar.MoveAllocation
-	44, // 29: vrooli.personal_planner.v1.calendar.ChangeAllocationRequest.split:type_name -> vrooli.personal_planner.v1.calendar.SplitAllocation
-	45, // 30: vrooli.personal_planner.v1.calendar.ChangeAllocationRequest.cancel:type_name -> vrooli.personal_planner.v1.calendar.CancelAllocation
-	46, // 31: vrooli.personal_planner.v1.calendar.ChangeAllocationRequest.set_lock:type_name -> vrooli.personal_planner.v1.calendar.SetAllocationLock
-	47, // 32: vrooli.personal_planner.v1.calendar.ChangeAllocationRequest.unpin:type_name -> vrooli.personal_planner.v1.calendar.UnpinAllocation
-	17, // 33: vrooli.personal_planner.v1.calendar.ChangeAllocationResponse.allocations:type_name -> vrooli.personal_planner.v1.calendar.Allocation
-	17, // 34: vrooli.personal_planner.v1.calendar.UndoProposalResponse.allocations:type_name -> vrooli.personal_planner.v1.calendar.Allocation
-	17, // 35: vrooli.personal_planner.v1.calendar.UndoProposalResponse.reverse_preview:type_name -> vrooli.personal_planner.v1.calendar.Allocation
-	17, // 36: vrooli.personal_planner.v1.calendar.CarryForwardAllocationResponse.allocation:type_name -> vrooli.personal_planner.v1.calendar.Allocation
-	92, // 37: vrooli.personal_planner.v1.calendar.RoutineOccurrence.start_at:type_name -> google.protobuf.Timestamp
-	54, // 38: vrooli.personal_planner.v1.calendar.ListRoutinesResponse.routines:type_name -> vrooli.personal_planner.v1.calendar.Routine
-	54, // 39: vrooli.personal_planner.v1.calendar.CreateRoutineResponse.routine:type_name -> vrooli.personal_planner.v1.calendar.Routine
-	55, // 40: vrooli.personal_planner.v1.calendar.ListRoutineOccurrencesResponse.occurrences:type_name -> vrooli.personal_planner.v1.calendar.RoutineOccurrence
-	54, // 41: vrooli.personal_planner.v1.calendar.UpdateRoutineResponse.routine:type_name -> vrooli.personal_planner.v1.calendar.Routine
-	54, // 42: vrooli.personal_planner.v1.calendar.EndRoutineResponse.routine:type_name -> vrooli.personal_planner.v1.calendar.Routine
-	54, // 43: vrooli.personal_planner.v1.calendar.UndoDeleteRoutineResponse.routine:type_name -> vrooli.personal_planner.v1.calendar.Routine
-	0,  // 44: vrooli.personal_planner.v1.calendar.CalendarSource.group:type_name -> vrooli.personal_planner.v1.calendar.CalendarSourceGroup
-	1,  // 45: vrooli.personal_planner.v1.calendar.CalendarSource.kind:type_name -> vrooli.personal_planner.v1.calendar.CalendarSourceKind
-	92, // 46: vrooli.personal_planner.v1.calendar.CalendarSource.last_sync_at:type_name -> google.protobuf.Timestamp
-	74, // 47: vrooli.personal_planner.v1.calendar.ListCalendarSourcesResponse.sources:type_name -> vrooli.personal_planner.v1.calendar.CalendarSource
-	1,  // 48: vrooli.personal_planner.v1.calendar.UpdateCalendarSourceRequest.kind:type_name -> vrooli.personal_planner.v1.calendar.CalendarSourceKind
-	74, // 49: vrooli.personal_planner.v1.calendar.UpdateCalendarSourceResponse.source:type_name -> vrooli.personal_planner.v1.calendar.CalendarSource
-	2,  // 50: vrooli.personal_planner.v1.calendar.CalendarFeedItem.kind:type_name -> vrooli.personal_planner.v1.calendar.CalendarFeedItemKind
-	79, // 51: vrooli.personal_planner.v1.calendar.ListCalendarFeedResponse.items:type_name -> vrooli.personal_planner.v1.calendar.CalendarFeedItem
-	93, // 52: vrooli.personal_planner.v1.calendar.ListCalendarFeedResponse.portfolio:type_name -> vrooli.personal_planner.v1.shared.PortfolioSync
-	20, // 53: vrooli.personal_planner.v1.calendar.DayCapacity.whole_day:type_name -> vrooli.personal_planner.v1.calendar.CapacityTotals
-	20, // 54: vrooli.personal_planner.v1.calendar.DayCapacity.remaining_today:type_name -> vrooli.personal_planner.v1.calendar.CapacityTotals
-	82, // 55: vrooli.personal_planner.v1.calendar.DayCapacity.working_windows:type_name -> vrooli.personal_planner.v1.calendar.MinuteInterval
-	82, // 56: vrooli.personal_planner.v1.calendar.DayCapacity.free_intervals:type_name -> vrooli.personal_planner.v1.calendar.MinuteInterval
-	83, // 57: vrooli.personal_planner.v1.calendar.ListDayCapacityResponse.days:type_name -> vrooli.personal_planner.v1.calendar.DayCapacity
-	3,  // 58: vrooli.personal_planner.v1.calendar.SuggestedSlot.reasons:type_name -> vrooli.personal_planner.v1.calendar.SlotReason
-	86, // 59: vrooli.personal_planner.v1.calendar.SlotSuggestions.slots:type_name -> vrooli.personal_planner.v1.calendar.SuggestedSlot
-	87, // 60: vrooli.personal_planner.v1.calendar.SuggestSlotsRequest.items:type_name -> vrooli.personal_planner.v1.calendar.SlotRequest
-	88, // 61: vrooli.personal_planner.v1.calendar.SuggestSlotsResponse.suggestions:type_name -> vrooli.personal_planner.v1.calendar.SlotSuggestions
-	94, // 62: vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.WorkReadinessEntry.value:type_name -> vrooli.personal_planner.v1.work.WorkReadiness
-	18, // 63: vrooli.personal_planner.v1.calendar.CalendarService.ListTodayAllocations:input_type -> vrooli.personal_planner.v1.calendar.ListTodayAllocationsRequest
-	22, // 64: vrooli.personal_planner.v1.calendar.CalendarService.ListAllocations:input_type -> vrooli.personal_planner.v1.calendar.ListAllocationsRequest
-	24, // 65: vrooli.personal_planner.v1.calendar.CalendarService.CreateAllocation:input_type -> vrooli.personal_planner.v1.calendar.CreateAllocationRequest
-	26, // 66: vrooli.personal_planner.v1.calendar.CalendarService.PreviewAllocation:input_type -> vrooli.personal_planner.v1.calendar.PreviewAllocationRequest
-	29, // 67: vrooli.personal_planner.v1.calendar.CalendarService.ApplyAllocationProposal:input_type -> vrooli.personal_planner.v1.calendar.ApplyAllocationProposalRequest
-	32, // 68: vrooli.personal_planner.v1.calendar.CalendarService.PreviewSchedule:input_type -> vrooli.personal_planner.v1.calendar.PreviewScheduleRequest
-	36, // 69: vrooli.personal_planner.v1.calendar.CalendarService.StartSchedulePreview:input_type -> vrooli.personal_planner.v1.calendar.StartSchedulePreviewRequest
-	37, // 70: vrooli.personal_planner.v1.calendar.CalendarService.GetSchedulePreviewJob:input_type -> vrooli.personal_planner.v1.calendar.GetSchedulePreviewJobRequest
-	38, // 71: vrooli.personal_planner.v1.calendar.CalendarService.CancelSchedulePreviewJob:input_type -> vrooli.personal_planner.v1.calendar.CancelSchedulePreviewJobRequest
-	41, // 72: vrooli.personal_planner.v1.calendar.CalendarService.ApplyScheduleProposal:input_type -> vrooli.personal_planner.v1.calendar.ApplyScheduleProposalRequest
-	48, // 73: vrooli.personal_planner.v1.calendar.CalendarService.ChangeAllocation:input_type -> vrooli.personal_planner.v1.calendar.ChangeAllocationRequest
-	50, // 74: vrooli.personal_planner.v1.calendar.CalendarService.UndoProposal:input_type -> vrooli.personal_planner.v1.calendar.UndoProposalRequest
-	52, // 75: vrooli.personal_planner.v1.calendar.CalendarService.CarryForwardAllocation:input_type -> vrooli.personal_planner.v1.calendar.CarryForwardAllocationRequest
-	56, // 76: vrooli.personal_planner.v1.calendar.CalendarService.ListRoutines:input_type -> vrooli.personal_planner.v1.calendar.ListRoutinesRequest
-	58, // 77: vrooli.personal_planner.v1.calendar.CalendarService.CreateRoutine:input_type -> vrooli.personal_planner.v1.calendar.CreateRoutineRequest
-	60, // 78: vrooli.personal_planner.v1.calendar.CalendarService.ListRoutineOccurrences:input_type -> vrooli.personal_planner.v1.calendar.ListRoutineOccurrencesRequest
-	62, // 79: vrooli.personal_planner.v1.calendar.CalendarService.SkipRoutineOccurrence:input_type -> vrooli.personal_planner.v1.calendar.SkipRoutineOccurrenceRequest
-	64, // 80: vrooli.personal_planner.v1.calendar.CalendarService.RescheduleRoutineOccurrence:input_type -> vrooli.personal_planner.v1.calendar.RescheduleRoutineOccurrenceRequest
-	66, // 81: vrooli.personal_planner.v1.calendar.CalendarService.UpdateRoutine:input_type -> vrooli.personal_planner.v1.calendar.UpdateRoutineRequest
-	68, // 82: vrooli.personal_planner.v1.calendar.CalendarService.EndRoutine:input_type -> vrooli.personal_planner.v1.calendar.EndRoutineRequest
-	70, // 83: vrooli.personal_planner.v1.calendar.CalendarService.DeleteRoutine:input_type -> vrooli.personal_planner.v1.calendar.DeleteRoutineRequest
-	72, // 84: vrooli.personal_planner.v1.calendar.CalendarService.UndoDeleteRoutine:input_type -> vrooli.personal_planner.v1.calendar.UndoDeleteRoutineRequest
-	5,  // 85: vrooli.personal_planner.v1.calendar.CalendarService.ListEvents:input_type -> vrooli.personal_planner.v1.calendar.ListEventsRequest
-	7,  // 86: vrooli.personal_planner.v1.calendar.CalendarService.GetEvent:input_type -> vrooli.personal_planner.v1.calendar.GetEventRequest
-	9,  // 87: vrooli.personal_planner.v1.calendar.CalendarService.GetEventCommandStatus:input_type -> vrooli.personal_planner.v1.calendar.GetEventCommandStatusRequest
-	11, // 88: vrooli.personal_planner.v1.calendar.CalendarService.CreateEvent:input_type -> vrooli.personal_planner.v1.calendar.CreateEventRequest
-	13, // 89: vrooli.personal_planner.v1.calendar.CalendarService.UpdateEvent:input_type -> vrooli.personal_planner.v1.calendar.UpdateEventRequest
-	15, // 90: vrooli.personal_planner.v1.calendar.CalendarService.SetEventCanceled:input_type -> vrooli.personal_planner.v1.calendar.SetEventCanceledRequest
-	75, // 91: vrooli.personal_planner.v1.calendar.CalendarService.ListCalendarSources:input_type -> vrooli.personal_planner.v1.calendar.ListCalendarSourcesRequest
-	77, // 92: vrooli.personal_planner.v1.calendar.CalendarService.UpdateCalendarSource:input_type -> vrooli.personal_planner.v1.calendar.UpdateCalendarSourceRequest
-	80, // 93: vrooli.personal_planner.v1.calendar.CalendarService.ListCalendarFeed:input_type -> vrooli.personal_planner.v1.calendar.ListCalendarFeedRequest
-	84, // 94: vrooli.personal_planner.v1.calendar.CalendarService.ListDayCapacity:input_type -> vrooli.personal_planner.v1.calendar.ListDayCapacityRequest
-	89, // 95: vrooli.personal_planner.v1.calendar.CalendarService.SuggestSlots:input_type -> vrooli.personal_planner.v1.calendar.SuggestSlotsRequest
-	19, // 96: vrooli.personal_planner.v1.calendar.CalendarService.ListTodayAllocations:output_type -> vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse
-	23, // 97: vrooli.personal_planner.v1.calendar.CalendarService.ListAllocations:output_type -> vrooli.personal_planner.v1.calendar.ListAllocationsResponse
-	25, // 98: vrooli.personal_planner.v1.calendar.CalendarService.CreateAllocation:output_type -> vrooli.personal_planner.v1.calendar.CreateAllocationResponse
-	28, // 99: vrooli.personal_planner.v1.calendar.CalendarService.PreviewAllocation:output_type -> vrooli.personal_planner.v1.calendar.PreviewAllocationResponse
-	30, // 100: vrooli.personal_planner.v1.calendar.CalendarService.ApplyAllocationProposal:output_type -> vrooli.personal_planner.v1.calendar.ApplyAllocationProposalResponse
-	35, // 101: vrooli.personal_planner.v1.calendar.CalendarService.PreviewSchedule:output_type -> vrooli.personal_planner.v1.calendar.PreviewScheduleResponse
-	40, // 102: vrooli.personal_planner.v1.calendar.CalendarService.StartSchedulePreview:output_type -> vrooli.personal_planner.v1.calendar.SchedulePreviewJobResponse
-	40, // 103: vrooli.personal_planner.v1.calendar.CalendarService.GetSchedulePreviewJob:output_type -> vrooli.personal_planner.v1.calendar.SchedulePreviewJobResponse
-	40, // 104: vrooli.personal_planner.v1.calendar.CalendarService.CancelSchedulePreviewJob:output_type -> vrooli.personal_planner.v1.calendar.SchedulePreviewJobResponse
-	42, // 105: vrooli.personal_planner.v1.calendar.CalendarService.ApplyScheduleProposal:output_type -> vrooli.personal_planner.v1.calendar.ApplyScheduleProposalResponse
-	49, // 106: vrooli.personal_planner.v1.calendar.CalendarService.ChangeAllocation:output_type -> vrooli.personal_planner.v1.calendar.ChangeAllocationResponse
-	51, // 107: vrooli.personal_planner.v1.calendar.CalendarService.UndoProposal:output_type -> vrooli.personal_planner.v1.calendar.UndoProposalResponse
-	53, // 108: vrooli.personal_planner.v1.calendar.CalendarService.CarryForwardAllocation:output_type -> vrooli.personal_planner.v1.calendar.CarryForwardAllocationResponse
-	57, // 109: vrooli.personal_planner.v1.calendar.CalendarService.ListRoutines:output_type -> vrooli.personal_planner.v1.calendar.ListRoutinesResponse
-	59, // 110: vrooli.personal_planner.v1.calendar.CalendarService.CreateRoutine:output_type -> vrooli.personal_planner.v1.calendar.CreateRoutineResponse
-	61, // 111: vrooli.personal_planner.v1.calendar.CalendarService.ListRoutineOccurrences:output_type -> vrooli.personal_planner.v1.calendar.ListRoutineOccurrencesResponse
-	63, // 112: vrooli.personal_planner.v1.calendar.CalendarService.SkipRoutineOccurrence:output_type -> vrooli.personal_planner.v1.calendar.SkipRoutineOccurrenceResponse
-	65, // 113: vrooli.personal_planner.v1.calendar.CalendarService.RescheduleRoutineOccurrence:output_type -> vrooli.personal_planner.v1.calendar.RescheduleRoutineOccurrenceResponse
-	67, // 114: vrooli.personal_planner.v1.calendar.CalendarService.UpdateRoutine:output_type -> vrooli.personal_planner.v1.calendar.UpdateRoutineResponse
-	69, // 115: vrooli.personal_planner.v1.calendar.CalendarService.EndRoutine:output_type -> vrooli.personal_planner.v1.calendar.EndRoutineResponse
-	71, // 116: vrooli.personal_planner.v1.calendar.CalendarService.DeleteRoutine:output_type -> vrooli.personal_planner.v1.calendar.DeleteRoutineResponse
-	73, // 117: vrooli.personal_planner.v1.calendar.CalendarService.UndoDeleteRoutine:output_type -> vrooli.personal_planner.v1.calendar.UndoDeleteRoutineResponse
-	6,  // 118: vrooli.personal_planner.v1.calendar.CalendarService.ListEvents:output_type -> vrooli.personal_planner.v1.calendar.ListEventsResponse
-	8,  // 119: vrooli.personal_planner.v1.calendar.CalendarService.GetEvent:output_type -> vrooli.personal_planner.v1.calendar.GetEventResponse
-	10, // 120: vrooli.personal_planner.v1.calendar.CalendarService.GetEventCommandStatus:output_type -> vrooli.personal_planner.v1.calendar.GetEventCommandStatusResponse
-	12, // 121: vrooli.personal_planner.v1.calendar.CalendarService.CreateEvent:output_type -> vrooli.personal_planner.v1.calendar.CreateEventResponse
-	14, // 122: vrooli.personal_planner.v1.calendar.CalendarService.UpdateEvent:output_type -> vrooli.personal_planner.v1.calendar.UpdateEventResponse
-	16, // 123: vrooli.personal_planner.v1.calendar.CalendarService.SetEventCanceled:output_type -> vrooli.personal_planner.v1.calendar.SetEventCanceledResponse
-	76, // 124: vrooli.personal_planner.v1.calendar.CalendarService.ListCalendarSources:output_type -> vrooli.personal_planner.v1.calendar.ListCalendarSourcesResponse
-	78, // 125: vrooli.personal_planner.v1.calendar.CalendarService.UpdateCalendarSource:output_type -> vrooli.personal_planner.v1.calendar.UpdateCalendarSourceResponse
-	81, // 126: vrooli.personal_planner.v1.calendar.CalendarService.ListCalendarFeed:output_type -> vrooli.personal_planner.v1.calendar.ListCalendarFeedResponse
-	85, // 127: vrooli.personal_planner.v1.calendar.CalendarService.ListDayCapacity:output_type -> vrooli.personal_planner.v1.calendar.ListDayCapacityResponse
-	90, // 128: vrooli.personal_planner.v1.calendar.CalendarService.SuggestSlots:output_type -> vrooli.personal_planner.v1.calendar.SuggestSlotsResponse
-	96, // [96:129] is the sub-list for method output_type
-	63, // [63:96] is the sub-list for method input_type
-	63, // [63:63] is the sub-list for extension type_name
-	63, // [63:63] is the sub-list for extension extendee
-	0,  // [0:63] is the sub-list for field type_name
+	94, // 0: vrooli.personal_planner.v1.calendar.CalendarEvent.created_at:type_name -> google.protobuf.Timestamp
+	94, // 1: vrooli.personal_planner.v1.calendar.CalendarEvent.updated_at:type_name -> google.protobuf.Timestamp
+	5,  // 2: vrooli.personal_planner.v1.calendar.CalendarEvent.meal_origin:type_name -> vrooli.personal_planner.v1.calendar.MealOrigin
+	6,  // 3: vrooli.personal_planner.v1.calendar.CalendarEvent.nutrition_origin:type_name -> vrooli.personal_planner.v1.calendar.NutritionOrigin
+	4,  // 4: vrooli.personal_planner.v1.calendar.ListEventsResponse.events:type_name -> vrooli.personal_planner.v1.calendar.CalendarEvent
+	4,  // 5: vrooli.personal_planner.v1.calendar.GetEventResponse.event:type_name -> vrooli.personal_planner.v1.calendar.CalendarEvent
+	4,  // 6: vrooli.personal_planner.v1.calendar.GetEventCommandStatusResponse.event:type_name -> vrooli.personal_planner.v1.calendar.CalendarEvent
+	4,  // 7: vrooli.personal_planner.v1.calendar.CreateEventRequest.event:type_name -> vrooli.personal_planner.v1.calendar.CalendarEvent
+	4,  // 8: vrooli.personal_planner.v1.calendar.CreateEventResponse.event:type_name -> vrooli.personal_planner.v1.calendar.CalendarEvent
+	4,  // 9: vrooli.personal_planner.v1.calendar.UpdateEventRequest.event:type_name -> vrooli.personal_planner.v1.calendar.CalendarEvent
+	4,  // 10: vrooli.personal_planner.v1.calendar.UpdateEventResponse.event:type_name -> vrooli.personal_planner.v1.calendar.CalendarEvent
+	4,  // 11: vrooli.personal_planner.v1.calendar.SetEventCanceledResponse.event:type_name -> vrooli.personal_planner.v1.calendar.CalendarEvent
+	94, // 12: vrooli.personal_planner.v1.calendar.Allocation.created_at:type_name -> google.protobuf.Timestamp
+	19, // 13: vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.allocations:type_name -> vrooli.personal_planner.v1.calendar.Allocation
+	22, // 14: vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.whole_day:type_name -> vrooli.personal_planner.v1.calendar.CapacityTotals
+	22, // 15: vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.remaining_today:type_name -> vrooli.personal_planner.v1.calendar.CapacityTotals
+	23, // 16: vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.holds:type_name -> vrooli.personal_planner.v1.calendar.DayHold
+	93, // 17: vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.work_readiness:type_name -> vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.WorkReadinessEntry
+	19, // 18: vrooli.personal_planner.v1.calendar.ListAllocationsResponse.allocations:type_name -> vrooli.personal_planner.v1.calendar.Allocation
+	19, // 19: vrooli.personal_planner.v1.calendar.CreateAllocationResponse.allocation:type_name -> vrooli.personal_planner.v1.calendar.Allocation
+	29, // 20: vrooli.personal_planner.v1.calendar.PreviewAllocationResponse.proposal:type_name -> vrooli.personal_planner.v1.calendar.PlacementProposal
+	19, // 21: vrooli.personal_planner.v1.calendar.ApplyAllocationProposalResponse.allocation:type_name -> vrooli.personal_planner.v1.calendar.Allocation
+	33, // 22: vrooli.personal_planner.v1.calendar.PreviewScheduleRequest.work_policies:type_name -> vrooli.personal_planner.v1.calendar.ScheduleWorkPolicy
+	35, // 23: vrooli.personal_planner.v1.calendar.ScheduleProposal.placements:type_name -> vrooli.personal_planner.v1.calendar.ProposedPlacement
+	36, // 24: vrooli.personal_planner.v1.calendar.PreviewScheduleResponse.proposal:type_name -> vrooli.personal_planner.v1.calendar.ScheduleProposal
+	33, // 25: vrooli.personal_planner.v1.calendar.StartSchedulePreviewRequest.work_policies:type_name -> vrooli.personal_planner.v1.calendar.ScheduleWorkPolicy
+	36, // 26: vrooli.personal_planner.v1.calendar.SchedulePreviewJob.proposal:type_name -> vrooli.personal_planner.v1.calendar.ScheduleProposal
+	34, // 27: vrooli.personal_planner.v1.calendar.SchedulePreviewJob.input:type_name -> vrooli.personal_planner.v1.calendar.PreviewScheduleRequest
+	41, // 28: vrooli.personal_planner.v1.calendar.SchedulePreviewJobResponse.job:type_name -> vrooli.personal_planner.v1.calendar.SchedulePreviewJob
+	19, // 29: vrooli.personal_planner.v1.calendar.ApplyScheduleProposalResponse.allocations:type_name -> vrooli.personal_planner.v1.calendar.Allocation
+	45, // 30: vrooli.personal_planner.v1.calendar.ChangeAllocationRequest.move:type_name -> vrooli.personal_planner.v1.calendar.MoveAllocation
+	46, // 31: vrooli.personal_planner.v1.calendar.ChangeAllocationRequest.split:type_name -> vrooli.personal_planner.v1.calendar.SplitAllocation
+	47, // 32: vrooli.personal_planner.v1.calendar.ChangeAllocationRequest.cancel:type_name -> vrooli.personal_planner.v1.calendar.CancelAllocation
+	48, // 33: vrooli.personal_planner.v1.calendar.ChangeAllocationRequest.set_lock:type_name -> vrooli.personal_planner.v1.calendar.SetAllocationLock
+	49, // 34: vrooli.personal_planner.v1.calendar.ChangeAllocationRequest.unpin:type_name -> vrooli.personal_planner.v1.calendar.UnpinAllocation
+	19, // 35: vrooli.personal_planner.v1.calendar.ChangeAllocationResponse.allocations:type_name -> vrooli.personal_planner.v1.calendar.Allocation
+	19, // 36: vrooli.personal_planner.v1.calendar.UndoProposalResponse.allocations:type_name -> vrooli.personal_planner.v1.calendar.Allocation
+	19, // 37: vrooli.personal_planner.v1.calendar.UndoProposalResponse.reverse_preview:type_name -> vrooli.personal_planner.v1.calendar.Allocation
+	19, // 38: vrooli.personal_planner.v1.calendar.CarryForwardAllocationResponse.allocation:type_name -> vrooli.personal_planner.v1.calendar.Allocation
+	94, // 39: vrooli.personal_planner.v1.calendar.RoutineOccurrence.start_at:type_name -> google.protobuf.Timestamp
+	56, // 40: vrooli.personal_planner.v1.calendar.ListRoutinesResponse.routines:type_name -> vrooli.personal_planner.v1.calendar.Routine
+	56, // 41: vrooli.personal_planner.v1.calendar.CreateRoutineResponse.routine:type_name -> vrooli.personal_planner.v1.calendar.Routine
+	57, // 42: vrooli.personal_planner.v1.calendar.ListRoutineOccurrencesResponse.occurrences:type_name -> vrooli.personal_planner.v1.calendar.RoutineOccurrence
+	56, // 43: vrooli.personal_planner.v1.calendar.UpdateRoutineResponse.routine:type_name -> vrooli.personal_planner.v1.calendar.Routine
+	56, // 44: vrooli.personal_planner.v1.calendar.EndRoutineResponse.routine:type_name -> vrooli.personal_planner.v1.calendar.Routine
+	56, // 45: vrooli.personal_planner.v1.calendar.UndoDeleteRoutineResponse.routine:type_name -> vrooli.personal_planner.v1.calendar.Routine
+	0,  // 46: vrooli.personal_planner.v1.calendar.CalendarSource.group:type_name -> vrooli.personal_planner.v1.calendar.CalendarSourceGroup
+	1,  // 47: vrooli.personal_planner.v1.calendar.CalendarSource.kind:type_name -> vrooli.personal_planner.v1.calendar.CalendarSourceKind
+	94, // 48: vrooli.personal_planner.v1.calendar.CalendarSource.last_sync_at:type_name -> google.protobuf.Timestamp
+	76, // 49: vrooli.personal_planner.v1.calendar.ListCalendarSourcesResponse.sources:type_name -> vrooli.personal_planner.v1.calendar.CalendarSource
+	1,  // 50: vrooli.personal_planner.v1.calendar.UpdateCalendarSourceRequest.kind:type_name -> vrooli.personal_planner.v1.calendar.CalendarSourceKind
+	76, // 51: vrooli.personal_planner.v1.calendar.UpdateCalendarSourceResponse.source:type_name -> vrooli.personal_planner.v1.calendar.CalendarSource
+	2,  // 52: vrooli.personal_planner.v1.calendar.CalendarFeedItem.kind:type_name -> vrooli.personal_planner.v1.calendar.CalendarFeedItemKind
+	81, // 53: vrooli.personal_planner.v1.calendar.ListCalendarFeedResponse.items:type_name -> vrooli.personal_planner.v1.calendar.CalendarFeedItem
+	95, // 54: vrooli.personal_planner.v1.calendar.ListCalendarFeedResponse.portfolio:type_name -> vrooli.personal_planner.v1.shared.PortfolioSync
+	22, // 55: vrooli.personal_planner.v1.calendar.DayCapacity.whole_day:type_name -> vrooli.personal_planner.v1.calendar.CapacityTotals
+	22, // 56: vrooli.personal_planner.v1.calendar.DayCapacity.remaining_today:type_name -> vrooli.personal_planner.v1.calendar.CapacityTotals
+	84, // 57: vrooli.personal_planner.v1.calendar.DayCapacity.working_windows:type_name -> vrooli.personal_planner.v1.calendar.MinuteInterval
+	84, // 58: vrooli.personal_planner.v1.calendar.DayCapacity.free_intervals:type_name -> vrooli.personal_planner.v1.calendar.MinuteInterval
+	85, // 59: vrooli.personal_planner.v1.calendar.ListDayCapacityResponse.days:type_name -> vrooli.personal_planner.v1.calendar.DayCapacity
+	3,  // 60: vrooli.personal_planner.v1.calendar.SuggestedSlot.reasons:type_name -> vrooli.personal_planner.v1.calendar.SlotReason
+	88, // 61: vrooli.personal_planner.v1.calendar.SlotSuggestions.slots:type_name -> vrooli.personal_planner.v1.calendar.SuggestedSlot
+	89, // 62: vrooli.personal_planner.v1.calendar.SuggestSlotsRequest.items:type_name -> vrooli.personal_planner.v1.calendar.SlotRequest
+	90, // 63: vrooli.personal_planner.v1.calendar.SuggestSlotsResponse.suggestions:type_name -> vrooli.personal_planner.v1.calendar.SlotSuggestions
+	96, // 64: vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse.WorkReadinessEntry.value:type_name -> vrooli.personal_planner.v1.shared.WorkReadiness
+	20, // 65: vrooli.personal_planner.v1.calendar.CalendarService.ListTodayAllocations:input_type -> vrooli.personal_planner.v1.calendar.ListTodayAllocationsRequest
+	24, // 66: vrooli.personal_planner.v1.calendar.CalendarService.ListAllocations:input_type -> vrooli.personal_planner.v1.calendar.ListAllocationsRequest
+	26, // 67: vrooli.personal_planner.v1.calendar.CalendarService.CreateAllocation:input_type -> vrooli.personal_planner.v1.calendar.CreateAllocationRequest
+	28, // 68: vrooli.personal_planner.v1.calendar.CalendarService.PreviewAllocation:input_type -> vrooli.personal_planner.v1.calendar.PreviewAllocationRequest
+	31, // 69: vrooli.personal_planner.v1.calendar.CalendarService.ApplyAllocationProposal:input_type -> vrooli.personal_planner.v1.calendar.ApplyAllocationProposalRequest
+	34, // 70: vrooli.personal_planner.v1.calendar.CalendarService.PreviewSchedule:input_type -> vrooli.personal_planner.v1.calendar.PreviewScheduleRequest
+	38, // 71: vrooli.personal_planner.v1.calendar.CalendarService.StartSchedulePreview:input_type -> vrooli.personal_planner.v1.calendar.StartSchedulePreviewRequest
+	39, // 72: vrooli.personal_planner.v1.calendar.CalendarService.GetSchedulePreviewJob:input_type -> vrooli.personal_planner.v1.calendar.GetSchedulePreviewJobRequest
+	40, // 73: vrooli.personal_planner.v1.calendar.CalendarService.CancelSchedulePreviewJob:input_type -> vrooli.personal_planner.v1.calendar.CancelSchedulePreviewJobRequest
+	43, // 74: vrooli.personal_planner.v1.calendar.CalendarService.ApplyScheduleProposal:input_type -> vrooli.personal_planner.v1.calendar.ApplyScheduleProposalRequest
+	50, // 75: vrooli.personal_planner.v1.calendar.CalendarService.ChangeAllocation:input_type -> vrooli.personal_planner.v1.calendar.ChangeAllocationRequest
+	52, // 76: vrooli.personal_planner.v1.calendar.CalendarService.UndoProposal:input_type -> vrooli.personal_planner.v1.calendar.UndoProposalRequest
+	54, // 77: vrooli.personal_planner.v1.calendar.CalendarService.CarryForwardAllocation:input_type -> vrooli.personal_planner.v1.calendar.CarryForwardAllocationRequest
+	58, // 78: vrooli.personal_planner.v1.calendar.CalendarService.ListRoutines:input_type -> vrooli.personal_planner.v1.calendar.ListRoutinesRequest
+	60, // 79: vrooli.personal_planner.v1.calendar.CalendarService.CreateRoutine:input_type -> vrooli.personal_planner.v1.calendar.CreateRoutineRequest
+	62, // 80: vrooli.personal_planner.v1.calendar.CalendarService.ListRoutineOccurrences:input_type -> vrooli.personal_planner.v1.calendar.ListRoutineOccurrencesRequest
+	64, // 81: vrooli.personal_planner.v1.calendar.CalendarService.SkipRoutineOccurrence:input_type -> vrooli.personal_planner.v1.calendar.SkipRoutineOccurrenceRequest
+	66, // 82: vrooli.personal_planner.v1.calendar.CalendarService.RescheduleRoutineOccurrence:input_type -> vrooli.personal_planner.v1.calendar.RescheduleRoutineOccurrenceRequest
+	68, // 83: vrooli.personal_planner.v1.calendar.CalendarService.UpdateRoutine:input_type -> vrooli.personal_planner.v1.calendar.UpdateRoutineRequest
+	70, // 84: vrooli.personal_planner.v1.calendar.CalendarService.EndRoutine:input_type -> vrooli.personal_planner.v1.calendar.EndRoutineRequest
+	72, // 85: vrooli.personal_planner.v1.calendar.CalendarService.DeleteRoutine:input_type -> vrooli.personal_planner.v1.calendar.DeleteRoutineRequest
+	74, // 86: vrooli.personal_planner.v1.calendar.CalendarService.UndoDeleteRoutine:input_type -> vrooli.personal_planner.v1.calendar.UndoDeleteRoutineRequest
+	7,  // 87: vrooli.personal_planner.v1.calendar.CalendarService.ListEvents:input_type -> vrooli.personal_planner.v1.calendar.ListEventsRequest
+	9,  // 88: vrooli.personal_planner.v1.calendar.CalendarService.GetEvent:input_type -> vrooli.personal_planner.v1.calendar.GetEventRequest
+	11, // 89: vrooli.personal_planner.v1.calendar.CalendarService.GetEventCommandStatus:input_type -> vrooli.personal_planner.v1.calendar.GetEventCommandStatusRequest
+	13, // 90: vrooli.personal_planner.v1.calendar.CalendarService.CreateEvent:input_type -> vrooli.personal_planner.v1.calendar.CreateEventRequest
+	15, // 91: vrooli.personal_planner.v1.calendar.CalendarService.UpdateEvent:input_type -> vrooli.personal_planner.v1.calendar.UpdateEventRequest
+	17, // 92: vrooli.personal_planner.v1.calendar.CalendarService.SetEventCanceled:input_type -> vrooli.personal_planner.v1.calendar.SetEventCanceledRequest
+	77, // 93: vrooli.personal_planner.v1.calendar.CalendarService.ListCalendarSources:input_type -> vrooli.personal_planner.v1.calendar.ListCalendarSourcesRequest
+	79, // 94: vrooli.personal_planner.v1.calendar.CalendarService.UpdateCalendarSource:input_type -> vrooli.personal_planner.v1.calendar.UpdateCalendarSourceRequest
+	82, // 95: vrooli.personal_planner.v1.calendar.CalendarService.ListCalendarFeed:input_type -> vrooli.personal_planner.v1.calendar.ListCalendarFeedRequest
+	86, // 96: vrooli.personal_planner.v1.calendar.CalendarService.ListDayCapacity:input_type -> vrooli.personal_planner.v1.calendar.ListDayCapacityRequest
+	91, // 97: vrooli.personal_planner.v1.calendar.CalendarService.SuggestSlots:input_type -> vrooli.personal_planner.v1.calendar.SuggestSlotsRequest
+	21, // 98: vrooli.personal_planner.v1.calendar.CalendarService.ListTodayAllocations:output_type -> vrooli.personal_planner.v1.calendar.ListTodayAllocationsResponse
+	25, // 99: vrooli.personal_planner.v1.calendar.CalendarService.ListAllocations:output_type -> vrooli.personal_planner.v1.calendar.ListAllocationsResponse
+	27, // 100: vrooli.personal_planner.v1.calendar.CalendarService.CreateAllocation:output_type -> vrooli.personal_planner.v1.calendar.CreateAllocationResponse
+	30, // 101: vrooli.personal_planner.v1.calendar.CalendarService.PreviewAllocation:output_type -> vrooli.personal_planner.v1.calendar.PreviewAllocationResponse
+	32, // 102: vrooli.personal_planner.v1.calendar.CalendarService.ApplyAllocationProposal:output_type -> vrooli.personal_planner.v1.calendar.ApplyAllocationProposalResponse
+	37, // 103: vrooli.personal_planner.v1.calendar.CalendarService.PreviewSchedule:output_type -> vrooli.personal_planner.v1.calendar.PreviewScheduleResponse
+	42, // 104: vrooli.personal_planner.v1.calendar.CalendarService.StartSchedulePreview:output_type -> vrooli.personal_planner.v1.calendar.SchedulePreviewJobResponse
+	42, // 105: vrooli.personal_planner.v1.calendar.CalendarService.GetSchedulePreviewJob:output_type -> vrooli.personal_planner.v1.calendar.SchedulePreviewJobResponse
+	42, // 106: vrooli.personal_planner.v1.calendar.CalendarService.CancelSchedulePreviewJob:output_type -> vrooli.personal_planner.v1.calendar.SchedulePreviewJobResponse
+	44, // 107: vrooli.personal_planner.v1.calendar.CalendarService.ApplyScheduleProposal:output_type -> vrooli.personal_planner.v1.calendar.ApplyScheduleProposalResponse
+	51, // 108: vrooli.personal_planner.v1.calendar.CalendarService.ChangeAllocation:output_type -> vrooli.personal_planner.v1.calendar.ChangeAllocationResponse
+	53, // 109: vrooli.personal_planner.v1.calendar.CalendarService.UndoProposal:output_type -> vrooli.personal_planner.v1.calendar.UndoProposalResponse
+	55, // 110: vrooli.personal_planner.v1.calendar.CalendarService.CarryForwardAllocation:output_type -> vrooli.personal_planner.v1.calendar.CarryForwardAllocationResponse
+	59, // 111: vrooli.personal_planner.v1.calendar.CalendarService.ListRoutines:output_type -> vrooli.personal_planner.v1.calendar.ListRoutinesResponse
+	61, // 112: vrooli.personal_planner.v1.calendar.CalendarService.CreateRoutine:output_type -> vrooli.personal_planner.v1.calendar.CreateRoutineResponse
+	63, // 113: vrooli.personal_planner.v1.calendar.CalendarService.ListRoutineOccurrences:output_type -> vrooli.personal_planner.v1.calendar.ListRoutineOccurrencesResponse
+	65, // 114: vrooli.personal_planner.v1.calendar.CalendarService.SkipRoutineOccurrence:output_type -> vrooli.personal_planner.v1.calendar.SkipRoutineOccurrenceResponse
+	67, // 115: vrooli.personal_planner.v1.calendar.CalendarService.RescheduleRoutineOccurrence:output_type -> vrooli.personal_planner.v1.calendar.RescheduleRoutineOccurrenceResponse
+	69, // 116: vrooli.personal_planner.v1.calendar.CalendarService.UpdateRoutine:output_type -> vrooli.personal_planner.v1.calendar.UpdateRoutineResponse
+	71, // 117: vrooli.personal_planner.v1.calendar.CalendarService.EndRoutine:output_type -> vrooli.personal_planner.v1.calendar.EndRoutineResponse
+	73, // 118: vrooli.personal_planner.v1.calendar.CalendarService.DeleteRoutine:output_type -> vrooli.personal_planner.v1.calendar.DeleteRoutineResponse
+	75, // 119: vrooli.personal_planner.v1.calendar.CalendarService.UndoDeleteRoutine:output_type -> vrooli.personal_planner.v1.calendar.UndoDeleteRoutineResponse
+	8,  // 120: vrooli.personal_planner.v1.calendar.CalendarService.ListEvents:output_type -> vrooli.personal_planner.v1.calendar.ListEventsResponse
+	10, // 121: vrooli.personal_planner.v1.calendar.CalendarService.GetEvent:output_type -> vrooli.personal_planner.v1.calendar.GetEventResponse
+	12, // 122: vrooli.personal_planner.v1.calendar.CalendarService.GetEventCommandStatus:output_type -> vrooli.personal_planner.v1.calendar.GetEventCommandStatusResponse
+	14, // 123: vrooli.personal_planner.v1.calendar.CalendarService.CreateEvent:output_type -> vrooli.personal_planner.v1.calendar.CreateEventResponse
+	16, // 124: vrooli.personal_planner.v1.calendar.CalendarService.UpdateEvent:output_type -> vrooli.personal_planner.v1.calendar.UpdateEventResponse
+	18, // 125: vrooli.personal_planner.v1.calendar.CalendarService.SetEventCanceled:output_type -> vrooli.personal_planner.v1.calendar.SetEventCanceledResponse
+	78, // 126: vrooli.personal_planner.v1.calendar.CalendarService.ListCalendarSources:output_type -> vrooli.personal_planner.v1.calendar.ListCalendarSourcesResponse
+	80, // 127: vrooli.personal_planner.v1.calendar.CalendarService.UpdateCalendarSource:output_type -> vrooli.personal_planner.v1.calendar.UpdateCalendarSourceResponse
+	83, // 128: vrooli.personal_planner.v1.calendar.CalendarService.ListCalendarFeed:output_type -> vrooli.personal_planner.v1.calendar.ListCalendarFeedResponse
+	87, // 129: vrooli.personal_planner.v1.calendar.CalendarService.ListDayCapacity:output_type -> vrooli.personal_planner.v1.calendar.ListDayCapacityResponse
+	92, // 130: vrooli.personal_planner.v1.calendar.CalendarService.SuggestSlots:output_type -> vrooli.personal_planner.v1.calendar.SuggestSlotsResponse
+	98, // [98:131] is the sub-list for method output_type
+	65, // [65:98] is the sub-list for method input_type
+	65, // [65:65] is the sub-list for extension type_name
+	65, // [65:65] is the sub-list for extension extendee
+	0,  // [0:65] is the sub-list for field type_name
 }
 
 func init() { file_personal_planner_v1_calendar_calendar_proto_init() }
@@ -7152,22 +7407,22 @@ func file_personal_planner_v1_calendar_calendar_proto_init() {
 	if File_personal_planner_v1_calendar_calendar_proto != nil {
 		return
 	}
-	file_personal_planner_v1_calendar_calendar_proto_msgTypes[44].OneofWrappers = []any{
+	file_personal_planner_v1_calendar_calendar_proto_msgTypes[46].OneofWrappers = []any{
 		(*ChangeAllocationRequest_Move)(nil),
 		(*ChangeAllocationRequest_Split)(nil),
 		(*ChangeAllocationRequest_Cancel)(nil),
 		(*ChangeAllocationRequest_SetLock)(nil),
 		(*ChangeAllocationRequest_Unpin)(nil),
 	}
-	file_personal_planner_v1_calendar_calendar_proto_msgTypes[48].OneofWrappers = []any{}
-	file_personal_planner_v1_calendar_calendar_proto_msgTypes[73].OneofWrappers = []any{}
+	file_personal_planner_v1_calendar_calendar_proto_msgTypes[50].OneofWrappers = []any{}
+	file_personal_planner_v1_calendar_calendar_proto_msgTypes[75].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_personal_planner_v1_calendar_calendar_proto_rawDesc), len(file_personal_planner_v1_calendar_calendar_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   88,
+			NumMessages:   90,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

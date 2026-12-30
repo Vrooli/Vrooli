@@ -21,6 +21,18 @@ func ParseStatusRequest(args []string) (StatusRequest, error) {
 	return StatusRequest{CheckExpiry: parsed.HasFlag("--check-expiry")}, nil
 }
 
+// FailModesRequest is the parsed CLI surface for `vrooli auth fail-modes`. It
+// takes no options beyond the shared --json flag.
+type FailModesRequest struct{}
+
+func ParseFailModesRequest(args []string) (FailModesRequest, error) {
+	spec := commandSpec(CommandFailModes)
+	if _, err := commandtree.ParseArgs("auth fail-modes", commandHelpText(CommandFailModes), spec.Args, args); err != nil {
+		return FailModesRequest{}, err
+	}
+	return FailModesRequest{}, nil
+}
+
 func RenderCommandHelp(w io.Writer) {
 	commandtree.WriteHelp(w, commandtree.RenderHelpText(commandtree.Help{
 		Title:        "vrooli auth - Report sign-in state for host tools",
@@ -31,6 +43,10 @@ func RenderCommandHelp(w io.Writer) {
 
 func RenderStatusHelp(w io.Writer) {
 	commandtree.WriteHelp(w, commandHelpText(CommandStatus))
+}
+
+func RenderFailModesHelp(w io.Writer) {
+	commandtree.WriteHelp(w, commandHelpText(CommandFailModes))
 }
 
 func commandSpec(id CommandID) commandtree.Spec[CommandID] {

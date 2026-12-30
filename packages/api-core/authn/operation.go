@@ -79,6 +79,13 @@ func AdmitOperation(ctx context.Context, capability, operation, target string) (
 	}
 	p, present := identity.PrincipalFromContext(ctx)
 	if !present || !p.IsVerified() {
+		// A protected operation that cannot be decided stays refused, but a
+		// dependency outage is reported as a typed CannotDecide rather than a
+		// bare capability denial (see the fail-mode policy). INV-1 still holds:
+		// the request is refused either way.
+		if UnavailableOutcomeFor(ClassProtectedOperation) == OutcomeCannotDecide && identityUnavailable(ctx) {
+			return identity.Principal{}, nil, cannotDecideError()
+		}
 		return identity.Principal{}, nil, ErrCapability
 	}
 	if !p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt) {

@@ -19,7 +19,7 @@ func TestComposeCandidateActualHandlerHelpAndArguments(t *testing.T) {
 	if handler == nil {
 		t.Fatal("not registered")
 	}
-	if err := handler(ctx, nil, []string{"--help"}); err != nil || !bytes.Contains(ctx.stdout.Bytes(), []byte("--out")) {
+	if err := handler(ctx, nil, []string{"--help"}); err != nil || !bytes.Contains(ctx.stdout.Bytes(), []byte("--out")) || !bytes.Contains(ctx.stdout.Bytes(), []byte("--compress-cache")) {
 		t.Fatal("leaf help failed", err)
 	}
 	for _, args := range [][]string{{}, {"fixture"}, {"fixture", "--out"}, {"fixture", "--bogus"}} {

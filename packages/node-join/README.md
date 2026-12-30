@@ -37,3 +37,12 @@ rejoining.
 Generic callers that omit the profile or version still get the existing
 installation defaults. Use the [limited connection procedure](../../scenarios/vrooli-bridge/docs/guides/add-a-machine.md#join-from-the-machine)
 for an attended first connection.
+
+## Private HTTPS listener
+
+Windows Onboarding passes `--lan-tls` directly to the Bridge agent for a
+private HTTPS invitation with a controller key. The managed service keeps
+that transport when restarting the paired node. `PrivateLANTLSEndpoint`
+matches a direct literal private or loopback IP on port 18767. The agent
+verifies the issuer against the controller key before sending credentials.
+The bootstrap scripts do not accept agent transport flags.

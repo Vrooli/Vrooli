@@ -12,8 +12,17 @@ import (
 // an opted-in scenario API receives a synthetic operator principal with
 // wildcard scopes. This is an explicit availability tradeoff, not proof that a
 // request came from a human; anyone who can reach the API receives that access.
+//
+// The choice is declared once in authn.failModePolicy
+// (ClassUIAvailabilityFallback). If the declared posture does not permit the
+// fallback, this middleware passes the request through with no synthetic
+// principal, so a scenario cannot mint the operator principal by accident.
 func UIAvailabilityFallback(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !AvailabilityFallbackPermitted() {
+			next.ServeHTTP(w, r)
+			return
+		}
 		previous, _ := identity.StatusFromContext(r.Context())
 		principal, _ := identity.PrincipalFromContext(r.Context())
 		subject := strings.TrimSpace(principal.Subject)

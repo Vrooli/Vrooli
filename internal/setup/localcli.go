@@ -114,6 +114,12 @@ func BuildLocalCLI(ctx context.Context, root, outputPath string) (buildErr error
 	if err := buildinfo.PublishExecutableBuildBundleContext(ctx, stagedPath, outputPath); err != nil {
 		return fmt.Errorf("publish local CLI artifact bundle: %w", err)
 	}
+	// Publication has released its lock. Opportunistically reclaim interrupted
+	// copies without making a successful refresh depend on maintenance.
+	localBuild := filepath.Join(root, ".vrooli", "build")
+	if filepath.Base(outputPath) == "vrooli" && (buildDir == localBuild || filepath.Dir(buildDir) == localBuild) {
+		_ = buildinfo.SweepLocalCLIPublicationCopies(buildDir, time.Now(), nil)
+	}
 	return nil
 }
 
@@ -142,7 +148,11 @@ func SweepLocalCLIStages(root string, report func(string)) error {
 	// clifreshness also builds beside alternate executables in .cli-env-N.
 	// Inspect just those direct children. The executable and receipt stay put.
 	now := time.Now().Add(-time.Hour)
-	result := pruneLocalCLIStages(root, now, -1, true, report)
+	sweep := func(dir string) error {
+		return errors.Join(pruneLocalCLIStages(dir, now, -1, true, report),
+			buildinfo.SweepLocalCLIPublicationCopies(dir, time.Now(), report))
+	}
+	result := sweep(root)
 	slots, err := os.ReadDir(root)
 	if err != nil {
 		return errors.Join(result, err)
@@ -152,7 +162,7 @@ func SweepLocalCLIStages(root string, report func(string)) error {
 		if !ok || !slot.IsDir() || suffix == "" || strings.Trim(suffix, "0123456789") != "" {
 			continue
 		}
-		result = errors.Join(result, pruneLocalCLIStages(filepath.Join(root, slot.Name()), now, -1, true, report))
+		result = errors.Join(result, sweep(filepath.Join(root, slot.Name())))
 	}
 	return result
 }

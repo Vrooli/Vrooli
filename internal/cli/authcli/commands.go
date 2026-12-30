@@ -7,7 +7,8 @@ import (
 type CommandID string
 
 const (
-	CommandStatus CommandID = "status"
+	CommandStatus    CommandID = "status"
+	CommandFailModes CommandID = "fail-modes"
 )
 
 func CommandSpecs() []commandtree.Spec[CommandID] {
@@ -29,6 +30,18 @@ func CommandSpecs() []commandtree.Spec[CommandID] {
 				},
 			},
 			Handler: CommandStatus,
+		},
+		{
+			Name:    string(CommandFailModes),
+			Summary: "Report, per operation class, what happens when an authorization dependency is unavailable",
+			Group:   "Authentication",
+			Help: commandtree.Help{
+				Description: "Reads the one declared fail-mode posture from the shared authorization layer (packages/api-core/authn). It answers one question for every operation class: when the identity or decision dependency is unavailable, does the request stay public, get labelled and continue, cannot-be-decided (fail closed), or require the operator?",
+			},
+			Args: commandtree.ArgSchema{
+				Options: []commandtree.OptionArg{commandtree.JSONOption()},
+			},
+			Handler: CommandFailModes,
 		},
 	}
 }

@@ -7,21 +7,26 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/identity"
 	livechangev1 "github.com/vrooli/vrooli/packages/proto/gen/go/live-change/v1"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/live-change/v1/livechangev1connect"
 )
 
 const (
-	longPollTimeout = 8 * time.Second
-	pollInterval    = 400 * time.Millisecond
+	longPollTimeout = WaitTimeout
+	// Renew remote watches through the usual authorization boundary.
+	remoteHoldLimit = 2 * time.Second
+	forwardTimeout  = WaitTimeout + time.Second
+	pollInterval    = WaitInterval
 	maxAfterBytes   = 512
 )
 
 var (
-	errUnavailable  = errors.New("live change watch unavailable")
-	errCanceled     = errors.New("live change watch canceled")
-	errDeadline     = errors.New("live change watch deadline exceeded")
-	errInvalidAfter = errors.New("after cursor is too long")
+	errUnavailable            = errors.New("live change watch unavailable")
+	errCanceled               = errors.New("live change watch canceled")
+	errDeadline               = errors.New("live change watch deadline exceeded")
+	errInvalidAfter           = errors.New("after cursor is too long")
+	errAuthenticationRequired = errors.New("authentication required")
 )
 
 type changeFeedService struct {
@@ -30,16 +35,19 @@ type changeFeedService struct {
 	interval time.Duration
 }
 
+type forwardingChangeFeedService struct {
+	watch   func(context.Context, string) (string, error)
+	timeout time.Duration
+}
+
 // NewHandler builds the generated Connect ChangeFeedService handler and its
 // mount path. The caller mounts the handler behind the scenario's existing
 // authentication and scope middleware.
 //
-// WatchChanges accepts only the caller's last observed cursor. An absent or
-// different cursor returns the current scoped cursor immediately; an unchanged
-// cursor holds for at most eight seconds, re-reading sequentially at roughly
-// 400ms intervals. The read callback receives the request context with the
-// poll deadline, and only the cursor is ever returned. Responses carry
-// Cache-Control: no-store.
+// An unchanged cursor holds for up to eight seconds locally or two seconds
+// for verified callers outside the personal-local session. The next request
+// passes through ingress again. Expiration also bounds the current request.
+// Handlers return only an opaque cursor with Cache-Control set to no-store.
 func NewHandler(read func(context.Context) (string, error), opts ...connect.HandlerOption) (string, http.Handler) {
 	return newHandler(read, longPollTimeout, pollInterval, opts...)
 }
@@ -47,9 +55,30 @@ func NewHandler(read func(context.Context) (string, error), opts ...connect.Hand
 func newHandler(read func(context.Context) (string, error), timeout, interval time.Duration, opts ...connect.HandlerOption) (string, http.Handler) {
 	svc := &changeFeedService{read: read, timeout: timeout, interval: interval}
 	path, handler := livechangev1connect.NewChangeFeedServiceHandler(svc, opts...)
-	return path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return path, noStore(handler)
+}
+
+// NewForwardingHandler builds the generated Connect ChangeFeedService handler
+// and its mount path for a gateway that forwards each watch to the
+// authoritative owner in exactly one call. It applies the same after limit,
+// typed error sanitization, request cancellation, and no-store policy as
+// NewHandler without polling locally. The watch callback receives a bounded
+// context with margin for the owner's own eight-second hold, and its cursor is
+// returned without parsing.
+func NewForwardingHandler(watch func(context.Context, string) (string, error), opts ...connect.HandlerOption) (string, http.Handler) {
+	return newForwardingHandler(watch, forwardTimeout, opts...)
+}
+
+func newForwardingHandler(watch func(context.Context, string) (string, error), timeout time.Duration, opts ...connect.HandlerOption) (string, http.Handler) {
+	svc := &forwardingChangeFeedService{watch: watch, timeout: timeout}
+	path, handler := livechangev1connect.NewChangeFeedServiceHandler(svc, opts...)
+	return path, noStore(handler)
+}
+
+func noStore(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		handler.ServeHTTP(w, r)
+		next.ServeHTTP(w, r)
 	})
 }
 
@@ -57,57 +86,90 @@ func (s *changeFeedService) WatchChanges(ctx context.Context, req *connect.Reque
 	if s == nil || s.read == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errUnavailable)
 	}
-	after := ""
-	if req != nil && req.Msg != nil {
-		after = req.Msg.GetAfter()
-	}
-	if len(after) > maxAfterBytes {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errInvalidAfter)
+	after, err := requestAfter(req)
+	if err != nil {
+		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, contextConnectError(err)
 	}
 
-	pollCtx, cancel := context.WithTimeout(ctx, s.timeout)
-	defer cancel()
+	// Keep the credential deadline outside the ordinary polling window.
+	// A normal timeout returns the old cursor. Expired access returns none.
+	watchCtx, read, timeout := ctx, s.read, s.timeout
+	principal, verified := identity.PrincipalFromContext(ctx)
+	if verified && principal.Source != identity.SourcePersonalLocal && (timeout <= 0 || timeout > remoteHoldLimit) {
+		timeout = remoteHoldLimit
+	}
+	expiry := principal.ExpiresAt
+	if verified && !expiry.IsZero() {
+		var cancel context.CancelFunc
+		watchCtx, cancel = context.WithDeadline(ctx, expiry)
+		defer cancel()
+		read = func(poll context.Context) (string, error) {
+			if !time.Now().Before(expiry) {
+				return "", errAuthenticationRequired
+			}
+			return s.read(poll)
+		}
+	}
 
-	current, err := s.read(pollCtx)
+	result, err := WaitForChange(watchCtx, after, read, WaitOptions{Timeout: timeout, Interval: s.interval})
+	if ctx.Err() != nil {
+		return nil, contextConnectError(ctx.Err())
+	}
+	// A reader may finish after its deadline even if it ignored cancellation.
+	if verified && !expiry.IsZero() && !time.Now().Before(expiry) {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errAuthenticationRequired)
+	}
+	if err != nil {
+		return nil, readConnectError(err)
+	}
+	return watchResponse(result.Cursor), nil
+}
+
+func (s *forwardingChangeFeedService) WatchChanges(ctx context.Context, req *connect.Request[livechangev1.WatchChangesRequest]) (*connect.Response[livechangev1.WatchChangesResponse], error) {
+	if s == nil || s.watch == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errUnavailable)
+	}
+	after, err := requestAfter(req)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, contextConnectError(err)
+	}
+	watchCtx := ctx
+	if s.timeout > 0 {
+		var cancel context.CancelFunc
+		watchCtx, cancel = context.WithTimeout(ctx, s.timeout)
+		defer cancel()
+	}
+	cursor, err := s.watch(watchCtx, after)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, contextConnectError(ctx.Err())
 		}
 		return nil, readConnectError(err)
 	}
-	if after == "" || current != after {
-		return watchResponse(current), nil
-	}
+	return watchResponse(cursor), nil
+}
 
-	timer := time.NewTimer(s.interval)
-	defer timer.Stop()
-	for {
-		select {
-		case <-pollCtx.Done():
-			if err := ctx.Err(); err != nil {
-				return nil, contextConnectError(err)
-			}
-			return watchResponse(current), nil
-		case <-timer.C:
-			next, err := s.read(pollCtx)
-			if err != nil {
-				if pollCtx.Err() != nil {
-					if err := ctx.Err(); err != nil {
-						return nil, contextConnectError(err)
-					}
-					return watchResponse(current), nil
-				}
-				return nil, readConnectError(err)
-			}
-			if next != current {
-				return watchResponse(next), nil
-			}
-			timer.Reset(s.interval)
-		}
+func requestAfter(req *connect.Request[livechangev1.WatchChangesRequest]) (string, error) {
+	after := ""
+	if req != nil && req.Msg != nil {
+		after = req.Msg.GetAfter()
 	}
+	return after, ValidateAfter(after)
+}
+
+// ValidateAfter bounds cursor input before a Connect handler starts a read or hold.
+// An empty cursor asks for the initial snapshot.
+func ValidateAfter(after string) error {
+	if len(after) > maxAfterBytes {
+		return connect.NewError(connect.CodeInvalidArgument, errInvalidAfter)
+	}
+	return nil
 }
 
 func watchResponse(cursor string) *connect.Response[livechangev1.WatchChangesResponse] {
@@ -147,7 +209,7 @@ func safeErrorMessage(code connect.Code) error {
 	case connect.CodeDeadlineExceeded:
 		return errDeadline
 	case connect.CodeUnauthenticated:
-		return errors.New("authentication required")
+		return errAuthenticationRequired
 	case connect.CodePermissionDenied:
 		return errors.New("permission denied")
 	case connect.CodeInvalidArgument:

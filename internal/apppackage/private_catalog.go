@@ -30,24 +30,6 @@ const (
 	maxPrivateStartedBytes   = 64 << 10
 )
 
-type privateDesktopLayout struct {
-	Version   int                             `json:"version"`
-	OS        string                          `json:"os"`
-	Arch      string                          `json:"arch"`
-	Scenarios string                          `json:"scenario_dir"`
-	Resources string                          `json:"resource_dir"`
-	Runtime   json.RawMessage                 `json:"runtime"`
-	Anchor    string                          `json:"release_key_sha256"`
-	List      string                          `json:"signed_list_sha256,omitempty"`
-	Packages  map[string]privateStagedPackage `json:"packages,omitempty"`
-	Private   bool                            `json:"private_test,omitempty"`
-}
-
-type privateStagedPackage struct {
-	Entry   string `json:"entry_sha256"`
-	Started string `json:"started_sha256,omitempty"`
-}
-
 type PrivateDesktopStage struct {
 	App    string `json:"app"`
 	SHA256 string `json:"sha256"`
@@ -68,6 +50,7 @@ type PrivateDesktopCatalog struct {
 	OS                 string `json:"os"`
 	Arch               string `json:"arch"`
 	Private            bool   `json:"private_test"`
+	Listed             int    `json:"listed"`
 	Included           int    `json:"included"`
 	Started            int    `json:"started"`
 }
@@ -106,8 +89,8 @@ func writePrivateNewFile(path string, data []byte) error {
 	return errors.Join(writeErr, file.Sync(), file.Close())
 }
 
-func readPrivateLayout(root, digest string) (privateDesktopLayout, error) {
-	var layout privateDesktopLayout
+func readPrivateLayout(root, digest string) (applist.DesktopLayout, error) {
+	var layout applist.DesktopLayout
 	if !validHash(digest) {
 		return layout, errors.New("a trusted layout SHA-256 digest is required")
 	}
@@ -147,7 +130,7 @@ func requireNewPrivateOutput(out string) error {
 	return plainStage(filepath.Dir(out))
 }
 
-func privatePackages(c *applist.DesktopCatalog, root string, layout privateDesktopLayout) ([]privateCatalogPackage, error) {
+func privatePackages(c *applist.DesktopCatalog, root string, layout applist.DesktopLayout) ([]privateCatalogPackage, error) {
 	seen := map[string]bool{}
 	var packages []privateCatalogPackage
 	for _, app := range c.List.GetApps() {
@@ -386,7 +369,7 @@ func ReassemblePrivateDesktopCatalog(ctx context.Context, catalog, layoutSHA, ha
 			return result, fmt.Errorf("copy signed app list: %w", err)
 		}
 	}
-	newPackages := make(map[string]privateStagedPackage, len(layout.Packages))
+	newPackages := make(map[string]applist.StagedPackage, len(layout.Packages))
 	for digest, part := range layout.Packages {
 		newPackages[digest] = part
 	}
@@ -439,5 +422,5 @@ func ReassemblePrivateDesktopCatalog(ctx context.Context, catalog, layoutSHA, ha
 		return result, err
 	}
 	return PrivateDesktopCatalog{Catalog: out, SourceLayoutSHA256: layoutSHA, LayoutSHA256: pin, OS: layout.OS,
-		Arch: layout.Arch, Private: verified.Private, Included: len(packages), Started: len(packages)}, nil
+		Arch: layout.Arch, Private: verified.Private, Listed: len(checked.List.GetApps()), Included: len(packages), Started: len(packages)}, nil
 }

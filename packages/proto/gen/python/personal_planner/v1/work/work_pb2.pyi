@@ -1,6 +1,7 @@
 import datetime
 
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
+from personal_planner.v1.shared import scheduling_pb2 as _scheduling_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
@@ -146,7 +147,7 @@ class WorkItem(_message.Message):
     created_at: _timestamp_pb2.Timestamp
     updated_at: _timestamp_pb2.Timestamp
     status: WorkItemStatus
-    readiness: WorkReadiness
+    readiness: _scheduling_pb2.WorkReadiness
     kind: WorkKind
     due_date: str
     goal_id: str
@@ -162,15 +163,7 @@ class WorkItem(_message.Message):
     latest_reserved_date: str
     calendar_source_id: str
     placement: WorkPlacement
-    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., description: _Optional[str] = ..., remaining_minutes: _Optional[int] = ..., source_label: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., status: _Optional[_Union[WorkItemStatus, str]] = ..., readiness: _Optional[_Union[WorkReadiness, _Mapping]] = ..., kind: _Optional[_Union[WorkKind, str]] = ..., due_date: _Optional[str] = ..., goal_id: _Optional[str] = ..., original_estimate_minutes: _Optional[int] = ..., completed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., snoozed_until: _Optional[str] = ..., triage_state: _Optional[_Union[WorkTriageState, str]] = ..., revision: _Optional[int] = ..., read_only: _Optional[bool] = ..., origin_ref: _Optional[str] = ..., steps_total: _Optional[int] = ..., steps_done: _Optional[int] = ..., latest_reserved_date: _Optional[str] = ..., calendar_source_id: _Optional[str] = ..., placement: _Optional[_Union[WorkPlacement, str]] = ...) -> None: ...
-
-class WorkReadiness(_message.Message):
-    __slots__ = ("blocked", "ready_after")
-    BLOCKED_FIELD_NUMBER: _ClassVar[int]
-    READY_AFTER_FIELD_NUMBER: _ClassVar[int]
-    blocked: bool
-    ready_after: str
-    def __init__(self, blocked: _Optional[bool] = ..., ready_after: _Optional[str] = ...) -> None: ...
+    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., description: _Optional[str] = ..., remaining_minutes: _Optional[int] = ..., source_label: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., status: _Optional[_Union[WorkItemStatus, str]] = ..., readiness: _Optional[_Union[_scheduling_pb2.WorkReadiness, _Mapping]] = ..., kind: _Optional[_Union[WorkKind, str]] = ..., due_date: _Optional[str] = ..., goal_id: _Optional[str] = ..., original_estimate_minutes: _Optional[int] = ..., completed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., snoozed_until: _Optional[str] = ..., triage_state: _Optional[_Union[WorkTriageState, str]] = ..., revision: _Optional[int] = ..., read_only: _Optional[bool] = ..., origin_ref: _Optional[str] = ..., steps_total: _Optional[int] = ..., steps_done: _Optional[int] = ..., latest_reserved_date: _Optional[str] = ..., calendar_source_id: _Optional[str] = ..., placement: _Optional[_Union[WorkPlacement, str]] = ...) -> None: ...
 
 class ListWorkItemsRequest(_message.Message):
     __slots__ = ("scope", "limit")
@@ -248,27 +241,15 @@ class CaptureWorkRequest(_message.Message):
     idempotency_key: str
     def __init__(self, title: _Optional[str] = ..., description: _Optional[str] = ..., remaining_minutes: _Optional[int] = ..., kind: _Optional[_Union[WorkKind, str]] = ..., due_date: _Optional[str] = ..., goal_id: _Optional[str] = ..., placement: _Optional[_Union[CapturePlacement, _Mapping]] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
 
-class WorkReservation(_message.Message):
-    __slots__ = ("allocation_id", "local_date", "start_minutes", "duration_minutes")
-    ALLOCATION_ID_FIELD_NUMBER: _ClassVar[int]
-    LOCAL_DATE_FIELD_NUMBER: _ClassVar[int]
-    START_MINUTES_FIELD_NUMBER: _ClassVar[int]
-    DURATION_MINUTES_FIELD_NUMBER: _ClassVar[int]
-    allocation_id: str
-    local_date: str
-    start_minutes: int
-    duration_minutes: int
-    def __init__(self, allocation_id: _Optional[str] = ..., local_date: _Optional[str] = ..., start_minutes: _Optional[int] = ..., duration_minutes: _Optional[int] = ...) -> None: ...
-
 class CaptureWorkResponse(_message.Message):
     __slots__ = ("work_item", "reservation", "undo_token")
     WORK_ITEM_FIELD_NUMBER: _ClassVar[int]
     RESERVATION_FIELD_NUMBER: _ClassVar[int]
     UNDO_TOKEN_FIELD_NUMBER: _ClassVar[int]
     work_item: WorkItem
-    reservation: WorkReservation
+    reservation: _scheduling_pb2.WorkReservation
     undo_token: str
-    def __init__(self, work_item: _Optional[_Union[WorkItem, _Mapping]] = ..., reservation: _Optional[_Union[WorkReservation, _Mapping]] = ..., undo_token: _Optional[str] = ...) -> None: ...
+    def __init__(self, work_item: _Optional[_Union[WorkItem, _Mapping]] = ..., reservation: _Optional[_Union[_scheduling_pb2.WorkReservation, _Mapping]] = ..., undo_token: _Optional[str] = ...) -> None: ...
 
 class UpdateWorkItemRequest(_message.Message):
     __slots__ = ("id", "expected_revision", "title", "description", "kind", "due_date", "goal_id")
@@ -351,8 +332,8 @@ class WorkCommandResponse(_message.Message):
     RESERVATIONS_FIELD_NUMBER: _ClassVar[int]
     work_item: WorkItem
     undo_token: str
-    reservations: _containers.RepeatedCompositeFieldContainer[WorkReservation]
-    def __init__(self, work_item: _Optional[_Union[WorkItem, _Mapping]] = ..., undo_token: _Optional[str] = ..., reservations: _Optional[_Iterable[_Union[WorkReservation, _Mapping]]] = ...) -> None: ...
+    reservations: _containers.RepeatedCompositeFieldContainer[_scheduling_pb2.WorkReservation]
+    def __init__(self, work_item: _Optional[_Union[WorkItem, _Mapping]] = ..., undo_token: _Optional[str] = ..., reservations: _Optional[_Iterable[_Union[_scheduling_pb2.WorkReservation, _Mapping]]] = ...) -> None: ...
 
 class WorkStep(_message.Message):
     __slots__ = ("id", "title", "done")

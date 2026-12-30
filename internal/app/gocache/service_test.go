@@ -207,3 +207,20 @@ func TestActivationRefusesAHelperThatIsMissingOrFailsItsSelfTest(t *testing.T) {
 		t.Fatalf("a failed activation wrote the go env file: %q", got)
 	}
 }
+
+func TestSharedBudgetKeepsIdleFloorAndCannotExpandOwnerLimit(t *testing.T) {
+	declared, err := Service{}.Policy()
+	if err != nil {
+		t.Fatal(err)
+	}
+	policy := declared
+	if err := applySharedBudget(&policy, "10GiB"); err != nil || policy.BudgetBytes != 10<<30 || policy.TrimToBytes != 8<<30 || policy.MinIdle != declared.MinIdle || policy.RequireIdle {
+		t.Fatalf("%+v %v", policy, err)
+	}
+	for _, bad := range []string{"0", "100GiB", "-2GiB", "bogus"} {
+		policy = declared
+		if err := applySharedBudget(&policy, bad); err == nil || policy != declared {
+			t.Fatalf("%s changed %+v: %v", bad, policy, err)
+		}
+	}
+}

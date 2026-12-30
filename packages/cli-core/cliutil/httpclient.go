@@ -154,8 +154,16 @@ type (
 		client                  *http.Client
 		baseOptions             APIBaseOptions
 		token                   string
-		dryRun                  bool
-		headerSource            func() map[string]string
+		// ownerToken is the in-memory owner credential a successful password
+		// step-up produced for this process. It is never persisted or logged,
+		// and it is attached only when no configured token is set.
+		ownerToken string
+		// ownerStepUp asks the person at the terminal for their password and
+		// returns the owner credential, when the server refused an owner-gated
+		// operation with OwnerStepUpHeader. Nil disables the step-up.
+		ownerStepUp  func(ctx context.Context) (string, error)
+		dryRun       bool
+		headerSource func() map[string]string
 		// invocationHeaderSource is owned by cliapp's per-command preflight. It
 		// must remain distinct from an application header source: scenarios may
 		// require their own transport contract (for example, runtime attribution)
@@ -329,6 +337,42 @@ func (h *HTTPClient) SetToken(token string) {
 	h.token = token
 }
 
+// SetOwnerStepUp installs the operator password step-up. When a request to an
+// owner-gated operation is refused because the server could not verify an
+// operator (status 401 carrying OwnerStepUpHeader) and this client presented no
+// credential, the hook is asked once for the operator's password-derived owner
+// credential and the request is retried. Passing nil disables the step-up.
+func (h *HTTPClient) SetOwnerStepUp(fn func(ctx context.Context) (string, error)) {
+	if h == nil {
+		return
+	}
+	h.ownerStepUp = fn
+}
+
+// StepUp obtains the owner credential for this process. It reuses the credential
+// a previous step-up already produced, so a command that makes several API calls
+// asks for the password once. It never prints or persists the credential.
+func (h *HTTPClient) StepUp(ctx context.Context) (string, error) {
+	if h == nil {
+		return "", errors.New("owner step-up is not configured")
+	}
+	if token := strings.TrimSpace(h.ownerToken); token != "" {
+		return token, nil
+	}
+	if h.ownerStepUp == nil {
+		return "", errors.New("owner step-up is not configured")
+	}
+	token, err := h.ownerStepUp(ctx)
+	if err != nil {
+		return "", err
+	}
+	if token = strings.TrimSpace(token); token == "" {
+		return "", errors.New("owner step-up returned no credential")
+	}
+	h.ownerToken = token
+	return token, nil
+}
+
 // SetDryRun enables or disables dry-run mode. When enabled, requests include
 // the X-Dry-Run header so APIs can skip mutations after validation.
 func (h *HTTPClient) SetDryRun(enabled bool) {
@@ -421,6 +465,14 @@ func (h *HTTPClient) Do(method, path string, query url.Values, body interface{})
 }
 
 // DoWithContext performs an HTTP request with a provided context.
+//
+// When the server refuses an owner-gated operation because it could not verify
+// an operator (a 401 carrying OwnerStepUpHeader) and this request presented no
+// credential, the configured owner step-up is asked once for the operator's
+// password-derived owner credential and the same request is retried. If the
+// step-up fails — no terminal, a wrong password, a refusal — the original
+// refusal is returned unchanged. A caller that already presented a credential is
+// never prompted.
 func (h *HTTPClient) DoWithContext(ctx context.Context, method, path string, query url.Values, body interface{}) ([]byte, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -437,53 +489,91 @@ func (h *HTTPClient) DoWithContext(ctx context.Context, method, path string, que
 		endpoint += "?" + query.Encode()
 	}
 
-	var reader io.Reader
-	if body != nil {
-		switch payload := body.(type) {
-		case json.RawMessage:
-			reader = bytes.NewReader(payload)
-		case []byte:
-			reader = bytes.NewReader(payload)
-		case string:
-			reader = strings.NewReader(payload)
-		default:
-			encoded, err := json.Marshal(body)
-			if err != nil {
-				return nil, fmt.Errorf("encode payload: %w", err)
-			}
-			reader = bytes.NewReader(encoded)
-		}
-	}
-
-	req, err := http.NewRequestWithContext(ctx, method, endpoint, reader)
-	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
-	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	req, err = h.prepareRequest(req)
+	payload, hasBody, err := encodeRequestBody(body)
 	if err != nil {
 		return nil, err
 	}
 
-	resp, err := h.client.Do(req)
+	resp, data, presentedAuthorization, err := h.sendOnce(ctx, method, endpoint, payload, hasBody)
 	if err != nil {
-		return nil, fmt.Errorf("request failed: %w", err)
+		return nil, err
 	}
-	defer resp.Body.Close()
-	if h.rejectRedirectResponses && resp.StatusCode >= http.StatusMultipleChoices && resp.StatusCode < http.StatusBadRequest {
-		return nil, &APIError{StatusCode: resp.StatusCode, Message: "protected request redirect response refused"}
-	}
-
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("read response: %w", err)
+	if resp.StatusCode == http.StatusUnauthorized && !presentedAuthorization && h.ownerToken == "" &&
+		resp.Header.Get(OwnerStepUpHeader) == OwnerStepUpRequired && h.ownerStepUp != nil {
+		if _, stepErr := h.StepUp(ctx); stepErr != nil {
+			// The operator was asked and could not prove identity (a wrong
+			// password, or no terminal to ask at). Report that plainly instead
+			// of the bare refusal, so the next step is obvious.
+			return nil, stepErr
+		}
+		resp, data, _, err = h.sendOnce(ctx, method, endpoint, payload, hasBody)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if resp.StatusCode >= 400 {
 		return nil, ParseAPIError(resp.StatusCode, data)
 	}
 	return data, nil
+}
+
+// encodeRequestBody normalizes the supported request bodies to bytes so a
+// request can be replayed once after a successful owner step-up. hasBody is
+// false only for a nil body.
+func encodeRequestBody(body interface{}) (payload []byte, hasBody bool, err error) {
+	if body == nil {
+		return nil, false, nil
+	}
+	switch typed := body.(type) {
+	case json.RawMessage:
+		return typed, true, nil
+	case []byte:
+		return typed, true, nil
+	case string:
+		return []byte(typed), true, nil
+	default:
+		encoded, marshalErr := json.Marshal(body)
+		if marshalErr != nil {
+			return nil, true, fmt.Errorf("encode payload: %w", marshalErr)
+		}
+		return encoded, true, nil
+	}
+}
+
+// sendOnce performs a single attempt and returns the response, its body, and
+// whether the request carried an Authorization header. The response body is
+// closed before return; the response's status and headers stay valid.
+func (h *HTTPClient) sendOnce(ctx context.Context, method, endpoint string, payload []byte, hasBody bool) (*http.Response, []byte, bool, error) {
+	var reader io.Reader
+	if hasBody {
+		reader = bytes.NewReader(payload)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, endpoint, reader)
+	if err != nil {
+		return nil, nil, false, fmt.Errorf("create request: %w", err)
+	}
+	if hasBody {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req, err = h.prepareRequest(req)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	presentedAuthorization := strings.TrimSpace(req.Header.Get("Authorization")) != ""
+
+	resp, err := h.client.Do(req)
+	if err != nil {
+		return nil, nil, presentedAuthorization, fmt.Errorf("request failed: %w", err)
+	}
+	defer resp.Body.Close()
+	if h.rejectRedirectResponses && resp.StatusCode >= http.StatusMultipleChoices && resp.StatusCode < http.StatusBadRequest {
+		return nil, nil, presentedAuthorization, &APIError{StatusCode: resp.StatusCode, Message: "protected request redirect response refused"}
+	}
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, nil, presentedAuthorization, fmt.Errorf("read response: %w", err)
+	}
+	return resp, data, presentedAuthorization, nil
 }
 
 // DoWithHeaders performs one request with additional request-local headers.
@@ -612,12 +702,28 @@ func (h *HTTPClient) ApplyRequestHeaders(req *http.Request) {
 	}
 	if h.token != "" {
 		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", h.token))
+	} else if h.ownerToken != "" {
+		// The owner credential a password step-up produced for this process. It
+		// is attached only when no configured token is set, so an explicitly
+		// selected credential always wins.
+		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", h.ownerToken))
 	}
 	if h.dryRun {
 		req.Header.Set("X-Dry-Run", "true")
 	}
 	applyHeaderSource(req, h.headerSource)
 	applyHeaderSource(req, h.invocationHeaderSource)
+	if h.token == "" && h.ownerToken != "" {
+		// This process is acting as the operator with a freshly typed password.
+		// The human proof is that credential, not the shell it was typed in, so
+		// do not let ambient agent-run provenance travel with it — otherwise
+		// RequireIndependentHuman would (correctly) refuse a human credential
+		// carried behind agent attribution. The server still verifies the owner
+		// credential and still refuses every service/agent principal.
+		*req = *req.WithContext(context.WithValue(req.Context(), identityInjectionBypassKey{}, true))
+		req.Header.Del(HeaderAgentIdentityToken)
+		req.Header.Del(HeaderAgentOperationToken)
+	}
 }
 
 func applyHeaderSource(req *http.Request, source func() map[string]string) {

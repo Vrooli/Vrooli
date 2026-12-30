@@ -3,11 +3,27 @@ package authcli
 import (
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 
 	authapp "github.com/vrooli/vrooli/internal/app/auth"
 	"github.com/vrooli/vrooli/internal/cliout"
 )
+
+// RenderFailModes writes the declared fail-mode posture: the outcome for every
+// decision class when an authorization dependency is unavailable.
+func RenderFailModes(w io.Writer, format cliout.Format, table map[string]string) error {
+	return cliout.RenderJSONOr(w, format,
+		func(w io.Writer) error { return cliout.WriteJSON(w, table) },
+		func(w io.Writer) error {
+			rows := make([][]string, 0, len(table))
+			for class, outcome := range table {
+				rows = append(rows, []string{class, outcome})
+			}
+			sort.Slice(rows, func(i, j int) bool { return rows[i][0] < rows[j][0] })
+			return cliout.RenderTable(w, []string{"Decision class", "When a dependency is unavailable"}, rows)
+		})
+}
 
 func RenderStatus(w io.Writer, format cliout.Format, report authapp.Report) error {
 	return cliout.RenderJSONOr(w, format,

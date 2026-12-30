@@ -35,7 +35,7 @@ const (
 
 // This small build-time projection is the desktop contract. The complete repo
 // contract, a command on PATH and a source root are all unnecessary at runtime.
-type desktopLayout struct {
+type DesktopLayout struct {
 	Version   int             `json:"version"`
 	OS        string          `json:"os"`
 	Arch      string          `json:"arch"`
@@ -46,25 +46,28 @@ type desktopLayout struct {
 	List      string          `json:"signed_list_sha256,omitempty"`
 	// The hash of each package maps to its exact signed description and
 	// evidence. Packages without native evidence are for private inspection.
-	Packages map[string]stagedPackage `json:"packages,omitempty"`
-	Private  bool                     `json:"private_test,omitempty"`
+	Packages       map[string]StagedPackage `json:"packages,omitempty"`
+	LiveReadScopes map[string]string        `json:"live_read_scopes,omitempty"`
+	Private        bool                     `json:"private_test,omitempty"`
 }
 
-type stagedPackage struct {
+// StagedPackage pins the signed description and optional startup evidence.
+type StagedPackage struct {
 	Entry   string `json:"entry_sha256"`
 	Started string `json:"started_sha256,omitempty"`
 }
 
 // DesktopCatalog is the result of checking a catalog against its build pin.
 type DesktopCatalog struct {
-	Contract  *repocontract.Contract
-	PublicKey []byte
-	OS, Arch  string
-	List      *listv1.AppList
-	Private   bool
-	root      string
-	signed    []byte
-	packages  map[string]stagedPackage
+	Contract       *repocontract.Contract
+	PublicKey      []byte
+	OS, Arch       string
+	List           *listv1.AppList
+	Private        bool
+	root           string
+	signed         []byte
+	packages       map[string]StagedPackage
+	liveReadScopes map[string]string
 }
 
 // OpenDesktop accepts only the layout and target embedded in this binary.
@@ -93,7 +96,7 @@ func readDesktop(root, pin, system, arch string) (*DesktopCatalog, error) {
 	if err != nil {
 		return nil, fmt.Errorf("desktop catalog layout: %w", err)
 	}
-	var layout desktopLayout
+	var layout DesktopLayout
 	if err := json.Unmarshal(raw, &layout); err != nil || layout.Version != 1 {
 		return nil, errors.New("desktop catalog version or encoding is invalid")
 	}
@@ -115,7 +118,10 @@ func readDesktop(root, pin, system, arch string) (*DesktopCatalog, error) {
 	if _, err := resourcedeployment.ParseReleasePublicKey(key); err != nil {
 		return nil, err
 	}
-	c := &DesktopCatalog{Contract: contract, PublicKey: key, OS: system, Arch: arch, root: root, packages: layout.Packages, Private: layout.Private}
+	if err := validateLiveReadScopes(layout.LiveReadScopes); err != nil {
+		return nil, err
+	}
+	c := &DesktopCatalog{Contract: contract, PublicKey: key, OS: system, Arch: arch, root: root, packages: layout.Packages, liveReadScopes: layout.LiveReadScopes, Private: layout.Private}
 	if layout.List != "" {
 		c.signed, err = readPinned(root, desktopListFile, layout.List, maxSignedBytes)
 		if err != nil {
@@ -193,6 +199,27 @@ func (c *DesktopCatalog) Included(digest string) bool {
 // Qualified distinguishes an inspected archive from a package that started.
 func (c *DesktopCatalog) Qualified(digest string) bool {
 	return c.Included(digest) && c.packages[digest].Started != ""
+}
+
+// LiveReadScope returns the pinned read scope for an app's scenario slug.
+func (c *DesktopCatalog) LiveReadScope(app string) (string, bool) {
+	if c == nil {
+		return "", false
+	}
+	scope, ok := c.liveReadScopes[app]
+	if !ok || scope == "" {
+		return "", false
+	}
+	return scope, true
+}
+
+func validateLiveReadScopes(scopes map[string]string) error {
+	for slug, scope := range scopes {
+		if !repocontract.IsScenarioSlug(slug) || scope != slug+":read" {
+			return fmt.Errorf("desktop catalog live read scope for %q is not a canonical non-wildcard slug:read", slug)
+		}
+	}
+	return nil
 }
 
 // Entry checks the description, package bounds and evidence. The archive is

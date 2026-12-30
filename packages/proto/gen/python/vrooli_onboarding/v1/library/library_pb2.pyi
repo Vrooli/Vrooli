@@ -392,7 +392,7 @@ class Link(_message.Message):
     def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., required: _Optional[bool] = ...) -> None: ...
 
 class AppDetail(_message.Message):
-    __slots__ = ("app", "uses_parts", "uses_apps", "needed_by", "keys", "platforms", "publisher", "description", "version", "warnings", "suggested_mode", "suggestion_reason", "changed_files", "changed_file_count", "new_version", "logs_url", "kept_data", "retained_bytes")
+    __slots__ = ("app", "uses_parts", "uses_apps", "needed_by", "keys", "platforms", "publisher", "description", "version", "warnings", "suggested_mode", "suggestion_reason", "changed_files", "changed_file_count", "new_version", "logs_url", "kept_data", "retained_bytes", "can_open_shared_dataset")
     APP_FIELD_NUMBER: _ClassVar[int]
     USES_PARTS_FIELD_NUMBER: _ClassVar[int]
     USES_APPS_FIELD_NUMBER: _ClassVar[int]
@@ -411,6 +411,7 @@ class AppDetail(_message.Message):
     LOGS_URL_FIELD_NUMBER: _ClassVar[int]
     KEPT_DATA_FIELD_NUMBER: _ClassVar[int]
     RETAINED_BYTES_FIELD_NUMBER: _ClassVar[int]
+    CAN_OPEN_SHARED_DATASET_FIELD_NUMBER: _ClassVar[int]
     app: App
     uses_parts: _containers.RepeatedCompositeFieldContainer[Link]
     uses_apps: _containers.RepeatedCompositeFieldContainer[Link]
@@ -429,7 +430,8 @@ class AppDetail(_message.Message):
     logs_url: str
     kept_data: _containers.RepeatedCompositeFieldContainer[KeptData]
     retained_bytes: int
-    def __init__(self, app: _Optional[_Union[App, _Mapping]] = ..., uses_parts: _Optional[_Iterable[_Union[Link, _Mapping]]] = ..., uses_apps: _Optional[_Iterable[_Union[Link, _Mapping]]] = ..., needed_by: _Optional[_Iterable[_Union[Link, _Mapping]]] = ..., keys: _Optional[_Iterable[str]] = ..., platforms: _Optional[_Iterable[str]] = ..., publisher: _Optional[str] = ..., description: _Optional[str] = ..., version: _Optional[str] = ..., warnings: _Optional[_Iterable[str]] = ..., suggested_mode: _Optional[_Union[Mode, str]] = ..., suggestion_reason: _Optional[str] = ..., changed_files: _Optional[_Iterable[str]] = ..., changed_file_count: _Optional[int] = ..., new_version: _Optional[str] = ..., logs_url: _Optional[str] = ..., kept_data: _Optional[_Iterable[_Union[KeptData, _Mapping]]] = ..., retained_bytes: _Optional[int] = ...) -> None: ...
+    can_open_shared_dataset: bool
+    def __init__(self, app: _Optional[_Union[App, _Mapping]] = ..., uses_parts: _Optional[_Iterable[_Union[Link, _Mapping]]] = ..., uses_apps: _Optional[_Iterable[_Union[Link, _Mapping]]] = ..., needed_by: _Optional[_Iterable[_Union[Link, _Mapping]]] = ..., keys: _Optional[_Iterable[str]] = ..., platforms: _Optional[_Iterable[str]] = ..., publisher: _Optional[str] = ..., description: _Optional[str] = ..., version: _Optional[str] = ..., warnings: _Optional[_Iterable[str]] = ..., suggested_mode: _Optional[_Union[Mode, str]] = ..., suggestion_reason: _Optional[str] = ..., changed_files: _Optional[_Iterable[str]] = ..., changed_file_count: _Optional[int] = ..., new_version: _Optional[str] = ..., logs_url: _Optional[str] = ..., kept_data: _Optional[_Iterable[_Union[KeptData, _Mapping]]] = ..., retained_bytes: _Optional[int] = ..., can_open_shared_dataset: _Optional[bool] = ...) -> None: ...
 
 class Part(_message.Message):
     __slots__ = ("id", "name", "product", "job", "state", "memory_bytes", "memory_limit_bytes", "needed_by", "trouble", "observed_at")

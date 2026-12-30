@@ -181,3 +181,22 @@ func TestReconnectApprovedManagedAgentIsTruthfulOnNonWindowsAndUnmanagedWindows(
 		t.Fatalf("unmanaged Windows reconnect = %v, %v; want handled error", handled, err)
 	}
 }
+
+func TestBridgeAgentArgsKeepsPrivateTLSForAPairedWindowsService(t *testing.T) {
+	const direct = "https://192.168.1.20:18767"
+	for _, tt := range []struct {
+		os, node, url string
+		want          bool
+	}{
+		{"windows", "paired", direct, true},
+		{"windows", "", direct, false},
+		{"linux", "paired", direct, false},
+		{"windows", "paired", "http://192.168.1.20:18767", false},
+		{"windows", "paired", "https://bridge.example.org:18767", false},
+	} {
+		got := bridgeAgentArgs(BridgeAgentRuntime{GOOS: tt.os}, bridgeJoinIntent{ControlPlaneURL: tt.url}, tt.node, "", false)
+		if slices.Contains(got, "--lan-tls") != tt.want {
+			t.Errorf("%+v produced %q", tt, got)
+		}
+	}
+}

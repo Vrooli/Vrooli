@@ -13,6 +13,39 @@ import (
 	"time"
 )
 
+func TestPrivateStartupProofRemoval(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "runtime")
+	policy := PrivatePathPolicy{}
+	if err := EnsurePrivateDirectory(root, policy); err != nil {
+		t.Fatal(err)
+	}
+	proof := filepath.Join(root, "proof")
+	for range 2 {
+		if err := WritePrivateFileDurable(proof, []byte("trial"), 0600, policy); err != nil {
+			t.Fatal(err)
+		}
+		// A successful startup retires the proof before exposing the app.
+		if err := RemovePrivateFileDurable(proof, policy); err != nil {
+			t.Fatalf("retire startup proof: %v", err)
+		}
+		if _, err := os.Lstat(proof); !os.IsNotExist(err) {
+			t.Fatalf("proof after retirement: %v", err)
+		}
+		if err := RemovePrivateFileDurable(proof, policy); err != nil {
+			t.Fatalf("cleanup after app stops: %v", err)
+		}
+		entries, err := os.ReadDir(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range entries {
+			if entry.Name() != "proof.write.lock" {
+				t.Fatalf("unexpected file after retirement: %q", entry.Name())
+			}
+		}
+	}
+}
+
 func TestPrivateWriterPublishesAndPreservesPriorOnProducerFailure(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {

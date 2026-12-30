@@ -30,3 +30,18 @@ func TestFromThisComputer(t *testing.T) {
 		}
 	}
 }
+
+func TestExplicitCredentialsEvenWhenRejected(t *testing.T) {
+	req := httptest.NewRequest("GET", "/", nil)
+	req.Header.Set("Cookie", "other=ambient")
+	if HasExplicitCredentials(req) {
+		t.Fatal("ambient cookie should not be treated as explicit proof")
+	}
+	for _, name := range []string{"Authorization", "Cf-Access-Jwt-Assertion", "X-Vrooli-Local-Session", "X-Vrooli-Local-HTTP-Role"} {
+		req.Header.Set(name, "")
+		if !HasExplicitCredentials(req) {
+			t.Errorf("empty %s was dropped", name)
+		}
+		req.Header.Del(name)
+	}
+}

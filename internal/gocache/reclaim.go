@@ -45,8 +45,10 @@ const (
 
 // Policy bounds what reclaim may remove.
 type Policy struct {
-	// BudgetBytes is the size the store is trimmed down to.
+	// BudgetBytes is the threshold above which a sweep starts.
 	BudgetBytes int64
+	// TrimToBytes leaves headroom between sweeps. Zero uses BudgetBytes.
+	TrimToBytes int64
 	// MinIdle is the minimum time since last use before an entry is eligible.
 	MinIdle time.Duration
 	// RequireIdle reserves an explicitly approved alternate-cache reclaim for
@@ -57,6 +59,9 @@ type Policy struct {
 func (p Policy) validate() error {
 	if p.BudgetBytes < 0 {
 		return errors.New("budget must not be negative")
+	}
+	if p.TrimToBytes < 0 || p.TrimToBytes > p.BudgetBytes || (p.RequireIdle && p.TrimToBytes != 0) {
+		return errors.New("invalid shared cache trim target")
 	}
 	if p.MinIdle < bucketWidth {
 		return fmt.Errorf("minimum idle time must be at least %s", bucketWidth)

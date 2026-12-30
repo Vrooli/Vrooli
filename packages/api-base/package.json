@@ -32,6 +32,10 @@
       "import": "./dist/client/chunk-reload.js",
       "types": "./dist/client/chunk-reload.d.ts"
     },
+    "./client/workspace-outbox": {
+      "import": "./dist/client/workspace-outbox.js",
+      "types": "./dist/client/workspace-outbox.d.ts"
+    },
     "./server": {
       "import": "./dist/server/index.js",
       "types": "./dist/server/index.d.ts"

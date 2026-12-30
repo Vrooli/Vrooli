@@ -409,6 +409,10 @@ func bridgeAgentArgs(runtime BridgeAgentRuntime, intent bridgeJoinIntent, nodeID
 		"--node-id", nodeID,
 		"--state-dir", runtime.StateDir,
 	}
+	// The paired agent reads the approved controller key from its node state.
+	if runtime.GOOS == "windows" && strings.TrimSpace(nodeID) != "" && nodejoin.PrivateLANTLSEndpoint(intent.ControlPlaneURL) {
+		args = append(args, "--lan-tls")
+	}
 	if strings.TrimSpace(intent.WorkDir) != "" {
 		args = append(args, "--work-dir", intent.WorkDir)
 	}

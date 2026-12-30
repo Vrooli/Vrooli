@@ -114,3 +114,61 @@ func TestInspectSelectsComparatorProfileAndRejectsUnknownVersions(t *testing.T) 
 		t.Fatal("accepted an unpinned profile")
 	}
 }
+
+func TestCacheDownloadLifetime(t *testing.T) {
+	if _, err := os.Stat("/bin/sh"); err != nil {
+		t.Skip("fake Lake requires /bin/sh")
+	}
+	for _, tc := range []struct {
+		verb         string
+		legacy, fail bool
+	}{
+		{"get", false, false}, {"get!", false, true}, {"get!", true, false},
+	} {
+		t.Run(tc.verb, func(t *testing.T) {
+			root := t.TempDir()
+			s := Service{cache: root, pin: pin{version: DefaultVersion}}
+			lake := filepath.Join(root, "lake")
+			t.Setenv("MATHLIB_CACHE_DIR", root)
+			script := `#!/bin/sh
+set -eu
+test "$1 $2 $3" = "exe cache ` + tc.verb + `"
+printf '%s' "$MATHLIB_CACHE_DIR" > used
+touch "$MATHLIB_CACHE_DIR/new.ltar"
+`
+			if tc.fail {
+				script += "exit 1\n"
+			}
+			if err := os.WriteFile(lake, []byte(script), 0700); err != nil {
+				t.Fatal(err)
+			}
+			legacy := filepath.Join(root, "downloads")
+			if tc.legacy {
+				if err := os.Mkdir(legacy, 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(legacy, "old.ltar"), nil, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			err := s.fetchCache(context.Background(), root, nil, os.Getenv("PATH"), lake, tc.verb)
+			if (err != nil) != tc.fail {
+				t.Fatalf("cache result: %v", err)
+			}
+			used, err := os.ReadFile(filepath.Join(root, "used"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.legacy {
+				if string(used) != legacy {
+					t.Fatalf("ignored legacy cache: %s", used)
+				}
+				if _, err := os.Stat(filepath.Join(legacy, "old.ltar")); err != nil {
+					t.Fatal(err)
+				}
+			} else if _, err := os.Stat(string(used)); filepath.Dir(string(used)) != root || !os.IsNotExist(err) {
+				t.Fatalf("expected scoped downloads removed: %s (%v)", used, err)
+			}
+		})
+	}
+}

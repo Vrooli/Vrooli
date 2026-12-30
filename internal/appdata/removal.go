@@ -100,8 +100,10 @@ func (s Store) settleDeletion(ctx context.Context, reviewed *Removal) error {
 func (s Store) ReviewRemoval(ctx context.Context, all bool, id string) (*Removal, error) {
 	r := &Removal{}
 	if s.desktop {
-		if _, owned, err := s.Ownership(); err != nil || !owned {
-			return nil, errors.Join(wrongOwner, err)
+		if _, owned, err := s.Ownership(); err != nil {
+			return nil, err
+		} else if !owned {
+			return nil, ownerError(OwnerUnknown)
 		}
 	}
 	if !all && id == "" {

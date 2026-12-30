@@ -1190,7 +1190,7 @@ type TriageInboxItemResponse struct {
 	// The Planner work item the decision created or changed, when any.
 	WorkItemId string `protobuf:"bytes,2,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
 	// The reservation the decision created, when any.
-	Reservation   *work.WorkReservation `protobuf:"bytes,3,opt,name=reservation,proto3" json:"reservation,omitempty"`
+	Reservation   *shared.WorkReservation `protobuf:"bytes,3,opt,name=reservation,proto3" json:"reservation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1239,7 +1239,7 @@ func (x *TriageInboxItemResponse) GetWorkItemId() string {
 	return ""
 }
 
-func (x *TriageInboxItemResponse) GetReservation() *work.WorkReservation {
+func (x *TriageInboxItemResponse) GetReservation() *shared.WorkReservation {
 	if x != nil {
 		return x.Reservation
 	}
@@ -1512,7 +1512,7 @@ var File_personal_planner_v1_inbox_inbox_proto protoreflect.FileDescriptor
 
 const file_personal_planner_v1_inbox_inbox_proto_rawDesc = "" +
 	"\n" +
-	"%personal-planner/v1/inbox/inbox.proto\x12 vrooli.personal_planner.v1.inbox\x1a\x1fgoogle/protobuf/timestamp.proto\x1a*personal-planner/v1/shared/portfolio.proto\x1a#personal-planner/v1/work/work.proto\"c\n" +
+	"%personal-planner/v1/inbox/inbox.proto\x12 vrooli.personal_planner.v1.inbox\x1a\x1fgoogle/protobuf/timestamp.proto\x1a*personal-planner/v1/shared/portfolio.proto\x1a+personal-planner/v1/shared/scheduling.proto\x1a#personal-planner/v1/work/work.proto\"c\n" +
 	"\fInboxItemRef\x12C\n" +
 	"\x04kind\x18\x01 \x01(\x0e2/.vrooli.personal_planner.v1.inbox.InboxItemKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"@\n" +
@@ -1595,13 +1595,13 @@ const file_personal_planner_v1_inbox_inbox_proto_rawDesc = "" +
 	"proposalId\x12<\n" +
 	"\x1aexpected_schedule_revision\x18\t \x01(\x03R\x18expectedScheduleRevisionB\x10\n" +
 	"\x0e_start_minutesB\x13\n" +
-	"\x11_estimate_minutes\"\xae\x01\n" +
+	"\x11_estimate_minutes\"\xb0\x01\n" +
 	"\x17TriageInboxItemResponse\x12\x1d\n" +
 	"\n" +
 	"undo_token\x18\x01 \x01(\tR\tundoToken\x12 \n" +
 	"\fwork_item_id\x18\x02 \x01(\tR\n" +
-	"workItemId\x12R\n" +
-	"\vreservation\x18\x03 \x01(\v20.vrooli.personal_planner.v1.work.WorkReservationR\vreservation\"2\n" +
+	"workItemId\x12T\n" +
+	"\vreservation\x18\x03 \x01(\v22.vrooli.personal_planner.v1.shared.WorkReservationR\vreservation\"2\n" +
 	"\x11UndoTriageRequest\x12\x1d\n" +
 	"\n" +
 	"undo_token\x18\x01 \x01(\tR\tundoToken\"V\n" +
@@ -1696,7 +1696,7 @@ var file_personal_planner_v1_inbox_inbox_proto_goTypes = []any{
 	(*timestamppb.Timestamp)(nil),    // 20: google.protobuf.Timestamp
 	(work.WorkKind)(0),               // 21: vrooli.personal_planner.v1.work.WorkKind
 	(*shared.PortfolioSync)(nil),     // 22: vrooli.personal_planner.v1.shared.PortfolioSync
-	(*work.WorkReservation)(nil),     // 23: vrooli.personal_planner.v1.work.WorkReservation
+	(*shared.WorkReservation)(nil),   // 23: vrooli.personal_planner.v1.shared.WorkReservation
 }
 var file_personal_planner_v1_inbox_inbox_proto_depIdxs = []int32{
 	0,  // 0: vrooli.personal_planner.v1.inbox.InboxItemRef.kind:type_name -> vrooli.personal_planner.v1.inbox.InboxItemKind
@@ -1714,7 +1714,7 @@ var file_personal_planner_v1_inbox_inbox_proto_depIdxs = []int32{
 	22, // 12: vrooli.personal_planner.v1.inbox.ListInboxResponse.portfolio:type_name -> vrooli.personal_planner.v1.shared.PortfolioSync
 	3,  // 13: vrooli.personal_planner.v1.inbox.TriageInboxItemRequest.ref:type_name -> vrooli.personal_planner.v1.inbox.InboxItemRef
 	2,  // 14: vrooli.personal_planner.v1.inbox.TriageInboxItemRequest.action:type_name -> vrooli.personal_planner.v1.inbox.TriageAction
-	23, // 15: vrooli.personal_planner.v1.inbox.TriageInboxItemResponse.reservation:type_name -> vrooli.personal_planner.v1.work.WorkReservation
+	23, // 15: vrooli.personal_planner.v1.inbox.TriageInboxItemResponse.reservation:type_name -> vrooli.personal_planner.v1.shared.WorkReservation
 	3,  // 16: vrooli.personal_planner.v1.inbox.UndoTriageResponse.ref:type_name -> vrooli.personal_planner.v1.inbox.InboxItemRef
 	3,  // 17: vrooli.personal_planner.v1.inbox.PreviewInboxMoveRequest.ref:type_name -> vrooli.personal_planner.v1.inbox.InboxItemRef
 	9,  // 18: vrooli.personal_planner.v1.inbox.PreviewInboxMoveResponse.before:type_name -> vrooli.personal_planner.v1.inbox.AffectedBlock

@@ -276,6 +276,9 @@ message AppDetail {
   repeated KeptData kept_data = 17;
   // Current app data left by a removal. This is separate from older copies.
   optional uint64 retained_bytes = 18;
+  // Computed by the requesting computer for the current caller and target.
+  // This hint is never a grant. OpenApp checks access again at use time.
+  bool can_open_shared_dataset = 19;
 }
 
 enum PartState {

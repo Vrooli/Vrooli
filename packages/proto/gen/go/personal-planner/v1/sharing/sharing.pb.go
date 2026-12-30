@@ -980,9 +980,12 @@ func (x *RevokeGrantResponse) GetGrant() *ShareGrant {
 }
 
 type ViewGrantedRecordsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	OwnerCode     string                 `protobuf:"bytes,1,opt,name=owner_code,json=ownerCode,proto3" json:"owner_code,omitempty"`
-	GrantId       string                 `protobuf:"bytes,2,opt,name=grant_id,json=grantId,proto3" json:"grant_id,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	OwnerCode string                 `protobuf:"bytes,1,opt,name=owner_code,json=ownerCode,proto3" json:"owner_code,omitempty"`
+	GrantId   string                 `protobuf:"bytes,2,opt,name=grant_id,json=grantId,proto3" json:"grant_id,omitempty"`
+	// Leave empty for an immediate read. An unchanged projection waits briefly
+	// for a visible change. The recipient must still hold an active grant.
+	After         string `protobuf:"bytes,3,opt,name=after,proto3" json:"after,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1031,9 +1034,19 @@ func (x *ViewGrantedRecordsRequest) GetGrantId() string {
 	return ""
 }
 
+func (x *ViewGrantedRecordsRequest) GetAfter() string {
+	if x != nil {
+		return x.After
+	}
+	return ""
+}
+
 type ViewGrantedRecordsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Projection    *ViewerProjection      `protobuf:"bytes,1,opt,name=projection,proto3" json:"projection,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Projection *ViewerProjection      `protobuf:"bytes,1,opt,name=projection,proto3" json:"projection,omitempty"`
+	// Opaque equality token scoped to this recipient, grant and visible fields.
+	// It conveys no authority to read records.
+	Cursor        string `protobuf:"bytes,2,opt,name=cursor,proto3" json:"cursor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1073,6 +1086,13 @@ func (x *ViewGrantedRecordsResponse) GetProjection() *ViewerProjection {
 		return x.Projection
 	}
 	return nil
+}
+
+func (x *ViewGrantedRecordsResponse) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
 }
 
 var File_personal_planner_v1_sharing_sharing_proto protoreflect.FileDescriptor
@@ -1148,15 +1168,17 @@ const file_personal_planner_v1_sharing_sharing_proto_rawDesc = "" +
 	"\x12RevokeGrantRequest\x12\x19\n" +
 	"\bgrant_id\x18\x01 \x01(\tR\agrantId\"[\n" +
 	"\x13RevokeGrantResponse\x12D\n" +
-	"\x05grant\x18\x01 \x01(\v2..vrooli.personal_planner.v1.sharing.ShareGrantR\x05grant\"U\n" +
+	"\x05grant\x18\x01 \x01(\v2..vrooli.personal_planner.v1.sharing.ShareGrantR\x05grant\"k\n" +
 	"\x19ViewGrantedRecordsRequest\x12\x1d\n" +
 	"\n" +
 	"owner_code\x18\x01 \x01(\tR\townerCode\x12\x19\n" +
-	"\bgrant_id\x18\x02 \x01(\tR\agrantId\"r\n" +
+	"\bgrant_id\x18\x02 \x01(\tR\agrantId\x12\x14\n" +
+	"\x05after\x18\x03 \x01(\tR\x05after\"\x8a\x01\n" +
 	"\x1aViewGrantedRecordsResponse\x12T\n" +
 	"\n" +
 	"projection\x18\x01 \x01(\v24.vrooli.personal_planner.v1.sharing.ViewerProjectionR\n" +
-	"projection*\xa9\x02\n" +
+	"projection\x12\x16\n" +
+	"\x06cursor\x18\x02 \x01(\tR\x06cursor*\xa9\x02\n" +
 	"\vSharedField\x12\x1c\n" +
 	"\x18SHARED_FIELD_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13SHARED_FIELD_RESULT\x10\x01\x12\"\n" +

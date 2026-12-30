@@ -423,12 +423,9 @@ func Middleware(cfg Config) func(http.Handler) http.Handler {
 				if !principal.IsHuman() || principal.OwnerSubject() != agent.Subject || agent.Grant.Approver != agent.Subject {
 					err = identity.NewFailure(identity.FailureConflict, identity.SourceAgentProvenance)
 				} else {
-					var scopes []string
-					for _, scope := range agent.Scopes {
-						if scopecatalog.Resolve(principal.Scopes, scope) {
-							scopes = append(scopes, scope)
-						}
-					}
+					// One attenuation primitive: the agent's scopes narrowed by
+					// the verified owner policy. See scopecatalog.IntersectScopes.
+					scopes := scopecatalog.IntersectScopes(principal.Scopes, agent.Scopes)
 					expires := principal.ExpiresAt
 					if !agent.ExpiresAt.IsZero() && (expires.IsZero() || agent.ExpiresAt.Before(expires)) {
 						expires = agent.ExpiresAt

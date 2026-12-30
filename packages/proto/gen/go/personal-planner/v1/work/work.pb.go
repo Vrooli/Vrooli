@@ -7,6 +7,7 @@
 package work_v1
 
 import (
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/shared"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -418,8 +419,8 @@ type WorkItem struct {
 	UpdatedAt        *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	Status           WorkItemStatus         `protobuf:"varint,8,opt,name=status,proto3,enum=vrooli.personal_planner.v1.work.WorkItemStatus" json:"status,omitempty"`
 	// Present in an active work list when the item has a start restriction.
-	Readiness *WorkReadiness `protobuf:"bytes,9,opt,name=readiness,proto3" json:"readiness,omitempty"`
-	Kind      WorkKind       `protobuf:"varint,10,opt,name=kind,proto3,enum=vrooli.personal_planner.v1.work.WorkKind" json:"kind,omitempty"`
+	Readiness *shared.WorkReadiness `protobuf:"bytes,9,opt,name=readiness,proto3" json:"readiness,omitempty"`
+	Kind      WorkKind              `protobuf:"varint,10,opt,name=kind,proto3,enum=vrooli.personal_planner.v1.work.WorkKind" json:"kind,omitempty"`
 	// YYYY-MM-DD in the workspace timezone. Empty when there is no due date.
 	DueDate string `protobuf:"bytes,11,opt,name=due_date,json=dueDate,proto3" json:"due_date,omitempty"`
 	// At most one goal per work item. Empty when unlinked.
@@ -539,7 +540,7 @@ func (x *WorkItem) GetStatus() WorkItemStatus {
 	return WorkItemStatus_WORK_ITEM_STATUS_UNSPECIFIED
 }
 
-func (x *WorkItem) GetReadiness() *WorkReadiness {
+func (x *WorkItem) GetReadiness() *shared.WorkReadiness {
 	if x != nil {
 		return x.Readiness
 	}
@@ -651,60 +652,6 @@ func (x *WorkItem) GetPlacement() WorkPlacement {
 	return WorkPlacement_WORK_PLACEMENT_UNSPECIFIED
 }
 
-type WorkReadiness struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The work status or an unresolved prerequisite prevents a start.
-	Blocked bool `protobuf:"varint,1,opt,name=blocked,proto3" json:"blocked,omitempty"`
-	// Known prerequisites prevent a start before this RFC 3339 instant.
-	ReadyAfter    string `protobuf:"bytes,2,opt,name=ready_after,json=readyAfter,proto3" json:"ready_after,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WorkReadiness) Reset() {
-	*x = WorkReadiness{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WorkReadiness) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WorkReadiness) ProtoMessage() {}
-
-func (x *WorkReadiness) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WorkReadiness.ProtoReflect.Descriptor instead.
-func (*WorkReadiness) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *WorkReadiness) GetBlocked() bool {
-	if x != nil {
-		return x.Blocked
-	}
-	return false
-}
-
-func (x *WorkReadiness) GetReadyAfter() string {
-	if x != nil {
-		return x.ReadyAfter
-	}
-	return ""
-}
-
 type ListWorkItemsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Scope WorkItemListScope      `protobuf:"varint,1,opt,name=scope,proto3,enum=vrooli.personal_planner.v1.work.WorkItemListScope" json:"scope,omitempty"`
@@ -716,7 +663,7 @@ type ListWorkItemsRequest struct {
 
 func (x *ListWorkItemsRequest) Reset() {
 	*x = ListWorkItemsRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[2]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -728,7 +675,7 @@ func (x *ListWorkItemsRequest) String() string {
 func (*ListWorkItemsRequest) ProtoMessage() {}
 
 func (x *ListWorkItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[2]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -741,7 +688,7 @@ func (x *ListWorkItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkItemsRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkItemsRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{2}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ListWorkItemsRequest) GetScope() WorkItemListScope {
@@ -767,7 +714,7 @@ type ListWorkItemsResponse struct {
 
 func (x *ListWorkItemsResponse) Reset() {
 	*x = ListWorkItemsResponse{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[3]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -779,7 +726,7 @@ func (x *ListWorkItemsResponse) String() string {
 func (*ListWorkItemsResponse) ProtoMessage() {}
 
 func (x *ListWorkItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[3]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -792,7 +739,7 @@ func (x *ListWorkItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkItemsResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkItemsResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{3}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ListWorkItemsResponse) GetWorkItems() []*WorkItem {
@@ -817,7 +764,7 @@ type CreateWorkItemRequest struct {
 
 func (x *CreateWorkItemRequest) Reset() {
 	*x = CreateWorkItemRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[4]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -829,7 +776,7 @@ func (x *CreateWorkItemRequest) String() string {
 func (*CreateWorkItemRequest) ProtoMessage() {}
 
 func (x *CreateWorkItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[4]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -842,7 +789,7 @@ func (x *CreateWorkItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateWorkItemRequest.ProtoReflect.Descriptor instead.
 func (*CreateWorkItemRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{4}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CreateWorkItemRequest) GetTitle() string {
@@ -889,7 +836,7 @@ type CreateWorkItemResponse struct {
 
 func (x *CreateWorkItemResponse) Reset() {
 	*x = CreateWorkItemResponse{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[5]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -901,7 +848,7 @@ func (x *CreateWorkItemResponse) String() string {
 func (*CreateWorkItemResponse) ProtoMessage() {}
 
 func (x *CreateWorkItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[5]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -914,7 +861,7 @@ func (x *CreateWorkItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateWorkItemResponse.ProtoReflect.Descriptor instead.
 func (*CreateWorkItemResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{5}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CreateWorkItemResponse) GetWorkItem() *WorkItem {
@@ -933,7 +880,7 @@ type GetWorkItemRequest struct {
 
 func (x *GetWorkItemRequest) Reset() {
 	*x = GetWorkItemRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[6]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -945,7 +892,7 @@ func (x *GetWorkItemRequest) String() string {
 func (*GetWorkItemRequest) ProtoMessage() {}
 
 func (x *GetWorkItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[6]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -958,7 +905,7 @@ func (x *GetWorkItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkItemRequest.ProtoReflect.Descriptor instead.
 func (*GetWorkItemRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{6}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetWorkItemRequest) GetId() string {
@@ -978,7 +925,7 @@ type GetWorkItemResponse struct {
 
 func (x *GetWorkItemResponse) Reset() {
 	*x = GetWorkItemResponse{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[7]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -990,7 +937,7 @@ func (x *GetWorkItemResponse) String() string {
 func (*GetWorkItemResponse) ProtoMessage() {}
 
 func (x *GetWorkItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[7]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1003,7 +950,7 @@ func (x *GetWorkItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkItemResponse.ProtoReflect.Descriptor instead.
 func (*GetWorkItemResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{7}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetWorkItemResponse) GetWorkItem() *WorkItem {
@@ -1033,7 +980,7 @@ type CapturePlacement struct {
 
 func (x *CapturePlacement) Reset() {
 	*x = CapturePlacement{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[8]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1045,7 +992,7 @@ func (x *CapturePlacement) String() string {
 func (*CapturePlacement) ProtoMessage() {}
 
 func (x *CapturePlacement) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[8]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1058,7 +1005,7 @@ func (x *CapturePlacement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapturePlacement.ProtoReflect.Descriptor instead.
 func (*CapturePlacement) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{8}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CapturePlacement) GetLocalDate() string {
@@ -1094,7 +1041,7 @@ type CaptureWorkRequest struct {
 
 func (x *CaptureWorkRequest) Reset() {
 	*x = CaptureWorkRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[9]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1106,7 +1053,7 @@ func (x *CaptureWorkRequest) String() string {
 func (*CaptureWorkRequest) ProtoMessage() {}
 
 func (x *CaptureWorkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[9]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1119,7 +1066,7 @@ func (x *CaptureWorkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureWorkRequest.ProtoReflect.Descriptor instead.
 func (*CaptureWorkRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{9}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CaptureWorkRequest) GetTitle() string {
@@ -1178,81 +1125,11 @@ func (x *CaptureWorkRequest) GetIdempotencyKey() string {
 	return ""
 }
 
-// An accepted reservation created by a work command.
-type WorkReservation struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	AllocationId string                 `protobuf:"bytes,1,opt,name=allocation_id,json=allocationId,proto3" json:"allocation_id,omitempty"`
-	LocalDate    string                 `protobuf:"bytes,2,opt,name=local_date,json=localDate,proto3" json:"local_date,omitempty"`
-	// Absent for a date-only reservation.
-	StartMinutes    *int32 `protobuf:"varint,3,opt,name=start_minutes,json=startMinutes,proto3,oneof" json:"start_minutes,omitempty"`
-	DurationMinutes int32  `protobuf:"varint,4,opt,name=duration_minutes,json=durationMinutes,proto3" json:"duration_minutes,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
-}
-
-func (x *WorkReservation) Reset() {
-	*x = WorkReservation{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WorkReservation) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WorkReservation) ProtoMessage() {}
-
-func (x *WorkReservation) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WorkReservation.ProtoReflect.Descriptor instead.
-func (*WorkReservation) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *WorkReservation) GetAllocationId() string {
-	if x != nil {
-		return x.AllocationId
-	}
-	return ""
-}
-
-func (x *WorkReservation) GetLocalDate() string {
-	if x != nil {
-		return x.LocalDate
-	}
-	return ""
-}
-
-func (x *WorkReservation) GetStartMinutes() int32 {
-	if x != nil && x.StartMinutes != nil {
-		return *x.StartMinutes
-	}
-	return 0
-}
-
-func (x *WorkReservation) GetDurationMinutes() int32 {
-	if x != nil {
-		return x.DurationMinutes
-	}
-	return 0
-}
-
 type CaptureWorkResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	WorkItem *WorkItem              `protobuf:"bytes,1,opt,name=work_item,json=workItem,proto3" json:"work_item,omitempty"`
 	// Present when the capture reserved a day.
-	Reservation *WorkReservation `protobuf:"bytes,2,opt,name=reservation,proto3" json:"reservation,omitempty"`
+	Reservation *shared.WorkReservation `protobuf:"bytes,2,opt,name=reservation,proto3" json:"reservation,omitempty"`
 	// Pass to UndoWorkCommand to remove the capture entirely.
 	UndoToken     string `protobuf:"bytes,3,opt,name=undo_token,json=undoToken,proto3" json:"undo_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1261,7 +1138,7 @@ type CaptureWorkResponse struct {
 
 func (x *CaptureWorkResponse) Reset() {
 	*x = CaptureWorkResponse{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[11]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1273,7 +1150,7 @@ func (x *CaptureWorkResponse) String() string {
 func (*CaptureWorkResponse) ProtoMessage() {}
 
 func (x *CaptureWorkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[11]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1286,7 +1163,7 @@ func (x *CaptureWorkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureWorkResponse.ProtoReflect.Descriptor instead.
 func (*CaptureWorkResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{11}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CaptureWorkResponse) GetWorkItem() *WorkItem {
@@ -1296,7 +1173,7 @@ func (x *CaptureWorkResponse) GetWorkItem() *WorkItem {
 	return nil
 }
 
-func (x *CaptureWorkResponse) GetReservation() *WorkReservation {
+func (x *CaptureWorkResponse) GetReservation() *shared.WorkReservation {
 	if x != nil {
 		return x.Reservation
 	}
@@ -1327,7 +1204,7 @@ type UpdateWorkItemRequest struct {
 
 func (x *UpdateWorkItemRequest) Reset() {
 	*x = UpdateWorkItemRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[12]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1339,7 +1216,7 @@ func (x *UpdateWorkItemRequest) String() string {
 func (*UpdateWorkItemRequest) ProtoMessage() {}
 
 func (x *UpdateWorkItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[12]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1352,7 +1229,7 @@ func (x *UpdateWorkItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWorkItemRequest.ProtoReflect.Descriptor instead.
 func (*UpdateWorkItemRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{12}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UpdateWorkItemRequest) GetId() string {
@@ -1418,7 +1295,7 @@ type SetWorkEstimateRequest struct {
 
 func (x *SetWorkEstimateRequest) Reset() {
 	*x = SetWorkEstimateRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[13]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1430,7 +1307,7 @@ func (x *SetWorkEstimateRequest) String() string {
 func (*SetWorkEstimateRequest) ProtoMessage() {}
 
 func (x *SetWorkEstimateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[13]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1443,7 +1320,7 @@ func (x *SetWorkEstimateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetWorkEstimateRequest.ProtoReflect.Descriptor instead.
 func (*SetWorkEstimateRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{13}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SetWorkEstimateRequest) GetId() string {
@@ -1485,7 +1362,7 @@ type CompleteWorkRequest struct {
 
 func (x *CompleteWorkRequest) Reset() {
 	*x = CompleteWorkRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[14]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1497,7 +1374,7 @@ func (x *CompleteWorkRequest) String() string {
 func (*CompleteWorkRequest) ProtoMessage() {}
 
 func (x *CompleteWorkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[14]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1510,7 +1387,7 @@ func (x *CompleteWorkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteWorkRequest.ProtoReflect.Descriptor instead.
 func (*CompleteWorkRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{14}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CompleteWorkRequest) GetId() string {
@@ -1538,7 +1415,7 @@ type ReopenWorkRequest struct {
 
 func (x *ReopenWorkRequest) Reset() {
 	*x = ReopenWorkRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[15]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1550,7 +1427,7 @@ func (x *ReopenWorkRequest) String() string {
 func (*ReopenWorkRequest) ProtoMessage() {}
 
 func (x *ReopenWorkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[15]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1563,7 +1440,7 @@ func (x *ReopenWorkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReopenWorkRequest.ProtoReflect.Descriptor instead.
 func (*ReopenWorkRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{15}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ReopenWorkRequest) GetId() string {
@@ -1597,7 +1474,7 @@ type SnoozeWorkRequest struct {
 
 func (x *SnoozeWorkRequest) Reset() {
 	*x = SnoozeWorkRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[16]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1609,7 +1486,7 @@ func (x *SnoozeWorkRequest) String() string {
 func (*SnoozeWorkRequest) ProtoMessage() {}
 
 func (x *SnoozeWorkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[16]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1622,7 +1499,7 @@ func (x *SnoozeWorkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnoozeWorkRequest.ProtoReflect.Descriptor instead.
 func (*SnoozeWorkRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{16}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SnoozeWorkRequest) GetId() string {
@@ -1700,7 +1577,7 @@ type DropWorkRequest struct {
 
 func (x *DropWorkRequest) Reset() {
 	*x = DropWorkRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[17]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1712,7 +1589,7 @@ func (x *DropWorkRequest) String() string {
 func (*DropWorkRequest) ProtoMessage() {}
 
 func (x *DropWorkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[17]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1725,7 +1602,7 @@ func (x *DropWorkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DropWorkRequest.ProtoReflect.Descriptor instead.
 func (*DropWorkRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{17}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DropWorkRequest) GetId() string {
@@ -1751,7 +1628,7 @@ type UndoWorkCommandRequest struct {
 
 func (x *UndoWorkCommandRequest) Reset() {
 	*x = UndoWorkCommandRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[18]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1763,7 +1640,7 @@ func (x *UndoWorkCommandRequest) String() string {
 func (*UndoWorkCommandRequest) ProtoMessage() {}
 
 func (x *UndoWorkCommandRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[18]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1776,7 +1653,7 @@ func (x *UndoWorkCommandRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoWorkCommandRequest.ProtoReflect.Descriptor instead.
 func (*UndoWorkCommandRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{18}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UndoWorkCommandRequest) GetUndoToken() string {
@@ -1792,14 +1669,14 @@ type WorkCommandResponse struct {
 	// Present for commands the owner can undo; pass to UndoWorkCommand.
 	UndoToken string `protobuf:"bytes,2,opt,name=undo_token,json=undoToken,proto3" json:"undo_token,omitempty"`
 	// Reservations the command created, when any.
-	Reservations  []*WorkReservation `protobuf:"bytes,3,rep,name=reservations,proto3" json:"reservations,omitempty"`
+	Reservations  []*shared.WorkReservation `protobuf:"bytes,3,rep,name=reservations,proto3" json:"reservations,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WorkCommandResponse) Reset() {
 	*x = WorkCommandResponse{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[19]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1811,7 +1688,7 @@ func (x *WorkCommandResponse) String() string {
 func (*WorkCommandResponse) ProtoMessage() {}
 
 func (x *WorkCommandResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[19]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1824,7 +1701,7 @@ func (x *WorkCommandResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkCommandResponse.ProtoReflect.Descriptor instead.
 func (*WorkCommandResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{19}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *WorkCommandResponse) GetWorkItem() *WorkItem {
@@ -1841,7 +1718,7 @@ func (x *WorkCommandResponse) GetUndoToken() string {
 	return ""
 }
 
-func (x *WorkCommandResponse) GetReservations() []*WorkReservation {
+func (x *WorkCommandResponse) GetReservations() []*shared.WorkReservation {
 	if x != nil {
 		return x.Reservations
 	}
@@ -1859,7 +1736,7 @@ type WorkStep struct {
 
 func (x *WorkStep) Reset() {
 	*x = WorkStep{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[20]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1871,7 +1748,7 @@ func (x *WorkStep) String() string {
 func (*WorkStep) ProtoMessage() {}
 
 func (x *WorkStep) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[20]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1884,7 +1761,7 @@ func (x *WorkStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkStep.ProtoReflect.Descriptor instead.
 func (*WorkStep) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{20}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *WorkStep) GetId() string {
@@ -1922,7 +1799,7 @@ type ReplaceWorkStepsRequest struct {
 
 func (x *ReplaceWorkStepsRequest) Reset() {
 	*x = ReplaceWorkStepsRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[21]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1934,7 +1811,7 @@ func (x *ReplaceWorkStepsRequest) String() string {
 func (*ReplaceWorkStepsRequest) ProtoMessage() {}
 
 func (x *ReplaceWorkStepsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[21]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1947,7 +1824,7 @@ func (x *ReplaceWorkStepsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplaceWorkStepsRequest.ProtoReflect.Descriptor instead.
 func (*ReplaceWorkStepsRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{21}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ReplaceWorkStepsRequest) GetWorkItemId() string {
@@ -1982,7 +1859,7 @@ type SetWorkStepDoneRequest struct {
 
 func (x *SetWorkStepDoneRequest) Reset() {
 	*x = SetWorkStepDoneRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[22]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1994,7 +1871,7 @@ func (x *SetWorkStepDoneRequest) String() string {
 func (*SetWorkStepDoneRequest) ProtoMessage() {}
 
 func (x *SetWorkStepDoneRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[22]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2007,7 +1884,7 @@ func (x *SetWorkStepDoneRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetWorkStepDoneRequest.ProtoReflect.Descriptor instead.
 func (*SetWorkStepDoneRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{22}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SetWorkStepDoneRequest) GetWorkItemId() string {
@@ -2041,7 +1918,7 @@ type WorkStepsResponse struct {
 
 func (x *WorkStepsResponse) Reset() {
 	*x = WorkStepsResponse{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[23]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2053,7 +1930,7 @@ func (x *WorkStepsResponse) String() string {
 func (*WorkStepsResponse) ProtoMessage() {}
 
 func (x *WorkStepsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[23]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2066,7 +1943,7 @@ func (x *WorkStepsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkStepsResponse.ProtoReflect.Descriptor instead.
 func (*WorkStepsResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{23}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *WorkStepsResponse) GetWorkItem() *WorkItem {
@@ -2105,7 +1982,7 @@ type WorkHistoryEntry struct {
 
 func (x *WorkHistoryEntry) Reset() {
 	*x = WorkHistoryEntry{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[24]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2117,7 +1994,7 @@ func (x *WorkHistoryEntry) String() string {
 func (*WorkHistoryEntry) ProtoMessage() {}
 
 func (x *WorkHistoryEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[24]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2130,7 +2007,7 @@ func (x *WorkHistoryEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkHistoryEntry.ProtoReflect.Descriptor instead.
 func (*WorkHistoryEntry) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{24}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *WorkHistoryEntry) GetKind() WorkHistoryKind {
@@ -2198,7 +2075,7 @@ type ListWorkHistoryRequest struct {
 
 func (x *ListWorkHistoryRequest) Reset() {
 	*x = ListWorkHistoryRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[25]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2210,7 +2087,7 @@ func (x *ListWorkHistoryRequest) String() string {
 func (*ListWorkHistoryRequest) ProtoMessage() {}
 
 func (x *ListWorkHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[25]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2223,7 +2100,7 @@ func (x *ListWorkHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkHistoryRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{25}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListWorkHistoryRequest) GetWorkItemId() string {
@@ -2243,7 +2120,7 @@ type ListWorkHistoryResponse struct {
 
 func (x *ListWorkHistoryResponse) Reset() {
 	*x = ListWorkHistoryResponse{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[26]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2255,7 +2132,7 @@ func (x *ListWorkHistoryResponse) String() string {
 func (*ListWorkHistoryResponse) ProtoMessage() {}
 
 func (x *ListWorkHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[26]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2268,7 +2145,7 @@ func (x *ListWorkHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkHistoryResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{26}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListWorkHistoryResponse) GetEntries() []*WorkHistoryEntry {
@@ -2291,7 +2168,7 @@ type PassivePrerequisite struct {
 
 func (x *PassivePrerequisite) Reset() {
 	*x = PassivePrerequisite{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[27]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2303,7 +2180,7 @@ func (x *PassivePrerequisite) String() string {
 func (*PassivePrerequisite) ProtoMessage() {}
 
 func (x *PassivePrerequisite) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[27]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2316,7 +2193,7 @@ func (x *PassivePrerequisite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PassivePrerequisite.ProtoReflect.Descriptor instead.
 func (*PassivePrerequisite) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{27}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *PassivePrerequisite) GetLabel() string {
@@ -2354,7 +2231,7 @@ type WorkPrerequisite struct {
 
 func (x *WorkPrerequisite) Reset() {
 	*x = WorkPrerequisite{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[28]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2366,7 +2243,7 @@ func (x *WorkPrerequisite) String() string {
 func (*WorkPrerequisite) ProtoMessage() {}
 
 func (x *WorkPrerequisite) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[28]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2379,7 +2256,7 @@ func (x *WorkPrerequisite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkPrerequisite.ProtoReflect.Descriptor instead.
 func (*WorkPrerequisite) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{28}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *WorkPrerequisite) GetPrerequisite() isWorkPrerequisite_Prerequisite {
@@ -2441,7 +2318,7 @@ type ResolvedWorkPrerequisite struct {
 
 func (x *ResolvedWorkPrerequisite) Reset() {
 	*x = ResolvedWorkPrerequisite{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[29]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2453,7 +2330,7 @@ func (x *ResolvedWorkPrerequisite) String() string {
 func (*ResolvedWorkPrerequisite) ProtoMessage() {}
 
 func (x *ResolvedWorkPrerequisite) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[29]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2466,7 +2343,7 @@ func (x *ResolvedWorkPrerequisite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolvedWorkPrerequisite.ProtoReflect.Descriptor instead.
 func (*ResolvedWorkPrerequisite) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{29}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ResolvedWorkPrerequisite) GetDependency() *WorkPrerequisite {
@@ -2499,7 +2376,7 @@ type GetWorkPrerequisitesRequest struct {
 
 func (x *GetWorkPrerequisitesRequest) Reset() {
 	*x = GetWorkPrerequisitesRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[30]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2511,7 +2388,7 @@ func (x *GetWorkPrerequisitesRequest) String() string {
 func (*GetWorkPrerequisitesRequest) ProtoMessage() {}
 
 func (x *GetWorkPrerequisitesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[30]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2524,7 +2401,7 @@ func (x *GetWorkPrerequisitesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkPrerequisitesRequest.ProtoReflect.Descriptor instead.
 func (*GetWorkPrerequisitesRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{30}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetWorkPrerequisitesRequest) GetWorkItemId() string {
@@ -2547,7 +2424,7 @@ type SetWorkPrerequisitesRequest struct {
 
 func (x *SetWorkPrerequisitesRequest) Reset() {
 	*x = SetWorkPrerequisitesRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[31]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2559,7 +2436,7 @@ func (x *SetWorkPrerequisitesRequest) String() string {
 func (*SetWorkPrerequisitesRequest) ProtoMessage() {}
 
 func (x *SetWorkPrerequisitesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[31]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2572,7 +2449,7 @@ func (x *SetWorkPrerequisitesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetWorkPrerequisitesRequest.ProtoReflect.Descriptor instead.
 func (*SetWorkPrerequisitesRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{31}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SetWorkPrerequisitesRequest) GetWorkItemId() string {
@@ -2614,7 +2491,7 @@ type WorkPrerequisitesView struct {
 
 func (x *WorkPrerequisitesView) Reset() {
 	*x = WorkPrerequisitesView{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[32]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2626,7 +2503,7 @@ func (x *WorkPrerequisitesView) String() string {
 func (*WorkPrerequisitesView) ProtoMessage() {}
 
 func (x *WorkPrerequisitesView) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[32]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2639,7 +2516,7 @@ func (x *WorkPrerequisitesView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkPrerequisitesView.ProtoReflect.Descriptor instead.
 func (*WorkPrerequisitesView) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{32}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *WorkPrerequisitesView) GetWorkItemId() string {
@@ -2679,7 +2556,7 @@ type SessionPolicy struct {
 
 func (x *SessionPolicy) Reset() {
 	*x = SessionPolicy{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[33]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2691,7 +2568,7 @@ func (x *SessionPolicy) String() string {
 func (*SessionPolicy) ProtoMessage() {}
 
 func (x *SessionPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[33]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2704,7 +2581,7 @@ func (x *SessionPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionPolicy.ProtoReflect.Descriptor instead.
 func (*SessionPolicy) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{33}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *SessionPolicy) GetAllowSplit() bool {
@@ -2758,7 +2635,7 @@ type GetWorkSessionPolicyRequest struct {
 
 func (x *GetWorkSessionPolicyRequest) Reset() {
 	*x = GetWorkSessionPolicyRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[34]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2770,7 +2647,7 @@ func (x *GetWorkSessionPolicyRequest) String() string {
 func (*GetWorkSessionPolicyRequest) ProtoMessage() {}
 
 func (x *GetWorkSessionPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[34]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2783,7 +2660,7 @@ func (x *GetWorkSessionPolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkSessionPolicyRequest.ProtoReflect.Descriptor instead.
 func (*GetWorkSessionPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{34}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetWorkSessionPolicyRequest) GetWorkItemId() string {
@@ -2809,7 +2686,7 @@ type SetWorkSessionPolicyRequest struct {
 
 func (x *SetWorkSessionPolicyRequest) Reset() {
 	*x = SetWorkSessionPolicyRequest{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[35]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2821,7 +2698,7 @@ func (x *SetWorkSessionPolicyRequest) String() string {
 func (*SetWorkSessionPolicyRequest) ProtoMessage() {}
 
 func (x *SetWorkSessionPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[35]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2834,7 +2711,7 @@ func (x *SetWorkSessionPolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetWorkSessionPolicyRequest.ProtoReflect.Descriptor instead.
 func (*SetWorkSessionPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{35}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SetWorkSessionPolicyRequest) GetWorkItemId() string {
@@ -2905,7 +2782,7 @@ type WorkSessionPolicyView struct {
 
 func (x *WorkSessionPolicyView) Reset() {
 	*x = WorkSessionPolicyView{}
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[36]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2917,7 +2794,7 @@ func (x *WorkSessionPolicyView) String() string {
 func (*WorkSessionPolicyView) ProtoMessage() {}
 
 func (x *WorkSessionPolicyView) ProtoReflect() protoreflect.Message {
-	mi := &file_personal_planner_v1_work_work_proto_msgTypes[36]
+	mi := &file_personal_planner_v1_work_work_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2930,7 +2807,7 @@ func (x *WorkSessionPolicyView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkSessionPolicyView.ProtoReflect.Descriptor instead.
 func (*WorkSessionPolicyView) Descriptor() ([]byte, []int) {
-	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{36}
+	return file_personal_planner_v1_work_work_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *WorkSessionPolicyView) GetWorkItemId() string {
@@ -2958,7 +2835,7 @@ var File_personal_planner_v1_work_work_proto protoreflect.FileDescriptor
 
 const file_personal_planner_v1_work_work_proto_rawDesc = "" +
 	"\n" +
-	"#personal-planner/v1/work/work.proto\x12\x1fvrooli.personal_planner.v1.work\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdd\b\n" +
+	"#personal-planner/v1/work/work.proto\x12\x1fvrooli.personal_planner.v1.work\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+personal-planner/v1/shared/scheduling.proto\"\xdf\b\n" +
 	"\bWorkItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -2969,8 +2846,8 @@ const file_personal_planner_v1_work_work_proto_rawDesc = "" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12G\n" +
-	"\x06status\x18\b \x01(\x0e2/.vrooli.personal_planner.v1.work.WorkItemStatusR\x06status\x12L\n" +
-	"\treadiness\x18\t \x01(\v2..vrooli.personal_planner.v1.work.WorkReadinessR\treadiness\x12=\n" +
+	"\x06status\x18\b \x01(\x0e2/.vrooli.personal_planner.v1.work.WorkItemStatusR\x06status\x12N\n" +
+	"\treadiness\x18\t \x01(\v20.vrooli.personal_planner.v1.shared.WorkReadinessR\treadiness\x12=\n" +
 	"\x04kind\x18\n" +
 	" \x01(\x0e2).vrooli.personal_planner.v1.work.WorkKindR\x04kind\x12\x19\n" +
 	"\bdue_date\x18\v \x01(\tR\adueDate\x12\x17\n" +
@@ -2989,11 +2866,7 @@ const file_personal_planner_v1_work_work_proto_rawDesc = "" +
 	"steps_done\x18\x15 \x01(\x05R\tstepsDone\x120\n" +
 	"\x14latest_reserved_date\x18\x16 \x01(\tR\x12latestReservedDate\x12,\n" +
 	"\x12calendar_source_id\x18\x17 \x01(\tR\x10calendarSourceId\x12L\n" +
-	"\tplacement\x18\x18 \x01(\x0e2..vrooli.personal_planner.v1.work.WorkPlacementR\tplacement\"J\n" +
-	"\rWorkReadiness\x12\x18\n" +
-	"\ablocked\x18\x01 \x01(\bR\ablocked\x12\x1f\n" +
-	"\vready_after\x18\x02 \x01(\tR\n" +
-	"readyAfter\"v\n" +
+	"\tplacement\x18\x18 \x01(\x0e2..vrooli.personal_planner.v1.work.WorkPlacementR\tplacement\"v\n" +
 	"\x14ListWorkItemsRequest\x12H\n" +
 	"\x05scope\x18\x01 \x01(\x0e22.vrooli.personal_planner.v1.work.WorkItemListScopeR\x05scope\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\"a\n" +
@@ -3026,17 +2899,10 @@ const file_personal_planner_v1_work_work_proto_rawDesc = "" +
 	"\bdue_date\x18\x05 \x01(\tR\adueDate\x12\x17\n" +
 	"\agoal_id\x18\x06 \x01(\tR\x06goalId\x12O\n" +
 	"\tplacement\x18\a \x01(\v21.vrooli.personal_planner.v1.work.CapturePlacementR\tplacement\x12'\n" +
-	"\x0fidempotency_key\x18\b \x01(\tR\x0eidempotencyKey\"\xbc\x01\n" +
-	"\x0fWorkReservation\x12#\n" +
-	"\rallocation_id\x18\x01 \x01(\tR\fallocationId\x12\x1d\n" +
-	"\n" +
-	"local_date\x18\x02 \x01(\tR\tlocalDate\x12(\n" +
-	"\rstart_minutes\x18\x03 \x01(\x05H\x00R\fstartMinutes\x88\x01\x01\x12)\n" +
-	"\x10duration_minutes\x18\x04 \x01(\x05R\x0fdurationMinutesB\x10\n" +
-	"\x0e_start_minutes\"\xd0\x01\n" +
+	"\x0fidempotency_key\x18\b \x01(\tR\x0eidempotencyKey\"\xd2\x01\n" +
 	"\x13CaptureWorkResponse\x12F\n" +
-	"\twork_item\x18\x01 \x01(\v2).vrooli.personal_planner.v1.work.WorkItemR\bworkItem\x12R\n" +
-	"\vreservation\x18\x02 \x01(\v20.vrooli.personal_planner.v1.work.WorkReservationR\vreservation\x12\x1d\n" +
+	"\twork_item\x18\x01 \x01(\v2).vrooli.personal_planner.v1.work.WorkItemR\bworkItem\x12T\n" +
+	"\vreservation\x18\x02 \x01(\v22.vrooli.personal_planner.v1.shared.WorkReservationR\vreservation\x12\x1d\n" +
 	"\n" +
 	"undo_token\x18\x03 \x01(\tR\tundoToken\"\xd4\x02\n" +
 	"\x15UpdateWorkItemRequest\x12\x0e\n" +
@@ -3077,12 +2943,12 @@ const file_personal_planner_v1_work_work_proto_rawDesc = "" +
 	"\x11expected_revision\x18\x02 \x01(\x03R\x10expectedRevision\"7\n" +
 	"\x16UndoWorkCommandRequest\x12\x1d\n" +
 	"\n" +
-	"undo_token\x18\x01 \x01(\tR\tundoToken\"\xd2\x01\n" +
+	"undo_token\x18\x01 \x01(\tR\tundoToken\"\xd4\x01\n" +
 	"\x13WorkCommandResponse\x12F\n" +
 	"\twork_item\x18\x01 \x01(\v2).vrooli.personal_planner.v1.work.WorkItemR\bworkItem\x12\x1d\n" +
 	"\n" +
-	"undo_token\x18\x02 \x01(\tR\tundoToken\x12T\n" +
-	"\freservations\x18\x03 \x03(\v20.vrooli.personal_planner.v1.work.WorkReservationR\freservations\"D\n" +
+	"undo_token\x18\x02 \x01(\tR\tundoToken\x12V\n" +
+	"\freservations\x18\x03 \x03(\v22.vrooli.personal_planner.v1.shared.WorkReservationR\freservations\"D\n" +
 	"\bWorkStep\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -3255,7 +3121,7 @@ func file_personal_planner_v1_work_work_proto_rawDescGZIP() []byte {
 }
 
 var file_personal_planner_v1_work_work_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_personal_planner_v1_work_work_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
+var file_personal_planner_v1_work_work_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_personal_planner_v1_work_work_proto_goTypes = []any{
 	(WorkPlacement)(0),                  // 0: vrooli.personal_planner.v1.work.WorkPlacement
 	(WorkItemStatus)(0),                 // 1: vrooli.personal_planner.v1.work.WorkItemStatus
@@ -3264,113 +3130,113 @@ var file_personal_planner_v1_work_work_proto_goTypes = []any{
 	(WorkItemListScope)(0),              // 4: vrooli.personal_planner.v1.work.WorkItemListScope
 	(WorkHistoryKind)(0),                // 5: vrooli.personal_planner.v1.work.WorkHistoryKind
 	(*WorkItem)(nil),                    // 6: vrooli.personal_planner.v1.work.WorkItem
-	(*WorkReadiness)(nil),               // 7: vrooli.personal_planner.v1.work.WorkReadiness
-	(*ListWorkItemsRequest)(nil),        // 8: vrooli.personal_planner.v1.work.ListWorkItemsRequest
-	(*ListWorkItemsResponse)(nil),       // 9: vrooli.personal_planner.v1.work.ListWorkItemsResponse
-	(*CreateWorkItemRequest)(nil),       // 10: vrooli.personal_planner.v1.work.CreateWorkItemRequest
-	(*CreateWorkItemResponse)(nil),      // 11: vrooli.personal_planner.v1.work.CreateWorkItemResponse
-	(*GetWorkItemRequest)(nil),          // 12: vrooli.personal_planner.v1.work.GetWorkItemRequest
-	(*GetWorkItemResponse)(nil),         // 13: vrooli.personal_planner.v1.work.GetWorkItemResponse
-	(*CapturePlacement)(nil),            // 14: vrooli.personal_planner.v1.work.CapturePlacement
-	(*CaptureWorkRequest)(nil),          // 15: vrooli.personal_planner.v1.work.CaptureWorkRequest
-	(*WorkReservation)(nil),             // 16: vrooli.personal_planner.v1.work.WorkReservation
-	(*CaptureWorkResponse)(nil),         // 17: vrooli.personal_planner.v1.work.CaptureWorkResponse
-	(*UpdateWorkItemRequest)(nil),       // 18: vrooli.personal_planner.v1.work.UpdateWorkItemRequest
-	(*SetWorkEstimateRequest)(nil),      // 19: vrooli.personal_planner.v1.work.SetWorkEstimateRequest
-	(*CompleteWorkRequest)(nil),         // 20: vrooli.personal_planner.v1.work.CompleteWorkRequest
-	(*ReopenWorkRequest)(nil),           // 21: vrooli.personal_planner.v1.work.ReopenWorkRequest
-	(*SnoozeWorkRequest)(nil),           // 22: vrooli.personal_planner.v1.work.SnoozeWorkRequest
-	(*DropWorkRequest)(nil),             // 23: vrooli.personal_planner.v1.work.DropWorkRequest
-	(*UndoWorkCommandRequest)(nil),      // 24: vrooli.personal_planner.v1.work.UndoWorkCommandRequest
-	(*WorkCommandResponse)(nil),         // 25: vrooli.personal_planner.v1.work.WorkCommandResponse
-	(*WorkStep)(nil),                    // 26: vrooli.personal_planner.v1.work.WorkStep
-	(*ReplaceWorkStepsRequest)(nil),     // 27: vrooli.personal_planner.v1.work.ReplaceWorkStepsRequest
-	(*SetWorkStepDoneRequest)(nil),      // 28: vrooli.personal_planner.v1.work.SetWorkStepDoneRequest
-	(*WorkStepsResponse)(nil),           // 29: vrooli.personal_planner.v1.work.WorkStepsResponse
-	(*WorkHistoryEntry)(nil),            // 30: vrooli.personal_planner.v1.work.WorkHistoryEntry
-	(*ListWorkHistoryRequest)(nil),      // 31: vrooli.personal_planner.v1.work.ListWorkHistoryRequest
-	(*ListWorkHistoryResponse)(nil),     // 32: vrooli.personal_planner.v1.work.ListWorkHistoryResponse
-	(*PassivePrerequisite)(nil),         // 33: vrooli.personal_planner.v1.work.PassivePrerequisite
-	(*WorkPrerequisite)(nil),            // 34: vrooli.personal_planner.v1.work.WorkPrerequisite
-	(*ResolvedWorkPrerequisite)(nil),    // 35: vrooli.personal_planner.v1.work.ResolvedWorkPrerequisite
-	(*GetWorkPrerequisitesRequest)(nil), // 36: vrooli.personal_planner.v1.work.GetWorkPrerequisitesRequest
-	(*SetWorkPrerequisitesRequest)(nil), // 37: vrooli.personal_planner.v1.work.SetWorkPrerequisitesRequest
-	(*WorkPrerequisitesView)(nil),       // 38: vrooli.personal_planner.v1.work.WorkPrerequisitesView
-	(*SessionPolicy)(nil),               // 39: vrooli.personal_planner.v1.work.SessionPolicy
-	(*GetWorkSessionPolicyRequest)(nil), // 40: vrooli.personal_planner.v1.work.GetWorkSessionPolicyRequest
-	(*SetWorkSessionPolicyRequest)(nil), // 41: vrooli.personal_planner.v1.work.SetWorkSessionPolicyRequest
-	(*WorkSessionPolicyView)(nil),       // 42: vrooli.personal_planner.v1.work.WorkSessionPolicyView
-	(*timestamppb.Timestamp)(nil),       // 43: google.protobuf.Timestamp
+	(*ListWorkItemsRequest)(nil),        // 7: vrooli.personal_planner.v1.work.ListWorkItemsRequest
+	(*ListWorkItemsResponse)(nil),       // 8: vrooli.personal_planner.v1.work.ListWorkItemsResponse
+	(*CreateWorkItemRequest)(nil),       // 9: vrooli.personal_planner.v1.work.CreateWorkItemRequest
+	(*CreateWorkItemResponse)(nil),      // 10: vrooli.personal_planner.v1.work.CreateWorkItemResponse
+	(*GetWorkItemRequest)(nil),          // 11: vrooli.personal_planner.v1.work.GetWorkItemRequest
+	(*GetWorkItemResponse)(nil),         // 12: vrooli.personal_planner.v1.work.GetWorkItemResponse
+	(*CapturePlacement)(nil),            // 13: vrooli.personal_planner.v1.work.CapturePlacement
+	(*CaptureWorkRequest)(nil),          // 14: vrooli.personal_planner.v1.work.CaptureWorkRequest
+	(*CaptureWorkResponse)(nil),         // 15: vrooli.personal_planner.v1.work.CaptureWorkResponse
+	(*UpdateWorkItemRequest)(nil),       // 16: vrooli.personal_planner.v1.work.UpdateWorkItemRequest
+	(*SetWorkEstimateRequest)(nil),      // 17: vrooli.personal_planner.v1.work.SetWorkEstimateRequest
+	(*CompleteWorkRequest)(nil),         // 18: vrooli.personal_planner.v1.work.CompleteWorkRequest
+	(*ReopenWorkRequest)(nil),           // 19: vrooli.personal_planner.v1.work.ReopenWorkRequest
+	(*SnoozeWorkRequest)(nil),           // 20: vrooli.personal_planner.v1.work.SnoozeWorkRequest
+	(*DropWorkRequest)(nil),             // 21: vrooli.personal_planner.v1.work.DropWorkRequest
+	(*UndoWorkCommandRequest)(nil),      // 22: vrooli.personal_planner.v1.work.UndoWorkCommandRequest
+	(*WorkCommandResponse)(nil),         // 23: vrooli.personal_planner.v1.work.WorkCommandResponse
+	(*WorkStep)(nil),                    // 24: vrooli.personal_planner.v1.work.WorkStep
+	(*ReplaceWorkStepsRequest)(nil),     // 25: vrooli.personal_planner.v1.work.ReplaceWorkStepsRequest
+	(*SetWorkStepDoneRequest)(nil),      // 26: vrooli.personal_planner.v1.work.SetWorkStepDoneRequest
+	(*WorkStepsResponse)(nil),           // 27: vrooli.personal_planner.v1.work.WorkStepsResponse
+	(*WorkHistoryEntry)(nil),            // 28: vrooli.personal_planner.v1.work.WorkHistoryEntry
+	(*ListWorkHistoryRequest)(nil),      // 29: vrooli.personal_planner.v1.work.ListWorkHistoryRequest
+	(*ListWorkHistoryResponse)(nil),     // 30: vrooli.personal_planner.v1.work.ListWorkHistoryResponse
+	(*PassivePrerequisite)(nil),         // 31: vrooli.personal_planner.v1.work.PassivePrerequisite
+	(*WorkPrerequisite)(nil),            // 32: vrooli.personal_planner.v1.work.WorkPrerequisite
+	(*ResolvedWorkPrerequisite)(nil),    // 33: vrooli.personal_planner.v1.work.ResolvedWorkPrerequisite
+	(*GetWorkPrerequisitesRequest)(nil), // 34: vrooli.personal_planner.v1.work.GetWorkPrerequisitesRequest
+	(*SetWorkPrerequisitesRequest)(nil), // 35: vrooli.personal_planner.v1.work.SetWorkPrerequisitesRequest
+	(*WorkPrerequisitesView)(nil),       // 36: vrooli.personal_planner.v1.work.WorkPrerequisitesView
+	(*SessionPolicy)(nil),               // 37: vrooli.personal_planner.v1.work.SessionPolicy
+	(*GetWorkSessionPolicyRequest)(nil), // 38: vrooli.personal_planner.v1.work.GetWorkSessionPolicyRequest
+	(*SetWorkSessionPolicyRequest)(nil), // 39: vrooli.personal_planner.v1.work.SetWorkSessionPolicyRequest
+	(*WorkSessionPolicyView)(nil),       // 40: vrooli.personal_planner.v1.work.WorkSessionPolicyView
+	(*timestamppb.Timestamp)(nil),       // 41: google.protobuf.Timestamp
+	(*shared.WorkReadiness)(nil),        // 42: vrooli.personal_planner.v1.shared.WorkReadiness
+	(*shared.WorkReservation)(nil),      // 43: vrooli.personal_planner.v1.shared.WorkReservation
 }
 var file_personal_planner_v1_work_work_proto_depIdxs = []int32{
-	43, // 0: vrooli.personal_planner.v1.work.WorkItem.created_at:type_name -> google.protobuf.Timestamp
-	43, // 1: vrooli.personal_planner.v1.work.WorkItem.updated_at:type_name -> google.protobuf.Timestamp
+	41, // 0: vrooli.personal_planner.v1.work.WorkItem.created_at:type_name -> google.protobuf.Timestamp
+	41, // 1: vrooli.personal_planner.v1.work.WorkItem.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 2: vrooli.personal_planner.v1.work.WorkItem.status:type_name -> vrooli.personal_planner.v1.work.WorkItemStatus
-	7,  // 3: vrooli.personal_planner.v1.work.WorkItem.readiness:type_name -> vrooli.personal_planner.v1.work.WorkReadiness
+	42, // 3: vrooli.personal_planner.v1.work.WorkItem.readiness:type_name -> vrooli.personal_planner.v1.shared.WorkReadiness
 	2,  // 4: vrooli.personal_planner.v1.work.WorkItem.kind:type_name -> vrooli.personal_planner.v1.work.WorkKind
-	43, // 5: vrooli.personal_planner.v1.work.WorkItem.completed_at:type_name -> google.protobuf.Timestamp
+	41, // 5: vrooli.personal_planner.v1.work.WorkItem.completed_at:type_name -> google.protobuf.Timestamp
 	3,  // 6: vrooli.personal_planner.v1.work.WorkItem.triage_state:type_name -> vrooli.personal_planner.v1.work.WorkTriageState
 	0,  // 7: vrooli.personal_planner.v1.work.WorkItem.placement:type_name -> vrooli.personal_planner.v1.work.WorkPlacement
 	4,  // 8: vrooli.personal_planner.v1.work.ListWorkItemsRequest.scope:type_name -> vrooli.personal_planner.v1.work.WorkItemListScope
 	6,  // 9: vrooli.personal_planner.v1.work.ListWorkItemsResponse.work_items:type_name -> vrooli.personal_planner.v1.work.WorkItem
 	6,  // 10: vrooli.personal_planner.v1.work.CreateWorkItemResponse.work_item:type_name -> vrooli.personal_planner.v1.work.WorkItem
 	6,  // 11: vrooli.personal_planner.v1.work.GetWorkItemResponse.work_item:type_name -> vrooli.personal_planner.v1.work.WorkItem
-	26, // 12: vrooli.personal_planner.v1.work.GetWorkItemResponse.steps:type_name -> vrooli.personal_planner.v1.work.WorkStep
+	24, // 12: vrooli.personal_planner.v1.work.GetWorkItemResponse.steps:type_name -> vrooli.personal_planner.v1.work.WorkStep
 	2,  // 13: vrooli.personal_planner.v1.work.CaptureWorkRequest.kind:type_name -> vrooli.personal_planner.v1.work.WorkKind
-	14, // 14: vrooli.personal_planner.v1.work.CaptureWorkRequest.placement:type_name -> vrooli.personal_planner.v1.work.CapturePlacement
+	13, // 14: vrooli.personal_planner.v1.work.CaptureWorkRequest.placement:type_name -> vrooli.personal_planner.v1.work.CapturePlacement
 	6,  // 15: vrooli.personal_planner.v1.work.CaptureWorkResponse.work_item:type_name -> vrooli.personal_planner.v1.work.WorkItem
-	16, // 16: vrooli.personal_planner.v1.work.CaptureWorkResponse.reservation:type_name -> vrooli.personal_planner.v1.work.WorkReservation
+	43, // 16: vrooli.personal_planner.v1.work.CaptureWorkResponse.reservation:type_name -> vrooli.personal_planner.v1.shared.WorkReservation
 	2,  // 17: vrooli.personal_planner.v1.work.UpdateWorkItemRequest.kind:type_name -> vrooli.personal_planner.v1.work.WorkKind
 	6,  // 18: vrooli.personal_planner.v1.work.WorkCommandResponse.work_item:type_name -> vrooli.personal_planner.v1.work.WorkItem
-	16, // 19: vrooli.personal_planner.v1.work.WorkCommandResponse.reservations:type_name -> vrooli.personal_planner.v1.work.WorkReservation
-	26, // 20: vrooli.personal_planner.v1.work.ReplaceWorkStepsRequest.steps:type_name -> vrooli.personal_planner.v1.work.WorkStep
+	43, // 19: vrooli.personal_planner.v1.work.WorkCommandResponse.reservations:type_name -> vrooli.personal_planner.v1.shared.WorkReservation
+	24, // 20: vrooli.personal_planner.v1.work.ReplaceWorkStepsRequest.steps:type_name -> vrooli.personal_planner.v1.work.WorkStep
 	6,  // 21: vrooli.personal_planner.v1.work.WorkStepsResponse.work_item:type_name -> vrooli.personal_planner.v1.work.WorkItem
-	26, // 22: vrooli.personal_planner.v1.work.WorkStepsResponse.steps:type_name -> vrooli.personal_planner.v1.work.WorkStep
+	24, // 22: vrooli.personal_planner.v1.work.WorkStepsResponse.steps:type_name -> vrooli.personal_planner.v1.work.WorkStep
 	5,  // 23: vrooli.personal_planner.v1.work.WorkHistoryEntry.kind:type_name -> vrooli.personal_planner.v1.work.WorkHistoryKind
-	43, // 24: vrooli.personal_planner.v1.work.WorkHistoryEntry.at:type_name -> google.protobuf.Timestamp
-	30, // 25: vrooli.personal_planner.v1.work.ListWorkHistoryResponse.entries:type_name -> vrooli.personal_planner.v1.work.WorkHistoryEntry
-	33, // 26: vrooli.personal_planner.v1.work.WorkPrerequisite.passive_wait:type_name -> vrooli.personal_planner.v1.work.PassivePrerequisite
-	34, // 27: vrooli.personal_planner.v1.work.ResolvedWorkPrerequisite.dependency:type_name -> vrooli.personal_planner.v1.work.WorkPrerequisite
-	34, // 28: vrooli.personal_planner.v1.work.SetWorkPrerequisitesRequest.prerequisites:type_name -> vrooli.personal_planner.v1.work.WorkPrerequisite
-	35, // 29: vrooli.personal_planner.v1.work.WorkPrerequisitesView.prerequisites:type_name -> vrooli.personal_planner.v1.work.ResolvedWorkPrerequisite
-	39, // 30: vrooli.personal_planner.v1.work.SetWorkSessionPolicyRequest.policy:type_name -> vrooli.personal_planner.v1.work.SessionPolicy
-	39, // 31: vrooli.personal_planner.v1.work.WorkSessionPolicyView.policy:type_name -> vrooli.personal_planner.v1.work.SessionPolicy
-	36, // 32: vrooli.personal_planner.v1.work.WorkService.GetWorkPrerequisites:input_type -> vrooli.personal_planner.v1.work.GetWorkPrerequisitesRequest
-	37, // 33: vrooli.personal_planner.v1.work.WorkService.SetWorkPrerequisites:input_type -> vrooli.personal_planner.v1.work.SetWorkPrerequisitesRequest
-	40, // 34: vrooli.personal_planner.v1.work.WorkService.GetWorkSessionPolicy:input_type -> vrooli.personal_planner.v1.work.GetWorkSessionPolicyRequest
-	41, // 35: vrooli.personal_planner.v1.work.WorkService.SetWorkSessionPolicy:input_type -> vrooli.personal_planner.v1.work.SetWorkSessionPolicyRequest
-	8,  // 36: vrooli.personal_planner.v1.work.WorkService.ListWorkItems:input_type -> vrooli.personal_planner.v1.work.ListWorkItemsRequest
-	10, // 37: vrooli.personal_planner.v1.work.WorkService.CreateWorkItem:input_type -> vrooli.personal_planner.v1.work.CreateWorkItemRequest
-	12, // 38: vrooli.personal_planner.v1.work.WorkService.GetWorkItem:input_type -> vrooli.personal_planner.v1.work.GetWorkItemRequest
-	15, // 39: vrooli.personal_planner.v1.work.WorkService.CaptureWork:input_type -> vrooli.personal_planner.v1.work.CaptureWorkRequest
-	18, // 40: vrooli.personal_planner.v1.work.WorkService.UpdateWorkItem:input_type -> vrooli.personal_planner.v1.work.UpdateWorkItemRequest
-	19, // 41: vrooli.personal_planner.v1.work.WorkService.SetWorkEstimate:input_type -> vrooli.personal_planner.v1.work.SetWorkEstimateRequest
-	20, // 42: vrooli.personal_planner.v1.work.WorkService.CompleteWork:input_type -> vrooli.personal_planner.v1.work.CompleteWorkRequest
-	21, // 43: vrooli.personal_planner.v1.work.WorkService.ReopenWork:input_type -> vrooli.personal_planner.v1.work.ReopenWorkRequest
-	22, // 44: vrooli.personal_planner.v1.work.WorkService.SnoozeWork:input_type -> vrooli.personal_planner.v1.work.SnoozeWorkRequest
-	23, // 45: vrooli.personal_planner.v1.work.WorkService.DropWork:input_type -> vrooli.personal_planner.v1.work.DropWorkRequest
-	24, // 46: vrooli.personal_planner.v1.work.WorkService.UndoWorkCommand:input_type -> vrooli.personal_planner.v1.work.UndoWorkCommandRequest
-	27, // 47: vrooli.personal_planner.v1.work.WorkService.ReplaceWorkSteps:input_type -> vrooli.personal_planner.v1.work.ReplaceWorkStepsRequest
-	28, // 48: vrooli.personal_planner.v1.work.WorkService.SetWorkStepDone:input_type -> vrooli.personal_planner.v1.work.SetWorkStepDoneRequest
-	31, // 49: vrooli.personal_planner.v1.work.WorkService.ListWorkHistory:input_type -> vrooli.personal_planner.v1.work.ListWorkHistoryRequest
-	38, // 50: vrooli.personal_planner.v1.work.WorkService.GetWorkPrerequisites:output_type -> vrooli.personal_planner.v1.work.WorkPrerequisitesView
-	38, // 51: vrooli.personal_planner.v1.work.WorkService.SetWorkPrerequisites:output_type -> vrooli.personal_planner.v1.work.WorkPrerequisitesView
-	42, // 52: vrooli.personal_planner.v1.work.WorkService.GetWorkSessionPolicy:output_type -> vrooli.personal_planner.v1.work.WorkSessionPolicyView
-	42, // 53: vrooli.personal_planner.v1.work.WorkService.SetWorkSessionPolicy:output_type -> vrooli.personal_planner.v1.work.WorkSessionPolicyView
-	9,  // 54: vrooli.personal_planner.v1.work.WorkService.ListWorkItems:output_type -> vrooli.personal_planner.v1.work.ListWorkItemsResponse
-	11, // 55: vrooli.personal_planner.v1.work.WorkService.CreateWorkItem:output_type -> vrooli.personal_planner.v1.work.CreateWorkItemResponse
-	13, // 56: vrooli.personal_planner.v1.work.WorkService.GetWorkItem:output_type -> vrooli.personal_planner.v1.work.GetWorkItemResponse
-	17, // 57: vrooli.personal_planner.v1.work.WorkService.CaptureWork:output_type -> vrooli.personal_planner.v1.work.CaptureWorkResponse
-	25, // 58: vrooli.personal_planner.v1.work.WorkService.UpdateWorkItem:output_type -> vrooli.personal_planner.v1.work.WorkCommandResponse
-	25, // 59: vrooli.personal_planner.v1.work.WorkService.SetWorkEstimate:output_type -> vrooli.personal_planner.v1.work.WorkCommandResponse
-	25, // 60: vrooli.personal_planner.v1.work.WorkService.CompleteWork:output_type -> vrooli.personal_planner.v1.work.WorkCommandResponse
-	25, // 61: vrooli.personal_planner.v1.work.WorkService.ReopenWork:output_type -> vrooli.personal_planner.v1.work.WorkCommandResponse
-	25, // 62: vrooli.personal_planner.v1.work.WorkService.SnoozeWork:output_type -> vrooli.personal_planner.v1.work.WorkCommandResponse
-	25, // 63: vrooli.personal_planner.v1.work.WorkService.DropWork:output_type -> vrooli.personal_planner.v1.work.WorkCommandResponse
-	25, // 64: vrooli.personal_planner.v1.work.WorkService.UndoWorkCommand:output_type -> vrooli.personal_planner.v1.work.WorkCommandResponse
-	29, // 65: vrooli.personal_planner.v1.work.WorkService.ReplaceWorkSteps:output_type -> vrooli.personal_planner.v1.work.WorkStepsResponse
-	29, // 66: vrooli.personal_planner.v1.work.WorkService.SetWorkStepDone:output_type -> vrooli.personal_planner.v1.work.WorkStepsResponse
-	32, // 67: vrooli.personal_planner.v1.work.WorkService.ListWorkHistory:output_type -> vrooli.personal_planner.v1.work.ListWorkHistoryResponse
+	41, // 24: vrooli.personal_planner.v1.work.WorkHistoryEntry.at:type_name -> google.protobuf.Timestamp
+	28, // 25: vrooli.personal_planner.v1.work.ListWorkHistoryResponse.entries:type_name -> vrooli.personal_planner.v1.work.WorkHistoryEntry
+	31, // 26: vrooli.personal_planner.v1.work.WorkPrerequisite.passive_wait:type_name -> vrooli.personal_planner.v1.work.PassivePrerequisite
+	32, // 27: vrooli.personal_planner.v1.work.ResolvedWorkPrerequisite.dependency:type_name -> vrooli.personal_planner.v1.work.WorkPrerequisite
+	32, // 28: vrooli.personal_planner.v1.work.SetWorkPrerequisitesRequest.prerequisites:type_name -> vrooli.personal_planner.v1.work.WorkPrerequisite
+	33, // 29: vrooli.personal_planner.v1.work.WorkPrerequisitesView.prerequisites:type_name -> vrooli.personal_planner.v1.work.ResolvedWorkPrerequisite
+	37, // 30: vrooli.personal_planner.v1.work.SetWorkSessionPolicyRequest.policy:type_name -> vrooli.personal_planner.v1.work.SessionPolicy
+	37, // 31: vrooli.personal_planner.v1.work.WorkSessionPolicyView.policy:type_name -> vrooli.personal_planner.v1.work.SessionPolicy
+	34, // 32: vrooli.personal_planner.v1.work.WorkService.GetWorkPrerequisites:input_type -> vrooli.personal_planner.v1.work.GetWorkPrerequisitesRequest
+	35, // 33: vrooli.personal_planner.v1.work.WorkService.SetWorkPrerequisites:input_type -> vrooli.personal_planner.v1.work.SetWorkPrerequisitesRequest
+	38, // 34: vrooli.personal_planner.v1.work.WorkService.GetWorkSessionPolicy:input_type -> vrooli.personal_planner.v1.work.GetWorkSessionPolicyRequest
+	39, // 35: vrooli.personal_planner.v1.work.WorkService.SetWorkSessionPolicy:input_type -> vrooli.personal_planner.v1.work.SetWorkSessionPolicyRequest
+	7,  // 36: vrooli.personal_planner.v1.work.WorkService.ListWorkItems:input_type -> vrooli.personal_planner.v1.work.ListWorkItemsRequest
+	9,  // 37: vrooli.personal_planner.v1.work.WorkService.CreateWorkItem:input_type -> vrooli.personal_planner.v1.work.CreateWorkItemRequest
+	11, // 38: vrooli.personal_planner.v1.work.WorkService.GetWorkItem:input_type -> vrooli.personal_planner.v1.work.GetWorkItemRequest
+	14, // 39: vrooli.personal_planner.v1.work.WorkService.CaptureWork:input_type -> vrooli.personal_planner.v1.work.CaptureWorkRequest
+	16, // 40: vrooli.personal_planner.v1.work.WorkService.UpdateWorkItem:input_type -> vrooli.personal_planner.v1.work.UpdateWorkItemRequest
+	17, // 41: vrooli.personal_planner.v1.work.WorkService.SetWorkEstimate:input_type -> vrooli.personal_planner.v1.work.SetWorkEstimateRequest
+	18, // 42: vrooli.personal_planner.v1.work.WorkService.CompleteWork:input_type -> vrooli.personal_planner.v1.work.CompleteWorkRequest
+	19, // 43: vrooli.personal_planner.v1.work.WorkService.ReopenWork:input_type -> vrooli.personal_planner.v1.work.ReopenWorkRequest
+	20, // 44: vrooli.personal_planner.v1.work.WorkService.SnoozeWork:input_type -> vrooli.personal_planner.v1.work.SnoozeWorkRequest
+	21, // 45: vrooli.personal_planner.v1.work.WorkService.DropWork:input_type -> vrooli.personal_planner.v1.work.DropWorkRequest
+	22, // 46: vrooli.personal_planner.v1.work.WorkService.UndoWorkCommand:input_type -> vrooli.personal_planner.v1.work.UndoWorkCommandRequest
+	25, // 47: vrooli.personal_planner.v1.work.WorkService.ReplaceWorkSteps:input_type -> vrooli.personal_planner.v1.work.ReplaceWorkStepsRequest
+	26, // 48: vrooli.personal_planner.v1.work.WorkService.SetWorkStepDone:input_type -> vrooli.personal_planner.v1.work.SetWorkStepDoneRequest
+	29, // 49: vrooli.personal_planner.v1.work.WorkService.ListWorkHistory:input_type -> vrooli.personal_planner.v1.work.ListWorkHistoryRequest
+	36, // 50: vrooli.personal_planner.v1.work.WorkService.GetWorkPrerequisites:output_type -> vrooli.personal_planner.v1.work.WorkPrerequisitesView
+	36, // 51: vrooli.personal_planner.v1.work.WorkService.SetWorkPrerequisites:output_type -> vrooli.personal_planner.v1.work.WorkPrerequisitesView
+	40, // 52: vrooli.personal_planner.v1.work.WorkService.GetWorkSessionPolicy:output_type -> vrooli.personal_planner.v1.work.WorkSessionPolicyView
+	40, // 53: vrooli.personal_planner.v1.work.WorkService.SetWorkSessionPolicy:output_type -> vrooli.personal_planner.v1.work.WorkSessionPolicyView
+	8,  // 54: vrooli.personal_planner.v1.work.WorkService.ListWorkItems:output_type -> vrooli.personal_planner.v1.work.ListWorkItemsResponse
+	10, // 55: vrooli.personal_planner.v1.work.WorkService.CreateWorkItem:output_type -> vrooli.personal_planner.v1.work.CreateWorkItemResponse
+	12, // 56: vrooli.personal_planner.v1.work.WorkService.GetWorkItem:output_type -> vrooli.personal_planner.v1.work.GetWorkItemResponse
+	15, // 57: vrooli.personal_planner.v1.work.WorkService.CaptureWork:output_type -> vrooli.personal_planner.v1.work.CaptureWorkResponse
+	23, // 58: vrooli.personal_planner.v1.work.WorkService.UpdateWorkItem:output_type -> vrooli.personal_planner.v1.work.WorkCommandResponse
+	23, // 59: vrooli.personal_planner.v1.work.WorkService.SetWorkEstimate:output_type -> vrooli.personal_planner.v1.work.WorkCommandResponse
+	23, // 60: vrooli.personal_planner.v1.work.WorkService.CompleteWork:output_type -> vrooli.personal_planner.v1.work.WorkCommandResponse
+	23, // 61: vrooli.personal_planner.v1.work.WorkService.ReopenWork:output_type -> vrooli.personal_planner.v1.work.WorkCommandResponse
+	23, // 62: vrooli.personal_planner.v1.work.WorkService.SnoozeWork:output_type -> vrooli.personal_planner.v1.work.WorkCommandResponse
+	23, // 63: vrooli.personal_planner.v1.work.WorkService.DropWork:output_type -> vrooli.personal_planner.v1.work.WorkCommandResponse
+	23, // 64: vrooli.personal_planner.v1.work.WorkService.UndoWorkCommand:output_type -> vrooli.personal_planner.v1.work.WorkCommandResponse
+	27, // 65: vrooli.personal_planner.v1.work.WorkService.ReplaceWorkSteps:output_type -> vrooli.personal_planner.v1.work.WorkStepsResponse
+	27, // 66: vrooli.personal_planner.v1.work.WorkService.SetWorkStepDone:output_type -> vrooli.personal_planner.v1.work.WorkStepsResponse
+	30, // 67: vrooli.personal_planner.v1.work.WorkService.ListWorkHistory:output_type -> vrooli.personal_planner.v1.work.ListWorkHistoryResponse
 	50, // [50:68] is the sub-list for method output_type
 	32, // [32:50] is the sub-list for method input_type
 	32, // [32:32] is the sub-list for extension type_name
@@ -3383,18 +3249,17 @@ func file_personal_planner_v1_work_work_proto_init() {
 	if File_personal_planner_v1_work_work_proto != nil {
 		return
 	}
-	file_personal_planner_v1_work_work_proto_msgTypes[8].OneofWrappers = []any{}
+	file_personal_planner_v1_work_work_proto_msgTypes[7].OneofWrappers = []any{}
 	file_personal_planner_v1_work_work_proto_msgTypes[10].OneofWrappers = []any{}
-	file_personal_planner_v1_work_work_proto_msgTypes[12].OneofWrappers = []any{}
-	file_personal_planner_v1_work_work_proto_msgTypes[16].OneofWrappers = []any{
+	file_personal_planner_v1_work_work_proto_msgTypes[14].OneofWrappers = []any{
 		(*SnoozeWorkRequest_UntilDate)(nil),
 		(*SnoozeWorkRequest_Someday)(nil),
 	}
-	file_personal_planner_v1_work_work_proto_msgTypes[28].OneofWrappers = []any{
+	file_personal_planner_v1_work_work_proto_msgTypes[26].OneofWrappers = []any{
 		(*WorkPrerequisite_WorkItemId)(nil),
 		(*WorkPrerequisite_PassiveWait)(nil),
 	}
-	file_personal_planner_v1_work_work_proto_msgTypes[35].OneofWrappers = []any{
+	file_personal_planner_v1_work_work_proto_msgTypes[33].OneofWrappers = []any{
 		(*SetWorkSessionPolicyRequest_Policy)(nil),
 		(*SetWorkSessionPolicyRequest_Clear)(nil),
 	}
@@ -3404,7 +3269,7 @@ func file_personal_planner_v1_work_work_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_personal_planner_v1_work_work_proto_rawDesc), len(file_personal_planner_v1_work_work_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   37,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -4,6 +4,7 @@ package vrooli.personal_planner.v1.inbox;
 
 import "google/protobuf/timestamp.proto";
 import "personal-planner/v1/shared/portfolio.proto";
+import "personal-planner/v1/shared/scheduling.proto";
 import "personal-planner/v1/work/work.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/inbox;inbox_v1";
@@ -230,7 +231,7 @@ message TriageInboxItemResponse {
   // The Planner work item the decision created or changed, when any.
   string work_item_id = 2;
   // The reservation the decision created, when any.
-  vrooli.personal_planner.v1.work.WorkReservation reservation = 3;
+  vrooli.personal_planner.v1.shared.WorkReservation reservation = 3;
 }
 
 message UndoTriageRequest {

@@ -119,7 +119,35 @@ func (c *scenarioConnectHTTPClient) Do(req *http.Request) (*http.Response, error
 	if client == nil {
 		client = http.DefaultClient
 	}
-	return client.Do(req)
+	resp, err := client.Do(req)
+	if err != nil || resp == nil {
+		return resp, err
+	}
+	// Owner-gated Connect calls must not dead-end an operator who can prove
+	// identity. A refusal the server could not decide (401 + step-up marker) on
+	// a request that presented no credential triggers one password step-up and a
+	// replay of the same body. A caller that already presented a credential is
+	// never prompted.
+	if resp.StatusCode == http.StatusUnauthorized && strings.TrimSpace(req.Header.Get("Authorization")) == "" &&
+		resp.Header.Get(cliutil.OwnerStepUpHeader) == cliutil.OwnerStepUpRequired && c.app.HTTPClient != nil {
+		token, stepErr := c.app.HTTPClient.StepUp(req.Context())
+		if stepErr != nil {
+			_ = resp.Body.Close()
+			return nil, stepErr
+		}
+		if token != "" {
+			_ = resp.Body.Close()
+			retry := req.Clone(req.Context())
+			if req.GetBody != nil {
+				if body, bodyErr := req.GetBody(); bodyErr == nil {
+					retry.Body = body
+				}
+			}
+			retry.Header.Set("Authorization", "Bearer "+token)
+			resp, err = client.Do(retry)
+		}
+	}
+	return resp, err
 }
 
 func resolveRelativeConnectURL(app *ScenarioApp, req *http.Request) {

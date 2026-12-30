@@ -287,7 +287,11 @@ func createNativePrivateTemp(parent string, p PrivatePathPolicy) (privateFileTem
 			return errors.New("private publication target changed its pinned directory")
 		}
 		return publishNativePrivateFile(path, to)
-	}, Cleanup: func() { file.Close(); os.Remove(path); release() }}, nil
+	}, Cleanup: func() error {
+		defer release()
+		_ = file.Close()
+		return os.Remove(path)
+	}}, nil
 }
 
 func openNativePrivateLock(path string, p PrivatePathPolicy) (*os.File, func(), error) {
@@ -362,8 +366,9 @@ func removeNativePrivateFile(path string, p PrivatePathPolicy) error {
 		temporary.Cleanup()
 		return err
 	}
-	temporary.Cleanup()
-	return os.Remove(tombstone)
+	// Cleanup now owns the retired file. Unlink it once, before releasing
+	// the pinned parent, and return the result of that operation.
+	return temporary.Cleanup()
 }
 
 // CurrentPrivatePrincipal uses the same native identity as PrivatePathOwner.

@@ -202,7 +202,7 @@ func (s Service) Install(ctx context.Context, output io.Writer, installElan func
 	// Mathlib's cache invokes `lean --print-prefix` by name to locate leantar.
 	// Give that child the same toolchain Lake and the proof probe use.
 	path := filepath.Dir(report.Lean) + string(os.PathListSeparator) + os.Getenv("PATH")
-	if err := s.run(ctx, report.Workspace, output, []string{"PATH=" + path}, lake, "exe", "cache", cacheVerb); err != nil {
+	if err := s.fetchCache(ctx, report.Workspace, output, path, lake, cacheVerb); err != nil {
 		return report, err
 	}
 	if _, err := s.probe(ctx, &report); err != nil {
@@ -224,6 +224,32 @@ func (s Service) Install(ctx context.Context, output io.Writer, installElan func
 	}
 	report.Ready = true
 	return report, nil
+}
+
+func (s Service) downloadDir() string {
+	downloads := "downloads"
+	if s.pin.version != DefaultVersion {
+		downloads += "-" + s.pin.version
+	}
+	return filepath.Join(s.cache, downloads)
+}
+
+// Lake unpacks .ltar archives into the workspace. Keep legacy caches usable
+// offline, but scope new downloads to this invocation, including failed runs.
+func (s Service) fetchCache(ctx context.Context, workspace string, output io.Writer, path, lake, verb string) error {
+	dir := s.downloadDir()
+	entries, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("inspect Mathlib downloads: %w", err)
+	}
+	if len(entries) == 0 {
+		dir, err = os.MkdirTemp(s.cache, ".downloads-"+s.pin.version+"-")
+		if err != nil {
+			return fmt.Errorf("stage Mathlib downloads: %w", err)
+		}
+		defer os.RemoveAll(dir)
+	}
+	return s.run(ctx, workspace, output, []string{"PATH=" + path, "MATHLIB_CACHE_DIR=" + dir}, lake, "exe", "cache", verb)
 }
 
 func (s Service) report(workspace string) Report {
@@ -534,11 +560,7 @@ func (s Service) command(ctx context.Context, dir string, overlay []string, prog
 		}
 		inherited = append(inherited, entry)
 	}
-	downloads := "downloads"
-	if s.pin.version != DefaultVersion {
-		downloads += "-" + s.pin.version
-	}
-	env := append([]string{"GIT_TERMINAL_PROMPT=0", "MATHLIB_CACHE_DIR=" + filepath.Join(s.cache, downloads)}, overlay...)
+	env := append([]string{"GIT_TERMINAL_PROMPT=0", "MATHLIB_CACHE_DIR=" + s.downloadDir()}, overlay...)
 	cmd.Env = envkit.WithOverlay(inherited, envkit.Resource, env)
 	return cmd
 }

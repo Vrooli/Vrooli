@@ -29,9 +29,41 @@ type DesktopOwner struct {
 }
 
 const (
-	wrongOwner   = Refusal("This app or its saved data belongs to a different installation. Open it from the account and installation that created it.")
+	wrongOwner   = Refusal("This app or its saved work may belong to a different installation. Use the original Vrooli version and account to open or back up your work.")
 	unsafeFolder = Refusal("Vrooli could not verify private access to this app’s folders. Check the account and folder permissions, then try again.")
 )
+
+// OwnerClass names a bounded ownership refusal without exposing a path,
+// account, hash or release key. DifferentPublisher is only reported when a
+// valid owner record for this exact identity names another publisher.
+type OwnerClass string
+
+const (
+	OwnerOtherInstallation  OwnerClass = "other_installation"
+	OwnerDifferentPublisher OwnerClass = "different_publisher"
+	OwnerUnknown            OwnerClass = "unknown_owner"
+)
+
+type OwnerError struct {
+	Class  OwnerClass
+	Reason Refusal
+}
+
+func (e *OwnerError) Error() string { return string(e.Reason) }
+func (e *OwnerError) Unwrap() error { return e.Reason }
+func ownerError(class OwnerClass) error {
+	return &OwnerError{Class: class, Reason: wrongOwner}
+}
+
+// OwnerClassOf returns the bounded ownership class when err is a desktop
+// ownership refusal. Safe folder access failures keep their own distinct type.
+func OwnerClassOf(err error) (OwnerClass, bool) {
+	var owner *OwnerError
+	if errors.As(err, &owner) {
+		return owner.Class, true
+	}
+	return "", false
+}
 
 // DesktopCheck names the bounded reason a desktop folder check refused.
 type DesktopCheck string
@@ -101,6 +133,7 @@ func (s Store) desktopRefusal(stage DesktopStage, role DesktopRole, check Deskto
 func OpenDesktop(home, appsRoot, app string, key []byte) Store {
 	s := Open(home, appsRoot, app)
 	s.desktop = true
+	s.disk = realDisk{privateHome: home}
 	s.authority = sha256.Sum256(key)
 	return s
 }
@@ -217,7 +250,7 @@ func (s Store) Ownership() (DesktopOwner, bool, error) {
 			if err != nil {
 				return DesktopOwner{}, false, err
 			}
-			return DesktopOwner{}, true, wrongOwner
+			return DesktopOwner{}, true, ownerError(OwnerOtherInstallation)
 		}
 		return DesktopOwner{}, false, nil
 	}
@@ -227,8 +260,11 @@ func (s Store) Ownership() (DesktopOwner, bool, error) {
 	}
 	var owner DesktopOwner
 	if err := readRecord(path, &owner); err == nil {
-		if owner.SchemaVersion != RecordVersion || owner.Binding != binding || owner.Publisher == "" {
-			return DesktopOwner{}, true, wrongOwner
+		if owner.SchemaVersion != RecordVersion || owner.Publisher == "" || owner.Binding == "" {
+			return DesktopOwner{}, true, ownerError(OwnerUnknown)
+		}
+		if owner.Binding != binding {
+			return DesktopOwner{}, true, ownerError(OwnerOtherInstallation)
 		}
 		return owner, true, nil
 	} else if !errors.Is(err, fs.ErrNotExist) {
@@ -236,7 +272,7 @@ func (s Store) Ownership() (DesktopOwner, bool, error) {
 	}
 	for _, dir := range dirs {
 		if entries, err := os.ReadDir(dir); len(entries) > 0 || err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return DesktopOwner{}, false, wrongOwner
+			return DesktopOwner{}, false, ownerError(OwnerUnknown)
 		}
 	}
 	return DesktopOwner{SchemaVersion: RecordVersion, Binding: binding}, false, nil
@@ -249,8 +285,11 @@ func (s Store) ClaimDesktop(publisher string) error {
 	if err != nil {
 		return err
 	}
-	if !s.desktop || publisher == "" || found && owner.Publisher != publisher {
-		return wrongOwner
+	if !s.desktop || publisher == "" {
+		return ownerError(OwnerUnknown)
+	}
+	if found && owner.Publisher != publisher {
+		return ownerError(OwnerDifferentPublisher)
 	}
 	if _, _, err := s.desktopPaths(true); err != nil {
 		return err
@@ -270,7 +309,7 @@ func (s Store) ClaimDesktop(publisher string) error {
 // Per-app locks alone let two simultaneous adds spend the same free space.
 func (s Store) AdmitDesktop(ctx context.Context) (func(), error) {
 	if !s.desktop {
-		return nil, wrongOwner
+		return nil, ownerError(OwnerUnknown)
 	}
 	if _, _, err := s.Ownership(); err != nil {
 		return nil, err
@@ -286,8 +325,11 @@ func (s Store) MayStartDesktop(path, publisher string, trial bool) error {
 	if err != nil {
 		return err
 	}
-	if !s.desktop || !found || publisher != owner.Publisher {
-		return wrongOwner
+	if !s.desktop || !found {
+		return ownerError(OwnerUnknown)
+	}
+	if publisher != owner.Publisher {
+		return ownerError(OwnerDifferentPublisher)
 	}
 	if _, moving, err := s.unfinished(); err != nil || moving {
 		return errors.Join(ErrBusy, err)
@@ -304,7 +346,7 @@ func (s Store) MayStartDesktop(path, publisher string, trial bool) error {
 	}
 	pointer, err := repocontract.ReadAppPointer(s.dir, s.app)
 	if err != nil || path != s.path(pointer.Current) {
-		return errors.Join(wrongOwner, err)
+		return errors.Join(ownerError(OwnerOtherInstallation), err)
 	}
 	return nil
 }
@@ -312,7 +354,7 @@ func (s Store) MayStartDesktop(path, publisher string, trial bool) error {
 // DesktopDataDir resolves the same isolated class paths as backup and reset.
 func (s Store) DesktopDataDir() (string, error) {
 	if !s.desktop {
-		return "", wrongOwner
+		return "", ownerError(OwnerUnknown)
 	}
 	paths, err := s.resolve()
 	return paths.DataDir, err

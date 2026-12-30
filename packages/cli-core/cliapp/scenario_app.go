@@ -228,6 +228,13 @@ func NewScenarioApp(opts ScenarioOptions) (*ScenarioApp, error) {
 		}
 	}
 	app.APIClient = cliutil.NewAPIClient(app.HTTPClient, app.APIBaseOptions, app.tokenSource)
+	// Owner-gated CLI operations must never dead-end an operator who can prove
+	// identity. When the API refuses such an operation because it could not
+	// verify an operator, the shared client asks for the owner's password once
+	// and retries. Set VROOLI_OWNER_STEP_UP=off to disable it (unattended runs).
+	if !strings.EqualFold(strings.TrimSpace(os.Getenv("VROOLI_OWNER_STEP_UP")), "off") {
+		app.HTTPClient.SetOwnerStepUp(cliutil.DefaultOwnerSignInStepUp())
+	}
 	app.SetCommands(opts.Commands)
 	return app, nil
 }

@@ -2,6 +2,7 @@ package applist
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
@@ -204,7 +205,7 @@ func TestDesktopStagingManifestOnlyIncludesPinnedSupplementalFiles(t *testing.T)
 		t.Fatal(got)
 	}
 	_, c, _ = desktopFixture(t, false)
-	c.packages = map[string]stagedPackage{"z": {}, "a": {Started: "set"}}
+	c.packages = map[string]StagedPackage{"z": {}, "a": {Started: "set"}}
 	expected := []string{"desktop.v1.json", "install/vrooli-release.pub", "packages/a.entry.json", "packages/a.tar.gz", "packages/a/started.json", "packages/z.entry.json", "packages/z.tar.gz"}
 	if got := c.Files(); !slices.Equal(got, expected) {
 		t.Fatal(got)
@@ -248,4 +249,168 @@ func TestDesktopDamagedCacheDoesNotRestoreWithdrawnBundle(t *testing.T) {
 	f.server.Close()
 	check(client.Refresh(t.Context()))
 	check(client.Kept())
+}
+
+func TestDesktopLiveReadScopesAreCanonicalPinnedAndOmittedWithoutScopes(t *testing.T) {
+	_, c, _ := desktopFixture(t, true)
+	path := filepath.Join(c.root, desktopLayoutFile)
+	original, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := os.WriteFile(path, original, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}()
+	readLayout := func(t *testing.T) DesktopLayout {
+		t.Helper()
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var layout DesktopLayout
+		if err := json.Unmarshal(raw, &layout); err != nil {
+			t.Fatal(err)
+		}
+		return layout
+	}
+	writeLayout := func(t *testing.T, layout DesktopLayout) string {
+		t.Helper()
+		encoded, err := json.Marshal(layout)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, encoded, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return fingerprint(encoded)
+	}
+
+	old := readLayout(t)
+	old.LiveReadScopes = nil
+	oldPin := writeLayout(t, old)
+	oldRaw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(oldRaw), "live_read_scopes") {
+		t.Fatal("a layout without live scopes changed its canonical shape")
+	}
+	legacy, err := readDesktop(c.root, oldPin, c.OS, c.Arch)
+	if err != nil {
+		t.Fatalf("old pin without live scopes: %v", err)
+	}
+	if scope, ok := legacy.LiveReadScope("personal-planner"); ok || scope != "" {
+		t.Fatalf("old pin lookup = %q, %v", scope, ok)
+	}
+	if scope, ok := (*DesktopCatalog)(nil).LiveReadScope("personal-planner"); ok || scope != "" {
+		t.Fatalf("nil lookup = %q, %v", scope, ok)
+	}
+
+	fresh := readLayout(t)
+	fresh.LiveReadScopes = map[string]string{"personal-planner": "personal-planner:read"}
+	newPin := writeLayout(t, fresh)
+	checked, err := readDesktop(c.root, newPin, c.OS, c.Arch)
+	if err != nil {
+		t.Fatalf("new pin with live scopes: %v", err)
+	}
+	if scope, ok := checked.LiveReadScope("personal-planner"); !ok || scope != "personal-planner:read" {
+		t.Fatalf("new pin lookup = %q, %v", scope, ok)
+	}
+	if scope, ok := checked.LiveReadScope("missing"); ok || scope != "" {
+		t.Fatalf("missing lookup = %q, %v", scope, ok)
+	}
+
+	// Keeping the old pin while changing the live scope is tampering.
+	tampered := readLayout(t)
+	tampered.LiveReadScopes = map[string]string{"personal-planner": "personal-planner:write"}
+	if err := os.WriteFile(path, mustJSON(t, tampered), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readDesktop(c.root, newPin, c.OS, c.Arch); err == nil {
+		t.Fatal("tampered live scopes accepted under the old pin")
+	}
+
+	for name, scopes := range map[string]map[string]string{
+		"write":        {"personal-planner": "personal-planner:write"},
+		"wildcard":     {"*": "*:read"},
+		"wildcard app": {"personal-planner": "*:read"},
+		"wildcard eff": {"personal-planner": "personal-planner:*"},
+		"empty":        {"personal-planner": ""},
+		"padded":       {"personal-planner": " personal-planner:read"},
+		"mismatch":     {"personal-planner": "nutrition-planner:read"},
+		"bad slug":     {"Personal_Planner": "Personal_Planner:read"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			layout := readLayout(t)
+			layout.LiveReadScopes = scopes
+			badPin := writeLayout(t, layout)
+			if _, err := readDesktop(c.root, badPin, c.OS, c.Arch); err == nil {
+				t.Fatalf("malformed live scopes %v accepted", scopes)
+			}
+			if err := os.WriteFile(path, original, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func mustJSON(t *testing.T, value any) []byte {
+	t.Helper()
+	raw, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+func TestStageLiveReadScopesProjectsForNormalAndPrivateAndOmitsMinimalFixtures(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newFixture(t)
+	for _, private := range []bool{false, true} {
+		r := DesktopStage{Root: root, Out: filepath.Join(t.TempDir(), "catalog"), OS: runtime.GOOS, Arch: runtime.GOARCH}
+		pin, err := stageDesktop(t.Context(), r, f.key.PublicPEM, nil, private)
+		if err != nil {
+			t.Fatalf("private=%v stage: %v", private, err)
+		}
+		c, err := CheckDesktop(t.Context(), r.Out, pin, r.OS, r.Arch)
+		if err != nil {
+			t.Fatalf("private=%v check: %v", private, err)
+		}
+		if scope, ok := c.LiveReadScope("personal-planner"); !ok || scope != "personal-planner:read" {
+			t.Fatalf("private=%v live scope = %q, %v", private, scope, ok)
+		}
+	}
+	for _, minimal := range []string{t.TempDir(), func() string {
+		dir := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(dir, "scenarios", "empty"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}()} {
+		scopes, err := stageLiveReadScopes(minimal)
+		if err != nil || scopes != nil {
+			t.Fatalf("minimal fixture scopes = %#v, %v", scopes, err)
+		}
+	}
+	corrupt := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(corrupt, "cli"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(corrupt, "cli", "manifest.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if scopes, err := stageLiveReadScopes(corrupt); err == nil || scopes != nil {
+		t.Fatalf("corrupt project manifest scopes = %#v, %v", scopes, err)
+	}
+	shape := DesktopLayout{Version: 1, OS: "windows", Arch: "amd64", Scenarios: "scenarios", Resources: "resources",
+		Runtime: json.RawMessage(`{"version":1}`), Anchor: strings.Repeat("a", 64)}
+	encoded := mustJSON(t, shape)
+	if strings.Contains(string(encoded), "live_read_scopes") {
+		t.Fatal("omitted live scopes still encode a key")
+	}
 }

@@ -9,12 +9,15 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/scopecatalog"
 	repocontract "github.com/vrooli/repo-contract-go"
 	component "github.com/vrooli/vrooli/packages/desktop-component"
 	"github.com/vrooli/vrooli/packages/desktop-component/offers"
 	listv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
+	"github.com/vrooli/vrooli/packages/proto/gen/go/live-change/v1/livechangev1connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
@@ -67,9 +70,14 @@ func stageDesktop(ctx context.Context, r DesktopStage, key, list []byte, private
 	if err != nil {
 		return "", err
 	}
-	layout := desktopLayout{Version: 1, OS: r.OS, Arch: r.Arch, Private: private,
+	layout := DesktopLayout{Version: 1, OS: r.OS, Arch: r.Arch, Private: private,
 		Scenarios: contract.Layout().ScenarioDir, Resources: contract.Layout().ResourceDir,
-		Runtime: runtimeHome, Anchor: fingerprint(key), Packages: make(map[string]stagedPackage)}
+		Runtime: runtimeHome, Anchor: fingerprint(key), Packages: make(map[string]StagedPackage)}
+	scopes, err := stageLiveReadScopes(r.Root)
+	if err != nil {
+		return "", err
+	}
+	layout.LiveReadScopes = scopes
 	dir, err := os.MkdirTemp(filepath.Dir(r.Out), ".desktop-catalog-")
 	if err != nil {
 		return "", err
@@ -110,6 +118,31 @@ func stageDesktop(ctx context.Context, r DesktopStage, key, list []byte, private
 	return pin, os.Rename(dir, r.Out)
 }
 
+func stageLiveReadScopes(root string) (map[string]string, error) {
+	if _, err := os.Stat(filepath.Join(root, "cli", "manifest.json")); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("project CLI manifest for desktop live read scopes: %w", err)
+	}
+	catalog, err := scopecatalog.BuildResilient(root)
+	if err != nil {
+		return nil, fmt.Errorf("scope catalog for desktop live read scopes: %w", err)
+	}
+	procedure := livechangev1connect.ChangeFeedServiceWatchChangesProcedure
+	service := livechangev1connect.ChangeFeedServiceName
+	service = service[strings.LastIndex(service, ".")+1:]
+	method := procedure[strings.LastIndex(procedure, "/")+1:]
+	scopes := catalog.ReadProcedures(service, method)
+	if len(scopes) == 0 {
+		return nil, nil
+	}
+	if err := validateLiveReadScopes(scopes); err != nil {
+		return nil, err
+	}
+	return scopes, nil
+}
+
 func put(root, path string, data []byte) error {
 	name := filepath.Join(root, filepath.FromSlash(path))
 	if err := os.MkdirAll(filepath.Dir(name), 0o700); err != nil {
@@ -118,7 +151,7 @@ func put(root, path string, data []byte) error {
 	return os.WriteFile(name, data, 0o600)
 }
 
-func (layout *desktopLayout) stagePackage(root, stage string, key []byte) error {
+func (layout *DesktopLayout) stagePackage(root, stage string, key []byte) error {
 	encoded, err := readBounded(filepath.Join(stage, "entry.signed.json"), maxEntryBytes)
 	if err != nil {
 		return err
@@ -138,7 +171,7 @@ func (layout *desktopLayout) stagePackage(root, stage string, key []byte) error 
 		return errors.New("the same app package was requested twice")
 	}
 	base := filepath.Join("packages", entry.SHA256)
-	part := stagedPackage{Entry: fingerprint(encoded)}
+	part := StagedPackage{Entry: fingerprint(encoded)}
 	// An inspection-only package cannot become launchable by dropping a
 	// file beside an installed app. Its lack of a start check is pinned too.
 	start, err := readBounded(filepath.Join(stage, component.StartCheckFile), 64<<10)

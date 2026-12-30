@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package vrooli.personal_planner.v1.shared;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/shared;shared_v1";
+
+// Readiness of one work item wherever its schedule is shown.
+message WorkReadiness {
+  // The work status or an unresolved prerequisite prevents a start.
+  bool blocked = 1;
+  // Known prerequisites prevent a start before this RFC 3339 instant.
+  string ready_after = 2;
+}
+
+// An accepted reservation created by a work command.
+message WorkReservation {
+  string allocation_id = 1;
+  string local_date = 2;
+  // Absent for a date-only reservation.
+  optional int32 start_minutes = 3;
+  int32 duration_minutes = 4;
+}

@@ -32,9 +32,25 @@ type disk interface {
 	SyncTree(tree string) error
 }
 
-type realDisk struct{}
+// A desktop restore may promote a copied directory to a live app data root.
+// Bind the account owner when making the copy, even under a Windows token
+// whose default object owner is a group. Ordinary stores retain their modes.
+type realDisk struct{ privateHome string }
 
-func (realDisk) Mkdir(dir string, mode fs.FileMode) error {
+func (d realDisk) private(path string) bool {
+	if d.privateHome == "" {
+		return false
+	}
+	rel, err := filepath.Rel(d.privateHome, path)
+	return err == nil && rel != "." && filepath.IsLocal(rel)
+}
+
+func (d realDisk) Mkdir(dir string, mode fs.FileMode) error {
+	if d.private(dir) {
+		if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
+			return config.EnsurePrivateDirectory(dir, config.PrivatePathPolicy{})
+		}
+	}
 	_, err := config.EnsureOwnedDirMode(dir, mode)
 	return err
 }
@@ -51,13 +67,13 @@ func (realDisk) Remove(path string) error {
 func (realDisk) RemoveAll(path string) error { return os.RemoveAll(path) }
 
 // CopyFile lets the system share blocks where the disk can do that safely.
-func (realDisk) CopyFile(from, to string, info fs.FileInfo) error {
+func (d realDisk) CopyFile(from, to string, info fs.FileInfo) error {
 	in, err := os.Open(from)
 	if err != nil {
 		return err
 	}
 	defer in.Close()
-	out, err := os.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, info.Mode().Perm())
+	out, err := createCopyFile(to, info.Mode().Perm(), d.private(to))
 	if err != nil {
 		return err
 	}

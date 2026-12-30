@@ -5,6 +5,7 @@ package authhandlers
 import (
 	"context"
 
+	"github.com/vrooli/api-core/authn"
 	authapp "github.com/vrooli/vrooli/internal/app/auth"
 	"github.com/vrooli/vrooli/internal/cli/authcli"
 	"github.com/vrooli/vrooli/internal/cli/commandtree"
@@ -25,9 +26,26 @@ func RootHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C] {
 
 func buildCommandTable[C any](deps rootcli.HandlerDeps[C]) []commandtree.Spec[rootcli.Handler[C]] {
 	handlerMap := map[authcli.CommandID]rootcli.Handler[C]{
-		authcli.CommandStatus: statusHandler(deps),
+		authcli.CommandStatus:    statusHandler(deps),
+		authcli.CommandFailModes: failModesHandler(deps),
 	}
 	return commandtree.BindSpecs(authcli.CommandSpecs(), handlerMap)
+}
+
+// failModesHandler reads the one declared fail-mode posture from the shared
+// authorization layer; it needs no service or network call.
+func failModesHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C] {
+	return rootcli.BindService(deps.Stdout,
+		deps.OutputFormat,
+		func(ctx C, _ cliout.Format) (struct{}, error) { return struct{}{}, nil },
+		func(ctx C, args []string) (authcli.FailModesRequest, error) {
+			return authcli.ParseFailModesRequest(args)
+		},
+		func(_ struct{}, _ authcli.FailModesRequest) (map[string]string, error) {
+			return authn.FailModeTable(), nil
+		},
+		authcli.RenderFailModes,
+	)
 }
 
 func statusHandler[C any](deps rootcli.HandlerDeps[C]) rootcli.Handler[C] {

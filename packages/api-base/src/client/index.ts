@@ -6,6 +6,7 @@
 
 // Resolution
 export { resolveApiBase, resolveWsBase } from './resolve.js'
+export { resolveRouterBasename } from './router-basename.js'
 
 // URL building
 export { buildApiUrl, buildWsUrl } from './url.js'
@@ -36,3 +37,9 @@ export {
 // Framework-neutral live change watching
 export { watchLiveChanges } from './live-changes.js'
 export type { LiveChangesState, WatchLiveChangesOptions } from './live-changes.js'
+export { createLiveQueryWatch } from './live-query-watch.js'
+export type { LiveQueryWatchOptions } from './live-query-watch.js'
+
+// Per-workspace localStorage outbox
+export { createWorkspaceOutbox } from './workspace-outbox.js'
+export type { WorkspaceOutbox, WorkspaceOutboxOptions } from './workspace-outbox.js'

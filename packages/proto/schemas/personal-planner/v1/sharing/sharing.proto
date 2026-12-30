@@ -89,8 +89,16 @@ message RevokeGrantResponse { ShareGrant grant = 1; }
 message ViewGrantedRecordsRequest {
   string owner_code = 1;
   string grant_id = 2;
+  // Leave empty for an immediate read. An unchanged projection waits briefly
+  // for a visible change. The recipient must still hold an active grant.
+  string after = 3;
 }
-message ViewGrantedRecordsResponse { ViewerProjection projection = 1; }
+message ViewGrantedRecordsResponse {
+  ViewerProjection projection = 1;
+  // Opaque equality token scoped to this recipient, grant and visible fields.
+  // It conveys no authority to read records.
+  string cursor = 2;
+}
 
 service SharingService {
   rpc PreviewProjection(PreviewProjectionRequest) returns (PreviewProjectionResponse);

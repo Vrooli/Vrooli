@@ -198,6 +198,11 @@ func (s Service) reclaimTarget(cache string, targetBytes *int64) (gocache.Store,
 		policy.BudgetBytes, policy.RequireIdle = *targetBytes, true
 		return store, program, policy, err
 	}
+	if cache == "" {
+		if err := applySharedBudget(&policy, os.Getenv("VROOLI_GO_CACHE_BUDGET")); err != nil {
+			return gocache.Store{}, "", policy, err
+		}
+	}
 	store, program, err := s.storeAndProgram(cache)
 	return store, program, policy, err
 }
@@ -300,4 +305,19 @@ next:
 		out = append(out, entry)
 	}
 	return out
+}
+
+// applySharedBudget lets a host opt into a tighter limit for the default
+// shared store without changing alternate-store approval or the idle floor.
+func applySharedBudget(policy *gocache.Policy, raw string) error {
+	if strings.TrimSpace(raw) == "" {
+		return nil
+	}
+	limit, err := retention.ParseBytes(strings.TrimSpace(raw))
+	if err != nil || limit <= 0 || limit > policy.BudgetBytes {
+		return fmt.Errorf("VROOLI_GO_CACHE_BUDGET must be a positive size no larger than %d bytes", policy.BudgetBytes)
+	}
+	policy.BudgetBytes = limit
+	policy.TrimToBytes = limit - limit/5
+	return nil
 }

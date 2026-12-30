@@ -29,8 +29,9 @@ type ArtifactCacheKey struct {
 
 // CachedArtifact describes one independently verified file in a cached step.
 type CachedArtifact struct {
-	Name   string `json:"name"`
-	SHA256 string `json:"sha256"`
+	Name          string `json:"name"`
+	SHA256        string `json:"sha256"`
+	ArchiveSHA256 string `json:"archive_sha256,omitempty"`
 }
 
 type artifactCacheManifest struct {
@@ -116,17 +117,19 @@ func StageCachedArtifacts(ctx context.Context, cacheRoot, outputRoot string, key
 }
 
 func verifyArtifactCache(ctx context.Context, cacheDir string, key ArtifactCacheKey) ([]CachedArtifact, bool) {
-	data, err := os.ReadFile(filepath.Join(cacheDir, artifactCacheManifestName))
-	if err != nil {
-		return nil, false
-	}
-	var manifest artifactCacheManifest
-	if json.Unmarshal(data, &manifest) != nil || manifest.SchemaVersion != artifactCacheSchemaVersion || manifest.Key != key || len(manifest.Artifacts) == 0 {
+	manifest, ok := readCacheManifest(cacheDir)
+	if !ok || manifest.Key != key {
 		return nil, false
 	}
 	for _, artifact := range manifest.Artifacts {
 		if !safeCacheArtifactName(artifact.Name) {
 			return nil, false
+		}
+		if artifact.ArchiveSHA256 != "" {
+			if !verifiedComposeArchive(ctx, cacheDir, artifact) {
+				return nil, false
+			}
+			continue
 		}
 		digest, err := cacheArtifactDigest(ctx, cacheDir, filepath.Join(cacheDir, filepath.FromSlash(artifact.Name)))
 		if err != nil || digest != artifact.SHA256 {
@@ -145,7 +148,7 @@ func inventoryCachedArtifacts(ctx context.Context, root string) ([]CachedArtifac
 		if path == root {
 			return nil
 		}
-		if entry.Name() == artifactCacheManifestName {
+		if entry.Name() == artifactCacheManifestName || entry.Name() == packedManifestName {
 			return fmt.Errorf("resource artifact cache contains unsupported entry %q", path)
 		}
 		rel, err := filepath.Rel(root, path)
@@ -234,6 +237,9 @@ func copyCachedArtifacts(ctx context.Context, cacheDir, outputRoot string, artif
 		}
 		source := filepath.Join(cacheDir, filepath.FromSlash(artifact.Name))
 		dest := filepath.Join(outputRoot, filepath.FromSlash(artifact.Name))
+		if artifact.ArchiveSHA256 != "" {
+			return unpackComposeArchive(ctx, cacheDir, dest, artifact)
+		}
 		if info, err := os.Lstat(source); err != nil {
 			return err
 		} else if info.IsDir() {
@@ -514,9 +520,8 @@ func PreviewDuplicateCachedTrees(ctx context.Context, root string, active []Arti
 		if !entry.IsDir() || protected[path] {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(path, artifactCacheManifestName))
-		var manifest artifactCacheManifest
-		if err != nil || json.Unmarshal(data, &manifest) != nil || len(manifest.Artifacts) != 1 ||
+		manifest, valid := readCacheManifest(path)
+		if !valid || len(manifest.Artifacts) != 1 ||
 			manifest.Artifacts[0].Name != "payload" {
 			continue
 		}

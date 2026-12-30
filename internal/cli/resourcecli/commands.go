@@ -431,7 +431,7 @@ func AcquisitionInspectDataArgs() commandtree.ArgSchema {
 }
 
 func AcquisitionComposeCandidateArgs() commandtree.ArgSchema {
-	return commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: "name", Required: true}}, Options: []commandtree.OptionArg{{Name: "--out", ValueName: "new-directory", Description: "New candidate bundle; never overwrite"}, {Name: "--offline", Description: "Require verified cached external parts; refuse network acquisition"}}}
+	return commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: "name", Required: true}}, Options: []commandtree.OptionArg{{Name: "--out", ValueName: "new-directory", Description: "New candidate bundle; never overwrite"}, {Name: "--offline", Description: "Require verified cached external parts; refuse network acquisition"}, {Name: "--compress-cache", Description: "Store verified wheel parts as compressed v2 caches. Older CLI versions cannot use these offline"}}}
 }
 
 func AcquisitionModelCacheArgs() commandtree.ArgSchema {

@@ -2,6 +2,7 @@ import datetime
 
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from personal_planner.v1.shared import portfolio_pb2 as _portfolio_pb2
+from personal_planner.v1.shared import scheduling_pb2 as _scheduling_pb2
 from personal_planner.v1.work import work_pb2 as _work_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
@@ -236,8 +237,8 @@ class TriageInboxItemResponse(_message.Message):
     RESERVATION_FIELD_NUMBER: _ClassVar[int]
     undo_token: str
     work_item_id: str
-    reservation: _work_pb2.WorkReservation
-    def __init__(self, undo_token: _Optional[str] = ..., work_item_id: _Optional[str] = ..., reservation: _Optional[_Union[_work_pb2.WorkReservation, _Mapping]] = ...) -> None: ...
+    reservation: _scheduling_pb2.WorkReservation
+    def __init__(self, undo_token: _Optional[str] = ..., work_item_id: _Optional[str] = ..., reservation: _Optional[_Union[_scheduling_pb2.WorkReservation, _Mapping]] = ...) -> None: ...
 
 class UndoTriageRequest(_message.Message):
     __slots__ = ("undo_token",)

@@ -2,7 +2,7 @@ import datetime
 
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from personal_planner.v1.shared import portfolio_pb2 as _portfolio_pb2
-from personal_planner.v1.work import work_pb2 as _work_pb2
+from personal_planner.v1.shared import scheduling_pb2 as _scheduling_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
@@ -71,7 +71,7 @@ SLOT_REASON_ROOMY_DAY: SlotReason
 SLOT_REASON_BEFORE_DUE: SlotReason
 
 class CalendarEvent(_message.Message):
-    __slots__ = ("id", "title", "subject", "notes", "availability", "timezone", "all_day", "start_date", "end_date_exclusive", "start_at", "end_at", "provider", "provider_calendar_id", "provider_event_id", "occurrence_id", "revision", "created_at", "updated_at", "canceled", "location")
+    __slots__ = ("id", "title", "subject", "notes", "availability", "timezone", "all_day", "start_date", "end_date_exclusive", "start_at", "end_at", "provider", "provider_calendar_id", "provider_event_id", "occurrence_id", "revision", "created_at", "updated_at", "canceled", "location", "event_kind", "meal_origin", "nutrition_origin")
     ID_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     SUBJECT_FIELD_NUMBER: _ClassVar[int]
@@ -92,6 +92,9 @@ class CalendarEvent(_message.Message):
     UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
     CANCELED_FIELD_NUMBER: _ClassVar[int]
     LOCATION_FIELD_NUMBER: _ClassVar[int]
+    EVENT_KIND_FIELD_NUMBER: _ClassVar[int]
+    MEAL_ORIGIN_FIELD_NUMBER: _ClassVar[int]
+    NUTRITION_ORIGIN_FIELD_NUMBER: _ClassVar[int]
     id: str
     title: str
     subject: str
@@ -112,7 +115,50 @@ class CalendarEvent(_message.Message):
     updated_at: _timestamp_pb2.Timestamp
     canceled: bool
     location: str
-    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., subject: _Optional[str] = ..., notes: _Optional[str] = ..., availability: _Optional[str] = ..., timezone: _Optional[str] = ..., all_day: _Optional[bool] = ..., start_date: _Optional[str] = ..., end_date_exclusive: _Optional[str] = ..., start_at: _Optional[str] = ..., end_at: _Optional[str] = ..., provider: _Optional[str] = ..., provider_calendar_id: _Optional[str] = ..., provider_event_id: _Optional[str] = ..., occurrence_id: _Optional[str] = ..., revision: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., canceled: _Optional[bool] = ..., location: _Optional[str] = ...) -> None: ...
+    event_kind: str
+    meal_origin: MealOrigin
+    nutrition_origin: NutritionOrigin
+    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., subject: _Optional[str] = ..., notes: _Optional[str] = ..., availability: _Optional[str] = ..., timezone: _Optional[str] = ..., all_day: _Optional[bool] = ..., start_date: _Optional[str] = ..., end_date_exclusive: _Optional[str] = ..., start_at: _Optional[str] = ..., end_at: _Optional[str] = ..., provider: _Optional[str] = ..., provider_calendar_id: _Optional[str] = ..., provider_event_id: _Optional[str] = ..., occurrence_id: _Optional[str] = ..., revision: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., canceled: _Optional[bool] = ..., location: _Optional[str] = ..., event_kind: _Optional[str] = ..., meal_origin: _Optional[_Union[MealOrigin, _Mapping]] = ..., nutrition_origin: _Optional[_Union[NutritionOrigin, _Mapping]] = ...) -> None: ...
+
+class MealOrigin(_message.Message):
+    __slots__ = ("workspace_id", "planned_date", "slot", "purpose", "plan_revision", "recipe_id", "recipe_revision", "method_id", "timezone")
+    WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]
+    PLANNED_DATE_FIELD_NUMBER: _ClassVar[int]
+    SLOT_FIELD_NUMBER: _ClassVar[int]
+    PURPOSE_FIELD_NUMBER: _ClassVar[int]
+    PLAN_REVISION_FIELD_NUMBER: _ClassVar[int]
+    RECIPE_ID_FIELD_NUMBER: _ClassVar[int]
+    RECIPE_REVISION_FIELD_NUMBER: _ClassVar[int]
+    METHOD_ID_FIELD_NUMBER: _ClassVar[int]
+    TIMEZONE_FIELD_NUMBER: _ClassVar[int]
+    workspace_id: str
+    planned_date: str
+    slot: str
+    purpose: str
+    plan_revision: str
+    recipe_id: str
+    recipe_revision: str
+    method_id: str
+    timezone: str
+    def __init__(self, workspace_id: _Optional[str] = ..., planned_date: _Optional[str] = ..., slot: _Optional[str] = ..., purpose: _Optional[str] = ..., plan_revision: _Optional[str] = ..., recipe_id: _Optional[str] = ..., recipe_revision: _Optional[str] = ..., method_id: _Optional[str] = ..., timezone: _Optional[str] = ...) -> None: ...
+
+class NutritionOrigin(_message.Message):
+    __slots__ = ("contract_version", "workspace_id", "source_event_id", "event_kind", "plan_revision", "recipe_id", "recipe_revision")
+    CONTRACT_VERSION_FIELD_NUMBER: _ClassVar[int]
+    WORKSPACE_ID_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_EVENT_ID_FIELD_NUMBER: _ClassVar[int]
+    EVENT_KIND_FIELD_NUMBER: _ClassVar[int]
+    PLAN_REVISION_FIELD_NUMBER: _ClassVar[int]
+    RECIPE_ID_FIELD_NUMBER: _ClassVar[int]
+    RECIPE_REVISION_FIELD_NUMBER: _ClassVar[int]
+    contract_version: int
+    workspace_id: str
+    source_event_id: str
+    event_kind: str
+    plan_revision: str
+    recipe_id: str
+    recipe_revision: str
+    def __init__(self, contract_version: _Optional[int] = ..., workspace_id: _Optional[str] = ..., source_event_id: _Optional[str] = ..., event_kind: _Optional[str] = ..., plan_revision: _Optional[str] = ..., recipe_id: _Optional[str] = ..., recipe_revision: _Optional[str] = ...) -> None: ...
 
 class ListEventsRequest(_message.Message):
     __slots__ = ("start_local_date", "end_local_date")
@@ -247,8 +293,8 @@ class ListTodayAllocationsResponse(_message.Message):
         KEY_FIELD_NUMBER: _ClassVar[int]
         VALUE_FIELD_NUMBER: _ClassVar[int]
         key: str
-        value: _work_pb2.WorkReadiness
-        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[_work_pb2.WorkReadiness, _Mapping]] = ...) -> None: ...
+        value: _scheduling_pb2.WorkReadiness
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[_Union[_scheduling_pb2.WorkReadiness, _Mapping]] = ...) -> None: ...
     ALLOCATIONS_FIELD_NUMBER: _ClassVar[int]
     PLANNED_MINUTES_FIELD_NUMBER: _ClassVar[int]
     AVAILABLE_MINUTES_FIELD_NUMBER: _ClassVar[int]
@@ -278,8 +324,8 @@ class ListTodayAllocationsResponse(_message.Message):
     holds: _containers.RepeatedCompositeFieldContainer[DayHold]
     local_date: str
     timezone: str
-    work_readiness: _containers.MessageMap[str, _work_pb2.WorkReadiness]
-    def __init__(self, allocations: _Optional[_Iterable[_Union[Allocation, _Mapping]]] = ..., planned_minutes: _Optional[int] = ..., available_minutes: _Optional[int] = ..., breathing_room_minutes: _Optional[int] = ..., external_busy_minutes: _Optional[int] = ..., external_event_count: _Optional[int] = ..., external_freshness: _Optional[str] = ..., timed_occupancy_minutes: _Optional[int] = ..., dated_demand_minutes: _Optional[int] = ..., whole_day: _Optional[_Union[CapacityTotals, _Mapping]] = ..., remaining_today: _Optional[_Union[CapacityTotals, _Mapping]] = ..., holds: _Optional[_Iterable[_Union[DayHold, _Mapping]]] = ..., local_date: _Optional[str] = ..., timezone: _Optional[str] = ..., work_readiness: _Optional[_Mapping[str, _work_pb2.WorkReadiness]] = ...) -> None: ...
+    work_readiness: _containers.MessageMap[str, _scheduling_pb2.WorkReadiness]
+    def __init__(self, allocations: _Optional[_Iterable[_Union[Allocation, _Mapping]]] = ..., planned_minutes: _Optional[int] = ..., available_minutes: _Optional[int] = ..., breathing_room_minutes: _Optional[int] = ..., external_busy_minutes: _Optional[int] = ..., external_event_count: _Optional[int] = ..., external_freshness: _Optional[str] = ..., timed_occupancy_minutes: _Optional[int] = ..., dated_demand_minutes: _Optional[int] = ..., whole_day: _Optional[_Union[CapacityTotals, _Mapping]] = ..., remaining_today: _Optional[_Union[CapacityTotals, _Mapping]] = ..., holds: _Optional[_Iterable[_Union[DayHold, _Mapping]]] = ..., local_date: _Optional[str] = ..., timezone: _Optional[str] = ..., work_readiness: _Optional[_Mapping[str, _scheduling_pb2.WorkReadiness]] = ...) -> None: ...
 
 class CapacityTotals(_message.Message):
     __slots__ = ("availability_minutes", "protected_minutes", "fixed_busy_minutes", "potential_capacity_minutes", "reserve_minutes", "allocatable_budget_minutes", "planned_occupancy_minutes", "safe_spare_minutes", "unallocated_room_minutes", "timed_occupancy_minutes", "dated_demand_minutes", "elapsed_occupancy_minutes", "daily_cap_minutes")

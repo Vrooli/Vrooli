@@ -6,7 +6,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"syscall"
+
+	platform "github.com/vrooli/platform-go"
 )
 
 func verifyNativePathAccess(string, os.FileInfo, PrivatePathPolicy) error {
@@ -54,24 +55,27 @@ func createNativePrivateTemp(parent string, _ PrivatePathPolicy) (privateFileTem
 	if err != nil {
 		return privateFileTemporary{}, err
 	}
-	return privateFileTemporary{File: file, Name: file.Name(), Publish: func(to string) error { return publishNativePrivateFile(file.Name(), to) }, Cleanup: func() { file.Close(); os.Remove(file.Name()) }}, nil
+	return privateFileTemporary{
+		File: file, Name: file.Name(),
+		Publish: func(to string) error { return publishNativePrivateFile(file.Name(), to) },
+		Cleanup: func() error {
+			_ = file.Close()
+			return os.Remove(file.Name())
+		},
+	}, nil
 }
 
 func openNativePrivateLock(path string, _ PrivatePathPolicy) (*os.File, func(), error) {
-	fd, err := syscall.Open(path, syscall.O_RDWR|syscall.O_CREAT|syscall.O_CLOEXEC|syscall.O_NOFOLLOW, 0o600)
+	if err := verifyNativePrivateLockParent(path); err != nil {
+		return nil, nil, err
+	}
+	file, err := platform.OpenLockFile(path, 0o600)
 	if err != nil {
 		return nil, nil, err
 	}
-	file := os.NewFile(uintptr(fd), path)
-	info, err := file.Stat()
-	if err != nil {
+	if err := narrowNativePrivateLock(file, path); err != nil {
 		file.Close()
 		return nil, nil, err
-	}
-	st, ok := info.Sys().(*syscall.Stat_t)
-	if !info.Mode().IsRegular() || !ok || st.Nlink != 1 {
-		file.Close()
-		return nil, nil, errors.New("private lock must be a regular single-link file")
 	}
 	return file, func() { file.Close() }, nil
 }

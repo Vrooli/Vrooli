@@ -30,13 +30,20 @@ type (
 		lockRoot       string
 		offline        bool
 	}
-	offlineComposeKey struct{}
+	offlineComposeKey  struct{}
+	compressComposeKey struct{}
 )
 
 // WithOfflineCompose requires every external compose part to be in the
 // verified owner cache. It never treats an installed expanded tree as a cache.
 func WithOfflineCompose(ctx context.Context) context.Context {
 	return context.WithValue(ctx, offlineComposeKey{}, true)
+}
+
+// WithCompressedComposeCache opts a candidate run into rewriting verified
+// wheel caches. Older installations cannot reuse these keys offline.
+func WithCompressedComposeCache(ctx context.Context) context.Context {
+	return context.WithValue(ctx, compressComposeKey{}, true)
 }
 
 func composeManagedServiceArtifactWithCache(ctx context.Context, name string, target binaryfetch.AcquisitionTarget, resourceRoot, artifactRoot string) error {
@@ -108,7 +115,7 @@ func (cache composeStepCache) stage(ctx context.Context, step binaryfetch.Compos
 		return err
 	}
 	defer os.RemoveAll(staging)
-	_, err = resourcedeployment.StageCachedArtifacts(ctx, cache.root, staging, key, func(ctx context.Context, root string) error {
+	artifacts, err := resourcedeployment.StageCachedArtifacts(ctx, cache.root, staging, key, func(ctx context.Context, root string) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -133,16 +140,28 @@ func (cache composeStepCache) stage(ctx context.Context, step binaryfetch.Compos
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	if compress, _ := ctx.Value(compressComposeKey{}).(bool); compress && step.Kind == "python-wheels" && len(artifacts) == 1 && artifacts[0].ArchiveSHA256 == "" {
+		if err := resourcedeployment.CompressCachedComposePart(ctx, cache.root, key, composeExclusiveBytes); err != nil {
+			return fmt.Errorf("compress %s compose part: %w", step.Role, err)
+		}
+	}
 	if _, err := os.Lstat(dest); !os.IsNotExist(err) {
 		return errors.New("compose cache destination must be absent")
 	}
 	return os.Rename(filepath.Join(staging, "payload"), dest)
 }
 
+func composeExclusiveBytes(dir string) int64 {
+	uses := map[artifactInode]*artifactFileUse{}
+	artifactTreeUsage(dir, uses)
+	return reclaimableArtifactBytes(uses)
+}
+
 type ComposePartPreview struct {
 	Role                  string `json:"role"`
 	Kind                  string `json:"kind"`
 	CacheState            string `json:"cache_state"`
+	CacheFormat           string `json:"cache_format,omitempty"`
 	SourceIdentity        string `json:"source_identity"`
 	ArchiveDownloadBytes  *int64 `json:"archive_download_bytes,omitempty"`
 	NetworkBytes          *int64 `json:"network_bytes"`
@@ -169,7 +188,7 @@ func PreviewComposeCache(ctx context.Context, name string, target binaryfetch.Ac
 		if err != nil {
 			return nil, err
 		}
-		_, hit, err := resourcedeployment.InspectCachedArtifacts(ctx, cache.root, key)
+		parts, hit, err := resourcedeployment.InspectCachedArtifacts(ctx, cache.root, key)
 		if err != nil {
 			return nil, err
 		}
@@ -182,6 +201,10 @@ func PreviewComposeCache(ctx context.Context, name string, target binaryfetch.Ac
 		if hit {
 			zero := int64(0)
 			preview.CacheState = "hit"
+			preview.CacheFormat = "expanded-v1"
+			if len(parts) == 1 && parts[0].ArchiveSHA256 != "" {
+				preview.CacheFormat = "zip-v2"
+			}
 			preview.NetworkBytes = &zero
 			preview.NetworkCapEnforceable = true
 		}

@@ -4,7 +4,7 @@ package vrooli.personal_planner.v1.calendar;
 
 import "google/protobuf/timestamp.proto";
 import "personal-planner/v1/shared/portfolio.proto";
-import "personal-planner/v1/work/work.proto";
+import "personal-planner/v1/shared/scheduling.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/calendar;calendar_v1";
 
@@ -78,6 +78,34 @@ message CalendarEvent {
   bool canceled = 19;
   // Free-text place ("Café Lune", "Phone", a meeting link).
   string location = 20;
+  string event_kind = 21;
+  // The original meal and nutrition references remain fixed across edits.
+  MealOrigin meal_origin = 22;
+  NutritionOrigin nutrition_origin = 23;
+}
+
+// Captures the proposal selected when scheduling a meal.
+message MealOrigin {
+  string workspace_id = 1;
+  string planned_date = 2;
+  string slot = 3;
+  string purpose = 4;
+  string plan_revision = 5;
+  string recipe_id = 6;
+  string recipe_revision = 7;
+  string method_id = 8;
+  string timezone = 9;
+}
+
+// Identifies the exact source event and plan used for the appointment.
+message NutritionOrigin {
+  int32 contract_version = 1;
+  string workspace_id = 2;
+  string source_event_id = 3;
+  string event_kind = 4;
+  string plan_revision = 5;
+  string recipe_id = 6;
+  string recipe_revision = 7;
 }
 
 message ListEventsRequest {
@@ -159,7 +187,7 @@ message ListTodayAllocationsResponse {
   string timezone = 14;
   // Start restrictions keyed by work item ID. Allocations remain visible
   // and continue to account for accepted time while work is blocked.
-  map<string, vrooli.personal_planner.v1.work.WorkReadiness> work_readiness = 15;
+  map<string, vrooli.personal_planner.v1.shared.WorkReadiness> work_readiness = 15;
 }
 
 // CapacityTotals is one civil day's fit: hours - meetings - planned - buffer.

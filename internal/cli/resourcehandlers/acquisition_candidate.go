@@ -36,6 +36,9 @@ func resourceComposeCandidateHandler[C any](deps rootcli.HandlerDeps[C]) rootcli
 		if parsed.HasFlag("--offline") {
 			operationCtx = resources.WithOfflineCompose(operationCtx)
 		}
+		if parsed.HasFlag("--compress-cache") {
+			operationCtx = resources.WithCompressedComposeCache(operationCtx)
+		}
 		receipt, err := composeCandidateRun(operationCtx, controller, parsed.Positionals[0], parsed.FlagValue("--out"))
 		if err != nil {
 			return err

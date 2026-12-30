@@ -4,9 +4,36 @@
   "description": "Checksum-pinned standalone pnpm fallback for hosts without a Corepack pnpm shim.",
   "storage": {
     "entries": {
+      "xdg_store": {
+        "rung": "relocatable",
+        "platforms": [
+          "linux"
+        ],
+        "path": "$USER_DATA_DIR/pnpm/store",
+        "kind": "dir",
+        "class": "cache",
+        "regenerable": true,
+        "relocation": {
+          "key": "store-dir",
+          "scope": "process-tree"
+        },
+        "reclaim": {
+          "pruner": "custom",
+          "command": "pnpm store prune"
+        },
+        "rationale": "The Linux pnpm store can live in user data with a versioned layout. Confirm the selected store with pnpm store path and use only the package manager to prune unreferenced content.",
+        "budget": {
+          "max_bytes": "8GiB",
+          "rationale": "The active v10 store used 4.8 GiB. Linked dependency trees share files, so logical usage does not predict savings."
+        }
+      },
       "store": {
         "rung": "relocatable",
         "path": "$USER_HOME/.pnpm-store",
+        "reclaim": {
+          "pruner": "custom",
+          "command": "pnpm --store-dir ~/.pnpm-store store prune"
+        },
         "kind": "dir",
         "regenerable": true,
         "relocation": {
@@ -18,7 +45,7 @@
           "max_bytes": "3173MiB",
           "rationale": "Measured at 1663257387 bytes on 2026-08-03; ceiling is two times observed size."
         },
-        "rationale": "The active pnpm store is discovered with `pnpm store path`; this declaration names the default user store root and uses pnpm's store-dir setting for relocation."
+        "rationale": "Legacy and explicitly selected stores may remain under the home directory. Use pnpm store path with the matching store-dir and version before pruning."
       }
     }
   },

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	testkitgo "github.com/vrooli/repo-contract-go/repocontracttest"
+	"github.com/vrooli/vrooli/internal/appdata"
 	"github.com/vrooli/vrooli/internal/applist"
 	component "github.com/vrooli/vrooli/packages/desktop-component"
 	"github.com/vrooli/vrooli/packages/desktop-component/releasetest"
@@ -376,25 +377,61 @@ func TestBundledCatalogChangedReleaseAuthorityRefusesInstalledBytes(t *testing.T
 	}
 	if reason := library.Unreadable[app]; !strings.Contains(reason, "key") {
 		t.Fatalf("installed bytes refusal = %q", reason)
+	} else if strings.Contains(reason, first.stage) || strings.Contains(reason, string(newKey.PublicPEM)) {
+		t.Fatalf("installed bytes refusal leaked a path or key: %q", reason)
+	}
+	if class := library.Verification[app]; class != VerificationOtherInstallation {
+		t.Fatalf("changed authority verification = %q", class)
+	}
+	if guidance := VerificationOtherInstallation.Reason(); !strings.Contains(guidance, "original Vrooli version and account") || strings.Contains(guidance, "Repair") || strings.Contains(guidance, "reset") || strings.Contains(guidance, "reinstall") {
+		t.Fatalf("changed authority guidance = %q", guidance)
 	}
 	for _, item := range library.Apps {
 		if item.ID == app && item.Installed != nil {
 			t.Fatalf("installed old authority bytes were still accepted: %+v", item)
 		}
 	}
-	blocked := Wish{Action: ActionUpdate, App: app}
-	if _, err := updated.Plan(context.Background(), blocked); err == nil || !strings.Contains(err.Error(), "different installation") {
-		t.Fatalf("update under changed authority = %v", err)
-	}
-	oldStageSource := Wish{Action: ActionUpdate, App: app, Source: first.stage}
-	if _, err := updated.Plan(context.Background(), oldStageSource); err == nil || !strings.Contains(err.Error(), "different installation") || strings.Contains(err.Error(), first.stage) {
-		t.Fatalf("old authority source update = %v", err)
+	for _, source := range []string{"", first.stage} {
+		_, err := updated.Plan(context.Background(), Wish{Action: ActionUpdate, App: app, Source: source})
+		if class, ok := appdata.OwnerClassOf(err); !ok || class != appdata.OwnerOtherInstallation {
+			t.Fatalf("expected ownership refusal before considering an update, got %v", err)
+		}
+		if !strings.Contains(err.Error(), "open or back up") || strings.Contains(err.Error(), first.stage) {
+			t.Fatalf("unsafe guidance under changed authority = %v", err)
+		}
 	}
 	if _, err := updated.InspectSource(context.Background(), app, first.stage); err == nil || !strings.Contains(err.Error(), "right key") || strings.Contains(err.Error(), first.stage) {
 		t.Fatalf("old authority inspect = %v", err)
 	}
 	if b.running() != "one" || b.data("notes") != "saved work" || b.calls.Load() != 0 {
 		t.Fatalf("after changed authority refusal running %q, notes %q, calls %d", b.running(), b.data("notes"), b.calls.Load())
+	}
+}
+
+func TestBundledLibraryProtectsUnknownOwnerRetainedWork(t *testing.T) {
+	b := newBundledComputer(t)
+	apps := b.apps(b.catalog())
+	dir := filepath.Join(apps.appsRoot, "nooch", "config")
+	must(t, os.MkdirAll(dir, 0o700))
+	must(t, os.WriteFile(filepath.Join(dir, "saved.json"), []byte(`{"kept":true}`), 0o600))
+	library, err := apps.Library(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if class := library.Verification["nooch"]; class != VerificationUnreadable {
+		t.Fatalf("unknown owner verification = %q", class)
+	}
+	if reason := library.Unreadable["nooch"]; !strings.Contains(reason, "original Vrooli version and account") || strings.Contains(reason, dir) {
+		t.Fatalf("unknown owner reason = %q", reason)
+	}
+	if _, claimed := library.RetainedBytes["nooch"]; claimed {
+		t.Fatalf("unknown owner bytes were claimed: %v", library.RetainedBytes)
+	}
+	if _, copied := library.KeptData["nooch"]; copied {
+		t.Fatalf("unknown owner copies were claimed: %v", library.KeptData)
+	}
+	if b.calls.Load() != 0 {
+		t.Fatalf("unknown owner check made %d requests", b.calls.Load())
 	}
 }
 

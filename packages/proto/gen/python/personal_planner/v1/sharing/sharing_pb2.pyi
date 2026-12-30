@@ -173,15 +173,19 @@ class RevokeGrantResponse(_message.Message):
     def __init__(self, grant: _Optional[_Union[ShareGrant, _Mapping]] = ...) -> None: ...
 
 class ViewGrantedRecordsRequest(_message.Message):
-    __slots__ = ("owner_code", "grant_id")
+    __slots__ = ("owner_code", "grant_id", "after")
     OWNER_CODE_FIELD_NUMBER: _ClassVar[int]
     GRANT_ID_FIELD_NUMBER: _ClassVar[int]
+    AFTER_FIELD_NUMBER: _ClassVar[int]
     owner_code: str
     grant_id: str
-    def __init__(self, owner_code: _Optional[str] = ..., grant_id: _Optional[str] = ...) -> None: ...
+    after: str
+    def __init__(self, owner_code: _Optional[str] = ..., grant_id: _Optional[str] = ..., after: _Optional[str] = ...) -> None: ...
 
 class ViewGrantedRecordsResponse(_message.Message):
-    __slots__ = ("projection",)
+    __slots__ = ("projection", "cursor")
     PROJECTION_FIELD_NUMBER: _ClassVar[int]
+    CURSOR_FIELD_NUMBER: _ClassVar[int]
     projection: ViewerProjection
-    def __init__(self, projection: _Optional[_Union[ViewerProjection, _Mapping]] = ...) -> None: ...
+    cursor: str
+    def __init__(self, projection: _Optional[_Union[ViewerProjection, _Mapping]] = ..., cursor: _Optional[str] = ...) -> None: ...

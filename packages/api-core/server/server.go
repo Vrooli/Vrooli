@@ -120,6 +120,16 @@ type Config struct {
 	// Only used with standard Handler, ignored when StartServer is set.
 	IdleTimeout time.Duration
 
+	// WrapListener optionally adapts the standard TCP API ingress listener
+	// before net/http serves it. The server binds BindAddress and Port, then
+	// passes that listener to WrapListener, so the configured address, server
+	// timeouts, and graceful shutdown remain owned by the standard server.
+	// WrapListener must return a non-nil listener; returning nil fails startup.
+	// It is never applied to the private LocalOwnerSocket ingress and is
+	// ignored when StartServer is set, because custom servers own their
+	// listeners. Optional; nil leaves ingress unchanged.
+	WrapListener func(net.Listener) net.Listener
+
 	// ShutdownTimeout is the maximum duration to wait for in-flight
 	// requests to complete during graceful shutdown.
 	// If zero, defaults to 10 seconds.
@@ -426,7 +436,7 @@ func runHTTPServers(cfg Config, srv, owner *http.Server, ownerListener net.Liste
 	// Start server in goroutine
 	go func() {
 		cfg.log("Starting server on port %s", cfg.Port)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := serveStandardHTTP(cfg, srv); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}
 	}()
@@ -457,6 +467,25 @@ func runHTTPServers(cfg Config, srv, owner *http.Server, ownerListener net.Liste
 			}
 		}
 	})
+}
+
+// serveStandardHTTP binds the configured TCP address, applies the optional
+// ingress listener wrapper, and serves it with the standard HTTP server. The
+// raw listener is closed if the wrapper fails so startup errors do not leak it.
+func serveStandardHTTP(cfg Config, srv *http.Server) error {
+	listener, err := net.Listen("tcp", srv.Addr)
+	if err != nil {
+		return err
+	}
+	if cfg.WrapListener != nil {
+		wrapped := cfg.WrapListener(listener)
+		if wrapped == nil {
+			_ = listener.Close()
+			return errors.New("server.Config.WrapListener returned nil listener")
+		}
+		listener = wrapped
+	}
+	return srv.Serve(listener)
 }
 
 // runCustomServer runs a custom server using the provided callbacks.

@@ -275,6 +275,9 @@ describe('isLocalHostname', () => {
   it('returns false for external hosts', () => {
     expect(isLocalHostname('example.com')).toBe(false)
     expect(isLocalHostname('192.168.1.1')).toBe(false)
+    expect(isLocalHostname('https://localhost.example.org/kitchen')).toBe(false)
+    expect(isLocalHostname('127.0.0.1.example.org')).toBe(false)
+    expect(isLocalHostname('127.0.0.12')).toBe(false)
   })
 
   it('handles URLs', () => {

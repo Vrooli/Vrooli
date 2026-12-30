@@ -84,9 +84,9 @@ export const PROXY_PATH_MARKER = '/proxy' as const
 export const APPS_PATH_MARKER = '/apps/' as const
 
 /**
- * Regex pattern for matching localhost/loopback addresses
+ * Match a complete hostname. A published subdomain may start with "localhost".
  */
-export const LOCAL_HOST_PATTERN = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[?::1\]?)/i
+export const LOCAL_HOST_PATTERN = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|::1|\[::1\])$/i
 
 /**
  * Default timeout for API health checks (milliseconds)

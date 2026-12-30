@@ -23,7 +23,9 @@ type privateFileTemporary struct {
 	File    *os.File
 	Name    string
 	Publish func(string) error
-	Cleanup func()
+	// Cleanup unlinks the temporary name while its parent is still pinned.
+	// Removal uses the result when the temporary name holds a retired file.
+	Cleanup func() error
 }
 
 func verifyPrivateOwner(actual, owner, runtime, system string, p PrivatePathPolicy) error {

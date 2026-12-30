@@ -96,6 +96,51 @@ func TestDesktopOwnershipSeparatesPublisherAccountAndTerminal(t *testing.T) {
 	c.want(c.data("item"), "original")
 }
 
+func TestDesktopOwnershipRefusalsCarryBoundedClasses(t *testing.T) {
+	c := newComputer(t)
+	s := c.desktop()
+	c.must(s.ClaimDesktop("First"))
+	c.write(c.data("item"), "original")
+	if err := s.ClaimDesktop("Different"); !errors.Is(err, wrongOwner) {
+		t.Fatal(err)
+	} else if class, ok := OwnerClassOf(err); !ok || class != OwnerDifferentPublisher {
+		t.Fatalf("publisher mismatch class = %q, %v", class, ok)
+	}
+	other := OpenDesktop(c.home, c.appsRoot(), app, []byte("another public anchor"))
+	if _, _, err := other.Ownership(); !errors.Is(err, wrongOwner) {
+		t.Fatal(err)
+	} else if class, ok := OwnerClassOf(err); !ok || class != OwnerOtherInstallation {
+		t.Fatalf("authority mismatch class = %q, %v", class, ok)
+	}
+	b := newComputer(t)
+	plain := OpenDesktop(b.home, b.appsRoot(), app, []byte("fixture public anchor"))
+	if err := os.MkdirAll(plain.dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(s.path(DesktopOwnerFile))
+	c.must(err)
+	c.must(os.WriteFile(plain.path(DesktopOwnerFile), raw, 0o600))
+	if _, _, err := plain.Ownership(); !errors.Is(err, wrongOwner) {
+		t.Fatal(err)
+	} else if class, ok := OwnerClassOf(err); !ok || class != OwnerOtherInstallation {
+		t.Fatalf("copied owner class = %q, %v", class, ok)
+	}
+	unknown := newComputer(t)
+	u := OpenDesktop(unknown.home, unknown.appsRoot(), "fresh", []byte("fixture public anchor"))
+	if err := os.MkdirAll(filepath.Join(unknown.appsRoot(), "fresh"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(unknown.appsRoot(), "fresh", "saved"), []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, err := u.Ownership(); !errors.Is(err, wrongOwner) || found {
+		t.Fatalf("unknown owner = %v %v", found, err)
+	} else if class, ok := OwnerClassOf(err); !ok || class != OwnerUnknown {
+		t.Fatalf("unknown owner class = %q, %v", class, ok)
+	}
+	c.want(c.data("item"), "original")
+}
+
 func TestDesktopRefusesExistingDataOrAliasAndIgnoresStorageOverrides(t *testing.T) {
 	c := newComputer(t)
 	s := c.desktop()
@@ -233,4 +278,64 @@ func TestRecoveryRefusesUnsupportedOrRedirectedTransaction(t *testing.T) {
 	}
 	c.want(sentinel, "keep")
 	c.want(c.data("saved"), "keep")
+}
+
+func wantPrivateDesktopDirs(t *testing.T, root string) {
+	t.Helper()
+	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !entry.IsDir() {
+			return nil
+		}
+		info, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		if err := config.VerifyPrivatePath(path, info, config.PrivatePathPolicy{}); err != nil {
+			t.Errorf("desktop folder %s is not private: %v", path, err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDesktopCopiesAndRestoresKeepEveryFolderPrivate(t *testing.T) {
+	c := newComputer(t)
+	s := c.desktop()
+	c.must(s.ClaimDesktop("Publisher"))
+	c.write(c.data("app.db"), "work")
+	kept, err := s.Keep(t.Context(), Left{Release: "1.0.0-abc"})
+	c.must(err)
+	wantPrivateDesktopDirs(t, s.path(kept.ID()))
+	_, err = s.TakeBack(t.Context(), kept.ID(), Left{Release: "2.0.0-def", Why: WhyTried})
+	c.must(err)
+	wantPrivateDesktopDirs(t, c.data(""))
+	c.want(c.data("app.db"), "work")
+	if _, _, err := s.Ownership(); err != nil {
+		t.Fatalf("desktop ownership failed after restore: %v", err)
+	}
+}
+
+func TestDesktopRestoreRebuildsNonPrivateCopy(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("changing POSIX modes cannot synthesize a foreign Windows owner")
+	}
+	c := newComputer(t)
+	s := c.desktop()
+	c.must(s.ClaimDesktop("Publisher"))
+	c.write(c.data("app.db"), "work")
+	kept, err := s.Keep(t.Context(), Left{Release: "1.0.0-abc"})
+	c.must(err)
+	c.must(os.Chmod(s.in(kept, "data"), 0o755))
+	_, err = s.TakeBack(t.Context(), kept.ID(), Left{Release: "2.0.0-def", Why: WhyTried})
+	c.must(err)
+	wantPrivateDesktopDirs(t, c.data(""))
+	c.want(c.data("app.db"), "work")
+	if _, _, err := s.Ownership(); err != nil {
+		t.Fatalf("desktop ownership failed after rebuilding copy: %v", err)
+	}
 }

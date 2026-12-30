@@ -239,3 +239,63 @@ func TestInventoryGrantMatchesExactly(t *testing.T) {
 		}
 	}
 }
+
+func TestPrivateLANTLSEndpointMatchesOnlyTheDirectPrivateListener(t *testing.T) {
+	for raw, want := range map[string]bool{
+		"https://192.168.1.20:18767":      true,
+		"https://10.0.0.9:18767/":         true,
+		"https://172.16.0.2:18767":        true,
+		"https://127.0.0.1:18767":         true,
+		"https://[fd00::1]:18767":         true,
+		"http://192.168.1.20:18767":       false,
+		"https://192.168.1.20:8443":       false,
+		"https://192.168.1.20":            false,
+		"https://desk.example.test:18767": false,
+		"https://8.8.8.8:18767":           false,
+		"https://user@192.168.1.20:18767": false,
+		"https://192.168.1.20:18767/api":  false,
+		"https://192.168.1.20:18767?x=1":  false,
+		"https://192.168.1.20:18767#x":    false,
+	} {
+		if got := PrivateLANTLSEndpoint(raw); got != want {
+			t.Errorf("PrivateLANTLSEndpoint(%q) = %v, want %v", raw, got, want)
+		}
+	}
+}
+
+func TestResolveDoesNotPassAgentFlagsToBootstrapScripts(t *testing.T) {
+	req := Request{
+		ControlPlaneURL: "https://192.168.1.20:18767/",
+		Profile:         "minimal", Limit: "look-only", ReleaseVersion: "v1.2.3",
+		InstallBaseURL: "https://raw.githubusercontent.com/Vrooli/Vrooli/main/install",
+	}
+	resolved, err := Resolve(req)
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if strings.Contains(resolved.Commands.Windows, "--lan-tls") || !resolved.Matches(req) {
+		t.Fatalf("bootstrap should preserve the URL without unsupported agent flags: %#v", resolved)
+	}
+	if strings.Contains(resolved.Commands.Unix, "--lan-tls") {
+		t.Fatalf("UNIX command opted into Windows-only transport: %q", resolved.Commands.Unix)
+	}
+	for _, ordinary := range []string{
+		"http://192.168.1.20:18767",
+		"https://192.168.1.20:8443",
+		"https://desk.example.test:18767",
+		"https://8.8.8.8:18767",
+	} {
+		other := req
+		other.ControlPlaneURL = ordinary
+		got, err := Resolve(other)
+		if err != nil {
+			t.Fatalf("Resolve(%q): %v", ordinary, err)
+		}
+		if strings.Contains(got.Commands.Windows, "--lan-tls") || strings.Contains(got.Commands.Unix, "--lan-tls") {
+			t.Errorf("ordinary link %q was upgraded: %#v", ordinary, got.Commands)
+		}
+		if !got.Matches(other) {
+			t.Errorf("ordinary link %q did not match its resolution", ordinary)
+		}
+	}
+}

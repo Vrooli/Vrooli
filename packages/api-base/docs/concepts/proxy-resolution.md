@@ -305,12 +305,15 @@ resolveApiBase({ appendSuffix: true })
 // → "https://my-scenario.example.com/api/v1"
 ```
 
-**Localhost Detection**:
-```typescript
-const LOCAL_HOST_PATTERN = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[?::1\]?)/i
+**Localhost detection**
 
-function isLocalHostname(hostname: string): boolean {
-  return LOCAL_HOST_PATTERN.test(hostname)
+Compare a parsed hostname against the complete set of local names. For example, `localhost.example.org` is a published host.
+
+```typescript
+import { LOOPBACK_HOSTS } from '@vrooli/api-base'
+
+function isLocalURL(url: URL): boolean {
+  return LOOPBACK_HOSTS.has(url.hostname.toLowerCase())
 }
 ```
 

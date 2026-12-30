@@ -35,3 +35,19 @@ func loopbackAddress(address string) bool {
 	ip := net.ParseIP(strings.Trim(host, "[]"))
 	return ip != nil && ip.IsLoopback()
 }
+
+// HasExplicitCredentials reports a caller-supplied proof, including an empty
+// or invalid one. Trusted-device apps must let the verifier decide that request
+// instead of substituting their anonymous local owner. An ambient browser
+// cookie is not an explicit proof. Always honor a verified identity separately.
+func HasExplicitCredentials(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	for _, name := range []string{"Authorization", "Cf-Access-Jwt-Assertion", "X-Vrooli-Local-Session", "X-Vrooli-Local-HTTP-Role"} {
+		if len(r.Header.Values(name)) > 0 {
+			return true
+		}
+	}
+	return false
+}

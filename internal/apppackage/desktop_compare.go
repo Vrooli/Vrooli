@@ -114,8 +114,8 @@ func desktopCatalogRefusal(code DesktopCatalogRefusalCode, side, app, reason str
 	return &DesktopCatalogRefusal{Code: code, Side: side, App: app, Reason: reason}
 }
 
-func readComparisonLayout(root, digest, side string) (privateDesktopLayout, *DesktopCatalogRefusal) {
-	var layout privateDesktopLayout
+func readComparisonLayout(root, digest, side string) (applist.DesktopLayout, *DesktopCatalogRefusal) {
+	var layout applist.DesktopLayout
 	if !validHash(digest) {
 		return layout, desktopCatalogRefusal(DesktopCatalogInvalidInput, side, "", "a caller-pinned layout SHA-256 digest is required")
 	}
@@ -142,7 +142,7 @@ func readComparisonLayout(root, digest, side string) (privateDesktopLayout, *Des
 	return layout, nil
 }
 
-func desktopCatalogInputDigests(root string, layout privateDesktopLayout) (map[string]string, error) {
+func desktopCatalogInputDigests(root string, layout applist.DesktopLayout) (map[string]string, error) {
 	files := []string{privateDesktopLayoutFile, privateDesktopTrustFile}
 	if layout.List != "" {
 		files = append(files, privateDesktopListFile)
@@ -189,7 +189,7 @@ func sameCatalogInputs(a, b map[string]string) bool {
 	return true
 }
 
-func desktopCatalogSummary(input DesktopCatalogInput, layout privateDesktopLayout, catalog *applist.DesktopCatalog) DesktopCatalogSummary {
+func desktopCatalogSummary(input DesktopCatalogInput, layout applist.DesktopLayout, catalog *applist.DesktopCatalog) DesktopCatalogSummary {
 	authority := sha256.Sum256(catalog.PublicKey)
 	return DesktopCatalogSummary{
 		LayoutSHA256:    input.LayoutSHA256,
@@ -201,7 +201,7 @@ func desktopCatalogSummary(input DesktopCatalogInput, layout privateDesktopLayou
 	}
 }
 
-func requireQualifiedCatalog(catalog *applist.DesktopCatalog, layout privateDesktopLayout, side string) *DesktopCatalogRefusal {
+func requireQualifiedCatalog(catalog *applist.DesktopCatalog, layout applist.DesktopLayout, side string) *DesktopCatalogRefusal {
 	byDigest := map[string]string{}
 	for _, app := range catalog.List.GetApps() {
 		for _, item := range app.GetPackages() {
@@ -224,7 +224,7 @@ func requireQualifiedCatalog(catalog *applist.DesktopCatalog, layout privateDesk
 	return nil
 }
 
-func comparedCatalogApps(catalog *applist.DesktopCatalog, layout privateDesktopLayout, side string) (map[string]comparedDesktopApp, *DesktopCatalogRefusal) {
+func comparedCatalogApps(catalog *applist.DesktopCatalog, layout applist.DesktopLayout, side string) (map[string]comparedDesktopApp, *DesktopCatalogRefusal) {
 	result := make(map[string]comparedDesktopApp, len(layout.Packages))
 	for _, app := range catalog.List.GetApps() {
 		for _, item := range app.GetPackages() {

@@ -50,6 +50,9 @@ type Library struct {
 	RetainedBytes map[string]uint64 `json:"retained_bytes,omitempty"`
 	// Unreadable names apps whose files here are damaged.
 	Unreadable map[string]string `json:"unreadable,omitempty"`
+	// Verification names why an installed copy or its saved work is not
+	// admitted, in bounded terms that eligibility can map without strings.
+	Verification map[string]Verification `json:"-"`
 }
 
 // SiteStatus says how fresh the site's list is.
@@ -91,6 +94,36 @@ const (
 
 // maxChangedNames is how many changed files an answer names.
 const maxChangedNames = 50
+
+// Verification classifies why an installed copy or its saved work is not
+// admitted for use here. It is bounded identity/ownership data, never a raw
+// error, path, hash or key.
+type Verification string
+
+const (
+	VerificationNone              Verification = ""
+	VerificationChangedFiles      Verification = "changed_files"
+	VerificationOtherInstallation Verification = "other_installation"
+	VerificationOtherPublisher    Verification = "other_publisher"
+	VerificationUnreadable        Verification = "unreadable"
+)
+
+// Reason returns guidance suitable for the person at this computer.
+// Keep uncertainty about ownership distinct from a proven change on disk.
+func (v Verification) Reason() string {
+	const recover = " To open or back up your saved work, use the original Vrooli version and account."
+	switch v {
+	case VerificationChangedFiles:
+		return "Some installed files changed on this computer. Update the app or go back to an unchanged copy to repair it."
+	case VerificationOtherInstallation:
+		return "This work belongs to a different Vrooli installation or account." + recover
+	case VerificationOtherPublisher:
+		return "This work belongs to an app from a different publisher." + recover
+	case VerificationUnreadable:
+		return "Vrooli could not verify this app or its saved work." + recover
+	}
+	return ""
+}
 
 // App is one app. Name, Tagline, IconURL and Publisher come from other people:
 // show them as text. They are empty when the site does not list the app.

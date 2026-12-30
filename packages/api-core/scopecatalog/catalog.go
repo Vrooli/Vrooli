@@ -14,6 +14,8 @@ import (
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v5"
+	repocontract "github.com/vrooli/repo-contract-go"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // Effect is the ordered governance effect used to select a safe default for
@@ -543,6 +545,44 @@ func (c Catalog) AgentEligible(capability string) (eligible bool, declared bool)
 	}
 	// No explicit declaration: trust-first, so an agent may execute it.
 	return true, false
+}
+
+// ReadProcedures projects the scenarios that explicitly declare a read-only
+// scope for a service/method pair. It reads only the derived catalog: a
+// connect-rpc command binding (Scopes with Service and Method set) or an
+// OmittedResolution whose manifest declared Effect read explicitly. Values
+// must be canonical exact scenario:read declarations. Malformed, wildcard,
+// write, destructive, undeclared-default, and conflicting declarations omit
+// the affected scenario conservatively.
+func (c Catalog) ReadProcedures(service, method string) map[string]string {
+	scopes := make(map[string]string)
+	if !protoreflect.Name(service).IsValid() || !protoreflect.Name(method).IsValid() {
+		return scopes
+	}
+	// A conflicting declaration disqualifies the whole binding in either order.
+	rejected := make(map[string]bool)
+	add := func(scenario, value string, effect Effect) {
+		if rejected[scenario] || !repocontract.IsScenarioSlug(scenario) {
+			return
+		}
+		if effect != EffectRead || value != scenario+":read" {
+			delete(scopes, scenario)
+			rejected[scenario] = true
+			return
+		}
+		scopes[scenario] = value
+	}
+	for _, binding := range c.Scopes {
+		if binding.Service == service && binding.Method == method {
+			add(binding.Scenario, binding.Value, binding.Effect)
+		}
+	}
+	for _, omitted := range c.OmittedResolutions {
+		if omitted.Service == service && omitted.Method == method {
+			add(omitted.Scenario, omitted.Scope, omitted.Effect)
+		}
+	}
+	return scopes
 }
 
 // LookupVerb resolves one run-eligible argv verb to its derived catalog scope.

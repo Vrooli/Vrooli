@@ -3,6 +3,7 @@ syntax = "proto3";
 package vrooli.personal_planner.v1.work;
 
 import "google/protobuf/timestamp.proto";
+import "personal-planner/v1/shared/scheduling.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/work;work_v1";
 
@@ -51,7 +52,7 @@ message WorkItem {
   google.protobuf.Timestamp updated_at = 7;
   WorkItemStatus status = 8;
   // Present in an active work list when the item has a start restriction.
-  WorkReadiness readiness = 9;
+  vrooli.personal_planner.v1.shared.WorkReadiness readiness = 9;
   WorkKind kind = 10;
   // YYYY-MM-DD in the workspace timezone. Empty when there is no due date.
   string due_date = 11;
@@ -99,13 +100,6 @@ enum WorkPlacement {
   WORK_PLACEMENT_UNPLACED = 3;
   // Waiting for the planner's next pass (just captured or changed).
   WORK_PLACEMENT_PENDING = 4;
-}
-
-message WorkReadiness {
-  // The work status or an unresolved prerequisite prevents a start.
-  bool blocked = 1;
-  // Known prerequisites prevent a start before this RFC 3339 instant.
-  string ready_after = 2;
 }
 
 enum WorkItemStatus {
@@ -208,19 +202,10 @@ message CaptureWorkRequest {
   string idempotency_key = 8;
 }
 
-// An accepted reservation created by a work command.
-message WorkReservation {
-  string allocation_id = 1;
-  string local_date = 2;
-  // Absent for a date-only reservation.
-  optional int32 start_minutes = 3;
-  int32 duration_minutes = 4;
-}
-
 message CaptureWorkResponse {
   WorkItem work_item = 1;
   // Present when the capture reserved a day.
-  WorkReservation reservation = 2;
+  vrooli.personal_planner.v1.shared.WorkReservation reservation = 2;
   // Pass to UndoWorkCommand to remove the capture entirely.
   string undo_token = 3;
 }
@@ -286,7 +271,7 @@ message WorkCommandResponse {
   // Present for commands the owner can undo; pass to UndoWorkCommand.
   string undo_token = 2;
   // Reservations the command created, when any.
-  repeated WorkReservation reservations = 3;
+  repeated vrooli.personal_planner.v1.shared.WorkReservation reservations = 3;
 }
 
 message WorkStep {

@@ -3,7 +3,6 @@ package resourcedeployment
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"time"
@@ -21,17 +20,24 @@ func StaleComposeKey(path string, active []ArtifactCacheKey, before time.Time) (
 		return zero, false
 	}
 	entries, err := os.ReadDir(path)
-	if err != nil || len(entries) != 2 || entries[0].Name() != artifactCacheManifestName || !entries[0].Type().IsRegular() || entries[1].Name() != "payload" || !entries[1].IsDir() {
+	if err != nil || len(entries) != 2 {
 		return zero, false
 	}
 	meta, err := entries[0].Info()
 	if err != nil || meta.Size() > 65536 || !meta.ModTime().Before(before) {
 		return zero, false
 	}
-	data, err := os.ReadFile(filepath.Join(path, artifactCacheManifestName))
-	var m artifactCacheManifest
-	if err != nil || json.Unmarshal(data, &m) != nil || m.SchemaVersion != artifactCacheSchemaVersion || len(m.Artifacts) != 1 || m.Artifacts[0].Name != "payload" {
+	m, ok := readCacheManifest(path)
+	if !ok || len(m.Artifacts) != 1 || m.Artifacts[0].Name != "payload" {
 		return zero, false
+	}
+	if m.SchemaVersion == artifactCacheSchemaVersion && (entries[1].Name() != "payload" || !entries[1].IsDir()) {
+		return zero, false
+	}
+	if m.SchemaVersion == packedSchemaVersion {
+		if d, err := hex.DecodeString(m.Artifacts[0].ArchiveSHA256); err != nil || len(d) != sha256.Size {
+			return zero, false
+		}
 	}
 	key := m.Key
 	if key.Resource != active[0].Resource || key.Platform != active[0].Platform || key.Version != "compose-part" || active[0].Version != key.Version {

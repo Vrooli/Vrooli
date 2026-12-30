@@ -115,6 +115,15 @@ func (s Store) prepare(ctx context.Context, next *Swap, places, sources map[stri
 				return err
 			}
 		}
+		if s.desktop && whole {
+			// Moving a directory preserves its owner. An older copy made with
+			// the creating token's default owner must be rebuilt privately
+			// before it can become a verified desktop class root.
+			if info, statErr := os.Lstat(coming); statErr != nil ||
+				config.VerifyPrivatePath(coming, info, config.PrivatePathPolicy{}) != nil {
+				whole = false
+			}
+		}
 		if s.desktop && !whole {
 			// A directory moved over an old class root keeps its ACL. Never
 			// stage data with the ambient permissions of the parent folder.
