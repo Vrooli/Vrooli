@@ -95,6 +95,18 @@ export function useAppsHere() {
   return query.error instanceof AppListChanged || query.error instanceof WrongComputerError ? { ...query, data: undefined } : query;
 }
 
+/** Removed apps that still have local data or copies. The front door asks only
+ * when the local overview and setup do not already say what this computer is. */
+export function useRetainedHere(enabled: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: useKey("retained here"),
+    queryFn: async ({ signal }) => (await api.page({ shelves: HERE_SHELVES }, 1, "", { signal })).keptApps,
+    enabled,
+    retry: false,
+  });
+}
+
 /** A deliberate retry reaches the signed list owner and waits for its
  * answer. Normal search and invalidation only read the current snapshot. */
 export function useCheckCatalog() {

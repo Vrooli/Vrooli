@@ -5,6 +5,8 @@
 package readiness
 
 import (
+	"crypto/ed25519"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -162,7 +164,9 @@ func joinCommand(ctx cliapp.RunContext) error {
 	}
 	var rendered struct {
 		nodejoin.Resolved
-		OS nodejoin.Target `json:"os"`
+		ControlPlanePublicKey string          `json:"control_plane_public_key"`
+		PrivateHTTPS          bool            `json:"private_https"`
+		OS                    nodejoin.Target `json:"os"`
 	}
 	if err := json.Unmarshal(commandData, &rendered); err != nil {
 		return fmt.Errorf("decode Bridge join command: %w", err)
@@ -201,12 +205,40 @@ func joinCommand(ctx cliapp.RunContext) error {
 	if strings.TrimSpace(command) == "" {
 		return fmt.Errorf("Bridge returned no %s join command", target)
 	}
-	return ctx.RenderOperational(cliapp.OperationalReport{
+	report := cliapp.OperationalReport{
 		Status: append(lines, "", "Run this on the new machine:", command),
 		NextSteps: []string{
 			"Use `vrooli-bridge pair list` to compare the request ID and all three words on both computers before choosing access.",
 		},
-	})
+	}
+	if ctx.JSON() {
+		// Preserve the server's public identity together with its endpoint for
+		// clients that pin it before asking to join. Never infer a missing key.
+		if key := rendered.ControlPlanePublicKey; key != "" {
+			raw, err := base64.StdEncoding.Strict().DecodeString(key)
+			if err != nil || len(raw) != ed25519.PublicKeySize || base64.StdEncoding.EncodeToString(raw) != key {
+				return fmt.Errorf("Bridge returned an invalid controller identity")
+			}
+			if result.Endpoint == "" || result.Endpoint != rendered.ControlPlaneURL {
+				return fmt.Errorf("Bridge changed addresses while preparing the connection. Check readiness again")
+			}
+		}
+		var invitationURL string
+		if rendered.PrivateHTTPS && target == nodejoin.TargetWindows && rendered.ControlPlanePublicKey != "" {
+			var valid bool
+			invitationURL, valid = nodejoin.PrivateInvitationURL(rendered.ControlPlaneURL)
+			if !valid {
+				return fmt.Errorf("Bridge returned an invalid private HTTPS address")
+			}
+		}
+		return cliapp.PrintReportJSON(ctx.Stdout(), struct {
+			cliapp.OperationalReport
+			Endpoint      string `json:"control_plane_url,omitempty"`
+			PublicKey     string `json:"control_plane_public_key,omitempty"`
+			InvitationURL string `json:"private_invitation_url,omitempty"`
+		}{report, rendered.ControlPlaneURL, rendered.ControlPlanePublicKey, invitationURL})
+	}
+	return ctx.RenderOperational(report)
 }
 
 type firewallResult struct {

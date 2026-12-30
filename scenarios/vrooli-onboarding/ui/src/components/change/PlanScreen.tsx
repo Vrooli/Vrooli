@@ -88,7 +88,7 @@ export function PlanScreen() {
             {plan.warnings.map((line) => <Note key={line} icon="mind">{sentence(line)}</Note>)}
             {blocked ? null : adding ? <><NewRoom id={adding.subjectId} /><PackageCosts plan={plan} /></> : <Happens plan={plan} wishes={wishes} onWishes={askInstead} />}
             <div className="acts">
-              {blocked ? null : <Yes reading={reading} look="main" big={Boolean(adding)} disabled={busy || !mayChange || query.isFetching} onPress={() => { void approve(plan, wishes, done, { watch: true, again: reviewHandle ? () => api.planReview(reviewHandle) : undefined, onOld: reviewHandle ? () => { void query.refetch(); } : undefined }); }}>{adding ? t("cost.confirm", { names: adding.subjectName }) : keeping ? t("plan.keep") : t(plan.warnings.length ? "plan.yesAnyway" : "plan.yes")}</Yes>}
+              {blocked ? null : <Yes reading={reading} look="main" big={Boolean(adding)} disabled={busy || !mayChange} onPress={() => { void approve(plan, wishes, done, { watch: true, onOld: () => { void query.refetch(); } }); }}>{adding ? t("cost.confirm", { names: adding.subjectName }) : keeping ? t("plan.keep") : t(plan.warnings.length ? "plan.yesAnyway" : "plan.yes")}</Yes>}
               {blocked && plan.desktop ? <Press look="main" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>{t(query.isFetching ? "wait.looking" : "fit.retry")}</Press> : null}
               {blocked && needsRoom ? <Go to="/apps" className="mainlink">{t("plan.makeRoom")}</Go> : null}
               <Press look={blocked && !needsRoom && !plan.desktop ? "main" : "quiet"} onClick={leave}>{t(!blocked ? "plan.no" : asked ? "act.back" : "act.home")}</Press>

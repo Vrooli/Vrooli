@@ -24,6 +24,10 @@ type FleetReader interface {
 }
 
 func NewBridgeNodeReader(httpClient *http.Client, resolveURL func(context.Context, string) (string, error), credentials BridgeCredentialConfig) FleetReader {
+	return newLazyBridgeNodeReader(httpClient, resolveURL, credentials)
+}
+
+func newLazyBridgeNodeReader(httpClient *http.Client, resolveURL func(context.Context, string) (string, error), credentials BridgeCredentialConfig) *lazyBridgeNodeReader {
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: 30 * time.Second}
 	}

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/vrooli/internal/appinstall"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/installation"
 )
 
@@ -114,10 +115,14 @@ const (
 var iconFiles = []string{"ui/public/public/icon-192.png", "ui/public/public/apple-touch-icon.png", "ui/public/icon-192.png"}
 
 // alsoUnreadable adds what somebody else could not read, once per app.
-func (all *shelfOfFiles) alsoUnreadable(found map[string]string) {
+func (all *shelfOfFiles) alsoUnreadable(found map[string]string, classes map[string]appinstall.Verification) {
 	for id := range found {
 		if !slices.ContainsFunc(all.unreadable, func(known unreadable) bool { return known.id == id }) {
-			all.unreadable = append(all.unreadable, unreadable{id, "The files of this app are damaged, so it cannot be checked."})
+			reason := "The files of this app are damaged, so it cannot be checked."
+			if text := classes[id].Reason(); text != "" {
+				reason = text
+			}
+			all.unreadable = append(all.unreadable, unreadable{id, reason})
 		}
 	}
 	slices.SortFunc(all.unreadable, func(a, b unreadable) int { return strings.Compare(a.id, b.id) })

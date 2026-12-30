@@ -44,6 +44,7 @@ func TestProjectFleetHostStates(t *testing.T) {
 		{"ready operate", base, CompanionObservation{Known: true, Ready: true, State: "ready"}, true, "ready", true, true, true, true, ""},
 		{"ready look only", func() FleetHostRecord { r := base; r.LookOnly = true; return r }(), CompanionObservation{Known: true, Ready: true, State: "ready"}, true, "ready", true, true, true, false, "look_only"},
 		{"unknown companion", base, CompanionObservation{State: "unknown", Reason: "probe_pending"}, true, "unknown", true, false, false, false, "probe_pending"},
+		{"paired before first heartbeat", FleetHostRecord{ID: "new", Kind: "agent", OS: "windows"}, CompanionObservation{}, false, "offline", false, false, false, false, "node_offline"},
 		{"offline", func() FleetHostRecord { r := base; r.Online = false; return r }(), CompanionObservation{}, false, "offline", false, false, false, false, "node_offline"},
 		{"stale", func() FleetHostRecord { r := base; r.Online = false; r.Fresh = false; r.LastSeenAt = &old; return r }(), CompanionObservation{}, false, "stale", false, false, false, false, "heartbeat_stale"},
 		{"needs update", func() FleetHostRecord { r := base; r.NeedsUpdate = true; return r }(), CompanionObservation{}, false, "setup_needed", false, false, false, false, "node_needs_update"},

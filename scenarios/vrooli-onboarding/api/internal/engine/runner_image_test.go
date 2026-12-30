@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	platform "github.com/vrooli/platform-go"
+	"github.com/vrooli/vrooli/internal/config"
 )
 
 func runnerTestAccount(t *testing.T) string {
@@ -131,7 +131,7 @@ func TestPrivateRunnerCoalescesSimultaneousStarts(t *testing.T) {
 	runnerTestAccount(t)
 	a, b := fixtureImage(t, "release"), fixtureImage(t, "release")
 	lock := filepath.Join(a.dir, ".runner.lock")
-	release, err := platform.AcquireFileLock(lock)
+	release, err := config.AcquirePrivateFileLock(context.Background(), lock, config.PrivatePathPolicy{})
 	if err != nil {
 		t.Fatal(err)
 	}

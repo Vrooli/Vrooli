@@ -5,7 +5,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useApi } from "../api/context";
 import { packWishes, subjectOf } from "../api/wishes";
 import { t } from "../i18n";
-import { bySubject, contentOf, goesStraight } from "../lib/plan";
+import { bySubject, goesStraight } from "../lib/plan";
 import { go, useHere } from "../lib/router";
 import { and } from "../lib/words";
 import { useMayChange, usePast, useRefresh, useRun } from "../hooks/useLibrary";
@@ -43,24 +43,15 @@ export function ChangeProvider({ children }: { children: ReactNode }) {
     go("/plan", { data, replace: moved });
   }, []);
 
-  const approve = useCallback<ChangeApi["approve"]>(async (plan, wishes, done, { watch, data, again = () => api.plan(wishes), onOld } = {}) => {
-    /** The yes counts for a newer plan too, when that says the very same. */
-    const apply = async () => {
-      try {
-        return await api.apply(plan, crypto.randomUUID());
-      } catch (error) {
-        const fresh = planIsOld(error) ? await again() : undefined;
-        if (!fresh || contentOf(fresh) !== contentOf(plan)) throw error;
-        return api.apply(fresh, crypto.randomUUID());
-      }
-    };
+  const approve = useCallback<ChangeApi["approve"]>(async (plan, wishes, done, { watch, data, onOld } = {}) => {
     try {
-      const { changeId } = await apply();
+      const { changeId } = await api.apply(plan, crypto.randomUUID());
       setRunning((all) => [...all, { id: changeId, target: api.target, done, wishes }]);
       if (watch) go(`/changes/${encodeURIComponent(changeId)}`, { replace: true, data });
     } catch (error) {
+      // A plan that got older is said aloud. It is never replayed with a fresh plan without another yes.
+      say(refusal(error));
       if (planIsOld(error)) (onOld ?? (() => { showPlan(wishes, done, true); }))();
-      else say(refusal(error));
     }
   }, [api, say, showPlan]);
 

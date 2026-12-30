@@ -531,3 +531,36 @@ func TestAKeyIsGivenOnlyWhenTheOtherComputerSaysThatItHasIt(t *testing.T) {
 		t.Error("a key that never arrived counts as given")
 	}
 }
+
+func TestTypedWindowsInvitationUsesControllerAdvertisedPrivateHTTPS(t *testing.T) {
+	for _, advertised := range []bool{true, false} {
+		const addr = "http://192.168.1.20:18767"
+		bridge := &bridgeStandIn{line: func(w http.ResponseWriter, r *http.Request) {
+			var request nodejoin.Request
+			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+				t.Error(err)
+				return
+			}
+			request.ControlPlaneURL = addr
+			resolved, err := nodejoin.Resolve(request)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(struct {
+				nodejoin.Resolved
+				OS           string `json:"os"`
+				PrivateHTTPS bool   `json:"private_https"`
+				Key          string `json:"control_plane_public_key"`
+			}{resolved, "windows", advertised, base64.StdEncoding.EncodeToString(make([]byte, 32))})
+		}}
+		line, err := bridge.serve(t, "the owner").Invite(t.Context(), "windows")
+		want := addr
+		if advertised {
+			want = "https://192.168.1.20:18767"
+		}
+		if err != nil || line.GetControlPlaneUrl() != addr || line.GetInvitation().GetControlPlaneUrl() != want || !strings.Contains(line.GetWindowsCommand(), addr) {
+			t.Fatalf("advertised %t: invitation %q, command endpoint %q, error %v", advertised, line.GetInvitation().GetControlPlaneUrl(), line.GetControlPlaneUrl(), err)
+		}
+	}
+}

@@ -20,6 +20,10 @@ func runningImage() (*os.File, error) {
 // storage.VerifyPrivateDirectory already verifies both owner SID and ACL.
 func checkRunnerOwner(os.FileInfo) error { return nil }
 
+func createRunnerFile(path string) (*os.File, error) {
+	return (privatepath.Policy{}).CreateWindowsFile(path)
+}
+
 func openRunnerReadOnly(path string) (*os.File, error) {
 	name, err := syscall.UTF16PtrFromString(path)
 	if err != nil {

@@ -3,11 +3,15 @@ package library
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 
+	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/appinstall"
+	"github.com/vrooli/vrooli/internal/controlplane"
+	"github.com/vrooli/vrooli/internal/operatorstate"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 )
 
@@ -194,5 +198,90 @@ func TestWithdrawnOfferClosesAnOpenReviewWithoutInventingAnInstallation(t *testi
 	detail, err = w.library.App(t.Context(), "notes")
 	if err != nil || detail.GetDetail().GetRetainedBytes() != 7 || detail.GetDetail().GetApp().GetEligibility().GetReason() != withdrawnOffer+" Your saved data stays on this computer." {
 		t.Fatal(detail, err)
+	}
+}
+
+func TestForeignInstallationGuidanceReplacesRepairAdvice(t *testing.T) {
+	w := newWorld(t)
+	w.library.Files.Bundled = true
+	w.library.Desktop = availableDesktop{}
+	w.app("nooch", false, nil, nil)
+	w.added("nooch", "1-old")
+	contract, err := repocontract.LoadDefault(w.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.library.Files.Contract = contract
+	w.runs("nooch", operatorstate.ModeWhenNeeded, controlplane.StateStopped)
+	w.offers.Unreadable = map[string]string{"nooch": `its description is not signed with this Vrooli's key: /secret/hash`}
+	w.offers.Verification = map[string]appinstall.Verification{"nooch": appinstall.VerificationOtherInstallation}
+
+	now := w.look()
+	app := now.byID["nooch"]
+	if app == nil || app.Origin != libraryv1.Origin_ORIGIN_PACKAGE {
+		t.Fatalf("foreign app = %v", app)
+	}
+	eligibility := app.Eligibility
+	if Reviewable(eligibility) || eligibility.GetState() != libraryv1.Availability_AVAILABILITY_UNAVAILABLE {
+		t.Fatalf("foreign eligibility = %v", eligibility)
+	}
+	for _, forbidden := range []string{"Repair", "repair", "reset", "reinstall", "secret", "/secret", "hash", "key"} {
+		if strings.Contains(eligibility.GetReason(), forbidden) {
+			t.Fatalf("eligibility leaked or misled with %q: %q", forbidden, eligibility.GetReason())
+		}
+	}
+	for _, required := range []string{"original Vrooli version and account", "open or back up your saved work", "different Vrooli installation or account"} {
+		if !strings.Contains(eligibility.GetReason(), required) {
+			t.Fatalf("eligibility reason missing %q: %q", required, eligibility.GetReason())
+		}
+	}
+	if len(now.attention) != 1 {
+		t.Fatalf("attention = %v", now.attention)
+	}
+	item := now.attention[0]
+	if len(item.Actions) != 0 || strings.Contains(item.Detail, "Close the app window") || !strings.Contains(item.Detail, "original Vrooli version and account") {
+		t.Fatalf("unsafe foreign attention = %v", item)
+	}
+	list, err := w.library.Apps(t.Context(), &libraryv1.ListAppsRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Unreadable) != 1 || strings.Contains(list.Unreadable[0].Reason, "secret") || !strings.Contains(list.Unreadable[0].Reason, "original Vrooli version and account") {
+		t.Fatalf("unreadable API reason = %v", list.Unreadable)
+	}
+	detail, err := w.library.App(t.Context(), "nooch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if Reviewable(detail.Detail.App.Eligibility) || strings.Contains(detail.Detail.App.Eligibility.Reason, "secret") {
+		t.Fatalf("app API eligibility = %v", detail.Detail.App.Eligibility)
+	}
+	if _, err := w.library.Open(t.Context(), "nooch"); err == nil || strings.Contains(err.Error(), "repair") || strings.Contains(err.Error(), "secret") {
+		t.Fatalf("open refusal = %v", err)
+	}
+}
+
+func TestChangedFilesKeepDistinctRepairAdvice(t *testing.T) {
+	w := newWorld(t)
+	w.library.Files.Bundled = true
+	w.library.Desktop = availableDesktop{}
+	w.app("nooch", false, nil, nil)
+	w.added("nooch", "1-old")
+	contract, err := repocontract.LoadDefault(w.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.library.Files.Contract = contract
+	w.offer("nooch", "Vrooli", repocontract.AppAdded, appinstall.UpdateChangedHere, 0)
+	w.offers.Apps[0].Installed = &appinstall.Release{ID: "1-old", Version: "1.0.0", Publisher: "Vrooli"}
+	w.offers.Apps[0].ChangedFileCount = 2
+	app := w.one("nooch")
+	eligibility := app.Eligibility
+	if Reviewable(eligibility) || eligibility.GetState() != libraryv1.Availability_AVAILABILITY_UNVERIFIED {
+		t.Fatalf("changed files eligibility = %v", eligibility)
+	}
+	reason := eligibility.GetReason()
+	if !strings.Contains(reason, "changed on this computer") || !strings.Contains(reason, "repair") || strings.Contains(reason, "original Vrooli version and account") {
+		t.Fatalf("changed files reason = %q", reason)
 	}
 }

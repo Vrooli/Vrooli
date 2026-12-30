@@ -83,7 +83,7 @@ export class FakeCompanionChoice {
   private blockers(): FakeCompanionBlocker[] {
     if (this.options.companionBlockers) return this.options.companionBlockers;
     if (this.state === "unsupported") {
-      return [{ code: "unsupported_platform", detail: "Desktop availability is only for Windows x64.", setupPath: "Use a Windows 64-bit computer." }];
+      return [{ code: "unsupported_platform", detail: "This Onboarding switch is only for Windows x64.", setupPath: "On GNOME or KDE Wayland, run Vrooli setup with Device Control in your desktop login." }];
     }
     if (this.state === "blocked") {
       if (this.managedConnection()) {
@@ -134,7 +134,7 @@ export class FakeCompanionChoice {
       canDisable,
       requiresLocalOwnerPrompt: this.state === "available" || this.selected,
       grantsAccess: false,
-      detail: this.state === "unsupported" ? "Desktop availability is only for Windows x64."
+      detail: this.state === "unsupported" ? "This Onboarding switch is only for Windows x64."
         : this.state === "blocked" ? "This computer cannot be turned on for desktop sharing yet."
           : this.state === "available" ? "This computer is available for desktop sharing."
             : "Desktop availability is off for this computer.",

@@ -314,6 +314,40 @@
           "rationale": "Retention receipts are operational state and are safe to recreate; keep recent history for diagnosis."
         }
       },
+      "legacy_browser_recordings": {
+        "rung": "pinned",
+        "platforms": [
+          "linux"
+        ],
+        "path": "$USER_DATA_DIR/vrooli/browser-automation-studio/recordings",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Preserve historical Browser Automation Studio recordings outside current Device Control retention until migration provenance is verified.",
+        "budget": {
+          "max_bytes": "9GiB",
+          "rationale": "Review threshold based on 7 GiB observed on 2026-12-29."
+        }
+      },
+      "legacy_browser_captures": {
+        "rung": "pinned",
+        "platforms": [
+          "linux"
+        ],
+        "path": "$USER_HOME/.vrooli/data/vrooli/browser-automation-studio/captures",
+        "kind": "dir",
+        "class": "data",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "These Browser Automation Studio captures predate the migration. Verify references against the migration ledger before any removal.",
+        "budget": {
+          "max_bytes": "10GiB",
+          "rationale": "Review threshold based on 8.7 GiB observed on 2026-12-29."
+        }
+      },
       "recordings": {
         "rung": "owned",
         "kind": "dir",

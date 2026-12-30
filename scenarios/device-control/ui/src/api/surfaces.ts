@@ -5,8 +5,11 @@ import { request, requestRaw, studioResponse } from "./client";
 import { restrictPreviews } from "../app/previews";
 import type { Device } from "./deviceControl";
 import { hasTransportKind } from "./topology";
+import { computersKey, useComputersLiveChanges } from "./computersLive";
 import { scenarioOrigin } from "./scenarioOrigin";
-import { useVisibleQuery } from "./visibleQuery";
+import { useDocumentVisible, useVisibleQuery } from "./visibleQuery";
+
+export { computersKey } from "./computersLive";
 
 export type BrowserProvider = "managed" | "browserbase";
 
@@ -196,7 +199,6 @@ const root = "/api/v1/surfaces";
 const route = (id: string) => `${root}/${encodeURIComponent(id)}`;
 export const detailPath = (id: string) => `/devices/${encodeURIComponent(id)}`;
 export const surfacesKey = ["surfaces"] as const;
-export const computersKey = ["linked-computers"] as const;
 export const surfaceKey = (id: string) => ["surface", id] as const;
 
 // Browser origin is useful context. Paths and query parameters can
@@ -294,13 +296,51 @@ interface DesktopInventory {
   unavailable?: boolean;
 }
 
+export function windowsSharingIssue(computer: LinkedComputer) {
+  if (
+    computer.os !== "windows" || !computer.online || computer.readiness !== "setup_needed" ||
+    computer.can_view !== false || computer.can_control !== false || computer.screen?.available
+  ) return;
+  switch (computer.reason) {
+    case "windows_companion_listener_failed":
+    case "windows_companion_unreachable":
+      return "windowsSharingConnection";
+    case "windows_sharing_not_approved":
+      return "windowsSharingOff";
+    case "windows_companion_stopped":
+    case "no_interactive_session":
+      return "windowsSharingStopped";
+    case "companion_probe_failed":
+      if (computer.recovery === "open_companion_in_windows_login" || computer.recovery === "approve_on_windows_then_refresh") {
+        return "windowsSharingCheck";
+      }
+  }
+}
+
+// A local Windows sharing choice does not change node presence. A visible
+// roster can request a fresh observation after Bridge's 15s cache expires.
+// Inspect never starts the companion or a screen session.
+export function computerRefreshInterval(visible: boolean, live: boolean, roster?: DesktopInventory) {
+  if (!visible) return false;
+  if (roster && !roster.unavailable) {
+    // A repeated observation with the same outcome won't advance the cursor.
+    if (roster.computers.some((computer) => computer.online && computer.reason === "probe_pending")) return 1500;
+    if (roster.computers.some((computer) =>
+      windowsSharingIssue(computer) === "windowsSharingCheck" ||
+      (computer.online && computer.reason === "windows_companion_unreachable")
+    )) return 16000;
+  }
+  return live ? false : 15000;
+}
+
 export function useComputers() {
-  const visible = useVisibleQuery(computersKey);
+  const visible = useDocumentVisible();
+  const live = useComputersLiveChanges(visible);
   return useQuery({
     queryKey: computersKey,
     queryFn: ({ signal }) => request<DesktopInventory>(root + "/desktop/computers", { signal }),
     staleTime: 5000,
-    refetchInterval: visible ? 15000 : false,
+    refetchInterval: ({ state }) => computerRefreshInterval(visible, live, state.data),
     refetchOnWindowFocus: false,
     retry: false,
   });

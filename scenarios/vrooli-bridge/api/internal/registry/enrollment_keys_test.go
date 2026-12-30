@@ -60,3 +60,32 @@ func TestEnrollmentKeyRequiresLiveRegistryAndPairing(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, revoked.EnrollmentKeyDigest)
 }
+
+func TestPairedControllerAuthenticatesOnlyForPresence(t *testing.T) {
+	ctx := t.Context()
+	public, private, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	keys := &pairedKey{public, true}
+	nodes := mocks.NewFakeRepository()
+	reg := registry.NewService(nodes, registry.WithEnrollmentKeys(keys))
+	now := time.Now()
+	const id = "controller"
+	proof := ed25519.Sign(private, nodeauth.SigningPayload(id, now))
+	verify := func() error { return nodeauth.NewVerifier(reg.PresenceKeys()).Verify(ctx, id, now, proof) }
+	for _, kind := range []string{registry.KindSSH, registry.KindAttached} {
+		nodes.Seed(registry.Node{ID: id, Kind: kind})
+		require.ErrorIs(t, verify(), nodeauth.ErrUnknownNode)
+	}
+	nodes.Seed(registry.Node{ID: id, Kind: registry.KindControlPlane})
+	require.NoError(t, verify())
+	require.ErrorIs(t, nodeauth.NewVerifier(reg).Verify(ctx, id, now, proof), nodeauth.ErrUnknownNode)
+	n, err := reg.Get(ctx, id)
+	require.NoError(t, err)
+	require.Empty(t, n.EnrollmentKeyDigest)
+	keys.active = false
+	require.ErrorIs(t, verify(), nodeauth.ErrUnknownNode)
+	keys.active = true
+	_, err = reg.Revoke(ctx, id)
+	require.NoError(t, err)
+	require.ErrorIs(t, verify(), nodeauth.ErrUnknownNode)
+}

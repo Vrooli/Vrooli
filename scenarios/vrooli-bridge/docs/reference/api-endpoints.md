@@ -97,6 +97,27 @@ and for apps acting for the owner.
 Nodes move the pieces under `/api/v1/channel/folders/`, with their own
 signature. Another node's transfer does not exist for them.
 
+## Roster live changes
+
+`POST /vrooli.live_change.v1.ChangeFeedService/WatchChanges` watches the same
+owner-visible roster returned by `ListNodes`.
+
+| | |
+|---|---|
+| **Auth** | Same owner gate as `ListNodes` (`RequireOwner`) re-checked on every read. |
+| **Request** | `WatchChangesRequest { after: string }` — only the caller's last opaque cursor. |
+| **Response** | `WatchChangesResponse { cursor: string }` — opaque `ScopedCursor` for the roster dataset; `Cache-Control: no-store`. |
+| **Wakes on** | Stable node identity/name/OS/arch/revision/endpoint/deployment changes, capability or capability-inventory changes, scope/own-limit permission changes, enrollment-generation changes, revocation, and stable live readiness booleans (online/status, HeartbeatFresh independently of online, ChannelHeld, ProtocolCompatible, Dispatchable). |
+| **Ignores** | Heartbeat, probe, and update timestamps; derived ages; record ordering; secret material; and per-node older-self lookups (normal `ListNodes` derives those after enrollment/revocation changes). |
+| **Errors** | Unauthenticated when no owner identity is present; Unavailable on internal read failure; Canceled/DeadlineExceeded on request cancellation; InvalidArgument for an overlong `after`. |
+
+The stream returns immediately when `after` is empty or differs from the
+current cursor. When `after` matches, the shared `livechange` handler holds for
+at most eight seconds, re-reading roughly every 400 ms, and returns the changed
+cursor or the same cursor at timeout. Clients then re-read `ListNodes`. Bridge
+adds no store, migration, probe, publication, anonymous route, or extra watcher
+loop.
+
 ## Readings
 
 `/vrooli.vrooli_bridge.v1.readings.ReadingsService/ListReadings` returns the last

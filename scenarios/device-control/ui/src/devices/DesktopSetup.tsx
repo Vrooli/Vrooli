@@ -1,27 +1,31 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useLayoutEffect, useState } from "react";
-import { ChevronRight, Laptop, Monitor, Plus, RotateCw } from "lucide-react";
+import { useEffect, useId, useRef, useLayoutEffect, useState } from "react";
+import { ChevronRight, Laptop, Monitor, Plus, RotateCw, X } from "lucide-react";
 import { useLocation, useSearchParams, Link } from "react-router-dom";
 import { ConnectionArt } from "./ConnectionArt";
 import { Cover } from "./Cover";
-import { displayLabel } from "./identity";
+import { computerInfo, computerName } from "./identity";
 import { usePreferences } from "../app/preferences";
-import { desktopURL, type LinkedComputer, setupDesktop, surfacesKey, useComputers } from "../api/surfaces";
-import { computerAvailable, computerState, computerStateLabel, type ComputerState } from "./computerState";
+import {
+  desktopURL,
+  type LinkedComputer,
+  windowsSharingIssue,
+  setupDesktop,
+  surfacesKey,
+  useComputers,
+} from "../api/surfaces";
+import {
+  computerAvailable,
+  computerManagedInventoryOnly,
+  computerState,
+  computerStateLabel,
+  type ComputerState,
+} from "./computerState";
 import "./desktop.css";
 import { Failure } from "../components/Feedback";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
-
-const systems: Record<string, string> = { macos: "macOS", linux: "Linux", windows: "Windows" };
-
-export function computerName(computer: LinkedComputer) {
-  return displayLabel(computer.name) || systems[computer.os];
-}
-export function computerInfo(computer: LinkedComputer) {
-  return systems[computer.os] ?? displayLabel(computer.os) ?? "";
-}
 
 export function ComputerCard({
   computer,
@@ -40,12 +44,14 @@ export function ComputerCard({
   const location = useLocation();
   const search = new URLSearchParams(params);
   search.set("computer", computer.id);
+  const previous: unknown = location.state;
   const linkState = {
-    ...(typeof location.state === "object" && location.state !== null ? location.state : {}),
+    ...(typeof previous === "object" && previous !== null ? previous : {}),
     computerSelection: computer.id,
   };
   const name = computerName(computer);
   const state = computerState(computer, stale);
+  const sharingIssue = state === "setup" ? windowsSharingIssue(computer) : undefined;
   return (
     <article className="device computer-card" data-offline={!computerAvailable(state)}>
       {!compact && <Cover kind="desktop" hidden={privateCovers} id={computer.id} variant={variant} />}
@@ -63,6 +69,7 @@ export function ComputerCard({
           </h2>
           <small>
             {computerInfo(computer)} · {t(strings.computers.remote)}
+            {state === "setup" && computer.online && ` · ${t(strings.computers.online)}`}
           </small>
         </div>
         <div className="availability">
@@ -71,7 +78,69 @@ export function ComputerCard({
         </div>
         <ChevronRight size={18} aria-hidden className="back-arrow" />
       </div>
+      {sharingIssue && (
+        <p className="sharing-check">{t(strings.computers[sharingIssue], { name })}</p>
+      )}
     </article>
+  );
+}
+
+function ManagedInventoryGuidance({
+  computer,
+  close,
+}: {
+  computer: LinkedComputer;
+  close: () => void;
+}) {
+  const { t } = useTranslation();
+  const titleId = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const name = computerName(computer) || t(strings.kind.desktop);
+  const copy = strings.computers.managedInventory;
+  // Focus enters the guidance and returns to the opener when the native
+  // dialog is still connected, even if the browser opened it from a deep link.
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    element.showModal();
+    closeButton.current?.focus();
+    return () => {
+      element.close();
+      if (opener?.isConnected) opener.focus();
+    };
+  }, []);
+  return (
+    <dialog
+      aria-labelledby={titleId}
+      className="sheet computer-guidance"
+      ref={dialog}
+      onCancel={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+      }}
+    >
+      <div className="sheet-title row">
+        <h2 className="grow guidance-heading" id={titleId}>
+          <bdi>{name}</bdi>
+          <span>{t(strings.computers.needsSetup)}</span>
+        </h2>
+        <button
+          aria-label={t(strings.common.close)}
+          className="ghost icon"
+          onClick={close}
+          ref={closeButton}
+          type="button"
+        >
+          <X size={20} aria-hidden />
+        </button>
+      </div>
+      <div className="stack computer-guidance-body">
+        <p>{t(computer.os === "windows" ? copy.windows : copy.other, { name })}</p>
+      </div>
+    </dialog>
   );
 }
 
@@ -91,13 +160,33 @@ export function ComputerViewer({
   close: () => void;
 }) {
   const { t } = useTranslation();
+  const currentState = state ?? (computer ? computerState(computer) : undefined);
+  const managedComputer =
+    computer && currentState === "setup" && computerManagedInventoryOnly(computer) ? computer : undefined;
+  const managed = !!managedComputer;
+  const wasManaged = useRef(managed);
+  useLayoutEffect(() => {
+    if (managed) wasManaged.current = true;
+  }, [managed]);
+  // A guidance dialog never becoming a live viewer is a state transition the
+  // owner did not choose. Close it and let them choose again; never auto-open.
+  const withdrewManaged = wasManaged.current && !managed;
+  const dismissed = useRef(false);
+  useEffect(() => {
+    if (!withdrewManaged || dismissed.current) return;
+    dismissed.current = true;
+    close();
+  }, [close, withdrewManaged]);
+  if (managedComputer) {
+    return <ManagedInventoryGuidance computer={managedComputer} close={close} />;
+  }
+  if (withdrewManaged) return null;
   let url;
   try {
     if (origin) url = desktopURL(origin, node ? { node } : link ? { link: true } : undefined);
   } catch {
     /* Only a validated sibling may receive the handshake. */
   }
-  const currentState = state ?? (computer ? computerState(computer) : undefined);
   const heading = computer ? computerName(computer) : undefined;
   const context = currentState ? t(computerStateLabel(currentState)) : undefined;
   return url ? (
@@ -190,6 +279,7 @@ export function DesktopSetup({ local }: { local: () => void }) {
       </button>
       {choice && !selectionLost && (
         <ComputerViewer
+          key={choice.kind === "computer" ? selected?.id : choice.kind}
           origin={roster.data?.origin}
           link={choice.kind === "add"}
           node={choice.kind === "computer" ? selected?.id : undefined}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -65,6 +66,46 @@ type programState struct {
 	updated  time.Time
 	// source is the file the current operation installs, if any.
 	source string
+	// kind is the current operation's request kind. Inspect transitions are
+	// transient probes and must not replace the last observed terminal state.
+	kind companionv1.CompanionOperationKind
+	// lastTerminal is the last terminal desktop observation, preserved while
+	// an asynchronous inspect probe is pending.
+	lastTerminal *DesktopObservation
+}
+
+// DesktopObservation is the stable, owner-safe projection of one desktop
+// companion observation. Operation IDs, distribution IDs and timestamps are
+// deliberately absent so repeated reads and equivalent receipts stay stable.
+type DesktopObservation struct {
+	NodeID          string
+	Version         string
+	State           companionv1.CompanionState
+	ReasonCode      string
+	Recovery        string
+	UserLaunchAgent bool
+}
+
+func observationOf(nodeID string, op *companionv1.CompanionOperation) *DesktopObservation {
+	if op == nil {
+		return nil
+	}
+	if nodeID == "" {
+		nodeID = op.GetNodeId()
+	}
+	return &DesktopObservation{
+		NodeID:          nodeID,
+		Version:         op.GetVersion(),
+		State:           op.GetState(),
+		ReasonCode:      op.GetReasonCode(),
+		Recovery:        op.GetRecovery(),
+		UserLaunchAgent: op.GetUserLaunchAgent(),
+	}
+}
+
+func terminalState(state companionv1.CompanionState) bool {
+	return state != companionv1.CompanionState_COMPANION_STATE_UNSPECIFIED &&
+		state != companionv1.CompanionState_COMPANION_STATE_INSTALLING
 }
 
 type Manager struct {
@@ -191,6 +232,9 @@ func (m *Manager) Deliver(response *companionv1.CompanionResponse) bool {
 	op.UserLaunchAgent = response.UserLaunchAgent
 	op.ObservedAt = proto.CloneOf(response.ObservedAt)
 	state.updated = m.now()
+	if terminalState(op.State) {
+		state.lastTerminal = observationOf(response.GetNodeId(), op)
+	}
 	return true
 }
 
@@ -320,6 +364,7 @@ func (m *Manager) Do(ctx context.Context, r Request) (*companionv1.CompanionOper
 	}
 	op := &companionv1.CompanionOperation{OperationId: cmd.OperationId, NodeId: node, ServiceId: cmd.ServiceId, Version: cmd.Version, State: installing, ReasonCode: r.pending(), Recovery: "await_node_lifecycle_receipt", ObservedAt: timestamppb.New(now)}
 	state.current, state.updated, state.pending, state.source = op, now, nil, r.Source
+	state.kind = r.Kind
 	if m.pusher == nil {
 		defer state.mu.Unlock()
 		return state.failure(now, "companion_transport_unavailable", "connect_the_node_agent"), nil
@@ -399,5 +444,42 @@ func (s *programState) failure(now time.Time, reason, recovery string) *companio
 	s.current.ReasonCode = reason
 	s.current.Recovery = recovery
 	s.current.ObservedAt = timestamppb.New(now)
+	s.lastTerminal = observationOf(s.current.GetNodeId(), s.current)
 	return proto.CloneOf(s.current)
+}
+
+// DesktopObservations returns the read-only desktop companion projection for
+// the roster watch cursor. It locks each state just long enough to copy the
+// stable fields and never starts probes, changes state, or reads time.
+func (m *Manager) DesktopObservations() []DesktopObservation {
+	out := make([]DesktopObservation, 0)
+	m.programs.Range(func(key, value any) bool {
+		row, ok := key.(program)
+		if !ok || row.service != managedservice.Desktop {
+			return true
+		}
+		state, ok := value.(*programState)
+		if !ok {
+			return true
+		}
+		state.mu.Lock()
+		var observation *DesktopObservation
+		if state.current != nil {
+			if state.current.GetState() == installing && state.kind == inspect {
+				if state.lastTerminal != nil {
+					copied := *state.lastTerminal
+					observation = &copied
+				}
+			} else {
+				observation = observationOf(row.node, state.current)
+			}
+		}
+		state.mu.Unlock()
+		if observation != nil {
+			out = append(out, *observation)
+		}
+		return true
+	})
+	sort.Slice(out, func(i, j int) bool { return out[i].NodeID < out[j].NodeID })
+	return out
 }

@@ -5,6 +5,7 @@ import { useApi } from "../api/context";
 import { t } from "../i18n";
 import { levelWord } from "../lib/computers";
 import { refusal } from "./useChange";
+import { COMPUTERS_LIST_KEY } from "./useComputersLive";
 import { useMayChangeHere } from "./useLibrary";
 import { useNotice } from "./useNotice";
 import { usePicture } from "./usePicture";
@@ -17,7 +18,7 @@ const MOVE_MS = 1_000;
 
 export function useComputers() {
   const { computers } = useApi();
-  return useQuery({ queryKey: [COMPUTERS, "list"], queryFn: ({ signal }) => computers.list({ signal }), staleTime: LIST_MS, refetchInterval: LIST_MS });
+  return useQuery({ queryKey: COMPUTERS_LIST_KEY, queryFn: ({ signal }) => computers.list({ signal }), staleTime: LIST_MS, refetchInterval: LIST_MS });
 }
 
 /** The cards alone, for a screen that only wants a name or a choice. */

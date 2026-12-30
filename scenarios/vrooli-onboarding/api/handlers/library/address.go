@@ -159,12 +159,20 @@ func withTarget(page, target string) string {
 
 // openElsewhere gives the published address of an app on another computer. That
 // computer answers with its own address, which opens nothing here.
-func openElsewhere(reach targetproxy.Reacher) connect.Interceptor {
+func openElsewhere(reach targetproxy.Reacher, authority *targetproxy.Authority) connect.Interceptor {
 	return connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, request connect.AnyRequest) (connect.AnyResponse, error) {
+			var shared *sharedRoute
+			if asked, ok := request.Any().(*libraryv1.OpenAppRequest); ok && asked.GetSharedDataset() {
+				var err error
+				shared, err = routeSharedOpen(ctx, authority, reach, asked, request.Header().Get("Authorization"))
+				if err != nil {
+					return nil, err
+				}
+			}
 			response, err := next(ctx, request)
 			if about, ok := request.Any().(*libraryv1.GetAppRequest); ok && err == nil {
-				return forThisCaller(ctx, response, !isHere(about.GetTarget()))
+				return forThisCaller(ctx, response, about, authority, reach, request.Header().Get("Authorization"))
 			}
 			if about, ok := request.Any().(*libraryv1.GetOverviewRequest); ok && err == nil && (!isHere(about.GetTarget()) || authz.RequireSomebody(ctx) != nil) {
 				return onlyItsOwn(response)
@@ -177,10 +185,13 @@ func openElsewhere(reach targetproxy.Reacher) connect.Interceptor {
 			if err := readAs(response.Any(), opened); err != nil {
 				return nil, connect.NewError(connect.CodeInternal, err)
 			}
+			if shared != nil {
+				return shared.answer(ctx, authority, reach, opened, request.Header().Get("Authorization"))
+			}
 			if opened.GetUrl() == "" || !onlyThere(opened.GetUrl()) {
 				return response, nil
 			}
-			if opened.Url = publishedThere(ctx, reach, asked, request.Header().Get("Authorization")); opened.Url == "" {
+			if opened.Url = publishedThere(ctx, reach, asked.GetTarget(), asked.GetAppId(), request.Header().Get("Authorization")); opened.Url == "" {
 				return nil, notOpen("")
 			}
 			return connect.NewResponse(opened), nil
@@ -204,7 +215,7 @@ func onlyItsOwn(response connect.AnyResponse) (connect.AnyResponse, error) {
 // forThisCaller leaves out of an app what the caller cannot use or may not know: a
 // log page that opens only at the other computer, and where kept copies lie, which
 // is for a person who may change that computer.
-func forThisCaller(ctx context.Context, response connect.AnyResponse, elsewhere bool) (connect.AnyResponse, error) {
+func forThisCaller(ctx context.Context, response connect.AnyResponse, asked *libraryv1.GetAppRequest, authority *targetproxy.Authority, reach targetproxy.Reacher, authorization string) (connect.AnyResponse, error) {
 	found := &libraryv1.GetAppResponse{}
 	if err := readAs(response.Any(), found); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
@@ -213,7 +224,7 @@ func forThisCaller(ctx context.Context, response connect.AnyResponse, elsewhere 
 	if detail == nil {
 		return response, nil
 	}
-	if elsewhere && onlyThere(detail.GetLogsUrl()) {
+	if !isHere(asked.GetTarget()) && onlyThere(detail.GetLogsUrl()) {
 		detail.LogsUrl = ""
 	}
 	if authz.RequireMutation(ctx) != nil {
@@ -221,29 +232,45 @@ func forThisCaller(ctx context.Context, response connect.AnyResponse, elsewhere 
 			kept.Folder = ""
 		}
 	}
+	// The remote cannot grant itself a shared-workspace action. Check the
+	// chosen host here and again on open. A missing or late answer leaves
+	// ordinary app details available without advertising the extra action.
+	detail.CanOpenSharedDataset = false
+	app := detail.GetApp()
+	host := asked.GetTarget()
+	if !isHere(host) && found.GetComputer().GetId() == host && found.GetComputer().GetTarget() == host &&
+		app.GetId() != "" && app.GetId() == asked.GetAppId() && app.GetState() == libraryv1.AppState_APP_STATE_ON &&
+		!app.GetEligibility().GetRequiresDesktopWindow() {
+		probe, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		_, _, err := sharedPreflight(probe, authority, reach, app.GetId(), host, authorization)
+		detail.CanOpenSharedDataset = err == nil && probe.Err() == nil
+	}
 	return connect.NewResponse(found), nil
 }
 
 // publishedThere asks another computer for the published address of its app.
-func publishedThere(ctx context.Context, reach targetproxy.Reacher, asked *libraryv1.OpenAppRequest, authorization string) string {
-	body, err := proto.Marshal(&exposure.IsExposedRequest{Scenario: asked.GetAppId()})
+func publishedThere(ctx context.Context, reach targetproxy.Reacher, target, app, authorization string) string {
+	if reach == nil {
+		return ""
+	}
+	body, err := proto.Marshal(&exposure.IsExposedRequest{Scenario: app})
 	if err != nil {
 		return ""
 	}
 	said, err := reach.CallScenario(ctx, nodereach.ScenarioRequest{
-		NodeID: asked.GetTarget(), Scenario: publisher, Procedure: exposureconnect.ExposureServiceIsExposedProcedure,
+		NodeID: target, Scenario: publisher, Procedure: exposureconnect.ExposureServiceIsExposedProcedure,
 		Authorization: strings.TrimSpace(authorization), Body: body, Timeout: 5 * time.Second, MaxResponse: 64 << 10,
 	})
 	answer := &exposure.IsExposedResponse{}
 	if err != nil || proto.Unmarshal(said, answer) != nil {
-		slog.Warn("a computer does not say whether an app is published", "computer", asked.GetTarget(), "app", asked.GetAppId(), "error", err)
+		slog.Warn("a computer does not say whether an app is published", "computer", target, "app", app, "error", err)
 		return ""
 	}
-	address, err := url.Parse(answer.GetPublicUrl())
-	if !answer.GetExposed() || err != nil || address.Scheme != "https" || address.Hostname() == "" || address.User != nil {
+	if !answer.GetExposed() || !canonicalPublishedURL(answer.GetPublicUrl()) {
 		return ""
 	}
-	return answer.GetPublicUrl()
+	return strings.TrimSpace(answer.GetPublicUrl())
 }
 
 // onlyThere reports an address that works on one computer only.

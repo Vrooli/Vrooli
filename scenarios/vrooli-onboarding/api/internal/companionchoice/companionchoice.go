@@ -315,11 +315,17 @@ func (s *Service) observe(ctx context.Context) (observed, error) {
 	}}
 	if !result.status.Supported {
 		result.status.State = StateUnsupported
+		path := "Use a supported Windows x64 release to change this setting in Onboarding."
+		switch s.cfg.Platform.OS {
+		case "linux":
+			path = "On GNOME or KDE Wayland, run Vrooli setup with Device Control in your desktop login. For X11, use Device Control’s Linux companion setup."
+		case "darwin":
+			path = "Choose the desktop companion when connecting this Mac through Bridge. Review Screen Recording and Accessibility in System Settings."
+		}
+		result.status.Detail = "This Onboarding switch is only for Windows x64."
 		result.status.Blockers = append(result.status.Blockers, Blocker{
-			Code: BlockerUnsupportedPlatform, Detail: "Making this computer available for desktop sessions is supported only on Windows x64.",
-			SetupPath: "Use a supported Windows computer for desktop sessions; look-only enrollment remains available here.",
+			Code: BlockerUnsupportedPlatform, Detail: result.status.Detail, SetupPath: path,
 		})
-		result.status.Detail = "Desktop sessions are not supported on this computer."
 		return result, nil
 	}
 	home, err := s.home()
@@ -484,7 +490,7 @@ func (s *Service) finishStatus(result observed) observed {
 			result.status.Detail = "Desktop availability is not active because something in the way is not met. The policy is on but not active."
 		} else {
 			result.status.State = StateAvailable
-			result.status.Detail = "This computer is available for desktop sessions. The companion still asks for local owner approval before any session."
+			result.status.Detail = "This computer is available for desktop sessions. The companion checks local permission for this pairing. You can allow one session or remember this pairing."
 		}
 	} else {
 		result.status.Selected = false
@@ -554,7 +560,7 @@ func (s *Service) planFor(status Status, available bool) (Plan, error) {
 			plan.Action = ActionEnable
 			plan.State = StateAvailable
 			plan.RestartsAgentService = true
-			plan.Summary = "Make this computer available for desktop sessions by opting in the existing user-scoped Bridge agent service. The companion still asks locally before any session and no access is granted here."
+			plan.Summary = "Make this computer available for desktop sessions by opting in the existing user-scoped Bridge agent service. The companion checks local permission separately. You can allow one session or remember this pairing."
 		} else {
 			plan.Action = ActionBlocked
 			plan.State = StateBlocked

@@ -35,23 +35,8 @@ func Module(hub *presence.Hub, lastSeen LastSeenRecorder, verifier *nodeauth.Ver
 	for _, opt := range opts {
 		opt(&heartbeatDeps)
 	}
-	sse := newSSEHandler(sseDeps{Hub: hub, Verifier: verifier, Logger: logger, Registry: heartbeatDeps.SessionRegistry})
-	path, handler := presenceconnect.NewPresenceServiceHandler(NewHeartbeatHandler(HeartbeatDeps{
-		Hub: heartbeatDeps.Hub, LastSeen: heartbeatDeps.LastSeen,
-		CapabilityInventory: heartbeatDeps.CapabilityInventory,
-		Verifier:            heartbeatDeps.Verifier, Logger: heartbeatDeps.Logger,
-		DeliveryAckRecorder: heartbeatDeps.DeliveryAckRecorder, Audit: heartbeatDeps.Audit,
-		SessionManager: heartbeatDeps.SessionManager, SessionPush: heartbeatDeps.SessionPush,
-		RelayResponses: heartbeatDeps.RelayResponses, CredentialReceipts: heartbeatDeps.CredentialReceipts,
-		ArtifactReceipts:                      heartbeatDeps.ArtifactReceipts,
-		ClosureShipmentReceipts:               heartbeatDeps.ClosureShipmentReceipts,
-		ClosureShipmentReceiptTargetValidator: heartbeatDeps.ClosureShipmentReceiptTargetValidator,
-		CompanionArtifactReceipts:             heartbeatDeps.CompanionArtifactReceipts,
-		ScenarioResponses:                     heartbeatDeps.ScenarioResponses,
-		InteractiveSignals:                    heartbeatDeps.InteractiveSignals,
-		CompanionResponses:                    heartbeatDeps.CompanionResponses,
-		Readings:                              heartbeatDeps.Readings,
-	}))
+	sse := newSSEHandler(sseDeps{Hub: hub, Verifier: heartbeatDeps.presenceAuth(), Logger: logger, Registry: heartbeatDeps.SessionRegistry})
+	path, handler := presenceconnect.NewPresenceServiceHandler(NewHeartbeatHandler(heartbeatDeps))
 	return module.Module{
 		Name: "channel",
 		Mount: func(r *mux.Router) {

@@ -63,7 +63,7 @@ func testConsentTransport(t *testing.T, private bool) {
 	authority := &AgentManagerTabConsentAuthority{RunContext: &AgentManagerRunContext{BaseURL: server.URL}, ServiceTokens: browserEvidenceTestTokenSource("tab-consent-service-token")}
 	if private {
 		authority.ServiceTokens = nil
-		authority.private = &http.Client{Transport: consentTestTransport{server.Config.Handler}}
+		authority.private = &http.Client{Transport: consentTestTransport{server.Config.Handler}, Timeout: 10 * time.Second}
 	}
 	ctx := WithBrowserAgentCredentials(context.Background(), "signed-run-token", "grant-1")
 	receipt, err := authority.IssueBrowserTabConsent(ctx, TabConsentRequest{DedicatedAgentTab: private,

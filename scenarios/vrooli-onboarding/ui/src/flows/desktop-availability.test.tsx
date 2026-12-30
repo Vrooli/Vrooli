@@ -28,6 +28,8 @@ describe("optional desktop availability", () => {
     expect(await screen.findByRole("heading", { name: "Desktop availability" })).toBeInTheDocument();
     expect(screen.getByText(/Device Control should show a linked computer even before anyone shares a screen/)).toBeInTheDocument();
     expect(screen.getByText(/active sign-in, consent, sharing status and permissions granted separately/)).toBeInTheDocument();
+    expect(await screen.findByText(/Making this computer available for Device Control needs the full local Vrooli installation with the desktop companion/)).toBeInTheDocument();
+    expect(await link("Full local Vrooli")).toHaveAttribute("href", "/rules/full");
     expect(await screen.findByText("Off for this computer")).toBeInTheDocument();
     expect(library.managed.companion.reads.length).toBeGreaterThan(0);
     expect(library.managed.companion.reviews).toEqual([]);
@@ -37,7 +39,7 @@ describe("optional desktop availability", () => {
     expect(screen.getByText(/Turns on desktop availability for this computer/)).toBeInTheDocument();
     expect(screen.getByText(/Nothing is shared, no session starts and no permission is granted by this choice/)).toBeInTheDocument();
     expect(screen.getByText("Restarts after you confirm")).toBeInTheDocument();
-    expect(screen.getByText("Still needed on this computer")).toBeInTheDocument();
+    expect(screen.getByText("Allow one session or remember this pairing on Windows")).toBeInTheDocument();
     expect(screen.getByText("Grants access").parentElement).toHaveTextContent("No");
     expect(library.managed.companion.reviews).toEqual([{ available: true }]);
     expect(library.managed.companion.confirms).toEqual([]);
@@ -69,6 +71,8 @@ describe("optional desktop availability", () => {
     const unsupported = renderAt("/rules/platform", { companionChoice: "unsupported", companionVerified: false });
     expect(await screen.findByText("Not for this computer")).toBeInTheDocument();
     expect((await screen.findAllByText(/only for Windows x64/)).length).toBeGreaterThan(0);
+    expect(screen.getByText(/GNOME or KDE Wayland/)).toBeInTheDocument();
+    expect(screen.queryByText(/The small Windows connection cannot turn it on/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Preview turning on" })).toBeNull();
     expect(unsupported.library.managed.companion.reviews).toEqual([]);
     cleanup();

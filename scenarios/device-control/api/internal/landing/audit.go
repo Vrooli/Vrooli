@@ -25,12 +25,21 @@ import (
 
 type Auditor = rpc.LighthouseServiceClient
 
-func LocalAuditor() Auditor {
-	client := &http.Client{
+const (
+	anonymousLoadBudget = 90 * time.Second
+	reviewedPageBudget  = 35 * time.Second
+)
+
+func localAuditorClient() *http.Client {
+	return &http.Client{
 		Transport:     localhttp.NewTransport(localhttp.ScenarioNamespace("performance-health"), false),
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		Timeout:       anonymousLoadBudget,
 	}
-	return rpc.NewLighthouseServiceClient(client, localhttp.BaseURL, connect.WithReadMaxBytes(64<<10))
+}
+
+func LocalAuditor() Auditor {
+	return rpc.NewLighthouseServiceClient(localAuditorClient(), localhttp.BaseURL, connect.WithReadMaxBytes(64<<10))
 }
 
 var (
@@ -155,11 +164,11 @@ func (target Route) Measure(ctx context.Context, auditor Auditor) (*Scores, stri
 		return nil, "owner_unavailable"
 	}
 	request := &lighthouse.RunLighthouseRequest{Scenario: target.Scenario, RoutePath: target.Path, ColdLoads: 3}
-	budget := 90 * time.Second
+	budget := anonymousLoadBudget
 	if target.reviewedURL != "" {
 		// Omit RoutePath so a pre-origin-binding owner fails closed.
 		request.RoutePath, request.ReviewedUrl, request.ColdLoads = "", target.reviewedURL, 1
-		budget = 35 * time.Second
+		budget = reviewedPageBudget
 	}
 	started := time.Now()
 	bounded, cancel := context.WithTimeout(ctx, budget)

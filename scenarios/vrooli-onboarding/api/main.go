@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/preflight"
@@ -25,22 +24,27 @@ import (
 )
 
 func main() {
-	// A source-free packaged app must pin the runtime-home authority compiled
-	// into it before any consumer resolves operator state or the ownership
-	// ledger. Source/developer builds carry no compiled authority and keep
-	// resolving from their source contract.
-	if err := releaseinstall.BootstrapRuntimeHome(installation.Packaged()); err != nil {
-		failStartup("configure compiled runtime home", err)
-	}
-	// Preflight checks - must be first, before any initialization
+	// Preflight is the first statement so lifecycle supervision is enforced
+	// before anything resolves operator state or ownership. A packaged process
+	// carries a compiled runtime-home pin and is immutable, so it must not
+	// discover source or evaluate/rebuild staleness from an inherited root or
+	// a nearby checkout. Developer builds keep the source staleness check.
 	if preflight.Run(preflight.Config{
-		ScenarioName: "vrooli-onboarding",
+		ScenarioName:     "vrooli-onboarding",
+		DisableStaleness: installation.Packaged(),
 	}) {
 		return // Process was re-exec'd after rebuild
 	}
+	// A source-free packaged app must pin the runtime-home authority compiled
+	// into it before any consumer resolves operator state or the ownership
+	// ledger. Missing or malformed compiled authority still fails closed even
+	// though preflight skipped source discovery for the packaged process.
+	if err := releaseinstall.BootstrapRuntimeHome(installation.Packaged()); err != nil {
+		failStartup(startupRuntimeHome, err)
+	}
 
 	if err := installation.UseStateRoots(); err != nil {
-		failStartup("configure operator state roots", err)
+		failStartup(startupStateRoots, err)
 	}
 
 	// Runner mode executes one accepted apply run and exits. It is deliberately
@@ -55,14 +59,14 @@ func main() {
 		return
 	}
 	if err := engine.PrepareRunner(); err != nil {
-		failStartup("prepare apply runner executable", err)
+		failStartup(startupRunner, err)
 	}
 	// Keep the file-only API inside api-core's routed storage contract. The
 	// operatorstate service performs the actual request-scoped selection; this
 	// startup probe makes the seam explicit to storage-manager's static checker.
 	ctx := context.Background()
 	if _, err := installation.StateRoots.Pick(ctx, storage.ClassState); err != nil {
-		failStartup("route operator state roots", err)
+		failStartup(startupStateRoute, err)
 	}
 	if err := engine.Tidy(); err != nil {
 		slog.Default().Warn("onboarding apply retention cleanup unavailable", "error", err)
@@ -84,7 +88,7 @@ func main() {
 	}
 	srv := server.New(signin.Config())
 	devrouting.RegisterWithFileRoots(srv, routingDB, installation.StateRoots)
-	handler := apihttp.TestModeMiddleware(srv.Handler())
+	handler := srv.Handler()
 	if repoRoot, err := repocontract.ResolveRepoRoot(); err == nil {
 		go searchregister.Register(ctx, searchregister.Config{
 			ScenarioID:     "vrooli-onboarding",
@@ -109,12 +113,48 @@ func main() {
 	}
 }
 
-// Keep private filesystem details out of the supervised startup report.
-func failStartup(stage string, err error) {
-	if os.Getenv("VROOLI_DESKTOP_MODE") == "true" {
-		fmt.Fprintf(os.Stderr, "%s failed\n", stage)
-	} else {
-		fmt.Fprintf(os.Stderr, "%s: %v\n", stage, err)
+type startupStage string
+
+const (
+	startupRuntimeHome startupStage = "runtime_home"
+	startupStateRoots  startupStage = "state_roots"
+	startupRunner      startupStage = "runner_prepare"
+	startupStateRoute  startupStage = "state_route"
+)
+
+func startupStageCode(stage startupStage) string {
+	switch stage {
+	case startupRuntimeHome, startupStateRoots, startupRunner, startupStateRoute:
+		return string(stage)
+	default:
+		return "unknown"
 	}
+}
+
+func startupStageLabel(stage startupStage) string {
+	switch stage {
+	case startupRuntimeHome:
+		return "configure compiled runtime home"
+	case startupStateRoots:
+		return "configure operator state roots"
+	case startupRunner:
+		return "prepare apply runner executable"
+	case startupStateRoute:
+		return "route operator state roots"
+	default:
+		return "startup"
+	}
+}
+
+func startupFailure(stage startupStage, err error, desktop bool) string {
+	if desktop {
+		return fmt.Sprintf("STARTUP_STAGE=%s\n", startupStageCode(stage))
+	}
+	return fmt.Sprintf("%s: %v\n", startupStageLabel(stage), err)
+}
+
+// Keep private filesystem details out of the supervised startup report.
+func failStartup(stage startupStage, err error) {
+	_, _ = fmt.Fprint(os.Stderr, startupFailure(stage, err, os.Getenv("VROOLI_DESKTOP_MODE") == "true"))
 	os.Exit(preflight.StartupExitCode(err))
 }

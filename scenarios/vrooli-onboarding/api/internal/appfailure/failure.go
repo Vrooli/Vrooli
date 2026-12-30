@@ -5,52 +5,15 @@
 package appfailure
 
 import (
-	"errors"
-
-	"github.com/vrooli/vrooli/internal/appdata"
 	"github.com/vrooli/vrooli/internal/appinstall"
 )
 
-const (
-	busySentence           = "This app is being changed right now. Try again in a moment."
-	planChangedSentence    = "Something changed since you were asked, so nothing was done. Look at the changes again."
-	blockedSentence        = "This cannot be done now."
-	needsPersonSentence    = "A person has to say yes to this, in Vrooli."
-	removalChangedSentence = "The files changed during removal. The changed files were kept."
-	unknownSentence        = "Vrooli could not check this app change. Nothing was changed."
-)
+const unknownSentence = "Vrooli could not check this app change. Nothing was changed."
 
 // Sentence returns the owner-approved sentence of a supported typed app
 // failure. It never derives text from an unknown error's message.
 func Sentence(err error) (string, bool) {
-	if err == nil {
-		return "", false
-	}
-	var pathErr *appdata.DesktopPathError
-	if errors.As(err, &pathErr) {
-		return pathErr.Error(), true
-	}
-	var detail *appinstall.DetailError
-	if errors.As(err, &detail) && detail.Sentence != "" {
-		return detail.Sentence.Error(), true
-	}
-	var refusal appdata.Refusal
-	if errors.As(err, &refusal) && refusal != "" {
-		return refusal.Error(), true
-	}
-	switch {
-	case errors.Is(err, appinstall.ErrBusy):
-		return busySentence, true
-	case errors.Is(err, appinstall.ErrPlanChanged):
-		return planChangedSentence, true
-	case errors.Is(err, appinstall.ErrBlocked):
-		return blockedSentence, true
-	case errors.Is(err, appinstall.ErrNeedsPerson):
-		return needsPersonSentence, true
-	case errors.Is(err, appdata.ErrRemovalChanged):
-		return removalChangedSentence, true
-	}
-	return "", false
+	return appinstall.FailureSentence(err)
 }
 
 // Error carries a person-safe sentence while keeping the original cause for

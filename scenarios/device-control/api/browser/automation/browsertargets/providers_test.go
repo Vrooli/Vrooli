@@ -48,7 +48,7 @@ func TestHostedAllocationIsExplicitBoundedAndSingleUse(t *testing.T) { // [REQ:D
 	project := uuid.NewString()
 	endpoint := "wss://connect.browserbase.com/?apiKey=fixture"
 	var posts []string
-	bb := &Browserbase{project: project, key: "test-only", seconds: 120, client: &http.Client{Transport: roundTrip(func(req *http.Request) (*http.Response, error) {
+	bb := &Browserbase{project: project, key: "test-only", seconds: 120, client: &http.Client{Timeout: 10 * time.Second, Transport: roundTrip(func(req *http.Request) (*http.Response, error) {
 		require.Equal(t, "POST", req.Method)
 		require.Equal(t, "test-only", req.Header.Get("X-BB-API-Key"))
 		var body map[string]any

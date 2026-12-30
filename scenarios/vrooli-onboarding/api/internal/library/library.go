@@ -108,10 +108,11 @@ type look struct {
 	offers    map[string]appinstall.App
 	withdrawn []string
 	// kept are the copies of what was made with an app, also with one that is gone.
-	kept     map[string][]appinstall.DataCopy
-	retained map[string]uint64
-	control  map[string]controlplane.App
-	house    house.View
+	kept               map[string][]appinstall.DataCopy
+	retained           map[string]uint64
+	verificationIssues map[string]appinstall.Verification
+	control            map[string]controlplane.App
+	house              house.View
 
 	// apps holds every app, sorted by name. byID holds the same ones.
 	apps      []*libraryv1.App
@@ -294,10 +295,11 @@ func (l *Library) compose(ctx context.Context) (*look, error) {
 	now.site, now.kept = offered.Site, offered.KeptData
 	now.withdrawn = offered.Withdrawn
 	now.retained = offered.RetainedBytes
+	now.verificationIssues = offered.Verification
 	for _, app := range offered.Apps {
 		now.offers[app.ID] = app
 	}
-	now.files.alsoUnreadable(offered.Unreadable)
+	now.files.alsoUnreadable(offered.Unreadable, offered.Verification)
 	var err error
 	if now.house, err = l.House.Get(ctx); err != nil {
 		return nil, err

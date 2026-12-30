@@ -273,12 +273,12 @@ func (e ControlPlane) RestartApp(ctx context.Context, app string) error {
 func (ControlPlane) ChangePackage(ctx context.Context, wish appinstall.Wish, digest string) error {
 	outcome, err := doors.Packages().Apply(ctx, wish, digest, func(appinstall.Progress) {})
 	if err == nil && outcome.Returned {
-		// The person reads the sentence. The technical reason goes to the log.
-		slog.Default().Warn("a package change was taken back", "app", wish.App, "action", wish.Action, "detail", outcome.Detail)
+		// The person reads the sentence. Only a bounded diagnostic code goes to the log.
+		slog.Default().Warn("a package change was taken back", "code", appinstall.FailureReturned)
 		return appfailure.Text(outcome.Sentence)
 	}
 	if err != nil {
-		slog.Default().Warn("a package change failed", "app", wish.App, "action", wish.Action, "error", err)
+		slog.Default().Warn("a package change failed", "code", appinstall.FailureCodeOf(err))
 		return appfailure.Fail(err)
 	}
 	if wish.Action == appinstall.ActionRemove {

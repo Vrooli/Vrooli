@@ -36,6 +36,13 @@ func Authorize(r *http.Request) (string, bool) {
 	return authorize(r, r.Method == http.MethodGet || r.Method == http.MethodHead)
 }
 
+// AuthorizeRead applies the same owner admission as Authorize for a read-only
+// procedure carried over POST, such as a Connect RPC. The procedure's declared
+// effect determines the required capability, never its HTTP method alone.
+func AuthorizeRead(r *http.Request) (string, bool) {
+	return authorize(r, true)
+}
+
 func authorize(r *http.Request, read bool) (string, bool) {
 	ctx := r.Context()
 	if r.URL.IsAbs() || delegated(r) {

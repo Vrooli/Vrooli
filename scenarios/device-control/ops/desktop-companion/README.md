@@ -8,27 +8,45 @@ In Web Console, open **Desktop** on the paired computer. A readiness check
 requires no screen capture. Confirm sharing with the paired user before
 selecting **Start companion**. Viewing and input are separate actions.
 
-When enrolling a presence-only computer, use `--desktop-companion`.
-For a Mac with limited outbound connectivity use
-[`--desktop-link`](../../../vrooli-bridge/docs/operations/RUNBOOK.md#macos-desktop-activation).
-This keeps a connection scoped to the approved SSH login and enrollment.
-You can check the login, display and permission state before opening a stream.
+## What setup owns
+
+The Device Control companion is the user-session component of the
+`device-control-desktop` managed service. Bridge owns authenticated delivery,
+activation and readiness. The local account owns screen permission. Seeing
+**Online** only confirms the Bridge connection.
+
+| Computer | How the helper becomes available |
+| --- | --- |
+| Windows x64 | A verified full setup with the matching signed companion offers **Desktop availability** in Onboarding. The minimal look-only connection cannot enable it. |
+| Linux | Local setup can install the user socket for GNOME or KDE Wayland when Device Control is selected. X11 has a separate [Linux setup](#linux-desktop-companion). |
+| macOS | Select `--desktop-companion` during Bridge onboarding or configure a [desktop link](../../../vrooli-bridge/docs/operations/RUNBOOK.md#macos-desktop-activation). Review Screen Recording and Accessibility for the paired account. |
 
 ### Windows
 
-Setup installs `device-control-companion.exe` in the paired user's
-`.vrooli/bin`. For a presence-only installation select `--desktop-companion`
-during onboarding. Start it from Bridge while signed in as that unelevated
-Windows user. The first prompt covers the main screen for the current
-pairing and future connections. It defaults to No. A controller key change,
-a new node ID or a different user requires a new approval. The preference
-stays in the user's Windows registry. No desktop password is needed.
+Start the installed companion through Bridge in the paired Windows account,
+signed in without elevation. **Don't allow** is the default. Closing the
+prompt or pressing Esc grants nothing. **Allow this session only** ends
+when the helper closes. **Always allow for this pairing** remembers the
+current account's choice for the main screen. A different controller key,
+node ID or Windows account requires a new approval.
 
-**Stop sharing** clears the approval. To revoke locally, close the companion
-window and run `device-control-companion.exe --forget-sharing`. Closing the
-window alone ends the current session. If the agent runs in a background
-task with no interactive login, launch the companion manually in the usual
-Windows account for a one-time session.
+Remembering the choice does not install a service or open a desktop. The
+helper still has to start in the signed-in session and answer a readiness
+check over the private local connection. An approved, reachable helper can
+offer main-screen viewing and input. The operator opens a session separately.
+
+If the helper does not answer, check the status with
+`vrooli-bridge companion inspect <node-id> --json`. A stopped process, an
+unapproved session and a failure to open the private listener have distinct
+status codes on current builds. Older agents can report only
+`companion_probe_failed`. That result cannot identify a pending prompt.
+On the laptop, `device-control-companion.exe --preflight` checks the native
+desktop without opening a session. It does not verify the Bridge connection,
+saved choice or private listener.
+
+**Stop sharing** clears the remembered choice. To revoke locally, close the
+companion and run `device-control-companion.exe --forget-sharing`.
+Closing the window alone ends the current session and retains the choice.
 
 ## macOS and minimouse qualification
 

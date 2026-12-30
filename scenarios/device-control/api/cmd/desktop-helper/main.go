@@ -16,28 +16,46 @@ import (
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/environment"
 )
 
+// standalone selects a one-shot setup command. Everything else, including
+// an unknown command, must pass the server lifecycle check before startup.
+func standalone(args []string) func(context.Context) error {
+	if len(args) == 0 {
+		return nil
+	}
+	switch args[0] {
+	case "prepare-portal-owner":
+		return func(ctx context.Context) error {
+			return preparePortalOwner(ctx, args[1:], os.Stdout, os.Stderr, desktophelper.OpenDesktopLogin)
+		}
+	case "verify-pan-enrollment":
+		return func(ctx context.Context) error {
+			return verifyPanEnrollment(ctx, args[1:], os.Stdout, os.Stderr)
+		}
+	}
+	return nil
+}
+
 func main() {
+	// The lifecycle builds a named component. Self-rebuild would select
+	// the API's main package instead. Only the two one-shot commands run
+	// outside the lifecycle and neither can fall through to the server.
+	if cmd := standalone(os.Args[1:]); preflight.Run(preflight.Config{
+		ScenarioName: "device-control", DisableStaleness: true,
+		DisableLifecycleGuard: cmd != nil,
+	}) {
+		return
+	} else if cmd != nil {
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		err := cmd(ctx)
+		cancel()
+		if err != nil && !errors.Is(err, flag.ErrHelp) {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	if len(os.Args) > 1 && os.Args[1] == "prepare-portal-owner" {
-		if err := preparePortalOwner(ctx, os.Args[2:], os.Stdout, os.Stderr, desktophelper.OpenDesktopLogin); err != nil && !errors.Is(err, flag.ErrHelp) {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		return
-	}
-	if len(os.Args) > 1 && os.Args[1] == "verify-pan-enrollment" {
-		if err := verifyPanEnrollment(ctx, os.Args[2:], os.Stdout, os.Stderr); err != nil && !errors.Is(err, flag.ErrHelp) {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		return
-	}
-	// The lifecycle builds this named component; API-default self-rebuild would
-	// select the wrong main package for the helper.
-	if preflight.Run(preflight.Config{ScenarioName: "device-control", DisableStaleness: true}) {
-		return
-	}
 	processEnv, err := desktophelper.WaitForOwner(ctx, environment.OSReader{})
 	if err != nil {
 		if ctx.Err() == nil {

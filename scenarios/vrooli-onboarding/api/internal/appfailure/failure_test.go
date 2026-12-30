@@ -6,22 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vrooli/vrooli/internal/appdata"
 	"github.com/vrooli/vrooli/internal/appinstall"
 )
 
-const unsafeFolder = "Vrooli could not verify private access to this app’s folders. Check the account and folder permissions, then try again."
-
 func TestTypedAppFailuresKeepOnlyTheSafeSentence(t *testing.T) {
 	secret := `C:\Users\alice\AppData\Local\Vrooli\secret-token`
-	pathErr := &appdata.DesktopPathError{
-		Stage: appdata.DesktopStageDirectory,
-		Role:  appdata.DesktopRoleApp,
-		Check: appdata.DesktopCheckPrivacy,
-		Err:   errors.New("open " + secret + ": access denied"),
-	}
 	detail := &appinstall.DetailError{
-		Sentence: appdata.Refusal("The package could not be read."),
+		Sentence: "The package could not be read.",
 		Detail:   errors.New("open " + secret),
 	}
 	for _, tc := range []struct {
@@ -29,12 +20,9 @@ func TestTypedAppFailuresKeepOnlyTheSafeSentence(t *testing.T) {
 		err  error
 		want string
 	}{
-		{"private path", pathErr, unsafeFolder},
-		{"wrapped private path", fmt.Errorf("check app folders: %w", pathErr), unsafeFolder},
 		{"person detail", detail, "The package could not be read."},
-		{"app refusal", fmt.Errorf("plan: %w", appdata.Refusal("This app belongs to another installation.")), "This app belongs to another installation."},
-		{"busy", fmt.Errorf("apply: %w", appinstall.ErrBusy), busySentence},
-		{"plan changed", appinstall.ErrPlanChanged, planChangedSentence},
+		{"busy", fmt.Errorf("apply: %w", appinstall.ErrBusy), "This app is being changed right now. Try again in a moment."},
+		{"plan changed", appinstall.ErrPlanChanged, "Something changed since you were asked, so nothing was done. Look at the changes again."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, ok := Sentence(tc.err)
@@ -48,7 +36,7 @@ func TestTypedAppFailuresKeepOnlyTheSafeSentence(t *testing.T) {
 			if safe.Error() != tc.want {
 				t.Fatalf("Fail = %q; want %q", safe, tc.want)
 			}
-			if !errors.Is(safe, tc.err) && !errors.As(safe, new(*appdata.DesktopPathError)) && !errors.As(safe, new(*appinstall.DetailError)) {
+			if !errors.Is(safe, tc.err) {
 				t.Fatalf("Fail dropped the original cause for %s", tc.name)
 			}
 		})

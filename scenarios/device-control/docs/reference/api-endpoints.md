@@ -7,6 +7,7 @@ Start with [the endpoint catalog](../../.vrooli/endpoints.json). It lists public
 | [Surfaces](../../api/internal/surfaces/module.go) under `/api/v1/surfaces` | Inventory, sessions, interactions, media, recording and reconnect | Scoped to the caller and selected target. A preview grants no input authority. |
 | [Workbench](../../api/internal/workbench/module.go) under `/api/v1/workbench` | Catalog, revisions, validation, runs and schedules | Review the exact revision and environment before a run. |
 | [Verifications](../../api/internal/verification/module.go) under `/api/v1/verifications` | Preflight, submit and retrieve evidence | Keep private and purchased jobs separate. A buyer can retrieve only the purchased result within its lifetime. |
+| [Live changes](../../api/handlers/live/module.go) Connect `vrooli.live_change.v1.ChangeFeedService/WatchChanges` | Follow the shared dataset cursor for connected applications | Independent human operator only, matching the desktop computers roster. No public or agent access. |
 
 A browser procedure can retain an older wire name. Discover and call it on Device Control. For a CLI or agent, start with [the browser guide](../../cli/browser/README.md). The local operator gets Studio immediately. An identified service or agent keeps its own authority. Sensitive actions use an explicit handoff.
 
@@ -60,6 +61,45 @@ returned target. Release ends control. A saved recording remains in the
 owner's library after the guest ends. Review the exact destination before
 replaying a recorded draft on a fresh guest. See [agent controls](cli-commands.md#android-controls-for-agents)
 for handoff and release behavior.
+
+## Live changes
+
+The canonical generated Connect procedure
+`/vrooli.live_change.v1.ChangeFeedService/WatchChanges` lets an open Studio
+view follow shared dataset changes. There is no REST alias. It uses the same
+independent-human admission as the desktop computers roster
+(`GET /api/v1/surfaces/desktop/computers`): the read-scope operator owner gate,
+`RequireIndependentHuman`, and no test-mode route. Public, service and agent
+callers are refused with Connect `PermissionDenied`.
+
+The request carries only `after`, the opaque cursor from the caller's previous
+response. An `after` longer than 512 bytes fails with Connect
+`InvalidArgument` without echoing it. Each call forwards once to Bridge's same
+generated `WatchChanges` procedure through Device Control's existing lazy
+Bridge reader (owner-session HTTP client and dynamic `vrooli-bridge`
+discovery). Device Control adds no local cursor, cache, companion probe or
+polling loop; Bridge owns the authenticated dataset scope and the bounded
+long-poll hold. Device Control uses the shared `livechange.NewForwardingHandler`
+for cursor limits, one-call forwarding, timeout margin, sanitization and
+no-store policy. Request cancellation propagates to Bridge. Responses and
+refusals carry `Cache-Control: no-store`, and Bridge errors are reduced to
+safe canonical Connect statuses: typed authentication and permission errors
+keep `Unauthenticated` / `PermissionDenied`, older servers keep
+`Unimplemented`, while transport and secret detail never reach the caller.
+
+### UI connection details
+
+Use the generated Connect client for the same Device Control API origin already
+used by Studio. Send `WatchChangesRequest{after}` with the last cursor observed
+for this view, persist the returned cursor byte-for-byte without parsing it,
+and issue the next request with that cursor. The call is a bounded long-poll
+(up to Bridge's eight-second hold); cancel it when the view closes or replaces
+the subscription. Do not add a URL, workspace, tenant, user, or authorization
+parameter. The UI relies on the existing operator session; it needs no new
+grant. On `Unauthenticated`, `PermissionDenied` or `Unavailable`, stop or show
+the existing access/unavailable state instead of presenting stale data.
+
+---
 
 ## Android workspace preparation, input and history
 

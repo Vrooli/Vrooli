@@ -310,7 +310,13 @@ func (p *desktopOwnerRPC) Stop(ctx context.Context, r *connect.Request[desktopv1
 	cleanup, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	_, releaseErr := p.owner.service.ReleaseContext(cleanup, s.grant.Lease.Ref.SessionID)
-	publishErr := p.publish(cleanup)
+	// After a confirmed stop the periodic publisher retires the snapshot.
+	// Every Open publishes fresh grants before admission. If either release
+	// failed, synchronously ask the owner to reconcile the uncertain lease.
+	var publishErr error
+	if stopErr != nil || releaseErr != nil {
+		publishErr = p.publish(cleanup)
+	}
 	delete(p.sessions, s.grant.Lease.Ref.SessionID)
 	if err = errors.Join(stopErr, releaseErr, publishErr); err != nil {
 		return nil, sessions.DesktopRPCError(err)

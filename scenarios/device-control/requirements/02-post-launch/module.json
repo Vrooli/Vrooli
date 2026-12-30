@@ -1,7 +1,7 @@
 {
   "_metadata": {
     "description": "Platform support, goal-directed actions and operator controls.",
-    "last_validated_at": "2026-09-06T12:34:34-04:00",
+    "last_validated_at": "2026-12-30T00:50:42-05:00",
     "module": "P1-targets",
     "priority": "P1",
     "schema_version": "1.0.0"
@@ -75,7 +75,7 @@
       "status": "in_progress",
       "prd_ref": "OT-P1-005",
       "criticality": "P1",
-      "description": "`device-control agent start --device <id> --goal \"<goal>\"` uses the prompt-manager device-control skill and routes inference through ai-gateway. The bounded loop builds a typed capability/state world model, remains valid without a frame modality, is bounded by lease scope, fully audited, abortable, and can promote executable steps into a deterministic flow. Local inference is the default. Direct remote inference requires a consumer bearer and source-scoped consent. Agent Manager run-bound inference instead uses verified run and Program Runtime operation proof with the human-approved source, provider account, and spend policy. Run-bound own-key resolves the admitted owner through Integration Hub; direct own-key uses the configured Gateway credential. Vrooli-credit calls require Device Control's Credential Authority-backed `lpbs:ai-inference.call` principal; run-bound credit calls also require Gateway's LPBS assertion issuer. Missing principals fail closed. These routes are source-wired but not credential-issuance or runtime-qualified. Application goals are package-scoped and require verified app context; installs, permissions, credentials, destructive actions, and ambiguous targets stop for explicit human authority. Long-lived Agent Manager supervision remains deferred.",
+      "description": "`device-control agent start --device \u003cid\u003e --goal \"\u003cgoal\u003e\"` uses the prompt-manager device-control skill and routes inference through ai-gateway. The bounded loop builds a typed capability/state world model, remains valid without a frame modality, is bounded by lease scope, fully audited, abortable, and can promote executable steps into a deterministic flow. Local inference is the default. Direct remote inference requires a consumer bearer and source-scoped consent. Agent Manager run-bound inference instead uses verified run and Program Runtime operation proof with the human-approved source, provider account, and spend policy. Run-bound own-key resolves the admitted owner through Integration Hub; direct own-key uses the configured Gateway credential. Vrooli-credit calls require Device Control's Credential Authority-backed `lpbs:ai-inference.call` principal; run-bound credit calls also require Gateway's LPBS assertion issuer. Missing principals fail closed. These routes are source-wired but not credential-issuance or runtime-qualified. Application goals are package-scoped and require verified app context; installs, permissions, credentials, destructive actions, and ambiguous targets stop for explicit human authority. Long-lived Agent Manager supervision remains deferred.",
       "validation": [
         {
           "type": "test",
@@ -257,7 +257,7 @@
     {
       "id": "DVC-P1-015",
       "title": "Playable first run",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P1-012",
       "criticality": "P1",
       "description": "The start page drawing is a playable gallery tour: the visitor records up to six steps, replays them with a visible pointer and resets, without any request beyond the inventory. The example page and the start page share one tour engine. An opening tour runs once when the stage is on screen, stops on any touch or key, and never starts when motion is reduced.",

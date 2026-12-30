@@ -32,6 +32,7 @@ import (
 
 	apidb "github.com/vrooli/api-core/database"
 	heldcopyv1 "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/heldcopy"
+	livechangev1 "github.com/vrooli/vrooli/packages/proto/gen/go/live-change/v1"
 	applyv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/apply"
 	backupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/backup"
 	computersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/computers"
@@ -81,6 +82,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	result = append(result, setupH.Endpoints...)
 	result = append(result, firstjobH.Endpoints...)
 	result = append(result, computersH.Endpoints...)
+	result = append(result, computersH.LiveEndpoints...)
 	result = append(result, computersH.MovingEndpoints...)
 	result = append(result, heldcopy.Endpoints...)
 	return append(result, glossaryH.Endpoints...)
@@ -94,6 +96,7 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "house", File: housev1.File_vrooli_onboarding_v1_house_house_proto},
 		{Module: "setup", File: setupv1.File_vrooli_onboarding_v1_setup_setup_proto},
 		{Module: "firstjob", File: firstjobv1.File_vrooli_onboarding_v1_firstjob_firstjob_proto},
+		{Module: "live-changes", File: livechangev1.File_live_change_v1_change_feed_proto},
 		{Module: "computers", File: computersv1.File_vrooli_onboarding_v1_computers_computers_proto},
 		{Module: "support", File: supportv1.File_vrooli_onboarding_v1_support_support_proto},
 		{Module: "operatorinputs", File: operatorinputsv1.File_vrooli_onboarding_v1_operatorinputs_operatorinputs_proto},

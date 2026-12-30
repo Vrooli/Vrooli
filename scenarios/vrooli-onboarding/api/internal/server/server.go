@@ -7,6 +7,7 @@ import (
 
 	"github.com/gorilla/handlers"
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/nodereach"
@@ -102,7 +103,7 @@ func (s *Server) setupRoutes() {
 	handoffH.Module(handoff.Here(), elsewhere).Mount(s.router)
 	s.router.Handle("/api/v2/handoff", handoffH.RESTHandoffHandler(handoff.Here())).Methods(http.MethodPost)
 	changes := engine.ForLibrary(apps)
-	libraryH.Module(apps, changes, libraryH.Others{Reach: s.bridge, Memory: &library.Remembered{Dir: installation.StateDir, Now: installation.Now}, Addresses: discovery.DefaultResolver()}).Mount(s.router)
+	libraryH.Module(apps, changes, libraryH.Others{Reach: s.bridge, Authority: wiring.ConnectedData(s.bridge), Memory: &library.Remembered{Dir: installation.StateDir, Now: installation.Now}, Addresses: discovery.DefaultResolver()}).Mount(s.router)
 	gitsourceH.Module(wiring.GitSource(func() authn.Config { return s.auth }, changes)).Mount(s.router)
 	setupH.Module(wiring.Setup(apps, changes, engine.Unfinished), elsewhere).Mount(s.router)
 	firstjobH.Module(wiring.FirstJobs(), elsewhere).Mount(s.router)
@@ -112,6 +113,7 @@ func (s *Server) setupRoutes() {
 	s.computers = wiring.Computers(s.bridge, func() authn.Config { return s.auth }, rooms, apps, changes, keys)
 	apps.Elsewhere = s.computers.Asking
 	computersH.Module(s.computers).Mount(s.router)
+	computersH.LiveModule(s.computers).Mount(s.router)
 	computersH.MovingModule(s.computers.House(computersdomain.Here), elsewhere).Mount(s.router)
 	wiring.Recovery(s.router)
 	supporting, accounts := wiring.Support(apps)
@@ -120,22 +122,14 @@ func (s *Server) setupRoutes() {
 	signin.Mount(s.router)
 }
 
-// securityHeadersMiddleware applies the baseline browser-facing API policy at
-// one boundary so every handler, including errors and health probes, is safe.
-func securityHeadersMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("X-XSS-Protection", "0")
-		next.ServeHTTP(w, r)
-	})
-}
-
-// Handler verifies the caller before deciding whether the address may see anything.
+// Handler composes the production API once: the shared security policy wraps
+// test-routing, panic recovery, authentication, address admission, and routes.
+// Every response, including routing and authentication refusals, carries the
+// baseline security policy exactly once.
 func (s *Server) Handler() http.Handler {
 	api := authn.Middleware(s.auth)(signin.RequireAddress(s.router))
-	return handlers.RecoveryHandler()(securityHeadersMiddleware(api))
+	handler := handlers.RecoveryHandler()(api)
+	return apihttp.SecurityHeaders(apihttp.TestModeMiddleware(handler))
 }
 
 // Handle serves everything below a path. Connect handlers and the test routing

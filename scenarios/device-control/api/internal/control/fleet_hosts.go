@@ -200,7 +200,8 @@ func projectFleetHost(record FleetHostRecord, companion CompanionObservation, pr
 		return withHostState(host, "setup_needed", "node_needs_update", "update_the_node_agent")
 	}
 	if !record.Online {
-		if !record.Fresh && !record.LastSeenAt.IsZero() {
+		// A newly paired computer has no last-seen time until its first heartbeat.
+		if !record.Fresh && record.LastSeenAt != nil && !record.LastSeenAt.IsZero() {
 			return withHostState(host, "stale", "heartbeat_stale", "")
 		}
 		return withHostState(host, "offline", "node_offline", "")

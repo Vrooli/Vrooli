@@ -125,6 +125,7 @@ type EnrollmentKeys interface {
 type EnrollmentRegistry interface {
 	Service
 	EnrollmentKeys
+	PresenceKeys() EnrollmentKeys
 }
 
 func WithEnrollmentKeys(keys EnrollmentKeys) Option {
@@ -232,13 +233,27 @@ func (s *service) List(ctx context.Context) ([]Node, error) {
 }
 
 func (s *service) Get(ctx context.Context, id string) (Node, error) {
-	node, key, err := s.enrollment(ctx, id)
+	node, key, err := s.enrollment(ctx, id, false)
 	node.EnrollmentKeyDigest = jobcase.KeyDigest(key)
 	return node, err
 }
 
 func (s *service) ActivePublicKey(ctx context.Context, id string) (ed25519.PublicKey, bool, error) {
-	_, key, err := s.enrollment(ctx, id)
+	return s.activeKey(ctx, id, false)
+}
+
+// PresenceKeys also accepts the controller's paired presence agent. Its key
+// never becomes a worker enrollment digest or authenticates a work request.
+func (s *service) PresenceKeys() EnrollmentKeys { return presenceKeys{s} }
+
+type presenceKeys struct{ registry *service }
+
+func (p presenceKeys) ActivePublicKey(ctx context.Context, id string) (ed25519.PublicKey, bool, error) {
+	return p.registry.activeKey(ctx, id, true)
+}
+
+func (s *service) activeKey(ctx context.Context, id string, presence bool) (ed25519.PublicKey, bool, error) {
+	_, key, err := s.enrollment(ctx, id, presence)
 	var missing ErrNodeNotFound
 	if errors.As(err, &missing) {
 		return nil, false, nil
@@ -246,9 +261,10 @@ func (s *service) ActivePublicKey(ctx context.Context, id string) (ed25519.Publi
 	return key, len(key) == ed25519.PublicKeySize, err
 }
 
-func (s *service) enrollment(ctx context.Context, id string) (Node, ed25519.PublicKey, error) {
+func (s *service) enrollment(ctx context.Context, id string, presence bool) (Node, ed25519.PublicKey, error) {
 	node, err := s.repo.Get(ctx, id)
-	if err != nil || node.ID != id || node.Revoked() || node.Kind != KindAgent || s.keys == nil {
+	eligible := node.Kind == KindAgent || (presence && node.Kind == KindControlPlane)
+	if err != nil || node.ID != id || node.Revoked() || !eligible || s.keys == nil {
 		return node, nil, err
 	}
 	key, active, err := s.keys.ActivePublicKey(ctx, id)

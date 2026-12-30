@@ -117,6 +117,7 @@ type joinCommandResponse struct {
 	nodejoin.Resolved
 	OS                    string `json:"os,omitempty"`
 	ControlPlanePublicKey string `json:"control_plane_public_key,omitempty"`
+	PrivateHTTPS          bool   `json:"private_https,omitempty"`
 }
 
 // PendingJoinCandidate is the narrow view of the latest pending machine-initiated
@@ -143,6 +144,8 @@ type Dependencies struct {
 	// ControlPlanePublicKey is the long-lived controller identity a receiving
 	// computer pins before approval. It is public, never credential material.
 	ControlPlanePublicKey string
+	// PrivateHTTPS is set only when this Bridge serves the paired TLS listener.
+	PrivateHTTPS bool
 }
 
 // Module mounts a small owner-only readiness card data source. It reports the
@@ -373,7 +376,8 @@ func Module(pinger database.Pinger, onboardSvc onboard.Service, endpoints *inter
 			return
 		}
 		endpoint := strings.TrimSpace(body.ControlPlaneURL)
-		if endpoint == "" {
+		overridden := endpoint != ""
+		if !overridden {
 			selected, err := endpoints.Resolve(r.Context())
 			if err != nil {
 				http.Error(w, "read bridge endpoint configuration: "+err.Error(), http.StatusServiceUnavailable)
@@ -403,6 +407,11 @@ func Module(pinger database.Pinger, onboardSvc onboard.Service, endpoints *inter
 			return
 		}
 		response := joinCommandResponse{Resolved: resolved, ControlPlanePublicKey: deps.ControlPlanePublicKey}
+		// Only the controller-selected address can carry a listener guarantee.
+		// Legacy bootstrap commands remain independent of typed invitations.
+		if target == nodejoin.TargetWindows && deps.PrivateHTTPS && deps.ControlPlanePublicKey != "" && !overridden {
+			_, response.PrivateHTTPS = nodejoin.PrivateInvitationURL(resolved.ControlPlaneURL)
+		}
 		if strings.TrimSpace(body.OS) != "" {
 			response.OS = string(target)
 		}

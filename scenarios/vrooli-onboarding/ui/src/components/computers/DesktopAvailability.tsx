@@ -11,7 +11,7 @@ import { useApi } from "../../api/context";
 import { useChange } from "../../hooks/useChange";
 import { useCompanionChoice } from "../../hooks/useSetup";
 import { t } from "../../i18n";
-import { Act, Press } from "../pieces/controls";
+import { Act, Go, Press } from "../pieces/controls";
 import { Facts, Note, Words } from "../pieces/words";
 
 const shortDigest = (digest: string): string => (digest.length > 12 ? `${digest.slice(0, 12)}...` : digest);
@@ -202,6 +202,9 @@ function LocalChoice() {
   const showCompanionMissing = !status.companionVerified && status.blockers.length === 0 && status.supported;
   return (
     <>
+      {status.supported && (
+        <p className="fine">{t("availability.needsFull")} <Go to="/rules/full" target={LOCAL} className="textbutton">{t("windowsPaths.full")}</Go></p>
+      )}
       {success ? <Note>{success}</Note> : null}
       {failure ? <Note tone="bad" icon="mind">{failure}</Note> : null}
       <Facts

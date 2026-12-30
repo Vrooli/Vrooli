@@ -27,6 +27,7 @@ import (
 	capsH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/capabilities"
 	controlH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/control"
 	deviceworkspaceH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/deviceworkspace"
+	liveH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/live"
 
 	apidb "github.com/vrooli/api-core/database"
 	agentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/agents"
@@ -43,6 +44,7 @@ import (
 	sessionsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/sessions/sessions_v1connect"
 	strategiesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/strategies"
 	strategiesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/strategies/strategies_v1connect"
+	livechangev1 "github.com/vrooli/vrooli/packages/proto/gen/go/live-change/v1"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	healthH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/health"
@@ -67,6 +69,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, verification.Endpoints...)
 	out = append(out, workbench.Endpoints...)
 	out = append(out, browserEndpoints()...)
+	out = append(out, liveH.Endpoints...)
 	out = append(out,
 		module.EndpointDescriptor{ID: "auth_rpc_list", Path: authconnect.AuthenticationServiceListProfilesProcedure, Method: "POST", Summary: "List authentication profiles", Category: "auth"},
 		module.EndpointDescriptor{ID: "auth_rpc_get", Path: authconnect.AuthenticationServiceGetProfileProcedure, Method: "POST", Summary: "Get authentication profile", Category: "auth"},
@@ -140,6 +143,7 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "sessions", File: sessionsv1.File_device_control_v1_sessions_sessions_proto},
 		{Module: "flows", File: flowsv1.File_device_control_v1_flows_flows_proto},
 		{Module: "evidence", File: evidencev1.File_device_control_v1_evidence_evidence_proto},
+		{Module: "live-changes", File: livechangev1.File_live_change_v1_change_feed_proto},
 	}, browserProtocols...)
 }
 

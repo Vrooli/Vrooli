@@ -379,6 +379,14 @@ export const strings = {
     missing: "computers.missing",
     unknown_id: "computers.unknown_id",
     no_screen: "computers.no_screen",
+    windowsSharingCheck: "computers.windowsSharingCheck",
+    windowsSharingConnection: "computers.windowsSharingConnection",
+    windowsSharingOff: "computers.windowsSharingOff",
+    windowsSharingStopped: "computers.windowsSharingStopped",
+    managedInventory: {
+      windows: "computers.managedInventory.windows",
+      other: "computers.managedInventory.other",
+    },
   },
   inventory: {
     title: "inventory.title",

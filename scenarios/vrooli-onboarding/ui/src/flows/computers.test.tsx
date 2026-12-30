@@ -119,6 +119,47 @@ describe("your computers", () => {
     await expectNoA11yViolations(container);
   });
 
+  it("offers both connection directions at once, even with only this computer", async () => {
+    const { container } = renderAt("/computers");
+    expect(await link("Add a computer")).toHaveAttribute("href", "/computers/new");
+    expect(await link("Join this computer to an existing setup")).toHaveAttribute("href", "/computers/join");
+    expect(screen.getByText(/^Add a computer to see its Vrooli status here/)).toBeInTheDocument();
+    expect(screen.getByText(/Device Control and app data sharing each need separate permission, and Device Control needs the full local install\.$/)).toBeInTheDocument();
+    await expectNoA11yViolations(container);
+  });
+
+  it("keeps Join this computer reachable when Bridge is unavailable and discovery is absent", async () => {
+    const { user } = renderAt("/computers", { unavailable: "The Bridge is unavailable." });
+    expect(await screen.findByText("The Bridge is unavailable.")).toBeInTheDocument();
+    expect(await link("Add a computer")).toHaveAttribute("href", "/computers/new");
+    const join = await link("Join this computer to an existing setup");
+    expect(join).toHaveAttribute("href", "/computers/join");
+    await user.click(join);
+    await title("Join this computer to an existing setup.");
+    expect(await screen.findByLabelText("Invitation details")).toBeInTheDocument();
+  });
+
+  it("offers the reverse join direction from Add a computer without nearby discovery", async () => {
+    const { user } = renderAt("/computers/new");
+    expect(await screen.findByText(/Device Control and app data sharing each need separate permission/)).toBeInTheDocument();
+    const join = await link(/^Join this computer to an existing setup/);
+    expect(join).toHaveAttribute("href", "/computers/join");
+    expect(join).toHaveTextContent(/No local discovery needed/);
+    await user.click(join);
+    await title("Join this computer to an existing setup.");
+  });
+
+  it("explains Windows setup on the inviting computer without sending the owner to install here", async () => {
+    const { user } = renderAt("/computers/new");
+    await user.click(await screen.findByRole("radio", { name: "Windows" }));
+    const choices = screen.getByRole("region", { name: "Windows setup choices" });
+    expect(choices).toHaveTextContent(/inventory only/);
+    expect(choices).toHaveTextContent(/Remove the computer from your list to revoke access/);
+    expect(choices).toHaveTextContent(/desktop companion on the Windows computer/);
+    expect(choices).toHaveTextContent(/Viewing and control still require permission/);
+    expect(choices.querySelector("a")).toBeNull();
+  });
+
   it("keeps the existing owner's access separate from the signed-in address", async () => {
     renderAt("/computers", { viaTunnel: true });
     expect(await screen.findByText(/Changes take effect on Studio PC, where your apps and data stay/)).toBeInTheDocument();
@@ -389,14 +430,17 @@ describe("a computer that sleeps", () => {
 describe("joining", () => {
   it("offers an invitation when automatic discovery is absent", async () => {
     renderAt("/computers/join");
-    await title("Start on the other computer.");
+    await title("Join this computer to an existing setup.");
     expect(screen.getByText(/check that the three words match/)).toBeInTheDocument();
+    expect(screen.getByText(/No local discovery is needed/)).toBeInTheDocument();
     expect(screen.getByText(/use a computer you already have without joining/)).toBeInTheDocument();
   });
 
-  it("distinguishes an empty search from unavailable discovery", async () => {
+  it("distinguishes an empty search from unavailable discovery and still offers invitation details", async () => {
     renderAt("/computers/join", { nearby: [] });
     await title("No other computer is nearby.");
+    expect(screen.getByText(/You can still join this computer with invitation details/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Invitation details")).toBeInTheDocument();
   });
 
   it("shows why joining is unavailable instead of promising to keep looking", async () => {
@@ -471,6 +515,30 @@ describe("joining", () => {
     expect(await screen.findByText(/setup details are incomplete/)).toBeInTheDocument();
     expect(screen.queryByText("unexpected setup")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy setup command" })).toBeNull();
+  });
+
+  it("keeps the encrypted Windows invitation distinct from the fallback script", async () => {
+    const shared = {
+      profile: "minimal", limit: "look-only", releaseVersion: "v1.2.3",
+      installBaseUrl: "https://releases.example.test/v1.2.3/install",
+    };
+    const { user } = renderAt("/computers/new", { oneLine: {
+      ...shared, command: "unix-example", windowsCommand: "windows-example",
+      controlPlaneUrl: "http://192.168.1.20:18767",
+      invitation: {
+        ...shared, controlPlaneUrl: "https://192.168.1.20:18767",
+        controllerPublicKey: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", target: "windows",
+      },
+    } });
+    const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    await user.click(await screen.findByRole("radio", { name: "Windows" }));
+    await user.click(await button("Review setup"));
+    expect(await screen.findByText("https://192.168.1.20:18767")).toBeInTheDocument();
+    expect(screen.getByText(/PowerShell command below uses an unencrypted connection/)).toBeInTheDocument();
+    await user.click(await button("Copy invitation details"));
+    expect(copy).toHaveBeenCalledWith(expect.stringContaining("https://192.168.1.20:18767"));
+    await user.click(await screen.findByRole("radio", { name: "Mac or Linux" }));
+    expect(screen.queryByRole("button", { name: "Copy invitation details" })).toBeNull();
   });
 
   it("explains Windows setup before copying only its reviewed command", async () => {
@@ -771,6 +839,9 @@ describe("joining from typed invitation details", () => {
     await user.click(await button("Review invitation"));
     expect(await screen.findByText("The Bridge agent is not installed on this computer. Install the matching release first.")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Connect this computer" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Windows setup choices" })).toHaveTextContent(/inventory only/);
+    expect(await link("Full local Vrooli")).toHaveAttribute("href", "/rules/full");
+    expect(await link("Desktop availability")).toHaveAttribute("href", "/rules/platform");
     expect(screen.queryByRole("button", { name: "Ask to join" })).toBeNull();
     expect(library.managed.reviews).toEqual([]);
     expect(library.managed.confirms).toEqual([]);

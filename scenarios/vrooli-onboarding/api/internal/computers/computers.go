@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"connectrpc.com/connect"
 	computersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/computers"
 	housev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/house"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/library"
@@ -81,6 +82,14 @@ type Joined struct {
 	// LimitedThere says that a person set the limit at that computer itself.
 	LimitedThere bool
 }
+
+// RosterWatcher is an optional Bridge capability for watching the roster
+// change feed. Bridges that do not support it remain valid Bridge values.
+type RosterWatcher interface {
+	WatchRoster(ctx context.Context, after string) (string, error)
+}
+
+var errRosterUnavailable = errors.New("roster changes are not available")
 
 // Bridge joins computers. What it cannot do yet it refuses with NotPossible.
 type Bridge interface {
@@ -204,6 +213,19 @@ func (s *Service) card(news seen) *computersv1.ComputerCard {
 	here := &computersv1.ComputerCard{Target: Here, Name: me.Name, Os: me.System, Presence: computersv1.Presence_PRESENCE_HERE, Level: computersv1.Level_LEVEL_ANYTHING, HasHouse: true}
 	show(here, news)
 	return here
+}
+
+// WatchRoster forwards one roster watch to a Bridge that supports the change
+// feed. A Bridge without it is unavailable, with no internal detail exposed.
+func (s *Service) WatchRoster(ctx context.Context, after string) (string, error) {
+	if s == nil || s.Bridge == nil {
+		return "", connect.NewError(connect.CodeUnavailable, errRosterUnavailable)
+	}
+	watcher, ok := s.Bridge.(RosterWatcher)
+	if !ok {
+		return "", connect.NewError(connect.CodeUnavailable, errRosterUnavailable)
+	}
+	return watcher.WatchRoster(ctx, after)
 }
 
 // List answers with every computer, this one first. A computer that does not

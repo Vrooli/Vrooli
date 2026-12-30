@@ -365,11 +365,19 @@
     "unknown": "Check connection",
     "missing": "Open Web Console on this computer to manage screens.",
     "unknown_id": "That computer isn’t in your list.",
-    "no_screen": "This computer’s screen isn’t set up yet. On that computer, open Device Control and choose Connect."
+    "no_screen": "This computer’s screen isn’t set up yet. On that computer, open Device Control and choose Connect.",
+    "windowsSharingCheck": "The Vrooli helper on {{name}} isn’t responding. If a sharing prompt is open, choose whether to share. If you already chose, check that the helper is running.",
+    "windowsSharingConnection": "Bridge can’t reach the screen sharing helper on {{name}}. Check the helper in the signed-in Windows account. Your sharing choice can stay as it is.",
+    "windowsSharingOff": "Screen sharing is off on {{name}}. Start the helper when you want to share.",
+    "windowsSharingStopped": "Sign in to Windows on {{name}} and start the Vrooli helper in that account.",
+    "managedInventory": {
+      "windows": "{{name}} shares computer details only. For desktop sharing, install the full version of Vrooli on {{name}} and turn on Desktop availability. Viewing and control need separate approval.",
+      "other": "{{name}} shares computer details only. For desktop sharing, install the full version of Vrooli on {{name}}. Viewing and control need separate approval."
+    }
   },
   "inventory": {
     "title": "Your devices",
-    "connected": "{{count}} connected",
+    "connected": "{{count}} available in Live",
     "offline": "Offline",
     "ready": "Connected",
     "agent": "Agent active",

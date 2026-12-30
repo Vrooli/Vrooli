@@ -5,7 +5,7 @@ import { useComputers, useKnocks, useTravel } from "../../hooks/useComputers";
 import { useMayChangeHere } from "../../hooks/useLibrary";
 import { useScene } from "../../hooks/usePicture";
 import { t } from "../../i18n";
-import { isAsleep, isHereCard, noteOf, sideOf } from "../../lib/computers";
+import { isAsleep, isHereCard, isReachable, noteOf, sideOf } from "../../lib/computers";
 import { go } from "../../lib/router";
 import { momentOf, sentence } from "../../lib/words";
 import { Go } from "../pieces/controls";
@@ -21,6 +21,7 @@ export function Computers() {
     <>
       <Title>{t("computers.title")}</Title>
       {mayChange ? <Knocks /> : null}
+      {mayChange ? <Directions /> : null}
       <Loaded query={useComputers()} inside>
         {({ computers, unavailable, costsUnknown, phones }) => {
           const alone = computers.filter((card) => !card.group);
@@ -39,11 +40,23 @@ export function Computers() {
         }}
       </Loaded>
       {mayChange ? <div className="acts">
-        <Go to="/computers/new" target={LOCAL} className="mainlink">{t("computers.add")}</Go>
         <Go to="/computers/bring" target={LOCAL} className="chiplink">{t("title.bring")}</Go>
         <Go to="/rules/copy" target={LOCAL} className="chiplink">{t("title.copy")}</Go>
         {target === LOCAL ? <Go to="/rules/platform" target={LOCAL} className="chiplink">{t("availability.link")}</Go> : null}
       </div> : null}
+    </>
+  );
+}
+
+/** Both ways to connect a computer, at hand even without local discovery. */
+function Directions() {
+  return (
+    <>
+      <div className="list tight">
+        <Go to="/computers/new" target={LOCAL} className="row"><Words name={t("computers.add")} /></Go>
+        <Go to="/computers/join" target={LOCAL} className="row"><Words name={t("computers.join")} /></Go>
+      </div>
+      <p className="fine">{t("computers.directions")}</p>
     </>
   );
 }
@@ -71,7 +84,7 @@ function CardRow({ card }: { card: ComputerCard }) {
   return (
     <li>
       <Go to={path} target={target} className="row" onGo={card.hasHouse && !isHereCard(card) ? () => { void travel(card.target).then(() => { go(path, { target }); }); } : undefined}>
-        <i className="dot" data-state={isAsleep(card) ? "asleep" : "on"} aria-hidden="true" />
+        <i className="dot" data-state={isReachable(card) ? "on" : "asleep"} aria-hidden="true" />
         <Words name={card.name || card.target} note={noteOf(card)} />
         <span className="side">{sideOf(card)}</span>
       </Go>

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { isRosterWatch, missingRosterWatch, requestPath } from "../../test-utils/mocks/roster";
 import { AppRouter } from "../../app/routes";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -10,6 +11,11 @@ import { i18n, setLocale } from "../../i18n";
 import { renderWithProviders } from "../../test-utils";
 
 const empty = () => Promise.resolve(Response.json({ surfaces: [] }));
+
+function inventoryFetch(target: unknown, init?: RequestInit) {
+  if (isRosterWatch(target, init?.method)) return missingRosterWatch();
+  return empty();
+}
 const open = (path: string) => renderWithProviders(<AppRouter initialEntries={[path]} />, { withoutRouter: true });
 
 // Report every observed stage as on screen, which is what starts the opening tour.
@@ -39,7 +45,7 @@ describe("gallery tour", () => {
   });
 
   it("lets a first-time visitor record, replay and reset on the start page", async () => {
-    const fetch = vi.fn(empty);
+    const fetch = vi.fn(inventoryFetch);
     vi.stubGlobal("fetch", fetch);
     const user = userEvent.setup();
     open("/");
@@ -61,17 +67,19 @@ describe("gallery tour", () => {
     await user.click(tour.getByTestId(selectors.pages.tourReset));
     expect(replay).toBeDisabled();
     expect(tour.queryAllByRole("listitem")).toHaveLength(0);
-    const inventory = ["/surfaces", "/surfaces/desktop/computers"];
+    const inventory = new Set(["/surfaces", "/surfaces/desktop/computers"]);
     expect(
-      fetch.mock.calls.every((call: unknown[]) =>
-        inventory.some((path) => String(call[0]).endsWith(path)),
-      ),
+      fetch.mock.calls.every((call: unknown[]) => {
+        const [target, init] = call as [unknown, RequestInit | undefined];
+        const method = init?.method ?? "GET";
+        return isRosterWatch(target, method) || (method === "GET" && inventory.has(requestPath(target)));
+      }),
     ).toBe(true);
   });
 
   it("links the start page to the full example", async () => {
     vi.stubGlobal("AbortController", transferableAbortController().constructor);
-    vi.stubGlobal("fetch", vi.fn(empty));
+    vi.stubGlobal("fetch", vi.fn(inventoryFetch));
     const user = userEvent.setup();
     open("/");
     await user.click(await screen.findByTestId(selectors.pages.explore));

@@ -262,6 +262,17 @@ These decisions have table or boundary tests and are wired once at `main.go`.
 | **Test fake** | A literal `fakePresence{online: map[string]bool{...}}` in `handlers/registry/connect_handler_test.go`. |
 | **Why it exists** | Presence is ephemeral; the registry persists only durable identity. Decoupling the overlay behind a narrow `IsOnline` seam lets the registry domain build and test without depending on the presence hub, and lets a revoked node always read REVOKED regardless of any lingering channel. |
 
+### registry roster live changes (shared ChangeFeedService)
+
+| | |
+|---|---|
+| **Seam** | `api-core/livechange.NewHandler` over the owner-gated registry roster read |
+| **Interface** | Generated `vrooli.live_change.v1.ChangeFeedService/WatchChanges`; request carries only the caller's last opaque `after` cursor. |
+| **Production wiring** | `handlers/registry/module.go` mounts the generated ChangeFeedService beside NodeRegistryService. Both use one owner-checked `Service.List` traversal: ListNodes projects with `nodeProto` (including older-self lookups); the watch projects with `nodeState`, so every poll re-runs `RequireOwner` and the presence/readiness overlay without per-node older-self database reads or a new store, migration, probe, or watcher loop. Enrollment and revocation still change the cursor, prompting a normal ListNodes refresh that derives older matches. |
+| **Cursor** | `livechange.ScopedCursor` hashes canonical, sorted roster fields directly (no inner hash): stable identity/name/OS/arch/revision/endpoint/deployment facts, capabilities and capability inventory, scopes and own-limit, configuration state, enrollment generation, revocation state, and stable readiness booleans — online, status, HeartbeatFresh independently of online, ChannelHeld, ProtocolCompatible, and Dispatchable. Heartbeat/probe/update timestamps, derived ages, secret material, and record ordering are excluded so routine heartbeats do not wake watchers and stale transitions wake once without time-based churn. |
+| **Test fake** | `handlers/registry/livechange_test.go` drives both `fakePresence` and the real `internal/presence.Hub`, plus the generated client through the mounted module. |
+| **Why it exists** | Open roster views learn about meaningful fleet changes without a companion probe or per-watcher background loop. The shared long poll is the only polling loop; clients re-read `ListNodes` after the cursor changes. |
+
 ### channel.LastSeenRecorder (heartbeat → last-seen persistence)
 
 | | |

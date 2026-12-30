@@ -23,6 +23,7 @@ import (
 	"github.com/vrooli/platform-go/nodestate"
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/packages/node-bundle"
+	nodejoin "github.com/vrooli/vrooli/packages/node-join"
 	computersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/computers"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/computers"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/installation"
@@ -420,8 +421,7 @@ func (j *Joiner) Start(ctx context.Context, raw *computersv1.JoinInvitation) (co
 		return computers.JoinAttempt{}, no(computers.NotNow, "This join could not be recorded safely. Try again.")
 	}
 	runCtx, cancel := context.WithCancel(context.Background())
-	args := append([]string(nil), agent.Prefix...)
-	args = append(args, "--pair-request", "--pair-request-events", "--control-plane-url", inv.ControlPlaneURL, "--state-dir", dir, "--expected-controller-key", inv.ControllerPublicKey)
+	args := j.pairRequestArgs(agent, dir, inv)
 	stdout, wait, stop, err := j.start(runCtx, agent.Path, args)
 	if err != nil {
 		j.forget(ctx, id)
@@ -459,6 +459,19 @@ func (j *Joiner) Start(ctx context.Context, raw *computersv1.JoinInvitation) (co
 		return computers.JoinAttempt{}, no(computers.NotNow, got.Detail)
 	}
 	return got, nil
+}
+
+// pairRequestArgs preserves the installed managed prefix and explicit approved
+// controller pin. Only supported Windows agents launched for the direct private
+// Bridge HTTPS listener opt into --lan-tls; ordinary links keep their existing
+// transport and never fall back from certificate verification.
+func (j *Joiner) pairRequestArgs(agent AgentInvocation, dir string, inv computers.JoinInvitation) []string {
+	args := append([]string(nil), agent.Prefix...)
+	args = append(args, "--pair-request", "--pair-request-events", "--control-plane-url", inv.ControlPlaneURL, "--state-dir", dir, "--expected-controller-key", inv.ControllerPublicKey)
+	if j.goos() == "windows" && strings.TrimSpace(inv.ControllerPublicKey) != "" && nodejoin.PrivateLANTLSEndpoint(inv.ControlPlaneURL) {
+		args = append(args, "--lan-tls")
+	}
+	return args
 }
 
 func (j *Joiner) start(ctx context.Context, path string, args []string) (io.ReadCloser, func() error, func(), error) {

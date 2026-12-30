@@ -364,11 +364,19 @@
     "unknown": "接続を確認",
     "missing": "このパソコンで Web Console を開いてください。",
     "unknown_id": "そのコンピューターは一覧にありません。",
-    "no_screen": "このコンピューターの画面は Device Control でまだ設定されていません。そのコンピューターで「接続」から設定してください。"
+    "no_screen": "このコンピューターの画面は Device Control でまだ設定されていません。そのコンピューターで「接続」から設定してください。",
+    "windowsSharingCheck": "{{name}} の Vrooli ヘルパーが応答していません。共有の確認画面が表示されている場合は選択してください。選択済みの場合はヘルパーの起動を確認してください。",
+    "windowsSharingConnection": "Bridge が {{name}} の画面共有ヘルパーに接続できません。サインイン中の Windows アカウントで確認してください。共有設定を変更する必要はありません。",
+    "windowsSharingOff": "{{name}} の画面共有はオフです。共有するときにヘルパーを起動してください。",
+    "windowsSharingStopped": "{{name}} で Windows にサインインし、そのアカウントで Vrooli ヘルパーを起動してください。",
+    "managedInventory": {
+      "windows": "{{name}} はコンピューター情報のみを共有しています。デスクトップ共有を使うには、{{name}} に Vrooli のフルバージョンをインストールし、デスクトップの利用をオンにしてください。表示と操作にはそれぞれ別の承認が必要です。",
+      "other": "{{name}} はコンピューター情報のみを共有しています。デスクトップ共有を使うには、{{name}} に Vrooli のフルバージョンをインストールしてください。表示と操作にはそれぞれ別の承認が必要です。"
+    }
   },
   "inventory": {
     "title": "デバイス一覧",
-    "connected": "{{count}} 台接続中",
+    "connected": "ライブで利用可能なデバイス {{count}} 台",
     "offline": "オフライン",
     "ready": "接続済み",
     "agent": "エージェント実行中",
@@ -773,6 +781,16 @@
     "extensionAvailable": "マネージドエージェントで利用可能",
     "openVault": "Secrets Manager ボールトを開く",
     "extensionRouteHint": "アプリが起動していることを確認してください。リモートアクセスには Tunnel Manager でルートを確認してください。",
+    "extensionPin": "ツールバーに固定",
+    "extensionUnpin": "ツールバーから固定を解除",
+    "extensionOpen": "ポップアップを開く",
+    "extensionFailed": "ブラウザでポップアップを開けませんでした。拡張機能を確認して、もう一度お試しください。",
+    "extensionLoaded": "このブラウザに読み込み済み",
+    "extensionChrome": "共有中の Chrome タブ",
+    "extensionBuiltIn": "このブラウザに組み込み済み",
+    "extensionAbsent": "このブラウザに読み込まれていません",
+    "extensionUnknown": "インストール未確認",
+    "extensionGrant": "エージェントがログインするには、ボールトへのアクセスを別途許可する必要があります。",
     "extensionUnavailable": "拡張機能を読み込めませんでした。"
   },
   "access": {

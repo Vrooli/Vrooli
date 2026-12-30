@@ -244,7 +244,7 @@ func TestAndroidAgentStatusUsesPrivateProviderAndPreservesUnknown(t *testing.T) 
 		{body: `{"active":false}`, code: http.StatusForbidden, unknown: true},
 		{body: `{"active":false}`, code: http.StatusServiceUnavailable, unknown: true},
 	} {
-		client := &http.Client{Transport: statusRoundTripper(func(r *http.Request) (*http.Response, error) {
+		client := &http.Client{Timeout: 5 * time.Second, Transport: statusRoundTripper(func(r *http.Request) (*http.Response, error) {
 			require.Equal(t, workspaceipc.BaseURL+agentManagerDeviceStatusPath, r.URL.String())
 			require.Equal(t, http.MethodPost, r.Method)
 			require.Empty(t, r.Header.Get("Authorization"))

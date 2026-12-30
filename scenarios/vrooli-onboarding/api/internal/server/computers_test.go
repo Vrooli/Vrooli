@@ -16,6 +16,8 @@ import (
 	"github.com/vrooli/api-core/nodereach"
 	"github.com/vrooli/vrooli/internal/controlplane"
 	"github.com/vrooli/vrooli/internal/operatorstate"
+	livechangev1 "github.com/vrooli/vrooli/packages/proto/gen/go/live-change/v1"
+	livechangev1connect "github.com/vrooli/vrooli/packages/proto/gen/go/live-change/v1/livechangev1connect"
 	computersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/computers"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/computers"
@@ -35,8 +37,17 @@ const (
 // refuses in the same way.
 type quietBridge struct {
 	neighbours.Bridge
-	level     computersv1.Level
-	forgotten []string
+	level       computersv1.Level
+	forgotten   []string
+	watchAfter  string
+	watchCursor string
+	watchCalls  int
+}
+
+func (b *quietBridge) WatchRoster(_ context.Context, after string) (string, error) {
+	b.watchCalls++
+	b.watchAfter = after
+	return b.watchCursor, nil
 }
 
 func (b quietBridge) Joined(context.Context) ([]computers.Joined, error) {
@@ -147,6 +158,31 @@ func TestOnlyAPersonChangesTheSetOfComputers(t *testing.T) {
 	}
 	if len(bridge.forgotten)+len(carry.asked) != 0 {
 		t.Errorf("a stranger did %q and %q", bridge.forgotten, carry.asked)
+	}
+}
+
+// The roster watch is the shared generated Connect procedure, forwarded once to
+// the local Bridge owner. A caller without credentials gets no local snapshot.
+func TestTheRosterWatchForwardsAndRefusesUnknownCallers(t *testing.T) {
+	server, _, bridge, _ := computersFixture(t)
+	bridge.watchCursor = "lc1:next"
+	w := fakecomputer.Do(t, server, http.MethodPost, livechangev1connect.ChangeFeedServiceWatchChangesProcedure, `{"after":"lc1:before"}`)
+	if w.Code != http.StatusOK || bridge.watchCalls != 1 || bridge.watchAfter != "lc1:before" {
+		t.Fatalf("watch = %d %s, calls = %d, after = %q", w.Code, w.Body, bridge.watchCalls, bridge.watchAfter)
+	}
+	var answer livechangev1.WatchChangesResponse
+	if err := protojson.Unmarshal(w.Body.Bytes(), &answer); err != nil || answer.GetCursor() != "lc1:next" {
+		t.Fatalf("watch cursor = %q, %v", answer.GetCursor(), err)
+	}
+	if got := w.Header().Get("Cache-Control"); got != "no-store" {
+		t.Fatalf("Cache-Control = %q, want no-store", got)
+	}
+	unknown := httptest.NewRequest(http.MethodPost, livechangev1connect.ChangeFeedServiceWatchChangesProcedure, strings.NewReader(`{}`))
+	unknown.Header.Set("Content-Type", "application/json")
+	refused := httptest.NewRecorder()
+	server.Handler().ServeHTTP(refused, unknown)
+	if refused.Code != http.StatusUnauthorized || bridge.watchCalls != 1 {
+		t.Fatalf("unknown caller = %d %s, calls = %d", refused.Code, refused.Body, bridge.watchCalls)
 	}
 }
 

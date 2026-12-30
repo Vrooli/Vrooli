@@ -21,6 +21,7 @@ import (
 	"github.com/vrooli/api-core/targetmodel"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
+	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/sessions"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/testutil"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/strategy/hostdesktop"
@@ -41,20 +42,26 @@ func desktopAgentFixture(t *testing.T, svc *Service, confirm func(context.Contex
 	t.Setenv("PATH", "/usr/bin:/bin")
 	display, _, pid := testutil.IsolatedDisplay(t)
 	lock := filepath.Join(dir, "locked")
-	probe := fmt.Sprintf(`#!/bin/sh
+	// Produce the observation at probe time without spawning a clock process.
+	probe := fmt.Sprintf(`#!/bin/bash
 test "$*" = "host desktop-session --session-id 42 --peer-pid %[1]d --json" || exit 1
+TZ=UTC0 printf -v observed '%%(%%FT%%TZ)T' -1 || exit 1
+if test ! -e "$HOME/probe-ready"; then printf '%%s' "$observed" > "$HOME/probe-ready"; fi
 locked=false
 if test -f "$HOME/locked"; then locked=true; fi
-echo '{"sessionId":"42","peerPid":"%[1]d","uid":%[2]d,"peerUid":%[2]d,"type":"x11","matched":true,"active":true,"locked":'$locked',"observedAt":"'$(/bin/date -u +%%FT%%T.%%NZ)'"}'
+printf '{"sessionId":"42","peerPid":"%[1]d","uid":%[2]d,"peerUid":%[2]d,"type":"x11","matched":true,"active":true,"locked":%%s,"observedAt":"%%s"}\n' "$locked" "$observed"
 `, pid, os.Getuid())
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "vrooli"), []byte(probe), 0700))
+	ready := filepath.Join(dir, "probe-ready")
 	t.Setenv("PATH", dir)
 	svc.registry = registry.New(hostdesktop.NewWithConfig(hostdesktop.Config{Display: os.Getenv("DISPLAY"), SessionType: "x11"}))
 	surface := targetmodel.SurfaceRef{Target: targetmodel.TargetRef{OwnerScenario: "vrooli-bridge", ResourceID: "fixture", HostNodeID: "fixture"}, OwnerScenario: "device-control", SurfaceID: "desktop"}
 	config := desktophelper.Config{
 		Version: 1, Surface: surface, SessionID: "42", Display: display, XAuthorityFile: os.Getenv("XAUTHORITY"), StateDirectory: filepath.Join(dir, "state"), GrantStatusFile: filepath.Join(dir, "grants.json"),
 	}
-	return serveDesktopAgentFixture(t, svc, dir, "", config, confirm), lock
+	viewer := serveDesktopAgentFixture(t, svc, dir, "", config, confirm)
+	require.FileExists(t, ready, "synthetic desktop source did not answer its login probe")
+	return viewer, lock
 }
 
 func serveDesktopAgentFixture(t *testing.T, svc *Service, dir, ownerPath string, config desktophelper.Config, confirm func(context.Context, uuid.UUID) error) *DesktopViewer {
@@ -87,10 +94,16 @@ func serveDesktopAgentFixture(t *testing.T, svc *Service, dir, ownerPath string,
 			}
 		}
 	})
+	// Registration can appear while helper startup is still settling. Wait for
+	// the durable running lifecycle so cleanup never cancels schema work.
 	require.Eventually(t, func() bool {
 		viewer := svc.desktopViewer.Load()
-		return viewer != nil && viewer.State(ctx).Availability == "ready"
-	}, 4*time.Second, 25*time.Millisecond)
+		if viewer == nil || viewer.State(ctx).Availability != "ready" {
+			return false
+		}
+		receipt, err := desktophelper.ReadLifecycleReceipt(ctx, path)
+		return err == nil && receipt.Status == sessions.HelperLifecycleRunning
+	}, 15*time.Second, 25*time.Millisecond, "desktop helper did not reach running lifecycle")
 	return svc.desktopViewer.Load()
 }
 
@@ -133,23 +146,27 @@ func TestDesktopAgentRequiresConsentAndOneObservedFramePerEffect(t *testing.T) {
 	lifetime := time.Minute
 	tab := uuid.NewString()
 	begin := func() (*DesktopAgentTurn, *DesktopStream, func()) {
-		candidate := binding
-		candidate.ExpiresAt = time.Now().Add(lifetime)
-		pending, err := svc.RequestDesktopTurn(ctx, candidate)
-		require.NoError(t, err)
-		require.Nil(t, svc.CurrentDesktopAgent(ctx))
 		human, err := viewer.Claim(ctx, "")
 		require.NoError(t, err)
 		live, leaveHuman, err := viewer.Subscribe(ctx, tab)
 		require.NoError(t, err)
 		_, err = live.observe(ctx)
 		require.NoError(t, err)
+		require.Nil(t, svc.CurrentDesktopAgent(ctx))
+		// Start the controlled lifetime after preview setup so CPU load cannot
+		// consume the turn's expiry before consent begins.
+		candidate := binding
+		candidate.ExpiresAt = time.Now().Add(lifetime)
+		pending, err := svc.RequestDesktopTurn(ctx, candidate)
+		require.NoError(t, err)
+		require.Nil(t, svc.CurrentDesktopAgent(ctx))
 		require.ErrorIs(t, viewer.ShareDesktop(ctx, pending.ID, "wrong", human.ControlID, tab, status), ErrDeviceTargetLease)
 		require.ErrorIs(t, viewer.ShareDesktop(ctx, pending.ID, human.LeaseToken, human.ControlID, uuid.NewString(), status), ErrDeviceTargetLease)
 		if !permit.Load() {
 			require.Zero(t, questions.Load())
 			require.ErrorIs(t, viewer.ShareDesktop(ctx, pending.ID, human.LeaseToken, human.ControlID, tab, status), ErrDesktopSharingDeclined)
 			require.ErrorIs(t, viewer.ShareDesktop(ctx, pending.ID, human.LeaseToken, human.ControlID, tab, status), ErrDeviceTargetLease)
+			candidate.ExpiresAt = time.Now().Add(lifetime)
 			pending, err = svc.RequestDesktopTurn(ctx, candidate)
 			require.NoError(t, err)
 			permit.Store(true)
@@ -269,7 +286,14 @@ func TestDesktopAgentRequiresConsentAndOneObservedFramePerEffect(t *testing.T) {
 	require.ErrorIs(t, err, ErrDeviceTargetLease)
 	agent, stream, leave = begin()
 	active.Store(false)
-	require.Eventually(t, func() bool { return svc.CurrentDesktopAgent(ctx) == nil && len(svc.ListLiveSessions()) == 0 }, 3*time.Second, 20*time.Millisecond)
+	require.Eventually(t, func() bool {
+		if svc.CurrentDesktopAgent(ctx) != nil || len(svc.ListLiveSessions()) != 0 {
+			return false
+		}
+		viewer.mu.Lock()
+		defer viewer.mu.Unlock()
+		return viewer.stream == nil && viewer.retiring == nil
+	}, 3*time.Second, 20*time.Millisecond)
 	leave()
 	active.Store(true)
 	agent, stream, leave = begin()
@@ -284,7 +308,14 @@ func TestDesktopAgentRequiresConsentAndOneObservedFramePerEffect(t *testing.T) {
 
 	lifetime = 2 * time.Second
 	agent, stream, leave = begin()
-	require.Eventually(t, func() bool { return svc.CurrentDesktopAgent(ctx) == nil && len(svc.ListLiveSessions()) == 0 }, 4*time.Second, 20*time.Millisecond)
+	require.Eventually(t, func() bool {
+		if svc.CurrentDesktopAgent(ctx) != nil || len(svc.ListLiveSessions()) != 0 {
+			return false
+		}
+		viewer.mu.Lock()
+		defer viewer.mu.Unlock()
+		return viewer.stream == nil && viewer.retiring == nil
+	}, 4*time.Second, 20*time.Millisecond)
 	require.False(t, time.Now().Before(agent.binding.ExpiresAt))
 	leave()
 
@@ -293,7 +324,14 @@ func TestDesktopAgentRequiresConsentAndOneObservedFramePerEffect(t *testing.T) {
 	require.NoError(t, os.WriteFile(lock, []byte("locked"), 0600))
 	_, err = stream.observe(ctx)
 	require.Error(t, err)
-	require.Eventually(t, func() bool { return svc.CurrentDesktopAgent(ctx) == nil && len(svc.ListLiveSessions()) == 0 }, 3*time.Second, 20*time.Millisecond)
+	require.Eventually(t, func() bool {
+		if svc.CurrentDesktopAgent(ctx) != nil || len(svc.ListLiveSessions()) != 0 {
+			return false
+		}
+		viewer.mu.Lock()
+		defer viewer.mu.Unlock()
+		return viewer.stream == nil && viewer.retiring == nil
+	}, 3*time.Second, 20*time.Millisecond)
 	leave()
 }
 

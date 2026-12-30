@@ -11,10 +11,9 @@ import { useAppsHere, useOverview } from "../../hooks/useLibrary";
 import { useScene } from "../../hooks/usePicture";
 import { t } from "../../i18n";
 import { noteOf } from "../../lib/computers";
-import { broughtBy, DOZEN, isForgotten, MANY, modesFor, modeWord, pathOf, words } from "../../lib/apps";
+import { broughtBy, DOZEN, isForgotten, MANY, modesFor, modeWord, words } from "../../lib/apps";
 import { go } from "../../lib/router";
-import { size } from "../../lib/words";
-import { AppLine, AppTabs, Gauge } from "../pieces/apps";
+import { AppLine, AppTabs, Gauge, KeptAppRow } from "../pieces/apps";
 import { Act, Chip, Chips, Find, Go, ModeSlot, Slot } from "../pieces/controls";
 import { Padlock } from "../pieces/icons";
 import { Dozen, Fold } from "../pieces/lists";
@@ -117,9 +116,7 @@ function Shelves({ list: { apps, kinds, unreadable: files, kept: copies } }: { l
       {modesFor(app).some(({ mode }) => mode === Mode.WHEN_NEEDED) ? <Act small disabled={working(app.id)} onPress={() => { setMode(app, Mode.WHEN_NEEDED); }}>{t("act.bringBack")}</Act> : null}
     </AppLine>
   );
-  const left = (one: KeptApp) => (
-    <li key={one.id}><Go to={pathOf(one.id)} className="row"><Words name={one.name} note={[one.retainedBytes !== undefined && t("apps.retained", { size: size(one.retainedBytes) }), one.copies > 0 && t("apps.left", { count: one.copies, size: size(one.bytes) })].filter(Boolean).join(" ")} /><span className="side">{t("act.see")}</span></Go></li>
-  );
+  const left = (app: KeptApp) => <KeptAppRow key={app.id} app={app} action={t("act.see")} />;
   const helper = (app: App) => <AppLine key={app.id} app={app} note={broughtBy(app)}><span className="side">{modeWord(app.mode)}</span></AppLine>;
   const core = (app: App) => (
     <li key={app.id}>

@@ -72,6 +72,8 @@ export interface FakeComputersOptions {
   joinWords?: string[];
   /** Holds or records each invitation review answer in tests. */
   beforeJoinReview?: (invitation: JoinInvitation | undefined, call: number) => void | Promise<void>;
+  /** Holds the next ListComputers answer open. */
+  beforeList?: () => void | Promise<void>;
 }
 
 const ANSWERS = { yes: AskState.YES, no: AskState.NO, late: AskState.EXPIRED };
@@ -93,6 +95,10 @@ export class FakeComputers {
   waiting: Waiting[] = [];
   /** Everything somebody said yes to, in order. */
   readonly done: Done[] = [];
+  /** Number of ListComputers calls. */
+  listCalls = 0;
+  /** When set, ListComputers refuses with this. */
+  listFailure?: ConnectError;
   /** Told when a limit is set or lifted, so that the other computer answers accordingly. */
   onLevel: (target: string, level: Level) => void = () => undefined;
   /** Waiting invitation joins stopped here. */
@@ -157,11 +163,16 @@ export class FakeComputers {
       },
     });
     router.service(ComputersService, {
-      listComputers: () => ({
-        canDiscover: options.nearby !== undefined && !options.unavailable,
-        computers: this.cards.map((card) => create(ComputerCardSchema, { ...card, appCount: card.target === "local" ? this.count() : card.appCount, waitingCount: this.waiting.filter((one) => one.target === card.target).length })),
-        phones: options.phones?.map(({ name, used }) => ({ name, lastUsedAt: used === undefined ? undefined : at(-used) })), unavailable: options.unavailable, costsUnknown: options.costsUnknown,
-      }),
+      listComputers: async () => {
+        this.listCalls += 1;
+        await options.beforeList?.();
+        if (this.listFailure) throw this.listFailure;
+        return {
+          canDiscover: options.nearby !== undefined && !options.unavailable,
+          computers: this.cards.map((card) => create(ComputerCardSchema, { ...card, appCount: card.target === "local" ? this.count() : card.appCount, waitingCount: this.waiting.filter((one) => one.target === card.target).length })),
+          phones: options.phones?.map(({ name, used }) => ({ name, lastUsedAt: used === undefined ? undefined : at(-used) })), unavailable: options.unavailable, costsUnknown: options.costsUnknown,
+        };
+      },
       createInvite: ({ target }) => options.oneLine ?? ({
         releaseVersion: "v1.2.3", controlPlaneUrl: "https://studio.example.test", installBaseUrl: "https://releases.example.test/v1.2.3/install", profile: "minimal", limit: "look-only",
         command: "bridge-node.sh --profile 'minimal' --limit 'look-only'", windowsCommand: "bridge-node.ps1 -Profile 'minimal' -Version 'v1.2.3' -Limit 'look-only'",

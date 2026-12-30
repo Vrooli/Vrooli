@@ -1,8 +1,18 @@
 import { AppWindow, Globe, Layers, Monitor, Smartphone, Speaker, Tv } from "lucide-react";
-import type { Inventory, Surface } from "../api/surfaces";
+import type { Inventory, LinkedComputer, Surface } from "../api/surfaces";
 import { strings } from "../consts/strings";
 import type { Preferences } from "../app/preferences";
 import { hasTransportKind, transportKindOf } from "../api/topology";
+
+const systems = new Map([["macos", "macOS"], ["linux", "Linux"], ["windows", "Windows"]]);
+
+export function computerInfo(computer: LinkedComputer) {
+  return systems.get(computer.os) ?? displayLabel(computer.os) ?? "";
+}
+
+export function computerName(computer: LinkedComputer) {
+  return displayLabel(computer.name) || computerInfo(computer);
+}
 
 export const kinds = {
   browser: Globe,
@@ -43,7 +53,7 @@ export function nameOf(surface: Surface, prefs: Preferences) {
   const chosen = prefs.devices[surface.id]?.name;
   if (chosen) return chosen;
   if (surface.kind === "browser") {
-    const name = surface.name?.trim() ?? "";
+    const name = surface.name.trim();
     if (surface.provider === "chrome") return name && name !== "Chrome" ? name : "Google Chrome";
     if (surface.provider === "browserbase") return name || "Cloud browser";
     if (surface.is_default || ["", "Default browser", "New browser", "Browser"].includes(name))

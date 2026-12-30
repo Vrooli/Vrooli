@@ -46,6 +46,24 @@ and refusals use fixed sentences and never echo the private location.
   plan, and the change journal holds only the opaque review handle. Expired
   review records are cleared.
 
+## Moving work between publishers
+
+A matching app name alone cannot establish continuity. If an installation
+belongs to a different publisher, keep its data and its working application
+together. Use the app's export controls in that installation. Review the
+file in a separately trusted destination and verify the saved work after
+reopening it. Leave the original installation intact until that check
+succeeds. Never copy a publisher key or edit an ownership record to make
+the new package take over.
+
+For Nooch, check the export's exclusions before moving any work. A saved
+week and its shopping list can travel together. Prices, routines and
+credentials are among the exclusions. Personal Planner requires an empty
+destination and checks the workspace again at restore. Protect both
+files as personal data. A successful transfer verifies those records
+only. Updates still require independent verification of publisher,
+release and rollback.
+
 ## Go contract (Onboarding API)
 
 `scenarios/vrooli-onboarding/api/internal/library/packages.go` defines

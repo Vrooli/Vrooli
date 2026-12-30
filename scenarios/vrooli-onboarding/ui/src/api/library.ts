@@ -21,6 +21,7 @@ import { gitSourceApi } from "./gitsource";
 import { hostCatalogApi } from "./hostCatalog";
 import { jobsApi } from "./jobs";
 import { keysApi } from "./keys";
+import { liveChangesApi } from "./liveChanges";
 import { questionsApi } from "./questions";
 import { setupApi } from "./setup";
 import { supportApi } from "./support";
@@ -59,6 +60,7 @@ export function createApi(transport: Transport, target: string) {
   return {
     target,
     computers: computersApi(transport),
+    live: liveChangesApi(transport),
     gitSource: gitSourceApi(transport, target),
     hostCatalog: hostCatalogApi(transport, target),
     // The local backup app verifies the same owner's proof at its own boundary.
@@ -93,6 +95,11 @@ export function createApi(transport: Transport, target: string) {
     awaitChange: async (revision: string, waitSeconds: number, options?: CallOptions) =>
       own(await library.awaitChange({ target, revision, waitSeconds }, options)),
     open: async (appId: string) => own(await library.openApp({ target, appId })),
+    /** The published shared workspace of an app on the selected other computer. Never local. */
+    openShared: async (appId: string) => {
+      if (target === LOCAL) throw new Error("A shared workspace needs another computer.");
+      return own(await library.openApp({ target, appId, sharedDataset: true }));
+    },
     /** An app of this computer, also while another computer is looked at. */
     openHere: async (appId: string) => ownAnswer(LOCAL)(await library.openApp({ target: LOCAL, appId })),
     plan: async (wishes: Wish[], options?: CallOptions) => own(await library.planChange({ target, wishes }, options)),

@@ -44,7 +44,7 @@ func openFixture(t *testing.T) *fixture {
 		t.Skip("requires a dedicated longevity instance")
 	}
 	require.Equal(t, "device-control@longevity", cliutil.ResolveShadowTarget("device-control"), "refusing to test against a shared or live deployment")
-	f := &fixture{t: t, key: uuid.NewString(), client: &http.Client{Transport: localhttp.NewScenarioTransport("device-control", false), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	f := &fixture{t: t, key: uuid.NewString(), client: &http.Client{Transport: localhttp.NewScenarioTransport("device-control", false), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }, Timeout: 60 * time.Second}}
 	app := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/":

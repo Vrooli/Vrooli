@@ -34,4 +34,28 @@
 .computer-icon {display:grid;place-items:center;width:44px;aspect-ratio:1;border-radius:14px;background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent);flex:none}
 .computer-list .grow {min-width:0;overflow-wrap:anywhere}
 .computer-card .device-body > .back-arrow { color:var(--muted); margin-inline:4px 6px }
+.computer-card .sharing-check {
+  margin: 0;
+  padding: 0 16px 14px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.computer-guidance p { margin:0; overflow-wrap:anywhere }
+.computer-guidance .guidance-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.guidance-heading span {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: 1.4;
+  color: var(--muted);
+}
 .computer-list .menurow:focus-visible {outline-offset:-3px}

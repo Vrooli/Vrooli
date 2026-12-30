@@ -21,6 +21,33 @@ both computers and grants inventory access only. The setup-command route uses
 the same join engine and pairing protocol. SSH onboarding uses an owner-authorized
 setup and a pairing code; it has different provisioning and permission defaults.
 
+## Windows invitations and desktop sharing
+
+In Onboarding, select **Windows**, then **Review setup**. Copy the invitation
+details through a channel you trust. The issuing computer needs a verified
+release that matches the receiving installation. A source checkout alone
+cannot identify a signed release. Keep the controller identity, target,
+release and scope together. Compare the three words on both computers.
+
+For a direct private IP on port 18767, a compatible controller advertises its
+private HTTPS listener. The typed invitation uses HTTPS and the receiving
+agent checks the issuer against the supplied controller key. The first
+unauthenticated HTTP request fetches only the public issuer certificate.
+The agent does not add a system certificate or fall back to plain HTTP for a
+failed TLS connection. The older command can still name an HTTP endpoint.
+Review its address separately. The JSON report from
+`vrooli-bridge readiness join-command --os windows --json` exposes the typed
+address as `private_invitation_url` when available.
+
+Open Device Control on the controller. A linked computer can show **Online**
+and **Needs setup** together. Online confirms the Bridge channel. To offer a
+screen, enable Desktop availability on the paired computer, start the
+verified companion in the signed-in Windows account and check the local
+sharing choice. A visible roster checks again while Windows is waiting.
+A ready card still leaves opening a screen to the operator. A refusal keeps
+the screen private. A foreground agent must remain open until you have
+configured and verified a supported login service.
+
 ## Find the control-plane URL
 
 On the control plane (the machine running Bridge):

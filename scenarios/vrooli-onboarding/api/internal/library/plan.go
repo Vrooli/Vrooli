@@ -1127,12 +1127,13 @@ func (p *planning) changePackage(wish appinstall.Wish, app *libraryv1.App, along
 	}
 	planned, err := p.Packages.Plan(p.ctx, wish)
 	if err != nil {
+		code := appinstall.FailureCodeOf(err)
 		if sentence, ok := appfailure.Sentence(err); ok {
-			slog.Default().Warn("an app change was refused while planning", "app", app.Id, "action", wish.Action, "reason", sentence)
+			slog.Default().Warn("an app change was refused while planning", "code", code)
 			p.block("%s", sentence)
 			return "", false, nil
 		}
-		slog.Default().Warn("an app change could not be planned", "app", app.Id, "action", wish.Action, "error", err)
+		slog.Default().Warn("an app change could not be planned", "code", code)
 		return "", false, appfailure.Fail(err)
 	}
 	if planned.Blocked != "" {
@@ -1284,6 +1285,12 @@ func (p *planning) restart(id string) {
 	app := p.app(id)
 	if app == nil {
 		return
+	}
+	if class := p.now.verification(id, p.now.offers[id]); class != "" {
+		if reason := class.Reason(); reason != "" {
+			p.block("%s", reason)
+			return
+		}
 	}
 	if !canRestart(app) {
 		p.block("Close the %s window and open it again.", app.Name)

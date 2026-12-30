@@ -14,9 +14,10 @@ import (
 
 func newCompanionWindow(pairing string) *companionWindow {
 	return &companionWindow{
-		start: func(exe string) (io.Closer, <-chan struct{}, error) {
+		start: func(exe string) (io.Closer, <-chan int, error) {
 			return startCompanionWindow(exe, pairing)
 		},
+		remembered: func() bool { return desktopowner.SharingAllowed(pairing) },
 		forget: func() error {
 			if !desktopowner.ValidPairing(pairing) {
 				return errors.New("missing controller pin")
@@ -26,7 +27,7 @@ func newCompanionWindow(pairing string) *companionWindow {
 	}
 }
 
-func startCompanionWindow(exe, pairing string) (io.Closer, <-chan struct{}, error) {
+func startCompanionWindow(exe, pairing string) (io.Closer, <-chan int, error) {
 	var session uint32
 	if windows.ProcessIdToSessionId(uint32(os.Getpid()), &session) != nil || session == 0 || windows.GetCurrentProcessToken().IsElevated() {
 		return nil, nil, errors.New("interactive Windows login required")
@@ -48,7 +49,13 @@ func startCompanionWindow(exe, pairing string) (io.Closer, <-chan struct{}, erro
 		pipe.Close()
 		return nil, nil, err
 	}
-	done := make(chan struct{})
-	go func() { _ = cmd.Wait(); close(done) }()
+	// A buffered result allows the waiter to finish even if nobody inspects
+	// the window again. Only the exit code crosses the process boundary.
+	done := make(chan int, 1)
+	go func() {
+		_ = cmd.Wait()
+		done <- cmd.ProcessState.ExitCode()
+		close(done)
+	}()
 	return pipe, done, nil
 }

@@ -9909,6 +9909,12 @@
   "exceptions": [],
   "omitted": [
     {
+      "service": "ChangeFeedService",
+      "method": "WatchChanges",
+      "effect": "read",
+      "reason": "The open Devices page watches the Bridge roster. Commands read the current list directly."
+    },
+    {
       "service": "DesktopAccountService",
       "method": "Act",
       "reason": "Desktop operations use the authenticated local owner/helper Unix socket transport; the CLI command is intentionally local rather than a direct Connect-RPC binding."

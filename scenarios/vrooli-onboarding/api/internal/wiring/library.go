@@ -12,8 +12,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/nodereach"
+	"github.com/vrooli/api-core/scopecatalog"
 	"github.com/vrooli/platform-go/nodestate"
 	"github.com/vrooli/vrooli/internal/appinstall"
+	livechangev1connect "github.com/vrooli/vrooli/packages/proto/gen/go/live-change/v1/livechangev1connect"
 
 	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/internal/operatorcapability"
@@ -23,6 +26,7 @@ import (
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/keys"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/keystore"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/library"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/targetproxy"
 )
 
 // This file joins the library to the rest of the computer: where the files are,
@@ -169,6 +173,59 @@ func measureUnits(ctx context.Context) ([]library.Unit, error) {
 		units = append(units, library.Unit{Engine: engine, Name: unit.Name, Bytes: uint64(unit.Bytes)})
 	}
 	return units, nil
+}
+
+// ConnectedData joins shared app-data authority resolution to the live Bridge
+// fleet inventory and the catalog this installation actually resolved. The
+// catalog is built lazily on the first explicit shared open, never during API
+// startup.
+func ConnectedData(reach *nodereach.Client) *targetproxy.Authority {
+	return &targetproxy.Authority{
+		Directory: reach,
+		Catalog:   connectedCatalog(appinstall.OpenDesktopScopes),
+	}
+}
+
+// connectedCatalog uses the same catalog root as app installation. A desktop
+// build requires the pinned projection, even if a checkout is also present.
+func connectedCatalog(open func(string) (appinstall.DesktopScopes, error)) targetproxy.ProcedureScope {
+	return targetproxy.NewLazyCatalog(func() (targetproxy.ProcedureScope, error) {
+		root, err := installation.Catalog()
+		if err != nil {
+			return nil, err
+		}
+		if installation.Packaged() {
+			scopes, err := open(root)
+			if err != nil {
+				return nil, err
+			}
+			return desktopScopes{scopes: scopes}, nil
+		}
+		catalog, err := scopecatalog.BuildResilient(root)
+		if err != nil {
+			return nil, err
+		}
+		return targetproxy.Catalog{Scopes: catalog}, nil
+	})
+
+}
+
+// desktopScopes exposes the packaged catalog's pinned live read scope for only
+// the generated live change feed procedure. It is a declaration hint, never a
+// grant: remote Bridge approval and canonical publication still decide access.
+type desktopScopes struct {
+	scopes appinstall.DesktopScopes
+}
+
+func (d desktopScopes) DeclaredScope(scenario, procedure string) (string, bool, error) {
+	if d.scopes == nil || procedure != livechangev1connect.ChangeFeedServiceWatchChangesProcedure {
+		return "", false, nil
+	}
+	scope, ok := d.scopes.LiveReadScope(scenario)
+	if !ok || scope == "" {
+		return "", false, nil
+	}
+	return scope, true, nil
 }
 
 // Keys joins the keys that apps ask for to the credential authority.

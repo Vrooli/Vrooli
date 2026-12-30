@@ -12,6 +12,15 @@ import (
 	"github.com/vrooli/api-core/workflows"
 	validation "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
 	rpc "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1/scenariovalidationv1connect"
+	workflowservice "github.com/vrooli/vrooli/scenarios/device-control/api/browser/services/workflow"
+)
+
+const (
+	validationHealthBudget = 2 * time.Second
+	validationAbortBudget  = 3 * time.Second
+	// The wait is a caller-bounded long operation; keep the client ceiling at
+	// the shared owner execution reservation so it never shortens admission.
+	validationOwnerBudget = workflowservice.MaxExecutionReservation
 )
 
 type validationOwner struct {
@@ -26,7 +35,7 @@ func (v *validationOwner) available(ctx context.Context) bool {
 	if v == nil {
 		return false
 	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, validationHealthBudget)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, localhttp.BaseURL+"/health", nil)
 	if err != nil {
@@ -43,12 +52,16 @@ func (v *validationOwner) available(ctx context.Context) bool {
 
 // Selected observer execution is a private same-instance owner operation.
 // Isolated workspaces never fall back to a live service, DNS or TCP.
-func localValidation() *validationOwner {
-	client := &http.Client{
+func localValidationClient() *http.Client {
+	return &http.Client{
 		Transport:     localhttp.NewTransport(localhttp.ScenarioNamespace("workflow-health"), false),
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		Timeout:       validationOwnerBudget,
 	}
-	return selectedValidation(client)
+}
+
+func localValidation() *validationOwner {
+	return selectedValidation(localValidationClient())
 }
 
 func selectedValidation(client connect.HTTPClient) *validationOwner {
@@ -93,7 +106,7 @@ func (v *validationOwner) run(ctx context.Context, plan jobPlan, key string) (st
 	result.ExecutionID = id
 	terminal, err := v.durable.WaitValidationRun(ctx, connect.NewRequest(&validation.WaitValidationRunRequest{RunId: id}))
 	if err != nil {
-		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), validationAbortBudget)
 		defer cancel()
 		result.Reason = "interrupted"
 		if ctx.Err() != nil {

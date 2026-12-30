@@ -24,10 +24,18 @@ type frameComparator interface {
 	CompareArtifacts(context.Context, *connect.Request[visual.CompareArtifactsRequest]) (*connect.Response[visual.CompareArtifactsResponse], error)
 }
 
+const visualCompareBudget = 10 * time.Second
+
+func localComparatorClient() *http.Client {
+	return &http.Client{
+		Transport:     localhttp.NewTransport(localhttp.ScenarioNamespace("ui-health"), false),
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		Timeout:       visualCompareBudget,
+	}
+}
+
 func localComparator() frameComparator {
-	client := &http.Client{Transport: localhttp.NewTransport(localhttp.ScenarioNamespace("ui-health"), false),
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return rpc.NewVisualHealthServiceClient(client, localhttp.BaseURL, connect.WithReadMaxBytes(64<<10))
+	return rpc.NewVisualHealthServiceClient(localComparatorClient(), localhttp.BaseURL, connect.WithReadMaxBytes(64<<10))
 }
 
 // Only the two execution IDs and a node reference can resolve the images.
@@ -107,7 +115,7 @@ func (s *service) compareFrame(ctx context.Context, owner string, receipt approv
 	if !v.valid() || v.ExecutionID == receipt.ID || uuid.Validate(receipt.ID) != nil {
 		return nil, "visual_evidence"
 	}
-	work, cancel := context.WithTimeout(ctx, min(remaining, 10*time.Second))
+	work, cancel := context.WithTimeout(ctx, min(remaining, visualCompareBudget))
 	defer cancel()
 	// Both runs must still belong to the same immutable revision. Erased,
 	// expired or replaced artifacts cannot be reused after a review.

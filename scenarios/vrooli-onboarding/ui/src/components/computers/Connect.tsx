@@ -15,6 +15,7 @@ import { sentence } from "../../lib/words";
 import { ManagedPlanFacts, type ManagedPlanMode } from "../managed/Plan";
 import { Act, Press, Segments } from "../pieces/controls";
 import { Loaded, Note } from "../pieces/words";
+import { WindowsPaths } from "./WindowsPaths";
 
 interface Asked {
   mode: ManagedPlanMode;
@@ -154,6 +155,7 @@ function Guided({ status, invitation, onRecheck, refresh }: {
     <section className="connect" aria-label={t("connect.title")}>
       <h2>{t("connect.title")}</h2>
       <p className="fine">{t("connect.hint")}</p>
+      {invitation.target === "windows" ? <WindowsPaths onThisComputer /> : null}
       {done ? <Note>{done}</Note> : null}
       {failed ? <Note tone="bad" icon="mind">{sentence(failed)}</Note> : null}
       {retry ? (

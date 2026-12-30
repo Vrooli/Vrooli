@@ -7,7 +7,55 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/provenance"
 )
+
+// verifiedAgentRequest is a request that the provenance middleware resolved to
+// an active, verified agent run.
+func verifiedAgentRequest(method, target string) *http.Request {
+	r := httptest.NewRequest(method, target, nil)
+	return r.WithContext(provenance.NewContext(r.Context(), provenance.Provenance{
+		Actor:              provenance.ActorAgent,
+		VerificationStatus: provenance.VerificationVerified,
+		RunID:              "run-agent-default",
+	}))
+}
+
+// An agent is a trusted operator of the local tools by default; the device list
+// and the browser surface are open to it without an operator grant.
+func TestVerifiedAgentIsLocalOperatorByDefault(t *testing.T) {
+	for _, target := range []string{"/api/v1/devices", "/api/v1/browser/observability"} {
+		owner, ok := Authorize(verifiedAgentRequest(http.MethodPost, target))
+		require.True(t, ok, target)
+		require.True(t, IsLocalOwner(owner), target)
+	}
+}
+
+// Protection is an opt-in exception: a resource an owner names stays refused to
+// an agent while the local human operator keeps full access.
+func TestProtectingAResourceStillRefusesAgent(t *testing.T) {
+	undo := Protect("/api/v1/devices/operator-protected-fixture")
+	defer undo()
+	_, ok := Authorize(verifiedAgentRequest(http.MethodPost, "/api/v1/devices/operator-protected-fixture/actuate"))
+	require.False(t, ok, "an opted-in protected resource stays refused to an agent")
+
+	var owner string
+	Open(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		owner, ok = Authorize(r)
+	})).ServeHTTP(httptest.NewRecorder(),
+		httptest.NewRequest(http.MethodPost, "/api/v1/devices/operator-protected-fixture/actuate", nil))
+	require.True(t, ok, "the local human operator is never affected by agent protection")
+	require.True(t, IsLocalOwner(owner))
+}
+
+// An asserted identity header without a verified agent run never promotes the
+// caller to the operator.
+func TestUnverifiedAgentHeaderIsStillRefused(t *testing.T) {
+	r := httptest.NewRequest(http.MethodPost, "/api/v1/devices", nil)
+	r.Header.Set("X-Agent-Identity-Token", "asserted-but-unverified")
+	_, ok := Authorize(r)
+	require.False(t, ok)
+}
 
 // admitted runs a request through Open and reports the owner Authorize sees.
 func admitted(t *testing.T, r *http.Request) (string, bool) {
@@ -94,7 +142,7 @@ func TestOpenInterfaceKeepsVerifiedCallersBounded(t *testing.T) { // [REQ:DVC-P0
 	agent := identity.Principal{Kind: identity.ActorAgent, Source: identity.SourceScenarioAuthenticator, Verified: true, Subject: "run-1", Scopes: []string{"device-control:read"}}
 	r := httptest.NewRequest(http.MethodPost, "/api/v1/surfaces", nil)
 	_, ok := admitted(t, r.WithContext(identity.WithPrincipal(r.Context(), agent)))
-	require.False(t, ok, "a verified agent must not become the local operator")
+	require.False(t, ok, "an agent-shaped identity principal without a provenance-verified run is not the local operator")
 
 	r = httptest.NewRequest(http.MethodPost, "/api/v1/surfaces", nil)
 	r.Header.Set("X-Agent-Identity-Token", "unverified")

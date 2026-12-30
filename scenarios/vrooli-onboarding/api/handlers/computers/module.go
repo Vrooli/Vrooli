@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/livechange"
 	computersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/computers"
 	computersconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/computers/computersv1connect"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/authz"
@@ -16,12 +17,29 @@ import (
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/neighbours"
 )
 
-// Module mounts ComputersService. It is about the whole set, so nothing of it is
-// ever passed on to another computer. Somebody whom nobody knows sees this one only.
+// Module handles the local computer list and the user's actions on it.
+// Unknown callers see only this computer.
 func Module(service *computers.Service) module.Module {
 	path, handler := computersconnect.NewComputersServiceHandler(&connectHandler{service: service}, connect.WithInterceptors(
 		authz.MutationInterceptor(), authz.SomebodyInterceptor(computersconnect.ComputersServiceListComputersProcedure)))
 	return module.Connect("computers", path, neighbours.WithRequest(handler), Endpoints)
+}
+
+// LiveEndpoints describes the shared generated ChangeFeedService WatchChanges
+// route used by the computers roster UI. It has no REST alias or CLI mapping.
+var LiveEndpoints = livechange.Endpoints()
+
+// LiveModule uses the same access check as a full ListComputers response.
+// A local-only caller cannot learn that another computer changed.
+func LiveModule(watcher computers.RosterWatcher) module.Module {
+	var watch func(context.Context, string) (string, error)
+	if watcher != nil {
+		watch = watcher.WatchRoster
+	}
+	path, handler := livechange.NewForwardingHandler(watch, connect.WithInterceptors(
+		authz.MutationInterceptor(), authz.SomebodyInterceptor(),
+	))
+	return module.Connect("live-changes", path, handler, LiveEndpoints)
 }
 
 // Moving is this computer's side of a move.
@@ -52,7 +70,8 @@ var (
 	needsPerson = module.ErrorDesc{Status: 401, Code: "unauthenticated", Description: "The person has to sign in first"}
 )
 
-// Endpoints describes every route of ComputersService.
+// Endpoints describes every route of the computers module: ComputersService and
+// the shared roster watch.
 var Endpoints = []module.EndpointDescriptor{
 	endpoint("computers_list", computersconnect.ComputersServiceListComputersProcedure, "List your computers", "This one first. Each with when it was last heard, what may be done there, and what it costs."),
 	endpoint("computers_invite", computersconnect.ComputersServiceCreateInviteProcedure, "Add a computer", "Make a minimal setup command for this installed release with a local look-only limit. The owner still compares words and chooses access.", notNow, needsPerson, silent),

@@ -26,6 +26,7 @@ func TestPublishedProceduresMounted(t *testing.T) {
 	client := &http.Client{
 		Transport:     localhttp.NewScenarioTransport("device-control", false),
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		Timeout:       20 * time.Second,
 	}
 	defer client.CloseIdleConnections()
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)

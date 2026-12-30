@@ -39,6 +39,16 @@ func startupReason(system string, refresh bool) string {
 	return "This version has not passed a startup check for " + name + ". Check the app list for a newer version."
 }
 
+func (now *look) verification(id string, offer appinstall.App) appinstall.Verification {
+	if class := now.verificationIssues[id]; class != "" {
+		return class
+	}
+	if offer.ChangedFileCount != 0 {
+		return appinstall.VerificationChangedFiles
+	}
+	return appinstall.VerificationNone
+}
+
 func (l *Library) desktopEligibility(ctx context.Context, now *look, app *libraryv1.App, offer appinstall.App) *libraryv1.Eligibility {
 	release := offer.Offered
 	local := app.Origin == libraryv1.Origin_ORIGIN_PACKAGE
@@ -58,11 +68,20 @@ func (l *Library) desktopEligibility(ctx context.Context, now *look, app *librar
 		result.State, result.Reason = state, reason
 		return result
 	}
+	// Ownership also covers saved work kept after removing an app. Check it
+	// before offering a fresh install from the catalog.
+	if class := now.verification(app.Id, offer); class != "" {
+		state := libraryv1.Availability_AVAILABILITY_UNVERIFIED
+		if class == appinstall.VerificationOtherInstallation || class == appinstall.VerificationOtherPublisher {
+			state = libraryv1.Availability_AVAILABILITY_UNAVAILABLE
+		}
+		return refuse(state, class.Reason())
+	}
 	switch {
 	case app.Origin == libraryv1.Origin_ORIGIN_SITE && release == nil:
 		return refuse(libraryv1.Availability_AVAILABILITY_UNSUPPORTED, "There is no release for this operating system and processor. Try another computer.")
-	case local && (release == nil || offer.ChangedFileCount != 0):
-		return refuse(libraryv1.Availability_AVAILABILITY_UNVERIFIED, "The installed files could not be verified. Repair the app before opening it.")
+	case local && release == nil:
+		return refuse(libraryv1.Availability_AVAILABILITY_UNVERIFIED, appinstall.VerificationUnreadable.Reason())
 	case release == nil:
 		return refuse(libraryv1.Availability_AVAILABILITY_UNAVAILABLE, "This installation has no signed desktop package for this app.")
 	case !local && !now.site.Fresh:
@@ -102,7 +121,7 @@ func (l *Library) desktopEligibility(ctx context.Context, now *look, app *librar
 		return refuse(libraryv1.Availability_AVAILABILITY_MISSING_REQUIREMENT, "This task needs protections the desktop cannot set up. Use a computer that has them.")
 	}
 	if l.Desktop == nil || l.Control == nil {
-		return refuse(libraryv1.Availability_AVAILABILITY_UNAVAILABLE, "The desktop service is missing. Repair or update the installation.")
+		return refuse(libraryv1.Availability_AVAILABILITY_UNAVAILABLE, "The desktop service is missing. Reopen Vrooli and try again.")
 	}
 	if local && app.GetTrouble() != "" {
 		return refuse(libraryv1.Availability_AVAILABILITY_UNAVAILABLE, app.Trouble)

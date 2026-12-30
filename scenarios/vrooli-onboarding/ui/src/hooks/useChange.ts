@@ -17,9 +17,7 @@ export interface Approval {
   watch?: boolean;
   /** What that page should know about it. */
   data?: unknown;
-  /** How to plan the same again. Without this, the wishes say it. */
-  again?: () => Promise<PlanChangeResponse>;
-  /** The plan was too old, and a new one says something else. Without this, the new one is shown. */
+  /** The plan was too old. Refresh it here; without this, the new one is shown. */
   onOld?: () => void;
 }
 

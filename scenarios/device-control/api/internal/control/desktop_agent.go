@@ -213,10 +213,21 @@ func (a *DesktopAgentTurn) revoke() {
 	a.cancel()
 	d := a.stream.viewer
 	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.stream == a.stream {
-		_ = d.stopLocked(context.Background())
+	if d.stream != a.stream {
+		d.mu.Unlock()
+		return
 	}
+	stream := d.detachLocked()
+	done := make(chan struct{})
+	d.retiring = done
+	d.mu.Unlock()
+	defer func() {
+		d.mu.Lock()
+		d.retiring = nil
+		close(done)
+		d.mu.Unlock()
+	}()
+	_ = d.stopDetached(context.Background(), stream)
 }
 
 func (s *Service) CurrentDesktopAgent(ctx context.Context) *DesktopAgentTurn {

@@ -13,6 +13,7 @@ import { FakeComputers, type FakeComputersOptions, type OtherComputer } from "./
 import { FakeJobs, type FakeJobsOptions } from "./fakeJobs";
 import { FakeGitSource, type FakeGitSourceOptions } from "./fakeGitSource";
 import { FakeKeys } from "./fakeKeys";
+import { FakeLiveChanges, type LiveChangesMode } from "./fakeLiveChanges";
 import { FakeManaged, type FakeManagedOptions } from "./fakeManaged";
 import { FakeFullSetup, type FakeFullSetupOptions } from "./fakeFullSetup";
 import { FakeQuestions, type FakeQuestionsOptions } from "./fakeQuestions";
@@ -113,6 +114,12 @@ export interface FakeOptions extends FakeRulesOptions, FakeJobsOptions, FakeComp
   sourceProvenance?: MessageInitShape<typeof PackageProvenanceSchema>;
   /** Inspecting any source is refused with this sentence. */
   sourceRefusal?: string;
+  /** The caller-and-target hint that this app's published shared workspace may be opened. Never a grant. */
+  canOpenSharedDataset?: boolean;
+  /** What a connected computer answers when a shared workspace is requested. */
+  shared?: { url?: string; state?: AppState; desktopWindow?: boolean; refusal?: string; code?: Code };
+  /** Whether the change feed is available. Defaults to an older server without it. */
+  liveChanges?: LiveChangesMode;
 }
 
 /** The library of another computer, as seen from here. It can be changed only when both computers allow it. */
@@ -163,12 +170,15 @@ export class FakeLibrary {
   readonly runs = new Map<string, Run>();
   /** Every wish somebody said yes to, in order. */
   readonly granted: Wish[] = [];
+  /** Every open request this computer received, ordinary or shared. */
+  readonly openRequests: { appId: string; sharedDataset: boolean }[] = [];
   readonly target: string;
   readonly keys: FakeKeys;
   readonly rules: FakeRules;
   readonly jobs: FakeJobs;
   readonly questions: FakeQuestions;
   readonly computers: FakeComputers;
+  readonly liveChanges: FakeLiveChanges;
   readonly support: FakeSupport;
   readonly managed: FakeManaged;
   readonly fullSetup: FakeFullSetup;
@@ -182,6 +192,8 @@ export class FakeLibrary {
   /** Says no to the next yes, with this. */
   refuse?: ConnectError;
   beforeOverviewReply?: () => Promise<void>;
+  /** Holds a plan request open so a person can act while a plan is refreshed. */
+  beforePlanReply?: () => Promise<void>;
   private revision = 1;
   private readonly plans = new Map<string, Wish[]>();
 
@@ -202,6 +214,7 @@ export class FakeLibrary {
       name: options.name ?? "Studio PC", apps: () => this.here().filter(this.hasRoom).length, say: (wishes) => this.plan(wishes).changes.map((change) => change.sentence).join(". "),
     });
     this.computers.managed = this.managed;
+    this.liveChanges = new FakeLiveChanges(options.liveChanges);
     this.rules = new FakeRules(options, {
       computer: this.computer, site: () => this.site(), appIds: () => this.here().filter(this.hasRoom).map((app) => app.id), app: (id) => this.apps.get(id),
       interrupted: () => [...this.runs.values()].some((run) => !isFinished(run)), plan: this.answerPlan,
@@ -302,6 +315,7 @@ export class FakeLibrary {
 
   site = (): MessageInitShape<typeof SiteStatusSchema> => ({ reachable: !this.options.offline, listedAt: ago(0, 6), fresh: true, canRefresh: true, desktop: false, refusedReason: "" });
   refreshes = 0;
+  listings = 0;
 
   /** What each wish would do, what it would cost, and what is in its way. */
   plan(wishes: Wish[]): { changes: Change[]; warnings: string[]; blockers: string[]; lifts: MessageInitShape<typeof LiftSchema>[] } {
@@ -508,6 +522,7 @@ export class FakeLibrary {
     this.rules.routes(router);
     this.jobs.routes(router);
     this.computers.routes(router);
+    this.liveChanges.routes(router);
     this.support.routes(router);
     this.managed.routes(router);
     this.fullSetup.routes(router);
@@ -527,6 +542,7 @@ export class FakeLibrary {
         return reply;
       },
       listApps: ({ shelves, kind, query, pageSize, pageToken, refresh }) => {
+        this.listings++;
         if (refresh) this.refreshes++;
         this.awake();
         const needle = query.toLowerCase();
@@ -542,7 +558,7 @@ export class FakeLibrary {
         const app = this.find(appId);
         const uses = [...this.parts.values()].flatMap((part) => part.neededBy.filter((link) => link.id === appId).map(({ required }) => ({ id: part.id, name: part.name, required })));
         const giant = appId === "song-room" ? [{ id: "song-maker", name: "Song models", required: true }] : [];
-        return { ...head(), detail: { app, retainedBytes: this.options.left?.find(({ id }) => id === appId)?.retainedBytes, usesParts: [...uses, ...giant], changedFiles: app.update === UpdateState.CHANGED_HERE ? ["ui/week.tsx", "ui/colours.css"] : [], changedFileCount: app.update === UpdateState.CHANGED_HERE ? 2 : 0, newVersion: app.update === UpdateState.CURRENT ? "" : "1.5.0", publisher: app.origin === Origin.OWN ? "" : "Vrooli", version: "1.4.0", platforms: ["Windows", "macOS", "Linux"], description: app.line, keys: [], keptData: this.copiesOf(appId).map((one) => (this.options.lookOnly ? { ...one, folder: "" } : one)), logsUrl: app.shelf === Shelf.YOURS ? "https://logs.example/" : "" } };
+        return { ...head(), detail: { app, retainedBytes: this.options.left?.find(({ id }) => id === appId)?.retainedBytes, usesParts: [...uses, ...giant], changedFiles: app.update === UpdateState.CHANGED_HERE ? ["ui/week.tsx", "ui/colours.css"] : [], changedFileCount: app.update === UpdateState.CHANGED_HERE ? 2 : 0, newVersion: app.update === UpdateState.CURRENT ? "" : "1.5.0", publisher: app.origin === Origin.OWN ? "" : "Vrooli", version: "1.4.0", platforms: ["Windows", "macOS", "Linux"], description: app.line, keys: [], keptData: this.copiesOf(appId).map((one) => (this.options.lookOnly ? { ...one, folder: "" } : one)), logsUrl: app.shelf === Shelf.YOURS ? "https://logs.example/" : "", canOpenSharedDataset: this.options.canOpenSharedDataset === true } };
       },
       listParts: () => ({
         ...head(), parts: [...this.parts.values()], toolboxCount: TOOLS.length, toolbox: TOOLS, memory: this.memory(),
@@ -553,13 +569,23 @@ export class FakeLibrary {
         while (String(this.revision) === revision && Date.now() < end && !signal.aborted) await new Promise((done) => { setTimeout(done, 20); });
         return { ...head(), changed: String(this.revision) !== revision };
       },
-      openApp: ({ appId }) => {
+      openApp: ({ appId, sharedDataset }) => {
+        this.openRequests.push({ appId, sharedDataset });
         const app = this.find(appId);
+        if (sharedDataset) {
+          const shared = this.options.shared;
+          if (shared?.refusal) throw new ConnectError(shared.refusal, shared.code ?? Code.FailedPrecondition);
+          const state = shared?.state ?? AppState.ON;
+          app.state = state;
+          this.touch();
+          return { computer: this.computer(), state, url: shared?.url ?? `https://${appId}.shared.example.test/`, desktopWindow: shared?.desktopWindow ?? false };
+        }
         app.state = AppState.ON;
         this.touch();
         return { computer: this.computer(), state: AppState.ON, url: `http://localhost:9/${appId}` };
       },
-      planChange: ({ wishes, reviewHandle, lifts }) => {
+      planChange: async ({ wishes, reviewHandle, lifts }) => {
+        if (this.beforePlanReply) await this.beforePlanReply();
         if (reviewHandle) {
           const kept = this.plans.get(reviewHandle);
           if (!kept) throw new ConnectError("This list of changes is not one we made. Ask for it again", Code.InvalidArgument);

@@ -643,3 +643,22 @@ func TestJoinCommandRequiresConfiguredEndpointWhenNoneSupplied(t *testing.T) {
 		t.Fatalf("status=%d body=%s", response.Code, response.Body.String())
 	}
 }
+
+func TestJoinCommandAdvertisesPrivateHTTPSOnlyForItsOwnWindowsAddress(t *testing.T) {
+	store := newReadinessStore(t, internalreadiness.Endpoint{URL: "http://192.168.1.20:18767", Mode: "lan", Source: "configured"})
+	router := mux.NewRouter()
+	Module(readyPinger{}, stubOnboard{}, store, true, Dependencies{PrivateHTTPS: true, ControlPlanePublicKey: "controller"}).Mount(router)
+	for body, want := range map[string]bool{
+		`{"os":"windows"}`: true,
+		`{"os":"unix"}`:    false,
+		`{"os":"windows","endpoint":"http://192.168.1.21:18767"}`: false,
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/readiness/join-command", strings.NewReader(body))
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, req.WithContext(auth.WithIdentity(req.Context(), auth.Identity{OwnerID: "owner"})))
+		var got joinCommandResponse
+		if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &got) != nil || got.PrivateHTTPS != want || strings.Contains(got.Commands.Windows, "--lan-tls") {
+			t.Fatalf("request %s: status %d, listener %t", body, response.Code, got.PrivateHTTPS)
+		}
+	}
+}

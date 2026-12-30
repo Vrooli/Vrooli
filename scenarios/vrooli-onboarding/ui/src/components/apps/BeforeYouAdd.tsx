@@ -91,7 +91,7 @@ export function BeforeYouAdd({ app, detail }: { app: App; detail: AppDetail }) {
       {plan ? <PackageCosts plan={plan} /> : null}
       <div className="acts">
         {past ? <Act look="main" disabled={busy} onPress={() => { void ask(wishes, t("done.added", { name })); }}>{word}</Act>
-          : <Yes reading={reading} look="main" disabled={busy || !mayChange || isFetching} onPress={() => { if (plan) void approve(plan, wishes, t("done.added", { name }), { watch: true }); }}>{word}</Yes>}
+          : <Yes reading={reading} look="main" disabled={busy || !mayChange} onPress={() => { if (plan) void approve(plan, wishes, t("done.added", { name }), { watch: true }); }}>{word}</Yes>}
         {own ? <Go to="/apps/more" className="textbutton">{t("act.notNow")}</Go> : null}
       </div>
       <KeptCopies detail={detail} open showCurrent={!restoring} />

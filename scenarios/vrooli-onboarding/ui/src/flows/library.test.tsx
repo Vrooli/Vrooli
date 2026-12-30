@@ -99,12 +99,16 @@ describe("a change that costs something", () => {
     expect(library.granted).toEqual([]);
   });
 
-  it("makes a plan that only got older again, without a word", async () => {
+  it("surfaces a plan that only got older, then takes a fresh yes", async () => {
     const { user, library } = renderAt("/app/pan");
     await user.click(await screen.findByText("More about Pan"));
     await user.click(await button("Remove"));
     await title("Is this right?");
     library.forgetPlans();
+    await user.click(await button("Yes, do it"));
+    expect(await screen.findByText("That did not work. That plan is too old")).toBeInTheDocument();
+    expect(library.granted).toEqual([]);
+    await waitFor(async () => { expect(await button("Yes, do it")).toBeEnabled(); });
     await user.click(await button("Yes, do it"));
     await waitFor(() => { expect(library.granted).toHaveLength(1); });
   });
@@ -413,6 +417,25 @@ describe("adding an app", () => {
     expect(library.apps.get("chimesail")?.shelf).toBe(Shelf.YOURS);
     await user.click(await link("Go home"));
     expect(await link(/^Chimesail/)).toBeInTheDocument();
+  });
+
+  it("keeps a yes pressed while the same plan is being refreshed", async () => {
+    const { user, library, client } = renderAt("/app/chimesail");
+    const yes = await button("Add Chimesail");
+    await waitFor(() => { expect(yes).toBeEnabled(); });
+    let finish!: () => void;
+    let waiting = false;
+    library.beforePlanReply = () => {
+      waiting = true;
+      return new Promise<void>((done) => { finish = done; });
+    };
+    const refreshed = client.refetchQueries({ queryKey: ["library", "local", "plan"] });
+    await waitFor(() => { expect(waiting).toBe(true); });
+    expect(yes).toBeEnabled();
+    await user.click(yes);
+    finish();
+    await refreshed;
+    await waitFor(() => { expect(library.granted).toHaveLength(1); });
   });
 
   it("keeps one failure one failure", async () => {

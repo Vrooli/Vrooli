@@ -90,7 +90,8 @@ func main() {
 				}
 				return
 			}
-			log.Fatalf("desktop companion native backend failed: %v", err)
+			log.Printf("desktop companion native backend failed: %v", err)
+			os.Exit(desktopowner.ExitDesktopLogin)
 		}
 		provider = desktopcompanion.HostProvider{Backend: backend, CompanionVersion: companionVersion, DisplayID: selectedDisplay}
 	}
@@ -138,12 +139,14 @@ func main() {
 	}
 	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
 		if err := approveSession(ctx, *managed); err != nil {
-			log.Fatal(err)
+			log.Print(err)
+			os.Exit(desktopowner.ExitDesktopNotApproved)
 		}
 		var err error
 		listener, err = localhttp.Listen(desktopowner.Service)
 		if err != nil {
-			log.Fatalf("desktop companion owner socket failed: %v", err)
+			log.Printf("desktop companion owner socket failed: %v", err)
+			os.Exit(desktopowner.ExitDesktopListener)
 		}
 		defer listener.Close()
 	}

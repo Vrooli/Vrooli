@@ -152,7 +152,7 @@ func newDesktopRosterFixture(t *testing.T) *desktopRosterFixture {
 	bridge.Handle(companionPath, companionHandler)
 	tokenPath := filepath.Join(t.TempDir(), "bridge-owner-token")
 	require.NoError(t, os.WriteFile(tokenPath, []byte("fixture-owner-token"), 0o600))
-	client := &http.Client{Transport: rosterRoundTrip(func(req *http.Request) (*http.Response, error) {
+	client := &http.Client{Timeout: 30 * time.Second, Transport: rosterRoundTrip(func(req *http.Request) (*http.Response, error) {
 		if req.Header.Get("Authorization") == "" {
 			return &http.Response{StatusCode: http.StatusUnauthorized, Header: make(http.Header), Body: http.NoBody}, nil
 		}

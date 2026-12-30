@@ -114,6 +114,13 @@ func (b Bridge) Joined(ctx context.Context) ([]computers.Joined, error) {
 	return joined, nil
 }
 
+// WatchRoster waits once on Vrooli Bridge's roster change feed and returns its
+// cursor. Errors stay typed so the forwarding change handler can preserve
+// Connect codes and sanitize detail.
+func (b Bridge) WatchRoster(ctx context.Context, after string) (string, error) {
+	return b.Reach.WatchRoster(ctx, after)
+}
+
 // system is the name that every answer of this app uses.
 func system(name string) string {
 	if name == "darwin" {
@@ -223,6 +230,7 @@ func (b Bridge) Invite(ctx context.Context, target string) (*computersv1.CreateI
 		nodejoin.Resolved
 		OS                    string `json:"os"`
 		ControlPlanePublicKey string `json:"control_plane_public_key"`
+		PrivateHTTPS          bool   `json:"private_https"`
 	}
 	if len(data) > mostAnswer || json.Unmarshal(data, &said) != nil || !said.Resolved.Matches(req) {
 		return nil, sayNo(computers.NotNow, "Vrooli Bridge could not confirm the release and look-only setup. Update Vrooli Bridge before trying again.")
@@ -248,12 +256,22 @@ func (b Bridge) Invite(ctx context.Context, target string) (*computersv1.CreateI
 			}
 		}
 	}
+	// A typed invitation carries the independently checked key the agent
+	// needs for private TLS. Never change host, port or the script command.
+	invitationURL := said.ControlPlaneURL
+	if targetKind == nodejoin.TargetWindows && said.PrivateHTTPS {
+		var ok bool
+		invitationURL, ok = nodejoin.PrivateInvitationURL(invitationURL)
+		if !ok {
+			return nil, sayNo(computers.NotNow, "Bridge could not confirm its private address. Check its connection settings.")
+		}
+	}
 	return &computersv1.CreateInviteResponse{
 		Command: said.Commands.Unix, WindowsCommand: said.Commands.Windows,
 		ReleaseVersion: said.ReleaseVersion, ControlPlaneUrl: said.ControlPlaneURL, InstallBaseUrl: said.InstallBaseURL,
 		Profile: said.Profile, Limit: said.Limit,
 		Invitation: &computersv1.JoinInvitation{
-			ControlPlaneUrl: said.ControlPlaneURL, ControllerPublicKey: said.ControlPlanePublicKey,
+			ControlPlaneUrl: invitationURL, ControllerPublicKey: said.ControlPlanePublicKey,
 			ReleaseVersion: said.ReleaseVersion, InstallBaseUrl: said.InstallBaseURL,
 			Profile: said.Profile, Limit: said.Limit, Scopes: slices.Clone(scopes),
 			Components: components, Target: string(targetKind),

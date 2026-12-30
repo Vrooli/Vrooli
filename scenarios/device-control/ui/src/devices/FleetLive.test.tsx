@@ -1,3 +1,4 @@
+import { isRosterWatch, missingRosterWatch, requestPath } from "../test-utils/mocks/roster";
 import { transferableAbortController } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
@@ -32,6 +33,21 @@ const host = (overrides: Record<string, unknown> = {}) => ({
   can_control: true,
   ...overrides,
 });
+const managedHost = (overrides: Record<string, unknown> = {}) =>
+  host({
+    readiness: "setup_needed",
+    screen: {
+      available: false,
+      state: "setup_needed",
+      reason: "managed_inventory_only",
+      recovery: "enable_desktop_companion_on_the_approved_agent",
+    },
+    can_view: false,
+    can_control: false,
+    reason: "managed_inventory_only",
+    recovery: "enable_desktop_companion_on_the_approved_agent",
+    ...overrides,
+  });
 
 function LocationProbe() {
   const location = useLocation();
@@ -50,8 +66,8 @@ function visit(route: Route, url = "/devices", queryClient?: QueryClient, probe 
   vi.stubGlobal(
     "fetch",
     vi.fn((target: string, init: RequestInit = {}) => {
-      const { pathname } = new URL(target, window.location.origin);
-      const path = pathname.replace(/^\/api\/v1/, "");
+      const path = requestPath(target);
+      if (isRosterWatch(target, init.method)) return missingRosterWatch();
       const call = { method: init.method ?? "GET", path, headers: new Headers(init.headers) };
       calls.push(call);
       const result = route(call);
@@ -70,7 +86,7 @@ function visit(route: Route, url = "/devices", queryClient?: QueryClient, probe 
   const view = probe
     ? renderWithProviders(
         <MemoryRouter
-          initialEntries={[url ?? "/devices"]}
+          initialEntries={[url]}
           future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
         >
           <Routes>
@@ -102,6 +118,31 @@ describe("linked computer live roster", () => {
     vi.unstubAllGlobals();
   });
 
+  it("explains a local Windows sharing check and converges without opening a screen", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let machine = host({
+      readiness: "setup_needed",
+      screen: screenState("setup_needed", false),
+      can_view: false,
+      can_control: false,
+      reason: "companion_probe_failed",
+      recovery: "open_companion_in_windows_login",
+    });
+    const { calls } = visit(({ path }) =>
+      path === "/surfaces/desktop/computers" ? Response.json({ computers: [machine] }) : undefined,
+    );
+    const hint = i18n.t(strings.computers.windowsSharingCheck, { name: laptop.name });
+    expect(await screen.findByText(hint)).toBeVisible();
+    machine = host({ readiness: "setup_needed", reason: "probe_pending", can_control: false, can_view: false });
+    await act(async () => { await vi.advanceTimersByTimeAsync(16000); });
+    machine = host();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1600); });
+    expect(await screen.findByText(i18n.t(strings.computers.readyControl))).toBeVisible();
+    expect(screen.queryByText(hint)).toBeNull();
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(calls.every((call) => call.method === "GET" || call.method === "HEAD")).toBe(true);
+  });
+
   it("reads the single established roster transport with the real host shape and keeps setup inspectable", async () => {
     const setup = host({
       readiness: "setup_needed",
@@ -121,6 +162,9 @@ describe("linked computer live roster", () => {
     const link = await screen.findByRole("link", { name: laptop.name });
     expect(link).toBeVisible();
     expect(screen.getByText(i18n.t(strings.computers.needsSetup))).toBeVisible();
+    expect(link.closest("article")?.querySelector("small")).toHaveTextContent(
+      `${i18n.t(strings.computers.remote)} · ${i18n.t(strings.computers.online)}`,
+    );
     expect(screen.getByText(i18n.t(strings.inventory.connected, { count: 0 }))).toBeVisible();
     expect(calls.filter((call) => call.path === "/surfaces/desktop/computers")).toHaveLength(1);
     expect(calls.some((call) => call.path === "/fleet/nodes")).toBe(false);
@@ -240,6 +284,11 @@ describe("linked computer live roster", () => {
     label("Legacy PC", i18n.t(strings.computers.online));
     label("Setup PC", i18n.t(strings.computers.needsSetup));
     label("Offline PC", i18n.t(strings.computers.offline));
+    for (const name of ["Stale PC", "Offline PC", "Contradiction PC"]) {
+      expect(screen.getByText(name).closest("article")?.querySelector("small")).not.toHaveTextContent(
+        i18n.t(strings.computers.online),
+      );
+    }
     for (const name of ["Stale PC", "Alias PC", "Contradiction PC", "Unviewable PC"]) {
       label(name, i18n.t(strings.computers.unknown));
     }
@@ -308,7 +357,7 @@ describe("linked computer live roster", () => {
 
     computers = computers.filter((computer) => computer.id !== "revoked");
     await act(() => queryClient.invalidateQueries({ queryKey: ["linked-computers"] }));
-    await waitFor(() => expect(screen.queryByText("Revoked PC")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Revoked PC" })).toBeNull());
     expect(calls.some((call) => call.path === "/fleet/nodes")).toBe(false);
   });
 
@@ -477,6 +526,164 @@ describe("linked computer live roster", () => {
     );
     expect(location()).toHaveAttribute("data-search", "?computer=windows-laptop");
     expect(location()).toHaveAttribute("data-hash", "#screen");
+    expect(calls.every((call) => call.method === "GET" || call.method === "HEAD")).toBe(true);
+    expect(calls.some((call) => /desktop\/setup|claim|take-control|input|frame|session|record/.test(call.path))).toBe(false);
+  });
+
+  it("shows managed-inventory guidance with the computer name and accessible close instead of starting a viewer", async () => {
+    const { calls, user } = visit(
+      ({ path }) =>
+        path === "/surfaces/desktop/computers"
+          ? Response.json({ computers: [managedHost()], origin: "http://localhost:31007" })
+          : undefined,
+      "/devices?kind=desktop",
+    );
+    const link = await screen.findByRole("link", { name: laptop.name });
+    expect(link.closest("article")?.querySelector("small")).toHaveTextContent(
+      `${i18n.t(strings.computers.remote)} · ${i18n.t(strings.computers.online)}`,
+    );
+    expect(screen.getByText(i18n.t(strings.computers.needsSetup))).toBeVisible();
+    expect(screen.getByText(i18n.t(strings.inventory.connected, { count: 0 }))).toBeVisible();
+
+    await user.click(link);
+    const dialog = await screen.findByRole("dialog", {
+      name: new RegExp(laptop.name + ".*" + i18n.t(strings.computers.needsSetup)),
+    });
+    const expected = i18n.t(strings.computers.managedInventory.windows, { name: laptop.name });
+    expect(within(dialog).getByText(expected)).toBeVisible();
+    expect(within(dialog).getByText(expected)).toHaveTextContent("Desktop availability");
+    expect(document.querySelector("iframe")).toBeNull();
+    const close = within(dialog).getByRole("button", { name: i18n.t(strings.common.close) });
+    expect(close).toHaveFocus();
+
+    await user.click(close);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(link).toHaveFocus();
+    expect(calls.every((call) => call.method === "GET" || call.method === "HEAD")).toBe(true);
+    expect(calls.some((call) => /desktop\/setup|claim|take-control|input|frame|session|record/.test(call.path))).toBe(false);
+  });
+
+  it("limits desktop availability guidance to Windows hosts and opens guidance from a deep link", async () => {
+    const mac = managedHost({ id: "office-mac", name: "Office Mac", os: "macos" });
+    const { calls, user } = visit(
+      ({ path }) =>
+        path === "/surfaces/desktop/computers"
+          ? Response.json({ computers: [mac], origin: "http://localhost:31007" })
+          : undefined,
+      "/devices?kind=desktop&computer=office-mac#screen",
+      undefined,
+      true,
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: new RegExp("Office Mac.*" + i18n.t(strings.computers.needsSetup)),
+    });
+    const guidance = i18n.t(strings.computers.managedInventory.other, { name: "Office Mac" });
+    expect(within(dialog).getByText(guidance)).toBeVisible();
+    expect(within(dialog).getByText(guidance)).not.toHaveTextContent(/Desktop availability/);
+    expect(document.querySelector("iframe")).toBeNull();
+    const location = () => screen.getByTestId("location");
+    expect(location()).toHaveAttribute("data-search", "?kind=desktop&computer=office-mac");
+    expect(location()).toHaveAttribute("data-hash", "#screen");
+
+    await user.click(within(dialog).getByRole("button", { name: i18n.t(strings.common.close) }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(location()).toHaveAttribute("data-search", "?kind=desktop");
+    expect(location()).toHaveAttribute("data-hash", "#screen");
+    expect(calls.every((call) => call.method === "GET" || call.method === "HEAD")).toBe(true);
+    expect(calls.some((call) => /desktop\/setup|claim|take-control|input|frame|session|record/.test(call.path))).toBe(false);
+  });
+
+  it("does not show managed-inventory guidance from a stale roster", async () => {
+    const { calls } = visit(
+      ({ path }) =>
+        path === "/surfaces/desktop/computers"
+          ? Response.json({
+              computers: [managedHost()],
+              origin: "http://localhost:31007",
+              unavailable: true,
+            })
+          : undefined,
+      "/devices?computer=windows-laptop",
+    );
+    await screen.findByText(laptop.name);
+    expect(screen.getByText(i18n.t(strings.computers.unknown))).toBeVisible();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText(i18n.t(strings.computers.managedInventory.windows, { name: laptop.name }))).toBeNull();
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(calls.every((call) => call.method === "GET" || call.method === "HEAD")).toBe(true);
+  });
+
+  it("replaces an open viewer with managed-inventory guidance when authority reports the managed profile", async () => {
+    let isManaged = false;
+    const { calls, queryClient } = visit(
+      ({ path }) =>
+        path === "/surfaces/desktop/computers"
+          ? Response.json({ computers: [isManaged ? managedHost() : host()], origin: "http://localhost:31007" })
+          : undefined,
+      "/devices?computer=windows-laptop",
+    );
+    expect(await screen.findByRole("dialog", { name: new RegExp(laptop.name + ".*" + i18n.t(strings.computers.readyControl)) })).toBeVisible();
+    expect(document.querySelector("iframe")).not.toBeNull();
+
+    isManaged = true;
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ["linked-computers"] });
+    });
+    const guidance = await screen.findByRole("dialog", {
+      name: new RegExp(laptop.name + ".*" + i18n.t(strings.computers.needsSetup)),
+    });
+    expect(within(guidance).getByText(i18n.t(strings.computers.managedInventory.windows, { name: laptop.name }))).toBeVisible();
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(calls.every((call) => call.method === "GET" || call.method === "HEAD")).toBe(true);
+    expect(calls.some((call) => /desktop\/setup|claim|take-control|input|frame|session|record/.test(call.path))).toBe(false);
+  });
+
+  it("closes managed-inventory guidance without auto-starting a viewer when authority becomes ready", async () => {
+    let ready = false;
+    const { calls, queryClient, user } = visit(
+      ({ path }) =>
+        path === "/surfaces/desktop/computers"
+          ? Response.json({ computers: [ready ? host() : managedHost()], origin: "http://localhost:31007" })
+          : undefined,
+      "/devices?computer=windows-laptop",
+    );
+    expect(await screen.findByRole("dialog", {
+      name: new RegExp(laptop.name + ".*" + i18n.t(strings.computers.needsSetup)),
+    })).toBeVisible();
+    expect(document.querySelector("iframe")).toBeNull();
+
+    ready = true;
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ["linked-computers"] });
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(calls.every((call) => call.method === "GET" || call.method === "HEAD")).toBe(true);
+    expect(calls.some((call) => /desktop\/setup|claim|take-control|input|frame|session|record/.test(call.path))).toBe(false);
+
+    await user.click(await screen.findByRole("link", { name: laptop.name }));
+    const dialog = await screen.findByRole("dialog", { name: new RegExp(laptop.name + ".*" + i18n.t(strings.computers.readyControl)) });
+    expect(dialog).toBeVisible();
+    expect(await screen.findByTitle<HTMLIFrameElement>(new RegExp(laptop.name))).toHaveAttribute(
+      "src",
+      "http://localhost:31007/desktops#node=windows-laptop",
+    );
+  });
+
+  it("shows managed-inventory guidance from the desktop selector instead of starting a viewer", async () => {
+    const { calls, user } = visit(({ path }) =>
+      path === "/surfaces/desktop/computers"
+        ? Response.json({ computers: [managedHost()], origin: "http://localhost:31007" })
+        : undefined,
+    );
+    await user.click(await button(i18n.t(strings.common.connect)));
+    await user.click(await button(new RegExp(i18n.t(strings.connect.desktop))));
+    await user.click(await button(new RegExp(laptop.name)));
+    const dialog = await screen.findByRole("dialog", {
+      name: new RegExp(laptop.name + ".*" + i18n.t(strings.computers.needsSetup)),
+    });
+    expect(within(dialog).getByText(i18n.t(strings.computers.managedInventory.windows, { name: laptop.name }))).toBeVisible();
+    expect(document.querySelector("iframe")).toBeNull();
     expect(calls.every((call) => call.method === "GET" || call.method === "HEAD")).toBe(true);
     expect(calls.some((call) => /desktop\/setup|claim|take-control|input|frame|session|record/.test(call.path))).toBe(false);
   });

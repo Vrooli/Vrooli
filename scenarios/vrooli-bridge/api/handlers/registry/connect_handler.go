@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"vrooli-bridge/internal/auth"
+	internalcompanion "vrooli-bridge/internal/companion"
 	internalpresence "vrooli-bridge/internal/presence"
 	"vrooli-bridge/internal/registry"
 
@@ -58,6 +59,12 @@ type Disconnector interface {
 
 type InteractiveNodeRevoker func(context.Context, string) error
 
+// DesktopCompanionSource is the read-only seam from the companion manager to
+// the roster watch projection. It must not probe or mutate state.
+type DesktopCompanionSource interface {
+	DesktopObservations() []internalcompanion.DesktopObservation
+}
+
 // Deps wires the seams the Connect registry handler needs.
 type Deps struct {
 	Service            registry.Service
@@ -65,6 +72,7 @@ type Deps struct {
 	Credentials        CredentialRevoker
 	Disconnect         Disconnector
 	RevokeInteractive  InteractiveNodeRevoker
+	DesktopCompanion   DesktopCompanionSource
 	Logger             *log.Logger
 	PresenceStaleAfter time.Duration
 }
@@ -172,7 +180,11 @@ func kindString(kind registryv1.NodeKind) string {
 	}
 }
 
-func (h *connectHandler) ListNodes(ctx context.Context, _ *connect.Request[registryv1.ListNodesRequest]) (*connect.Response[registryv1.ListNodesResponse], error) {
+// listNodes is the single owner-checked roster traversal shared by ListNodes
+// and the live-change watcher. Callers choose the projection: ListNodes uses
+// nodeProto (including its per-node older-self lookup), while idle watchers use
+// nodeState so they do no per-node credential-store work.
+func (h *connectHandler) listNodes(ctx context.Context, project func(registry.Node) *registryv1.Node) ([]*registryv1.Node, error) {
 	if _, err := auth.RequireOwner(ctx); err != nil {
 		return nil, auth.ToConnectError(err)
 	}
@@ -181,11 +193,19 @@ func (h *connectHandler) ListNodes(ctx context.Context, _ *connect.Request[regis
 		h.deps.Logger.Printf("registry.ListNodes: %v", err)
 		return nil, registry.ToConnectError(err)
 	}
-	resp := &registryv1.ListNodesResponse{Nodes: make([]*registryv1.Node, 0, len(nodes))}
+	out := make([]*registryv1.Node, 0, len(nodes))
 	for _, n := range nodes {
-		resp.Nodes = append(resp.Nodes, h.nodeProto(n))
+		out = append(out, project(n))
 	}
-	return connect.NewResponse(resp), nil
+	return out, nil
+}
+
+func (h *connectHandler) ListNodes(ctx context.Context, _ *connect.Request[registryv1.ListNodesRequest]) (*connect.Response[registryv1.ListNodesResponse], error) {
+	nodes, err := h.listNodes(ctx, h.nodeProto)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&registryv1.ListNodesResponse{Nodes: nodes}), nil
 }
 
 func (h *connectHandler) GetNode(ctx context.Context, req *connect.Request[registryv1.GetNodeRequest]) (*connect.Response[registryv1.GetNodeResponse], error) {

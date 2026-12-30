@@ -18,6 +18,23 @@ Check owner access before requesting private data. An anonymous viewer can see t
 
 The local launcher provides owner access on this machine. An embedded viewer receives the enclosing application's scoped session. Reopening a named target reconnects to that target. A personal tab requires a current grant even if a workspace remembers its identifier.
 
+## Live data
+
+Open views follow shared changes through the generated Connect
+`vrooli.live_change.v1.ChangeFeedService/WatchChanges` procedure on the same
+Device Control API origin. This is the same independent-human surface as the
+desktop computers roster; agents and public callers cannot subscribe. The UI
+sends only its last opaque cursor, never a URL, workspace or authorization
+field, and relies on the existing operator session. Keep the cursor
+byte-for-byte, cancel the bounded watch on unmount, and start the next watch
+with the returned cursor. Device Control forwards each watch once to Bridge
+through the shared `livechange.NewForwardingHandler`, which owns cursor limits,
+sanitization, timeout margin and no-store policy without local polling. Bridge
+owns the persistent dataset cursor shared by connected machines, so every
+open client sees committed writes without a local cache or polling loop. An
+authorization or unavailable error replaces stale data with the existing
+access or unavailable state.
+
 ## Interaction and feedback
 
 Use the actual displayed image bounds to map pointer and touch coordinates. Ignore letterboxing. Release held keys and pointer buttons on loss of control. Render controller feedback only for supported operations. A local key highlight is separate from remote confirmation. A screenless TV retains its controls when capture is unavailable.

@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/nodereach/lantls"
 	internalaccess "vrooli-bridge/internal/access"
 	internalartifacts "vrooli-bridge/internal/artifacts"
 	internalaudit "vrooli-bridge/internal/audit"
@@ -29,6 +30,7 @@ import (
 	"vrooli-bridge/internal/desktoplink"
 	"vrooli-bridge/internal/hostbroker"
 	internalinteractive "vrooli-bridge/internal/interactive"
+	"vrooli-bridge/internal/lanlistener"
 	internalmachines "vrooli-bridge/internal/machines"
 	"vrooli-bridge/internal/modules"
 	"vrooli-bridge/internal/nodeauth"
@@ -1101,6 +1103,7 @@ func main() {
 			Broker:                hostbroker.NewSocketClient(),
 			PendingJoins:          pairingPendingJoinSource{svc: pairingSvc},
 			ControlPlanePublicKey: cpKeypair.PublicKeyBase64(),
+			PrivateHTTPS:          true,
 		}),
 		followH.Module(followSvc),
 		// identity: same-origin owner sign-in / registration facade. The browser
@@ -1122,10 +1125,11 @@ func main() {
 		accessH.Module(accessDeps(accessSvc, nodeVerifier, clk.Now, logger)),
 		// registry RevokeNode performs atomic revocation: durable revoke +
 		// credential destruction (pairingSvc) + live-channel drop (presenceHub).
-		registryH.Module(registrySvc, presenceHub, pairingSvc, presenceHub, watchdogConfig.PresenceStaleAfter, logger, revokeNodeWork),
+		registryH.ModuleWithDesktopCompanion(registrySvc, presenceHub, pairingSvc, presenceHub, companionManager, watchdogConfig.PresenceStaleAfter, logger, revokeNodeWork),
 		attachedH.Module(db.Primary(), logger, presenceHub),
 		readingsH.Module(nodeReadings, registrySvc, logger),
 		channelH.Module(presenceHub, nodeLastSeen, nodeVerifier, logger,
+			channelH.WithPresenceVerifier(nodeauth.NewVerifier(registrySvc.PresenceKeys())),
 			channelH.WithReadings(nodeReadings),
 			channelH.WithDeliveryAckRecorder(runsSvc), channelH.WithAuditSink(auditStore),
 			channelH.WithSessionManager(sessionManager, authClient, registrySvc), channelH.WithSessionPush(pushSession),
@@ -1213,6 +1217,11 @@ func main() {
 	// mode, the dev-only RoutingService used by test-genie to install a
 	// runtime test DB pool without restarting this scenario.
 	rootMux := http.NewServeMux()
+	privateTLS, publicIssuer, err := cpKeypair.PrivateHTTPS()
+	if err != nil {
+		log.Fatalf("create private Bridge HTTPS identity: %v", err)
+	}
+	rootMux.Handle("GET "+lantls.IssuerPath, publicIssuer)
 	devrouting.Register(rootMux, db)
 	// Device Sync Hub remains the byte store. This narrow public edge is for
 	// targets that cannot route to the control-plane LAN address; the target's
@@ -1268,7 +1277,8 @@ func main() {
 		log.Fatalf("start managed desktop links: %v", err)
 	}
 	if err := apiserver.Run(apiserver.Config{
-		Handler: handler,
+		WrapListener: func(l net.Listener) net.Listener { return lanlistener.New(l, privateTLS) },
+		Handler:      handler,
 		// The dial-out SSE channel and interactive WebSocket sessions are
 		// intentionally long-lived. api-core's normal 30-second write
 		// timeout is correct for request/response APIs but would silently

@@ -19,6 +19,7 @@ import (
 	"github.com/vrooli/api-core/retention"
 	"github.com/vrooli/api-core/storage"
 	platform "github.com/vrooli/platform-go"
+	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/installation"
 )
 
@@ -161,7 +162,8 @@ func (r *runnerImage) withExecutable(ctx context.Context, start func(*os.File) e
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	unlock, err := platform.AcquireFileLockContext(ctx, filepath.Join(dir, ".runner.lock"))
+	lockPath := filepath.Join(dir, ".runner.lock")
+	unlock, err := config.AcquirePrivateFileLock(ctx, lockPath, config.PrivatePathPolicy{})
 	if err != nil {
 		return err
 	}
@@ -262,7 +264,7 @@ func (r *runnerImage) publish(staging, path string) error {
 	if free, err := retention.FreeSpace(r.dir); err == nil && free < r.size {
 		return syscall.ENOSPC
 	}
-	output, err := os.OpenFile(staging, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o700)
+	output, err := createRunnerFile(staging)
 	if err != nil {
 		return err
 	}

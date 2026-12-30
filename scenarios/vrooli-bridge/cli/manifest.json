@@ -3147,6 +3147,12 @@
   },
   "omitted": [
     {
+      "service": "ChangeFeedService",
+      "method": "WatchChanges",
+      "effect": "read",
+      "reason": "Authenticated clients watch the roster for changes. The nodes list command reads the current state."
+    },
+    {
       "service": "AccessService",
       "method": "ReportAnswer",
       "reason": "Node-facing. The agent of the asked computer calls it with its node proof."

@@ -11,6 +11,7 @@ import (
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/provenance"
 	heldcopyconnect "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/heldcopy/heldcopy_v1connect"
+	livechangev1connect "github.com/vrooli/vrooli/packages/proto/gen/go/live-change/v1/livechangev1connect"
 	applyconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/apply/applyv1connect"
 	backupconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/backup/backup_v1connect"
 	computersconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/computers/computersv1connect"
@@ -117,6 +118,7 @@ var operationEffects = map[string]OperationEffect{
 	firstjobconnect.FirstJobServiceListRepeatsProcedure:              OperationEffectRead,
 	firstjobconnect.FirstJobServiceSaveRepeatProcedure:               OperationEffectMutation,
 	firstjobconnect.FirstJobServiceRemoveRepeatProcedure:             OperationEffectMutation,
+	livechangev1connect.ChangeFeedServiceWatchChangesProcedure:       OperationEffectRead,
 	computersconnect.ComputersServiceListComputersProcedure:          OperationEffectRead,
 	computersconnect.ComputersServiceCreateInviteProcedure:           OperationEffectMutation,
 	computersconnect.ComputersServiceListKnocksProcedure:             OperationEffectRead,

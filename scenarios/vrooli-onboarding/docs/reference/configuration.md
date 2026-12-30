@@ -162,6 +162,18 @@ API the same `PORTAL_HOME_HOST` value. Supply only the host name, without a
 scheme or port. It permits a home device to [read this computer's lists](../internal/SECURITY.md#who-can-see-the-lists).
 Changing anything still requires the usual authority.
 
+## Startup order
+
+The API runs lifecycle preflight before it resolves any operator state or
+ownership path. A source/developer build also runs the lifecycle freshness
+manifest check there. A packaged install identified by its compiled desktop pin
+skips that source discovery and rebuild check, so it never searches an
+inherited `VROOLI_ROOT`, a nearby checkout, or tries to rebuild. Preflight still
+enforces the lifecycle guard. Immediately after preflight, a packaged process
+pins its compiled runtime-home authority; missing or malformed authority fails
+startup at `runtime_home` before state roots, the apply runner, or the API
+start.
+
 ## Find a setting through Search Hub
 
 At startup Onboarding registers its [provider and questions](../../.vrooli/search.json).

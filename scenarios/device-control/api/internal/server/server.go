@@ -61,7 +61,6 @@ func New(d Deps, modules ...module.Module) *Server {
 		panic("server.New requires Deps.Logger")
 	}
 	s := &Server{deps: d, router: mux.NewRouter()}
-	s.router.Use(middleware.NewSecurityHeadersMiddleware())
 	s.router.Use(middleware.NewLoggingMiddleware(d.Clock, d.Logger))
 	if d.Admission != nil {
 		s.router.Use(func(next http.Handler) http.Handler { return d.Admission.Middleware(next) })

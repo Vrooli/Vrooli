@@ -59,11 +59,12 @@ type HeartbeatDeps struct {
 	// Verifier, when set, enforces mutual auth: every heartbeat must carry a
 	// valid X-Bridge-* signature from the node, verified against its stored
 	// credential. Nil disables enforcement (pre-pairing / Phase-1 stub).
-	Verifier        *nodeauth.Verifier
-	Logger          *log.Logger
-	SessionManager  *session.Manager
-	SessionAuth     auth.Validator
-	SessionRegistry registry.Service
+	Verifier         *nodeauth.Verifier
+	presenceVerifier *nodeauth.Verifier
+	Logger           *log.Logger
+	SessionManager   *session.Manager
+	SessionAuth      auth.Validator
+	SessionRegistry  registry.Service
 	// SessionPush is the signed, node-facing session transport. It is kept as
 	// a callback so the channel handler does not own presence or signing state.
 	SessionPush    func(context.Context, string, string, *sessionv1.Frame) error
@@ -102,6 +103,19 @@ type CompanionSink interface {
 // HeartbeatOption adds a production side effect without forcing focused
 // channel tests to construct the complete runs and audit stack.
 type HeartbeatOption func(*HeartbeatDeps)
+
+// WithPresenceVerifier scopes controller credentials to dial-out and heartbeats.
+// Delivery receipts, work and interactive sessions retain the worker verifier.
+func WithPresenceVerifier(v *nodeauth.Verifier) HeartbeatOption {
+	return func(d *HeartbeatDeps) { d.presenceVerifier = v }
+}
+
+func (d HeartbeatDeps) presenceAuth() *nodeauth.Verifier {
+	if d.presenceVerifier != nil {
+		return d.presenceVerifier
+	}
+	return d.Verifier
+}
 
 func WithReadings(readings interface {
 	Record(string, *sharedv1.BasicReading, time.Time)
@@ -207,7 +221,7 @@ func (h *heartbeatHandler) ReportHeartbeat(ctx context.Context, req *connect.Req
 	// its stored credential. A failure (missing/forged/stale proof, unknown or
 	// revoked node) is Unauthenticated, so a revoked node's heartbeats stop
 	// being accepted immediately.
-	if h.deps.Verifier != nil {
+	if verifier := h.deps.presenceAuth(); verifier != nil {
 		proof, err := nodeauth.ParseHeaders(
 			req.Header().Get(nodeauth.HeaderNode),
 			req.Header().Get(nodeauth.HeaderTS),
@@ -219,7 +233,7 @@ func (h *heartbeatHandler) ReportHeartbeat(ctx context.Context, req *connect.Req
 		if proof.NodeID != nodeID {
 			return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("auth node id does not match heartbeat node id"))
 		}
-		if err := h.deps.Verifier.VerifyProof(ctx, proof); err != nil {
+		if err := verifier.VerifyProof(ctx, proof); err != nil {
 			return nil, connect.NewError(connect.CodeUnauthenticated, err)
 		}
 	}

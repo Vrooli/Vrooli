@@ -2137,6 +2137,14 @@
       ]
     },
     {
+      "id": "live_changes",
+      "path": "/vrooli.live_change.v1.ChangeFeedService/WatchChanges",
+      "method": "POST",
+      "summary": "Watch for the next committed dataset change",
+      "description": "Long-polls the authenticated scope's opaque dataset cursor and returns the changed cursor or the same cursor after the hold window.",
+      "category": "operations"
+    },
+    {
       "id": "moving_hand_over",
       "path": "/vrooli.vrooli_onboarding.v1.computers.MovingService/HandOver",
       "method": "POST",

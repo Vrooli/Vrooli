@@ -371,3 +371,14 @@ func hasBlocker(blockers []Blocker, code string) bool {
 	}
 	return false
 }
+
+func TestDesktopSetupGuidanceFollowsTheHost(t *testing.T) {
+	for osName, route := range map[string]string{"linux": "Wayland", "darwin": "Bridge"} {
+		svc, _, _, _, _ := fixture(t)
+		svc.cfg.Platform = Platform{OS: osName, Arch: "amd64"}
+		status, err := svc.Status(t.Context())
+		if err != nil || status.CanEnable || len(status.Blockers) != 1 || !strings.Contains(status.Blockers[0].SetupPath, route) {
+			t.Fatalf("%s route: %+v, %v", osName, status, err)
+		}
+	}
+}

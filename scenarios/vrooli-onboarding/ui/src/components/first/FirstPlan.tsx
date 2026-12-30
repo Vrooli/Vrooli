@@ -2,7 +2,6 @@ import { SetupReport } from "../pieces/SetupReport";
 import { type Change } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 import type { GetSetupResponse, Piece, Want } from "@vrooli/proto-types/vrooli-onboarding/v1/setup/setup_pb";
 import { useState } from "react";
-import { useApi } from "../../api/context";
 import { useChange } from "../../hooks/useChange";
 import { useScene } from "../../hooks/usePicture";
 import { useOpenApp } from "../../hooks/useOpenApp";
@@ -63,7 +62,6 @@ function downloadNote(changes: Change[]): string {
 }
 
 function OneParagraph({ setup, picked }: { setup: GetSetupResponse; picked: Want[] }) {
-  const api = useApi();
   const [rules, setRules] = useState<Record<string, string>>({});
   const wants = picked.map((want) => want.id);
   const query = useSetupPlan(wants, rules);
@@ -96,9 +94,8 @@ function OneParagraph({ setup, picked }: { setup: GetSetupResponse; picked: Want
         {!blocked && !installed && !plan.changes.some((one) => one.space.length) ? <Note>{t("cost.onDemand")}</Note> : null}
         <div className="acts">
           {!blocked && !installed ? (
-            <Yes reading={reading} look="main" big disabled={busy || !mayChange || query.isFetching} onPress={() => {
-              void approve(plan, [], t("firstPlan.done"), { watch: true, data: { moving: true },
-                again: () => api.setup.plan(wants, rules), onOld: () => { void query.refetch(); } });
+            <Yes reading={reading} look="main" big disabled={busy || !mayChange} onPress={() => {
+              void approve(plan, [], t("firstPlan.done"), { watch: true, data: { moving: true }, onOld: () => { void query.refetch(); } });
             }}>{t("cost.confirm", { names: and(names) })}</Yes>
           ) : null}
           {installed && !desktop ? <Note icon="mind">{t("open.desktop")}</Note> : null}
@@ -130,8 +127,8 @@ function OneParagraph({ setup, picked }: { setup: GetSetupResponse; picked: Want
       {plan && !plan.blockers.length ? <Note>{downloadNote(plan.changes)}{plan.changes.length && free ? ` ${t("firstPlan.free")}` : ""}</Note> : null}
       {plan ? null : <Loaded query={query} inside>{() => null}</Loaded>}
       <div className="acts">
-        <Yes reading={reading} look="main" big disabled={busy || !mayChange || query.isFetching || !plan?.changes.length || plan.blockers.length > 0} onPress={() => {
-          if (plan) void approve(plan, [], t("firstPlan.done"), { watch: true, data: { moving: true }, again: () => api.setup.plan(wants, rules), onOld: () => { void query.refetch(); } });
+        <Yes reading={reading} look="main" big disabled={busy || !mayChange || !plan?.changes.length || plan.blockers.length > 0} onPress={() => {
+          if (plan) void approve(plan, [], t("firstPlan.done"), { watch: true, data: { moving: true }, onOld: () => { void query.refetch(); } });
         }}>{t("firstPlan.yes")}</Yes>
       </div>
       <details className="more">

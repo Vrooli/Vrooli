@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/png"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -26,6 +27,7 @@ import (
 // error, so capability probes for unscripted verbs resolve to unavailable
 // without failing the onboarding path.
 type scriptedADBRunner struct {
+	mu        sync.Mutex // Screenshot and inventory commands can arrive together.
 	responses map[string][]byte
 	calls     []string
 }
@@ -232,7 +234,9 @@ func TestTVRestoreIgnoresLegacyCastWirelessProfile(t *testing.T) {
 
 func (r *scriptedADBRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
 	key := strings.Join(append([]string{name}, args...), " ")
+	r.mu.Lock()
 	r.calls = append(r.calls, key)
+	r.mu.Unlock()
 	if out, ok := r.responses[key]; ok {
 		return out, nil
 	}

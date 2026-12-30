@@ -1,4 +1,4 @@
-import type { App, Memory } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
+import type { App, KeptApp, Memory } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 import type { CSSProperties, ReactNode } from "react";
 import { useChange } from "../../hooks/useChange";
 import { t } from "../../i18n";
@@ -7,6 +7,22 @@ import { size } from "../../lib/words";
 import { RoomPicture } from "../house/Pictures";
 import { Go } from "./controls";
 import { Words } from "./words";
+
+/** The same retained work opens the same read-only review from Home and Apps. */
+export function KeptAppRow({ app, action }: { app: KeptApp; action: string }) {
+  const note = [
+    app.retainedBytes !== undefined && t("apps.retained", { size: size(app.retainedBytes) }),
+    app.copies > 0 && t("apps.left", { count: app.copies, size: size(app.bytes) }),
+  ].filter(Boolean).join(" ");
+  return (
+    <li>
+      <Go to={pathOf(app.id)} className="row">
+        <Words name={app.name} note={note} />
+        <span className="side">{action}</span>
+      </Go>
+    </li>
+  );
+}
 
 /** One app, all of it to press. */
 export const AppRow = ({ app, asleep }: { app: App; /** Its whole computer sleeps. */ asleep?: boolean }) => (

@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { AppRouter } from "../app/routes";
 import { setOperatorScope } from "../app/operator";
 import { selectors } from "../consts/selectors";
+import { isRosterWatch, missingRosterWatch, requestPath } from "../test-utils/mocks/roster";
 import { i18n, setLocale } from "../i18n";
 import { strings } from "../consts/strings";
 import { renderWithProviders } from "../test-utils";
@@ -36,10 +37,11 @@ function visit(route: Route, url = "/devices") {
   vi.stubGlobal(
     "fetch",
     vi.fn((target: string, init: RequestInit = {}) => {
-      const { pathname } = new URL(target, window.location.origin);
-      const path = pathname.replace(/^\/api\/v1/, "");
+      const path = requestPath(target);
+      const method = init.method ?? "GET";
+      if (isRosterWatch(target, method)) return missingRosterWatch();
       const call = {
-        method: init.method ?? "GET",
+        method,
         path,
         body: typeof init.body === "string" ? init.body : undefined,
         headers: new Headers(init.headers),
@@ -606,7 +608,9 @@ describe("operator connections", () => {
     expect(await screen.findByText(i18n.t(copy.x11View))).toBeVisible();
     await user.click(await button(i18n.t(copy.resume)));
     expect(await screen.findByText(i18n.t(copy.waiting))).toBeVisible();
-    const signal = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.signal;
+    const signal = vi.mocked(fetch).mock.calls.find(
+      ([target, init]) => init?.method === "POST" && !isRosterWatch(target, init.method),
+    )?.[1]?.signal;
     expect(signal?.aborted).toBe(false);
     await user.click(await button(i18n.t(strings.common.close)));
     await waitFor(() => expect(signal?.aborted).toBe(true));

@@ -1,12 +1,13 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 
-	"github.com/vrooli/vrooli/internal/appdata"
 	"github.com/vrooli/vrooli/internal/appinstall"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/doors"
 )
@@ -22,14 +23,8 @@ func (p failingApplyPackages) Apply(context.Context, appinstall.Wish, string, fu
 
 func TestPackageApplyFailuresNeverExposeRawDetails(t *testing.T) {
 	secret := `C:\Users\alice\private.key`
-	pathErr := &appdata.DesktopPathError{
-		Stage: appdata.DesktopStageDirectory,
-		Role:  appdata.DesktopRoleApp,
-		Check: appdata.DesktopCheckPrivacy,
-		Err:   errors.New("open " + secret + ": access denied"),
-	}
 	detail := &appinstall.DetailError{
-		Sentence: appdata.Refusal("The app files could not be checked."),
+		Sentence: "The app files could not be checked.",
 		Detail:   errors.New("open " + secret),
 	}
 	unknown := errors.New("open " + secret)
@@ -37,12 +32,17 @@ func TestPackageApplyFailuresNeverExposeRawDetails(t *testing.T) {
 		name string
 		err  error
 		want string
+		code string
 	}{
-		{"private path", pathErr, "Vrooli could not verify private access to this app’s folders. Check the account and folder permissions, then try again."},
-		{"person detail", detail, "The app files could not be checked."},
-		{"unknown", unknown, "Vrooli could not check this app change. Nothing was changed."},
+		{"person detail", detail, "The app files could not be checked.", "app_failure_refused"},
+		{"busy", appinstall.ErrBusy, "This app is being changed right now. Try again in a moment.", "app_failure_busy"},
+		{"unknown", unknown, "Vrooli could not check this app change. Nothing was changed.", "app_failure_unknown"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			var log bytes.Buffer
+			before := slog.Default()
+			slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+			t.Cleanup(func() { slog.SetDefault(before) })
 			previous := doors.Packages
 			doors.Packages = func() appinstall.Operator { return failingApplyPackages{err: tc.err} }
 			t.Cleanup(func() { doors.Packages = previous })
@@ -55,6 +55,15 @@ func TestPackageApplyFailuresNeverExposeRawDetails(t *testing.T) {
 			}
 			if !errors.Is(err, tc.err) {
 				t.Fatalf("error lost its original cause: %v", err)
+			}
+			if out := log.String(); !strings.Contains(out, "code="+tc.code) {
+				t.Fatalf("log = %q, want code %q", out, tc.code)
+			} else {
+				for _, private := range []string{"alice", "private.key", "nooch", "C:\\Users"} {
+					if strings.Contains(out, private) {
+						t.Fatalf("log leaked %q: %q", private, out)
+					}
+				}
 			}
 		})
 	}

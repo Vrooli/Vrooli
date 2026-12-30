@@ -54,6 +54,7 @@ import (
 	internalreadiness "vrooli-bridge/internal/readiness"
 	internalrelay "vrooli-bridge/internal/relay"
 
+	livechangev1 "github.com/vrooli/vrooli/packages/proto/gen/go/live-change/v1"
 	accessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/access"
 	artifactsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/artifacts"
 	attachedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/attached_devices"
@@ -153,6 +154,7 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "readings", File: readingsv1.File_vrooli_bridge_v1_readings_readings_proto},
 		{Module: "relay", File: relayv1.File_vrooli_bridge_v1_relay_relay_proto},
 		{Module: "registry", File: registryv1.File_vrooli_bridge_v1_registry_registry_proto},
+		{Module: "registry", File: livechangev1.File_live_change_v1_change_feed_proto},
 		{Module: "runs", File: runsv1.File_vrooli_bridge_v1_runs_runs_proto},
 	}
 }

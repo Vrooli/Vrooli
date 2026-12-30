@@ -44,6 +44,7 @@ import (
 	"github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/pairing/pairing_v1connect"
 	"google.golang.org/protobuf/encoding/protojson"
 
+	"github.com/vrooli/api-core/nodereach/lantls"
 	nodestate "github.com/vrooli/platform-go/nodestate"
 	"vrooli-bridge/agent/internal/buildinfo"
 	"vrooli-bridge/agent/internal/channel"
@@ -257,7 +258,19 @@ func runWithContext(ctx context.Context, args []string) (returnErr error) {
 		}
 	}
 	controlHTTP := channel.NewHTTPClient()
-	if runtime.GOOS == "darwin" && cfg.Paired() && cfg.DesktopCompanion && os.Geteuid() != 0 {
+	if cfg.LANTLS {
+		if !cfg.Paired() || cpVerifier == nil {
+			return errors.New("private Bridge TLS requires a verified controller")
+		}
+		transport, err := lantls.Transport(ctx, cfg.ControlPlaneURL, cpVerifier.PublicKeyBase64())
+		if err != nil {
+			return fmt.Errorf("enable private Bridge TLS: %w", err)
+		}
+		controlHTTP.Transport = transport
+		defer controlHTTP.CloseIdleConnections()
+		logger.Print("private controller HTTPS required")
+	}
+	if !cfg.LANTLS && runtime.GOOS == "darwin" && cfg.Paired() && cfg.DesktopCompanion && os.Geteuid() != 0 {
 		link := &desktopTransport{}
 		if err := link.listen(ctx, cfg.StateDir, cfg.NodeID, cpVerifier, logger); err != nil {
 			logger.Printf("desktop link unavailable: %v", err)
@@ -402,7 +415,17 @@ func joinPairing(ctx context.Context, cfg config.Config, cred *nodecred.Credenti
 	if name == "" {
 		name = hostname
 	}
+	client := channel.NewHTTPClient()
+	if cfg.LANTLS {
+		transport, err := lantls.Transport(ctx, cfg.ControlPlaneURL, controllerKey)
+		if err != nil {
+			return pairingclient.Result{}, fmt.Errorf("private Bridge TLS enrollment: %w", err)
+		}
+		client.Transport = transport
+		defer client.CloseIdleConnections()
+	}
 	return (pairingclient.Client{
+		HTTPClient:              client,
 		BaseURL:                 cfg.ControlPlaneURL,
 		OnRequest:               onRequest,
 		ExpectedControlPlaneKey: controllerKey,
@@ -891,6 +914,9 @@ func serviceDefinition(cfg config.Config) (service.Definition, error) {
 	}
 	if !cfg.ProvisionHelper && len(cfg.Capabilities) > 0 {
 		args = append(args, "--capabilities", strings.Join(cfg.Capabilities, ","))
+	}
+	if !cfg.ProvisionHelper && cfg.LANTLS {
+		args = append(args, "--lan-tls")
 	}
 	if !cfg.ProvisionHelper && cfg.DesktopCompanion {
 		args = append(args, "--desktop-companion")

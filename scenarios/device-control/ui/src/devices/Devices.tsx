@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { SwipeActions } from "@vrooli/react-component-library/SwipeActions/1";
 
 import { type Surface, closeSurface, detailPath, surfacesKey, useSurfaces, useComputers, temporaryAndroid } from "../api/surfaces";
@@ -29,11 +29,11 @@ import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { Failure, Loading } from "../components/Feedback";
 import { GuestExpiry } from "./Guest";
-import { availability, kinds, nameOf, surfaceInfo, typeOf, type Kind } from "./identity";
+import { availability, computerInfo, computerName, kinds, nameOf, surfaceInfo, typeOf, type Kind } from "./identity";
 import { Cover } from "./Cover";
 import { Ambient, PlayableHero } from "./tour/Hero";
 import { Connect, type ConnectionKind } from "./Connect";
-import { ComputerCard, ComputerViewer, computerInfo, computerName } from "./DesktopSetup";
+import { ComputerCard, ComputerViewer } from "./DesktopSetup";
 import { computerAvailable, computerState } from "./computerState";
 import { CapacityOffers } from "./Capacity";
 import { DeviceDetails } from "./DeviceDetails";
@@ -254,7 +254,9 @@ export function Devices({ live = false }: { live?: boolean }) {
   const [selection, setSelection] = useState("");
   const [connection, setConnection] = useState<ConnectionKind | "choose">();
   const [params, setParams] = useSearchParams();
-  const missing = (useLocation().state as { missingComputer?: "unknown" | "unchecked" | "noScreen" } | null)?.missingComputer;
+  const location = useLocation();
+  const navigate = useNavigate();
+  const missing = (location.state as { missingComputer?: "unknown" | "unchecked" | "noScreen" } | null)?.missingComputer;
   const input = useRef<HTMLInputElement>(null);
   const search = params.get("q") ?? "";
   const [searchOpen, setSearchOpen] = useState(!!search);
@@ -313,9 +315,10 @@ export function Devices({ live = false }: { live?: boolean }) {
     visibleComputers.filter((computer) => computerAvailable(computerState(computer, stale))).length;
   if (live) show.sort((a, b) => Number(a.driver === "idle") - Number(b.driver === "idle"));
   const update = (key: string, value?: string) => {
-    if (value) params.set(key, value);
-    else params.delete(key);
-    setParams(params, { replace: true, preventScrollReset: true });
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    navigate(`?${next.toString()}${location.hash}`, { replace: true, preventScrollReset: true });
   };
   useEffect(() => {
     if (!computerSelectionLost) return;
@@ -516,6 +519,7 @@ export function Devices({ live = false }: { live?: boolean }) {
       )}
       {viewableComputer && (
         <ComputerViewer
+          key={viewableComputer.id}
           origin={roster.data?.origin}
           node={viewableComputer.id}
           computer={viewableComputer}

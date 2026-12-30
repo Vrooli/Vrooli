@@ -1,6 +1,7 @@
 import type { Inset } from "@vrooli/house-world";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useCards } from "../../hooks/useComputers";
+import { useComputers } from "../../hooks/useComputers";
+import { useComputersLiveChanges } from "../../hooks/useComputersLive";
 import { useLiveLibrary, useOverview } from "../../hooks/useLibrary";
 import { usePicture } from "../../hooks/usePicture";
 import { useWorld } from "../../hooks/useWorld";
@@ -67,11 +68,13 @@ export function AppShell({ place, title, wide, first, sky, screenKey, children }
   const { data: overview } = useOverview();
   const { data: house, shown } = useWorld();
   const { scene, missing } = usePicture();
-  const cards = useCards();
+  const computers = useComputers();
+  const cards = computers.data?.computers ?? [];
   const [near, setNear] = useState("");
   const panel = useRef<HTMLElement>(null);
   const covered = useCovered(panel, sky);
   useLiveLibrary(overview?.revision);
+  useComputersLiveChanges(!first && computers.data !== undefined && !computers.data.unavailable);
 
   const product = house?.productName ?? "";
   const computer = overview?.computer?.name || cards.find((card) => card.target === here.target)?.name || "";

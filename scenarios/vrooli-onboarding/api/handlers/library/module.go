@@ -22,12 +22,15 @@ type Others struct {
 	Memory *library.Remembered
 	// Addresses says where a person can open an app.
 	Addresses Addresses
+	// Authority resolves and authorizes an explicit shared-data app launch
+	// before its request is forwarded through Bridge. Ordinary opens ignore it.
+	Authority *targetproxy.Authority
 }
 
 // Module mounts LibraryService and the route that serves app icons.
 func Module(service *library.Library, changes Changes, others Others) module.Module {
 	path, handler := libraryconnect.NewLibraryServiceHandler(NewConnectHandler(service, changes),
-		connect.WithInterceptors(wayToYes(others.Addresses, changes), authz.MutationInterceptor(), remember(others.Memory), openElsewhere(others.Reach), targetproxy.Interceptor(others.Reach, service.ThisComputer)))
+		connect.WithInterceptors(wayToYes(others.Addresses, changes), authz.MutationInterceptor(), remember(others.Memory), openElsewhere(others.Reach, others.Authority), targetproxy.Interceptor(others.Reach, service.ThisComputer)))
 	mounted := module.Connect("library", path, rememberDevice(others.Addresses, handler), Endpoints)
 	mountService := mounted.Mount
 	mounted.Mount = func(router *mux.Router) {

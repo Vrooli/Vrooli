@@ -437,7 +437,7 @@ func (l *Library) Open(ctx context.Context, id string) (*libraryv1.OpenAppRespon
 			return nil, ErrNotFound
 		}
 		if app.GetEligibility().GetState() != libraryv1.Availability_AVAILABILITY_READY {
-			return nil, errors.New("finish setting up or repair the app before opening it")
+			return nil, errors.New("this app is not ready to open in this Vrooli installation")
 		}
 	}
 	woken, err := l.Control.Wake(ctx, id)

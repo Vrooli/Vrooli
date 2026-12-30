@@ -194,13 +194,17 @@ describe("the first ten minutes", () => {
     expect(library.rules.value("updates")).toBe("nightly");
   });
 
-  it("does not bother a person with a plan that only got older", async () => {
+  it("surfaces a plan that only got older, then takes a fresh yes", async () => {
     const view = renderAt("/welcome/want", { apps: 0 });
     const { user, library } = view;
     await pick(view, /^Type by talking/);
     await user.click(await button("Next"));
     await waitFor(async () => { expect(await button("Move in")).toBeEnabled(); });
     library.forgetPlans();
+    await user.click(await button("Move in"));
+    expect(await screen.findByText("That did not work. That plan is too old")).toBeInTheDocument();
+    expect(library.granted).toEqual([]);
+    await waitFor(async () => { expect(await button("Move in")).toBeEnabled(); });
     await user.click(await button("Move in"));
     await title("Moved in.");
   });

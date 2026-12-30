@@ -73,6 +73,16 @@ func TestOnlyIndependentHumanWithRequiredScope(t *testing.T) { // [REQ:DVC-P0-01
 	request(user, http.MethodPost, false)
 }
 
+func TestAuthorizeReadTreatsConnectPostAsRead(t *testing.T) {
+	user := identity.Principal{Kind: identity.ActorHuman, Source: identity.SourceScenarioAuthenticator, Verified: true, Subject: "alice", Scopes: []string{"device-control:read"}}
+	r := httptest.NewRequest(http.MethodPost, "/vrooli.live_change.v1.ChangeFeedService/WatchChanges", nil)
+	r = r.WithContext(identity.WithPrincipal(r.Context(), user))
+	_, ok := Authorize(r)
+	require.False(t, ok, "a Connect POST defaults to write authority")
+	_, ok = AuthorizeRead(r)
+	require.True(t, ok, "a declared read procedure keeps read authority over POST")
+}
+
 func TestOwnerSocketAndBrowserRoleResolveSameWorkspace(t *testing.T) {
 	if !localhttp.Supported {
 		t.Skip("owner sockets unavailable")

@@ -52,6 +52,10 @@ func openRunnerReadOnly(path string) (*os.File, error) {
 	return f, nil
 }
 
+func createRunnerFile(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o700)
+}
+
 func bindRunnerCommand(cmd *exec.Cmd, file *os.File) {
 	if runtime.GOOS == "linux" {
 		// The server retains the verified handle until Start returns. Refer

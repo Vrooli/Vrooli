@@ -123,3 +123,8 @@ func (v *Verifier) VerifyAgentUpdate(node string, build, challenge [32]byte, sig
 func (v *Verifier) VerifyMacLogin(node string, challenge [32]byte, signature []byte, purpose nodestate.MacLoginPurpose) bool {
 	return v != nil && node != "" && ed25519.Verify(v.pub, nodestate.MacLoginProof(node, challenge, purpose), signature)
 }
+
+// PublicKeyBase64 identifies the same controller used to verify signed pushes.
+func (v *Verifier) PublicKeyBase64() string {
+	return base64.StdEncoding.EncodeToString(v.pub)
+}

@@ -7117,6 +7117,55 @@ external suites require operator adapters/setup; concrete remote provider/model
 swaps remain AI Gateway-owned. Owner: Device Control runtime and benchmark
 teams.
 
+### D-176 — Agent trust by default; protection is an opt-in exception (2026-12-30)
+
+*Context.* D-007 says humans and agents use the same owner, but the operator
+gate still treated every verified agent run as non-operator. `operator.Local`
+admitted only the OS owner, the personal browser and the UI fail-open
+principal, and `operator.delegated` marked any agent provenance as delegated, so
+`authorize` answered every agent with 403. An agent was refused the device list,
+sessions and browser observability; `browser open` reached a valid managed
+session only through a separate Agent Manager grant. The operator directed that
+agents are trusted operators of the local tools by default and that anything
+refusing them must be removed or simplified at the identity layer.
+
+*Decision.*
+1. A provenance-verified agent run (`provenance.IsVerifiedAgent()`) is a trusted
+   local operator: `operator.Local` returns true for it, so `authorize`, the
+   `Native`/`Private`/`Open` gates and the browser `isPrivateOwner` check admit
+   it as the machine's operator by default.
+2. Protection is an opt-in exception on a specific resource, not a default gate.
+   `operator.Protect` names request targets that stay refused to a verified
+   agent; the registry is empty unless an owner names one, and
+   `DEVICE_CONTROL_AGENT_PROTECTED_RESOURCES` configures it. The local human
+   operator is never affected. This is the single exception; do not add another.
+3. An asserted identity header without a verified agent run stays delegated, and
+   a cross-site request never becomes the operator. Broader consumer-facing auth
+   stays disabled.
+
+*Evidence.* Operator unit and Native-ingress tests
+(`TestVerifiedAgentIsLocalOperatorByDefault`,
+`TestProtectingAResourceStillRefusesAgent`,
+`TestUnverifiedAgentHeaderIsStillRefused`,
+`TestNativeAdmitsVerifiedAgentByDefaultAndKeepsAnOptedInResource`) and every
+dependent device-control package pass. Live, as a verified agent over the
+lifecycle: `device list` and `browser observability status` return data (were
+`owner_required`/`permission_denied` 403); the agent opened real Chrome
+(`browser open`), navigated `https://example.com` → the local UI and read state
+(`observe` URL/title changed; `browser elements` returned a 278-node tree).
+Handoff `WS-29-agent-default-chrome.md`.
+
+*Alternatives.* Adding a per-run grant every agent must present: rejected; that
+is the patch being removed, not a topology. Bypassing the broker's target grant,
+lease, URL scope or browser profile checks: rejected; agent trust changes the
+identity layer, not the effect checks. Auto-consenting an agent onto the
+operator's personal signed-in tab: rejected here; that exposes the person's own
+session and stays the person's explicit share.
+
+*Gaps.* Attaching to the operator's own signed-in tab still needs the person's
+tab share; `--backend installed`/`remote` remain bound by the Agent Manager run
+profile. Owner: Device Control runtime team.
+
 ## Superseded Decisions
 
 | Date | Superseded choice | Current decision |

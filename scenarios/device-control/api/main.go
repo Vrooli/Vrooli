@@ -53,6 +53,7 @@ import (
 	flowsH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/flows"
 	healthH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/health"
 	lifecycleH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/lifecycle"
+	liveH "github.com/vrooli/vrooli/scenarios/device-control/api/handlers/live"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/control"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktopcompanion"
 	"github.com/vrooli/vrooli/scenarios/device-control/api/internal/desktophelper"
@@ -99,6 +100,11 @@ func main() {
 		}
 	}
 	processEnv := desktophelper.WithRuntimeOwner(environment.OSReader{})
+	// Agents are trusted operators of Device Control by default. An owner may
+	// name specific request targets that stay refused to agents through this
+	// opt-in list; the list is empty by default and never gates a resource on
+	// its own. See operator.Protect.
+	operator.Protect(strings.Split(environment.Value(processEnv, "DEVICE_CONTROL_AGENT_PROTECTED_RESOURCES"), ",")...)
 	configPath := flag.String("config", "", "user-scoped companion configuration path")
 	flag.Parse()
 	if *configPath != "" {
@@ -165,6 +171,7 @@ func main() {
 	}
 	controlService.LogPlacementSummary()
 	controlService.SetFleetDispatch(control.NewBridgeFleetDispatch(http.DefaultClient, nil, bridgeCredentials))
+	liveChangeWatcher := control.NewBridgeChangeWatcher(http.DefaultClient, nil, bridgeCredentials)
 	controlService.SetBridgeDeviceLeases(control.NewBridgeDeviceLeases(http.DefaultClient, nil, bridgeCredentials))
 	controlService.SetBridgeArtifacts(control.NewBridgeArtifacts(http.DefaultClient, nil, bridgeCredentials))
 	controlService.SetRemoteMediaStream(control.NewBridgeMediaStream(http.DefaultClient, nil, bridgeCredentials))
@@ -386,6 +393,7 @@ func main() {
 		deviceworkspaceH.AgentModule(controlService, agentAuthority),
 		operator.Private(desktop),
 		surfaces.Module(nativeTargets, browsers.Targets, browsers.Chrome, browsers.Broker, db, agentAuthority.DeviceTargetGrantActive),
+		liveH.Module(liveChangeWatcher),
 		workbench.Module(db, nativeTargets, browsers.StudioPrograms, authentication),
 		verification.Module(db),
 		operator.Native(flowsH.Module(internalflows.NewResolverWithAnchors(gateway, controlService.Anchors()))),
@@ -402,7 +410,7 @@ func main() {
 	// installed test pool. Self-disables in production mode.
 	// The interface works by itself: opening Device Control on this machine
 	// needs no sign-in and no terminal launcher. See operator.Open.
-	handler := lifecycleProvider.Middleware(apihttp.TestModeMiddleware(operator.Open(rootMux)))
+	handler := productionHandler(rootMux, lifecycleProvider.Middleware)
 
 	if err := apiserver.Run(apiserver.Config{
 		Authentication:   &authentication,
@@ -450,6 +458,13 @@ func main() {
 	}); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}
+}
+
+// productionHandler wraps the assembled scenario handler with the shared API
+// security policy once, outermost, so early responses from test-mode,
+// operator, lifecycle, external mounts, and router paths all carry it.
+func productionHandler(rootMux http.Handler, lifecycle func(http.Handler) http.Handler) http.Handler {
+	return apihttp.SecurityHeaders(lifecycle(apihttp.TestModeMiddleware(operator.Open(rootMux))))
 }
 
 // A replacement may start behind a durable admission fence. Do not contact

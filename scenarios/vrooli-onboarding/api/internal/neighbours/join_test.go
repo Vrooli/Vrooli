@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -930,5 +931,35 @@ func TestWindowsAgentUsesVerifiedFullSetupIdentityAndChecksInvitation(t *testing
 	}
 	if *runs != 0 {
 		t.Fatalf("wrong launch identity ran the agent %d times", *runs)
+	}
+}
+
+func TestPairRequestUsesPrivateLANTLSOnlyForSupportedWindowsAgentWithApprovedKey(t *testing.T) {
+	key := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32)))
+	inv := computers.JoinInvitation{ControlPlaneURL: "https://192.168.1.20:18767", ControllerPublicKey: key}
+	windows := &Joiner{GOOS: "windows"}
+	managed := AgentInvocation{Path: "agent", Prefix: []string{nodestate.ManagedConnectionPrefix + strings.Repeat("d", 64)}}
+	args := windows.pairRequestArgs(managed, "state", inv)
+	wantPrefix := []string{nodestate.ManagedConnectionPrefix + strings.Repeat("d", 64), "--pair-request", "--pair-request-events"}
+	if !slices.Equal(args[:len(wantPrefix)], wantPrefix) || !slices.Contains(args, "--expected-controller-key") || !slices.Contains(args, key) || !slices.Contains(args, "--lan-tls") {
+		t.Fatalf("windows private LAN TLS args = %v", args)
+	}
+	if got := (&Joiner{GOOS: "linux"}).pairRequestArgs(AgentInvocation{Path: "agent"}, "state", inv); slices.Contains(got, "--lan-tls") {
+		t.Fatalf("unix agent opted into --lan-tls: %v", got)
+	}
+	if got := windows.pairRequestArgs(AgentInvocation{Path: "agent"}, "state", computers.JoinInvitation{ControlPlaneURL: inv.ControlPlaneURL}); slices.Contains(got, "--lan-tls") {
+		t.Fatalf("missing controller key opted into --lan-tls: %v", got)
+	}
+	for _, endpoint := range []string{
+		"http://192.168.1.20:18767",
+		"https://192.168.1.20:8443",
+		"https://desk.example.test:18767",
+		"https://8.8.8.8:18767",
+	} {
+		ordinary := inv
+		ordinary.ControlPlaneURL = endpoint
+		if got := windows.pairRequestArgs(AgentInvocation{Path: "agent"}, "state", ordinary); slices.Contains(got, "--lan-tls") {
+			t.Errorf("ordinary link %q opted into --lan-tls: %v", endpoint, got)
+		}
 	}
 }

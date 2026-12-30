@@ -43,9 +43,10 @@ is carried in DNS-SD TXT data.
 The terminal-free request/approve path is used when an installed agent has a
 control-plane URL but no node id. It submits public facts, displays three
 key-derived confirmation words, and waits. The owner sees the same words,
-and must confirm the match before approval. That gives the first computer full
-control of the new one, unless a person chooses less. The agent persists its assigned id and the
-pinned control-plane public key.
+and must confirm the match before approval. The approved grant and the
+joining computer’s local limit determine access. A guided Onboarding invitation
+requests inventory only. The agent persists the assigned ID and pinned
+controller key. Desktop sharing requires a separate choice in the local login.
 
 Presence survives a Bridge restart as durable registry state, while online and
 dispatchable status require a fresh heartbeat and live channel. A stale row is

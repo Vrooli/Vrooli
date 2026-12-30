@@ -36,6 +36,7 @@ type DesktopViewer struct {
 	client     desktopv1connect.DesktopOwnerServiceClient
 	mu         sync.Mutex
 	stream     *DesktopStream
+	retiring   chan struct{}
 	token      string
 	expires    time.Time
 	frame      desktopFrame
@@ -91,6 +92,28 @@ func (d *DesktopViewer) State(ctx context.Context) DeviceTarget {
 		target.Availability, target.CanObserve, target.CanControl = "offline", false, false
 	}
 	return target
+}
+
+// lockForOpen returns holding mu on success. Check for retirement under the
+// same lock used to admit a stream so revocation cannot start in between.
+func (d *DesktopViewer) lockForOpen(ctx context.Context) error {
+	for {
+		d.mu.Lock()
+		if err := ctx.Err(); err != nil {
+			d.mu.Unlock()
+			return err
+		}
+		done := d.retiring
+		if done == nil {
+			return nil
+		}
+		d.mu.Unlock()
+		select {
+		case <-done:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 }
 
 func (d *DesktopViewer) openLocked(ctx context.Context, control bool) error {
@@ -151,7 +174,9 @@ func (d *DesktopViewer) cancelOpen(ctx context.Context, intent *desktopv1.OwnerO
 }
 
 func (d *DesktopViewer) Claim(ctx context.Context, token string) (DeviceTargetClaim, error) {
-	d.mu.Lock()
+	if err := d.lockForOpen(ctx); err != nil {
+		return DeviceTargetClaim{}, err
+	}
 	defer d.mu.Unlock()
 	if token != "" {
 		if !d.validLocked(token) {
@@ -192,7 +217,13 @@ func (d *DesktopViewer) detachLocked() *DesktopStream {
 }
 
 func (d *DesktopViewer) stopLocked(ctx context.Context) error {
-	stream := d.detachLocked()
+	return d.stopDetached(ctx, d.detachLocked())
+}
+
+// stopDetached retires one already detached stream. Autonomous revocation
+// releases the viewer mutex before this bounded owner RPC so liveness and
+// status reads never block behind disk-backed helper cleanup.
+func (d *DesktopViewer) stopDetached(ctx context.Context, stream *DesktopStream) error {
 	ref := stream.session
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
@@ -232,7 +263,9 @@ type DesktopStream struct {
 }
 
 func (d *DesktopViewer) Frame(ctx context.Context) (strategy.Frame, error) {
-	d.mu.Lock()
+	if err := d.lockForOpen(ctx); err != nil {
+		return strategy.Frame{}, err
+	}
 	err := d.openLocked(ctx, false)
 	stream := d.stream
 	d.mu.Unlock()
@@ -245,7 +278,9 @@ func (d *DesktopViewer) Frame(ctx context.Context) (strategy.Frame, error) {
 // Subscribe tracks the approving Studio tab separately from other observers.
 // An empty tab identifies an ordinary viewer and cannot sustain an agent turn.
 func (d *DesktopViewer) Subscribe(ctx context.Context, tab string) (*DesktopStream, func(), error) {
-	d.mu.Lock()
+	if err := d.lockForOpen(ctx); err != nil {
+		return nil, nil, err
+	}
 	defer d.mu.Unlock()
 	if err := d.openLocked(ctx, false); err != nil {
 		return nil, nil, err

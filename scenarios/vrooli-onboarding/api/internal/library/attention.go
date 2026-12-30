@@ -80,7 +80,7 @@ func (now *look) whatNeedsAPerson(engines []controlplane.Engine) []*libraryv1.At
 	}
 	for _, app := range now.apps {
 		if touched := byApp[app.Id]; len(touched) > 0 {
-			items = append(items, appAttention(app, touched))
+			items = append(items, now.appAttention(app, touched))
 		}
 	}
 	// What stops the most comes first.
@@ -128,7 +128,7 @@ func partAttention(part *libraryv1.Part, state controlplane.State, touched []*li
 	return item
 }
 
-func appAttention(app *libraryv1.App, touched []*libraryv1.App) *libraryv1.Attention {
+func (now *look) appAttention(app *libraryv1.App, touched []*libraryv1.App) *libraryv1.Attention {
 	item := &libraryv1.Attention{Id: "app:" + app.Id}
 	others := make([]string, 0, len(touched))
 	for _, one := range touched {
@@ -147,6 +147,13 @@ func appAttention(app *libraryv1.App, touched []*libraryv1.App) *libraryv1.Atten
 	}
 	if len(others) > 0 {
 		details = append(details, capital(list(others))+" cannot work without it.")
+	}
+	if class := now.verification(app.Id, now.offers[app.Id]); class != "" {
+		if reason := class.Reason(); reason != "" {
+			details = append(details, sentence(reason))
+			item.Detail = strings.Join(details, " ")
+			return item
+		}
 	}
 	item.Detail = strings.Join(details, " ")
 	if !canRestart(app) {

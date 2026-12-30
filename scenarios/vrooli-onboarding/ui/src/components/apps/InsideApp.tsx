@@ -1,10 +1,13 @@
 import { type App, type AppDetail, AppState, Mode, Origin, PackageSourceKind, Shelf, UpdateState } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
+import { useId } from "react";
+import { LOCAL } from "../../api/answer";
 import { useApi } from "../../api/context";
 import { wish } from "../../api/wishes";
 import { useChange } from "../../hooks/useChange";
 import { useCards } from "../../hooks/useComputers";
 import { useAppsHere, useOverview, usePackageProvenance, usePast } from "../../hooks/useLibrary";
 import { useOpenApp } from "../../hooks/useOpenApp";
+import { useOpenShared } from "../../hooks/useOpenShared";
 import { usePicture, useScene } from "../../hooks/usePicture";
 import { t } from "../../i18n";
 import { cameFrom, canOpen, modesFor, modeWord, pathOf, statusOf } from "../../lib/apps";
@@ -16,7 +19,7 @@ import { AppJobs } from "../jobs/AppJobs";
 import { KindPicture } from "../house/Pictures";
 import { KeptCopies } from "./KeptCopies";
 import { ResetData } from "./ResetData";
-import { Act, Chooser, Go, Option, Segments } from "../pieces/controls";
+import { Act, Chooser, Go, Option, Press, Segments } from "../pieces/controls";
 import { Back, Facts, Note, Title, Words } from "../pieces/words";
 
 const names = (links: AppDetail["neededBy"]): string => few(links.map((link) => link.name));
@@ -27,10 +30,14 @@ export function InsideApp({ app, detail }: { app: App; detail: AppDetail }) {
   const { from } = useHere();
   const { ask, mayChange, wished, working } = useChange();
   const { opening, open, desktop } = useOpenApp();
+  const { sharing, openShared } = useOpenShared();
   // Nothing can be opened on a computer that sleeps.
   const asleep = usePast() !== undefined;
   const { target } = useApi();
   const elsewhere = useCards().some((card) => card.target !== target && mayWorkOn(card)) && mayChange && !asleep;
+  const sharedWorkspace = detail.canOpenSharedDataset && target !== LOCAL && !asleep && mayChange && canOpen(app) && app.state === AppState.ON;
+  const sharedHint = useId();
+  const connectedName = overview?.computer?.name || t("open.sharedComputer");
   const hasRoom = overview?.rooms.some((room) => room.id === app.id) ?? false;
   useScene(hasRoom ? { view: { at: "room", id: app.id }, spot: [app.id] } : {});
 
@@ -70,8 +77,10 @@ export function InsideApp({ app, detail }: { app: App; detail: AppDetail }) {
       <div className="acts">
         {away && modes.some(({ mode }) => mode === Mode.WHEN_NEEDED) ? <Act look="main" disabled={busy || !mayChange} onPress={() => { setMode(Mode.WHEN_NEEDED); }}>{t("act.bringBack")}</Act>
           : canOpen(app) && (!app.eligibility || desktop) && !asleep && !away ? <Act look="main" disabled={opening} onPress={() => { void open(app); }}>{opening ? t("open.waking") : t("act.open")}</Act> : null}
+        {sharedWorkspace ? <Press look="plain" disabled={sharing} aria-describedby={sharedHint} onClick={() => { void openShared(app); }}>{sharing ? t("open.sharedOpening") : t("open.sharedOpen")}</Press> : null}
         {away || asleep || app.state === AppState.ASLEEP || app.eligibility?.canRestart === false ? null : <Act disabled={busy} onPress={() => { void ask([wish.restart(app.id)], t("done.restarted", { name })); }}>{t("act.restart")}</Act>}
       </div>
+      {sharedWorkspace ? <p id={sharedHint} className="fine">{t("open.sharedGuidance", { name: connectedName })}</p> : null}
       <details className="more">
         <summary>{t("app.moreAbout", { name })}</summary>
         {detail.description && detail.description !== app.line ? <p className="fine">{sentence(detail.description)}</p> : null}

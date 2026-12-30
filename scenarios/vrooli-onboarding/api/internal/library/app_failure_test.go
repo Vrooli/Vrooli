@@ -7,12 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vrooli/vrooli/internal/appdata"
 	"github.com/vrooli/vrooli/internal/appinstall"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 )
-
-const desktopUnsafeFolder = "Vrooli could not verify private access to this app’s folders. Check the account and folder permissions, then try again."
 
 type failingPackages struct{ err error }
 
@@ -24,23 +21,22 @@ func desktopWish(id string) []*libraryv1.Wish {
 	return []*libraryv1.Wish{setMode(id, libraryv1.Mode_MODE_WHEN_NEEDED)}
 }
 
-func TestPrivateFolderRefusalBecomesAnActionablePlanBlocker(t *testing.T) {
+func TestPersonSafeFailureBecomesAnActionablePlanBlocker(t *testing.T) {
 	w := newWorld(t)
 	w.offer("nooch", "Vrooli", "", appinstall.UpdateNone, 40)
 	secret := `C:\Users\alice\AppData\Local\Vrooli\apps\nooch`
-	pathErr := &appdata.DesktopPathError{
-		Stage: appdata.DesktopStageDirectory,
-		Role:  appdata.DesktopRoleApp,
-		Check: appdata.DesktopCheckPrivacy,
-		Err:   errors.New("open " + secret + ": access denied"),
+	const refusal = "Vrooli could not verify private access to this app’s folders. Check the account and folder permissions, then try again."
+	detail := &appinstall.DetailError{
+		Sentence: refusal,
+		Detail:   errors.New("open " + secret + ": access denied"),
 	}
 	p := planner(w)
-	p.Packages = failingPackages{err: fmt.Errorf("verify private access: %w", pathErr)}
+	p.Packages = failingPackages{err: fmt.Errorf("verify private access: %w", detail)}
 	plan, err := p.Plan(t.Context(), desktopWish("nooch"))
 	if err != nil {
 		t.Fatalf("typed refusal escaped as an error: %v", err)
 	}
-	if len(plan.Blockers) != 1 || plan.Blockers[0] != desktopUnsafeFolder {
+	if len(plan.Blockers) != 1 || plan.Blockers[0] != refusal {
 		t.Fatalf("blockers = %v, want the owner-approved refusal", plan.Blockers)
 	}
 	if len(plan.Steps) != 0 || len(plan.Lifts) != 0 {
@@ -61,20 +57,20 @@ func TestOtherTypedAppFailuresBecomeSafeBlockers(t *testing.T) {
 		{
 			name: "detail error",
 			err: &appinstall.DetailError{
-				Sentence: appdata.Refusal("The app files could not be checked."),
+				Sentence: "The app files could not be checked.",
 				Detail:   errors.New("raw detail C:\\private\\token"),
 			},
 			want: "The app files could not be checked.",
 		},
 		{
-			name: "appdata refusal",
-			err:  fmt.Errorf("ownership: %w", appdata.Refusal("This app belongs to another installation.")),
-			want: "This app belongs to another installation.",
-		},
-		{
 			name: "busy",
 			err:  appinstall.ErrBusy,
 			want: "This app is being changed right now. Try again in a moment.",
+		},
+		{
+			name: "plan changed",
+			err:  appinstall.ErrPlanChanged,
+			want: "Something changed since you were asked, so nothing was done. Look at the changes again.",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

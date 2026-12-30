@@ -47,10 +47,15 @@ func Open(next http.Handler) http.Handler {
 }
 
 // Local reports whether the request comes from this machine's operator: the
-// interface opened directly, the kernel-authenticated owner socket, or the
-// optional private browser launcher.
+// interface opened directly, the kernel-authenticated owner socket, the
+// optional private browser launcher, or a verified agent run. An agent is a
+// trusted operator of the local tools by default; protection is an opt-in
+// exception on a specific resource (see Protect), never a default gate.
 func Local(ctx context.Context) bool {
 	if localhttp.IsOwner(ctx) || localhttp.IsPersonalBrowser(ctx) {
+		return true
+	}
+	if provenance.FromContext(ctx).IsVerifiedAgent() {
 		return true
 	}
 	principal, ok := identity.PrincipalFromContext(ctx)
@@ -61,9 +66,18 @@ func failedIdentity(status identity.Status) bool {
 	return status.FailureClass != "" && status.FailureClass != identity.FailureMissing
 }
 
-// Never accept an asserted subject in place of an independently resolved one.
+// delegated reports whether the request asserts an identity this local
+// operator gate must not accept on the caller's word alone. A verified agent
+// run is a trusted local operator by default, so it is delegated only when the
+// request targets a resource an owner opted to protect (see Protect). Every
+// unverified asserted header stays delegated, so a caller cannot promote itself
+// to the operator by presenting one.
 func delegated(r *http.Request) bool {
-	return provenance.FromContext(r.Context()).IsAgent() || offered(r,
+	ctx := r.Context()
+	if provenance.FromContext(ctx).IsVerifiedAgent() {
+		return Protected(r)
+	}
+	return provenance.FromContext(ctx).IsAgent() || offered(r,
 		cliutil.HeaderAgentIdentityToken, cliutil.HeaderAgentOperationToken, cliutil.HeaderWorkspaceTargetCredential,
 		"X-Vrooli-Browser-Grant-Receipt", "X-Surface-Owner", "X-Device-Target-Owner", "X-Browser-Target-Owner")
 }

@@ -34,7 +34,7 @@ func TestSiteAuthorizationPrecedesEveryNewCheckout(t *testing.T) {
 	code := http.StatusOK
 	s.connect = func(_ context.Context, in contract.Input) (*broker, error) {
 		target, _ := url.Parse(in.URL)
-		client := &http.Client{CheckRedirect: contract.RefuseRedirect, Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		client := &http.Client{Timeout: 8 * time.Second, CheckRedirect: contract.RefuseRedirect, Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 			count++
 			if req.URL.String() != "https://example.com"+grant.Path() || req.Method != "GET" || req.Header.Get("Authorization") != "" || req.Header.Get(contract.SiteBindingHeader) != "" {
 				t.Fatal("probe touched another endpoint or carried private authority")

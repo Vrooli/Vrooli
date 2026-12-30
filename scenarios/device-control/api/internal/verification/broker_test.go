@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	contract "github.com/vrooli/vrooli/scenarios/device-control/verification"
 )
@@ -16,7 +17,7 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 
 func TestBrokerOnlySendsApprovedAnonymousGET(t *testing.T) { // [REQ:DVC-P0-030]
 	target, _ := url.Parse("https://fixture.invalid/release")
-	client := &http.Client{CheckRedirect: contract.RefuseRedirect}
+	client := &http.Client{Timeout: 8 * time.Second, CheckRedirect: contract.RefuseRedirect}
 	calls := 0
 	client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		calls++

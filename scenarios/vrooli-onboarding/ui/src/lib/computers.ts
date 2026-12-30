@@ -17,6 +17,7 @@ export const levelWord = (level: Level): string => {
 
 export const isAsleep = ({ presence }: ComputerCard): boolean => presence === Presence.ASLEEP;
 export const isHereCard = ({ presence }: ComputerCard): boolean => presence === Presence.HERE;
+export const isReachable = (card: ComputerCard): boolean => isHereCard(card) || card.presence === Presence.ONLINE;
 /** Somebody set a limit on purpose, here or there. */
 export const isLimited = (card: ComputerCard): boolean => !isHereCard(card) && card.level !== Level.UNSPECIFIED && card.level !== Level.ANYTHING;
 
@@ -26,7 +27,7 @@ export const scopeOf = (level: Level): string =>
     : level === Level.RUN_JOBS ? t("computers.scopeJobs")
       : level === Level.ANYTHING ? t("computers.scopeAnything") : t("computers.scopeNothing");
 /** Its apps can be changed from here, now. */
-export const mayWorkOn = (card: ComputerCard): boolean => card.hasHouse && !isAsleep(card) && (isHereCard(card) || card.level === Level.ANYTHING);
+export const mayWorkOn = (card: ComputerCard): boolean => card.hasHouse && isReachable(card) && (isHereCard(card) || card.level === Level.ANYTHING);
 
 /** One line about a computer. What costs money says so first. */
 export function noteOf(card: ComputerCard): string {
@@ -34,7 +35,8 @@ export function noteOf(card: ComputerCard): string {
   const first = isHereCard(card) ? t("computers.here")
     : rental ? (rental.costPerHour ? t("computers.anHour", { cost: rental.costPerHour }) : t("computers.costs"))
       : presence === Presence.ASLEEP ? (lastHeardAt ? t("computers.asleepSince", { moment: plainMomentOf(lastHeardAt) }) : t("computers.away"))
-        : !hasHouse ? (level === Level.LOOK_ONLY ? t("computers.mayLookInfo") : t("computers.noHouse"))
+        : !isReachable(card) ? t("computers.unknownPresence")
+          : !hasHouse ? (level === Level.LOOK_ONLY ? t("computers.mayLookInfo") : t("computers.noHouse"))
           : level === Level.ANYTHING ? os || t("computers.mayAnything") : t(level === Level.RUN_JOBS ? "computers.mayJobs" : "computers.mayLook");
   return waitingCount ? `${first}. ${t("computers.waits", { count: waitingCount })}` : first;
 }
@@ -44,6 +46,8 @@ export function sideOf(card: ComputerCard): string {
   if (isHereCard(card)) return t("computers.hereShort");
   if (card.rental?.costSoFar) return card.rental.costSoFar;
   if (isAsleep(card)) return t("computers.off");
+  if (!isReachable(card)) return "";
+  if (!card.hasHouse && card.level === Level.LOOK_ONLY) return t("computers.on");
   if (card.level === Level.LOOK_ONLY) return t("level.look");
   return card.appCount === undefined ? t("computers.on") : t("computers.apps", { count: card.appCount });
 }

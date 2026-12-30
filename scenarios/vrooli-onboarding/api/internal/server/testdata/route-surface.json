@@ -1040,6 +1040,13 @@
       "surfaces": [
         "ui"
       ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.live_change.v1.ChangeFeedService/WatchChanges",
+      "surfaces": [
+        "ui"
+      ]
     }
   ]
 }

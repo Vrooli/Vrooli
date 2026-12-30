@@ -479,8 +479,11 @@ func TestAnUpdateThatCameBackIsAFailedStep(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "the old one is back") || strings.Contains(err.Error(), "connection refused") {
 		t.Errorf("err = %v, want the sentence and not the technical reason", err)
 	}
-	if !strings.Contains(log.String(), "connection refused") {
-		t.Errorf("the technical reason is lost: %s", log.String())
+	if !strings.Contains(log.String(), "code=app_failure_returned") {
+		t.Errorf("the bounded diagnostic code is missing: %s", log.String())
+	}
+	if strings.Contains(log.String(), "connection refused") || strings.Contains(log.String(), "demo") {
+		t.Errorf("the log exposed raw details: %s", log.String())
 	}
 }
 

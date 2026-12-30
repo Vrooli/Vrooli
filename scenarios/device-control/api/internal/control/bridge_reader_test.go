@@ -64,7 +64,9 @@ func TestOwnerSessionHTTPClientPreservesLocalSessionScheme(t *testing.T) {
 
 func TestOwnerTokenFileRejectsGroupReadableCredentials(t *testing.T) {
 	tokenPath := filepath.Join(t.TempDir(), "owner-token")
-	require.NoError(t, os.WriteFile(tokenPath, []byte("owner-session-token"), 0o640))
+	require.NoError(t, os.WriteFile(tokenPath, []byte("owner-session-token"), 0o600))
+	// A restrictive process umask must not turn the refusal case into a valid file.
+	require.NoError(t, os.Chmod(tokenPath, 0o640))
 
 	_, err := readOwnerTokenFile(BridgeCredentialConfig{OwnerTokenFile: tokenPath})
 	require.ErrorContains(t, err, "must be owner-only")

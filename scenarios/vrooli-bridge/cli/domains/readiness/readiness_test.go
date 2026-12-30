@@ -334,3 +334,53 @@ func TestJoinCommandShowsOnlyTheVerifiedBoundedRequest(t *testing.T) {
 		})
 	}
 }
+
+func TestJoinCommandJSONBindsPublicIdentityToReadyAddress(t *testing.T) {
+	const addr = "http://192.168.1.20:18767"
+	const key = "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA="
+	for _, tc := range []struct {
+		name, url, key string
+		reject         bool
+	}{
+		{"bound", addr, key, false},
+		{"older server", addr, "", false},
+		{"mismatched endpoint", "http://192.0.2.2:18767", key, true},
+		{"invalid key", addr, "abcd", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			core := clitest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/api/v1/readiness":
+					_ = json.NewEncoder(w).Encode(map[string]string{"status": "ready", "endpoint": addr})
+				case "/api/v1/readiness/join-command":
+					_ = json.NewEncoder(w).Encode(map[string]any{"version": "v1", "os": "windows", "profile": "minimal", "control_plane_url": tc.url, "control_plane_public_key": tc.key, "private_https": true, "commands": map[string]string{"windows": "example-join"}})
+				default:
+					t.Errorf("unexpected path %s", r.URL.Path)
+				}
+			}))
+			var out bytes.Buffer
+			err := joinCommand(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Core: core, JSON: true, Stdout: &out, Schema: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "os"}, {Name: "profile"}, {Name: "name"}, {Name: "install-base"}, {Name: "release-base"}, {Name: "limit"}, {Name: "release-version"}}}, Flags: map[string]string{"os": "windows", "profile": "minimal"}}))
+			if tc.reject {
+				require.Error(t, err)
+				require.Empty(t, out.String())
+				return
+			}
+			require.NoError(t, err)
+			var got struct {
+				Status        []string `json:"status"`
+				Endpoint      string   `json:"control_plane_url"`
+				Key           string   `json:"control_plane_public_key"`
+				InvitationURL string   `json:"private_invitation_url"`
+			}
+			require.NoError(t, json.Unmarshal(out.Bytes(), &got))
+			require.Equal(t, addr, got.Endpoint)
+			require.Equal(t, tc.key, got.Key)
+			if tc.key != "" {
+				require.Equal(t, "https://192.168.1.20:18767", got.InvitationURL)
+			} else {
+				require.Empty(t, got.InvitationURL)
+			}
+			require.Contains(t, got.Status, "example-join")
+		})
+	}
+}
