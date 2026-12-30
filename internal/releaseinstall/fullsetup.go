@@ -12,17 +12,20 @@ import (
 	"io"
 	"net/url"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/vrooli/api-core/retention"
 	nodestate "github.com/vrooli/platform-go/nodestate"
 	repocontract "github.com/vrooli/repo-contract-go"
 	installtrust "github.com/vrooli/vrooli/install"
+	"github.com/vrooli/vrooli/internal/cliinstall"
 	"github.com/vrooli/vrooli/internal/config"
+	"github.com/vrooli/vrooli/internal/hostreqkit"
+	"github.com/vrooli/vrooli/internal/shell"
 	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
 	setupcontract "github.com/vrooli/vrooli/packages/setup-contract"
 	"golang.org/x/mod/semver"
@@ -38,7 +41,107 @@ const (
 	fullSetupQuarantinePrefix = ".quarantine-"
 	fullSetupReserveBytes     = 50 << 20
 	fullSetupMaxAssetBytes    = int64(4 << 30)
+
+	fullSetupSetupStageExit     = "setup-exit"
+	fullSetupSetupStageDispatch = "setup-dispatch"
+	fullSetupOperationCheckID   = "operation-pending"
+
+	// fullSetupLocalFinalizationMinimumBudget is the fixed local bookkeeping
+	// floor for small accounts. The post-commit budget grows deterministically
+	// with the authenticated source and installed release work measured during
+	// review, as described by fullSetupLocalFinalizationBudget.
+	fullSetupLocalFinalizationMinimumBudget = 2 * time.Minute
+	// fullSetupLocalFinalizationMaximumBudget keeps every finalization wait
+	// bounded even for implausibly large authenticated work measurements.
+	fullSetupLocalFinalizationMaximumBudget = 4 * time.Hour
+	// fullSetupLocalFinalizationMinimumThroughput assumes a slow, contended
+	// local disk still sustains at least 4 MiB/s per content pass.
+	fullSetupLocalFinalizationMinimumThroughput = 4 << 20
+	// fullSetupLocalFinalizationEntryCost allows metadata and fsync latency
+	// for each authenticated source entry on each source digest pass.
+	fullSetupLocalFinalizationEntryCost = 2 * time.Millisecond
+	// fullSetupLocalFinalizationSourcePasses covers the post-commit source
+	// tree digests: evidence recording, readiness verification, retained
+	// generation capture and final transition verification.
+	fullSetupLocalFinalizationSourcePasses = 4
+	// fullSetupLocalFinalizationInstalledPasses covers installed release
+	// content: verification, generation capture, artifact recheck, retained
+	// copy (read and write) and final transition verification.
+	fullSetupLocalFinalizationInstalledPasses = 6
 )
+
+// fullSetupLocalFinalizationBudget derives the bounded local-only evidence,
+// verification and pending-record bookkeeping budget that follows a signed
+// file commit. Inputs are the authenticated source expansion and entry count
+// already measured from the verified source archive plus the reviewed
+// footprint. It never estimates work by walking or hashing the tree again.
+func fullSetupLocalFinalizationBudget(plan FullSetupPlan, prepared *preparedFullSetup) time.Duration {
+	sourceBytes := plan.Footprint.SourceExpandedBytes
+	var entries uint64
+	if prepared != nil {
+		if prepared.sourceExpanded > sourceBytes {
+			sourceBytes = prepared.sourceExpanded
+		}
+		entries = prepared.sourceEntries
+	}
+	installedBytes := plan.Footprint.InstalledBytes
+	if installedBytes < sourceBytes {
+		installedBytes = sourceBytes
+	}
+	work := fullSetupSaturatingMul(sourceBytes, fullSetupLocalFinalizationSourcePasses)
+	work = fullSetupSaturatingAdd(work, fullSetupSaturatingMul(installedBytes, fullSetupLocalFinalizationInstalledPasses))
+	rate := uint64(fullSetupLocalFinalizationMinimumThroughput)
+	seconds := work / rate
+	if work%rate != 0 {
+		seconds++
+	}
+	entryNanos := fullSetupSaturatingMul(entries, fullSetupLocalFinalizationSourcePasses)
+	entryNanos = fullSetupSaturatingMul(entryNanos, uint64(fullSetupLocalFinalizationEntryCost))
+	maxNanos := uint64(fullSetupLocalFinalizationMaximumBudget)
+	if seconds > uint64(fullSetupLocalFinalizationMaximumBudget/time.Second) {
+		return fullSetupLocalFinalizationMaximumBudget
+	}
+	total := fullSetupSaturatingAdd(uint64(fullSetupLocalFinalizationMinimumBudget), seconds*uint64(time.Second))
+	total = fullSetupSaturatingAdd(total, entryNanos)
+	if total > maxNanos {
+		return fullSetupLocalFinalizationMaximumBudget
+	}
+	return time.Duration(total)
+}
+
+func fullSetupSaturatingMul(a, b uint64) uint64 {
+	if a == 0 || b == 0 {
+		return 0
+	}
+	if a > ^uint64(0)/b {
+		return ^uint64(0)
+	}
+	return a * b
+}
+
+func fullSetupSaturatingAdd(a, b uint64) uint64 {
+	if a > ^uint64(0)-b {
+		return ^uint64(0)
+	}
+	return a + b
+}
+
+// fullSetupLocalFinalizationContext detaches bounded local evidence,
+// verification and pending-record cleanup from request cancellation. Callers
+// must use it only after the reviewed signed files may already be committed;
+// it must never perform external IO or start an installation or setup
+// dispatcher. The original request cancellation stays observable to callers.
+// The derived or explicit budget remains an absolute deadline so no IO is
+// authorized after it is lost.
+func fullSetupLocalFinalizationContext(ctx context.Context, budget time.Duration) (context.Context, context.CancelFunc) {
+	if budget == 0 {
+		budget = fullSetupLocalFinalizationMinimumBudget
+	}
+	if budget > fullSetupLocalFinalizationMaximumBudget {
+		budget = fullSetupLocalFinalizationMaximumBudget
+	}
+	return context.WithTimeout(context.WithoutCancel(ctx), budget)
+}
 
 // FullSetupSource names one server-trusted signed release location. Either
 // ReleaseURL names the credential-free HTTPS directory containing the exact
@@ -73,6 +176,9 @@ type FullSetupRequest struct {
 	GOARCH          string `json:"-"`
 	Download        DownloadFunc
 	RunSetupCommand func(ctx context.Context, path string, args, env []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
+	// testLocalFinalizationBudget replays a deterministic post-commit deadline
+	// failure without changing the derived budget policy.
+	testLocalFinalizationBudget time.Duration
 }
 
 // FullSetupRelease pins the authenticated release identity and publisher key.
@@ -163,10 +269,11 @@ type FullSetupRemoval struct {
 }
 
 type FullSetupDependency struct {
-	Name       string `json:"name"`
-	RequiredBy string `json:"required_by"`
-	Present    bool   `json:"present"`
-	Detail     string `json:"detail,omitempty"`
+	Name            string `json:"name"`
+	RequiredBy      string `json:"required_by"`
+	Present         bool   `json:"present"`
+	Detail          string `json:"detail,omitempty"`
+	RequiredVersion string `json:"required_version,omitempty"`
 }
 
 // FullSetupPlan is the immutable review of one selective full/developer setup.
@@ -245,7 +352,7 @@ type FullSetupOutcome struct {
 // read-only plan. It changes no account files. A private temporary copy of the
 // verified release bytes is used only to measure and is removed before return.
 func ReviewFullSetup(ctx context.Context, request FullSetupRequest) (FullSetupPlan, error) {
-	plan, prepared, err := reviewPreparedFullSetup(ctx, request, installtrust.ReleasePublicKey(), exec.LookPath)
+	plan, prepared, err := reviewPreparedFullSetup(ctx, request, installtrust.ReleasePublicKey(), fullSetupToolLookup(request.Home))
 	if err != nil {
 		return FullSetupPlan{}, err
 	}
@@ -258,14 +365,14 @@ func ReviewFullSetup(ctx context.Context, request FullSetupRequest) (FullSetupPl
 // authenticated source installer and setup control plane once. It never
 // elevates, registers a service/task, changes PATH or reboots.
 func ConfirmFullSetup(ctx context.Context, request FullSetupRequest, reviewSHA256 string) (FullSetupOutcome, error) {
-	return confirmFullSetup(ctx, request, reviewSHA256, installtrust.ReleasePublicKey(), exec.LookPath)
+	return confirmFullSetup(ctx, request, reviewSHA256, installtrust.ReleasePublicKey(), fullSetupToolLookup(request.Home))
 }
 
 // VerifyFullSetup classifies the current account's full setup and reports
 // typed readiness from real installed facts and dependency probes. It never
 // infers a full host from the OS, a CLI alone or extracted source trees.
 func VerifyFullSetup(ctx context.Context, home string) (FullSetupReadiness, error) {
-	return verifyFullSetupWithAnchor(ctx, home, exec.LookPath, installtrust.ReleasePublicKey(), false)
+	return verifyFullSetupWithAnchor(ctx, home, fullSetupToolLookup(home), installtrust.ReleasePublicKey(), false)
 }
 
 type preparedFullSetup struct {
@@ -288,6 +395,8 @@ type preparedFullSetup struct {
 	assetSizes       map[string]uint64
 	selectedAssets   []string
 	sourceExpanded   uint64
+	goMinimum        string
+	toolVersions     map[string]string
 	sourceEntries    uint64
 	resourceAssets   []resourceArtifact
 	resourceBytes    uint64
@@ -303,6 +412,31 @@ func (p *preparedFullSetup) close() {
 	if p != nil && p.workDir != "" {
 		_ = os.RemoveAll(p.workDir)
 	}
+}
+
+// installOptions is the single handoff from an approved review to the
+// installer for initial setup, repairs and upgrades.
+func (p *preparedFullSetup) installOptions(plan FullSetupPlan) Options {
+	options := Options{
+		ReleaseBaseURL: p.installBaseURL(), ManifestPath: p.files[ManifestAsset],
+		SignaturePath: p.files[SignatureAsset], PublicKeyPath: p.files[PublicKeyAsset],
+		BinaryPath:  p.files[publicbundle.CLIAssetName(p.target)],
+		SidecarPath: p.files[publicbundle.CLIAssetName(p.target)+publicbundle.SidecarSuffix],
+		InstallDir:  plan.Location.InstallDir, Home: p.home, SourceDir: p.request.SourceDir,
+		InstallSource: true, CLIOnly: false, RunSetup: p.request.RunSetup, Profile: plan.Profile.Name,
+		NoResources: p.request.NoResources || plan.Profile.SkipResourceArtifacts, NoPathUpdate: true, reviewedAccountSetup: true,
+		GOOS: p.target.OS, GOARCH: p.target.Arch,
+		Download: p.cachedDownload(),
+		Stdout:   p.request.Stdout, Stderr: p.request.Stderr, Stdin: p.request.Stdin,
+		RunSetupCommand: p.request.RunSetupCommand,
+	}
+	if options.Stdout == nil {
+		options.Stdout = io.Discard
+	}
+	if options.Stderr == nil {
+		options.Stderr = io.Discard
+	}
+	return options
 }
 
 func (p *preparedFullSetup) installBaseURL() string {
@@ -355,12 +489,9 @@ func normalizeFullSetupRequest(request FullSetupRequest) (FullSetupRequest, setu
 		}
 		request.Publisher = normalized
 	}
-	resolved, err := setupcontract.Resolve(request.Profile)
+	resolved, err := setupcontract.ResolveAccount(request.Profile)
 	if err != nil {
 		return request, profile, target, "", "", "", fmt.Errorf("--profile: %w", err)
-	}
-	if resolved.Name == setupcontract.ProfileMinimal {
-		return request, profile, target, "", "", "", errors.New("minimal stays on its signed or packaged one-app path; full setup requires development or production")
 	}
 	profile = resolved
 	request.Profile = resolved.Name
@@ -632,11 +763,12 @@ func prepareFullSetup(ctx context.Context, input FullSetupRequest, anchor []byte
 			return cleanupOnError(err)
 		}
 	}
-	expanded, entries, err := measureSourceArchive(p.files[SourceAsset])
+	measurement, err := measureSourceArchive(p.files[SourceAsset], profile.BootstrapTools...)
 	if err != nil {
 		return cleanupOnError(err)
 	}
-	p.sourceExpanded, p.sourceEntries = expanded, entries
+	p.sourceExpanded, p.sourceEntries, p.goMinimum = measurement.expanded, measurement.entries, measurement.goMinimum
+	p.toolVersions = measurement.toolVersions
 
 	resourceSelected := !request.NoResources && !profile.SkipResourceArtifacts
 	if resourceSelected {
@@ -692,21 +824,35 @@ func fetchFullSetupAsset(ctx context.Context, request FullSetupRequest, address,
 	return download(ctx, address, destination, limit)
 }
 
-// measureSourceArchive reads only the authenticated archive headers to report
-// its expanded footprint and reject escaping entries before any extraction.
-func measureSourceArchive(archivePath string) (uint64, uint64, error) {
+type sourceArchiveMeasurement struct {
+	expanded, entries uint64
+	goMinimum         string
+	toolVersions      map[string]string
+}
+
+// measureSourceArchive rejects escaping entries before extraction and reads
+// only the root module and the selected bootstrap tool manifests in the same
+// authenticated pass.
+func measureSourceArchive(archivePath string, toolNames ...string) (sourceArchiveMeasurement, error) {
+	var result sourceArchiveMeasurement
+	relevant := make(map[string]bool, len(toolNames))
+	for _, name := range toolNames {
+		relevant[name] = true
+	}
+	if len(relevant) > 0 {
+		result.toolVersions = make(map[string]string, len(relevant))
+	}
 	file, err := os.Open(archivePath)
 	if err != nil {
-		return 0, 0, fmt.Errorf("open source archive: %w", err)
+		return sourceArchiveMeasurement{}, fmt.Errorf("open source archive: %w", err)
 	}
 	defer file.Close()
 	gz, err := gzip.NewReader(file)
 	if err != nil {
-		return 0, 0, fmt.Errorf("read source archive: %w", err)
+		return sourceArchiveMeasurement{}, fmt.Errorf("read source archive: %w", err)
 	}
 	defer gz.Close()
 	reader := tar.NewReader(gz)
-	var expanded, entries uint64
 	hasGoMod := false
 	for {
 		header, err := reader.Next()
@@ -714,35 +860,54 @@ func measureSourceArchive(archivePath string) (uint64, uint64, error) {
 			break
 		}
 		if err != nil {
-			return 0, 0, fmt.Errorf("read source archive entry: %w", err)
+			return sourceArchiveMeasurement{}, fmt.Errorf("read source archive entry: %w", err)
 		}
 		if header.Typeflag == tar.TypeXGlobalHeader {
 			continue
 		}
 		clean := path.Clean(header.Name)
 		if !filepath.IsLocal(filepath.FromSlash(clean)) || (clean != "Vrooli" && !strings.HasPrefix(clean, "Vrooli/")) {
-			return 0, 0, fmt.Errorf("source archive entry %q escapes the extraction root", header.Name)
+			return sourceArchiveMeasurement{}, fmt.Errorf("source archive entry %q escapes the extraction root", header.Name)
 		}
 		switch header.Typeflag {
 		case tar.TypeDir, tar.TypeSymlink:
-			entries++
+			result.entries++
 		case tar.TypeReg, tar.TypeRegA:
 			if header.Size < 0 {
-				return 0, 0, fmt.Errorf("source archive entry %q has an invalid size", header.Name)
+				return sourceArchiveMeasurement{}, fmt.Errorf("source archive entry %q has an invalid size", header.Name)
 			}
-			expanded += uint64(header.Size)
-			entries++
+			result.expanded += uint64(header.Size)
+			result.entries++
 			if clean == "Vrooli/go.mod" {
+				if hasGoMod {
+					return sourceArchiveMeasurement{}, errors.New("authenticated Vrooli source archive contains duplicate Vrooli/go.mod")
+				}
 				hasGoMod = true
+				result.goMinimum, err = sourceGoMinimum(reader)
+				if err != nil {
+					return sourceArchiveMeasurement{}, err
+				}
+			} else if toolName, ok := relevantToolManifest(clean, relevant); ok {
+				if header.Size > sourceToolManifestLimit {
+					return sourceArchiveMeasurement{}, fmt.Errorf("Vrooli/internal/tools/%s/tool.json exceeds %d bytes", toolName, sourceToolManifestLimit)
+				}
+				if _, seen := result.toolVersions[toolName]; seen {
+					return sourceArchiveMeasurement{}, fmt.Errorf("authenticated Vrooli source archive contains duplicate Vrooli/internal/tools/%s/tool.json", toolName)
+				}
+				version, err := sourceToolVersion(reader, toolName)
+				if err != nil {
+					return sourceArchiveMeasurement{}, err
+				}
+				result.toolVersions[toolName] = version
 			}
 		default:
-			return 0, 0, fmt.Errorf("source archive entry %q has unsupported type %d", header.Name, header.Typeflag)
+			return sourceArchiveMeasurement{}, fmt.Errorf("source archive entry %q has unsupported type %d", header.Name, header.Typeflag)
 		}
 	}
 	if !hasGoMod {
-		return 0, 0, errors.New("authenticated Vrooli source archive has no Vrooli/go.mod root")
+		return sourceArchiveMeasurement{}, errors.New("authenticated Vrooli source archive has no Vrooli/go.mod root")
 	}
-	return expanded, entries, nil
+	return result, nil
 }
 
 func baseFullSetupPlan(p *preparedFullSetup, lookPath func(string) (string, error)) (FullSetupPlan, error) {
@@ -768,7 +933,7 @@ func baseFullSetupPlan(p *preparedFullSetup, lookPath func(string) (string, erro
 			AcquiredBytes: p.metadataBytes, DownloadBytes: p.downloadBytes, LocalBytes: p.localBytes,
 			ReuseBytes: 0, TotalBytes: p.downloadBytes + p.localBytes,
 		},
-		Dependencies:       fullSetupDependencies(p.profile, lookPath),
+		Dependencies:       fullSetupDependencies(p.profile, lookPath, p.toolVersions),
 		ApprovalBoundaries: fullSetupApprovalBoundaries(p.target),
 		Removal: FullSetupRemoval{
 			Owner: "cliinstall ownership ledger and CLI uninstall", SeparateApproval: true, KeepsAppData: true,
@@ -804,9 +969,14 @@ func baseFullSetupPlan(p *preparedFullSetup, lookPath func(string) (string, erro
 		InstalledBytes: installedBytes, ReserveBytes: fullSetupReserveBytes,
 		Unknowns: []FullSetupUnknown{
 			{Item: "temporary release download and staging", Why: "the existing installer streams verified release assets to the system temporary directory before installation; that volume and filesystem allocation overhead are not measured here"},
-			{Item: "setup workload and toolchain acquisitions", Why: "the selected profile's setup control plane may acquire tools, resources, databases, app data and models outside the signed release assets; those bytes are not measured by this plan"},
 			{Item: "filesystem allocation overhead", Why: "per-file allocation, directory metadata and volume block alignment can differ from the measured byte totals"},
 		},
+	}
+	if p.request.RunSetup {
+		footprint.Unknowns = append(footprint.Unknowns, FullSetupUnknown{
+			Item: "separate tool installation",
+			Why:  "This check uses existing tools. Installing any missing tools separately may need extra disk space.",
+		})
 	}
 	if err := addFullSetupVolume(&footprint, p.installDir, "Vrooli programs and support files", programBytes, uint64(len(p.nodeBundleFiles)+16)); err != nil {
 		return FullSetupPlan{}, err
@@ -835,7 +1005,7 @@ func fullSetupPlanDigest(plan FullSetupPlan) (string, error) {
 	plan.ReviewSHA256 = ""
 	plan.State = ""
 	plan.Blockers = nil
-	plan.Dependencies = nil
+	plan.Dependencies = fullSetupDependencyPins(plan.Dependencies)
 	plan.Footprint.Volumes = append([]FullSetupVolume(nil), plan.Footprint.Volumes...)
 	for i := range plan.Footprint.Volumes {
 		plan.Footprint.Volumes[i].FreeBytes = 0
@@ -886,10 +1056,21 @@ func fullSetupPlanFits(plan FullSetupPlan) error {
 	return nil
 }
 
-func fullSetupDependencies(profile setupcontract.Profile, lookPath func(string) (string, error)) []FullSetupDependency {
+// Match the tool search path that the installed CLI recovers before its
+// freshness check. Review must not execute a candidate tool or mutate PATH.
+func fullSetupToolLookup(home string) func(string) (string, error) {
+	if strings.TrimSpace(home) == "" {
+		home, _ = os.UserHomeDir()
+	}
+	path := hostreqkit.AugmentUserToolPath(home, os.Getenv("PATH"), os.Getenv("LOCALAPPDATA"))
+	env := []string{"PATH=" + path}
+	return func(name string) (string, error) { return shell.LookPathIn(name, env) }
+}
+
+func fullSetupDependencies(profile setupcontract.Profile, lookPath func(string) (string, error), requiredVersions map[string]string) []FullSetupDependency {
 	deps := make([]FullSetupDependency, 0, len(profile.BootstrapTools))
 	for _, name := range profile.BootstrapTools {
-		dep := FullSetupDependency{Name: name, RequiredBy: "profile " + profile.Name + " bootstrap tools"}
+		dep := FullSetupDependency{Name: name, RequiredBy: "profile " + profile.Name + " bootstrap tools", RequiredVersion: requiredVersions[name]}
 		if lookPath == nil {
 			dep.Detail = "dependency check unavailable"
 			deps = append(deps, dep)
@@ -905,8 +1086,23 @@ func fullSetupDependencies(profile setupcontract.Profile, lookPath func(string) 
 	return deps
 }
 
+// fullSetupDependencyPins keeps exact reviewed tool pins in the plan digest
+// without making PATH lookup presence part of the approved digest.
+func fullSetupDependencyPins(deps []FullSetupDependency) []FullSetupDependency {
+	var pins []FullSetupDependency
+	for _, dep := range deps {
+		if dep.RequiredVersion == "" {
+			continue
+		}
+		pins = append(pins, FullSetupDependency{Name: dep.Name, RequiredBy: dep.RequiredBy, RequiredVersion: dep.RequiredVersion})
+	}
+	return pins
+}
+
 func fullSetupApprovalBoundaries(target publicbundle.Target) []FullSetupApprovalBoundary {
 	boundaries := []FullSetupApprovalBoundary{
+		{Code: "host-setup", Scope: "current-account", Detail: "Checking the installed source and tools leaves shell settings, credentials and host configuration unchanged.", RequiresSeparateApproval: true},
+		{Code: "optional-workloads", Scope: "current-account", Detail: "Optional apps, services and background automation stay off. Starting them requires separate approval.", RequiresSeparateApproval: true},
 		{Code: "service-creation", Scope: "machine-or-user", Detail: "Creating or registering a background service or scheduled task is not part of this operation; it requires its own reviewed approval.", Included: false, RequiresSeparateApproval: true},
 		{Code: "elevation", Scope: "machine", Detail: "No administrator or elevated privileges are requested or used; elevated effects require a separate approval boundary.", Included: false, RequiresSeparateApproval: true},
 		{Code: "restart-or-reboot", Scope: "machine", Detail: "This operation does not restart, log out or reboot the computer.", Included: false, RequiresSeparateApproval: true},
@@ -924,13 +1120,42 @@ func fullSetupApprovalBoundaries(target publicbundle.Target) []FullSetupApproval
 }
 
 type fullSetupPending struct {
-	SchemaVersion int    `json:"schema_version"`
-	ReviewSHA256  string `json:"review_sha256"`
-	Version       string `json:"version"`
-	SourceDigest  string `json:"source_digest"`
-	Profile       string `json:"profile"`
-	InstallDir    string `json:"install_dir"`
-	SourceRoot    string `json:"source_root"`
+	SchemaVersion int                    `json:"schema_version"`
+	ReviewSHA256  string                 `json:"review_sha256"`
+	Version       string                 `json:"version"`
+	SourceDigest  string                 `json:"source_digest"`
+	Profile       string                 `json:"profile"`
+	InstallDir    string                 `json:"install_dir"`
+	SourceRoot    string                 `json:"source_root"`
+	Setup         *fullSetupPendingSetup `json:"setup,omitempty"`
+}
+
+// fullSetupPendingSetup durably distinguishes a setup command or launch
+// failure after authenticated files were committed from an uncommitted
+// interrupted install. It carries no free-form error text or paths.
+type fullSetupPendingSetup struct {
+	Stage    string `json:"stage"`
+	Ran      bool   `json:"ran"`
+	ExitCode int    `json:"exit_code,omitempty"`
+}
+
+func validateFullSetupPendingSetup(setup *fullSetupPendingSetup) error {
+	if setup == nil {
+		return nil
+	}
+	switch setup.Stage {
+	case fullSetupSetupStageExit:
+		if !setup.Ran || setup.ExitCode == 0 {
+			return errors.New("invalid full setup pending record")
+		}
+	case fullSetupSetupStageDispatch:
+		if setup.ExitCode < 0 || (setup.ExitCode > 0 && !setup.Ran) {
+			return errors.New("invalid full setup pending record")
+		}
+	default:
+		return errors.New("invalid full setup pending record")
+	}
+	return nil
 }
 
 func fullSetupPendingPath(home string) string {
@@ -961,6 +1186,9 @@ func readFullSetupPending(home string) (*fullSetupPending, error) {
 		pending.InstallDir == "" || pending.SourceRoot == "" || !filepath.IsAbs(pending.InstallDir) || !filepath.IsAbs(pending.SourceRoot) {
 		return nil, errors.New("invalid full setup pending record")
 	}
+	if err := validateFullSetupPendingSetup(pending.Setup); err != nil {
+		return nil, err
+	}
 	return &pending, nil
 }
 
@@ -976,14 +1204,20 @@ func writeFullSetupPending(home string, pending fullSetupPending) error {
 	if err != nil {
 		return err
 	}
-	return config.WritePrivateFileDurable(path, append(raw, '\n'), 0600, config.PrivatePathPolicy{})
+	if err := config.WritePrivateFileDurable(path, append(raw, '\n'), 0600, config.PrivatePathPolicy{}); err != nil {
+		return err
+	}
+	return (Options{Home: home}).recordInstall(cliinstall.InstallEntry{
+		Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryFile, Path: path, Prefix: filepath.Dir(path),
+	})
 }
 
 func clearFullSetupPending(home string) error {
-	if err := os.Remove(fullSetupPendingPath(home)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	path := fullSetupPendingPath(home)
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	return nil
+	return fullSetupForgetExactOwnedPaths(home, path)
 }
 
 func reviewPreparedFullSetup(ctx context.Context, request FullSetupRequest, anchor []byte, lookPath func(string) (string, error)) (FullSetupPlan, *preparedFullSetup, error) {
@@ -1005,10 +1239,13 @@ func reviewPreparedFullSetup(ctx context.Context, request FullSetupRequest, anch
 		return plan, prepared, nil
 	}
 	var blockers []FullSetupBlocker
+	if blocker := fullSetupGoPrerequisite(prepared.goMinimum, plan); blocker != nil {
+		blockers = append(blockers, *blocker)
+	}
 	if err := fullSetupPlanFits(plan); err != nil {
 		blockers = append(blockers, FullSetupBlocker{Code: "insufficient-space", Owner: "releaseinstall", Recoverable: true, Detail: err.Error()})
 	}
-	state, accountBlockers, err := fullSetupAccountBlockers(prepared, plan)
+	state, accountBlockers, err := fullSetupAccountBlockers(ctx, prepared, plan)
 	if err != nil {
 		prepared.close()
 		return FullSetupPlan{}, nil, err
@@ -1023,7 +1260,7 @@ func reviewPreparedFullSetup(ctx context.Context, request FullSetupRequest, anch
 	return plan, prepared, nil
 }
 
-func fullSetupAccountBlockers(p *preparedFullSetup, plan FullSetupPlan) (string, []FullSetupBlocker, error) {
+func fullSetupAccountBlockers(ctx context.Context, p *preparedFullSetup, plan FullSetupPlan) (string, []FullSetupBlocker, error) {
 	var blockers []FullSetupBlocker
 	pending, err := readFullSetupPending(p.home)
 	if err != nil {
@@ -1118,7 +1355,9 @@ func fullSetupAccountBlockers(p *preparedFullSetup, plan FullSetupPlan) (string,
 		} else if entries, readErr := os.ReadDir(p.installDir); readErr != nil {
 			return "", nil, readErr
 		} else if len(entries) > 0 && !allowedExisting {
-			blockers = append(blockers, FullSetupBlocker{Code: "install-dir-occupied", Owner: "releaseinstall", Recoverable: true, Detail: "the install location already contains files; choose an empty location or preserve the existing installation"})
+			if ok, detail := fullSetupAcceptPreexistingBootstrapLaunchers(ctx, p, entries); !ok {
+				blockers = append(blockers, FullSetupBlocker{Code: "install-dir-occupied", Owner: "releaseinstall", Recoverable: true, Detail: detail})
+			}
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", nil, err
@@ -1183,6 +1422,10 @@ func confirmFullSetup(ctx context.Context, request FullSetupRequest, reviewSHA25
 	if err := writeFullSetupPending(home, pending); err != nil {
 		return FullSetupOutcome{Plan: plan}, err
 	}
+	priorSetupCompleted := false
+	if existingReceipt, found, receiptErr := ReadReceipt(home); receiptErr == nil && found {
+		priorSetupCompleted = existingFullSetupCompleted(home, anchor, plan, existingReceipt)
+	}
 	var quarantine string
 	if prepared.sourceIsCache {
 		quarantine, err = quarantineFullSetupSourceCache(home, plan.Release.SourceDigest)
@@ -1195,51 +1438,68 @@ func confirmFullSetup(ctx context.Context, request FullSetupRequest, reviewSHA25
 			return FullSetupOutcome{Plan: plan}, err
 		}
 	}
-	options := Options{
-		ReleaseBaseURL: prepared.installBaseURL(), ManifestPath: prepared.files[ManifestAsset],
-		SignaturePath: prepared.files[SignatureAsset], PublicKeyPath: prepared.files[PublicKeyAsset],
-		BinaryPath:  prepared.files[publicbundle.CLIAssetName(prepared.target)],
-		SidecarPath: prepared.files[publicbundle.CLIAssetName(prepared.target)+publicbundle.SidecarSuffix],
-		InstallDir:  plan.Location.InstallDir, Home: home, SourceDir: prepared.request.SourceDir,
-		InstallSource: true, CLIOnly: false, RunSetup: prepared.request.RunSetup, Profile: plan.Profile.Name,
-		NoResources: prepared.request.NoResources || plan.Profile.SkipResourceArtifacts, NoPathUpdate: true,
-		GOOS: prepared.target.OS, GOARCH: prepared.target.Arch,
-		Download: prepared.cachedDownload(),
-		Stdout:   request.Stdout, Stderr: request.Stderr, Stdin: request.Stdin,
-		RunSetupCommand: request.RunSetupCommand,
-	}
-	if options.Stdout == nil {
-		options.Stdout = io.Discard
-	}
-	if options.Stderr == nil {
-		options.Stderr = io.Discard
-	}
+	options := prepared.installOptions(plan)
 	result, installErr := Install(ctx, options)
-	outcome := FullSetupOutcome{Plan: plan, Result: result, ReceiptPath: result.ReceiptPath, SetupRan: prepared.request.RunSetup}
-	var evidenceErr error
-	if installErr == nil {
-		evidenceErr = writeFullSetupEvidence(ctx, home, prepared, plan, anchor)
+	requestErr := ctx.Err()
+	outcome := FullSetupOutcome{Plan: plan, Result: result, ReceiptPath: result.ReceiptPath}
+	if result.SetupRan {
+		outcome.SetupRan = true
+		outcome.SetupExitCode = result.SetupExitCode
 	}
-	readiness, verifyErr := verifyFullSetupForTargetWithAnchor(ctx, home, lookPath, anchor, true, prepared.target)
+	setupFailure, setupFailed := fullSetupSetupFailure(installErr, result)
+	setupCompleted := (installErr == nil && result.SetupRan && result.SetupExitCode == 0) || priorSetupCompleted
+	finalizationBudget := fullSetupLocalFinalizationBudget(plan, prepared)
+	if request.testLocalFinalizationBudget != 0 {
+		finalizationBudget = request.testLocalFinalizationBudget
+	}
+	finalizeCtx, cancelFinalize := fullSetupLocalFinalizationContext(ctx, finalizationBudget)
+	defer cancelFinalize()
+	var evidenceErr error
+	if installErr == nil || setupFailed {
+		evidenceErr = writeFullSetupEvidence(finalizeCtx, home, prepared, plan, anchor, setupCompleted)
+	}
+	var failureRecordErr error
+	if setupFailed {
+		failureRecordErr = recordFullSetupSetupFailure(home, pending, *setupFailure)
+	}
+	readiness, verifyErr := verifyFullSetupForTargetWithAnchor(finalizeCtx, home, lookPath, anchor, !setupFailed, prepared.target)
 	if verifyErr == nil {
 		outcome.Verification = readiness
 	}
 	if installErr != nil {
 		var setupExit *SetupExitError
 		if errors.As(installErr, &setupExit) {
+			outcome.SetupRan = true
 			outcome.SetupExitCode = setupExit.Code
 		}
-		outcome.Message = "The full setup did not complete. Retry the same reviewed plan to recover installed files."
+		outcome.Message = fullSetupInstallFailureMessage(result, installErr)
+		if requestErr != nil {
+			outcome.Message += " The setup request was interrupted after the signed files were committed; setup is not ready."
+		}
+		if setupFailed && evidenceErr != nil {
+			outcome.Message += " The signed offline verification evidence could not be recorded; the installed files remain unverified."
+		}
+		if failureRecordErr != nil {
+			outcome.Message += " The durable setup failure record could not be confirmed."
+		}
 		if quarantine != "" && !fullSetupInstallIntact(outcome.Verification) {
 			restoreFullSetupQuarantine(plan.Location.SourceDir, quarantine)
 		}
-		return outcome, installErr
+		returnErr := installErr
+		if requestErr != nil && !errors.Is(installErr, requestErr) {
+			returnErr = errors.Join(installErr, requestErr)
+		}
+		if evidenceErr != nil || failureRecordErr != nil {
+			return outcome, errors.Join(returnErr, evidenceErr, failureRecordErr)
+		}
+		return outcome, returnErr
 	}
 	if evidenceErr != nil {
 		outcome.Message = "The full setup files were installed but their signed offline verification evidence could not be recorded. Keep the same reviewed plan and retry."
 		return outcome, evidenceErr
 	}
 	if verifyErr != nil {
+		outcome.Message = "The full setup files were installed but readiness could not be verified. Review the verification failure before retrying."
 		return outcome, verifyErr
 	}
 	if !fullSetupInstallIntact(readiness) {
@@ -1255,7 +1515,7 @@ func confirmFullSetup(ctx context.Context, request FullSetupRequest, reviewSHA25
 	if quarantine != "" {
 		_ = os.RemoveAll(quarantine)
 	}
-	generation, genErr := persistFullSetupGeneration(ctx, home, anchor, prepared.target, lookPath)
+	generation, genErr := persistFullSetupGeneration(finalizeCtx, home, anchor, prepared.target, lookPath)
 	if genErr != nil {
 		outcome.Verification = readiness
 		outcome.Message = "The full setup files are installed but the retained signed generation could not be recorded. Keep the same reviewed plan and retry."
@@ -1266,6 +1526,11 @@ func confirmFullSetup(ctx context.Context, request FullSetupRequest, reviewSHA25
 		existing.CurrentManifestSHA256 == generation.ManifestSHA256 {
 		retainedManifest = existing.RetainedManifestSHA256
 	}
+	if err := finalizeCtx.Err(); err != nil {
+		outcome.Verification = readiness
+		outcome.Message = "The full setup files are installed but local finalization stopped after its deadline. Keep the same reviewed plan and retry."
+		return outcome, err
+	}
 	if recErr := writeFullSetupTransitionRecord(home, fullSetupTransitionRecord{
 		SchemaVersion: fullSetupTransitionSchemaVersion, CurrentManifestSHA256: generation.ManifestSHA256,
 		RetainedManifestSHA256: retainedManifest,
@@ -1274,15 +1539,20 @@ func confirmFullSetup(ctx context.Context, request FullSetupRequest, reviewSHA25
 		outcome.Message = "The full setup files are installed but the transition record could not be recorded. Keep the same reviewed plan and retry."
 		return outcome, recErr
 	}
+	if err := finalizeCtx.Err(); err != nil {
+		outcome.Verification = readiness
+		outcome.Message = "The full setup files are installed but local finalization stopped after its deadline. Keep the same reviewed plan and retry."
+		return outcome, err
+	}
 	if err := clearFullSetupPending(home); err != nil {
 		outcome.Verification = readiness
 		outcome.Message = "The full setup files are intact but the temporary operation record could not be cleared. Retry the same reviewed plan to clear it."
 		return outcome, err
 	}
 	if len(retainedManifest) > 0 {
-		pruneFullSetupGenerations(ctx, home, anchor, prepared.target, generation.ManifestSHA256, retainedManifest)
+		pruneFullSetupGenerations(finalizeCtx, home, anchor, prepared.target, generation.ManifestSHA256, retainedManifest)
 	} else {
-		pruneFullSetupGenerations(ctx, home, anchor, prepared.target, generation.ManifestSHA256)
+		pruneFullSetupGenerations(finalizeCtx, home, anchor, prepared.target, generation.ManifestSHA256)
 	}
 	outcome.Complete = true
 	outcome.SetupExitCode = 0
@@ -1292,6 +1562,10 @@ func confirmFullSetup(ctx context.Context, request FullSetupRequest, reviewSHA25
 		outcome.Message = "Installed the reviewed full local files; required tools are still missing: " + strings.Join(readiness.MissingDependencies, ", ")
 	} else {
 		outcome.Message = "Installed the reviewed full local files; readiness remains incomplete. " + readiness.Message
+	}
+	if requestErr != nil {
+		outcome.Message += " The request was interrupted after the signed files were committed; setup is not ready."
+		return outcome, requestErr
 	}
 	return outcome, nil
 }
@@ -1378,11 +1652,88 @@ func restoreFullSetupQuarantine(destination, quarantine string) {
 	}
 }
 
+// fullSetupInstallFailureMessage classifies an install failure into a safe
+// stage-specific explanation. It never includes raw errors or filesystem
+// paths, and it only states recovery steps that the observed installation
+// state supports.
+func fullSetupInstallFailureMessage(result Result, installErr error) string {
+	var setupExit *SetupExitError
+	if errors.As(installErr, &setupExit) {
+		return fmt.Sprintf("The reviewed files were installed, but the setup process exited with code %d. Correct the setup failure using the setup diagnostics, then run setup again; the full setup did not complete.", setupExit.Code)
+	}
+	if result.SetupRan {
+		return "The setup process ran but the full setup stopped before completion could be confirmed. Review the setup result before retrying."
+	}
+	var staged *installStageError
+	if errors.As(installErr, &staged) {
+		switch staged.stage {
+		case installStageSource:
+			return "The full setup stopped while installing the authenticated source tree, before setup started. Correct the source installation failure before retrying; setup did not run."
+		case installStageCLI, installStageNodeBundle, installStageResourceArtifacts:
+			return "The full setup stopped while installing release files, before setup started. Correct the installation failure before retrying; setup did not run."
+		case installStageReceipt:
+			return "The release files were installed, but the installation receipt could not be recorded before setup started. Correct the receipt failure before retrying; setup did not run."
+		case installStageSetupDispatch:
+			return "The release files were installed, but the setup process could not be started. Correct the setup launch failure before retrying."
+		}
+	}
+	if result.BinaryPath == "" {
+		return "The full setup stopped during release validation or preparation before installing files. Setup did not run."
+	}
+	return "The full setup stopped before setup started. Correct the installation failure before retrying; setup did not run."
+}
+
+func fullSetupSetupFailure(installErr error, result Result) (*fullSetupPendingSetup, bool) {
+	if installErr == nil {
+		return nil, false
+	}
+	var setupExit *SetupExitError
+	if errors.As(installErr, &setupExit) {
+		return &fullSetupPendingSetup{Stage: fullSetupSetupStageExit, Ran: true, ExitCode: setupExit.Code}, true
+	}
+	var staged *installStageError
+	if errors.As(installErr, &staged) && staged.stage == installStageSetupDispatch {
+		if result.SetupRan && result.SetupExitCode != 0 {
+			return &fullSetupPendingSetup{Stage: fullSetupSetupStageExit, Ran: true, ExitCode: result.SetupExitCode}, true
+		}
+		exitCode := result.SetupExitCode
+		if exitCode < 0 {
+			exitCode = 0
+		}
+		ran := result.SetupRan
+		if exitCode > 0 {
+			ran = true
+		}
+		return &fullSetupPendingSetup{Stage: fullSetupSetupStageDispatch, Ran: ran, ExitCode: exitCode}, true
+	}
+	return nil, false
+}
+
+func recordFullSetupSetupFailure(home string, pending fullSetupPending, failure fullSetupPendingSetup) error {
+	pending.SchemaVersion = FullSetupSchemaVersion
+	pending.Setup = &failure
+	return writeFullSetupPending(home, pending)
+}
+
+func fullSetupSetupFailureMessage(setup fullSetupPendingSetup) string {
+	switch setup.Stage {
+	case fullSetupSetupStageExit:
+		return fmt.Sprintf("The authenticated full setup files are installed, but the optional setup process exited with code %d. Retry the same reviewed plan or remove the owned installation.", setup.ExitCode)
+	case fullSetupSetupStageDispatch:
+		return "The authenticated full setup files are installed, but the optional setup process could not be started. Retry the same reviewed plan or remove the owned installation."
+	default:
+		return "The authenticated full setup files are installed, but the optional setup process did not complete. Retry the same reviewed plan or remove the owned installation."
+	}
+}
+
 func fullSetupInstallIntact(readiness FullSetupReadiness) bool {
 	if len(readiness.Checks) == 0 {
 		return false
 	}
 	for _, check := range readiness.Checks {
+		if check.ID == fullSetupOperationCheckID {
+			continue
+		}
 		if check.Required && !check.OK {
 			return false
 		}

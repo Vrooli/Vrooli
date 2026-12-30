@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -35,7 +34,7 @@ type fullSetupRollbackState struct {
 // ReviewFullSetupRollback authenticates the retained signed generation from
 // private disk evidence and returns a read-only frozen plan to restore it.
 func ReviewFullSetupRollback(ctx context.Context, home string) (FullSetupTransitionPlan, error) {
-	state, err := inspectFullSetupRollback(ctx, home, installtrust.ReleasePublicKey(), exec.LookPath)
+	state, err := inspectFullSetupRollback(ctx, home, installtrust.ReleasePublicKey(), fullSetupToolLookup(home))
 	return state.plan, err
 }
 
@@ -43,7 +42,7 @@ func ReviewFullSetupRollback(ctx context.Context, home string) (FullSetupTransit
 // existing account lock, revalidates the frozen plan, and restores only the
 // retained signed generation's exact unchanged files from disk evidence.
 func ConfirmFullSetupRollback(ctx context.Context, home, reviewSHA256 string) (FullSetupTransitionOutcome, error) {
-	return confirmFullSetupRollback(ctx, home, reviewSHA256, installtrust.ReleasePublicKey(), exec.LookPath)
+	return confirmFullSetupRollback(ctx, home, reviewSHA256, installtrust.ReleasePublicKey(), fullSetupToolLookup(home))
 }
 
 func normalizeFullSetupHome(home string) (string, error) {
@@ -186,12 +185,15 @@ func inspectFullSetupRollback(ctx context.Context, home string, anchor []byte, l
 		return finish()
 	}
 	state.targetRecord, state.targetProof = record, proof
+	if !proof.Identity.SetupCompleted {
+		add("retained-generation-not-ready", "the retained generation has no recorded successful setup; rollback would not restore a ready full host")
+	}
 	plan.RetainedGeneration = fullSetupGenerationRefFromRecord(record)
 	plan.Release = fullSetupTransitionRelease(proof)
 	plan.Target = record.Target
 	plan.Location = FullSetupLocation{InstallDir: record.InstallDir, SourceDir: record.SourceRoot, SourceIsCache: true}
-	profile, profileErr := setupcontract.Resolve(record.Profile)
-	if profileErr != nil || profile.Name == setupcontract.ProfileMinimal || profile.Name != record.Profile {
+	profile, profileErr := setupcontract.ResolveAccount(record.Profile)
+	if profileErr != nil || profile.Name != record.Profile {
 		add("incompatible-profile", "the retained generation has no supported full profile")
 	} else {
 		plan.Profile = profile
@@ -201,7 +203,7 @@ func inspectFullSetupRollback(ctx context.Context, home string, anchor []byte, l
 			BootstrapTools:        append([]string(nil), profile.BootstrapTools...),
 			SkipGeneratedPackages: profile.SkipGeneratedPackages, SkipScenarioCLIs: profile.SkipScenarioCLIs,
 		}
-		plan.Dependencies = fullSetupDependencies(profile, lookPath)
+		plan.Dependencies = fullSetupDependencies(profile, lookPath, nil)
 		for _, dep := range plan.Dependencies {
 			if !dep.Present {
 				add("missing-dependency", "the retained generation's profile tool is missing: "+dep.Name)
@@ -675,7 +677,7 @@ func confirmFullSetupRollback(ctx context.Context, home, reviewSHA256 string, an
 	if err != nil {
 		return FullSetupTransitionOutcome{Plan: plan}, err
 	}
-	if err := publishFullSetupEvidence(home, evidenceFiles); err != nil {
+	if err := publishFullSetupEvidence(ctx, home, evidenceFiles); err != nil {
 		return FullSetupTransitionOutcome{Plan: plan, Message: "Rollback stopped while restoring the signed evidence. Retry the same reviewed plan."}, err
 	}
 	readiness, verifyErr := verifyFullSetupForTargetWithAnchor(ctx, home, lookPath, anchor, true, record.Target)

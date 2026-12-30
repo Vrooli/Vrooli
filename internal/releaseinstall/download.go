@@ -2,6 +2,7 @@ package releaseinstall
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -12,6 +13,33 @@ import (
 )
 
 const downloadAttempts = 3
+
+// ErrDownloadTooLarge means a bounded fetch exceeded its reviewed byte limit.
+var ErrDownloadTooLarge = errors.New("download exceeds its reviewed size")
+
+// HTTPStatusError preserves the non-2xx response status and location for
+// callers that distinguish missing releases from transport failures.
+type HTTPStatusError struct {
+	URL        string
+	StatusCode int
+}
+
+func (e *HTTPStatusError) Error() string {
+	return fmt.Sprintf("download %s: HTTP %d", e.URL, e.StatusCode)
+}
+
+// DownloadError wraps a transport or local-write failure while preserving the
+// original cause for errors.Is/As and diagnostics.
+type DownloadError struct {
+	URL string
+	Err error
+}
+
+func (e *DownloadError) Error() string {
+	return fmt.Sprintf("download %s: %v", e.URL, e.Err)
+}
+
+func (e *DownloadError) Unwrap() error { return e.Err }
 
 // DownloadFunc fetches one release asset to a local file.
 type DownloadFunc func(assetURL, destination string) error
@@ -47,16 +75,16 @@ func download(ctx context.Context, assetURL, destination string, limit int64) er
 		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, assetURL, nil)
 		if err != nil {
-			return fmt.Errorf("download %s: %w", assetURL, err)
+			return &DownloadError{URL: assetURL, Err: err}
 		}
 		resp, err := client.Do(req)
 		if err != nil {
-			lastErr = fmt.Errorf("download %s: %w", assetURL, err)
+			lastErr = &DownloadError{URL: assetURL, Err: err}
 			continue
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			resp.Body.Close()
-			lastErr = fmt.Errorf("download %s: HTTP %d", assetURL, resp.StatusCode)
+			lastErr = &HTTPStatusError{URL: assetURL, StatusCode: resp.StatusCode}
 			if resp.StatusCode >= 400 && resp.StatusCode < 500 {
 				return lastErr
 			}
@@ -66,19 +94,19 @@ func download(ctx context.Context, assetURL, destination string, limit int64) er
 		if limit > 0 {
 			if resp.ContentLength > limit {
 				resp.Body.Close()
-				return fmt.Errorf("download exceeds its reviewed size")
+				return ErrDownloadTooLarge
 			}
 			body = io.LimitReader(body, limit+1)
 		}
 		if err := writeResponse(body, destination); err != nil {
 			resp.Body.Close()
-			lastErr = fmt.Errorf("download %s: %w", assetURL, err)
+			lastErr = &DownloadError{URL: assetURL, Err: err}
 			continue
 		}
 		resp.Body.Close()
 		if limit > 0 {
 			if stat, err := os.Stat(destination); err != nil || stat.Size() > limit {
-				return fmt.Errorf("download exceeds its reviewed size")
+				return ErrDownloadTooLarge
 			}
 		}
 		return nil

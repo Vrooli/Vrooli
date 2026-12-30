@@ -107,7 +107,8 @@ func TestARunningAppKeepsItsDataWhenAnEarlierChangeWasCutOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := data.WriteTry(appdata.Try{SameRelease: true, Before: old.ID()}); err != nil {
+	// A valid saved transaction names its release; malformed records stay refused.
+	if err := data.WriteTry(appdata.Try{Release: "2.0.0-abc", SameRelease: true, Before: old.ID()}); err != nil {
 		t.Fatal(err)
 	}
 	h.write(h.note(), "newer")
@@ -123,7 +124,7 @@ func TestARunningAppKeepsItsDataWhenAnEarlierChangeWasCutOff(t *testing.T) {
 func TestHowMuchAnAppKeepsIsReadWithoutTouchingIt(t *testing.T) {
 	const kept = "twelve bytes"
 	h := keeper(t, kept)
-	size := uint64(len(kept) + len(`""`)) // the made-up app writes it down as JSON
+	size := uint64(len(kept) + len(`""`))                                    // the made-up app writes it down as JSON
 	h.settings(fields{"apps": fields{"notes": fields{"mode": "always_on"}}}) // not put away
 	before := h.tree()
 	// One that isn't here costs only its own answer.

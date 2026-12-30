@@ -45,6 +45,10 @@ type Options struct {
 	NoResources         bool
 	ResourceArtifactDir string
 	NoPathUpdate        bool
+
+	// reviewedAccountSetup limits the optional setup command to the effects
+	// covered by a FullSetupPlan. Ordinary CLI installs retain profile defaults.
+	reviewedAccountSetup bool
 	// Runtime selects a fixed, source-independent connection. A nil selection
 	// keeps the ordinary source or CLI installation contract.
 	Runtime *RuntimeSelection
@@ -61,14 +65,44 @@ type Options struct {
 }
 
 // Result reports the installed paths after a successful release install.
+// SetupRan and SetupExitCode report the setup process only when it was
+// actually dispatched, never from the requested RunSetup option alone.
 type Result struct {
-	InstallDir  string
-	BinaryPath  string
-	SourceRoot  string
-	ReceiptPath string
-	Release     *ReleaseInfo
-	Plan        *RuntimePlan
+	InstallDir    string
+	BinaryPath    string
+	SourceRoot    string
+	ReceiptPath   string
+	Release       *ReleaseInfo
+	Plan          *RuntimePlan
+	SetupRan      bool
+	SetupExitCode int
 }
+
+// installStageError classifies where an install stopped without changing the
+// underlying error text or losing errors.Is/As matching.
+type installStageError struct {
+	stage string
+	err   error
+}
+
+func (e *installStageError) Error() string { return e.err.Error() }
+func (e *installStageError) Unwrap() error { return e.err }
+
+func wrapInstallStage(err error, stage string) error {
+	if err == nil {
+		return nil
+	}
+	return &installStageError{stage: stage, err: err}
+}
+
+const (
+	installStageCLI               = "cli"
+	installStageNodeBundle        = "node-bundle"
+	installStageResourceArtifacts = "resource-artifacts"
+	installStageSource            = "source"
+	installStageReceipt           = "receipt"
+	installStageSetupDispatch     = "setup-dispatch"
+)
 
 // SetupExitError preserves the setup process exit code without reprinting its
 // diagnostics.
@@ -175,32 +209,32 @@ func Install(ctx context.Context, opts Options) (Result, error) {
 	cliName, _, _ := publicbundle.Paths(target, false)
 	installedBinary := filepath.Join(opts.InstallDir, cliName)
 	if err := installFile(opts.BinaryPath, installedBinary, 0o755); err != nil {
-		return Result{}, fmt.Errorf("install Vrooli CLI: %w", err)
+		return Result{}, wrapInstallStage(fmt.Errorf("install Vrooli CLI: %w", err), installStageCLI)
 	}
 	if err := installFile(sidecar, installedBinary+publicbundle.SidecarSuffix, 0o644); err != nil {
-		return Result{}, fmt.Errorf("install Vrooli CLI freshness sidecar: %w", err)
+		return Result{}, wrapInstallStage(fmt.Errorf("install Vrooli CLI freshness sidecar: %w", err), installStageCLI)
 	}
 	result := Result{InstallDir: opts.InstallDir, BinaryPath: installedBinary}
 	if err := opts.recordInstall(
 		cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: installedBinary, Prefix: opts.InstallDir},
 		cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryFile, Path: installedBinary + publicbundle.SidecarSuffix, Prefix: opts.InstallDir},
 	); err != nil {
-		return result, err
+		return result, wrapInstallStage(err, installStageCLI)
 	}
 	fmt.Fprintf(opts.Stdout, "Installed authenticated Vrooli CLI to %s\n", installedBinary)
 	if !opts.CLIOnly {
 		if err := opts.installNodeBundle(manifest, target); err != nil {
-			return result, err
+			return result, wrapInstallStage(err, installStageNodeBundle)
 		}
 		if !skipResources {
 			if err := opts.installResourceArtifacts(manifest, targetOS, targetArch); err != nil {
-				return result, err
+				return result, wrapInstallStage(err, installStageResourceArtifacts)
 			}
 		}
 		if opts.InstallSource {
 			root, err := opts.installSource(manifest)
 			if err != nil {
-				return result, err
+				return result, wrapInstallStage(err, installStageSource)
 			}
 			result.SourceRoot = root
 			sourceRecordPath := root
@@ -214,7 +248,7 @@ func Install(ctx context.Context, opts Options) (Result, error) {
 				cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryDirectory, Path: sourceRecordPath, Prefix: sourceRecordPrefix},
 				cliinstall.InstallEntry{Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryFile, Path: sourceRootPointer, Prefix: filepath.Dir(sourceRootPointer)},
 			); err != nil {
-				return result, err
+				return result, wrapInstallStage(err, installStageSource)
 			}
 			fmt.Fprintf(opts.Stdout, "Installed authenticated Vrooli source to %s\n", root)
 			fmt.Fprintf(opts.Stdout, "Recorded source root in %s\n", sourceRootPointer)
@@ -242,24 +276,28 @@ func Install(ctx context.Context, opts Options) (Result, error) {
 			CLIOnly:      opts.CLIOnly,
 		}
 		if err := receipt.follow(opts.Home); err != nil {
-			return result, err
+			return result, wrapInstallStage(err, installStageReceipt)
 		}
 		receiptPath, receiptErr := writeReceipt(opts.Home, receipt)
 		if receiptErr != nil {
-			return result, receiptErr
+			return result, wrapInstallStage(receiptErr, installStageReceipt)
 		}
 		result.ReceiptPath = receiptPath
 		result.Release = releaseInfo
 		if err := opts.recordInstall(cliinstall.InstallEntry{
 			Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryFile, Path: receiptPath, Prefix: filepath.Dir(receiptPath),
 		}); err != nil {
-			return result, err
+			return result, wrapInstallStage(err, installStageReceipt)
 		}
 	}
 	if opts.RunSetup {
-		code, err := opts.runSetup(ctx, installedBinary, result.SourceRoot)
+		code, dispatched, err := opts.runSetup(ctx, installedBinary, result.SourceRoot)
+		if dispatched {
+			result.SetupRan = true
+			result.SetupExitCode = code
+		}
 		if err != nil {
-			return result, err
+			return result, wrapInstallStage(err, installStageSetupDispatch)
 		}
 		if code != 0 {
 			return result, &SetupExitError{Code: code}
@@ -345,23 +383,28 @@ func (o *Options) applyDefaults() error {
 
 func (o Options) targetOS() string { return o.GOOS }
 
-func (o Options) runSetup(ctx context.Context, binary, sourceRoot string) (int, error) {
+func (o Options) runSetup(ctx context.Context, binary, sourceRoot string) (int, bool, error) {
 	if sourceRoot == "" {
-		return 0, errors.New("--run-setup requires an installed source tree")
+		return 0, false, errors.New("--run-setup requires an installed source tree")
 	}
 	args := []string{"setup"}
-	if strings.TrimSpace(o.Profile) != "" {
+	if o.reviewedAccountSetup {
+		args = setupcontract.AccountSetupArgs(o.Profile)
+	} else if strings.TrimSpace(o.Profile) != "" {
 		args = append(args, "--profile", strings.TrimSpace(o.Profile))
 	}
 	env := withEnv(os.Environ(), "VROOLI_SOURCE_ROOT", sourceRoot)
-	runner := o.RunSetupCommand
-	if runner == nil {
-		runner = runSetupProcess
+	if o.RunSetupCommand != nil {
+		code, err := o.RunSetupCommand(ctx, binary, args, env, o.Stdin, o.Stdout, o.Stderr)
+		if err != nil {
+			return code, code != 0, err
+		}
+		return code, true, nil
 	}
-	return runner(ctx, binary, args, env, o.Stdin, o.Stdout, o.Stderr)
+	return runSetupProcess(ctx, binary, args, env, o.Stdin, o.Stdout, o.Stderr)
 }
 
-func runSetupProcess(ctx context.Context, binary string, args, env []string, stdin io.Reader, stdout, stderr io.Writer) (int, error) {
+func runSetupProcess(ctx context.Context, binary string, args, env []string, stdin io.Reader, stdout, stderr io.Writer) (int, bool, error) {
 	// #nosec G204 -- binary is the verified CLI installed by this process and
 	// args are fixed setup flags.
 	cmd := exec.CommandContext(ctx, binary, args...)
@@ -372,14 +415,17 @@ func runSetupProcess(ctx context.Context, binary string, args, env []string, std
 	if sourceRoot := envValue(env, "VROOLI_SOURCE_ROOT"); sourceRoot != "" {
 		cmd.Dir = sourceRoot
 	}
-	if err := cmd.Run(); err != nil {
+	if err := cmd.Start(); err != nil {
+		return 0, false, fmt.Errorf("run vrooli setup: %w", err)
+	}
+	if err := cmd.Wait(); err != nil {
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
-			return exitErr.ExitCode(), nil
+			return exitErr.ExitCode(), true, nil
 		}
-		return 0, fmt.Errorf("run vrooli setup: %w", err)
+		return 0, true, fmt.Errorf("run vrooli setup: %w", err)
 	}
-	return 0, nil
+	return 0, true, nil
 }
 
 func withEnv(env []string, key, value string) []string {

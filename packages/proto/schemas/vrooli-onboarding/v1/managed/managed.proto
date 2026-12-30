@@ -312,6 +312,64 @@ message ConfirmCompanionChoiceResponse {
   bool changed = 4;
 }
 
+// ReleaseService is the single explicit, human-initiated metadata check shared
+// by the managed runtime and full setup clients. It resolves one signed exact
+// stable release from a server-configured source; it never installs, elevates,
+// changes trust or grants permission. The result is advice only and must be
+// followed by the normal exact review/confirmation contract.
+service ReleaseService {
+  rpc CheckRelease(CheckReleaseRequest) returns (CheckReleaseResponse);
+}
+
+enum ReleaseCheckOutcome {
+  RELEASE_CHECK_OUTCOME_UNSPECIFIED = 0;
+  RELEASE_CHECK_OUTCOME_FOUND = 1;
+  RELEASE_CHECK_OUTCOME_NO_STABLE_RELEASE = 2;
+  RELEASE_CHECK_OUTCOME_UNSUPPORTED = 3;
+  RELEASE_CHECK_OUTCOME_OFFLINE = 4;
+  RELEASE_CHECK_OUTCOME_STALE = 5;
+  RELEASE_CHECK_OUTCOME_REFUSED = 6;
+}
+
+message CheckReleaseRequest {
+  // "" or "local" only.
+  string target = 1;
+  string source_id = 2 [(buf.validate.field).string.min_len = 1];
+  // minimal (managed) | development | production (full setup).
+  string profile = 3 [(buf.validate.field).string.min_len = 1];
+  // Optional exact stable release tag pin, for example v1.2.3.
+  string version = 4;
+}
+
+// CheckedRelease is authenticated metadata advice for one exact stable release.
+// It carries no URL, path or locator; review must use Version with the same
+// server-configured source id.
+message CheckedRelease {
+  string source_id = 1;
+  string version = 2;
+  string revision = 3;
+  string channel = 4;
+  string built_at = 5;
+  string source_digest = 6;
+  string publisher = 7;
+  string manifest_sha256 = 8;
+  string target_os = 9;
+  string target_arch = 10;
+  string profile = 11;
+  repeated string targets = 12;
+}
+
+message CheckReleaseResponse {
+  vrooli.vrooli_onboarding.v1.library.Computer computer = 1;
+  ReleaseCheckOutcome outcome = 2;
+  CheckedRelease release = 3;
+  // True only when outcome is FOUND. Advice only: never permission, review or
+  // confirmation.
+  bool advice_only = 4;
+  // Short UI-safe explanation without URLs, paths, keys or raw errors.
+  string detail = 5;
+}
+
 // FullSetupService reviews and confirms one signed full/default/developer local
 // installation into the current account. It accepts only a server-configured
 // source id and closed selection fields. It never elevates, installs a service,
@@ -401,6 +459,9 @@ message FullSetupDependency {
   string required_by = 2;
   bool present = 3;
   string detail = 4;
+  // Exact minimum version required for this tool, possibly empty for legacy
+  // release metadata.
+  string required_version = 5;
 }
 
 message FullSetupApprovalBoundary {

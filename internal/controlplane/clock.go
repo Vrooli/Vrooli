@@ -57,8 +57,26 @@ func (c *Clock) Run(ctx context.Context) error {
 	}
 }
 
+// Tick looks at the shared clock once and waits for every job that this look
+// started. Run uses the same look on its own loop without waiting for the jobs.
+func (c *Clock) Tick(ctx context.Context) error {
+	store, err := c.Door.writer(ctx)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	var started sync.WaitGroup
+	err = c.look(ctx, store, &started)
+	started.Wait()
+	return err
+}
+
 // tick starts every job that became due since the last tick.
 func (c *Clock) tick(ctx context.Context, store *scenarioruntime.SQLiteStore) error {
+	return c.look(ctx, store, &c.running)
+}
+
+func (c *Clock) look(ctx context.Context, store *scenarioruntime.SQLiteStore, running *sync.WaitGroup) error {
 	now := c.Door.now().Round(0)
 	since, err := store.ClockCheckedUntil(ctx)
 	if errors.Is(err, scenarioruntime.ErrNotFound) {
@@ -83,7 +101,7 @@ func (c *Clock) tick(ctx context.Context, store *scenarioruntime.SQLiteStore) er
 		if due.IsZero() {
 			continue
 		}
-		if err := c.start(ctx, store, id, job, due, now); err != nil {
+		if err := c.start(ctx, store, id, job, due, now, running); err != nil {
 			return err
 		}
 	}
@@ -106,7 +124,7 @@ func lastDue(job Job, since, now time.Time) (time.Time, error) {
 	}
 }
 
-func (c *Clock) start(ctx context.Context, store *scenarioruntime.SQLiteStore, id string, job Job, due, now time.Time) error {
+func (c *Clock) start(ctx context.Context, store *scenarioruntime.SQLiteStore, id string, job Job, due, now time.Time, running *sync.WaitGroup) error {
 	due = due.UTC()
 	run := scenarioruntime.JobRun{JobID: id, App: job.App, DueAt: &due}
 	missed := func(why string) error {
@@ -132,7 +150,7 @@ func (c *Clock) start(ctx context.Context, store *scenarioruntime.SQLiteStore, i
 		return err
 	}
 	c.busy[id] = true
-	c.running.Go(func() {
+	running.Go(func() {
 		defer func() {
 			c.mu.Lock()
 			defer c.mu.Unlock()

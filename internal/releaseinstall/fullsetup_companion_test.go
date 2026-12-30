@@ -30,9 +30,8 @@ func windowsFullSetupFixture(t *testing.T, companion bool) (*fixtureRelease, []b
 }
 
 func windowsFullSetupRequest(f *fixtureRelease, anchor []byte, home string) FullSetupRequest {
-	req := fullSetupRequest(f, anchor, home)
+	req := withFullSetupSuccess(fullSetupRequest(f, anchor, home))
 	req.GOOS, req.GOARCH = "windows", "amd64"
-	req.RunSetup = false
 	return req
 }
 

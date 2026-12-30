@@ -113,13 +113,13 @@ func probeWindowsApp(ctx context.Context, tree string, e component.Entry) error 
 	}
 	home := filepath.Join(os.TempDir(), "trial-"+rand.Text())
 	if err := config.EnsurePrivateDirectory(home, config.PrivatePathPolicy{}); err != nil {
-		return failGuest(guestExitProfile, err)
+		return failGuest(guestExitProfileDirectory, err)
 	}
 	defer os.RemoveAll(home)
 	proof := rand.Text()
 	proofFile := filepath.Join(home, "app.proof")
 	if err := config.WritePrivateFileDurable(proofFile, []byte(proof), 0600, config.PrivatePathPolicy{}); err != nil {
-		return failGuest(guestExitProfile, err)
+		return failGuest(guestExitProfileProof, err)
 	}
 	bin := filepath.Join(tree, filepath.FromSlash(e.Desktop.Binary))
 	a := component.DesktopApp{Path: tree, Binary: bin, DataDir: filepath.Join(home, "data"), ArchiveSHA256: e.SHA256}

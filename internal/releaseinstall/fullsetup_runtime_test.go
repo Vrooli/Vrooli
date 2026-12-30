@@ -14,8 +14,7 @@ func TestVerifiedFullSetupRuntimeReturnsExactSignedPathsAndRefusesDrift(t *testi
 	ctx := t.Context()
 	f, anchor := fullSetupFixture(t)
 	home := t.TempDir()
-	req := fullSetupRequest(f, anchor, home)
-	req.RunSetup = false
+	req := withFullSetupSuccess(fullSetupRequest(f, anchor, home))
 	lookPath := fullSetupLookPath()
 	plan, prepared, err := reviewPreparedFullSetup(ctx, req, anchor, lookPath)
 	if err != nil {

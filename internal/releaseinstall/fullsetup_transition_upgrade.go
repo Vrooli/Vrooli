@@ -5,9 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -129,7 +127,7 @@ func fullSetupTransitionDigest(plan FullSetupTransitionPlan) (string, error) {
 	plan.ReviewSHA256 = ""
 	plan.State = ""
 	plan.Blockers = nil
-	plan.Dependencies = nil
+	plan.Dependencies = fullSetupDependencyPins(plan.Dependencies)
 	plan.Footprint.Volumes = append([]FullSetupVolume(nil), plan.Footprint.Volumes...)
 	for i := range plan.Footprint.Volumes {
 		plan.Footprint.Volumes[i].FreeBytes = 0
@@ -172,6 +170,9 @@ func fullSetupTransitionBaseBlockers(ctx context.Context, home string, target pu
 		add("full-setup-in-progress", "an interrupted full setup record is unreadable")
 	} else if pending != nil {
 		add("full-setup-in-progress", "an interrupted full setup operation is pending; complete or recover it before changing releases")
+	}
+	if inspection.setupFailure != nil {
+		add("setup-failed", fullSetupSetupFailureMessage(*inspection.setupFailure))
 	}
 	if _, err := os.Lstat(runtimeRemovalMarkerPath(home)); err == nil {
 		add("runtime-removal-in-progress", "a managed runtime removal is in progress")
@@ -233,7 +234,7 @@ func fullSetupCurrentRestriction(home string, proof *fullSetupProof, receipt Rec
 // returns a read-only frozen plan for replacing the same verified current
 // account installation while retaining its known-good signed generation.
 func ReviewFullSetupUpgrade(ctx context.Context, request FullSetupRequest) (FullSetupTransitionPlan, error) {
-	plan, prepared, err := reviewFullSetupUpgrade(ctx, request, installtrust.ReleasePublicKey(), exec.LookPath)
+	plan, prepared, err := reviewFullSetupUpgrade(ctx, request, installtrust.ReleasePublicKey(), fullSetupToolLookup(request.Home))
 	if prepared != nil {
 		prepared.close()
 	}
@@ -244,7 +245,7 @@ func ReviewFullSetupUpgrade(ctx context.Context, request FullSetupRequest) (Full
 // existing account lock, revalidates the frozen plan, retains the prior
 // verified generation, then runs the existing signed installer once.
 func ConfirmFullSetupUpgrade(ctx context.Context, request FullSetupRequest, reviewSHA256 string) (FullSetupTransitionOutcome, error) {
-	return confirmFullSetupUpgrade(ctx, request, reviewSHA256, installtrust.ReleasePublicKey(), exec.LookPath)
+	return confirmFullSetupUpgrade(ctx, request, reviewSHA256, installtrust.ReleasePublicKey(), fullSetupToolLookup(request.Home))
 }
 
 func reviewFullSetupUpgrade(ctx context.Context, request FullSetupRequest, anchor []byte, lookPath func(string) (string, error)) (FullSetupTransitionPlan, *preparedFullSetup, error) {
@@ -279,15 +280,22 @@ func reviewFullSetupUpgrade(ctx context.Context, request FullSetupRequest, ancho
 		prepared.close()
 		return FullSetupTransitionPlan{}, nil, err
 	}
+	if blocker := fullSetupGoPrerequisite(prepared.goMinimum, targetPlan); blocker != nil {
+		blockers = append(blockers, *blocker)
+	}
 	add := func(code, detail string) {
 		blockers = append(blockers, FullSetupBlocker{Code: code, Owner: "releaseinstall", Recoverable: false, Detail: detail})
 	}
 	if readiness.State != "ready" || !readiness.Ready || !readiness.FullHost {
 		add("current-installation-not-ready", "the current full installation must be verified ready with all required profile dependencies before an upgrade")
 	}
-	if proof != nil && !fullSetupTransitionReleased(targetPlan.Release, proof) {
-		// different release expected
-	} else if proof != nil {
+	if !targetPlan.Selection.RunSetup {
+		blockers = append(blockers, FullSetupBlocker{
+			Code: "upgrade-requires-setup", Owner: "releaseinstall", Recoverable: true,
+			Detail: "An upgrade must finish setting up the new release. Include setup and review again.",
+		})
+	}
+	if proof != nil && fullSetupTransitionReleased(targetPlan.Release, proof) {
 		add("not-an-upgrade", "choose a different, newer exact signed release; ordinary full setup keeps repairing the current release")
 	}
 	receipt, found, receiptErr := ReadReceipt(prepared.home)
@@ -475,45 +483,50 @@ func confirmFullSetupUpgrade(ctx context.Context, request FullSetupRequest, revi
 	if err := writeFullSetupTransitionMarker(home, marker); err != nil {
 		return FullSetupTransitionOutcome{Plan: plan}, err
 	}
-	options := Options{
-		ReleaseBaseURL: prepared.installBaseURL(), ManifestPath: prepared.files[ManifestAsset],
-		SignaturePath: prepared.files[SignatureAsset], PublicKeyPath: prepared.files[PublicKeyAsset],
-		BinaryPath:  prepared.files[publicbundle.CLIAssetName(prepared.target)],
-		SidecarPath: prepared.files[publicbundle.CLIAssetName(prepared.target)+publicbundle.SidecarSuffix],
-		InstallDir:  plan.Location.InstallDir, Home: home, SourceDir: "",
-		InstallSource: true, CLIOnly: false, RunSetup: normalized.RunSetup, Profile: plan.Profile.Name,
-		NoResources: normalized.NoResources || plan.Profile.SkipResourceArtifacts, NoPathUpdate: true,
-		GOOS: prepared.target.OS, GOARCH: prepared.target.Arch,
-		Download: prepared.cachedDownload(),
-		Stdout:   normalized.Stdout, Stderr: normalized.Stderr, Stdin: normalized.Stdin,
-		RunSetupCommand: normalized.RunSetupCommand,
-	}
-	if options.Stdout == nil {
-		options.Stdout = io.Discard
-	}
-	if options.Stderr == nil {
-		options.Stderr = io.Discard
-	}
+	options := prepared.installOptions(targetPlan)
 	result, installErr := Install(ctx, options)
+	requestErr := ctx.Err()
 	outcome := FullSetupTransitionOutcome{Plan: plan, Result: result, ReceiptPath: result.ReceiptPath}
+	finalizationBudget := fullSetupLocalFinalizationBudget(targetPlan, prepared)
+	if request.testLocalFinalizationBudget != 0 {
+		finalizationBudget = request.testLocalFinalizationBudget
+	}
+	finalizeCtx, cancelFinalize := fullSetupLocalFinalizationContext(ctx, finalizationBudget)
+	defer cancelFinalize()
 	if installErr != nil {
-		readiness, verifyErr := verifyFullSetupForTargetWithAnchor(ctx, home, lookPath, anchor, true, prepared.target)
+		var evidenceErr error
+		if result.ReceiptPath != "" {
+			// The signed target files and receipt were committed before the
+			// upgrade stopped. Record local evidence so ownership and removal
+			// stay verifiable while the transition marker preserves rollback.
+			evidenceErr = writeFullSetupEvidence(finalizeCtx, home, prepared, targetPlan, anchor, false)
+		}
+		readiness, verifyErr := verifyFullSetupForTargetWithAnchor(finalizeCtx, home, lookPath, anchor, true, prepared.target)
 		if verifyErr == nil {
 			outcome.Verification = readiness
 		}
-		var setupExit *SetupExitError
-		if errors.As(installErr, &setupExit) {
-			outcome.Message = "The full setup upgrade did not complete. The known-good signed generation is retained; review rollback to restore it."
-		} else {
-			outcome.Message = "The full setup upgrade did not complete. The known-good signed generation is retained; review rollback to restore it."
+		outcome.Message = "The upgrade did not finish. Review rollback to restore the previous verified release."
+		if requestErr != nil {
+			outcome.Message += " The request was interrupted after the signed files were committed; setup is not ready."
 		}
-		return outcome, installErr
+		if evidenceErr != nil {
+			outcome.Message += " The signed offline verification evidence could not be recorded; review rollback to the retained generation."
+		}
+		returnErr := installErr
+		if requestErr != nil && !errors.Is(installErr, requestErr) {
+			returnErr = errors.Join(installErr, requestErr)
+		}
+		if evidenceErr != nil {
+			return outcome, errors.Join(returnErr, evidenceErr)
+		}
+		return outcome, returnErr
 	}
-	if err := writeFullSetupEvidence(ctx, home, prepared, targetPlan, anchor); err != nil {
+	setupCompleted := result.SetupRan && result.SetupExitCode == 0
+	if err := writeFullSetupEvidence(finalizeCtx, home, prepared, targetPlan, anchor, setupCompleted); err != nil {
 		outcome.Message = "The upgraded files were installed but their signed offline verification evidence could not be recorded. Review rollback to the retained generation."
 		return outcome, err
 	}
-	readiness, verifyErr := verifyFullSetupForTargetWithAnchor(ctx, home, lookPath, anchor, true, prepared.target)
+	readiness, verifyErr := verifyFullSetupForTargetWithAnchor(finalizeCtx, home, lookPath, anchor, true, prepared.target)
 	if verifyErr == nil {
 		outcome.Verification = readiness
 	}
@@ -524,8 +537,12 @@ func confirmFullSetupUpgrade(ctx context.Context, request FullSetupRequest, revi
 		outcome.Message = "The selected release is installed but is not ready with all required dependencies. Review rollback to the retained verified generation or repair it."
 		return outcome, errors.New("the upgraded full setup is not ready: " + readiness.Message)
 	}
-	if _, err := persistFullSetupGeneration(ctx, home, anchor, prepared.target, lookPath); err != nil {
+	if _, err := persistFullSetupGeneration(finalizeCtx, home, anchor, prepared.target, lookPath); err != nil {
 		outcome.Message = "The upgraded installation is ready but its retained generation could not be recorded. Review rollback remains available."
+		return outcome, err
+	}
+	if err := finalizeCtx.Err(); err != nil {
+		outcome.Message = "The upgraded installation is ready but local finalization stopped after its deadline. Review rollback remains available."
 		return outcome, err
 	}
 	if err := writeFullSetupTransitionRecord(home, fullSetupTransitionRecord{
@@ -535,11 +552,15 @@ func confirmFullSetupUpgrade(ctx context.Context, request FullSetupRequest, revi
 		outcome.Message = "The upgraded installation is ready but the transition record could not be written. Review rollback remains available."
 		return outcome, err
 	}
+	if err := finalizeCtx.Err(); err != nil {
+		outcome.Message = "The upgraded installation is ready but local finalization stopped after its deadline. Review rollback remains available."
+		return outcome, err
+	}
 	if err := clearFullSetupTransitionMarker(home); err != nil {
 		outcome.Message = "The upgraded installation is ready but the temporary transition record could not be cleared. Review rollback or retry."
 		return outcome, err
 	}
-	finalReadiness, err := verifyFullSetupForTargetWithAnchor(ctx, home, lookPath, anchor, false, prepared.target)
+	finalReadiness, err := verifyFullSetupForTargetWithAnchor(finalizeCtx, home, lookPath, anchor, false, prepared.target)
 	if err != nil {
 		return outcome, err
 	}
@@ -548,11 +569,15 @@ func confirmFullSetupUpgrade(ctx context.Context, request FullSetupRequest, revi
 		outcome.Message = "The upgraded full setup verification did not report ready. Review rollback to the retained verified generation."
 		return outcome, errors.New("the upgraded full setup did not verify ready: " + finalReadiness.Message)
 	}
-	warnings := pruneFullSetupGenerations(ctx, home, anchor, prepared.target, plan.Release.ManifestSHA256, plan.From.ManifestSHA256)
+	warnings := pruneFullSetupGenerations(finalizeCtx, home, anchor, prepared.target, plan.Release.ManifestSHA256, plan.From.ManifestSHA256)
 	outcome.Complete = true
 	outcome.Message = "Upgraded the verified full local Vrooli host to the reviewed signed release and retained its previous known-good generation."
 	if len(warnings) > 0 {
 		outcome.Message += " Preserved uncertain retained generation state: " + strings.Join(warnings, "; ")
+	}
+	if requestErr != nil {
+		outcome.Message += " The request was interrupted after the signed files were committed; setup is not ready."
+		return outcome, requestErr
 	}
 	return outcome, nil
 }

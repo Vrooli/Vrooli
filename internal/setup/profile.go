@@ -31,6 +31,12 @@ func ResolveProfile(name string) (Profile, error) {
 	return setupcontract.Resolve(name)
 }
 
+// ResolveAccount returns the account-only profile for an operator-facing name.
+// Account profiles never select workloads, onboarding, or generated/scenario CLI work.
+func ResolveAccount(name string) (Profile, error) {
+	return setupcontract.ResolveAccount(name)
+}
+
 // ProfileNames returns the canonical setup profile names in stable order.
 func ProfileNames() []string { return setupcontract.Names() }
 
@@ -60,7 +66,11 @@ func applyProfile(opts *Options) error {
 	if strings.TrimSpace(opts.Profile) == "" {
 		return nil
 	}
-	profile, err := ResolveProfile(opts.Profile)
+	resolve := ResolveProfile
+	if opts.Subcommand == "account" {
+		resolve = ResolveAccount
+	}
+	profile, err := resolve(opts.Profile)
 	if err != nil {
 		return err
 	}

@@ -64,50 +64,56 @@ class TrackEventRequest(_message.Message):
     def __init__(self, event_type: _Optional[str] = ..., variant_id: _Optional[int] = ..., event_data: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., session_id: _Optional[str] = ..., visitor_id: _Optional[str] = ..., event_id: _Optional[str] = ..., variant_slug: _Optional[str] = ..., utm_source: _Optional[str] = ..., utm_medium: _Optional[str] = ..., utm_campaign: _Optional[str] = ..., landing_path: _Optional[str] = ..., referrer: _Optional[str] = ..., traffic_class: _Optional[str] = ...) -> None: ...
 
 class TrafficBreakdownRow(_message.Message):
-    __slots__ = ("key", "label", "visitors", "conversions", "revenue_minor", "share")
+    __slots__ = ("key", "label", "visitors", "conversions", "revenue_minor", "share", "first_paid_suite_accounts")
     KEY_FIELD_NUMBER: _ClassVar[int]
     LABEL_FIELD_NUMBER: _ClassVar[int]
     VISITORS_FIELD_NUMBER: _ClassVar[int]
     CONVERSIONS_FIELD_NUMBER: _ClassVar[int]
     REVENUE_MINOR_FIELD_NUMBER: _ClassVar[int]
     SHARE_FIELD_NUMBER: _ClassVar[int]
+    FIRST_PAID_SUITE_ACCOUNTS_FIELD_NUMBER: _ClassVar[int]
     key: str
     label: str
     visitors: int
     conversions: int
     revenue_minor: int
     share: float
-    def __init__(self, key: _Optional[str] = ..., label: _Optional[str] = ..., visitors: _Optional[int] = ..., conversions: _Optional[int] = ..., revenue_minor: _Optional[int] = ..., share: _Optional[float] = ...) -> None: ...
+    first_paid_suite_accounts: int
+    def __init__(self, key: _Optional[str] = ..., label: _Optional[str] = ..., visitors: _Optional[int] = ..., conversions: _Optional[int] = ..., revenue_minor: _Optional[int] = ..., share: _Optional[float] = ..., first_paid_suite_accounts: _Optional[int] = ...) -> None: ...
 
 class GetTrafficBreakdownRequest(_message.Message):
-    __slots__ = ("dimension", "start_date", "end_date", "limit", "window_days")
+    __slots__ = ("dimension", "start_date", "end_date", "limit", "window_days", "first_visits_only")
     DIMENSION_FIELD_NUMBER: _ClassVar[int]
     START_DATE_FIELD_NUMBER: _ClassVar[int]
     END_DATE_FIELD_NUMBER: _ClassVar[int]
     LIMIT_FIELD_NUMBER: _ClassVar[int]
     WINDOW_DAYS_FIELD_NUMBER: _ClassVar[int]
+    FIRST_VISITS_ONLY_FIELD_NUMBER: _ClassVar[int]
     dimension: TrafficDimension
     start_date: str
     end_date: str
     limit: int
     window_days: int
-    def __init__(self, dimension: _Optional[_Union[TrafficDimension, str]] = ..., start_date: _Optional[str] = ..., end_date: _Optional[str] = ..., limit: _Optional[int] = ..., window_days: _Optional[int] = ...) -> None: ...
+    first_visits_only: bool
+    def __init__(self, dimension: _Optional[_Union[TrafficDimension, str]] = ..., start_date: _Optional[str] = ..., end_date: _Optional[str] = ..., limit: _Optional[int] = ..., window_days: _Optional[int] = ..., first_visits_only: _Optional[bool] = ...) -> None: ...
 
 class GetTrafficBreakdownResponse(_message.Message):
-    __slots__ = ("rows", "total_visitors", "exhaustive", "currency", "observed_at", "other_visitors")
+    __slots__ = ("rows", "total_visitors", "exhaustive", "currency", "observed_at", "other_visitors", "first_visits_only")
     ROWS_FIELD_NUMBER: _ClassVar[int]
     TOTAL_VISITORS_FIELD_NUMBER: _ClassVar[int]
     EXHAUSTIVE_FIELD_NUMBER: _ClassVar[int]
     CURRENCY_FIELD_NUMBER: _ClassVar[int]
     OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
     OTHER_VISITORS_FIELD_NUMBER: _ClassVar[int]
+    FIRST_VISITS_ONLY_FIELD_NUMBER: _ClassVar[int]
     rows: _containers.RepeatedCompositeFieldContainer[TrafficBreakdownRow]
     total_visitors: int
     exhaustive: bool
     currency: str
     observed_at: _timestamp_pb2.Timestamp
     other_visitors: int
-    def __init__(self, rows: _Optional[_Iterable[_Union[TrafficBreakdownRow, _Mapping]]] = ..., total_visitors: _Optional[int] = ..., exhaustive: _Optional[bool] = ..., currency: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., other_visitors: _Optional[int] = ...) -> None: ...
+    first_visits_only: bool
+    def __init__(self, rows: _Optional[_Iterable[_Union[TrafficBreakdownRow, _Mapping]]] = ..., total_visitors: _Optional[int] = ..., exhaustive: _Optional[bool] = ..., currency: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., other_visitors: _Optional[int] = ..., first_visits_only: _Optional[bool] = ...) -> None: ...
 
 class TrafficSeriesPoint(_message.Message):
     __slots__ = ("bucket_start", "value")

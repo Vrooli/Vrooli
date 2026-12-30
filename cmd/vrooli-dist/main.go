@@ -12,6 +12,7 @@ import (
 
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	"github.com/vrooli/vrooli/internal/nodebundle"
+	"github.com/vrooli/vrooli/internal/releaseinstall"
 	publicbundle "github.com/vrooli/vrooli/packages/node-bundle"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
@@ -50,9 +51,15 @@ func run(args []string) int {
 	toolArtifacts := flags.Bool("tool-artifacts", false, "stage release-signable vendored tool artifacts")
 	rendererProfiles := flags.String("renderer-profiles", "", "comma-separated managed renderer packages for a development-local desktop release (blender, ffmpeg-video)")
 	verifyReleaseManifest := flags.Bool("verify-release-manifest", false, "verify a staged generic release manifest before it is bundled")
+	verifyReleaseDistribution := flags.Bool("verify-release-distribution", false, "verify a complete staged release distribution before publication")
+	channel := flags.String("channel", "", "expected release channel for distribution verification: release or edge")
+	revision := flags.String("revision", "", "expected git revision for distribution verification")
 	trustMode := flags.String("trust-mode", "", "artifact trust mode for manifest verification: development-local or production")
 	releaseArtifactRoot := flags.String("release-artifact-root", "", "staged release artifact directory to verify")
 	releasePublicKey := flags.String("release-public-key", "", "PEM public key used to verify a production release manifest")
+	stageNodeBundle := flags.Bool("stage-release-node-bundle", false, "copy the exact authorized node release payload from a private scratch directory into --out-dir")
+	sourceDir := flags.String("source", "", "source directory used with --stage-release-node-bundle")
+	publishDirectory := flags.Bool("publish-directory", false, "atomically publish a staged release directory as --publish-directory <source> <destination>")
 	if err := flags.Parse(args); err != nil {
 		return invalidInvocationExitCode
 	}
@@ -80,12 +87,66 @@ func run(args []string) int {
 		fmt.Println(string(encoded))
 		return 0
 	}
+	if *stageNodeBundle {
+		if err := stageReleaseNodeBundle(*sourceDir, *outDir); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		return 0
+	}
+	if *publishDirectory {
+		if flags.NArg() != 2 {
+			fmt.Fprintln(os.Stderr, "--publish-directory requires <source> <destination>")
+			return invalidInvocationExitCode
+		}
+		if err := publishReleaseDirectory(flags.Arg(0), flags.Arg(1)); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		return 0
+	}
 	if *verifyNodeBundle {
 		if err := nodebundle.VerifyReleaseLayout(*outDir); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
 		fmt.Printf("verified complete release node bundle in %s\n", *outDir)
+		return 0
+	}
+	if *verifyReleaseDistribution {
+		if strings.TrimSpace(*outDir) == "" || strings.TrimSpace(*version) == "" ||
+			strings.TrimSpace(*channel) == "" || strings.TrimSpace(*revision) == "" ||
+			strings.TrimSpace(*trustMode) == "" {
+			fmt.Fprintln(os.Stderr, "--verify-release-distribution requires --out-dir, --version, --channel, --revision, and --trust-mode")
+			return invalidInvocationExitCode
+		}
+		publicKeyPath := *releasePublicKey
+		if strings.TrimSpace(publicKeyPath) == "" {
+			if strings.TrimSpace(*root) == "" {
+				fmt.Fprintln(os.Stderr, "--verify-release-distribution requires --release-public-key or --root (for install/vrooli-release.pub)")
+				return invalidInvocationExitCode
+			}
+			publicKeyPath = filepath.Join(*root, "install", "vrooli-release.pub")
+		}
+		mode := releaseinstall.DistributionTrustMode(*trustMode)
+		verified, err := releaseinstall.VerifyReleaseDistribution(*outDir, publicKeyPath, releaseinstall.DistributionExpectation{
+			Version: *version, Channel: *channel, Revision: *revision,
+		}, mode)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		if err := nodebundle.VerifyReleaseLayout(*outDir); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		if mode == releaseinstall.DistributionTrustProduction {
+			fmt.Printf("verified signed release distribution %s (%s, revision %s, %d assets)\n",
+				verified.Info.Version, verified.Info.Channel, verified.Info.Revision, len(verified.Manifest))
+		} else {
+			fmt.Printf("verified release distribution %s (%s, revision %s, %d assets) in development-local mode (non-promotable)\n",
+				verified.Info.Version, verified.Info.Channel, verified.Info.Revision, len(verified.Manifest))
+		}
 		return 0
 	}
 	if *verifyReleaseManifest {

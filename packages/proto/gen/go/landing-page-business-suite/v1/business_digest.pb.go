@@ -354,13 +354,14 @@ func (x *Funnel) GetCurrency() string {
 }
 
 type Retention struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CohortStart   *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=cohort_start,json=cohortStart,proto3" json:"cohort_start,omitempty"`
-	CohortEnd     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=cohort_end,json=cohortEnd,proto3" json:"cohort_end,omitempty"`
-	CohortSize    int64                  `protobuf:"varint,3,opt,name=cohort_size,json=cohortSize,proto3" json:"cohort_size,omitempty"`
-	StillActive   int64                  `protobuf:"varint,4,opt,name=still_active,json=stillActive,proto3" json:"still_active,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	CohortStart          *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=cohort_start,json=cohortStart,proto3" json:"cohort_start,omitempty"`
+	CohortEnd            *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=cohort_end,json=cohortEnd,proto3" json:"cohort_end,omitempty"`
+	CohortSize           int64                  `protobuf:"varint,3,opt,name=cohort_size,json=cohortSize,proto3" json:"cohort_size,omitempty"`
+	StillActive          int64                  `protobuf:"varint,4,opt,name=still_active,json=stillActive,proto3" json:"still_active,omitempty"`
+	WithPaidCycleInvoice int64                  `protobuf:"varint,5,opt,name=with_paid_cycle_invoice,json=withPaidCycleInvoice,proto3" json:"with_paid_cycle_invoice,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *Retention) Reset() {
@@ -417,6 +418,13 @@ func (x *Retention) GetCohortSize() int64 {
 func (x *Retention) GetStillActive() int64 {
 	if x != nil {
 		return x.StillActive
+	}
+	return 0
+}
+
+func (x *Retention) GetWithPaidCycleInvoice() int64 {
+	if x != nil {
+		return x.WithPaidCycleInvoice
 	}
 	return 0
 }
@@ -1291,14 +1299,15 @@ const file_landing_page_business_suite_v1_business_digest_proto_rawDesc = "" +
 	"\x11unattributed_paid\x18\x03 \x01(\x03R\x10unattributedPaid\x120\n" +
 	"\x14paid_checkouts_total\x18\x04 \x01(\x03R\x12paidCheckoutsTotal\x12,\n" +
 	"\x12paid_revenue_minor\x18\x05 \x01(\x03R\x10paidRevenueMinor\x12\x1a\n" +
-	"\bcurrency\x18\x06 \x01(\tR\bcurrency\"\xc9\x01\n" +
+	"\bcurrency\x18\x06 \x01(\tR\bcurrency\"\x80\x02\n" +
 	"\tRetention\x12=\n" +
 	"\fcohort_start\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\vcohortStart\x129\n" +
 	"\n" +
 	"cohort_end\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tcohortEnd\x12\x1f\n" +
 	"\vcohort_size\x18\x03 \x01(\x03R\n" +
 	"cohortSize\x12!\n" +
-	"\fstill_active\x18\x04 \x01(\x03R\vstillActive\"\xed\x01\n" +
+	"\fstill_active\x18\x04 \x01(\x03R\vstillActive\x125\n" +
+	"\x17with_paid_cycle_invoice\x18\x05 \x01(\x03R\x14withPaidCycleInvoice\"\xed\x01\n" +
 	"\tArmMetric\x12\x1c\n" +
 	"\tsuccesses\x18\x01 \x01(\x03R\tsuccesses\x12\x16\n" +
 	"\x06trials\x18\x02 \x01(\x03R\x06trials\x12!\n" +

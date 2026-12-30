@@ -57,7 +57,8 @@ func verifiedFullSetupRuntime(ctx context.Context, home string, target publicbun
 	if !inspection.present {
 		return FullSetupRuntimeIdentity{}, false, nil
 	}
-	if inspection.proof == nil || inspection.conflict || inspection.pending || !fullSetupInstallIntact(readiness) {
+	if inspection.proof == nil || inspection.conflict || inspection.pending || !fullSetupInstallIntact(readiness) ||
+		!inspection.proof.Identity.SetupCompleted {
 		return FullSetupRuntimeIdentity{}, false, fmt.Errorf("the full setup installation is not verified (%s): %s", readiness.State, readiness.Message)
 	}
 	receipt, found, err := ReadReceipt(home)
@@ -100,7 +101,7 @@ func verifiedFullSetupRuntime(ctx context.Context, home string, target publicbun
 		bridgePath:         bridgeAsset,
 		agentPath:          agentAsset,
 	} {
-		if ok, detail := verifyInstalledAsset(path, asset, proof); !ok {
+		if ok, detail := verifyInstalledAsset(ctx, path, asset, proof); !ok {
 			return FullSetupRuntimeIdentity{}, false, errors.New(detail)
 		}
 	}

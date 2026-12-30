@@ -16,6 +16,25 @@
           "rationale": "Durable data storage ceiling is derived from the expected working set and raises an alarm before host capacity is threatened."
         }
       },
+      "session-scratchpads": {
+        "rung": "relocatable",
+        "platforms": ["linux"],
+        "path": "$TEMP_DIR/claude-[0-9]*/s/*/scratchpad",
+        "kind": "dir",
+        "class": "state",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "ask",
+        "relocation": {
+          "key": "CLAUDE_CODE_TMPDIR",
+          "scope": "process-tree"
+        },
+        "rationale": "Claude Code session scratchpads can mix repeated builds and fixture homes with unique scripts and resumable work. Review completed sessions for reproducible outputs before removing anything.",
+        "budget": {
+          "max_bytes": "10GiB",
+          "rationale": "On 2026-12-29 two sessions used 38 GiB and 19 GiB of 59 GiB. Flag growth before either size recurs."
+        }
+      },
       "projects": {
         "rung": "owned",
         "path": "$USER_HOME/.claude/projects",

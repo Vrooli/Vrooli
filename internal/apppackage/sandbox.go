@@ -31,7 +31,7 @@ const (
 	guestExitWritable         = 25
 	guestExitWriteProbe       = 26
 	guestExitTree             = 27
-	guestExitProfile          = 28
+	guestExitProfileDirectory = 28
 	guestExitLifetime         = 29
 	guestExitStartup          = 30
 	guestExitContainment      = 31
@@ -45,6 +45,7 @@ const (
 	guestExitPostShutdown     = 39
 	guestExitStage            = 40
 	guestExitUnclassified     = 41
+	guestExitProfileProof     = 42
 )
 
 func guestExitLabel(code int) (string, bool) {
@@ -63,8 +64,8 @@ func guestExitLabel(code int) (string, bool) {
 		return "guest input write probe failed", true
 	case guestExitTree:
 		return "staged tree verification failed", true
-	case guestExitProfile:
-		return "private trial profile creation failed", true
+	case guestExitProfileDirectory:
+		return "private trial directory creation or verification failed", true
 	case guestExitLifetime:
 		return "supervisor lifetime handle check failed", true
 	case guestExitStartup:
@@ -91,6 +92,8 @@ func guestExitLabel(code int) (string, bool) {
 		return "staged desktop entry verification failed", true
 	case guestExitUnclassified:
 		return "unclassified guest probe failure", true
+	case guestExitProfileProof:
+		return "private trial proof file publication failed", true
 	default:
 		return "", false
 	}

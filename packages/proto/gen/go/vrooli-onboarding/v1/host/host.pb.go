@@ -219,6 +219,8 @@ const (
 	HostCatalogOperation_HOST_CATALOG_OPERATION_PORTABLE_MEDIA HostCatalogOperation = 1
 	// Existing PatchHostSafeguardConfig for the item's config_schema fields.
 	HostCatalogOperation_HOST_CATALOG_OPERATION_SAFEGUARD_CONFIG HostCatalogOperation = 2
+	// PlanAccountTool -> ApplyAccountTool for one optional approved tool.
+	HostCatalogOperation_HOST_CATALOG_OPERATION_ACCOUNT_TOOL HostCatalogOperation = 3
 )
 
 // Enum value maps for HostCatalogOperation.
@@ -227,11 +229,13 @@ var (
 		0: "HOST_CATALOG_OPERATION_UNSPECIFIED",
 		1: "HOST_CATALOG_OPERATION_PORTABLE_MEDIA",
 		2: "HOST_CATALOG_OPERATION_SAFEGUARD_CONFIG",
+		3: "HOST_CATALOG_OPERATION_ACCOUNT_TOOL",
 	}
 	HostCatalogOperation_value = map[string]int32{
 		"HOST_CATALOG_OPERATION_UNSPECIFIED":      0,
 		"HOST_CATALOG_OPERATION_PORTABLE_MEDIA":   1,
 		"HOST_CATALOG_OPERATION_SAFEGUARD_CONFIG": 2,
+		"HOST_CATALOG_OPERATION_ACCOUNT_TOOL":     3,
 	}
 )
 
@@ -1882,6 +1886,326 @@ func (x *SetNotificationRecipientResponse) GetStatus() string {
 	return ""
 }
 
+type AccountToolPlan struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Name    string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Version string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	// install | keep | blocked
+	Action         string `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
+	Sha256         string `protobuf:"bytes,4,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	ReviewSha256   string `protobuf:"bytes,5,opt,name=review_sha256,json=reviewSha256,proto3" json:"review_sha256,omitempty"`
+	Reason         string `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	DownloadBytes  uint64 `protobuf:"varint,7,opt,name=download_bytes,json=downloadBytes,proto3" json:"download_bytes,omitempty"`
+	InstalledBytes uint64 `protobuf:"varint,8,opt,name=installed_bytes,json=installedBytes,proto3" json:"installed_bytes,omitempty"`
+	RequiredBytes  uint64 `protobuf:"varint,9,opt,name=required_bytes,json=requiredBytes,proto3" json:"required_bytes,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *AccountToolPlan) Reset() {
+	*x = AccountToolPlan{}
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AccountToolPlan) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AccountToolPlan) ProtoMessage() {}
+
+func (x *AccountToolPlan) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AccountToolPlan.ProtoReflect.Descriptor instead.
+func (*AccountToolPlan) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *AccountToolPlan) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AccountToolPlan) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *AccountToolPlan) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *AccountToolPlan) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *AccountToolPlan) GetReviewSha256() string {
+	if x != nil {
+		return x.ReviewSha256
+	}
+	return ""
+}
+
+func (x *AccountToolPlan) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *AccountToolPlan) GetDownloadBytes() uint64 {
+	if x != nil {
+		return x.DownloadBytes
+	}
+	return 0
+}
+
+func (x *AccountToolPlan) GetInstalledBytes() uint64 {
+	if x != nil {
+		return x.InstalledBytes
+	}
+	return 0
+}
+
+func (x *AccountToolPlan) GetRequiredBytes() uint64 {
+	if x != nil {
+		return x.RequiredBytes
+	}
+	return 0
+}
+
+type PlanAccountToolRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Must be local.
+	Target        string `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlanAccountToolRequest) Reset() {
+	*x = PlanAccountToolRequest{}
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlanAccountToolRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlanAccountToolRequest) ProtoMessage() {}
+
+func (x *PlanAccountToolRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlanAccountToolRequest.ProtoReflect.Descriptor instead.
+func (*PlanAccountToolRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *PlanAccountToolRequest) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *PlanAccountToolRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type PlanAccountToolResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Plan          *AccountToolPlan       `protobuf:"bytes,1,opt,name=plan,proto3" json:"plan,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlanAccountToolResponse) Reset() {
+	*x = PlanAccountToolResponse{}
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlanAccountToolResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlanAccountToolResponse) ProtoMessage() {}
+
+func (x *PlanAccountToolResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlanAccountToolResponse.ProtoReflect.Descriptor instead.
+func (*PlanAccountToolResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *PlanAccountToolResponse) GetPlan() *AccountToolPlan {
+	if x != nil {
+		return x.Plan
+	}
+	return nil
+}
+
+type ApplyAccountToolRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Must be local.
+	Target       string `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Name         string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	ReviewSha256 string `protobuf:"bytes,3,opt,name=review_sha256,json=reviewSha256,proto3" json:"review_sha256,omitempty"`
+	// Must be true; a reviewed plan alone never applies itself.
+	Approve       bool `protobuf:"varint,4,opt,name=approve,proto3" json:"approve,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApplyAccountToolRequest) Reset() {
+	*x = ApplyAccountToolRequest{}
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplyAccountToolRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplyAccountToolRequest) ProtoMessage() {}
+
+func (x *ApplyAccountToolRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplyAccountToolRequest.ProtoReflect.Descriptor instead.
+func (*ApplyAccountToolRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ApplyAccountToolRequest) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *ApplyAccountToolRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ApplyAccountToolRequest) GetReviewSha256() string {
+	if x != nil {
+		return x.ReviewSha256
+	}
+	return ""
+}
+
+func (x *ApplyAccountToolRequest) GetApprove() bool {
+	if x != nil {
+		return x.Approve
+	}
+	return false
+}
+
+type ApplyAccountToolResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Current       *AccountToolPlan       `protobuf:"bytes,1,opt,name=current,proto3" json:"current,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApplyAccountToolResponse) Reset() {
+	*x = ApplyAccountToolResponse{}
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplyAccountToolResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplyAccountToolResponse) ProtoMessage() {}
+
+func (x *ApplyAccountToolResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_host_host_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplyAccountToolResponse.ProtoReflect.Descriptor instead.
+func (*ApplyAccountToolResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ApplyAccountToolResponse) GetCurrent() *AccountToolPlan {
+	if x != nil {
+		return x.Current
+	}
+	return nil
+}
+
 var File_vrooli_onboarding_v1_host_host_proto protoreflect.FileDescriptor
 
 const file_vrooli_onboarding_v1_host_host_proto_rawDesc = "" +
@@ -2029,7 +2353,29 @@ const file_vrooli_onboarding_v1_host_host_proto_rawDesc = "" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12!\n" +
 	"\asubject\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\asubject\":\n" +
 	" SetNotificationRecipientResponse\x12\x16\n" +
-	"\x06status\x18\x01 \x01(\tR\x06status*\xcf\x02\n" +
+	"\x06status\x18\x01 \x01(\tR\x06status\"\xa3\x02\n" +
+	"\x0fAccountToolPlan\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\tR\aversion\x12\x16\n" +
+	"\x06action\x18\x03 \x01(\tR\x06action\x12\x16\n" +
+	"\x06sha256\x18\x04 \x01(\tR\x06sha256\x12#\n" +
+	"\rreview_sha256\x18\x05 \x01(\tR\freviewSha256\x12\x16\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\x12%\n" +
+	"\x0edownload_bytes\x18\a \x01(\x04R\rdownloadBytes\x12'\n" +
+	"\x0finstalled_bytes\x18\b \x01(\x04R\x0einstalledBytes\x12%\n" +
+	"\x0erequired_bytes\x18\t \x01(\x04R\rrequiredBytes\"M\n" +
+	"\x16PlanAccountToolRequest\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\x12\x1b\n" +
+	"\x04name\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\"`\n" +
+	"\x17PlanAccountToolResponse\x12E\n" +
+	"\x04plan\x18\x01 \x01(\v21.vrooli.vrooli_onboarding.v1.host.AccountToolPlanR\x04plan\"\x96\x01\n" +
+	"\x17ApplyAccountToolRequest\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\x12\x1b\n" +
+	"\x04name\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12,\n" +
+	"\rreview_sha256\x18\x03 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\freviewSha256\x12\x18\n" +
+	"\aapprove\x18\x04 \x01(\bR\aapprove\"g\n" +
+	"\x18ApplyAccountToolResponse\x12K\n" +
+	"\acurrent\x18\x01 \x01(\v21.vrooli.vrooli_onboarding.v1.host.AccountToolPlanR\acurrent*\xcf\x02\n" +
 	"\x14SafeguardDisposition\x12%\n" +
 	"!SAFEGUARD_DISPOSITION_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bSAFEGUARD_DISPOSITION_READY\x10\x01\x12!\n" +
@@ -2053,11 +2399,12 @@ const file_vrooli_onboarding_v1_host_host_proto_rawDesc = "" +
 	"\x1eHOST_CATALOG_STATE_UNSUPPORTED\x10\x05\x12(\n" +
 	"$HOST_CATALOG_STATE_PERMISSION_DENIED\x10\x06\x12'\n" +
 	"#HOST_CATALOG_STATE_CONTENT_MISMATCH\x10\a\x12 \n" +
-	"\x1cHOST_CATALOG_STATE_NOT_KNOWN\x10\b*\x96\x01\n" +
+	"\x1cHOST_CATALOG_STATE_NOT_KNOWN\x10\b*\xbf\x01\n" +
 	"\x14HostCatalogOperation\x12&\n" +
 	"\"HOST_CATALOG_OPERATION_UNSPECIFIED\x10\x00\x12)\n" +
 	"%HOST_CATALOG_OPERATION_PORTABLE_MEDIA\x10\x01\x12+\n" +
-	"'HOST_CATALOG_OPERATION_SAFEGUARD_CONFIG\x10\x02*\x87\x01\n" +
+	"'HOST_CATALOG_OPERATION_SAFEGUARD_CONFIG\x10\x02\x12'\n" +
+	"#HOST_CATALOG_OPERATION_ACCOUNT_TOOL\x10\x03*\x87\x01\n" +
 	"\x13PortableMediaSource\x12%\n" +
 	"!PORTABLE_MEDIA_SOURCE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cPORTABLE_MEDIA_SOURCE_PINNED\x10\x01\x12'\n" +
@@ -2065,7 +2412,8 @@ const file_vrooli_onboarding_v1_host_host_proto_rawDesc = "" +
 	"\x16PortableMediaOperation\x12(\n" +
 	"$PORTABLE_MEDIA_OPERATION_UNSPECIFIED\x10\x00\x12$\n" +
 	" PORTABLE_MEDIA_OPERATION_INSTALL\x10\x01\x12#\n" +
-	"\x1fPORTABLE_MEDIA_OPERATION_REMOVE\x10\x022\xaf\b\n" +
+	"\x1fPORTABLE_MEDIA_OPERATION_REMOVE\x10\x022\xc4\n" +
+	"\n" +
 	"\vHostService\x12\x95\x01\n" +
 	"\x14ListHostRequirements\x12=.vrooli.vrooli_onboarding.v1.host.ListHostRequirementsRequest\x1a>.vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse\x12\x86\x01\n" +
 	"\x0fListHostCatalog\x128.vrooli.vrooli_onboarding.v1.host.ListHostCatalogRequest\x1a9.vrooli.vrooli_onboarding.v1.host.ListHostCatalogResponse\x12\x8c\x01\n" +
@@ -2073,7 +2421,9 @@ const file_vrooli_onboarding_v1_host_host_proto_rawDesc = "" +
 	"\x12ApplyPortableMedia\x12;.vrooli.vrooli_onboarding.v1.host.ApplyPortableMediaRequest\x1a<.vrooli.vrooli_onboarding.v1.host.ApplyPortableMediaResponse\x12\x95\x01\n" +
 	"\x14RecheckPortableMedia\x12=.vrooli.vrooli_onboarding.v1.host.RecheckPortableMediaRequest\x1a>.vrooli.vrooli_onboarding.v1.host.RecheckPortableMediaResponse\x12\xa1\x01\n" +
 	"\x18PatchHostSafeguardConfig\x12A.vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigRequest\x1aB.vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigResponse\x12\xa1\x01\n" +
-	"\x18SetNotificationRecipient\x12A.vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientRequest\x1aB.vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientResponseBQZOgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/host;hostv1b\x06proto3"
+	"\x18SetNotificationRecipient\x12A.vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientRequest\x1aB.vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientResponse\x12\x86\x01\n" +
+	"\x0fPlanAccountTool\x128.vrooli.vrooli_onboarding.v1.host.PlanAccountToolRequest\x1a9.vrooli.vrooli_onboarding.v1.host.PlanAccountToolResponse\x12\x89\x01\n" +
+	"\x10ApplyAccountTool\x129.vrooli.vrooli_onboarding.v1.host.ApplyAccountToolRequest\x1a:.vrooli.vrooli_onboarding.v1.host.ApplyAccountToolResponseBQZOgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/host;hostv1b\x06proto3"
 
 var (
 	file_vrooli_onboarding_v1_host_host_proto_rawDescOnce sync.Once
@@ -2088,7 +2438,7 @@ func file_vrooli_onboarding_v1_host_host_proto_rawDescGZIP() []byte {
 }
 
 var file_vrooli_onboarding_v1_host_host_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_vrooli_onboarding_v1_host_host_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_vrooli_onboarding_v1_host_host_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_vrooli_onboarding_v1_host_host_proto_goTypes = []any{
 	(SafeguardDisposition)(0),                // 0: vrooli.vrooli_onboarding.v1.host.SafeguardDisposition
 	(HostCatalogKind)(0),                     // 1: vrooli.vrooli_onboarding.v1.host.HostCatalogKind
@@ -2114,24 +2464,29 @@ var file_vrooli_onboarding_v1_host_host_proto_goTypes = []any{
 	(*PatchHostSafeguardConfigResponse)(nil), // 21: vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigResponse
 	(*SetNotificationRecipientRequest)(nil),  // 22: vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientRequest
 	(*SetNotificationRecipientResponse)(nil), // 23: vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientResponse
-	(*structpb.Struct)(nil),                  // 24: google.protobuf.Struct
-	(*library.Computer)(nil),                 // 25: vrooli.vrooli_onboarding.v1.library.Computer
-	(*structpb.Value)(nil),                   // 26: google.protobuf.Value
+	(*AccountToolPlan)(nil),                  // 24: vrooli.vrooli_onboarding.v1.host.AccountToolPlan
+	(*PlanAccountToolRequest)(nil),           // 25: vrooli.vrooli_onboarding.v1.host.PlanAccountToolRequest
+	(*PlanAccountToolResponse)(nil),          // 26: vrooli.vrooli_onboarding.v1.host.PlanAccountToolResponse
+	(*ApplyAccountToolRequest)(nil),          // 27: vrooli.vrooli_onboarding.v1.host.ApplyAccountToolRequest
+	(*ApplyAccountToolResponse)(nil),         // 28: vrooli.vrooli_onboarding.v1.host.ApplyAccountToolResponse
+	(*structpb.Struct)(nil),                  // 29: google.protobuf.Struct
+	(*library.Computer)(nil),                 // 30: vrooli.vrooli_onboarding.v1.library.Computer
+	(*structpb.Value)(nil),                   // 31: google.protobuf.Value
 }
 var file_vrooli_onboarding_v1_host_host_proto_depIdxs = []int32{
-	24, // 0: vrooli.vrooli_onboarding.v1.host.HostRequirement.config_schema:type_name -> google.protobuf.Struct
-	24, // 1: vrooli.vrooli_onboarding.v1.host.HostRequirement.config:type_name -> google.protobuf.Struct
+	29, // 0: vrooli.vrooli_onboarding.v1.host.HostRequirement.config_schema:type_name -> google.protobuf.Struct
+	29, // 1: vrooli.vrooli_onboarding.v1.host.HostRequirement.config:type_name -> google.protobuf.Struct
 	0,  // 2: vrooli.vrooli_onboarding.v1.host.HostRequirement.disposition:type_name -> vrooli.vrooli_onboarding.v1.host.SafeguardDisposition
 	7,  // 3: vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse.tools:type_name -> vrooli.vrooli_onboarding.v1.host.HostRequirement
 	7,  // 4: vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse.safeguards:type_name -> vrooli.vrooli_onboarding.v1.host.HostRequirement
-	25, // 5: vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	30, // 5: vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
 	1,  // 6: vrooli.vrooli_onboarding.v1.host.HostCatalogItem.kind:type_name -> vrooli.vrooli_onboarding.v1.host.HostCatalogKind
 	2,  // 7: vrooli.vrooli_onboarding.v1.host.HostCatalogItem.state:type_name -> vrooli.vrooli_onboarding.v1.host.HostCatalogState
 	3,  // 8: vrooli.vrooli_onboarding.v1.host.HostCatalogItem.operations:type_name -> vrooli.vrooli_onboarding.v1.host.HostCatalogOperation
-	24, // 9: vrooli.vrooli_onboarding.v1.host.HostCatalogItem.config_schema:type_name -> google.protobuf.Struct
-	24, // 10: vrooli.vrooli_onboarding.v1.host.HostCatalogItem.config:type_name -> google.protobuf.Struct
+	29, // 9: vrooli.vrooli_onboarding.v1.host.HostCatalogItem.config_schema:type_name -> google.protobuf.Struct
+	29, // 10: vrooli.vrooli_onboarding.v1.host.HostCatalogItem.config:type_name -> google.protobuf.Struct
 	10, // 11: vrooli.vrooli_onboarding.v1.host.ListHostCatalogResponse.items:type_name -> vrooli.vrooli_onboarding.v1.host.HostCatalogItem
-	25, // 12: vrooli.vrooli_onboarding.v1.host.ListHostCatalogResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
+	30, // 12: vrooli.vrooli_onboarding.v1.host.ListHostCatalogResponse.computer:type_name -> vrooli.vrooli_onboarding.v1.library.Computer
 	4,  // 13: vrooli.vrooli_onboarding.v1.host.PortableMediaPlan.source:type_name -> vrooli.vrooli_onboarding.v1.host.PortableMediaSource
 	4,  // 14: vrooli.vrooli_onboarding.v1.host.PlanPortableMediaRequest.source:type_name -> vrooli.vrooli_onboarding.v1.host.PortableMediaSource
 	5,  // 15: vrooli.vrooli_onboarding.v1.host.PlanPortableMediaRequest.operation:type_name -> vrooli.vrooli_onboarding.v1.host.PortableMediaOperation
@@ -2141,26 +2496,32 @@ var file_vrooli_onboarding_v1_host_host_proto_depIdxs = []int32{
 	5,  // 19: vrooli.vrooli_onboarding.v1.host.ApplyPortableMediaRequest.operation:type_name -> vrooli.vrooli_onboarding.v1.host.PortableMediaOperation
 	12, // 20: vrooli.vrooli_onboarding.v1.host.ApplyPortableMediaResponse.current:type_name -> vrooli.vrooli_onboarding.v1.host.PortableMediaStatus
 	12, // 21: vrooli.vrooli_onboarding.v1.host.RecheckPortableMediaResponse.current:type_name -> vrooli.vrooli_onboarding.v1.host.PortableMediaStatus
-	26, // 22: vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigRequest.value:type_name -> google.protobuf.Value
-	6,  // 23: vrooli.vrooli_onboarding.v1.host.HostService.ListHostRequirements:input_type -> vrooli.vrooli_onboarding.v1.host.ListHostRequirementsRequest
-	9,  // 24: vrooli.vrooli_onboarding.v1.host.HostService.ListHostCatalog:input_type -> vrooli.vrooli_onboarding.v1.host.ListHostCatalogRequest
-	14, // 25: vrooli.vrooli_onboarding.v1.host.HostService.PlanPortableMedia:input_type -> vrooli.vrooli_onboarding.v1.host.PlanPortableMediaRequest
-	16, // 26: vrooli.vrooli_onboarding.v1.host.HostService.ApplyPortableMedia:input_type -> vrooli.vrooli_onboarding.v1.host.ApplyPortableMediaRequest
-	18, // 27: vrooli.vrooli_onboarding.v1.host.HostService.RecheckPortableMedia:input_type -> vrooli.vrooli_onboarding.v1.host.RecheckPortableMediaRequest
-	20, // 28: vrooli.vrooli_onboarding.v1.host.HostService.PatchHostSafeguardConfig:input_type -> vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigRequest
-	22, // 29: vrooli.vrooli_onboarding.v1.host.HostService.SetNotificationRecipient:input_type -> vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientRequest
-	8,  // 30: vrooli.vrooli_onboarding.v1.host.HostService.ListHostRequirements:output_type -> vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse
-	11, // 31: vrooli.vrooli_onboarding.v1.host.HostService.ListHostCatalog:output_type -> vrooli.vrooli_onboarding.v1.host.ListHostCatalogResponse
-	15, // 32: vrooli.vrooli_onboarding.v1.host.HostService.PlanPortableMedia:output_type -> vrooli.vrooli_onboarding.v1.host.PlanPortableMediaResponse
-	17, // 33: vrooli.vrooli_onboarding.v1.host.HostService.ApplyPortableMedia:output_type -> vrooli.vrooli_onboarding.v1.host.ApplyPortableMediaResponse
-	19, // 34: vrooli.vrooli_onboarding.v1.host.HostService.RecheckPortableMedia:output_type -> vrooli.vrooli_onboarding.v1.host.RecheckPortableMediaResponse
-	21, // 35: vrooli.vrooli_onboarding.v1.host.HostService.PatchHostSafeguardConfig:output_type -> vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigResponse
-	23, // 36: vrooli.vrooli_onboarding.v1.host.HostService.SetNotificationRecipient:output_type -> vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientResponse
-	30, // [30:37] is the sub-list for method output_type
-	23, // [23:30] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	31, // 22: vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigRequest.value:type_name -> google.protobuf.Value
+	24, // 23: vrooli.vrooli_onboarding.v1.host.PlanAccountToolResponse.plan:type_name -> vrooli.vrooli_onboarding.v1.host.AccountToolPlan
+	24, // 24: vrooli.vrooli_onboarding.v1.host.ApplyAccountToolResponse.current:type_name -> vrooli.vrooli_onboarding.v1.host.AccountToolPlan
+	6,  // 25: vrooli.vrooli_onboarding.v1.host.HostService.ListHostRequirements:input_type -> vrooli.vrooli_onboarding.v1.host.ListHostRequirementsRequest
+	9,  // 26: vrooli.vrooli_onboarding.v1.host.HostService.ListHostCatalog:input_type -> vrooli.vrooli_onboarding.v1.host.ListHostCatalogRequest
+	14, // 27: vrooli.vrooli_onboarding.v1.host.HostService.PlanPortableMedia:input_type -> vrooli.vrooli_onboarding.v1.host.PlanPortableMediaRequest
+	16, // 28: vrooli.vrooli_onboarding.v1.host.HostService.ApplyPortableMedia:input_type -> vrooli.vrooli_onboarding.v1.host.ApplyPortableMediaRequest
+	18, // 29: vrooli.vrooli_onboarding.v1.host.HostService.RecheckPortableMedia:input_type -> vrooli.vrooli_onboarding.v1.host.RecheckPortableMediaRequest
+	20, // 30: vrooli.vrooli_onboarding.v1.host.HostService.PatchHostSafeguardConfig:input_type -> vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigRequest
+	22, // 31: vrooli.vrooli_onboarding.v1.host.HostService.SetNotificationRecipient:input_type -> vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientRequest
+	25, // 32: vrooli.vrooli_onboarding.v1.host.HostService.PlanAccountTool:input_type -> vrooli.vrooli_onboarding.v1.host.PlanAccountToolRequest
+	27, // 33: vrooli.vrooli_onboarding.v1.host.HostService.ApplyAccountTool:input_type -> vrooli.vrooli_onboarding.v1.host.ApplyAccountToolRequest
+	8,  // 34: vrooli.vrooli_onboarding.v1.host.HostService.ListHostRequirements:output_type -> vrooli.vrooli_onboarding.v1.host.ListHostRequirementsResponse
+	11, // 35: vrooli.vrooli_onboarding.v1.host.HostService.ListHostCatalog:output_type -> vrooli.vrooli_onboarding.v1.host.ListHostCatalogResponse
+	15, // 36: vrooli.vrooli_onboarding.v1.host.HostService.PlanPortableMedia:output_type -> vrooli.vrooli_onboarding.v1.host.PlanPortableMediaResponse
+	17, // 37: vrooli.vrooli_onboarding.v1.host.HostService.ApplyPortableMedia:output_type -> vrooli.vrooli_onboarding.v1.host.ApplyPortableMediaResponse
+	19, // 38: vrooli.vrooli_onboarding.v1.host.HostService.RecheckPortableMedia:output_type -> vrooli.vrooli_onboarding.v1.host.RecheckPortableMediaResponse
+	21, // 39: vrooli.vrooli_onboarding.v1.host.HostService.PatchHostSafeguardConfig:output_type -> vrooli.vrooli_onboarding.v1.host.PatchHostSafeguardConfigResponse
+	23, // 40: vrooli.vrooli_onboarding.v1.host.HostService.SetNotificationRecipient:output_type -> vrooli.vrooli_onboarding.v1.host.SetNotificationRecipientResponse
+	26, // 41: vrooli.vrooli_onboarding.v1.host.HostService.PlanAccountTool:output_type -> vrooli.vrooli_onboarding.v1.host.PlanAccountToolResponse
+	28, // 42: vrooli.vrooli_onboarding.v1.host.HostService.ApplyAccountTool:output_type -> vrooli.vrooli_onboarding.v1.host.ApplyAccountToolResponse
+	34, // [34:43] is the sub-list for method output_type
+	25, // [25:34] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_onboarding_v1_host_host_proto_init() }
@@ -2174,7 +2535,7 @@ func file_vrooli_onboarding_v1_host_host_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_onboarding_v1_host_host_proto_rawDesc), len(file_vrooli_onboarding_v1_host_host_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   18,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

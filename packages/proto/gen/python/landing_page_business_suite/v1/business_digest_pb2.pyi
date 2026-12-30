@@ -75,16 +75,18 @@ class Funnel(_message.Message):
     def __init__(self, steps: _Optional[_Iterable[_Union[FunnelStep, _Mapping]]] = ..., unattributed_checkouts_started: _Optional[int] = ..., unattributed_paid: _Optional[int] = ..., paid_checkouts_total: _Optional[int] = ..., paid_revenue_minor: _Optional[int] = ..., currency: _Optional[str] = ...) -> None: ...
 
 class Retention(_message.Message):
-    __slots__ = ("cohort_start", "cohort_end", "cohort_size", "still_active")
+    __slots__ = ("cohort_start", "cohort_end", "cohort_size", "still_active", "with_paid_cycle_invoice")
     COHORT_START_FIELD_NUMBER: _ClassVar[int]
     COHORT_END_FIELD_NUMBER: _ClassVar[int]
     COHORT_SIZE_FIELD_NUMBER: _ClassVar[int]
     STILL_ACTIVE_FIELD_NUMBER: _ClassVar[int]
+    WITH_PAID_CYCLE_INVOICE_FIELD_NUMBER: _ClassVar[int]
     cohort_start: _timestamp_pb2.Timestamp
     cohort_end: _timestamp_pb2.Timestamp
     cohort_size: int
     still_active: int
-    def __init__(self, cohort_start: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., cohort_end: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., cohort_size: _Optional[int] = ..., still_active: _Optional[int] = ...) -> None: ...
+    with_paid_cycle_invoice: int
+    def __init__(self, cohort_start: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., cohort_end: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., cohort_size: _Optional[int] = ..., still_active: _Optional[int] = ..., with_paid_cycle_invoice: _Optional[int] = ...) -> None: ...
 
 class ArmMetric(_message.Message):
     __slots__ = ("successes", "trials", "rate_percent", "probability_beats_control", "verdict")

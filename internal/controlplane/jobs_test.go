@@ -1,6 +1,7 @@
 package controlplane
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -183,4 +184,21 @@ func TestAJobTheComputerSleptThroughRunsOnceWhenItIsStillWanted(t *testing.T) {
 	if got := h.outcomes(); got != "Wed 02:00 missed, Tue 02:00 done" {
 		t.Fatalf("history = %s", got)
 	}
+}
+
+func TestEmbeddedJobHonorsPutAwayAndDoesNotStartAProcess(t *testing.T) {
+	h := newClockHome(t)
+	h.settings(fields{"apps": fields{"backup": fields{"mode": "put_away"}}})
+	h.door.runEmbeddedJob = func(context.Context, string, []string) ([]byte, error) {
+		t.Fatal("the app is put away")
+		return nil, nil
+	}
+	if err := h.door.SaveJob(t.Context(), "nightly", nightly("files", "run")); err != nil {
+		t.Fatal(err)
+	}
+	run, err := h.door.RunJob(t.Context(), "nightly")
+	if err != nil || run.Outcome != scenarioruntime.JobFailed || run.Message != operatorstate.RefusePutAway("backup").Error() {
+		t.Fatalf("put away job = %+v, %v", run, err)
+	}
+	h.askedFor()
 }

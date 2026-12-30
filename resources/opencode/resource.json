@@ -4,6 +4,92 @@
   "restore_first": true,
   "storage": {
     "entries": {
+      "session-database": {
+        "rung": "pinned",
+        "platforms": [
+          "linux"
+        ],
+        "path": "$USER_DATA_DIR/opencode/opencode.db",
+        "kind": "file",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "OpenCode keeps durable session history here. Preserve the SQLite journal and shared memory with the database. Measured 3.5 GiB plus 67 MiB of WAL.",
+        "budget": {
+          "max_bytes": "8GiB",
+          "rationale": "Review threshold based on the 2026-12-29 measurement in the entry rationale."
+        },
+        "class": "data",
+        "format": "sqlite"
+      },
+      "session-database-wal": {
+        "rung": "pinned",
+        "platforms": [
+          "linux"
+        ],
+        "path": "$USER_DATA_DIR/opencode/opencode.db-wal",
+        "kind": "file",
+        "class": "data",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Preserve this SQLite sidecar with OpenCode session state. Only the database owner can checkpoint it.",
+        "budget": {
+          "max_bytes": "256MiB",
+          "rationale": "Review threshold based on 67 MiB observed on 2026-12-29."
+        }
+      },
+      "session-database-shm": {
+        "rung": "pinned",
+        "platforms": [
+          "linux"
+        ],
+        "path": "$USER_DATA_DIR/opencode/opencode.db-shm",
+        "kind": "file",
+        "class": "data",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Preserve this SQLite sidecar with OpenCode session state. Only the database owner can checkpoint it.",
+        "budget": {
+          "max_bytes": "16MiB",
+          "rationale": "Review threshold based on 3.6 MiB observed on 2026-12-29."
+        }
+      },
+      "worktrees": {
+        "rung": "pinned",
+        "platforms": [
+          "linux"
+        ],
+        "path": "$USER_DATA_DIR/opencode/worktree",
+        "kind": "dir",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Git worktrees can contain unpublished changes. Review through Git before retiring any checkout. Measured 7.5 GiB.",
+        "budget": {
+          "max_bytes": "10GiB",
+          "rationale": "Review threshold based on the 2026-12-29 measurement in the entry rationale."
+        },
+        "class": "data"
+      },
+      "temporary-work": {
+        "rung": "pinned",
+        "platforms": [
+          "linux"
+        ],
+        "path": "$TEMP_DIR/opencode",
+        "kind": "dir",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "ask",
+        "rationale": "Mixed agent work includes scripts, virtual environments and proof outputs. Review finished work individually and trim idle Go caches through vrooli host go-cache. Measured 32 GiB.",
+        "budget": {
+          "max_bytes": "12GiB",
+          "rationale": "Review threshold based on the 2026-12-29 measurement in the entry rationale."
+        },
+        "class": "state"
+      },
       "config": {
         "rung": "owned",
         "path": "$USER_HOME/.config/opencode",

@@ -53,6 +53,14 @@ func fullSetupLookPath(missing ...string) func(string) (string, error) {
 	}
 }
 
+func withFullSetupSuccess(req FullSetupRequest) FullSetupRequest {
+	req.RunSetup = true
+	req.RunSetupCommand = func(context.Context, string, []string, []string, io.Reader, io.Writer, io.Writer) (int, error) {
+		return 0, nil
+	}
+	return req
+}
+
 func fullSetupRequest(f *fixtureRelease, anchor []byte, home string) FullSetupRequest {
 	return FullSetupRequest{
 		Source:     FullSetupSource{ID: "signed", Files: f.dir},
@@ -161,7 +169,7 @@ func TestFullSetupReviewConfirmVerifyReadinessAndRemovalCompatibility(t *testing
 	if !outcome.Verification.Removal.Compatible || len(outcome.Verification.Removal.MissingOwnership) != 0 {
 		t.Fatalf("removal readiness = %+v", outcome.Verification.Removal)
 	}
-	if setupRuns != 1 || setupPath != outcome.Result.BinaryPath || strings.Join(setupArgs, " ") != "setup --profile development" {
+	if setupRuns != 1 || setupPath != outcome.Result.BinaryPath || strings.Join(setupArgs, " ") != "setup account --profile development" {
 		t.Fatalf("setup runs=%d path=%q args=%v", setupRuns, setupPath, setupArgs)
 	}
 	envMatches := false
@@ -273,7 +281,7 @@ func TestFullSetupRemoteDownloadSeamAndUnsupportedTarget(t *testing.T) {
 	home := t.TempDir()
 	req := fullSetupRequest(f, anchor, home)
 	req.Source = FullSetupSource{ID: "signed", ReleaseURL: "https://fixture.invalid/release/v1.2.3"}
-	req.RunSetup = false
+	req = withFullSetupSuccess(req)
 	req.Download = func(assetURL, path string) error {
 		if !strings.HasPrefix(assetURL, "https://fixture.invalid/release/v1.2.3/") {
 			return errors.New("unexpected release address")
@@ -362,8 +370,7 @@ func TestFullSetupPartialRecoveryQuarantinesOwnSourceTreeAndRefusesStalePending(
 	ctx := t.Context()
 	f, anchor := fullSetupFixture(t)
 	home := t.TempDir()
-	req := fullSetupRequest(f, anchor, home)
-	req.RunSetup = false
+	req := withFullSetupSuccess(fullSetupRequest(f, anchor, home))
 	lookPath := fullSetupLookPath()
 	plan, prepared, err := reviewPreparedFullSetup(ctx, req, anchor, lookPath)
 	if err != nil {
@@ -417,8 +424,7 @@ func TestFullSetupPartialRecoveryQuarantinesOwnSourceTreeAndRefusesStalePending(
 		t.Fatalf("pending cleared: %v", err)
 	}
 	explicitHome := t.TempDir()
-	explicitReq := fullSetupRequest(f, anchor, explicitHome)
-	explicitReq.RunSetup = false
+	explicitReq := withFullSetupSuccess(fullSetupRequest(f, anchor, explicitHome))
 	explicitReq.SourceDir = filepath.Join(explicitHome, "chosen", "Vrooli")
 	explicitPlan, explicitPrep, err := reviewPreparedFullSetup(ctx, explicitReq, anchor, lookPath)
 	if err != nil {
@@ -561,8 +567,7 @@ func TestFullSetupHonestTypedReadinessForMissingDependenciesAndPartialInstalls(t
 	ctx := t.Context()
 	f, anchor := fullSetupFixture(t)
 	home := t.TempDir()
-	req := fullSetupRequest(f, anchor, home)
-	req.RunSetup = false
+	req := withFullSetupSuccess(fullSetupRequest(f, anchor, home))
 	missing := fullSetupLookPath("pnpm")
 	plan, prepared, err := reviewPreparedFullSetup(ctx, req, anchor, missing)
 	if err != nil {

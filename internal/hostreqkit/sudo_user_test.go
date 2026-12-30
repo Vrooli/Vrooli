@@ -290,8 +290,8 @@ func TestInvokingUserArgvHandsOverTheToolFoldersAndValues(t *testing.T) {
 		t.Fatalf("command = %s %v", name, args)
 	}
 	path, given := args[5], strings.Join(args[6:], " ")
-	if !strings.Contains(path, tools) || !strings.HasSuffix(path, "/usr/bin") {
-		t.Errorf("search path = %q, want %s in it", path, tools)
+	if !strings.HasPrefix(path, "PATH="+tools+string(os.PathListSeparator)+"/usr/bin") {
+		t.Errorf("search path = %q, want the user's tool directory followed by the selected PATH before system fallbacks", path)
 	}
 	if given != "ONLY=api go build" {
 		t.Errorf("after the path = %q", given)
@@ -379,6 +379,7 @@ func TestResolveCommandForInvokingUserMissesWhenAbsentEverywhere(t *testing.T) {
 	stubLookups(t)
 
 	tmp := t.TempDir()
+	t.Setenv("HOME", tmp)
 	LookPathFn = func(name string) (string, error) { return "", os.ErrNotExist }
 
 	origRoot := RunningAsRootFn

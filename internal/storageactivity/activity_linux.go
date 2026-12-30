@@ -187,16 +187,18 @@ func observe(ctx context.Context, procRoot string, uid uint32, roots []string) (
 		if err != nil {
 			return fail(fmt.Errorf("process %s mappings: %w", process.Name(), err))
 		}
-		scan := bufio.NewScanner(io.LimitReader(f, 16<<20))
+		// Qdrant can exceed 23 MiB of mappings. Stream the full table with
+		// a bounded per-process budget and probe one byte beyond the cap.
+		const maxMapsBytes = 64 << 20
+		mappings := &io.LimitedReader{R: f, N: maxMapsBytes + 1}
+		scan := bufio.NewScanner(mappings)
 		scan.Buffer(make([]byte, 4096), 1<<20)
-		var consumed int
 		for scan.Scan() {
 			if err := ctx.Err(); err != nil {
 				_ = f.Close()
 				return fail(err)
 			}
 			line := scan.Text()
-			consumed += len(line) + 1
 			if mapped := mappedPath(line); mapped != "" {
 				add(mapped)
 			}
@@ -206,8 +208,8 @@ func observe(ctx context.Context, procRoot string, uid uint32, roots []string) (
 		if scanErr != nil && !processExited(scanErr) {
 			return fail(scanErr)
 		}
-		if consumed >= 16<<20 {
-			return fail(fmt.Errorf("process mappings limit exceeded"))
+		if mappings.N == 0 {
+			return fail(&os.PathError{Op: "read", Path: filepath.Join(root, "maps"), Err: errMappingsLimit})
 		}
 		if len(paths) > 65536 || referenceBytes > 4<<20 {
 			return fail(fmt.Errorf("temporary reference limit exceeded"))

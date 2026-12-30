@@ -44,6 +44,7 @@
         },
         "url": "https://github.com/pnpm/pnpm/releases/download/v10.34.9/pnpm-linux-x64",
         "sha256": "3ec79240658f0ee4e8977f21ee2c598c7a8b8d06b86dc564f2ec6cb099fd8ac2",
+        "download_bytes": 97450134,
         "layout": "file"
       },
       {
@@ -53,6 +54,7 @@
         },
         "url": "https://github.com/pnpm/pnpm/releases/download/v10.34.9/pnpm-linux-arm64",
         "sha256": "85abd31b96964e6510cecb3b366ba024287191e0ee5978e5a9e2d3beb4a377d1",
+        "download_bytes": 92038982,
         "layout": "file"
       },
       {
@@ -62,6 +64,7 @@
         },
         "url": "https://github.com/pnpm/pnpm/releases/download/v10.34.9/pnpm-macos-x64",
         "sha256": "58b35a997d2d5167ef60e24b6ac0d71b76a5e1a4b3346cb1075b1dface50bd32",
+        "download_bytes": 94415104,
         "layout": "file"
       },
       {
@@ -71,6 +74,7 @@
         },
         "url": "https://github.com/pnpm/pnpm/releases/download/v10.34.9/pnpm-macos-arm64",
         "sha256": "984b2f4316de371dc314243649e5f9ea392195d541dedbfdb990dc24d6c6e1a2",
+        "download_bytes": 91219744,
         "layout": "file"
       },
       {
@@ -80,6 +84,7 @@
         },
         "url": "https://github.com/pnpm/pnpm/releases/download/v10.34.9/pnpm-win-x64.exe",
         "sha256": "e0af8d34dd5319f7e9a6c9838779e7e85caf9cfdedf99a7a4106aa1fdcf16d5c",
+        "download_bytes": 116159787,
         "layout": "file"
       },
       {
@@ -89,6 +94,7 @@
         },
         "url": "https://github.com/pnpm/pnpm/releases/download/v10.34.9/pnpm-win-arm64.exe",
         "sha256": "ccd563e734c0609c7b8c5b0166eb378d257c47a8dbf863b624f481468c1e0a96",
+        "download_bytes": 111414987,
         "layout": "file"
       }
     ]

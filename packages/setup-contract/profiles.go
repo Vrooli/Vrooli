@@ -121,6 +121,31 @@ func Resolve(name string) (Profile, error) {
 	return profile, nil
 }
 
+// ResolveAccount narrows a full source profile to the installed account's
+// source and toolchain. Preparing a source installation does not authorize
+// host convergence, generated outputs, app activation or a second onboarding.
+func ResolveAccount(name string) (Profile, error) {
+	profile, err := Resolve(name)
+	if err != nil {
+		return Profile{}, err
+	}
+	switch profile.Name {
+	case ProfileProduction, ProfileDevelopment:
+	default:
+		return Profile{}, fmt.Errorf("account setup requires development or production, got %q", name)
+	}
+	profile.Description = "Check the installed " + profile.Name + " source and required tools for this account."
+	profile.Resources, profile.Scenarios, profile.Onboarding = "none", "none", OnboardingNone
+	profile.SkipGeneratedPackages, profile.SkipScenarioCLIs = true, true
+	return profile, nil
+}
+
+// AccountSetupArgs is the complete installed CLI call after ResolveAccount.
+// Older releases must reject the unknown subcommand, never fall back to host setup.
+func AccountSetupArgs(profile string) []string {
+	return []string{"setup", "account", "--profile", profile}
+}
+
 // Names returns the canonical setup profile names in stable order.
 func Names() []string {
 	names := make([]string, 0, len(profiles))

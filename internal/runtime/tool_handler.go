@@ -574,29 +574,11 @@ func writeLauncher(binDir, command, optDir, optBinPath string, runtimeEnv map[st
 	if err := os.MkdirAll(binDir, tuning.PermDir); err != nil {
 		return fmt.Errorf("create bin dir: %w", err)
 	}
-	dir := filepath.Dir(optBinPath)
-	resolvedEnv, err := resolveLauncherRuntimeEnv(optDir, runtimeEnv)
+	launcher, err := hostreqkit.NewToolLauncher(currentPlatformOS(), command, optDir, optBinPath, runtimeEnv)
 	if err != nil {
 		return err
 	}
-	if hostreqspec.PlatformFromGOOS(currentPlatformOS()) == hostreqspec.PlatformWindows {
-		path := filepath.Join(binDir, command+".bat")
-		lines := []string{"@echo off", fmt.Sprintf("set \"PATH=%s;%%PATH%%\"", dir)}
-		for _, key := range sortedEnvKeys(resolvedEnv) {
-			lines = append(lines, fmt.Sprintf("set \"%s=%s\"", key, resolvedEnv[key]))
-		}
-		lines = append(lines, fmt.Sprintf("\"%s\" %%*", optBinPath))
-		script := strings.Join(lines, "\r\n") + "\r\n"
-		return writeExecutableFileAtomic(path, []byte(script))
-	}
-	path := filepath.Join(binDir, command)
-	lines := []string{"#!/bin/sh", "DIR=" + shellSingleQuote(dir), "export LD_LIBRARY_PATH=\"$DIR:$LD_LIBRARY_PATH\""}
-	for _, key := range sortedEnvKeys(resolvedEnv) {
-		lines = append(lines, "export "+key+"="+shellSingleQuote(resolvedEnv[key]))
-	}
-	lines = append(lines, "exec "+shellSingleQuote(optBinPath)+" \"$@\"")
-	script := strings.Join(lines, "\n") + "\n"
-	return writeExecutableFileAtomic(path, []byte(script))
+	return writeExecutableFileAtomic(launcher.Path(binDir), launcher.Render())
 }
 
 func writeExecutableFileAtomic(path string, contents []byte) (err error) {
@@ -617,30 +599,7 @@ func writeExecutableFileAtomic(path string, contents []byte) (err error) {
 }
 
 func resolveLauncherRuntimeEnv(optDir string, runtimeEnv map[string]string) (map[string]string, error) {
-	resolved := make(map[string]string, len(runtimeEnv))
-	for key, relativePath := range runtimeEnv {
-		if !validEnvironmentName(key) {
-			return nil, fmt.Errorf("invalid launcher environment variable %q", key)
-		}
-		clean := filepath.Clean(relativePath)
-		if clean == "." || filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
-			return nil, fmt.Errorf("launcher environment path for %s must stay within the tool directory", key)
-		}
-		resolved[key] = filepath.Join(optDir, clean)
-	}
-	return resolved, nil
-}
-
-func validEnvironmentName(value string) bool {
-	if value == "" {
-		return false
-	}
-	for index, r := range value {
-		if !(r == '_' || r >= 'A' && r <= 'Z' || index > 0 && r >= '0' && r <= '9') {
-			return false
-		}
-	}
-	return true
+	return hostreqkit.ResolveLauncherRuntimeEnv(optDir, runtimeEnv)
 }
 
 func sortedEnvKeys(values map[string]string) []string {
@@ -861,11 +820,7 @@ func (h toolHandler) runtimeEnvironmentSatisfied(host hostreqkit.Host, status *h
 }
 
 func managedToolEntryPath(optDir, binPath string) (string, error) {
-	clean := filepath.Clean(binPath)
-	if clean == "." || filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
-		return "", fmt.Errorf("managed tool payload path must stay within the tool directory: %q", binPath)
-	}
-	return filepath.Join(optDir, clean), nil
+	return hostreqkit.ManagedToolEntryPath(optDir, binPath)
 }
 
 func launcherEnvironmentAssignment(key, value string) string {

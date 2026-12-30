@@ -228,7 +228,9 @@ func ResolveCommandForInvokingUser(candidates []string) (string, bool) {
 }
 
 // AugmentUserToolPath returns currentPath with existing per-user tool
-// directories prepended in deterministic priority order. Lifecycle children
+// directories prepended in deterministic priority order and system defaults
+// appended as fallbacks. A default like /usr/local/go/bin must never displace
+// a compiler explicitly selected by the caller. Lifecycle children
 // must receive the same tool search path that setup uses: setup may install
 // Go/npm-generated plugins into ~/.local/bin or ~/go/bin while the Vrooli
 // launcher itself lives under the repo-contract runtime home.
@@ -242,15 +244,16 @@ func AugmentUserToolPath(home, currentPath, localAppData string) string {
 		return currentPath
 	}
 
+	return addUserToolDirectories(home, currentPath, platformgo.DefaultPathEntries(runtime.GOOS, home, localAppData))
+}
+
+func addUserToolDirectories(home, currentPath string, candidates []string) string {
 	current := filepath.SplitList(currentPath)
 	seen := make(map[string]struct{}, len(current))
 	for _, dir := range current {
 		seen[filepath.Clean(dir)] = struct{}{}
 	}
-	// The candidate table is the same one the rendered core units carry on
-	// PATH, so setup and the units it installs agree on where tools live.
-	candidates := platformgo.DefaultPathEntries(runtime.GOOS, home, localAppData)
-
+	var fallback []string
 	prepend := make([]string, 0, len(candidates))
 	for _, dir := range candidates {
 		clean := filepath.Clean(dir)
@@ -261,13 +264,20 @@ func AugmentUserToolPath(home, currentPath, localAppData string) string {
 		if err != nil || !info.IsDir() {
 			continue
 		}
-		prepend = append(prepend, clean)
+		// Windows candidates are the user's WinGet links and runtime bin,
+		// including redirected LocalAppData outside the profile directory.
+		rel, err := filepath.Rel(home, clean)
+		if runtime.GOOS == "windows" || (err == nil && filepath.IsLocal(rel)) {
+			prepend = append(prepend, clean)
+		} else {
+			fallback = append(fallback, clean)
+		}
 		seen[clean] = struct{}{}
 	}
-	if len(prepend) == 0 {
+	if len(prepend) == 0 && len(fallback) == 0 {
 		return currentPath
 	}
-	return strings.Join(append(prepend, current...), string(os.PathListSeparator))
+	return strings.Join(append(append(prepend, current...), fallback...), string(os.PathListSeparator))
 }
 
 func CommandAvailable(name string) bool {

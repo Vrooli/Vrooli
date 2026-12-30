@@ -60,6 +60,7 @@ type fullSetupEvidence struct {
 	Profile           string              `json:"profile"`
 	SourceTreeDigest  string              `json:"source_tree_digest"`
 	ResourceArtifacts bool                `json:"resource_artifacts,omitempty"`
+	SetupCompleted    bool                `json:"setup_completed"`
 }
 
 type fullSetupProof struct {
@@ -70,10 +71,11 @@ type fullSetupProof struct {
 }
 
 type fullSetupInspection struct {
-	present  bool
-	pending  bool
-	conflict bool
-	proof    *fullSetupProof
+	present      bool
+	pending      bool
+	conflict     bool
+	proof        *fullSetupProof
+	setupFailure *fullSetupPendingSetup
 }
 
 // FullSetupInstallationIdentity is the read-only, path-free identity the
@@ -115,7 +117,8 @@ func identifyFullSetupInstallationWithAnchor(ctx context.Context, home string, a
 		Present: inspection.present, RemovalOwner: readiness.Removal.Owner,
 		RemovalCompatible: readiness.Removal.Compatible,
 	}
-	identity.Verified = inspection.present && fullSetupInstallIntact(readiness)
+	identity.Verified = inspection.present && fullSetupInstallIntact(readiness) &&
+		(!inspection.pending || inspection.setupFailure != nil)
 	if inspection.proof != nil {
 		proof := inspection.proof.Identity
 		identity.Version, identity.Revision, identity.Channel = proof.Version, proof.Revision, proof.Channel
@@ -128,7 +131,8 @@ func identifyFullSetupInstallationWithAnchor(ctx context.Context, home string, a
 	if inspection.present {
 		identity.RemovalScope = cliinstall.ScopeAll
 	}
-	identity.Managed = identity.Present && identity.Verified && identity.RemovalCompatible && !inspection.pending
+	identity.Managed = identity.Present && identity.Verified && identity.RemovalCompatible &&
+		(!inspection.pending || inspection.setupFailure != nil)
 	return identity, nil
 }
 
@@ -141,7 +145,24 @@ func fullSetupAccountBinding(home, principal string, target publicbundle.Target,
 	return hashBytes(raw)
 }
 
-func writeFullSetupEvidence(ctx context.Context, home string, prepared *preparedFullSetup, plan FullSetupPlan, anchor []byte) error {
+func fullSetupPendingMatchesReceipt(pending *fullSetupPending, receipt Receipt) bool {
+	if pending == nil || pending.Setup == nil || receipt.Runtime != nil || receipt.CLIOnly {
+		return false
+	}
+	if strings.TrimSpace(receipt.InstallDir) == "" || strings.TrimSpace(receipt.SourceRoot) == "" {
+		return false
+	}
+	return pending.Version == receipt.Version &&
+		strings.EqualFold(pending.SourceDigest, receipt.SourceDigest) &&
+		pending.Profile == receipt.SetupProfile &&
+		filepath.Clean(pending.InstallDir) == filepath.Clean(receipt.InstallDir) &&
+		filepath.Clean(pending.SourceRoot) == filepath.Clean(receipt.SourceRoot)
+}
+
+func writeFullSetupEvidence(ctx context.Context, home string, prepared *preparedFullSetup, plan FullSetupPlan, anchor []byte, setupCompleted bool) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if prepared == nil || len(strings.TrimSpace(string(anchor))) == 0 {
 		return errors.New("authenticated full setup evidence requires a prepared release and trust anchor")
 	}
@@ -237,21 +258,54 @@ func writeFullSetupEvidence(ctx context.Context, home string, prepared *prepared
 		AccountBinding: fullSetupAccountBinding(home, principal, plan.Target, receipt.InstallDir, receipt.SourceRoot, receipt.SetupProfile),
 		Version:        info.Version, Revision: info.Revision, Channel: info.Channel, Dirty: info.Dirty, BuiltAt: info.BuiltAt,
 		SourceDigest: manifest[SourceAsset], Publisher: plan.Release.Publisher, ManifestSHA256: hashBytes(manifestRaw),
-		Target: plan.Target, Profile: plan.Profile.Name, SourceTreeDigest: sourceTreeDigest, ResourceArtifacts: resourceArtifacts,
+		Target: plan.Target, Profile: plan.Profile.Name, SourceTreeDigest: sourceTreeDigest,
+		ResourceArtifacts: resourceArtifacts, SetupCompleted: setupCompleted,
 	}
 	encoded, err := json.MarshalIndent(identity, "", "  ")
 	if err != nil {
 		return err
 	}
 	files[fullSetupEvidenceIdentityName] = append(encoded, '\n')
-	return publishFullSetupEvidence(home, files)
+	return publishFullSetupEvidence(ctx, home, files)
+}
+
+// existingFullSetupCompleted reports whether the current signed evidence for
+// this exact planned installation already records a successful setup. It is
+// used only to avoid downgrading completed evidence during same-release repair.
+// Legacy evidence without the explicit field is treated as incomplete.
+func existingFullSetupCompleted(home string, anchor []byte, plan FullSetupPlan, receipt Receipt) bool {
+	proof, _, err := readFullSetupProof(home, anchor)
+	if err != nil || proof == nil {
+		return false
+	}
+	identity := proof.Identity
+	if !identity.SetupCompleted {
+		return false
+	}
+	if identity.Target != plan.Target || identity.Version != plan.Release.Version ||
+		identity.Revision != plan.Release.Revision || identity.Channel != plan.Release.Channel ||
+		identity.Dirty != plan.Release.Dirty || identity.BuiltAt != plan.Release.BuiltAt ||
+		!strings.EqualFold(identity.SourceDigest, plan.Release.SourceDigest) ||
+		identity.Publisher != plan.Release.Publisher || identity.ManifestSHA256 != plan.Release.ManifestSHA256 ||
+		identity.Profile != plan.Profile.Name {
+		return false
+	}
+	principal, err := config.CurrentPrivatePrincipal()
+	if err != nil {
+		return false
+	}
+	expected := fullSetupAccountBinding(home, principal, plan.Target, receipt.InstallDir, receipt.SourceRoot, receipt.SetupProfile)
+	return expected == identity.AccountBinding
 }
 
 func stringsEqualTrimmed(a, b []byte) bool {
 	return bytes.Equal(bytes.TrimSpace(a), bytes.TrimSpace(b))
 }
 
-func publishFullSetupEvidence(home string, files map[string][]byte) error {
+func publishFullSetupEvidence(ctx context.Context, home string, files map[string][]byte) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	parent := filepath.Dir(fullSetupEvidenceDir(home))
 	if err := checkRuntimePath(parent); err != nil {
 		return err
@@ -278,6 +332,9 @@ func publishFullSetupEvidence(home string, files map[string][]byte) error {
 	}
 	sort.Strings(names)
 	for _, name := range names {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		path := filepath.Join(stage, name)
 		if err := writeEvidenceStageFile(path, files[name]); err != nil {
 			return err
@@ -523,8 +580,8 @@ func validateFullSetupEvidence(identity fullSetupEvidence) error {
 	if !isHexRevision(identity.Revision) || (identity.Channel != ChannelRelease && identity.Channel != ChannelEdge) {
 		return errors.New("full setup installation evidence has an invalid release identity")
 	}
-	profile, err := setupcontract.Resolve(identity.Profile)
-	if err != nil || profile.Name == setupcontract.ProfileMinimal || profile.Name != identity.Profile {
+	profile, err := setupcontract.ResolveAccount(identity.Profile)
+	if err != nil || profile.Name != identity.Profile {
 		return errors.New("full setup installation evidence has no supported full profile")
 	}
 	if !publicbundle.Supported(identity.Target) {
@@ -571,6 +628,7 @@ func fullSetupSourceTreeDigest(ctx context.Context, root string) (string, error)
 	}
 	hasher := sha256.New()
 	writeField := func(value string) { _, _ = io.WriteString(hasher, value); _, _ = io.WriteString(hasher, "\x00") }
+	scratch := make([]byte, 64<<10)
 	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -606,7 +664,7 @@ func fullSetupSourceTreeDigest(ctx context.Context, root string) (string, error)
 			writeField("d")
 			writeField(relSlash)
 		case current.Mode().IsRegular():
-			digest, err := hashRegularFileStreaming(ctx, path, current)
+			digest, err := hashRegularFileStreaming(ctx, path, current, scratch)
 			if err != nil {
 				return fmt.Errorf("hash source file %s: %w", relSlash, err)
 			}
@@ -627,7 +685,10 @@ func fullSetupSourceTreeDigest(ctx context.Context, root string) (string, error)
 	return hex.EncodeToString(hasher.Sum(nil)), nil
 }
 
-func hashRegularFileStreaming(ctx context.Context, path string, before os.FileInfo) (string, error) {
+func hashRegularFileStreaming(ctx context.Context, path string, before os.FileInfo, scratch []byte) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	file, err := os.Open(path)
 	if err != nil {
 		return "", err
@@ -638,7 +699,10 @@ func hashRegularFileStreaming(ctx context.Context, path string, before os.FileIn
 		return "", errors.New("file identity changed before verification")
 	}
 	hasher := sha256.New()
-	buffer := make([]byte, 64<<10)
+	buffer := scratch
+	if buffer == nil {
+		buffer = make([]byte, 64<<10)
+	}
 	for {
 		if err := ctx.Err(); err != nil {
 			return "", err
@@ -653,6 +717,9 @@ func hashRegularFileStreaming(ctx context.Context, path string, before os.FileIn
 		if readErr != nil {
 			return "", readErr
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
 	}
 	after, err := file.Stat()
 	if err != nil || !os.SameFile(before, after) || after.Size() != before.Size() {
@@ -739,7 +806,7 @@ func inspectFullSetup(ctx context.Context, home string, lookPath func(string) (s
 	readiness.InstallDir, readiness.BinaryPath, readiness.SourceRoot = receipt.InstallDir, receipt.BinaryPath, receipt.SourceRoot
 	profileOK := false
 	var profile setupcontract.Profile
-	if resolved, resolveErr := setupcontract.Resolve(receipt.SetupProfile); resolveErr == nil && resolved.Name != setupcontract.ProfileMinimal {
+	if resolved, resolveErr := setupcontract.ResolveAccount(receipt.SetupProfile); resolveErr == nil {
 		profile, profileOK = resolved, true
 	}
 	checks := make([]FullSetupCheck, 0, 20)
@@ -806,18 +873,26 @@ func inspectFullSetup(ctx context.Context, home string, lookPath func(string) (s
 		switch {
 		case pendingErr != nil:
 			inspection.pending = true
-			addCheck("operation-pending", "Full setup operation state", false, fmt.Sprintf("the interrupted full setup record is unreadable: %v", pendingErr))
+			addCheck(fullSetupOperationCheckID, "Full setup operation state", false, fmt.Sprintf("the interrupted full setup record is unreadable: %v", pendingErr))
 		case pending != nil:
 			inspection.pending = true
-			addCheck("operation-pending", "Full setup operation state", false, "an interrupted full setup is pending; repeat the same reviewed plan to recover")
+			switch {
+			case pending.Setup != nil && fullSetupPendingMatchesReceipt(pending, receipt):
+				inspection.setupFailure = pending.Setup
+				addCheck(fullSetupOperationCheckID, "Full setup operation state", false, fullSetupSetupFailureMessage(*pending.Setup))
+			case pending.Setup != nil:
+				addCheck(fullSetupOperationCheckID, "Full setup operation state", false, "the recorded setup failure does not match the installed receipt; preserve the files and review the installation")
+			default:
+				addCheck(fullSetupOperationCheckID, "Full setup operation state", false, "an interrupted full setup is pending; repeat the same reviewed plan to recover")
+			}
 		case transitionErr != nil:
 			inspection.pending = true
-			addCheck("operation-pending", "Full setup operation state", false, fmt.Sprintf("the interrupted full setup transition record is unreadable: %v", transitionErr))
+			addCheck(fullSetupOperationCheckID, "Full setup operation state", false, fmt.Sprintf("the interrupted full setup transition record is unreadable: %v", transitionErr))
 		case transition != nil:
 			inspection.pending = true
-			addCheck("operation-pending", "Full setup operation state", false, "an interrupted full setup upgrade or rollback is pending; review rollback to the retained signed generation")
+			addCheck(fullSetupOperationCheckID, "Full setup operation state", false, "an interrupted full setup upgrade or rollback is pending; review rollback to the retained signed generation")
 		default:
-			addCheck("operation-pending", "Full setup operation state", true, "no interrupted full setup is pending")
+			addCheck(fullSetupOperationCheckID, "Full setup operation state", true, "no interrupted full setup is pending")
 		}
 	}
 	cliName, bridgeName, agentName := publicbundle.Paths(target, false)
@@ -825,11 +900,11 @@ func inspectFullSetup(ctx context.Context, home string, lookPath func(string) (s
 	if receipt.BinaryPath != "" && receipt.InstallDir != "" && receipt.BinaryPath != filepath.Join(receipt.InstallDir, cliName) {
 		addCheck("cli-binary", "Vrooli CLI", false, "receipt binary path does not match the recorded install directory")
 	} else {
-		cliOK, cliDetail := verifyInstalledAsset(receipt.BinaryPath, publicbundle.CLIAssetName(target), proof)
+		cliOK, cliDetail := verifyInstalledAsset(ctx, receipt.BinaryPath, publicbundle.CLIAssetName(target), proof)
 		addCheck("cli-binary", "Vrooli CLI", cliOK && receipt.BinaryPath != "", cliDetail)
 	}
 	cliOK := len(checks) > 0 && checks[len(checks)-1].OK
-	freshOK, freshDetail := verifyInstalledAsset(receipt.BinaryPath+publicbundle.SidecarSuffix, publicbundle.CLIAssetName(target)+publicbundle.SidecarSuffix, proof)
+	freshOK, freshDetail := verifyInstalledAsset(ctx, receipt.BinaryPath+publicbundle.SidecarSuffix, publicbundle.CLIAssetName(target)+publicbundle.SidecarSuffix, proof)
 	addCheck("cli-freshness", "CLI freshness sidecar", cliOK && freshOK, freshDetail)
 	sourceOK, sourceDetail := sourceTreeCheck(ctx, receipt.SourceRoot, proof)
 	addCheck("source-tree", "Authenticated source tree", sourceOK, sourceDetail)
@@ -838,9 +913,9 @@ func inspectFullSetup(ctx context.Context, home string, lookPath func(string) (s
 	digestOK, digestDetail := sourceDigestCheck(home, receipt, proof)
 	addCheck("source-digest", "Source digest binding", sourceOK && digestOK, digestDetail)
 	installDir := receipt.InstallDir
-	bridgeOK, bridgeDetail := verifyInstalledAsset(filepath.Join(installDir, bridgeName), publicbundle.BridgeCLIAssetName(target), proof)
+	bridgeOK, bridgeDetail := verifyInstalledAsset(ctx, filepath.Join(installDir, bridgeName), publicbundle.BridgeCLIAssetName(target), proof)
 	addCheck("bridge-cli", "Bridge CLI", bridgeOK, bridgeDetail)
-	agentOK, agentDetail := verifyInstalledAsset(filepath.Join(installDir, agentName), publicbundle.AgentAssetName(target), proof)
+	agentOK, agentDetail := verifyInstalledAsset(ctx, filepath.Join(installDir, agentName), publicbundle.AgentAssetName(target), proof)
 	addCheck("agent-binary", "Bridge agent", agentOK, agentDetail)
 	sidecarsOK := true
 	var sidecarDetail []string
@@ -848,7 +923,7 @@ func inspectFullSetup(ctx context.Context, home string, lookPath func(string) (s
 		{bridgeName, publicbundle.BridgeCLIAssetName(target)},
 		{agentName, publicbundle.AgentAssetName(target)},
 	} {
-		ok, detail := verifyInstalledAsset(filepath.Join(installDir, spec.name+publicbundle.SidecarSuffix), spec.asset+publicbundle.SidecarSuffix, proof)
+		ok, detail := verifyInstalledAsset(ctx, filepath.Join(installDir, spec.name+publicbundle.SidecarSuffix), spec.asset+publicbundle.SidecarSuffix, proof)
 		if !ok {
 			sidecarsOK = false
 			sidecarDetail = append(sidecarDetail, detail)
@@ -861,9 +936,9 @@ func inspectFullSetup(ctx context.Context, home string, lookPath func(string) (s
 			addCheck("companion-binary", "Desktop companion", false, companionErr.Error())
 		} else if published {
 			companionAsset := publicbundle.CompanionAssetName(target)
-			companionOK, companionDetail := verifyInstalledAsset(filepath.Join(installDir, publicbundle.WindowsCompanion), companionAsset, proof)
+			companionOK, companionDetail := verifyInstalledAsset(ctx, filepath.Join(installDir, publicbundle.WindowsCompanion), companionAsset, proof)
 			addCheck("companion-binary", "Desktop companion", companionOK, companionDetail)
-			sidecarOK, sidecarDetail := verifyInstalledAsset(filepath.Join(installDir, publicbundle.WindowsCompanion+publicbundle.SidecarSuffix), companionAsset+publicbundle.SidecarSuffix, proof)
+			sidecarOK, sidecarDetail := verifyInstalledAsset(ctx, filepath.Join(installDir, publicbundle.WindowsCompanion+publicbundle.SidecarSuffix), companionAsset+publicbundle.SidecarSuffix, proof)
 			addCheck("companion-sidecar", "Desktop companion freshness sidecar", companionOK && sidecarOK, sidecarDetail)
 		}
 	}
@@ -874,15 +949,19 @@ func inspectFullSetup(ctx context.Context, home string, lookPath func(string) (s
 		{loopName, publicbundle.AutohealLoopAssetName(target)},
 		{loopManifestName, publicbundle.AutohealLoopManifestAssetName(target)},
 	} {
-		ok, detail := verifyInstalledAsset(filepath.Join(installDir, spec.name), spec.asset, proof)
+		ok, detail := verifyInstalledAsset(ctx, filepath.Join(installDir, spec.name), spec.asset, proof)
 		if !ok {
 			supportOK = false
 			supportDetail = append(supportDetail, detail)
 		}
 	}
 	addCheck("support-artifacts", "Support artifacts", supportOK, strings.Join(supportDetail, "; "))
-	resourcesOK, resourcesDetail := resourceArtifactsCheck(home, target, proof)
+	resourcesOK, resourcesDetail := resourceArtifactsCheck(ctx, home, target, proof)
 	addCheck("resource-artifacts", "Managed-service artifacts", resourcesOK, resourcesDetail)
+	if err := ctx.Err(); err != nil {
+		readiness.Checks = checks
+		return readiness, inspection, err
+	}
 	ownershipOK, missingOwnership, ownershipDetail := ownershipCheck(home, receipt, target, proof)
 	addCheck("ownership-ledger", "Removal ownership record", ownershipOK, ownershipDetail)
 	readiness.Checks = checks
@@ -894,7 +973,7 @@ func inspectFullSetup(ctx context.Context, home string, lookPath func(string) (s
 		readiness.Removal.Detail = "Some installed paths are missing from the ownership ledger; removal through the existing owner would be incomplete."
 	}
 	if profileOK {
-		readiness.Dependencies = fullSetupDependencies(profile, lookPath)
+		readiness.Dependencies = fullSetupDependencies(profile, lookPath, nil)
 		for _, dep := range readiness.Dependencies {
 			if !dep.Present {
 				readiness.MissingDependencies = append(readiness.MissingDependencies, dep.Name)
@@ -934,6 +1013,40 @@ func inspectFullSetup(ctx context.Context, home string, lookPath func(string) (s
 		}
 		return readiness, inspection, nil
 	}
+	if inspection.setupFailure != nil {
+		readiness.State = "setup-failed"
+		readiness.Message = fullSetupSetupFailureMessage(*inspection.setupFailure)
+		readiness.Blockers = append(readiness.Blockers, FullSetupBlocker{
+			Code: "setup-failed", Owner: "releaseinstall", Recoverable: true, Detail: readiness.Message,
+		})
+		for _, check := range checks {
+			if check.Required && !check.OK {
+				readiness.Blockers = append(readiness.Blockers, FullSetupBlocker{Code: "check-failed:" + check.ID, Owner: "releaseinstall", Recoverable: true, Detail: check.Detail})
+			}
+		}
+		return readiness, inspection, nil
+	}
+	if inspection.pending {
+		readiness.State = "damaged"
+		readiness.Message = "A full setup operation is pending or its state record is unreadable; repeat the same reviewed plan to recover."
+		for _, check := range checks {
+			if check.Required && !check.OK {
+				readiness.Blockers = append(readiness.Blockers, FullSetupBlocker{Code: "check-failed:" + check.ID, Owner: "releaseinstall", Recoverable: true, Detail: check.Detail})
+			}
+		}
+		return readiness, inspection, nil
+	}
+	if proof == nil || !proof.Identity.SetupCompleted {
+		readiness.State = "installed"
+		readiness.Message = "The full local files are intact, but the reviewed setup has not completed for this installation. Review and run the same full setup with setup enabled to complete this host."
+		readiness.Blockers = append(readiness.Blockers, FullSetupBlocker{Code: "setup-not-completed", Owner: "releaseinstall", Recoverable: true, Detail: readiness.Message})
+		for _, dep := range readiness.Dependencies {
+			if !dep.Present {
+				readiness.Blockers = append(readiness.Blockers, FullSetupBlocker{Code: "missing-dependency:" + dep.Name, Owner: "full-setup-profile", Recoverable: true, Detail: dep.Detail})
+			}
+		}
+		return readiness, inspection, nil
+	}
 	if len(readiness.MissingDependencies) > 0 {
 		readiness.State = "installed"
 		readiness.Message = "The full local files are intact, but required tools are missing: " + strings.Join(readiness.MissingDependencies, ", ") + "."
@@ -947,11 +1060,14 @@ func inspectFullSetup(ctx context.Context, home string, lookPath func(string) (s
 	readiness.State = "ready"
 	readiness.FullHost = true
 	readiness.Ready = true
-	readiness.Message = "The full local Vrooli host and its required profile tools are ready."
+	readiness.Message = "The local Vrooli source and required tools are ready for this account. Services and apps are configured separately."
 	return readiness, inspection, nil
 }
 
-func verifyInstalledAsset(path, asset string, proof *fullSetupProof) (bool, string) {
+func verifyInstalledAsset(ctx context.Context, path, asset string, proof *fullSetupProof) (bool, string) {
+	if err := ctx.Err(); err != nil {
+		return false, fmt.Sprintf("verification stopped: %v", err)
+	}
 	if strings.TrimSpace(path) == "" {
 		return false, "path is not recorded"
 	}
@@ -972,7 +1088,7 @@ func verifyInstalledAsset(path, asset string, proof *fullSetupProof) (bool, stri
 	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() <= 0 {
 		return false, fmt.Sprintf("not a non-empty regular file: %s", path)
 	}
-	actual, err := hashRegularFileStreaming(context.Background(), path, info)
+	actual, err := hashRegularFileStreaming(ctx, path, info, nil)
 	if err != nil {
 		return false, fmt.Sprintf("could not verify %s: %v", path, err)
 	}
@@ -1069,7 +1185,7 @@ func sourceDigestCheck(home string, receipt Receipt, proof *fullSetupProof) (boo
 	return true, "source tree is bound to the recorded release source digest"
 }
 
-func resourceArtifactsCheck(home string, target publicbundle.Target, proof *fullSetupProof) (bool, string) {
+func resourceArtifactsCheck(ctx context.Context, home string, target publicbundle.Target, proof *fullSetupProof) (bool, string) {
 	if proof == nil {
 		return false, "resource artifacts cannot be verified without signed installation evidence"
 	}
@@ -1084,7 +1200,7 @@ func resourceArtifactsCheck(home string, target publicbundle.Target, proof *full
 	root := nodestate.RuntimeArtifactsDir(home)
 	for _, artifact := range artifacts {
 		destination := filepath.Join(root, artifact.Name, artifact.Version, artifact.Asset)
-		ok, detail := verifyInstalledAsset(destination, artifact.Asset, proof)
+		ok, detail := verifyInstalledAsset(ctx, destination, artifact.Asset, proof)
 		if !ok {
 			failures = append(failures, detail)
 		}

@@ -82,27 +82,27 @@ func loadReleaseInfo(data []byte) (ReleaseInfo, error) {
 
 func validateReleaseInfo(info ReleaseInfo, manifest Manifest, target publicbundle.Target) error {
 	if info.SchemaVersion != 1 {
-		return fmt.Errorf("unsupported release provenance schema %d", info.SchemaVersion)
+		return discoveryError(ErrReleaseMalformed, fmt.Errorf("unsupported release provenance schema %d", info.SchemaVersion))
 	}
 	if strings.TrimSpace(info.Version) == "" {
-		return errors.New("release provenance has no version")
+		return discoveryError(ErrReleaseMalformed, errors.New("release provenance has no version"))
 	}
 	if info.Channel != ChannelRelease && info.Channel != ChannelEdge {
-		return fmt.Errorf("release provenance has invalid channel %q", info.Channel)
+		return discoveryError(ErrReleaseMalformed, fmt.Errorf("release provenance has invalid channel %q", info.Channel))
 	}
 	if !isHexRevision(info.Revision) {
-		return fmt.Errorf("release provenance has invalid revision %q", info.Revision)
+		return discoveryError(ErrReleaseMalformed, fmt.Errorf("release provenance has invalid revision %q", info.Revision))
 	}
 	sourceDigest, hasSource := manifest[SourceAsset]
 	if hasSource && !strings.EqualFold(info.SourceSHA256, sourceDigest) {
-		return fmt.Errorf("release provenance source digest %q does not match authenticated source archive %q", info.SourceSHA256, sourceDigest)
+		return discoveryError(ErrReleaseIncomplete, fmt.Errorf("release provenance source digest %q does not match authenticated source archive %q", info.SourceSHA256, sourceDigest))
 	}
 	if !hasSource && info.SourceSHA256 != "" {
-		return errors.New("release provenance names a source digest but the manifest has no source archive")
+		return discoveryError(ErrReleaseIncomplete, errors.New("release provenance names a source digest but the manifest has no source archive"))
 	}
 	targetName := target.OS + "/" + target.Arch
 	if len(info.Targets) == 0 {
-		return errors.New("release provenance has no target matrix")
+		return discoveryError(ErrReleaseUnsupported, errors.New("release provenance has no target matrix"))
 	}
 	found := false
 	for _, candidate := range info.Targets {
@@ -112,7 +112,7 @@ func validateReleaseInfo(info ReleaseInfo, manifest Manifest, target publicbundl
 		}
 	}
 	if !found {
-		return fmt.Errorf("release provenance does not include target %s", targetName)
+		return discoveryError(ErrReleaseUnsupported, fmt.Errorf("release provenance does not include target %s", targetName))
 	}
 	return nil
 }

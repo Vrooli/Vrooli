@@ -147,18 +147,42 @@ type JobStatus struct {
 	Last   *JobRun   `json:"last,omitempty"`
 }
 
+// Config configures a Door for an embedded caller or an isolated test.
+// Zero fields keep the defaults of Open.
+type Config struct {
+	DBPath string
+	Now    func() time.Time
+	State  *operatorstate.Service
+	// RunEmbeddedJob dispatches an already hosted app's approved command in
+	// process. When omitted, the clock wakes the app and runs its CLI.
+	RunEmbeddedJob func(ctx context.Context, app string, command []string) ([]byte, error)
+}
+
 // Door answers for one installation. The zero value is not usable; call Open.
 type Door struct {
-	root, home string
-	now        func() time.Time
-	// The rest is set only by tests.
-	dbPath  string
-	state   *operatorstate.Service
-	command func(ctx context.Context, args ...string) ([]byte, error)
+	root, home     string
+	now            func() time.Time
+	runEmbeddedJob func(context.Context, string, []string) ([]byte, error)
+	dbPath         string
+	state          *operatorstate.Service
+	command        func(ctx context.Context, args ...string) ([]byte, error)
 }
 
 // Open names the installation: the repository root and the user's home folder.
 // It touches nothing; a computer where nothing was recorded yet reads as empty.
 func Open(root, home string) *Door {
-	return &Door{root: filepath.Clean(root), home: filepath.Clean(home), now: time.Now}
+	return OpenWith(root, home, Config{})
+}
+
+// OpenWith is Open with an explicit runtime record, clock, settings service and
+// embedded job runner. Production uses Open; isolated callers provide their own.
+func OpenWith(root, home string, cfg Config) *Door {
+	now := cfg.Now
+	if now == nil {
+		now = time.Now
+	}
+	return &Door{
+		root: filepath.Clean(root), home: filepath.Clean(home), now: now,
+		dbPath: cfg.DBPath, state: cfg.State, runEmbeddedJob: cfg.RunEmbeddedJob,
+	}
 }

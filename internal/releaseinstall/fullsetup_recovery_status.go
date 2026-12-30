@@ -146,8 +146,8 @@ func fullSetupRetainedGenerationForReview(home, manifest string) (bool, string) 
 		record.Target != currentTarget() {
 		return false, FullSetupRecoveryProblemRetainedUnreadable
 	}
-	profile, err := setupcontract.Resolve(record.Profile)
-	if err != nil || profile.Name != record.Profile || profile.Name == setupcontract.ProfileMinimal {
+	profile, err := setupcontract.ResolveAccount(record.Profile)
+	if err != nil || profile.Name != record.Profile {
 		return false, FullSetupRecoveryProblemRetainedUnreadable
 	}
 	filesDir := filepath.Join(dir, fullSetupGenerationFilesName)

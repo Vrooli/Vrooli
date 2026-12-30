@@ -187,7 +187,7 @@ func TestWindowsSandboxGuestStatusContract(t *testing.T) {
 		guestExitWritable:         "guest input is writable",
 		guestExitWriteProbe:       "guest input write probe failed",
 		guestExitTree:             "staged tree verification failed",
-		guestExitProfile:          "private trial profile creation failed",
+		guestExitProfileDirectory: "private trial directory creation or verification failed",
 		guestExitLifetime:         "supervisor lifetime handle check failed",
 		guestExitStartup:          "packaged API startup failed",
 		guestExitContainment:      "packaged API containment failed",
@@ -201,6 +201,7 @@ func TestWindowsSandboxGuestStatusContract(t *testing.T) {
 		guestExitPostShutdown:     "packaged API continued after shutdown",
 		guestExitStage:            "staged desktop entry verification failed",
 		guestExitUnclassified:     "unclassified guest probe failure",
+		guestExitProfileProof:     "private trial proof file publication failed",
 	}
 	labels := map[string]int{}
 	for code, want := range expected {
@@ -216,7 +217,7 @@ func TestWindowsSandboxGuestStatusContract(t *testing.T) {
 		}
 		labels[want] = code
 	}
-	for _, code := range []int{0, 20, 42, 99, 100, 0x4000, 0x7fff} {
+	for _, code := range []int{0, 20, 43, 99, 100, 0x4000, 0x7fff} {
 		if _, ok := guestExitLabel(code); ok {
 			t.Fatalf("non-failure status %d has a failure label", code)
 		}

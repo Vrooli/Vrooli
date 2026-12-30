@@ -26,6 +26,16 @@ class CompanionChoiceState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     COMPANION_CHOICE_STATE_BLOCKED: _ClassVar[CompanionChoiceState]
     COMPANION_CHOICE_STATE_UNSUPPORTED: _ClassVar[CompanionChoiceState]
 
+class ReleaseCheckOutcome(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    RELEASE_CHECK_OUTCOME_UNSPECIFIED: _ClassVar[ReleaseCheckOutcome]
+    RELEASE_CHECK_OUTCOME_FOUND: _ClassVar[ReleaseCheckOutcome]
+    RELEASE_CHECK_OUTCOME_NO_STABLE_RELEASE: _ClassVar[ReleaseCheckOutcome]
+    RELEASE_CHECK_OUTCOME_UNSUPPORTED: _ClassVar[ReleaseCheckOutcome]
+    RELEASE_CHECK_OUTCOME_OFFLINE: _ClassVar[ReleaseCheckOutcome]
+    RELEASE_CHECK_OUTCOME_STALE: _ClassVar[ReleaseCheckOutcome]
+    RELEASE_CHECK_OUTCOME_REFUSED: _ClassVar[ReleaseCheckOutcome]
+
 class FullSetupRecoveryState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     FULL_SETUP_RECOVERY_STATE_UNSPECIFIED: _ClassVar[FullSetupRecoveryState]
@@ -44,6 +54,13 @@ COMPANION_CHOICE_STATE_OFF: CompanionChoiceState
 COMPANION_CHOICE_STATE_AVAILABLE: CompanionChoiceState
 COMPANION_CHOICE_STATE_BLOCKED: CompanionChoiceState
 COMPANION_CHOICE_STATE_UNSUPPORTED: CompanionChoiceState
+RELEASE_CHECK_OUTCOME_UNSPECIFIED: ReleaseCheckOutcome
+RELEASE_CHECK_OUTCOME_FOUND: ReleaseCheckOutcome
+RELEASE_CHECK_OUTCOME_NO_STABLE_RELEASE: ReleaseCheckOutcome
+RELEASE_CHECK_OUTCOME_UNSUPPORTED: ReleaseCheckOutcome
+RELEASE_CHECK_OUTCOME_OFFLINE: ReleaseCheckOutcome
+RELEASE_CHECK_OUTCOME_STALE: ReleaseCheckOutcome
+RELEASE_CHECK_OUTCOME_REFUSED: ReleaseCheckOutcome
 FULL_SETUP_RECOVERY_STATE_UNSPECIFIED: FullSetupRecoveryState
 FULL_SETUP_RECOVERY_STATE_NONE: FullSetupRecoveryState
 FULL_SETUP_RECOVERY_STATE_RETAINED: FullSetupRecoveryState
@@ -496,6 +513,60 @@ class ConfirmCompanionChoiceResponse(_message.Message):
     changed: bool
     def __init__(self, computer: _Optional[_Union[_library_pb2.Computer, _Mapping]] = ..., plan: _Optional[_Union[CompanionChoicePlan, _Mapping]] = ..., status: _Optional[_Union[CompanionChoiceStatus, _Mapping]] = ..., changed: _Optional[bool] = ...) -> None: ...
 
+class CheckReleaseRequest(_message.Message):
+    __slots__ = ("target", "source_id", "profile", "version")
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_ID_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_FIELD_NUMBER: _ClassVar[int]
+    VERSION_FIELD_NUMBER: _ClassVar[int]
+    target: str
+    source_id: str
+    profile: str
+    version: str
+    def __init__(self, target: _Optional[str] = ..., source_id: _Optional[str] = ..., profile: _Optional[str] = ..., version: _Optional[str] = ...) -> None: ...
+
+class CheckedRelease(_message.Message):
+    __slots__ = ("source_id", "version", "revision", "channel", "built_at", "source_digest", "publisher", "manifest_sha256", "target_os", "target_arch", "profile", "targets")
+    SOURCE_ID_FIELD_NUMBER: _ClassVar[int]
+    VERSION_FIELD_NUMBER: _ClassVar[int]
+    REVISION_FIELD_NUMBER: _ClassVar[int]
+    CHANNEL_FIELD_NUMBER: _ClassVar[int]
+    BUILT_AT_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    PUBLISHER_FIELD_NUMBER: _ClassVar[int]
+    MANIFEST_SHA256_FIELD_NUMBER: _ClassVar[int]
+    TARGET_OS_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ARCH_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_FIELD_NUMBER: _ClassVar[int]
+    TARGETS_FIELD_NUMBER: _ClassVar[int]
+    source_id: str
+    version: str
+    revision: str
+    channel: str
+    built_at: str
+    source_digest: str
+    publisher: str
+    manifest_sha256: str
+    target_os: str
+    target_arch: str
+    profile: str
+    targets: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, source_id: _Optional[str] = ..., version: _Optional[str] = ..., revision: _Optional[str] = ..., channel: _Optional[str] = ..., built_at: _Optional[str] = ..., source_digest: _Optional[str] = ..., publisher: _Optional[str] = ..., manifest_sha256: _Optional[str] = ..., target_os: _Optional[str] = ..., target_arch: _Optional[str] = ..., profile: _Optional[str] = ..., targets: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class CheckReleaseResponse(_message.Message):
+    __slots__ = ("computer", "outcome", "release", "advice_only", "detail")
+    COMPUTER_FIELD_NUMBER: _ClassVar[int]
+    OUTCOME_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_FIELD_NUMBER: _ClassVar[int]
+    ADVICE_ONLY_FIELD_NUMBER: _ClassVar[int]
+    DETAIL_FIELD_NUMBER: _ClassVar[int]
+    computer: _library_pb2.Computer
+    outcome: ReleaseCheckOutcome
+    release: CheckedRelease
+    advice_only: bool
+    detail: str
+    def __init__(self, computer: _Optional[_Union[_library_pb2.Computer, _Mapping]] = ..., outcome: _Optional[_Union[ReleaseCheckOutcome, str]] = ..., release: _Optional[_Union[CheckedRelease, _Mapping]] = ..., advice_only: _Optional[bool] = ..., detail: _Optional[str] = ...) -> None: ...
+
 class FullSetupReleaseSource(_message.Message):
     __slots__ = ("id", "name", "detail")
     ID_FIELD_NUMBER: _ClassVar[int]
@@ -613,16 +684,18 @@ class FullSetupFootprint(_message.Message):
     def __init__(self, source_archive_bytes: _Optional[int] = ..., source_expanded_bytes: _Optional[int] = ..., installed_bytes: _Optional[int] = ..., reserve_bytes: _Optional[int] = ..., volumes: _Optional[_Iterable[_Union[ManagedVolume, _Mapping]]] = ..., unknowns: _Optional[_Iterable[_Union[FullSetupUnknown, _Mapping]]] = ...) -> None: ...
 
 class FullSetupDependency(_message.Message):
-    __slots__ = ("name", "required_by", "present", "detail")
+    __slots__ = ("name", "required_by", "present", "detail", "required_version")
     NAME_FIELD_NUMBER: _ClassVar[int]
     REQUIRED_BY_FIELD_NUMBER: _ClassVar[int]
     PRESENT_FIELD_NUMBER: _ClassVar[int]
     DETAIL_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_VERSION_FIELD_NUMBER: _ClassVar[int]
     name: str
     required_by: str
     present: bool
     detail: str
-    def __init__(self, name: _Optional[str] = ..., required_by: _Optional[str] = ..., present: _Optional[bool] = ..., detail: _Optional[str] = ...) -> None: ...
+    required_version: str
+    def __init__(self, name: _Optional[str] = ..., required_by: _Optional[str] = ..., present: _Optional[bool] = ..., detail: _Optional[str] = ..., required_version: _Optional[str] = ...) -> None: ...
 
 class FullSetupApprovalBoundary(_message.Message):
     __slots__ = ("code", "scope", "detail", "included", "requires_separate_approval")

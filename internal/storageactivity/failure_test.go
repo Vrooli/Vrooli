@@ -21,3 +21,10 @@ func TestFailureDetailPreservesOnlyProcessStageAndCause(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestMappingLimitDetail(t *testing.T) {
+	err := &os.PathError{Op: "read", Path: "/proc/123/maps", Err: errMappingsLimit}
+	if got := FailureDetail(err); got != "process 123 maps: size limit exceeded" {
+		t.Fatalf("detail=%q", got)
+	}
+}

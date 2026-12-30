@@ -95,12 +95,15 @@ func fullSetupProofExpectedFiles(home string, target publicbundle.Target, instal
 	return files, nil
 }
 
-func fullSetupTargetArtifactSpecs(home string, target publicbundle.Target, installDir, binaryPath string, proof *fullSetupProof) ([]FullSetupGenerationFile, error) {
+func fullSetupTargetArtifactSpecs(ctx context.Context, home string, target publicbundle.Target, installDir, binaryPath string, proof *fullSetupProof) ([]FullSetupGenerationFile, error) {
 	files, err := fullSetupProofExpectedFiles(home, target, installDir, binaryPath, proof)
 	if err != nil {
 		return nil, err
 	}
 	for i := range files {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		info, err := os.Lstat(files[i].Path)
 		if err != nil {
 			return nil, fmt.Errorf("installed %s: %w", files[i].Asset, err)
@@ -111,7 +114,7 @@ func fullSetupTargetArtifactSpecs(home string, target publicbundle.Target, insta
 		if uint32(info.Mode().Perm()) != files[i].Mode {
 			return nil, fmt.Errorf("installed %s has changed file permissions", files[i].Asset)
 		}
-		digest, err := fileSHA256(files[i].Path)
+		digest, err := hashRegularFileStreaming(ctx, files[i].Path, info, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -205,7 +208,7 @@ func captureFullSetupGeneration(ctx context.Context, home string, anchor []byte,
 	if binding != identity.AccountBinding {
 		return fullSetupGenerationRecord{}, readiness, errors.New("the signed installation evidence belongs to a different account or location")
 	}
-	files, err := fullSetupTargetArtifactSpecs(home, target, receipt.InstallDir, receipt.BinaryPath, proof)
+	files, err := fullSetupTargetArtifactSpecs(ctx, home, target, receipt.InstallDir, receipt.BinaryPath, proof)
 	if err != nil {
 		return fullSetupGenerationRecord{}, readiness, err
 	}
@@ -261,7 +264,22 @@ func writePrivateStagedFile(path string, raw []byte) error {
 	return nil
 }
 
-func copyFileWithExpectedDigest(source, destination, expected string) (int64, error) {
+type fullSetupContextReader struct {
+	ctx context.Context
+	r   io.Reader
+}
+
+func (r fullSetupContextReader) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.r.Read(p)
+}
+
+func copyFileWithExpectedDigest(ctx context.Context, source, destination, expected string) (int64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
 	in, err := os.Open(source)
 	if err != nil {
 		return 0, err
@@ -270,12 +288,15 @@ func copyFileWithExpectedDigest(source, destination, expected string) (int64, er
 	if err := config.EnsurePrivateDirectory(filepath.Dir(destination), config.PrivatePathPolicy{}); err != nil {
 		return 0, err
 	}
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
 	out, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return 0, err
 	}
 	hasher := sha256.New()
-	written, copyErr := io.Copy(io.MultiWriter(out, hasher), in)
+	written, copyErr := io.CopyBuffer(io.MultiWriter(out, hasher), fullSetupContextReader{ctx: ctx, r: in}, make([]byte, 64<<10))
 	syncErr := out.Sync()
 	closeErr := out.Close()
 	if err := errors.Join(copyErr, syncErr, closeErr); err != nil {
@@ -290,8 +311,14 @@ func copyFileWithExpectedDigest(source, destination, expected string) (int64, er
 // persistFullSetupGeneration retains one verified signed generation privately
 // and idempotently. An existing snapshot is verified, never overwritten.
 func persistFullSetupGeneration(ctx context.Context, home string, anchor []byte, target publicbundle.Target, lookPath func(string) (string, error)) (FullSetupGenerationRef, error) {
+	if err := ctx.Err(); err != nil {
+		return FullSetupGenerationRef{}, err
+	}
 	record, _, err := captureFullSetupGeneration(ctx, home, anchor, target, lookPath, true)
 	if err != nil {
+		return FullSetupGenerationRef{}, err
+	}
+	if err := ctx.Err(); err != nil {
 		return FullSetupGenerationRef{}, err
 	}
 	root := fullSetupGenerationRoot(home)
@@ -302,20 +329,29 @@ func persistFullSetupGeneration(ctx context.Context, home string, anchor []byte,
 		return FullSetupGenerationRef{}, err
 	}
 	final := fullSetupGenerationDir(home, record.ManifestSHA256)
+	replaceExisting := false
+	var existingRecord fullSetupGenerationRecord
 	if _, err := os.Lstat(final); err == nil {
 		stored, _, err := verifyStoredFullSetupGeneration(ctx, home, anchor, target, record.ManifestSHA256)
 		if err != nil {
 			return FullSetupGenerationRef{}, fmt.Errorf("verify existing retained generation: %w", err)
 		}
-		if stored.SnapshotSHA256 != record.SnapshotSHA256 {
+		if stored.SnapshotSHA256 == record.SnapshotSHA256 {
+			if err := (Options{Home: home}).recordInstall(cliinstall.InstallEntry{
+				Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryDirectory, Path: final, Prefix: root,
+			}); err != nil {
+				return FullSetupGenerationRef{}, err
+			}
+			return fullSetupGenerationRefFromRecord(stored), nil
+		}
+		if !fullSetupGenerationCoreEqual(stored, record) {
 			return FullSetupGenerationRef{}, errors.New("the retained signed generation no longer matches the verified current installation")
 		}
-		if err := (Options{Home: home}).recordInstall(cliinstall.InstallEntry{
-			Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryDirectory, Path: final, Prefix: root,
-		}); err != nil {
-			return FullSetupGenerationRef{}, err
-		}
-		return fullSetupGenerationRefFromRecord(stored), nil
+		// The same release and files are unchanged; only recorded local
+		// evidence (for example setup completion after a files-only install)
+		// changed. Replace the snapshot with the verified current evidence.
+		replaceExisting = true
+		existingRecord = stored
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return FullSetupGenerationRef{}, err
 	}
@@ -331,7 +367,7 @@ func persistFullSetupGeneration(ctx context.Context, home string, anchor []byte,
 	}()
 	for _, file := range record.Files {
 		destination := filepath.Join(stage, filepath.FromSlash(file.Stored))
-		if _, err := copyFileWithExpectedDigest(file.Path, destination, file.SHA256); err != nil {
+		if _, err := copyFileWithExpectedDigest(ctx, file.Path, destination, file.SHA256); err != nil {
 			return FullSetupGenerationRef{}, err
 		}
 	}
@@ -359,7 +395,18 @@ func persistFullSetupGeneration(ctx context.Context, home string, anchor []byte,
 	if err := config.SyncOwnedDirectoryChain(stage); err != nil {
 		return FullSetupGenerationRef{}, err
 	}
+	var quarantine string
+	if replaceExisting {
+		quarantine = filepath.Join(root, fullSetupGenerationStagePrefix+"replace-"+rand.Text())
+		if err := os.Rename(final, quarantine); err != nil {
+			return FullSetupGenerationRef{}, fmt.Errorf("prepare retained generation replacement: %w", err)
+		}
+	}
 	if err := config.PublishOwnedDirectory(stage, final); err != nil {
+		if quarantine != "" {
+			_ = os.Rename(quarantine, final)
+			return FullSetupGenerationRef{}, err
+		}
 		if errors.Is(err, os.ErrExist) {
 			stored, _, verifyErr := verifyStoredFullSetupGeneration(ctx, home, anchor, target, record.ManifestSHA256)
 			if verifyErr != nil {
@@ -382,12 +429,35 @@ func persistFullSetupGeneration(ctx context.Context, home string, anchor []byte,
 		Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryDirectory, Path: final, Prefix: root,
 	}); err != nil {
 		_ = removeVerifiedFullSetupGenerationTree(final, record)
+		if quarantine != "" {
+			_ = os.Rename(quarantine, final)
+		}
 		return FullSetupGenerationRef{}, errors.Join(err, errors.New("retained generation was not recorded and was safely removed"))
+	}
+	if quarantine != "" {
+		if err := removeVerifiedFullSetupGenerationTree(quarantine, existingRecord); err != nil {
+			return FullSetupGenerationRef{}, fmt.Errorf("remove replaced retained generation snapshot: %w", err)
+		}
 	}
 	return fullSetupGenerationRefFromRecord(record), nil
 }
 
+func fullSetupGenerationCoreEqual(a, b fullSetupGenerationRecord) bool {
+	normalize := func(record fullSetupGenerationRecord) string {
+		record.EvidenceDigest = ""
+		record.EvidenceBytes = 0
+		record.SnapshotSHA256 = ""
+		record.TotalBytes = 0
+		raw, _ := json.Marshal(record)
+		return string(raw)
+	}
+	return normalize(a) == normalize(b)
+}
+
 func verifyStoredFullSetupGeneration(ctx context.Context, home string, anchor []byte, target publicbundle.Target, manifestSHA string) (fullSetupGenerationRecord, *fullSetupProof, error) {
+	if err := ctx.Err(); err != nil {
+		return fullSetupGenerationRecord{}, nil, err
+	}
 	if !isHexSHA256(manifestSHA) {
 		return fullSetupGenerationRecord{}, nil, errors.New("a retained generation digest is required")
 	}
@@ -469,6 +539,9 @@ func verifyStoredFullSetupGeneration(ctx context.Context, home string, anchor []
 	}
 	expectedStored := map[string]bool{}
 	for _, file := range record.Files {
+		if err := ctx.Err(); err != nil {
+			return fullSetupGenerationRecord{}, nil, err
+		}
 		if !strings.HasPrefix(file.Stored, fullSetupGenerationFilesName+"/") ||
 			!filepath.IsLocal(filepath.FromSlash(file.Stored)) || file.Asset == "" ||
 			!isHexSHA256(file.SHA256) || file.Mode&^uint32(fullSetupGenerationModeMask) != 0 {
@@ -486,7 +559,7 @@ func verifyStoredFullSetupGeneration(ctx context.Context, home string, anchor []
 		if err := config.VerifyPrivatePath(path, info, config.PrivatePathPolicy{}); err != nil {
 			return fullSetupGenerationRecord{}, nil, err
 		}
-		digest, err := fileSHA256(path)
+		digest, err := hashRegularFileStreaming(ctx, path, info, nil)
 		if err != nil {
 			return fullSetupGenerationRecord{}, nil, err
 		}

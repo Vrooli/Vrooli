@@ -68,6 +68,8 @@ message TrafficBreakdownRow {
   int64 conversions = 4;
   int64 revenue_minor = 5;
   double share = 6;
+  // First paid Suite accounts linked to these first visitors in the same window.
+  optional int64 first_paid_suite_accounts = 7;
 }
 
 message GetTrafficBreakdownRequest {
@@ -76,6 +78,8 @@ message GetTrafficBreakdownRequest {
   string end_date = 3;
   int32 limit = 4;
   int32 window_days = 5;
+  // Include only stable visitor IDs first seen in retained human page views during this window.
+  bool first_visits_only = 6;
 }
 
 message GetTrafficBreakdownResponse {
@@ -85,6 +89,7 @@ message GetTrafficBreakdownResponse {
   string currency = 4;
   google.protobuf.Timestamp observed_at = 5;
   int64 other_visitors = 6;
+  bool first_visits_only = 7;
 }
 
 message TrafficSeriesPoint {

@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-28T22:16:21.725558127Z",
+  "last_run": "2026-12-30T03:45:21.049822942Z",
   "status": "critical",
   "measured": 4,
   "total": 4,
@@ -10,14 +10,14 @@
       "severity": "warning",
       "model": "0.180.0",
       "message": "codex selected CLI 0.177.3 is behind latest 0.180.0 (provisioning pin 0.166.0); qualify resource-codex update and retain rollback before activation",
-      "fingerprint": "model-policy-drift/v2/codex/f0a8f73301e7/upstream_cli_behind//0.180.0"
+      "fingerprint": "model-policy-drift/v2/codex/05a3ef23a581/upstream_cli_behind//0.180.0"
     },
     {
       "runner": "claude-code",
       "type": "catalog_stale",
       "severity": "warning",
-      "message": "catalog age is 19 days; staleness budget is 14 days",
-      "fingerprint": "model-policy-drift/v2/claude-code/d42f2f851004/catalog_stale//"
+      "message": "catalog age is 21 days; staleness budget is 14 days",
+      "fingerprint": "model-policy-drift/v2/claude-code/ac9b9eab17b0/catalog_stale//"
     },
     {
       "runner": "claude-code",
@@ -25,13 +25,13 @@
       "severity": "warning",
       "model": "2.1.358",
       "message": "claude-code selected CLI 2.1.354 is behind latest 2.1.358 (provisioning pin 2.1.185); qualify resource-claude-code update and retain rollback before activation",
-      "fingerprint": "model-policy-drift/v2/claude-code/d42f2f851004/upstream_cli_behind//2.1.358"
+      "fingerprint": "model-policy-drift/v2/claude-code/ac9b9eab17b0/upstream_cli_behind//2.1.358"
     },
     {
       "runner": "grok",
       "type": "catalog_stale",
       "severity": "error",
-      "message": "catalog age is 62 days; staleness budget is 14 days",
+      "message": "catalog age is 64 days; staleness budget is 14 days",
       "fingerprint": "model-policy-drift/v2/grok/53d02c37ff2c/catalog_stale//"
     },
     {
@@ -108,15 +108,15 @@
       "runner": "grok",
       "type": "upstream_cli_behind",
       "severity": "warning",
-      "model": "1.0.121",
-      "message": "grok selected CLI 1.0.77 is behind latest 1.0.121 (provisioning pin 0.2.72); qualify resource-grok update and retain rollback before activation",
-      "fingerprint": "model-policy-drift/v2/grok/53d02c37ff2c/upstream_cli_behind//1.0.121"
+      "model": "1.0.122",
+      "message": "grok selected CLI 1.0.77 is behind latest 1.0.122 (provisioning pin 0.2.72); qualify resource-grok update and retain rollback before activation",
+      "fingerprint": "model-policy-drift/v2/grok/53d02c37ff2c/upstream_cli_behind//1.0.122"
     }
   ],
   "reported": {
-    "model-policy-drift/v2/claude-code/d42f2f851004/catalog_stale//": "d2a58468-f6c6-4277-a996-e77afcd8497a",
-    "model-policy-drift/v2/claude-code/d42f2f851004/upstream_cli_behind//2.1.358": "b1a84ee1-a09a-47da-835e-483271b0c355",
-    "model-policy-drift/v2/codex/f0a8f73301e7/upstream_cli_behind//0.180.0": "6705c1ef-fa24-4a67-a4a7-5da334882ab4",
+    "model-policy-drift/v2/claude-code/ac9b9eab17b0/catalog_stale//": "cd9f3618-53af-4731-bc7a-80ae52d77706",
+    "model-policy-drift/v2/claude-code/ac9b9eab17b0/upstream_cli_behind//2.1.358": "dcd86e23-22f7-4bb1-a71d-8546d3bf16fb",
+    "model-policy-drift/v2/codex/05a3ef23a581/upstream_cli_behind//0.180.0": "f54dbf12-9341-4f78-a0a9-ff101afa8d3e",
     "model-policy-drift/v2/grok/53d02c37ff2c/catalog_stale//": "knw-1794355721526422584",
     "model-policy-drift/v2/grok/53d02c37ff2c/unconfirmed_primary_model/code.cheap/grok-build": "knw-1793453677280124026",
     "model-policy-drift/v2/grok/53d02c37ff2c/unconfirmed_primary_model/code.default/grok-build": "knw-1793453679522852386",
@@ -124,7 +124,7 @@
     "model-policy-drift/v2/grok/53d02c37ff2c/unconfirmed_primary_model/code.inspection/grok-build": "knw-1793453683994137619",
     "model-policy-drift/v2/grok/53d02c37ff2c/unconfirmed_primary_model/code.judgment/grok-build": "knw-1793453686245390962",
     "model-policy-drift/v2/grok/53d02c37ff2c/unconfirmed_primary_model/code.smart/grok-build": "knw-1793453688481505467",
-    "model-policy-drift/v2/grok/53d02c37ff2c/upstream_cli_behind//1.0.121": "a601883b-0171-4464-9c4f-34e13119111a",
+    "model-policy-drift/v2/grok/53d02c37ff2c/upstream_cli_behind//1.0.122": "977a0ea0-6523-456f-8ad0-345a9a4cf633",
     "model-policy-drift/v2/grok/catalog/53d02c37ff2c/5bef42083bc6": "knw-1793453674969563090"
   },
   "interval_hours": 24

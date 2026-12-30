@@ -659,33 +659,13 @@ func decisionKey(decision UninstallDecision) string {
 // checked safely without granting any mutation capability. It never invokes
 // the remover and never re-runs discovery.
 func (s *uninstallService) Verify(request UninstallRequest) (UninstallVerification, error) {
-	if request.Mode != UninstallVerifyMode || !isPlanID(request.PlanID) {
-		return UninstallVerification{}, &SafetyError{Code: "plan_required", Detail: "--verify requires a valid plan id"}
+	plan, err := s.loadVerificationPlan(request)
+	if err != nil {
+		return UninstallVerification{}, err
 	}
 	target, err := s.confirmTarget(request.ConfirmTarget)
 	if err != nil {
 		return UninstallVerification{}, err
-	}
-	path, err := s.planPath(request.PlanID)
-	if err != nil {
-		return UninstallVerification{}, err
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return UninstallVerification{}, &SafetyError{Code: "plan_unavailable", Path: path, Detail: err.Error()}
-	}
-	var plan UninstallPlan
-	if err := json.Unmarshal(data, &plan); err != nil {
-		return UninstallVerification{}, &SafetyError{Code: "plan_invalid", Path: path, Detail: err.Error()}
-	}
-	if plan.ID != request.PlanID || plan.Version != planVersion || plan.Target != target || (request.Scope != "" && request.Scope != plan.Scope) {
-		return UninstallVerification{}, &SafetyError{Code: "plan_stale", Path: path, Detail: "plan identity, target, or scope no longer matches"}
-	}
-	if plan.PlanHash == "" || plan.PlanHash != ComputePlanHash(plan) {
-		return UninstallVerification{}, &SafetyError{Code: "plan_stale", Path: path, Detail: "resolved artifact list hash changed"}
-	}
-	if strings.TrimSpace(request.ReviewVersion) != "" && strings.TrimSpace(request.ReviewVersion) != s.ReviewVersion(plan) {
-		return UninstallVerification{}, &SafetyError{Code: "plan_stale", Path: path, Detail: "review version no longer matches the frozen plan"}
 	}
 	verification := UninstallVerification{
 		PlanID: plan.ID, PlanHash: plan.PlanHash, Target: target, Scope: plan.Scope,
@@ -719,6 +699,41 @@ func (s *uninstallService) Verify(request UninstallRequest) (UninstallVerificati
 		}
 	}
 	return verification, nil
+}
+
+// loadVerificationPlan authenticates one frozen plan for read-only
+// observation without constructing a remover or trusting client-supplied
+// paths. Observation uses only the frozen entries stored by the owner.
+func (s *uninstallService) loadVerificationPlan(request UninstallRequest) (UninstallPlan, error) {
+	if request.Mode != UninstallVerifyMode || !isPlanID(request.PlanID) {
+		return UninstallPlan{}, &SafetyError{Code: "plan_required", Detail: "--verify requires a valid plan id"}
+	}
+	target, err := s.confirmTarget(request.ConfirmTarget)
+	if err != nil {
+		return UninstallPlan{}, err
+	}
+	path, err := s.planPath(request.PlanID)
+	if err != nil {
+		return UninstallPlan{}, err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return UninstallPlan{}, &SafetyError{Code: "plan_unavailable", Path: path, Detail: err.Error()}
+	}
+	var plan UninstallPlan
+	if err := json.Unmarshal(data, &plan); err != nil {
+		return UninstallPlan{}, &SafetyError{Code: "plan_invalid", Path: path, Detail: err.Error()}
+	}
+	if plan.ID != request.PlanID || plan.Version != planVersion || plan.Target != target || (request.Scope != "" && request.Scope != plan.Scope) {
+		return UninstallPlan{}, &SafetyError{Code: "plan_stale", Path: path, Detail: "plan identity, target, or scope no longer matches"}
+	}
+	if plan.PlanHash == "" || plan.PlanHash != ComputePlanHash(plan) {
+		return UninstallPlan{}, &SafetyError{Code: "plan_stale", Path: path, Detail: "resolved artifact list hash changed"}
+	}
+	if strings.TrimSpace(request.ReviewVersion) != "" && strings.TrimSpace(request.ReviewVersion) != s.ReviewVersion(plan) {
+		return UninstallPlan{}, &SafetyError{Code: "plan_stale", Path: path, Detail: "review version no longer matches the frozen plan"}
+	}
+	return plan, nil
 }
 
 func (s *uninstallService) writeUninstallPlan(plan UninstallPlan) error {

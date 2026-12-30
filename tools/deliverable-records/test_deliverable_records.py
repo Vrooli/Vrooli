@@ -547,6 +547,28 @@ class DeliverableRecordsTests(unittest.TestCase):
                                                 "at": "2026-12-01T10:00:00Z"})
         return recorded
 
+    def test_recover_primary_preserves_other_version_at_shared_path(self):
+        self.register()
+        source = self.owner / "work.png"
+        archive = self.owner / "old.png"
+        original = source.read_bytes()
+        source.write_bytes(PNG + b"new")
+        self.register(version="v2", path="work.png")
+        archive.write_bytes(b"x" * len(original))
+        def recover():
+            return records.recover_primary(self.owner, "work", "v1", "work.png", "old.png",
+                                           by="test", note="Recovered archived copy.")
+        with self.assertRaises(records.RecordError):
+            recover()
+        archive.write_bytes(original)
+        recover()
+        entries = records.scan(self.owner, recursive=False)["entries"]
+        self.assertEqual({e["manifest"]["version"]: (e["status"], e["manifest"]["path"]) for e in entries},
+                         {"v1": ("verified", "old.png"), "v2": ("verified", "work.png")})
+        self.assertEqual(source.read_bytes(), PNG + b"new")
+        with self.assertRaises(records.RecordError):
+            recover()
+
     def test_relocate_moves_pinned_files_and_keeps_digests_verdicts_and_history(self):
         recorded = self.relocatable()
         version = self.owner / records.DIRECTORY / "work" / "v1"

@@ -18,8 +18,7 @@ func TestFullSetupPersistentProofReopensOfflineAndDetectsDrift(t *testing.T) {
 	ctx := t.Context()
 	f, anchor := fullSetupFixture(t)
 	home := t.TempDir()
-	req := fullSetupRequest(f, anchor, home)
-	req.RunSetup = false
+	req := withFullSetupSuccess(fullSetupRequest(f, anchor, home))
 	lookPath := fullSetupLookPath()
 	plan, prepared, err := reviewPreparedFullSetup(ctx, req, anchor, lookPath)
 	if err != nil {
@@ -271,6 +270,163 @@ func TestFullSetupPersistentProofReopensOfflineAndDetectsDrift(t *testing.T) {
 	}
 	if _, err := os.Lstat(fullSetupPendingPath(home)); !os.IsNotExist(err) {
 		t.Fatalf("pending left after repair: %v", err)
+	}
+}
+
+func TestFullSetupFilesOnlyIsInstalledNotReadyUntilRecordedSetupCompletes(t *testing.T) {
+	ctx := t.Context()
+	f, anchor := fullSetupFixture(t)
+	home := t.TempDir()
+	lookPath := fullSetupLookPath()
+	req := fullSetupRequest(f, anchor, home)
+	req.RunSetup = false
+	req.NoResources = true
+	plan, prepared, err := reviewPreparedFullSetup(ctx, req, anchor, lookPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared.close()
+	outcome, err := confirmFullSetup(ctx, req, plan.ReviewSHA256, anchor, lookPath)
+	if err != nil || !outcome.Complete || outcome.SetupRan {
+		t.Fatalf("files-only outcome=%+v err=%v", outcome, err)
+	}
+	if outcome.Verification.State != "installed" || outcome.Verification.Ready || outcome.Verification.FullHost ||
+		!hasFullSetupBlocker(outcome.Verification.Blockers, "setup-not-completed") ||
+		len(outcome.Verification.MissingDependencies) != 0 ||
+		!strings.Contains(outcome.Verification.Message, "same full setup with setup enabled") {
+		t.Fatalf("files-only readiness=%+v", outcome.Verification)
+	}
+	reopened, err := verifyFullSetupWithAnchor(ctx, home, lookPath, anchor, false)
+	if err != nil || reopened.State != "installed" || reopened.Ready || reopened.FullHost ||
+		!hasFullSetupBlocker(reopened.Blockers, "setup-not-completed") {
+		t.Fatalf("files-only reopen=%+v err=%v", reopened, err)
+	}
+	proof, _, err := readFullSetupProof(home, anchor)
+	if err != nil || proof == nil || proof.Identity.SetupCompleted {
+		t.Fatalf("files-only proof=%+v err=%v", proof, err)
+	}
+	identityRaw, err := os.ReadFile(filepath.Join(fullSetupEvidenceDir(home), fullSetupEvidenceIdentityName))
+	if err != nil || !strings.Contains(string(identityRaw), `"setup_completed": false`) {
+		t.Fatalf("explicit setup evidence=%s err=%v", identityRaw, err)
+	}
+	if _, ok, runtimeErr := verifiedFullSetupRuntime(ctx, home, publicbundle.Target{OS: runtime.GOOS, Arch: runtime.GOARCH}, anchor); runtimeErr == nil || ok {
+		t.Fatalf("files-only runtime ok=%v err=%v, want refusal", ok, runtimeErr)
+	}
+
+	// Repeating files-only repair never upgrades the trial to setup-complete.
+	repairPlan, repairPrepared, err := reviewPreparedFullSetup(ctx, req, anchor, lookPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repairPrepared.close()
+	if repairPlan.State != "repairing" || len(repairPlan.Blockers) != 0 {
+		t.Fatalf("files-only repair plan=%+v", repairPlan)
+	}
+	repaired, err := confirmFullSetup(ctx, req, repairPlan.ReviewSHA256, anchor, lookPath)
+	if err != nil || !repaired.Complete || repaired.Verification.State != "installed" ||
+		repaired.Verification.Ready || repaired.Verification.FullHost {
+		t.Fatalf("files-only repair=%+v err=%v", repaired, err)
+	}
+	proof, _, err = readFullSetupProof(home, anchor)
+	if err != nil || proof == nil || proof.Identity.SetupCompleted {
+		t.Fatalf("files-only repair proof=%+v err=%v", proof, err)
+	}
+
+	// The exact same reviewed release can now run the recorded setup.
+	setupReq := withFullSetupSuccess(req)
+	setupPlan, setupPrepared, err := reviewPreparedFullSetup(ctx, setupReq, anchor, lookPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setupPrepared.close()
+	if setupPlan.State != "repairing" || len(setupPlan.Blockers) != 0 {
+		t.Fatalf("setup review plan=%+v", setupPlan)
+	}
+	completed, err := confirmFullSetup(ctx, setupReq, setupPlan.ReviewSHA256, anchor, lookPath)
+	if err != nil || !completed.Complete || !completed.SetupRan || completed.SetupExitCode != 0 ||
+		!completed.Verification.Ready || !completed.Verification.FullHost || completed.Verification.State != "ready" {
+		t.Fatalf("completed outcome=%+v err=%v", completed, err)
+	}
+	proof, _, err = readFullSetupProof(home, anchor)
+	if err != nil || proof == nil || !proof.Identity.SetupCompleted {
+		t.Fatalf("completed proof=%+v err=%v", proof, err)
+	}
+	if reopened, err := verifyFullSetupWithAnchor(ctx, home, lookPath, anchor, false); err != nil || reopened.State != "ready" ||
+		!reopened.Ready || !reopened.FullHost {
+		t.Fatalf("completed reopen=%+v err=%v", reopened, err)
+	}
+	if _, ok, runtimeErr := verifiedFullSetupRuntime(ctx, home, publicbundle.Target{OS: runtime.GOOS, Arch: runtime.GOARCH}, anchor); runtimeErr != nil || !ok {
+		t.Fatalf("completed runtime ok=%v err=%v", ok, runtimeErr)
+	}
+
+	// A later files-only repair must not downgrade completed evidence.
+	downgradePlan, downgradePrepared, err := reviewPreparedFullSetup(ctx, req, anchor, lookPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	downgradePrepared.close()
+	downgraded, err := confirmFullSetup(ctx, req, downgradePlan.ReviewSHA256, anchor, lookPath)
+	if err != nil || !downgraded.Complete || downgraded.SetupRan ||
+		!downgraded.Verification.Ready || !downgraded.Verification.FullHost || downgraded.Verification.State != "ready" {
+		t.Fatalf("downgrade repair=%+v err=%v", downgraded, err)
+	}
+	proof, _, err = readFullSetupProof(home, anchor)
+	if err != nil || proof == nil || !proof.Identity.SetupCompleted {
+		t.Fatalf("downgrade repair proof=%+v err=%v", proof, err)
+	}
+}
+
+func TestFullSetupLegacyEvidenceWithoutSetupCompletionRepairsSafely(t *testing.T) {
+	ctx := t.Context()
+	f, anchor := fullSetupFixture(t)
+	home := t.TempDir()
+	lookPath := fullSetupLookPath()
+	req := fullSetupRequest(f, anchor, home)
+	req.RunSetup = false
+	req.NoResources = true
+	plan, prepared, err := reviewPreparedFullSetup(ctx, req, anchor, lookPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared.close()
+	if outcome, err := confirmFullSetup(ctx, req, plan.ReviewSHA256, anchor, lookPath); err != nil || !outcome.Complete {
+		t.Fatalf("legacy baseline outcome=%+v err=%v", outcome, err)
+	}
+	identityPath := filepath.Join(fullSetupEvidenceDir(home), fullSetupEvidenceIdentityName)
+	raw, err := os.ReadFile(identityPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		t.Fatal(err)
+	}
+	delete(fields, "setup_completed")
+	legacyRaw, err := json.MarshalIndent(fields, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(identityPath, append(legacyRaw, '\n'), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := verifyFullSetupWithAnchor(ctx, home, lookPath, anchor, false)
+	if err != nil || legacy.State != "installed" || legacy.Ready || legacy.FullHost ||
+		!hasFullSetupBlocker(legacy.Blockers, "setup-not-completed") ||
+		!strings.Contains(legacy.Message, "same full setup with setup enabled") {
+		t.Fatalf("legacy readiness=%+v err=%v", legacy, err)
+	}
+	repairReq := withFullSetupSuccess(req)
+	repairPlan, repairPrepared, err := reviewPreparedFullSetup(ctx, repairReq, anchor, lookPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repairPrepared.close()
+	repaired, err := confirmFullSetup(ctx, repairReq, repairPlan.ReviewSHA256, anchor, lookPath)
+	if err != nil || !repaired.Complete || !repaired.Verification.Ready || !repaired.Verification.FullHost {
+		t.Fatalf("legacy repair outcome=%+v err=%v", repaired, err)
+	}
+	if ready, err := verifyFullSetupWithAnchor(ctx, home, lookPath, anchor, false); err != nil || !ready.Ready || !ready.FullHost {
+		t.Fatalf("legacy repaired reopen=%+v err=%v", ready, err)
 	}
 }
 

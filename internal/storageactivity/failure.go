@@ -9,6 +9,8 @@ import (
 	"strconv"
 )
 
+var errMappingsLimit = errors.New("process mappings limit exceeded")
+
 // FailureDetail preserves the failing process and read stage without returning
 // raw filesystem paths, environment values, or arbitrary error strings.
 func FailureDetail(err error) string {
@@ -27,7 +29,9 @@ func FailureDetail(err error) string {
 				switch stage {
 				case "fd", "cwd", "exe", "environ", "maps":
 					cause := "read failed"
-					if errors.Is(pathError, os.ErrPermission) {
+					if errors.Is(pathError, errMappingsLimit) {
+						cause = "size limit exceeded"
+					} else if errors.Is(pathError, os.ErrPermission) {
 						cause = "permission denied"
 					}
 					return fmt.Sprintf("process %s %s: %s", parts[0], stage, cause)

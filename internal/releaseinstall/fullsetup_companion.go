@@ -37,7 +37,8 @@ func verifiedFullSetupCompanion(ctx context.Context, home string, target publicb
 	if !inspection.present {
 		return nil, nil
 	}
-	if inspection.proof == nil || inspection.conflict || inspection.pending || !fullSetupInstallIntact(readiness) {
+	if inspection.proof == nil || inspection.conflict || inspection.pending || !fullSetupInstallIntact(readiness) ||
+		!inspection.proof.Identity.SetupCompleted {
 		return nil, fmt.Errorf("the full setup installation is not verified (%s)", readiness.State)
 	}
 	receipt, found, err := ReadReceipt(home)
@@ -68,10 +69,10 @@ func verifiedFullSetupCompanion(ctx context.Context, home string, target publicb
 		return nil, fmt.Errorf("the retained signed release manifest has no valid digest for %s", asset)
 	}
 	path := filepath.Join(receipt.InstallDir, publicbundle.WindowsCompanion)
-	if ok, detail := verifyInstalledAsset(path, asset, proof); !ok {
+	if ok, detail := verifyInstalledAsset(ctx, path, asset, proof); !ok {
 		return nil, errors.New(detail)
 	}
-	if ok, detail := verifyInstalledAsset(path+publicbundle.SidecarSuffix, asset+publicbundle.SidecarSuffix, proof); !ok {
+	if ok, detail := verifyInstalledAsset(ctx, path+publicbundle.SidecarSuffix, asset+publicbundle.SidecarSuffix, proof); !ok {
 		return nil, errors.New(detail)
 	}
 	return &RuntimeCompanion{

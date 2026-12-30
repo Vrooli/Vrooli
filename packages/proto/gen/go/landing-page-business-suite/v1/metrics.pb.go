@@ -244,15 +244,17 @@ func (x *TrackEventRequest) GetTrafficClass() string {
 }
 
 type TrafficBreakdownRow struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
-	Label         string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
-	Visitors      int64                  `protobuf:"varint,3,opt,name=visitors,proto3" json:"visitors,omitempty"`
-	Conversions   int64                  `protobuf:"varint,4,opt,name=conversions,proto3" json:"conversions,omitempty"`
-	RevenueMinor  int64                  `protobuf:"varint,5,opt,name=revenue_minor,json=revenueMinor,proto3" json:"revenue_minor,omitempty"`
-	Share         float64                `protobuf:"fixed64,6,opt,name=share,proto3" json:"share,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Key          string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Label        string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	Visitors     int64                  `protobuf:"varint,3,opt,name=visitors,proto3" json:"visitors,omitempty"`
+	Conversions  int64                  `protobuf:"varint,4,opt,name=conversions,proto3" json:"conversions,omitempty"`
+	RevenueMinor int64                  `protobuf:"varint,5,opt,name=revenue_minor,json=revenueMinor,proto3" json:"revenue_minor,omitempty"`
+	Share        float64                `protobuf:"fixed64,6,opt,name=share,proto3" json:"share,omitempty"`
+	// First paid Suite accounts linked to these first visitors in the same window.
+	FirstPaidSuiteAccounts *int64 `protobuf:"varint,7,opt,name=first_paid_suite_accounts,json=firstPaidSuiteAccounts,proto3,oneof" json:"first_paid_suite_accounts,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *TrafficBreakdownRow) Reset() {
@@ -327,15 +329,24 @@ func (x *TrafficBreakdownRow) GetShare() float64 {
 	return 0
 }
 
+func (x *TrafficBreakdownRow) GetFirstPaidSuiteAccounts() int64 {
+	if x != nil && x.FirstPaidSuiteAccounts != nil {
+		return *x.FirstPaidSuiteAccounts
+	}
+	return 0
+}
+
 type GetTrafficBreakdownRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Dimension     TrafficDimension       `protobuf:"varint,1,opt,name=dimension,proto3,enum=landing_page_business_suite.v1.TrafficDimension" json:"dimension,omitempty"`
-	StartDate     string                 `protobuf:"bytes,2,opt,name=start_date,json=startDate,proto3" json:"start_date,omitempty"`
-	EndDate       string                 `protobuf:"bytes,3,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
-	Limit         int32                  `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
-	WindowDays    int32                  `protobuf:"varint,5,opt,name=window_days,json=windowDays,proto3" json:"window_days,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Dimension  TrafficDimension       `protobuf:"varint,1,opt,name=dimension,proto3,enum=landing_page_business_suite.v1.TrafficDimension" json:"dimension,omitempty"`
+	StartDate  string                 `protobuf:"bytes,2,opt,name=start_date,json=startDate,proto3" json:"start_date,omitempty"`
+	EndDate    string                 `protobuf:"bytes,3,opt,name=end_date,json=endDate,proto3" json:"end_date,omitempty"`
+	Limit      int32                  `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	WindowDays int32                  `protobuf:"varint,5,opt,name=window_days,json=windowDays,proto3" json:"window_days,omitempty"`
+	// Include only stable visitor IDs first seen in retained human page views during this window.
+	FirstVisitsOnly bool `protobuf:"varint,6,opt,name=first_visits_only,json=firstVisitsOnly,proto3" json:"first_visits_only,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetTrafficBreakdownRequest) Reset() {
@@ -403,16 +414,24 @@ func (x *GetTrafficBreakdownRequest) GetWindowDays() int32 {
 	return 0
 }
 
+func (x *GetTrafficBreakdownRequest) GetFirstVisitsOnly() bool {
+	if x != nil {
+		return x.FirstVisitsOnly
+	}
+	return false
+}
+
 type GetTrafficBreakdownResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Rows          []*TrafficBreakdownRow `protobuf:"bytes,1,rep,name=rows,proto3" json:"rows,omitempty"`
-	TotalVisitors int64                  `protobuf:"varint,2,opt,name=total_visitors,json=totalVisitors,proto3" json:"total_visitors,omitempty"`
-	Exhaustive    bool                   `protobuf:"varint,3,opt,name=exhaustive,proto3" json:"exhaustive,omitempty"`
-	Currency      string                 `protobuf:"bytes,4,opt,name=currency,proto3" json:"currency,omitempty"`
-	ObservedAt    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
-	OtherVisitors int64                  `protobuf:"varint,6,opt,name=other_visitors,json=otherVisitors,proto3" json:"other_visitors,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Rows            []*TrafficBreakdownRow `protobuf:"bytes,1,rep,name=rows,proto3" json:"rows,omitempty"`
+	TotalVisitors   int64                  `protobuf:"varint,2,opt,name=total_visitors,json=totalVisitors,proto3" json:"total_visitors,omitempty"`
+	Exhaustive      bool                   `protobuf:"varint,3,opt,name=exhaustive,proto3" json:"exhaustive,omitempty"`
+	Currency        string                 `protobuf:"bytes,4,opt,name=currency,proto3" json:"currency,omitempty"`
+	ObservedAt      *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	OtherVisitors   int64                  `protobuf:"varint,6,opt,name=other_visitors,json=otherVisitors,proto3" json:"other_visitors,omitempty"`
+	FirstVisitsOnly bool                   `protobuf:"varint,7,opt,name=first_visits_only,json=firstVisitsOnly,proto3" json:"first_visits_only,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetTrafficBreakdownResponse) Reset() {
@@ -485,6 +504,13 @@ func (x *GetTrafficBreakdownResponse) GetOtherVisitors() int64 {
 		return x.OtherVisitors
 	}
 	return 0
+}
+
+func (x *GetTrafficBreakdownResponse) GetFirstVisitsOnly() bool {
+	if x != nil {
+		return x.FirstVisitsOnly
+	}
+	return false
 }
 
 type TrafficSeriesPoint struct {
@@ -1657,14 +1683,16 @@ const file_landing_page_business_suite_v1_metrics_proto_rawDesc = "" +
 	" \x01(\tR\vutmCampaign\x12!\n" +
 	"\flanding_path\x18\v \x01(\tR\vlandingPath\x12\x1a\n" +
 	"\breferrer\x18\f \x01(\tR\breferrer\x12#\n" +
-	"\rtraffic_class\x18\r \x01(\tR\ftrafficClass\"\xb6\x01\n" +
+	"\rtraffic_class\x18\r \x01(\tR\ftrafficClass\"\x94\x02\n" +
 	"\x13TrafficBreakdownRow\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12\x1a\n" +
 	"\bvisitors\x18\x03 \x01(\x03R\bvisitors\x12 \n" +
 	"\vconversions\x18\x04 \x01(\x03R\vconversions\x12#\n" +
 	"\rrevenue_minor\x18\x05 \x01(\x03R\frevenueMinor\x12\x14\n" +
-	"\x05share\x18\x06 \x01(\x01R\x05share\"\xdd\x01\n" +
+	"\x05share\x18\x06 \x01(\x01R\x05share\x12>\n" +
+	"\x19first_paid_suite_accounts\x18\a \x01(\x03H\x00R\x16firstPaidSuiteAccounts\x88\x01\x01B\x1c\n" +
+	"\x1a_first_paid_suite_accounts\"\x89\x02\n" +
 	"\x1aGetTrafficBreakdownRequest\x12N\n" +
 	"\tdimension\x18\x01 \x01(\x0e20.landing_page_business_suite.v1.TrafficDimensionR\tdimension\x12\x1d\n" +
 	"\n" +
@@ -1672,7 +1700,8 @@ const file_landing_page_business_suite_v1_metrics_proto_rawDesc = "" +
 	"\bend_date\x18\x03 \x01(\tR\aendDate\x12\x14\n" +
 	"\x05limit\x18\x04 \x01(\x05R\x05limit\x12\x1f\n" +
 	"\vwindow_days\x18\x05 \x01(\x05R\n" +
-	"windowDays\"\xad\x02\n" +
+	"windowDays\x12*\n" +
+	"\x11first_visits_only\x18\x06 \x01(\bR\x0ffirstVisitsOnly\"\xd9\x02\n" +
 	"\x1bGetTrafficBreakdownResponse\x12G\n" +
 	"\x04rows\x18\x01 \x03(\v23.landing_page_business_suite.v1.TrafficBreakdownRowR\x04rows\x12%\n" +
 	"\x0etotal_visitors\x18\x02 \x01(\x03R\rtotalVisitors\x12\x1e\n" +
@@ -1682,7 +1711,8 @@ const file_landing_page_business_suite_v1_metrics_proto_rawDesc = "" +
 	"\bcurrency\x18\x04 \x01(\tR\bcurrency\x12;\n" +
 	"\vobserved_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"observedAt\x12%\n" +
-	"\x0eother_visitors\x18\x06 \x01(\x03R\rotherVisitors\"M\n" +
+	"\x0eother_visitors\x18\x06 \x01(\x03R\rotherVisitors\x12*\n" +
+	"\x11first_visits_only\x18\a \x01(\bR\x0ffirstVisitsOnly\"M\n" +
 	"\x12TrafficSeriesPoint\x12!\n" +
 	"\fbucket_start\x18\x01 \x01(\tR\vbucketStart\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x01R\x05value\"\xa4\x01\n" +
@@ -1901,6 +1931,7 @@ func file_landing_page_business_suite_v1_metrics_proto_init() {
 		return
 	}
 	file_landing_page_business_suite_v1_shared_proto_init()
+	file_landing_page_business_suite_v1_metrics_proto_msgTypes[1].OneofWrappers = []any{}
 	file_landing_page_business_suite_v1_metrics_proto_msgTypes[9].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

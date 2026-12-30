@@ -54,6 +54,12 @@ const (
 	// HostServiceSetNotificationRecipientProcedure is the fully-qualified name of the HostService's
 	// SetNotificationRecipient RPC.
 	HostServiceSetNotificationRecipientProcedure = "/vrooli.vrooli_onboarding.v1.host.HostService/SetNotificationRecipient"
+	// HostServicePlanAccountToolProcedure is the fully-qualified name of the HostService's
+	// PlanAccountTool RPC.
+	HostServicePlanAccountToolProcedure = "/vrooli.vrooli_onboarding.v1.host.HostService/PlanAccountTool"
+	// HostServiceApplyAccountToolProcedure is the fully-qualified name of the HostService's
+	// ApplyAccountTool RPC.
+	HostServiceApplyAccountToolProcedure = "/vrooli.vrooli_onboarding.v1.host.HostService/ApplyAccountTool"
 )
 
 // HostServiceClient is a client for the vrooli.vrooli_onboarding.v1.host.HostService service.
@@ -70,6 +76,10 @@ type HostServiceClient interface {
 	RecheckPortableMedia(context.Context, *connect.Request[host.RecheckPortableMediaRequest]) (*connect.Response[host.RecheckPortableMediaResponse], error)
 	PatchHostSafeguardConfig(context.Context, *connect.Request[host.PatchHostSafeguardConfigRequest]) (*connect.Response[host.PatchHostSafeguardConfigResponse], error)
 	SetNotificationRecipient(context.Context, *connect.Request[host.SetNotificationRecipientRequest]) (*connect.Response[host.SetNotificationRecipientResponse], error)
+	// Read-only review for one optional approved account tool.
+	PlanAccountTool(context.Context, *connect.Request[host.PlanAccountToolRequest]) (*connect.Response[host.PlanAccountToolResponse], error)
+	// Explicit apply of one reviewed account-tool plan.
+	ApplyAccountTool(context.Context, *connect.Request[host.ApplyAccountToolRequest]) (*connect.Response[host.ApplyAccountToolResponse], error)
 }
 
 // NewHostServiceClient constructs a client for the vrooli.vrooli_onboarding.v1.host.HostService
@@ -125,6 +135,18 @@ func NewHostServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(hostServiceMethods.ByName("SetNotificationRecipient")),
 			connect.WithClientOptions(opts...),
 		),
+		planAccountTool: connect.NewClient[host.PlanAccountToolRequest, host.PlanAccountToolResponse](
+			httpClient,
+			baseURL+HostServicePlanAccountToolProcedure,
+			connect.WithSchema(hostServiceMethods.ByName("PlanAccountTool")),
+			connect.WithClientOptions(opts...),
+		),
+		applyAccountTool: connect.NewClient[host.ApplyAccountToolRequest, host.ApplyAccountToolResponse](
+			httpClient,
+			baseURL+HostServiceApplyAccountToolProcedure,
+			connect.WithSchema(hostServiceMethods.ByName("ApplyAccountTool")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -137,6 +159,8 @@ type hostServiceClient struct {
 	recheckPortableMedia     *connect.Client[host.RecheckPortableMediaRequest, host.RecheckPortableMediaResponse]
 	patchHostSafeguardConfig *connect.Client[host.PatchHostSafeguardConfigRequest, host.PatchHostSafeguardConfigResponse]
 	setNotificationRecipient *connect.Client[host.SetNotificationRecipientRequest, host.SetNotificationRecipientResponse]
+	planAccountTool          *connect.Client[host.PlanAccountToolRequest, host.PlanAccountToolResponse]
+	applyAccountTool         *connect.Client[host.ApplyAccountToolRequest, host.ApplyAccountToolResponse]
 }
 
 // ListHostRequirements calls vrooli.vrooli_onboarding.v1.host.HostService.ListHostRequirements.
@@ -176,6 +200,16 @@ func (c *hostServiceClient) SetNotificationRecipient(ctx context.Context, req *c
 	return c.setNotificationRecipient.CallUnary(ctx, req)
 }
 
+// PlanAccountTool calls vrooli.vrooli_onboarding.v1.host.HostService.PlanAccountTool.
+func (c *hostServiceClient) PlanAccountTool(ctx context.Context, req *connect.Request[host.PlanAccountToolRequest]) (*connect.Response[host.PlanAccountToolResponse], error) {
+	return c.planAccountTool.CallUnary(ctx, req)
+}
+
+// ApplyAccountTool calls vrooli.vrooli_onboarding.v1.host.HostService.ApplyAccountTool.
+func (c *hostServiceClient) ApplyAccountTool(ctx context.Context, req *connect.Request[host.ApplyAccountToolRequest]) (*connect.Response[host.ApplyAccountToolResponse], error) {
+	return c.applyAccountTool.CallUnary(ctx, req)
+}
+
 // HostServiceHandler is an implementation of the vrooli.vrooli_onboarding.v1.host.HostService
 // service.
 type HostServiceHandler interface {
@@ -191,6 +225,10 @@ type HostServiceHandler interface {
 	RecheckPortableMedia(context.Context, *connect.Request[host.RecheckPortableMediaRequest]) (*connect.Response[host.RecheckPortableMediaResponse], error)
 	PatchHostSafeguardConfig(context.Context, *connect.Request[host.PatchHostSafeguardConfigRequest]) (*connect.Response[host.PatchHostSafeguardConfigResponse], error)
 	SetNotificationRecipient(context.Context, *connect.Request[host.SetNotificationRecipientRequest]) (*connect.Response[host.SetNotificationRecipientResponse], error)
+	// Read-only review for one optional approved account tool.
+	PlanAccountTool(context.Context, *connect.Request[host.PlanAccountToolRequest]) (*connect.Response[host.PlanAccountToolResponse], error)
+	// Explicit apply of one reviewed account-tool plan.
+	ApplyAccountTool(context.Context, *connect.Request[host.ApplyAccountToolRequest]) (*connect.Response[host.ApplyAccountToolResponse], error)
 }
 
 // NewHostServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -242,6 +280,18 @@ func NewHostServiceHandler(svc HostServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(hostServiceMethods.ByName("SetNotificationRecipient")),
 		connect.WithHandlerOptions(opts...),
 	)
+	hostServicePlanAccountToolHandler := connect.NewUnaryHandler(
+		HostServicePlanAccountToolProcedure,
+		svc.PlanAccountTool,
+		connect.WithSchema(hostServiceMethods.ByName("PlanAccountTool")),
+		connect.WithHandlerOptions(opts...),
+	)
+	hostServiceApplyAccountToolHandler := connect.NewUnaryHandler(
+		HostServiceApplyAccountToolProcedure,
+		svc.ApplyAccountTool,
+		connect.WithSchema(hostServiceMethods.ByName("ApplyAccountTool")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.vrooli_onboarding.v1.host.HostService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case HostServiceListHostRequirementsProcedure:
@@ -258,6 +308,10 @@ func NewHostServiceHandler(svc HostServiceHandler, opts ...connect.HandlerOption
 			hostServicePatchHostSafeguardConfigHandler.ServeHTTP(w, r)
 		case HostServiceSetNotificationRecipientProcedure:
 			hostServiceSetNotificationRecipientHandler.ServeHTTP(w, r)
+		case HostServicePlanAccountToolProcedure:
+			hostServicePlanAccountToolHandler.ServeHTTP(w, r)
+		case HostServiceApplyAccountToolProcedure:
+			hostServiceApplyAccountToolHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -293,4 +347,12 @@ func (UnimplementedHostServiceHandler) PatchHostSafeguardConfig(context.Context,
 
 func (UnimplementedHostServiceHandler) SetNotificationRecipient(context.Context, *connect.Request[host.SetNotificationRecipientRequest]) (*connect.Response[host.SetNotificationRecipientResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.host.HostService.SetNotificationRecipient is not implemented"))
+}
+
+func (UnimplementedHostServiceHandler) PlanAccountTool(context.Context, *connect.Request[host.PlanAccountToolRequest]) (*connect.Response[host.PlanAccountToolResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.host.HostService.PlanAccountTool is not implemented"))
+}
+
+func (UnimplementedHostServiceHandler) ApplyAccountTool(context.Context, *connect.Request[host.ApplyAccountToolRequest]) (*connect.Response[host.ApplyAccountToolResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.host.HostService.ApplyAccountTool is not implemented"))
 }

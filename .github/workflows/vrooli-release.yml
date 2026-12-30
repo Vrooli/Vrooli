@@ -15,13 +15,13 @@ on:
         default: v0.0.0-snapshot
 
 permissions:
-  contents: write
+  contents: read
 
-# Serialize releases for the same ref. Every push to main publishes/updates the
-# rolling `edge` release, and concurrent clobbers would leave a mixed manifest
-# and asset set visible to installers.
+# Serialize every writer of the rolling `edge` release under one key even though
+# main and master are different refs. Tagged releases serialize per tag; manual
+# dry-runs serialize per dispatched ref.
 concurrency:
-  group: vrooli-release-${{ github.ref }}
+  group: vrooli-release-${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && 'edge' || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -31,19 +31,78 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
       release_tag: ${{ steps.meta.outputs.release_tag }}
       edge: ${{ steps.meta.outputs.edge }}
+      branch: ${{ steps.meta.outputs.branch }}
+      channel: ${{ steps.meta.outputs.channel }}
+      publish: ${{ steps.meta.outputs.publish }}
     steps:
       - name: Resolve release identity
         id: meta
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          SHA: ${{ github.sha }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
-            printf 'version=%s\nrelease_tag=%s\nedge=false\n' "${GITHUB_REF_NAME}" "${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          elif [[ "${GITHUB_EVENT_NAME}" == "push" && ( "${GITHUB_REF}" == "refs/heads/main" || "${GITHUB_REF}" == "refs/heads/master" ) ]]; then
-            version="v0.0.0-edge.${GITHUB_SHA:0:12}"
-            printf 'version=%s\nrelease_tag=edge\nedge=true\n' "${version}" >> "$GITHUB_OUTPUT"
-          else
-            printf 'version=%s\nrelease_tag=\nedge=false\n' "${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          publish=false
+          version=""
+          release_tag=""
+          edge=false
+          branch=""
+          if [[ -n "${INPUT_VERSION}" && "${INPUT_VERSION}" == *$'\n'* ]]; then
+            printf '%s\n' 'workflow_dispatch version contains unsafe characters' >&2
+            exit 1
           fi
+          if [[ "${EVENT_NAME}" == "push" && ( -z "${SHA}" || ! "${SHA}" =~ ^[0-9a-f]{40,64}$ ) ]]; then
+            printf '%s\n' 'push event has an invalid commit identity' >&2
+            exit 1
+          fi
+          if [[ "${EVENT_NAME}" == "push" && ( "${REF}" == "refs/heads/main" || "${REF}" == "refs/heads/master" ) ]]; then
+            branch="${REF#refs/heads/}"
+            version="v0.0.0-edge.${SHA:0:12}"
+            release_tag="edge"
+            edge=true
+            publish=true
+          elif [[ "${EVENT_NAME}" == "push" && "${REF_TYPE}" == "tag" && "${REF}" == refs/tags/* ]]; then
+            version="${REF_NAME}"
+            if [[ ! "${version}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.+][A-Za-z0-9._-]+)?$ ]]; then
+              printf 'push tag does not match the release tag policy: %s\n' "${version}" >&2
+              exit 1
+            fi
+            release_tag="${version}"
+            publish=true
+          elif [[ "${EVENT_NAME}" == "workflow_dispatch" ]]; then
+            version="${INPUT_VERSION}"
+            if [[ ! "${version}" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]]; then
+              printf 'workflow_dispatch version is invalid: %s\n' "${version}" >&2
+              exit 1
+            fi
+          else
+            printf 'unsupported release event/ref: %s %s %s\n' "${EVENT_NAME}" "${REF_TYPE}" "${REF}" >&2
+            exit 1
+          fi
+          channel=release
+          case "${version}" in
+            *-edge.*|*-edge|edge) channel=edge ;;
+          esac
+          if [[ "${edge}" == "true" ]]; then
+            channel=edge
+          fi
+          if [[ "${publish}" == "true" && ( -z "${release_tag}" || -z "${SHA}" ) ]]; then
+            printf '%s\n' 'eligible push event has no release identity' >&2
+            exit 1
+          fi
+          {
+            printf 'version=%s\n' "${version}"
+            printf 'release_tag=%s\n' "${release_tag}"
+            printf 'edge=%s\n' "${edge}"
+            printf 'branch=%s\n' "${branch}"
+            printf 'channel=%s\n' "${channel}"
+            printf 'publish=%s\n' "${publish}"
+          } >> "$GITHUB_OUTPUT"
   # The macOS Keychain adapter is guarded by `//go:build darwin && cgo` and needs
   # the macOS SDK to link the Security framework. Cross-compiling darwin from
   # Ubuntu silently selects the no-backend fallback, so darwin is built here and
@@ -57,6 +116,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Resolve pinned Go toolchain
         id: go-version
@@ -83,7 +143,7 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: vrooli-darwin-${{ github.run_id }}
+          name: vrooli-darwin-${{ github.run_id }}-${{ github.run_attempt }}-${{ needs.prepare.outputs.version }}
           path: ${{ runner.temp }}/vrooli-darwin/*
           if-no-files-found: error
           retention-days: 1
@@ -93,15 +153,18 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      RELEASE_CHANNEL: ${{ needs.prepare.outputs.channel }}
+      PUBLISH: ${{ needs.prepare.outputs.publish }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Download darwin binaries built on macOS
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: vrooli-darwin-${{ github.run_id }}
+          name: vrooli-darwin-${{ github.run_id }}-${{ github.run_attempt }}-${{ needs.prepare.outputs.version }}
           path: ${{ runner.temp }}/vrooli-darwin
 
       - name: Resolve pinned Go toolchain
@@ -115,93 +178,167 @@ jobs:
           cache: true
 
       - name: Materialize release signing key
+        if: needs.prepare.outputs.publish == 'true'
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.VROOLI_RELEASE_SIGNING_KEY }}
         run: |
+          set -euo pipefail
           if [[ -z "${RELEASE_SIGNING_KEY}" ]]; then
             echo "VROOLI_RELEASE_SIGNING_KEY is required" >&2
             exit 1
           fi
+          umask 077
           printf '%s\n' "${RELEASE_SIGNING_KEY}" > "${RUNNER_TEMP}/vrooli-release-private.pem"
           chmod 0600 "${RUNNER_TEMP}/vrooli-release-private.pem"
 
       - name: Build, checksum, and sign every supported target
+        env:
+          VROOLI_RELEASE_CHANNEL: ${{ needs.prepare.outputs.channel }}
+          VROOLI_RELEASE_REVISION: ${{ github.sha }}
         run: |
-          ./scripts/package-vrooli-release.sh \
-            --version "${RELEASE_VERSION}" \
-            --signing-key "${RUNNER_TEMP}/vrooli-release-private.pem" \
-            --prebuilt "${RUNNER_TEMP}/vrooli-darwin" \
+          set -euo pipefail
+          args=(
+            --version "${RELEASE_VERSION}"
             --out "${RUNNER_TEMP}/vrooli-release"
+            --prebuilt "${RUNNER_TEMP}/vrooli-darwin"
+          )
+          if [[ "${PUBLISH}" == "true" ]]; then
+            args+=(--signing-key "${RUNNER_TEMP}/vrooli-release-private.pem")
+          else
+            args+=(--dry-run)
+          fi
+          ./scripts/package-vrooli-release.sh "${args[@]}"
 
-      - name: Verify release shapes and embedded version
+      - name: Verify complete release distribution
+        env:
+          RELEASE_REVISION: ${{ github.sha }}
         run: |
-          file "${RUNNER_TEMP}"/vrooli-release/vrooli_*
-          tar -tzf "${RUNNER_TEMP}/vrooli-release/vrooli-source.tar.gz" | grep -Fx 'Vrooli/go.mod'
-          test -f "${RUNNER_TEMP}/vrooli-release/bridge-node.sh"
-          test -f "${RUNNER_TEMP}/vrooli-release/bridge-node.ps1"
-          test -f "${RUNNER_TEMP}/vrooli-release/release-info.json"
-          jq -e --arg version "${RELEASE_VERSION}" --arg revision "${GITHUB_SHA}" \
-            '.schema_version == 1 and .version == $version and .revision == $revision and (.targets | index("windows/amd64")) != null and (.source_sha256 | length == 64)' \
-            "${RUNNER_TEMP}/vrooli-release/release-info.json" >/dev/null
-          go run ./cmd/vrooli-dist --verify-node-bundle --out-dir "${RUNNER_TEMP}/vrooli-release"
+          set -euo pipefail
+          verify_mode=production
+          if [[ "${PUBLISH}" != "true" ]]; then
+            verify_mode=development-local
+          fi
+          go run ./cmd/vrooli-dist \
+            --verify-release-distribution \
+            --out-dir "${RUNNER_TEMP}/vrooli-release" \
+            --root . \
+            --version "${RELEASE_VERSION}" \
+            --channel "${RELEASE_CHANNEL}" \
+            --revision "${RELEASE_REVISION}" \
+            --trust-mode "${verify_mode}"
           "${RUNNER_TEMP}/vrooli-release/vrooli_linux_amd64" version | grep -F "${RELEASE_VERSION#v}"
-          openssl base64 -d -A \
-            -in "${RUNNER_TEMP}/vrooli-release/SHA256SUMS.sig" \
-            -out "${RUNNER_TEMP}/SHA256SUMS.sig.bin"
-          openssl dgst -sha256 \
-            -verify install/vrooli-release.pub \
-            -signature "${RUNNER_TEMP}/SHA256SUMS.sig.bin" \
-            "${RUNNER_TEMP}/vrooli-release/SHA256SUMS"
-          for binary in "${RUNNER_TEMP}"/vrooli-release/resource_*; do
-            [[ -f "${binary}" ]] || continue
-            case "${binary}" in
-              *.manifest.json|*.build.json) continue ;;
-            esac
-            test -f "${binary}.manifest.json"
-            test -f "${binary}.build.json"
-            grep -Fq "  $(basename "${binary}")" "${RUNNER_TEMP}/vrooli-release/SHA256SUMS"
-            grep -Fq "  $(basename "${binary}").manifest.json" "${RUNNER_TEMP}/vrooli-release/SHA256SUMS"
-            grep -Fq "  $(basename "${binary}").build.json" "${RUNNER_TEMP}/vrooli-release/SHA256SUMS"
-          done
-          for server in \
-            vault_linux_amd64 \
-            vault_linux_arm64 \
-            vault_darwin_amd64 \
-            vault_darwin_arm64 \
-            vault_windows_amd64.exe; do
-            test -f "${RUNNER_TEMP}/vrooli-release/${server}"
-            grep -Fq "  ${server}" "${RUNNER_TEMP}/vrooli-release/SHA256SUMS"
-          done
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: vrooli-${{ env.RELEASE_VERSION }}
+          name: vrooli-${{ github.run_id }}-${{ github.run_attempt }}-${{ needs.prepare.outputs.version }}
           path: ${{ runner.temp }}/vrooli-release/*
           if-no-files-found: error
 
+  publish:
+    needs: [prepare, package]
+    if: github.event_name == 'push' && needs.prepare.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+      RELEASE_CHANNEL: ${{ needs.prepare.outputs.channel }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+      RELEASE_BRANCH: ${{ needs.prepare.outputs.branch }}
+      EDGE_RELEASE: ${{ needs.prepare.outputs.edge }}
+      PUBLISH: ${{ needs.prepare.outputs.publish }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Download verified signed release artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: vrooli-${{ github.run_id }}-${{ github.run_attempt }}-${{ needs.prepare.outputs.version }}
+          path: ${{ runner.temp }}/vrooli-release
+
+      - name: Resolve pinned Go toolchain
+        id: go-version
+        shell: bash
+        run: echo "value=$(jq -r '.version' internal/tools/go/tool.json)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: ${{ steps.go-version.outputs.value }}
+          cache: true
+
+      - name: Verify exact signed release artifact again
+        env:
+          RELEASE_REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "${PUBLISH}" != "true" || -z "${RELEASE_TAG}" ]]; then
+            echo "refusing publication without an eligible push identity" >&2
+            exit 1
+          fi
+          artifact="${RUNNER_TEMP}/vrooli-release"
+          if [[ -e "${artifact}/DRY-RUN-NOT-RELEASABLE" ||
+                ! -f "${artifact}/SHA256SUMS" ||
+                ! -f "${artifact}/SHA256SUMS.sig" ]]; then
+            echo "refusing publication of a dry-run or incomplete release artifact" >&2
+            exit 1
+          fi
+          go run ./cmd/vrooli-dist \
+            --verify-release-distribution \
+            --out-dir "${artifact}" \
+            --root . \
+            --version "${RELEASE_VERSION}" \
+            --channel "${RELEASE_CHANNEL}" \
+            --revision "${RELEASE_REVISION}" \
+            --trust-mode production
+          "${artifact}/vrooli_linux_amd64" version | grep -F "${RELEASE_VERSION#v}"
+
       - name: Publish GitHub Release
-        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
-          EDGE_RELEASE: ${{ needs.prepare.outputs.edge }}
         run: |
+          set -euo pipefail
+          if [[ "${PUBLISH}" != "true" || -z "${RELEASE_TAG}" ]]; then
+            echo "refusing publication without an eligible push identity" >&2
+            exit 1
+          fi
           assets=("${RUNNER_TEMP}"/vrooli-release/*)
+          if [[ -e "${RUNNER_TEMP}/vrooli-release/DRY-RUN-NOT-RELEASABLE" ||
+                ! -f "${RUNNER_TEMP}/vrooli-release/SHA256SUMS" ||
+                ! -f "${RUNNER_TEMP}/vrooli-release/SHA256SUMS.sig" ||
+                ! -f "${assets[0]}" ]]; then
+            echo "refusing publication without signed release assets" >&2
+            exit 1
+          fi
           if [[ "${EDGE_RELEASE}" == "true" ]]; then
+            if [[ "${RELEASE_TAG}" != "edge" || -z "${RELEASE_BRANCH}" ]]; then
+              echo "refusing edge publication without the rolling edge tag and a source branch" >&2
+              exit 1
+            fi
+            title="Vrooli edge (${RELEASE_BRANCH})"
+            notes="Rolling edge build from ${RELEASE_BRANCH} commit ${GITHUB_SHA}."
             if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
               gh release upload "${RELEASE_TAG}" "${assets[@]}" --clobber
               gh release edit "${RELEASE_TAG}" --prerelease \
-                --title "Vrooli edge (main)" \
-                --notes "Rolling edge build from main commit ${GITHUB_SHA}."
+                --title "${title}" \
+                --notes "${notes}"
             else
               gh release create "${RELEASE_TAG}" "${assets[@]}" --prerelease \
                 --target "${GITHUB_SHA}" \
-                --title "Vrooli edge (main)" \
-                --notes "Rolling edge build from main commit ${GITHUB_SHA}."
+                --title "${title}" \
+                --notes "${notes}"
             fi
-          elif gh release view "${RELEASE_VERSION}" >/dev/null 2>&1; then
-            gh release upload "${RELEASE_VERSION}" "${assets[@]}" --clobber
           else
-            gh release create "${RELEASE_VERSION}" "${assets[@]}" \
+            if [[ "${RELEASE_TAG}" == "edge" ]]; then
+              echo "refusing regular publication to the rolling edge tag" >&2
+              exit 1
+            fi
+            if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+              echo "regular release tag ${RELEASE_TAG} already has published contents; refusing to modify immutable release" >&2
+              exit 1
+            fi
+            gh release create "${RELEASE_TAG}" "${assets[@]}" \
               --verify-tag --generate-notes --title "Vrooli ${RELEASE_VERSION}"
           fi

@@ -311,12 +311,12 @@ def _read(path):
     return _read_with_digest(path)[0]
 
 
-def _mkdirs(root, *parts):
+def _mkdirs(root, *parts, mode=0o777):
     parent = _dirfd(root)
     try:
         for part in parts:
             try:
-                os.mkdir(part, dir_fd=parent)
+                os.mkdir(part, mode=mode, dir_fd=parent)
             except FileExistsError:
                 pass
             else:
@@ -996,6 +996,33 @@ def _pinned(manifest):
     return [manifest, *manifest.get("parts", []), *(manifest[field] for field in ("preview", "evidence") if field in manifest)]
 
 
+def _record_relocation(owner, manifest, version, request):
+    event = _relocation({**request, "deliverable_id": manifest["deliverable_id"], "version": manifest["version"]})
+    for ref in _pinned(_located(manifest, [event])):
+        _ref({key: ref[key] for key in ("path", "bytes", "sha256")}, owner)
+    _mkdirs(version, "relocations")
+    path = version / "relocations" / _relocation_name(event)
+    if not _append(path, event) and _relocation(_read(path), persisted=True) != event:
+        raise RecordError(f"relocation already recorded with different content: {path}")
+    return event
+
+
+def recover_primary(owner, deliverable_id, version, source, target, *, by, note):
+    """Reconnect one displaced primary to an existing exact copy without moving shared files."""
+    owner = _directory(owner)
+    origin, destination = _relocation_paths(source, target)
+    directory = _directory(owner / DIRECTORY / _token(deliverable_id, "deliverable_id") / _token(version, "version"))
+    issues = []
+    entry = _scan_entry(directory / "manifest.json", owner, issues)
+    if not entry or entry["manifest"]["path"] != origin.as_posix():
+        raise RecordError("the requested version does not pin this primary")
+    manifest = entry["manifest"]
+    if entry["status"] == "verified" or any(issue["code"] not in ("artifact_invalid", "artifact_missing") for issue in issues):
+        raise RecordError("only a displaced primary with intact supporting records can be recovered")
+    return _record_relocation(owner, manifest, directory, {
+        "from": origin.as_posix(), "to": destination.as_posix(), "by": by, "note": note, "at": _now()})
+
+
 def relocate(owner, source, target, *, by, note, at=None, move=None):
     """Move a file or folder that registered versions pin to another path inside the same owner, keeping the records.
 
@@ -1030,13 +1057,7 @@ def relocate(owner, source, target, *, by, note, at=None, move=None):
         raise RecordError(f"nothing to relocate: {old} does not exist and no version still pins it")
     for entry in affected:
         manifest, version = entry["manifest"], Path(entry["manifest_path"]).parent
-        event = _relocation({**request, "deliverable_id": manifest["deliverable_id"], "version": manifest["version"]})
-        for ref in _pinned(_located(manifest, [event])):
-            _ref({key: ref[key] for key in ("path", "bytes", "sha256")}, owner)
-        _mkdirs(version, "relocations")
-        path = version / "relocations" / _relocation_name(event)
-        if not _append(path, event) and _relocation(_read(path), persisted=True) != event:
-            raise RecordError(f"relocation already recorded with different content: {path}")
+        _record_relocation(owner, manifest, version, request)
     return {**request, "moved": moved,
             "versions": [{"deliverable_id": entry["manifest"]["deliverable_id"], "version": entry["manifest"]["version"],
                           "manifest_path": entry["manifest_path"]} for entry in affected]}
@@ -1817,7 +1838,7 @@ def rating_context(owner, deliverable_id):
 def _cli(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for action in ("register", "verdict", "dispose", "amend", "choice", "flag", "dismiss"):
+    for action in ("register", "observe-cost", "verdict", "dispose", "amend", "choice", "flag", "dismiss"):
         change = commands.add_parser(action)
         change.add_argument("--owner", required=True)
         change.add_argument("--record", required=True, help="JSON input file or - for stdin")
@@ -1872,6 +1893,9 @@ def _cli(argv=None):
                     source.close()
             if args.command == "register":
                 result = register(args.owner, record, runtime_home=args.runtime_home)
+            elif args.command == "observe-cost":
+                import edition_cost
+                result = edition_cost.observe(sys.modules[__name__], args.owner, record)
             elif args.command == "dispose":
                 result = record_disposition(args.owner, record)
             elif args.command == "amend":

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -32,6 +33,68 @@ const (
 	unsafeFolder = Refusal("Vrooli could not verify private access to this app’s folders. Check the account and folder permissions, then try again.")
 )
 
+// DesktopCheck names the bounded reason a desktop folder check refused.
+type DesktopCheck string
+
+const (
+	DesktopCheckInvalidHome      DesktopCheck = "invalid_home"
+	DesktopCheckInvalidApp       DesktopCheck = "invalid_app"
+	DesktopCheckInvalidPrincipal DesktopCheck = "invalid_principal"
+	DesktopCheckOutside          DesktopCheck = "outside"
+	DesktopCheckMissing          DesktopCheck = "missing"
+	DesktopCheckProfileOwner     DesktopCheck = "profile_owner"
+	DesktopCheckAlias            DesktopCheck = "alias"
+	DesktopCheckAppOwner         DesktopCheck = "app_owner"
+	DesktopCheckPrivacy          DesktopCheck = "privacy"
+	DesktopCheckUnreadable       DesktopCheck = "unreadable"
+)
+
+// DesktopRole names the logical place a desktop folder check examined.
+type DesktopRole string
+
+const (
+	DesktopRoleHome  DesktopRole = "home"
+	DesktopRoleApps  DesktopRole = "apps"
+	DesktopRoleLocks DesktopRole = "locks"
+	DesktopRoleData  DesktopRole = "data_class"
+	DesktopRoleApp   DesktopRole = "app"
+)
+
+// DesktopStage names the desktop check that refused.
+type DesktopStage string
+
+const (
+	DesktopStagePaths     DesktopStage = "paths"
+	DesktopStageDirectory DesktopStage = "directory"
+)
+
+// DesktopPathError keeps the customer refusal and its OS cause while exposing
+// bounded check, role and stage codes to local diagnostics. Its text is the
+// unchanged refusal only: paths and identities stay in the unwrapped cause.
+type DesktopPathError struct {
+	Stage DesktopStage
+	Role  DesktopRole
+	Check DesktopCheck
+	Err   error
+}
+
+func (e *DesktopPathError) Error() string { return string(unsafeFolder) }
+
+func (e *DesktopPathError) Unwrap() []error {
+	if e.Err == nil {
+		return []error{unsafeFolder}
+	}
+	return []error{unsafeFolder, e.Err}
+}
+
+func (s Store) desktopRefusal(stage DesktopStage, role DesktopRole, check DesktopCheck, cause error) error {
+	slog.Warn("desktop folder check refused",
+		"stage", string(stage),
+		"role", string(role),
+		"category", string(check))
+	return &DesktopPathError{Stage: stage, Role: role, Check: check, Err: cause}
+}
+
 // OpenDesktop selects private storage for a user running the installed shell.
 // The release public key comes from its verified catalog. A change of authority
 // needs a separate transfer, even if the app and publisher names match.
@@ -42,44 +105,73 @@ func OpenDesktop(home, appsRoot, app string, key []byte) Store {
 	return s
 }
 
+func (s Store) desktopRole(path string) DesktopRole {
+	switch path {
+	case s.home:
+		return DesktopRoleHome
+	case s.appsRoot:
+		return DesktopRoleApps
+	case filepath.Join(s.appsRoot, ".locks"):
+		return DesktopRoleLocks
+	case s.dir:
+		return DesktopRoleApp
+	default:
+		return DesktopRoleData
+	}
+}
+
 // desktopDirectory checks the path before looking inside it. Existing
 // permissions are never widened or repaired. An alias in any ancestor would
 // let a different directory stand in for the one the user confirmed.
 func (s Store) desktopDirectory(path, principal string, create bool) error {
+	role := s.desktopRole(path)
 	rel, err := filepath.Rel(s.home, path)
 	if err != nil || !filepath.IsLocal(rel) || rel == "." || !filepath.IsAbs(path) || filepath.Clean(path) != path {
-		return unsafeFolder
+		return s.desktopRefusal(DesktopStageDirectory, role, DesktopCheckOutside, nil)
 	}
 	for dir := path; ; dir = filepath.Dir(dir) {
+		atRole := role
+		if dir == s.home {
+			atRole = DesktopRoleHome
+		}
 		info, err := os.Lstat(dir)
 		if err == nil {
 			if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-				return unsafeFolder
+				return s.desktopRefusal(DesktopStageDirectory, atRole, DesktopCheckAlias, nil)
 			}
-			if dir == s.home || dir == path {
+			if dir == s.home {
 				owner, err := config.PrivatePathOwner(dir, info)
 				if err != nil || owner != principal {
-					return unsafeFolder
+					return s.desktopRefusal(DesktopStageDirectory, atRole, DesktopCheckProfileOwner, err)
+				}
+			} else if dir == path {
+				owner, err := config.PrivatePathOwner(dir, info)
+				if err != nil || owner != principal {
+					return s.desktopRefusal(DesktopStageDirectory, atRole, DesktopCheckAppOwner, err)
 				}
 			}
 			if dir == path {
 				if err := config.VerifyPrivatePath(dir, info, config.PrivatePathPolicy{}); err != nil {
-					return fmt.Errorf("%w: %w", unsafeFolder, err)
+					return s.desktopRefusal(DesktopStageDirectory, atRole, DesktopCheckPrivacy, err)
 				}
 			}
 		} else if !errors.Is(err, fs.ErrNotExist) || dir == s.home {
-			return fmt.Errorf("%w: %w", unsafeFolder, err)
+			check := DesktopCheckUnreadable
+			if errors.Is(err, fs.ErrNotExist) {
+				check = DesktopCheckMissing
+			}
+			return s.desktopRefusal(DesktopStageDirectory, atRole, check, err)
 		}
 		if dir == s.home {
 			break
 		}
 		if filepath.Dir(dir) == dir {
-			return unsafeFolder
+			return s.desktopRefusal(DesktopStageDirectory, atRole, DesktopCheckOutside, nil)
 		}
 	}
 	if create {
 		if err := config.EnsurePrivateDirectory(path, config.PrivatePathPolicy{}); err != nil {
-			return fmt.Errorf("%w: %w", unsafeFolder, err)
+			return s.desktopRefusal(DesktopStageDirectory, role, DesktopCheckPrivacy, err)
 		}
 	}
 	return nil
@@ -87,16 +179,22 @@ func (s Store) desktopDirectory(path, principal string, create bool) error {
 
 func (s Store) desktopPaths(create bool) (string, []string, error) {
 	principal, err := config.CurrentPrivatePrincipal()
-	if err != nil || !repocontract.IsScenarioSlug(s.app) || !filepath.IsAbs(s.home) || filepath.Clean(s.home) != s.home {
-		return "", nil, unsafeFolder
+	if err != nil {
+		return "", nil, s.desktopRefusal(DesktopStagePaths, DesktopRoleHome, DesktopCheckInvalidPrincipal, err)
 	}
-	dirs, err := s.stored()
+	if !repocontract.IsScenarioSlug(s.app) {
+		return "", nil, s.desktopRefusal(DesktopStagePaths, DesktopRoleApp, DesktopCheckInvalidApp, nil)
+	}
+	if !filepath.IsAbs(s.home) || filepath.Clean(s.home) != s.home {
+		return "", nil, s.desktopRefusal(DesktopStagePaths, DesktopRoleHome, DesktopCheckInvalidHome, nil)
+	}
+	stored, err := s.stored()
 	if err != nil {
 		return "", nil, err
 	}
-	dirs = append(dirs, s.dir)
-	for _, dir := range append([]string{s.appsRoot, filepath.Join(s.appsRoot, ".locks")}, dirs...) {
-		if err := s.desktopDirectory(dir, principal, create); err != nil {
+	dirs := append(stored, s.dir)
+	for _, path := range append([]string{s.appsRoot, filepath.Join(s.appsRoot, ".locks")}, dirs...) {
+		if err := s.desktopDirectory(path, principal, create); err != nil {
 			return "", nil, err
 		}
 	}

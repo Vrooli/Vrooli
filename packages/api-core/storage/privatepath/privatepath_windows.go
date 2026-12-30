@@ -58,6 +58,12 @@ func (p Policy) WindowsDescriptor() (*windows.SECURITY_DESCRIPTOR, error) {
 		inherit = ""
 	}
 	sddl := "D:P(A;" + inherit + ";FA;;;" + owner + ")(A;" + inherit + ";FA;;;SY)"
+	// A token's default object owner can be a group. For current-user
+	// storage bind ownership at creation to the same effective user SID
+	// as the grant. Explicit service provisioning assigns its owner separately.
+	if p.OwnerPrincipal == "" {
+		sddl = "O:" + owner + sddl
+	}
 	if runtime != "" && runtime != owner {
 		sddl += fmt.Sprintf("(A;%s;0x%x;;;%s)", inherit, windowsRuntimePrivateRights(p), runtime)
 	}

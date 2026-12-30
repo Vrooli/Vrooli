@@ -196,6 +196,7 @@ func SetupHelpText() string {
 		"Subcommands:",
 		"  vrooli setup status            Inspect host requirements without applying changes",
 		"  vrooli setup profiles          List canonical setup profiles (--json for machine output)",
+		"  vrooli setup account --profile <name>  Verify the live source checkout and required account tools only",
 		"  vrooli setup explain <name>    Show full reasons / notes / declarer for one requirement under the selected profile",
 		"  vrooli setup broker            Install/upgrade only the broker and its saved policy",
 		"  vrooli setup scenario <name>   Apply only one scenario's declared host requirements",

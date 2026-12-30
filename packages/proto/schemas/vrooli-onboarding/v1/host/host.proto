@@ -24,6 +24,10 @@ service HostService {
   rpc RecheckPortableMedia(RecheckPortableMediaRequest) returns (RecheckPortableMediaResponse);
   rpc PatchHostSafeguardConfig(PatchHostSafeguardConfigRequest) returns (PatchHostSafeguardConfigResponse);
   rpc SetNotificationRecipient(SetNotificationRecipientRequest) returns (SetNotificationRecipientResponse);
+  // Read-only review for one optional approved account tool.
+  rpc PlanAccountTool(PlanAccountToolRequest) returns (PlanAccountToolResponse);
+  // Explicit apply of one reviewed account-tool plan.
+  rpc ApplyAccountTool(ApplyAccountToolRequest) returns (ApplyAccountToolResponse);
 }
 
 message ListHostRequirementsRequest { string target = 1; }
@@ -104,6 +108,8 @@ enum HostCatalogOperation {
   HOST_CATALOG_OPERATION_PORTABLE_MEDIA = 1;
   // Existing PatchHostSafeguardConfig for the item's config_schema fields.
   HOST_CATALOG_OPERATION_SAFEGUARD_CONFIG = 2;
+  // PlanAccountTool -> ApplyAccountTool for one optional approved tool.
+  HOST_CATALOG_OPERATION_ACCOUNT_TOOL = 3;
 }
 
 message HostCatalogItem {
@@ -251,4 +257,40 @@ message SetNotificationRecipientRequest {
 
 message SetNotificationRecipientResponse {
   string status = 1;
+}
+
+message AccountToolPlan {
+  string name = 1;
+  string version = 2;
+  // install | keep | blocked
+  string action = 3;
+  string sha256 = 4;
+  string review_sha256 = 5;
+  string reason = 6;
+  uint64 download_bytes = 7;
+  uint64 installed_bytes = 8;
+  uint64 required_bytes = 9;
+}
+
+message PlanAccountToolRequest {
+  // Must be local.
+  string target = 1;
+  string name = 2 [(buf.validate.field).string.min_len = 1];
+}
+
+message PlanAccountToolResponse {
+  AccountToolPlan plan = 1;
+}
+
+message ApplyAccountToolRequest {
+  // Must be local.
+  string target = 1;
+  string name = 2 [(buf.validate.field).string.min_len = 1];
+  string review_sha256 = 3 [(buf.validate.field).string.min_len = 1];
+  // Must be true; a reviewed plan alone never applies itself.
+  bool approve = 4;
+}
+
+message ApplyAccountToolResponse {
+  AccountToolPlan current = 1;
 }

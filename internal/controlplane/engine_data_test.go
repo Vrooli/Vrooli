@@ -7,10 +7,27 @@ import (
 )
 
 func TestWhereAnEngineKeepsItsDataFollowsTheHomeOfTheDoor(t *testing.T) {
-	for _, name := range []string{"XDG_DATA_HOME", "VROOLI_STORAGE_ROOT", "VROOLI_RESOURCE_STORAGE_ROOT"} {
-		t.Setenv(name, "")
-	}
 	home := t.TempDir()
+	// Keep every class of engine storage in this temporary home, so the
+	// fixture never resolves a person's engine directories on any system.
+	for name, value := range map[string]string{
+		"XDG_DATA_HOME":                   "",
+		"XDG_CONFIG_HOME":                 filepath.Join(home, ".config"),
+		"XDG_CACHE_HOME":                  filepath.Join(home, ".cache"),
+		"XDG_STATE_HOME":                  filepath.Join(home, ".local", "state"),
+		"APPDATA":                         filepath.Join(home, "AppData", "Roaming"),
+		"LOCALAPPDATA":                    filepath.Join(home, "AppData", "Local"),
+		"VROOLI_STORAGE_ROOT":             "",
+		"VROOLI_RESOURCE_STORAGE_ROOT":    "",
+		"VROOLI_RESOURCE_CONFIG_ROOT":     "",
+		"VROOLI_RESOURCE_DATA_ROOT":       "",
+		"VROOLI_RESOURCE_CACHE_ROOT":      "",
+		"VROOLI_RESOURCE_LOGS_ROOT":       "",
+		"VROOLI_RESOURCE_STATE_ROOT":      "",
+		"VROOLI_RESOURCE_CREDENTIAL_ROOT": "",
+	} {
+		t.Setenv(name, value)
+	}
 	first, err := Open(t.TempDir(), home).EngineData("records")
 	if err != nil {
 		t.Fatal(err)

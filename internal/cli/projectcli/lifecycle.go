@@ -284,12 +284,26 @@ func ParseSetupOptions(args []string) (projectsetup.Options, error) {
 				return projectsetup.Options{}, clipolicy.UsageErrorf("setup scenario", "invalid --sudo-mode %q", mode)
 			}
 			return projectsetup.Options{Subcommand: "scenario", ScenarioName: strings.TrimSpace(parsed.Positionals[0]), DryRun: parsed.HasFlag("--dry-run"), SudoMode: mode, IncludeOptional: parsed.HasFlag("--include-optional")}, nil
+		case "account":
+			parsed, err := commandtree.ParseArgs("setup account", SetupAccountHelpText(), setupAccountArgSchema(), rest)
+			if err != nil {
+				return projectsetup.Options{}, err
+			}
+			profileName := strings.TrimSpace(parsed.FlagValue("--profile"))
+			if profileName == "" {
+				return projectsetup.Options{}, clipolicy.UsageErrorf("setup account", "setup account requires --profile <development|production>")
+			}
+			profile, err := projectsetup.ResolveAccount(profileName)
+			if err != nil {
+				return projectsetup.Options{}, err
+			}
+			return projectsetup.Options{Subcommand: "account", Profile: profile.Name}, nil
 		}
 	}
 	return parseLifecycleOptions("setup", args, SetupHelpText())
 }
 
-// extractSetupSubcommand detects the leading positional lifecycleStatus or `explain`.
+// extractSetupSubcommand detects a leading setup subcommand.
 // Args before any flag are inspected; once a `--flag` appears we stop scanning.
 func extractSetupSubcommand(args []string) (string, []string, bool) {
 	for i, arg := range args {
@@ -297,7 +311,7 @@ func extractSetupSubcommand(args []string) (string, []string, bool) {
 			return "", nil, false
 		}
 		switch arg {
-		case lifecycleStatus, "explain", "broker", "scenario", "profiles":
+		case lifecycleStatus, "explain", "broker", "scenario", "profiles", "account":
 			rest := append([]string(nil), args[:i]...)
 			rest = append(rest, args[i+1:]...)
 			return arg, rest, true
@@ -322,6 +336,19 @@ func SetupScenarioHelpText() string {
 		Usage: "vrooli setup scenario <name> [--dry-run] [--include-optional] [--sudo-mode ask|skip|error]",
 		Notes: []string{"This focused mode excludes project-wide requirements, resources, onboarding, and setup completion side effects. Scenario asset plans are stored in `.vrooli/setup-assets.json` and use the shared bounded setup asset owner."},
 	}, setupScenarioArgSchema())
+}
+
+func setupAccountArgSchema() commandtree.ArgSchema {
+	return commandtree.ArgSchema{Options: []commandtree.OptionArg{
+		{Name: "--profile", ValueName: "name", Description: "Account profile (development|production)"},
+	}}
+}
+
+func SetupAccountHelpText() string {
+	return commandtree.HelpText("", "vrooli setup account", "Verify the live source checkout and required toolchain for an account without host setup.", commandtree.Help{
+		Usage: "vrooli setup account --profile <development|production>",
+		Notes: []string{"Checks only host support, the live source checkout, and the selected profile's required tools. It does not install tools, change PATH or privilege, configure services, or write setup state."},
+	}, setupAccountArgSchema())
 }
 
 func setupProfilesArgSchema() commandtree.ArgSchema {

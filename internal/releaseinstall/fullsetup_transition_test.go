@@ -113,8 +113,7 @@ func transitionFixture(t *testing.T, base *fixtureRelease, version, revision, ma
 
 func installTransitionBase(t *testing.T, f *fixtureRelease, anchor []byte, home string) FullSetupRequest {
 	t.Helper()
-	req := fullSetupRequest(f, anchor, home)
-	req.RunSetup = false
+	req := withFullSetupSuccess(fullSetupRequest(f, anchor, home))
 	req.InstallDir = filepath.Join(home, "bin")
 	plan, prepared, err := reviewPreparedFullSetup(t.Context(), req, anchor, fullSetupLookPath())
 	if err != nil {
@@ -137,7 +136,7 @@ func upgradeRequest(req FullSetupRequest, f *fixtureRelease, anchor []byte, vers
 	next.Version = version
 	next.Revision = revision
 	next.Publisher = publisherFingerprint(anchor)
-	next.RunSetup = false
+	next = withFullSetupSuccess(next)
 	return next
 }
 
@@ -245,6 +244,9 @@ func TestFullSetupUpgradeAndRollbackReviewConfirm(t *testing.T) {
 		history.RetainedManifestSHA256 != plan.From.ManifestSHA256 {
 		t.Fatalf("transition history = %+v err=%v", history, err)
 	}
+	if upgradedProof, _, proofErr := readFullSetupProof(home, anchor); proofErr != nil || upgradedProof == nil || !upgradedProof.Identity.SetupCompleted {
+		t.Fatalf("upgraded setup evidence = %+v err=%v", upgradedProof, proofErr)
+	}
 
 	rollback, err := reviewRollbackPlan(ctx, home, anchor, fullSetupLookPath())
 	if err != nil {
@@ -293,6 +295,9 @@ func TestFullSetupUpgradeAndRollbackReviewConfirm(t *testing.T) {
 	if err != nil || verify.State != "ready" || !verify.Ready || !verify.FullHost {
 		t.Fatalf("verify after rollback = %+v err=%v", verify, err)
 	}
+	if rolledBackProof, _, proofErr := readFullSetupProof(home, anchor); proofErr != nil || rolledBackProof == nil || !rolledBackProof.Identity.SetupCompleted {
+		t.Fatalf("rollback setup evidence = %+v err=%v", rolledBackProof, proofErr)
+	}
 }
 
 func TestFullSetupRollbackRecoversInterruptedUpgrade(t *testing.T) {
@@ -309,7 +314,11 @@ func TestFullSetupRollbackRecoversInterruptedUpgrade(t *testing.T) {
 	b := transitionFixture(t, f, "v1.3.0", transitionRevB, "source revision two\n", "1.18.0")
 	reqB := upgradeRequest(req, b, anchor, "v1.3.0", transitionRevB)
 	reqB.RunSetup = true
-	reqB.RunSetupCommand = func(context.Context, string, []string, []string, io.Reader, io.Writer, io.Writer) (int, error) {
+	reqB.RunSetupCommand = func(_ context.Context, _ string, args, _ []string, _ io.Reader, _, _ io.Writer) (int, error) {
+		want := "setup account --profile " + reqB.Profile
+		if strings.Join(args, " ") != want {
+			t.Fatalf("upgrade exceeded the approved setup scope: %q, want %q", args, want)
+		}
 		return 7, nil
 	}
 	plan, err := reviewUpgradePlan(ctx, reqB, anchor, fullSetupLookPath())
@@ -391,6 +400,16 @@ func TestFullSetupTransitionHardRefusalsBeforeMutation(t *testing.T) {
 			t.Fatal("blocked confirm changed installed CLI")
 		}
 	}
+	t.Run("files-only-upgrade", func(t *testing.T) {
+		req := installTransitionBase(t, f, anchor, t.TempDir())
+		upgrade := upgradeRequest(req, b, anchor, "v1.3.0", transitionRevB)
+		upgrade.RunSetup = false
+		plan, err := reviewUpgradePlan(ctx, upgrade, anchor, lookPath)
+		if err != nil || !hasFullSetupBlocker(plan.Blockers, "upgrade-requires-setup") {
+			t.Fatalf("files-only upgrade did not explain required setup: %+v %v", plan, err)
+		}
+		planAndConfirmUpgrade(t, upgrade)
+	})
 	t.Run("modified-installed-file", func(t *testing.T) {
 		home := t.TempDir()
 		req := installTransitionBase(t, f, anchor, home)

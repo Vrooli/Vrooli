@@ -151,6 +151,7 @@ type setupDeps struct {
 	applySetupAssetPlan         func(context.Context, string, string, string, setupassets.Inspection, io.Writer, io.Writer, setupprivilege.A2AssetCommitSession) error
 	newSetupPrivilegeSession    func(context.Context, string, io.Writer, io.Writer) setupPrivilegeSession
 	ensureBootstrapTools        func(home string, opts hostreqkit.EnsureOptions, tools []string) error
+	checkAccountTools           func(ctx context.Context, home string, tools []string, stdout io.Writer) error
 	elevationFacts              func() hostreqkit.ElevationFacts
 	newPortsManager             func(root, home string) (*ports.Manager, error)
 	startProjectAPI             func(root string, spec apiLaunchSpec, stdout, stderr io.Writer) error
@@ -203,6 +204,7 @@ func defaultSetupDeps(repoRoots ...string) setupDeps {
 		inspectRequirements:     vrooliruntime.InspectRequirements,
 		ensureRequirements:      vrooliruntime.EnsureRequirements,
 		ensureBootstrapTools:    ensureBootstrapHostTools,
+		checkAccountTools:       checkAccountTools,
 		elevationFacts:          hostreqkit.ElevationFactsFn,
 		newPortsManager: func(root, home string) (*ports.Manager, error) {
 			return ports.NewManager(root, home)

@@ -25,12 +25,15 @@ func (s *setupService) RunSetupWithOptions(root, home string, opts Options, stdo
 	if opts.Context == nil {
 		opts.Context = context.Background()
 	}
-	// Merge persisted Windows PATH updates so status/inspection and install
-	// decisions see tools installed outside this shell. No-op on POSIX.
-	hostreqkit.RefreshProcessPath()
 	if err := applyProfile(&opts); err != nil {
 		return err
 	}
+	if opts.Subcommand == "account" {
+		return s.runSetupAccount(root, home, opts, stdout)
+	}
+	// Merge persisted Windows PATH updates so status/inspection and install
+	// decisions see tools installed outside this shell. No-op on POSIX.
+	hostreqkit.RefreshProcessPath()
 	if opts.Subcommand == "profiles" {
 		return renderSetupProfiles(opts, stdout)
 	}

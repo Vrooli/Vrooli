@@ -16,7 +16,12 @@
         "path": "$USER_HOME/.elan",
         "kind": "dir",
         "class": "data",
-        "regenerable": true,
+        "regenerable": false,
+        "agent_removal": "deny",
+        "budget": {
+          "max_bytes": "14GiB",
+          "rationale": "Four releases including two Mathlib pins use about 11 GiB. Review additional releases with elan toolchain gc --json. Cross-check explicit Mathlib pins and project references because Elan can report required versions as unused. Never prune the whole home, which contains overrides and local settings."
+        },
         "relocation": {
           "key": "ELAN_HOME",
           "scope": "process-tree"

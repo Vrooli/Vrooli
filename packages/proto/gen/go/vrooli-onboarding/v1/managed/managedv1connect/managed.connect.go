@@ -23,6 +23,8 @@ const _ = connect.IsAtLeastVersion1_13_0
 const (
 	// ManagedServiceName is the fully-qualified name of the ManagedService service.
 	ManagedServiceName = "vrooli.vrooli_onboarding.v1.managed.ManagedService"
+	// ReleaseServiceName is the fully-qualified name of the ReleaseService service.
+	ReleaseServiceName = "vrooli.vrooli_onboarding.v1.managed.ReleaseService"
 	// FullSetupServiceName is the fully-qualified name of the FullSetupService service.
 	FullSetupServiceName = "vrooli.vrooli_onboarding.v1.managed.FullSetupService"
 )
@@ -65,6 +67,9 @@ const (
 	// ManagedServiceConfirmCompanionChoiceProcedure is the fully-qualified name of the ManagedService's
 	// ConfirmCompanionChoice RPC.
 	ManagedServiceConfirmCompanionChoiceProcedure = "/vrooli.vrooli_onboarding.v1.managed.ManagedService/ConfirmCompanionChoice"
+	// ReleaseServiceCheckReleaseProcedure is the fully-qualified name of the ReleaseService's
+	// CheckRelease RPC.
+	ReleaseServiceCheckReleaseProcedure = "/vrooli.vrooli_onboarding.v1.managed.ReleaseService/CheckRelease"
 	// FullSetupServiceGetFullSetupProcedure is the fully-qualified name of the FullSetupService's
 	// GetFullSetup RPC.
 	FullSetupServiceGetFullSetupProcedure = "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/GetFullSetup"
@@ -412,6 +417,79 @@ func (UnimplementedManagedServiceHandler) ReviewCompanionChoice(context.Context,
 
 func (UnimplementedManagedServiceHandler) ConfirmCompanionChoice(context.Context, *connect.Request[managed.ConfirmCompanionChoiceRequest]) (*connect.Response[managed.ConfirmCompanionChoiceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.managed.ManagedService.ConfirmCompanionChoice is not implemented"))
+}
+
+// ReleaseServiceClient is a client for the vrooli.vrooli_onboarding.v1.managed.ReleaseService
+// service.
+type ReleaseServiceClient interface {
+	CheckRelease(context.Context, *connect.Request[managed.CheckReleaseRequest]) (*connect.Response[managed.CheckReleaseResponse], error)
+}
+
+// NewReleaseServiceClient constructs a client for the
+// vrooli.vrooli_onboarding.v1.managed.ReleaseService service. By default, it uses the Connect
+// protocol with the binary Protobuf Codec, asks for gzipped responses, and sends uncompressed
+// requests. To use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or
+// connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewReleaseServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ReleaseServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	releaseServiceMethods := managed.File_vrooli_onboarding_v1_managed_managed_proto.Services().ByName("ReleaseService").Methods()
+	return &releaseServiceClient{
+		checkRelease: connect.NewClient[managed.CheckReleaseRequest, managed.CheckReleaseResponse](
+			httpClient,
+			baseURL+ReleaseServiceCheckReleaseProcedure,
+			connect.WithSchema(releaseServiceMethods.ByName("CheckRelease")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// releaseServiceClient implements ReleaseServiceClient.
+type releaseServiceClient struct {
+	checkRelease *connect.Client[managed.CheckReleaseRequest, managed.CheckReleaseResponse]
+}
+
+// CheckRelease calls vrooli.vrooli_onboarding.v1.managed.ReleaseService.CheckRelease.
+func (c *releaseServiceClient) CheckRelease(ctx context.Context, req *connect.Request[managed.CheckReleaseRequest]) (*connect.Response[managed.CheckReleaseResponse], error) {
+	return c.checkRelease.CallUnary(ctx, req)
+}
+
+// ReleaseServiceHandler is an implementation of the
+// vrooli.vrooli_onboarding.v1.managed.ReleaseService service.
+type ReleaseServiceHandler interface {
+	CheckRelease(context.Context, *connect.Request[managed.CheckReleaseRequest]) (*connect.Response[managed.CheckReleaseResponse], error)
+}
+
+// NewReleaseServiceHandler builds an HTTP handler from the service implementation. It returns the
+// path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewReleaseServiceHandler(svc ReleaseServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	releaseServiceMethods := managed.File_vrooli_onboarding_v1_managed_managed_proto.Services().ByName("ReleaseService").Methods()
+	releaseServiceCheckReleaseHandler := connect.NewUnaryHandler(
+		ReleaseServiceCheckReleaseProcedure,
+		svc.CheckRelease,
+		connect.WithSchema(releaseServiceMethods.ByName("CheckRelease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/vrooli.vrooli_onboarding.v1.managed.ReleaseService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case ReleaseServiceCheckReleaseProcedure:
+			releaseServiceCheckReleaseHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedReleaseServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedReleaseServiceHandler struct{}
+
+func (UnimplementedReleaseServiceHandler) CheckRelease(context.Context, *connect.Request[managed.CheckReleaseRequest]) (*connect.Response[managed.CheckReleaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_onboarding.v1.managed.ReleaseService.CheckRelease is not implemented"))
 }
 
 // FullSetupServiceClient is a client for the vrooli.vrooli_onboarding.v1.managed.FullSetupService

@@ -114,3 +114,25 @@ func TestSelectionVersionContract(t *testing.T) {
 		}
 	}
 }
+
+func TestAccountSetupPreservesToolFloorWithoutHostActivation(t *testing.T) {
+	for _, name := range []string{ProfileDevelopment, ProfileProduction} {
+		p, err := ResolveAccount(name)
+		if err != nil || p.Name != name || p.Environment != name || !slices.Equal(p.BootstrapTools, FullToolFloor()) ||
+			p.Resources != "none" || p.Scenarios != "none" || p.Onboarding != OnboardingNone ||
+			!p.SkipScenarioCLIs || !p.SkipGeneratedPackages || p.SkipResourceArtifacts {
+			t.Fatalf("account %s: %+v, %v", name, p, err)
+		}
+		p.BootstrapTools[0] = "mutated"
+		ordinary, err := Resolve(name)
+		if err != nil || !slices.Equal(ordinary.BootstrapTools, FullToolFloor()) || ordinary.Resources != "" ||
+			ordinary.SkipGeneratedPackages || ordinary.SkipScenarioCLIs {
+			t.Fatalf("ordinary %s changed: %+v, %v", name, ordinary, err)
+		}
+	}
+	for _, name := range []string{"", "unknown", ProfileMinimal, "bridge-node"} {
+		if _, err := ResolveAccount(name); err == nil {
+			t.Errorf("accepted account setup for %q", name)
+		}
+	}
+}

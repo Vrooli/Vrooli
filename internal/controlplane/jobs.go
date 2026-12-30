@@ -16,6 +16,7 @@ import (
 	"github.com/vrooli/api-core/scenariocli"
 	repocontract "github.com/vrooli/repo-contract-go"
 
+	"github.com/vrooli/vrooli/internal/operatorstate"
 	"github.com/vrooli/vrooli/internal/scenario"
 	"github.com/vrooli/vrooli/internal/scenarioruntime"
 	"github.com/vrooli/vrooli/internal/shell"
@@ -208,8 +209,7 @@ func (d *Door) finishJob(ctx context.Context, store *scenarioruntime.SQLiteStore
 	return jobRun(run), store.FinishJobRun(context.WithoutCancel(ctx), run.RunID, run.Outcome, run.Message)
 }
 
-// runForJob wakes the app, holds it so that it cannot fall asleep, and runs the
-// command.
+// runForJob rechecks the command and holds the app until the job completes.
 func (d *Door) runForJob(ctx context.Context, store *scenarioruntime.SQLiteStore, run scenarioruntime.JobRun, job Job) ([]byte, error) {
 	h, err := d.lookWith(ctx, store)
 	if err != nil {
@@ -228,6 +228,12 @@ func (d *Door) runForJob(ctx context.Context, store *scenarioruntime.SQLiteStore
 		return nil, err
 	}
 	defer release()
+	if d.runEmbeddedJob != nil {
+		if h.mode(app) == operatorstate.ModePutAway {
+			return nil, operatorstate.RefusePutAway(job.App)
+		}
+		return d.runEmbeddedJob(ctx, job.App, job.Command)
+	}
 	woken, err := d.Wake(ctx, job.App)
 	if err != nil {
 		return nil, err

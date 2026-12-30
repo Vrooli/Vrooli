@@ -45,6 +45,7 @@ class HostCatalogOperation(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     HOST_CATALOG_OPERATION_UNSPECIFIED: _ClassVar[HostCatalogOperation]
     HOST_CATALOG_OPERATION_PORTABLE_MEDIA: _ClassVar[HostCatalogOperation]
     HOST_CATALOG_OPERATION_SAFEGUARD_CONFIG: _ClassVar[HostCatalogOperation]
+    HOST_CATALOG_OPERATION_ACCOUNT_TOOL: _ClassVar[HostCatalogOperation]
 
 class PortableMediaSource(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -81,6 +82,7 @@ HOST_CATALOG_STATE_NOT_KNOWN: HostCatalogState
 HOST_CATALOG_OPERATION_UNSPECIFIED: HostCatalogOperation
 HOST_CATALOG_OPERATION_PORTABLE_MEDIA: HostCatalogOperation
 HOST_CATALOG_OPERATION_SAFEGUARD_CONFIG: HostCatalogOperation
+HOST_CATALOG_OPERATION_ACCOUNT_TOOL: HostCatalogOperation
 PORTABLE_MEDIA_SOURCE_UNSPECIFIED: PortableMediaSource
 PORTABLE_MEDIA_SOURCE_PINNED: PortableMediaSource
 PORTABLE_MEDIA_SOURCE_LOCAL_ARCHIVE: PortableMediaSource
@@ -373,3 +375,57 @@ class SetNotificationRecipientResponse(_message.Message):
     STATUS_FIELD_NUMBER: _ClassVar[int]
     status: str
     def __init__(self, status: _Optional[str] = ...) -> None: ...
+
+class AccountToolPlan(_message.Message):
+    __slots__ = ("name", "version", "action", "sha256", "review_sha256", "reason", "download_bytes", "installed_bytes", "required_bytes")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    VERSION_FIELD_NUMBER: _ClassVar[int]
+    ACTION_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    REVIEW_SHA256_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    DOWNLOAD_BYTES_FIELD_NUMBER: _ClassVar[int]
+    INSTALLED_BYTES_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_BYTES_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    version: str
+    action: str
+    sha256: str
+    review_sha256: str
+    reason: str
+    download_bytes: int
+    installed_bytes: int
+    required_bytes: int
+    def __init__(self, name: _Optional[str] = ..., version: _Optional[str] = ..., action: _Optional[str] = ..., sha256: _Optional[str] = ..., review_sha256: _Optional[str] = ..., reason: _Optional[str] = ..., download_bytes: _Optional[int] = ..., installed_bytes: _Optional[int] = ..., required_bytes: _Optional[int] = ...) -> None: ...
+
+class PlanAccountToolRequest(_message.Message):
+    __slots__ = ("target", "name")
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    target: str
+    name: str
+    def __init__(self, target: _Optional[str] = ..., name: _Optional[str] = ...) -> None: ...
+
+class PlanAccountToolResponse(_message.Message):
+    __slots__ = ("plan",)
+    PLAN_FIELD_NUMBER: _ClassVar[int]
+    plan: AccountToolPlan
+    def __init__(self, plan: _Optional[_Union[AccountToolPlan, _Mapping]] = ...) -> None: ...
+
+class ApplyAccountToolRequest(_message.Message):
+    __slots__ = ("target", "name", "review_sha256", "approve")
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    REVIEW_SHA256_FIELD_NUMBER: _ClassVar[int]
+    APPROVE_FIELD_NUMBER: _ClassVar[int]
+    target: str
+    name: str
+    review_sha256: str
+    approve: bool
+    def __init__(self, target: _Optional[str] = ..., name: _Optional[str] = ..., review_sha256: _Optional[str] = ..., approve: _Optional[bool] = ...) -> None: ...
+
+class ApplyAccountToolResponse(_message.Message):
+    __slots__ = ("current",)
+    CURRENT_FIELD_NUMBER: _ClassVar[int]
+    current: AccountToolPlan
+    def __init__(self, current: _Optional[_Union[AccountToolPlan, _Mapping]] = ...) -> None: ...
