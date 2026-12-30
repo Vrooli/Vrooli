@@ -34,7 +34,7 @@ func TestLocalDriverMapsServerConfiguredSourceAndHomeWithoutBrowserPaths(t *test
 			Selection:          releaseinstall.FullSetupSelection{Profile: "production", Environment: "production", InstallSource: true, InstallNodeBundle: true, ResourceArtifacts: true, RunSetup: true, BootstrapTools: []string{"git", "go", "node", "pnpm"}},
 			Acquisition:        releaseinstall.FullSetupAcquisition{AcquiredBytes: 10, DownloadBytes: 8, LocalBytes: 0, ReuseBytes: 2, TotalBytes: 10},
 			Footprint:          releaseinstall.FullSetupFootprint{SourceArchiveBytes: 100, SourceExpandedBytes: 200, InstalledBytes: 300, ReserveBytes: 50, Volumes: []releaseinstall.FullSetupVolume{{ID: "home", Uses: []string{"install"}, FreeBytes: 1000, PeakBytes: 350, ReserveBytes: 50}}, Unknowns: []releaseinstall.FullSetupUnknown{{Item: "toolchain", Why: "not installed yet"}}},
-			Dependencies:       []releaseinstall.FullSetupDependency{{Name: "go", RequiredBy: "production", Present: false, Detail: "not found"}},
+			Dependencies:       []releaseinstall.FullSetupDependency{{Name: "go", RequiredBy: "production", Present: false, Detail: "not found", RequiredVersion: "1.22.0"}},
 			ApprovalBoundaries: []releaseinstall.FullSetupApprovalBoundary{{Code: "os-service", Scope: "machine", Detail: "never performed here", Included: false, RequiresSeparateApproval: true}},
 			Removal:            releaseinstall.FullSetupRemoval{Owner: "cliinstall ownership ledger and CLI uninstall", SeparateApproval: true, KeepsAppData: true, Detail: "removal stays separate"},
 			State:              "fresh", ReviewSHA256: strings.Repeat("d", 64),
@@ -60,7 +60,7 @@ func TestLocalDriverMapsServerConfiguredSourceAndHomeWithoutBrowserPaths(t *test
 	if plan.Target.OS != "linux" || plan.Release.Version != "v1.2.3" || plan.Acquisition.TotalBytes != 10 || len(plan.Footprint.Unknowns) != 1 {
 		t.Fatalf("plan = %+v", plan)
 	}
-	if len(plan.Dependencies) != 1 || plan.Dependencies[0].Name != "go" || plan.Dependencies[0].RequiredBy != "production" || plan.Dependencies[0].Present {
+	if len(plan.Dependencies) != 1 || plan.Dependencies[0].Name != "go" || plan.Dependencies[0].RequiredBy != "production" || plan.Dependencies[0].Present || plan.Dependencies[0].RequiredVersion != "1.22.0" {
 		t.Fatalf("dependencies = %+v", plan.Dependencies)
 	}
 	if plan.Removal.Owner == "" || !plan.Removal.SeparateApproval || !plan.Removal.KeepsAppData || len(plan.ApprovalBoundaries) != 1 || plan.ApprovalBoundaries[0].Included {
@@ -141,7 +141,7 @@ func TestVerifyMapsRemovalCompatibilityChecksAndDependencies(t *testing.T) {
 			Version: "v1.2.3", Revision: strings.Repeat("a", 40), Profile: "development",
 			InstallDir: "/home/person/.vrooli/bin", BinaryPath: "/home/person/.vrooli/bin/vrooli", SourceRoot: "/home/person/.vrooli/source", ReceiptPath: "/home/person/.vrooli/release.json",
 			Checks:              []releaseinstall.FullSetupCheck{{ID: "source", Label: "Source tree", Required: true, OK: true, Detail: "go.mod and pointer match"}},
-			Dependencies:        []releaseinstall.FullSetupDependency{{Name: "go", RequiredBy: "development", Present: false}},
+			Dependencies:        []releaseinstall.FullSetupDependency{{Name: "go", RequiredBy: "development", Present: false, RequiredVersion: "1.22.0"}, {Name: "git", RequiredBy: "development", Present: true}},
 			MissingDependencies: []string{"go"},
 			ApprovalBoundaries:  []releaseinstall.FullSetupApprovalBoundary{{Code: "reboot", Scope: "machine", Detail: "never performed", RequiresSeparateApproval: true}},
 			Removal:             releaseinstall.FullSetupRemovalReadiness{Owner: "cliinstall ownership ledger and CLI uninstall", Compatible: false, MissingOwnership: []string{"/home/person/.vrooli/source"}, Detail: "ownership incomplete"},
@@ -161,6 +161,9 @@ func TestVerifyMapsRemovalCompatibilityChecksAndDependencies(t *testing.T) {
 	}
 	if len(readiness.MissingDependencies) != 1 || readiness.MissingDependencies[0] != "go" || readiness.Removal.Compatible || len(readiness.Removal.MissingOwnership) != 1 || readiness.Removal.Owner == "" {
 		t.Fatalf("readiness dependencies/removal = %+v / %+v", readiness.MissingDependencies, readiness.Removal)
+	}
+	if len(readiness.Dependencies) != 2 || readiness.Dependencies[0].RequiredVersion != "1.22.0" || readiness.Dependencies[1].Name != "git" || readiness.Dependencies[1].RequiredVersion != "" {
+		t.Fatalf("readiness dependency versions = %+v", readiness.Dependencies)
 	}
 	if len(readiness.Checks) != 1 || !readiness.Checks[0].OK || len(readiness.ApprovalBoundaries) != 1 || readiness.ApprovalBoundaries[0].Included {
 		t.Fatalf("readiness checks/boundaries = %+v / %+v", readiness.Checks, readiness.ApprovalBoundaries)

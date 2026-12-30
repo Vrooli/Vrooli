@@ -1,8 +1,31 @@
 # Data
 
+This page describes what Onboarding stores and which services own the
+records it displays.
 
-Name the data onboarding owns, the data it projects without owning, and the data
-it must never hold.
+## Account boundaries on desktop
+
+The desktop package store binds each app to the current account, release
+authority and resolved storage locations. Review checks those locations
+without creating them. After approval the store creates private folders,
+records the publisher and keeps that record with retained data.
+
+Windows can assign ownership of an account's profile to SYSTEM.
+`config.OperatorHomePrincipal` verifies that directory against the
+profile in the active Windows token, checks its identity and rejects
+other ordinary accounts that can change it. A capability with only
+traverse and synchronize rights can coexist with the profile. The
+verified user owns the private operator state.
+
+App installation, full platform updates and rollback all use
+`config.VerifyAccountHome` at the profile boundary. Every directory
+under that boundary that holds a managed installation must still
+belong to the account. The apps directory, locks and app data must
+also be private, including after an all-users desktop installation.
+Review leaves existing permissions alone.
+
+See [desktop storage checks](../../../../internal/appdata/desktop.go)
+and the [Windows profile tests](../../../../internal/config/account_home_windows_test.go).
 
 ## Storage overview
 

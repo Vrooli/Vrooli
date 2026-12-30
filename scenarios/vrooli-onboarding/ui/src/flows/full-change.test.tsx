@@ -12,7 +12,7 @@ const ready = { fullSetup: "ready" as const, fullSetupSuggestedVersion: "v1.2.3"
 describe("changing a ready full local copy", () => {
   it("offers upgrade and rollback only when the copy is ready, with no checks or changes until asked", async () => {
     const { container, library } = renderAt("/rules/full", ready);
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     expect(await screen.findByLabelText("New release tag")).toBeInTheDocument();
     expect(await button("Review upgrade")).toBeDisabled();
     expect(await button("Review rollback")).toBeEnabled();
@@ -25,7 +25,7 @@ describe("changing a ready full local copy", () => {
 
     cleanup();
     const waiting = renderAt("/rules/full", { fullSetup: "installed", fullSetupSuggestedVersion: "v1.2.3" });
-    expect(await title("Installed, needs tools.")).toBeInTheDocument();
+    expect(await title("Files installed, tools need attention")).toBeInTheDocument();
     expect(screen.queryByLabelText("New release tag")).toBeNull();
     expect(screen.queryByRole("button", { name: "Review rollback" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Review upgrade" })).toBeNull();
@@ -33,7 +33,7 @@ describe("changing a ready full local copy", () => {
 
     cleanup();
     const looked = renderAt("/rules/full", { ...ready, lookOnly: true });
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     await looked.user.type(await screen.findByLabelText("New release tag"), "v1.3.0");
     expect(await button("Review upgrade")).toBeDisabled();
     expect(await button("Review rollback")).toBeDisabled();
@@ -43,7 +43,7 @@ describe("changing a ready full local copy", () => {
 
   it("reviews both sides, cost, ownership, safety and consequences of one exact upgrade", async () => {
     const { user, library, container } = renderAt("/rules/full", ready);
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     const field = await screen.findByLabelText("New release tag");
     await user.type(field, "latest");
     expect(await button("Review upgrade")).toBeDisabled();
@@ -72,7 +72,7 @@ describe("changing a ready full local copy", () => {
     expect(screen.getAllByText("What it needs").length).toBeGreaterThan(0);
     expect(screen.getByText("What is not known yet")).toBeInTheDocument();
     expect(screen.getByText("What this does not include")).toBeInTheDocument();
-    expect(screen.getAllByText("Needs a separate yes")).toHaveLength(6);
+    expect(screen.getAllByText("Requires separate approval")).toHaveLength(6);
     const details = screen.getByText("Release and cost details").closest("details");
     if (!details) throw new Error("Missing the cost details");
     expect(details).not.toHaveAttribute("open");
@@ -86,8 +86,8 @@ describe("changing a ready full local copy", () => {
     await expectNoA11yViolations(container);
 
     await user.click(await button("Yes, upgrade this copy"));
-    expect(await screen.findByText(/Upgraded the verified full local Vrooli host/)).toBeInTheDocument();
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await screen.findByText(/Upgraded the reviewed files to the signed release and kept the previous copy for going back/)).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     expect(screen.getAllByText("v1.3.0").length).toBeGreaterThan(0);
     expect(library.fullSetup.upgradeConfirms).toEqual([{
       sourceId: "signed", version: "v1.3.0", revision: "", publisher: "", profile: "development", noResources: false, runSetup: true, reviewSha256: "c".repeat(64),
@@ -113,15 +113,15 @@ describe("changing a ready full local copy", () => {
     expect(within(costs).getByText("Already kept on this computer")).toBeInTheDocument();
     expect(screen.queryByLabelText("New release tag")).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
-    expect(screen.getAllByText("Needs a separate yes")).toHaveLength(6);
+    expect(screen.getAllByText("Requires separate approval")).toHaveLength(6);
     expect(screen.getByText("Nothing changes until you confirm this exact copy. Only the kept copy is restored; your work and other files stay.")).toBeInTheDocument();
     expect(library.fullSetup.rollbackReviews).toBe(1);
     expect(library.fullSetup.rollbackConfirms).toEqual([]);
     await expectNoA11yViolations(container);
 
     await user.click(await button("Yes, restore this copy"));
-    expect(await screen.findByText(/Rolled back to the retained known-good signed full local Vrooli host/)).toBeInTheDocument();
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await screen.findByText(/Restored the kept copy and preserved app data and unrelated files/)).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     expect(library.fullSetup.rollbackConfirms).toEqual([{ reviewSha256: "e".repeat(64) }]);
     expect(library.fullSetup.upgradeReviews).toEqual([]);
   });
@@ -131,7 +131,7 @@ describe("changing a ready full local copy", () => {
     await user.type(await screen.findByLabelText("New release tag"), "v1.3.0");
     await user.click(await button("Review upgrade"));
     await user.click(await button("Yes, upgrade this copy"));
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     await user.click(await button("Review rollback"));
     expect(await screen.findByRole("heading", { name: "What will happen" })).toBeInTheDocument();
     expect(screen.getByText("Restores")).toBeInTheDocument();
@@ -140,7 +140,7 @@ describe("changing a ready full local copy", () => {
     expect(screen.getAllByText("v1.3.0").length).toBeGreaterThan(0);
     expect(library.fullSetup.rollbackReviews).toBe(1);
     await user.click(await button("Yes, restore this copy"));
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     expect(screen.getAllByText("v1.2.3").length).toBeGreaterThan(0);
     expect(library.fullSetup.rollbackConfirms).toHaveLength(1);
   });
@@ -176,7 +176,7 @@ describe("changing a ready full local copy", () => {
     expect(await screen.findByRole("heading", { name: "What will happen" })).toBeInTheDocument();
     expect(changed.library.fullSetup.upgradeReviews).toHaveLength(2);
     await changed.user.click(await button("Yes, upgrade this copy"));
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     expect(changed.library.fullSetup.upgradeConfirms).toHaveLength(1);
     cleanup();
 
@@ -202,7 +202,7 @@ describe("changing a ready full local copy", () => {
     expect(await screen.findByRole("heading", { name: "What will happen" })).toBeInTheDocument();
     expect(changed.library.fullSetup.rollbackReviews).toBe(2);
     await changed.user.click(await button("Yes, restore this copy"));
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     expect(changed.library.fullSetup.rollbackConfirms).toHaveLength(1);
     cleanup();
 
@@ -254,8 +254,8 @@ describe("changing a ready full local copy", () => {
     expect(screen.getAllByText("v1.2.3").length).toBeGreaterThan(0);
     expect(screen.getByText("Finishes an interrupted change and restores the kept copy. Your work and other files stay.")).toBeInTheDocument();
     await user.click(await button("Yes, finish this rollback"));
-    expect(await screen.findByText(/Rolled back to the retained known-good signed full local Vrooli host/)).toBeInTheDocument();
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await screen.findByText(/Restored the kept copy and preserved app data and unrelated files/)).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     expect(library.fullSetup.rollbackConfirms).toHaveLength(1);
   });
 
@@ -265,7 +265,7 @@ describe("changing a ready full local copy", () => {
     expect(await screen.findByRole("heading", { name: "What will happen" })).toBeInTheDocument();
     expect(screen.getByText("Finishes an interrupted change and restores the kept copy. Your work and other files stay.")).toBeInTheDocument();
     await recovered.user.click(await button("Yes, finish this rollback"));
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     expect(recovered.library.fullSetup.rollbackConfirms).toHaveLength(1);
     cleanup();
 

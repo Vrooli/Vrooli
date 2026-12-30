@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/vrooli/vrooli/internal/appinstall"
 	"github.com/vrooli/vrooli/internal/operatorstate"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/appfailure"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/apply"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -1125,7 +1127,13 @@ func (p *planning) changePackage(wish appinstall.Wish, app *libraryv1.App, along
 	}
 	planned, err := p.Packages.Plan(p.ctx, wish)
 	if err != nil {
-		return "", false, err
+		if sentence, ok := appfailure.Sentence(err); ok {
+			slog.Default().Warn("an app change was refused while planning", "app", app.Id, "action", wish.Action, "reason", sentence)
+			p.block("%s", sentence)
+			return "", false, nil
+		}
+		slog.Default().Warn("an app change could not be planned", "app", app.Id, "action", wish.Action, "error", err)
+		return "", false, appfailure.Fail(err)
 	}
 	if planned.Blocked != "" {
 		p.block("%s: %s", app.Name, planned.Blocked)

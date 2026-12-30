@@ -12,6 +12,8 @@ import {
   type PlanCost,
   clean,
   dependencyDetail,
+  dependencyRequiredVersion,
+  dependencyVersionNotice,
   short,
   toolName,
 } from "./fullSetupCopy";
@@ -53,6 +55,10 @@ function blockerKey(code: string): string {
     case "transition-history-missing":
     case "transition-history-mismatch": return "missingHistory";
     case "full-setup-in-progress": return "setupInProgress";
+    case "different-full-setup-in-progress": return "differentSetupInProgress";
+    case "setup-failed": return "setupFailed";
+    case "setup-not-completed": return "setupNotCompleted";
+    case "go-toolchain-too-old": return "goToolchainTooOld";
     case "active-service": return "activeService";
     case "unsupported-target": return "unsupportedTarget";
     case "runtime-removal-in-progress": return "removalInProgress";
@@ -102,17 +108,27 @@ export function PlanDetails({ release, acquisition, footprint, reviewSha256 }: {
   );
 }
 
-export function DependencyList({ dependencies }: { dependencies: FullSetupDependency[] }) {
+export function DependencyList({ dependencies, runSetup = false, showVersionNote = true }: {
+  dependencies: FullSetupDependency[];
+  runSetup?: boolean;
+  showVersionNote?: boolean;
+}) {
+  const notice = showVersionNote ? dependencyVersionNotice(dependencies, runSetup) : "";
   return (
     <>
       <ul className="list tight">
-        {dependencies.map((dependency) => (
-          <li key={`${dependency.name}-${dependency.requiredBy}`}>
-            <Words name={toolName(dependency.name)} note={dependencyDetail(dependency)} />
-            <span className="side">{t(dependency.present ? "fullSetup.found" : "fullSetup.missing")}</span>
-          </li>
-        ))}
+        {dependencies.map((dependency) => {
+          const pinned = Boolean(dependencyRequiredVersion(dependency));
+          const state = dependency.present ? (pinned ? "fullSetup.foundByName" : "fullSetup.found") : "fullSetup.missing";
+          return (
+            <li key={`${dependency.name}-${dependency.requiredBy}`}>
+              <Words name={toolName(dependency.name)} note={dependencyDetail(dependency)} />
+              <span className="side">{t(state)}</span>
+            </li>
+          );
+        })}
       </ul>
+      {notice ? <p className="fine">{notice}</p> : null}
       <details className="more dependency-proof">
         <summary>{t("fullSetup.dependencyProof")}</summary>
         {dependencies.map((dependency) => (
@@ -127,12 +143,17 @@ export function DependencyList({ dependencies }: { dependencies: FullSetupDepend
   );
 }
 
-export function DependenciesSummary({ dependencies }: { dependencies: FullSetupDependency[] }) {
+export function DependenciesSummary({ dependencies, open = true, runSetup = false }: {
+  dependencies: FullSetupDependency[];
+  open?: boolean;
+  runSetup?: boolean;
+}) {
   if (!dependencies.length) return null;
+  const showVersionNote = Boolean(dependencyVersionNotice(dependencies, runSetup));
   return (
-    <details className="more" open>
+    <details className="more" open={open || showVersionNote}>
       <summary>{t("fullSetup.needs")}</summary>
-      <DependencyList dependencies={dependencies} />
+      <DependencyList dependencies={dependencies} runSetup={runSetup} />
     </details>
   );
 }

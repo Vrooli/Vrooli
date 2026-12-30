@@ -93,6 +93,20 @@ type PortablePlan struct {
 	SourceNote      string
 }
 
+// AccountToolPlan is the transport-safe projection of one optional account-only
+// tool review. It carries no filesystem paths, publisher, command or URL.
+type AccountToolPlan struct {
+	Name           string
+	Version        string
+	Action         string
+	SHA256         string
+	ReviewSHA256   string
+	Reason         string
+	DownloadBytes  uint64
+	InstalledBytes uint64
+	RequiredBytes  uint64
+}
+
 func (s Service) ListCatalog(ctx context.Context, target, query string) ([]CatalogItem, string, error) {
 	if s.ListCatalogFn == nil {
 		return nil, "", errf("host catalog provider is not configured")
@@ -147,6 +161,35 @@ func (s Service) PortableRecheck(ctx context.Context, target string) (PortableSt
 		return PortableStatus{}, errf("portable media inspection provider is not configured")
 	}
 	return s.PortableInspectFn(ctx, strings.TrimSpace(target))
+}
+
+func (s Service) AccountToolReview(ctx context.Context, target, name string) (AccountToolPlan, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return AccountToolPlan{}, errf("choose an optional account tool to review")
+	}
+	if s.AccountToolReviewFn == nil {
+		return AccountToolPlan{}, errf("account tool provider is not configured")
+	}
+	return s.AccountToolReviewFn(ctx, strings.TrimSpace(target), name)
+}
+
+func (s Service) AccountToolApply(ctx context.Context, target, name, review string, approve bool) (AccountToolPlan, error) {
+	if !approve {
+		return AccountToolPlan{}, errf("confirm the reviewed account tool change before applying")
+	}
+	review = strings.TrimSpace(review)
+	if !validReviewDigest(review) {
+		return AccountToolPlan{}, errf("the reviewed account tool plan digest is required")
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return AccountToolPlan{}, errf("choose an optional account tool to apply")
+	}
+	if s.AccountToolApplyFn == nil {
+		return AccountToolPlan{}, errf("account tool provider is not configured")
+	}
+	return s.AccountToolApplyFn(ctx, strings.TrimSpace(target), name, review, approve)
 }
 
 func validatePortableOperation(operation string, source PortableSource) (string, error) {

@@ -334,8 +334,8 @@ func TestFingerprintTargetsInfersTargetsFromExecutableName(t *testing.T) {
 		executable string
 		want       []string
 	}{
-		{name: "vrooli", executable: "/tmp/vrooli", want: []string{"cmd/vrooli", "cli", "internal", "packages", "go.mod", "go.sum"}},
-		{name: "vrooli-api", executable: "/tmp/vrooli-api", want: []string{"cmd/vrooli-api", "internal", "packages", "go.mod", "go.sum"}},
+		{name: "vrooli", executable: "/tmp/vrooli", want: []string{"cmd/vrooli", "cli", "internal", "install", "packages", "go.mod", "go.sum"}},
+		{name: "vrooli-api", executable: "/tmp/vrooli-api", want: []string{"cmd/vrooli-api", "internal", "install", "packages", "go.mod", "go.sum"}},
 		{name: "unknown", executable: "/tmp/custom-tool", want: nil},
 	}
 

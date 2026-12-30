@@ -38,6 +38,8 @@ func Host() hostdomain.Service {
 		PortableInspectFn:   portableInspect,
 		PortablePlanFn:      portablePlan,
 		PortableApplyFn:     portableApply,
+		AccountToolReviewFn: accountToolReview,
+		AccountToolApplyFn:  accountToolApply,
 	}
 }
 

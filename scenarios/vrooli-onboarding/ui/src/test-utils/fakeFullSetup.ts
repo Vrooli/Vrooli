@@ -19,7 +19,7 @@ import {
 } from "@vrooli/proto-types/vrooli-onboarding/v1/managed/managed_pb";
 import type { Computer } from "@vrooli/proto-types/vrooli-onboarding/v1/library/library_pb";
 
-export type FakeFullSetupState = "absent" | "partial" | "damaged" | "installed" | "ready" | "conflict" | "managed-minimal" | "unsupported";
+export type FakeFullSetupState = "absent" | "partial" | "damaged" | "installed" | "setup-failed" | "ready" | "conflict" | "managed-minimal" | "unsupported";
 
 export interface FakeFullSetupOptions {
   fullSetup?: FakeFullSetupState;
@@ -27,6 +27,17 @@ export interface FakeFullSetupOptions {
   fullSetupSuggestedVersion?: string;
   /** Required tools are missing: files verified, setup not ready. */
   fullSetupMissingDeps?: boolean;
+  /** Which required tool is missing when fullSetupMissingDeps is set. */
+  fullSetupMissingTool?: string;
+  /** Exact pin per tool. An empty string or missing entry means no exact pin. */
+  fullSetupDependencyVersions?: Record<string, string>;
+  /** Files-only install: all tools are present but setup was not run. */
+  fullSetupFilesOnly?: boolean;
+  /** The first setup command after committed files fails. */
+  fullSetupSetupFailure?: boolean;
+  fullSetupSetupExitCode?: number;
+  /** Review is blocked because the selected Go is older than this release requires. */
+  fullSetupToolchainTooOld?: boolean;
   /** Fail the first review once to exercise retry. */
   fullSetupFailReviewOnce?: string;
   /** Fail the first confirm once to exercise retry after a changed review. */
@@ -55,6 +66,12 @@ export interface FakeFullSetupOptions {
   fullSetupPendingOperation?: "upgrade" | "rollback";
   /** GetFullSetup reports corrupt or unavailable recovery evidence. */
   fullSetupRecoveryProblem?: string;
+  /** Hold the next GetFullSetup after a confirm to observe the stable success state during refresh. */
+  fullSetupRefreshDelayMs?: number;
+  fullSetupRefreshGate?: Promise<void>;
+  /** Installation confirmed but files were not verified complete. */
+  fullSetupInstallFailed?: boolean;
+  fullSetupInstallExitCode?: number;
 }
 
 const DIGEST_A = "a".repeat(64);
@@ -68,7 +85,7 @@ const GB = 1024n * MB;
 const EXACT_TAG = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 const PUBLISHER = /^sha256:[0-9a-f]{64}$/;
 const TOOLS = ["git", "go", "node", "pnpm"] as const;
-const INSTALLED_STATES: FakeFullSetupState[] = ["ready", "installed", "damaged", "managed-minimal"];
+const INSTALLED_STATES: FakeFullSetupState[] = ["ready", "installed", "setup-failed", "damaged", "managed-minimal"];
 
 interface FakeHost {
   os: string;
@@ -125,6 +142,7 @@ interface FakeDependency {
   requiredBy: string;
   present: boolean;
   detail: string;
+  requiredVersion: string;
 }
 
 interface Reviewed {
@@ -148,6 +166,7 @@ export class FakeFullSetup {
   readonly rollbackConfirms: { reviewSha256: string }[] = [];
   rollbackReviews = 0;
   setupReads = 0;
+  refreshCompleted = 0;
   verifies = 0;
   private reviewed?: Reviewed;
   private reviewedUpgrade?: Reviewed;
@@ -164,6 +183,11 @@ export class FakeFullSetup {
   private transitionMarker = false;
   private transitionOperation: "upgrade" | "rollback" = "upgrade";
   private pendingCleared = false;
+  private delayNextRead = false;
+  private filesOnly = false;
+  private missingResolved = false;
+  private failedSetupPlan?: Omit<Reviewed, "reviewSha256">;
+  private setupFailureConsumed = false;
 
   constructor(private readonly options: FakeFullSetupOptions, private readonly computer: () => Computer) {
     this.state = options.fullSetup ?? "absent";
@@ -172,6 +196,14 @@ export class FakeFullSetup {
     this.installedVersion = present ? (options.fullSetupSuggestedVersion || "v1.2.3") : recoveryVersion ? (options.fullSetupSuggestedVersion || "") : "";
     this.installedProfile = present || this.installedVersion ? "development" : "";
     this.retainedVersion = options.fullSetupRetainedVersion ?? "";
+    this.filesOnly = Boolean(options.fullSetupFilesOnly) && this.state === "installed";
+    if (this.state === "setup-failed") {
+      this.failedSetupPlan = {
+        sourceId: "signed", version: this.installedVersion, revision: "", publisher: "",
+        profile: this.installedProfile, noResources: false, runSetup: true,
+      };
+      this.setupFailureConsumed = true;
+    }
   }
 
   private versionNow(): string {
@@ -184,7 +216,17 @@ export class FakeFullSetup {
   }
 
   private missingFlag(): boolean {
-    return Boolean(this.options.fullSetupMissingDeps) || this.state === "installed";
+    if (this.missingResolved) return false;
+    return Boolean(this.options.fullSetupMissingDeps) || (this.state === "installed" && !this.filesOnly);
+  }
+
+  private setupFailureMessage(): string {
+    const code = this.options.fullSetupSetupExitCode ?? 2;
+    return `The authenticated full setup files are installed, but the setup check exited with code ${code}. Review the same setup again or remove the owned installation.`;
+  }
+
+  private filesOnlyMessage(): string {
+    return "The full local files are installed, but setup has not checked the tools. Run setup to check them.";
   }
 
   private host(): FakeHost {
@@ -221,11 +263,16 @@ export class FakeFullSetup {
       requiredBy: `profile ${profile} bootstrap tools`,
       present,
       detail: present ? (host.toolPaths[name] || fallback) : "not found on PATH",
+      requiredVersion: this.options.fullSetupDependencyVersions?.[name] ?? "",
     };
   }
 
+  private missingTool(): string {
+    return (this.options.fullSetupMissingTool ?? "git").trim() || "git";
+  }
+
   private dependencies(profile: string, missing: boolean): FakeDependency[] {
-    return TOOLS.map((name) => this.dependency(name, profile, !(missing && name === "git")));
+    return TOOLS.map((name) => this.dependency(name, profile, !(missing && name === this.missingTool())));
   }
 
   private checks(): MessageInitShape<typeof FullSetupCheckSchema>[] {
@@ -233,7 +280,7 @@ export class FakeFullSetup {
     if (this.state === "managed-minimal") {
       return [{ id: "receipt", label: "Installation receipt", required: true, ok: true, detail: `release ${this.versionNow()}, revision 0123456789abcdef, profile "minimal"` }];
     }
-    const intact = this.state === "ready" || this.state === "installed";
+    const intact = this.state === "ready" || this.state === "installed" || this.state === "setup-failed";
     const host = this.host();
     return [
       { id: "receipt", label: "Installation receipt", required: true, ok: true, detail: `release ${this.versionNow()}, revision 0123456789abcdef, profile "${profile}"` },
@@ -249,8 +296,11 @@ export class FakeFullSetup {
       case "absent": return "No full local Vrooli installation is recorded on this account.";
       case "partial": return "Extracted sources exist without a full installation record; this is not a full host.";
       case "damaged": return "The recorded full installation is missing or damaged files; review the same setup to repair it.";
-      case "installed": return "The full local files are intact, but required tools are missing: git.";
-      case "ready": return "The full local Vrooli host and its required profile tools are ready.";
+      case "installed": return this.missingFlag()
+        ? `The full local files are intact, but required tools are missing or do not match this release: ${this.missingTool()}.`
+        : this.filesOnlyMessage();
+      case "setup-failed": return this.setupFailureMessage();
+      case "ready": return "The local Vrooli source and required tools are ready for this account. Services and apps are configured separately.";
       case "conflict": return "this account already has a different or legacy installation; full setup will not replace or mix it";
       case "managed-minimal": return "This account has the signed minimal managed runtime; it is preserved and is not a full host.";
       case "unsupported": return "This computer is not in the supported release list.";
@@ -262,18 +312,33 @@ export class FakeFullSetup {
       case "conflict": return [{ code: "existing-installation", detail: "this account already has a different or legacy installation; full setup will not replace or mix it", owner: "releaseinstall", recoverable: false }];
       case "managed-minimal": return [{ code: "managed-runtime-present", detail: "this account has the minimal managed runtime; keep it separate. Full setup will not replace or mix with it.", owner: "releaseinstall", recoverable: false }];
       case "damaged": return [{ code: "check-failed:cli-binary", detail: `missing or inaccessible file ${this.host().binaryPath}`, owner: "releaseinstall", recoverable: true }];
-      case "installed": return [{ code: "missing-dependency:git", detail: "not found on PATH", owner: "full-setup-profile", recoverable: true }];
+      case "installed": {
+        const blockers: MessageInitShape<typeof FullSetupBlockerSchema>[] = [];
+        if (this.filesOnly) blockers.push({ code: "setup-not-completed", detail: this.filesOnlyMessage(), owner: "releaseinstall", recoverable: true });
+        if (this.missingFlag()) blockers.push({ code: `missing-dependency:${this.missingTool()}`, detail: "not found on PATH", owner: "full-setup-profile", recoverable: true });
+        return blockers;
+      }
+      case "setup-failed": return [{ code: "setup-failed", detail: this.setupFailureMessage(), owner: "releaseinstall", recoverable: true }];
       case "partial": return [{ code: "extracted-sources-only", detail: "Extracted sources exist without a full installation record; this is not a full host.", owner: "releaseinstall", recoverable: false }];
       default: return [];
     }
   }
 
-  private planBlockers(): MessageInitShape<typeof FullSetupBlockerSchema>[] {
+  private planBlockers(input: Omit<Reviewed, "reviewSha256">): MessageInitShape<typeof FullSetupBlockerSchema>[] {
     if (this.state === "conflict") return [{ code: "existing-installation", detail: "this account already has a different or legacy installation; full setup will not replace or mix it", owner: "releaseinstall", recoverable: false }];
     if (this.state === "managed-minimal") return [{ code: "managed-runtime-present", detail: "this account has the minimal managed runtime; keep it separate. Full setup will not replace or mix with it.", owner: "releaseinstall", recoverable: false }];
     if (this.state === "unsupported") {
       const target = this.target();
       return [{ code: "unsupported-target", detail: `the target ${target.os}/${target.arch} is not in the supported release matrix; no files were changed`, owner: "releaseinstall", recoverable: false }];
+    }
+    if (this.state === "setup-failed") {
+      const pending = this.failedSetupPlan;
+      if (!pending || pending.sourceId !== input.sourceId || pending.version !== input.version || pending.profile !== input.profile || pending.noResources !== input.noResources || pending.runSetup !== input.runSetup) {
+        return [{ code: "different-full-setup-in-progress", detail: "an interrupted full setup exists for a different reviewed plan; review that exact plan again instead of replacing it", owner: "releaseinstall", recoverable: true }];
+      }
+    }
+    if (this.options.fullSetupToolchainTooOld && input.runSetup) {
+      return [{ code: "go-toolchain-too-old", detail: "This release needs Go 1.26.0 or later. The selected version is Go 1.21.13.", owner: "releaseinstall", recoverable: true }];
     }
     if (this.options.fullSetupBlockedPlan) return [{ code: "source-dir-occupied", detail: "the chosen source folder already exists; choose a new empty location", owner: "releaseinstall", recoverable: true }];
     return [];
@@ -500,7 +565,7 @@ export class FakeFullSetup {
     const ready = this.state === "ready";
     const present = INSTALLED_STATES.includes(this.state);
     const host = this.host();
-    const dependencies = ["ready", "installed", "damaged"].includes(this.state) ? this.dependencies(this.profileNow(), this.missingFlag()) : [];
+    const dependencies = ["ready", "installed", "setup-failed", "damaged"].includes(this.state) ? this.dependencies(this.profileNow(), this.missingFlag()) : [];
     const missing = dependencies.filter((dependency) => !dependency.present).map((dependency) => dependency.name);
     return {
       schemaVersion: 1,
@@ -528,10 +593,10 @@ export class FakeFullSetup {
   }
 
   private plan(input: Omit<Reviewed, "reviewSha256">): MessageInitShape<typeof FullSetupPlanSchema> {
-    const blockers = this.planBlockers();
+    const blockers = this.planBlockers(input);
     const state = blockers.length > 0 ? "blocked"
-      : this.options.fullSetupRecovering ? "recovering"
-        : this.state === "partial" || this.state === "damaged" ? "repairing" : "fresh";
+      : this.options.fullSetupRecovering || this.state === "setup-failed" ? "recovering"
+        : ["partial", "damaged", "installed", "ready"].includes(this.state) ? "repairing" : "fresh";
     const profile = input.profile;
     const selection: MessageInitShape<typeof FullSetupSelectionSchema> = {
       profile,
@@ -590,20 +655,28 @@ export class FakeFullSetup {
     };
 
     router.service(FullSetupService, {
-      getFullSetup: () => {
+      getFullSetup: async () => {
         this.setupReads += 1;
+        if (this.delayNextRead) {
+          this.delayNextRead = false;
+          if (this.options.fullSetupRefreshGate) await this.options.fullSetupRefreshGate;
+          else if (this.options.fullSetupRefreshDelayMs) {
+            await new Promise<void>((resolve) => { setTimeout(resolve, this.options.fullSetupRefreshDelayMs); });
+          }
+          this.refreshCompleted += 1;
+        }
         return {
-        computer: this.computer(),
-        readiness: this.readiness(),
-        recovery: this.recovery(),
-        supported: this.state !== "unsupported",
-        targetOs: this.host().os,
-        targetArch: this.host().arch,
-        sources: this.sources(),
-        defaultSourceId: "signed",
-        profiles,
-        suggestedVersion: this.options.fullSetupSuggestedVersion ?? "",
-        detail: this.message(),
+          computer: this.computer(),
+          readiness: this.readiness(),
+          recovery: this.recovery(),
+          supported: this.state !== "unsupported",
+          targetOs: this.host().os,
+          targetArch: this.host().arch,
+          sources: this.sources(),
+          defaultSourceId: "signed",
+          profiles,
+          suggestedVersion: this.options.fullSetupSuggestedVersion ?? "",
+          detail: this.message(),
         };
       },
       reviewFullSetup: ({ sourceId, version, revision, publisher, profile, noResources, runSetup }) => {
@@ -632,10 +705,49 @@ export class FakeFullSetup {
         const plan = this.plan(input);
         if ((plan.blockers ?? []).length > 0 || !plan.supported) throw new ConnectError("Something is in the way. Nothing was installed.", Code.FailedPrecondition);
         this.confirms.push({ ...input, reviewSha256: request.reviewSha256 });
+        this.delayNextRead = true;
+        const host = this.host();
+        if (this.options.fullSetupInstallFailed) {
+          this.state = "partial";
+          const failed: MessageInitShape<typeof FullSetupOutcomeSchema> = {
+            plan,
+            result: { installDir: host.installDir, binaryPath: host.binaryPath, sourceRoot: host.sourceRoot, receiptPath: host.receiptPath, release: plan.release },
+            receiptPath: host.receiptPath,
+            setupRan: input.runSetup,
+            setupExitCode: this.options.fullSetupInstallExitCode ?? 2,
+            verification: this.readiness(),
+            complete: false,
+            message: "The full setup did not finish. Check what is missing, then try again.",
+          };
+          return { computer: this.computer(), outcome: failed };
+        }
+        if (this.options.fullSetupSetupFailure && !this.setupFailureConsumed) {
+          this.setupFailureConsumed = true;
+          this.installedVersion = input.version;
+          this.installedProfile = input.profile;
+          this.filesOnly = false;
+          this.state = "setup-failed";
+          this.failedSetupPlan = { ...input };
+          const code = this.options.fullSetupSetupExitCode ?? 2;
+          const failed: MessageInitShape<typeof FullSetupOutcomeSchema> = {
+            plan,
+            result: { installDir: host.installDir, binaryPath: host.binaryPath, sourceRoot: host.sourceRoot, receiptPath: host.receiptPath, release: plan.release },
+            receiptPath: host.receiptPath,
+            setupRan: true,
+            setupExitCode: code,
+            verification: this.readiness(),
+            complete: false,
+            message: `The reviewed files were installed, but the setup check exited with code ${code}. Correct the issue, then run the check again.`,
+          };
+          return { computer: this.computer(), outcome: failed };
+        }
+        const bootstrapTools = this.filesOnly && input.runSetup;
         this.installedVersion = input.version;
         this.installedProfile = input.profile;
-        this.state = this.options.fullSetupMissingDeps ? "installed" : "ready";
-        const host = this.host();
+        this.filesOnly = !input.runSetup;
+        if (bootstrapTools) this.missingResolved = true;
+        this.failedSetupPlan = undefined;
+        this.state = (this.options.fullSetupMissingDeps && !this.missingResolved) || !input.runSetup ? "installed" : "ready";
         const outcome: MessageInitShape<typeof FullSetupOutcomeSchema> = {
           plan,
           result: { installDir: host.installDir, binaryPath: host.binaryPath, sourceRoot: host.sourceRoot, receiptPath: host.receiptPath, release: plan.release },
@@ -644,7 +756,11 @@ export class FakeFullSetup {
           setupExitCode: 0,
           verification: this.readiness(),
           complete: true,
-          message: this.state === "ready" ? "Installed. Vrooli is ready to use." : "Installed, but some tools it needs are missing.",
+          message: this.state === "ready"
+            ? "Installed the reviewed files; the required tools match this release."
+            : this.options.fullSetupMissingDeps
+              ? "Installed, but some required tools are missing or do not match this release."
+              : "Installed the reviewed full local files; setup has not checked the tools.",
         };
         return { computer: this.computer(), outcome };
       },
@@ -678,6 +794,7 @@ export class FakeFullSetup {
           throw new ConnectError("full setup upgrade is blocked: " + (plan.blockers ?? []).map((one) => one.detail).join("; "), Code.FailedPrecondition);
         }
         this.upgradeConfirms.push({ ...input, reviewSha256: request.reviewSha256 });
+        this.delayNextRead = true;
         const host = this.host();
         const oldVersion = this.installedVersion;
         this.installedVersion = input.version;
@@ -700,7 +817,7 @@ export class FakeFullSetup {
           complete: !this.options.fullSetupUpgradePartial,
           message: this.options.fullSetupUpgradePartial
             ? "The full setup upgrade did not complete. The known-good signed generation is retained; review rollback to restore it."
-            : "Upgraded the verified full local Vrooli host to the reviewed signed release and retained its previous known-good generation.",
+            : "Upgraded the reviewed files to the signed release and kept the previous copy for going back.",
         };
         return { computer: this.computer(), outcome };
       },
@@ -728,6 +845,7 @@ export class FakeFullSetup {
           throw new ConnectError("full setup rollback is blocked: " + (plan.blockers ?? []).map((one) => one.detail).join("; "), Code.FailedPrecondition);
         }
         this.rollbackConfirms.push({ reviewSha256: request.reviewSha256 });
+        this.delayNextRead = true;
         const host = this.host();
         if (this.options.fullSetupRollbackPartial) {
           this.transitionMarker = true;
@@ -747,7 +865,7 @@ export class FakeFullSetup {
           complete: !this.options.fullSetupRollbackPartial,
           message: this.options.fullSetupRollbackPartial
             ? "Rollback stopped while restoring an exact retained file. Retry the same reviewed plan."
-            : "Rolled back to the retained known-good signed full local Vrooli host generation and preserved app data and unrelated files.",
+            : "Restored the kept copy and preserved app data and unrelated files.",
         };
         return { computer: this.computer(), outcome };
       },

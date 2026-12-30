@@ -73,13 +73,23 @@ input and never creates a second node identity. The same request words,
 fingerprint, approval, refusal, expiry, cancellation and controller mismatch
 are shown before or instead of connecting. A paired computer can reconnect to
 the same controller; a different controller is refused until disconnected.
-Only a non-secret attempt record (join id, public controller key and deadlines)
-is kept; invitation details, command text, confirmation words and tokens are
-never persisted. If Vrooli Onboarding restarts between asking to join and the
-owner's decision, following that join reports the durable approved agent when
-its saved controller pin and node id exist. Otherwise it reports that progress
-was lost with the safe next step to review the invitation and ask again. It
-starts no second agent and does not approve or pair on its own.
+Only a non-secret attempt record (join id, public controller key, deadlines and
+a fixed typed failure code) is kept; invitation details, command text,
+confirmation words, raw agent output and tokens are never persisted. The typed
+failure code separates browser sign-in/HTML responses, timeouts or unreachable
+routes, refused connections, untrusted/redirected routes, controller mismatch,
+refusal and expiry. Older unknown codes map to the generic `unavailable` path
+and never change authority. If Vrooli Onboarding restarts between asking to
+join and the owner's decision, following that join reports the durable approved
+agent when its saved controller pin and node id exist. Otherwise it reports the
+same safe typed next step to review the exact invitation and ask again while it
+is still valid. It starts no second agent and does not approve or pair on its own.
+When an active reviewed join fails as unreachable for a literal RFC1918 IPv4
+controller, the failure detail may suggest this computer's current private IPv4
+on that route for comparison with the controller's Add a machine screen. That
+address is selected in memory from the OS routing table only, never persisted,
+logged, sent to telemetry, or presented as proof of a firewall fault; it is
+omitted when the route or address is not safely usable.
 
 When an invitation is valid and for this controller but this computer lacks the
 matching signed release or Bridge agent, **Connect this computer** offers the

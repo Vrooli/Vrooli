@@ -18,6 +18,7 @@ import (
 	"github.com/vrooli/api-core/nodereach"
 	credentialsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/credentials/credentialsv1connect"
 	gitsourceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/gitsource/gitsourcev1connect"
+	hostconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/host/hostv1connect"
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	managedconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/managed/managedv1connect"
 	setupconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/setup/setupv1connect"
@@ -180,6 +181,9 @@ func onlyAtThatComputer(procedure string) error {
 		gitsourceconnect.GitSourceServiceBindGitSourceProcedure,
 		gitsourceconnect.GitSourceServicePlanGitSourceProcedure:
 		return errSourceThere
+	case hostconnect.HostServicePlanAccountToolProcedure,
+		hostconnect.HostServiceApplyAccountToolProcedure:
+		return errAccountToolThere
 	default:
 		return nil
 	}
@@ -247,13 +251,14 @@ func targetValue(value any) string {
 }
 
 var (
-	errNoWay          = connect.NewError(connect.CodeUnavailable, errors.New("other computers cannot be reached from here right now"))
-	errOnlyThere      = errors.New("this can only be done at that computer itself")
-	errKeyThere       = errors.New("open " + house.ProductName + " on that computer to see this key")
-	errLeavingThere   = errors.New("remove Vrooli at that computer itself; it cannot be started from another computer")
-	errManagedThere   = errors.New("the managed connection is for that computer itself; open Cepheus there")
-	errFullSetupThere = errors.New("the signed full local setup is for that computer itself; open Cepheus there")
-	errSourceThere    = errors.New("source builds run only at that computer itself")
+	errNoWay            = connect.NewError(connect.CodeUnavailable, errors.New("other computers cannot be reached from here right now"))
+	errOnlyThere        = errors.New("this can only be done at that computer itself")
+	errKeyThere         = errors.New("open " + house.ProductName + " on that computer to see this key")
+	errLeavingThere     = errors.New("remove Vrooli at that computer itself; it cannot be started from another computer")
+	errManagedThere     = errors.New("the managed connection is for that computer itself; open Cepheus there")
+	errFullSetupThere   = errors.New("the signed full local setup is for that computer itself; open Cepheus there")
+	errSourceThere      = errors.New("source builds run only at that computer itself")
+	errAccountToolThere = errors.New("optional account tools can be changed only at that computer itself")
 )
 
 // mapError says in plain words why another computer gave no answer. What the

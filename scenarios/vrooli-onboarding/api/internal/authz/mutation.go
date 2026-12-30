@@ -167,11 +167,19 @@ var operationEffects = map[string]OperationEffect{
 	hostconnect.HostServiceListHostCatalogProcedure:                  OperationEffectRead,
 	// A plan may read an operator-named local archive path, so it needs the same
 	// human boundary as the other local-file inspects. It changes nothing.
-	hostconnect.HostServicePlanPortableMediaProcedure:                         OperationEffectMutation,
-	hostconnect.HostServiceApplyPortableMediaProcedure:                        OperationEffectMutation,
-	hostconnect.HostServiceRecheckPortableMediaProcedure:                      OperationEffectRead,
-	hostconnect.HostServicePatchHostSafeguardConfigProcedure:                  OperationEffectMutation,
-	hostconnect.HostServiceSetNotificationRecipientProcedure:                  OperationEffectMutation,
+	hostconnect.HostServicePlanPortableMediaProcedure:    OperationEffectMutation,
+	hostconnect.HostServiceApplyPortableMediaProcedure:   OperationEffectMutation,
+	hostconnect.HostServiceRecheckPortableMediaProcedure: OperationEffectRead,
+	// Optional account tool review and apply are local-owner only, even though
+	// review changes nothing: both inspect the person's account installation.
+	hostconnect.HostServicePlanAccountToolProcedure:          OperationEffectMutation,
+	hostconnect.HostServiceApplyAccountToolProcedure:         OperationEffectMutation,
+	hostconnect.HostServicePatchHostSafeguardConfigProcedure: OperationEffectMutation,
+	hostconnect.HostServiceSetNotificationRecipientProcedure: OperationEffectMutation,
+	// The explicit release metadata check may fetch from a server-configured
+	// external release location, so it needs the same person boundary as the
+	// other externally fetching reads. Ordinary status calls stay plain reads.
+	managedconnect.ReleaseServiceCheckReleaseProcedure:                        OperationEffectMutation,
 	managedconnect.ManagedServiceGetManagedRuntimeProcedure:                   OperationEffectRead,
 	managedconnect.ManagedServiceReviewManagedRuntimeProcedure:                OperationEffectRead,
 	managedconnect.ManagedServiceConfirmManagedRuntimeProcedure:               OperationEffectMutation,

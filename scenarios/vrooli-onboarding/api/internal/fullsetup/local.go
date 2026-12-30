@@ -352,6 +352,7 @@ func dependenciesFromRelease(dependencies []releaseinstall.FullSetupDependency) 
 		result = append(result, Dependency{
 			Name: dependency.Name, RequiredBy: dependency.RequiredBy,
 			Present: dependency.Present, Detail: dependency.Detail,
+			RequiredVersion: dependency.RequiredVersion,
 		})
 	}
 	return result

@@ -36,12 +36,27 @@ func TestLogicalOperatorHomeIgnoresMachineNamespace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner, err := config.PrivatePathOwner(home, info)
+	owner, err := config.OperatorHomePrincipal(home, info)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if p.OwnerPrincipal != owner || p.RuntimePrincipal != "" {
 		t.Fatalf("operator policy %+v", p)
+	}
+}
+
+func TestNativeStatePolicyRejectsAliasedOperatorHome(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink fixture may require privilege")
+	}
+	home := t.TempDir()
+	link := filepath.Join(t.TempDir(), "operator-home-link")
+	if err := os.Symlink(home, link); err != nil {
+		t.Fatal(err)
+	}
+	s := New(Config{LogicalOperatorHome: link})
+	if _, err := s.nativeStatePolicy(); err == nil {
+		t.Fatal("aliased operator home accepted")
 	}
 }
 

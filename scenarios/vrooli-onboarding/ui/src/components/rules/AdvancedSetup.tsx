@@ -42,6 +42,7 @@ import { reason } from "../../lib/refusal";
 import { and, sentence, size } from "../../lib/words";
 import { Act, Find, Press } from "../pieces/controls";
 import { Back, type Fact, Facts, Loaded, Note, Title } from "../pieces/words";
+import { AccountToolChooser, AccountToolReview } from "./AccountTool";
 import { GuardSettings } from "./Guards";
 import { selectors } from "../../consts/selectors";
 
@@ -126,11 +127,17 @@ export function AdvancedSetup({ back = "/rules", first = false }: { back?: strin
 }
 
 type SourceMode = "pinned" | "local";
-interface ReviewStart {
+interface PortableReviewStart {
   kind: "install" | "remove";
   source: MediaSource;
   archivePath: string;
 }
+interface AccountReviewStart {
+  kind: "account";
+  name: string;
+  label: string;
+}
+type ReviewStart = PortableReviewStart | AccountReviewStart;
 
 function Catalog({ catalog, first, review, setReview }: {
   catalog: ListHostCatalogResponse;
@@ -183,6 +190,9 @@ function Catalog({ catalog, first, review, setReview }: {
   const openRemoval = (): void => {
     setReview({ kind: "remove", source: MediaSource.UNSPECIFIED, archivePath: "" });
   };
+  const openAccountTool = (item: HostCatalogItem): void => {
+    setReview({ kind: "account", name: item.name.trim(), label: itemName(item) });
+  };
 
   useEffect(() => {
     const heading = stepRef.current?.querySelector<HTMLElement>("h1");
@@ -192,7 +202,13 @@ function Catalog({ catalog, first, review, setReview }: {
 
   return (
     <div className="advanced-setup" ref={stepRef}>
-      {review ? (
+      {review?.kind === "account" ? (
+        <AccountToolReview
+          name={review.name}
+          label={review.label}
+          onBack={() => { setReview(undefined); }}
+        />
+      ) : review ? (
         <ReviewStep
           start={review}
           onBack={() => { setReview(undefined); }}
@@ -254,6 +270,7 @@ function Catalog({ catalog, first, review, setReview }: {
                 <CatalogRow
                   key={item.id}
                   item={item}
+                  onAccountReview={() => { openAccountTool(item); }}
                   portable={{
                     sourceMode,
                     archivePath,
@@ -290,9 +307,10 @@ interface PortableChooserProps {
   onCheck: () => void;
 }
 
-function CatalogRow({ item, portable }: { item: HostCatalogItem; portable?: PortableChooserProps }) {
+function CatalogRow({ item, portable, onAccountReview }: { item: HostCatalogItem; portable?: PortableChooserProps; onAccountReview: () => void }) {
   const headingId = useId();
   const isPortable = hasOperation(item, Operation.PORTABLE_MEDIA) || item.id === "portable_ffmpeg";
+  const isAccount = hasOperation(item, Operation.ACCOUNT_TOOL);
   const settings = item.kind === Kind.SAFEGUARD && hasOperation(item, Operation.SAFEGUARD_CONFIG);
   const detail = [
     item.stateDetail.trim() ? sentence(item.stateDetail.trim()) : "",
@@ -318,6 +336,7 @@ function CatalogRow({ item, portable }: { item: HostCatalogItem; portable?: Port
         {item.reason.trim() ? <p className="fine">{t("advanced.reason", { reason: sentence(item.reason.trim()) })}</p> : null}
         {item.operations.length === 0 && item.actionability.trim() ? <p className="fine adv-actionability">{sentence(item.actionability.trim())}</p> : null}
         {isPortable && portable ? <PortableChooser item={item} {...portable} /> : null}
+        {isAccount ? <AccountToolChooser item={item} onReview={onAccountReview} /> : null}
         {settings ? (
           <details className="more adv-settings">
             <summary>{t("advanced.settings")}</summary>
@@ -398,7 +417,7 @@ const planCost = (plan: PortableMediaPlan): string => {
 };
 
 function ReviewStep({ start, onBack, onCurrent, onApplied }: {
-  start: ReviewStart;
+  start: PortableReviewStart;
   onBack: () => void;
   onCurrent: (current: PortableMediaStatus) => void;
   onApplied: () => void;

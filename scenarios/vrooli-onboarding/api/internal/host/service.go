@@ -44,6 +44,11 @@ type Service struct {
 	PortableInspectFn   func(context.Context, string) (PortableStatus, error)
 	PortablePlanFn      func(context.Context, string, string, PortableSource) (PortablePlan, PortableStatus, error)
 	PortableApplyFn     func(context.Context, string, string, PortableSource, string, bool) (string, PortableStatus, error)
+
+	// Optional reviewed account-only tool operations. Local only; the owner
+	// validates the exact pin, approval digest and installation state.
+	AccountToolReviewFn func(context.Context, string, string) (AccountToolPlan, error)
+	AccountToolApplyFn  func(context.Context, string, string, string, bool) (AccountToolPlan, error)
 }
 
 func (s Service) ListRequirements(ctx context.Context, target string) ([]Requirement, []Requirement, error) {

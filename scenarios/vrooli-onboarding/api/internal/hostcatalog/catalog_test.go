@@ -158,3 +158,42 @@ func TestCatalogReportsSharedPartCatalogAbsence(t *testing.T) {
 		t.Fatalf("items=%d note=%q", len(items), note)
 	}
 }
+
+func TestCatalogAdvertisesAccountToolOnlyForSupportedEmbeddedNames(t *testing.T) {
+	t.Setenv("VROOLI_ROOT", "")
+	t.Setenv("BUNDLE_ROOT", "")
+	t.Setenv("VROOLI_STORAGE_ROOT", "")
+	previous := AccountToolReady
+	AccountToolReady = func(name string) bool { return name == "node" }
+	t.Cleanup(func() { AccountToolReady = previous })
+
+	items, _, err := List(context.Background(), "local", "", hostdomain.PortableCatalog{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]hostdomain.CatalogItem{}
+	advertised := 0
+	for _, item := range items {
+		byID[item.ID] = item
+		for _, operation := range item.Operations {
+			if operation == "account_tool" {
+				advertised++
+			}
+		}
+	}
+	node, ok := byID["tool:node"]
+	if !ok || len(node.Operations) != 1 || node.Operations[0] != "account_tool" ||
+		!strings.Contains(node.Actionability, "account-only") || !strings.Contains(node.CostNote, "reviewed plan") {
+		t.Fatalf("node row = %+v", node)
+	}
+	if advertised != 1 {
+		t.Fatalf("account tool advertised on %d rows: %+v", advertised, items)
+	}
+	for _, id := range []string{"tool:go", "tool:pnpm", "tool:git"} {
+		for _, operation := range byID[id].Operations {
+			if operation == "account_tool" {
+				t.Fatalf("%s advertised account tool: %+v", id, byID[id])
+			}
+		}
+	}
+}

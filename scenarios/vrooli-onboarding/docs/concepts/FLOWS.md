@@ -132,7 +132,9 @@ stateDiagram-v2
   Turning a repeat off works without those services. The saved command for a
   fix checks the same helper, role and cost category; a change to any of these
   requires a fresh choice. The exit status tells the clock how the job went.
-  A shared computer needs a signed-in person to start it.
+  The shared clock keeps its checked-until watermark and one due-time run
+  identity in the runtime registry, so a recreated supervisor does not launch
+  the same repeat twice. A shared computer needs a signed-in person to start it.
 
 ## Moving an app
 

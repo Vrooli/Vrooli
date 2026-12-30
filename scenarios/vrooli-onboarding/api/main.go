@@ -16,6 +16,7 @@ import (
 	"github.com/vrooli/api-core/storage"
 	repocontract "github.com/vrooli/repo-contract-go"
 	searchregister "github.com/vrooli/searchregister-go"
+	"github.com/vrooli/vrooli/internal/releaseinstall"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/engine"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/installation"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/server"
@@ -24,6 +25,13 @@ import (
 )
 
 func main() {
+	// A source-free packaged app must pin the runtime-home authority compiled
+	// into it before any consumer resolves operator state or the ownership
+	// ledger. Source/developer builds carry no compiled authority and keep
+	// resolving from their source contract.
+	if err := releaseinstall.BootstrapRuntimeHome(installation.Packaged()); err != nil {
+		failStartup("configure compiled runtime home", err)
+	}
 	// Preflight checks - must be first, before any initialization
 	if preflight.Run(preflight.Config{
 		ScenarioName: "vrooli-onboarding",

@@ -16,6 +16,27 @@ or the keys of the person who works here.
 The whole run belongs to the server. Wait for it once, with the command that it
 prints. How that works is in [`/docs/TESTING.md`](../../../../docs/TESTING.md).
 
+## Desktop packaging storage
+
+Before a paired release run, measure the private work directory and check free
+space for both platforms. Each target needs a fresh assembly. Give the packager
+a disposable writable cache for the run, seeded once per platform from verified
+dependencies. Keep the seed read-only. Reuse a cache only across sequential
+builds with identical tool versions and dependency checksums. The December 29
+trials copied 6.7 GiB of Electron builder caches across candidates.
+
+Count all candidate checkouts in one disk survey so shared Git objects count
+once. For a successful disposable checkout, retain its base revision, accepted
+patch, generated inputs and expected tree ID. Rebuild in a fresh private
+checkout and compare tree IDs before releasing the old one. Preserve any
+checkout with unique commits, local edits or inputs missing from the replay.
+
+Keep manifests, checksums, scripts, logs, failure evidence, signed deliverables
+and rollback inputs. Separate scratch files from those records at creation.
+After successful readback and replay, have the run owner retire its idle
+scratch directory. Record the before and after sizes and any retained paths.
+Never sweep an entire proof directory by age.
+
 ## What proves what
 
 | Test | Proves |

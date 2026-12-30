@@ -129,44 +129,28 @@ func (s Store) desktopDirectory(path, principal string, create bool) error {
 	if err != nil || !filepath.IsLocal(rel) || rel == "." || !filepath.IsAbs(path) || filepath.Clean(path) != path {
 		return s.desktopRefusal(DesktopStageDirectory, role, DesktopCheckOutside, nil)
 	}
-	for dir := path; ; dir = filepath.Dir(dir) {
-		atRole := role
-		if dir == s.home {
-			atRole = DesktopRoleHome
+	for dir := path; dir != s.home; dir = filepath.Dir(dir) {
+		if filepath.Dir(dir) == dir {
+			return s.desktopRefusal(DesktopStageDirectory, role, DesktopCheckOutside, nil)
 		}
 		info, err := os.Lstat(dir)
-		if err == nil {
-			if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-				return s.desktopRefusal(DesktopStageDirectory, atRole, DesktopCheckAlias, nil)
-			}
-			if dir == s.home {
-				owner, err := config.PrivatePathOwner(dir, info)
-				if err != nil || owner != principal {
-					return s.desktopRefusal(DesktopStageDirectory, atRole, DesktopCheckProfileOwner, err)
-				}
-			} else if dir == path {
-				owner, err := config.PrivatePathOwner(dir, info)
-				if err != nil || owner != principal {
-					return s.desktopRefusal(DesktopStageDirectory, atRole, DesktopCheckAppOwner, err)
-				}
-			}
-			if dir == path {
-				if err := config.VerifyPrivatePath(dir, info, config.PrivatePathPolicy{}); err != nil {
-					return s.desktopRefusal(DesktopStageDirectory, atRole, DesktopCheckPrivacy, err)
-				}
-			}
-		} else if !errors.Is(err, fs.ErrNotExist) || dir == s.home {
-			check := DesktopCheckUnreadable
-			if errors.Is(err, fs.ErrNotExist) {
-				check = DesktopCheckMissing
-			}
-			return s.desktopRefusal(DesktopStageDirectory, atRole, check, err)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
 		}
-		if dir == s.home {
-			break
+		if err != nil {
+			return s.desktopRefusal(DesktopStageDirectory, role, DesktopCheckUnreadable, err)
 		}
-		if filepath.Dir(dir) == dir {
-			return s.desktopRefusal(DesktopStageDirectory, atRole, DesktopCheckOutside, nil)
+		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return s.desktopRefusal(DesktopStageDirectory, role, DesktopCheckAlias, nil)
+		}
+		if dir == path {
+			owner, err := config.PrivatePathOwner(dir, info)
+			if err != nil || owner != principal {
+				return s.desktopRefusal(DesktopStageDirectory, role, DesktopCheckAppOwner, err)
+			}
+			if err := config.VerifyPrivatePath(dir, info, config.PrivatePathPolicy{}); err != nil {
+				return s.desktopRefusal(DesktopStageDirectory, role, DesktopCheckPrivacy, err)
+			}
 		}
 	}
 	if create {
@@ -188,6 +172,22 @@ func (s Store) desktopPaths(create bool) (string, []string, error) {
 	if !filepath.IsAbs(s.home) || filepath.Clean(s.home) != s.home {
 		return "", nil, s.desktopRefusal(DesktopStagePaths, DesktopRoleHome, DesktopCheckInvalidHome, nil)
 	}
+	// Check the profile itself once, before inspecting any children. A
+	// system-provisioned profile still gets strictly account-owned app paths.
+	home, err := os.Lstat(s.home)
+	if err != nil {
+		check := DesktopCheckUnreadable
+		if errors.Is(err, fs.ErrNotExist) {
+			check = DesktopCheckMissing
+		}
+		return "", nil, s.desktopRefusal(DesktopStageDirectory, DesktopRoleHome, check, err)
+	}
+	if !home.IsDir() || home.Mode()&os.ModeSymlink != 0 {
+		return "", nil, s.desktopRefusal(DesktopStageDirectory, DesktopRoleHome, DesktopCheckAlias, nil)
+	}
+	if err := config.VerifyAccountHome(s.home, home, principal); err != nil {
+		return "", nil, s.desktopRefusal(DesktopStageDirectory, DesktopRoleHome, DesktopCheckProfileOwner, err)
+	}
 	stored, err := s.stored()
 	if err != nil {
 		return "", nil, err
@@ -197,6 +197,9 @@ func (s Store) desktopPaths(create bool) (string, []string, error) {
 		if err := s.desktopDirectory(path, principal, create); err != nil {
 			return "", nil, err
 		}
+	}
+	if current, err := os.Lstat(s.home); err != nil || !os.SameFile(home, current) {
+		return "", nil, s.desktopRefusal(DesktopStageDirectory, DesktopRoleHome, DesktopCheckProfileOwner, err)
 	}
 	raw, err := json.Marshal([]any{"desktop-user-v1", runtime.GOOS, runtime.GOARCH, principal, s.authority, s.app, dirs})
 	if err != nil {

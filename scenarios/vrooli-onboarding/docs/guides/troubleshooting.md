@@ -2,8 +2,26 @@
 
 ## I see no apps
 
-The files of the apps are not where Vrooli looks. Start it from its own folder, or
-set `VROOLI_ROOT` to that folder. More: [Runbook](../operations/RUNBOOK.md).
+In the desktop app, open **Apps** and check the included apps. A problem
+reaching the online catalog can leave downloaded suggestions unavailable.
+You can still choose an included app when its local package has been verified.
+
+If you run from a source checkout, start Vrooli from that folder or point
+`VROOLI_ROOT` at it. See the [runbook](../operations/RUNBOOK.md).
+
+## Vrooli could not verify private access to an app’s folders
+
+Open Cepheus from the account that will use the app. On Windows, use the
+Start menu shortcut. If the profile is managed by your organization, ask
+the administrator to confirm that the account can create private folders in
+its own profile. Keep your existing permissions in place. Taking ownership
+of the profile or running setup as an administrator can affect other apps.
+
+If the message persists, record whether it appeared at **Review setup**
+or when you chose **Add**, and include the app and Cepheus versions. A
+local diagnostic named `desktop folder check refused` identifies the
+step, folder role and reason. Share only those three labels. You can
+leave out account names, paths and permission lists.
 
 ## A key is missing
 

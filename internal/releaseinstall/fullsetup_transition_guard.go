@@ -44,6 +44,15 @@ func fullSetupArtifactRootFor(path string, roots []string) (string, bool) {
 }
 
 func fullSetupValidateAncestors(home string, roots []string, path string) error {
+	return validateTransitionAncestors(home, roots, path, config.VerifyAccountHome, config.PrivatePathOwner)
+}
+
+// Only the profile can be provisioned by Windows. The account must own
+// every directory from the profile down to the artifact's parent.
+func validateTransitionAncestors(home string, roots []string, path string,
+	verifyHome func(string, os.FileInfo, string) error,
+	ownerOf func(string, os.FileInfo) (string, error),
+) error {
 	home = filepath.Clean(strings.TrimSpace(home))
 	path = filepath.Clean(strings.TrimSpace(path))
 	if !filepath.IsAbs(home) || !filepath.IsAbs(path) || path == home || !within(path, home) {
@@ -64,16 +73,22 @@ func fullSetupValidateAncestors(home string, roots []string, path string) error 
 		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 || info.Mode()&os.ModeIrregular != 0 {
 			return fmt.Errorf("ancestor %s is redirected, a reparse point or not a directory", dir)
 		}
-		owner, err := config.PrivatePathOwner(dir, info)
+		resolved, err := filepath.EvalSymlinks(dir)
+		if err != nil || !strings.EqualFold(filepath.Clean(resolved), dir) {
+			return fmt.Errorf("ancestor %s resolves through a redirected path", dir)
+		}
+		if dir == home {
+			if err := verifyHome(dir, info, principal); err != nil {
+				return fmt.Errorf("account home %s: %w", dir, err)
+			}
+			return nil
+		}
+		owner, err := ownerOf(dir, info)
 		if err != nil {
 			return err
 		}
 		if owner != principal {
 			return fmt.Errorf("ancestor %s is owned by %s, not the current account %s", dir, owner, principal)
-		}
-		resolved, err := filepath.EvalSymlinks(dir)
-		if err != nil || !strings.EqualFold(filepath.Clean(resolved), dir) {
-			return fmt.Errorf("ancestor %s resolves through a redirected path", dir)
 		}
 		return nil
 	}

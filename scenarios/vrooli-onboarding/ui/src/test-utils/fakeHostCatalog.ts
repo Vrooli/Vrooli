@@ -15,9 +15,14 @@ const FFMPEG_9_1_DOWNLOAD = 119467219n;
 const FFMPEG_9_1_INSTALL = 345175907n;
 const FFMPEG_9_1_DIR = "C:\\Users\\you\\.vrooli\\opt\\ffmpeg-portable\\9.1-windows-x64";
 
+export type FakeAccountTool = "missing" | "ready" | "blocked" | "space" | "unsupported" | "stale" | "changed_on_apply" | "plan_failed" | "apply_failed" | "no_flag";
+
 export interface FakeHostCatalogOptions {
   /** A small hand-made catalog, or a large one for sorting and responsiveness. */
   hostCatalog?: "small" | "large";
+  /** One optional account tool with the generated account-tool operation (or deliberately without it). */
+  accountTool?: FakeAccountTool;
+  accountToolName?: string;
   hostCatalogNote?: string;
   portableMedia?: "missing" | "ready" | "drifted" | "unsupported" | "not_applicable" | "not_known" | "plan_blocked" | "changed_on_apply";
   /** Server-side refusals during controlled removal of the verified copy. */
@@ -83,7 +88,12 @@ export class FakeHostCatalog {
   readonly applies: { source: MediaSource; archivePath: string; reviewSha256: string; approve: boolean }[] = [];
   readonly removalPlans: { reviewSha256: string }[] = [];
   readonly removalApplies: { reviewSha256: string; approve: boolean }[] = [];
+  readonly accountToolPlans: { name: string }[] = [];
+  readonly accountToolApplies: { name: string; reviewSha256: string; approve: boolean }[] = [];
   rechecks = 0;
+  private accountInstalled: boolean;
+  private accountEpoch = 0;
+  private accountChanged = false;
   private installed: boolean;
   private epoch = 0;
   private changed = false;
@@ -96,6 +106,7 @@ export class FakeHostCatalog {
     private readonly guards: () => readonly GuardSource[],
   ) {
     this.installed = options.portableMedia === "ready";
+    this.accountInstalled = options.accountTool === "ready";
   }
 
   private current() {
@@ -167,8 +178,69 @@ export class FakeHostCatalog {
     };
   }
 
+  private accountToolNameValue(): string {
+    return (this.options.accountToolName ?? "go").trim();
+  }
+
+  private accountAction(): "install" | "keep" | "blocked" {
+    if (["blocked", "space", "unsupported"].includes(this.options.accountTool ?? "")) return "blocked";
+    return this.accountInstalled ? "keep" : "install";
+  }
+
+  private accountReason(): string {
+    switch (this.options.accountTool) {
+      case "space": return "space";
+      case "unsupported": return "unsupported";
+      case "blocked": return "occupied";
+      default: return "";
+    }
+  }
+
+  private accountDigest(): string {
+    return `account-${this.accountAction()}-${this.accountToolNameValue()}-${this.accountEpoch}`;
+  }
+
+  private accountPlan() {
+    const action = this.accountAction();
+    return {
+      name: this.accountToolNameValue(),
+      version: "1.26.0",
+      action,
+      sha256: "c".repeat(64),
+      reviewSha256: this.accountDigest(),
+      reason: this.accountReason(),
+      downloadBytes: action === "install" ? 68157440n : 0n,
+      installedBytes: 272629760n,
+      requiredBytes: 524288000n,
+    };
+  }
+
+  private accountToolItem() {
+    const option = this.options.accountTool;
+    if (!option) return undefined;
+    const name = this.accountToolNameValue();
+    const installed = this.accountInstalled;
+    const unsupported = option === "unsupported";
+    const state = installed ? State.READY : unsupported ? State.UNSUPPORTED : State.MISSING;
+    return {
+      id: `tool:${name}`, kind: Kind.TOOL, name,
+      plainName: name ? `${name.charAt(0).toUpperCase()}${name.slice(1)}` : "Tool",
+      plainLine: `Adds ${name} for your user account only without changing system settings or PATH.`,
+      description: `Optional ${name} kept for your user account.`,
+      reason: "", notes: "", required: false, selected: installed, state,
+      stateDetail: installed ? `${name} 1.26.0 is ready for your user account.` : `${name} is not installed for your user account yet.`,
+      remediation: installed ? "" : `Review ${name} to add it for your user account.`,
+      risk: "medium", privilege: "user", bundling: "optional", platforms: ["windows", "linux", "darwin"],
+      costKnown: true, downloadBytes: installed ? 0n : 68157440n, installBytes: 272629760n,
+      costNote: "Measured from the included tool details.",
+      operations: option === "no_flag" ? [] : [Operation.ACCOUNT_TOOL],
+      actionability: `You can review and add ${name} here for your user account.`,
+      source: "embedded_tool", configSchema: {}, config: {},
+    };
+  }
+
   private baseItems() {
-    const items: ReturnType<FakeHostCatalog["portableItem"]>[] = [this.portableItem()];
+    const items: NonNullable<ReturnType<FakeHostCatalog["accountToolItem"]>>[] = [this.portableItem()];
     items.push({
       id: "tool:ffmpeg", kind: Kind.TOOL, name: "ffmpeg",
       plainName: "FFmpeg from the system", plainLine: "A system-wide copy managed outside Advanced setup.",
@@ -180,6 +252,8 @@ export class FakeHostCatalog {
       actionability: "System packages are not installed from Advanced setup, so there is nothing to change here.",
       source: "embedded_tool", configSchema: {}, config: {},
     });
+    const account = this.accountToolItem();
+    if (account) items.push(account);
     items.push({
       id: "resource:local-ai", kind: Kind.RESOURCE, name: "local-ai",
       plainName: "Local AI", plainLine: "Runs models on this computer for apps that think.",
@@ -347,6 +421,31 @@ export class FakeHostCatalog {
         const already = this.installed;
         this.installed = true;
         return { status: already ? "already_installed" : "installed", current: this.current() };
+      },
+      planAccountTool: (request: { name?: string }) => {
+        const name = (request.name ?? "").trim();
+        if (!name) throw new ConnectError("A tool name is required.", Code.InvalidArgument);
+        this.accountToolPlans.push({ name });
+        if (this.options.accountTool === "plan_failed") throw new ConnectError("The tool could not be reviewed on this computer.", Code.Unavailable);
+        return { plan: this.accountPlan() };
+      },
+      applyAccountTool: (request: { name?: string; reviewSha256?: string; approve?: boolean }) => {
+        const name = (request.name ?? "").trim();
+        const reviewSha256 = request.reviewSha256 ?? "";
+        this.accountToolApplies.push({ name, reviewSha256, approve: Boolean(request.approve) });
+        if (!request.approve) throw new ConnectError("Separate approval is required before adding the tool.", Code.InvalidArgument);
+        if (!name) throw new ConnectError("A tool name is required.", Code.InvalidArgument);
+        if (!this.options.accountTool) throw new ConnectError("That tool is not offered for your user account.", Code.NotFound);
+        if (this.options.accountTool === "apply_failed") throw new ConnectError("The tool could not be added on this computer.", Code.FailedPrecondition);
+        if (["stale", "changed_on_apply"].includes(this.options.accountTool) && !this.accountChanged) {
+          this.accountChanged = true;
+          this.accountEpoch += 1;
+          throw new ConnectError("The reviewed plan is out of date because the computer changed.", Code.FailedPrecondition);
+        }
+        if (reviewSha256 !== this.accountDigest()) throw new ConnectError("The reviewed plan is out of date. Review the tool again before adding.", Code.FailedPrecondition);
+        this.accountInstalled = true;
+        const fresh = this.accountPlan();
+        return { current: { ...fresh, action: "keep", downloadBytes: 0n } };
       },
       recheckPortableMedia: () => {
         this.rechecks += 1;

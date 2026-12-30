@@ -46,6 +46,48 @@ describe("the first ten minutes", () => {
     expect(choice).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("shows the same owner-approved private-folder refusal on the task review as an app Add", async () => {
+    const library = new FakeLibrary({ apps: 0 });
+    const nooch = library.apps.get("nooch");
+    assert(nooch, "Missing nooch fixture");
+    library.apps.clear();
+    nooch.eligibility = create(EligibilitySchema, { nativeVerified: true, included: true, state: Availability.NEEDS_APPROVAL });
+    nooch.downloadBytes = 0n;
+    library.apps.set(nooch.id, nooch);
+    vi.spyOn(library, "site").mockReturnValue({ desktop: true, included: true, fresh: true });
+    const safe = "Vrooli could not verify private access to this app’s folders. Check the account and folder permissions, then try again.";
+    vi.spyOn(library, "plan").mockReturnValue({ changes: [], warnings: [], blockers: [safe], lifts: [] });
+    const { user } = renderAt("/welcome/look", library);
+    await user.click(await link("Choose a task"));
+    await user.click(await want(/^Plan dinners/));
+    await user.click(await button("Review setup"));
+    expect(await title("Setup needs attention")).toBeInTheDocument();
+    expect(await screen.findByText(safe)).toBeVisible();
+    expect(screen.queryByText("No answer.")).toBeNull();
+    expect(await button("Check again")).toBeEnabled();
+    expect(library.granted).toEqual([]);
+  });
+
+  it("leaves a real unknown plan failure as unavailable instead of inventing a refusal", async () => {
+    const library = new FakeLibrary({ apps: 0 });
+    const nooch = library.apps.get("nooch");
+    assert(nooch, "Missing nooch fixture");
+    library.apps.clear();
+    nooch.eligibility = create(EligibilitySchema, { nativeVerified: true, included: true, state: Availability.NEEDS_APPROVAL });
+    nooch.downloadBytes = 0n;
+    library.apps.set(nooch.id, nooch);
+    vi.spyOn(library, "site").mockReturnValue({ desktop: true, included: true, fresh: true });
+    vi.spyOn(library, "plan").mockImplementation(() => { throw new ConnectError("App check failed.", Code.Internal); });
+    const { user } = renderAt("/welcome/look", library);
+    await user.click(await link("Choose a task"));
+    await user.click(await want(/^Plan dinners/));
+    await user.click(await button("Review setup"));
+    expect(await title("No answer.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByText(/private access/)).toBeNull();
+    expect(library.granted).toEqual([]);
+  });
+
   it("explains a fresh download with no matching apps and lets the person recheck", async () => {
     const library = new FakeLibrary({ apps: 0, offline: true });
     const pan = library.apps.get("pan");

@@ -164,3 +164,20 @@ func main() {
 		}
 	}
 }
+
+func TestBuildCohortCapturesInstallerTrustInputs(t *testing.T) {
+	root := t.TempDir()
+	writeSource(t, root, "install/trust.go", "package installtrust\nimport _ \"embed\"\n//go:embed vrooli-release.pub\nvar key string\n")
+	writeSource(t, root, "install/vrooli-release.pub", "test public key")
+	err := buildFromSnapshot(t.Context(), root, buildCohortSourcePaths, func(snapshot string) error {
+		for _, name := range []string{"trust.go", "vrooli-release.pub"} {
+			if _, err := os.Stat(filepath.Join(snapshot, "install", name)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

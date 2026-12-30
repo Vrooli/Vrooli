@@ -52,6 +52,19 @@ export const portableStatusKey = (status: string): string => {
 
 export const portableStatusLabel = (status: string): string => t(`advanced.media.status.${portableStatusKey(status)}`);
 
+export const accountReasonKey = (reason: string): "occupied" | "unavailable" | "space" | "unsupported" | "changed" | "other" => {
+  switch (reason.trim().toLowerCase()) {
+    case "occupied": return "occupied";
+    case "unavailable": return "unavailable";
+    case "space": return "space";
+    case "unsupported": return "unsupported";
+    case "changed": return "changed";
+    default: return "other";
+  }
+};
+
+export const accountReasonLabel = (reason: string): string => t(`advanced.account.reason.${accountReasonKey(reason)}`);
+
 export const itemName = (item: HostCatalogItem): string => {
   const name = item.plainName.trim();
   if (name) return name;

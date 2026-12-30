@@ -711,6 +711,22 @@
       "category": "host"
     },
     {
+      "id": "host_account_tool_plan",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/PlanAccountTool",
+      "method": "POST",
+      "summary": "Review optional account tool plan",
+      "description": "Builds the read-only reviewed plan for one optional approved tool in the local account. Changes nothing.",
+      "category": "host"
+    },
+    {
+      "id": "host_account_tool_apply",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/ApplyAccountTool",
+      "method": "POST",
+      "summary": "Apply reviewed optional account tool plan",
+      "description": "Applies one explicitly approved optional account tool plan with the exact reviewed digest.",
+      "category": "host"
+    },
+    {
       "id": "host_patch_safeguard_config",
       "path": "/vrooli.vrooli_onboarding.v1.host.HostService/PatchHostSafeguardConfig",
       "method": "POST",
@@ -868,6 +884,14 @@
       "method": "POST",
       "summary": "Confirm the reviewed full setup rollback",
       "description": "Restores only the exact reviewed retained signed full setup generation for the current account at this computer after a verified person confirms the exact review digest.",
+      "category": "host"
+    },
+    {
+      "id": "release_check",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ReleaseService/CheckRelease",
+      "method": "POST",
+      "summary": "Check a configured release location for a stable signed release",
+      "description": "Explicitly resolves metadata for one signed stable exact release from a server-configured source id for the local target and managed or full setup profile. Advice only: never installs, elevates, changes trust or replaces exact review and confirmation. No ordinary status call performs this check.",
       "category": "host"
     },
     {

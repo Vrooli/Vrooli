@@ -8,6 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
+	"net/netip"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -52,6 +55,9 @@ type Joiner struct {
 	// Reconnect activates the existing user-scoped Bridge agent service after
 	// approval. It never opens a new identity, command surface or network path.
 	Reconnect func(context.Context, computers.JoinInvitation) error
+	// LocalAddress asks the OS which local IPv4 would be used to reach a LAN
+	// controller literal. It sends no packet and defaults to routeLocalIPv4.
+	LocalAddress func(context.Context, string) (string, error)
 
 	startMu   sync.Mutex
 	recordsMu sync.Mutex
@@ -69,7 +75,9 @@ type joinRecord struct {
 	StartedAt           time.Time `json:"started_at"`
 	ExpiresAt           time.Time `json:"expires_at,omitzero"`
 	Cancelled           bool      `json:"cancelled,omitempty"`
-	ActivationFailed    bool      `json:"activation_failed,omitempty"`
+	// Failure keeps only Bridge's typed failure code, never raw output.
+	Failure          string `json:"failure,omitempty"`
+	ActivationFailed bool   `json:"activation_failed,omitempty"`
 }
 
 const (
@@ -188,11 +196,14 @@ func (j *Joiner) forget(ctx context.Context, id string) {
 }
 
 type joining struct {
-	attempt   computers.JoinAttempt
-	cancel    context.CancelFunc
-	stop      func()
-	ready     chan struct{}
-	readyOnce sync.Once
+	attempt computers.JoinAttempt
+	// controllerURL is kept only in memory for an active UI comparison.
+	controllerURL string
+	failure       string
+	cancel        context.CancelFunc
+	stop          func()
+	ready         chan struct{}
+	readyOnce     sync.Once
 }
 
 type pairEvent struct {
@@ -418,8 +429,9 @@ func (j *Joiner) Start(ctx context.Context, raw *computersv1.JoinInvitation) (co
 		return computers.JoinAttempt{}, no(computers.Silent, "Vrooli Bridge could not start joining on this computer.")
 	}
 	entry := &joining{
-		attempt: computers.JoinAttempt{ID: id, State: computersv1.JoinState_JOIN_STATE_WAITING, ControllerPublicKey: inv.ControllerPublicKey},
-		cancel:  cancel, stop: stop, ready: make(chan struct{}),
+		attempt:       computers.JoinAttempt{ID: id, State: computersv1.JoinState_JOIN_STATE_WAITING, ControllerPublicKey: inv.ControllerPublicKey},
+		controllerURL: inv.ControlPlaneURL,
+		cancel:        cancel, stop: stop, ready: make(chan struct{}),
 	}
 	j.mu.Lock()
 	if j.attempts == nil {
@@ -515,7 +527,8 @@ func (j *Joiner) expireStale() {
 	var done []expired
 	for _, entry := range j.attempts {
 		if entry.attempt.State == computersv1.JoinState_JOIN_STATE_WAITING && !entry.attempt.ExpiresAt.IsZero() && !now.Before(entry.attempt.ExpiresAt) {
-			entry.attempt.State, entry.attempt.Detail, entry.attempt.Connected = computersv1.JoinState_JOIN_STATE_EXPIRED, "The request expired. Start again with the invitation.", false
+			_, detail := failedJoin("expired")
+			entry.attempt.State, entry.attempt.Detail, entry.attempt.Connected = computersv1.JoinState_JOIN_STATE_EXPIRED, detail, false
 			stop := entry.stop
 			entry.stop = nil
 			done = append(done, expired{entry: entry, stop: stop})
@@ -552,14 +565,90 @@ func (j *Joiner) recovered(record joinRecord) computers.JoinAttempt {
 		attempt.State, attempt.Detail = computersv1.JoinState_JOIN_STATE_CANCELLED, "You stopped this join."
 	case pin != "" && pin != record.ControllerPublicKey:
 		attempt.State, attempt.Detail = computersv1.JoinState_JOIN_STATE_FAILED, "This computer is connected to a different controller. Check the invitation before trying again."
+	case record.Failure != "":
+		attempt.State, attempt.Detail = failedJoin(failureCode(record.Failure))
 	case !record.ExpiresAt.IsZero() && !j.now().Before(record.ExpiresAt):
-		attempt.State, attempt.Detail = computersv1.JoinState_JOIN_STATE_EXPIRED, "The request expired. Start again with the invitation."
+		attempt.State, attempt.Detail = failedJoin("expired")
 	case pin == record.ControllerPublicKey || nodeID != "":
 		attempt.State, attempt.Detail = computersv1.JoinState_JOIN_STATE_FAILED, joinIncomplete
 	default:
 		attempt.State, attempt.Detail = computersv1.JoinState_JOIN_STATE_FAILED, joinLostDetail
 	}
 	return attempt
+}
+
+func (j *Joiner) withLocalSuggestion(ctx context.Context, detail, controllerURL string) string {
+	parsed, err := url.Parse(controllerURL)
+	if err != nil || parsed.User != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") {
+		return detail
+	}
+	target, err := netip.ParseAddr(parsed.Hostname())
+	if err != nil || !target.Is4() || !target.IsPrivate() {
+		return detail
+	}
+	lookup := j.LocalAddress
+	if lookup == nil {
+		lookup = routeLocalIPv4
+	}
+	lookupCtx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	local, err := lookup(lookupCtx, target.String())
+	if err != nil {
+		return detail
+	}
+	ip, err := netip.ParseAddr(local)
+	if err != nil || !ip.Is4() || !ip.IsPrivate() || ip == target {
+		return detail
+	}
+	return "This computer couldn’t reach the other computer. Check that both are on the same trusted network. " +
+		"On the other computer, open Add a machine and compare this computer’s suggested address (" + ip.String() +
+		") before allowing a connection. Then retry this invitation."
+}
+
+// routeLocalIPv4 asks the OS routing table for the source address it would use
+// for a literal IPv4 controller. A connected UDP socket sends no packet; it is
+// closed immediately and never reads or writes.
+func routeLocalIPv4(ctx context.Context, target string) (string, error) {
+	ip, err := netip.ParseAddr(target)
+	if err != nil || !ip.Is4() || !ip.IsPrivate() {
+		return "", errors.New("not an IPv4 literal")
+	}
+	conn, err := (&net.Dialer{}).DialContext(ctx, "udp4", net.JoinHostPort(ip.String(), "9"))
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close()
+	addr, ok := conn.LocalAddr().(*net.UDPAddr)
+	if !ok || addr.IP == nil {
+		return "", errors.New("no local IPv4 route")
+	}
+	return addr.IP.String(), nil
+}
+
+func failureCode(code string) string {
+	switch code {
+	case "rejected", "expired", "mismatch", "cancelled", "login", "unreachable", "refused", "untrusted", "unavailable":
+		return code
+	default:
+		return "unavailable"
+	}
+}
+
+// fail records only Bridge's typed failure code, so a restart can still show
+// the same safe next step without keeping raw agent output.
+func (j *Joiner) fail(entry *joining, code, detail string) {
+	state := computersv1.JoinState_JOIN_STATE_FAILED
+	if mapped, _ := failedJoin(code); mapped != state {
+		state = mapped
+	}
+	_ = j.updateRecord(context.Background(), entry.attempt.ID, func(record *joinRecord) { record.Failure = code })
+	j.mu.Lock()
+	entry.failure = code
+	j.mu.Unlock()
+	j.set(entry, func(a *computers.JoinAttempt) {
+		a.State, a.Detail, a.Connected = state, detail, false
+	})
+	j.stop(entry, state, detail)
 }
 
 func (j *Joiner) stop(entry *joining, state computersv1.JoinState, detail string) {
@@ -588,18 +677,13 @@ func (j *Joiner) watch(entry *joining, inv computers.JoinInvitation, stdout io.R
 		switch event.Event {
 		case "requested":
 			if event.ControlPlanePublicKey != inv.ControllerPublicKey || len(event.ConfirmationWords) != 3 {
-				j.set(entry, func(a *computers.JoinAttempt) {
-					a.State, a.Detail = computersv1.JoinState_JOIN_STATE_FAILED, "The controller did not match this invitation. Check the details and try again."
-				})
-				j.stop(entry, computersv1.JoinState_JOIN_STATE_FAILED, "The controller did not match this invitation. Check the details and try again.")
+				j.fail(entry, "mismatch", "The controller did not match this invitation. Check that both computers use the same release and the exact invitation, then review it again while it is still valid.")
 				return
 			}
 			expires, _ := time.Parse(time.RFC3339, event.ExpiresAt)
 			if !expires.IsZero() && !j.now().Before(expires) {
-				j.set(entry, func(a *computers.JoinAttempt) {
-					a.State, a.Detail = computersv1.JoinState_JOIN_STATE_EXPIRED, "The request expired. Start again with the invitation."
-				})
-				j.stop(entry, computersv1.JoinState_JOIN_STATE_EXPIRED, "The request expired. Start again with the invitation.")
+				_, detail := failedJoin("expired")
+				j.fail(entry, "expired", detail)
 				return
 			}
 			j.set(entry, func(a *computers.JoinAttempt) {
@@ -611,10 +695,7 @@ func (j *Joiner) watch(entry *joining, inv computers.JoinInvitation, stdout io.R
 			j.ready(entry)
 		case "approved":
 			if event.ControlPlanePublicKey != inv.ControllerPublicKey || strings.TrimSpace(event.NodeID) == "" {
-				j.set(entry, func(a *computers.JoinAttempt) {
-					a.State, a.Detail = computersv1.JoinState_JOIN_STATE_FAILED, "The approval did not match this invitation. Start again."
-				})
-				j.stop(entry, computersv1.JoinState_JOIN_STATE_FAILED, "The approval did not match this invitation. Start again.")
+				j.fail(entry, "mismatch", "The approval did not match this invitation. Check that both computers use the same release and the exact invitation, then review it again while it is still valid.")
 				return
 			}
 			j.set(entry, func(a *computers.JoinAttempt) {
@@ -622,11 +703,9 @@ func (j *Joiner) watch(entry *joining, inv computers.JoinInvitation, stdout io.R
 			})
 			entry.readyOnce.Do(func() { close(entry.ready) })
 		case "failed":
-			state, detail := failedJoin(event.Code)
-			j.set(entry, func(a *computers.JoinAttempt) {
-				a.State, a.Detail, a.Connected = state, detail, false
-			})
-			entry.readyOnce.Do(func() { close(entry.ready) })
+			code := failureCode(event.Code)
+			_, detail := failedJoin(code)
+			j.fail(entry, code, detail)
 		}
 	}
 	waitErr := wait()
@@ -637,9 +716,7 @@ func (j *Joiner) watch(entry *joining, inv computers.JoinInvitation, stdout io.R
 	switch state {
 	case computersv1.JoinState_JOIN_STATE_APPROVED:
 		if waitErr != nil || readTrim(nodestate.ControlPlaneKeyPath(j.stateDir())) != inv.ControllerPublicKey || readTrim(nodestate.NodeIDPath(j.stateDir())) != nodeID {
-			j.set(entry, func(a *computers.JoinAttempt) {
-				a.State, a.Connected, a.Detail = computersv1.JoinState_JOIN_STATE_FAILED, false, "The saved connection did not match the invitation. Start again."
-			})
+			j.fail(entry, "mismatch", "The saved connection did not match the invitation. Check that both computers use the same release and the exact invitation, then review it again while it is still valid.")
 		} else if err := j.reconnect(inv); err != nil {
 			j.set(entry, func(a *computers.JoinAttempt) {
 				a.State, a.Connected, a.Detail = computersv1.JoinState_JOIN_STATE_APPROVED, false, joinPendingActivation
@@ -652,8 +729,9 @@ func (j *Joiner) watch(entry *joining, inv computers.JoinInvitation, stdout io.R
 			_ = j.updateRecord(context.Background(), entry.attempt.ID, func(record *joinRecord) { record.ActivationFailed = false })
 		}
 	case computersv1.JoinState_JOIN_STATE_WAITING:
+		_, detail := failedJoin("unavailable")
 		j.set(entry, func(a *computers.JoinAttempt) {
-			a.State, a.Connected, a.Detail = computersv1.JoinState_JOIN_STATE_FAILED, false, "The join could not finish. Check the invitation and try again."
+			a.State, a.Connected, a.Detail = computersv1.JoinState_JOIN_STATE_FAILED, false, detail
 		})
 	}
 	entry.readyOnce.Do(func() { close(entry.ready) })
@@ -671,15 +749,25 @@ func (j *Joiner) reconnect(inv computers.JoinInvitation) error {
 func failedJoin(code string) (computersv1.JoinState, string) {
 	switch code {
 	case "rejected":
-		return computersv1.JoinState_JOIN_STATE_REFUSED, "The owner on the other computer said no."
+		return computersv1.JoinState_JOIN_STATE_REFUSED, "The owner on the other computer said no. If they meant to approve, review this exact invitation again while it is still valid."
 	case "expired":
-		return computersv1.JoinState_JOIN_STATE_EXPIRED, "The request expired. Start again with the invitation."
+		return computersv1.JoinState_JOIN_STATE_EXPIRED, "The request expired. Ask on the other computer for a new invitation, then review it."
 	case "mismatch":
-		return computersv1.JoinState_JOIN_STATE_FAILED, "The controller did not match this invitation. Check the details and try again."
+		return computersv1.JoinState_JOIN_STATE_FAILED, "The controller did not match this invitation. Check that both computers use the same release and the exact invitation, then review it again while it is still valid."
+	case "login":
+		return computersv1.JoinState_JOIN_STATE_FAILED, "The address opened a browser sign-in page or web page instead of Vrooli Bridge. A browser sign-in page cannot serve as an agent endpoint. On the controller, open Add a machine and use the connection details there, then review this exact invitation again while it is still valid."
+	case "unreachable":
+		return computersv1.JoinState_JOIN_STATE_FAILED, "The controller could not be reached in time. Check that both computers are on the same network and that the controller's Add a machine screen shows a connection address for this network, then review this exact invitation again while it is still valid."
+	case "refused":
+		return computersv1.JoinState_JOIN_STATE_FAILED, "The connection was refused at that address. On the controller, open Add a machine and review the connection details for a LAN address, then review this exact invitation again while it is still valid."
+	case "untrusted":
+		return computersv1.JoinState_JOIN_STATE_FAILED, "The address could not be trusted or redirected somewhere else. Use the exact connection details from Add a machine on the controller. A browser sign-in page cannot serve as an agent endpoint. Make sure both computers use the same release, then review this exact invitation again while it is still valid."
 	case "cancelled":
 		return computersv1.JoinState_JOIN_STATE_CANCELLED, "You stopped this join."
+	case "unavailable":
+		return computersv1.JoinState_JOIN_STATE_FAILED, "The join could not reach the controller. Check that both computers are on the same network and that the controller's Add a machine screen shows a connection address for this network. A browser sign-in page cannot serve as an agent endpoint. Make sure both computers use the same release, then review this exact invitation again while it is still valid."
 	default:
-		return computersv1.JoinState_JOIN_STATE_FAILED, "The join could not finish. Check the invitation and try again."
+		return computersv1.JoinState_JOIN_STATE_FAILED, "The join could not finish. Check that both computers are on the same network and use the same release, then review this exact invitation again while it is still valid."
 	}
 }
 
@@ -701,7 +789,8 @@ func (j *Joiner) Get(ctx context.Context, id string) (computers.JoinAttempt, err
 		return j.recovered(record), nil
 	}
 	if entry.attempt.State == computersv1.JoinState_JOIN_STATE_WAITING && !entry.attempt.ExpiresAt.IsZero() && !j.now().Before(entry.attempt.ExpiresAt) {
-		entry.attempt.State, entry.attempt.Detail, entry.attempt.Connected = computersv1.JoinState_JOIN_STATE_EXPIRED, "The request expired. Start again with the invitation.", false
+		_, detail := failedJoin("expired")
+		entry.attempt.State, entry.attempt.Detail, entry.attempt.Connected = computersv1.JoinState_JOIN_STATE_EXPIRED, detail, false
 		stop := entry.stop
 		entry.stop = nil
 		j.mu.Unlock()
@@ -713,7 +802,12 @@ func (j *Joiner) Get(ctx context.Context, id string) (computers.JoinAttempt, err
 		j.mu.Lock()
 	}
 	got := entry.attempt
+	failure := entry.failure
+	controllerURL := entry.controllerURL
 	j.mu.Unlock()
+	if got.State == computersv1.JoinState_JOIN_STATE_FAILED && failure == "unreachable" {
+		got.Detail = j.withLocalSuggestion(ctx, got.Detail, controllerURL)
+	}
 	return got, nil
 }
 

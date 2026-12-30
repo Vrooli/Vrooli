@@ -350,6 +350,176 @@ func TestRefusalExpiryMismatchAndCancelStayDistinct(t *testing.T) {
 	})
 }
 
+func TestJoinFailureEvidenceSurvivesRestartWithoutLeakingAgentOutput(t *testing.T) {
+	for name, tc := range map[string]struct {
+		event map[string]any
+		want  computersv1.JoinState
+		text  string
+	}{
+		"mismatch":    {event: map[string]any{"event": "failed", "code": "mismatch", "detail": "wrong"}, want: computersv1.JoinState_JOIN_STATE_FAILED, text: "same release"},
+		"unavailable": {event: map[string]any{"event": "failed", "code": "unavailable", "detail": "private socket detail"}, want: computersv1.JoinState_JOIN_STATE_FAILED, text: "browser sign-in page"},
+		"login":       {event: map[string]any{"event": "failed", "code": "login", "detail": "private sign in"}, want: computersv1.JoinState_JOIN_STATE_FAILED, text: "web page"},
+		"unreachable": {event: map[string]any{"event": "failed", "code": "unreachable", "detail": "private route"}, want: computersv1.JoinState_JOIN_STATE_FAILED, text: "could not be reached in time"},
+		"refused":     {event: map[string]any{"event": "failed", "code": "refused", "detail": "private address"}, want: computersv1.JoinState_JOIN_STATE_FAILED, text: "connection was refused"},
+		"untrusted":   {event: map[string]any{"event": "failed", "code": "untrusted", "detail": "private cert"}, want: computersv1.JoinState_JOIN_STATE_FAILED, text: "redirected somewhere else"},
+		"legacy":      {event: map[string]any{"event": "failed", "code": "old_unknown_cause", "detail": "private legacy"}, want: computersv1.JoinState_JOIN_STATE_FAILED, text: "same network"},
+		"rejected":    {event: map[string]any{"event": "failed", "code": "rejected", "detail": "no"}, want: computersv1.JoinState_JOIN_STATE_REFUSED, text: "exact invitation"},
+		"expired":     {event: map[string]any{"event": "failed", "code": "expired", "detail": "late"}, want: computersv1.JoinState_JOIN_STATE_EXPIRED, text: "new invitation"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			joiner, dir := processJoiner(t, func(p *fixtureProcess, _ string) {
+				p.write(t, requestedEvent([]string{"lamp", "river", "seven"}, time.Date(2026, 12, 29, 12, 15, 0, 0, time.UTC)))
+				p.write(t, tc.event)
+				p.writer.Close()
+			})
+			started, err := joiner.Start(t.Context(), invitation(t, nil))
+			if err != nil {
+				t.Fatal(err)
+			}
+			deadline := time.Now().Add(time.Second)
+			for {
+				got, _ := joiner.Get(t.Context(), started.ID)
+				if got.State == tc.want && got.Detail != "" {
+					if strings.Contains(got.Detail, "private socket detail") || !strings.Contains(got.Detail, tc.text) {
+						t.Fatalf("detail = %q", got.Detail)
+					}
+					next := &Joiner{
+						StateDir: func() string { return dir },
+						Release:  func() string { return "v1.2.3" },
+						GOOS:     "linux",
+						Now:      func() time.Time { return time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC) },
+					}
+					again, err := next.Get(t.Context(), started.ID)
+					if err != nil || again.State != got.State || again.Detail != got.Detail || again.Connected {
+						t.Fatalf("recovered = %+v, %v (wanted %+v)", again, err, got)
+					}
+					return
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("%s never failed: %+v", name, got)
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+		})
+	}
+}
+
+func TestUnreachablePrivateLanJoinShowsLocalAddressOnlyInMemory(t *testing.T) {
+	release := make(chan struct{})
+	joiner, dir := processJoiner(t, func(p *fixtureProcess, _ string) {
+		p.write(t, requestedEvent([]string{"lamp", "river", "seven"}, time.Date(2026, 12, 29, 12, 15, 0, 0, time.UTC)))
+		<-release
+		p.write(t, map[string]any{"event": "failed", "code": "unreachable", "detail": "private"})
+		p.writer.Close()
+	})
+	local := "192.168.1.50"
+	calls := 0
+	joiner.LocalAddress = func(_ context.Context, target string) (string, error) {
+		calls++
+		if target != "192.168.1.20" {
+			t.Fatalf("lookup target = %q", target)
+		}
+		return local, nil
+	}
+	inv := invitation(t, func(i *computersv1.JoinInvitation) { i.ControlPlaneUrl = "https://192.168.1.20:8443" })
+	started, err := joiner.Start(t.Context(), inv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	close(release)
+	deadline := time.Now().Add(time.Second)
+	for {
+		got, _ := joiner.Get(t.Context(), started.ID)
+		if got.State == computersv1.JoinState_JOIN_STATE_FAILED && strings.Contains(got.Detail, local) {
+			if !strings.Contains(got.Detail, "suggested address") {
+				t.Fatalf("detail = %q", got.Detail)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("never showed local suggestion: %+v", got)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if calls != 1 {
+		t.Fatalf("lookup calls = %d", calls)
+	}
+	local = "192.168.1.51"
+	again, err := joiner.Get(t.Context(), started.ID)
+	if err != nil || !strings.Contains(again.Detail, local) || strings.Contains(again.Detail, "192.168.1.50") {
+		t.Fatalf("re-evaluated = %+v, %v", again, err)
+	}
+	records, err := joiner.readRecords(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(records)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "192.168.1.5") {
+		t.Fatalf("persisted local address: %s", raw)
+	}
+	next := &Joiner{
+		StateDir: func() string { return dir }, Release: func() string { return "v1.2.3" }, GOOS: "linux",
+		Now: func() time.Time { return time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC) },
+		LocalAddress: func(context.Context, string) (string, error) {
+			t.Fatal("recovery must not recompute a stale address")
+			return "", nil
+		},
+	}
+	recovered, err := next.Get(t.Context(), started.ID)
+	if err != nil || recovered.State != computersv1.JoinState_JOIN_STATE_FAILED || strings.Contains(recovered.Detail, "192.168.1.5") {
+		t.Fatalf("recovered = %+v, %v", recovered, err)
+	}
+}
+
+func TestLocalLanSuggestionPolicies(t *testing.T) {
+	for name, tc := range map[string]struct {
+		url   string
+		local string
+		err   error
+		want  bool
+		calls bool
+	}{
+		"ipv4-mapped controller": {url: "https://[::ffff:192.168.1.20]", local: "192.168.1.50"},
+		"credential in URL":      {url: "https://someone@192.168.1.20", local: "192.168.1.50"},
+		"invalid scheme":         {url: "file://192.168.1.20", local: "192.168.1.50"},
+		"ipv4-mapped suggestion": {url: "https://192.168.1.20", local: "::ffff:192.168.1.50", calls: true},
+		"private local":          {url: "https://192.168.1.20:8443", local: "192.168.1.50", want: true, calls: true},
+		"rfc1918 ten":            {url: "https://10.0.0.9", local: "10.0.0.5", want: true, calls: true},
+		"public controller":      {url: "https://8.8.8.8", local: "192.168.1.50"},
+		"host controller":        {url: "https://desk.example.test", local: "192.168.1.50"},
+		"ipv6 controller":        {url: "https://[fd00::1]:443", local: "192.168.1.50"},
+		"same as controller":     {url: "https://192.168.1.20", local: "192.168.1.20", calls: true},
+		"loopback local":         {url: "https://192.168.1.20", local: "127.0.0.1", calls: true},
+		"public local":           {url: "https://192.168.1.20", local: "8.8.8.8", calls: true},
+		"unusable local":         {url: "https://192.168.1.20", local: "not-an-address", calls: true},
+		"lookup failed":          {url: "https://192.168.1.20", local: "192.168.1.50", err: errors.New("no route"), calls: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			called := false
+			joiner := &Joiner{LocalAddress: func(context.Context, string) (string, error) {
+				called = true
+				return tc.local, tc.err
+			}}
+			got := joiner.withLocalSuggestion(t.Context(), "base", tc.url)
+			if called != tc.calls {
+				t.Fatalf("lookup called = %v, want %v", called, tc.calls)
+			}
+			if strings.Contains(got, tc.local) != tc.want {
+				t.Fatalf("detail = %q, want suggestion %v", got, tc.want)
+			}
+			if tc.want && !strings.Contains(got, "before allowing a connection") {
+				t.Fatalf("detail lacks owner review: %q", got)
+			}
+			if !tc.want && got != "base" {
+				t.Fatalf("detail = %q, want fallback base", got)
+			}
+		})
+	}
+}
+
 func TestWrongControllerWordsNeverStart(t *testing.T) {
 	joiner, _ := processJoiner(t, func(p *fixtureProcess, dir string) {
 		event := requestedEvent([]string{"lamp", "river", "seven"}, time.Date(2026, 12, 29, 12, 15, 0, 0, time.UTC))

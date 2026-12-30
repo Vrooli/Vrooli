@@ -66,10 +66,6 @@ export function MoreApps() {
       <Find testId={selectors.apps.more} label={t("more.find")} value={find} onChange={search} />
       <CatalogCheck site={site} />
       {site?.viewOnly ? <CatalogExit onlyClose /> : null}
-      {!site?.viewOnly ? <div className="acts"><Go to="/apps/source" className="textbutton">{t("source.open")}</Go>{target === "local" ? <Go to="/apps/git" className="textbutton">{t("git.open")}</Go> : null}</div> : null}
-      {site?.desktop && here?.apps.some((app) => app.eligibility?.nativeVerified) ? (
-        <Go to="/welcome/want" className="textbutton">{t("want.revisit")}</Go>
-      ) : null}
       {!typing && (everything > MANY || kind) ? (
         <Chips label={t("more.kind")}>
           <Chip on={!kind} onPress={() => { setKind(""); }}>{t("apps.all", { n: everything })}</Chip>
@@ -86,6 +82,10 @@ export function MoreApps() {
           </>
         )}
       </Loaded>
+      {!site?.viewOnly ? <div className="acts"><Go to="/apps/source" className="textbutton">{t("source.open")}</Go>{target === "local" ? <Go to="/apps/git" className="textbutton">{t("git.open")}</Go> : null}</div> : null}
+      {site?.desktop && here?.apps.some((app) => app.eligibility?.nativeVerified) ? (
+        <Go to="/welcome/want" className="textbutton">{t("want.revisit")}</Go>
+      ) : null}
       {raw.error && !raw.first ? <><Note icon="mind">{t("more.unfinishedFailed")}</Note><button type="button" className="textbutton" onClick={() => { void raw.refetch(); }}>{t("act.tryAgain")}</button></> : null}
       {rawTotal ? <Switch className="switch" checked={unfinished} onCheckedChange={setUnfinished} labelPlacement="end" label={t("more.unfinished", { count: rawTotal })} description={t("more.unfinishedNote")} /> : null}
       {unfinished && rawTotal ? (

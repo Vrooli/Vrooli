@@ -3,7 +3,7 @@ import { ValueSchema } from "@bufbuild/protobuf/wkt";
 import { type CallOptions, createClient, type Transport } from "@connectrpc/connect";
 import { WorkBackupService } from "@vrooli/proto-types/vrooli-onboarding/v1/backup/backup_pb";
 import { HostService } from "@vrooli/proto-types/vrooli-onboarding/v1/host/host_pb";
-import { FullSetupService, ManagedService } from "@vrooli/proto-types/vrooli-onboarding/v1/managed/managed_pb";
+import { FullSetupService, ManagedService, ReleaseService } from "@vrooli/proto-types/vrooli-onboarding/v1/managed/managed_pb";
 import { SetupService } from "@vrooli/proto-types/vrooli-onboarding/v1/setup/setup_pb";
 import { LOCAL, ownAnswer } from "./answer";
 
@@ -14,6 +14,7 @@ export function setupApi(transport: Transport, target: string) {
   const host = createClient(HostService, transport);
   const managed = createClient(ManagedService, transport);
   const fullSetup = createClient(FullSetupService, transport);
+  const releases = createClient(ReleaseService, transport);
   const own = ownAnswer(target);
   return {
     get: async (options?: CallOptions) => own(await setup.getSetup({ target }, options)),
@@ -65,6 +66,9 @@ export function setupApi(transport: Transport, target: string) {
       ownAnswer(LOCAL)(await managed.reviewCompanionChoice({ target: LOCAL, available }, options)),
     confirmCompanionChoice: async (available: boolean, reviewSha256: string) =>
       ownAnswer(LOCAL)(await managed.confirmCompanionChoice({ target: LOCAL, available, reviewSha256 })),
+    /** Explicit human-initiated metadata check shared by both managed and full setup. */
+    checkRelease: async (sourceId: string, profile: string, version: string, options?: CallOptions) =>
+      own(await releases.checkRelease({ target, sourceId, profile, version }, options)),
     /** The optional full local or developer installation for this account. */
     fullSetup: async (options?: CallOptions) => own(await fullSetup.getFullSetup({ target }, options)),
     reviewFullSetup: async (input: { sourceId: string; version: string; revision?: string; publisher?: string; profile: string; noResources: boolean; runSetup: boolean }, options?: CallOptions) =>

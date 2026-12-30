@@ -30,6 +30,15 @@ type Roots struct {
 
 var Environment envx.Reader = envx.OS{}
 
+// Packaged reports whether this process runs from a source-free packaged
+// desktop bundle rather than a source checkout. It mirrors the root-resolution
+// and leaving rule: a compiled desktop pin or a bundle without a source root is
+// packaged. A packaged process must not fall back to an operator-supplied
+// source root.
+func Packaged() bool {
+	return appinstall.DesktopPin() != "" || (strings.TrimSpace(Environment.Getenv("VROOLI_ROOT")) == "" && strings.TrimSpace(Environment.Getenv("BUNDLE_ROOT")) != "")
+}
+
 func ResolveRoots() (Roots, error) {
 	repo := strings.TrimSpace(Environment.Getenv("VROOLI_ROOT"))
 	storageRoot := strings.TrimSpace(Environment.Getenv("VROOLI_STORAGE_ROOT"))

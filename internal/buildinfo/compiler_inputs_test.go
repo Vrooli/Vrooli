@@ -320,6 +320,8 @@ func TestProjectFingerprintTracksCompiledRootCLIManifest(t *testing.T) {
 	writeTestFile(t, root, "go.mod", "module example.test/root\n")
 	writeTestFile(t, root, "go.sum", "")
 	source := "package manifest\nimport _ \"embed\"\n//go:embed manifest.json\nvar Raw []byte\n"
+	writeTestFile(t, root, "install/trust.go", "package installtrust\nimport _ \"embed\"\n//go:embed vrooli-release.pub\nvar key string\n")
+	writeTestFile(t, root, "install/vrooli-release.pub", "test public key")
 	writeTestFile(t, root, "cli/manifest_embed.go", source)
 	writeTestFile(t, root, "cli/manifest.json", `{"commands":["status"]}`)
 	targets := FingerprintTargetsForExecutable("vrooli")
@@ -328,6 +330,7 @@ func TestProjectFingerprintTracksCompiledRootCLIManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, change := range []struct{ path, content string }{
+		{"install/vrooli-release.pub", "new test public key"},
 		{"cli/manifest.json", `{"commands":["status","restart"]}`},
 		{"cli/manifest_embed.go", source + "func Bytes() []byte { return append([]byte(nil), Raw...) }\n"},
 	} {

@@ -1,6 +1,6 @@
 import { timestampFromDate, timestampMs } from "@bufbuild/protobuf/wkt";
 import { AskState, type JoinInvitation, type JoinState, JoinState as State, type JoinUse, Level, type Nearby, type ReviewJoinResponse, type StartJoinResponse } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAsked, useComputers, useComputerWork, useJoin, useNearby } from "../../hooks/useComputers";
 import { useScene } from "../../hooks/usePicture";
 import { useWorld } from "../../hooks/useWorld";
@@ -31,10 +31,14 @@ const isJoinRequest = (data: unknown): data is Asked =>
 
 const PREREQUISITE_REASONS = [/not running the signed release/i, /invitation is for vrooli/i, /bridge agent is not installed/i];
 
+const expiredAt = (invitation?: JoinInvitation, review?: ReviewJoinResponse, at = Date.now()): boolean =>
+  Boolean(invitation?.expiresAt && timestampMs(invitation.expiresAt) <= at) ||
+  Boolean(review?.expiresAt && timestampMs(review.expiresAt) <= at);
+
 /** Offers the guided managed bundle only when an install can address the refusal on this machine. */
-const canConnectManaged = (invitation?: JoinInvitation, review?: ReviewJoinResponse): boolean => {
+const canConnectManaged = (invitation?: JoinInvitation, review?: ReviewJoinResponse, at = Date.now()): boolean => {
   if (!invitation || !review || review.ready || review.alreadyConnected || !review.controllerMatches) return false;
-  if (invitation.expiresAt && timestampMs(invitation.expiresAt) <= Date.now()) return false;
+  if (expiredAt(invitation, review, at)) return false;
   return PREREQUISITE_REASONS.some((pattern) => pattern.test(review.reason));
 };
 
@@ -61,47 +65,92 @@ function InvitationJoin() {
   const [started, setStarted] = useState<StartJoinResponse>();
   const [problem, setProblem] = useState("");
   const [joinId, setJoinId] = useState("");
+  const [now, setNow] = useState(() => Date.now());
+  const request = useRef(0);
   const { off, during } = useComputerWork();
   const followed = useJoin(joinId);
   const state = followed.data?.state ?? started?.state;
   const waiting = state === State.WAITING;
   const lost = started && followed.error ? `${reason(followed.error)} ${t("join.lost")}` : "";
-  const read = (): JoinInvitation | undefined => {
-    const parsed = parseInvitation(raw);
-    if (parsed.error || !parsed.invitation) {
-      setProblem(parsed.error ?? t("join.notDetails"));
-      setReview(undefined);
-      return undefined;
-    }
-    setProblem("");
-    return parsed.invitation;
-  };
-  const check = (): void => {
-    const value = read();
-    if (value) void during((api) => api.reviewJoin(value)).then((answer) => { if (answer) { setInvitation(value); setReview(answer); setStarted(undefined); setJoinId(""); } });
-  };
-  const start = (): void => {
-    if (!invitation) return;
-    void during((api) => api.startJoin(invitation)).then((answer) => { if (answer) { setStarted(answer); setJoinId(answer.joinId); } });
-  };
-  const stop = (): void => { void during((api) => api.cancelJoin(joinId)); };
-  const restart = (): void => { setStarted(undefined); setJoinId(""); setReview(undefined); };
-  const recheck = async (): Promise<boolean> => {
-    if (!invitation) return false;
-    const answer = await during((api) => api.reviewJoin(invitation));
-    if (!answer) return false;
-    setReview(answer);
+  const expires = Math.min(
+    invitation?.expiresAt ? timestampMs(invitation.expiresAt) : Infinity,
+    review?.expiresAt ? timestampMs(review.expiresAt) : Infinity,
+  );
+  useEffect(() => {
+    if (started || !review || !Number.isFinite(expires) || expires <= now) return;
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.min(expires - Date.now(), 2_147_483_647));
+    return () => window.clearTimeout(timer);
+  }, [expires, now, review, started]);
+
+  const clearChoice = () => {
+    setReview(undefined);
     setStarted(undefined);
     setJoinId("");
+    setProblem("");
+  };
+  const edit = (value: string) => {
+    request.current++;
+    setRaw(value);
+    setInvitation(undefined);
+    clearChoice();
+  };
+  // Edits invalidate replies already in flight. Rechecking after installing
+  // Bridge leaves its progress visible until the new review has arrived.
+  const reviewDetails = async (value: JoinInvitation, keepProgress = false): Promise<boolean> => {
+    const token = ++request.current;
+    if (!keepProgress) clearChoice();
+    setInvitation(value);
+    const answer = await during((api) => api.reviewJoin(value));
+    if (token !== request.current || !answer) return false;
+    setNow(Date.now());
+    setReview(answer);
     return true;
   };
+  const check = () => {
+    const parsed = parseInvitation(raw);
+    if (parsed.error || !parsed.invitation) {
+      edit(raw);
+      setProblem(parsed.error ?? t("join.notDetails"));
+      return;
+    }
+    void reviewDetails(parsed.invitation);
+  };
+  const start = () => {
+    if (!invitation || !review?.ready) return;
+    const at = Date.now();
+    if (expiredAt(invitation, review, at)) {
+      setNow(at);
+      return;
+    }
+    const token = ++request.current;
+    void during((api) => api.startJoin(invitation)).then((answer) => {
+      if (!answer) return;
+      if (token !== request.current) {
+        if (answer.state === State.WAITING && answer.joinId) void during((api) => api.cancelJoin(answer.joinId));
+        return;
+      }
+      setStarted(answer);
+      setJoinId(answer.joinId);
+    });
+  };
+  const stop = () => { if (joinId) void during((api) => api.cancelJoin(joinId)); };
+  const recheck = async (keepProgress = true): Promise<boolean> => {
+    if (!invitation || expiredAt(invitation, review)) {
+      clearChoice();
+      setProblem(t("join.expiredReview"));
+      return false;
+    }
+    return reviewDetails(invitation, keepProgress);
+  };
+  const restart = () => { void recheck(false); };
   const name = controllerName(invitation);
+  const expired = expiredAt(invitation, review, now);
   return (
     <section className="invitation" aria-label={t("join.review")}>
       <h2>{t("join.details")}</h2>
       <p className="fine">{t("join.detailsHint")}</p>
       <label htmlFor="join-invitation-details"><span className="fine">{t("join.details")}</span></label>
-      <textarea id="join-invitation-details" className="line" rows={5} value={raw} disabled={off || waiting} onChange={(event) => { setRaw(event.target.value); setReview(undefined); setProblem(""); }} />
+      <textarea id="join-invitation-details" className="line" rows={5} value={raw} disabled={off || waiting} onChange={(event) => { edit(event.target.value); }} />
       {problem ? <Note tone="bad" icon="mind">{problem}</Note> : null}
       <div className="acts">
         <Press look="main" disabled={off || waiting || raw.trim() === ""} onClick={check}>{t("join.review")}</Press>
@@ -118,10 +167,11 @@ function InvitationJoin() {
             review.components.length > 0 ? [t("invite.components"), review.components.join(", ")] : undefined,
           ]} />
           {review.alreadyConnected ? <Note icon="mind">{t("join.already", { name })}</Note> : null}
-          {!review.ready ? <Note tone="bad" icon="mind">{review.reason || t("join.unavailable")}</Note> : null}
-          {!review.ready && invitation && canConnectManaged(invitation, review)
+          {!review.ready && !expired ? <Note tone="bad" icon="mind">{review.reason || t("join.unavailable")}</Note> : null}
+          {!review.ready && invitation && canConnectManaged(invitation, review, now)
             ? <Connect invitation={invitation} onRecheck={recheck} /> : null}
-          {review.ready && !started ? (
+          {!started && expired ? <Note tone="bad" icon="mind">{t("join.expiredReview")}</Note> : null}
+          {review.ready && !started && !expired ? (
             <div className="acts"><Press look="main" disabled={off} onClick={start}>{t("join.start")}</Press></div>
           ) : null}
         </>
@@ -147,7 +197,7 @@ function JoinProgress({ state, started, detail, words, keyFingerprint, expiry, n
   if (state === State.REFUSED) return <><Note tone="bad" icon="mind">{detail || t("join.refused")}</Note><div className="acts"><Press look="main" disabled={off} onClick={onAgain}>{t("act.tryAgain")}</Press></div></>;
   if (state === State.EXPIRED) return <><Note tone="bad" icon="mind">{detail || t("join.expired")}</Note><div className="acts"><Press look="main" disabled={off} onClick={onAgain}>{t("act.tryAgain")}</Press></div></>;
   if (state === State.CANCELLED) return <><Note>{detail || t("join.stopped")}</Note><div className="acts"><Press look="main" disabled={off} onClick={onAgain}>{t("act.tryAgain")}</Press></div></>;
-  if (state === State.FAILED) return <><Note tone="bad" icon="mind">{detail || t("join.failed")}</Note><div className="acts"><Press look="main" disabled={off} onClick={onAgain}>{t("act.tryAgain")}</Press></div></>;
+  if (state === State.FAILED) return <><Note tone="bad" icon="mind">{detail || t("join.failed")}</Note><JoinSteps /><div className="acts"><Press look="main" disabled={off} onClick={onAgain}>{t("act.tryAgain")}</Press></div></>;
   return (
     <>
       <Title sub={t("join.check")}>{t("join.sayYes", { name })}</Title>
@@ -160,6 +210,21 @@ function JoinProgress({ state, started, detail, words, keyFingerprint, expiry, n
       <Note>{t("join.waits")}</Note>
       <div className="acts"><Press look="quiet" disabled={off} onClick={onStop}>{t("join.stop")}</Press></div>
     </>
+  );
+}
+
+/** Safe next steps after a failed join. They name places they already know, never a new destination. */
+function JoinSteps() {
+  return (
+    <section className="fine" aria-label={t("join.stepsTitle")}>
+      <p><b>{t("join.stepsTitle")}</b></p>
+      <ul>
+        <li>{t("join.stepsNetwork")}</li>
+        <li>{t("join.stepsEndpoint")}</li>
+        <li>{t("join.stepsRelease")}</li>
+        <li>{t("join.stepsRetry")}</li>
+      </ul>
+    </section>
   );
 }
 

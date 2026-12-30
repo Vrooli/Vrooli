@@ -27,8 +27,11 @@ func (s *Service) nativeStatePolicy() (config.PrivatePathPolicy, error) {
 	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		return config.PrivatePathPolicy{}, errors.New("operator home is an alias or non-directory")
 	}
-	owner, err := config.PrivatePathOwner(home, info)
-	return config.PrivatePathPolicy{OwnerPrincipal: owner}, err
+	owner, err := config.OperatorHomePrincipal(home, info)
+	if err != nil {
+		return config.PrivatePathPolicy{}, err
+	}
+	return config.PrivatePathPolicy{OwnerPrincipal: owner}, nil
 }
 
 func (s *Service) prepareNativeStateDirectory(path string, p config.PrivatePathPolicy) error {

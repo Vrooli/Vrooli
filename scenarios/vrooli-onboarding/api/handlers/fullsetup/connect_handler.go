@@ -181,6 +181,7 @@ func dependencyToProto(dependency fullsetup.Dependency) *managedv1.FullSetupDepe
 	return &managedv1.FullSetupDependency{
 		Name: dependency.Name, RequiredBy: dependency.RequiredBy,
 		Present: dependency.Present, Detail: dependency.Detail,
+		RequiredVersion: dependency.RequiredVersion,
 	}
 }
 

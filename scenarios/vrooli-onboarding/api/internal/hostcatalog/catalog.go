@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/vrooli/vrooli/internal/accounttool"
 	"github.com/vrooli/vrooli/internal/controlplane"
 	"github.com/vrooli/vrooli/internal/hostreq"
 	resourcecatalog "github.com/vrooli/vrooli/internal/resources/catalog"
@@ -23,6 +24,7 @@ import (
 var (
 	CatalogRoot      = installation.Catalog
 	ListRequirements = hostcheck.List
+	AccountToolReady = accounttool.Supported
 	ResourceHealth   = func(ctx context.Context) (map[string]controlplane.ResourceHealth, error) {
 		return doorsResourceHealth(ctx)
 	}
@@ -136,6 +138,11 @@ func toolItem(tool hostreq.CatalogTool, req hostdomain.Requirement) hostdomain.C
 	}
 	if item.State == "" {
 		item.State = "not_known"
+	}
+	if AccountToolReady(tool.Name) {
+		item.Operations = append(item.Operations, "account_tool")
+		item.Actionability = "Optional account-only copy in your own folder. Review the typed plan, then apply only with explicit approval; nothing is added to PATH or the system."
+		item.CostNote = "Open the reviewed plan to measure the download and disk cost."
 	}
 	return item
 }

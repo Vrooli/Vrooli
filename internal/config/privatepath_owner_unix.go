@@ -9,17 +9,14 @@ import (
 	"syscall"
 )
 
-// VerifyAccountHome checks the account boundary without granting access to
-// any storage under it. The directories holding app data have their own policy.
-func VerifyAccountHome(path string, info os.FileInfo, principal string) error {
-	owner, err := PrivatePathOwner(path, info)
-	if err != nil {
-		return err
+// OperatorHomePrincipal returns the owner of an explicitly configured logical
+// operator home. Non-Windows keeps the native owner, including delegated
+// service-owned homes whose owner differs from the caller.
+func OperatorHomePrincipal(path string, info os.FileInfo) (string, error) {
+	if info == nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return "", errors.New("operator home is an alias or non-directory")
 	}
-	if !info.IsDir() || owner != principal {
-		return errors.New("home directory does not belong to the active account")
-	}
-	return nil
+	return PrivatePathOwner(path, info)
 }
 
 func nativePrivatePathOwner(_ string, info os.FileInfo) (string, error) {

@@ -56,14 +56,14 @@ describe("the optional full local setup", () => {
     const { user, library, container } = renderAt("/rules/full");
     expect(await title("Full local Vrooli.")).toBeInTheDocument();
     expect(screen.getByText("This computer is Windows (64-bit).")).toBeInTheDocument();
-    expect(screen.getAllByText(/Nothing is installed for this account yet/)).toHaveLength(1);
+    expect(screen.getAllByText(/Vrooli isn’t installed in full for this account/)).toHaveLength(1);
     expect(screen.queryByText(/No full local Vrooli installation is recorded/)).toBeNull();
     expect(screen.getByText(/No recommended release is available here/)).toBeInTheDocument();
-    expect(await submit("Review install")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Review install" })).toBeNull();
     await user.click(await submit("Enter a release tag"));
     const field = await screen.findByLabelText("Release tag");
     await user.type(field, "latest");
-    expect(await submit("Review install")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Review install" })).toBeNull();
     await user.clear(field);
     await user.type(field, "v1.3.0");
     expect(await submit("Review install")).toBeEnabled();
@@ -78,10 +78,10 @@ describe("the optional full local setup", () => {
     expect(await title("Full local Vrooli.")).toBeInTheDocument();
     expect(await screen.findByText("Recommended release")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "For everyday use" })).toBeChecked();
-    expect(screen.getByText("For running Vrooli every day. Uses the everyday setup and checks for the tools it needs; missing ones are listed.")).toBeInTheDocument();
+    expect(screen.getByText("Run Vrooli apps. Setup checks its tools against this release.")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Vrooli release files" })).toBeChecked();
     await user.click(screen.getByText("More choices"));
-    expect(screen.getByLabelText("Set up Vrooli after install")).toBeChecked();
+    expect(screen.getByLabelText("Check Vrooli after install")).toBeChecked();
     expect(screen.getByLabelText("Leave out extra prebuilt files")).not.toBeChecked();
 
     await user.click(await submit("Review install"));
@@ -121,13 +121,13 @@ describe("the optional full local setup", () => {
     expect(screen.getByText(/Creating or registering a background service or scheduled task/)).toBeInTheDocument();
     expect(screen.getByText("PATH is not changed by this operation.")).toBeInTheDocument();
     expect(screen.getByText(/Registering the Windows operator boot task/)).toBeInTheDocument();
-    expect(screen.getAllByText("Needs a separate yes")).toHaveLength(6);
+    expect(screen.getAllByText("Requires separate approval")).toHaveLength(6);
     expect(screen.getByText("Nothing is installed until you confirm this exact release.")).toBeInTheDocument();
     expect(screen.getByText("Removing it later")).toBeInTheDocument();
     expect(screen.getByText(/Removal is reviewed separately/)).toBeInTheDocument();
-    expect(screen.getByText("Removal needs its own separate yes.")).toBeInTheDocument();
+    expect(screen.getByText("You’ll approve removal separately.")).toBeInTheDocument();
     expect(screen.getByText("Your work and app data stay.")).toBeInTheDocument();
-    expect(screen.getByText(/Removal is handled later by cliinstall/)).toBeInTheDocument();
+    expect(screen.getByText(/Vrooli checks its installation records/)).toBeInTheDocument();
     await expectNoA11yViolations(container);
 
     // Changing a choice drops the old plan. The next review uses the new values.
@@ -159,15 +159,21 @@ describe("the optional full local setup", () => {
     expect(reviewed).toMatchObject({ sourceId: "media", version: "v1.2.3", profile: "production", noResources: true, runSetup: true });
 
     await user.click(await submit("Yes, install this copy"));
-    expect(await screen.findByText(/Installed\. Vrooli is ready to use\./)).toBeInTheDocument();
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await screen.findByText(/Installed the reviewed files; the required tools match this release\./)).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     expect(library.fullSetup.state).toBe("ready");
     expect(library.fullSetup.confirms).toEqual([{ ...reviewed, reviewSha256: "f".repeat(64) }]);
-    expect(screen.getByText("Setup ran and finished with code 0.")).toBeInTheDocument();
+    expect(screen.queryByText(/Setup ran and finished with code/)).toBeNull();
+    expect(screen.queryByText(/The setup check stopped with code/)).toBeNull();
     expect(screen.getAllByText("For everyday use").length).toBeGreaterThan(0);
+    const explore = await link("Explore your apps");
+    expect(explore).toHaveAttribute("href", "/apps");
     const removal = await screen.findAllByRole("link", { name: "Remove this full Vrooli installation" });
-    expect(removal.length).toBeGreaterThan(0);
-    expect(removal[0]).toHaveAttribute("href", "/rules/leaving");
+    expect(removal).toHaveLength(1);
+    const onlyRemoval = removal[0];
+    if (!onlyRemoval) throw new Error("Missing the one removal link");
+    expect(onlyRemoval).toHaveAttribute("href", "/rules/leaving");
+    expect(explore.compareDocumentPosition(onlyRemoval) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getAllByText(/The desktop app stays/).length).toBeGreaterThan(0);
     await expectNoA11yViolations(container);
   });
@@ -181,9 +187,9 @@ describe("the optional full local setup", () => {
     expect(screen.getAllByText("Needed for the everyday setup. Not found on this computer.").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/not found on PATH/).length).toBeGreaterThan(0);
     await user.click(await submit("Yes, install this copy"));
-    expect(await title("Installed, needs tools.")).toBeInTheDocument();
-    expect((await screen.findAllByText(/some tools it needs are missing/i)).length).toBeGreaterThan(0);
-    expect((await screen.findAllByText(/Still needed: Git/i)).length).toBeGreaterThan(0);
+    expect(await title("Files installed, tools need attention")).toBeInTheDocument();
+    expect((await screen.findAllByText(/some required tools are missing or do not match this release/i)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Tools to install or update: Git/i)).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Needed for the everyday setup. Not found on this computer.").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/profile production bootstrap tools/).length).toBeGreaterThan(0);
     const paths = screen.getByText("Installation paths").closest("details");
@@ -193,10 +199,12 @@ describe("the optional full local setup", () => {
     expect(screen.queryByText(/\/home\/person/)).toBeNull();
     expect(screen.getByText("What was checked")).toBeInTheDocument();
     expect(screen.getByText("Vrooli CLI")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Run the setup check" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review check" })).toBeNull();
     await expectNoA11yViolations(container);
     await user.click(await submit("Check again"));
     await waitFor(() => { expect(library.fullSetup.verifies).toBe(1); });
-    expect(await title("Installed, needs tools.")).toBeInTheDocument();
+    expect(await title("Files installed, tools need attention")).toBeInTheDocument();
   });
 
   it("shows a blocker and refuses to confirm while something is in the way", async () => {
@@ -248,7 +256,7 @@ describe("the optional full local setup", () => {
     expect(await screen.findByRole("heading", { name: "What will happen" })).toBeInTheDocument();
     expect(library.fullSetup.reviews).toHaveLength(2);
     await user.click(await submit("Yes, install this copy"));
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     expect(library.fullSetup.confirms).toHaveLength(1);
   });
 
@@ -257,7 +265,7 @@ describe("the optional full local setup", () => {
     await user.click(await submit("Review install"));
     expect(await screen.findByRole("heading", { name: "What will happen" })).toBeInTheDocument();
     await user.click(screen.getByText("More choices"));
-    await user.click(screen.getByLabelText("Set up Vrooli after install"));
+    await user.click(screen.getByLabelText("Check Vrooli after install"));
     expect(screen.queryByRole("heading", { name: "What will happen" })).toBeNull();
     await user.click(await submit("Review install"));
     expect(await screen.findByRole("heading", { name: "What will happen" })).toBeInTheDocument();
@@ -267,7 +275,7 @@ describe("the optional full local setup", () => {
     expect(field).toHaveValue("v1.2.3");
     await user.clear(field);
     await user.type(field, "v1.2.3-rc.1");
-    expect(await submit("Review install")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Review install" })).toBeNull();
     await user.clear(field);
     await user.type(field, "v1.4.0");
     expect(screen.queryByRole("heading", { name: "What will happen" })).toBeNull();
@@ -276,19 +284,26 @@ describe("the optional full local setup", () => {
     const reviewed = library.fullSetup.reviews.at(-1);
     expect(reviewed).toMatchObject({ version: "v1.4.0", runSetup: false, profile: "production" });
     await user.click(await submit("Yes, install this copy"));
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Vrooli files installed.")).toBeInTheDocument();
+    expect(screen.getByText("Run setup to check the tools this copy needs.")).toBeInTheDocument();
+    expect(screen.getAllByText("Setup was not run, so the tools were not checked.")).toHaveLength(1);
+    expect(screen.queryByText(/The setup step was not run/)).toBeNull();
+    expect(library.fullSetup.state).toBe("installed");
     expect(library.fullSetup.confirms).toEqual([{ ...reviewed, reviewSha256: "f".repeat(64) }]);
     expect(screen.queryByText(/Setup ran and finished/)).toBeNull();
+    expect(screen.queryByText(/Installed and checked/)).toBeNull();
+    expect(await submit("Review check")).toBeEnabled();
+    expect(await link("Remove this full Vrooli installation")).toHaveAttribute("href", "/rules/leaving");
   });
 
   it("offers to finish an interrupted copy and to repair damaged files", async () => {
     const recovered = renderAt("/rules/full", { fullSetupSuggestedVersion: "v1.2.3", fullSetupRecovering: true });
     await recovered.user.click(await submit("Review install"));
     expect(await screen.findByRole("heading", { name: "What will happen" })).toBeInTheDocument();
-    expect(screen.getByText("Finishes the interrupted setup")).toBeInTheDocument();
-    expect(screen.getByText("Finishes the interrupted setup from the same reviewed plan. Your work stays where it is.")).toBeInTheDocument();
+    expect(screen.getByText("Completes the interrupted install")).toBeInTheDocument();
+    expect(screen.getByText("Completes the interrupted install from the same reviewed plan. Your work stays where it is.")).toBeInTheDocument();
     await recovered.user.click(await submit("Yes, finish this copy"));
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     expect(recovered.library.fullSetup.confirms).toHaveLength(1);
     cleanup();
     const damaged = renderAt("/rules/full", { fullSetup: "damaged", fullSetupSuggestedVersion: "v1.2.3" });
@@ -297,14 +312,14 @@ describe("the optional full local setup", () => {
     expect(screen.getByText("Vrooli CLI")).toBeInTheDocument();
     await damaged.user.click(await submit("Review install"));
     expect(await screen.findByRole("heading", { name: "What will happen" })).toBeInTheDocument();
-    expect(screen.getByText("Finishes or repairs the earlier install")).toBeInTheDocument();
+    expect(screen.getByText("Completes or repairs the earlier copy")).toBeInTheDocument();
     await damaged.user.click(await submit("Yes, repair this copy"));
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
   });
 
   it("shows an incomplete removal record without hiding the warning", async () => {
     const { container } = renderAt("/rules/full", { fullSetup: "ready", fullSetupSuggestedVersion: "v1.2.3", fullSetupRemovalIncomplete: true });
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     expect(await screen.findByText(/Some installed paths are missing from the ownership record/)).toBeInTheDocument();
     expect(screen.getByText("Removing it later may need its own steps for: C:\\Users\\person\\.vrooli\\source.")).toBeInTheDocument();
     expect(screen.queryByText(/\/home\/person/)).toBeNull();
@@ -318,7 +333,7 @@ describe("the optional full local setup", () => {
     development.focus();
     await user.keyboard("{ArrowRight}");
     expect(screen.getByRole("radio", { name: "For everyday use" })).toBeChecked();
-    expect(screen.getByText("For running Vrooli every day. Uses the everyday setup and checks for the tools it needs; missing ones are listed.")).toBeInTheDocument();
+    expect(screen.getByText("Run Vrooli apps. Setup checks its tools against this release.")).toBeInTheDocument();
     const signed = screen.getByRole("radio", { name: "Vrooli release files" });
     signed.focus();
     await user.keyboard("{ArrowRight}");

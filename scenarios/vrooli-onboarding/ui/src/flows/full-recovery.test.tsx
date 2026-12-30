@@ -47,14 +47,14 @@ describe("reopening a full local copy after an interruption", () => {
     expect(library.fullSetup.rollbackReviews).toBe(1);
     await expectNoA11yViolations(again.container);
     await again.user.click(await button("Yes, finish this rollback"));
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     expect(library.fullSetup.rollbackConfirms).toHaveLength(1);
     expect(screen.getAllByText("v1.2.2").length).toBeGreaterThan(0);
   });
 
   it("offers no rollback action to a new customer with no predecessor, but keeps it for a retained copy", async () => {
     const fresh = renderAt("/rules/full", { ...ready, fullSetupRetainedVersion: "" });
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Review rollback" })).toBeNull();
     expect(screen.queryByText("Go back to the kept copy")).toBeNull();
     expect(await screen.findByLabelText("New release tag")).toBeInTheDocument();
@@ -64,7 +64,7 @@ describe("reopening a full local copy after an interruption", () => {
     cleanup();
 
     const kept = renderAt("/rules/full", { ...ready, fullSetupRetainedVersion: "v1.2.2" });
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     expect(screen.getByText("Go back to the kept copy")).toBeInTheDocument();
     await kept.user.click(await button("Review rollback"));
     expect(await screen.findByRole("heading", { name: "What will happen" })).toBeInTheDocument();
@@ -97,7 +97,7 @@ describe("reopening a full local copy after an interruption", () => {
     ];
     for (const [code, words] of cases) {
       const { container, library } = renderAt("/rules/full", { ...ready, fullSetupRecoveryProblem: code });
-      expect(await title("Installed and ready.")).toBeInTheDocument();
+      expect(await title("Installed and checked.")).toBeInTheDocument();
       expect(await screen.findByRole("heading", { name: "Earlier change needs checking" })).toBeInTheDocument();
       expect(await screen.findByText(words)).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Review rollback" })).toBeNull();
@@ -134,7 +134,7 @@ describe("reopening a full local copy after an interruption", () => {
     cleanup();
 
     const reopened = renderAt("/rules/full", library);
-    expect(await title("Installed and ready.")).toBeInTheDocument();
+    expect(await title("Installed and checked.")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "What will happen" })).toBeNull();
     expect(library.fullSetup.setupReads).toBeGreaterThan(readsBeforeReopen);
     expect(library.fullSetup.rollbackReviews).toBe(2);

@@ -2,7 +2,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { type Timestamp, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import {
-  AskState, type ComputerCard, ComputerCardSchema, ComputersService, MovingService, type JoinUse, JoinInvitationSchema, JoinState, type Knock, KnockSchema, Level, Presence, type RentalSchema, type Waiting, WaitingSchema,
+  AskState, type ComputerCard, ComputerCardSchema, ComputersService, MovingService, type JoinInvitation, type JoinUse, JoinInvitationSchema, JoinState, type Knock, KnockSchema, Level, Presence, type RentalSchema, type Waiting, WaitingSchema,
   BringState, type CreateInviteResponseSchema,
 } from "@vrooli/proto-types/vrooli-onboarding/v1/computers/computers_pb";
 import { Light, type WorldSchema } from "@vrooli/proto-types/vrooli-onboarding/v1/house/house_pb";
@@ -70,6 +70,8 @@ export interface FakeComputersOptions {
   /** This computer already joined the same controller. */
   joinAlready?: boolean;
   joinWords?: string[];
+  /** Holds or records each invitation review answer in tests. */
+  beforeJoinReview?: (invitation: JoinInvitation | undefined, call: number) => void | Promise<void>;
 }
 
 const ANSWERS = { yes: AskState.YES, no: AskState.NO, late: AskState.EXPIRED };
@@ -95,6 +97,7 @@ export class FakeComputers {
   onLevel: (target: string, level: Level) => void = () => undefined;
   /** Waiting invitation joins stopped here. */
   private readonly stoppedJoins = new Set<string>();
+  private joinReviews = 0;
   /** The managed runtime state this fixture shares with its library. */
   managed?: { state: string; currentVersion: string };
   /** The house that comes, once somebody said yes. */
@@ -169,7 +172,9 @@ export class FakeComputers {
           target: target === "windows" ? "windows" : "unix",
         }),
       }),
-      reviewJoin: ({ invitation }) => {
+      reviewJoin: async ({ invitation }) => {
+        this.joinReviews += 1;
+        await options.beforeJoinReview?.(invitation, this.joinReviews);
         const release = invitation?.releaseVersion ?? "";
         const unavailable = (reason: string) => ({
           ready: false, reason, target: invitation?.target ?? "", releaseVersion: release,

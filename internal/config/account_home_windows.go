@@ -10,39 +10,9 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// VerifyAccountHome distinguishes a Windows provisioned profile from a
-// private storage directory. Windows can retain ownership of the profile.
-// Its owner never becomes the app principal or an app data owner.
-func VerifyAccountHome(path string, info os.FileInfo, principal string) error {
-	if info == nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return errors.New("invalid account directory")
-	}
-	owner, err := PrivatePathOwner(path, info)
-	if err != nil || owner == principal {
-		return err
-	}
-	if owner != "sid:S-1-5-18" {
-		return errors.New("unexpected profile owner")
-	}
+const systemPrincipal = "sid:S-1-5-18"
 
-	// Neither HOME nor USERPROFILE establishes the identity of a SYSTEM-owned
-	// directory. Ask Windows for the profile associated with the process token.
-	token, err := windows.OpenCurrentProcessToken()
-	if err != nil {
-		return err
-	}
-	defer token.Close()
-	user, err := token.GetTokenUser()
-	if err != nil {
-		return err
-	}
-	if principal != "sid:"+user.User.Sid.String() {
-		return errors.New("profile token differs from the active account")
-	}
-	profile, err := token.GetUserProfileDirectory()
-	if err != nil {
-		return err
-	}
+func verifyAccountProfile(path string, info os.FileInfo, profile string, user *windows.SID) error {
 	h, release, err := openWindowsPrivateObject(path, windows.READ_CONTROL|windows.FILE_READ_ATTRIBUTES, info)
 	if err != nil {
 		return err
@@ -52,7 +22,55 @@ func VerifyAccountHome(path string, info os.FileInfo, principal string) error {
 	if err != nil {
 		return err
 	}
-	return verifyProvisionedProfile(path, profile, user.User.Sid, sd)
+	return verifyProvisionedProfile(path, profile, user, sd)
+}
+
+// OperatorHomePrincipal returns the private-storage owner for an explicitly
+// configured logical operator home. Ordinary homes keep their native owner,
+// including delegated service-owned homes. A Windows profile that retains
+// SYSTEM ownership is not a private user: require the active account's
+// provisioned-profile proof and return that verified account SID instead.
+func OperatorHomePrincipal(path string, info os.FileInfo) (string, error) {
+	if info == nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return "", errors.New("invalid account directory")
+	}
+	owner, err := PrivatePathOwner(path, info)
+	if err != nil {
+		return "", err
+	}
+	return operatorHomePrincipalForOwner(owner, func() (string, error) {
+		token, err := windows.OpenCurrentProcessToken()
+		if err != nil {
+			return "", err
+		}
+		defer token.Close()
+		user, err := token.GetTokenUser()
+		if err != nil {
+			return "", err
+		}
+		profile, err := token.GetUserProfileDirectory()
+		if err != nil {
+			return "", err
+		}
+		if err := verifyAccountProfile(path, info, profile, user.User.Sid); err != nil {
+			return "", err
+		}
+		return "sid:" + user.User.Sid.String(), nil
+	})
+}
+
+func operatorHomePrincipalForOwner(owner string, verifySystemProfile func() (string, error)) (string, error) {
+	if owner != systemPrincipal {
+		return owner, nil
+	}
+	principal, err := verifySystemProfile()
+	if err != nil {
+		return "", err
+	}
+	if principal == "" || principal == systemPrincipal {
+		return "", errors.New("SYSTEM-owned home has no verified user principal")
+	}
+	return principal, nil
 }
 
 func verifyProvisionedProfile(path, profile string, user *windows.SID, sd *windows.SECURITY_DESCRIPTOR) error {

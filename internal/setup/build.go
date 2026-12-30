@@ -143,9 +143,11 @@ func buildCommit(ctx context.Context, root string) string {
 // The installer owns the command list. Include their in-repository module
 // replacements without pulling in unrelated scenarios.
 var buildCohortSourcePaths = func() []string {
-	paths := []string{"internal", "cli", "packages", "go.mod", "go.sum"}
+	paths := buildinfo.FingerprintTargetsForExecutable("vrooli")
 	for _, name := range cliinstall.BundleNames() {
-		paths = append(paths, "cmd/"+name)
+		if !slices.Contains(paths, "cmd/"+name) {
+			paths = append(paths, "cmd/"+name)
+		}
 	}
 	return paths
 }()

@@ -24,6 +24,7 @@ import (
 	targetsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/targets"
 	targetsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/targets/targets_v1connect"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/workbackup"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -229,9 +230,9 @@ func (d *dbmServer) RunDrill(_ context.Context, req *connect.Request[drillsv1.Ru
 		return nil, d.drillErr
 	}
 	if d.nextDrill != nil {
-		drill := *d.nextDrill
-		d.drills = append([]*drillsv1.RecoveryDrill{&drill}, d.drills...)
-		return connect.NewResponse(&drillsv1.RunDrillResponse{Drill: &drill}), nil
+		drill := proto.CloneOf(d.nextDrill)
+		d.drills = append([]*drillsv1.RecoveryDrill{drill}, d.drills...)
+		return connect.NewResponse(&drillsv1.RunDrillResponse{Drill: drill}), nil
 	}
 	drill := &drillsv1.RecoveryDrill{
 		Id: "check-1", PlanId: req.Msg.GetPlanId(), TargetId: req.Msg.GetTargetId(),

@@ -9,7 +9,8 @@ import {
   type ManagedRuntimeState,
   ManagedRuntimeState as State,
 } from "@vrooli/proto-types/vrooli-onboarding/v1/managed/managed_pb";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { LOCAL } from "../../api/answer";
 import { useApi } from "../../api/context";
 import { useChange } from "../../hooks/useChange";
 import { useRefresh } from "../../hooks/useLibrary";
@@ -19,6 +20,7 @@ import { reason } from "../../lib/refusal";
 import { sentence, size } from "../../lib/words";
 import { DesktopAvailability } from "../computers/DesktopAvailability";
 import { ManagedPlanFacts } from "../managed/Plan";
+import { ReleaseDiscovery } from "../release/ReleaseDiscovery";
 import { Act, Press, Segments } from "../pieces/controls";
 import { Back, Facts, Loaded, Note, Title, Words } from "../pieces/words";
 
@@ -74,6 +76,8 @@ function Managed({ status }: { status: GetManagedRuntimeResponse }) {
   const [customOpen, setCustomOpen] = useState(false);
   const [retry, setRetry] = useState<RetryAction>();
   const [sourceId, setSourceId] = useState("");
+  const [picked, setPicked] = useState<{ version: string; sourceId: string }>();
+  const [intent, setIntent] = useState(0);
   const [asked, setAsked] = useState<Asked>();
   const [rollback, setRollback] = useState<ManagedRollbackPlan>();
   const [failed, setFailed] = useState("");
@@ -82,6 +86,7 @@ function Managed({ status }: { status: GetManagedRuntimeResponse }) {
   const [approvedRemoval, setApprovedRemoval] = useState(false);
   const [removalResult, setRemovalResult] = useState<ConfirmManagedRemovalResponse>();
   const [busy, setBusy] = useState(false);
+  const releaseFormRef = useRef<HTMLFormElement>(null);
   const chosenSource = sourceId || status.defaultSourceId;
   const chosenSourceInfo = status.sources.find((one) => one.id === chosenSource);
   const sourceShortName = (id: string, fallback: string): string => {
@@ -129,6 +134,7 @@ function Managed({ status }: { status: GetManagedRuntimeResponse }) {
       setAsked(undefined);
       setCustomTag("");
       setCustomOpen(false);
+      setPicked(undefined);
       await refresh();
     } catch (error) {
       setAsked(undefined);
@@ -234,7 +240,12 @@ function Managed({ status }: { status: GetManagedRuntimeResponse }) {
     ? recommended
     : availableUpdate && recommended !== "" && status.current?.version !== recommended ? recommended : "";
   const customValid = EXACT_TAG.test(customTag.trim());
-  const resolvedTag = customOpen ? (customValid ? customTag.trim() : "") : offered;
+  const pickedVersion = picked?.sourceId === chosenSource ? picked.version : "";
+  const resolvedTag = customOpen ? (customValid ? customTag.trim() : "") : pickedVersion || offered;
+  useEffect(() => {
+    if (pickedVersion) releaseFormRef.current?.scrollIntoView({ block: "nearest" });
+  }, [pickedVersion]);
+  const releaseSourceName = sourceShortName(chosenSource, chosenSourceInfo?.name || chosenSource);
   const actionMode: Mode = availableInstall ? "install" : "update";
   const upToDate = availableUpdate && recommended !== "" && status.current?.version === recommended;
   const onlySource = status.sources.length === 1 ? status.sources[0] : undefined;
@@ -250,13 +261,25 @@ function Managed({ status }: { status: GetManagedRuntimeResponse }) {
     void reviewRemoval();
   };
   const openCustom = (): void => {
-    setCustomTag(offered);
+    setCustomTag(pickedVersion || offered);
+    setPicked(undefined);
     setCustomOpen(true);
     setFailed("");
     setRetry(undefined);
     setAsked(undefined);
   };
   const closeCustom = (): void => {
+    setCustomOpen(false);
+    setCustomTag("");
+    setPicked(undefined);
+    setIntent((count) => count + 1);
+    setFailed("");
+    setRetry(undefined);
+    setAsked(undefined);
+  };
+  const useChecked = (version: string, sourceId: string): void => {
+    if (sourceId !== chosenSource || !EXACT_TAG.test(version)) return;
+    setPicked({ version, sourceId });
     setCustomOpen(false);
     setCustomTag("");
     setFailed("");
@@ -289,6 +312,23 @@ function Managed({ status }: { status: GetManagedRuntimeResponse }) {
         />
       ) : null}
 
+      {availableInstall || availableUpdate ? (
+        status.supported && api.target === LOCAL && status.sources.length > 0 ? (
+          <ReleaseDiscovery
+            sourceId={chosenSource}
+            sourceName={releaseSourceName}
+            profile="minimal"
+            resetKey={`${customOpen ? "custom" : "picked"}:${customTag}:${intent}`}
+            pinVersion={customOpen && customValid ? customTag.trim() : ""}
+            selectedVersion={pickedVersion}
+            disabled={busy}
+            prominent={!resolvedTag}
+            onUse={useChecked}
+            check={(sourceId, profile, version, signal) => api.setup.checkRelease(sourceId, profile, version, { signal })}
+          />
+        ) : null
+      ) : null}
+
       {status.sources.length ? (
         <div className="field">
           <p className="field-label">{t("managed.source")}</p>
@@ -297,7 +337,7 @@ function Managed({ status }: { status: GetManagedRuntimeResponse }) {
               label={t("managed.source")}
               value={chosenSource}
               options={status.sources.map((source) => ({ id: source.id, name: sourceShortName(source.id, source.name) }))}
-              onChange={(id) => { setSourceId(id); setAsked(undefined); setRollback(undefined); setFailed(""); setRetry(undefined); }}
+              onChange={(id) => { setSourceId(id); setPicked(undefined); setAsked(undefined); setRollback(undefined); setFailed(""); setRetry(undefined); }}
             />
           ) : (
             <p className="managed-source">{onlySource ? sourceShortName(onlySource.id, onlySource.name) : chosenSource}</p>
@@ -307,57 +347,72 @@ function Managed({ status }: { status: GetManagedRuntimeResponse }) {
       ) : null}
 
       {availableInstall || availableUpdate ? (
-        <form
-          className="field"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!resolvedTag) return;
-            void review(actionMode, resolvedTag, false);
-          }}
-        >
-          {offered && !customOpen ? (
-            <>
-              <p className="field-label">{t(availableInstall ? "managed.recommendedRelease" : "managed.recommendedUpdate")}</p>
-              <p className="managed-release-value"><code>{offered}</code></p>
-              <p className="fine">{t("managed.recommendedFromRelease")}</p>
-            </>
-          ) : customOpen ? (
-            <>
-              <label htmlFor={fieldId}>{t("managed.releaseTag")}</label>
-              <Input
-                id={fieldId}
-                type="text"
-                autoComplete="off"
-                spellCheck={false}
-                value={customTag}
-                placeholder={t("managed.tagPlaceholder")}
-                onChange={(event) => { setCustomTag(event.target.value); setAsked(undefined); setFailed(""); setRetry(undefined); }}
-              />
-              <p className="fine">{t("managed.tagHint")}</p>
-            </>
-          ) : (
-            <p className="fine">{upToDate ? t("managed.upToDate") : t("managed.noRecommended")}</p>
-          )}
-          <div className="acts">
-            {offered !== "" || customOpen ? (
-              <Press type="submit" look="main" disabled={!mayChange || busy || !resolvedTag}>
-                {t(availableInstall ? "managed.reviewInstall" : "managed.reviewUpdate")}
-              </Press>
+        <>
+          <form
+            ref={releaseFormRef}
+            className="field"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!resolvedTag) return;
+              void review(actionMode, resolvedTag, false);
+            }}
+          >
+            {pickedVersion && !customOpen ? (
+              <>
+                <p className="field-label">{t("releaseDiscovery.selectedRelease")}</p>
+                <p className="managed-release-value"><code>{pickedVersion}</code></p>
+                <p className="fine">{t("releaseDiscovery.selectedSource", { source: releaseSourceName })}</p>
+              </>
             ) : null}
-            {offered && !customOpen ? (
-              <Press type="button" look="quiet" small disabled={busy} onClick={openCustom}>{t("managed.useCustomTag")}</Press>
-            ) : null}
-            {customOpen && offered ? (
-              <Press type="button" look="quiet" small disabled={busy} onClick={closeCustom}>{t("managed.useRecommended", { version: offered })}</Press>
-            ) : null}
-            {customOpen && !offered ? (
-              <Press type="button" look="quiet" small disabled={busy} onClick={closeCustom}>{t("managed.cancel")}</Press>
-            ) : null}
-            {!offered && !customOpen ? (
-              <Press type="button" look="plain" disabled={busy} onClick={openCustom}>{t(upToDate ? "managed.useCustomTag" : "managed.enterTag")}</Press>
-            ) : null}
-          </div>
-        </form>
+            {customOpen ? (
+              <>
+                <label htmlFor={fieldId}>{t("managed.releaseTag")}</label>
+                <Input
+                  id={fieldId}
+                  type="text"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={customTag}
+                  placeholder={t("managed.tagPlaceholder")}
+                  onChange={(event) => { setCustomTag(event.target.value); setPicked(undefined); setAsked(undefined); setFailed(""); setRetry(undefined); }}
+                />
+                <p className="fine">{t("managed.tagHint")}</p>
+              </>
+            ) : offered ? (
+              <>
+                <p className="field-label">{t(availableInstall ? "managed.recommendedRelease" : "managed.recommendedUpdate")}</p>
+                <p className="managed-release-value"><code>{offered}</code></p>
+                <p className="fine">{t("managed.recommendedFromRelease")}</p>
+                {pickedVersion ? (
+                  <div className="acts">
+                    <Press type="button" look="quiet" small disabled={busy} onClick={closeCustom}>{t("managed.useRecommended", { version: offered })}</Press>
+                  </div>
+                ) : null}
+              </>
+            ) : pickedVersion ? null : (
+              <p className="fine">{upToDate ? t("managed.upToDate") : t("managed.noRecommended")}</p>
+            )}
+            <div className="acts">
+              {resolvedTag !== "" ? (
+                <Press type="submit" look="main" disabled={!mayChange || busy}>
+                  {t(availableInstall ? "managed.reviewInstall" : "managed.reviewUpdate")}
+                </Press>
+              ) : null}
+              {!customOpen && (offered || pickedVersion) ? (
+                <Press type="button" look="quiet" small disabled={busy} onClick={openCustom}>{t("managed.useCustomTag")}</Press>
+              ) : null}
+              {customOpen && offered ? (
+                <Press type="button" look="quiet" small disabled={busy} onClick={closeCustom}>{t("managed.useRecommended", { version: offered })}</Press>
+              ) : null}
+              {customOpen && !offered ? (
+                <Press type="button" look="quiet" small disabled={busy} onClick={closeCustom}>{t("managed.cancel")}</Press>
+              ) : null}
+              {!offered && !pickedVersion && !customOpen ? (
+                <Press type="button" look="plain" disabled={busy} onClick={openCustom}>{t(upToDate ? "managed.useCustomTag" : "managed.enterTag")}</Press>
+              ) : null}
+            </div>
+          </form>
+        </>
       ) : null}
 
       {availableRepair && status.current ? (

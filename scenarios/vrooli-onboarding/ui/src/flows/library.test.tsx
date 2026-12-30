@@ -478,6 +478,20 @@ describe("adding an app", () => {
     expect(screen.getAllByText("Needs the internet").length).toBeGreaterThan(0);
   });
 
+  it("keeps each catalog Add beside its app before the other ways to add, even with a long name", async () => {
+    const library = new FakeLibrary();
+    const app = library.apps.get("paint-box");
+    assert(app);
+    app.name = "Paint Box for Very Long Project Names";
+    renderAt("/apps/more", library);
+    const add = await button("Add Paint Box for Very Long Project Names");
+    expect(screen.getByText("Paint Box for Very Long Project Names")).toBeVisible();
+    expect(add).toBeEnabled();
+    expect(add.closest("li")).toHaveClass("card");
+    const source = await link("Add from a link or file");
+    expect(add.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("finds by what an app does, shows what you have, and hides the unfinished", async () => {
     const { user } = renderAt("/apps/more");
     expect(await screen.findByText("Paint Box")).toBeInTheDocument();

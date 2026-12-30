@@ -41,12 +41,23 @@ const dependencyProfile = (requiredBy: string): "development" | "production" | "
   return "other";
 };
 
+/** The exact pin from the server. Protobuf decodes an absent or empty value as "". */
+export const dependencyRequiredVersion = (dependency: FullSetupDependency): string => clean(dependency.requiredVersion);
+
 export const dependencyDetail = (dependency: FullSetupDependency): string => {
   const use = t(`fullSetup.dependencyFor.${dependencyProfile(dependency.requiredBy)}`);
-  if (dependency.present) return use;
+  const version = dependencyRequiredVersion(dependency);
+  const needsVersion = version ? ` ${t("fullSetup.dependencyVersion", { version })}` : "";
+  if (dependency.present) return `${use}${needsVersion}`;
   const raw = clean(dependency.detail).toLowerCase();
   const notFound = raw === "" || raw.includes("not found");
-  return `${use} ${t(notFound ? "fullSetup.dependencyMissing" : "fullSetup.dependencyUnchecked")}`;
+  return `${use}${needsVersion} ${t(notFound ? "fullSetup.dependencyMissing" : "fullSetup.dependencyUnchecked")}`;
+};
+
+/** One shared sentence covers every exact pin in the list. Files-only never prompts for a download. */
+export const dependencyVersionNotice = (dependencies: FullSetupDependency[], runSetup: boolean): string => {
+  if (!dependencies.some((dependency) => dependencyRequiredVersion(dependency) !== "")) return "";
+  return t(runSetup ? "fullSetup.dependencyVersions" : "fullSetup.dependencyVersionsFiles");
 };
 
 export const missingTools = (missing: string[], dependencies: FullSetupDependency[]): string => {

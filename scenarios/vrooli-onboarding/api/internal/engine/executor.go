@@ -17,6 +17,7 @@ import (
 	"github.com/vrooli/vrooli/internal/controlplane"
 	"github.com/vrooli/vrooli/internal/operatorcapability"
 	"github.com/vrooli/vrooli/internal/operatorstate"
+	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/appfailure"
 	applydomain "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/apply"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/doors"
 )
@@ -274,16 +275,20 @@ func (ControlPlane) ChangePackage(ctx context.Context, wish appinstall.Wish, dig
 	if err == nil && outcome.Returned {
 		// The person reads the sentence. The technical reason goes to the log.
 		slog.Default().Warn("a package change was taken back", "app", wish.App, "action", wish.Action, "detail", outcome.Detail)
-		err = errors.New(outcome.Sentence)
+		return appfailure.Text(outcome.Sentence)
 	}
-	if err == nil && wish.Action == appinstall.ActionRemove {
+	if err != nil {
+		slog.Default().Warn("a package change failed", "app", wish.App, "action", wish.Action, "error", err)
+		return appfailure.Fail(err)
+	}
+	if wish.Action == appinstall.ActionRemove {
 		// Nothing starts what is gone, so a setting that stays behind is untidy and
 		// no reason to call the removal failed.
 		if clearErr := doors.Engine().ClearMode(ctx, wish.App); clearErr != nil && !errors.Is(clearErr, controlplane.ErrNotFound) {
 			slog.Default().Warn("a removed app is still in the settings", "app", wish.App, "error", clearErr)
 		}
 	}
-	return err
+	return nil
 }
 
 func (ControlPlane) GiveRoom(ctx context.Context, app string) error {

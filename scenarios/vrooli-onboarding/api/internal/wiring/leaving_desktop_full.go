@@ -2,6 +2,7 @@ package wiring
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -40,6 +41,11 @@ var desktopFullUninstallerFor = func(root, home string) (cliinstall.ManagedUnins
 	return cliinstall.NewManagedUninstaller(root, home, managedRemover(home))
 }
 
+// errNoDesktopFullRemovalPlan tells Verify that the requested id is not a
+// cliinstall frozen plan (for example a managed-runtime review digest), so the
+// existing managed-runtime verification path may handle it.
+var errNoDesktopFullRemovalPlan = errors.New("no frozen desktop full-setup removal plan")
+
 func productionDesktopFullIdentity(ctx context.Context, home string) (desktopFullInstall, error) {
 	identity, err := releaseinstall.IdentifyFullSetupInstallation(ctx, home)
 	if err != nil {
@@ -77,7 +83,7 @@ func classifyDesktopFullIdentity(identity releaseinstall.FullSetupInstallationId
 		return out
 	}
 	switch identity.State {
-	case "ready", "installed":
+	case "ready", "installed", "setup-failed":
 	default:
 		out.Blocked = "This full Vrooli installation is partial, damaged or changed. Vrooli will not remove it automatically. Keep it and repair or review the installation first."
 		return out
@@ -416,6 +422,58 @@ func (leaving) desktopFullVerify(ctx context.Context, identity desktopFullInstal
 	} else {
 		run.Message = "Some frozen entries remain or could not be checked. The same plan can be retried with its approval."
 	}
+	return run, nil
+}
+
+// desktopFullVerifyRemoved verifies the exact previously authorized full-setup
+// removal plan after the releaseinstall identity is gone. It recovers only the
+// cliinstall frozen plan from account state, checks that the plan carries the
+// canonical full-setup removal footprint, and then observes it through the same
+// cliinstall owner. Client inputs are identifiers only; all removal paths come
+// from the authenticated frozen plan.
+func (leaving) desktopFullVerifyRemoved(ctx context.Context, home, hostname string, request setup.LeavingRunRequest) (setup.LeavingRun, error) {
+	if hostname == "" {
+		return setup.LeavingRun{}, fmt.Errorf("%w: we could not read the name of this computer", setup.ErrLeavingBlocked)
+	}
+	planID := strings.TrimSpace(request.PlanID)
+	reviewVersion := strings.TrimSpace(request.ReviewVersion)
+	if planID == "" || reviewVersion == "" {
+		return setup.LeavingRun{}, fmt.Errorf("%w: a plan id and its review version are required", setup.ErrLeavingInvalid)
+	}
+	if !request.KeepData {
+		return setup.LeavingRun{}, fmt.Errorf("%w: the desktop full platform removal keeps app data; leave keep-data on", setup.ErrLeavingInvalid)
+	}
+	verifyRequest := cliinstall.UninstallRequest{
+		Mode: cliinstall.UninstallVerifyMode, PlanID: planID,
+		Scope: cliinstall.InstallScope(strings.TrimSpace(request.Scope)), ConfirmTarget: hostname,
+		ReviewVersion: reviewVersion, KeepData: request.KeepData,
+	}
+	plan, err := cliinstall.LoadManagedUninstallPlan(home, verifyRequest)
+	if err != nil {
+		var safety *cliinstall.SafetyError
+		if errors.As(err, &safety) && safety.Code == "plan_required" {
+			return setup.LeavingRun{}, errNoDesktopFullRemovalPlan
+		}
+		return setup.LeavingRun{}, leavingError(err)
+	}
+	if !releaseinstall.FullSetupRemovalPlanMatches(home, plan) {
+		return setup.LeavingRun{}, fmt.Errorf("%w: the frozen removal plan does not belong to this full Vrooli installation", setup.ErrLeavingRefused)
+	}
+	verification, err := cliinstall.VerifyManagedUninstallPlan(home, verifyRequest)
+	if err != nil {
+		return setup.LeavingRun{}, leavingError(err)
+	}
+	folder, _ := config.VrooliHome()
+	run := desktopFullRunOf(verification, folder)
+	run.ReviewVersion = reviewVersion
+	run.Hostname = hostname
+	run.Retryable = !run.Complete
+	if run.Complete {
+		run.Message = "Every frozen entry was observed gone; the desktop app stays."
+	} else {
+		run.Message = "Some frozen entries remain or could not be checked. The same plan can be retried with its approval."
+	}
+	_ = ctx
 	return run, nil
 }
 

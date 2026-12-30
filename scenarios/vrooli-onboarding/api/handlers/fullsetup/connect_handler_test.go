@@ -10,6 +10,7 @@ import (
 	libraryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/library"
 	managedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/managed"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/fullsetup"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 type fakeDriver struct {
@@ -431,6 +432,45 @@ func TestTransitionAuthorityUnsupportedAndUnavailableCases(t *testing.T) {
 				t.Fatalf("error = %v, want unavailable", err)
 			}
 		})
+	}
+}
+
+func TestFullSetupDependencyRequiredVersionTransportAndLegacyEmpty(t *testing.T) {
+	driver := fixtureDriver()
+	driver.readiness = fullsetup.Readiness{
+		SchemaVersion: 1, State: "installed",
+		Dependencies: []fullsetup.Dependency{
+			{Name: "go", RequiredBy: "development", Present: true, RequiredVersion: "1.22.0"},
+			{Name: "git", RequiredBy: "development", Present: true},
+		},
+	}
+	service := &fullsetup.Service{ThisComputer: computer, Driver: driver, Authorize: func(context.Context) error { return nil }}
+	handler := NewConnectHandler(service)
+
+	response, err := handler.VerifyFullSetup(t.Context(), connect.NewRequest(&managedv1.VerifyFullSetupRequest{Target: "local"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dependencies := response.Msg.GetReadiness().GetDependencies()
+	if len(dependencies) != 2 || dependencies[0].GetRequiredVersion() != "1.22.0" || dependencies[1].GetName() != "git" || dependencies[1].GetRequiredVersion() != "" {
+		t.Fatalf("dependency versions = %+v", dependencies)
+	}
+	wire, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(response.Msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(wire), `"required_version":"1.22.0"`) || strings.Count(string(wire), `"required_version"`) != 1 {
+		t.Fatalf("wire required_version = %s", wire)
+	}
+
+	plan := fixtureDriver().plan
+	plan.Dependencies = []fullsetup.Dependency{
+		{Name: "go", RequiredBy: "development", Present: true, RequiredVersion: "1.22.0"},
+		{Name: "git", RequiredBy: "development", Present: true},
+	}
+	mapped := dependenciesToProto(plan.Dependencies)
+	if len(mapped) != 2 || mapped[0].GetRequiredVersion() != "1.22.0" || mapped[1].GetRequiredVersion() != "" {
+		t.Fatalf("plan dependency versions = %+v", mapped)
 	}
 }
 

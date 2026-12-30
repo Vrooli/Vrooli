@@ -49,14 +49,15 @@ export function TransitionPlanned({ asked }: { asked: AskedTransition }) {
   facts.push([t("fullSetup.ownedBy"), t("fullSetup.ownedValue")]);
   facts.push([t("fullSetup.stays"), t("fullSetup.staysValue")]);
   if (!rollback && from) facts.push([t("fullSetup.keptFor"), from]);
+  const allPresent = dependencies.length > 0 && dependencies.every((dependency) => dependency.present);
   return (
     <>
+      <BlockerList blockers={plan.blockers} friendly />
       <Facts facts={facts} />
       <CostCards costs={costs} />
       {!hasSizes && !unknowns.length ? <p className="fine">{t(rollback ? "fullSetup.noDownloadCost" : "fullSetup.unknownSizes")}</p> : null}
-      <BlockerList blockers={plan.blockers} friendly />
       <PlanDetails release={plan.release} acquisition={acquisition} footprint={footprint} reviewSha256={plan.reviewSha256} />
-      <DependenciesSummary dependencies={dependencies} />
+      <DependenciesSummary dependencies={dependencies} open={!allPresent} runSetup={Boolean(plan.selection?.runSetup)} />
       <UnknownsSummary unknowns={unknowns} />
       <BoundariesSummary boundaries={boundaries} />
       <p className="fine">{t(rollback ? plan.state === "recovering" ? "fullSetup.rollbackRecoverNote" : "fullSetup.rollbackNote" : "fullSetup.upgradeNote")}</p>

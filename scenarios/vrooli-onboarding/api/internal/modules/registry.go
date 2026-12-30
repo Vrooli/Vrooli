@@ -25,6 +25,7 @@ import (
 	operatorstateH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/operatorstate"
 	permissionsH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/permissions"
 	readinessH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/readiness"
+	releasecheckH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/releasecheck"
 	setupH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/setup"
 	supportH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/support"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/module"
@@ -67,6 +68,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	result = append(result, hostH.Endpoints...)
 	result = append(result, managedH.Endpoints...)
 	result = append(result, fullsetupH.Endpoints...)
+	result = append(result, releasecheckH.Endpoints...)
 	result = append(result, backupH.Endpoints...)
 	result = append(result, operatorstateH.Endpoints...)
 	result = append(result, permissionsH.Endpoints...)

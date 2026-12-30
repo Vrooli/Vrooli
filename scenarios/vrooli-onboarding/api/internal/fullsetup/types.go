@@ -124,10 +124,11 @@ type Footprint struct {
 }
 
 type Dependency struct {
-	Name       string `json:"name"`
-	RequiredBy string `json:"required_by"`
-	Present    bool   `json:"present"`
-	Detail     string `json:"detail"`
+	Name            string `json:"name"`
+	RequiredBy      string `json:"required_by"`
+	Present         bool   `json:"present"`
+	Detail          string `json:"detail"`
+	RequiredVersion string `json:"required_version"`
 }
 
 type ApprovalBoundary struct {

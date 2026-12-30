@@ -7,6 +7,7 @@ import type {
   GetFullSetupResponse,
 } from "@vrooli/proto-types/vrooli-onboarding/v1/managed/managed_pb";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
+import { LOCAL } from "../../api/answer";
 import { useApi } from "../../api/context";
 import { useChange } from "../../hooks/useChange";
 import { useRefresh } from "../../hooks/useLibrary";
@@ -16,6 +17,7 @@ import { reason } from "../../lib/refusal";
 import { sentence } from "../../lib/words";
 import { Act, Go, Press, Segments } from "../pieces/controls";
 import { Back, Facts, Loaded, Note, Title, Words } from "../pieces/words";
+import { ReleaseDiscovery } from "../release/ReleaseDiscovery";
 import {
   type AskedTransition,
   RecoveryNotice,
@@ -32,6 +34,7 @@ import {
   reasonOf,
   type ReviewInput,
 } from "./fullSetupCopy";
+import { AccountToolGuidance } from "./AccountToolGuidance";
 import {
   BlockerList,
   BoundariesSummary,
@@ -42,7 +45,7 @@ import {
   UnknownsSummary,
 } from "./fullSetupParts";
 
-const stateKey = (state: string): string => (["absent", "partial", "damaged", "installed", "ready", "conflict", "managed-minimal", "unsupported"].includes(state) ? state : "absent");
+const stateKey = (state: string): string => (["absent", "partial", "damaged", "installed", "setup-failed", "ready", "conflict", "managed-minimal", "unsupported"].includes(state) ? state : "absent");
 
 interface Asked extends ReviewInput {
   plan: FullSetupPlan;
@@ -65,12 +68,12 @@ export function FullSetup({ back = "/rules/ways" }: { back?: string }) {
   return (
     <>
       <Back to={back}>{t("title.ways")}</Back>
-      <Loaded query={useFullSetup()}>{(status) => <Full status={status} />}</Loaded>
+      <Loaded query={useFullSetup()}>{(status) => <Full status={status} back={back} />}</Loaded>
     </>
   );
 }
 
-function Full({ status }: { status: GetFullSetupResponse }) {
+function Full({ status, back }: { status: GetFullSetupResponse; back: string }) {
   const api = useApi();
   const { mayChange } = useChange();
   const refresh = useRefresh();
@@ -80,12 +83,15 @@ function Full({ status }: { status: GetFullSetupResponse }) {
   const [profile, setProfile] = useState("");
   const [customTag, setCustomTag] = useState("");
   const [customOpen, setCustomOpen] = useState(false);
+  const [picked, setPicked] = useState<{ version: string; sourceId: string }>();
+  const [intent, setIntent] = useState(0);
   const [runSetup, setRunSetup] = useState(true);
   const [noResources, setNoResources] = useState(false);
   const [asked, setAsked] = useState<Asked>();
   const [upgradeTag, setUpgradeTag] = useState("");
   const [askedTransition, setAskedTransition] = useState<AskedTransition>();
   const [outcome, setOutcome] = useState<ShownOutcome>();
+  const [outcomeStatus, setOutcomeStatus] = useState<GetFullSetupResponse>();
   const [checked, setChecked] = useState("");
   const [failed, setFailed] = useState("");
   const [retry, setRetry] = useState<RetryAction>();
@@ -93,24 +99,46 @@ function Full({ status }: { status: GetFullSetupResponse }) {
   const planRef = useRef<HTMLElement>(null);
   const transitionRef = useRef<HTMLElement>(null);
   const outcomeRef = useRef<HTMLElement>(null);
+  const releaseFormRef = useRef<HTMLFormElement>(null);
 
-  const state = status.readiness?.state || "absent";
-  const key = stateKey(state);
   const readiness = status.readiness;
+  const outcomeVerification = outcome?.verification;
+  const freshStatusAfterOutcome = Boolean(outcome && outcomeStatus && status !== outcomeStatus);
+  const shownReadiness = outcome && !freshStatusAfterOutcome ? outcomeVerification ?? readiness : readiness;
+  const state = shownReadiness?.state || "absent";
+  const key = stateKey(state);
   const fallbackSource = status.defaultSourceId || status.sources[0]?.id || "";
   const chosenSource = sourceId || fallbackSource;
   const chosenProfile = profile || (status.profiles.includes("production") ? "production" : status.profiles[0] || "");
   const chosenSourceInfo = status.sources.find((one) => one.id === chosenSource);
   const recommended = status.suggestedVersion.trim();
   const customValid = EXACT_TAG.test(customTag.trim());
-  const version = customOpen ? (customValid ? customTag.trim() : "") : recommended;
+  const pickedVersion = picked?.sourceId === chosenSource ? picked.version : "";
+  const version = customOpen ? (customValid ? customTag.trim() : "") : pickedVersion || recommended;
+  useEffect(() => {
+    if (pickedVersion) releaseFormRef.current?.scrollIntoView({ block: "nearest" });
+  }, [pickedVersion]);
+  const releaseSourceName = chosenSourceInfo?.name || chosenSource;
   const shownKey = status.supported ? key : "unsupported";
-  const recovery = recoveryDecision(status.recovery, key === "ready" && Boolean(readiness?.ready));
+  const recovery = recoveryDecision(status.recovery, key === "ready" && Boolean(shownReadiness?.ready));
   const canInstall = status.supported && ["absent", "partial", "damaged"].includes(key) && !recovery.interrupted;
   const lookOnly = !mayChange;
+  const advancedPath = back === "/welcome/ways" ? "/welcome/ways/advanced" : "/rules/advanced";
   const profileHint = chosenProfile === "development" || chosenProfile === "production" ? t(`fullSetup.profileHint.${chosenProfile}`) : "";
-  const installedProfile = clean(readiness?.profile || "");
-  const canUpgrade = status.supported && key === "ready" && Boolean(readiness?.ready) && !recovery.interrupted;
+  const installedProfile = clean(shownReadiness?.profile || "");
+  const installedVersion = clean(shownReadiness?.version || "");
+  const missingDependencies = shownReadiness?.missingDependencies ?? [];
+  const blockerList = shownReadiness?.blockers ?? [];
+  const setupNotCompleted = blockerList.some((blocker) => blocker.code === "setup-not-completed");
+  const filesOnly = key === "installed" && !shownReadiness?.ready &&
+    (setupNotCompleted || (blockerList.length === 0 && missingDependencies.length === 0));
+  const canComplete = status.supported && !recovery.interrupted && Boolean(installedVersion && installedProfile) &&
+    (key === "setup-failed" || filesOnly);
+  const installedState = key === "installed" || key === "setup-failed" || key === "ready";
+  const showCompletion = canComplete && !asked && !askedTransition && !outcome?.fromTransition;
+  const showStateHint = !outcome || filesOnly || key === "setup-failed" || (key === "installed" && missingDependencies.length > 0);
+  const setupFailureCode = key === "setup-failed" && !outcome ? setupExitCode(shownReadiness) : undefined;
+  const canUpgrade = status.supported && key === "ready" && Boolean(shownReadiness?.ready) && !recovery.interrupted;
   const showTransitions = status.supported && (canUpgrade || recovery.showRecovery || Boolean(outcome && !outcome.complete));
   const upgradeValid = EXACT_TAG.test(upgradeTag.trim());
   const statusSignature = [
@@ -118,6 +146,12 @@ function Full({ status }: { status: GetFullSetupResponse }) {
     status.recovery?.state ?? "", status.recovery?.pending ?? false, status.recovery?.pendingOperation ?? "",
     status.recovery?.rollbackAvailable ?? false, status.recovery?.problem ?? "",
   ].join("|");
+  const readinessBlockers = blockerList.filter((blocker) => {
+    if (blocker.code === "check-failed:operation-pending" && blockerList.some((other) => other.code === "setup-failed" || other.code === "setup-not-completed")) return false;
+    if (key === "setup-failed" && blocker.code === "setup-failed") return false;
+    if (filesOnly && blocker.code === "setup-not-completed") return false;
+    return true;
+  });
 
   const clearReview = (): void => {
     setAsked(undefined);
@@ -143,6 +177,7 @@ function Full({ status }: { status: GetFullSetupResponse }) {
     setRetry(undefined);
     setAsked(undefined);
     setOutcome(undefined);
+    setOutcomeStatus(undefined);
     setChecked("");
     try {
       const answer = await api.setup.reviewFullSetup(input);
@@ -175,9 +210,14 @@ function Full({ status }: { status: GetFullSetupResponse }) {
         reviewSha256: snapshot.plan.reviewSha256,
       });
       setAsked(undefined);
-      if (answer.outcome) setOutcome(answer.outcome);
+      if (answer.outcome) {
+        setOutcome(answer.outcome);
+        setOutcomeStatus(status);
+        if (!answer.outcome.complete) setRetry({ kind: "review", input: snapshot });
+      }
       setCustomTag("");
       setCustomOpen(false);
+      setPicked(undefined);
       await refresh();
     } catch (error) {
       setAsked(undefined);
@@ -195,6 +235,7 @@ function Full({ status }: { status: GetFullSetupResponse }) {
     setRetry(undefined);
     setChecked("");
     setOutcome(undefined);
+    setOutcomeStatus(undefined);
   };
 
   const changeUpgradeTag = (value: string): void => {
@@ -212,6 +253,16 @@ function Full({ status }: { status: GetFullSetupResponse }) {
     runSetup: true,
   });
 
+  const completionInput = (): ReviewInput => ({
+    sourceId: chosenSource,
+    version: installedVersion,
+    revision: "",
+    publisher: "",
+    profile: installedProfile,
+    noResources,
+    runSetup: true,
+  });
+
   const reviewUpgrade = async (input: ReviewInput): Promise<void> => {
     if (!input.version || !input.profile || !input.sourceId || busy) return;
     setBusy(true);
@@ -219,6 +270,7 @@ function Full({ status }: { status: GetFullSetupResponse }) {
     setRetry(undefined);
     setAskedTransition(undefined);
     setOutcome(undefined);
+    setOutcomeStatus(undefined);
     setChecked("");
     try {
       const answer = await api.setup.reviewFullSetupUpgrade(input);
@@ -239,6 +291,7 @@ function Full({ status }: { status: GetFullSetupResponse }) {
     setRetry(undefined);
     setAskedTransition(undefined);
     setOutcome(undefined);
+    setOutcomeStatus(undefined);
     setChecked("");
     try {
       const answer = await api.setup.reviewFullSetupRollback();
@@ -266,6 +319,7 @@ function Full({ status }: { status: GetFullSetupResponse }) {
       setAskedTransition(undefined);
       if (answer.outcome) {
         setOutcome({ ...answer.outcome, fromTransition: true });
+        setOutcomeStatus(status);
         if (!answer.outcome.complete) {
           setRetry(snapshot.kind === "upgrade" ? { kind: "upgrade", input: snapshot.input } : { kind: "rollback" });
         }
@@ -314,18 +368,29 @@ function Full({ status }: { status: GetFullSetupResponse }) {
   };
 
   const openCustom = (): void => {
-    setCustomTag(recommended);
+    setCustomTag(pickedVersion || recommended);
+    setPicked(undefined);
     setCustomOpen(true);
     clearReview();
+    setOutcome(undefined);
   };
 
   const closeCustom = (): void => {
     setCustomOpen(false);
     setCustomTag("");
+    setPicked(undefined);
+    setIntent((count) => count + 1);
     clearReview();
   };
 
-  const outcomeReady = Boolean(outcome?.verification?.ready);
+  const useChecked = (next: string, sourceId: string): void => {
+    if (sourceId !== chosenSource || !EXACT_TAG.test(next)) return;
+    setPicked({ version: next, sourceId });
+    setCustomOpen(false);
+    setCustomTag("");
+    clearReview();
+    setOutcome(undefined);
+  };
 
   useEffect(() => {
     if (asked) planRef.current?.scrollIntoView({ block: "nearest" });
@@ -346,33 +411,70 @@ function Full({ status }: { status: GetFullSetupResponse }) {
 
   return (
     <div className="full-setup">
-      <Title sub={t("fullSetup.hint")}>{t(shownKey === "absent" ? "fullSetup.title" : `fullSetup.state.${shownKey}`)}</Title>
+      <Title sub={installedState ? undefined : t("fullSetup.hint")}>{t(shownKey === "absent" ? "fullSetup.title" : filesOnly ? "fullSetup.state.installedFiles" : `fullSetup.state.${shownKey}`)}</Title>
       {status.targetOs ? <p className="fine host">{t("fullSetup.host", { host: hostName(status.targetOs, status.targetArch) })}</p> : null}
       {!status.supported ? (
         <Note tone="bad" icon="mind">
           {sentence(t("fullSetup.state.unsupported"))}
           {clean(status.detail) && status.detail !== t("fullSetup.state.unsupported") ? ` ${sentence(status.detail)}` : ""}
         </Note>
-      ) : !outcome ? (
-        <p className="fine">{t(`fullSetup.stateHint.${key}`)}</p>
+      ) : showStateHint ? (
+        <p className="fine">{t(filesOnly ? "fullSetup.stateHint.installedFiles" : `fullSetup.stateHint.${key}`)}</p>
       ) : null}
+      {!outcome && setupFailureCode !== undefined ? <p className="fine">{t("fullSetup.setupExitCode", { code: setupFailureCode })}</p> : null}
       {checked ? <Note>{checked}</Note> : null}
       {failed ? <Note tone="bad" icon="mind">{failed}</Note> : null}
-      {retry ? (
+
+      {outcome ? <Outcome outcome={outcome} readiness={shownReadiness} filesOnly={filesOnly} innerRef={outcomeRef} /> : null}
+
+      {showCompletion ? (
+        <section aria-label={t("fullSetup.finishTitle")}>
+          <h2>{t("fullSetup.finishTitle")}</h2>
+          <Facts
+            facts={[
+              installedVersion && [t("managed.version"), installedVersion],
+              installedProfile && [t("fullSetup.profileLabel"), profileName(installedProfile)],
+            ]}
+          />
+          {status.sources.length > 1 ? (
+            <div className="field">
+              <p className="field-label">{t("fullSetup.source")}</p>
+              <Segments
+                label={t("fullSetup.source")}
+                value={chosenSource}
+                options={status.sources.map((source) => ({ id: source.id, name: source.name || source.id }))}
+                onChange={(id) => { setSourceId(id); clearReview(); setOutcome(undefined); }}
+              />
+            </div>
+          ) : null}
+          <label className="check-row">
+            <input type="checkbox" checked={noResources} onChange={(event) => { setNoResources(event.target.checked); clearReview(); setOutcome(undefined); }} />
+            <span>{t("fullSetup.skipExtras")}</span>
+          </label>
+          <p className="fine">{t("fullSetup.finishNote")}</p>
+          <div className="acts">
+            <Press type="button" look="main" disabled={lookOnly || busy || !chosenSource || !installedVersion || !installedProfile} onClick={() => { void review(completionInput()); }}>
+              {t(key === "setup-failed" ? "fullSetup.reviewSetupAgain" : "fullSetup.reviewFinish")}
+            </Press>
+          </div>
+        </section>
+      ) : retry ? (
         <div className="acts full-setup-retry">
           <Press type="button" look="plain" small disabled={busy || !mayChange} onClick={retryNow}>{t("fullSetup.tryAgain")}</Press>
         </div>
       ) : null}
 
-      {outcome ? <Outcome outcome={outcome} ready={outcomeReady} innerRef={outcomeRef} /> : null}
+      {shownReadiness && status.supported && ["installed", "setup-failed"].includes(key) && !asked && !askedTransition ? (
+        <RemovalEntry removal={shownReadiness.removal} />
+      ) : null}
 
-      {readiness && status.supported ? <Readiness readiness={readiness} /> : null}
+      {shownReadiness && status.supported ? <Readiness readiness={shownReadiness} showFacts={!showCompletion} advancedPath={advancedPath} /> : null}
 
-      {readiness && status.supported && readiness.blockers.length ? (
+      {shownReadiness && status.supported && readinessBlockers.length ? (
         <section aria-label={t("fullSetup.blockers")}>
           <h2>{t("fullSetup.blockers")}</h2>
           <ul className="list tight">
-            {readiness.blockers.map((blocker) => <li key={`${blocker.code}-${blocker.detail}`}><Note tone="bad" icon="mind">{sentence(blocker.detail)}</Note></li>)}
+            {readinessBlockers.map((blocker) => <li key={`${blocker.code}-${blocker.detail}`}><Note tone="bad" icon="mind">{sentence(blocker.detail)}</Note></li>)}
           </ul>
         </section>
       ) : null}
@@ -381,6 +483,21 @@ function Full({ status }: { status: GetFullSetupResponse }) {
         <section aria-label={t("fullSetup.choices")}>
           {canInstall ? (
             <>
+              {api.target === LOCAL && status.sources.length > 0 && chosenProfile ? (
+                <ReleaseDiscovery
+                  sourceId={chosenSource}
+                  sourceName={releaseSourceName}
+                  profile={chosenProfile}
+                  resetKey={`${customOpen ? "custom" : "picked"}:${customTag}:${intent}`}
+                  pinVersion={customOpen && customValid ? customTag.trim() : ""}
+                  selectedVersion={pickedVersion}
+                  disabled={busy}
+                  prominent={!version}
+                  onUse={useChecked}
+                  check={(sourceId, profile, version, signal) => api.setup.checkRelease(sourceId, profile, version, { signal })}
+                />
+              ) : null}
+
             {status.profiles.length ? (
               <div className="field">
                 <p className="field-label">{t("fullSetup.profileLabel")}</p>
@@ -388,7 +505,7 @@ function Full({ status }: { status: GetFullSetupResponse }) {
                   label={t("fullSetup.profileLabel")}
                   value={chosenProfile}
                   options={status.profiles.map((id) => ({ id, name: profileName(id) }))}
-                  onChange={(id) => { setProfile(id); clearReview(); setOutcome(undefined); }}
+                  onChange={(id) => { setProfile(id); setPicked(undefined); clearReview(); setOutcome(undefined); }}
                 />
                 {profileHint ? <p className="fine">{profileHint}</p> : null}
               </div>
@@ -402,7 +519,7 @@ function Full({ status }: { status: GetFullSetupResponse }) {
                     label={t("fullSetup.source")}
                     value={chosenSource}
                     options={status.sources.map((source) => ({ id: source.id, name: source.name || source.id }))}
-                    onChange={(id) => { setSourceId(id); clearReview(); setOutcome(undefined); }}
+                    onChange={(id) => { setSourceId(id); setPicked(undefined); clearReview(); setOutcome(undefined); }}
                   />
                 ) : (
                   <p className="managed-source">{chosenSourceInfo?.name || chosenSource}</p>
@@ -412,6 +529,7 @@ function Full({ status }: { status: GetFullSetupResponse }) {
             ) : null}
 
               <form
+                ref={releaseFormRef}
                 className="field"
                 onSubmit={(event) => {
                   event.preventDefault();
@@ -420,13 +538,14 @@ function Full({ status }: { status: GetFullSetupResponse }) {
                 }}
               >
                 <div className="field">
-                  {recommended && !customOpen ? (
+                  {pickedVersion && !customOpen ? (
                     <>
-                      <p className="field-label">{t("fullSetup.recommendedRelease")}</p>
-                      <p className="managed-release-value"><code>{recommended}</code></p>
-                      <p className="fine">{t("fullSetup.recommendedFrom")}</p>
+                      <p className="field-label">{t("releaseDiscovery.selectedRelease")}</p>
+                      <p className="managed-release-value"><code>{pickedVersion}</code></p>
+                      <p className="fine">{t("releaseDiscovery.selectedSource", { source: releaseSourceName })}</p>
                     </>
-                  ) : customOpen ? (
+                  ) : null}
+                  {customOpen ? (
                     <>
                       <label htmlFor={fieldId}>{t("fullSetup.releaseTag")}</label>
                       <Input
@@ -436,11 +555,22 @@ function Full({ status }: { status: GetFullSetupResponse }) {
                         spellCheck={false}
                         value={customTag}
                         placeholder={t("managed.tagPlaceholder")}
-                        onChange={(event) => { setCustomTag(event.target.value); clearReview(); setOutcome(undefined); }}
+                        onChange={(event) => { setCustomTag(event.target.value); setPicked(undefined); clearReview(); setOutcome(undefined); }}
                       />
                       <p className="fine">{t("managed.tagHint")}</p>
                     </>
-                  ) : (
+                  ) : recommended ? (
+                    <>
+                      <p className="field-label">{t("fullSetup.recommendedRelease")}</p>
+                      <p className="managed-release-value"><code>{recommended}</code></p>
+                      <p className="fine">{t("fullSetup.recommendedFrom")}</p>
+                      {pickedVersion ? (
+                        <div className="acts">
+                          <Press type="button" look="quiet" small disabled={busy} onClick={closeCustom}>{t("managed.useRecommended", { version: recommended })}</Press>
+                        </div>
+                      ) : null}
+                    </>
+                  ) : pickedVersion ? null : (
                     <p className="fine">{t("fullSetup.noRecommended")}</p>
                   )}
                 </div>
@@ -458,10 +588,12 @@ function Full({ status }: { status: GetFullSetupResponse }) {
                   <p className="fine">{t("fullSetup.skipExtrasHint")}</p>
                 </details>
                 <div className="acts">
-                  <Press type="submit" look="main" disabled={lookOnly || busy || !version || !chosenProfile || !chosenSource}>
-                    {t("fullSetup.reviewInstall")}
-                  </Press>
-                  {recommended && !customOpen ? (
+                  {version ? (
+                    <Press type="submit" look="main" disabled={lookOnly || busy || !chosenProfile || !chosenSource}>
+                      {t("fullSetup.reviewInstall")}
+                    </Press>
+                  ) : null}
+                  {!customOpen && (recommended || pickedVersion) ? (
                     <Press type="button" look="quiet" small disabled={busy} onClick={openCustom}>{t("managed.useCustomTag")}</Press>
                   ) : null}
                   {customOpen && recommended ? (
@@ -470,7 +602,7 @@ function Full({ status }: { status: GetFullSetupResponse }) {
                   {customOpen && !recommended ? (
                     <Press type="button" look="quiet" small disabled={busy} onClick={closeCustom}>{t("managed.cancel")}</Press>
                   ) : null}
-                  {!recommended && !customOpen ? (
+                  {!recommended && !pickedVersion && !customOpen ? (
                     <Press type="button" look="plain" disabled={busy} onClick={openCustom}>{t("managed.enterTag")}</Press>
                   ) : null}
                 </div>
@@ -554,24 +686,31 @@ function Full({ status }: { status: GetFullSetupResponse }) {
           <Planned asked={asked} sourceName={status.sources.find((one) => one.id === asked.sourceId)?.name || asked.sourceId} />
           <div className="acts">
             <Act look="main" disabled={busy || !mayChange || asked.plan.blockers.length > 0 || !asked.plan.supported || asked.plan.state === "blocked" || recovery.interrupted} onPress={() => { void confirm(); }}>
-              {t(asked.plan.state === "repairing" ? "fullSetup.confirmRepair" : asked.plan.state === "recovering" ? "fullSetup.confirmRecover" : "fullSetup.confirmInstall")}
+              {t(asked.plan.state === "repairing" ? "fullSetup.confirmRepair" : asked.plan.state === "recovering" ? "fullSetup.confirmRecover" : key === "setup-failed" ? "fullSetup.confirmRecover" : key === "installed" ? "fullSetup.confirmRepair" : "fullSetup.confirmInstall")}
             </Act>
             <Press type="button" look="quiet" small disabled={busy} onClick={() => { setAsked(undefined); }}>{t("managed.cancel")}</Press>
           </div>
         </section>
       ) : null}
+
+      {shownReadiness && status.supported && key === "ready" && !asked && !askedTransition ? (
+        <RemovalEntry removal={shownReadiness.removal} />
+      ) : null}
     </div>
   );
 }
 
-function Readiness({ readiness }: { readiness: FullSetupReadiness }) {
+function Readiness({ readiness, showFacts = true, advancedPath }: { readiness: FullSetupReadiness; showFacts?: boolean; advancedPath: string }) {
   const missing = readiness.missingDependencies;
   return (
     <section aria-label={t("fullSetup.now")}>
       {missing.length ? (
-        <Note tone="bad" icon="mind">{t("fullSetup.missingTools", { tools: missingTools(missing, readiness.dependencies) })}</Note>
+        <>
+          <Note tone="bad" icon="mind">{t("fullSetup.missingTools", { tools: missingTools(missing, readiness.dependencies) })}</Note>
+          <AccountToolGuidance missing={missing} advancedPath={advancedPath} />
+        </>
       ) : null}
-      {readiness.version || readiness.profile ? (
+      {showFacts && (readiness.version || readiness.profile) ? (
         <Facts
           facts={[
             readiness.version && [t("managed.version"), readiness.version],
@@ -593,7 +732,7 @@ function Readiness({ readiness }: { readiness: FullSetupReadiness }) {
       {readiness.dependencies.length ? (
         <details className="more" open={!readiness.ready}>
           <summary>{t("fullSetup.needs")}</summary>
-          <DependencyList dependencies={readiness.dependencies} />
+          <DependencyList dependencies={readiness.dependencies} showVersionNote={false} />
         </details>
       ) : null}
       {readiness.checks.length ? (
@@ -609,7 +748,6 @@ function Readiness({ readiness }: { readiness: FullSetupReadiness }) {
           </ul>
         </details>
       ) : null}
-      {["installed", "ready"].includes(readiness.state) ? <RemovalEntry removal={readiness.removal} /> : null}
     </section>
   );
 }
@@ -626,25 +764,53 @@ function RemovalEntry({ removal }: { removal?: FullSetupRemoval }) {
   );
 }
 
-function Outcome({ outcome, ready, innerRef }: { outcome: ShownOutcome; ready: boolean; innerRef: RefObject<HTMLElement> }) {
-  const verification = outcome.verification;
-  const good = outcome.complete && ready;
+function setupExitCode(readiness?: FullSetupReadiness): number | undefined {
+  if (!readiness || readiness.state !== "setup-failed") return undefined;
+  for (const text of [...readiness.blockers.map((blocker) => blocker.detail), readiness.message]) {
+    const match = /exited with code (\d+)/.exec(text);
+    if (match?.[1] !== undefined) return Number(match[1]);
+  }
+  return undefined;
+}
+
+function Outcome({ outcome, readiness, filesOnly, innerRef }: {
+  outcome: ShownOutcome;
+  readiness?: FullSetupReadiness;
+  filesOnly: boolean;
+  innerRef: RefObject<HTMLElement>;
+}) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const good = Boolean(outcome.complete && readiness?.ready);
+  const stopped = !outcome.complete && readiness?.state === "setup-failed";
+  const code = outcome.setupRan ? outcome.setupExitCode : undefined;
+  const missing = readiness?.missingDependencies ?? [];
+  const message = stopped
+    ? t(code !== undefined ? "fullSetup.setupExitCode" : "fullSetup.setupDidNotFinish", { code })
+    : outcome.complete && !good && filesOnly
+      ? t("fullSetup.filesOnlyOutcome")
+      : outcome.complete && !good && missing.length
+        ? t("fullSetup.missingToolsOutcome")
+        : clean(outcome.message)
+          ? sentence(outcome.message)
+          : t(good ? "fullSetup.done" : "fullSetup.notReady");
+  const codeShown = !stopped && !outcome.complete && code !== undefined && !message.includes(String(code));
+  useEffect(() => {
+    headingRef.current?.focus({ preventScroll: true });
+  }, [outcome]);
   return (
     <section ref={innerRef} aria-label={t("fullSetup.result")}>
-      <h2>{t("fullSetup.result")}</h2>
-      <Note tone={good ? undefined : "bad"} icon={good ? "tick" : "mind"}>
-        {clean(outcome.message) ? sentence(outcome.message) : t(good ? "fullSetup.done" : "fullSetup.notReady")}
-      </Note>
-      {!outcome.complete ? <p className="fine">{t(outcome.fromTransition ? "fullSetup.partialChange" : "fullSetup.partialResult")}</p> : null}
-      {outcome.setupRan ? <p className="fine">{t("fullSetup.setupRan", { code: outcome.setupExitCode ?? 0 })}</p> : null}
-      {verification?.missingDependencies.length ? (
-        <p className="fine">{t("fullSetup.stillMissing", { tools: missingTools(verification.missingDependencies, verification.dependencies) })}</p>
+      <h2 ref={headingRef} tabIndex={-1}>{t("fullSetup.result")}</h2>
+      <Note tone={outcome.complete ? undefined : "bad"} icon={good ? "tick" : "mind"}>{message}</Note>
+      {good ? (
+        <div className="acts">
+          <Go to="/apps" className="mainlink">{t("fullSetup.exploreApps")}</Go>
+        </div>
       ) : null}
-      {outcome.complete && !outcome.fromTransition ? <RemovalEntry removal={verification?.removal} /> : null}
+      {!outcome.complete && !stopped ? <p className="fine">{t(outcome.fromTransition ? "fullSetup.partialChange" : "fullSetup.partialResult")}</p> : null}
+      {codeShown ? <p className="fine">{t("fullSetup.setupStopped", { code })}</p> : null}
     </section>
   );
 }
-
 function Planned({ asked, sourceName }: { asked: Asked; sourceName: string }) {
   const { plan } = asked;
   const release = plan.release;
@@ -659,6 +825,7 @@ function Planned({ asked, sourceName }: { asked: Asked; sourceName: string }) {
   const removal = plan.removal;
   return (
     <>
+      <BlockerList blockers={plan.blockers} friendly />
       <Facts
         facts={[
           release?.version && [t("managed.version"), release.version],
@@ -670,16 +837,15 @@ function Planned({ asked, sourceName }: { asked: Asked; sourceName: string }) {
       />
       <CostCards costs={costs} />
       {!hasSizes && !unknowns.length ? <p className="fine">{t("fullSetup.unknownSizes")}</p> : null}
-      <BlockerList blockers={plan.blockers} />
       <PlanDetails release={release} acquisition={acquisition} footprint={footprint} reviewSha256={plan.reviewSha256} />
-      <DependenciesSummary dependencies={dependencies} />
+      <DependenciesSummary dependencies={dependencies} runSetup={Boolean(plan.selection?.runSetup)} />
       <UnknownsSummary unknowns={unknowns} />
       <BoundariesSummary boundaries={boundaries} />
       {removal ? (
         <details className="more">
           <summary>{t("fullSetup.later")}</summary>
           <p className="fine">{reasonOf([removal.detail])}</p>
-          {clean(removal.owner) ? <p className="fine">{t("fullSetup.removalOwner", { owner: sentence(removal.owner) })}</p> : null}
+          {clean(removal.owner) ? <p className="fine">{t("fullSetup.removalOwner")}</p> : null}
           {removal.separateApproval ? <p className="fine">{t("fullSetup.removalSeparate")}</p> : null}
           {removal.keepsAppData ? <p className="fine">{t("fullSetup.removalKeeps")}</p> : null}
           {!removal.compatible && removal.missingOwnership.length ? <p className="fine">{t("fullSetup.missingOwnerList", { items: removal.missingOwnership.join(", ") })}</p> : null}

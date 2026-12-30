@@ -39,6 +39,19 @@ func privateTemporaryName() (string, error) {
 	return ".vrooli-private-" + hex.EncodeToString(random[:]), nil
 }
 
+// VerifyAccountHome verifies that this account can use its profile as the
+// boundary of a private tree. Each child must pass its own ownership checks.
+func VerifyAccountHome(path string, info os.FileInfo, principal string) error {
+	owner, err := OperatorHomePrincipal(path, info)
+	if err != nil {
+		return err
+	}
+	if owner == "" || owner != principal {
+		return errors.New("home directory does not belong to the active account")
+	}
+	return nil
+}
+
 // PrivatePathOwner returns the OS security owner of the same object described
 // by info. A descriptor file cannot establish its own owner by self-assertion.
 func PrivatePathOwner(path string, info os.FileInfo) (string, error) {

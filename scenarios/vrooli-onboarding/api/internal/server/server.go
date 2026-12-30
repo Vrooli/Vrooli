@@ -31,6 +31,7 @@ import (
 	operatorstateH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/operatorstate"
 	permissionsH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/permissions"
 	readinessH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/readiness"
+	releasecheckH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/releasecheck"
 	setupH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/setup"
 	supportH "github.com/vrooli/vrooli/scenarios/vrooli-onboarding/handlers/support"
 	"github.com/vrooli/vrooli/scenarios/vrooli-onboarding/internal/checkup"
@@ -92,6 +93,7 @@ func (s *Server) setupRoutes() {
 	hostH.Module(hosts, elsewhere).Mount(s.router)
 	managedH.Module(wiring.Managed(apps.ThisComputer), elsewhere).Mount(s.router)
 	fullsetupH.Module(wiring.FullSetup(apps.ThisComputer), elsewhere).Mount(s.router)
+	releasecheckH.Module(wiring.ReleaseCheck(apps.ThisComputer), elsewhere).Mount(s.router)
 	backupH.Module(wiring.WorkBackup(apps.ThisComputer)).Mount(s.router)
 	permissionService := permissionowners.Service()
 	operatorstateH.Module(permissionService, elsewhere).Mount(s.router)

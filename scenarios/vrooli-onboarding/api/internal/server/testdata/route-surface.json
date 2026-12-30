@@ -151,6 +151,20 @@
     },
     {
       "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/PlanAccountTool",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.host.HostService/ApplyAccountTool",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
       "path": "/vrooli.vrooli_onboarding.v1.host.HostService/PatchHostSafeguardConfig",
       "surfaces": [],
       "internal_reason": "Compatibility adapter retained while typed permission registry becomes the supported UI and CLI mutation path."
@@ -1016,6 +1030,13 @@
     {
       "method": "POST",
       "path": "/vrooli.vrooli_onboarding.v1.managed.FullSetupService/ConfirmFullSetupRollback",
+      "surfaces": [
+        "ui"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/vrooli.vrooli_onboarding.v1.managed.ReleaseService/CheckRelease",
       "surfaces": [
         "ui"
       ]

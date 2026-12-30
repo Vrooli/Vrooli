@@ -84,6 +84,38 @@ func (h *connectHandler) RecheckPortableMedia(ctx context.Context, req *connect.
 	return connect.NewResponse(&hostv1.RecheckPortableMediaResponse{Current: portableStatusToProto(current)}), nil
 }
 
+func (h *connectHandler) PlanAccountTool(ctx context.Context, req *connect.Request[hostv1.PlanAccountToolRequest]) (*connect.Response[hostv1.PlanAccountToolResponse], error) {
+	plan, err := h.service.AccountToolReview(ctx, req.Msg.GetTarget(), req.Msg.GetName())
+	if err != nil {
+		return nil, accountToolConnectError(err)
+	}
+	return connect.NewResponse(&hostv1.PlanAccountToolResponse{Plan: accountToolPlanToProto(plan)}), nil
+}
+
+func (h *connectHandler) ApplyAccountTool(ctx context.Context, req *connect.Request[hostv1.ApplyAccountToolRequest]) (*connect.Response[hostv1.ApplyAccountToolResponse], error) {
+	current, err := h.service.AccountToolApply(ctx, req.Msg.GetTarget(), req.Msg.GetName(), req.Msg.GetReviewSha256(), req.Msg.GetApprove())
+	if err != nil {
+		return nil, accountToolConnectError(err)
+	}
+	return connect.NewResponse(&hostv1.ApplyAccountToolResponse{Current: accountToolPlanToProto(current)}), nil
+}
+
+func accountToolConnectError(err error) error {
+	if code := connect.CodeOf(err); code != connect.CodeUnknown {
+		return err
+	}
+	return connect.NewError(connect.CodeFailedPrecondition, err)
+}
+
+func accountToolPlanToProto(value host.AccountToolPlan) *hostv1.AccountToolPlan {
+	return &hostv1.AccountToolPlan{
+		Name: value.Name, Version: value.Version, Action: value.Action,
+		Sha256: value.SHA256, ReviewSha256: value.ReviewSHA256, Reason: value.Reason,
+		DownloadBytes: value.DownloadBytes, InstalledBytes: value.InstalledBytes,
+		RequiredBytes: value.RequiredBytes,
+	}
+}
+
 func catalogItemsToProto(items []host.CatalogItem) []*hostv1.HostCatalogItem {
 	result := make([]*hostv1.HostCatalogItem, 0, len(items))
 	for _, item := range items {
@@ -146,6 +178,8 @@ func catalogOperations(values []string) []hostv1.HostCatalogOperation {
 			result = append(result, hostv1.HostCatalogOperation_HOST_CATALOG_OPERATION_PORTABLE_MEDIA)
 		case "safeguard_config":
 			result = append(result, hostv1.HostCatalogOperation_HOST_CATALOG_OPERATION_SAFEGUARD_CONFIG)
+		case "account_tool":
+			result = append(result, hostv1.HostCatalogOperation_HOST_CATALOG_OPERATION_ACCOUNT_TOOL)
 		}
 	}
 	return result

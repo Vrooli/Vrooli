@@ -69,9 +69,15 @@ does not know (`authz.RequireSomebody`). The person here, the owner and an agent
 Vrooli started may look; a change still takes a person. That computer then decides
 by its own limit. A joined computer has no way back to the first one.
 Typed invitation joins persist no tokens or invite secrets: only a join id,
-the public controller key, deadlines and a cancellation flag. A restart never
-re-authorized or re-pairs by itself; it reports the durable approved pin/node
-if present, otherwise the safe step to review and ask again.
+the public controller key, deadlines, a cancellation flag and a fixed typed
+failure code. Raw agent output, paths and addresses are never stored. A restart
+never re-authorized or re-pairs by itself; it reports the durable approved
+pin/node if present, otherwise the safe next step to review the exact invitation
+again. Unknown failure codes from older agents fall back to `unavailable` and
+never grant access or change authorization. For an unreachable literal RFC1918
+IPv4 controller, a private local IPv4 suggestion is computed only in memory for
+the authorized active join response, sourced from the OS route without packets,
+and never persisted, logged or treated as firewall proof.
 
 The guided **Connect this computer** choice reuses the managed connection and
 releaseinstall owners for the exact invitation release. Its review downloads no
@@ -93,6 +99,16 @@ So whoever can read that folder can get one: every program of the same user.
 
 The rule is in `api/internal/authz`. Every call is listed there by name, so a new
 one is refused until somebody decided what it is.
+
+`ReleaseService/CheckRelease` is the one explicit check that may fetch release
+metadata from a server-configured source. It is classified like the other
+externally fetching reads: a verified person who may change this computer must
+start it, agents and remote targets are refused, and the request carries only a
+server-configured source id, the local target, the setup profile and an optional
+exact stable tag. It never accepts a browser URL, path, key or argument, never
+installs or changes trust, and returns advice only. Ordinary status calls never
+perform release discovery, and the exact review/confirmation/rollback contracts
+remain the only authority for changing an installation.
 
 ### An agent
 

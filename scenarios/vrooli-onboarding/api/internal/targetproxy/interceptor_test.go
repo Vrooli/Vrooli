@@ -216,6 +216,8 @@ func TestLocalOnlyOperationsStayAtTheirComputer(t *testing.T) {
 		gitsourceconnect.GitSourceServicePlanGitSourceProcedure:          "source builds run only at that computer itself",
 		setupconnect.SetupServiceExecuteLeavingProcedure:                 "remove Vrooli at that computer itself",
 		setupconnect.SetupServiceVerifyLeavingProcedure:                  "remove Vrooli at that computer itself",
+		hostconnect.HostServicePlanAccountToolProcedure:                  "optional account tools can be changed only at that computer itself",
+		hostconnect.HostServiceApplyAccountToolProcedure:                 "optional account tools can be changed only at that computer itself",
 	} {
 		err := onlyAtThatComputer(procedure)
 		if err == nil || !strings.Contains(err.Error(), want) {

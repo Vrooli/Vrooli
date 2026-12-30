@@ -389,11 +389,11 @@ func FingerprintTargetsForExecutable(executableName string) []string {
 	case "vrooli-agent-launcher":
 		return []string{"cmd/vrooli-agent-launcher", "packages/cli-core", "packages/opencode-version"}
 	case "vrooli-api":
-		return []string{"cmd/vrooli-api", "internal", "packages", "go.mod", "go.sum"}
+		return []string{"cmd/vrooli-api", "internal", "install", "packages", "go.mod", "go.sum"}
 	case "vrooli":
-		return []string{"cmd/vrooli", "cli", "internal", "packages", "go.mod", "go.sum"}
+		return []string{"cmd/vrooli", "cli", "internal", "install", "packages", "go.mod", "go.sum"}
 	case "vrooli-watchdog":
-		return []string{"cmd/vrooli-watchdog", "internal", "packages", "go.mod", "go.sum"}
+		return []string{"cmd/vrooli-watchdog", "internal", "install", "packages", "go.mod", "go.sum"}
 	case "vrooli-atomic-install":
 		return []string{"cmd/vrooli-atomic-install", "internal", "packages", "go.mod", "go.sum"}
 	case "vrooli-gocacheprog":

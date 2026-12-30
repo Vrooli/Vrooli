@@ -607,6 +607,12 @@ func (leaving) Verify(ctx context.Context, request setup.LeavingRunRequest) (set
 		if identity.Present {
 			return (leaving{}).desktopFullVerify(ctx, identity, home, hostname, request)
 		}
+		if strings.TrimSpace(identity.State) == "absent" {
+			run, err := (leaving{}).desktopFullVerifyRemoved(ctx, home, hostname, request)
+			if err == nil || !errors.Is(err, errNoDesktopFullRemovalPlan) {
+				return run, err
+			}
+		}
 	}
 	owner, hostname, desktop, blocked, err := leavingManaged()
 	if err != nil {

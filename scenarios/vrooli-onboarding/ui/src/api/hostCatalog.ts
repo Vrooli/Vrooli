@@ -25,5 +25,14 @@ export function hostCatalogApi(transport: Transport, target: string) {
     applyPortableMediaRemoval: async (reviewSha256: string, approve: boolean) =>
       await host.applyPortableMedia({ target, operation: PortableMediaOperation.REMOVE, reviewSha256, approve }),
     recheckPortableMedia: async (options?: CallOptions) => await host.recheckPortableMedia({ target }, options),
+    planAccountTool: async (name: string, options?: CallOptions) =>
+      await host.planAccountTool({ target, name }, options),
+    applyAccountTool: async (input: { name: string; reviewSha256: string; approve: boolean }) =>
+      await host.applyAccountTool({
+        target,
+        name: input.name,
+        reviewSha256: input.reviewSha256,
+        approve: input.approve,
+      }),
   };
 }

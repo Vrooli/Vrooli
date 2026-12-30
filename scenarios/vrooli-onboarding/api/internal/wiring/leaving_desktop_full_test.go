@@ -1,6 +1,7 @@
 package wiring
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -326,12 +327,192 @@ func TestClassifyDesktopFullIdentityKeepsSafeInstallations(t *testing.T) {
 	if !ready.Present || ready.Blocked != "" || ready.Root != cacheSource {
 		t.Fatalf("ready full setup classified %+v", ready)
 	}
+	setupFailed := classifyDesktopFullIdentity(releaseinstall.FullSetupInstallationIdentity{State: "setup-failed", Present: true, Verified: true, Managed: true, RemovalCompatible: true, SourceDigest: "abc123"}, home)
+	if !setupFailed.Present || setupFailed.Blocked != "" || setupFailed.Root != cacheSource {
+		t.Fatalf("owned intact setup-failed installation classified %+v", setupFailed)
+	}
+	unmanagedSetupFailed := classifyDesktopFullIdentity(releaseinstall.FullSetupInstallationIdentity{State: "setup-failed", Present: true, Verified: true, Managed: false, RemovalCompatible: true, SourceDigest: "abc123"}, home)
+	if !unmanagedSetupFailed.Present || unmanagedSetupFailed.Blocked == "" {
+		t.Fatalf("unmanaged setup-failed installation classified %+v", unmanagedSetupFailed)
+	}
 	outsideHome := t.TempDir()
 	checkout := classifyDesktopFullIdentity(releaseinstall.FullSetupInstallationIdentity{State: "ready", Present: true, Verified: true, Managed: true, RemovalCompatible: true, SourceDigest: "notincache"}, outsideHome)
 	if !checkout.Present || !strings.Contains(checkout.Blocked, "source") {
 		t.Fatalf("external source classified %+v", checkout)
 	}
 }
+func desktopPlanPathForTest(t *testing.T, home, planID string) string {
+	t.Helper()
+	recordPath, err := cliinstall.InstallRecordPath(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(filepath.Dir(recordPath), "uninstall-plans", planID+".json")
+}
+
+func TestDesktopFullLeavingVerifyRecoversExactFrozenPlanAfterRemoval(t *testing.T) {
+	fixture := newDesktopLeavingFixture(t)
+	identity := desktopFullIdentityForFixture(fixture)
+	removed := false
+	originalIdentity := desktopFullIdentityForLeaving
+	desktopFullIdentityForLeaving = func(context.Context, string) (desktopFullInstall, error) {
+		if removed {
+			return desktopFullInstall{Present: false, State: "absent"}, nil
+		}
+		return identity, nil
+	}
+	t.Cleanup(func() { desktopFullIdentityForLeaving = originalIdentity })
+	remover := &desktopFixtureRemover{}
+	stubDesktopRemover(t, remover)
+	hostname := liveHostname()
+	// Give the frozen plan the canonical full-setup removal footprint that a
+	// real installed full setup records.
+	fullEntries := []struct {
+		path string
+		kind cliinstall.InstallEntryKind
+	}{
+		{releaseinstall.ReceiptPath(fixture.home), cliinstall.EntryFile},
+		{repocontract.SourceRootPointerPath(fixture.home), cliinstall.EntryFile},
+		{filepath.Join(fixture.home, ".vrooli", "state", "full-setup", "installed"), cliinstall.EntryDirectory},
+		{repocontract.SourceCacheDir(fixture.home, strings.Repeat("d", 64)), cliinstall.EntryDirectory},
+	}
+	for _, item := range fullEntries {
+		if item.kind == cliinstall.EntryDirectory {
+			if err := os.MkdirAll(item.path, 0o700); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			if err := os.MkdirAll(filepath.Dir(item.path), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(item.path, []byte("full setup record\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := cliinstall.RecordInstallEntries(fixture.home, cliinstall.InstallEntry{
+			Scope: cliinstall.ScopeRuntime, Kind: item.kind, Path: item.path, Prefix: filepath.Dir(item.path),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	plan, err := (leaving{}).Plan(context.Background(), "all", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (leaving{}).Confirm(context.Background(), plan.ID, plan.ReviewVersion, hostname, true); err != nil {
+		t.Fatal(err)
+	}
+	request := setup.LeavingRunRequest{
+		PlanID: plan.ID, ReviewVersion: plan.ReviewVersion, ConfirmName: hostname,
+		Scope: "all", KeepData: true, ApproveIrreversible: true,
+	}
+	run, err := (leaving{}).Execute(context.Background(), request)
+	if err != nil || !run.Complete || run.Outcome != "removed" {
+		t.Fatalf("desktop full execute = %+v, %v", run, err)
+	}
+	removed = true
+	// The installed source root (and its repository contract) is gone after
+	// removal; observation must come from the existing cliinstall plan store.
+	if err := os.RemoveAll(fixture.root); err != nil {
+		t.Fatal(err)
+	}
+
+	verified, err := (leaving{}).Verify(context.Background(), request)
+	if err != nil || !verified.Complete || len(verified.Removed) != len(fullEntries)+1 ||
+		!hasLeavingItem(verified.Unsupported, "desktop app itself") {
+		t.Fatalf("post-removal desktop full verify = %+v, %v", verified, err)
+	}
+	if data, err := os.ReadFile(fixture.work); err != nil || string(data) != "made by the person" {
+		t.Fatalf("protected work = %q, %v", data, err)
+	}
+
+	stale := request
+	stale.ReviewVersion = strings.Repeat("0", 64)
+	if _, err := (leaving{}).Verify(context.Background(), stale); !errors.Is(err, setup.ErrLeavingStale) {
+		t.Fatalf("stale verify error = %v, want %v", err, setup.ErrLeavingStale)
+	}
+	wrongScope := request
+	wrongScope.Scope = "agent"
+	if _, err := (leaving{}).Verify(context.Background(), wrongScope); !errors.Is(err, setup.ErrLeavingStale) {
+		t.Fatalf("wrong-scope verify error = %v, want %v", err, setup.ErrLeavingStale)
+	}
+	noKeep := request
+	noKeep.KeepData = false
+	if _, err := (leaving{}).Verify(context.Background(), noKeep); !errors.Is(err, setup.ErrLeavingInvalid) {
+		t.Fatalf("no-keep verify error = %v, want %v", err, setup.ErrLeavingInvalid)
+	}
+
+	planPath := desktopPlanPathForTest(t, fixture.home, plan.ID)
+	rawPlan, err := os.ReadFile(planPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(planPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tamperedPlan := bytes.Replace(rawPlan, []byte(fixture.owned), []byte(fixture.owned+"x"), 1)
+	if bytes.Equal(tamperedPlan, rawPlan) {
+		t.Fatal("fixture plan did not contain the owned path to tamper")
+	}
+	if err := os.WriteFile(planPath, tamperedPlan, info.Mode().Perm()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (leaving{}).Verify(context.Background(), request); !errors.Is(err, setup.ErrLeavingStale) {
+		t.Fatalf("tampered-plan verify error = %v, want %v", err, setup.ErrLeavingStale)
+	}
+	if err := os.WriteFile(planPath, rawPlan, info.Mode().Perm()); err != nil {
+		t.Fatal(err)
+	}
+	if restored, err := (leaving{}).Verify(context.Background(), request); err != nil || !restored.Complete {
+		t.Fatalf("restored-plan verify = %+v, %v", restored, err)
+	}
+
+	// A real frozen plan from another account/home must not be accepted as
+	// this account's full-setup plan even when its own fields are valid.
+	foreignFixture := testkitgo.NewRepoFixture(t)
+	foreignFixture.WriteRepoContract(t)
+	foreignFile := filepath.Join(t.TempDir(), "owned", "foreign.bin")
+	if err := os.MkdirAll(filepath.Dir(foreignFile), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(foreignFile, []byte("foreign platform"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := cliinstall.RecordInstallEntries(foreignFixture.Home, cliinstall.InstallEntry{
+		Scope: cliinstall.ScopeRuntime, Kind: cliinstall.EntryBinary, Path: foreignFile, Prefix: filepath.Dir(foreignFile),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	foreignPlanner, err := cliinstall.NewUninstallPlanner(foreignFixture.Root, foreignFixture.Home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignPlan, err := foreignPlanner.Plan(cliinstall.UninstallRequest{
+		Mode: cliinstall.UninstallPlanMode, Scope: cliinstall.ScopeAll, ConfirmTarget: hostname, KeepData: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreignRaw, err := os.ReadFile(desktopPlanPathForTest(t, foreignFixture.Home, foreignPlan.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(desktopPlanPathForTest(t, fixture.home, foreignPlan.ID), foreignRaw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	foreignRequest := request
+	foreignRequest.PlanID = foreignPlan.ID
+	foreignRequest.ReviewVersion = cliinstall.ReviewVersion(foreignPlan)
+	if _, err := (leaving{}).Verify(context.Background(), foreignRequest); !errors.Is(err, setup.ErrLeavingRefused) {
+		t.Fatalf("foreign-plan verify error = %v, want %v", err, setup.ErrLeavingRefused)
+	}
+	if _, err := os.Stat(foreignFile); err != nil {
+		t.Fatalf("foreign plan verify touched its path: %v", err)
+	}
+}
+
 func hasLeavingItem(items []setup.LeavingItem, needle string) bool {
 	for _, item := range items {
 		if strings.Contains(strings.ToLower(item.Label), strings.ToLower(needle)) {

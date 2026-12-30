@@ -48,7 +48,11 @@ func TestPrivateWriterRejectsAliasedOrPublicTargets(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(root, "intent")
-	if err := os.WriteFile(path, []byte("foreign"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("foreign"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// A restrictive process umask would otherwise turn this into a private file.
+	if err := os.Chmod(path, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := WritePrivateFileDurable(path, []byte("new"), 0o600, PrivatePathPolicy{}); err == nil {

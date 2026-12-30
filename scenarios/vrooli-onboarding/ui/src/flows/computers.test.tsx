@@ -606,6 +606,137 @@ describe("joining from typed invitation details", () => {
     expect(library.computers.done).toEqual([{ what: "start join", target: "https://studio.example.test" }]);
   });
 
+  it("keeps the reviewed invitation after a failed join and shows safe next steps", async () => {
+    const detail = "The join could not reach the controller. Check that both computers are on the same network.";
+    const { user, library } = open({ joinAnswer: "failed", joinDetail: detail });
+    await paste(INVITATION_DETAILS);
+    await user.click(await button("Review invitation"));
+    await user.click(await button("Ask to join"));
+    expect(await screen.findByText(detail)).toBeInTheDocument();
+    expect(screen.getByText("If joining did not work")).toBeInTheDocument();
+    expect(screen.getByText(/browser sign-in page/)).toBeInTheDocument();
+    await user.click(await button("Try again"));
+    expect(await button("Ask to join")).toBeInTheDocument();
+    expect(screen.getByText("v1.2.3")).toBeInTheDocument();
+    expect(library.computers.done).toEqual([{ what: "start join", target: "https://studio.example.test" }]);
+  });
+
+  const held = (): { wait: Promise<void>; release: () => void } => {
+    let release = (): void => undefined;
+    const wait = new Promise<void>((done) => { release = done; });
+    return { wait, release };
+  };
+
+  it.each<["refused" | "cancelled" | "expired" | "failed", RegExp]>([
+    ["refused", /The owner on the other computer said no/],
+    ["cancelled", /You stopped this join\./],
+    ["expired", /The request expired/],
+    ["failed", /The join could not finish/],
+  ])("reviews the same invitation again after a %s join and waits for a fresh choice", async (answer, notice) => {
+    const gate = held();
+    const seen: string[] = [];
+    const { user, library } = open({
+      joinAnswer: answer,
+      beforeJoinReview: async (invitation, call) => {
+        seen.push(invitation?.controlPlaneUrl ?? "");
+        if (call === 2) await gate.wait;
+      },
+    });
+    await paste(INVITATION_DETAILS);
+    await user.click(await button("Review invitation"));
+    await user.click(await button("Ask to join"));
+    expect(await screen.findByText(notice)).toBeInTheDocument();
+    expect(library.computers.done).toEqual([{ what: "start join", target: "https://studio.example.test" }]);
+    await user.click(await button("Try again"));
+    await waitFor(() => { expect(seen).toHaveLength(2); });
+    expect(seen).toEqual(["https://studio.example.test", "https://studio.example.test"]);
+    expect(screen.queryByRole("button", { name: "Ask to join" })).toBeNull();
+    expect(library.computers.done).toHaveLength(1);
+    gate.release();
+    expect(await button("Ask to join")).toBeInTheDocument();
+    expect(screen.getByText("v1.2.3")).toBeInTheDocument();
+    expect(library.computers.done).toEqual([{ what: "start join", target: "https://studio.example.test" }]);
+  });
+
+  it("keeps the valid invitation when a fresh review is refused and only offers joining after it is ready", async () => {
+    const { user, library } = open({ joinAnswer: "cancelled" });
+    await paste(INVITATION_DETAILS);
+    await user.click(await button("Review invitation"));
+    await user.click(await button("Ask to join"));
+    expect(await screen.findByText("You stopped this join.")).toBeInTheDocument();
+    library.options.joinUnavailable = "This computer is not running the signed release named in the invitation.";
+    await user.click(await button("Try again"));
+    expect(await screen.findByText("This computer is not running the signed release named in the invitation.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask to join" })).toBeNull();
+    expect(screen.getByText("studio.example.test")).toBeInTheDocument();
+    expect(screen.getByText("v1.2.3")).toBeInTheDocument();
+    expect(library.computers.done).toEqual([{ what: "start join", target: "https://studio.example.test" }]);
+    library.options.joinUnavailable = undefined;
+    await user.click(await button("Review invitation"));
+    expect(await button("Ask to join")).toBeInTheDocument();
+    expect(library.computers.done).toHaveLength(1);
+  });
+
+  it("ignores a stale review after an edit and uses the new controller identity", async () => {
+    const gate = held();
+    const seen: string[] = [];
+    const other = JSON.stringify({
+      ...JSON.parse(INVITATION_DETAILS),
+      control_plane_url: "https://other.example.test",
+      release_version: "v9.9.9",
+    });
+    const { user, library } = open({
+      beforeJoinReview: async (invitation, call) => {
+        seen.push(invitation?.controlPlaneUrl ?? "");
+        if (call === 1) await gate.wait;
+      },
+    });
+    await paste(INVITATION_DETAILS);
+    await user.click(await button("Review invitation"));
+    await waitFor(() => { expect(seen).toEqual(["https://studio.example.test"]); });
+    fireEvent.change(screen.getByLabelText("Invitation details"), { target: { value: other } });
+    gate.release();
+    await waitFor(() => { expect(screen.getByRole("button", { name: "Review invitation" })).toBeEnabled(); });
+    expect(screen.queryByText("v1.2.3")).toBeNull();
+    expect(screen.queryByText("studio.example.test")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask to join" })).toBeNull();
+    expect(library.computers.done).toEqual([]);
+    await user.click(await button("Review invitation"));
+    expect(await screen.findByText("v9.9.9")).toBeInTheDocument();
+    expect(screen.getByText("other.example.test")).toBeInTheDocument();
+    expect(screen.queryByText("v1.2.3")).toBeNull();
+    expect(screen.queryByText("studio.example.test")).toBeNull();
+    expect(seen).toEqual(["https://studio.example.test", "https://other.example.test"]);
+  });
+
+  it("checks expiration when asking to join and does not start after it has expired", async () => {
+    const soon = JSON.stringify({
+      ...JSON.parse(INVITATION_DETAILS),
+      expires_at: new Date(Date.now() + 60_000).toISOString(),
+    });
+    const { user, library } = open();
+    await paste(soon);
+    await user.click(await button("Review invitation"));
+    expect(await button("Ask to join")).toBeInTheDocument();
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 120_000);
+    await user.click(await button("Ask to join"));
+    expect(await screen.findByText("This invitation has expired. Ask on the other computer for a new invitation.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask to join" })).toBeNull();
+    expect(library.computers.done).toEqual([]);
+  });
+
+  it("does not start an expired reviewed invitation", async () => {
+    const expired = JSON.stringify({
+      ...JSON.parse(INVITATION_DETAILS),
+      expires_at: new Date(Date.now() - 60_000).toISOString(),
+    });
+    const { user } = open();
+    await paste(expired);
+    await user.click(await button("Review invitation"));
+    expect(await screen.findByText("This invitation has expired. Ask on the other computer for a new invitation.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask to join" })).toBeNull();
+  });
+
   it("refuses command text, unavailable setup and an already joined controller clearly", async () => {
     const { user } = open({ joinUnavailable: "This computer is not running the signed release named in the invitation." });
     await paste("curl -fsSL https://example.test/bridge-node.sh | sh");
@@ -704,8 +835,12 @@ describe("joining from typed invitation details", () => {
     const expired = openWindows({ joinRequiresManaged: true });
     await pasteWindows(new Date(Date.now() - 60_000).toISOString());
     await expired.user.click(await button("Review invitation"));
-    expect(await screen.findByText("The Bridge agent is not installed on this computer. Install the matching release first.")).toBeInTheDocument();
+    expect(await screen.findByText("This invitation has expired. Ask on the other computer for a new invitation.")).toBeVisible();
+    expect(screen.queryByText(/Install the matching release first/)).toBeNull();
     expect(screen.queryByRole("heading", { name: "Connect this computer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask to join" })).toBeNull();
+    expect(expired.library.managed.reviews).toEqual([]);
+    expect(expired.library.computers.done).toEqual([]);
     cleanup();
     const other = openWindows({
       joinUnavailable: "This computer already joined another controller. Disconnect from that controller before joining this one.",

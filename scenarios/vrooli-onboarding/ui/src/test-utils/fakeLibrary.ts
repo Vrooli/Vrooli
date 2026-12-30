@@ -16,6 +16,7 @@ import { FakeKeys } from "./fakeKeys";
 import { FakeManaged, type FakeManagedOptions } from "./fakeManaged";
 import { FakeFullSetup, type FakeFullSetupOptions } from "./fakeFullSetup";
 import { FakeQuestions, type FakeQuestionsOptions } from "./fakeQuestions";
+import { FakeReleaseDiscovery, type FakeReleaseDiscoveryOptions } from "./fakeReleaseDiscovery";
 import { FakeRules, type FakeRulesOptions } from "./fakeRules";
 import { FakeSupport, type FakeSupportOptions } from "./fakeSupport";
 
@@ -75,7 +76,7 @@ const PARTS: PartInit[] = [
 const TOOLS = Array.from({ length: 30 }, (_, i) => ({ id: `tool-${i}`, name: `Tool ${i + 1}`, line: i ? "Does one small thing" : "Cuts films into pieces", installed: i !== 3, neededBy: i ? [] : [{ id: "film-room", name: "Film Room", required: true }] }));
 const MORE_PARTS = ["store", "think", "speech", "make", "read", "link", "whole"];
 
-export interface FakeOptions extends FakeRulesOptions, FakeJobsOptions, FakeComputersOptions, FakeSupportOptions, FakeQuestionsOptions, FakeManagedOptions, FakeFullSetupOptions, FakeGitSourceOptions {
+export interface FakeOptions extends FakeRulesOptions, FakeJobsOptions, FakeComputersOptions, FakeSupportOptions, FakeQuestionsOptions, FakeManagedOptions, FakeFullSetupOptions, FakeGitSourceOptions, FakeReleaseDiscoveryOptions {
   /** How many apps a person has. 0, 6, 100 and 500 are the sizes that matter. */
   apps?: number;
   /** Records stops, and everything that cannot work without it. */
@@ -171,6 +172,7 @@ export class FakeLibrary {
   readonly support: FakeSupport;
   readonly managed: FakeManaged;
   readonly fullSetup: FakeFullSetup;
+  readonly release: FakeReleaseDiscovery;
   readonly gitSource: FakeGitSource;
   trying?: World;
   wentHome?: World;
@@ -192,6 +194,7 @@ export class FakeLibrary {
     this.support = new FakeSupport(options, this.computer);
     this.managed = new FakeManaged(options, this.computer);
     this.fullSetup = new FakeFullSetup(options, this.computer);
+    this.release = new FakeReleaseDiscovery(this.computer, options);
     this.gitSource = new FakeGitSource(options, (planId) => {
       this.plans.set(planId, [wishOf({ case: "addApp", value: { appId: "paint-box" } })]);
     });
@@ -477,7 +480,9 @@ export class FakeLibrary {
   private answerPlan = (wishes: Wish[], planId = `plan-${this.plans.size + 1}`): PlanChangeResponse => {
     this.awake();
     if (!this.plans.has(planId)) this.plans.set(planId, wishes);
-    return create(PlanChangeResponseSchema, { ...this.head(), planId, planDigest: planId, ...this.plan(wishes) });
+    return create(PlanChangeResponseSchema, {
+      ...this.head(), planId, planDigest: planId, desktop: this.site().desktop, ...this.plan(wishes),
+    });
   };
 
   private start(wishes: Wish[]): string {
@@ -506,6 +511,7 @@ export class FakeLibrary {
     this.support.routes(router);
     this.managed.routes(router);
     this.fullSetup.routes(router);
+    this.release.routes(router);
     this.gitSource.routes(router);
     const { head } = this;
     router.service(LibraryService, {
