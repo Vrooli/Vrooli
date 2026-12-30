@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	repocontract "github.com/vrooli/repo-contract-go"
+	"github.com/vrooli/vrooli/internal/shell"
 )
 
 type goListPackage struct {
@@ -148,7 +149,7 @@ func ResolveGoCompilerInputClosure(options GoCompilerInputOptions) (GoCompilerIn
 	if options.PackageListJSON != nil {
 		output = options.PackageListJSON
 	} else {
-		output, err = cmd.Output()
+		output, err = shell.CommandOutput(cmd)
 	}
 	if err != nil {
 		if contextErr := ctx.Err(); contextErr != nil {

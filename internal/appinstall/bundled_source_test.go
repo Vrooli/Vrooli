@@ -234,7 +234,11 @@ func (b *bundledComputer) apply(apps *Apps, wish Wish) (Outcome, Plan, error) {
 
 func TestBundledCatalogOfficialInstallUpdateRollbackAndOfflineReopen(t *testing.T) {
 	b := newBundledComputer(t)
+	b.http = &http.Client{Transport: countingTransport{calls: &b.calls}}
 	first := b.stagePackage(component.VrooliPublisher, b.baseTime(1), "one", "https://example.test/package")
+	if first.signed.Entry.ID != app || first.signed.Entry.Publisher != component.VrooliPublisher || !first.signed.Entry.HasDesktopProof() {
+		t.Fatalf("first catalog release = %+v", first.signed.Entry)
+	}
 	cat1 := b.catalog(first)
 	apps := b.apps(cat1)
 	offer := b.look(apps)
@@ -256,6 +260,7 @@ func TestBundledCatalogOfficialInstallUpdateRollbackAndOfflineReopen(t *testing.
 	if look.Origin == "" || look.Installed == nil || !look.Installed.Included || !look.Installed.Qualified {
 		t.Fatalf("installed official bundled app = %+v", look)
 	}
+	installedFirst := look.Installed.ID
 	provenance, err := apps.Provenance(context.Background(), app)
 	if err != nil || !provenance.Installed || provenance.Kind != SourceOfficial || provenance.Publisher != component.VrooliPublisher {
 		t.Fatalf("official provenance = %+v, %v", provenance, err)
@@ -277,14 +282,25 @@ func TestBundledCatalogOfficialInstallUpdateRollbackAndOfflineReopen(t *testing.
 	}
 
 	second := b.stagePackage(component.VrooliPublisher, b.baseTime(2), "two", "https://example.test/package")
+	if second.signed.Entry.ID != app || second.signed.Entry.Publisher != component.VrooliPublisher || !second.signed.Entry.HasDesktopProof() || second.signed.Entry.SHA256 == first.signed.Entry.SHA256 || !second.released.After(first.released) {
+		t.Fatalf("second catalog release = %+v", second.signed.Entry)
+	}
 	cat2 := b.catalog(second)
 	updated := b.apps(cat2)
 	if look := b.look(updated); look.Update != UpdateAvailable {
 		t.Fatalf("update state = %+v", look)
 	}
-	outcome, plan, err := b.apply(updated, Wish{Action: ActionUpdate, App: app})
-	if err != nil || outcome.Sentence == "" || plan.To == nil || !plan.To.Included || !plan.To.Qualified {
-		t.Fatalf("official update = %+v, %+v, %v", outcome, plan, err)
+	wish = Wish{Action: ActionUpdate, App: app}
+	review, err := updated.Plan(context.Background(), wish)
+	if err != nil || review.Blocked != "" || review.From == nil || review.From.ID != installedFirst || review.To == nil || review.To.ID == installedFirst || !review.To.Included || !review.To.Qualified || !review.To.ReleasedAt.Equal(second.released) {
+		t.Fatalf("official update review = %+v, %v", review, err)
+	}
+	if b.running() != "one" || b.data("notes") != "saved work" {
+		t.Fatalf("review changed state: running %q, notes %q", b.running(), b.data("notes"))
+	}
+	outcome, err := updated.Apply(context.Background(), wish, review.Digest, nil)
+	if err != nil || outcome.Sentence == "" {
+		t.Fatalf("official update = %+v, %v", outcome, err)
 	}
 	if b.running() != "two" || b.data("notes") != "saved work" {
 		t.Fatalf("after official update running %q, notes %q", b.running(), b.data("notes"))
@@ -295,9 +311,17 @@ func TestBundledCatalogOfficialInstallUpdateRollbackAndOfflineReopen(t *testing.
 	if look := b.look(reopened); look.Previous == nil || look.Installed == nil || !look.Installed.Qualified {
 		t.Fatalf("installed after catalog update = %+v", look)
 	}
-	outcome, plan, err = b.apply(reopened, Wish{Action: ActionGoBack, App: app})
-	if err != nil || outcome.Sentence == "" || plan.To == nil || !plan.To.Qualified {
-		t.Fatalf("official go back = %+v, %+v, %v", outcome, plan, err)
+	wish = Wish{Action: ActionGoBack, App: app}
+	review, err = reopened.Plan(context.Background(), wish)
+	if err != nil || review.Blocked != "" || review.To == nil || review.To.ID != installedFirst || !review.To.Qualified {
+		t.Fatalf("official go back review = %+v, %v", review, err)
+	}
+	if b.running() != "two" || b.data("notes") != "saved work" {
+		t.Fatalf("go back review changed state: running %q, notes %q", b.running(), b.data("notes"))
+	}
+	outcome, err = reopened.Apply(context.Background(), wish, review.Digest, nil)
+	if err != nil || outcome.Sentence == "" {
+		t.Fatalf("official go back = %+v, %v", outcome, err)
 	}
 	if b.running() != "one" || b.data("notes") != "saved work" {
 		t.Fatalf("after official go back running %q, notes %q", b.running(), b.data("notes"))
@@ -305,6 +329,72 @@ func TestBundledCatalogOfficialInstallUpdateRollbackAndOfflineReopen(t *testing.
 	provenance, err = reopened.Provenance(context.Background(), app)
 	if err != nil || !provenance.Installed || provenance.Publisher != component.VrooliPublisher {
 		t.Fatalf("provenance after go back = %+v, %v", provenance, err)
+	}
+	if got := b.calls.Load(); got != 0 {
+		t.Fatalf("bundled catalog lifecycle made %d network requests", got)
+	}
+}
+
+// Changing the test fixture's release authority refuses the already installed
+// release bytes even when the next catalog edition keeps the same app id and
+// publisher name. Only the fixture trust anchor and release key change.
+func TestBundledCatalogChangedReleaseAuthorityRefusesInstalledBytes(t *testing.T) {
+	b := newBundledComputer(t)
+	b.http = &http.Client{Transport: countingTransport{calls: &b.calls}}
+	first := b.stagePackage(component.VrooliPublisher, b.baseTime(1), "one", "https://example.test/package")
+	cat1 := b.catalog(first)
+	apps := b.apps(cat1)
+	if _, _, err := b.apply(apps, Wish{Action: ActionAdd, App: app}); err != nil {
+		t.Fatal(err)
+	}
+	if b.running() != "one" {
+		t.Fatalf("running = %q", b.running())
+	}
+	writeFiles(t, dataIn(b.home), map[string]string{"notes": "saved work"})
+	installed := b.look(apps).Installed
+	if installed == nil {
+		t.Fatal("first release was not installed")
+	}
+
+	// Same app id and publisher, genuinely newer signed bytes, but a different
+	// fixture release authority signs the second edition.
+	newKey := releasetest.NewKey(t)
+	b.key = newKey
+	must(t, os.WriteFile(filepath.Join(b.repo, "install", "vrooli-release.pub"), newKey.PublicPEM, 0o644))
+	second := b.stagePackage(component.VrooliPublisher, b.baseTime(2), "two", "https://example.test/package")
+	if second.signed.Entry.ID != app || second.signed.Entry.Publisher != installed.Publisher || second.signed.Entry.Publisher != component.VrooliPublisher || !second.signed.Entry.HasDesktopProof() || !second.released.After(first.released) {
+		t.Fatalf("second authority release = %+v, installed %+v", second.signed.Entry, installed)
+	}
+	cat2 := b.catalog(second)
+	updated := b.apps(cat2)
+
+	// The installed release was signed by the old authority, so it is unreadable
+	// under the new one and the new catalog offer cannot replace it.
+	library, err := updated.Library(context.Background())
+	if err != nil {
+		t.Fatalf("library after authority change = %v", err)
+	}
+	if reason := library.Unreadable[app]; !strings.Contains(reason, "key") {
+		t.Fatalf("installed bytes refusal = %q", reason)
+	}
+	for _, item := range library.Apps {
+		if item.ID == app && item.Installed != nil {
+			t.Fatalf("installed old authority bytes were still accepted: %+v", item)
+		}
+	}
+	blocked := Wish{Action: ActionUpdate, App: app}
+	if _, err := updated.Plan(context.Background(), blocked); err == nil || !strings.Contains(err.Error(), "different installation") {
+		t.Fatalf("update under changed authority = %v", err)
+	}
+	oldStageSource := Wish{Action: ActionUpdate, App: app, Source: first.stage}
+	if _, err := updated.Plan(context.Background(), oldStageSource); err == nil || !strings.Contains(err.Error(), "different installation") || strings.Contains(err.Error(), first.stage) {
+		t.Fatalf("old authority source update = %v", err)
+	}
+	if _, err := updated.InspectSource(context.Background(), app, first.stage); err == nil || !strings.Contains(err.Error(), "right key") || strings.Contains(err.Error(), first.stage) {
+		t.Fatalf("old authority inspect = %v", err)
+	}
+	if b.running() != "one" || b.data("notes") != "saved work" || b.calls.Load() != 0 {
+		t.Fatalf("after changed authority refusal running %q, notes %q, calls %d", b.running(), b.data("notes"), b.calls.Load())
 	}
 }
 

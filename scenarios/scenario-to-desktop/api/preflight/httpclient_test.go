@@ -390,3 +390,15 @@ func TestServiceStartJanitor(t *testing.T) {
 		service.StartJanitor()
 	})
 }
+
+func TestReadyStopsAtStartupFailure(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"ready":false,"startup_failure":1,"details":{"api":{"ready":false,"message":"exit status 1"}}}`))
+	}))
+	defer server.Close()
+	client := NewHTTPRuntimeClient(server.URL, "", nil)
+	got, waited, err := client.Ready(Request{StartServices: true}, 2*time.Second)
+	if err != nil || got.Ready || got.StartupFailure != 1 || waited != 0 || got.Details["api"].Message != "exit status 1" {
+		t.Fatalf("expected immediate startup failure and diagnostics, got %+v after %ds, err=%v", got, waited, err)
+	}
+}

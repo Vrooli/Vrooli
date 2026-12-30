@@ -43,11 +43,13 @@ func execute(ctx context.Context, args []string) error {
 		fmt.Fprintln(fs.Output(), "Qualified stages use identity, prepare, run and accept. Use --stage alone for a local check.")
 		fmt.Fprintln(fs.Output(), "worker-preflight is a read-only, rerunnable check of developer-only Windows release worker prerequisites.")
 		fmt.Fprintln(fs.Output(), "A trusted private catalog can be extracted with prepare-from-private-desktop-catalog and reassembled after accept with reassemble-private-desktop-catalog.")
+		fmt.Fprintln(fs.Output(), "compare-desktop-catalogs is a read-only release gate between two caller-pinned desktop catalogs; it never authorizes transfer.")
 		fmt.Fprintln(fs.Output(), "Usage: vrooli-app-check "+mode+" [options]")
 		fs.PrintDefaults()
 	}
 	var stages []string
 	var worker, workerHash, request, requestHash, result, resultHash, out, cli, catalog, layoutSHA string
+	var fromCatalog, fromLayoutSHA, toCatalog, toLayoutSHA string
 	if mode == "prepare" || mode == "accept" || mode == "check" || mode == "reassemble-private-desktop-catalog" {
 		fs.Func("stage", "absolute unsigned stage directory. Repeat in the same order for each app", func(v string) error { stages = append(stages, v); return nil })
 	}
@@ -72,6 +74,12 @@ func execute(ctx context.Context, args []string) error {
 	if mode == "prepare-from-private-desktop-catalog" || mode == "reassemble-private-desktop-catalog" {
 		fs.StringVar(&catalog, "catalog", "", "absolute trusted private desktop catalog directory")
 		fs.StringVar(&layoutSHA, "layout-sha256", "", "trusted layout SHA-256 from the reviewed catalog build")
+	}
+	if mode == "compare-desktop-catalogs" {
+		fs.StringVar(&fromCatalog, "from-catalog", "", "absolute installed desktop catalog directory")
+		fs.StringVar(&fromLayoutSHA, "from-layout-sha256", "", "caller-pinned installed layout SHA-256")
+		fs.StringVar(&toCatalog, "to-catalog", "", "absolute candidate desktop catalog directory")
+		fs.StringVar(&toLayoutSHA, "to-layout-sha256", "", "caller-pinned candidate layout SHA-256")
 	}
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -142,7 +150,16 @@ func execute(ctx context.Context, args []string) error {
 			return err
 		}
 		return json.NewEncoder(os.Stdout).Encode(assembled)
+	case "compare-desktop-catalogs":
+		comparison, err := apppackage.CompareDesktopCatalogs(ctx, apppackage.CompareDesktopCatalogsRequest{
+			From: apppackage.DesktopCatalogInput{Catalog: fromCatalog, LayoutSHA256: fromLayoutSHA},
+			To:   apppackage.DesktopCatalogInput{Catalog: toCatalog, LayoutSHA256: toLayoutSHA},
+		})
+		if encodeErr := json.NewEncoder(os.Stdout).Encode(comparison); encodeErr != nil {
+			return encodeErr
+		}
+		return err
 	default:
-		return errors.New("choose identity, prepare, run, accept, worker-preflight, prepare-from-private-desktop-catalog or reassemble-private-desktop-catalog")
+		return errors.New("choose identity, prepare, run, accept, worker-preflight, prepare-from-private-desktop-catalog, reassemble-private-desktop-catalog or compare-desktop-catalogs")
 	}
 }

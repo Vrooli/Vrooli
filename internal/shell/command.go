@@ -172,15 +172,42 @@ func CommandWithDefaults(spec Spec) *exec.Cmd {
 }
 
 func Run(spec Spec) error {
-	return CommandWithDefaults(spec).Run()
+	return RunCommand(CommandWithDefaults(spec))
+}
+
+// RunCommand executes a fully prepared foreground command without replacing
+// the caller's pinned toolchain environment or stream choices.
+func RunCommand(cmd *exec.Cmd) error {
+	release, err := prepareGoWork(cmd)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return cmd.Run()
 }
 
 func Output(spec Spec) ([]byte, error) {
-	return Command(spec).Output()
+	return CommandOutput(Command(spec))
+}
+
+// CommandOutput is RunCommand with exec.Cmd.Output's diagnostic handling.
+func CommandOutput(cmd *exec.Cmd) ([]byte, error) {
+	release, err := prepareGoWork(cmd)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return cmd.Output()
 }
 
 func CombinedOutput(spec Spec) ([]byte, error) {
-	return Command(spec).CombinedOutput()
+	cmd := Command(spec)
+	release, err := prepareGoWork(cmd)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return cmd.CombinedOutput()
 }
 
 func LookPath(name string) (string, error) {

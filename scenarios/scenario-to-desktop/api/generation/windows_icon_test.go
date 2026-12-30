@@ -194,16 +194,35 @@ func TestGeneratorWindowsIconContractHasNoDrift(t *testing.T) {
 	for _, want := range []string{
 		`"icon": "assets/icon.ico"`,
 		`"installerIcon": "assets/icon.ico"`,
-		`"uninstallerIcon": "assets/icon.ico"`,
 		`"icon": "assets/icon.png"`,
 	} {
 		if !strings.Contains(template, want) {
 			t.Fatalf("package.json.template missing %s", want)
 		}
 	}
+	if strings.Contains(template, `"uninstallerIcon"`) {
+		t.Fatal("package.json.template must not configure nsis.uninstallerIcon; it emits an unmeasured uninstallerIcon.ico")
+	}
 	winBlock := regexp.MustCompile(`(?s)"win":\s*\{(.*?)\n    \}`).FindStringSubmatch(template)
 	if winBlock == nil || !strings.Contains(winBlock[1], `"icon": "assets/icon.ico"`) {
 		t.Fatal("Windows executable icon is not assets/icon.ico")
+	}
+	nsisBlock := regexp.MustCompile(`(?s)"nsis":\s*\{(.*?)\n    \}`).FindStringSubmatch(template)
+	if nsisBlock == nil || !strings.Contains(nsisBlock[1], `"installerIcon": "assets/icon.ico"`) {
+		t.Fatal("NSIS installerIcon is not assets/icon.ico")
+	}
+	if strings.Contains(nsisBlock[1], "uninstallerIcon") {
+		t.Fatal("NSIS block must not request uninstallerIcon")
+	}
+	includeBytes, err := os.ReadFile(filepath.Join("..", "..", "templates", "vanilla", "scripts", "installer.nsh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	include := string(includeBytes)
+	for _, want := range []string{"!ifdef UNINSTALLER_ICON", "!error", "nsis.uninstallerIcon", "MUI_UNICON"} {
+		if !strings.Contains(include, want) {
+			t.Fatalf("installer.nsh missing uninstallerIcon guard text %q", want)
+		}
 	}
 	mainBytes, err := os.ReadFile(filepath.Join("..", "..", "templates", "vanilla", "main.ts"))
 	if err != nil {

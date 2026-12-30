@@ -52,7 +52,7 @@ func (p windowsProject) Generate(_ context.Context, root, app, platform string) 
 		"package.json":       fmt.Sprintf(`{"name":"%s-desktop","license":"TEST","version":"1.2.3","main":"dist/main.js","scripts":{"dist:win":"npm run build && electron-builder --win"},"build":{"appId":"com.vrooli.%s","nsis":{"license":"assets/license.txt"},"win":{"target":[{"target":"nsis","arch":["x64"]}]}}}`, app, app),
 		"assets/license.txt": testLicenseNotice,
 		"src/main.ts":        "export {}",
-		"bundle/bundle.json": fmt.Sprintf(`{"app":{"scenario":%q}}`, app),
+		"bundle/bundle.json": fmt.Sprintf(`{"app":{"scenario":%q,"version":"1.2.3"}}`, app),
 	})
 }
 

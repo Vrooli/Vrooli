@@ -3,6 +3,23 @@
   "name": "whisper",
   "storage": {
     "entries": {
+      "legacy_user_models": {
+        "rung": "pinned",
+        "platforms": [
+          "linux"
+        ],
+        "path": "$USER_HOME/.whisper/models",
+        "kind": "dir",
+        "class": "state",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "The older local and container installations share model files, including root-owned weights. They are outside managed tier eviction and may be the only offline copy.",
+        "budget": {
+          "max_bytes": "10GiB",
+          "rationale": "Review unexpected downloads above the observed 9.2 GiB. Verify model identity and owner access before migration."
+        }
+      },
       "medium-model-cache": {
         "rung": "relocatable",
         "kind": "dir",

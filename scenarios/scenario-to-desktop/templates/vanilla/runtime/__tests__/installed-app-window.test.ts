@@ -1,11 +1,16 @@
 import { createHmac } from "node:crypto";
 import { EventEmitter } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { InstalledAppWindows, installedAppHandler } from "../installed-app-window";
-import { SECURE_DESKTOP_URL } from "../secure-custom-scheme";
+import { SECURE_DESKTOP_SCHEME, SECURE_DESKTOP_URL } from "../secure-custom-scheme";
 
 const desktop = vi.hoisted(() => ({
-    contents: { on: vi.fn(), setWindowOpenHandler: vi.fn() },
+    contents: { on: vi.fn(), setWindowOpenHandler: vi.fn(), getURL: () => "vrooli-desktop://desktop/",
+        isDestroyed: () => false, mainFrame: { url: "vrooli-desktop://desktop/" } },
+    showSaveDialogSync: vi.fn(),
     partition: {
         setPermissionRequestHandler: vi.fn(), setPermissionCheckHandler: vi.fn(), on: vi.fn(),
         protocol: { handle: vi.fn(), unhandle: vi.fn() }, webRequest: { onBeforeRequest: vi.fn() },
@@ -28,9 +33,12 @@ vi.mock("electron", async () => {
         show = desktop.show;
         focus = desktop.focus;
         isMinimized = () => false;
+        isVisible = () => true;
+        isFocused = () => true;
         isDestroyed = () => false;
         destroy = () => this.emit("closed");
     },
+    dialog: { showSaveDialogSync: desktop.showSaveDialogSync },
     session: { fromPartition: () => desktop.partition },
     };
 });
@@ -124,5 +132,174 @@ describe("installed desktop applications", () => {
         expect(request).toHaveBeenLastCalledWith("/apps/stop", {
             method: "POST", body: { app, instance: active.instance },
         });
+    });
+
+    it("proxies the live-change watch POST with same authority, private identity, and no cache", async () => {
+        const requests: Request[] = [];
+        let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+        const send = vi.fn(async (req: RequestInfo | URL, init?: RequestInit) => {
+            requests.push(new Request(req, init));
+            return new Response(new ReadableStream<Uint8Array>({
+                start(value) { controller = value; },
+            }), {
+                headers: {
+                    "Content-Type": "application/json",
+                    "Set-Cookie": "private=1",
+                    "X-Vrooli-Desktop-App-Token": "secret",
+                    "X-Vrooli-Desktop-Renderer": "leaked-proof",
+                },
+            });
+        });
+        const handle = installedAppHandler(key, app, active, send);
+        const endpoint = "/vrooli.live_change.v1.ChangeFeedService/WatchChanges?after=cursor%2F1";
+        const response = await handle(new Request(SECURE_DESKTOP_URL + endpoint.slice(1), {
+            method: "POST",
+            body: '{"after":"cursor/1"}',
+            headers: {
+                "Content-Type": "application/connect+json",
+                Origin: "https://unrelated.invalid",
+                Host: "unrelated.invalid",
+                Cookie: "untrusted",
+                Authorization: "Bearer untrusted",
+                "X-Vrooli-Desktop-Renderer": "forged",
+                "X-Vrooli-Desktop-App-Token": "untrusted",
+            },
+        }));
+        expect(response.status).toBe(200);
+        expect(response.headers.get("Cache-Control")).toBe("no-store");
+        for (const name of ["Set-Cookie", "X-Vrooli-Desktop-App-Token", "X-Vrooli-Desktop-Renderer"]) {
+            expect(response.headers.get(name)).toBeNull();
+        }
+        const forwarded = requests[0];
+        if (!forwarded) throw new Error("forwarded request missing");
+        expect(forwarded.url).toBe("http://127.0.0.1:18765" + endpoint);
+        expect(forwarded.method).toBe("POST");
+        expect(forwarded.cache).toBe("no-store");
+        expect(forwarded.headers.get("Origin")).toBe("http://127.0.0.1:18765");
+        expect(forwarded.headers.get("Host")).toBeNull();
+        expect(forwarded.headers.get("Sec-Fetch-Site")).toBe("same-origin");
+        for (const name of ["Cookie", "Authorization", "X-Vrooli-Desktop-App-Token"]) {
+            expect(forwarded.headers.get(name)).toBeNull();
+        }
+        const proof = forwarded.headers.get("X-Vrooli-Desktop-Renderer");
+        expect(proof).not.toBeNull();
+        if (proof === null) throw new Error("renderer proof header missing");
+        const [stamp, nonce, signature] = proof.split(".");
+        if (!stamp || !nonce || !signature) throw new Error("renderer proof header malformed");
+        expect(signature).toBe(createHmac("sha256", createHmac("sha256", key)
+            .update(["installed-app", app, active.instance].join("\n")).digest())
+            .update([stamp, nonce, "POST", "127.0.0.1:18765", endpoint].join("\n")).digest("hex"));
+        expect(await forwarded.text()).toBe('{"after":"cursor/1"}');
+        if (!controller) throw new Error("response stream missing");
+        controller.enqueue(new TextEncoder().encode('{"cursor":"next"}'));
+        controller.close();
+        expect(await response.json()).toEqual({ cursor: "next" });
+    });
+
+    it("propagates cancellation and reports app errors without caching", async () => {
+        let started: (() => void) | undefined;
+        const ready = new Promise<void>(resolve => { started = resolve; });
+        let forwardedSignal: AbortSignal | undefined;
+        const pendingSend = vi.fn((req: RequestInfo | URL, init?: RequestInit) => {
+            const request = new Request(req, init);
+            forwardedSignal = request.signal;
+            started?.();
+            return new Promise<Response>((_resolve, reject) => {
+                request.signal.addEventListener("abort", () => reject(
+                    request.signal.reason ?? new DOMException("Aborted", "AbortError"),
+                ), { once: true });
+            });
+        });
+        const handle = installedAppHandler(key, app, active, pendingSend);
+        const renderer = new AbortController();
+        const pending = handle(new Request(SECURE_DESKTOP_URL + "api/slow", {
+            method: "POST", body: "{}", signal: renderer.signal,
+        }));
+        await ready;
+        renderer.abort();
+        await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+        expect(forwardedSignal?.aborted).toBe(true);
+
+        const denied = installedAppHandler(key, app, active, vi.fn(async () => new Response("denied", { status: 403 })));
+        const deniedResponse = await denied(new Request(SECURE_DESKTOP_URL + "api"));
+        expect(deniedResponse.status).toBe(403);
+        expect(await deniedResponse.text()).toBe("denied");
+        expect(deniedResponse.headers.get("Cache-Control")).toBe("no-store");
+
+        const failed = installedAppHandler(key, app, active, vi.fn(async () => {
+            throw new Error("ECONNREFUSED");
+        }));
+        const failure = await failed(new Request(SECURE_DESKTOP_URL + "api"));
+        expect(failure.status).toBe(502);
+        expect(failure.headers.get("Cache-Control")).toBe("no-store");
+    });
+
+    it("aborts active long polls and removes the protocol guard when its window closes", async () => {
+        let started: (() => void) | undefined;
+        const ready = new Promise<void>(resolve => { started = resolve; });
+        let forwardedSignal: AbortSignal | undefined;
+        const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+            const request = new Request(input, init);
+            forwardedSignal = request.signal;
+            started?.();
+            return new Promise<Response>((_resolve, reject) => {
+                request.signal.addEventListener("abort", () => reject(
+                    request.signal.reason ?? new DOMException("Aborted", "AbortError"),
+                ), { once: true });
+            });
+        });
+        try {
+            const apps = new InstalledAppWindows();
+            const request = vi.fn().mockResolvedValue(active);
+            await apps.open({ request }, app);
+            const handleCall = desktop.partition.protocol.handle.mock.calls.at(-1);
+            if (!handleCall) throw new Error("protocol handler missing");
+            const handle = handleCall[1] as (request: Request) => Promise<Response>;
+            const pending = handle(new Request(
+                SECURE_DESKTOP_URL + "vrooli.live_change.v1.ChangeFeedService/WatchChanges",
+                { method: "POST", body: "{}" },
+            ));
+            await ready;
+            const instance = desktop.instances.at(-1);
+            if (!instance) throw new Error("application window missing");
+            instance.emit("closed");
+            await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+            expect(forwardedSignal?.aborted).toBe(true);
+            expect(desktop.partition.protocol.unhandle).toHaveBeenCalledWith(SECURE_DESKTOP_SCHEME);
+            expect(desktop.partition.webRequest.onBeforeRequest).toHaveBeenLastCalledWith(null);
+        } finally {
+            fetchSpy.mockRestore();
+        }
+    });
+
+    it("routes an export download through a native Save As picker bound to its window", async () => {
+        const apps = new InstalledAppWindows();
+        const request = vi.fn().mockResolvedValue(active);
+        await apps.open({ request }, app);
+        const instance = desktop.instances.at(-1);
+        if (!instance) throw new Error("application window missing");
+        const downloadCalls = desktop.partition.on.mock.calls.filter(call => call[0] === "will-download");
+        const downloadCall = downloadCalls.at(-1);
+        if (!downloadCall) throw new Error("download handler missing");
+        const listener = downloadCall[1] as (event: { preventDefault(): void }, item: unknown, contents: unknown) => void;
+        const dir = mkdtempSync(join(tmpdir(), "installed-export-"));
+        try {
+            const destination = join(dir, "workspace.json");
+            desktop.showSaveDialogSync.mockReturnValueOnce(destination);
+            const setSavePath = vi.fn();
+            const event = { preventDefault: vi.fn() };
+            const item = {
+                getURL: () => "blob:vrooli-desktop://desktop/123e4567-e89b-12d3-a456-426614174000",
+                getURLChain: () => ["blob:vrooli-desktop://desktop/123e4567-e89b-12d3-a456-426614174000"],
+                getFilename: () => "workspace.json", getMimeType: () => "application/json",
+                getTotalBytes: () => 128, getReceivedBytes: () => 0, getState: () => "progressing",
+                hasUserGesture: () => true, setSavePath,
+            };
+            listener(event, item, (instance as unknown as { webContents: unknown }).webContents);
+            expect(event.preventDefault).not.toHaveBeenCalled();
+            expect(setSavePath).toHaveBeenCalledWith(destination);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
     });
 });

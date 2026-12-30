@@ -10,7 +10,7 @@ tasks:
     summary: Build the Wails in-process application
     cmds:
       - mkdir -p "{{.BIN_DIR}}"
-      - go build -tags {{.BUILD_TAGS}} -trimpath -buildvcs=false -ldflags="-w -s" -o "{{.BIN_DIR}}/{{.APP_NAME}}"
+      - go build -tags {{.BUILD_TAGS}} -trimpath -buildvcs=false -ldflags={{GO_LINKER_FLAGS}} -o "{{.BIN_DIR}}/{{.APP_NAME}}"
 
   package:
     summary: Package the Wails application binary for scenario-to-desktop

@@ -15,7 +15,6 @@ import (
 
 	apilifecycle "github.com/vrooli/api-core/lifecycle"
 	"github.com/vrooli/envkit-go"
-	repocontract "github.com/vrooli/repo-contract-go"
 
 	platform "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/config"
@@ -220,7 +219,7 @@ func (r *Runner) runForegroundStepProcess(ctx context.Context, item scenario.Sce
 		cmd.Cancel = func() error { return platform.SignalProcessGroup(cmd.Process.Pid, true) }
 		cmd.WaitDelay = 5 * time.Second
 	}
-	runErr = cmd.Run()
+	runErr = shell.RunCommand(cmd)
 	if retainedHook && runErr != nil && ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -455,19 +454,7 @@ func governedGoTempDir(env []string) string {
 	if existing := strings.TrimSpace(values.EnvValue(env, "GOTMPDIR")); existing != "" {
 		return ""
 	}
-	runtimeHome := strings.TrimSpace(values.EnvValue(env, "VROOLI_HOME"))
-	if runtimeHome == "" {
-		home := strings.TrimSpace(values.EnvValue(env, "HOME"))
-		if home == "" {
-			return ""
-		}
-		root, err := repocontract.VrooliUserRoot(home)
-		if err != nil {
-			return ""
-		}
-		runtimeHome = root
-	}
-	return filepath.Join(runtimeHome, "tmp", "go-work")
+	return shell.GoWorkRoot(env)
 }
 
 // runWithLifecycleLog opens the scenario lifecycle log file and invokes fn

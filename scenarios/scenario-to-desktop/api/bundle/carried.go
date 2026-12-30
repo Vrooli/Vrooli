@@ -45,7 +45,8 @@ func (p *DefaultPackager) stageCarriedPrograms(m *bundlemanifest.Manifest, appAb
 		for _, target := range row.Targets {
 			at := row.CarriedAt(target)
 			built, err := p.serviceCompiler.Compile(bundlemanifest.Service{ID: row.ID, Build: &bundlemanifest.BuildConfig{
-				Type: "go", SourceDir: service.Build.SourceDir, EntryPoint: row.Package, OutputPattern: path.Join("bin", at), Env: service.Build.Env,
+				Type: "go", SourceDir: service.Build.SourceDir, EntryPoint: row.Package, OutputPattern: path.Join("bin", at),
+				Args: append([]string(nil), service.Build.Args...), Env: service.Build.Env,
 			}}, strings.ReplaceAll(target, "/", "-"), compileRoot)
 			if err == nil {
 				err = isProgram(built)

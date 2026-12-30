@@ -111,6 +111,11 @@ func (s *Service) bundledInstaller(ctx context.Context, archiveRoot string, inte
 	if err != nil {
 		return "", empty, err
 	}
+	// The installed runtime reports the bundle version while the updater reads
+	// the Electron package. Never sign a candidate with two release identities.
+	if version, _ := appInfo["version"].(string); version == "" || version != notice["desktop.version"] {
+		return "", empty, errors.New("bundle version differs from the reviewed desktop package version")
+	}
 	if notice["desktop.license"] != meta["license"] || notice["desktop.notice_sha256"] != expected["LICENSE"] ||
 		notice["desktop.monetization"] != distribution {
 		return "", empty, errors.New("the publisher notice or distribution changed during desktop generation")

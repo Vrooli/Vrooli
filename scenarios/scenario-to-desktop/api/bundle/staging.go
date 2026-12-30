@@ -10,6 +10,7 @@ import (
 
 	"github.com/vrooli/envkit-go"
 	"github.com/vrooli/repo-contract-go/nativebuild"
+	"scenario-to-desktop-api/internal/buildflags"
 )
 
 // defaultCLIStager is the default implementation of CLIStager.
@@ -76,6 +77,10 @@ func (s *defaultCLIStager) Stage(bundleRoot, platform string) error {
 	args, err := nativebuild.GoArgs(runtimeDir, tmpPath, "./cmd/vrooli-shim", flags)
 	if err != nil {
 		return err
+	}
+	args, err = buildflags.EnsureArgvRuntimeHome(runtimeDir, args)
+	if err != nil {
+		return fmt.Errorf("prepare runtime home for vrooli shim: %w", err)
 	}
 	cmd := exec.Command("go", args...)
 	cmd.Dir = runtimeDir

@@ -1,4 +1,5 @@
-import type { ChildProcess } from "node:child_process";
+import { win32 } from "node:path";
+import { spawnSync, type ChildProcess } from "node:child_process";
 
 export function bundledRuntimeSpawnOptions(platform: NodeJS.Platform = process.platform): { detached: boolean; windowsHide?: boolean } {
     // The supervisor is a console executable. Keep it attached for cleanup
@@ -10,14 +11,33 @@ export function bundledRuntimeSpawnOptions(platform: NodeJS.Platform = process.p
     return { detached: true };
 }
 
+export function killWindowsProcessTree(pid: number): boolean {
+    try {
+        const systemRoot = process.env.SystemRoot;
+        if (!systemRoot || !win32.isAbsolute(systemRoot) || !Number.isSafeInteger(pid) || pid <= 0) return false;
+        const result = spawnSync(win32.join(systemRoot, "System32", "taskkill.exe"), ["/PID", String(pid), "/T", "/F"], {
+            windowsHide: true,
+            stdio: "ignore",
+            timeout: 5000,
+        });
+        return !result.error && result.status === 0;
+    } catch {
+        return false;
+    }
+}
+
 export function signalBundledRuntimeGroup(
     child: Pick<ChildProcess, "pid" | "kill">,
     signal: NodeJS.Signals,
     platform: NodeJS.Platform = process.platform,
     signalProcess: typeof process.kill = process.kill.bind(process),
+    killWindowsTree: (pid: number) => boolean = killWindowsProcessTree,
 ): void {
     if (!child.pid) return;
     if (platform === "win32") {
+        // Node's kill() terminates only the supervisor on Windows. Use the
+        // built-in tree terminator so bundled services cannot outlive it.
+        if (killWindowsTree(child.pid)) return;
         try { child.kill(signal); } catch { /* process already exited */ }
         return;
     }

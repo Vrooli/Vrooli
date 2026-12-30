@@ -115,7 +115,7 @@ func diagnoseGoModuleDrift(parent context.Context, invocation goBuildInvocation)
 	cmd.Env = invocation.Env
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	if err := cmd.Run(); err == nil {
+	if err := shell.RunCommand(cmd); err == nil {
 		return nil
 	}
 	return goModuleDriftDiagnostics(stderr.String())

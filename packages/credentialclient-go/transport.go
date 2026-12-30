@@ -3,6 +3,7 @@ package credentialclient
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os/exec"
@@ -10,6 +11,16 @@ import (
 
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 )
+
+// ErrRemoteResolveUnsupported reports that a credential value cannot be read
+// over the remote (SSH) transport. The ratified remote surface is metadata
+// (doctor, list, status) plus stdin-only provisioning. A value is resolved only
+// in-process inside the authority boundary — credentialauthority.Require, or a
+// credentialclient built with an Authority — so an agent obtains a VPS SSH key
+// or API key by resolving it locally, never by shelling out. There is therefore
+// no `credentials resolve` verb to spawn, and the transport must say so rather
+// than shell out to a command that was never implemented.
+var ErrRemoteResolveUnsupported = errors.New("credential resolve is not available over the remote transport; resolve the value in-process inside the authority boundary (credentialauthority.Require), and use status or stdin-only provision for remote metadata")
 
 type ClientOptions struct {
 	Authority       *credentialauthority.Authority
@@ -79,12 +90,12 @@ func (c *sshClient) Provision(ctx context.Context, request ProvisionRequest) (Pr
 	return ProvisionResponse{Identity: request.Identity, Field: request.Field, Version: status.Version, Provider: "ssh", Status: "provisioned"}, nil
 }
 
-func (c *sshClient) Resolve(ctx context.Context, identity, field string) (string, error) {
-	output, err := c.run(ctx, []string{"vrooli", "credentials", "resolve", "--identity", identity, "--field", field}, nil)
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(string(output)), nil
+func (c *sshClient) Resolve(context.Context, string, string) (string, error) {
+	// A value never crosses the remote transport. The CLI has no
+	// `credentials resolve` verb, so this used to spawn a command that does not
+	// exist. Report the unsupported operation instead; callers that need a value
+	// resolve it in-process against the authority.
+	return "", ErrRemoteResolveUnsupported
 }
 
 func (c *sshClient) Delete(ctx context.Context, identity, field string) error {

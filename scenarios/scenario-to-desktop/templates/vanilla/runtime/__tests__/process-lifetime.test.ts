@@ -39,6 +39,22 @@ describe("bundled runtime process lifetime", () => {
         expect(child.kill).not.toHaveBeenCalled();
     });
 
+    it("terminates the Windows supervisor process tree instead of only the parent", () => {
+        const child = { pid: 4321, kill: vi.fn() };
+        const killWindowsTree = vi.fn(() => true);
+        signalBundledRuntimeGroup(child, "SIGTERM", "win32", vi.fn() as typeof process.kill, killWindowsTree);
+        expect(killWindowsTree).toHaveBeenCalledWith(4321);
+        expect(child.kill).not.toHaveBeenCalled();
+    });
+
+    it("falls back to the direct Windows child if tree termination fails", () => {
+        const child = { pid: 4321, kill: vi.fn() };
+        const killWindowsTree = vi.fn(() => false);
+        signalBundledRuntimeGroup(child, "SIGKILL", "win32", vi.fn() as typeof process.kill, killWindowsTree);
+        expect(killWindowsTree).toHaveBeenCalledWith(4321);
+        expect(child.kill).toHaveBeenCalledWith("SIGKILL");
+    });
+
     it("falls back to the direct child if the owned process group is already gone", () => {
         const signalProcess = vi.fn(() => {
             throw new Error("process group no longer exists");

@@ -40,6 +40,48 @@ func whenFull(err error) error {
 		"The disk is full, so Vrooli could not finish. Make %s of room, then try again or start the app. Vrooli will resume the change.", Size(roomToFinish)))}
 }
 
+const (
+	busySentence           = "This app is being changed right now. Try again in a moment."
+	planChangedSentence    = "Something changed since you were asked, so nothing was done. Look at the changes again."
+	blockedSentence        = "This cannot be done now."
+	needsPersonSentence    = "A person has to say yes to this, in Vrooli."
+	removalChangedSentence = "The files changed during removal. The changed files were kept."
+)
+
+// FailureSentence returns the owner-approved sentence for a supported typed
+// app failure. It never derives text from an unknown error's message, so paths
+// and secrets in an unwrapped cause stay hidden.
+func FailureSentence(err error) (string, bool) {
+	if err == nil {
+		return "", false
+	}
+	var pathErr *appdata.DesktopPathError
+	if errors.As(err, &pathErr) {
+		return pathErr.Error(), true
+	}
+	var detail *DetailError
+	if errors.As(err, &detail) && detail.Sentence != "" {
+		return detail.Sentence.Error(), true
+	}
+	var refusal appdata.Refusal
+	if errors.As(err, &refusal) && refusal != "" {
+		return refusal.Error(), true
+	}
+	switch {
+	case errors.Is(err, ErrBusy):
+		return busySentence, true
+	case errors.Is(err, ErrPlanChanged):
+		return planChangedSentence, true
+	case errors.Is(err, ErrBlocked):
+		return blockedSentence, true
+	case errors.Is(err, ErrNeedsPerson):
+		return needsPersonSentence, true
+	case errors.Is(err, appdata.ErrRemovalChanged):
+		return removalChangedSentence, true
+	}
+	return "", false
+}
+
 var (
 	// ErrPlanChanged means that something moved between Plan and Apply.
 	ErrPlanChanged = errors.New("something changed since you were asked, so nothing was done")

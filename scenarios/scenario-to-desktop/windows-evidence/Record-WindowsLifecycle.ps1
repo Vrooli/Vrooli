@@ -1026,6 +1026,42 @@ function Resolve-OwnedCaptureBackend {
     return $backend
 }
 
+function Get-SanitizedCaptureFailureClass {
+    param([string]$Text)
+    $value = ''
+    if ($null -ne $Text) { $value = [string]$Text }
+    if ([string]::IsNullOrWhiteSpace($value)) { return 'no_diagnostic' }
+    $lower = $value.ToLowerInvariant()
+    if ($lower -match 'no such window|invalid.*(hwnd|handle|window)|window.*(closed|destroy|missing|not found|lost)|hwnd.*(invalid|not found|closed)|gfxcapture.*(fail|error)|capture.*window') { return 'window_unavailable' }
+    if ($lower -match 'dimension|width|height|not divisible|invalid size|resolution|scale.*(fail|error)|aspect') { return 'frame_dimensions' }
+    if ($lower -match 'pixel format|pix_fmt|bgra|yuv420p|unsupported.*format|format.*(not support|invalid)') { return 'pixel_format' }
+    if ($lower -match 'encoder|libx264|x264|codec|avcodec|malloc|out of memory|cannot allocate') { return 'encoder_error' }
+    if ($lower -match 'permission denied|no space|disk|write.*(fail|error)|error opening output|output.*(fail|error)|could not open') { return 'output_write' }
+    if ($lower -match 'timeout|timed out|hang') { return 'timeout' }
+    return 'ffmpeg_error'
+}
+
+function Set-OwnedFailureDiagnostic {
+    param([hashtable]$Context, [string]$Stage, [string]$FailureClass, [int]$ExitCode = -1, [int]$Width = 0, [int]$Height = 0)
+    if ($null -eq $Context) { return }
+    if ($null -ne $Context['failure']) { return }
+    $safeStage = [string]$Stage
+    if ([string]::IsNullOrWhiteSpace($safeStage) -or $safeStage -notmatch '^[a-z0-9_]{1,32}$') { $safeStage = 'capture' }
+    $safeClass = [string]$FailureClass
+    if ([string]::IsNullOrWhiteSpace($safeClass) -or $safeClass -notmatch '^[a-z0-9_]{1,48}$') { $safeClass = 'unknown' }
+    $entry = [ordered]@{
+        stage = $safeStage
+        class = $safeClass
+        exit_code = [int]$ExitCode
+        incomplete = $true
+    }
+    if ($Width -gt 0 -and $Height -gt 0) {
+        $entry['width'] = [int]$Width
+        $entry['height'] = [int]$Height
+    }
+    $Context['failure'] = $entry
+}
+
 function Start-OwnedCaptureSegment {
     param([hashtable]$Context, [hashtable]$Candidate)
     # Revalidate live process, handle, session, safe path and pinned hash before
@@ -1121,21 +1157,28 @@ function Start-OwnedCaptureSegment {
         width = 0
         height = 0
         exitCode = 0
-        errorText = ''
+        failureStage = ''
+        failureClass = ''
+        finalize = 'running'
     }
     Start-Sleep -Milliseconds 600
     if ($proc.HasExited) {
         $early = ''
         try { $early = [string]$stderrTask.Result } catch { }
-        $early = $early.Trim()
-        if ($early.Length -gt 500) { $early = $early.Substring(0, 500) }
-        $segment['exitCode'] = [int]$proc.ExitCode
-        $segment['errorText'] = $early
+        $failureClass = Get-SanitizedCaptureFailureClass -Text $early
+        $exitCode = -1
+        try { $exitCode = [int]$proc.ExitCode } catch { }
+        $segment['exitCode'] = $exitCode
+        $segment['failureStage'] = 'start'
+        $segment['failureClass'] = $failureClass
+        $segment['finalize'] = 'exited_early'
         $segment['wallEndMs'] = $wallStart
         [void]$Context['segments'].Add($segment)
+        Update-OwnedSegmentMediaInfo -Context $Context -Segment $segment
+        Set-OwnedFailureDiagnostic -Context $Context -Stage 'start' -FailureClass $failureClass -ExitCode $exitCode -Width ([int]$segment['width']) -Height ([int]$segment['height'])
         $Context['activeSegment'] = $null
         $Context['activeTarget'] = $null
-        throw "app-window ffmpeg exited before recording began: $early"
+        throw ("app-window ffmpeg exited before recording began (stage=start, class={0}, exit={1})" -f $failureClass, $exitCode)
     }
     $Context['activeSegment'] = $segment
     $Context['activeTarget'] = $Candidate
@@ -1149,27 +1192,40 @@ function Stop-OwnedCaptureSegment {
     if ($null -eq $segment) { return }
     $Context['activeSegment'] = $null
     $proc = $segment['proc']
+    $finalize = 'missing'
     if ($null -ne $proc -and -not $proc.HasExited) {
         try {
             $proc.StandardInput.WriteLine('q')
             $proc.StandardInput.Close()
         }
         catch { }
-        if (-not $proc.WaitForExit(15000)) {
+        if ($proc.WaitForExit(15000)) {
+            $finalize = 'graceful'
+        }
+        else {
+            $finalize = 'forced_kill'
             try { $proc.Kill() } catch { }
             try { $proc.WaitForExit() } catch { }
+            if ([string]$segment['failureClass'] -eq '') {
+                $segment['failureStage'] = 'stop'
+                $segment['failureClass'] = 'graceful_stop_timeout'
+            }
+            Set-OwnedFailureDiagnostic -Context $Context -Stage 'stop' -FailureClass 'graceful_stop_timeout' -ExitCode -1
         }
     }
     elseif ($null -ne $proc) {
+        $finalize = 'exited'
         try { $proc.WaitForExit() } catch { }
     }
     if ($null -ne $Context['clock']) { $segment['wallEndMs'] = [int64]$Context['clock'].ElapsedMilliseconds }
     if ($null -ne $proc) {
         try { $segment['exitCode'] = [int]$proc.ExitCode } catch { $segment['exitCode'] = -1 }
     }
+    $segment['finalize'] = $finalize
     if ($null -ne $segment['stderrTask']) {
-        try { $segment['errorText'] = [string]$segment['stderrTask'].Result } catch { }
+        try { [void]$segment['stderrTask'].Result } catch { }
     }
+    Update-OwnedSegmentMediaInfo -Context $Context -Segment $segment
     $alreadyAdded = $false
     foreach ($prior in @($Context['segments'])) {
         if ([int]$prior['index'] -eq [int]$segment['index']) { $alreadyAdded = $true; break }
@@ -1232,14 +1288,64 @@ function Update-OwnedCaptureState {
         return
     }
     if ($null -ne $Context['activeSegment']) {
-        $proc = $Context['activeSegment']['proc']
+        $segment = $Context['activeSegment']
+        $proc = $segment['proc']
         if ($null -ne $proc -and $proc.HasExited) {
-            $errText = ''
-            try { $errText = [string]$Context['activeSegment']['stderrTask'].Result } catch { }
-            $errText = $errText.Trim()
-            if ($errText.Length -gt 400) { $errText = $errText.Substring(0, 400) }
+            $exitCode = -1
+            try { $exitCode = [int]$proc.ExitCode } catch { }
+            $rawError = ''
+            if ($null -ne $segment['stderrTask']) { try { $rawError = [string]$segment['stderrTask'].Result } catch { } }
+            $failureClass = Get-SanitizedCaptureFailureClass -Text $rawError
+            $segment['failureStage'] = 'capture'
+            $segment['failureClass'] = $failureClass
+            $segment['exitCode'] = $exitCode
+            $activePid = 0
+            $activeHandle = [int64]0
+            $fromSha = ''
+            if ($null -ne $Context['activeTarget']) {
+                $activePid = [int]$Context['activeTarget']['pid']
+                $activeHandle = [int64]$Context['activeTarget']['handle']
+                $fromSha = [string]$Context['activeTarget']['sha256']
+            }
             Stop-OwnedCaptureSegment -Context $Context
-            Set-OwnedHardStop -Context $Context -Reason 'capture_failed' -Detail ("ffmpeg exited unexpectedly: " + $errText)
+            Update-OwnedSegmentMediaInfo -Context $Context -Segment $segment
+            Set-OwnedFailureDiagnostic -Context $Context -Stage 'capture' -FailureClass $failureClass -ExitCode $exitCode -Width ([int]$segment['width']) -Height ([int]$segment['height'])
+            $candidate = Get-OwnedWindowCandidate -Targets $Context['targets'] -SessionId ([int]$Context['sessionId']) -HashMaxAgeMs 0
+            $Context['lastCandidate'] = $candidate
+            $status = [string]$candidate['status']
+            if ($status -eq 'identity_lost' -or $status -eq 'ambiguous') {
+                $stopReason = 'identity_ambiguous'
+                if ($status -eq 'identity_lost') { $stopReason = 'identity_lost' }
+                Set-OwnedHardStop -Context $Context -Reason $stopReason -Detail ("capture stopped after ffmpeg exit (stage=capture, class={0}, exit={1})" -f $failureClass, $exitCode)
+                return
+            }
+            if ($status -eq 'active') {
+                $c = $candidate['candidate']
+                if ([int]$c['pid'] -eq $activePid -and [int64]$c['handle'] -eq $activeHandle -and [string]$c['sha256'] -ceq $fromSha) {
+                    $restarts = [int]$Context['captureRestarts']
+                    if ($restarts -lt 2) {
+                        $Context['captureRestarts'] = $restarts + 1
+                        $Context['activeTarget'] = $c
+                        $Context['pendingReason'] = 'capture_restarted'
+                        $Context['pendingFrom'] = $fromSha
+                        $Context['pendingSinceMs'] = [int64]$Context['monitorClock'].ElapsedMilliseconds
+                        [void](Start-OwnedCaptureSegment -Context $Context -Candidate $c)
+                        $Context['failure'] = $null
+                        Add-OwnedSwitchDiscontinuity -Context $Context -Candidate $c
+                        return
+                    }
+                    Set-OwnedHardStop -Context $Context -Reason 'capture_failed' -Detail ("app-window ffmpeg failed repeatedly (stage=capture, class={0}, exit={1})" -f $failureClass, $exitCode)
+                    return
+                }
+                if ($activePid -gt 0 -and [int]$c['pid'] -eq $activePid) {
+                    Set-OwnedHardStop -Context $Context -Reason 'identity_lost' -Detail ("capture stopped after ffmpeg exit (stage=capture, class={0}, exit={1})" -f $failureClass, $exitCode)
+                    return
+                }
+            }
+            $Context['activeTarget'] = $null
+            $Context['pendingReason'] = 'target_lost'
+            $Context['pendingFrom'] = $fromSha
+            $Context['pendingSinceMs'] = [int64]$Context['monitorClock'].ElapsedMilliseconds
             return
         }
     }
@@ -1319,23 +1425,22 @@ function Update-OwnedCaptureState {
     if ($status -eq 'none') {
         if ($null -ne $Context['activeSegment']) {
             $active = $Context['activeTarget']
-            $oldProc = $null
-            try { $oldProc = Get-Process -Id ([int]$active['pid']) -ErrorAction Stop } catch { }
-            if ($null -eq $oldProc) {
-                $prevFrom = [string]$active['sha256']
-                Stop-OwnedCaptureSegment -Context $Context
-                $Context['activeTarget'] = $null
-                $Context['pendingReason'] = 'target_lost'
-                $Context['pendingFrom'] = $prevFrom
-                $Context['pendingSinceMs'] = [int64]$Context['monitorClock'].ElapsedMilliseconds
-            }
-            else {
-                Set-OwnedHardStop -Context $Context -Reason 'identity_lost' -Detail 'active approved window is no longer visible while its process remains'
-            }
+            $prevFrom = ''
+            if ($null -ne $active) { $prevFrom = [string]$active['sha256'] }
+            Stop-OwnedCaptureSegment -Context $Context
+            $Context['activeTarget'] = $null
+            $Context['pendingReason'] = 'target_lost'
+            $Context['pendingFrom'] = $prevFrom
+            $Context['pendingSinceMs'] = [int64]$Context['monitorClock'].ElapsedMilliseconds
             return
         }
+        if ([bool]$Context['finishOnTargetLost']) { return }
         if ([string]$Context['pendingReason'] -ne '' -and [int64]$Context['pendingSinceMs'] -gt 0) {
             if (($nowMs - [int64]$Context['pendingSinceMs']) -gt ([int64]$Context['graceMs'])) {
+                if ([bool]$Context['awaitingFinal'] -and @($Context['segments']).Count -gt 0) {
+                    $Context['finishOnTargetLost'] = $true
+                    return
+                }
                 Set-OwnedHardStop -Context $Context -Reason ([string]$Context['pendingReason']) -Detail 'no approved application window appeared after the previous target was lost'
             }
         }
@@ -1361,6 +1466,30 @@ function Get-OwnedClipMediaInfo {
     }
 }
 
+function Get-OwnedClipSafeMediaInfo {
+    param([string]$Ffprobe, [string]$VideoPath)
+    try {
+        if (-not (Test-Path -LiteralPath $VideoPath -PathType Leaf)) { return $null }
+        $item = Get-Item -LiteralPath $VideoPath -ErrorAction Stop
+        if ([int64]$item.Length -le 0) { return $null }
+        return (Get-OwnedClipMediaInfo -Ffprobe $Ffprobe -VideoPath $VideoPath)
+    }
+    catch { return $null }
+}
+
+function Update-OwnedSegmentMediaInfo {
+    param([hashtable]$Context, [hashtable]$Segment)
+    if ($null -eq $Context -or $null -eq $Segment) { return }
+    if ([int]$Segment['width'] -gt 0 -and [int]$Segment['height'] -gt 0) { return }
+    $info = Get-OwnedClipSafeMediaInfo -Ffprobe ([string]$Context['ffprobe']) -VideoPath ([string]$Segment['path'])
+    if ($null -eq $info) { return }
+    $Segment['width'] = [int]$info['width']
+    $Segment['height'] = [int]$info['height']
+    if ([int64]$info['durationMs'] -gt 0 -and [int64]$Segment['durationMs'] -le 0) {
+        $Segment['durationMs'] = [int64]$info['durationMs']
+    }
+}
+
 function Convert-WallMsToClipMs {
     param([int64]$WallMs, [System.Collections.ArrayList]$Segments)
     $offset = [int64]0
@@ -1383,15 +1512,31 @@ function Convert-WallMsToClipMs {
 function Write-OwnedWindowStopRecord {
     param([hashtable]$Context, [string]$Reason)
     try {
+        $safeReason = [string]$Reason
+        $safeReason = [regex]::Replace($safeReason, '[A-Za-z]:\\[^\s''"]+', '<path>')
+        $safeReason = [regex]::Replace($safeReason, '(?<![A-Za-z0-9])/(?:[^\s''"]+/)+[^\s''"]*', '<path>')
+        $safeReason = [regex]::Replace($safeReason, '[\x00-\x1F\x7F]', ' ')
+        if ($safeReason.Length -gt 240) { $safeReason = $safeReason.Substring(0, 240) }
         $clips = New-Object System.Collections.ArrayList
         foreach ($segment in @($Context['segments'])) {
-            [void]$clips.Add([ordered]@{
+            Update-OwnedSegmentMediaInfo -Context $Context -Segment $segment
+            $clip = [ordered]@{
                 path = [string]$segment['relative']
                 wall_start_ms = [int64]$segment['wallStartMs']
                 wall_end_ms = [int64]$segment['wallEndMs']
                 capture_backend = [string]$segment['backend']
                 exit_code = [int]$segment['exitCode']
-            })
+                incomplete = $true
+            }
+            if (-not [string]::IsNullOrWhiteSpace([string]$segment['finalize']) -and [string]$segment['finalize'] -ne 'running') { $clip['finalize'] = [string]$segment['finalize'] }
+            if (-not [string]::IsNullOrWhiteSpace([string]$segment['failureStage'])) { $clip['failure_stage'] = [string]$segment['failureStage'] }
+            if (-not [string]::IsNullOrWhiteSpace([string]$segment['failureClass'])) { $clip['failure_class'] = [string]$segment['failureClass'] }
+            if ([int]$segment['width'] -gt 0 -and [int]$segment['height'] -gt 0) {
+                $clip['width'] = [int]$segment['width']
+                $clip['height'] = [int]$segment['height']
+            }
+            if ([int64]$segment['durationMs'] -gt 0) { $clip['duration_ms'] = [int64]$segment['durationMs'] }
+            [void]$clips.Add($clip)
         }
         $discontinuities = New-Object System.Collections.ArrayList
         foreach ($item in @($Context['rawDiscontinuities'])) {
@@ -1409,12 +1554,14 @@ function Write-OwnedWindowStopRecord {
         $document = [ordered]@{
             schema_version = 'owned-window-stop/v1'
             kind = [string]$Context['kind']
-            reason = $Reason
+            reason = $safeReason
+            incomplete = $true
             hard_stop_reason = $hardReason
             capture_mode = $OwnedWindowCaptureMode
             clips = @($clips)
             discontinuities = @($discontinuities)
         }
+        if ($null -ne $Context['failure']) { $document['failure'] = $Context['failure'] }
         $path = Join-Path $Context['outputPath'] ('owned-window-stop-' + $Context['kind'] + '-' + $Context['timestamp'] + '.json')
         [System.IO.File]::WriteAllText($path, ($document | ConvertTo-Json -Depth 10) + [Environment]::NewLine, (New-Object System.Text.UTF8Encoding($false)))
         Write-Host "Preserved app-only stop record: $path" -ForegroundColor Yellow
@@ -1472,11 +1619,12 @@ function Complete-OwnedWindowClips {
         foreach ($segment in $segments) { $concatArgs += @('-i', [string]$segment['path']) }
         $concatArgs += @('-filter_complex', $filter, '-map', '[vout]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', $tempPath)
         $concatOut = & ([string]$Context['ffmpeg']) @concatArgs 2>&1
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $tempPath -PathType Leaf)) {
+        $concatExit = [int]$LASTEXITCODE
+        if ($concatExit -ne 0 -or -not (Test-Path -LiteralPath $tempPath -PathType Leaf)) {
             if (Test-Path -LiteralPath $tempPath -PathType Leaf) { Remove-Item -LiteralPath $tempPath -Force -ErrorAction SilentlyContinue }
-            $text = ([string]($concatOut -join ' ')).Trim()
-            if ($text.Length -gt 400) { $text = $text.Substring(0, 400) }
-            throw "could not assemble app-only clips: $text"
+            $failureClass = Get-SanitizedCaptureFailureClass -Text ([string]($concatOut -join ' '))
+            Set-OwnedFailureDiagnostic -Context $Context -Stage 'assembly' -FailureClass $failureClass -ExitCode $concatExit
+            throw ("could not assemble app-only clips (stage=assembly, class={0}, exit={1})" -f $failureClass, $concatExit)
         }
         if (Test-Path -LiteralPath $videoPath) { Remove-Item -LiteralPath $videoPath -Force }
         Move-Item -LiteralPath $tempPath -Destination $videoPath
@@ -1539,6 +1687,7 @@ function Wait-ForOwnedPhase {
             throw "Maximum recording time of $($Context['maxSeconds']) seconds exceeded"
         }
         Update-OwnedCaptureState -Context $Context
+        if ([bool]$Context['finishOnTargetLost']) { return }
         if ($null -ne $Context['hardStop']) {
             throw ("owned-window recording stopped ({0}): {1}" -f $Context['hardStop']['reason'], $Context['hardStop']['detail'])
         }
@@ -1582,7 +1731,9 @@ function Invoke-OwnedWindowRecording {
             if ($null -ne $Context['clock']) { $wall = [int64]$Context['clock'].ElapsedMilliseconds }
             [void]$Context['phaseMarkers'].Add(@{ id = [string]$phase['id']; label = [string]$phase['label']; wall_ms = $wall })
         }
+        $Context['awaitingFinal'] = $true
         Wait-ForOwnedPhase -Context $Context -Prompt 'Press Enter to finish the recording and run media verification.'
+        $Context['awaitingFinal'] = $false
         Update-OwnedCaptureState -Context $Context
         if ($null -ne $Context['hardStop']) {
             throw ("owned-window recording stopped ({0}): {1}" -f $Context['hardStop']['reason'], $Context['hardStop']['detail'])
@@ -1591,6 +1742,7 @@ function Invoke-OwnedWindowRecording {
     }
     catch {
         if ($null -ne $Context['activeSegment']) { Stop-OwnedCaptureSegment -Context $Context }
+        Set-OwnedFailureDiagnostic -Context $Context -Stage 'terminal' -FailureClass 'recording_incomplete' -ExitCode -1
         Write-OwnedWindowStopRecord -Context $Context -Reason $_.Exception.Message
         throw
     }
@@ -2008,6 +2160,10 @@ try {
             pendingFrom = ''
             pendingSinceMs = [int64]0
             hardStop = $null
+            failure = $null
+            captureRestarts = 0
+            awaitingFinal = $false
+            finishOnTargetLost = $false
             segmentCounter = 0
             lastCandidate = $null
             lastScanMs = [int64]-100000

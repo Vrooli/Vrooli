@@ -32,3 +32,7 @@ export {
   isStaleChunkError,
   reloadForStaleChunk,
 } from './chunk-reload.js'
+
+// Framework-neutral live change watching
+export { watchLiveChanges } from './live-changes.js'
+export type { LiveChangesState, WatchLiveChangesOptions } from './live-changes.js'

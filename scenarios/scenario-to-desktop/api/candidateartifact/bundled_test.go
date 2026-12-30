@@ -10,10 +10,11 @@ import (
 )
 
 type bundledFixture struct {
-	files    map[string]string
-	tamper   bool
-	checkErr error
-	check    func(root, scenario, platform string) error
+	files         map[string]string
+	tamper        bool
+	bundleVersion string
+	checkErr      error
+	check         func(root, scenario, platform string) error
 }
 
 func writeProject(root string, files map[string]string) error {
@@ -47,11 +48,15 @@ func (f bundledFixture) Check(_ context.Context, root, scenario, platform string
 	return f.checkErr
 }
 func (f bundledFixture) Generate(_ context.Context, root, scenario, platform string) error {
+	version := f.bundleVersion
+	if version == "" {
+		version = "1.2.3"
+	}
 	return writeProject(filepath.Join(root, "scenarios", scenario, "platforms", "electron"), map[string]string{
 		"package.json":       `{"name":"web-console-desktop","license":"TEST","version":"1.2.3","main":"dist/main.js","build":{"appId":"com.vrooli.web-console"}}`,
 		"assets/license.txt": testLicenseNotice,
 		"src/main.ts":        "export {}",
-		"bundle/bundle.json": `{"app":{"scenario":"web-console"}}`,
+		"bundle/bundle.json": `{"app":{"scenario":"web-console","version":"` + version + `"}}`,
 	})
 }
 func (f bundledFixture) Build(_ context.Context, root string) error {
@@ -68,6 +73,28 @@ func (b bundledBuilder) Build(_ context.Context, scenario, dir, target string) (
 	}
 	return filepath.Join(dir, "dist-electron", "Aquila.AppImage"), writeProject(dir, map[string]string{"dist-electron/Aquila.AppImage": "bundled installer bytes"})
 }
+func TestMismatchedBundledVersionStopsBeforePackaging(t *testing.T) {
+	files := map[string]string{
+		"scenarios/web-console/.vrooli/service.json":          `{"service":{"name":"web-console","license":"TEST"}}`,
+		"scenarios/web-console/LICENSE":                       testLicenseNotice,
+		"scenarios/web-console/ui/package.json":               "package",
+		"scenarios/web-console/ui/pnpm-lock.yaml":             "lock",
+		"scenarios/web-console/ui/desktop/electron-lock.json": "locked",
+	}
+	s, _, _, builder, intent, _ := candidateFixture(t, WebConsoleScenario, sourceArchive(t, files))
+	f := bundledFixture{files: files, bundleVersion: "0.0.1"}
+	s.WithBundledProject(f)
+	s.ui = f
+	s.builder = bundledBuilder{builder}
+	intent.ProfileID = "web-console/linux"
+	intent.Channel = "stable"
+	intent.Targets[0].Format = "appimage"
+	_, err := s.Materialize(t.Context(), intent)
+	if err == nil || !strings.Contains(err.Error(), "bundle version") || builder.calls != 0 || builder.signatures != 0 {
+		t.Fatalf("version mismatch reached packaging or failed for another reason: %v, builds %d, signatures %d", err, builder.calls, builder.signatures)
+	}
+}
+
 func TestWebConsoleStableBuildsBundledAppImageAndReplaysCustody(t *testing.T) {
 	files := map[string]string{
 		"scenarios/web-console/.vrooli/service.json":          `{"service":{"name":"web-console","license":"TEST"}}`,

@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"debug/buildinfo"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	repocontract "github.com/vrooli/repo-contract-go"
 	bundlemanifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 )
 
@@ -186,6 +188,119 @@ func TestDefaultServiceCompilerCompilesGoAndCustomServices(t *testing.T) {
 			t.Fatalf("custom output = %q, %v", data, err)
 		}
 	})
+}
+
+func runtimeHomeScenarioFixture(t *testing.T) (root, scenario string) {
+	t.Helper()
+	root = t.TempDir()
+	working, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	repoRoot := filepath.Clean(filepath.Join(working, "..", "..", "..", ".."))
+	contract, err := os.ReadFile(filepath.Join(repoRoot, ".vrooli", "repo-contract.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, ".vrooli"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".vrooli", "repo-contract.json"), contract, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.test/repo\n\ngo 1.26.0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"templates", "scenarios", "resources", "packages", "cmd", "internal"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scenario = filepath.Join(root, "scenarios", "demo")
+	if err := os.MkdirAll(filepath.Join(scenario, ".vrooli"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(scenario, ".vrooli", "runtime-release.json"), []byte(`{"version":1,"paths":["api"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	api := filepath.Join(scenario, "api")
+	if err := os.MkdirAll(api, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(api, "go.mod"), []byte("module github.com/vrooli/vrooli\n\ngo 1.26.0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(api, "internal", "buildinfo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(api, "internal", "buildinfo", "buildinfo.go"), []byte("package buildinfo\nvar RuntimeHomeSnapshotBase64 string\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	main := `package main
+import (
+	"fmt"
+	"github.com/vrooli/vrooli/internal/buildinfo"
+)
+var mode string
+func main(){ fmt.Printf("%s|%s", mode, buildinfo.RuntimeHomeSnapshotBase64) }
+`
+	if err := os.WriteFile(filepath.Join(api, "main.go"), []byte(main), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return root, scenario
+}
+
+func runtimeHomeBase64(t *testing.T, root string) string {
+	t.Helper()
+	flag, err := repocontract.RuntimeHomeBuildFlag(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const placement = "RuntimeHomeSnapshotBase64="
+	index := strings.Index(flag, placement)
+	if index < 0 {
+		t.Fatalf("runtime home flag missing placement: %q", flag)
+	}
+	return flag[index+len(placement):]
+}
+
+func runBuilt(t *testing.T, output string) string {
+	t.Helper()
+	data, err := exec.Command(output).CombinedOutput()
+	if err != nil {
+		t.Fatalf("run %s: %v: %s", output, err, data)
+	}
+	return string(data)
+}
+
+func TestPackagedAPICarriesDeclaredRuntimeHomeAndCombinesLinkerFlags(t *testing.T) {
+	root, scenario := runtimeHomeScenarioFixture(t)
+	compiler := &defaultServiceCompiler{platform: &defaultPlatformResolver{}, fileOps: &defaultFileOperations{}}
+	svc := bundlemanifest.Service{ID: "api", Build: &bundlemanifest.BuildConfig{
+		Type: "go", SourceDir: "api", EntryPoint: ".",
+		Args: []string{"-ldflags=-s -w -X main.mode=release"},
+	}}
+	out, err := compiler.Compile(svc, "linux-amd64", scenario)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "release|" + runtimeHomeBase64(t, root)
+	if got := runBuilt(t, out); got != want {
+		t.Fatalf("packaged API output = %q, want %q", got, want)
+	}
+}
+
+func TestCompileGoBinaryBindsDeclaredRuntimeHomeWithoutRepoPolicyDiscovery(t *testing.T) {
+	root, scenario := runtimeHomeScenarioFixture(t)
+	api := filepath.Join(scenario, "api")
+	out := filepath.Join(t.TempDir(), "api")
+	if err := compileGoBinary(t.TempDir(), scenario, api, out, "linux", "amd64", &bundlemanifest.BuildConfig{Type: "go", EntryPoint: "."}); err != nil {
+		t.Fatal(err)
+	}
+	want := "|" + runtimeHomeBase64(t, root)
+	if got := runBuilt(t, out); got != want {
+		t.Fatalf("packaged API output = %q, want %q", got, want)
+	}
 }
 
 func TestRuntimeBinariesOmitBuildLocation(t *testing.T) {

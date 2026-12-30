@@ -91,6 +91,8 @@ export class SplashWindowManager implements ISplashWindowManager {
     private retryCallback: (() => void) | null = null;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Matches Electron's IPC API signature
     private ipcListeners: Array<{ channel: string; listener: (event: IpcMainEvent, ...args: any[]) => void }> = [];
+    private presentationReleased = false;
+    private cleanedUp = false;
     private readonly config: SplashWindowConfig;
     private readonly deps: SplashManagerDeps;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Logger args are intentionally flexible
@@ -118,6 +120,8 @@ export class SplashWindowManager implements ISplashWindowManager {
 
         try {
             this.log("Creating splash window...");
+            this.presentationReleased = false;
+            this.cleanedUp = false;
 
             const preloadPath = this.deps.pathResolver.join(
                 this.deps.pathResolver.getAppPath(),
@@ -148,10 +152,20 @@ export class SplashWindowManager implements ISplashWindowManager {
                 this.log("Splash window closed");
                 this.cleanup();
             });
+            // A late show or focus request from a stalled startup renderer must
+            // never cover the native recovery dialog after presentation release.
+            const suppressLatePresentation = () => {
+                if (!this.presentationReleased || this.window !== window || window.isDestroyed()) return;
+                try { window.hide(); } catch { /* window already gone */ }
+                try { window.blur(); } catch { /* focus already gone */ }
+            };
+            window.on("show", suppressLatePresentation);
+            window.on("focus", suppressLatePresentation);
             await this.config.onPhase?.("created");
             window.on("ready-to-show", () => {
+                if (this.window !== window || this.presentationReleased) return;
                 void Promise.resolve(this.config.onPhase?.("ready_to_show"));
-                if (this.window === window && !window.isDestroyed() && window.isVisible()) void Promise.resolve(this.config.onPhase?.("shown"));
+                if (!window.isDestroyed() && window.isVisible()) void Promise.resolve(this.config.onPhase?.("shown"));
             });
 
             // Set up IPC listeners
@@ -163,8 +177,11 @@ export class SplashWindowManager implements ISplashWindowManager {
                 this.config.htmlPath
             );
             await window.loadFile(htmlPath);
+            if (this.window === window && !window.isDestroyed() && this.presentationReleased) {
+                try { window.hide(); } catch { /* window already gone */ }
+            }
             await this.config.onPhase?.("load_completed");
-            if (this.window === window && !window.isDestroyed() && window.isVisible()) await this.config.onPhase?.("shown");
+            if (this.window === window && !window.isDestroyed() && !this.presentationReleased && window.isVisible()) await this.config.onPhase?.("shown");
 
             // Set up escape key handling
             if (this.config.allowEscapeClose) {
@@ -338,8 +355,16 @@ export class SplashWindowManager implements ISplashWindowManager {
             this.window.isVisible();
     }
 
-    getDialogOwner(): BrowserWindow | null {
-        return this.isVisible() ? this.window : null;
+    releasePresentation(): void {
+        if (this.presentationReleased) return;
+        this.presentationReleased = true;
+        const window = this.window;
+        if (!window || window.isDestroyed()) return;
+
+        try { window.setAlwaysOnTop(false); } catch (error) { this.log("Failed to clear always-on-top:", error); }
+        try { window.setFocusable(false); } catch (error) { this.log("Failed to disable focus:", error); }
+        try { window.blur(); } catch (error) { this.log("Failed to blur splash window:", error); }
+        try { window.hide(); } catch (error) { this.log("Failed to hide splash window:", error); }
     }
 
     /**
@@ -405,7 +430,10 @@ export class SplashWindowManager implements ISplashWindowManager {
      * Clean up resources.
      */
     private cleanup(): void {
+        if (this.cleanedUp) return;
+        this.cleanedUp = true;
         this.window = null;
+        this.presentationReleased = false;
         this.escapeCallbacks = [];
         this.copyLogsCallback = null;
         this.retryCallback = null;

@@ -11,13 +11,15 @@ check.
 
 | Mode | Best for | What you need | Where you start |
 |---|---|---|---|
-| **Join from the machine** (recommended) | Personal laptops/desktops, Windows without WSL, machines on the same LAN | A terminal on the new machine with outbound access to Bridge port `18767` | The new machine |
+| **Use Cepheus on both computers** (recommended) | People already using Cepheus, personal laptops/desktops, Windows without WSL | Cepheus on both computers, the same fixed signed release, and network reach to Bridge | The controller's Cepheus |
+| **Connect without Cepheus** (advanced) | A new machine without Cepheus, or a terminal workflow | A terminal on the new machine with outbound access to Bridge port `18767` | The new machine |
 | **Onboard over SSH** | Servers and remote machines you already reach over SSH | Reachable SSH login and a one-time password or key | The control plane |
 
-For a first inventory check, use **Join from the machine**. The owner compares
-the request and words on both computers and decides what access to grant.
-SSH onboarding uses an owner-authorized setup and a pairing code. It has
-different provisioning and permission defaults.
+For a first inventory check, use the Cepheus invitation path when it is
+installed on both computers. The owner compares the request and three words on
+both computers and grants inventory access only. The setup-command route uses
+the same join engine and pairing protocol. SSH onboarding uses an owner-authorized
+setup and a pairing code; it has different provisioning and permission defaults.
 
 ## Find the control-plane URL
 
@@ -32,7 +34,59 @@ Use the displayed endpoint as `<control-plane-url>` below
 (for example `http://swarminator:18767`). The joining machine must be able to
 reach that URL; nodes open **no inbound ports** of their own.
 
-## Join from the machine
+## Connect with Cepheus
+
+Use this path when both computers have Cepheus. The controller is the computer
+that already runs Vrooli Bridge. The two computers can use different operating
+systems.
+
+1. On the controller, open Cepheus → **Computers** → **Add a computer**.
+2. Choose the new computer’s operating system and select **Review setup**.
+   Check the controller identity, address, Vrooli release, download source,
+   access and components. HTTP is unencrypted. Use it only on a trusted network.
+3. Select **Copy invitation details**. Carry these details to the new computer.
+   Cepheus accepts invitation details only and never executes pasted commands.
+4. On the new computer, open Cepheus → **Computers** → **Join another computer**.
+   If the heading already says **Start on the other computer**, you are there.
+   Paste the details into **Invitation details** and select **Review invitation**.
+   Compare the identity and setup with the controller before selecting **Ask to join**.
+5. Compare all three words on both computers. Reject the request if any word
+   differs. When they match, approve **Vrooli and Bridge information only**
+   (`vrooli:read` and `vrooli-bridge:read`). This shares device inventory.
+   Viewing the screen, controlling input and running work require separate decisions.
+
+### Signed-release requirements
+
+- An invitation identifies a specific signed release, such as `v1.2.3`, and its
+  matching HTTPS download source.
+- The joining computer needs the named release. Cepheus can guide installation
+  when a matching managed bundle is available. See [first inventory on a managed Windows worker](../operations/MANAGED-WINDOWS.md).
+- Choose the operating system of the joining computer. The minimal, look-only
+  setup includes `vrooli-cli`, `vrooli-bridge-cli` and `vrooli-bridge-agent`.
+  The controller’s public key identifies the controller. Keep all private keys
+  on their own computers.
+
+### If the first connection is blocked
+
+1. A timeout can have several causes. Compare the invitation’s **Connects to**
+   address with Bridge readiness. On a local network the new computer needs
+   access to Bridge on TCP port `18767`. A browser sign-in page at that address
+   cannot receive a Bridge request.
+2. If both computers share a trusted local network, compare the new computer’s
+   suggested private IPv4 address with the one on the controller. In Bridge,
+   open **Add a machine** → **Join from the machine** → **Connection review**.
+   Choose **The new computer can't connect** if necessary, enter the address
+   and select **Check access**. Review the exact rule and its duration before
+   allowing access. A persistent rule follows the address if it is reassigned.
+3. On the new computer select **Try again** to review the same invitation.
+   This does not submit another request. Check the details, choose **Ask to
+   join** and compare the new words. If the invitation has expired, request
+   a new one before installing anything.
+
+## Connect without Cepheus (setup command)
+
+This advanced route runs a setup command on the new machine and is useful when
+Cepheus is not set up there or you prefer the terminal workflow.
 
 ### Prepare a minimal, look-only connection
 
@@ -47,10 +101,13 @@ manifest, target, source revision and the two bootstrap scripts from the trusted
 release source. Use the exact fixed tag. A rolling channel or a branch cannot
 identify which build the other computer will run.
 
-On an installed Vrooli release, open **Computers → Add a computer** in
-Cepheus. Choose the system and **Review setup**. Check the release, the
-download source and the Bridge address. An HTTP address sends traffic
-unencrypted. Use it only on a trusted network.
+On an installed Vrooli release, open Bridge **Add a machine** → **Join from
+the machine**. Open **Connect without Cepheus** at the end of the panel, then
+choose the operating system, optional node name, setup profile and
+control-plane URL, and copy the command.
+An HTTP control-plane URL sends traffic unencrypted; use it only on a trusted
+network. The Cepheus **Add a computer** screen can also generate this command
+under **Read the full command**.
 
 From a development checkout, first obtain the independently verified release
 tag. Store it in the shell variable `APPROVED_TAG` for the command below.
@@ -66,6 +123,34 @@ vrooli-bridge readiness join-command --os windows --name win-trial \
 Use `--os unix` for Linux or macOS. Review the result on the controller and
 run the matching command on the joining machine. Do not run a command whose
 release, addresses, setup profile or local access limit differ.
+
+A self-hosted or working-tree controller serves its own verified release and
+can name it with `--release-base` (or `VROOLI_RELEASE_BASE_URL`). The joining
+machine then fetches the signed media from the controller instead of a foreign
+GitHub release. The address must be HTTPS without credentials.
+
+```bash
+vrooli-bridge readiness join-command --os windows --name win-trial \
+  --profile minimal --limit look-only --release-version "$APPROVED_TAG" \
+  --release-base "https://$CONTROLLER/releases/$APPROVED_TAG"
+```
+
+A controller can also serve a release it built itself. Stage one flat directory
+containing the release media (the signed `SHA256SUMS`/`SHA256SUMS.sig`, the
+node-bundle assets, the source archive and the bootstrap scripts) and point
+Bridge at it:
+
+```bash
+export VROOLI_MANAGED_RELEASE_FILES=/absolute/path/to/bridge-release
+```
+
+Bridge then serves those bytes on its public edge at
+`<endpoint>/public/bridge/release/<version>` and derives the join command's
+release base automatically (the version comes from the stage's
+`release-info.json`). Authenticity still comes from the signature the installer
+verifies; the controller only chooses the origin. A release served by the
+controller itself may ride the controller's own HTTP address on a trusted LAN;
+any other cleartext origin is refused.
 
 The minimal installation puts the Vrooli tools and matching source files on
 disk, requests pairing and sets up automatic startup once approved. It skips
@@ -108,6 +193,22 @@ names the node it looks like. Add `--same-computer-as <node-id>` only when you k
 Without it the computer joins as a new node
 ([why](../concepts/DOMAINS.md#machine-identity-and-joining-again)).
 
+### If the join cannot reach the controller
+
+Pairing requests refuse redirects and never forward credentials to another origin.
+The agent reports fixed typed failure codes, not raw network errors or addresses:
+
+- `login`: the address served a browser sign-in page or HTML page instead of Bridge.
+- `unreachable`: the controller could not be reached in time or had no route.
+- `refused`: the address refused the connection.
+- `untrusted`: TLS could not be trusted or the route redirected elsewhere.
+- `mismatch`: the controller identity did not match the invitation.
+- `unavailable`: an older or unclassified failure. Review the invitation and try again.
+
+Use the exact connection details from **Add a machine** on the controller, check
+that both computers are on the same network and use the same release, and review
+the same valid invitation again. A browser sign-in page is not an agent endpoint.
+
 For a new computer, `inventory` grants precisely `vrooli:read` and
 `vrooli-bridge:read`. This includes all governed reads in those namespaces.
 It excludes other apps, writes and destructive actions. The `read-only`
@@ -132,21 +233,38 @@ reports ONLINE when a fresh connected heartbeat is observed.
 
 ### If the machine cannot reach Bridge
 
-If the join exits before submitting a request, check routing and the
-control-plane firewall first. On a Linux control plane running UFW, allow only
-the joining machine's IP to Bridge port `18767`:
+First compare the invitation with the address on the controller. A timeout
+alone cannot tell you whether a firewall blocked the connection. If both
+computers are on the same trusted local network, follow these steps.
+
+1. On the joining computer, note the private IPv4 address shown after the
+   connection attempt. It can change when you switch networks.
+2. On the controller, open **Add a machine → Join from the machine**. Open
+   connection help, enter the address and select **Check access**. Compare
+   the whole address, including the last number. A pending request can
+   supply a suggestion. A previous failed SSH setup can belong to a different
+   computer.
+3. If the host firewall needs a rule, the owner can review access to Bridge
+   on TCP port `18767` for that single address. The rule persists until
+   removed. Another device may later receive that address. Recheck it when
+   networks change and use **Remove access** for rules you no longer need.
+4. Retry the invitation on the joining computer. Compare the verification
+   words before approving the pairing. Inventory, screen viewing, input and
+   jobs each have their own permissions.
+
+The Linux controller uses its local privilege broker for UFW. The owner can
+also review the same address from the terminal. Replace the placeholder
+with the address shown by the joining computer.
 
 ```bash
 vrooli-bridge readiness status
-vrooli-bridge readiness firewall-preview --candidate-ip <joining-machine-ip>
-vrooli-bridge readiness firewall-allow --candidate-ip <joining-machine-ip> --confirm true
+vrooli-bridge readiness firewall-inspect --candidate-origin machine --candidate-ip <joining-machine-ip>
+vrooli-bridge readiness firewall-preview --candidate-origin machine --candidate-ip <joining-machine-ip>
 ```
 
-The same controls are available under **Add a machine → Firewall admission**.
-When a request is pending, the panel prefills the reported candidate IP. The
-privilege broker accepts only one unicast host to TCP `18767`; it never opens
-a shell or stores a sudo password. Re-run the join command after the rule is
-verified.
+The owner can use `firewall-allow` with the same address and origin plus
+`--confirm true` after checking the preview. For a previous SSH admission,
+omit the origin to keep the exact recorded address check.
 
 ## Onboard over SSH
 

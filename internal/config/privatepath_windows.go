@@ -348,20 +348,21 @@ func publishNativePrivateFile(from, to string) error {
 	return windows.MoveFileEx(source, target, windows.MOVEFILE_REPLACE_EXISTING|windows.MOVEFILE_WRITE_THROUGH)
 }
 
-func removeNativePrivateFile(path string) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".vrooli-retired-*")
+func removeNativePrivateFile(path string, p PrivatePathPolicy) error {
+	temporary, err := createNativePrivateTemp(filepath.Dir(path), p)
 	if err != nil {
 		return err
 	}
-	tombstone := tmp.Name()
-	if err = tmp.Close(); err != nil {
-		os.Remove(tombstone)
+	tombstone := temporary.Name
+	if err = temporary.File.Close(); err != nil {
+		temporary.Cleanup()
 		return err
 	}
 	if err = publishNativePrivateFile(path, tombstone); err != nil {
-		os.Remove(tombstone)
+		temporary.Cleanup()
 		return err
 	}
+	temporary.Cleanup()
 	return os.Remove(tombstone)
 }
 

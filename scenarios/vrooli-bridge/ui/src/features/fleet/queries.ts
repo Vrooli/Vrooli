@@ -11,17 +11,23 @@ import {
   type ListOnboardingsResponse,
   type StartOnboardingInput,
 } from "../../api/onboard";
-import { fetchBridgeJoinCommands, fetchBridgeReadiness, performBridgeFirewallAction, type BridgeJoinCommandsRequest } from "../../api/readiness";
+import { fetchBridgeJoinCommands, fetchBridgeReadiness, performBridgeFirewallAction, type BridgeFirewallAction, type BridgeFirewallCandidateOrigin, type BridgeJoinCommandsRequest } from "../../api/readiness";
 import { cleanupClient } from "../../api/cleanup";
 
 export const BRIDGE_READINESS_QUERY_KEY = ["fleet", "bridge-readiness"] as const;
 
-export function useBridgeReadinessQuery(options?: { enabled?: boolean }) {
+export function useBridgeReadinessQuery(options?: {
+  enabled?: boolean;
+  refetchInterval?: number | false;
+  refetchOnMount?: boolean | "always";
+}) {
   return useQuery({
     queryKey: BRIDGE_READINESS_QUERY_KEY,
     queryFn: fetchBridgeReadiness,
     staleTime: 15_000,
     enabled: options?.enabled ?? true,
+    ...(options?.refetchInterval !== undefined ? { refetchInterval: options.refetchInterval } : {}),
+    ...(options?.refetchOnMount !== undefined ? { refetchOnMount: options.refetchOnMount } : {}),
   });
 }
 
@@ -57,7 +63,10 @@ export function useBridgeJoinCommandsQuery(input: BridgeJoinCommandsRequest) {
 export function useBridgeFirewallActionMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ action, candidateIP, confirm }: { action: "preview" | "inspect" | "verify" | "allow" | "revoke"; candidateIP: string; confirm?: boolean }) => performBridgeFirewallAction(action, candidateIP, confirm),
+    mutationFn: ({ action, candidateIP, confirm, candidateOrigin }: { action: BridgeFirewallAction; candidateIP: string; confirm?: boolean; candidateOrigin?: BridgeFirewallCandidateOrigin }) =>
+      candidateOrigin
+        ? performBridgeFirewallAction(action, candidateIP, confirm, candidateOrigin)
+        : performBridgeFirewallAction(action, candidateIP, confirm),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: BRIDGE_READINESS_QUERY_KEY }),
   });
 }
@@ -325,6 +334,7 @@ export function useApprovePairingMutation() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: PAIRING_REQUESTS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: NODES_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: BRIDGE_READINESS_QUERY_KEY });
     },
   });
 }

@@ -299,9 +299,9 @@ func TestLifecycleReviewRequiresLocalDisposableMarkerAndOperateCatalog(t *testin
 	without, _, _ := lifecycleReviewedFixture(t, false)
 	_, err = without.checkReview(review, "windows")
 	require.ErrorIs(t, err, jobcase.ErrInvalid)
-	managed := *c
+	managed, managedReview, _ := lifecycleReviewedFixture(t, true)
 	managed.cfg.ManagedConnection = true
-	_, err = managed.checkReview(review, "windows")
+	_, err = managed.checkReview(managedReview, "windows")
 	require.ErrorIs(t, err, jobcase.ErrInvalid)
 	_, err = c.checkReview(review, "linux")
 	require.Error(t, err)

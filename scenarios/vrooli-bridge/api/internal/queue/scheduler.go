@@ -110,6 +110,28 @@ func (s *Scheduler) load(ctx context.Context) error {
 	return nil
 }
 
+// preSendMiss reports a definitive pre-send result: no connection received the
+// frame. Any other non-success result may have reached a node and must preserve
+// fencing rather than be recorded as a failure before send.
+func preSendMiss(delivered int, err error) bool {
+	return delivered == 0 && (err == nil || errors.Is(err, ErrDeliveryRefused))
+}
+
+// enqueue persists QUEUED before exposing an entry to promotion. The store
+// callback runs outside the scheduler mutex so it cannot re-enter and deadlock.
+func (s *Scheduler) enqueue(ctx context.Context, job Job, detail ...string) error {
+	entry := s.queuedEntry(job)
+	if s.store != nil {
+		if err := s.store.MarkQueued(ctx, job.RunID, entry.EnqueuedAt, detail...); err != nil {
+			return err
+		}
+	}
+	s.mu.Lock()
+	s.queued[job.NodeID] = append(s.queued[job.NodeID], entry)
+	s.mu.Unlock()
+	return nil
+}
+
 // Submit schedules a job for its node. If the node has a free running slot the
 // job is pushed immediately (Outcome Pushed) and counts toward the bound; if the
 // node is at its bound the job is held queued (Outcome Queued). The return value
@@ -122,89 +144,85 @@ func (s *Scheduler) Submit(ctx context.Context, job Job) (Outcome, int, error) {
 		if job.immediateOnly() {
 			return OutcomePushed, 0, nil
 		}
-		entry := s.queuedEntry(job)
-		s.mu.Lock()
-		s.queued[job.NodeID] = append(s.queued[job.NodeID], entry)
-		s.mu.Unlock()
-		if s.store != nil {
-			if err := s.store.MarkQueued(ctx, job.RunID, entry.EnqueuedAt); err != nil {
-				s.mu.Lock()
-				s.removeLocked(job.NodeID, job.RunID)
-				s.mu.Unlock()
-				return OutcomeQueued, 0, err
-			}
-		}
-		return OutcomeQueued, 1, nil
-	}
-	s.mu.Lock()
-	if len(s.running[job.NodeID]) < s.limit {
-		// A slot is free: optimistically occupy it, then push outside the lock.
-		entry := s.runningEntry(job)
-		s.ensureRunning(job.NodeID)[job.RunID] = entry
-		s.mu.Unlock()
-
-		if !job.CaseDeadline.IsZero() {
-			// Reserve the one attempt durably BEFORE handing the frame to
-			// the channel. A crash after this write cannot justify a replay.
-			now := s.clock.Now().UTC()
-			if s.store == nil || ctx.Err() != nil || now.Add(time.Duration(job.TimeoutSeconds)*time.Second).After(job.CaseDeadline) {
-				s.Remove(job.NodeID, job.RunID)
-				return OutcomePushed, 0, nil
-			}
-			if err := s.store.MarkPushed(ctx, job.RunID, now, now.Add(s.deliveryLease)); err != nil {
-				s.Remove(job.NodeID, job.RunID)
-				return OutcomePushed, 0, err
-			}
-			delivered, err := s.pusher.Push(ctx, job)
-			if delivered == 0 && (err == nil || errors.Is(err, ErrDeliveryRefused)) {
-				// A definitive refusal happened before any transport effect.
-				// Do not send an abort for an assignment nobody received.
-				if persist := s.store.MarkFailedDelivery(ctx, job.RunID, "case delivery refused before send", now); persist != nil {
-					return OutcomePushed, 0, errors.Join(err, persist)
-				}
-				s.Remove(job.NodeID, job.RunID)
-			}
-			return OutcomePushed, delivered, err
-		}
-
-		delivered, err := s.pusher.Push(ctx, job)
-		if err != nil || delivered == 0 {
-			// The node dropped between the slot check and the push: free the slot
-			// so a later promotion can use it, and let the caller abort the run.
-			s.mu.Lock()
-			s.removeLocked(job.NodeID, job.RunID)
-			s.mu.Unlock()
-			return OutcomePushed, delivered, err
-		}
-		if s.store != nil {
-			now := s.clock.Now().UTC()
-			if err := s.store.MarkPushed(ctx, job.RunID, now, now.Add(s.deliveryLease)); err != nil {
-				s.mu.Lock()
-				s.removeLocked(job.NodeID, job.RunID)
-				s.mu.Unlock()
-				return OutcomePushed, delivered, err
-			}
-		}
-		return OutcomePushed, delivered, nil
-	}
-
-	// Live-only work cannot wait for another job to finish.
-	if job.immediateOnly() {
-		s.mu.Unlock()
-		return OutcomePushed, 0, nil
-	}
-	entry := s.queuedEntry(job)
-	s.queued[job.NodeID] = append(s.queued[job.NodeID], entry)
-	s.mu.Unlock()
-	if s.store != nil {
-		if err := s.store.MarkQueued(ctx, job.RunID, entry.EnqueuedAt); err != nil {
-			s.mu.Lock()
-			s.removeLocked(job.NodeID, job.RunID)
-			s.mu.Unlock()
+		if err := s.enqueue(ctx, job); err != nil {
 			return OutcomeQueued, 0, err
 		}
+		// A reconnect may have landed while the durable write was in flight.
+		s.promote(ctx, job.NodeID)
+		return OutcomeQueued, 1, nil
 	}
-	return OutcomeQueued, 1, nil
+
+	s.mu.Lock()
+	if len(s.running[job.NodeID]) >= s.limit {
+		s.mu.Unlock()
+		// Live-only work cannot wait for another job to finish.
+		if job.immediateOnly() {
+			return OutcomePushed, 0, nil
+		}
+		if err := s.enqueue(ctx, job); err != nil {
+			return OutcomeQueued, 0, err
+		}
+		// The slot may have freed while the durable write was in flight.
+		s.promote(ctx, job.NodeID)
+		return OutcomeQueued, 1, nil
+	}
+	// A slot is free: optimistically occupy it, then push outside the lock.
+	entry := s.runningEntry(job)
+	s.ensureRunning(job.NodeID)[job.RunID] = entry
+	s.mu.Unlock()
+
+	if !job.CaseDeadline.IsZero() {
+		// Reserve the one attempt durably BEFORE handing the frame to
+		// the channel. A crash after this write cannot justify a replay.
+		now := s.clock.Now().UTC()
+		if s.store == nil || ctx.Err() != nil || now.Add(time.Duration(job.TimeoutSeconds)*time.Second).After(job.CaseDeadline) {
+			s.Remove(job.NodeID, job.RunID)
+			return OutcomePushed, 0, nil
+		}
+		if err := s.store.MarkPushed(ctx, job.RunID, now, now.Add(s.deliveryLease)); err != nil {
+			s.Remove(job.NodeID, job.RunID)
+			return OutcomePushed, 0, err
+		}
+		delivered, err := s.pusher.Push(ctx, job)
+		if preSendMiss(delivered, err) {
+			// A definitive refusal happened before any transport effect.
+			// Do not send an abort for an assignment nobody received.
+			if persist := s.store.MarkFailedDelivery(ctx, job.RunID, "case delivery refused before send", now); persist != nil {
+				return OutcomePushed, 0, errors.Join(err, persist)
+			}
+			s.Remove(job.NodeID, job.RunID)
+		}
+		return OutcomePushed, delivered, err
+	}
+
+	now := s.clock.Now().UTC()
+	if s.store != nil {
+		// Reserve the delivery durably BEFORE handing the frame to the
+		// channel. A fast node may acknowledge and report running before
+		// Push returns; a post-send write would then race that advance.
+		if err := s.store.MarkPushed(ctx, job.RunID, now, now.Add(s.deliveryLease)); err != nil {
+			s.Remove(job.NodeID, job.RunID)
+			return OutcomePushed, 0, err
+		}
+	}
+	delivered, err := s.pusher.Push(ctx, job)
+	if err != nil || delivered == 0 {
+		if preSendMiss(delivered, err) {
+			// No frame reached a node: record terminal failure and free the slot.
+			if s.store != nil {
+				if persist := s.store.MarkFailedDelivery(ctx, job.RunID, "job delivery failed before send", now); persist != nil {
+					s.Remove(job.NodeID, job.RunID)
+					return OutcomePushed, 0, errors.Join(err, persist)
+				}
+			}
+			s.Remove(job.NodeID, job.RunID)
+			return OutcomePushed, delivered, err
+		}
+		// The frame may have reached a node that started work. Keep the slot
+		// occupied until terminal evidence; the caller's abort fences the run.
+		return OutcomePushed, delivered, err
+	}
+	return OutcomePushed, delivered, nil
 }
 
 // Promote pushes queued work for a node after its channel becomes available.
@@ -258,15 +276,9 @@ func (s *Scheduler) Requeue(ctx context.Context, job Job) error {
 	if job.immediateOnly() {
 		return errors.New("cannot requeue a reviewed case, device lease or ephemeral grant")
 	}
-	s.mu.Lock()
-	s.removeLocked(job.NodeID, job.RunID)
-	entry := s.queuedEntry(job)
-	s.queued[job.NodeID] = append(s.queued[job.NodeID], entry)
-	s.mu.Unlock()
-	if s.store != nil {
-		if err := s.store.MarkQueued(ctx, job.RunID, entry.EnqueuedAt, "delivery_lease_expired"); err != nil {
-			return err
-		}
+	s.Remove(job.NodeID, job.RunID)
+	if err := s.enqueue(ctx, job, "delivery_lease_expired"); err != nil {
+		return err
 	}
 	if available, ok := s.pusher.(Availability); ok && available.IsAvailable(job.NodeID) {
 		s.Promote(ctx, job.NodeID)
@@ -294,7 +306,8 @@ func (s *Scheduler) promote(ctx context.Context, nodeID string) {
 	s.promoting[nodeID] = true
 	s.mu.Unlock()
 
-	var toAbort []string
+	type pendingAbort struct{ runID, reason string }
+	var toAbort []pendingAbort
 	for {
 		s.mu.Lock()
 		if len(s.running[nodeID]) >= s.limit || len(s.queued[nodeID]) == 0 {
@@ -314,43 +327,55 @@ func (s *Scheduler) promote(ctx context.Context, nodeID string) {
 
 		var delivered int
 		var err error
+		var markErr error
+		now := s.clock.Now().UTC()
 		if next.Job.immediateOnly() || next.Job.expired(next.EnqueuedAt, next.StartedAt, 0) {
 			err = ErrDeliveryRefused
 		} else {
-			delivered, err = s.pusher.Push(ctx, next.Job)
-		}
-		if errors.Is(err, ErrDeliveryRefused) && s.store != nil {
-			s.Remove(nodeID, next.Job.RunID)
-			if e := s.store.MarkFailedDelivery(ctx, next.Job.RunID, "authorization changed or queue deadline elapsed", s.clock.Now().UTC()); e == nil {
-				continue
+			if s.store != nil {
+				// Reserve the delivery durably before the frame leaves.
+				markErr = s.store.MarkPushed(ctx, next.Job.RunID, now, now.Add(s.deliveryLease))
 			}
+			if markErr == nil {
+				delivered, err = s.pusher.Push(ctx, next.Job)
+			}
+		}
+		if markErr != nil {
+			s.Remove(nodeID, next.Job.RunID)
+			toAbort = append(toAbort, pendingAbort{runID: next.Job.RunID, reason: "delivery reservation failed before send"})
+			continue
 		}
 		if err != nil || delivered == 0 {
-			// The node is unreachable: free the slot and abort the run after the
-			// drain completes (so the abort's terminal hook is a no-op while we
-			// still hold the promoting guard).
-			s.mu.Lock()
-			s.removeLocked(nodeID, next.Job.RunID)
-			s.mu.Unlock()
-			toAbort = append(toAbort, next.Job.RunID)
-		} else if s.store != nil {
-			now := s.clock.Now().UTC()
-			if markErr := s.store.MarkPushed(ctx, next.Job.RunID, now, now.Add(s.deliveryLease)); markErr != nil {
-				s.mu.Lock()
-				s.removeLocked(nodeID, next.Job.RunID)
-				s.mu.Unlock()
-				toAbort = append(toAbort, next.Job.RunID)
+			refused := errors.Is(err, ErrDeliveryRefused)
+			definitive := preSendMiss(delivered, err)
+			reason := "node unreachable when promoting from queue"
+			if refused {
+				reason = "authorization changed or queue deadline elapsed"
 			}
+			if definitive && s.store != nil {
+				if e := s.store.MarkFailedDelivery(ctx, next.Job.RunID, reason, now); e == nil && refused {
+					// Extra case/queue-deadline protection: a refused assignment
+					// nobody received is terminal without an abort push.
+					s.Remove(nodeID, next.Job.RunID)
+					continue
+				}
+			}
+			if !definitive {
+				// The frame may have reached a node that started work. Keep
+				// the slot occupied until terminal evidence; abort fences it.
+				reason = "delivery outcome unconfirmed"
+				toAbort = append(toAbort, pendingAbort{runID: next.Job.RunID, reason: reason})
+				continue
+			}
+			s.Remove(nodeID, next.Job.RunID)
+			toAbort = append(toAbort, pendingAbort{runID: next.Job.RunID, reason: reason})
 		}
 	}
 
-	for _, rid := range toAbort {
+	for _, abort := range toAbort {
 		// The terminal hook will re-enter Complete; the promoting guard (still
 		// held) makes that a no-op, and our loop already drained the queue.
-		_ = s.aborter.Abort(ctx, rid, "node unreachable when promoting from queue")
-		if s.store != nil {
-			_ = s.store.MarkFailedDelivery(ctx, rid, "node unreachable when promoting from queue", s.clock.Now().UTC())
-		}
+		_ = s.aborter.Abort(ctx, abort.runID, abort.reason)
 	}
 
 	s.mu.Lock()

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"scenario-to-desktop-api/build"
+	"scenario-to-desktop-api/candidateartifact"
 	"scenario-to-desktop-api/deploy"
 	"scenario-to-desktop-api/shared/errors"
 
@@ -34,6 +35,7 @@ type DeployStage struct {
 	targetRepo      *deploy.TargetRepository
 	buildStore      build.Store
 	custody         releaseCustody
+	sourceProvider  candidateartifact.SourceProvider
 	timeProvider    TimeProvider
 }
 
@@ -82,11 +84,20 @@ func WithDeployDMClientFactory(f DMClientFactory) DeployStageOption {
 	}
 }
 
+// WithDeploySourceProvider supplies the immutable source release reader used
+// to re-derive publisher license and notice evidence at release staging.
+func WithDeploySourceProvider(provider candidateartifact.SourceProvider) DeployStageOption {
+	return func(s *DeployStage) {
+		s.sourceProvider = provider
+	}
+}
+
 // NewDeployStage creates a new deploy stage.
 func NewDeployStage(opts ...DeployStageOption) *DeployStage {
 	s := &DeployStage{
 		clientFactory:   deploy.NewLPBSClientWithLegacyResolver,
 		dmClientFactory: deploy.NewDMClient,
+		sourceProvider:  candidateartifact.NewS2CClient(),
 		timeProvider:    NewRealTimeProvider(),
 	}
 	for _, opt := range opts {

@@ -351,7 +351,7 @@ func defaultGoListInvocation(parent context.Context, invocation goBuildInvocatio
 	cmd := shell.NewCommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = invocation.Dir
 	cmd.Env = invocation.Env
-	out, err := cmd.Output()
+	out, err := shell.CommandOutput(cmd)
 	if err != nil {
 		if exitErr, ok := err.(*exec.ExitError); ok && len(exitErr.Stderr) > 0 {
 			return out, fmt.Errorf("go list failed: %w: %s", err, strings.TrimSpace(string(exitErr.Stderr)))

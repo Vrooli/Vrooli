@@ -53,6 +53,27 @@
   },
   "storage": {
     "entries": {
+      "virtual_devices": {
+        "rung": "relocatable",
+        "platforms": [
+          "linux"
+        ],
+        "path": "$USER_HOME/.android/avd",
+        "kind": "dir",
+        "class": "state",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "relocation": {
+          "key": "ANDROID_AVD_HOME",
+          "scope": "process-tree"
+        },
+        "rationale": "Android emulator disks and snapshots can hold app data and test accounts. Manage complete devices through the Android SDK and preserve local state.",
+        "budget": {
+          "max_bytes": "16GiB",
+          "rationale": "Four AVDs occupied 11.6 GiB of allocated blocks. Sparse disk lengths can exceed this review threshold. Check allocation and running devices before intervention."
+        }
+      },
       "sdk": {
         "rung": "pinned",
         "path": {
@@ -70,7 +91,7 @@
         }
       }
     },
-    "rationale": "The Android SDK is the resource's only on-disk surface; it is declared through the shared storageSurface vocabulary so cleanup and budget consumers can read it."
+    "rationale": "Keep downloadable SDK components separate from virtual devices and their persisted application data."
   },
   "health_checks": [
     {

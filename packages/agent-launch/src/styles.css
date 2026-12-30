@@ -1,0 +1,430 @@
+/* @vrooli/agent-launch — the launch form's styles.
+   Everything reads from the shared design tokens (--color-*, --space-*,
+   --radius-*, --font-*, --focus-ring), so one stylesheet fits every consumer
+   and adapts to its light or dark token set without a Tailwind build step. */
+
+.ala-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  color: var(--color-foreground);
+  font: var(--text-body);
+  container-type: inline-size;
+}
+
+.ala-form *,
+.ala-form *::before,
+.ala-form *::after {
+  box-sizing: border-box;
+}
+
+.ala-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+}
+
+.ala-title {
+  margin: 0;
+  font: var(--text-heading);
+  color: var(--color-foreground);
+}
+
+.ala-description {
+  margin: 0;
+  font: var(--text-body-sm);
+  color: var(--color-muted-foreground);
+}
+
+.ala-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.ala-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.ala-group[hidden] {
+  display: none;
+}
+
+.ala-legend {
+  padding: 0;
+  font: var(--text-label);
+  letter-spacing: var(--text-label-tracking);
+  text-transform: uppercase;
+  color: var(--color-muted-foreground);
+}
+
+.ala-group-description {
+  margin: 0;
+  font: var(--text-body-sm);
+  color: var(--color-muted-foreground);
+}
+
+.ala-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+@container (min-width: 30rem) {
+  .ala-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ala-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+  min-width: 0;
+}
+
+.ala-field[data-col="2"],
+.ala-field--checkbox {
+  grid-column: 1 / -1;
+}
+
+.ala-label {
+  font: var(--text-label);
+  color: var(--color-foreground);
+}
+
+.ala-required {
+  color: var(--color-danger);
+}
+
+.ala-help {
+  margin: 0;
+  font: var(--text-body-sm);
+  color: var(--color-muted-foreground);
+}
+
+.ala-help--error {
+  color: var(--color-danger-foreground, var(--color-danger));
+}
+
+.ala-field--invalid .ala-label {
+  color: var(--color-danger-foreground, var(--color-danger));
+}
+
+.ala-input {
+  width: 100%;
+  min-height: var(--control-height-md, 2.5rem);
+  padding: 0 var(--space-xs);
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-field, var(--color-surface));
+  color: var(--color-foreground);
+  font: var(--text-body);
+}
+
+.ala-input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-color: var(--color-focus, var(--color-primary));
+}
+
+.ala-input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.ala-select {
+  width: 100%;
+  min-height: var(--control-height-md, 2.5rem);
+  padding: 0 var(--space-xs);
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-field, var(--color-surface));
+  color: var(--color-foreground);
+  font: var(--text-body);
+}
+
+.ala-select:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-color: var(--color-focus, var(--color-primary));
+}
+
+.ala-select[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.ala-select:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+.ala-input:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+/* Segmented control — a real tab button belongs in a "field" wrapper that
+   also carries a legend/label. Keyboard: arrows, Home, End. */
+.ala-segmented {
+  display: inline-flex;
+  gap: var(--space-3xs);
+  padding: var(--space-3xs);
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-muted);
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.ala-segment {
+  appearance: none;
+  border: 0;
+  border-radius: calc(var(--radius-control) - 1px);
+  background: transparent;
+  color: var(--color-muted-foreground);
+  font: var(--text-label);
+  padding: var(--space-3xs) var(--space-xs);
+  min-height: 2rem;
+  cursor: pointer;
+  transition: background var(--dur-quick) var(--ease-standard), color var(--dur-quick) var(--ease-standard);
+}
+
+.ala-segment:hover:not(:disabled) {
+  color: var(--color-foreground);
+}
+
+.ala-segment:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.ala-segment--active {
+  background: var(--color-surface-raised, var(--color-surface));
+  color: var(--color-foreground);
+  box-shadow: var(--elev-subtle);
+}
+
+.ala-segment:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+/* Permission sheet — the plain-language "what may this do". */
+.ala-permissions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-sunken, var(--color-surface-muted));
+}
+
+.ala-permissions-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.ala-permissions-title {
+  margin: 0;
+  font: var(--text-subtitle);
+  color: var(--color-foreground);
+}
+
+.ala-permissions-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3xs);
+}
+
+.ala-permissions-description,
+.ala-permissions-empty {
+  margin: 0;
+  font: var(--text-body-sm);
+  color: var(--color-muted-foreground);
+}
+
+.ala-statements {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.ala-statement {
+  display: flex;
+  gap: var(--space-2xs);
+  align-items: flex-start;
+  padding: var(--space-2xs);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: var(--border-hairline) solid var(--color-border-subtle, var(--color-border));
+}
+
+.ala-dot {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-top: 0.35rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-muted-foreground);
+}
+
+.ala-statement--success .ala-dot { background: var(--color-success); }
+.ala-statement--warning .ala-dot { background: var(--color-warning); }
+.ala-statement--danger .ala-dot { background: var(--color-danger); }
+.ala-statement--info .ala-dot { background: var(--color-info); }
+
+.ala-statement-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ala-statement-title {
+  margin: 0;
+  font: var(--text-label);
+  color: var(--color-foreground);
+}
+
+.ala-statement-detail {
+  margin: 0;
+  font: var(--text-body-sm);
+  color: var(--color-muted-foreground);
+}
+
+.ala-statement--danger { border-color: var(--color-danger-border, var(--color-danger)); }
+
+.ala-readonly {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3xs);
+}
+
+.ala-readonly-label {
+  font: var(--text-label);
+  color: var(--color-muted-foreground);
+}
+
+.ala-slot {
+  min-width: 0;
+}
+
+.ala-slot:empty {
+  display: none;
+}
+
+.ala-notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-muted);
+}
+
+.ala-notice--error {
+  border-color: var(--color-danger-border, var(--color-danger));
+  background: var(--color-danger-subtle, var(--color-surface-muted));
+}
+
+.ala-notice--warning {
+  border-color: var(--color-warning);
+  background: var(--color-warning-subtle, var(--color-surface-muted));
+}
+
+.ala-notice-title {
+  margin: 0;
+  font: var(--text-label);
+  color: var(--color-foreground);
+}
+
+.ala-notice-message {
+  margin: 0;
+  font: var(--text-body-sm);
+  color: var(--color-muted-foreground);
+}
+
+.ala-notice-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ala-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.ala-skeleton-row {
+  height: var(--skeleton-line-height, 1rem);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--color-surface-muted), var(--color-surface-raised, var(--color-surface)), var(--color-surface-muted));
+  background-size: 200% 100%;
+  animation: ala-shimmer var(--dur-slow) var(--ease-standard) infinite;
+}
+
+@keyframes ala-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ala-skeleton-row { animation: none; }
+  .ala-segment { transition: none; }
+}
+
+.ala-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding-top: var(--space-2xs);
+  border-top: var(--border-hairline) solid var(--color-border-subtle, var(--color-border));
+}
+
+.ala-summary {
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 12rem;
+  font: var(--text-body-sm);
+  color: var(--color-muted-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ala-actions {
+  display: flex;
+  gap: var(--space-2xs);
+  align-items: center;
+}
+
+.ala-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -61,7 +61,11 @@ func (p Policy) WindowsDescriptor() (*windows.SECURITY_DESCRIPTOR, error) {
 	// A token's default object owner can be a group. For current-user
 	// storage bind ownership at creation to the same effective user SID
 	// as the grant. Explicit service provisioning assigns its owner separately.
-	if p.OwnerPrincipal == "" {
+	current, err := windows.GetCurrentThreadEffectiveToken().GetTokenUser()
+	if err != nil {
+		return nil, err
+	}
+	if owner == current.User.Sid.String() {
 		sddl = "O:" + owner + sddl
 	}
 	if runtime != "" && runtime != owner {
@@ -204,4 +208,25 @@ func (p Policy) EnsureWindowsDirectory(path string) error {
 		return errors.New("private Windows directory changed during creation")
 	}
 	return p.VerifyWindowsPath(path)
+}
+
+// CreateWindowsFile opens a new file for writing in an already verified directory.
+// An elevated administrator token can default new objects to the
+// Administrators group. Bind ownership explicitly to the active account at
+// creation through the shared private-path policy.
+func (p Policy) CreateWindowsFile(path string) (*os.File, error) {
+	sd, err := p.WindowsDescriptor()
+	if err != nil {
+		return nil, err
+	}
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return nil, err
+	}
+	sa := windows.SecurityAttributes{Length: uint32(unsafe.Sizeof(windows.SecurityAttributes{})), SecurityDescriptor: sd}
+	h, err := windows.CreateFile(name, windows.GENERIC_WRITE, windows.FILE_SHARE_READ, &sa, windows.CREATE_NEW, windows.FILE_ATTRIBUTE_NORMAL|windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	if err != nil {
+		return nil, &os.PathError{Op: "open", Path: path, Err: err}
+	}
+	return os.NewFile(uintptr(h), path), nil
 }

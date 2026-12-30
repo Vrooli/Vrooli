@@ -139,11 +139,37 @@ process, session, positive handle and pinned SHA-256 before every segment and
 throughout capture, and stop immediately on an approved-hash change,
 missing/changed handle, ambiguous multiple approved windows, security prompt,
 or session lock. Process cleanup uses the existing graceful `q` then kill
-fallback. Every app-only clip is checked for non-black useful frames before it
-can be concatenated or committed; frame validation masks the outer 16px so the
-`display_border=1` highlight or window frame cannot make an all-black app window
-look useful. Black clips and empty recordings fail closed and preserve the stop
-sidecar, and `evidence.json` is not committed on failure.
+fallback. When the approved window disappears or closes, capture stops
+immediately and finalizes the active clip gracefully; no other window is
+captured while the recorder waits within the switch grace period. If the last
+approved window closes during the final phase, the recorder may finish the
+already-recorded clips after the grace period instead of discarding the run.
+During earlier phases, expiry or any uncertain identity/security condition stops
+the run, writes the incomplete stop sidecar and preserves every raw clip. If
+ffmpeg exits while the same approved process, handle and pinned hash remain
+verified, the recorder may restart only that exact HWND (bounded retries) and
+records a `capture_restarted` discontinuity; it never switches to a fallback
+source or another window. Every app-only clip is checked for non-black useful
+frames before it can be concatenated or committed; frame validation masks the
+outer 16px so the `display_border=1` highlight or window frame cannot make an
+all-black app window look useful. Black clips and empty recordings fail closed
+and preserve the stop sidecar, and `evidence.json` is not committed on failure.
+
+Owner filming setup: close unrelated approved-window copies before typing
+`RECORD`, keep the approved installer or application window visible on the
+interactive desktop, and avoid resizing or closing the wizard until its final
+phase. Press Enter at each phase prompt and before closing the last approved
+window. If a window closes unexpectedly, leave it closed for the grace period
+so capture finalization completes, or press Enter if the final phase is already
+active. The stop sidecar (`owned-window-stop-<kind>-<timestamp>.json`) records
+only relative clip paths, exit codes, finalization state, dimensions when
+ffprobe can safely read them, and a sanitized failure `stage`, `class` and
+`exit_code`; raw stderr, absolute paths, titles and window identity never enter
+the receipt. If a clip is 48 bytes or has no readable dimensions, the sidecar
+marks it incomplete and keeps it for local diagnosis instead of treating it as
+usable evidence. These behaviors are covered by static regression tests and
+fixture checks on Linux; they have not been verified with a live Windows
+capture in this change.
 The operator may switch from the verified installer window to the verified
 application window inside one attended recording when only approved windows are
 present; gaps are recorded, not hidden.

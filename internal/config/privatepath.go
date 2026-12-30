@@ -148,7 +148,7 @@ func RemovePrivateFileDurable(path string, p PrivatePathPolicy) error {
 	if err = VerifyPrivatePath(path, info, p); err != nil {
 		return err
 	}
-	return removeNativePrivateFile(path)
+	return removeNativePrivateFile(path, p)
 }
 
 // AcquirePrivateFileLock uses the same explicit native principal policy and

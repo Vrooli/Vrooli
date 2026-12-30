@@ -13,6 +13,7 @@ import (
 	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 	"scenario-to-desktop-api/artifactcustody"
+	"scenario-to-desktop-api/candidateartifact"
 	"scenario-to-desktop-api/deploy"
 )
 
@@ -118,6 +119,14 @@ func (s *DeployStage) retainedUpload(ctx context.Context, config *PipelineConfig
 	}
 	if inputs["desktop.version"] != config.Version {
 		return nil, nil, errors.New("release version differs from the retained desktop package")
+	}
+	if r.SourceReleaseDigest == "" || r.Prebuild.SourceReleaseDigest != r.SourceReleaseDigest ||
+		inputs["source.release_digest"] != r.SourceReleaseDigest || inputs["source.commit"] != r.SourceCommit ||
+		inputs["source.scenario"] != q.Scenario || strings.TrimSpace(inputs["source.bundle_sha256"]) == "" {
+		return nil, nil, errors.New("retained candidate source provenance is incomplete or inconsistent")
+	}
+	if err := candidateartifact.VerifyPublisherNoticeSource(ctx, s.sourceProvider, q.Scenario, q.CandidateCommit, r.SourceReleaseDigest, inputs); err != nil {
+		return nil, nil, fmt.Errorf("verify retained publisher notice against pinned source: %w", err)
 	}
 	reader, ok := f.(io.ReaderAt)
 	if !ok {

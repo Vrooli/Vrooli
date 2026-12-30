@@ -7,13 +7,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	"io"
-	"scenario-to-desktop-api/shared/validation"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
+	deliveryramp "github.com/vrooli/vrooli/packages/delivery-ramp-go"
 	"scenario-to-desktop-api/artifactcustody"
+	"scenario-to-desktop-api/shared/validation"
 )
 
 const (
@@ -125,4 +127,96 @@ func stagingBuildIdentity(ctx context.Context, path string, metadata ReleaseMeta
 			"cloud_bundle_sha256":   metadata.BundleSHA256,
 		}}, nil
 	}
+}
+
+// VerifyPublisherNoticeSource re-derives the explicit publisher declaration
+// and scenario LICENSE digest from the immutable source release named by the
+// retained candidate. The release staging authority uses this instead of
+// trusting a mutable copy of the derived build inputs: only the pinned source
+// bytes checked by the existing S2C reader can establish that the license and
+// notice evidence belong to this candidate.
+func VerifyPublisherNoticeSource(ctx context.Context, provider SourceProvider, scenario, commit, releaseDigest string, inputs map[string]string) error {
+	if provider == nil {
+		return errors.New("retained publisher notice source verifier is unavailable")
+	}
+	if !validation.IsSafeScenarioName(scenario) || !filepath.IsLocal(scenario) {
+		return errors.New("retained publisher notice source scenario is invalid")
+	}
+	if strings.TrimSpace(inputs["desktop.license"]) == "" || !validDigest(inputs["desktop.notice_sha256"]) {
+		return errors.New("retained desktop publisher notice evidence is incomplete")
+	}
+	if inputs["source.scenario"] != scenario || inputs["source.commit"] != commit || inputs["source.release_digest"] != releaseDigest {
+		return errors.New("retained desktop source provenance differs from the approved candidate")
+	}
+	metadata, err := provider.GetRelease(ctx, releaseDigest)
+	if err != nil {
+		return fmt.Errorf("load pinned source release for publisher notice: %w", err)
+	}
+	if metadata.Scenario != scenario || metadata.ReleaseDigest != releaseDigest || metadata.SourceCommit != commit ||
+		metadata.SourceSnapshot != "pinned-git-commit" || metadata.SourceDirty || !metadata.Complete || metadata.GOOS != "linux" || metadata.GOARCH != "amd64" ||
+		!validRawDigest(metadata.BundleSHA256) || metadata.BundleSize <= 0 || metadata.BundleSize > maxBundleBytes || !validRawDigest(metadata.SourceContentManifestSHA) {
+		return errors.New("pinned source release metadata does not match the retained desktop candidate")
+	}
+	if inputs["source.bundle_sha256"] != metadata.BundleSHA256 {
+		return errors.New("retained desktop source bundle differs from the pinned source release")
+	}
+	work, err := os.MkdirTemp("", "desktop-notice-source-")
+	if err != nil {
+		return fmt.Errorf("create publisher notice source workspace: %w", err)
+	}
+	defer os.RemoveAll(work)
+	archivePath := filepath.Join(work, "source.tar.gz")
+	if err := provider.DownloadBundle(ctx, releaseDigest, metadata, archivePath); err != nil {
+		return fmt.Errorf("download pinned source release for publisher notice: %w", err)
+	}
+	archiveDigest, archiveSize, err := digestFile(archivePath)
+	if err != nil {
+		return fmt.Errorf("read downloaded publisher notice source: %w", err)
+	}
+	if strings.TrimPrefix(archiveDigest, "sha256:") != metadata.BundleSHA256 || archiveSize != metadata.BundleSize {
+		return errors.New("downloaded publisher notice source bytes do not match the pinned release")
+	}
+	sourceRoot := filepath.Join(work, "source")
+	if err := extractBundle(ctx, archivePath, sourceRoot); err != nil {
+		return fmt.Errorf("extract pinned publisher notice source: %w", err)
+	}
+	root, err := os.OpenRoot(filepath.Join(sourceRoot, "scenarios", scenario))
+	if err != nil {
+		return errors.New("pinned source release omits the retained scenario")
+	}
+	defer root.Close()
+	service, err := readRootJSONMap(root, filepath.Join(".vrooli", "service.json"), 4<<20)
+	if err != nil {
+		return errors.New("pinned source publisher declaration is unavailable")
+	}
+	meta, _ := service["service"].(map[string]any)
+	declared, _ := meta["license"].(string)
+	source, err := readRootNotice(root, "LICENSE")
+	if err != nil {
+		return errors.New("pinned source release omits the publisher LICENSE")
+	}
+	expected, err := deliveryramp.PublisherNotice(declared, source)
+	if err != nil {
+		return err
+	}
+	uiRel := filepath.Join("ui", "package.json")
+	if info, statErr := root.Lstat(uiRel); statErr == nil {
+		if !info.Mode().IsRegular() || info.Size() > 4<<20 {
+			return errors.New("pinned source UI license declaration is not a safe regular file")
+		}
+		if ui, readErr := readRootJSONMap(root, uiRel, 4<<20); readErr == nil {
+			if uiLicense, ok := ui["license"].(string); ok && uiLicense != "" && uiLicense != declared {
+				return errors.New("pinned source UI license declaration differs from the publisher declaration")
+			}
+		}
+	} else if !errors.Is(statErr, os.ErrNotExist) {
+		return errors.New("pinned source UI declaration is unavailable")
+	}
+	if inputs["desktop.license"] != expected["desktop.license"] {
+		return errors.New("retained desktop license declaration differs from the pinned source release")
+	}
+	if inputs["desktop.notice_sha256"] != expected["desktop.notice_sha256"] {
+		return errors.New("retained desktop publisher notice differs from the pinned source release")
+	}
+	return nil
 }

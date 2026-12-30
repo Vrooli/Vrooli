@@ -14,6 +14,7 @@ Universal API connectivity for Vrooli scenarios. Handles API resolution, WebSock
 - 🔄 **Backwards Compatible**: Supports existing proxy patterns
 - ⚡ **Proxy Host Cache**: Built-in HTML caching for embedded scenarios (tunable via `cacheProxyHtml`)
 - 🎯 **Local Experience Telemetry**: Opt-in, loopback-only interaction capture that feeds UX audits without touching scenario code ([guide](docs/guides/experience-telemetry.md))
+- 🔄 **Live Changes**: Framework-neutral typed Connect cursor watcher with serialized refreshes, busy deferral, and bounded retries ([guide](docs/guides/live-changes.md))
 
 ## Installation
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/components"
 	bundlemanifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
+	"scenario-to-desktop-api/internal/buildflags"
 )
 
 func desktopBuildFlags(digest string) []string {
@@ -91,10 +92,10 @@ func (p *DefaultPackager) bindApplicationBuild(m *bundlemanifest.Manifest) error
 			return errors.New("application catalog requires an API built from Go source")
 		}
 		build := *svc.Build
-		for _, arg := range build.Args {
-			if strings.HasPrefix(arg, "-ldflags") {
-				return errors.New("application catalog owns native linker options")
-			}
+		// The catalog owns linker options for its API. The compiler adds
+		// declared runtime metadata after this boundary.
+		if buildflags.HasLDFlags(build.Args) {
+			return errors.New("application catalog owns native linker options")
 		}
 		build.Args = append(append([]string(nil), build.Args...), desktopBuildFlags(pin)...)
 		m.Services[i].Build = &build

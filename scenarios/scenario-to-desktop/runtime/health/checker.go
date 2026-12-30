@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/deps"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/diagnostics"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/infra"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/ports"
@@ -24,10 +25,12 @@ type Status struct {
 	ExitCode *int   `json:"exit_code,omitempty"`
 	// StartupFailure is nonzero only when this service cannot become ready
 	// without a new launch. A pending or interrupted probe remains retryable.
-	StartupFailure int       `json:"startup_failure,omitempty"`
-	StartedAt      time.Time `json:"started_at,omitempty"`
-	ReadyAt        time.Time `json:"ready_at,omitempty"`
-	UpdatedAt      time.Time `json:"updated_at,omitempty"`
+	StartupFailure int `json:"startup_failure,omitempty"`
+	// Failure is bounded, path-free evidence for the last startup failure.
+	Failure   *diagnostics.Failure `json:"failure,omitempty"`
+	StartedAt time.Time            `json:"started_at,omitempty"`
+	ReadyAt   time.Time            `json:"ready_at,omitempty"`
+	UpdatedAt time.Time            `json:"updated_at,omitempty"`
 }
 
 // Checker abstracts health checking for testing.

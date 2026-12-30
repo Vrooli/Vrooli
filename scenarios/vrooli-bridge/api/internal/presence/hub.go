@@ -454,6 +454,23 @@ func (h *Hub) Health(nodeID string) (HealthSnapshot, bool) {
 	return snap, ok
 }
 
+// CurrentHealth returns the node's latest authenticated heartbeat snapshot only
+// when that heartbeat is current: the node holds a live channel and the
+// heartbeat is fresh. It reads both facts under one lock so a reconnect or new
+// heartbeat cannot mix an old profile with a new connection.
+func (h *Hub) CurrentHealth(nodeID string) (HealthSnapshot, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.onlineLocked(nodeID) {
+		return HealthSnapshot{}, false
+	}
+	snap, ok := h.health[nodeID]
+	if !ok || snap.ReportedAt.IsZero() {
+		return HealthSnapshot{}, false
+	}
+	return snap, true
+}
+
 // OnlineNodes returns the ids of every currently-online node, sorted for
 // deterministic output.
 func (h *Hub) OnlineNodes() []string {

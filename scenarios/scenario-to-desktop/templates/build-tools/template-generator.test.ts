@@ -108,7 +108,9 @@ describe('DesktopTemplateGenerator update configuration', () => {
                     const {build} = await fs.readJSON(path.join(tempDir, 'package.json'));
                     expect(build.files).toContain('!assets/installer*.bmp');
                     expect(build.files).toContain('!assets/installerInventory.sha256');
+                    expect(build.files).toContain('!assets/installerRepair.nsh');
                     expect(build.afterSign).toBe('scripts/after-sign.cjs');
+                    expect(await fs.pathExists(path.join(tempDir, 'scripts', 'installer-repair.cjs'))).toBe(true);
                     const afterSign = await fs.readFile(path.join(tempDir, build.afterSign), 'utf8');
                     expect(afterSign).toContain('createRemovalInventory');
                     expect(afterSign).toContain('getNsisElevatePath');
@@ -119,11 +121,16 @@ describe('DesktopTemplateGenerator update configuration', () => {
                     expect(build.nsis).toMatchObject({
                         oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true,
                         license: 'assets/license.txt', include: 'scripts/installer.nsh',
+                        installerIcon: 'assets/icon.ico',
                         installerHeader: 'assets/installerHeader.bmp',
                         installerSidebar: 'assets/installerSidebar.bmp',
                         deleteAppDataOnUninstall: false, packElevateHelper: false,
                     });
+                    expect(build.nsis.uninstallerIcon).toBeUndefined();
+                    expect(build.win.icon).toBe('assets/icon.ico');
                     const page = await fs.readFile(path.join(tempDir, build.nsis.include), 'utf8');
+                    expect(page).toContain('!ifdef UNINSTALLER_ICON');
+                    expect(page).toContain('!error');
                     expect(page).toContain('MUI_PAGE_CUSTOMFUNCTION_SHOW');
                     expect(page).toContain('Call InstModeChange');
                     expect(page).toContain('!insertmacro setInstallModePerUser');

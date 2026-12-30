@@ -129,15 +129,15 @@
       "models": {
         "rung": "owned",
         "kind": "dir",
-        "class": "cache",
+        "class": "data",
         "subpath": "models",
-        "regenerable": true,
+        "regenerable": false,
+        "sensitive": false,
         "budget": {
-          "max_age": "90d",
           "max_bytes": "8GiB",
-          "rationale": "Base-model input cache for qualification and evaluation. Reacquisition is a pinned Hugging Face download; it is not a serving store."
+          "rationale": "Alert on growth beyond 8 GiB. The two qualification and evaluation bases measured 8.64 GiB on 2026-12-30. Review their plan and adapter references before retiring a base."
         },
-        "rationale": "Local base-model input cache. Model Forge never treats this as the serving owner store."
+        "rationale": "RESOURCE_DATA_DIR/models contains the input weights together with rights and acquisition receipts pinned by plans. Downloading weights again cannot recreate those original receipts. Preserve this store across age-based cache cleanup."
       },
       "toolchain": {
         "rung": "owned",

@@ -34,9 +34,15 @@ export {
   installChunkReloadGuard,
   isStaleChunkError,
   reloadForStaleChunk,
+  // Live change watching
+  watchLiveChanges,
 } from './client/index.js'
 
-export type { ScenarioConnectTransportOptions } from './client/index.js'
+export type {
+  ScenarioConnectTransportOptions,
+  LiveChangesState,
+  WatchLiveChangesOptions,
+} from './client/index.js'
 
 // ============================================================================
 // Type exports

@@ -86,6 +86,77 @@ func TestJoinDisplaysWordsAndWaitsForApproval(t *testing.T) {
 	}
 }
 
+func TestJoinClassifiesConcreteEndpointFailures(t *testing.T) {
+	cred, err := nodecred.LoadOrCreate(t.TempDir() + "/node.key")
+	require.NoError(t, err)
+	join := func(t *testing.T, client Client, baseURL string) error {
+		t.Helper()
+		client.BaseURL = baseURL
+		_, err := client.Join(t.Context(), cred, Facts{})
+		return err
+	}
+	t.Run("login html response", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte("<html><body>Sign in</body></html>"))
+		}))
+		defer server.Close()
+		require.ErrorIs(t, join(t, Client{}, server.URL), ErrLogin)
+	})
+	t.Run("login challenge", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("WWW-Authenticate", `Basic realm="login"`)
+			w.WriteHeader(http.StatusUnauthorized)
+		}))
+		defer server.Close()
+		require.ErrorIs(t, join(t, Client{}, server.URL), ErrLogin)
+	})
+	t.Run("login redirect is refused without following", func(t *testing.T) {
+		var reached atomic.Int32
+		target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached.Add(1) }))
+		defer target.Close()
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, target.URL+"/login", http.StatusFound)
+		}))
+		defer server.Close()
+		require.ErrorIs(t, join(t, Client{}, server.URL), ErrLogin)
+		require.Zero(t, reached.Load())
+	})
+	t.Run("unrelated redirect is untrusted and not followed", func(t *testing.T) {
+		var reached atomic.Int32
+		target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached.Add(1) }))
+		defer target.Close()
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, target.URL+"/elsewhere", http.StatusFound)
+		}))
+		defer server.Close()
+		require.ErrorIs(t, join(t, Client{}, server.URL), ErrUntrusted)
+		require.Zero(t, reached.Load())
+	})
+	t.Run("tls untrusted route", func(t *testing.T) {
+		server := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+		defer server.Close()
+		require.ErrorIs(t, join(t, Client{}, server.URL), ErrUntrusted)
+	})
+	t.Run("connection refused", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+		url := server.URL
+		server.Close()
+		require.ErrorIs(t, join(t, Client{}, url), ErrRefused)
+	})
+	t.Run("timeout is unreachable", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			select {
+			case <-r.Context().Done():
+			case <-time.After(250 * time.Millisecond):
+			}
+		}))
+		defer server.Close()
+		hc := &http.Client{Timeout: 30 * time.Millisecond}
+		require.ErrorIs(t, join(t, Client{HTTPClient: hc}, server.URL), ErrUnreachable)
+	})
+}
+
 func TestJoinRejectsMissingCredential(t *testing.T) {
 	if _, err := (Client{BaseURL: "http://bridge.test"}).Join(context.Background(), nil, Facts{}); err == nil {
 		t.Fatal("missing credential was accepted")

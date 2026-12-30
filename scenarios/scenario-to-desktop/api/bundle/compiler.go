@@ -13,6 +13,7 @@ import (
 	"github.com/vrooli/envkit-go"
 	"github.com/vrooli/repo-contract-go/nativebuild"
 	bundlemanifest "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
+	"scenario-to-desktop-api/internal/buildflags"
 )
 
 // defaultRuntimeBuilder is the default implementation of RuntimeBuilder.
@@ -29,6 +30,10 @@ func (b *defaultRuntimeBuilder) Build(srcDir, outPath, goos, goarch, target stri
 		flags = desktopBuildFlags(b.desktopLayout)
 	}
 	args, err := nativebuild.GoArgs(srcDir, outPath, "./cmd/"+target, flags)
+	if err != nil {
+		return err
+	}
+	args, err = buildflags.EnsureArgvRuntimeHome(srcDir, args)
 	if err != nil {
 		return err
 	}
@@ -109,7 +114,11 @@ func (c *defaultServiceCompiler) Compile(svc bundlemanifest.Service, platform, s
 		if err != nil {
 			return "", err
 		}
-		return absOutput, compileGoBinary(policyDir, srcDir, absOutput, goos, goarch, build)
+		declaredRoot, err := goScenarioRoot(scenarioRoot, svc)
+		if err != nil {
+			return "", err
+		}
+		return absOutput, compileGoBinary(policyDir, declaredRoot, srcDir, absOutput, goos, goarch, build)
 	case "rust":
 		return absOutput, compileRustBinary(srcDir, absOutput, goos, goarch, build, c.fileOps)
 	case "npm", "node":
@@ -125,8 +134,8 @@ func (c *defaultServiceCompiler) Compile(svc bundlemanifest.Service, platform, s
 // scenario for native build policy so the binary carries the same compiled
 // runtime-home layout as the primary API, without copying workspace state.
 func goPolicySource(root string, svc bundlemanifest.Service) (string, error) {
-	peer, _, embedded := strings.Cut(svc.ID, "--")
-	if _, ok := embeddedPeerSourceRelative(peer, svc.Build.SourceDir); !embedded || !ok {
+	peer, embedded := embeddedPeerName(svc)
+	if !embedded {
 		return filepath.Join(root, svc.Build.SourceDir), nil
 	}
 	policyRoot, err := filepath.EvalSymlinks(filepath.Join(root, "scenarios", peer))
@@ -136,11 +145,49 @@ func goPolicySource(root string, svc bundlemanifest.Service) (string, error) {
 	return policyRoot, nil
 }
 
+func goScenarioRoot(root string, svc bundlemanifest.Service) (string, error) {
+	peer, embedded := embeddedPeerName(svc)
+	if !embedded {
+		return root, nil
+	}
+	scenarioRoot, err := filepath.EvalSymlinks(filepath.Join(root, "scenarios", peer))
+	if err != nil {
+		return "", fmt.Errorf("resolve runtime release source for %s: %w", peer, err)
+	}
+	return scenarioRoot, nil
+}
+
+// embeddedPeerName recognizes both packaged peer services (peer--api) and
+// carried programs compiled from a peer's package (peers/peer/api).
+func embeddedPeerName(svc bundlemanifest.Service) (string, bool) {
+	if peer, _, embedded := strings.Cut(svc.ID, "--"); embedded {
+		if _, ok := embeddedPeerSourceRelative(peer, svc.Build.SourceDir); ok {
+			return peer, true
+		}
+	}
+	clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(strings.TrimSpace(svc.Build.SourceDir))))
+	if !strings.HasPrefix(clean, "peers/") {
+		return "", false
+	}
+	peer, _, found := strings.Cut(strings.TrimPrefix(clean, "peers/"), "/")
+	if !found || peer == "" || peer == "." || peer == ".." || strings.ContainsAny(peer, `/\\`) {
+		return "", false
+	}
+	if _, ok := embeddedPeerSourceRelative(peer, svc.Build.SourceDir); !ok {
+		return "", false
+	}
+	return peer, true
+}
+
 // compileGoBinary builds a platform binary without requiring VCS metadata in exported source trees.
-func compileGoBinary(policyDir, srcDir, outPath, goos, goarch string, build *bundlemanifest.BuildConfig) error {
+func compileGoBinary(policyDir, scenarioRoot, srcDir, outPath, goos, goarch string, build *bundlemanifest.BuildConfig) error {
 	args, err := nativebuild.GoArgs(policyDir, outPath, build.EntryPoint, build.Args)
 	if err != nil {
 		return err
+	}
+	args, err = buildflags.EnsureArgvRuntimeHome(scenarioRoot, args)
+	if err != nil {
+		return fmt.Errorf("prepare runtime home for packaged scenario: %w", err)
 	}
 
 	overlay := append(envkit.Env{"CGO_ENABLED=0", "GOOS=" + goos, "GOARCH=" + goarch}, buildOverlay(build.Env)...)

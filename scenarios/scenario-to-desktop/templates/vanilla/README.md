@@ -276,11 +276,36 @@ if (tracker.hasExitedUnexpectedly()) {
   immediate failed-startup exit instead of blocking on hidden-window teardown.
   Preserve runtime shutdown and telemetry/auth cleanup before terminal exit;
   never quit before cleanup logs are emitted.
-- The splash manager removes only the IPC listeners it registered and attaches
-  its close owner before loading; creation failure destroys the window.
+- Before a native startup recovery dialog, call `releasePresentation()` on the
+  splash manager. It hides the splash, clears always-on-top and focusability,
+  and ignores late show, ready and focus events. Show the dialog without a
+  parent. Calling `app.focus()` here can reveal the splash again. Close the
+  splash once after the user decides whether to retry or close.
+- The splash manager removes only the IPC listeners it registered, attaches
+  its close owner before loading, and cleans up once; creation failure destroys
+  the window.
 - Recovery under an emulated GPU can stall Chromium's GPU teardown after the
   splash closes. Treat that as an environment observation until reproduced on
   native Windows; do not mask it by extending launch timeouts or forcing exit.
+
+#### Inherited stdio pipe guard
+
+`main.ts` imports `./runtime/stdio-pipe-guard` as its first import so the guard
+is installed before any other module can log or register startup handlers.
+Explorer and detached Windows launches can inherit stdout/stderr handles with
+no reader; writes then fail with `EPIPE: broken pipe, write`, which otherwise
+reaches `console.log`/`console.error`, the `uncaughtException` dialog, or a later
+stream error event.
+
+- Ignore only `EPIPE` on `process.stdout` and `process.stderr`, for both
+  synchronous throws from `write()` and asynchronous `error` events.
+- Keep normal writes and all non-EPIPE failures unchanged; do not register an
+  `uncaughtException` handler, swallow socket/file errors, or add a fallback
+  log sink.
+- Keep the guard import first in `main.ts`. Test with
+  `npx vitest run runtime/__tests__/stdio-pipe-guard.test.ts`; the suite
+  exercises closed real pipes in a child process and verifies that unguarded
+  closed pipes still terminate normally.
 
 ---
 
@@ -298,6 +323,9 @@ await splash.create()
 splash.updateStatus({ phase: 'loading-ui', message: PHASE_MESSAGES['loading-ui'] })
 // Close on the main window's actual readiness event.
 await splash.close()
+// Before a native recovery dialog, release presentation first; close only
+// after the dialog resolves.
+// splash.releasePresentation()
 ```
 
 Pass progress only when the operation can measure it. The default indicator shows activity. Startup phase messages come from `splash/types.ts`. The readiness checker and the main window own the actual transition to the app.

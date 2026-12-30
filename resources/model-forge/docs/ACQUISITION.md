@@ -24,7 +24,11 @@ The adapter:
 - resolves a floating ref (`main`) to an exact commit and records both;
 - downloads only the declared include/exclude patterns;
 - rejects symlinks and files outside the destination;
-- hashes every byte and refuses a snapshot above `--max-bytes`;
+- checks the selected files' upstream sizes against `--max-bytes` before
+  starting a transfer and refuses an unknown size when a limit is set;
+- stages beside the destination, verifies the selected files, checks the
+  downloaded payload against the budget again, and publishes the complete
+  directory by rename. Ordinary download and validation errors clear staging;
 - writes `rights.json` and `acquisition-receipt.json` **inside** the snapshot,
   so the plan pins the provenance and rights evidence with the weights;
 - defaults to offline cache-only; `--allow-network` is an explicit acquisition
@@ -50,6 +54,15 @@ symlink, and reports any size, digest, or total mismatch.
   model acquisition and adapter import; Ollama still owns its own inventory.
 - It does not silently use a mutable tag. A plan pins the resolved files by
   digest, and `plans pin-tools`/`jobs run --verify-digests` re-check them.
+
+## Selecting one precision
+
+The [image LoRA example](../../../docs/resources/model-forge/examples/image-lora.sh)
+loads the standard Diffusers filenames for DreamShaper 8. It excludes the
+unused `*.fp16.safetensors` alternatives from that repository. At revision
+`a7e52b98680b1ba8ff7bce97c7f9f2e2e5337917` this saves 2,740,621,078 bytes.
+The filter applies only to that base. Other repositories may require their
+own precision or naming convention.
 
 ## Verified example
 

@@ -143,6 +143,12 @@ func (w *Watchdog) Sweep(ctx context.Context) error {
 				continue
 			}
 		}
+		if entry.Uncertain {
+			// A prior delivery outcome was unconfirmed. Keep the slot fenced
+			// until node evidence proves termination; never requeue it. Case
+			// deadlines above still request cancellation once.
+			continue
+		}
 		if !entry.Acked && entry.StartedAt.IsZero() && !entry.LeaseExpiresAt.IsZero() && !entry.LeaseExpiresAt.After(now) {
 			if entry.DeliveryAttempts < w.config.MaxAttempts {
 				if err := w.scheduler.Requeue(ctx, entry.Job); err != nil {

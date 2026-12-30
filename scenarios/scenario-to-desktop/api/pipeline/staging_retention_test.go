@@ -100,7 +100,7 @@ func TestStagingBudgetLoadsManifestAndOverrides(t *testing.T) {
 	t.Setenv("DESKTOP_STAGING_RETENTION_MAX_AGE", "")
 	path := filepath.Join("..", "..", ".vrooli", "service.json")
 	budget, err := StagingBudget(path)
-	if err != nil || budget.MaxBytes != 20<<30 || budget.MaxAge != 7*24*time.Hour {
+	if err != nil || budget.MaxBytes != 10<<30 || budget.MaxAge != 3*24*time.Hour {
 		t.Fatalf("budget=%+v err=%v", budget, err)
 	}
 	t.Setenv("DESKTOP_STAGING_RETENTION_MAX_BYTES", "1GiB")

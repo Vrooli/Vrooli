@@ -13,6 +13,7 @@ Step-by-step instructions for common tasks:
 - **[Server Usage](./api/server.md)** - Setting up your scenario server
 - **[Proxy Setup](./guides/host-scenario-pattern.md)** - Hosting embedded scenarios
 - **[App Notifications](./guides/app-notifications.md)** - Let a scenario's installed app show its own notifications
+- **[Live Changes](./guides/live-changes.md)** - Watch an opaque Connect cursor and refresh shared application data
 - **[Testing Guide](../TESTING.md)** - Testing scenarios in all contexts
 - **[Migration Guide](./guides/migration.md)** - Migrating from existing patterns
 

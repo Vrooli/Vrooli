@@ -80,7 +80,9 @@ type LibraryServiceClient interface {
 	// AwaitChange returns when the library differs from `revision`, or when the
 	// wait ends. It is unary so that it also works through a relay.
 	AwaitChange(context.Context, *connect.Request[library.AwaitChangeRequest]) (*connect.Response[library.AwaitChangeResponse], error)
-	// OpenApp wakes an app when it sleeps and answers with its address.
+	// OpenApp wakes an app when it sleeps and answers with its address. When
+	// shared_dataset is true it explicitly requests remote-only access to one
+	// published canonical workspace; otherwise it only opens the local app.
 	OpenApp(context.Context, *connect.Request[library.OpenAppRequest]) (*connect.Response[library.OpenAppResponse], error)
 	// PlanChange turns wishes into the exact changes they would cause.
 	PlanChange(context.Context, *connect.Request[library.PlanChangeRequest]) (*connect.Response[library.PlanChangeResponse], error)
@@ -273,7 +275,9 @@ type LibraryServiceHandler interface {
 	// AwaitChange returns when the library differs from `revision`, or when the
 	// wait ends. It is unary so that it also works through a relay.
 	AwaitChange(context.Context, *connect.Request[library.AwaitChangeRequest]) (*connect.Response[library.AwaitChangeResponse], error)
-	// OpenApp wakes an app when it sleeps and answers with its address.
+	// OpenApp wakes an app when it sleeps and answers with its address. When
+	// shared_dataset is true it explicitly requests remote-only access to one
+	// published canonical workspace; otherwise it only opens the local app.
 	OpenApp(context.Context, *connect.Request[library.OpenAppRequest]) (*connect.Response[library.OpenAppResponse], error)
 	// PlanChange turns wishes into the exact changes they would cause.
 	PlanChange(context.Context, *connect.Request[library.PlanChangeRequest]) (*connect.Response[library.PlanChangeResponse], error)

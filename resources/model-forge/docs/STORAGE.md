@@ -21,7 +21,7 @@ the standard resource root (`$RESOURCE_DATA_DIR`, default
 | `assignments` | `state` | no | Job-to-worker assignments |
 | `transfer` | `data` | no | Content-addressed worker uploads and result manifests |
 | `work` | `state` | yes | Plan inputs, dataset source rows, suites, logs, smoke output |
-| `models` | `cache` | yes | Local base-model **input** cache for qualification/evaluation |
+| `models` | `data` | no | Local base-model inputs and plan-pinned acquisition and rights receipts |
 | `toolchain` | `cache` | yes | Pinned Python venv and HF→GGUF converter source |
 | `qualification` | `data` | no | Measured evidence bundle: receipts, adapters, promoted artifact |
 
@@ -65,6 +65,12 @@ promoted variants, the qualification evidence bundle, or the `transfer` store.
 A collected transfer artifact is retained under `artifacts/`; the transfer blob
 is then safe to delete manually.
 
+The preview's `candidate_bytes` counts logical file lengths before any removal.
+The audit's `regenerable` field describes reconstruction. Only the prune
+preview identifies candidate paths. In particular, the base-model weights
+share a directory with receipts pinned by existing plans. Reacquiring weights
+changes receipt timestamps and would break those pins.
+
 The declared budgets and `max_age` values are the contract for Storage Manager
 and the resource's own hygiene. Entries marked `regenerable: true` are safe to
 reconstruct; entries marked `regenerable: false` are durable evidence and must
@@ -100,7 +106,7 @@ root. The qualification bundle is about **3.0 GiB**; the base-model cache is
 about **2.9 GiB**; the toolchain is about **0.7 GiB** (including the pinned
 llama.cpp quantizer release); the qualified F16 and Q4_K_M exports, the
 measured adapters, and their receipts are about **4.0 GiB** under `artifacts/`.
-The current total is **10.5 GiB** with no undeclared top-level paths. The earlier
+The total at that qualification was **10.5 GiB** with no undeclared top-level paths. The earlier
 unmanaged workspace was 37 GiB.
 
 A qualified export is a durable artifact, not an intermediate. Duplicate

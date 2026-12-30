@@ -68,11 +68,12 @@ type programState struct {
 }
 
 type Manager struct {
-	programs  sync.Map // program to *programState
-	allowed   func(string) bool
-	pusher    CommandPusher
-	artifacts ArtifactDistributor
-	now       func() time.Time
+	programs   sync.Map // program to *programState
+	allowed    func(string) bool
+	capability CapabilityReader
+	pusher     CommandPusher
+	artifacts  ArtifactDistributor
+	now        func() time.Time
 }
 
 const installing = companionv1.CompanionState_COMPANION_STATE_INSTALLING
@@ -86,6 +87,11 @@ func NewManager(allowed func(string) bool, pushers ...CommandPusher) *Manager {
 }
 
 func (m *Manager) SetArtifactDistributor(distributor ArtifactDistributor) { m.artifacts = distributor }
+
+// SetCapabilityReader wires the authenticated current target capability check
+// used before sending an inspect command to an agent that cannot host the
+// desktop companion.
+func (m *Manager) SetCapabilityReader(reader CapabilityReader) { m.capability = reader }
 
 // Request asks for one step in the life of a program on a node.
 type Request struct {
@@ -277,6 +283,12 @@ func (m *Manager) Do(ctx context.Context, r Request) (*companionv1.CompanionOper
 	if !ok {
 		return nil, fmt.Errorf("%w: %q is not a listed program", ErrInvalid, r.Service)
 	}
+	// A managed inventory connection declines every companion frame before its
+	// handler. Report setup needed from the current authenticated profile
+	// instead of pushing an inspect command that can only wait forever.
+	if r.Kind == inspect && m.capabilityFor(node) == CapabilityManagedInventoryOnly {
+		return managedInventoryInspect(node, m.now()), nil
+	}
 	cmd := &companionv1.CompanionCommand{OperationId: "companion-" + uuid.NewString(), NodeId: node, Kind: r.Kind, Version: r.Version, DisplayId: r.Display}
 	if row.ID != managedservice.Desktop {
 		cmd.ServiceId = row.ID
@@ -342,6 +354,27 @@ func (m *Manager) Do(ctx context.Context, r Request) (*companionv1.CompanionOper
 	}
 	state.mu.Unlock()
 	return m.push(ctx, state, cmd), nil
+}
+
+func (m *Manager) capabilityFor(node string) Capability {
+	if m.capability == nil {
+		return CapabilityUnknown
+	}
+	return m.capability(node)
+}
+
+// managedInventoryInspect is a read-only capability denial, not a stored
+// operation: a fresh replacement agent with a suitable profile must inspect
+// normally without waiting for an observation to expire.
+func managedInventoryInspect(node string, now time.Time) *companionv1.CompanionOperation {
+	return &companionv1.CompanionOperation{
+		OperationId: "companion-" + uuid.NewString(),
+		NodeId:      node,
+		State:       companionv1.CompanionState_COMPANION_STATE_FAILED,
+		ReasonCode:  ReasonManagedInventoryOnly,
+		Recovery:    RecoveryEnableDesktopCompanion,
+		ObservedAt:  timestamppb.New(now),
+	}
 }
 
 func (m *Manager) push(ctx context.Context, state *programState, cmd *companionv1.CompanionCommand) *companionv1.CompanionOperation {

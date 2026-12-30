@@ -13,7 +13,11 @@ import (
 // compiler that outlived the build that started it. Processes of other users
 // cannot be read and are not the producers of this user's copies.
 func inUse(dir string) bool {
-	dir, err := filepath.EvalSymlinks(dir)
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return true
+	}
+	dir, err = filepath.EvalSymlinks(dir)
 	if err != nil {
 		return true
 	}

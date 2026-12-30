@@ -3,6 +3,23 @@
   "name": "codex",
   "storage": {
     "entries": {
+      "desktop_workspaces": {
+        "rung": "pinned",
+        "platforms": [
+          "linux"
+        ],
+        "path": "$USER_HOME/Documents/Codex",
+        "kind": "dir",
+        "class": "state",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Desktop task folders may combine regenerated dependencies, proof, unfinished edits and unique deliverables. They are outside the CLI session home. No generic cleanup.",
+        "budget": {
+          "max_bytes": "16GiB",
+          "rationale": "Observed 15.3 GiB across task folders. Review build artifacts separately from authored work."
+        }
+      },
       "home": {
         "rung": "owned",
         "path": "$USER_HOME/.codex",

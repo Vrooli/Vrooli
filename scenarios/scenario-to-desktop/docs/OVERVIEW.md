@@ -197,7 +197,7 @@ For project-level context, read the [Deployment Hub](../../../docs/deployment/RE
 
 ## Packaging staging retention
 
-Temporary generation and pipeline builds share the canonical storage resolver's cache `staging/<application>/<build>` directory. The owner enforces the `.vrooli/service.json` staging budget using api-core retention: default **20GiB and 7 days**, oldest eligible complete builds first. It removes at most 20 builds per cycle and preserves the newest build plus active pipelines, direct builds, smoke tests, live desktop sessions and `.building` markers. Unknown legacy builds receive a two-hour grace period. Failed and cancelled builds become eligible; a resumable record does not pin its cache forever.
+Temporary generation and pipeline builds share the canonical storage resolver's cache `staging/<application>/<build>` directory. The owner enforces the `.vrooli/service.json` staging budget using api-core retention: default **10GiB and 3 days**, oldest eligible complete builds first. It removes at most 20 builds per cycle and preserves the newest build plus active pipelines, direct builds, smoke tests, live desktop sessions and `.building` markers. Unknown legacy builds receive a two-hour grace period. Failed and cancelled builds become eligible; a resumable record does not pin its cache forever.
 
 Staging and temporary runs MUST write no files under the scenario source tree.
 The retained bundle manifest is at `<outputRoot>/manifest/bundle.json`. The

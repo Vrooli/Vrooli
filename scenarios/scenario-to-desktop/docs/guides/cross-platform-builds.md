@@ -244,6 +244,57 @@ Edit `package.json` build configuration:
 - **macOS**: `zip`, `dmg`, `pkg`, `mas` (Mac App Store)
 - **Linux**: `AppImage`, `deb`, `rpm`, `snap`, `pacman`, `freebsd`
 
+For Windows icon configuration, set `win.icon` and `nsis.installerIcon` to
+`assets/icon.ico` and do not set `nsis.uninstallerIcon` (or add a
+`build/uninstallerIcon.ico` resource). electron-builder maps that ICO to the
+executable, installer and removal executable (`MUI_UNICON`), while `DisplayIcon`
+defaults to `$appExe,0`. Setting `nsis.uninstallerIcon` also writes an
+unmeasured `uninstallerIcon.ico` into the installed root; the generated NSIS
+include fails compilation if that define appears.
+
+### Optional prior-installation repair record
+
+An assisted Windows NSIS build may bind one reviewed prior installation for
+repair through the normal installer's explicit user choice. This is not a
+general adoption path or an alternative delivery channel. Supply both
+environment variables for the build:
+
+- `VROOLI_DESKTOP_REPAIR_RECORD`: absolute, normalized path to the reviewed
+  record. The file must be a bounded regular UTF-8 file outside the generated
+  project and application tree, with no symbolic links or hard links.
+- `VROOLI_DESKTOP_REPAIR_SHA256`: exact SHA-256 of the record bytes as
+  `<64 lowercase hex>` (bare lowercase hex is also accepted).
+
+The record is strict JSON with exactly these fields:
+
+```json
+{
+  "schema": "desktop-installer-repair/v1",
+  "appId": "com.example.app",
+  "productFilename": "Example App",
+  "version": "1.2.3",
+  "fileListSha256": "<64 lowercase hex>",
+  "removalSha256": "<64 lowercase hex>",
+  "iconSha256": "<64 lowercase hex>",
+  "iconBytes": 4096
+}
+```
+
+`appId` and `productFilename` must match the build's application identity.
+`version` must be a strict semantic version earlier than the current build
+version. Each file digest uses the same 64 lowercase hex digits as the Windows inventory.
+The icon must be between 1 byte and 8 MiB. Setup accepts only the exact fields.
+Duplicate, unknown, malformed, oversized or non-canonical input stops packaging
+before NSIS runs.
+
+The Windows signing hook validates the record and atomically writes UTF-8
+`assets/installerRepair.nsh` containing only data defines for `RepairVersion`,
+`RepairFileList`, `RepairRemoval`, `RepairIcon` and `RepairIconBytes`. The
+generated file is excluded from packaged application assets. When neither
+environment variable is set, a stale generated `installerRepair.nsh` is
+removed and the default build is unchanged. A repair request on any build other
+than the assisted Windows NSIS target fails packaging.
+
 ## CI/CD Recommendations
 
 For production releases, use platform-native CI runners:

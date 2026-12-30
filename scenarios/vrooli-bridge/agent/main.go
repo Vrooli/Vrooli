@@ -442,13 +442,10 @@ func runPairRequest(ctx context.Context, cfg config.Config, cred *nodecred.Crede
 			_, _ = fmt.Fprintln(stdout, string(encoded))
 		}
 	}
-	failed := func(code string, err error) error {
+	failed := func(code string, _ error) error {
 		emit(map[string]any{"event": "failed", "code": code, "detail": safePairingError(code)})
 		_ = nodestate.NewWriter(cfg.StateDir, "", cfg.ControlPlaneURL).Disconnected("pairing request failed")
-		if errors.Is(err, pairingclient.ErrRejected) {
-			return fmt.Errorf("pairing rejected: %w", err)
-		}
-		return fmt.Errorf("request pairing: %w", err)
+		return errors.New(safePairingError(code))
 	}
 	// Publish pairing state before waiting so local `vrooli node status` sees the
 	// pending request instead of an unknown node.
@@ -467,14 +464,22 @@ func runPairRequest(ctx context.Context, cfg config.Config, cred *nodecred.Crede
 	})
 	if err != nil {
 		switch {
+		case ctx.Err() != nil:
+			return failed("cancelled", err)
 		case errors.Is(err, pairingclient.ErrRejected):
 			return failed("rejected", err)
 		case errors.Is(err, pairingclient.ErrExpired):
 			return failed("expired", err)
 		case errors.Is(err, pairingclient.ErrControllerMismatch), errors.Is(err, pairingclient.ErrIdentityChanged):
 			return failed("mismatch", err)
-		case ctx.Err() != nil:
-			return failed("cancelled", ctx.Err())
+		case errors.Is(err, pairingclient.ErrLogin):
+			return failed("login", err)
+		case errors.Is(err, pairingclient.ErrUnreachable):
+			return failed("unreachable", err)
+		case errors.Is(err, pairingclient.ErrRefused):
+			return failed("refused", err)
+		case errors.Is(err, pairingclient.ErrUntrusted):
+			return failed("untrusted", err)
 		default:
 			return failed("unavailable", err)
 		}
@@ -499,6 +504,14 @@ func safePairingError(code string) string {
 		return "The request expired before it was approved."
 	case "mismatch":
 		return "The controller did not match this invitation."
+	case "login":
+		return "The address opened a browser sign-in page or web page instead of Vrooli Bridge. A browser sign-in page cannot serve as an agent endpoint."
+	case "unreachable":
+		return "The controller could not be reached in time. Check that both computers are on the same network."
+	case "refused":
+		return "The connection was refused at that address. Check the controller's Add a machine connection details."
+	case "untrusted":
+		return "The address could not be trusted or redirected somewhere else. Use the exact connection details from Add a machine on the controller."
 	case "cancelled":
 		return "The join was stopped."
 	default:

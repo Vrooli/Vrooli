@@ -7,11 +7,17 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"mime"
+	"net"
 	"net/http"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 
 	"connectrpc.com/connect"
@@ -26,6 +32,10 @@ var ErrRejected = errors.New("pairing request was rejected")
 var ErrExpired = errors.New("pairing request expired. Start a new request and compare the new request ID")
 var ErrControllerMismatch = errors.New("pairing: controller does not match the invitation")
 var ErrIdentityChanged = errors.New("pairing: request identity or deadline changed during approval. Start a new request")
+var ErrLogin = errors.New("pairing: endpoint requires a browser sign-in or returned a web page")
+var ErrUnreachable = errors.New("pairing: control plane is unreachable or timed out")
+var ErrRefused = errors.New("pairing: control plane refused the connection")
+var ErrUntrusted = errors.New("pairing: control plane route is untrusted or redirected")
 
 type Facts struct {
 	Name         string
@@ -75,9 +85,22 @@ func (c Client) Join(ctx context.Context, cred *nodecred.Credential, facts Facts
 	if hc == nil {
 		hc = &http.Client{Timeout: 30 * time.Second}
 	}
-	// A redirect cannot transfer the operator's endpoint choice elsewhere.
+	// A redirect cannot transfer the operator's endpoint choice or credentials.
 	direct := *hc
-	direct.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	baseTransport := direct.Transport
+	if baseTransport == nil {
+		baseTransport = http.DefaultTransport
+	}
+	recorder := &failureRecorder{}
+	direct.Transport = classifyingTransport{base: baseTransport, record: recorder}
+	direct.CheckRedirect = func(next *http.Request, _ []*http.Request) error {
+		failure := ErrUntrusted
+		if isLoginRedirect(next) {
+			failure = ErrLogin
+		}
+		recorder.set(failure)
+		return failure
+	}
 	api := pairingconnect.NewPairingServiceClient(&direct, baseURL)
 	submitted := &pairingv1.RequestPairingRequest{
 		NodePublicKey: cred.PublicKeyBase64(),
@@ -88,6 +111,12 @@ func (c Client) Join(ctx context.Context, cred *nodecred.Credential, facts Facts
 	}
 	requested, err := api.RequestPairing(ctx, connect.NewRequest(submitted))
 	if err != nil {
+		if failure := recorder.take(); failure != nil {
+			return Result{}, failure
+		}
+		if failure := classifyNetworkError(err); isTypedFailure(failure) {
+			return Result{}, failure
+		}
 		return Result{}, fmt.Errorf("request pairing: %w", err)
 	}
 	if requested == nil || requested.Msg == nil || strings.TrimSpace(requested.Msg.GetRequestId()) == "" {
@@ -142,6 +171,12 @@ func (c Client) Join(ctx context.Context, cred *nodecred.Credential, facts Facts
 			if errors.Is(context.Cause(ctx), ErrExpired) {
 				return Result{}, ErrExpired
 			}
+			if failure := recorder.take(); failure != nil {
+				return Result{}, failure
+			}
+			if failure := classifyNetworkError(err); isTypedFailure(failure) {
+				return Result{}, failure
+			}
 			return Result{}, fmt.Errorf("poll pairing request %s: %w", result.RequestID, err)
 		}
 		if status == nil || status.Msg == nil || status.Msg.GetRequest() == nil {
@@ -186,6 +221,130 @@ func (c Client) Join(ctx context.Context, cred *nodecred.Credential, facts Facts
 		case <-ticker.C:
 		}
 	}
+}
+
+type failureRecorder struct {
+	mu  sync.Mutex
+	err error
+}
+
+func (r *failureRecorder) set(err error) {
+	if r == nil || err == nil {
+		return
+	}
+	r.mu.Lock()
+	r.err = err
+	r.mu.Unlock()
+}
+
+func (r *failureRecorder) take() error {
+	if r == nil {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	err := r.err
+	r.err = nil
+	return err
+}
+
+type classifyingTransport struct {
+	base   http.RoundTripper
+	record *failureRecorder
+}
+
+func (t classifyingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := t.roundTrip(req)
+	if err != nil && isTypedFailure(err) {
+		t.record.set(err)
+	}
+	return resp, err
+}
+
+func (t classifyingTransport) roundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := t.base.RoundTrip(req)
+	if err != nil {
+		return nil, classifyNetworkError(err)
+	}
+	if isLoginResponse(resp) {
+		if resp.Body != nil {
+			_ = resp.Body.Close()
+		}
+		return nil, ErrLogin
+	}
+	return resp, nil
+}
+
+func isTypedFailure(err error) bool {
+	return errors.Is(err, ErrLogin) || errors.Is(err, ErrUnreachable) || errors.Is(err, ErrRefused) || errors.Is(err, ErrUntrusted)
+}
+
+func isLoginResponse(resp *http.Response) bool {
+	if resp == nil {
+		return false
+	}
+	if htmlContent(resp) {
+		return true
+	}
+	switch resp.StatusCode {
+	case http.StatusUnauthorized, http.StatusForbidden, http.StatusProxyAuthRequired:
+		return strings.TrimSpace(resp.Header.Get("WWW-Authenticate")) != "" || strings.TrimSpace(resp.Header.Get("Location")) != ""
+	}
+	return false
+}
+
+func htmlContent(resp *http.Response) bool {
+	media, _, err := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if err != nil {
+		return false
+	}
+	return media == "text/html" || media == "application/xhtml+xml"
+}
+
+func isLoginRedirect(next *http.Request) bool {
+	if next == nil || next.URL == nil {
+		return false
+	}
+	for _, part := range strings.Split(strings.ToLower(next.URL.Path), "/") {
+		switch part {
+		case "login", "signin", "sign-in", "auth", "oauth", "authorize", "sso":
+			return true
+		}
+	}
+	return false
+}
+
+func classifyNetworkError(err error) error {
+	if err == nil {
+		return nil
+	}
+	var unknown x509.UnknownAuthorityError
+	var hostname x509.HostnameError
+	var invalid x509.CertificateInvalidError
+	var record tls.RecordHeaderError
+	var verify *tls.CertificateVerificationError
+	if errors.As(err, &unknown) || errors.As(err, &hostname) || errors.As(err, &invalid) ||
+		errors.As(err, &record) || errors.As(err, &verify) {
+		return ErrUntrusted
+	}
+	var dns *net.DNSError
+	if errors.As(err, &dns) {
+		return ErrUnreachable
+	}
+	if errors.Is(err, syscall.ECONNREFUSED) {
+		return ErrRefused
+	}
+	if errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, syscall.EHOSTUNREACH) || errors.Is(err, syscall.ENETDOWN) {
+		return ErrUnreachable
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return ErrUnreachable
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return ErrUnreachable
+	}
+	return err
 }
 
 func sameWords(a, b []string) bool {

@@ -173,6 +173,14 @@
       "testId": "fleet-firewall-actions",
       "selector": "[data-testid=\"fleet-firewall-actions\"]"
     },
+    "fleet.firewall.observed": {
+      "testId": "fleet-firewall-observed",
+      "selector": "[data-testid=\"fleet-firewall-observed\"]"
+    },
+    "fleet.firewall.message": {
+      "testId": "fleet-firewall-message",
+      "selector": "[data-testid=\"fleet-firewall-message\"]"
+    },
     "fleet.firewall.ipInput": {
       "testId": "fleet-firewall-ip-input",
       "selector": "[data-testid=\"fleet-firewall-ip-input\"]"
@@ -208,6 +216,26 @@
     "fleet.join.endpointRequired": {
       "testId": "fleet-join-endpoint-required",
       "selector": "[data-testid=\"fleet-join-endpoint-required\"]"
+    },
+    "fleet.join.review": {
+      "testId": "fleet-join-review",
+      "selector": "[data-testid=\"fleet-join-review\"]"
+    },
+    "fleet.join.reviewTitle": {
+      "testId": "fleet-join-review-title",
+      "selector": "[data-testid=\"fleet-join-review-title\"]"
+    },
+    "fleet.join.connectionHelpToggle": {
+      "testId": "fleet-join-connection-help-toggle",
+      "selector": "[data-testid=\"fleet-join-connection-help-toggle\"]"
+    },
+    "fleet.join.suggestedAddress": {
+      "testId": "fleet-join-suggested-address",
+      "selector": "[data-testid=\"fleet-join-suggested-address\"]"
+    },
+    "fleet.join.useSuggestedAddress": {
+      "testId": "fleet-join-use-suggested-address",
+      "selector": "[data-testid=\"fleet-join-use-suggested-address\"]"
     },
     "fleet.onboard.form": {
       "testId": "fleet-onboard-form",
@@ -876,7 +904,7 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "11bd40692d6bcc12a17d5d226a3a398211e7fe994f86443929a8bd1e54a3bd80",
-    "ui/src/consts/selectors.ts": "56b7a96d1afdd5cb020b02284dd3cc157c29966c68aa8f99703d29e380e29158",
+    "ui/src/consts/selectors.ts": "9f18506df08624140a0fdb7589b972d1619f9e4784d53d180cdc594ce3bf0b8e",
     "ui/src/i18n/locales.ts": "1c6b3983d8b3b59460629079f96c0982b6b6d341add5acbddb3db845919d1ca6"
   }
 }

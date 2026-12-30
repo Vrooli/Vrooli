@@ -81,6 +81,10 @@ func Reconcile(ctx context.Context, store DurableStore, presence ReconcilePresen
 			outcomes = append(outcomes, Reconciliation{RunID: entry.Job.RunID, NodeID: entry.Job.NodeID, Reason: "queued_restored"})
 			continue
 		}
+		if entry.Uncertain {
+			outcomes = append(outcomes, Reconciliation{RunID: entry.Job.RunID, NodeID: entry.Job.NodeID, Reason: "uncertain_execution_preserved"})
+			continue
+		}
 		if entry.Acked || !entry.StartedAt.IsZero() {
 			reason := "execution_state_preserved"
 			if entry.Acked {
@@ -90,12 +94,23 @@ func Reconcile(ctx context.Context, store DurableStore, presence ReconcilePresen
 			continue
 		}
 		if presence.Dispatchable(entry.Job.NodeID) {
+			// Reserve the redelivery durably before handing the frame to the
+			// channel; a fast acknowledgement must not overtake the write.
+			if err := store.MarkPushed(ctx, entry.Job.RunID, now, now.Add(DefaultDeliveryLease)); err != nil {
+				return nil, err
+			}
 			delivered, pushErr := pusher.Push(ctx, entry.Job)
 			if pushErr == nil && delivered > 0 {
-				if err := store.MarkPushed(ctx, entry.Job.RunID, now, now.Add(DefaultDeliveryLease)); err != nil {
+				outcomes = append(outcomes, Reconciliation{RunID: entry.Job.RunID, NodeID: entry.Job.NodeID, Reason: "delivery_redriven"})
+				continue
+			}
+			if !preSendMiss(delivered, pushErr) {
+				// A frame may have reached a node that started work. Preserve
+				// fencing as uncertain and never redrive it.
+				if err := store.MarkUncertain(ctx, entry.Job.RunID, "delivery outcome unconfirmed", now); err != nil {
 					return nil, err
 				}
-				outcomes = append(outcomes, Reconciliation{RunID: entry.Job.RunID, NodeID: entry.Job.NodeID, Reason: "delivery_redriven"})
+				outcomes = append(outcomes, Reconciliation{RunID: entry.Job.RunID, NodeID: entry.Job.NodeID, Reason: "delivery_unconfirmed"})
 				continue
 			}
 		}

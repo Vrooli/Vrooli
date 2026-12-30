@@ -57,6 +57,13 @@ func ParseTarget(raw string) (Target, error) {
 // Request is the input to one copyable machine-side join render. PairingCode
 // is optional; when present it is placed only in an environment assignment,
 // never in the join argv.
+//
+// InstallBaseURL is where the joining machine fetches the bootstrap wrapper and
+// installer script. ReleaseBaseURL is where the installer fetches the signed
+// release media (manifest, signature, binaries). Both default to the public
+// repository, but a self-hosted controller serves them from its own origin so a
+// private or working-tree control plane can connect a machine without depending
+// on a foreign release.
 type Request struct {
 	ControlPlaneURL string `json:"endpoint,omitempty"`
 	NodeName        string `json:"name,omitempty"`
@@ -64,6 +71,7 @@ type Request struct {
 	Limit           string `json:"limit,omitempty"`
 	ReleaseVersion  string `json:"release_version,omitempty"`
 	InstallBaseURL  string `json:"install_base,omitempty"`
+	ReleaseBaseURL  string `json:"release_base,omitempty"`
 	PairingCode     string `json:"pairing_code,omitempty"`
 }
 
@@ -83,6 +91,7 @@ type Resolved struct {
 	Limit           string   `json:"limit,omitempty"`
 	ReleaseVersion  string   `json:"release_version,omitempty"`
 	InstallBaseURL  string   `json:"install_base_url"`
+	ReleaseBaseURL  string   `json:"release_base_url,omitempty"`
 	Commands        Commands `json:"commands"`
 }
 
@@ -133,6 +142,19 @@ func NormalizeInstallBaseURL(raw string) string {
 	return strings.TrimRight(base, "/")
 }
 
+// sameHost reports whether two absolute URLs name the same host, ignoring the
+// scheme and any port. It is used to let the control plane serve its own
+// release over plain HTTP while refusing a foreign cleartext origin.
+func sameHost(a, b string) bool {
+	left, leftErr := url.Parse(strings.TrimSpace(a))
+	right, rightErr := url.Parse(strings.TrimSpace(b))
+	if leftErr != nil || rightErr != nil {
+		return false
+	}
+	leftHost, rightHost := strings.ToLower(left.Hostname()), strings.ToLower(right.Hostname())
+	return leftHost != "" && leftHost == rightHost
+}
+
 // FixedReleaseTag excludes channels, branch names and shorthand versions.
 func FixedReleaseTag(tag string) bool {
 	return tag != "" && semver.Canonical(tag) == tag
@@ -179,6 +201,20 @@ func Resolve(req Request) (Resolved, error) {
 	if strings.TrimSpace(code) == "" {
 		code = ""
 	}
+	releaseBase := strings.TrimSpace(req.ReleaseBaseURL)
+	if releaseBase != "" {
+		normalized, err := NormalizeControlPlaneURL(releaseBase)
+		if err != nil {
+			return Resolved{}, fmt.Errorf("release_base: %w", err)
+		}
+		// A release served by the control plane itself may ride its own HTTP
+		// origin on a trusted LAN. Any other origin must be HTTPS: an off-box
+		// cleartext release is never accepted.
+		if !strings.HasPrefix(normalized, "https://") && !sameHost(normalized, endpoint) {
+			return Resolved{}, errors.New("release_base requires HTTPS unless the control plane serves it on its own address")
+		}
+		releaseBase = normalized
+	}
 	resolved := Resolved{
 		Version:         SchemaVersion,
 		ControlPlaneURL: endpoint,
@@ -186,6 +222,7 @@ func Resolve(req Request) (Resolved, error) {
 		Limit:           limit,
 		ReleaseVersion:  req.ReleaseVersion,
 		InstallBaseURL:  base,
+		ReleaseBaseURL:  releaseBase,
 	}
 	resolved.Commands.Unix = resolved.unixJoinCommand(nodeName, code)
 	resolved.Commands.Windows = resolved.windowsJoinCommand(nodeName, code)
@@ -202,6 +239,9 @@ func (r Resolved) Matches(req Request) bool {
 	if req.InstallBaseURL == "" {
 		req.InstallBaseURL = r.InstallBaseURL
 	}
+	if req.ReleaseBaseURL == "" {
+		req.ReleaseBaseURL = r.ReleaseBaseURL
+	}
 	want, err := Resolve(req)
 	return err == nil && r == want
 }
@@ -211,6 +251,9 @@ func (r Resolved) unixJoinCommand(nodeName, pairingCode string) string {
 	assignments := []string{"VROOLI_INSTALL_SCRIPT_URL=" + posixQuote(base+"/install.sh")}
 	if r.ReleaseVersion != "" {
 		assignments = append(assignments, "VROOLI_VERSION="+posixQuote(r.ReleaseVersion))
+	}
+	if r.ReleaseBaseURL != "" {
+		assignments = append(assignments, "VROOLI_RELEASE_BASE_URL="+posixQuote(r.ReleaseBaseURL))
 	}
 	if pairingCode != "" {
 		assignments = append(assignments, "BRIDGE_PAIRING_CODE="+posixQuote(pairingCode))
@@ -239,6 +282,9 @@ func (r Resolved) windowsJoinCommand(nodeName, pairingCode string) string {
 	args := []string{"-ControlPlaneUrl", powershellQuote(r.ControlPlaneURL), "-Profile", powershellQuote(r.Profile)}
 	if r.ReleaseVersion != "" {
 		args = append(args, "-Version", powershellQuote(r.ReleaseVersion))
+	}
+	if r.ReleaseBaseURL != "" {
+		args = append(args, "-ReleaseBaseUrl", powershellQuote(r.ReleaseBaseURL))
 	}
 	if r.Limit != "" {
 		args = append(args, "-Limit", powershellQuote(r.Limit))

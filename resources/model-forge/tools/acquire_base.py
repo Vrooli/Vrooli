@@ -24,6 +24,7 @@ import json
 import os
 import platform
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -106,40 +107,74 @@ def main(argv: list[str]) -> int:
     if args.allow_network:
         os.environ["HF_HUB_OFFLINE"] = "0"
     from huggingface_hub import HfApi, snapshot_download, __version__ as hub_version
+    from huggingface_hub.utils import filter_repo_objects
 
     if out.exists() and any(out.iterdir()):
         raise SystemExit(f"destination is not empty: {out}")
-    out.mkdir(parents=True, exist_ok=True)
 
     api = HfApi()
-    info = api.model_info(args.repo, revision=args.revision)
+    info = api.model_info(args.repo, revision=args.revision, files_metadata=True)
     resolved = info.sha
     if not resolved or len(resolved) != 40:
         raise SystemExit(f"could not resolve {args.repo}@{args.revision} to a commit")
 
+    # Ask the same matcher used by snapshot_download before writing any bytes.
+    # Include dot files in the transfer budget even though receipts exclude them.
+    selected = list(filter_repo_objects(
+        info.siblings or [],
+        allow_patterns=args.include or None,
+        ignore_patterns=args.exclude or None,
+        key=lambda item: item.rfilename,
+    ))
+    if not selected:
+        raise SystemExit("no files match the snapshot selection")
+    if args.max_bytes:
+        if any(item.size is None or item.size < 0 for item in selected):
+            raise SystemExit("cannot enforce --max-bytes: missing file size in upstream manifest")
+        planned = sum(item.size for item in selected)
+        if planned > args.max_bytes:
+            raise SystemExit(f"snapshot requires {planned} bytes, above the declared budget {args.max_bytes}")
+
+    # Publish a complete snapshot on the same filesystem. A failed fetch or
+    # post-download budget check must not strand a partial model at --out.
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent, prefix=".acquiring-") as stage:
+        summary = build_snapshot(args, Path(stage), out, resolved, selected, snapshot_download, hub_version)
+        Path(stage).rename(out)
+    print(json.dumps(summary, indent=2) if args.json else json.dumps(summary))
+    return 0
+
+
+def build_snapshot(args, stage, out, resolved, selected, snapshot_download, hub_version):
     snapshot_download(
         repo_id=args.repo,
         revision=resolved,
-        local_dir=str(out),
+        local_dir=str(stage),
         allow_patterns=args.include or None,
         ignore_patterns=args.exclude or None,
-        local_dir_use_symlinks=False,
         max_workers=4,
     )
 
+    expected = {item.rfilename: item.size for item in selected}
+    for name, size in expected.items():
+        path = stage / name
+        if not path.is_relative_to(stage) or path.resolve() != path or not path.is_file():
+            raise SystemExit(f"missing or unsafe snapshot file: {name}")
+        if size is not None and path.stat().st_size != size:
+            raise SystemExit(f"upstream size mismatch: {name}")
     files = []
     total = 0
-    for path in sorted(out.rglob("*")):
+    for path in sorted(stage.rglob("*")):
         if not path.is_file():
             continue
-        relative = path.relative_to(out)
+        relative = path.relative_to(stage)
         if any(part.startswith(".") for part in relative.parts):
             continue
-        if path.is_symlink():
-            raise SystemExit(f"acquired file is a symlink: {path}")
+        if path.is_symlink() or relative.as_posix() not in expected:
+            raise SystemExit(f"unexpected snapshot file: {path}")
         size = path.stat().st_size
         total += size
-        files.append({"path": str(path), "relative_path": str(relative), "sha256": sha256_file(path), "bytes": size})
+        files.append({"path": str(out / relative), "relative_path": str(relative), "sha256": sha256_file(path), "bytes": size})
     if not files:
         raise SystemExit("acquisition produced no files")
     if args.max_bytes and total > args.max_bytes:
@@ -154,7 +189,7 @@ def main(argv: list[str]) -> int:
         "reviewed": time.strftime("%Y-%m-%d", time.gmtime()),
         "notes": ["Acquired through the governed snapshot adapter; mutable refs are resolved to a commit."],
     }
-    (out / "rights.json").write_text(json.dumps(rights, indent=2) + "\n", encoding="utf-8")
+    (stage / "rights.json").write_text(json.dumps(rights, indent=2) + "\n", encoding="utf-8")
     receipt = {
         "schema": "model-variant-acquisition-receipt/v1",
         "repo": args.repo,
@@ -175,8 +210,8 @@ def main(argv: list[str]) -> int:
         ],
     }
     receipt_path = out / "acquisition-receipt.json"
-    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
-    summary = {
+    (stage / receipt_path.name).write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    return {
         "status": "acquired",
         "repo": args.repo,
         "resolved_revision": resolved,
@@ -185,8 +220,6 @@ def main(argv: list[str]) -> int:
         "total_bytes": total,
         "receipt": str(receipt_path),
     }
-    print(json.dumps(summary, indent=2) if args.json else json.dumps(summary))
-    return 0
 
 
 if __name__ == "__main__":

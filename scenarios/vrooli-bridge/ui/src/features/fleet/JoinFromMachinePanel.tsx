@@ -10,6 +10,7 @@ import { useTranslation } from "../../i18n";
 import type { TFunction } from "i18next";
 import { useBridgeJoinCommandsQuery, useBridgeReadinessQuery } from "./queries";
 import { FirewallAdmissionActions } from "./FirewallAdmissionActions";
+import type { BridgeSetupProfile } from "../../api/readiness";
 
 function profileLabel(name: string, t: TFunction): string {
   switch (name) {
@@ -24,69 +25,64 @@ function profileLabel(name: string, t: TFunction): string {
   }
 }
 
-/**
- * Machine-initiated join surface. Unlike the SSH onboarding wizard, this asks
- * the operator to run one command on the new machine and approve the resulting
- * request in PendingPairingPanel once the three confirmation words match.
- */
-export function JoinFromMachinePanel({ embedded = false }: { embedded?: boolean } = {}) {
+
+type JoinCommandContentProps = {
+  endpoint?: string;
+  installBase?: string;
+  profiles: BridgeSetupProfile[];
+};
+
+function JoinCommandContent({ endpoint, installBase, profiles }: JoinCommandContentProps) {
   const { t } = useTranslation();
-  const readiness = useBridgeReadinessQuery();
   const [target, setTarget] = useState<"unix" | "windows">("unix");
-  const [controlPlaneUrl, setControlPlaneUrl] = useState("");
+  const [controlPlaneUrl, setControlPlaneUrl] = useState(endpoint ?? "");
   const [urlTouched, setUrlTouched] = useState(false);
   const [nodeName, setNodeName] = useState("");
   const [profile, setProfile] = useState("production");
-  const [copied, setCopied] = useState(false);
-  const [firewallIP, setFirewallIP] = useState("");
-  const [firewallTouched, setFirewallTouched] = useState(false);
-
-  const pendingJoin = readiness.data?.pending_join;
-  const firewall = readiness.data?.firewall;
-  const profiles = readiness.data?.profiles ?? [];
-  const selectedProfile = profiles.find((candidate) => candidate.name === profile);
-  const profileOptions = profiles.length > 0
-    ? profiles.map((candidate) => ({ value: candidate.name, label: String(profileLabel(candidate.name, t)) }))
-    : [{ value: profile, label: profile }];
+  const [copiedCommand, setCopiedCommand] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!urlTouched && readiness.data?.endpoint) setControlPlaneUrl(readiness.data.endpoint);
-  }, [urlTouched, readiness.data?.endpoint]);
-
-  useEffect(() => {
-    if (!firewallTouched) setFirewallIP(pendingJoin?.source_ip ?? "");
-  }, [firewallTouched, pendingJoin?.source_ip]);
+    if (!urlTouched && endpoint) setControlPlaneUrl(endpoint);
+  }, [urlTouched, endpoint]);
 
   const controlPlaneReady = controlPlaneUrl.trim().length > 0;
   const rendered = useBridgeJoinCommandsQuery({
     endpoint: controlPlaneUrl,
     name: nodeName,
     profile,
-    installBase: readiness.data?.install_base_url,
+    installBase,
   });
   const command = rendered.data?.commands?.[target] ?? "";
+  const copied = Boolean(command) && copiedCommand === command;
+
+  useEffect(() => {
+    setCopiedCommand(null);
+  }, [command]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timeout = window.setTimeout(() => setCopiedCommand(null), 1500);
+    return () => window.clearTimeout(timeout);
+  }, [copied]);
+
+  const selectedProfile = profiles.find((candidate) => candidate.name === profile);
+  const profileOptions = profiles.length > 0
+    ? profiles.map((candidate) => ({ value: candidate.name, label: String(profileLabel(candidate.name, t)) }))
+    : [{ value: profile, label: profile }];
+
   const copyCommand = () => {
     if (!controlPlaneReady || !command) return;
     const clipboard = navigator.clipboard as Clipboard | undefined;
     if (!clipboard) return;
-    void clipboard.writeText(command).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    });
+    void clipboard.writeText(command).then(
+      () => setCopiedCommand(command),
+      () => setCopiedCommand(null),
+    );
   };
 
-  const content = (
+  return (
     <>
-      {!embedded && (
-        <>
-          <h3 id="fleet-join-heading" className="text-sm font-semibold text-app-foreground">
-            {t(strings.fleet.join.heading)}
-          </h3>
-          <p className="mt-1 text-xs text-app-muted-foreground">{t(strings.fleet.join.description)}</p>
-        </>
-      )}
-
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-xs text-app-muted-foreground">
           <span className="font-medium text-app-foreground">{t(strings.fleet.join.osLabel)}</span>
           <RclSelect
@@ -148,7 +144,7 @@ export function JoinFromMachinePanel({ embedded = false }: { embedded?: boolean 
         <p className="text-[0.65rem] text-app-muted-foreground">{t(strings.fleet.join.controlPlaneUrlHelp)}</p>
       </div>
 
-      <div className="mt-3 flex flex-col gap-2 rounded-panel border border-app-border bg-app-background p-3">
+      <div className="mt-3 flex flex-col gap-2 rounded-panel border border-app-border bg-app-surface p-3">
         <p className="text-xs font-medium text-app-foreground">{t(strings.fleet.join.commandLabel)}</p>
         <div className="flex flex-wrap items-start gap-2">
           {controlPlaneReady ? (
@@ -182,36 +178,235 @@ export function JoinFromMachinePanel({ embedded = false }: { embedded?: boolean 
         <p className="text-[0.65rem] text-app-muted-foreground">{t(strings.fleet.join.commandHelp)}</p>
         <p className="text-[0.65rem] text-app-muted-foreground">{t(strings.fleet.join.requirementsNote)}</p>
       </div>
+    </>
+  );
+}
 
-      {firewall ? (
-        <div className="mt-3 flex flex-col gap-2 rounded-panel border border-app-border bg-app-background p-3">
-          <p className="text-xs font-medium text-app-foreground">{t(strings.fleet.firewall.heading)}</p>
-          <p className="text-[0.65rem] text-app-muted-foreground">{t(strings.fleet.firewall.description)}</p>
+function JoinCommandSection(props: JoinCommandContentProps) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const contentId = "fleet-join-command-disclosure";
+
+  return (
+    <section className="mt-3 rounded-panel border border-app-border bg-app-background p-3">
+      <Button
+        type="button"
+        size="sm"
+        variant="secondary"
+        aria-expanded={open}
+        aria-controls={contentId}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {t(strings.fleet.join.commandHeading)}
+      </Button>
+      <div id={contentId} hidden={!open} className="mt-3">
+        {open ? <JoinCommandContent {...props} /> : null}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Both entry points start on the joining machine. Keep network review
+ * independent of the optional command and subsequent owner approval.
+ */
+export function JoinFromMachinePanel({ embedded = false }: { embedded?: boolean } = {}) {
+  const { t } = useTranslation();
+  const readiness = useBridgeReadinessQuery({ refetchInterval: 5_000, refetchOnMount: "always" });
+  const [candidateIP, setCandidateIP] = useState("");
+  const [candidateTouched, setCandidateTouched] = useState(false);
+  const [connectionHelpOpen, setConnectionHelpOpen] = useState(false);
+
+  const pendingJoin = readiness.data?.pending_join;
+  const blockedCandidate = readiness.data?.status === "candidate_blocked" ? readiness.data.last_candidate : undefined;
+  const candidateEvidence = pendingJoin ?? blockedCandidate;
+  const suggestedCandidate = ((pendingJoin ? pendingJoin.source_ip : blockedCandidate?.source_ip) ?? "").trim();
+  const evidenceKey = pendingJoin
+    ? `pending|${pendingJoin.host}|${pendingJoin.endpoint}|${pendingJoin.state}|${suggestedCandidate}`
+    : blockedCandidate
+      ? `blocked|${blockedCandidate.host}|${blockedCandidate.endpoint}|${blockedCandidate.state}|${suggestedCandidate}`
+      : "none";
+  const firewall = readiness.data?.firewall;
+  const reachabilityMode = readiness.data?.reachability_mode || candidateEvidence?.mode || "lan";
+  const isLanPath = reachabilityMode === "lan";
+  const firewallOutcomeWithoutCandidate = Boolean(
+    firewall && (
+      (firewall.available && firewall.inspectable && !firewall.active)
+      || firewall.broker_status === "unavailable"
+      || !firewall.broker_available
+    ),
+  );
+  const showAdmissionDetails = isLanPath && Boolean(candidateEvidence || connectionHelpOpen);
+  const showAddressInput = showAdmissionDetails && Boolean(firewall) && !firewallOutcomeWithoutCandidate;
+  const profiles = readiness.data?.profiles ?? [];
+
+  useEffect(() => {
+    setCandidateTouched(false);
+    setCandidateIP(suggestedCandidate);
+    setConnectionHelpOpen(false);
+  }, [evidenceKey, suggestedCandidate]);
+
+  const content = (
+    <>
+      {!embedded && (
+        <>
+          <h3 id="fleet-join-heading" className="text-sm font-semibold text-app-foreground">
+            {t(strings.fleet.join.heading)}
+          </h3>
+          <p className="mt-1 text-xs text-app-muted-foreground">{t(strings.fleet.join.description)}</p>
+        </>
+      )}
+
+      <section
+        aria-labelledby="fleet-join-cepheus-heading"
+        className="mt-3 flex flex-col gap-2 rounded-panel border border-app-border bg-app-background p-3"
+      >
+        <h4 id="fleet-join-cepheus-heading" className="text-sm font-semibold text-app-foreground">
+          {t(strings.fleet.join.cepheusHeading)}
+        </h4>
+        <ol className="list-decimal space-y-1 pl-4 text-xs leading-relaxed text-app-muted-foreground">
+          <li>{t(strings.fleet.join.cepheusStepController)}</li>
+          <li>{t(strings.fleet.join.cepheusStepJoiner)}</li>
+          <li>{t(strings.fleet.join.cepheusStepApprove)}</li>
+        </ol>
+        <p className="text-xs leading-relaxed text-app-muted-foreground">{t(strings.fleet.join.cepheusRequirements)}</p>
+      </section>
+
+      {readiness.data ? (
+        <div
+          data-testid={selectors.fleet.join.review}
+          className="mt-3 flex flex-col gap-2 rounded-panel border border-app-border bg-app-background p-3"
+        >
+          <p className="text-xs font-semibold text-app-foreground">{t(strings.fleet.join.connectionReviewHeading)}</p>
           {pendingJoin ? (
+            <>
+              <p data-testid={selectors.fleet.join.reviewTitle} className="text-xs font-medium text-app-foreground">
+                {t(strings.fleet.join.pendingJoinTitle, {
+                  name: pendingJoin.host || t(strings.fleet.join.pendingJoinUnnamed),
+                })}
+              </p>
+              <p className="text-[0.65rem] text-app-muted-foreground">{t(strings.fleet.join.pendingJoinBody)}</p>
+            </>
+          ) : blockedCandidate ? (
+            <>
+              <p data-testid={selectors.fleet.join.reviewTitle} className="text-xs font-medium text-app-foreground">
+                {t(strings.fleet.join.blockedTitle, {
+                  name: blockedCandidate.host || t(strings.fleet.join.pendingJoinUnnamed),
+                })}
+              </p>
+              <p className="text-[0.65rem] text-app-muted-foreground">
+                {suggestedCandidate
+                  ? t(strings.fleet.join.blockedBody, {
+                      name: blockedCandidate.host || t(strings.fleet.join.pendingJoinUnnamed),
+                      source: suggestedCandidate,
+                    })
+                  : t(strings.fleet.join.blockedNoSourceBody, {
+                      name: blockedCandidate.host || t(strings.fleet.join.pendingJoinUnnamed),
+                    })}
+              </p>
+            </>
+          ) : (
+            <>
+              <p data-testid={selectors.fleet.join.reviewTitle} className="text-xs font-medium text-app-foreground">
+                {t(strings.fleet.join.firstConnectionTitle)}
+              </p>
+              <p className="text-[0.65rem] text-app-muted-foreground">{t(strings.fleet.join.firstConnectionBody)}</p>
+              <div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  data-testid={selectors.fleet.join.connectionHelpToggle}
+                  aria-expanded={connectionHelpOpen}
+                  onClick={() => setConnectionHelpOpen((open) => !open)}
+                >
+                  {t(connectionHelpOpen ? strings.fleet.join.firstConnectionHelpOpen : strings.fleet.join.firstConnectionHelpToggle)}
+                </Button>
+              </div>
+              {connectionHelpOpen ? (
+                <p className="text-[0.65rem] text-app-muted-foreground">{t(strings.fleet.join.firstConnectionHelp)}</p>
+              ) : null}
+            </>
+          )}
+
+          {!isLanPath && (candidateEvidence || connectionHelpOpen) ? (
             <p className="text-[0.65rem] text-app-muted-foreground">
-              {t(strings.fleet.firewall.pendingJoin, {
-                name: pendingJoin.host || "—",
-                endpoint: pendingJoin.endpoint || pendingJoin.source_ip || "—",
-              })}
+              {t(reachabilityMode === "tunnel" ? strings.fleet.join.tunnelPathNote : strings.fleet.join.manualPathNote)}
             </p>
           ) : null}
-          <label htmlFor="fleet-firewall-ip-input" className="text-xs font-medium text-app-foreground">
-            {t(strings.fleet.firewall.ipLabel)}
-          </label>
-          <Input
-            id="fleet-firewall-ip-input"
-            data-testid={selectors.fleet.firewall.ipInput}
-            value={firewallIP}
-            onChange={(event) => {
-              setFirewallTouched(true);
-              setFirewallIP(event.target.value);
-            }}
-            placeholder={t(strings.fleet.firewall.ipPlaceholder)}
-          />
-          <p className="text-[0.65rem] text-app-muted-foreground">{t(strings.fleet.firewall.ipHelp)}</p>
-          <FirewallAdmissionActions candidateIP={firewallIP} firewall={firewall} />
+
+          {showAdmissionDetails ? (
+            <div className="mt-1 flex flex-col gap-2 rounded-control border border-app-border bg-app-surface p-3">
+              <p className="text-xs font-medium text-app-foreground">{t(strings.fleet.join.admissionHeading)}</p>
+              <p className="text-[0.65rem] text-app-muted-foreground">{t(strings.fleet.join.connectionReviewDescription)}</p>
+              {!firewall ? (
+                <p className="text-[0.65rem] text-app-muted-foreground">
+                  {t(strings.fleet.join.admissionNotAvailable)}
+                </p>
+              ) : (
+                <>
+                  {showAddressInput ? (
+                    <>
+                      <label htmlFor="fleet-firewall-ip-input" className="text-xs font-medium text-app-foreground">
+                        {t(strings.fleet.join.addressLabel)}
+                      </label>
+                      <Input
+                        id="fleet-firewall-ip-input"
+                        data-testid={selectors.fleet.firewall.ipInput}
+                        value={candidateIP}
+                        onChange={(event) => {
+                          setCandidateTouched(true);
+                          setCandidateIP(event.target.value);
+                        }}
+                        placeholder={t(strings.fleet.firewall.ipPlaceholder)}
+                      />
+                      <p className="text-[0.65rem] text-app-muted-foreground">{t(strings.fleet.join.addressHelp)}</p>
+                      {suggestedCandidate && !candidateTouched ? (
+                        <p data-testid={selectors.fleet.join.suggestedAddress} className="text-[0.65rem] text-app-muted-foreground">
+                          {t(strings.fleet.join.recommendedAddressNote, {
+                            name: candidateEvidence?.host || t(strings.fleet.join.pendingJoinUnnamed),
+                          })}
+                        </p>
+                      ) : null}
+                      {candidateTouched && suggestedCandidate && candidateIP.trim() !== suggestedCandidate ? (
+                        <div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            data-testid={selectors.fleet.join.useSuggestedAddress}
+                            onClick={() => {
+                              setCandidateTouched(false);
+                              setCandidateIP(suggestedCandidate);
+                            }}
+                          >
+                            {t(strings.fleet.join.useSuggestedAddress, { source: suggestedCandidate })}
+                          </Button>
+                        </div>
+                      ) : null}
+                    </>
+                  ) : null}
+                  <FirewallAdmissionActions
+                    candidateIP={showAddressInput ? candidateIP : ""}
+                    firewall={firewall}
+                    resetKey={evidenceKey}
+                    candidateOrigin="machine"
+                  />
+                  {blockedCandidate && !pendingJoin ? (
+                    <p className="text-[0.65rem] text-app-muted-foreground">{t(strings.fleet.join.retryJoinNote)}</p>
+                  ) : null}
+                </>
+              )}
+            </div>
+          ) : null}
         </div>
       ) : null}
+
+      <JoinCommandSection
+        endpoint={readiness.data?.endpoint}
+        installBase={readiness.data?.install_base_url}
+        profiles={profiles}
+      />
     </>
   );
 

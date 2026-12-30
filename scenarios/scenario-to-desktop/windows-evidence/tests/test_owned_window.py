@@ -274,6 +274,62 @@ def test_owner_first_install_future_witnesses_are_pinned_and_fail_closed():
     assert "foreach ($target in $Targets) {\n        if (-not $target['exists']" in text
 
 
+def test_sanitized_failure_diagnostics_terminal_handling_and_owner_guidance():
+    text = source()
+    for needle in (
+        "function Get-SanitizedCaptureFailureClass",
+        "function Set-OwnedFailureDiagnostic",
+        "function Get-OwnedClipSafeMediaInfo",
+        "function Update-OwnedSegmentMediaInfo",
+        "window_unavailable",
+        "frame_dimensions",
+        "pixel_format",
+        "encoder_error",
+        "output_write",
+        "graceful_stop_timeout",
+        "app-window ffmpeg failed repeatedly (stage=capture, class={0}, exit={1})",
+        "app-window ffmpeg exited before recording began (stage=start, class={0}, exit={1})",
+        "could not assemble app-only clips (stage=assembly, class={0}, exit={1})",
+        "finishOnTargetLost",
+        "awaitingFinal",
+        "capture_restarted",
+        "recording_incomplete",
+        "incomplete = $true",
+        "failure_stage",
+        "failure_class",
+        "finalize = 'graceful'",
+        "finalize = 'forced_kill'",
+        "$clip['width']",
+        "$clip['height']",
+        "$document['failure']",
+        "capture stopped after ffmpeg exit (stage=capture, class={0}, exit={1})",
+    ):
+        assert needle in text, f"missing diagnostics/terminal marker: {needle}"
+    assert "segment['errorText']" not in text, "raw stderr must not be stored in owned segments"
+    assert "errorText = $early" not in text
+    for forbidden in (
+        "app-window ffmpeg exited before recording began: $early",
+        "could not assemble app-only clips: $text",
+        "ffmpeg exited unexpectedly: ",
+    ):
+        assert forbidden not in text, f"raw ffmpeg detail leaked into owned failure: {forbidden}"
+    start = text.index("function Write-OwnedWindowStopRecord")
+    end = text.index("function Complete-OwnedWindowClips")
+    stop_body = text[start:end]
+    assert "stderr" not in stop_body.lower()
+    assert "detail" not in stop_body.lower()
+    assert "schema_version = 'owned-window-stop/v1'" in stop_body
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for guide in (
+        "Owner filming setup:",
+        "avoid resizing or closing the wizard until its final",
+        "sanitized failure `stage`, `class` and",
+        "not been verified with a live Windows",
+        "48 bytes",
+    ):
+        assert guide in readme, f"missing owner setup guidance: {guide}"
+
+
 def test_no_audio_or_input_automation():
     text = source()
     assert "'-an'" in text

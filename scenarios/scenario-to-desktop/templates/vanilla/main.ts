@@ -15,6 +15,9 @@
  * - window-state/ - Window position persistence
  */
 
+// Must stay first: guard closed inherited stdio pipes before any module logs.
+import "./runtime/stdio-pipe-guard";
+
 import { app, BrowserWindow, net as electronNet, protocol, session, shell, ipcMain, dialog, clipboard, safeStorage, screen, contentTracing } from "electron";
 import { type ChildProcess, fork, spawn } from "node:child_process";
 import { inheritedPanInsertionOwner, installPanInsertion } from "./native/pan-insertion";
@@ -220,9 +223,11 @@ const AUTH_CONFIG = {
 // ===== MODULE STATE =====
 let serverProcess: ChildProcess | null = null;
 let runtimeProcess: ChildProcess | null = null;
+let runtimeShutdownPromise: Promise<void> | null = null;
 let runtimeQuitPending = false;
 let singleInstanceRefused = false;
-const startupTerminalGate = createStartupTerminalGate();
+const startupProblemGate = createStartupTerminalGate();
+const startupActionGate = createStartupTerminalGate();
 const startupTraceOrigin = Date.now();
 function startupCheckpoint(stage: StartupCheckpointStage, detail?: StartupCheckpointDetail): void {
     console.log(formatStartupCheckpoint(stage, detail, Date.now() - startupTraceOrigin));
@@ -997,50 +1002,95 @@ if (isBundledMode && process.platform === "win32") {
     });
 }
 
+// Retry, Close, Escape cancellation, and native prompt answers share one
+// terminal owner. Cleanup must finish before a retry is launched so the old
+// attempt cannot stop or block the replacement. A ready app still uses the
+// normal quit path so update consent and other quit guards stay authoritative.
+async function settleStartup(
+    action: "retry" | "close" | "cancel",
+    options: { relaunch?: () => void; basicGraphics?: boolean; prepareWindows?: boolean } = {},
+): Promise<void> {
+    if (!startupActionGate.claim()) return;
+    if (action === "cancel") {
+        startupCheckpoint("cancellation", "begin");
+        console.log("[Desktop App] Cancelling startup...");
+        void recordTelemetry("startup_cancelled_by_user");
+    }
+    if (runtimeProcess || runtimeShutdownPromise) await shutdownRuntime();
+    if (serverProcess) { serverProcess.kill(); serverProcess = null; }
+    if (options.relaunch) {
+        startupCheckpoint("relaunch", options.basicGraphics ? "basic-graphics" : "normal");
+        options.relaunch();
+    }
+    if (options.prepareWindows) {
+        // A frozen, never-shown renderer cannot finish beforeunload. The
+        // supervisor is already stopped and these windows contain only startup
+        // UI. Leave an active session entirely untouched.
+        presentationController?.prepareQuit();
+        if (exitFailedStartupImmediately()) return;
+        startupCheckpoint("release", "begin");
+        const released = releaseStartupWindow(mainWindow);
+        startupCheckpoint("release", released ? "destroyed" : "skipped");
+        startupCheckpoint("cleanup", "splash-begin");
+        await closeSplashWindow();
+        startupCheckpoint("cleanup", "splash-complete");
+    } else if (action === "cancel") {
+        if (exitFailedStartupImmediately()) return;
+        startupCheckpoint("cleanup", "splash-begin");
+        if (splashManager) { await splashManager.close(); splashManager = null; }
+        startupCheckpoint("cleanup", "splash-complete");
+        startupCheckpoint("release", "begin");
+        const released = releaseStartupWindow(mainWindow);
+        startupCheckpoint("release", released ? "destroyed" : "skipped");
+    } else {
+        if (exitFailedStartupImmediately()) return;
+        presentationController?.prepareQuit();
+        startupCheckpoint("release", "begin");
+        const released = releaseStartupWindow(mainWindow);
+        startupCheckpoint("release", released ? "destroyed" : "skipped");
+        startupCheckpoint("cleanup", "splash-begin");
+        await closeSplashWindow();
+        startupCheckpoint("cleanup", "splash-complete");
+    }
+    startupCheckpoint("prompt", "quit");
+    app.quit();
+}
+
 function showStartupProblem(report: { title: string; message: string; suggestion: string; code: string }, recoverable = true): void {
-    if (!startupTerminalGate.claim()) return;
+    if (startupActionGate.claimed() || !startupProblemGate.claim()) return;
     // If Chromium itself failed, its splash and retry button may be
     // unresponsive too. The system dialog can still close or relaunch.
     const basic = report.code === "START_GRAPHICS";
     if (!splashManager || basic || report.code === "START_WINDOW") {
         const retry = basic ? "Open with basic graphics" : "Try again";
-        // Keep recovery in front without closing a stalled Chromium window.
-        // Only tear down startup windows after the native dialog resolves.
-        const owner = splashManager?.getDialogOwner();
+        // Keep the stalled renderer alive until the decision. Focusing the
+        // app here can bring the hidden splash back over the native prompt.
+        splashManager?.releasePresentation();
         const options: Electron.MessageBoxOptions = {
             type: "warning", title: APP_CONFIG.APP_DISPLAY_NAME, message: report.title,
             detail: report.message + "\n\n" + report.suggestion,
             buttons: recoverable ? [retry, "Close"] : ["Close"], defaultId: 0, cancelId: recoverable ? 1 : 0,
         };
         startupCheckpoint("prompt", basic ? "native-graphics" : "native-window");
-        const prompt = owner ? dialog.showMessageBox(owner, options) : dialog.showMessageBox(options);
+        const prompt = dialog.showMessageBox(options);
         startupCheckpoint("prompt", "shown");
-        void prompt.then(({ response }) => {
-            startupCheckpoint("prompt", recoverable && response === 0 ? "resolved-retry" : "resolved-close");
-            if (recoverable && response === 0) {
-                startupCheckpoint("relaunch", basic ? "basic-graphics" : "normal");
-                if (basic) app.relaunch({ args: relaunchArguments(process.argv.slice(1), true) });
-                else app.relaunch();
-            }
-        }).catch(() => { startupCheckpoint("prompt", "rejected"); }).finally(async () => {
-            // A frozen, never-shown renderer cannot finish beforeunload.
-            // The supervisor is already stopped and these windows contain
-            // only startup UI. Leave an active session entirely untouched.
-            // The native prompt owns the visible recovery; teardown follows it
-            // so a stalled window release cannot hide the prompt.
-            if ((basic || report.code === "START_WINDOW") && !telemetryRecorder?.session.readyAt) {
-                presentationController?.prepareQuit();
-                if (exitFailedStartupImmediately()) return;
-                startupCheckpoint("release", "begin");
-                const released = releaseStartupWindow(mainWindow);
-                startupCheckpoint("release", released ? "destroyed" : "skipped");
-                startupCheckpoint("cleanup", "splash-begin");
-                await closeSplashWindow();
-                startupCheckpoint("cleanup", "splash-complete");
-            }
-            startupCheckpoint("prompt", "quit");
-            app.quit();
-        });
+        void prompt.then(
+            ({ response }) => {
+                const retryChosen = recoverable && response === 0;
+                startupCheckpoint("prompt", retryChosen ? "resolved-retry" : "resolved-close");
+                return retryChosen;
+            },
+            () => {
+                startupCheckpoint("prompt", "rejected");
+                return false;
+            },
+        ).then(retryChosen => settleStartup(retryChosen ? "retry" : "close", {
+            relaunch: !retryChosen ? undefined : basic
+                ? () => app.relaunch({ args: relaunchArguments(process.argv.slice(1), true) })
+                : () => app.relaunch(),
+            basicGraphics: basic,
+            prepareWindows: (basic || report.code === "START_WINDOW") && !telemetryRecorder?.session.readyAt,
+        }));
         return;
     }
     // Prepare a bounded, inspectable support note. Only this preview can be
@@ -1054,15 +1104,8 @@ function showStartupProblem(report: { title: string; message: string; suggestion
     startupCheckpoint("prompt", "splash-error");
     splashManager.clearLogs();
     splashManager.onCopyLogs(() => logs.join("\n"));
-    let retrying = false;
     if (recoverable) splashManager.onRetry(() => {
-        if (retrying) return;
-        retrying = true;
-        startupCheckpoint("relaunch", "normal");
-        app.relaunch();
-        if (exitFailedStartupImmediately()) return;
-        startupCheckpoint("prompt", "quit");
-        app.quit();
+        void settleStartup("retry", { relaunch: () => app.relaunch() });
     });
     splashManager.updateStatus({
         phase: "error",
@@ -1125,37 +1168,51 @@ async function startBundledRuntime(): Promise<string> {
     });
 }
 
-async function shutdownRuntime(): Promise<void> {
-    startupCheckpoint("cleanup", "runtime-begin");
+function shutdownRuntime(): Promise<void> {
+    if (runtimeShutdownPromise) return runtimeShutdownPromise;
     const child = runtimeProcess;
-    runtimeProcess = null;
-    if (RUNTIME_CONTROL.ENABLED && runtimeControlClient) {
-        try { await runtimeControlClient.request("/shutdown", { method: "POST", signal: AbortSignal.timeout(2000) }); } catch (error) { console.warn("[Desktop App] Failed to request runtime shutdown", error); }
-    }
-    if (!child) { startupCheckpoint("cleanup", "runtime-complete"); return; }
-    const waitForExit = async (timeoutMs: number): Promise<boolean> => await new Promise(resolve => {
-        if (child.exitCode !== null) { resolve(true); return; }
-        const timer = setTimeout(() => { child.removeListener("exit", onExit); resolve(false); }, timeoutMs);
-        const onExit = () => { clearTimeout(timer); resolve(true); };
-        child.once("exit", onExit);
+    const pending = (async () => {
+        startupCheckpoint("cleanup", "runtime-begin");
+        if (!child) { startupCheckpoint("cleanup", "runtime-complete"); return; }
+        const hasExited = (): boolean => child.exitCode !== null || child.signalCode !== null;
+        const waitForExit = async (timeoutMs: number): Promise<boolean> => await new Promise(resolve => {
+            if (hasExited()) { resolve(true); return; }
+            const timer = setTimeout(() => { child.removeListener("exit", onExit); resolve(false); }, timeoutMs);
+            const onExit = () => { clearTimeout(timer); resolve(true); };
+            child.once("exit", onExit);
+        });
+        let exited = hasExited();
+        if (!exited) {
+            if (RUNTIME_CONTROL.ENABLED && runtimeControlClient) {
+                try { await runtimeControlClient.request("/shutdown", { method: "POST", signal: AbortSignal.timeout(2000) }); } catch (error) { console.warn("[Desktop App] Failed to request runtime shutdown", error); }
+            }
+            exited = await waitForExit(5000);
+        }
+        if (!exited) {
+            signalBundledRuntimeGroup(child, "SIGTERM");
+            exited = await waitForExit(2000);
+        }
+        // A clean supervisor exit does not prove every helper left its owned
+        // process group. Reap the group after graceful shutdown as well. On
+        // Windows, skip tree termination once the leader is gone so a stale
+        // PID can never target a retry's new process.
+        if (process.platform !== "win32" || !exited) {
+            signalBundledRuntimeGroup(child, "SIGKILL");
+            if (!exited) exited = await waitForExit(1000);
+        }
+        if (!exited) {
+            // Keep the direct child as a final bounded fallback if group
+            // signaling did not reap it.
+            try { child.kill("SIGKILL"); } catch { /* process already exited */ }
+            await waitForExit(1000);
+        }
+        startupCheckpoint("cleanup", "runtime-complete");
+    })().finally(() => {
+        if (runtimeShutdownPromise === pending) runtimeShutdownPromise = null;
+        if (runtimeProcess === child) runtimeProcess = null;
     });
-    let exited = child.exitCode !== null;
-    if (!exited) exited = await waitForExit(5000);
-    if (!exited) {
-        signalBundledRuntimeGroup(child, "SIGTERM");
-        exited = await waitForExit(2000);
-    }
-    // A clean supervisor exit does not prove every helper left its owned
-    // process group. Reap the group after graceful shutdown as well.
-    signalBundledRuntimeGroup(child, "SIGKILL");
-    if (!await waitForExit(1000)) {
-        // Keep the direct child as a final bounded fallback if group signaling
-        // did not reap it. This complements the group kill without routing the
-        // normal bundled-runtime shutdown through the host launch scope.
-        child.kill("SIGKILL");
-        await waitForExit(1000);
-    }
-    startupCheckpoint("cleanup", "runtime-complete");
+    runtimeShutdownPromise = pending;
+    return pending;
 }
 
 // ===== SCENARIO SERVER (NON-BUNDLED MODES) =====
@@ -1225,21 +1282,7 @@ async function createSplashWindowManager(): Promise<void> {
 }
 
 async function handleStartupCancellation(): Promise<void> {
-    if (!startupTerminalGate.claim()) return;
-    startupCheckpoint("cancellation", "begin");
-    console.log("[Desktop App] Cancelling startup...");
-    void recordTelemetry("startup_cancelled_by_user");
-    if (runtimeProcess) await shutdownRuntime();
-    if (serverProcess) { serverProcess.kill(); serverProcess = null; }
-    if (exitFailedStartupImmediately()) return;
-    startupCheckpoint("cleanup", "splash-begin");
-    if (splashManager) { await splashManager.close(); splashManager = null; }
-    startupCheckpoint("cleanup", "splash-complete");
-    startupCheckpoint("release", "begin");
-    const released = releaseStartupWindow(mainWindow);
-    startupCheckpoint("release", released ? "destroyed" : "skipped");
-    startupCheckpoint("prompt", "quit");
-    app.quit();
+    await settleStartup("cancel");
 }
 
 async function closeSplashWindow(): Promise<void> {

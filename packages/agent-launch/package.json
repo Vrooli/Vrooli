@@ -1,0 +1,53 @@
+{
+  "name": "@vrooli/agent-launch",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared, data-driven agent-launch experience: one config schema, one plain-language permission sheet, one accessible form.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./schema": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/schema.js",
+      "default": "./dist/schema.js"
+    },
+    "./catalog": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/catalog.js",
+      "default": "./dist/catalog.js"
+    },
+    "./resolve": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/resolve.js",
+      "default": "./dist/resolve.js"
+    },
+    "./styles.css": "./dist/styles.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "@vrooli/react-component-library": ">=1.0.0",
+    "react": ">=18.0.0",
+    "react-dom": ">=18.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@vrooli/react-component-library": {
+      "optional": true
+    }
+  },
+  "packageManager": "pnpm@10.34.9+sha512-f49b5a8ea0fdedb44bb3c0c1d6575092a53c2950d95b7ad15df11f17974877a2de3a01c07e934e9b28ce716e51c09a94962c7306d09be2e1e4b18a8c8762fd32"
+}

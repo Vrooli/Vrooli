@@ -76,7 +76,7 @@ func openNativePrivateLock(path string, _ PrivatePathPolicy) (*os.File, func(), 
 	return file, func() { file.Close() }, nil
 }
 
-func removeNativePrivateFile(path string) error {
+func removeNativePrivateFile(path string, _ PrivatePathPolicy) error {
 	if err := os.Remove(path); err != nil {
 		return err
 	}

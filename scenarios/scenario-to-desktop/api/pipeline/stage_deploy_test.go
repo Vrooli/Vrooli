@@ -43,6 +43,7 @@ func newTestDeployStage(t *testing.T, serverURL string, extra ...DeployStageOpti
 	options := []DeployStageOption{
 		WithDeployClientFactory(testDeployFactory(serverURL)),
 		WithDeployTimeProvider(newMockTP()),
+		WithDeploySourceProvider(retainedTestSource(t)),
 	}
 	return NewDeployStage(append(options, extra...)...)
 }

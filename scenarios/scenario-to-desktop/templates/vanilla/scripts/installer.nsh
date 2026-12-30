@@ -1,6 +1,13 @@
 ; Compose electron-builder's assisted setup using its own mode leave callback,
 ; elevated inner process and MUI directory picker. Other locales retain their
 ; translated pages. The updater, uninstaller and one-click builds stay native.
+; electron-builder sets UNINSTALLER_ICON only when nsis.uninstallerIcon (or a
+; build/uninstallerIcon.ico resource) is present, and installSection.nsh then
+; emits uninstallerIcon.ico into $INSTDIR outside the measured app tree.
+; MUI_UNICON already gives the removal executable the installer/app icon.
+!ifdef UNINSTALLER_ICON
+  !error "Unmeasured uninstallerIcon.ico emission is forbidden. Remove nsis.uninstallerIcon and build/uninstallerIcon.ico; keep win.icon and nsis.installerIcon for MUI_UNICON."
+!endif
 {{NSIS_DISPLAY_NAME_DEFINE}}
 !ifndef ONE_CLICK & INSTALL_MODE_PER_ALL_USERS & APP_PACKAGE_URL & APP_BUILD_DIR
 !ifdef allowToChangeInstallationDirectory

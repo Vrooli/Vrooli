@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"scenario-to-desktop-api/internal/buildflags"
 )
 
 const wailsAPIVersion = "v3.0.0-beta.27"
@@ -21,7 +23,12 @@ func (s *DefaultService) runWailsProjectGenerator(buildID string, config *Deskto
 			status.CompletedAt = ptrTime(time.Now())
 		})
 	}
-	scenarioRoot := s.ScenarioRoot(config.AppName)
+	scenarioRoot := s.ScenarioRoot(config.sourceScenarioName())
+	runtimeHomeFlag, err := buildflags.RuntimeHomeFlag(scenarioRoot)
+	if err != nil {
+		fail(fmt.Errorf("prepare Wails runtime home: %w", err))
+		return
+	}
 	apiDir := filepath.Join(scenarioRoot, "api")
 	apiModule, err := readGoModulePath(filepath.Join(apiDir, "go.mod"))
 	if err != nil {
@@ -121,7 +128,7 @@ func (s *DefaultService) runWailsProjectGenerator(buildID string, config *Deskto
 		fail(fmt.Errorf("create Wails build configuration directory: %w", err))
 		return
 	}
-	if err := renderWailsConfig(snapshotDir, outputPath, config); err != nil {
+	if err := renderWailsConfig(snapshotDir, outputPath, config, runtimeHomeFlag); err != nil {
 		fail(err)
 		return
 	}
@@ -211,8 +218,9 @@ func installWailsLaunchObserver(templateRoot, assetsDir string) error {
 	return nil
 }
 
-func renderWailsConfig(templateRoot, outputPath string, config *DesktopConfig) error {
+func renderWailsConfig(templateRoot, outputPath string, config *DesktopConfig, runtimeHomeFlag string) error {
 	replacements := map[string]string{
+		"{{GO_LINKER_FLAGS}}":  strconv.Quote(strings.TrimSpace("-w -s " + runtimeHomeFlag)),
 		"{{APP_NAME}}":         config.AppName,
 		"{{AUTHOR}}":           strconv.Quote(config.Author),
 		"{{APP_DISPLAY_NAME}}": strconv.Quote(config.AppDisplayName),

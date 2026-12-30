@@ -39,6 +39,16 @@ func TestApplicationCatalogBuildBindsOnlySelectedAPI(t *testing.T) {
 	}
 }
 
+func TestApplicationCatalogOwnsLinkerOptions(t *testing.T) {
+	for _, option := range []string{"-ldflags", "--ldflags", "-ldflags=-s", "--ldflags=-s"} {
+		config := &bundlemanifest.BuildConfig{Type: "go", Args: []string{"-mod=readonly", option}}
+		m := &bundlemanifest.Manifest{DesktopLayoutSHA256: strings.Repeat("1", 64), Services: []bundlemanifest.Service{{ID: "api", Build: config}}}
+		if err := NewPackager().bindApplicationBuild(m); err == nil {
+			t.Errorf("allowed scenario-supplied linker option %s to compete with the catalog", option)
+		}
+	}
+}
+
 func TestApplicationCatalogRefusesMixedTargetsOrStaleStages(t *testing.T) {
 	manifest := &bundlemanifest.Manifest{DesktopLayoutSHA256: strings.Repeat("1", 64)}
 	p := NewPackager()

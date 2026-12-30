@@ -698,3 +698,23 @@ def test_stalled_cpu_decode_keeps_admission_live_and_exclusive(monkeypatch, depa
             assert not json.loads((await server.ready()).body).get("decoder_busy", False)
 
     asyncio.run(scenario())
+
+
+def test_managed_model_uses_only_the_declared_bounded_data_store():
+    manifest = json.loads((Path(__file__).resolve().parents[1] / "resource.json").read_text())
+    models = manifest["storage"]["entries"]["models"]
+    assert models["class"] == "data"
+    assert not models["regenerable"]
+    assert "max_age" not in models["budget"]
+    service = manifest["managed_service"]
+    environment = service["environment"]
+    assert environment["HF_HUB_OFFLINE"] == "1"
+    staged = {
+        "${RESOURCE_DATA_DIR}/" + artifact["path"]
+        for artifact in service["data_artifacts"]
+    }
+    assert staged == {
+        environment["KYUTAI_STT_" + key]
+        for key in ["CONFIG_PATH", "MOSHI_WEIGHTS", "MIMI_WEIGHTS", "TOKENIZER"]
+    }
+    assert all(artifact["size_bytes"] > 0 for artifact in service["data_artifacts"])

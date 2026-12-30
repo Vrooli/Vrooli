@@ -82,11 +82,12 @@ type Check struct {
 
 // Ready captures readiness results from the runtime control API.
 type Ready struct {
-	Ready         bool                     `json:"ready"`
-	Details       map[string]health.Status `json:"details"`
-	GPU           GPU                      `json:"gpu,omitempty"`
-	SnapshotAt    string                   `json:"snapshot_at,omitempty"`
-	WaitedSeconds int                      `json:"waited_seconds,omitempty"`
+	StartupFailure int                      `json:"startup_failure,omitempty"`
+	Ready          bool                     `json:"ready"`
+	Details        map[string]health.Status `json:"details"`
+	GPU            GPU                      `json:"gpu,omitempty"`
+	SnapshotAt     string                   `json:"snapshot_at,omitempty"`
+	WaitedSeconds  int                      `json:"waited_seconds,omitempty"`
 }
 
 // GPU surfaces GPU detection info from the runtime.

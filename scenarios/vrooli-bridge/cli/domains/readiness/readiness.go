@@ -30,6 +30,7 @@ func Register(core *cliapp.ScenarioApp, _ []byte) (cliapp.SubcommandGroup, error
 			{Name: "limit", Description: "Local access limit on the joining computer, e.g. look-only. Requires --release-version"},
 			{Name: "release-version", Description: "Fixed tag of a release you verified, e.g. v1.2.3"},
 			{Name: "install-base", Description: "Override the install script base URL"},
+			{Name: "release-base", Description: "Override the signed release media base URL the joining machine fetches"},
 		}}, RunCtx: joinCommand},
 		{Name: "configure", Description: "Persist the default advertised endpoint for future onboarding", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, Args: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "endpoint", Required: true, Description: "Absolute http(s) Bridge base URL"}, {Name: "reachability-mode", Required: true, Description: "lan, tunnel, or manual"}}}, RunCtx: configure},
 		{Name: "firewall-inspect", Description: "Inspect exact UFW admission evidence through the setup-managed broker", NeedsAPI: true, DryRun: cliapp.DryRunUnsupported, Args: firewallArgs(false), RunCtx: firewallAction("inspect", false)},
@@ -41,7 +42,10 @@ func Register(core *cliapp.ScenarioApp, _ []byte) (cliapp.SubcommandGroup, error
 }
 
 func firewallArgs(mutation bool) cliapp.ArgSchema {
-	flags := []cliapp.Flag{{Name: "candidate-ip", Required: true, Description: "Candidate source IP recorded by a failed onboarding admission, reported by a pending machine join, or supplied explicitly by the owner"}}
+	flags := []cliapp.Flag{
+		{Name: "candidate-ip", Required: true, Description: "Candidate source IP recorded by a failed onboarding admission, reported by a pending machine join, or supplied explicitly by the owner"},
+		{Name: "candidate-origin", Description: "Optional explicit candidate origin: machine (owner-supplied private LAN IPv4 on a LAN endpoint)"},
+	}
 	if mutation {
 		flags = append(flags, cliapp.Flag{Name: "confirm", Required: true, Description: "Required literal confirmation: true"})
 	}
@@ -54,6 +58,7 @@ type readinessResponse struct {
 	Port           int    `json:"port"`
 	EndpointSource string `json:"endpoint_source"`
 	InstallBaseURL string `json:"install_base_url"`
+	ReleaseBaseURL string `json:"release_base_url"`
 	Mode           string `json:"reachability_mode"`
 	LocalAPI       bool   `json:"local_api"`
 	LastCandidate  *struct {
@@ -94,7 +99,7 @@ func status(ctx cliapp.RunContext) error {
 		if result.LastCandidate.SourceIP != "" {
 			items = append(items, "candidate source: "+result.LastCandidate.SourceIP)
 		}
-		triage = append(triage, cliapp.TriageGroup{Heading: "Latest candidate admission", Items: items})
+		triage = append(triage, cliapp.TriageGroup{Heading: "Historic candidate admission", Items: items})
 	}
 	if result.PendingJoin != nil {
 		items := []string{fmt.Sprintf("name: %s", result.PendingJoin.Host), fmt.Sprintf("state: %s", result.PendingJoin.State)}
@@ -111,7 +116,7 @@ func status(ctx cliapp.RunContext) error {
 		"Use `vrooli-bridge readiness configure --endpoint <url> --reachability-mode <lan|tunnel|manual>` to set the default.",
 	}
 	if result.PendingJoin != nil && result.PendingJoin.SourceIP != "" {
-		next = append(next, "Confirm the joining computer's current source address, then inspect it with `vrooli-bridge readiness firewall-inspect --candidate-ip <address>`.")
+		next = append(next, "Confirm the joining computer's current private LAN IPv4 address, then have the owner inspect it with `vrooli-bridge readiness firewall-inspect --candidate-ip <address> --candidate-origin machine`. Inspecting does not grant access.")
 	}
 	report := cliapp.OperationalReport{Status: []string{"Bridge readiness: " + result.Status, strings.Join(lines, "\n")}, Triage: triage, NextSteps: next}
 	if ctx.JSON() {
@@ -143,7 +148,7 @@ func joinCommand(ctx cliapp.RunContext) error {
 		OS: target,
 		Request: nodejoin.Request{
 			NodeName: ctx.Flag("name"), Profile: ctx.Flag("profile"), InstallBaseURL: ctx.Flag("install-base"),
-			Limit: ctx.Flag("limit"), ReleaseVersion: ctx.Flag("release-version"),
+			Limit: ctx.Flag("limit"), ReleaseVersion: ctx.Flag("release-version"), ReleaseBaseURL: ctx.Flag("release-base"),
 		},
 	}
 	if payload.Limit != "" || payload.ReleaseVersion != "" {
@@ -176,10 +181,16 @@ func joinCommand(ctx cliapp.RunContext) error {
 		if request.InstallBaseURL == "" {
 			request.InstallBaseURL = result.InstallBaseURL
 		}
+		if request.ReleaseBaseURL == "" {
+			request.ReleaseBaseURL = rendered.ReleaseBaseURL
+		}
 		if result.Endpoint == "" || !rendered.Matches(request) {
 			return fmt.Errorf("Bridge could not confirm the requested release, address and setup. Check readiness before trying again")
 		}
 		lines = append(lines, "Release: "+rendered.ReleaseVersion, "Installer: "+rendered.InstallBaseURL)
+		if rendered.ReleaseBaseURL != "" {
+			lines = append(lines, "Release source: "+rendered.ReleaseBaseURL)
+		}
 	} else {
 		lines = append(lines, "No release pinned. Verify the release before using this command for a trial.")
 	}
@@ -219,7 +230,14 @@ func firewallAction(action string, mutation bool) func(cliapp.RunContext) error 
 		if mutation && ctx.Flag("confirm") != "true" {
 			return fmt.Errorf("--confirm true is required for firewall mutation")
 		}
+		origin := strings.TrimSpace(ctx.Flag("candidate-origin"))
+		if origin != "" && origin != "machine" {
+			return fmt.Errorf("unsupported --candidate-origin %q: only machine is supported", origin)
+		}
 		payload := map[string]any{"action": action, "candidate_ip": ctx.Flag("candidate-ip")}
+		if origin != "" {
+			payload["candidate_origin"] = origin
+		}
 		if mutation {
 			payload["confirm"] = ctx.Flag("confirm") == "true"
 		}
@@ -252,19 +270,24 @@ func firewallAction(action string, mutation bool) func(cliapp.RunContext) error 
 		default:
 			lines = append(lines, "Matching allow rule found outside Bridge.")
 		}
+		changes := []string{fmt.Sprintf("candidate IP: %s", ctx.Flag("candidate-ip")), fmt.Sprintf("changed: %t", result.Changed)}
+		if origin != "" {
+			changes = append(changes, "candidate origin: "+origin)
+		}
 		report := cliapp.MutationReport{
 			Result:      lines,
-			Changes:     []string{fmt.Sprintf("candidate IP: %s", ctx.Flag("candidate-ip")), fmt.Sprintf("changed: %t", result.Changed)},
+			Changes:     changes,
 			NextCommand: []string{"Check reachability from the other computer separately."},
 		}
 		if ctx.JSON() {
 			// Keep the existing report fields and preserve the typed observation.
 			return cliapp.PrintReportJSON(ctx.Stdout(), struct {
 				cliapp.MutationReport
-				Action    string         `json:"action"`
-				Candidate string         `json:"candidate_ip"`
-				Admission firewallResult `json:"admission"`
-			}{report, action, ctx.Flag("candidate-ip"), result})
+				Action          string         `json:"action"`
+				Candidate       string         `json:"candidate_ip"`
+				CandidateOrigin string         `json:"candidate_origin,omitempty"`
+				Admission       firewallResult `json:"admission"`
+			}{report, action, ctx.Flag("candidate-ip"), origin, result})
 		}
 		return ctx.RenderMutation(report)
 	}

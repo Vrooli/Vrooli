@@ -4,17 +4,18 @@
   "storage": {
     "entries": {
       "models": {
-        "rung": "pinned",
+        "rung": "owned",
         "kind": "dir",
-        "class": "cache",
-        "regenerable": true,
-        "rationale": "The Linux managed service stages checksum-verified Kyutai model files below the resource data directory; the resource is unsupported on macOS and Windows.",
+        "class": "data",
+        "regenerable": false,
+        "sensitive": false,
+        "rationale": "The managed service reads its four pinned inputs and checksum sidecars directly from RESOURCE_DATA_DIR. Keep installed inputs through active use and placement changes. No generic age-based removal.",
         "platforms": [
           "linux"
         ],
         "budget": {
-          "max_age": "30d",
-          "rationale": "Regenerable storage is retained for 30 days and reclaimed by age; the window is the workload retention requirement."
+          "max_bytes": "2400MiB",
+          "rationale": "Measured 2,363,190,059 input bytes on 2026-12-30 plus four checksum sidecars. Alert if a second model store appears under this root."
         }
       }
     }
@@ -162,6 +163,7 @@
     "data_artifacts": [
       {
         "name": "model-config",
+        "size_bytes": 1261,
         "path": "kyutai-config.json",
         "acquisition": {
           "kind": "url",
@@ -180,6 +182,7 @@
       },
       {
         "name": "moshi-weights",
+        "size_bytes": 1978423520,
         "path": "kyutai-model.safetensors",
         "acquisition": {
           "kind": "url",
@@ -198,6 +201,7 @@
       },
       {
         "name": "mimi-weights",
+        "size_bytes": 384644900,
         "path": "kyutai-mimi.safetensors",
         "acquisition": {
           "kind": "url",
@@ -216,6 +220,7 @@
       },
       {
         "name": "tokenizer",
+        "size_bytes": 120378,
         "path": "kyutai-tokenizer_en_fr_audio_8000.model",
         "acquisition": {
           "kind": "url",
@@ -245,6 +250,7 @@
     "environment": {
       "PYTHONPATH": "${RESOURCE_ARTIFACT_DIR}/source:${RESOURCE_ARTIFACT_DIR}/wheels",
       "PYTHONDONTWRITEBYTECODE": "1",
+      "HF_HUB_OFFLINE": "1",
       "KYUTAI_STT_DEVICE": "cuda",
       "KYUTAI_STT_CPU_THREADS": "2",
       "KYUTAI_STT_INTEROP_THREADS": "1",

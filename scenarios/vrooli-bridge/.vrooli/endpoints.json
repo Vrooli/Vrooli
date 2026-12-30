@@ -5039,6 +5039,7 @@
           "firewall": "object",
           "last_candidate": "object",
           "local_api": "boolean",
+          "pending_join": "object",
           "port": "integer",
           "profiles": "array",
           "reachability_mode": "string",
@@ -5081,6 +5082,7 @@
           "os": "string",
           "pairing_code": "string",
           "profile": "string",
+          "release_base": "string",
           "release_version": "string"
         }
       },
@@ -5093,6 +5095,7 @@
           "limit": "string",
           "os": "string",
           "profile": "string",
+          "release_base_url": "string",
           "release_version": "string",
           "version": "string"
         }
@@ -5162,13 +5165,14 @@
       "path": "/api/v1/readiness/firewall",
       "method": "POST",
       "summary": "Inspect or remediate exact Bridge UFW admission",
-      "description": "Owner-only confirmed action through the setup-managed local privilege broker. Only the candidate source IP and Bridge port 18767 are accepted.",
+      "description": "Owner-only confirmed action through the setup-managed local privilege broker. Only the candidate source IP and Bridge port 18767 are accepted. Optional candidate_origin=\"machine\" accepts only an explicit canonical private RFC1918 IPv4 candidate in current LAN mode (not the controller endpoint) for the owner-directed machine LAN join, ignoring stale SSH admission history; omitted origin preserves exact SSH evidence matching.",
       "category": "system",
       "request": {
         "type": "BridgeFirewallAction",
         "properties": {
           "action": "preview|inspect|verify|allow|revoke",
           "candidate_ip": "string",
+          "candidate_origin": "string: machine (optional; explicit machine LAN join)",
           "confirm": "boolean"
         }
       },
@@ -5177,7 +5181,8 @@
         "properties": {
           "changed": "boolean",
           "evidence": "object",
-          "status": "string"
+          "status": "string",
+          "subject": "object"
         }
       },
       "rest_exception": {

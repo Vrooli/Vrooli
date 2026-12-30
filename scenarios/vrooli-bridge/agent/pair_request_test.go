@@ -208,6 +208,54 @@ func TestPairRequestJSONEventsBindControllerAndSurfaceRefusal(t *testing.T) {
 	require.NotContains(t, stdout.String(), "Pairing request:")
 }
 
+func TestPairRequestReportsTypedLoginWithoutRawEndpointDetails(t *testing.T) {
+	stateDir := t.TempDir()
+	cred, err := nodecred.LoadOrCreate(filepath.Join(stateDir, "node_credential.key"))
+	require.NoError(t, err)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte("<html>Sign in</html>"))
+	}))
+	defer server.Close()
+	cfg := config.Config{
+		ControlPlaneURL: server.URL, NodeName: "json-node", StateDir: stateDir,
+		ControlPlaneKeyPath: filepath.Join(stateDir, "control_plane.pub"), PairRequestEvents: true,
+	}
+	var stdout bytes.Buffer
+	require.Error(t, runPairRequest(t.Context(), cfg, cred, log.New(io.Discard, "", 0), &stdout))
+	var event map[string]any
+	require.NoError(t, json.Unmarshal([]byte(strings.TrimSpace(stdout.String())), &event))
+	require.Equal(t, "failed", event["event"])
+	require.Equal(t, "login", event["code"])
+	require.NotContains(t, event["detail"], server.URL)
+	require.NotContains(t, event["detail"], "Sign in")
+}
+
+func TestPairRequestRefusesRedirectsWithoutContactingTarget(t *testing.T) {
+	stateDir := t.TempDir()
+	cred, err := nodecred.LoadOrCreate(filepath.Join(stateDir, "node_credential.key"))
+	require.NoError(t, err)
+	var reached atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { reached.Add(1) }))
+	defer target.Close()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL+"/elsewhere", http.StatusFound)
+	}))
+	defer server.Close()
+	cfg := config.Config{
+		ControlPlaneURL: server.URL, NodeName: "json-node", StateDir: stateDir,
+		ControlPlaneKeyPath: filepath.Join(stateDir, "control_plane.pub"), PairRequestEvents: true,
+	}
+	var stdout bytes.Buffer
+	require.Error(t, runPairRequest(t.Context(), cfg, cred, log.New(io.Discard, "", 0), &stdout))
+	var event map[string]any
+	require.NoError(t, json.Unmarshal([]byte(strings.TrimSpace(stdout.String())), &event))
+	require.Equal(t, "failed", event["event"])
+	require.Equal(t, "untrusted", event["code"])
+	require.Zero(t, reached.Load())
+	require.NotContains(t, event["detail"], target.URL)
+}
+
 func toStrings(value any) []any {
 	raw, _ := value.([]any)
 	return raw

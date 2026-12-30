@@ -1,6 +1,7 @@
 package privatepath
 
 import (
+	"path/filepath"
 	"testing"
 
 	"golang.org/x/sys/windows"
@@ -56,5 +57,37 @@ func TestWindowsStorageAccessPolicy(t *testing.T) {
 				t.Fatal("wrong ACL decision", err)
 			}
 		})
+	}
+}
+
+func TestWindowsCreationBindsExplicitOwnerAndProtectedDACL(t *testing.T) {
+	user, err := windows.GetCurrentThreadEffectiveToken().GetTokenUser()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []Policy{{}, {NoInherit: true}, {OwnerPrincipal: "sid:" + user.User.Sid.String()}} {
+		sd, err := p.WindowsDescriptor()
+		if err != nil {
+			t.Fatal(err)
+		}
+		owner, defaulted, err := sd.Owner()
+		if err != nil || defaulted || owner == nil || !owner.Equals(user.User.Sid) {
+			t.Fatalf("descriptor did not bind explicit owner: defaulted=%t err=%v", defaulted, err)
+		}
+		control, _, err := sd.Control()
+		if err != nil || control&windows.SE_DACL_PROTECTED == 0 {
+			t.Fatalf("descriptor DACL is not protected: control=%#x err=%v", control, err)
+		}
+	}
+	root := filepath.Join(t.TempDir(), "new", "private")
+	if err := (Policy{}).EnsureWindowsDirectory(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Policy{}).VerifyWindowsPath(root); err != nil {
+		t.Fatal(err)
+	}
+	parent := filepath.Dir(root)
+	if err := (Policy{}).VerifyWindowsPath(parent); err != nil {
+		t.Fatalf("created parent does not satisfy private owner policy: %v", err)
 	}
 }

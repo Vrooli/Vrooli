@@ -517,6 +517,34 @@ func (c Catalog) HasScope(value string) bool {
 	return false
 }
 
+// AgentEligible reports the catalog's declared authority for a capability: may
+// a verified local agent hold and execute it? It is the data-driven half of the
+// fleet's trust-first default (see authn.LocalAgentBaseline): an undelegated
+// local agent is admitted unless the scenario declares the capability
+// agent-ineligible, so protection is an opt-in exception expressed as data.
+//
+// declared is false when the catalog has no capability declaration for the
+// value. Per the operator's default, an undeclared capability is treated as
+// agent-eligible; declaring a capability agent_eligible:false is how a scenario
+// withholds it. The lookup covers the same vocabulary HasScope accepts
+// (authentication capabilities and concrete command scopes), and command scopes
+// are eligible unless a same-valued capability declaration says otherwise.
+func (c Catalog) AgentEligible(capability string) (eligible bool, declared bool) {
+	capability = strings.TrimSpace(capability)
+	if capability == "" {
+		return false, false
+	}
+	for _, profile := range c.AuthenticationProfiles {
+		for _, declaredCapability := range profile.Capabilities {
+			if declaredCapability.ID == capability {
+				return declaredCapability.AgentEligible, true
+			}
+		}
+	}
+	// No explicit declaration: trust-first, so an agent may execute it.
+	return true, false
+}
+
 // LookupVerb resolves one run-eligible argv verb to its derived catalog scope.
 // Ambiguous verbs fail closed unless every matching entry requires the same
 // concrete scope value.

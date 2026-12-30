@@ -3,6 +3,27 @@
   "name": "claude-code",
   "storage": {
     "entries": {
+      "project-scratchpads": {
+        "rung": "relocatable",
+        "platforms": [
+          "linux"
+        ],
+        "path": "$TEMP_DIR/claude-[0-9]*/-*/*/scratchpad",
+        "kind": "dir",
+        "class": "state",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "relocation": {
+          "key": "CLAUDE_CODE_TMPDIR",
+          "scope": "process-tree"
+        },
+        "rationale": "Earlier Claude Code sessions used project-specific directories. They may hold resumable work outside the newer session layout.",
+        "budget": {
+          "max_bytes": "2GiB",
+          "rationale": "Review growth separately from the numeric session layout to avoid hiding older scratchpads."
+        }
+      },
       "home": {
         "rung": "owned",
         "path": "$USER_HOME/.claude",

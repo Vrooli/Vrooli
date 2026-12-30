@@ -1304,8 +1304,23 @@ func TestStoragePruneRemovesOnlyIntermediates(t *testing.T) {
 	}
 	var out, errOut bytes.Buffer
 	deps := defaultDeps(func(string) string { return "" }, &out, &errOut)
+	if err := runStoragePrune(deps, []string{"--root", root, "--json"}); err != nil {
+		t.Fatal(err)
+	}
+	var receipt struct {
+		CandidateBytes int64 `json:"candidate_bytes"`
+		RemovedBytes   int64 `json:"removed_bytes"`
+	}
+	const expected = 2*len("intermediate") + len("smoke")
+	if err := json.Unmarshal(out.Bytes(), &receipt); err != nil || receipt.CandidateBytes != int64(expected) || receipt.RemovedBytes != 0 {
+		t.Fatalf("wrong preview: %s", out.String())
+	}
+	out.Reset()
 	if err := runStoragePrune(deps, []string{"--root", root, "--confirm", "--json"}); err != nil {
 		t.Fatalf("storage prune: %v", err)
+	}
+	if err := json.Unmarshal(out.Bytes(), &receipt); err != nil || receipt.CandidateBytes != int64(expected) || receipt.RemovedBytes != int64(expected) {
+		t.Fatalf("wrong applied receipt: %s", out.String())
 	}
 	if _, err := os.Stat(filepath.Join(artifact, "model.gguf")); err != nil {
 		t.Fatalf("final artifact was removed: %v", err)

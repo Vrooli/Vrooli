@@ -188,6 +188,45 @@ func TestInvalidLimitsAndFloatingVersionsDoNotProduceCommands(t *testing.T) {
 	}
 }
 
+func TestResolveCarriesTheControllerReleaseSource(t *testing.T) {
+	req := Request{
+		ControlPlaneURL: "http://192.168.1.173:18767",
+		Profile:         "minimal", Limit: "look-only", ReleaseVersion: "v1.2.3",
+		InstallBaseURL: "https://raw.githubusercontent.com/Fork/Vrooli/main/install",
+		ReleaseBaseURL: "https://releases.example.test/v1.2.3",
+	}
+	resolved, err := Resolve(req)
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if resolved.ReleaseBaseURL != "https://releases.example.test/v1.2.3" || !resolved.Matches(req) {
+		t.Fatalf("release base not carried: %#v", resolved)
+	}
+	if !strings.Contains(resolved.Commands.Unix, `VROOLI_RELEASE_BASE_URL='https://releases.example.test/v1.2.3'`) {
+		t.Fatalf("unix release base missing: %q", resolved.Commands.Unix)
+	}
+	if !strings.Contains(resolved.Commands.Windows, `-ReleaseBaseUrl 'https://releases.example.test/v1.2.3'`) {
+		t.Fatalf("windows release base missing: %q", resolved.Commands.Windows)
+	}
+	// A changed or insecure release origin must not be accepted as a match.
+	changed := resolved
+	changed.ReleaseBaseURL = "https://elsewhere.example.test/v1.2.3"
+	if changed.Matches(req) {
+		t.Fatal("accepted a different release base")
+	}
+	for _, bad := range []string{"http://releases.example.test/v1.2.3", "https://user:pass@releases.example.test", "https://releases.example.test/v1.2.3?x=1"} {
+		if _, err := Resolve(Request{ControlPlaneURL: "http://cp:18767", ReleaseBaseURL: bad}); err == nil {
+			t.Errorf("accepted release base %q", bad)
+		}
+	}
+	// A controller may serve its own release over its own HTTP origin because
+	// the controller is the trust anchor for that LAN download.
+	local, err := Resolve(Request{ControlPlaneURL: "http://192.168.1.173:18767", ReleaseBaseURL: "http://192.168.1.173:18767/public/bridge/release/v1.2.3"})
+	if err != nil || local.ReleaseBaseURL != "http://192.168.1.173:18767/public/bridge/release/v1.2.3" {
+		t.Fatalf("controller-served release base rejected: %#v, %v", local, err)
+	}
+}
+
 func TestInventoryGrantMatchesExactly(t *testing.T) {
 	for _, scopes := range [][]string{{"vrooli:read", "vrooli-bridge:read"}, {"vrooli-bridge:read", "vrooli:read"}} {
 		if !IsInventory(scopes) {

@@ -52,7 +52,14 @@ On install/start the control plane acquires four model files from the pinned
 Hugging Face commit into the resource-owned `${RESOURCE_DATA_DIR}` root. Each file is verified
 by SHA-256 before the service starts. This is multi-GB and can take several
 minutes; the service receives explicit local paths, so model loading is offline
-after acquisition.
+after acquisition. The four pinned inputs total 2,363,190,059 bytes. The
+service runs with `HF_HUB_OFFLINE=1` so the loader cannot start another
+download into a Hugging Face cache. A 2400 MiB budget covers the data root
+and checksum sidecars. An overage calls for an inventory of old model copies.
+The managed files remain in place across restarts and placement changes.
+
+Start the service from its owning host. A private agent runtime can be
+removed with its run, so managed acquisition refuses data under that root.
 
 The models are public; `KYUTAI_STT_HF_TOKEN` is optional and only needed to
 avoid anonymous download rate limits.

@@ -728,12 +728,14 @@ class AwaitChangeResponse(_message.Message):
     def __init__(self, computer: _Optional[_Union[Computer, _Mapping]] = ..., revision: _Optional[str] = ..., changed: _Optional[bool] = ...) -> None: ...
 
 class OpenAppRequest(_message.Message):
-    __slots__ = ("target", "app_id")
+    __slots__ = ("target", "app_id", "shared_dataset")
     TARGET_FIELD_NUMBER: _ClassVar[int]
     APP_ID_FIELD_NUMBER: _ClassVar[int]
+    SHARED_DATASET_FIELD_NUMBER: _ClassVar[int]
     target: str
     app_id: str
-    def __init__(self, target: _Optional[str] = ..., app_id: _Optional[str] = ...) -> None: ...
+    shared_dataset: bool
+    def __init__(self, target: _Optional[str] = ..., app_id: _Optional[str] = ..., shared_dataset: _Optional[bool] = ...) -> None: ...
 
 class OpenAppResponse(_message.Message):
     __slots__ = ("computer", "state", "url", "desktop_window")

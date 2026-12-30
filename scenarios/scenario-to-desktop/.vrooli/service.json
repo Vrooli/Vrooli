@@ -530,8 +530,8 @@
           "pruner": "custom"
         },
         "budget": {
-          "max_bytes": "20GiB",
-          "max_age": "7d",
+          "max_bytes": "10GiB",
+          "max_age": "3d",
           "rationale": "Retain recent reproducible evidence within an explicit capacity ceiling; the owner protects live work and removes oldest eligible entries when either bound is exceeded."
         },
         "rationale": "Owner-managed reproducible artifacts; configurable age and byte bounds with live-work protection."

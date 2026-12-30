@@ -2,6 +2,7 @@ package credentialclient
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -459,4 +460,63 @@ func TestSSHProvisionKeepsValueOutOfCommand(t *testing.T) {
 	if runner.input != secret {
 		t.Fatalf("SSH stdin = %q, want value", runner.input)
 	}
+}
+
+// The remote transport must never spawn a credential verb that the ratified CLI
+// does not define. `vrooli credentials resolve` was exactly such a verb: the
+// SSH transport spawned it, but cli/manifest.json never defined it, so a remote
+// resolve silently failed. Resolve now refuses without spawning anything, and
+// this test would fail if a missing verb were referenced again.
+func TestSSHResolveIsRefusedAndSpawnsNoMissingCommand(t *testing.T) {
+	runner := &recordingSSHRunner{}
+	client, err := NewClient(ClientOptions{RemoteTarget: "operator@example.test", RemoteRunner: runner})
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, err := client.Resolve(context.Background(), "vrooli/test", "api-key")
+	if value != "" {
+		t.Fatalf("remote Resolve returned a value: %q", value)
+	}
+	if !errors.Is(err, ErrRemoteResolveUnsupported) {
+		t.Fatalf("remote Resolve error = %v, want ErrRemoteResolveUnsupported", err)
+	}
+	if runner.args != nil || runner.input != "" {
+		t.Fatalf("remote Resolve spawned a command %q with stdin %q", runner.args, runner.input)
+	}
+	if _, ok := ratifiedCredentialSubcommands(t)["resolve"]; ok {
+		t.Fatal("credentials resolve is ratified after all; the transport may safely spawn it instead of refusing")
+	}
+}
+
+// ratifiedCredentialSubcommands reads the root CLI manifest so a test can prove
+// which `vrooli credentials` verbs actually exist.
+func ratifiedCredentialSubcommands(t *testing.T) map[string]bool {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "cli", "manifest.json"))
+	if err != nil {
+		t.Fatalf("read cli manifest: %v", err)
+	}
+	var manifest struct {
+		Groups []struct {
+			Name     string `json:"name"`
+			Commands []struct {
+				Name string `json:"name"`
+			} `json:"commands"`
+		} `json:"groups"`
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		t.Fatalf("decode cli manifest: %v", err)
+	}
+	for _, group := range manifest.Groups {
+		if group.Name != "credentials" {
+			continue
+		}
+		names := make(map[string]bool, len(group.Commands))
+		for _, command := range group.Commands {
+			names[command.Name] = true
+		}
+		return names
+	}
+	t.Fatal("cli manifest has no credentials group")
+	return nil
 }

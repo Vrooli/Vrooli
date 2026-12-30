@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 func TestWailsGeneratorCreatesInProcessProjectAndCopiesAssets(t *testing.T) {
@@ -83,6 +85,78 @@ func TestWailsGeneratorCreatesInProcessProjectAndCopiesAssets(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(output, "build", "config.yml")); err != nil {
 		t.Fatalf("expected Wails app config: %v", err)
+	}
+}
+
+func TestWailsGeneratorCombinesDeclaredRuntimeHomeFlag(t *testing.T) {
+	root := t.TempDir()
+	working, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	repoRoot := filepath.Clean(filepath.Join(working, "..", "..", "..", ".."))
+	contract, err := os.ReadFile(filepath.Join(repoRoot, ".vrooli", "repo-contract.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, ".vrooli"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".vrooli", "repo-contract.json"), contract, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.test/repo\n\ngo 1.26.0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"templates", "scenarios", "resources", "packages", "cmd", "internal"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scenarioRoot := filepath.Join(root, "scenarios", "hello-desktop")
+	apiRoot := filepath.Join(scenarioRoot, "api")
+	if err := os.MkdirAll(filepath.Join(apiRoot, "desktop"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(apiRoot, "go.mod"), []byte("module example.test/hello/api\n\ngo 1.26.0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(apiRoot, "desktop", "embed.go"), []byte("package desktop\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(scenarioRoot, ".vrooli"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(scenarioRoot, ".vrooli", "runtime-release.json"), []byte(`{"version":1,"paths":["api"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	uiDist := filepath.Join(scenarioRoot, "ui", "dist")
+	if err := os.MkdirAll(uiDist, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(uiDist, "index.html"), []byte("<main>fixture</main>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	output := filepath.Join(scenarioRoot, "platforms", WailsStrategyID)
+	store := newMockBuildStore()
+	store.Create("wails-home")
+	service := &DefaultService{vrooliRoot: root, templateDir: filepath.Join("..", "..", "templates"), builds: store}
+	service.runWailsProjectGenerator("wails-home", &DesktopConfig{AppName: "hello-desktop", ScenarioName: "hello-desktop", AppDisplayName: "Hello Desktop", AppDescription: "Embedded reference app", ScenarioPath: uiDist, OutputPath: output})
+	status, ok := store.Get("wails-home")
+	if !ok || status.Status != "ready" {
+		t.Fatalf("generation status = %#v, want ready", status)
+	}
+	taskfile, err := os.ReadFile(filepath.Join(output, "Taskfile.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	flag, err := repocontract.RuntimeHomeBuildFlag(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := string(taskfile)
+	if strings.Count(content, "-ldflags") != 1 || !strings.Contains(content, `-ldflags="-w -s `+flag+`"`) {
+		t.Fatalf("Wails build did not combine the declared runtime home flag: %s", content)
 	}
 }
 

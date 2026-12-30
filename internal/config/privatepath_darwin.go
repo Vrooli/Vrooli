@@ -282,7 +282,7 @@ func publishNativePrivateFile(from, to string) error {
 	return syncOwnedDirectory(filepath.Dir(to))
 }
 
-func removeNativePrivateFile(path string) error {
+func removeNativePrivateFile(path string, _ PrivatePathPolicy) error {
 	if err := os.Remove(path); err != nil {
 		return err
 	}

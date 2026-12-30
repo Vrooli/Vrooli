@@ -21,6 +21,35 @@ export function registerSecureDesktopScheme(registrar: SchemeRegistrar, enabled:
 
 export type RequestFetcher = (request: Request) => Promise<Response>;
 
+export interface SecureDesktopSchemeOptions {
+    /** Aborts in-flight proxy requests when the owning window is torn down. */
+    signal?: AbortSignal;
+}
+
+function combinedSignal(request: AbortSignal, teardown?: AbortSignal): AbortSignal {
+    if (!teardown) return request;
+    const combine = (AbortSignal as unknown as {
+        any?: (signals: AbortSignal[]) => AbortSignal;
+    }).any;
+    if (typeof combine === "function") {
+        return combine.call(AbortSignal, [request, teardown]);
+    }
+    const controller = new AbortController();
+    const abort = (source: AbortSignal) => () => controller.abort(source.reason);
+    for (const source of [request, teardown]) {
+        if (source.aborted) {
+            controller.abort(source.reason);
+            break;
+        }
+        source.addEventListener("abort", abort(source), { once: true });
+    }
+    return controller.signal;
+}
+
+function aborted(signal: AbortSignal, fallback: unknown): unknown {
+    return signal.reason !== undefined ? signal.reason : fallback;
+}
+
 function localRuntimeOrigin(rawURL: string): URL {
     const target = new URL(rawURL);
     const loopbackHost = target.hostname === "localhost"
@@ -32,7 +61,11 @@ function localRuntimeOrigin(rawURL: string): URL {
     return target;
 }
 
-export function createSecureDesktopSchemeHandler(rawRuntimeURL: string, fetcher: RequestFetcher): (request: Request) => Promise<Response> {
+export function createSecureDesktopSchemeHandler(
+    rawRuntimeURL: string,
+    fetcher: RequestFetcher,
+    options: SecureDesktopSchemeOptions = {},
+): (request: Request) => Promise<Response> {
     const runtime = localRuntimeOrigin(rawRuntimeURL);
 
     return async (request) => {
@@ -54,15 +87,38 @@ export function createSecureDesktopSchemeHandler(rawRuntimeURL: string, fetcher:
         destination.search = source.search;
         const initial = new Request(destination, request);
         const headers = new Headers(initial.headers);
+        // The renderer cannot assert its own authority to the runtime.
+        headers.delete("Host");
         // The main-process fetch is outside Chromium's renderer origin checks.
         // Present the runtime's own origin so its same-origin and CSRF checks
         // see the transport they already serve for the sidecar profile.
         headers.set("Origin", runtime.origin);
+        const signal = combinedSignal(request.signal, options.signal);
+        if (signal.aborted) throw aborted(signal, new DOMException("Request aborted", "AbortError"));
         try {
-            const forwarded = new Request(initial, { headers, redirect: "manual" });
-            return await fetcher(forwarded);
-        } catch {
-            return new Response("Bundled runtime request failed", { status: 502 });
+            const forwarded = new Request(initial, {
+                headers,
+                redirect: "manual",
+                // Long-poll responses must never be served from a cache.
+                cache: "no-store",
+                signal,
+            });
+            const response = await fetcher(forwarded);
+            if (signal.aborted) {
+                try {
+                    await response.body?.cancel();
+                } catch {
+                    // The body may already be locked or closed.
+                }
+                throw aborted(signal, new DOMException("Request aborted", "AbortError"));
+            }
+            return response;
+        } catch (error) {
+            if (signal.aborted) throw aborted(signal, error);
+            return new Response("Bundled runtime request failed", {
+                status: 502,
+                headers: { "Cache-Control": "no-store" },
+            });
         }
     };
 }

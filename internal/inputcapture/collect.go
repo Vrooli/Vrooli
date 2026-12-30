@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/vrooli/api-core/retention"
@@ -32,7 +33,7 @@ func collectAbandoned(parent string, now time.Time) {
 		}
 		marker := filepath.Join(dir, retention.BuildSnapshotTemporaryMarker)
 		info, err := os.Lstat(marker)
-		if err != nil || !info.Mode().IsRegular() || now.Sub(info.ModTime()) < abandonedAfter {
+		if err != nil || !info.Mode().IsRegular() || info.Size() != 0 || now.Sub(info.ModTime()) < abandonedAfter {
 			continue
 		}
 		hold, err := os.Open(marker)
@@ -60,6 +61,7 @@ func collectAbandoned(parent string, now time.Time) {
 // that is interrupted is still recognised and finished later. release gives up
 // the hold on the marker, which some systems require before it can be removed.
 func removeSnapshot(dir string, release func()) error {
+	release = sync.OnceFunc(release)
 	defer release()
 	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, walkErr error) error {
 		switch {

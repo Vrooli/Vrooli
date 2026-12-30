@@ -287,7 +287,7 @@ func (c *HTTPRuntimeClient) fetchReadyWithPolling(request Request, timeout time.
 	start := time.Now()
 	deadline := start.Add(waitBudget)
 	for time.Now().Before(deadline) {
-		if ready.Ready {
+		if ready.Ready || ready.StartupFailure != 0 {
 			break
 		}
 		time.Sleep(1 * time.Second)

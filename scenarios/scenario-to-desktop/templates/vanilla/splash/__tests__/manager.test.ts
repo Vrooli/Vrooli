@@ -25,6 +25,11 @@ interface MockBrowserWindow {
     isDestroyed: Mock;
     isVisible: Mock;
     destroy: Mock;
+    hide: Mock;
+    blur: Mock;
+    setAlwaysOnTop: Mock;
+    setFocusable: Mock;
+    handlers: Map<string, Function[]>;
     webContents: {
         mainFrame: object;
         send: Mock;
@@ -33,18 +38,33 @@ interface MockBrowserWindow {
 }
 
 function createMockBrowserWindow(): MockBrowserWindow {
-    return {
+    const handlers = new Map<string, Function[]>();
+    const window: MockBrowserWindow = {
         loadFile: vi.fn().mockResolvedValue(undefined),
-        on: vi.fn(),
+        handlers,
+        on: vi.fn((event: string, handler: Function) => {
+            const current = handlers.get(event) ?? [];
+            current.push(handler);
+            handlers.set(event, current);
+        }),
         isDestroyed: vi.fn().mockReturnValue(false),
         isVisible: vi.fn().mockReturnValue(true),
         destroy: vi.fn(),
+        hide: vi.fn(),
+        blur: vi.fn(),
+        setAlwaysOnTop: vi.fn(),
+        setFocusable: vi.fn(),
         webContents: {
             mainFrame: {},
             send: vi.fn(),
             on: vi.fn(),
         },
     };
+    return window;
+}
+
+function emitWindowEvent(window: MockBrowserWindow, event: string): void {
+    for (const handler of window.handlers.get(event) ?? []) handler();
 }
 
 // Mock WindowFactory
@@ -457,21 +477,64 @@ describe("regression: alwaysOnTop should be false by default", () => {
     });
 });
 
-describe("native recovery", () => {
-    it("owns dialogs only while the splash is visible, without destroying the owner", async () => {
+describe("native recovery presentation release", () => {
+    it("releases presentation synchronously without destroying and suppresses late show/ready/focus", async () => {
         const { deps, mocks } = createMockDeps();
-        const manager: ISplashWindowManager = new SplashWindowManager(deps);
-        const window = mocks.windowFactory.window;
-        expect(manager.getDialogOwner()).toBeNull();
+        const onPhase = vi.fn();
+        const manager: ISplashWindowManager = new SplashWindowManager(deps, { alwaysOnTop: true, onPhase });
         await manager.create();
-        expect(manager.getDialogOwner()).toBe(window);
+        const window = mocks.windowFactory.window;
+        onPhase.mockClear();
+
+        const order: string[] = [];
+        window.setAlwaysOnTop.mockImplementation(() => order.push("always-on-top"));
+        window.setFocusable.mockImplementation(() => order.push("focusable"));
+        window.blur.mockImplementation(() => order.push("blur"));
+        window.hide.mockImplementation(() => order.push("hide"));
+
+        manager.releasePresentation();
+
+        expect(order).toEqual(["always-on-top", "focusable", "blur", "hide"]);
+        expect(window.setAlwaysOnTop).toHaveBeenCalledWith(false);
+        expect(window.setFocusable).toHaveBeenCalledWith(false);
         expect(window.destroy).not.toHaveBeenCalled();
-        window.isVisible.mockReturnValueOnce(false);
-        expect(manager.getDialogOwner()).toBeNull();
-        window.isDestroyed.mockReturnValueOnce(true);
-        expect(manager.getDialogOwner()).toBeNull();
-        await manager.close();
-        expect(manager.getDialogOwner()).toBeNull();
+
+        window.hide.mockClear();
+        window.blur.mockClear();
+        const releaseOrder: string[] = [];
+        window.hide.mockImplementation(() => releaseOrder.push("hide"));
+        window.blur.mockImplementation(() => releaseOrder.push("blur"));
+        emitWindowEvent(window, "show");
+        expect(releaseOrder).toEqual(["hide", "blur"]);
+        releaseOrder.length = 0;
+        emitWindowEvent(window, "focus");
+        expect(releaseOrder).toEqual(["hide", "blur"]);
+
+        emitWindowEvent(window, "ready-to-show");
+        expect(onPhase).not.toHaveBeenCalled();
+
+        const hideCalls = window.hide.mock.calls.length;
+        manager.releasePresentation();
+        expect(window.hide.mock.calls.length).toBe(hideCalls);
+    });
+
+    it("does not emit a late shown phase when released while loading", async () => {
+        let resolveLoad!: () => void;
+        const windowFactory = createMockWindowFactory();
+        windowFactory.window.loadFile.mockReturnValue(new Promise<void>(resolve => { resolveLoad = resolve; }));
+        const onPhase = vi.fn();
+        const { deps } = createMockDeps({ windowFactory });
+        const manager = new SplashWindowManager(deps, { onPhase });
+
+        const creation = manager.create();
+        await vi.waitFor(() => expect(windowFactory.window.loadFile).toHaveBeenCalled());
+        manager.releasePresentation();
+        resolveLoad();
+        expect(await creation).toBe(true);
+
+        expect(windowFactory.window.setFocusable).toHaveBeenCalledWith(false);
+        expect(windowFactory.window.hide).toHaveBeenCalled();
+        expect(onPhase.mock.calls.filter(([phase]) => phase === "shown" || phase === "ready_to_show")).toEqual([]);
     });
 
     it("uses destroy() for immediate closure", async () => {

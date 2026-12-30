@@ -63,6 +63,7 @@
       "assets/**/*",
       "!assets/installer*.bmp",
       "!assets/installerInventory.sha256",
+      "!assets/installerRepair.nsh",
       "src/splash.html",
       "!**/*.ts",
       "!**/tsconfig.json",
@@ -114,7 +115,6 @@
     "nsis": {
       "include": "scripts/installer.nsh",
       "installerIcon": "assets/icon.ico",
-      "uninstallerIcon": "assets/icon.ico",
       "installerHeader": "assets/installerHeader.bmp",
       "installerSidebar": "assets/installerSidebar.bmp",
       "uninstallerSidebar": "assets/installerSidebar.bmp",

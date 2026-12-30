@@ -49,6 +49,15 @@ func planManagedDataArtifacts(ctx context.Context, root string, manifest Resourc
 }
 
 func planManagedDataArtifactsWithMode(ctx context.Context, root string, manifest ResourceManifest, dataRoot string, declarations []resourcedeployment.ManagedServiceDataArtifact, facts binaryfetch.Facts, mode managedDataPlanMode) ([]managedDataArtifactPlan, error) {
+	// A runner can move XDG_DATA_HOME under its private runtime. A supervised
+	// resource outlives that directory. Do not duplicate models there or point
+	// a long-lived worker at files that run cleanup can remove. Never fall back
+	// to the operator's store across a sandbox boundary.
+	if runtimeRoot := strings.TrimSpace(os.Getenv("VROOLI_AGENT_RUNTIME_ROOT")); runtimeRoot != "" && len(declarations) > 0 {
+		if rel, err := filepath.Rel(runtimeRoot, dataRoot); err == nil && filepath.IsLocal(rel) {
+			return nil, fmt.Errorf("resource %s data directory %q is inside a private agent runtime; acquire managed data from the owning host or an independently provisioned resource storage root", manifest.Name, dataRoot)
+		}
+	}
 	var plans []managedDataArtifactPlan
 	for _, artifact := range declarations {
 		plan, err := planManagedDataArtifact(ctx, root, manifest, dataRoot, artifact, facts, mode)

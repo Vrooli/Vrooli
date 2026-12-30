@@ -20,6 +20,7 @@ import (
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/assets"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/deps"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/diagnostics"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/infra"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 	resourceplan "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/resources"
@@ -164,13 +165,30 @@ func (s *Supervisor) launchOneService(ctx context.Context, svc manifest.Service)
 		return
 	}
 	if err := s.healthChecker.WaitForDependencies(ctx, &svc); err != nil {
-		s.setStatus(svc.ID, ServiceStatus{Message: err.Error(), StartupFailure: preflight.StartupExitCode(err)})
-		_ = s.recordTelemetry("service_blocked", map[string]interface{}{"service_id": svc.ID, "reason": err.Error()})
+		failure := s.newFailure(svc.ID, diagnostics.StageDependency, "wait_dependencies", err, nil)
+		s.setStatus(svc.ID, ServiceStatus{
+			Message:        failure.Description(),
+			StartupFailure: preflight.StartupExitCode(err),
+			Failure:        &failure,
+		})
+		s.recordFailure(failure)
+		fields := failureEvidenceFields(failure)
+		fields["service_id"] = svc.ID
+		_ = s.recordTelemetry("service_blocked", fields)
 		return
 	}
 	if err := s.startService(ctx, svc); err != nil {
-		s.setStatus(svc.ID, ServiceStatus{Message: err.Error(), StartupFailure: preflight.StartupExitCode(err)})
-		_ = s.recordTelemetry("service_start_failed", map[string]interface{}{"service_id": svc.ID, "error": err.Error()})
+		stage, operation := launchStage(err)
+		failure := s.newFailure(svc.ID, stage, operation, err, nil)
+		s.setStatus(svc.ID, ServiceStatus{
+			Message:        failure.Description(),
+			StartupFailure: preflight.StartupExitCode(err),
+			Failure:        &failure,
+		})
+		s.recordFailure(failure)
+		fields := failureEvidenceFields(failure)
+		fields["service_id"] = svc.ID
+		_ = s.recordTelemetry("service_start_failed", fields)
 	}
 }
 
@@ -234,12 +252,12 @@ func (s *Supervisor) startService(ctx context.Context, svc manifest.Service) err
 
 	bin, ok := s.opts.Manifest.ResolveBinary(svc)
 	if !ok {
-		return fmt.Errorf("resolve binary for service %s", svc.ID)
+		return atLaunchStage(diagnostics.StagePrepare, "resolve_binary", fmt.Errorf("resolve binary for service %s", svc.ID))
 	}
 
 	envMap, err := s.prepareServiceEnv(ctx, svc, bin)
 	if err != nil {
-		return err
+		return atLaunchStage(diagnostics.StagePrepare, "prepare_service", err)
 	}
 	s.recordIsolationObservation(svc.ID, envMap)
 
@@ -248,7 +266,7 @@ func (s *Supervisor) startService(ctx context.Context, svc manifest.Service) err
 	args, err := s.serviceRenderer(svc).RenderArgs(bin.Args)
 	if err != nil {
 		cancel()
-		return fmt.Errorf("render arguments for service %s: %w", svc.ID, err)
+		return atLaunchStage(diagnostics.StagePrepare, "render_arguments", fmt.Errorf("render arguments for service %s: %w", svc.ID, err))
 	}
 
 	workDir := s.serviceBundleRoot(svc)
@@ -259,7 +277,7 @@ func (s *Supervisor) startService(ctx context.Context, svc manifest.Service) err
 	logWriter, logPath, err := s.logWriter(svc)
 	if err != nil {
 		cancel()
-		return err
+		return atLaunchStage(diagnostics.StagePrepare, "open_log", err)
 	}
 	defer func() {
 		if err != nil && logWriter != nil {
@@ -270,7 +288,7 @@ func (s *Supervisor) startService(ctx context.Context, svc manifest.Service) err
 	proc, err := s.procRunner.Start(cmdCtx, cmdPath, args, strutil.EnvMapToList(envMap), workDir, logWriter, logWriter)
 	if err != nil {
 		cancel()
-		return fmt.Errorf("start %s: %w", svc.ID, err)
+		return atLaunchStage(diagnostics.StageProcessStart, "start_process", fmt.Errorf("start %s: %w", svc.ID, err))
 	}
 
 	svcProc := &serviceProcess{
@@ -385,10 +403,15 @@ func (s *Supervisor) monitorReadiness(ctx context.Context, svc manifest.Service,
 	go func() {
 		defer s.wg.Done()
 		if err := checker.WaitForReadiness(ctx, svcID); err != nil {
-			if !s.setProcessStatus(svcID, process, ServiceStatus{Ready: false, Message: err.Error()}) {
+			failure := s.newFailure(svcID, diagnostics.StageReadinessCheck, "readiness", err, nil)
+			if !s.setProcessStatus(svcID, process, ServiceStatus{Ready: false, Message: failure.Description(), Failure: &failure}) {
 				return
 			}
-			fields := map[string]interface{}{"service_id": svcID, "error": err.Error()}
+			if failure.Reason != diagnostics.ReasonCanceled {
+				s.recordFailure(failure)
+			}
+			fields := failureEvidenceFields(failure)
+			fields["service_id"] = svcID
 			for k, v := range extraFields {
 				fields[k] = v
 			}
@@ -413,23 +436,29 @@ func (s *Supervisor) monitorExit(svcProc *serviceProcess, proc Process) {
 		defer s.wg.Done()
 		err := proc.Wait()
 		code := exitCode(err)
-		msg := "stopped"
-		if err != nil {
-			msg = err.Error()
-		}
-		failure := 1
+		failureCode := 1
 		if svcProc.service.Type == "api-binary" && code != nil {
 			switch *code {
 			case preflight.StartupStorageFull, preflight.StartupAccessDenied:
-				failure = *code
+				failureCode = *code
 			}
 		}
-		s.setProcessStatus(svcProc.service.ID, svcProc, ServiceStatus{Message: msg, ExitCode: code, StartupFailure: failure})
-		_ = s.recordTelemetry("service_exit", map[string]interface{}{
-			"service_id": svcProc.service.ID,
-			"exit_code":  code,
-			"error":      msg,
-		})
+		if svcProc.stopping {
+			s.setProcessStatus(svcProc.service.ID, svcProc, ServiceStatus{Message: "stopped", ExitCode: code, StartupFailure: failureCode})
+		} else {
+			failure := s.newFailure(svcProc.service.ID, diagnostics.StageProcessExit, "wait_process", err, code)
+			if s.setProcessStatus(svcProc.service.ID, svcProc, ServiceStatus{
+				Message:        failure.Description(),
+				ExitCode:       code,
+				StartupFailure: failureCode,
+				Failure:        &failure,
+			}) {
+				s.recordFailure(failure)
+				fields := failureEvidenceFields(failure)
+				fields["service_id"] = svcProc.service.ID
+				_ = s.recordTelemetry("service_exit", fields)
+			}
+		}
 		if svcProc.logFile != nil {
 			_ = svcProc.logFile.Close()
 		}

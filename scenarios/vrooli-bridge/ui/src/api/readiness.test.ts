@@ -26,6 +26,19 @@ describe("bridge readiness API", () => {
     expect(authedFetch).toHaveBeenLastCalledWith(expect.stringMatching(/\/readiness\/firewall$/), expect.objectContaining({ method: "POST", body: JSON.stringify({ action: "allow", candidate_ip: "192.0.2.5", confirm: true }) }));
   });
 
+  it("scopes machine-initiated join firewall actions with candidate_origin while preserving the legacy payload", async () => {
+    authedFetch.mockResolvedValue({ ok: true, json: () => Promise.resolve({ status: "verified" }) });
+    await expect(performBridgeFirewallAction("verify", "192.168.1.50", false, "machine")).resolves.toMatchObject({ status: "verified" });
+    expect(authedFetch).toHaveBeenLastCalledWith(expect.stringMatching(/\/readiness\/firewall$/), expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ action: "verify", candidate_ip: "192.168.1.50", confirm: false, candidate_origin: "machine" }),
+    }));
+    await performBridgeFirewallAction("verify", "192.168.1.50");
+    expect(authedFetch).toHaveBeenLastCalledWith(expect.stringMatching(/\/readiness\/firewall$/), expect.objectContaining({
+      body: JSON.stringify({ action: "verify", candidate_ip: "192.168.1.50", confirm: false }),
+    }));
+  });
+
   it("rejects a failed firewall action response", async () => {
     authedFetch.mockResolvedValue({ ok: false });
     await expect(performBridgeFirewallAction("inspect", "192.0.2.10")).rejects.toThrow("readiness failed");

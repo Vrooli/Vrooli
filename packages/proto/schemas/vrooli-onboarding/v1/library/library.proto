@@ -23,7 +23,9 @@ service LibraryService {
   // AwaitChange returns when the library differs from `revision`, or when the
   // wait ends. It is unary so that it also works through a relay.
   rpc AwaitChange(AwaitChangeRequest) returns (AwaitChangeResponse);
-  // OpenApp wakes an app when it sleeps and answers with its address.
+  // OpenApp wakes an app when it sleeps and answers with its address. When
+  // shared_dataset is true it explicitly requests remote-only access to one
+  // published canonical workspace; otherwise it only opens the local app.
   rpc OpenApp(OpenAppRequest) returns (OpenAppResponse);
   // PlanChange turns wishes into the exact changes they would cause.
   rpc PlanChange(PlanChangeRequest) returns (PlanChangeResponse);
@@ -492,11 +494,24 @@ message AwaitChangeResponse {
 message OpenAppRequest {
   string target = 1;
   string app_id = 2 [(buf.validate.field).string.min_len = 1];
+  // Explicit remote-only request for one already published canonical workspace
+  // of this app. False keeps ordinary opening unchanged: only the app and data
+  // local to `target` are opened.
+  //
+  // True requires an existing verified grant and still requires the
+  // application's normal sign-in. It must not return a direct device URL, fall
+  // back to local data, copy or use copied data, issue a grant, or publish a
+  // workspace without consent. If the published workspace, verified grant, or
+  // sign-in path is unavailable, the request is refused instead of falling
+  // back to local operation.
+  bool shared_dataset = 3;
 }
 
 message OpenAppResponse {
   Computer computer = 1;
   AppState state = 2;
+  // Application address. For shared_dataset requests this is an authorized
+  // shared route, never a direct device URL.
   string url = 3;
   // The trusted desktop shell opens this installed app by ID. No URL or
   // authentication material leaves the supervisor.

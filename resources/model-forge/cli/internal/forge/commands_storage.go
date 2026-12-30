@@ -28,7 +28,7 @@ var declaredStorageEntries = []storageEntry{
 	{Name: "assignments", Subpath: "assignments", Class: "state", Regenerable: false},
 	{Name: "transfer", Subpath: "transfer", Class: "data", Regenerable: false},
 	{Name: "work", Subpath: "work", Class: "state", Regenerable: true},
-	{Name: "models", Subpath: "models", Class: "cache", Regenerable: true},
+	{Name: "models", Subpath: "models", Class: "data", Regenerable: false},
 	{Name: "toolchain", Subpath: "toolchain", Class: "cache", Regenerable: true},
 	{Name: "qualification", Subpath: "qualification", Class: "data", Regenerable: false},
 }
@@ -89,19 +89,19 @@ func runStorageAudit(deps Deps, args []string) error {
 	if *asJSON {
 		return writeJSON(deps.Stdout, report)
 	}
-	if _, err := fmt.Fprintf(deps.Stdout, "Model Forge storage\nroot: %s\ntotal: %s\n\n%-16s %-10s %-10s %-8s %s\n", report.Root, formatBytes(report.TotalBytes), "ENTRY", "CLASS", "SIZE", "FILES", "RECLAIMABLE"); err != nil {
+	if _, err := fmt.Fprintf(deps.Stdout, "Model Forge storage\nroot: %s\ntotal: %s\n\n%-16s %-10s %-10s %-8s %s\n", report.Root, formatBytes(report.TotalBytes), "ENTRY", "CLASS", "SIZE", "FILES", "REGENERABLE"); err != nil {
 		return err
 	}
 	for _, entry := range report.Entries {
-		reclaimable := "no"
+		regenerable := "no"
 		if entry.Regenerable {
-			reclaimable = "yes"
+			regenerable = "yes"
 		}
 		size := formatBytes(entry.Bytes)
 		if !entry.Exists {
 			size = "-"
 		}
-		if _, err := fmt.Fprintf(deps.Stdout, "%-16s %-10s %-10s %-8d %s\n", entry.Name, entry.Class, size, entry.Files, reclaimable); err != nil {
+		if _, err := fmt.Fprintf(deps.Stdout, "%-16s %-10s %-10s %-8d %s\n", entry.Name, entry.Class, size, entry.Files, regenerable); err != nil {
 			return err
 		}
 	}
@@ -138,22 +138,30 @@ func runStoragePrune(deps Deps, args []string) error {
 	if err != nil {
 		return err
 	}
-	var removedBytes int64
+	var candidateBytes, removedBytes int64
+	sizes := make(map[string]int64, len(candidates))
 	removed := make([]string, 0, len(candidates))
 	for _, candidate := range candidates {
-		bytes, _ := pathSize(candidate)
-		if *confirm {
+		bytes, err := pathSize(candidate)
+		if err != nil {
+			return fmt.Errorf("measure %s: %w", candidate, err)
+		}
+		sizes[candidate] = bytes
+		candidateBytes += bytes
+	}
+	if *confirm {
+		for _, candidate := range candidates {
 			if err := os.RemoveAll(candidate); err != nil {
 				return fmt.Errorf("remove %s: %w", candidate, err)
 			}
 			removed = append(removed, candidate)
-			removedBytes += bytes
+			removedBytes += sizes[candidate]
 		}
 	}
 	receipt := map[string]any{
 		"schema": "model-forge.storage-prune-receipt/v1", "root": root,
 		"confirmed": *confirm, "candidates": candidates, "removed": removed,
-		"removed_bytes": removedBytes, "created_at": deps.Now().UTC(),
+		"candidate_bytes": candidateBytes, "removed_bytes": removedBytes, "created_at": deps.Now().UTC(),
 	}
 	if *confirm {
 		artifactDir := filepath.Join(root, "artifacts")
@@ -173,8 +181,7 @@ func runStoragePrune(deps Deps, args []string) error {
 		return err
 	}
 	for _, candidate := range candidates {
-		bytes, _ := pathSize(candidate)
-		if _, err := fmt.Fprintf(deps.Stdout, "%s\t%s\n", formatBytes(bytes), candidate); err != nil {
+		if _, err := fmt.Fprintf(deps.Stdout, "%s\t%s\n", formatBytes(sizes[candidate]), candidate); err != nil {
 			return err
 		}
 	}
@@ -182,7 +189,7 @@ func runStoragePrune(deps Deps, args []string) error {
 		_, err := fmt.Fprintf(deps.Stdout, "removed %d path(s), %s\n", len(removed), formatBytes(removedBytes))
 		return err
 	}
-	_, err = fmt.Fprintln(deps.Stdout, "dry run; pass --confirm to delete")
+	_, err = fmt.Fprintf(deps.Stdout, "%s in candidate paths, dry run. Pass --confirm to delete.\n", formatBytes(candidateBytes))
 	return err
 }
 

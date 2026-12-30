@@ -9,12 +9,15 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
+	"time"
 
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/platform-go/chromesandbox"
 
 	bundleruntime "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime"
+	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/diagnostics"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/internal/desktopcli"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
 )
@@ -47,16 +50,16 @@ func main() {
 
 	absManifest, err := filepath.Abs(manifestPath)
 	if err != nil {
-		failStartup("resolve manifest", err)
+		failStartup(appData, "resolve manifest", err)
 	}
 
 	m, err := manifest.LoadManifest(absManifest)
 	if err != nil {
-		failStartup("load manifest", err)
+		failStartup(appData, "load manifest", err)
 	}
 
 	if err := m.Validate(runtime.GOOS, runtime.GOARCH); err != nil {
-		failStartup("validate manifest", err)
+		failStartup(appData, "validate manifest", err)
 	}
 
 	if bundleRoot == "" {
@@ -70,14 +73,16 @@ func main() {
 	}
 	supervisor, err := bundleruntime.NewSupervisor(options)
 	if err != nil {
-		failStartup("init supervisor", err)
+		failStartup(appData, "init supervisor", err)
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	if err := supervisor.Start(ctx); err != nil {
-		failStartup("start runtime", err)
+		// Supervisor.Start has already persisted durable evidence and a local
+		// runtime log line; avoid writing the same failure twice.
+		failStartup("", "start runtime", err)
 	}
 
 	fmt.Printf("runtime ready — IPC listening on %s:%d (dry-run=%v)\n", m.IPC.Host, m.IPC.Port, dryRun)
@@ -93,7 +98,14 @@ func main() {
 	}
 }
 
-func failStartup(stage string, err error) {
-	log.Printf("%s: %v", stage, err)
+func failStartup(appData, stage string, err error) {
+	failure := diagnostics.Classify("", diagnostics.StageRuntimeStart, strings.ReplaceAll(stage, " ", "_"), err, nil)
+	failure.ObservedAt = time.Now().UTC()
+	if appData != "" {
+		_ = diagnostics.Record(bundleruntime.RealFileSystem{}, appData, failure)
+	}
+	// stderr may not survive after the shell closes its pipe. The local
+	// runtime.log line above is durable, and neither output includes raw paths.
+	log.Printf("%s: %s", stage, failure.Description())
 	os.Exit(preflight.StartupExitCode(err))
 }

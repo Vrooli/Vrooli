@@ -65,6 +65,8 @@ const literalSelectors = {
     },
     firewall: {
       actions: "fleet-firewall-actions",
+      observed: "fleet-firewall-observed",
+      message: "fleet-firewall-message",
       ipInput: "fleet-firewall-ip-input",
     },
     join: {
@@ -76,6 +78,11 @@ const literalSelectors = {
       command: "fleet-join-command",
       copy: "fleet-join-copy",
       endpointRequired: "fleet-join-endpoint-required",
+      review: "fleet-join-review",
+      reviewTitle: "fleet-join-review-title",
+      connectionHelpToggle: "fleet-join-connection-help-toggle",
+      suggestedAddress: "fleet-join-suggested-address",
+      useSuggestedAddress: "fleet-join-use-suggested-address",
     },
     onboard: {
       form: "fleet-onboard-form",

@@ -102,6 +102,7 @@ import (
 	scenarioH "vrooli-bridge/handlers/scenario"
 	internalcompanion "vrooli-bridge/internal/companion"
 	internalfollow "vrooli-bridge/internal/follow"
+	"vrooli-bridge/internal/releasebootstrap"
 	"vrooli-bridge/publicproxy"
 )
 
@@ -1085,6 +1086,7 @@ func main() {
 		node, err := registrySvc.Get(context.Background(), nodeID)
 		return err == nil && !node.Revoked() && presenceHub.IsOnline(nodeID)
 	}, companionCommandPusher)
+	companionManager.SetCapabilityReader(internalcompanion.CapabilityReaderFromHub(presenceHub))
 	companionManager.SetArtifactDistributor(companionArtifactDistributor{service: artifactService})
 
 	// Branch follow: nodes set to a branch are provisioned to its new commits.
@@ -1228,6 +1230,15 @@ func main() {
 	rootMux.Handle("/vrooli.device_sync_hub.v1.transfer.TransferService/", publicproxy.DeviceSyncRPC(os.Getenv("BRIDGE_DEVICE_SYNC_URL"), nil))
 	rootMux.Handle("/public/device-sync-hub/health", publicproxy.DeviceSyncHealth(os.Getenv("BRIDGE_DEVICE_SYNC_URL"), nil))
 	rootMux.Handle("/device-sync-hub/health", publicproxy.DeviceSyncHealth(os.Getenv("BRIDGE_DEVICE_SYNC_URL"), nil))
+
+	// A self-hosted control plane serves its own signed release media and the
+	// machine-side bootstrap scripts on a public edge, so a joining machine
+	// needs no GitHub and no external release. Enabled only when a controller-
+	// owned media directory exists; authenticity still comes from the signed
+	// manifest the installer verifies, never from this route.
+	if dir, ok := releasebootstrap.ResolveDir(); ok && releasebootstrap.Mount(rootMux, dir) {
+		log.Printf("serving controller release media at %s from %s", releasebootstrap.PublicPath, dir)
+	}
 
 	// auth.Middleware best-effort-injects the owner Identity when a valid
 	// bearer token is present; owner-gated RPCs fail closed via RequireOwner.

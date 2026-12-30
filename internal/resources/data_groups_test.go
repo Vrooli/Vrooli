@@ -687,3 +687,28 @@ func TestManagedCompressedDataGroupResumesVerifiedFiles(t *testing.T) {
 		t.Fatalf("GET counts graph=%d tokens=%d", graphGets.Load(), tokenGets.Load())
 	}
 }
+
+func TestManagedDataRejectsPrivateRunnerStorageBeforeAcquisition(t *testing.T) {
+	runtimeRoot := filepath.Join(t.TempDir(), "runtime")
+	t.Setenv("VROOLI_AGENT_RUNTIME_ROOT", runtimeRoot)
+	dataRoot := filepath.Join(runtimeRoot, "opencode-data", "vrooli", "resources", "speech")
+	// Missing acquisition data would otherwise reach the artifact planner.
+	declarations := []resourcedeployment.ManagedServiceDataArtifact{{Name: "weights"}}
+	for _, mode := range []managedDataPlanMode{managedDataFreshPreview, managedDataReusePreview, managedDataAcquire} {
+		for _, bad := range []string{runtimeRoot, dataRoot} {
+			_, err := planManagedDataArtifactsWithMode(t.Context(), "", ResourceManifest{Name: "speech"}, bad, declarations, nil, mode)
+			if err == nil || !strings.Contains(err.Error(), "private agent runtime") {
+				t.Fatalf("mode %d root %q: %v", mode, bad, err)
+			}
+		}
+		for _, good := range []string{runtimeRoot + "-fixture", t.TempDir()} {
+			_, err := planManagedDataArtifactsWithMode(t.Context(), "", ResourceManifest{Name: "speech"}, good, declarations, nil, mode)
+			if err == nil || !strings.Contains(err.Error(), "missing its acquisition") {
+				t.Fatalf("independent storage did not reach planner: %v", err)
+			}
+		}
+	}
+	if _, err := os.Stat(runtimeRoot); !os.IsNotExist(err) {
+		t.Fatalf("private runtime unexpectedly touched: %v", err)
+	}
+}

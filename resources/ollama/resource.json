@@ -12,6 +12,27 @@
   },
   "storage": {
     "entries": {
+      "native_user_models": {
+        "rung": "relocatable",
+        "platforms": [
+          "linux"
+        ],
+        "path": "$USER_HOME/.ollama/models",
+        "kind": "dir",
+        "class": "state",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "relocation": {
+          "key": "OLLAMA_MODELS",
+          "scope": "process-tree"
+        },
+        "rationale": "The default native Linux store is separate from the managed resource store. Manifests and content-addressed blobs must move together. Preserve offline models and distinguish imported weights.",
+        "budget": {
+          "max_bytes": "6GiB",
+          "rationale": "About 5.1 GiB of legacy weights had no matching managed blob name. Review growth without deleting either store."
+        }
+      },
       "models": {
         "rung": "relocatable",
         "kind": "dir",

@@ -12,7 +12,17 @@ export interface BridgeReadiness {
   local_api: boolean;
   last_candidate?: { host: string; endpoint: string; mode: string; state: string; category?: string; source_ip?: string };
   pending_join?: { host: string; endpoint: string; mode: string; state: string; category?: string; source_ip?: string };
-  firewall?: { available: boolean; inspectable: boolean; active: boolean; rule_found: boolean; privileged: boolean; broker_available: boolean; broker_status?: string };
+  firewall?: {
+    available: boolean;
+    inspectable: boolean;
+    active: boolean;
+    rule_found: boolean;
+    managed?: boolean;
+    privileged: boolean;
+    broker_available: boolean;
+    broker_status?: string;
+    candidate_ip?: string;
+  };
   profiles?: BridgeSetupProfile[];
 }
 
@@ -52,6 +62,8 @@ export interface BridgeFirewallActionResult {
   status: string;
   code?: string;
   changed?: boolean;
+  action?: string;
+  subject?: { scenario?: string; candidate_ip?: string; port?: number };
   evidence?: { available: boolean; active: boolean; rule_found: boolean; managed: boolean };
 }
 
@@ -83,11 +95,21 @@ export async function fetchBridgeJoinCommands(input: BridgeJoinCommandsRequest):
   return response.json() as Promise<BridgeJoinCommandsResponse>;
 }
 
-export async function performBridgeFirewallAction(action: "preview" | "inspect" | "verify" | "allow" | "revoke", candidateIP: string, confirm = false): Promise<BridgeFirewallActionResult> {
+export type BridgeFirewallAction = "preview" | "inspect" | "verify" | "allow" | "revoke";
+export type BridgeFirewallCandidateOrigin = "machine";
+
+export async function performBridgeFirewallAction(
+  action: BridgeFirewallAction,
+  candidateIP: string,
+  confirm = false,
+  candidateOrigin?: BridgeFirewallCandidateOrigin,
+): Promise<BridgeFirewallActionResult> {
+  const payload: Record<string, unknown> = { action, candidate_ip: candidateIP, confirm };
+  if (candidateOrigin) payload.candidate_origin = candidateOrigin;
   const response = await authedFetch(buildApiUrl("/readiness/firewall", { baseUrl: REST_API_BASE }), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action, candidate_ip: candidateIP, confirm }),
+    body: JSON.stringify(payload),
   });
   if (!response.ok) throw await decodeApiError(response);
   return response.json() as Promise<BridgeFirewallActionResult>;

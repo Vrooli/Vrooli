@@ -3,6 +3,7 @@
 // actions from the same startup attempt; only the first may own teardown.
 export interface StartupTerminalGate {
     claim(): boolean;
+    claimed(): boolean;
 }
 
 export function createStartupTerminalGate(): StartupTerminalGate {
@@ -13,6 +14,7 @@ export function createStartupTerminalGate(): StartupTerminalGate {
             claimed = true;
             return true;
         },
+        claimed: () => claimed,
     };
 }
 

@@ -23,9 +23,13 @@ func TestStatusRendersCanonicalEndpointAndCandidateEvidence(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "http://192.168.1.173:18767")
 	require.Contains(t, out.String(), "candidate source: 192.168.1.176")
+	require.Contains(t, out.String(), "Historic candidate admission")
+	require.NotContains(t, out.String(), "Latest candidate admission")
 	require.Contains(t, out.String(), "Pending machine join")
-	require.Contains(t, out.String(), "readiness firewall-inspect --candidate-ip")
+	require.Contains(t, out.String(), "readiness firewall-inspect --candidate-ip <address> --candidate-origin machine")
+	require.Contains(t, out.String(), "Inspecting does not grant access")
 	require.NotContains(t, out.String(), "--confirm true")
+	require.NotContains(t, out.String(), "firewall-allow 192.168.1.177")
 
 	out.Reset()
 	require.NoError(t, status(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Core: core, Stdout: &out, JSON: true})))
@@ -59,6 +63,9 @@ func TestFirewallAllowSendsExplicitConfirmation(t *testing.T) {
 	core := clitest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, http.MethodPost, r.Method)
 		require.Equal(t, "/api/v1/readiness/firewall", r.URL.Path)
+		body, err := io.ReadAll(r.Body)
+		require.NoError(t, err)
+		require.JSONEq(t, `{"action":"allow","candidate_ip":"192.168.1.176","confirm":true}`, string(body))
 		_, _ = io.WriteString(w, `{"status":"changed","changed":true}`)
 	}))
 	var out bytes.Buffer
@@ -66,6 +73,104 @@ func TestFirewallAllowSendsExplicitConfirmation(t *testing.T) {
 	err := firewallAction("allow", true)(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Core: core, Stdout: &out, Schema: schema, Flags: map[string]string{"candidate-ip": "192.168.1.176", "confirm": "true"}}))
 	require.NoError(t, err)
 	require.Contains(t, out.String(), "Firewall allow: changed")
+	require.NotContains(t, out.String(), "candidate origin")
+}
+
+func TestFirewallForwardsMachineCandidateOriginForEveryAction(t *testing.T) {
+	for _, tc := range []struct {
+		action   string
+		mutation bool
+	}{
+		{"inspect", false}, {"verify", false}, {"preview", false}, {"allow", true}, {"revoke", true},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			core := clitest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				require.Equal(t, http.MethodPost, r.Method)
+				require.Equal(t, "/api/v1/readiness/firewall", r.URL.Path)
+				body, err := io.ReadAll(r.Body)
+				require.NoError(t, err)
+				want := map[string]any{
+					"action":           tc.action,
+					"candidate_ip":     "192.168.1.50",
+					"candidate_origin": "machine",
+				}
+				if tc.mutation {
+					want["confirm"] = true
+				}
+				wantJSON, err := json.Marshal(want)
+				require.NoError(t, err)
+				require.JSONEq(t, string(wantJSON), string(body))
+				_, _ = io.WriteString(w, `{"status":"ok","changed":false,"subject":{"candidate_ip":"192.168.1.50","port":18767}}`)
+			}))
+			flags := map[string]string{"candidate-ip": "192.168.1.50", "candidate-origin": "machine"}
+			if tc.mutation {
+				flags["confirm"] = "true"
+			}
+			for _, asJSON := range []bool{false, true} {
+				var out bytes.Buffer
+				err := firewallAction(tc.action, tc.mutation)(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{
+					Core: core, Stdout: &out, JSON: asJSON, Schema: firewallArgs(tc.mutation), Flags: flags,
+				}))
+				require.NoError(t, err)
+				if asJSON {
+					var got struct {
+						Action          string
+						Candidate       string `json:"candidate_ip"`
+						CandidateOrigin string `json:"candidate_origin"`
+						Admission       firewallResult
+					}
+					require.NoError(t, json.Unmarshal(out.Bytes(), &got))
+					require.Equal(t, tc.action, got.Action)
+					require.Equal(t, "192.168.1.50", got.Candidate)
+					require.Equal(t, "machine", got.CandidateOrigin)
+					require.Equal(t, "192.168.1.50", got.Admission.Subject.CandidateIP)
+					require.Equal(t, 18767, got.Admission.Subject.Port)
+				} else {
+					require.Contains(t, out.String(), "candidate origin: machine")
+				}
+			}
+		})
+	}
+}
+
+func TestFirewallDeniesUnknownCandidateOriginWithoutRequest(t *testing.T) {
+	for _, tc := range []struct {
+		action   string
+		mutation bool
+	}{
+		{"inspect", false}, {"verify", false}, {"preview", false}, {"allow", true}, {"revoke", true},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			core := clitest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				t.Fatalf("unexpected request for rejected candidate origin: %s %s", r.Method, r.URL.Path)
+			}))
+			flags := map[string]string{"candidate-ip": "192.168.1.50", "candidate-origin": "browser"}
+			if tc.mutation {
+				flags["confirm"] = "true"
+			}
+			var out bytes.Buffer
+			err := firewallAction(tc.action, tc.mutation)(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{
+				Core: core, Stdout: &out, Schema: firewallArgs(tc.mutation), Flags: flags,
+			}))
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "unsupported --candidate-origin")
+			require.Empty(t, out.String())
+		})
+	}
+}
+
+func TestFirewallMutationStillRequiresExplicitConfirmation(t *testing.T) {
+	core := clitest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Fatalf("unexpected request without confirmation: %s %s", r.Method, r.URL.Path)
+	}))
+	var out bytes.Buffer
+	err := firewallAction("allow", true)(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{
+		Core: core, Stdout: &out, Schema: firewallArgs(true),
+		Flags: map[string]string{"candidate-ip": "192.168.1.50", "candidate-origin": "machine", "confirm": "yes"},
+	}))
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "--confirm true is required")
+	require.Empty(t, out.String())
 }
 
 func TestJoinCommandUsesServerRenderedContract(t *testing.T) {
@@ -87,7 +192,7 @@ func TestJoinCommandUsesServerRenderedContract(t *testing.T) {
 		{Name: "os", Default: "unix"},
 		{Name: "name"},
 		{Name: "profile", Default: "minimal"},
-		{Name: "install-base"}, {Name: "limit"}, {Name: "release-version"},
+		{Name: "install-base"}, {Name: "release-base"}, {Name: "limit"}, {Name: "release-version"},
 	}}
 	err := joinCommand(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Core: core, Stdout: &out, Schema: schema, Flags: map[string]string{"os": "windows", "name": "win-box", "profile": "minimal"}}))
 	require.NoError(t, err)
@@ -95,6 +200,33 @@ func TestJoinCommandUsesServerRenderedContract(t *testing.T) {
 	require.Contains(t, out.String(), "Setup profile: minimal")
 	require.Contains(t, out.String(), "WINDOWS-RENDERED-COMMAND")
 	require.NotContains(t, out.String(), "UNIX-RENDERED-COMMAND")
+}
+
+func TestJoinCommandThreadsAControllerServedReleaseSource(t *testing.T) {
+	core := clitest.NewTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/readiness":
+			_, _ = io.WriteString(w, `{"status":"ready","endpoint":"http://192.168.1.173:18767","port":18767,"endpoint_source":"configured","install_base_url":"https://192.168.1.173:18767/install","release_base_url":"https://192.168.1.173:18767/releases","reachability_mode":"lan","local_api":true}`)
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/readiness/join-command":
+			body, err := io.ReadAll(r.Body)
+			require.NoError(t, err)
+			require.JSONEq(t, `{"os":"windows","name":"win-box","profile":"minimal","release_base":"https://192.168.1.173:18767/releases"}`, string(body))
+			_, _ = io.WriteString(w, `{"version":"v1","os":"windows","profile":"minimal","control_plane_url":"http://192.168.1.173:18767","install_base_url":"https://192.168.1.173:18767/install","release_base_url":"https://192.168.1.173:18767/releases","commands":{"unix":"UNIX-RENDERED-COMMAND","windows":"WINDOWS-RENDERED-COMMAND"}}`)
+		default:
+			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	var out bytes.Buffer
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{
+		{Name: "os", Default: "unix"},
+		{Name: "name"},
+		{Name: "profile", Default: "minimal"},
+		{Name: "install-base"}, {Name: "release-base"}, {Name: "limit"}, {Name: "release-version"},
+	}}
+	err := joinCommand(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Core: core, Stdout: &out, Schema: schema, Flags: map[string]string{"os": "windows", "name": "win-box", "profile": "minimal", "release-base": "https://192.168.1.173:18767/releases"}}))
+	require.NoError(t, err)
+	require.Contains(t, out.String(), "Run this on the new machine:")
+	require.Contains(t, out.String(), "WINDOWS-RENDERED-COMMAND")
 }
 
 func TestJoinCommandSurfacesServerValidationErrors(t *testing.T) {
@@ -111,7 +243,7 @@ func TestJoinCommandSurfacesServerValidationErrors(t *testing.T) {
 		{Name: "os", Default: "unix"},
 		{Name: "name"},
 		{Name: "profile", Default: "minimal"},
-		{Name: "install-base"}, {Name: "limit"}, {Name: "release-version"},
+		{Name: "install-base"}, {Name: "release-base"}, {Name: "limit"}, {Name: "release-version"},
 	}}
 	err := joinCommand(cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Core: core, Stdout: &out, Schema: schema, Flags: map[string]string{"os": "unix", "profile": "staging"}}))
 	require.Error(t, err)

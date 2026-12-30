@@ -141,8 +141,13 @@ export interface ISplashWindowManager {
      */
     isVisible(): boolean;
 
-    /** Parent a native recovery dialog to the visible splash, when available. */
-    getDialogOwner(): BrowserWindow | null;
+    /**
+     * Atomically remove the splash from presentation before showing a native
+     * recovery dialog. Hides synchronously, suppresses always-on-top and focus,
+     * and ignores later show/ready events. Does not close or destroy the window;
+     * call close() only after the native dialog resolves.
+     */
+    releasePresentation(): void;
 
     /**
      * Register a callback for when escape key is pressed.

@@ -107,7 +107,7 @@ describe("FleetPanel", () => {
     fetchBridgeReadiness.mockResolvedValue({
       status: "candidate_blocked", endpoint: "http://bridge.test:18767", port: 18767, endpoint_source: "configured", reachability_mode: "lan", local_api: true,
       last_candidate: { host: "mini", endpoint: "http://bridge.test:18767", mode: "lan", state: "failed", source_ip: "192.168.1.176" },
-      firewall: { available: true, inspectable: true, active: true, rule_found: false, privileged: false, broker_available: false, broker_status: "unavailable" },
+      firewall: { available: true, inspectable: true, active: true, rule_found: false, privileged: false, broker_available: false, broker_status: "unavailable", candidate_ip: "192.168.1.176" },
     });
     renderWithProviders(<FleetPanel />);
 
@@ -293,9 +293,9 @@ describe("FleetPanel", () => {
     fetchBridgeReadiness.mockResolvedValue({
       status: "candidate_blocked", endpoint: "http://bridge.test:18767", port: 18767, endpoint_source: "configured", reachability_mode: "lan", local_api: true,
       last_candidate: { host: "mini", endpoint: "http://bridge.test:18767", mode: "lan", state: "failed", source_ip: "192.168.1.176" },
-      firewall: { available: true, inspectable: true, active: true, rule_found: false, privileged: true, broker_available: true, broker_status: "verified" },
+      firewall: { available: true, inspectable: true, active: true, rule_found: false, privileged: true, broker_available: true, broker_status: "verified", candidate_ip: "192.168.1.176" },
     });
-    performBridgeFirewallAction.mockResolvedValue({ status: "changed", changed: true });
+    performBridgeFirewallAction.mockResolvedValue({ status: "changed", changed: true, subject: { candidate_ip: "192.168.1.176" } });
     renderWithProviders(<FleetPanel />);
     await user.click(await screen.findByText(strings.fleet.bridgeReadinessAllow));
     expect(performBridgeFirewallAction).not.toHaveBeenCalled();
@@ -309,9 +309,9 @@ describe("FleetPanel", () => {
     fetchBridgeReadiness.mockResolvedValue({
       status: "candidate_blocked", endpoint: "http://bridge.test:18767", port: 18767, endpoint_source: "configured", reachability_mode: "lan", local_api: true,
       last_candidate: { host: "mini", endpoint: "http://bridge.test:18767", mode: "lan", state: "failed", source_ip: "192.168.1.176" },
-      firewall: { available: true, inspectable: true, active: true, rule_found: true, privileged: true, broker_available: true, broker_status: "verified" },
+      firewall: { available: true, inspectable: true, active: true, rule_found: true, privileged: true, broker_available: true, broker_status: "verified", candidate_ip: "192.168.1.176" },
     });
-    performBridgeFirewallAction.mockResolvedValue({ status: "changed", changed: true });
+    performBridgeFirewallAction.mockResolvedValue({ status: "changed", changed: true, subject: { candidate_ip: "192.168.1.176" } });
     renderWithProviders(<FleetPanel />);
     await user.click(await screen.findByText(strings.fleet.bridgeReadinessPreview));
     await waitFor(() => expect(performBridgeFirewallAction).toHaveBeenCalledWith("preview", "192.168.1.176", false));

@@ -179,6 +179,7 @@ type Supervisor struct {
 	mu           sync.RWMutex
 	componentMu  sync.Mutex
 	stateMu      sync.RWMutex
+	evidenceMu   sync.Mutex
 	wg           sync.WaitGroup
 	cancel       context.CancelFunc
 	runtimeCtx   context.Context
@@ -363,7 +364,12 @@ func resolveHealthChecker(opts Options, deps runtimeDependencies, appData string
 // Start initializes the supervisor and begins service orchestration.
 // It sets up the control API, loads secrets and migrations, allocates ports,
 // and starts services asynchronously once all required secrets are available.
-func (s *Supervisor) Start(ctx context.Context) error {
+func (s *Supervisor) Start(ctx context.Context) (startErr error) {
+	defer func() {
+		if startErr != nil {
+			s.recordRuntimeFailure("start_runtime", startErr)
+		}
+	}()
 	if err := s.validateAuthenticationStartup(); err != nil {
 		return err
 	}

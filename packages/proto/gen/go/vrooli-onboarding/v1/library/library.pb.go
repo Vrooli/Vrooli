@@ -3589,9 +3589,20 @@ func (x *AwaitChangeResponse) GetChanged() bool {
 }
 
 type OpenAppRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Target        string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	AppId         string                 `protobuf:"bytes,2,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Target string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	AppId  string                 `protobuf:"bytes,2,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	// Explicit remote-only request for one already published canonical workspace
+	// of this app. False keeps ordinary opening unchanged: only the app and data
+	// local to `target` are opened.
+	//
+	// True requires an existing verified grant and still requires the
+	// application's normal sign-in. It must not return a direct device URL, fall
+	// back to local data, copy or use copied data, issue a grant, or publish a
+	// workspace without consent. If the published workspace, verified grant, or
+	// sign-in path is unavailable, the request is refused instead of falling
+	// back to local operation.
+	SharedDataset bool `protobuf:"varint,3,opt,name=shared_dataset,json=sharedDataset,proto3" json:"shared_dataset,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3640,11 +3651,20 @@ func (x *OpenAppRequest) GetAppId() string {
 	return ""
 }
 
+func (x *OpenAppRequest) GetSharedDataset() bool {
+	if x != nil {
+		return x.SharedDataset
+	}
+	return false
+}
+
 type OpenAppResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Computer *Computer              `protobuf:"bytes,1,opt,name=computer,proto3" json:"computer,omitempty"`
 	State    AppState               `protobuf:"varint,2,opt,name=state,proto3,enum=vrooli.vrooli_onboarding.v1.library.AppState" json:"state,omitempty"`
-	Url      string                 `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
+	// Application address. For shared_dataset requests this is an authorized
+	// shared route, never a direct device URL.
+	Url string `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
 	// The trusted desktop shell opens this installed app by ID. No URL or
 	// authentication material leaves the supervisor.
 	DesktopWindow bool `protobuf:"varint,4,opt,name=desktop_window,json=desktopWindow,proto3" json:"desktop_window,omitempty"`
@@ -6510,10 +6530,11 @@ const file_vrooli_onboarding_v1_library_library_proto_rawDesc = "" +
 	"\x13AwaitChangeResponse\x12I\n" +
 	"\bcomputer\x18\x01 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\tR\brevision\x12\x18\n" +
-	"\achanged\x18\x03 \x01(\bR\achanged\"H\n" +
+	"\achanged\x18\x03 \x01(\bR\achanged\"o\n" +
 	"\x0eOpenAppRequest\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12\x1e\n" +
-	"\x06app_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x05appId\"\xda\x01\n" +
+	"\x06app_id\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x05appId\x12%\n" +
+	"\x0eshared_dataset\x18\x03 \x01(\bR\rsharedDataset\"\xda\x01\n" +
 	"\x0fOpenAppResponse\x12I\n" +
 	"\bcomputer\x18\x01 \x01(\v2-.vrooli.vrooli_onboarding.v1.library.ComputerR\bcomputer\x12C\n" +
 	"\x05state\x18\x02 \x01(\x0e2-.vrooli.vrooli_onboarding.v1.library.AppStateR\x05state\x12\x10\n" +

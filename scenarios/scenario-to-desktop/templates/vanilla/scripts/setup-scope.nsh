@@ -51,6 +51,13 @@ Var ScopeProblem
   !define ScopePrefix ""
 !endif
 
+!ifndef BUILD_UNINSTALLER
+  !if /FileExists "${BUILD_RESOURCES_DIR}/installerRepair.nsh"
+    !include "${BUILD_RESOURCES_DIR}/installerRepair.nsh"
+    !define INSTALLER_REPAIR_AVAILABLE
+    !include "${__FILEDIR__}/setup-repair.nsh"
+  !endif
+!endif
 !include "${__FILEDIR__}/setup-inventory.nsh"
 
 !macro customInit
@@ -64,6 +71,9 @@ Var ScopeProblem
 
 !macro ScopePolicy
   !insertmacro ScopeInventoryPolicy
+  !ifdef INSTALLER_REPAIR_AVAILABLE
+    !insertmacro ScopeRepairPolicy
+  !endif
   !ifndef BUILD_UNINSTALLER
   Function ScopeRequireSpace
     Call ScopeMeasure
@@ -86,6 +96,14 @@ Var ScopeProblem
 
   Function ${ScopePrefix}ScopeCheck
     Push $0
+    !ifdef INSTALLER_REPAIR_AVAILABLE
+    StrCpy $ScopeInitialReview 0
+    ${If} $ScopePrevious == ""
+      StrCpy $ScopeInitialReview 1
+    ${EndIf}
+    StrCpy $ScopeRepairExtra 0
+    StrCpy $ScopeRepairNormalProblem ""
+    !endif
     StrCpy $ScopeProblem ""
     !insertmacro ReadPrevious HKCU $perUserInstallationFolder currentuser
     !insertmacro ReadPrevious HKLM $perMachineInstallationFolder allusers
@@ -173,10 +191,20 @@ Var ScopeProblem
     ${ElseIf} $ScopePrevious != "$perUserInstallationFolder|$perMachineInstallationFolder"
       StrCpy $ScopeProblem "The installation changed while setup was open. Close setup and try again."
     ${EndIf}
+    !ifdef INSTALLER_REPAIR_AVAILABLE
+    StrCpy $ScopeRepairNormalProblem $ScopeProblem
+    !endif
     ${If} $ScopeProblem == ""
     ${AndIf} $ScopePrevious != "|"
       Call ${ScopePrefix}ScopeCheckFiles
     ${EndIf}
+    !ifdef INSTALLER_REPAIR_AVAILABLE
+    ${If} $ScopeProblem != ""
+    ${AndIf} $ScopeInitialReview == 1
+    ${AndIf} $ScopeRepairNormalProblem == ""
+      Call ScopeRepairOffer
+    ${EndIf}
+    !endif
     ${If} $ScopeProblem != ""
       ${IfNot} ${Silent}
         MessageBox MB_OK|MB_ICONSTOP "$ScopeProblem"

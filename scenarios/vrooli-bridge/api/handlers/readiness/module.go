@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	"vrooli-bridge/internal/module"
 	"vrooli-bridge/internal/onboard"
 	internalreadiness "vrooli-bridge/internal/readiness"
+	"vrooli-bridge/internal/releasebootstrap"
 
 	"github.com/gorilla/mux"
 	nodejoin "github.com/vrooli/vrooli/packages/node-join"
@@ -29,14 +31,39 @@ import (
 const fixedAPIPort = 18767
 
 // installScriptBaseURL derives the machine-side join command base from the same
-// repository override the installers use, so Bridge never advertises the
-// canonical repository for a fork.
-func installScriptBaseURL() string {
+// override the installers use, so Bridge never advertises the canonical
+// repository for a fork. When the control plane serves its own release over
+// HTTPS, the bootstrap scripts travel with it; a cleartext control-plane origin
+// keeps the version-agnostic wrapper on the default base until the operator opts
+// into full self-serving.
+func installScriptBaseURL(endpoint string) string {
+	if base := releaseSourceBaseURL(endpoint); strings.HasPrefix(base, "https://") {
+		return base + "/install"
+	}
 	repository := strings.TrimSpace(os.Getenv("VROOLI_GITHUB_REPOSITORY"))
 	if repository == "" {
 		return nodejoin.DefaultInstallBaseURL
 	}
 	return "https://raw.githubusercontent.com/" + repository + "/main/install"
+}
+
+// releaseSourceBaseURL is the address the joining machine fetches the signed
+// release media from (manifest, signature, binaries). Priority:
+//  1. an explicit VROOLI_RELEASE_BASE_URL override (validated when rendered), or
+//  2. the control plane's own public release edge when an absolute local media
+//     folder and release version are configured.
+//
+// A self-hosted or working-tree controller therefore serves its own release and
+// a machine can connect without a foreign GitHub release.
+func releaseSourceBaseURL(endpoint string) string {
+	if raw := strings.TrimSpace(os.Getenv("VROOLI_RELEASE_BASE_URL")); raw != "" {
+		normalized, err := nodejoin.NormalizeControlPlaneURL(raw)
+		if err != nil {
+			return ""
+		}
+		return normalized
+	}
+	return releasebootstrap.ReleaseBase(endpoint)
 }
 
 type report struct {
@@ -45,6 +72,7 @@ type report struct {
 	Port           int                     `json:"port"`
 	EndpointSource string                  `json:"endpoint_source"`
 	InstallBaseURL string                  `json:"install_base_url"`
+	ReleaseBaseURL string                  `json:"release_base_url,omitempty"`
 	Mode           string                  `json:"reachability_mode"`
 	LocalAPI       bool                    `json:"local_api"`
 	Checks         checks                  `json:"checks"`
@@ -69,6 +97,7 @@ type candidate struct {
 	SourceIP string `json:"source_ip,omitempty"`
 }
 type firewall struct {
+	Managed         *bool  `json:"managed,omitempty"`
 	Available       bool   `json:"available"`
 	Inspectable     bool   `json:"inspectable"`
 	Active          bool   `json:"active"`
@@ -76,6 +105,12 @@ type firewall struct {
 	Privileged      bool   `json:"privileged"`
 	BrokerAvailable bool   `json:"broker_available"`
 	BrokerStatus    string `json:"broker_status,omitempty"`
+	CandidateIP     string `json:"candidate_ip,omitempty"`
+}
+
+type firewallReceipt struct {
+	hostbroker.Result
+	Subject hostbroker.Subject `json:"subject"`
 }
 
 type joinCommandResponse struct {
@@ -131,7 +166,7 @@ func Module(pinger database.Pinger, onboardSvc onboard.Service, endpoints *inter
 		// authenticator boundary. Database Ping is the storage/API dependency
 		// check; the key readiness bit is set only after cpkeys.LoadOrCreate
 		// completed during process boot.
-		report := report{Endpoint: strings.TrimSpace(selected.URL), Port: fixedAPIPort, EndpointSource: selected.Source, InstallBaseURL: installScriptBaseURL(), Mode: selected.Mode, Checks: checks{Listener: true, Auth: true, Keys: keyReady}, Profiles: setupcontract.All()}
+		report := report{Endpoint: strings.TrimSpace(selected.URL), Port: fixedAPIPort, EndpointSource: selected.Source, InstallBaseURL: installScriptBaseURL(selected.URL), ReleaseBaseURL: releaseSourceBaseURL(selected.URL), Mode: selected.Mode, Checks: checks{Listener: true, Auth: true, Keys: keyReady}, Profiles: setupcontract.All()}
 		if err := pinger.PingContext(r.Context()); err == nil {
 			report.LocalAPI = true
 			report.Checks.API = true
@@ -154,37 +189,35 @@ func Module(pinger database.Pinger, onboardSvc onboard.Service, endpoints *inter
 			if report.LastCandidate.Category == string(onboard.FailureControlPlaneUnreachable) {
 				report.LastCandidate.SourceIP = remediationCandidateIP(report.LastCandidate.Host, report.LastCandidate.SourceIP, report.LastCandidate.Endpoint)
 			}
-			if report.LastCandidate.Category == string(onboard.FailureControlPlaneUnreachable) && report.LastCandidate.SourceIP != "" {
-				if broker != nil {
-					result, brokerErr := broker.Call(r.Context(), hostbroker.AdmissionRequest("bridge.ufw.inspect", brokerRequestID("inspect"), report.LastCandidate.SourceIP))
-					if brokerErr == nil {
-						report.Firewall = &firewall{Available: result.Evidence.Available, Inspectable: true, Active: result.Evidence.Active, RuleFound: result.Evidence.RuleFound, Privileged: true, BrokerAvailable: true, BrokerStatus: result.Status}
-					} else {
-						report.Firewall = &firewall{BrokerStatus: "unavailable"}
-					}
-				} else if inspector != nil {
-					observed := inspector.InspectUFW(r.Context(), report.LastCandidate.SourceIP, fixedAPIPort)
-					report.Firewall = &firewall{Available: observed.Available, Inspectable: observed.Inspectable, Active: observed.Active, RuleFound: observed.RuleFound, Privileged: observed.Privileged}
-				}
-			}
 		}
 		if pendingJoins != nil {
 			if join, ok, joinErr := pendingJoins.PendingJoinCandidate(r.Context()); joinErr == nil && ok {
 				ip := candidateIPFromEndpoint(join.Endpoint)
 				report.PendingJoin = &candidate{Host: strings.TrimSpace(join.Name), Endpoint: strings.TrimSpace(join.Endpoint), Mode: report.Mode, State: join.State, Category: "pairing_request", SourceIP: ip}
-				if ip != "" && report.Firewall == nil {
-					if broker != nil {
-						result, brokerErr := broker.Call(r.Context(), hostbroker.AdmissionRequest("bridge.ufw.inspect", brokerRequestID("inspect"), ip))
-						if brokerErr == nil {
-							report.Firewall = &firewall{Available: result.Evidence.Available, Inspectable: true, Active: result.Evidence.Active, RuleFound: result.Evidence.RuleFound, Privileged: true, BrokerAvailable: true, BrokerStatus: result.Status}
-						} else {
-							report.Firewall = &firewall{BrokerStatus: "unavailable"}
-						}
-					} else if inspector != nil {
-						observed := inspector.InspectUFW(r.Context(), ip, fixedAPIPort)
-						report.Firewall = &firewall{Available: observed.Available, Inspectable: observed.Inspectable, Active: observed.Active, RuleFound: observed.RuleFound, Privileged: observed.Privileged}
-					}
+			}
+		}
+		// Select firewall evidence before one inspection. A pending machine join
+		// takes precedence over historical SSH admission evidence, and a pending
+		// join without a usable address does not fall back to stale SSH history.
+		inspectIP := ""
+		if report.PendingJoin != nil {
+			inspectIP = report.PendingJoin.SourceIP
+		} else if report.LastCandidate != nil &&
+			report.LastCandidate.Category == string(onboard.FailureControlPlaneUnreachable) &&
+			report.LastCandidate.SourceIP != "" {
+			inspectIP = report.LastCandidate.SourceIP
+		}
+		if inspectIP != "" {
+			if broker != nil {
+				result, brokerErr := broker.Call(r.Context(), hostbroker.AdmissionRequest("bridge.ufw.inspect", brokerRequestID("inspect"), inspectIP))
+				if brokerErr == nil {
+					report.Firewall = &firewall{Available: result.Evidence.Available, Inspectable: true, Active: result.Evidence.Active, RuleFound: result.Evidence.RuleFound, Privileged: true, BrokerAvailable: true, BrokerStatus: result.Status, CandidateIP: inspectIP, Managed: &result.Evidence.Managed}
+				} else {
+					report.Firewall = &firewall{BrokerStatus: "unavailable", CandidateIP: inspectIP}
 				}
+			} else if inspector != nil {
+				observed := inspector.InspectUFW(r.Context(), inspectIP, fixedAPIPort)
+				report.Firewall = &firewall{Available: observed.Available, Inspectable: observed.Inspectable, Active: observed.Active, RuleFound: observed.RuleFound, Privileged: observed.Privileged, CandidateIP: inspectIP}
 			}
 		}
 		if report.Firewall == nil {
@@ -195,7 +228,7 @@ func Module(pinger database.Pinger, onboardSvc onboard.Service, endpoints *inter
 				report.Firewall = &firewall{Available: observed.Available, Inspectable: observed.Inspectable, Active: observed.Active, Privileged: observed.Privileged}
 			}
 		}
-		if report.LastCandidate != nil && report.LastCandidate.Category == string(onboard.FailureControlPlaneUnreachable) && report.LastCandidate.State == onboard.StateFailed.String() {
+		if report.PendingJoin == nil && report.LastCandidate != nil && report.LastCandidate.Category == string(onboard.FailureControlPlaneUnreachable) && report.LastCandidate.State == onboard.StateFailed.String() {
 			report.Status = "candidate_blocked"
 		} else if report.LocalAPI && report.Endpoint != "" {
 			report.Status = "ready"
@@ -215,9 +248,10 @@ func Module(pinger database.Pinger, onboardSvc onboard.Service, endpoints *inter
 			return
 		}
 		var body struct {
-			Action      string `json:"action"`
-			Confirm     bool   `json:"confirm"`
-			CandidateIP string `json:"candidate_ip"`
+			Action          string `json:"action"`
+			Confirm         bool   `json:"confirm"`
+			CandidateIP     string `json:"candidate_ip"`
+			CandidateOrigin string `json:"candidate_origin"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			http.Error(w, "decode firewall action: "+err.Error(), http.StatusBadRequest)
@@ -232,39 +266,70 @@ func Module(pinger database.Pinger, onboardSvc onboard.Service, endpoints *inter
 			http.Error(w, "confirmation is required for firewall mutation", http.StatusBadRequest)
 			return
 		}
+		origin := strings.TrimSpace(body.CandidateOrigin)
+		if origin != "" && origin != "machine" {
+			http.Error(w, "unsupported candidate_origin", http.StatusBadRequest)
+			return
+		}
 		requested := strings.TrimSpace(body.CandidateIP)
 		selectedIP := ""
 		recordedIP := ""
-		ops, opsErr := onboardSvc.ListOps(r.Context(), onboard.ListFilter{Limit: 1})
-		if opsErr == nil && len(ops) == 1 && ops[0].FailureReason == onboard.FailureControlPlaneUnreachable && ops[0].State == onboard.StateFailed {
-			_, events, getErr := onboardSvc.GetOp(r.Context(), ops[0].ID)
-			if getErr != nil {
-				http.Error(w, "read candidate admission evidence: "+getErr.Error(), http.StatusServiceUnavailable)
+		if origin == "machine" {
+			// Explicit owner-directed LAN join from the machine help may name
+			// its own address. It is accepted only in current LAN mode with a
+			// canonical private IPv4 that is not the controller endpoint, and it
+			// intentionally ignores unrelated stale SSH admission history.
+			ip, ipErr := normalizePrivateLANCandidateIP(requested)
+			if ipErr != nil {
+				http.Error(w, ipErr.Error(), http.StatusBadRequest)
 				return
 			}
-			observed := ""
-			for _, event := range events {
-				if event.StepID == onboard.StepAdmission {
-					observed = admissionSourceIP(event.Detail)
+			selected, resolveErr := endpoints.Resolve(r.Context())
+			if resolveErr != nil {
+				http.Error(w, "read bridge endpoint configuration: "+resolveErr.Error(), http.StatusServiceUnavailable)
+				return
+			}
+			if selected.Mode != string(onboard.ReachabilityLAN) {
+				http.Error(w, "candidate_origin machine requires current LAN reachability mode", http.StatusConflict)
+				return
+			}
+			if sameEndpointIP(net.ParseIP(ip), selected.URL) {
+				http.Error(w, "candidate_ip must not be the controller's own endpoint", http.StatusBadRequest)
+				return
+			}
+			selectedIP = ip
+		} else {
+			ops, opsErr := onboardSvc.ListOps(r.Context(), onboard.ListFilter{Limit: 1})
+			if opsErr == nil && len(ops) == 1 && ops[0].FailureReason == onboard.FailureControlPlaneUnreachable && ops[0].State == onboard.StateFailed {
+				_, events, getErr := onboardSvc.GetOp(r.Context(), ops[0].ID)
+				if getErr != nil {
+					http.Error(w, "read candidate admission evidence: "+getErr.Error(), http.StatusServiceUnavailable)
+					return
 				}
+				observed := ""
+				for _, event := range events {
+					if event.StepID == onboard.StepAdmission {
+						observed = admissionSourceIP(event.Detail)
+					}
+				}
+				recordedIP = remediationCandidateIP(ops[0].Host, observed, ops[0].ControlPlaneURL)
 			}
-			recordedIP = remediationCandidateIP(ops[0].Host, observed, ops[0].ControlPlaneURL)
-		}
-		if recordedIP != "" {
-			if requested != "" && requested != recordedIP {
-				http.Error(w, "candidate_ip does not match the latest failed candidate admission", http.StatusBadRequest)
-				return
-			}
-			selectedIP = recordedIP
-		} else if requested != "" {
-			// A machine-initiated join has no SSH admission record to derive the
-			// source IP from. The authenticated owner may supply it explicitly;
-			// the broker policy still restricts the mutation to one unicast host on
-			// the fixed Bridge port and requires confirmation above.
-			selectedIP = requested
-		} else if pendingJoins != nil {
-			if join, ok, joinErr := pendingJoins.PendingJoinCandidate(r.Context()); joinErr == nil && ok {
-				selectedIP = candidateIPFromEndpoint(join.Endpoint)
+			if recordedIP != "" {
+				if requested != "" && requested != recordedIP {
+					http.Error(w, "candidate_ip does not match the latest failed candidate admission", http.StatusBadRequest)
+					return
+				}
+				selectedIP = recordedIP
+			} else if requested != "" {
+				// A machine-initiated join has no SSH admission record to derive the
+				// source IP from. The authenticated owner may supply it explicitly;
+				// the broker policy still restricts the mutation to one unicast host on
+				// the fixed Bridge port and requires confirmation above.
+				selectedIP = requested
+			} else if pendingJoins != nil {
+				if join, ok, joinErr := pendingJoins.PendingJoinCandidate(r.Context()); joinErr == nil && ok {
+					selectedIP = candidateIPFromEndpoint(join.Endpoint)
+				}
 			}
 		}
 		if selectedIP == "" {
@@ -276,18 +341,23 @@ func Module(pinger database.Pinger, onboardSvc onboard.Service, endpoints *inter
 			http.Error(w, ipErr.Error(), http.StatusBadRequest)
 			return
 		}
+		// The preview and all receipts name the exact broker subject. A client
+		// editing a second address must never apply these observations to it.
+		request := hostbroker.AdmissionRequest("bridge.ufw."+action, brokerRequestID(action), ip)
+		reply := firewallReceipt{Subject: request.Subject}
 		if action == "preview" {
-			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{"status": "preview", "action": "bridge.ufw.allow", "subject": map[string]any{"scenario": "vrooli-bridge", "candidate_ip": ip, "port": fixedAPIPort}})
-			return
-		}
-		result, err := broker.Call(r.Context(), hostbroker.AdmissionRequest("bridge.ufw."+action, brokerRequestID(action), ip))
-		if err != nil {
-			http.Error(w, "privilege broker unavailable; re-run sudo vrooli setup: "+err.Error(), http.StatusServiceUnavailable)
-			return
+			reply.Action = "bridge.ufw.allow"
+			reply.Status = "preview"
+		} else {
+			result, err := broker.Call(r.Context(), request)
+			if err != nil {
+				http.Error(w, "Could not verify network access. Check the address again before making changes.", http.StatusServiceUnavailable)
+				return
+			}
+			reply.Result = result
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(result)
+		_ = json.NewEncoder(w).Encode(reply)
 	}
 	joinCommand := func(w http.ResponseWriter, r *http.Request) {
 		if _, err := auth.RequireOwner(r.Context()); err != nil {
@@ -322,7 +392,10 @@ func Module(pinger database.Pinger, onboardSvc onboard.Service, endpoints *inter
 		}
 		body.ControlPlaneURL = endpoint
 		if strings.TrimSpace(body.InstallBaseURL) == "" {
-			body.InstallBaseURL = installScriptBaseURL()
+			body.InstallBaseURL = installScriptBaseURL(endpoint)
+		}
+		if strings.TrimSpace(body.ReleaseBaseURL) == "" {
+			body.ReleaseBaseURL = releaseSourceBaseURL(endpoint)
 		}
 		resolved, err := nodejoin.Resolve(body.Request)
 		if err != nil {
@@ -417,6 +490,15 @@ func normalizeFirewallCandidateIP(raw string) (string, error) {
 	}
 	if ip.IsUnspecified() || ip.IsLoopback() || ip.IsMulticast() {
 		return "", fmt.Errorf("candidate_ip must be a unicast host address")
+	}
+	return ip.String(), nil
+}
+
+// ParseAddr rejects non-canonical octets. Is4 excludes mapped IPv6 addresses.
+func normalizePrivateLANCandidateIP(raw string) (string, error) {
+	ip, err := netip.ParseAddr(raw)
+	if err != nil || !ip.Is4() || !ip.IsPrivate() {
+		return "", fmt.Errorf("candidate_ip must be a private IPv4 address")
 	}
 	return ip.String(), nil
 }
