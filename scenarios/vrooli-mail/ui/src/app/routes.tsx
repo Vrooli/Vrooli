@@ -12,6 +12,7 @@ import { CapturedMailPage } from "../pages/CapturedMailPage";
 import { FollowUpsPage } from "../pages/FollowUpsPage";
 import { DashboardPage } from "../pages/DashboardPage";
 import { NotesPage } from "../pages/NotesPage"; // EXAMPLE-DOMAIN:notes
+import { ChannelSetupPage } from "../pages/ChannelSetupPage";
 import { SettingsPage } from "../pages/SettingsPage";
 import { ThemeProvider } from "../theme/ThemeProvider";
 
@@ -30,6 +31,7 @@ export const routes: RouteObject[] = [
       { path: "drafts", element: <DraftsPage /> },
       { path: "mail", element: <CapturedMailPage /> },
       { path: "follow-ups", element: <FollowUpsPage /> },
+      { path: "channels", element: <ChannelSetupPage /> },
       { path: "notes", element: <NotesPage /> }, // EXAMPLE-DOMAIN:notes
       { path: "settings", element: <SettingsPage /> },
     ],

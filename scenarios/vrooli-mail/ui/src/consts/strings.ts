@@ -12,7 +12,7 @@
  * const { t } = useTranslation();
  * return <h1>{t(strings.app.title)}</h1>;
  * // strings.app.title === "app.title"
- * // t("app.title") === "Vrooli Mail" / "シナリオテンプレート" / …
+ * // t("app.title") === "Communications" / "コミュニケーション" / …
  * ```
  *
  * Why this shape (instead of inlining `t("app.title")` directly):
@@ -61,3 +61,19 @@
  *   - Non-user-facing strings (API URLs, log messages, internal enum codes).
  */
 export { strings, type Strings } from "./strings.generated";
+
+import type { Strings } from "./strings.generated";
+
+/**
+ * The union of every translatable key path.
+ *
+ * `strings.feature.key` is the preferred shape at a call site, but a model that
+ * carries keys as *data* (the channel step catalog, for instance) cannot name a
+ * literal at the point of use. This type lets such a model declare
+ * `titleKey: TranslationKey` and still keep `t(titleKey)` compile-time checked:
+ * a key that is not in `en.json` does not type-check.
+ */
+type Leaves<T> = T extends string ? T : { [K in keyof T]: Leaves<T[K]> }[keyof T];
+
+export type TranslationKey = Leaves<Strings>;
+

@@ -93,6 +93,99 @@ func TestRegistrationAndReadsRequireCurrentOwnerAndBinding(t *testing.T) {
 	}
 }
 
+// multiBindingFixture resolves one current Hub binding per connection so a
+// single owner can hold several mailboxes without any per-account special case.
+type multiBindingFixture struct{ bindings map[string]Binding }
+
+func (f *multiBindingFixture) Resolve(_ context.Context, owner, connection, binding string) (Binding, error) {
+	current, ok := f.bindings[connection]
+	if !ok || owner != current.OwnerSubject || (binding != "" && binding != current.BindingID) {
+		return Binding{}, ErrBindingUnavailable
+	}
+	return current, nil
+}
+
+// TestRegistrationCoexistsForMultipleMailboxes proves the registration,
+// binding, and read-grant paths are data-driven: one owner can register a
+// second mailbox alongside the first, both accounts coexist, and an
+// unavailable binding on one never affects the other.
+func TestRegistrationCoexistsForMultipleMailboxes(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	if _, err = db.Exec(Schema()); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	p := identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Issuer: "issuer", Source: identity.SourceScenarioAuthenticator, Verified: true, Scopes: []string{"vrooli-mail:write", "vrooli-mail:read"}, ExpiresAt: now.Add(time.Hour)}
+	ctx := identity.WithPrincipal(context.Background(), p)
+	bindings := &multiBindingFixture{bindings: map[string]Binding{
+		"conn-personal": {OwnerSubject: "owner", ConnectionID: "conn-personal", BindingID: "mb-" + "personal000000000000000000000000000000", Provider: "gmail", ProviderAccountID: "sub-personal", Address: "personal@example.test", CredentialVersion: "v1"},
+		"conn-official": {OwnerSubject: "owner", ConnectionID: "conn-official", BindingID: "mb-" + "official000000000000000000000000000000", Provider: "gmail", ProviderAccountID: "sub-official", Address: "official@example.test", CredentialVersion: "v1"},
+	}}
+	registrar := Registrar{DB: db, Bindings: bindings, Now: func() time.Time { return now }}
+
+	personal, err := registrar.Register(ctx, "conn-personal", now.Add(24*time.Hour))
+	if err != nil {
+		t.Fatalf("register personal: %v", err)
+	}
+	official, err := registrar.Register(ctx, "conn-official", now.Add(24*time.Hour))
+	if err != nil {
+		t.Fatalf("register official: %v", err)
+	}
+	if personal.ID == official.ID {
+		t.Fatalf("distinct mailboxes shared one account id %q", personal.ID)
+	}
+	if personal.Address != "personal@example.test" || official.Address != "official@example.test" {
+		t.Fatalf("addresses not carried per account: %+v %+v", personal, official)
+	}
+
+	var accounts, grants, bound int
+	if err = db.QueryRow(`SELECT count(*) FROM mail_accounts`).Scan(&accounts); err != nil || accounts != 2 {
+		t.Fatalf("account count = %d, %v; want 2", accounts, err)
+	}
+	if err = db.QueryRow(`SELECT count(*) FROM mail_account_read_grants`).Scan(&grants); err != nil || grants != 2 {
+		t.Fatalf("read grant count = %d, %v; want 2", grants, err)
+	}
+	if err = db.QueryRow(`SELECT count(*) FROM mail_account_bindings`).Scan(&bound); err != nil || bound != 2 {
+		t.Fatalf("binding count = %d, %v; want 2", bound, err)
+	}
+
+	policy := BindingAwareGrants{Local: NewSQLGrantReader(db), DB: db, Bindings: bindings}
+	for _, account := range []Account{personal, official} {
+		if ok, err := policy.CanRead(ctx, p, account.ID); err != nil || !ok {
+			t.Fatalf("read %s: %v %v", account.ID, ok, err)
+		}
+	}
+
+	// The official connection going away must not disturb the personal mailbox.
+	delete(bindings.bindings, "conn-official")
+	if ok, err := policy.CanRead(ctx, p, official.ID); ok || !errors.Is(err, ErrBindingUnavailable) {
+		t.Fatalf("official read after unbind: %v %v", ok, err)
+	}
+	if ok, err := policy.CanRead(ctx, p, personal.ID); err != nil || !ok {
+		t.Fatalf("personal read survived peer unbind: %v %v", ok, err)
+	}
+	items, incomplete, err := NewService(NewSQLRepository(db), ownerReadAdapter{grants: policy, principal: p}).List(ctx)
+	if err != nil || !incomplete || len(items) != 1 || items[0].ID != personal.ID {
+		t.Fatalf("list after peer unbind: %+v incomplete=%v err=%v", items, incomplete, err)
+	}
+}
+
+// ownerReadAdapter lets the service list path reuse the binding-aware policy
+// for the already-established owner principal.
+type ownerReadAdapter struct {
+	grants    BindingAwareGrants
+	principal identity.Principal
+}
+
+func (a ownerReadAdapter) CanReadAccount(ctx context.Context, id string) (bool, error) {
+	return a.grants.CanRead(ctx, a.principal, id)
+}
+
 func TestExplicitRebindPreservesMailboxAndRevokesOldAuthority(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {

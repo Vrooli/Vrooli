@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "vrooli-mail",
   "generator": "v1.0.0",
-  "manifest_hash": "399e818cde21a2bea1140821f75fdff62ae7527090a4acf14f264b849a75f2dd",
+  "manifest_hash": "10dae2d666cc67b165538c77dfd340405f9b30c3b0426a0750ab38f55c464825",
   "commands": [
     {
       "path": "accounts access-settings",
@@ -344,6 +344,44 @@
       "group": "notes",
       "command": "list",
       "binding": "vrooli.vrooli_mail.v1.notes.NotesService.ListNotes",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "phone accounts",
+      "group": "phone",
+      "command": "accounts",
+      "binding": "vrooli.vrooli_mail.v1.phone.PhoneService.ListPhoneAccounts",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "phone messages",
+      "group": "phone",
+      "command": "messages",
+      "binding": "vrooli.vrooli_mail.v1.phone.PhoneService.ListPhoneMessages",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "phone reader",
+      "group": "phone",
+      "command": "reader",
+      "binding": "."
+    },
+    {
+      "path": "phone setup-status",
+      "group": "phone",
+      "command": "setup-status",
+      "binding": "vrooli.vrooli_mail.v1.phone.PhoneService.GetSetupStatus",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "phone wait-code",
+      "group": "phone",
+      "command": "wait-code",
+      "binding": "vrooli.vrooli_mail.v1.phone.PhoneService.WaitForPhoneCode",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },

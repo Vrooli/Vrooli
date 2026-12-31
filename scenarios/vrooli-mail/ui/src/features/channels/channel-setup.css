@@ -1,0 +1,761 @@
+/*
+ * Channel setup surface.
+ *
+ * The concept: a signal arriving. The hero draws the path a message takes —
+ * phone → transport → this app — and the numbered steps below it light that
+ * path up as the live status confirms each one. Step cards stay quiet; only
+ * the step you are on next carries emphasis, so the eye always lands on the
+ * one thing left to do.
+ *
+ * Motion rules: the resting (base) style of every animated element is its
+ * final, visible state, and the keyframes animate *from* an off-screen or
+ * transparent state. That means `prefers-reduced-motion` can simply switch
+ * animation off and the illustration still reads correctly. Durations are
+ * short (120–400 ms) for anything the operator triggers, and longer only for
+ * the ambient hero loop, which nobody acts on.
+ */
+
+.csp-surface {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.csp-layout {
+  display: grid;
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .csp-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+  }
+  .csp-layout__main {
+    order: 1;
+  }
+  .csp-layout__rail {
+    order: 2;
+    position: sticky;
+    top: var(--space-md);
+  }
+}
+
+.csp-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  min-inline-size: 0;
+}
+
+/* ── Hero ─────────────────────────────────────────────────────────────── */
+
+.csp-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-primary) 6%, var(--color-surface)) 0%,
+    var(--color-surface) 62%
+  );
+  box-shadow: var(--elev-subtle);
+}
+
+.csp-hero__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2xs) var(--space-sm);
+  margin: 0;
+  font: var(--text-subtitle);
+  color: var(--color-foreground);
+}
+
+.csp-hero__count {
+  color: var(--color-muted-foreground);
+  font: var(--text-body-sm);
+}
+
+.csp-hero__figure {
+  display: grid;
+  gap: var(--space-2xs);
+  margin: 0;
+}
+
+.csp-hero__svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  max-block-size: 11rem;
+}
+
+/*
+ * Node labels are HTML, not SVG text. Inside a `viewBox`, a font size scales
+ * with the drawing — legible on a desktop column, unreadable on a phone. Real
+ * text keeps the same size in both media.
+ */
+.csp-hero__nodes {
+  display: grid;
+  grid-template-columns: repeat(var(--csp-node-count, 3), minmax(0, 1fr));
+  gap: var(--space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.csp-hero__node {
+  min-inline-size: 0;
+  color: var(--color-muted-foreground);
+  font: var(--text-body-sm);
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+.csp-hero__node--done {
+  color: var(--color-success-foreground);
+}
+
+/* ── Platform chooser ─────────────────────────────────────────────────── */
+
+.csp-platforms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-inline-size: 0;
+}
+
+.csp-platforms__heading {
+  margin: 0;
+  font: var(--text-label);
+  letter-spacing: var(--text-label-tracking);
+  text-transform: uppercase;
+  color: var(--color-muted-foreground);
+}
+
+.csp-platform-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-xs);
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font: var(--text-body-sm);
+}
+
+.csp-recommended {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  padding: 0 var(--space-2xs);
+  border: var(--border-hairline) solid color-mix(in srgb, var(--color-success) 45%, var(--color-border));
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-success) 12%, var(--color-surface));
+  color: var(--color-success-foreground);
+  font: var(--text-caption);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* ── Step list ────────────────────────────────────────────────────────── */
+
+.csp-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-inline-size: 0;
+}
+
+.csp-group__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font: var(--text-label);
+  letter-spacing: var(--text-label-tracking);
+  text-transform: uppercase;
+}
+
+.csp-group__rule {
+  flex: 1 1 auto;
+  block-size: var(--border-hairline);
+  background: var(--color-border);
+}
+
+.csp-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+
+.csp-step {
+  --csp-step-accent: var(--color-border);
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: var(--border-hairline) solid var(--color-border);
+  border-inline-start: var(--border-medium) solid var(--csp-step-accent);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--elev-subtle);
+  transition: box-shadow var(--dur-quick) var(--ease-standard),
+    border-color var(--dur-quick) var(--ease-standard),
+    background-color var(--dur-quick) var(--ease-standard);
+}
+
+.csp-step--current {
+  --csp-step-accent: var(--color-primary);
+  border-color: color-mix(in srgb, var(--color-primary) 38%, var(--color-border));
+  box-shadow: var(--elev-raised), 0 0 0 var(--space-3xs) color-mix(in srgb, var(--color-primary) 14%, transparent);
+}
+
+.csp-step--done {
+  --csp-step-accent: color-mix(in srgb, var(--color-success) 55%, var(--color-border));
+  background: color-mix(in srgb, var(--color-surface-muted) 55%, var(--color-surface));
+}
+
+.csp-step--blocked {
+  --csp-step-accent: var(--color-warning);
+  border-color: color-mix(in srgb, var(--color-warning) 42%, var(--color-border));
+  background: var(--color-warning-subtle);
+}
+
+.csp-step__number {
+  display: grid;
+  place-items: center;
+  inline-size: var(--control-size-md);
+  block-size: var(--control-size-md);
+  border: var(--border-medium) solid var(--csp-step-accent);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-step--done .csp-step__number {
+  border-color: var(--color-success);
+  background: var(--color-success);
+  color: var(--color-primary-foreground);
+}
+
+.csp-step--current .csp-step__number {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+
+.csp-step--blocked .csp-step__number {
+  border-color: var(--color-warning);
+  color: var(--color-warning-foreground);
+}
+
+.csp-step__body {
+  display: grid;
+  gap: var(--space-2xs);
+  min-inline-size: 0;
+}
+
+.csp-step__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2xs) var(--space-sm);
+}
+
+.csp-step__title {
+  margin: 0;
+  font: var(--text-heading-sm);
+  color: var(--color-foreground);
+  overflow-wrap: break-word;
+}
+
+.csp-step--done .csp-step__title {
+  color: color-mix(in srgb, var(--color-foreground) 78%, var(--color-muted-foreground));
+}
+
+.csp-step__why {
+  margin: 0;
+  max-inline-size: 62ch;
+  color: var(--color-muted-foreground);
+  font: var(--text-body-sm);
+  line-height: 1.55;
+}
+
+.csp-step__detail {
+  margin: 0;
+  padding: var(--space-2xs) var(--space-xs);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-muted);
+  color: var(--color-foreground);
+  font: var(--text-code);
+  overflow-wrap: break-word;
+}
+
+.csp-step__blocked {
+  display: grid;
+  gap: var(--space-3xs);
+  margin: 0;
+  padding: var(--space-2xs) var(--space-xs);
+  border-inline-start: 3px solid var(--color-warning);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-warning) 14%, var(--color-surface));
+  color: var(--color-foreground);
+  font: var(--text-body-sm);
+}
+
+/* Guidance the operator needs but that is not a problem: informational, not alarming. */
+.csp-note {
+  display: grid;
+  gap: var(--space-3xs);
+  margin: 0;
+  padding: var(--space-2xs) var(--space-xs);
+  border-inline-start: 3px solid var(--color-info);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-info) 9%, var(--color-surface));
+  color: var(--color-foreground);
+  font: var(--text-body-sm);
+  line-height: 1.55;
+}
+
+.csp-note__label {
+  color: var(--color-info-foreground);
+  font: var(--text-label);
+  letter-spacing: var(--text-label-tracking);
+  text-transform: uppercase;
+}
+
+.csp-step__blocked-label {
+  color: var(--color-warning-foreground);
+  font: var(--text-label);
+}
+
+.csp-label {
+  color: var(--color-muted-foreground);
+  font: var(--text-label);
+  letter-spacing: var(--text-label-tracking);
+  text-transform: uppercase;
+}
+
+.csp-copy {
+  justify-self: start;
+  min-block-size: var(--tap-target-min);
+  padding: 0 var(--space-sm);
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font: var(--text-body-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-quick) var(--ease-standard);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .csp-copy:hover {
+    background: var(--color-surface-muted);
+  }
+}
+
+.csp-step__aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-inline-size: 0;
+}
+
+/*
+ * Phone: the card is a single column. The illustration moves to its own row so
+ * it cannot widen the number column (which is what squeezed the text when it
+ * shared a row with the badge), and the reading order stays title → why →
+ * detail → picture.
+ */
+@media (max-width: 39.99rem) {
+  .csp-step__aside {
+    grid-column: 1 / -1;
+    align-items: flex-start;
+  }
+  .csp-step__aside .csp-illu {
+    max-inline-size: 7rem;
+  }
+}
+
+@media (min-width: 40rem) {
+  .csp-step {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .csp-step__aside {
+    align-items: flex-end;
+  }
+}
+
+/* ── Illustration frame ───────────────────────────────────────────────── */
+
+.csp-illu {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 8.5rem;
+  block-size: auto;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-surface-muted) 78%, var(--color-surface));
+}
+
+.csp-step--current .csp-illu {
+  background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface));
+}
+
+.csp-illu--hero {
+  max-inline-size: none;
+  background: none;
+}
+
+/* ── Status rail ──────────────────────────────────────────────────────── */
+
+.csp-rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-inline-size: 0;
+}
+
+.csp-panel {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-md);
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--elev-subtle);
+}
+
+.csp-panel__title {
+  margin: 0;
+  font: var(--text-subtitle);
+  color: var(--color-foreground);
+}
+
+.csp-panel__note {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font: var(--text-body-sm);
+  line-height: 1.55;
+}
+
+.csp-signals {
+  display: grid;
+  gap: var(--space-2xs);
+  margin: 0;
+}
+
+.csp-signals__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding-block: var(--space-3xs);
+  border-block-end: var(--border-hairline) solid var(--color-border);
+}
+
+.csp-signals__row:last-child {
+  border-block-end: 0;
+}
+
+.csp-signals__term {
+  margin: 0;
+  color: var(--color-muted-foreground);
+  font: var(--text-body-sm);
+}
+
+.csp-signals__value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  margin: 0;
+  color: var(--color-foreground);
+  font: var(--text-body-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.csp-signals__value--yes {
+  color: var(--color-success-foreground);
+}
+
+.csp-rail__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2xs);
+}
+
+.csp-rail__checked {
+  color: var(--color-muted-foreground);
+  font: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.csp-ladder {
+  margin: 0;
+}
+
+.csp-ready {
+  display: grid;
+  gap: var(--space-3xs);
+}
+
+.csp-ready__title {
+  margin: 0;
+  font: var(--text-subtitle);
+}
+
+.csp-webhook {
+  display: grid;
+  gap: var(--space-2xs);
+  min-inline-size: 0;
+}
+
+.csp-webhook__value {
+  display: block;
+  inline-size: 100%;
+  padding: var(--space-2xs) var(--space-xs);
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-muted);
+  color: var(--color-foreground);
+  font: var(--text-code);
+  overflow-wrap: anywhere;
+}
+
+.csp-disclosure {
+  border: var(--border-hairline) solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.csp-disclosure__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-block-size: var(--tap-target-min);
+  padding: var(--space-2xs) var(--space-md);
+  border-radius: var(--radius-panel);
+  color: var(--color-foreground);
+  font: var(--text-body-sm);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.csp-disclosure__summary::-webkit-details-marker {
+  display: none;
+}
+
+.csp-disclosure__body {
+  display: grid;
+  gap: var(--space-2xs);
+  padding: 0 var(--space-md) var(--space-md);
+  color: var(--color-muted-foreground);
+  font: var(--text-body-sm);
+  line-height: 1.55;
+}
+
+/* ── Illustration animation ───────────────────────────────────────────── */
+
+@keyframes csp-travel-x {
+  from {
+    transform: translateX(0);
+    opacity: 0.35;
+  }
+  to {
+    transform: translateX(var(--csp-travel, 96px));
+    opacity: 1;
+  }
+}
+
+@keyframes csp-pop {
+  from {
+    transform: scale(0.88);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes csp-draw {
+  from {
+    stroke-dashoffset: var(--csp-len, 120);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes csp-pulse-ring {
+  from {
+    transform: scale(0.72);
+    opacity: 0.05;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0.4;
+  }
+}
+
+@keyframes csp-rise {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes csp-slide-in {
+  from {
+    transform: translateX(14px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes csp-knob {
+  from {
+    transform: translateX(calc(var(--csp-knob, 22px) * -1));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes csp-sweep {
+  from {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(26px);
+    opacity: 0.55;
+  }
+}
+
+/* Resting state = final frame, so `animation: none` still reads correctly. */
+.csp-anim-travel {
+  transform: translateX(var(--csp-travel, 96px));
+  animation: csp-travel-x 2.6s var(--ease-standard) infinite alternate;
+}
+
+.csp-anim-pop {
+  transform-origin: center;
+  animation: csp-pop var(--dur-deliberate) var(--ease-standard) both;
+}
+
+.csp-anim-draw {
+  stroke-dasharray: var(--csp-len, 120);
+  stroke-dashoffset: 0;
+  animation: csp-draw 1.6s var(--ease-standard) both;
+}
+
+.csp-anim-ring {
+  transform-origin: center;
+  opacity: 0.4;
+  animation: csp-pulse-ring 2.8s var(--ease-standard) infinite;
+}
+
+.csp-anim-rise {
+  animation: csp-rise var(--dur-moderate) var(--ease-standard) both;
+}
+
+.csp-anim-slide {
+  animation: csp-slide-in var(--dur-moderate) var(--ease-standard) both;
+}
+
+.csp-anim-knob {
+  transform: translateX(0);
+  animation: csp-knob var(--dur-deliberate) var(--ease-standard) both;
+}
+
+.csp-anim-sweep {
+  opacity: 0.55;
+  animation: csp-sweep 2.4s var(--ease-standard) infinite alternate;
+}
+
+.csp-delay-1 {
+  animation-delay: 60ms;
+}
+
+.csp-delay-2 {
+  animation-delay: 120ms;
+}
+
+.csp-delay-3 {
+  animation-delay: 180ms;
+}
+
+.csp-delay-4 {
+  animation-delay: 240ms;
+}
+
+.csp-delay-5 {
+  animation-delay: 300ms;
+}
+
+.csp-delay-6 {
+  animation-delay: 360ms;
+}
+
+.csp-code-digit {
+  fill: var(--color-foreground);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.csp-bubble-text {
+  fill: var(--color-primary-foreground);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .csp-anim-travel,
+  .csp-anim-pop,
+  .csp-anim-draw,
+  .csp-anim-ring,
+  .csp-anim-rise,
+  .csp-anim-slide,
+  .csp-anim-knob,
+  .csp-anim-sweep {
+    animation: none;
+  }
+  .csp-step {
+    transition: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .csp-disclosure__summary {
+    padding-block: var(--space-xs);
+  }
+}

@@ -23,6 +23,7 @@ import (
 	capsH "vrooli-mail/handlers/capabilities"
 	draftsH "vrooli-mail/handlers/drafts"
 	messagesH "vrooli-mail/handlers/messages"
+	phoneH "vrooli-mail/handlers/phone"
 	proposalsH "vrooli-mail/handlers/proposals"
 
 	apidb "github.com/vrooli/api-core/database"
@@ -35,12 +36,14 @@ import (
 	localdb "vrooli-mail/internal/database"
 	"vrooli-mail/internal/drafts"
 	"vrooli-mail/internal/mailbox"
+	"vrooli-mail/internal/phone"
 	"vrooli-mail/internal/settings"
 
 	accountsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/accounts"
 	draftsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/drafts"
 	messagesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/messages"
 	notesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/notes" // EXAMPLE-DOMAIN:notes
+	phonev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/phone"
 	proposalsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-mail/v1/proposals"
 )
 
@@ -55,6 +58,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, accountsH.Endpoints...)
 	out = append(out, draftsH.Endpoints...)
 	out = append(out, messagesH.Endpoints...)
+	out = append(out, phoneH.Endpoints...)
 	out = append(out, proposalsH.Endpoints...)
 	out = append(out, notesH.Endpoints...) // EXAMPLE-DOMAIN:notes
 	return out
@@ -86,6 +90,7 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "accounts", File: accountsv1.File_vrooli_mail_v1_accounts_accounts_proto},
 		{Module: "drafts", File: draftsv1.File_vrooli_mail_v1_drafts_drafts_proto},
 		{Module: "messages", File: messagesv1.File_vrooli_mail_v1_messages_messages_proto},
+		{Module: "phone", File: phonev1.File_vrooli_mail_v1_phone_phone_proto},
 		{Module: "proposals", File: proposalsv1.File_vrooli_mail_v1_proposals_proposals_proto},
 		{Module: "notes", File: notesv1.File_vrooli_mail_v1_notes_notes_proto}, // EXAMPLE-DOMAIN:notes
 	}
@@ -106,6 +111,7 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(communication.Schema),
 		apidb.SchemaProviderFunc(drafts.Schema),
 		apidb.SchemaProviderFunc(mailbox.Schema),
+		apidb.SchemaProviderFunc(phone.Schema),
 		apidb.SchemaProviderFunc(settings.Schema),
 		apidb.SchemaProviderFunc(notesH.Schema), // EXAMPLE-DOMAIN:notes
 	}

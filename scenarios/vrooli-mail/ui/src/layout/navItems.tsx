@@ -2,6 +2,7 @@ import {
   Home,
   NotebookPen, // EXAMPLE-DOMAIN:notes
   Settings,
+  Smartphone,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -19,6 +20,7 @@ export interface NavItem {
   /** Selector parameter; stable across locales. */
   key:
     | "dashboard"
+    | "channels"
     | "notes" // EXAMPLE-DOMAIN:notes
     | "settings";
   /** Router path. */
@@ -33,6 +35,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: "dashboard", path: "/", end: true, labelKey: strings.layout.nav.dashboard, icon: <Home aria-hidden="true" /> },
+  { key: "channels", path: "/channels", labelKey: strings.layout.nav.channels, icon: <Smartphone aria-hidden="true" /> },
   { key: "notes", path: "/notes", labelKey: strings.layout.nav.notes, icon: <NotebookPen aria-hidden="true" /> }, // EXAMPLE-DOMAIN:notes
   { key: "settings", path: "/settings", labelKey: strings.layout.nav.settings, icon: <Settings aria-hidden="true" /> },
 ];

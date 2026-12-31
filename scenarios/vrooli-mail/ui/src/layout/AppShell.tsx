@@ -62,6 +62,10 @@ export function AppShell() {
       menuLabel={t(strings.layout.openNavigation)}
       closeLabel={t(strings.layout.closeNavigation)}
       sidebarStorageKey="vrooli-mail.sidebar-width"
+      // The product name is longer than the template's default fits at 256px,
+      // which truncated it to "Communicati…". The shell owns its own width
+      // bounds; this only widens the default.
+      sidebarResize={{ defaultSize: 288, min: 220, max: 360 }}
       testId={selectors.layout.shell}
     >
       <Outlet />

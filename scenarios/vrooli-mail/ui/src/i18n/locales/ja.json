@@ -1,7 +1,7 @@
 {
   "_comment": "このファイルには2種類の補間があります。(1) 生成時: Vrooli Mail のような大文字スネークケースのプレースホルダーは、`template-manager generate` がシナリオビルド前に置換します。実行時にはリテラル表示値として扱われます。(2) 実行時: {{count}} のようなトークンは i18next の補間で、`t(key, { count })` によりレンダー時に置換されます。アンダースコアで始まるキー（このキーのような）はセンチネルで、コード生成・パリティテスト・未使用キー監査からスキップされます。",
   "app": {
-    "title": "Vrooli Mail"
+    "title": "コミュニケーション"
   },
   "layout": {
     "navigationLabel": "メインナビゲーション",
@@ -11,6 +11,7 @@
     "closeNavigation": "ナビゲーションを閉じる",
     "nav": {
       "dashboard": "ホーム",
+      "channels": "チャネル",
       "notes": "ノート",
       "settings": "設定"
     }
@@ -21,6 +22,132 @@
       "light": "ライト",
       "dark": "ダーク",
       "system": "システム"
+    }
+  },
+  "channels": {
+    "title": "チャネルを接続",
+    "description": "メッセージと認証コードが届く場所をこのアプリに教えます。メールは接続済みです。電話番号を追加すると、SMS の認証コードを受け取れます。",
+    "phone": {
+      "intro": "既存の番号を別のサービスへ移すことはできないため、ご自身のスマートフォンのメッセージを読む方法だけが確実です。お使いの端末を選び、番号の付いた手順に従ってください。",
+      "platformHeading": "お使いのスマートフォンはどちらですか？",
+      "recommended": "推奨",
+      "privacyNote": "コードは一度だけ読み取られ、一度だけ使われます。保存・索引付け・転送は行いません。",
+      "path": {
+        "ios": "iPhone + Mac",
+        "iosSummary": "Mac で 2 つ、iPhone で 2 つの設定だけです。最も速く確実です。",
+        "iosOnly": "iPhone のみ",
+        "iosOnlySummary": "Mac は不要です。ショートカットのオートメーション 1 つで新しいメッセージを転送します。",
+        "android": "Android",
+        "androidSummary": "KDE Connect と一度ペアリングするだけ。すべてご自身の端末内で完結します。"
+      },
+      "device": {
+        "mac": "Mac での作業",
+        "iphone": "iPhone での作業",
+        "android": "Android スマートフォンでの作業",
+        "computer": "このコンピューターでの作業",
+        "app": "このアプリ"
+      },
+      "hero": {
+        "heading": "コードがこのアプリに届くまで",
+        "ariaLabel": "メッセージがスマートフォンから、設定した経路を通ってこのアプリへ届きます。"
+      },
+      "progress": {
+        "label": "設定の進捗",
+        "count": "{{total}} ステップ中 {{done}} 完了"
+      },
+      "status": {
+        "heading": "ライブ状態",
+        "loading": "設定を確認しています…",
+        "unavailableTitle": "ライブ状態を取得できません",
+        "unavailable": "状態サービスが応答しませんでした。以下の手順はそのまま使えます。サービスが応答するとこのページは自動で更新されます。",
+        "checkedAt": "{{time}} に確認",
+        "refresh": "今すぐ確認",
+        "checking": "確認中…",
+        "signedIn": "メッセージへのサインイン",
+        "forwarding": "メッセージ転送",
+        "fda": "フルディスクアクセス",
+        "lastMessage": "最後に受信したメッセージ",
+        "yes": "はい",
+        "no": "まだ",
+        "unknown": "不明",
+        "never": "まだありません",
+        "readyTitle": "スマートフォンを接続しました",
+        "readyBody": "新しい SMS コードは自動でここに届きます。ほかに操作はありません。"
+      },
+      "step": {
+        "number": "ステップ {{number}}",
+        "done": "完了",
+        "todo": "未完了",
+        "current": "次はこれ",
+        "blocked": "要確認"
+      },
+      "steps": {
+        "mac_signed_in": {
+          "title": "Mac のメッセージにサインインする",
+          "why": "転送されたメッセージは Mac に届き、サインイン済みの Mac だけが読めます。",
+          "detail": "メッセージ → 設定 → iMessage → Apple Account でサインイン"
+        },
+        "full_disk_access": {
+          "title": "読み取りツールにフルディスクアクセスを許可する",
+          "why": "許可するまで macOS はアプリにメッセージデータベースを見せません。",
+          "detail": "システム設定 → プライバシーとセキュリティ → フルディスクアクセス → 読み取りツールを追加"
+        },
+        "forwarding": {
+          "title": "iPhone でメッセージ転送をオンにする",
+          "why": "これが iPhone のメッセージを Mac へ送る仕組みです。",
+          "detail": "設定 → メッセージ → メッセージ転送 → この Mac をオン"
+        },
+        "forwarding_code": {
+          "title": "iPhone に 6 桁のコードを入力する",
+          "why": "コードは Mac に表示され、2 台をペアリングします。"
+        },
+        "code_received": {
+          "title": "自分宛てにテストコードを送る",
+          "why": "実際のメッセージが、経路全体が動くことを証明します。",
+          "detail": "自分の番号へ 123456 のようなコードを送信"
+        },
+        "shortcuts_automation": {
+          "title": "ショートカットでメッセージのオートメーションを作る",
+          "why": "ショートカットが新しいメッセージを監視し、転送できるようにします。",
+          "detail": "オートメーション → 新規 → メッセージ → 内容に「code」を含む → すぐに実行 → ロック中も実行を許可"
+        },
+        "shortcuts_webhook": {
+          "title": "オートメーションの送信先をこのアプリにする",
+          "why": "オートメーションは新しいメッセージを下記のアドレスへ送信します。",
+          "detail": "アクションを追加: URL の内容を取得 → 方法 POST → 本文にメッセージ本文"
+        },
+        "kde_connect_pair": {
+          "title": "KDE Connect とこのコンピューターをペアリングする",
+          "why": "ペアリングすると、同じネットワーク上で 2 台が通信できます。",
+          "detail": "両方に KDE Connect をインストールし、ペアリング要求を承認"
+        },
+        "sms_access": {
+          "title": "KDE Connect にメッセージの読み取りを許可する",
+          "why": "許可するまで Android はペアリング済み端末にメッセージ内容を渡しません。",
+          "detail": "KDE Connect → 設定 → メッセージへのアクセスを有効化"
+        }
+      },
+      "code": {
+        "noteLabel": "入力する向き",
+        "note": "コードは Mac に表示されます。入力するのは iPhone です。逆ではありません。",
+        "expiry": "数分で失効します。失効したらスイッチを一度オフにして、もう一度オンにしてください。"
+      },
+      "webhook": {
+        "label": "Webhook アドレス",
+        "copy": "アドレスをコピー",
+        "copied": "コピーしました"
+      },
+      "androidAlt": {
+        "heading": "KDE Connect を使いたくない場合",
+        "body": "SMS 転送アプリでも構いません。インストールして、同じ Webhook アドレスを指定してください。"
+      },
+      "copyFailed": "アドレスをコピーできませんでした。上のアドレスを選択して手動でコピーしてください。",
+      "announce": {
+        "stepDone": "ステップ {{number}} 完了: {{title}}",
+        "stepBlocked": "ステップ {{number}} の確認が必要です: {{title}}",
+        "allDone": "すべてのステップが完了しました。スマートフォンを接続しました。",
+        "ready": "電話チャネルは準備できました。"
+      }
     }
   },
   "pages": {

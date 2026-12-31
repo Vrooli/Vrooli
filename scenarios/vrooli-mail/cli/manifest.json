@@ -1594,6 +1594,210 @@
       ]
     },
     {
+      "name": "phone",
+      "description": "Read inbound phone messages and verification codes (the phone communications channel)",
+      "commands": [
+        {
+          "name": "accounts",
+          "description": "List registered phone channel accounts",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.vrooli_mail.v1.phone.PhoneService",
+            "method": "ListPhoneAccounts"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "messages",
+          "description": "List recent captured inbound phone messages",
+          "flags": [
+            {
+              "name": "account",
+              "required": true,
+              "bind": {
+                "field": "account_id"
+              }
+            },
+            {
+              "name": "limit",
+              "default": "25",
+              "bind": {
+                "field": "limit"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.vrooli_mail.v1.phone.PhoneService",
+            "method": "ListPhoneMessages"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "wait-code",
+          "description": "Wait for a recent phone-delivered sign-in or confirmation code under the separate code permission",
+          "flags": [
+            {
+              "name": "account",
+              "required": true,
+              "bind": {
+                "field": "account_id"
+              }
+            },
+            {
+              "name": "sender",
+              "required": false,
+              "bind": {
+                "field": "sender_query"
+              }
+            },
+            {
+              "name": "purpose",
+              "required": false,
+              "bind": {
+                "field": "purpose"
+              }
+            },
+            {
+              "name": "since",
+              "required": false,
+              "local_only": true,
+              "description": "Unix seconds; default last 15 minutes"
+            },
+            {
+              "name": "timeout",
+              "required": false,
+              "default": "0",
+              "local_only": true,
+              "description": "Seconds to wait, 0-60"
+            },
+            {
+              "name": "exclude",
+              "required": false,
+              "bind": {
+                "field": "exclude_code"
+              },
+              "description": "Ignore a previously used code"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.vrooli_mail.v1.phone.PhoneService",
+            "method": "WaitForPhoneCode"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "setup-status",
+          "description": "Read the phone channel guided-setup status",
+          "flags": [
+            {
+              "name": "platform",
+              "required": true,
+              "values": [
+                "ios",
+                "android"
+              ],
+              "bind": {
+                "field": "platform"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.vrooli_mail.v1.phone.PhoneService",
+            "method": "GetSetupStatus"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "reader",
+          "description": "Diagnose and read inbound messages from the macOS Messages database (chat.db) on the node it runs on. Decodes the attributedBody typedstream blob and never gates on text IS NOT NULL. Codes are redacted by default.",
+          "flags": [
+            {
+              "name": "diagnose-only",
+              "type": "bool",
+              "description": "Only report readiness; read no messages"
+            },
+            {
+              "name": "limit",
+              "default": "25",
+              "description": "Maximum recent messages to read"
+            },
+            {
+              "name": "redact-codes",
+              "default": "true",
+              "description": "Mask 4-8 digit runs in message previews (true|false; default true)"
+            },
+            {
+              "name": "db",
+              "description": "Override the chat.db path (for a copied database)"
+            },
+            {
+              "name": "report-url",
+              "description": "POST the diagnosis to this reader-status endpoint"
+            },
+            {
+              "name": "ingest-url",
+              "description": "POST each read message to this inbound webhook endpoint"
+            },
+            {
+              "name": "report-token",
+              "description": "Bearer token for --report-url/--ingest-url (or VROOLI_MAIL_PHONE_INGEST_TOKEN)"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "needs_api": false,
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "network:internal"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "notes",
       "description": "Manage notes (CRUD reference)",
       "commands": [
@@ -1739,6 +1943,11 @@
     }
   ],
   "omitted": [
+    {
+      "service": "PhoneService",
+      "method": "RegisterPhoneAccount",
+      "reason": "Registering a phone account requires an independently verified owner; no operator CLI command is implemented. The authorized Connect API is available."
+    },
     {
       "service": "ProposalsService",
       "method": "GetReplyWaitForRun",

@@ -133,6 +133,78 @@
       "testId": "layout-shell-skip",
       "selector": "[data-testid=\"layout-shell-skip\"]"
     },
+    "channels.surface": {
+      "testId": "channels-surface",
+      "selector": "[data-testid=\"channels-surface\"]"
+    },
+    "channels.platform": {
+      "testId": "channels-platform",
+      "selector": "[data-testid=\"channels-platform\"]"
+    },
+    "channels.recommended": {
+      "testId": "channels-recommended",
+      "selector": "[data-testid=\"channels-recommended\"]"
+    },
+    "channels.pathSummary": {
+      "testId": "channels-path-summary",
+      "selector": "[data-testid=\"channels-path-summary\"]"
+    },
+    "channels.hero": {
+      "testId": "channels-hero",
+      "selector": "[data-testid=\"channels-hero\"]"
+    },
+    "channels.progress": {
+      "testId": "channels-progress",
+      "selector": "[data-testid=\"channels-progress\"]"
+    },
+    "channels.progressInline": {
+      "testId": "channels-progress-inline",
+      "selector": "[data-testid=\"channels-progress-inline\"]"
+    },
+    "channels.statusPanel": {
+      "testId": "channels-status-panel",
+      "selector": "[data-testid=\"channels-status-panel\"]"
+    },
+    "channels.statusLoading": {
+      "testId": "channels-status-loading",
+      "selector": "[data-testid=\"channels-status-loading\"]"
+    },
+    "channels.statusUnavailable": {
+      "testId": "channels-status-unavailable",
+      "selector": "[data-testid=\"channels-status-unavailable\"]"
+    },
+    "channels.statusRefresh": {
+      "testId": "channels-status-refresh",
+      "selector": "[data-testid=\"channels-status-refresh\"]"
+    },
+    "channels.lastMessage": {
+      "testId": "channels-last-message",
+      "selector": "[data-testid=\"channels-last-message\"]"
+    },
+    "channels.readyBanner": {
+      "testId": "channels-ready-banner",
+      "selector": "[data-testid=\"channels-ready-banner\"]"
+    },
+    "channels.announcement": {
+      "testId": "channels-announcement",
+      "selector": "[data-testid=\"channels-announcement\"]"
+    },
+    "channels.codeNote": {
+      "testId": "channels-code-note",
+      "selector": "[data-testid=\"channels-code-note\"]"
+    },
+    "channels.webhookValue": {
+      "testId": "channels-webhook-value",
+      "selector": "[data-testid=\"channels-webhook-value\"]"
+    },
+    "channels.webhookCopy": {
+      "testId": "channels-webhook-copy",
+      "selector": "[data-testid=\"channels-webhook-copy\"]"
+    },
+    "channels.androidAlternative": {
+      "testId": "channels-android-alternative",
+      "selector": "[data-testid=\"channels-android-alternative\"]"
+    },
     "settingsPage.themeSelect": {
       "testId": "page-settings-theme",
       "selector": "[data-testid=\"page-settings-theme\"]"
@@ -152,6 +224,10 @@
     "pages.dashboardPlaceholder": {
       "testId": "page-dashboard-placeholder",
       "selector": "[data-testid=\"page-dashboard-placeholder\"]"
+    },
+    "pages.channels": {
+      "testId": "page-channels",
+      "selector": "[data-testid=\"page-channels\"]"
     },
     "pages.notes": {
       "testId": "page-notes",
@@ -181,6 +257,7 @@
           "type": "enum",
           "values": [
             "dashboard",
+            "channels",
             "notes",
             "settings"
           ]
@@ -197,8 +274,107 @@
           "type": "enum",
           "values": [
             "dashboard",
+            "channels",
             "notes",
             "settings"
+          ]
+        }
+      ]
+    },
+    "channels.platformTab": {
+      "description": "Platform (connection path) chooser tab",
+      "selectorPattern": "[data-testid=\"channels-platform-${platform}\"]",
+      "testIdPattern": "channels-platform-${platform}",
+      "params": [
+        {
+          "name": "platform",
+          "type": "enum",
+          "values": [
+            "ios",
+            "ios_only",
+            "android"
+          ]
+        }
+      ]
+    },
+    "channels.step": {
+      "description": "One numbered setup step",
+      "selectorPattern": "[data-testid=\"channels-step-${id}\"]",
+      "testIdPattern": "channels-step-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "enum",
+          "values": [
+            "mac_signed_in",
+            "full_disk_access",
+            "forwarding",
+            "forwarding_code",
+            "shortcuts_automation",
+            "shortcuts_webhook",
+            "kde_connect_pair",
+            "sms_access",
+            "code_received"
+          ]
+        }
+      ]
+    },
+    "channels.stepState": {
+      "description": "Live state chip for one setup step",
+      "selectorPattern": "[data-testid=\"channels-step-state-${id}\"]",
+      "testIdPattern": "channels-step-state-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "enum",
+          "values": [
+            "mac_signed_in",
+            "full_disk_access",
+            "forwarding",
+            "forwarding_code",
+            "shortcuts_automation",
+            "shortcuts_webhook",
+            "kde_connect_pair",
+            "sms_access",
+            "code_received"
+          ]
+        }
+      ]
+    },
+    "channels.stepDetail": {
+      "description": "Exact settings route shown for one setup step",
+      "selectorPattern": "[data-testid=\"channels-step-detail-${id}\"]",
+      "testIdPattern": "channels-step-detail-${id}",
+      "params": [
+        {
+          "name": "id",
+          "type": "enum",
+          "values": [
+            "mac_signed_in",
+            "full_disk_access",
+            "forwarding",
+            "forwarding_code",
+            "shortcuts_automation",
+            "shortcuts_webhook",
+            "kde_connect_pair",
+            "sms_access",
+            "code_received"
+          ]
+        }
+      ]
+    },
+    "channels.signal": {
+      "description": "One live signal in the status panel",
+      "selectorPattern": "[data-testid=\"channels-signal-${key}\"]",
+      "testIdPattern": "channels-signal-${key}",
+      "params": [
+        {
+          "name": "key",
+          "type": "enum",
+          "values": [
+            "signedIn",
+            "forwarding",
+            "fda"
           ]
         }
       ]
@@ -206,6 +382,6 @@
   },
   "sources": {
     "ui/src/consts/selectors.library.ts": "b59c9936b32366ad576ac2f7b9f9690194df4834f034ef71efa4836e71883eda",
-    "ui/src/consts/selectors.ts": "a306280718f1779c672cd1bb510b0e846f1f600b49a46c3864f00cb31cca5e5a"
+    "ui/src/consts/selectors.ts": "793405c5032cce57902c56124af353f1da831aa828d4029b4bd71ec428d1086e"
   }
 }

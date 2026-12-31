@@ -55,6 +55,26 @@ const literalSelectors = {
     brand: "layout-shell-brand",
     skip: "layout-shell-skip",
   },
+  channels: {
+    surface: "channels-surface",
+    platform: "channels-platform",
+    recommended: "channels-recommended",
+    pathSummary: "channels-path-summary",
+    hero: "channels-hero",
+    progress: "channels-progress",
+    progressInline: "channels-progress-inline",
+    statusPanel: "channels-status-panel",
+    statusLoading: "channels-status-loading",
+    statusUnavailable: "channels-status-unavailable",
+    statusRefresh: "channels-status-refresh",
+    lastMessage: "channels-last-message",
+    readyBanner: "channels-ready-banner",
+    announcement: "channels-announcement",
+    codeNote: "channels-code-note",
+    webhookValue: "channels-webhook-value",
+    webhookCopy: "channels-webhook-copy",
+    androidAlternative: "channels-android-alternative",
+  },
   settingsPage: {
     themeSelect: "page-settings-theme",
     localeSelect: "page-settings-locale",
@@ -63,6 +83,7 @@ const literalSelectors = {
     dashboard: "page-dashboard",
     dashboardHeader: "page-dashboard-header",
     dashboardPlaceholder: "page-dashboard-placeholder",
+    channels: "page-channels",
     notes: "page-notes", // EXAMPLE-DOMAIN:notes
     settings: "page-settings",
   },
@@ -82,6 +103,7 @@ const dynamicSelectorDefinitions = {
           type: "enum",
           values: [
             "dashboard",
+            "channels",
             "notes", // EXAMPLE-DOMAIN:notes
             "settings",
           ] as const,
@@ -96,9 +118,92 @@ const dynamicSelectorDefinitions = {
           type: "enum",
           values: [
             "dashboard",
+            "channels",
             "notes", // EXAMPLE-DOMAIN:notes
             "settings",
           ] as const,
+        },
+      },
+    }),
+  },
+  channels: {
+    platformTab: defineDynamicSelector({
+      description: "Platform (connection path) chooser tab",
+      testIdPattern: "channels-platform-${platform}",
+      params: {
+        platform: {
+          type: "enum",
+          values: ["ios", "ios_only", "android"] as const,
+        },
+      },
+    }),
+    step: defineDynamicSelector({
+      description: "One numbered setup step",
+      testIdPattern: "channels-step-${id}",
+      params: {
+        id: {
+          type: "enum",
+          values: [
+            "mac_signed_in",
+            "full_disk_access",
+            "forwarding",
+            "forwarding_code",
+            "shortcuts_automation",
+            "shortcuts_webhook",
+            "kde_connect_pair",
+            "sms_access",
+            "code_received",
+          ] as const,
+        },
+      },
+    }),
+    stepState: defineDynamicSelector({
+      description: "Live state chip for one setup step",
+      testIdPattern: "channels-step-state-${id}",
+      params: {
+        id: {
+          type: "enum",
+          values: [
+            "mac_signed_in",
+            "full_disk_access",
+            "forwarding",
+            "forwarding_code",
+            "shortcuts_automation",
+            "shortcuts_webhook",
+            "kde_connect_pair",
+            "sms_access",
+            "code_received",
+          ] as const,
+        },
+      },
+    }),
+    stepDetail: defineDynamicSelector({
+      description: "Exact settings route shown for one setup step",
+      testIdPattern: "channels-step-detail-${id}",
+      params: {
+        id: {
+          type: "enum",
+          values: [
+            "mac_signed_in",
+            "full_disk_access",
+            "forwarding",
+            "forwarding_code",
+            "shortcuts_automation",
+            "shortcuts_webhook",
+            "kde_connect_pair",
+            "sms_access",
+            "code_received",
+          ] as const,
+        },
+      },
+    }),
+    signal: defineDynamicSelector({
+      description: "One live signal in the status panel",
+      testIdPattern: "channels-signal-${key}",
+      params: {
+        key: {
+          type: "enum",
+          values: ["signedIn", "forwarding", "fda"] as const,
         },
       },
     }),

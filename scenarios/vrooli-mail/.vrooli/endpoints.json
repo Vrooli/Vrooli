@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -273,6 +273,14 @@
       "category": "drafts"
     },
     {
+      "id": "messages_wait_verification_code",
+      "path": "/vrooli.vrooli_mail.v1.messages.MessagesService/WaitForVerificationCode",
+      "method": "POST",
+      "summary": "Wait for a recent verification code",
+      "description": "Searches recent captured mail for a sign-in or confirmation code under the separate code permission; returns only bounded code metadata.",
+      "category": "messages"
+    },
+    {
       "id": "messages_semantic_search",
       "path": "/vrooli.vrooli_mail.v1.messages.MessagesService/SemanticSearch",
       "method": "POST",
@@ -311,6 +319,124 @@
       "summary": "Get a captured message attachment",
       "description": "Retrieves an authorized untrusted attachment referenced by a captured message.",
       "category": "messages"
+    },
+    {
+      "id": "phone_list_accounts",
+      "path": "/vrooli.vrooli_mail.v1.phone.PhoneService/ListPhoneAccounts",
+      "method": "POST",
+      "summary": "List phone channel accounts",
+      "description": "Lists locally registered phone accounts covered by the caller's phone read authority. Account metadata only; no credential is returned.",
+      "category": "phone"
+    },
+    {
+      "id": "phone_register_account",
+      "path": "/vrooli.vrooli_mail.v1.phone.PhoneService/RegisterPhoneAccount",
+      "method": "POST",
+      "summary": "Register a phone channel account",
+      "description": "Registers a phone account with an opaque binding pointer. Requires an independently verified owner; never accepts a credential value.",
+      "category": "phone"
+    },
+    {
+      "id": "phone_list_messages",
+      "path": "/vrooli.vrooli_mail.v1.phone.PhoneService/ListPhoneMessages",
+      "method": "POST",
+      "summary": "List captured phone messages",
+      "description": "Lists recent captured inbound phone messages for one account. Bodies are untrusted captured text.",
+      "category": "phone"
+    },
+    {
+      "id": "phone_wait_verification_code",
+      "path": "/vrooli.vrooli_mail.v1.phone.PhoneService/WaitForPhoneCode",
+      "method": "POST",
+      "summary": "Wait for a phone verification code",
+      "description": "Scans recent captured phone messages for a sign-in or confirmation code under the separate phone-code permission; returns only bounded code metadata and never persists the code.",
+      "category": "phone"
+    },
+    {
+      "id": "phone_setup_status",
+      "path": "/vrooli.vrooli_mail.v1.phone.PhoneService/GetSetupStatus",
+      "method": "POST",
+      "summary": "Read phone channel setup status",
+      "description": "Returns per-step guided-setup state for the phone channel (typed CLI/agent form of the setup-status contract).",
+      "category": "phone"
+    },
+    {
+      "id": "phone_ingest",
+      "path": "/api/v1/channels/phone/inbound",
+      "method": "POST",
+      "summary": "Receive an inbound phone message",
+      "description": "Inbound webhook for iOS Shortcuts and Android SMS forwarders. Authenticated by a bearer token; normalizes a posted message to a captured record. Also served at /api/v1/channels/phone/ingest.",
+      "category": "phone",
+      "rest_exception": {
+        "reason": "webhook_receiver",
+        "note": "Called by iOS Shortcuts and third-party Android forwarders, whose request shape we do not control and cannot wrap in a Connect client.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "phone_reader_status",
+      "path": "/api/v1/channels/phone/reader-status",
+      "method": "POST",
+      "summary": "Report macOS reader readiness",
+      "description": "The macOS reader reports host readiness (Messages sign-in, Full Disk Access, Text Message Forwarding) so the setup-status endpoint can describe the Mac. Carries no message content. Authenticated by a bearer token.",
+      "category": "phone",
+      "rest_exception": {
+        "reason": "webhook_receiver",
+        "note": "Posted by the bridge-dispatched reader on the macOS node, which is not a Connect client.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "channels_setup_status",
+      "path": "/api/v1/channels/setup/status",
+      "method": "GET",
+      "summary": "Read guided-setup status for a channel",
+      "description": "Published guided-setup contract consumed by the setup UX. Returns per-step state plus messages_signed_in, forwarding_enabled, fda_granted, last_message_at, and ready. Field names are stable.",
+      "category": "phone",
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Plain GET with a stable JSON shape so the guided-setup UX and curl probes share one contract; documented at /api/v1/channels/setup/status.",
+        "proto_payloads": {
+          "request": {
+            "transport": "query",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
     },
     {
       "id": "proposals_get_reply_wait_for_run",

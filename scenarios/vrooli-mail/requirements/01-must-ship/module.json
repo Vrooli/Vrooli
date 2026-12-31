@@ -11,13 +11,15 @@
       "description": "Connect multiple Gmail accounts through Integration Hub and enforce independent account-scoped grants and state.",
       "id": "MAIL-P0-001",
       "prd_ref": "OT-P0-001",
-      "status": "planned",
+      "status": "in_progress",
       "title": "Account isolation and connection",
       "validation": [
         {
-          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:MAIL-P0-001] tag) once the behavior exists.",
-          "status": "planned",
-          "type": "manual"
+          "type": "test",
+          "ref": "api/internal/accounts/registration_test.go",
+          "phase": "unit",
+          "status": "passing",
+          "notes": "TestRegistrationCoexistsForMultipleMailboxes registers two distinct Integration Hub connections for one owner, asserts two coexisting accounts, bindings and read grants, and proves an unbind on one mailbox leaves the other readable and listed. Connection is data-driven per Hub connection with no per-account special case; the second live mailbox still needs an operator-completed Google authorization."
         }
       ]
     },

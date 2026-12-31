@@ -6,6 +6,7 @@ import (
 	"vrooli-mail/cli/domains/drafts"
 	"vrooli-mail/cli/domains/messages"
 	"vrooli-mail/cli/domains/notes" // EXAMPLE-DOMAIN:notes
+	"vrooli-mail/cli/domains/phone"
 	"vrooli-mail/cli/domains/review"
 
 	"github.com/vrooli/cli-core/cliapp"
@@ -67,6 +68,11 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Subco
 		return nil, err
 	}
 	groups = append(groups, accountsGroup)
+	phoneGroup, err := phone.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	groups = append(groups, phoneGroup)
 	// EXAMPLE-DOMAIN:notes START
 	notesGroup, err := notes.Register(core, manifest)
 	if err != nil {

@@ -49,6 +49,7 @@ describe("AppShell structure (cimode)", () => {
     renderShell("/settings");
     for (const key of [
       "dashboard",
+      "channels",
       "notes", // EXAMPLE-DOMAIN:notes
       "settings",
     ] as const) {

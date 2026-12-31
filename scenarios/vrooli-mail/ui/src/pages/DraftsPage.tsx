@@ -127,8 +127,8 @@ export function DraftsPage() {
   };
   return <section className="draft-workspace" aria-labelledby="drafts-title">
     {dataRouter && <NavigationGuard dirty={dirty} busy={busy} onBlocked={handleBlocked} />}
-    <header className="draft-heading"><div><p className="draft-eyebrow">Vrooli Mail · Compose</p><h1 id="drafts-title">Your drafts</h1><p>Keep your thoughts here until you’re ready to review them.</p></div><Link to="/">Back to overview</Link></header>
-    <div className="draft-notice">Drafts are saved locally in Vrooli Mail. Request review on a saved account draft when it is ready.</div>
+    <header className="draft-heading"><div><p className="draft-eyebrow">Communications · Compose</p><h1 id="drafts-title">Your drafts</h1><p>Keep your thoughts here until you’re ready to review them.</p></div><Link to="/">Back to overview</Link></header>
+    <div className="draft-notice">Drafts are saved locally in Communications. Request review on a saved account draft when it is ready.</div>
     {accountNotice && <p role="status" className="draft-feedback">{accountNotice}</p>}{notice && <p role="status" className="draft-feedback">{notice}</p>}{error && <p role="alert" className="draft-error">{error}</p>}
     {replyOpenError && <p role="alert" className="draft-error">{t(strings.draftReply.openError)}</p>}
     {handoff && busy && !selected && <p role="status">{t(strings.draftReply.opening)}</p>}

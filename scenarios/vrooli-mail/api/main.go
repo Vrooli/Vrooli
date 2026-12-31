@@ -45,7 +45,9 @@ import (
 	healthH "vrooli-mail/handlers/health"
 	messagesH "vrooli-mail/handlers/messages"
 	notesH "vrooli-mail/handlers/notes" // EXAMPLE-DOMAIN:notes
+	phoneH "vrooli-mail/handlers/phone"
 	proposalsH "vrooli-mail/handlers/proposals"
+	internalphone "vrooli-mail/internal/phone"
 )
 
 // runtimeDeps names the external startup effects so the complete application
@@ -231,6 +233,40 @@ func run(deps runtimeDeps) error {
 	}
 	proposalService := &communication.ProposalService{Drafts: draftService, Attachments: attachments, Accounts: accounts.NewSQLRepository(db), Grants: accountGrants, Submitter: hubSubmitter, Links: communication.NewSQLDraftLinks(db), Packets: communication.AuthorizedPacketResolver{Source: communication.DocumentSource{}, Uploader: hubSubmitter, DraftAttachments: attachments}, Now: time.Now}
 
+	// The phone channel is the second communications channel alongside email.
+	// Its policy reuses the installation agent-access settings: reading phone
+	// codes requires both phone read and the separate code permission, and the
+	// inbound webhook fails closed unless a token is configured.
+	phonePolicy := func(ctx context.Context, code bool) (bool, error) {
+		p, err := policyStore.Read(ctx)
+		if err != nil {
+			return false, err
+		}
+		now := time.Now()
+		if !p.ReadAllowed(now) {
+			return false, nil
+		}
+		if code {
+			return p.ReadCodesAllowed(now), nil
+		}
+		return true, nil
+	}
+	phoneAuthorizer := phoneH.VerifiedAuthorizer{
+		ReadAllowed:     func(ctx context.Context) (bool, error) { return phonePolicy(ctx, false) },
+		RegisterAllowed: func(ctx context.Context) (bool, error) { return phonePolicy(ctx, false) },
+		Now:             time.Now,
+	}
+	phoneMessages := internalphone.MessageStore{DB: db, Now: time.Now}
+	phoneCodes := internalphone.PhoneCodeService{
+		Messages: phoneMessages,
+		Accounts: internalphone.NewSQLRepository(db),
+		Allow:    internalphone.PhoneCodePolicyFunc(func(ctx context.Context) (bool, error) { return phonePolicy(ctx, true) }),
+		Now:      time.Now,
+	}
+	phoneIngestToken := strings.TrimSpace(os.Getenv("VROOLI_MAIL_PHONE_INGEST_TOKEN"))
+	phoneWebhookURL := strings.TrimSpace(os.Getenv("VROOLI_MAIL_PHONE_WEBHOOK_URL"))
+	phoneModule := phoneH.Module(db, phoneAuthorizer, internalphone.BearerAuthorizer{Token: phoneIngestToken}, phoneCodes, phoneIngestToken != "", phoneWebhookURL)
+
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
 		healthH.Module(db, scenarioName+"-api", "1.0.0"),
@@ -241,6 +277,7 @@ func run(deps runtimeDeps) error {
 		})),
 		draftsH.ModuleWithPolicy(db, bindingResolver, attachments, accountGrants, gmail.Reader{Gateway: readGateway}),
 		messagesH.ModuleWithPolicy(db, bindingResolver, gmail.Reader{Gateway: readGateway}, modifyGateway, accountGrants),
+		phoneModule,
 		proposalsH.ModuleWithReplyWaits(proposalService, sendRecovery, sendExecutor, followUps, waits),
 		notesH.Module(db, schedule.System(), log.Default()), // EXAMPLE-DOMAIN:notes
 	)

@@ -1,7 +1,7 @@
 {
   "_comment": "Two interpolation surfaces live in this file. (1) Generator-time: tokens like Vrooli Mail are uppercase-snake-case placeholders replaced by `template-manager generate` before the scenario is built — they appear as literal display values at runtime. (2) Runtime: tokens like {{count}} are i18next interpolation, replaced by `t(key, { count })` at render time. Keys that start with an underscore (like this one) are sentinels — skipped by the codegen, parity test, and unused-key audit.",
   "app": {
-    "title": "Vrooli Mail"
+    "title": "Communications"
   },
   "layout": {
     "navigationLabel": "Primary navigation",
@@ -11,6 +11,7 @@
     "closeNavigation": "Close navigation",
     "nav": {
       "dashboard": "Home",
+      "channels": "Channels",
       "notes": "Notes",
       "settings": "Settings"
     }
@@ -21,6 +22,132 @@
       "light": "Light",
       "dark": "Dark",
       "system": "System"
+    }
+  },
+  "channels": {
+    "title": "Connect a channel",
+    "description": "Point this app at the places your messages and codes arrive. Email is already connected; add your phone to receive text verification codes.",
+    "phone": {
+      "intro": "Reading the messages on your own phone is the only reliable way to receive text codes, because an existing number cannot be moved to a service. Choose your phone, then follow the numbered steps.",
+      "platformHeading": "Which phone do you have?",
+      "recommended": "Recommended",
+      "privacyNote": "A code is read once and used once. It is never stored, indexed or forwarded.",
+      "path": {
+        "ios": "iPhone + Mac",
+        "iosSummary": "Two settings on your Mac and two on your iPhone. Fastest and most reliable.",
+        "iosOnly": "iPhone only",
+        "iosOnlySummary": "No Mac needed: one Shortcuts automation forwards new texts as they arrive.",
+        "android": "Android",
+        "androidSummary": "Pair once with KDE Connect. Everything stays on your own devices."
+      },
+      "device": {
+        "mac": "On your Mac",
+        "iphone": "On your iPhone",
+        "android": "On your Android phone",
+        "computer": "On this computer",
+        "app": "This app"
+      },
+      "hero": {
+        "heading": "How a code reaches this app",
+        "ariaLabel": "A message travels from your phone, through a transport you set up, into this app."
+      },
+      "progress": {
+        "label": "Setup progress",
+        "count": "{{done}} of {{total}} steps done"
+      },
+      "status": {
+        "heading": "Live status",
+        "loading": "Checking your setup…",
+        "unavailableTitle": "Live status is unavailable",
+        "unavailable": "The status service did not answer. The steps below still work: follow them and this page updates by itself when the service answers.",
+        "checkedAt": "Checked {{time}}",
+        "refresh": "Check now",
+        "checking": "Checking…",
+        "signedIn": "Messages signed in",
+        "forwarding": "Text forwarding",
+        "fda": "Full Disk Access",
+        "lastMessage": "Last message received",
+        "yes": "Yes",
+        "no": "Not yet",
+        "unknown": "Unknown",
+        "never": "None yet",
+        "readyTitle": "Your phone is connected",
+        "readyBody": "New text codes now arrive here on their own. Nothing else to do."
+      },
+      "step": {
+        "number": "Step {{number}}",
+        "done": "Done",
+        "todo": "To do",
+        "current": "Do this next",
+        "blocked": "Needs attention"
+      },
+      "steps": {
+        "mac_signed_in": {
+          "title": "Sign in to Messages on your Mac",
+          "why": "Forwarded texts land on your Mac, and only a signed-in Mac can read them.",
+          "detail": "Messages → Settings → iMessage → Sign in with your Apple Account"
+        },
+        "full_disk_access": {
+          "title": "Give the reader Full Disk Access",
+          "why": "macOS hides your Messages database from apps until you allow it.",
+          "detail": "System Settings → Privacy & Security → Full Disk Access → add the reader"
+        },
+        "forwarding": {
+          "title": "Turn on Text Message Forwarding on your iPhone",
+          "why": "This is what sends your iPhone's texts to your Mac.",
+          "detail": "Settings → Messages → Text Message Forwarding → switch on this Mac"
+        },
+        "forwarding_code": {
+          "title": "Type the 6-digit code on your iPhone",
+          "why": "The code appears on your Mac and pairs the two devices."
+        },
+        "code_received": {
+          "title": "Send yourself a test code",
+          "why": "A real message proves the whole path works, end to end.",
+          "detail": "Text any code, such as 123456, to your own number"
+        },
+        "shortcuts_automation": {
+          "title": "Create a Message automation in Shortcuts",
+          "why": "Shortcuts watches for new texts so they can be forwarded.",
+          "detail": "Automation → New Automation → Message → Message Contains “code” → Run Immediately → Allow Running When Locked"
+        },
+        "shortcuts_webhook": {
+          "title": "Point the automation at this app",
+          "why": "The automation posts each new text to the address below.",
+          "detail": "Add action: Get Contents of URL → Method POST → Request Body: the text"
+        },
+        "kde_connect_pair": {
+          "title": "Pair KDE Connect with this computer",
+          "why": "Pairing lets the two devices talk over your own network.",
+          "detail": "Install KDE Connect on both, then confirm the pairing request"
+        },
+        "sms_access": {
+          "title": "Allow KDE Connect to read messages",
+          "why": "Android hides message contents from paired devices until you allow it.",
+          "detail": "KDE Connect → Settings → enable message access"
+        }
+      },
+      "code": {
+        "noteLabel": "Which way round",
+        "note": "The code appears on your Mac. Type it on your iPhone — not the other way round.",
+        "expiry": "It expires after a few minutes. If it does, switch the toggle off and on again."
+      },
+      "webhook": {
+        "label": "Webhook address",
+        "copy": "Copy address",
+        "copied": "Copied"
+      },
+      "androidAlt": {
+        "heading": "Prefer not to use KDE Connect?",
+        "body": "An SMS forwarder app works too. Install one, then point it at the same webhook address."
+      },
+      "copyFailed": "The address could not be copied. Select it above and copy it by hand.",
+      "announce": {
+        "stepDone": "Step {{number}} done: {{title}}",
+        "stepBlocked": "Step {{number}} needs attention: {{title}}",
+        "allDone": "Every step is done. Your phone is connected.",
+        "ready": "The phone channel is ready."
+      }
     }
   },
   "pages": {
