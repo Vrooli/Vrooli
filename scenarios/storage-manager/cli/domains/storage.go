@@ -101,19 +101,19 @@ func storageGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 		_, err = io.Copy(os.Stdout, resp.Body)
 		return err
 	}
-	retentionOwners := func() error {
-		req, err := http.NewRequest(http.MethodGet, base+"/api/v1/retention/owners", nil)
+	retention := func(view string) error {
+		req, err := http.NewRequest(http.MethodGet, base+"/api/v1/retention/"+view, nil)
 		if err != nil {
 			return err
 		}
 		resp, err := client.Do(req)
 		if err != nil {
-			return fmt.Errorf("storage retention owners: %w", err)
+			return fmt.Errorf("storage retention %s: %w", view, err)
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode >= http.StatusBadRequest {
 			body, _ := io.ReadAll(resp.Body)
-			return fmt.Errorf("storage retention owners: %s", string(body))
+			return fmt.Errorf("storage retention %s: %s", view, string(body))
 		}
 		_, err = io.Copy(os.Stdout, resp.Body)
 		return err
@@ -252,11 +252,19 @@ func storageGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 		return err
 	}
 	return cliapp.SubcommandGroup{Name: "storage", Description: "Inspect declared, attributed, and unattributed storage", NeedsAPI: true, Subcommands: []cliapp.Command{
-		{Name: "status", Description: "Show the latest persisted storage accounting", Run: func(args []string) error { return read(args, false) }},
+		{Name: "status", Description: "Show the latest persisted storage accounting", Run: func(args []string) error {
+			for _, arg := range args {
+				if strings.EqualFold(arg, "--force") {
+					return read(args, true)
+				}
+			}
+			return latestStorageCommand(client, base, os.Stdout)(args)
+		}},
 		{Name: "census", Description: "Run a read-only storage census", Run: func(args []string) error { return read(args, true) }},
 		{Name: "history", Description: "Show persisted census snapshots and growth observations", Run: func([]string) error { return history() }},
 		{Name: "growth", Description: "Rank per-owner storage velocity and ceiling projections", Run: growth},
-		{Name: "retention", Description: "Show retention budgets across every owner kind", Run: func([]string) error { return retentionOwners() }},
+		{Name: "retention", Description: "Show retention budgets across every owner kind", Run: func([]string) error { return retention("owners") }},
+		{Name: "budget-status", Description: "Show live retention progress and the latest completed budget checks", Run: func([]string) error { return retention("budget-status") }},
 		{Name: "placement", Description: "Show resolved cross-platform storage placement", Run: func([]string) error { return placement() }},
 		{Name: "placement-audit", Description: "Show placement migration audit events", Run: func([]string) error { return placementAudit() }},
 		{Name: "adoption", Description: "Show declaration adoption coverage and suggestions", Run: func([]string) error { return adoption() }},
@@ -265,4 +273,32 @@ func storageGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 		{Name: "qdrant", Description: "Show owner-managed Qdrant generation accounting", Run: qdrant},
 		{Name: "inventory", Description: "List every storage owner and declaration", Run: func([]string) error { return inventory() }},
 	}}
+}
+
+// A status request must never fall back to a potentially hour-long scan.
+func latestStorageCommand(client interface {
+	Do(*http.Request) (*http.Response, error)
+}, base string, out io.Writer) func([]string) error {
+	return func(args []string) error {
+		for _, arg := range args {
+			if arg == "--force" {
+				return fmt.Errorf("use storage census to request a new scan")
+			}
+		}
+		req, err := http.NewRequest(http.MethodGet, base+"/api/v1/census/latest", nil)
+		if err != nil {
+			return err
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			message, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+			return fmt.Errorf("latest storage census: %s: %s", resp.Status, message)
+		}
+		_, err = io.Copy(out, resp.Body)
+		return err
+	}
 }

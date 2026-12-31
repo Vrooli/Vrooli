@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../../scripts/scenarios/schemas/endpoints.schema.json",
+  "$schema": "../../test-genie/schemas/endpoints.schema.json",
   "version": "1.0.0",
   "endpoints": [
     {
@@ -626,6 +626,17 @@
       "method": "GET",
       "summary": "Measure declared and unattributed storage",
       "description": "Read-only closed accounting over the selected root.",
+      "category": "",
+      "rest_exception": {
+        "reason": "ops_probe"
+      }
+    },
+    {
+      "id": "storage_census_latest",
+      "path": "/api/v1/census/latest",
+      "method": "GET",
+      "summary": "Read the latest saved census",
+      "description": "Returns a saved snapshot without initiating a filesystem walk.",
       "category": "",
       "rest_exception": {
         "reason": "ops_probe"

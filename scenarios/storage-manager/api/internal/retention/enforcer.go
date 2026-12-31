@@ -19,6 +19,7 @@ import (
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/packages/artifactledger"
 	"storage-manager/internal/authority"
+	observations "storage-manager/internal/measurement"
 	"storage-manager/internal/recoverylock"
 )
 
@@ -27,11 +28,19 @@ import (
 // retention manager; storage-manager must never guess how to prune a file or
 // SQLite table it does not own.
 type Enforcer struct {
+	// Progress exposes entry identity and timing only. Partial counts never
+	// enter the completed budget results or authorize a reclaim.
+	Progress *Progress
 	RepoRoot string
 	Platform coreStorage.Platform
 	// RecoveryLockPath serializes retention deletion with recovery and other
 	// deleters. Tests may leave it nil; production supplies the host lock.
 	RecoveryLockPath string
+	// MeasureGate lets lifecycle shutdown interrupt pure observations. A
+	// mutation already in progress must still drain under the outer fence.
+	MeasureGate interface {
+		RunCancelableNamed(context.Context, string, func(context.Context) error) error
+	}
 	// Ledger receives one removal receipt per pruned entry. A nil Ledger keeps
 	// the pruner's default unrecorded os.RemoveAll, which is acceptable only in
 	// tests: production wiring supplies one.
@@ -64,7 +73,10 @@ type Enforcer struct {
 // measured entry count while preserving a fixed per-cycle traversal ceiling.
 // The deadline and incomplete result remain authoritative on slower hosts.
 const customMeasureMaxEntries = 1000000
-const customMeasureTimeout = 5 * time.Second
+
+// Five seconds proved too short even for staging directories under build
+// load. The entry limit still applies and quiescing interrupts the scan.
+const customMeasureTimeout = 45 * time.Second
 
 // Result records the outcome for one owner entry. A successful result means
 // the builtin provider measured and reconciled the directory, including the
@@ -74,17 +86,19 @@ const customMeasureTimeout = 5 * time.Second
 // measurement can still drive a budget alarm; an incomplete measurement is
 // explicitly unknown and cannot establish a breach or an enforcement receipt.
 type Result struct {
-	Owner       string `json:"owner"`
-	Entry       string `json:"entry,omitempty"`
-	Deleted     int    `json:"deleted,omitempty"`
-	Freed       int64  `json:"freed_bytes,omitempty"`
-	Error       string `json:"error,omitempty"`
-	Refused     bool   `json:"refused,omitempty"`
-	Reason      string `json:"reason,omitempty"`
-	UsedBytes   int64  `json:"used_bytes"`
-	OverBytes   int64  `json:"over_bytes,omitempty"`
-	BudgetBytes int64  `json:"budget_bytes,omitempty"`
-	Incomplete  bool   `json:"incomplete,omitempty"`
+	SingleLinkBytes *int64 `json:"single_link_allocated_bytes,omitempty"`
+	DurationMS      int64  `json:"duration_ms,omitempty"`
+	Owner           string `json:"owner"`
+	Entry           string `json:"entry,omitempty"`
+	Deleted         int    `json:"deleted,omitempty"`
+	Freed           int64  `json:"freed_bytes,omitempty"`
+	Error           string `json:"error,omitempty"`
+	Refused         bool   `json:"refused,omitempty"`
+	Reason          string `json:"reason,omitempty"`
+	UsedBytes       int64  `json:"used_bytes"`
+	OverBytes       int64  `json:"over_bytes,omitempty"`
+	BudgetBytes     int64  `json:"budget_bytes,omitempty"`
+	Incomplete      bool   `json:"incomplete,omitempty"`
 	// Locations lists every place the entry's bytes were measured.
 	Locations []LocationMeasurement `json:"locations,omitempty"`
 	// OwnerReclaim is set when this cycle asked the owner to reclaim.
@@ -107,11 +121,6 @@ type budgetPruner interface {
 // owner IDs. A failure is returned immediately: retention status must not call
 // an owner governed when one of its declared directories could not be checked.
 func (e Enforcer) Enforce(ctx context.Context, inventory coreStorage.OwnerInventory) (map[string]Result, error) {
-	release, err := recoverylock.Acquire(e.RecoveryLockPath)
-	if err != nil {
-		return nil, fmt.Errorf("acquire retention recovery lock: %w", err)
-	}
-	defer release()
 	platform := e.Platform
 	if platform == "" {
 		platform = coreStorage.Platform(runtime.GOOS)
@@ -135,6 +144,27 @@ func (e Enforcer) Enforce(ctx context.Context, inventory coreStorage.OwnerInvent
 				}
 				continue
 			}
+			started := time.Now()
+			e.Progress.begin(owner.ID, entry.Name, started)
+			finish := func(result Result) {
+				result.DurationMS = time.Since(started).Milliseconds()
+				if !result.Incomplete && result.Error == "" && len(result.Locations) > 0 {
+					allocation := newAllocation()
+					for _, location := range result.Locations {
+						if !location.Exists {
+							continue
+						}
+						if location.SingleLinkBytes == nil || allocation == nil {
+							allocation = nil
+							break
+						}
+						*allocation += *location.SingleLinkBytes
+					}
+					result.SingleLinkBytes = allocation
+				}
+				e.Progress.finish(result)
+				addResult(results, owner.ID, result)
+			}
 			custom := entry.Reclaim != nil && entry.Reclaim.Pruner == "custom"
 			if custom {
 				hasCustom = true
@@ -148,7 +178,7 @@ func (e Enforcer) Enforce(ctx context.Context, inventory coreStorage.OwnerInvent
 				if errors.As(err, &notApplicable) {
 					continue
 				}
-				addResult(results, owner.ID, Result{Owner: owner.ID, Entry: entry.Name, Error: fmt.Errorf("resolve storage path: %w", err).Error()})
+				finish(Result{Owner: owner.ID, Entry: entry.Name, Error: fmt.Errorf("resolve storage path: %w", err).Error()})
 				continue
 			}
 			budget := coreRetention.Budget{Name: entry.Name}
@@ -158,7 +188,7 @@ func (e Enforcer) Enforce(ctx context.Context, inventory coreStorage.OwnerInvent
 					if custom {
 						e.clearBudgetBreach(owner.ID, entry.Name)
 					}
-					addResult(results, owner.ID, Result{Owner: owner.ID, Entry: entry.Name, Error: fmt.Errorf("parse max_bytes: %w", err).Error()})
+					finish(Result{Owner: owner.ID, Entry: entry.Name, Error: fmt.Errorf("parse max_bytes: %w", err).Error()})
 					continue
 				}
 			}
@@ -168,9 +198,22 @@ func (e Enforcer) Enforce(ctx context.Context, inventory coreStorage.OwnerInvent
 					if custom {
 						e.clearBudgetBreach(owner.ID, entry.Name)
 					}
-					addResult(results, owner.ID, Result{Owner: owner.ID, Entry: entry.Name, Error: fmt.Errorf("parse max_age: %w", err).Error()})
+					finish(Result{Owner: owner.ID, Entry: entry.Name, Error: fmt.Errorf("parse max_age: %w", err).Error()})
 					continue
 				}
+			}
+			if !custom && entry.Regenerable && observations.Pattern(entry.Path, platform) {
+				// Even regenerable declarations do not authorize generic pruning
+				// of each concrete match. Limit pattern handling to accounting.
+				m, err := e.observe(ctx, owner, entry, platform)
+				if err != nil {
+					finish(Result{Owner: owner.ID, Entry: entry.Name, Refused: true, Incomplete: true, Error: err.Error()})
+					continue
+				}
+				over := overBytes(m.Bytes, budget.MaxBytes)
+				cycles := e.recordBudgetBreach(ctx, owner.ID, entry.Name, m.Bytes, budget.MaxBytes, over > 0, true)
+				finish(Result{Owner: owner.ID, Entry: entry.Name, Refused: true, Reason: "wildcard budgets measure only", UsedBytes: m.Bytes, BudgetBytes: budget.MaxBytes, OverBytes: over, Locations: m.Locations, Escalated: over > 0 && cycles >= 2})
+				continue
 			}
 			if custom {
 				limit := e.customMeasureLimit
@@ -178,16 +221,16 @@ func (e Enforcer) Enforce(ctx context.Context, inventory coreStorage.OwnerInvent
 					limit = customMeasureMaxEntries
 				}
 				measureCtx, cancel := context.WithTimeout(ctx, customMeasureTimeout)
-				measurement, measureErr := measureEntryBounded(measureCtx, e.RepoRoot, owner, entry, platform, limit)
+				measurement, measureErr := e.observeLimit(measureCtx, owner, entry, platform, limit)
 				cancel()
 				if measureErr != nil {
 					e.clearBudgetBreach(owner.ID, entry.Name)
-					addResult(results, owner.ID, Result{Owner: owner.ID, Entry: entry.Name, Refused: true, Incomplete: true, Reason: "custom retention measurement incomplete; generic pruning was not attempted", Error: fmt.Errorf("measure custom retention entry: %w", measureErr).Error()})
+					finish(Result{Owner: owner.ID, Entry: entry.Name, Refused: true, Incomplete: true, Reason: "custom retention measurement incomplete; generic pruning was not attempted", Error: fmt.Errorf("measure custom retention entry: %w", measureErr).Error()})
 					continue
 				}
 				over := overBytes(measurement.Bytes, budget.MaxBytes)
 				cycles := e.recordBudgetBreach(ctx, owner.ID, entry.Name, measurement.Bytes, budget.MaxBytes, over > 0, entry.Regenerable)
-				addResult(results, owner.ID, Result{
+				finish(Result{
 					Owner: owner.ID, Entry: entry.Name, Refused: true,
 					Reason:    "custom retention requires owner handling; generic pruning was not attempted",
 					UsedBytes: measurement.Bytes, BudgetBytes: budget.MaxBytes, OverBytes: over,
@@ -202,7 +245,7 @@ func (e Enforcer) Enforce(ctx context.Context, inventory coreStorage.OwnerInvent
 			// Measuring deletes nothing, so it runs before the protected-path
 			// refusal below; that refusal guards pruning, not accounting.
 			if !entry.Regenerable {
-				addResult(results, owner.ID, e.alarmOnly(ctx, owner, entry, budget, platform))
+				finish(e.alarmOnly(ctx, owner, entry, budget, platform))
 				continue
 			}
 			// Contract-protected runtime-home entries are control-plane
@@ -214,7 +257,7 @@ func (e Enforcer) Enforce(ctx context.Context, inventory coreStorage.OwnerInvent
 			// ~/.vrooli would otherwise remove ~/.vrooli/bin as one top-level
 			// entry.
 			if coreRetention.ProtectedPathOverlap(path, protectedRoots) {
-				addResult(results, owner.ID, Result{
+				finish(Result{
 					Owner: owner.ID, Entry: entry.Name, Refused: true,
 					Reason: "path overlaps a contract-protected runtime-home entry, which is never retention-managed",
 				})
@@ -225,7 +268,7 @@ func (e Enforcer) Enforce(ctx context.Context, inventory coreStorage.OwnerInvent
 			// safeguards still resolve to native host directories, so their
 			// budgets are measured here but never enforced.
 			if err := e.Scope.CheckPath(path); err != nil {
-				addResult(results, owner.ID, Result{
+				finish(Result{
 					Owner: owner.ID, Entry: entry.Name, Refused: true,
 					Reason: err.Error(),
 				})
@@ -243,16 +286,16 @@ func (e Enforcer) Enforce(ctx context.Context, inventory coreStorage.OwnerInvent
 				pruner, err = coreRetention.NewFilePruner(coreRetention.FileConfig{Path: path, ProtectedRoots: protectedRoots})
 			}
 			if err != nil {
-				addResult(results, owner.ID, Result{Owner: owner.ID, Entry: entry.Name, Error: fmt.Errorf("build provider: %w", err).Error()})
+				finish(Result{Owner: owner.ID, Entry: entry.Name, Error: fmt.Errorf("build provider: %w", err).Error()})
 				continue
 			}
-			out, err := pruner.Prune(ctx, budget)
+			out, err := e.pruneLocked(ctx, pruner, budget)
 			if err != nil {
-				addResult(results, owner.ID, Result{Owner: owner.ID, Entry: entry.Name, Error: fmt.Errorf("enforce: %w", err).Error()})
+				finish(Result{Owner: owner.ID, Entry: entry.Name, Error: fmt.Errorf("enforce: %w", err).Error()})
 				continue
 			}
 			if out.Refused {
-				addResult(results, owner.ID, Result{
+				finish(Result{
 					Owner: owner.ID, Entry: entry.Name, Refused: true,
 					Reason: out.RefusedReason, UsedBytes: out.Before.Bytes,
 					OverBytes: overBytes(out.Before.Bytes, budget.MaxBytes),
@@ -272,7 +315,7 @@ func (e Enforcer) Enforce(ctx context.Context, inventory coreStorage.OwnerInvent
 				result.Escalated = true
 				result.Reason = "retention made no progress while the declared byte budget remains exceeded"
 			}
-			addResult(results, owner.ID, result)
+			finish(result)
 		}
 		// An owner-wide receipt must be written by the custom owner, not by a partial generic sweep.
 		if hasCustom {
@@ -320,14 +363,66 @@ func (e Enforcer) recordBudgetBreach(ctx context.Context, owner, entry string, m
 	return cycles
 }
 
+// Serialize each selection and its deletion, including ledger hooks. A
+// read-only traversal of a research tree can take longer than a recovery
+// cycle and must not monopolize the host deletion lock.
+func (e Enforcer) pruneLocked(ctx context.Context, p budgetPruner, budget coreRetention.Budget) (coreRetention.Result, error) {
+	release, err := recoverylock.Acquire(e.RecoveryLockPath)
+	if err != nil {
+		return coreRetention.Result{}, fmt.Errorf("acquire retention recovery lock: %w", err)
+	}
+	defer release()
+	return p.Prune(ctx, budget)
+}
+
+func (e Enforcer) observe(ctx context.Context, owner coreStorage.OwnerManifest, entry coreStorage.StorageEntry, platform coreStorage.Platform) (EntryMeasurement, error) {
+	return e.observeLimit(ctx, owner, entry, platform, 0)
+}
+
+func (e Enforcer) observeLimit(ctx context.Context, owner coreStorage.OwnerManifest, entry coreStorage.StorageEntry, platform coreStorage.Platform, limit int) (EntryMeasurement, error) {
+	measure := func(scan context.Context) (EntryMeasurement, error) {
+		if limit > 0 {
+			return measureEntryBounded(scan, e.RepoRoot, owner, entry, platform, limit)
+		}
+		return measureEntryContext(scan, e.RepoRoot, owner, entry, platform)
+	}
+	if e.MeasureGate == nil {
+		return measure(ctx)
+	}
+	var measurement EntryMeasurement
+	started := false
+	err := e.MeasureGate.RunCancelableNamed(ctx, "storage-retention.measure/"+owner.ID+"/"+entry.Name, func(scan context.Context) error {
+		started = true
+		var err error
+		measurement, err = measure(scan)
+		return err
+	})
+	if err != nil {
+		return EntryMeasurement{}, err
+	}
+	if !started {
+		return EntryMeasurement{}, context.Canceled
+	}
+	return measurement, nil
+}
+
 // alarmOnly measures a non-regenerable entry at every location that holds its
 // bytes and never prunes it. A sustained breach asks the owner to reclaim when
 // the entry declares reclaim.operation; a failed request, or a breach that
 // persists after a repeated request, is escalated.
 func (e Enforcer) alarmOnly(ctx context.Context, owner coreStorage.OwnerManifest, entry coreStorage.StorageEntry, budget coreRetention.Budget, platform coreStorage.Platform) Result {
-	measurement, err := MeasureEntry(e.RepoRoot, owner, entry, platform)
+	// Entries with a reclaim operation keep selection, the owner call and
+	// its readback together under one lock.
+	if entry.Reclaim != nil && strings.TrimSpace(entry.Reclaim.Operation) != "" && e.OwnerReclaim != nil {
+		release, err := recoverylock.Acquire(e.RecoveryLockPath)
+		if err != nil {
+			return Result{Owner: owner.ID, Entry: entry.Name, Refused: true, Incomplete: true, Error: err.Error()}
+		}
+		defer release()
+	}
+	measurement, err := e.observe(ctx, owner, entry, platform)
 	if err != nil {
-		return Result{Owner: owner.ID, Entry: entry.Name, Error: fmt.Errorf("measure non-regenerable entry: %w", err).Error()}
+		return Result{Owner: owner.ID, Entry: entry.Name, Refused: true, Incomplete: true, Error: fmt.Errorf("measure non-regenerable entry: %w", err).Error()}
 	}
 	result := Result{
 		Owner: owner.ID, Entry: entry.Name, Refused: true, UsedBytes: measurement.Bytes,
@@ -340,7 +435,7 @@ func (e Enforcer) alarmOnly(ctx context.Context, owner coreStorage.OwnerManifest
 	if !over && e.OwnerReclaimAttempts != nil {
 		delete(e.OwnerReclaimAttempts, key)
 	}
-	if !over || cycles < 2 || entry.Reclaim == nil || strings.TrimSpace(entry.Reclaim.Operation) == "" || e.OwnerReclaim == nil {
+	if observations.Pattern(entry.Path, platform) || !over || cycles < 2 || entry.Reclaim == nil || strings.TrimSpace(entry.Reclaim.Operation) == "" || e.OwnerReclaim == nil {
 		return result
 	}
 	// Reclaim runs in the live owner, so a redirected instance never asks.

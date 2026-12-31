@@ -165,6 +165,15 @@ func TestDeviceScopedWalkStaysInsideThePolicyRootsAndClosesAccounting(t *testing
 	}
 	// The 53 device bytes outside the roots are reported once, at the
 	// accounting root, and the 2 loose repository bytes at their own bucket.
+	var warned bool
+	for _, f := range report.Findings {
+		if f.Code == "STORAGE_DEVICE_RESIDUAL" && strings.Contains(f.Message, "53 bytes") {
+			warned = true
+		}
+	}
+	if !warned {
+		t.Fatal("missing warning for unscanned device usage")
+	}
 	var remainder, loose int64
 	for _, root := range report.UnattributedRoots {
 		switch root.Path {
@@ -281,4 +290,56 @@ func TestOrphanScenarioBytesComeFromTheMainWalk(t *testing.T) {
 	if report.ScanCoverage.PrunedDirectories["node_modules"] != 1 {
 		t.Fatalf("pruned = %v", report.ScanCoverage.PrunedDirectories)
 	}
+}
+
+func TestFloorFoldsThroughEmptyParents(t *testing.T) {
+	root := t.TempDir()
+	tree := &unattributedNode{path: root, buckets: map[string]int64{
+		filepath.Join(root, "jobs", "a", "out"): 6,
+		filepath.Join(root, "jobs", "b", "out"): 5,
+		filepath.Join(root, "misc", "c", "out"): 2,
+	}}
+	got := unattributedRoots(tree, 10)
+	if len(got) != 2 || got[0].Path != filepath.Join(root, "jobs") || got[0].Bytes != 11 || got[1].Path != root || got[1].Bytes != 2 {
+		t.Fatalf("unexpected partition: %+v", got)
+	}
+}
+
+func TestScratchpadCensusAggregatesOnlyRealSessions(t *testing.T) {
+	root := t.TempDir()
+	base := filepath.Join(root, "claude-123", "s")
+	for _, name := range []string{"a", "b"} {
+		path := filepath.Join(base, name, "scratchpad")
+		if err := os.MkdirAll(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(path, "data"), []byte("abc"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(filepath.Join(base, "a"), filepath.Join(base, "alias")); err != nil {
+		t.Skip(err)
+	}
+	pattern := filepath.Join(root, "claude-[0-9]*", "s", "*", "scratchpad")
+	inv := corestorage.OwnerInventory{RepoRoot: root, Owners: []corestorage.OwnerManifest{{
+		Kind: corestorage.OwnerResource, ID: "demo",
+		ManifestPath: filepath.Join(root, "resources", "demo", "resource.json"),
+		StorageEntries: []corestorage.StorageEntry{{
+			Name: "scratch", Kind: "dir", Class: corestorage.ClassState,
+			Path: corestorage.PortablePath{Value: pattern},
+		}},
+	}}}
+	report, err := ScanInventoryWithPolicy(root, inv, ScanPolicy{Roots: []PolicyRoot{{Path: root}}, FloorBytes: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range report.Entries {
+		if entry.Name == "scratch" {
+			if entry.Disposition != DispositionOwnedProtected || entry.Bytes != 6 || len(entry.Locations) != 2 || entry.Path != pattern {
+				t.Fatalf("scratch allocation: %+v", entry)
+			}
+			return
+		}
+	}
+	t.Fatal("missing scratch entry")
 }

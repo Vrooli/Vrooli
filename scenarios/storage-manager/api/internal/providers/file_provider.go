@@ -707,6 +707,13 @@ func (p *FileProvider) validateTemporaryApplyAt(ctx context.Context, item cleanu
 		return fmt.Errorf("temporary entry is active")
 	}
 	effectiveMinAge := minAge
+	if p.leaseCheck == "open_handle" && disposableMinAge > 0 {
+		info, err := p.files.Stat(ctx, candidate)
+		if err != nil {
+			return err
+		}
+		effectiveMinAge = p.goWorkAge(item.Path, info.IsDir, minAge, disposableMinAge)
+	}
 	if p.leaseCheck == "temporary" && disposableMinAge > 0 {
 		info, err := p.files.Stat(ctx, candidate)
 		if err != nil {
@@ -716,8 +723,25 @@ func (p *FileProvider) validateTemporaryApplyAt(ctx context.Context, item cleanu
 			effectiveMinAge = disposableMinAge
 		}
 	}
+	var evidence *catalogEvidence
+	if effectiveMinAge < minAge {
+		evidence = p.catalogEvidence(item.Path)
+	}
+	ordinaryCutoff := p.observedNow(time.Time{}).Add(-minAge)
+	needsEarlyRelease := false
+	finish := func() error {
+		if evidence != nil && p.activePredicate(root)(candidate) {
+			return fmt.Errorf("catalog became active during revalidation")
+		}
+		if needsEarlyRelease && !evidence.complete() {
+			return fmt.Errorf("unverified synthetic catalog")
+		}
+		return nil
+	}
 	cutoff := p.observedNow(time.Time{}).Add(-effectiveMinAge)
 	check := func(info cleanup.FileInfo) error {
+		evidence.observe(candidate, info)
+		needsEarlyRelease = needsEarlyRelease || info.ModTime.After(ordinaryCutoff)
 		if info.Mode&(fs.ModeSocket|fs.ModeNamedPipe|fs.ModeDevice|fs.ModeCharDevice) != 0 {
 			return fmt.Errorf("temporary entry contains a protected special file")
 		}
@@ -756,7 +780,7 @@ func (p *FileProvider) validateTemporaryApplyAt(ctx context.Context, item cleanu
 						return fmt.Errorf("temporary entry became active during revalidation")
 					}
 				}
-				return nil
+				return finish()
 			}
 			if err != nil {
 				return err
@@ -766,7 +790,10 @@ func (p *FileProvider) validateTemporaryApplyAt(ctx context.Context, item cleanu
 			}
 		}
 	}
-	return p.files.Walk(ctx, candidate, check)
+	if err := p.files.Walk(ctx, candidate, check); err != nil {
+		return err
+	}
+	return finish()
 }
 
 // collectFiles adds one candidate per individual file beneath root.
@@ -845,6 +872,7 @@ func (w cleanupFileWalker) Walk(ctx context.Context, root string, visit func(cor
 
 // entryAggregate accumulates one top-level entry's subtree.
 type entryAggregate struct {
+	catalog   *catalogEvidence
 	bytes     int64
 	newest    time.Time
 	protected bool
@@ -993,6 +1021,9 @@ func (p *FileProvider) collectTopLevelEntries(ctx context.Context, root string, 
 			continue
 		}
 		measuredBytes += agg.bytes
+		if !agg.catalog.complete() {
+			entryMinAge = policy.MinAge
+		}
 		if agg.protected {
 			// A unit is removed whole, so a declared protected path anywhere
 			// beneath it protects the whole unit.
@@ -1029,7 +1060,7 @@ var errMeasurementBudgetExhausted = errors.New("measurement budget exhausted")
 // because a subtree measured halfway can report a stale newest-mtime and would
 // then look safe to delete while holding a file the walk never reached.
 func (p *FileProvider) aggregateEntry(ctx context.Context, entry cleanup.FileInfo, deadline time.Time) (entryAggregate, error) {
-	agg := entryAggregate{bytes: entry.Size, newest: entry.ModTime}
+	agg := entryAggregate{bytes: entry.Size, newest: entry.ModTime, catalog: p.catalogEvidence(entry.Path)}
 	if p.leaseCheck == "temporary" {
 		agg.bytes = 0
 	} else if !entry.IsDir {
@@ -1038,6 +1069,7 @@ func (p *FileProvider) aggregateEntry(ctx context.Context, entry cleanup.FileInf
 
 	var checked int
 	visit := func(info cleanup.FileInfo) error {
+		agg.catalog.observe(entry.Path, info)
 		// Sampling the clock rather than reading it per file: a stat-bound
 		// walk visits millions of entries and a time syscall each is real
 		// overhead, while 1024 files is a small enough stride that overshoot

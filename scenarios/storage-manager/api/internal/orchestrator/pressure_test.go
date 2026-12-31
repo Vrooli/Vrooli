@@ -745,7 +745,7 @@ func TestBoundedRecoveryPreviewAllowsExplicitAtomicOvershoot(t *testing.T) {
 
 func TestRecoveryTargetUsesUsableCapacityAndFloor(t *testing.T) {
 	const gib = int64(1024 * 1024 * 1024)
-	if got, want := recoveryTargetBytes(80, 200*gib, 0), int64(150)*gib; got != want {
+	if got, want := recoveryTargetBytes(80, 200*gib, 0), int64(200)*gib; got != want {
 		t.Fatalf("target at 80%% = %d, want %d", got, want)
 	}
 	if got := recoveryTargetBytes(99, 1, 0); got != 10*gib {
@@ -1385,5 +1385,34 @@ func TestPlanStillFiltersProtectedRootItselfForProvenOrphanProvider(t *testing.T
 	}
 	if len(plan.Providers) != 1 || len(plan.Providers[0].Preview.Items) != 0 {
 		t.Fatalf("plan providers = %#v, want the declared root itself still filtered", plan.Providers)
+	}
+}
+
+func TestRecoveryReservedAndSaturatedSpace(t *testing.T) {
+	const gib = 1 << 30
+	capacity, available, err := usableSpace(1050, 250, 200, gib)
+	if err != nil || available != 200*gib || capacityTarget(float64(capacity), 0) != available {
+		t.Fatalf("capacity=%d free=%d err=%v", capacity, available, err)
+	}
+	capacity, available, err = usableSpace(1050, 50, 0, gib)
+	if err != nil || available != 0 || capacityTarget(float64(capacity), 0) != 200*gib {
+		t.Fatalf("saturated capacity=%d free=%d err=%v", capacity, available, err)
+	}
+	if recoveryTargetBytes(100, 0, 0) == 0 {
+		t.Fatal("full disk must not meet target")
+	}
+	if _, _, err = usableSpace(100, 10, 20, gib); err == nil {
+		t.Fatal("impossible reserves accepted")
+	}
+}
+
+func TestGoWorkBatchPreservesOldestFirstAndPolicy(t *testing.T) {
+	p := cleanup.Preview{MinAge: 72 * time.Hour, TemporaryDisposableMinAge: 6 * time.Hour}
+	for i := 1; i <= 200; i++ {
+		p.Items = append(p.Items, cleanup.PreviewItem{Bytes: int64(i)})
+	}
+	batch := goWorkBatch(boundedRecoveryPreview(p, recoveryBatchCap))
+	if len(batch.Items) != 8 || sumRecoveryPreviewBytes(batch.Items) != 36 || batch.TemporaryDisposableMinAge != 6*time.Hour || len(p.Items) != 200 {
+		t.Fatalf("batch = %+v", batch)
 	}
 }

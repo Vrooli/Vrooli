@@ -150,12 +150,13 @@ func (s *Service) StartRecovery(ctx context.Context, trigger, partition string, 
 	// authority that owns the recovery run; otherwise zero values make the
 	// target calculation fall back to the 10 GiB floor and can report
 	// target_met after reclaiming only a small batch on a much fuller disk.
+	var localCapacity int64
 	if usedPercent == 0 && availableBytes == 0 {
-		measuredUsed, measuredAvailable, measureErr := measureRecoverySpace(partition)
+		capacity, measuredAvailable, measureErr := measureRecoveryCapacity(partition)
 		if measureErr != nil {
 			return RecoveryRun{}, fmt.Errorf("measure recovery partition %q: %w", partition, measureErr)
 		}
-		usedPercent = measuredUsed
+		localCapacity = capacity
 		availableBytes = measuredAvailable
 	}
 	if availableBytes < 0 {
@@ -247,6 +248,9 @@ func (s *Service) StartRecovery(ctx context.Context, trigger, partition string, 
 		var err error
 		target := recoveryTargetForRun(trigger, partition, usedPercent, availableBytes, targetFreePercent)
 		s.recoveryMu.Lock()
+		if localCapacity > 0 && trigger != temporaryRetentionTrigger && !isScopedRate(trigger, partition) {
+			target = capacityTarget(float64(localCapacity), targetFreePercent)
+		}
 		run.TargetFreeBytes = target
 		s.recoveryMu.Unlock()
 		// The caller context is intentionally not the worker lifetime: a
@@ -307,6 +311,18 @@ func (s *Service) StartRecovery(ctx context.Context, trigger, partition string, 
 	return initial, nil
 }
 
+func isScopedRate(trigger, partition string) bool {
+	return strings.Contains(strings.ToUpper(strings.TrimSpace(trigger)), "RATE") && partition != string(filepath.Separator)
+}
+
+// Match df: privileged reserves are neither allocated nor user-available.
+func usableSpace(blocks, free, available, size uint64) (int64, int64, error) {
+	if size == 0 || free > blocks || available > free || blocks > math.MaxInt64/size || blocks-free+available == 0 {
+		return 0, 0, fmt.Errorf("invalid filesystem capacity")
+	}
+	return int64((blocks - free + available) * size), int64(available * size), nil
+}
+
 func recoveryTargetForRun(trigger, partition string, usedPercent float64, availableBytes int64, requestedFreePercent float64) int64 {
 	if trigger == temporaryRetentionTrigger {
 		return availableBytes + recoveryBatchCap
@@ -317,7 +333,7 @@ func recoveryTargetForRun(trigger, partition string, usedPercent float64, availa
 	// otherwise a healthy device suppresses the only remediation path for a
 	// runaway writer. Requiring one byte above the observed free space makes
 	// the loop perform at least one bounded provider batch.
-	if strings.Contains(strings.ToUpper(strings.TrimSpace(trigger)), "RATE") && partition != string(filepath.Separator) {
+	if isScopedRate(trigger, partition) {
 		return availableBytes + 1
 	}
 	return target
@@ -418,6 +434,11 @@ providerLoop:
 		if meta.ID == "tmp" && trigger != temporaryRetentionTrigger && providerPolicy.MinAge > 0 {
 			providerPolicy.TemporaryDisposableMinAge = temporaryDisposablePressureMinAge
 		}
+		// The balanced profile is longer than the declared private Go work
+		// lifetime. Only the provider can identify eligible compiler scratch.
+		if meta.ID == "go-work-dirs" && meta.SafetyTier == cleanup.SafetyTierSafe && providerPolicy.MinAge == 72*time.Hour {
+			providerPolicy.TemporaryDisposableMinAge = 6 * time.Hour
+		}
 		// A rate signal names a specific child of the governed temporary
 		// namespace. Its purpose is to stop a runaway writer, so the ordinary
 		// retention age must not shield the hot fixture. Restrict this override
@@ -438,7 +459,15 @@ providerLoop:
 		}
 		stalled, pendingPasses := 0, 0
 		failedItems := make(map[string]struct{})
+		providerStarted := time.Now()
 		for batchIndex := 0; ; batchIndex++ {
+			// Thousands of small Go work trees each require a fresh process
+			// scan. Yield to other owners after completed batches, then resume
+			// with a fresh preview on the next pressure signal.
+			if meta.ID == "go-work-dirs" && batchIndex > 0 && time.Since(providerStarted) >= 2*time.Minute {
+				s.audit(ctx, AuditEvent{Type: "recovery.provider_yielded", PlanID: out.PlanID, ProviderID: meta.ID, Message: "Go work sweep yielded after two minutes"})
+				break
+			}
 			if batches >= recoveryMaxBatches {
 				out.Reason = "batch_limit"
 				return out, nil
@@ -517,6 +546,9 @@ providerLoop:
 				}
 			}
 			batch := boundedRecoveryPreview(preview, recoveryBatchCap)
+			if meta.ID == "go-work-dirs" {
+				batch = goWorkBatch(batch)
+			}
 			if len(batch.Items) == 0 {
 				s.audit(ctx, AuditEvent{Type: "recovery.provider_skipped", PlanID: out.PlanID, ProviderID: meta.ID, Message: "all preview entries exceed the bounded batch; provider has no indivisible-entry authority"})
 				providerCancel()
@@ -530,6 +562,12 @@ providerLoop:
 				break
 			}
 			plan := Plan{ID: out.PlanID, PolicyVersion: pol.Version, Providers: []ProviderPlan{{ProviderID: meta.ID, ProviderVersion: meta.Version, Estimate: estimate, Preview: batch, Policy: providerPolicy}}}
+			if meta.ID == "go-work-dirs" {
+				// Estimate and preview can consume most of the provider budget.
+				// Preserve time for independent revalidation and receipts.
+				providerCancel()
+				providerCtx, providerCancel = context.WithTimeout(ctx, recoveryProviderBudget)
+			}
 			if batch.AllowSingleOvershoot && sumRecoveryPreviewBytes(batch.Items) > recoveryBatchCap {
 				// A completed temporary tree needs an independent revalidation and
 				// deletion window. Measuring it has not used up that effect budget.
@@ -680,13 +718,20 @@ func recoveryTargetBytes(usedPercent float64, availableBytes int64, requestedFre
 	if availableBytes < 0 {
 		return 0
 	}
-	if usedPercent <= 0 || usedPercent >= 100 {
+	if usedPercent == 100 || (usedPercent > 0 && availableBytes == 0) {
+		// A saturated sender cannot supply a denominator. Never equate zero free with success.
+		return capacityTarget(0, requestedFreePercent)
+	}
+	if usedPercent <= 0 || usedPercent > 100 {
 		return availableBytes
 	}
 	total := float64(availableBytes) / (1 - usedPercent/100)
+	return capacityTarget(total, requestedFreePercent)
+}
+func capacityTarget(total, requestedFreePercent float64) int64 {
 	freePercent := requestedFreePercent
 	if freePercent == 0 {
-		freePercent = 15
+		freePercent = 20
 	}
 	target := int64(total * freePercent / 100)
 	const floorBytes = int64(10 * 1024 * 1024 * 1024)
@@ -728,6 +773,16 @@ func boundedRecoveryPreview(preview cleanup.Preview, capBytes int64) cleanup.Pre
 		total += item.Bytes
 	}
 	return bounded
+}
+
+// Prefer short, fully receipted batches over one large apply that
+// expires partway through its per-directory open-handle checks.
+func goWorkBatch(batch cleanup.Preview) cleanup.Preview {
+	const limit = 8
+	if len(batch.Items) > limit {
+		batch.Items = batch.Items[:limit:limit]
+	}
+	return batch
 }
 
 func sumRecoveryPreviewBytes(items []cleanup.PreviewItem) int64 {

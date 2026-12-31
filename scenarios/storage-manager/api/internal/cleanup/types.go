@@ -284,7 +284,7 @@ type Preview struct {
 	// preview so Apply can revalidate against the same bounds.
 	MinAge time.Duration
 	// TemporaryDisposableMinAge is the pressure-only freshness horizon for
-	// explicitly marked disposable build snapshots. Apply rechecks the marker.
+	// marked build snapshots and numbered private Go work directories.
 	TemporaryDisposableMinAge time.Duration
 	KeepCount                 int
 	MaxBytes                  int64
@@ -331,7 +331,7 @@ type ProviderPolicy struct {
 	Enabled bool
 	MinAge  time.Duration
 	// TemporaryDisposableMinAge is controller supplied and only applies to
-	// exact producer-marked temporary build snapshots under pressure.
+	// marked build snapshots and numbered private Go work directories under pressure.
 	TemporaryDisposableMinAge time.Duration `json:"-"`
 	MaxBytes                  int64
 	ApprovalMode              ApprovalMode

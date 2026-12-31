@@ -54,8 +54,9 @@ func (h *handlers) preflight(ctx cliapp.RunContext) error {
 	// Repository health probes can take longer than the normal CLI request
 	// timeout on large or degraded repositories. Keep this read-only check
 	// bounded, but let the API return its incident receipt instead of cutting
-	// the request off while the server is still probing.
-	httpClient, baseURL := cliapp.NewConnectHTTPClientWithTimeout(h.core, 3*time.Minute)
+	// the request off while the server is still probing. Allow one minute
+	// beyond the API's 15-minute preflight operation budget.
+	httpClient, baseURL := cliapp.NewConnectHTTPClientWithTimeout(h.core, 16*time.Minute)
 	client := runsconnect.NewRunsServiceClient(httpClient, baseURL)
 	resp, err := client.PreflightRun(context.Background(), connect.NewRequest(&runsv1.PreflightRunRequest{PlanId: ctx.Flag("plan")}))
 	if err != nil {

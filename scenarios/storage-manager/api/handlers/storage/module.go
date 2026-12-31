@@ -133,6 +133,23 @@ func Module(d ModuleDeps) module.Module {
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(out)
 		}).Methods(http.MethodGet)
+		r.HandleFunc("/api/v1/census/latest", func(w http.ResponseWriter, req *http.Request) {
+			root := d.RepoRoot
+			if requested := strings.TrimSpace(req.URL.Query().Get("root")); requested != "" {
+				root = requested
+			}
+			latest, err := store.Latest(req.Context(), snapshotRoot(root))
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			if latest == nil {
+				http.Error(w, "no saved census available; run storage census explicitly", http.StatusNotFound)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(latest)
+		}).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/census", func(w http.ResponseWriter, req *http.Request) {
 			root := d.RepoRoot
 			if requested := strings.TrimSpace(req.URL.Query().Get("root")); requested != "" {
@@ -284,12 +301,13 @@ func Module(d ModuleDeps) module.Module {
 		}).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/retention/budget-status", func(w http.ResponseWriter, req *http.Request) {
 			status, ok := managerRetention.LatestCycle()
+			progress := managerRetention.LiveProgress()
 			w.Header().Set("Content-Type", "application/json")
 			if !ok {
-				_ = json.NewEncoder(w).Encode(map[string]any{"observed": false, "reason": "no retention cycle has completed since startup"})
+				_ = json.NewEncoder(w).Encode(map[string]any{"observed": false, "progress": progress, "reason": "no retention cycle has completed since startup"})
 				return
 			}
-			_ = json.NewEncoder(w).Encode(map[string]any{"observed": true, "cycle": status})
+			_ = json.NewEncoder(w).Encode(map[string]any{"observed": true, "cycle": status, "progress": progress})
 		}).Methods(http.MethodGet)
 		r.HandleFunc("/api/v1/retention/owners", func(w http.ResponseWriter, req *http.Request) {
 			retentionCacheMu.Lock()
@@ -1347,6 +1365,7 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "storage_inventory", Path: "/api/v1/storage/inventory", Method: http.MethodGet, Summary: "List storage owners and declarations", Description: "Deterministic owner-neutral inventory across scenarios, resources, tools, and safeguards.", RESTException: &module.RESTException{Reason: module.RESTReasonOpsProbe}},
 	{ID: "storage_qdrant", Path: "/api/v1/storage/qdrant", Method: http.MethodGet, Summary: "Read Qdrant generation accounting", Description: "Reads the owner-managed Qdrant namespace with lifecycle, lease, byte, disposition, and cleanup eligibility fields.", RESTException: &module.RESTException{Reason: module.RESTReasonOpsProbe}},
 	{ID: "storage_census", Path: "/api/v1/census", Method: http.MethodGet, Summary: "Measure declared and unattributed storage", Description: "Read-only closed accounting over the selected root.", RESTException: &module.RESTException{Reason: module.RESTReasonOpsProbe}},
+	{ID: "storage_census_latest", Path: "/api/v1/census/latest", Method: http.MethodGet, Summary: "Read the latest saved census", Description: "Returns a saved snapshot without initiating a filesystem walk.", RESTException: &module.RESTException{Reason: module.RESTReasonOpsProbe}},
 	{ID: "storage_census_history", Path: "/api/v1/census/history", Method: http.MethodGet, Summary: "Read persisted census history", Description: "Returns immutable census snapshots and growth observations for the selected root.", RESTException: &module.RESTException{Reason: module.RESTReasonOpsProbe}},
 	{ID: "storage_growth", Path: "/api/v1/storage/growth", Method: http.MethodGet, Summary: "Rank storage growth", Description: "Fits per-owner growth over persisted census samples and projects declared ceilings.", RESTException: &module.RESTException{Reason: module.RESTReasonOpsProbe}},
 	{ID: "storage_retention_budget_status", Path: "/api/v1/retention/budget-status", Method: http.MethodGet, Summary: "Read the latest budget enforcement outcome", Description: "Per-entry usage across every location, over-budget entries, owner reclaim receipts, and escalations from the latest retention cycle.", RESTException: &module.RESTException{Reason: module.RESTReasonOpsProbe}},

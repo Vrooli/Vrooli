@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	corestorage "github.com/vrooli/api-core/storage"
 	"github.com/vrooli/cli-core/cliapp"
 	cleanupv1 "github.com/vrooli/vrooli/packages/proto/gen/go/storage-manager/v1/cleanup"
 	cleanupconnect "github.com/vrooli/vrooli/packages/proto/gen/go/storage-manager/v1/cleanup/cleanup_v1connect"
@@ -67,8 +68,10 @@ func (h *handlers) rootsCall(cliapp.OperationContext) ([]rootInfo, error) {
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, err
 	}
-	home, _ := os.UserHomeDir()
-	vrooliHome := filepath.Join(home, ".vrooli")
+	inputs, err := corestorage.HostGovernedRootInputs(repoRoot)
+	if err != nil {
+		return nil, err
+	}
 	platform := runtime.GOOS
 	if platform == "darwin" {
 		platform = "macos"
@@ -82,15 +85,13 @@ func (h *handlers) rootsCall(cliapp.OperationContext) ([]rootInfo, error) {
 				break
 			}
 		}
-		resolved := strings.ReplaceAll(root.Root, "$USER_HOME", home)
-		resolved = strings.ReplaceAll(resolved, "$VROOLI_HOME", vrooliHome)
-		resolved = strings.ReplaceAll(resolved, "$TMPDIR", os.TempDir())
-		if strings.HasPrefix(resolved, "~/") {
-			resolved = filepath.Join(home, strings.TrimPrefix(resolved, "~/"))
+		resolved := corestorage.ResolveGovernedRoot(root.Root, inputs)
+		present := false
+		if path, resolveErr := corestorage.ResolveGovernedRootStrict(root.Root, inputs); resolveErr == nil {
+			_, statErr := os.Stat(path)
+			present = statErr == nil
 		}
-		resolved = filepath.Clean(resolved)
-		_, statErr := os.Stat(resolved)
-		result = append(result, rootInfo{ID: root.ID, DeclaredRoot: root.Root, ResolvedRoot: resolved, Tier: root.Tier, MaxAge: root.MaxAge, MaxBytes: root.MaxBytes, Applicable: applicable, Present: statErr == nil})
+		result = append(result, rootInfo{ID: root.ID, DeclaredRoot: root.Root, ResolvedRoot: resolved, Tier: root.Tier, MaxAge: root.MaxAge, MaxBytes: root.MaxBytes, Applicable: applicable, Present: present})
 	}
 	return result, nil
 }

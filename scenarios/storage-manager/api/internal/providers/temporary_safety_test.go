@@ -225,3 +225,30 @@ func TestGuardedTemporaryPreservesQuarantineWithSeparateConfiguredRoot(t *testin
 		t.Fatalf("effect boundary released quarantine evidence: %+v %v", result, err)
 	}
 }
+
+func TestGoWorkPressureRetainsUnrelatedAndRecentlyWrittenTrees(t *testing.T) {
+	old := now.Add(-8 * time.Hour)
+	root := "/private/go-work"
+	good := root + "/go-build123"
+	recent := root + "/go-build456"
+	other := root + "/go-build123-copy"
+	_, fsys := guardedTemporaryFixture(t, &temporaryTestObserver{}, []string{root}, dir(good, old), file(good+"/a", 100, old), dir(recent, old), file(recent+"/a", 100, now), dir(other, old), file(other+"/a", 100, old))
+	p := NewCacheProvider(&treeWalkFS{fsys}, cleanupfakes.Clock{Time: now}, FileProviderConfig{ID: "go-work-dirs", Roots: []string{root}, TopLevelEntries: true, ProtectActive: true, LeaseCheck: "open_handle", OpenHandleSkipsNonDumpable: true, RetentionMaxAge: 6 * time.Hour})
+	t.Cleanup(p.CloseRecoveryWalks)
+	pol := cleanup.ProviderPolicy{Enabled: true, MinAge: 72 * time.Hour, TemporaryDisposableMinAge: 6 * time.Hour}
+	ctx := context.Background()
+	for _, complete := range []bool{true, false} {
+		preview, err := p.Preview(ctx, cleanup.PreviewRequest{Scope: cleanup.ObservationScope{Now: now, Recovery: !complete, CompleteCensus: complete}, Policy: pol})
+		if err != nil || !slices.Equal(previewPaths(preview), []string{good}) {
+			t.Fatalf("complete=%v got %+v err=%v", complete, preview, err)
+		}
+		if err := p.validateTemporaryApplyAt(ctx, preview.Items[0], pol.MinAge, pol.TemporaryDisposableMinAge, root, good); err != nil {
+			t.Fatal(err)
+		}
+		fsys.Files[good+"/a"] = file(good+"/a", 100, now)
+		if err := p.validateTemporaryApplyAt(ctx, preview.Items[0], pol.MinAge, pol.TemporaryDisposableMinAge, root, good); err == nil {
+			t.Fatal("fresh child was accepted")
+		}
+		fsys.Files[good+"/a"] = file(good+"/a", 100, old)
+	}
+}

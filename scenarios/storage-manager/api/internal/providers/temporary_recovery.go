@@ -210,7 +210,7 @@ func (p *FileProvider) measureTemporaryRecovery(ctx context.Context, fsys cleanu
 					state.index++
 					continue
 				}
-				state.walk, state.aggregate, state.protected = walk, entryAggregate{}, false
+				state.walk, state.aggregate, state.protected = walk, entryAggregate{catalog: p.catalogEvidence(entry.Path)}, false
 			}
 			info, err := state.walk.Next(measuring)
 			if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
@@ -225,6 +225,9 @@ func (p *FileProvider) measureTemporaryRecovery(ctx context.Context, fsys cleanu
 					continue
 				}
 				entryMinAge := p.temporaryEntryMinAge(measuring, entry, policy.MinAge, policy.TemporaryDisposableMinAge)
+				if !state.aggregate.catalog.complete() {
+					entryMinAge = policy.MinAge
+				}
 				if state.protected || (entryMinAge > 0 && state.aggregate.newest.After(p.now(scope).Add(-entryMinAge))) {
 					continue
 				}
@@ -265,6 +268,7 @@ func (p *FileProvider) measureTemporaryRecovery(ctx context.Context, fsys cleanu
 			if !pathContains(entry.Path, info.Path) {
 				state.protected = true
 			}
+			state.aggregate.catalog.observe(entry.Path, info)
 			state.aggregate.bytes += info.Size
 			if info.ModTime.After(state.aggregate.newest) {
 				state.aggregate.newest = info.ModTime

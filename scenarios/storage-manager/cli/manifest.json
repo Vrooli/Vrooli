@@ -742,7 +742,7 @@
             },
             {
               "name": "target-percent",
-              "description": "Requested free-space percentage (default 15)"
+              "description": "Requested free-space percentage (default 20)"
             },
             {
               "name": "dry-run",
@@ -845,7 +845,7 @@
             },
             {
               "name": "target-percent",
-              "description": "Requested free-space percentage (default 15)"
+              "description": "Requested free-space percentage (default 20)"
             },
             {
               "name": "dry-run",
@@ -1020,6 +1020,20 @@
         {
           "name": "retention",
           "description": "Show retention budgets across every owner kind",
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "budget-status",
+          "description": "Show live retention progress and the latest completed budget checks",
           "binding": {
             "kind": "local"
           },

@@ -45,6 +45,7 @@ import (
 	"github.com/vrooli/api-core/storage"
 	repocontract "github.com/vrooli/repo-contract-go"
 	destinationsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/destinations/destinations_v1connect"
+	runsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/runs/runs_v1connect"
 	_ "modernc.org/sqlite"
 
 	auditsH "data-backup-manager/handlers/audits"
@@ -822,6 +823,14 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("configure repository relocation deadline: %w", err)
 	}
 	rootMux.Handle(destinationsconnect.DestinationsServiceBindDestinationRecoveryIdentityProcedure, relocationHandler)
+	// Large explicit preflights walk every local source before opening the
+	// repository. A cold 423-target pass took over five minutes. Keep this
+	// exception scoped to preflight and leave scheduled admission unchanged.
+	preflightHandler, err := apiserver.WithOperationBudget(srv.Handler(), 15*time.Minute)
+	if err != nil {
+		return fmt.Errorf("configure backup preflight deadline: %w", err)
+	}
+	rootMux.Handle(runsconnect.RunsServicePreflightRunProcedure, preflightHandler)
 	rootMux.Handle("/", srv.Handler())
 
 	// apihttp.TestModeMiddleware reads X-Vrooli-Test-Mode: 1 and marks the
@@ -834,10 +843,8 @@ func run(ctx context.Context) error {
 		// Both backup runs AND restores/verifies are now async: their RPCs persist
 		// a record, schedule the kopia work on a server-lifetime background worker,
 		// and return immediately. Nothing blocks the HTTP handler for the duration
-		// of a kopia operation anymore. Explicit preflight is still synchronous
-		// and performs read-only repository probes that can take longer than the
-		// shared server's 30s default on large repositories; keep those requests
-		// bounded while allowing them to return a useful readiness receipt.
+		// of a kopia operation anymore. Explicit preflight and relocation
+		// have separate bounded deadlines above.
 		WriteTimeout: 2 * time.Minute,
 		Cleanup: func(cctx context.Context) error {
 			// Interrupt and drain in-flight runs + restores before closing the DB

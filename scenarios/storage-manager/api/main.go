@@ -392,9 +392,11 @@ func startRetentionScheduler(ctx context.Context, logger *log.Logger, repoRoot s
 			if err != nil {
 				return err
 			}
+			progress := managerRetention.StartProgress()
+			defer progress.Close()
 			var results map[string]managerRetention.Result
 			results, err = (managerRetention.Enforcer{
-				RepoRoot: repoRoot, Platform: platform, Ledger: ledger, RecoveryLockPath: storageRecoveryLockPath(repoRoot),
+				Progress: progress, MeasureGate: gate, RepoRoot: repoRoot, Platform: platform, Ledger: ledger, RecoveryLockPath: storageRecoveryLockPath(repoRoot),
 				OverBudgetCycles: budgetCycles, OwnerReclaim: reclaimer, OwnerReclaimAttempts: reclaimAttempts,
 				BudgetEvent: func(eventCtx context.Context, eventType string, payload map[string]any) error {
 					return events.PublishDomainEvent(eventCtx, eventbus.DomainEvent{Source: "storage-manager", EventType: eventType, Payload: payload, Occurred: time.Now().UTC()})

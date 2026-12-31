@@ -160,7 +160,23 @@ func (p *FileProvider) protectedTemporaryEntry(info cleanup.FileInfo) bool {
 	return filepath.Base(info.Path) == ".git" || p.temporaryDescendantActive(info.Path) || p.isProtectedPath(info.Path)
 }
 
+// Evaluate the original direct-child name even when applying to a parked
+// directory. Keep the contract floor and all descendant and activity checks.
+func (p *FileProvider) goWorkAge(path string, directory bool, normal, disposable time.Duration) time.Duration {
+	if p.meta.ID != "go-work-dirs" || p.leaseCheck != "open_handle" || !directory || disposable <= 0 || p.retentionMaxAge <= 0 || p.temporaryUnitRoot(path) == "" {
+		return normal
+	}
+	digits, ok := strings.CutPrefix(filepath.Base(path), "go-build")
+	if (!ok || digits == "" || strings.Trim(digits, "0123456789") != "") && !imageCatalogTest.MatchString(filepath.Base(path)) {
+		return normal
+	}
+	return min(normal, max(disposable, p.retentionMaxAge, p.ageFloor))
+}
+
 func (p *FileProvider) temporaryEntryMinAge(ctx context.Context, entry cleanup.FileInfo, normal, disposable time.Duration) time.Duration {
+	if p.leaseCheck == "open_handle" {
+		return p.goWorkAge(entry.Path, entry.IsDir, normal, disposable)
+	}
 	if p.leaseCheck != "temporary" || !entry.IsDir || disposable <= 0 || disposable >= normal ||
 		p.temporaryUnitRoot(entry.Path) != "/tmp" || !coreRetention.IsBuildSnapshotTemporaryName(entry.Path) {
 		return normal

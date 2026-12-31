@@ -10,6 +10,32 @@ soon as the controller accepts the request. Use `storage-manager cleanup wait`
 once to wait for the terminal result; do not start a second run while the
 first run holds the host lock.
 
+## Read the last measurements
+
+Use `storage-manager storage status --json` to read the latest saved census.
+Check its observation time, coverage and confidence. Reading status does
+not start another filesystem walk.
+
+A closed accounting identity can include a device residual. Check
+`scan_coverage.complete`, pruned directories, unreadable paths and
+`STORAGE_DEVICE_RESIDUAL` before claiming complete coverage. Overlap
+warnings summarize each declaration pair with a file count, bytes and
+one example. Only the winning entry receives the bytes. Summing warnings
+double-counts files that matched three or more declarations.
+
+Use `storage-manager storage budget-status --json` to inspect owner budgets.
+The completed cycle and current progress are separate. While a cycle is
+running, the completed entries describe the previous observation. Check
+`incomplete` and errors before interpreting a zero. Sort by `duration_ms`
+to find expensive walks.
+
+On Linux, compare logical `used_bytes` with `single_link_allocated_bytes`
+where reported. The latter measures blocks in single-link regular files.
+Sparse files and shared stores can make the two numbers differ substantially.
+Neither predicts recoverable space. Parent and child entries may overlap.
+Use the owner's retention rules and compare available filesystem bytes
+before and after a run, including concurrent growth.
+
 ## Control loop
 
 ```mermaid
@@ -42,10 +68,14 @@ error prevents safe continuation. It does not run a complete census before
 the first deletion. Census snapshots remain an attribution and reporting
 surface.
 
-The default target is 15% free space. A floor breach bypasses normal pressure
+The default target is 20% free space. Local measurements exclude privileged filesystem reserves, matching df. A caller can specify another target. A floor breach bypasses normal pressure
 debounce and cooldown. Batch limits, provider safety tiers, containment,
 protected patterns, and re-stat checks remain active for every trigger,
 including `manual`.
+
+Under pressure the standard 72-hour profile uses the declared six-hour floor for direct directories named `go-build` followed by digits within `go-work-dirs`. Two interrupted Image Tools scale tests (`TestImageToolsBrowser` and `TestLibraryFolderRecovery` with Go temp suffixes) qualify at the same floor only when a complete walk finds the synthetic frame, catalog database and exclusively expected fixture paths. Apply repeats the walk and checks activity again. Model downloads, unknown contents and other temporary entries keep their normal age. The newest descendant and active process checks still apply.
+
+Scheduled retention locks each built-in pruning pass across selection and removal. Entries with an owner reclaim operation keep the lock across measurement, request and readback. Pure alarm measurements run without the deletion lock and can stop during lifecycle maintenance. An interrupted measurement reports incomplete and cannot authorize reclaim.
 
 ## Rungs and authority
 
@@ -62,8 +92,13 @@ to arbitrary paths, Docker volumes, or commands. See
 
 ## Inspecting a run
 
+For a local manual run, omit both pressure measurements. The server reads
+the filesystem directly. Reconstructing capacity from a rounded percentage
+can shift the target by tens of GiB. The example below applies authorized
+providers. Add `--dry-run` for a preview. Omit that flag entirely to apply.
+
 ```bash
-storage-manager cleanup run --trigger manual --json
+storage-manager cleanup run --trigger manual --partition / --target-percent 20 --json
 storage-manager cleanup wait --run-id <run-id> --json
 storage-manager cleanup history --limit 20 --json
 storage-manager storage writers --top 10 --json

@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "storage-manager",
   "generator": "v1.0.0",
-  "manifest_hash": "738ba89930aa87d8c7a8d4ece1a72e7ae1c9b16a31b0870748abd6c161620487",
+  "manifest_hash": "48110fa28af4f98a69215945391483ca69176c38f78747ed3ec422d7a6960e5f",
   "commands": [
     {
       "path": "advisor engines",
@@ -238,6 +238,12 @@
       "path": "storage adoption",
       "group": "storage",
       "command": "adoption",
+      "binding": "."
+    },
+    {
+      "path": "storage budget-status",
+      "group": "storage",
+      "command": "budget-status",
       "binding": "."
     },
     {

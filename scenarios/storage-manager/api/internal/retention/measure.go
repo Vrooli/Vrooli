@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	observations "storage-manager/internal/measurement"
 	"strings"
 
 	coreStorage "github.com/vrooli/api-core/storage"
@@ -17,11 +18,14 @@ import (
 // nor a single large directory can monopolize the recovery lock. Partial
 // counts are discarded on every error or limit; they are not usage totals.
 func measureEntryBounded(ctx context.Context, repoRoot string, owner coreStorage.OwnerManifest, entry coreStorage.StorageEntry, platform coreStorage.Platform, limit int) (EntryMeasurement, error) {
-	locations, err := coreStorage.ResolveOwnerStorageLocations(repoRoot, owner, entry, platform, coreStorage.PlatformSeams{})
+	locations, err := observedLocations(ctx, repoRoot, owner, entry, platform)
 	if err != nil {
 		return EntryMeasurement{}, err
 	}
-	exclude := nestedSiblingLocations(repoRoot, owner, entry, platform, locations)
+	exclude, err := nestedSiblingLocations(ctx, repoRoot, owner, entry, platform, locations)
+	if err != nil {
+		return EntryMeasurement{}, err
+	}
 	out := EntryMeasurement{Locations: make([]LocationMeasurement, 0, len(locations))}
 	visited := 0
 	for _, root := range locations {
@@ -41,8 +45,10 @@ func measureEntryBounded(ctx context.Context, repoRoot string, owner coreStorage
 			return EntryMeasurement{}, fmt.Errorf("measurement entry limit %d exceeded", limit)
 		}
 		var bytes int64
+		allocation := newAllocation()
 		if info.Mode().IsRegular() {
 			bytes = info.Size()
+			addAllocation(allocation, info)
 		}
 		pending := []string{}
 		if info.IsDir() {
@@ -85,6 +91,7 @@ func measureEntryBounded(ctx context.Context, repoRoot string, owner coreStorage
 						pending = append(pending, path)
 					} else if childInfo.Mode().IsRegular() {
 						bytes += childInfo.Size()
+						addAllocation(allocation, childInfo)
 					}
 				}
 				if err != nil {
@@ -104,7 +111,7 @@ func measureEntryBounded(ctx context.Context, repoRoot string, owner coreStorage
 			}
 		}
 		out.Bytes += bytes
-		out.Locations = append(out.Locations, LocationMeasurement{Path: root, Bytes: bytes, Exists: true})
+		out.Locations = append(out.Locations, LocationMeasurement{SingleLinkBytes: allocation, Path: root, Bytes: bytes, Exists: true})
 	}
 	if err := ctx.Err(); err != nil {
 		return EntryMeasurement{}, err
@@ -114,9 +121,10 @@ func measureEntryBounded(ctx context.Context, repoRoot string, owner coreStorage
 
 // LocationMeasurement is one physical location of an entry and its bytes.
 type LocationMeasurement struct {
-	Path   string `json:"path"`
-	Bytes  int64  `json:"bytes"`
-	Exists bool   `json:"exists"`
+	SingleLinkBytes *int64 `json:"single_link_allocated_bytes,omitempty"`
+	Path            string `json:"path"`
+	Bytes           int64  `json:"bytes"`
+	Exists          bool   `json:"exists"`
 }
 
 // EntryMeasurement is an entry's bytes summed across every location that can
@@ -135,24 +143,44 @@ type EntryMeasurement struct {
 // excluded, so a whole-directory entry and a subpath entry inside it never
 // count the same file twice. Measurement never deletes anything.
 func MeasureEntry(repoRoot string, owner coreStorage.OwnerManifest, entry coreStorage.StorageEntry, platform coreStorage.Platform) (EntryMeasurement, error) {
-	locations, err := coreStorage.ResolveOwnerStorageLocations(repoRoot, owner, entry, platform, coreStorage.PlatformSeams{})
+	return measureEntryContext(context.Background(), repoRoot, owner, entry, platform)
+}
+
+func measureEntryContext(ctx context.Context, repoRoot string, owner coreStorage.OwnerManifest, entry coreStorage.StorageEntry, platform coreStorage.Platform) (EntryMeasurement, error) {
+	locations, err := observedLocations(ctx, repoRoot, owner, entry, platform)
 	if err != nil {
 		return EntryMeasurement{}, err
 	}
-	exclude := nestedSiblingLocations(repoRoot, owner, entry, platform, locations)
+	exclude, err := nestedSiblingLocations(ctx, repoRoot, owner, entry, platform, locations)
+	if err != nil {
+		return EntryMeasurement{}, err
+	}
 	out := EntryMeasurement{Locations: make([]LocationMeasurement, 0, len(locations))}
 	for _, location := range locations {
-		bytes, exists, err := sizeExcluding(location, exclude)
+		allocation := newAllocation()
+		bytes, exists, err := sizeExcluding(ctx, location, exclude, allocation)
 		if err != nil {
 			return EntryMeasurement{}, fmt.Errorf("measure %s: %w", location, err)
 		}
 		out.Bytes += bytes
-		out.Locations = append(out.Locations, LocationMeasurement{Path: location, Bytes: bytes, Exists: exists})
+		out.Locations = append(out.Locations, LocationMeasurement{SingleLinkBytes: allocation, Path: location, Bytes: bytes, Exists: exists})
 	}
 	return out, nil
 }
 
-func nestedSiblingLocations(repoRoot string, owner coreStorage.OwnerManifest, entry coreStorage.StorageEntry, platform coreStorage.Platform, parents []string) map[string]struct{} {
+func observedLocations(ctx context.Context, repoRoot string, owner coreStorage.OwnerManifest, entry coreStorage.StorageEntry, platform coreStorage.Platform) ([]string, error) {
+	paths, err := coreStorage.ResolveOwnerStorageLocations(repoRoot, owner, entry, platform, coreStorage.PlatformSeams{})
+	if err != nil || len(paths) == 0 || !observations.Pattern(entry.Path, platform) {
+		return paths, err
+	}
+	matches, err := observations.Roots(ctx, paths[0], entry.Kind)
+	if err != nil {
+		return nil, err
+	}
+	return append(matches, paths[1:]...), nil
+}
+
+func nestedSiblingLocations(ctx context.Context, repoRoot string, owner coreStorage.OwnerManifest, entry coreStorage.StorageEntry, platform coreStorage.Platform, parents []string) (map[string]struct{}, error) {
 	exclude := map[string]struct{}{}
 	for _, sibling := range owner.StorageEntries {
 		if sibling.Name == entry.Name {
@@ -162,6 +190,17 @@ func nestedSiblingLocations(repoRoot string, owner coreStorage.OwnerManifest, en
 		if err != nil {
 			continue
 		}
+		if observations.Pattern(sibling.Path, platform) {
+			// A policy-only wildcard (for example project memory) stays charged
+			// to its enclosing directory unless it has a budget of its own.
+			if sibling.Budget == nil {
+				continue
+			}
+			paths, err = observedLocations(ctx, repoRoot, owner, sibling, platform)
+			if err != nil {
+				return nil, err
+			}
+		}
 		for _, path := range paths {
 			for _, parent := range parents {
 				if strictlyWithin(path, parent) {
@@ -170,7 +209,7 @@ func nestedSiblingLocations(repoRoot string, owner coreStorage.OwnerManifest, en
 			}
 		}
 	}
-	return exclude
+	return exclude, nil
 }
 
 func strictlyWithin(path, parent string) bool {
@@ -181,7 +220,10 @@ func strictlyWithin(path, parent string) bool {
 // sizeExcluding sums regular-file sizes under root without following
 // symlinks. A missing location is zero bytes, not an error: an owner may hold
 // data in only one of its locations.
-func sizeExcluding(root string, exclude map[string]struct{}) (int64, bool, error) {
+func sizeExcluding(ctx context.Context, root string, exclude map[string]struct{}, allocation *int64) (int64, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, false, err
+	}
 	info, err := os.Lstat(root)
 	if errors.Is(err, fs.ErrNotExist) {
 		return 0, false, nil
@@ -191,12 +233,16 @@ func sizeExcluding(root string, exclude map[string]struct{}) (int64, bool, error
 	}
 	if !info.IsDir() {
 		if info.Mode().IsRegular() {
+			addAllocation(allocation, info)
 			return info.Size(), true, nil
 		}
 		return 0, true, nil
 	}
 	var total int64
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, walkErr error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if walkErr != nil {
 			if errors.Is(walkErr, fs.ErrNotExist) {
 				return nil
@@ -220,6 +266,7 @@ func sizeExcluding(root string, exclude map[string]struct{}) (int64, bool, error
 			return infoErr
 		}
 		total += fileInfo.Size()
+		addAllocation(allocation, fileInfo)
 		return nil
 	})
 	return total, true, err

@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"storage-manager/internal/measurement"
 	"strings"
 	"time"
 
@@ -277,6 +278,15 @@ func scanInventory(ctx context.Context, root string, inventory corestorage.Owner
 			if resolveErr != nil {
 				findings = append(findings, Finding{Code: "unresolvable_storage_path", Severity: "error", Owner: owner.ID, Kind: kind, Path: owner.ManifestPath, Message: declaration.Name + ": " + resolveErr.Error()})
 				continue
+			}
+			// Keep the stable declaration as the budget identity. Concrete
+			// locations belong only to this census, never to a prune plan.
+			if _, host := filesystem.(hostFileSystem); host && measurement.Pattern(declaration.Path, corestorage.Platform(runtime.GOOS)) {
+				matches, err := measurement.Roots(ctx, locations[0], declaration.Kind)
+				if err != nil {
+					findings = append(findings, Finding{Code: "unresolvable_storage_path", Severity: "warning", Owner: owner.ID, Kind: kind, Path: owner.ManifestPath, Message: declaration.Name + ": " + err.Error()})
+				}
+				locations = append(locations, matches...)
 			}
 			declarations = append(declarations, resolvedDeclaration{owner: owner.ID, kind: kind, name: declaration.Name, path: locations[0], extra: locations[1:], class: declaration.Class})
 		}
@@ -554,6 +564,16 @@ func scanWithPolicyUsingContext(ctx context.Context, request scanRequest, filesy
 		}
 		entries[i] = Entry{Owner: declaration.owner, Kind: declaration.kind, Name: declaration.name, Path: declaration.path, Declared: true, Disposition: disposition, Locations: append([]string(nil), declaration.extra...)}
 	}
+	ownerIndex, exclusionIndex, orphanIndex := indexRoots(ownerRoots), indexRoots(exclusions), indexRoots(orphanRoots)
+	// Keep one diagnostic per conflicting pair. Recording every file repeated
+	// the same warning over 130,000 times for one PostgreSQL declaration.
+	type conflict struct{ chosen, shadowed int }
+	type overlap struct {
+		files, bytes int64
+		example      string
+	}
+	overlaps := make(map[conflict]overlap)
+	var conflicts []conflict
 	var scanned, attributed, drift int64
 	walked := make([]string, 0, len(scanRoots))
 	unattributedTree := &unattributedNode{path: accountingRoot, buckets: map[string]int64{}}
@@ -604,7 +624,7 @@ func scanWithPolicyUsingContext(ctx context.Context, request scanRequest, filesy
 				}
 				return nil
 			}
-			if excluded(path, exclusions) {
+			if _, skip := exclusionIndex.first(path); skip {
 				if d.IsDir() {
 					return fs.SkipDir
 				}
@@ -669,20 +689,27 @@ func scanWithPolicyUsingContext(ctx context.Context, request scanRequest, filesy
 				attributed += bytes
 				if len(matches) > 1 {
 					for _, index := range matches[1:] {
-						findings = append(findings, Finding{Code: "overlap", Severity: "warning", Owner: entries[index].Owner, Kind: entries[index].Kind, Path: path, Message: fmt.Sprintf("file also matched declaration %s/%s", entries[chosen].Owner, entries[chosen].Name)})
+						key := conflict{chosen, index}
+						group, exists := overlaps[key]
+						if !exists {
+							conflicts = append(conflicts, key)
+						}
+						if !exists || path < group.example {
+							group.example = path
+						}
+						group.files++
+						group.bytes += bytes
+						overlaps[key] = group
 					}
 				}
 				return nil
 			}
-			if underAny(path, ownerRoots) {
+			if _, owned := ownerIndex.first(path); owned {
 				drift += bytes
 				return nil
 			}
-			for _, orphan := range orphanRoots {
-				if isWithin(path, orphan) {
-					orphanBytes[orphan] += bytes
-					break
-				}
+			if orphan, found := orphanIndex.first(path); found {
+				orphanBytes[orphan] += bytes
 			}
 			recordUnattributed(unattributedTree, root, filepath.Dir(path), bytes)
 			return nil
@@ -695,6 +722,11 @@ func scanWithPolicyUsingContext(ctx context.Context, request scanRequest, filesy
 		if bytes := orphanBytes[orphan]; bytes > 0 {
 			findings = append(findings, Finding{Code: "STORAGE_PATH_ORPHANED", Severity: "warning", Kind: string(corestorage.OwnerScenario), Path: orphan, Message: fmt.Sprintf("scenario directory has no canonical .vrooli/service.json; %d bytes are outside the owner inventory", bytes)})
 		}
+	}
+	for _, key := range conflicts {
+		group := overlaps[key]
+		chosen, shadowed := entries[key.chosen], entries[key.shadowed]
+		findings = append(findings, Finding{Code: "overlap", Severity: "warning", Owner: shadowed.Owner, Kind: shadowed.Kind, Path: group.example, Message: fmt.Sprintf("%s/%s also matched %d files (%d bytes) attributed to %s/%s. Path shows one example.", shadowed.Owner, shadowed.Name, group.files, group.bytes, chosen.Owner, chosen.Name)})
 	}
 	for _, path := range unreadable {
 		findings = append(findings, Finding{Code: "unreadable_path", Severity: "error", Path: path, Message: "census could not read this path"})
@@ -744,6 +776,9 @@ func scanWithPolicyUsingContext(ctx context.Context, request scanRequest, filesy
 	}
 	rootTotals := unattributedRoots(unattributedTree, policy.FloorBytes)
 	if deviceResidual > 0 {
+		if deviceResidual >= policy.FloorBytes {
+			findings = append(findings, Finding{Code: "STORAGE_DEVICE_RESIDUAL", Severity: "warning", Path: accountingRoot, Message: fmt.Sprintf("%d bytes of device usage were not measured by the walk. Inspect scan roots, exclusions and unreadable paths before estimating reclaimable space.", deviceResidual)})
+		}
 		rootTotals = append(rootTotals, RootTotal{Path: accountingRoot, Bytes: deviceResidual})
 	}
 	rootTotals = mergeRootTotals(rootTotals)
@@ -862,11 +897,22 @@ func unattributedRoots(tree *unattributedNode, floor int64) []RootTotal {
 	buckets := make(map[string]int64, len(tree.buckets))
 	paths := make([]string, 0, len(tree.buckets))
 	for path, bytes := range tree.buckets {
+		// A directory may have no direct files. Include intermediate
+		// parents so small siblings can cross the floor together.
+		for dir := path; ; dir = filepath.Dir(dir) {
+			if _, seen := buckets[dir]; seen {
+				break
+			}
+			buckets[dir] = 0
+			paths = append(paths, dir)
+			if dir == tree.path || filepath.Dir(dir) == dir {
+				break
+			}
+		}
 		buckets[path] += bytes
-		paths = append(paths, path)
 	}
 	sort.Slice(paths, func(i, j int) bool {
-		depth := func(path string) int { return len(strings.Split(filepath.Clean(path), string(filepath.Separator))) }
+		depth := func(path string) int { return strings.Count(path, string(filepath.Separator)) }
 		left, right := depth(paths[i]), depth(paths[j])
 		if left != right {
 			return left > right
@@ -874,7 +920,7 @@ func unattributedRoots(tree *unattributedNode, floor int64) []RootTotal {
 		return paths[i] > paths[j]
 	})
 	for _, path := range paths {
-		if buckets[path] >= floor || filepath.Clean(path) == filepath.Clean(tree.path) {
+		if buckets[path] == 0 || buckets[path] >= floor || filepath.Clean(path) == filepath.Clean(tree.path) {
 			continue
 		}
 		parent := filepath.Dir(path)
@@ -1030,14 +1076,15 @@ func absInt64(value int64) int64 {
 // overlap semantics while making the hot path proportional to path depth.
 func declarationMatches(path string, byPath map[string][]int) []int {
 	matches := make([]int, 0, 1)
-	for candidate := filepath.Clean(path); ; candidate = filepath.Dir(candidate) {
+	for candidate := filepath.Clean(path); ; {
 		if indexes := byPath[candidate]; len(indexes) > 0 {
 			matches = append(matches, indexes...)
 		}
-		parent := filepath.Dir(candidate)
+		parent := cleanParent(candidate)
 		if parent == candidate {
 			break
 		}
+		candidate = parent
 	}
 	return matches
 }
